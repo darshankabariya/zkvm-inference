@@ -1,0 +1,150 @@
+# 02. Four designs, and what each costs
+
+Written 20 Nov 2026. Design 1 is derived in `01-baseline.md`. **The figures for designs 2 to 4 are rough
+estimates.** They are printed by `python3 -I model/designs.py` and rest on assumptions nobody has measured
+(listed at the end). Treat them as the reason to run an experiment, not as its result.
+
+## The designs
+
+| Design | What the guest does | Change to the zkVM prover | What changes for a new model |
+|---|---|---|---|
+| 1 | Runs the forward pass as ordinary RISC-V code | none | the guest program |
+| 2 | Takes each matmul result as a hint and checks it with a random projection; everything else is ordinary code | none | the guest program |
+| 3 | As design 2, but inner products go to one generic precompile | one precompile, added once, independent of the model | the guest program |
+| 4 | Calls a fixed set of tensor precompiles (matmul, table lookup, requantise, reduce); glue stays ordinary code | a handful of precompiles, added once | the guest program, as long as the model uses covered operations; an uncovered operation still runs as ordinary code, slower |
+
+In every design a new model also changes the weight commitment and the program identity that the verifier
+checks. None of those is prover code. Every design needs an integer version of the model, as the hand-built
+provers do.
+
+## Why design 1 cannot reach 1,000 to 10,000
+
+The budget per multiply-accumulate is fixed by the target (derived):
+
+| Target multiple | GPU time the prover may spend per MAC |
+|---|---|
+| 10,000 | 57 ps |
+| 1,000 | 5.7 ps |
+
+The tessera project measured the unit costs of its own GPU prover on one H100 (decision note of 9 Nov 2026):
+84.6 ps per tree-level element, 134.7 ps per committed element, 297.0 ps per lookup. Taking those as the
+measured unit costs of a purpose-built GPU prover:
+
+| If the proof does this once per MAC | Multiple (derived) |
+|---|---|
+| one tree-level element | 1.5 x 10^4 |
+| one committed element | 2.4 x 10^4 |
+| one lookup | 5.2 x 10^4 |
+| two lookups (reading the two operands) | 1.0 x 10^5 |
+
+A proof that follows the instruction stream does far more than this per MAC (about 240 committed cells in
+SP1). So no improvement to the VM brings design 1 into range: the cost is per MAC and there are 7.5 x 10^12
+of them. The hand-built provers are in range because they do no per-MAC work at all.
+
+## Design 2: check, do not compute
+
+For `Y = X W^T` with `X` of T rows (tokens), the guest receives `Y` as a hint, derives a random vector `r`
+from a hash, and checks `Y r = X (W^T r)`. The cost is one pass over the weights per proof, plus terms linear
+in T, instead of T passes. Draft specification: `specs/SPEC-0002-checked-matmul.md`.
+
+Cycles for one Llama 3.1 8B request (estimates):
+
+| Term | Cycles |
+|---|---|
+| Weight pass, once per proof | 1.13 x 10^11 |
+| Per-token terms of the check | 4.1 x 10^10 |
+| Attention products, checked the same way | 2.4 x 10^10 |
+| Reading and hashing the hints | 1.5 x 10^10 (assumed) |
+| 5.5 x 10^9 nonlinear values as ordinary code, at 10 instructions each | 5.5 x 10^10 |
+| **Total** | **2.5 x 10^11** (against 3.7 x 10^13 for design 1) |
+
+| Rate used | Multiple, one request | Multiple when a large batch shares the weight pass |
+|---|---|---|
+| Airbender, 35.1 M cycles/s | 1.5 x 10^5 to 2.7 x 10^5 | 7 x 10^4 to 2.0 x 10^5 |
+| OpenVM, 19.4 M | 2.6 x 10^5 to 4.9 x 10^5 | 1.3 x 10^5 to 3.6 x 10^5 |
+| SP1, 7.83 M | 6.5 x 10^5 to 1.2 x 10^6 | 3.2 x 10^5 to 8.9 x 10^5 |
+
+The ranges span 5 to 40 instructions per nonlinear value. Summary: about 10^5 at today's best published
+single-GPU rate, a factor of 100 to 300 below design 1, with no change to any prover.
+
+Design 2 also inherits every zkVM speed-up without further work.
+
+## Design 3: one generic precompile for inner products
+
+If inner products cost nothing and the nonlinear values stay ordinary code:
+
+| Instructions per nonlinear value | Airbender, 35.1 M | OpenVM, 19.4 M | SP1, 7.83 M |
+|---|---|---|---|
+| 5 | 1.8 x 10^4 | 3.3 x 10^4 | 8.2 x 10^4 |
+| 10 | 3.6 x 10^4 | 6.6 x 10^4 | 1.6 x 10^5 |
+| 40 | 1.5 x 10^5 | 2.6 x 10^5 | 6.5 x 10^5 |
+
+This is a lower bound for design 3, since the precompile itself is not free. Against design 2 it buys a
+factor of 3 to 5: once the matmuls are checked rather than computed, the nonlinear values dominate both.
+
+How many cycles the nonlinear values may take at a given target (derived):
+
+| Target | Cycles available per nonlinear value (35.1 M to 53.5 M cycles/s) |
+|---|---|
+| 1,000 | 0.28 to 0.42 |
+| 2,000 | 0.55 to 0.84 |
+| 10,000 | 2.8 to 4.2 |
+
+So at 1,000 to 2,000 no nonlinear value can be ordinary code. At 10,000 the budget is a few cycles per value,
+close to but below what hand-tuned code needs.
+
+## Design 4: tensor precompiles
+
+Two anchors for the nonlinear values alone (derived; the matmul precompile comes on top):
+
+| Anchor | GPU-seconds per request | Multiple |
+|---|---|---|
+| 2 committed elements and 3 lookups per value at tessera's measured unit costs | 6.4 | 1.5 x 10^2 |
+| Each value read and written through VM memory, 9 cells per access at SP1's 2.6 ns per cell | 258 | 6 x 10^3 |
+
+The gap between the two is the design question for this route: whether tensors live in the VM's memory, where
+every element pays the VM's memory check, or in a separate tensor store that the VM only refers to. With the
+weight opening and the matmul argument added, "10^3 to 10^4 class" is the honest summary. For scale, one
+hand-built prover of this proof style is measured at 1,317 on a different model.
+
+What design 4 keeps that an operation-library prover does not: an operation with no precompile still works
+as ordinary code. A new architecture is slower until its operation is added, never blocked.
+
+## What a faster VM would do (projection)
+
+A VM whose cycle costs 5 committed elements and 5 lookups at tessera's measured unit costs would take 2.16 ns
+per cycle, 13 times faster than the best self-reported rate today. Nothing like it exists. At that rate:
+
+| Design | Multiple |
+|---|---|
+| 2, one request | 1.1 x 10^4 to 2.1 x 10^4 |
+| 2, large batch | 5 x 10^3 to 1.5 x 10^4 |
+| 3 (lower bound) | 1.4 x 10^3 to 1.1 x 10^4 |
+
+## A small first target: GPT-2 124M
+
+Same request shape (512 + 512 tokens). Estimates; rental price US$0.60 per RTX 5090-hour (ethproofs index,
+week of 16 Nov 2026, asserted).
+
+| Rate used | Design 1 | Design 2 |
+|---|---|---|
+| Airbender, 35.1 M | 4.5 GPU-hours ($2.70) | 6 to 12 GPU-minutes ($0.06 to $0.12) |
+| OpenVM, 19.4 M | 8.1 GPU-hours ($4.89) | 11 to 22 GPU-minutes ($0.11 to $0.22) |
+| SP1, 7.83 M | 20 GPU-hours ($12.12) | 27 to 55 GPU-minutes ($0.27 to $0.56) |
+
+For Llama 3.1 8B, design 2 at a multiple of 1.6 x 10^5 is about 1.9 GPU-hours per reply ($1.15), with one
+layer per proof because most of these zkVMs cannot hold the whole model.
+
+Compute is therefore not the obstacle. Engineering is: an integer version of the model with a fidelity
+check, the guest library, fitting each zkVM's memory and proof-size limits, a verifier package, negative
+tests, and a written security argument.
+
+## Assumptions behind the estimates
+
+| Assumption | Value used | How to replace it with a measurement |
+|---|---|---|
+| Instructions per field multiply-accumulate in the check, at about 120-bit soundness | 15 | compile the check loop for RISC-V and count, as in `model/kernels/` |
+| Instructions per nonlinear value | 5, 10, 40 | compile real requantise, table-lookup and norm loops and count |
+| Cost of reading and hashing hints | 1.5 x 10^10 cycles for the Llama request | run a guest in a zkVM executor and read its cycle counter |
+| Published prover rates carry over to these loops | yes | prove a slice on a rented GPU |
+| A large batch can share one weight pass | yes | write out the soundness argument for a shared challenge |

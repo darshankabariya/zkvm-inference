@@ -1,0 +1,417 @@
+# SP1 (Succinct) evidence file: cost of proving a transformer forward pass on one GPU
+
+> Evidence file collected on 20 Nov 2026 by an automated reader working from public sources only.
+> Quotes are verbatim from the cited source at the cited commit or date. `<scratch>` stands for a local
+> working folder that is not part of this repository. Which figures were re-checked by hand is listed in
+> `docs/06-sources.md`. 
+
+Collected 20 Nov 2026. Every fact below was fetched in this session. Nothing is filled from memory.
+
+## 0. What was read
+
+- Repo: https://github.com/succinctlabs/sp1 , default branch `main`.
+- Commit read: `0cd151a8d7beaaad4ad245c8f37515d6b4f72597` (committer date 2026-11-19T01:10:28Z, "feat(sdk): add StdinTooLarge proof request error (#3040)"). Shallow clone at `<scratch>/sp1-src` (never built or run).
+- Version at that commit: workspace `version = "6.10.0"` (`Cargo.toml` line 2); file `SP1_CIRCUIT_VERSION` contains `v6.1.0`. Latest release tag: `v6.10.0`, published 2026-10-23T15:31:08Z, commit `d83ed91f96701209613720708f36ffce0e98ed33` (from `gh api repos/succinctlabs/sp1/releases`).
+- "SP1 Hypercube" = SP1 V6. Docs intro page (https://docs.succinct.xyz/docs/sp1/introduction, fetched 20 Nov 2026, page shows no date): "SP1 V6 introduces Hypercube, a new multilinear proof system".
+- Code links below use the form `https://github.com/succinctlabs/sp1/blob/0cd151a8d7beaaad4ad245c8f37515d6b4f72597/<path>#L<line>`; written as `<path>:<line> @0cd151a`.
+- Docs pages (docs.succinct.xyz) carry no page date and the sitemap has no `lastmod`; they are cited as "fetched 20 Nov 2026".
+- Grades: asserted = vendor statement; counted-from-code = read from the repo at the commit above; measured-by-third-party = measured by someone outside Succinct (named).
+
+---
+
+## A. Guest ISA and limits
+
+### A1. ISA = RV64IM, no vector/SIMD, atomics lowered
+
+- `crates/build/src/lib.rs:17 @0cd151a`: `pub const DEFAULT_TARGET: &str = "riscv64im-succinct-zkvm-elf";`
+- `crates/build/src/lib.rs:28-36 @0cd151a` (clang flags for C guests): `"--target=riscv64-unknown-none-elf", "-march=rv64im", "-mabi=lp64", "-ffreestanding", "-fno-builtin", ...`
+- `crates/build/src/command/utils.rs:52-58 @0cd151a`: rustc flag `"passes=lower-atomic"` (atomics are lowered; no A extension).
+- `crates/core/executor/src/program.rs:86 @0cd151a`: `/// Disassemble a RV64IM ELF to a program that be executed by the VM.`
+- Docs, https://docs.succinct.xyz/docs/sp1/hypercube/ (fetched 20 Nov 2026): "The goal of the SP1 Hypercube Protocol is to prove the correctness of a program in the RISC V (RV64IM) instruction set."
+- Opcode enum, `crates/core/executor/src/opcode.rs:46-153 @0cd151a`: 53 variants, `ADD = 0 ... LUI = 49, ECALL = 50, EBREAK = 51, UNIMP = 52`. It holds RV64I + M + the W variants (ADDW, SUBW, SLLW, SRLW, SRAW, MULW, DIVW, DIVUW, REMW, REMUW) and LD/SD/LWU. There is no vector, float, compressed or atomic opcode. Undecodable instructions become `Instruction::unimp()` (`crates/core/executor/src/disassembler/rrs.rs:55-56, 330-362, 451`).
+- RVV / SIMD: **not found as a supported feature**. Evidence of absence: target `riscv64im`, `-march=rv64im`, and the opcode enum above. The only "vector" hits in the docs are host-side AVX for the CPU prover (https://docs.succinct.xyz/docs/sp1/generating-proofs/hardware-acceleration: "SP1 can achieve significant CPU performance improvements through AVX vector instruction extensions").
+- Blog (asserted), https://blog.succinct.xyz/sp1-hypercube-is-now-live-on-mainnet/ (published 2026-02-19): "we've mathematically verified all 62 RISC-V opcodes against the official RISC-V Sail specification."
+
+### A2. Memory / address space
+
+- Proof-side address width 48 bits: `crates/primitives/src/consts.rs:8 @0cd151a`: `pub const MAXIMUM_MEMORY_SIZE: u64 = (1u64 << 48) - 1;` Addresses are 3 limbs of 16 bits in every memory column struct (for example `pub addr: [T; 3]` in `crates/core/machine/src/memory/local.rs`), and `crates/core/machine/src/operations/address.rs:52`: "The memory address is constrained to be `>= 2^16` and less than 2^48."
+- Guest heap default 2^37 bytes (128 GiB), settable up to 2^48: `crates/zkvm/entrypoint/build.rs:9-14 @0cd151a`:
+  ```rust
+  let max_memory: u64 = if let Some(s) = option_env!("SP1_ZKVM_MAX_MEMORY") {
+      s.parse().expect("SP1_ZKVM_MAX_MEMORY must be a valid integer!")
+  } else {
+      1 << 37
+  };
+  assert!(max_memory <= 1u64 << 48, "SP1_ZKVM_MAX_MEMORY must not exceed 2^48");
+  ```
+  Reserved input region default `1 << 34` (16 GiB), env `SP1_ZKVM_INPUT_REGION_SIZE` (same file, lines 16-20).
+- Executor address tracking is 40 bits: `crates/core/executor/src/vm/memory.rs:13-14 @0cd151a`: "The address space is 40 bits, and we store a single bit for each 8 bye aligned address. `const LOG_MAX_ADDR: usize = 40;`" and `crates/primitives/src/consts.rs:10-11`: "The maximum log2 size of native executor's memory `pub const MAX_JIT_LOG_ADDR: usize = 40;`".
+- Host RAM limit of the executor, default 24 GiB, configurable: `crates/core/executor/src/opts.rs:46-51 @0cd151a`:
+  ```rust
+  /// Default memory limit for SP1 programs, note this value has different semantics
+  /// on different implementation. For native executor, it is the limit on total
+  /// process memory(resident set size, or RSS) of this entire child process. For
+  /// portable executor, it is merely the limit on created memory entries. This
+  /// means the actual memory usage for portable executor will exceed this limit.
+  pub const DEFAULT_MEMORY_LIMIT: u64 = 24 * 1024 * 1024 * 1024;
+  ```
+  read from env `MEMORY_LIMIT` (same file, lines 121-124).
+- Docs, https://docs.succinct.xyz/docs/sp1/writing-programs/proof-aggregation (fetched 20 Nov 2026): "By default, the executor stops a program that uses more than 24 GiB of host RAM. For local proving, you can change this limit with the MEMORY_LIMIT environment variable."
+- Memory is word addressed (8-byte words): `crates/core/executor/src/vm/gas.rs:208-209`: "// Round down to the nearest 8-byte aligned address. `let addr = if addr > 31 { addr & !0b111 } else { addr };`". A `Word` is "An array of four u16 limbs to represent a 64-bit value." (`crates/hypercube/src/word.rs:16`).
+- Program size limit: `crates/core/executor/src/program.rs:27-28 @0cd151a`: "/// The maximum number of instructions in a program. `pub const MAX_PROGRAM_SIZE: usize = 1 << 22;`"
+- Can a guest hold 8 GB of data? Counted from code: yes in address-space terms (default heap 2^37 bytes, proof-side 2^48, executor 2^40). The default host limit of 24 GiB RSS is the binding default. A statement from Succinct that an 8 GB guest was run: **not found**.
+
+### A3. Shard size
+
+- Shards are cut by trace area and table height, not by a fixed cycle count. `crates/core/executor/src/opts.rs:9-16 @0cd151a`:
+  ```rust
+  const MAX_SHARD_SIZE: usize = 1 << 24;
+
+  /// The trace area threshold for a shard.
+  pub const ELEMENT_THRESHOLD: u64 = (1 << 28) + (1 << 27);
+  /// The height threshold for a shard.
+  pub const HEIGHT_THRESHOLD: u64 = 1 << 22;
+  /// Whether shards default to the full [`ELEMENT_THRESHOLD`] on 24 GB-class GPUs.
+  pub const DEFAULT_FULL_SIZE_SHARDS: bool = false;
+  ```
+  `shard_size` field doc (line 81): "The size of a shard in terms of cycles. Used for estimating event counts when allocating records." Default `MAX_SHARD_SIZE` = 2^24 (env `SHARD_SIZE`); `local_gpu_opts()` also sets `log2_shard_size = 24`.
+- Cut rule, `crates/core/executor/src/vm/shapes.rs:240-244 @0cd151a`:
+  ```rust
+  pub fn check_shard_limit(&self) -> bool {
+      !self.is_commit_on
+          && (self.trace_area >= self.sharding_threshold.element_threshold
+              || self.max_height >= self.sharding_threshold.height_threshold)
+  }
+  ```
+- Per-chip row cap 2^22: `crates/prover/src/components.rs:16-19 @0cd151a`: `pub const CORE_LOG_STACKING_HEIGHT: u32 = 21; pub const CORE_MAX_LOG_ROW_COUNT: usize = 22; const_assert!(HEIGHT_THRESHOLD <= (1 << CORE_MAX_LOG_ROW_COUNT));`
+- GPU dependence, `sp1-gpu/crates/prover_components/src/builder.rs:34-52 @0cd151a`:
+  ```rust
+  let gpu_memory_gb: usize = (((cuda_memory_info().unwrap().1 as f64) / gb).ceil() as usize) + 4;
+  if gpu_memory_gb < 24 {
+      panic!("Unsupported GPU memory: {gpu_memory_gb}, must be at least 24GB");
+  }
+  let shard_threshold = if !opts.full_size_shards && gpu_memory_gb <= 30 {
+      ELEMENT_THRESHOLD - (1 << 26) - (1 << 25) - (1 << 24)
+  } else {
+      ELEMENT_THRESHOLD
+  };
+  ```
+- Docs, https://docs.succinct.xyz/docs/sp1/hypercube/ (fetched 20 Nov 2026): "the computation is divided into \"shards\", consisting of roughly 2^22 RISC V instructions each."
+- Derived: ELEMENT_THRESHOLD = 2^28 + 2^27 = 268,435,456 + 134,217,728 = **402,653,184** trace cells. Reduced threshold on GPUs reporting <= 30 GB (after the +4): 402,653,184 - 67,108,864 - 33,554,432 - 16,777,216 = **285,212,672** cells. HEIGHT_THRESHOLD = **4,194,304** rows in any one chip.
+
+---
+
+## B. Proof system
+
+- Field: KoalaBear, p = 2^31 - 2^24 + 1. `crates/primitives/src/lib.rs:28-31 @0cd151a`: `pub type SP1Field = KoalaBear;` / "// The extension field in SP1: the degree-4 binomial extension of `SP1Field` with polynomial x^4-3. `pub type SP1ExtensionField = BinomialExtensionField<SP1Field, 4>;`". Docs security model (https://docs.succinct.xyz/docs/sp1/security/security-model, fetched 20 Nov 2026): "SP1 Hypercube utilizes the Poseidon2 hash function over the Koalabear field P=2^31-2^24+1."
+- Extension degree: 4 for challenges (above). Separately, a degree-7 extension is used only for the elliptic curve of the global memory argument (see D).
+- Arithmetization: per-instruction AIR tables ("chips"), multilinear, sumcheck based (zerocheck) + LogUp-GKR lookups + "jagged" PCS over stacked BaseFold. Docs https://docs.succinct.xyz/docs/sp1/hypercube/ list the sub-protocols: "Zerocheck Protocol ... Jagged PCS https://eprint.iacr.org/2025/917 ... LogUp GKR https://eprint.iacr.org/2023/1284 ... Basefold https://eprint.iacr.org/2024/1571 ... Multiset Hash". Docs https://docs.succinct.xyz/docs/sp1/hypercube/shards: "The Hypercube proof-system is a (multilinear) polynomial based interactive oracle proof (IOP). ... committing to a single polynomial that contains the entire trace (as a concatenation of the columns), and then using an adapter, called the Jagged Polynomial Commitment Scheme (PCS)". Docs https://docs.succinct.xyz/docs/sp1/hypercube/pcs: "This is the standard Basefold, the multilinear version of FRI."
+- Code: `crates/hypercube/src/verifier/config.rs:11-14 @0cd151a`: "/// The basefold configuration (field, extension field, challenger, tensor commitment scheme) /// for SP1. `pub type SP1BasefoldConfig = Poseidon2KoalaBear16BasefoldConfig;`". Shard proof fields (`crates/hypercube/src/prover/shard.rs:782-789`): `main_commitment, opened_values, logup_gkr_proof, evaluation_proof, zerocheck_proof, public_values`. There is one main-trace commitment; no permutation-trace commitment.
+- Constraint degree: `crates/hypercube/src/chip.rs:16-17 @0cd151a`: "/// The maximum constraint degree for a chip. `pub const MAX_CONSTRAINT_DEGREE: usize = 3;`". No next-row constraints: `crates/prover/scripts/gen_soundcalc_toml.rs:166`: `# SP1 has no "next row" constraints.`
+- Hash: Poseidon2 over KoalaBear, width 16. Docs security model: "The Poseidon2 is parameterized with a width of 16 field elements and SBOX degree of 3. There are 8 external rounds with and 20 internal rounds." `gen_soundcalc_toml.rs:150-153`: `protocol_family = "JAGGED"`, `field = "KoalaBear^4"`, `hash_size_bits = 248`.
+- Rate / blowup, `crates/primitives/src/fri_params.rs:5-7,17-18 @0cd151a`: `pub const CORE_LOG_BLOWUP: usize = 2; pub const RECURSION_LOG_BLOWUP: usize = 2; pub const SP1_SHRINK_WRAP_POW_BITS: usize = 22;` `pub const SHRINK_LOG_BLOWUP: usize = 3; pub const WRAP_LOG_BLOWUP: usize = 3;` So core rate = 1/4.
+- Security target and queries, same file lines 44-59:
+  ```rust
+  pub const SP1_TARGET_BITS_OF_SECURITY: usize = 100;
+  pub const SP1_PROOF_OF_WORK_BITS: usize = 16;
+  ...
+  // For unique decoding, we need to query at least half the symbols in the codeword.
+  let rate = 1.0 / (1 << log_blowup) as f64;
+  let half_rate_plus_half = 0.5 + (rate / 2.0);
+  (-((SP1_TARGET_BITS_OF_SECURITY - grinding_bits) as f64) / half_rate_plus_half.log2()).ceil()
+  ```
+  Derived query count for core: rate = 0.25; 0.5 + 0.125 = 0.625; log2(0.625) = -0.67807; (100 - 16) / 0.67807 = 123.88; ceil = **124 queries**.
+- Other grinding: `crates/hypercube/src/verifier/shard.rs:41`: `pub const GKR_GRINDING_BITS: usize = 12;`; `slop/crates/basefold/src/verifier.rs:16`: `pub const BATCH_GRINDING_BITS: usize = 5;`
+- Stated security (asserted): docs security model: "SP1 Hypercube does not rely on proximity gap conjectures. Rather, it relies on proximity gap theorems established in (https://eprint.iacr.org/2020/654.pdf), while operating in the unique decoding regime. The FRI parameters are available at crates/primitives/src/fri_params.rs." and for the memory-argument curve: "the selected elliptic curve provides at least 100 bits of security against known attacks." The only number for the hash-based part is the code constant `SP1_TARGET_BITS_OF_SECURITY = 100`.
+- Zero knowledge (asserted, same page): "While our implementations of Groth16 and PLONK are zero-knowledge, individual STARK proofs in SP1 do not currently satisfy the zero-knowledge property."
+- Audit scope caveat, `slop/README.md @0cd151a`: "As of November 2025, only the jagged, BaseFold, stacked BaseFold, and sumcheck **verifiers** are audited."
+
+---
+
+## C. Trace cost per instruction
+
+### C1. There is no CPU chip. One instruction = one row in one opcode chip
+
+- Docs https://docs.succinct.xyz/docs/sp1/hypercube/shards: "The computation trace is logically set in tables, where each table corresponds to one of the RISC V instructions (e.g., ADDI, MUL, LSHIFT, etc)."
+- Opcode to chip map, `crates/core/executor/src/vm/shapes.rs:353-389 @0cd151a`:
+  ```rust
+  Opcode::ADD => RiscvAirId::Add,
+  Opcode::ADDI => RiscvAirId::Addi,
+  Opcode::ADDW => RiscvAirId::Addw,
+  ...
+  Opcode::XOR | Opcode::OR | Opcode::AND => RiscvAirId::Bitwise,
+  Opcode::SLT | Opcode::SLTU => RiscvAirId::Lt,
+  Opcode::MUL | Opcode::MULH | Opcode::MULHU | Opcode::MULHSU | Opcode::MULW => { RiscvAirId::Mul }
+  ...
+  Opcode::SLL | Opcode::SLLW => RiscvAirId::ShiftLeft,
+  Opcode::SRLW | Opcode::SRAW | Opcode::SRL | Opcode::SRA => RiscvAirId::ShiftRight,
+  Opcode::LB | Opcode::LBU => RiscvAirId::LoadByte,
+  Opcode::LH | Opcode::LHU => RiscvAirId::LoadHalf,
+  Opcode::LW | Opcode::LWU => RiscvAirId::LoadWord,
+  Opcode::LD => RiscvAirId::LoadDouble,
+  ...
+  Opcode::BEQ | Opcode::BNE | Opcode::BLT | Opcode::BGE | Opcode::BLTU | Opcode::BGEU => { RiscvAirId::Branch }
+  ```
+  Special cases in `handle_instruction` (lines 268-281): ALU with rd = x0 goes to `AluX0`; load with rd = x0 goes to `LoadX0`.
+- Immediate forms, `crates/core/executor/src/disassembler/rrs.rs @0cd151a`: `process_addi` -> `Opcode::ADDI` (line 130-132); `process_addiw` -> `Opcode::ADDW` (386-388); `process_andi` -> `Instruction::from_i_type(Opcode::AND, ...)` (158-160); `process_srli` -> `Instruction::from_i_type_shamt(Opcode::SRL, ...)` (174-176); `process_ld` -> `Opcode::LD` (406-408); `process_lbu` -> `Opcode::LBU` (214-216); `process_mul` -> `Opcode::MUL` (297-299); `process_mulw` -> `Opcode::MULW` (415-417); `process_bne` -> `Opcode::BNE` (238-240).
+- Each opcode chip carries its own CPU state and register-access columns: for example `AddCols` = `state: CPUState<T>`, `adapter: RTypeReader<T>`, `add_operation: AddOperation<T>`, `is_real: T` (`crates/core/machine/src/alu/add_sub/add.rs:46-63`). `CPUState` = `clk_high, clk_16_24, clk_0_16, pc: [T; 3]` = 6 columns (`crates/core/machine/src/adapter/state.rs:27-32`).
+
+### C2. SP1's own cost table (the best source)
+
+- File `crates/core/executor/src/artifacts/rv64im_costs.json @0cd151a`. Meaning of the number, `crates/hypercube/src/chip.rs:151-161`:
+  ```rust
+  /// Returns the cost of a row in the chip.
+  pub fn cost(&self) -> u64 {
+      let preprocessed_cols = self.preprocessed_width();
+      let main_cols = self.width();
+      (preprocessed_cols + main_cols) as u64
+  }
+  ```
+  So cost = preprocessed columns + main columns per row. The table is checked against the machine by test `core_air_cost_consistency` (`crates/core/machine/src/riscv/mod.rs:1762-1770`).
+- File `crates/core/executor/src/artifacts/rv64im_complexity.json` = number of constraints per chip (test `core_air_complexity_consistency`, same file lines 1772-1785: `chip.num_constraints as u64, expected`).
+- Entries quoted verbatim from the two JSON files (supervisor mode = normal programs; the `...User` chips are for the experimental untrusted-program mode):
+
+| Instruction | Chip (`RiscvAirId`) | `rv64im_costs.json` (cols/row) | `rv64im_complexity.json` (constraints) |
+|---|---|---|---|
+| lb / lbu | `"LoadByte"` | 47 | 32 |
+| ld | `"LoadDouble"` | 39 | 24 |
+| lh/lhu, lw/lwu | `"LoadHalf"`, `"LoadWord"` | 44, 44 | 33, 33 |
+| mul (and mulh*, mulw) | `"Mul"` | 82 | 61 |
+| add | `"Add"` | 33 | 16 |
+| addi | `"Addi"` | 30 | 15 |
+| addw / addiw | `"Addw"` | 36 | 21 |
+| sub | `"Sub"` | 33 | 16 |
+| bne (all branches) | `"Branch"` | 45 | 49 |
+| srl / srli / sra / srai (+W) | `"ShiftRight"` | 69 | 78 |
+| sll / slli | `"ShiftLeft"` | 65 | 69 |
+| and / andi / or / xor | `"Bitwise"` | 51 | 20 |
+| slt / sltu | `"Lt"` | 44 | 42 |
+| sb, sd | `"StoreByte"`, `"StoreDouble"` | 50, 39 | 32, 23 |
+| ALU with rd = x0 | `"AluX0"` | 34 | 17 |
+| div/rem | `"DivRem"` | 246 | 348 |
+| jal, jalr, lui/auipc | `"Jal"`, `"Jalr"`, `"UType"` | 31, 35, 31 | 24, 26, 19 |
+| ecall | `"SyscallInstrs"` | 65 | 93 |
+
+- Shared / system chips from the same files:
+
+| Chip | cols/row | constraints | Rows |
+|---|---|---|---|
+| `"Program"` | 17 | 0 | one per program instruction (preprocessed), not per cycle |
+| `"Byte"` | 13 | 0 | 2^16 per shard (`BYTE_NUM_ROWS`) |
+| `"Range"` | 3 | 0 | 2^17 per shard (`RANGE_NUM_ROWS`) |
+| `"MemoryLocal"` | 20 | 4 | one per distinct word first touched in the shard |
+| `"Global"` | 241 | 216 | two per `MemoryLocal` row; one per global init/finalize row; one per deferred syscall |
+| `"MemoryGlobalInit"` | 30 | 31 | one per word initialised (whole program) |
+| `"MemoryGlobalFinalize"` | 30 | 31 | one per word finalised (whole program) |
+| `"MemoryBump"` | 15 | 5 | 32 rows each time the high 24 bits of clk change |
+| `"StateBump"` | 14 | 8 | occasional |
+
+- Only three chips have preprocessed columns (`grep "fn preprocessed_width"` in `crates/core/machine/src`: `bytes/trace.rs`, `program/trusted.rs`, `range/trace.rs`). For every opcode chip the cost number is main columns only.
+  - Program: preprocessed `pc: [T; 3]` + `InstructionCols` (opcode, op_a, op_b: Word, op_c: Word, op_a_0, imm_b, imm_c = 13) = 16, plus 1 main multiplicity column = 17 (`crates/core/machine/src/program/trusted.rs:22-35`, `program/instruction.rs:9-33`).
+  - Byte: 7 preprocessed (`b, c, and, or, xor, ltu, msb`) + 6 multiplicity = 13 (`crates/core/machine/src/bytes/columns.rs`).
+  - Range: 2 preprocessed (`a, bits`) + 1 multiplicity = 3 (`crates/core/machine/src/range/columns.rs`).
+- Permutation / lookup columns: none are committed. Lookups ("interactions") are proven by LogUp-GKR over the main trace (`prove_logup_gkr` in `crates/hypercube/src/prover/shard.rs:696-705`; `gen_soundcalc_toml.rs`: `logup_type = "multivariate"`). The cost table therefore has no permutation term.
+
+### C3. Column counts cross-checked against the Rust structs (all @0cd151a)
+
+Building blocks: `CPUState` 6; `RegisterAccessCols` = `prev_value: Word` 4 + `RegisterAccessTimestamp {prev_low, diff_low_limb}` 2 = 6; `MemoryAccessCols` = `prev_value: Word` 4 + `MemoryAccessTimestamp {prev_high, prev_low, compare_low, diff_low_limb, diff_high_limb}` 5 = 9 (`crates/core/machine/src/memory/consistency/columns.rs`); `RTypeReader` = op_a 1 + 6 + op_a_0 1 + op_b 1 + 6 + op_c 1 + 6 = 22 (`adapter/register/r_type.rs:33-41`); `ITypeReader` = 1 + 6 + 1 + 1 + 6 + `op_c_imm: Word` 4 = 19 (`adapter/register/i_type.rs:28-35`); `ALUTypeReader` = 1 + 6 + 1 + 1 + 6 + `op_c: Word` 4 + 6 + imm_c 1 = 26 (`adapter/register/alu_type.rs:34-43`); `AddressOperation` = `AddrAddOperation.value: [T; 3]` + `top_two_limb_inv` = 4.
+
+- `AddCols` (`alu/add_sub/add.rs:46-63`): 6 + 22 + `AddOperation.value: Word` 4 + is_real 1 = **33**.
+- `AddiCols` (`alu/add_sub/addi.rs:47-62`): 6 + 19 + 4 + 1 = **30**.
+- `LoadByteColumns` (`memory/instructions/load/load_byte.rs:48-84`): 6 + 19 + 4 + 9 + offset_bit 3 + selected_limb 1 + selected_limb_low_byte 1 + selected_byte 1 + msb 1 + is_lb 1 + is_lbu 1 = **47**.
+- `LoadDoubleColumns` (`memory/instructions/load/load_double.rs:47-65`): 6 + 19 + 4 + 9 + is_real 1 = **39**.
+- `MulCols` (`alu/mul/mod.rs:46-76`): 6 + 22 + `a: Word` 4 + `MulOperation` 45 + 5 selectors = **82**. `MulOperation` (`operations/mul.rs:35-63`): `carry: [T; 16]` + `product: [T; 16]` + `b_lower_byte` 4 + `c_lower_byte` 4 + b_msb 1 + c_msb 1 + product_msb 1 + b_sign_extend 1 + c_sign_extend 1 = 45. The product is computed over 8-bit limbs of a 128-bit result.
+- `BranchColumns` (`control_flow/branch/columns.rs:19-49`): 6 + 19 + next_pc 3 + 6 selectors + is_branching 1 + `LtOperationSigned` 10 = **45**.
+- `ShiftRightCols` (`alu/sr/mod.rs:48-108`): 6 + 26 + a 4 + b_msb 1 + srw_msb 1 + c_bits 6 + 4 (sra_msb_v0123, v_0123, v_012, v_01) + lower_limb 4 + higher_limb 4 + limb_result 4 + shift_u16 4 + 5 selectors = **69**.
+- `BitwiseCols` (`alu/bitwise/mod.rs:50-71`): 6 + 26 + `BitwiseU16Operation` 16 (b_low_bytes 4 + c_low_bytes 4 + byte results 8) + 3 selectors = **51**.
+
+All eight agree with `rv64im_costs.json`.
+
+### C4. Lookups (interactions) per row, manual count from the `eval` code (not asserted by any file; may be off by a small number)
+
+Per row: `CPUState::eval` = receive_state + send_state + 2 byte lookups = 4 (`adapter/state.rs:71-103`). Register access = 2 byte lookups (timestamp) + 1 Memory send + 1 Memory receive = 4 (`air/memory.rs:118-216, 332-360`). Memory access = 2 byte lookups + 2 Memory = 4 (`air/memory.rs:20-65, 262-327`). Program lookup = 1. `RTypeReader`/`ALUTypeReader` = 1 + 3 x 4 = 13; `ITypeReader` = 1 + 2 x 4 = 9.
+
+| Chip | Count | Breakdown |
+|---|---|---|
+| Add | 21 | 4 + 13 + 4 u16 range checks |
+| Addi | 17 | 4 + 9 + 4 |
+| LoadByte | 23 | 4 + 9 + address 4 + memory 4 + 1 u8 pair + 1 MSB |
+| LoadDouble | 21 | 4 + 9 + address 4 + memory 4 |
+| Mul | 52 | 4 + 13 + 35 (8 for b,c bytes; 2 MSB; 1 product MSB; 16 carry; 8 product byte pairs) |
+| Branch | 19 | 4 + 9 + 3 (compare) + 3 (next_pc range) |
+| ShiftRight | 29 | 4 + 13 + 1 + 8 + 3 |
+| Bitwise | 25 | 4 + 13 + 8 byte ops |
+
+### C5. Prover gas formula (code at this commit)
+
+- `crates/core/executor/src/vm/gas.rs:95-98 @0cd151a`:
+  ```rust
+  let (complexity, trace_area) = self.get_costs();
+  // Use integer arithmetic to avoid f64 precision warnings
+  // 0.3 * trace_area + 0.1 * complexity ≈ (3 * trace_area + complexity) / 10
+  let gas = (3 * trace_area + complexity) / 10;
+  ```
+- `crates/core/executor/src/report.rs:15-17, 74-80 @0cd151a`:
+  ```rust
+  /// This constant is chosen for backwards compatibility with the V4 gas model: with this factor,
+  /// the gas costs of op-succinct blocks in V6 will approximately match those in V4.
+  const GAS_NORMALIZATION_FACTOR: u64 = 191;
+  ...
+  /// Normalize the internal gas so that op-succinct blocks have approximately the same gas
+  /// on v4 and v6.
+  pub fn gas(&self) -> Option<u64> {
+      self.gas.map(|g| g * 10 / GAS_NORMALIZATION_FACTOR)
+  }
+  ```
+- So reported gas (PGU) = (3 x trace_area + complexity) / 191, with trace_area = sum(rows x cols) and complexity = sum(rows x constraints).
+- Per-cycle system rows in the gas model, `gas.rs:338-348`:
+  ```rust
+  let bump_clk_high_num_events = 32 * bump_clk_high as u64;
+  self.system_chips_counts[RiscvAirId::MemoryBump] += bump_clk_high_num_events;
+  self.system_chips_counts[RiscvAirId::MemoryLocal] += touched_addresses;
+  self.system_chips_counts[RiscvAirId::StateBump] += needs_state_bump as u64;
+  self.system_chips_counts[RiscvAirId::Global] += 2 * touched_addresses + syscall_sent as u64;
+  self.system_chips_counts[RiscvAirId::SyscallCore] += syscall_sent as u64;
+  ```
+- Docs (asserted), https://docs.succinct.xyz/docs/sp1/optimizing-programs/prover-gas (fetched 20 Nov 2026): "Prover gas has been roughly calibrated to be of a similar magnitude to RISC-V cycle count." The same page describes the method as linear regression on shard shapes and mentions "SP1 V4"; that text does not match the v6 code above (see caveats).
+
+### C6. Derived per-instruction gas (arithmetic; label: derived)
+
+PGU per row = (3 x cols + constraints) / 191:
+- LoadByte (3 x 47 + 32) = 173 -> 0.906
+- LoadDouble (3 x 39 + 24) = 141 -> 0.738
+- Mul (3 x 82 + 61) = 307 -> 1.607
+- Add (3 x 33 + 16) = 115 -> 0.602
+- Addi (3 x 30 + 15) = 105 -> 0.550
+- Branch (3 x 45 + 49) = 184 -> 0.963
+- ShiftRight (3 x 69 + 78) = 285 -> 1.492
+- Bitwise (3 x 51 + 20) = 173 -> 0.906
+
+Byte loop "lbu, lbu, mul, add, addi, bne" (6 instructions): columns 47 + 47 + 82 + 33 + 30 + 45 = **284 cells**; constraints 32 + 32 + 61 + 16 + 15 + 49 = 205; lookups 23 + 23 + 52 + 21 + 17 + 19 = 155; gas (3 x 284 + 205) / 191 = 1057 / 191 = **5.53 PGU per iteration** = 0.92 PGU per cycle. With a second pointer bump (7 instructions): 314 cells, 220 constraints, 1162 / 191 = 6.08 PGU.
+If the compiler emits `mulw`/`addw` (32-bit accumulators): Mul stays 82; `Addw` is 36 cols, 21 constraints.
+
+---
+
+## D. Memory checking
+
+### D1. Scheme
+
+- Within a shard: offline memory checking through the shard's LogUp (interaction) argument. Each access sends the previous (timestamp, address, value) tuple and receives the new one, kind `Memory`, scope `Local`. `crates/core/machine/src/air/memory.rs:55-65 @0cd151a`: "// The previous values get sent with multiplicity = 1, for \"read\". `self.send(AirInteraction::new(prev_values, do_check.clone(), InteractionKind::Memory), InteractionScope::Local);` // The current values get \"received\", i.e. multiplicity = -1". Timestamp order is enforced with two range lookups on the difference (same file, lines 262-327).
+- Registers use the same argument and the same address space: `memory/consistency/columns.rs:46-50`: "Register Access Timestamp. The register accesses use the same argument as the memory accesses, and shares the same space as the memory. ... we ensure that all register accesses have the high limb of the timestamp and previous timestamp to be equal. This is done through adding in a \"shadow\" read, through the `MemoryBump` chip."
+- Across shards: multiset hash on an elliptic curve. Docs https://docs.succinct.xyz/docs/sp1/hypercube/global (fetched 20 Nov 2026): "To check consistency of memory between different shards, we utilize a multi-set hash function. ... For the global memory argument we use the classical offline memory-checking protocol of Blum et al. ... The multiset hash is obtained by using the Poseidon2 hash function to hash into an elliptic curve, and we use addition over the curve to combine hashes of different sets." Docs security model: "SP1 assumes that the discrete logarithm problem on the elliptic curve over the degree-7 extension of KoalaBear is computationally hard." Code: `crates/core/machine/src/global/mod.rs` uses `SepticCurve`, `SepticDigest`, `SepticExtension`.
+
+### D2. Cost per memory access (inside the opcode chip row)
+
+- 9 columns (`MemoryAccessCols`) + 2 Memory interactions + 2 byte lookups. Register access: 6 columns + 2 Memory interactions + 2 byte lookups. These are already inside the per-chip totals of C2.
+
+### D3. Per-shard boundary cost for each distinct word touched in the shard
+
+- One `MemoryLocal` row (20 columns; `NUM_LOCAL_MEMORY_ENTRIES_PER_ROW: usize = 1`, `memory/local.rs:24`) holding initial and final (clk, value) for the address; it sends two messages of kind `Global` (`memory/local.rs:294-312` and `338-356`; the two `InteractionKind::Global` sends are at lines 310 and 354).
+- Each message is one row of the `Global` chip, 241 columns (`GlobalCols`: `message: [T; 8], kind, message_0_16bit_limb, message_0_8bit_limb, interaction: GlobalInteractionOperation<T>, is_real, is_receive, is_send, index, accumulation: GlobalAccumulationOperation<T>`, `global/mod.rs:59-72`).
+- Sharding code, `crates/core/executor/src/vm/shapes.rs:179-188 @0cd151a`:
+  ```rust
+  // Increment for each touched address in memory local
+  self.trace_area += touched_addresses * self.costs[RiscvAirId::MemoryLocal];
+  ...
+  // Increment for all the global interactions
+  self.trace_area +=
+      self.costs[RiscvAirId::Global] * (2 * touched_addresses + syscall_sent as u64);
+  ```
+- Derived: per distinct 8-byte word per shard = 20 + 2 x 241 = **502 cells**, 4 + 2 x 216 = 436 constraints, gas (3 x 502 + 436) / 191 = 1942 / 191 = **10.17 PGU**. A word holds 8 weight bytes, so a sequential scan of fresh weights costs 502 / 8 = 62.75 cells per weight byte for the boundary, against 284 / 1 cells per loop iteration.
+- Registers: "// Assume that all registers will be touched in each shard. `local_mem_counts: 32`" (`shapes.rs:77-78`).
+
+### D4. Whole-program boundary (global init / finalize)
+
+- One `MemoryGlobalInit` row and one `MemoryGlobalFinalize` row (30 columns each, `MemoryInitCols`, `memory/global.rs:254-298`) per touched word, and each such row emits one `GlobalInteractionEvent`, that is one more `Global` row (241) (`memory/global.rs:118-144`). `crates/core/executor/src/opts.rs:220`: `let cost_per_memory = costs[&RiscvAirId::MemoryGlobalInit] + costs[&RiscvAirId::Global];`
+- Derived: 30 + 241 = **271 cells per init row and per finalize row**.
+- These events are deferred into separate memory shards: `opts.rs:230-234`: "// Allocate `2/3` of the trace area to the usual trace area. ... // Allocate `3/10` of the trace area to `MemoryGlobal` and `PageProtGlobal`."
+
+### D5. Large read-only memory and program data
+
+- Data in the ELF (memory image): no init rows, the initial multiset digest is part of the verifying key. `crates/hypercube/src/verifier/config.rs:76-77`: "/// The starting global digest of the program, after incorporating the initial memory. `pub initial_global_cumulative_sum: SepticDigest<C::F>,`"; computed by one curve lift per image word in `crates/core/executor/src/program.rs:170-194`. But every image word gets a finalize row, touched or not. `crates/core/machine/src/utils/prove.rs:142-143, 168-188 @0cd151a`:
+  ```rust
+  // Add all the finalize addresses to the touched addresses.
+  touched_addresses.extend(minimal_executor.program().memory_image.keys().copied());
+  ...
+  // Initialize the memory addresses that were touched during execution.
+  // We don't initialize the memory addresses that were in the program image, since they were
+  // initialized in the MemoryProgram chip.
+  let memory_init_events = touched_addresses
+      .iter()
+      .filter(|addr| !minimal_executor.program().memory_image.contains_key(*addr))
+      .filter(|addr| !hint_addrs.contains(*addr))
+      .map(|addr| MemoryInitializeFinalizeEvent::initialize(*addr, 0));
+  ...
+  // Finalize the memory addresses that were touched during execution.
+  for addr in &touched_addresses {
+  ```
+- Data read from stdin (hints): init rows carry the hinted values ("// Initialize the all the hints written during execution. `record.global_memory_initialize_events.extend(hint_init_events);`", `prove.rs:159-167`), and the words also get finalize rows.
+- There is no separate read-only memory table and no cheaper path for read-only data in the core machine. (The recursion machine is different; docs https://docs.succinct.xyz/docs/sp1/hypercube/recursion: "it is circuit based and so only requires a read-only memory argument".) A vendor statement about large read-only guest memory: **not found**.
+- Derived for 8 GB of weights = 10^9 words: via stdin, 2 x 10^9 rows x 271 = 5.42 x 10^11 cells; via ELF image, 10^9 x 271 = 2.71 x 10^11 cells plus 10^9 curve lifts at setup. In shards of 402,653,184 cells: 5.42 x 10^11 / 4.03 x 10^8 = about 1,346 shard-equivalents (stdin) or about 673 (ELF image).
+- Gas model gap: `ReportGenerator::add_global_init_and_finalize_counts` (`gas.rs:285-314`) would count these rows, but `grep -rn add_global_init_and_finalize_counts crates` finds only its definition, no caller, at this commit. Reported PGU therefore appears not to include global init/finalize rows.
+
+---
+
+## E. Published prover throughput on GPU
+
+### E1. Vendor statements (asserted)
+
+1. Docs for prover operators, https://docs.succinct.xyz/docs/provers/setup/faq (fetched 20 Nov 2026, no page date): "In our experience, we tend to observe ~2 million PGU/s of proving throughput per GPU node for higher performance GPUs (ex. RTX 4090/5090) and closer to 1m PGU/s for less powerful GPUs (ex. L4). Other factors such as GPU bandwidth / PCIe lane count, CPU cores/clock speed, CPU memory speed and network bandwidth can also affect overall performance." Context: SP1 Cluster, compressed proofs. Version not stated on the page; the example log beside it is dated 2025-09-10.
+2. Same page, example bench output: "Running 1x Fibonacci Compressed for 5 million cycles... Completed after 5.969402833s ... Total Cycles: 5000000 | Aggregate MHz: 0.84" (log timestamp 2025-09-10; hardware not stated). Deployment pages show "Proof request completed after 6.531405385s ... Aggregate MHz: 0.77" (https://docs.succinct.xyz/docs/provers/setup/deployment/docker-compose) and "Proof request completed after 3.016538313s ... Aggregate MHz: 1.66" (https://docs.succinct.xyz/docs/provers/setup/deployment/kubernetes), both "Fibonacci Compressed for 5 million cycles", hardware not stated. These are small programs dominated by fixed overhead.
+3. Same FAQ: "One proof keeps roughly 70 to 90 NVIDIA L4 GPUs busy. Faster GPUs reach the limit at a lower count." and "RTX 5090 and 4090 GPUs perform best. Use GPUs with at least 24 GB of VRAM." and "For SP1 v6, use a GPU with at least 24 GB of VRAM. More VRAM does not always improve performance."
+4. Blog, https://blog.succinct.xyz/real-time-proving-16-gpus/ (published 2025-11-18, modified 2026-04-01): "The latest version of the SP1 Hypercube zkVM proves 99.7% of L1 Ethereum blocks on 16 NVIDIA RTX 5090 GPUs under 12s, and 95.4% of blocks under 10s." and "On a random set of 954 blocks, taken between block number 23807739 and 23812008". Pre-release Hypercube build (Nov 2025). Whether the time includes recursion to one proof is not stated in the post.
+5. Blog, https://blog.succinct.xyz/sp1-hypercube-is-now-live-on-mainnet/ (published 2026-02-19): "SP1 Hypercube became the first zkVM to prove 99.7% of Ethereum blocks in under 12 seconds with just 16 NVIDIA RTX 5090 GPUs." "4x faster than SP1 Turbo for compute-heavy workloads", "2x faster for precompile-heavy Ethereum proving workloads", "12.5x GPU efficiency improvement in just 6 months (from 200 GPUs down to 16)", "A cluster capable of proving 99.7% of mainnet blocks can be built for under $100,000 with optimized hardware".
+6. Blog, https://blog.succinct.xyz/sp1-hypercube/ (published 2025-05-20): "in our tests, 93% of blocks were proved in under 12 seconds, with an average proving time of just 10.3 seconds." "our measurements exclude the time required to fetch Merkle proofs via Ethereum RPCs". "a cluster capable of real-time proving > 90% of mainnet blocks with SP1 Hypercube requires ~160 4090 GPUs and can be built for ~$300-400k." "up to a 5x improvement for compute heavy workloads like loop and fibonacci and up to 2x for precompile-heavy workloads like Ethereum proving vs. SP1 Turbo".
+7. Blog, https://blog.succinct.xyz/succinct-2025-recap/ (published 2025-12-29): "Using SP1 Hypercube, we proved 93% of Ethereum blocks in under 12 seconds across 200 GPUs."
+8. Docs, https://docs.succinct.xyz/docs/sp1/prover-network/faq (fetched 20 Nov 2026): "An average Ethereum block ranges between 300-500M PGUs (including Merkle proof verification for storage and execution of transactions) with our keccak and secp256k1 precompiles." "For a Tendermint light client, the average resource consumption is ~100M PGUs". "We consider programs with <2M PGUs to be \"small\" and by default, the fixed overhead of proving will dominate the proof latency." Limits table: "Maximum gas limit | 1,000,000,000,000 PGUs (1 trillion)"; "Maximum timeout | 24 hours from submission".
+9. Docs, https://docs.succinct.xyz/docs/sp1/prover-network/reserved-capacity: "infrastructure optimized to meet specific performance targets, such as generating proofs in under 30 seconds or sustaining a minimum proving rate of 10 MPGUs/s."
+10. Blog, https://blog.succinct.xyz/introducing-flock/ (published 2026-06-25, by Ron Rothblum of Succinct): "As Justin Thaler lays out, for state-of-the-art zkVMs, proving a computation can cost ten thousand to a million times more than simply performing it." and "The gap widens sharply against general-purpose zkVMs, which run four to six orders of magnitude over native execution."
+
+### E2. First-party measurements in pull requests (asserted, but with raw numbers and one named GPU)
+
+11. PR #2871 "perf(gpu): faster Poseidon2-16 internal layer", https://github.com/succinctlabs/sp1/pull/2871 , merged 2026-07-16, merge commit `83ddde4f2dedefc14483f1bc0d594e5151f523a1`: "RTX 4090, CUDA 13.1." "`cargo run --release -p sp1-gpu-perf --bin node --features native-gnark,experimental -- --program v6/rsp --mode core` (525M cycles), 4 runs each ... baseline | 79.35 s ... this PR | 77.99 s". Workload: RSP (Ethereum block execution), core mode, no recursion. The `node` binary builds one local node with `ProverSemaphore::new(1)` (`sp1-gpu/crates/prover_components/src/builder.rs:106-107`: "// Create a prover permits, assuming a single proof happens at a time."), and the timer wraps `client.prove_with_mode(...)` only (`sp1-gpu/crates/perf/src/bin/node.rs`), so execution inside the prove call is included and setup is excluded. Same PR, micro-benchmarks on the RTX 4090: "`sp1-gpu-commit` `commit` | 2^28 | 76.150 ms | 68.525 ms"; "`sp1-gpu-shard-prover` `prove_trusted_evaluations` | 2^28 | 66.714 ms | 64.190 ms".
+12. PR #2916, https://github.com/succinctlabs/sp1/pull/2916 , merged 2026-07-30: "RTX 4090 (`CUDA_ARCHS=89`), `cargo bench -p sp1-gpu-logup-gkr --bench gkr`, `random/core_2^25` ... `prove` | 42.79 ms | 41.8–42.0 ms".
+13. PR #2847 (closed, not merged, opened 2026-06-16), https://github.com/succinctlabs/sp1/pull/2847 : "RTX 5090 (32 GB), block 21740136, `--mode core`: ... APC 1 ... Shards 25 | Core time 18.43 s". Uses the experimental auto-precompile feature; cycle count not given.
+14. Supported GPU architectures, `sp1-gpu/README.md @0cd151a`: "**Ada Lovelace** (RTX 4090, 4080, etc.): `CUDA_ARCHS=\"89\"` - **Hopper** (H100): `CUDA_ARCHS=\"90\"` - **Blackwell data center** (B100, B200): `CUDA_ARCHS=\"100\"` - **Blackwell GeForce** (RTX 5090): `CUDA_ARCHS=\"120\"`". Docs hardware page: "SP1 currently supports GPUs with CUDA Compute Capability >= 8.0 (e.g., A100, RTX 30/40 series, H100). We recommend GPUs with at least 24 GB VRAM." A throughput figure on H100 or H200: **not found**.
+
+### E3. Derived figures (arithmetic shown)
+
+- From item 11: 525,000,000 cycles / 77.99 s = **6.73 x 10^6 cycles/s on one RTX 4090, core proof only, RSP workload** (baseline 525,000,000 / 79.35 = 6.62 x 10^6). RSP is precompile heavy, so cycles understate its trace; PGU for this run is not given.
+- From items 4 and 8: 300-500 x 10^6 PGU per block / (12 s x 16 GPUs) = 300e6 / 192 = 1.56 x 10^6 to 500e6 / 192 = 2.60 x 10^6 PGU per second per RTX 5090, as a lower bound (99.7% of blocks finished in under 12 s). This pairs a Nov 2025 latency claim with a PGU range read from the docs on 20 Nov 2026.
+- From item 1 and C6: at 2 x 10^6 PGU/s per RTX 4090/5090 node and 5.53 PGU per loop iteration, 2e6 / 5.53 = 3.6 x 10^5 loop iterations per second per GPU; 10^12 iterations = 5.53 x 10^12 PGU = 2.77 x 10^6 GPU-seconds = about 32 GPU-days. This excludes the memory boundary rows of D3/D4 and uses a vendor "in our experience" figure. Also 5.53 x 10^12 PGU is above the Prover Network limit of 10^12 PGU per request (item 8).
+- From item 13: 25 shards / 18.43 s = 1.36 shards per second on one RTX 5090 (core only); at most 402,653,184 cells per shard this bounds the rate at 1.36 x 4.03e8 = 5.5 x 10^8 trace cells per second (upper bound, shards need not be full).
+
+---
+
+## F. Recursion / aggregation overhead
+
+- Structure (docs, https://docs.succinct.xyz/docs/sp1/hypercube/recursion, fetched 20 Nov 2026): "we first apply a \"normalization\" step. The normalize step is a proof-system that proves the correctness of the verification of each core shard, but uses a single uniform shape." "a separate \"compress\" proof-system that take a small (typically 3-4) of shards and proves them jointly ... in a tree like manner until we reach a single \"compressed\" proof." "first the compressed proof is first fed into another proof-system referred to as \"shrink\". ... After this switch we finally compose with the Groth16 proof-system."
+- Code constants @0cd151a: `crates/prover/src/shapes.rs:71`: `pub const DEFAULT_ARITY: usize = 4;` `crates/prover/src/worker/config.rs:183,193`: `DEFAULT_MAX_REDUCE_ARITY: usize = 4`, `DEFAULT_MAX_COMPOSE_ARITY: usize = 4`. `crates/prover/src/components.rs:30-38`: "// NOTE: This constant is not bound deterministically to the trace area of the compress shape used in the prover. ... `pub const RECURSION_LOG_TRACE_AREA: usize = 27;` ... `pub const SHRINK_LOG_TRACE_AREA: usize = 25;`". `sp1-gpu/crates/prover_components/src/builder.rs:15-19`: `pub const RECURSION_TRACE_ALLOCATION: usize = 1 << 27; pub const SHRINK_TRACE_ALLOCATION: usize = 1 << 25;` "/// Taken from \"Total number of Cells\" when generating traces for wrap. Plus an extra 5%. `pub const WRAP_TRACE_ALLOCATION: usize = 85_376_340;`". Compress shape heights: `crates/prover/compress_shape.json` (`"Select": 1087808, "ExtAlu": 795264, "MemoryVar": 661984, "BaseAlu": 592384, "MemoryConst": 492320, "PrefixSumChecks": 224608, "Poseidon2WideDeg3": 158368, "PublicValues": 16`).
+- Derived from those constants (not a measured time): one normalize proof per core shard plus a 4-ary tree gives 1 + 1/3 = 1.33 recursion proofs per core shard, each allocated 2^27 = 134,217,728 cells. 1.33 x 134,217,728 = 1.79 x 10^8 cells per core shard, against at most 4.03 x 10^8 (or 2.85 x 10^8 on a 24 GB GPU) cells for the core shard: about 44% (or 63%) extra trace cells if core shards are full.
+- Published time of compress relative to core for v6: **not found**. Nearest statements:
+  - Docs security model (asserted): "The main downside of using PLONK is that it incurs a higher proving cost than Groth16 by 3-4x. This cost will be negligible for large proofs, whose runtime is dominated by the compress stage."
+  - Docs network FAQ (asserted): "if you generate Groth16 or PLONK proofs on the prover network, you will encounter a fixed overhead for the STARK -> SNARK wrapping step (~6s and ~70s respectively)."
+  - Docs hardware page (asserted): "The final wrapping step requires roughly 14GB of memory for Groth16 and 60GB for PLONK."
+  - PR #3017 (open, 2026-10-21, not in main), https://github.com/succinctlabs/sp1/pull/3017 , RTX 5090 + Threadripper 7970X, gnark step only: "Later proofs, total | 8.3 to 8.4 [Groth16 before] | 2.8 to 3.0 [Groth16 now] | 105 to 109 [PLONK before] | 5.4 to 5.5 [PLONK now]"; "The STARK steps before the gnark step took 3.6 to 20 s in both runs".
+  - measured-by-third-party (unaffiliated GitHub user, `author_association: NONE`), issue #2674, https://github.com/succinctlabs/sp1/issues/2674 , opened 2026-03-23, SP1 v6.0.0, one RTX 4090 24 GB, AMD EPYC 7542, Fibonacci: "Cycle Count | 795,909 cycles | Prove Time | 48.78s" in Groth16 mode; log lines "Reading R1CS took 18.384197042s", "Generating proof took 14.357214023s", "nbConstraints=15965950". No reply from maintainers on the issue at fetch time.
+
+---
+
+## G. Precompile mechanism
+
+- How (docs, https://docs.succinct.xyz/docs/sp1/optimizing-programs/precompile-specification, fetched 20 Nov 2026): "Precompiles are built into the SP1 zkVM and accelerate commonly used operations such as elliptic curve arithmetic and hashing. Under the hood, precompiles are implemented as custom STARK tables dedicated to proving one or few operations. They typically improve the performance of executing expensive operations in SP1 by a few orders of magnitude." "Inside the zkVM, precompiles are exposed as system calls executed through the ecall RISC-V instruction. Each precompile has a unique system call number and implements an interface for the computation." "SP1 also has been designed specifically to make it easy for external contributors to create and extend the zkVM with their own precompiles."
+- Steps in the repo guide `crates/core/machine/src/syscall/precompiles/README.md @0cd151a` ("# Guide to Adding Precompiles in SP1"): define the chip struct and column struct; implement the `Syscall` trait (execution); implement `MachineAir`, `Air`, `BaseAir`; add a `PrecompileEvent` variant; add a `SyscallCode` variant and `from_u32` arm; register in `default_syscall_map`; add to `get_chips_and_costs`; expose `syscall_custom_op` in `zkvm/entrypoint/src/syscalls/` with `asm!("ecall", in("t0") crate::syscalls::CUSTOM_OP, in("a0") x, in("a1") y)`. Parts of this guide use older names (`shard: T`, `arg1: u32`, `default_syscall_map`); it was not rewritten for v6.
+- Syscall number layout, `crates/core/executor/src/syscall_code.rs:10-25 @0cd151a`: "A system call is invoked by the the `ecall` instruction with a specific value in register t0. ... Byte 0: The system call identifier. Byte 1: Whether the handler of the system call has its own table."
+- Adding one changes the machine (the `RiscvAir` enum in `crates/core/machine/src/riscv/mod.rs:97-342`), hence the verifying keys and recursion circuits. A user-level plugin mechanism that keeps the official circuits: **not found**. Docs security model: "users should use SP1 Hypercube with the official release's circuits, verification keys, and verifier configuration."
+- Existing precompiles with a chip at this commit (`SyscallCode::as_air_id`, `syscall_code.rs:321-374`), with cols/row from `rv64im_costs.json`:
+  - Hashes: `SHA_EXTEND` (`ShaExtend` 128 cols x 48 rows per call), `SHA_COMPRESS` (`ShaCompress` 206 x 80 rows), `KECCAK_PERMUTE` (`KeccakPermute` 2640 x 24 rows), `POSEIDON2` (`Poseidon2` 348 x 1 row). Rows per call from `crates/core/executor/src/air.rs:473-480`: `Self::ShaCompress => 80, Self::ShaExtend => 48, Self::KeccakPermute => 24, _ => 1`. The three multi-row hashes also have a control chip (`ShaExtendControl` 18, `ShaCompressControl` 53, `KeccakPermuteControl` 634 cols).
+  - Curves: `ED_ADD` (1347), `ED_DECOMPRESS` (1123), `SECP256K1_ADD` (1599) / `_DOUBLE` (1591), `SECP256R1_ADD` (1599) / `_DOUBLE` (1591), `BN254_ADD` (1599) / `_DOUBLE` (1591), `BLS12381_ADD` (2399) / `_DOUBLE` (2391).
+  - Field towers: `BLS12381_FP_ADD/SUB/MUL` (`Bls12381FpOpAssign` 450), `BLS12381_FP2_ADD/SUB` (880), `BLS12381_FP2_MUL` (1639), `BN254_FP_ADD/SUB/MUL` (306), `BN254_FP2_ADD/SUB` (592), `BN254_FP2_MUL` (1095).
+  - Big integers: `UINT256_MUL` -> `Uint256MulMod` (371 cols); `UINT256_ADD_CARRY`, `UINT256_MUL_CARRY` -> `Uint256Ops` (477 cols).
+  - System: `MPROTECT`, `SIG_RETURN` (experimental untrusted-program mode).
+- Generic big-integer operations: yes, three.
+  - `sys_bigint` / `syscall_uint256_mulmod`: docs https://docs.succinct.xyz/docs/sp1/security/safe-precompile-usage: "The sys_bigint precompile efficiently constrains the computation of (x * y) % modulus, where x, y, modulus are all uint256."
+  - `crates/zkvm/entrypoint/src/syscalls/uint256_ops.rs @0cd151a`: "/// Uint256 addition operation with carry. /// Computes (a + b + c) and returns: - d: the low 256 bits (result % 2^256) - e: the high 256 bits (result // 2^256)" and "/// Uint256 multiply-add operation with carry. /// Computes (a * b + c) and returns: - d: the low 256 bits ... - e: the high 256 bits".
+- Vector / matrix operations: **none found**. No precompile takes a variable-length array or does a dot product. `U256XU2048_MUL` ("Multiplication operation between a 256-bit and a 2048-bit unsigned integer.", `crates/zkvm/entrypoint/src/syscalls/u256x2048_mul.rs`) has a syscall number but no chip: `as_air_id` returns `None` for it and the executor handler is `panic!("This method should be deprecated.");` (`crates/core/executor/src/minimal/precompiles/uint256x2048.rs`). The same holds for `SECP256K1_DECOMPRESS`, `SECP256R1_DECOMPRESS`, `BLS12381_DECOMPRESS`.
+- Precompile work is moved out of the CPU shards: `SP1CoreOpts::default` keeps only `Bls12381Field, Bn254Field, Sha256, Poseidon2, U256Ops` events in the shard that issued them (`retained_events_presets`, `opts.rs:142-147`); other precompile events are deferred to precompile shards, which costs one `Global` row per call (`2 * touched_addresses + syscall_sent`).
+- Patched crates route normal Rust code to precompiles (docs https://docs.succinct.xyz/docs/sp1/optimizing-programs/precompiles lists patches for sha2, sha3, tiny-keccak, k256, p256, secp256k1, curve25519-dalek, bls12_381, substrate-bn, crypto-bigint, rsa at "SP1 6.10.0").

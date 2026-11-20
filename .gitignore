@@ -1,0 +1,12 @@
+# Local copies of fetched third-party pages and data. Never tracked: see attachments/README.md.
+attachments/*
+!attachments/README.md
+
+# Build output and caches
+target/
+__pycache__/
+*.pyc
+.DS_Store
+
+# Local agent state
+.claude/settings.local.json

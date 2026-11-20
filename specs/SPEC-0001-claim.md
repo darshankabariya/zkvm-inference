@@ -1,0 +1,78 @@
+# SPEC-0001. What an accepted proof states
+
+Status: **Draft**, 20 Nov 2026. Not reviewed. It makes no security claim. Its purpose is to pin down what the
+project is trying to prove so that designs can be compared against the same statement.
+
+## 1. Parties
+
+- **Prover:** whoever ran the model and wants to show which reply it gave.
+- **Verifier:** anyone. The verifier has no copy of the weights and no GPU.
+
+## 2. Public inputs
+
+| Input | Meaning |
+|---|---|
+| Program identity | the zkVM's commitment to the guest program (its image or verification key) |
+| Model commitment | a hash or Merkle root of the integer weights and the model configuration |
+| Semantics identifier | which integer forward pass is meant (version of the integer scheme) |
+| Prompt | the prompt token ids, or a hash of them |
+| Reply | the reply token ids, or a hash of them |
+| Decoding rule | greedy, in the first version |
+
+## 3. Statement
+
+> The reply is what the committed integer model returns for the prompt under greedy decoding. For every
+> reply position t, the reply token at t is the arg-max of the logits that the integer forward pass produces
+> at position t - 1 when it reads the prompt followed by the reply tokens before t.
+
+The proof is made after the reply is known. Processing all positions in one pass with a causal mask gives the
+same logits as decoding token by token, because the integer forward pass at a position depends only on the
+tokens up to that position. The guest may therefore order its loops freely.
+
+Every reply token is checked. An end-of-sequence token does not shorten the statement (this follows the
+inference-proofs request).
+
+## 4. What is not stated
+
+- **Closeness to the original model.** The statement is about the integer model. How close its replies stay
+  to the publisher's floating-point release is measured separately and reported as a fidelity figure.
+- **Privacy.** zkVM proofs are generally not zero-knowledge (SP1's documentation says so of its own core
+  proofs). In the first version the prompt and reply are public and nothing is promised about hiding the
+  weights. Whether privacy enters the scope later is open (`docs/05-open-questions.md`, Q11).
+- **Sampling.** Greedy decoding only.
+- **Side channels, timing, and which hardware ran the model.**
+
+## 5. Security
+
+The soundness of an accepted proof is bounded by the weakest of:
+
+1. the zkVM's proof system at its stated security level (and whether that level is proven or conjectured);
+2. any probabilistic check done inside the guest (`SPEC-0002`), including the hash used to derive its
+   challenge;
+3. the binding of the model commitment.
+
+Each release must state all three explicitly, as the publisher of the zkVM states them, and must say that
+the guest code is unaudited until it is audited.
+
+## 6. Trust base
+
+- the zkVM's prover-independent verifier and its parameters;
+- the guest program: the model's forward pass and the library it calls. This is the part a reviewer of this
+  project must read;
+- the procedure that turns published weights into the committed integer weights. A bug here affects
+  fidelity and completeness, not soundness: a proof still shows the committed model's reply.
+
+## 7. Size limits
+
+Most zkVMs cannot hold a multi-gigabyte model in one guest, and some bound the length of one execution
+(`docs/01-baseline.md` section 3.1). The statement may then be proved as several proofs, one per layer or
+group of layers, each taking a hash of its input activations and producing a hash of its outputs. How those
+proofs are joined into one statement is open (Q12).
+
+## 8. Open points
+
+- The exact encoding of every public input.
+- Whether the model commitment is part of the program identity (weights compiled into the guest image) or a
+  separate input that the guest hashes.
+- The join of several proofs (section 7).
+- The fidelity measure and its acceptance level.

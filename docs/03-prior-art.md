@@ -1,0 +1,94 @@
+# 03. Prior art
+
+Searched 20 Nov 2026: eight web searches, a GitHub code search, six pages read in full or in part. This is
+not exhaustive, and closed work is invisible. A search that finds nothing is not proof that nothing exists.
+
+## Short answer
+
+None of the ideas in `02-designs.md` is new. The architecture behind designs 3 and 4 has a well-known name.
+What was not found is a built and measured implementation of design 2 or 3 on a general-purpose GPU zkVM for
+a real language model.
+
+## The named architecture: glue and coprocessor
+
+Vitalik Buterin, "Glue and coprocessor architectures", 2 Sep 2024
+(https://vitalik.eth.limo/general/2024/09/02/gluecp.html). The post observes that AI workloads are "mostly
+matrix multiplication", and that provers for general virtual machines already work this way: "you identify
+the specific expensive operations that make up the bulk of the computation (often that's hashes and
+signatures), and you create specialized modules to prove those operations extremely efficiently. And then you
+just combine the inefficient-but-general RISC-V proving system and the efficient-but-specialized proving
+systems together". Designs 3 and 4 are this pattern applied to tensor operations.
+
+All six zkVMs studied here ship precompiles for hashes, curves or big integers. None ships a matrix or
+inner-product operation (checked for SP1 and OpenVM; not checked in detail for the others).
+
+## The closest paper
+
+Pierre Peigné-Lefebvre, Ky Nguyen, Paul Wang, "Zero knowledge verification for frontier AI training is
+possible", arXiv 2606.05433 (June 2026), https://arxiv.org/abs/2606.05433 . All figures below are the
+paper's own estimates (asserted).
+
+- A zkVM "with native BF16/FP32 precompiles"; RISC Zero is the reference and "the architecture is not coupled
+  to this choice".
+- The guest "does not re-execute, but verifies hints by calling precompiles against Merkle-committed values
+  ... This reduces cost by roughly five orders of magnitude versus full re-execution. The pattern is standard
+  in ZK-ML".
+- A multiply-accumulate precompile at about 90 constraints, an activation table of 2^16 entries at about 15
+  constraints per element, an assumed prover rate of about 10^6 constraints per second per GPU.
+- It targets training and real floating-point arithmetic, so it samples output entries rather than using the
+  random-projection check: "Freivalds and sumcheck fail under non-associative floating-point rounding".
+- It is a blueprint with estimates and a list of open problems, not an implementation.
+
+How this project differs: inference rather than training; integer arithmetic, where the random-projection
+check does apply; and the aim of a measured implementation on an existing zkVM.
+
+## A built system with tensor instructions
+
+Jolt Atlas (ICME Labs), arXiv 2602.17452, 19 Feb 2026, https://arxiv.org/abs/2602.17452 . It extends the Jolt
+proving system "by replacing the RISC-V instruction set architecture with ONNX computational graphs". Its
+paper reports, on a MacBook Pro M3: a 0.25M-parameter nanoGPT proved in about 14 s, and GPT-2 (125M) with
+stage times of about 7.5 s witness, 3.5 s commitment and 16 s sumcheck (asserted; the input length was not
+checked here). It is the nearest built relative of design 4. It gives up ordinary code as a fallback: an
+operation it does not support cannot be proved.
+
+## The random-projection check inside machine-learning proofs
+
+The check (Freivalds, 1977) is standard inside circuits for machine learning:
+
+- EZKL references it in its einsum code (GitHub code search for "freivalds" in `zkonduit/ezkl`: 9 files).
+- The open-source SASH zk-inference-prover references it throughout (68 files in the same search).
+- Inference Labs' zkml-blueprints lists a write-up of a Freivalds-based matmul.
+- The same search finds no mention in `risc0/risc0`, `succinctlabs/sp1` or `openvm-org/openvm`.
+
+## Operation-library provers
+
+These aim at "any model built from supported operations" without a VM: EZKL, DeepProve, ZKTorch, zkPyTorch,
+JSTprove, LuminAIR, Remainder. They are the established route to generality. An unsupported operation needs
+new prover code.
+
+## Related, different setting
+
+- Maverick, arXiv 2609.10264 (9 Sep 2026): delegation of matrix-vector products for private inference, with
+  checking by the client. A two-party protocol, not a proof for third parties.
+- zkVC, arXiv 2504.12217 (16 Apr 2025): fewer constraints for matmul at circuit level.
+- "A Separation Principle for Lookup-Based zkML", ePrint 2026/1390: per-lookup proving cost in one-hot lookup
+  arguments depends on the access pattern, not on the function looked up.
+
+## Leads not opened
+
+- Brevis describes its Pico zkVM as "glue-and-coprocessor" (press coverage only; primary documents not read).
+- RISC Zero 1.2, "application-defined precompiles" (December 2024): the page returned 404 on 20 Nov 2026.
+- powdr "autoprecompiles" on OpenVM (22 Sep 2025): generated precompiles for hot basic blocks, "close to 4x
+  reduction on average" in trace cells (quoted in `research/evidence/openvm-findings.md`; not re-read).
+
+## What was not found
+
+- A guest library that checks matmuls by random projection on an unmodified general-purpose zkVM.
+- A measured cost for a language model proved that way on a GPU.
+- A matrix or inner-product precompile in SP1, OpenVM, RISC Zero, ZisK, Airbender or Jolt.
+- Any zkVM row on the inference-proofs benchmark.
+
+## Consequence
+
+A public write-up must not present the idea as new. The contribution on offer is an implementation and a
+measurement, with these sources cited.

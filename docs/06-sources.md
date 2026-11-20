@@ -1,0 +1,115 @@
+# 06. Sources
+
+Every source used, with the commit or date read. All were read on 20 Nov 2026 unless stated. Longer quotes
+and file-and-line references are in `research/evidence/`.
+
+## Benchmark and model
+
+- inference-proofs benchmark: https://inferenceproofs.ai/checks and https://inferenceproofs.ai (release v1.0,
+  runs to 2026-11-16; site content under CC BY 4.0). Yardstick definition; serving rate 11,876 tokens/s per
+  H200 for Llama 3.1 8B; the two listed systems' multiples (62,160 and 1,317).
+- Llama 3.1 8B shape: https://huggingface.co/unsloth/Meta-Llama-3.1-8B-Instruct/blob/a2856192dd7c25b842431f39c179a6c2c2f627d1/config.json
+  (a public mirror of the model's config; 8,030,261,248 parameters).
+- GPT-2 124M shape: 12 layers, width 768, MLP 3072, 12 heads, vocabulary 50,257 (the standard published
+  configuration; not re-fetched).
+
+## Design documents quoted
+
+- stele at `df602ca` (20 Nov 2026): https://github.com/AbdelStark/stele/blob/df602ca36828f4290145289ed3f2a6c9d36cc1d1/docs/rfcs/RFC-0001-first-principles-and-architecture.md
+  (decision D1 and section 1), `docs/cost-model.md` (N_act = 90,112 per token and layer).
+- tessera at `0f93332` (18 Nov 2026): https://github.com/AbdelStark/tessera/blob/0f93332a3a72ebb0c076de2d2896147008429275/docs/perf/v0.1/decision.md
+  (unit costs measured on one H100: 134.7 ps per committed element, 297.0 ps per lookup, 84.6 ps per
+  tree-level element).
+
+## SP1
+
+- https://github.com/succinctlabs/sp1/blob/0cd151a8d7beaaad4ad245c8f37515d6b4f72597/crates/core/executor/src/artifacts/rv64im_costs.json ,
+  `rv64im_complexity.json`, `crates/core/executor/src/vm/gas.rs` lines 95 to 98,
+  `crates/core/executor/src/report.rs` line 17, `crates/core/executor/src/opts.rs` lines 9 to 16,
+  `crates/primitives/src/fri_params.rs`.
+- https://github.com/succinctlabs/sp1/pull/2871 (merged 16 Jul 2026): 525M cycles in 77.99 s on one RTX 4090.
+- https://docs.succinct.xyz/docs/provers/setup/faq and https://docs.succinct.xyz/docs/sp1/prover-network/faq
+  (undated pages).
+- https://blog.succinct.xyz/introducing-flock/ (25 Jun 2026): the "ten thousand to a million times" sentence.
+
+## OpenVM
+
+- https://github.com/openvm-org/openvm/blob/df4e8c5cce33b31e103be78856a6cc66ed08e410/docs/vocs/docs/pages/specs/reference/rust-frontend.mdx
+  line 38; column structs under `extensions/rv32im/circuit/src/`.
+- https://github.com/axiom-crypto/openvm-eth/tree/gh-pages/benchmarks-dispatch/refs/heads/release-v2.1.0
+  (result file ending `41876887148.md`, 4 Nov 2026).
+- https://blog.openvm.dev/2.0-beta (15 Apr 2026): 19.4 MHz on one RTX 5090.
+  https://blog.openvm.dev/2.0 (29 Jan 2026): execution at 3.8 GHz.
+
+## RISC Zero
+
+- https://github.com/risc0/risc0/blob/5e1be36a7fcadf98f341e348d9314e5f1d519046/risc0/circuit/rv32im/src/zirgen/defs.rs.inc ,
+  `risc0/circuit/rv32im/src/execute/pager.rs` lines 28 to 58, `risc0/circuit/rv32im/src/execute/platform.rs`,
+  `risc0/zkp/src/lib.rs` lines 35 to 46.
+
+## ZisK
+
+- https://github.com/0xPolygonHermez/zisk/blob/8fb64a9e0328a0cafe8ed84cc1ae808279869d6a/docs/ziskemu-op-costs.md ,
+  `book/developer/limits.md`, `pil/zisk.pil`.
+
+## ZKsync Airbender
+
+- https://github.com/matter-labs/zksync-airbender/blob/0decdcdb515e3db01178bf20aac20c18ea6168e2/docs/philosophy_and_logic.md ,
+  `docs/subarguments_used.md`, `circuit_defs/unrolled_circuits/*/verifier/src/generated/circuit_layout.rs`.
+- https://www.zksync.io/airbender (product page). https://www.zksync.io/blog/introducing-airbender-prime
+  (13 Oct 2026). The launch post "Introducing ZKsync Airbender" of 24 Jun 2025, read from a Wayback Machine
+  snapshot of 15 Jul 2025.
+- https://github.com/ethereum/soundcalc : `reports/airbender.md`, `soundcalc/zkvms/airbender/airbender.toml`
+  (configuration dated 24 Feb 2026).
+
+## Jolt
+
+- https://github.com/a16z/jolt/blob/fe1cc674aa40a6036ff7310ee2344644bb45093a/book/src/how/optimizations/inlines.md
+  line 149, `scripts/bench/README.md` lines 99 to 130, `book/src/how/akita.md` line 73,
+  `book/src/roadmap/streaming.md`, `README.md` line 49.
+
+## Cross-checks
+
+- ethproofs: https://ethproofs.org/api/blocks (public endpoint; blocks 26453679 to 26454875 and 26455107 to
+  26455406, both 20 Nov 2026), https://ethproofs.org/clusters . Proving times and cycle counts there are
+  reported by the prover teams themselves. Rental price index: US$0.602074 per RTX 5090-hour, week of
+  16 Nov 2026.
+- Ethereum Foundation zkEVM benchmark runs: https://github.com/eth-act/zkevm-benchmark-runs/tree/7c1256a7293c39310863912834a4a6ffae75920e/data
+  (30 Dec 2025): `proving/1xL40s/10M-gas-limit`, `proving/8x5090/10M-gas-limit`,
+  `executions/1xL40s/10M-gas-limit`.
+
+## Prior art
+
+- https://vitalik.eth.limo/general/2024/09/02/gluecp.html (2 Sep 2024).
+- https://arxiv.org/abs/2606.05433 (June 2026). https://arxiv.org/abs/2602.17452 (19 Feb 2026).
+- https://arxiv.org/abs/2609.10264 (9 Sep 2026). https://arxiv.org/abs/2504.12217 (16 Apr 2025).
+  https://eprint.iacr.org/2026/1390 .
+- GitHub code search for "freivalds" in `zkonduit/ezkl`, `sg-ai-safety-hub/zk-inference-prover`,
+  `ICME-Lab/jolt-atlas`, `ddkang/zkml`, `uiuc-kang-lab/zk-torch`, `risc0/risc0`, `succinctlabs/sp1`,
+  `openvm-org/openvm` (counts 9, 68, 1, 0, 0, 0, 0, 0).
+
+## What was re-checked by hand
+
+The evidence files were collected by automated readers. These figures were then checked again, directly
+against the source, before being used:
+
+- SP1: the cost and constraint tables, the gas formula, pull request 2871, both documentation quotes.
+- OpenVM: the CI result file, the 512 MB memory limit, both blog figures.
+- RISC Zero: trace widths, paging constants, FRI parameters.
+- ZisK: the cost table and the limits table.
+- ethproofs: the per-GPU rates, recomputed from a second, independent fetch
+  (`research/evidence/scripts/ethproofs_rates.py`).
+- Ethereum Foundation runs: the rates, recomputed from the repository snapshot
+  (`research/evidence/scripts/ef_benchmark_rates.py`).
+- Airbender: the circuit layouts (extracted with `research/evidence/scripts/airbender_widths.py`), the launch
+  post and the product page.
+- Jolt: every quote used.
+- Prior art: every quote in `03-prior-art.md` except the entries under "Leads not opened".
+
+Not re-checked: OpenVM's per-chip column counts and its boundary-cost derivation; SP1's split of columns by
+class; ZisK's per-instruction sums; the reading that RISC Zero uses one row per instruction.
+
+## Evidence scripts
+
+`research/evidence/scripts/` holds the small scripts used for the cross-checks. They read local copies of
+public data (`attachments/raw/`, not tracked) and take the path as an argument.

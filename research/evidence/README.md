@@ -1,0 +1,35 @@
+# Evidence files
+
+Quotes and code references from primary sources, collected on 20 Nov 2026. Each file names the commit it
+read. The quotes are verbatim; the "derived" lines in these files are the collector's arithmetic and are
+labelled as such.
+
+| File | Covers | State |
+|---|---|---|
+| `sp1-findings.md` | SP1 6.10.0 at `0cd151a`: instruction set, limits, proof system, cost table, memory checking, throughput, recursion, precompiles | complete |
+| `openvm-findings.md` | OpenVM 2.1.0 at `df4e8c5c`: the same items, plus the unreleased 64-bit line | complete |
+| `risc0-findings.md` | RISC Zero 3.1.0 at `5e1be36`: instruction set, limits, proof system, trace width, paging | partial: no throughput, recursion or accelerator sections |
+| `zisk-findings.md` | ZisK 1.4.0-alpha at `8fb64a9`: instruction set, limits, proof system, cost table, memory checking, precompile mechanism | partial: no throughput or recursion sections |
+| `jolt-findings.md` | Jolt at `fe1cc67`: instruction set, memory, trace length | partial: stops before proof system and throughput |
+| `airbender-notes.md` | ZKsync Airbender at `0decdcd`: design, circuit widths, limits, published rates | notes extracted by hand |
+| `crosscut-findings.md` | ethproofs data and the Ethereum Foundation's zkEVM benchmark runs | partial: the sections on machine learning inside zkVMs and on overhead statements were not written |
+
+How they were made: automated readers worked from public sources only, with instructions to quote exactly,
+to give a link and a commit or date for every item, to write "not found" rather than estimate, and to
+separate vendor statements from third-party measurements. The figures that the results depend on were then
+re-checked by hand; `docs/06-sources.md` lists which were and which were not.
+
+`<scratch>` in these files stands for a local working folder that is not part of this repository.
+
+`scripts/` holds the small programs used for the cross-checks:
+
+| Script | What it does |
+|---|---|
+| `ethproofs_rates.py` | per-GPU cycles per second for each cluster, from saved responses of the public ethproofs blocks endpoint |
+| `ethproofs_blocks_stats.py`, `ethproofs_blocks_fit.py` | the longer statistics and straight-line fits quoted in `crosscut-findings.md` |
+| `ef_benchmark_rates.py` | joins proving times and cycle counts in a snapshot of `eth-act/zkevm-benchmark-runs` |
+| `airbender_widths.py` | reads the column counts out of Airbender's generated circuit layouts |
+| `htmltext.py`, `pdftext.py` | turn a saved page or PDF into plain text for searching |
+
+They take a path to locally saved data as their argument. The data itself is not tracked
+(`attachments/README.md`).
