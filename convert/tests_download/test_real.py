@@ -68,8 +68,12 @@ class FloatCopy(unittest.TestCase):
                 ref = model(torch.tensor([ids])).logits[0].numpy().astype(np.float64)
             got = floatmodel.forward(sd, ids, n_head)
             self.assertLess(float(np.abs(got - ref).max()), 0.02)
-            self.assertEqual(got.argmax(axis=-1).tolist(), ref.argmax(axis=-1).tolist())
-
+            # Same top token wherever the reference is not within 0.1 of a tie (float32 against
+            # float64 may break a near-tie either way).
+            ordered = np.sort(ref, axis=-1)
+            clear = (ordered[:, -1] - ordered[:, -2]) > 0.1
+            self.assertGreater(int(clear.sum()), len(ids) // 2)
+            self.assertEqual(got.argmax(axis=-1)[clear].tolist(), ref.argmax(axis=-1)[clear].tolist())
 
 if __name__ == "__main__":
     unittest.main()
