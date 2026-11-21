@@ -373,9 +373,10 @@ involved; these are measurements of this project's own programs on one laptop.
   `model.safetensors` (never a pickle file) into the ignored `attachments/raw/gpt2/`, each file checked
   against a SHA-256 written in `scripts/m1-setup.sh`. PyTorch has a package for the system's Python 3.14,
   so no other interpreter was installed.
-- Decision P-7 was taken as `plan/ARCHITECTURE.md` asked: about half an hour of looking for a published
-  integer scheme that fits, recorded in `research/evidence/integer-schemes.md`, then a scheme defined
-  here (decision D-008).
+- Decision P-7 (reuse a published integer scheme or define one) was taken in two steps: a short look for
+  a published scheme that fits, recorded in `research/evidence/integer-schemes.md`, then a scheme
+  defined here (decision D-008). The look took about half an hour; that is an estimate of the time
+  spent, it was not measured, and no document had set a time for it.
 - The scheme was built in NumPy first, because fidelity is cheap to learn there. An attempt is a complete
   scheme measured on the prompt set against the published model run unchanged in PyTorch. The prompt set
   is 20 prompts written for this repository, 1,070 tokens; the calibration text of the converter is 12
@@ -425,8 +426,10 @@ involved; these are measurements of this project's own programs on one laptop.
    embedding and after every half block, 500 digests; the same for the greedy replies and for one
    sequence of 1,024 tokens, 51,463,168 logits (measured). On the synthetic models every logit is compared
    as a number, and the Rust tests also run in a build with overflow checks.
-6. **The forward pass is defined for every valid weights file.** The specification bounds every
-   intermediate value below 2^63 from the clamps and the types alone. One synthetic model fills every
+6. **The forward pass is defined for every valid weights file.** The specification bounds the values
+   inside the forward pass below 2^63 from the clamps and the types alone: section 9 of SPEC-0003 lists
+   the 20 that can be largest, and `model/m1_products.py` computes each bound and checks that it fits a
+   signed 64-bit integer (derived, `python3 -I model/m1_products.py`). One synthetic model fills every
    array with random values over its valid range; NumPy, Rust with overflow checks and plain Python
    integers agree on it.
 7. **The hinted products are the ones `model/designs.py` assumed.** Seven kinds; 195,674,624 results for
@@ -439,8 +442,10 @@ involved; these are measurements of this project's own programs on one laptop.
    4.23 x 10^8 to 4.36 x 10^8 cycles (projected, `model/m1_products.py`). `plan/ARCHITECTURE.md`,
    `docs/04-zkvm-choice.md` and `docs/FAQ.md` said 124 MB and now give the measured size.
 9. **No calibrated format was exceeded on the prompt set.** Over all passes of the fidelity report no
-   query, key, value, residual value or GELU input hit a clamp; 11 activations did, by one unit, where
-   rounding lifts the largest entry of a row above the bound (measured).
+   query, key, value, residual value or GELU input hit a clamp; 11 activations did (counts measured;
+   transcript, section 5). Those 11 are in the last step of `Quantise`, where rounding can lift the
+   largest entry of a row one above the bound. By how much a clamp changed a value was not measured:
+   the program counts changed values only.
 10. **Speed.** The Rust command took 1.74 s for the 20 prompts and 1.65 s for the 1,024-token sequence,
     with logits at every position, on 14 threads (measured by the program, one run each). The exit test
     took 119.25 s and the whole test suite 158.20 s once built (measured, one run each; transcript,

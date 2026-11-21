@@ -17,8 +17,8 @@ Sections 3 to 7 are the definition. Sections 8 to 12 explain and are not needed 
   the figures are in the run transcript), tokenisation (the forward pass starts from token ids), sampling,
   and everything about proofs.
 - **The model is the weights file.** Any file that passes the validity rules of section 5.3 defines a
-  model, and the forward pass is defined for it without exception: no input makes an operation overflow or
-  leaves a result undefined. The converter of section 8 is one way to make such a file.
+  model, and the forward pass is defined for it without exception: no input makes an operation overflow
+  (section 9) or leaves a result undefined. The converter of section 8 is one way to make such a file.
 
 ## 2. Identifiers
 
@@ -351,7 +351,9 @@ values a prover would hand to the guest and the guest would check (`SPEC-0002`).
 Every bound is at most 2^31 - 1 by the definitions of `A(n)` and `QK` in section 3, and
 `2^16 * V_MAX` = 1,073,676,288. The bounds hold for the sum of the absolute values of the terms, so every
 partial sum is within int32 as well, in any order of addition. They follow from the clamps of the forward
-pass and from the type of the weights alone: they hold for every valid file and every input.
+pass and from the type of the weights alone: they hold for every valid file and every input. The script
+named below evaluates the bounds for every header that section 5.1 allows and finds none above 2^31 - 1
+(derived).
 
 For GPT-2 124M (derived, `python3 -I model/m1_products.py`):
 
@@ -419,22 +421,41 @@ taken whole is in `plan/DECISIONS.md`, D-008.
 
 ## 9. Why 64 bits are enough (informative)
 
-For every valid file and every input:
+The table gives the largest magnitude that the values of each step can reach, for every valid file and
+every input. Every figure in it is derived: `python3 -I model/m1_products.py` computes each one from the
+constants of section 3, the limits of the header (5.1) and the validity rules (5.3), and prints it under
+the heading "the largest values inside the forward pass"; the columns "Largest magnitude" and "Because"
+are that output. The script stops with an error if a value does not fit. "Plus rounding" means: with the
+term `2^(s-1)` that `rshr` adds before it divides.
 
-| Where | Largest magnitude | Because |
-|---|---|---|
-| 4.2, product before the shift | 2^55 | 128 x 2^24 x 2^24 |
-| 4.3, `c[j]` | 2^25 | residual values are within `RES_MAX` |
-| 4.3, sum of squares | 2^62 | `d` <= 4,096 terms of at most 2^50 |
-| 4.3, `var * 2^(2h)` | below 2^62 | choice of `h`; `var` >= 1 because `eps` >= 1 |
-| 4.3, `c[j] * inv` | 2^57 | `inv` <= 2^32 |
-| 4.3, `n[j] * G[j]` | about 2^52 | `|n[j]|` is about `sqrt(d) * 2^14` at most |
-| 4.4, `rshr(o[j], s)` | `|o[j]| + 2^29` | |
-| 4.5, `Y[i] * M[i]` plus the rounding term | below 2^63 | 2^31 x 2^31 = 2^62, plus at most 2^61 |
-| 4.6, `zmax - z[j]` | 2^62 | `|z[j]|` <= 2^61 |
-| 4.6, `sum_j e[j]` | 2^46 | at most 2^16 positions of at most 2^30; at least 2^30, since the largest `z` gives `EXP[0]` |
-| 4.6, `e[j] * inv` | 2^62 | `e[j]` is at most the sum |
-| 4.7, `g * 2^6` | 2^30 | |
+| Step | Value | Largest magnitude | Because |
+|---|---|---|---|
+| 4.2 | `HEAD_W[k][j] * EMB_M[k] * EMB_C[j]`, plus rounding | below 2^62 | 128 x (2^24 - 1)^2 is below 2^55; rounding adds at most 2^61 |
+| 4.2 | `rshr(...) + WPE[t][j]` | below 2^55 | the shift `EMB_K` is at least 1; `WPE[t][j]` is an int32 |
+| 4.3 | `sum_j x[j] + floor(d / 2)` | below 2^36 | at most 4,096 values within `RES_MAX` |
+| 4.3 | `c[j]` | below 2^25 | `x[j]` and `mean` are both within `RES_MAX` |
+| 4.3 | `sum_j c[j]^2` | below 2^62 | at most 4,096 terms, each below 2^50 |
+| 4.3 | `var` | below 2^51 | at most the largest `c[j]^2` plus `ln_eps`; at least 1, as `ln_eps` is |
+| 4.3 | `var * 2^(2h)` | below 2^62 | the choice of `h`, which is between 5 and 30; at least 2^60, so `s` is at least 2^30 and `inv` at most 2^32 |
+| 4.3 | `c[j] * inv`, plus rounding | below 2^58 | `inv` is at most 2^32; the shift `48 - h` is between 18 and 43 |
+| 4.3 | `n[j]` | below 2^21 | `var > c[j]^2 / d`, so `c[j]^2 / var < d`: at most 2^14 x sqrt(4,096) + 1 |
+| 4.3 | `n[j] * G[j]`, plus rounding | below 2^52 | `G[j]` is an int32; rounding adds 2^7 |
+| 4.3 | `o[j]` | below 2^44 | that product shifted by 8, plus `B[j]`, an int32 |
+| 4.4 | `o[j]`, plus rounding | below 2^44 | the largest input is a LayerNorm output; rounding adds at most 2^29 |
+| 4.5, 4.9 | `Y[i] * M[i]`, plus rounding | below 2^63 | `Y[i]` is within 2^31 - 1 (section 7), `M[i]` is an int32; rounding adds at most 2^61 |
+| 4.5 | `out[i]` | below 2^62 | the shift `K - s` is at least 1; `B[i]` is an int32 |
+| 4.6, 4.8 | `x[t][j] + r[j]` | below 2^62 | a residual value plus an `out[i]` |
+| 4.6 | `S[j] * SCORE_M[h]`, plus rounding | below 2^63 | `S[j]` is within 2^31 - 1 (section 7), `SCORE_M[h]` is an int32; rounding adds at most 2^61 |
+| 4.6 | `zmax - z[j]` | below 2^62 | the magnitude of `z[j]` is below 2^61, because `SCORE_K` is at least 1 |
+| 4.6 | `sum_j e[j]` | 2^46 | at most 65,536 positions, each at most 2^30; at least 2^30, since the largest `z` gives `EXP[0]`, so `inv` is at most 2^32 |
+| 4.6 | `e[j] * inv` | 2^62 | `e[j]` is at most 2^30 and `inv` at most 2^32 |
+| 4.7 | `g * 2^6` | 2^30 | `g` is within `GELU_IN_MAX` = 2^24 |
+
+All 20 are below 2^63, so each fits a signed 64-bit integer (derived, same script). The script also
+prints the exact bound behind each "below". The values of section 4 that have no row are smaller than
+one that has: a row's value before its rounding term is added or after its shift, a clamped value, an
+int32 operand, product result or table entry, or a quantity named in the last column. The rows were
+listed by hand from section 4: the script checks the arithmetic, not that the list is complete.
 
 `tests/fixtures/synth-c.bin` fills every array with values over its whole valid range; the NumPy
 implementation, the Rust implementation in a build with overflow checks, and the plain Python oracle give

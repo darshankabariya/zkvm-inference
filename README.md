@@ -97,8 +97,8 @@ plan/            roadmap, decisions, architecture and build plan of the first pr
                  directions, prompts for the research and build sessions,
                  checklist before going public
 model/           the cost model: model.py (baseline), designs.py (design estimates), kernels/ (RISC-V loops),
-                 m0_sp1.py (figures derived from the M0 run), m1_products.py (matrix products and weights
-                 file of the integer GPT-2), m1_runs.py (figures derived from the M1 run)
+                 m0_sp1.py (figures derived from the M0 run), m1_products.py (matrix products, weights
+                 file and largest values of the integer GPT-2), m1_runs.py (figures derived from the M1 run)
 convert/         milestone M1, Python: converter from the published GPT-2 weights to the integer weights
                  file, NumPy reference of the integer forward pass, float reference, fidelity report
 crates/          milestone M1, Rust: model (the integer forward pass, no_std) and host (native command);
@@ -149,10 +149,19 @@ converts the weights into `out/gpt2-int.bin`, 128,057,104 bytes, also ignored. I
 packages it downloads in its own cache outside the checkout.
 
 GPT-2 is released by OpenAI under its "Modified MIT License"
-(https://github.com/openai/gpt-2/blob/9b63575ef42771a015060c964af2c3da4cf7c8ab/LICENSE). This repository
-tracks none of its weights and none of its vocabulary files, and nothing derived from the weights. The
-converter uses floating point, so another machine may write a weights file that differs from the recorded
-one in a few integers; the tests then still compare the two implementations on that file
+(https://github.com/openai/gpt-2/blob/9b63575ef42771a015060c964af2c3da4cf7c8ab/LICENSE). What this
+repository tracks of it, and what it does not:
+
+| | |
+|---|---|
+| Not tracked | GPT-2's weights; its vocabulary files; the integer weights file the converter makes from the weights; the output of the float reference |
+| Tracked: SHA-256 digests | of the downloaded files (`scripts/m1-setup.sh`); of the integer weights file, and of the converted model's logits and top tokens on the 20 prompts and on the 1,024-token sequence (`tests/expected/`, and the transcript) |
+| Tracked: reply token ids | the greedy replies of 16 tokens that the converted GPT-2 124M wrote to the 20 prompts, as token ids (`tests/expected/gpt2-int.greedy.txt`). This is content created with GPT-2 |
+| Tracked: token ids of this repository's own text | what GPT-2's tokenizer gives for the prompts and the calibration text, both written here (`tests/prompts/`, `convert/calibration/`) |
+| Tracked: counts | what the transcript reports about runs of the model, such as the agreeing positions of the fidelity report (`research/runs/M1-exit-test.md`) |
+
+The converter uses floating point, so another machine may write a weights file that differs from the
+recorded one in a few integers; the tests then still compare the two implementations on that file
 (`specs/SPEC-0003-integer-gpt2.md`, section 8).
 
 No GPU, Docker or account is needed. Tested on arm64 macOS only; on Linux the PyTorch package is much
@@ -201,7 +210,7 @@ build output under `spike/m0`, is in `research/runs/M0-exit-test.md`, sections 6
 python3 -I model/model.py      # operation counts, cycles, per-zkVM multiples (docs/01)
 python3 -I model/designs.py    # design 2 to 4 estimates and the GPT-2 sizing (docs/02)
 python3 -I model/m0_sp1.py     # per-byte costs, memory rows and projections from the M0 run (docs/05)
-python3 -I model/m1_products.py  # the matrix products of the integer GPT-2 and its weights file (SPEC-0003)
+python3 -I model/m1_products.py  # products, weights file, largest values of the integer GPT-2 (SPEC-0003)
 python3 -I model/m1_runs.py    # percentages, run times and memory from the M1 run (docs/05)
 ```
 

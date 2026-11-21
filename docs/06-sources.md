@@ -59,6 +59,13 @@ section H):
   (text dated 26 Jan 2026) and https://www.nvidia.com/en-us/drivers/nvidia-license/ (text marked
   "v. February 25, 2025"; its section 2.8 limits GeForce drivers to owned hardware outside data centres).
 - The canonical Apache-2.0 text, https://www.apache.org/licenses/LICENSE-2.0.txt , for comparison.
+- The patched `sha2` crate, tag `patch-sha2-0.10.9-sp1-6.10.0` of
+  https://github.com/sp1-patches/RustCrypto-hashes (a build dependency of the spike's guest; fetched by
+  Cargo, not copied here).
+- Protocol Buffers compiler 29.4, https://github.com/protocolbuffers/protobuf/releases/tag/v29.4 (a build
+  tool; downloaded by `scripts/install-protoc.sh`, not tracked).
+
+Measured here on 21 Nov 2026, in SP1's local executor: `research/runs/M0-exit-test.md`.
 
 ## Milestone M1: the integer GPT-2
 
@@ -93,13 +100,6 @@ Read or downloaded on 21 Nov 2026. What was read of each paper is stated in
   check that `crates/model` compiles for the guest target.
 - Python packages, from PyPI through `uv`, versions in `convert/uv.lock`: NumPy, PyTorch, transformers,
   safetensors, tokenizers. Rust crate `sha2` 0.10.9, in `Cargo.lock`.
-- The patched `sha2` crate, tag `patch-sha2-0.10.9-sp1-6.10.0` of
-  https://github.com/sp1-patches/RustCrypto-hashes (a build dependency of the spike's guest; fetched by
-  Cargo, not copied here).
-- Protocol Buffers compiler 29.4, https://github.com/protocolbuffers/protobuf/releases/tag/v29.4 (a build
-  tool; downloaded by `scripts/install-protoc.sh`, not tracked).
-
-Measured here on 21 Nov 2026, in SP1's local executor: `research/runs/M0-exit-test.md`.
 
 ## OpenVM
 

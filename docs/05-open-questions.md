@@ -178,16 +178,16 @@ model and this project's own programs.
 
 ### Q22, first half: which scheme
 
-About half an hour went into looking for a published integer-only scheme that could be taken as it is.
-None of those read could: each needs training or fine-tuning, or targets another kind of model, or is not
-defined exactly enough to be implemented twice with the same integers
-(`../research/evidence/integer-schemes.md` says what was read and what was not). The scheme was therefore
-defined here, from known parts: int8 matrices with one scale per row, activations of up to 14 bits with
-one power-of-two scale per token, exact int32 matrix products, requantisation by an integer multiplication
-and a shift, LayerNorm with an integer square root, and tables for the exponential and for GELU. Two
-implementations of it, in NumPy and in Rust, print the same digest of all logits of each of 20 prompts
-(53,774,990 logits), of the residual stream after every half block, and of a sequence of 1,024 tokens
-(measured).
+A short look was made for a published integer-only scheme that could be taken as it is: about half an
+hour, which is an estimate of the time spent and was not measured. None of those read could: each needs
+training or fine-tuning, or targets another kind of model, or is not defined exactly enough to be
+implemented twice with the same integers (`../research/evidence/integer-schemes.md` says what was read and
+what was not). The scheme was therefore defined here, from known parts: int8 matrices with one scale per
+row, activations of up to 14 bits with one power-of-two scale per token, exact int32 matrix products,
+requantisation by an integer multiplication and a shift, LayerNorm with an integer square root, and tables
+for the exponential and for GELU. Two implementations of it, in NumPy and in Rust, print the same digest
+of all logits of each of 20 prompts (53,774,990 logits), of the residual stream after every half block,
+and of a sequence of 1,024 tokens (measured).
 
 ### Q22, second half: what fidelity was measured
 

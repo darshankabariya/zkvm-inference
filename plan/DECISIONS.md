@@ -75,10 +75,11 @@ requantisation by an integer multiplication and a shift; LayerNorm with an integ
 exponential and GELU as tables stored in the weights file; and the embedding matrix, which is also the
 output head, stored with its mean row removed and its columns equalised.
 
-Why not a published scheme: about half an hour was spent looking, and none of what was read could be taken
-whole. Each needs training or fine-tuning, or targets another kind of model, or is not defined exactly
-enough to be implemented twice with the same integers (`research/evidence/integer-schemes.md`, which says
-what was read and what was not). The parts of the scheme are known techniques; none is new here.
+Why not a published scheme: a short look was made (about half an hour, an estimate of the time spent, not
+measured), and none of what was read could be taken whole. Each needs training or fine-tuning, or targets
+another kind of model, or is not defined exactly enough to be implemented twice with the same integers
+(`research/evidence/integer-schemes.md`, which says what was read and what was not). The parts of the scheme
+are known techniques; none is new here.
 
 The evidence, all from milestone M1 on GPT-2 124M (`research/runs/M1-exit-test.md`, recorded in the night
 of 21 to 22 Nov 2026 on one laptop):

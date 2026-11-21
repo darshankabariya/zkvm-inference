@@ -1,9 +1,10 @@
 # Published integer schemes for transformers: what was looked at for decision P-7
 
-Collected on 21 Nov 2026, in about half an hour, for milestone M1 (`plan/DECISIONS.md`, D-008). The question
-was narrow: is there a published integer-only scheme that could be taken as it is for GPT-2 124M, under the
-constraints of this build? This is a short look, not a survey. For each source it says what was read; a
-statement about a paper rests on that reading and on nothing else.
+Collected on 21 Nov 2026 for milestone M1 (`plan/DECISIONS.md`, D-008), in about half an hour; that is an
+estimate of the time spent, it was not measured. The question was narrow: is there a published integer-only
+scheme that could be taken as it is for GPT-2 124M, under the constraints of this build? This is a short look,
+not a survey. For each source it says what was read; a statement about a paper rests on that reading and on
+nothing else.
 
 ## What the build needs from a scheme
 

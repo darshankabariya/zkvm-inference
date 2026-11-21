@@ -4,7 +4,12 @@ Data shared by the tests of the integer GPT-2 (`specs/SPEC-0003-integer-gpt2.md`
 live with the code: `convert/tests/` (Python), `crates/model/tests/` and `crates/host/tests/` (Rust).
 `scripts/test-all.sh` runs them all.
 
-Nothing here comes from GPT-2's weights or vocabulary files. The prompts were written for this repository.
+No weights and no vocabulary file of GPT-2 are here, and no integer weights file made from them. Three
+kinds of data here were made with GPT-2: the token ids in `prompts/`, which are what GPT-2's tokenizer
+gives for this repository's own text; the SHA-256 digests in `expected/`, of the integer weights file and
+of the converted model's logits and top tokens; and the greedy replies in `expected/`, token ids that the
+converted GPT-2 124M wrote. `vectors/` and `fixtures/` are made without the GPT-2 files. The prompts were
+written for this repository.
 
 | Folder | What | Made by |
 |---|---|---|
