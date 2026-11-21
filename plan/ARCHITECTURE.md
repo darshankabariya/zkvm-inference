@@ -32,7 +32,8 @@ The zkVM was confirmed at milestone M0 on 21 Nov 2026. The licence of SP1 and of
 the development machine, an arm64 Mac, and its executor ran a trivial guest, a guest that reads, sums and
 hashes 100 MB, a hint example and a field-arithmetic spike, each checked against native values
 (`research/runs/M0-exit-test.md`). SP1's prover has not been run: it needs an NVIDIA GPU on x86-64 Linux,
-and that is milestone M5.
+and that is milestone M5. Which GPU may be rented for it is open: NVIDIA's driver licence has a limit on
+GeForce cards (risk 5 below).
 
 ## Components
 
@@ -103,6 +104,12 @@ The first release is a research prototype and says so.
 | GPU time on SP1's published rate | 20 hours | 27 to 55 minutes |
 | Rental cost per reply at $0.60 per RTX 5090-hour | $12 | $0.27 to $0.56 |
 
+The last two rows assume RTX 5090 cards, rented: the rate was reported on that card and the price is a
+rental index for it. Whether such a card may be used as rented is open, because NVIDIA's driver licence
+limits GeForce drivers to hardware the user owns and excludes data-centre deployment (risk 5 below). On
+another card both rows change. No rental price was collected for one, and the measured SP1 rates on one
+are for the previous generation of SP1 (`docs/01-baseline.md`, section 3.4).
+
 Consequences for the build:
 
 - Cycle counts come from SP1's executor on a laptop and cost nothing. Design 1 is only ever run on a short
@@ -129,7 +136,8 @@ Consequences for the build:
   build; five repeats of that case on its own had 8.10 to 8.21 GB, and a sum over 400 MB had 8.45 GB).
   It appears to level off on longer runs; that has not been measured.
 - Proving needs an NVIDIA GPU with at least 24 GB on x86-64 Linux with the CUDA 12 runtime (SP1's
-  documentation). The whole build is planned inside a rental budget of US$30 (`BUILD-PLAN.md`).
+  documentation). The whole build is planned inside a rental budget of US$30 (`BUILD-PLAN.md`), which
+  assumes rented RTX 5090 cards; which card may be rented is open (risk 5).
 
 ## Risks, in order
 
@@ -145,5 +153,13 @@ Consequences for the build:
    spike guests but proved nothing, so proving memory is still unknown. What M0 found: the build needs
    `protoc`; on an arm64 Mac SP1 uses its portable executor; an 800 MB input buffer is read without
    trouble; the executor's memory with gas estimation on is the figure to watch.
-5. **Licence of the GPU prover.** Settled at M0 for SP1 (`DECISIONS.md`, D-007). The terms of the GPU rental
-   provider are still to be read before M5.
+5. **Licences around the GPU prover.** SP1's own licence is settled at M0 (`DECISIONS.md`, D-007). Two
+   things are not. First, NVIDIA's driver licence, which the proving host needs, says in its section 2.8:
+   "You agree that GeForce or Titan SOFTWARE: (i) is licensed for use only on GeForce or Titan hardware
+   products you own, and (ii) is not licensed for datacenter deployment." The cost table above assumes
+   rented RTX 5090 cards, which are GeForce products. Whether section 2.8 reaches the driver on a rented
+   Linux host was not established (`research/evidence/sp1-findings.md`, section H1;
+   `docs/05-open-questions.md`, Q18). Second, the terms of the GPU rental provider are still unread.
+   Mitigation: before anything is rented at M5, the choice of GPU is checked against section 2.8 and the
+   provider's terms are read. If the card has to be one outside the GeForce line, the rate and the rental
+   price in the cost table are replaced and the budget is stated again before a go-ahead.

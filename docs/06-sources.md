@@ -39,9 +39,10 @@ section H):
 
 - SP1 release `v6.10.0`, https://github.com/succinctlabs/sp1/tree/d83ed91f96701209613720708f36ffce0e98ed33 :
   `LICENSE-MIT`, `LICENSE-APACHE`, `Cargo.toml`, the manifests under `sp1-gpu/crates/` and `crates/cuda/`,
-  `crates/cuda/src/server.rs`, `.github/workflows/release.yml`, `sp1up/install`, `sp1up/sp1up`,
-  `crates/cli/src/commands/install_toolchain.rs`, `crates/core/executor/src/vm/gas.rs`, `report.rs`,
-  `opts.rs`, `build.rs`, `crates/core/machine/src/utils/prove.rs`, `crates/core/machine/src/memory/global.rs`,
+  `crates/cuda/src/server.rs`, `sp1-gpu/README.md`, `.github/workflows/release.yml`, `sp1up/install`,
+  `sp1up/sp1up`, `crates/cli/src/commands/install_toolchain.rs`, `crates/core/executor/src/vm/gas.rs`,
+  `report.rs`, `opts.rs`, `build.rs`, `crates/core/machine/src/utils/prove.rs`,
+  `crates/core/machine/src/memory/global.rs`,
   `crates/prover/src/worker/controller/global.rs`, `crates/prover/src/worker/prover/execute.rs`,
   `crates/zkvm/lib/src/io.rs`, `crates/zkvm/entrypoint/src/lib.rs`, `crates/sdk/src/prover/execute.rs`,
   and the two cost tables `rv64im_costs.json` and `rv64im_complexity.json`.
@@ -54,7 +55,8 @@ section H):
   `optimizing-programs/cycle-tracking`, `optimizing-programs/precompiles`, `optimizing-programs/prover-gas`.
 - https://docs.succinct.xyz/legal/disclaimer (undated page).
 - NVIDIA's licences for what the GPU prover needs on its host: https://docs.nvidia.com/cuda/eula/index.html
-  (text dated 26 Jan 2026) and https://www.nvidia.com/en-us/drivers/nvidia-license/ (undated page).
+  (text dated 26 Jan 2026) and https://www.nvidia.com/en-us/drivers/nvidia-license/ (text marked
+  "v. February 25, 2025"; its section 2.8 limits GeForce drivers to owned hardware outside data centres).
 - The canonical Apache-2.0 text, https://www.apache.org/licenses/LICENSE-2.0.txt , for comparison.
 - The patched `sha2` crate, tag `patch-sha2-0.10.9-sp1-6.10.0` of
   https://github.com/sp1-patches/RustCrypto-hashes (a build dependency of the spike's guest; fetched by

@@ -1,7 +1,8 @@
 # M0 exit test: transcript
 
 Date: 21 Nov 2026. Milestone M0 of `plan/BUILD-PLAN.md` (toolchain spike). **Result: passed.** The M0 stop
-rule (the GPU prover's licence does not allow this use) did not fire.
+rule (the GPU prover's licence does not allow this use) did not fire. One limit outside that licence is
+open for milestone M5: NVIDIA's driver licence and rented GeForce cards (end of section 1).
 
 Everything below ran in SP1's local executor on a laptop. Nothing was proved and no GPU was used. These
 figures are measurements of this project's spike programs; they are not a benchmark of SP1.
@@ -29,9 +30,11 @@ How to read it:
   block shown there. Together these runs replace an earlier recording, whose text quoted a few
   figures from runs it did not show. Every cycle count and PGU figure came out the same as in that
   recording, and the same in every run here. Wall times and memory differ from run to run; section 8
-  says by how much. Section 1 was recorded last, in another fresh clone, at commit `f5943a8`. It
-  replaces a recording from the first session that did not show how the files it reads were fetched;
-  section 1 says what differs.
+  says by how much. The first block of section 1 was recorded after all of these, in another fresh
+  clone, at commit `f5943a8`. It replaces a recording from the first session that did not show how the
+  files it reads were fetched; section 1 says what differs. The second block of section 1, on NVIDIA's
+  terms, was recorded last, in a further fresh clone at commit `02827a6`. It adds to the first block
+  and replaces nothing.
 - **Cycles** are RISC-V instructions executed, `ecall` included: SP1's
   `ExecutionReport::total_instruction_count()`.
 - **PGU** is SP1's prover gas, `ExecutionReport::gas()`. Section 5 shows what it leaves out.
@@ -64,7 +67,7 @@ How to read it:
 Read in a shallow clone of the release tag, kept under the ignored `attachments/raw/` and never built or
 run. The summary and the quoted clauses are in `research/evidence/sp1-findings.md`, section H1.
 
-The block below was recorded on 21 Nov 2026 in a fresh clone of this repository at commit `f5943a8`,
+The first block below was recorded on 21 Nov 2026 in a fresh clone of this repository at commit `f5943a8`,
 where `attachments/` holds nothing but its README. Every file under `attachments/raw/` that a command
 reads is made by a command above it: the `git clone` line fetches SP1's source, the first `curl` line
 the archive of the GPU prover's server (the one large download; the `stat` line gives its size), and the
@@ -128,7 +131,8 @@ What the lines are:
   commands and nothing in it was run. The `stat` line gives its size in bytes (`stat -f` is the form
   of the command on macOS).
 - **The three pages** are NVIDIA's CUDA licence, NVIDIA's driver licence and Succinct's disclaimer, as
-  served on 21 Nov 2026. The pages carry no version number, so a later fetch may give other text.
+  served on 21 Nov 2026. Their addresses carry no version, so a later fetch may give other text. The
+  two NVIDIA texts carry a date of their own, which the second block below prints.
   `research/evidence/scripts/htmltext.py` removes the markup and writes the text as a single line; the
   number it prints after each file name is the length of that text in characters. Because each text is
   one line, `grep -c` prints 0 when the word occurs nowhere in it and would print 1 otherwise. The
@@ -152,11 +156,94 @@ What differs from the first recording of this section, which this block replaces
   of its text was compared with the copy kept from that session. That copy is not tracked, so the
   comparison of the pages cannot be repeated from a clone.
 
+**Second block: NVIDIA's terms for the driver and the CUDA runtime.** The recordings above looked in
+NVIDIA's two texts only for what they grant and for the word "benchmark". An audit of this record then
+found that the driver licence has a limit that bears on the planned use, its section 2.8. Both texts
+were read again for anything that limits where, or on what hardware, the software may run: the driver
+licence in full (sections 1 to 20), and of the CUDA page the agreement and its supplement in full
+(chapters 1 and 2, up to Attachment B). Attachment B, the licences of third-party components, was only
+searched, for the words in the `grep -c` line below. The reading is in
+`research/evidence/sp1-findings.md`, section H1; the block prints the clauses quoted there.
+
+The block was recorded on 21 Nov 2026 in a fresh clone of this repository at commit `02827a6`, where
+`attachments/` holds nothing but its README. It can be run on its own or after the first block: it
+makes the folder, fetches the two NVIDIA pages again (into the same files; the text lengths are those
+of the first block) and fetches two more files, SP1's documentation page on hardware acceleration and
+the README of SP1's GPU prover at commit `d83ed91`. The `mkdir` and `curl` lines print nothing.
+Everything is shown as printed.
+
+```
+$ mkdir -p attachments/raw/m0-licence
+$ curl -fsSL -o attachments/raw/m0-licence/nvidia-cuda-eula.html https://docs.nvidia.com/cuda/eula/index.html
+$ curl -fsSL -o attachments/raw/m0-licence/nvidia-driver-licence.html https://www.nvidia.com/en-us/drivers/nvidia-license/
+$ curl -fsSL -o attachments/raw/m0-licence/sp1-hardware-acceleration.html https://docs.succinct.xyz/docs/sp1/generating-proofs/hardware-acceleration
+$ curl -fsSL -o attachments/raw/m0-licence/sp1-gpu-readme.md https://raw.githubusercontent.com/succinctlabs/sp1/d83ed91f96701209613720708f36ffce0e98ed33/sp1-gpu/README.md
+$ for n in nvidia-cuda-eula nvidia-driver-licence sp1-hardware-acceleration; do python3 -I research/evidence/scripts/htmltext.py attachments/raw/m0-licence/$n.html attachments/raw/m0-licence/$n.txt; done
+attachments/raw/m0-licence/nvidia-cuda-eula.txt 77321
+attachments/raw/m0-licence/nvidia-driver-licence.txt 43980
+attachments/raw/m0-licence/sp1-hardware-acceleration.txt 3853
+$ grep -o -E '\(v\. [A-Za-z]+ [0-9]+, [0-9]+\)' attachments/raw/m0-licence/nvidia-driver-licence.txt
+(v. February 25, 2025)
+$ grep -o -E 'c\. Deploy[^.]*lease' attachments/raw/m0-licence/nvidia-driver-licence.txt
+c. Deploy, for your own use, the SOFTWARE on infrastructure you own or lease
+$ grep -o -E '2\.[78] [^.]*\.' attachments/raw/m0-licence/nvidia-driver-licence.txt
+2.7 Except as expressly granted in this Agreement, you may not sell, rent, sublicense, distribute or transfer the SOFTWARE or provide commercial hosting services with the SOFTWARE.
+2.8 You agree that GeForce or Titan SOFTWARE: (i) is licensed for use only on GeForce or Titan hardware products you own, and (ii) is not licensed for datacenter deployment.
+$ grep -o -i -E 'geforce or titan|datacenter' attachments/raw/m0-licence/nvidia-driver-licence.txt | sort | uniq -c
+   1 datacenter
+   2 GeForce or Titan
+$ grep -o -E 'Last updated: [A-Za-z]+ [0-9]+, [0-9]+' attachments/raw/m0-licence/nvidia-cuda-eula.txt
+Last updated: January 26, 2026
+$ grep -o -E 'The CUDA Toolkit End User License Agreement applies to [^.]*\.' attachments/raw/m0-licence/nvidia-cuda-eula.txt
+The CUDA Toolkit End User License Agreement applies to the NVIDIA CUDA Toolkit, the NVIDIA CUDA Samples, the NVIDIA Display Driver, NVIDIA Nsight tools (Visual Studio Edition), and the associated documentation on CUDA APIs, programming model and development tools.
+$ grep -o -E 'The SDK is licensed for you to develop applications[^.]*\.' attachments/raw/m0-licence/nvidia-cuda-eula.txt
+The SDK is licensed for you to develop applications only for use in systems with NVIDIA GPUs.
+$ grep -c -i -E 'datacenter|data center|cloud|hosting|geforce|titan' attachments/raw/m0-licence/nvidia-cuda-eula.txt attachments/raw/m0-licence/nvidia-driver-licence.txt | sort
+attachments/raw/m0-licence/nvidia-cuda-eula.txt:0
+attachments/raw/m0-licence/nvidia-driver-licence.txt:1
+$ grep -o -E 'SP1 supports GPUs with Compute Capability [^)]*\)' attachments/raw/m0-licence/sp1-hardware-acceleration.txt
+SP1 supports GPUs with Compute Capability 8.0 or higher (e.g., A100, RTX 30/40 series, H100)
+$ sed -n '12,15p' attachments/raw/m0-licence/sp1-gpu-readme.md
+- **Ada Lovelace** (RTX 4090, 4080, etc.): `CUDA_ARCHS="89"`
+- **Hopper** (H100): `CUDA_ARCHS="90"`
+- **Blackwell data center** (B100, B200): `CUDA_ARCHS="100"`
+- **Blackwell GeForce** (RTX 5090): `CUDA_ARCHS="120"`
+```
+
+What the lines are (the quoted lines are short passages of NVIDIA's and Succinct's texts, printed by the
+commands shown):
+
+- **The dates.** `(v. February 25, 2025)` is the version mark at the end of the driver licence, and
+  `Last updated: January 26, 2026` the date at the head of the CUDA licence.
+- **`c. Deploy ...`** is item c of section 1.1 of the driver licence, one of the things the licence
+  grants. The search pattern ends at the word "lease".
+- **`2.7` and `2.8`** are two of the limits in section 2 of the driver licence, each printed whole. The
+  command after them counts the words of 2.8 in the whole page: "GeForce or Titan" occurs twice and
+  "datacenter" once, and 2.8 holds all three.
+- **The CUDA licence.** The first sentence printed stands at the head of the page and says what that
+  licence applies to; a driver delivered with the CUDA toolkit is on the list. The second is its
+  section 2.1. The `grep -c` line searches both pages for six words in any letter case. Each text is
+  one line, so it prints 0 for the CUDA page: none of the six occurs there. The 1 for the driver page
+  says only that at least one occurs, which section 2.8 and the menus of that web page both account
+  for.
+- **The last two commands** show which cards SP1's own material names. The documentation page gives
+  examples of supported cards. Lines 12 to 15 of `sp1-gpu/README.md` at `d83ed91` are that file's
+  examples of GPU architectures the prover can be compiled for; the RTX 5090 is the one called
+  "Blackwell GeForce".
+
 Two lines:
 
 - Research use is allowed: SP1 and its GPU prover are "MIT OR Apache-2.0", with no field-of-use restriction.
 - Publishing benchmark measurements is allowed: no applicable text has a clause about benchmarks or
   publication. (A reading of the texts, not legal advice.)
+
+One limit that these two lines do not cover, because it is not in SP1's licence: section 2.8 of NVIDIA's
+driver licence, printed in the second block, licenses "GeForce or Titan SOFTWARE" only for hardware
+"you own" and not "for datacenter deployment". The plan prices the first proofs, milestones M5 and M6,
+on rented RTX 5090 cards, which are GeForce products. Whether section 2.8 reaches that set-up was not
+established, and no GPU was used in M0. The card to rent has to be checked against it before M5
+(`research/evidence/sp1-findings.md`, section H1; `docs/05-open-questions.md`, Q18). The M0 stop rule
+is about the licence of the GPU prover itself and did not fire.
 
 ## 2. Installing the SP1 toolchain
 

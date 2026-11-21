@@ -125,7 +125,9 @@ per cycle, 13 times faster than the best self-reported rate today. Nothing like 
 ## A small first target: GPT-2 124M
 
 Same request shape (512 + 512 tokens). Estimates; rental price US$0.60 per RTX 5090-hour (ethproofs index,
-week of 16 Nov 2026, asserted).
+week of 16 Nov 2026, asserted). The dollar figures assume that an RTX 5090 can be used as rented. That is
+open: NVIDIA's driver licence limits GeForce drivers to hardware the user owns, outside data centres
+(`05-open-questions.md`, Q18). No price was collected for another card.
 
 | Rate used | Design 1 | Design 2 |
 |---|---|---|

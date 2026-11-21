@@ -59,7 +59,7 @@ SP1's local executor. Nothing was proved and no GPU was used. Commands and outpu
 
 | Question | Answer | Grade |
 |---|---|---|
-| Does the licence allow research use and publishing measurements? | Yes. SP1 and its GPU prover, including the prebuilt `sp1-gpu-server` binary, are "MIT OR Apache-2.0". No clause concerns benchmarks. This is a reading of the texts, not legal advice | read from the licence files at `d83ed91` |
+| Does the licence allow research use and publishing measurements? | Yes. SP1 and its GPU prover, including the prebuilt `sp1-gpu-server` binary, are "MIT OR Apache-2.0". No clause concerns benchmarks. This is a reading of the texts, not legal advice. A limit in NVIDIA's driver licence, which the proving host also needs, is open: see "What is not known" | read from the licence files at `d83ed91` |
 | Does it install and run on arm64 macOS? | Yes: 1.3 GB under `~/.sp1`, no `sudo`. The executor on this platform is SP1's portable one; its faster native executor is for x86-64 Linux only | measured |
 | Does a trivial guest execute with a cycle count? | Yes: 1,112 cycles for a guest that starts and stops | measured |
 | Can a guest read 100 MB? | Yes, in 96 cycles: one buffer is two syscalls at any size. Summing it costs 4.00 cycles per byte; SHA-256 through the precompiles costs 3.41 cycles per byte. An 800 MB buffer was also read | the runs are measured; the 96 cycles and the two per-byte rates are derived from their cycle counts (`model/m0_sp1.py`) |
@@ -84,7 +84,9 @@ Two things M0 found that the estimates did not have:
 3. A second zkVM is wanted to show the guest library is portable. Then ZisK, for the same word size.
 
 The first two reasons listed before M0, the licence and the practicality of large inputs and hints, are
-settled for SP1.
+settled for SP1. The limit in NVIDIA's driver licence described under "What is not known" is in NVIDIA's
+terms, not in SP1's. On what was read it is a question about which GPU to rent, not about which zkVM;
+whether the GPU provers of the other five can run without that driver was not checked.
 
 ## What is not known
 
@@ -101,4 +103,15 @@ settled for SP1.
 - How much the 32-bit penalty for the check really is. It was reasoned, not measured. M0 measured the
   64-bit side only (Q2).
 - The licences of the other five GPU provers (Q18). Only SP1's was read.
+- Whether the GPU that the estimates assume may be used as rented. A host that runs SP1's GPU prover
+  needs NVIDIA's driver, and section 2.8 of the driver's licence (text marked "v. February 25, 2025",
+  fetched 21 Nov 2026) says: "You agree that GeForce or Titan SOFTWARE: (i) is licensed for use only on
+  GeForce or Titan hardware products you own, and (ii) is not licensed for datacenter deployment." The
+  estimates price proving on rented RTX 5090 cards, which are GeForce products. Whether section 2.8
+  reaches the driver on a rented Linux host was not established. The choice of rented GPU at M5 has to
+  be checked against it. On a card outside the GeForce line the rental price and the published rate
+  used in the estimates would both change. No rental price was collected for such a card, and the
+  measured SP1 rates on one are for the previous generation: 2.37 M cycles per second for SP1 5.2.3 on
+  one L40S, measured by a third party (`01-baseline.md`, section 3.4). Quotes of the licence:
+  `../research/evidence/sp1-findings.md`, section H1; Q18.
 - The terms of the GPU rental provider to be used at M5.

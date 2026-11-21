@@ -3,7 +3,8 @@
 What is assumed, unknown or unverified as of 21 Nov 2026. Each item says what would settle it. When one is
 settled, move it to `research/log.md` with the result and update the documents that depended on it.
 Milestone M0 (21 Nov 2026) settled Q18 for SP1 and gave first measurements for Q2 and Q3; they are in
-"What milestone M0 measured" below.
+"What milestone M0 measured" below. The reading for Q18 also left one thing open for milestone M5, a limit
+in NVIDIA's driver licence on GeForce cards; it is in the same place.
 
 ## Assumptions inside the estimates
 
@@ -36,7 +37,7 @@ Milestone M0 (21 Nov 2026) settled Q18 for SP1 and gave first measurements for Q
 | Q15 | What does OpenVM's 19.4 MHz single-GPU figure include (recursion, witness generation)? |
 | Q16 | RISC Zero 3.1.0 has no published GPU rate. Is the 2025 third-party figure still representative? |
 | Q17 | Jolt: cost per cycle, and whether a CUDA prover is planned. |
-| Q18 | The licence of each GPU prover, read from the licence files themselves. **Settled for SP1** (21 Nov 2026): "MIT OR Apache-2.0" for SP1 and its GPU prover; research use and publishing measurements are allowed. Open for the other five. |
+| Q18 | The licence of each GPU prover, read from the licence files themselves. **Settled for SP1** (21 Nov 2026): "MIT OR Apache-2.0" for SP1 and its GPU prover; research use and publishing measurements are allowed. Open for the other five. Also open, for milestone M5: whether NVIDIA's driver licence allows the rented GeForce cards that the estimates assume (its section 2.8; see "What milestone M0 measured"). |
 | Q19 | Per-row cost of ZisK and Airbender for this instruction mix against their benchmark workloads. |
 
 ## What milestone M0 measured (21 Nov 2026)
@@ -51,8 +52,31 @@ SP1 and its GPU prover are licensed "MIT OR Apache-2.0": the root licence files,
 workspace and of all 19 GPU prover crates, and the prebuilt `sp1-gpu-server` binary that the SDK downloads,
 which ships without any other terms. Research use is allowed and no clause concerns benchmarks or the
 publication of results. This is a reading of the texts, not legal advice. The CUDA runtime and driver that
-the prover needs are NVIDIA's; their licences were read too and do not mention benchmarks. Quotes and paths:
+the prover needs are NVIDIA's, under NVIDIA's licences. Neither mentions benchmarks, but the driver licence
+has a limit that is open: the next paragraphs. Quotes and paths:
 `../research/evidence/sp1-findings.md`, section H1. The licences of the other five GPU provers are unread.
+
+**Open under Q18, for milestone M5: NVIDIA's driver licence and rented GeForce cards.** Section 2.8 of
+that licence (text marked "v. February 25, 2025", fetched 21 Nov 2026) says: "You agree that GeForce or
+Titan SOFTWARE: (i) is licensed for use only on GeForce or Titan hardware products you own, and (ii) is not
+licensed for datacenter deployment." Its section 1.1 allows deploying the driver "on infrastructure you own
+or lease", subject to the other terms. The plan prices the first proofs on rented RTX 5090 cards
+(`../plan/ARCHITECTURE.md`, "Size and cost"), and the RTX 5090 is a GeForce product. A rented card is not
+owned by the one who rents it, and a rental host may count as a data centre, so section 2.8 may not license
+a GeForce driver for that set-up. Not established: whether section 2.8 reaches the driver on a rented Linux
+host, who is bound there, and what counts as "datacenter deployment". The licence defines none of these.
+It may also depend on where the host's driver came from: NVIDIA's CUDA licence, which has no clause like
+section 2.8, says it applies to the driver delivered with the CUDA toolkit as well. The first reading at
+M0 looked only for what the licence grants and for the word "benchmark", and missed this section; an
+audit found it. This too is a reading of the text, not legal advice.
+
+What would settle it: before any GPU is rented at M5, the choice of card is checked against section 2.8,
+and the rental provider's terms are read. Either a card outside the GeForce line is chosen (SP1's
+documentation names the A100 and the H100 among its examples of supported cards, and section 2.8 names
+only GeForce and Titan), or someone qualified confirms that the planned set-up is licensed. In the first
+case the rental price and the published SP1 rate behind the GPT-2 figures of `02-designs.md` no longer
+apply as they stand. No rental price was collected for another card, and the measured SP1 rates on one
+are for the previous generation, SP1 5.2.3 on an L40S (`01-baseline.md`, section 3.4).
 
 ### Q2: a first figure for the 64-bit side
 

@@ -36,6 +36,10 @@ Phases 2 and 3 are independent. M0 to M4 cost no money. M5 and M6 need a stated 
 
 ### Later
 
+- [ ] Before M5: check the GPU to rent against section 2.8 of NVIDIA's driver licence, which limits
+      GeForce drivers to owned hardware outside data centres, and read the rental provider's terms
+      (`ARCHITECTURE.md`, risk 5; Q18). If it changes the card, the cost figures change with it: a
+      question of direction, for the research session.
 - [ ] M5 and M6: a real proof, then the full request.
 - [ ] Paper costing of one inner-product precompile through a zkVM's memory model (design 3).
 - [ ] Design note on where tensors live for a tensor extension (design 4, Q20).

@@ -40,6 +40,11 @@ Total: about 9 to 15 working days and at most US$30 of GPU rental. M0 to M4 need
   request). Report before going on.
 - Any step that would spend money, or run longer than two hours locally, needs a stated cost and a go-ahead.
 - M0: the GPU prover's licence does not allow this use. Report with the OpenVM and ZisK alternatives.
+- M5: no GPU is rented before the choice of card has been checked against section 2.8 of NVIDIA's driver
+  licence and the rental provider's terms have been read (`ARCHITECTURE.md`, risk 5). The money figures
+  above assume rented RTX 5090 cards. If the check rules that card out, report with the price of the
+  alternative before going on. Added on 21 Nov 2026, when an audit of the licence reading of M0 found
+  that section (`docs/05-open-questions.md`, Q18).
 
 ## Working rules for the build session
 

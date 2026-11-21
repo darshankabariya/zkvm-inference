@@ -52,7 +52,7 @@ These are measurements of this project's spike programs, not a benchmark of SP1.
 
 | Question | Result | Grade |
 |---|---|---|
-| May SP1 and its GPU prover be used for research, and measurements published? | Yes: "MIT OR Apache-2.0", no clause on benchmarks (a reading of the texts, not legal advice) | read from the licence files |
+| May SP1 and its GPU prover be used for research, and measurements published? | Yes: "MIT OR Apache-2.0", no clause on benchmarks (a reading of the texts, not legal advice). Open for the first proof: NVIDIA's driver licence limits GeForce drivers to hardware the user owns, outside data centres, and the plan assumes rented RTX 5090 cards ([`docs/05-open-questions.md`](docs/05-open-questions.md), Q18) | read from the licence files |
 | Does a trivial guest run? | 1,112 cycles | measured |
 | Reading 100 MB of input in the guest | 96 cycles at any size; summing it 4.00 cycles per byte; SHA-256 3.41 cycles per byte; sum and digest equal the native values | derived from the measured cycle counts; the equality is measured |
 | The same in SP1's prover gas | 4.29 PGU per byte to sum, 12.69 PGU per byte to hash; the report leaves out a further 1.39 PGU-equivalent per byte of memory rows | derived from the measured gas; the last figure derived from SP1's column counts |

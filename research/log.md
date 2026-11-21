@@ -115,7 +115,10 @@ project's spike programs in SP1's local executor, not a benchmark of SP1.
    workspace manifest, all 19 GPU prover crates, and the prebuilt `sp1-gpu-server` binary, which the SDK
    downloads from the release page and which carries no other terms. Research use is allowed. No clause
    concerns benchmarks or publishing results. NVIDIA's CUDA and driver licences, which the proving host
-   needs, do not mention benchmarks either. A reading of the texts, not legal advice.
+   needs, do not mention benchmarks either. A reading of the texts, not legal advice. (Corrected later
+   the same day: this reading of NVIDIA's driver licence missed its section 2.8, which limits GeForce
+   drivers to hardware the user owns, outside data centres, and so bears on the rented GPU of milestone
+   M5. See the entry "a limit in NVIDIA's driver licence that the M0 reading missed" below.)
 2. **Install.** `sp1up --version v6.10.0` puts 1.3 GB under `~/.sp1` without `sudo` (measured):
    `cargo-prove` 49 MB, a Rust toolchain with the RISC-V target 1.0 GB, and a 313 MB archive it leaves
    behind. `cargo prove --version` prints `cargo-prove sp1 (d83ed91 2026-10-23T15:22:23.918277000Z)`.
@@ -204,6 +207,8 @@ project's spike programs in SP1's local executor, not a benchmark of SP1.
 - Only SHA-256 was measured as a hash.
 - The crates published on crates.io at 6.10.0 were not diffed against the tag that was read.
 - The licences of the other five GPU provers, and the terms of a GPU rental provider, were not read.
+- Whether NVIDIA's driver licence allows the rented GeForce cards that the estimates assume is open
+  (added with the last entry of 21 Nov 2026).
 - Tested on arm64 macOS only.
 
 ### Next
@@ -292,3 +297,62 @@ figure and no finding changed.
   changes from run to run. With `| sort` both print the same.
 - Changed: `research/runs/M0-exit-test.md` (the note on what was recorded when, and section 1),
   `research/evidence/sp1-findings.md` (H1: the address of the archive and a pointer to the commands).
+
+## 21 Nov 2026: a limit in NVIDIA's driver licence that the M0 reading missed
+
+A third check of the M0 branch found that the reading of NVIDIA's driver licence left out a section that
+bears on the plan. The exit test of M0 is not affected: SP1's own licence is as summarised, and no GPU
+was used. What is affected is the choice of GPU to rent at milestone M5, which is now an open item.
+
+- **What was missed.** The M0 reading of NVIDIA's two licences looked for what they grant and for the
+  word "benchmark". Section 2.8 of the driver licence
+  (https://www.nvidia.com/en-us/drivers/nvidia-license/, text marked "v. February 25, 2025", fetched
+  21 Nov 2026) says: "You agree that GeForce or Titan SOFTWARE: (i) is licensed for use only on GeForce or
+  Titan hardware products you own, and (ii) is not licensed for datacenter deployment."
+- **Why it matters here.** The plan prices the first proofs on rented RTX 5090 cards
+  (`plan/ARCHITECTURE.md`, "Size and cost"), and the RTX 5090 is a GeForce product. A rented card is not
+  owned by the one who rents it, and a rental host may count as a data centre. So section 2.8 may not
+  license a GeForce driver for that set-up, although section 1.1 of the same licence allows "infrastructure
+  you own or lease" in general.
+- **What was done.** Both NVIDIA texts were read again for anything that limits where, or on what
+  hardware, the software may run: the driver licence in full (sections 1 to 20), and the agreement and
+  supplement of the CUDA licence in full; the third-party licences attached to the CUDA licence were only
+  searched. Apart from the condition that the hardware be NVIDIA's (section 2.1 of each licence),
+  nothing else of that kind was found. Section 2.7 of the driver licence forbids renting out the
+  software or offering "commercial hosting services" with it, which concerns whoever offers a host, not
+  this project. The CUDA licence has no clause on data centres, rented hardware or the product line of
+  the card. The clauses are quoted in `research/evidence/sp1-findings.md`, section H1, and printed by a
+  second block of commands in `research/runs/M0-exit-test.md`, section 1, recorded in a fresh clone at
+  commit `02827a6`.
+- **Not established.** Whether section 2.8 reaches the driver on a rented Linux host; who is bound there,
+  the provider who installs the driver or the tenant who uses it; what counts as "datacenter deployment".
+  The licence defines none of these. It may also depend on where the host's driver came from: the CUDA
+  licence, which has no clause like section 2.8, says it applies to "the NVIDIA Display Driver" delivered
+  with the toolkit as well. Nothing was asked of NVIDIA or of a lawyer, and this is a reading of the
+  text, not legal advice.
+- **The stop rule of M0 did not fire.** It reads "the GPU prover's licence does not allow this use", and
+  the alternatives it names are other zkVMs. The limit is in the terms of NVIDIA's driver, not in SP1's
+  licence. Whether the GPU provers of the other five zkVMs can run without that driver was not checked.
+  This judgement is the build session's; the question behind it is one of direction and goes to the
+  research session with the item below.
+- **What follows for M5.** Before any GPU is rented, the choice of card is checked against section 2.8
+  and the rental provider's terms are read. SP1's material names cards outside the GeForce line (the
+  A100 and the H100 on its hardware page; "Hopper" and "Blackwell data center" among the examples in
+  `sp1-gpu/README.md:13-14 @d83ed91`), and section 2.8 names only GeForce and Titan. For such a card
+  neither the rental price nor the published SP1 rate in the GPT-2 estimates applies as it stands. No
+  rental price was collected for one, and the measured SP1 rates on one are for the previous
+  generation (SP1 5.2.3 on an L40S; `docs/01-baseline.md`, section 3.4). No estimate was changed:
+  `model/designs.py` and every figure it prints are as before.
+- **A smaller correction.** `docs/06-sources.md` called the driver licence an undated page and the
+  transcript said the three pages carry no version number. The driver licence ends with the mark
+  "(v. February 25, 2025)", and the CUDA licence is headed "Last updated: January 26, 2026"; both are now
+  printed by the transcript.
+- Changed: `research/evidence/sp1-findings.md` (H1: summary, the two NVIDIA readings, "What section 2.8
+  means for the plan"; H6: a pointer), `research/runs/M0-exit-test.md` (the first paragraph, the note on
+  what was recorded when, and section 1: the second block and the paragraph after "Two lines"), finding
+  1 and the limits of the M0 entry above, `docs/04-zkvm-choice.md` ("Confirmed at milestone M0", "What
+  would change the choice", "What is not known"), `docs/05-open-questions.md` (Q18),
+  `docs/02-designs.md` (a note beside the rental price), `docs/06-sources.md`, `plan/ARCHITECTURE.md`
+  (the M0 paragraph, a note under the cost table, risk 5), `plan/DECISIONS.md` (D-007: what it does not
+  cover), `plan/BUILD-PLAN.md` (a stop rule for M5), `plan/ROADMAP.md` (a backlog item), `README.md`
+  ("What has been run").

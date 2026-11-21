@@ -59,6 +59,10 @@ with nothing that argues for a switch. The evidence:
 All measured on 21 Nov 2026 in SP1's local executor, except the 96 cycles, which is derived as the
 difference between two measured runs; nothing was proved (`research/runs/M0-exit-test.md`).
 Not covered by this decision: that SP1's GPU prover handles this workload. That is milestone M5.
+Also not covered: which GPU the prover may be rented on. NVIDIA's driver licence, which the proving host
+needs, limits GeForce drivers to hardware the user owns and excludes data-centre deployment (its section
+2.8), and the plan assumes rented RTX 5090 cards. To be checked before M5 (`plan/ARCHITECTURE.md`, risk 5;
+`research/evidence/sp1-findings.md`, section H1).
 Reopen if: proving at M5 fails for a reason specific to SP1, or the plan moves to design 3
 (`docs/04-zkvm-choice.md`, "What would change the choice"). ZisK remains the alternative.
 

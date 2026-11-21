@@ -449,6 +449,10 @@ Summary (a reading of the licence texts, not legal advice):
   restricts the field of use.
 - **Publishing benchmark measurements: allowed.** No licence text that applies has a clause about
   benchmarks, performance results or publication.
+- **Open, and outside SP1's licence: which GPU the prover may run on when the GPU is rented.** The
+  proving host also needs NVIDIA's driver. Section 2.8 of the driver's licence limits "GeForce or Titan
+  SOFTWARE" to hardware "you own" and excludes "datacenter deployment", and the plan assumes rented
+  RTX 5090 cards. See "What section 2.8 means for the plan" below.
 
 What was read:
 
@@ -462,9 +466,11 @@ What was read:
 | Container image | none: "Docker and the NVIDIA Container Toolkit are no longer required." (hardware-acceleration page, fetched 21 Nov 2026) |
 | Disclaimer page linked from the README | warranty and liability only; "This disclaimer supplements, and does not modify or supersede, any license terms" (https://docs.succinct.xyz/legal/disclaimer, fetched 21 Nov 2026) |
 
-Recorded in `research/runs/M0-exit-test.md`, section 1: the commands that fetch the source, the archive,
-the disclaimer page and the two NVIDIA pages named below; the searches of the source; the listing, size
-and digest of the archive; and the count of the word "benchmark" in the three pages.
+Recorded in `research/runs/M0-exit-test.md`, section 1. Its first block: the commands that fetch the
+source, the archive, the disclaimer page and the two NVIDIA pages named below; the searches of the
+source; the listing, size and digest of the archive; and the count of the word "benchmark" in the three
+pages. Its second block: the commands that print the clauses of NVIDIA's two licences quoted below, and
+the two lists of cards from SP1's own material.
 
 The clauses:
 
@@ -485,14 +491,69 @@ The clauses:
 What the GPU prover needs that SP1's licence does not cover. The released binary links NVIDIA's CUDA
 runtime dynamically (`sp1-gpu/crates/sys/build.rs:266 @d83ed91`: `cargo:rustc-link-lib=cudart`; the
 binary's dynamic section lists `libcudart.so.12`), and the documentation asks for "The CUDA 12 runtime and
-a compatible NVIDIA driver". Both come from NVIDIA under NVIDIA's terms, read on 21 Nov 2026:
+a compatible NVIDIA driver". Both come from NVIDIA under NVIDIA's terms. The two texts were read twice
+on 21 Nov 2026. The first reading looked for what they grant and for the word "benchmark", and missed
+section 2.8 of the driver licence; an audit of the M0 branch found it. The second reading looked for
+anything that limits where, or on what hardware, the software may run.
 
 - CUDA end-user licence, https://docs.nvidia.com/cuda/eula/index.html (text "Last updated: January 26,
-  2026"): section 1.1.1 grants the right to "Install and use the SDK"; the word "benchmark" does not occur
-  in the page.
-- NVIDIA driver licence, https://www.nvidia.com/en-us/drivers/nvidia-license/: section 1.1 grants the
-  right to "Install and use copies of the SOFTWARE" and to "Deploy, for your own use, the SOFTWARE on
-  infrastructure you own or lease"; the word "benchmark" does not occur in the page.
+  2026"). Read in full: chapter 1, the agreement, and chapter 2, the supplement, up to its Attachment B.
+  The page says at its head what the licence covers: "The CUDA Toolkit End User License Agreement applies
+  to the NVIDIA CUDA Toolkit, the NVIDIA CUDA Samples, the NVIDIA Display Driver, NVIDIA Nsight tools
+  (Visual Studio Edition), and the associated documentation on CUDA APIs, programming model and
+  development tools." Section 1.1.1 grants the right to "Install and use the SDK". Section 2.1: "The SDK
+  is licensed for you to develop applications only for use in systems with NVIDIA GPUs." No clause of
+  those two chapters concerns data centres, rented hardware, the product line of the card, benchmarks
+  or publication.
+  Attachment B, the licences of third-party components, was searched and not read: the words
+  "benchmark", "datacenter", "data center", "cloud", "hosting", "GeForce" and "Titan" occur nowhere in
+  the page.
+- NVIDIA driver licence, https://www.nvidia.com/en-us/drivers/nvidia-license/ (text marked
+  "v. February 25, 2025"). Read in full, sections 1 to 20.
+  - Section 1.1 grants, "Subject to the terms of this Agreement", the right to "Install and use copies
+    of the SOFTWARE" and to "Deploy, for your own use, the SOFTWARE on infrastructure you own or lease".
+  - Section 2.1 licenses the software only for use with processors and GPUs designed by NVIDIA and sold
+    by it, directly or indirectly (a summary, not a quote).
+  - Section 2.7: "Except as expressly granted in this Agreement, you may not sell, rent, sublicense,
+    distribute or transfer the SOFTWARE or provide commercial hosting services with the SOFTWARE." This
+    project would rent a host; it would not offer one.
+  - **Section 2.8: "You agree that GeForce or Titan SOFTWARE: (i) is licensed for use only on GeForce or
+    Titan hardware products you own, and (ii) is not licensed for datacenter deployment."**
+  - No section concerns benchmarks, performance results or publication, and the word "benchmark" does
+    not occur in the page.
+
+What section 2.8 means for the plan. This is a reading of the text, not legal advice; nothing was asked
+of NVIDIA or of a lawyer.
+
+- The plan prices the first proofs on rented RTX 5090 cards (`plan/ARCHITECTURE.md`, "Size and cost"),
+  and the published SP1 rate behind those figures was reported on RTX 5090 cards
+  (`docs/01-baseline.md`, section 3.4). The RTX 5090 is a GeForce product: SP1's own README lists it as
+  "Blackwell GeForce" (`sp1-gpu/README.md:15 @d83ed91`).
+- A rented card is not one "you own", and a rental host may be a "datacenter deployment". Read as
+  written, section 2.8 may therefore not license a GeForce driver for the set-up the plan assumes, even
+  though section 1.1 allows leased infrastructure in general.
+- Not established: what "GeForce or Titan SOFTWARE" covers (the agreement does not define it, and it
+  was not checked which driver package a rented Linux host runs, or under which terms it was installed
+  there); who is bound on a rented host, where the provider installs the driver and the tenant only
+  uses it; and what counts as "datacenter deployment", which the agreement does not define either.
+- The terms may depend on where the host's driver came from. The CUDA licence says it applies to "the
+  NVIDIA Display Driver" delivered with the toolkit (quoted above), and that licence has no clause like
+  section 2.8. Whether a driver installed that way is free of section 2.8 was not established either.
+- It does not change the answer for SP1. The limit is in the terms of NVIDIA's driver, not in SP1's
+  licence, so the M0 stop rule, which is about the GPU prover's licence, did not fire. Whether the GPU
+  provers of the other five zkVMs can run without that driver was not checked.
+- What it changes: before any GPU is rented at milestone M5, the card has to be chosen with section 2.8
+  in view. SP1's material names cards outside the GeForce line: "SP1 supports GPUs with Compute
+  Capability 8.0 or higher (e.g., A100, RTX 30/40 series, H100)" (hardware-acceleration page, fetched
+  21 Nov 2026), and "Hopper" (H100) and "Blackwell data center" (B100, B200) among its examples of
+  architectures the GPU prover can be compiled for (`sp1-gpu/README.md:13-14 @d83ed91`). For such a
+  card the text read has no limit of this kind: section 2.8 names only GeForce and Titan, and section
+  1.1 allows leased infrastructure. The rental price and the rate in the plan's cost table would both
+  have to be replaced.
+  No rental price was collected for such a card. No rate that names SP1 6.x on one was collected
+  either: this repository has a third-party measurement of the previous generation, SP1 5.2.3, on one
+  L40S (2.37 M cycles per second; `docs/01-baseline.md`, section 3.4), and an undated remark in SP1's
+  documentation for prover operators, "closer to 1m PGU/s for less powerful GPUs (ex. L4)" (E1, item 1).
 
 Not read: the licence of NVIDIA's cuPQC SDK, which only the optional `nvidia-ntt` build feature needs
 (`sp1-gpu/README.md @d83ed91`; the release build does not enable it); the terms of whichever GPU rental
@@ -586,7 +647,9 @@ is the opt-in feature, and the input region is 2^34 bytes. An 800 MB buffer was 
 
 "Linux x86_64", "The CUDA 12 runtime and a compatible NVIDIA driver", "GPU: 24GB or more VRAM"
 (hardware-acceleration page, fetched 21 Nov 2026). `crates/cuda/src/server.rs:3 @d83ed91` compiles the
-server launcher only for `target_arch = "x86_64"`. Nothing of this was run.
+server launcher only for `target_arch = "x86_64"`. Nothing of this was run. Which card may be used when
+the GPU is rented is a separate, open question under NVIDIA's driver licence: H1, "What section 2.8 means
+for the plan".
 
 ### H7. Not verified
 
