@@ -1,7 +1,11 @@
-# 04. Directions
+# Directions
+
+**Status, 21 Nov 2026:** decided. Direction B (design 2) on GPT-2 124M is the first build (`DECISIONS.md`,
+D-006). Directions A, E and G became its early milestones (`BUILD-PLAN.md`), and G's comparison is
+`docs/04-zkvm-choice.md`. C, D and F remain open for later. The text below is kept as written.
 
 Candidate directions after the collection phase. The plan is to choose **one** and take it to a result
-(`plan/ROADMAP.md`). Each entry says what it tests, the first step, what it costs, when it is done, and what
+(`ROADMAP.md`). Each entry says what it tests, the first step, what it costs, when it is done, and what
 could sink it. Costs are estimates.
 
 ## A. Measure the baseline for real
@@ -12,9 +16,9 @@ could sink it. Costs are estimates.
   read the cycle counter of one zkVM's executor. No GPU needed.
 - **Then:** prove one slice on a rented GPU and compare cycles per second with the published rate.
 - **Cost:** days of work; cycle counts cost nothing; a GPU slice is a few dollars
-  (`02-designs.md`, GPT-2 table).
+  (`docs/02-designs.md`, GPT-2 table).
 - **Done when:** instructions per multiply-accumulate and cycles per second for this workload are measured on
-  at least one zkVM, and `01-baseline.md` is updated with the grade "measured".
+  at least one zkVM, and `docs/01-baseline.md` is updated with the grade "measured".
 - **Risk:** low. It produces a number either way.
 
 ## B. The checked-matmul guest library (design 2)
@@ -40,13 +44,13 @@ could sink it. Costs are estimates.
 - **Cost:** paper analysis in days; an implementation is a zkVM contribution of weeks and needs the
   maintainers' agreement to land.
 - **Done when:** the per-element cost is derived for at least two zkVMs, or one prototype measures it.
-- **Risk:** the estimates in `02-designs.md` say the gain over B is only 3 to 5 times.
+- **Risk:** the estimates in `docs/02-designs.md` say the gain over B is only 3 to 5 times.
 
 ## D. A tensor extension with ordinary-code fallback (design 4)
 
 - **Tests:** whether a small fixed set of tensor precompiles reaches 10^3 to 10^4 while keeping the fallback.
 - **First step:** decide where tensors live (VM memory or a separate committed store) and derive the cost of
-  each choice; the two anchors in `02-designs.md` differ by a factor of 40.
+  each choice; the two anchors in `docs/02-designs.md` differ by a factor of 40.
 - **Cost:** a design document first; an implementation is months.
 - **Done when:** a written design with a derived cost per operation, reviewed against a hand-built prover's
   measured figures.
@@ -71,11 +75,11 @@ could sink it. Costs are estimates.
 ## G. Choice of zkVM
 
 - **Tests:** which zkVM to build on first.
-- **Inputs already collected** (`01-baseline.md` section 3): instruction set and word size, guest memory,
+- **Inputs already collected** (`docs/01-baseline.md` section 3): instruction set and word size, guest memory,
   unit-of-proof limits, memory-checking scheme, extension mechanism, published throughput.
 - **Still to collect:** the licence of each GPU prover, how hints are passed, how proofs of separate
   segments are joined, and what a first-time user needs to install.
-- **Done when:** a one-page comparison ends with a choice and its reasons in `plan/DECISIONS.md`.
+- **Done when:** a one-page comparison ends with a choice and its reasons in `DECISIONS.md`.
 
 ## How the directions depend on each other
 

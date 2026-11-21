@@ -1,0 +1,456 @@
+<title>zkVM Inference Designs</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: one reading column; every design is a chapter with the same parts (analogy, demo, steps, facts) so they compare line for line. */
+:root{
+  --bg:#f4f6f9; --surface:#ffffff; --ink:#0f1722; --ink-2:#46515f; --muted:#5f6a78;
+  --line:#dde2e9; --line-strong:#c2cad5;
+  --accent:#2a78d6; --accent-text:#1c5cab; --wash:#e6effb;
+  --s2:#eb6834; --idle:#c9d0da;
+  --btn-bg:#1c5cab; --btn-fg:#ffffff;
+  --hl:#ffe7a3; --hl-line:#d9a514; --done:#e6effb;
+  --good:#0a6f0a; --good-bg:#e4f3e4; --bad:#b02a2a; --bad-bg:#fbe7e7;
+  --font-display:"Space Grotesk","Inter",system-ui,sans-serif;
+  --font-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0d1117; --surface:#151b23; --ink:#e9edf2; --ink-2:#b4bdc8; --muted:#8f9aa8;
+  --line:#27303a; --line-strong:#3a4552;
+  --accent:#3987e5; --accent-text:#86b6ef; --wash:#14263a;
+  --s2:#d95926; --idle:#3a4552;
+  --btn-bg:#86b6ef; --btn-fg:#0d1117;
+  --hl:#5c4a10; --hl-line:#c79a1c; --done:#14263a;
+  --good:#5fd35f; --good-bg:#12301a; --bad:#f08a8a; --bad-bg:#3a1a1c;
+  color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#0d1117; --surface:#151b23; --ink:#e9edf2; --ink-2:#b4bdc8; --muted:#8f9aa8;
+  --line:#27303a; --line-strong:#3a4552;
+  --accent:#3987e5; --accent-text:#86b6ef; --wash:#14263a;
+  --s2:#d95926; --idle:#3a4552;
+  --btn-bg:#86b6ef; --btn-fg:#0d1117;
+  --hl:#5c4a10; --hl-line:#c79a1c; --done:#14263a;
+  --good:#5fd35f; --good-bg:#12301a; --bad:#f08a8a; --bad-bg:#3a1a1c;
+  color-scheme:dark }
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.6}
+.page{max-width:900px;margin:0 auto;padding-block:36px 72px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:60px}
+h1,h2,h3{font-family:var(--font-display);margin:0;text-wrap:balance}
+h1{font-size:clamp(1.9rem,4.8vw,2.9rem);line-height:1.08;letter-spacing:-.02em}
+h2{font-size:clamp(1.35rem,3.2vw,1.8rem);line-height:1.15;letter-spacing:-.01em}
+h3{font-size:1rem}
+p{margin:0;max-width:66ch}
+.top,.chapter{display:flex;flex-direction:column;gap:18px}
+.eyebrow,.tag,.lab{font-family:var(--font-mono);font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.lede{font-size:1.1rem;color:var(--ink-2)}
+.note{font-size:.9rem;color:var(--ink-2);border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:10px 14px;max-width:none}
+.jump{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.92rem}
+a{color:var(--accent-text)}
+.kv{display:grid;grid-template-columns:130px minmax(0,1fr);gap:12px 20px}
+.kv>.lab{padding-top:4px}
+.kv ul,.steps{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:6px;max-width:66ch}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.fact{background:var(--surface);padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.fact b{font-weight:600;font-size:.95rem}
+.fact span{font-size:.86rem;color:var(--ink-2)}
+.demo{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.demo-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{font:inherit;font-size:.86rem;font-weight:500;padding:7px 12px;border-radius:6px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);cursor:pointer}
+.btn.primary{background:var(--btn-bg);color:var(--btn-fg);border-color:transparent}
+.btn:disabled{opacity:.5;cursor:default}
+.btn:focus-visible,input:focus-visible,.mark:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+figcaption{font-size:.86rem;color:var(--ink-2)}
+.panels{display:flex;flex-wrap:wrap;gap:16px 22px;align-items:flex-start}
+.panel{display:flex;flex-direction:column;gap:6px;min-width:0}
+.cap{font-size:.78rem;color:var(--muted)}
+.grid{display:grid;gap:3px}
+.g6{grid-template-columns:repeat(6,auto)} .g4{grid-template-columns:repeat(4,auto)} .g1{grid-template-columns:auto} .g8{grid-template-columns:repeat(8,auto)}
+.cell{font-family:var(--font-mono);font-size:.76rem;min-width:2.3em;height:2.1em;padding:0 4px;display:grid;place-items:center;border:1px solid var(--line);border-radius:3px;background:var(--bg);font-variant-numeric:tabular-nums;transition:background .12s}
+.cell.wide{min-width:4.6em}
+.cell.on{background:var(--hl);border-color:var(--hl-line)}
+.cell.done{background:var(--done)}
+.cell.changed{border-color:var(--bad);box-shadow:0 0 0 2px var(--bad)}
+.stats{display:flex;flex-wrap:wrap;gap:10px 28px}
+.stat{display:flex;flex-direction:column}
+.stat-n{font-family:var(--font-display);font-weight:600;font-size:1.5rem;line-height:1.1}
+.stat-l{font-size:.8rem;color:var(--ink-2)}
+.tape{display:flex;flex-wrap:wrap;gap:4px}
+.tg{display:flex;gap:1px}
+.tick{width:5px;height:12px;border-radius:1px;background:var(--idle);display:block}
+.tick.on{background:var(--accent)}
+.cmp{display:grid;grid-template-columns:5.2em minmax(0,1fr) auto minmax(0,1fr) auto;gap:8px;align-items:center;font-size:.84rem}
+.cmp code,.code{font-family:var(--font-mono);font-size:.8rem}
+.badge{font-size:.78rem;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.badge.ok{background:var(--good-bg);color:var(--good)} .badge.no{background:var(--bad-bg);color:var(--bad)} .badge.wait{background:var(--bg);color:var(--muted)}
+.status{font-size:.9rem;font-weight:500}
+.status.no{color:var(--bad)} .status.ok{color:var(--good)}
+.slider{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:14px}
+.slider input{width:100%;max-width:420px;accent-color:var(--accent)}
+.bars{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:6px 10px;align-items:center;font-size:.82rem}
+.bar-t{height:14px;position:relative}
+.bar{height:14px;border-radius:0 4px 4px 0;background:var(--idle);min-width:2px}
+.bar.em{background:var(--accent)}
+.lanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+.lane{border:1px solid var(--line);border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.chip{border:1px dashed var(--line-strong);border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:6px;font-size:.82rem}
+.prog{height:10px;border-radius:5px;background:var(--idle);overflow:hidden}
+.prog>i{display:block;height:100%;width:0;background:var(--s2);transition:width .1s}
+.recipe{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:3px;font-family:var(--font-mono);font-size:.8rem}
+.recipe li{padding:3px 8px;border-radius:4px;border:1px solid transparent}
+.recipe li.on{background:var(--hl);border-color:var(--hl-line)}
+.stations{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}
+.st{border:1px solid var(--line-strong);border-radius:6px;padding:9px 10px;display:flex;flex-direction:column;gap:3px;font-size:.8rem;min-width:0;transition:background .15s}
+.st b{font-size:.84rem} .st span{color:var(--ink-2)}
+.st.on{background:var(--hl);border-color:var(--hl-line)} .st.done{background:var(--done)}
+.st.fb{border-style:dashed}
+.check{display:flex;gap:8px;align-items:center;font-size:.88rem}
+.ladder{position:relative;display:flex;flex-direction:column;gap:10px}
+.lrow{display:grid;grid-template-columns:200px minmax(0,1fr);gap:4px 16px;align-items:center}
+.lname{display:flex;flex-direction:column;line-height:1.3}
+.lname b{font-size:.92rem;font-weight:600} .lname span{font-size:.8rem;color:var(--ink-2)}
+.track{position:relative;height:28px;border-right:1px solid var(--line);background-image:repeating-linear-gradient(to right,var(--line) 0 1px,transparent 1px 100%);background-size:calc(100%/9) 100%}
+.band{position:absolute;top:0;bottom:0;background:var(--wash)}
+.mark{position:absolute;top:0;height:28px;cursor:default;background:transparent;border:0;padding:0}
+.rng{position:absolute;left:0;right:0;top:9px;height:10px;border-radius:5px;background:var(--accent)}
+.dot{position:absolute;left:50%;top:8px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--s2);box-shadow:0 0 0 2px var(--surface)}
+.axis{position:relative;height:38px;font-size:.76rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.axis span{position:absolute;top:2px;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:.82rem;color:var(--ink-2)}
+.legend i{display:inline-block;vertical-align:middle;margin-right:6px}
+.k-r{width:22px;height:8px;border-radius:4px;background:var(--accent)} .k-d{width:10px;height:10px;border-radius:50%;background:var(--s2)} .k-b{width:16px;height:12px;background:var(--wash);border:1px solid var(--line)}
+.tip{position:absolute;z-index:5;max-width:270px;background:var(--ink);color:var(--bg);font-size:.8rem;line-height:1.4;padding:8px 10px;border-radius:6px;pointer-events:none}
+.tip b{display:block;font-size:.9rem}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:.86rem;min-width:760px;width:100%}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{font-family:var(--font-mono);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500}
+td:first-child{font-weight:600;white-space:nowrap}
+svg{display:block;min-width:680px;width:100%;height:auto;color:var(--ink)}
+@media (max-width:600px){ .kv{grid-template-columns:1fr;gap:4px} .kv>.lab{padding-top:10px} .lrow{grid-template-columns:1fr} .cmp{grid-template-columns:1fr 1fr;} .cmp .eq{display:none} }
+@media (prefers-reduced-motion: reduce){ *{transition:none!important} }
+</style>
+
+<div class="page">
+<header class="top">
+  <p class="eyebrow">Explainer · estimates for Llama 3.1 8B · 20 Nov 2026</p>
+  <h1>Three ways to prove a language model inside a zkVM</h1>
+  <p class="lede">A zkVM can prove that any program ran correctly. So a model could be just a program, and a new model would need no new prover. The obstacle is cost. This page shows the plain approach, why it is too expensive, and three designs that bring the cost down.</p>
+  <p class="note">Cost is given as a multiple of serving: GPU time to prove one reply (512 prompt and 512 reply tokens) over the 0.043 GPU-seconds it takes to serve it. Nothing here was run on a GPU. Design 1 is derived from published prover speeds; designs 2 to 4 are rough estimates.</p>
+  <nav class="jump" aria-label="Sections"><a href="#d1">Design 1, the plain approach</a><a href="#d2">Design 2, check</a><a href="#d3">Design 3, one precompile</a><a href="#d4">Design 4, tensor operations</a><a href="#cost">Cost ladder</a><a href="#compare">Side by side</a></nav>
+</header>
+
+<section class="chapter" id="d1">
+  <p class="tag">Design 1 · the starting point</p>
+  <h2>Run the model as ordinary code</h2>
+  <div class="kv">
+    <span class="lab">Analogy</span>
+    <p>An auditor who trusts nothing redoes every multiplication in the company's books by hand and stamps each line. The result is correct and hopelessly slow.</p>
+    <span class="lab">How it works</span>
+    <p>A model layer is mostly one operation repeated: multiply a weight by an input and add it to a running total. Inside a zkVM each of those becomes 5 to 7 processor instructions, and the prover must prove every instruction.</p>
+  </div>
+  <figure class="demo">
+    <div class="demo-head"><h3>Every multiply-add becomes proved instructions</h3>
+      <div class="controls"><button class="btn primary" id="d1-play">Play</button><button class="btn" id="d1-reset">Show finished</button></div></div>
+    <div class="panels">
+      <div class="panel"><span class="cap">Inputs x</span><div class="grid g6" id="d1-x"></div></div>
+      <div class="panel"><span class="cap">Weights W, 4 × 6</span><div class="grid g6" id="d1-w"></div></div>
+      <div class="panel"><span class="cap">Outputs y</span><div class="grid g1" id="d1-y"></div></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="stat-n" id="d1-mac">24</span><span class="stat-l">of 24 multiply-adds</span></div>
+      <div class="stat"><span class="stat-n" id="d1-ins">168</span><span class="stat-l">instructions to prove, 7 each</span></div>
+    </div>
+    <div class="tape" id="d1-tape" aria-hidden="true"></div>
+    <figcaption>Each small bar is one instruction the prover must cover. This toy layer needs 168. One real reply needs 7.5 trillion multiply-adds.</figcaption>
+  </figure>
+  <div class="facts">
+    <div class="fact"><span class="lab">Change to the prover</span><b>None</b><span>Any zkVM, as it is.</span></div>
+    <div class="fact"><span class="lab">A new model needs</span><b>New guest code</b><span>Recompile and prove.</span></div>
+    <div class="fact"><span class="lab">Cost</span><b>20 million to 1 billion ×</b><span>10 GPU-days to over a GPU-year per reply.</span></div>
+    <div class="fact"><span class="lab">Why it cannot be fixed</span><b>The cost is per multiply-add</b><span>A 10,000× target allows 57 picoseconds each. Committing one number costs about 135 in a measured GPU prover.</span></div>
+  </div>
+</section>
+
+<section class="chapter" id="d2">
+  <p class="tag">Design 2 · no prover change</p>
+  <h2>Check the answer instead of computing it</h2>
+  <div class="kv">
+    <span class="lab">Analogy</span>
+    <p>The auditor stops redoing the arithmetic. The company hands over its finished totals. The auditor then picks secret random numbers, mixes each row of totals with them, and compares one mixed number per row against the books. One wrong entry makes the numbers disagree. To cheat, the company would have to guess the random numbers before they exist.</p>
+    <span class="lab">What is unique</span>
+    <ul><li>No zkVM is changed. The trick is a library inside the guest program.</li><li>It works for any model that has matmuls. A new model is new guest code only.</li><li>It gets faster for free whenever the zkVM gets faster.</li></ul>
+  </div>
+  <figure class="demo">
+    <div class="demo-head"><h3>Try it: the check is real arithmetic</h3>
+      <div class="controls"><button class="btn primary" id="d2-run">Run the check</button><button class="btn" id="d2-tamper">Change one output</button><button class="btn" id="d2-new">New numbers</button></div></div>
+    <div class="panels">
+      <div class="panel"><span class="cap">Weights W, 4 outputs × 6 inputs</span><div class="grid g6" id="d2-w"></div></div>
+      <div class="panel"><span class="cap">Inputs X, one row per token</span><div class="grid g6" id="d2-x"></div></div>
+      <div class="panel"><span class="cap">Claimed outputs Y, from outside the proof</span><div class="grid g4" id="d2-y"></div></div>
+    </div>
+    <div class="panels">
+      <div class="panel"><span class="cap">Random numbers r, drawn after Y is fixed</span><div class="grid g4" id="d2-r"></div></div>
+      <div class="panel"><span class="cap">v = weights mixed with r, one pass over W</span><div class="grid g6" id="d2-v"></div></div>
+    </div>
+    <div id="d2-cmp" style="display:flex;flex-direction:column;gap:6px"></div>
+    <p class="status" id="d2-status" aria-live="polite"></p>
+    <figcaption>Computing these outputs takes 3 × 4 × 6 = 72 multiply-adds. Checking them takes 4 × 6 + 3 × (4 + 6) = 54. The saving looks small here because the toy has only 3 tokens. In the real check the random numbers are about 120 bits long.</figcaption>
+    <div class="slider">
+      <label for="d2-t" class="cap">Real size: one 4096 × 4096 weight matrix, <b id="d2-tl">1,024</b> tokens sharing one check</label>
+      <input type="range" id="d2-t" min="0" max="10" step="1" value="10">
+      <div class="bars">
+        <span>Compute</span><div class="bar-t"><div class="bar" id="d2-b1" style="width:100%"></div></div>
+        <span>Check</span><div class="bar-t"><div class="bar em" id="d2-b2"></div></div>
+      </div>
+      <p class="status" id="d2-ratio"></p>
+    </div>
+  </figure>
+  <div class="kv">
+    <span class="lab">Steps</span>
+    <ol class="steps"><li>The host computes every matmul at full speed, outside the proof, and hands the results to the guest as claims.</li><li>The guest hashes all the claims and turns the hash into random numbers. The claims are fixed before the numbers exist.</li><li>One pass over the weights mixes them with the random numbers into a short vector.</li><li>For each token the guest mixes the claimed outputs, mixes the inputs, and compares two numbers.</li><li>Everything that is not a product (rounding, activation tables, normalisation) still runs as ordinary code.</li></ol>
+    <span class="lab">The catch</span>
+    <ul><li>The remaining ordinary code, 5.5 billion values per reply, becomes the main cost.</li><li>The randomness needs a written security argument before any claim is made.</li></ul>
+  </div>
+  <div class="facts">
+    <div class="fact"><span class="lab">Change to the prover</span><b>None</b><span>A guest library only.</span></div>
+    <div class="fact"><span class="lab">A new model needs</span><b>New guest code</b><span>Same library.</span></div>
+    <div class="fact"><span class="lab">Cost</span><b>About 100,000 ×</b><span>1 to 2 GPU-hours per reply at the fastest published zkVM speed; up to 1.2 million × at slower ones.</span></div>
+    <div class="fact"><span class="lab">Build effort</span><b>Weeks</b><span>Your own code; a small model first.</span></div>
+  </div>
+</section>
+
+<section class="chapter" id="d3">
+  <p class="tag">Design 3 · one prover change</p>
+  <h2>Give the zkVM one new built-in operation</h2>
+  <div class="kv">
+    <span class="lab">Analogy</span>
+    <p>The workshop buys one certified machine for the single job that never stops: adding up a long column of products. Everything else is still done by hand, but that job no longer needs a clerk for every line.</p>
+    <span class="lab">What is unique</span>
+    <ul><li>The change is made once and has nothing to do with any model. It is like adding one instruction to a processor.</li><li>It speeds up every inner product, including the ones inside the check of design 2.</li></ul>
+  </div>
+  <figure class="demo">
+    <div class="demo-head"><h3>One inner product of 16 pairs, two ways</h3>
+      <div class="controls"><button class="btn primary" id="d3-play">Play</button></div></div>
+    <div class="panels">
+      <div class="panel"><span class="cap">a</span><div class="grid g8" id="d3-a"></div></div>
+      <div class="panel"><span class="cap">b</span><div class="grid g8" id="d3-b"></div></div>
+    </div>
+    <div class="lanes">
+      <div class="lane"><span class="lab">Ordinary loop</span><div class="tape" id="d3-ticks" aria-hidden="true"></div>
+        <div class="stat"><span class="stat-n" id="d3-n1">80</span><span class="stat-l">instructions proved by the zkVM</span></div></div>
+      <div class="lane"><span class="lab">With the precompile</span><div class="tape" aria-hidden="true"><span class="tg"><i class="tick" id="d3-call"></i></span></div>
+        <div class="chip"><span>Dedicated circuit: all 16 products proved together</span><div class="prog"><i id="d3-prog"></i></div></div>
+        <div class="stat"><span class="stat-n" id="d3-n2">1</span><span class="stat-l">instruction proved by the zkVM, plus the circuit</span></div></div>
+    </div>
+    <figcaption>The loop costs the zkVM five instructions per pair. The precompile costs it one call. Both still read all 32 numbers through the zkVM's memory check, which is where part of the saving goes.</figcaption>
+  </figure>
+  <div class="kv">
+    <span class="lab">Steps</span>
+    <ol class="steps"><li>A zkVM gains one precompile: the inner product of two arrays in memory.</li><li>The guest replaces its inner loop with one call.</li><li>The zkVM proves the call and the memory reads. A dedicated circuit proves the arithmetic.</li><li>The rest works as in design 2.</li></ol>
+    <span class="lab">The catch</span>
+    <ul><li>You must change a zkVM and have its maintainers accept the change.</li><li>The estimated gain over design 2 is only 3 to 5 times. Once matmuls are checked, the other values dominate both designs.</li></ul>
+  </div>
+  <div class="facts">
+    <div class="fact"><span class="lab">Change to the prover</span><b>One precompile, once</b><span>Independent of the model.</span></div>
+    <div class="fact"><span class="lab">A new model needs</span><b>New guest code</b><span>Nothing in the prover.</span></div>
+    <div class="fact"><span class="lab">Cost</span><b>20,000 to 650,000 ×</b><span>13 GPU-minutes to 8 GPU-hours per reply, assuming the precompile itself is free.</span></div>
+    <div class="fact"><span class="lab">Build effort</span><b>Weeks, plus upstream</b><span>A contribution to someone else's zkVM.</span></div>
+  </div>
+</section>
+
+<section class="chapter" id="d4">
+  <p class="tag">Design 4 · a set of prover changes</p>
+  <h2>A few tensor operations, with ordinary code as the fallback</h2>
+  <div class="kv">
+    <span class="lab">Analogy</span>
+    <p>A kitchen. The head chef no longer chops anything. Stations do the heavy work: one bakes, one mixes, one fries. The chef only calls the orders. If a dish needs something no station can do, the chef does that step by hand. It is slower, but the dish still leaves the kitchen.</p>
+    <span class="lab">What is unique</span>
+    <ul><li>It is the only design in the 1,000 to 10,000 range.</li><li>A new architecture is never blocked. It is only slower until its operation gets a station.</li></ul>
+  </div>
+  <figure class="demo">
+    <div class="demo-head"><h3>Half a layer as six calls</h3>
+      <div class="controls"><label class="check"><input type="checkbox" id="d4-fb"> Use an activation with no precompile</label><button class="btn primary" id="d4-play">Play</button></div></div>
+    <div class="lanes">
+      <div class="lane"><span class="lab">The guest program is only the recipe</span><ol class="recipe" id="d4-rec"></ol></div>
+      <div class="lane"><span class="lab">Who proves each step</span><div class="stations" id="d4-st"></div></div>
+    </div>
+    <div class="stats"><div class="stat"><span class="stat-n" id="d4-n">60</span><span class="stat-l">instructions the zkVM proves for this block, per token (about 10 per call, illustrative)</span></div></div>
+    <div class="tape" id="d4-tape" aria-hidden="true"></div>
+    <figcaption>With every step covered, the zkVM proves only the calls. Tick the box to see the fallback: the uncovered activation runs as ordinary code, about 143,000 instructions per token, and the block still completes.</figcaption>
+  </figure>
+  <div class="kv">
+    <span class="lab">Steps</span>
+    <ol class="steps"><li>The zkVM gains a handful of precompiles that each work on a whole tensor: matmul, table lookup, rescale and round, sum or max.</li><li>The guest program lists which operation runs on which tensor, in which order.</li><li>Each operation proves its own work with a technique built for it.</li><li>An operation without a precompile runs as ordinary code.</li></ol>
+    <span class="lab">The catch</span>
+    <ul><li>It is the largest build: months.</li><li>Most of the proof no longer comes from the zkVM, so it is fair to ask whether this is still a general-purpose zkVM.</li><li>Where tensors live matters. If every element passes through the zkVM's memory, the estimate is about 40 times worse than with a separate tensor store.</li></ul>
+  </div>
+  <div class="facts">
+    <div class="fact"><span class="lab">Change to the prover</span><b>A handful, once</b><span>A small tensor extension.</span></div>
+    <div class="fact"><span class="lab">A new model needs</span><b>New guest code</b><span>If its operations are covered. Otherwise slower, not blocked.</span></div>
+    <div class="fact"><span class="lab">Cost</span><b>1,000 to 10,000 × class</b><span>43 GPU-seconds to 7 GPU-minutes per reply. The least certain figure here.</span></div>
+    <div class="fact"><span class="lab">Build effort</span><b>Months</b><span>A design question first.</span></div>
+  </div>
+</section>
+
+<section class="chapter" id="cost">
+  <p class="tag">Cost ladder</p>
+  <h2>Where each design lands against serving</h2>
+  <figure class="demo">
+    <div class="legend"><span><i class="k-r"></i>Estimate for a zkVM design, range over published prover speeds</span><span><i class="k-d"></i>Measured by the inference-proofs benchmark</span><span><i class="k-b"></i>Target, 1,000 to 10,000</span></div>
+    <div class="ladder" id="ladder"></div>
+    <figcaption>Multiple of serving cost on a log scale: each gridline is ten times the one before. Hover or focus a mark for the GPU time per reply. The same figures are in the table below.</figcaption>
+  </figure>
+</section>
+
+<section class="chapter" id="compare">
+  <p class="tag">Side by side</p>
+  <h2>What moves out of the zkVM in each design</h2>
+  <figure class="demo">
+    <div class="scroll">
+    <svg viewBox="0 0 760 318" role="img" aria-label="Where the multiply-adds are handled in each design: inside the zkVM in design 1, computed outside and checked inside in design 2, in one dedicated circuit in design 3, and in several dedicated circuits in design 4.">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g font-family="Inter, system-ui, sans-serif" font-size="12" fill="currentColor">
+        <text x="230" y="16" text-anchor="middle" font-size="11" opacity=".7">HOST, NOT PROVED</text>
+        <text x="445" y="16" text-anchor="middle" font-size="11" opacity=".7">zkVM, PROVED PER INSTRUCTION</text>
+        <text x="670" y="16" text-anchor="middle" font-size="11" opacity=".7">DEDICATED CIRCUITS</text>
+        <g stroke="currentColor" stroke-opacity=".25"><line x1="140" y1="26" x2="140" y2="310"/><line x1="330" y1="26" x2="330" y2="310"/><line x1="580" y1="26" x2="580" y2="310"/><line x1="0" y1="98" x2="760" y2="98"/><line x1="0" y1="170" x2="760" y2="170"/><line x1="0" y1="242" x2="760" y2="242"/></g>
+        <text x="0" y="58" font-weight="600">Design 1</text><text x="0" y="74" opacity=".75">ordinary code</text>
+        <rect x="345" y="40" width="220" height="44" rx="5" fill="#2a78d6"/><text x="455" y="60" text-anchor="middle" fill="#fff">every multiply-add,</text><text x="455" y="75" text-anchor="middle" fill="#fff">7.5 trillion per reply</text>
+        <text x="0" y="130" font-weight="600">Design 2</text><text x="0" y="146" opacity=".75">check</text>
+        <rect x="155" y="112" width="160" height="44" rx="5" fill="none" stroke="currentColor"/><text x="235" y="132" text-anchor="middle">computes the</text><text x="235" y="147" text-anchor="middle">matmuls natively</text>
+        <line x1="315" y1="134" x2="343" y2="134" stroke="currentColor" marker-end="url(#ar)"/><text x="329" y="126" text-anchor="middle" font-size="10">claims</text>
+        <rect x="345" y="112" width="220" height="44" rx="5" fill="#2a78d6"/><text x="455" y="132" text-anchor="middle" fill="#fff">one pass over weights, the check,</text><text x="455" y="147" text-anchor="middle" fill="#fff">other values as code</text>
+        <text x="0" y="202" font-weight="600">Design 3</text><text x="0" y="218" opacity=".75">one precompile</text>
+        <rect x="345" y="184" width="220" height="44" rx="5" fill="none" stroke="currentColor"/><text x="455" y="204" text-anchor="middle">the check as calls,</text><text x="455" y="219" text-anchor="middle">other values as code</text>
+        <line x1="565" y1="206" x2="593" y2="206" stroke="currentColor" marker-end="url(#ar)"/><text x="579" y="198" text-anchor="middle" font-size="10">calls</text>
+        <rect x="595" y="184" width="160" height="44" rx="5" fill="#2a78d6"/><text x="675" y="210" text-anchor="middle" fill="#fff">inner products</text>
+        <text x="0" y="274" font-weight="600">Design 4</text><text x="0" y="290" opacity=".75">tensor operations</text>
+        <rect x="345" y="256" width="220" height="44" rx="5" fill="none" stroke="currentColor"/><text x="455" y="276" text-anchor="middle">the recipe only, plus any</text><text x="455" y="291" text-anchor="middle">uncovered step as code</text>
+        <line x1="565" y1="278" x2="593" y2="278" stroke="currentColor" marker-end="url(#ar)"/><text x="579" y="270" text-anchor="middle" font-size="10">calls</text>
+        <rect x="595" y="256" width="160" height="44" rx="5" fill="#2a78d6"/><text x="675" y="276" text-anchor="middle" fill="#fff">matmul, table lookup,</text><text x="675" y="291" text-anchor="middle" fill="#fff">rounding</text>
+      </g>
+    </svg>
+    </div>
+    <figcaption>The filled box is where the bulk of the proving work sits. Moving down the rows, work leaves the zkVM and the zkVM proves less.</figcaption>
+  </figure>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Design</th><th>Matmuls are</th><th>Change to the prover</th><th>A new model needs</th><th>Cost, × serving</th><th>GPU time per reply</th><th>Build effort</th><th>Main risk</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>computed as instructions</td><td>none</td><td>new guest code</td><td>20 million to 1 billion</td><td>10 days to 1.4 years</td><td>small</td><td>cost rules it out</td></tr>
+      <tr><td>2</td><td>computed outside, checked inside</td><td>none</td><td>new guest code</td><td>about 100,000; 70,000 to 1.2 million across zkVMs</td><td>50 minutes to 14 hours</td><td>weeks</td><td>the security argument; other values dominate</td></tr>
+      <tr><td>3</td><td>proved by one precompile</td><td>one, once</td><td>new guest code</td><td>20,000 to 650,000</td><td>13 minutes to 8 hours</td><td>weeks, plus upstream</td><td>small gain over design 2</td></tr>
+      <tr><td>4</td><td>proved by tensor precompiles</td><td>a handful, once</td><td>new guest code if covered; else slower</td><td>1,000 to 10,000 class</td><td>43 seconds to 7 minutes</td><td>months</td><td>least certain; may stop being a general zkVM</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="kv">
+    <span class="lab">Solid</span><p>The operation counts, the serving time, and the instruction counts for design 1, which were read from real compiler output.</p>
+    <span class="lab">Borrowed</span><p>The prover speeds. They are published by the zkVM teams and were measured on Ethereum blocks, not on this workload. The benchmark points are for hand-built provers; the lower one is on a different, larger model.</p>
+    <span class="lab">Guessed</span><p>For designs 2 to 4: 15 instructions per multiply in the check and 5 to 40 per other value. Compiling those loops and counting replaces both guesses and needs no GPU.</p>
+  </div>
+</section>
+</div>
+
+<script>
+(function(){
+'use strict';
+var reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function sleep(ms){return reduced?Promise.resolve():new Promise(function(r){setTimeout(r,ms);});}
+function $(id){return document.getElementById(id);}
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
+function rnd(a,b){return a+Math.floor(Math.random()*(b-a+1));}
+function fmt(n){return Math.round(n).toLocaleString('en-US');}
+function cells(host,vals,cls){host.textContent='';return vals.map(function(v){var c=el('span','cell'+(cls?' '+cls:''),String(v));host.appendChild(c);return c;});}
+function ticks(host,groups,per,on){host.textContent='';var out=[];for(var g=0;g<groups;g++){var s=el('span','tg');for(var i=0;i<per;i++){var t=el('i','tick'+(on?' on':''));s.appendChild(t);out.push(t);}host.appendChild(s);}return out;}
+
+/* Design 1 */
+var D1={run:0,W:[[3,-2,5,1,-4,2],[-1,4,2,-3,6,1],[2,2,-5,3,1,-2],[4,-1,1,2,-3,5]],x:[2,-1,3,1,-2,4]};
+D1.y=D1.W.map(function(r){return r.reduce(function(s,w,j){return s+w*D1.x[j];},0);});
+D1.xc=cells($('d1-x'),D1.x);D1.wc=D1.W.map(function(r){return r;});
+(function(){var flat=cells($('d1-w'),[].concat.apply([],D1.W));D1.wc=D1.W.map(function(r,i){return flat.slice(i*6,i*6+6);});})();
+D1.yc=cells($('d1-y'),D1.y,'wide');D1.t=ticks($('d1-tape'),24,7,true);
+function d1Show(k){$('d1-mac').textContent=String(k);$('d1-ins').textContent=String(k*7);D1.t.forEach(function(t,i){t.classList.toggle('on',i<k*7);});}
+function d1Done(){D1.run++;$('d1-play').disabled=false;D1.wc.forEach(function(r){r.forEach(function(c){c.classList.remove('on');c.classList.add('done');});});D1.xc.forEach(function(c){c.classList.remove('on');});D1.yc.forEach(function(c,i){c.textContent=String(D1.y[i]);c.classList.add('done');});d1Show(24);}
+async function d1Play(){var my=++D1.run;$('d1-play').disabled=true;D1.wc.forEach(function(r){r.forEach(function(c){c.classList.remove('on','done');});});D1.yc.forEach(function(c){c.textContent='0';c.classList.remove('done');});d1Show(0);var k=0;
+  for(var i=0;i<4;i++){var acc=0;for(var j=0;j<6;j++){if(my!==D1.run)return;D1.wc[i][j].classList.add('on');D1.xc[j].classList.add('on');acc+=D1.W[i][j]*D1.x[j];D1.yc[i].textContent=String(acc);k++;d1Show(k);await sleep(150);if(my!==D1.run)return;D1.wc[i][j].classList.remove('on');D1.wc[i][j].classList.add('done');D1.xc[j].classList.remove('on');}D1.yc[i].classList.add('done');}
+  $('d1-play').disabled=false;}
+$('d1-play').addEventListener('click',d1Play);$('d1-reset').addEventListener('click',d1Done);d1Done();
+
+/* Design 2 */
+var D2={run:0};
+function d2Set(W,X,r){D2.W=W;D2.X=X;D2.r=r;D2.Y=X.map(function(x){return W.map(function(w){return w.reduce(function(s,a,j){return s+a*x[j];},0);});});D2.Yc=D2.Y.map(function(a){return a.slice();});D2.tam=null;
+  var fw=cells($('d2-w'),[].concat.apply([],W));D2.wc=W.map(function(_,i){return fw.slice(i*6,i*6+6);});
+  var fx=cells($('d2-x'),[].concat.apply([],X));D2.xc=X.map(function(_,i){return fx.slice(i*6,i*6+6);});
+  var fy=cells($('d2-y'),[].concat.apply([],D2.Yc),'wide');D2.ycell=X.map(function(_,i){return fy.slice(i*4,i*4+4);});
+  D2.rc=cells($('d2-r'),r);D2.vc=cells($('d2-v'),[0,0,0,0,0,0],'wide');
+  var host=$('d2-cmp');host.textContent='';D2.rows=X.map(function(_,t){var row=el('div','cmp');row.appendChild(el('span','', 'Token '+(t+1)));var a=el('code','', '');var b=el('code','','');var bd=el('span','badge wait','waiting');row.appendChild(a);row.appendChild(el('span','eq','='));row.appendChild(b);row.appendChild(bd);host.appendChild(row);return {a:a,b:b,bd:bd};});}
+function d2Calc(){D2.v=[0,1,2,3,4,5].map(function(j){return D2.W.reduce(function(s,w,i){return s+w[j]*D2.r[i];},0);});D2.a=D2.Yc.map(function(y){return y.reduce(function(s,v,i){return s+v*D2.r[i];},0);});D2.b=D2.X.map(function(x){return x.reduce(function(s,v,j){return s+v*D2.v[j];},0);});}
+function d2Row(t){var ok=D2.a[t]===D2.b[t];var R=D2.rows[t];R.a.textContent='Y·r = '+fmt(D2.a[t]);R.b.textContent='X·v = '+fmt(D2.b[t]);R.bd.className='badge '+(ok?'ok':'no');R.bd.textContent=ok?'✓ match':'✗ differ';return ok;}
+function d2Status(){var bad=[];D2.a.forEach(function(_,t){if(D2.a[t]!==D2.b[t])bad.push(t+1);});var s=$('d2-status');if(bad.length){s.className='status no';s.textContent='Token '+bad.join(', ')+' fails. The claim is rejected, without recomputing a single output.';}else{s.className='status ok';s.textContent='All 3 tokens pass. The claimed outputs are accepted.';}}
+function d2Clear(){[].concat.apply([],D2.wc).concat([].concat.apply([],D2.xc),[].concat.apply([],D2.ycell),D2.rc,D2.vc).forEach(function(c){c.classList.remove('on');});}
+function d2Finish(){D2.run++;d2Calc();d2Clear();D2.vc.forEach(function(c,j){c.textContent=String(D2.v[j]);c.classList.add('done');});D2.rows.forEach(function(_,t){d2Row(t);});d2Status();d2Btns(false);}
+function d2Btns(off){['d2-run','d2-tamper','d2-new'].forEach(function(id){$(id).disabled=off;});}
+async function d2Run(){var my=++D2.run;d2Calc();d2Clear();d2Btns(true);$('d2-status').textContent='';$('d2-status').className='status';
+  D2.vc.forEach(function(c){c.textContent='·';c.classList.remove('done');});D2.rows.forEach(function(R){R.a.textContent='';R.b.textContent='';R.bd.className='badge wait';R.bd.textContent='waiting';});
+  D2.rc.forEach(function(c){c.classList.add('on');});await sleep(600);
+  for(var j=0;j<6;j++){if(my!==D2.run)return;D2.wc.forEach(function(r){r[j].classList.add('on');});D2.vc[j].textContent=String(D2.v[j]);D2.vc[j].classList.add('on');await sleep(330);if(my!==D2.run)return;D2.wc.forEach(function(r){r[j].classList.remove('on');});D2.vc[j].classList.remove('on');D2.vc[j].classList.add('done');}
+  D2.rc.forEach(function(c){c.classList.remove('on');});
+  for(var t=0;t<3;t++){if(my!==D2.run)return;D2.xc[t].concat(D2.ycell[t]).forEach(function(c){c.classList.add('on');});await sleep(450);if(my!==D2.run)return;d2Row(t);await sleep(350);if(my!==D2.run)return;D2.xc[t].concat(D2.ycell[t]).forEach(function(c){c.classList.remove('on');});}
+  d2Status();d2Btns(false);}
+function d2Tamper(){if(D2.tam){var o=D2.tam;D2.Yc[o.t][o.i]=D2.Y[o.t][o.i];D2.ycell[o.t][o.i].textContent=String(D2.Y[o.t][o.i]);D2.ycell[o.t][o.i].classList.remove('changed');}
+  var t=rnd(0,2),i=rnd(0,3),d=rnd(1,3)*(Math.random()<0.5?-1:1);D2.Yc[t][i]=D2.Y[t][i]+d;D2.tam={t:t,i:i};var c=D2.ycell[t][i];c.textContent=String(D2.Yc[t][i]);c.classList.add('changed');d2Run();}
+function d2New(){var W=[],X=[],r=[],i,j;for(i=0;i<4;i++){W.push([]);for(j=0;j<6;j++)W[i].push(rnd(-9,9));r.push(rnd(11,97));}for(i=0;i<3;i++){X.push([]);for(j=0;j<6;j++)X[i].push(rnd(-9,9));}d2Set(W,X,r);d2Finish();}
+d2Set([[4,-3,7,1,-6,2],[-2,5,3,-8,1,6],[9,1,-4,2,5,-7],[3,-6,2,7,-1,4]],[[2,-5,3,1,4,-2],[-1,6,2,-3,5,7],[8,-2,-4,6,1,3]],[37,82,19,56]);d2Finish();
+$('d2-run').addEventListener('click',d2Run);$('d2-tamper').addEventListener('click',d2Tamper);$('d2-new').addEventListener('click',d2New);
+function big(n){if(n>=1e9)return (n/1e9).toFixed(1)+' billion';if(n>=1e6)return (n/1e6).toFixed(1)+' million';return fmt(n);}
+function d2Slide(){var T=Math.pow(2,+$('d2-t').value),m=4096,comp=T*m*m,chk=m*m+T*2*m,ratio=comp/chk;$('d2-tl').textContent=fmt(T);$('d2-b2').style.width=Math.min(100,100*chk/comp).toFixed(2)+'%';
+  $('d2-ratio').textContent='Compute: '+big(comp)+' multiply-adds. Check: '+big(chk)+'. '+(ratio<1.05?'No saving with one token.':'The check is '+(ratio<10?ratio.toFixed(1):fmt(ratio))+' times less work.');}
+$('d2-t').addEventListener('input',d2Slide);d2Slide();
+
+/* Design 3 */
+var D3={run:0};(function(){var a=[],b=[];for(var i=0;i<16;i++){a.push(rnd(-9,9));b.push(rnd(-9,9));}D3.a=cells($('d3-a'),a);D3.b=cells($('d3-b'),b);D3.t=ticks($('d3-ticks'),16,5,true);})();
+function d3Done(){D3.t.forEach(function(t){t.classList.add('on');});$('d3-call').classList.add('on');$('d3-prog').style.width='100%';$('d3-n1').textContent='80';$('d3-n2').textContent='1';D3.a.concat(D3.b).forEach(function(c){c.classList.remove('on');c.classList.add('done');});$('d3-play').disabled=false;}
+async function d3Play(){var my=++D3.run;$('d3-play').disabled=true;D3.t.forEach(function(t){t.classList.remove('on');});D3.a.concat(D3.b).forEach(function(c){c.classList.remove('on','done');});$('d3-prog').style.width='0';$('d3-n1').textContent='0';$('d3-n2').textContent='1';$('d3-call').classList.add('on');
+  for(var k=0;k<16;k++){if(my!==D3.run)return;D3.a[k].classList.add('on');D3.b[k].classList.add('on');for(var i=0;i<5;i++)D3.t[k*5+i].classList.add('on');$('d3-n1').textContent=String((k+1)*5);$('d3-prog').style.width=(100*(k+1)/16)+'%';await sleep(190);D3.a[k].classList.remove('on');D3.b[k].classList.remove('on');D3.a[k].classList.add('done');D3.b[k].classList.add('done');}
+  d3Done();}
+$('d3-play').addEventListener('click',d3Play);d3Done();
+
+/* Design 4 */
+var D4={run:0,steps:[['h = matmul(W_up, x)','Matmul','precompile'],['h = round(h)','Rescale and round','precompile'],['h = table(SiLU, h)','Activation table','precompile'],['y = matmul(W_down, h)','Matmul','precompile'],['y = round(y)','Rescale and round','precompile'],['out = x + y','Add','precompile']]};
+function d4Build(){var fb=$('d4-fb').checked;var rec=$('d4-rec'),st=$('d4-st');rec.textContent='';st.textContent='';D4.li=[];D4.sb=[];
+  D4.steps.forEach(function(s,i){var isFb=fb&&i===2;D4.li.push(rec.appendChild(el('li','',isFb?'h = new_activation(h)':s[0])));var b=el('div','st done'+(isFb?' fb':''));b.appendChild(el('b','',isFb?'New activation':s[1]));b.appendChild(el('span','',isFb?'ordinary code in the zkVM':s[2]));st.appendChild(b);D4.sb.push(b);});
+  D4.t=ticks($('d4-tape'),fb?10:6,fb?12:1,true);$('d4-n').textContent=fb?'143,410':'60';$('d4-play').disabled=false;}
+async function d4Play(){var my=++D4.run,fb=$('d4-fb').checked;$('d4-play').disabled=true;D4.sb.forEach(function(b){b.classList.remove('done','on');});D4.t.forEach(function(t){t.classList.remove('on');});var n=0,ti=0;
+  for(var i=0;i<6;i++){if(my!==D4.run)return;D4.li[i].classList.add('on');D4.sb[i].classList.add('on');
+    if(fb&&i===2){for(var k=0;k<115;k++){if(my!==D4.run)return;if(ti<D4.t.length-3)D4.t[ti++].classList.add('on');n+=1247;$('d4-n').textContent=fmt(Math.min(n,143370));await sleep(22);}n=143370+20;}
+    else{n+=10;if(ti<D4.t.length)D4.t[ti++].classList.add('on');await sleep(520);}
+    if(my!==D4.run)return;$('d4-n').textContent=fmt(fb&&i>=2?143360+10*(i):10*(i+1));D4.li[i].classList.remove('on');D4.sb[i].classList.remove('on');D4.sb[i].classList.add('done');}
+  D4.t.forEach(function(t){t.classList.add('on');});$('d4-n').textContent=fb?'143,410':'60';$('d4-play').disabled=false;}
+$('d4-play').addEventListener('click',d4Play);$('d4-fb').addEventListener('change',function(){D4.run++;d4Build();});d4Build();
+
+/* Cost ladder */
+var B=512/11876;
+function dur(s){if(s<90)return Math.round(s)+' seconds';if(s<5400)return Math.round(s/60)+' minutes';if(s<172800)return (s/3600).toFixed(s<36000?1:0)+' hours';if(s<3.2e7)return Math.round(s/86400)+' days';return (s/3.156e7).toFixed(1)+' years';}
+function mult(v){if(v>=1e9)return (v/1e9)+' billion';if(v>=1e6)return (v/1e6)+' million';return fmt(v);}
+var rows=[
+ {n:'Design 1',s:'ordinary code',lo:2e7,hi:1e9,g:'Derived from published prover speeds.'},
+ {n:'Design 2',s:'check, do not compute',lo:7e4,hi:1.2e6,g:'Rough estimate.'},
+ {n:'Design 3',s:'one inner-product precompile',lo:1.8e4,hi:6.5e5,g:'Rough estimate; assumes the precompile is free.'},
+ {n:'Design 4',s:'tensor precompiles',lo:1e3,hi:1e4,g:'The least certain figure.'},
+ {n:'Hand-built provers',s:'on the benchmark, for scale',pts:[{v:1317,t:'1,317 × serving',g:'Measured on Llama 4 Maverick, a different and larger model.'},{v:62160,t:'62,160 × serving',g:'Measured on Llama 3.1 8B: about 45 minutes per reply.'}]}];
+function pos(v){return 100*Math.log10(v)/9;}
+(function(){var L=$('ladder');var tip=el('div','tip');tip.hidden=true;L.appendChild(tip);
+  function show(m,title,lines){tip.textContent='';tip.appendChild(el('b','',title));lines.forEach(function(x){tip.appendChild(el('div','',x));});tip.hidden=false;var lr=L.getBoundingClientRect(),mr=m.getBoundingClientRect();var x=mr.left-lr.left+mr.width/2-tip.offsetWidth/2;x=Math.max(0,Math.min(x,lr.width-tip.offsetWidth));tip.style.left=x+'px';tip.style.top=(mr.top-lr.top-tip.offsetHeight-6)+'px';}
+  function hide(){tip.hidden=true;}
+  function wire(m,title,lines){m.addEventListener('pointerenter',function(){show(m,title,lines);});m.addEventListener('pointerleave',hide);m.addEventListener('focus',function(){show(m,title,lines);});m.addEventListener('blur',hide);}
+  rows.forEach(function(r){var row=el('div','lrow');var nm=el('div','lname');nm.appendChild(el('b','',r.n));nm.appendChild(el('span','',r.s+(r.lo?' · '+mult(r.lo)+' to '+mult(r.hi)+' ×':'')));row.appendChild(nm);
+    var tr=el('div','track');var band=el('div','band');band.style.left=pos(1e3)+'%';band.style.width=(pos(1e4)-pos(1e3))+'%';tr.appendChild(band);
+    if(r.lo){var m=el('button','mark');m.type='button';m.style.left=pos(r.lo)+'%';m.style.width=(pos(r.hi)-pos(r.lo))+'%';m.appendChild(el('span','rng'));var lines=[dur(r.lo*B)+' to '+dur(r.hi*B)+' of GPU time per reply',r.g];m.setAttribute('aria-label',r.n+': '+mult(r.lo)+' to '+mult(r.hi)+' times serving. '+lines.join('. '));wire(m,mult(r.lo)+' to '+mult(r.hi)+' × serving',lines);tr.appendChild(m);}
+    else r.pts.forEach(function(p){var m=el('button','mark');m.type='button';m.style.left='calc('+pos(p.v)+'% - 12px)';m.style.width='24px';m.appendChild(el('span','dot'));m.setAttribute('aria-label',p.t+'. '+p.g);wire(m,p.t,[p.g]);tr.appendChild(m);});
+    row.appendChild(tr);L.appendChild(row);});
+  var ax=el('div','lrow');ax.appendChild(el('div','',''));var a=el('div','axis');[[1,'1 ×','0'],[1e3,'1,000 ×','-50%'],[1e6,'1 million ×','-50%'],[1e9,'1 billion ×','-100%']].forEach(function(t){var s=el('span','',t[1]);s.style.left=pos(t[0])+'%';s.style.transform='translateX('+t[2]+')';a.appendChild(s);});ax.appendChild(a);L.appendChild(ax);})();
+})();
+</script>

@@ -66,3 +66,17 @@ What was done and found, newest last. Figures carry the grades defined in the RE
 ### Next
 
 See `plan/ROADMAP.md`.
+
+## 21 Nov 2026: decision, and the repository split into research and planning
+
+- Decided: the first build is design 2 on GPT-2 124M; SP1 is the proposed zkVM, unconfirmed until its GPU
+  prover licence is read (`plan/DECISIONS.md`, D-006; reasons for SP1 in `docs/04-zkvm-choice.md`).
+- `docs/` now holds research only, with `docs/README.md` as the map and `docs/FAQ.md` for the questions
+  already asked. `plan/` holds planning: architecture, build plan, the earlier candidate directions, and the
+  prompts that start a research session and a build session.
+- Added to `docs/02-designs.md`: why every design proves an integer model, what changes between design 2 and
+  design 3, and how the estimates sit against the two measured figures on the benchmark.
+- New estimate recorded in `model/designs.py` and `docs/02-designs.md`: two anchors for design 4's nonlinear
+  values, 1.5 x 10^2 and 6 x 10^3, depending on whether tensors pass through the zkVM's memory.
+- Added `docs/explainer.html`, a self-contained page with an analogy and a small interactive demo per design.
+- Nothing was built or measured on this day.

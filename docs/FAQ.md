@@ -1,0 +1,106 @@
+# Questions and answers
+
+The questions that came up while this research was done, each with the short answer and where the detail
+lives. Grades are as defined in the top-level README. Costs are for Llama 3.1 8B unless stated, as a multiple
+of serving cost.
+
+## The problem
+
+**Is the overhead of a zkVM really "a million times"?**
+For this workload it is 20 to 1,000 times worse than that: 2 x 10^7 to 10^9 (derived). The million-fold
+figure compares proving a program with running the same program natively. Against batched GPU serving there
+is a second factor: running the forward pass as scalar instructions is itself about 2 x 10^5 times dearer
+than serving it, before any proof. → `01-baseline.md`, sections 4.1 and 4.3.
+
+**Can a faster zkVM fix that?**
+No. At a target of 10,000 the prover may spend 57 ps of GPU time per multiply-add (derived). One committed
+field element costs 134.7 ps in a GPU prover whose unit costs were measured, and ordinary code needs about
+240 committed cells per multiply-add in SP1. The cost is per multiply-add, and there are 7.5 trillion of
+them. → `02-designs.md`, "Why design 1 cannot reach 1,000 to 10,000".
+
+**So is 1,000 to 10,000 possible at all for a zkVM?**
+Not a complete no. 1,000 is out for anything that deserves the name general-purpose. The 10,000 end is not
+excluded: design 3 is estimated within 2 to 15 times of it today, and a zkVM about 13 times faster than
+today's best published rate would put designs 2 and 3 near it (projection). → `02-designs.md`.
+
+## The three paths
+
+**Which design needs no change to the zkVM?**
+Design 2. The technique is a library inside the guest program. A new model is new guest code and nothing
+else. → `02-designs.md`; the check itself is in `../specs/SPEC-0002-checked-matmul.md`.
+
+**What does design 2 cost, and how can that be known before any code exists?**
+About 10^5 (1.5 x 10^5 to 2.7 x 10^5 at the fastest published zkVM rate; 6.5 x 10^5 to 1.2 x 10^6 at SP1's).
+It is an estimate made by counting: operations the guest must do, times instructions per operation, over the
+prover's published speed, over the serving time. The operation counts and the serving time are solid. The
+prover speeds are the vendors' own. Three inputs are guesses: 15 instructions per product in the check, 5 to
+40 per other value, and the cost of reading hints. → `02-designs.md`, the cycle table and the assumptions
+table; `../model/designs.py`.
+
+**What does design 3 cost?**
+2 x 10^4 to 1.5 x 10^5 at the fastest published rate, up to 6.5 x 10^5 at SP1's (rough estimate). This is a
+lower bound: it prices the precompile at zero. The gain over design 2 is only 3 to 5 times, because once the
+matmuls are checked the other 5.5 billion values dominate both designs. → `02-designs.md`.
+
+**Can design 2 be upgraded to design 3 later?**
+Yes. Design 3 is design 2 with the inner-product routine replaced by a call. The integer model, the hints,
+the challenge derivation, the check logic and the tests stay. Three things change: a zkVM with the precompile
+is needed; the precompile must do field arithmetic, since the check multiplies by large random numbers; and
+the security statement then also depends on the new circuit. Design 2 also measures what share of the cycles
+are inner products, which says whether design 3 is worth building. → `02-designs.md`, "From design 2 to
+design 3".
+
+**How do these compare with the provers already on the benchmark?**
+The benchmark lists two hand-built systems (measured by the benchmark): 62,160 on Llama 3.1 8B and 1,317 on
+Llama 4 Maverick, a different and larger model. Design 2 is estimated a few times above the first figure.
+Design 3's lower bound overlaps it. Neither design is cost-competitive with the second. What a zkVM-based
+prover offers in exchange is generality: one prover for any model, including models no hand-built system
+covers. No comparison is made here with systems that have no figure on the benchmark.
+
+**Is design 4 still a general-purpose zkVM?**
+That is the open question about it. The zkVM then proves only the order of calls, and dedicated circuits
+prove the tensor work. What keeps it distinct from an operation-library prover is the fallback: an operation
+with no precompile still runs as ordinary code. → `02-designs.md`, "Design 4".
+
+## Prior art
+
+**Is the idea new?**
+No. The architecture is known as "glue and coprocessor" (2024). A June 2026 paper proposes a zkVM with
+machine-learning precompiles for training verification. The random-projection check is standard inside
+circuits for machine learning. → `03-prior-art.md`.
+
+**If it is straightforward, why has nobody built it?**
+Not known. What can be said: no built and measured version was found in a short search. Three plausible
+reasons, which are opinion and not evidence: zkVM teams are funded to prove blockchain blocks; GPU zkVMs
+became fast enough only recently; and the expected result is slower than the best hand-built provers, so the
+value is generality rather than a headline number.
+
+## Constraints
+
+**Does the model have to be integer? Can a zkVM not do floating point?**
+In practice it has to be integer, for two reasons. First, none of the six zkVMs proves floating-point
+instructions natively; where floats are supported they are emulated in software (RISC Zero's documentation
+gives 60 to 140 cycles per basic operation, against 1 or 2 for integers). Second, the random-projection check
+needs exact arithmetic: floating-point rounding depends on the order of additions, so a correct result would
+fail the check. The June 2026 paper gives the same reason for sampling entries instead. Every hand-built
+prover on the benchmark also proves an integer or quantised version. → `02-designs.md`, "Why integers".
+
+**Why GPT-2 124M first?**
+It is small (124 MB of int8 weights), permissively licensed, and estimated at minutes of GPU time per reply
+under design 2. The benchmark's GPT-2 rung has no system on it. → `02-designs.md`, the GPT-2 table.
+
+**Why SP1?**
+Least friction for design 2, not highest speed: 64-bit registers, enough address space for a whole model, no
+stated limit on one execution, a published cost model, and a CUDA prover. ZisK is the alternative; OpenVM is
+the better home for design 3. One item is unchecked: the licence of SP1's GPU prover. → `04-zkvm-choice.md`.
+
+## Judgement
+
+**What would make this not worth doing?**
+Any of: the integer model cannot reach usable fidelity; measured cycles for design 2 come out more than ten
+times above the estimate; the in-guest randomness cannot be given a sound argument. Each has a stop rule in
+`../plan/BUILD-PLAN.md`.
+
+**What is the best realistic outcome?**
+A measured, open implementation of design 2 on a real small model, with an honest cost per reply and tamper
+tests. That would be an implementation and a measurement of a known idea, not a new idea.

@@ -1,6 +1,6 @@
 # zkvm-inference: rules for AI coding sessions
 
-Read `README.md` first, then `plan/ROADMAP.md` (current phase and backlog) and `plan/DECISIONS.md`.
+Read `README.md` first, then `docs/README.md` (the research map) and `plan/DECISIONS.md`.
 
 ## This repository will be public
 
@@ -41,10 +41,15 @@ the conversation that produced a file must be able to follow it.
 
 ## Layout
 
-- `docs/` numbered documents: question, baseline, designs, prior art, directions, open questions, sources.
+- `docs/` is research only: the research map (`docs/README.md`), question, baseline, designs, prior art,
+  choice of zkVM, open questions, sources, FAQ. No build planning goes here.
 - `specs/` specifications. A spec that has not been reviewed says "Draft" at the top and makes no security
   claim.
-- `plan/` roadmap with a now / next / later backlog, the decision log, the checklist before going public.
+- `plan/` is planning only: roadmap, decision log, architecture and build plan of the first prover, the
+  checklist before going public, and the prompts that start the two kinds of session.
+- Two kinds of session, kept apart. A research session explains and steers the research and starts from
+  `plan/MASTER-SESSION-PROMPT.md`. A build session implements one milestone and starts from
+  `plan/BUILD-SESSION-PROMPT.md`. If a session of one kind is asked for the other kind of work, say so.
 - `model/` the cost model. `model.py` is the baseline; `designs.py` holds the design estimates.
 - `research/log.md` what was done and found, newest last. `research/evidence/` quotes from primary sources.
 - There is no prover code yet. When code arrives, give it its own top-level directory and its own section

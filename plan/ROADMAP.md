@@ -1,44 +1,40 @@
 # Roadmap
 
-Updated 20 Nov 2026. This is a research project: each phase ends with a decision, and the backlog is
+Updated 21 Nov 2026. This is a research project: each phase ends with a decision, and the backlog is
 re-ordered whenever a result changes what matters.
 
 ## Phases
 
-| Phase | Goal | Ends when |
+| Phase | Goal | State |
 |---|---|---|
-| 0. Collect | everything known is in the repository: baseline, designs, prior art, sources, draft specs | this first commit |
-| 1. Choose | one direction from `docs/04-directions.md` is chosen, with the zkVM and the first model | decisions P-3, P-4, P-5 in `DECISIONS.md` are made |
-| 2. Go public | the repository is safe and clear for strangers | every box in `PUBLIC-RELEASE-CHECKLIST.md` is ticked; target about 27 Nov 2026, owner's call |
-| 3. First measurement | the assumed instruction counts are replaced by counted ones, with no GPU | Q1, Q2, Q3 of `docs/05-open-questions.md` are settled |
-| 4. First proof | a real small model proved end to end on one zkVM, with tamper tests | a verifier accepts the honest proof and rejects a changed weight, prompt and reply |
-| 5. Scale or stop | decide from the measured cost whether to go to a larger model, a precompile, or stop | a written verdict |
+| 0. Collect | everything known is in the repository: baseline, designs, prior art, sources, draft specs | done, 20 Nov 2026 |
+| 1. Choose | one direction, the first model, a proposed zkVM | done, 21 Nov 2026: design 2 on GPT-2 124M, SP1 proposed (`DECISIONS.md`, D-006) |
+| 2. Go public | the repository is safe and clear for strangers | open; every box in `PUBLIC-RELEASE-CHECKLIST.md`; target about 27 Nov 2026, owner's call |
+| 3. Build | the first prover, milestones M0 to M6 | not started; `BUILD-PLAN.md` |
+| 4. Scale or stop | decide from measured cost: a larger model, a precompile (design 3), or stop | after M6 |
 
-Phases 1 and 2 can run in either order. Nothing in phase 3 costs money. Phase 4 needs a stated GPU budget and
-a go-ahead before any rental.
+Phases 2 and 3 are independent. M0 to M4 cost no money. M5 and M6 need a stated GPU budget and a go-ahead.
 
 ## Backlog
 
 ### Now
 
+- [ ] M0: toolchain spike and the licence of the proposed zkVM's GPU prover (`BUILD-PLAN.md`).
 - [ ] Decide the repository name and licence (P-1, P-2).
-- [ ] Read the licence file of each zkVM's GPU prover (Q18).
-- [ ] One-page zkVM comparison ending in a choice (direction G).
-- [ ] Count instructions for real nonlinear loops and for the check's field arithmetic (Q1, Q2).
-- [ ] Write out the soundness argument for the in-guest challenge (Q8) and have it read by someone else.
+- [ ] Write out the soundness argument for the in-guest challenge (Q8, Q9) and have it read by someone else.
 
 ### Next
 
-- [ ] Pick the integer scheme and measure fidelity for the first model (direction E).
-- [ ] A guest program for one layer with the checked matmul; read the cycle counter (direction B).
-- [ ] List what the inference-proofs benchmark requires of a system (direction F).
-- [ ] Update `docs/02-designs.md` with counted figures; regrade them from "rough estimate" to "derived".
+- [ ] M1 to M4: integer model with a fidelity report, plain guest, checked guest, tamper tests.
+- [ ] Replace the guessed instruction counts in `model/designs.py` with measured ones; regrade the design 2
+      figures in `docs/02-designs.md` from "rough estimate" to "derived".
+- [ ] List what the inference-proofs benchmark requires of a system (`DIRECTIONS.md`, F).
 
 ### Later
 
-- [ ] GPT-2 124M end to end on one zkVM, with tamper tests and a cost per reply.
-- [ ] Paper costing of one inner-product precompile through each zkVM's memory model (direction C).
-- [ ] Design note on where tensors live for a tensor extension (direction D, Q20).
+- [ ] M5 and M6: a real proof, then the full request.
+- [ ] Paper costing of one inner-product precompile through a zkVM's memory model (design 3).
+- [ ] Design note on where tensors live for a tensor extension (design 4, Q20).
 - [ ] A second zkVM, to show the guest library is portable.
 - [ ] Llama 3.1 8B, one layer per proof.
 
