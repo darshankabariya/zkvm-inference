@@ -84,7 +84,10 @@ then paid once per proof, not once per request.
 
 `model/designs.py` prices a field multiply-accumulate at 15 RISC-V instructions. That figure is an assumption
 (Q2). It depends on the word size of the zkVM: a 64-bit instruction set handles a 61-bit field in a few
-instructions per limb product, a 32-bit one needs several times more.
+instructions per limb product, a 32-bit one needs several times more. A first spike on a 64-bit guest
+measured 11 cycles for one int8 x field product in the field 2^61 - 1 and 19 for the pair that two challenges
+need (`docs/05-open-questions.md`, "What milestone M0 measured"). The spike measured cost only and says
+nothing about soundness.
 
 ## 9. What stays ordinary code
 
@@ -96,7 +99,9 @@ remaining cost (`docs/02-designs.md`).
 
 - Field and limb layout per instruction set; one 127-bit field or two 61-bit challenges.
 - Independent challenges or powers of one challenge.
-- How each zkVM passes hints, and what reading a hint costs.
+- How each zkVM passes hints, and what reading a hint costs. For SP1 6.10.0 this was looked at in a spike:
+  hints arrive on the input stream, reading costs no cycles, and hashing them with SHA-256 costs 3.41 cycles
+  but 12.7 units of prover gas per byte (`docs/05-open-questions.md`, Q3). The other zkVMs are open.
 - The digest discipline when a model is split across several proofs.
 - Whether weights are hashed in the guest or bound through the program image.
 - A reviewed soundness statement.

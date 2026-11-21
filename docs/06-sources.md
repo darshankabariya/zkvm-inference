@@ -1,7 +1,8 @@
 # 06. Sources
 
 Every source used, with the commit or date read. All were read on 20 Nov 2026 unless stated. Longer quotes
-and file-and-line references are in `research/evidence/`.
+and file-and-line references are in `research/evidence/`. Figures measured in this repository are in
+`research/runs/`.
 
 ## Benchmark and model
 
@@ -32,6 +33,36 @@ and file-and-line references are in `research/evidence/`.
 - https://docs.succinct.xyz/docs/provers/setup/faq and https://docs.succinct.xyz/docs/sp1/prover-network/faq
   (undated pages).
 - https://blog.succinct.xyz/introducing-flock/ (25 Jun 2026): the "ten thousand to a million times" sentence.
+
+Read on 21 Nov 2026 for milestone M0 (file-and-line references in `research/evidence/sp1-findings.md`,
+section H):
+
+- SP1 release `v6.10.0`, https://github.com/succinctlabs/sp1/tree/d83ed91f96701209613720708f36ffce0e98ed33 :
+  `LICENSE-MIT`, `LICENSE-APACHE`, `Cargo.toml`, the manifests under `sp1-gpu/crates/` and `crates/cuda/`,
+  `crates/cuda/src/server.rs`, `.github/workflows/release.yml`, `sp1up/install`, `sp1up/sp1up`,
+  `crates/cli/src/commands/install_toolchain.rs`, `crates/core/executor/src/vm/gas.rs`, `report.rs`,
+  `opts.rs`, `build.rs`, `crates/core/machine/src/utils/prove.rs`, `crates/core/machine/src/memory/global.rs`,
+  `crates/prover/src/worker/controller/global.rs`, `crates/prover/src/worker/prover/execute.rs`,
+  `crates/zkvm/lib/src/io.rs`, `crates/zkvm/entrypoint/src/lib.rs`, `crates/sdk/src/prover/execute.rs`,
+  and the two cost tables `rv64im_costs.json` and `rv64im_complexity.json`.
+- The release asset `sp1_gpu_server_v6.10.0_x86_64.tar.gz` from
+  https://github.com/succinctlabs/sp1/releases/tag/v6.10.0 (contents listed, not run).
+- SP1 documentation, https://docs.succinct.xyz/docs/sp1/ (undated pages): `getting-started/install`,
+  `getting-started/quickstart`, `getting-started/hardware-requirements`, `writing-programs/setup`,
+  `writing-programs/compiling`, `generating-proofs/basics`, `generating-proofs/advanced`,
+  `generating-proofs/hardware-acceleration`, `optimizing-programs/basics`,
+  `optimizing-programs/cycle-tracking`, `optimizing-programs/precompiles`, `optimizing-programs/prover-gas`.
+- https://docs.succinct.xyz/legal/disclaimer (undated page).
+- NVIDIA's licences for what the GPU prover needs on its host: https://docs.nvidia.com/cuda/eula/index.html
+  (text dated 26 Jan 2026) and https://www.nvidia.com/en-us/drivers/nvidia-license/ (undated page).
+- The canonical Apache-2.0 text, https://www.apache.org/licenses/LICENSE-2.0.txt , for comparison.
+- The patched `sha2` crate, tag `patch-sha2-0.10.9-sp1-6.10.0` of
+  https://github.com/sp1-patches/RustCrypto-hashes (a build dependency of the spike's guest; fetched by
+  Cargo, not copied here).
+- Protocol Buffers compiler 29.4, https://github.com/protocolbuffers/protobuf/releases/tag/v29.4 (a build
+  tool; downloaded by `scripts/install-protoc.sh`, not tracked).
+
+Measured here on 21 Nov 2026, in SP1's local executor: `research/runs/M0-exit-test.md`.
 
 ## OpenVM
 
@@ -109,6 +140,11 @@ against the source, before being used:
 
 Not re-checked: OpenVM's per-chip column counts and its boundary-cost derivation; SP1's split of columns by
 class; ZisK's per-instruction sums; the reading that RISC Zero uses one row per instruction.
+
+Re-read on 21 Nov 2026 at SP1's release tag `v6.10.0` (commit `d83ed91`), by the M0 build session: the SP1
+facts on guest memory, the gas formula, the global initialise and finalise rows and the gap in the gas
+report (sections A2, C5, D4 and D5 of `research/evidence/sp1-findings.md`). All were found unchanged. The
+gap was also confirmed by a run. Not done: a diff of the crates published on crates.io against the tag.
 
 ## Evidence scripts
 

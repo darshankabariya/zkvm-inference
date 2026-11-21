@@ -1,7 +1,8 @@
 # Build plan: a first prover for GPT-2 124M (design 2)
 
-Written 21 Nov 2026. Architecture: `plan/ARCHITECTURE.md`. Time and cost figures are estimates. The times
-are guesses for one person working with an AI coding assistant; M1 is the least predictable.
+Written 21 Nov 2026; status updated the same day after milestone M0. Architecture: `plan/ARCHITECTURE.md`.
+Time and cost figures are estimates. The times are guesses for one person working with an AI coding
+assistant; M1 is the least predictable.
 
 ## Milestones
 
@@ -19,6 +20,15 @@ until its exit test passes. If a stop rule fires, stop and report.
 | M6 | Full request and write-up | 512 + 512 proved and verified; `docs/01` and `docs/02` updated with measured figures; README states what was measured | 1 to 2 days | up to $20, after a go-ahead |
 
 Total: about 9 to 15 working days and at most US$30 of GPU rental. M0 to M4 need no GPU and no money.
+
+## Status
+
+| # | State | Record |
+|---|---|---|
+| M0 | passed, 21 Nov 2026; the stop rule did not fire | `research/runs/M0-exit-test.md`; `research/log.md`, entry of 21 Nov 2026; decision D-007 |
+| M1 to M6 | not started | |
+
+`scripts/test-all.sh` runs every test in the repository; each milestone adds its tests to it.
 
 ## Stop rules
 

@@ -8,9 +8,9 @@ re-ordered whenever a result changes what matters.
 | Phase | Goal | State |
 |---|---|---|
 | 0. Collect | everything known is in the repository: baseline, designs, prior art, sources, draft specs | done, 20 Nov 2026 |
-| 1. Choose | one direction, the first model, a proposed zkVM | done, 21 Nov 2026: design 2 on GPT-2 124M, SP1 proposed (`DECISIONS.md`, D-006) |
+| 1. Choose | one direction, the first model, the first zkVM | done, 21 Nov 2026: design 2 on GPT-2 124M (`DECISIONS.md`, D-006), on SP1, confirmed at milestone M0 (D-007) |
 | 2. Go public | the repository is safe and clear for strangers | open; every box in `PUBLIC-RELEASE-CHECKLIST.md`; target about 27 Nov 2026, owner's call |
-| 3. Build | the first prover, milestones M0 to M6 | not started; `BUILD-PLAN.md` |
+| 3. Build | the first prover, milestones M0 to M6 | M0 passed on 21 Nov 2026; M1 is next; `BUILD-PLAN.md` |
 | 4. Scale or stop | decide from measured cost: a larger model, a precompile (design 3), or stop | after M6 |
 
 Phases 2 and 3 are independent. M0 to M4 cost no money. M5 and M6 need a stated GPU budget and a go-ahead.
@@ -19,7 +19,10 @@ Phases 2 and 3 are independent. M0 to M4 cost no money. M5 and M6 need a stated 
 
 ### Now
 
-- [ ] M0: toolchain spike and the licence of the proposed zkVM's GPU prover (`BUILD-PLAN.md`).
+- [x] M0: toolchain spike and the licence of the first zkVM's GPU prover (`BUILD-PLAN.md`). Passed on
+      21 Nov 2026 (`../research/runs/M0-exit-test.md`).
+- [ ] Decide how hints and weights are bound, now that SHA-256 in SP1 is known to cost 3.7 times more in
+      prover gas than in cycles (P-8, Q3). A question of direction: for the research session.
 - [ ] Decide the repository name and licence (P-1, P-2).
 - [ ] Write out the soundness argument for the in-guest challenge (Q8, Q9) and have it read by someone else.
 

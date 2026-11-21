@@ -1,15 +1,16 @@
-# 04. Which zkVM first, and why SP1 is proposed
+# 04. Which zkVM first, and why SP1
 
-Written 21 Nov 2026. A reasoned proposal, not a measurement. Every fact in the table is taken from
-`01-baseline.md` section 3 and the evidence files; the judgement is ours. The choice is confirmed or replaced
-at milestone M0 of `plan/BUILD-PLAN.md`.
+Written 21 Nov 2026, updated the same day after milestone M0. The comparison is a reasoned choice, not a
+measurement: every fact in the table is taken from `01-baseline.md` section 3 and the evidence files, and the
+judgement is ours. What M0 then checked on SP1 itself is in "Confirmed at milestone M0" below.
 
 ## Short answer
 
-SP1 is proposed because it has the least friction for design 2, not because it is the fastest. It is the
-only one of the six that is 64-bit, can address a whole model, has no stated limit on the length of one
-execution, publishes its own cost model, and has a CUDA prover. One thing is unchecked: the licence of its
-GPU prover.
+SP1 is the first zkVM (`plan/DECISIONS.md`, D-007). It was chosen because it has the least friction for
+design 2, not because it is the fastest. It is the only one of the six that is 64-bit, can address a whole
+model, has no stated limit on the length of one execution, publishes its own cost model, and has a CUDA
+prover. Milestone M0 read the licence of its GPU prover and ran its executor on the development machine;
+neither turned up a reason to switch. No proof has been generated yet.
 
 ## What design 2 needs from a zkVM
 
@@ -50,16 +51,51 @@ GPU prover.
 - **SP1** meets every need. Its published speed is mid-table, so it is not the choice that gives the lowest
   multiple.
 
+## Confirmed at milestone M0
+
+Done on 21 Nov 2026 with SP1 6.10.0 (release tag `v6.10.0`, commit `d83ed91`) on an Apple M4 Pro laptop, in
+SP1's local executor. Nothing was proved and no GPU was used. Commands and output:
+`../research/runs/M0-exit-test.md`. Source references: `../research/evidence/sp1-findings.md`, section H.
+
+| Question | Answer | Grade |
+|---|---|---|
+| Does the licence allow research use and publishing measurements? | Yes. SP1 and its GPU prover, including the prebuilt `sp1-gpu-server` binary, are "MIT OR Apache-2.0". No clause concerns benchmarks. This is a reading of the texts, not legal advice | read from the licence files at `d83ed91` |
+| Does it install and run on arm64 macOS? | Yes: 1.3 GB under `~/.sp1`, no `sudo`. The executor on this platform is SP1's portable one; its faster native executor is for x86-64 Linux only | measured |
+| Does a trivial guest execute with a cycle count? | Yes: 1,112 cycles for a guest that starts and stops | measured |
+| Can a guest read 100 MB? | Yes, in 96 cycles: one buffer is two syscalls at any size. Summing it costs 4.00 cycles per byte; SHA-256 through the precompiles costs 3.41 cycles per byte. An 800 MB buffer was also read | measured |
+| Do hints work? | Yes, through the input stream. A guest that checks a hinted quotient accepts the honest hint and exits with code 1 on a wrong one | measured |
+| How fast is the executor? | 5.9 x 10^7 to 9.6 x 10^7 cycles per second with gas estimation, which is the mode that reports cycle counts; 8.5 x 10^7 to 2.3 x 10^8 without | measured, one run each; repeated runs differed by up to about 10 % |
+
+Two things M0 found that the estimates did not have:
+
+- **SP1's reported prover gas leaves out the initialise and finalise rows of memory.** Every 8-byte word of
+  input pays one of each, with one `Global` row each: 542 trace cells per word, 6.8 x 10^9 cells for 100 MB,
+  or 1.4 x 10^8 PGU by SP1's own gas formula (derived, `model/m0_sp1.py`). The guest that only reads 100 MB
+  reports 3,267 PGU. Any cost taken from SP1's gas for a program with large inputs has to add these rows.
+- **Hashing is cheap in cycles and dear in gas.** One 64-byte SHA-256 block is 218 cycles but 812 PGU
+  (derived from the measured runs). Cycle counts alone understate the cost of hashing weights and hints by
+  about 3.7 times (`05-open-questions.md`, Q3).
+
 ## What would change the choice
 
-1. SP1's GPU prover licence does not allow research use or published measurements. Then ZisK.
-2. Milestone M0 shows reading 100 MB of input or passing hints is impractical in SP1. Then ZisK.
-3. The plan moves to design 3. Then OpenVM, once its 64-bit line is released.
-4. A second zkVM is wanted to show the guest library is portable. Then ZisK, for the same word size.
+1. Proving at milestone M5 shows that SP1's GPU prover cannot handle this workload in the memory of a rented
+   GPU host. Then ZisK.
+2. The plan moves to design 3. Then OpenVM, once its 64-bit line is released.
+3. A second zkVM is wanted to show the guest library is portable. Then ZisK, for the same word size.
+
+The first two reasons listed before M0, the licence and the practicality of large inputs and hints, are
+settled for SP1.
 
 ## What is not known
 
-- The licence terms (above).
 - Whether the published speeds carry over to this workload on any of the six (Q4).
-- Host memory needed to prove shards of this size on SP1.
-- How much the 32-bit penalty for the check really is. It was reasoned, not measured (Q2).
+- Host memory and GPU memory needed to prove shards of this size on SP1. SP1's documentation asks for
+  x86-64 Linux, the CUDA 12 runtime and at least 24 GB of GPU memory; none of it was run.
+- How the executor's memory use behaves on long runs. With gas estimation on, the peak memory footprint was
+  8.3 to 9.5 GB for the 100 MB hash-and-sum run and 8.5 GB for a 400 MB sum, on a 24 GB machine (measured).
+  Runs with fewer gas workers suggest it levels off, but no long run was made, and the 0.78 GB of hints of
+  a full GPT-2 request has not been tried with gas estimation on.
+- How much the 32-bit penalty for the check really is. It was reasoned, not measured. M0 measured the
+  64-bit side only (Q2).
+- The licences of the other five GPU provers (Q18). Only SP1's was read.
+- The terms of the GPU rental provider to be used at M5.

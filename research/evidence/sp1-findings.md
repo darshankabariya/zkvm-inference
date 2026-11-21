@@ -415,3 +415,176 @@ If the compiler emits `mulw`/`addw` (32-bit accumulators): Mul stays 82; `Addw` 
 - Vector / matrix operations: **none found**. No precompile takes a variable-length array or does a dot product. `U256XU2048_MUL` ("Multiplication operation between a 256-bit and a 2048-bit unsigned integer.", `crates/zkvm/entrypoint/src/syscalls/u256x2048_mul.rs`) has a syscall number but no chip: `as_air_id` returns `None` for it and the executor handler is `panic!("This method should be deprecated.");` (`crates/core/executor/src/minimal/precompiles/uint256x2048.rs`). The same holds for `SECP256K1_DECOMPRESS`, `SECP256R1_DECOMPRESS`, `BLS12381_DECOMPRESS`.
 - Precompile work is moved out of the CPU shards: `SP1CoreOpts::default` keeps only `Bls12381Field, Bn254Field, Sha256, Poseidon2, U256Ops` events in the shard that issued them (`retained_events_presets`, `opts.rs:142-147`); other precompile events are deferred to precompile shards, which costs one `Global` row per call (`2 * touched_addresses + syscall_sent`).
 - Patched crates route normal Rust code to precompiles (docs https://docs.succinct.xyz/docs/sp1/optimizing-programs/precompiles lists patches for sha2, sha3, tiny-keccak, k256, p256, secp256k1, curve25519-dalek, bls12_381, substrate-bn, crypto-bigint, rsa at "SP1 6.10.0").
+
+---
+
+## H. Read and run at the installed version (21 Nov 2026, milestone M0)
+
+> Added 21 Nov 2026 by the M0 build session. Sections A to G above were read at `0cd151a`; this section
+> is what was read at the release that was installed, and what was then run. Quotes are verbatim and
+> short. Paths are relative to the SP1 repository; `@d83ed91` stands for
+> `https://github.com/succinctlabs/sp1/blob/d83ed91f96701209613720708f36ffce0e98ed33/<path>#L<line>`.
+> Nothing in the clone was built or run. Measurements: `research/runs/M0-exit-test.md`.
+
+### H0. What was read and installed
+
+- Release tag `v6.10.0`, commit `d83ed91f96701209613720708f36ffce0e98ed33` (committer date
+  2026-10-23T07:32:25-07:00), the latest release on 21 Nov 2026 (`https://api.github.com/repos/succinctlabs/sp1/releases`).
+  Workspace `version = "6.10.0"`, `rust-version = "1.91.1"` (`Cargo.toml:2,9 @d83ed91`); `SP1_CIRCUIT_VERSION`
+  contains `v6.1.0`.
+- Installed: `cargo prove --version` prints `cargo-prove sp1 (d83ed91 2026-10-23T15:22:23.918277000Z)`.
+  The crates the spike compiles are `sp1-sdk`, `sp1-build` and `sp1-zkvm` 6.10.0 from crates.io.
+- Documentation pages under https://docs.succinct.xyz/docs/sp1/ fetched 21 Nov 2026 (the pages carry no
+  date): `getting-started/install`, `getting-started/quickstart`, `getting-started/hardware-requirements`,
+  `writing-programs/setup`, `writing-programs/compiling`, `generating-proofs/basics`,
+  `generating-proofs/advanced`, `generating-proofs/hardware-acceleration`, `optimizing-programs/basics`,
+  `optimizing-programs/cycle-tracking`, `optimizing-programs/precompiles`, `optimizing-programs/prover-gas`;
+  and https://docs.succinct.xyz/legal/disclaimer.
+
+### H1. Licence of SP1 and of its GPU prover
+
+Summary (a reading of the licence texts, not legal advice):
+
+- **Research use: allowed.** SP1 and its GPU prover are under "MIT OR Apache-2.0". Neither licence
+  restricts the field of use.
+- **Publishing benchmark measurements: allowed.** No licence text that applies has a clause about
+  benchmarks, performance results or publication.
+
+What was read:
+
+| Item | Finding |
+|---|---|
+| Root licence files | `LICENSE-MIT` and `LICENSE-APACHE` `@d83ed91`; no other licence, notice or terms file anywhere in the tree (searched for `LICEN*`, `COPYING*`, `NOTICE*`, `EULA*`, `TERMS*`) |
+| Workspace manifest | `Cargo.toml:4 @d83ed91`: `license = "MIT OR Apache-2.0"` |
+| GPU prover crates | all 19 crates under `sp1-gpu/crates/*/Cargo.toml` (line 6) have `license.workspace = true`; `crates/cuda/Cargo.toml` has `license = { workspace = true }`. There is no licence file under `sp1-gpu/` |
+| Third-party code in the GPU prover | `sp1-gpu/crates/sys/sppark/` and four headers under `sp1-gpu/crates/sys/include/fields/` carry "SPDX-License-Identifier: Apache-2.0" (Supranational LLC; one file by Dag Arne Osvik). No other copyright header was found under `sp1-gpu/` |
+| Prebuilt binary | The SDK downloads `sp1_gpu_server_v6.10.0_x86_64.tar.gz` from the repository's release page (`crates/cuda/src/server.rs:84-87 @d83ed91`). The archive (141,003,249 bytes, SHA-256 `20ee4b96fa6e5a2ce8a9da523ee42b75c698658ae1d4366e57b52bdd642f1bdb`, listed on 21 Nov 2026 without running it) holds one file, `sp1-gpu-server`, and no licence text. The release workflow builds it from the repository with `cargo build --release --bin sp1-gpu-server` (`.github/workflows/release.yml:302 @d83ed91`), so the repository's licence is the only one attached to it |
+| Container image | none: "Docker and the NVIDIA Container Toolkit are no longer required." (hardware-acceleration page, fetched 21 Nov 2026) |
+| Disclaimer page linked from the README | warranty and liability only; "This disclaimer supplements, and does not modify or supersede, any license terms" (https://docs.succinct.xyz/legal/disclaimer, fetched 21 Nov 2026) |
+
+The clauses:
+
+- `LICENSE-MIT @d83ed91`: "Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal in the Software without
+  restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute,
+  sublicense, and/or sell copies of the Software".
+- `LICENSE-APACHE:66-71 @d83ed91`, section 2: "each Contributor hereby grants to You a perpetual,
+  worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare
+  Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work".
+  The file is the standard Apache-2.0 text with the copyright line filled in (compared word for word with
+  https://www.apache.org/licenses/LICENSE-2.0.txt).
+- `LICENSE-APACHE:138-141 @d83ed91`, section 6: "This License does not grant permission to use the trade
+  names, trademarks, service marks, or product names of the Licensor, except as required for reasonable
+  and customary use in describing the origin of the Work". Naming SP1 as the system that was measured is
+  that kind of use; nothing more is granted.
+
+What the GPU prover needs that SP1's licence does not cover. The released binary links NVIDIA's CUDA
+runtime dynamically (`sp1-gpu/crates/sys/build.rs:266 @d83ed91`: `cargo:rustc-link-lib=cudart`; the
+binary's dynamic section lists `libcudart.so.12`), and the documentation asks for "The CUDA 12 runtime and
+a compatible NVIDIA driver". Both come from NVIDIA under NVIDIA's terms, read on 21 Nov 2026:
+
+- CUDA end-user licence, https://docs.nvidia.com/cuda/eula/index.html (text "Last updated: January 26,
+  2026"): section 1.1.1 grants the right to "Install and use the SDK"; the word "benchmark" does not occur
+  in the page.
+- NVIDIA driver licence, https://www.nvidia.com/en-us/drivers/nvidia-license/: section 1.1 grants the
+  right to "Install and use copies of the SOFTWARE" and to "Deploy, for your own use, the SOFTWARE on
+  infrastructure you own or lease"; the word "benchmark" does not occur in the page.
+
+Not read: the licence of NVIDIA's cuPQC SDK, which only the optional `nvidia-ntt` build feature needs
+(`sp1-gpu/README.md @d83ed91`; the release build does not enable it); the terms of whichever GPU rental
+provider is used at M5; the terms of Succinct's hosted prover network, which this project does not use.
+
+### H2. What the installer does
+
+Read before running; the two scripts served on 21 Nov 2026 were byte-identical to `sp1up/install` and
+`sp1up/sp1up` at `d83ed91` (SHA-256 `5f2b9762...3a7b` and `55d4f6ef...a71d`).
+
+| Step | What it does |
+|---|---|
+| `curl -L https://sp1up.succinct.xyz \| bash` | creates `~/.sp1/bin`, downloads the `sp1up` script (19 kB) from the repository's `main` branch into it, and appends a `PATH` line to the shell profile unless `~/.sp1/bin` is already on `PATH` |
+| `sp1up --version v6.10.0` | downloads `cargo_prove_v6.10.0_darwin_arm64.tar.gz` (18 MB) from the release page into `~/.sp1/bin`, then runs `cargo prove install-toolchain` |
+| `cargo prove install-toolchain` | removes everything in `~/.sp1` except `bin`, `circuits` and `toolchains`; downloads `rust-toolchain-aarch64-apple-darwin.tar.gz` (313 MB) from release `succinct-1.96.0-64bit-v3` of `succinctlabs/rust` (`crates/cli/src/lib.rs:12 @d83ed91`); unpacks it under `~/.sp1/toolchains/`; runs `rustup toolchain link succinct <that folder>` (`crates/cli/src/commands/install_toolchain.rs @d83ed91`) |
+
+No step uses `sudo`. On disk afterwards (measured on the development machine): `~/.sp1` 1.3 GB, of which
+the toolchain 1.0 GB, the downloaded toolchain archive 313 MB (the installer leaves it; it can be deleted)
+and `cargo-prove` 49 MB.
+
+SP1's install page also lists Docker and `protoc` as requirements. Docker was not needed for anything in
+M0 (it is used for reproducible guest builds). `protoc` is needed: the build script of `sp1-prover-types`
+6.10.0 fails without it.
+
+### H3. Sections A2, C5, D4 and D5 re-read at `d83ed91`
+
+Every quote in those sections was found again at the same or a neighbouring line. Line numbers at
+`d83ed91`:
+
+- A2: `crates/primitives/src/consts.rs:8,11`; `crates/zkvm/entrypoint/build.rs:9-20` (guest memory
+  2^37 bytes, input region 2^34 bytes by default); `crates/core/executor/src/vm/memory.rs:14`;
+  `crates/core/executor/src/opts.rs:51,121-123` (24 GiB default, `MEMORY_LIMIT`);
+  `crates/core/executor/src/program.rs:28`.
+- C5: `crates/core/executor/src/vm/gas.rs:95-98` and `crates/core/executor/src/report.rs:17,77-80`.
+  Reported gas is still (3 x trace area + constraint count) / 191. System rows per cycle:
+  `gas.rs:338-348`.
+- D4: `crates/core/executor/src/opts.rs:220,230-232`; `crates/core/machine/src/memory/global.rs:118-144`
+  (each initialise or finalise event emits one `GlobalInteractionEvent`).
+- D5: `crates/core/machine/src/utils/prove.rs:135-191` (`emit_globals`), and the same logic in the
+  production path, `crates/prover/src/worker/controller/global.rs:134-148`: "hints get init events whose
+  value is the hint chunk, not 0".
+- Chip costs used by `model/m0_sp1.py`, from `crates/core/executor/src/artifacts/rv64im_costs.json` and
+  `rv64im_complexity.json`: `MemoryGlobalInit` 30 columns and 31 constraints, `MemoryGlobalFinalize` 30
+  and 31, `Global` 241 and 216, `MemoryLocal` 20 and 4.
+
+**The gas model gap is still there.** `add_global_init_and_finalize_counts` is defined at
+`crates/core/executor/src/vm/gas.rs:285 @d83ed91` and a search of every `.rs` file in the repository finds
+no caller. No other code adds `MemoryGlobalInit` or `MemoryGlobalFinalize` rows to the gas report. The run
+agrees: a guest that reads 100 MB and does nothing else reports 3,267 PGU, 76 more than a guest that
+reads nothing (measured, `research/runs/M0-exit-test.md`). The rows the report leaves out are derived in
+`model/m0_sp1.py`: 542 cells per input word, 6.775 x 10^9 cells for 100 MB.
+
+One difference from the documentation, not from the earlier reading: the page `generating-proofs/advanced`
+describes a bump allocator as the default and a 1 GB input limit with the embedded allocator. At `d83ed91`
+the default features of `sp1-zkvm` are `["libm", "lib"]` (`crates/zkvm/entrypoint/Cargo.toml:30`), `bump`
+is the opt-in feature, and the input region is 2^34 bytes. An 800 MB buffer was read in the spike.
+
+### H4. The executor, as used in M0
+
+- Which executor: the native (JIT) executor is selected only for x86-64 Linux; every other host,
+  including arm64 macOS, gets the portable one (`crates/core/executor/src/build.rs:4-27 @d83ed91`). All
+  M0 figures are from the portable executor.
+- A client that executes but cannot prove: `ProverClient::builder().light()`
+  (`crates/sdk/src/client.rs:163 @d83ed91`); `client.execute(elf, stdin)` with the options `calculate_gas`,
+  `with_hook`, `cycle_limit` (`crates/sdk/src/prover/execute.rs @d83ed91`).
+- Cycle counts come with gas estimation: with `calculate_gas(false)` the report is empty
+  (`crates/prover/src/worker/prover/execute.rs:97-99 @d83ed91`: `return Ok(ExecutionReport::default());`).
+- Gas depends on chunking: "Gas estimation treats each trace chunk as a shard for memory-boundary
+  accounting" (`crates/core/executor/src/opts.rs:25 @d83ed91`), with chunks of 134,217,728 memory entries
+  (`opts.rs:35`). So the first-touch rows in the reported gas are counted per 2^27-entry chunk, not per
+  proving shard.
+- Every program hashes its public values with SHA-256 at exit; a guest that commits nothing still makes
+  one `SHA_EXTEND` and one `SHA_COMPRESS` call (measured).
+
+### H5. Input and hints
+
+- Guest API, `crates/zkvm/lib/src/io.rs @d83ed91`: `read_vec` (line 42), `read` (90), `commit`,
+  `commit_slice`, `hint` (165), `hint_slice` (177), `write`. Line 54: "The input stream is
+  prover-controlled".
+- One buffer is read by two syscalls whatever its size: `syscall_hint_len` and `syscall_hint_read`
+  (`crates/zkvm/entrypoint/src/lib.rs:81-143 @d83ed91`). No guest instruction copies the data.
+- Other mechanisms: the `unconstrained!` macro (`crates/zkvm/lib/src/unconstrained.rs:10`), hooks
+  (`crates/sdk/src/prover/execute.rs:57`, `with_hook`), proofs as input
+  (`crates/core/machine/src/io.rs:60`, `write_proof`; `crates/zkvm/lib/src/verify.rs`).
+- SHA-256 precompiles are reached by patching `sha2` (precompiles page, fetched 21 Nov 2026); the tag
+  for `sha2` 0.10.9 is `patch-sha2-0.10.9-sp1-6.10.0` in `https://github.com/sp1-patches/RustCrypto-hashes`.
+
+### H6. GPU prover requirements, for M5
+
+"Linux x86_64", "The CUDA 12 runtime and a compatible NVIDIA driver", "GPU: 24GB or more VRAM"
+(hardware-acceleration page, fetched 21 Nov 2026). `crates/cuda/src/server.rs:3 @d83ed91` compiles the
+server launcher only for `target_arch = "x86_64"`. Nothing of this was run.
+
+### H7. Not verified
+
+- That the crates on crates.io at 6.10.0 are built from `d83ed91`. The version numbers match and the
+  measured behaviour matches the source read, but the published crates were not diffed against the tag.
+- Proving of any kind, and host memory while proving.
+- The executor's memory use beyond the sizes in the transcript.

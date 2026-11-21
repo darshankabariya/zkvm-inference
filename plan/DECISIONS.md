@@ -40,12 +40,33 @@ prover change, so it matches the thesis; the model is small and released under O
 under a dollar per reply. Architecture in `plan/ARCHITECTURE.md`, milestones in `plan/BUILD-PLAN.md`.
 Reopen if: a stop rule in the build plan fires. This settles P-3 and P-5.
 
+### D-007. First zkVM: SP1 (21 Nov 2026)
+
+The first prover is built on SP1, at release 6.10.0 (commit `d83ed91`) until a milestone needs a newer one.
+This settles P-4. Why: the reasons of `docs/04-zkvm-choice.md` (64-bit registers, address space for a whole
+model, no stated limit on one execution, a published cost model, a CUDA prover), and milestone M0 passed
+with nothing that argues for a switch. The evidence:
+
+- Licence: SP1 and its GPU prover, including the prebuilt `sp1-gpu-server` binary, are "MIT OR Apache-2.0".
+  Research use and publishing measurements are allowed; no clause concerns benchmarks. A reading of the
+  texts, not legal advice (`research/evidence/sp1-findings.md`, section H1).
+- It installs without `sudo` and its executor runs on the development machine, an arm64 Mac.
+- A guest read 100 MB of input in 96 cycles, summed it and hashed it; the sum and the SHA-256 digest
+  equalled the native values. A hint was passed, checked and, when wrong, rejected.
+- The executor runs 5.9 x 10^7 to 9.6 x 10^7 cycles per second with gas estimation, so the cycle counts
+  that milestones M2 to M4 need take minutes, not hours.
+
+All measured on 21 Nov 2026 in SP1's local executor; nothing was proved (`research/runs/M0-exit-test.md`).
+Not covered by this decision: that SP1's GPU prover handles this workload. That is milestone M5.
+Reopen if: proving at M5 fails for a reason specific to SP1, or the plan moves to design 3
+(`docs/04-zkvm-choice.md`, "What would change the choice"). ZisK remains the alternative.
+
 ## Pending
 
 | Id | Decision | Options | Needed by |
 |---|---|---|---|
 | P-1 | Repository name | `zkvm-inference` is a working name | before going public |
 | P-2 | Licence | Apache-2.0, MIT, or dual | before going public |
-| P-4 | First zkVM | SP1 proposed; confirmed or replaced at milestone M0 after its GPU prover licence is read | milestone M0 |
 | P-6 | Is hiding the weights in scope? | no (first version), later, or required | before any security statement |
 | P-7 | Integer scheme | reuse a published one or define one | milestone M1 |
+| P-8 | How the hints and weights are bound | SHA-256 as drafted, another hash SP1 accelerates, or hashing 32-bit words without byte swapping; raised by M0, where SHA-256 cost 3.4 cycles but 12.7 PGU per byte (`docs/05-open-questions.md`, Q3) | milestone M3 |
