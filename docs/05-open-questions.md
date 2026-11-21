@@ -49,7 +49,8 @@ results are in "What milestone M2 measured" at the end.
 
 SP1 6.10.0 (commit `d83ed91`), local executor on an Apple M4 Pro laptop, nothing proved. Commands and output:
 `../research/runs/M0-exit-test.md`. Derived and projected figures: `python3 -I model/m0_sp1.py`. These are
-spike figures. They do not replace the assumptions in `model/designs.py`; milestones M2 and M3 do that.
+spike figures. They do not replace the assumptions in `model/designs.py`. Milestone M3 is to do that;
+milestone M2, the plain guest, gave a first figure for one of them and replaced none.
 
 ### Q18, for SP1: settled
 
