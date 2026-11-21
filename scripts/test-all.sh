@@ -20,11 +20,12 @@ QUICK=0
 
 step() { printf '\n=== %s\n' "$*"; }
 
-step "1/9 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py)"
+step "1/9 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py)"
 python3 -I model/model.py >/dev/null
 python3 -I model/designs.py >/dev/null
 python3 -I model/m0_sp1.py >/dev/null
 python3 -I model/m1_products.py >/dev/null
+python3 -I model/m1_runs.py >/dev/null
 echo "ok"
 
 step "2/9 packed kernel equals the plain loop (model/kernels)"

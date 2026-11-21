@@ -1,0 +1,615 @@
+# M1 exit test: transcript
+
+Date: 21 Nov 2026. Milestone M1 of `plan/BUILD-PLAN.md` (the integer GPT-2). **Result: passed.** The M1
+stop rule (top-token agreement with the float model below 80 % on the prompt set after two attempts) did
+not fire: the first attempt measured 79.91 %, the second 98.13 % (sections 5 and 6).
+
+The exit test has three clauses. Where each is shown:
+
+| Clause | Evidence |
+|---|---|
+| `SPEC-0003` written | section 3: the file exists, says "Draft" and has 12 sections |
+| NumPy and native Rust forward passes agree bit for bit on 20 prompts | section 4: the two programs print the same digest of all logits of every prompt (53,774,990 logits) and of the residual stream after every half block; also for greedy replies and for one sequence of 1,024 tokens |
+| Fidelity report produced | section 5 |
+
+Nothing here involves a zkVM, a proof or a GPU. The figures are measurements of this project's programs
+on one laptop.
+
+| | |
+|---|---|
+| Machine | Apple M4 Pro, 14 cores, 24 GB of memory (`hw.memsize` 25,769,803,776 bytes); macOS 15.6.1 (Darwin 24.6.0), arm64. Printed under "Machine" in section 3 |
+| Rust | rustc 1.99.0 (b940084d7 2026-09-28), cargo 1.99.0 |
+| Python | 3.14.7, in the environment `convert/.venv` made by uv 0.12.23 from `convert/uv.lock`: NumPy 2.5.5, PyTorch 2.15.0, transformers 5.24.0, safetensors 0.8.0, tokenizers 0.23.3 |
+| Model | GPT-2 124M, Hugging Face repository `openai-community/gpt2` at revision `607a30d783dfa663caf39e06633721c8d4cfcd7e`; `model.safetensors` 548,105,171 bytes, SHA-256 `248dfc39...a707` (full hashes in sections 1 and 3). Released under OpenAI's "Modified MIT License" (https://github.com/openai/gpt-2/blob/9b63575ef42771a015060c964af2c3da4cf7c8ab/LICENSE). Not tracked |
+| Guest toolchain | the `succinct` toolchain of SP1 6.10.0 (rustc 1.96.0-dev), used only to check that `crates/model` compiles for `riscv64im-succinct-zkvm-elf` (section 8) |
+
+How to read it:
+
+- **Recorded at commit `5943b2d`** (`5943b2d2aac0dcd0f3b823552f16e805ae4209d4`) of branch
+  `m1-integer-gpt2-2026-11-21`, on 21 Nov 2026, in a fresh clone of this repository, in the order of the
+  sections. Later commits on the branch changed documents only. The clone had no downloaded files, no
+  Python environment and no build output; what the commands needed, the commands above them made. One
+  thing came from outside the clone: the tools of `README.md`, "Set up" (Rust, uv, the SP1 toolchain), and
+  the packages already in the caches of cargo and uv, so the times of the first runs do not include
+  downloading crates or Python packages. The GPT-2 files were downloaded by the command shown.
+- Commands are shown as run from the repository root. `<repo>` stands for the repository root and `~` for
+  the home directory; that substitution was made with `sed` when the output was saved, and
+  `scripts/m1-exit-test.sh` also makes it itself.
+- Where a command is preceded by `/usr/bin/time -l`, two of the lines that tool prints are kept: the wall
+  time (`real`, seconds) and the maximum resident set size in bytes, which is that of the largest single
+  process the command started. Its other lines are left out.
+- Output is complete unless the text above a block says how it was trimmed.
+- **Grades** (defined in `README.md`). *Measured*: a figure that a command in this file printed about its
+  own run: counts of positions, tokens, logits and agreeing positions, sizes in bytes, digests, wall
+  times, memory. *Derived*: arithmetic on measured figures or on the specification. The percentages of
+  the fidelity report are derived; the program that counts prints them and says so. Everything
+  `model/m1_products.py` prints is derived. *Projected*: a derived rate applied to something that was not
+  run; there is one, the cost of hashing the weights file in section 7.
+- Wall times are single runs.
+
+## 1. Set-up
+
+`scripts/install-protoc.sh` (milestone M0, for the SP1 parts of the test suite) was run first; it printed
+`installed: .tools/protoc-29.4 (libprotoc 29.4)`.
+
+The Python environment with NumPy only, which is all the quick tests need:
+
+```
+$ /usr/bin/time -l scripts/m1-setup.sh --env-only
+
+=== 1/1 Python environment convert/.venv, NumPy only (uv sync)
+Using CPython 3.14.7 interpreter at: /opt/homebrew/opt/python@3.14/bin/python3.14
+Creating virtual environment at: convert/.venv
+   Building intgpt2 @ file://<repo>/convert
+      Built intgpt2 @ file://<repo>/convert
+Prepared 1 package in 477ms
+Installed 2 packages in 14ms
+ + intgpt2==0.1.0 (from file://<repo>/convert)
+ + numpy==2.5.5
+python 3.14.7 numpy 2.5.5
+ 24M	convert/.venv
+        1.01 real         0.29 user         0.14 sys
+            47284224  maximum resident set size
+```
+
+After section 2, the full set-up: the packages of the float reference, the download, the conversion.
+
+```
+$ /usr/bin/time -l scripts/m1-setup.sh
+
+=== 1/3 Python environment convert/.venv (uv sync)
+Installed 37 packages in 473ms
+ + annotated-doc==0.0.7
+ + annotated-types==0.8.0
+ + anyio==4.16.0
+ + click==8.5.1
+ + filelock==4.2.12
+ + fsspec==2026.9.0
+ + h11==0.16.0
+ + hf-xet==1.8.0
+ + httpcore2==2.16.2
+ + httpx2==2.16.2
+ + huggingface-hub==2.4.0
+ + idna==3.20
+ + jinja2==3.1.6
+ + markdown-it-py==4.3.0
+ + markupsafe==3.0.4
+ + mdurl==0.1.2
+ + mpmath==1.3.0
+ + networkx==3.7
+ + packaging==26.3
+ + pydantic==2.14.4
+ + pydantic-core==2.50.5
+ + pygments==2.21.0
+ + pyyaml==6.0.4
+ + regex==2026.11.19
+ + rich==15.0.0
+ + safetensors==0.8.0
+ + setuptools==84.2.1
+ + shellingham==1.5.4
+ + sympy==1.14.0
+ + tokenizers==0.23.3
+ + torch==2.15.0
+ + tqdm==4.70.1
+ + transformers==5.24.0
+ + truststore==0.10.5
+ + typer==0.29.2
+ + typing-extensions==4.16.0
+ + typing-inspection==0.4.5
+python 3.14.7 numpy 2.5.5 torch 2.15.0 transformers 5.24.0 safetensors 0.8.0 tokenizers 0.23.3
+
+=== 2/3 GPT-2 124M, openai-community/gpt2 at revision 607a30d783dfa663caf39e06633721c8d4cfcd7e, into attachments/raw/gpt2
+config.json                   665 bytes  sha256 0daed7749b4f02b8f76240d5444551d7b08712dab4d0adb8239c56ba823bb7b4  (downloaded)
+merges.txt                 456318 bytes  sha256 1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5  (downloaded)
+model.safetensors       548105171 bytes  sha256 248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707  (downloaded)
+tokenizer.json            1355256 bytes  sha256 8414cab924d8b9b33013f0d221c5862f365ee9be39c5c2bfae8a5a9e970478a6  (downloaded)
+tokenizer_config.json          26 bytes  sha256 5e04eb606e3a1583530a42e36c2a6b6615c86f34fe77e44d9ddeb43ff940931f  (downloaded)
+vocab.json                1042301 bytes  sha256 196139668be63f3b5d6574427317ae82f612a97c5d1cdaf36ed2256dbf636783  (downloaded)
+
+=== 3/3 conversion to the integer weights file out/gpt2-int.bin
+ok: convert/calibration/calibration.tokens.txt holds the token ids of convert/calibration/calibration.json: 12 texts, 761 tokens, shortest 51, longest 87
+wrote out/gpt2-int.bin: 128057104 bytes, semantics intgpt2-v1, head matrix equalised
+model commitment (SHA-256 of the file): 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+calibration: 12 texts, 761 tokens
+report: out/convert-report.json
+the commitment equals the one recorded in tests/expected/gpt2-int.digests.txt
+
+=== what is on disk now (du counts in powers of 1024)
+780M	convert/.venv
+531M	attachments/raw/gpt2
+ 128057104 out/gpt2-int.bin
+uv keeps the packages it downloaded in its own cache, outside this checkout (uv cache dir).
+
+M1 SET-UP DONE (wall time of this script: 134 s)
+      134.16 real        11.25 user        11.32 sys
+          2242723840  maximum resident set size
+```
+
+What these lines say:
+
+- **Installed, and where.** Everything went into `convert/.venv` inside the checkout: 2 packages with
+  `--env-only` (24M as `du` prints it, in powers of 1024), then 37 more (780M). uv took the interpreter the
+  machine already had, CPython 3.14.7; on a machine without Python 3.14 uv fetches one, which was not
+  exercised here. uv keeps the package files it downloads in its own cache outside the checkout
+  (`uv cache dir` printed `~/.cache/uv` on this machine); the size of that cache was not measured.
+- **Downloaded.** Six files from Hugging Face, 531M on disk as `du` prints it, into the ignored
+  `attachments/raw/gpt2/`: the weights as `model.safetensors`, a format that holds arrays only, never a
+  pickle file; `config.json`; and four tokenizer files. No token was sent. The script compares each file
+  with the size and SHA-256 written in it and stops on a difference.
+- **Converted.** `out/gpt2-int.bin`, 128,057,104 bytes (measured). Its SHA-256, the model commitment, is
+  `9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a`, the same as on the development
+  checkout where `tests/expected/` was recorded. The layout of SPEC-0003 gives the same length (derived,
+  section 7).
+- The set-up took 134 s, most of it the download.
+
+## 2. The quick tests
+
+Run between the two set-up commands of section 1, so with NumPy as the only Python package and without
+the GPT-2 files. It is the first run in the clone and also compiles the SP1 SDK for the M0 spike. Trimmed
+to the command, the step headings, the lines that report passed tests, cargo's `Finished` lines, the two
+lines of step 7, and the last lines; cargo's compile lines and the tests' names are left out.
+
+```
+$ /usr/bin/time -l scripts/test-all.sh --quick
+=== 1/9 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py)
+=== 2/9 packed kernel equals the plain loop (model/kernels)
+    Finished `release` profile [optimized] target(s) in 0.56s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 3/9 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field)
+    Finished `release` profile [optimized] target(s) in 0.47s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+=== 4/9 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host)
+    Finished `release` profile [optimized] target(s) in 1m 03s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.77s
+=== 5/9 integer GPT-2, NumPy: primitives against the test vectors, synthetic models against plain integers (convert/tests)
+Ran 21 tests in 3.208s
+OK
+=== 6/9 integer GPT-2, Rust: the same vectors and synthetic models (crates/), first with overflow checks, then optimised
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.60s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+    Finished `release` profile [optimized] target(s) in 2.26s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 7/9 crates/model has no floating point and compiles for SP1's guest target
+no f32 or f64 in crates/model/src
+    Finished `release` profile [optimized] target(s) in 0.24s
+target/guest-check/riscv64im-succinct-zkvm-elf/release/libintgpt2_model.rlib
+=== 8/9 full-size M0 exit test: skipped (--quick)
+=== 9/9 M1 exit test on GPT-2 124M: skipped (--quick)
+wall time of this script: 79 s
+ALL TESTS PASSED
+       79.80 real       546.21 user        40.62 sys
+          2123153408  maximum resident set size
+```
+
+Steps 5 to 7 are the tests of this milestone. Step 5: 21 Python tests. Step 6: the Rust tests, 6 of
+`crates/host`, 5 and 6 of `crates/model`, once in a build with overflow checks (`cargo test`) and once
+optimised. They compare both implementations with the test vectors of each primitive and, on three small
+synthetic models, with every logit and every half block of the NumPy reference; the NumPy reference is in
+turn compared with a second implementation in plain Python integers. Step 7: `crates/model` contains no
+floating-point type and compiles for SP1's guest target with the `succinct` compiler. That is a
+compilation only; the crate has not been run in a guest, which is milestone M2.
+
+## 3. The exit test: machine, tools, clause 1, inputs
+
+Sections 3 to 6 are one run of `scripts/m1-exit-test.sh`, in order and complete.
+
+```
+$ /usr/bin/time -l scripts/m1-exit-test.sh
+## Machine
+$ sysctl -n machdep.cpu.brand_string
+Apple M4 Pro
+$ sysctl -n hw.ncpu
+14
+$ sysctl -n hw.memsize
+25769803776
+$ sw_vers -productVersion
+15.6.1
+$ uname -srm
+Darwin 24.6.0 arm64
+
+## Tool versions
+$ rustc --version
+rustc 1.99.0 (b940084d7 2026-09-28)
+$ cargo --version
+cargo 1.99.0 (5f94df478 2026-08-27)
+$ uv --version
+uv 0.12.23 (Homebrew 2026-10-03 aarch64-apple-darwin)
+$ convert/.venv/bin/python -I -c 'import sys, numpy, torch, transformers, safetensors, tokenizers; print("python", sys.version.split()[0], "numpy", numpy.__version__, "torch", torch.__version__, "transformers", transformers.__version__, "safetensors", safetensors.__version__, "tokenizers", tokenizers.__version__)'
+python 3.14.7 numpy 2.5.5 torch 2.15.0 transformers 5.24.0 safetensors 0.8.0 tokenizers 0.23.3
+
+## Clause 1: SPEC-0003 is written
+$ grep -m1 '^Status' specs/SPEC-0003-integer-gpt2.md
+Status: **Draft**, 21 Nov 2026. Not reviewed. It makes no security claim.
+$ grep -c '^## ' specs/SPEC-0003-integer-gpt2.md
+12
+
+## Inputs: the download, the prompt set, the weights file
+$ (cd attachments/raw/gpt2 && shasum -a 256 config.json merges.txt model.safetensors tokenizer.json tokenizer_config.json vocab.json)
+0daed7749b4f02b8f76240d5444551d7b08712dab4d0adb8239c56ba823bb7b4  config.json
+1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5  merges.txt
+248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707  model.safetensors
+8414cab924d8b9b33013f0d221c5862f365ee9be39c5c2bfae8a5a9e970478a6  tokenizer.json
+5e04eb606e3a1583530a42e36c2a6b6615c86f34fe77e44d9ddeb43ff940931f  tokenizer_config.json
+196139668be63f3b5d6574427317ae82f612a97c5d1cdaf36ed2256dbf636783  vocab.json
+$ wc -c attachments/raw/gpt2/model.safetensors out/gpt2-int.bin
+ 548105171 attachments/raw/gpt2/model.safetensors
+ 128057104 out/gpt2-int.bin
+ 676162275 total
+$ convert/.venv/bin/python -I -m intgpt2.tokens check --tokenizer attachments/raw/gpt2/tokenizer.json --text tests/prompts/prompts.json --out tests/prompts/prompts.tokens.txt --min-tokens 32
+ok: tests/prompts/prompts.tokens.txt holds the token ids of tests/prompts/prompts.json: 20 texts, 1070 tokens, shortest 47, longest 78
+$ convert/.venv/bin/python -I -m intgpt2.tokens check --tokenizer attachments/raw/gpt2/tokenizer.json --text convert/calibration/calibration.json --out convert/calibration/calibration.tokens.txt
+ok: convert/calibration/calibration.tokens.txt holds the token ids of convert/calibration/calibration.json: 12 texts, 761 tokens, shortest 51, longest 87
+$ cargo build --release 2>&1 | tail -1
+    Finished `release` profile [optimized] target(s) in 0.04s
+$ target/release/intgpt2 commit --weights out/gpt2-int.bin
+9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+```
+
+The six SHA-256 values are those written in `scripts/m1-setup.sh`. The two `tokens check` lines say that
+the tracked token ids are what GPT-2's tokenizer gives for the tracked texts: 20 prompts with 1,070
+tokens, the shortest 47, and 12 calibration texts with 761 tokens.
+
+## 4. Clause 2: NumPy and native Rust agree bit for bit
+
+```
+## Clause 2: NumPy and native Rust agree bit for bit on the 20 prompts
+$ convert/.venv/bin/python -I -m intgpt2.run digests --weights out/gpt2-int.bin --tokens tests/prompts/prompts.tokens.txt --layers > out/m1/numpy-digests.txt
+$ target/release/intgpt2 digests --weights out/gpt2-int.bin --tokens tests/prompts/prompts.tokens.txt --layers > out/m1/rust-digests.txt
+intgpt2 digests: 20 sequences, 1070 prompt positions, 14 threads, 1.80 s (weights file read before the clock started)
+$ cmp out/m1/numpy-digests.txt out/m1/rust-digests.txt && echo 'IDENTICAL: every digest of the NumPy run equals that of the Rust run'
+IDENTICAL: every digest of the NumPy run equals that of the Rust run
+$ grep -c '^stage' out/m1/rust-digests.txt
+500
+$ grep -v '^stage' out/m1/rust-digests.txt
+commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+semantics intgpt2-v1
+config n_layer=12 n_head=12 n_embd=768 n_ctx=1024 vocab=50257 d_mlp=3072
+prompt p01 tokens 51 logits 362263155cca1fe1c6231e3710d14710e8731626350942f85c659e651c036703 top 3cbb35e1d8ce77852a4a4c18a61c71b7903a30d3c248fc12ee5d34574b6bd57b
+prompt p02 tokens 54 logits b60e501fabb9462b3da71e63597cacea245c4b0ebd395bebea5bededa75dc831 top e6b2d79668d6ad0baf8d715419d9bf64ca93fe45220428d85e4292152d0aa20e
+prompt p03 tokens 49 logits 8433d0b13c620c7da6fadf3fe9a842d8777d8d1dc17defb05fff5338bd394579 top 4679bc5f06bd52c99a7ac0dadb559583709c24fed606e3b4bd4de7695f6d7ebb
+prompt p04 tokens 52 logits 36a7229322533fca2a8f6a2e5cf08b2e3a9f6f11fdcf8aea8a24ad3a2036dc80 top 4f4abe56300279e3a27854a83c2b92bbe47642718cb26790649b86823256632e
+prompt p05 tokens 49 logits b4cbd9c45afcad177ec2dbd922a33e8edf95c367ba744210e72f46426e09f74d top a7c1971bbbf3d3a22fd027c67fee6594eb1e1a639211a9a7bdde8cd8515f8ca3
+prompt p06 tokens 78 logits 8cb2c33a4a7490028b2ec6e012e3f1b004ff491c8e189200a6664f28f62da590 top a3b111b0b3e2e9d2f1d758fd03dc8112326267fcacf720bd1ac3a2c4f457799f
+prompt p07 tokens 53 logits e0f0927b65fc3e7b6d2c8068ef48df0ba96bbe23ccff975080357c7a18ff261b top b9f38b947b9cbe69cfc2131a4b20720a7c9b33c6c56bd26e65ce95ed7f475e85
+prompt p08 tokens 47 logits 517e35b7e36c62b9c8f581d27c4890b85a626d74308ed54f05d00963b90cb85a top 08321795ef01771672b2b7ed5c54616ab943f5c84ec759e62216cf2384536aee
+prompt p09 tokens 51 logits b01adafe7796412ec7a4ac16c811d3b108a25f7931d77df92cad786f82ae605d top 317ef663e6ff99a1e53e46c0fc79a196003a52109643b858e3145fdbed405fbf
+prompt p10 tokens 50 logits 29cf80044adbcd8d1376aff1c154fa34755363205f4756d4cd4e73c371a14f2a top d9570cac2c6fad32a3b2afbb50ce2ad53670681cecb005e14a20c78a2e86122f
+prompt p11 tokens 55 logits be15901114fca96bad85f38a66c7d086886b8d6c4d4969eba2cbfc2ed096f6a3 top 55ed0cd66dcdc666434b7d8d9558ace6d9bca47a0cc0aed34b46f3324ad67523
+prompt p12 tokens 52 logits d09b2034179ae5e11406d5262c35e0bd670af337def2f79704d6924625f990d7 top d7bb086a328988119c68f021aed165a6c8a099f1402ec2a8f4dd34b5d66385f7
+prompt p13 tokens 50 logits 5693ad0e99f990302ae5bb63ea7aee5027373feecbf63cb638775b73e0143942 top 1f16cb5ec7536c753bfadd2c6edbac3718119d3b536532ea879858a0274b21a3
+prompt p14 tokens 52 logits 4b88984e37b9850ca59fe8d9d25716bf225e871211bb233387ef65edeecc6bec top d5fdeb35c75315146be7ad3d8a60a399ce41cfbe79297e639a20ba229682eb0a
+prompt p15 tokens 55 logits c82cd4e0a8fe8c8d9afc83dee36f0f0746174e4a68e37c92615f8295f20d78a2 top 94af4142317f04cffe6cd63e39897c1f44a5101b0d5dd59bc9c722d6a2084bed
+prompt p16 tokens 53 logits ec743eb10df7ddf3fadd232b2875300de7d7d2bb6597f91e6cb53b6b876eb618 top 4b776858e62aa44c241fe876abb7d75e00cbd143e3801f7a3329e71378834ac2
+prompt p17 tokens 56 logits b8fbe15d39e3672a45436860c82551ec301c98fa87461eb3ec17ab9142729620 top 545e5769b9cf2a1dab45034b3b5cc620f572b317aa557f083b52e7daf8b28290
+prompt p18 tokens 56 logits 4e9d4f99e1665cee9c8c4e49d6762b780997b7ba6007a7d3f387897c0ae48465 top eededc0d8003094af91b23e762d762243de0afd021d5ed4c66b139510de53d4f
+prompt p19 tokens 53 logits 5e7741a7732245fb6d031b25f9e3a95ceb748ca73078492c0c821ecee336be56 top 13fb10f95b203a1a6b2641538d9634da37aa4171368a798dad950ad7d63c282b
+prompt p20 tokens 54 logits 14991614320d9e0b6c17be5a087987810725090dc092ed6a25047f854a6b9063 top df057a9bde439d667cfcd1000e725cdc8be108dc8b311ee7acfd51f3f34d686b
+total sequences 20 positions 1070 logits 53774990
+
+## The same for the greedy replies of 16 tokens
+$ convert/.venv/bin/python -I -m intgpt2.run greedy --weights out/gpt2-int.bin --tokens tests/prompts/prompts.tokens.txt --new 16 > out/m1/numpy-greedy.txt
+$ target/release/intgpt2 greedy --weights out/gpt2-int.bin --tokens tests/prompts/prompts.tokens.txt --new 16 > out/m1/rust-greedy.txt
+intgpt2 greedy: 20 sequences, 1070 prompt positions, 14 threads, 2.23 s (weights file read before the clock started)
+$ cmp out/m1/numpy-greedy.txt out/m1/rust-greedy.txt && echo 'IDENTICAL: the greedy replies of the NumPy run equal those of the Rust run'
+IDENTICAL: the greedy replies of the NumPy run equal those of the Rust run
+
+## The same for one sequence of 1,024 tokens (the context length)
+$ convert/.venv/bin/python -I -m intgpt2.run digests --weights out/gpt2-int.bin --tokens tests/prompts/long.tokens.txt --layers > out/m1/numpy-long.txt
+$ target/release/intgpt2 digests --weights out/gpt2-int.bin --tokens tests/prompts/long.tokens.txt --layers > out/m1/rust-long.txt
+intgpt2 digests: 1 sequences, 1024 prompt positions, 14 threads, 1.77 s (weights file read before the clock started)
+$ cmp out/m1/numpy-long.txt out/m1/rust-long.txt && echo 'IDENTICAL: every digest of the NumPy run equals that of the Rust run'
+IDENTICAL: every digest of the NumPy run equals that of the Rust run
+$ grep -v '^stage' out/m1/rust-long.txt | tail -2
+prompt long1024 tokens 1024 logits 3ec07b2b91cf5e410e1cfa4b3ff421c0dbc2ffd797d88db6ffe92bad0aceae07 top 1e98cd9e94a50c55f3280b60083049bc7557e9c28c507a9430403c900dd99135
+total sequences 1 positions 1024 logits 51463168
+
+## Against the digests recorded on the development machine (tests/expected/)
+$ grep -v '^stage' out/m1/rust-digests.txt | cmp - tests/expected/gpt2-int.digests.txt && echo 'same weights file as recorded, same digests on the 20 prompts'
+same weights file as recorded, same digests on the 20 prompts
+$ grep -v '^stage' out/m1/rust-long.txt | cmp - tests/expected/gpt2-int.long.digests.txt && echo 'same digests on the 1,024-token sequence'
+same digests on the 1,024-token sequence
+$ cmp out/m1/rust-greedy.txt tests/expected/gpt2-int.greedy.txt && echo 'same greedy replies'
+same greedy replies
+```
+
+What is compared. Each program prints, for every prompt, the SHA-256 of all its logits (positions x
+50,257 values, as little-endian int32) and of its top tokens, and one digest of the residual stream after
+the embedding and after each of the 24 half blocks: 25 stage lines per prompt, 500 for the 20 prompts.
+`cmp` finds the two outputs identical byte for byte, so every one of the 53,774,990 logits is the same
+in both, and so is every intermediate stage. The same holds for the greedy replies of 16 tokens and for a
+sequence of 1,024 tokens (51,463,168 logits). The Rust program took 1.80 s for the 20 prompts and 1.77 s
+for the 1,024-token sequence, logits at every position included, on 14 threads (measured by the program,
+one run each).
+
+The last block compares this run with files recorded earlier on the same machine. It shows that a second
+conversion gave the same weights file, and the same integers from it. It does not show that another
+machine would write the same file (SPEC-0003, section 8).
+
+## 5. Clause 3: the fidelity report
+
+```
+## Clause 3: the fidelity report
+$ convert/.venv/bin/python -I -m intgpt2.floatref --model-dir attachments/raw/gpt2 --prompts tests/prompts/prompts.tokens.txt --reply-tokens 16 --out out/m1/float-ref.json
+wrote out/m1/float-ref.json: 20 prompts, 1070 positions, 16 greedy tokens each (torch 2.15.0, transformers 5.24.0)
+$ convert/.venv/bin/python -I -m intgpt2.fidelity --weights out/gpt2-int.bin --prompts tests/prompts/prompts.tokens.txt --float out/m1/float-ref.json --json out/m1/fidelity.json --fail-below 80
+model commitment: 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+float reference:  published GPT-2 124M, float32, PyTorch on CPU (torch 2.15.0, transformers 5.24.0)
+
+prompt  positions  agree  share      reply: same tokens  leading  identical
+p01            51     51   100.00 %          16 of 16       16  yes
+p02            54     52    96.30 %          16 of 16       16  yes
+p03            49     49   100.00 %          16 of 16       16  yes
+p04            52     51    98.08 %          16 of 16       16  yes
+p05            49     48    97.96 %          16 of 16       16  yes
+p06            78     76    97.44 %          16 of 16       16  yes
+p07            53     53   100.00 %          16 of 16       16  yes
+p08            47     44    93.62 %          15 of 16       15  no
+p09            51     50    98.04 %          16 of 16       16  yes
+p10            50     50   100.00 %           3 of 16        3  no
+p11            55     54    98.18 %          16 of 16       16  yes
+p12            52     52   100.00 %           9 of 16        9  no
+p13            50     49    98.00 %          16 of 16       16  yes
+p14            52     51    98.08 %          16 of 16       16  yes
+p15            55     53    96.36 %          16 of 16       16  yes
+p16            53     53   100.00 %          15 of 16       14  no
+p17            56     55    98.21 %          16 of 16       16  yes
+p18            56     56   100.00 %          16 of 16       16  yes
+p19            53     52    98.11 %           5 of 16        5  no
+p20            54     51    94.44 %          16 of 16       16  yes
+
+FIDELITY top-token agreement, teacher-forced, every position: 1050 of 1070 = 98.13 % (counts measured, percentage derived)
+FIDELITY lowest prompt: p08, 44 of 47 = 93.62 %
+FIDELITY first position of a prompt (one token of context): 19 of 20 agree
+SECONDARY greedy replies of 16 tokens: 15 of 20 prompts identical = 75.00 %
+SECONDARY greedy replies: 287 of 320 reply positions hold the same token = 89.69 %
+SECONDARY greedy replies: 286 of 320 matched leading tokens = 89.38 %
+DIAGNOSTIC values changed by a clamp, over all teacher-forced passes and greedy replies: residual 0, query 0, key 0, value 0, gelu_in 0, activation 11, logit 0
+THRESHOLD 80 %: top-token agreement is not below it
+```
+
+- **Primary figure: 1,050 of 1,070 positions agree, 98.13 %** (counts measured, percentage derived).
+  Every prompt is fed once to each model; a position agrees when the top token of the integer model is
+  the top token of the float model. Per prompt the share is between 93.62 % and 100 %.
+- **Secondary figures**, from the two models' own greedy replies of 16 tokens: 15 of 20 replies identical;
+  287 of 320 reply positions hold the same token; 286 of 320 matched leading tokens. A greedy reply that
+  takes a different token once usually stays different from there on, which is why these are lower.
+- The diagnostic line counts values changed by a clamp of the scheme during all of this: no residual
+  value, query, key, value or GELU input was clamped. Eleven activations were, in the last step of
+  `Quantise`, where rounding can lift the largest entry of a row one above the bound.
+- The float reference is the published model in PyTorch, float32, on this machine's CPU. Its logits can
+  differ in the last bits on another machine, and with them, rarely, a top token.
+- This is not the fidelity figure of the inference-proofs benchmark: other prompts, every position
+  instead of reply positions, a much shorter text (SPEC-0003, section 10).
+
+## 6. The first attempt, measured again
+
+The first complete scheme stored the embedding matrix, which is also the output head, like every other
+matrix: int8 with one scale per row. Its figure, measured on 21 Nov 2026 before the second attempt
+existed, was 855 of 1,070. The converter keeps that variant behind `--head plain` so that the figure can
+be measured again; this is that measurement, with the same result.
+
+```
+## The first attempt of this milestone, measured again: head matrix stored plainly
+$ convert/.venv/bin/python -I -m intgpt2.convert --model attachments/raw/gpt2/model.safetensors --config attachments/raw/gpt2/config.json --calibration convert/calibration/calibration.tokens.txt --out out/m1/gpt2-int-plain-head.bin --report out/m1/convert-report-plain-head.json --head plain
+wrote out/m1/gpt2-int-plain-head.bin: 128057104 bytes, semantics intgpt2-v1, head matrix plain
+model commitment (SHA-256 of the file): b60cb6e5ed8ee21f278fa9a5ff3f72c1f9fbc08d9a34f25d7072c55df1b94477
+calibration: 12 texts, 761 tokens
+report: out/m1/convert-report-plain-head.json
+$ convert/.venv/bin/python -I -m intgpt2.fidelity --weights out/m1/gpt2-int-plain-head.bin --prompts tests/prompts/prompts.tokens.txt --float out/m1/float-ref.json | grep -E '^(FIDELITY|SECONDARY|model)'
+model commitment: b60cb6e5ed8ee21f278fa9a5ff3f72c1f9fbc08d9a34f25d7072c55df1b94477
+FIDELITY top-token agreement, teacher-forced, every position: 855 of 1070 = 79.91 % (counts measured, percentage derived)
+FIDELITY lowest prompt: p07, 34 of 53 = 64.15 %
+FIDELITY first position of a prompt (one token of context): 18 of 20 agree
+SECONDARY greedy replies of 16 tokens: 1 of 20 prompts identical = 5.00 %
+SECONDARY greedy replies: 113 of 320 reply positions hold the same token = 35.31 %
+SECONDARY greedy replies: 92 of 320 matched leading tokens = 28.75 %
+
+## Unit tests that need the downloaded files
+$ convert/.venv/bin/python -I -m unittest discover -s convert/tests_download 2>&1 | tail -3
+Ran 5 tests in 2.734s
+
+OK
+
+wall time of this script: 122 s
+
+M1 EXIT TEST PASSED
+      123.03 real       134.18 user        15.79 sys
+          2453979136  maximum resident set size
+```
+
+**Attempt 1: 855 of 1,070 = 79.91 %**, below the 80 % of the stop rule. **Attempt 2: 1,050 of 1,070 =
+98.13 %** (section 5). Both attempts use the same forward pass and file format; they differ only in what
+the converter writes for the head matrix, the last LayerNorm, the embedding multipliers and the position
+table (SPEC-0003, section 8).
+
+The script ends with the five unit tests that need the downloaded files, and took 122 s. The largest
+process of the run, the NumPy pass over 1,024 tokens, had a resident set of 2.45 GB (2,453,979,136 bytes).
+
+## 7. A development measurement, and derived figures
+
+Why the head matrix was changed between the attempts. This experiment is floating point only: the
+float64 copy of GPT-2 with one kind of matrix at a time replaced by what its int8 version stands for,
+compared with the unchanged copy, on the calibration text. Its figures are not fidelity figures of the
+integer model and are not on the prompt set.
+
+```
+$ /usr/bin/time -l convert/.venv/bin/python -I -m intgpt2.ablate --model attachments/raw/gpt2/model.safetensors --config attachments/raw/gpt2/config.json --tokens convert/calibration/calibration.tokens.txt
+float64 model with int8 matrices, against the unchanged float64 model: 12 texts, 761 positions
+positions with the same top token | matrices stored as int8
+   754 of 761 =  99.08 % | only the query-key-value matrices
+   752 of 761 =  98.82 % | only the attention projections
+   749 of 761 =  98.42 % | only the first MLP matrices
+   754 of 761 =  99.08 % | only the second MLP matrices
+   630 of 761 =  82.79 % | only the embedding matrix (also the output head), one scale per row
+   753 of 761 =  98.95 % | only the embedding matrix, mean row removed and columns equalised
+   633 of 761 =  83.18 % | all five kinds, embedding matrix with one scale per row (attempt 1)
+   743 of 761 =  97.63 % | all five kinds, embedding matrix equalised (attempt 2)
+       16.93 real        14.71 user         5.75 sys
+          2854191104  maximum resident set size
+```
+
+Each of the four kinds of block matrix alone costs about one position in a hundred. The embedding matrix
+with one scale per row costs far more, and with its mean row removed and its columns equalised it costs
+about as little as the others.
+
+The matrix products and the weights file, from the specification:
+
+```
+$ python3 -I model/m1_products.py
+== bounds of the activations (SPEC-0003, section 3): A(768) = 16383, A(3072) = 4095, QK = 4095 for d_head = 64
+== the seven matrix products for GPT-2 124M, request of 512 + 512 tokens (derived)
+   #  product                              results per request   bound of a result   share of 2^31 - 1
+   1  query-key-value matrix                       28,311,552       1,610,514,432    75.0 %   (768 x 128 x 16383)
+   2  scores                                       75,571,200       1,073,217,600    50.0 %   (64 x 4095 x 4095)
+   3  mix (weights times values)                    9,437,184       1,073,676,288    50.0 %   (2^16 x 16383)
+   4  attention projection                          9,437,184       1,610,514,432    75.0 %   (768 x 128 x 16383)
+   5  first MLP matrix                             37,748,736       1,610,514,432    75.0 %   (768 x 128 x 16383)
+   6  second MLP matrix                             9,437,184       1,610,219,520    75.0 %   (3072 x 128 x 4095)
+   7  output head, reply positions only            25,731,584       1,610,514,432    75.0 %   (768 x 128 x 16383)
+   all results of one request: 195,674,624 = 1.96e+08 values, 0.78 GB as int32
+   the count in model/designs.py: 195,674,624; the same: yes
+   multiply-accumulates if every product is computed instead: 1.164e+11
+== the weights file (SPEC-0003, section 5.2), from its layout (derived)
+   header 64 bytes + int32 arrays 4,525,008 bytes + int8 matrices 123,532,032 bytes = 128,057,104 bytes = 128.1 MB
+   the estimates assumed 124,318,464 bytes = 124.3 MB (one byte per parameter of the matrices and the position table); the file is +3.0 %
+   hashing it with SHA-256 in the guest, at the per-byte rates derived from the M0 run: 4.36e+08 cycles and 1.63e+09 PGU (projected), against 4.23e+08 and 1.58e+09 for the assumed size (model/m0_sp1.py)
+```
+
+- The list of products, and so the number of values a prover hands to the guest, is the one
+  `model/designs.py` assumed: 195,674,624 values for a request of 512 + 512 tokens. `model/designs.py` is
+  unchanged.
+- The weights file is 128,057,104 bytes, 3.0 % more than the 124.3 MB the estimates assumed: it also holds
+  multipliers, biases, LayerNorm parameters, the position table as int32 and the two tables. The M0
+  projection for hashing the weights in the guest moves with it, from 4.23 x 10^8 to 4.36 x 10^8 cycles
+  (projected).
+
+## 8. The whole test suite: run times, memory, disk
+
+`scripts/test-all.sh` after the set-up, trimmed as in section 2. Step 8 is the M0 exit test, whose own
+output is in `research/runs/M0-exit-test.md` and is left out here except for its last lines.
+
+```
+$ /usr/bin/time -l scripts/test-all.sh
+=== 1/9 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py)
+=== 2/9 packed kernel equals the plain loop (model/kernels)
+    Finished `release` profile [optimized] target(s) in 0.03s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 3/9 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field)
+    Finished `release` profile [optimized] target(s) in 0.11s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 4/9 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host)
+    Finished `release` profile [optimized] target(s) in 0.49s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.76s
+=== 5/9 integer GPT-2, NumPy: primitives against the test vectors, synthetic models against plain integers (convert/tests)
+Ran 21 tests in 2.318s
+OK
+=== 6/9 integer GPT-2, Rust: the same vectors and synthetic models (crates/), first with overflow checks, then optimised
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.01s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+    Finished `release` profile [optimized] target(s) in 0.01s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 7/9 crates/model has no floating point and compiles for SP1's guest target
+no f32 or f64 in crates/model/src
+    Finished `release` profile [optimized] target(s) in 0.00s
+target/guest-check/riscv64im-succinct-zkvm-elf/release/libintgpt2_model.rlib
+=== 8/9 full-size M0 exit test (scripts/m0-exit-test.sh)
+    Finished `release` profile [optimized] target(s) in 0.16s
+wall time of this script: 38 s
+M0 EXIT TEST PASSED
+=== 9/9 M1 exit test on GPT-2 124M (scripts/m1-exit-test.sh)
+    Finished `release` profile [optimized] target(s) in 0.04s
+Ran 5 tests in 2.106s
+OK
+wall time of this script: 117 s
+M1 EXIT TEST PASSED
+wall time of this script: 161 s
+ALL TESTS PASSED
+      161.09 real       185.05 user        20.76 sys
+          5063409664  maximum resident set size
+```
+
+And once more with `--quick`, everything being built (the last lines):
+
+```
+$ /usr/bin/time -l scripts/test-all.sh --quick
+wall time of this script: 5 s
+ALL TESTS PASSED
+        5.22 real         5.73 user         0.79 sys
+           724008960  maximum resident set size
+```
+
+| Run | Wall time (measured, one run) | Largest process, resident memory |
+|---|---|---|
+| `scripts/m1-setup.sh --env-only` | 1 s | not of interest |
+| `scripts/m1-setup.sh`, with the download of 0.55 GB | 134 s | 2.24 GB |
+| `scripts/test-all.sh --quick`, first run in a fresh clone (compiles the SP1 SDK) | 79 s | 2.12 GB |
+| `scripts/test-all.sh --quick`, once built | 5 s | 0.72 GB |
+| `scripts/m1-exit-test.sh` | 122 s, and 117 s inside the test suite | 2.45 GB |
+| `scripts/test-all.sh`, once built | 161 s, of which 38 s the M0 exit test and 117 s the M1 exit test | 5.06 GB, in the M0 exit test |
+
+The memory column is the maximum resident set size that `/usr/bin/time -l` printed for the run, in units
+of 10^9 bytes (derived by rounding the byte counts in the blocks above and in section 1).
+
+Disk, after all of the above (`du -sh`, powers of 1024):
+
+```
+$ du -sh convert/.venv attachments/raw/gpt2 out target spike/m0/target spike/m0/guest/target .tools
+815M	convert/.venv
+531M	attachments/raw/gpt2
+244M	out
+ 79M	target
+1.4G	spike/m0/target
+188M	spike/m0/guest/target
+8.4M	.tools
+```
+
+`convert/.venv` grew from the 780M of section 1 to 815M because Python wrote compiled files into it when
+the packages were first imported. `out` holds the weights file twice (the second is the first attempt's)
+and the outputs of the exit test. `target` is the build output of `crates/`; the three folders below it
+belong to milestone M0. All of these are ignored by git: after everything, the clone was clean.
+
+```
+$ git status --short
+(no output)
+```
+
+## 9. Not done, and limits
+
+- One machine, arm64 macOS. No other platform was tried, so nothing here shows that the converter writes
+  the same file elsewhere; the integer forward pass itself has no platform-dependent step.
+- The prompt set is 20 short prompts in English, written for this repository. 1,070 positions give a
+  coarse figure; no confidence interval was computed and no public text or benchmark prompt was used.
+- Fidelity was measured as top-token agreement only. Distances between the two distributions, longer
+  replies and perplexity on a corpus were not measured.
+- The calibration text is 761 tokens. Texts whose queries, keys or values exceed twice what it showed are
+  clamped; that did not happen on the prompt set and was not looked for elsewhere.
+- `crates/model` was compiled for the guest target but not run in a guest.
+- Run times are single runs on a machine that was doing other work.

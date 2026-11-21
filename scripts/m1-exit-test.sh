@@ -17,7 +17,8 @@
 #      one sequence of 1,024 tokens;
 #   5. makes the float reference (PyTorch) and prints the fidelity report;
 #   6. measures the first attempt of this milestone again (the scheme with a plain head matrix);
-#   7. runs the unit tests that need the downloaded files.
+#   7. runs the unit tests that need the downloaded files;
+#   8. prints the figures model/m1_runs.py derives from the lines above.
 # A difference between the two implementations, or a top-token agreement below the 80 % of the M1
 # stop rule, stops the script with a non-zero exit code. Output is scrubbed of this machine's paths.
 set -euo pipefail
@@ -34,11 +35,14 @@ OUT=out/m1
 INT=target/release/intgpt2
 mkdir -p "$OUT"
 
+# Everything printed is also kept in a log, which model/m1_runs.py reads at the end.
+LOG="$(mktemp "${TMPDIR:-/tmp}/m1-exit-test.XXXXXX")"
+trap 'rm -f "$LOG"' EXIT
 # PyTorch prints one line about macOS on import, with a time and a process number; drop it.
-out() { { grep -v 'Redirects are currently not supported in MacOs' || true; } | scrub; }
-say() { printf '\n## %s\n' "$*"; }
+out() { { grep -v 'Redirects are currently not supported in MacOs' || true; } | scrub | sed -e "s#$LOG#<log of this run>#g" | tee -a "$LOG"; }
+say() { printf '\n## %s\n' "$*" | out; }
 # Prints a command as it would be typed at the repository root, then runs it.
-run() { printf '$ %s\n' "$*"; bash -c "$*" 2>&1 | out; }
+run() { printf '$ %s\n' "$*" | out; bash -c "$*" 2>&1 | out; }
 
 say "Machine"
 case "$(uname -s)" in
@@ -97,8 +101,8 @@ if [ "$(sha256_of "$W")" = "$(sed -n 's/^commitment //p' tests/expected/gpt2-int
   run "grep -v '^stage' $OUT/rust-long.txt | cmp - tests/expected/gpt2-int.long.digests.txt && echo 'same digests on the 1,024-token sequence'"
   run "cmp $OUT/rust-greedy.txt tests/expected/gpt2-int.greedy.txt && echo 'same greedy replies'"
 else
-  echo "NOTE: this weights file is not the recorded one (the converter uses floating point and gave"
-  echo "      other integers on this machine). Comparison with the recorded digests skipped."
+  echo "NOTE: this weights file is not the recorded one (the converter uses floating point and gave" | out
+  echo "      other integers on this machine). Comparison with the recorded digests skipped." | out
 fi
 
 say "Clause 3: the fidelity report"
@@ -112,5 +116,8 @@ run "$PY -I -m intgpt2.fidelity --weights $OUT/gpt2-int-plain-head.bin --prompts
 say "Unit tests that need the downloaded files"
 run "$PY -I -m unittest discover -s convert/tests_download 2>&1 | tail -3"
 
-printf '\nwall time of this script: %d s\n' "$SECONDS"
-printf '\nM1 EXIT TEST PASSED\n'
+say "Derived figures, computed from the lines above"
+run "python3 -I model/m1_runs.py $LOG"
+
+printf '\nwall time of this script: %d s\n' "$SECONDS" | out
+printf '\nM1 EXIT TEST PASSED\n' | out
