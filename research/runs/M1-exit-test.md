@@ -511,7 +511,8 @@ embedding matrix as int8, one scale per row, 630 do; with its mean row removed a
 
 The matrix products, the weights file and the largest values inside the forward pass, from the
 specification. This block was recorded at commit `19eb664`, later than the rest of this file (see "How to
-read it"); its first 17 lines are the block recorded at `f5b51f7`, unchanged.
+read it"). Down to the line `== the largest values inside the forward pass` it is the block recorded at
+`f5b51f7`, unchanged; from that line on it is new.
 
 ```
 $ python3 -I model/m1_products.py
