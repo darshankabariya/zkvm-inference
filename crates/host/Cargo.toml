@@ -1,0 +1,18 @@
+# Native command for the integer GPT-2 of SPEC-0003: digests of logits, greedy replies, the model
+# commitment. Later milestones add the witness, execute, prove and verify commands here.
+[package]
+name = "intgpt2-host"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+name = "intgpt2_host"
+
+[[bin]]
+name = "intgpt2"
+path = "src/main.rs"
+
+[dependencies]
+intgpt2-model = { path = "../model" }
+sha2 = "=0.10.9"

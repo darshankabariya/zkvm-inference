@@ -1,0 +1,5 @@
+commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+semantics intgpt2-v1
+config n_layer=12 n_head=12 n_embd=768 n_ctx=1024 vocab=50257 d_mlp=3072
+prompt long1024 tokens 1024 logits 3ec07b2b91cf5e410e1cfa4b3ff421c0dbc2ffd797d88db6ffe92bad0aceae07 top 1e98cd9e94a50c55f3280b60083049bc7557e9c28c507a9430403c900dd99135
+total sequences 1 positions 1024 logits 51463168

@@ -1,5 +1,5 @@
-# Sourced by the other scripts in this folder. Finds the tools the SP1 spike needs and says what is
-# missing. Changes nothing outside the process that sources it.
+# Sourced by the other scripts in this folder. Finds the tools the SP1 spike and the integer GPT-2 need
+# and says what is missing. Changes nothing outside the process that sources it.
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -33,6 +33,36 @@ require_sp1_tools() {
     echo "missing: protoc (run scripts/install-protoc.sh, or install protobuf yourself)" >&2; missing=1
   fi
   return $missing
+}
+
+# ---- milestone M1: the integer GPT-2 ----
+# The scripts run the interpreter of the project-local environment directly, in isolated mode (-I),
+# so nothing is resolved or fetched while a test runs. The Hugging Face libraries are told to stay
+# offline and to send no telemetry. All paths below are relative to the repository root; the
+# scripts change into it first.
+M1_PYTHON="convert/.venv/bin/python"
+GPT2_DIR="attachments/raw/gpt2"
+M1_WEIGHTS="out/gpt2-int.bin"
+export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1
+
+require_m1_env() {
+  [ -x "$ROOT/$M1_PYTHON" ] && return 0
+  echo "missing: the Python environment of convert/ (scripts/m1-setup.sh --env-only makes it;" >&2
+  echo "         scripts/m1-setup.sh also downloads GPT-2 124M and converts it)" >&2
+  return 1
+}
+
+require_m1_setup() {
+  require_m1_env || return 1
+  if [ ! -f "$ROOT/$GPT2_DIR/model.safetensors" ] || [ ! -f "$ROOT/$M1_WEIGHTS" ]; then
+    echo "missing: the GPT-2 124M download or the converted weights file (run scripts/m1-setup.sh)" >&2
+    return 1
+  fi
+}
+
+# SHA-256 of a file, with whichever tool the system has.
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
 }
 
 # Remove this machine's paths from output that may be saved into a tracked file.
