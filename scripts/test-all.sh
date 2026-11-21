@@ -5,9 +5,9 @@
 #   scripts/test-all.sh --quick   skip the full-size M0 runs (100 MB input, one million products)
 #
 # Prerequisites: README.md, "Set up" (Rust, Python 3, the SP1 toolchain 6.10.0, protoc).
-# Run time on an Apple M4 Pro: about 45 seconds once built, about 5 seconds with --quick. The first
-# run also compiles the SP1 SDK (a few minutes, about 1.6 GB of build output under spike/m0).
-# Peak memory about 9 GB in the full-size M0 run; under 1 GB with --quick.
+# The script prints its own wall time at the end. The first run also compiles the SP1 SDK. Measured
+# run times, build size and peak memory, with and without --quick: research/runs/M0-exit-test.md,
+# section 6.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 cd "$ROOT"
@@ -41,4 +41,5 @@ else
   scripts/m0-exit-test.sh
 fi
 
+printf '\nwall time of this script: %d s\n' "$SECONDS"
 printf '\nALL TESTS PASSED\n'

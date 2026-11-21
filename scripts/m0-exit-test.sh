@@ -6,8 +6,9 @@
 #
 # Run from anywhere:   scripts/m0-exit-test.sh
 # Prerequisites:       README.md, "Set up".
-# Run time:            about 1 minute after the first build; the first build compiles the SP1 SDK
-#                      and takes a few minutes. Peak memory about 9 GB (the 100 MB hash run).
+# Run time and memory: the script prints its own wall time at the end, and the peak memory of each
+#                      100 MB run beside it. The figures of the recorded run, and of a first run
+#                      that also compiles the SP1 SDK, are in research/runs/M0-exit-test.md.
 #
 # Every guest result is checked against a value computed natively; a mismatch stops the script
 # with a non-zero exit code. Output is scrubbed of this machine's paths so it can be saved.
@@ -36,8 +37,22 @@ run_timed() {
   ${TIME[@]+"${TIME[@]}"} "$@" 2>&1 | grep -E 'RESULT|MISMATCH|check:|syscalls:|opcodes:|maximum resident|peak memory footprint' | out
 }
 
+say "Machine"
+case "$(uname -s)" in
+  Darwin)
+    run sysctl -n machdep.cpu.brand_string   # processor
+    run sysctl -n hw.ncpu                    # cores
+    run sysctl -n hw.memsize                 # memory, bytes
+    run sw_vers -productVersion              # macOS version
+    ;;
+  Linux)
+    run nproc                                # cores
+    run grep MemTotal /proc/meminfo          # memory
+    ;;
+esac
+run uname -srm
+
 say "Tool versions"
-run uname -sm
 run rustc --version
 run cargo --version
 run cargo prove --version
@@ -68,4 +83,5 @@ run "$M0" field "$PRODUCTS"
 say "Derived figures, computed from the RESULT lines above"
 run python3 -I model/m0_sp1.py "$LOG"
 
+printf '\nwall time of this script: %d s\n' "$SECONDS" | out
 printf '\nM0 EXIT TEST PASSED\n' | out
