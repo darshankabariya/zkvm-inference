@@ -3,7 +3,7 @@
 Written 20 Nov 2026. Design 1 is derived in `01-baseline.md`. **The figures for designs 2 to 4 are rough
 estimates.** They are printed by `python3 -I model/designs.py` and rest on assumptions that have not been
 measured on the real workload (listed at the end, with the first spike measurements of 21 Nov 2026 beside
-two of them). Treat them as the reason to run an experiment, not as its result.
+two of them, and what the integer model of 22 Nov 2026 confirmed). Treat them as the reason to run an experiment, not as its result.
 
 ## The designs
 
@@ -140,7 +140,8 @@ layer per proof because most of these zkVMs cannot hold the whole model.
 
 Compute is therefore not the obstacle. Engineering is: an integer version of the model with a fidelity
 check, the guest library, fitting each zkVM's memory and proof-size limits, a verifier package, negative
-tests, and a written security argument.
+tests, and a written security argument. The first of these exists since 22 Nov 2026, for GPT-2 124M
+(`../specs/SPEC-0003-integer-gpt2.md`, a draft); the others do not.
 
 ## Why integers
 
@@ -153,7 +154,10 @@ All four designs prove an integer version of the model.
   sampling entries instead (`03-prior-art.md`).
 
 The cost is fidelity: the integer model's replies differ somewhat from the original's. That difference is
-measured and reported, not hidden.
+measured and reported, not hidden. For GPT-2 124M it was measured on 22 Nov 2026: the integer model has
+the float model's top token at 1,050 of 1,070 positions of 20 short prompts, 98.13 % (counts measured,
+percentage derived). A first version, with every matrix as int8 with one scale per row, had 79.91 %. What
+the figure covers and what it does not: `05-open-questions.md`, "What milestone M1 measured".
 
 ## From design 2 to design 3
 
@@ -195,3 +199,4 @@ model. Any public statement should say that in those words.
 | Cost of reading and hashing hints | 1.5 x 10^10 cycles for the Llama request, 10^9 for GPT-2; probably low by 2 to 3 times (`05-open-questions.md`, Q3) | run a guest in a zkVM executor and read its cycle counter. The M0 spike gave 3.41 cycles per byte for SHA-256 in SP1 (derived from a measured run), which projects to 2.9 x 10^10 and 2.7 x 10^9 cycles, and found that in SP1's prover gas the same hashing costs 3.72 PGU per cycle, against 1.07 for a plain summing loop (derived; same section of `05`); the values used here are unchanged until M3 |
 | Published prover rates carry over to these loops | yes | prove a slice on a rented GPU |
 | A large batch can share one weight pass | yes | write out the soundness argument for a shared challenge |
+| Which products are hinted, and how many values that is | the four matrices of each block, the attention scores, the attention weights times values, and the head on reply positions: 1.96 x 10^8 values for GPT-2 | confirmed for GPT-2 by the integer scheme of 22 Nov 2026: `../specs/SPEC-0003-integer-gpt2.md`, section 7, has this list, 195,674,624 values, each within int32 (derived, `model/m1_products.py`). The operands are wider than int8: activations up to 14 bits |

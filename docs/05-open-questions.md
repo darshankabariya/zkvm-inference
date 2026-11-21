@@ -1,10 +1,12 @@
 # 05. Open questions
 
-What is assumed, unknown or unverified as of 21 Nov 2026. Each item says what would settle it. When one is
+What is assumed, unknown or unverified as of 22 Nov 2026. Each item says what would settle it. When one is
 settled, move it to `research/log.md` with the result and update the documents that depended on it.
 Milestone M0 (21 Nov 2026) settled Q18 for SP1 and gave first measurements for Q2 and Q3; they are in
 "What milestone M0 measured" below. The reading for Q18 also left one thing open for milestone M5, a limit
-in NVIDIA's driver licence on GeForce cards; it is in the same place.
+in NVIDIA's driver licence on GeForce cards; it is in the same place. Milestone M1 (22 Nov 2026) settled
+the first half of Q22, which integer scheme, and measured that scheme's fidelity on GPT-2 124M; what level
+of fidelity is acceptable stays open. Its results are in "What milestone M1 measured" at the end.
 
 ## Assumptions inside the estimates
 
@@ -138,8 +140,9 @@ Three things follow.
    2.60 x 10^10 to 2.77 x 10^10, at 40 (projected; `model/designs.py` is unchanged).
 3. **In prover gas it is far larger.** A SHA-256 block is 218 cycles but 812 PGU, because the precompile's
    rows are wide. Hashing the GPT-2 hints is 9.9 x 10^9 PGU and hashing the 124 MB of weights is
-   1.6 x 10^9 PGU, plus 1.1 x 10^9 and 1.7 x 10^8 PGU-equivalent of unreported initialise and finalise rows
-   (all projected from the per-byte rates derived from the run). The whole design 2 estimate for GPT-2 is
+   1.6 x 10^9 PGU (124.3 MB was the size assumed at M0; the weights file built at M1 is 128.1 MB, see
+   "What milestone M1 measured"), plus 1.1 x 10^9 and 1.7 x 10^8 PGU-equivalent of unreported initialise
+   and finalise rows (all projected from the per-byte rates derived from the run). The whole design 2 estimate for GPT-2 is
    1.3 x 10^10 to 2.6 x 10^10 cycles. If every other cycle costs 1 PGU, which is an assumption (the loops
    of this run cost 0.87 to 1.07 PGU per cycle, derived, the field loops counted without their first-touch
    memory rows), binding the hints by SHA-256 would be 29 to 45 % of the total in gas terms, against the
@@ -156,7 +159,7 @@ guest, which is for milestone M3. Whether prover gas predicts GPU time on this w
 |---|---|
 | Q20 | Design 4: do tensors live in VM memory or in a separate committed store? The two anchors differ by a factor of 40. |
 | Q21 | What is the smallest set of tensor operations that covers GPT-2, the Llama family and a mixture-of-experts model? |
-| Q22 | Which integer scheme: reuse a published one or define one? What fidelity is acceptable? |
+| Q22 | Which integer scheme: reuse a published one or define one? **Settled at milestone M1** (22 Nov 2026): one was defined, `../specs/SPEC-0003-integer-gpt2.md`, because no published scheme that was read could be taken whole. What fidelity is acceptable, on which measure and on which text? **Open.** What was measured is in "What milestone M1 measured". |
 | Q23 | For a model too large for one guest, what is the cheapest way to bind the layers together? |
 
 ## Cross-checks not done
@@ -165,3 +168,98 @@ guest, which is for milestone M3. Whether prover gas predicts GPU time on this w
   the instructions-per-MAC counts.
 - The prior-art search was short (`03-prior-art.md`).
 - Several figures in the evidence files were not re-checked by hand (`06-sources.md` lists which).
+
+## What milestone M1 measured (22 Nov 2026)
+
+An integer version of GPT-2 124M, defined in `../specs/SPEC-0003-integer-gpt2.md` (Draft), on an Apple M4
+Pro laptop. No zkVM was involved. Commands and output: `../research/runs/M1-exit-test.md`. Derived figures:
+`python3 -I model/m1_runs.py` and `python3 -I model/m1_products.py`. Everything here is about this one
+model and this project's own programs.
+
+### Q22, first half: which scheme
+
+About half an hour went into looking for a published integer-only scheme that could be taken as it is.
+None of those read could: each needs training or fine-tuning, or targets another kind of model, or is not
+defined exactly enough to be implemented twice with the same integers
+(`../research/evidence/integer-schemes.md` says what was read and what was not). The scheme was therefore
+defined here, from known parts: int8 matrices with one scale per row, activations of up to 14 bits with
+one power-of-two scale per token, exact int32 matrix products, requantisation by an integer multiplication
+and a shift, LayerNorm with an integer square root, and tables for the exponential and for GELU. Two
+implementations of it, in NumPy and in Rust, print the same digest of all logits of each of 20 prompts
+(53,774,990 logits), of the residual stream after every half block, and of a sequence of 1,024 tokens
+(measured).
+
+### Q22, second half: what fidelity was measured
+
+The measure: both models read the same prompt, and a position agrees when the integer model's top token is
+the float model's top token. The float model is the published GPT-2 124M in PyTorch, float32. The text is
+20 prompts written for this repository, 1,070 tokens (`../tests/prompts/`). Secondary figures compare the
+greedy replies of 16 tokens that each model writes on its own.
+
+| | Attempt 1: every matrix int8 with one scale per row | Attempt 2: the scheme of SPEC-0003 | Grade |
+|---|---|---|---|
+| Positions with the same top token | 855 of 1,070 = 79.91 % | 1,050 of 1,070 = 98.13 % | counts measured, percentages derived |
+| Lowest prompt | 34 of 53 = 64.15 % | 44 of 47 = 93.62 % | as above |
+| Greedy replies identical | 1 of 20 | 15 of 20 | measured |
+| Reply positions with the same token | 113 of 320 | 287 of 320 | measured |
+| Matched leading tokens of the replies | 92 of 320 | 286 of 320 | measured |
+
+The second attempt differs from the first in one thing: how the embedding matrix is stored. GPT-2 uses
+that matrix twice, as the embedding and as the output head. An experiment on the calibration text, in
+floating point with one kind of matrix at a time replaced by its int8 version, showed where the first
+attempt lost: with only one kind of block matrix as int8, 749 to 754 of 761 positions kept their top
+token; with only the embedding matrix as int8, 630 did; with its mean row removed and its columns
+equalised first, 753 did (measured on the float64 copy of the model, not on the integer model; section 7
+of the transcript). Attempt 2 stores it that way, and has 195 more agreeing positions than attempt 1,
+18.22 percentage points (derived). The build plan's stop rule for M1, below 80 % after two attempts, did
+not fire.
+
+How far this figure goes, and how far it does not:
+
+- It is one model, 20 short English prompts and 1,070 positions. No confidence interval was computed.
+- It is not the fidelity figure of the inference-proofs benchmark. That one counts the 512 reply positions
+  of the original's greedy reply to the benchmark's own prompts
+  (https://inferenceproofs.ai/checks, read 21 Nov 2026); this one counts every position of prompts written
+  here. The 86 %, 92 % and 96 to 98 % that `../plan/BUILD-PLAN.md` quotes from the benchmark are for other
+  models and were not read again for this milestone; they must not be set beside the 98.13 % as if they
+  were the same quantity.
+- The 80 % is a working threshold of the build plan, not a level anyone has argued for.
+- Only top tokens were compared. How far the two probability distributions are apart was not measured,
+  nor replies longer than 16 tokens.
+- The converter fixes the number formats of queries, keys and values from 761 tokens of calibration text.
+  On the 20 prompts no query, key, value or residual value hit a clamp (measured); other texts were not
+  examined.
+
+### What the scheme means for the estimates
+
+- **The hinted products are the ones assumed.** SPEC-0003, section 7, lists seven kinds of matrix
+  product. For a request of 512 + 512 tokens they have 195,674,624 results, the count
+  `model/designs.py` already used (derived, `model/m1_products.py`). Every result fits int32 for any
+  weights file: the largest bounds are 1,610,514,432 for the products with a weight matrix, and
+  1,073,217,600 and 1,073,676,288 for the two attention products, against 2^31 - 1 = 2,147,483,647.
+  `model/designs.py` is unchanged.
+- **The operands are wider than the draft of the check assumed.** `../specs/SPEC-0002-checked-matmul.md`
+  was written with int8 activations in mind. The scheme uses activations of up to 14 bits, queries and
+  keys of 12 bits, values of 14 bits and attention weights of 16 bits. The check works in a 61-bit field,
+  where that makes no difference to what it compares; whether it changes the instruction count of the
+  check's loops is for milestone M3.
+- **The weights file is 3.0 % larger than assumed:** 128,057,104 bytes (measured) against 124.3 MB,
+  because it also holds multipliers, biases, LayerNorm parameters, the position table and the two tables
+  as int32. Hashing it in the guest projects to 4.36 x 10^8 cycles and 1.63 x 10^9 PGU at the rates
+  derived from the M0 run, against 4.23 x 10^8 and 1.58 x 10^9 for the assumed size (projected,
+  `model/m1_products.py`).
+- **Nothing was learnt about Q1.** How many instructions the values outside the products cost (LayerNorm,
+  requantisation, the tables, the softmax) is for milestones M2 and M3. The scheme divides three times
+  per token in each LayerNorm (mean, variance, one reciprocal) and once per head and row of attention; an
+  integer square root per LayerNorm aside, everything else is shifts, multiplications, comparisons and
+  table lookups.
+
+### Still open under Q22
+
+- What level of fidelity is acceptable, and on which measure: this one, the benchmark's, or a distance
+  between distributions.
+- The same measurement on a longer and public text, and with replies of the benchmark's length.
+- Whether a scheme with one scale per row can be kept for the embedding matrix of other models, or
+  whether the equalisation found here is specific to GPT-2.
+- Whether the converter writes the same file on another machine. It uses floating point; the forward pass
+  does not (SPEC-0003, section 8).

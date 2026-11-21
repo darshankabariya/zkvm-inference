@@ -20,6 +20,8 @@ Tick every box in one pull request. The switch from private to public is the own
 - [ ] `scripts/test-all.sh` passes, and `python3 -I model/m0_sp1.py` reproduces the derived block at the end
       of section 4 of `research/runs/M0-exit-test.md` down to the heading `== wall time and peak memory`,
       and section 8 of that file from that heading on.
+- [ ] `python3 -I model/m1_products.py` and `python3 -I model/m1_runs.py` reproduce the blocks they are
+      quoted with in sections 7 and 8 of `research/runs/M1-exit-test.md`.
 - [ ] The transcripts in `research/runs/` and the lockfiles under `spike/` contain no home paths, user
       names or host names.
 - [ ] Every number has a grade and a source. Rough estimates are called rough estimates.
@@ -29,7 +31,8 @@ Tick every box in one pull request. The switch from private to public is the own
 
 ## Claims
 
-- [ ] The README says in its first lines that this is research with no prover code, if that is still true.
+- [ ] The README says in its first lines that this is research with no working prover (no guest program,
+      no check, no proof), if that is still true.
 - [ ] Nothing presents the ideas as new. `docs/03-prior-art.md` is linked from the README.
 - [ ] No security level is claimed. Draft specifications say "Draft".
 
@@ -39,4 +42,10 @@ Tick every box in one pull request. The switch from private to public is the own
 - [ ] Repository name final (decision P-1); description and topics set.
 - [ ] `CLAUDE.md` contains nothing the owner would not want public.
 - [ ] A short note on how to report an error in the numbers (issues enabled, or a contact line).
-- [ ] Model licences checked for anything redistributed. Nothing is redistributed today.
+- [ ] Model licences checked for anything redistributed. Nothing is redistributed today: no weights and no
+      vocabulary files of GPT-2 are tracked, and `git ls-files` shows no file under `out/` or
+      `attachments/raw/`. The integer weights file that `scripts/m1-setup.sh` writes is made from GPT-2's
+      weights. GPT-2's licence says its notices "shall be included in all copies or substantial portions
+      of the Software"; before that file is ever published, check what this asks of it.
+- [ ] The prompts and the calibration text under `tests/prompts/` and `convert/calibration/` were written
+      for this repository; no third-party text was added to them since.

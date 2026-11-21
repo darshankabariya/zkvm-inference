@@ -44,10 +44,11 @@ path B from one operation to a small set.
 | `01-baseline.md`, short answer and section 4 | what ordinary code costs and where the cost goes |
 | `02-designs.md` | the three paths, the budget argument, every estimate and its assumptions |
 | `../specs/SPEC-0002-checked-matmul.md` | how the check of path A works, step by step |
+| `../specs/SPEC-0003-integer-gpt2.md` | the integer version of GPT-2 that the first build is about, and the matrix products the check will have to cover |
 | `FAQ.md` | the questions already asked, with short answers |
 | `03-prior-art.md` | who has done what |
 | `04-zkvm-choice.md` | how the six zkVMs differ, why SP1 was chosen, and what milestone M0 confirmed |
-| `05-open-questions.md` | what is assumed or unknown |
+| `05-open-questions.md` | what is assumed or unknown, and what milestones M0 and M1 measured |
 | `01-baseline.md`, section 3 | the per-zkVM facts, when a detail is needed |
 | `06-sources.md`, `../research/evidence/` | where each figure comes from |
 
@@ -69,6 +70,10 @@ page with an analogy and an interactive demo for each design; open it in a brows
   prover gas per byte (derived from a measured run); SP1's gas report leaves out 542 trace cells per
   8-byte word of input (derived from SP1's column counts). These are spike figures on toy loops, not the
   cost of the real check.
+- **Measured on the integer model (22 Nov 2026, no zkVM):** an integer GPT-2 124M whose two
+  implementations give the same integers, and which has the float model's top token at 1,050 of 1,070
+  positions of 20 short prompts (measured counts). Its matrix products are the ones the estimates assumed,
+  195,674,624 values per request (derived). One model, one small text.
 
 ## Questions that would move the picture most
 
@@ -77,4 +82,6 @@ page with an analogy and an interactive demo for each design; open it in a brows
 2. Is the in-guest randomness sound as specified, and can a batch share it? (Q8, Q9)
 3. Does a published prover speed carry over to this workload? (Q4)
 4. For path C: do tensors live in the zkVM's memory or outside it? (Q20) The two answers differ by 40 times.
-5. Which integer version of a model, and how faithful is it? (Q22)
+5. Which integer version of a model, and how faithful is it? (Q22) For GPT-2 124M a scheme now exists and
+   was measured on 22 Nov 2026: the float model's top token at 98.13 % of 1,070 positions of 20 short
+   prompts (derived from measured counts). What level is enough, and on which measure, is the open half.

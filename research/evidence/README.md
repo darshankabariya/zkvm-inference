@@ -1,8 +1,8 @@
 # Evidence files
 
-Quotes and code references from primary sources, collected on 20 Nov 2026. Each file names the commit it
-read. The quotes are verbatim; the "derived" lines in these files are the collector's arithmetic and are
-labelled as such.
+Quotes and code references from primary sources, collected on 20 Nov 2026 unless a file says otherwise.
+Each file names the commit or the date it read. The quotes are verbatim; the "derived" lines in these files
+are the collector's arithmetic and are labelled as such.
 
 | File | Covers | State |
 |---|---|---|
@@ -13,6 +13,7 @@ labelled as such.
 | `jolt-findings.md` | Jolt at `fe1cc67`: instruction set, memory, trace length | partial: stops before proof system and throughput |
 | `airbender-notes.md` | ZKsync Airbender at `0decdcd`: design, circuit widths, limits, published rates | notes extracted by hand |
 | `crosscut-findings.md` | ethproofs data and the Ethereum Foundation's zkEVM benchmark runs | partial: the sections on machine learning inside zkVMs and on overhead statements were not written |
+| `integer-schemes.md` | published integer-only schemes for transformers, looked at on 21 Nov 2026 for decision D-008 (milestone M1) | a short look, written by hand: abstract pages, and the text of two papers; it says per source what was read |
 
 How they were made: automated readers worked from public sources only, with instructions to quote exactly,
 to give a link and a commit or date for every item, to write "not found" rather than estimate, and to

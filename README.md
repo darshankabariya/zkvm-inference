@@ -3,11 +3,13 @@
 Research project. The question: **can a general-purpose zkVM prove language-model inference at a useful cost,
 so that a new model or a new architecture needs no new prover?**
 
-Status, 21 Nov 2026: research notes, a cost model, draft specifications, a build plan, and the first
-milestone of the build. There is no prover code yet and nothing here has been run on a GPU. The first build
-is decided: design 2 below, on GPT-2 124M, in SP1. Milestone M0, a toolchain spike, has passed: SP1 6.10.0 is
-installed and its executor runs the spike programs in `spike/m0/` on a laptop (see "What has been run").
-Every number carries a grade (see "How numbers are graded").
+Status, 22 Nov 2026: research notes, a cost model, draft specifications, a build plan, and the first two
+milestones of the build. There is no prover yet: no guest program, no check of a matmul and no proof, and
+nothing here has been run on a GPU. The first build is decided: design 2 below, on GPT-2 124M, in SP1.
+Milestone M0, a toolchain spike, has passed: SP1 6.10.0 is installed and its executor runs the spike
+programs in `spike/m0/` on a laptop. Milestone M1 has passed: an integer version of GPT-2 124M exists, with
+two implementations that agree bit for bit and a measured fidelity (see "What has been run"). Every number
+carries a grade (see "How numbers are graded").
 
 ## Why
 
@@ -63,6 +65,25 @@ These are measurements of this project's spike programs, not a benchmark of SP1.
 What this means for the estimates is in [`docs/05-open-questions.md`](docs/05-open-questions.md), "What
 milestone M0 measured". The estimates in the table above are unchanged.
 
+Milestone M1, 22 Nov 2026: the integer GPT-2 124M of
+[`specs/SPEC-0003-integer-gpt2.md`](specs/SPEC-0003-integer-gpt2.md) (Draft), on the same laptop. No zkVM
+is involved yet. Commands and output: [`research/runs/M1-exit-test.md`](research/runs/M1-exit-test.md).
+The prompt set is 20 short prompts written for this repository, 1,070 tokens.
+
+| Question | Result | Grade |
+|---|---|---|
+| Do two implementations of the integer forward pass give the same integers? | Yes. NumPy and Rust print the same digest of all logits of each of the 20 prompts, 53,774,990 logits, and of the residual stream after every half block; also on one sequence of 1,024 tokens | measured |
+| How often does the integer model choose the float model's top token? | At 1,050 of 1,070 positions, 98.13 %, when both read the same prompt. Per prompt, 93.62 % to 100 % | counts measured, percentages derived |
+| Do the two models write the same greedy reply of 16 tokens? | For 15 of the 20 prompts; 287 of the 320 reply positions hold the same token | measured |
+| What did a first attempt give, with every matrix stored as int8 with one scale per row? | 855 of 1,070 positions, 79.91 %, below the 80 % at which the build plan would have stopped after a second failure. The loss was in the embedding matrix, which is also the output head | counts measured, percentage derived |
+| Are the matrix products the ones the estimates assumed? | Yes: seven kinds, every result within int32, 195,674,624 results for a request of 512 + 512 tokens, the count `model/designs.py` used | derived |
+| How large is the integer weights file? | 128,057,104 bytes, 3.0 % more than the 124.3 MB assumed | measured; the comparison derived |
+| How fast is the native forward pass? | 1.65 s for 1,024 tokens with logits at every position, in Rust on 14 threads | measured, one run |
+
+These are measurements of this project's own programs. The fidelity figure is not the one of the
+inference-proofs benchmark, which uses other prompts and counts reply positions only. Which level of
+fidelity is acceptable is open ([`docs/05-open-questions.md`](docs/05-open-questions.md), Q22).
+
 ## Repository map
 
 ```
@@ -71,30 +92,43 @@ CLAUDE.md        rules for AI coding sessions in this repository
 docs/            00 question and yardstick, 01 baseline, 02 designs, 03 prior art,
                  04 choice of zkVM, 05 open questions, 06 sources, FAQ, explainer.html;
                  docs/README.md is the research map: start there
-specs/           draft specifications (what a proof states; the checked matmul)
+specs/           draft specifications (what a proof states; the checked matmul; the integer GPT-2)
 plan/            roadmap, decisions, architecture and build plan of the first prover, earlier candidate
                  directions, prompts for the research and build sessions,
                  checklist before going public
 model/           the cost model: model.py (baseline), designs.py (design estimates), kernels/ (RISC-V loops),
-                 m0_sp1.py (figures derived from the M0 run)
+                 m0_sp1.py (figures derived from the M0 run), m1_products.py (matrix products and weights
+                 file of the integer GPT-2), m1_runs.py (figures derived from the M1 run)
+convert/         milestone M1, Python: converter from the published GPT-2 weights to the integer weights
+                 file, NumPy reference of the integer forward pass, float reference, fidelity report
+crates/          milestone M1, Rust: model (the integer forward pass, no_std) and host (native command);
+                 Cargo.toml and Cargo.lock at the top level are their workspace
+tests/           data for the tests of the integer GPT-2: the prompt set, test vectors, small synthetic
+                 models, recorded digests (see tests/README.md)
 spike/m0/        milestone M0: throwaway SP1 guest and host programs for the toolchain spike
-scripts/         test-all.sh runs every test; m0-exit-test.sh is the M0 exit test; m0-extra-runs.sh
-                 repeats its large runs and tries larger inputs; install-protoc.sh
-research/        log of what was done, evidence files with quotes from each zkVM's sources, and runs/,
+scripts/         test-all.sh runs every test; m0-exit-test.sh and m1-exit-test.sh are the exit tests of
+                 the milestones; m1-setup.sh makes the Python environment, downloads GPT-2 and converts
+                 it; m0-extra-runs.sh repeats the large M0 runs; install-protoc.sh
+research/        log of what was done, evidence files with quotes from primary sources, and runs/,
                  the transcripts of milestone exit tests
-attachments/     local copies of fetched pages; not tracked (see attachments/README.md)
+attachments/     local copies of fetched pages and the downloaded GPT-2 files; not tracked (see
+                 attachments/README.md)
+out/             what the converter and the exit test write, the integer weights file included; not tracked
 ```
 
 ## Set up
 
-The cost model needs only Python 3. The SP1 spike needs more; everything installs without `sudo`.
+The cost model needs only Python 3. The SP1 spike and the integer GPT-2 need more; everything installs
+without `sudo`.
 
 | Need | For | How |
 |---|---|---|
 | Python 3 | the cost model | any recent version; the scripts use only the standard library |
 | Rust, with `rustup` | all Rust code | https://rustup.rs ; SP1 6.10.0 needs Rust 1.91.1 or newer |
-| SP1 toolchain 6.10.0 | `spike/m0` | `curl -L https://sp1up.succinct.xyz \| bash`, then `sp1up --version v6.10.0` |
+| SP1 toolchain 6.10.0 | `spike/m0`, and the check that `crates/model` compiles for the guest target | `curl -L https://sp1up.succinct.xyz \| bash`, then `sp1up --version v6.10.0` |
 | `protoc` | building SP1's crates | `scripts/install-protoc.sh`, or any `protoc` on your `PATH` |
+| `uv` | the Python environment of `convert/` | https://docs.astral.sh/uv/getting-started/installation/ |
+| Python environment, GPT-2 124M, the integer weights file | the integer GPT-2 | `scripts/m1-setup.sh`; with `--env-only` it makes the environment with NumPy alone, which is enough for `scripts/test-all.sh --quick` |
 
 What the SP1 installer does, as read before running it (details in `research/evidence/sp1-findings.md`,
 section H2): the first command puts the `sp1up` script in `~/.sp1/bin` and adds that folder to your shell
@@ -105,32 +139,61 @@ project's release page into `.tools/` inside this checkout and checks its SHA-25
 on the development machine (`research/runs/M0-exit-test.md`, section 2); all but the first are as `du`
 prints them, in powers of 1024.
 
-No GPU, Docker or account is needed. Tested on arm64 macOS only.
+What `scripts/m1-setup.sh` does (it says so at its top; read it first). It has `uv` build `convert/.venv`
+from `convert/uv.lock`: NumPy, and for the float reference PyTorch, transformers and safetensors, 780M in
+all as `du` prints it. It downloads GPT-2 124M from Hugging Face (`openai-community/gpt2`, at a pinned
+revision) into the ignored `attachments/raw/gpt2/`: `model.safetensors`, 548,105,171 bytes, `config.json`
+and the tokenizer files, anonymously, each checked against a SHA-256 written in the script. Then it
+converts the weights into `out/gpt2-int.bin`, 128,057,104 bytes, also ignored. In the recorded run it took
+64 s, download included (`research/runs/M1-exit-test.md`, section 1; all measured there). `uv` keeps the
+packages it downloads in its own cache outside the checkout.
+
+GPT-2 is released by OpenAI under its "Modified MIT License"
+(https://github.com/openai/gpt-2/blob/9b63575ef42771a015060c964af2c3da4cf7c8ab/LICENSE). This repository
+tracks none of its weights and none of its vocabulary files, and nothing derived from the weights. The
+converter uses floating point, so another machine may write a weights file that differs from the recorded
+one in a few integers; the tests then still compare the two implementations on that file
+(`specs/SPEC-0003-integer-gpt2.md`, section 8).
+
+No GPU, Docker or account is needed. Tested on arm64 macOS only; on Linux the PyTorch package is much
+larger, which was not tried.
 
 ## Run the tests
 
 ```
 scripts/test-all.sh            # every test in the repository
-scripts/test-all.sh --quick    # the same without the full-size M0 runs
+scripts/test-all.sh --quick    # the same without the full-size M0 runs and without the M1 exit test
 scripts/m0-exit-test.sh        # the exit test of milestone M0 on its own
+scripts/m1-exit-test.sh        # the exit test of milestone M1 on its own
 ```
 
-`test-all.sh` runs the three cost-model scripts, the kernel test in `model/kernels`, the field-arithmetic
-unit tests and the host-side checks of `spike/m0` (guest results against native values at small sizes), and
-then the M0 exit test at full size (100 MB of input, one million field products). A passing run ends with
-`ALL TESTS PASSED`; the exit test alone ends with `M0 EXIT TEST PASSED`.
+`test-all.sh` runs the cost-model scripts, the kernel test in `model/kernels`, the field-arithmetic unit
+tests and the host-side checks of `spike/m0` (guest results against native values at small sizes); then the
+tests of the integer GPT-2 that need no download: the NumPy reference and the Rust crates against test
+vectors for each primitive and against three small synthetic models, on every logit, and a check that
+`crates/model` has no floating point and compiles for SP1's guest target; then the M0 exit test at full
+size (100 MB of input, one million field products) and the M1 exit test on GPT-2 124M. A passing run ends
+with `ALL TESTS PASSED`; the exit tests alone end with `M0 EXIT TEST PASSED` and `M1 EXIT TEST PASSED`.
 
-Measured on an Apple M4 Pro with 24 GB of memory (`research/runs/M0-exit-test.md`, section 6):
+`--quick` needs `scripts/m1-setup.sh --env-only` first; the full run and `m1-exit-test.sh` need
+`scripts/m1-setup.sh`. The M1 exit test compares the two implementations on the 20 prompts, on greedy
+replies and on a sequence of 1,024 tokens, makes the float reference in PyTorch, prints the fidelity
+report, and measures the first attempt of the milestone again.
 
-| Run of `scripts/test-all.sh` | Wall time | Largest process, resident memory |
+Measured on an Apple M4 Pro with 24 GB of memory, in a fresh clone, one run each
+(`research/runs/M1-exit-test.md`, sections 2, 6 and 8; the memory figures in GB are derived,
+`python3 -I model/m1_runs.py`):
+
+| Run | Wall time | Largest process, resident memory |
 |---|---|---|
-| first run in a fresh clone; also compiles the SP1 SDK and leaves 1.6 GB of build output under `spike/m0` (as `du` prints it) | 89 s, and 104 s in a second clone | 7.49 GB (first clone only) |
-| once built | 37 s | 8.33 GB |
-| once built, `--quick` | 2 s | 0.82 GB |
+| `scripts/test-all.sh --quick`, first run in a fresh clone; also compiles the SP1 SDK | 77.40 s | 2.13 GB |
+| `scripts/test-all.sh --quick`, once built | 5.23 s | 0.80 GB |
+| `scripts/m1-exit-test.sh` | 119.25 s | 3.17 GB |
+| `scripts/test-all.sh`, once built; inside it the M0 exit test printed 37 s for itself and the M1 exit test 116 s | 158.20 s | 6.51 GB |
 
-The first runs had the crates already downloaded. In the full runs the largest process is the exit test's
-100 MB hash-and-sum run. Its peak memory footprint, which also counts compressed pages, was 8.10 to
-9.24 GB over nine recorded runs (section 8 of the same file).
+The first run had the crates and Python packages already downloaded. In the full run the largest process
+is the M0 exit test's 100 MB hash-and-sum run; what M0 recorded about its memory, and about the 1.6 GB of
+build output under `spike/m0`, is in `research/runs/M0-exit-test.md`, sections 6 and 8.
 
 ## Reproduce the numbers
 
@@ -138,7 +201,13 @@ The first runs had the crates already downloaded. In the full runs the largest p
 python3 -I model/model.py      # operation counts, cycles, per-zkVM multiples (docs/01)
 python3 -I model/designs.py    # design 2 to 4 estimates and the GPT-2 sizing (docs/02)
 python3 -I model/m0_sp1.py     # per-byte costs, memory rows and projections from the M0 run (docs/05)
+python3 -I model/m1_products.py  # the matrix products of the integer GPT-2 and its weights file (SPEC-0003)
+python3 -I model/m1_runs.py    # percentages, run times and memory from the M1 run (docs/05)
 ```
+
+`m1_runs.py` takes its inputs from the recorded run, `research/runs/M1-exit-test.md`; the M1 exit test also
+calls it on its own output, so a run of `scripts/m1-exit-test.sh` ends with the figures derived from that
+run. To measure the fidelity yourself: `scripts/m1-setup.sh`, then `scripts/m1-exit-test.sh`.
 
 `m0_sp1.py` takes its measured inputs from the recorded run, `research/runs/M0-exit-test.md`. To derive the
 same figures from a run of your own: `scripts/m0-exit-test.sh > my-run.txt`, then
@@ -174,7 +243,8 @@ what order, read [`plan/ARCHITECTURE.md`](plan/ARCHITECTURE.md) and [`plan/BUILD
 
 This work rests on public material from many projects: the inference-proofs benchmark, the zkVM teams (SP1,
 OpenVM, RISC Zero, ZisK, ZKsync Airbender, Jolt), the Ethereum Foundation's zkEVM benchmark runs, ethproofs,
-and the stele and tessera design documents. Full list with links and dates: [`docs/06-sources.md`](docs/06-sources.md).
+the stele and tessera design documents, OpenAI's GPT-2 as hosted by Hugging Face, and the published work
+on integer-only inference that the integer scheme draws on. Full list with links and dates: [`docs/06-sources.md`](docs/06-sources.md).
 
 ## Licence
 

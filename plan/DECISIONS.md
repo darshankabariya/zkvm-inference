@@ -66,6 +66,41 @@ needs, limits GeForce drivers to hardware the user owns and excludes data-centre
 Reopen if: proving at M5 fails for a reason specific to SP1, or the plan moves to design 3
 (`docs/04-zkvm-choice.md`, "What would change the choice"). ZisK remains the alternative.
 
+### D-008. Integer scheme: the one of SPEC-0003, defined here (22 Nov 2026)
+
+The first prover uses the integer forward pass of `specs/SPEC-0003-integer-gpt2.md`, semantics identifier
+`intgpt2-v1`. This settles P-7. In short: int8 matrices with one scale per row; activations of up to 14 bits
+with one power-of-two scale per token, set at run time; every matrix product exact in int32;
+requantisation by an integer multiplication and a shift; LayerNorm with an integer square root; the
+exponential and GELU as tables stored in the weights file; and the embedding matrix, which is also the
+output head, stored with its mean row removed and its columns equalised.
+
+Why not a published scheme: about half an hour was spent looking, and none of what was read could be taken
+whole. Each needs training or fine-tuning, or targets another kind of model, or is not defined exactly
+enough to be implemented twice with the same integers (`research/evidence/integer-schemes.md`, which says
+what was read and what was not). The parts of the scheme are known techniques; none is new here.
+
+The evidence, all from milestone M1 on GPT-2 124M (`research/runs/M1-exit-test.md`, recorded in the night
+of 21 to 22 Nov 2026 on one laptop):
+
+- Two implementations, NumPy and Rust, give the same integers: the digests of all 53,774,990 logits of the
+  20 prompts are equal, and so are those of the residual stream after every half block (measured).
+- Top-token agreement with the float model on the prompt set: 1,050 of 1,070 positions, 98.13 % (counts
+  measured, percentage derived). A first attempt, with the embedding matrix stored like the other
+  matrices, gave 855 of 1,070, 79.91 %, below the 80 % of the stop rule. The stop rule did not fire.
+- The list of matrix products is the one the estimates assumed: 195,674,624 results for a request of
+  512 + 512 tokens (derived, `model/m1_products.py`).
+
+Not covered by this decision: what level of fidelity is acceptable, which is a research question
+(`docs/05-open-questions.md`, Q22); how the weights are bound (P-8; SPEC-0003, section 6, keeps the
+commitment in one place); and any other model. The specification is a draft that no second person has
+read.
+
+Reopen if: the guest of milestone M2 cannot run the scheme as specified at an acceptable cost in cycles; a
+fidelity measure closer to the benchmark's, or a longer or different text, shows a level the research
+session does not accept; a published scheme with an exact definition turns up; or the build moves to a
+model that the fixed constants of SPEC-0003 do not suit.
+
 ## Pending
 
 | Id | Decision | Options | Needed by |
@@ -73,5 +108,4 @@ Reopen if: proving at M5 fails for a reason specific to SP1, or the plan moves t
 | P-1 | Repository name | `zkvm-inference` is a working name | before going public |
 | P-2 | Licence | Apache-2.0, MIT, or dual | before going public |
 | P-6 | Is hiding the weights in scope? | no (first version), later, or required | before any security statement |
-| P-7 | Integer scheme | reuse a published one or define one | milestone M1 |
 | P-8 | How the hints and weights are bound | SHA-256 as drafted, another hash SP1 accelerates, or hashing 32-bit words without byte swapping; raised by M0, where SHA-256 cost 3.4 cycles but 12.7 PGU per byte (derived from a measured run; `docs/05-open-questions.md`, Q3) | milestone M3 |

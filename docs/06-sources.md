@@ -12,7 +12,8 @@ and file-and-line references are in `research/evidence/`. Figures measured in th
 - Llama 3.1 8B shape: https://huggingface.co/unsloth/Meta-Llama-3.1-8B-Instruct/blob/a2856192dd7c25b842431f39c179a6c2c2f627d1/config.json
   (a public mirror of the model's config; 8,030,261,248 parameters).
 - GPT-2 124M shape: 12 layers, width 768, MLP 3072, 12 heads, vocabulary 50,257 (the standard published
-  configuration; not re-fetched). Licence: "Modified MIT License", https://github.com/openai/gpt-2/blob/master/LICENSE
+  configuration; confirmed on 21 Nov 2026 from the `config.json` listed under "Milestone M1" below).
+  Licence: "Modified MIT License", https://github.com/openai/gpt-2/blob/master/LICENSE
   (read 21 Nov 2026); it asks that content created with GPT-2 be labelled as such.
 
 ## Design documents quoted
@@ -58,6 +59,40 @@ section H):
   (text dated 26 Jan 2026) and https://www.nvidia.com/en-us/drivers/nvidia-license/ (text marked
   "v. February 25, 2025"; its section 2.8 limits GeForce drivers to owned hardware outside data centres).
 - The canonical Apache-2.0 text, https://www.apache.org/licenses/LICENSE-2.0.txt , for comparison.
+
+## Milestone M1: the integer GPT-2
+
+Read or downloaded on 21 Nov 2026. What was read of each paper is stated in
+`research/evidence/integer-schemes.md`; none was read in full.
+
+- GPT-2 124M weights, configuration and tokenizer files: https://huggingface.co/openai-community/gpt2 at
+  revision `607a30d783dfa663caf39e06633721c8d4cfcd7e` (`model.safetensors`, `config.json`,
+  `tokenizer.json`, `tokenizer_config.json`, `vocab.json`, `merges.txt`). Sizes and SHA-256 values are in
+  `scripts/m1-setup.sh`. Downloaded into the ignored `attachments/raw/gpt2/`; not tracked. The model card
+  at that revision declares `license: mit`.
+- GPT-2's licence text: https://github.com/openai/gpt-2/blob/9b63575ef42771a015060c964af2c3da4cf7c8ab/LICENSE
+  ("Modified MIT License", "Software Copyright (c) 2019 OpenAI"). It requires that "The above copyright
+  notice and this permission notice shall be included in all copies or substantial portions of the
+  Software", and says they "need not be included with content created by the Software".
+- Jacob et al., "Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only
+  Inference", https://arxiv.org/abs/1712.05877 (15 Dec 2017): abstract page.
+- Kim et al., "I-BERT: Integer-only BERT Quantization", https://arxiv.org/abs/2101.01321 (v3, 8 Jun 2021):
+  abstract page, and the text through https://ar5iv.labs.arxiv.org/html/2101.01321 for sections 3.6 and
+  C.2.
+- Lin et al., "FQ-ViT: Post-Training Quantization for Fully Quantized Vision Transformer",
+  https://arxiv.org/abs/2111.13824 (v4, 17 Feb 2023): abstract page.
+- Hu et al., "I-LLM: Efficient Integer-Only Inference for Fully-Quantized Low-Bit Large Language Models",
+  https://arxiv.org/abs/2405.17849 (v2, 5 Jun 2024): abstract page and https://arxiv.org/html/2405.17849v2 .
+- Sun et al., "zkLLM: Zero Knowledge Proofs for Large Language Models", https://arxiv.org/abs/2404.16109
+  (24 Apr 2024): abstract page.
+- Qu et al., "zkGPT: An Efficient Non-interactive Zero-knowledge Proof Framework for LLM Inference",
+  https://eprint.iacr.org/2025/1184 (received 24 Jun 2025): the ePrint page.
+- inference-proofs benchmark, https://inferenceproofs.ai/checks : the definition of its fidelity figure.
+- SP1 release `v6.10.0` at `d83ed91`, `crates/build/src/command/local.rs` and `utils.rs`, and
+  `crates/build/src/lib.rs`: how SP1 builds a guest program (toolchain, target, compiler flags), for the
+  check that `crates/model` compiles for the guest target.
+- Python packages, from PyPI through `uv`, versions in `convert/uv.lock`: NumPy, PyTorch, transformers,
+  safetensors, tokenizers. Rust crate `sha2` 0.10.9, in `Cargo.lock`.
 - The patched `sha2` crate, tag `patch-sha2-0.10.9-sp1-6.10.0` of
   https://github.com/sp1-patches/RustCrypto-hashes (a build dependency of the spike's guest; fetched by
   Cargo, not copied here).

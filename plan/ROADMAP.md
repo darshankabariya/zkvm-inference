@@ -29,7 +29,12 @@ Phases 2 and 3 are independent. M0 to M4 cost no money. M5 and M6 need a stated 
 
 ### Next
 
-- [ ] M1 to M4: integer model with a fidelity report, plain guest, checked guest, tamper tests.
+- [x] M1: integer model with a fidelity report (`BUILD-PLAN.md`). Passed on 22 Nov 2026
+      (`../research/runs/M1-exit-test.md`).
+- [ ] Decide what fidelity is acceptable, and on which measure and text (Q22). M1 measured top-token
+      agreement on 20 short prompts; whether that is the measure to hold the model to is a question of
+      direction, for the research session.
+- [ ] M2 to M4: plain guest, checked guest, tamper tests.
 - [ ] Replace the guessed instruction counts in `model/designs.py` with measured ones; regrade the design 2
       figures in `docs/02-designs.md` from "rough estimate" to "derived".
 - [ ] List what the inference-proofs benchmark requires of a system (`DIRECTIONS.md`, F).

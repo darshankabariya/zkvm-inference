@@ -401,7 +401,8 @@ model, not what the forward pass computes for the file it wrote (`SPEC-0001`, se
   `GELU[i]` is the integer nearest to `2^16 * gelu((i - 8192) / 2^10)` for the 16,384 inputs
   from -8 up to 8, with `gelu(x) = 0.5 x (1 + tanh(sqrt(2 / pi) (x + 0.044715 x^3)))`, the activation
   named `gelu_new` in GPT-2's configuration. Both are computed with decimal arithmetic at 50 digits
-  (`convert/intgpt2/tables.py`), not floating point, so every machine writes the same tables.
+  (`convert/intgpt2/tables.py`), not floating point, so every machine writes the same tables. Their
+  lengths, some entries and their SHA-256 are in `tests/vectors/tables.txt`.
 - **LayerNorm.** Gains in units of 2^-14, biases in units of 2^-20, `ln_eps` the model's epsilon in units
   of 2^-20 (10 for GPT-2's 10^-5).
 

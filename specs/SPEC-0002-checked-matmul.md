@@ -19,6 +19,11 @@ instead of one per token.
   `Y[t][i] = sum_j X[t][j] * W[i][j]` over the integers.
 - Bounds: with int8 operands, `|Y[t][i]| <= n * 127 * 127`, below 2^31 for every layer width used here. The
   guest reads `Y` as 32-bit words, which bounds the hinted values.
+- The integer GPT-2 built since this draft (`SPEC-0003`, 22 Nov 2026) does not use int8 inputs: its
+  activations have up to 14 bits against int8 weights. Its section 7 lists the seven kinds of product that
+  would be hinted, with the bounds of their operands, and every result is within int32. That list, not the
+  int8 example above, is what this check has to cover for the first build. This draft has not been
+  reworked for it.
 
 ## 3. The check
 

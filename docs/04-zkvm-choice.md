@@ -17,7 +17,7 @@ neither turned up a reason to switch. No proof has been generated yet.
 | Need | Why it matters for design 2 |
 |---|---|
 | 64-bit registers | The check multiplies by random numbers in a 61-bit field. On a 64-bit machine that is a few instructions per product; on a 32-bit machine several times more. |
-| Enough guest memory | GPT-2's weights are 124 MB, and every matmul result arrives as a hint. Larger models need far more. |
+| Enough guest memory | GPT-2's integer weights file is 128.1 MB (128,057,104 bytes, measured at milestone M1), and every matmul result arrives as a hint. Larger models need far more. |
 | A long single execution | Design 2 on GPT-2 is estimated at 1.3 x 10^10 to 2.6 x 10^10 cycles for one reply. |
 | Cost visible without a GPU | The first five milestones measure cycles on a laptop. A published cost model turns cycles into expected proving cost. |
 | A GPU prover | The yardstick is GPU time. |

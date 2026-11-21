@@ -356,3 +356,156 @@ was used. What is affected is the choice of GPU to rent at milestone M5, which i
   (the M0 paragraph, a note under the cost table, risk 5), `plan/DECISIONS.md` (D-007: what it does not
   cover), `plan/BUILD-PLAN.md` (a stop rule for M5), `plan/ROADMAP.md` (a backlog item), `README.md`
   ("What has been run").
+
+## 22 Nov 2026: milestone M1, the integer GPT-2
+
+**The exit test passed and the stop rule did not fire.** `specs/SPEC-0003-integer-gpt2.md` is written
+(Draft). The NumPy and the native Rust forward pass agree bit for bit on the 20 prompts. The fidelity
+report is produced: the integer model has the float model's top token at 1,050 of 1,070 positions,
+98.13 % (counts measured, percentage derived). Transcript with every command:
+`research/runs/M1-exit-test.md`. The work was done on 21 and 22 Nov 2026. No zkVM, proof or GPU was
+involved; these are measurements of this project's own programs on one laptop.
+
+### Method
+
+- Set-up first, and the ignore rules before any download: a Python environment under `convert/.venv`
+  made by `uv` from a tracked lock file, GPT-2 124M from Hugging Face at a pinned revision as
+  `model.safetensors` (never a pickle file) into the ignored `attachments/raw/gpt2/`, each file checked
+  against a SHA-256 written in `scripts/m1-setup.sh`. PyTorch has a package for the system's Python 3.14,
+  so no other interpreter was installed.
+- Decision P-7 was taken as `plan/ARCHITECTURE.md` asked: about half an hour of looking for a published
+  integer scheme that fits, recorded in `research/evidence/integer-schemes.md`, then a scheme defined
+  here (decision D-008).
+- The scheme was built in NumPy first, because fidelity is cheap to learn there. An attempt is a complete
+  scheme measured on the prompt set against the published model run unchanged in PyTorch. The prompt set
+  is 20 prompts written for this repository, 1,070 tokens; the calibration text of the converter is 12
+  other passages, also written here, 761 tokens. Choices between attempts were made on the calibration
+  text, not on the prompts.
+- Tests before the Rust code: test vectors for each primitive, written with plain Python integers, and
+  three small synthetic models with every logit from the NumPy reference. A second Python implementation
+  in plain integers checks the NumPy one, since NumPy would not report an overflow.
+- Rust: `crates/model` (`no_std`, no floating point, every matrix product behind one trait) and
+  `crates/host` (the command `intgpt2`). They were written against the vectors and the synthetic models,
+  then run on the real model.
+- The transcript was recorded twice in fresh clones, at commits `5943b2d` and `f5b51f7`, following only
+  the written commands. The second recording is the one in the file: between the two the exit test
+  learnt to print its derived figures (`model/m1_runs.py`). Counts, digests and percentages were the same
+  in both.
+- Machine: Apple M4 Pro, 14 cores, 24 GB, arm64 macOS (printed at the top of the exit test's output).
+
+### Findings
+
+1. **P-7 is decided: a scheme defined here** (D-008). None of the published schemes that were read could
+   be taken whole: each needs training or fine-tuning, or targets another kind of model, or is not defined
+   exactly enough to be implemented twice with the same integers. The parts of the scheme are known
+   techniques.
+2. **Attempt 1: 855 of 1,070 positions, 79.91 %** (counts measured, percentage derived). This was the
+   scheme as `plan/ARCHITECTURE.md` sketched it, with wider activations: every matrix int8 with one scale
+   per row, the embedding matrix included, which GPT-2 also uses as its output head. Below the 80 % of
+   the stop rule. Its greedy replies of 16 tokens equalled the float model's for 1 of 20 prompts. The run
+   that first gave this figure was not kept; the converter keeps the variant behind `--head plain`, and
+   the transcript measures it again with the same result (section 6).
+3. **Where attempt 1 lost.** A floating-point experiment on the calibration text, with one kind of matrix
+   at a time replaced by its int8 version, compared with the unchanged float64 copy over 761 positions:
+   with one kind of block matrix as int8, 749 to 754 positions kept their top token; with only the
+   embedding matrix, 630; with the embedding matrix after removing its mean row and scaling every column
+   to largest entry 1, 753 (measured; transcript, section 7; `convert/intgpt2/ablate.py`). The mean row
+   adds the same amount to every logit of a position, so the head can leave it out; the column factors
+   move into the last LayerNorm, and the embedding undoes both with one multiplier per column and the mean
+   row added to the position table. Scaling the columns of the other matrices the same way was tried on
+   the calibration text and did not help; those runs were not kept and no figure from them is quoted.
+4. **Attempt 2: 1,050 of 1,070 positions, 98.13 %** (counts measured, percentage derived): the scheme of
+   SPEC-0003, which is attempt 1 with the embedding matrix stored as in finding 3. That is 195 more
+   agreeing positions, 18.22 percentage points (derived, `model/m1_runs.py`). Per prompt 93.62 % to
+   100 %. Greedy replies of 16 tokens: identical for 15 of 20 prompts, 287 of 320 reply positions with
+   the same token, 286 of 320 matched leading tokens (measured). The stop rule needs two attempts below
+   80 %, so it did not fire. No third scheme was measured on the prompt set.
+5. **The two implementations give the same integers.** For the 20 prompts, NumPy and Rust print the same
+   SHA-256 of all logits of every prompt, 53,774,990 logits, and of the residual stream after the
+   embedding and after every half block, 500 digests; the same for the greedy replies and for one
+   sequence of 1,024 tokens, 51,463,168 logits (measured). On the synthetic models every logit is compared
+   as a number, and the Rust tests also run in a build with overflow checks.
+6. **The forward pass is defined for every valid weights file.** The specification bounds every
+   intermediate value below 2^63 from the clamps and the types alone. One synthetic model fills every
+   array with random values over its valid range; NumPy, Rust with overflow checks and plain Python
+   integers agree on it.
+7. **The hinted products are the ones `model/designs.py` assumed.** Seven kinds; 195,674,624 results for
+   a request of 512 + 512 tokens, which is the script's count; every result within int32 (derived,
+   `model/m1_products.py`). What differs from what `specs/SPEC-0002-checked-matmul.md` had in mind is the
+   width of the operands: activations of up to 14 bits, not int8. `model/designs.py` was not changed and
+   prints what it printed before.
+8. **The weights file is 128,057,104 bytes** (measured), 3.0 % more than the 124.3 MB the estimates took
+   for the weights (derived). The M0 projection for hashing the weights in the guest moves from
+   4.23 x 10^8 to 4.36 x 10^8 cycles (projected, `model/m1_products.py`). `plan/ARCHITECTURE.md`,
+   `docs/04-zkvm-choice.md` and `docs/FAQ.md` said 124 MB and now give the measured size.
+9. **No calibrated format was exceeded on the prompt set.** Over all passes of the fidelity report no
+   query, key, value, residual value or GELU input hit a clamp; 11 activations did, by one unit, where
+   rounding lifts the largest entry of a row above the bound (measured).
+10. **Speed.** The Rust command took 1.74 s for the 20 prompts and 1.65 s for the 1,024-token sequence,
+    with logits at every position, on 14 threads (measured by the program, one run each). The exit test
+    took 119.25 s and the whole test suite 158.20 s once built (measured, one run each; transcript,
+    sections 6 and 8).
+11. **`crates/model` compiles for SP1's guest target** (`riscv64im-succinct-zkvm-elf`), with the compiler
+    of the `succinct` toolchain that SP1 6.10.0 installs and two of the flags SP1's own build passes,
+    `-C passes=lower-atomic` and `-C panic=abort` (read in `crates/build/src/command/utils.rs` at commit
+    `d83ed91`). SP1's build passes more: a link argument, a configuration flag for `getrandom` and two
+    scheduling flags for LLVM; they were left out because a library is compiled here and nothing is
+    linked. The crate was not run in a guest.
+
+### What was installed
+
+Measured in the recorded run (transcript, sections 1 and 8), sizes as `du` prints them:
+
+- `convert/.venv`, inside the checkout: NumPy alone 24M; with PyTorch, transformers, safetensors and what
+  they pull in, 780M after the set-up and 815M after the tests had run. `uv` also keeps downloaded
+  packages in its own cache outside the checkout; that was not measured.
+- `attachments/raw/gpt2/`, ignored: six files, 531M, of which `model.safetensors` is 548,105,171 bytes.
+- `out/`, ignored: the integer weights file, and after the exit test 244M in all.
+- Nothing with `sudo`, nothing that costs money, no run near the two-hour limit.
+
+### What changed in the repository
+
+- New: `specs/SPEC-0003-integer-gpt2.md`; `convert/` (converter, NumPy reference, float reference,
+  fidelity report, test generators, tests); `crates/model`, `crates/host` and the workspace files
+  `Cargo.toml` and `Cargo.lock`; `tests/` (prompt set, vectors, synthetic models, recorded digests);
+  `scripts/m1-setup.sh`, `scripts/m1-exit-test.sh`; `model/m1_products.py`, `model/m1_runs.py`;
+  `research/runs/M1-exit-test.md`; `research/evidence/integer-schemes.md`.
+- Changed: `scripts/test-all.sh` (steps 5 to 7 and 9), `scripts/env.sh`, `.gitignore`;
+  `plan/DECISIONS.md` (D-008; P-7 leaves the pending list), `plan/BUILD-PLAN.md` (status),
+  `plan/ARCHITECTURE.md` (what exists, the integer scheme, the size of the weights file, risk 1),
+  `plan/ROADMAP.md`, `plan/BUILD-SESSION-PROMPT.md`, `plan/PUBLIC-RELEASE-CHECKLIST.md`;
+  `docs/05-open-questions.md` (Q22 and "What milestone M1 measured"), `docs/02-designs.md` ("Why
+  integers", the GPT-2 section, one row of the assumptions), `docs/03-prior-art.md` (a section on
+  integer-only inference), `docs/04-zkvm-choice.md` and `docs/FAQ.md` (the size of the weights; a
+  question on fidelity), `docs/README.md`, `docs/06-sources.md`; `specs/SPEC-0001-claim.md` (two pointers
+  to the fidelity measure), `specs/SPEC-0002-checked-matmul.md` (a note that the built scheme's operands
+  are wider than its int8 example; still Draft); `README.md`, `CLAUDE.md`, `attachments/README.md`,
+  `research/evidence/README.md`.
+- `README.md` had a table of run times of `scripts/test-all.sh` from milestone M0. The script now does
+  more, so the table gives the times of the M1 recording; M0's own figures stay in its transcript.
+
+### Not done, and limits
+
+- One machine, arm64 macOS. The converter uses floating point and may write a weights file that differs
+  in a few integers on another machine; this was not tried. The integer forward pass has no such step.
+- The fidelity figure is from 20 short English prompts written here. It is not the fidelity figure of the
+  inference-proofs benchmark and must not be compared with figures from it. No confidence interval, no
+  longer text, no measure of the distance between the two probability distributions.
+- The specification has not been read by a second person, and there is no third implementation yet.
+- The search for a published scheme was short, and no paper was read in full.
+- Nothing was measured about the cost of the scheme in a guest: no cycle count, no instruction count.
+- Wall times are single runs.
+
+### Questions of direction, for the research session
+
+- What level of fidelity is acceptable, and on which measure and text (Q22). The 80 % is a working
+  threshold of the build plan.
+- Whether the weights file should stay one file bound by one SHA-256, now that its size and layout are
+  known (P-8). It holds 4,525,008 bytes of int32 arrays besides the int8 matrices, and the embedding
+  reads only the rows of the tokens that occur.
+- Whether the fixed formats of queries, keys and values from a short calibration text are acceptable for
+  a statement about arbitrary prompts, since a text outside their range is clamped without notice.
+
+### Next
+
+Milestone M2, the plain guest, after a go-ahead (`plan/BUILD-PLAN.md`).
