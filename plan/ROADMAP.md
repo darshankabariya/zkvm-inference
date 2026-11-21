@@ -21,8 +21,9 @@ Phases 2 and 3 are independent. M0 to M4 cost no money. M5 and M6 need a stated 
 
 - [x] M0: toolchain spike and the licence of the first zkVM's GPU prover (`BUILD-PLAN.md`). Passed on
       21 Nov 2026 (`../research/runs/M0-exit-test.md`).
-- [ ] Decide how hints and weights are bound, now that SHA-256 in SP1 is known to cost 3.7 times more in
-      prover gas than in cycles (P-8, Q3). A question of direction: for the research session.
+- [ ] Decide how hints and weights are bound, now that hashing with SHA-256 in SP1 is known to cost 3.72
+      units of prover gas per cycle, against 1.07 for a plain summing loop (derived at M0; P-8, Q3). A
+      question of direction: for the research session.
 - [ ] Decide the repository name and licence (P-1, P-2).
 - [ ] Write out the soundness argument for the in-guest challenge (Q8, Q9) and have it read by someone else.
 

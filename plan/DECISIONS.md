@@ -53,10 +53,11 @@ with nothing that argues for a switch. The evidence:
 - It installs without `sudo` and its executor runs on the development machine, an arm64 Mac.
 - A guest read 100 MB of input in 96 cycles, summed it and hashed it; the sum and the SHA-256 digest
   equalled the native values. A hint was passed, checked and, when wrong, rejected.
-- The executor runs 5.9 x 10^7 to 9.6 x 10^7 cycles per second with gas estimation, so the cycle counts
+- The executor runs 6.1 x 10^7 to 1.0 x 10^8 cycles per second with gas estimation, so the cycle counts
   that milestones M2 to M4 need take minutes, not hours.
 
-All measured on 21 Nov 2026 in SP1's local executor; nothing was proved (`research/runs/M0-exit-test.md`).
+All measured on 21 Nov 2026 in SP1's local executor, except the 96 cycles, which is derived as the
+difference between two measured runs; nothing was proved (`research/runs/M0-exit-test.md`).
 Not covered by this decision: that SP1's GPU prover handles this workload. That is milestone M5.
 Reopen if: proving at M5 fails for a reason specific to SP1, or the plan moves to design 3
 (`docs/04-zkvm-choice.md`, "What would change the choice"). ZisK remains the alternative.
@@ -69,4 +70,4 @@ Reopen if: proving at M5 fails for a reason specific to SP1, or the plan moves t
 | P-2 | Licence | Apache-2.0, MIT, or dual | before going public |
 | P-6 | Is hiding the weights in scope? | no (first version), later, or required | before any security statement |
 | P-7 | Integer scheme | reuse a published one or define one | milestone M1 |
-| P-8 | How the hints and weights are bound | SHA-256 as drafted, another hash SP1 accelerates, or hashing 32-bit words without byte swapping; raised by M0, where SHA-256 cost 3.4 cycles but 12.7 PGU per byte (`docs/05-open-questions.md`, Q3) | milestone M3 |
+| P-8 | How the hints and weights are bound | SHA-256 as drafted, another hash SP1 accelerates, or hashing 32-bit words without byte swapping; raised by M0, where SHA-256 cost 3.4 cycles but 12.7 PGU per byte (derived from a measured run; `docs/05-open-questions.md`, Q3) | milestone M3 |

@@ -81,12 +81,13 @@ What this says about the assumption of 15 instructions:
   2.60 x 10^10 to 2.79 x 10^10 at 40 (projected; `model/designs.py` is unchanged).
 - The loops are plain Rust, compiled at `opt-level = 3`, and nothing was tuned. The compiler did not unroll
   the int8 and int32 loops: 3 of the 11 cycles, and 4 of the 19, are the loop's own `addi` and `bne`. The
-  field x field loop, which it did unroll, shows that most of that overhead can go. So 15 for the pair
-  looks reachable with a tuned loop (a projection, not a measurement), while reducing at every step costs
-  24 per product, which is 48 for the pair.
+  field x field loop, which it did unroll, spends 0.09 of its 8.59 cycles on them, so most of that
+  overhead can go. So 15 for the pair looks reachable with a tuned loop (a projection, not a measurement),
+  while reducing at every step costs 24 per product, 2 x 24.00 = 48.00 for the pair. (The counts of `addi`
+  and `bne` and the 48 are derived from the run's per-opcode lines and printed by `model/m0_sp1.py`.)
 - Cycles are not cost. In SP1 the multiplier row is the widest in the loop, and a product whose operands are
   read for the first time also pays 10.17 PGU per 8-byte word (derived). The lazy int8 loop is 21.08 PGU per
-  product as measured here and 9.64 PGU without those first-touch rows.
+  product as measured here and 9.64 PGU without those first-touch rows (derived).
 
 Still open under Q2: the 32-bit side was not measured, and the figure for the real check, with its real
 operand layout, is for milestone M3.
@@ -95,7 +96,7 @@ operand layout, is for milestone M3.
 
 | Step, 100,000,000 bytes | Cycles | Reported PGU | Grade |
 |---|---|---|---|
-| read into guest memory | 96 | 76 | measured |
+| read into guest memory | 96 | 76 | derived: the read-only run minus the start-up run, both measured |
 | read and sum the bytes | 4.000 per byte | 4.292 per byte | derived from the measured run |
 | read and SHA-256, through SP1's precompiles | 3.406 per byte (218.0 per 64-byte block) | 12.685 per byte (811.9 per block) | derived from the measured run |
 | initialise and finalise rows of the input words | 0 | not reported; 1.387 per byte by SP1's formula (11.10 per 8-byte word) | derived from SP1's column counts |
@@ -106,20 +107,24 @@ Three things follow.
    in memory rows: 542 trace cells per 8-byte word that SP1's gas report does not count, and 502 more per
    word, which it does count, when the guest first touches the word in a shard.
 2. **In cycles the earlier guess was low by the factor already suspected.** Hashing the 0.78 GB of GPT-2
-   hints at the measured rate is 2.67 x 10^9 cycles (projected), against the 10^9 assumed and close to the
-   "second guess" of 2.9 x 10^9. For the Llama request it is 2.92 x 10^10 against 1.5 x 10^10.
+   hints at the derived rate of 3.406 cycles per byte is 2.67 x 10^9 cycles (projected), against the 10^9
+   assumed and close to the "second guess" of 2.9 x 10^9. For the Llama request it is 2.92 x 10^10 against
+   1.5 x 10^10. With 2.67 x 10^9 in place of 10^9, the GPT-2 design 2 estimate would rise by 13 %, from
+   1.28 x 10^10 to 1.44 x 10^10 cycles, at 10 instructions per other value, and by 6 %, from
+   2.60 x 10^10 to 2.77 x 10^10, at 40 (projected; `model/designs.py` is unchanged).
 3. **In prover gas it is far larger.** A SHA-256 block is 218 cycles but 812 PGU, because the precompile's
    rows are wide. Hashing the GPT-2 hints is 9.9 x 10^9 PGU and hashing the 124 MB of weights is
    1.6 x 10^9 PGU, plus 1.1 x 10^9 and 1.7 x 10^8 PGU-equivalent of unreported initialise and finalise rows
-   (all projected from the measured per-byte rates). The whole design 2 estimate for GPT-2 is 1.3 x 10^10 to
-   2.6 x 10^10 cycles. If every other cycle costs 1 PGU, which is an assumption (the loops measured here
-   cost 0.9 to 1.1), binding the hints by SHA-256 would be 29 to 45 % of the total in gas terms, against
-   the 4 to 8 % that the cycle estimate gives it (projected).
+   (all projected from the per-byte rates derived from the run). The whole design 2 estimate for GPT-2 is
+   1.3 x 10^10 to 2.6 x 10^10 cycles. If every other cycle costs 1 PGU, which is an assumption (the loops
+   of this run cost 0.87 to 1.07 PGU per cycle, derived, the field loops counted without their first-touch
+   memory rows), binding the hints by SHA-256 would be 29 to 45 % of the total in gas terms, against the
+   4 to 8 % that the cycle estimate gives it (projected).
 
 Still open under Q3: whether a cheaper hash exists for this job in SP1 (only SHA-256 was measured), whether
-the hints can be hashed as 32-bit words without the byte swapping that makes up most of the 218 cycles, and
-the measured cost in the real guest, which is for milestone M3. Whether prover gas predicts GPU time on this
-workload is Q4.
+the hints can be hashed as 32-bit words without the byte swapping that, going by the opcode counts of the
+hash run, makes up most of the 218 cycles (the assembly was not read), and the measured cost in the real
+guest, which is for milestone M3. Whether prover gas predicts GPU time on this workload is Q4.
 
 ## Design questions
 

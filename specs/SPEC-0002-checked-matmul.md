@@ -101,7 +101,8 @@ remaining cost (`docs/02-designs.md`).
 - Independent challenges or powers of one challenge.
 - How each zkVM passes hints, and what reading a hint costs. For SP1 6.10.0 this was looked at in a spike:
   hints arrive on the input stream, reading costs no cycles, and hashing them with SHA-256 costs 3.41 cycles
-  but 12.7 units of prover gas per byte (`docs/05-open-questions.md`, Q3). The other zkVMs are open.
+  but 12.7 units of prover gas per byte (derived from a measured run; `docs/05-open-questions.md`, Q3). The
+  other zkVMs are open.
 - The digest discipline when a model is split across several proofs.
 - Whether weights are hashed in the guest or bound through the program image.
 - A reviewed soundness statement.

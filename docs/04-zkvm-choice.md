@@ -62,9 +62,9 @@ SP1's local executor. Nothing was proved and no GPU was used. Commands and outpu
 | Does the licence allow research use and publishing measurements? | Yes. SP1 and its GPU prover, including the prebuilt `sp1-gpu-server` binary, are "MIT OR Apache-2.0". No clause concerns benchmarks. This is a reading of the texts, not legal advice | read from the licence files at `d83ed91` |
 | Does it install and run on arm64 macOS? | Yes: 1.3 GB under `~/.sp1`, no `sudo`. The executor on this platform is SP1's portable one; its faster native executor is for x86-64 Linux only | measured |
 | Does a trivial guest execute with a cycle count? | Yes: 1,112 cycles for a guest that starts and stops | measured |
-| Can a guest read 100 MB? | Yes, in 96 cycles: one buffer is two syscalls at any size. Summing it costs 4.00 cycles per byte; SHA-256 through the precompiles costs 3.41 cycles per byte. An 800 MB buffer was also read | measured |
+| Can a guest read 100 MB? | Yes, in 96 cycles: one buffer is two syscalls at any size. Summing it costs 4.00 cycles per byte; SHA-256 through the precompiles costs 3.41 cycles per byte. An 800 MB buffer was also read | the runs are measured; the 96 cycles and the two per-byte rates are derived from their cycle counts (`model/m0_sp1.py`) |
 | Do hints work? | Yes, through the input stream. A guest that checks a hinted quotient accepts the honest hint and exits with code 1 on a wrong one | measured |
-| How fast is the executor? | 5.9 x 10^7 to 9.6 x 10^7 cycles per second with gas estimation, which is the mode that reports cycle counts; 8.5 x 10^7 to 2.3 x 10^8 without | measured, one run each; repeated runs differed by up to about 10 % |
+| How fast is the executor? | 6.1 x 10^7 to 1.0 x 10^8 cycles per second with gas estimation, which is the mode that reports cycle counts; 8.8 x 10^7 to 2.4 x 10^8 without | with gas estimation: measured. Without: derived, the cycle count of the run with it over the wall time of the run without. One run each; over the six recorded runs of a case the slowest was at most 3.8 % above the fastest |
 
 Two things M0 found that the estimates did not have:
 
@@ -73,8 +73,8 @@ Two things M0 found that the estimates did not have:
   or 1.4 x 10^8 PGU by SP1's own gas formula (derived, `model/m0_sp1.py`). The guest that only reads 100 MB
   reports 3,267 PGU. Any cost taken from SP1's gas for a program with large inputs has to add these rows.
 - **Hashing is cheap in cycles and dear in gas.** One 64-byte SHA-256 block is 218 cycles but 812 PGU
-  (derived from the measured runs). Cycle counts alone understate the cost of hashing weights and hints by
-  about 3.7 times (`05-open-questions.md`, Q3).
+  (derived from the measured runs). Cycle counts alone understate the cost of hashing weights and hints:
+  the hash run costs 3.72 PGU per cycle, the sum loop 1.07 (derived; `05-open-questions.md`, Q3).
 
 ## What would change the choice
 
@@ -92,9 +92,10 @@ settled for SP1.
 - Host memory and GPU memory needed to prove shards of this size on SP1. SP1's documentation asks for
   x86-64 Linux, the CUDA 12 runtime and at least 24 GB of GPU memory; none of it was run.
 - How the executor's memory use behaves on long runs. With gas estimation on, the peak memory footprint was
-  8.3 to 9.5 GB for the 100 MB hash-and-sum run and 8.5 GB for a 400 MB sum, on a 24 GB machine (measured).
-  Runs with fewer gas workers suggest it levels off, but no long run was made, and the 0.78 GB of hints of
-  a full GPT-2 request has not been tried with gas estimation on.
+  8.10 to 8.21 GB over six runs of the 100 MB hash-and-sum case and 8.45 GB for a 400 MB sum, on a 24 GB
+  machine (measured; `../research/runs/M0-exit-test.md`, sections 7 and 8). Runs with one gas worker
+  suggest it levels off, but no long run was made. A buffer of 800 MB, a little more than the 0.78 GB of
+  hints of a full GPT-2 request, was read with gas estimation on but not summed or hashed.
 - How much the 32-bit penalty for the check really is. It was reasoned, not measured. M0 measured the
   64-bit side only (Q2).
 - The licences of the other five GPU provers (Q18). Only SP1's was read.

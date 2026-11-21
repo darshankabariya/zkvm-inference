@@ -104,7 +104,8 @@ project's spike programs in SP1's local executor, not a benchmark of SP1.
   remainders.
 - Every value a guest commits is compared with a native computation: input length, byte sum, SHA-256 digest
   (the host uses the unpatched `sha2` crate), the verdict on a hint, each field result.
-- Machine: Apple M4 Pro, 24 GB, arm64 macOS. On this platform SP1 uses its portable executor.
+- Machine: Apple M4 Pro, 14 cores, 24 GB, arm64 macOS (printed at the top of the exit test's output). On
+  this platform SP1 uses its portable executor.
 - Derived and projected figures are printed by `python3 -I model/m0_sp1.py`, which reads its measured
   inputs from the transcript.
 
@@ -121,14 +122,15 @@ project's spike programs in SP1's local executor, not a benchmark of SP1.
    Building SP1's crates also needs `protoc`; `scripts/install-protoc.sh` puts version 29.4 (8 MB) in the
    checkout. Docker was not needed.
 3. **Trivial guest.** A guest that starts and stops: 1,112 cycles, 3,191 units of prover gas (measured).
-4. **Reading 100 MB.** 96 cycles, at any size: a buffer arrives through two syscalls and no instruction
-   copies it. An 800 MB buffer was read the same way (measured).
+4. **Reading 100 MB.** 96 cycles, at any size (derived: the read-only run, 1,208 cycles, minus the
+   start-up run, 1,112; both measured): a buffer arrives through two syscalls and no instruction copies
+   it. An 800 MB buffer was read in the same 1,208 cycles (measured).
 5. **Summing and hashing 100 MB.** Sum: 400,001,273 cycles, 4.000 per byte. SHA-256 through SP1's
    precompiles: 340,627,428 cycles, 3.406 per byte, 218.0 per 64-byte block. Both together: 740,627,505
-   cycles and 1,691,151,270 PGU in 7.7 s (measured; per-byte figures derived). The sum and the digest
-   equalled the native values.
+   cycles and 1,691,151,270 PGU in 7.27 s (measured; the per-byte and per-block figures derived). The sum
+   and the digest equalled the native values.
 6. **Cycles understate hashing in SP1.** The hash run costs 12.685 PGU per byte, 3.72 PGU per cycle, against
-   1.07 for the sum loop (derived). A SHA-256 block is 811.9 PGU.
+   1.07 for the sum loop. A SHA-256 block is 811.9 PGU (all derived).
 7. **SP1's gas report leaves out memory initialise and finalise rows**, as the reading of 20 Nov suspected.
    The function that would count them has no caller at `d83ed91`, and a guest that only reads 100 MB reports
    3,267 PGU. The rows are 542 trace cells per 8-byte word: 6.775 x 10^9 cells for 100 MB, 16.8 full
@@ -147,23 +149,26 @@ project's spike programs in SP1's local executor, not a benchmark of SP1.
    check; it was left unchanged, because this is a spike on toy loops and M3 measures the real one. If 19
    held, the GPT-2 design 2 estimate would be 1.47 x 10^10 to 2.79 x 10^10 cycles instead of 1.28 x 10^10
    to 2.60 x 10^10 (projected).
-10. **What the run says for Q3.** Reading hints costs no cycles; hashing them does. At the measured rate
-    the 0.78 GB of GPT-2 hints is 2.67 x 10^9 cycles, against the 10^9 assumed, and 9.9 x 10^9 PGU, plus
-    1.1 x 10^9 PGU-equivalent of unreported memory rows (projected). If every other cycle of design 2 cost
+10. **What the run says for Q3.** Reading hints costs no cycles; hashing them does. At the derived rate of
+    3.406 cycles per byte the 0.78 GB of GPT-2 hints is 2.67 x 10^9 cycles, against the 10^9 assumed, and
+    9.9 x 10^9 PGU, plus 1.1 x 10^9 PGU-equivalent of unreported memory rows (projected). In cycles that
+    would raise the GPT-2 design 2 estimate by 6 to 13 % (projected). If every other cycle of design 2 cost
     1 PGU, which is an assumption, binding the hints with SHA-256 would be 29 to 45 % of the total in gas
     terms, against 4 to 8 % in the cycle estimate. Whether gas predicts GPU time for this workload is Q4.
-11. **Executor throughput**, for planning runs against the two-hour limit (measured, one run each): with gas
-    estimation on, which is the only mode that reports cycle counts, 7.4 x 10^7 cycles per second on the sum
-    loop, 5.9 x 10^7 on the hash and 9.6 x 10^7 on both together; with it off, 2.3 x 10^8, 8.5 x 10^7 and
-    1.3 x 10^8. Repeated runs differed by up to about 10 %. At 5.9 x 10^7 a two-hour run is 4.2 x 10^11
-    cycles. The design 2 estimate for a full request
-    is 4 to 7 minutes; the design 1 estimate, 5.67 x 10^11 cycles, is 161 minutes and must not be run in
-    full (projected).
-12. **Executor memory.** Peak footprint with gas estimation on: 0.5 GB to read 100 MB, 2.0 GB to sum it,
-    5.3 GB to hash it, 8.3 GB for both in the recorded run and up to 9.5 GB in others; 8.5 GB to sum 400 MB;
-    4.8 GB to read 800 MB. With gas estimation off, 0.65 GB resident for 100 MB in every mode (measured).
-    The growth is the trace buffered for the gas estimator; with a single gas worker the peak was 6.9 GB in
-    three runs, which suggests a ceiling on long runs, but no long run was made.
+11. **Executor throughput**, for planning runs against the two-hour limit (one run each). With gas
+    estimation on, which is the only mode that reports cycle counts: 7.4 x 10^7 cycles per second on the sum
+    loop, 6.1 x 10^7 on the hash and 1.0 x 10^8 on both together (measured). With it off: 2.4 x 10^8,
+    8.8 x 10^7 and 1.3 x 10^8 (derived: the cycle count of the run with gas estimation over the wall time
+    of the run without). Over the six recorded runs of a case the slowest was at most 3.8 % above the
+    fastest (derived). At 6.1 x 10^7 a two-hour run is 4.4 x 10^11 cycles (derived). The design 2 estimate
+    for a full request is 3 to 7 minutes; the design 1 estimate, 5.67 x 10^11 cycles, is 155 minutes and
+    must not be run in full (projected).
+12. **Executor memory.** Peak footprint with gas estimation on: 0.54 GB to read 100 MB, 2.04 GB to sum it,
+    5.38 GB to hash it, 8.19 GB for both in the run of the exit test and 8.10 to 8.21 GB over the six
+    recorded runs of that case; 8.45 GB to sum 400 MB; 4.85 GB to read 800 MB. With gas estimation off,
+    0.65 to 0.66 GB resident for 100 MB in every mode (measured). The growth is the trace buffered for the
+    gas estimator; with a single gas worker the peak was 6.89 to 6.90 GB in three runs (measured), which
+    suggests a ceiling on long runs, but no long run was made.
 
 ### Differences between SP1's documentation and its source at 6.10.0
 
@@ -192,7 +197,8 @@ project's spike programs in SP1's local executor, not a benchmark of SP1.
 ### Not done, and limits
 
 - No proof was generated. SP1's prover needs an NVIDIA GPU on x86-64 Linux; that is milestone M5.
-- Each timing and memory figure is one run on one laptop.
+- Timing and memory figures are from one laptop. Each is one run, except for the 100 MB cases, which
+  have six recorded runs each.
 - The field loops are plain Rust; nothing was tuned, and the 32-bit side of Q2 was not measured.
 - Only SHA-256 was measured as a hash.
 - The crates published on crates.io at 6.10.0 were not diffed against the tag that was read.
@@ -202,3 +208,55 @@ project's spike programs in SP1's local executor, not a benchmark of SP1.
 ### Next
 
 Milestone M1, the integer GPT-2, after a go-ahead (`plan/BUILD-PLAN.md`).
+
+## 21 Nov 2026: the M0 record corrected after an audit
+
+An audit of the M0 branch found figures with no recorded source, and derived figures graded as measured.
+The result of the exit test did not change. What was done, and what changed:
+
+- **Recorded again.** `research/runs/M0-exit-test.md` was recorded again in a fresh clone: the test suite
+  three times (first run, once built, `--quick`), the exit test, and a new script,
+  `scripts/m0-extra-runs.sh`, which runs each 100 MB case five more times, runs the largest case with one
+  gas worker and tries larger inputs. Every cycle count and PGU figure is the same as in the first
+  recording. Wall times and memory are those of the new runs, so the figures that rest on them moved:
+
+  | Figure | First recording | Now |
+  |---|---|---|
+  | executor speed with gas estimation, cycles per second | 5.9 x 10^7 to 9.6 x 10^7 | 6.1 x 10^7 to 1.0 x 10^8 |
+  | executor speed without it (derived), cycles per second | 8.5 x 10^7 to 2.3 x 10^8 | 8.8 x 10^7 to 2.4 x 10^8 |
+  | cycles in a two-hour run at the slowest rate (derived) | 4.2 x 10^11 | 4.4 x 10^11 |
+  | design 2, full GPT-2 request, in the executor (projected) | 4 to 7 minutes | 3 to 7 minutes |
+  | design 1, full GPT-2 request, in the executor (projected) | 161 minutes | 155 minutes |
+- **Three figures withdrawn.** The first text gave a peak footprint of up to 9.5 GB, a wall time of up to
+  8.7 s for the largest case, and about 10 % between repeated runs. They came from runs whose output was
+  not kept. The recorded runs give 8.10 to 8.21 GB and 7.27 to 7.40 s over six runs of that case, and at
+  most 3.8 % between the slowest and the fastest run of any case. The higher figures were not seen again;
+  what was kept does not say whether they were right.
+- **Grades corrected.** The 96 cycles and 76 PGU of reading (a difference between two runs), the per-byte
+  and per-block rates, and the executor rate with gas estimation off are derived, and are now graded so
+  wherever they are quoted. The rule is written at the top of the transcript and of `model/m0_sp1.py`:
+  measured is what a command printed about its own run; derived is what `model/m0_sp1.py` computes from
+  that.
+- **Arithmetic moved into the script.** `model/m0_sp1.py` now prints: the effect of the derived
+  hint-hashing rate on the GPT-2 design 2 estimate (+13 % at 10 instructions per other value, +6 % at 40);
+  the PGU per cycle of the loops of the run (0.87 to 1.07, which the text had rounded to "0.9 to 1.1");
+  2 x 24.00 = 48.00 cycles for a pair of products reduced at every step; the loop's own `addi` and `bne`;
+  the share of first-touch memory rows in the PGU of each field loop (34 to 72 %, which the text had
+  called "about half"); and the wall time and peak memory of every recorded run, with the range over
+  repeated runs. One figure was wrong and is corrected: `plan/ARCHITECTURE.md` said the rate from M0 would
+  add "about 15 %" to the design 2 figures. That percentage belonged to the earlier guess of 2.9 x 10^9
+  cycles; for 2.67 x 10^9 it is 6 to 13 %.
+- **Sizes, times and the machine now have commands.** The exit test prints the processor, the number of
+  cores and the memory; both test scripts print their own wall time; the transcript records the installed
+  sizes in bytes and the download sizes, the first run in a fresh clone (89 s, of which Cargo reports
+  49.91 s for compiling the spike with the SP1 SDK, crates already downloaded), the build output (1.6 GB
+  as `du` prints it), a run once built (37 s) and a `--quick` run (2 s), and the largest process of each
+  (7.49 GB, 8.33 GB and 0.82 GB resident). The first text said the first build takes "a few minutes" and
+  that `--quick` needs "under 1 GB"; neither had a recorded run behind it.
+- Changed: `model/m0_sp1.py`, `scripts/m0-exit-test.sh`, `scripts/test-all.sh`, new
+  `scripts/m0-extra-runs.sh`, `research/runs/M0-exit-test.md`, the M0 entry above (the machine, findings 4
+  to 6 and 10 to 12, the limits), `README.md`, `docs/02-designs.md`, `docs/04-zkvm-choice.md`, `docs/05-open-questions.md`,
+  `docs/README.md`, `plan/ARCHITECTURE.md`, `plan/DECISIONS.md`, `plan/PUBLIC-RELEASE-CHECKLIST.md`,
+  `plan/ROADMAP.md`, `research/evidence/sp1-findings.md` (H2, H3), `specs/SPEC-0002-checked-matmul.md`
+  (a grade added beside one figure; still Draft), `spike/m0/README.md`. `model/designs.py` and
+  `model/model.py` are unchanged, and so is every estimate they print.

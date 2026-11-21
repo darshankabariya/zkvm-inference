@@ -18,7 +18,8 @@ Tick every box in one pull request. The switch from private to public is the own
 - [ ] `python3 -I model/model.py` and `python3 -I model/designs.py` run, and every figure in `README.md` and
       `docs/` matches their output.
 - [ ] `scripts/test-all.sh` passes, and `python3 -I model/m0_sp1.py` reproduces the derived block at the end
-      of section 4 of `research/runs/M0-exit-test.md`.
+      of section 4 of `research/runs/M0-exit-test.md` down to the heading `== wall time and peak memory`,
+      and section 8 of that file from that heading on.
 - [ ] The transcripts in `research/runs/` and the lockfiles under `spike/` contain no home paths, user
       names or host names.
 - [ ] Every number has a grade and a source. Rough estimates are called rough estimates.

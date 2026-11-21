@@ -54,11 +54,11 @@ These are measurements of this project's spike programs, not a benchmark of SP1.
 |---|---|---|
 | May SP1 and its GPU prover be used for research, and measurements published? | Yes: "MIT OR Apache-2.0", no clause on benchmarks (a reading of the texts, not legal advice) | read from the licence files |
 | Does a trivial guest run? | 1,112 cycles | measured |
-| Reading 100 MB of input in the guest | 96 cycles at any size; summing it 4.00 cycles per byte; SHA-256 3.41 cycles per byte; sum and digest equal the native values | measured |
-| The same in SP1's prover gas | 4.29 PGU per byte to sum, 12.69 PGU per byte to hash; the report leaves out a further 1.39 PGU-equivalent per byte of memory rows | measured; the last figure derived |
+| Reading 100 MB of input in the guest | 96 cycles at any size; summing it 4.00 cycles per byte; SHA-256 3.41 cycles per byte; sum and digest equal the native values | derived from the measured cycle counts; the equality is measured |
+| The same in SP1's prover gas | 4.29 PGU per byte to sum, 12.69 PGU per byte to hash; the report leaves out a further 1.39 PGU-equivalent per byte of memory rows | derived from the measured gas; the last figure derived from SP1's column counts |
 | Passing a hint | an honest hint is accepted, a wrong one makes the guest exit with code 1 | measured |
-| One multiply-accumulate in the field 2^61 - 1 | 11 cycles for int8 x field with lazy reduction, 19 for the two products of a two-challenge check, 8.6 to 22 for field x field | measured, a spike on toy loops |
-| Executor speed | 5.9 x 10^7 to 9.6 x 10^7 cycles per second with gas estimation on | measured, one run each |
+| One multiply-accumulate in the field 2^61 - 1 | 11 cycles for int8 x field with lazy reduction, 19 for the two products of a two-challenge check, 8.6 to 22 for field x field | measured as the difference between two runs; a spike on toy loops |
+| Executor speed | 6.1 x 10^7 to 1.0 x 10^8 cycles per second with gas estimation on | measured, one run each |
 
 What this means for the estimates is in [`docs/05-open-questions.md`](docs/05-open-questions.md), "What
 milestone M0 measured". The estimates in the table above are unchanged.
@@ -78,7 +78,8 @@ plan/            roadmap, decisions, architecture and build plan of the first pr
 model/           the cost model: model.py (baseline), designs.py (design estimates), kernels/ (RISC-V loops),
                  m0_sp1.py (figures derived from the M0 run)
 spike/m0/        milestone M0: throwaway SP1 guest and host programs for the toolchain spike
-scripts/         test-all.sh runs every test; m0-exit-test.sh is the M0 exit test; install-protoc.sh
+scripts/         test-all.sh runs every test; m0-exit-test.sh is the M0 exit test; m0-extra-runs.sh
+                 repeats its large runs and tries larger inputs; install-protoc.sh
 research/        log of what was done, evidence files with quotes from each zkVM's sources, and runs/,
                  the transcripts of milestone exit tests
 attachments/     local copies of fetched pages; not tracked (see attachments/README.md)
@@ -97,10 +98,12 @@ The cost model needs only Python 3. The SP1 spike needs more; everything install
 
 What the SP1 installer does, as read before running it (details in `research/evidence/sp1-findings.md`,
 section H2): the first command puts the `sp1up` script in `~/.sp1/bin` and adds that folder to your shell
-profile; `sp1up` downloads `cargo-prove` (49 MB) and a Rust toolchain with the RISC-V target (1.0 GB, linked
-into `rustup` as `succinct`). About 1.3 GB under `~/.sp1` in all. Read the scripts yourself before piping
-them into a shell. `scripts/install-protoc.sh` downloads `protoc` 29.4 (8 MB) from the protobuf project's
-release page into `.tools/` inside this checkout and checks its SHA-256.
+profile; `sp1up` downloads `cargo-prove` (49 MB on disk) and a Rust toolchain with the RISC-V target (1.0 GB,
+linked into `rustup` as `succinct`). 1.3 GB under `~/.sp1` in all. Read the scripts yourself before piping
+them into a shell. `scripts/install-protoc.sh` downloads `protoc` 29.4 (8.4 MB unpacked) from the protobuf
+project's release page into `.tools/` inside this checkout and checks its SHA-256. The sizes were measured
+on the development machine (`research/runs/M0-exit-test.md`, section 2); all but the first are as `du`
+prints them, in powers of 1024.
 
 No GPU, Docker or account is needed. Tested on arm64 macOS only.
 
@@ -114,10 +117,19 @@ scripts/m0-exit-test.sh        # the exit test of milestone M0 on its own
 
 `test-all.sh` runs the three cost-model scripts, the kernel test in `model/kernels`, the field-arithmetic
 unit tests and the host-side checks of `spike/m0` (guest results against native values at small sizes), and
-then the M0 exit test at full size (100 MB of input, one million field products). On an Apple M4 Pro it
-takes about 1 minute once built. The first run also compiles the SP1 SDK, a few minutes and about 1.6 GB of
-build output under `spike/m0`. The full-size M0 runs need about 10 GB of free memory; `--quick` needs under
-1 GB. A passing run ends with `ALL TESTS PASSED`; the exit test alone ends with `M0 EXIT TEST PASSED`.
+then the M0 exit test at full size (100 MB of input, one million field products). A passing run ends with
+`ALL TESTS PASSED`; the exit test alone ends with `M0 EXIT TEST PASSED`.
+
+Measured on an Apple M4 Pro with 24 GB of memory, one run each (`research/runs/M0-exit-test.md`, section 6):
+
+| Run of `scripts/test-all.sh` | Wall time | Largest process, resident memory |
+|---|---|---|
+| first run in a fresh clone; also compiles the SP1 SDK and leaves 1.6 GB of build output under `spike/m0` (as `du` prints it) | 89 s | 7.49 GB |
+| once built | 37 s | 8.33 GB |
+| once built, `--quick` | 2 s | 0.82 GB |
+
+The first run had the crates already downloaded. In the full runs the largest process is the exit test's
+100 MB hash-and-sum run.
 
 ## Reproduce the numbers
 
@@ -129,7 +141,8 @@ python3 -I model/m0_sp1.py     # per-byte costs, memory rows and projections fro
 
 `m0_sp1.py` takes its measured inputs from the recorded run, `research/runs/M0-exit-test.md`. To derive the
 same figures from a run of your own: `scripts/m0-exit-test.sh > my-run.txt`, then
-`python3 -I model/m0_sp1.py my-run.txt`.
+`python3 -I model/m0_sp1.py my-run.txt`. `scripts/m0-extra-runs.sh` makes the repeated and larger runs of
+section 7 of that file; append its output to `my-run.txt` to get the ranges over them as well.
 
 The instruction counts come from compiled RISC-V loops in `model/kernels/`. To rebuild the assembly (Rust
 with the `rust-src` component):

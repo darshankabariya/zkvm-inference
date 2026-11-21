@@ -107,15 +107,16 @@ Consequences for the build:
 
 - Cycle counts come from SP1's executor on a laptop and cost nothing. Design 1 is only ever run on a short
   request (16 + 16 tokens) to measure the ratio.
-- The executor ran 5.9 x 10^7 to 9.6 x 10^7 cycles per second with gas estimation on, the mode that reports
+- The executor ran 6.1 x 10^7 to 1.0 x 10^8 cycles per second with gas estimation on, the mode that reports
   cycle counts (measured at M0 on an Apple M4 Pro). At the slowest of those rates the design 2 estimate for
-  a full request is 4 to 7 minutes of executor time, and the design 1 estimate is 161 minutes, over the
+  a full request is 3 to 7 minutes of executor time, and the design 1 estimate is 155 minutes, over the
   two-hour limit of `BUILD-PLAN.md` (projected, `model/m0_sp1.py`).
 - Weights are 124 MB. Hashing them with SHA-256 in the guest projects to 4.2 x 10^8 cycles from the rate
-  measured at M0 (3.41 cycles per byte); the earlier guess was 10^9.
+  derived from the M0 run (3.41 cycles per byte); the earlier guess was 10^9.
 - The hints for a full request are 1.96 x 10^8 values, 0.78 GB as 32-bit integers (derived). The estimates
-  above price reading and hashing them at 10^9 cycles. The rate measured at M0 projects to 2.7 x 10^9
-  cycles, which would add about 15 % to the design 2 figures. M3 measures it.
+  above price reading and hashing them at 10^9 cycles. The rate derived from the M0 run projects to
+  2.7 x 10^9 cycles, which would add 6 to 13 % to the design 2 figures (projected, `model/m0_sp1.py`). M3
+  measures it.
 - Cycles understate hashing. In SP1 one SHA-256 block is 218 cycles but 812 units of prover gas, so the
   0.78 GB of hints projects to 9.9 x 10^9 PGU, of the same order as everything else in design 2 together
   (derived and projected from the M0 runs; `docs/05-open-questions.md`, Q3). How the hints are bound is
@@ -123,8 +124,9 @@ Consequences for the build:
 - SP1's reported prover gas leaves out the initialise and finalise rows of memory: 542 trace cells for each
   8-byte word of input, weights and hints included (derived; `model/m0_sp1.py`). Costs taken from SP1's gas
   must add them.
-- With gas estimation on, the executor's peak memory footprint reached 9.5 GB on the M0 runs, on a 24 GB
-  machine (measured). It appears to level off on longer runs; that has not been measured.
+- With gas estimation on, the executor's peak memory footprint reached 8.45 GB in the recorded M0 runs
+  (a sum over 400 MB; 8.21 GB at most for the 100 MB runs), on a 24 GB machine (measured). It appears to
+  level off on longer runs; that has not been measured.
 - Proving needs an NVIDIA GPU with at least 24 GB on x86-64 Linux with the CUDA 12 runtime (SP1's
   documentation). The whole build is planned inside a rental budget of US$30 (`BUILD-PLAN.md`).
 

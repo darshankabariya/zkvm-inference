@@ -26,8 +26,9 @@ Versions: SP1 crates `sp1-sdk`, `sp1-build` and `sp1-zkvm` 6.10.0 from crates.io
 Prerequisites are in the root `README.md`, "Set up". From the repository root:
 
 ```
-scripts/m0-exit-test.sh                       # every measurement below, about 1 minute once built
-(cd spike/m0 && cargo test --release)         # the same checks at small sizes, a few seconds
+scripts/m0-exit-test.sh                       # every measurement below; 36 s in the recorded run
+(cd spike/m0 && cargo test --release)         # the same checks at small sizes
+scripts/m0-extra-runs.sh                      # repeats of the large runs, and larger inputs; 217 s
 ```
 
 Single measurements, after `(cd spike/m0 && cargo build --release)`:

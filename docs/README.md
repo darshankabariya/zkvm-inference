@@ -63,10 +63,12 @@ page with an analogy and an interactive demo for each design; open it in a brows
   measured by that project on one H100.
 - **Guessed:** 15 instructions per product in the check; 5 to 40 per other value; the cost of reading and
   hashing hints; that a large batch can share one weight pass; everything about path C's cost.
-- **First measured in a spike (21 Nov 2026, SP1's executor):** one int8 x field product in the field
-  2^61 - 1 takes 11 cycles, and the two products of a two-challenge check take 19; SHA-256 over input costs
-  3.41 cycles per byte but 12.7 units of SP1's prover gas per byte; SP1's gas report leaves out 542 trace
-  cells per 8-byte word of input. These are spike figures on toy loops, not the cost of the real check.
+- **First figures from a spike (21 Nov 2026, SP1's executor):** one int8 x field product in the field
+  2^61 - 1 takes 11 cycles, and the two products of a two-challenge check take 19 (measured, as the
+  difference between two runs); SHA-256 over input costs 3.41 cycles per byte but 12.7 units of SP1's
+  prover gas per byte (derived from a measured run); SP1's gas report leaves out 542 trace cells per
+  8-byte word of input (derived from SP1's column counts). These are spike figures on toy loops, not the
+  cost of the real check.
 
 ## Questions that would move the picture most
 

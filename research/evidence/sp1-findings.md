@@ -507,7 +507,9 @@ Read before running; the two scripts served on 21 Nov 2026 were byte-identical t
 
 No step uses `sudo`. On disk afterwards (measured on the development machine): `~/.sp1` 1.3 GB, of which
 the toolchain 1.0 GB, the downloaded toolchain archive 313 MB (the installer leaves it; it can be deleted)
-and `cargo-prove` 49 MB.
+and `cargo-prove` 49 MB. The commands behind these sizes and behind the three download sizes in the table
+are in `research/runs/M0-exit-test.md`, section 2; the first two are as `du` prints them, in powers of
+1024, the others are byte counts divided by 10^6 or 10^3.
 
 SP1's install page also lists Docker and `protoc` as requirements. Docker was not needed for anything in
 M0 (it is used for reproducible guest builds). `protoc` is needed: the build script of `sp1-prover-types`
@@ -537,9 +539,9 @@ Every quote in those sections was found again at the same or a neighbouring line
 **The gas model gap is still there.** `add_global_init_and_finalize_counts` is defined at
 `crates/core/executor/src/vm/gas.rs:285 @d83ed91` and a search of every `.rs` file in the repository finds
 no caller. No other code adds `MemoryGlobalInit` or `MemoryGlobalFinalize` rows to the gas report. The run
-agrees: a guest that reads 100 MB and does nothing else reports 3,267 PGU, 76 more than a guest that
-reads nothing (measured, `research/runs/M0-exit-test.md`). The rows the report leaves out are derived in
-`model/m0_sp1.py`: 542 cells per input word, 6.775 x 10^9 cells for 100 MB.
+agrees: a guest that reads 100 MB and does nothing else reports 3,267 PGU (measured,
+`research/runs/M0-exit-test.md`), 76 more than a guest that reads nothing (derived). The rows the report
+leaves out are derived in `model/m0_sp1.py`: 542 cells per input word, 6.775 x 10^9 cells for 100 MB.
 
 One difference from the documentation, not from the earlier reading: the page `generating-proofs/advanced`
 describes a bump allocator as the default and a 1 GB input limit with the embedded allocator. At `d83ed91`
