@@ -1,9 +1,9 @@
 //! The matrix products of the forward pass (SPEC-0003, section 7).
 //!
 //! The forward pass computes no product itself: it calls a [`Products`] implementation. [`Direct`]
-//! computes each product. A later milestone (the checked guest of `SPEC-0002`) is meant to supply
-//! an implementation that takes the result as a hint and checks it, which is why the interface is
-//! this narrow and why every call carries a [`ProductId`].
+//! computes each product. The checked guest of `SPEC-0002` (milestone M3) supplies another
+//! implementation, `intgpt2_check::Checked`, which takes the result as a hint and checks it; that
+//! is why the interface is this narrow and why every call carries a [`ProductId`].
 //!
 //! Every product is exact in `i32`: the operand bounds of section 7 keep each result, and each
 //! partial sum, within int32.

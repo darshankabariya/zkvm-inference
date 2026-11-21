@@ -1,0 +1,20 @@
+# The check of the matrix products of specs/SPEC-0002-checked-matmul.md (design 2): arithmetic in
+# the field 2^61 - 1, the challenges, the three checks, the implementation of the trait `Products`
+# that takes every product from the hints and checks it, and the recorder that makes the hints.
+# no_std with alloc and no unsafe code: the same source runs in the guest (crates/guest) and
+# natively (crates/host).
+#
+# One dependency besides the model: SHA-256. Inside the guest's workspace the crate `sha2` is
+# patched to SP1's precompiles; natively it is the unpatched crate.
+[package]
+name = "intgpt2-check"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+name = "intgpt2_check"
+
+[dependencies]
+intgpt2-model = { path = "../model" }
+sha2 = { version = "=0.10.9", default-features = false }

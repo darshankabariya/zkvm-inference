@@ -55,26 +55,31 @@ the conversation that produced a file must be able to follow it.
   derives figures from the recorded M0 run; `m1_products.py` derives the matrix products, the size of
   the weights file and the bounds of the values inside the forward pass (SPEC-0003, sections 7 and 9)
   from the specification; `m1_runs.py` derives figures from the recorded M1 run; `m2_guest.py` derives
-  figures from the recorded M2 run of the plain guest. A count or a rate that one script has is imported
-  by the others, not copied.
+  figures from the recorded M2 run of the plain guest; `m3_checked.py` derives figures from the recorded
+  M3 runs of the checked guest and hands their rates to `designs.py`; `m3_bounds.py` derives the bounds
+  of the sums inside the check (SPEC-0002, section 7); `guest_loops.py` prints the inner loops of the
+  built guest. A count or a rate that one script has is imported by the others, not copied.
 - `research/log.md` what was done and found, newest last. `research/evidence/` quotes from primary sources.
   `research/runs/` one transcript per milestone exit test: date, machine, versions, commands, output.
 - `scripts/` `test-all.sh` runs every test in the repository; each milestone adds its tests to it.
-  `m0-exit-test.sh`, `m1-exit-test.sh` and `m2-exit-test.sh` are the exit tests of the milestones.
-  `m1-setup.sh` makes the Python environment, downloads GPT-2 124M and converts it. `m0-extra-runs.sh`
-  and `m2-extra-runs.sh` make further runs beside an exit test. `env.sh` finds the tools and scrubs
-  machine paths from output. A script that pipes a command into `tail` or `grep` sets `pipefail`.
+  `m0-exit-test.sh`, `m1-exit-test.sh`, `m2-exit-test.sh` and `m3-exit-test.sh` are the exit tests of
+  the milestones. `m1-setup.sh` makes the Python environment, downloads GPT-2 124M and converts it.
+  `m0-extra-runs.sh`, `m2-extra-runs.sh` and `m3-extra-runs.sh` make further runs beside an exit test.
+  `env.sh` finds the tools and scrubs machine paths from output. A script that pipes a command into
+  `tail` or `grep` sets `pipefail`.
 - `spike/m0/` the toolchain spike of milestone M0: SP1 guest and host programs, its own Cargo workspaces.
   Throwaway; later milestones must not depend on it. See the section below.
 - `convert/` Python side of the integer GPT-2 (milestone M1): converter, NumPy reference, float reference,
-  fidelity report. `crates/` the prover's Rust code: `model`, `claim` and `host` in the workspace of the
-  top-level `Cargo.toml` and `Cargo.lock`; `guest` and `sp1` each a workspace of its own. `tests/` data
-  shared by their tests. See the two sections below.
+  fidelity report; since M3 also a Python oracle of the check. `crates/` the prover's Rust code: `model`,
+  `claim`, `check` and `host` in the workspace of the top-level `Cargo.toml` and `Cargo.lock`; `guest`
+  and `sp1` each a workspace of its own. `tests/` data shared by their tests. See the three sections
+  below.
 - `out/` what the converter and the exit tests write. Ignored by git, like `attachments/raw/`, where the
   downloaded GPT-2 files go.
-- There is a guest program in its plain mode (milestone M2). There is no check of a matrix product, no
-  proof and no verifier yet. When one arrives, it goes under `crates/` (`plan/ARCHITECTURE.md`,
-  "Components") and gets its lines in a section below.
+- There is a guest program with two modes: plain (milestone M2) and checked (milestone M3), in which
+  every matrix product is a hint checked by a random projection. There is no proof and no verifier yet.
+  When one arrives, it goes under `crates/` (`plan/ARCHITECTURE.md`, "Components") and gets its lines in
+  a section below.
 
 ## spike/m0 (milestone M0)
 
@@ -135,15 +140,16 @@ The README is `crates/README.md`.
   commits the claim. `crates/claim` is the claim as bytes, shared by guest and host. `crates/sp1` builds
   the guest, runs it in SP1's local executor and compares what it commits with the native reference in
   `crates/host`. Nothing is proved.
-- Three Cargo workspaces. The top-level one (`model`, `claim`, `host`) must need nothing of SP1 and build
-  in seconds. `crates/guest` patches `sha2` to reach SP1's SHA-256 precompiles; the host's `sha2` stays
+- Three Cargo workspaces. The top-level one (`model`, `claim`, `host`, and since M3 `check`) must need
+  nothing of SP1 and build in seconds. `crates/guest` patches `sha2` to reach SP1's SHA-256 precompiles; the host's `sha2` stays
   unpatched and computes the native values. `crates/sp1` holds everything that needs the SP1 SDK. Do not
   merge them.
 - Versions: SP1 crates pinned with `=6.10.0`, as in `spike/m0`; nothing depends on `spike/m0`. Read the
   SP1 source at that tag before using a part of its API, and note what was read in
   `research/evidence/sp1-findings.md`.
 - The guest's only model code is `crates/model`. Its mode (plain or checked) chooses the implementation
-  of the trait `Products` and nothing else; mode checked is milestone M3 and is refused until it exists.
+  of the trait `Products`, and with it what the guest reads, and nothing else of the forward pass. Mode
+  checked is described in the next section.
 - Every value the guest commits is checked on the host against the native forward pass. The digest of
   the logits that the guest commits after the claim is a test aid, not part of the claim of SPEC-0001;
   say so wherever it is mentioned.
@@ -156,6 +162,41 @@ The README is `crates/README.md`.
   `(cd crates/sp1 && cargo test --release)` for the guest on the synthetic models.
 - Figures: measured values are recorded in `research/runs/M2-exit-test.md`; `model/m2_guest.py` derives
   the rest. The full request of 512 + 512 tokens is not run in mode plain: it is over the two-hour limit.
+
+## crates/check and mode checked (milestone M3)
+
+The checked guest: design 2. The guest computes no matrix product; the host computes each one natively
+and hands the results over as hints, and the guest checks every hint by a random projection. The
+definition is `specs/SPEC-0002-checked-matmul.md` (Draft); the README is `crates/README.md`.
+
+- What it is: `crates/check` holds the field arithmetic (2^61 - 1, two challenge vectors per check), the
+  seed and the challenges, the three checks, `Checked` (the implementation of `Products` that takes each
+  result from the hints and checks it), the calls of the forward pass for a request, and `Recording`
+  (the witness side). `crates/host` has the commands `witness` and `check`; `crates/sp1` runs the guest
+  with `--mode checked`. `crates/model/src/forward.rs` does not know which mode runs.
+- No security claim, anywhere, about the check: SPEC-0002 is a draft, its section 9 is a sketch, and no
+  document may say that the check is sound or secure or give a security level. The tests show that
+  honest hints pass and that the changed hints they try are rejected, nothing more.
+- Three implementations must agree: `crates/check` in the guest, the same crate natively
+  (`intgpt2 check`), and for small models `convert/intgpt2/checkref.py` (plain Python integers).
+  Change SPEC-0002 first, then all of them, then the generator of `tests/vectors/check.txt` and
+  `tests/fixtures/*.hints.txt` (`convert/intgpt2/checkvec.py`).
+- The order of the hints follows from the calls of the forward pass, which are fixed in one place,
+  `intgpt2_check::calls`; the guest, the witness and the native check all take them from there.
+- The guest hashes all hints before it derives any challenge. Keep that order.
+- Every accumulation in `crates/check` needs a bound; `model/m3_bounds.py` prints them. A new sum gets
+  its line there.
+- SHA-256 for the digest of the hints and for the challenges is the working choice; decision P-8 is
+  pending. The hash is called in one module, `crates/check/src/challenge.rs`.
+- The hints of GPT-2 124M are never tracked: they are results of its matrix products. They are written
+  under `out/`.
+- Tests: `scripts/test-all.sh` (`--quick` skips the run on GPT-2 124M); `scripts/m3-exit-test.sh` alone;
+  `cargo test -p intgpt2-check` and `(cd crates/sp1 && cargo test --release)`. The tamper tests on
+  GPT-2 124M are milestone M4.
+- Figures: measured values are recorded in `research/runs/M3-exit-test.md`; `model/m3_checked.py`
+  derives the rest, and `model/designs.py` reads its rates from there. One multiply-accumulate of the
+  check means one term of a sum with both challenges; say so where a figure per multiply-accumulate is
+  quoted.
 
 ## When a figure in `docs/` changes
 

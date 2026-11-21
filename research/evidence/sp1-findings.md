@@ -701,3 +701,46 @@ for the plan".
   of an empty region are what one measured pair of markers shows; the instructions that set up a marker
   inside a larger region may differ by a few. With the 1009 product calls of the run of M2 this is
   about 6,054 cycles in 23,485,833,589 (`model/m2_guest.py` prints both figures).
+
+### H9. Large inputs, the guest's memory and the executor's memory, as used in milestone M3
+
+> Added 22 Nov 2026 by the M3 build session. Read in the same clone of release `v6.10.0` at `d83ed91`,
+> which was not built or run. Measurements: `research/runs/M3-exit-test.md`.
+
+- **Where an input buffer lands.** `sp1_zkvm::io::read_vec` (`crates/zkvm/lib/src/io.rs:42`) calls
+  `read_vec_raw` (`crates/zkvm/entrypoint/src/lib.rs:81`). With the default allocator (the feature `bump`
+  off) the buffer is not allocated on the heap: it is read to the address held in
+  `EMBEDDED_RESERVED_INPUT_PTR`, which starts at `EMBEDDED_RESERVED_INPUT_START = MAX_MEMORY -
+  EMBEDDED_RESERVED_INPUT_REGION_SIZE` (`lib.rs:44-45`) and is advanced after each read by the buffer's
+  capacity, `(len / 8 * 8) + 8` (`lib.rs:101,113`). Both constants are multiples of eight by default
+  (2^37 and 2^34, `crates/zkvm/entrypoint/build.rs:9-20`), so every input buffer starts at an address
+  that is a multiple of eight. The guest of M3 relies on this to look at the hints as 32-bit integers
+  without copying them, and checks the alignment before it does (`as_i32s` in
+  `crates/guest/src/main.rs`).
+- **Limits on the input.** One buffer may not be longer than the input region, and the region may not
+  run past `MAX_MEMORY`: "Input region overflowed." (`lib.rs:96-98,108-110`). By default that is 2^34
+  bytes of input inside 2^37 bytes of guest memory. The weights file and the hints of a request of
+  512 + 512 tokens are 0.91 GB together (derived, `model/m3_checked.py`), 5.3 % of the region.
+- **Reading past the input.** A guest that calls `read_vec` when the input stream is empty is halted
+  with exit code 3, not 1: `empty_input_stream_halt` (`io.rs:62`) calls `halt_invalid_hint`
+  (`crates/zkvm/lib/src/lib.rs:35`: `syscall_halt(3)`). The comment there gives the reason: "so a
+  malicious prover cannot forge a regular panic (exit code 1) by withholding hint data". The guest of M3
+  stops with a panic, exit code 1, when a check fails or the hints have the wrong length. Whether those
+  cases should halt with code 3 as well, and what the exit code means for a proof, was not looked into;
+  it is listed among the open points of `specs/SPEC-0002-checked-matmul.md`.
+- **Handing a large buffer to the executor.** `SP1Stdin::write_slice` copies the slice
+  (`crates/core/machine/src/io.rs:52-54`: `self.buffer.push(slice.to_vec())`); `write_vec` takes the
+  vector as it is (`io.rs:56-58`). `crates/sp1` passes the hints with `write_vec`.
+- **The executor's memory limit.** The portable executor, the one used on arm64 macOS (H4), counts
+  created memory entries of eight bytes and stops at `memory_limit / 8` of them
+  (`crates/core/executor/src/minimal/arch/portable/cow.rs:115-118`); the default limit is 24 GiB
+  (`crates/core/executor/src/opts.rs:51`). It is a count of guest memory words, not a bound on the host
+  process. What the host process took is in the transcript: its peak memory footprint for each run in
+  mode checked, from the request of 16 + 16 tokens to that of 512 + 512 (measured, one run each;
+  `research/runs/M3-exit-test.md`, section 4).
+- **A disassembler.** The `succinct` Rust toolchain that `sp1up` installs ships `llvm-objdump` under
+  `lib/rustlib/<host>/bin/` of its sysroot (seen on the development machine; `rustc +succinct --print
+  sysroot` prints the sysroot). `model/guest_loops.py` uses it to print the inner loops of the guest.
+- **Not verified:** proving of any kind. That the alignment of input buffers is something SP1 promises:
+  it is how the code at this tag behaves, and the guest checks it at run time instead of assuming it.
+

@@ -256,6 +256,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 
 [[package]]
+name = "intgpt2-check"
+version = "0.1.0"
+dependencies = [
+ "intgpt2-model",
+ "sha2",
+]
+
+[[package]]
 name = "intgpt2-claim"
 version = "0.1.0"
 
@@ -263,6 +271,7 @@ version = "0.1.0"
 name = "intgpt2-guest"
 version = "0.1.0"
 dependencies = [
+ "intgpt2-check",
  "intgpt2-claim",
  "intgpt2-model",
  "sha2",

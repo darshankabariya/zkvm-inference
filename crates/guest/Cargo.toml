@@ -1,11 +1,14 @@
-# The SP1 guest program of the first prover (milestone M2: mode plain, design 1).
+# The SP1 guest program of the first prover (milestone M2: mode plain, design 1; milestone M3:
+# mode checked, design 2).
 #
 # Compiled for riscv64im-succinct-zkvm-elf by the Succinct toolchain, through the build script of
 # ../sp1 (sp1-build). A Cargo workspace of its own, with its own lockfile, as in SP1's project
 # template: it patches `sha2` to reach SP1's SHA-256 precompiles, and that patch must not reach
 # the host, whose unpatched `sha2` computes the native reference.
 #
-# The model code is ../model and nothing else; ../claim is the encoding of the public inputs.
+# The model code is ../model and nothing else; ../claim is the encoding of the public inputs;
+# ../check is the check of the matrix products that mode checked uses. Its `sha2` is patched here
+# like the guest's own, so the digest of the hints and the challenges go through the precompiles.
 [workspace]
 
 [package]
@@ -23,6 +26,7 @@ sp1-zkvm = "=6.10.0"
 sha2 = "=0.10.9"
 intgpt2-model = { path = "../model" }
 intgpt2-claim = { path = "../claim" }
+intgpt2-check = { path = "../check" }
 
 # SHA-256 through SP1's precompiles, as SP1's documentation describes for version 6.10.0
 # (https://docs.succinct.xyz/docs/sp1/optimizing-programs/precompiles, read 21 Nov 2026):

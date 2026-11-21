@@ -8,8 +8,8 @@
 //! - [`prim`]: the primitives (section 4.1 and the row operations of sections 4.3 to 4.10).
 //! - [`weights`]: the weights file (section 5).
 //! - [`product`]: the matrix products (section 7). Every product of the forward pass goes through
-//!   the [`product::Products`] trait, so a later milestone can check a hinted result there instead
-//!   of computing it, without touching the rest.
+//!   the [`product::Products`] trait, so that a hinted result can be checked there instead of
+//!   being computed, without touching the rest (`crates/check`, since milestone M3).
 //! - [`forward`]: the forward pass itself (section 4).
 #![no_std]
 #![forbid(unsafe_code)]

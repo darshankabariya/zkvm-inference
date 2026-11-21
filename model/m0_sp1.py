@@ -241,9 +241,14 @@ def main():
           f"{min(off_rates):.1e} to {max(off_rates):.1e} without (derived)")
     print(f"  slowest rate with gas estimation: {slow:.2e} cycles/s; a two-hour run at that rate is "
           f"{slow * TWO_HOURS_S:.1e} cycles (derived)")
+    # The design 2 estimate as it stood at this milestone: model/designs.py keeps the guesses it
+    # held then (15 instructions per multiply-accumulate of the check, 10^9 cycles for the hints),
+    # which milestone M3 replaced by measured rates.
     d = load_designs()
     g = d.gpt2()
-    products = g["weight_pass"] + g["per_token"] + g["attention"]
+    guess = d.guesses_gpt2()
+    g["hints"] = guess["hints"]
+    products = guess["weight_pass"] + guess["per_token"] + guess["attention"]
     fixed = products + g["hints"]
     for label, cycles in (("design 2, GPT-2, 10 instr/value (estimate)", fixed + 10 * g["values"]),
                           ("design 2, GPT-2, 40 instr/value (estimate)", fixed + 40 * g["values"]),
@@ -259,22 +264,22 @@ def main():
     hash_c, hash_g = per_byte["hash"]
     n_gpt2, n_llama = g["hinted"], d.llama()["hinted"]      # one definition, in model/designs.py
     binding, hash_cycles_of = {}, {}
-    for name, nbytes, assumed in (("GPT-2 hints, int32", 4 * n_gpt2, d.HINT_CYCLES_GPT2),
+    for name, nbytes, assumed in (("GPT-2 hints, int32", 4 * n_gpt2, d.GUESS_HINT_CYCLES_GPT2),
                                   ("GPT-2 weights, int8", g["params"], None),
-                                  ("Llama 3.1 8B hints, int32", 4 * n_llama, d.HINT_CYCLES_LLAMA)):
+                                  ("Llama 3.1 8B hints, int32", 4 * n_llama, d.GUESS_HINT_CYCLES_LLAMA)):
         cycles, gas = nbytes * hash_c, nbytes * hash_g
         extra = math.ceil(nbytes / WORD_BYTES) * word_left_out
         binding[name], hash_cycles_of[name] = gas + extra, cycles
-        note = f"; designs.py assumes {assumed:.1e} cycles" if assumed else ""
+        note = f"; designs.py assumed {assumed:.1e} cycles at this milestone" if assumed else ""
         print(f"  {name}: {nbytes / 1e9:.3f} GB -> {cycles:.2e} cycles, {gas:.2e} PGU to read and hash, "
               f"plus {extra:.2e} PGU-equivalent of initialise and finalise rows{note}")
     hint_cycles = hash_cycles_of["GPT-2 hints, int32"]
     for ipv in (10, 40):
         other = products + ipv * g["values"]
-        now, then = other + d.HINT_CYCLES_GPT2, other + hint_cycles
+        now, then = other + d.GUESS_HINT_CYCLES_GPT2, other + hint_cycles
         print(f"  GPT-2 design 2 at {ipv} instr/value, with the hints at {hint_cycles:.2e} cycles instead of the "
-              f"{d.HINT_CYCLES_GPT2:.1e} assumed: {now:.2e} -> {then:.2e} cycles, {then / now - 1:+.0%} "
-              f"(projected; designs.py is unchanged)")
+              f"{d.GUESS_HINT_CYCLES_GPT2:.1e} assumed: {now:.2e} -> {then:.2e} cycles, {then / now - 1:+.0%} "
+              f"(projected; designs.py was unchanged at this milestone)")
     # ASSUMPTION: every cycle that is not hashing costs 1 PGU. The next line prints what the loops
     # of this run cost; the real mix of design 2 has not been measured.
     all_ratios = [sum_ratio] + list(ratio.values())
@@ -287,7 +292,7 @@ def main():
         total = other * 1.0 + hints + weights
         print(f"  GPT-2 design 2 at {ipv} instr/value, if every other cycle costs 1 PGU (assumption): "
               f"{total:.2e} PGU-equivalent, of which hints {hints / total:.0%} and weights {weights / total:.0%} "
-              f"(projected); in the cycle estimate the hints are {d.HINT_CYCLES_GPT2 / (other + d.HINT_CYCLES_GPT2):.0%}")
+              f"(projected); in the cycle estimate the hints are {d.GUESS_HINT_CYCLES_GPT2 / (other + d.GUESS_HINT_CYCLES_GPT2):.0%}")
 
     print("== Q2: one multiply-accumulate in the field 2^61 - 1, one million products")
     shares = []
@@ -312,14 +317,14 @@ def main():
                        f"{float(field[name]['cycles_per_mac']):.2f} cycles")
     if own:
         print(f"  the loop's own ADDI and BNE, summed from the per-opcode lines (derived): {', '.join(own)}")
-    print(f"  designs.py assumes {d.INSTR_PER_FIELD_MAC} instructions per multiply-accumulate of the check; "
+    print(f"  designs.py assumed {d.GUESS_INSTR_PER_FIELD_MAC} instructions per multiply-accumulate of the check at this milestone; "
           f"the spike's two-challenge loop takes {two:.1f}")
-    assumed = d.INSTR_PER_FIELD_MAC
+    assumed = d.GUESS_INSTR_PER_FIELD_MAC
     for ipv in (10, 40):
         now = products + g["hints"] + ipv * g["values"]
         then = products * two / assumed + g["hints"] + ipv * g["values"]
         print(f"      sensitivity, GPT-2 design 2 at {ipv} instr/value: {now:.2e} cycles at {assumed}, "
-              f"{then:.2e} at {two:.0f} (projected; designs.py is unchanged)")
+              f"{then:.2e} at {two:.0f} (projected; designs.py was unchanged at this milestone)")
 
     print("== wall time and peak memory of every io run in this transcript (measured; 1 GB = 10^9 bytes)")
     groups = {}

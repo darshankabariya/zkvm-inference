@@ -24,8 +24,9 @@
 //!
 //! `mode` says how the guest computed, not what is claimed: plain means that it computed every
 //! matrix product itself (design 1), checked that it took the products as hints and checked them
-//! (design 2, milestone M3, not built). It is committed so that whoever reads the public values
-//! can tell which of the two ran.
+//! (design 2, since milestone M3; `specs/SPEC-0002-checked-matmul.md`, a draft that makes no
+//! security claim). It is committed so that whoever reads the public values can tell which of the
+//! two ran.
 //!
 //! After the claim the guest commits [`DIGEST_BYTES`] more bytes: the SHA-256 digest of the
 //! logits it computed at the `R` positions that predict a reply token, each logit as a
@@ -40,7 +41,7 @@ use alloc::vec::Vec;
 
 /// The guest computes every matrix product itself (design 1).
 pub const MODE_PLAIN: u32 = 0;
-/// The guest takes every matrix product as a hint and checks it (design 2). Milestone M3.
+/// The guest takes every matrix product as a hint and checks it (design 2).
 pub const MODE_CHECKED: u32 = 1;
 /// Length of the model commitment and of the digest of the logits.
 pub const DIGEST_BYTES: usize = 32;
