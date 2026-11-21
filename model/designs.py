@@ -112,11 +112,10 @@ def main():
             c = g["weight_pass"] + g["per_token"] + g["attention"] + g["hints"] + ipv * g["values"]
             print(f"      design 2, {ipv} instr/value: {c:.2e} cycles = {c / rate / 60:.0f} GPU-min (${c / rate * usd:.2f})")
     print("== hints: how many values the host hands to the guest (derived), and a second cost guess")
-    for name, hv in (("GPT-2 124M", 12 * 1024 * (2304 + 768 + 3072 + 768) + 512 * 50257
+    for name, n, assumed in (("GPT-2 124M", 12 * 1024 * (2304 + 768 + 3072 + 768) + 512 * 50257
                       + 12 * 12 * (1024 * 1025 // 2) + 12 * 1024 * 12 * 64, HINT_CYCLES_GPT2),
                      ("Llama 3.1 8B", 32 * 1024 * 43008 + 512 * 128256
                       + 32 * 32 * (1024 * 1025 // 2) + 32 * 1024 * 32 * 128, HINT_CYCLES_LLAMA)):
-        n, assumed = hv
         print(f"  {name}: {n:.2e} hinted values = {n * 4 / 1e9:.2f} GB as int32; the totals above assume "
               f"{assumed:.1e} cycles for them; at 15 cycle-equivalents per value it would be {n * 15:.1e}")
     t = 1.6e5 * B
