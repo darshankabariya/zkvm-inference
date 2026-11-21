@@ -12,7 +12,8 @@ specs/SPEC-0001-claim.md, specs/SPEC-0002-checked-matmul.md, docs/02-designs.md 
 Today: milestone M0 only (toolchain spike), then stop and report:
 1. Read the licence files of SP1 and of its GPU prover; say in two lines whether research use and
    publishing benchmarks are allowed. Quote the clauses.
-2. Install the SP1 toolchain locally. State what it installs and how large it is before installing.
+2. Install the SP1 toolchain locally. State what it installs and how large it is before installing, and
+   confirm it runs on this machine's operating system and processor.
 3. A trivial guest that reads a 100 MB input, hashes it and sums it: execute it locally and report the
    cycle count and wall time.
 4. Show how hints are passed to a guest, with a ten-line example.

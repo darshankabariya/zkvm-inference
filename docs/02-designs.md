@@ -189,6 +189,6 @@ model. Any public statement should say that in those words.
 |---|---|---|
 | Instructions per field multiply-accumulate in the check, at about 120-bit soundness | 15 | compile the check loop for RISC-V and count, as in `model/kernels/` |
 | Instructions per nonlinear value | 5, 10, 40 | compile real requantise, table-lookup and norm loops and count |
-| Cost of reading and hashing hints | 1.5 x 10^10 cycles for the Llama request | run a guest in a zkVM executor and read its cycle counter |
+| Cost of reading and hashing hints | 1.5 x 10^10 cycles for the Llama request, 10^9 for GPT-2; probably low by 2 to 3 times (`05-open-questions.md`, Q3) | run a guest in a zkVM executor and read its cycle counter |
 | Published prover rates carry over to these loops | yes | prove a slice on a rented GPU |
 | A large batch can share one weight pass | yes | write out the soundness argument for a shared challenge |

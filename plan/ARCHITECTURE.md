@@ -14,12 +14,17 @@ token is changed. The prover is an unmodified zkVM. The statement is `specs/SPEC
 | Choice | Decision | Why | Reopen if |
 |---|---|---|---|
 | Design | 2: the guest checks each matmul by random projection | no prover change; matches the thesis | never for this build |
-| Model | GPT-2 124M | small, permissive licence, no system on the benchmark's GPT-2 rung | the integer version cannot reach usable fidelity |
+| Model | GPT-2 124M | small; released under OpenAI's Modified MIT License; no system on the benchmark's GPT-2 rung | the integer version cannot reach usable fidelity |
 | zkVM | SP1 6.x, proposed (reasons in `docs/04-zkvm-choice.md`) | 64-bit (cheap 61-bit field arithmetic), address space holds the model, published cost model, cycle counts without a GPU | its GPU prover licence forbids this use, or milestone M0 fails |
-| Field for the check | 2^61 - 1, two independent challenges | fits 64-bit registers; about 122 bits per check | the security review asks for something else |
+| Field for the check | 2^61 - 1, two independent challenge vectors, every entry drawn independently | fits 64-bit registers; a false claim passes one check with probability about 2^-122 | the security review asks for something else |
 | Integer scheme | to be fixed in milestone M1 | reuse a published scheme if one fits; otherwise the minimal scheme below | |
 
-The zkVM choice is the only one not yet confirmed: the licence of SP1's GPU prover has not been read.
+Two of these are not settled. The zkVM is unconfirmed: the licence of SP1's GPU prover has not been read,
+and SP1 has not been run on the development machine. The field parameters are a working assumption: the
+2^-122 is the chance for one fixed false claim, and what security level that gives against a prover who can
+retry, across all checks and together with SP1's own level, has not been worked out (`specs/SPEC-0002`,
+section 6). Challenge entries must be independent; powers of one random number would be far weaker here,
+because the output head is 50,257 wide.
 
 ## Components
 
@@ -56,9 +61,15 @@ guest (inside the zkVM):
 proof  -->  verifier: checks the zkVM proof, the program identity and the public values
 ```
 
-Step 3 before step 4 is the rule that makes the check sound: no challenge exists until every claim is fixed.
+Step 3 before step 4 is necessary for the check to be sound: no challenge exists until every claim is
+fixed. It is not the whole argument, which is still a draft (`specs/SPEC-0002`).
+
+The proof handed to the verifier is SP1's compressed proof, one constant-size proof for the whole run. The
+program identity it is checked against must be reproducible, so the guest build has to be pinned.
 
 ## Minimal integer scheme (default if nothing published fits)
+
+This scheme is a sketch. It has not been run, and its fidelity is unknown until M1.
 
 - Weights: int8, one scale per output row. Activations entering a matmul: int8, one scale per token.
 - Accumulators: exact int32. Residual stream: int32 fixed point.
@@ -89,6 +100,9 @@ Consequences for the build:
 - Cycle counts come from SP1's executor on a laptop and cost nothing. Design 1 is only ever run on a short
   request (16 + 16 tokens) to measure the ratio.
 - Weights are 124 MB. Hashing them in the guest is expected to add about 10^9 cycles (estimate, not derived).
+- The hints for a full request are 1.96 x 10^8 values, 0.78 GB as 32-bit integers (derived). The estimates
+  above price reading and hashing them at 10^9 cycles; a second guess of 15 cycle-equivalents per value
+  gives 2.9 x 10^9, which would add about 15 % to the design 2 figures. M3 measures it.
 - Proving needs an NVIDIA GPU with at least 24 GB (SP1's documentation). The whole build is planned inside a
   rental budget of US$30 (`BUILD-PLAN.md`).
 
@@ -102,4 +116,5 @@ Consequences for the build:
    public claim; until then the word "sound" is not used.
 4. **Toolchain friction** (memory limits, hint size, proving memory). Mitigation: M0 is a spike that proves a
    trivial guest end to end first.
-5. **Licence of the GPU prover.** Mitigation: read it in M0; fall back to OpenVM or ZisK.
+5. **Licence of the GPU prover.** Mitigation: read it in M0; fall back to ZisK, then OpenVM
+   (`docs/04-zkvm-choice.md`).

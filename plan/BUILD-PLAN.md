@@ -1,6 +1,7 @@
 # Build plan: a first prover for GPT-2 124M (design 2)
 
-Written 21 Nov 2026. Architecture: `plan/ARCHITECTURE.md`. Time and cost figures are estimates.
+Written 21 Nov 2026. Architecture: `plan/ARCHITECTURE.md`. Time and cost figures are estimates. The times
+are guesses for one person working with an AI coding assistant; M1 is the least predictable.
 
 ## Milestones
 
@@ -9,7 +10,7 @@ until its exit test passes. If a stop rule fires, stop and report.
 
 | # | Milestone | Exit test | Time (guess) | Money |
 |---|---|---|---|---|
-| M0 | Toolchain spike | A trivial SP1 guest executes locally with a cycle count; SP1's GPU prover licence is read and summarised; hint passing and reading 100 MB of input are shown to work | half a day | $0 |
+| M0 | Toolchain spike | SP1 is shown to install and run on the development machine; a trivial SP1 guest executes locally with a cycle count; SP1's GPU prover licence is read and summarised; hint passing and reading 100 MB of input are shown to work | half a day | $0 |
 | M1 | Integer GPT-2 | `SPEC-0003` written; NumPy and native Rust forward passes agree bit for bit on 20 prompts; fidelity report produced | 2 to 4 days | $0 |
 | M2 | Plain guest (design 1) | Guest output equals native output bit for bit on a 16 + 16 request; cycle count recorded; instructions per multiply-add compared with the 4.9 to 7 in `docs/01` | 1 to 2 days | $0 |
 | M3 | Checked guest (design 2) | Same request passes in checked mode; cycle count recorded; measured instructions per field multiply and per other value replace the guesses in `model/designs.py` | 2 to 3 days | $0 |
@@ -22,7 +23,9 @@ Total: about 9 to 15 working days and at most US$30 of GPU rental. M0 to M4 need
 ## Stop rules
 
 - M1: top-token agreement with the float model below 80 % on the prompt set after two attempts. Report; do
-  not start M2.
+  not start M2. The 80 % is a working threshold chosen here. For reference, the benchmark reports 86 % and
+  92 % for the two systems it lists, and 96 % to 98 % for plain 8-bit copies of their models (measured by the
+  benchmark, on other models).
 - M3: checked mode measured at more than 10 times the estimate (above 2.6 x 10^11 cycles for the full
   request). Report before going on.
 - Any step that would spend money, or run longer than two hours locally, needs a stated cost and a go-ahead.
@@ -30,13 +33,14 @@ Total: about 9 to 15 working days and at most US$30 of GPU rental. M0 to M4 need
 
 ## Working rules for the build session
 
-- Follow `CLAUDE.md`. Branch and pull request per milestone; never commit to `main`; never push unless told.
+- Follow `CLAUDE.md`. One dated branch and one pull request per milestone, opened when the exit test passes;
+  never commit or push to `main`; never merge.
 - Every figure written into `docs/` is measured, with the command that produced it, or stays labelled an
   estimate.
 - Tests first for anything bit-exact. The guest, the native Rust and the NumPy reference must agree.
 - No security claim. `SPEC-0002` stays "Draft" until a person has reviewed it.
 - Small agents, at most two at a time.
-- Questions of direction go back to the planning session, not decided in the build.
+- Questions of direction go back to the research session; they are not decided in the build.
 
 ## What is deliberately out of scope
 

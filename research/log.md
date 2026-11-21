@@ -80,3 +80,7 @@ See `plan/ROADMAP.md`.
   values, 1.5 x 10^2 and 6 x 10^3, depending on whether tensors pass through the zkVM's memory.
 - Added `docs/explainer.html`, a self-contained page with an analogy and a small interactive demo per design.
 - Nothing was built or measured on this day.
+- Review of `plan/` on the same day. Verified: GPT-2 is under OpenAI's "Modified MIT License". Derived: the
+  hints are 1.96 x 10^8 values (0.78 GB) for GPT-2 and 2.15 x 10^9 (8.6 GB) for Llama 3.1 8B, so the flat
+  guess for their cost is probably 2 to 3 times low (Q3). Marked as unsettled in `plan/ARCHITECTURE.md`: the
+  field parameters of the check, and SP1 on the development machine.
