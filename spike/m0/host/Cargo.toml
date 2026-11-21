@@ -1,0 +1,20 @@
+[package]
+name = "m0-host"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "M0 spike: runs the guest programs in SP1's local executor and checks their results natively."
+
+[[bin]]
+name = "m0"
+path = "src/main.rs"
+
+[dependencies]
+sp1-sdk = "=6.10.0"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+sha2 = "=0.10.9"
+libc = "0.2"
+m0-field = { path = "../field" }
+
+[build-dependencies]
+sp1-build = "=6.10.0"

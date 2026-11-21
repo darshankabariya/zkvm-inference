@@ -1,0 +1,12 @@
+# Milestone M0 toolchain spike. Later milestones do not depend on this workspace.
+#
+# The guest (spike/m0/guest) is a separate workspace with its own lockfile, as in SP1's project
+# template: it is compiled for RISC-V by the Succinct toolchain and patches `sha2`, and that patch
+# must not reach the host, whose unpatched `sha2` is the native reference for the hash check.
+[workspace]
+members = ["field", "host"]
+exclude = ["guest"]
+resolver = "2"
+
+[profile.release]
+opt-level = 3
