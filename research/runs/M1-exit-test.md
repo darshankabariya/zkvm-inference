@@ -28,10 +28,17 @@ How to read it:
 
 - **Recorded at commit `f5b51f7`** (`f5b51f71f7cb4e3964eeb4822ba48aaf9d9ae71d`) of branch
   `m1-integer-gpt2-2026-11-21`, in a fresh clone of this repository, in the order of the sections, between
-  23:56 on 21 Nov and 00:04 on 22 Nov 2026 local time. Later commits on the branch changed documents only.
-  It replaces a first recording made at commit `5943b2d`, before the exit test printed its derived
-  figures; every count, digest and percentage came out the same in both, and run times and memory
-  differ as single runs do.
+  23:56 on 21 Nov and 00:04 on 22 Nov 2026 local time. It replaces a first recording made at commit
+  `5943b2d`, before the exit test printed its derived figures; every count, digest and percentage came
+  out the same in both, and run times and memory differ as single runs do.
+- **One block was recorded later:** the output of `python3 -I model/m1_products.py` in section 7, on
+  22 Nov 2026 in another fresh clone, at commit `19eb664`
+  (`19eb6640f338917d6b107bbd1f19de71ba1be394`). That commit added a part to the script: the largest
+  values inside the forward pass, which SPEC-0003, section 9, had stated without a script. The script
+  takes nothing from the runs recorded here: its inputs are constants written in it, `model/designs.py`
+  and, for its one projection, the M0 transcript through `model/m0_sp1.py`. The lines it printed before
+  are unchanged. Apart from that script, the commits after `f5b51f7` changed documents only: no other
+  program or script that this file runs.
 - The clone had no downloaded files, no Python environment and no build output; what a command needed,
   the commands above it made. From outside the clone came the tools of `README.md`, "Set up" (Rust, uv,
   the SP1 toolchain), and the packages already in the caches of cargo and uv, so the times of the first
@@ -502,7 +509,9 @@ With one kind of block matrix as int8, 749 to 754 of the 761 positions keep thei
 embedding matrix as int8, one scale per row, 630 do; with its mean row removed and its columns equalised,
 753 do.
 
-The matrix products and the weights file, from the specification:
+The matrix products, the weights file and the largest values inside the forward pass, from the
+specification. This block was recorded at commit `19eb664`, later than the rest of this file (see "How to
+read it"); its first 17 lines are the block recorded at `f5b51f7`, unchanged.
 
 ```
 $ python3 -I model/m1_products.py
@@ -523,6 +532,32 @@ $ python3 -I model/m1_products.py
    header 64 bytes + int32 arrays 4,525,008 bytes + int8 matrices 123,532,032 bytes = 128,057,104 bytes = 128.1 MB
    the estimates assumed 124,318,464 bytes = 124.3 MB (one byte per parameter of the matrices and the position table); the file is +3.0 %
    hashing it with SHA-256 in the guest, at the per-byte rates derived from the M0 run: 4.36e+08 cycles and 1.63e+09 PGU (projected), against 4.23e+08 and 1.58e+09 for the assumed size (model/m0_sp1.py)
+== the largest values inside the forward pass, for every valid weights file and every input (SPEC-0003, section 9; derived)
+   limits used (SPEC-0003, sections 3 and 5): n_embd <= 4,096, n_ctx <= 65,536, d_mlp <= 16,384, ln_eps <= 2^31 - 1; the shifts K, SCORE_K and EMB_K <= 62; an int8 within 128, an int32 within 2^31; EMB_M and EMB_C within 2^24 - 1; an EXP entry within 2^30; a residual value within RES_MAX = 2^24 - 1
+   'plus rounding': with the term 2^(s-1) that rshr adds before it divides
+   the bounds of the seven products are within 2^31 - 1 for every valid header (n_embd and d_head up to 4,096, d_mlp up to 16,384): yes
+   section   value                                                       largest magnitude   that is      because
+   4.2       HEAD_W[k][j] * EMB_M[k] * EMB_C[j], plus rounding   2,341,871,801,937,690,752   below 2^62   128 x (2^24 - 1)^2 is below 2^55; rounding adds at most 2^61
+   4.2       rshr(...) + WPE[t][j]                                  18,014,398,509,482,048   below 2^55   the shift EMB_K is at least 1; WPE[t][j] is an int32
+   4.3       sum_j x[j] + floor(d / 2)                                      68,719,474,688   below 2^36   at most 4,096 values within RES_MAX
+   4.3       c[j]                                                               33,554,430   below 2^25   x[j] and mean are both within RES_MAX
+   4.3       sum_j c[j]^2                                        4,611,685,468,671,590,400   below 2^62   at most 4,096 terms, each below 2^50
+   4.3       var                                                     1,125,901,920,108,547   below 2^51   at most the largest c[j]^2 plus ln_eps; at least 1, as ln_eps is
+   4.3       var * 2^(2h)                                        4,611,686,018,427,383,808   below 2^62   the choice of h, which is between 5 and 30; at least 2^60, so s is at least 2^30 and inv at most 2^32
+   4.3       c[j] * inv, plus rounding                             144,119,577,532,432,384   below 2^58   inv is at most 2^32; the shift 48 - h is between 18 and 43
+   4.3       n[j]                                                                1,048,577   below 2^21   var > c[j]^2 / d, so c[j]^2 / var < d: at most 2^14 x sqrt(4,096) + 1
+   4.3       n[j] * G[j], plus rounding                              2,251,801,961,169,024   below 2^52   G[j] is an int32; rounding adds 2^7
+   4.3       o[j]                                                        8,798,248,894,464   below 2^44   that product shifted by 8, plus B[j], an int32
+   4.4       o[j], plus rounding                                         8,798,785,765,376   below 2^44   the largest input is a LayerNorm output; rounding adds at most 2^29
+   4.5, 4.9  Y[i] * M[i], plus rounding                          6,917,529,025,493,598,208   below 2^63   Y[i] is within 2^31 - 1 (section 7), M[i] is an int32; rounding adds at most 2^61
+   4.5       out[i]                                              2,305,843,010,287,435,776   below 2^62   the shift K - s is at least 1; B[i] is an int32
+   4.6, 4.8  x[t][j] + r[j]                                      2,305,843,010,304,212,991   below 2^62   a residual value plus an out[i]
+   4.6       S[j] * SCORE_M[h], plus rounding                    6,917,529,025,493,598,208   below 2^63   S[j] is within 2^31 - 1 (section 7), SCORE_M[h] is an int32; rounding adds at most 2^61
+   4.6       zmax - z[j]                                         4,611,686,016,279,904,256   below 2^62   the magnitude of z[j] is below 2^61, because SCORE_K is at least 1
+   4.6       sum_j e[j]                                                 70,368,744,177,664   2^46         at most 65,536 positions, each at most 2^30; at least 2^30, since the largest z gives EXP[0], so inv is at most 2^32
+   4.6       e[j] * inv                                          4,611,686,018,427,387,904   2^62         e[j] is at most 2^30 and inv at most 2^32
+   4.7       g * 2^6                                                         1,073,741,824   2^30         g is within GELU_IN_MAX = 2^24
+   every one of the 20 is below 2^63, so it fits a signed 64-bit integer: yes
 ```
 
 - The list of products, and so the number of values a prover hands to the guest, is the one
@@ -532,6 +567,12 @@ $ python3 -I model/m1_products.py
   multipliers, biases, LayerNorm parameters, the position table as int32 and the two tables. The M0
   projection for hashing the weights in the guest moves with it, from 4.23 x 10^8 to 4.36 x 10^8 cycles
   (projected).
+- The last part is the table of SPEC-0003, section 9: for every valid weights file and every input, the
+  largest magnitude of 20 values inside the forward pass, each computed from the constants and validity
+  rules of the specification. All are below 2^63, so each fits a signed 64-bit integer (derived). The
+  script also evaluates the bounds of the seven products for every header the specification allows and
+  finds none above 2^31 - 1 (derived). Nothing in this part is measured, and nothing in it is specific
+  to GPT-2 124M.
 
 ## 8. The whole test suite: run times, memory, disk
 

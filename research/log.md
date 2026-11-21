@@ -514,3 +514,64 @@ Measured in the recorded run (transcript, sections 1 and 8), sizes as `du` print
 ### Next
 
 Milestone M2, the plain guest, after a go-ahead (`plan/BUILD-PLAN.md`).
+
+## 22 Nov 2026: the M1 record corrected after an audit
+
+An audit of the M1 branch, made from clean checkouts, found six faults in the record. None is in the
+programs, no measured figure changed, and the result of the exit test stands. Nothing was run again
+except one script, which takes nothing from the runs of this milestone.
+
+- **The bounds of SPEC-0003, section 9, now come from a script.** The section stated the largest
+  magnitudes of twelve intermediate values, eleven of them as figures, with no grade and no script, and
+  finding 6 above and section 1 of the specification rest on them. `model/m1_products.py` now computes
+  each bound from the constants of the specification, the limits of the header and the validity rules,
+  prints it, and stops with an error if one does not fit a signed 64-bit integer. Section 9 quotes that
+  output and grades it derived. What differs from the first text:
+
+  | | First text | Now (derived, `python3 -I model/m1_products.py`) |
+  |---|---|---|
+  | Rows | 12 | 20: added are the embedding sum, the sum behind the mean, `var`, `n[j]`, `o[j]`, `out[i]`, `x[t][j] + r[j]` and `S[j] * SCORE_M[h]` |
+  | Embedding product (4.2) | 2^55 | below 2^62, because the row now includes the rounding term of `rshr`, at most 2^61; the product itself is below 2^55 |
+  | `c[j] * inv` (4.3) | 2^57 | below 2^58, for the same reason |
+  | `n[j] * G[j]` (4.3) | about 2^52 | below 2^52, from a stated bound on `n[j]` |
+  | Input of `Quantise` plus rounding (4.4) | `o[j]` plus 2^29, no figure | below 2^44 |
+  | The other eight figures | | the same power of two, as "below 2^n" or as the exact power |
+
+  The bounds of the first text hold. The script also evaluates the bounds of the seven matrix products
+  for every header the specification allows, and none is above 2^31 - 1 (derived); section 7 said so
+  from the definitions alone. The rows of the table were listed by hand from section 4; the script
+  checks the arithmetic, not that the list is complete, and section 9 says so.
+- **One block of the transcript recorded again.** The output of `python3 -I model/m1_products.py` in
+  section 7 of `research/runs/M1-exit-test.md`, in a fresh clone at commit `19eb664`. Its first 17 lines
+  are the block recorded before, unchanged; the new part follows them. The note at the top of the
+  transcript says what was recorded at which commit. Between `f5b51f7`, where the rest was recorded, and
+  `19eb664`, the only file changed that is not a document is that script.
+- **`plan/ROADMAP.md` was stale.** Its phase table still said that M1 was next, while its backlog said
+  that M1 had passed. The table now says that M0 and M1 passed and M2 is next.
+- **Two sentences about GPT-2 were false as written.** `README.md` said the repository tracks nothing
+  derived from the weights, and `tests/README.md` that nothing under `tests/` comes from GPT-2's weights
+  or vocabulary files. Tracked are: SHA-256 digests of the downloaded files, of the integer weights file
+  and of the converted model's logits and top tokens; the converted model's greedy replies to the 20
+  prompts as token ids, which are content created with GPT-2; the token ids that GPT-2's tokenizer gives
+  for this repository's own prompts and calibration text; and the counts of the transcript. Not tracked,
+  as before: the weights, the vocabulary files, the integer weights file, the output of the float
+  reference. Both files now say this. No tracked file was added or removed.
+- **`docs/06-sources.md`: the M1 section stood inside the SP1 list.** The last two entries of the M0
+  sources (the patched `sha2` crate of the spike's guest, `protoc`) and the line that points to the M0
+  transcript came after the M1 heading and read as M1 sources. The M1 section now follows them.
+- **Finding 9 above claimed more than was measured.** It said that 11 activations hit a clamp "by one
+  unit" and graded the sentence measured. The program counts the values a clamp changed and does not
+  record by how much. The finding now gives the count as measured and words the rest as the transcript
+  does.
+- **"About half an hour" had no grade.** The time spent looking for a published integer scheme was not
+  measured. It is now labelled an estimate of the time spent in `docs/05-open-questions.md`,
+  `plan/DECISIONS.md` (D-008), `research/evidence/integer-schemes.md` and the method of the M1 entry
+  above. That entry also said the half hour was what `plan/ARCHITECTURE.md` asked; that document asked
+  for a published scheme to be reused if one fits and set no time, so the attribution is gone.
+- Changed: `model/m1_products.py`; `specs/SPEC-0003-integer-gpt2.md` (sections 1, 7 and 9; still Draft,
+  and no integer it defines changed); `research/runs/M1-exit-test.md` (the note on what was recorded
+  when, and the last block of section 7); the M1 entry above (the method, findings 6 and 9);
+  `plan/ROADMAP.md`; `README.md` ("Set up", and two lines that describe the script); `tests/README.md`;
+  `docs/06-sources.md`; `docs/05-open-questions.md`; `plan/DECISIONS.md`;
+  `research/evidence/integer-schemes.md`. `model/designs.py`, `model/model.py`, `model/m0_sp1.py` and
+  `model/m1_runs.py` are unchanged, and so is every figure they print.
