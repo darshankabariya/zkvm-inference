@@ -3,8 +3,8 @@
 Research project. The question: **can a general-purpose zkVM prove language-model inference at a useful cost,
 so that a new model or a new architecture needs no new prover?**
 
-Status, 20 Nov 2026: research notes, a cost model and draft specifications. There is no prover code yet and
-nothing here has been run on a GPU. Every number carries a grade (see "How numbers are graded").
+Status, 21 Nov 2026: research notes, a cost model, draft specifications and a build plan. There is no prover
+code yet and nothing here has been run on a GPU. The first build is decided: design 2 below, on GPT-2 124M. Every number carries a grade (see "How numbers are graded").
 
 ## Why
 
@@ -47,9 +47,12 @@ any zkVM, and none of them was run for this work.
 README.md        this file
 CLAUDE.md        rules for AI coding sessions in this repository
 docs/            00 question and yardstick, 01 baseline, 02 designs, 03 prior art,
-                 04 directions, 05 open questions, 06 sources
+                 04 choice of zkVM, 05 open questions, 06 sources, FAQ, explainer.html;
+                 docs/README.md is the research map: start there
 specs/           draft specifications (what a proof states; the checked matmul)
-plan/            roadmap and backlog, decisions, checklist before going public
+plan/            roadmap, decisions, architecture and build plan of the first prover, earlier candidate
+                 directions, prompts for the research and build sessions,
+                 checklist before going public
 model/           the cost model: model.py (baseline), designs.py (design estimates), kernels/ (RISC-V loops)
 research/        log of what was done, and evidence files with quotes from each zkVM's sources
 attachments/     local copies of fetched pages; not tracked (see attachments/README.md)
@@ -83,8 +86,9 @@ A derived number is never presented as measured. Vendor figures stay "asserted" 
 
 ## Where this is going
 
-[`plan/ROADMAP.md`](plan/ROADMAP.md) has the phases and the backlog. The collection phase ends with a choice
-of one direction from [`docs/04-directions.md`](docs/04-directions.md).
+To understand the research, start at [`docs/README.md`](docs/README.md). To see what is being built and in
+what order, read [`plan/ARCHITECTURE.md`](plan/ARCHITECTURE.md) and [`plan/BUILD-PLAN.md`](plan/BUILD-PLAN.md).
+[`plan/ROADMAP.md`](plan/ROADMAP.md) has the phases.
 
 ## Credit
 

@@ -33,14 +33,19 @@ is per H200 and no zkVM has a published rate on one. Reopen if: a better public 
 The baseline prices a workload the zkVMs were not designed for, from their published rates. Documents say so
 wherever a figure could be read as a ranking. Why: fairness, and accuracy.
 
+### D-006. First build: design 2 on GPT-2 124M (21 Nov 2026)
+
+The first prover uses design 2 (the guest checks each matmul by random projection) on GPT-2 124M. Why: no
+prover change, so it matches the thesis; the model is small and released under OpenAI's Modified MIT License; estimated compute is
+under a dollar per reply. Architecture in `plan/ARCHITECTURE.md`, milestones in `plan/BUILD-PLAN.md`.
+Reopen if: a stop rule in the build plan fires. This settles P-3 and P-5.
+
 ## Pending
 
 | Id | Decision | Options | Needed by |
 |---|---|---|---|
 | P-1 | Repository name | `zkvm-inference` is a working name | before going public |
 | P-2 | Licence | Apache-2.0, MIT, or dual | before going public |
-| P-3 | First direction | A to G in `docs/04-directions.md`; B matches the thesis exactly, A and G are cheap prerequisites | end of phase 1 |
-| P-4 | First zkVM | SP1, OpenVM, RISC Zero, ZisK, Airbender, Jolt; inputs in `docs/01-baseline.md` section 3 | end of phase 1 |
-| P-5 | First model | GPT-2 124M (small, permissive licence) proposed; a single Llama layer as an alternative | end of phase 1 |
+| P-4 | First zkVM | SP1 proposed; confirmed or replaced at milestone M0 after its GPU prover licence is read | milestone M0 |
 | P-6 | Is hiding the weights in scope? | no (first version), later, or required | before any security statement |
-| P-7 | Integer scheme | reuse a published one or define one | phase 3 |
+| P-7 | Integer scheme | reuse a published one or define one | milestone M1 |

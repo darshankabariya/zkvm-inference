@@ -139,12 +139,56 @@ Compute is therefore not the obstacle. Engineering is: an integer version of the
 check, the guest library, fitting each zkVM's memory and proof-size limits, a verifier package, negative
 tests, and a written security argument.
 
+## Why integers
+
+All four designs prove an integer version of the model.
+
+- None of the six zkVMs proves floating-point instructions natively. Where floats are supported they are
+  emulated in software; RISC Zero's documentation gives 60 to 140 cycles per basic floating-point operation.
+- The check of design 2 needs exact arithmetic. Floating-point rounding depends on the order of additions, so
+  an honest result would fail it. A June 2026 paper on training verification gives the same reason for
+  sampling entries instead (`03-prior-art.md`).
+
+The cost is fidelity: the integer model's replies differ somewhat from the original's. That difference is
+measured and reported, not hidden.
+
+## From design 2 to design 3
+
+Design 3 is design 2 with one routine replaced: the inner product written as a loop becomes a call to a
+precompile. The integer model, the hints, the challenge derivation, the check logic, the verifier and the
+tests are unchanged. Three things do change:
+
+1. A zkVM with the precompile is needed: written, and either accepted upstream or run as a fork. In SP1 a
+   precompile is compiled into the machine and changes its verifying key. OpenVM's extension mechanism adds
+   one without a fork, but OpenVM is 32-bit today, which makes the check's arithmetic dearer.
+2. The precompile must do field arithmetic, not only int8 products, because the check multiplies by random
+   numbers of about 120 bits. That is closer to the modular-arithmetic precompiles zkVMs already ship. This
+   is reasoning, not something checked against any zkVM's code.
+3. The security statement then also depends on the new circuit.
+
+Design 2 measures what share of its cycles are inner products. A small share means the precompile buys
+little; a large share is the evidence a proposal to a zkVM team would need.
+
+## Against the provers on the benchmark
+
+The benchmark lists two hand-built systems, both measured by it: 62,160 on Llama 3.1 8B, and 1,317 on Llama 4
+Maverick, a different and larger model.
+
+| | Multiple | Note |
+|---|---|---|
+| Design 2 | 1.5 x 10^5 to 2.7 x 10^5 at the fastest published zkVM rate | rough estimate; a few times above the measured figure for the same model |
+| Design 3 | 1.8 x 10^4 to 1.5 x 10^5 at the same rate | rough estimate and a lower bound; overlaps that figure |
+| Design 4 | 10^3 to 10^4 class | least certain |
+
+Neither design 2 nor design 3 is a cheaper way to prove one fixed model. What they offer is one prover for any
+model. Any public statement should say that in those words.
+
 ## Assumptions behind the estimates
 
 | Assumption | Value used | How to replace it with a measurement |
 |---|---|---|
 | Instructions per field multiply-accumulate in the check, at about 120-bit soundness | 15 | compile the check loop for RISC-V and count, as in `model/kernels/` |
 | Instructions per nonlinear value | 5, 10, 40 | compile real requantise, table-lookup and norm loops and count |
-| Cost of reading and hashing hints | 1.5 x 10^10 cycles for the Llama request | run a guest in a zkVM executor and read its cycle counter |
+| Cost of reading and hashing hints | 1.5 x 10^10 cycles for the Llama request, 10^9 for GPT-2; probably low by 2 to 3 times (`05-open-questions.md`, Q3) | run a guest in a zkVM executor and read its cycle counter |
 | Published prover rates carry over to these loops | yes | prove a slice on a rented GPU |
 | A large batch can share one weight pass | yes | write out the soundness argument for a shared challenge |

@@ -1,0 +1,73 @@
+# Research map
+
+Start here to understand the research. This page says what was found, in what order to read the rest, and
+what is still a guess. It contains no build planning; that lives in `../plan/`.
+
+## The research in ten lines
+
+1. A zkVM proves any program, so a model could be "just a program" and a new model would need no new prover.
+2. The yardstick is GPU time to prove one reply over GPU time to serve it (`00-question.md`).
+3. Run as ordinary code, Llama 3.1 8B would cost 2 x 10^7 to 10^9 times serving (`01-baseline.md`).
+4. The usual "million-fold" figure compares proving with running the same program natively. Running the
+   forward pass as scalar instructions is itself about 2 x 10^5 times dearer than GPU serving.
+5. So most of the gap is the instruction stream, not the proof: 7.5 trillion multiply-adds, 5 to 7
+   instructions each.
+6. At a 10,000 target the prover may spend 57 ps per multiply-add; one committed number costs about 135 ps in
+   a measured GPU prover. Ordinary code can never get there (`02-designs.md`).
+7. The way out is to stop proving multiply-adds one by one. There are three paths (below).
+8. None of the ideas is new. What was not found is a built and measured version on a general zkVM for a real
+   language model (`03-prior-art.md`).
+9. Design 1's figures are derived from measured inputs. The figures for the three paths are rough estimates.
+10. Nothing has been run on a GPU.
+
+## The three paths
+
+| | Path A: design 2 | Path B: design 3 | Path C: design 4 |
+|---|---|---|---|
+| Idea | The guest receives each matmul result and checks it with a random projection | The same, plus one built-in operation for inner products | A handful of built-in tensor operations; ordinary code only as glue and fallback |
+| Analogy | An auditor mixes the finished totals with secret random numbers and compares one number per row | The workshop buys one machine for the job that never stops | A kitchen of stations with a chef who can still do a step by hand |
+| Change to the zkVM | none | one precompile, once | several precompiles, once |
+| A new model needs | new guest code | new guest code | new guest code; uncovered operations run slower, not blocked |
+| Estimated cost, × serving | about 10^5 | 2 x 10^4 to 1.5 x 10^5 | 10^3 to 10^4 class |
+| What it depends on | instructions per checked product and per other value | the precompile's own cost through the zkVM's memory | where tensors live; which operations to cover |
+| Main doubt | the other 5.5 billion values dominate; the randomness needs a security argument | small gain over path A; needs the zkVM's maintainers | is it still a general-purpose zkVM |
+
+The paths are steps, not rivals. Path B is path A with one routine replaced by a call. Path C generalises
+path B from one operation to a small set.
+
+## Reading order
+
+| Read | To learn |
+|---|---|
+| `00-question.md` | the question, the yardstick, the terms |
+| `01-baseline.md`, short answer and section 4 | what ordinary code costs and where the cost goes |
+| `02-designs.md` | the three paths, the budget argument, every estimate and its assumptions |
+| `../specs/SPEC-0002-checked-matmul.md` | how the check of path A works, step by step |
+| `FAQ.md` | the questions already asked, with short answers |
+| `03-prior-art.md` | who has done what |
+| `04-zkvm-choice.md` | how the six zkVMs differ and why SP1 is proposed |
+| `05-open-questions.md` | what is assumed or unknown |
+| `01-baseline.md`, section 3 | the per-zkVM facts, when a detail is needed |
+| `06-sources.md`, `../research/evidence/` | where each figure comes from |
+
+`../model/model.py` and `../model/designs.py` print every derived figure. `explainer.html` is a self-contained
+page with an analogy and an interactive demo for each design; open it in a browser.
+
+## Solid, borrowed, guessed
+
+- **Solid:** operation counts (they reproduce the published parameter count); the serving time (measured by
+  the benchmark); instructions per multiply-add for ordinary code (counted in compiler output); the facts
+  about each zkVM read from its source.
+- **Borrowed:** prover speeds, published by the zkVM teams on Ethereum workloads; tessera's unit costs,
+  measured by that project on one H100.
+- **Guessed:** 15 instructions per product in the check; 5 to 40 per other value; the cost of reading and
+  hashing hints; that a large batch can share one weight pass; everything about path C's cost.
+
+## Questions that would move the picture most
+
+1. How many instructions do the check and the other values really take? (Q1, Q2) Decides whether path A is
+   10^5 or several times off, and whether path B is worth anything.
+2. Is the in-guest randomness sound as specified, and can a batch share it? (Q8, Q9)
+3. Does a published prover speed carry over to this workload? (Q4)
+4. For path C: do tensors live in the zkVM's memory or outside it? (Q20) The two answers differ by 40 times.
+5. Which integer version of a model, and how faithful is it? (Q22)

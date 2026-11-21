@@ -1,0 +1,29 @@
+# Prompt for the build session
+
+Paste the block below as the first message of a new session opened in this repository.
+
+```
+Build task: a first working prover for GPT-2 124M inside an unmodified zkVM, using design 2 (the guest
+checks each matmul by random projection instead of computing it).
+
+Read first, in this order: CLAUDE.md, README.md, plan/ARCHITECTURE.md, plan/BUILD-PLAN.md,
+specs/SPEC-0001-claim.md, specs/SPEC-0002-checked-matmul.md, docs/02-designs.md (the assumptions table).
+
+Today: milestone M0 only (toolchain spike), then stop and report:
+1. Read the licence files of SP1 and of its GPU prover; say in two lines whether research use and
+   publishing benchmarks are allowed. Quote the clauses.
+2. Install the SP1 toolchain locally. State what it installs and how large it is before installing, and
+   confirm it runs on this machine's operating system and processor.
+3. A trivial guest that reads a 100 MB input, hashes it and sums it: execute it locally and report the
+   cycle count and wall time.
+4. Show how hints are passed to a guest, with a ten-line example.
+5. Write the result into research/log.md and open a pull request from a dated branch. Do not merge.
+
+Rules: follow CLAUDE.md and the working rules in plan/BUILD-PLAN.md. No GPU rental and no spending without
+my go-ahead with a stated cost. No security claims. Every number is measured, with its command, or labelled
+an estimate. If a stop rule in plan/BUILD-PLAN.md fires, stop and report. Keep agents few and small.
+
+After M0 I will decide whether to continue to M1 (the integer model).
+```
+
+For later milestones, replace the "Today" paragraph with the milestone's row from `plan/BUILD-PLAN.md`.

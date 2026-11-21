@@ -11,7 +11,8 @@ and file-and-line references are in `research/evidence/`.
 - Llama 3.1 8B shape: https://huggingface.co/unsloth/Meta-Llama-3.1-8B-Instruct/blob/a2856192dd7c25b842431f39c179a6c2c2f627d1/config.json
   (a public mirror of the model's config; 8,030,261,248 parameters).
 - GPT-2 124M shape: 12 layers, width 768, MLP 3072, 12 heads, vocabulary 50,257 (the standard published
-  configuration; not re-fetched).
+  configuration; not re-fetched). Licence: "Modified MIT License", https://github.com/openai/gpt-2/blob/master/LICENSE
+  (read 21 Nov 2026); it asks that content created with GPT-2 be labelled as such.
 
 ## Design documents quoted
 

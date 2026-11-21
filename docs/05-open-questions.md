@@ -9,7 +9,7 @@ settled, move it to `research/log.md` with the result and update the documents t
 |---|---|---|---|
 | Q1 | A nonlinear value takes 5 to 40 RISC-V instructions (requantise, table lookup, norm scaling, exp) | designs 2 and 3 | compile real loops and count |
 | Q2 | One field multiply-accumulate of the check takes about 15 instructions at about 120-bit soundness | design 2 | compile the check loop for 64-bit and 32-bit targets and count |
-| Q3 | Reading and hashing the hints costs about 1.5 x 10^10 cycles for the Llama request | design 2 | run a guest in an executor and read the counter |
+| Q3 | Reading and hashing the hints costs about 1.5 x 10^10 cycles for the Llama request and 10^9 for GPT-2. Probably low: the hints are 2.15 x 10^9 and 1.96 x 10^8 values (8.6 GB and 0.78 GB), and 15 cycle-equivalents per value would give 3.2 x 10^10 and 2.9 x 10^9, adding 7 % and 15 % to the totals | design 2 | run a guest in an executor and read the counter |
 | Q4 | Published rates on Ethereum blocks, CoreMark and fibonacci carry over to these loops | every multiple | prove a slice on a GPU |
 | Q5 | A blocked loop order keeps the per-shard memory boundary cost at 3 to 12 % | design 1, SP1 | derive it properly, then measure |
 | Q6 | The packed kernel's 8/3 storage and offset bookkeeping are negligible | design 1 | count them |
