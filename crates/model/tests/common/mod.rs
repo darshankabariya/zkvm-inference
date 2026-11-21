@@ -4,7 +4,9 @@
 use std::path::PathBuf;
 
 pub fn repo_file(rel: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..").join(rel)
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(rel)
 }
 
 pub fn read_bytes(rel: &str) -> Vec<u8> {
@@ -29,7 +31,10 @@ where
 
 /// A token file: (identifier, token ids) per line.
 pub fn token_file(rel: &str) -> Vec<(String, Vec<u32>)> {
-    lines(rel).into_iter().map(|w| (w[0].clone(), ints(&w[1..]))).collect()
+    lines(rel)
+        .into_iter()
+        .map(|w| (w[0].clone(), ints(&w[1..])))
+        .collect()
 }
 
 pub const SYNTH: [&str; 3] = ["synth-a", "synth-b", "synth-c"];

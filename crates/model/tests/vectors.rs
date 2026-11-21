@@ -38,7 +38,11 @@ fn layer_norm() {
     assert_eq!(all.len() % 5, 0);
     for case in all.chunks(5) {
         let eps: i64 = case[0][2].parse().unwrap();
-        let (x, g, b): (Vec<i32>, Vec<i32>, Vec<i32>) = (ints(&case[1][1..]), ints(&case[2][1..]), ints(&case[3][1..]));
+        let (x, g, b): (Vec<i32>, Vec<i32>, Vec<i32>) = (
+            ints(&case[1][1..]),
+            ints(&case[2][1..]),
+            ints(&case[3][1..]),
+        );
         let want: Vec<i64> = ints(&case[4][1..]);
         let mut got = vec![0i64; x.len()];
         prim::layer_norm(&x, &g, &b, eps, &mut got);
@@ -66,7 +70,11 @@ fn requant() {
     let all = lines("tests/vectors/requant.txt");
     for w in &all {
         let v: Vec<i64> = ints(&w[1..]);
-        assert_eq!(prim::requant(v[0] as i32, v[1] as i32, (v[2] - v[3]) as u32), v[4], "{w:?}");
+        assert_eq!(
+            prim::requant(v[0] as i32, v[1] as i32, (v[2] - v[3]) as u32),
+            v[4],
+            "{w:?}"
+        );
     }
     assert!(all.len() >= 300);
 }
@@ -100,7 +108,11 @@ fn gelu_softmax_and_the_tables() {
         match v[0].as_str() {
             "exp" | "gelu" => {
                 let table = if v[0] == "exp" { &w.exp } else { &w.gelu };
-                assert_eq!(table[v[1].parse::<usize>().unwrap()], v[2].parse::<i32>().unwrap(), "{v:?}");
+                assert_eq!(
+                    table[v[1].parse::<usize>().unwrap()],
+                    v[2].parse::<i32>().unwrap(),
+                    "{v:?}"
+                );
                 entries += 1;
             }
             "exp_entries" => assert_eq!(w.exp.len(), v[1].parse::<usize>().unwrap()),

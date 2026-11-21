@@ -52,7 +52,15 @@ pub trait Products {
 
     /// `s[i][j] = sum_c q[i][c] * k[j][c]` for every new position `i` and every `j <= i`.
     /// `q`: `new * d` (new positions only). `k`: `(first + new) * d` (all positions). `s`: packed.
-    fn scores(&mut self, id: ProductId, q: &[i32], k: &[i32], d: usize, first: usize, s: &mut [i32]);
+    fn scores(
+        &mut self,
+        id: ProductId,
+        q: &[i32],
+        k: &[i32],
+        d: usize,
+        first: usize,
+        s: &mut [i32],
+    );
 
     /// `o[i][c] = sum_{j <= i} p[i][j] * v[j][c]` for every new position `i`.
     /// `p`: packed, like `s`. `v`: `(first + new) * d`. `o`: `new * d`.
@@ -118,11 +126,27 @@ pub fn mix_row(p: &[i32], v: &[i32], d: usize, o: &mut [i32]) {
 pub struct Direct;
 
 impl Products for Direct {
-    fn linear(&mut self, _id: ProductId, w: &[u8], rows: usize, n: usize, x: &[i32], y: &mut [i32]) {
+    fn linear(
+        &mut self,
+        _id: ProductId,
+        w: &[u8],
+        rows: usize,
+        n: usize,
+        x: &[i32],
+        y: &mut [i32],
+    ) {
         linear_rows(w, rows, n, x, y);
     }
 
-    fn scores(&mut self, _id: ProductId, q: &[i32], k: &[i32], d: usize, first: usize, s: &mut [i32]) {
+    fn scores(
+        &mut self,
+        _id: ProductId,
+        q: &[i32],
+        k: &[i32],
+        d: usize,
+        first: usize,
+        s: &mut [i32],
+    ) {
         let mut at = 0;
         for (r, qr) in q.chunks_exact(d).enumerate() {
             let len = first + r + 1;

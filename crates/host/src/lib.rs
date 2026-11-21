@@ -64,8 +64,13 @@ pub struct Threaded {
 
 impl Threaded {
     pub fn new() -> Self {
-        let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
-        Threaded { threads, min_work: 1 << 22 }
+        let threads = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(1);
+        Threaded {
+            threads,
+            min_work: 1 << 22,
+        }
     }
 
     fn parts(&self, work: usize) -> usize {
@@ -102,7 +107,15 @@ fn triangle_runs(first: usize, new: usize, parts: usize) -> Vec<(usize, usize, u
 }
 
 impl Products for Threaded {
-    fn linear(&mut self, _id: ProductId, w: &[u8], rows: usize, n: usize, x: &[i32], y: &mut [i32]) {
+    fn linear(
+        &mut self,
+        _id: ProductId,
+        w: &[u8],
+        rows: usize,
+        n: usize,
+        x: &[i32],
+        y: &mut [i32],
+    ) {
         let parts = self.parts(y.len() * n);
         if parts == 1 {
             return product::linear_rows(w, rows, n, x, y);
@@ -121,7 +134,15 @@ impl Products for Threaded {
         });
     }
 
-    fn scores(&mut self, id: ProductId, q: &[i32], k: &[i32], d: usize, first: usize, s: &mut [i32]) {
+    fn scores(
+        &mut self,
+        id: ProductId,
+        q: &[i32],
+        k: &[i32],
+        d: usize,
+        first: usize,
+        s: &mut [i32],
+    ) {
         let parts = self.parts(s.len() * d);
         if parts == 1 {
             return product::Direct.scores(id, q, k, d, first, s);
@@ -195,20 +216,35 @@ pub fn digests<P: Products>(
     for (ident, ids) in sequences {
         let mut st = model.start();
         let mut stages = StageDigests(Vec::new());
-        let logits =
-            model.extend(&mut st, ids, Logits::All, prod, &mut stages).map_err(|e| format!("{ident}: {e:?}"))?;
+        let logits = model
+            .extend(&mut st, ids, Logits::All, prod, &mut stages)
+            .map_err(|e| format!("{ident}: {e:?}"))?;
         if layers {
             for (name, digest) in &stages.0 {
                 writeln!(out, "stage {ident} {name} {digest}").unwrap();
             }
         }
-        let top: Vec<i32> = logits.chunks_exact(vocab).map(|row| prim::argmax(row) as i32).collect();
-        writeln!(out, "prompt {ident} tokens {} logits {} top {}", ids.len(), digest_i32(&logits), digest_i32(&top))
-            .unwrap();
+        let top: Vec<i32> = logits
+            .chunks_exact(vocab)
+            .map(|row| prim::argmax(row) as i32)
+            .collect();
+        writeln!(
+            out,
+            "prompt {ident} tokens {} logits {} top {}",
+            ids.len(),
+            digest_i32(&logits),
+            digest_i32(&top)
+        )
+        .unwrap();
         positions += ids.len();
         count += logits.len();
     }
-    writeln!(out, "total sequences {} positions {positions} logits {count}", sequences.len()).unwrap();
+    writeln!(
+        out,
+        "total sequences {} positions {positions} logits {count}",
+        sequences.len()
+    )
+    .unwrap();
     Ok(out)
 }
 

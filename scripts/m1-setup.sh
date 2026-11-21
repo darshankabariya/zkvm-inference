@@ -48,6 +48,7 @@ if [ "$ENV_ONLY" = 1 ]; then
   # --inexact: leave the packages of the float reference in place if an earlier run installed them
   UV_NO_PROGRESS=1 uv sync --project convert --frozen --inexact 2>&1 | scrub
   "$M1_PYTHON" -I -c 'import sys, numpy; print("python", sys.version.split()[0], "numpy", numpy.__version__)'
+  du -sh convert/.venv
   exit 0
 fi
 
@@ -56,7 +57,7 @@ UV_NO_PROGRESS=1 uv sync --project convert --extra float --frozen 2>&1 | scrub
 "$M1_PYTHON" -I -c 'import sys, numpy, torch, transformers, safetensors, tokenizers
 print("python", sys.version.split()[0], "numpy", numpy.__version__, "torch", torch.__version__,
       "transformers", transformers.__version__, "safetensors", safetensors.__version__,
-      "tokenizers", tokenizers.__version__)' 2>/dev/null
+      "tokenizers", tokenizers.__version__)'
 
 step "2/3 GPT-2 124M, openai-community/gpt2 at revision $REVISION, into $GPT2_DIR"
 mkdir -p "$GPT2_DIR"
@@ -95,5 +96,10 @@ else
   echo "      The converter uses floating point (README.md, 'Set up'); the tests then compare the two"
   echo "      implementations on this file, and skip the comparison with the recorded digests."
 fi
+
+step "what is on disk now (du counts in powers of 1024)"
+du -sh convert/.venv "$GPT2_DIR"
+wc -c "$M1_WEIGHTS"
+echo "uv keeps the packages it downloaded in its own cache, outside this checkout (uv cache dir)."
 
 printf '\nM1 SET-UP DONE (wall time of this script: %d s)\n' "$SECONDS"

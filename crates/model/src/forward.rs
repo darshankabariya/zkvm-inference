@@ -71,13 +71,22 @@ impl<'a> Model<'a> {
         let bits_d = act_bits(w.cfg.n_embd);
         let bits_mlp = act_bits(w.cfg.d_mlp);
         let qk_max = (1i64 << qk_bits(w.cfg.d_head())) - 1;
-        Ok(Model { w, bits_d, bits_mlp, qk_max })
+        Ok(Model {
+            w,
+            bits_d,
+            bits_mlp,
+            qk_max,
+        })
     }
 
     /// A state with no position processed.
     pub fn start(&self) -> State {
         let n = self.w.cfg.n_layer * self.w.cfg.n_head;
-        State { t: 0, keys: vec![Vec::new(); n], values: vec![Vec::new(); n] }
+        State {
+            t: 0,
+            keys: vec![Vec::new(); n],
+            values: vec![Vec::new(); n],
+        }
     }
 
     /// Processes further tokens and returns the logits asked for, in units of 2^-16.
@@ -154,10 +163,23 @@ impl<'a> Model<'a> {
     }
 
     /// Section 4.6: the attention half of a block, for the new rows.
-    fn attention<P: Products>(&self, l: usize, layer: &Layer, st: &mut State, x: &mut [i32], new: usize, prod: &mut P) {
+    fn attention<P: Products>(
+        &self,
+        l: usize,
+        layer: &Layer,
+        st: &mut State,
+        x: &mut [i32],
+        new: usize,
+        prod: &mut P,
+    ) {
         let cfg = &self.w.cfg;
         let (d, h, dh, first) = (cfg.n_embd, cfg.n_head, cfg.d_head(), st.t);
-        let id = |kind, head| ProductId { kind, layer: l, head, first_row: first };
+        let id = |kind, head| ProductId {
+            kind,
+            layer: l,
+            head,
+            first_row: first,
+        };
 
         let mut act = vec![0i32; new * d];
         let mut shifts = vec![0u32; new];
@@ -189,7 +211,14 @@ impl<'a> Model<'a> {
         let mut o = vec![0i64; new * d];
         for hd in 0..h {
             let (keys, values) = (&st.keys[l * h + hd], &st.values[l * h + hd]);
-            prod.scores(id(Kind::Scores, hd), &q[hd * new * dh..(hd + 1) * new * dh], keys, dh, first, &mut s);
+            prod.scores(
+                id(Kind::Scores, hd),
+                &q[hd * new * dh..(hd + 1) * new * dh],
+                keys,
+                dh,
+                first,
+                &mut s,
+            );
             let (m, k) = (layer.score_m[hd], layer.score_k[hd]);
             let mut at = 0;
             for r in 0..new {
@@ -217,10 +246,23 @@ impl<'a> Model<'a> {
     }
 
     /// Section 4.8: the MLP half of a block, for the new rows.
-    fn mlp<P: Products>(&self, l: usize, layer: &Layer, first: usize, x: &mut [i32], new: usize, prod: &mut P) {
+    fn mlp<P: Products>(
+        &self,
+        l: usize,
+        layer: &Layer,
+        first: usize,
+        x: &mut [i32],
+        new: usize,
+        prod: &mut P,
+    ) {
         let cfg = &self.w.cfg;
         let (d, f) = (cfg.n_embd, cfg.d_mlp);
-        let id = |kind| ProductId { kind, layer: l, head: 0, first_row: first };
+        let id = |kind| ProductId {
+            kind,
+            layer: l,
+            head: 0,
+            first_row: first,
+        };
 
         let mut act = vec![0i32; new * d];
         let mut shifts = vec![0u32; new];
@@ -240,7 +282,14 @@ impl<'a> Model<'a> {
         }
         let mut y = vec![0i32; new * d];
         prod.linear(id(Kind::MlpProj), layer.mproj_w, d, f, &act2, &mut y);
-        Self::add_to_residual(x, &y, &layer.mproj_m, &layer.mproj_b, layer.mproj_k, &shifts);
+        Self::add_to_residual(
+            x,
+            &y,
+            &layer.mproj_m,
+            &layer.mproj_b,
+            layer.mproj_k,
+            &shifts,
+        );
     }
 
     /// Section 4.9: the logits of the given residual rows.
@@ -252,7 +301,12 @@ impl<'a> Model<'a> {
         let mut shifts = vec![0u32; rows];
         self.normalise(x, &w.lnf_g, &w.lnf_b, &mut act, &mut shifts);
         let mut y = vec![0i32; rows * v];
-        let id = ProductId { kind: Kind::Head, layer: w.cfg.n_layer, head: 0, first_row };
+        let id = ProductId {
+            kind: Kind::Head,
+            layer: w.cfg.n_layer,
+            head: 0,
+            first_row,
+        };
         prod.linear(id, w.head_w, v, d, &act, &mut y);
         for (r, yr) in y.chunks_exact_mut(v).enumerate() {
             let sh = w.head_k - shifts[r];
@@ -266,7 +320,12 @@ impl<'a> Model<'a> {
 
 /// The greedy reply to a prompt: `n_new` tokens, each the arg-max (section 4.10) of the logits at
 /// the position before it. Starts from an empty state.
-pub fn greedy<P: Products>(model: &Model, prompt: &[u32], n_new: usize, prod: &mut P) -> Result<Vec<u32>, Error> {
+pub fn greedy<P: Products>(
+    model: &Model,
+    prompt: &[u32],
+    n_new: usize,
+    prod: &mut P,
+) -> Result<Vec<u32>, Error> {
     if n_new == 0 {
         return Ok(Vec::new());
     }

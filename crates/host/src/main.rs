@@ -20,16 +20,27 @@ const USAGE: &str = "usage:
 fn run() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mode = args.first().ok_or(USAGE)?.as_str();
-    let (mut weights, mut tokens, mut layers, mut n_new, mut threads) = (None, None, false, 16usize, None);
+    let (mut weights, mut tokens, mut layers, mut n_new, mut threads) =
+        (None, None, false, 16usize, None);
     let mut it = args[1..].iter();
     while let Some(arg) = it.next() {
-        let mut value = |name: &str| it.next().cloned().ok_or(format!("{name} needs a value\n{USAGE}"));
+        let mut value = |name: &str| {
+            it.next()
+                .cloned()
+                .ok_or(format!("{name} needs a value\n{USAGE}"))
+        };
         match arg.as_str() {
             "--weights" => weights = Some(value("--weights")?),
             "--tokens" => tokens = Some(value("--tokens")?),
             "--layers" => layers = true,
             "--new" => n_new = value("--new")?.parse().map_err(|e| format!("--new: {e}"))?,
-            "--threads" => threads = Some(value("--threads")?.parse::<usize>().map_err(|e| format!("--threads: {e}"))?),
+            "--threads" => {
+                threads = Some(
+                    value("--threads")?
+                        .parse::<usize>()
+                        .map_err(|e| format!("--threads: {e}"))?,
+                )
+            }
             other => return Err(format!("unknown argument {other}\n{USAGE}")),
         }
     }

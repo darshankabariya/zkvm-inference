@@ -12,6 +12,10 @@ pub const VERSION: u32 = 1;
 /// Length of the header in bytes.
 pub const HEADER_BYTES: usize = 64;
 
+// File offsets and lengths are computed in `usize`; the largest configuration the header allows
+// needs more than 32 bits. Native targets and SP1's guest target are 64-bit.
+const _: () = assert!(usize::BITS >= 64);
+
 /// Why a weights file, or an input to the forward pass, was rejected.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
@@ -53,7 +57,13 @@ impl Config {
     fn n_i32(&self) -> usize {
         let (d, f, h, v) = (self.n_embd, self.d_mlp, self.n_head, self.vocab);
         let layer = 2 * d + (1 + 6 * d) + 2 * h + (1 + 2 * d) + 2 * d + (1 + 2 * f) + (1 + 2 * d);
-        self.n_exp + self.n_gelu + self.n_ctx * d + self.n_layer * layer + 2 * d + (1 + v) + (1 + v + d)
+        self.n_exp
+            + self.n_gelu
+            + self.n_ctx * d
+            + self.n_layer * layer
+            + 2 * d
+            + (1 + v)
+            + (1 + v + d)
     }
 
     /// Number of int8 values in the file.
@@ -126,7 +136,10 @@ impl<'a> Reader<'a> {
     fn i32s(&mut self, n: usize) -> Vec<i32> {
         let bytes = &self.data[self.at..self.at + 4 * n];
         self.at += 4 * n;
-        bytes.chunks_exact(4).map(|c| i32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect()
+        bytes
+            .chunks_exact(4)
+            .map(|c| i32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+            .collect()
     }
 
     fn shift(&mut self, lo: i32, name: &'static str) -> Result<u32, Error> {
@@ -172,22 +185,37 @@ impl<'a> Weights<'a> {
         if data[48..HEADER_BYTES].iter().any(|&b| b != 0) {
             return Err(Error::Header("reserved"));
         }
-        let ok = |cond: bool, name: &'static str| if cond { Ok(()) } else { Err(Error::Header(name)) };
+        let ok = |cond: bool, name: &'static str| {
+            if cond {
+                Ok(())
+            } else {
+                Err(Error::Header(name))
+            }
+        };
         ok((1..=64).contains(&cfg.n_layer), "n_layer")?;
         ok((1..=64).contains(&cfg.n_head), "n_head")?;
-        ok((1..=4096).contains(&cfg.n_embd) && cfg.n_embd % cfg.n_head == 0, "n_embd")?;
+        ok(
+            (1..=4096).contains(&cfg.n_embd) && cfg.n_embd % cfg.n_head == 0,
+            "n_embd",
+        )?;
         ok((1..=65536).contains(&cfg.n_ctx), "n_ctx")?;
         ok((1..=1 << 24).contains(&cfg.vocab), "vocab")?;
         ok((1..=16384).contains(&cfg.d_mlp), "d_mlp")?;
         ok(cfg.ln_eps >= 1 && cfg.ln_eps < 1 << 31, "ln_eps")?;
         ok((1..=1 << 20).contains(&cfg.n_exp), "n_exp")?;
-        ok((2..=1 << 20).contains(&cfg.n_gelu) && cfg.n_gelu % 2 == 0, "n_gelu")?;
+        ok(
+            (2..=1 << 20).contains(&cfg.n_gelu) && cfg.n_gelu % 2 == 0,
+            "n_gelu",
+        )?;
         if data.len() != cfg.file_size() {
             return Err(Error::Length);
         }
 
         let (d, f, h, v) = (cfg.n_embd, cfg.d_mlp, cfg.n_head, cfg.vocab);
-        let mut r = Reader { data, at: HEADER_BYTES };
+        let mut r = Reader {
+            data,
+            at: HEADER_BYTES,
+        };
         let exp = r.i32s(cfg.n_exp);
         if exp[0] != 1 << 30 || exp.iter().any(|&e| !(0..=1 << 30).contains(&e)) {
             return Err(Error::Value("exp"));
@@ -240,8 +268,24 @@ impl<'a> Weights<'a> {
             let mproj_m = r.i32s(d);
             let mproj_b = r.i32s(d);
             ints.push(Ints {
-                ln1_g, ln1_b, attn_k, attn_m, attn_b, score_m, score_k, proj_k, proj_m, proj_b,
-                ln2_g, ln2_b, fc_k, fc_m, fc_b, mproj_k, mproj_m, mproj_b,
+                ln1_g,
+                ln1_b,
+                attn_k,
+                attn_m,
+                attn_b,
+                score_m,
+                score_k,
+                proj_k,
+                proj_m,
+                proj_b,
+                ln2_g,
+                ln2_b,
+                fc_k,
+                fc_m,
+                fc_b,
+                mproj_k,
+                mproj_m,
+                mproj_b,
             });
         }
         let lnf_g = r.i32s(d);
@@ -261,10 +305,24 @@ impl<'a> Weights<'a> {
         let mut layers = Vec::with_capacity(cfg.n_layer);
         for i in ints {
             layers.push(Layer {
-                ln1_g: i.ln1_g, ln1_b: i.ln1_b, attn_k: i.attn_k, attn_m: i.attn_m, attn_b: i.attn_b,
-                score_m: i.score_m, score_k: i.score_k, proj_k: i.proj_k, proj_m: i.proj_m,
-                proj_b: i.proj_b, ln2_g: i.ln2_g, ln2_b: i.ln2_b, fc_k: i.fc_k, fc_m: i.fc_m,
-                fc_b: i.fc_b, mproj_k: i.mproj_k, mproj_m: i.mproj_m, mproj_b: i.mproj_b,
+                ln1_g: i.ln1_g,
+                ln1_b: i.ln1_b,
+                attn_k: i.attn_k,
+                attn_m: i.attn_m,
+                attn_b: i.attn_b,
+                score_m: i.score_m,
+                score_k: i.score_k,
+                proj_k: i.proj_k,
+                proj_m: i.proj_m,
+                proj_b: i.proj_b,
+                ln2_g: i.ln2_g,
+                ln2_b: i.ln2_b,
+                fc_k: i.fc_k,
+                fc_m: i.fc_m,
+                fc_b: i.fc_b,
+                mproj_k: i.mproj_k,
+                mproj_m: i.mproj_m,
+                mproj_b: i.mproj_b,
                 attn_w: r.i8s(3 * d * d),
                 proj_w: r.i8s(d * d),
                 fc_w: r.i8s(f * d),
@@ -273,6 +331,20 @@ impl<'a> Weights<'a> {
         }
         let head_w = r.i8s(v * d);
         debug_assert_eq!(r.at, data.len());
-        Ok(Weights { cfg, exp, gelu, wpe, layers, lnf_g, lnf_b, head_k, head_m, emb_k, emb_m, emb_c, head_w })
+        Ok(Weights {
+            cfg,
+            exp,
+            gelu,
+            wpe,
+            layers,
+            lnf_g,
+            lnf_b,
+            head_k,
+            head_m,
+            emb_k,
+            emb_m,
+            emb_c,
+            head_w,
+        })
     }
 }
