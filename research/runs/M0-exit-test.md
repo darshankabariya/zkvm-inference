@@ -20,16 +20,18 @@ How to read it:
 - Commands are shown as run from the repository root. `<repo>` stands for the repository root and `~` for
   the home directory. The scripts make that substitution in their own output; in section 6 it was made
   afterwards with `sed`.
-- **What was recorded when.** Sections 1 and 2 are from the first session of 21 Nov 2026. Sections 4, 6
+- **What was recorded when.** Section 2 is from the first session of 21 Nov 2026. Sections 4, 6
   and 7 were recorded later the same day, in a fresh clone of this repository at the commit that added
   `scripts/m0-extra-runs.sh` (`e3340b1`), in this order: the first three runs of section 6, then section
-  4, then section 7. The fourth run of section 6 was made last, in a second fresh clone at commit
+  4, then section 7. The fourth run of section 6 was made after those, in a second fresh clone at commit
   `2c304d4`, which has the same scripts. `model/m0_sp1.py` was changed after that only in what it prints
   about cases that were run more than once (section 8); on the log of section 4 it still prints the
   block shown there. Together these runs replace an earlier recording, whose text quoted a few
   figures from runs it did not show. Every cycle count and PGU figure came out the same as in that
   recording, and the same in every run here. Wall times and memory differ from run to run; section 8
-  says by how much.
+  says by how much. Section 1 was recorded last, in another fresh clone, at commit `f5943a8`. It
+  replaces a recording from the first session that did not show how the files it reads were fetched;
+  section 1 says what differs.
 - **Cycles** are RISC-V instructions executed, `ecall` included: SP1's
   `ExecutionReport::total_instruction_count()`.
 - **PGU** is SP1's prover gas, `ExecutionReport::gas()`. Section 5 shows what it leaves out.
@@ -62,6 +64,13 @@ How to read it:
 Read in a shallow clone of the release tag, kept under the ignored `attachments/raw/` and never built or
 run. The summary and the quoted clauses are in `research/evidence/sp1-findings.md`, section H1.
 
+The block below was recorded on 21 Nov 2026 in a fresh clone of this repository at commit `f5943a8`,
+where `attachments/` holds nothing but its README. Every file under `attachments/raw/` that a command
+reads is made by a command above it: the `git clone` line fetches SP1's source, the first `curl` line
+the archive of the GPU prover's server (the one large download; the `stat` line gives its size), and the
+other three `curl` lines the three licence pages. The `git clone` line prints progress messages, which
+are left out; the `mkdir` and `curl` lines print nothing. Everything else is shown as printed.
+
 ```
 $ git clone --depth 1 --branch v6.10.0 https://github.com/succinctlabs/sp1.git attachments/raw/sp1-src/sp1-v6.10.0
 $ git -C attachments/raw/sp1-src/sp1-v6.10.0 rev-parse HEAD
@@ -84,30 +93,64 @@ $ sed -n '84,87p' attachments/raw/sp1-src/sp1-v6.10.0/crates/cuda/src/server.rs
             let repo = "succinctlabs/sp1";
             let static_url = format!("https://github.com/{repo}/releases/download");
             let asset_name = format!("sp1_gpu_server_{version}_x86_64.tar.gz");
+$ sed -n '106p' attachments/raw/sp1-src/sp1-v6.10.0/crates/cuda/src/server.rs
+                    let url = format!("{static_url}/{version}/{asset_name}");
 $ sed -n '302p' attachments/raw/sp1-src/sp1-v6.10.0/.github/workflows/release.yml
           cargo build --release --bin sp1-gpu-server
+$ mkdir -p attachments/raw/m0-licence/gpu-server-asset
+$ curl -fsSL -o attachments/raw/m0-licence/gpu-server-asset/sp1_gpu_server_v6.10.0_x86_64.tar.gz https://github.com/succinctlabs/sp1/releases/download/v6.10.0/sp1_gpu_server_v6.10.0_x86_64.tar.gz
 $ tar -tzvf attachments/raw/m0-licence/gpu-server-asset/sp1_gpu_server_v6.10.0_x86_64.tar.gz | awk '{print $1, $5, $NF}'
 -rwxr-xr-x 263979648 sp1-gpu-server
 $ shasum -a 256 attachments/raw/m0-licence/gpu-server-asset/sp1_gpu_server_v6.10.0_x86_64.tar.gz | cut -d' ' -f1
 20ee4b96fa6e5a2ce8a9da523ee42b75c698658ae1d4366e57b52bdd642f1bdb
 $ stat -f '%z bytes' attachments/raw/m0-licence/gpu-server-asset/sp1_gpu_server_v6.10.0_x86_64.tar.gz
 141003249 bytes
-$ grep -c -i benchmark attachments/raw/m0-licence/nvidia-cuda-eula.txt attachments/raw/m0-licence/nvidia-driver-licence.txt attachments/raw/m0-licence/succinct-legal-disclaimer.txt
+$ curl -fsSL -o attachments/raw/m0-licence/nvidia-cuda-eula.html https://docs.nvidia.com/cuda/eula/index.html
+$ curl -fsSL -o attachments/raw/m0-licence/nvidia-driver-licence.html https://www.nvidia.com/en-us/drivers/nvidia-license/
+$ curl -fsSL -o attachments/raw/m0-licence/succinct-legal-disclaimer.html https://docs.succinct.xyz/legal/disclaimer
+$ for n in nvidia-cuda-eula nvidia-driver-licence succinct-legal-disclaimer; do python3 -I research/evidence/scripts/htmltext.py attachments/raw/m0-licence/$n.html attachments/raw/m0-licence/$n.txt; done
+attachments/raw/m0-licence/nvidia-cuda-eula.txt 77321
+attachments/raw/m0-licence/nvidia-driver-licence.txt 43980
+attachments/raw/m0-licence/succinct-legal-disclaimer.txt 5419
+$ grep -c -i benchmark attachments/raw/m0-licence/nvidia-cuda-eula.txt attachments/raw/m0-licence/nvidia-driver-licence.txt attachments/raw/m0-licence/succinct-legal-disclaimer.txt | sort
+attachments/raw/m0-licence/nvidia-cuda-eula.txt:0
 attachments/raw/m0-licence/nvidia-driver-licence.txt:0
 attachments/raw/m0-licence/succinct-legal-disclaimer.txt:0
-attachments/raw/m0-licence/nvidia-cuda-eula.txt:0
 $ grep -rn 'add_global_init_and_finalize_counts' --include='*.rs' attachments/raw/sp1-src/sp1-v6.10.0 | sed 's#attachments/raw/sp1-src/sp1-v6.10.0/##'
 crates/core/executor/src/vm/gas.rs:285:    pub fn add_global_init_and_finalize_counts(
 ```
 
-The three text files in the `grep -c -i benchmark` line are the plain text of
-https://docs.nvidia.com/cuda/eula/index.html, https://www.nvidia.com/en-us/drivers/nvidia-license/ and
-https://docs.succinct.xyz/legal/disclaimer, fetched with `curl` on 21 Nov 2026 and converted with
-`research/evidence/scripts/htmltext.py`. The archive in the `tar` line is the release asset
-`sp1_gpu_server_v6.10.0_x86_64.tar.gz`, downloaded to list its contents; it was not run. The `stat` line
-gives its size in bytes and was run later the same day. The last command is the search behind the
-statement that SP1's gas report has no caller for the function that would count memory initialise and
-finalise rows.
+What the lines are:
+
+- **The archive.** The two `sed` lines on `crates/cuda/src/server.rs` show where SP1's SDK builds the
+  address it downloads the GPU prover's server from; the first `curl` line fetches that address for
+  release `v6.10.0`. The archive was downloaded to list its contents. It was not unpacked by these
+  commands and nothing in it was run. The `stat` line gives its size in bytes (`stat -f` is the form
+  of the command on macOS).
+- **The three pages** are NVIDIA's CUDA licence, NVIDIA's driver licence and Succinct's disclaimer, as
+  served on 21 Nov 2026. The pages carry no version number, so a later fetch may give other text.
+  `research/evidence/scripts/htmltext.py` removes the markup and writes the text as a single line; the
+  number it prints after each file name is the length of that text in characters. Because each text is
+  one line, `grep -c` prints 0 when the word occurs nowhere in it and would print 1 otherwise. The
+  `| sort` after it fixes the order of the three lines (see below).
+- **The last command** is the search behind the statement that SP1's gas report has no caller for the
+  function that would count memory initialise and finalise rows.
+
+What differs from the first recording of this section, which this block replaces:
+
+- The lines `sed -n '106p'`, `mkdir`, `curl` and `for n in ...` are new. The first recording read the
+  archive and the three text files without showing how they were made.
+- Every command the two recordings share printed the same values.
+- The `grep -c` line now ends in `| sort`, and its three lines are in sorted order. The first recording
+  had no `| sort` and showed the lines in an order that was neither sorted nor the order of the
+  arguments, which is the order the system's `grep` prints them in. The likely reason: in the
+  interactive shell of the development machine `grep` is a function that runs ugrep, and the command
+  typed there three times without `| sort` printed the lines in two different orders. With `| sort`
+  both programs print what is shown.
+- The archive and the three pages fetched for this recording are byte for byte the ones fetched in the
+  first session: the SHA-256 of the archive is the one recorded then, and the SHA-256 of each page and
+  of its text was compared with the copy kept from that session. That copy is not tracked, so the
+  comparison of the pages cannot be repeated from a clone.
 
 Two lines:
 

@@ -267,3 +267,28 @@ The result of the exit test did not change. What was done, and what changed:
   `specs/SPEC-0002-checked-matmul.md` (a grade added beside one figure; still Draft),
   `spike/m0/README.md`. `model/designs.py` and `model/model.py` are unchanged, and so is every estimate
   they print.
+
+## 21 Nov 2026: the licence section of the M0 transcript made repeatable
+
+A second check of the M0 branch, made from clean checkouts by following only the written commands, could
+not run four commands in section 1 of `research/runs/M0-exit-test.md`. They read the release archive of
+SP1's GPU server and the text of three licence pages under the ignored `attachments/raw/m0-licence/`,
+and the transcript said in prose where those files came from but had no command that made them. No
+figure and no finding changed.
+
+- **Section 1 recorded again**, in a fresh clone at commit `f5943a8`, as one block that starts from an
+  empty `attachments/`. New in it: the line of SP1's source that builds the download address
+  (`crates/cuda/src/server.rs:106 @d83ed91`), the `curl` line that fetches the archive from that
+  address, the `curl` lines for the three pages, and the call of `research/evidence/scripts/htmltext.py`
+  that turns each page into text.
+- **Same values as the first recording** for every command the two share: the archive is
+  141,003,249 bytes with SHA-256 `20ee4b96...1bdb` and lists one file, `sp1-gpu-server`, of
+  263,979,648 bytes; the word "benchmark" occurs in none of the three texts (all measured, by the
+  commands of that section). The pages fetched for the new recording were byte for byte the copies kept
+  from the first session.
+- **One command changed.** The `grep -c` line now ends in `| sort`. The first recording showed its three
+  lines in an order that the system's `grep` does not produce; on the development machine the
+  interactive shell runs ugrep under the name `grep`, and ugrep prints the three lines in an order that
+  changes from run to run. With `| sort` both print the same.
+- Changed: `research/runs/M0-exit-test.md` (the note on what was recorded when, and section 1),
+  `research/evidence/sp1-findings.md` (H1: the address of the archive and a pointer to the commands).

@@ -458,9 +458,13 @@ What was read:
 | Workspace manifest | `Cargo.toml:4 @d83ed91`: `license = "MIT OR Apache-2.0"` |
 | GPU prover crates | all 19 crates under `sp1-gpu/crates/*/Cargo.toml` (line 6) have `license.workspace = true`; `crates/cuda/Cargo.toml` has `license = { workspace = true }`. There is no licence file under `sp1-gpu/` |
 | Third-party code in the GPU prover | `sp1-gpu/crates/sys/sppark/` and four headers under `sp1-gpu/crates/sys/include/fields/` carry "SPDX-License-Identifier: Apache-2.0" (Supranational LLC; one file by Dag Arne Osvik). No other copyright header was found under `sp1-gpu/` |
-| Prebuilt binary | The SDK downloads `sp1_gpu_server_v6.10.0_x86_64.tar.gz` from the repository's release page (`crates/cuda/src/server.rs:84-87 @d83ed91`). The archive (141,003,249 bytes, SHA-256 `20ee4b96fa6e5a2ce8a9da523ee42b75c698658ae1d4366e57b52bdd642f1bdb`, listed on 21 Nov 2026 without running it) holds one file, `sp1-gpu-server`, and no licence text. The release workflow builds it from the repository with `cargo build --release --bin sp1-gpu-server` (`.github/workflows/release.yml:302 @d83ed91`), so the repository's licence is the only one attached to it |
+| Prebuilt binary | The SDK downloads `sp1_gpu_server_v6.10.0_x86_64.tar.gz` from the repository's release page (`crates/cuda/src/server.rs:84-87` and `:106 @d83ed91`, which build the address `https://github.com/succinctlabs/sp1/releases/download/v6.10.0/sp1_gpu_server_v6.10.0_x86_64.tar.gz`). The archive (141,003,249 bytes, SHA-256 `20ee4b96fa6e5a2ce8a9da523ee42b75c698658ae1d4366e57b52bdd642f1bdb`, listed on 21 Nov 2026 without running it) holds one file, `sp1-gpu-server`, and no licence text. The release workflow builds it from the repository with `cargo build --release --bin sp1-gpu-server` (`.github/workflows/release.yml:302 @d83ed91`), so the repository's licence is the only one attached to it |
 | Container image | none: "Docker and the NVIDIA Container Toolkit are no longer required." (hardware-acceleration page, fetched 21 Nov 2026) |
 | Disclaimer page linked from the README | warranty and liability only; "This disclaimer supplements, and does not modify or supersede, any license terms" (https://docs.succinct.xyz/legal/disclaimer, fetched 21 Nov 2026) |
+
+Recorded in `research/runs/M0-exit-test.md`, section 1: the commands that fetch the source, the archive,
+the disclaimer page and the two NVIDIA pages named below; the searches of the source; the listing, size
+and digest of the archive; and the count of the word "benchmark" in the three pages.
 
 The clauses:
 
