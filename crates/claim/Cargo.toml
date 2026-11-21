@@ -1,0 +1,13 @@
+# The claim of specs/SPEC-0001-claim.md as bytes: what the guest reads as its public inputs and
+# commits as its public values. no_std with alloc, no dependencies: shared by the guest
+# (crates/guest), the native command (crates/host) and the SP1 side of the host (crates/sp1).
+[package]
+name = "intgpt2-claim"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+name = "intgpt2_claim"
+
+[dependencies]

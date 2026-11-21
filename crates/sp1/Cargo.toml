@@ -1,0 +1,36 @@
+# The SP1 side of the host: builds the guest of ../guest, runs it in SP1's local executor and
+# compares what it commits with the native reference of ../host. Milestone M2: execute only.
+#
+# A Cargo workspace of its own, kept out of the top-level workspace on purpose: the SP1 SDK is a
+# large build and needs protoc and the Succinct toolchain, and `cargo test` at the repository
+# root must stay a matter of seconds and of plain Rust.
+[workspace]
+
+[package]
+name = "intgpt2-sp1"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Runs the integer GPT-2 guest in SP1's local executor and checks it against the native forward pass."
+
+[lib]
+name = "intgpt2_sp1"
+
+[[bin]]
+name = "intgpt2-sp1"
+path = "src/main.rs"
+
+[dependencies]
+# `profiling` turns on SP1's cycle tracker: without it the report has no per-region cycle counts
+# (SP1 6.10.0, crates/core/executor/src/minimal/write.rs).
+sp1-sdk = { version = "=6.10.0", features = ["profiling"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+intgpt2-model = { path = "../model" }
+intgpt2-claim = { path = "../claim" }
+intgpt2-host = { path = "../host" }
+
+[build-dependencies]
+sp1-build = "=6.10.0"
+
+[profile.release]
+opt-level = 3

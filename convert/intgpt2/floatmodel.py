@@ -2,8 +2,8 @@
 
 This is not the float reference of the fidelity report: that one is the published model run unchanged
 in PyTorch (floatref.py). This copy exists so that the converter can observe the values it needs for
-calibration (the largest query, key and value entries) without PyTorch hooks. test_float.py checks it
-against the PyTorch reference.
+calibration (the largest query, key and value entries) without PyTorch hooks.
+convert/tests_download/test_real.py checks it against the PyTorch reference.
 """
 
 import math

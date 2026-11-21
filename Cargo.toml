@@ -1,10 +1,14 @@
-# The prover's Rust code (milestone M1 onwards): crates/model is the integer forward pass of
-# SPEC-0003, crates/host the native command that runs it. See CLAUDE.md, "crates/ (milestone M1)".
+# The prover's Rust code that needs nothing of SP1 (milestone M1 onwards): crates/model is the
+# integer forward pass of SPEC-0003, crates/claim the encoding of what a run is about, crates/host
+# the native command. See CLAUDE.md, "convert/, crates/, tests/ (milestone M1)" and
+# "crates/claim, crates/guest, crates/sp1 (milestone M2)".
 #
-# spike/m0 and model/kernels are projects of their own and are not part of this workspace.
+# Not part of this workspace, each a Cargo workspace of its own: crates/guest (the SP1 program,
+# compiled for RISC-V, with a patched sha2), crates/sp1 (runs the guest; needs the SP1 SDK and
+# protoc), spike/m0 and model/kernels.
 [workspace]
-members = ["crates/model", "crates/host"]
-exclude = ["spike", "model/kernels"]
+members = ["crates/model", "crates/claim", "crates/host"]
+exclude = ["crates/guest", "crates/sp1", "spike", "model/kernels"]
 resolver = "2"
 
 [workspace.package]

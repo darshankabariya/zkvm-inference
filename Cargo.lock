@@ -57,9 +57,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "intgpt2-claim"
+version = "0.1.0"
+
+[[package]]
 name = "intgpt2-host"
 version = "0.1.0"
 dependencies = [
+ "intgpt2-claim",
  "intgpt2-model",
  "sha2",
 ]

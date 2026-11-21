@@ -1,0 +1,189 @@
+//! The SP1 side of the host: runs the guest of `crates/guest` in SP1's local executor (no
+//! proving) and compares what it commits with the native forward pass of `crates/host`.
+//!
+//! SP1 API as read in the source of release 6.10.0 (commit d83ed91): `ProverClient::builder()
+//! .light()` builds a client that executes but cannot prove; `client.execute(elf, stdin)` returns
+//! the public values and an `ExecutionReport` with per-opcode counts, the prover gas and, with
+//! the feature `profiling` of `sp1-sdk`, the totals of the cycle tracker. A guest that panics does
+//! not make `execute` fail: the report carries a non-zero exit code.
+
+use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
+
+use intgpt2_claim::{split_public_values, Claim};
+use intgpt2_host::{hex, reference, Reference, Threaded};
+use sp1_sdk::{
+    include_elf, Elf, ExecutionReport, LightProver, Prover, ProverClient, SP1PublicValues, SP1Stdin,
+};
+
+pub const GUEST_ELF: Elf = include_elf!("intgpt2-guest");
+
+/// One execution of the guest in SP1's executor.
+pub struct Run {
+    pub public_values: SP1PublicValues,
+    pub report: ExecutionReport,
+    /// Wall time of the `execute` call: loading the program, executing it, and (when gas is on)
+    /// the gas estimation that runs alongside.
+    pub wall: Duration,
+}
+
+impl Run {
+    /// 0 if the guest ran to its end; SP1 reports a panic as 1.
+    pub fn exit_code(&self) -> u64 {
+        self.report.exit_code
+    }
+
+    /// RISC-V instructions executed, `ecall` included. This is what the documents call cycles.
+    /// Zero when the run was made with gas estimation off: SP1 6.10.0 fills the opcode counts in
+    /// the same pass that estimates gas.
+    pub fn cycles(&self) -> u64 {
+        self.report.total_instruction_count()
+    }
+
+    /// SP1's prover gas for the run, or `None` when gas estimation was off.
+    pub fn gas(&self) -> Option<u64> {
+        self.report.gas()
+    }
+
+    /// The cycle tracker: for every region the guest marked, its total cycles and how often it
+    /// was entered. Sorted by name.
+    pub fn regions(&self) -> BTreeMap<String, (u64, u64)> {
+        self.report
+            .cycle_tracker
+            .iter()
+            .map(|(name, cycles)| {
+                let calls = self
+                    .report
+                    .invocation_tracker
+                    .get(name)
+                    .copied()
+                    .unwrap_or(0);
+                (name.clone(), (*cycles, calls))
+            })
+            .collect()
+    }
+
+    /// Calls of one precompile, by the name SP1 prints for it (for example `SHA_COMPRESS`).
+    pub fn syscall(&self, name: &str) -> u64 {
+        self.syscalls()
+            .iter()
+            .filter(|(code, _)| code == name)
+            .map(|(_, count)| *count)
+            .sum()
+    }
+
+    /// The syscalls the report counts, by the name SP1 prints for each, zero counts left out.
+    /// At release 6.10.0 the report counts a syscall only if it has a table of its own
+    /// (`crates/core/executor/src/vm/gas.rs`, `generate_report`), which the SHA-256 precompiles
+    /// have. Every syscall is also one `ECALL` in the opcode counts.
+    pub fn syscalls(&self) -> Vec<(String, u64)> {
+        let mut v: Vec<(String, u64)> = self
+            .report
+            .syscall_counts
+            .iter()
+            .filter(|(_, count)| **count > 0)
+            .map(|(code, count)| (format!("{code:?}"), *count))
+            .collect();
+        v.sort();
+        v
+    }
+
+    /// Executed instructions per opcode, largest first, zero counts left out.
+    pub fn opcodes(&self) -> Vec<(String, u64)> {
+        let mut v: Vec<(String, u64)> = self
+            .report
+            .opcode_counts
+            .iter()
+            .filter(|(_, count)| **count > 0)
+            .map(|(op, count)| (format!("{op:?}"), *count))
+            .collect();
+        v.sort_by(|x, y| y.1.cmp(&x.1).then(x.0.cmp(&y.0)));
+        v
+    }
+
+    /// The public values as bytes.
+    pub fn committed(&self) -> &[u8] {
+        self.public_values.as_slice()
+    }
+}
+
+/// A client that can execute but not prove. Enough for every M2 measurement.
+pub async fn client() -> LightProver {
+    ProverClient::builder().light().build().await
+}
+
+/// Runs the guest on raw input: the bytes it reads as its claim, and the weights file. With `gas`
+/// off SP1 skips gas estimation and the report has no cycle count.
+pub async fn execute_raw(
+    client: &LightProver,
+    claim_bytes: &[u8],
+    weights_file: &[u8],
+    gas: bool,
+) -> Run {
+    let mut stdin = SP1Stdin::new();
+    stdin.write_slice(claim_bytes);
+    stdin.write_slice(weights_file);
+    let start = Instant::now();
+    let (public_values, report) = client
+        .execute(GUEST_ELF, stdin)
+        .calculate_gas(gas)
+        .await
+        .expect("SP1 executor returned an error");
+    Run {
+        public_values,
+        report,
+        wall: start.elapsed(),
+    }
+}
+
+/// Runs the guest on a claim and a weights file.
+pub async fn execute(client: &LightProver, claim: &Claim, weights_file: &[u8], gas: bool) -> Run {
+    execute_raw(client, &claim.encode(), weights_file, gas).await
+}
+
+/// Compares an accepted run with the claim it was given and with the native forward pass.
+/// Returns one line per check that passed, or what differs.
+pub fn check(run: &Run, claim: &Claim, native: &Reference) -> Result<Vec<String>, String> {
+    if run.exit_code() != 0 {
+        return Err(format!(
+            "the guest stopped with exit code {}",
+            run.exit_code()
+        ));
+    }
+    let (committed, digest) = split_public_values(run.committed())
+        .map_err(|e| format!("the public values are not a claim and a digest: {e:?}"))?;
+    if &committed != claim {
+        return Err("the committed claim is not the claim the guest was given".to_string());
+    }
+    if !native.accepts(&claim.reply) {
+        return Err("the guest accepted a reply that is not the native greedy reply".to_string());
+    }
+    if digest != native.logits_digest {
+        return Err(format!(
+            "logits: guest {}, native {}",
+            hex(&digest),
+            hex(&native.logits_digest)
+        ));
+    }
+    Ok(vec![
+        format!(
+            "public values are the claim as given: {} bytes, then a digest of 32 bytes",
+            claim.encode().len()
+        ),
+        format!(
+            "reply accepted by the guest is the native greedy reply: {} tokens",
+            claim.reply.len()
+        ),
+        format!("sha256 of the logits equals native: {}", hex(&digest)),
+    ])
+}
+
+/// The native reference for a claim, on all cores.
+pub fn native(claim: &Claim, weights_file: &[u8]) -> Result<Reference, String> {
+    reference(
+        weights_file,
+        &claim.prompt,
+        &claim.reply,
+        &mut Threaded::new(),
+    )
+}

@@ -13,7 +13,7 @@
 #    the tokenizer files. Anonymous; no token is sent. Every file is checked against the SHA-256
 #    pinned here, and a file that is already there with the right hash is not fetched again.
 #    The weights are released under OpenAI's "Modified MIT License"
-#    (https://github.com/openai/gpt-2/blob/master/LICENSE); they are never tracked.
+#    (https://github.com/openai/gpt-2/blob/9b63575ef42771a015060c964af2c3da4cf7c8ab/LICENSE); they are never tracked.
 # 3. Conversion. convert/intgpt2/convert.py writes the integer weights file out/gpt2-int.bin
 #    (ignored by git) and prints its SHA-256, the model commitment.
 #

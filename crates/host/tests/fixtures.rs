@@ -5,10 +5,12 @@
 use std::path::PathBuf;
 use std::process::Command;
 
+use intgpt2_claim::{Claim, MODE_PLAIN};
 use intgpt2_host::{
-    commitment, digest_i32, digests, greedy_replies, hex, parse_token_file, Threaded,
+    commitment, digest_i32, digests, format_request_file, greedy_replies, hex, make_request,
+    parse_request_file, parse_token_file, reference, request_report, sha256_i32, Threaded,
 };
-use intgpt2_model::{Direct, Weights};
+use intgpt2_model::{Direct, Logits, Model, NoObserver, Weights, SEMANTICS_ID};
 
 const SYNTH: [&str; 3] = ["synth-a", "synth-b", "synth-c"];
 // As in convert/intgpt2/synth.py.
@@ -159,4 +161,203 @@ fn token_files() {
     );
     assert!(parse_token_file("a 1 x\n").is_err());
     assert!(parse_token_file("a -1\n").is_err());
+}
+
+/// The requests the tests of milestone M2 use: for every sequence of a synthetic model, its first
+/// `GREEDY_PROMPT` tokens as the prompt and the greedy reply recorded by the NumPy reference.
+fn fixture_requests(name: &str) -> (Vec<u8>, Vec<(String, Claim)>) {
+    let (data, sequences) = fixture(name);
+    let greedy = text(&format!("tests/fixtures/{name}.greedy.txt"));
+    let mut out = Vec::new();
+    for line in greedy.lines().filter(|l| l.starts_with("greedy ")) {
+        let words: Vec<&str> = line.split(' ').collect();
+        let ident = words[1];
+        let reply: Vec<u32> = words[2..].iter().map(|w| w.parse().unwrap()).collect();
+        let (_, ids) = sequences.iter().find(|(id, _)| id == ident).unwrap();
+        let claim = Claim {
+            mode: MODE_PLAIN,
+            commitment: commitment(&data),
+            semantics: SEMANTICS_ID.as_bytes().to_vec(),
+            prompt: ids[..ids.len().min(GREEDY_PROMPT)].to_vec(),
+            reply,
+        };
+        out.push((ident.to_string(), claim));
+    }
+    assert_eq!(out.len(), sequences.len(), "{name}");
+    (data, out)
+}
+
+#[test]
+fn reference_of_a_request_equals_a_pass_position_by_position() {
+    for name in SYNTH {
+        let (data, requests) = fixture_requests(name);
+        let model = Model::new(&data).unwrap();
+        let vocab = model.w.cfg.vocab;
+        for (ident, claim) in &requests {
+            // Independent route: one position per call, the head at the last position only.
+            let tokens: Vec<u32> = claim.prompt.iter().chain(&claim.reply).copied().collect();
+            let (mut st, mut wanted) = (model.start(), Vec::new());
+            for (t, tok) in tokens[..tokens.len() - 1].iter().enumerate() {
+                let logits = model
+                    .extend(&mut st, &[*tok], Logits::Last, &mut Direct, &mut NoObserver)
+                    .unwrap();
+                assert_eq!(logits.len(), vocab);
+                if t + 1 >= claim.prompt.len() {
+                    wanted.extend_from_slice(&logits);
+                }
+            }
+            assert_eq!(wanted.len(), claim.reply.len() * vocab);
+            for threaded in [false, true] {
+                let got = if threaded {
+                    reference(&data, &claim.prompt, &claim.reply, &mut eager())
+                } else {
+                    reference(&data, &claim.prompt, &claim.reply, &mut Direct)
+                }
+                .unwrap();
+                assert_eq!(got.logits_digest, sha256_i32(&wanted), "{name} {ident}");
+                assert_eq!(got.top, claim.reply, "{name} {ident}");
+                assert!(got.accepts(&claim.reply));
+                assert!(got.attention_zeros <= got.attention_weights);
+                // Per block and head, position i has i + 1 weights.
+                let t = tokens.len() as u64;
+                let per_head = t * (t + 1) / 2;
+                let heads = (model.w.cfg.n_layer * model.w.cfg.n_head) as u64;
+                assert_eq!(got.attention_weights, heads * per_head, "{name} {ident}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_changed_reply_token_is_not_the_greedy_reply() {
+    for name in SYNTH {
+        let (data, requests) = fixture_requests(name);
+        let vocab = Model::new(&data).unwrap().w.cfg.vocab as u32;
+        for (ident, claim) in &requests {
+            for at in 0..claim.reply.len() {
+                let mut reply = claim.reply.clone();
+                reply[at] = (reply[at] + 1) % vocab;
+                let got = reference(&data, &claim.prompt, &reply, &mut Direct).unwrap();
+                assert!(!got.accepts(&reply), "{name} {ident}, reply token {at}");
+            }
+        }
+    }
+}
+
+#[test]
+fn make_request_writes_the_recorded_greedy_reply() {
+    for name in SYNTH {
+        let (data, sequences) = fixture(name);
+        let (_, requests) = fixture_requests(name);
+        for ((ident, ids), (_, want)) in sequences.iter().zip(&requests) {
+            let n = ids.len().min(GREEDY_PROMPT);
+            let got = make_request(&data, ids, n, GREEDY_NEW, &mut Direct).unwrap();
+            assert_eq!(&got, want, "{name} {ident}");
+        }
+        assert!(make_request(&data, &sequences[0].1, 0, GREEDY_NEW, &mut Direct).is_err());
+        assert!(make_request(&data, &sequences[0].1, 4, 0, &mut Direct).is_err());
+        assert!(make_request(&data, &sequences[0].1, 1000, 1, &mut Direct).is_err());
+    }
+}
+
+#[test]
+fn request_files() {
+    let (data, requests) = fixture_requests("synth-a");
+    let (_, claim) = &requests[0];
+    let file = format_request_file(&["a comment".to_string()], claim);
+    assert!(file.starts_with("# a comment\ncommitment "));
+    assert_eq!(&parse_request_file(&file).unwrap(), claim);
+    // The lines may come in any order; each must be there once.
+    let mut lines: Vec<&str> = file.lines().collect();
+    lines.reverse();
+    assert_eq!(&parse_request_file(&lines.join("\n")).unwrap(), claim);
+    for drop in ["commitment", "semantics", "prompt", "reply"] {
+        let without: Vec<&str> = file.lines().filter(|l| !l.starts_with(drop)).collect();
+        assert!(
+            parse_request_file(&without.join("\n")).is_err(),
+            "no {drop}"
+        );
+        let twice = format!(
+            "{file}{}\n",
+            file.lines().find(|l| l.starts_with(drop)).unwrap()
+        );
+        assert!(parse_request_file(&twice).is_err(), "{drop} twice");
+    }
+    assert!(parse_request_file(&file.replace("commitment ", "commitment 0")).is_err());
+    assert!(parse_request_file(&file.replace("prompt ", "prompt x ")).is_err());
+    assert!(parse_request_file(&format!("{file}other 1\n")).is_err());
+
+    // The report names the weights file by its commitment and refuses another one.
+    let (report, reference) = request_report(&data, claim, &mut Direct).unwrap();
+    assert!(report.contains(&format!(
+        "request prompt {} reply {} logits {} values ",
+        claim.prompt.len(),
+        claim.reply.len(),
+        hex(&reference.logits_digest)
+    )));
+    assert!(report.contains("reply is the greedy reply: yes\n"));
+    let mut other = claim.clone();
+    other.commitment[0] ^= 1;
+    assert!(request_report(&data, &other, &mut Direct).is_err());
+    let mut other = claim.clone();
+    other.semantics = b"intgpt2-v0".to_vec();
+    assert!(request_report(&data, &other, &mut Direct).is_err());
+}
+
+#[test]
+fn the_request_commands() {
+    let bin = env!("CARGO_BIN_EXE_intgpt2");
+    let weights = path("tests/fixtures/synth-a.bin");
+    let tokens = path("tests/fixtures/synth-a.tokens.txt");
+    let (w, t) = (weights.to_str().unwrap(), tokens.to_str().unwrap());
+    let made = Command::new(bin)
+        .args(["make-request", "--weights", w, "--tokens", t, "--id", "s3"])
+        .args(["--prompt", "4", "--new", "5"])
+        .output()
+        .unwrap();
+    assert!(made.status.success());
+    let file = String::from_utf8(made.stdout).unwrap();
+    let (_, requests) = fixture_requests("synth-a");
+    let (_, want) = requests.iter().find(|(id, _)| id == "s3").unwrap();
+    assert_eq!(&parse_request_file(&file).unwrap(), want);
+
+    let dir = std::env::temp_dir().join(format!("intgpt2-request-test-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let good = dir.join("good.txt");
+    std::fs::write(&good, &file).unwrap();
+    let out = Command::new(bin)
+        .args([
+            "request",
+            "--weights",
+            w,
+            "--request",
+            good.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    assert!(String::from_utf8(out.stdout)
+        .unwrap()
+        .contains("reply is the greedy reply: yes\n"));
+
+    // A reply that is not the greedy reply: the report says so and the command fails.
+    let mut wrong = want.clone();
+    wrong.reply[2] ^= 1;
+    let bad = dir.join("bad.txt");
+    std::fs::write(&bad, format_request_file(&[], &wrong)).unwrap();
+    let out = Command::new(bin)
+        .args([
+            "request",
+            "--weights",
+            w,
+            "--request",
+            bad.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    assert!(String::from_utf8(out.stdout)
+        .unwrap()
+        .contains("reply is the greedy reply: NO\n"));
+    std::fs::remove_dir_all(&dir).unwrap();
 }

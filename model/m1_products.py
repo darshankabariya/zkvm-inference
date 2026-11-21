@@ -21,12 +21,9 @@ The measured counterparts (the length of the file the converter wrote, the diges
 figures) are in research/runs/M1-exit-test.md.
 """
 
-import contextlib
 import importlib.util
-import io
 import math
 import os
-import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -174,6 +171,14 @@ def products_fit_every_header():
     return widths and heads and P_ROW_SUM * V_MAX <= I32_MAX
 
 
+def weights_file_bytes():
+    """The length of the weights file of GPT-2 124M from its layout (SPEC-0003, section 5.2):
+    (header, int32 arrays, int8 matrices), in bytes."""
+    n32 = N_EXP + N_GELU + N_CTX * D + L * (14 * D + 2 * F + 2 * H + 4) + 3 * D + 2 * VOCAB + 2
+    n8 = L * (4 * D * D + 2 * D * F) + VOCAB * D
+    return 64, 4 * n32, n8
+
+
 def load(name):
     spec = importlib.util.spec_from_file_location(name, os.path.join(HERE, name + ".py"))
     module = importlib.util.module_from_spec(spec)
@@ -207,38 +212,30 @@ def main():
     total = sum(p[2] for p in products)
     print(f"   all results of one request: {total:,d} = {total:.2e} values, {4 * total / 1e9:.2f} GB as int32")
 
-    designs_count = (12 * 1024 * (2304 + 768 + 3072 + 768) + 512 * 50257
-                     + 12 * 12 * (1024 * 1025 // 2) + 12 * 1024 * 12 * 64)    # the formula in model/designs.py
+    designs = load("designs").gpt2(PROMPT, REPLY)
+    designs_count = designs["hinted"]               # imported, not copied: one definition of the count
     print(f"   the count in model/designs.py: {designs_count:,d}; the same: {'yes' if designs_count == total else 'NO'}")
     integer_macs = (L * t * (3 * D * D + D * D + F * D + D * F) + 2 * L * H * d_head * pairs + REPLY * D * VOCAB)
     print(f"   multiply-accumulates if every product is computed instead: {integer_macs:.3e}")
 
-    n32 = N_EXP + N_GELU + N_CTX * D + L * (14 * D + 2 * F + 2 * H + 4) + 3 * D + 2 * VOCAB + 2
-    n8 = L * (4 * D * D + 2 * D * F) + VOCAB * D
-    size = 64 + 4 * n32 + n8
+    header, int32_bytes, n8 = weights_file_bytes()
+    size = header + int32_bytes + n8
     print("== the weights file (SPEC-0003, section 5.2), from its layout (derived)")
-    print(f"   header 64 bytes + int32 arrays {4 * n32:,d} bytes + int8 matrices {n8:,d} bytes = {size:,d} bytes "
+    print(f"   header {header} bytes + int32 arrays {int32_bytes:,d} bytes + int8 matrices {n8:,d} bytes = {size:,d} bytes "
           f"= {size / 1e6:.1f} MB")
-    assumed = load("designs").gpt2()["params"]
+    assumed = designs["params"]
     print(f"   the estimates assumed {assumed:,d} bytes = {assumed / 1e6:.1f} MB (one byte per parameter of the "
           f"matrices and the position table); the file is {100.0 * (size / assumed - 1):+.1f} %")
 
-    # The M0 projection for hashing the weights in the guest scales with the number of bytes.
-    m0 = load("m0_sp1")
-    captured = io.StringIO()
-    argv, sys.argv = sys.argv, [sys.argv[0]]
-    try:
-        with contextlib.redirect_stdout(captured):
-            m0.main()
-    finally:
-        sys.argv = argv
-    found = re.search(r"GPT-2 weights, int8: .*? -> ([0-9.e+]+) cycles, ([0-9.e+]+) PGU", captured.getvalue())
-    if not found:
-        sys.exit("model/m0_sp1.py no longer prints the line for the GPT-2 weights")
-    cycles, gas = (float(v) for v in found.groups())
+    # The M0 projection for hashing the weights in the guest: bytes times the per-byte rates of the
+    # recorded M0 run, taken unrounded from model/m0_sp1.py. (Until 22 Nov 2026 this line scaled the
+    # two figures that script prints, which are rounded to three digits, and so printed 1.63e+09
+    # PGU where the unrounded rate gives 1.62e+09.)
+    rates = load("m0_sp1").recorded_rates()
+    per_byte_cycles, per_byte_gas = rates["hash_cycles_per_byte"], rates["hash_gas_per_byte"]
     print(f"   hashing it with SHA-256 in the guest, at the per-byte rates derived from the M0 run: "
-          f"{cycles * size / assumed:.2e} cycles and {gas * size / assumed:.2e} PGU (projected), against "
-          f"{cycles:.2e} and {gas:.2e} for the assumed size (model/m0_sp1.py)")
+          f"{size * per_byte_cycles:.2e} cycles and {size * per_byte_gas:.2e} PGU (projected), against "
+          f"{assumed * per_byte_cycles:.2e} and {assumed * per_byte_gas:.2e} for the assumed size (model/m0_sp1.py)")
 
     print("== the largest values inside the forward pass, for every valid weights file and every input "
           "(SPEC-0003, section 9; derived)")

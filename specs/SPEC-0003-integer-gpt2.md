@@ -325,7 +325,7 @@ int32, every matrix entry any int8, -128 included. An implementation must reject
 ## 6. Model commitment
 
 The model commitment is the SHA-256 digest of the whole weights file, header included: 32 bytes. Since the
-header holds the configuration, the commitment binds the configuration and every array.
+header holds the configuration, the commitment covers the configuration and every array.
 
 It is computed in one place per language: `commitment` in `crates/host/src/lib.rs` and `commitment` in
 `convert/intgpt2/weights.py`. Decision P-8 of `plan/DECISIONS.md` (how weights and hints are bound inside

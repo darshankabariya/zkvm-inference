@@ -1,11 +1,15 @@
 //! Native host side of the integer GPT-2 (SPEC-0003): the model commitment, digests of logits in
-//! the format the NumPy reference prints, token files, and a threaded implementation of the matrix
-//! products.
+//! the format the NumPy reference prints, token files, a threaded implementation of the matrix
+//! products, and (since milestone M2) the native reference for one claim: what the guest of
+//! `crates/guest` must compute for a prompt and a reply.
 
 use std::fmt::Write as _;
 
+use intgpt2_claim::{Claim, MODE_PLAIN};
 use intgpt2_model::product::{self, ProductId, Products};
-use intgpt2_model::{greedy, prim, Config, Logits, Model, Observer, Stage, SEMANTICS_ID};
+use intgpt2_model::{
+    greedy, prim, Config, Logits, Model, NoObserver, Observer, Stage, SEMANTICS_ID,
+};
 use sha2::{Digest, Sha256};
 
 /// The model commitment: SHA-256 of the weights file (SPEC-0003, section 6).
@@ -24,8 +28,8 @@ pub fn hex(bytes: &[u8]) -> String {
     s
 }
 
-/// SHA-256 of the values as little-endian int32, in the order given. Hex string.
-pub fn digest_i32(values: &[i32]) -> String {
+/// SHA-256 of the values as little-endian int32, in the order given.
+pub fn sha256_i32(values: &[i32]) -> [u8; 32] {
     let mut h = Sha256::new();
     for chunk in values.chunks(4096) {
         let mut bytes = Vec::with_capacity(4 * chunk.len());
@@ -34,7 +38,12 @@ pub fn digest_i32(values: &[i32]) -> String {
         }
         h.update(&bytes);
     }
-    hex(&h.finalize())
+    h.finalize().into()
+}
+
+/// SHA-256 of the values as little-endian int32, in the order given. Hex string.
+pub fn digest_i32(values: &[i32]) -> String {
+    hex(&sha256_i32(values))
 }
 
 /// Reads a token file: one sequence per line, an identifier followed by token ids, separated by
@@ -263,4 +272,264 @@ pub fn greedy_replies<P: Products>(
         writeln!(out, "greedy {ident} {}", words.join(" ")).unwrap();
     }
     Ok(out)
+}
+
+// ---------------------------------------------------------------------------------------------
+// One claim: a prompt and a reply (milestone M2)
+// ---------------------------------------------------------------------------------------------
+
+/// Reads a request file: the claim of one run as text. Lines starting with '#' are comments. The
+/// others are, in any order and once each, `commitment` with 64 hexadecimal digits, `semantics`
+/// with the identifier, and `prompt` and `reply` with token ids separated by single spaces. The
+/// claim returned has mode plain.
+pub fn parse_request_file(text: &str) -> Result<Claim, String> {
+    let (mut commitment, mut semantics, mut prompt, mut reply) = (None, None, None, None);
+    let once = |name: &str, seen: bool| {
+        if seen {
+            Err(format!("request file: {name} given twice"))
+        } else {
+            Ok(())
+        }
+    };
+    let ids = |name: &str, rest: &str| -> Result<Vec<u32>, String> {
+        rest.split(' ')
+            .map(|w| {
+                w.parse::<u32>()
+                    .map_err(|e| format!("request file: {name}: {w:?}: {e}"))
+            })
+            .collect()
+    };
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let (name, rest) = line
+            .split_once(' ')
+            .ok_or(format!("request file: {line:?}"))?;
+        match name {
+            "commitment" => {
+                once(name, commitment.is_some())?;
+                let ok = rest.len() == 64 && rest.bytes().all(|b| b.is_ascii_hexdigit());
+                if !ok {
+                    return Err("request file: commitment is not 64 hexadecimal digits".to_string());
+                }
+                let mut out = [0u8; 32];
+                for (i, byte) in out.iter_mut().enumerate() {
+                    *byte = u8::from_str_radix(&rest[2 * i..2 * i + 2], 16).unwrap();
+                }
+                commitment = Some(out);
+            }
+            "semantics" => {
+                once(name, semantics.is_some())?;
+                semantics = Some(rest.as_bytes().to_vec());
+            }
+            "prompt" => {
+                once(name, prompt.is_some())?;
+                prompt = Some(ids(name, rest)?);
+            }
+            "reply" => {
+                once(name, reply.is_some())?;
+                reply = Some(ids(name, rest)?);
+            }
+            other => return Err(format!("request file: unknown line {other:?}")),
+        }
+    }
+    let missing = |name: &str| format!("request file: no {name} line");
+    Ok(Claim {
+        mode: MODE_PLAIN,
+        commitment: commitment.ok_or_else(|| missing("commitment"))?,
+        semantics: semantics.ok_or_else(|| missing("semantics"))?,
+        prompt: prompt.ok_or_else(|| missing("prompt"))?,
+        reply: reply.ok_or_else(|| missing("reply"))?,
+    })
+}
+
+/// A claim as a request file, after the given comment lines.
+pub fn format_request_file(comments: &[String], claim: &Claim) -> String {
+    let words = |ids: &[u32]| ids.iter().map(u32::to_string).collect::<Vec<_>>().join(" ");
+    let mut out = String::new();
+    for c in comments {
+        writeln!(out, "# {c}").unwrap();
+    }
+    writeln!(out, "commitment {}", hex(&claim.commitment)).unwrap();
+    writeln!(
+        out,
+        "semantics {}",
+        String::from_utf8_lossy(&claim.semantics)
+    )
+    .unwrap();
+    writeln!(out, "prompt {}", words(&claim.prompt)).unwrap();
+    writeln!(out, "reply {}", words(&claim.reply)).unwrap();
+    out
+}
+
+/// The request made of the first `n_prompt` tokens of a sequence and the greedy reply of `n_new`
+/// tokens that the model of `weights_file` writes to them.
+pub fn make_request<P: Products>(
+    weights_file: &[u8],
+    sequence: &[u32],
+    n_prompt: usize,
+    n_new: usize,
+    prod: &mut P,
+) -> Result<Claim, String> {
+    if n_prompt == 0 || n_new == 0 || sequence.len() < n_prompt {
+        return Err(format!(
+            "the sequence has {} tokens; asked for a prompt of {n_prompt} and a reply of {n_new}",
+            sequence.len()
+        ));
+    }
+    let model = Model::new(weights_file).map_err(|e| format!("weights file: {e:?}"))?;
+    let prompt = sequence[..n_prompt].to_vec();
+    let reply = greedy(&model, &prompt, n_new, prod).map_err(|e| format!("{e:?}"))?;
+    Ok(Claim {
+        mode: MODE_PLAIN,
+        commitment: commitment(weights_file),
+        semantics: SEMANTICS_ID.as_bytes().to_vec(),
+        prompt,
+        reply,
+    })
+}
+
+/// Counts the attention weights that the `mix` products read, and how many of them are zero.
+/// `intgpt2_model::product::mix_row` skips a zero weight, so the multiply-accumulates that the
+/// mix products execute are `d_head` times the weights that are not zero.
+struct CountMix<'a, P> {
+    inner: &'a mut P,
+    weights: u64,
+    zeros: u64,
+}
+
+impl<P: Products> Products for CountMix<'_, P> {
+    fn linear(&mut self, id: ProductId, w: &[u8], rows: usize, n: usize, x: &[i32], y: &mut [i32]) {
+        self.inner.linear(id, w, rows, n, x, y);
+    }
+
+    fn scores(
+        &mut self,
+        id: ProductId,
+        q: &[i32],
+        k: &[i32],
+        d: usize,
+        first: usize,
+        s: &mut [i32],
+    ) {
+        self.inner.scores(id, q, k, d, first, s);
+    }
+
+    fn mix(&mut self, id: ProductId, p: &[i32], v: &[i32], d: usize, first: usize, o: &mut [i32]) {
+        self.weights += p.len() as u64;
+        self.zeros += p.iter().filter(|&&x| x == 0).count() as u64;
+        self.inner.mix(id, p, v, d, first, o);
+    }
+}
+
+/// What the native forward pass gives for a prompt followed by a reply.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Reference {
+    /// SHA-256 of the logits at the positions that predict a reply token (the last prompt
+    /// position and every reply position but the last), each logit as a little-endian int32,
+    /// position after position. The guest commits the same digest.
+    pub logits_digest: [u8; 32],
+    /// The top token (SPEC-0003, section 4.10) at each of those positions.
+    pub top: Vec<u32>,
+    /// Attention weights over all blocks, heads and positions, and how many of them are zero.
+    pub attention_weights: u64,
+    pub attention_zeros: u64,
+}
+
+impl Reference {
+    /// True if the reply is the greedy reply: each token is the top token at the position before.
+    pub fn accepts(&self, reply: &[u32]) -> bool {
+        self.top == reply
+    }
+}
+
+/// Runs the forward pass over the prompt followed by the reply, in one call and with the output
+/// head at every position, and keeps the logits of the positions that predict a reply token.
+/// The guest reaches the same logits in three calls and evaluates the head only where needed.
+pub fn reference<P: Products>(
+    weights_file: &[u8],
+    prompt: &[u32],
+    reply: &[u32],
+    prod: &mut P,
+) -> Result<Reference, String> {
+    if prompt.is_empty() || reply.is_empty() {
+        return Err("the prompt and the reply need at least one token each".to_string());
+    }
+    let model = Model::new(weights_file).map_err(|e| format!("weights file: {e:?}"))?;
+    let vocab = model.w.cfg.vocab;
+    let tokens: Vec<u32> = prompt.iter().chain(reply).copied().collect();
+    let mut counting = CountMix {
+        inner: prod,
+        weights: 0,
+        zeros: 0,
+    };
+    let mut st = model.start();
+    let logits = model
+        .extend(
+            &mut st,
+            &tokens,
+            Logits::All,
+            &mut counting,
+            &mut NoObserver,
+        )
+        .map_err(|e| format!("{e:?}"))?;
+    let (first, last) = (prompt.len() - 1, tokens.len() - 1);
+    let wanted = &logits[first * vocab..last * vocab];
+    Ok(Reference {
+        logits_digest: sha256_i32(wanted),
+        top: wanted
+            .chunks_exact(vocab)
+            .map(|row| prim::argmax(row) as u32)
+            .collect(),
+        attention_weights: counting.weights,
+        attention_zeros: counting.zeros,
+    })
+}
+
+/// The output of `intgpt2 request`: the three header lines, then what [`reference`] found for the
+/// claim. An error if the claim names another weights file or another semantics identifier.
+pub fn request_report<P: Products>(
+    weights_file: &[u8],
+    claim: &Claim,
+    prod: &mut P,
+) -> Result<(String, Reference), String> {
+    if claim.commitment != commitment(weights_file) {
+        return Err("the request names another weights file: the commitments differ".to_string());
+    }
+    if claim.semantics != SEMANTICS_ID.as_bytes() {
+        return Err(format!(
+            "the request names another semantics identifier than {SEMANTICS_ID}"
+        ));
+    }
+    let model = Model::new(weights_file).map_err(|e| format!("weights file: {e:?}"))?;
+    let reference = reference(weights_file, &claim.prompt, &claim.reply, prod)?;
+    let mut out = header(weights_file, &model.w.cfg);
+    writeln!(
+        out,
+        "request prompt {} reply {} logits {} values {}",
+        claim.prompt.len(),
+        claim.reply.len(),
+        hex(&reference.logits_digest),
+        claim.reply.len() * model.w.cfg.vocab
+    )
+    .unwrap();
+    writeln!(
+        out,
+        "reply is the greedy reply: {}",
+        if reference.accepts(&claim.reply) {
+            "yes"
+        } else {
+            "NO"
+        }
+    )
+    .unwrap();
+    writeln!(
+        out,
+        "attention weights {} zero {}",
+        reference.attention_weights, reference.attention_zeros
+    )
+    .unwrap();
+    Ok((out, reference))
 }

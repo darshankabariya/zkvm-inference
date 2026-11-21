@@ -41,8 +41,9 @@ trap 'rm -f "$LOG"' EXIT
 # PyTorch prints one line about macOS on import, with a time and a process number; drop it.
 out() { { grep -v 'Redirects are currently not supported in MacOs' || true; } | scrub | sed -e "s#$LOG#<log of this run>#g" | tee -a "$LOG"; }
 say() { printf '\n## %s\n' "$*" | out; }
-# Prints a command as it would be typed at the repository root, then runs it.
-run() { printf '$ %s\n' "$*" | out; bash -c "$*" 2>&1 | out; }
+# Prints a command as it would be typed at the repository root, then runs it. With pipefail, so
+# that a command that fails in front of a pipe (a build piped into tail) stops the script.
+run() { printf '$ %s\n' "$*" | out; bash -c "set -o pipefail; $*" 2>&1 | out; }
 
 say "Machine"
 case "$(uname -s)" in
@@ -66,7 +67,8 @@ run "uv --version"
 run "$PY -I -c 'import sys, numpy, torch, transformers, safetensors, tokenizers; print(\"python\", sys.version.split()[0], \"numpy\", numpy.__version__, \"torch\", torch.__version__, \"transformers\", transformers.__version__, \"safetensors\", safetensors.__version__, \"tokenizers\", tokenizers.__version__)'"
 
 say "Clause 1: SPEC-0003 is written"
-run "grep -m1 '^Status' specs/SPEC-0003-integer-gpt2.md"
+# The Status line must say Draft: grep prints it and fails, stopping the script, if it does not.
+run "grep -m1 '^Status: \*\*Draft\*\*' specs/SPEC-0003-integer-gpt2.md"
 run "grep -c '^## ' specs/SPEC-0003-integer-gpt2.md"
 
 say "Inputs: the download, the prompt set, the weights file"
