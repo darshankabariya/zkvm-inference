@@ -3,7 +3,8 @@
 Written 20 Nov 2026. Design 1 is derived in `01-baseline.md`. **The figures for designs 2 to 4 are rough
 estimates.** They are printed by `python3 -I model/designs.py` and rest on assumptions that have not been
 measured on the real workload (listed at the end, with the first spike measurements of 21 Nov 2026 beside
-two of them, and what the integer model of 22 Nov 2026 confirmed). Treat them as the reason to run an experiment, not as its result.
+two of them, what the integer model of 22 Nov 2026 confirmed, and a first figure from the run of design 1
+on GPT-2 of the same day). Treat them as the reason to run an experiment, not as its result.
 
 ## The designs
 
@@ -135,13 +136,28 @@ open: NVIDIA's driver licence limits GeForce drivers to hardware the user owns, 
 | OpenVM, 19.4 M | 8.1 GPU-hours ($4.89) | 11 to 22 GPU-minutes ($0.11 to $0.22) |
 | SP1, 7.83 M | 20 GPU-hours ($12.12) | 27 to 55 GPU-minutes ($0.27 to $0.56) |
 
+The design 1 column prices 4.875 instructions per multiply-accumulate, the hand-unrolled int8 kernel of
+`01-baseline.md`, and nothing else: 5.67 x 10^11 cycles (estimate). Milestone M2 of the build ran design 1
+for the integer GPT-2 124M in SP1's executor on a request of 16 + 16 tokens, on 22 Nov 2026:
+24,147,804,228 cycles (measured), 7.021 per multiply-accumulate inside the matrix products and 7.219 over
+the whole run (derived). Projected to 512 + 512 tokens that is 8.60 x 10^11 cycles, 1.52 times the estimate,
+or 30.5 GPU-hours ($18.37) at the SP1 rate of the table (projected, `python3 -I model/m2_guest.py`; the run
+is `../research/runs/M2-exit-test.md`). The difference is the kernel: the guest runs the loop as the
+compiler left it, 7 instructions, with activations of up to 14 bits in 32-bit words; the unrolled kernel
+was not built (`01-baseline.md`, section 5). The table and `model/designs.py` are unchanged: the run
+measures another kernel on other operands than the estimate assumes. The request of 512 + 512 tokens was
+not run in design 1: at the measured executor speed it would take over two hours.
+
 For Llama 3.1 8B, design 2 at a multiple of 1.6 x 10^5 is about 1.9 GPU-hours per reply ($1.15), with one
 layer per proof because most of these zkVMs cannot hold the whole model.
 
 Compute is therefore not the obstacle. Engineering is: an integer version of the model with a fidelity
 check, the guest library, fitting each zkVM's memory and proof-size limits, a verifier package, negative
 tests, and a written security argument. The first of these exists since 22 Nov 2026, for GPT-2 124M
-(`../specs/SPEC-0003-integer-gpt2.md`, a draft); the others do not.
+(`../specs/SPEC-0003-integer-gpt2.md`, a draft). Of the second, a guest that computes the whole forward
+pass itself (design 1) exists since the same day and gives the native integers bit for bit in SP1's
+executor; the part that makes it design 2, the check of a matrix product, does not exist. Nor do the
+others.
 
 ## Why integers
 
@@ -195,7 +211,7 @@ model. Any public statement should say that in those words.
 | Assumption | Value used | How to replace it with a measurement |
 |---|---|---|
 | Instructions per field multiply-accumulate in the check, at about 120-bit soundness | 15 | compile the check loop for RISC-V and count, as in `model/kernels/`. A first spike in SP1's executor measured 11 cycles for one int8 x field product in the field 2^61 - 1 and 19 for the two products the planned two-challenge check needs (`05-open-questions.md`, "What milestone M0 measured"); the value used here is unchanged until M3 |
-| Instructions per nonlinear value | 5, 10, 40 | compile real requantise, table-lookup and norm loops and count |
+| Instructions per nonlinear value | 5, 10, 40 | compile real requantise, table-lookup and norm loops and count. A first figure from the run of design 1 on GPT-2 (milestone M2, 16 + 16 tokens): 19.77 cycles per nonlinear value, taking every cycle outside the matrix products, the hashing and the loading of the weights (derived; `05-open-questions.md`, "What milestone M2 measured"). Projected to 512 + 512 tokens, each part of the forward pass scaled by what it grows with, the same cycles are 20.1 per nonlinear value, and in the design 2 estimate for GPT-2 that gives 1.72 x 10^10 cycles, between the 1.28 x 10^10 and 2.60 x 10^10 of the cases 10 and 40 (projected). The values used here are unchanged until M3 measures the checked guest |
 | Cost of reading and hashing hints | 1.5 x 10^10 cycles for the Llama request, 10^9 for GPT-2; probably low by 2 to 3 times (`05-open-questions.md`, Q3) | run a guest in a zkVM executor and read its cycle counter. The M0 spike gave 3.41 cycles per byte for SHA-256 in SP1 (derived from a measured run), which projects to 2.9 x 10^10 and 2.7 x 10^9 cycles, and found that in SP1's prover gas the same hashing costs 3.72 PGU per cycle, against 1.07 for a plain summing loop (derived; same section of `05`); the values used here are unchanged until M3 |
 | Published prover rates carry over to these loops | yes | prove a slice on a rented GPU |
 | A large batch can share one weight pass | yes | write out the soundness argument for a shared challenge |

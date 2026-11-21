@@ -10,7 +10,7 @@ re-ordered whenever a result changes what matters.
 | 0. Collect | everything known is in the repository: baseline, designs, prior art, sources, draft specs | done, 20 Nov 2026 |
 | 1. Choose | one direction, the first model, the first zkVM | done, 21 Nov 2026: design 2 on GPT-2 124M (`DECISIONS.md`, D-006), on SP1, confirmed at milestone M0 (D-007) |
 | 2. Go public | the repository is safe and clear for strangers | open; every box in `PUBLIC-RELEASE-CHECKLIST.md`; target about 27 Nov 2026, owner's call |
-| 3. Build | the first prover, milestones M0 to M6 | M0 passed on 21 Nov 2026 and M1 on 22 Nov 2026; M2 is next; `BUILD-PLAN.md` |
+| 3. Build | the first prover, milestones M0 to M6 | M0 passed on 21 Nov 2026, M1 and M2 on 22 Nov 2026; M3 is next; `BUILD-PLAN.md` |
 | 4. Scale or stop | decide from measured cost: a larger model, a precompile (design 3), or stop | after M6 |
 
 Phases 2 and 3 are independent. M0 to M4 cost no money. M5 and M6 need a stated GPU budget and a go-ahead.
@@ -34,9 +34,16 @@ Phases 2 and 3 are independent. M0 to M4 cost no money. M5 and M6 need a stated 
 - [ ] Decide what fidelity is acceptable, and on which measure and text (Q22). M1 measured top-token
       agreement on 20 short prompts; whether that is the measure to hold the model to is a question of
       direction, for the research session.
-- [ ] M2 to M4: plain guest, checked guest, tamper tests.
+- [x] M2: the plain guest (`BUILD-PLAN.md`). Passed on 22 Nov 2026
+      (`../research/runs/M2-exit-test.md`).
+- [ ] M3 and M4: checked guest, tamper tests.
 - [ ] Replace the guessed instruction counts in `model/designs.py` with measured ones; regrade the design 2
-      figures in `docs/02-designs.md` from "rough estimate" to "derived".
+      figures in `docs/02-designs.md` from "rough estimate" to "derived". M2 gave a first figure for the
+      values outside the products, from the plain guest; the replacement waits for M3.
+- [ ] Decide whether design 1 stays the loop as compiled, now measured at 7 instructions per multiply-add,
+      or gets the hand-unrolled loop that its estimate assumes (`../docs/01-baseline.md`, section 5). It
+      only matters for the comparison of design 2 with design 1. A question of direction: for the
+      research session.
 - [ ] List what the inference-proofs benchmark requires of a system (`DIRECTIONS.md`, F).
 
 ### Later

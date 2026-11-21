@@ -657,3 +657,47 @@ for the plan".
   measured behaviour matches the source read, but the published crates were not diffed against the tag.
 - Proving of any kind, and host memory while proving.
 - The executor's memory use beyond the sizes in the transcript.
+
+### H8. The cycle tracker and the guest build, as used in milestone M2
+
+> Added 22 Nov 2026 by the M2 build session. Read in the same clone of release `v6.10.0` at `d83ed91`,
+> which was not built or run. Measurements: `research/runs/M2-exit-test.md`.
+
+- **Markers.** A guest marks a region by writing two lines to standard output: one that starts with
+  `cycle-tracker-report-start:` and one that starts with `cycle-tracker-report-end:`, each followed by a
+  name (`crates/core/executor/src/minimal/write.rs:117-119 @d83ed91`). The executor recognises them only
+  when it is compiled with its feature `profiling` (`write.rs:99,131`); without the feature the lines are
+  printed like any other output (`write.rs:176-177`).
+- **What is counted.** On the start marker the executor stores its `global_clk` under the name; on the
+  end marker it adds the difference to a total for that name and counts one invocation
+  (`crates/core/executor/src/minimal/arch/portable/mod.rs:330,344-349`). `global_clk` goes up by one per
+  executed instruction outside unconstrained mode (`mod.rs:694`). The totals reach the
+  `ExecutionReport` as the fields `cycle_tracker` and `invocation_tracker`
+  (`crates/prover/src/worker/prover/execute.rs:285,350`), also when gas estimation is on; SP1's own test
+  `test_cycle_tracker_across_chunks` covers that case (`crates/sdk/src/lib.rs:216`).
+- **How to turn it on.** `sp1-sdk` has the feature `profiling` (`crates/sdk/Cargo.toml:122-126`). SP1's
+  documentation says the same: "To enable cycle tracking, use the profiling feature for sp1-sdk", and the
+  two fields "are only populated when the profiling feature is enabled for sp1-sdk"
+  (https://docs.succinct.xyz/docs/sp1/optimizing-programs/cycle-tracking, fetched 21 Nov 2026).
+- **How the guest of M2 writes a marker.** The documentation's examples use `println!`. The guest calls
+  `sp1_zkvm::io::write(1, bytes)` with a constant string instead (`crates/zkvm/lib/src/io.rs:189`), which
+  is one `write` syscall and no formatting. A region with nothing in it then has 6 cycles (measured).
+- **Cycles.** `ExecutionReport::total_instruction_count()` is the sum of the per-opcode counts
+  (`crates/core/executor/src/report.rs:45-47`); every syscall is one `ECALL` among them. The report's
+  `syscall_counts` hold only the syscalls that have a table of their own
+  (`crates/core/executor/src/vm/gas.rs:82,89`), which is why a run shows `SHA_EXTEND` and `SHA_COMPRESS`
+  there and not `write`.
+- **Guest build.** `sp1_build::build_program_with_args` takes `BuildArgs`, whose field `locked` adds
+  `--locked` to the guest's `cargo build` (`crates/build/src/lib.rs:152`,
+  `crates/build/src/command/utils.rs:42-43`). `crates/sp1/build.rs` sets it, so the guest is compiled
+  with the versions of its tracked `Cargo.lock`. A build pinned further, for a reproducible program
+  identity (`sp1-build` can build in Docker), was not tried.
+- **Cost table.** The rows of the guest's inner loop, re-read at `d83ed91` in
+  `crates/core/executor/src/artifacts/rv64im_costs.json` and `rv64im_complexity.json` (columns /
+  constraints): `LoadByte` 47 / 32, `LoadWord` 44 / 33, `Mul` 82 / 61, `Add` 33 / 16, `Addw` 36 / 21,
+  `Addi` 30 / 15, `Branch` 45 / 49. Section C2 has the same values, read at `0cd151a`. `model/model.py`
+  holds all but `LoadWord`, which `model/m2_guest.py` adds.
+- **Not verified:** that the count of a region is exact to the instruction at its two ends. The 6 cycles
+  of an empty region are what one measured pair of markers shows; the instructions that set up a marker
+  inside a larger region may differ by a few. With 1,009 product calls in the run of M2 this is at most
+  a few thousand cycles in 2.3 x 10^10 (`model/m2_guest.py` prints the figure).

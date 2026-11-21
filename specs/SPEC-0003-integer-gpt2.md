@@ -33,7 +33,7 @@ Implementations in this repository:
 | Implementation | Where | Role |
 |---|---|---|
 | NumPy | `convert/intgpt2/forward.py` | reference; int64 and int32 arrays |
-| Rust | `crates/model` | `no_std`, no floating point; used natively by `crates/host`, and meant for the zkVM guest |
+| Rust | `crates/model` | `no_std`, no floating point; used natively by `crates/host`, and since milestone M2 compiled for RISC-V into the zkVM guest of `crates/guest` |
 | plain Python integers | `convert/intgpt2/refint.py` | test oracle for small models: arbitrary precision, so it would expose an overflow in the other two |
 
 ## 3. Types, notation and constants
@@ -327,10 +327,11 @@ int32, every matrix entry any int8, -128 included. An implementation must reject
 The model commitment is the SHA-256 digest of the whole weights file, header included: 32 bytes. Since the
 header holds the configuration, the commitment covers the configuration and every array.
 
-It is computed in one place per language: `commitment` in `crates/host/src/lib.rs` and `commitment` in
-`convert/intgpt2/weights.py`. Decision P-8 of `plan/DECISIONS.md` (how weights and hints are bound inside
-the guest) is pending and may replace SHA-256 or the way the file is cut up for hashing; this section and
-those two functions are what would change.
+It is computed in one place per language on the host: `commitment` in `crates/host/src/lib.rs` and
+`commitment` in `convert/intgpt2/weights.py`. The guest computes it once more, inside the zkVM, in `main`
+of `crates/guest/src/main.rs`, and compares it with the commitment it was given. Decision P-8 of
+`plan/DECISIONS.md` (how weights and hints are bound inside the guest) is pending and may replace SHA-256
+or the way the file is cut up for hashing; this section and those three places are what would change.
 
 ## 7. The matrix products
 
@@ -488,14 +489,17 @@ question (`docs/05-open-questions.md`, Q22).
 | Three small synthetic models with every logit and the residual stream after each half block: one in the scheme's normal range, one that hits every clamp, one with every array random over its valid range | `tests/fixtures/`, written by `convert/intgpt2/synth.py` |
 | Both implementations against vectors and fixtures; a sequence in one piece and in several; invalid files | `convert/tests/`, `crates/model/tests/`, `crates/host/tests/` |
 | The real model: digests of all logits and of every half block, 20 prompts and one sequence of 1,024 tokens, NumPy against Rust | `scripts/m1-exit-test.sh` |
+| The Rust implementation compiled for RISC-V and run in SP1's executor, against the same code run natively: requests on the synthetic models, and one request of 16 + 16 tokens on the real model, compared by a digest of the logits at the reply positions | `crates/sp1/tests/`, `scripts/m2-exit-test.sh` |
 
 ## 12. Open points
 
-- Not reviewed by a second person. No third implementation exists yet; the guest of milestone M2 is meant
-  to compile `crates/model` unchanged.
+- Not reviewed by a second person. No third implementation exists. The guest of milestone M2 is not one:
+  it compiles `crates/model` unchanged for RISC-V. What it adds is a measurement that this source gives
+  the same integers inside SP1's executor as natively (`research/runs/M2-exit-test.md`).
 - The model commitment may change with decision P-8 (section 6).
 - The encodings of the public inputs of `SPEC-0001` (prompt, reply, semantics identifier as bytes) are not
-  defined here.
+  defined here. The guest of milestone M2 uses the encoding written out in `crates/claim/src/lib.rs`,
+  which is the encoding of that build and not a decision.
 - The formats of queries, keys and values come from 761 tokens of calibration text. A text whose values
   exceed twice what calibration saw is clamped, silently. On the 20 prompts no query, key, value or
   residual value was clamped (`research/runs/M1-exit-test.md`); other texts were not examined.

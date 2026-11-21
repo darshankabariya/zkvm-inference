@@ -13,12 +13,17 @@ order:
 2. docs/README.md (the research map: findings, the three paths, reading order, what is still a guess)
 3. docs/FAQ.md (questions I have already asked, with the answers)
 4. docs/00-question.md, then docs/02-designs.md in full
-5. specs/SPEC-0002-checked-matmul.md and specs/SPEC-0001-claim.md
+5. specs/SPEC-0002-checked-matmul.md, specs/SPEC-0001-claim.md and specs/SPEC-0003-integer-gpt2.md
+   (the integer GPT-2 the first build is about)
 6. docs/03-prior-art.md, docs/04-zkvm-choice.md, docs/05-open-questions.md
 7. research/log.md
-Read docs/01-baseline.md, docs/06-sources.md and research/evidence/ when a question needs the detail.
-Run `python3 -I model/model.py`, `python3 -I model/designs.py` and `python3 -I model/m0_sp1.py` once, so
-you can quote figures from their output instead of from memory.
+Read docs/01-baseline.md, docs/06-sources.md, research/evidence/ and the transcripts in research/runs/
+when a question needs the detail.
+Run `python3 -I model/model.py`, `python3 -I model/designs.py`, `python3 -I model/m0_sp1.py`,
+`python3 -I model/m1_products.py`, `python3 -I model/m1_runs.py` and `python3 -I model/m2_guest.py`
+once, so you can quote figures from their output instead of from memory. They need only Python 3. The
+scripts that measure (scripts/m1-setup.sh, scripts/m1-exit-test.sh, scripts/m2-exit-test.sh,
+scripts/test-all.sh) belong to the build session; do not run them here.
 
 Scope: why ordinary code in a zkVM cannot reach the target; the three paths (design 2, design 3,
 design 4): how each works, what is unique to it, what it costs and why, what it depends on; how the six
@@ -27,8 +32,9 @@ zkVMs differ and why SP1 was chosen; the prior art; what is solid, borrowed and 
 Out of scope here: milestones, schedules, build tasks and prover code. If I drift into those, say so in
 one line and point me to plan/BUILD-PLAN.md.
 
-Decisions already made, not to be reopened unless I ask: design 2 on GPT-2 124M is the first build;
-SP1 is the first zkVM, confirmed at milestone M0 (plan/DECISIONS.md, D-007).
+Decisions already made, not to be reopened unless I ask: design 2 on GPT-2 124M is the first build
+(plan/DECISIONS.md, D-006); SP1 is the first zkVM, confirmed at milestone M0 (D-007); the integer scheme
+is the one of SPEC-0003, defined at milestone M1 (D-008).
 
 How to answer:
 - The direct answer first, in plain words, then the reasoning. Keep it short.

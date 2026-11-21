@@ -39,6 +39,18 @@ How to read it:
   and, for its one projection, the M0 transcript through `model/m0_sp1.py`. The lines it printed before
   are unchanged. Apart from that script, the commits after `f5b51f7` changed documents only: no other
   program or script that this file runs.
+- **The same block was recorded once more,** on 22 Nov 2026 in a fresh clone, at commit `d17e808`
+  (`d17e80863d049b2c7d0e49fd3c7a81ff4f63d037`) of branch `m2-plain-guest-2026-11-22`, in milestone M2.
+  One figure in it changed, in the line on hashing the weights file: 1.62e+09 PGU, where the block
+  recorded at `19eb664` had 1.63e+09. The script used to scale two figures that `model/m0_sp1.py` prints
+  rounded to three digits; it now takes the per-byte rates of the M0 run unrounded, and 128,057,104
+  bytes at 12.685 PGU per byte are 1.62 x 10^9 (`python3 -I model/m2_guest.py` prints the product as
+  1.624e+09). Every other line of the block came out the same.
+  That commit also changed `scripts/m1-exit-test.sh` in two places, neither of which changes what it
+  measures: its commands now run with `pipefail`, and the first command of section 3 is now
+  `grep -m1 '^Status: \*\*Draft\*\*' specs/SPEC-0003-integer-gpt2.md`, which fails if the line does not
+  say Draft, where the command shown there only prints the line. The exit test was run again with these
+  changes inside the test suite: `research/runs/M2-exit-test.md`, section 5.
 - The clone had no downloaded files, no Python environment and no build output; what a command needed,
   the commands above it made. From outside the clone came the tools of `README.md`, "Set up" (Rust, uv,
   the SP1 toolchain), and the packages already in the caches of cargo and uv, so the times of the first
@@ -510,9 +522,10 @@ embedding matrix as int8, one scale per row, 630 do; with its mean row removed a
 753 do.
 
 The matrix products, the weights file and the largest values inside the forward pass, from the
-specification. This block was recorded at commit `19eb664`, later than the rest of this file (see "How to
+specification. This block was recorded at commit `d17e808`, later than the rest of this file (see "How to
 read it"). Down to the line `== the largest values inside the forward pass` it is the block recorded at
-`f5b51f7`, unchanged; from that line on it is new.
+`f5b51f7`, except for one figure, the PGU of hashing the weights file, which was 1.63e+09 there; from
+that line on it is the part added at `19eb664`, unchanged.
 
 ```
 $ python3 -I model/m1_products.py
@@ -532,7 +545,7 @@ $ python3 -I model/m1_products.py
 == the weights file (SPEC-0003, section 5.2), from its layout (derived)
    header 64 bytes + int32 arrays 4,525,008 bytes + int8 matrices 123,532,032 bytes = 128,057,104 bytes = 128.1 MB
    the estimates assumed 124,318,464 bytes = 124.3 MB (one byte per parameter of the matrices and the position table); the file is +3.0 %
-   hashing it with SHA-256 in the guest, at the per-byte rates derived from the M0 run: 4.36e+08 cycles and 1.63e+09 PGU (projected), against 4.23e+08 and 1.58e+09 for the assumed size (model/m0_sp1.py)
+   hashing it with SHA-256 in the guest, at the per-byte rates derived from the M0 run: 4.36e+08 cycles and 1.62e+09 PGU (projected), against 4.23e+08 and 1.58e+09 for the assumed size (model/m0_sp1.py)
 == the largest values inside the forward pass, for every valid weights file and every input (SPEC-0003, section 9; derived)
    limits used (SPEC-0003, sections 3 and 5): n_embd <= 4,096, n_ctx <= 65,536, d_mlp <= 16,384, ln_eps <= 2^31 - 1; the shifts K, SCORE_K and EMB_K <= 62; an int8 within 128, an int32 within 2^31; EMB_M and EMB_C within 2^24 - 1; an EXP entry within 2^30; a residual value within RES_MAX = 2^24 - 1
    'plus rounding': with the term 2^(s-1) that rshr adds before it divides

@@ -18,8 +18,10 @@ what is still a guess. It contains no build planning; that lives in `../plan/`.
 8. None of the ideas is new. What was not found is a built and measured version on a general zkVM for a real
    language model (`03-prior-art.md`).
 9. Design 1's figures are derived from measured inputs. The figures for the three paths are rough estimates.
-10. Nothing has been run on a GPU. One zkVM, SP1, has been run in its local executor, for a toolchain spike
-    on 21 Nov 2026 (`05-open-questions.md`, "What milestone M0 measured").
+10. Nothing has been run on a GPU. One zkVM, SP1, has been run in its local executor: for a toolchain spike
+    on 21 Nov 2026, and on 22 Nov 2026 for the whole integer forward pass of GPT-2 124M as ordinary code
+    on a short request (`05-open-questions.md`, "What milestone M0 measured" and "What milestone M2
+    measured"). Nothing has been proved.
 
 ## The three paths
 
@@ -48,18 +50,21 @@ path B from one operation to a small set.
 | `FAQ.md` | the questions already asked, with short answers |
 | `03-prior-art.md` | who has done what |
 | `04-zkvm-choice.md` | how the six zkVMs differ, why SP1 was chosen, and what milestone M0 confirmed |
-| `05-open-questions.md` | what is assumed or unknown, and what milestones M0 and M1 measured |
+| `05-open-questions.md` | what is assumed or unknown, and what milestones M0, M1 and M2 measured |
 | `01-baseline.md`, section 3 | the per-zkVM facts, when a detail is needed |
 | `06-sources.md`, `../research/evidence/` | where each figure comes from |
 
-`../model/model.py` and `../model/designs.py` print every derived figure. `explainer.html` is a self-contained
-page with an analogy and an interactive demo for each design; open it in a browser.
+`../model/model.py` and `../model/designs.py` print every derived figure of the estimates; the scripts
+`m0_sp1.py`, `m1_products.py`, `m1_runs.py` and `m2_guest.py` beside them print the figures derived from
+the runs of the milestones. `explainer.html` is a self-contained page with an analogy and an interactive
+demo for each design; open it in a browser.
 
 ## Solid, borrowed, guessed
 
 - **Solid:** operation counts (they reproduce the published parameter count); the serving time (measured by
-  the benchmark); instructions per multiply-add for ordinary code (counted in compiler output); the facts
-  about each zkVM read from its source.
+  the benchmark); instructions per multiply-add for ordinary code (counted in compiler output, and for
+  the loop as compiled also in an executed run: 7.01 on the integer GPT-2, `01-baseline.md`, section 5);
+  the facts about each zkVM read from its source.
 - **Borrowed:** prover speeds, published by the zkVM teams on Ethereum workloads; tessera's unit costs,
   measured by that project on one H100.
 - **Guessed:** 15 instructions per product in the check; 5 to 40 per other value; the cost of reading and
@@ -74,11 +79,18 @@ page with an analogy and an interactive demo for each design; open it in a brows
   implementations give the same integers, and which has the float model's top token at 1,050 of 1,070
   positions of 20 short prompts (measured counts). Its matrix products are the ones the estimates assumed,
   195,674,624 values per request (derived). One model, one small text.
+- **Measured in a zkVM's executor (22 Nov 2026, SP1, nothing proved):** that integer GPT-2 run as
+  ordinary code inside a guest (design 1) on a request of 16 + 16 tokens gives the native integers bit
+  for bit and takes 24,147,804,228 cycles (measured), 97.26 % of them in the matrix products (derived).
+  What is not a matrix product, a hash or the loading of the weights takes 19.77 cycles per nonlinear
+  value (derived): a first figure inside the guessed 5 to 40, from a short request and untuned code.
 
 ## Questions that would move the picture most
 
 1. How many instructions do the check and the other values really take? (Q1, Q2) Decides whether path A is
-   10^5 or several times off, and whether path B is worth anything.
+   10^5 or several times off, and whether path B is worth anything. For the other values there is a first
+   figure from the plain guest, about 20 cycles each (derived, 22 Nov 2026); for the check there are only
+   the spike figures.
 2. Is the in-guest randomness sound as specified, and can a batch share it? (Q8, Q9)
 3. Does a published prover speed carry over to this workload? (Q4)
 4. For path C: do tensors live in the zkVM's memory or outside it? (Q20) The two answers differ by 40 times.

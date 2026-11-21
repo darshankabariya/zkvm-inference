@@ -52,24 +52,29 @@ the conversation that produced a file must be able to follow it.
   `plan/MASTER-SESSION-PROMPT.md`. A build session implements one milestone and starts from
   `plan/BUILD-SESSION-PROMPT.md`. If a session of one kind is asked for the other kind of work, say so.
 - `model/` the cost model. `model.py` is the baseline; `designs.py` holds the design estimates; `m0_sp1.py`
-  derives figures from the recorded M0 run; `m1_products.py` derives the matrix products and the size of
-  the weights file from SPEC-0003; `m1_runs.py` derives figures from the recorded M1 run.
+  derives figures from the recorded M0 run; `m1_products.py` derives the matrix products, the size of
+  the weights file and the bounds of the values inside the forward pass (SPEC-0003, sections 7 and 9)
+  from the specification; `m1_runs.py` derives figures from the recorded M1 run; `m2_guest.py` derives
+  figures from the recorded M2 run of the plain guest. A count or a rate that one script has is imported
+  by the others, not copied.
 - `research/log.md` what was done and found, newest last. `research/evidence/` quotes from primary sources.
   `research/runs/` one transcript per milestone exit test: date, machine, versions, commands, output.
 - `scripts/` `test-all.sh` runs every test in the repository; each milestone adds its tests to it.
-  `m0-exit-test.sh` and `m1-exit-test.sh` are the exit tests of the milestones. `m1-setup.sh` makes the
-  Python environment, downloads GPT-2 124M and converts it. `env.sh` finds the tools and scrubs machine
-  paths from output.
+  `m0-exit-test.sh`, `m1-exit-test.sh` and `m2-exit-test.sh` are the exit tests of the milestones.
+  `m1-setup.sh` makes the Python environment, downloads GPT-2 124M and converts it. `m0-extra-runs.sh`
+  and `m2-extra-runs.sh` make further runs beside an exit test. `env.sh` finds the tools and scrubs
+  machine paths from output. A script that pipes a command into `tail` or `grep` sets `pipefail`.
 - `spike/m0/` the toolchain spike of milestone M0: SP1 guest and host programs, its own Cargo workspaces.
   Throwaway; later milestones must not depend on it. See the section below.
 - `convert/` Python side of the integer GPT-2 (milestone M1): converter, NumPy reference, float reference,
-  fidelity report. `crates/` the prover's Rust code, with the workspace files `Cargo.toml` and
-  `Cargo.lock` at the top level: so far `model` and `host`. `tests/` data shared by their tests. See the
-  section below.
+  fidelity report. `crates/` the prover's Rust code: `model`, `claim` and `host` in the workspace of the
+  top-level `Cargo.toml` and `Cargo.lock`; `guest` and `sp1` each a workspace of its own. `tests/` data
+  shared by their tests. See the two sections below.
 - `out/` what the converter and the exit tests write. Ignored by git, like `attachments/raw/`, where the
   downloaded GPT-2 files go.
-- There is no guest program, no check and no verifier yet. When one arrives, it goes under `crates/`
-  (`plan/ARCHITECTURE.md`, "Components") and gets its lines in the section below.
+- There is a guest program in its plain mode (milestone M2). There is no check of a matrix product, no
+  proof and no verifier yet. When one arrives, it goes under `crates/` (`plan/ARCHITECTURE.md`,
+  "Components") and gets its lines in a section below.
 
 ## spike/m0 (milestone M0)
 
@@ -105,8 +110,9 @@ The integer GPT-2. Its definition is `specs/SPEC-0003-integer-gpt2.md`; READMEs 
   only, and whatever it computes ends up as integers in the weights file.
 - Every matrix product goes through the trait `Products` (`crates/model/src/product.rs`). Do not multiply
   matrices anywhere else: the checked guest replaces that trait's implementation.
-- The model commitment is computed in one place per language (`commitment` in `crates/host/src/lib.rs`
-  and in `convert/intgpt2/weights.py`); decision P-8 may change it.
+- The model commitment is computed in one place per language on the host (`commitment` in
+  `crates/host/src/lib.rs` and in `convert/intgpt2/weights.py`), and once more inside the guest (`main`
+  of `crates/guest/src/main.rs`); decision P-8 may change it.
 - Never tracked: GPT-2's weights or vocabulary files, the integer weights file, the float reference's
   output. The prompts (`tests/prompts/`) and the calibration text (`convert/calibration/`) were written
   for this repository; add no third-party text to them. Changing the prompts changes the fidelity
@@ -117,6 +123,39 @@ The integer GPT-2. Its definition is `specs/SPEC-0003-integer-gpt2.md`; READMEs 
   alone. `cargo test` runs with overflow checks and is part of the suite for that reason.
 - Figures: measured values are recorded in `research/runs/M1-exit-test.md`; `model/m1_runs.py` and
   `model/m1_products.py` derive the rest.
+
+## crates/claim, crates/guest, crates/sp1 (milestone M2)
+
+The plain guest: the integer forward pass run as ordinary code inside SP1 (design 1), and what runs it.
+The README is `crates/README.md`.
+
+- What it is: `crates/guest` is the SP1 program. It reads a claim and the weights file, requires the
+  SHA-256 of the file to be the commitment, runs the forward pass of `crates/model` over the prompt
+  followed by the reply, requires every reply token to be the top token of the logits before it, and
+  commits the claim. `crates/claim` is the claim as bytes, shared by guest and host. `crates/sp1` builds
+  the guest, runs it in SP1's local executor and compares what it commits with the native reference in
+  `crates/host`. Nothing is proved.
+- Three Cargo workspaces. The top-level one (`model`, `claim`, `host`) must need nothing of SP1 and build
+  in seconds. `crates/guest` patches `sha2` to reach SP1's SHA-256 precompiles; the host's `sha2` stays
+  unpatched and computes the native values. `crates/sp1` holds everything that needs the SP1 SDK. Do not
+  merge them.
+- Versions: SP1 crates pinned with `=6.10.0`, as in `spike/m0`; nothing depends on `spike/m0`. Read the
+  SP1 source at that tag before using a part of its API, and note what was read in
+  `research/evidence/sp1-findings.md`.
+- The guest's only model code is `crates/model`. Its mode (plain or checked) chooses the implementation
+  of the trait `Products` and nothing else; mode checked is milestone M3 and is refused until it exists.
+- Every value the guest commits is checked on the host against the native forward pass. The digest of
+  the logits that the guest commits after the claim is a test aid, not part of the claim of SPEC-0001;
+  say so wherever it is mentioned.
+- The guest stops with a panic on anything it must not accept; a test in `crates/sp1/tests` covers each
+  such case. Add the test with the case.
+- Cycle figures come from SP1's cycle tracker (feature `profiling` of `sp1-sdk`): the guest marks
+  regions, `intgpt2-sp1` prints them as `REGION` lines, `model/m2_guest.py` derives the rest. A new
+  region needs a line in `crates/README.md` and in that script.
+- Tests: `scripts/test-all.sh` (`--quick` skips the run on GPT-2 124M); `scripts/m2-exit-test.sh` alone;
+  `(cd crates/sp1 && cargo test --release)` for the guest on the synthetic models.
+- Figures: measured values are recorded in `research/runs/M2-exit-test.md`; `model/m2_guest.py` derives
+  the rest. The full request of 512 + 512 tokens is not run in mode plain: it is over the two-hour limit.
 
 ## When a figure in `docs/` changes
 

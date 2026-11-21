@@ -101,6 +101,30 @@ Read or downloaded on 21 Nov 2026. What was read of each paper is stated in
 - Python packages, from PyPI through `uv`, versions in `convert/uv.lock`: NumPy, PyTorch, transformers,
   safetensors, tokenizers. Rust crate `sha2` 0.10.9, in `Cargo.lock`.
 
+## Milestone M2: the plain guest
+
+Read on 22 Nov 2026. File-and-line references are in `research/evidence/sp1-findings.md`, section H8.
+
+- SP1 release `v6.10.0` at `d83ed91`, https://github.com/succinctlabs/sp1 : the cycle tracker
+  (`crates/core/executor/src/minimal/write.rs`, `crates/core/executor/src/minimal/arch/portable/mod.rs`,
+  `crates/prover/src/worker/prover/execute.rs`, the feature `profiling` in `crates/sdk/Cargo.toml`); the
+  guest's output and input calls (`crates/zkvm/lib/src/io.rs`, `crates/zkvm/entrypoint/src/lib.rs`); the
+  guest's allocator and memory layout (`crates/zkvm/entrypoint/src/allocators/`,
+  `crates/zkvm/entrypoint/build.rs`); the execution report (`crates/core/executor/src/report.rs`,
+  `crates/core/executor/src/vm/gas.rs`); the options of the executor
+  (`crates/core/executor/src/opts.rs`); `BuildArgs` of `sp1-build` (`crates/build/src/lib.rs`); and the
+  row `LoadWord` of the cost table (`crates/core/executor/src/artifacts/rv64im_costs.json` and
+  `rv64im_complexity.json`).
+- SP1's documentation page on cycle tracking,
+  https://docs.succinct.xyz/docs/sp1/optimizing-programs/cycle-tracking (fetched 21 Nov 2026; the page
+  carries no date).
+- Rust crates, from crates.io through Cargo: `sp1-zkvm` 6.10.0 in the guest, `sp1-sdk` and `sp1-build`
+  6.10.0 and `tokio` on the host side; versions of everything they pull in are in `crates/guest/Cargo.lock`
+  and `crates/sp1/Cargo.lock`. The guest's `sha2` is the patched crate listed under SP1 above, at the same
+  tag.
+
+Measured here on 22 Nov 2026, in SP1's local executor: `research/runs/M2-exit-test.md`.
+
 ## OpenVM
 
 - https://github.com/openvm-org/openvm/blob/df4e8c5cce33b31e103be78856a6cc66ed08e410/docs/vocs/docs/pages/specs/reference/rust-frontend.mdx

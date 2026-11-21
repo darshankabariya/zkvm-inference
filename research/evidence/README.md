@@ -6,7 +6,7 @@ are the collector's arithmetic and are labelled as such.
 
 | File | Covers | State |
 |---|---|---|
-| `sp1-findings.md` | SP1 6.10.0 at `0cd151a`: instruction set, limits, proof system, cost table, memory checking, throughput, recursion, precompiles | complete |
+| `sp1-findings.md` | SP1 6.10.0 at `0cd151a`: instruction set, limits, proof system, cost table, memory checking, throughput, recursion, precompiles. Section H: what was read at the installed release, `d83ed91`, for milestones M0 (licence, installer, executor, input) and M2 (cycle tracker, guest build) | complete |
 | `openvm-findings.md` | OpenVM 2.1.0 at `df4e8c5c`: the same items, plus the unreleased 64-bit line | complete |
 | `risc0-findings.md` | RISC Zero 3.1.0 at `5e1be36`: instruction set, limits, proof system, trace width, paging | partial: no throughput, recursion or accelerator sections |
 | `zisk-findings.md` | ZisK 1.4.0-alpha at `8fb64a9`: instruction set, limits, proof system, cost table, memory checking, precompile mechanism | partial: no throughput or recursion sections |

@@ -100,7 +100,16 @@ text, and not the benchmark's fidelity figure. Which level is enough is undecide
 Least friction for design 2, not highest speed: 64-bit registers, enough address space for a whole model, no
 stated limit on one execution, a published cost model, and a CUDA prover. ZisK is the alternative; OpenVM is
 the better home for design 3. Its licence ("MIT OR Apache-2.0", GPU prover included) was read and its
-executor was run on the development machine at milestone M0; its prover has not been run. → `04-zkvm-choice.md`.
+executor was run on the development machine at milestone M0, and at milestone M2 it executed the integer
+GPT-2 on a short request; its prover has not been run. → `04-zkvm-choice.md`.
+
+**Has anything been run inside a zkVM?**
+Yes, in SP1's executor, which runs a guest and counts its instructions without proving anything. On
+22 Nov 2026 a guest computed the whole integer forward pass of GPT-2 124M for 16 prompt and 16 reply
+tokens as ordinary code (design 1) and gave the same integers as the native code: 24,147,804,228 cycles,
+7.2 per multiply-add over the whole run (cycles measured, the ratio derived). That is the baseline the
+checked guest of design 2 is to be measured against. No proof has been generated.
+→ `05-open-questions.md`, "What milestone M2 measured".
 
 ## Judgement
 

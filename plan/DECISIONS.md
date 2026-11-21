@@ -102,6 +102,14 @@ fidelity measure closer to the benchmark's, or a longer or different text, shows
 session does not accept; a published scheme with an exact definition turns up; or the build moves to a
 model that the fixed constants of SPEC-0003 do not suit.
 
+Note after milestone M2 (22 Nov 2026), on the first of these conditions: the guest runs the scheme as
+specified. On a request of 16 + 16 tokens it gives the logits of the native code bit for bit (measured),
+and what the scheme adds to the matrix products, which is everything outside them, the hashing and the
+loading of the weights, is 19.77 cycles per nonlinear value (derived), inside the 5 to 40 that the
+estimates assume (`research/runs/M2-exit-test.md`; `docs/05-open-questions.md`, "What milestone M2
+measured"). Whether that is acceptable next to the cost of the check is for milestone M3 to show. The
+decision stands.
+
 ## Pending
 
 | Id | Decision | Options | Needed by |
@@ -109,4 +117,4 @@ model that the fixed constants of SPEC-0003 do not suit.
 | P-1 | Repository name | `zkvm-inference` is a working name | before going public |
 | P-2 | Licence | Apache-2.0, MIT, or dual | before going public |
 | P-6 | Is hiding the weights in scope? | no (first version), later, or required | before any security statement |
-| P-8 | How the hints and weights are bound | SHA-256 as drafted, another hash SP1 accelerates, or hashing 32-bit words without byte swapping; raised by M0, where SHA-256 cost 3.4 cycles but 12.7 PGU per byte (derived from a measured run; `docs/05-open-questions.md`, Q3) | milestone M3 |
+| P-8 | How the hints and weights are bound | SHA-256 as drafted, another hash SP1 accelerates, or hashing 32-bit words without byte swapping; raised by M0, where SHA-256 cost 3.4 cycles but 12.7 PGU per byte (derived from a measured run; `docs/05-open-questions.md`, Q3). The guest of M2 uses SHA-256 as drafted: hashing the weights file took 436,195,624 cycles (measured) | milestone M3 |
