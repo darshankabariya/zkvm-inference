@@ -251,7 +251,7 @@ benchmark of SP1.
 | Hand-unrolled by 8, section 2.2 | 4.875 | static count; int8 x int8 |
 | Packed, section 2.2 | 1.625 | static count; int8 x int8, 64-bit words |
 | The guest, products of an int8 matrix with activations | 7.010 | executed cycles of every such product call over its multiply-adds (derived from measured cycles and derived counts) |
-| The guest, all seven kinds of matrix product | 7.021 | the same over all products; the two attention products take 10.2 and 11.0 |
+| The guest, all seven kinds of matrix product | 7.021 | the same over all products; the two attention products take 10.209 and 10.950 |
 | The guest, the whole run | 7.219 | every executed instruction over the multiply-adds: with the hash of the weights, loading them, and everything that is not a product |
 
 The run had 24,147,804,228 cycles (measured) for 3,345,199,104 multiply-adds (derived from the dimensions),

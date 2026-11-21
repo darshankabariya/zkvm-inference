@@ -231,20 +231,24 @@ the native reference and then the guest in SP1's executor, compares the two, and
 derived from the run. The guest run is the slow part: 245.79 s in the recorded run, with a peak memory
 footprint of 5.30 GB (measured, one run; `research/runs/M2-exit-test.md`, section 2).
 
-Measured on an Apple M4 Pro with 24 GB of memory, in a fresh clone, one run each
-(`research/runs/M1-exit-test.md`, sections 2, 6 and 8; the memory figures in GB are derived,
-`python3 -I model/m1_runs.py`):
+Measured on an Apple M4 Pro with 24 GB of memory, in fresh clones, one run each
+(`research/runs/M2-exit-test.md`, sections 2, 5 and 6; the memory figures in GB are derived,
+`python3 -I model/m2_guest.py`):
 
 | Run | Wall time | Largest process, resident memory |
 |---|---|---|
-| `scripts/test-all.sh --quick`, first run in a fresh clone; also compiles the SP1 SDK | 77.40 s | 2.13 GB |
-| `scripts/test-all.sh --quick`, once built | 5.23 s | 0.80 GB |
-| `scripts/m1-exit-test.sh` | 119.25 s | 3.17 GB |
-| `scripts/test-all.sh`, once built; inside it the M0 exit test printed 37 s for itself and the M1 exit test 116 s | 158.20 s | 6.51 GB |
+| `scripts/test-all.sh --quick`, first run in a fresh clone; also compiles the SP1 SDK, twice | 135.51 s | 2.14 GB |
+| `scripts/test-all.sh --quick`, once built | 7.26 s | 0.77 GB |
+| `scripts/m2-exit-test.sh`, first run in a fresh clone; also compiles the SP1 SDK for `crates/sp1` | 316.27 s | 4.81 GB |
+| `scripts/test-all.sh`, once built; inside it the M0 exit test printed 38 s for itself, the M1 exit test 119 s and the M2 exit test 249 s | 412.44 s | 5.68 GB |
 
-The first run had the crates and Python packages already downloaded. In the full run the largest process
-is the M0 exit test's 100 MB hash-and-sum run; what M0 recorded about its memory, and about the 1.6 GB of
-build output under `spike/m0`, is in `research/runs/M0-exit-test.md`, sections 6 and 8.
+`--quick` skips the last three steps of the suite: the full-size M0 runs and the M1 and M2 exit tests.
+The first runs had the crates and Python packages already downloaded. In the full run the largest
+process by resident memory is the M0 exit test's 100 MB hash-and-sum run, whose peak memory footprint,
+which also counts compressed pages, was 9,854,525,072 bytes in this recording; the guest run of the M2
+exit test stayed at 5.30 GB. A checkout that has run everything holds 1.4G of build output under
+`crates/sp1`, 188M under `crates/guest` and 1.4G under `spike/m0`, as `du` prints them (section 5 of that
+file). The run times of the suite as it was at milestones M0 and M1 are in their transcripts.
 
 ## Reproduce the numbers
 

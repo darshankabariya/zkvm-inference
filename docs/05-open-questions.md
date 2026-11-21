@@ -285,7 +285,7 @@ program, not a benchmark of SP1.
 | Does the guest compute what the native code computes? | Yes. The SHA-256 of the 804,112 logits at the 16 positions that predict a reply token is the same in the guest and in the native Rust command, and the guest accepts the reply. On three small synthetic models the same holds for every request of the tests, and the guest stops on a wrong reply token, another commitment, a changed weight byte and the other bad inputs listed in `../crates/README.md` | measured |
 | How many cycles? | 24,147,804,228 for the request of 16 + 16 tokens; 23,056,097,599 PGU | measured |
 | Where do they go? | 97.26 % inside the seven kinds of matrix product, 1.81 % hashing the weights file, 0.07 % loading it, 0.71 % in the forward pass outside the products, 0.05 % in the arg-max and 0.11 % in a digest of the logits that only the test needs | cycles measured with SP1's cycle tracker, shares derived |
-| Instructions per multiply-add | 7.010 in the products of an int8 matrix with activations, 10.2 and 11.0 in the two attention products, 7.021 over all products, 7.219 over the whole run. Against the int8 kernels of `01-baseline.md`: 7.000 as compiled, 4.875 unrolled by hand, with other operands (`01-baseline.md`, section 5) | derived from measured cycles and from counts that follow from the dimensions |
+| Instructions per multiply-add | 7.010 in the products of an int8 matrix with activations, 10.209 and 10.950 in the two attention products, 7.021 over all products, 7.219 over the whole run. Against the int8 kernels of `01-baseline.md`: 7.000 as compiled, 4.875 unrolled by hand, with other operands (`01-baseline.md`, section 5) | derived from measured cycles and from counts that follow from the dimensions |
 | Was the estimate made before the run right? | It was 2.39 x 10^10 to 2.42 x 10^10 cycles; the run is inside that range | estimate against measurement |
 | What would a request of 512 + 512 tokens take in this guest? | 8.60 x 10^11 cycles, 1.52 times the 5.67 x 10^11 that `model/designs.py` estimates for design 1 with the unrolled int8 kernel. Not run: over two hours in the executor | projected from the run |
 
@@ -323,7 +323,7 @@ replaced by a 32-bit load, because the activations of the integer GPT-2 have up 
 did not unroll it. The hand-unrolled kernel, 4.875, was not built into the guest, so the lower end of the
 "4.9 to 7" range has no measured counterpart. Details and what differs: `01-baseline.md`, section 5.
 
-The two attention products are dearer per multiply-add, 10.21 for the scores and 10.95 for the weighted
+The two attention products are dearer per multiply-add, 10.209 for the scores and 10.950 for the weighted
 sum of the values, and small: together 0.43 % of the run (derived). The second skips attention weights that are
 zero; 2,581 of 76,032 were (measured in the native run), so it executed 96.61 % of its multiply-adds
 (derived).

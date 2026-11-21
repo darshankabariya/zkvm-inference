@@ -90,7 +90,7 @@ guest program, not a benchmark of SP1.
 |---|---|---|
 | Does a long single execution work? | Yes: 24,147,804,228 cycles in one execution, with a weights file of 128,057,104 bytes as input | measured |
 | How fast is the executor on this workload? | 9.85 x 10^7 cycles per second with gas estimation, inside the 6.1 x 10^7 to 1.0 x 10^8 of the M0 runs; the run took 245.1 s. With gas estimation off the same request took 235.1 s | the times measured, one run each; the rate derived |
-| Does the executor's memory grow with the length of a run? | Not over this range: the peak memory footprint was 4.85, 4.86 and 5.30 GB for runs of 1.9 x 10^9, 6.4 x 10^9 and 2.4 x 10^10 cycles with gas estimation on, and 0.69 GB with it off | measured, one run each; the GB derived |
+| Does the executor's memory grow with the length of a run? | Not over this range: the peak memory footprint was 4.85, 4.86 and 5.30 GB for runs of 1,928,693,396, 6,358,752,199 and 24,147,804,228 cycles with gas estimation on, and 0.69 GB with it off | measured, one run each; the GB derived |
 | Can the cycles of one part of a guest be counted? | Yes, with SP1's cycle tracker: the guest writes two marker lines around a region and the executor reports the cycles between them. It needs the feature `profiling` of `sp1-sdk`. A pair of markers costs 6 cycles when written as two plain `write` calls | measured; the mechanism read in the source at `d83ed91` |
 | Does SHA-256 cost in the real guest what the spike said? | In cycles, yes: 3.406 per byte for the weights file, the rate of the M0 run | derived from measured cycles |
 

@@ -155,7 +155,7 @@ The first release is a research prototype and says so.
 | Cycles, full request (512 + 512) | 5.7 x 10^11 | 1.3 x 10^10 to 2.6 x 10^10 |
 | GPU time on SP1's published rate | 20 hours | 27 to 55 minutes |
 | Rental cost per reply at $0.60 per RTX 5090-hour | $12 | $0.27 to $0.56 |
-| The same, projected from the run of milestone M2 | 8.6 x 10^11 cycles, 30.5 hours, $18 | not built |
+| The same, projected from the run of milestone M2 | 8.60 x 10^11 cycles, 30.5 hours, $18.37 | not built |
 
 The estimate for design 1 takes the hand-unrolled int8 kernel of `docs/01-baseline.md`, 4.875 instructions
 per multiply-add. The guest of M2 runs the loop as the compiler left it, 7 instructions, on activations of
@@ -204,9 +204,11 @@ Consequences for the build:
 - With gas estimation on, the executor's peak memory footprint reached 9.24 GB in the recorded M0 runs,
   on a 24 GB machine (measured: one 100 MB hash-and-sum run inside the test suite, directly after a
   build; five repeats of that case on its own had 8.10 to 8.21 GB, and a sum over 400 MB had 8.45 GB).
-  The long run of M2, 2.4 x 10^10 cycles with the 128 MB weights file as input, peaked at 5.30 GB, and
-  runs of 1.9 x 10^9 and 6.4 x 10^9 cycles at 4.85 and 4.86 GB (measured, one run each): the footprint
-  does not grow with the length of a run. What a run with 0.78 GB of hints takes is for M3.
+  The long run of M2, 24,147,804,228 cycles with the 128 MB weights file as input, peaked at 5.30 GB,
+  and runs of 1,928,693,396 and 6,358,752,199 cycles at 4.85 and 4.86 GB (measured, one run each): the
+  footprint does not grow with the length of a run. The M0 case itself reached 9,854,525,072 bytes when it ran
+  inside the test suite at M2 (measured, `research/runs/M2-exit-test.md`, section 5), the largest so
+  far. What a run with 0.78 GB of hints takes is for M3.
 - Proving needs an NVIDIA GPU with at least 24 GB on x86-64 Linux with the CUDA 12 runtime (SP1's
   documentation). The whole build is planned inside a rental budget of US$30 (`BUILD-PLAN.md`), which
   assumes rented RTX 5090 cards; which card may be rented is open (risk 5).

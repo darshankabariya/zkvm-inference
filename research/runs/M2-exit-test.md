@@ -1,6 +1,6 @@
 # M2 exit test: transcript
 
-Recorded on 22 Nov 2026. Milestone M2 of `plan/BUILD-PLAN.md` (the plain guest, design 1). **Result:
+Date: 22 Nov 2026. Milestone M2 of `plan/BUILD-PLAN.md` (the plain guest, design 1). **Result:
 passed.** No stop rule of the build plan is specific to M2. Its general rule, that no local run may take
 over two hours without a go-ahead, is why the request of 512 + 512 tokens was not run in this guest: the
 run projects to 2.4 hours (section 3).
@@ -43,11 +43,13 @@ How to read it:
 - **Recorded at two commits of branch `m2-plain-guest-2026-11-22`, each in a fresh clone of this
   repository.** Sections 1 to 4 were recorded at commit `d17e808`
   (`d17e80863d049b2c7d0e49fd3c7a81ff4f63d037`), in the order of the sections, between 02:59 and 03:11 on
-  22 Nov 2026 local time. That commit holds every program and script this file runs. Sections 5 and 6
-  were recorded afterwards in a second fresh clone, at a later commit that added this file and changed
-  documents; section 5 names the commit and shows that no program or script differs. The split has a
-  reason: `scripts/test-all.sh` runs `python3 -I model/m2_guest.py`, which reads this file, so the suite
-  could only be recorded once sections 1 to 4 existed.
+  22 Nov 2026 local time. That commit holds every program and script this file runs. Section 5 was
+  recorded afterwards in a second fresh clone, at commit `da453ca`
+  (`da453ca2d7a1302c478f7417ab0c46ac64f3e180`), between 03:16 and 03:26 the same night. That commit
+  added sections 1 to 4 of this file and changed documents; section 5 shows that no program or script
+  differs between the two. The split has a reason: `scripts/test-all.sh` runs
+  `python3 -I model/m2_guest.py`, which reads this file, so the suite could only be recorded once
+  sections 1 to 4 existed. Section 6 is the output of that script on this file with section 5 in it.
 - Each clone had no downloaded files, no Python environment and no build output; what a command needed,
   the commands above it made. From outside the clone came the tools of `README.md`, "Set up" (Rust, uv,
   the SP1 toolchain), and the packages already in the caches of cargo and uv, so the times of the first
@@ -638,7 +640,280 @@ the guest compiled for RISC-V, `target` the native crates. All three are ignored
 
 ## 5. The whole test suite: run times, memory, disk
 
-Not recorded yet.
+Recorded in a second fresh clone, at commit `da453ca` (`da453ca2d7a1302c478f7417ab0c46ac64f3e180`). That commit differs from
+`d17e808`, where sections 1 to 4 were recorded, in documents only: the first block counts the changed
+files that are not Markdown files and prints 0. The runs are trimmed to the step headings, cargo's
+`Finished` lines, the lines that report passed tests, the scripts' own last lines, the guest run of the
+M2 exit test with its time and memory lines, and the two lines of `/usr/bin/time` for the whole run.
+Cargo's compile lines, the tests' names and the output of the M0 and M1 exit tests are left out; those
+two are recorded in `research/runs/M0-exit-test.md` and `research/runs/M1-exit-test.md`. One run of the M0
+exit test is kept, its hash-and-sum over 100 MB, because it is the largest process of the suite.
+
+The quick tests first, as the first run in the clone, after `scripts/m1-setup.sh --env-only`, which makes
+the Python environment with NumPy alone. This run compiles everything, the SP1 SDK twice: for `spike/m0`
+and for `crates/sp1`.
+
+```
+$ git clone -q <the working copy of this repository> clean
+$ cd clean
+$ git rev-parse HEAD
+da453ca2d7a1302c478f7417ab0c46ac64f3e180
+$ git diff --name-only d17e808 HEAD | grep -c -v '\.md$'
+0
+$ git status --short | wc -l
+       0
+$ scripts/install-protoc.sh
+installed: .tools/protoc-29.4 (libprotoc 29.4)
+$ scripts/m1-setup.sh --env-only
+python 3.14.7 numpy 2.5.5
+ 24M	convert/.venv
+$ /usr/bin/time -l scripts/test-all.sh --quick
+=== 1/11 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py)
+ok
+=== 2/11 packed kernel equals the plain loop (model/kernels)
+    Finished `release` profile [optimized] target(s) in 0.29s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 3/11 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field)
+    Finished `release` profile [optimized] target(s) in 0.36s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+=== 4/11 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host)
+    Finished `release` profile [optimized] target(s) in 58.00s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s
+=== 5/11 integer GPT-2, NumPy: primitives against the test vectors, synthetic models against plain integers (convert/tests)
+Ran 21 tests in 3.145s
+OK
+=== 6/11 integer GPT-2, Rust: the same vectors and synthetic models, the claim encoding and the native reference of a request (crates/model, claim, host), first with overflow checks, then optimised
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.52s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.46s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+    Finished `release` profile [optimized] target(s) in 2.90s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 7/11 crates/model has no floating point and compiles for SP1's guest target
+no f32 or f64 in crates/model/src
+    Finished `release` profile [optimized] target(s) in 0.23s
+=== 8/11 the guest in SP1's executor equals the native forward pass on the synthetic models; claims it must refuse (crates/sp1, crates/guest)
+    Finished `release` profile [optimized] target(s) in 57.95s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.95s
+=== 9/11 full-size M0 exit test: skipped (--quick)
+=== 10/11 M1 exit test on GPT-2 124M: skipped (--quick)
+=== 11/11 M2 exit test, GPT-2 124M in the guest: skipped (--quick)
+wall time of this script: 135 s
+ALL TESTS PASSED
+      135.51 real      1089.89 user        73.52 sys
+          2141143040  maximum resident set size
+```
+
+Then the full set-up (its last lines are shown; it is the set-up of section 1) and the whole suite. Step
+9 is the M0 exit test, step 10 the M1 exit test, step 11 the M2 exit test.
+
+```
+$ scripts/m1-setup.sh
+the commitment equals the one recorded in tests/expected/gpt2-int.digests.txt
+
+=== what is on disk now (du counts in powers of 1024)
+780M	convert/.venv
+532M	attachments/raw/gpt2
+ 128057104 out/gpt2-int.bin
+uv keeps the packages it downloaded in its own cache, outside this checkout (uv cache dir).
+
+M1 SET-UP DONE (wall time of this script: 63 s)
+$ /usr/bin/time -l scripts/test-all.sh
+=== 1/11 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py)
+ok
+=== 2/11 packed kernel equals the plain loop (model/kernels)
+    Finished `release` profile [optimized] target(s) in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 3/11 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field)
+    Finished `release` profile [optimized] target(s) in 0.11s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 4/11 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host)
+    Finished `release` profile [optimized] target(s) in 0.43s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.74s
+=== 5/11 integer GPT-2, NumPy: primitives against the test vectors, synthetic models against plain integers (convert/tests)
+Ran 21 tests in 2.300s
+OK
+=== 6/11 integer GPT-2, Rust: the same vectors and synthetic models, the claim encoding and the native reference of a request (crates/model, claim, host), first with overflow checks, then optimised
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.01s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+    Finished `release` profile [optimized] target(s) in 0.01s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 7/11 crates/model has no floating point and compiles for SP1's guest target
+no f32 or f64 in crates/model/src
+    Finished `release` profile [optimized] target(s) in 0.00s
+=== 8/11 the guest in SP1's executor equals the native forward pass on the synthetic models; claims it must refuse (crates/sp1, crates/guest)
+    Finished `release` profile [optimized] target(s) in 0.32s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.89s
+=== 9/11 full-size M0 exit test (scripts/m0-exit-test.sh)
+    Finished `release` profile [optimized] target(s) in 0.15s
+$ <repo>/spike/m0/target/release/m0 io both 100000000
+RESULT io mode=both bytes=100000000 cycles=740627505 gas=1691151270 wall_s=9.023 cycles_per_s=8.209e7 peak_rss_mb=5677 checks_passed=3
+          5676564480  maximum resident set size
+          9854525072  peak memory footprint
+wall time of this script: 38 s
+M0 EXIT TEST PASSED
+=== 10/11 M1 exit test on GPT-2 124M (scripts/m1-exit-test.sh)
+    Finished `release` profile [optimized] target(s) in 0.04s
+Ran 5 tests in 2.305s
+OK
+wall time of this script: 119 s
+M1 EXIT TEST PASSED
+=== 11/11 M2 exit test, GPT-2 124M in the guest (scripts/m2-exit-test.sh)
+    Finished `release` profile [optimized] target(s) in 0.00s
+    Finished `release` profile [optimized] target(s) in 0.48s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.92s
+$ /usr/bin/time -l crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-int.bin --request out/m2/gpt2-16x16.txt 2>&1 | tee out/m2/guest.txt
+RESULT execute mode=plain prompt=16 reply=16 weights_bytes=128057104 cycles=24147804228 gas=23056097599 wall_s=244.695 checks_passed=3
+      245.37 real       471.14 user        10.75 sys
+          4738596864  maximum resident set size
+          5122527600  peak memory footprint
+IDENTICAL: the digest of the logits the guest committed is the digest the native command printed: 83a809197a1aa9b53b0a779e10504750336afa8109b75e56a03f1a4c33fd1ecb
+ACCEPTED: the guest ran to its end, so every reply token is the top token of the logits before it; the native command says the same
+wall time of this script: 249 s
+M2 EXIT TEST PASSED
+wall time of this script: 412 s
+ALL TESTS PASSED
+      412.44 real       665.89 user        31.75 sys
+          5676564480  maximum resident set size
+```
+
+The quick tests once more, with everything built:
+
+```
+$ /usr/bin/time -l scripts/test-all.sh --quick
+=== 1/11 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py)
+ok
+=== 2/11 packed kernel equals the plain loop (model/kernels)
+    Finished `release` profile [optimized] target(s) in 0.03s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 3/11 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field)
+    Finished `release` profile [optimized] target(s) in 0.10s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 4/11 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host)
+    Finished `release` profile [optimized] target(s) in 0.41s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.77s
+=== 5/11 integer GPT-2, NumPy: primitives against the test vectors, synthetic models against plain integers (convert/tests)
+Ran 21 tests in 2.304s
+OK
+=== 6/11 integer GPT-2, Rust: the same vectors and synthetic models, the claim encoding and the native reference of a request (crates/model, claim, host), first with overflow checks, then optimised
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.01s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.54s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+    Finished `release` profile [optimized] target(s) in 0.01s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 7/11 crates/model has no floating point and compiles for SP1's guest target
+no f32 or f64 in crates/model/src
+    Finished `release` profile [optimized] target(s) in 0.00s
+=== 8/11 the guest in SP1's executor equals the native forward pass on the synthetic models; claims it must refuse (crates/sp1, crates/guest)
+    Finished `release` profile [optimized] target(s) in 0.32s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.88s
+=== 9/11 full-size M0 exit test: skipped (--quick)
+=== 10/11 M1 exit test on GPT-2 124M: skipped (--quick)
+=== 11/11 M2 exit test, GPT-2 124M in the guest: skipped (--quick)
+wall time of this script: 7 s
+ALL TESTS PASSED
+        7.26 real         9.60 user         1.30 sys
+           771145728  maximum resident set size
+```
+
+What is on disk in the clone afterwards, the guest's ELF, and one line of `model/m1_products.py`:
+
+```
+$ du -sh crates/sp1/target crates/guest/target target spike/m0/target convert/.venv attachments/raw/gpt2 out
+1.4G	crates/sp1/target
+188M	crates/guest/target
+ 91M	target
+1.4G	spike/m0/target
+815M	convert/.venv
+532M	attachments/raw/gpt2
+244M	out
+$ ls -l crates/guest/target/elf-compilation/riscv64im-succinct-zkvm-elf/release/intgpt2-guest | awk '{print $5, "bytes"}'
+142704 bytes
+$ strings crates/guest/target/elf-compilation/riscv64im-succinct-zkvm-elf/release/intgpt2-guest | grep -c "$PWD"
+4
+$ python3 -I model/m1_products.py | grep 'hashing it'
+   hashing it with SHA-256 in the guest, at the per-byte rates derived from the M0 run: 4.36e+08 cycles and 1.62e+09 PGU (projected), against 4.23e+08 and 1.58e+09 for the assumed size (model/m0_sp1.py)
+$ git status --short | wc -l
+       0
+```
+
+- **Run times** (measured, one run each). The quick tests as the first run in a fresh clone: 135.51 s, in
+  which cargo reports 58.00 s and 57.95 s for the two builds that hold the SP1 SDK (steps 4 and 8). The
+  whole suite, once built: 412.44 s, in which the M0 exit test printed 38 s for itself, the M1 exit test
+  119 s and the M2 exit test 249 s. The quick tests once built: 7.26 s.
+- **`--quick` skips** steps 9 to 11: the full-size M0 runs, and the M1 and M2 exit tests, which need the
+  GPT-2 download. It keeps every test on the synthetic models, the guest's included (step 8).
+- **Memory.** The largest resident set of a single process was 2,141,143,040 bytes in the first quick
+  run, 5,676,564,480 bytes in the whole suite and 771,145,728 bytes in the quick run once built
+  (measured). In the whole suite that process is the M0 exit test's hash-and-sum over 100 MB, shown in
+  the block with the same figure; its peak memory footprint here was 9,854,525,072 bytes, more than in
+  any run of `research/runs/M0-exit-test.md`, whose largest was 9,238,830,280 bytes. The guest run of the
+  M2 exit test had 4,738,596,864 bytes resident and a peak memory footprint of 5,122,527,600 bytes.
+- **The request of 16 + 16 tokens a second time.** Inside the suite the guest run reported the same
+  24,147,804,228 cycles and 23,056,097,599 PGU as in section 2, and took 244.695 s against 245.120 s
+  (measured).
+- **Disk** (`du`, powers of 1024). This milestone adds `crates/sp1/target`, 1.4G, and
+  `crates/guest/target`, 188M, to a checkout that has run everything; `spike/m0/target`, the build of
+  milestone M0, is 1.4G as well. All are ignored by git. Nothing was installed outside the clone for
+  this milestone; cargo keeps the crates it fetched in its own cache, whose size was not measured.
+- **The guest's ELF** is 142,704 bytes in this clone and holds four strings with the path of the clone
+  (`strings` and `grep -c` above; the path is replaced by `<repo>` in what is shown). A guest built in
+  another folder therefore differs. That did not change a cycle count in any recorded run.
+- The last command of the block shows the line of `model/m1_products.py` whose PGU figure was corrected
+  in this milestone (1.62e+09, where the M1 recording had 1.63e+09; `research/log.md`).
+- `git status --short` prints no line at the end: the runs change no tracked file.
+
+## 6. Every run of this file, and the timed commands
+
+The part of the output of `python3 -I model/m2_guest.py` that covers more than the run of section 2: every
+execution of the guest in this file, in order, and every command shown under `/usr/bin/time -l`. It is the
+script run on this file itself, so it was added after section 5 and then checked again in a fresh clone
+of the commit that holds it (`research/log.md`).
+
+```
+$ python3 -I model/m2_guest.py | sed -n '/^== every execution in the file/,$p'
+== every execution in the file, in order (measured; rates and GB derived): 5
+   16 + 16 tokens, gas estimation on : 24,147,804,228 cycles, 23,056,097,599 PGU,   245.1 s, 9.85e+07 cycles/s, 4.81 GB resident, 5.30 GB footprint
+    1 + 1  tokens, gas estimation on :  1,928,693,396 cycles,  3,194,843,749 PGU,    25.3 s, 7.63e+07 cycles/s, 5.13 GB resident, 4.85 GB footprint
+    4 + 4  tokens, gas estimation on :  6,358,752,199 cycles,  7,247,156,180 PGU,    70.8 s, 8.99e+07 cycles/s, 5.14 GB resident, 4.86 GB footprint
+   16 + 16 tokens, gas estimation off: no cycle count,                               235.1 s, 1.03e+08 cycles/s taking the cycle count of the run with gas estimation, 0.86 GB resident, 0.69 GB footprint
+   16 + 16 tokens, gas estimation on : 24,147,804,228 cycles, 23,056,097,599 PGU,   244.7 s, 9.87e+07 cycles/s, 4.74 GB resident, 5.12 GB footprint
+   the 2 executions of 16 + 16 tokens with gas estimation: cycles and PGU the same in each
+   peak memory footprint over the 4 executions with gas estimation that have one: 4.85 to 5.30 GB, for runs of 1.9e+09 to 2.4e+10 cycles
+== wall time and largest resident set of every command shown under /usr/bin/time -l (measured; GB = 10^9 bytes, derived)
+     63.30 s  2,501,918,720 bytes =  2.50 GB  scripts/m1-setup.sh
+    316.27 s  4,809,539,584 bytes =  4.81 GB  scripts/m2-exit-test.sh
+    245.79 s  4,809,539,584 bytes =  4.81 GB  crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-in...
+    135.51 s  2,141,143,040 bytes =  2.14 GB  scripts/test-all.sh --quick
+    412.44 s  5,676,564,480 bytes =  5.68 GB  scripts/test-all.sh
+    245.37 s  4,738,596,864 bytes =  4.74 GB  crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-in...
+      7.26 s    771,145,728 bytes =  0.77 GB  scripts/test-all.sh --quick
+```
+
+- The request of 16 + 16 tokens was executed with gas estimation twice, in two clones. Cycles and PGU
+  were the same; the wall time was 245.1 s and 244.7 s; the peak memory footprint 5.30 GB and 5.12 GB.
+- Over the four executions with gas estimation the peak memory footprint was 4.85 to 5.30 GB, for runs
+  of 1.9 x 10^9 to 2.4 x 10^10 cycles.
+- The rate without gas estimation, 1.03 x 10^8 cycles per second, is derived: the cycle count of a run
+  with gas estimation over the wall time of the run without. A run without gas estimation reports no
+  cycle count.
+- The last block lists each timed command once. The guest run appears twice, inside the exit test of
+  section 2 and inside the whole suite of section 5, and the script it belongs to is listed above it.
 
 ## 7. Not done, and limits
 

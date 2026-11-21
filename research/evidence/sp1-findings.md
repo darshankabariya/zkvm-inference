@@ -699,5 +699,5 @@ for the plan".
   holds all but `LoadWord`, which `model/m2_guest.py` adds.
 - **Not verified:** that the count of a region is exact to the instruction at its two ends. The 6 cycles
   of an empty region are what one measured pair of markers shows; the instructions that set up a marker
-  inside a larger region may differ by a few. With 1,009 product calls in the run of M2 this is at most
-  a few thousand cycles in 2.3 x 10^10 (`model/m2_guest.py` prints the figure).
+  inside a larger region may differ by a few. With the 1009 product calls of the run of M2 this is
+  about 6,054 cycles in 23,485,833,589 (`model/m2_guest.py` prints both figures).
