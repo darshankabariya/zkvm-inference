@@ -64,7 +64,7 @@ SP1's local executor. Nothing was proved and no GPU was used. Commands and outpu
 | Does a trivial guest execute with a cycle count? | Yes: 1,112 cycles for a guest that starts and stops | measured |
 | Can a guest read 100 MB? | Yes, in 96 cycles: one buffer is two syscalls at any size. Summing it costs 4.00 cycles per byte; SHA-256 through the precompiles costs 3.41 cycles per byte. An 800 MB buffer was also read | the runs are measured; the 96 cycles and the two per-byte rates are derived from their cycle counts (`model/m0_sp1.py`) |
 | Do hints work? | Yes, through the input stream. A guest that checks a hinted quotient accepts the honest hint and exits with code 1 on a wrong one | measured |
-| How fast is the executor? | 6.1 x 10^7 to 1.0 x 10^8 cycles per second with gas estimation, which is the mode that reports cycle counts; 8.8 x 10^7 to 2.4 x 10^8 without | with gas estimation: measured. Without: derived, the cycle count of the run with it over the wall time of the run without. One run each; over the six recorded runs of a case the slowest was at most 3.8 % above the fastest |
+| How fast is the executor? | 6.1 x 10^7 to 1.0 x 10^8 cycles per second with gas estimation, which is the mode that reports cycle counts; 8.8 x 10^7 to 2.4 x 10^8 without | with gas estimation: measured. Without: derived, the cycle count of the run with it over the wall time of the run without. One run each. Over the recorded runs of a case, nine for most, the slowest was 0.4 to 3.9 % above the fastest, and 16.0 % for the largest case, hash-and-sum with gas estimation |
 
 Two things M0 found that the estimates did not have:
 
@@ -92,9 +92,11 @@ settled for SP1.
 - Host memory and GPU memory needed to prove shards of this size on SP1. SP1's documentation asks for
   x86-64 Linux, the CUDA 12 runtime and at least 24 GB of GPU memory; none of it was run.
 - How the executor's memory use behaves on long runs. With gas estimation on, the peak memory footprint was
-  8.10 to 8.21 GB over six runs of the 100 MB hash-and-sum case and 8.45 GB for a 400 MB sum, on a 24 GB
-  machine (measured; `../research/runs/M0-exit-test.md`, sections 7 and 8). Runs with one gas worker
-  suggest it levels off, but no long run was made. A buffer of 800 MB, a little more than the 0.78 GB of
+  8.10 to 9.24 GB over nine runs of the 100 MB hash-and-sum case and 8.45 GB for a 400 MB sum, on a 24 GB
+  machine (measured; `../research/runs/M0-exit-test.md`, sections 6 to 8). Inside the test suite that case
+  peaked at 8.27 to 9.24 GB over three runs, the 9.24 GB directly after a build; in five repeats on its
+  own it peaked at 8.10 to 8.21 GB. Runs with one gas worker suggest the footprint levels off, but no
+  long run was made. A buffer of 800 MB, a little more than the 0.78 GB of
   hints of a full GPT-2 request, was read with gas estimation on but not summed or hashed.
 - How much the 32-bit penalty for the check really is. It was reasoned, not measured. M0 measured the
   64-bit side only (Q2).

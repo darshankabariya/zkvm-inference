@@ -159,12 +159,13 @@ project's spike programs in SP1's local executor, not a benchmark of SP1.
     estimation on, which is the only mode that reports cycle counts: 7.4 x 10^7 cycles per second on the sum
     loop, 6.1 x 10^7 on the hash and 1.0 x 10^8 on both together (measured). With it off: 2.4 x 10^8,
     8.8 x 10^7 and 1.3 x 10^8 (derived: the cycle count of the run with gas estimation over the wall time
-    of the run without). Over the six recorded runs of a case the slowest was at most 3.8 % above the
-    fastest (derived). At 6.1 x 10^7 a two-hour run is 4.4 x 10^11 cycles (derived). The design 2 estimate
-    for a full request is 3 to 7 minutes; the design 1 estimate, 5.67 x 10^11 cycles, is 155 minutes and
-    must not be run in full (projected).
+    of the run without). Over the recorded runs of a case, nine for most, the slowest was 0.4 to 3.9 %
+    above the fastest, and 16.0 % for the hash-and-sum case with gas estimation (derived). At 6.1 x 10^7 a
+    two-hour run is 4.4 x 10^11 cycles (derived). The design 2 estimate for a full request is 3 to 7
+    minutes; the design 1 estimate, 5.67 x 10^11 cycles, is 155 minutes and must not be run in full
+    (projected).
 12. **Executor memory.** Peak footprint with gas estimation on: 0.54 GB to read 100 MB, 2.04 GB to sum it,
-    5.38 GB to hash it, 8.19 GB for both in the run of the exit test and 8.10 to 8.21 GB over the six
+    5.38 GB to hash it, 8.19 GB for both in the run of the exit test and 8.10 to 9.24 GB over the nine
     recorded runs of that case; 8.45 GB to sum 400 MB; 4.85 GB to read 800 MB. With gas estimation off,
     0.65 to 0.66 GB resident for 100 MB in every mode (measured). The growth is the trace buffered for the
     gas estimator; with a single gas worker the peak was 6.89 to 6.90 GB in three runs (measured), which
@@ -197,8 +198,8 @@ project's spike programs in SP1's local executor, not a benchmark of SP1.
 ### Not done, and limits
 
 - No proof was generated. SP1's prover needs an NVIDIA GPU on x86-64 Linux; that is milestone M5.
-- Timing and memory figures are from one laptop. Each is one run, except for the 100 MB cases, which
-  have six recorded runs each.
+- Timing and memory figures are from one laptop. Each is one run, except for the 100 MB cases that sum
+  or hash, which have nine recorded runs each.
 - The field loops are plain Rust; nothing was tuned, and the 32-bit side of Q2 was not measured.
 - Only SHA-256 was measured as a hash.
 - The crates published on crates.io at 6.10.0 were not diffed against the tag that was read.
@@ -214,11 +215,12 @@ Milestone M1, the integer GPT-2, after a go-ahead (`plan/BUILD-PLAN.md`).
 An audit of the M0 branch found figures with no recorded source, and derived figures graded as measured.
 The result of the exit test did not change. What was done, and what changed:
 
-- **Recorded again.** `research/runs/M0-exit-test.md` was recorded again in a fresh clone: the test suite
-  three times (first run, once built, `--quick`), the exit test, and a new script,
-  `scripts/m0-extra-runs.sh`, which runs each 100 MB case five more times, runs the largest case with one
-  gas worker and tries larger inputs. Every cycle count and PGU figure is the same as in the first
-  recording. Wall times and memory are those of the new runs, so the figures that rest on them moved:
+- **Recorded again.** `research/runs/M0-exit-test.md` was recorded again in fresh clones: the test suite
+  four times (first run, once built, `--quick`, and a first run in a second clone), the exit test on its
+  own, and a new script, `scripts/m0-extra-runs.sh`, which runs each 100 MB case five more times, runs
+  the largest case with one gas worker and tries larger inputs. Every cycle count and PGU figure is the
+  same as in the first recording. Wall times and memory are those of the new runs, so the figures that
+  rest on them moved:
 
   | Figure | First recording | Now |
   |---|---|---|
@@ -227,11 +229,14 @@ The result of the exit test did not change. What was done, and what changed:
   | cycles in a two-hour run at the slowest rate (derived) | 4.2 x 10^11 | 4.4 x 10^11 |
   | design 2, full GPT-2 request, in the executor (projected) | 4 to 7 minutes | 3 to 7 minutes |
   | design 1, full GPT-2 request, in the executor (projected) | 161 minutes | 155 minutes |
-- **Three figures withdrawn.** The first text gave a peak footprint of up to 9.5 GB, a wall time of up to
-  8.7 s for the largest case, and about 10 % between repeated runs. They came from runs whose output was
-  not kept. The recorded runs give 8.10 to 8.21 GB and 7.27 to 7.40 s over six runs of that case, and at
-  most 3.8 % between the slowest and the fastest run of any case. The higher figures were not seen again;
-  what was kept does not say whether they were right.
+- **Three figures replaced by recorded ranges.** The first text gave a peak footprint of up to 9.5 GB, a
+  wall time of up to 8.7 s for the largest case, and about 10 % between repeated runs. They came from
+  runs whose output was not kept. The nine runs of that case now in the transcript give 8.10 to 9.24 GB
+  and 7.274 to 8.439 s, the slowest 16.0 % above the fastest; for the other cases the slowest is 0.4 to
+  3.9 % above the fastest. The high figures belong to the exit test when it runs inside the test suite:
+  there the case took 7.511 to 8.439 s with 8.27 to 9.24 GB, the largest directly after a build, against
+  7.306 to 7.397 s with 8.10 to 8.21 GB in the five repeats of `scripts/m0-extra-runs.sh`. Why was not
+  examined.
 - **Grades corrected.** The 96 cycles and 76 PGU of reading (a difference between two runs), the per-byte
   and per-block rates, and the executor rate with gas estimation off are derived, and are now graded so
   wherever they are quoted. The rule is written at the top of the transcript and of `model/m0_sp1.py`:
@@ -248,15 +253,17 @@ The result of the exit test did not change. What was done, and what changed:
   cycles; for 2.67 x 10^9 it is 6 to 13 %.
 - **Sizes, times and the machine now have commands.** The exit test prints the processor, the number of
   cores and the memory; both test scripts print their own wall time; the transcript records the installed
-  sizes in bytes and the download sizes, the first run in a fresh clone (89 s, of which Cargo reports
-  49.91 s for compiling the spike with the SP1 SDK, crates already downloaded), the build output (1.6 GB
-  as `du` prints it), a run once built (37 s) and a `--quick` run (2 s), and the largest process of each
-  (7.49 GB, 8.33 GB and 0.82 GB resident). The first text said the first build takes "a few minutes" and
-  that `--quick` needs "under 1 GB"; neither had a recorded run behind it.
+  sizes in bytes and the download sizes, the first run in a fresh clone (89 s and 104 s in two clones, of
+  which Cargo reports 49.91 s and 1m 02s for compiling the spike with the SP1 SDK, crates already
+  downloaded), the build output (1.6 GB as `du` prints it), a run once built (37 s) and a `--quick` run
+  (2 s), and the largest process of each (7.49 GB, 8.33 GB and 0.82 GB resident). The first text said the
+  first build takes "a few minutes" and that `--quick` needs "under 1 GB"; neither had a recorded run
+  behind it.
 - Changed: `model/m0_sp1.py`, `scripts/m0-exit-test.sh`, `scripts/test-all.sh`, new
   `scripts/m0-extra-runs.sh`, `research/runs/M0-exit-test.md`, the M0 entry above (the machine, findings 4
-  to 6 and 10 to 12, the limits), `README.md`, `docs/02-designs.md`, `docs/04-zkvm-choice.md`, `docs/05-open-questions.md`,
-  `docs/README.md`, `plan/ARCHITECTURE.md`, `plan/DECISIONS.md`, `plan/PUBLIC-RELEASE-CHECKLIST.md`,
-  `plan/ROADMAP.md`, `research/evidence/sp1-findings.md` (H2, H3), `specs/SPEC-0002-checked-matmul.md`
-  (a grade added beside one figure; still Draft), `spike/m0/README.md`. `model/designs.py` and
-  `model/model.py` are unchanged, and so is every estimate they print.
+  to 6 and 10 to 12, the limits), `README.md`, `docs/02-designs.md`, `docs/04-zkvm-choice.md`,
+  `docs/05-open-questions.md`, `docs/README.md`, `plan/ARCHITECTURE.md`, `plan/DECISIONS.md`,
+  `plan/PUBLIC-RELEASE-CHECKLIST.md`, `plan/ROADMAP.md`, `research/evidence/sp1-findings.md` (H2, H3),
+  `specs/SPEC-0002-checked-matmul.md` (a grade added beside one figure; still Draft),
+  `spike/m0/README.md`. `model/designs.py` and `model/model.py` are unchanged, and so is every estimate
+  they print.

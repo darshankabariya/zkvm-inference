@@ -22,10 +22,14 @@ How to read it:
   afterwards with `sed`.
 - **What was recorded when.** Sections 1 and 2 are from the first session of 21 Nov 2026. Sections 4, 6
   and 7 were recorded later the same day, in a fresh clone of this repository at the commit that added
-  `scripts/m0-extra-runs.sh` (`e3340b1`), in this order: the three runs of section 6, then section 4, then
-  section 7. They replace an earlier recording, whose text quoted a few figures from runs it did not
-  show. Every cycle count and PGU figure came out the same as in that recording. Wall times and memory
-  differ a little, as they do between any two runs.
+  `scripts/m0-extra-runs.sh` (`e3340b1`), in this order: the first three runs of section 6, then section
+  4, then section 7. The fourth run of section 6 was made last, in a second fresh clone at commit
+  `2c304d4`, which has the same scripts. `model/m0_sp1.py` was changed after that only in what it prints
+  about cases that were run more than once (section 8); on the log of section 4 it still prints the
+  block shown there. Together these runs replace an earlier recording, whose text quoted a few
+  figures from runs it did not show. Every cycle count and PGU figure came out the same as in that
+  recording, and the same in every run here. Wall times and memory differ from run to run; section 8
+  says by how much.
 - **Cycles** are RISC-V instructions executed, `ecall` included: SP1's
   `ExecutionReport::total_instruction_count()`.
 - **PGU** is SP1's prover gas, `ExecutionReport::gas()`. Section 5 shows what it leaves out.
@@ -43,14 +47,15 @@ How to read it:
   96 cycles of reading (a difference between two runs), every per-byte and per-block figure, the rate
   with gas estimation off (the cycle count of one run over the wall time of another), the ranges over
   repeated runs, and the memory rows. *Projected*: a derived rate applied to a workload that was not run.
-- Wall times and memory figures are single runs, except for the cases that section 7 repeats. Section 8
-  gives the range over every recorded run of a case.
+- Wall times and memory figures are single runs, except for the 100 MB cases, which also ran inside the
+  test suite (section 6) and are repeated in section 7. Section 8 gives the range over every recorded
+  run of a case.
 - `python3 -I model/m0_sp1.py` reads the `RESULT` lines, the per-opcode lines and the memory lines of
   this file. Where a case occurs more than once it takes its main figures from the first occurrence,
   which is the run of section 4. Its output therefore repeats the derived block at the end of section 4
   line for line down to the heading `== wall time and peak memory`; from there on it also covers the runs
-  of section 7, and that part is shown in section 8. If this file is replaced by a new run, every derived
-  figure follows.
+  of sections 6 and 7, and that part is shown in section 8. If this file is replaced by a new run, every
+  derived figure follows.
 
 ## 1. Licence of SP1 and of its GPU prover
 
@@ -482,11 +487,14 @@ PGU of a loop (derived); the last column removes it.
 
 ## 6. The whole test suite, from a fresh clone
 
-Three runs of `scripts/test-all.sh`, one after the other in a fresh clone: the first compiles everything,
-the second finds everything built, the third is `--quick`. Each ran under `/usr/bin/time -l`. The output
-is trimmed to the step headings, Cargo's `Finished` lines, the test names, the result lines of the test
-binaries that hold tests, the scripts' own wall-time lines and two lines of `/usr/bin/time`. Cargo's
-`Compiling` lines, the empty test binaries and the output of the exit test are left out.
+Four runs of `scripts/test-all.sh`. Three were made one after the other in a fresh clone, each under
+`/usr/bin/time -l`: the first compiles everything, the second finds everything built, the third is
+`--quick`. The fourth is the first run in a second fresh clone, made after the documents had been
+corrected. The output is trimmed to the step headings, Cargo's `Finished` lines, the test names, the
+result lines of the test binaries that hold tests, the scripts' own wall-time lines and two lines of
+`/usr/bin/time`. Of the exit test that runs as step 5, the io runs are kept (command, `RESULT` line, memory
+lines), because section 8 counts them among the recorded runs; the rest of its output is as in section 4.
+Cargo's `Compiling` lines and the empty test binaries are left out.
 
 ```
 $ git clone -q <the working copy of this repository> clean
@@ -522,7 +530,41 @@ test a_changed_input_byte_changes_the_committed_values ... ok
 test io_guest_matches_native_in_every_mode ... ok
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.81s
 === 5/5 full-size M0 exit test (scripts/m0-exit-test.sh)
-[the output of scripts/m0-exit-test.sh is left out here; a run of it on its own is section 4]
+[of the exit test's output only the io runs are kept: command, RESULT line, memory lines]
+$ <repo>/spike/m0/target/release/m0 io none 0
+RESULT io mode=none bytes=0 cycles=1112 gas=3191 wall_s=0.005 cycles_per_s=2.070e5 peak_rss_mb=60 checks_passed=0
+$ <repo>/spike/m0/target/release/m0 io read 100000000
+RESULT io mode=read bytes=100000000 cycles=1208 gas=3267 wall_s=0.084 cycles_per_s=1.442e4 peak_rss_mb=656 checks_passed=1
+           656211968  maximum resident set size
+           539919368  peak memory footprint
+$ <repo>/spike/m0/target/release/m0 io sum 100000000
+RESULT io mode=sum bytes=100000000 cycles=400001273 gas=429193487 wall_s=5.547 cycles_per_s=7.212e7 peak_rss_mb=2256 checks_passed=2
+          2255831040  maximum resident set size
+          2040514624  peak memory footprint
+$ <repo>/spike/m0/target/release/m0 io hash 100000000
+RESULT io mode=hash bytes=100000000 cycles=340627428 gas=1268524322 wall_s=5.775 cycles_per_s=5.898e7 peak_rss_mb=5623 checks_passed=2
+          5623005184  maximum resident set size
+          5409509864  peak memory footprint
+$ <repo>/spike/m0/target/release/m0 io both 100000000
+RESULT io mode=both bytes=100000000 cycles=740627505 gas=1691151270 wall_s=7.950 cycles_per_s=9.316e7 peak_rss_mb=7489 checks_passed=3
+          7488978944  maximum resident set size
+          8390515312  peak memory footprint
+$ <repo>/spike/m0/target/release/m0 io read 100000000 --no-gas
+RESULT io mode=read bytes=100000000 gas=off wall_s=0.083 peak_rss_mb=654 checks_passed=1
+           653574144  maximum resident set size
+           539771816  peak memory footprint
+$ <repo>/spike/m0/target/release/m0 io sum 100000000 --no-gas
+RESULT io mode=sum bytes=100000000 gas=off wall_s=1.700 peak_rss_mb=654 checks_passed=2
+           654426112  maximum resident set size
+           540672984  peak memory footprint
+$ <repo>/spike/m0/target/release/m0 io hash 100000000 --no-gas
+RESULT io mode=hash bytes=100000000 gas=off wall_s=3.967 peak_rss_mb=654 checks_passed=2
+           654376960  maximum resident set size
+           539886504  peak memory footprint
+$ <repo>/spike/m0/target/release/m0 io both 100000000 --no-gas
+RESULT io mode=both bytes=100000000 gas=off wall_s=5.515 peak_rss_mb=655 checks_passed=3
+           655048704  maximum resident set size
+           540640216  peak memory footprint
 wall time of this script: 36 s
 M0 EXIT TEST PASSED
 wall time of this script: 89 s
@@ -562,7 +604,41 @@ test a_changed_input_byte_changes_the_committed_values ... ok
 test io_guest_matches_native_in_every_mode ... ok
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s
 === 5/5 full-size M0 exit test (scripts/m0-exit-test.sh)
-[the output of scripts/m0-exit-test.sh is left out here; a run of it on its own is section 4]
+[of the exit test's output only the io runs are kept: command, RESULT line, memory lines]
+$ <repo>/spike/m0/target/release/m0 io none 0
+RESULT io mode=none bytes=0 cycles=1112 gas=3191 wall_s=0.005 cycles_per_s=2.185e5 peak_rss_mb=60 checks_passed=0
+$ <repo>/spike/m0/target/release/m0 io read 100000000
+RESULT io mode=read bytes=100000000 cycles=1208 gas=3267 wall_s=0.086 cycles_per_s=1.397e4 peak_rss_mb=656 checks_passed=1
+           656621568  maximum resident set size
+           539935704  peak memory footprint
+$ <repo>/spike/m0/target/release/m0 io sum 100000000
+RESULT io mode=sum bytes=100000000 cycles=400001273 gas=429193487 wall_s=5.413 cycles_per_s=7.390e7 peak_rss_mb=2257 checks_passed=2
+          2256748544  maximum resident set size
+          2041219160  peak memory footprint
+$ <repo>/spike/m0/target/release/m0 io hash 100000000
+RESULT io mode=hash bytes=100000000 cycles=340627428 gas=1268524322 wall_s=5.605 cycles_per_s=6.077e7 peak_rss_mb=5601 checks_passed=2
+          5601492992  maximum resident set size
+          5387981336  peak memory footprint
+$ <repo>/spike/m0/target/release/m0 io both 100000000
+RESULT io mode=both bytes=100000000 cycles=740627505 gas=1691151270 wall_s=7.511 cycles_per_s=9.860e7 peak_rss_mb=8329 checks_passed=3
+          8329494528  maximum resident set size
+          8271829544  peak memory footprint
+$ <repo>/spike/m0/target/release/m0 io read 100000000 --no-gas
+RESULT io mode=read bytes=100000000 gas=off wall_s=0.081 peak_rss_mb=654 checks_passed=1
+           654131200  maximum resident set size
+           540378072  peak memory footprint
+$ <repo>/spike/m0/target/release/m0 io sum 100000000 --no-gas
+RESULT io mode=sum bytes=100000000 gas=off wall_s=1.695 peak_rss_mb=653 checks_passed=2
+           653377536  maximum resident set size
+           539575208  peak memory footprint
+$ <repo>/spike/m0/target/release/m0 io hash 100000000 --no-gas
+RESULT io mode=hash bytes=100000000 gas=off wall_s=3.911 peak_rss_mb=656 checks_passed=2
+           655523840  maximum resident set size
+           541164504  peak memory footprint
+$ <repo>/spike/m0/target/release/m0 io both 100000000 --no-gas
+RESULT io mode=both bytes=100000000 gas=off wall_s=5.493 peak_rss_mb=654 checks_passed=3
+           654098432  maximum resident set size
+           539870168  peak memory footprint
 wall time of this script: 35 s
 M0 EXIT TEST PASSED
 wall time of this script: 37 s
@@ -604,18 +680,99 @@ ALL TESTS PASSED
            822116352  maximum resident set size
 ```
 
-What these runs say (all measured, one run each):
+The fourth run, in a second fresh clone (without `/usr/bin/time`):
 
-- The first run in a fresh clone took 89 s by the script's own line, 89.16 s by `/usr/bin/time`. Cargo's
-  `Finished` line in step 4 gives 49.91 s for compiling the spike together with the SP1 SDK. The crates
-  had been downloaded on this machine before, so no download is in that time.
-- The build output after it is 1.4G under `spike/m0/target` and 188M under `spike/m0/guest/target`, 1.6G
-  in total, as `du` prints them. Git ignores both folders.
-- The second run, with everything built, took 37 s (37.47 s). With `--quick` it took 2 s (1.92 s).
-- The largest process had a maximum resident set size of 7,488,978,944 bytes (7.49 GB) in the first run
-  and 8,329,494,528 bytes (8.33 GB) in the second. In the untrimmed output the same figure stands beside
-  the 100 MB hash-and-sum run of the exit test, so that run is the largest process. With `--quick` the
-  largest process had 822,116,352 bytes (0.82 GB).
+```
+$ git clone -q <the working copy of this repository> clean2
+$ cd clean2
+$ scripts/install-protoc.sh
+installed: .tools/protoc-29.4 (libprotoc 29.4)
+$ scripts/test-all.sh
+=== 1/5 cost model scripts run (model/model.py, model/designs.py, model/m0_sp1.py)
+ok
+=== 2/5 packed kernel equals the plain loop (model/kernels)
+    Finished `release` profile [optimized] target(s) in 0.60s
+test tests::packed_matches_plain ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 3/5 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field)
+    Finished `release` profile [optimized] target(s) in 0.45s
+test tests::embed_matches_euclidean_remainder ... ok
+test tests::ff_loops_match_reference ... ok
+test tests::i8f2_loop_matches_two_single_loops ... ok
+test tests::i8f_loops_match_reference ... ok
+test tests::i32f_loops_match_reference ... ok
+test tests::mul_and_add_match_remainder ... ok
+test tests::splitmix_is_the_published_generator ... ok
+test tests::reduce_u128_matches_remainder ... ok
+test tests::reduce_i128_matches_euclidean_remainder ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+=== 4/5 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host)
+    Finished `release` profile [optimized] target(s) in 1m 02s
+test reading_costs_the_same_cycles_at_any_size ... ok
+test hint_guest_accepts_an_honest_hint_and_rejects_a_wrong_one ... ok
+test field_loops_match_native ... ok
+test hashing_uses_the_sha256_precompiles ... ok
+test a_changed_input_byte_changes_the_committed_values ... ok
+test io_guest_matches_native_in_every_mode ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.67s
+=== 5/5 full-size M0 exit test (scripts/m0-exit-test.sh)
+[of the exit test's output only the io runs are kept: command, RESULT line, memory lines]
+$ <repo>/spike/m0/target/release/m0 io none 0
+RESULT io mode=none bytes=0 cycles=1112 gas=3191 wall_s=0.005 cycles_per_s=2.074e5 peak_rss_mb=61 checks_passed=0
+$ <repo>/spike/m0/target/release/m0 io read 100000000
+RESULT io mode=read bytes=100000000 cycles=1208 gas=3267 wall_s=0.087 cycles_per_s=1.396e4 peak_rss_mb=656 checks_passed=1
+           656261120  maximum resident set size
+           539919296  peak memory footprint
+$ <repo>/spike/m0/target/release/m0 io sum 100000000
+RESULT io mode=sum bytes=100000000 cycles=400001273 gas=429193487 wall_s=5.521 cycles_per_s=7.245e7 peak_rss_mb=2258 checks_passed=2
+          2258436096  maximum resident set size
+          2041022552  peak memory footprint
+$ <repo>/spike/m0/target/release/m0 io hash 100000000
+RESULT io mode=hash bytes=100000000 cycles=340627428 gas=1268524322 wall_s=5.737 cycles_per_s=5.937e7 peak_rss_mb=5663 checks_passed=2
+          5662572544  maximum resident set size
+          5449060888  peak memory footprint
+$ <repo>/spike/m0/target/release/m0 io both 100000000
+RESULT io mode=both bytes=100000000 cycles=740627505 gas=1691151270 wall_s=8.439 cycles_per_s=8.776e7 peak_rss_mb=6911 checks_passed=3
+          6910885888  maximum resident set size
+          9238830280  peak memory footprint
+$ <repo>/spike/m0/target/release/m0 io read 100000000 --no-gas
+RESULT io mode=read bytes=100000000 gas=off wall_s=0.078 peak_rss_mb=654 checks_passed=1
+           653639680  maximum resident set size
+           539821016  peak memory footprint
+$ <repo>/spike/m0/target/release/m0 io sum 100000000 --no-gas
+RESULT io mode=sum bytes=100000000 gas=off wall_s=1.688 peak_rss_mb=654 checks_passed=2
+           653557760  maximum resident set size
+           539771816  peak memory footprint
+$ <repo>/spike/m0/target/release/m0 io hash 100000000 --no-gas
+RESULT io mode=hash bytes=100000000 gas=off wall_s=3.865 peak_rss_mb=654 checks_passed=2
+           653934592  maximum resident set size
+           539755480  peak memory footprint
+$ <repo>/spike/m0/target/release/m0 io both 100000000 --no-gas
+RESULT io mode=both bytes=100000000 gas=off wall_s=5.577 peak_rss_mb=654 checks_passed=3
+           654344192  maximum resident set size
+           540591064  peak memory footprint
+wall time of this script: 37 s
+M0 EXIT TEST PASSED
+wall time of this script: 104 s
+ALL TESTS PASSED
+```
+
+What these runs say (all measured):
+
+- **First run in a fresh clone:** 89 s in the first clone (89.16 s by `/usr/bin/time`) and 104 s in the
+  second, by the script's own line. Cargo's `Finished` line in step 4 gives 49.91 s and 1m 02s for
+  compiling the spike together with the SP1 SDK. The crates had been downloaded on this machine before,
+  so no download is in these times.
+- **Build output** after the first run in the first clone: 1.4G under `spike/m0/target` and 188M under
+  `spike/m0/guest/target`, 1.6G in total, as `du` prints them. Git ignores both folders.
+- **Once built:** 37 s (37.47 s). With `--quick`: 2 s (1.92 s).
+- **Largest process:** a maximum resident set size of 7,488,978,944 bytes (7.49 GB) in the first run and
+  8,329,494,528 bytes (8.33 GB) in the second. The same figures stand beside the 100 MB hash-and-sum run
+  of the exit test, so that run is the largest process. With `--quick`: 822,116,352 bytes (0.82 GB). The
+  fourth run was not put under `/usr/bin/time`.
+- **The exit test inside the suite** is slower on its largest case than on its own: the hash-and-sum run
+  took 7.950 s, 7.511 s and 8.439 s here, against 7.274 s in section 4. In the fourth run that case also
+  had the largest peak footprint recorded, 9,238,830,280 bytes (9.24 GB). Section 8 has the ranges.
 
 ## 7. More runs: repeats, one gas worker, larger inputs
 
@@ -789,8 +946,8 @@ wall time of this script: 217 s
 
 ## 8. Ranges over the recorded runs
 
-Computed by `model/m0_sp1.py` from the runs of sections 4 and 7 of this file. The first nine runs listed
-are those of section 4; the rest are section 7 in its order.
+Computed by `model/m0_sp1.py` from every io run in this file, in the order of the file: the nine runs of
+section 4, the three exit tests of section 6 with nine runs each, then section 7.
 
 ```
 $ python3 -I model/m0_sp1.py | sed -n '/^== wall time and peak memory/,$p'
@@ -804,6 +961,33 @@ $ python3 -I model/m0_sp1.py | sed -n '/^== wall time and peak memory/,$p'
   sum, 100,000,000 bytes, gas estimation off: 1.694 s, 0.65 GB resident, 0.54 GB footprint
   hash, 100,000,000 bytes, gas estimation off: 3.872 s, 0.65 GB resident, 0.54 GB footprint
   both, 100,000,000 bytes, gas estimation off: 5.627 s, 0.65 GB resident, 0.54 GB footprint
+  none, 0 bytes, gas estimation on: 0.005 s, 0.06 GB resident
+  read, 100,000,000 bytes, gas estimation on: 0.084 s, 0.66 GB resident, 0.54 GB footprint
+  sum, 100,000,000 bytes, gas estimation on: 5.547 s, 2.26 GB resident, 2.04 GB footprint
+  hash, 100,000,000 bytes, gas estimation on: 5.775 s, 5.62 GB resident, 5.41 GB footprint
+  both, 100,000,000 bytes, gas estimation on: 7.950 s, 7.49 GB resident, 8.39 GB footprint
+  read, 100,000,000 bytes, gas estimation off: 0.083 s, 0.65 GB resident, 0.54 GB footprint
+  sum, 100,000,000 bytes, gas estimation off: 1.700 s, 0.65 GB resident, 0.54 GB footprint
+  hash, 100,000,000 bytes, gas estimation off: 3.967 s, 0.65 GB resident, 0.54 GB footprint
+  both, 100,000,000 bytes, gas estimation off: 5.515 s, 0.66 GB resident, 0.54 GB footprint
+  none, 0 bytes, gas estimation on: 0.005 s, 0.06 GB resident
+  read, 100,000,000 bytes, gas estimation on: 0.086 s, 0.66 GB resident, 0.54 GB footprint
+  sum, 100,000,000 bytes, gas estimation on: 5.413 s, 2.26 GB resident, 2.04 GB footprint
+  hash, 100,000,000 bytes, gas estimation on: 5.605 s, 5.60 GB resident, 5.39 GB footprint
+  both, 100,000,000 bytes, gas estimation on: 7.511 s, 8.33 GB resident, 8.27 GB footprint
+  read, 100,000,000 bytes, gas estimation off: 0.081 s, 0.65 GB resident, 0.54 GB footprint
+  sum, 100,000,000 bytes, gas estimation off: 1.695 s, 0.65 GB resident, 0.54 GB footprint
+  hash, 100,000,000 bytes, gas estimation off: 3.911 s, 0.66 GB resident, 0.54 GB footprint
+  both, 100,000,000 bytes, gas estimation off: 5.493 s, 0.65 GB resident, 0.54 GB footprint
+  none, 0 bytes, gas estimation on: 0.005 s, 0.06 GB resident
+  read, 100,000,000 bytes, gas estimation on: 0.087 s, 0.66 GB resident, 0.54 GB footprint
+  sum, 100,000,000 bytes, gas estimation on: 5.521 s, 2.26 GB resident, 2.04 GB footprint
+  hash, 100,000,000 bytes, gas estimation on: 5.737 s, 5.66 GB resident, 5.45 GB footprint
+  both, 100,000,000 bytes, gas estimation on: 8.439 s, 6.91 GB resident, 9.24 GB footprint
+  read, 100,000,000 bytes, gas estimation off: 0.078 s, 0.65 GB resident, 0.54 GB footprint
+  sum, 100,000,000 bytes, gas estimation off: 1.688 s, 0.65 GB resident, 0.54 GB footprint
+  hash, 100,000,000 bytes, gas estimation off: 3.865 s, 0.65 GB resident, 0.54 GB footprint
+  both, 100,000,000 bytes, gas estimation off: 5.577 s, 0.65 GB resident, 0.54 GB footprint
   sum, 100,000,000 bytes, gas estimation on: 5.421 s, 2.26 GB resident, 2.04 GB footprint
   sum, 100,000,000 bytes, gas estimation on: 5.399 s, 2.26 GB resident, 2.04 GB footprint
   sum, 100,000,000 bytes, gas estimation on: 5.390 s, 2.26 GB resident, 2.04 GB footprint
@@ -842,28 +1026,40 @@ $ python3 -I model/m0_sp1.py | sed -n '/^== wall time and peak memory/,$p'
   read, 400,000,000 bytes, gas estimation on: 0.367 s, 2.45 GB resident, 2.44 GB footprint
   read, 800,000,000 bytes, gas estimation on: 0.705 s, 4.86 GB resident, 4.85 GB footprint
 == cases run more than once in this transcript: range over the runs (derived)
-  sum, 100,000,000 bytes, gas estimation on: 6 runs, wall 5.39 to 5.43 s (slowest 0.7% above fastest), footprint 2.04 to 2.04 GB, 7.37e+07 to 7.42e+07 cycles/s; cycles and PGU the same in every run
-  hash, 100,000,000 bytes, gas estimation on: 6 runs, wall 5.56 to 5.65 s (slowest 1.7% above fastest), footprint 5.35 to 5.41 GB, 6.03e+07 to 6.13e+07 cycles/s; cycles and PGU the same in every run
-  both, 100,000,000 bytes, gas estimation on: 6 runs, wall 7.27 to 7.40 s (slowest 1.7% above fastest), footprint 8.10 to 8.21 GB, 1.00e+08 to 1.02e+08 cycles/s; cycles and PGU the same in every run
-  sum, 100,000,000 bytes, gas estimation off: 6 runs, wall 1.69 to 1.71 s (slowest 0.7% above fastest), footprint 0.54 to 0.54 GB
-  hash, 100,000,000 bytes, gas estimation off: 6 runs, wall 3.87 to 3.98 s (slowest 2.8% above fastest), footprint 0.54 to 0.54 GB
-  both, 100,000,000 bytes, gas estimation off: 6 runs, wall 5.47 to 5.68 s (slowest 3.8% above fastest), footprint 0.54 to 0.54 GB
-  both, 100,000,000 bytes, gas estimation on, 1 gas worker: 3 runs, wall 11.56 to 11.62 s (slowest 0.4% above fastest), footprint 6.89 to 6.90 GB, 6.38e+07 to 6.40e+07 cycles/s; cycles and PGU the same in every run, and the same as with SP1's default gas workers
-  largest spread in wall time: 3.8% (both, 100,000,000 bytes, gas estimation off)
-  largest footprint of any run: 8.45 GB (sum, 400,000,000 bytes, gas estimation on)
-  largest footprint of a 100,000,000-byte run with SP1's default gas workers: 8.21 GB (both, 100,000,000 bytes, gas estimation on)
-  with gas estimation off, over 19 runs: resident 0.65 to 0.66 GB, footprint 0.54 to 0.54 GB
+  none, 0 bytes, gas estimation on: 4 runs, wall 0.005 to 0.005 s (slowest 0.0% above fastest), resident 0.06 to 0.06 GB, 2.07e+05 to 2.21e+05 cycles/s; cycles and PGU the same in every run
+  read, 100,000,000 bytes, gas estimation on: 4 runs, wall 0.084 to 0.095 s (slowest 13.1% above fastest), footprint 0.54 to 0.54 GB, 1.28e+04 to 1.44e+04 cycles/s; cycles and PGU the same in every run
+  sum, 100,000,000 bytes, gas estimation on: 9 runs, wall 5.390 to 5.547 s (slowest 2.9% above fastest), footprint 2.04 to 2.04 GB, 7.21e+07 to 7.42e+07 cycles/s; cycles and PGU the same in every run
+  hash, 100,000,000 bytes, gas estimation on: 9 runs, wall 5.559 to 5.775 s (slowest 3.9% above fastest), footprint 5.35 to 5.45 GB, 5.90e+07 to 6.13e+07 cycles/s; cycles and PGU the same in every run
+  both, 100,000,000 bytes, gas estimation on: 9 runs, wall 7.274 to 8.439 s (slowest 16.0% above fastest), footprint 8.10 to 9.24 GB, 8.78e+07 to 1.02e+08 cycles/s; cycles and PGU the same in every run
+  read, 100,000,000 bytes, gas estimation off: 4 runs, wall 0.078 to 0.083 s (slowest 6.4% above fastest), footprint 0.54 to 0.54 GB
+  sum, 100,000,000 bytes, gas estimation off: 9 runs, wall 1.688 to 1.706 s (slowest 1.1% above fastest), footprint 0.54 to 0.54 GB
+  hash, 100,000,000 bytes, gas estimation off: 9 runs, wall 3.865 to 3.980 s (slowest 3.0% above fastest), footprint 0.54 to 0.54 GB
+  both, 100,000,000 bytes, gas estimation off: 9 runs, wall 5.475 to 5.685 s (slowest 3.8% above fastest), footprint 0.54 to 0.54 GB
+  both, 100,000,000 bytes, gas estimation on, 1 gas worker: 3 runs, wall 11.565 to 11.616 s (slowest 0.4% above fastest), footprint 6.89 to 6.90 GB, 6.38e+07 to 6.40e+07 cycles/s; cycles and PGU the same in every run, and the same as with SP1's default gas workers
+  largest spread in wall time: 16.0% (both, 100,000,000 bytes, gas estimation on)
+  spread in wall time of the other cases that take over a second: 0.4% to 3.9%
+  the case with the largest spread, by the script that made the run:
+      scripts/m0-exit-test.sh: 1 run, wall 7.274 to 7.274 s, footprint 8.19 to 8.19 GB
+      scripts/test-all.sh: 3 runs, wall 7.511 to 8.439 s, footprint 8.27 to 9.24 GB
+      scripts/m0-extra-runs.sh: 5 runs, wall 7.306 to 7.397 s, footprint 8.10 to 8.21 GB
+  largest footprint of any run: 9.24 GB (both, 100,000,000 bytes, gas estimation on)
+  largest footprint of a 100,000,000-byte run with SP1's default gas workers: 9.24 GB (both, 100,000,000 bytes, gas estimation on)
+  with gas estimation off, over 31 runs: resident 0.65 to 0.66 GB, footprint 0.54 to 0.54 GB
 == peak memory footprint against input size, gas estimation on, first run of each case (derived)
   read: 100 MB -> 0.54 GB, 5.4 times the input; 400 MB -> 2.44 GB, 6.1 times the input; 800 MB -> 4.85 GB, 6.1 times the input
   sum: 100 MB -> 2.04 GB; 200 MB -> 4.25 GB; 400 MB -> 8.45 GB
 ```
 
-What sections 7 and 8 say:
+What sections 6 to 8 say:
 
-- **Repeats.** Over the six recorded runs of a case, the slowest was at most 3.8 % above the fastest
-  (derived). The largest case, hash-and-sum over 100 MB with gas estimation on, took 7.27 to 7.40 s and
-  had a peak footprint of 8.10 to 8.21 GB (measured, six runs). Cycle counts and PGU were the same in
-  every run of a case.
+- **Repeats.** Each 100 MB case that sums or hashes has nine recorded runs: one in section 4, three
+  inside the test suite (section 6) and five in section 7. Cycle counts and PGU were the same in every
+  run. In wall time the slowest run of a case was 0.4 to 3.9 % above the fastest, except for the largest
+  case, hash-and-sum with gas estimation on, where it was 16.0 % above: 7.274 to 8.439 s (derived). The
+  peak footprint of that case was 8.10 to 9.24 GB (measured). Inside the test suite it took 7.511 to
+  8.439 s and peaked at 8.27 to 9.24 GB; in the five repeats of section 7 it took 7.306 to 7.397 s and
+  peaked at 8.10 to 8.21 GB (derived). The slowest and largest run of all, 8.439 s and 9.24 GB, came
+  directly after a build, in the second clone. Why the runs inside the suite differ was not examined.
 - **Larger inputs.** An 800 MB buffer is read in 1,208 cycles and 0.705 s, with a peak footprint of
   4.85 GB (measured), which is 6.1 times the input (derived). Which copies make up that factor was not
   examined.
@@ -872,9 +1068,9 @@ What sections 7 and 8 say:
   estimator in chunks of 2^27 memory entries, which its source puts at 2 GiB each
   (`crates/core/executor/src/opts.rs` at `d83ed91`: "134,217,728 entries = 2 GiB / 16 B per entry").
 - **Fewer gas workers, less memory, more time.** With one gas worker and a buffer of one, instead of
-  SP1's default of two and two, the largest case peaked at 6.89 to 6.90 GB instead of 8.10 to 8.21 GB,
-  took 11.56 to 11.62 s instead of 7.27 to 7.40 s, and reported the same cycles and PGU (measured, three
-  runs against six). That suggests the footprint levels off on long runs at a few chunks. This is an
-  inference from these runs and the source, not a measurement of a long run.
-- **Largest footprint recorded:** 8.45 GB, for the sum over 400 MB; among the 100 MB runs, 8.21 GB
-  (measured). The machine has 24 GB.
+  SP1's default of two and two, the largest case peaked at 6.89 to 6.90 GB instead of 8.10 to 9.24 GB,
+  took 11.565 to 11.616 s instead of 7.274 to 8.439 s, and reported the same cycles and PGU (measured,
+  three runs against nine). That suggests the footprint levels off on long runs at a few chunks. This is
+  an inference from these runs and the source, not a measurement of a long run.
+- **Largest footprint recorded:** 9.24 GB, in one hash-and-sum run over 100 MB, whose resident set was
+  6.91 GB; the sum over 400 MB had 8.45 GB (measured). The machine has 24 GB.

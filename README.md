@@ -58,7 +58,7 @@ These are measurements of this project's spike programs, not a benchmark of SP1.
 | The same in SP1's prover gas | 4.29 PGU per byte to sum, 12.69 PGU per byte to hash; the report leaves out a further 1.39 PGU-equivalent per byte of memory rows | derived from the measured gas; the last figure derived from SP1's column counts |
 | Passing a hint | an honest hint is accepted, a wrong one makes the guest exit with code 1 | measured |
 | One multiply-accumulate in the field 2^61 - 1 | 11 cycles for int8 x field with lazy reduction, 19 for the two products of a two-challenge check, 8.6 to 22 for field x field | measured as the difference between two runs; a spike on toy loops |
-| Executor speed | 6.1 x 10^7 to 1.0 x 10^8 cycles per second with gas estimation on | measured, one run each |
+| Executor speed | 6.1 x 10^7 to 1.0 x 10^8 cycles per second with gas estimation on | measured, one run each; over the recorded runs of a case the wall time varied by 0.4 to 3.9 %, and by 16.0 % for the largest case |
 
 What this means for the estimates is in [`docs/05-open-questions.md`](docs/05-open-questions.md), "What
 milestone M0 measured". The estimates in the table above are unchanged.
@@ -120,16 +120,17 @@ unit tests and the host-side checks of `spike/m0` (guest results against native 
 then the M0 exit test at full size (100 MB of input, one million field products). A passing run ends with
 `ALL TESTS PASSED`; the exit test alone ends with `M0 EXIT TEST PASSED`.
 
-Measured on an Apple M4 Pro with 24 GB of memory, one run each (`research/runs/M0-exit-test.md`, section 6):
+Measured on an Apple M4 Pro with 24 GB of memory (`research/runs/M0-exit-test.md`, section 6):
 
 | Run of `scripts/test-all.sh` | Wall time | Largest process, resident memory |
 |---|---|---|
-| first run in a fresh clone; also compiles the SP1 SDK and leaves 1.6 GB of build output under `spike/m0` (as `du` prints it) | 89 s | 7.49 GB |
+| first run in a fresh clone; also compiles the SP1 SDK and leaves 1.6 GB of build output under `spike/m0` (as `du` prints it) | 89 s, and 104 s in a second clone | 7.49 GB (first clone only) |
 | once built | 37 s | 8.33 GB |
 | once built, `--quick` | 2 s | 0.82 GB |
 
-The first run had the crates already downloaded. In the full runs the largest process is the exit test's
-100 MB hash-and-sum run.
+The first runs had the crates already downloaded. In the full runs the largest process is the exit test's
+100 MB hash-and-sum run. Its peak memory footprint, which also counts compressed pages, was 8.10 to
+9.24 GB over nine recorded runs (section 8 of the same file).
 
 ## Reproduce the numbers
 

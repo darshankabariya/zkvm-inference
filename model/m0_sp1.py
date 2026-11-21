@@ -61,6 +61,9 @@ RE_RESULT = re.compile(r"RESULT (io|field) (.*)")
 RE_MEMORY = re.compile(r"^\s*(\d+)\s+(maximum resident set size|peak memory footprint)\s*$")
 RE_WORKERS = re.compile(r"SP1_WORKER_NUMBER_OF_GAS_EXECUTORS=(\d+)")
 RE_MIX = re.compile(r"instructions per multiply-accumulate by opcode: (.*)")
+# A transcript that shows the scripts being started, as research/runs/M0-exit-test.md does, says
+# which script made each run.
+RE_SCRIPT = re.compile(r"scripts/(?:test-all|m0-exit-test|m0-extra-runs)\.sh")
 RESIDENT, FOOTPRINT = "maximum resident set size", "peak memory footprint"
 
 
@@ -74,15 +77,19 @@ def parse(path):
 
     An io run is the fields of its RESULT line, plus the memory lines printed after it and before
     the next command, plus `workers`: the number of gas workers its command line set, or None for
-    SP1's default. A field loop is the fields of its RESULT line plus `mix`, the per-opcode line
+    SP1's default, plus `script`: the script of this repository whose start the transcript showed
+    last, or None. A field loop is the fields of its RESULT line plus `mix`, the per-opcode line
     printed before it. The first occurrence of a field loop wins.
     """
     runs, field = [], {}
-    command, current, mix = "", None, None
+    command, current, mix, script = "", None, None, None
     with open(path, encoding="utf-8") as f:
         for line in f:
             if line.startswith("$ "):
                 command, current = line, None
+                started = RE_SCRIPT.search(line)
+                if started:
+                    script = started.group(0)
                 continue
             m = RE_MEMORY.match(line)
             if m:
@@ -100,6 +107,7 @@ def parse(path):
             if m.group(1) == "io":
                 workers = RE_WORKERS.search(command)
                 kv["workers"] = int(workers.group(1)) if workers else None
+                kv["script"] = script
                 runs.append(kv)
                 current = kv
             else:
@@ -309,7 +317,7 @@ def main():
             continue
         walls = [float(r["wall_s"]) for r in rs]
         spreads.append((max(walls) / min(walls) - 1, key))
-        line = (f"  {describe(key)}: {len(rs)} runs, wall {min(walls):.2f} to {max(walls):.2f} s "
+        line = (f"  {describe(key)}: {len(rs)} runs, wall {min(walls):.3f} to {max(walls):.3f} s "
                 f"(slowest {max(walls) / min(walls) - 1:.1%} above fastest)")
         if all(FOOTPRINT in r for r in rs):
             fps = [r[FOOTPRINT] for r in rs]
@@ -329,6 +337,22 @@ def main():
     if spreads:
         worst, key = max(spreads, key=lambda spread: spread[0])
         print(f"  largest spread in wall time: {worst:.1%} ({describe(key)})")
+        rest = [spread for spread, k in spreads if k != key and min(float(r["wall_s"]) for r in groups[k]) >= 1]
+        if rest:
+            print(f"  spread in wall time of the other cases that take over a second: "
+                  f"{min(rest):.1%} to {max(rest):.1%}")
+        by_script = {}
+        for r in groups[key]:
+            by_script.setdefault(r["script"], []).append(r)
+        if None not in by_script and len(by_script) > 1:
+            print("  the case with the largest spread, by the script that made the run:")
+            for name, rs in by_script.items():
+                walls = [float(r["wall_s"]) for r in rs]
+                line = f"      {name}: {len(rs)} run{'' if len(rs) == 1 else 's'}, wall {min(walls):.3f} to {max(walls):.3f} s"
+                if all(FOOTPRINT in r for r in rs):
+                    fps = [r[FOOTPRINT] for r in rs]
+                    line += f", footprint {min(fps) / GB:.2f} to {max(fps) / GB:.2f} GB"
+                print(line)
     else:
         print("  no case was run more than once")
     with_fp = [r for r in runs if FOOTPRINT in r]

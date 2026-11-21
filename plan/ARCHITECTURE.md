@@ -124,9 +124,10 @@ Consequences for the build:
 - SP1's reported prover gas leaves out the initialise and finalise rows of memory: 542 trace cells for each
   8-byte word of input, weights and hints included (derived; `model/m0_sp1.py`). Costs taken from SP1's gas
   must add them.
-- With gas estimation on, the executor's peak memory footprint reached 8.45 GB in the recorded M0 runs
-  (a sum over 400 MB; 8.21 GB at most for the 100 MB runs), on a 24 GB machine (measured). It appears to
-  level off on longer runs; that has not been measured.
+- With gas estimation on, the executor's peak memory footprint reached 9.24 GB in the recorded M0 runs,
+  on a 24 GB machine (measured: one 100 MB hash-and-sum run inside the test suite, directly after a
+  build; five repeats of that case on its own had 8.10 to 8.21 GB, and a sum over 400 MB had 8.45 GB).
+  It appears to level off on longer runs; that has not been measured.
 - Proving needs an NVIDIA GPU with at least 24 GB on x86-64 Linux with the CUDA 12 runtime (SP1's
   documentation). The whole build is planned inside a rental budget of US$30 (`BUILD-PLAN.md`).
 
