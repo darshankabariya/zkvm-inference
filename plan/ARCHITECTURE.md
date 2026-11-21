@@ -1,7 +1,9 @@
 # Architecture of the first prover (design 2, GPT-2 124M)
 
-Written 21 Nov 2026. This is a plan. Nothing in it is built or measured yet. Figures marked "estimate" come
-from `model/designs.py` and rest on the assumptions listed in `docs/02-designs.md`.
+Written 21 Nov 2026, updated the same day after milestone M0. This is a plan. Nothing of the prover is
+built yet. Milestone M0 installed SP1 and measured a toolchain spike in its executor; where a sentence
+below rests on that, it says so. Figures marked "estimate" come from `model/designs.py` and rest on the
+assumptions listed in `docs/02-designs.md`.
 
 ## Goal
 
@@ -15,16 +17,23 @@ token is changed. The prover is an unmodified zkVM. The statement is `specs/SPEC
 |---|---|---|---|
 | Design | 2: the guest checks each matmul by random projection | no prover change; matches the thesis | never for this build |
 | Model | GPT-2 124M | small; released under OpenAI's Modified MIT License; no system on the benchmark's GPT-2 rung | the integer version cannot reach usable fidelity |
-| zkVM | SP1 6.x, proposed (reasons in `docs/04-zkvm-choice.md`) | 64-bit (cheap 61-bit field arithmetic), address space holds the model, published cost model, cycle counts without a GPU | its GPU prover licence forbids this use, or milestone M0 fails |
+| zkVM | SP1, release 6.10.0 (`DECISIONS.md`, D-007; reasons in `docs/04-zkvm-choice.md`) | 64-bit (cheap 61-bit field arithmetic), address space holds the model, published cost model, cycle counts without a GPU; licence read and executor run at milestone M0 | proving at M5 fails for a reason specific to SP1 |
 | Field for the check | 2^61 - 1, two independent challenge vectors, every entry drawn independently | fits 64-bit registers; a false claim passes one check with probability about 2^-122 | the security review asks for something else |
 | Integer scheme | to be fixed in milestone M1 | reuse a published scheme if one fits; otherwise the minimal scheme below | |
 
-Two of these are not settled. The zkVM is unconfirmed: the licence of SP1's GPU prover has not been read,
-and SP1 has not been run on the development machine. The field parameters are a working assumption: the
-2^-122 is the chance for one fixed false claim, and what security level that gives against a prover who can
-retry, across all checks and together with SP1's own level, has not been worked out (`specs/SPEC-0002`,
-section 6). Challenge entries must be independent; powers of one random number would be far weaker here,
-because the output head is 50,257 wide.
+One of these is not settled. The field parameters are a working assumption: the 2^-122 is the chance for
+one fixed false claim, and what security level that gives against a prover who can retry, across all checks
+and together with SP1's own level, has not been worked out (`specs/SPEC-0002`, section 6). Challenge entries
+must be independent; powers of one random number would be far weaker here, because the output head is
+50,257 wide.
+
+The zkVM was confirmed at milestone M0 on 21 Nov 2026. The licence of SP1 and of its GPU prover was read
+("MIT OR Apache-2.0"; research use and publishing measurements are allowed). SP1 6.10.0 was installed on
+the development machine, an arm64 Mac, and its executor ran a trivial guest, a guest that reads, sums and
+hashes 100 MB, a hint example and a field-arithmetic spike, each checked against native values
+(`research/runs/M0-exit-test.md`). SP1's prover has not been run: it needs an NVIDIA GPU on x86-64 Linux,
+and that is milestone M5. Which GPU may be rented for it is open: NVIDIA's driver licence has a limit on
+GeForce cards (risk 5 below).
 
 ## Components
 
@@ -95,26 +104,62 @@ The first release is a research prototype and says so.
 | GPU time on SP1's published rate | 20 hours | 27 to 55 minutes |
 | Rental cost per reply at $0.60 per RTX 5090-hour | $12 | $0.27 to $0.56 |
 
+The last two rows assume RTX 5090 cards, rented: the rate was reported on that card and the price is a
+rental index for it. Whether such a card may be used as rented is open, because NVIDIA's driver licence
+limits GeForce drivers to hardware the user owns and excludes data-centre deployment (risk 5 below). On
+another card both rows change. No rental price was collected for one, and the measured SP1 rates on one
+are for the previous generation of SP1 (`docs/01-baseline.md`, section 3.4).
+
 Consequences for the build:
 
 - Cycle counts come from SP1's executor on a laptop and cost nothing. Design 1 is only ever run on a short
   request (16 + 16 tokens) to measure the ratio.
-- Weights are 124 MB. Hashing them in the guest is expected to add about 10^9 cycles (estimate, not derived).
+- The executor ran 6.1 x 10^7 to 1.0 x 10^8 cycles per second with gas estimation on, the mode that reports
+  cycle counts (measured at M0 on an Apple M4 Pro). At the slowest of those rates the design 2 estimate for
+  a full request is 3 to 7 minutes of executor time, and the design 1 estimate is 155 minutes, over the
+  two-hour limit of `BUILD-PLAN.md` (projected, `model/m0_sp1.py`).
+- Weights are 124 MB. Hashing them with SHA-256 in the guest projects to 4.2 x 10^8 cycles from the rate
+  derived from the M0 run (3.41 cycles per byte); the earlier guess was 10^9.
 - The hints for a full request are 1.96 x 10^8 values, 0.78 GB as 32-bit integers (derived). The estimates
-  above price reading and hashing them at 10^9 cycles; a second guess of 15 cycle-equivalents per value
-  gives 2.9 x 10^9, which would add about 15 % to the design 2 figures. M3 measures it.
-- Proving needs an NVIDIA GPU with at least 24 GB (SP1's documentation). The whole build is planned inside a
-  rental budget of US$30 (`BUILD-PLAN.md`).
+  above price reading and hashing them at 10^9 cycles. The rate derived from the M0 run projects to
+  2.7 x 10^9 cycles, which would add 6 to 13 % to the design 2 figures (projected, `model/m0_sp1.py`). M3
+  measures it.
+- Cycles understate hashing. In SP1 one SHA-256 block is 218 cycles but 812 units of prover gas, so the
+  0.78 GB of hints projects to 9.9 x 10^9 PGU, of the same order as everything else in design 2 together
+  (derived and projected from the M0 runs; `docs/05-open-questions.md`, Q3). How the hints are bound is
+  therefore an open design point (`DECISIONS.md`, P-8).
+- SP1's reported prover gas leaves out the initialise and finalise rows of memory: 542 trace cells for each
+  8-byte word of input, weights and hints included (derived; `model/m0_sp1.py`). Costs taken from SP1's gas
+  must add them.
+- With gas estimation on, the executor's peak memory footprint reached 9.24 GB in the recorded M0 runs,
+  on a 24 GB machine (measured: one 100 MB hash-and-sum run inside the test suite, directly after a
+  build; five repeats of that case on its own had 8.10 to 8.21 GB, and a sum over 400 MB had 8.45 GB).
+  It appears to level off on longer runs; that has not been measured.
+- Proving needs an NVIDIA GPU with at least 24 GB on x86-64 Linux with the CUDA 12 runtime (SP1's
+  documentation). The whole build is planned inside a rental budget of US$30 (`BUILD-PLAN.md`), which
+  assumes rented RTX 5090 cards; which card may be rented is open (risk 5).
 
 ## Risks, in order
 
 1. **The integer model.** It is the largest piece of work and decides fidelity. Mitigation: milestone M1
    ends with a go or no-go on fidelity before any zkVM work.
 2. **Cycles above the estimate.** The 15 instructions per field multiply and 5 to 40 per other value are
-   guesses. Mitigation: M2 and M3 measure them before any GPU is rented.
+   guesses. A first spike at M0 measured 11 cycles for one int8 x field product and 19 for the two products
+   that a two-challenge check needs (`docs/05-open-questions.md`, Q2). Mitigation: M2 and M3 measure the
+   real loops before any GPU is rented.
 3. **Soundness of the check.** Mitigation: `SPEC-0002` is completed and read by a second person before any
    public claim; until then the word "sound" is not used.
-4. **Toolchain friction** (memory limits, hint size, proving memory). Mitigation: M0 is a spike that proves a
-   trivial guest end to end first.
-5. **Licence of the GPU prover.** Mitigation: read it in M0; fall back to ZisK, then OpenVM
-   (`docs/04-zkvm-choice.md`).
+4. **Toolchain friction** (memory limits, hint size, proving memory). M0 executed a trivial guest and the
+   spike guests but proved nothing, so proving memory is still unknown. What M0 found: the build needs
+   `protoc`; on an arm64 Mac SP1 uses its portable executor; an 800 MB input buffer is read without
+   trouble; the executor's memory with gas estimation on is the figure to watch.
+5. **Licences around the GPU prover.** SP1's own licence is settled at M0 (`DECISIONS.md`, D-007). Two
+   things are not. First, NVIDIA's driver licence, which the proving host needs, says in its section 2.8:
+   "You agree that GeForce or Titan SOFTWARE: (i) is licensed for use only on GeForce or Titan hardware
+   products you own, and (ii) is not licensed for datacenter deployment." The cost table above assumes
+   rented RTX 5090 cards, which are GeForce products. Whether section 2.8 reaches the driver on a rented
+   Linux host was not established (`research/evidence/sp1-findings.md`, section H1;
+   `docs/05-open-questions.md`, Q18). Second, the terms of the GPU rental provider are still unread.
+   Mitigation: before anything is rented at M5, the choice of GPU is checked against section 2.8 and the
+   provider's terms are read. If the card has to be one outside the GeForce line, the rate and the rental
+   price in the cost table are replaced and the budget is stated again before a go-ahead.

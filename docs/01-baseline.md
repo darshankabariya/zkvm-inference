@@ -237,8 +237,9 @@ instruction stream is five decades dearer than tensor-core serving before the fi
 
 ## Not verified, and limits
 
-- No zkVM was run. Every rate is someone else's, and the Airbender, OpenVM, SP1 and ZisK rates behind the
-  bold multiples are the projects' own.
+- No zkVM was run to produce these figures. Every rate is someone else's, and the Airbender, OpenVM, SP1 and
+  ZisK rates behind the bold multiples are the projects' own. (SP1's executor was first run here on
+  21 Nov 2026, for a toolchain spike that proved nothing: `05-open-questions.md`.)
 - No rate exists on an H200 or, except Airbender's 2025 fibonacci figure, on an H100. No conversion between
   GPU types was applied.
 - Airbender: the repository head is labelled "Airbender V2", ethproofs lists "Airbender v3 0.1.0" and the

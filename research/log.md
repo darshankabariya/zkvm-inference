@@ -84,3 +84,275 @@ See `plan/ROADMAP.md`.
   hints are 1.96 x 10^8 values (0.78 GB) for GPT-2 and 2.15 x 10^9 (8.6 GB) for Llama 3.1 8B, so the flat
   guess for their cost is probably 2 to 3 times low (Q3). Marked as unsettled in `plan/ARCHITECTURE.md`: the
   field parameters of the check, and SP1 on the development machine.
+
+## 21 Nov 2026: milestone M0, toolchain spike on SP1 6.10.0
+
+**The exit test passed and the stop rule did not fire.** SP1 installs and runs on the development machine,
+a trivial guest executes with a cycle count, the licence of SP1's GPU prover was read and allows this use,
+and hint passing and reading 100 MB of input work. Transcript with every command:
+`research/runs/M0-exit-test.md`. Nothing was proved and no GPU was used; these are measurements of this
+project's spike programs in SP1's local executor, not a benchmark of SP1.
+
+### Method
+
+- SP1's licence files, installer scripts and the source of everything the spike uses were read at release
+  tag `v6.10.0`, commit `d83ed91`, in a shallow clone under the ignored `attachments/raw/` that was never
+  built or run (`research/evidence/sp1-findings.md`, section H). The documentation pages were fetched the
+  same day; where a page and the source disagreed, the source was followed and the difference noted.
+- Spike code in `spike/m0/`: three guests (read, sum and hash an input; check a hint; one field loop), a host
+  command and tests. Tests for the field arithmetic were written first and compare every loop with 128-bit
+  remainders.
+- Every value a guest commits is compared with a native computation: input length, byte sum, SHA-256 digest
+  (the host uses the unpatched `sha2` crate), the verdict on a hint, each field result.
+- Machine: Apple M4 Pro, 14 cores, 24 GB, arm64 macOS (printed at the top of the exit test's output). On
+  this platform SP1 uses its portable executor.
+- Derived and projected figures are printed by `python3 -I model/m0_sp1.py`, which reads its measured
+  inputs from the transcript.
+
+### Findings
+
+1. **Licence (Q18 for SP1, settled).** SP1 and its GPU prover are "MIT OR Apache-2.0": root licence files,
+   workspace manifest, all 19 GPU prover crates, and the prebuilt `sp1-gpu-server` binary, which the SDK
+   downloads from the release page and which carries no other terms. Research use is allowed. No clause
+   concerns benchmarks or publishing results. NVIDIA's CUDA and driver licences, which the proving host
+   needs, do not mention benchmarks either. A reading of the texts, not legal advice. (Corrected later
+   the same day: this reading of NVIDIA's driver licence missed its section 2.8, which limits GeForce
+   drivers to hardware the user owns, outside data centres, and so bears on the rented GPU of milestone
+   M5. See the entry "a limit in NVIDIA's driver licence that the M0 reading missed" below.)
+2. **Install.** `sp1up --version v6.10.0` puts 1.3 GB under `~/.sp1` without `sudo` (measured):
+   `cargo-prove` 49 MB, a Rust toolchain with the RISC-V target 1.0 GB, and a 313 MB archive it leaves
+   behind. `cargo prove --version` prints `cargo-prove sp1 (d83ed91 2026-10-23T15:22:23.918277000Z)`.
+   Building SP1's crates also needs `protoc`; `scripts/install-protoc.sh` puts version 29.4 (8 MB) in the
+   checkout. Docker was not needed.
+3. **Trivial guest.** A guest that starts and stops: 1,112 cycles, 3,191 units of prover gas (measured).
+4. **Reading 100 MB.** 96 cycles, at any size (derived: the read-only run, 1,208 cycles, minus the
+   start-up run, 1,112; both measured): a buffer arrives through two syscalls and no instruction copies
+   it. An 800 MB buffer was read in the same 1,208 cycles (measured).
+5. **Summing and hashing 100 MB.** Sum: 400,001,273 cycles, 4.000 per byte. SHA-256 through SP1's
+   precompiles: 340,627,428 cycles, 3.406 per byte, 218.0 per 64-byte block. Both together: 740,627,505
+   cycles and 1,691,151,270 PGU in 7.27 s (measured; the per-byte and per-block figures derived). The sum
+   and the digest equalled the native values.
+6. **Cycles understate hashing in SP1.** The hash run costs 12.685 PGU per byte, 3.72 PGU per cycle, against
+   1.07 for the sum loop. A SHA-256 block is 811.9 PGU (all derived).
+7. **SP1's gas report leaves out memory initialise and finalise rows**, as the reading of 20 Nov suspected.
+   The function that would count them has no caller at `d83ed91`, and a guest that only reads 100 MB reports
+   3,267 PGU. The rows are 542 trace cells per 8-byte word: 6.775 x 10^9 cells for 100 MB, 16.8 full
+   shards, 1.387 x 10^8 PGU by SP1's formula (derived). That is 8 % on top of the hash-and-sum run and 32 %
+   on top of the sum run.
+8. **Hints.** They travel on SP1's input stream (`SP1Stdin::write` on the host, `sp1_zkvm::io::read` in the
+   guest); SP1's source calls that stream prover-controlled. The example guest checks a hinted quotient with
+   one multiplication: the honest hint is accepted (1,522 cycles) and a wrong one ends the run with exit
+   code 1 (measured). Other mechanisms in 6.10.0, not used: unconstrained blocks with `io::hint`, hooks on a
+   file descriptor, proofs as input.
+9. **Field spike (Q2).** Cycles per multiply-accumulate in the field 2^61 - 1, one million products, as a
+   difference of two runs (measured): field x field 22.00 reduced every step and 8.59 with a `u128`
+   accumulator reduced every 32 products; int8 x field 24.00 and 11.00; int32 x field 24.00 and 11.00;
+   int8 x two field elements in one pass, which is the planned two-challenge check, 19.00. All results
+   equalled the native ones. The assumption in `model/designs.py` is 15 per multiply-accumulate of the
+   check; it was left unchanged, because this is a spike on toy loops and M3 measures the real one. If 19
+   held, the GPT-2 design 2 estimate would be 1.47 x 10^10 to 2.79 x 10^10 cycles instead of 1.28 x 10^10
+   to 2.60 x 10^10 (projected).
+10. **What the run says for Q3.** Reading hints costs no cycles; hashing them does. At the derived rate of
+    3.406 cycles per byte the 0.78 GB of GPT-2 hints is 2.67 x 10^9 cycles, against the 10^9 assumed, and
+    9.9 x 10^9 PGU, plus 1.1 x 10^9 PGU-equivalent of unreported memory rows (projected). In cycles that
+    would raise the GPT-2 design 2 estimate by 6 to 13 % (projected). If every other cycle of design 2 cost
+    1 PGU, which is an assumption, binding the hints with SHA-256 would be 29 to 45 % of the total in gas
+    terms, against 4 to 8 % in the cycle estimate. Whether gas predicts GPU time for this workload is Q4.
+11. **Executor throughput**, for planning runs against the two-hour limit (one run each). With gas
+    estimation on, which is the only mode that reports cycle counts: 7.4 x 10^7 cycles per second on the sum
+    loop, 6.1 x 10^7 on the hash and 1.0 x 10^8 on both together (measured). With it off: 2.4 x 10^8,
+    8.8 x 10^7 and 1.3 x 10^8 (derived: the cycle count of the run with gas estimation over the wall time
+    of the run without). Over the recorded runs of a case, nine for most, the slowest was 0.4 to 3.9 %
+    above the fastest, and 16.0 % for the hash-and-sum case with gas estimation (derived). At 6.1 x 10^7 a
+    two-hour run is 4.4 x 10^11 cycles (derived). The design 2 estimate for a full request is 3 to 7
+    minutes; the design 1 estimate, 5.67 x 10^11 cycles, is 155 minutes and must not be run in full
+    (projected).
+12. **Executor memory.** Peak footprint with gas estimation on: 0.54 GB to read 100 MB, 2.04 GB to sum it,
+    5.38 GB to hash it, 8.19 GB for both in the run of the exit test and 8.10 to 9.24 GB over the nine
+    recorded runs of that case; 8.45 GB to sum 400 MB; 4.85 GB to read 800 MB. With gas estimation off,
+    0.65 to 0.66 GB resident for 100 MB in every mode (measured). The growth is the trace buffered for the
+    gas estimator; with a single gas worker the peak was 6.89 to 6.90 GB in three runs (measured), which
+    suggests a ceiling on long runs, but no long run was made.
+
+### Differences between SP1's documentation and its source at 6.10.0
+
+- The page on advanced proving describes a bump allocator as the default and a 1 GB input limit with the
+  embedded allocator. In the source the embedded allocator is the default and the input region is 2^34
+  bytes. The spike read 800 MB.
+- The page on prover gas describes a regression over shard shapes from SP1 V4. The code computes
+  (3 x trace area + constraint count) / 191, as the reading of 20 Nov found.
+- The code samples on the documentation pages call `client.execute(ELF, &stdin).run()`. In 6.10.0 the call
+  is `client.execute(elf, stdin).await`.
+
+### Changed in the repository
+
+- New: `spike/m0/`, `scripts/` (`test-all.sh`, `m0-exit-test.sh`, `install-protoc.sh`, `env.sh`),
+  `model/m0_sp1.py`, `research/runs/M0-exit-test.md`.
+- Decision D-007: SP1 is the first zkVM (P-4 settled). New pending decision P-8: how hints and weights are
+  bound.
+- Updated: `docs/04-zkvm-choice.md` (what M0 confirmed), `docs/05-open-questions.md` (Q18 for SP1, the Q2
+  spike, Q3), `docs/02-designs.md` (notes beside two assumptions), `docs/06-sources.md`, `docs/README.md`,
+  `docs/FAQ.md`, `plan/ARCHITECTURE.md`, `plan/BUILD-PLAN.md`, `plan/ROADMAP.md`, the two session prompts,
+  `specs/SPEC-0002-checked-matmul.md` (two pointers; still Draft), `README.md`, `CLAUDE.md` (layout),
+  `research/evidence/sp1-findings.md` (section H).
+- `model/designs.py` and `model/model.py` are unchanged, and so is every figure they print. No estimate in
+  `docs/01-baseline.md` or `docs/02-designs.md` was replaced.
+
+### Not done, and limits
+
+- No proof was generated. SP1's prover needs an NVIDIA GPU on x86-64 Linux; that is milestone M5.
+- Timing and memory figures are from one laptop. Each is one run, except for the 100 MB cases that sum
+  or hash, which have nine recorded runs each.
+- The field loops are plain Rust; nothing was tuned, and the 32-bit side of Q2 was not measured.
+- Only SHA-256 was measured as a hash.
+- The crates published on crates.io at 6.10.0 were not diffed against the tag that was read.
+- The licences of the other five GPU provers, and the terms of a GPU rental provider, were not read.
+- Whether NVIDIA's driver licence allows the rented GeForce cards that the estimates assume is open
+  (added with the last entry of 21 Nov 2026).
+- Tested on arm64 macOS only.
+
+### Next
+
+Milestone M1, the integer GPT-2, after a go-ahead (`plan/BUILD-PLAN.md`).
+
+## 21 Nov 2026: the M0 record corrected after an audit
+
+An audit of the M0 branch found figures with no recorded source, and derived figures graded as measured.
+The result of the exit test did not change. What was done, and what changed:
+
+- **Recorded again.** `research/runs/M0-exit-test.md` was recorded again in fresh clones: the test suite
+  four times (first run, once built, `--quick`, and a first run in a second clone), the exit test on its
+  own, and a new script, `scripts/m0-extra-runs.sh`, which runs each 100 MB case five more times, runs
+  the largest case with one gas worker and tries larger inputs. Every cycle count and PGU figure is the
+  same as in the first recording. Wall times and memory are those of the new runs, so the figures that
+  rest on them moved:
+
+  | Figure | First recording | Now |
+  |---|---|---|
+  | executor speed with gas estimation, cycles per second | 5.9 x 10^7 to 9.6 x 10^7 | 6.1 x 10^7 to 1.0 x 10^8 |
+  | executor speed without it (derived), cycles per second | 8.5 x 10^7 to 2.3 x 10^8 | 8.8 x 10^7 to 2.4 x 10^8 |
+  | cycles in a two-hour run at the slowest rate (derived) | 4.2 x 10^11 | 4.4 x 10^11 |
+  | design 2, full GPT-2 request, in the executor (projected) | 4 to 7 minutes | 3 to 7 minutes |
+  | design 1, full GPT-2 request, in the executor (projected) | 161 minutes | 155 minutes |
+- **Three figures replaced by recorded ranges.** The first text gave a peak footprint of up to 9.5 GB, a
+  wall time of up to 8.7 s for the largest case, and about 10 % between repeated runs. They came from
+  runs whose output was not kept. The nine runs of that case now in the transcript give 8.10 to 9.24 GB
+  and 7.274 to 8.439 s, the slowest 16.0 % above the fastest; for the other cases the slowest is 0.4 to
+  3.9 % above the fastest. The high figures belong to the exit test when it runs inside the test suite:
+  there the case took 7.511 to 8.439 s with 8.27 to 9.24 GB, the largest directly after a build, against
+  7.306 to 7.397 s with 8.10 to 8.21 GB in the five repeats of `scripts/m0-extra-runs.sh`. Why was not
+  examined.
+- **Grades corrected.** The 96 cycles and 76 PGU of reading (a difference between two runs), the per-byte
+  and per-block rates, and the executor rate with gas estimation off are derived, and are now graded so
+  wherever they are quoted. The rule is written at the top of the transcript and of `model/m0_sp1.py`:
+  measured is what a command printed about its own run; derived is what `model/m0_sp1.py` computes from
+  that.
+- **Arithmetic moved into the script.** `model/m0_sp1.py` now prints: the effect of the derived
+  hint-hashing rate on the GPT-2 design 2 estimate (+13 % at 10 instructions per other value, +6 % at 40);
+  the PGU per cycle of the loops of the run (0.87 to 1.07, which the text had rounded to "0.9 to 1.1");
+  2 x 24.00 = 48.00 cycles for a pair of products reduced at every step; the loop's own `addi` and `bne`;
+  the share of first-touch memory rows in the PGU of each field loop (34 to 72 %, which the text had
+  called "about half"); and the wall time and peak memory of every recorded run, with the range over
+  repeated runs. One figure was wrong and is corrected: `plan/ARCHITECTURE.md` said the rate from M0 would
+  add "about 15 %" to the design 2 figures. That percentage belonged to the earlier guess of 2.9 x 10^9
+  cycles; for 2.67 x 10^9 it is 6 to 13 %.
+- **Sizes, times and the machine now have commands.** The exit test prints the processor, the number of
+  cores and the memory; both test scripts print their own wall time; the transcript records the installed
+  sizes in bytes and the download sizes, the first run in a fresh clone (89 s and 104 s in two clones, of
+  which Cargo reports 49.91 s and 1m 02s for compiling the spike with the SP1 SDK, crates already
+  downloaded), the build output (1.6 GB as `du` prints it), a run once built (37 s) and a `--quick` run
+  (2 s), and the largest process of each (7.49 GB, 8.33 GB and 0.82 GB resident). The first text said the
+  first build takes "a few minutes" and that `--quick` needs "under 1 GB"; neither had a recorded run
+  behind it.
+- Changed: `model/m0_sp1.py`, `scripts/m0-exit-test.sh`, `scripts/test-all.sh`, new
+  `scripts/m0-extra-runs.sh`, `research/runs/M0-exit-test.md`, the M0 entry above (the machine, findings 4
+  to 6 and 10 to 12, the limits), `README.md`, `docs/02-designs.md`, `docs/04-zkvm-choice.md`,
+  `docs/05-open-questions.md`, `docs/README.md`, `plan/ARCHITECTURE.md`, `plan/DECISIONS.md`,
+  `plan/PUBLIC-RELEASE-CHECKLIST.md`, `plan/ROADMAP.md`, `research/evidence/sp1-findings.md` (H2, H3),
+  `specs/SPEC-0002-checked-matmul.md` (a grade added beside one figure; still Draft),
+  `spike/m0/README.md`. `model/designs.py` and `model/model.py` are unchanged, and so is every estimate
+  they print.
+
+## 21 Nov 2026: the licence section of the M0 transcript made repeatable
+
+A second check of the M0 branch, made from clean checkouts by following only the written commands, could
+not run four commands in section 1 of `research/runs/M0-exit-test.md`. They read the release archive of
+SP1's GPU server and the text of three licence pages under the ignored `attachments/raw/m0-licence/`,
+and the transcript said in prose where those files came from but had no command that made them. No
+figure and no finding changed.
+
+- **Section 1 recorded again**, in a fresh clone at commit `f5943a8`, as one block that starts from an
+  empty `attachments/`. New in it: the line of SP1's source that builds the download address
+  (`crates/cuda/src/server.rs:106 @d83ed91`), the `curl` line that fetches the archive from that
+  address, the `curl` lines for the three pages, and the call of `research/evidence/scripts/htmltext.py`
+  that turns each page into text.
+- **Same values as the first recording** for every command the two share: the archive is
+  141,003,249 bytes with SHA-256 `20ee4b96...1bdb` and lists one file, `sp1-gpu-server`, of
+  263,979,648 bytes; the word "benchmark" occurs in none of the three texts (all measured, by the
+  commands of that section). The pages fetched for the new recording were byte for byte the copies kept
+  from the first session.
+- **One command changed.** The `grep -c` line now ends in `| sort`. The first recording showed its three
+  lines in an order that the system's `grep` does not produce; on the development machine the
+  interactive shell runs ugrep under the name `grep`, and ugrep prints the three lines in an order that
+  changes from run to run. With `| sort` both print the same.
+- Changed: `research/runs/M0-exit-test.md` (the note on what was recorded when, and section 1),
+  `research/evidence/sp1-findings.md` (H1: the address of the archive and a pointer to the commands).
+
+## 21 Nov 2026: a limit in NVIDIA's driver licence that the M0 reading missed
+
+A third check of the M0 branch found that the reading of NVIDIA's driver licence left out a section that
+bears on the plan. The exit test of M0 is not affected: SP1's own licence is as summarised, and no GPU
+was used. What is affected is the choice of GPU to rent at milestone M5, which is now an open item.
+
+- **What was missed.** The M0 reading of NVIDIA's two licences looked for what they grant and for the
+  word "benchmark". Section 2.8 of the driver licence
+  (https://www.nvidia.com/en-us/drivers/nvidia-license/, text marked "v. February 25, 2025", fetched
+  21 Nov 2026) says: "You agree that GeForce or Titan SOFTWARE: (i) is licensed for use only on GeForce or
+  Titan hardware products you own, and (ii) is not licensed for datacenter deployment."
+- **Why it matters here.** The plan prices the first proofs on rented RTX 5090 cards
+  (`plan/ARCHITECTURE.md`, "Size and cost"), and the RTX 5090 is a GeForce product. A rented card is not
+  owned by the one who rents it, and a rental host may count as a data centre. So section 2.8 may not
+  license a GeForce driver for that set-up, although section 1.1 of the same licence allows "infrastructure
+  you own or lease" in general.
+- **What was done.** Both NVIDIA texts were read again for anything that limits where, or on what
+  hardware, the software may run: the driver licence in full (sections 1 to 20), and the agreement and
+  supplement of the CUDA licence in full; the third-party licences attached to the CUDA licence were only
+  searched. Apart from the condition that the hardware be NVIDIA's (section 2.1 of each licence),
+  nothing else of that kind was found. Section 2.7 of the driver licence forbids renting out the
+  software or offering "commercial hosting services" with it, which concerns whoever offers a host, not
+  this project. The CUDA licence has no clause on data centres, rented hardware or the product line of
+  the card. The clauses are quoted in `research/evidence/sp1-findings.md`, section H1, and printed by a
+  second block of commands in `research/runs/M0-exit-test.md`, section 1, recorded in a fresh clone at
+  commit `02827a6`.
+- **Not established.** Whether section 2.8 reaches the driver on a rented Linux host; who is bound there,
+  the provider who installs the driver or the tenant who uses it; what counts as "datacenter deployment".
+  The licence defines none of these. It may also depend on where the host's driver came from: the CUDA
+  licence, which has no clause like section 2.8, says it applies to "the NVIDIA Display Driver" delivered
+  with the toolkit as well. Nothing was asked of NVIDIA or of a lawyer, and this is a reading of the
+  text, not legal advice.
+- **The stop rule of M0 did not fire.** It reads "the GPU prover's licence does not allow this use", and
+  the alternatives it names are other zkVMs. The limit is in the terms of NVIDIA's driver, not in SP1's
+  licence. Whether the GPU provers of the other five zkVMs can run without that driver was not checked.
+  This judgement is the build session's; the question behind it is one of direction and goes to the
+  research session with the item below.
+- **What follows for M5.** Before any GPU is rented, the choice of card is checked against section 2.8
+  and the rental provider's terms are read. SP1's material names cards outside the GeForce line (the
+  A100 and the H100 on its hardware page; "Hopper" and "Blackwell data center" among the examples in
+  `sp1-gpu/README.md:13-14 @d83ed91`), and section 2.8 names only GeForce and Titan. For such a card
+  neither the rental price nor the published SP1 rate in the GPT-2 estimates applies as it stands. No
+  rental price was collected for one, and the measured SP1 rates on one are for the previous
+  generation (SP1 5.2.3 on an L40S; `docs/01-baseline.md`, section 3.4). No estimate was changed:
+  `model/designs.py` and every figure it prints are as before.
+- **A smaller correction.** `docs/06-sources.md` called the driver licence an undated page and the
+  transcript said the three pages carry no version number. The driver licence ends with the mark
+  "(v. February 25, 2025)", and the CUDA licence is headed "Last updated: January 26, 2026"; both are now
+  printed by the transcript.
+- Changed: `research/evidence/sp1-findings.md` (H1: summary, the two NVIDIA readings, "What section 2.8
+  means for the plan"; H6: a pointer), `research/runs/M0-exit-test.md` (the first paragraph, the note on
+  what was recorded when, and section 1: the second block and the paragraph after "Two lines"), finding
+  1 and the limits of the M0 entry above, `docs/04-zkvm-choice.md` ("Confirmed at milestone M0", "What
+  would change the choice", "What is not known"), `docs/05-open-questions.md` (Q18),
+  `docs/02-designs.md` (a note beside the rental price), `docs/06-sources.md`, `plan/ARCHITECTURE.md`
+  (the M0 paragraph, a note under the cost table, risk 5), `plan/DECISIONS.md` (D-007: what it does not
+  cover), `plan/BUILD-PLAN.md` (a stop rule for M5), `plan/ROADMAP.md` (a backlog item), `README.md`
+  ("What has been run").

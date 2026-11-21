@@ -18,7 +18,8 @@ what is still a guess. It contains no build planning; that lives in `../plan/`.
 8. None of the ideas is new. What was not found is a built and measured version on a general zkVM for a real
    language model (`03-prior-art.md`).
 9. Design 1's figures are derived from measured inputs. The figures for the three paths are rough estimates.
-10. Nothing has been run on a GPU.
+10. Nothing has been run on a GPU. One zkVM, SP1, has been run in its local executor, for a toolchain spike
+    on 21 Nov 2026 (`05-open-questions.md`, "What milestone M0 measured").
 
 ## The three paths
 
@@ -45,7 +46,7 @@ path B from one operation to a small set.
 | `../specs/SPEC-0002-checked-matmul.md` | how the check of path A works, step by step |
 | `FAQ.md` | the questions already asked, with short answers |
 | `03-prior-art.md` | who has done what |
-| `04-zkvm-choice.md` | how the six zkVMs differ and why SP1 is proposed |
+| `04-zkvm-choice.md` | how the six zkVMs differ, why SP1 was chosen, and what milestone M0 confirmed |
 | `05-open-questions.md` | what is assumed or unknown |
 | `01-baseline.md`, section 3 | the per-zkVM facts, when a detail is needed |
 | `06-sources.md`, `../research/evidence/` | where each figure comes from |
@@ -62,6 +63,12 @@ page with an analogy and an interactive demo for each design; open it in a brows
   measured by that project on one H100.
 - **Guessed:** 15 instructions per product in the check; 5 to 40 per other value; the cost of reading and
   hashing hints; that a large batch can share one weight pass; everything about path C's cost.
+- **First figures from a spike (21 Nov 2026, SP1's executor):** one int8 x field product in the field
+  2^61 - 1 takes 11 cycles, and the two products of a two-challenge check take 19 (measured, as the
+  difference between two runs); SHA-256 over input costs 3.41 cycles per byte but 12.7 units of SP1's
+  prover gas per byte (derived from a measured run); SP1's gas report leaves out 542 trace cells per
+  8-byte word of input (derived from SP1's column counts). These are spike figures on toy loops, not the
+  cost of the real check.
 
 ## Questions that would move the picture most
 

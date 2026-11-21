@@ -92,7 +92,8 @@ under design 2. The benchmark's GPT-2 rung has no system on it. → `02-designs.
 **Why SP1?**
 Least friction for design 2, not highest speed: 64-bit registers, enough address space for a whole model, no
 stated limit on one execution, a published cost model, and a CUDA prover. ZisK is the alternative; OpenVM is
-the better home for design 3. One item is unchecked: the licence of SP1's GPU prover. → `04-zkvm-choice.md`.
+the better home for design 3. Its licence ("MIT OR Apache-2.0", GPU prover included) was read and its
+executor was run on the development machine at milestone M0; its prover has not been run. → `04-zkvm-choice.md`.
 
 ## Judgement
 

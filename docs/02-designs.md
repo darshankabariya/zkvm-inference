@@ -1,8 +1,9 @@
 # 02. Four designs, and what each costs
 
 Written 20 Nov 2026. Design 1 is derived in `01-baseline.md`. **The figures for designs 2 to 4 are rough
-estimates.** They are printed by `python3 -I model/designs.py` and rest on assumptions nobody has measured
-(listed at the end). Treat them as the reason to run an experiment, not as its result.
+estimates.** They are printed by `python3 -I model/designs.py` and rest on assumptions that have not been
+measured on the real workload (listed at the end, with the first spike measurements of 21 Nov 2026 beside
+two of them). Treat them as the reason to run an experiment, not as its result.
 
 ## The designs
 
@@ -124,7 +125,9 @@ per cycle, 13 times faster than the best self-reported rate today. Nothing like 
 ## A small first target: GPT-2 124M
 
 Same request shape (512 + 512 tokens). Estimates; rental price US$0.60 per RTX 5090-hour (ethproofs index,
-week of 16 Nov 2026, asserted).
+week of 16 Nov 2026, asserted). The dollar figures assume that an RTX 5090 can be used as rented. That is
+open: NVIDIA's driver licence limits GeForce drivers to hardware the user owns, outside data centres
+(`05-open-questions.md`, Q18). No price was collected for another card.
 
 | Rate used | Design 1 | Design 2 |
 |---|---|---|
@@ -187,8 +190,8 @@ model. Any public statement should say that in those words.
 
 | Assumption | Value used | How to replace it with a measurement |
 |---|---|---|
-| Instructions per field multiply-accumulate in the check, at about 120-bit soundness | 15 | compile the check loop for RISC-V and count, as in `model/kernels/` |
+| Instructions per field multiply-accumulate in the check, at about 120-bit soundness | 15 | compile the check loop for RISC-V and count, as in `model/kernels/`. A first spike in SP1's executor measured 11 cycles for one int8 x field product in the field 2^61 - 1 and 19 for the two products the planned two-challenge check needs (`05-open-questions.md`, "What milestone M0 measured"); the value used here is unchanged until M3 |
 | Instructions per nonlinear value | 5, 10, 40 | compile real requantise, table-lookup and norm loops and count |
-| Cost of reading and hashing hints | 1.5 x 10^10 cycles for the Llama request, 10^9 for GPT-2; probably low by 2 to 3 times (`05-open-questions.md`, Q3) | run a guest in a zkVM executor and read its cycle counter |
+| Cost of reading and hashing hints | 1.5 x 10^10 cycles for the Llama request, 10^9 for GPT-2; probably low by 2 to 3 times (`05-open-questions.md`, Q3) | run a guest in a zkVM executor and read its cycle counter. The M0 spike gave 3.41 cycles per byte for SHA-256 in SP1 (derived from a measured run), which projects to 2.9 x 10^10 and 2.7 x 10^9 cycles, and found that in SP1's prover gas the same hashing costs 3.72 PGU per cycle, against 1.07 for a plain summing loop (derived; same section of `05`); the values used here are unchanged until M3 |
 | Published prover rates carry over to these loops | yes | prove a slice on a rented GPU |
 | A large batch can share one weight pass | yes | write out the soundness argument for a shared challenge |

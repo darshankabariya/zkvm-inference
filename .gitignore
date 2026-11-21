@@ -2,6 +2,9 @@
 attachments/*
 !attachments/README.md
 
+# Build tools downloaded for this checkout only (protoc; see README, "Set up")
+.tools/
+
 # Build output and caches
 target/
 __pycache__/

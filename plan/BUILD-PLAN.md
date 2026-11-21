@@ -1,7 +1,8 @@
 # Build plan: a first prover for GPT-2 124M (design 2)
 
-Written 21 Nov 2026. Architecture: `plan/ARCHITECTURE.md`. Time and cost figures are estimates. The times
-are guesses for one person working with an AI coding assistant; M1 is the least predictable.
+Written 21 Nov 2026; status updated the same day after milestone M0. Architecture: `plan/ARCHITECTURE.md`.
+Time and cost figures are estimates. The times are guesses for one person working with an AI coding
+assistant; M1 is the least predictable.
 
 ## Milestones
 
@@ -20,6 +21,15 @@ until its exit test passes. If a stop rule fires, stop and report.
 
 Total: about 9 to 15 working days and at most US$30 of GPU rental. M0 to M4 need no GPU and no money.
 
+## Status
+
+| # | State | Record |
+|---|---|---|
+| M0 | passed, 21 Nov 2026; the stop rule did not fire | `research/runs/M0-exit-test.md`; `research/log.md`, entry of 21 Nov 2026; decision D-007 |
+| M1 to M6 | not started | |
+
+`scripts/test-all.sh` runs every test in the repository; each milestone adds its tests to it.
+
 ## Stop rules
 
 - M1: top-token agreement with the float model below 80 % on the prompt set after two attempts. Report; do
@@ -30,6 +40,11 @@ Total: about 9 to 15 working days and at most US$30 of GPU rental. M0 to M4 need
   request). Report before going on.
 - Any step that would spend money, or run longer than two hours locally, needs a stated cost and a go-ahead.
 - M0: the GPU prover's licence does not allow this use. Report with the OpenVM and ZisK alternatives.
+- M5: no GPU is rented before the choice of card has been checked against section 2.8 of NVIDIA's driver
+  licence and the rental provider's terms have been read (`ARCHITECTURE.md`, risk 5). The money figures
+  above assume rented RTX 5090 cards. If the check rules that card out, report with the price of the
+  alternative before going on. Added on 21 Nov 2026, when an audit of the licence reading of M0 found
+  that section (`docs/05-open-questions.md`, Q18).
 
 ## Working rules for the build session
 
