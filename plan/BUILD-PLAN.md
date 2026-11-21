@@ -1,6 +1,6 @@
 # Build plan: a first prover for GPT-2 124M (design 2)
 
-Written 21 Nov 2026; status updated the same day after milestone M0 and on 22 Nov 2026 after milestones M1 and M2. Architecture: `plan/ARCHITECTURE.md`.
+Written 21 Nov 2026; status updated the same day after milestone M0 and on 22 Nov 2026 after milestones M1, M2 and M3. Architecture: `plan/ARCHITECTURE.md`.
 Time and cost figures are estimates. The times are guesses for one person working with an AI coding
 assistant; M1 is the least predictable.
 
@@ -28,7 +28,8 @@ Total: about 9 to 15 working days and at most US$30 of GPU rental. M0 to M4 need
 | M0 | passed, 21 Nov 2026; the stop rule did not fire | `research/runs/M0-exit-test.md`; `research/log.md`, entry of 21 Nov 2026; decision D-007 |
 | M1 | passed, 22 Nov 2026; the stop rule did not fire: the first attempt measured 79.91 %, the second 98.13 % | `research/runs/M1-exit-test.md`; `research/log.md`, entry of 22 Nov 2026; decision D-008; `specs/SPEC-0003-integer-gpt2.md` |
 | M2 | passed, 22 Nov 2026; no stop rule applies to it. The guest's logits on the request of 16 + 16 tokens have the SHA-256 of the native ones; 24,147,804,228 cycles; 7.010 cycles per multiply-add in the products with an int8 matrix, against the 4.875 to 7.000 of `docs/01-baseline.md` | `research/runs/M2-exit-test.md`; `research/log.md`, entry of 22 Nov 2026 on milestone M2; `docs/01-baseline.md`, section 5 |
-| M3 to M6 | not started | |
+| M3 | passed, 22 Nov 2026; the stop rule did not fire. The request of 16 + 16 tokens passes in mode checked with the logits of mode plain and of the native code: 3,260,186,740 cycles against 24,147,804,228 in mode plain. The request of 512 + 512 tokens was also run: 22,108,731,834 cycles, against a stop rule of 2.6 x 10^11. `model/designs.py` reads the measured cycles per multiply-accumulate of the check (18.02 to 19.86, with both challenges), per hinted value (15.13) and per other value (19.08) in place of its guesses. No security claim is made for the check | `research/runs/M3-exit-test.md`; `research/log.md`, entry of 22 Nov 2026 on milestone M3; `specs/SPEC-0002-checked-matmul.md` (Draft); `plan/DECISIONS.md`, the figures beside P-8 |
+| M4 to M6 | not started | |
 
 `scripts/test-all.sh` runs every test in the repository; each milestone adds its tests to it.
 
@@ -39,7 +40,7 @@ Total: about 9 to 15 working days and at most US$30 of GPU rental. M0 to M4 need
   92 % for the two systems it lists, and 96 % to 98 % for plain 8-bit copies of their models (measured by the
   benchmark, on other models).
 - M3: checked mode measured at more than 10 times the estimate (above 2.6 x 10^11 cycles for the full
-  request). Report before going on.
+  request). Report before going on. Did not fire: 22,108,731,834 cycles (measured, 22 Nov 2026).
 - Any step that would spend money, or run longer than two hours locally, needs a stated cost and a go-ahead.
 - M0: the GPU prover's licence does not allow this use. Report with the OpenVM and ZisK alternatives.
 - M5: no GPU is rented before the choice of card has been checked against section 2.8 of NVIDIA's driver

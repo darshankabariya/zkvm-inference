@@ -767,3 +767,182 @@ are those of milestones M0 and M1. Nothing cost money. The longest single run wa
 ### Next
 
 Milestone M3, the checked guest, after a go-ahead (`plan/BUILD-PLAN.md`).
+
+## 22 Nov 2026: milestone M3, the checked guest
+
+**The exit test passed.** The request of 16 + 16 tokens of milestone M2 passes in mode checked: the guest
+computes no matrix product, takes 3,829,264 results from hints, checks them, and commits the digest of
+the logits that mode plain and the native code give. Its cycle count is recorded: 3,260,186,740 cycles
+and 4,557,022,593 PGU (measured), against 24,147,804,228 and 23,056,097,599 in mode plain. The measured
+cycles per multiply-accumulate of the check and per other value replace the guesses in
+`model/designs.py`. Transcript with every command: `research/runs/M3-exit-test.md`. The stop rule of M3
+(checked mode above 2.6 x 10^11 cycles for the full request) did not fire: the full request was run and
+took 22,108,731,834 cycles (measured). Everything ran in SP1's local executor on one laptop: nothing was
+proved, no GPU was used, and these are measurements of this project's guest program, not a benchmark of
+SP1.
+
+**No security claim is made.** `specs/SPEC-0002-checked-matmul.md` stays a draft; its section 9 is a
+sketch. The tests show that honest hints pass and that the changed hints they try are rejected.
+
+### Method
+
+- Read first, at the installed release (SP1 6.10.0, commit `d83ed91`), in the clone kept under the
+  ignored `attachments/raw/` and never built: where an input buffer lands in the guest's memory and how it
+  is aligned, the limits of the input region and of the guest's memory, what happens when a guest reads
+  past its input, how `SP1Stdin` takes a buffer, and the memory limit of the portable executor. What was
+  read is in `research/evidence/sp1-findings.md`, section H9.
+- Tests before the guest. A second implementation of the check in plain Python integers and hashlib
+  (`convert/intgpt2/checkref.py`) wrote the vectors `tests/vectors/check.txt` and, with the NumPy forward
+  pass, the digests of the hints of every request of the synthetic models
+  (`tests/fixtures/*.hints.txt`); it also runs mode checked as a whole on those models. Then
+  `crates/check` against the vectors, then natively on the synthetic models, then the guest, then the
+  real model.
+- The estimate for the full request was made before it was run, by hand, from the rates of the first run
+  of 16 + 16 tokens: about 2.2 x 10^10 cycles and four minutes in the executor (an estimate; no command
+  recorded it). `python3 -I model/m3_checked.py --project`, written afterwards, prints the same method:
+  2.286 x 10^10 cycles without the test digest (projected). The run then went up in steps, 64 + 64,
+  256 + 256, 384 + 384 during development (not recorded) and 512 + 512, with the memory of the executor
+  read after each.
+- Recorded as at M2: the code was committed first (`2500e3c`), the exit test and the further runs were
+  recorded in a fresh clone of that commit, the transcript and the documents were committed, and the
+  whole suite was recorded in a second fresh clone. No program or script changed after the first commit.
+
+### What was built
+
+- `crates/check` (new; `no_std`, no unsafe code): arithmetic in the field 2^61 - 1 with lazy reduction in
+  128-bit integers; the seed, a SHA-256 of a tag, the model commitment, the semantics identifier, the
+  prompt, the reply and the digest of all hints; the challenge vectors, two per check, every entry drawn
+  on its own from a hash of the seed and a label of the check; the check of a product with a weight
+  matrix and the two attention checks with their running sums; `Checked`, the implementation of the
+  trait `Products` that copies each result from the hints and checks it; the calls of the forward pass
+  for a request; and `Recording`, which writes the hints. `crates/model/src/forward.rs` did not change
+  and does not know about modes.
+- State across the three calls of the forward pass: the pass over a weight matrix is made at the first
+  product with that matrix and kept, and the running sum of a scores check and the per-position sums of
+  a mix check go on from call to call (the tests count the regions: one pass per matrix).
+- The guest in mode checked, in the order of `plan/ARCHITECTURE.md`: claim, weights and their hash, all
+  hints and their hash, then the seed, then the forward pass with every product checked, the arg-max
+  rule, the public values. It requires the exact number of hints and that all are used.
+- `intgpt2 witness` and `intgpt2 check` (`crates/host`): the native run that writes the hints, in the
+  same three calls as the guest, and the native run of the check. `intgpt2-sp1 execute --mode checked`.
+- `specs/SPEC-0002-checked-matmul.md` rewritten as a description of what was built: the field, the two
+  challenges, each check with the widths of its operands, the seed and the labels, the bounds, the
+  order, encoding and number of the hints. Still Draft.
+- `model/m3_checked.py` (figures of the runs), `model/m3_bounds.py` (the bound of every sum of the
+  check), `model/guest_loops.py` (the inner loops of the built guest, from its disassembly).
+- Nothing was installed for this milestone. `llvm-objdump`, which `model/guest_loops.py` calls, is part
+  of the `succinct` Rust toolchain installed at M0.
+
+### What was measured
+
+All from `research/runs/M3-exit-test.md`; derived figures from `python3 -I model/m3_checked.py`. One
+multiply-accumulate is one term of a sum of a check with both challenges: an integer times two field
+elements.
+
+| | 16 + 16 tokens | 512 + 512 tokens | Grade |
+|---|---|---|---|
+| cycles, mode checked | 3,260,186,740 | 22,108,731,834 | measured |
+| prover gas reported | 4,557,022,593 PGU | 31,330,818,141 PGU | measured |
+| mode plain | 24,147,804,228 cycles (M2); 24,116,716,849 with the guest of M3 | 8.60 x 10^11 cycles, not run | measured; projected from the M2 run |
+| plain over checked, cycles | 7.41 | 38.9 | derived; the second from a projection |
+| hinted values | 3,829,264 | 195,674,624 | measured, and derived from the dimensions |
+| per multiply-accumulate: pass over a weight matrix | 19.025 | 19.025 | derived |
+| per multiply-accumulate: per-token sums | 18.020 | 18.017 | derived |
+| per multiply-accumulate: attention checks | 26.551 | 19.863 | derived |
+| per hinted value, hashed and copied | 15.14 | 15.13 | derived |
+| per other value | 19.52 | 19.08 | derived |
+| hashing hints and weights, share of cycles | 14.98 % | 14.03 % | cycles measured, share derived |
+| the same, share of the reported gas | 39.91 % | 36.87 % | projected from the M0 gas rate |
+| wall time of the execute call | 36.8 s | 221.0 s | measured, one run |
+| peak memory footprint | 5.65 GB | 11.93 GB | measured, one run; GB derived |
+
+1. **Design 2 works as designed on this model.** With every product hinted and checked the guest gives
+   the logits of the plain guest and of the native code, bit for bit, on both requests.
+2. **The estimate held, by parts that moved both ways.** `model/designs.py` had 1.28 x 10^10 to
+   2.60 x 10^10 cycles for the full request. The run without the digest of the logits that only the
+   tests need is 21,236,730,778 (derived). The multiply-accumulate costs 18 to 20 cycles where 15 was
+   guessed; the hints 2.96 x 10^9 cycles where 10^9 was guessed; hashing the weights and deriving the
+   challenges had no term; the other values cost 19.08 each, inside the guessed 5 to 40.
+3. **The M0 spike was right about the loop.** 19 cycles for an int8 with two field elements; the real
+   pass over the weights takes 19.025. The loops are as the compiler left them: 19 and 18 instructions
+   (`model/guest_loops.py`).
+4. **What is not a product is the largest part:** 38.08 % of the cycles of the full request. The
+   per-token sums are 14.43 %, the pass over the weights 10.63 %, the two attention checks 9.15 % and
+   7.82 %, hashing the hints 12.06 %.
+5. **In prover gas, binding by SHA-256 is over a third of the run** (projected), against a seventh in
+   cycles. P-8 is not decided; the figures are beside it in `plan/DECISIONS.md`.
+6. **The executor's memory grows with the hints:** 5.65, 6.14, 11.07 and 11.93 GB of peak memory
+   footprint for 15, 65, 316 and 783 MB of hints (measured, one run each), on a machine with 24 GB.
+7. **Half of the attention weights of the full request are zero:** 38,404,921 of 75,571,200 (measured,
+   native run). It does not matter to the check, which sums over all of them.
+
+### What changed in the documents and scripts
+
+- `model/designs.py` no longer holds guesses for the cost of the check, of the hints and of the other
+  values of GPT-2. It reads the measured rates from the recorded run through `model/m3_checked.py`. Its
+  formula for design 2 gained two terms, because the guest that was built does both: hashing the weights
+  file and deriving the challenges. For GPT-2 it prints the measured run. For Llama 3.1 8B the rates of
+  the check and of the hints are used as a projection (the field arithmetic and the hash are the same
+  code), and the cost per other value stays the assumption of 5 to 40, with the GPT-2 figure shown
+  beside it: Llama's other operations differ and it has no integer scheme. The guesses it replaced
+  (15, 10^9, 1.5 x 10^10) are kept under the names `GUESS_...` for one purpose: `model/m0_sp1.py` and
+  `model/m2_guest.py` report what was estimated at their milestones, and print the same figures as
+  before. Some of their lines changed their wording; notes at the end of the M0 and M2 transcripts say
+  which.
+- Every old value that `model/designs.py` printed was searched for in the tracked files. The design 2
+  figures for Llama 3.1 8B moved from the "1.5 x 10^5 to 2.7 x 10^5" that the documents had at the
+  fastest published rate to 2.05 x 10^5 to 3.33 x 10^5, and the summary "about 10^5" to "2 x 10^5 to
+  3 x 10^5": `README.md`,
+  `docs/README.md`, `docs/02-designs.md`, `docs/FAQ.md`, `docs/explainer.html`. The GPT-2 figures moved
+  from an estimate of 27 to 55 GPU-minutes at SP1's published rate to 47 minutes from the measured
+  cycles: `docs/02-designs.md`, `plan/ARCHITECTURE.md`, `docs/FAQ.md`. Design 3 and design 4 figures did
+  not change; a line with the GPT-2 cost per value was added to design 3.
+- Updated for what M3 found: `docs/04-zkvm-choice.md` ("Seen at milestone M3"),
+  `docs/05-open-questions.md` (Q1, Q2, Q3 and "What milestone M3 measured"), `plan/DECISIONS.md` (the cost
+  of the working choice beside P-8, a note under D-008), `plan/ARCHITECTURE.md`, `plan/BUILD-PLAN.md`,
+  `plan/ROADMAP.md`, the two session prompts, `plan/PUBLIC-RELEASE-CHECKLIST.md`, `crates/README.md`,
+  `tests/README.md`, `convert/README.md`, `CLAUDE.md` (a section on `crates/check` and mode checked),
+  `research/evidence/sp1-findings.md` (section H9).
+- Carried over from the verification of M2 and corrected here: the 7 instructions per multiply-add and
+  the cost per value are graded derived where a sentence called them measured (`plan/ROADMAP.md`,
+  `plan/ARCHITECTURE.md`); the inner loop now has a command that prints it; the executor's memory in
+  the M2 runs is described as single runs that vary, not as "stayed at 5.30 GB" or "does not grow"
+  (`docs/04-zkvm-choice.md`, `plan/ARCHITECTURE.md`); the 9,854,525,072 bytes of the M0 case inside the
+  M2 suite are beside the other figures for that case (`docs/04-zkvm-choice.md`); the rows of the cost
+  table that assume rented RTX 5090 cards are named correctly (`plan/ARCHITECTURE.md`); `docs/README.md`
+  describes `docs/04` by all it holds; the scripts print the rental price as used, 0.602074; the link to
+  GPT-2's licence is to the pinned commit (`docs/06-sources.md`); the comment in `crates/model/Cargo.toml`
+  is current; `README.md` says that a shell that does not read the profile needs `scripts/env.sh`.
+
+### Not done, and limits
+
+- Nothing was proved. Cycle counts and prover gas are what SP1's executor reports.
+- No security argument, and no tamper test on GPT-2 124M: the wrong hints tried are on small synthetic
+  models. The full set is milestone M4.
+- One model, one machine. Wall times and memory are single runs.
+- Design 1 was not run on the full request: the factor of 38.9 compares a projection with a measurement.
+- Nothing was tuned: the loops are as compiled, the running sum of the scores check is reduced at every
+  step (50 instructions per entry), the code outside the products is that of M1, the hash is SHA-256.
+- SP1's cycle tracker gives cycles, not gas: the gas of the hashes is projected from the M0 rate, and
+  how the rest of the gas divides was not measured.
+- The guest build is not pinned: the program holds the path of its checkout, and its hash differs from
+  folder to folder. During development the reported gas of the longer requests differed by one unit
+  between two checkouts, with the same cycles (an observation; those runs are not recorded).
+- A failed check is a panic, exit code 1. SP1 uses exit code 3 for a prover's bad input. Not looked into.
+- The public values still hold the digest of the logits that only the tests need: 3.94 % of the cycles of
+  the full request.
+
+### Questions of direction, for the research session
+
+- P-8: how weights and hints are bound, now that the working choice is measured at over a third of the
+  reported gas.
+- Whether to tune what is not a product, the largest part of design 2 on this model, before M5.
+- Whether the comparison with design 1 should use the loop as compiled or a tuned one (open since M2).
+- Whether a failed check should halt with SP1's exit code for a prover's bad input, and what the exit
+  code is to mean for a proof.
+- Q8 and Q9: the security argument for the check, which the measurements do not touch.
+
+### Next
+
+Milestone M4, the tamper tests, after a go-ahead (`plan/BUILD-PLAN.md`).
+

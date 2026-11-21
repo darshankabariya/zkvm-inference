@@ -13,8 +13,10 @@ and file-and-line references are in `research/evidence/`. Figures measured in th
   (a public mirror of the model's config; 8,030,261,248 parameters).
 - GPT-2 124M shape: 12 layers, width 768, MLP 3072, 12 heads, vocabulary 50,257 (the standard published
   configuration; confirmed on 21 Nov 2026 from the `config.json` listed under "Milestone M1" below).
-  Licence: "Modified MIT License", https://github.com/openai/gpt-2/blob/master/LICENSE
-  (read 21 Nov 2026); it asks that content created with GPT-2 be labelled as such.
+  Licence: "Modified MIT License",
+  https://github.com/openai/gpt-2/blob/9b63575ef42771a015060c964af2c3da4cf7c8ab/LICENSE
+  (read 21 Nov 2026; that commit was the head of the repository then and on 22 Nov 2026, when the file
+  was fetched again); it asks that content created with GPT-2 be labelled as such.
 
 ## Design documents quoted
 

@@ -10,7 +10,7 @@ re-ordered whenever a result changes what matters.
 | 0. Collect | everything known is in the repository: baseline, designs, prior art, sources, draft specs | done, 20 Nov 2026 |
 | 1. Choose | one direction, the first model, the first zkVM | done, 21 Nov 2026: design 2 on GPT-2 124M (`DECISIONS.md`, D-006), on SP1, confirmed at milestone M0 (D-007) |
 | 2. Go public | the repository is safe and clear for strangers | open; every box in `PUBLIC-RELEASE-CHECKLIST.md`; target about 27 Nov 2026, owner's call |
-| 3. Build | the first prover, milestones M0 to M6 | M0 passed on 21 Nov 2026, M1 and M2 on 22 Nov 2026; M3 is next; `BUILD-PLAN.md` |
+| 3. Build | the first prover, milestones M0 to M6 | M0 passed on 21 Nov 2026, M1, M2 and M3 on 22 Nov 2026; M4 is next; `BUILD-PLAN.md` |
 | 4. Scale or stop | decide from measured cost: a larger model, a precompile (design 3), or stop | after M6 |
 
 Phases 2 and 3 are independent. M0 to M4 cost no money. M5 and M6 need a stated GPU budget and a go-ahead.
@@ -22,8 +22,11 @@ Phases 2 and 3 are independent. M0 to M4 cost no money. M5 and M6 need a stated 
 - [x] M0: toolchain spike and the licence of the first zkVM's GPU prover (`BUILD-PLAN.md`). Passed on
       21 Nov 2026 (`../research/runs/M0-exit-test.md`).
 - [ ] Decide how hints and weights are bound, now that hashing with SHA-256 in SP1 is known to cost 3.72
-      units of prover gas per cycle, against 1.07 for a plain summing loop (derived at M0; P-8, Q3). A
-      question of direction: for the research session.
+      units of prover gas per cycle, against 1.07 for a plain summing loop (derived at M0; P-8, Q3). The
+      checked guest of M3 uses SHA-256 as a working choice: 14.03 % of the cycles of a full request and
+      36.87 % of the prover gas the run reported, the gas of the hashes taken from the M0 rate (measured,
+      derived and projected; the figures are beside P-8 in `DECISIONS.md`). A question of direction: for
+      the research session.
 - [ ] Decide the repository name and licence (P-1, P-2).
 - [ ] Write out the soundness argument for the in-guest challenge (Q8, Q9) and have it read by someone else.
 
@@ -36,11 +39,19 @@ Phases 2 and 3 are independent. M0 to M4 cost no money. M5 and M6 need a stated 
       direction, for the research session.
 - [x] M2: the plain guest (`BUILD-PLAN.md`). Passed on 22 Nov 2026
       (`../research/runs/M2-exit-test.md`).
-- [ ] M3 and M4: checked guest, tamper tests.
-- [ ] Replace the guessed instruction counts in `model/designs.py` with measured ones; regrade the design 2
-      figures in `docs/02-designs.md` from "rough estimate" to "derived". M2 gave a first figure for the
-      values outside the products, from the plain guest; the replacement waits for M3.
-- [ ] Decide whether design 1 stays the loop as compiled, now measured at 7 instructions per multiply-add,
+- [x] M3: the checked guest (`BUILD-PLAN.md`). Passed on 22 Nov 2026
+      (`../research/runs/M3-exit-test.md`).
+- [ ] M4: tamper tests on GPT-2 124M.
+- [x] Replace the guessed instruction counts in `model/designs.py` with measured ones; regrade the design 2
+      figures in `docs/02-designs.md`. Done at M3 for GPT-2 124M: the cycles per multiply-accumulate of
+      the check, per hinted value and per other value are derived from the measured cycles of the checked
+      guest, and the cycles of design 2 on a full request are measured. For Llama 3.1 8B the figures are
+      projected, with the cost per other value still assumed (`../docs/02-designs.md`).
+- [ ] Decide whether the code outside the matrix products is worth tuning: it is now the largest part
+      of design 2 on GPT-2, 38.08 % of the cycles of a full request (derived, M3). A question of
+      direction: for the research session.
+- [ ] Decide whether design 1 stays the loop as compiled, 7 instructions per multiply-add read in the
+      guest's disassembly and 7.010 cycles derived from the measured run,
       or gets the hand-unrolled loop that its estimate assumes (`../docs/01-baseline.md`, section 5). It
       only matters for the comparison of design 2 with design 1. A question of direction: for the
       research session.

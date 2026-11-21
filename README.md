@@ -3,15 +3,19 @@
 Research project. The question: **can a general-purpose zkVM prove language-model inference at a useful cost,
 so that a new model or a new architecture needs no new prover?**
 
-Status, 22 Nov 2026: research notes, a cost model, draft specifications, a build plan, and the first three
-milestones of the build. There is no prover yet: no check of a matmul, no proof and no verifier, and
-nothing here has been run on a GPU. The first build is decided: design 2 below, on GPT-2 124M, in SP1.
+Status, 22 Nov 2026: research notes, a cost model, draft specifications, a build plan, and the first four
+milestones of the build. There is no prover yet: no proof and no verifier, nothing here has been run on
+a GPU, and no security claim is made for anything in it. The first build is decided: design 2 below, on
+GPT-2 124M, in SP1.
 Milestone M0, a toolchain spike, has passed: SP1 6.10.0 is installed and its executor runs the spike
 programs in `spike/m0/` on a laptop. Milestone M1 has passed: an integer version of GPT-2 124M exists, with
 two implementations that agree bit for bit and a measured fidelity. Milestone M2 has passed: a guest
 program computes that integer forward pass as ordinary code inside SP1's executor (design 1) and gives
-the native integers bit for bit on a short request; its cycles are counted, nothing is proved (see "What
-has been run"). Every number carries a grade (see "How numbers are graded").
+the native integers bit for bit on a short request. Milestone M3 has passed: the same guest in a second
+mode computes no matrix product, takes each one as a hint and checks it by a random projection
+(design 2), and gives the same integers, on the short request and on a full one of 512 + 512 tokens. In
+both modes the cycles are counted and nothing is proved (see "What has been run"). Every number carries
+a grade (see "How numbers are graded").
 
 ## Why
 
@@ -31,7 +35,7 @@ For Llama 3.1 8B. Details and derivations: [`docs/01-baseline.md`](docs/01-basel
 | Design | Change to the zkVM prover | Multiple of serving cost | Grade |
 |---|---|---|---|
 | 1. Forward pass as ordinary RISC-V code | none | 2 x 10^7 to 10^9 | derived from published prover rates |
-| 2. Guest checks each matmul with a random projection instead of computing it | none | about 10^5 | rough estimate, two unmeasured assumptions |
+| 2. Guest checks each matmul with a random projection instead of computing it | none | 2 x 10^5 to 3 x 10^5 | projected: the check and the hints at rates measured on GPT-2 124M (milestone M3), the other values at an assumed 5 to 40 instructions each |
 | 3. Design 2 plus one inner-product precompile | one, added once | 2 x 10^4 to 1.5 x 10^5 | rough estimate |
 | 4. A fixed set of tensor precompiles | a handful, added once | 10^3 to 10^4 class | least certain |
 
@@ -46,9 +50,12 @@ For Llama 3.1 8B. Details and derivations: [`docs/01-baseline.md`](docs/01-basel
   measured implementation of designs 2 or 3 on a general-purpose GPU zkVM for a real language model.
 
 The zkVM figures are estimates for a workload these systems were not built for. They are not a benchmark of
-any zkVM, and none of them was run to produce the table above. The table is for Llama 3.1 8B. Design 1
-has since been run on a much smaller model, in an executor and without proving (milestone M2 below); that
-run checks one input of the first row, the instructions per multiply-add, and leaves the row as it is.
+any zkVM, and none of them was run to produce the table above. The table is for Llama 3.1 8B. Designs 1
+and 2 have since been run on a much smaller model, GPT-2 124M, in an executor and without proving
+(milestones M2 and M3 below). The run of design 1 checks one input of the first row, the instructions per
+multiply-add, and leaves the row as it is. The run of design 2 replaced the guessed cost of the check and
+of the hints in the second row, which was "about 10^5" before; the cost of the other values of Llama is
+still assumed.
 
 ## What has been run
 
@@ -107,7 +114,34 @@ Commands and output: [`research/runs/M2-exit-test.md`](research/runs/M2-exit-tes
 | How long did the run take, and how much memory? | 245.1 s in the executor, with a peak memory footprint of 5.30 GB; that is 9.85 x 10^7 cycles per second | time and memory measured, one run; the rate derived |
 
 These are measurements of this project's guest program, not a benchmark of SP1. Design 1 is the baseline
-that design 2 is to be measured against; the check that makes the guest design 2 is milestone M3.
+that design 2 is measured against.
+
+Milestone M3, 22 Nov 2026: the checked guest. The same SP1 program in mode checked computes no matrix
+product. The host computes every product natively and hands the results to the guest as hints; the guest
+hashes all hints, derives its challenges from that digest and the claim, and checks every hinted product
+by a random projection in the field 2^61 - 1 with two challenge vectors (Freivalds' check); everything
+else it computes itself, as in mode plain. SP1 6.10.0, local executor only, on the same laptop; nothing
+was proved. Commands and output: [`research/runs/M3-exit-test.md`](research/runs/M3-exit-test.md). Derived
+figures: `python3 -I model/m3_checked.py`. What was built is written down in
+[`specs/SPEC-0002-checked-matmul.md`](specs/SPEC-0002-checked-matmul.md), a draft: **no security claim is
+made for the check**. The runs show that honest hints pass and that the changed hints of the tests are
+rejected, nothing more.
+
+| Question | Result | Grade |
+|---|---|---|
+| Does the request of M2 pass in mode checked? | Yes. On 16 + 16 tokens the guest takes 3,829,264 hinted results, checks them, and commits the SHA-256 of the logits that the native code and the plain guest give. On small synthetic models one wrong hinted value in any kind of product makes it stop | measured |
+| How many cycles for 16 + 16 tokens? | 3,260,186,740, and 4,557,022,593 PGU, against 24,147,804,228 cycles and 23,056,097,599 PGU in mode plain: 7.41 times fewer cycles, 5.06 times less gas | measured; ratios derived |
+| Does the full request run? | Yes: 512 + 512 tokens, 195,674,624 hinted values, 22,108,731,834 cycles and 31,330,818,141 PGU, in 221.0 s in the executor with a peak memory footprint of 11.93 GB. Design 1 projects to 8.60 x 10^11 cycles for it, 38.9 times more | measured; the comparison derived from a projection |
+| What does one multiply-accumulate of the check cost? | 19.02 cycles in the pass over a weight matrix, 18.02 in the per-token sums, 19.86 in the attention checks, each for an integer times the two field elements of a pair of challenges. The guess was 15 | derived from measured cycles and from counts that follow from the dimensions |
+| What do the values outside the products cost? | 19.08 cycles per nonlinear value on the full request, 19.52 on the short one. The guess was 5 to 40 | derived |
+| Where do the cycles of the full request go? | 38.08 % in everything that is not a product; 14.43 % in the per-token sums of the checks, 10.63 % in the pass over the weight matrices, 9.15 % and 7.82 % in the two attention checks; 12.06 % hashing the hints, 2.05 % hashing and loading the weights; 3.94 % in a digest of the logits that only the tests need | cycles measured with SP1's cycle tracker, shares derived |
+| What does binding weights and hints by SHA-256 cost? | 14.03 % of the cycles of the full request, and 36.87 % of its reported prover gas if the gas of SHA-256 is taken from the M0 run. How they are bound is not decided ([`plan/DECISIONS.md`](plan/DECISIONS.md), P-8) | cycles measured, share derived; the gas projected |
+| Was the estimate right? | For GPT-2 it was 1.28 x 10^10 to 2.60 x 10^10 cycles; the run without the test digest is 2.12 x 10^10. The stop rule of the build plan, 2.6 x 10^11, did not fire | estimate against measurement |
+
+These are measurements of this project's guest program, not a benchmark of SP1. The like-with-like
+comparison of the two designs is on one program and one request: the guest of M3 in mode plain took
+24,116,716,849 cycles for the 16 + 16 request (measured). On the full request design 1 was not run, so
+the factor of 38.9 compares a projection with a measurement.
 
 ## Repository map
 
@@ -124,26 +158,33 @@ plan/            roadmap, decisions, architecture and build plan of the first pr
 model/           the cost model: model.py (baseline), designs.py (design estimates), kernels/ (RISC-V loops),
                  m0_sp1.py (figures derived from the M0 run), m1_products.py (matrix products, weights
                  file and largest values of the integer GPT-2), m1_runs.py (figures derived from the M1
-                 run), m2_guest.py (figures derived from the M2 run of the plain guest)
+                 run), m2_guest.py (figures derived from the M2 run of the plain guest), m3_checked.py
+                 (figures derived from the M3 runs of the checked guest; designs.py reads its rates
+                 from there), m3_bounds.py (bounds of the sums inside the check), guest_loops.py (the
+                 inner loops of the built guest)
 convert/         milestone M1, Python: converter from the published GPT-2 weights to the integer weights
-                 file, NumPy reference of the integer forward pass, float reference, fidelity report
+                 file, NumPy reference of the integer forward pass, float reference, fidelity report;
+                 since M3 also the check of the matrix products a second time in Python, as a test oracle
 crates/          Rust (see crates/README.md). Milestone M1: model (the integer forward pass, no_std) and
                  host (native command). Milestone M2: claim (what a run is about, as bytes), guest (the
-                 SP1 program, mode plain) and sp1 (runs the guest in SP1's executor). Cargo.toml and
-                 Cargo.lock at the top level are the workspace of model, claim and host; guest and sp1
-                 are workspaces of their own
-tests/           data for the tests of the integer GPT-2: the prompt set, test vectors, small synthetic
-                 models, recorded digests, the request of the M2 exit test (see tests/README.md)
+                 SP1 program, mode plain) and sp1 (runs the guest in SP1's executor). Milestone M3: check
+                 (the check of the matrix products: field, challenges, hints) and mode checked of the
+                 guest. Cargo.toml and Cargo.lock at the top level are the workspace of model, claim,
+                 check and host; guest and sp1 are workspaces of their own
+tests/           data for the tests of the integer GPT-2 and of the check: the prompt set, test vectors,
+                 small synthetic models, recorded digests, the requests of the M2 and M3 runs (see
+                 tests/README.md)
 spike/m0/        milestone M0: throwaway SP1 guest and host programs for the toolchain spike
-scripts/         test-all.sh runs every test; m0-exit-test.sh, m1-exit-test.sh and m2-exit-test.sh are
-                 the exit tests of the milestones; m1-setup.sh makes the Python environment, downloads
-                 GPT-2 and converts it; m0-extra-runs.sh and m2-extra-runs.sh make further runs beside
-                 an exit test; install-protoc.sh
+scripts/         test-all.sh runs every test; m0-exit-test.sh, m1-exit-test.sh, m2-exit-test.sh and
+                 m3-exit-test.sh are the exit tests of the milestones; m1-setup.sh makes the Python
+                 environment, downloads GPT-2 and converts it; m0-extra-runs.sh, m2-extra-runs.sh and
+                 m3-extra-runs.sh make further runs beside an exit test; install-protoc.sh
 research/        log of what was done, evidence files with quotes from primary sources, and runs/,
                  the transcripts of milestone exit tests
 attachments/     local copies of fetched pages and the downloaded GPT-2 files; not tracked (see
                  attachments/README.md)
-out/             what the converter and the exit test write, the integer weights file included; not tracked
+out/             what the converter and the exit tests write, the integer weights file and the hints
+                 of mode checked included; not tracked
 ```
 
 ## Set up
@@ -162,7 +203,9 @@ without `sudo`.
 
 What the SP1 installer does, as read before running it (details in `research/evidence/sp1-findings.md`,
 section H2): the first command puts the `sp1up` script in `~/.sp1/bin` and adds that folder to your shell
-profile; `sp1up` downloads `cargo-prove` (49 MB on disk) and a Rust toolchain with the RISC-V target (1.0 GB,
+profile, which a shell that does not read the profile will not see: the scripts of this repository add
+the folder themselves (`scripts/env.sh`), and for commands typed by hand in such a shell
+`source scripts/env.sh` does the same; `sp1up` downloads `cargo-prove` (49 MB on disk) and a Rust toolchain with the RISC-V target (1.0 GB,
 linked into `rustup` as `succinct`). 1.3 GB under `~/.sp1` in all. Read the scripts yourself before piping
 them into a shell. `scripts/install-protoc.sh` downloads `protoc` 29.4 (8.4 MB unpacked) from the protobuf
 project's release page into `.tools/` inside this checkout and checks its SHA-256. The sizes were measured
@@ -184,11 +227,11 @@ repository tracks of it, and what it does not:
 
 | | |
 |---|---|
-| Not tracked | GPT-2's weights; its vocabulary files; the integer weights file the converter makes from the weights; the output of the float reference |
-| Tracked: SHA-256 digests | of the downloaded files (`scripts/m1-setup.sh`); of the integer weights file, and of the converted model's logits and top tokens on the 20 prompts and on the 1,024-token sequence (`tests/expected/`, and the transcripts); of its logits on the request of the M2 exit test (`research/runs/M2-exit-test.md`) |
-| Tracked: reply token ids | the greedy replies of 16 tokens that the converted GPT-2 124M wrote to the 20 prompts, as token ids (`tests/expected/gpt2-int.greedy.txt`), and its greedy reply of 16 tokens to the first 16 tokens of the first prompt (`tests/requests/gpt2-16x16.txt`). This is content created with GPT-2 |
-| Tracked: token ids of this repository's own text | what GPT-2's tokenizer gives for the prompts and the calibration text, both written here (`tests/prompts/`, `convert/calibration/`, and the prompt of `tests/requests/gpt2-16x16.txt`) |
-| Tracked: counts | what the transcripts report about runs of the model, such as the agreeing positions of the fidelity report (`research/runs/M1-exit-test.md`) and the cycle counts of the guest and the number of attention weights that were zero (`research/runs/M2-exit-test.md`) |
+| Not tracked | GPT-2's weights; its vocabulary files; the integer weights file the converter makes from the weights; the output of the float reference; the hints of mode checked, which are the results of the model's matrix products |
+| Tracked: SHA-256 digests | of the downloaded files (`scripts/m1-setup.sh`); of the integer weights file, and of the converted model's logits and top tokens on the 20 prompts and on the 1,024-token sequence (`tests/expected/`, and the transcripts); of its logits on the request of the M2 exit test (`research/runs/M2-exit-test.md`); of its logits and of its hints on the requests of milestone M3, with the seeds derived from them (`research/runs/M3-exit-test.md`) |
+| Tracked: reply token ids | the greedy replies of 16 tokens that the converted GPT-2 124M wrote to the 20 prompts, as token ids (`tests/expected/gpt2-int.greedy.txt`), its greedy reply of 16 tokens to the first 16 tokens of the first prompt (`tests/requests/gpt2-16x16.txt`), and its greedy reply of 512 tokens to the first 512 tokens of the 1,024-token sequence (`tests/requests/gpt2-512x512.txt`). This is content created with GPT-2 |
+| Tracked: token ids of this repository's own text | what GPT-2's tokenizer gives for the prompts and the calibration text, both written here (`tests/prompts/`, `convert/calibration/`, and the prompts of the two files in `tests/requests/`) |
+| Tracked: counts | what the transcripts report about runs of the model, such as the agreeing positions of the fidelity report (`research/runs/M1-exit-test.md`) and the cycle counts of the guest and the number of attention weights that were zero (`research/runs/M2-exit-test.md`, `research/runs/M3-exit-test.md`) |
 
 The converter uses floating point, so another machine may write a weights file that differs from the
 recorded one in a few integers; the tests then still compare the two implementations on that file
@@ -201,35 +244,47 @@ larger, which was not tried.
 
 ```
 scripts/test-all.sh            # every test in the repository
-scripts/test-all.sh --quick    # the same without the full-size M0 runs and without the M1 and M2 exit tests
+scripts/test-all.sh --quick    # the same without the full-size M0 runs and without the M1, M2 and M3 exit tests
 scripts/m0-exit-test.sh        # the exit test of milestone M0 on its own
 scripts/m1-exit-test.sh        # the exit test of milestone M1 on its own
 scripts/m2-exit-test.sh        # the exit test of milestone M2 on its own
+scripts/m3-exit-test.sh        # the exit test of milestone M3 on its own
 ```
 
-From a clean checkout, with the tools of "Set up" installed, the M2 exit test needs three commands:
+From a clean checkout, with the tools of "Set up" installed, the M3 exit test needs three commands:
 `scripts/install-protoc.sh` (unless `protoc` is on your `PATH`), `scripts/m1-setup.sh` and
-`scripts/m2-exit-test.sh`.
+`scripts/m3-exit-test.sh`. The M2 exit test needs the same first two and `scripts/m2-exit-test.sh`.
+`scripts/m3-extra-runs.sh` makes the longer runs of milestone M3, up to the request of 512 + 512 tokens;
+it is not a test and takes about 11 minutes and 12 GB of memory (measured: 651 s, and a peak memory
+footprint of 11.93 GB for its largest run; `research/runs/M3-exit-test.md`, section 4).
 
 `test-all.sh` runs the cost-model scripts, the kernel test in `model/kernels`, the field-arithmetic unit
 tests and the host-side checks of `spike/m0` (guest results against native values at small sizes); then the
 tests of the integer GPT-2 that need no download: the NumPy reference and the Rust crates against test
 vectors for each primitive and against three small synthetic models, on every logit, the encoding of a
-claim and the native reference of a request, and a check that `crates/model` has no floating point and
-compiles for SP1's guest target; then the guest in SP1's executor against the native forward pass on the
-synthetic models, with the claims it must refuse; then the M0 exit test at full size (100 MB of input, one
-million field products), the M1 exit test on GPT-2 124M and the M2 exit test, which runs GPT-2 124M
-inside the guest. A passing run ends with `ALL TESTS PASSED`; the exit tests alone end with
-`M0 EXIT TEST PASSED`, `M1 EXIT TEST PASSED` and `M2 EXIT TEST PASSED`.
+claim and the native reference of a request, the check of the matrix products against vectors made with
+Python integers and on the synthetic models, in Rust and a second time in Python, and a check that
+`crates/model` and `crates/check` have no floating point and compile for SP1's guest target; then the
+guest in SP1's executor, in mode plain and in mode checked, against the native forward pass on the
+synthetic models, with the claims and the hints it must refuse; then the M0 exit test at full size
+(100 MB of input, one million field products), the M1 exit test on GPT-2 124M, the M2 exit test, which
+runs GPT-2 124M inside the guest in mode plain, and the M3 exit test, which runs it in mode checked. A
+passing run ends with `ALL TESTS PASSED`; the exit tests alone end with `M0 EXIT TEST PASSED`,
+`M1 EXIT TEST PASSED`, `M2 EXIT TEST PASSED` and `M3 EXIT TEST PASSED`.
 
-`--quick` needs `scripts/m1-setup.sh --env-only` first; the full run, `m1-exit-test.sh` and
-`m2-exit-test.sh` need `scripts/m1-setup.sh`. The M1 exit test compares the two implementations on the 20
+`--quick` needs `scripts/m1-setup.sh --env-only` first; the full run, `m1-exit-test.sh`,
+`m2-exit-test.sh` and `m3-exit-test.sh` need `scripts/m1-setup.sh`. The M1 exit test compares the two implementations on the 20
 prompts, on greedy replies and on a sequence of 1,024 tokens, makes the float reference in PyTorch, prints
 the fidelity report, and measures the first attempt of the milestone again. The M2 exit test runs the
 guest's tests on the synthetic models, makes the request of 16 + 16 tokens from the weights file, runs
 the native reference and then the guest in SP1's executor, compares the two, and prints the figures
 derived from the run. The guest run is the slow part: 245.79 s in the recorded run, with a peak memory
-footprint of 5.30 GB (measured, one run; `research/runs/M2-exit-test.md`, section 2).
+footprint of 5.30 GB (measured, one run; `research/runs/M2-exit-test.md`, section 2). The M3 exit test
+runs the tests of the check natively and in the guest, makes the same request, writes its hints with the
+native witness, runs the check natively and then the guest in mode checked, compares what the guest
+commits with the native values, and prints the figures derived from the run. Its guest run took 37.81 s
+in the recorded run, with a peak memory footprint of 5.65 GB (measured, one run;
+`research/runs/M3-exit-test.md`, section 2).
 
 Measured on an Apple M4 Pro with 24 GB of memory, in fresh clones, one run each
 (`research/runs/M2-exit-test.md`, sections 2, 5 and 6; the memory figures in GB are derived,
@@ -259,6 +314,9 @@ python3 -I model/m0_sp1.py     # per-byte costs, memory rows and projections fro
 python3 -I model/m1_products.py  # products, weights file, largest values of the integer GPT-2 (SPEC-0003)
 python3 -I model/m1_runs.py    # percentages, run times and memory from the M1 run (docs/05)
 python3 -I model/m2_guest.py   # cycles per multiply-add, where the cycles go, the projection, from the M2 run (docs/01, docs/05)
+python3 -I model/m3_checked.py # cycles per multiply-accumulate of the check and per other value, where the cycles go, from the M3 runs (docs/02, docs/05)
+python3 -I model/m3_bounds.py  # the bounds of the sums inside the check (SPEC-0002, section 7)
+python3 -I model/guest_loops.py  # the inner loops of the guest, read from its disassembly; needs the guest built
 ```
 
 `m1_runs.py` takes its inputs from the recorded run, `research/runs/M1-exit-test.md`; the M1 exit test also
@@ -269,6 +327,14 @@ run. To measure the fidelity yourself: `scripts/m1-setup.sh`, then `scripts/m1-e
 counts of multiply-adds and of nonlinear values come from `model/designs.py`, and
 `python3 -I model/m2_guest.py --estimate 16 16` prints the estimate that was made before the guest was
 first run on GPT-2. To measure the cycles yourself: `scripts/m1-setup.sh`, then `scripts/m2-exit-test.sh`.
+
+`m3_checked.py` works the same way with `research/runs/M3-exit-test.md` and `scripts/m3-exit-test.sh`, and
+`python3 -I model/m3_checked.py --project` prints the request of 512 + 512 tokens as projected from the
+run of 16 + 16. `designs.py` no longer holds guesses for the cost of the check, of the hints and of the
+other values of GPT-2: it reads the measured rates from the same recorded run, through `m3_checked.py`,
+and `python3 -I model/designs.py FILE` takes them from another run instead. To measure them yourself:
+`scripts/m1-setup.sh`, then `scripts/m3-exit-test.sh`, and `scripts/m3-extra-runs.sh` for the full
+request.
 
 `m0_sp1.py` takes its measured inputs from the recorded run, `research/runs/M0-exit-test.md`. To derive the
 same figures from a run of your own: `scripts/m0-exit-test.sh > my-run.txt`, then

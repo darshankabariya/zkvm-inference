@@ -260,7 +260,11 @@ tracker; the share is derived).
 
 The 7.010 agrees with the plain loop's 7.000 because it is the same loop. The compiler did not unroll it,
 and the executed opcodes per multiply-add of the whole run are 0.997 `lb`, 1.008 `lw`, 1.002 `mul`,
-1.014 `add`, 2.025 `addi` and 1.002 `bne` (derived from the measured opcode counts). The 0.010 on top is the work
+1.014 `add`, 2.025 `addi` and 1.002 `bne` (derived from the measured opcode counts). The loop itself can
+be read in the guest's disassembly: `python3 -I model/guest_loops.py` prints it as 7 instructions,
+`lb, lw, mul, add, addi, addi, bne` (a static count; recorded for the guest of milestone M3, whose mode
+plain is this loop, in `../research/runs/M3-exit-test.md`, section 4. At milestone M2 the loop was read
+in the disassembly without a recorded command). The 0.010 on top is the work
 per row of a matrix and per call. The two figures still do not measure the same thing:
 
 - **Operands.** Section 2.2 multiplies two int8 values, read with two `lb`. In the integer GPT-2 the
