@@ -23,9 +23,9 @@ copied).
 What it prints:
 - every proof of the file with its times, sizes and memory;
 - for each, cycles and PGU per second of proving;
-- the requests of 64 + 64 and 512 + 512 tokens projected from a proof of GPT-2 124M made on a GPU, if
-  the file has one, at the rate in cycles and at the rate in PGU, and beside them the proofs of these
-  requests, if the file has them;
+- from each request of GPT-2 124M that the file has a proof of made on a GPU, the larger ones of 64 + 64
+  and 512 + 512 tokens projected, at the rate in cycles and at the rate in PGU, and beside them the proofs
+  of these requests, if the file has them;
 - the largest samples, for a whole table of samples how busy the GPU was, and the wall time and memory
   of the commands shown under /usr/bin/time.
 
@@ -189,13 +189,23 @@ def print_cpu_note(proofs):
 
 
 def print_projections(proofs, recorded):
-    base = [p for p in proofs if is_gpt2(p) and p["prover"] == "cuda" and p["kind"] == "compressed"
-            and p["public_values_bytes"] != "0" and counts_of(p, recorded)]
+    """One block for each request that was proved, the first proof of it, and that a larger request follows."""
+    base = {}
+    for p in proofs:
+        if (is_gpt2(p) and p["prover"] == "cuda" and p["kind"] == "compressed" and p["public_values_bytes"] != "0"
+                and counts_of(p, recorded)):
+            base.setdefault(request_of(p), p)
     if not base:
         print("== projections")
         print("  none: the file has no compressed proof of GPT-2 124M made with SP1's CUDA prover")
         return
-    b = base[0]
+    for request, b in base.items():
+        targets = [t for t in TARGETS if t in recorded and sum(t) > sum(request)]
+        if targets:
+            print_projection(b, targets, proofs, recorded)
+
+
+def print_projection(b, targets, proofs, recorded):
     cycles, gas, source = counts_of(b, recorded)
     seconds = float(b["prove_s"])
     print(f"== projections from the proof of {b['prompt']} + {b['reply']} tokens: {seconds:.3f} s of proving (measured), "
@@ -203,9 +213,7 @@ def print_projections(proofs, recorded):
     print(f"  {cycles / seconds:,.0f} cycles per second and {gas / seconds:,.0f} PGU per second (derived)")
     print("  The rate of one proof, applied to the recorded cycles and PGU of another request. The fixed part of a "
           "proof is inside the rate, and proving need not grow in proportion to either.")
-    for target in TARGETS:
-        if target not in recorded or target == request_of(b):
-            continue
+    for target in targets:
         c, g = recorded[target]
         by_cycles, by_gas = c * seconds / cycles, g * seconds / gas
         print(f"  {target[0]} + {target[1]} tokens, {c:,d} cycles and {g:,d} PGU (measured at milestone M3): "

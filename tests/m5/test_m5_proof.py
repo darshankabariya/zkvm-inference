@@ -61,6 +61,32 @@ class Gpu(unittest.TestCase):
         ratio = 5000 / (CYCLES["512"] / (CYCLES["16"] / 1000))
         self.assertIn(f"proved in 5,000.000 s (measured): {ratio:.3f} times the projection by cycles", self.out)
 
+    def test_every_proof_is_projected_from_and_only_to_larger_requests(self):
+        # The same file with a proof of 64 + 64 tokens, 1,500 s, made from its line of 512 + 512.
+        with open(os.path.join(HERE, "made-up-gpu-run.txt"), encoding="ascii") as f:
+            lines = f.read().splitlines()
+        at = next(i for i, line in enumerate(lines) if "prompt=512 reply=512" in line)
+        more = lines[at].replace("prompt=512 reply=512", "prompt=64 reply=64").replace("prove_s=5000.000", "prove_s=1500.000")
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "run.log")
+            with open(path, "w", encoding="ascii") as f:
+                f.write("\n".join(lines[:at] + [more] + lines[at:]) + "\n")
+            out = run(path)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        # From 16 + 16 to 64 + 64 and 512 + 512, from 64 + 64 to 512 + 512, from 512 + 512 to nothing.
+        self.assertEqual(out.stdout.count("(projected)"), 3)
+        self.assertEqual(out.stdout.count("== projections from the proof of "), 2)
+        blocks = out.stdout.split("== projections from the proof of ")
+        self.assertTrue(blocks[1].startswith("16 + 16 tokens: 1000.000 s of proving (measured), "))
+        self.assertTrue(blocks[2].startswith("64 + 64 tokens: 1500.000 s of proving (measured), "))
+        by_cycles = CYCLES["64"] / (CYCLES["16"] / 1000)
+        self.assertIn(f"proved in 1,500.000 s (measured): {1500 / by_cycles:.3f} times the projection by cycles", blocks[1])
+        by_cycles, by_gas = CYCLES["512"] / (CYCLES["64"] / 1500), GAS["512"] / (GAS["64"] / 1500)
+        self.assertIn(f"  512 + 512 tokens, {CYCLES['512']:,d} cycles and {GAS['512']:,d} PGU (measured at milestone M3): "
+                      f"{by_cycles:,.0f} s by cycles, {by_gas:,.0f} s by PGU", blocks[2])
+        self.assertIn(f"proved in 5,000.000 s (measured): {5000 / by_cycles:.3f} times the projection by cycles", blocks[2])
+        self.assertNotIn("  64 + 64 tokens, ", blocks[2])
+
     def test_memory_and_samples(self):
         self.assertIn("another process: 20,000,000,000 bytes = 20.00 GB", self.out)
         self.assertIn("16x16: GPU memory in use 30,000 MiB; GPU server 20,000,000 KiB = 20.48 GB", self.out)

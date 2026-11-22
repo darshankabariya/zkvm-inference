@@ -6,10 +6,11 @@
 #
 # PROOF is a proof file of scripts/m5-gpu-run.sh (out/m5/gpu-16x16-TIME.proof there), REQUEST the
 # request it is of, by default the tracked tests/requests/gpt2-16x16.txt. A proof is not tracked; the
-# size and SHA-256 of the recorded one are in research/runs/M5-exit-test.md, part B.
+# sizes and SHA-256 of the recorded ones are in research/runs/M5-exit-test.md, part B. The request of
+# 64 + 64 tokens is not tracked either; section B9 there has the command that makes it.
 #
 # Prerequisites: README.md, "Set up": Rust and Python 3. Not the SP1 toolchain, not protoc, and nothing
-#                that scripts/m1-setup.sh makes.
+#                that scripts/m1-setup.sh makes (making the request of 64 + 64 tokens needs that).
 # Run time:      the build of crates/verifier, then seconds (research/runs/M5-exit-test.md, part B).
 #
 # What it does:

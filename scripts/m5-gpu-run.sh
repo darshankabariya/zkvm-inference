@@ -27,11 +27,12 @@
 # UTC time of the start, so that a later run overwrites nothing; so does the log. Copy them off the
 # machine before it is destroyed.
 #
-# The run that is recorded (research/runs/M5-exit-test.md, part B) was made on 22 Nov 2026 on a rented
-# GPU machine with one NVIDIA L40S: the smallest proof and the request of 16 + 16 tokens, in the
-# background. It made each proof at the first try, so it did not use the second try, and it reached
-# neither the time cap nor a refused proof; --log and the larger requests were not part of it. A proof
-# that was copied off the machine is verified with scripts/m5-gpu-verify.sh.
+# Two runs are recorded (research/runs/M5-exit-test.md, part B), made on 22 Nov 2026 on a rented GPU
+# machine with one NVIDIA L40S, in the background: the smallest proof and the request of 16 + 16 tokens,
+# then the smallest proof again and the request of 64 + 64. They made each proof at the first try, so
+# they did not use the second try, and they reached neither the time cap nor a refused proof; --log and
+# the request of 512 + 512 tokens were not part of them. A proof that was copied off the machine is
+# verified with scripts/m5-gpu-verify.sh.
 #
 # For trying the script on another machine: M5_PROVER=cpu makes the same run
 # with SP1's CPU prover (with any nvidia-smi on PATH, or none; scripts/m5-exit-test.sh does it with a
