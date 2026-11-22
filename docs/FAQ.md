@@ -130,13 +130,17 @@ with no security claim: its argument is a sketch.
 → `05-open-questions.md`, "What milestone M2 measured" and "What milestone M3 measured".
 
 **What happens when the guest is given something false?**
-It stops, and it says why. On 22 Nov 2026 the checked guest was run in SP1's executor on GPT-2 124M with
-one thing changed at a time (milestone M4). One changed byte of the weights: the hash of the file is no
-longer the commitment, and the guest stops before it does anything else. One changed hint: the check of
-that product fails, and the guest names its product, block, head and position. A changed prompt or reply
-token with the old hints: the first check that reads the token's position fails. The same with hints
-made again honestly for the changed claim: every check passes, and the rule that each reply token must be
-the model's top token stops the guest. In all 27 such cases the guest ended with the exit code of a
+In each of the 27 cases that were tried, it stopped and said why. That is a statement about those cases,
+not about every false input. On 22 Nov 2026 the checked guest was run in SP1's executor on GPT-2 124M
+with one thing changed at a time (milestone M4). A changed weight, 3 cases, each one flipped bit of the
+weights file: the hash of the file was no longer the commitment, and the guest stopped there, before it
+loaded the file, read a hint or made a check. A changed hint, 15 cases: where one value was changed, or
+two were exchanged, the check of that value's own product failed (for an exchange, of the first of the
+two), and the guest named its product, block, head and position; where the hints were too short or too
+long, the guest stopped at the count of the hints, before any check. A changed prompt or reply token,
+3 and 6 cases: with the old hints, the first check that reads the token's position failed; with hints
+made again honestly for the changed claim, every check passed, and the rule that each reply token must
+be the model's top token stopped the guest. In all 27 cases the guest ended with the exit code of a
 panic and committed nothing (measured).
 Three things to keep in mind. These are tests of a guest in an executor, not of a proof. A changed input
 that was refused shows nothing about the inputs that were not tried, so none of this is a security

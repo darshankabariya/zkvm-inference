@@ -6,9 +6,11 @@ forward pass in NumPy and in Rust, and a native command. Since milestone M2 ther
 its plain mode: it computes the whole forward pass itself (design 1) and gives the native integers in
 SP1's executor. Since milestone M3 the guest has its checked mode, which makes it design 2: it takes
 every matrix product as a hint and checks it, and gives the same integers. Since milestone M4 there are
-tamper tests: in the executor, the checked guest stops when a weight, a prompt token, a reply token or
-a hint is changed, for the reason it should. There is no proof and no verifier yet, and no security
-claim is made for the check. Milestone M0 installed SP1 and measured a toolchain spike in its executor.
+tamper tests: in the executor, on GPT-2 124M, the checked guest was given a changed weight, prompt
+token, reply token or hint in 27 cases, and in each of them it stopped for the reason the change
+implies (measured, `research/runs/M4-exit-test.md`). That shows nothing about changes that were not
+tried. There is no proof and no verifier yet, and no security claim is made for the check. Milestone M0
+installed SP1 and measured a toolchain spike in its executor.
 Where a sentence below rests on one of the five milestones, it says so.
 Figures marked "estimate" come from `model/designs.py` and rest on the assumptions listed in
 `docs/02-designs.md`.
@@ -134,21 +136,35 @@ SHA-256 for the digest of the hints is a working choice (`DECISIONS.md`, P-8). D
 - The host's witness is the same forward pass, in the same calls, with every product computed and
   written down (`intgpt2 witness`); the native reference of M2, which makes one call, is not the witness.
 
-Shown at milestone M4, in SP1's executor, on GPT-2 124M with the request of 16 + 16 tokens: each of the
-guest's requirements stops it when an input is changed against it, and the guest says which
-(`research/runs/M4-exit-test.md`; the cases are listed in `crates/README.md`, "Tamper tests"). By step:
+Run at milestone M4, in SP1's executor, on GPT-2 124M with the request of 16 + 16 tokens: 27 cases, in
+each of which one input was changed against a requirement of the guest. In each case the guest stopped,
+and its panic named the requirement the case expects (measured, `research/runs/M4-exit-test.md`; the
+cases are listed in `crates/README.md`, "Tamper tests"). That is a statement about these cases, not
+about every changed input.
 
-- Step 2: one changed byte of the weights file, the claim as it was. The guest stops when the hash is
-  not `C`, after 436,201,320 cycles, before it loads the file, reads a hint or makes a check (measured).
-- Step 3 and the count of the hints: one byte or one value short, one value long. The guest stops
+Of the requirements listed in `crates/README.md`, "What the guest does", these were run on GPT-2 124M:
+the SHA-256 of the weights file is the commitment; the hints are a whole number of 32-bit values; the
+hints have the number of values the request implies; every hinted product passes its check; every
+reply token is the top token of the logits before it. The check was tried at the places the cases
+name, not at every hinted value. The other requirements of that list were not run on GPT-2 124M: the
+first input is a claim; the claim names the semantics `intgpt2-v1`; the file is a valid weights file;
+token ids and the number of positions are ones the model accepts. Those are tested on a synthetic
+model, each with its message (`crates/sp1/tests/tamper.rs`). The cases on GPT-2 124M, by step:
+
+- Step 2: one changed byte of the weights file, the claim as it was. The guest stopped when the hash
+  was not `C`, after 436,201,320 cycles, before it loaded the file, read a hint or made a check
+  (measured).
+- Step 3 and the count of the hints: one byte or one value short, one value long. The guest stopped
   before any check.
 - Step 5: one changed hinted value, in each of the seven kinds of product, the first and the last
-  value, two exchanged, and one whose change every later computation rounds away. The check of that
-  product, block, head and position fails, and no other. A changed prompt or reply token with the hints
-  as they were fails the first check that reads the token's position.
+  value, two exchanged, and one whose change every later computation rounds away. The check that
+  failed was the one of that value's product, block, head and position, for an exchange of the first
+  of the two, and the guest named it. A changed prompt or reply token with the hints as they were
+  failed the first check that reads the token's position.
 - Step 6: a changed prompt or reply token with hints made again honestly for the changed claim. Every
-  check passes and the top-token rule stops the guest.
-- Step 7 is never reached by a run that stops: it commits no public values (measured in every case).
+  check passed and the top-token rule stopped the guest.
+- Step 7 was reached by none of the runs that stopped: each committed no public values (measured in
+  every case).
 
 Two things these runs do not show, by construction. First, the guest cannot refuse a claim about
 another model: with one weight changed and the commitment of the claim changed with it, every

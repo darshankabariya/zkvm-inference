@@ -13,10 +13,11 @@ results are in "What milestone M2 measured". Milestone M3 (22 Nov 2026) built th
 ran it inside the same guest, up to a request of 512 + 512 tokens. It measured Q1, the 64-bit side of Q2
 and Q3 for GPT-2 124M in SP1's executor, and `model/designs.py` now reads those rates instead of guesses.
 It settled nothing about Q8 and Q9: no security claim is made for the check. Its results are in "What
-milestone M3 measured". Milestone M4 (22 Nov 2026) ran tamper tests on that guest: a changed weight,
-prompt token, reply token or hint each makes it stop, for the reason it should. It settled none of the
-questions below either, and it raised one, Q24, on the exit code of a failed check. Its results are in
-"What milestone M4 showed" at the end.
+milestone M3 measured". Milestone M4 (22 Nov 2026) ran tamper tests on that guest: in each of the 27
+cases tried, with a changed weight, prompt token, reply token or hint, the guest stopped for the reason
+the change implies (measured), which shows nothing about changes that were not tried. The milestone
+settled none of the questions below either, and it raised one, Q24, on the exit code of a failed check.
+Its results are in "What milestone M4 showed" at the end.
 
 ## Assumptions inside the estimates
 
@@ -581,7 +582,10 @@ The full reading is in `../research/evidence/sp1-findings.md`, section H11.
 - One changed thing per case, apart from the claim about another model. Combinations were not tried in
   the guest; natively, the order of the requirements was checked for a few pairs
   (`crates/host/tests/tamper.rs`).
-- The claim itself was not tampered with beyond tokens and the commitment: another semantics
-  identifier, bytes that are not a claim and token ids outside the vocabulary are refused on the
-  synthetic models, with their messages (`crates/sp1/tests/tamper.rs`), and were not run on GPT-2 124M.
+- Not every requirement of the guest was run on GPT-2 124M. The cases there reach the commitment, the
+  count of the hints, the checks at the places the cases name, and the top-token rule. The claim itself
+  was not tampered with beyond tokens and the commitment: another semantics identifier, bytes that are
+  not a claim and a token id outside the vocabulary are refused on a synthetic model, with their
+  messages (`crates/sp1/tests/tamper.rs`), and so is a weights file that is not valid; none of these
+  was run on GPT-2 124M.
 - The exit code of a failed check was not changed (Q24).

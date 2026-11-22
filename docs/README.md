@@ -25,9 +25,10 @@ what is still a guess. It contains no build planning; that lives in `../plan/`.
     code on a short request and then with every matrix product checked instead of computed, up to a full
     request (`05-open-questions.md`, "What milestone M0 measured", "What milestone M2 measured" and "What
     milestone M3 measured"). The same day the checked guest was given changed inputs, a changed weight,
-    prompt token, reply token or hint, and stopped on each for the reason it should ("What milestone M4
-    showed"). Nothing has been proved, and no security claim is made for the check: a changed input
-    that was refused says nothing about the ones that were not tried.
+    prompt token, reply token or hint, in 27 cases, and stopped in each for the reason the change
+    implies (measured; "What milestone M4 showed"). Nothing has been proved, and no security claim is
+    made for the check: a changed input that was refused says nothing about the ones that were not
+    tried.
 
 ## The three paths
 

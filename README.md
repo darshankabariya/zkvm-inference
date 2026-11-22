@@ -14,9 +14,11 @@ program computes that integer forward pass as ordinary code inside SP1's executo
 the native integers bit for bit on a short request. Milestone M3 has passed: the same guest in a second
 mode computes no matrix product, takes each one as a hint and checks it by a random projection
 (design 2), and gives the same integers, on the short request and on a full one of 512 + 512 tokens.
-Milestone M4 has passed: given a changed weight, prompt token, reply token or hint, that guest stops, and
-says which of its requirements failed. In both modes the cycles are counted and nothing is proved (see
-"What has been run"). Every number carries a grade (see "How numbers are graded").
+Milestone M4 has passed: on the short request, that guest was given a changed weight, prompt token, reply
+token or hint, and in each of the 27 cases tried it stopped and said which of its requirements failed
+(measured). That shows nothing about changes that were not tried. In both modes the cycles are counted
+and nothing is proved (see "What has been run"). Every number carries a grade (see "How numbers are
+graded").
 
 ## Why
 

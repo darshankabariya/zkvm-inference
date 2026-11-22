@@ -236,11 +236,12 @@ tests, and a written security argument. The first of these exists since 22 Nov 2
 (`../specs/SPEC-0003-integer-gpt2.md`, a draft). The second exists since the same day in a first form: a
 guest that either computes the whole forward pass itself (design 1) or takes every matrix product as a
 hint and checks it (design 2), and in both modes gives the native integers bit for bit in SP1's executor.
-Negative tests exist since the same day for the guest in the executor: with a changed weight, prompt
-token, reply token or hint it stops, for the reason it should, on GPT-2 124M
-(`05-open-questions.md`, "What milestone M4 showed"). The others do not exist: nothing has been proved,
-there is no verifier, so no proof has been shown to be rejected, and the security argument for the
-check is a sketch. The negative tests show that the changes they made were refused, nothing more.
+Negative tests exist since the same day for the guest in the executor: on GPT-2 124M, in each of the 27
+cases tried, with a changed weight, prompt token, reply token or hint, it stopped for the reason the
+change implies (measured; `05-open-questions.md`, "What milestone M4 showed"). The others do not exist:
+nothing has been proved, there is no verifier, so no proof has been shown to be rejected, and the
+security argument for the check is a sketch. The negative tests show that the changes they made were
+refused, nothing more.
 
 ## Why integers
 

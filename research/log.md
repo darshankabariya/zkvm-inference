@@ -1362,3 +1362,55 @@ downloads GPT-2 124M into the ignored `attachments/raw/gpt2/` of each clone.
 Milestone M5, the first real proof, after a go-ahead with a stated cost (`plan/BUILD-PLAN.md`). Before
 any GPU is rented: the choice of card against section 2.8 of NVIDIA's driver licence and the rental
 provider's terms (the stop rule of M5). Before the program identity is fixed: P-8 and P-9.
+
+## 22 Nov 2026: milestone M4, summary sentences of the tamper tests reworded after its verification
+
+**What was wrong.** A check of the record of M4, made from clean checkouts and not recorded in this
+repository, found summary sentences that give the result of the tamper tests as a rule about the guest,
+of the form "a changed weight, prompt token, reply token or hint makes it stop, for the reason it
+should". The record holds something narrower: a list of cases, 27 changed inputs on GPT-2 124M, each of
+which the guest refused for the expected reason (measured; `research/runs/M4-exit-test.md`, section 2).
+Each of the sentences had its limit in the same or the next paragraph, and none claimed a security
+level; the form was still that of a rule. One of them, in `plan/ARCHITECTURE.md`, said that each of
+the guest's requirements stops it on GPT-2 124M. The cases there reach the commitment, the two
+requirements on the count of the hints, the check, at the places the cases name, and the top-token
+rule. They do not reach the other requirements of the list in `crates/README.md`, "What the guest
+does": that the first input is a claim, that it names the semantics `intgpt2-v1`, that the file is a
+valid weights file, and that token ids and the number of positions are ones the model accepts. Those
+are tested on a synthetic model, each with its message (`every_refusal_of_a_claim_says_why` in
+`crates/sp1/tests/tamper.rs`).
+
+**Corrected.** The sentences now say what was run: in each of the 27 cases tried the guest stopped for
+the reason the change implies, and that shows nothing about changes that were not tried. Where:
+
+- `README.md`, the status paragraph.
+- `docs/README.md`, item 10 of "The research in ten lines".
+- `docs/02-designs.md`, the paragraph on what engineering is left.
+- `docs/05-open-questions.md`, the opening paragraph; and under "What milestone M4 showed", "Not done",
+  the item on what was not run on GPT-2 124M, which now says which requirements the cases reach, adds
+  the weights file that is not valid, and says "a synthetic model" where it said "the synthetic
+  models": the test of the messages reads one of them.
+- `docs/FAQ.md`, "What happens when the guest is given something false?": the answer begins with the
+  cases that were tried and is in the past tense, with the count of cases beside each kind of change.
+- `plan/ARCHITECTURE.md`, the opening paragraph; and after "Data flow" the paragraph that began "Shown
+  at milestone M4", which now names the requirements that were run on GPT-2 124M and those that were
+  not, with its list of steps in the past tense. The list said of a changed hinted value that the
+  check of its place fails "and no other"; the guest stops at the first check that fails, so it now
+  says that the check which failed was the one of that place and that the guest named it.
+
+Nothing was run again. No program, script, test or recorded block was changed, and no figure: the
+count of 27 and the counts by kind of change, 3, 3, 6 and 15, are the ones the documents already
+quoted, as `python3 -I model/m4_tamper.py` prints them from the record ("expected to be refused: 27";
+"weight 3, hint 15, prompt 3, reply 6"). That script, the same with `--control`,
+`python3 -I model/m3_checked.py` and `python3 -I model/designs.py` print the same output before and
+after the change.
+
+**Looked for more of the kind.** The tracked documents were searched for sentences on the tamper tests
+with the words "stops", "makes it stop", "makes the guest fail", "for the reason it should", "says
+why" and "says which", and each was read. Left as they are: the tables of results in `README.md` and
+`docs/05-open-questions.md`, the row of M4 in `plan/BUILD-PLAN.md`, the table of cases in
+`crates/README.md`, the earlier entry of this log and the transcript, which give the cases with their
+counts; sentences that state what a case must do to pass, or the question the tests asked; and the
+four clauses of the exit test as `plan/BUILD-PLAN.md` words it and `scripts/m4-exit-test.sh` prints
+it, each with the count of its cases. The script was not touched, so the record stands as recorded.
+The search was made by hand in this session and is not a script of the repository.
