@@ -222,7 +222,8 @@ says nothing about 512 + 512 tokens beyond the projection below.
 
 ```
 README.md        this file
-CLAUDE.md        rules for AI coding sessions in this repository
+CLAUDE.md        rules for AI coding sessions in this repository; what it says of proofs is out of date
+                 (it says that none of GPT-2 124M exists): plan/PUBLIC-RELEASE-CHECKLIST.md
 docs/            00 question and yardstick, 01 baseline, 02 designs, 03 prior art,
                  04 choice of zkVM, 05 open questions, 06 sources, FAQ, explainer.html;
                  docs/README.md is the research map: start there

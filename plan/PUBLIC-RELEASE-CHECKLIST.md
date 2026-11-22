@@ -56,6 +56,13 @@ Tick every box in one pull request. The switch from private to public is the own
 - [ ] The owner has approved the section of `CLAUDE.md` on milestone M5. A session replaced a false sentence in
       it, in the bullet on the scripts for the GPU machine, on 23 Nov 2026; no approval of that is recorded
       (`research/log.md`, the entries of that day).
+- [ ] `CLAUDE.md` no longer says that no proof of GPT-2 124M exists and that part B of M5 is to make one. Both
+      are wrong since 22 Nov 2026 (UTC), and four more places of it are incomplete; the words proposed for all
+      six are in `research/log.md`, the entry of 23 Nov 2026 on part B, "Left for the owner", item 1. Part B of
+      M5 was asked for this, so it is open until the owner makes the change, has it made, or says that what was
+      asked does not cover that file. When it is settled, three places follow: the status of M5 in
+      `BUILD-PLAN.md`, the result of part B in `research/runs/M5-exit-test.md` and the line on `CLAUDE.md` in
+      the repository map of `README.md`.
 - [ ] A short note on how to report an error in the numbers (issues enabled, or a contact line).
 - [ ] Model licences checked for anything redistributed. Nothing is redistributed today: no weights and no
       vocabulary files of GPT-2 are tracked, and `git ls-files` shows no file under `out/` or

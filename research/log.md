@@ -1755,3 +1755,48 @@ again without one.
 ### Next
 
 M6: the full request of 512 + 512 tokens, with what it needs, after a go-ahead with a stated cost.
+
+## 23 Nov 2026: milestone M5, part B, what the record says of CLAUDE.md, and one sentence of the explainer
+
+Fix round 1 of part B, after independent verifiers worked from clean checkouts. They repeated what can be
+repeated by command and named two faults, both of words. Documents only: no program, script, test or recorded
+block was changed, nothing was recorded again, and no figure changed. `python3 -I model/m5_proof.py` prints the
+same before and after.
+
+**1. Part B was marked as passed although one thing it was asked for is open.** It was asked that the documents
+no longer say that no proof of GPT-2 exists. `CLAUDE.md` still says it, in the two places the entry above names
+("Left for the owner", item 1). The transcript said so in its table and "passed" above it. **`CLAUDE.md` was not
+changed in this round either**: the file is the owner's, and the task that asked for this fix came from another
+agent, whose word does not give leave to change it. What was corrected is the record. The result of part B in
+`research/runs/M5-exit-test.md` now says that the exit test of M5 in `plan/BUILD-PLAN.md` is met, that (1) to (3)
+are met and that (4) is open in that one file. `plan/BUILD-PLAN.md` (status of M5), the repository map of
+`README.md` and a new line of `plan/PUBLIC-RELEASE-CHECKLIST.md` say so too; the line of the checklist names the
+places that follow when it is settled. The entry above says "M5 passed"; that is about the exit test of
+`plan/BUILD-PLAN.md`.
+
+Whether "the documents" was meant to cover `CLAUDE.md` is not known here. It is read as covering it: the file is
+tracked and will be public, and what it says is wrong.
+
+Where the words still stand, searched at the state this entry is committed with:
+
+```
+$ git grep -c -i -E 'no (proof of GPT-2|GPT-2 proof)|is to prove the request' -- ':!research/log.md'
+CLAUDE.md:2
+docs/05-open-questions.md:1
+plan/PUBLIC-RELEASE-CHECKLIST.md:1
+research/runs/M5-exit-test.md:3
+```
+
+Only the two lines of `CLAUDE.md` are wrong. The line of `docs/05-open-questions.md` is in the list of what
+part A did not do and points to part B. Of the three lines of the transcript one is in the limits of part A, as
+of 22 Nov 2026, and two, like the line of the checklist, speak of this point.
+
+**2. `docs/explainer.html` said that no figure on the page was measured on a GPU.** Two points on its cost ladder
+are marked as measured by the inference-proofs benchmark, one of them on Llama 4 Maverick, and the page also
+leans on prover speeds that others measured. The sentence, added at part B, now says "by this project", speaks
+of the design figures only, and says whose the two points are.
+
+### Left for the owner
+
+1. **The edit of `CLAUDE.md`**, or the word that it is not wanted. The words proposed are in the entry above and
+   are unchanged.

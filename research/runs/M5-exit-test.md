@@ -1465,8 +1465,12 @@ $ shasum -a 256 attachments/raw/m5-sources/terms.txt | cut -d' ' -f1
 ## Part B
 
 Date: the proofs were made on 22 Nov 2026 (UTC) and recorded on 23 Nov 2026 (local time). **Result of part B:
-passed.** The exit test of M5 in `plan/BUILD-PLAN.md`, "One proof of a short request generated and verified
-by `crates/verifier`; time and peak memory recorded", is met by this part.
+the exit test of M5 in `plan/BUILD-PLAN.md`, "One proof of a short request generated and verified by
+`crates/verifier`; time and peak memory recorded", is met by this part.** Of the four things that part B was
+asked for (the table below), (1) to (3) are met. **(4) is open in one file, `CLAUDE.md`**, which still
+says that no proof of GPT-2 124M exists and that part B is to make it. Both are wrong since 22 Nov 2026 (UTC).
+The file is the owner's to change. Until it is changed, this transcript and `README.md` are right where
+`CLAUDE.md` says otherwise.
 
 **What was proved is the checked guest on GPT-2 124M, request of 16 + 16 tokens**, with SP1's CUDA prover, as
 a compressed proof. The guest program is the one of milestone M3, unchanged, and the request is the one of
@@ -1493,7 +1497,7 @@ What part B asks for, and where it is shown:
 | (1) The compressed proof of the checked guest on GPT-2 124M, request of 16 + 16 tokens, made with SP1's CUDA prover, is accepted on this Mac by the command of `crates/verifier` against the recorded commitment | section B4, "The proof made on the GPU machine" and `CASE 1`: `VERIFIED`, exit code 0; the proof has 1,272,787 bytes and the SHA-256 `f344aeb43624e7669ee557d2ac054b9a16300c7c769418359aa8dc5bb42bd8bf` |
 | (2) Time (setup, proving, verification), peak memory, proof size and the measured rate, from the logs; `model/m5_proof.py` projects 64 + 64 and 512 + 512 tokens | sections B2, B3 and B5. Setup 19.284 s, proving 1048.124 s, SP1's own verification 0.133 s, the verifier of this project 0.33 s and 0.03 s on this Mac; GPU memory at most 27,535 MiB over 205 samples, GPU server 24,663,805,952 bytes, proving process 453,980,160 bytes; 3,110,497 cycles per second (derived); 512 + 512 tokens 7,108 s (projected) |
 | (3) On the real GPT-2 proof the verifier refuses a changed claim (commitment, prompt token, reply token), changed public values and a changed proof byte | section B4, cases 3, 5, 6, 7 and 8; and cases 2, 4, 9, 10 and 11 beside them |
-| (4) The documents no longer say that no GPT-2 proof exists or that the scripts for the GPU machine were not run | `research/log.md`, the entry of 23 Nov 2026 on part B, lists them. `CLAUDE.md` still says it in two places: an agent may not change it (the same entry, "Left for the owner") |
+| (4) The documents no longer say that no GPT-2 proof exists or that the scripts for the GPU machine were not run | **Open in one file.** `CLAUDE.md` still says in two places that there is no such proof (the last bullet under "Layout" and the first paragraph of "Proving and crates/verifier"); it is the owner's to change, and the words proposed for it are in `research/log.md`, the entry of 23 Nov 2026 on part B, "Left for the owner", item 1. Every other tracked document follows; the same entry lists those that changed, and the entry after it says how this was searched again |
 
 | | |
 |---|---|
