@@ -137,6 +137,7 @@ rejected, nothing more.
 | Where do the cycles of the full request go? | 38.08 % in everything that is not a product; 14.43 % in the per-token sums of the checks, 10.63 % in the pass over the weight matrices, 9.15 % and 7.82 % in the two attention checks; 12.06 % hashing the hints, 2.05 % hashing and loading the weights; 3.94 % in a digest of the logits that only the tests need | cycles measured with SP1's cycle tracker, shares derived |
 | What does binding weights and hints by SHA-256 cost? | 14.03 % of the cycles of the full request, and 36.87 % of its reported prover gas if the gas of SHA-256 is taken from the M0 run. How they are bound is not decided ([`plan/DECISIONS.md`](plan/DECISIONS.md), P-8) | cycles measured, share derived; the gas projected |
 | Was the estimate right? | For GPT-2 it was 1.28 x 10^10 to 2.60 x 10^10 cycles; the run without the test digest is 2.12 x 10^10. The stop rule of the build plan, 2.6 x 10^11, did not fire | estimate against measurement |
+| Do the figures come out the same in another checkout? | The cycles did from the start. The prover gas did not: SP1 counts rows that depend on the addresses of the code, and the guest held the path of its checkout, which moved the code. Built that way in two folders, the program reported 4,557,022,593 and 4,557,022,592 PGU for the request of 16 + 16 tokens. The build now writes fixed names in place of the paths; two clones in folders with paths of those two lengths load the same program and report the same gas. Another machine was not tried | measured (`research/runs/M3-exit-test.md`, sections 2, 5 and 8) |
 
 These are measurements of this project's guest program, not a benchmark of SP1. The like-with-like
 comparison of the two designs is on one program and one request: the guest of M3 in mode plain took
@@ -266,7 +267,8 @@ claim and the native reference of a request, the check of the matrix products ag
 Python integers and on the synthetic models, in Rust and a second time in Python, and a check that
 `crates/model` and `crates/check` have no floating point and compile for SP1's guest target; then the
 guest in SP1's executor, in mode plain and in mode checked, against the native forward pass on the
-synthetic models, with the claims and the hints it must refuse; then the M0 exit test at full size
+synthetic models, with the claims and the hints it must refuse, and a check that the guest program
+holds no path of the machine it was built on; then the M0 exit test at full size
 (100 MB of input, one million field products), the M1 exit test on GPT-2 124M, the M2 exit test, which
 runs GPT-2 124M inside the guest in mode plain, and the M3 exit test, which runs it in mode checked. A
 passing run ends with `ALL TESTS PASSED`; the exit tests alone end with `M0 EXIT TEST PASSED`,
@@ -292,20 +294,20 @@ Measured on an Apple M4 Pro with 24 GB of memory, in fresh clones, one run each
 
 | Run | Wall time | Largest process, resident memory |
 |---|---|---|
-| `scripts/test-all.sh --quick`, first run in a fresh clone; also compiles the SP1 SDK, twice | 146.52 s | 2.12 GB |
-| `scripts/test-all.sh --quick`, once built | 16.59 s | 0.89 GB |
+| `scripts/test-all.sh --quick`, first run in a fresh clone; also compiles the SP1 SDK, twice | 158.87 s | 2.16 GB |
+| `scripts/test-all.sh --quick`, once built | 15.90 s | 0.87 GB |
 | `scripts/m3-exit-test.sh`, first run in a fresh clone; also compiles the SP1 SDK for `crates/sp1` | 113.79 s | 5.97 GB |
-| `scripts/test-all.sh`, once built; inside it the M0 exit test printed 36 s for itself, the M1 exit test 118 s, the M2 exit test 251 s and the M3 exit test 49 s | 470.40 s | 7.65 GB |
+| `scripts/test-all.sh`, once built; inside it the M0 exit test printed 36 s for itself, the M1 exit test 118 s, the M2 exit test 251 s and the M3 exit test 49 s | 471.70 s | 7.68 GB |
 | `scripts/m3-extra-runs.sh`, once built; its largest run is the request of 512 + 512 tokens in mode checked | 648 s | 8.43 GB, with a peak memory footprint of 12.18 GB |
 
 `--quick` skips the last four steps of the suite: the full-size M0 runs and the M1, M2 and M3 exit tests.
 The first runs had the crates and Python packages already downloaded. In the full run the largest
 process by resident memory is the M0 exit test's 100 MB hash-and-sum run, whose peak memory footprint,
-which also counts compressed pages, was 8,372,411,040 bytes in this recording and 9,854,525,072 bytes in
+which also counts compressed pages, was 8,348,523,168 bytes in this recording and 9,854,525,072 bytes in
 the recording of milestone M2. The guest runs of the M2 and M3 exit tests had peak memory footprints of
-4.85 GB and 5.70 GB here. These are single runs: the same guest run differed by several percent between
+4.85 GB and 5.68 GB here. These are single runs: the same guest run differed by several percent between
 recordings (5.30 GB and 5.12 GB for the M2 run at milestone M2). A checkout that has run the suite holds
-1.4G of build output under `crates/sp1`, 189M under `crates/guest`, 142M under `target` and 1.4G under
+1.5G of build output under `crates/sp1`, 189M under `crates/guest`, 142M under `target` and 1.4G under
 `spike/m0`, as `du` prints them (section 5 of that file); `scripts/m3-extra-runs.sh` adds 1.1G of hints
 under `out/m3`. The run times of the suite as it was at milestones M0, M1 and M2 are in their
 transcripts. Since milestone M3 the M2 exit test runs the guest of M3 in mode plain, which takes
@@ -341,6 +343,16 @@ other values of GPT-2: it reads the measured rates from the same recorded run, t
 and `python3 -I model/designs.py FILE` takes them from another run instead. To measure them yourself:
 `scripts/m1-setup.sh`, then `scripts/m3-exit-test.sh`, and `scripts/m3-extra-runs.sh` for the full
 request.
+
+Cycle counts and prover gas are figures of one guest program, and the prover gas depends on the
+addresses its code lies at. Both scripts print a `PROGRAM` line (`crates/sp1/target/release/intgpt2-sp1
+program` prints it on its own): `loaded_sha256` is the SHA-256 of what SP1's executor loads from the
+guest that was built. If it is the one of the record, `10f6914c...fe1b` in full in
+`research/runs/M3-exit-test.md`, section 2, the checkout runs the recorded program. It was the same in
+the two clones of the record, which lie in folders with paths of different lengths, and so were the
+cycles and the gas (measured). `file_sha256`, the digest of the file, is not the same from folder to
+folder, and no other machine was tried (`crates/README.md`, "The guest program and the folder of the
+checkout").
 
 `m0_sp1.py` takes its measured inputs from the recorded run, `research/runs/M0-exit-test.md`. To derive the
 same figures from a run of your own: `scripts/m0-exit-test.sh > my-run.txt`, then

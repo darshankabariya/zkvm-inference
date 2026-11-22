@@ -800,7 +800,7 @@ those parts, and it is the same in the two clones of the transcript, which lie i
 different lengths (measured; transcript, sections 2 and 5). The gas of the requests is the same in both
 (measured). Section 8 of the transcript runs the program as it was built before the change in two
 folders of those two lengths: there the gas of the request of 16 + 16 tokens differs by one unit
-(measured).
+(the two figures measured, their difference derived by the block that prints them).
 
 - **Still different from folder to folder:** the file. Its SHA-256 differs between the two clones while
   the digest of what is loaded is equal (measured; the `PROGRAM` lines of sections 2 and 5). The file

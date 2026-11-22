@@ -991,9 +991,655 @@ $ git status --short | wc -l
 
 ## 5. The whole test suite: run times, memory, disk
 
-Not recorded yet in this recording. `scripts/test-all.sh` runs `python3 -I model/designs.py` and
-`python3 -I model/m3_checked.py`, which read sections 2 and 4 of this file, so the suite is recorded from
-the commit that adds those sections, in a second fresh clone, and this section is added with the next
-commit. Sections 6 (the figures of all runs, the output of `model/designs.py` and the bounds), 7 (not
-done, and limits) and 8 (the guest program and the folder of the checkout, before and after the
-correction) come with it.
+Recorded in a second fresh clone, at commit `aa20ac3` (`aa20ac38fa0df2d410847a7e3d56502035d92ff1`), between
+06:47 and 06:59 on 22 Nov 2026 local time. The clone lies beside the first under the name
+`another-place`, so the path of its folder has 135 characters where that of the first has 127; the
+command after `git status` prints the number. That commit differs from `bbdcc00`, where sections 1 to 4
+were recorded, in documents only: the first block counts the changed files that are neither Markdown
+nor HTML files and prints 0. The runs are trimmed to the step headings, cargo's `Finished` lines, the
+lines that report passed tests, the scripts' own last lines, the guest runs of the M2 and M3 exit tests
+with their time and memory lines, and the two lines of `/usr/bin/time` for the whole run. Cargo's
+compile lines, the tests' names and the rest of the output of the four exit tests are left out; the exit
+tests are recorded in `research/runs/M0-exit-test.md`, `research/runs/M1-exit-test.md`,
+`research/runs/M2-exit-test.md` and section 2 of this file. Two runs of the M0 exit test are kept, its
+hash-and-sum over 100 MB with and without gas estimation, because the first is the largest process of
+the suite.
+
+The quick tests first, as the first run in the clone, after `scripts/m1-setup.sh --env-only`, which makes
+the Python environment with NumPy alone. This run compiles everything, the SP1 SDK twice: for `spike/m0`
+and for `crates/sp1`.
+
+```
+$ cd ..
+$ git clone -q <the working copy of this repository> another-place
+$ cd another-place
+$ git checkout -q m3-checked-guest-2026-11-22
+$ git rev-parse HEAD
+aa20ac38fa0df2d410847a7e3d56502035d92ff1
+$ git diff --name-only bbdcc00 HEAD | grep -c -v -E '\.(md|html)$'
+0
+$ git status --short | wc -l
+       0
+$ pwd | tr -d '\n' | wc -c
+     135
+$ scripts/install-protoc.sh
+installed: .tools/protoc-29.4 (libprotoc 29.4)
+$ scripts/m1-setup.sh --env-only
+python 3.14.7 numpy 2.5.5
+ 24M	convert/.venv
+$ /usr/bin/time -l scripts/test-all.sh --quick
+=== 1/12 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py)
+ok
+=== 2/12 packed kernel equals the plain loop (model/kernels)
+    Finished `release` profile [optimized] target(s) in 0.35s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 3/12 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field)
+    Finished `release` profile [optimized] target(s) in 0.36s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+=== 4/12 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host)
+    Finished `release` profile [optimized] target(s) in 56.10s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.82s
+=== 5/12 integer GPT-2, Python: primitives against the test vectors, synthetic models against plain integers; the check of the matrix products a second time in Python, on the synthetic models (convert/tests)
+Ran 26 tests in 5.874s
+OK
+=== 6/12 integer GPT-2, Rust: the same vectors and synthetic models, the claim encoding, the native reference of a request, the check of the matrix products and the witness (crates/model, claim, check, host), first with overflow checks, then optimised
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.11s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.46s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.65s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+    Finished `release` profile [optimized] target(s) in 3.73s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.39s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+=== 7/12 crates/model and crates/check have no floating point and compile for SP1's guest target
+no f32 or f64 in crates/model/src and crates/check/src
+    Finished `release` profile [optimized] target(s) in 1.53s
+=== 8/12 the guest in SP1's executor, in mode plain and in mode checked, equals the native forward pass on the synthetic models; claims and hints it must refuse; the guest program holds no path of this machine; its inner loops can be read (crates/sp1, crates/guest)
+    Finished `release` profile [optimized] target(s) in 1m 00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.65s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+ok: model/guest_loops.py reads the guest's disassembly
+=== 9/12 full-size M0 exit test: skipped (--quick)
+=== 10/12 M1 exit test on GPT-2 124M: skipped (--quick)
+=== 11/12 M2 exit test, GPT-2 124M in the guest, mode plain: skipped (--quick)
+=== 12/12 M3 exit test, GPT-2 124M in the guest, mode checked: skipped (--quick)
+wall time of this script: 158 s
+ALL TESTS PASSED
+      158.87 real      1105.94 user        72.63 sys
+          2156544000  maximum resident set size
+```
+
+Then the full set-up (its last lines are shown; it is the set-up of section 1) and the whole suite. Step
+9 is the M0 exit test, step 10 the M1 exit test, step 11 the M2 exit test, step 12 the M3 exit test.
+
+```
+$ scripts/m1-setup.sh
+the commitment equals the one recorded in tests/expected/gpt2-int.digests.txt
+
+=== what is on disk now (du counts in powers of 1024)
+780M	convert/.venv
+531M	attachments/raw/gpt2
+ 128057104 out/gpt2-int.bin
+uv keeps the packages it downloaded in its own cache, outside this checkout (uv cache dir).
+
+M1 SET-UP DONE (wall time of this script: 62 s)
+$ /usr/bin/time -l scripts/test-all.sh
+=== 1/12 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py)
+ok
+=== 2/12 packed kernel equals the plain loop (model/kernels)
+    Finished `release` profile [optimized] target(s) in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 3/12 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field)
+    Finished `release` profile [optimized] target(s) in 0.03s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 4/12 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host)
+    Finished `release` profile [optimized] target(s) in 0.33s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.72s
+=== 5/12 integer GPT-2, Python: primitives against the test vectors, synthetic models against plain integers; the check of the matrix products a second time in Python, on the synthetic models (convert/tests)
+Ran 26 tests in 3.116s
+OK
+=== 6/12 integer GPT-2, Rust: the same vectors and synthetic models, the claim encoding, the native reference of a request, the check of the matrix products and the witness (crates/model, claim, check, host), first with overflow checks, then optimised
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.01s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.43s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+    Finished `release` profile [optimized] target(s) in 0.01s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.35s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 7/12 crates/model and crates/check have no floating point and compile for SP1's guest target
+no f32 or f64 in crates/model/src and crates/check/src
+    Finished `release` profile [optimized] target(s) in 0.00s
+=== 8/12 the guest in SP1's executor, in mode plain and in mode checked, equals the native forward pass on the synthetic models; claims and hints it must refuse; the guest program holds no path of this machine; its inner loops can be read (crates/sp1, crates/guest)
+    Finished `release` profile [optimized] target(s) in 0.33s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.55s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+ok: model/guest_loops.py reads the guest's disassembly
+=== 9/12 full-size M0 exit test (scripts/m0-exit-test.sh)
+    Finished `release` profile [optimized] target(s) in 0.15s
+$ <repo>/spike/m0/target/release/m0 io both 100000000
+RESULT io mode=both bytes=100000000 cycles=740627505 gas=1691151270 wall_s=7.760 cycles_per_s=9.544e7 peak_rss_mb=7679 checks_passed=3
+          7679410176  maximum resident set size
+          8348523168  peak memory footprint
+$ <repo>/spike/m0/target/release/m0 io both 100000000 --no-gas
+RESULT io mode=both bytes=100000000 gas=off wall_s=5.514 peak_rss_mb=655 checks_passed=3
+           655212544  maximum resident set size
+           541049936  peak memory footprint
+wall time of this script: 36 s
+M0 EXIT TEST PASSED
+=== 10/12 M1 exit test on GPT-2 124M (scripts/m1-exit-test.sh)
+ok: tests/prompts/prompts.tokens.txt holds the token ids of tests/prompts/prompts.json: 20 texts, 1070 tokens, shortest 47, longest 78
+ok: convert/calibration/calibration.tokens.txt holds the token ids of convert/calibration/calibration.json: 12 texts, 761 tokens, shortest 51, longest 87
+    Finished `release` profile [optimized] target(s) in 0.04s
+Ran 5 tests in 2.304s
+OK
+wall time of this script: 118 s
+M1 EXIT TEST PASSED
+=== 11/12 M2 exit test, GPT-2 124M in the guest, mode plain (scripts/m2-exit-test.sh)
+    Finished `release` profile [optimized] target(s) in 0.01s
+    Finished `release` profile [optimized] target(s) in 0.51s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.56s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+$ /usr/bin/time -l crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-int.bin --request out/m2/gpt2-16x16.txt 2>&1 | tee out/m2/guest.txt
+RESULT execute mode=plain prompt=16 reply=16 weights_bytes=128057104 cycles=24116716849 gas=23026208459 wall_s=245.175 checks_passed=3
+      245.79 real       471.79 user         7.78 sys
+          5139398656  maximum resident set size
+          4854665536  peak memory footprint
+wall time of this script: 251 s
+M2 EXIT TEST PASSED
+=== 12/12 M3 exit test, GPT-2 124M in the guest, mode checked (scripts/m3-exit-test.sh)
+    Finished `release` profile [optimized] target(s) in 0.01s
+    Finished `release` profile [optimized] target(s) in 0.15s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.39s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.59s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+$ /usr/bin/time -l crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-int.bin --request out/m3/gpt2-16x16.txt --mode checked --hints out/m3/hints-16x16.bin 2>&1 | tee out/m3/guest.txt
+RESULT execute mode=checked prompt=16 reply=16 weights_bytes=128057104 hints_bytes=15317056 cycles=3260186740 gas=4557022592 wall_s=36.830 checks_passed=4
+       37.75 real        66.68 user         1.58 sys
+          5967314944  maximum resident set size
+          5676880768  peak memory footprint
+wall time of this script: 49 s
+M3 EXIT TEST PASSED
+wall time of this script: 471 s
+ALL TESTS PASSED
+      471.70 real       770.09 user        31.41 sys
+          7679410176  maximum resident set size
+```
+
+The quick tests once more, with everything built, and what the clone holds afterwards:
+
+```
+$ /usr/bin/time -l scripts/test-all.sh --quick
+=== 1/12 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py)
+ok
+=== 2/12 packed kernel equals the plain loop (model/kernels)
+    Finished `release` profile [optimized] target(s) in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 3/12 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field)
+    Finished `release` profile [optimized] target(s) in 0.03s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 4/12 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host)
+    Finished `release` profile [optimized] target(s) in 0.32s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.77s
+=== 5/12 integer GPT-2, Python: primitives against the test vectors, synthetic models against plain integers; the check of the matrix products a second time in Python, on the synthetic models (convert/tests)
+Ran 26 tests in 3.119s
+OK
+=== 6/12 integer GPT-2, Rust: the same vectors and synthetic models, the claim encoding, the native reference of a request, the check of the matrix products and the witness (crates/model, claim, check, host), first with overflow checks, then optimised
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.01s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.46s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+    Finished `release` profile [optimized] target(s) in 0.01s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.35s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 7/12 crates/model and crates/check have no floating point and compile for SP1's guest target
+no f32 or f64 in crates/model/src and crates/check/src
+    Finished `release` profile [optimized] target(s) in 0.01s
+=== 8/12 the guest in SP1's executor, in mode plain and in mode checked, equals the native forward pass on the synthetic models; claims and hints it must refuse; the guest program holds no path of this machine; its inner loops can be read (crates/sp1, crates/guest)
+    Finished `release` profile [optimized] target(s) in 0.15s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.56s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+ok: model/guest_loops.py reads the guest's disassembly
+=== 9/12 full-size M0 exit test: skipped (--quick)
+=== 10/12 M1 exit test on GPT-2 124M: skipped (--quick)
+=== 11/12 M2 exit test, GPT-2 124M in the guest, mode plain: skipped (--quick)
+=== 12/12 M3 exit test, GPT-2 124M in the guest, mode checked: skipped (--quick)
+wall time of this script: 16 s
+ALL TESTS PASSED
+       15.90 real        24.04 user         1.88 sys
+           872087552  maximum resident set size
+$ du -sh crates/sp1/target crates/guest/target target spike/m0/target convert/.venv attachments/raw/gpt2 out
+1.5G	crates/sp1/target
+189M	crates/guest/target
+142M	target
+1.4G	spike/m0/target
+815M	convert/.venv
+531M	attachments/raw/gpt2
+259M	out
+$ crates/sp1/target/release/intgpt2-sp1 program
+PROGRAM file_bytes=204536 file_sha256=0e3b80818ef5e1fa785ccdb5a4e2de7d0cdaa615924c5a9e6ce0683a45ec294e loaded_sha256=10f6914c0a107511eecd4bc63a22be7fcba1cc7f1ec9e4118e97710da96afe1b
+$ strings -a crates/guest/target/elf-compilation/riscv64im-succinct-zkvm-elf/release/intgpt2-guest | grep '\.rs' | grep -v '^library/' | sort
+cargo-home/registry/src/index.crates.io-1949cf8c6b5b557f/embedded-alloc-0.6.0/src/tlsf.rs
+cargo-home/registry/src/index.crates.io-1949cf8c6b5b557f/sp1-zkvm-6.10.0/src/allocators/embedded.rs
+cargo-home/registry/src/index.crates.io-1949cf8c6b5b557f/sp1-zkvm-6.10.0/src/lib.rs
+cargo-home/registry/src/index.crates.io-1949cf8c6b5b557f/sp1-zkvm-6.10.0/src/syscalls/halt.rs
+cargo-home/registry/src/index.crates.io-1949cf8c6b5b557f/sp1-zkvm-6.10.0/src/syscalls/io.rs
+src/main.rs
+zkvm-inference/crates/check/src/challenge.rs
+zkvm-inference/crates/check/src/checked.rs
+zkvm-inference/crates/check/src/checks.rs
+zkvm-inference/crates/check/src/request.rs
+zkvm-inference/crates/model/src/forward.rs
+zkvm-inference/crates/model/src/prim.rs
+zkvm-inference/crates/model/src/product.rs
+zkvm-inference/crates/model/src/weights.rs
+$ git status --short | wc -l
+       0
+```
+
+- **Run times** (measured, one run each). The quick tests as the first run in a fresh clone: 158.87 s, in
+  which cargo reports 56.10 s and `1m 00s` for the two builds that hold the SP1 SDK (steps 4 and 8). The
+  whole suite, once built: 471.70 s, in which the M0 exit test printed 36 s for itself, the M1 exit test
+  118 s, the M2 exit test 251 s and the M3 exit test 49 s. The quick tests once built: 15.90 s.
+- **`--quick` skips** steps 9 to 12: the full-size M0 runs, and the M1, M2 and M3 exit tests, which need
+  the GPT-2 download. It keeps every test on the synthetic models: the check natively, in Rust and in
+  Python, and the guest in both modes with the tests of the guest program (step 8).
+- **Memory.** The largest resident set of a single process was 2,156,544,000 bytes in the first quick
+  run, 7,679,410,176 bytes in the whole suite and 872,087,552 bytes in the quick run once built
+  (measured). In the whole suite that process is the M0 exit test's hash-and-sum over 100 MB, shown in
+  the block with the same figure; its peak memory footprint here was 8,348,523,168 bytes. The guest run of
+  the M3 exit test had 5,967,314,944 bytes resident and a peak memory footprint of 5,676,880,768 bytes,
+  the guest run of the M2 exit test 5,139,398,656 and 4,854,665,536.
+- **The guest program is the one of the first clone.** The `PROGRAM` line of this clone has the
+  `loaded_sha256` of sections 2 and 4, `10f6914c...fe1b`, in a folder whose path is longer. Its
+  `file_sha256` is another one; section 8 shows where the two files differ. The list of source names is
+  the list of section 4.
+- **The request of 16 + 16 tokens in mode checked a second time, in this second folder.** Inside the
+  suite the guest run reported the same 3,260,186,740 cycles and 4,557,022,592 PGU as in section 2, and
+  took 36.830 s against 36.779 s (measured).
+- **The M2 exit test now runs the guest of this milestone.** In mode plain it reported 24,116,716,849
+  cycles and 23,026,208,459 PGU here, as in section 4, where the record of milestone M2 has
+  24,147,804,228 and 23,056,097,599 for the guest of that milestone: the program changed between the
+  milestones (the figures measured; the two runs of this file agree with each other). The digest of the
+  logits is the same in all of them.
+- **Disk** (`du`, powers of 1024). A checkout that has run the suite holds 1.5G under `crates/sp1/target`,
+  189M under `crates/guest/target`, 142M under `target` and 1.4G under `spike/m0/target`, all ignored by
+  git. `out` is 259M here; with the hints of `scripts/m3-extra-runs.sh` it grows by 1.1G (section 4).
+  Nothing was installed outside the clone for this milestone; cargo keeps the crates it fetched in its
+  own cache, whose size was not measured.
+- `git status --short` prints no line at the end: the runs change no tracked file.
+
+## 6. The figures of all runs, the estimates of `model/designs.py`, and the bounds
+
+Four commands, run on this file with sections 5 and 8 in it, at the commit that adds this section. They
+need only Python 3, so they give the same output in any checkout of that commit.
+
+The run of section 2 beside mode plain, now with the two plain runs of this file:
+
+```
+$ python3 -I model/m3_checked.py | sed -n '/^== the run (measured)/,/^== where the cycles/p'
+== the run (measured): 3,260,186,740 cycles, 4,557,022,592 PGU; prompt 16, reply 16, weights file 128,057,104 bytes, hints 15,317,056 bytes, 4 checks against the native forward pass passed
+   PGU per cycle of the whole run: 1.398 (derived)
+   mode plain on the same request, the guest of milestone M2 (measured, research/runs/M2-exit-test.md): 24,147,804,228 cycles, 23,056,097,599 PGU, 0.955 PGU per cycle
+   plain over checked: 7.41 times the cycles, 5.06 times the PGU (derived). A cycle of mode checked costs more gas: more of its instructions are multiplications and SHA-256 rows
+   mode plain on the same request with the guest of this milestone, same program as the checked run (measured, in this file): 24,116,716,849 cycles, 23,026,208,459 PGU; plain over checked 7.40 times the cycles, 5.05 times the PGU (derived)
+   mode plain on the same request with the guest of this milestone, same program as the checked run (measured, in this file): 24,116,716,849 cycles, 23,026,208,459 PGU; plain over checked 7.40 times the cycles, 5.05 times the PGU (derived)
+== where the cycles of the run go (regions measured; shares, sums and differences derived)
+```
+
+The request of 512 + 512 tokens as run, every execution of this file, and the timed commands:
+
+```
+$ python3 -I model/m3_checked.py | sed -n '/^== the request of 512 + 512 tokens in mode checked, as run/,$p'
+== the request of 512 + 512 tokens in mode checked, as run (measured; the rest derived)
+   22,108,731,834 cycles, 31,330,818,140 PGU, 1.417 PGU per cycle; the execute call took 219.3 s, 1.008e+08 cycles per second
+   without the test aid: 21,236,730,778 cycles; the projection from 16 + 16 tokens was 2.286e+10, 1.077 times the run
+   stop rule of M3: 2.6e+11 cycles; the run is 0.085 times that. The rule does not fire
+   the estimate model/designs.py held before this milestone: 1.28e+10 to 2.60e+10 cycles, with no term for hashing the weights or for the challenges; the run without the test aid is inside that range
+   design 1 on the same request: 8.599e+11 cycles, projected from the plain guest's run of 16 + 16 tokens (model/m2_guest.py; not run: over two hours). Design 1 projected over design 2 measured: 38.9 times the cycles, 40.5 without the test aid (derived)
+   part                                                   cycles    share   rate
+   the pass over the weight matrices               2,350,191,610   10.63%   19.025 per multiply-accumulate
+   the per-token sums of products 1, 4, 5, 6, 7    3,191,199,132   14.43%   18.017 per multiply-accumulate
+   the scores check                                2,023,677,714    9.15%   21.427 per multiply-accumulate
+   the mix check                                   1,728,240,435    7.82%   18.299 per multiply-accumulate
+   deriving the challenges                           112,876,912    0.51%   389.4 per pair
+   copying the hints                                 293,558,063    1.33%   1.500 per value
+   SHA-256 of the hints                            2,666,067,920   12.06%   3.406 per byte
+   SHA-256 of the weights file, and loading it       452,544,954    2.05%   
+   everything that is not a product                8,418,374,038   38.08%   19.08 per nonlinear value (441,115,136 of them)
+   test aid: SHA-256 of the logits                   872,001,056    3.94%   
+   the two attention checks together: 19.863 cycles per multiply-accumulate; one hinted value, hashed and copied: 15.125 cycles
+   everything that is not a product, by what it grows with:
+     per position: 4,905,787,725 cycles, 58.3 % of it, over 264,241,152 values counted per position = 18.57 cycles per value
+     per attention pair: 2,817,517,722 cycles, 33.5 % of it, over 151,142,400 values counted per attention pair = 18.64 cycles per value
+     per logit: 694,765,282 cycles, 8.3 % of it, over 25,731,584 values counted per logit = 27.00 cycles per value
+   binding by SHA-256 on this request: hints and weights are 910,755,600 bytes; hashing them is 3,102,263,574 cycles, 14.03 % of the run (measured, share derived), and 1.155e+10 PGU at the 12.685 PGU per byte of the M0 run, 36.87 % of the PGU the run reported (projected)
+== every execution in the file, in order (measured; rates and GB derived; 1 GB = 10^9 bytes): 7
+    16 + 16  tokens, mode checked, gas estimation on :  3,260,186,740 cycles,  4,557,022,592 PGU,    36.8 s, 8.86e+07 cycles/s, 5.97 GB resident, 5.69 GB footprint
+    64 + 64  tokens, mode checked, gas estimation on :  4,536,845,609 cycles,  6,345,161,780 PGU,    48.1 s, 9.43e+07 cycles/s, 6.52 GB resident, 6.10 GB footprint
+   256 + 256 tokens, mode checked, gas estimation on : 10,819,522,496 cycles, 15,235,398,410 PGU,   108.5 s, 9.97e+07 cycles/s, 6.96 GB resident, 11.23 GB footprint
+   512 + 512 tokens, mode checked, gas estimation on : 22,108,731,834 cycles, 31,330,818,140 PGU,   219.3 s, 1.01e+08 cycles/s, 8.43 GB resident, 12.18 GB footprint
+    16 + 16  tokens, mode plain  , gas estimation on : 24,116,716,849 cycles, 23,026,208,459 PGU,   244.9 s, 9.85e+07 cycles/s, 5.14 GB resident, 4.86 GB footprint
+    16 + 16  tokens, mode plain  , gas estimation on : 24,116,716,849 cycles, 23,026,208,459 PGU,   245.2 s, 9.84e+07 cycles/s, 5.14 GB resident, 4.85 GB footprint
+    16 + 16  tokens, mode checked, gas estimation on :  3,260,186,740 cycles,  4,557,022,592 PGU,    36.8 s, 8.85e+07 cycles/s, 5.97 GB resident, 5.68 GB footprint
+   the 2 executions of 16 + 16 tokens in mode checked with gas estimation: cycles and PGU the same in each
+   the 2 executions of 16 + 16 tokens in mode plain with gas estimation: cycles and PGU the same in each
+   peak memory footprint of the runs in mode checked against the size of their hints: 15 MB of hints, 5.68 GB; 15 MB of hints, 5.69 GB; 65 MB of hints, 6.10 GB; 316 MB of hints, 11.23 GB; 783 MB of hints, 12.18 GB
+== wall time and largest resident set of every command shown under /usr/bin/time -l (measured; GB = 10^9 bytes, derived)
+     63.96 s  2,526,511,104 bytes =  2.53 GB  scripts/m1-setup.sh
+    113.79 s  5,972,983,808 bytes =  5.97 GB  scripts/m3-exit-test.sh
+     37.70 s  5,972,983,808 bytes =  5.97 GB  crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-in...
+    158.87 s  2,156,544,000 bytes =  2.16 GB  scripts/test-all.sh --quick
+    471.70 s  7,679,410,176 bytes =  7.68 GB  scripts/test-all.sh
+    245.79 s  5,139,398,656 bytes =  5.14 GB  crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-in...
+     37.75 s  5,967,314,944 bytes =  5.97 GB  crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-in...
+     15.90 s    872,087,552 bytes =  0.87 GB  scripts/test-all.sh --quick
+```
+
+- **The full request, part by part.** The parts add up to its 22,108,731,834 cycles; the script stops if
+  they do not. Everything that is not a product is the largest part, 38.08 %, at 19.08 cycles per
+  nonlinear value. The checks are four parts of 10.63 %, 14.43 %, 9.15 % and 7.82 %. Hashing the hints is
+  12.06 %.
+- **Rates on the full request**: 19.025 cycles per multiply-accumulate in the pass over the weight
+  matrices, 18.017 in the per-token sums, 19.863 in the attention checks (21.427 for the scores, 18.299
+  for the mix), 15.125 per hinted value, 389.4 per pair of challenges (derived). These are the rates
+  `model/designs.py` reads.
+- **The projection against the run.** From the request of 16 + 16 tokens the full request was projected
+  at 2.286 x 10^10 cycles without the test aid; the run has 21,236,730,778, so the projection was 1.077
+  times the run (derived). Most of the difference is the attention checks, which cost less per
+  multiply-accumulate on a long request.
+- **Design 1 against design 2 on the full request**: 38.9 times the cycles, from a projection of design 1
+  and a measurement of design 2 (derived). On the request of 16 + 16 tokens, where both were measured
+  with one program: 24,116,716,849 cycles against 3,260,186,740, 7.40 times, and 5.05 times the PGU
+  (derived; the first block).
+- **Cycles and PGU are the same** in the two runs of the request of 16 + 16 tokens in each mode. The two
+  runs of a mode were made in the two clones, whose folders have paths of different lengths: mode
+  checked in sections 2 and 5, mode plain in sections 4 and 5. The first recording of this file had
+  this line too: its two clones happened to give the same figures, and the difference showed in another
+  checkout (the check named at the top of this file). So this line alone does not show that the gas is
+  the same in every folder. Section 8 has the rest: the two clones load the same program, and the
+  program built before the correction gives two figures in folders of these two lengths.
+- **Memory.** The peak memory footprint of the runs in mode checked goes from 5.68 GB to 12.18 GB with
+  the size of the hints.
+- The last block lists each timed command once. The guest runs of the M2 and M3 exit tests appear inside
+  the whole suite of section 5, and the M3 one also inside the exit test of section 2.
+
+What `model/designs.py` prints when it reads its rates from this file, which is what the documents quote:
+
+```
+$ python3 -I model/designs.py
+== budget per multiply-accumulate (Llama 3.1 8B request, 7.553e+12 MACs)
+  10,000x: 57.08 ps of GPU time per MAC
+   1,000x: 5.71 ps of GPU time per MAC
+  one tree-level element per MAC (84.6 ps): 1.48e+04 x
+  one committed element per MAC (134.7 ps): 2.36e+04 x
+  one lookup per MAC (297.0 ps): 5.20e+04 x
+  two lookups per MAC: 1.04e+05 x
+== rates measured on the checked guest of GPT-2 124M (milestone M3), which replace the guesses
+  from the run of 512 + 512 tokens in research/runs/M3-exit-test.md (measured cycles of SP1's cycle tracker over counts that follow from the dimensions: derived, python3 -I model/m3_checked.py)
+  one multiply-accumulate of the check, both challenges: 19.02 cycles in the pass over a weight matrix, 18.02 in the per-token sums, 19.86 in the attention checks; the guess was 15
+  one hinted value: 15.13 cycles (3.406 per byte of SHA-256 over 4 bytes, and 1.50 to copy it); one pair of challenges: 389 cycles
+  everything that is not a product, per nonlinear value of GPT-2 124M: 19.08 cycles; the guess was 5 to 40
+== design 2, guest checks matmuls (Llama 3.1 8B), cycles per request (projected: the GPT-2 rates of the check and of the hints; the cost per nonlinear value is an assumption)
+  weight pass 1.428e+11 | per-token terms 4.959e+10 | attention 3.201e+10 | challenges 1.0e+09 | hints 3.2e+10 | weights hash 2.6e+10 | nonlinear values 5.503e+09
+   5 instr/value | one request 3.11e+11 cycles = 2.05e+05 x | weight pass and weights hash shared by a large batch = 9.43e+04 x | Airbender, 35.1 M/s (asserted, self-reported)
+   5 instr/value | one request 3.11e+11 cycles = 3.72e+05 x | weight pass and weights hash shared by a large batch = 1.71e+05 x | OpenVM, 19.4 M/s (asserted, vendor post)
+   5 instr/value | one request 3.11e+11 cycles = 9.21e+05 x | weight pass and weights hash shared by a large batch = 4.23e+05 x | SP1, 7.83 M/s (asserted, self-reported)
+   5 instr/value | one request 3.11e+11 cycles = 1.56e+04 x | weight pass and weights hash shared by a large batch = 7.14e+03 x | projected VM at 2.16 ns per cycle
+  10 instr/value | one request 3.38e+11 cycles = 2.24e+05 x | weight pass and weights hash shared by a large batch = 1.12e+05 x | Airbender, 35.1 M/s (asserted, self-reported)
+  10 instr/value | one request 3.38e+11 cycles = 4.05e+05 x | weight pass and weights hash shared by a large batch = 2.03e+05 x | OpenVM, 19.4 M/s (asserted, vendor post)
+  10 instr/value | one request 3.38e+11 cycles = 1.00e+06 x | weight pass and weights hash shared by a large batch = 5.04e+05 x | SP1, 7.83 M/s (asserted, self-reported)
+  10 instr/value | one request 3.38e+11 cycles = 1.69e+04 x | weight pass and weights hash shared by a large batch = 8.52e+03 x | projected VM at 2.16 ns per cycle
+  40 instr/value | one request 5.04e+11 cycles = 3.33e+05 x | weight pass and weights hash shared by a large batch = 2.22e+05 x | Airbender, 35.1 M/s (asserted, self-reported)
+  40 instr/value | one request 5.04e+11 cycles = 6.02e+05 x | weight pass and weights hash shared by a large batch = 4.01e+05 x | OpenVM, 19.4 M/s (asserted, vendor post)
+  40 instr/value | one request 5.04e+11 cycles = 1.49e+06 x | weight pass and weights hash shared by a large batch = 9.93e+05 x | SP1, 7.83 M/s (asserted, self-reported)
+  40 instr/value | one request 5.04e+11 cycles = 2.52e+04 x | weight pass and weights hash shared by a large batch = 1.68e+04 x | projected VM at 2.16 ns per cycle
+  19.08 cycles/value, the GPT-2 figure | one request 3.88e+11 cycles = 2.57e+05 x | weight pass and weights hash shared by a large batch = 1.45e+05 x | Airbender, 35.1 M/s (asserted, self-reported)
+  19.08 cycles/value, the GPT-2 figure | one request 3.88e+11 cycles = 4.64e+05 x | weight pass and weights hash shared by a large batch = 2.63e+05 x | OpenVM, 19.4 M/s (asserted, vendor post)
+  19.08 cycles/value, the GPT-2 figure | one request 3.88e+11 cycles = 1.15e+06 x | weight pass and weights hash shared by a large batch = 6.52e+05 x | SP1, 7.83 M/s (asserted, self-reported)
+  19.08 cycles/value, the GPT-2 figure | one request 3.88e+11 cycles = 1.94e+04 x | weight pass and weights hash shared by a large batch = 1.10e+04 x | projected VM at 2.16 ns per cycle
+== design 3, inner products free, nonlinear values still RISC-V code (Llama 3.1 8B)
+   5 instr/value: 1.82e+04 x | Airbender, 35.1 M/s (asserted, self-reported)
+   5 instr/value: 3.29e+04 x | OpenVM, 19.4 M/s (asserted, vendor post)
+   5 instr/value: 8.15e+04 x | SP1, 7.83 M/s (asserted, self-reported)
+   5 instr/value: 1.38e+03 x | projected VM at 2.16 ns per cycle
+  10 instr/value: 3.64e+04 x | Airbender, 35.1 M/s (asserted, self-reported)
+  10 instr/value: 6.58e+04 x | OpenVM, 19.4 M/s (asserted, vendor post)
+  10 instr/value: 1.63e+05 x | SP1, 7.83 M/s (asserted, self-reported)
+  10 instr/value: 2.75e+03 x | projected VM at 2.16 ns per cycle
+  40 instr/value: 1.45e+05 x | Airbender, 35.1 M/s (asserted, self-reported)
+  40 instr/value: 2.63e+05 x | OpenVM, 19.4 M/s (asserted, vendor post)
+  40 instr/value: 6.52e+05 x | SP1, 7.83 M/s (asserted, self-reported)
+  40 instr/value: 1.10e+04 x | projected VM at 2.16 ns per cycle
+  19.08 cycles/value, the GPT-2 figure (projected): 6.94e+04 x | Airbender, 35.1 M/s (asserted, self-reported)
+  19.08 cycles/value, the GPT-2 figure (projected): 1.26e+05 x | OpenVM, 19.4 M/s (asserted, vendor post)
+  19.08 cycles/value, the GPT-2 figure (projected): 3.11e+05 x | SP1, 7.83 M/s (asserted, self-reported)
+  19.08 cycles/value, the GPT-2 figure (projected): 5.26e+03 x | projected VM at 2.16 ns per cycle
+  target  1,000x at 35.1 M/s: 0.28 cycles per nonlinear value
+  target  1,000x at 53.5 M/s (marginal): 0.42 cycles per nonlinear value
+  target  2,000x at 35.1 M/s: 0.55 cycles per nonlinear value
+  target  2,000x at 53.5 M/s (marginal): 0.84 cycles per nonlinear value
+  target 10,000x at 35.1 M/s: 2.75 cycles per nonlinear value
+  target 10,000x at 53.5 M/s (marginal): 4.19 cycles per nonlinear value
+== design 4, two anchors for the nonlinear values only (Llama 3.1 8B); the matmul precompile is extra
+  2 committed elements + 3 lookups per value at tessera's measured unit costs: 6.4 GPU-s = 1.48e+02 x
+  each value read and written through VM memory, 9 cells per access at SP1's 2.60 ns per cell: 258 GPU-s = 5.98e+03 x
+== GPT-2 124M at 512 + 512 tokens (parameters 1.2432e+08, MACs 1.164e+11, nonlinear values 4.411e+08)
+  design 1, estimate: 5.67e+11 cycles (4.875 instructions per multiply-add, the hand-unrolled int8 loop); projected from the plain guest of milestone M2: 8.60e+11 cycles (python3 -I model/m2_guest.py)
+  design 2 at the measured rates, in cycles: weight pass 2.350e+09 | per-token sums 3.191e+09 | attention checks 3.752e+09 | challenges 1.129e+08 | hints 2.960e+09 | weights hash 4.525e+08 | nonlinear values 8.418e+09 | total 2.124e+10 (derived)
+  design 2, the run itself: 22,108,731,834 cycles and 31,330,818,140 PGU for 512 + 512 tokens in SP1's executor (measured), of which 872,001,056 cycles hash the logits, a test aid that a prover would drop: 21,236,730,778 without it (derived). The formula gives 1.0000 times that
+  design 1 projected over design 2 measured: 38.9 times the cycles; over the estimate of design 1: 25.7 (derived)
+  GPU time and rental cost at each published rate, at $0.602074 per RTX 5090-hour (projected; design 2 from the measured cycles)
+  Airbender, 35.1 M/s (asserted, self-reported): design 1 5.67e+11 cycles = 4.5 GPU-h ($2.70); from the M2 run 8.60e+11 cycles = 6.8 GPU-h ($4.10)
+      design 2: 2.21e+10 cycles = 10 GPU-min ($0.11)
+  OpenVM, 19.4 M/s (asserted, vendor post): design 1 5.67e+11 cycles = 8.1 GPU-h ($4.89); from the M2 run 8.60e+11 cycles = 12.3 GPU-h ($7.41)
+      design 2: 2.21e+10 cycles = 19 GPU-min ($0.19)
+  SP1, 7.83 M/s (asserted, self-reported): design 1 5.67e+11 cycles = 20.1 GPU-h ($12.12); from the M2 run 8.60e+11 cycles = 30.5 GPU-h ($18.37)
+      design 2: 2.21e+10 cycles = 47 GPU-min ($0.47)
+== hints: how many values the host hands to the guest (derived), and what they cost in the guest
+  GPT-2 124M: 1.96e+08 hinted values = 0.78 GB as int32; at 15.13 cycles per value 2.96e+09 cycles (derived from the measured rates); the guess before milestone M3 was 1.0e+09
+  Llama 3.1 8B: 2.15e+09 hinted values = 8.59 GB as int32; at 15.13 cycles per value 3.25e+10 cycles (projected); the guess before milestone M3 was 1.5e+10
+== Llama 3.1 8B, design 2 at 10 cycles per nonlinear value and 35.1 M cycles per second: 2.24e+05 x = 9,643 GPU-s = 2.7 GPU-h ($1.61) (projected)
+== Llama 3.1 8B, design 2 at 19.08 cycles per nonlinear value and 35.1 M cycles per second: 2.57e+05 x = 11,067 GPU-s = 3.1 GPU-h ($1.85) (projected)
+```
+
+- The second block of this output is clause 3 of the exit test in its final form: the rates of the run
+  of 512 + 512 tokens in place of the guesses.
+- **GPT-2 124M.** The line `design 2 at the measured rates` lays the run out with the formula; its total
+  is the run without the test aid, to four decimals. The GPU times and prices are projections from
+  published prover rates and a rental index; nothing was proved, and no GPU was used.
+- **Llama 3.1 8B.** Every figure is a projection: the rates of the check, of the challenges and of the
+  hints are those of the GPT-2 guest, the weights are priced as one byte each at the rate of the hash,
+  and the cost per nonlinear value is the assumed 5, 10 or 40 instructions, with one more line at the
+  19.08 cycles that GPT-2 measured. No integer version of that model exists here and none of it was run.
+- These are estimates for a workload the zkVMs named in the output were not built for; they are not a
+  benchmark of any of them.
+
+The bounds of the sums inside the check (`specs/SPEC-0002-checked-matmul.md`, section 7):
+
+```
+$ python3 -I model/m3_bounds.py
+== the field: p = 2^61 - 1 = 2,305,843,009,213,693,951; a signed 128-bit integer holds magnitudes below 2^127
+   largest model a weights file may describe (SPEC-0003, section 5.1): a weight matrix of up to 16,777,216 rows (the vocabulary) and 16,384 inputs, 65,536 positions, 4,096 entries per head (one head)
+== the largest magnitude of each accumulation of crates/check (derived)
+   sum                                                   any file  GPT-2 124M   where
+   pass over a weight matrix: sum_i W[i][j] * r[i]     below 2^92  below 2^84   field::dot_column
+   weight product, hinted side: sum_i Y[i] * r[i]     below 2^116 below 2^108   field::dot in checks::Linear::row
+   weight product, operand side: sum_j X[j] * v[j]    below 2^106  below 2^87   field::dot in checks::Linear::row
+   scores, running sum: u[c] + K[i][c] * r[i]          below 2^93  below 2^73   checks::Scores::row
+   scores, hinted side: sum_{j<=i} S[i][j] * r[j]     below 2^108 below 2^101   field::dot in checks::Scores::row
+   scores, operand side: sum_c Q[i][c] * u[c]         below 2^104  below 2^79   field::dot in checks::Scores::row
+   mix, per position: z[j] = sum_c V[j][c] * r[c]     below 2^104  below 2^81   field::dot in checks::Mix::value
+   mix, hinted side: sum_c O[i][c] * r[c]             below 2^104  below 2^97   field::dot in checks::Mix::row
+   mix, operand side: sum_{j<=i} P[i][j] * z[j]       below 2^108  below 2^77   field::dot in checks::Mix::row
+   difference of the two sides of a check             below 2^117 below 2^109   field::agree
+   all 10 are below 2^127; the largest is below 2^117, 10 bits to spare
+   the mix weights of a row are not negative and sum to at most 2^16, so for GPT-2 124M the operand side of the mix is bounded by that sum, not by the number of positions
+== reduction to a field element (field::reduce), for any signed 128-bit integer x
+   x = lo + 2^61 * mid + 2^122 * top with lo, mid below 2^61 and -32 <= top <= 31; lo + mid + (p + top) is at most 6,917,529,027,641,081,884, below 2^63, so it fits an unsigned 64-bit integer
+   folded once more it is at most p + 2, below 2 p: one conditional subtraction gives a value below p
+== why equality in the field is equality of integers, for one result
+   a hinted result is a 32-bit word, at most 2^31 in magnitude; the product it stands for is at most 2^31 - 1 (SPEC-0003, section 7); they differ by at most 4,294,967,295, below 2^32, which is below p: a difference that is not zero is not zero in the field
+== a challenge entry: 61 bits of a hash
+   a 61-bit string takes 2^61 values and the field has p = 2^61 - 1 elements: the one string that is not a field element, p itself, is mapped to 0, so 0 is drawn with probability 2 / 2^61 and every other element with 1 / 2^61, if the hash output is uniform (an assumption about SHA-256, not a result)
+   log2(p) = 61.000000
+```
+
+## 7. Not done, and limits
+
+- Nothing was proved, and no GPU was used. Cycles and PGU are what SP1's executor reports.
+- **No security claim.** The check is specified as built in `specs/SPEC-0002-checked-matmul.md`, a draft
+  whose section 9 is a sketch. This file shows that honest hints pass and that the changed hints of the
+  tests are rejected. It shows nothing about hints chosen to pass, and the wrong hints tried are on small
+  synthetic models; the tamper tests on GPT-2 124M are milestone M4.
+- One model, two requests analysed in full, one machine; wall times and memory are single runs.
+- Design 1 was not run on the request of 512 + 512 tokens. Its figure is the projection of milestone M2.
+- Nothing was tuned: the loops of the check are as the compiler left them, the running sum of the scores
+  check is reduced at every step, the code outside the products is that of milestone M1, and weights and
+  hints are hashed with SHA-256.
+- SP1's cycle tracker reports cycles, not gas. The PGU of the hashes is a projection from the rate of the
+  M0 run, and how the rest of the PGU divides between the checks and the other code was not measured.
+- The reported PGU counts memory rows per chunk of the gas estimator, not per proving shard
+  (`research/evidence/sp1-findings.md`, section H4), and leaves out the initialise and finalise rows of
+  memory (`research/runs/M0-exit-test.md`, section 5): for a guest that reads 0.91 GB of input that is a
+  cost the report does not show. It is not the cost of a proof.
+- The guest program is the same in the two clones of this file in what the executor loads, and its file
+  is not (section 8). Nothing was tried on another machine, another operating system or another build of
+  the toolchain; SP1's Docker build was not used, and no verification key was computed. The prover gas
+  is reproduced by the commands of this file as far as that goes.
+- A failed check stops the guest with a panic, exit code 1. Whether it should use the exit code that SP1
+  gives to a prover's bad input was not looked into (`specs/SPEC-0002-checked-matmul.md`, section 14).
+- The public values still hold a digest of the logits that only the tests need: 3.94 % of the cycles of
+  the full request.
+- Decision P-8, how weights and hints are bound, is not made. SHA-256 is the working choice.
+
+## 8. The guest program and the folder of the checkout: before and after the correction
+
+Recorded in the second clone directly after section 5, at the same commit, between 06:59 and 07:03 on
+22 Nov 2026 local time. This section is the test of the cause that the top of this file names. The
+commands are run from the second clone, `another-place`; `../clean` is the first clone, of sections 1 to
+4, which was still in place beside it.
+
+The corrected program in the two clones, the first clone first:
+
+```
+$ ../clean/crates/sp1/target/release/intgpt2-sp1 program; crates/sp1/target/release/intgpt2-sp1 program
+PROGRAM file_bytes=204536 file_sha256=5b8475813d5154175f54afa3d278b63e95e2a979822acbeb5d445af2237ae168 loaded_sha256=10f6914c0a107511eecd4bc63a22be7fcba1cc7f1ec9e4118e97710da96afe1b
+PROGRAM file_bytes=204536 file_sha256=0e3b80818ef5e1fa785ccdb5a4e2de7d0cdaa615924c5a9e6ce0683a45ec294e loaded_sha256=10f6914c0a107511eecd4bc63a22be7fcba1cc7f1ec9e4118e97710da96afe1b
+```
+
+- **What the executor loads is the same** in the two folders: one `loaded_sha256`. The files are not
+  the same: two values of `file_sha256`, for files of the same size.
+
+Where the two files differ. `llvm-nm` lists the symbols of a program; it is part of the `succinct` Rust
+toolchain, like the `llvm-objdump` that `model/guest_loops.py` uses. The loop prints, for each clone, the
+hash that the names of the symbols carry for each crate of this repository in the guest. The last
+command compares the address and the kind of every symbol of the two files and counts the lines that
+differ.
+
+```
+$ NM="$(ls "$(rustc +succinct --print sysroot)"/lib/rustlib/*/bin/llvm-nm)"
+ELF=crates/guest/target/elf-compilation/riscv64im-succinct-zkvm-elf/release/intgpt2-guest
+for clone in ../clean .; do "$NM" $clone/$ELF | grep -o "Cs[0-9A-Za-z]*_13intgpt2_[a-z]*" | sort -u | tr "\n" " "; echo; done
+diff <("$NM" -n ../clean/$ELF | cut -d" " -f1,2) <("$NM" -n $ELF | cut -d" " -f1,2) | wc -l
+Cs4xOKF8aqIk5_13intgpt2_check Csib7WKYZqxPH_13intgpt2_claim Csk4eJWuVWUfW_13intgpt2_model CskhxAbd1CBrH_13intgpt2_guest 
+Cs6dNrEgFsbKQ_13intgpt2_check CshhLXZTLWldx_13intgpt2_model CsiaAd5QdwQNx_13intgpt2_guest CsjXzDdc5Stma_13intgpt2_claim 
+       0
+```
+
+- **The names of the symbols differ, their addresses and kinds do not.** Each of the four crates of
+  this repository in the guest has another hash in its names in the second clone; the comparison of
+  addresses and kinds prints 0. The symbol table is not loaded: the executor takes the entry point and
+  the load segments (`research/evidence/sp1-findings.md`, section H10), and the guest keeps the table
+  because `model/guest_loops.py` finds the loops by the names in it. Cargo hands the compiler those
+  hashes; why they depend on the folder was not looked into.
+
+The program as it was built before the correction. Two more clones are made from this one, in folders
+whose paths have the lengths of the two clones of this file, and checked out at commit `f545b4f`, the
+last commit of the first recording. In each the guest is built, and the request of 16 + 16 tokens is run
+in mode checked on the weights file and the hints of this clone. Only the cycles and the gas of each run
+are printed, and not as a `RESULT` line, so that `model/m3_checked.py`, which reads this file, does not
+take these two runs for runs of the corrected program.
+
+```
+$ source scripts/env.sh
+HERE="$PWD"
+ELF=crates/guest/target/elf-compilation/riscv64im-succinct-zkvm-elf/release/intgpt2-guest
+GAS=""
+for name in older older-program; do
+  git clone -q . ../$name && git -C ../$name checkout -q f545b4f && cd ../$name
+  echo "== ../$name, at commit $(git rev-parse --short HEAD): the path of this folder has $(pwd | tr -d "\n" | wc -c | tr -d " ") characters"
+  (cd crates/sp1 && cargo build --release 2>&1 | grep -E "^(error|    Finished)")
+  echo "guest program: $(wc -c < $ELF | tr -d " ") bytes; strings in it that hold the path of this folder: $(strings -a $ELF | grep -c "$PWD")"
+  RUN="$(crates/sp1/target/release/intgpt2-sp1 execute --weights "$HERE/out/gpt2-int.bin" --request tests/requests/gpt2-16x16.txt --mode checked --hints "$HERE/out/m3/hints-16x16.bin" | sed -n "s/^RESULT execute \(mode=checked prompt=16 reply=16\) .*\(cycles=[0-9]* gas=[0-9]*\).*/\1 \2/p")"
+  echo "the program built in this folder: $RUN"
+  GAS="$GAS ${RUN##*gas=}"
+  cd "$HERE"
+done
+set -- $GAS
+echo "== prover gas of the program built in ../older less that of the program built in ../older-program (derived): $(($1 - $2))"
+== ../older, at commit f545b4f: the path of this folder has 127 characters
+    Finished `release` profile [optimized] target(s) in 1m 00s
+guest program: 205496 bytes; strings in it that hold the path of this folder: 8
+the program built in this folder: mode=checked prompt=16 reply=16 cycles=3260186740 gas=4557022593
+== ../older-program, at commit f545b4f: the path of this folder has 135 characters
+    Finished `release` profile [optimized] target(s) in 56.02s
+guest program: 205544 bytes; strings in it that hold the path of this folder: 8
+the program built in this folder: mode=checked prompt=16 reply=16 cycles=3260186740 gas=4557022592
+== prover gas of the program built in ../older less that of the program built in ../older-program (derived): 1
+```
+
+- **Before the correction the prover gas depended on the folder.** Built in a folder whose path has 127
+  characters, the program was 205,496 bytes and reported 4,557,022,593 PGU; built in a folder whose path
+  has 135 characters, it was 205,544 bytes and reported 4,557,022,592 PGU (measured). Each held the path
+  of its folder in 8 strings. The cycles were the same, 3,260,186,740. The last line of the block is the
+  difference of the two gas figures (derived).
+- **Since the correction it does not, in folders of these two lengths.** The clones of sections 2 and 5
+  lie in folders of the same two lengths, load the same program and report 4,557,022,592 PGU both
+  (measured). The first of the two older programs has the size of the program of the first recording
+  of this file, 205,496 bytes, and reports the prover gas that recording had for this request; the
+  second reports the figure of the corrected program.
+- **This block is the one part of this file whose figures depend on the folder it is run in**; that is
+  what it shows. In folders with paths of other lengths, or on a machine whose cargo home has a path
+  of another length, the two older programs may report other figures, or one figure twice.
+- **Why.** SP1 counts a row of its table `StateBump` for an instruction that is not a branch or a jump
+  when execution runs on from it into the next 2^16 bytes of code, and the strings with the paths lie
+  in front of the code, so their length decides which instruction that is (read in the source at
+  `d83ed91`; `research/evidence/sp1-findings.md`, section H10). How many such rows a run has is not in
+  SP1's report: the explanation is what the source says and what this block agrees with, not a count.
+- **What this section does not show:** that the program is the same on another machine, with another
+  operating system or another build of the toolchain. That was not tried.

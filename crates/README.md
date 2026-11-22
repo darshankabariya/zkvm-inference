@@ -38,9 +38,9 @@ registry crates lie, becomes `cargo-home`.
 
 Why it matters: without the flags those names are absolute paths, a longer path moves the code that
 lies after the strings, and SP1's prover gas depends on where the code lies. The same request then
-reported a gas figure one unit apart in two checkouts, with the same cycle count (measured,
-`research/runs/M3-exit-test.md`, section 8; what was read in SP1's source is in
-`research/evidence/sp1-findings.md`, section H10).
+reported a gas figure one unit apart in two checkouts, with the same cycle count (the two figures
+measured, their difference derived: `research/runs/M3-exit-test.md`, section 8; what was read in SP1's
+source is in `research/evidence/sp1-findings.md`, section H10).
 
 ```
 crates/sp1/target/release/intgpt2-sp1 program

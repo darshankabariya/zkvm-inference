@@ -883,11 +883,12 @@ on the synthetic models, the same check a second time in Python, the host's witn
 guest in mode checked with the hints it must refuse, a build of `crates/check` for the guest target, the
 scripts `m3_bounds.py`, `m3_checked.py` and `guest_loops.py`, and as step 12 the M3 exit test. Recorded in
 a second fresh clone (`research/runs/M3-exit-test.md`, section 5; measured, one run each): the quick
-tests take 146.52 s as the first run in a fresh clone, which compiles the SP1 SDK twice, and 16.59 s once
-built; the whole suite takes 470.40 s once built, of which the M0 exit test printed 36 s for itself, the
+tests take 158.87 s as the first run in a fresh clone, which compiles the SP1 SDK twice, and 15.90 s once
+built; the whole suite takes 471.70 s once built, of which the M0 exit test printed 36 s for itself, the
 M1 exit test 118 s, the M2 exit test 251 s and the M3 exit test 49 s. `--quick` skips the last four
 steps: the full-size M0 runs and the M1, M2 and M3 exit tests. `scripts/m3-extra-runs.sh`, the runs up
-to 512 + 512 tokens, is not part of the suite and took 651 s.
+to 512 + 512 tokens, is not part of the suite and took 648 s. (These are the times of the second
+recording; the entry below says why there is one.)
 
 One thing to know when reading older records: the M2 exit test now runs the guest of M3, whose mode plain
 takes 24,116,716,849 cycles for the request of 16 + 16 tokens where the guest of M2 took 24,147,804,228
@@ -1025,12 +1026,15 @@ Wall times and memory are new single runs: for the full request 219.3 s and a pe
 12.18 GB, where the first recording had 221.0 s and 11.93 GB (measured, one run each; the GB derived).
 The derived figures that take the prover gas print the same digits as before: the ratios of mode plain
 to mode checked, the PGU per cycle, and the shares of the gas that the hashes are projected to take
-(`python3 -I model/m3_checked.py`). The table of the entry above was brought up to the second recording.
+(`python3 -I model/m3_checked.py`). The table of the entry above and its run times of the test suite were brought up to the second
+recording. The suite now also runs the four tests of `crates/sp1/tests/program.rs`, in step 8 and in
+the M2 and M3 exit tests.
 
 **What changed in the documents.** The two gas figures and the wall times and memory of the runs,
 wherever they were quoted: `README.md`, `docs/02-designs.md`, `docs/04-zkvm-choice.md`,
 `docs/05-open-questions.md`, `plan/ARCHITECTURE.md`, `specs/SPEC-0002-checked-matmul.md` (one row of its
-table of measurements; still Draft, nothing else in it changed) and this log. `docs/05-open-questions.md`
+table of measurements; still Draft, nothing else in it changed) and this log; the run times of the suite
+in `README.md`; the status of M3 in `plan/BUILD-PLAN.md`. `docs/05-open-questions.md`
 no longer says that the executor's memory stayed under half of the machine's: the full request now
 peaked at 12.18 GB. New text: `crates/README.md` ("The guest program and the folder of the checkout"),
 `research/evidence/sp1-findings.md` (section H10), a row in `docs/04-zkvm-choice.md` ("Seen at milestone
