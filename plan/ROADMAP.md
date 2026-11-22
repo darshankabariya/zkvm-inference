@@ -10,11 +10,11 @@ re-ordered whenever a result changes what matters.
 | 0. Collect | everything known is in the repository: baseline, designs, prior art, sources, draft specs | done, 20 Nov 2026 |
 | 1. Choose | one direction, the first model, the first zkVM | done, 21 Nov 2026: design 2 on GPT-2 124M (`DECISIONS.md`, D-006), on SP1, confirmed at milestone M0 (D-007) |
 | 2. Go public | the repository is safe and clear for strangers | open; every box in `PUBLIC-RELEASE-CHECKLIST.md`; target about 27 Nov 2026, owner's call |
-| 3. Build | the first prover, milestones M0 to M6 | M0 passed on 21 Nov 2026, M1, M2, M3 and M4 on 22 Nov 2026; M5, the first proof, is next and needs a go-ahead with a stated cost; `BUILD-PLAN.md` |
+| 3. Build | the first prover, milestones M0 to M6 | M0 passed on 21 Nov 2026, M1, M2, M3 and M4 on 22 Nov 2026; part A of M5, everything before a GPU is rented, was done on 22 Nov 2026; part B, the proof of GPT-2 124M on a rented GPU, is next and needs a go-ahead with a stated cost; `BUILD-PLAN.md` |
 | 4. Scale or stop | decide from measured cost: a larger model, a precompile (design 3), or stop | after M6 |
 
-Phases 2 and 3 are independent. M0 to M4 cost no money and are done. M5 and M6 need a stated GPU budget
-and a go-ahead.
+Phases 2 and 3 are independent. M0 to M4 and part A of M5 cost no money and are done. Part B of M5 and M6
+need a stated GPU budget and a go-ahead.
 
 ## Backlog
 
@@ -66,11 +66,17 @@ and a go-ahead.
 
 ### Later
 
-- [ ] Before M5: check the GPU to rent against section 2.8 of NVIDIA's driver licence, which limits
+- [x] Before M5: check the GPU to rent against section 2.8 of NVIDIA's driver licence, which limits
       GeForce drivers to owned hardware outside data centres, and read the rental provider's terms
-      (`ARCHITECTURE.md`, risk 5; Q18). If it changes the card, the cost figures change with it: a
-      question of direction, for the research session.
-- [ ] M5 and M6: a real proof, then the full request.
+      (`ARCHITECTURE.md`, risk 5; Q18). Done on 22 Nov 2026 for an NVIDIA L40S
+      (`../research/evidence/sp1-findings.md`, section H13); not an approval to rent. The cost figures
+      still assume another card: a question of direction, for the research session.
+- [x] M5, part A: the command that proves, the verifier, a real proof of a synthetic model on the CPU, the
+      scripts for the GPU machine (`../research/runs/M5-exit-test.md`). Done on 22 Nov 2026.
+- [ ] Decide whether a proving time measured on the rented machine may be published, in view of the
+      provider's clause on benchmarks (section H13 of the SP1 findings). For the owner, before part B's
+      figures are published.
+- [ ] M5, part B, and M6: a proof of GPT-2 124M, then the full request.
 - [ ] Paper costing of one inner-product precompile through a zkVM's memory model (design 3).
 - [ ] Design note on where tensors live for a tensor extension (design 4, Q20).
 - [ ] A second zkVM, to show the guest library is portable.

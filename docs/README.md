@@ -26,9 +26,11 @@ what is still a guess. It contains no build planning; that lives in `../plan/`.
     request (`05-open-questions.md`, "What milestone M0 measured", "What milestone M2 measured" and "What
     milestone M3 measured"). The same day the checked guest was given changed inputs, a changed weight,
     prompt token, reply token or hint, in 27 cases, and stopped in each for the reason the change
-    implies (measured; "What milestone M4 showed"). Nothing has been proved, and no security claim is
-    made for the check: a changed input that was refused says nothing about the ones that were not
-    tried.
+    implies (measured; "What milestone M4 showed"). What has been proved, also that day, is a run of that
+    guest on a small synthetic model, on a laptop's CPU, with a verifier that accepted it and refused the
+    changed proofs and claims that were tried (measured; "What part A of milestone M5 showed"). It says
+    nothing about GPT-2. No proof of GPT-2 exists, and no security claim is made for the check: a changed
+    input that was refused says nothing about the ones that were not tried.
 
 ## The three paths
 
@@ -56,8 +58,8 @@ path B from one operation to a small set.
 | `../specs/SPEC-0003-integer-gpt2.md` | the integer version of GPT-2 that the first build is about, and the matrix products the check covers |
 | `FAQ.md` | the questions already asked, with short answers |
 | `03-prior-art.md` | who has done what |
-| `04-zkvm-choice.md` | how the six zkVMs differ, why SP1 was chosen, and what milestones M0, M2, M3 and M4 confirmed or showed on SP1 |
-| `05-open-questions.md` | what is assumed or unknown, what milestones M0, M1, M2 and M3 measured, and what the tamper tests of M4 showed |
+| `04-zkvm-choice.md` | how the six zkVMs differ, why SP1 was chosen, and what milestones M0, M2, M3 and M4 and part A of M5 confirmed or showed on SP1 |
+| `05-open-questions.md` | what is assumed or unknown, what milestones M0, M1, M2 and M3 measured, and what the tamper tests of M4 and the first proofs of M5 showed |
 | `01-baseline.md`, section 3 | the per-zkVM facts, when a detail is needed |
 | `06-sources.md`, `../research/evidence/` | where each figure comes from |
 

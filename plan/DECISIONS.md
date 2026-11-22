@@ -156,3 +156,13 @@ a commitment that lets a batch of requests share the weights. Changing the choic
 `crates/check/src/challenge.rs`, the three places that compute the model commitment (`SPEC-0003`,
 section 6) and `SPEC-0002`, section 6.
 
+### P-8 and P-9 after part A of milestone M5 (22 Nov 2026; a note, not a decision)
+
+Both are still pending. Part A of M5 made the command that proves and the verifier with the working
+choices: SHA-256 for the hints, the challenges and the model commitment (P-8), and a panic, exit code 1,
+for a failed check (P-9). The verifier accepts exit code 0 and no other, so P-9 changes nothing for it.
+The program those choices give now has an identity, the hash of its verifying key in
+`crates/verifier/program.txt`, and proofs of it exist, on a synthetic model
+(`../research/runs/M5-exit-test.md`). Changing either choice later means a new guest program: a new
+verifying key, the runs of M3 recorded again, and every proof made before refused by the verifier. If
+either is to change, the cheapest time is before part B proves GPT-2 124M on the rented GPU machine.

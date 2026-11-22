@@ -115,7 +115,8 @@ stated limit on one execution, a published cost model, and a CUDA prover. ZisK i
 the better home for design 3. Its licence ("MIT OR Apache-2.0", GPU prover included) was read and its
 executor was run on the development machine at milestone M0, at milestone M2 it executed the integer
 GPT-2 on a short request, at milestone M3 the checked guest on a full one, and at milestone M4 the
-checked guest on changed inputs; its prover has not been run. → `04-zkvm-choice.md`.
+checked guest on changed inputs. Its CPU prover proved the checked guest on a small synthetic model at
+part A of milestone M5; its GPU prover has not been run. → `04-zkvm-choice.md`.
 
 **Has anything been run inside a zkVM?**
 Yes, in SP1's executor, which runs a guest and counts its instructions without proving anything. On
@@ -126,9 +127,20 @@ checked guest of design 2 is measured against. The same day the guest ran in its
 it computed no matrix product, took each one as a hint and checked it by a random projection, and gave
 the same integers in 3,260,186,740 cycles, 7.41 times fewer than that first guest took and 7.40 times fewer
 than the same program takes in its plain mode; a full request of 512 + 512 tokens took
-22,108,731,834 cycles (measured; the ratios derived). No proof has been generated, and the check comes
-with no security claim: its argument is a sketch.
+22,108,731,834 cycles (measured; the ratios derived). No proof of GPT-2 has been generated, and the check
+comes with no security claim: its argument is a sketch.
 → `05-open-questions.md`, "What milestone M2 measured" and "What milestone M3 measured".
+
+**Has anything been proved?**
+One small thing, on 22 Nov 2026 (part A of milestone M5): a run of the checked guest on a synthetic model
+with random weights, 4 prompt and 5 reply tokens, 597,503 cycles, with SP1's CPU prover on a laptop. The
+proof has 1,272,695 bytes, took 36.523 s to make, and a verifier that has no weights, no hints and no
+prover accepted it in 0.03 s (measured). The verifier refused what was changed, each for the reason
+expected: a claim with another mode, model commitment, semantics identifier, prompt token or reply token,
+changed public values, a changed and a truncated proof, a proof of another program, and a proof of a run
+that stopped (measured). That says nothing about GPT-2, does not predict a GPU, and is no security claim:
+a proof that was refused shows that this change was refused. A proof of GPT-2 124M is part B, on a rented
+GPU, and not started. → `05-open-questions.md`, "What part A of milestone M5 showed".
 
 **What happens when the guest is given something false?**
 In each of the 27 cases that were tried, it stopped and said why. That is a statement about those cases,

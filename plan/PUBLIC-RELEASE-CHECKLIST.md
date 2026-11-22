@@ -33,10 +33,13 @@ Tick every box in one pull request. The switch from private to public is the own
 
 ## Claims
 
-- [ ] The README says in its first lines that this is research with no working prover (no proof, no
-      verifier, no security claim), if that is still true. Since milestone M2 there is a guest program,
-      and since milestone M3 it checks its matrix products instead of computing them; the README must
-      not present it as a prover, and must not present the check as sound or secure.
+- [ ] The README says in its first lines what exists: since part A of milestone M5 a command that proves
+      and a verifier, a proof of a synthetic model only, no proof of GPT-2 and no security claim, if that is
+      still true. Since milestone M2 there is a guest program, and since milestone M3 it checks its matrix
+      products instead of computing them; the README must not present the check as sound or secure.
+- [ ] The rental provider's clause on benchmarks was decided on before any proving time measured on a
+      rented machine is published (`research/evidence/sp1-findings.md`, section H13); no price and no offer
+      of a provider is tracked.
 - [ ] Nothing presents the ideas as new. `docs/03-prior-art.md` is linked from the README.
 - [ ] No security level is claimed. Draft specifications say "Draft".
 

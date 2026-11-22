@@ -1414,3 +1414,111 @@ counts; sentences that state what a case must do to pass, or the question the te
 four clauses of the exit test as `plan/BUILD-PLAN.md` words it and `scripts/m4-exit-test.sh` prints
 it, each with the count of its cases. The script was not touched, so the record stands as recorded.
 The search was made by hand in this session and is not a script of the repository.
+
+## 22 Nov 2026: milestone M5, part A: the first proof of a synthetic model, the verifier, the scripts for the GPU machine
+
+Part A of M5 is everything that can be done before a GPU is rented: on one laptop, at no cost. **Passed, as
+part A is worded in the transcript.** The exit test of M5 in `plan/BUILD-PLAN.md` is completed by part B, a
+proof of the request of 16 + 16 tokens of GPT-2 124M on a rented GPU machine, which is not started.
+Transcript: `research/runs/M5-exit-test.md`, part A. Derived figures: `python3 -I model/m5_proof.py`.
+
+**What was proved is a run on a synthetic model with random weights, with SP1's CPU prover. It says nothing
+about GPT-2 and does not predict a GPU. No security claim is made.**
+
+### What was found
+
+1. **A real proof.** The checked guest, the program of the record of M3, on `synth-c` with 4 + 5 tokens:
+   597,503 cycles and 769,888 PGU in the executor, the fewest of the three synthetic models for that request
+   (`synth-a` 2,114,243 cycles, `synth-b` 2,748,708). Compressed: 36.523 s of proving, 45.61 s for the whole
+   command, 10,657,382,400 bytes of peak resident memory, a peak memory footprint of 13,590,607,816 bytes,
+   a proof file of 1,272,695 bytes. Core, for comparison: 14.929 s, 2,802,413 bytes. All measured, one run
+   each, with one SP1 worker of each kind. The first settings tried were enough.
+2. **The verifier accepts it** in 0.03 s: key of the recorded program, exit code 0, public values bound by
+   the proof, SP1's verifier, and the public values exactly the claim followed by the digest of the logits,
+   which is reported and not required. It needs SP1's crate `sp1-verifier` and no SDK, and compiled in
+   19.68 s (measured).
+3. **The verifier refuses what was tried**, each for the expected reason: 14 cases at the command line (the
+   claim's mode, commitment, semantics identifier, a prompt token and a reply token changed; changed public
+   values; a changed proof and two truncated ones; another program; a run that stopped with exit code 1; a
+   core proof; a mock; a caller who contradicts the request), and as tests with sweeps over the honest
+   proof: 16 changed claims, 129 changed public values, 440 places with one bit changed, 27 truncated or
+   extended files, the 187 values of the statement inside the proof, and 100 other encodings, of which those
+   that read as the same proof are refused for their encoding (measured). Forged files that need no prover
+   are refused too. These are statements about what was tried.
+4. **A run that stopped can be proved**, which M4 could only read: with one changed hint, 127,449 cycles and
+   exit code 1. SP1's client refuses the proof, SP1's verifier crate refuses it because the feature
+   `experimental` is off, and `intgpt2-verify` refuses it with the reason `exit-code` (measured).
+5. **The program has an identity**: the hash of its verifying key, in `crates/verifier/program.txt`, printed
+   by a command and held to the guest by a test.
+6. **The stop rule of M5 did not fire.** The check it asks for is recorded, not decided by it: an NVIDIA L40S
+   is a data-centre card in NVIDIA's own table, section 2.8 of the driver licence names GeForce and Titan
+   and is read as not reaching it, and the rental provider's terms were read in full from a saved copy. Not
+   legal advice, and not an approval: only the owner gives that
+   (`research/evidence/sp1-findings.md`, section H13, with what was not established).
+7. **Read about the GPU machine, not run** (section H12): SP1's executor on x86-64 Linux keeps the guest's
+   memory and a ring of about 1.43 GiB (SP1's comment) in `/dev/shm`, so the container must be started with
+   a large one; the client fetches the GPU server without checking it and gives it one second to open its
+   socket; the released server was built with CUDA 12.8.1, needs `libcudart.so.12` and glibc 2.34, and holds
+   code for the L40S's compute capability.
+
+### What was built
+
+- `crates/sp1`: the commands `prove`, `prove-elf` and `vkey` (`src/prove.rs`), the feature `cuda`,
+  `tests/prove.rs`, a test in `tests/program.rs`. `crates/verifier`: the library, the command
+  `intgpt2-verify`, `program.txt`, tests without and with real proofs. The guest program did not change.
+- `scripts/m5-exit-test.sh`, `m5-guard.sh`, `m5-bundle.sh`, `m5-gpu-setup.sh`, `m5-gpu-run.sh`;
+  `scripts/test-all.sh` has two more steps. `model/m5_proof.py`. `tests/m5/`: tests of the scripts and of
+  that script on made-up input that says so.
+- The bundle was made, unpacked and built here, the CUDA prover compiled (it cannot run on this machine), the
+  set-up script's decisions were tried on made-up `nvidia-smi` output, and the run script was run in full
+  with the CPU prover and a stand-in for `nvidia-smi`.
+
+### What was installed
+
+Nothing outside the clones beyond one crate in cargo's cache, `sp1-cuda` 6.10.0 (196K as `du` prints it;
+transcript, section 5). Downloaded into ignored folders and not run: SP1's GPU server archive, `rustup-init`
+1.29.0 for Linux, NVIDIA's CUDA runtime package 12.8.90, and the pages named in section H13.
+
+### What changed in the documents and scripts
+
+- New: `research/runs/M5-exit-test.md`; sections H12 and H13 of `research/evidence/sp1-findings.md`.
+- Status and results: `README.md` (status, "What has been run", repository map, "Set up, M5", how to run
+  the tests, run times), `docs/README.md`, `docs/02-designs.md`, `docs/04-zkvm-choice.md`,
+  `docs/05-open-questions.md` (Q18, "What part A of milestone M5 showed"), `docs/06-sources.md`,
+  `docs/FAQ.md`, `plan/ARCHITECTURE.md` (what exists, the verifier, risks 4 and 5), `plan/BUILD-PLAN.md`
+  (status, the stop rule), `plan/ROADMAP.md`, `plan/BUILD-SESSION-PROMPT.md`,
+  `plan/MASTER-SESSION-PROMPT.md`, `plan/PUBLIC-RELEASE-CHECKLIST.md`, `crates/README.md`,
+  `tests/README.md`.
+- `plan/DECISIONS.md`: a note below P-8 and P-9 that part A was built with the working choices, and that
+  changing either later means a new program identity. Their status is unchanged. For the owner to review.
+- `CLAUDE.md`: a section "Proving and crates/verifier (milestone M5)" and the lines of the layout. For the
+  owner to review.
+- Small corrections carried over from the verification of M4: five places that gave 24,147,804,228 cycles or
+  the ratio 7.41 beside the checked guest of M3 without saying that they are the plain guest of M2 now say
+  so, with the like-for-like 7.40 (README, `docs/05-open-questions.md`, `docs/FAQ.md`, `docs/README.md`,
+  `plan/BUILD-PLAN.md`; a sixth is in this log and stays). `model/designs.py` and `model/model.py` print two
+  derived figures that only prose had, 5.5 x 10^10 cycles and 1.1 x 10^13 to 3.5 x 10^13 gas. The
+  explainer's 143,000 instructions per token are labelled illustrative. `crates/README.md` says the verifier
+  of milestone M5 where it said M6. No figure changed.
+
+### Not done, and limits
+
+- No proof of GPT-2, nothing on a GPU, nothing on Linux. What the scripts for the GPU machine do after their
+  decisions was not tried.
+- How the time and memory of SP1's CPU prover grow, and its memory with SP1's default numbers of workers,
+  were not recorded.
+- The verifying key was computed on one machine.
+- No wrong proof that is meant to pass was attempted. The verifier was not read by a second person.
+- The time this part took was not measured.
+
+### Questions of direction, for the owner
+
+1. **P-8 and P-9 before part B?** Changing either later means a new program, a new key and proofs made again.
+2. **May the proving time of part B be published**, in view of the provider's clause on benchmarks (section
+   H13)?
+3. **The cost of part B.** The plan's money figures assume RTX 5090 cards. No price is recorded here.
+
+### Next
+
+Part B of M5, after a go-ahead with a stated cost: the bundle to the rented GPU machine, `scripts/m5-gpu-setup.sh`,
+`scripts/m5-gpu-run.sh`, and the record in `research/runs/M5-exit-test.md`.

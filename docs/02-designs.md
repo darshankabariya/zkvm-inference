@@ -238,10 +238,12 @@ guest that either computes the whole forward pass itself (design 1) or takes eve
 hint and checks it (design 2), and in both modes gives the native integers bit for bit in SP1's executor.
 Negative tests exist since the same day for the guest in the executor: on GPT-2 124M, in each of the 27
 cases tried, with a changed weight, prompt token, reply token or hint, it stopped for the reason the
-change implies (measured; `05-open-questions.md`, "What milestone M4 showed"). The others do not exist:
-nothing has been proved, there is no verifier, so no proof has been shown to be rejected, and the
-security argument for the check is a sketch. The negative tests show that the changes they made were
-refused, nothing more.
+change implies (measured; `05-open-questions.md`, "What milestone M4 showed"). Since part A of milestone M5
+there is a verifier package, with negative tests on real proofs of a small synthetic model, made on a
+CPU: what was changed there was refused too (measured; "What part A of milestone M5 showed"). No proof of
+GPT-2 has been made, proof-size limits were not met because nothing large was proved, and the security
+argument for the check is a sketch. The negative tests show that the changes they made were refused,
+nothing more.
 
 ## Why integers
 

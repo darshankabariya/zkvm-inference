@@ -17,7 +17,11 @@ milestone M3 measured". Milestone M4 (22 Nov 2026) ran tamper tests on that gues
 cases tried, with a changed weight, prompt token, reply token or hint, the guest stopped for the reason
 the change implies (measured), which shows nothing about changes that were not tried. The milestone
 settled none of the questions below either, and it raised one, Q24, on the exit code of a failed check.
-Its results are in "What milestone M4 showed" at the end.
+Its results are in "What milestone M4 showed". Part A of milestone M5 (22 Nov 2026) made the first proofs,
+of a synthetic model with SP1's CPU prover, and a verifier that accepts one and refuses the changed ones
+that were tried; and it made the check of the card and of the rental provider's terms that Q18 left open,
+as a reading of texts. It settled none of the other questions. Its results are in "What part A of milestone
+M5 showed" at the end.
 
 ## Assumptions inside the estimates
 
@@ -51,7 +55,7 @@ Its results are in "What milestone M4 showed" at the end.
 | Q15 | What does OpenVM's 19.4 MHz single-GPU figure include (recursion, witness generation)? |
 | Q16 | RISC Zero 3.1.0 has no published GPU rate. Is the 2025 third-party figure still representative? |
 | Q17 | Jolt: cost per cycle, and whether a CUDA prover is planned. |
-| Q18 | The licence of each GPU prover, read from the licence files themselves. **Settled for SP1** (21 Nov 2026): "MIT OR Apache-2.0" for SP1 and its GPU prover; research use and publishing measurements are allowed. Open for the other five. Also open, for milestone M5: whether NVIDIA's driver licence allows the rented GeForce cards that the estimates assume (its section 2.8; see "What milestone M0 measured"). |
+| Q18 | The licence of each GPU prover, read from the licence files themselves. **Settled for SP1** (21 Nov 2026): "MIT OR Apache-2.0" for SP1 and its GPU prover; research use and publishing measurements are allowed. Open for the other five. Whether NVIDIA's driver licence allows the rented GeForce cards that the estimates assume (its section 2.8; see "What milestone M0 measured") was not settled and is avoided instead: part B of milestone M5 is planned on an NVIDIA L40S, a data-centre card, and the section is read as not reaching it (22 Nov 2026, `../research/evidence/sp1-findings.md`, section H13; a reading, not legal advice). |
 | Q19 | Per-row cost of ZisK and Airbender for this instruction mix against their benchmark workloads. |
 
 ## What milestone M0 measured (21 Nov 2026)
@@ -94,6 +98,11 @@ only GeForce and Titan), or someone qualified confirms that the planned set-up i
 case the rental price and the published SP1 rate behind the GPT-2 figures of `02-designs.md` no longer
 apply as they stand. No rental price was collected for another card, and the measured SP1 rates on one
 are for the previous generation, SP1 5.2.3 on an L40S (`01-baseline.md`, section 3.4).
+
+Since then (22 Nov 2026): the first way was taken. The card chosen for part B of M5 is an NVIDIA L40S, and
+it was checked against section 2.8, and the rental provider's terms were read, before anything was rented:
+`../research/evidence/sp1-findings.md`, section H13, with what was not established. Still no rental price
+is recorded here, for another reason: the provider's terms restrict what may be published of its prices.
 
 ### Q2: a first figure for the 64-bit side
 
@@ -589,3 +598,37 @@ The full reading is in `../research/evidence/sp1-findings.md`, section H11.
   messages (`crates/sp1/tests/tamper.rs`), and so is a weights file that is not valid; none of these
   was run on GPT-2 124M.
 - The exit code of a failed check was not changed (Q24).
+
+## What part A of milestone M5 showed (22 Nov 2026)
+
+The first proofs, without a GPU: the checked guest of milestone M3, unchanged, proved with SP1's CPU prover
+on a small synthetic model with random weights, and a verifier that needs no weights, no hints and no
+prover. SP1 6.10.0 (commit `d83ed91`) on an Apple M4 Pro laptop. Commands and output:
+`../research/runs/M5-exit-test.md`, part A. Derived figures: `python3 -I model/m5_proof.py`. These are
+measurements of this project's programs, not a benchmark of SP1.
+
+**None of this is a security claim, and none of it is about GPT-2 or a GPU.** A proof that was refused shows
+that this change was refused. The time and memory of a CPU proof of 597,503 cycles say nothing about a GPU
+proof of GPT-2.
+
+| Question | Result | Grade |
+|---|---|---|
+| Does SP1 prove this guest? | Yes, on the request of 4 + 5 tokens of `synth-c`, the one of the three synthetic models with the fewest cycles (597,503; `synth-a` 2,114,243, `synth-b` 2,748,708). Compressed: 36.523 s of proving, 1,272,695 bytes. Core: 14.929 s, 2,802,413 bytes | measured, one run each |
+| How much memory? | 10.66 GB of peak resident memory and a peak memory footprint of 13.59 GB for the compressed proof, with one SP1 worker of each kind | measured; the GB derived |
+| What does the verifier check? | That a compressed proof is about the recorded guest program (the hash of its verifying key), that the run ended with exit code 0, that the public values are those the proof commits to, that SP1's verifier accepts the proof, and that the public values are exactly the claim the caller expects, followed by the 32-byte digest of the logits, which is reported and not required. 0.03 s | measured; what SP1's verifier does was read in its source (`../research/evidence/sp1-findings.md`, section H12) |
+| What did it refuse? | Each of 14 changed cases for the expected reason: five changed claims, changed public values, a changed and two truncated proofs, another program, a run that stopped with exit code 1, a core proof, a mock, and a caller who contradicts the request. And sweeps over the honest proof: 16 changed claims, 129 changed public values, 440 places with one bit changed, 27 truncated or extended files, and all 187 values of the statement inside the proof changed one at a time with the digest that binds them made again (8 of those places are that digest itself and change nothing) | measured |
+| Can a run that stopped be proved? | Yes. With one changed hint the guest stops with exit code 1 and commits nothing; SP1 makes a proof of that run, and its client, its verifier crate and the verifier of this project refuse it. Milestone M4 could only read this | measured |
+| Has the program an identity now? | Yes: the hash of its verifying key, `0x0071c455...87fe`, in full in `../crates/verifier/program.txt`, computed by SP1's client from the guest file of the record of M3 and held to it by a test. It was computed on one machine | measured |
+| May the card of part B be used as rented? | It is an NVIDIA L40S, and section 2.8 of NVIDIA's driver licence is read as not reaching it; the rental provider's terms were read (Q18; `../research/evidence/sp1-findings.md`, section H13). Open there: what a driver on a rented host is licensed as, and whether a clause on benchmarks reaches a published proving time | read, not legal advice |
+
+What it says about the open questions: nothing about Q8 and Q9, the security of the check; nothing yet
+about Q4, whether published rates carry over, which needs the GPU. P-8 and P-9 are still pending, and part
+A used the working choices: SHA-256, and exit code 1 for a failed check. The verifier accepts exit code 0
+and no other, so Q24 changes nothing for it.
+
+### Not done
+
+- No proof of GPT-2, nothing on a GPU. That is part B of milestone M5.
+- One proof of each kind on one machine. How the CPU prover's time and memory grow was not measured.
+- No proof that is meant to pass and should not was attempted.
+- The verifier was not read by a second person, and it rests on SP1's.

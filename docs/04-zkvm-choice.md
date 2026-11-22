@@ -1,10 +1,11 @@
 # 04. Which zkVM first, and why SP1
 
-Written 21 Nov 2026, updated the same day after milestone M0 and on 22 Nov 2026 after milestones M2 and
-M3. The comparison is a reasoned choice, not a measurement: every fact in the table is taken from
+Written 21 Nov 2026, updated the same day after milestone M0 and on 22 Nov 2026 after milestones M2, M3
+and M4 and part A of M5. The comparison is a reasoned choice, not a measurement: every fact in the table is taken from
 `01-baseline.md` section 3 and the evidence files, and the judgement is ours. What M0 then checked on SP1
 itself is in "Confirmed at milestone M0" below, what the first long run showed in "Seen at milestone M2",
-and what the checked guest with its large hints showed in "Seen at milestone M3".
+what the checked guest with its large hints showed in "Seen at milestone M3", what changed inputs showed
+in "Seen at milestone M4", and what the first proofs showed in "Seen at part A of milestone M5".
 
 ## Short answer
 
@@ -14,7 +15,9 @@ model, has no stated limit on the length of one execution, publishes its own cos
 prover. Milestone M0 read the licence of its GPU prover and ran its executor on the development machine;
 neither turned up a reason to switch. Milestone M2 ran the whole integer GPT-2 as ordinary code in that
 executor, 2.4 x 10^10 cycles in one execution, and did not either. Milestone M3 ran design 2 itself there,
-with 0.78 GB of hints for a full request, and did not either. No proof has been generated yet.
+with 0.78 GB of hints for a full request, and did not either. Part A of milestone M5 made SP1's first
+proofs here, of a synthetic model on a CPU; they did not either, and they say nothing about GPT-2 or a GPU.
+No proof of GPT-2 has been generated yet, and SP1's GPU prover has not been run.
 
 ## What design 2 needs from a zkVM
 
@@ -152,6 +155,23 @@ whatever its exit code; and so whether a failed check ends with 1 or with 3 chan
 verifier. Whether the guest should follow SP1's convention all the same is open
 (`../plan/DECISIONS.md`, P-9; `05-open-questions.md`, Q24).
 
+## Seen at part A of milestone M5
+
+Done on 22 Nov 2026 with the same SP1 release on the same laptop, with SP1's CPU prover and at no cost.
+The checked guest of M3, unchanged, was proved on a small synthetic model. Commands and output:
+`../research/runs/M5-exit-test.md`, part A; source references: `../research/evidence/sp1-findings.md`,
+section H12. These are observations about this project's programs and about SP1 as this project uses it,
+not a benchmark of SP1; a CPU proof of a synthetic model does not predict a GPU proof of GPT-2.
+
+| Question | Answer | Grade |
+|---|---|---|
+| Does SP1's CPU prover run on the development machine? | Yes: a compressed proof of 597,503 cycles in 36.523 s, with 10.66 GB of peak resident memory and a peak memory footprint of 13.59 GB, with one worker of each kind. The number of workers is read from the environment; the memory with SP1's defaults was not recorded | measured, one run; the GB derived |
+| How large is a compressed proof, and what verifies it? | 1,272,695 bytes here, 1,272,569 for a run with no public values. SP1's crate `sp1-verifier` verifies it, in 0.03 s for the whole command; it needs no SDK and no `protoc` and compiled in 19.68 s. It does not verify core proofs, which only the prover's own code does | measured; the last read in the source at `d83ed91` |
+| Can a proof be bound to one program? | Yes, by the hash of the program's verifying key, which the verifier compares. A proof of another program, the trivial guest of M0, is refused for that and accepted with its own key | measured |
+| Is a run that stopped refused? | Yes: it can be proved, and SP1's client and SP1's verifier crate refuse the proof unless built with the feature `experimental`, which nothing here turns on | measured |
+| Is a proof file unique? | No. Two runs of the same command write different files. And one proof has more than one encoding, because SP1 reads a field element from any 32-bit word that stands for it; the verifier of this project refuses a file that is not the one encoding it would write itself | measured |
+| Does the CUDA prover run on this machine? | No, as documented: it compiles, and SP1's launcher of the GPU server stops on anything but x86-64 | measured |
+
 ## What would change the choice
 
 1. Proving at milestone M5 shows that SP1's GPU prover cannot handle this workload in the memory of a rented
@@ -168,7 +188,8 @@ whether the GPU provers of the other five can run without that driver was not ch
 
 - Whether the published speeds carry over to this workload on any of the six (Q4).
 - Host memory and GPU memory needed to prove shards of this size on SP1. SP1's documentation asks for
-  x86-64 Linux, the CUDA 12 runtime and at least 24 GB of GPU memory; none of it was run.
+  x86-64 Linux, the CUDA 12 runtime and at least 24 GB of GPU memory; none of it was run. The CPU proofs of
+  part A of M5 are of a small synthetic run and say nothing about it.
 - How the executor's memory use behaves on runs with large inputs that are all read. With gas estimation
   on, the peak memory footprint was 8.10 to 9.24 GB over nine runs of the 100 MB hash-and-sum case and
   8.45 GB for a 400 MB sum, on a 24 GB machine (measured; `../research/runs/M0-exit-test.md`, sections 6
@@ -188,10 +209,13 @@ whether the GPU provers of the other five can run without that driver was not ch
   fetched 21 Nov 2026) says: "You agree that GeForce or Titan SOFTWARE: (i) is licensed for use only on
   GeForce or Titan hardware products you own, and (ii) is not licensed for datacenter deployment." The
   estimates price proving on rented RTX 5090 cards, which are GeForce products. Whether section 2.8
-  reaches the driver on a rented Linux host was not established. The choice of rented GPU at M5 has to
-  be checked against it. On a card outside the GeForce line the rental price and the published rate
+  reaches the driver on a rented Linux host was not established. For part B of M5 the card is therefore one
+  outside that line, an NVIDIA L40S, and the check of it was recorded on 22 Nov 2026, with what it did not
+  establish (`../research/evidence/sp1-findings.md`, section H13). On a card outside the GeForce line the rental price and the published rate
   used in the estimates would both change. No rental price was collected for such a card, and the
   measured SP1 rates on one are for the previous generation: 2.37 M cycles per second for SP1 5.2.3 on
   one L40S, measured by a third party (`01-baseline.md`, section 3.4). Quotes of the licence:
   `../research/evidence/sp1-findings.md`, section H1; Q18.
-- The terms of the GPU rental provider to be used at M5.
+- Whether a clause on benchmarks in the terms of the GPU rental provider reaches a proving time measured on
+  a rented machine and published. The terms were read on 22 Nov 2026 (section H13 of the same file); this is
+  left to the owner.

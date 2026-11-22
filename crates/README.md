@@ -9,25 +9,30 @@ The Rust code of the prover, as far as it exists. The plan for the whole is `pla
 | `check` (`intgpt2-check`) | the check of the matrix products of `specs/SPEC-0002-checked-matmul.md` (Draft): arithmetic in the field 2^61 - 1, the seed and the challenges, the three checks, the implementation of `Products` that takes every result from the hints and checks it (`Checked`), the calls of the forward pass that fix the order of the hints, and the recorder that writes the hints. `no_std` with `alloc`, no unsafe code; one dependency besides `model`, `sha2` | milestone M3 |
 | `host` (`intgpt2-host`, command `intgpt2`) | native command: digests of logits, greedy replies, the model commitment; a threaded implementation of `Products`; since M2 also request files and the native reference for one request; since M3 the witness (the hints of a request) and a native run of the check; since M4 the tamper cases (`src/tamper.rs`): changed inputs, the reason the guest must give for refusing each, and a sweep over changed hints | milestone M1 |
 | `guest` (`intgpt2-guest`) | the SP1 program, with `model` as its only model code. Mode plain (design 1): it computes every matrix product itself. Mode checked (design 2): it computes none; it takes each product from the hints and checks it with `check` | milestone M2; mode checked since M3 |
-| `sp1` (`intgpt2-sp1`, command `intgpt2-sp1`) | the SP1 side of the host: compiles the guest, runs it in SP1's local executor in either mode and compares what it commits with the native reference; since M4 it also runs the tamper cases through the guest and reads the reason out of the guest's panic (`src/tamper.rs`) | milestone M2 |
+| `sp1` (`intgpt2-sp1`, command `intgpt2-sp1`) | the SP1 side of the host: compiles the guest, runs it in SP1's local executor in either mode and compares what it commits with the native reference; since M4 it also runs the tamper cases through the guest and reads the reason out of the guest's panic (`src/tamper.rs`); since M5 it proves the guest in mode checked (`src/prove.rs`) | milestone M2 |
+| `verifier` (`intgpt2-verifier`, command `intgpt2-verify`) | verifies one proof file against public inputs only: the request, the model commitment, the semantics identifier, the mode and the identity of the guest program (`program.txt`). No weights, no hints, no SP1 SDK | milestone M5, part A |
 
-Not built yet: proving, and a verifier. Nothing here has been proved, and **no security claim is made for
-any of it**. In particular nothing is claimed for the check of mode checked: `SPEC-0002` is a draft that
-nobody has reviewed, and whether a wrong hint can pass has not been worked out. The tests show that
-honest hints pass and that the changed inputs they try are refused, each for the reason it should be
-(milestone M4, "Tamper tests" below). They show nothing about changes that were not tried.
+What has been proved is small: at part A of milestone M5, the checked guest on a synthetic model with
+random weights, with SP1's CPU prover ("Proving and verifying" below). No proof of GPT-2 exists yet.
+**No security claim is made for any of this.** In particular nothing is claimed for the check of mode
+checked: `SPEC-0002` is a draft that nobody has reviewed, and whether a wrong hint can pass has not been
+worked out. The tests show that honest hints pass and that the changed inputs they try are refused, each
+for the reason it should be (milestone M4, "Tamper tests" below). They show nothing about changes that
+were not tried.
 
-## Three Cargo workspaces
+## Four Cargo workspaces
 
 | Workspace | Members | Why separate |
 |---|---|---|
 | the top-level `Cargo.toml` | `model`, `claim`, `check`, `host` | plain Rust, builds in seconds, needs nothing of SP1 |
 | `guest/` | `guest`; and `model`, `claim` and `check` a second time, through links (see the next section) | compiled for `riscv64im-succinct-zkvm-elf` by the Succinct toolchain, and patches `sha2` so that SHA-256 goes through SP1's precompiles, in the guest's own code and in `check`. The patch must not reach the host, whose unpatched `sha2` computes the native values |
 | `sp1/` | `sp1` | needs the SP1 SDK, a large build that needs `protoc`, and the Succinct toolchain: its build script compiles `guest/` with `sp1-build`, using the versions of `guest/Cargo.lock` (`--locked`) and writing the paths of this machine under fixed names (see the next section) |
+| `verifier/` | `verifier` | needs SP1's crate `sp1-verifier` and the crates below it, which build with plain Rust: no SDK, no `protoc`, no Succinct toolchain. Kept out of the top-level workspace so that `cargo test` there stays free of SP1, and out of `sp1/` so that whoever verifies does not build a prover |
 
-SP1 crates are pinned with `=6.10.0` (`sp1-zkvm` in the guest, `sp1-sdk` and `sp1-build` in `sp1/`), the
+SP1 crates are pinned with `=6.10.0` (`sp1-zkvm` in the guest, `sp1-sdk` and `sp1-build` in `sp1/`,
+`sp1-verifier`, `sp1-hypercube`, `sp1-primitives` and `sp1-recursion-executor` in `verifier/`), the
 release installed with `sp1up --version v6.10.0` (commit `d83ed91`). The SP1 API used was read in the
-source at that tag (`research/evidence/sp1-findings.md`, sections H8, H9 and H10).
+source at that tag (`research/evidence/sp1-findings.md`, sections H8 to H12).
 
 ## The guest program and the folder of the checkout
 
@@ -68,7 +73,9 @@ What is known and what is not:
   `research/runs/M3-exit-test.md`, sections 2, 5 and 8). So is the prover gas of each request that more
   than one of them ran.
 - This is not SP1's reproducible build, which compiles in Docker, and nothing was tried on another
-  machine, operating system or build of the toolchain. No verification key was computed.
+  machine, operating system or build of the toolchain. The program's verifying key, SP1's identity of a
+  program, is computed since milestone M5: its hash is in `verifier/program.txt`, and
+  `sp1/tests/program.rs` requires it to be what `intgpt2-sp1 vkey` prints.
 - The links are symbolic links in the repository. A checkout on a system that does not make them, as
   git on Windows may not, does not build the guest; that was not tried either.
 
@@ -217,6 +224,7 @@ The second block needs the SP1 toolchain and `protoc` (root `README.md`, "Set up
 ```
 (cd crates/sp1 && cargo test --release)     # the guest against native on the synthetic models, both modes; a few seconds once built
 (cd crates/sp1 && cargo build --release)
+(cd crates/verifier && cargo test --release)                # the verifier without a proof; needs nothing of this block's tools but Rust
 crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt
 crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt --mode checked --hints out/m3/hints-16x16.bin
 crates/sp1/target/release/intgpt2-sp1 tamper --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt   # the tamper cases in the guest; 670 s in the recorded run
@@ -224,6 +232,7 @@ crates/sp1/target/release/intgpt2-sp1 program   # which guest program this is: s
 scripts/m2-exit-test.sh                     # the run in mode plain with its checks and derived figures
 scripts/m3-exit-test.sh                     # the run in mode checked with its checks and derived figures
 scripts/m4-exit-test.sh                     # the tamper cases on GPT-2 124M, natively and in the guest
+scripts/m5-exit-test.sh                     # real proofs of a synthetic model on the CPU, and the verifier on them
 python3 -I model/guest_loops.py             # the inner loops of the guest, from its disassembly
 ```
 
@@ -275,7 +284,7 @@ pass, and neither does one that crashes (`sp1/tests/tamper.rs`,
 | a reply token, the hints as they were (first, middle, last reply token) | 3 | product 1 of block 0 at the position the token is the input of | The last reply token is the input of the last position, which predicts nothing and which the guest processes all the same; its check is the one that fails |
 | a prompt token, with hints made again by the witness for the changed prompt | 1 | the top-token rule | Every check passes, because the hints are the products of the changed request, and the reply is not the greedy reply to the changed prompt. If the model gives the same reply to the changed prompt, the claim is true and the guest accepts it: the case then has the name `another-prompt-with-the-same-reply` and must be accepted (two of the three synthetic models are like that) |
 | a reply token, with hints made again (first, middle, last) | 3 | the top-token rule | The rule alone refuses a changed last reply token: no position that predicts a reply token reads it |
-| one weight, **and the commitment of the claim set to the SHA-256 of the changed file**, hints made again | 1 | nothing: the guest accepts | A limit, not a rejection. This is a claim about another model, and every requirement of the guest is met. The public values carry the other commitment. Only whoever compares the commitment with the published one can refuse it: the verifier of milestone M6, not the guest |
+| one weight, **and the commitment of the claim set to the SHA-256 of the changed file**, hints made again | 1 | nothing: the guest accepts | A limit, not a rejection. This is a claim about another model, and every requirement of the guest is met. The public values carry the other commitment. Only whoever compares the commitment with the published one can refuse it: the verifier of milestone M5, not the guest |
 | nothing: the control | 1 | nothing: the guest accepts | The honest request passes under the same harness, with the cycles of the record of milestone M3 |
 
 The sweep is wider and native: on each synthetic model, every hinted value of one request is changed
@@ -297,3 +306,113 @@ another code, 3, for a prover's bad input, and a comment in its source on what s
 this guest should is open and was not decided here: `specs/SPEC-0002-checked-matmul.md`, section 14,
 and `research/evidence/sp1-findings.md`, section H11, which also says what a verifier must require of
 the exit code.
+
+## Proving and verifying (milestone M5)
+
+Part A, 22 Nov 2026, on one laptop, at no cost. **What has been proved is a run on a synthetic model with
+random weights, with SP1's CPU prover. It says nothing about GPT-2 and does not predict a GPU, and no
+security claim is made.** Commands, output and figures: `research/runs/M5-exit-test.md`; what was read of
+SP1 for it: `research/evidence/sp1-findings.md`, section H12.
+
+### The command that proves
+
+```
+crates/sp1/target/release/intgpt2-sp1 prove --weights FILE --request FILE --hints FILE --proof OUT
+    [--prover cpu|cuda|mock] [--kind compressed|core] [--count] [--log] [--any-program] [--unchecked]
+```
+
+Mode checked only. In this order it
+
+1. refuses to start unless the guest it was built with is the recorded program: size and SHA-256 of the ELF
+   file against `verifier/program.txt`;
+2. runs the check of the hints natively, as `execute` does, and stops if that rejects: a guest that stops
+   proves nothing about the request;
+3. with `--count`, runs the guest in SP1's executor for its cycles and prover gas, which SP1's provers do
+   not report;
+4. sets up the key, proves, and asks SP1's own client about the proof once;
+5. requires the key to be the recorded one, and the public values to be the claim and the digest of the
+   logits of the native run;
+6. writes the proof file (`bincode`, what `SP1ProofWithPublicValues::save` writes), prints the public
+   values in hexadecimal and one `RESULT prove` line: prover, kind, mode, sizes, cycles and gas or
+   `not-counted`, seconds for building SP1's client, for the key, for proving and for the one verification,
+   the peak resident memory of this process, the size of the proof and of the public values, and the hash
+   of the verifying key.
+
+Defaults: the CPU prover, a compressed proof. `--log` shows SP1's progress log. `--prover cuda` needs a build
+with `--features cuda` on x86-64 Linux; there SP1's GPU server is another process, whose memory is not in
+`peak_rss_bytes`. The command says so, and on Linux reads the peaks of its own children from `/proc`.
+`--prover mock` makes SP1's mock, which is no proof; it exists to try the command.
+
+Two options and a command exist only for the tests of the verifier, which must refuse what they make:
+`--any-program` (step 1), `--unchecked` (step 2, and it writes the proof of a run that stopped), and
+`prove-elf --elf FILE [--u32 N]...`, which proves another program on a list of numbers.
+
+`intgpt2-sp1 vkey` makes SP1's verifying key of the guest and prints the text of `verifier/program.txt`.
+
+### The verifier
+
+```
+crates/verifier/target/release/intgpt2-verify --proof FILE --request FILE --commitment HEX
+    [--semantics ID] [--mode checked|plain]
+```
+
+`crates/verifier` (`src/lib.rs`) works in two steps. `open`: is this a compressed SP1 proof that a run of the
+recorded program ended with exit code 0 and committed these public values? `compare`: are the public values
+exactly the claim the caller expects, followed by a digest of 32 bytes? The digest is the guest's test aid;
+it is reported and nothing is required of it. The last line is `VERIFIED`, or `REFUSED` with a word and the
+reason; the exit code is 0, 1, or 2 if the command could not start.
+
+| Word | Why the proof is refused |
+|---|---|
+| `request` | the request file names another commitment or semantics identifier than the caller passed: there is nothing to verify against |
+| `file` | the bytes are not a proof file, or not the one encoding of what they say; a file with a TEE signature |
+| `version` | another version of SP1's circuits |
+| `kind` | a core, PLONK or Groth16 proof: SP1's verifier crate verifies compressed proofs here |
+| `shape` | no recursion public values of the right number; a mock looks so |
+| `program` | the hash of the verifying key is another one |
+| `exit-code` | the run that was proved did not end with exit code 0 |
+| `public-values` | the public values in the file are not those the proof commits to |
+| `proof` | SP1's verifier rejects the proof, or panics on it |
+| `not-a-claim` | the public values are not a claim and a digest |
+| `claim-mode`, `claim-commitment`, `claim-semantics`, `claim-prompt`, `claim-reply` | the proof is about another claim, and in this it differs |
+
+SP1 keeps the hash of the key, the exit code and the digest of the public values in the proof's own
+(recursion) public values. The verifier reads them to name the reason; SP1's verifier checks all three
+again, with the proof, and has the last word. `--commitment` is required and is not taken from the request
+file: whoever made the request chose that one.
+
+What it needs. SP1's crates `sp1-verifier`, `sp1-hypercube`, `sp1-primitives` and `sp1-recursion-executor`,
+210 packages in its lockfile against 516 in that of `crates/sp1` (counted in the recorded run); no SP1 SDK,
+no prover, no `protoc`, no Succinct toolchain, no guest. It compiled in 19.68 s in the recorded run, with
+the crates already downloaded (measured). The verifying keys of SP1's recursion programs are compiled into
+SP1's crate; nothing is fetched when it runs.
+
+`verifier/program.txt` is the program an accepted proof must be about: the release of SP1, the size and
+SHA-256 of the guest's ELF file, and the hash of its verifying key in two notations. A proof does not
+contain the ELF file, so the SHA-256 is for the reader; the key is what is checked. Changing the guest means
+a new file here, recorded runs made again, and older proofs refused (`plan/DECISIONS.md`, the note on P-8
+and P-9).
+
+### Tests
+
+- `verifier/tests/forged.rs`, `compare.rs`, `request.rs`, `command.rs` need no prover: files that are no
+  proofs, SP1's dummy of a compressed proof with the statement filled in as a real one would have it
+  (which SP1's verifier must refuse, and does), every byte of the public values changed, every field of the
+  claim changed.
+- `sp1/tests/prove.rs` runs the command with SP1's mock prover, which makes no proof, and
+  `sp1/tests/program.rs` holds `program.txt` to the guest.
+- `verifier/tests/real.rs` needs the proofs that `scripts/m5-exit-test.sh` makes in `out/m5`, so a plain
+  `cargo test` lists its tests as ignored; the script runs them. The "other program" there is the trivial
+  guest of milestone M0 (`spike/m0`), which the script builds; nothing under `crates/` depends on it.
+- `scripts/m5-exit-test.sh` also runs the command of the verifier on 15 cases, one accepted and 14 refused,
+  and requires the expected word for each.
+
+A proof differs from run to run: the same command writes another file of the same size.
+
+### Scripts
+
+`scripts/m5-guard.sh SECONDS GIB command...` stops a command past a time or a size of resident memory; every
+proof in the exit test runs under it. `scripts/m5-bundle.sh`, `m5-gpu-setup.sh` and `m5-gpu-run.sh` are for the
+rented GPU machine: what each does, what it needs and what was not tried is in the root `README.md`, "Set
+up, M5". In short, none of it has run on a GPU: the CUDA prover compiles here and cannot run here, and SP1's
+native executor, its shared memory and its GPU server were read and not run.

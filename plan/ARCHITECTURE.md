@@ -1,7 +1,7 @@
 # Architecture of the first prover (design 2, GPT-2 124M)
 
 Written 21 Nov 2026, updated the same day after milestone M0 and on 22 Nov 2026 after milestones M1, M2,
-M3 and M4. This is a plan. Of the prover, the integer model exists since milestone M1: the converter, the
+M3 and M4 and part A of M5. This is a plan. Of the prover, the integer model exists since milestone M1: the converter, the
 forward pass in NumPy and in Rust, and a native command. Since milestone M2 there is a guest program in
 its plain mode: it computes the whole forward pass itself (design 1) and gives the native integers in
 SP1's executor. Since milestone M3 the guest has its checked mode, which makes it design 2: it takes
@@ -9,9 +9,13 @@ every matrix product as a hint and checks it, and gives the same integers. Since
 tamper tests: in the executor, on GPT-2 124M, the checked guest was given a changed weight, prompt
 token, reply token or hint in 27 cases, and in each of them it stopped for the reason the change
 implies (measured, `research/runs/M4-exit-test.md`). That shows nothing about changes that were not
-tried. There is no proof and no verifier yet, and no security claim is made for the check. Milestone M0
-installed SP1 and measured a toolchain spike in its executor.
-Where a sentence below rests on one of the five milestones, it says so.
+tried. Since part A of milestone M5 there is a command that proves the checked guest and a verifier
+without weights, and one run has been proved and verified: the checked guest on a small synthetic model
+with random weights, with SP1's CPU prover on a laptop (measured, `research/runs/M5-exit-test.md`). That
+says nothing about GPT-2 and predicts no GPU. No proof of GPT-2 124M exists yet; that is part B, on a
+rented GPU machine. No security claim is made for the check or for anything else. Milestone M0 installed
+SP1 and measured a toolchain spike in its executor.
+Where a sentence below rests on one of the milestones, it says so.
 Figures marked "estimate" come from `model/designs.py` and rest on the assumptions listed in
 `docs/02-designs.md`.
 
@@ -43,9 +47,10 @@ The zkVM was confirmed at milestone M0 on 21 Nov 2026. The licence of SP1 and of
 ("MIT OR Apache-2.0"; research use and publishing measurements are allowed). SP1 6.10.0 was installed on
 the development machine, an arm64 Mac, and its executor ran a trivial guest, a guest that reads, sums and
 hashes 100 MB, a hint example and a field-arithmetic spike, each checked against native values
-(`research/runs/M0-exit-test.md`). SP1's prover has not been run: it needs an NVIDIA GPU on x86-64 Linux,
-and that is milestone M5. Which GPU may be rented for it is open: NVIDIA's driver licence has a limit on
-GeForce cards (risk 5 below).
+(`research/runs/M0-exit-test.md`). SP1's CPU prover was run at part A of milestone M5, on a synthetic
+model. SP1's GPU prover has not been run: it needs an NVIDIA GPU on x86-64 Linux, and that is part B.
+NVIDIA's driver licence has a limit on GeForce cards; the check of the card chosen for part B against it
+is recorded (risk 5 below).
 
 ## Components
 
@@ -59,8 +64,8 @@ crates/host/    CLI without SP1: digests, greedy replies, request files, the nat
                 request, witness (the native run that produces the hints), check (the check run natively),
                 tamper and sweep (the tamper cases and changed hints, natively).
 crates/sp1/     CLI with SP1: execute (cycle counts), in either mode; tamper (the tamper cases in the
-                guest); later prove and verify.
-crates/verifier/ Verifies a proof against public inputs only. No weights.
+                guest); prove (a proof of mode checked, with SP1's CPU or CUDA prover); vkey.
+crates/verifier/ Verifies a compressed proof against public inputs only. No weights, no SP1 SDK.
 tests/          Data for the bit-exact tests (Python vs Rust vs guest) and for the tamper tests; the
                 tests themselves lie with the code they test.
 ```
@@ -73,9 +78,17 @@ changed hints natively (`tamper`, `sweep`); `crates/guest` in both modes; of `cr
 `execute` and `tamper`; of `tests/` the test vectors, the synthetic models, the comparison of Python
 with Rust and of the guest with native Rust, and two requests for GPT-2. The tamper tests exist as
 runs in the executor: on the synthetic models in the test suite, and on GPT-2 124M as the exit test of
-M4 (`research/runs/M4-exit-test.md`). They are tests of the guest, not yet of a verifier: the goal
-above speaks of rejecting a proof, and that needs M5. Not yet: `crates/verifier`, the commands prove
-and verify. The tables are data in the weights file, not code in `crates/model`.
+M4 (`research/runs/M4-exit-test.md`). They are tests of the guest, not of a verifier. The tables are data
+in the weights file, not code in `crates/model`.
+
+What part A of milestone M5 added: the commands `prove`, `prove-elf` and `vkey` of `crates/sp1`;
+`crates/verifier` with its command `intgpt2-verify` and the tracked identity of the guest program; and
+the scripts for the rented GPU machine. With them the second half of the goal above was tried, on a real
+proof of a synthetic model: the verifier accepted it for its claim, and refused it for a changed mode,
+model commitment, semantics identifier, prompt token and reply token; and it refused changed public
+values, changed and truncated proofs, a proof of another program and a proof of a run that ended with
+exit code 1, each for the reason expected (measured, `research/runs/M5-exit-test.md`). That is a statement
+about the cases that were tried. Not yet: a proof of GPT-2 124M, and anything on a GPU.
 
 Two things differ from the list as first planned. The encoding of the public inputs got a crate of its
 own, `crates/claim`, because the guest, the host and later the verifier must agree on it. And the commands
@@ -176,7 +189,9 @@ one change was refused. It says nothing about changes that were not tried, and n
 who chooses a wrong value with care (risk 3).
 
 The proof handed to the verifier is SP1's compressed proof, one constant-size proof for the whole run. The
-program identity it is checked against must be reproducible, so the guest build has to be pinned.
+program identity it is checked against must be reproducible, so the guest build has to be pinned. Until it
+is, the rented GPU machine proves the guest file built on the development machine, whose SHA-256 is checked
+there and whose verifying key is computed there again (`scripts/m5-gpu-setup.sh`; not run yet).
 
 ## Integer scheme (built in milestone M1)
 
@@ -214,13 +229,16 @@ As `SPEC-0001`: the committed integer model's greedy reply. Not claimed: closene
 of weights or prompt, any security level beyond what SP1 states plus the unreviewed check of `SPEC-0002`.
 The first release is a research prototype and says so.
 
-What a verifier has to do for the statement to mean anything, as far as milestone M4 can say
-(`research/evidence/sp1-findings.md`, section H11; nothing of it is built):
+What a verifier has to do for the statement to mean anything, as far as milestone M4 could say
+(`research/evidence/sp1-findings.md`, section H11). `crates/verifier`, built at part A of M5, does these
+three things:
 
 - compare the public values with what it expects: the commitment with the published one, the prompt
   and the reply with the request, the semantics identifier and the mode. The guest commits whatever
   claim it was given, if the claim holds; it does not know which model was meant;
-- check the proof against the identity of the guest program, which the build does not pin yet (risk 4);
+- check the proof against the identity of the guest program: the hash of its verifying key, tracked in
+  `crates/verifier/program.txt`. The build that gives this program is not reproducible on every machine
+  yet (risk 4);
 - accept exit code 0 and no other. SP1 can prove a run that ended with a non-zero exit code, and its
   verifier refuses such a proof unless asked otherwise. A run of this guest that stopped has committed
   nothing, so it says nothing about any claim.
@@ -346,8 +364,8 @@ Consequences for the build:
    own lockfile, but its build is not yet pinned to the point of a reproducible program identity. Since
    the correction of M3 the program no longer depends on the folder of its checkout: three folders of
    one machine build the same file (measured, `research/runs/M3-exit-test.md`, sections 2, 5 and 8); a
-   build that is the same on every machine, which is what SP1's Docker build is for, and a
-   verification key are still to come. That correction was needed because SP1's prover gas
+   build that is the same on every machine, which is what SP1's Docker build is for, is still to come; a
+   verification key exists since part A of M5. That correction was needed because SP1's prover gas
    depends on the addresses of the code: the same request reported a gas figure one unit apart in two
    checkouts (section 8 of that file; `research/evidence/sp1-findings.md`, section H10). What M3
    added: 0.78 GB of hints fit the guest's input region and can be used where they lie; the executor's
@@ -359,14 +377,25 @@ Consequences for the build:
    guest before proving at M5 must not take that zero for success; the message of a panic reaches the
    host on the guest's standard error, of which SP1 keeps the last 2 KiB; and whether a failed check
    should end with exit code 3 is now a pending decision with its reading beside it (`DECISIONS.md`,
-   P-9).
+   P-9). What part A of M5 added: SP1's CPU prover proves a small synthetic run on a laptop, with one
+   worker of each kind to keep the memory down (measured, `research/runs/M5-exit-test.md`); a run that
+   stopped can be proved, and the verifier refuses the proof; on x86-64 Linux SP1's executor keeps the
+   guest's memory and its trace ring in `/dev/shm`, so the rented container must be started with a large
+   one, and the client downloads the GPU server unchecked and gives it one second to start (read, not
+   run; `research/evidence/sp1-findings.md`, section H12). Proving memory for GPT-2 is still unknown.
 5. **Licences around the GPU prover.** SP1's own licence is settled at M0 (`DECISIONS.md`, D-007). Two
-   things are not. First, NVIDIA's driver licence, which the proving host needs, says in its section 2.8:
-   "You agree that GeForce or Titan SOFTWARE: (i) is licensed for use only on GeForce or Titan hardware
-   products you own, and (ii) is not licensed for datacenter deployment." The cost table above assumes
-   rented RTX 5090 cards, which are GeForce products. Whether section 2.8 reaches the driver on a rented
-   Linux host was not established (`research/evidence/sp1-findings.md`, section H1;
-   `docs/05-open-questions.md`, Q18). Second, the terms of the GPU rental provider are still unread.
-   Mitigation: before anything is rented at M5, the choice of GPU is checked against section 2.8 and the
-   provider's terms are read. If the card has to be one outside the GeForce line, the rate and the rental
-   price in the cost table are replaced and the budget is stated again before a go-ahead.
+   things were not, and were checked on 22 Nov 2026, before anything was rented, as the stop rule of M5
+   asks (`research/evidence/sp1-findings.md`, section H13; a reading of texts, not legal advice, and not an
+   approval to rent: only the owner gives that). First, NVIDIA's driver licence, which the proving host
+   needs, says in its section 2.8: "You agree that GeForce or Titan SOFTWARE: (i) is licensed for use only
+   on GeForce or Titan hardware products you own, and (ii) is not licensed for datacenter deployment." The
+   cost table above assumes rented RTX 5090 cards, which are GeForce products. For part B the card is an
+   NVIDIA L40S, a data-centre card in NVIDIA's own tables, and the section is read as not reaching it. Not
+   established: what "GeForce or Titan SOFTWARE" covers, and which driver package a rented host runs under
+   which terms. Second, the terms of the rental provider were read in full: they restrict automated access
+   to the provider's data and what may be published of its prices, so no price of the provider goes into
+   this repository; and one clause on benchmarks is ambiguous for publishing a proving time measured on a
+   rented machine, which is left to the owner. Consequence for the cost table: its rate and its rental
+   price are for another card than part B's, so part B's cost is stated by the owner's own look at the
+   offers, and part B's measured rate replaces the rate. Mitigation in the scripts:
+   `scripts/m5-gpu-setup.sh` refuses a card whose name contains GeForce or Titan.
