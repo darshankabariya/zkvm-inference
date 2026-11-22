@@ -48,6 +48,7 @@ MIN_SHM_KIB=$((4 * 1024 * 1024))
 RUST_VERSION=1.99.0
 RUSTUP_VERSION=1.29.0
 RUSTUP_SHA256=4acc9acc76d5079515b46346a485974457b5a79893cfb01112423c89aeb5aa10
+SERVER_RELEASE=6.10.0
 SERVER_URL=https://github.com/succinctlabs/sp1/releases/download/v6.10.0/sp1_gpu_server_v6.10.0_x86_64.tar.gz
 SERVER_SHA256=20ee4b96fa6e5a2ce8a9da523ee42b75c698658ae1d4366e57b52bdd642f1bdb
 CUDART_URL=https://files.pythonhosted.org/packages/0d/9b/a997b638fcd068ad6e4d53b8551a7d30fe8b404d6f1804abf1df69838932/nvidia_cuda_runtime_cu12-12.8.90-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
@@ -91,7 +92,8 @@ decide() {  # file with the output of the query, file with the output of nvidia-
     echo "REFUSED: nvidia-smi names no card"
     return 1
   fi
-  cuda="$(sed -n 's/.*CUDA Version: *\([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' "$smi" | head -1)"
+  # "CUDA Version: 12.8"; a word between the two, as some drivers may print, is allowed for.
+  cuda="$(sed -n 's/.*CUDA [A-Z ]*Version: *\([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' "$smi" | head -1)"
   if [ -z "$cuda" ]; then
     echo "REFUSED: nvidia-smi names no CUDA version"
     return 1
@@ -205,7 +207,10 @@ else
   echo "libcudart.so.12: NVIDIA's package 12.8.90, in .tools/cuda-runtime-12.8.90, with its licence"
 fi
 export LD_LIBRARY_PATH="$ROOT/.tools/cuda-runtime-12.8.90${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-echo "sp1-gpu-server --version: $(CUDA_VISIBLE_DEVICES=0 "$HOME/.sp1/bin/sp1-gpu-server" --version)"
+# The server must load and be the release the SDK asks for: the SDK would replace another one.
+SERVER_VERSION="$(CUDA_VISIBLE_DEVICES=0 "$HOME/.sp1/bin/sp1-gpu-server" --version)"
+echo "sp1-gpu-server --version: $SERVER_VERSION"
+[ "$SERVER_VERSION" = "$SERVER_RELEASE" ] || { echo "refused: not release $SERVER_RELEASE" >&2; exit 1; }
 
 step "6/7 the guest program file of the bundle, and the build"
 GUEST=crates/guest/target/elf-compilation/riscv64im-succinct-zkvm-elf/release/intgpt2-guest

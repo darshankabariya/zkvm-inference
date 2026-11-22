@@ -7,8 +7,8 @@ Run from anywhere: python3 -I tests/m5/test_scripts.py
 - the decisions of scripts/m5-gpu-setup.sh, fed made-up nvidia-smi output;
 - scripts/m5-guard.sh stops a command for time and for memory, and passes an exit code on;
 - scripts/m5-gpu-run.sh, with stand-ins for the proving command, the verifier and nvidia-smi: the
-  order of the proofs, the retry of the smallest one, a failed proof, a refused proof, the time cap,
-  the samples, the run in the background.
+  order of the proofs, the second try with a GPU server started beforehand, a failed proof, a refused
+  proof, the commitment the verifier is given, the time cap, the samples, the run in the background.
 
 Everything that stands in for a card or a proof here was written by hand for these tests. Nothing in
 this file is output of a real card or machine, and no number in it is a measurement.
@@ -50,8 +50,9 @@ QUERIES = {
 
 def smi(cuda):
     """Made up, in the form of the header of plain nvidia-smi."""
+    word, cuda = ("UMD ", cuda[4:]) if cuda.startswith("UMD ") else ("", cuda)
     return ("+-----------------------------------------------------------------------------+\n"
-            f"| NVIDIA-SMI 570.124.06    Driver Version: 570.124.06    CUDA Version: {cuda:8s}|\n"
+            f"| NVIDIA-SMI 570.124.06    Driver Version: 570.124.06    CUDA {word}Version: {cuda:8s}|\n"
             "|-----------------------------------------+-----------------------------------+\n")
 
 
@@ -61,6 +62,8 @@ DECISIONS = [
     ("l40s", "12.9", True, "CUDA 12.9"),
     ("l40s", "12.10", True, "CUDA 12.10"),
     ("l40s", "13.0", True, "CUDA 13.0"),
+    ("l40s", "UMD 13.2", True, "CUDA 13.2"),
+    ("l40s", "UMD 12.2", False, "REFUSED: CUDA 12.2 is below 12.8"),
     ("two l40s", "12.8", True, "ACCEPTED: 2 card(s)"),
     ("h100", "12.8", True, "ACCEPTED: 1 card(s)"),
     ("l40s", "12.7", False, "REFUSED: CUDA 12.7 is below 12.8"),
@@ -159,6 +162,15 @@ echo "check: nothing, a stand-in"
 echo "${SAYS:-VERIFIED}"
 [ "${SAYS:-VERIFIED}" = VERIFIED ]
 """
+# A stand-in for the GPU server: opens a socket after a moment and stays.
+SERVER = """#!/bin/sh
+echo started >> "$STAND_IN/server.txt"
+exec python3 -I -c "
+import socket, sys, time
+s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen()
+time.sleep(60)
+" "$M5_SOCKET"
+"""
 SMI = """#!/bin/sh
 case "$*" in
   *memory.used*) echo "1234, 56" ;;
@@ -172,7 +184,8 @@ class GpuRun(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.folder = self.tmp.name
-        for name, text in [("intgpt2-sp1", SP1), ("intgpt2-verify", VERIFY), ("nvidia-smi", SMI)]:
+        for name, text in [("intgpt2-sp1", SP1), ("intgpt2-verify", VERIFY), ("nvidia-smi", SMI),
+                           ("server", SERVER)]:
             path = os.path.join(self.folder, name)
             with open(path, "w", encoding="ascii") as f:
                 f.write(text)
@@ -190,6 +203,8 @@ class GpuRun(unittest.TestCase):
                            "M5_PROVER": "cpu", "M5_WEIGHTS": os.path.join(self.folder, "intgpt2-sp1"),
                            "M5_SP1": os.path.join(self.folder, "intgpt2-sp1"),
                            "M5_VERIFY": os.path.join(self.folder, "intgpt2-verify"),
+                           "M5_SERVER": os.path.join(self.folder, "server"),
+                           "M5_SOCKET": os.path.join(self.folder, "s"),
                            "PATH": self.folder + os.pathsep + os.environ["PATH"]})
         everything.update(env)
         return run([RUN, *args], env=everything)
@@ -234,11 +249,29 @@ class GpuRun(unittest.TestCase):
             self.assertEqual(len(glob.glob(os.path.join(self.out, "gpu-smallest-*Z.samples.csv"))), n)
             time.sleep(1.1)
 
-    def test_a_smallest_proof_that_fails_twice_is_tried_again(self):
+    def test_a_proof_that_fails_at_once_is_tried_again(self):
         out = self.start("smallest", "--foreground", FAIL_FIRST="2")
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         self.assertEqual(len(self.calls()), 3)
-        self.assertIn("attempt 2 of the smallest proof failed", out.stdout)
+        self.assertIn("attempt 2 of the proof smallest failed", out.stdout)
+        # Without the CUDA prover there is no GPU server to start beforehand.
+        self.assertFalse(os.path.exists(os.path.join(self.folder, "server.txt")))
+
+    def test_the_second_try_has_a_gpu_server_started_beforehand(self):
+        out = self.start("smallest", "--foreground", FAIL_FIRST="2", M5_PROVER="cuda")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertEqual(len(self.calls()), 3)
+        self.assertEqual(out.stdout.count("a GPU server was started beforehand; its socket is there"), 2)
+        with open(os.path.join(self.folder, "server.txt"), encoding="ascii") as f:
+            self.assertEqual(len(f.read().splitlines()), 2)
+        # It is stopped with the script.
+        left = subprocess.run(["pgrep", "-f", os.path.join(self.folder, "s") + "$"], capture_output=True, text=True)
+        self.assertEqual(left.stdout, "")
+
+    def test_a_proof_that_fails_late_is_not_tried_again(self):
+        out = self.start("smallest", "--foreground", FAIL_FIRST="9", M5_RETRY_SECONDS="-1")
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertEqual(len(self.calls()), 1)
 
     def test_three_failures_are_the_end(self):
         out = self.start("smallest", "--foreground", FAIL_FIRST="9")
@@ -252,6 +285,20 @@ class GpuRun(unittest.TestCase):
         self.assertNotEqual(out.returncode, 0)
         self.assertNotIn("GPU RUN DONE", out.stdout)
         self.assertEqual(len(self.calls()), 1)                     # the request is not even started
+
+    def test_the_verifier_is_given_the_commitment_the_repository_records(self):
+        with open(os.path.join(self.folder, "intgpt2-verify"), "w", encoding="ascii") as f:
+            f.write('#!/bin/sh\necho "$*" >> "$STAND_IN/verify.txt"\necho VERIFIED\n')
+        out = self.start("--foreground")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        with open(os.path.join(self.folder, "verify.txt"), encoding="ascii") as f:
+            first, second = f.read().splitlines()
+
+        def recorded(path):
+            with open(os.path.join(ROOT, path), encoding="ascii") as f:
+                return next(line.split()[1] for line in f if line.startswith("commitment "))
+        self.assertIn("--commitment " + recorded("tests/fixtures/synth-c.greedy.txt"), first)
+        self.assertIn("--commitment " + recorded("tests/expected/gpt2-int.digests.txt"), second)
 
     def test_the_time_cap(self):
         before = time.monotonic()

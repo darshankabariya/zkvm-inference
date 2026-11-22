@@ -142,7 +142,8 @@ run "grep -v '^#' $REQUEST"
 say "The real proof: the checked guest on synth-c, compressed, with SP1's CPU prover"
 run_timed "$ONE $GUARD ${TIME}$SP1 prove --weights $WEIGHTS --request $REQUEST --hints $HINTS --proof $OUT/synth-c.proof --prover cpu --kind compressed --count 2>&1"
 say "It is accepted by the verifier, which has no weights, no hints and no prover"
-COMMITMENT="$(sed -n 's/^commitment //p' "$REQUEST")"
+# The commitment the caller trusts is the one the repository records for synth-c, not the request's own.
+COMMITMENT="$(sed -n 's/^commitment //p' tests/fixtures/synth-c.greedy.txt)"
 run_timed "${TIME}$VERIFY --proof $OUT/synth-c.proof --request $REQUEST --commitment $COMMITMENT 2>&1"
 
 say "The proofs that must be refused: a core proof of the same run; a run that stopped (one hinted value changed; exit code 1); another program (the trivial guest of milestone M0); SP1's mock"
