@@ -381,9 +381,10 @@ PASSED`.
 
 `--quick` needs `scripts/m1-setup.sh --env-only` first; the full run, `m1-exit-test.sh`,
 `m2-exit-test.sh`, `m3-exit-test.sh`, `m4-exit-test.sh` and `m5-exit-test.sh` need `scripts/m1-setup.sh`.
-The full run and `m5-exit-test.sh` also need a tree without uncommitted changes. The M1 exit test compares the two implementations on the 20
-prompts, on greedy replies and on a sequence of 1,024 tokens, makes the float reference in PyTorch, prints
-the fidelity report, and measures the first attempt of the milestone again. The M2 exit test runs the
+The full run and `m5-exit-test.sh` also need a tree without uncommitted changes. The M1 exit test compares
+the two implementations on the 20 prompts, on greedy replies and on a sequence of 1,024 tokens, makes the
+float reference in PyTorch, prints the fidelity report, and measures the first attempt of the milestone
+again. The M2 exit test runs the
 guest's tests on the synthetic models, makes the request of 16 + 16 tokens from the weights file, runs
 the native reference and then the guest in SP1's executor, compares the two, and prints the figures
 derived from the run. The guest run is the slow part: 245.79 s in the recorded run, with a peak memory
@@ -399,37 +400,46 @@ in the guest, cheapest first, and prints one line per case and the figures deriv
 command that runs the 29 cases in the guest is the slow part: 670.36 s in the recorded run, with a peak
 memory footprint of 5.57 GB (measured, one run; `research/runs/M4-exit-test.md`, section 2; the GB
 derived, `python3 -I model/m4_tamper.py`). Each of them is made with SP1's gas estimation on, because the
-executor reports the exit code of a guest only then.
+executor reports the exit code of a guest only then. The exit test of part A of M5 builds the verifier, the
+prover and the trivial guest of M0, runs the tests that need no proof, makes three real compressed proofs and
+one core proof with SP1's CPU prover, one at a time under `scripts/m5-guard.sh`, runs the verifier on 15 cases
+and its tests on real proofs, and tries the scripts for the GPU machine: the bundle, a build of the prover from
+it, and a whole run, with another proof, with the CPU prover and a stand-in for `nvidia-smi`. The four timed
+commands that prove took 23.78 to 46.84 s in the recorded run (measured; `research/runs/M5-exit-test.md`, part
+A, section 2).
 
 Measured on an Apple M4 Pro with 24 GB of memory, in fresh clones, one run each
-(`research/runs/M4-exit-test.md`, sections 2, 4 and 6; the memory figures in GB are derived,
-`python3 -I model/m4_tamper.py`):
+(`research/runs/M5-exit-test.md`, part A, sections 2, 4 and 6; the memory figures in GB are derived,
+`python3 -I model/m5_proof.py`):
 
 | Run | Wall time | Largest process, resident memory |
 |---|---|---|
-| `scripts/test-all.sh --quick`, first run in a fresh clone; also compiles the SP1 SDK, twice | 189.74 s | 2.03 GB |
-| `scripts/test-all.sh --quick`, once built | 45.43 s | 0.85 GB |
-| `scripts/m4-exit-test.sh`, first run in a fresh clone; also compiles the SP1 SDK for `crates/sp1` | 814.34 s | 6.79 GB |
-| `scripts/test-all.sh`, once built; inside it the M0 exit test printed 37 s for itself, the M1 exit test 120 s, the M2 exit test 270 s, the M3 exit test 65 s and the M4 exit test 755 s | 1294.56 s | 6.46 GB |
+| `scripts/test-all.sh --quick`, first run in a fresh clone; also compiles the SP1 SDK, twice | 282.65 s | 3.41 GB |
+| `scripts/test-all.sh --quick`, once built | 90.52 s | 2.53 GB |
+| `scripts/m5-exit-test.sh`, first run in a fresh clone; also compiles the SP1 SDK three times: for `crates/sp1`, for `spike/m0`, and with the feature `cuda` from the unpacked bundle | 550.64 s | 11.02 GB |
+| `scripts/m4-exit-test.sh`, first run in a fresh clone, as recorded at milestone M4 (`research/runs/M4-exit-test.md`, section 2); also compiles the SP1 SDK for `crates/sp1` | 814.34 s | 6.79 GB |
+| `scripts/test-all.sh`, once built; inside it the M0 exit test printed 36 s for itself, the M1 exit test 118 s, the M2 exit test 270 s, the M3 exit test 66 s, the M4 exit test 755 s and the exit test of part A of M5 373 s | 1706.71 s | 10.84 GB |
 | `scripts/m3-extra-runs.sh`, once built, as recorded at milestone M3 (`research/runs/M3-exit-test.md`, section 4); its largest run is the request of 512 + 512 tokens in mode checked | 653 s | 8.43 GB, with a peak memory footprint of 11.98 GB |
 
-`--quick` skips the last five steps of the suite: the full-size M0 runs and the M1, M2, M3 and M4 exit
-tests. It does run the tamper tests on the synthetic models, natively and in the guest, which is why it
-takes 45.43 s once built where it took 16.06 s at milestone M3 (both measured). The first runs had the
-crates and Python packages already downloaded. In the full run the largest process by resident memory
-is the command that runs the 29 tamper cases, 6.46 GB; the M0 exit test's 100 MB hash-and-sum run, the
-largest at milestone M3, had 6,416,285,696 bytes in this recording. The peak memory footprints of the
-guest commands, which also count compressed pages, were 4.86 GB for the plain run of the M2 exit test,
-5.75 GB for the checked run of the M3 exit test and 5.81 GB for the tamper cases of the M4 exit test.
-These are single runs: the same guest run differed by several percent between recordings (5.30 GB and
-5.12 GB for the M2 run at milestone M2). A checkout that has run the suite holds 1.5G of build output
-under `crates/sp1`, 189M under `crates/guest`, 162M under `target` and 1.6G under `spike/m0`, as `du`
+`--quick` skips the last six steps of the suite: the full-size M0 runs and the M1, M2, M3, M4 and M5 exit
+tests. It takes 90.52 s once built where it took 45.43 s at milestone M4 and 16.06 s at milestone M3 (all
+measured): the tests of the scripts of M5 wait for stand-ins of a proof on purpose, and one of them takes more
+than 1 GiB of memory on purpose, to see it stopped. The first runs had the crates and Python packages already
+downloaded. In the full run the largest process by resident memory is a command of the M5 exit test that
+makes a proof, 10.84 GB; the command that runs the 29 tamper cases had 6.88 GB. The peak memory footprints,
+which also count compressed pages, were 4.84 GB for the plain run of the M2 exit test, 5.65 GB for the
+checked run of the M3 exit test, 5.31 GB for the tamper cases of the M4 exit test, and 13.67 GB for the
+compressed proof of the M5 exit test. These are single runs: the same guest run differed by several percent
+between recordings (5.30 GB and 5.12 GB for the M2 run at milestone M2), and the resident memory of the same
+proof by more (7.35 GB and 10.34 GB in section 2 of that file), because the system compresses pages. A
+checkout that has run the suite holds 1.6G of build output under `crates/sp1`, 408M under `crates/verifier`,
+189M under `crates/guest`, 162M under `target` and 1.6G under `spike/m0`, and 309M under `out/m5`, as `du`
 prints them (section 4 of that file); `scripts/m3-extra-runs.sh` adds 1.1G of hints under `out/m3`
-(measured at milestone M3). The run times of the suite as it was at milestones M0, M1, M2 and M3 are in
-their transcripts. Since milestone M3 the M2 exit test runs the guest of M3 in mode plain, which takes
+(measured at milestone M3). The run times of the suite as it was at milestones M0 to M4 are in their
+transcripts. Since milestone M3 the M2 exit test runs the guest of M3 in mode plain, which takes
 24,116,716,849 cycles for its request where the guest of M2 took 24,147,804,228 (both measured). Since
-milestone M4 the M2 and M3 exit tests also run the tamper tests on the synthetic models, as part of the
-tests of `crates/sp1`.
+milestone M4 the M2 and M3 exit tests also run the tamper tests on the synthetic models, and since milestone
+M5 the tests of the command that proves, as part of the tests of `crates/sp1`.
 
 ## Reproduce the numbers
 

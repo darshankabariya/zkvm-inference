@@ -961,8 +961,8 @@ the guest was not changed.
   and `plonk` (`crates/verifier/src/lib.rs`). A core proof is verified only by the prover's own code
   (`SP1Verifier::verify`, `crates/prover/src/verify.rs`, reached through the SDK's client). So a verifier
   without the SDK is a verifier of compressed proofs. Its module `compressed` is in the default feature
-  `full`; the keys of the recursion programs it accepts are a Merkle root of 41 bytes compiled in
-  (`crates/verifier/src/recursion_vks.rs`), so it downloads nothing.
+  `full`; the recursion programs it accepts are fixed by the Merkle root of their keys, which is compiled in
+  (a file of 41 bytes, `crates/verifier/src/recursion_vks.rs`), so it downloads nothing.
 - **What `SP1CompressedVerifier` checks** (`crates/verifier/src/compressed/internal.rs:85-155`): the shard
   proof of the last recursion step; the number of public values; exit code 0, unless built with the
   feature `experimental`; the digest that binds the recursion public values; that the key of the last

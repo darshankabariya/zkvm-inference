@@ -385,8 +385,8 @@ file: whoever made the request chose that one.
 What it needs. SP1's crates `sp1-verifier`, `sp1-hypercube`, `sp1-primitives` and `sp1-recursion-executor`,
 210 packages in its lockfile against 516 in that of `crates/sp1` (counted in the recorded run); no SP1 SDK,
 no prover, no `protoc`, no Succinct toolchain, no guest. It compiled in 20.21 s in the recorded run, with
-the crates already downloaded (measured). The verifying keys of SP1's recursion programs are compiled into
-SP1's crate; nothing is fetched when it runs.
+the crates already downloaded (measured). The recursion programs SP1 allows are fixed by the Merkle root of
+their keys, which is compiled into SP1's crate; nothing is fetched when the command runs.
 
 `verifier/program.txt` is the program an accepted proof must be about: the release of SP1, the size and
 SHA-256 of the guest's ELF file, and the hash of its verifying key in two notations. A proof does not

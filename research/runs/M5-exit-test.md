@@ -746,8 +746,379 @@ M5 EXIT TEST, PART A, PASSED
 
 ### 4. The whole test suite
 
-Recorded after this file: see below.
+Recorded in a second fresh clone, at commit `4dab7ff`
+(`4dab7ffa7175231bd3939907fac0bd6fafa488d5`), between 22 Nov 2026 20:37 and 22 Nov 2026 21:14 local time. The
+clone lies beside the first under the name `another-place`, so the path of its folder is of another length;
+the command with `wc -c` prints it. The command with `git diff` counts the lines of a list of the programs,
+scripts and tests, documents left out, that differ from the commit of sections 1 to 3 and 5: none. The runs
+are trimmed to the step headings, cargo's `Finished` lines, the lines that report passed tests, the scripts'
+own last lines, a few lines of the exit tests (the runs of the guest with their time and memory, the clauses
+of the M4 exit test, and of the exit test of part A of M5 the proofs, the cases and the sweeps), and the time
+and memory lines of the suite itself, which stand last. Cargo's compile lines, the tests' names and the rest
+of the output of the exit tests are left out; the exit tests are recorded in the transcripts of their
+milestones and in section 2 of this file.
 
+The quick tests first, as the first run in the clone, after `scripts/m1-setup.sh --env-only`, which makes the
+Python environment with NumPy alone. This run compiles everything, the SP1 SDK twice: for `spike/m0` and for
+`crates/sp1`.
+
+```
+$ git clone -q <the working copy of this repository> another-place
+$ cd another-place
+$ git checkout -q m5-first-proof-2026-11-22
+$ git rev-parse HEAD
+4dab7ffa7175231bd3939907fac0bd6fafa488d5
+$ git diff --stat 5711c32 HEAD -- crates scripts model tests convert spike Cargo.toml Cargo.lock ':!*.md' | wc -l
+       0
+$ pwd | tr -d '\n' | wc -c
+     137
+$ scripts/install-protoc.sh
+installed: .tools/protoc-29.4 (libprotoc 29.4)
+$ scripts/m1-setup.sh --env-only 2>&1 | tail -1
+ 24M	convert/.venv
+$ /usr/bin/time -l scripts/test-all.sh --quick
+=== 1/15 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py)
+ok
+=== 2/15 packed kernel equals the plain loop (model/kernels)
+    Finished `release` profile [optimized] target(s) in 0.43s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 3/15 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field)
+    Finished `release` profile [optimized] target(s) in 0.43s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+=== 4/15 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host)
+    Finished `release` profile [optimized] target(s) in 1m 01s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.75s
+=== 5/15 integer GPT-2, Python: primitives against the test vectors, synthetic models against plain integers; the check of the matrix products a second time in Python, on the synthetic models (convert/tests)
+Ran 26 tests in 4.030s
+OK
+=== 6/15 integer GPT-2, Rust: the same vectors and synthetic models, the claim encoding, the native reference of a request, the check of the matrix products and the witness, and the native side of the tamper cases with a sweep over every hint of a request (crates/model, claim, check, host), first with overflow checks, then optimised
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.90s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.50s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.77s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+    Finished `release` profile [optimized] target(s) in 4.05s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.40s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.75s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 7/15 crates/model and crates/check have no floating point and compile for SP1's guest target
+no f32 or f64 in crates/model/src and crates/check/src
+    Finished `release` profile [optimized] target(s) in 1.31s
+=== 8/15 the guest in SP1's executor, in mode plain and in mode checked, equals the native forward pass on the synthetic models; claims and hints it must refuse; the tamper cases, each refused for its reason; the guest program holds no path of this machine and is the one the verifier accepts proofs of; its inner loops can be read; the command prove with SP1's mock prover (crates/sp1, crates/guest)
+    Finished `release` profile [optimized] target(s) in 1m 28s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.94s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.89s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.53s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.98s
+ok: model/guest_loops.py reads the guest's disassembly
+=== 9/15 the verifier on files that are no proofs and on forged ones, and its comparison of claims; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines (crates/verifier, tests/m5)
+    Finished `release` profile [optimized] target(s) in 17.89s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+test result: ok. 0 passed; 0 failed; 10 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Ran 20 tests in 40.831s
+OK
+Ran 10 tests in 0.100s
+OK
+=== 10/15 full-size M0 exit test: skipped (--quick)
+=== 11/15 M1 exit test on GPT-2 124M: skipped (--quick)
+=== 12/15 M2 exit test, GPT-2 124M in the guest, mode plain: skipped (--quick)
+=== 13/15 M3 exit test, GPT-2 124M in the guest, mode checked: skipped (--quick)
+=== 14/15 M4 exit test, the tamper cases on GPT-2 124M in the guest: skipped (--quick)
+=== 15/15 M5 exit test, part A, real proofs with SP1's CPU prover: skipped (--quick)
+wall time of this script: 282 s
+ALL TESTS PASSED
+      282.65 real      1577.01 user        91.21 sys
+          3408969728  maximum resident set size
+```
+
+The quick tests a second time, with everything built.
+
+```
+$ /usr/bin/time -l scripts/test-all.sh --quick
+=== 1/15 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py)
+ok
+=== 2/15 packed kernel equals the plain loop (model/kernels)
+    Finished `release` profile [optimized] target(s) in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 3/15 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field)
+    Finished `release` profile [optimized] target(s) in 0.03s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 4/15 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host)
+    Finished `release` profile [optimized] target(s) in 0.16s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.72s
+=== 5/15 integer GPT-2, Python: primitives against the test vectors, synthetic models against plain integers; the check of the matrix products a second time in Python, on the synthetic models (convert/tests)
+Ran 26 tests in 3.131s
+OK
+=== 6/15 integer GPT-2, Rust: the same vectors and synthetic models, the claim encoding, the native reference of a request, the check of the matrix products and the witness, and the native side of the tamper cases with a sweep over every hint of a request (crates/model, claim, check, host), first with overflow checks, then optimised
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.45s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.72s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+    Finished `release` profile [optimized] target(s) in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.35s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.67s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 7/15 crates/model and crates/check have no floating point and compile for SP1's guest target
+no f32 or f64 in crates/model/src and crates/check/src
+    Finished `release` profile [optimized] target(s) in 0.00s
+=== 8/15 the guest in SP1's executor, in mode plain and in mode checked, equals the native forward pass on the synthetic models; claims and hints it must refuse; the tamper cases, each refused for its reason; the guest program holds no path of this machine and is the one the verifier accepts proofs of; its inner loops can be read; the command prove with SP1's mock prover (crates/sp1, crates/guest)
+    Finished `release` profile [optimized] target(s) in 0.17s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.84s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.83s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.45s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.86s
+ok: model/guest_loops.py reads the guest's disassembly
+=== 9/15 the verifier on files that are no proofs and on forged ones, and its comparison of claims; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines (crates/verifier, tests/m5)
+    Finished `release` profile [optimized] target(s) in 0.05s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+test result: ok. 0 passed; 0 failed; 10 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Ran 20 tests in 42.739s
+OK
+Ran 10 tests in 0.104s
+OK
+=== 10/15 full-size M0 exit test: skipped (--quick)
+=== 11/15 M1 exit test on GPT-2 124M: skipped (--quick)
+=== 12/15 M2 exit test, GPT-2 124M in the guest, mode plain: skipped (--quick)
+=== 13/15 M3 exit test, GPT-2 124M in the guest, mode checked: skipped (--quick)
+=== 14/15 M4 exit test, the tamper cases on GPT-2 124M in the guest: skipped (--quick)
+=== 15/15 M5 exit test, part A, real proofs with SP1's CPU prover: skipped (--quick)
+wall time of this script: 91 s
+ALL TESTS PASSED
+       90.52 real       101.58 user         6.71 sys
+          2528395264  maximum resident set size
+```
+
+The set-up of the full run, which downloads GPT-2 124M and converts it, and then every test.
+
+```
+$ scripts/m1-setup.sh 2>&1 | tail -1
+M1 SET-UP DONE (wall time of this script: 65 s)
+$ /usr/bin/time -l scripts/test-all.sh
+=== 1/15 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py)
+ok
+=== 2/15 packed kernel equals the plain loop (model/kernels)
+    Finished `release` profile [optimized] target(s) in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 3/15 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field)
+    Finished `release` profile [optimized] target(s) in 0.03s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 4/15 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host)
+    Finished `release` profile [optimized] target(s) in 0.15s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.78s
+=== 5/15 integer GPT-2, Python: primitives against the test vectors, synthetic models against plain integers; the check of the matrix products a second time in Python, on the synthetic models (convert/tests)
+Ran 26 tests in 3.076s
+OK
+=== 6/15 integer GPT-2, Rust: the same vectors and synthetic models, the claim encoding, the native reference of a request, the check of the matrix products and the witness, and the native side of the tamper cases with a sweep over every hint of a request (crates/model, claim, check, host), first with overflow checks, then optimised
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.34s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.62s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.67s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+    Finished `release` profile [optimized] target(s) in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.28s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.50s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 7/15 crates/model and crates/check have no floating point and compile for SP1's guest target
+no f32 or f64 in crates/model/src and crates/check/src
+    Finished `release` profile [optimized] target(s) in 0.00s
+=== 8/15 the guest in SP1's executor, in mode plain and in mode checked, equals the native forward pass on the synthetic models; claims and hints it must refuse; the tamper cases, each refused for its reason; the guest program holds no path of this machine and is the one the verifier accepts proofs of; its inner loops can be read; the command prove with SP1's mock prover (crates/sp1, crates/guest)
+    Finished `release` profile [optimized] target(s) in 0.15s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.77s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.83s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.46s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.83s
+ok: model/guest_loops.py reads the guest's disassembly
+=== 9/15 the verifier on files that are no proofs and on forged ones, and its comparison of claims; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines (crates/verifier, tests/m5)
+    Finished `release` profile [optimized] target(s) in 0.05s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+test result: ok. 0 passed; 0 failed; 10 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Ran 20 tests in 38.520s
+OK
+Ran 10 tests in 0.098s
+OK
+=== 10/15 full-size M0 exit test (scripts/m0-exit-test.sh)
+    Finished `release` profile [optimized] target(s) in 0.15s
+wall time of this script: 36 s
+M0 EXIT TEST PASSED
+=== 11/15 M1 exit test on GPT-2 124M (scripts/m1-exit-test.sh)
+ok: tests/prompts/prompts.tokens.txt holds the token ids of tests/prompts/prompts.json: 20 texts, 1070 tokens, shortest 47, longest 78
+ok: convert/calibration/calibration.tokens.txt holds the token ids of convert/calibration/calibration.json: 12 texts, 761 tokens, shortest 51, longest 87
+    Finished `release` profile [optimized] target(s) in 0.01s
+Ran 5 tests in 2.301s
+OK
+wall time of this script: 118 s
+M1 EXIT TEST PASSED
+=== 12/15 M2 exit test, GPT-2 124M in the guest, mode plain (scripts/m2-exit-test.sh)
+    Finished `release` profile [optimized] target(s) in 0.01s
+    Finished `release` profile [optimized] target(s) in 0.34s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.86s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.84s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.41s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.79s
+$ /usr/bin/time -l crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-int.bin --request out/m2/gpt2-16x16.txt 2>&1 | tee out/m2/guest.txt
+      248.98 real       475.34 user         8.75 sys
+          5128060928  maximum resident set size
+          4837904704  peak memory footprint
+wall time of this script: 270 s
+M2 EXIT TEST PASSED
+=== 13/15 M3 exit test, GPT-2 124M in the guest, mode checked (scripts/m3-exit-test.sh)
+    Finished `release` profile [optimized] target(s) in 0.00s
+    Finished `release` profile [optimized] target(s) in 0.16s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.40s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.90s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.85s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.47s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.82s
+$ /usr/bin/time -l crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-int.bin --request out/m3/gpt2-16x16.txt --mode checked --hints out/m3/hints-16x16.bin 2>&1 | tee out/m3/guest.txt
+       37.60 real        66.62 user         1.67 sys
+          5944557568  maximum resident set size
+          5652910976  peak memory footprint
+wall time of this script: 66 s
+M3 EXIT TEST PASSED
+=== 14/15 M4 exit test, the tamper cases on GPT-2 124M in the guest (scripts/m4-exit-test.sh)
+    Finished `release` profile [optimized] target(s) in 0.01s
+    Finished `release` profile [optimized] target(s) in 0.16s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.71s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.81s
+$ /usr/bin/time -l crates/sp1/target/release/intgpt2-sp1 tamper --weights out/gpt2-int.bin --request out/m4/gpt2-16x16.txt 2>&1 | tee out/m4/tamper.txt
+TAMPER cases=29 passed=29 failed=0 guest_wall_s=663.5
+      677.61 real      1147.20 user        38.59 sys
+          6878511104  maximum resident set size
+          5311927576  peak memory footprint
+CLAUSE holds: a changed weight makes the guest fail: 3 of 3 cases refused for the expected reason
+CLAUSE holds: a changed prompt token makes the guest fail: 3 of 3 cases refused for the expected reason
+CLAUSE holds: a changed reply token makes the guest fail: 6 of 6 cases refused for the expected reason
+CLAUSE holds: a changed hint makes the guest fail: 15 of 15 cases refused for the expected reason
+wall time of this script: 755 s
+M4 EXIT TEST PASSED
+=== 15/15 M5 exit test, part A, real proofs with SP1's CPU prover and the bundle for the GPU machine (scripts/m5-exit-test.sh)
+    Finished `release` profile [optimized] target(s) in 0.03s
+    Finished `release` profile [optimized] target(s) in 0.18s
+    Finished `release` profile [optimized] target(s) in 0.44s
+    Finished `release` profile [optimized] target(s) in 0.37s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.48s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+test result: ok. 0 passed; 0 failed; 10 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.98s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.46s
+Ran 20 tests in 41.864s
+OK
+Ran 10 tests in 0.098s
+OK
+$ env SP1_WORKER_NUM_CORE_WORKERS=1 SP1_WORKER_NUM_RECURSION_PROVER_WORKERS=1 SP1_WORKER_NUM_RECURSION_EXECUTOR_WORKERS=1 SP1_WORKER_NUM_PREPARE_REDUCE_WORKERS=1 SP1_WORKER_NUM_SPLICING_WORKERS=1 SP1_WORKER_NUM_SETUP_WORKERS=1 scripts/m5-guard.sh 1200 17 /usr/bin/time -l crates/sp1/target/release/intgpt2-sp1 prove --weights tests/fixtures/synth-c.bin --request out/m5/synth-c-4x5.txt --hints out/m5/hints-synth-c-4x5.bin --proof out/m5/synth-c.proof --prover cpu --kind compressed --count 2>&1
+RESULT prove prover=cpu kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=597503 gas=769888 client_s=8.095 setup_s=0.656 prove_s=37.568 sp1_verify_s=0.027 peak_rss_bytes=8188428288 gpu_server_peak_rss_bytes=none proof_bytes=1272695 public_values_bytes=126 vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
+       46.93 real       327.67 user        71.38 sys
+          8188428288  maximum resident set size
+         13666662320  peak memory footprint
+VERIFIED
+$ env SP1_WORKER_NUM_CORE_WORKERS=1 SP1_WORKER_NUM_RECURSION_PROVER_WORKERS=1 SP1_WORKER_NUM_RECURSION_EXECUTOR_WORKERS=1 SP1_WORKER_NUM_PREPARE_REDUCE_WORKERS=1 SP1_WORKER_NUM_SPLICING_WORKERS=1 SP1_WORKER_NUM_SETUP_WORKERS=1 scripts/m5-guard.sh 1200 17 /usr/bin/time -l crates/sp1/target/release/intgpt2-sp1 prove --weights tests/fixtures/synth-c.bin --request out/m5/synth-c-4x5.txt --hints out/m5/hints-synth-c-4x5.bin --proof out/m5/synth-c-core.proof --prover cpu --kind core --count 2>&1 | grep -E '^(proving|SP1|proof file|RESULT|GUARD)| real |maximum resident|footprint'
+RESULT prove prover=cpu kind=core mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=597503 gas=769888 client_s=8.171 setup_s=0.678 prove_s=15.400 sp1_verify_s=0.064 peak_rss_bytes=10752458752 gpu_server_peak_rss_bytes=none proof_bytes=2802413 public_values_bytes=126 vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
+       24.77 real       169.84 user        38.18 sys
+         10752458752  maximum resident set size
+          9872567720  peak memory footprint
+$ env SP1_WORKER_NUM_CORE_WORKERS=1 SP1_WORKER_NUM_RECURSION_PROVER_WORKERS=1 SP1_WORKER_NUM_RECURSION_EXECUTOR_WORKERS=1 SP1_WORKER_NUM_PREPARE_REDUCE_WORKERS=1 SP1_WORKER_NUM_SPLICING_WORKERS=1 SP1_WORKER_NUM_SETUP_WORKERS=1 scripts/m5-guard.sh 1200 17 /usr/bin/time -l crates/sp1/target/release/intgpt2-sp1 prove --weights tests/fixtures/synth-c.bin --request out/m5/synth-c-4x5.txt --hints out/m5/hints-changed.bin --proof out/m5/stopped.proof --prover cpu --kind compressed --count --unchecked 2>&1
+RESULT prove prover=cpu kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=127449 gas=277388 client_s=8.258 setup_s=0.706 prove_s=36.452 sp1_verify_s=0.000 peak_rss_bytes=10569285632 gpu_server_peak_rss_bytes=none proof_bytes=1272569 public_values_bytes=0 vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
+       46.00 real       328.35 user        68.02 sys
+         10569285632  maximum resident set size
+         13729396584  peak memory footprint
+$ env SP1_WORKER_NUM_CORE_WORKERS=1 SP1_WORKER_NUM_RECURSION_PROVER_WORKERS=1 SP1_WORKER_NUM_RECURSION_EXECUTOR_WORKERS=1 SP1_WORKER_NUM_PREPARE_REDUCE_WORKERS=1 SP1_WORKER_NUM_SPLICING_WORKERS=1 SP1_WORKER_NUM_SETUP_WORKERS=1 scripts/m5-guard.sh 1200 17 /usr/bin/time -l crates/sp1/target/release/intgpt2-sp1 prove-elf --elf spike/m0/guest/target/elf-compilation/riscv64im-succinct-zkvm-elf/release/m0-guest-io --u32 0 --proof out/m5/other-program.proof --prover cpu --kind compressed 2>&1
+RESULT prove-elf prover=cpu kind=compressed client_s=8.346 setup_s=0.686 prove_s=33.955 sp1_verify_s=0.027 peak_rss_bytes=10840227840 gpu_server_peak_rss_bytes=none proof_bytes=1272569 public_values_bytes=0 vkey=0x006546d5b6036287116325efcb9a5bcd2b143a6d384834bb72d82ac530b20174
+       43.40 real       317.17 user        61.93 sys
+         10840227840  maximum resident set size
+         13667268600  peak memory footprint
+RESULT prove prover=mock kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=not-counted gas=not-counted client_s=0.192 setup_s=0.672 prove_s=0.017 sp1_verify_s=0.000 peak_rss_bytes=636649472 gpu_server_peak_rss_bytes=none proof_bytes=701 public_values_bytes=126 vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
+VERIFIED
+VERIFIER cases=15 faults=0
+REFUSALS truncated or extended proof tried=27 refused=27
+REFUSALS changed public values tried=129 refused=129
+REFUSALS changed claims tried=16 refused=16
+REFUSALS changed statement tried=187 reasons={"exit-code": 1, "file": 8, "program": 8, "proof": 138, "public-values": 32} (file: the places of the digest itself, where nothing changed)
+REFUSALS another encoding tried=100 refused=100 of which 37 read as the same proof, reasons={"file": 37, "proof": 63}
+REFUSALS changed proof: one bit tried=440 refused=440 seed=20261122 reasons={"file": 16, "proof": 392, "public-values": 26, "version": 6}
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.21s
+    Finished `release` profile [optimized] target(s) in 1m 35s
+RESULT prove prover=cpu kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=not-counted gas=not-counted client_s=7.966 setup_s=0.675 prove_s=37.646 sp1_verify_s=0.027 peak_rss_bytes=10455875584 gpu_server_peak_rss_bytes=none proof_bytes=1272695 public_values_bytes=126 vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
+VERIFIED
+RESULT prove prover=cpu kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=not-counted gas=not-counted client_s=7.966 setup_s=0.675 prove_s=37.646 sp1_verify_s=0.027 peak_rss_bytes=10455875584 gpu_server_peak_rss_bytes=none proof_bytes=1272695 public_values_bytes=126 vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
+wall time of this script: 373 s
+M5 EXIT TEST, PART A, PASSED
+wall time of this script: 1707 s
+ALL TESTS PASSED
+     1706.71 real      4421.37 user       435.53 sys
+         10840227840  maximum resident set size
+```
+
+What the clone holds afterwards, as `du` prints it (powers of 1024), and the state of the tree.
+
+```
+$ du -sh crates/sp1/target crates/verifier/target crates/guest/target target spike/m0 out/m5
+1.6G	crates/sp1/target
+408M	crates/verifier/target
+189M	crates/guest/target
+162M	target
+1.6G	spike/m0
+309M	out/m5
+$ git status --short | wc -l
+       0
+```
 
 ### 5. What was read for the stop rule and for the scripts
 
@@ -780,7 +1151,7 @@ $ strings -a attachments/raw/m5-sources/sp1-gpu-server | grep -o 'sm_89' | wc -l
 
 
 That the crates cargo downloads have the sources that were read at the tag (`diff -rq` prints nothing when
-two folders are the same), and the size of the file with the keys of SP1's recursion programs that is
+two folders are the same), and the size of the file with the Merkle root of the keys of SP1's recursion programs that is
 compiled into the verifier. The clone prints git's notice about a detached head, which is left out.
 
 ```
@@ -888,7 +1259,85 @@ plain over checked 7.40 times the cycles
 
 ### 6. The figures of all runs
 
-Recorded after this file: see below.
+The output of `python3 -I model/m5_proof.py` on this file with section 4 in it. The proofs of section 2 come
+first, then those of the exit test inside the suite of section 4. The script cuts the long commands of the
+last part in the middle and leaves out the settings of SP1's workers in front of them.
+
+```
+$ python3 -I model/m5_proof.py
+measured inputs: research/runs/M5-exit-test.md; cycles and PGU of GPT-2 124M: research/runs/M3-exit-test.md
+== every proof of the file (times, bytes and memory measured; GB = 10^9 bytes, derived)
+  1. a synthetic model (5,944 bytes of weights), 4 + 5 tokens, mode checked, prover cpu, compressed
+     proving 37.281 s; setting up the key 0.662 s; building SP1's client 8.267 s; one verification by SP1's client 0.027 s
+     proof 1,272,695 bytes; public values 126 bytes; peak resident memory of the proving process 7,354,384,384 bytes = 7.35 GB
+     597,503 cycles and 769,888 PGU (measured, SP1's executor in the same command): 16,027 cycles and 20,651 PGU per second of proving (derived)
+  2. a synthetic model (5,944 bytes of weights), 4 + 5 tokens, mode checked, prover cpu, core
+     proving 14.775 s; setting up the key 0.648 s; building SP1's client 7.893 s; one verification by SP1's client 0.064 s
+     proof 2,802,413 bytes; public values 126 bytes; peak resident memory of the proving process 11,021,598,720 bytes = 11.02 GB
+     597,503 cycles and 769,888 PGU (measured, SP1's executor in the same command): 40,440 cycles and 52,107 PGU per second of proving (derived)
+  3. a synthetic model (5,944 bytes of weights), 4 + 5 tokens, mode checked, prover cpu, compressed, a run that stopped (no public values)
+     proving 34.611 s; setting up the key 0.737 s; building SP1's client 7.976 s; one verification by SP1's client 0.000 s
+     proof 1,272,569 bytes; public values 0 bytes; peak resident memory of the proving process 10,656,792,576 bytes = 10.66 GB
+     127,449 cycles and 277,388 PGU (measured, SP1's executor in the same command): 3,682 cycles and 8,014 PGU per second of proving (derived)
+  4. another program, prover cpu, compressed
+     proving 32.327 s; setting up the key 0.656 s; building SP1's client 8.034 s; one verification by SP1's client 0.027 s
+     proof 1,272,569 bytes; public values 0 bytes; peak resident memory of the proving process 10,983,407,616 bytes = 10.98 GB
+     cycles not counted
+  5. a synthetic model (5,944 bytes of weights), 4 + 5 tokens, mode checked, prover mock, compressed
+     a mock: no proof, nothing is derived from its times
+  6. a synthetic model (5,944 bytes of weights), 4 + 5 tokens, mode checked, prover cpu, compressed
+     proving 37.616 s; setting up the key 0.647 s; building SP1's client 7.800 s; one verification by SP1's client 0.027 s
+     proof 1,272,695 bytes; public values 126 bytes; peak resident memory of the proving process 10,339,287,040 bytes = 10.34 GB
+     cycles not counted
+  7. a synthetic model (5,944 bytes of weights), 4 + 5 tokens, mode checked, prover cpu, compressed
+     proving 37.568 s; setting up the key 0.656 s; building SP1's client 8.095 s; one verification by SP1's client 0.027 s
+     proof 1,272,695 bytes; public values 126 bytes; peak resident memory of the proving process 8,188,428,288 bytes = 8.19 GB
+     597,503 cycles and 769,888 PGU (measured, SP1's executor in the same command): 15,905 cycles and 20,493 PGU per second of proving (derived)
+  8. a synthetic model (5,944 bytes of weights), 4 + 5 tokens, mode checked, prover cpu, core
+     proving 15.400 s; setting up the key 0.678 s; building SP1's client 8.171 s; one verification by SP1's client 0.064 s
+     proof 2,802,413 bytes; public values 126 bytes; peak resident memory of the proving process 10,752,458,752 bytes = 10.75 GB
+     597,503 cycles and 769,888 PGU (measured, SP1's executor in the same command): 38,799 cycles and 49,993 PGU per second of proving (derived)
+  9. a synthetic model (5,944 bytes of weights), 4 + 5 tokens, mode checked, prover cpu, compressed, a run that stopped (no public values)
+     proving 36.452 s; setting up the key 0.706 s; building SP1's client 8.258 s; one verification by SP1's client 0.000 s
+     proof 1,272,569 bytes; public values 0 bytes; peak resident memory of the proving process 10,569,285,632 bytes = 10.57 GB
+     127,449 cycles and 277,388 PGU (measured, SP1's executor in the same command): 3,496 cycles and 7,610 PGU per second of proving (derived)
+  10. another program, prover cpu, compressed
+     proving 33.955 s; setting up the key 0.686 s; building SP1's client 8.346 s; one verification by SP1's client 0.027 s
+     proof 1,272,569 bytes; public values 0 bytes; peak resident memory of the proving process 10,840,227,840 bytes = 10.84 GB
+     cycles not counted
+  11. a synthetic model (5,944 bytes of weights), 4 + 5 tokens, mode checked, prover mock, compressed
+     a mock: no proof, nothing is derived from its times
+  12. a synthetic model (5,944 bytes of weights), 4 + 5 tokens, mode checked, prover cpu, compressed
+     proving 37.646 s; setting up the key 0.675 s; building SP1's client 7.966 s; one verification by SP1's client 0.027 s
+     proof 1,272,695 bytes; public values 126 bytes; peak resident memory of the proving process 10,455,875,584 bytes = 10.46 GB
+     cycles not counted
+== what the proofs made with SP1's CPU prover are
+  They were made on the development machine's CPU, of a synthetic model with random weights or of a trivial program.
+  They say nothing about GPT-2 and do not predict a GPU: no rate is projected from them.
+== projections
+  none: the file has no compressed proof of GPT-2 124M made with SP1's CUDA prover
+== the largest samples while a proof was made (measured every few seconds; a peak between two samples is not seen; GB derived)
+  smallest, prover cpu: no GPU took part, so the GPU columns of its samples are left out; the proving process 9,772,928 KiB; 10 samples
+== wall time, largest resident set and, where shown, peak memory footprint of every command shown with /usr/bin/time -l (measured; GB = 10^9 bytes, derived)
+     65.73 s   2,519,859,200 bytes =  2.52 GB  /usr/bin/time -l scripts/m1-setup.sh
+    550.64 s  11,021,598,720 bytes = 11.02 GB  /usr/bin/time -l scripts/m5-exit-test.sh
+     20.23 s     700,481,536 bytes =  0.70 GB  /usr/bin/time -l env -u PROTOC cargo build --release --locke ... '^(warning|error|    Finished)| real |maximum resident'
+     46.84 s   7,354,384,384 bytes =  7.35 GB; footprint 13.70 GB  env scripts/m5-guard.sh 1200 17 /usr/bin/time -l crates/sp1/ ... nth-c.proof --prover cpu --kind compressed --count 2>&1
+      0.03 s       8,208,384 bytes =  0.01 GB; footprint 0.01 GB  /usr/bin/time -l crates/verifier/target/release/intgpt2-veri ... 5e4facb84f45323ebcf0dfe666a4449f7faff7a51b2661e1d4 2>&1
+     23.78 s  11,021,598,720 bytes = 11.02 GB; footprint 9.48 GB  env scripts/m5-guard.sh 1200 17 /usr/bin/time -l crates/sp1/ ... f file|RESULT|GUARD)| real |maximum resident|footprint'
+     43.90 s  10,656,792,576 bytes = 10.66 GB; footprint 13.74 GB  env scripts/m5-guard.sh 1200 17 /usr/bin/time -l crates/sp1/ ... --prover cpu --kind compressed --count --unchecked 2>&1
+     41.40 s  10,983,407,616 bytes = 10.98 GB; footprint 13.66 GB  env scripts/m5-guard.sh 1200 17 /usr/bin/time -l crates/sp1/ ... other-program.proof --prover cpu --kind compressed 2>&1
+    282.65 s   3,408,969,728 bytes =  3.41 GB  /usr/bin/time -l scripts/test-all.sh --quick
+     90.52 s   2,528,395,264 bytes =  2.53 GB  /usr/bin/time -l scripts/test-all.sh --quick
+   1706.71 s  10,840,227,840 bytes = 10.84 GB  /usr/bin/time -l scripts/test-all.sh
+    248.98 s   5,128,060,928 bytes =  5.13 GB; footprint 4.84 GB  /usr/bin/time -l crates/sp1/target/release/intgpt2-sp1 execu ... quest out/m2/gpt2-16x16.txt 2>&1 | tee out/m2/guest.txt
+     37.60 s   5,944,557,568 bytes =  5.94 GB; footprint 5.65 GB  /usr/bin/time -l crates/sp1/target/release/intgpt2-sp1 execu ... ints out/m3/hints-16x16.bin 2>&1 | tee out/m3/guest.txt
+    677.61 s   6,878,511,104 bytes =  6.88 GB; footprint 5.31 GB  /usr/bin/time -l crates/sp1/target/release/intgpt2-sp1 tampe ... uest out/m4/gpt2-16x16.txt 2>&1 | tee out/m4/tamper.txt
+     46.93 s   8,188,428,288 bytes =  8.19 GB; footprint 13.67 GB  env scripts/m5-guard.sh 1200 17 /usr/bin/time -l crates/sp1/ ... nth-c.proof --prover cpu --kind compressed --count 2>&1
+     24.77 s  10,752,458,752 bytes = 10.75 GB; footprint 9.87 GB  env scripts/m5-guard.sh 1200 17 /usr/bin/time -l crates/sp1/ ... f file|RESULT|GUARD)| real |maximum resident|footprint'
+     46.00 s  10,569,285,632 bytes = 10.57 GB; footprint 13.73 GB  env scripts/m5-guard.sh 1200 17 /usr/bin/time -l crates/sp1/ ... --prover cpu --kind compressed --count --unchecked 2>&1
+     43.40 s  10,840,227,840 bytes = 10.84 GB; footprint 13.67 GB  env scripts/m5-guard.sh 1200 17 /usr/bin/time -l crates/sp1/ ... other-program.proof --prover cpu --kind compressed 2>&1
+```
 
 
 ### 7. Not done, and limits
@@ -904,8 +1353,9 @@ Recorded after this file: see below.
   of a rented container is a reading of its source.
 - The verifying key of the guest was computed on one machine. The scripts compute it again on the GPU
   machine and stop if it differs; that was not tried.
-- No wrong but accepted proof was looked for beyond the changes listed. A forged proof that is meant to
-  pass was not attempted, and nothing here says how hard that would be.
+- No wrong but accepted proof was looked for beyond the changes listed. The forged files of the tests hold
+  SP1's dummy with zeros for a proof; a forgery made with care was not attempted, and nothing here says how
+  hard one would be.
 - The verifier rests on SP1's verifier, and the command on a proof file of SP1's SDK; another release of
   SP1 may write other files.
 - The time this part took was not measured.
