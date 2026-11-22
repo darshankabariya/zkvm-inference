@@ -2,22 +2,26 @@
 # Runs every test in the repository. Exits non-zero if any step fails.
 #
 #   scripts/test-all.sh           everything, including the full-size M0 runs and the exit tests of
-#                                 M1, M2, M3 and M4
+#                                 M1, M2, M3 and M4 and of part A of M5. Nothing may be uncommitted:
+#                                 the last of these makes its bundle from HEAD
 #   scripts/test-all.sh --quick   skip what is large or needs downloaded files: the full-size M0 runs
 #                                 (100 MB input, one million products), the M1 exit test (GPT-2 124M),
 #                                 the M2 exit test (GPT-2 124M inside SP1's executor, mode plain),
-#                                 the M3 exit test (the same in mode checked) and the M4 exit test
-#                                 (the tamper cases on GPT-2 124M in the guest). The tamper cases
-#                                 on the synthetic models are part of --quick: steps 6 and 8
+#                                 the M3 exit test (the same in mode checked), the M4 exit test
+#                                 (the tamper cases on GPT-2 124M in the guest) and the exit test of
+#                                 M5, part A (real proofs with SP1's CPU prover, and the bundle for
+#                                 the GPU machine). The tamper cases on the synthetic models are part
+#                                 of --quick: steps 6 and 8; and so are the tests of the verifier that
+#                                 need no proof: step 9
 #
 # Prerequisites: README.md, "Set up" (Rust, Python 3, the SP1 toolchain 6.10.0, protoc, uv), then
 #   scripts/m1-setup.sh --env-only   for --quick (the Python environment of convert/), or
 #   scripts/m1-setup.sh              for everything (also downloads GPT-2 124M and converts it).
 # The script prints its own wall time at the end. The first run also compiles the SP1 SDK, twice:
-# for spike/m0 and for crates/sp1. Measured run times and peak memory: research/runs/M4-exit-test.md,
-# section 4; of the suite as it was at earlier milestones, research/runs/M0-exit-test.md, section 6,
-# research/runs/M1-exit-test.md, section 8, research/runs/M2-exit-test.md, section 5, and
-# research/runs/M3-exit-test.md, section 5.
+# for spike/m0 and for crates/sp1. Measured run times and peak memory: research/runs/M5-exit-test.md,
+# Part A, section 4; of the suite as it was at earlier milestones, research/runs/M0-exit-test.md, section
+# 6, research/runs/M1-exit-test.md, section 8, research/runs/M2-exit-test.md, section 5,
+# research/runs/M3-exit-test.md, section 5, and research/runs/M4-exit-test.md, section 4.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 cd "$ROOT"
@@ -27,7 +31,7 @@ QUICK=0
 
 step() { printf '\n=== %s\n' "$*"; }
 
-step "1/13 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py)"
+step "1/15 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py)"
 python3 -I model/model.py >/dev/null
 python3 -I model/designs.py >/dev/null
 python3 -I model/m0_sp1.py >/dev/null
@@ -40,29 +44,30 @@ python3 -I model/m3_checked.py >/dev/null
 python3 -I model/m3_checked.py --project >/dev/null
 python3 -I model/m4_tamper.py >/dev/null
 python3 -I model/m4_tamper.py --control >/dev/null
+python3 -I model/m5_proof.py >/dev/null
 echo "ok"
 
-step "2/13 packed kernel equals the plain loop (model/kernels)"
+step "2/15 packed kernel equals the plain loop (model/kernels)"
 (cd model/kernels && cargo test --release)
 
 require_sp1_tools
 require_m1_env
 [ "$QUICK" = 1 ] || require_m1_setup
 
-step "3/13 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field)"
+step "3/15 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field)"
 (cd spike/m0 && cargo test --release -p m0-field)
 
-step "4/13 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host)"
+step "4/15 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host)"
 (cd spike/m0 && cargo test --release -p m0-host)
 
-step "5/13 integer GPT-2, Python: primitives against the test vectors, synthetic models against plain integers; the check of the matrix products a second time in Python, on the synthetic models (convert/tests)"
+step "5/15 integer GPT-2, Python: primitives against the test vectors, synthetic models against plain integers; the check of the matrix products a second time in Python, on the synthetic models (convert/tests)"
 "$M1_PYTHON" -I -m unittest discover -s convert/tests
 
-step "6/13 integer GPT-2, Rust: the same vectors and synthetic models, the claim encoding, the native reference of a request, the check of the matrix products and the witness, and the native side of the tamper cases with a sweep over every hint of a request (crates/model, claim, check, host), first with overflow checks, then optimised"
+step "6/15 integer GPT-2, Rust: the same vectors and synthetic models, the claim encoding, the native reference of a request, the check of the matrix products and the witness, and the native side of the tamper cases with a sweep over every hint of a request (crates/model, claim, check, host), first with overflow checks, then optimised"
 cargo test
 cargo test --release
 
-step "7/13 crates/model and crates/check have no floating point and compile for SP1's guest target"
+step "7/15 crates/model and crates/check have no floating point and compile for SP1's guest target"
 if grep -rnE '\bf(32|64)\b' crates/model/src crates/check/src; then
   echo "floating-point type in crates/model/src or crates/check/src" >&2
   exit 1
@@ -77,28 +82,36 @@ RUSTC="$(rustc +succinct --print sysroot)/bin/rustc" \
 ls target/guest-check/riscv64im-succinct-zkvm-elf/release/libintgpt2_model.rlib \
    target/guest-check/riscv64im-succinct-zkvm-elf/release/libintgpt2_check.rlib
 
-step "8/13 the guest in SP1's executor, in mode plain and in mode checked, equals the native forward pass on the synthetic models; claims and hints it must refuse; the tamper cases, each refused for its reason; the guest program holds no path of this machine; its inner loops can be read (crates/sp1, crates/guest)"
+step "8/15 the guest in SP1's executor, in mode plain and in mode checked, equals the native forward pass on the synthetic models; claims and hints it must refuse; the tamper cases, each refused for its reason; the guest program holds no path of this machine and is the one the verifier accepts proofs of; its inner loops can be read; the command prove with SP1's mock prover (crates/sp1, crates/guest)"
 (cd crates/sp1 && cargo test --release)
 python3 -I model/guest_loops.py >/dev/null
 echo "ok: model/guest_loops.py reads the guest's disassembly"
 
+step "9/15 the verifier on files that are no proofs and on forged ones, and its comparison of claims; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines (crates/verifier, tests/m5)"
+(cd crates/verifier && cargo test --release)
+python3 -I tests/m5/test_scripts.py
+python3 -I tests/m5/test_m5_proof.py
+
 if [ "$QUICK" = 1 ]; then
-  step "9/13 full-size M0 exit test: skipped (--quick)"
-  step "10/13 M1 exit test on GPT-2 124M: skipped (--quick)"
-  step "11/13 M2 exit test, GPT-2 124M in the guest, mode plain: skipped (--quick)"
-  step "12/13 M3 exit test, GPT-2 124M in the guest, mode checked: skipped (--quick)"
-  step "13/13 M4 exit test, the tamper cases on GPT-2 124M in the guest: skipped (--quick)"
+  step "10/15 full-size M0 exit test: skipped (--quick)"
+  step "11/15 M1 exit test on GPT-2 124M: skipped (--quick)"
+  step "12/15 M2 exit test, GPT-2 124M in the guest, mode plain: skipped (--quick)"
+  step "13/15 M3 exit test, GPT-2 124M in the guest, mode checked: skipped (--quick)"
+  step "14/15 M4 exit test, the tamper cases on GPT-2 124M in the guest: skipped (--quick)"
+  step "15/15 M5 exit test, part A, real proofs with SP1's CPU prover: skipped (--quick)"
 else
-  step "9/13 full-size M0 exit test (scripts/m0-exit-test.sh)"
+  step "10/15 full-size M0 exit test (scripts/m0-exit-test.sh)"
   scripts/m0-exit-test.sh
-  step "10/13 M1 exit test on GPT-2 124M (scripts/m1-exit-test.sh)"
+  step "11/15 M1 exit test on GPT-2 124M (scripts/m1-exit-test.sh)"
   scripts/m1-exit-test.sh
-  step "11/13 M2 exit test, GPT-2 124M in the guest, mode plain (scripts/m2-exit-test.sh)"
+  step "12/15 M2 exit test, GPT-2 124M in the guest, mode plain (scripts/m2-exit-test.sh)"
   scripts/m2-exit-test.sh
-  step "12/13 M3 exit test, GPT-2 124M in the guest, mode checked (scripts/m3-exit-test.sh)"
+  step "13/15 M3 exit test, GPT-2 124M in the guest, mode checked (scripts/m3-exit-test.sh)"
   scripts/m3-exit-test.sh
-  step "13/13 M4 exit test, the tamper cases on GPT-2 124M in the guest (scripts/m4-exit-test.sh)"
+  step "14/15 M4 exit test, the tamper cases on GPT-2 124M in the guest (scripts/m4-exit-test.sh)"
   scripts/m4-exit-test.sh
+  step "15/15 M5 exit test, part A, real proofs with SP1's CPU prover and the bundle for the GPU machine (scripts/m5-exit-test.sh)"
+  scripts/m5-exit-test.sh
 fi
 
 printf '\nwall time of this script: %d s\n' "$SECONDS"

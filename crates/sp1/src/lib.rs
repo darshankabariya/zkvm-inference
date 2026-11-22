@@ -1,6 +1,7 @@
-//! The SP1 side of the host: runs the guest of `crates/guest` in SP1's local executor (no
-//! proving) and compares what it commits with the native forward pass of `crates/host`. In mode
-//! checked the guest gets a third input, the hints (`intgpt2_host::witness` makes them).
+//! The SP1 side of the host: runs the guest of `crates/guest` in SP1's local executor and compares
+//! what it commits with the native forward pass of `crates/host`, and since milestone M5 proves
+//! it. In mode checked the guest gets a third input, the hints (`intgpt2_host::witness` makes
+//! them).
 //!
 //! SP1 API as read in the source of release 6.10.0 (commit d83ed91): `ProverClient::builder()
 //! .light()` builds a client that executes but cannot prove; `client.execute(elf, stdin)` returns
@@ -11,8 +12,10 @@
 //! error ([`Run::panic`]). What was read for this is in `research/evidence/sp1-findings.md`,
 //! section H11.
 //!
-//! [`tamper`] runs the tamper cases of milestone M4 through the guest.
+//! [`tamper`] runs the tamper cases of milestone M4 through the guest. [`prove`] proves the guest
+//! (milestone M5).
 
+pub mod prove;
 pub mod tamper;
 
 use std::collections::BTreeMap;
@@ -33,8 +36,8 @@ pub const GUEST_ELF: Elf = include_elf!("intgpt2-guest");
 /// line. The file is built to be the same in every folder the repository is checked out in
 /// (`build.rs`; `../guest/Cargo.toml`; `tests/program.rs`).
 ///
-/// This is a way to compare two builds. It is not SP1's identity of a program, the verification
-/// key, which needs the prover's set-up and was not computed.
+/// This is a way to compare two builds. SP1's identity of a program is its verifying key; its hash
+/// is in `crates/verifier/program.txt` beside this line's two figures ([`prove::program`]).
 pub fn program_line() -> String {
     let elf: &[u8] = &GUEST_ELF;
     format!(

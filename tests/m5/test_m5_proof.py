@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Tests of model/m5_proof.py on made-up lines. Run: python3 -I tests/m5/test_m5_proof.py
+
+The two files beside this one, made-up-gpu-run.txt and made-up-cpu-run.txt, were written by hand and
+say so in their first lines. No number in them is a measurement, and none may be quoted.
+"""
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCRIPT = os.path.join(HERE, "..", "..", "model", "m5_proof.py")
+# From the record of milestone M3 (research/runs/M3-exit-test.md), written here a second time so that
+# the script's reading of that record is tested too.
+CYCLES = {"16": 3260186740, "64": 4536845609, "512": 22108731834}
+GAS = {"16": 4557022592, "64": 6345161780, "512": 31330818140}
+
+
+def run(path):
+    return subprocess.run([sys.executable, "-I", SCRIPT, path], capture_output=True, text=True, timeout=120)
+
+
+class Gpu(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        out = run(os.path.join(HERE, "made-up-gpu-run.txt"))
+        assert out.returncode == 0, out.stderr
+        cls.out = out.stdout
+
+    def test_the_file_says_that_it_is_made_up(self):
+        for name in ["made-up-gpu-run.txt", "made-up-cpu-run.txt"]:
+            with open(os.path.join(HERE, name), encoding="ascii") as f:
+                self.assertTrue(f.readline().startswith("MADE UP FOR A TEST."), name)
+
+    def test_a_proof_is_listed_once(self):
+        # The proof of 16 + 16 tokens is printed twice in the file, as in the log of a run.
+        self.assertEqual(self.out.count("GPT-2 124M, 16 + 16 tokens, mode checked, prover cuda, compressed"), 1)
+        self.assertEqual(self.out.count("  4. "), 1)
+        self.assertEqual(self.out.count("  5. "), 0)
+
+    def test_the_rate_comes_from_the_recorded_cycles(self):
+        # 1,000 s: the rates are the recorded counts divided by a thousand.
+        self.assertIn(f"{CYCLES['16']:,d} cycles and {GAS['16']:,d} PGU (measured, the record of milestone M3): "
+                      f"{CYCLES['16'] / 1000:,.0f} cycles and {GAS['16'] / 1000:,.0f} PGU per second of proving (derived)",
+                      self.out)
+        # The synthetic one has its own counts.
+        self.assertIn("500,000 cycles and 800,000 PGU (measured, SP1's executor in the same command): 50,000 cycles and "
+                      "80,000 PGU per second of proving (derived)", self.out)
+
+    def test_the_projections(self):
+        for n in ["64", "512"]:
+            by_cycles = CYCLES[n] / (CYCLES["16"] / 1000)
+            by_gas = GAS[n] / (GAS["16"] / 1000)
+            self.assertIn(f"  {n} + {n} tokens, {CYCLES[n]:,d} cycles and {GAS[n]:,d} PGU (measured at milestone M3): "
+                          f"{by_cycles:,.0f} s by cycles, {by_gas:,.0f} s by PGU", self.out)
+        self.assertEqual(self.out.count("(projected)"), 2)
+        # The proof of 512 + 512 tokens of the file, 5,000 s, beside its projection.
+        ratio = 5000 / (CYCLES["512"] / (CYCLES["16"] / 1000))
+        self.assertIn(f"proved in 5,000.000 s (measured): {ratio:.3f} times the projection by cycles", self.out)
+
+    def test_memory_and_samples(self):
+        self.assertIn("another process: 20,000,000,000 bytes = 20.00 GB", self.out)
+        self.assertIn("16x16: GPU memory in use 30,000 MiB; GPU server 20,000,000 KiB = 20.48 GB", self.out)
+
+    def test_a_mock_gives_no_figure(self):
+        self.assertIn("a mock: no proof, nothing is derived from its times", self.out)
+
+
+class Cpu(unittest.TestCase):
+    def test_a_cpu_proof_of_a_synthetic_model_gives_no_projection(self):
+        out = run(os.path.join(HERE, "made-up-cpu-run.txt"))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertNotIn("(projected)", out.stdout)
+        self.assertIn("none: the file has no compressed proof of GPT-2 124M made with SP1's CUDA prover", out.stdout)
+        self.assertIn("They say nothing about GPT-2 and do not predict a GPU", out.stdout)
+        self.assertIn("a run that stopped (no public values)", out.stdout)
+        self.assertIn("another program, prover cpu, compressed", out.stdout)
+        self.assertIn("cycles not counted", out.stdout)
+
+    def test_timed_commands(self):
+        out = run(os.path.join(HERE, "made-up-cpu-run.txt")).stdout
+        self.assertIn("   40.00 s  10,000,000,000 bytes = 10.00 GB; footprint 15.00 GB  env scripts/m5-guard.sh 100 17 "
+                      "/usr/bin/time -l intgpt2-sp1 prove --prover cpu", out)
+        # A command inside another: the inner one ends first.
+        self.assertIn("    1.00 s   1,000,000,000 bytes =  1.00 GB  /usr/bin/time -l scripts/inner.sh", out)
+        self.assertIn("    2.00 s   3,000,000,000 bytes =  3.00 GB  /usr/bin/time -l scripts/outer.sh", out)
+
+    def test_a_file_without_a_proof_is_an_error(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "empty.txt")
+            with open(path, "w", encoding="ascii") as f:
+                f.write("RESULT execute mode=checked\n")
+            out = run(path)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("no RESULT prove line", out.stderr)
+        self.assertNotEqual(run(path).returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

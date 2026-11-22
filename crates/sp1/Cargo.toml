@@ -1,7 +1,7 @@
 # The SP1 side of the host: builds the guest of ../guest, runs it in SP1's local executor and
-# compares what it commits with the native reference of ../host. Execute only: mode plain since
-# milestone M2, mode checked since milestone M3, the tamper cases of ../host/src/tamper.rs since
-# milestone M4.
+# compares what it commits with the native reference of ../host (mode plain since milestone M2,
+# mode checked since milestone M3, the tamper cases of ../host/src/tamper.rs since milestone M4);
+# since milestone M5 it also proves the guest in mode checked (src/prove.rs).
 #
 # A Cargo workspace of its own, kept out of the top-level workspace on purpose: the SP1 SDK is a
 # large build and needs protoc and the Succinct toolchain, and `cargo test` at the repository
@@ -13,7 +13,7 @@ name = "intgpt2-sp1"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "Runs the integer GPT-2 guest in SP1's local executor and checks it against the native forward pass."
+description = "Runs the integer GPT-2 guest in SP1's local executor, checks it against the native forward pass, and proves it."
 
 [lib]
 name = "intgpt2_sp1"
@@ -33,8 +33,22 @@ intgpt2-model = { path = "../model" }
 intgpt2-claim = { path = "../claim" }
 intgpt2-host = { path = "../host" }
 intgpt2-check = { path = "../check" }
+# The recorded program (program.txt) and its reader, and the comparison of public values with a
+# claim. SP1's crates behind it are in the SDK's dependencies anyway.
+intgpt2-verifier = { path = "../verifier" }
+# SP1's release number, which `intgpt2-sp1 vkey` prints.
+sp1-primitives = "=6.10.0"
+# The encoding of a proof file, as SP1's SDK makes it (`SP1ProofWithPublicValues::save`).
+bincode = "=1.3.3"
+# `getrusage`: peak resident memory of the proving process.
+libc = "0.2"
 # For the digest of the guest program (`intgpt2-sp1 program`). The version that crates/host uses.
 sha2 = "=0.10.9"
+
+[features]
+# SP1's CUDA prover (`intgpt2-sp1 prove --prover cuda`). It runs on x86-64 Linux with an NVIDIA GPU
+# only; on other machines it compiles and then stops when it is asked to prove.
+cuda = ["sp1-sdk/cuda"]
 
 [build-dependencies]
 sp1-build = "=6.10.0"
