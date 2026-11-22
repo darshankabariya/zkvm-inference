@@ -33,13 +33,15 @@ Tick every box in one pull request. The switch from private to public is the own
 
 ## Claims
 
-- [ ] The README says in its first lines what exists: since part A of milestone M5 a command that proves
-      and a verifier, a proof of a synthetic model only, no proof of GPT-2 and no security claim, if that is
-      still true. Since milestone M2 there is a guest program, and since milestone M3 it checks its matrix
+- [ ] The README says in its first lines what exists: since milestone M5 a command that proves and a
+      verifier, and of GPT-2 one proof of one short request, of 16 + 16 tokens, with no proof of the full
+      request and no security claim, if that is still true. Since milestone M2 there is a guest program, and since milestone M3 it checks its matrix
       products instead of computing them; the README must not present the check as sound or secure.
 - [ ] The rental provider's clause on benchmarks was decided on before any proving time measured on a
       rented machine is published (`research/evidence/sp1-findings.md`, section H13); no rental price and no
-      offer of the card of part B of M5 is tracked.
+      offer of the card of part B of M5 is tracked. Part B's proving time is tracked since 23 Nov 2026
+      (`research/runs/M5-exit-test.md`, and the documents that quote it), so this comes before the repository
+      goes public.
 - [ ] The provider's clause on prices was decided on for the rental index that the money figures use,
       which ethproofs makes from that provider's RTX 5090 offers (section H13 says which files have it or
       figures computed from it): it stays, is replaced or is taken out.

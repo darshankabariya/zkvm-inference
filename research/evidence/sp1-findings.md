@@ -550,8 +550,8 @@ of NVIDIA or of a lawyer.
   card the text read has no limit of this kind: section 2.8 names only GeForce and Titan, and section
   1.1 allows leased infrastructure. The rental price and the rate in the plan's cost table would both
   have to be replaced.
-  No rental price of such a card is recorded in this repository. No rate that names SP1 6.x on one was
-  collected either: this repository has a third-party measurement of the previous generation, SP1 5.2.3, on one
+  No rental price of such a card is recorded in this repository. No rate that names SP1 6.x on one had been
+  collected at that time (part B of M5 made one since, H12): this repository has a third-party measurement of the previous generation, SP1 5.2.3, on one
   L40S (2.37 M cycles per second; `docs/01-baseline.md`, section 3.4), and an undated remark in SP1's
   documentation for prover operators, "closer to 1m PGU/s for less powerful GPUs (ex. L4)" (E1, item 1).
 
@@ -950,7 +950,8 @@ the guest was not changed.
 > at `d83ed91`, which was not built or run; the crates `sp1-sdk` and `sp1-verifier` 6.10.0 as cargo
 > downloads them have the same `src` folders as the tag (`diff -rq`, no output;
 > `research/runs/M5-exit-test.md`, part A, section 5). Measurements: that file. What is said here about
-> the CUDA prover and about x86-64 Linux was read and not run.
+> the CUDA prover and about x86-64 Linux was read and not run by that session; part B ran some of it, and
+> the note at the end of this section says which.
 
 - **Three clients.** `ProverClient::builder()` gives `.cpu()`, `.mock()` and, with the feature `cuda` of
   `sp1-sdk`, `.cuda()` (`crates/sdk/src/client.rs`). Each has `setup(elf)`, `prove(&pk, stdin)` with
@@ -1039,9 +1040,22 @@ the guest was not changed.
   `scripts/m5-gpu-setup.sh` asks for 4 GiB, an estimate with room to spare. `crates/sp1` itself is built with
   the feature `profiling`, with which the portable executor is used
   (`crates/core/executor/src/build.rs:10-26`), so its own executor runs do not need this.
-- **Not verified:** everything about the CUDA prover and the native executor beyond what the source says,
-  until part B runs them. Whether SP1's verifier is correct. How the kinds of proof compare in security;
-  nothing here is a statement about that.
+- **Not verified by part A:** everything about the CUDA prover and the native executor beyond what the source
+  says. Whether SP1's verifier is correct. How the kinds of proof compare in security; nothing here is a
+  statement about that.
+
+**Note after part B of M5 (23 Nov 2026).** On a rented GPU machine, one NVIDIA L40S (46,068 MiB), driver
+570.211.01, CUDA 12.8, Ubuntu 24.04.5 on x86-64, 22 Nov 2026, from the logs of `research/runs/M5-exit-test.md`,
+part B. What was read above and is now run: SP1's GPU server of release 6.10.0, with the CUDA runtime from
+NVIDIA's package and `libcudart.so.12`, starts and proves; the client that starts the server connected to it
+at the first attempt, for the smallest proof and for the request of 16 + 16 tokens, so the scripts' second
+try was not needed; `SP1_SKIP_PROGRAM_BUILD` builds `crates/sp1` around a guest file built elsewhere on this
+platform too, and SP1's verifying key of that program, computed there, is the recorded one; the peak of the
+server's resident memory was read from `/proc`; the verifier (`crates/verifier`) compiled there without the
+Succinct toolchain, which the set-up script does not install. The container had 131,072,000 KiB of
+`/dev/shm`, above the 4 GiB the script asks for; how much of it was used was not measured. Still read and
+not run: the memory of the processes the server starts (the executor of the guest); what the server does on
+a card with 24 to 30 GB of memory; everything about the request of 512 + 512 tokens.
 
 
 ### H13. The card for milestone M5 against section 2.8 of NVIDIA's driver licence, and the rental provider's terms
@@ -1057,7 +1071,7 @@ the guest was not changed.
 | Question | What was found |
 |---|---|
 | Is it a GeForce or Titan card? | No. NVIDIA's table of compute capabilities lists "NVIDIA L40S" in its column "Data Center", beside L4 and L40, at compute capability 8.9; the GeForce cards are in the column "Workstation/Consumer" (https://developer.nvidia.com/cuda/gpus, fetched 22 Nov 2026, the page has no date). Its product page is under https://www.nvidia.com/en-us/data-center/l40s/ (fetched 22 Nov 2026): "NVIDIA Ada Lovelace architecture", "48GB GDDR6 with ECC"; the words "GeForce" and "Titan" do not occur on it |
-| Can SP1's prover run on it? | By SP1's documentation, yes: compute capability 8.0 or higher and 24 GB or more (H6). The released server holds the string `sm_89` (H12). Not run. A third party measured SP1 5.2.3, the generation before, on one L40S (`docs/01-baseline.md`, section 3.4) |
+| Can SP1's prover run on it? | By SP1's documentation, yes: compute capability 8.0 or higher (H1) and 24 GB or more (H6). The released server holds the string `sm_89` (H12). Run at part B of M5, on one L40S, and it worked (the note at the end of H12). A third party measured SP1 5.2.3, the generation before, on one L40S (`docs/01-baseline.md`, section 3.4) |
 | What does section 2.8 say? | "You agree that GeForce or Titan SOFTWARE: (i) is licensed for use only on GeForce or Titan hardware products you own, and (ii) is not licensed for datacenter deployment." (H1; https://www.nvidia.com/en-us/drivers/nvidia-license/, "v. February 25, 2025"; fetched again on 22 Nov 2026: the same version line and the same length of text, 43,980 characters, as the page read at milestone M0) |
 | Why it is read as not reaching this card | The section names GeForce or Titan software and GeForce or Titan hardware, and no other. By NVIDIA's own pages the L40S is neither. Section 1.1 grants the right to deploy the software "for your own use ... on infrastructure you own or lease" (H1). No other section of that licence was found to limit a card to owned hardware or to exclude a data centre (H1 lists what was read) |
 

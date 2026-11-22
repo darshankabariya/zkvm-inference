@@ -12,8 +12,10 @@ The Rust code of the prover, as far as it exists. The plan for the whole is `pla
 | `sp1` (`intgpt2-sp1`, command `intgpt2-sp1`) | the SP1 side of the host: compiles the guest, runs it in SP1's local executor in either mode and compares what it commits with the native reference; since M4 it also runs the tamper cases through the guest and reads the reason out of the guest's panic (`src/tamper.rs`); since M5 it proves the guest in mode checked (`src/prove.rs`) | milestone M2 |
 | `verifier` (`intgpt2-verifier`, command `intgpt2-verify`) | verifies one proof file against public inputs only: the request, the model commitment, the semantics identifier, the mode and the identity of the guest program (`program.txt`). No weights, no hints, no SP1 SDK | milestone M5, part A |
 
-What has been proved is small: at part A of milestone M5, the checked guest on a synthetic model with
-random weights, with SP1's CPU prover ("Proving and verifying" below). No proof of GPT-2 exists yet.
+What has been proved: at part A of milestone M5, the checked guest on a synthetic model with random
+weights, with SP1's CPU prover, and at part B the same guest on GPT-2 124M, a request of 16 + 16 tokens,
+with SP1's CUDA prover on one rented GPU ("Proving and verifying" below). The full request of 512 + 512
+tokens has not been proved.
 **No security claim is made for any of this.** In particular nothing is claimed for the check of mode
 checked: `SPEC-0002` is a draft that nobody has reviewed, and whether a wrong hint can pass has not been
 worked out. The tests show that honest hints pass and that the changed inputs they try are refused, each
@@ -309,10 +311,13 @@ the exit code.
 
 ## Proving and verifying (milestone M5)
 
-Part A, 22 Nov 2026, on one laptop, at no cost. **What has been proved is a run on a synthetic model with
-random weights, with SP1's CPU prover. It says nothing about GPT-2 and does not predict a GPU, and no
-security claim is made.** Commands, output and figures: `research/runs/M5-exit-test.md`; what was read of
-SP1 for it: `research/evidence/sp1-findings.md`, section H12.
+Part A, 22 Nov 2026, on one laptop, at no cost: a run on a synthetic model with random weights, proved with
+SP1's CPU prover. It says nothing about GPT-2 and does not predict a GPU. Part B, made on a rented GPU machine
+on 22 Nov 2026 and recorded on 23 Nov 2026: the request of 16 + 16 tokens of GPT-2 124M, proved with SP1's
+CUDA prover on one NVIDIA L40S, 1048.124 s of proving, 1,272,787 bytes, accepted here (measured). It is one
+proof of one request. **No security claim is made for either.** Commands, output and figures:
+`research/runs/M5-exit-test.md`; what was read of SP1 for it: `research/evidence/sp1-findings.md`, section
+H12.
 
 ### The command that proves
 
@@ -341,8 +346,11 @@ Mode checked only. In this order it
 Defaults: the CPU prover, a compressed proof. `--log` shows SP1's progress log. `--prover cuda` needs a build
 with `--features cuda` on x86-64 Linux; there SP1's GPU server is another process, whose memory is not in
 `peak_rss_bytes`. The command says so, and on Linux reads the peaks of its children from `/proc` when the
-proof is made (not tried: it needs the GPU machine).
-`--prover mock` makes SP1's mock, which is no proof; it exists to try the command.
+proof is made. That was seen on the GPU machine: the line `memory: child process sp1-gpu-server`
+(`research/runs/M5-exit-test.md`, part B). Processes that the server starts are not its children and are not
+read.
+`--prover mock` makes SP1's mock, which is no proof, and the line about its file says so; it exists to try
+the command.
 
 Two options and a command exist only for the tests of the verifier, which must refuse what they make:
 `--any-program` (step 1), `--unchecked` (step 2, and it writes the proof of a run that stopped), and
@@ -409,6 +417,10 @@ and P-9).
   does nothing to keep the folder out of the file, as the guest here does. Its verifying key, which is what
   the verifier looks at, was the same in the folders tried on one machine
   (`research/runs/M5-exit-test.md`, section 8).
+- `scripts/m5-gpu-verify.sh PROOF` runs the verifier on a proof that was made on the GPU machine and copied
+  off it, against the recorded model commitment, on 11 cases: the proof must be accepted, and each of the
+  10 changed cases refused for its reason. `tests/m5/change.py` makes the copies. It needs the proof, which
+  is not tracked, so `test-all.sh` runs it with a stand-in only.
 - `scripts/m5-exit-test.sh` also runs the command of the verifier on 15 cases, one accepted and 14 refused,
   and requires the expected word for each.
 
@@ -419,5 +431,6 @@ A proof differs from run to run: the same command writes another file of the sam
 `scripts/m5-guard.sh SECONDS GIB command...` stops a command past a time or a size of resident memory; every
 proof in the exit test runs under it. `scripts/m5-bundle.sh`, `m5-gpu-setup.sh` and `m5-gpu-run.sh` are for the
 rented GPU machine: what each does, what it needs and what was not tried is in the root `README.md`, "Set
-up, M5". In short, none of it has run on a GPU: the CUDA prover compiles here and cannot run here, and SP1's
-native executor, its shared memory and its GPU server were read and not run.
+up, M5". They ran there once, on 22 Nov 2026 (part B): the set-up, the smallest proof and the request of
+16 + 16 tokens. `m5-gpu-verify.sh` verifies a proof that was copied off such a machine. On this laptop the
+CUDA prover compiles and cannot run.

@@ -43,9 +43,11 @@ to 40 instructions per other value. Before the measurement the answer here was "
 **What did design 2 cost on the model it was built for?**
 For GPT-2 124M and a request of 512 + 512 tokens: 22,108,731,834 cycles in SP1's executor (measured,
 22 Nov 2026), where design 1 projects to 8.60 x 10^11, 38.9 times more. At SP1's published rate that
-would be 47 GPU-minutes and $0.47 of rental per reply (projected). Nothing was proved, and no security
-claim is made for the check. → `02-designs.md`, "A small first target"; `05-open-questions.md`, "What
-milestone M3 measured".
+would be 47 GPU-minutes and $0.47 of rental per reply (projected). That request has not been proved. A
+shorter one, 16 + 16 tokens, was proved on one rented L40S on 22 Nov 2026: 1048.124 s (measured), which at
+its rate puts 512 + 512 tokens at 7,108 s (projected; another card than the published rate's, and no
+conclusion is drawn from the pair). No security claim is made for the check. → `02-designs.md`, "A small
+first target"; `05-open-questions.md`, "What milestone M3 measured" and "What part B of milestone M5 showed".
 
 **What does design 3 cost?**
 2 x 10^4 to 1.5 x 10^5 at the fastest published rate, up to 6.5 x 10^5 at SP1's (rough estimate). This is a
@@ -116,7 +118,8 @@ the better home for design 3. Its licence ("MIT OR Apache-2.0", GPU prover inclu
 executor was run on the development machine at milestone M0, at milestone M2 it executed the integer
 GPT-2 on a short request, at milestone M3 the checked guest on a full one, and at milestone M4 the
 checked guest on changed inputs. Its CPU prover proved the checked guest on a small synthetic model at
-part A of milestone M5; its GPU prover has not been run. → `04-zkvm-choice.md`.
+part A of milestone M5, and its GPU prover proved it on GPT-2 124M, on a short request, at part B.
+→ `04-zkvm-choice.md`.
 
 **Has anything been run inside a zkVM?**
 Yes, in SP1's executor, which runs a guest and counts its instructions without proving anything. On
@@ -127,20 +130,26 @@ checked guest of design 2 is measured against. The same day the guest ran in its
 it computed no matrix product, took each one as a hint and checked it by a random projection, and gave
 the same integers in 3,260,186,740 cycles, 7.41 times fewer than that first guest took and 7.40 times fewer
 than the same program takes in its plain mode; a full request of 512 + 512 tokens took
-22,108,731,834 cycles (measured; the ratios derived). No proof of GPT-2 has been generated, and the check
-comes with no security claim: its argument is a sketch.
+22,108,731,834 cycles (measured; the ratios derived). The executor proves nothing; the proof is the next
+question. The check comes with no security claim: its argument is a sketch.
 → `05-open-questions.md`, "What milestone M2 measured" and "What milestone M3 measured".
 
 **Has anything been proved?**
-One small thing, on 22 Nov 2026 (part A of milestone M5): a run of the checked guest on a synthetic model
+Two things. First, on 22 Nov 2026 (part A of milestone M5), a run of the checked guest on a synthetic model
 with random weights, 4 prompt and 5 reply tokens, 597,503 cycles, with SP1's CPU prover on a laptop. The
 proof has 1,272,695 bytes, took 37.281 s to make, and a verifier that has no weights, no hints and no
 prover accepted it in 0.03 s (measured). The verifier refused each of 14 changed cases for the reason
 expected, among them a claim with another mode, model commitment, semantics identifier, prompt token or
 reply token, changed public values, a changed and a truncated proof, a proof of another program, and a
 proof of a run that stopped (measured). That says nothing about GPT-2, does not predict a GPU, and is no
-security claim: a proof that was refused shows that this change was refused. A proof of GPT-2 124M is part
-B, on a rented GPU, and not started. → `05-open-questions.md`, "What part A of milestone M5 showed".
+security claim: a proof that was refused shows that this change was refused.
+
+Second, part B: the same guest on GPT-2 124M, 16 prompt and 16 reply tokens, with SP1's CUDA prover on one
+rented NVIDIA L40S, made on 22 Nov 2026 and recorded on 23 Nov 2026. The proof has 1,272,787 bytes, took
+1048.124 s to make, and the verifier accepted it on the laptop against the recorded model commitment and
+refused each of 10 changed cases for the reason expected (measured). It is one proof of one request: nothing
+about 512 + 512 tokens but a projection, and no security claim. → `05-open-questions.md`, "What part A of
+milestone M5 showed" and "What part B of milestone M5 showed".
 
 **What happens when the guest is given something false?**
 In each of the 27 cases that were tried, it stopped and said why. That is a statement about those cases,

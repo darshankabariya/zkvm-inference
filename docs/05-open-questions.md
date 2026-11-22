@@ -1,6 +1,6 @@
 # 05. Open questions
 
-What is assumed, unknown or unverified as of 22 Nov 2026. Each item says what would settle it. When one is
+What is assumed, unknown or unverified as of 23 Nov 2026. Each item says what would settle it. When one is
 settled, move it to `research/log.md` with the result and update the documents that depended on it.
 Milestone M0 (21 Nov 2026) settled Q18 for SP1 and gave first measurements for Q2 and Q3; they are in
 "What milestone M0 measured" below. The reading for Q18 also left one thing open for milestone M5, a limit
@@ -21,7 +21,9 @@ Its results are in "What milestone M4 showed". Part A of milestone M5 (22 Nov 20
 of a synthetic model with SP1's CPU prover, and a verifier that accepts one and refuses the changed ones
 that were tried; and it made the check of the card and of the rental provider's terms that Q18 left open,
 as a reading of texts. It settled none of the other questions. Its results are in "What part A of milestone
-M5 showed" at the end.
+M5 showed". Part B of milestone M5 (recorded 23 Nov 2026) proved that guest on GPT-2 124M, on a short
+request, with SP1's GPU prover on one rented card, and gave Q4 one rate; it settled none of the questions
+either. Its results are in "What part B of milestone M5 showed" at the end.
 
 ## Assumptions inside the estimates
 
@@ -30,7 +32,7 @@ M5 showed" at the end.
 | Q1 | A nonlinear value takes 5 to 40 RISC-V instructions (requantise, table lookup, norm scaling, exp) | designs 2 and 3 | compile real loops and count. **Measured for GPT-2 124M** at milestone M3: 19.08 cycles per value in the checked guest on a request of 512 + 512 tokens, 19.52 on 16 + 16 (derived from measured cycles; see "What milestone M3 measured"). Untuned code. Open for Llama 3.1 8B, whose other operations differ: the estimates keep 5 to 40 there |
 | Q2 | One field multiply-accumulate of the check takes about 15 instructions at about 120-bit soundness | design 2 | compile the check loop for 64-bit and 32-bit targets and count. **Measured on the 64-bit side** at milestone M3, for the field 2^61 - 1 with two challenge vectors: 18.02 to 19.86 cycles for an integer times a pair of field elements, in the three parts of the check of GPT-2 124M (derived from measured cycles). No statement about soundness comes with it (Q8). The 32-bit side is open |
 | Q3 | Reading and hashing the hints costs about 1.5 x 10^10 cycles for the Llama request and 10^9 for GPT-2 | design 2 | run a guest in an executor and read the counter. **Measured for GPT-2 124M** at milestone M3: 15.13 cycles per hinted value, 3.406 per byte of SHA-256 and 1.50 to copy the value, which is 2.96 x 10^9 cycles for the 1.96 x 10^8 values of a full request (derived from measured cycles) and projects to 3.25 x 10^10 for Llama. In prover gas the hashing weighs far more; how weights and hints are bound is decision P-8, pending |
-| Q4 | Published rates on Ethereum blocks, CoreMark and fibonacci carry over to these loops | every multiple | prove a slice on a GPU |
+| Q4 | Published rates on Ethereum blocks, CoreMark and fibonacci carry over to these loops | every multiple | prove a slice on a GPU. **One proof was made** at part B of milestone M5: 3,110,497 cycles per second of proving for the checked guest of GPT-2 124M on one L40S, 16 + 16 tokens (derived). It does not settle the question: the published rates are for other cards and workloads, and what limited this one was not measured ("What part B of milestone M5 showed"). Open: the same request on a card of a published rate, or a published rate on this card and release |
 | Q5 | A blocked loop order keeps the per-shard memory boundary cost at 3 to 12 % | design 1, SP1 | derive it properly, then measure. Not settled by milestone M2: its guest uses the other order, and SP1's gas report does not count this cost per shard (see "What milestone M2 measured") |
 | Q6 | The packed kernel's 8/3 storage and offset bookkeeping are negligible | design 1 | count them. For the integer GPT-2 the question comes earlier: the packed kernel does not fit its operands as written (see "What milestone M2 measured") |
 | Q7 | One GPU of the types the rates were published on equals one H200 | every multiple | a rate on an H200, or a published pair of rates for one prover on two GPU types |
@@ -55,7 +57,7 @@ M5 showed" at the end.
 | Q15 | What does OpenVM's 19.4 MHz single-GPU figure include (recursion, witness generation)? |
 | Q16 | RISC Zero 3.1.0 has no published GPU rate. Is the 2025 third-party figure still representative? |
 | Q17 | Jolt: cost per cycle, and whether a CUDA prover is planned. |
-| Q18 | The licence of each GPU prover, read from the licence files themselves. **Settled for SP1** (21 Nov 2026): "MIT OR Apache-2.0" for SP1 and its GPU prover; research use and publishing measurements are allowed. Open for the other five. Whether NVIDIA's driver licence allows the rented GeForce cards that the estimates assume (its section 2.8; see "What milestone M0 measured") was not settled and is avoided instead: part B of milestone M5 is planned on an NVIDIA L40S, a data-centre card, and the section is read as not reaching it (22 Nov 2026, `../research/evidence/sp1-findings.md`, section H13; a reading, not legal advice). |
+| Q18 | The licence of each GPU prover, read from the licence files themselves. **Settled for SP1** (21 Nov 2026): "MIT OR Apache-2.0" for SP1 and its GPU prover; research use and publishing measurements are allowed. Open for the other five. Whether NVIDIA's driver licence allows the rented GeForce cards that the estimates assume (its section 2.8; see "What milestone M0 measured") was not settled and is avoided instead: part B of milestone M5 was made on an NVIDIA L40S, a data-centre card, and the section is read as not reaching it (22 Nov 2026, `../research/evidence/sp1-findings.md`, section H13; a reading, not legal advice). |
 | Q19 | Per-row cost of ZisK and Airbender for this instruction mix against their benchmark workloads. |
 
 ## What milestone M0 measured (21 Nov 2026)
@@ -97,7 +99,8 @@ documentation names the A100 and the H100 among its examples of supported cards,
 only GeForce and Titan), or someone qualified confirms that the planned set-up is licensed. In the first
 case the rental price and the published SP1 rate behind the GPT-2 figures of `02-designs.md` no longer
 apply as they stand. No rental price of another card is recorded in this repository, and the measured SP1
-rates on one are for the previous generation, SP1 5.2.3 on an L40S (`01-baseline.md`, section 3.4).
+rates on one were then for the previous generation, SP1 5.2.3 on an L40S (`01-baseline.md`, section 3.4).
+Part B of M5 added one for SP1 6.10.0 and this project's guest (Q4).
 
 Since then (22 Nov 2026): the first way was taken. The card chosen for part B of M5 is an NVIDIA L40S, and
 it was checked against section 2.8, and the rental provider's terms were read, before anything was rented:
@@ -106,6 +109,11 @@ such a card is recorded here, for another reason: the provider's terms restrict 
 prices. The same section says where the rental index of the RTX 5090, which the estimates use, comes from:
 from offers of that provider, through ethproofs. Whether the clause on prices reaches it was not
 established and is for the owner to decide.
+
+Since part B (22 Nov 2026): on the machine that was rented, the driver reported "NVIDIA L40S" and the driver
+version 570.211.01, and the set-up script read that and went on (`../research/runs/M5-exit-test.md`, part
+B). Which driver package that is and under which terms it was installed is not known, as before. The
+proving time measured there is now in this repository; the question of the clause on benchmarks is open.
 
 ### Q2: a first figure for the 64-bit side
 
@@ -625,13 +633,60 @@ proof of GPT-2.
 | May the card of part B be used as rented? | It is an NVIDIA L40S, and section 2.8 of NVIDIA's driver licence is read as not reaching it; the rental provider's terms were read (Q18; `../research/evidence/sp1-findings.md`, section H13). Open there: what a driver on a rented host is licensed as, and whether a clause on benchmarks reaches a published proving time | read, not legal advice |
 
 What it says about the open questions: nothing about Q8 and Q9, the security of the check; nothing yet
-about Q4, whether published rates carry over, which needs the GPU. P-8 and P-9 are still pending, and part
+about Q4, whether published rates carry over, which needs the GPU (part B, the next section). P-8 and P-9 are still pending, and part
 A used the working choices: SHA-256, and exit code 1 for a failed check. The verifier accepts exit code 0
 and no other, so Q24 changes nothing for it.
 
 ### Not done
 
-- No proof of GPT-2, nothing on a GPU. That is part B of milestone M5.
+- No proof of GPT-2, nothing on a GPU. That is part B of milestone M5, made since: the next section.
 - One proof of each kind on one machine. How the CPU prover's time and memory grow was not measured.
 - No proof that is meant to pass and should not was attempted.
 - The verifier was not read by a second person, and it rests on SP1's.
+
+## What part B of milestone M5 showed (made 22 Nov 2026, recorded 23 Nov 2026)
+
+The first proof of GPT-2 124M: the checked guest of milestone M3, unchanged, on the request of 16 + 16
+tokens of milestones M2 to M4, proved with SP1 6.10.0's CUDA prover on a rented GPU machine with one NVIDIA
+L40S, and verified on the laptop. Commands, logs and output: `../research/runs/M5-exit-test.md`, part B.
+Derived and projected figures: `python3 -I model/m5_proof.py`. These are measurements of this project's
+programs on one machine, not a benchmark of SP1 or of the card.
+
+**None of this is a security claim.** A proof that was accepted shows that SP1's verifier accepts it for the
+recorded program and that its public values are the claim. A proof that was refused shows that this change
+was refused. One proof of one request says nothing about 512 + 512 tokens beyond the projection.
+
+| Question | Result | Grade |
+|---|---|---|
+| Can the GPU prover prove the checked guest of GPT-2 124M? | Yes: a compressed proof of 1,272,787 bytes. Proving took 1048.124 s, setting up the key 19.284 s, building SP1's client 1.227 s; the first attempt succeeded, for this proof and for the small synthetic one before it (3.214 s of proving, 20.088 s for the key) | measured, one run each |
+| Does the verifier accept it without weights or hints? | Yes, on the GPU machine and on the laptop, against the model commitment the repository records: 0.33 s in the first run of the newly built command, 0.03 s in the next | measured |
+| What does it refuse of that proof? | Each of 10 changed cases for the expected reason: five changed claims (mode, commitment, semantics identifier, prompt token, reply token), changed public values, one changed bit of the proof, two truncated proofs, and a caller who contradicts the request. Not the sweeps of part A, which were made on the synthetic proof | measured |
+| How much memory? | GPU memory in use at most 27,535 MiB over 205 samples, one about every 5 s; SP1's GPU server a peak resident memory of 24,663,805,952 bytes; the proving process 453,980,160. Other processes of the machine were not read | measured; a peak between two samples is not seen |
+| What rate is it? | 3,110,497 cycles and 4,347,790 PGU per second of proving, from the cycles and gas of the same request in SP1's executor (M3). Recursion to the compressed proof is included | derived |
+| What does it say about 512 + 512 tokens? | 7,108 s by cycles and 7,206 s by PGU at that rate; 64 + 64 tokens 1,459 s. Proving need not grow in proportion to either | projected |
+
+**Q4, whether a published rate carries over: not settled, and one rate is not enough to settle it.** What can
+be put beside the 3,110,497 cycles per second of this proof:
+
+| Rate, cycles per second | Card | Workload | SP1 | Grade |
+|---|---|---|---|---|
+| 3,110,497 | 1 NVIDIA L40S, rented | this project's checked guest, 16 + 16 tokens, recursion included | 6.10.0 | derived |
+| 7.83 M per GPU | 2 RTX 5090 | Ethereum blocks | 6.3.1 | asserted (ethproofs), `01-baseline.md`, section 3.4 |
+| 2.37 M | 1 NVIDIA L40S | 516 worst-case Ethereum blocks | 5.2.3, the generation before | measured by a third party, recomputed here; same place |
+
+Any two of the three differ in at least two of card, workload and release, so no conclusion is drawn from a
+pair of them. And in this proof the GPU was not busy all the time: over the
+205 samples `nvidia-smi` gave 0 % utilisation in 75 and 90 % or more in 32, 36.8 % on average (samples
+measured, average derived). What the proving waited for was not measured. SP1's documentation, about the
+proving rate in gas for its own clusters, says "~2 million PGU/s ... per GPU node" for the RTX 4090 and 5090
+(`01-baseline.md`, section 3.4; asserted, version not stated): another card again, and a figure of 4,347,790
+for this one (derived) neither confirms nor contradicts it.
+
+### Not done
+
+- The request of 64 + 64 and 512 + 512 tokens was not proved at this part. That is milestone M6.
+- One proof, on one machine, at one time. How the time varies from run to run is not known.
+- What limited the proving rate, the total memory of the machine, the use of `/dev/shm` and the time of the
+  stages inside proving were not measured.
+- The cause of any difference between the rates above.
+- No proof that should not pass was attempted.

@@ -1642,3 +1642,116 @@ for the owner's review of it:
   only what milestone M5 adds. Whether later milestones need the rule is the owner's decision.
 - It was replaced by a session without the owner's word being recorded. `plan/PUBLIC-RELEASE-CHECKLIST.md` has
   a line for the approval.
+
+## 23 Nov 2026: milestone M5, part B: the first proof of GPT-2 124M by this project
+
+**M5 passed.** A compressed proof of the checked guest on GPT-2 124M, the request of 16 + 16 tokens, made with
+SP1 6.10.0's CUDA prover on a rented GPU machine, is accepted by `crates/verifier` on the laptop, against the
+model commitment that the repository records. Transcript: `research/runs/M5-exit-test.md`, part B. Derived and
+projected figures: `python3 -I model/m5_proof.py`.
+
+**No security claim is made.** It is one proof of one request. Nothing follows for the request of 512 + 512
+tokens but a projection, and nothing about changes that were not tried.
+
+### Who did what
+
+The proofs were made on 22 Nov 2026 (UTC) by the session that directs the build, on a machine it rented. The
+build session that writes this rented nothing, paid nothing, contacted nothing and has no GPU; it read the
+logs and the proof files that were copied off, verified the proofs here and recorded the result. No price, no
+cost and no go-ahead is recorded in this repository. The commands that ran on the GPU machine cannot be run
+again without one.
+
+### What was found
+
+1. **The proof.** Compressed, SP1's constant-size kind: 1,272,787 bytes; 1048.124 s of proving, 19.284 s to
+   set up the key, 1.227 s to build SP1's client (measured, one proof). It was made at the first attempt. The
+   smallest proof before it, the checked guest on `synth-c` with 4 + 5 tokens, took 3.214 s of proving and
+   20.088 s for the key, at the first attempt too (measured).
+2. **The verifier accepts it** on the GPU machine and on the laptop, which has no GPU and for this needs no
+   weights, hints or prover: 0.33 s for the command in its first run, 0.03 s in the next (measured). The key
+   computed on the GPU machine is the recorded one (measured).
+3. **The verifier refuses each of 10 changed cases for the expected reason** (measured): a claim with another
+   mode, model commitment, semantics identifier, prompt token or reply token; changed public values; a proof
+   with one bit changed, the first half of one, one without its last byte; a caller who contradicts the
+   request. The sweeps of part A were not made on this proof.
+4. **Memory**, at a request whose hints are 15,317,056 bytes: at most 27,535 MiB of GPU memory in use over 205
+   samples, 24,663,805,952 bytes of peak resident memory for SP1's GPU server and 453,980,160 for the proving
+   process (measured; a peak of GPU memory between two samples is not seen; the memory of the processes the
+   server starts was not read, so the total of the machine is not known).
+5. **The rate** of that proof is 3,110,497 cycles and 4,347,790 PGU per second (derived, from the cycles and
+   gas of the same request in SP1's executor at M3). At it, 64 + 64 tokens project to 1,459 s and 512 + 512
+   to 7,108 s by cycles and 7,206 s by PGU (projected). Not compared beyond a table of unlike rates: the
+   published rates for SP1 are for other cards, other workloads and other releases
+   (`docs/05-open-questions.md`, Q4). It answers none of Q4's question.
+6. **The GPU was not busy all the time.** `nvidia-smi` gave 0 % in 75 of the 205 samples and 90 % or more in
+   32, 36.8 % on average (samples measured, average derived). So the rate is one of the whole machine and
+   what limited it was not measured. This is new and bears on M6: a projection of 512 + 512 tokens from it
+   says nothing about what the card could do with the rest of the machine faster.
+7. **SP1's GPU prover and the scripts behave as read** (`research/evidence/sp1-findings.md`, section H12, note
+   at the end): the server of release 6.10.0 started in the time SP1's client gives it, with NVIDIA's CUDA
+   runtime package and 131,072,000 KiB of `/dev/shm`; how much of that was used was not measured.
+
+### Incidents, as the directing session reports them
+
+- A first machine was rented and given back because its SSH server refused the key; it was never used.
+- Calling the provider's API to keep a running instance alive restarted its container. No data was lost.
+
+### What was built here
+
+- `scripts/m5-gpu-verify.sh`: verifies on this machine a proof that was copied off a GPU machine, against
+  the recorded commitment, and ten changed cases for their expected reasons. `tests/m5/change.py` takes a
+  proof, a request and a folder as well as the folder of the exit test; with that folder it gives what it
+  gave (compared byte for byte on one proof).
+- `model/m5_proof.py` reads the tables of samples of `scripts/m5-gpu-run.sh` and more than one file; on the
+  transcript of part A it prints what it printed. `tests/m5/`: tests of both, and of a made-up proof file.
+- `intgpt2-sp1 prove` with SP1's mock names the mock in the line about its file (it said "a compressed
+  proof"). Host side only: the guest program is the one of the record of M3, same file, same `PROGRAM` line.
+- Comments of the scripts for the GPU machine say which run of them is recorded; that of `m5-bundle.sh` says
+  what the bundle is for.
+
+### What changed in the documents
+
+- `README.md` (status, what has been run, set up, tests, what is tracked), `docs/README.md`,
+  `docs/02-designs.md` (the new part "Design 2, proved once", the assumption on published rates, "were not
+  reached" for "were not met"), `docs/04-zkvm-choice.md` ("Seen at part B of milestone M5"),
+  `docs/05-open-questions.md` (Q4, Q18, "What part B of milestone M5 showed"), `docs/06-sources.md`,
+  `docs/FAQ.md`, `docs/explainer.html` (two sentences), `plan/ARCHITECTURE.md`, `plan/BUILD-PLAN.md`,
+  `plan/ROADMAP.md`, `plan/DECISIONS.md` (notes under D-007 and under P-8 and P-9, which stay pending),
+  `plan/MASTER-SESSION-PROMPT.md`, `plan/BUILD-SESSION-PROMPT.md`, `plan/PUBLIC-RELEASE-CHECKLIST.md`,
+  `crates/README.md`, `tests/README.md`, `research/evidence/sp1-findings.md` (a note at the end of H12; in H13
+  the compute capability is cited to H1, where it is, and not to H6).
+- `model/designs.py` was left as it was: it has no place for a measured proving rate, and no design figure
+  depends on this one. `docs/01-baseline.md` likewise; what part B measured belongs to milestone M6's update
+  of it.
+- The README had a note that the bundles of 64 + 64 and 512 + 512 tokens were not tried. They were: the first
+  for the run on the GPU machine, and all three here (transcript, section B6).
+
+### Left for the owner
+
+1. **`CLAUDE.md` was not touched, and six places in it are stale or incomplete.** It is the owner's file, and
+   no message of an agent may authorise a change to it. Proposed, and not applied:
+   - Layout, the bullet "There is a guest program": in place of its last two sentences, "Since milestone M5
+     there is a command that proves mode checked and a verifier. Proved: a run on a synthetic model, on a CPU
+     (part A), and GPT-2 124M on the request of 16 + 16 tokens, on a rented GPU machine (part B). The full
+     request of 512 + 512 tokens has not been proved."
+   - "Proving and crates/verifier", first paragraph: in place of "part B, on the rented GPU machine, is to
+     prove the request of 16 + 16 tokens on GPT-2 124M", "part B, on the rented GPU machine on 22 Nov 2026,
+     proved the request of 16 + 16 tokens on GPT-2 124M with SP1's CUDA prover, and
+     `scripts/m5-gpu-verify.sh` verifies that proof here".
+   - the bullet "A proof is not tracked": add that the proof of part B is kept outside git.
+   - Layout, the bullet on `scripts/`: add `m5-gpu-verify.sh`, which verifies here a proof that was copied off
+     a GPU machine.
+   - the bullet "Scripts for the GPU machine": "What only the GPU machine can try and was not tried there is
+     marked as not tried", in place of "What only the GPU machine can try is marked as not tried".
+   - the bullet "Decisions P-8 and P-9": "Parts A and B were made with the working choices".
+   The statement that M5 adds no host, key, account, price or offer to any document still holds after part B;
+   the list of files that have the provider's name is as it was.
+2. **May the proving time be published**, in view of the provider's clause on benchmarks (section H13 of the
+   SP1 findings)? It is in this repository now, so the answer is due before the repository goes public
+   (`plan/PUBLIC-RELEASE-CHECKLIST.md`).
+3. **P-8 and P-9**, still pending. Changing either now also refuses the proof of GPT-2 124M.
+4. **What limits the rate on a GPU machine** (item 6): a question of direction, for the research session.
+
+### Next
+
+M6: the full request of 512 + 512 tokens, with what it needs, after a go-ahead with a stated cost.

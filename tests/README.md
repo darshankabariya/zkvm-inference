@@ -12,9 +12,10 @@ The tamper tests of milestone M4 (`crates/host/tests/tamper.rs`, `crates/sp1/tes
 model or `requests/gpt2-16x16.txt`, and makes its changed weights, claims and hints in memory; the
 places it changes, and the seeds of its samples, are in the code and in its output.
 
-No proof is here. The proofs of milestone M5 are made by `scripts/m5-exit-test.sh` under the ignored
-`out/m5`, and the tests that need them (`crates/verifier/tests/real.rs`) are run by it; a plain `cargo
-test` lists them as ignored.
+No proof is here. The proofs of part A of milestone M5 are made by `scripts/m5-exit-test.sh` under the
+ignored `out/m5`, and the tests that need them (`crates/verifier/tests/real.rs`) are run by it; a plain
+`cargo test` lists them as ignored. The proof of GPT-2 124M of part B was made on a rented GPU machine and
+is kept outside git; its SHA-256 is in `research/runs/M5-exit-test.md`.
 
 No weights and no vocabulary file of GPT-2 are here, and no integer weights file made from them. Three
 kinds of data here were made with GPT-2: the token ids in `prompts/` and the prompt of `requests/`, which
@@ -35,7 +36,7 @@ when a script needs them.
 | `expected/` | What the Rust command printed for the converted GPT-2 124M on the development machine: digests of the logits of the 20 prompts and of the 1,024-token sequence, and the greedy replies. The first line of each file is the commitment of the weights file they belong to. `scripts/m1-exit-test.sh` compares a run with them when it has the same weights file | `target/release/intgpt2 digests` and `greedy`, without `--layers` |
 | `requests/` | The request of the M2, M3 and M4 exit tests, `gpt2-16x16.txt`: the commitment of the weights file it belongs to, the semantics identifier, the first 16 token ids of prompt `p01` as the prompt, and the greedy reply of 16 tokens that the converted GPT-2 124M wrote to them on the development machine. `scripts/m2-exit-test.sh`, `scripts/m3-exit-test.sh` and `scripts/m4-exit-test.sh` make the request again from the weights file they find and say whether it is this one | `target/release/intgpt2 make-request --weights out/gpt2-int.bin --tokens tests/prompts/prompts.tokens.txt --id p01 --prompt 16 --new 16` |
 | `requests/gpt2-512x512.txt` | The request of the yardstick's size, run in mode checked at milestone M3: the first 512 token ids of `prompts/long.tokens.txt` as the prompt, and the greedy reply of 512 tokens that the converted GPT-2 124M wrote to them on the development machine. `scripts/m3-extra-runs.sh` makes it again and says whether it is this one | `target/release/intgpt2 make-request --weights out/gpt2-int.bin --tokens tests/prompts/long.tokens.txt --id long1024 --prompt 512 --new 512` |
-| `m5/` | Milestone M5. `test_scripts.py`: tests of the scripts for the GPU machine, with made-up `nvidia-smi` output and stand-ins for the prover and the verifier. `test_m5_proof.py`: tests of `model/m5_proof.py` on `made-up-gpu-run.txt` and `made-up-cpu-run.txt`. `change.py`: makes the changed copies of a proof and a request that the verifier must refuse, for `scripts/m5-exit-test.sh`. **Every line of the made-up files was written by hand and says so; no number in them is a measurement** | written by hand |
+| `m5/` | Milestone M5. `test_scripts.py`: tests of the scripts for the GPU machine, with made-up `nvidia-smi` output and stand-ins for the prover and the verifier; of `change.py`, on a made-up proof file; and of `scripts/m5-gpu-verify.sh`, with a stand-in for the verifier. `test_m5_proof.py`: tests of `model/m5_proof.py` on `made-up-gpu-run.txt` and `made-up-cpu-run.txt`. `change.py`: makes the changed copies of a proof and a request that the verifier must refuse, for `scripts/m5-exit-test.sh` and `scripts/m5-gpu-verify.sh`. **Every line of the made-up files was written by hand and says so; no number in them is a measurement** | written by hand |
 
 Token files are text: one sequence per line, an identifier and then the token ids, separated by single
 spaces; lines starting with `#` are comments. A request file is text as well: a line `commitment` with 64
