@@ -792,21 +792,33 @@ out why:
   (`crates/build/src/command/local.rs:17-18,93`). `BuildArgs` also has `docker`: "Run compilation using
   a Docker container for reproducible builds." (`crates/build/src/lib.rs:121-126`). That was not used.
 
-What was done. `crates/sp1/build.rs` passes two `--remap-path-prefix` flags of `rustc`, so that the
-compiler writes the repository root as `zkvm-inference` and cargo's home as `cargo-home`. The guest then
-holds no path of the machine it was built on (`crates/sp1/tests/program.rs`), and what the executor
-loads from it is the same in every folder it was built in: `intgpt2-sp1 program` prints a SHA-256 of
-those parts, and it is the same in the two clones of the transcript, which lie in folders with paths of
-different lengths (measured; transcript, sections 2 and 5). The gas of the requests is the same in both
-(measured). Section 8 of the transcript runs the program as it was built before the change in two
-folders of those two lengths: there the gas of the request of 16 + 16 tokens differs by one unit
-(the two figures measured, their difference derived by the block that prints them).
+What was done, in two steps, because the first was not enough.
 
-- **Still different from folder to folder:** the file. Its SHA-256 differs between the two clones while
-  the digest of what is loaded is equal (measured; the `PROGRAM` lines of sections 2 and 5). The file
-  keeps its symbol table, which `model/guest_loops.py` reads, and the names of the symbols of this
-  repository's crates hold a hash that differs between the two folders (seen with `llvm-nm`; transcript,
-  section 8). Cargo gives it to the compiler; why it depends on the folder was not looked into.
+1. `crates/sp1/build.rs` passes two `--remap-path-prefix` flags of `rustc`, so that the compiler writes
+   cargo's home as `cargo-home` and the repository root as `zkvm-inference`. The guest then holds no
+   path of the machine it was built on (`crates/sp1/tests/program.rs`), and its code lies at the same
+   addresses in every folder that was tried.
+2. With that alone the file still differed from folder to folder, and in one folder of three so did a
+   byte that the executor loads. The names of the symbols of this repository's crates held a hash that
+   differed between folders (seen with `llvm-nm` in builds in several folders during the correction;
+   those builds are not recorded). The names are not loaded. But in one folder a hash came out one
+   character shorter, the table of names was shorter by that, and the ELF header holds the offset of
+   the section table that follows the names; the header lies inside the first load segment, at the
+   image base, so that byte of it is part of the program's first memory. The hashes come from cargo,
+   and they differed for exactly the packages that lay outside the guest's workspace: `model`, `claim`
+   and `check`, and the guest, which depends on them. `crates/guest` now reaches the three through
+   symbolic links inside its own folder, which puts them inside its workspace. Built that way the
+   hashes are the same in every folder and so is the whole file (measured: the same line of
+   `intgpt2-sp1 program`, size and SHA-256 of the file, in three folders with paths of three lengths;
+   transcript, sections 2, 5 and 8). Why cargo's hash depends on the folder for a package outside the
+   workspace was not read in cargo's source; that it does, and that it does not for a package inside,
+   is what the builds show.
+
+The gas of the requests is the same in the folders of the transcript (measured). Section 8 of the
+transcript also runs the program as it was built before the correction in two folders: there the gas of
+the request of 16 + 16 tokens differs by one unit (the two figures measured, their difference derived by
+the block that prints them).
+
 - **Not verified:** that another machine, another operating system or another build of the toolchain
   gives the same program; that was not tried, and SP1's Docker build, which is meant for it, was not
   used. How many `StateBump` rows a run has: the report does not show it, so the explanation above is

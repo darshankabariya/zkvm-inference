@@ -3,18 +3,25 @@
 // the dependency versions of its tracked Cargo.lock.
 //
 // `rustflags`: the compiler writes the names of source files into the program, for the messages
-// of its panics, and by default as absolute paths. The program then differs from one checkout to
-// the next: the strings have another length, the code after them lies at other addresses, and
-// SP1's prover gas, which depends on those addresses, came out one unit apart for the same
-// request (research/evidence/sp1-findings.md, section H10). `--remap-path-prefix` has the
-// compiler write two folders under fixed names instead: the repository root as `zkvm-inference`
-// and cargo's home, where the sources of the registry crates lie, as `cargo-home`. sp1-build
-// appends these flags to its own (`get_rust_compiler_flags`, crates/build/src/command/utils.rs
-// at release 6.10.0). `crates/sp1/tests/program.rs` checks the result.
+// of its panics, and where it is given an absolute path it writes that. The program then differs
+// from one checkout to the next: the strings have another length, the code after them lies at
+// other addresses, and SP1's prover gas, which depends on those addresses, came out one unit
+// apart for the same request (research/evidence/sp1-findings.md, section H10).
+// `--remap-path-prefix` has the compiler write two folders under fixed names instead: cargo's
+// home, where the sources of the registry crates lie, as `cargo-home`, and the repository root
+// as `zkvm-inference`. sp1-build appends these flags to its own (`get_rust_compiler_flags`,
+// crates/build/src/command/utils.rs at release 6.10.0).
+//
+// The second flag is a guard. The crates of this repository that the guest uses lie inside the
+// guest's workspace, through the links in ../guest (see ../guest/Cargo.toml for why), so cargo
+// gives their files to the compiler by relative paths and no path under the repository root
+// reaches the program today. `tests/program.rs` checks the result: no path of this machine in
+// the program.
 //
 // This is not SP1's reproducible build, which compiles in a Docker container (`docker` of
-// `BuildArgs`). It removes the two folders of this machine that were found in the program and
-// nothing else: whether another machine builds the same program was not tried.
+// `BuildArgs`). It takes out of the program what was found to depend on the folder of the
+// checkout and on the home directory: whether another machine builds the same program was not
+// tried.
 use std::path::{Path, PathBuf};
 
 const ROOT_NAME: &str = "zkvm-inference";

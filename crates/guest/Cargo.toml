@@ -9,7 +9,26 @@
 # The model code is ../model and nothing else; ../claim is the encoding of the public inputs;
 # ../check is the check of the matrix products that mode checked uses. Its `sha2` is patched here
 # like the guest's own, so the digest of the hints and the challenges go through the precompiles.
+#
+# The three crates are reached through the links `model`, `claim` and `check` in this folder
+# (symbolic links to ../model, ../claim and ../check), not by the paths `../model` and so on. The
+# reason is the identity of the program. While the three packages lay outside this workspace, the
+# hash that cargo hands the compiler for each of them, and for the guest, differed from one
+# folder of the checkout to the next. The compiler writes that hash into the names of the
+# symbols, so the program built in one folder was not the program built in another: the names
+# differed, and where their table had another length a field of the ELF header did too, which
+# SP1 loads with the first segment. Reached through the links, the three packages lie inside
+# this workspace, the hashes no longer depend on the folder, and the program is the same file
+# wherever the repository is checked out (crates/sp1/tests/program.rs;
+# research/evidence/sp1-findings.md, section H10). Cargo then counts the three as members of this
+# workspace too, so the keys they take from their workspace are repeated below; a test keeps
+# them equal to those of the top-level Cargo.toml.
 [workspace]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+publish = false
 
 [package]
 name = "intgpt2-guest"
@@ -24,9 +43,9 @@ path = "src/main.rs"
 [dependencies]
 sp1-zkvm = "=6.10.0"
 sha2 = "=0.10.9"
-intgpt2-model = { path = "../model" }
-intgpt2-claim = { path = "../claim" }
-intgpt2-check = { path = "../check" }
+intgpt2-model = { path = "model" }
+intgpt2-claim = { path = "claim" }
+intgpt2-check = { path = "check" }
 
 # SHA-256 through SP1's precompiles, as SP1's documentation describes for version 6.10.0
 # (https://docs.succinct.xyz/docs/sp1/optimizing-programs/precompiles, read 21 Nov 2026):

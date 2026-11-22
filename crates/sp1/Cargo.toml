@@ -30,7 +30,7 @@ intgpt2-model = { path = "../model" }
 intgpt2-claim = { path = "../claim" }
 intgpt2-host = { path = "../host" }
 intgpt2-check = { path = "../check" }
-# For the digests of the guest program (`intgpt2-sp1 program`). The version that crates/host uses.
+# For the digest of the guest program (`intgpt2-sp1 program`). The version that crates/host uses.
 sha2 = "=0.10.9"
 
 [build-dependencies]

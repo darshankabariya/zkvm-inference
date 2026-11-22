@@ -85,9 +85,9 @@ run "grep -A2 -E '^name = \"(sp1-zkvm|sha2)\"' crates/guest/Cargo.lock | grep -v
 say "Build: the native command, then the SP1 side, which compiles the guest for RISC-V"
 run "cargo build --release 2>&1 | tail -1"
 run "(cd crates/sp1 && cargo build --release 2>&1 | grep -E '^(warning: intgpt2-sp1|error|    Finished)')"
-# The guest program that was built: the size and SHA-256 of the file, and the SHA-256 of what
-# SP1's executor loads from it. The last is the same in every folder the repository is checked out
-# in (crates/sp1/build.rs); cycle counts and prover gas are figures of that program.
+# The guest program that was built: the size and SHA-256 of its file. It is built to be the same
+# file in every folder the repository is checked out in (crates/sp1/build.rs,
+# crates/guest/Cargo.toml); cycle counts and prover gas are figures of that program.
 run "$SP1 program"
 
 say "Tests first, natively: field arithmetic, the seed and the challenges against vectors made with Python integers; each check accepts the product and rejects a changed value; mode checked on the synthetic models"

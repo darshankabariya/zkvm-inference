@@ -21,7 +21,7 @@ honest hints pass and that the changed hints they try are rejected.
 | Workspace | Members | Why separate |
 |---|---|---|
 | the top-level `Cargo.toml` | `model`, `claim`, `check`, `host` | plain Rust, builds in seconds, needs nothing of SP1 |
-| `guest/` | `guest` | compiled for `riscv64im-succinct-zkvm-elf` by the Succinct toolchain, and patches `sha2` so that SHA-256 goes through SP1's precompiles, in the guest's own code and in `check`. The patch must not reach the host, whose unpatched `sha2` computes the native values |
+| `guest/` | `guest`; and `model`, `claim` and `check` a second time, through links (see the next section) | compiled for `riscv64im-succinct-zkvm-elf` by the Succinct toolchain, and patches `sha2` so that SHA-256 goes through SP1's precompiles, in the guest's own code and in `check`. The patch must not reach the host, whose unpatched `sha2` computes the native values |
 | `sp1/` | `sp1` | needs the SP1 SDK, a large build that needs `protoc`, and the Succinct toolchain: its build script compiles `guest/` with `sp1-build`, using the versions of `guest/Cargo.lock` (`--locked`) and writing the paths of this machine under fixed names (see the next section) |
 
 SP1 crates are pinned with `=6.10.0` (`sp1-zkvm` in the guest, `sp1-sdk` and `sp1-build` in `sp1/`), the
@@ -30,14 +30,24 @@ source at that tag (`research/evidence/sp1-findings.md`, sections H8, H9 and H10
 
 ## The guest program and the folder of the checkout
 
-Cycle counts and prover gas are figures of one program. So that a clean checkout in any folder builds
-the program the records were made with, `sp1/build.rs` passes two `--remap-path-prefix` flags to the
-compiler of the guest: in the file names that the compiler writes into the program for its panic
-messages, the repository root becomes `zkvm-inference` and cargo's home, where the sources of the
-registry crates lie, becomes `cargo-home`.
+Cycle counts and prover gas are figures of one program, and SP1's prover gas depends on the addresses
+the code of that program lies at. So a clean checkout in any folder must build the program the records
+were made with. Two things in the build see to that:
 
-Why it matters: without the flags those names are absolute paths, a longer path moves the code that
-lies after the strings, and SP1's prover gas depends on where the code lies. The same request then
+- `sp1/build.rs` passes two `--remap-path-prefix` flags to the compiler of the guest. In the file names
+  that the compiler writes into the program for its panic messages, cargo's home, where the sources of
+  the registry crates lie, becomes `cargo-home`, and the repository root would become `zkvm-inference`.
+- `guest/` reaches `model`, `claim` and `check` through three symbolic links of those names in its own
+  folder (`guest/model` is a link to `../model`, and so on), not by the paths `../model`. The three
+  crates then lie inside the guest's workspace. Cargo gives their files to the compiler by relative
+  paths, so the program names them `model/src/forward.rs` and the like, and the hash that cargo hands
+  the compiler for each crate, which ends up in the names of the symbols, no longer depends on the
+  folder. Cargo also counts the three as members of the guest's workspace, which is why
+  `guest/Cargo.toml` repeats the `[workspace.package]` keys of the top-level `Cargo.toml`. They are
+  still members of the top-level workspace by their real paths, and the top-level workspace still
+  needs nothing of SP1.
+
+Why it matters: built without the two, the program differed from folder to folder, and the same request
 reported a gas figure one unit apart in two checkouts, with the same cycle count (the two figures
 measured, their difference derived: `research/runs/M3-exit-test.md`, section 8; what was read in SP1's
 source is in `research/evidence/sp1-findings.md`, section H10).
@@ -46,28 +56,26 @@ source is in `research/evidence/sp1-findings.md`, section H10).
 crates/sp1/target/release/intgpt2-sp1 program
 ```
 
-prints one line about the guest program the command was built with: `file_bytes` and `file_sha256`, the
-size and SHA-256 of the ELF file, and `loaded_sha256`, the SHA-256 of what SP1's executor loads from it:
-the entry point and every load and note segment, each as its program header followed by its bytes
-(`loaded_digest` in `sp1/src/lib.rs`). Compare `loaded_sha256` with the one in the transcript: if it is
-the same, the checkout runs the recorded program. The exit test of M3 and `scripts/m3-extra-runs.sh`
-print the line.
+prints one line about the guest program the command was built with: `bytes` and `sha256`, the size and
+the SHA-256 of its ELF file. Compare the line with the one in the transcript: if it is the same, the
+checkout runs the recorded program. The exit test of M3 and `scripts/m3-extra-runs.sh` print the line.
 
-What is the same and what is not:
+What is known and what is not:
 
-- `loaded_sha256` is the same in the two clones of the transcript, which lie in folders with paths of
-  different lengths (measured; `research/runs/M3-exit-test.md`, sections 2 and 5), and so is the prover
-  gas of each request that both ran.
-- `file_sha256` still differs from folder to folder. The file keeps its symbol table, which
-  `model/guest_loops.py` needs, and the names of the symbols of this repository's crates hold a hash
-  that differs between folders. The executor does not load them.
+- The line is the same in every folder of the transcript: its two clones, which lie in folders with
+  paths of different lengths, and a third folder with a longer path still (measured;
+  `research/runs/M3-exit-test.md`, sections 2, 5 and 8). So is the prover gas of each request that more
+  than one of them ran.
 - This is not SP1's reproducible build, which compiles in Docker, and nothing was tried on another
   machine, operating system or build of the toolchain. No verification key was computed.
+- The links are symbolic links in the repository. A checkout on a system that does not make them, as
+  git on Windows may not, does not build the guest; that was not tried either.
 
-`sp1/tests/program.rs` holds the build to this: the program must not contain the repository root, the
-home directory, cargo's home or rustup's home as a string, it must name its sources by the two fixed
-names, and the digest of what is loaded must cover the code and the entry point and not the symbol
-table.
+`sp1/tests/program.rs` holds the build to what one checkout can show: the program must not contain the
+repository root, the home directory, cargo's home or rustup's home as a string; it must name the
+sources of the three crates by their place in the guest's workspace and those of the registry crates
+under `cargo-home`; the three links must be there; and the `[workspace.package]` keys of the two
+workspaces must be equal.
 
 ## What the guest does
 
