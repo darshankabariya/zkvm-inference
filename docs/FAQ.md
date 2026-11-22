@@ -134,7 +134,7 @@ comes with no security claim: its argument is a sketch.
 **Has anything been proved?**
 One small thing, on 22 Nov 2026 (part A of milestone M5): a run of the checked guest on a synthetic model
 with random weights, 4 prompt and 5 reply tokens, 597,503 cycles, with SP1's CPU prover on a laptop. The
-proof has 1,272,695 bytes, took 36.523 s to make, and a verifier that has no weights, no hints and no
+proof has 1,272,695 bytes, took 36.365 s to make, and a verifier that has no weights, no hints and no
 prover accepted it in 0.03 s (measured). The verifier refused what was changed, each for the reason
 expected: a claim with another mode, model commitment, semantics identifier, prompt token or reply token,
 changed public values, a changed and a truncated proof, a proof of another program, and a proof of a run

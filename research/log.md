@@ -1429,14 +1429,14 @@ about GPT-2 and does not predict a GPU. No security claim is made.**
 
 1. **A real proof.** The checked guest, the program of the record of M3, on `synth-c` with 4 + 5 tokens:
    597,503 cycles and 769,888 PGU in the executor, the fewest of the three synthetic models for that request
-   (`synth-a` 2,114,243 cycles, `synth-b` 2,748,708). Compressed: 36.523 s of proving, 45.61 s for the whole
-   command, 10,657,382,400 bytes of peak resident memory, a peak memory footprint of 13,590,607,816 bytes,
-   a proof file of 1,272,695 bytes. Core, for comparison: 14.929 s, 2,802,413 bytes. All measured, one run
+   (`synth-a` 2,114,243 cycles, `synth-b` 2,748,708). Compressed: 36.365 s of proving, 45.43 s for the whole
+   command, 9,365,438,464 bytes of peak resident memory, a peak memory footprint of 13,653,161,856 bytes,
+   a proof file of 1,272,695 bytes. Core, for comparison: 14.878 s, 2,802,413 bytes. All measured, one run
    each, with one SP1 worker of each kind. The first settings tried were enough.
 2. **The verifier accepts it** in 0.03 s: key of the recorded program, exit code 0, public values bound by
    the proof, SP1's verifier, and the public values exactly the claim followed by the digest of the logits,
    which is reported and not required. It needs SP1's crate `sp1-verifier` and no SDK, and compiled in
-   19.68 s (measured).
+   19.08 s (measured).
 3. **The verifier refuses what was tried**, each for the expected reason: 14 cases at the command line (the
    claim's mode, commitment, semantics identifier, a prompt token and a reply token changed; changed public
    values; a changed proof and two truncated ones; another program; a run that stopped with exit code 1; a

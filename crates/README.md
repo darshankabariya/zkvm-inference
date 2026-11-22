@@ -384,7 +384,7 @@ file: whoever made the request chose that one.
 
 What it needs. SP1's crates `sp1-verifier`, `sp1-hypercube`, `sp1-primitives` and `sp1-recursion-executor`,
 210 packages in its lockfile against 516 in that of `crates/sp1` (counted in the recorded run); no SP1 SDK,
-no prover, no `protoc`, no Succinct toolchain, no guest. It compiled in 19.68 s in the recorded run, with
+no prover, no `protoc`, no Succinct toolchain, no guest. It compiled in 19.08 s in the recorded run, with
 the crates already downloaded (measured). The verifying keys of SP1's recursion programs are compiled into
 SP1's crate; nothing is fetched when it runs.
 

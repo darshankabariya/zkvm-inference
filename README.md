@@ -185,8 +185,8 @@ predict a GPU, and no security claim follows from it.** Commands and output:
 
 | Question | Result | Grade |
 |---|---|---|
-| Can the guest be proved? | Yes: a compressed proof, SP1's constant-size kind, of 597,503 cycles, with SP1's CPU prover. Proving took 36.523 s, the whole command 45.61 s, with 10.66 GB of peak resident memory and a peak memory footprint of 13.59 GB, one SP1 worker of each kind | times and bytes measured, one run; the GB derived |
-| How large is the proof, and how long does verifying take? | 1,272,695 bytes; the command of the verifier took 0.03 s and 7,995,392 bytes of memory | measured |
+| Can the guest be proved? | Yes: a compressed proof, SP1's constant-size kind, of 597,503 cycles, with SP1's CPU prover. Proving took 36.365 s, the whole command 45.43 s, with 9.37 GB of peak resident memory and a peak memory footprint of 13.65 GB, one SP1 worker of each kind | times and bytes measured, one run; the GB derived |
+| How large is the proof, and how long does verifying take? | 1,272,695 bytes; the command of the verifier took 0.03 s and 8,159,232 bytes of memory | measured |
 | Does the verifier accept it? | Yes, for the claim it was made for: the verifying key is that of the recorded guest program, the exit code is 0, the public values are the claim followed by a digest, and SP1's verifier accepts the proof | measured |
 | What does it refuse? | In each of the 14 cases tried, for the expected reason: a claim with another mode, model commitment, semantics identifier, prompt token or reply token; changed public values; a proof with one bit changed, the first half of one, one without its last byte; a proof of another program; a proof of a run that stopped with exit code 1; a core proof; SP1's mock; and a caller who contradicts the request. Sweeps over one proof beside them: 16 changed claims, 129 changed public values, 440 places with one bit changed, 27 truncated or extended files, all refused | measured |
 | What does it need to build? | SP1's crate `sp1-verifier` and what lies below it; no SP1 SDK, no `protoc`, no Succinct toolchain | read in the lockfile, measured by building it without them |
