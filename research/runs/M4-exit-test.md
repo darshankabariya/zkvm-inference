@@ -68,8 +68,8 @@ How to read it:
   repository.** Sections 1, 2, 3 and 5 were recorded at commit `fd0884a`
   (`fd0884a1186ba95a91856967bd671ae7bfb57aa7`), in that order, between 10:05 and 10:27 on 22 Nov 2026
   local time. That commit holds every program and script this file runs. Section 4 was recorded
-  afterwards in a second fresh clone, at the commit that added sections 1, 2, 3 and 5 of this file and
-  changed documents; section 4 names it and shows that no program or script differs between the two.
+  afterwards in a second fresh clone, at commit `fa60333`, which added sections 1, 2, 3 and 5 of this
+  file and changed documents; section 4 shows that no program or script differs between the two.
   The split has a reason: `scripts/test-all.sh` runs `python3 -I model/m4_tamper.py`, which reads this
   file, so the suite could only be recorded once the exit test was in it. Section 6 is the output of
   that script on this file with section 4 in it.
@@ -463,8 +463,9 @@ TAMPER cases=29 passed=29 failed=0 guest_wall_s=656.5
 - **Tests first.** The 11 native tests and the 7 tests in the guest pass; each name says what the test
   holds. Two of them hold the tests themselves to account: `a_sweep_notices_a_value_that_is_not_changed`
   feeds the sweep a set of hints that the check accepts and requires the sweep to say so, and
-  `a_stop_for_another_reason_does_not_pass` holds one stopped run against seven reasons it did not stop
-  for and requires the harness to refuse each.
+  `a_stop_for_another_reason_does_not_pass` holds one stopped run against reasons it did not stop for
+  (another position, another product, another block, the commitment, the count of the hints, the
+  top-token rule) and requires the harness to refuse each.
 - **The wider sweep, natively.** One request on each synthetic model, a prompt of 4 tokens and its
   greedy reply of 5: 3,380, 5,613 and 2,036 hinted values, every one changed in four ways, one value at
   a time. That is 13,520, 22,452 and 8,144 changed sets of hints, and the native check rejected every
@@ -644,11 +645,382 @@ M4 EXIT TEST PASSED
   cheap ones come first.
 - All 29 guest runs together executed 50,250,782,001 cycles, 15.41 times the control (derived).
 
+## 4. The whole test suite: run times, memory, disk
+
+Recorded in a second fresh clone, at commit `fa60333` (`fa60333ec0cf0847a3e0f45a89620c1e5b52fa9c`), between
+10:29 and 10:57 on 22 Nov 2026 local time. The clone lies beside the first under the name
+`another-place`, so the path of its folder has 136 characters where that of the first has 128; the
+command after `git status` prints the number. That commit differs from `fd0884a`, where sections 1, 2, 3
+and 5 were recorded, in documents only: the first block counts the changed files that are neither
+Markdown nor HTML files and prints 0. The runs are trimmed to the step headings, cargo's `Finished`
+lines, the lines that report passed tests, the scripts' own last lines, a few lines of the exit tests
+(the guest runs of the M2 and M3 exit tests, the clauses of the M4 exit test, and the hash-and-sum run of
+the M0 exit test, which is the largest process of the suite), and the time and memory lines. Cargo's
+compile lines, the tests' names and the rest of the output of the five exit tests are left out; the exit
+tests are recorded in `research/runs/M0-exit-test.md`, `research/runs/M1-exit-test.md`,
+`research/runs/M2-exit-test.md`, `research/runs/M3-exit-test.md` and section 2 of this file.
+
+The quick tests first, as the first run in the clone, after `scripts/m1-setup.sh --env-only`, which makes
+the Python environment with NumPy alone. This run compiles everything, the SP1 SDK twice: for `spike/m0`
+and for `crates/sp1`.
+
+```
+$ cd ..
+$ git clone -q <the working copy of this repository> another-place
+$ cd another-place
+$ git checkout -q m4-tamper-tests-2026-11-22
+$ git rev-parse HEAD
+fa60333ec0cf0847a3e0f45a89620c1e5b52fa9c
+$ git diff --name-only fd0884a HEAD | grep -c -v -E '\.(md|html)$'
+0
+$ git status --short | wc -l
+       0
+$ pwd | tr -d '\n' | wc -c
+     136
+$ scripts/install-protoc.sh
+installed: .tools/protoc-29.4 (libprotoc 29.4)
+$ scripts/m1-setup.sh --env-only
+=== 1/1 Python environment convert/.venv, NumPy only (uv sync)
+python 3.14.7 numpy 2.5.5
+ 24M	convert/.venv
+$ /usr/bin/time -l scripts/test-all.sh --quick
+=== 1/13 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py)
+ok
+=== 2/13 packed kernel equals the plain loop (model/kernels)
+    Finished `release` profile [optimized] target(s) in 0.18s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 3/13 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field)
+    Finished `release` profile [optimized] target(s) in 0.36s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+=== 4/13 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host)
+    Finished `release` profile [optimized] target(s) in 1m 02s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.75s
+=== 5/13 integer GPT-2, Python: primitives against the test vectors, synthetic models against plain integers; the check of the matrix products a second time in Python, on the synthetic models (convert/tests)
+Ran 26 tests in 4.031s
+OK
+=== 6/13 integer GPT-2, Rust: the same vectors and synthetic models, the claim encoding, the native reference of a request, the check of the matrix products and the witness, and the native side of the tamper cases with a sweep over every hint of a request (crates/model, claim, check, host), first with overflow checks, then optimised
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.91s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.51s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.78s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+    Finished `release` profile [optimized] target(s) in 4.05s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.40s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.78s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 7/13 crates/model and crates/check have no floating point and compile for SP1's guest target
+no f32 or f64 in crates/model/src and crates/check/src
+    Finished `release` profile [optimized] target(s) in 1.32s
+=== 8/13 the guest in SP1's executor, in mode plain and in mode checked, equals the native forward pass on the synthetic models; claims and hints it must refuse; the tamper cases, each refused for its reason; the guest program holds no path of this machine; its inner loops can be read (crates/sp1, crates/guest)
+    Finished `release` profile [optimized] target(s) in 1m 01s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.07s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.04s
+ok: model/guest_loops.py reads the guest's disassembly
+=== 9/13 full-size M0 exit test: skipped (--quick)
+=== 10/13 M1 exit test on GPT-2 124M: skipped (--quick)
+=== 11/13 M2 exit test, GPT-2 124M in the guest, mode plain: skipped (--quick)
+=== 12/13 M3 exit test, GPT-2 124M in the guest, mode checked: skipped (--quick)
+=== 13/13 M4 exit test, the tamper cases on GPT-2 124M in the guest: skipped (--quick)
+wall time of this script: 190 s
+ALL TESTS PASSED
+      189.74 real      1186.72 user        78.48 sys
+          2034696192  maximum resident set size
+```
+
+The quick tests once more, with everything built:
+
+```
+$ /usr/bin/time -l scripts/test-all.sh --quick
+=== 1/13 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py)
+ok
+=== 2/13 packed kernel equals the plain loop (model/kernels)
+    Finished `release` profile [optimized] target(s) in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 3/13 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field)
+    Finished `release` profile [optimized] target(s) in 0.10s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 4/13 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host)
+    Finished `release` profile [optimized] target(s) in 0.42s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.71s
+=== 5/13 integer GPT-2, Python: primitives against the test vectors, synthetic models against plain integers; the check of the matrix products a second time in Python, on the synthetic models (convert/tests)
+Ran 26 tests in 3.161s
+OK
+=== 6/13 integer GPT-2, Rust: the same vectors and synthetic models, the claim encoding, the native reference of a request, the check of the matrix products and the witness, and the native side of the tamper cases with a sweep over every hint of a request (crates/model, claim, check, host), first with overflow checks, then optimised
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.01s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.54s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.78s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+    Finished `release` profile [optimized] target(s) in 0.01s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.40s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.36s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.84s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 7/13 crates/model and crates/check have no floating point and compile for SP1's guest target
+no f32 or f64 in crates/model/src and crates/check/src
+    Finished `release` profile [optimized] target(s) in 0.01s
+=== 8/13 the guest in SP1's executor, in mode plain and in mode checked, equals the native forward pass on the synthetic models; claims and hints it must refuse; the tamper cases, each refused for its reason; the guest program holds no path of this machine; its inner loops can be read (crates/sp1, crates/guest)
+    Finished `release` profile [optimized] target(s) in 0.32s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.90s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.94s
+ok: model/guest_loops.py reads the guest's disassembly
+=== 9/13 full-size M0 exit test: skipped (--quick)
+=== 10/13 M1 exit test on GPT-2 124M: skipped (--quick)
+=== 11/13 M2 exit test, GPT-2 124M in the guest, mode plain: skipped (--quick)
+=== 12/13 M3 exit test, GPT-2 124M in the guest, mode checked: skipped (--quick)
+=== 13/13 M4 exit test, the tamper cases on GPT-2 124M in the guest: skipped (--quick)
+wall time of this script: 45 s
+ALL TESTS PASSED
+       45.43 real        71.01 user         3.96 sys
+           851001344  maximum resident set size
+```
+
+Then the full set-up (its last lines are shown; it is the set-up of section 1) and the whole suite. Step
+9 is the M0 exit test, step 10 the M1 exit test, step 11 the M2 exit test, step 12 the M3 exit test and
+step 13 the M4 exit test.
+
+```
+$ scripts/m1-setup.sh
+=== 1/3 Python environment convert/.venv (uv sync)
+python 3.14.7 numpy 2.5.5 torch 2.15.0 transformers 5.24.0 safetensors 0.8.0 tokenizers 0.23.3
+=== 2/3 GPT-2 124M, openai-community/gpt2 at revision 607a30d783dfa663caf39e06633721c8d4cfcd7e, into attachments/raw/gpt2
+=== 3/3 conversion to the integer weights file out/gpt2-int.bin
+ok: convert/calibration/calibration.tokens.txt holds the token ids of convert/calibration/calibration.json: 12 texts, 761 tokens, shortest 51, longest 87
+the commitment equals the one recorded in tests/expected/gpt2-int.digests.txt
+=== what is on disk now (du counts in powers of 1024)
+780M	convert/.venv
+531M	attachments/raw/gpt2
+M1 SET-UP DONE (wall time of this script: 61 s)
+$ /usr/bin/time -l scripts/test-all.sh
+=== 1/13 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py)
+ok
+=== 2/13 packed kernel equals the plain loop (model/kernels)
+    Finished `release` profile [optimized] target(s) in 0.03s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 3/13 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field)
+    Finished `release` profile [optimized] target(s) in 0.09s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 4/13 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host)
+    Finished `release` profile [optimized] target(s) in 0.41s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.71s
+=== 5/13 integer GPT-2, Python: primitives against the test vectors, synthetic models against plain integers; the check of the matrix products a second time in Python, on the synthetic models (convert/tests)
+Ran 26 tests in 3.128s
+OK
+=== 6/13 integer GPT-2, Rust: the same vectors and synthetic models, the claim encoding, the native reference of a request, the check of the matrix products and the witness, and the native side of the tamper cases with a sweep over every hint of a request (crates/model, claim, check, host), first with overflow checks, then optimised
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.01s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.46s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.75s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+    Finished `release` profile [optimized] target(s) in 0.01s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.35s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.71s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 7/13 crates/model and crates/check have no floating point and compile for SP1's guest target
+no f32 or f64 in crates/model/src and crates/check/src
+    Finished `release` profile [optimized] target(s) in 0.00s
+=== 8/13 the guest in SP1's executor, in mode plain and in mode checked, equals the native forward pass on the synthetic models; claims and hints it must refuse; the tamper cases, each refused for its reason; the guest program holds no path of this machine; its inner loops can be read (crates/sp1, crates/guest)
+    Finished `release` profile [optimized] target(s) in 0.31s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.88s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.74s
+ok: model/guest_loops.py reads the guest's disassembly
+=== 9/13 full-size M0 exit test (scripts/m0-exit-test.sh)
+    Finished `release` profile [optimized] target(s) in 0.15s
+$ <repo>/spike/m0/target/release/m0 io both 100000000
+RESULT io mode=both bytes=100000000 cycles=740627505 gas=1691151270 wall_s=8.732 cycles_per_s=8.482e7 peak_rss_mb=6416 checks_passed=3
+          6416285696  maximum resident set size
+$ <repo>/spike/m0/target/release/m0 io both 100000000 --no-gas
+RESULT io mode=both bytes=100000000 gas=off wall_s=5.516 peak_rss_mb=654 checks_passed=3
+           654426112  maximum resident set size
+wall time of this script: 37 s
+M0 EXIT TEST PASSED
+=== 10/13 M1 exit test on GPT-2 124M (scripts/m1-exit-test.sh)
+python 3.14.7 numpy 2.5.5 torch 2.15.0 transformers 5.24.0 safetensors 0.8.0 tokenizers 0.23.3
+ok: tests/prompts/prompts.tokens.txt holds the token ids of tests/prompts/prompts.json: 20 texts, 1070 tokens, shortest 47, longest 78
+ok: convert/calibration/calibration.tokens.txt holds the token ids of convert/calibration/calibration.json: 12 texts, 761 tokens, shortest 51, longest 87
+    Finished `release` profile [optimized] target(s) in 0.04s
+IDENTICAL: every digest of the NumPy run equals that of the Rust run
+IDENTICAL: the greedy replies of the NumPy run equal those of the Rust run
+IDENTICAL: every digest of the NumPy run equals that of the Rust run
+Ran 5 tests in 2.409s
+OK
+wall time of this script: 120 s
+M1 EXIT TEST PASSED
+=== 11/13 M2 exit test, GPT-2 124M in the guest, mode plain (scripts/m2-exit-test.sh)
+    Finished `release` profile [optimized] target(s) in 0.00s
+    Finished `release` profile [optimized] target(s) in 0.48s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.82s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.94s
+IDENTICAL: the request made from this weights file is the tracked request
+$ /usr/bin/time -l crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-int.bin --request out/m2/gpt2-16x16.txt 2>&1 | tee out/m2/guest.txt
+RESULT execute mode=plain prompt=16 reply=16 weights_bytes=128057104 cycles=24116716849 gas=23026208459 wall_s=250.200 checks_passed=3
+      250.82 real       478.85 user        12.08 sys
+          5146492928  maximum resident set size
+          4863758608  peak memory footprint
+IDENTICAL: the digest of the logits the guest committed is the digest the native command printed: 83a809197a1aa9b53b0a779e10504750336afa8109b75e56a03f1a4c33fd1ecb
+ACCEPTED: the guest ran to its end, so every reply token is the top token of the logits before it; the native command says the same
+wall time of this script: 270 s
+M2 EXIT TEST PASSED
+=== 12/13 M3 exit test, GPT-2 124M in the guest, mode checked (scripts/m3-exit-test.sh)
+    Finished `release` profile [optimized] target(s) in 0.04s
+    Finished `release` profile [optimized] target(s) in 0.50s
+$ crates/sp1/target/release/intgpt2-sp1 program
+PROGRAM bytes=204360 sha256=8b2b99428b89f5599028aa13aa7d7f61bd6586e0f0099d7485b552b88cb8bf06
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.46s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.04s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.21s
+IDENTICAL: the request made from this weights file is the tracked request
+ACCEPTED: every product of the request was taken from the hints and passed its check, every hint was used, and the reply is the greedy reply
+$ /usr/bin/time -l crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-int.bin --request out/m3/gpt2-16x16.txt --mode checked --hints out/m3/hints-16x16.bin 2>&1 | tee out/m3/guest.txt
+RESULT execute mode=checked prompt=16 reply=16 weights_bytes=128057104 hints_bytes=15317056 cycles=3260186740 gas=4557022592 wall_s=37.695 checks_passed=4
+       38.66 real        67.30 user         2.43 sys
+          5532631040  maximum resident set size
+          5747889024  peak memory footprint
+IDENTICAL: the digest of the logits the guest committed in mode checked is the digest the native command printed: 83a809197a1aa9b53b0a779e10504750336afa8109b75e56a03f1a4c33fd1ecb
+ACCEPTED: the guest ran to its end in mode checked: the hints have the length the request implies, every check passed, every hint was used, and every reply token is the top token of the logits before it
+wall time of this script: 65 s
+M3 EXIT TEST PASSED
+=== 13/13 M4 exit test, the tamper cases on GPT-2 124M in the guest (scripts/m4-exit-test.sh)
+    Finished `release` profile [optimized] target(s) in 0.03s
+    Finished `release` profile [optimized] target(s) in 0.47s
+$ crates/sp1/target/release/intgpt2-sp1 program | tee out/m4/program.txt
+PROGRAM bytes=204360 sha256=8b2b99428b89f5599028aa13aa7d7f61bd6586e0f0099d7485b552b88cb8bf06
+IDENTICAL: the guest program is the one of the record of milestone M3 (research/runs/M3-exit-test.md)
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.73s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.89s
+SWEEP total tried=13520 rejected_by_the_expected_check=13520 otherwise=0
+SWEEP total tried=22452 rejected_by_the_expected_check=22452 otherwise=0
+SWEEP total tried=8144 rejected_by_the_expected_check=8144 otherwise=0
+IDENTICAL: the request made from this weights file is the tracked request
+NATIVE cases=29 passed=29 failed=0
+SWEEP total tried=56 rejected_by_the_expected_check=56 otherwise=0
+$ /usr/bin/time -l crates/sp1/target/release/intgpt2-sp1 tamper --weights out/gpt2-int.bin --request out/m4/gpt2-16x16.txt 2>&1 | tee out/m4/tamper.txt
+      676.76 real      1145.48 user        44.59 sys
+          6459588608  maximum resident set size
+          5808559600  peak memory footprint
+CLAUSE holds: a changed weight makes the guest fail: 3 of 3 cases refused for the expected reason
+CLAUSE holds: a changed prompt token makes the guest fail: 3 of 3 cases refused for the expected reason
+CLAUSE holds: a changed reply token makes the guest fail: 6 of 6 cases refused for the expected reason
+CLAUSE holds: a changed hint makes the guest fail: 15 of 15 cases refused for the expected reason
+ACCEPTED, as it must be: control
+ACCEPTED, as it must be: another-model-with-its-own-commitment
+IDENTICAL: the control executed the cycles and reported the prover gas of the run of milestone M3 on the same request
+wall time of this script: 755 s
+M4 EXIT TEST PASSED
+wall time of this script: 1295 s
+ALL TESTS PASSED
+     1294.56 real      2098.60 user        93.18 sys
+          6459588608  maximum resident set size
+```
+
+The 29 tamper cases ran a second time inside this suite, in this clone. Their `CASE` lines are left out
+above. The block below takes, from the output that the exit test keeps in `out/m4/tamper.txt`, the
+number, the outcome and the name of each case and its cycles and prover gas, takes the same from the
+`CASE` lines of section 2 of this file, and compares the two:
+
+```
+$ grep -oE '^CASE [0-9]+ (pass|FAIL) [a-z0-9-]+|cycles=[0-9]+ gas=[0-9]+' out/m4/tamper.txt | paste - - > out/m4/cases-of-the-suite.txt; wc -l < out/m4/cases-of-the-suite.txt
+      29
+$ sed -n '/^## 2\. The exit test/,/^## 3\. /p' research/runs/M4-exit-test.md | grep -oE '^CASE [0-9]+ (pass|FAIL) [a-z0-9-]+|cycles=[0-9]+ gas=[0-9]+' | paste - - > out/m4/cases-of-section-2.txt; wc -l < out/m4/cases-of-section-2.txt
+      29
+$ cmp out/m4/cases-of-the-suite.txt out/m4/cases-of-section-2.txt && echo 'IDENTICAL: the cases of the run inside the suite have the outcome, the cycles and the prover gas of the cases of section 2'
+IDENTICAL: the cases of the run inside the suite have the outcome, the cycles and the prover gas of the cases of section 2
+$ tail -2 out/m4/cases-of-the-suite.txt
+CASE 28 pass another-model-with-its-own-commitment	cycles=3260186740 gas=4557022592
+CASE 29 pass control	cycles=3260186740 gas=4557022592
+```
+
+What the clone holds afterwards (`du` counts in powers of 1024), and the guest program it built:
+
+```
+$ du -sh crates/sp1/target crates/guest/target target spike/m0 out/m4 out
+1.5G	crates/sp1/target
+189M	crates/guest/target
+162M	target
+1.6G	spike/m0
+ 44K	out/m4
+259M	out
+$ crates/sp1/target/release/intgpt2-sp1 program
+PROGRAM bytes=204360 sha256=8b2b99428b89f5599028aa13aa7d7f61bd6586e0f0099d7485b552b88cb8bf06
+$ git status --short | wc -l
+       0
+```
+
+- **The suite passes** in the second clone: `ALL TESTS PASSED` for the two quick runs and for the full
+  run, with `M0 EXIT TEST PASSED` to `M4 EXIT TEST PASSED` inside the full run.
+- **Run times** (measured, one run each). The quick tests took 189.74 s as the first run in a fresh
+  clone, which compiles everything, and 45.43 s once built. The whole suite took 1294.56 s once built;
+  inside it the M0 exit test printed 37 s for itself, the M1 exit test 120 s, the M2 exit test 270 s,
+  the M3 exit test 65 s and the M4 exit test 755 s. The M4 exit test as the first run in a fresh clone
+  took 814.34 s (section 2).
+- **What the tamper tests add to the quick tests**: the native tests of `crates/host/tests/tamper.rs`,
+  which step 6 runs twice, with overflow checks and optimised (in the second quick run the two lines
+  `11 passed` that end in 5.78s and 9.84s), and the tests in the guest of `crates/sp1/tests/tamper.rs`
+  in step 8 (the line `7 passed`, 12.94s). At milestone M3 the quick tests took 16.06 s once built
+  (`research/runs/M3-exit-test.md`, section 5).
+- **`--quick` skips** steps 9 to 13: the full-size M0 runs, and the M1, M2, M3 and M4 exit tests, which
+  need the downloaded model. The tamper cases on the synthetic models are not skipped.
+- **Memory.** The largest process of the full run by resident memory is now the command that runs the
+  tamper cases, 6,459,588,608 bytes; the hash-and-sum run of the M0 exit test, the largest at milestone
+  M3, had 6,416,285,696 bytes here. The peak memory footprints of the three guest commands were
+  4,863,758,608 bytes for the plain run of the M2 exit test, 5,747,889,024 for the checked run of the M3
+  exit test and 5,808,559,600 for the 29 runs of the M4 exit test (measured, one run each; section 6
+  gives them in GB).
+- **The tamper cases came out the same a second time.** In this clone, whose folder has another path,
+  each of the 29 cases has the outcome, the cycles and the prover gas it has in section 2 (measured:
+  `cmp` finds no difference). Wall times differ as single runs do: 676.76 s here for the command,
+  670.36 s in section 2.
+- **The guest program** of this clone is the file of the first clone and of the record of milestone M3:
+  the same `PROGRAM` line, printed by the M3 and M4 exit tests inside the suite and once more at the end.
+- **Disk.** After the suite the clone holds 1.5G of build output under `crates/sp1`, 189M under
+  `crates/guest`, 162M under `target` and 1.6G under `spike/m0`; `out` holds 259M, of which the tamper
+  tests wrote 44K: they keep no changed weights and no hints on disk (measured, as `du` prints them).
+- The clone has no changed tracked file after the suite (`git status --short` prints no line).
+
 ## 5. Blocks recorded again, and checks for the corrections carried over from the verification of M3
 
-Recorded in the first clone, at commit `fd0884a`, after the exit test. Section 4, the test suite, is
-added by the next commit and stands before this section because `scripts/test-all.sh` names it by that
-number.
+Recorded in the first clone, at commit `fd0884a`, after the exit test and before section 4. It stands
+after section 4 because `scripts/test-all.sh` names the section of the suite by that number.
 
 **The lines of `model/m3_checked.py` that were reworded.** The script stated as a fact why a cycle of
 mode checked costs more gas, and it printed the line on mode plain with the guest of milestone M3 once
@@ -780,6 +1152,112 @@ $ du -sh crates/sp1/target crates/guest/target target spike/m0 out/m4
  64K	out/m4
 ```
 
+## 6. The figures of all runs
+
+`python3 -I model/m4_tamper.py`, run on this file with section 4 in it, at the commit that adds this
+section. It needs only Python 3, so it gives the same output in any checkout of that commit. The figures
+of the cases are those of section 2, which the script takes as the run it analyses; the last part lists
+every command of this file that was run under `/usr/bin/time -l`.
+
+```
+$ python3 -I model/m4_tamper.py
+== figures of the tamper tests in research/runs/M4-exit-test.md
+   A case that passes shows that this change was refused. It shows nothing about changes that were
+   not tried, and no security claim follows from any count here.
+   guest program: 204,360 bytes, SHA-256 8b2b99428b89f5599028aa13aa7d7f61bd6586e0f0099d7485b552b88cb8bf06 (measured; 4 PROGRAM lines in the file, all the same)
+== the cases in the guest (measured: the lines CASE and TAMPER of intgpt2-sp1 tamper)
+   cases: 29; ended as expected: 29; did not: 0
+   expected to be refused: 27; expected to be accepted: 2 (another-model-with-its-own-commitment, control)
+   the refused cases, by the requirement of the guest that the case expects to refuse (counted here):
+       3  the SHA-256 of the weights file is the commitment of the claim
+       1  the hints are a whole number of 32-bit values
+       2  the hints have the number of values the request implies
+      17  every hinted product passes its check
+          10  of them a check of product 1
+           1  of them a check of product 2
+           1  of them a check of product 3
+           1  of them a check of product 4
+           1  of them a check of product 5
+           2  of them a check of product 6
+           1  of them a check of product 7
+       4  every reply token is the top token of the logits before it
+   every refused case that passed: exit code 1, 0 bytes of public values, and a panic with the expected message (read from the lines)
+   by what was changed (the first word of the case name): weight 3, hint 15, prompt 3, reply 6, another 1, control 1
+== how far the guest ran before it ended (cycles and PGU measured; shares of the control derived)
+   case                                             cycles  % of control            PGU  wall s
+   weight-first-byte                           436,201,320        13.38%  1,624,441,145     9.2
+   weight-middle-byte                          436,201,320        13.38%  1,624,441,145     9.1
+   weight-last-byte                            436,201,320        13.38%  1,624,441,145     9.2
+   hints-one-byte-short                        504,729,983        15.48%  1,845,806,987    10.7
+   hints-one-value-short                       504,733,094        15.48%  1,845,809,930    10.7
+   hints-one-value-long                        504,732,817        15.48%  1,845,809,665    10.7
+   hint-first-value                            540,360,558        16.57%  1,880,891,112    10.7
+   hint-absorbed                               540,748,058        16.59%  1,881,241,273    10.7
+   hints-neighbours-exchanged                  540,360,558        16.57%  1,880,891,112    10.7
+   hints-far-apart-exchanged                   540,360,558        16.57%  1,880,891,112    10.7
+   prompt-first-token-old-hints                540,360,556        16.57%  1,880,891,111    10.7
+   hint-product-1                              689,192,779        21.14%  2,025,549,257    12.9
+   hint-product-2                              989,885,256        30.36%  2,316,757,190    18.1
+   hint-product-3                            1,286,646,322        39.47%  2,604,862,775    21.5
+   hint-product-4                            1,597,767,575        49.01%  2,906,437,292    21.9
+   hint-product-5                            1,943,375,140        59.61%  3,241,314,976    27.8
+   hint-product-6                            2,289,851,393        70.24%  3,577,162,344    28.2
+   prompt-last-token-old-hints               2,291,300,612        70.28%  3,578,696,704    28.2
+   reply-first-token-old-hints               2,291,355,947        70.28%  3,578,746,712    28.2
+   reply-middle-token-old-hints              2,291,798,813        70.30%  3,579,146,899    28.4
+   hint-product-7                            3,195,431,438        98.01%  4,466,104,890    35.9
+   reply-last-token-old-hints                3,212,442,187        98.54%  4,483,473,415    36.1
+   hint-last-value                           3,221,463,316        98.81%  4,496,367,116    35.8
+   prompt-token-hints-made-again             3,222,181,234        98.83%  4,496,913,249    36.3
+   reply-first-token-hints-made-again        3,222,181,206        98.83%  4,496,912,836    36.2
+   reply-middle-token-hints-made-again       3,227,810,016        99.01%  4,501,141,075    36.4
+   reply-last-token-hints-made-again         3,232,735,145        99.16%  4,504,839,353    36.5
+   another-model-with-its-own-commitment     3,260,186,740       100.00%  4,557,022,592    37.4
+   control                                   3,260,186,740       100.00%  4,557,022,592    37.7
+   a changed weight stops the guest after 436,201,320 cycles, 13.38 % of the control: after the hash of the weights file, before the file is loaded, a hint is read or a check is made
+   the top-token rule stops the guest after 3,222,181,206 to 3,232,735,145 cycles, 98.83 % to 99.16 % of the control: after every check has passed
+   all 29 guest runs together: 50,250,782,001 cycles, 15.41 times the control (derived); 656.5 s of executor time (the sum the command printed), 7.65e+07 cycles per second (derived)
+== the control against the record of milestone M3 (both measured)
+   control: 3,260,186,740 cycles, 4,557,022,592 PGU; milestone M3, the same request in mode checked: 3,260,186,740 cycles, 4,557,022,592 PGU: the same
+== the same cases run natively (measured: the lines NATIVE of intgpt2 tamper)
+   cases: 29; ended as expected: 29; did not: 0
+   cases: 29; ended as expected: 29; did not: 0
+== the native sweeps (measured: the lines SWEEP of intgpt2 sweep; the sums derived)
+   model with 2 blocks, 2 heads, width 16, vocabulary 64: 3,380 of 3,380 hinted values, 4 ways each, seed 20261122: 13,520 changed sets of hints tried, 13,520 rejected by the expected check, 0 otherwise
+   model with 3 blocks, 3 heads, width 24, vocabulary 48: 5,613 of 5,613 hinted values, 4 ways each, seed 20261122: 22,452 changed sets of hints tried, 22,452 rejected by the expected check, 0 otherwise
+   model with 2 blocks, 2 heads, width 12, vocabulary 40: 2,036 of 2,036 hinted values, 4 ways each, seed 20261122: 8,144 changed sets of hints tried, 8,144 rejected by the expected check, 0 otherwise
+   model with 12 blocks, 12 heads, width 768, vocabulary 50257: 14 of 3,829,264 hinted values, 4 ways each, seed 20261122: 56 changed sets of hints tried, 56 rejected by the expected check, 0 otherwise
+   sweeps over every hinted value of a request: 3; hinted values 11,029; tried 44,116; rejected by the expected check 44,116; otherwise 0
+   sweeps over a seeded sample: 1; hinted values 14; tried 56; rejected by the expected check 56; otherwise 0
+== wall time and largest resident set of every command shown under /usr/bin/time -l (measured; GB = 10^9 bytes, derived)
+     62.83 s  2,505,752,576 bytes =  2.51 GB  scripts/m1-setup.sh
+    814.34 s  6,785,990,656 bytes =  6.79 GB  scripts/m4-exit-test.sh
+    670.36 s  6,785,990,656 bytes =  6.79 GB  crates/sp1/target/release/intgpt2-sp1 tamper --weights out/gpt2-int...
+    189.74 s  2,034,696,192 bytes =  2.03 GB  scripts/test-all.sh --quick
+     45.43 s    851,001,344 bytes =  0.85 GB  scripts/test-all.sh --quick
+   1294.56 s  6,459,588,608 bytes =  6.46 GB  scripts/test-all.sh
+    250.82 s  5,146,492,928 bytes =  5.15 GB  crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-in...
+     38.66 s  5,532,631,040 bytes =  5.53 GB  crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-in...
+    676.76 s  6,459,588,608 bytes =  6.46 GB  crates/sp1/target/release/intgpt2-sp1 tamper --weights out/gpt2-int...
+    237.77 s    860,815,360 bytes =  0.86 GB  crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-in...
+   peak memory footprint 5,573,612,992 bytes =  5.57 GB  crates/sp1/target/release/intgpt2-sp1 tamper --weights out/gpt2-int...
+   peak memory footprint 4,863,758,608 bytes =  4.86 GB  crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-in...
+   peak memory footprint 5,747,889,024 bytes =  5.75 GB  crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-in...
+   peak memory footprint 5,808,559,600 bytes =  5.81 GB  crates/sp1/target/release/intgpt2-sp1 tamper --weights out/gpt2-int...
+   peak memory footprint   686,294,072 bytes =  0.69 GB  crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-in...
+```
+
+- The script analyses the cases of section 2 and finds one run of them in this file: the cases that ran
+  inside the suite of section 4 are not shown there line by line, and the block at the end of section 4
+  compares them with these.
+- The lines under "the same cases run natively" are two: the native run of section 2 and the one inside
+  the suite.
+- The last part gives every wall time and memory figure of this file in one place, with the GB that the
+  documents quote (derived: bytes over 10^9). The commands stand in the order of this file and their
+  names are cut short: the three `execute` lines are the plain run of the M2 exit test and the checked
+  run of the M3 exit test inside the suite of section 4, and the run without gas estimation of
+  section 5; the two `tamper` lines are section 2 and the suite.
+
 ## 7. Not done, and limits
 
 - Nothing was proved. These are runs of a guest in SP1's local executor. No proof of a failed run was
@@ -802,4 +1280,3 @@ $ du -sh crates/sp1/target crates/guest/target target spike/m0 out/m4
   (`plan/DECISIONS.md`, P-9, pending).
 - One machine, arm64 macOS. Whether another machine builds the same guest program was not tried
   (`research/runs/M3-exit-test.md`, section 8).
-

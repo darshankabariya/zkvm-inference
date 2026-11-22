@@ -219,7 +219,7 @@ The second block needs the SP1 toolchain and `protoc` (root `README.md`, "Set up
 (cd crates/sp1 && cargo build --release)
 crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt
 crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt --mode checked --hints out/m3/hints-16x16.bin
-crates/sp1/target/release/intgpt2-sp1 tamper --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt   # the tamper cases in the guest; about 11 minutes
+crates/sp1/target/release/intgpt2-sp1 tamper --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt   # the tamper cases in the guest; 670 s in the recorded run
 crates/sp1/target/release/intgpt2-sp1 program   # which guest program this is: see the section above
 scripts/m2-exit-test.sh                     # the run in mode plain with its checks and derived figures
 scripts/m3-exit-test.sh                     # the run in mode checked with its checks and derived figures

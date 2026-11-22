@@ -1131,7 +1131,8 @@ found something the guest accepts and must not.
   it for the expected reason, the guest ends with exit code 1, it commits no public values, and its
   panic is raised in the expected source file with the expected message, word for word
   (`stop_faults` in `crates/sp1/src/tamper.rs`). A test holds the harness to that: the same stopped run
-  is held against seven other reasons and must not pass for any
+  is held against other reasons (another position, another product, another block, the commitment, the
+  count of the hints, the top-token rule) and must not pass for any
   (`a_stop_for_another_reason_does_not_pass`).
 - Which check a changed hint must fail is not asked of the check. The order of the hints was written
   out a second time from `SPEC-0002`, section 8, and from nothing else (`Layout` in
@@ -1234,8 +1235,13 @@ sweep, in step 6, with overflow checks and optimised; the tamper cases and the s
 step 8; `model/m4_tamper.py` in step 1; and as step 13 the M4 exit test. `--quick` runs the tamper tests
 on the synthetic models and skips the last five steps. The exit test, as the first run in a fresh clone,
 took 814.34 s, of which the command that runs the 29 cases in the guest is 670.36 s, with a peak memory
-footprint of 5.57 GB (measured, one run; `research/runs/M4-exit-test.md`, section 2; the GB derived). The run times of the
-whole suite are recorded in a second fresh clone (section 4 of that file).
+footprint of 5.57 GB (measured, one run; `research/runs/M4-exit-test.md`, section 2; the GB derived). Recorded in a second
+fresh clone (section 4 of that file; measured, one run each): the quick tests take 189.74 s as the first
+run in a fresh clone, which compiles the SP1 SDK twice, and 45.43 s once built, where they took 16.06 s
+at milestone M3; the whole suite takes 1294.56 s once built, of which the M0 exit test printed 37 s for
+itself, the M1 exit test 120 s, the M2 exit test 270 s, the M3 exit test 65 s and the M4 exit test
+755 s. Inside the suite, in the second clone, each of the 29 cases had the outcome, the cycles and the
+prover gas it had in the first (a block of section 4 compares them).
 
 ### Corrections carried over from the verification of M3
 
