@@ -966,4 +966,10 @@ does or says now.
   the two runs of the same request differ by several percent, so they neither show nor exclude a small
   growth with the length of a run. Documents that said "stayed at 5.30 GB" or "does not grow" were
   reworded at milestone M3.
+- **`scripts/m2-exit-test.sh` now runs the guest of milestone M3.** The guest program changed at M3, when
+  it got its second mode, and its mode plain takes 24,116,716,849 cycles and 23,026,208,459 PGU for the
+  request of this file, where the guest of M2 recorded above took 24,147,804,228 and 23,056,097,599
+  (measured; `research/runs/M3-exit-test.md`, sections 4 and 5). The digest of the logits is the same.
+  Running the exit test or `scripts/m2-extra-runs.sh` today therefore prints other cycle counts than this
+  file holds; `python3 -I model/m2_guest.py` reads this file and prints the figures of the guest of M2.
 

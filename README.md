@@ -287,23 +287,29 @@ in the recorded run, with a peak memory footprint of 5.65 GB (measured, one run;
 `research/runs/M3-exit-test.md`, section 2).
 
 Measured on an Apple M4 Pro with 24 GB of memory, in fresh clones, one run each
-(`research/runs/M2-exit-test.md`, sections 2, 5 and 6; the memory figures in GB are derived,
-`python3 -I model/m2_guest.py`):
+(`research/runs/M3-exit-test.md`, sections 2, 4, 5 and 6; the memory figures in GB are derived,
+`python3 -I model/m3_checked.py`):
 
 | Run | Wall time | Largest process, resident memory |
 |---|---|---|
-| `scripts/test-all.sh --quick`, first run in a fresh clone; also compiles the SP1 SDK, twice | 135.51 s | 2.14 GB |
-| `scripts/test-all.sh --quick`, once built | 7.26 s | 0.77 GB |
-| `scripts/m2-exit-test.sh`, first run in a fresh clone; also compiles the SP1 SDK for `crates/sp1` | 316.27 s | 4.81 GB |
-| `scripts/test-all.sh`, once built; inside it the M0 exit test printed 38 s for itself, the M1 exit test 119 s and the M2 exit test 249 s | 412.44 s | 5.68 GB |
+| `scripts/test-all.sh --quick`, first run in a fresh clone; also compiles the SP1 SDK, twice | 146.52 s | 2.12 GB |
+| `scripts/test-all.sh --quick`, once built | 16.59 s | 0.89 GB |
+| `scripts/m3-exit-test.sh`, first run in a fresh clone; also compiles the SP1 SDK for `crates/sp1` | 113.58 s | 5.94 GB |
+| `scripts/test-all.sh`, once built; inside it the M0 exit test printed 36 s for itself, the M1 exit test 118 s, the M2 exit test 251 s and the M3 exit test 49 s | 470.40 s | 7.65 GB |
+| `scripts/m3-extra-runs.sh`, once built; its largest run is the request of 512 + 512 tokens in mode checked | 651 s | 8.44 GB, with a peak memory footprint of 11.93 GB |
 
-`--quick` skips the last three steps of the suite: the full-size M0 runs and the M1 and M2 exit tests.
+`--quick` skips the last four steps of the suite: the full-size M0 runs and the M1, M2 and M3 exit tests.
 The first runs had the crates and Python packages already downloaded. In the full run the largest
 process by resident memory is the M0 exit test's 100 MB hash-and-sum run, whose peak memory footprint,
-which also counts compressed pages, was 9,854,525,072 bytes in this recording; the guest run of the M2
-exit test stayed at 5.30 GB. A checkout that has run everything holds 1.4G of build output under
-`crates/sp1`, 188M under `crates/guest` and 1.4G under `spike/m0`, as `du` prints them (section 5 of that
-file). The run times of the suite as it was at milestones M0 and M1 are in their transcripts.
+which also counts compressed pages, was 8,372,411,040 bytes in this recording and 9,854,525,072 bytes in
+the recording of milestone M2. The guest runs of the M2 and M3 exit tests had peak memory footprints of
+4.85 GB and 5.70 GB here. These are single runs: the same guest run differed by several percent between
+recordings (5.30 GB and 5.12 GB for the M2 run at milestone M2). A checkout that has run the suite holds
+1.4G of build output under `crates/sp1`, 189M under `crates/guest`, 142M under `target` and 1.4G under
+`spike/m0`, as `du` prints them (section 5 of that file); `scripts/m3-extra-runs.sh` adds 1.1G of hints
+under `out/m3`. The run times of the suite as it was at milestones M0, M1 and M2 are in their
+transcripts. Since milestone M3 the M2 exit test runs the guest of M3 in mode plain, which takes
+24,116,716,849 cycles for its request where the guest of M2 took 24,147,804,228 (both measured).
 
 ## Reproduce the numbers
 

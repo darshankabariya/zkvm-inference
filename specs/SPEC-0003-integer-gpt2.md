@@ -4,7 +4,8 @@ Status: **Draft**, 21 Nov 2026. Not reviewed. It makes no security claim.
 
 This document defines one integer forward pass for models of GPT-2's architecture, precisely enough that
 independent implementations give the same integers. It is the "integer forward pass" that `SPEC-0001` refers
-to, and its section 7 lists the matrix products that `SPEC-0002` is meant to check. It was written in
+to, and its section 7 lists the matrix products that `SPEC-0002` checks (since milestone M3, in the
+guest's mode checked). It was written in
 milestone M1 of `plan/BUILD-PLAN.md`. What was measured with it is in `research/runs/M1-exit-test.md`.
 
 Sections 3 to 7 are the definition. Sections 8 to 12 explain and are not needed to implement it.
@@ -337,7 +338,8 @@ or the way the file is cut up for hashing; this section and those three places a
 
 The forward pass has seven kinds of matrix product, numbered as in section 4. Everything else, namely
 biases, requantisation, LayerNorm, the tables, clamps and the arg-max, is outside them. These are the
-values a prover would hand to the guest and the guest would check (`SPEC-0002`).
+values the host hands to the guest as hints and the guest checks in its mode checked (`SPEC-0002`; built
+at milestone M3, with no security claim).
 
 | # | Product, per position `t` | Results per position | Left operand and bound | Right operand and bound | Bound of every result |
 |---|---|---|---|---|---|

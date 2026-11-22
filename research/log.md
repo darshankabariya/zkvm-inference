@@ -876,6 +876,23 @@ elements.
 7. **Half of the attention weights of the full request are zero:** 38,404,921 of 75,571,200 (measured,
    native run). It does not matter to the check, which sums over all of them.
 
+### The test suite
+
+`scripts/test-all.sh` has twelve steps now. New in it: the check in Rust against the Python vectors and
+on the synthetic models, the same check a second time in Python, the host's witness and native check, the
+guest in mode checked with the hints it must refuse, a build of `crates/check` for the guest target, the
+scripts `m3_bounds.py`, `m3_checked.py` and `guest_loops.py`, and as step 12 the M3 exit test. Recorded in
+a second fresh clone (`research/runs/M3-exit-test.md`, section 5; measured, one run each): the quick
+tests take 146.52 s as the first run in a fresh clone, which compiles the SP1 SDK twice, and 16.59 s once
+built; the whole suite takes 470.40 s once built, of which the M0 exit test printed 36 s for itself, the
+M1 exit test 118 s, the M2 exit test 251 s and the M3 exit test 49 s. `--quick` skips the last four
+steps: the full-size M0 runs and the M1, M2 and M3 exit tests. `scripts/m3-extra-runs.sh`, the runs up
+to 512 + 512 tokens, is not part of the suite and took 651 s.
+
+One thing to know when reading older records: the M2 exit test now runs the guest of M3, whose mode plain
+takes 24,116,716,849 cycles for the request of 16 + 16 tokens where the guest of M2 took 24,147,804,228
+(both measured). A note at the end of the M2 transcript says so.
+
 ### What changed in the documents and scripts
 
 - `model/designs.py` no longer holds guesses for the cost of the check, of the hints and of the other
