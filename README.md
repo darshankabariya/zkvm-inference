@@ -131,13 +131,13 @@ rejected, nothing more.
 |---|---|---|
 | Does the request of M2 pass in mode checked? | Yes. On 16 + 16 tokens the guest takes 3,829,264 hinted results, checks them, and commits the SHA-256 of the logits that the native code and the plain guest give. On small synthetic models one wrong hinted value in any kind of product makes it stop | measured |
 | How many cycles for 16 + 16 tokens? | 3,260,186,740, and 4,557,022,592 PGU, against 24,147,804,228 cycles and 23,056,097,599 PGU in mode plain: 7.41 times fewer cycles, 5.06 times less gas | measured; ratios derived |
-| Does the full request run? | Yes: 512 + 512 tokens, 195,674,624 hinted values, 22,108,731,834 cycles and 31,330,818,140 PGU, in 219.3 s in the executor with a peak memory footprint of 12.18 GB. Design 1 projects to 8.60 x 10^11 cycles for it, 38.9 times more | measured; the comparison derived from a projection |
+| Does the full request run? | Yes: 512 + 512 tokens, 195,674,624 hinted values, 22,108,731,834 cycles and 31,330,818,140 PGU, in 222.6 s in the executor with a peak memory footprint of 11.98 GB. Design 1 projects to 8.60 x 10^11 cycles for it, 38.9 times more | measured; the comparison derived from a projection |
 | What does one multiply-accumulate of the check cost? | 19.02 cycles in the pass over a weight matrix, 18.02 in the per-token sums, 19.86 in the attention checks, each for an integer times the two field elements of a pair of challenges. The guess was 15 | derived from measured cycles and from counts that follow from the dimensions |
 | What do the values outside the products cost? | 19.08 cycles per nonlinear value on the full request, 19.52 on the short one. The guess was 5 to 40 | derived |
 | Where do the cycles of the full request go? | 38.08 % in everything that is not a product; 14.43 % in the per-token sums of the checks, 10.63 % in the pass over the weight matrices, 9.15 % and 7.82 % in the two attention checks; 12.06 % hashing the hints, 2.05 % hashing and loading the weights; 3.94 % in a digest of the logits that only the tests need | cycles measured with SP1's cycle tracker, shares derived |
 | What does binding weights and hints by SHA-256 cost? | 14.03 % of the cycles of the full request, and 36.87 % of its reported prover gas if the gas of SHA-256 is taken from the M0 run. How they are bound is not decided ([`plan/DECISIONS.md`](plan/DECISIONS.md), P-8) | cycles measured, share derived; the gas projected |
 | Was the estimate right? | For GPT-2 it was 1.28 x 10^10 to 2.60 x 10^10 cycles; the run without the test digest is 2.12 x 10^10. The stop rule of the build plan, 2.6 x 10^11, did not fire | estimate against measurement |
-| Do the figures come out the same in another checkout? | The cycles did from the start. The prover gas did not: SP1 counts rows that depend on the addresses of the code, and the guest held the path of its checkout, which moved the code. Built that way in two folders, the program reported 4,557,022,593 and 4,557,022,592 PGU for the request of 16 + 16 tokens. The build now writes fixed names in place of the paths; two clones in folders with paths of those two lengths load the same program and report the same gas. Another machine was not tried | measured (`research/runs/M3-exit-test.md`, sections 2, 5 and 8) |
+| Do the figures come out the same in another checkout? | The cycles did from the start. The prover gas did not: SP1 counts rows that depend on the addresses of the code, and the guest held the path of its checkout, which moved the code. Built that way in two folders, the program reported 4,557,022,593 and 4,557,022,592 PGU for the request of 16 + 16 tokens. The build now keeps the folder out of the program, out of its strings and out of the names of its symbols: three folders with paths of different lengths build one file and report the same gas. Another machine was not tried | measured (`research/runs/M3-exit-test.md`, sections 2, 5 and 8) |
 
 These are measurements of this project's guest program, not a benchmark of SP1. The like-with-like
 comparison of the two designs is on one program and one request: the guest of M3 in mode plain took
@@ -256,8 +256,8 @@ From a clean checkout, with the tools of "Set up" installed, the M3 exit test ne
 `scripts/install-protoc.sh` (unless `protoc` is on your `PATH`), `scripts/m1-setup.sh` and
 `scripts/m3-exit-test.sh`. The M2 exit test needs the same first two and `scripts/m2-exit-test.sh`.
 `scripts/m3-extra-runs.sh` makes the longer runs of milestone M3, up to the request of 512 + 512 tokens;
-it is not a test and takes about 11 minutes and 12 GB of memory (measured: 648 s, and a peak memory
-footprint of 12.18 GB for its largest run; `research/runs/M3-exit-test.md`, section 4).
+it is not a test and takes about 11 minutes and 12 GB of memory (measured: 653 s, and a peak memory
+footprint of 11.98 GB for its largest run; `research/runs/M3-exit-test.md`, section 4).
 
 `test-all.sh` runs the cost-model scripts, the kernel test in `model/kernels`, the field-arithmetic unit
 tests and the host-side checks of `spike/m0` (guest results against native values at small sizes); then the
@@ -284,7 +284,7 @@ derived from the run. The guest run is the slow part: 245.79 s in the recorded r
 footprint of 5.30 GB (measured, one run; `research/runs/M2-exit-test.md`, section 2). The M3 exit test
 runs the tests of the check natively and in the guest, makes the same request, writes its hints with the
 native witness, runs the check natively and then the guest in mode checked, compares what the guest
-commits with the native values, and prints the figures derived from the run. Its guest run took 37.70 s
+commits with the native values, and prints the figures derived from the run. Its guest run took 37.97 s
 in the recorded run, with a peak memory footprint of 5.69 GB (measured, one run;
 `research/runs/M3-exit-test.md`, section 2).
 
@@ -296,9 +296,9 @@ Measured on an Apple M4 Pro with 24 GB of memory, in fresh clones, one run each
 |---|---|---|
 | `scripts/test-all.sh --quick`, first run in a fresh clone; also compiles the SP1 SDK, twice | 158.87 s | 2.16 GB |
 | `scripts/test-all.sh --quick`, once built | 15.90 s | 0.87 GB |
-| `scripts/m3-exit-test.sh`, first run in a fresh clone; also compiles the SP1 SDK for `crates/sp1` | 113.79 s | 5.97 GB |
+| `scripts/m3-exit-test.sh`, first run in a fresh clone; also compiles the SP1 SDK for `crates/sp1` | 114.30 s | 5.98 GB |
 | `scripts/test-all.sh`, once built; inside it the M0 exit test printed 36 s for itself, the M1 exit test 118 s, the M2 exit test 251 s and the M3 exit test 49 s | 471.70 s | 7.68 GB |
-| `scripts/m3-extra-runs.sh`, once built; its largest run is the request of 512 + 512 tokens in mode checked | 648 s | 8.43 GB, with a peak memory footprint of 12.18 GB |
+| `scripts/m3-extra-runs.sh`, once built; its largest run is the request of 512 + 512 tokens in mode checked | 653 s | 8.43 GB, with a peak memory footprint of 11.98 GB |
 
 `--quick` skips the last four steps of the suite: the full-size M0 runs and the M1, M2 and M3 exit tests.
 The first runs had the crates and Python packages already downloaded. In the full run the largest
@@ -346,13 +346,12 @@ request.
 
 Cycle counts and prover gas are figures of one guest program, and the prover gas depends on the
 addresses its code lies at. Both scripts print a `PROGRAM` line (`crates/sp1/target/release/intgpt2-sp1
-program` prints it on its own): `loaded_sha256` is the SHA-256 of what SP1's executor loads from the
-guest that was built. If it is the one of the record, `10f6914c...fe1b` in full in
-`research/runs/M3-exit-test.md`, section 2, the checkout runs the recorded program. It was the same in
-the two clones of the record, which lie in folders with paths of different lengths, and so were the
-cycles and the gas (measured). `file_sha256`, the digest of the file, is not the same from folder to
-folder, and no other machine was tried (`crates/README.md`, "The guest program and the folder of the
-checkout").
+program` prints it on its own): the size and the SHA-256 of the file of the guest that was built. If
+the line is the one of the record, 204,360 bytes and `8b2b9942...bf06`, in full in
+`research/runs/M3-exit-test.md`, section 2, the checkout runs the recorded program. The line was the
+same in the three folders of the record, whose paths have different lengths, and so were the cycles
+and the gas (measured). No other machine was tried (`crates/README.md`, "The guest program and the
+folder of the checkout").
 
 `m0_sp1.py` takes its measured inputs from the recorded run, `research/runs/M0-exit-test.md`. To derive the
 same figures from a run of your own: `scripts/m0-exit-test.sh > my-run.txt`, then

@@ -974,9 +974,9 @@ does or says now.
   file holds; `python3 -I model/m2_guest.py` reads this file and prints the figures of the guest of M2.
 - **The guest no longer holds the path of its checkout.** The guest of this file did (section 5), and
   so did the guest of M3 at first. The prover gas turned out to depend on it: the same request reported
-  a figure one unit apart in two checkouts. Since the correction of milestone M3, `crates/sp1/build.rs`
-  has the compiler write fixed names instead (`crates/README.md`, "The guest program and the folder of
-  the checkout"; `research/runs/M3-exit-test.md`, section 8). The figures of this file are those of
+  a figure one unit apart in two checkouts. Since the correction of milestone M3 the guest is built
+  to be the same file in every folder (`crates/README.md`, "The guest program and the folder of the
+  checkout"; `research/runs/M3-exit-test.md`, section 8). The figures of this file are those of
   the guest of M2 as it was built in the clones of this file; whether its gas would have come out one
   unit apart in another folder was not tried.
 

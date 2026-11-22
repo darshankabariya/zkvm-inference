@@ -477,13 +477,13 @@ predicts GPU time on this workload.
 
 | Request, mode checked | Cycles | Hints | Wall time of the execute call | Peak memory footprint |
 |---|---|---|---|---|
-| 16 + 16 | 3,260,186,740 | 15,317,056 bytes | 36.8 s | 5.69 GB |
-| 64 + 64 | 4,536,845,609 | 64,807,168 bytes | 48.1 s | 6.10 GB |
-| 256 + 256 | 10,819,522,496 | 315,851,776 bytes | 108.5 s | 11.23 GB |
-| 512 + 512 | 22,108,731,834 | 782,698,496 bytes | 219.3 s | 12.18 GB |
+| 16 + 16 | 3,260,186,740 | 15,317,056 bytes | 37.1 s | 5.69 GB |
+| 64 + 64 | 4,536,845,609 | 64,807,168 bytes | 48.2 s | 6.10 GB |
+| 256 + 256 | 10,819,522,496 | 315,851,776 bytes | 108.7 s | 11.21 GB |
+| 512 + 512 | 22,108,731,834 | 782,698,496 bytes | 222.6 s | 11.98 GB |
 
 Measured, one run each, with gas estimation on; the times in seconds and the GB as
-`python3 -I model/m3_checked.py` prints them. The executor ran at 8.86 x 10^7 to 1.01 x 10^8 cycles per
+`python3 -I model/m3_checked.py` prints them. The executor ran at 8.80 x 10^7 to 9.96 x 10^7 cycles per
 second (derived). The memory grew with the request, on a machine with 24 GB. The input of the full request, weights and hints, is 0.91 GB, 5.3 % of
 the 2^34 bytes a guest of SP1 6.10.0 has for its input by default (derived; the limit as read in the
 source, `../research/evidence/sp1-findings.md`, section H9).

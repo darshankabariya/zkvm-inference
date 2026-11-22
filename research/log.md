@@ -853,8 +853,8 @@ elements.
 | per other value | 19.52 | 19.08 | derived |
 | hashing hints and weights, share of cycles | 14.98 % | 14.03 % | cycles measured, share derived |
 | the same, share of the reported gas | 39.91 % | 36.87 % | projected from the M0 gas rate |
-| wall time of the execute call | 36.8 s | 219.3 s | measured, one run |
-| peak memory footprint | 5.69 GB | 12.18 GB | measured, one run; GB derived |
+| wall time of the execute call | 37.1 s | 222.6 s | measured, one run |
+| peak memory footprint | 5.69 GB | 11.98 GB | measured, one run; GB derived |
 
 1. **Design 2 works as designed on this model.** With every product hinted and checked the guest gives
    the logits of the plain guest and of the native code, bit for bit, on both requests.
@@ -871,7 +871,7 @@ elements.
    7.82 %, hashing the hints 12.06 %.
 5. **In prover gas, binding by SHA-256 is over a third of the run** (projected), against a seventh in
    cycles. P-8 is not decided; the figures are beside it in `plan/DECISIONS.md`.
-6. **The executor's memory grows with the hints:** 5.69, 6.10, 11.23 and 12.18 GB of peak memory
+6. **The executor's memory grows with the hints:** 5.69, 6.10, 11.21 and 11.98 GB of peak memory
    footprint for 15, 65, 316 and 783 MB of hints (measured, one run each), on a machine with 24 GB.
 7. **Half of the attention weights of the full request are zero:** 38,404,921 of 75,571,200 (measured,
    native run). It does not matter to the check, which sums over all of them.
@@ -887,8 +887,8 @@ tests take 158.87 s as the first run in a fresh clone, which compiles the SP1 SD
 built; the whole suite takes 471.70 s once built, of which the M0 exit test printed 36 s for itself, the
 M1 exit test 118 s, the M2 exit test 251 s and the M3 exit test 49 s. `--quick` skips the last four
 steps: the full-size M0 runs and the M1, M2 and M3 exit tests. `scripts/m3-extra-runs.sh`, the runs up
-to 512 + 512 tokens, is not part of the suite and took 648 s. (These are the times of the second
-recording; the entry below says why there is one.)
+to 512 + 512 tokens, is not part of the suite and took 653 s. (These are the times of the third
+recording; the entry below says why there is more than one.)
 
 One thing to know when reading older records: the M2 exit test now runs the guest of M3, whose mode plain
 takes 24,116,716,849 cycles for the request of 16 + 16 tokens where the guest of M2 took 24,147,804,228
@@ -978,78 +978,95 @@ commands.
 **The cause.** Read at SP1 6.10.0 (`d83ed91`; `research/evidence/sp1-findings.md`, section H10): besides
 the row of its opcode, an instruction costs a row of SP1's table `StateBump` when it is not a branch or
 a jump and execution runs on from it into the next 2^16 bytes of code. So the reported gas depends on
-which instruction lies at the end of such a block, and on how often it runs. In the guest the read-only
-data lies in front of the code, and the compiler had written the absolute paths of the checkout and of
-cargo's home into it, for the messages of panics. A checkout in a folder with a longer path had longer
-strings, its code a little further on, and another instruction at that place.
+which instruction lies at the end of such a block, and on how often it runs: the gas is a figure of one
+program at its addresses, and the guest was not one program. It depended on the folder it was built in.
+
+**Corrected in two steps**, because the first was not enough. The transcript was recorded again after
+each.
+
+1. *The paths in the program* (commit `bbdcc00`). In the guest the read-only data lies in front of the
+   code, and the compiler had written the absolute paths of the checkout and of cargo's home into it,
+   for the messages of panics. A checkout in a folder with a longer path had longer strings, its code a
+   little further on, and another instruction at the end of the block. `crates/sp1/build.rs` now passes
+   two `--remap-path-prefix` flags to the compiler of the guest, through the field `rustflags` of
+   `sp1-build`'s `BuildArgs`, so that it writes fixed names instead.
+2. *The hashes in the names of the symbols* (commit `5a35ee1`). The second recording had two clones
+   with two different files of the guest, and when its commands were followed in a third folder the
+   program there differed from the recorded one in a byte that SP1 loads as well
+   (`research/runs/M3-exit-test.md`, section 8, builds that program in that folder again). The names of
+   the symbols hold a hash that cargo hands the compiler for each crate, and for the three crates that
+   lay outside the guest's workspace, `model`, `claim` and `check`, and for the guest, the hash differed
+   from folder to folder. `crates/guest` now reaches the three through symbolic links inside its own
+   folder, which puts them inside its workspace; its `Cargo.toml` repeats the `[workspace.package]`
+   keys of the top-level workspace, of which the three are still members by their real paths. Built
+   that way the program is the same file, byte for byte, in every folder that was tried.
 
 **Tested, not only read** (`research/runs/M3-exit-test.md`, section 8). The program as it was built
 before the correction, built in two folders whose paths have 127 and 135 characters, reports
 4,557,022,593 and 4,557,022,592 PGU for the request of 16 + 16 tokens, with the same 3,260,186,740 cycles
-(measured). The corrected program, built in two folders of those same lengths, which are the two clones
-of the transcript, reports 4,557,022,592 PGU in both (measured; sections 2 and 5), and what SP1's
-executor loads from it has the same SHA-256 in both.
+(measured). The corrected program, built in three folders, two of those lengths and one with a path of
+152 characters, is one file of 204,360 bytes with one SHA-256, and reports 4,557,022,592 PGU in all
+three (measured; sections 2, 5 and 8).
 
-**The correction.**
+**What was built for it.**
 
-- `crates/sp1/build.rs` passes two `--remap-path-prefix` flags to the compiler of the guest, through the
-  field `rustflags` of `sp1-build`'s `BuildArgs`: the repository root is written as `zkvm-inference`,
-  cargo's home as `cargo-home`. The program then holds no path of the machine it was built on.
-- Tests first: `crates/sp1/tests/program.rs` was written before the change and failed on the program as
-  it was. It requires that the program holds neither the repository root nor the home directory, cargo's
-  home or rustup's home, and that it names its sources by the two fixed names.
-- `intgpt2-sp1 program` prints the size and SHA-256 of the guest's file and the SHA-256 of what the
-  executor loads from it, the entry point and the load segments (`loaded_digest` in
-  `crates/sp1/src/lib.rs`, with two tests). `scripts/m3-exit-test.sh` and `scripts/m3-extra-runs.sh`
-  print that line, so every record names the program its figures belong to.
-- The file still differs from folder to folder, in the names of its symbol table, which the executor
-  does not load and `model/guest_loops.py` needs: they hold a hash per crate that differs between
-  folders for the crates of this repository (seen with `llvm-nm`; transcript, section 8). That is why
-  the digest to compare is the one of what is loaded, not the one of the file.
+- Tests first: `crates/sp1/tests/program.rs`. Before the first step, a test that the program holds
+  neither the repository root nor the home directory, cargo's home or rustup's home; it failed on the
+  program as it was. Before the second step, tests that the program names the sources of the three
+  crates by their place in the guest's workspace, that the three links are there, and that the package
+  keys of the two workspaces are equal; they failed on the program of the first step.
+- `intgpt2-sp1 program` prints the size and the SHA-256 of the guest's file. `scripts/m3-exit-test.sh`
+  and `scripts/m3-extra-runs.sh` print that line, so a record names the program its figures belong to.
+  After the first step the command also printed a digest of what the executor loads from the file,
+  because the files still differed; the second step made that unnecessary and it was taken out.
 
-**The record.** `research/runs/M3-exit-test.md` was recorded again in full: sections 1 to 4 in a fresh
-clone of commit `bbdcc00`, which holds the correction, the rest in a second fresh clone in a folder with a
-longer path. Its head lists what differs from the first recording, which stays in the history
-(`git show f545b4f:research/runs/M3-exit-test.md`):
+**The record.** `research/runs/M3-exit-test.md` is now its third recording: sections 1 to 4 in a fresh
+clone of commit `5a35ee1`, the rest in a second fresh clone in a folder with a longer path. Its head
+lists what differs between the three recordings; the first two stay in the history
+(`git show f545b4f:research/runs/M3-exit-test.md` and `git show 12d8518:research/runs/M3-exit-test.md`):
 
-| | First recording | Second recording | Grade |
-|---|---|---|---|
-| prover gas, 16 + 16 tokens, mode checked | 4,557,022,593 PGU | 4,557,022,592 PGU | measured |
-| prover gas, 64 + 64 tokens, mode checked | 6,345,161,781 PGU | 6,345,161,780 PGU | measured |
-| prover gas, 256 + 256 tokens, mode checked | 15,235,398,410 PGU | 15,235,398,410 PGU | measured |
-| prover gas, 512 + 512 tokens, mode checked | 31,330,818,141 PGU | 31,330,818,140 PGU | measured |
-| prover gas, 16 + 16 tokens, mode plain, guest of M3 | 23,026,208,459 PGU | 23,026,208,459 PGU | measured |
-| guest program | 205,496 bytes | 204,536 bytes | measured |
+| | First recording | Second recording | Third recording | Grade |
+|---|---|---|---|---|
+| prover gas, 16 + 16 tokens, mode checked | 4,557,022,593 PGU | 4,557,022,592 PGU | 4,557,022,592 PGU | measured |
+| prover gas, 64 + 64 tokens, mode checked | 6,345,161,781 PGU | 6,345,161,780 PGU | 6,345,161,780 PGU | measured |
+| prover gas, 256 + 256 tokens, mode checked | 15,235,398,410 PGU | 15,235,398,410 PGU | 15,235,398,410 PGU | measured |
+| prover gas, 512 + 512 tokens, mode checked | 31,330,818,141 PGU | 31,330,818,140 PGU | 31,330,818,140 PGU | measured |
+| prover gas, 16 + 16 tokens, mode plain, guest of M3 | 23,026,208,459 PGU | 23,026,208,459 PGU | 23,026,208,459 PGU | measured |
+| guest program | 205,496 bytes | 204,536 bytes | 204,360 bytes | measured |
 
-Every cycle count, region, opcode count, syscall count and digest is the same in the two recordings.
-Wall times and memory are new single runs: for the full request 219.3 s and a peak memory footprint of
-12.18 GB, where the first recording had 221.0 s and 11.93 GB (measured, one run each; the GB derived).
-The derived figures that take the prover gas print the same digits as before: the ratios of mode plain
-to mode checked, the PGU per cycle, and the shares of the gas that the hashes are projected to take
-(`python3 -I model/m3_checked.py`). The table of the entry above and its run times of the test suite were brought up to the second
-recording. The suite now also runs the four tests of `crates/sp1/tests/program.rs`, in step 8 and in
-the M2 and M3 exit tests.
+Every cycle count, region, opcode count, syscall count and digest is the same in the three recordings.
+Wall times and memory are new single runs each time: for the full request 222.6 s and a peak memory
+footprint of 11.98 GB now, where the first recording had 221.0 s and 11.93 GB (measured, one run each;
+the GB derived). The derived figures that take the prover gas print the same digits as before: the
+ratios of mode plain to mode checked, the PGU per cycle, and the shares of the gas that the hashes are
+projected to take (`python3 -I model/m3_checked.py`). The table of the entry above and its run times of
+the test suite were brought up to the third recording. The suite now also runs the five tests of
+`crates/sp1/tests/program.rs`, in step 8 and in the M2 and M3 exit tests.
 
 **What changed in the documents.** The two gas figures and the wall times and memory of the runs,
 wherever they were quoted: `README.md`, `docs/02-designs.md`, `docs/04-zkvm-choice.md`,
 `docs/05-open-questions.md`, `plan/ARCHITECTURE.md`, `specs/SPEC-0002-checked-matmul.md` (one row of its
 table of measurements; still Draft, nothing else in it changed) and this log; the run times of the suite
-in `README.md`; the status of M3 in `plan/BUILD-PLAN.md`. `docs/05-open-questions.md`
-no longer says that the executor's memory stayed under half of the machine's: the full request now
-peaked at 12.18 GB. New text: `crates/README.md` ("The guest program and the folder of the checkout"),
+in `README.md`; the status of M3 in `plan/BUILD-PLAN.md`. `docs/05-open-questions.md` no longer says that
+the executor's memory stayed under half of the machine's. New text: `crates/README.md` ("The guest
+program and the folder of the checkout", and the guest's workspace in the table above it),
 `research/evidence/sp1-findings.md` (section H10), a row in `docs/04-zkvm-choice.md` ("Seen at milestone
-M3"), risk 4 of `plan/ARCHITECTURE.md`, a section for milestone M3 in `docs/06-sources.md`, and a note at
-the end of `research/runs/M2-exit-test.md`.
+M3"), a row and a paragraph in `README.md`, risk 4 of `plan/ARCHITECTURE.md`, a section for milestone M3
+in `docs/06-sources.md`, and a note at the end of `research/runs/M2-exit-test.md`.
 
 **Not done, and limits.**
 
 - Not SP1's reproducible build, which compiles in Docker. Nothing was tried on another machine, another
   operating system or another build of the toolchain, and no verification key was computed: whether the
   program has one identity everywhere is still open (`plan/ARCHITECTURE.md`, risk 4).
-- The file of the guest is not the same from folder to folder, only what is loaded from it. Why cargo
-  gives the crates of this repository a hash that depends on the folder was not looked into.
+- Why cargo's hash for a package outside the workspace depends on the folder was not read in cargo's
+  source. That it did, and that it does not for the packages now inside, is what the builds show.
+- The links are symbolic links in the repository. A checkout on a system that does not make them, as
+  git on Windows may not, does not build the guest. Not tried.
 - How many `StateBump` rows a run has is not in SP1's report, so the cause is what the source says and
-  what the two tests agree with, not a count of rows.
+  what the tests agree with, not a count of rows.
 - The guests of `spike/m0` are built as before, and so was the guest of M2 in its record. Whether their
   gas figures depend on the folder in the last digit was not tried.
+- `CLAUDE.md` was not changed. Its lines on the three workspaces still hold; they do not mention the
+  links of `crates/guest`.
 - Nothing was installed for this correction, and nothing cost money.
