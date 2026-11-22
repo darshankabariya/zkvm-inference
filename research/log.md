@@ -1443,10 +1443,12 @@ about GPT-2 and does not predict a GPU. No security claim is made.**
    core proof; a mock; a caller who contradicts the request), and as tests with sweeps over the honest
    proof: 16 changed claims, 129 changed public values, 440 places with one bit changed, 27 truncated or
    extended files, the 187 values of the statement inside the proof, and 100 other encodings, of which those
-   that read as the same proof are refused for their encoding (measured). [Corrected on 23 Nov 2026, last
-   entry: 179 of the 187 were changed and refused, 8 places change nothing; and the 440 one-bit changes were
-   required to be refused, not to be refused for an expected reason.] Forged files that need no prover
-   are refused too. These are statements about what was tried.
+   that read as the same proof are refused for their encoding (measured). [Corrected on 23 Nov 2026, the two
+   entries of that day. "Each for the expected reason" holds for the 14 cases, the 16 claims, the 129 public
+   values and the 27 files. 8 of the 187 places are a digest that is made again: nothing changes there, and
+   at every other place the changed file was refused. Of the 440 one-bit changes, of 138 of the 187 places
+   and of the encodings that do not read as the same proof, the tests require a refusal and not a reason.]
+   Forged files that need no prover are refused too. These are statements about what was tried.
 4. **A run that stopped can be proved**, which M4 could only read: with one changed hint, 127,449 cycles and
    exit code 1. SP1's client refuses the proof, SP1's verifier crate refuses it because the feature
    `experimental` is off, and `intgpt2-verify` refuses it with the reason `exit-code` (measured).
@@ -1585,9 +1587,58 @@ test, figure or recorded block was changed.
    session that directs the build made this change, not the agent that declined to. **It is for the owner's
    review**, with the rest of the section this branch adds.
 2. **The entry of 22 Nov 2026 on part A, item 3**, counted all 187 values of the statement inside the proof as
-   changed and refused. 8 of those places are the digest itself and change nothing, so 179 were changed and
-   refused, as `docs/05-open-questions.md` says. The same sentence put the 440 places with one bit changed under
-   "for the expected reason"; that test requires a refusal and names no expected reason (measured, as recorded;
-   the line `REFUSALS changed proof: one bit` of the transcript). A correction stands in the entry.
+   changed and refused. 8 of those places are the digest itself and change nothing, as
+   `docs/05-open-questions.md` says; at every other place the changed file was refused. The same sentence put
+   the 440 places with one bit changed under "for the expected reason"; that test requires a refusal and names
+   no expected reason (measured, as recorded; the line `REFUSALS changed proof: one bit` of the transcript). A
+   correction stands in the entry. (The first version of this item, and of the correction, gave the number of
+   places changed and refused, a difference that no script prints; it is taken out. Next entry.)
 
 Items 2 and 3 of "Left for the owner" are open.
+
+## 23 Nov 2026: milestone M5, part A, what the sweeps of the verifier's tests require
+
+Fix round 2, after the second verification. Documents only: no program, script, test or recorded block was
+changed and nothing was recorded again. `python3 -I model/m5_proof.py` prints the same before and after.
+
+**1. The correction in the entry above, item 2, was not complete.** It gave a number no script prints, the
+places of the statement that were changed and refused; what the record has stands instead, 187 places of which 8
+change nothing (measured). And it named only the one-bit changes as refused without an expected reason. The same
+is true of the places of the statement whose reason the test does not require, 138 in the record, all found with
+the reason `proof` (measured), and of the encodings that do not read as the same proof. What each test requires
+is now in "How to read it" of the transcript, as `crates/verifier/tests/real.rs` has it. The correction in the
+entry of 22 Nov 2026 follows.
+
+**2. Three more documents had the fault in a short form.** `plan/BUILD-PLAN.md` (status of M5),
+`plan/ARCHITECTURE.md` and `docs/FAQ.md` said "each for the expected reason" of the changed proofs that were
+tried, without saying which. They now say it of the cases at the command line, for which the exit test requires
+the reason. `docs/05-open-questions.md` and the table of the transcript point to "How to read it". `README.md`
+had it right: the cases for the expected reason, the sweeps "all refused".
+
+**3. `CLAUDE.md` was not touched in this round.** It is the owner's to change, and no word of the owner on it is
+in this repository. What the sentence that replaced the false one says was checked. The first command takes the
+provider's name from section H13, so that this entry does not write it; the second prints how many lines of each
+tracked file have it, the third how many lines that M5 adds have it, the fourth how many lines of the scripts for
+the GPU machine have it:
+
+```
+$ name="$(sed -n 's/^\*\*The rental provider: \([^,]*\),.*/\1/p' research/evidence/sp1-findings.md)"
+$ git grep -ciF "$name"
+research/evidence/crosscut-findings.md:2
+research/evidence/sp1-findings.md:1
+$ git diff 354f6fa..HEAD -U0 | grep '^+' | grep -ciF "$name"
+1
+$ cat scripts/m5-bundle.sh scripts/m5-gpu-setup.sh scripts/m5-gpu-run.sh | grep -ciF "$name"
+0
+```
+
+`354f6fa` is the last commit before M5. The two lines of `crosscut-findings.md` are in its section 1.0. The lines
+that M5 adds to documents were also searched in this session, with patterns for amounts of money, addresses, keys,
+accounts and offers, and every line found was read: each speaks of a price, an offer or an account, and none gives
+one. That search is not a script of the repository. So the sentence holds as far as it was looked at. Two things
+for the owner's review of it:
+
+- The old sentence, read as a rule, held for every document and every milestone. The new one says of documents
+  only what milestone M5 adds. Whether later milestones need the rule is the owner's decision.
+- It was replaced by a session without the owner's word being recorded. `plan/PUBLIC-RELEASE-CHECKLIST.md` has
+  a line for the approval.

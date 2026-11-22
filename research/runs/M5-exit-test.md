@@ -32,7 +32,7 @@ What part A asks for, and where it is shown:
 |---|---|
 | (1) The commands that make a proof and verify it exist, and the tests of the repository pass with them | `intgpt2-sp1 prove` and `intgpt2-verify`: section 2. `scripts/test-all.sh`: section 4 |
 | (2) A real proof, not a mock, of the checked guest on a synthetic model, made with SP1's CPU prover on this machine, is accepted by the command of `crates/verifier`, with time, peak memory and proof size recorded | section 2, "The real proof" and "It is accepted by the verifier": a compressed proof of 1,272,695 bytes, made in 37.281 s of proving and 46.84 s of wall time for the command, with 7,354,384,384 bytes of peak resident memory and a peak memory footprint of 13,704,362,192 bytes; verified in 0.03 s. The first settings that were tried were enough, so no smaller ones were needed; they are one SP1 worker of each kind, and the proof ran under `scripts/m5-guard.sh` |
-| (3) The verifier refuses, each for the expected reason, a changed claim (mode, model commitment, semantics id, prompt token, reply token), changed public values, a changed and a truncated proof, a proof of another program, and a run that did not exit with code 0 | section 2, "The verifier on changed claims ...": cases 2 to 6 (claim), 7 (public values), 8 (changed proof), 9 and 10 (truncated), 11 (another program), 12 (exit code 1). All are real proofs. Cases 13 to 15 are beyond the list: a core proof, a mock, and a caller who contradicts the request. `VERIFIER cases=15 faults=0`. Then the same as tests, with sweeps (the `REFUSALS` lines), and the forged files of `crates/verifier/tests/forged.rs`, which need no prover |
+| (3) The verifier refuses, each for the expected reason, a changed claim (mode, model commitment, semantics id, prompt token, reply token), changed public values, a changed and a truncated proof, a proof of another program, and a run that did not exit with code 0 | section 2, "The verifier on changed claims ...": cases 2 to 6 (claim), 7 (public values), 8 (changed proof), 9 and 10 (truncated), 11 (another program), 12 (exit code 1). All are real proofs. Cases 13 to 15 are beyond the list: a core proof, a mock, and a caller who contradicts the request. `VERIFIER cases=15 faults=0`. Then the same as tests, with sweeps (the `REFUSALS` lines; "How to read it" below says of which sweeps the tests also require the reason), and the forged files of `crates/verifier/tests/forged.rs`, which need no prover |
 | (4) The scripts that will run on the rented Linux GPU machine exist, are documented, and everything in them that can be tried on this machine was tried | section 2, the headings from "The scripts for the GPU machine" to the end. Documented in `README.md`, "Set up, M5", and `crates/README.md`, which say what was not tried |
 | (5) The check of the card against section 2.8 of NVIDIA's driver licence and the reading of the rental provider's terms are recorded | `research/evidence/sp1-findings.md`, section H13; the commands behind it are in section 5 here |
 
@@ -94,7 +94,20 @@ How to read it:
   printed, shown above it, begins with the expected word, and the exit code is 0 for `VERIFIED` and 1 for
   `REFUSED`.
 - **`REFUSALS` lines** are printed by `crates/verifier/tests/real.rs`: how many changed inputs of a kind
-  were tried and how many were refused, with the reasons counted. The seed of a sample is in the line.
+  were tried and how many were refused, with the reasons counted. The seed of a sample is in the line. The
+  reasons in a line are what that run found. What the test requires is less for three of the six kinds, so a
+  count of refusals is not everywhere a count of refusals for an expected reason. (This account was added on
+  23 Nov 2026, after a second verification, from `crates/verifier/tests/real.rs`; no recorded block was
+  changed.)
+
+  | Line | What the test requires |
+  |---|---|
+  | changed claims | each is refused, and the reason is the field that was changed, for a token with its position |
+  | changed public values | each is refused with `public-values` |
+  | truncated or extended proof | each is refused with `file` |
+  | changed proof: one bit | each is refused. No reason is required of any one of them, only that more than half as many as the places of the seeded sample are refused with `proof` |
+  | changed statement | `tried` counts the places, 187. 8 of them are the digest that binds the others: it is made again after every change, so there the file comes out as it was and nothing is refused, and the line counts these 8 under `file`. At every other place the changed file is refused. Required are 8 refusals with `program`, 1 with `exit-code` and 32 with `public-values`; of the rest, the 138 with `proof`, no reason is required |
+  | another encoding | each is refused, and those that read as the same proof with `file`. No reason is required of the rest |
 - **Proofs differ from run to run.** The same command on the same inputs writes another proof file each
   time; its size and its public values were the same in every run of this file, its bytes were not.
 - **The SHA-256 of the M0 guest's file depends on the folder of the checkout.** It stands in one line, the

@@ -51,6 +51,9 @@ Tick every box in one pull request. The switch from private to public is the own
 - [ ] Licence chosen and added (decision P-2).
 - [ ] Repository name final (decision P-1); description and topics set.
 - [ ] `CLAUDE.md` contains nothing the owner would not want public.
+- [ ] The owner has approved the section of `CLAUDE.md` on milestone M5. A session replaced a false sentence in
+      it, in the bullet on the scripts for the GPU machine, on 23 Nov 2026; no approval of that is recorded
+      (`research/log.md`, the entries of that day).
 - [ ] A short note on how to report an error in the numbers (issues enabled, or a contact line).
 - [ ] Model licences checked for anything redistributed. Nothing is redistributed today: no weights and no
       vocabulary files of GPT-2 are tracked, and `git ls-files` shows no file under `out/` or

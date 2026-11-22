@@ -86,9 +86,10 @@ What part A of milestone M5 added: the commands `prove`, `prove-elf` and `vkey` 
 the scripts for the rented GPU machine. With them the second half of the goal above was tried, on a real
 proof of a synthetic model: the verifier accepted it for its claim, and refused it for a changed mode,
 model commitment, semantics identifier, prompt token and reply token; and it refused changed public
-values, changed and truncated proofs, a proof of another program and a proof of a run that ended with
-exit code 1, each for the reason expected (measured, `research/runs/M5-exit-test.md`). That is a statement
-about the cases that were tried. Not yet: a proof of GPT-2 124M, and anything on a GPU.
+values, a changed proof and two truncated ones, a proof of another program and a proof of a run that ended
+with exit code 1, each for the reason expected (measured, the cases of section 2 of
+`research/runs/M5-exit-test.md`). That is a statement about the cases that were tried. Not yet: a proof of
+GPT-2 124M, and anything on a GPU.
 
 Two things differ from the list as first planned. The encoding of the public inputs got a crate of its
 own, `crates/claim`, because the guest, the host and later the verifier must agree on it. And the commands

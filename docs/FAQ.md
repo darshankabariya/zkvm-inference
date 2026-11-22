@@ -135,12 +135,12 @@ comes with no security claim: its argument is a sketch.
 One small thing, on 22 Nov 2026 (part A of milestone M5): a run of the checked guest on a synthetic model
 with random weights, 4 prompt and 5 reply tokens, 597,503 cycles, with SP1's CPU prover on a laptop. The
 proof has 1,272,695 bytes, took 37.281 s to make, and a verifier that has no weights, no hints and no
-prover accepted it in 0.03 s (measured). The verifier refused what was changed, each for the reason
-expected: a claim with another mode, model commitment, semantics identifier, prompt token or reply token,
-changed public values, a changed and a truncated proof, a proof of another program, and a proof of a run
-that stopped (measured). That says nothing about GPT-2, does not predict a GPU, and is no security claim:
-a proof that was refused shows that this change was refused. A proof of GPT-2 124M is part B, on a rented
-GPU, and not started. → `05-open-questions.md`, "What part A of milestone M5 showed".
+prover accepted it in 0.03 s (measured). The verifier refused each of 14 changed cases for the reason
+expected, among them a claim with another mode, model commitment, semantics identifier, prompt token or
+reply token, changed public values, a changed and a truncated proof, a proof of another program, and a
+proof of a run that stopped (measured). That says nothing about GPT-2, does not predict a GPU, and is no
+security claim: a proof that was refused shows that this change was refused. A proof of GPT-2 124M is part
+B, on a rented GPU, and not started. → `05-open-questions.md`, "What part A of milestone M5 showed".
 
 **What happens when the guest is given something false?**
 In each of the 27 cases that were tried, it stopped and said why. That is a statement about those cases,
