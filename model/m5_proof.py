@@ -192,6 +192,10 @@ def print_samples(samples):
     print("== the largest samples while a proof was made (measured every few seconds; a peak between two samples is "
           "not seen; GB derived)")
     for s in samples:
+        if s["prover"] != "cuda":
+            print(f"  {s['proof']}, prover {s['prover']}: no GPU took part, so the GPU columns of its samples are left out; "
+                  f"the proving process {int(s['prove_rss_kib']):,d} KiB; {s['samples']} samples")
+            continue
         kib = int(s["gpu_server_rss_kib"])
         print(f"  {s['proof']}: GPU memory in use {int(s['gpu_mem_mib']):,d} MiB; GPU server {kib:,d} KiB = "
               f"{kib * 1024 / GB:.2f} GB of resident memory; {s['samples']} samples")

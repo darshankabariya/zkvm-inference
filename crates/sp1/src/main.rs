@@ -97,7 +97,7 @@ fn start_log() {
 fn finish(proved: &Proved, backend: Backend, proof_path: &str) -> Result<String, String> {
     match (&proved.verdict, backend) {
         (_, Backend::Mock) => println!(
-            "SP1's client: not asked for anything. A mock proof is no proof: SP1's mock client accepts every one"
+            "SP1's mock client accepts it, which says nothing: it accepts every mock. A mock proof is no proof"
         ),
         (Ok(()), _) => println!("SP1's client: the proof verifies, with exit code 0"),
         (Err(e), _) => println!("SP1's client: REFUSED: {e}"),

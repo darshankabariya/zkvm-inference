@@ -7,5 +7,5 @@ RESULT prove prover=cuda kind=compressed mode=checked prompt=16 reply=16 weights
 RESULT prove prover=cuda kind=compressed mode=checked prompt=512 reply=512 weights_bytes=128057104 hints_bytes=782698496 cycles=not-counted gas=not-counted client_s=1.000 setup_s=1.000 prove_s=5000.000 sp1_verify_s=1.000 peak_rss_bytes=1000000000 gpu_server_peak_rss_bytes=none proof_bytes=1000000 public_values_bytes=4186 vkey=0xmade-up
 RESULT prove prover=mock kind=compressed mode=checked prompt=16 reply=16 weights_bytes=128057104 hints_bytes=15317056 cycles=not-counted gas=not-counted client_s=0.100 setup_s=0.100 prove_s=0.100 sp1_verify_s=0.000 peak_rss_bytes=1000000000 gpu_server_peak_rss_bytes=none proof_bytes=700 public_values_bytes=218 vkey=0xmade-up
 
-SAMPLES proof=16x16 samples=200 gpu_mem_mib=30000 gpu_util_percent=99 gpu_server_rss_kib=20000000 prove_rss_kib=1000000
+SAMPLES proof=16x16 prover=cuda samples=200 gpu_mem_mib=30000 gpu_util_percent=99 gpu_server_rss_kib=20000000 prove_rss_kib=1000000
 RESULT prove prover=cuda kind=compressed mode=checked prompt=16 reply=16 weights_bytes=128057104 hints_bytes=15317056 cycles=not-counted gas=not-counted client_s=1.000 setup_s=1.000 prove_s=1000.000 sp1_verify_s=1.000 peak_rss_bytes=1000000000 gpu_server_peak_rss_bytes=20000000000 proof_bytes=1000000 public_values_bytes=218 vkey=0xmade-up

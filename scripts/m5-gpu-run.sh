@@ -137,9 +137,10 @@ verify() {  # name, request
 
 # The largest value of each column of a file of samples.
 samples_line() {  # name
-  awk -F, -v name="$1" 'NR > 1 { for (i = 2; i <= 5; i++) if ($i + 0 > max[i]) max[i] = $i + 0; n++ }
-    END { printf "SAMPLES proof=%s samples=%d gpu_mem_mib=%d gpu_util_percent=%d gpu_server_rss_kib=%d prove_rss_kib=%d\n",
-          name, n, max[2], max[3], max[4], max[5] }' "$OUT/gpu-$1.samples.csv"
+  awk -F, -v name="$1" -v prover="$PROVER" '
+    NR > 1 { for (i = 2; i <= 5; i++) if ($i + 0 > max[i]) max[i] = $i + 0; n++ }
+    END { printf "SAMPLES proof=%s prover=%s samples=%d gpu_mem_mib=%d gpu_util_percent=%d gpu_server_rss_kib=%d prove_rss_kib=%d\n",
+          name, prover, n, max[2], max[3], max[4], max[5] }' "$OUT/gpu-$1.samples.csv"
 }
 
 echo "request $REQUEST, prover $PROVER, time cap $CAP_HOURS hours, a sample every $EVERY s"

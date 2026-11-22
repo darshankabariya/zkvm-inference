@@ -7,7 +7,8 @@
 #
 # Prerequisites: README.md, "Set up", and scripts/m1-setup.sh (the integer weights file). Nothing may
 # be uncommitted: the code in the bundle is what `git archive HEAD` gives.
-# Run time: seconds once built; the request of 512 + 512 tokens takes longer (its hints are 783 MB).
+# Run time: seconds once built; the request of 512 + 512 tokens takes longer (its hints are 782,698,496
+# bytes, measured at milestone M3).
 #
 # What is in the tar, all under m5-bundle/ and with nothing about this machine or its user (owner,
 # group and times are set to zero):

@@ -88,6 +88,12 @@ class Cpu(unittest.TestCase):
         self.assertIn("    1.00 s   1,000,000,000 bytes =  1.00 GB  /usr/bin/time -l scripts/inner.sh", out)
         self.assertIn("    2.00 s   3,000,000,000 bytes =  3.00 GB  /usr/bin/time -l scripts/outer.sh", out)
 
+    def test_samples_of_a_run_without_a_gpu_give_no_gpu_figure(self):
+        out = run(os.path.join(HERE, "made-up-cpu-run.txt")).stdout
+        self.assertIn("smallest, prover cpu: no GPU took part", out)
+        self.assertNotIn("1,234", out)
+        self.assertNotIn("GPU memory in use", out)
+
     def test_a_file_without_a_proof_is_an_error(self):
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "empty.txt")

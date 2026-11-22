@@ -14,3 +14,4 @@ $ /usr/bin/time -l scripts/inner.sh
           1000000000  maximum resident set size
         2.00 real         1.00 user         1.00 sys
           3000000000  maximum resident set size
+SAMPLES proof=smallest prover=cpu samples=10 gpu_mem_mib=1234 gpu_util_percent=56 gpu_server_rss_kib=0 prove_rss_kib=10000000

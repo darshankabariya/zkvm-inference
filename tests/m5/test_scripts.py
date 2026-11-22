@@ -207,7 +207,7 @@ class GpuRun(unittest.TestCase):
         tail = out.stdout.rstrip().splitlines()
         self.assertTrue(tail[-1].startswith("GPU RUN DONE: 1 proof(s)"), tail)
         self.assertEqual(tail[-2], "RESULT prove prover=stand-in request=smallest.txt")
-        self.assertRegex(tail[-3], r"^SAMPLES proof=smallest samples=[1-9]\d* gpu_mem_mib=1234 "
+        self.assertRegex(tail[-3], r"^SAMPLES proof=smallest prover=cpu samples=[1-9]\d* gpu_mem_mib=1234 "
                                    r"gpu_util_percent=56 gpu_server_rss_kib=0 prove_rss_kib=\d+$")
         self.assertEqual(out.stdout.count("RESULT prove"), 2)      # in the output of the proof, and at the end
 

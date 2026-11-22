@@ -10,11 +10,10 @@
 # Run from anywhere:   scripts/m5-exit-test.sh
 # Prerequisites:       README.md, "Set up" (Rust, the SP1 toolchain 6.10.0, protoc, uv), and
 #                      scripts/m1-setup.sh (the integer weights file, for the bundle). Nothing may be
-#                      uncommitted: the bundle is made from HEAD. 16 GB of free memory.
-# Run time and memory: about 10 minutes the first time, less once built; the script prints its own wall
-#                      time, and the memory of the proofs beside them. A proof is stopped if it takes
-#                      more than 20 minutes or 17 GiB (scripts/m5-guard.sh). The recorded run is in
-#                      research/runs/M5-exit-test.md.
+#                      uncommitted: the bundle is made from HEAD.
+# Run time and memory: the script prints its own wall time at the end, and the memory of the proofs
+#                      beside them; the recorded run is in research/runs/M5-exit-test.md. A proof is
+#                      stopped if it takes more than 20 minutes or 17 GiB (scripts/m5-guard.sh).
 #
 # What it does, in order:
 #   1. prints the machine and the tool versions;
@@ -104,6 +103,7 @@ run "python3 --version"
 run "grep -A1 -E '^name = \"(sp1-sdk|sp1-cuda|sp1-verifier)\"' crates/sp1/Cargo.lock | grep -v '^--'"
 run "grep -A1 -E '^name = \"(sp1-verifier|sp1-hypercube)\"' crates/verifier/Cargo.lock | grep -v '^--'"
 run "grep -c '^name = ' crates/verifier/Cargo.lock crates/sp1/Cargo.lock"
+run "echo \"of the packages of crates/verifier, SP1's SDK, prover and CUDA client, and protoc's: \$(grep -cE '^name = .(sp1-sdk|sp1-prover|sp1-cuda|prost-build).\$' crates/verifier/Cargo.lock)\""
 
 say "Build: the native command; the verifier, which needs neither the SP1 SDK nor protoc nor the Succinct toolchain; the SP1 side with the prover, which compiles the guest; the trivial guest of milestone M0, a second program"
 run "cargo build --release 2>&1 | tail -1"
@@ -195,7 +195,7 @@ run "(cd crates/verifier && cargo test --release --test real -- --ignored --noca
 say "The scripts for the GPU machine: the bundle, made from HEAD"
 run "scripts/m5-bundle.sh"
 say "The bundle unpacked as on the GPU machine: the checksums, the repository without .git, and a build of crates/sp1 with the cuda feature from the guest file of the bundle, without a build of the guest (SP1_SKIP_PROGRAM_BUILD). On this machine the CUDA prover compiles and cannot run: SP1's launcher of the GPU server exists for x86-64 only"
-run "mkdir -p $OUT/unpacked && tar xf $OUT/m5-bundle.tar -C $OUT/unpacked && cd $OUT/unpacked/m5-bundle && shasum -a 256 -c SHA256SUMS && tar xf repo.tar && ls -a zkvm-inference | grep -c '^\.git\$' || true"
+run "mkdir -p $OUT/unpacked && tar xf $OUT/m5-bundle.tar -C $OUT/unpacked && cd $OUT/unpacked/m5-bundle && shasum -a 256 -c SHA256SUMS && tar xf repo.tar && echo \"entries named .git in the unpacked repository: \$(ls -a zkvm-inference | grep -c '^\.git\$')\""
 run "cd $OUT/unpacked/m5-bundle/zkvm-inference && G=crates/guest/target/elf-compilation/riscv64im-succinct-zkvm-elf/release && mkdir -p \$G && cp ../intgpt2-guest \$G/ && cd crates/sp1 && SP1_SKIP_PROGRAM_BUILD=true cargo build --release --locked --features cuda 2>&1 | grep -E '^(warning: intgpt2-sp1|error|    Finished)' | sed 's/ at 20.*due/ due/'"
 run "$OUT/unpacked/m5-bundle/zkvm-inference/crates/sp1/target/release/intgpt2-sp1 program | tee $OUT/program-unpacked.txt && cmp $OUT/program.txt $OUT/program-unpacked.txt && echo 'IDENTICAL: the program of the build from the bundle is the recorded one'"
 if [ "$(uname -m)" != x86_64 ]; then
@@ -203,7 +203,7 @@ if [ "$(uname -m)" != x86_64 ]; then
 fi
 run "$SP1 prove --weights $WEIGHTS --request $REQUEST --hints $HINTS --proof $OUT/cuda.proof --prover cuda 2>&1 | tail -1 || true"
 rm -rf "$OUT/unpacked"
-say "The decisions of scripts/m5-gpu-setup.sh on made-up nvidia-smi output (tests/m5/test_scripts.py has eighteen such cases)"
+say "The decisions of scripts/m5-gpu-setup.sh on made-up nvidia-smi output (tests/m5/test_scripts.py has more such cases)"
 mkdir -p "$OUT/stand-in"
 for c in "NVIDIA L40S, 46068 MiB, 570.124.06=12.8" "NVIDIA L40S, 46068 MiB, 560.35.05=12.6" "NVIDIA GeForce RTX 5090, 32607 MiB, 570.124.06=12.8" "NVIDIA TITAN RTX, 24220 MiB, 570.124.06=12.8"; do
   run "echo '${c%=*}' > $OUT/stand-in/query.txt; echo '| NVIDIA-SMI x  Driver Version: x  CUDA Version: ${c#*=} |' > $OUT/stand-in/smi.txt; scripts/m5-gpu-setup.sh --decide $OUT/stand-in/query.txt $OUT/stand-in/smi.txt || true"
