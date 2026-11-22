@@ -796,23 +796,24 @@ What was done, in two steps, because the first was not enough.
 
 1. `crates/sp1/build.rs` passes two `--remap-path-prefix` flags of `rustc`, so that the compiler writes
    cargo's home as `cargo-home` and the repository root as `zkvm-inference`. The guest then holds no
-   path of the machine it was built on (`crates/sp1/tests/program.rs`), and its code lies at the same
-   addresses in every folder that was tried.
-2. With that alone the file still differed from folder to folder, and in one folder of three so did a
-   byte that the executor loads. The names of the symbols of this repository's crates held a hash that
-   differed between folders (seen with `llvm-nm` in builds in several folders during the correction;
-   those builds are not recorded). The names are not loaded. But in one folder a hash came out one
-   character shorter, the table of names was shorter by that, and the ELF header holds the offset of
-   the section table that follows the names; the header lies inside the first load segment, at the
-   image base, so that byte of it is part of the program's first memory. The hashes come from cargo,
-   and they differed for exactly the packages that lay outside the guest's workspace: `model`, `claim`
-   and `check`, and the guest, which depends on them. `crates/guest` now reaches the three through
-   symbolic links inside its own folder, which puts them inside its workspace. Built that way the
-   hashes are the same in every folder and so is the whole file (measured: the same line of
-   `intgpt2-sp1 program`, size and SHA-256 of the file, in three folders with paths of three lengths;
-   transcript, sections 2, 5 and 8). Why cargo's hash depends on the folder for a package outside the
-   workspace was not read in cargo's source; that it does, and that it does not for a package inside,
-   is what the builds show.
+   path of the machine it was built on (`crates/sp1/tests/program.rs`).
+2. With that alone the file still differed from folder to folder: the two clones of the second
+   recording of the transcript print two SHA-256 of the file, and the program of that step, built in a
+   third folder, differs from them also in what the executor loads (measured; transcript, section 8,
+   third part). The names of the symbols of this repository's crates hold a hash, and the hash is
+   another in each of the three folders. The names are not loaded. But in the third folder the hash of
+   the guest is written with one character fewer and the file is shorter; the ELF header holds the
+   offset of the section table, which follows the names, and the header lies inside the first load
+   segment, at the image base, so a byte of it is part of the program's first memory (the last step
+   found by comparing two files during the correction, not recorded). The hashes come from cargo, and
+   they differed for exactly the packages that lay outside the guest's workspace: `model`, `claim` and
+   `check`, and the guest, which depends on them. `crates/guest` now reaches the three through
+   symbolic links inside its own folder, which puts them inside its workspace. Built that way the whole
+   file is the same in every folder that was tried (measured: the same line of `intgpt2-sp1 program`,
+   size and SHA-256 of the file, in three folders with paths of three lengths; transcript, sections 2,
+   5 and 8). Why cargo's hash depends on the folder for a package outside the workspace was not read
+   in cargo's source; that it does, and that it does not for a package inside, is what the builds
+   show.
 
 The gas of the requests is the same in the folders of the transcript (measured). Section 8 of the
 transcript also runs the program as it was built before the correction in two folders: there the gas of

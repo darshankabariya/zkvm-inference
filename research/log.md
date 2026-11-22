@@ -883,8 +883,8 @@ on the synthetic models, the same check a second time in Python, the host's witn
 guest in mode checked with the hints it must refuse, a build of `crates/check` for the guest target, the
 scripts `m3_bounds.py`, `m3_checked.py` and `guest_loops.py`, and as step 12 the M3 exit test. Recorded in
 a second fresh clone (`research/runs/M3-exit-test.md`, section 5; measured, one run each): the quick
-tests take 158.87 s as the first run in a fresh clone, which compiles the SP1 SDK twice, and 15.90 s once
-built; the whole suite takes 471.70 s once built, of which the M0 exit test printed 36 s for itself, the
+tests take 146.43 s as the first run in a fresh clone, which compiles the SP1 SDK twice, and 16.06 s once
+built; the whole suite takes 471.00 s once built, of which the M0 exit test printed 36 s for itself, the
 M1 exit test 118 s, the M2 exit test 251 s and the M3 exit test 49 s. `--quick` skips the last four
 steps: the full-size M0 runs and the M1, M2 and M3 exit tests. `scripts/m3-extra-runs.sh`, the runs up
 to 512 + 512 tokens, is not part of the suite and took 653 s. (These are the times of the third
@@ -992,7 +992,7 @@ each.
    `sp1-build`'s `BuildArgs`, so that it writes fixed names instead.
 2. *The hashes in the names of the symbols* (commit `5a35ee1`). The second recording had two clones
    with two different files of the guest, and when its commands were followed in a third folder the
-   program there differed from the recorded one in a byte that SP1 loads as well
+   program there differed from the recorded one in what SP1 loads as well
    (`research/runs/M3-exit-test.md`, section 8, builds that program in that folder again). The names of
    the symbols hold a hash that cargo hands the compiler for each crate, and for the three crates that
    lay outside the guest's workspace, `model`, `claim` and `check`, and for the guest, the hash differed

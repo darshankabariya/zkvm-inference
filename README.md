@@ -294,18 +294,18 @@ Measured on an Apple M4 Pro with 24 GB of memory, in fresh clones, one run each
 
 | Run | Wall time | Largest process, resident memory |
 |---|---|---|
-| `scripts/test-all.sh --quick`, first run in a fresh clone; also compiles the SP1 SDK, twice | 158.87 s | 2.16 GB |
-| `scripts/test-all.sh --quick`, once built | 15.90 s | 0.87 GB |
+| `scripts/test-all.sh --quick`, first run in a fresh clone; also compiles the SP1 SDK, twice | 146.43 s | 2.14 GB |
+| `scripts/test-all.sh --quick`, once built | 16.06 s | 0.93 GB |
 | `scripts/m3-exit-test.sh`, first run in a fresh clone; also compiles the SP1 SDK for `crates/sp1` | 114.30 s | 5.98 GB |
-| `scripts/test-all.sh`, once built; inside it the M0 exit test printed 36 s for itself, the M1 exit test 118 s, the M2 exit test 251 s and the M3 exit test 49 s | 471.70 s | 7.68 GB |
+| `scripts/test-all.sh`, once built; inside it the M0 exit test printed 36 s for itself, the M1 exit test 118 s, the M2 exit test 251 s and the M3 exit test 49 s | 471.00 s | 7.15 GB |
 | `scripts/m3-extra-runs.sh`, once built; its largest run is the request of 512 + 512 tokens in mode checked | 653 s | 8.43 GB, with a peak memory footprint of 11.98 GB |
 
 `--quick` skips the last four steps of the suite: the full-size M0 runs and the M1, M2 and M3 exit tests.
 The first runs had the crates and Python packages already downloaded. In the full run the largest
 process by resident memory is the M0 exit test's 100 MB hash-and-sum run, whose peak memory footprint,
-which also counts compressed pages, was 8,348,523,168 bytes in this recording and 9,854,525,072 bytes in
+which also counts compressed pages, was 8,836,438,976 bytes in this recording and 9,854,525,072 bytes in
 the recording of milestone M2. The guest runs of the M2 and M3 exit tests had peak memory footprints of
-4.85 GB and 5.68 GB here. These are single runs: the same guest run differed by several percent between
+4.85 GB and 5.67 GB here. These are single runs: the same guest run differed by several percent between
 recordings (5.30 GB and 5.12 GB for the M2 run at milestone M2). A checkout that has run the suite holds
 1.5G of build output under `crates/sp1`, 189M under `crates/guest`, 142M under `target` and 1.4G under
 `spike/m0`, as `du` prints them (section 5 of that file); `scripts/m3-extra-runs.sh` adds 1.1G of hints
