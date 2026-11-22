@@ -709,7 +709,7 @@ The figures of this block, and what they are:
   gave 19.77 on the same request (derived there). It is the same source code; the forward pass is
   compiled once for each implementation of the products, and the two copies differ slightly.
 - **The projection of the full request** from this run is 2.286 x 10^10 cycles without the test aid and
-  2.373 x 10^10 as the guest runs, 268 s in the executor at the rate of this run (projected). The script
+  2.373 x 10^10 as the guest runs, 270 s in the executor at the rate of this run (projected). The script
   that prints it was written after the request of 512 + 512 tokens had first been run during
   development; before that first run the same estimate was made by hand from the same rates, about
   2.2 x 10^10 cycles and four minutes (an estimate; no command recorded it). Section 6 sets the

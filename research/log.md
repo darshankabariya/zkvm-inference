@@ -1071,3 +1071,28 @@ later build sessions in `plan/BUILD-SESSION-PROMPT.md`.
 - `CLAUDE.md` was not changed. Its lines on the three workspaces still hold; they do not mention the
   links of `crates/guest`.
 - Nothing was installed for this correction, and nothing cost money.
+
+## 22 Nov 2026: milestone M3, one figure of the earlier recordings left in a note of the record
+
+**What was wrong.** A further check of the record of M3, made from clean checkouts and not recorded in
+this repository, found one figure in `research/runs/M3-exit-test.md` that the output recorded beside it
+does not give. The notes of section 3 said that the request of 512 + 512 tokens is projected at 268 s in
+the executor at the rate of the run of 16 + 16 tokens. That is what the first two recordings printed
+(`git show f545b4f:research/runs/M3-exit-test.md` and `git show 12d8518:research/runs/M3-exit-test.md`,
+the line "executor time at the rate of this run"). Each recording runs that request anew and takes the
+rate from the wall time of its run, and the third recording prints 270 s (projected; the block above
+the note, and `python3 -I model/m3_checked.py --project`). The note was not brought up to the third
+recording with the block.
+
+**Corrected.** The note now says 270 s. Nothing was run again and nothing else changed: no other tracked
+file quoted the figure, and the scripts under `model/` read the lines that a run prints, not the notes.
+`python3 -I model/m3_checked.py`, the same with `--project`, and `python3 -I model/designs.py` print the
+same output before and after the change.
+
+**Looked for more of the kind.** Every value of three or more digits that a recorded block of the first
+or the second recording held and no recorded block of the third holds was searched for in the notes of
+the transcript and in the other tracked documents and scripts. Besides this one, what it found is either
+a place where the recordings are compared and named as such, or another figure that happens to have the
+same digits, most of them figures of the earlier milestones; each was read. The search was made by hand
+in this session and is not a script of the repository. It does not find a note that quotes a value
+which changed in one block and still stands in another.
