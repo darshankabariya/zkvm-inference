@@ -225,14 +225,22 @@ def report(path):
               f"research/runs/M2-exit-test.md): {plain['cycles']:,d} cycles, {plain['gas']:,d} PGU, "
               f"{plain['gas'] / plain['cycles']:.3f} PGU per cycle")
         print(f"   plain over checked: {plain['cycles'] / cycles:.2f} times the cycles, {plain['gas'] / gas:.2f} times "
-              f"the PGU (derived). A cycle of mode checked costs more gas: more of its instructions are "
-              f"multiplications and SHA-256 rows")
+              f"the PGU (derived). A cycle of mode checked is reported at more gas than one of mode plain (the two "
+              f"figures above). Why was not measured: SP1 reports gas for a whole run only. What this file shows is "
+              f"the figure for the rest of the run without its hashes, under the cost of binding below; that "
+              f"SHA-256 rows and multiplications are the cause is an explanation that fits it, not a measurement")
     here = [x for x in every if x.get("mode") == "plain" and x.get("gas") != "off"
             and (int(x["prompt"]), int(x["reply"])) == (prompt, reply)]
+    # The file may hold the same run more than once (the exit test of M2 runs again inside the test
+    # suite): one line per pair of counts, with the number of runs that gave it.
+    seen = {}
     for x in here:
+        seen[(int(x["cycles"]), int(x["gas"]))] = seen.get((int(x["cycles"]), int(x["gas"])), 0) + 1
+    for (c, pgu), n in seen.items():
+        runs = "one run in this file" if n == 1 else f"{n} runs in this file, the same counts in each"
         print(f"   mode plain on the same request with the guest of this milestone, same program as the checked run "
-              f"(measured, in this file): {int(x['cycles']):,d} cycles, {int(x['gas']):,d} PGU; plain over checked "
-              f"{int(x['cycles']) / cycles:.2f} times the cycles, {int(x['gas']) / gas:.2f} times the PGU (derived)")
+              f"(measured, {runs}): {c:,d} cycles, {pgu:,d} PGU; plain over checked "
+              f"{c / cycles:.2f} times the cycles, {pgu / gas:.2f} times the PGU (derived)")
 
     # ---- where the cycles go ----
     print("== where the cycles of the run go (regions measured; shares, sums and differences derived)")

@@ -1,7 +1,8 @@
 # Native command for the integer GPT-2 of SPEC-0003: digests of logits, greedy replies, the model
-# commitment, the native reference for one claim (a prompt and a reply), and for mode checked the
-# witness (the hints) and a native run of the check. Nothing here needs SP1: the commands that
-# run the guest are in crates/sp1.
+# commitment, the native reference for one claim (a prompt and a reply), for mode checked the
+# witness (the hints) and a native run of the check, and since milestone M4 the tamper cases and
+# the sweep over changed hints (src/tamper.rs). Nothing here needs SP1: the commands that run the
+# guest are in crates/sp1.
 [package]
 name = "intgpt2-host"
 version.workspace = true

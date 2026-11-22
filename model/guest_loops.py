@@ -3,6 +3,7 @@
 guest program: for each, the instructions of one iteration.
 
 Run: python3 -I model/guest_loops.py [ELF]
+     python3 -I model/guest_loops.py --sections [ELF]   where the data and the code of the program lie
 
 ELF is the guest built by crates/sp1 (default: crates/guest/target/elf-compilation/
 riscv64im-succinct-zkvm-elf/release/intgpt2-guest; build it with `(cd crates/sp1 && cargo build
@@ -17,6 +18,12 @@ inside it. The count printed is the number of instructions of one iteration, a s
 from the program ("measured" in the sense of README.md: a count read from compiler output). The
 cycles per multiply-add that the runs give are in model/m2_guest.py and model/m3_checked.py; this
 script shows where they come from.
+
+With --sections it prints the section table of the program as llvm-objdump -h gives it, and how
+many multiples of 2^16 lie inside the code. SP1's gas estimation counts a row when an instruction
+that is not a branch or a jump runs on into the next block of 2^16 bytes of code
+(research/evidence/sp1-findings.md, section H10), which is why the place of the code matters for
+the prover gas and not for the cycle count.
 """
 
 import glob
@@ -85,10 +92,40 @@ def inner_loops(body):
     return [(a, b, [op for addr, op, _ in body if a <= addr <= b]) for a, b in sorted(inner)]
 
 
+def sections(elf):
+    """Prints the section table of the program, and where its read-only data and its code lie."""
+    text = subprocess.run([objdump(), "-h", elf], check=True, capture_output=True, text=True).stdout
+    print("== the sections of the guest program (llvm-objdump -h; sizes and addresses in hexadecimal)")
+    found = {}
+    for line in text.splitlines():
+        words = line.split()
+        if len(words) >= 4 and words[0].isdigit():
+            print("   " + line.strip())
+            found[words[1]] = (int(words[2], 16), int(words[3], 16))
+    if ".text" not in found or ".rodata" not in found:
+        sys.exit("the program has no .text or no .rodata section")
+    (rsize, rstart), (tsize, tstart) = found[".rodata"], found[".text"]
+    tend = tstart + tsize
+    print(f"   read-only data: {rsize:,d} bytes from {rstart:#x}; code: {tsize:,d} bytes from {tstart:#x} to "
+          f"{tend:#x} (read from the table; the end derived)")
+    print(f"   the read-only data lies {'before' if rstart < tstart else 'after'} the code")
+    block = 1 << 16
+    inside = [a for a in range((tstart // block + 1) * block, tend, block)]
+    print(f"   multiples of 2^16 inside the code: {len(inside)}"
+          + (" (" + ", ".join(f"{a:#x}" for a in inside) + ")" if inside else "") + " (derived)")
+
+
 def main():
-    elf = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_ELF
+    args = sys.argv[1:]
+    want_sections = bool(args) and args[0] == "--sections"
+    if want_sections:
+        args = args[1:]
+    elf = args[0] if args else DEFAULT_ELF
     if not os.path.exists(elf):
         sys.exit(f"{elf}: not built ((cd crates/sp1 && cargo build --release) builds the guest)")
+    if want_sections:
+        sections(elf)
+        return
     funcs = functions(elf)
     print("== innermost loops that multiply, in the guest program (static counts read from its disassembly)")
     for parts, what in FUNCTIONS:

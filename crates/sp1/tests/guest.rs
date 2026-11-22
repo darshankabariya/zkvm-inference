@@ -101,7 +101,7 @@ async fn a_wrong_reply_token_makes_the_guest_fail() {
             let run = execute(&client, &wrong, &data, true).await;
             assert_ne!(
                 run.exit_code(),
-                0,
+                Some(0),
                 "{name} {ident}: wrong reply token {at} accepted"
             );
             assert!(!native(&wrong, &data).unwrap().accepts(&wrong.reply));
@@ -110,7 +110,7 @@ async fn a_wrong_reply_token_makes_the_guest_fail() {
         }
         // The honest claim still passes with this client.
         let run = execute(&client, claim, &data, true).await;
-        assert_eq!(run.exit_code(), 0, "{name} {ident}");
+        assert_eq!(run.exit_code(), Some(0), "{name} {ident}");
     }
 }
 
@@ -123,50 +123,71 @@ async fn claims_the_guest_must_refuse() {
     // Another commitment than the SHA-256 of the weights file.
     let mut wrong = claim.clone();
     wrong.commitment[31] ^= 1;
-    assert_ne!(execute(&client, &wrong, &data, true).await.exit_code(), 0);
+    assert_ne!(
+        execute(&client, &wrong, &data, true).await.exit_code(),
+        Some(0)
+    );
 
     // The right commitment, one weight byte changed (the last int8 of the head matrix).
     let mut changed = data.clone();
     *changed.last_mut().unwrap() ^= 1;
-    assert_ne!(execute(&client, claim, &changed, true).await.exit_code(), 0);
+    assert_ne!(
+        execute(&client, claim, &changed, true).await.exit_code(),
+        Some(0)
+    );
 
     // Another semantics identifier.
     let mut wrong = claim.clone();
     wrong.semantics = b"intgpt2-v0".to_vec();
-    assert_ne!(execute(&client, &wrong, &data, true).await.exit_code(), 0);
+    assert_ne!(
+        execute(&client, &wrong, &data, true).await.exit_code(),
+        Some(0)
+    );
 
     // Mode checked without hints: refused, not silently run as plain. (SP1 stops a guest that
     // reads past the end of its input with exit code 3.)
     let mut checked = claim.clone();
     checked.mode = MODE_CHECKED;
-    assert_ne!(execute(&client, &checked, &data, true).await.exit_code(), 0);
+    assert_ne!(
+        execute(&client, &checked, &data, true).await.exit_code(),
+        Some(0)
+    );
 
     // A token id outside the vocabulary, in the prompt and in the reply.
     let vocab = Model::new(&data).unwrap().w.cfg.vocab as u32;
     let mut wrong = claim.clone();
     wrong.prompt[0] = vocab;
-    assert_ne!(execute(&client, &wrong, &data, true).await.exit_code(), 0);
+    assert_ne!(
+        execute(&client, &wrong, &data, true).await.exit_code(),
+        Some(0)
+    );
     let mut wrong = claim.clone();
     *wrong.reply.last_mut().unwrap() = vocab;
-    assert_ne!(execute(&client, &wrong, &data, true).await.exit_code(), 0);
+    assert_ne!(
+        execute(&client, &wrong, &data, true).await.exit_code(),
+        Some(0)
+    );
 
     // More positions than the model has.
     let n_ctx = Model::new(&data).unwrap().w.cfg.n_ctx;
     let mut long = claim.clone();
     long.prompt = vec![claim.prompt[0]; n_ctx];
-    assert_ne!(execute(&client, &long, &data, true).await.exit_code(), 0);
+    assert_ne!(
+        execute(&client, &long, &data, true).await.exit_code(),
+        Some(0)
+    );
 
     // Bytes that are not a claim: one byte too many, and one too few.
     let mut bytes = claim.encode();
     bytes.push(0);
     assert_ne!(
         execute_raw(&client, &bytes, &data, true).await.exit_code(),
-        0
+        Some(0)
     );
     bytes.truncate(bytes.len() - 2);
     assert_ne!(
         execute_raw(&client, &bytes, &data, true).await.exit_code(),
-        0
+        Some(0)
     );
 }
 
@@ -177,7 +198,7 @@ async fn the_cycle_tracker_accounts_for_the_forward_pass() {
     let claim = &requests[0].1;
     let cfg = Model::new(&data).unwrap().w.cfg;
     let run = execute(&client, claim, &data, true).await;
-    assert_eq!(run.exit_code(), 0);
+    assert_eq!(run.exit_code(), Some(0));
     let regions = run.regions();
     let get = |name: &str| {
         *regions
@@ -328,7 +349,7 @@ async fn one_wrong_hinted_value_makes_the_guest_fail() {
                 let run = execute_checked(&client, &claim, &data, &wrong, true).await;
                 assert_ne!(
                     run.exit_code(),
-                    0,
+                    Some(0),
                     "{name} {ident}: {what} changed by {delta} and accepted"
                 );
                 // A guest that stopped has committed nothing.
@@ -350,7 +371,7 @@ async fn one_wrong_hinted_value_makes_the_guest_fail() {
         let run = execute_checked(&client, &claim, &data, &wrong, true).await;
         assert_ne!(
             run.exit_code(),
-            0,
+            Some(0),
             "{name} {ident}: a product 7 value changed"
         );
         assert_eq!(
@@ -366,7 +387,7 @@ async fn one_wrong_hinted_value_makes_the_guest_fail() {
         );
         // The honest hints still pass with this client.
         let run = execute_checked(&client, &claim, &data, &values, true).await;
-        assert_eq!(run.exit_code(), 0, "{name} {ident}");
+        assert_eq!(run.exit_code(), Some(0), "{name} {ident}");
     }
 }
 
@@ -379,7 +400,7 @@ async fn hints_the_guest_must_refuse() {
     let bytes = intgpt2_check::hints_to_bytes(&values);
     let encoded = claim.encode();
     let run_with = |bytes: Vec<u8>| execute_raw_checked(&client, &encoded, &data, bytes, true);
-    assert_eq!(run_with(bytes.clone()).await.exit_code(), 0);
+    assert_eq!(run_with(bytes.clone()).await.exit_code(), Some(0));
 
     // One value too few, one too many, none; a number of bytes that is not a whole number of
     // values.
@@ -387,17 +408,17 @@ async fn hints_the_guest_must_refuse() {
         run_with(bytes[..bytes.len() - 4].to_vec())
             .await
             .exit_code(),
-        0
+        Some(0)
     );
     let mut longer = bytes.clone();
     longer.extend_from_slice(&[0; 4]);
-    assert_ne!(run_with(longer).await.exit_code(), 0);
-    assert_ne!(run_with(Vec::new()).await.exit_code(), 0);
+    assert_ne!(run_with(longer).await.exit_code(), Some(0));
+    assert_ne!(run_with(Vec::new()).await.exit_code(), Some(0));
     assert_ne!(
         run_with(bytes[..bytes.len() - 1].to_vec())
             .await
             .exit_code(),
-        0
+        Some(0)
     );
 
     // The hints of another request with the same numbers of tokens.
@@ -409,7 +430,7 @@ async fn hints_the_guest_must_refuse() {
     let other_values = hints(&other, &data).unwrap();
     assert_eq!(other_values.len(), values.len());
     let run = execute_checked(&client, &claim, &data, &other_values, true).await;
-    assert_ne!(run.exit_code(), 0);
+    assert_ne!(run.exit_code(), Some(0));
 
     // Honest hints, and a reply that is not the greedy reply: every check passes, because the
     // hints are the products of this prompt and this reply, and the arg-max rule refuses.
@@ -418,7 +439,7 @@ async fn hints_the_guest_must_refuse() {
     wrong.reply[1] = (wrong.reply[1] + 1) % vocab;
     let wrong_values = hints(&wrong, &data).unwrap();
     let run = execute_checked(&client, &wrong, &data, &wrong_values, true).await;
-    assert_ne!(run.exit_code(), 0);
+    assert_ne!(run.exit_code(), Some(0));
     assert_eq!(
         check_hints(&data, &wrong, &wrong_values),
         Err(intgpt2_host::Rejected::Reply(1))
@@ -438,7 +459,7 @@ async fn the_cycle_tracker_accounts_for_mode_checked() {
     let cfg = Model::new(&data).unwrap().w.cfg;
     let values = hints(&claim, &data).unwrap();
     let run = execute_checked(&client, &claim, &data, &values, true).await;
-    assert_eq!(run.exit_code(), 0);
+    assert_eq!(run.exit_code(), Some(0));
     let regions = run.regions();
     let get = |name: &str| {
         *regions

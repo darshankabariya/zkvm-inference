@@ -2,7 +2,11 @@
 //! the format the NumPy reference prints, token files, a threaded implementation of the matrix
 //! products, (since milestone M2) the native reference for one claim: what the guest of
 //! `crates/guest` must compute for a prompt and a reply, and (since milestone M3) the witness of
-//! mode checked: the hints, and the native run of the check the guest makes on them.
+//! mode checked: the hints, and the native run of the check the guest makes on them. Since
+//! milestone M4 the module [`tamper`] holds the tamper cases: changed inputs and the reason the
+//! guest must give for refusing each.
+
+pub mod tamper;
 
 use std::fmt::Write as _;
 
