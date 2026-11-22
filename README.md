@@ -306,13 +306,15 @@ the builds of `scripts/m5-exit-test.sh`:
 mkdir -p out/m5
 target/release/intgpt2 make-request --weights tests/fixtures/synth-c.bin --tokens tests/fixtures/synth-c.tokens.txt --id s0 --prompt 4 --new 5 > out/m5/synth-c-4x5.txt
 target/release/intgpt2 witness --weights tests/fixtures/synth-c.bin --request out/m5/synth-c-4x5.txt --out out/m5/hints-synth-c-4x5.bin
+export SP1_WORKER_NUM_CORE_WORKERS=1 SP1_WORKER_NUM_RECURSION_PROVER_WORKERS=1 SP1_WORKER_NUM_RECURSION_EXECUTOR_WORKERS=1
+export SP1_WORKER_NUM_PREPARE_REDUCE_WORKERS=1 SP1_WORKER_NUM_SPLICING_WORKERS=1 SP1_WORKER_NUM_SETUP_WORKERS=1
 scripts/m5-guard.sh 1200 17 crates/sp1/target/release/intgpt2-sp1 prove --weights tests/fixtures/synth-c.bin --request out/m5/synth-c-4x5.txt --hints out/m5/hints-synth-c-4x5.bin --proof out/m5/synth-c.proof
 crates/verifier/target/release/intgpt2-verify --proof out/m5/synth-c.proof --request out/m5/synth-c-4x5.txt --commitment d1746cf45f7bc55e4facb84f45323ebcf0dfe666a4449f7faff7a51b2661e1d4
 ```
 
-SP1's default numbers of workers take more memory than the recorded run, which had one of each kind; the
-variables are at the top of `scripts/m5-exit-test.sh`. `scripts/m5-guard.sh` stops a command past a time or
-a size of memory.
+The variables give SP1 one worker of each kind, as in the recorded run, to keep the memory down; what SP1's
+defaults take was not recorded. `scripts/m5-guard.sh` stops a command past a time (here 1,200 s) or a size of
+resident memory (here 17 GiB).
 
 **For the rented GPU machine** (part B, which needs the owner's go-ahead first) there are three scripts. None
 of them contacts a provider; renting the machine, copying the files to it and destroying it afterwards is
@@ -322,7 +324,7 @@ done by hand.
 |---|---|---|---|
 | `scripts/m5-bundle.sh [16x16] [64x64] [512x512]`, here | packs `git archive HEAD`, the integer weights file, the guest program file, the requests with their hints and a `SHA256SUMS` into `out/m5/m5-bundle.tar`; no `.git`, no owner names, nothing secret. The weights file and the hints are derived from GPT-2 and go to the owner's own machine only | `scripts/m1-setup.sh`, a build of `crates/sp1`, no uncommitted changes | the requests of 64 + 64 and 512 + 512 tokens |
 | `scripts/m5-gpu-setup.sh FOLDER`, on the machine, from the unpacked bundle | prints `nvidia-smi`, `uname` and `lscpu`; refuses a GeForce or Titan card, less than 24,000 MiB, a CUDA version below 12.8, or less than 4 GiB of `/dev/shm` (start the container with a larger one: `--shm-size`); installs apt packages, Rust 1.99.0 and `protoc`; fetches SP1's GPU server and, if missing, NVIDIA's CUDA runtime library, each checked by SHA-256; builds `crates/sp1` with the feature `cuda` around the guest file of the bundle, and `crates/verifier`; requires the program and its verifying key, computed there, to be the recorded ones | Ubuntu 22.04 or 24.04 on x86-64, root inside the container, an NVIDIA driver, network, about 20 GB of disk (an estimate) | everything after its decisions: it was run here only with made-up `nvidia-smi` output and up to its refusal of this machine |
-| `scripts/m5-gpu-run.sh [16x16 or 64x64 or 512x512 or smallest] [--cap-hours H] [--foreground] [--log]`, on the machine | goes to the background with `nohup`; makes the smallest proof (the checked guest on `synth-c`), up to three tries, then the proof of the request, with SP1's CUDA prover; verifies each with `intgpt2-verify` on the same machine; stops everything after H hours (3 by default); samples GPU memory and the resident memory of the GPU server every 5 seconds into a file; ends with a `SAMPLES` and a `RESULT prove` line for each proof | `scripts/m5-gpu-setup.sh` | the CUDA prover. It was run here with the CPU prover and a stand-in for `nvidia-smi` (`research/runs/M5-exit-test.md`, part A, section 2) |
+| `scripts/m5-gpu-run.sh [16x16 or 64x64 or 512x512 or smallest] [--cap-hours H] [--foreground] [--log]`, on the machine | goes to the background with `nohup`; makes the smallest proof (the checked guest on `synth-c`), up to three tries, then the proof of the request, with SP1's CUDA prover; verifies each with `intgpt2-verify` on the same machine; stops everything after H hours (3 by default); samples GPU memory and the resident memory of the GPU server every 5 seconds into a file; ends with a `SAMPLES` and a `RESULT prove` line for each proof. Its files carry the time of the start, so a later run overwrites none | `scripts/m5-gpu-setup.sh` | the CUDA prover. It was run here with the CPU prover and a stand-in for `nvidia-smi` (`research/runs/M5-exit-test.md`, part A, section 2) |
 
 ```
 # here

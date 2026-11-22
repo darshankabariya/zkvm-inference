@@ -1019,9 +1019,10 @@ the guest was not changed.
   0.91 GB (derived, `model/m3_checked.py`).
 - **What the released server binary needs**, read from the archive without running it (transcript, part A,
   section 5): `libcudart.so.12`, `libstdc++`, `libgcc_s` and a glibc with the symbols of 2.34, which Ubuntu
-  22.04 (glibc 2.35) has. It was built with CUDA 12.8.1 (`.github/workflows/release.yml:272`). It holds
-  code for `sm_89`, the compute capability of the L40S (112 occurrences of that string). NVIDIA's CUDA
-  release notes give Linux driver 570.26 or later for CUDA 12.8 and 570.124.06 for its update 1
+  22.04 has (glibc 2.35, https://packages.ubuntu.com/jammy/libc6 , looked up 22 Nov 2026). It was built with
+  CUDA 12.8.1 (`.github/workflows/release.yml:272`). The string `sm_89`, the compute capability of the
+  L40S, occurs 112 times in it, which suggests that it holds code for that card. NVIDIA's CUDA release notes
+  give Linux driver 570.26 or later for CUDA 12.8 and 570.124.06 for its update 1
   (https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html, fetched 22 Nov 2026).
 - **The server sizes itself by the card**: it stops below 24 GB, with 4 GB added to what the card reports,
   and uses smaller shards up to 30 GB of the same count (`sp1-gpu/crates/prover_components/src/builder.rs:33-47`).
@@ -1029,11 +1030,12 @@ the guest was not changed.
   executes, here of the GPU server, and keeps two things in POSIX shared memory: the guest's memory and a
   ring of trace chunks (`crates/core/runner/src/native.rs:450-462`; `crates/core/jit/src/shm.rs:285,629`,
   `shm_open`), which Linux puts in `/dev/shm`. SP1's own comment puts the ring at "~5 × 256 MiB × 10/9 ≈
-  1.43 GiB" (`crates/core/executor/src/opts.rs:21`). A container started with the usual 64 MB of `/dev/shm`
-  would not hold it. `scripts/m5-gpu-setup.sh` asks for 4 GiB, an estimate with room to spare.
-  `crates/sp1` itself is built with the feature `profiling`, with which the portable executor is used
+  1.43 GiB" (`crates/core/executor/src/opts.rs:21`). A container of Docker that is started without another
+  size has 64 MB of `/dev/shm` ("If you omit the size entirely, the system uses 64m",
+  https://docs.docker.com/engine/containers/run/ , looked up 22 Nov 2026) and would not hold it.
+  `scripts/m5-gpu-setup.sh` asks for 4 GiB, an estimate with room to spare. `crates/sp1` itself is built with
+  the feature `profiling`, with which the portable executor is used
   (`crates/core/executor/src/build.rs:10-26`), so its own executor runs do not need this.
-
 - **Not verified:** everything about the CUDA prover and the native executor beyond what the source says,
   until part B runs them. Whether SP1's verifier is correct. How the kinds of proof compare in security;
   nothing here is a statement about that.
@@ -1052,7 +1054,7 @@ the guest was not changed.
 | Question | What was found |
 |---|---|
 | Is it a GeForce or Titan card? | No. NVIDIA's table of compute capabilities lists "NVIDIA L40S" in its column "Data Center", beside L4 and L40, at compute capability 8.9; the GeForce cards are in the column "Workstation/Consumer" (https://developer.nvidia.com/cuda/gpus, fetched 22 Nov 2026, the page has no date). Its product page is under https://www.nvidia.com/en-us/data-center/l40s/ (fetched 22 Nov 2026): "NVIDIA Ada Lovelace architecture", "48GB GDDR6 with ECC"; the words "GeForce" and "Titan" do not occur on it |
-| Can SP1's prover run on it? | By SP1's documentation, yes: compute capability 8.0 or higher and 24 GB or more (H6). The released server holds code for `sm_89` (H12). Not run. A third party measured SP1 5.2.3, the generation before, on one L40S (`docs/01-baseline.md`, section 3.4) |
+| Can SP1's prover run on it? | By SP1's documentation, yes: compute capability 8.0 or higher and 24 GB or more (H6). The released server holds the string `sm_89` (H12). Not run. A third party measured SP1 5.2.3, the generation before, on one L40S (`docs/01-baseline.md`, section 3.4) |
 | What does section 2.8 say? | "You agree that GeForce or Titan SOFTWARE: (i) is licensed for use only on GeForce or Titan hardware products you own, and (ii) is not licensed for datacenter deployment." (H1; https://www.nvidia.com/en-us/drivers/nvidia-license/, "v. February 25, 2025"; fetched again on 22 Nov 2026: the same version line and the same length of text, 43,980 characters, as the page read at milestone M0) |
 | Why it is read as not reaching this card | The section names GeForce or Titan software and GeForce or Titan hardware, and no other. By NVIDIA's own pages the L40S is neither. Section 1.1 grants the right to deploy the software "for your own use ... on infrastructure you own or lease" (H1). No other section of that licence was found to limit a card to owned hardware or to exclude a data centre (H1 lists what was read) |
 

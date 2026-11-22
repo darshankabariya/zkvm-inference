@@ -192,6 +192,9 @@ Read on 22 Nov 2026. File-and-line references, quotes and what was not read are 
   https://www.nvidia.com/en-us/drivers/nvidia-license/ ; the CUDA toolkit release notes,
   https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html . All fetched 22 Nov 2026; the pages
   carry no date unless one is given.
+- Docker's documentation on the default size of `/dev/shm`, https://docs.docker.com/engine/containers/run/ ,
+  and Ubuntu's package list on the glibc of 22.04, https://packages.ubuntu.com/jammy/libc6 ; both looked up
+  22 Nov 2026.
 - The terms of use of the rental provider, version of 1 Sep 2026, and two pages of its documentation, from
   copies saved on 22 Nov 2026; not fetched by this build and not tracked.
 - For the GPU machine, checked by SHA-256 and not run here: `rustup-init` 1.29.0

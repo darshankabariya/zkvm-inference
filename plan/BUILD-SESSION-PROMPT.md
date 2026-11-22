@@ -37,7 +37,7 @@ and needs the owner's go-ahead with a stated cost.
 A session for part B of M5 or later should also read
 `specs/SPEC-0003-integer-gpt2.md`, `specs/SPEC-0002-checked-matmul.md` (the check as built, the order and
 encoding of the hints, and in section 14 the open point on exit codes), `crates/README.md` (what the
-guest does in its two modes, why it stops and how the host reads the reason, the three Cargo
+guest does in its two modes, why it stops and how the host reads the reason, the four Cargo
 workspaces, what keeps the guest program the same file in every folder, the cycle tracker, the tamper
 tests, proving and verifying), `research/evidence/sp1-findings.md`, section H11 (what a verifier must require of the exit code;
 SP1's executor reports no exit code without gas estimation), `plan/DECISIONS.md`, P-8 and P-9, which

@@ -330,17 +330,18 @@ Mode checked only. In this order it
 3. with `--count`, runs the guest in SP1's executor for its cycles and prover gas, which SP1's provers do
    not report;
 4. sets up the key, proves, and asks SP1's own client about the proof once;
-5. requires the key to be the recorded one, and the public values to be the claim and the digest of the
-   logits of the native run;
-6. writes the proof file (`bincode`, what `SP1ProofWithPublicValues::save` writes), prints the public
-   values in hexadecimal and one `RESULT prove` line: prover, kind, mode, sizes, cycles and gas or
-   `not-counted`, seconds for building SP1's client, for the key, for proving and for the one verification,
-   the peak resident memory of this process, the size of the proof and of the public values, and the hash
-   of the verifying key.
+5. writes the proof file (`bincode`, what `SP1ProofWithPublicValues::save` writes), before anything is
+   concluded from it, so that a proof that took hours is not lost to a check that fails;
+6. requires the key to be the recorded one, SP1's client to accept, and the public values to be the claim and
+   the digest of the logits of the native run; prints the public values in hexadecimal and one `RESULT prove`
+   line: prover, kind, mode, sizes, cycles and gas or `not-counted`, seconds for building SP1's client, for
+   the key, for proving and for the one verification, the peak resident memory of this process, the size of
+   the proof and of the public values, and the hash of the verifying key.
 
 Defaults: the CPU prover, a compressed proof. `--log` shows SP1's progress log. `--prover cuda` needs a build
 with `--features cuda` on x86-64 Linux; there SP1's GPU server is another process, whose memory is not in
-`peak_rss_bytes`. The command says so, and on Linux reads the peaks of its own children from `/proc`.
+`peak_rss_bytes`. The command says so, and on Linux reads the peaks of its children from `/proc` when the
+proof is made (not tried: it needs the GPU machine).
 `--prover mock` makes SP1's mock, which is no proof; it exists to try the command.
 
 Two options and a command exist only for the tests of the verifier, which must refuse what they make:

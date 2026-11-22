@@ -146,11 +146,11 @@ The README is `crates/README.md`.
   followed by the reply, requires every reply token to be the top token of the logits before it, and
   commits the claim. `crates/claim` is the claim as bytes, shared by guest and host. `crates/sp1` builds
   the guest, runs it in SP1's local executor and compares what it commits with the native reference in
-  `crates/host`. Nothing is proved.
-- Three Cargo workspaces. The top-level one (`model`, `claim`, `host`, and since M3 `check`) must need
-  nothing of SP1 and build in seconds. `crates/guest` patches `sha2` to reach SP1's SHA-256 precompiles; the host's `sha2` stays
-  unpatched and computes the native values. `crates/sp1` holds everything that needs the SP1 SDK. Do not
-  merge them.
+  `crates/host`. Nothing is proved by that; the command that proves is in the section on milestone M5.
+- Four Cargo workspaces. The top-level one (`model`, `claim`, `host`, and since M3 `check`) must need
+  nothing of SP1 and build in seconds. `crates/guest` patches `sha2` to reach SP1's SHA-256 precompiles;
+  the host's `sha2` stays unpatched and computes the native values. `crates/sp1` holds everything that
+  needs the SP1 SDK. `crates/verifier`, since M5, needs SP1's verifier crate and no SDK. Do not merge them.
 - Versions: SP1 crates pinned with `=6.10.0`, as in `spike/m0`; nothing depends on `spike/m0`. Read the
   SP1 source at that tag before using a part of its API, and note what was read in
   `research/evidence/sp1-findings.md`.
