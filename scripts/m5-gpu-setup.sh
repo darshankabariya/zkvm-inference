@@ -7,7 +7,9 @@
 #   tar xf repo.tar && cd zkvm-inference
 #   scripts/m5-gpu-setup.sh ..                  the argument is the folder m5-bundle
 #
-# NOT RUN ON SUCH A MACHINE YET (README.md, "Set up", M5, says what was tried and where).
+# The run that is recorded (research/runs/M5-exit-test.md, part B) was made on 22 Nov 2026, on such a
+# machine with Ubuntu 24.04 and one NVIDIA L40S; it ended with SET UP. Not part of it: Ubuntu 22.04,
+# another card, and a system that has rustup or libcudart.so.12 already (README.md, "Set up", M5).
 #
 # What it does, in order. It stops at the first thing that is not as it should be.
 #   1. prints nvidia-smi, uname and lscpu;

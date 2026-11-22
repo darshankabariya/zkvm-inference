@@ -19,7 +19,7 @@
 #   gpt2-int.bin        the integer weights file of GPT-2 124M
 #   requests/           for each request, and for the smallest proof, the request file and the hints
 #   SHA256SUMS          the SHA-256 of each of these
-# GPT-2's weights and the hints are never tracked; this file is for the person's own machines.
+# GPT-2's weights and the hints are never tracked; this file is for the rented GPU machine.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 cd "$ROOT"

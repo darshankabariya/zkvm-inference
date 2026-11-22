@@ -94,14 +94,18 @@ fn start_log() {
 
 /// Writes the proof file. The first thing that is done with a proof: making one can take hours, and
 /// a check that fails afterwards must not lose it. Returns the size of the file.
-fn write_proof(proved: &Proved, proof_path: &str) -> Result<usize, String> {
+fn write_proof(proved: &Proved, backend: Backend, proof_path: &str) -> Result<usize, String> {
     let bytes = proof_bytes(&proved.proof)?;
     std::fs::write(proof_path, &bytes).map_err(|e| format!("{proof_path}: {e}"))?;
+    let kind = kind_of(&proved.proof.proof);
+    let what = match backend {
+        Backend::Mock => format!("a mock of a {kind} proof, which is no proof,"),
+        Backend::Cpu | Backend::Cuda => format!("a {kind} proof"),
+    };
     println!(
-        "proof file: {} bytes, sha256 {}, a {} proof for SP1 circuit version {}",
+        "proof file: {} bytes, sha256 {}, {what} for SP1 circuit version {}",
         bytes.len(),
         hex(&Sha256::digest(&bytes)),
-        kind_of(&proved.proof.proof),
         proved.proof.sp1_version
     );
     Ok(bytes.len())
@@ -246,7 +250,7 @@ async fn prove_request(args: &[String]) -> Result<(), String> {
     );
     let stdin = checked_stdin(&claim.encode(), &data, hint_bytes);
     let proved = prove(backend, GUEST_ELF, stdin, kind).await?;
-    let proof_len = write_proof(&proved, &out)?;
+    let proof_len = write_proof(&proved, backend, &out)?;
     if !any_program && proved.vk.bytes32() != recorded.vkey_bytes32 {
         return Err(format!(
             "the verifying key of the recorded guest program is {}, recorded is {}",
@@ -311,7 +315,7 @@ async fn prove_elf(args: &[String]) -> Result<(), String> {
         start_log();
     }
     let proved = prove(backend, Elf::from(bytes), stdin, kind).await?;
-    let proof_len = write_proof(&proved, &out)?;
+    let proof_len = write_proof(&proved, backend, &out)?;
     let fields = finish(&proved, backend, proof_len);
     println!(
         "RESULT prove-elf prover={} kind={} {fields}",

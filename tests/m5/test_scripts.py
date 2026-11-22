@@ -8,7 +8,11 @@ Run from anywhere: python3 -I tests/m5/test_scripts.py
 - scripts/m5-guard.sh stops a command for time and for memory, and passes an exit code on;
 - scripts/m5-gpu-run.sh, with stand-ins for the proving command, the verifier and nvidia-smi: the
   order of the proofs, the second try with a GPU server started beforehand, a failed proof, a refused
-  proof, the commitment the verifier is given, the time cap, the samples, the run in the background.
+  proof, the commitment the verifier is given, the time cap, the samples, the run in the background;
+- tests/m5/change.py on a made-up file in the form of a proof file: each copy differs from it where it
+  says, and nowhere else;
+- scripts/m5-gpu-verify.sh, with a stand-in for the verifier: it passes only if every changed copy is
+  refused for the expected reason.
 
 Everything that stands in for a card or a proof here was written by hand for these tests. Nothing in
 this file is output of a real card or machine, and no number in it is a measurement.
@@ -26,6 +30,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 SETUP = os.path.join(ROOT, "scripts", "m5-gpu-setup.sh")
 GUARD = os.path.join(ROOT, "scripts", "m5-guard.sh")
 RUN = os.path.join(ROOT, "scripts", "m5-gpu-run.sh")
+GPU_VERIFY = os.path.join(ROOT, "scripts", "m5-gpu-verify.sh")
+CHANGE = os.path.join(ROOT, "tests", "m5", "change.py")
+REQUEST_16 = os.path.join(ROOT, "tests", "requests", "gpt2-16x16.txt")
 
 
 def run(args, **more):
@@ -294,9 +301,6 @@ class GpuRun(unittest.TestCase):
         with open(os.path.join(self.folder, "verify.txt"), encoding="ascii") as f:
             first, second = f.read().splitlines()
 
-        def recorded(path):
-            with open(os.path.join(ROOT, path), encoding="ascii") as f:
-                return next(line.split()[1] for line in f if line.startswith("commitment "))
         self.assertIn("--commitment " + recorded("tests/fixtures/synth-c.greedy.txt"), first)
         self.assertIn("--commitment " + recorded("tests/expected/gpt2-int.digests.txt"), second)
 
@@ -331,6 +335,204 @@ class GpuRun(unittest.TestCase):
             time.sleep(0.5)
         self.assertIn("GPU RUN DONE: 1 proof(s)", text)
         self.assertIn("time cap 1 hours", text)
+
+
+def recorded(path):
+    """The model commitment of a tracked file of recorded digests."""
+    with open(os.path.join(ROOT, path), encoding="ascii") as f:
+        return next(line.split()[1] for line in f if line.startswith("commitment "))
+
+
+def made_up_proof(request):
+    """A made-up file in the form of a proof file (crates/verifier/src/lib.rs, `ProofFile`): 4,000 bytes
+    that are no proof, then the public values of the request, then the version and the last byte."""
+    with open(request, encoding="ascii") as f:
+        fields = dict(line.split(" ", 1) for line in f.read().splitlines() if not line.startswith("#"))
+
+    def words(text):
+        tokens = [int(x) for x in text.split()]
+        return b"".join(n.to_bytes(4, "little") for n in [len(tokens)] + tokens)
+    semantics = fields["semantics"].encode()
+    values = (b"\x01\0\0\0" + bytes.fromhex(fields["commitment"]) + len(semantics).to_bytes(4, "little") + semantics +
+              words(fields["prompt"]) + words(fields["reply"]) + bytes(range(32)))
+    return (bytes(i * 7 % 251 for i in range(4000)) + len(values).to_bytes(8, "little") + values +
+            (6).to_bytes(8, "little") + b"v6.1.0" + b"\0")
+
+
+class Change(unittest.TestCase):
+    """The changed copies that the verifier is shown."""
+
+    def check(self, request, proof_bytes, out):
+        def read(name, how="rb"):
+            with open(os.path.join(out, name), how) as f:
+                return f.read()
+
+        def differing(name):
+            other = read(name)
+            self.assertEqual(len(other), len(proof_bytes), name)
+            return [i for i in range(len(other)) if other[i] != proof_bytes[i]]
+
+        with open(request, encoding="ascii") as f:
+            before = f.read().splitlines()
+        for name, field in [("commitment.txt", "commitment"), ("semantics.txt", "semantics"),
+                            ("prompt.txt", "prompt"), ("reply.txt", "reply")]:
+            after = read(name, "r").splitlines()
+            changed = [(a, b) for a, b in zip(before, after, strict=True) if a != b]
+            self.assertEqual(len(changed), 1, name)
+            a, b = changed[0][0].split(), changed[0][1].split()
+            self.assertEqual((a[0], len(a)), (field, len(b)))
+            self.assertEqual(sum(x != y for x, y in zip(a, b)), 1, name)
+        # The last token of the reply, in the public values: one place, 32 bytes of digest and 15 of
+        # the version before the end of the file; its lowest byte is the only one that changes here.
+        places = differing("public-values.proof")
+        self.assertEqual(places, [len(proof_bytes) - 15 - 32 - 4])
+        reply = next(x for x in before if x.startswith("reply ")).split()
+        self.assertEqual(read("public-values.proof")[places[0]], (int(reply[-1]) + 1) % 256)
+        self.assertEqual(differing("flipped.proof"), [len(proof_bytes) // 2])
+        self.assertEqual(read("half.proof"), proof_bytes[:len(proof_bytes) // 2])
+        self.assertEqual(read("short.proof"), proof_bytes[:-1])
+
+    def test_a_proof_a_request_and_a_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            proof = os.path.join(folder, "made-up.proof")
+            with open(proof, "wb") as f:
+                f.write(made_up_proof(REQUEST_16))
+            out = os.path.join(folder, "copies")
+            done = run(["python3", "-I", CHANGE, proof, REQUEST_16, out])
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn("prompt token 0 changed from 464 to 465", done.stdout)
+            self.assertIn("reply token 15 changed from 553 to 554", done.stdout)
+            self.check(REQUEST_16, made_up_proof(REQUEST_16), out)
+
+    def test_the_folder_of_the_exit_test_of_part_a(self):
+        with tempfile.TemporaryDirectory() as folder:
+            request = os.path.join(folder, "synth-c-4x5.txt")
+            with open(request, "w", encoding="ascii") as f:
+                f.write("# made up\ncommitment " + "ab" * 32 + "\nsemantics intgpt2-v1\nprompt 1 2 3 4\nreply 5 6 7 8 9\n")
+            with open(os.path.join(folder, "synth-c.proof"), "wb") as f:
+                f.write(made_up_proof(request))
+            done = run(["python3", "-I", CHANGE, folder])
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertTrue(done.stdout.startswith(f"in {folder}/changed:\n"), done.stdout)
+            self.check(request, made_up_proof(request), os.path.join(folder, "changed"))
+
+    def test_a_proof_of_another_request_is_an_error(self):
+        with tempfile.TemporaryDirectory() as folder:
+            proof = os.path.join(folder, "made-up.proof")
+            with open(proof, "wb") as f:
+                f.write(made_up_proof(REQUEST_16)[:-1] + b"\x01")
+            self.assertNotEqual(run(["python3", "-I", CHANGE, proof, REQUEST_16, folder]).returncode, 0)
+            with open(proof, "wb") as f:
+                f.write(made_up_proof(REQUEST_16))
+            other = os.path.join(ROOT, "tests", "requests", "gpt2-512x512.txt")
+            self.assertNotEqual(run(["python3", "-I", CHANGE, proof, other, folder]).returncode, 0)
+
+
+# A stand-in for intgpt2-verify in front of scripts/m5-gpu-verify.sh: it looks at the names of the files it is
+# given and says what the real one should say. `WRONG=name` makes it accept that copy; `REASON` makes it
+# give that word for every refusal.
+JUDGE = """#!/bin/sh
+echo "$*" >> "$STAND_IN/verify.txt"
+word=""
+mode=checked
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --proof) proof="$2" ;;
+    --request) request="$2" ;;
+    --commitment) commitment="$2" ;;
+    --mode) mode="$2" ;;
+  esac
+  shift
+done
+named="$(sed -n 's/^commitment //p' "$request")"
+case "$(basename "$proof")" in
+  public-values.proof) word=public-values ;;
+  flipped.proof) word=proof ;;
+  half.proof|short.proof) word=file ;;
+esac
+if [ -z "$word" ]; then
+  case "$(basename "$request")" in
+    commitment.txt) word=claim-commitment ;;
+    semantics.txt) word=claim-semantics ;;
+    prompt.txt) word=claim-prompt ;;
+    reply.txt) word=claim-reply ;;
+  esac
+fi
+[ "$named" = "$commitment" ] || word=request
+[ "$mode" = checked ] || word=claim-mode
+if [ -n "$word" ] && [ "$word" != "${WRONG:-}" ]; then
+  echo "REFUSED ${REASON:-$word}: a stand-in"
+  exit 1
+fi
+echo "VERIFIED"
+"""
+
+
+class GpuVerify(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.folder = self.tmp.name
+        self.judge = os.path.join(self.folder, "intgpt2-verify")
+        with open(self.judge, "w", encoding="ascii") as f:
+            f.write(JUDGE)
+        os.chmod(self.judge, os.stat(self.judge).st_mode | stat.S_IXUSR)
+        self.proof = os.path.join(self.folder, "gpu-16x16-made-up.proof")
+        with open(self.proof, "wb") as f:
+            f.write(made_up_proof(REQUEST_16))
+
+    def start(self, *args, **env):
+        everything = dict(os.environ)
+        everything.update({"STAND_IN": self.folder, "M5_VERIFY": self.judge,
+                           "M5_CHANGED": os.path.join(self.folder, "changed")})
+        everything.update(env)
+        return run([GPU_VERIFY, *args], env=everything)
+
+    def test_every_case_as_expected(self):
+        out = self.start(self.proof)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("VERIFIER cases=11 faults=0", out.stdout)
+        self.assertEqual(out.stdout.count(" pass: accepted, exit code 0"), 1)
+        self.assertEqual(out.stdout.count(" pass: refused for the expected reason, exit code 1"), 10)
+        self.assertTrue(out.stdout.rstrip().endswith("M5 GPU PROOF VERIFIED, 10 CHANGED CASES REFUSED"), out.stdout)
+        # What the verifier is given: the commitment of the repository, except in the cases about it.
+        with open(os.path.join(self.folder, "verify.txt"), encoding="ascii") as f:
+            calls = f.read().splitlines()
+        self.assertEqual(len(calls), 12)                           # once in full, then the 11 cases
+        commitment = recorded("tests/expected/gpt2-int.digests.txt")
+        self.assertEqual(sum("--commitment " + commitment in call for call in calls), 10)
+        # Nothing of the proof file itself changed.
+        with open(self.proof, "rb") as f:
+            self.assertEqual(f.read(), made_up_proof(REQUEST_16))
+
+    def test_a_copy_that_is_accepted_fails_the_script(self):
+        for word in ["claim-mode", "claim-commitment", "claim-prompt", "claim-reply", "public-values", "proof", "file"]:
+            out = self.start(self.proof, WRONG=word)
+            self.assertNotEqual(out.returncode, 0, word)
+            self.assertIn("FAIL: expected 'REFUSED " + word + ":'", out.stdout, word)
+            self.assertNotIn("REFUSED\n", out.stdout)
+            self.assertNotIn("M5 GPU PROOF VERIFIED", out.stdout)
+
+    def test_a_refusal_for_another_reason_fails_the_script(self):
+        out = self.start(self.proof, REASON="file")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("VERIFIER cases=11 faults=8", out.stdout)        # two of the ten are refused for `file`
+        self.assertNotIn("M5 GPU PROOF VERIFIED", out.stdout)
+
+    def test_a_proof_that_is_refused_fails_the_script(self):
+        with open(self.judge, "w", encoding="ascii") as f:
+            f.write("#!/bin/sh\necho 'REFUSED proof: a stand-in'\nexit 1\n")
+        out = self.start(self.proof)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("REFUSED proof: a stand-in", out.stdout)
+        self.assertNotIn("\nexit code 0", out.stdout)
+        self.assertNotIn("CASE", out.stdout)                       # it stops there
+
+    def test_arguments(self):
+        for args in [(), (os.path.join(self.folder, "missing.proof"),), (self.proof, "missing.txt"),
+                     (self.proof, REQUEST_16, "more")]:
+            out = self.start(*args)
+            self.assertEqual(out.returncode, 2, f"{args}: {out.stdout}{out.stderr}")
 
 
 if __name__ == "__main__":

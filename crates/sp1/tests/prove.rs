@@ -105,8 +105,16 @@ fn the_command_writes_a_proof_file_and_one_result_line() {
     ] {
         assert!(results[0].contains(field), "{field:?} in {}", results[0]);
     }
-    // A mock proof is announced as what it is.
+    // A mock proof is announced as what it is, also in the line about its file.
     assert!(stdout.contains("A mock proof is no proof"), "{stdout}");
+    let file_line = stdout
+        .lines()
+        .find(|l| l.starts_with("proof file: "))
+        .unwrap();
+    assert!(
+        file_line.contains(", a mock of a compressed proof, which is no proof, "),
+        "{file_line}"
+    );
     assert!(
         stdout.contains("no other process is in this figure"),
         "{stdout}"

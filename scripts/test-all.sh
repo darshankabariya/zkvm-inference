@@ -14,6 +14,9 @@
 #                                 of --quick: steps 6 and 8; and so are the tests of the verifier that
 #                                 need no proof: step 9
 #
+# Not run by it: scripts/m5-gpu-verify.sh on a proof made on the GPU machine (part B of M5), because no
+# proof is tracked. Step 9 runs that script with a stand-in for the verifier.
+#
 # Prerequisites: README.md, "Set up" (Rust, Python 3, the SP1 toolchain 6.10.0, protoc, uv), then
 #   scripts/m1-setup.sh --env-only   for --quick (the Python environment of convert/), or
 #   scripts/m1-setup.sh              for everything (also downloads GPT-2 124M and converts it).

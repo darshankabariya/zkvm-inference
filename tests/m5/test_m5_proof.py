@@ -19,8 +19,8 @@ CYCLES = {"16": 3260186740, "64": 4536845609, "512": 22108731834}
 GAS = {"16": 4557022592, "64": 6345161780, "512": 31330818140}
 
 
-def run(path):
-    return subprocess.run([sys.executable, "-I", SCRIPT, path], capture_output=True, text=True, timeout=120)
+def run(*paths):
+    return subprocess.run([sys.executable, "-I", SCRIPT, *paths], capture_output=True, text=True, timeout=120)
 
 
 class Gpu(unittest.TestCase):
@@ -64,6 +64,31 @@ class Gpu(unittest.TestCase):
     def test_memory_and_samples(self):
         self.assertIn("another process: 20,000,000,000 bytes = 20.00 GB", self.out)
         self.assertIn("16x16: GPU memory in use 30,000 MiB; GPU server 20,000,000 KiB = 20.48 GB", self.out)
+
+    def test_a_table_of_samples(self):
+        self.assertIn("gpu-made-up-16x16: 4 samples over 15 s; GPU utilisation 0 % in 2 of them and 90 % or more in 1 "
+                      "(measured), 40.0 % on average over the samples (derived); largest GPU memory in use 30,000 MiB "
+                      "(measured)", self.out)
+
+    def test_a_table_of_samples_in_a_file_of_its_own(self):
+        # As scripts/m5-gpu-run.sh leaves it, beside the log.
+        with tempfile.TemporaryDirectory() as folder:
+            log, samples = os.path.join(folder, "run.log"), os.path.join(folder, "gpu-x.samples.csv")
+            with open(os.path.join(HERE, "made-up-gpu-run.txt"), encoding="ascii") as f:
+                lines = f.read().splitlines()
+            at = lines.index("$ cat out/m5/gpu-made-up-16x16.samples.csv")
+            with open(log, "w", encoding="ascii") as f:
+                f.write("\n".join(lines[:at]) + "\n")
+            with open(samples, "w", encoding="ascii") as f:
+                f.write("\n".join(lines[at + 1:]) + "\n")
+            out = run(log, samples)
+            self.assertEqual(out.returncode, 0, out.stderr)
+            self.assertIn("gpu-x: 4 samples over 15 s; GPU utilisation 0 % in 2 of them", out.stdout)
+            self.assertIn(f"measured inputs: {log}, {samples};", out.stdout)
+            # The figures of the proofs are the same as from one file.
+            self.assertEqual(out.stdout.split("\n", 1)[1].replace("gpu-x:", "gpu-made-up-16x16:"),
+                             self.out.split("\n", 1)[1])
+            self.assertNotIn("gpu-x", run(log).stdout)
 
     def test_a_mock_gives_no_figure(self):
         self.assertIn("a mock: no proof, nothing is derived from its times", self.out)

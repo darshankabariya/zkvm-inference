@@ -2,13 +2,14 @@
 """Figures derived from proofs of the checked guest (milestone M5): the integer GPT-2 of SPEC-0003
 proved with SP1's prover (design 2, specs/SPEC-0002-checked-matmul.md).
 
-Run: python3 -I model/m5_proof.py [file]
+Run: python3 -I model/m5_proof.py [file...]
 
 Nothing measured is typed in here. The measured inputs are read from a file, by default the
 recorded transcript research/runs/M5-exit-test.md; the file may also be the output of
-scripts/m5-exit-test.sh or the log of scripts/m5-gpu-run.sh alone. They are the lines `RESULT
+scripts/m5-exit-test.sh or the log of scripts/m5-gpu-run.sh alone, and after it the files of samples
+(gpu-*.samples.csv) that the latter leaves beside its log. They are the lines `RESULT
 prove` and `RESULT prove-elf` that `intgpt2-sp1` prints about one proof, the lines `SAMPLES` of
-scripts/m5-gpu-run.sh, and the lines of /usr/bin/time. "measured" marks a value copied from the
+scripts/m5-gpu-run.sh and its tables of samples, and the lines of /usr/bin/time. "measured" marks a value copied from the
 file or from the record of milestone M3; "derived" marks arithmetic done here; "projected" marks
 the rate of one proof applied to a request that was not proved (grades: README.md).
 
@@ -25,7 +26,8 @@ What it prints:
 - the requests of 64 + 64 and 512 + 512 tokens projected from a proof of GPT-2 124M made on a GPU, if
   the file has one, at the rate in cycles and at the rate in PGU, and beside them the proofs of these
   requests, if the file has them;
-- the largest samples, and the wall time and memory of the commands shown under /usr/bin/time.
+- the largest samples, for a whole table of samples how busy the GPU was, and the wall time and memory
+  of the commands shown under /usr/bin/time.
 
 A proof of a synthetic model on a CPU gives no projection: its rate is that of another machine, of
 another prover and of a run so short that the fixed work of the prover is most of it.
@@ -47,6 +49,9 @@ RE_PROVE = re.compile(r"^RESULT (prove|prove-elf) (.*)$")
 RE_SAMPLES = re.compile(r"^SAMPLES (.*)$")
 RE_MEMORY = re.compile(r"^\s*(\d+)\s+(maximum resident set size|peak memory footprint)\s*$")
 RE_REAL = re.compile(r"^\s*([0-9.]+) real\s")
+SAMPLES_HEADER = "seconds,gpu_mem_mib,gpu_util_percent,gpu_server_rss_kib,prove_rss_kib"
+RE_SAMPLES_ROW = re.compile(r"^(\d+),(\d+),(\d+),(\d+),(\d*)$")
+RE_SAMPLES_FILE = re.compile(r"([^\s/]+)\.samples\.csv")
 
 
 def load(name):
@@ -60,26 +65,53 @@ def fields(text):
     return dict(item.split("=", 1) for item in text.split())
 
 
-def parse(path):
-    """(proofs, samples) of a file, each in order. The log of scripts/m5-gpu-run.sh prints the line
+def parse(paths):
+    """(proofs, samples) of the files, each in order. The log of scripts/m5-gpu-run.sh prints the line
     of a proof twice, in the output of the proof and at the end; a line that is the same as an
     earlier one, to the last digit of its times, is the same proof and is taken once."""
     proofs, samples, seen = [], [], set()
-    if not os.path.exists(path):
-        sys.exit(f"{path} does not exist; scripts/m5-exit-test.sh makes a run")
+    for path in paths:
+        if not os.path.exists(path):
+            sys.exit(f"{path} does not exist; scripts/m5-exit-test.sh makes a run")
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                line = line.rstrip("\n")
+                m = RE_PROVE.match(line)
+                if m and line not in seen:
+                    seen.add(line)
+                    proofs.append(dict(fields(m.group(2)), command=m.group(1)))
+                    continue
+                m = RE_SAMPLES.match(line)
+                if m and line not in seen:
+                    seen.add(line)
+                    samples.append(fields(m.group(1)))
+    return proofs, samples
+
+
+def sample_tables(path):
+    """The tables of samples of a file, [(name, rows)]: a header line and the rows below it. The name is
+    that of the file itself if it is one that scripts/m5-gpu-run.sh wrote, else of the file that the
+    command above the header names."""
+    tables, rows = [], None
+    m = RE_SAMPLES_FILE.search(os.path.basename(path))
+    name = m.group(1) if m else "a table without a name"
     with open(path, encoding="utf-8") as f:
         for line in f:
             line = line.rstrip("\n")
-            m = RE_PROVE.match(line)
-            if m and line not in seen:
-                seen.add(line)
-                proofs.append(dict(fields(m.group(2)), command=m.group(1)))
+            if line.startswith("$ "):
+                m = RE_SAMPLES_FILE.search(line)
+                name, rows = m.group(1) if m else "a table without a name", None
                 continue
-            m = RE_SAMPLES.match(line)
-            if m and line not in seen:
-                seen.add(line)
-                samples.append(fields(m.group(1)))
-    return proofs, samples
+            if line == SAMPLES_HEADER:
+                rows = []
+                tables.append((name, rows))
+                continue
+            m = RE_SAMPLES_ROW.match(line)
+            if m and rows is not None:
+                rows.append([int(x or 0) for x in m.groups()])
+            else:
+                rows = None
+    return [(n, r) for n, r in tables if r]
 
 
 def recorded_counts():
@@ -201,6 +233,18 @@ def print_samples(samples):
               f"{kib * 1024 / GB:.2f} GB of resident memory; {s['samples']} samples")
 
 
+def print_tables(tables):
+    if not tables:
+        return
+    print("== tables of samples: how busy the GPU was, as nvidia-smi gave it at each sample, over the whole command, the "
+          "set-up of the key included")
+    for name, rows in tables:
+        busy = [r[2] for r in rows]
+        print(f"  {name}: {len(rows)} samples over {rows[-1][0] - rows[0][0]:,d} s; GPU utilisation 0 % in {busy.count(0)} of them "
+              f"and 90 % or more in {sum(b >= 90 for b in busy)} (measured), {sum(busy) / len(busy):.1f} % on average over the "
+              f"samples (derived); largest GPU memory in use {max(r[1] for r in rows):,d} MiB (measured)")
+
+
 def timed_commands(path):
     """The commands of a file that are shown with `/usr/bin/time -l` somewhere in them, in order,
     with the wall time, the maximum resident set size and, where it is shown, the peak memory
@@ -227,8 +271,8 @@ def timed_commands(path):
     return commands
 
 
-def print_timed(path):
-    timed = [t for t in timed_commands(path) if "real" in t and "rss" in t]
+def print_timed(paths):
+    timed = [t for path in paths for t in timed_commands(path) if "real" in t and "rss" in t]
     if not timed:
         return
     print("== wall time, largest resident set and, where shown, peak memory footprint of every command shown with "
@@ -241,8 +285,8 @@ def print_timed(path):
         print(f"  {t['real']:8.2f} s  {t['rss']:>14,d} bytes = {t['rss'] / GB:5.2f} GB{footprint}  {command}")
 
 
-def report(path, shown):
-    proofs, samples = parse(path)
+def report(paths, shown):
+    proofs, samples = parse(paths)
     if not proofs:
         sys.exit(f"{shown}: no RESULT prove line")
     recorded = recorded_counts()
@@ -251,16 +295,17 @@ def report(path, shown):
     print_cpu_note(proofs)
     print_projections(proofs, recorded)
     print_samples(samples)
-    print_timed(path)
+    print_tables([t for path in paths for t in sample_tables(path)])
+    print_timed(paths)
 
 
 def main():
     args = sys.argv[1:]
-    # The file is named as it was given, so that a script that scrubs its own paths finds it.
+    # The files are named as they were given, so that a script that scrubs its own paths finds them.
     if args:
-        report(args[0], args[0])
+        report(args, ", ".join(args))
     else:
-        report(DEFAULT_TRANSCRIPT, "research/runs/M5-exit-test.md")
+        report([DEFAULT_TRANSCRIPT], "research/runs/M5-exit-test.md")
 
 
 if __name__ == "__main__":
