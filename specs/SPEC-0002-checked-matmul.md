@@ -3,7 +3,9 @@
 Status: **Draft**, 22 Nov 2026 (first written 20 Nov 2026). Not reviewed. It makes no security claim.
 Sections 2 to 8 write down what milestone M3 built for the integer GPT-2 of `SPEC-0003`, exactly enough
 for a second implementation. Section 9 is a sketch, not a proof, and no security level may be claimed
-from it or from anything else in this document. The technique is Freivalds' check (1977), long used
+from it or from anything else in this document. Milestone M4 added tamper tests (section 13). They
+changed nothing in what is specified here, and a tamper test that passes shows that one change was
+rejected, not that the check rejects every wrong value. The technique is Freivalds' check (1977), long used
 inside circuits for machine learning; nothing here is new (`docs/03-prior-art.md`).
 
 ## 1. Idea
@@ -122,6 +124,14 @@ If a check fails the guest stops with a panic, which SP1 reports as exit code 1,
 does a number of hints other than the one the request implies, before any check is made, and a hint left
 unused after the forward pass (section 8). In the guest the check that fails first stops the run; the
 native implementation reports the first failure with its product, block, head and position.
+
+The guest names the failure too, in the message of its panic: `mode checked rejects: Check { kind: K,
+block: B, head: H, position: T }`, with the kind of product, the block (the number of blocks, `L`, for
+product 7), the head and the position of the first check that failed; for a wrong number of hints,
+`the hints do not have the length the request implies: Length { expected: Some(N), found: M }`. The
+message reaches the host on the guest's standard error. The tamper tests of milestone M4 require the
+exit code, the empty public values and this message together (`crates/README.md`, "Tamper tests").
+Which exit code a failed check should end with is an open point (section 14).
 
 ## 5. How many multiply-accumulates
 
@@ -271,6 +281,15 @@ the forward pass every hint must have been taken. The cut into calls is part of 
 because it fixes the order; `intgpt2_check::calls` is the one place in the code that makes it, and the
 guest, the witness and the native check take it from there.
 
+Once the number is `N`, the forward pass of the request takes exactly `N` values in this order, so in
+the guest as built the last requirement cannot fail, and neither can the implementation's refusal of a
+product asked for out of order. No input of the tamper tests reaches either; they are tested natively
+by driving the check directly (`crates/check/tests/synthetic.rs`).
+
+The order above was written out a second time, from this section alone, for the tamper tests of
+milestone M4 (`Layout` in `crates/host/src/tamper.rs`). A test compares it with the products the
+forward pass asks for, and it is what tells those tests which check a changed hint must fail.
+
 The host makes the hints with the command `intgpt2 witness`: a native run of the same forward pass in the
 same calls, with every product computed and written down.
 
@@ -357,9 +376,20 @@ tokens (derived, `python3 -I model/m3_checked.py`; `docs/02-designs.md`).
 | mode checked natively on the synthetic models: honest hints pass and give the logits of the plain forward pass; every hint of one request changed by one is rejected; wrong lengths, hints of another request, hints left over | `crates/check/tests/synthetic.rs`; the same in Python, `convert/tests/test_check.py` |
 | the guest in mode checked on the synthetic models gives the digests of mode plain and of the native run; one wrong hinted value in each kind of product makes it stop; the hints it must refuse | `crates/sp1/tests/guest.rs` |
 | the request of 16 + 16 tokens on GPT-2 124M in mode checked | `scripts/m3-exit-test.sh` |
+| tamper tests, natively, on the synthetic models (milestone M4): the order of section 8, written out again, is the order of the forward pass; every hinted value of one request per model, changed in four ways, is rejected by the check of its own product, block, head and position; every tamper case ends for the expected reason | `crates/host/tests/tamper.rs` |
+| tamper tests in the guest on the synthetic models: every case stops the guest with exit code 1, no public values and the expected message; a seeded sample of changed hints; a stop for another reason does not pass | `crates/sp1/tests/tamper.rs` |
+| tamper tests on GPT-2 124M, the request of 16 + 16 tokens: a changed weight, prompt token, reply token and hint, 27 cases that the guest must refuse and 2 that it must accept | `scripts/m4-exit-test.sh`; recorded in `research/runs/M4-exit-test.md` |
 
 A check that rejects the changed values that were tried is not thereby shown to reject all wrong values.
-The full set of tamper tests on GPT-2 124M is milestone M4.
+The tamper tests change one thing at a time, by small steps or by values drawn from a seeded generator
+that knows nothing of the challenges. A prover who chooses a wrong value with care is the subject of
+section 9, which is a sketch.
+
+One of the cases deserves a word because of what it does show. A hinted value changed by one can be
+rounded away by the requantisation that follows it: the operands of every later product, the residual
+stream and every logit are then what they were, and a guest that took its products from the hints
+without checking them would compute the same reply. The check of that product rejects it all the same
+(case `hint-absorbed`; `downstream` in `crates/host/src/tamper.rs` is the comparison).
 
 ## 14. Open points
 
@@ -375,10 +405,19 @@ The full set of tamper tests on GPT-2 124M is milestone M4.
 - **One 127-bit field or two 61-bit copies.** Only the second was built and measured.
 - **The hash that expands the seed.** One SHA-256 of one block per four entries; 0.5 % of the cycles of
   the full request (derived). The entries have the small bias of section 6.
-- **Exit codes.** A failed check is a panic, exit code 1. SP1 6.10.0 halts with exit code 3 when a guest
-  reads past its input, to tell a prover's bad input from a panic of the program
-  (`research/evidence/sp1-findings.md`, section H9). Whether a failed check should do the same, and what
-  an exit code means for a proof, is for milestones M4 and M5.
+- **Exit codes.** A failed check is a panic, exit code 1, and so is every other requirement of the
+  guest (measured for each at milestone M4). SP1 6.10.0 has another code, 3, with which it halts a
+  guest that reads past its input, and a function for it, `halt_invalid_hint`, whose comment says what
+  should call it and why (`crates/zkvm/lib/src/lib.rs`, lines 24 to 37, at commit `d83ed91`): "Patches
+  should call this on any hint check that would otherwise panic, so a malicious prover cannot forge a
+  "panicked" proof by feeding wrong hints." The comment, how SP1's verifiers treat exit codes, and what
+  follows for milestones M5 and M6 are in `research/evidence/sp1-findings.md`, section H11. In short: a
+  verifier must accept exit code 0 and nothing else, which is what SP1's does unless asked otherwise; a
+  run that failed commits no public values and says nothing about its claim, whichever code it ends
+  with; so for a verifier that accepts only 0 the choice between 1 and 3 changes nothing. **Whether a
+  failed check of this guest should end with code 3 is not decided** (`plan/DECISIONS.md`, P-9). It
+  would change the guest program, so the runs of milestone M3 would have to be recorded again. The
+  milestone that read this did not change the guest.
 - **The loops are not tuned.** The compiler did not unroll them; the running sum of the scores check is
   reduced at every step (50 instructions per key entry for the pair, `model/guest_loops.py`).
 - **The cut into calls** (section 8) is a property of this build. A prover that splits a request

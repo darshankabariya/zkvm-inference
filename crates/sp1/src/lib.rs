@@ -6,7 +6,14 @@
 //! .light()` builds a client that executes but cannot prove; `client.execute(elf, stdin)` returns
 //! the public values and an `ExecutionReport` with per-opcode counts, the prover gas and, with
 //! the feature `profiling` of `sp1-sdk`, the totals of the cycle tracker. A guest that panics does
-//! not make `execute` fail: the report carries a non-zero exit code.
+//! not make `execute` fail: the report carries a non-zero exit code, but only when gas estimation
+//! is on ([`Run::exit_code`]); the message of the panic reaches the host on the guest's standard
+//! error ([`Run::panic`]). What was read for this is in `research/evidence/sp1-findings.md`,
+//! section H11.
+//!
+//! [`tamper`] runs the tamper cases of milestone M4 through the guest.
+
+pub mod tamper;
 
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -44,12 +51,58 @@ pub struct Run {
     /// Wall time of the `execute` call: loading the program, executing it, and (when gas is on)
     /// the gas estimation that runs alongside.
     pub wall: Duration,
+    /// Whether SP1's gas estimation was on. Without it the report has no cycle count and no exit
+    /// code.
+    pub gas: bool,
+    /// What the guest wrote to its standard error: SP1 hands the host the last 2 KiB of it.
+    pub stderr: String,
+}
+
+/// A panic of the guest, as its standard error tells it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuestPanic {
+    /// The source file that raised it, as the guest program names it: relative to the guest's
+    /// workspace, for example `src/main.rs` or `check/src/checked.rs`.
+    pub file: String,
+    /// File, line and column.
+    pub location: String,
+    /// The message.
+    pub message: String,
+}
+
+/// Reads a panic out of what a guest wrote to its standard error. The standard library of the
+/// guest writes a line `thread '...' panicked at FILE:LINE:COLUMN:`, then the message, then a
+/// line `stack backtrace:`; SP1's `sys_panic` writes the message once more before it halts with
+/// exit code 1 (seen in the output of the runs; `crates/zkvm/entrypoint/src/syscalls/sys.rs` at
+/// release 6.10.0 for the last step).
+pub fn parse_panic(stderr: &str) -> Option<GuestPanic> {
+    let (_, rest) = stderr.split_once("panicked at ")?;
+    let (location, rest) = rest.split_once('\n')?;
+    let location = location.strip_suffix(':').unwrap_or(location);
+    let message = match rest.split_once("\nstack backtrace:") {
+        Some((message, _)) => message,
+        None => rest.trim_end_matches('\n'),
+    };
+    Some(GuestPanic {
+        file: location.split(':').next().unwrap_or("").to_string(),
+        location: location.to_string(),
+        message: message.to_string(),
+    })
 }
 
 impl Run {
-    /// 0 if the guest ran to its end; SP1 reports a panic as 1.
-    pub fn exit_code(&self) -> u64 {
-        self.report.exit_code
+    /// The exit code of the guest as SP1 reports it: 0 if it ran to its end, 1 for a panic, 3 if
+    /// SP1 halted it for reading past its input. `None` for a run made with gas estimation off:
+    /// at release 6.10.0 the exit code reaches the report through the gas-estimating executor,
+    /// and without it the report holds 0 whatever the guest did (read in
+    /// `crates/prover/src/worker/prover/execute.rs`, and measured: `tests/tamper.rs`).
+    pub fn exit_code(&self) -> Option<u64> {
+        self.gas.then_some(self.report.exit_code)
+    }
+
+    /// The panic of the guest, if its standard error tells of one.
+    pub fn panic(&self) -> Option<GuestPanic> {
+        parse_panic(&self.stderr)
     }
 
     /// RISC-V instructions executed, `ecall` included. This is what the documents call cycles.
@@ -169,16 +222,21 @@ async fn execute_inputs(
     if let Some(hints) = hint_bytes {
         stdin.write_vec(hints);
     }
+    let (stderr_tx, stderr_rx) = tokio::sync::watch::channel(String::new());
     let start = Instant::now();
     let (public_values, report) = client
         .execute(GUEST_ELF, stdin)
         .calculate_gas(gas)
+        .stderr(stderr_tx)
         .await
         .expect("SP1 executor returned an error");
+    let stderr = stderr_rx.borrow().clone();
     Run {
         public_values,
         report,
         wall: start.elapsed(),
+        gas,
+        stderr,
     }
 }
 
@@ -213,11 +271,10 @@ pub fn hints(claim: &Claim, weights_file: &[u8]) -> Result<Vec<i32>, String> {
 /// Compares an accepted run with the claim it was given and with the native forward pass.
 /// Returns one line per check that passed, or what differs.
 pub fn check(run: &Run, claim: &Claim, native: &Reference) -> Result<Vec<String>, String> {
-    if run.exit_code() != 0 {
-        return Err(format!(
-            "the guest stopped with exit code {}",
-            run.exit_code()
-        ));
+    // With gas estimation off SP1 reports no exit code. The guest commits its public values as
+    // its last step, so public values that are the claim and a digest say that it got there.
+    if let Some(code) = run.exit_code().filter(|code| *code != 0) {
+        return Err(format!("the guest stopped with exit code {code}"));
     }
     let (committed, digest) = split_public_values(run.committed())
         .map_err(|e| format!("the public values are not a claim and a digest: {e:?}"))?;

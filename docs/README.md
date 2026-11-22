@@ -24,7 +24,11 @@ what is still a guess. It contains no build planning; that lives in `../plan/`.
     on 21 Nov 2026, and on 22 Nov 2026 for the whole integer forward pass of GPT-2 124M, first as ordinary
     code on a short request and then with every matrix product checked instead of computed, up to a full
     request (`05-open-questions.md`, "What milestone M0 measured", "What milestone M2 measured" and "What
-    milestone M3 measured"). Nothing has been proved, and no security claim is made for the check.
+    milestone M3 measured"). The same day the checked guest was given changed inputs, a changed weight,
+    prompt token, reply token or hint, in 27 cases, and stopped in each for the reason the change
+    implies (measured; "What milestone M4 showed"). Nothing has been proved, and no security claim is
+    made for the check: a changed input that was refused says nothing about the ones that were not
+    tried.
 
 ## The three paths
 
@@ -34,7 +38,7 @@ what is still a guess. It contains no build planning; that lives in `../plan/`.
 | Analogy | An auditor mixes the finished totals with secret random numbers and compares one number per row | The workshop buys one machine for the job that never stops | A kitchen of stations with a chef who can still do a step by hand |
 | Change to the zkVM | none | one precompile, once | several precompiles, once |
 | A new model needs | new guest code | new guest code | new guest code; uncovered operations run slower, not blocked |
-| Estimated cost, × serving | 2 x 10^5 to 3 x 10^5 (projected from rates measured on GPT-2 124M) | 2 x 10^4 to 1.5 x 10^5 | 10^3 to 10^4 class |
+| Estimated cost, × serving | 2 x 10^5 to 3 x 10^5 at the fastest published prover rate, which its vendor reports of its own system (asserted); 9 x 10^5 to 1.5 x 10^6 at SP1's published rate, also self-reported (projected from rates derived from cycles measured on GPT-2 124M; `python3 -I model/designs.py`) | 2 x 10^4 to 1.5 x 10^5 | 10^3 to 10^4 class |
 | What it depends on | instructions per checked product and per other value | the precompile's own cost through the zkVM's memory | where tensors live; which operations to cover |
 | Main doubt | the other 5.5 billion values dominate; the randomness needs a security argument | small gain over path A; needs the zkVM's maintainers | is it still a general-purpose zkVM |
 
@@ -52,15 +56,15 @@ path B from one operation to a small set.
 | `../specs/SPEC-0003-integer-gpt2.md` | the integer version of GPT-2 that the first build is about, and the matrix products the check covers |
 | `FAQ.md` | the questions already asked, with short answers |
 | `03-prior-art.md` | who has done what |
-| `04-zkvm-choice.md` | how the six zkVMs differ, why SP1 was chosen, and what milestones M0, M2 and M3 confirmed or showed on SP1 |
-| `05-open-questions.md` | what is assumed or unknown, and what milestones M0, M1, M2 and M3 measured |
+| `04-zkvm-choice.md` | how the six zkVMs differ, why SP1 was chosen, and what milestones M0, M2, M3 and M4 confirmed or showed on SP1 |
+| `05-open-questions.md` | what is assumed or unknown, what milestones M0, M1, M2 and M3 measured, and what the tamper tests of M4 showed |
 | `01-baseline.md`, section 3 | the per-zkVM facts, when a detail is needed |
 | `06-sources.md`, `../research/evidence/` | where each figure comes from |
 
 `../model/model.py` and `../model/designs.py` print every derived figure of the estimates; the scripts
-`m0_sp1.py`, `m1_products.py`, `m1_runs.py`, `m2_guest.py` and `m3_checked.py` beside them print the
-figures derived from the runs of the milestones, and `m3_bounds.py` the bounds of the sums inside the
-check. `explainer.html` is a self-contained page with an analogy and an interactive
+`m0_sp1.py`, `m1_products.py`, `m1_runs.py`, `m2_guest.py`, `m3_checked.py` and `m4_tamper.py` beside
+them print the figures derived from the runs of the milestones, and `m3_bounds.py` the bounds of the
+sums inside the check. `explainer.html` is a self-contained page with an analogy and an interactive
 demo for each design; open it in a browser.
 
 ## Solid, borrowed, guessed

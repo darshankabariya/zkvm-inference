@@ -147,6 +147,26 @@ and H10.
 
 Measured here on 22 Nov 2026, in SP1's local executor: `research/runs/M3-exit-test.md`.
 
+## Milestone M4: the tamper tests
+
+Read on 22 Nov 2026. File-and-line references are in `research/evidence/sp1-findings.md`, section H11.
+
+- SP1 release `v6.10.0` at `d83ed91`, https://github.com/succinctlabs/sp1 : how a panic of the guest
+  ends (`crates/zkvm/entrypoint/src/syscalls/sys.rs`, `crates/zkvm/entrypoint/src/syscalls/halt.rs`);
+  how the executor takes the exit code and what the guest writes to its standard error and to its
+  public values (`crates/core/executor/src/minimal/ecall.rs`,
+  `crates/core/executor/src/minimal/write.rs`); how the host asks for the guest's standard error
+  (`crates/sdk/src/prover/execute.rs`, and SP1's test of it in `crates/sdk/src/lib.rs`); where the
+  exit code enters the report and why it does not without gas estimation
+  (`crates/core/executor/src/estimating.rs`, `crates/core/executor/src/vm/gas.rs`,
+  `crates/core/executor/src/report.rs`, `crates/prover/src/worker/prover/execute.rs`); the exit code
+  for a prover's bad input and the comment on what should use it (`crates/zkvm/lib/src/lib.rs`,
+  `crates/zkvm/lib/src/io.rs`); and which exit codes the verifiers accept
+  (`crates/core/executor/src/context.rs`, `crates/sdk/src/prover.rs`,
+  `crates/verifier/src/compressed/internal.rs`). One comment is quoted, with its file and lines.
+
+Measured here on 22 Nov 2026, in SP1's local executor: `research/runs/M4-exit-test.md`.
+
 ## OpenVM
 
 - https://github.com/openvm-org/openvm/blob/df4e8c5cce33b31e103be78856a6cc66ed08e410/docs/vocs/docs/pages/specs/reference/rust-frontend.mdx

@@ -22,7 +22,7 @@ with 0.78 GB of hints for a full request, and did not either. No proof has been 
 |---|---|
 | 64-bit registers | The check multiplies by random numbers in a 61-bit field. On a 64-bit machine that is a few instructions per product; on a 32-bit machine several times more. |
 | Enough guest memory | GPT-2's integer weights file is 128.1 MB (128,057,104 bytes, measured at milestone M1), and every matmul result arrives as a hint. Larger models need far more. |
-| A long single execution | Design 2 on GPT-2 is estimated at 1.3 x 10^10 to 2.6 x 10^10 cycles for one reply. |
+| A long single execution | Design 2 on GPT-2 was estimated at 1.3 x 10^10 to 2.6 x 10^10 cycles for one reply before milestone M3. The run of M3 took 22,108,731,834 cycles for a request of 512 + 512 tokens (measured, `../research/runs/M3-exit-test.md`). |
 | Cost visible without a GPU | The first five milestones measure cycles on a laptop. A published cost model turns cycles into expected proving cost. |
 | A GPU prover | The yardstick is GPU time. |
 | An accelerated hash | The guest hashes the weights and all hints. |
@@ -121,13 +121,36 @@ These are measurements of this project's guest program, not a benchmark of SP1.
 | Can the hints be used where they lie? | Yes. SP1 reads an input buffer to an address that is a multiple of eight, so the guest looks at the bytes as 32-bit integers without copying or decoding them; it checks the alignment first | measured that it works; the placement read in the source |
 | How much memory does the executor take with large hints? | With gas estimation on, the peak memory footprint was 5.69 GB for a request of 16 + 16 tokens (15 MB of hints), 6.10 GB for 64 + 64 (65 MB), 11.21 GB for 256 + 256 (316 MB) and 11.98 GB for 512 + 512 (783 MB), on a machine with 24 GB | measured, one run each; the GB derived |
 | How fast is the executor on this workload? | 8.80 x 10^7 to 9.96 x 10^7 cycles per second with gas estimation; the full request, 22,108,731,834 cycles, took 222.6 s | times measured, one run each; rates derived |
-| What does a cycle of design 2 cost in SP1's gas? | 1.398 PGU on the short request and 1.417 on the full one, against 0.955 for the plain guest: field multiplications and SHA-256 rows are wider than the plain guest's loop | derived from the measured cycles and gas |
+| What does a cycle of design 2 cost in SP1's gas? | 1.398 PGU on the short request and 1.417 on the full one, against 0.955 for the plain guest. With the gas of its three SHA-256 hashes taken out at the rate of the M0 run, the rest of the short checked run is at 0.983 PGU per cycle. That SHA-256 rows and field multiplications, which are wider than the rows of the plain guest's loop, are the cause is an explanation that fits these figures; it was not measured, because SP1 reports gas for a whole run only | derived from the measured cycles and gas; the figure without the hashes projected (`python3 -I model/m3_checked.py`) |
 | Is the prover gas of a run fixed by its instructions and its input? | No: it also depends on the addresses the code lies at. SP1 counts a row of its table `StateBump` when an instruction that is not a branch or a jump runs on into the next 2^16 bytes of code. The guest's compiler wrote the path of the checkout into the program, in front of the code, so the program built in a folder with a longer path had its code at other addresses, and the request of 16 + 16 tokens reported 4,557,022,593 PGU in one folder and 4,557,022,592 in another, with the same cycles. Since the correction of the milestone the build keeps the folder out of the program, three folders build one file, and the gas is the same in all three | measured (`../research/runs/M3-exit-test.md`, sections 2, 5 and 8); the rule read in the source at `d83ed91` (`../research/evidence/sp1-findings.md`, section H10) |
 
 One more thing to keep in mind: **SP1 tells a prover's bad input from a panic of the program by the exit
 code.** A guest that reads past its input is halted with exit code 3, not 1. The guest of M3 panics, exit
 code 1, when a check fails or the hints have the wrong length. Whether it should halt with code 3
-instead, and what an exit code means for a proof, has not been looked into (`SPEC-0002`, section 14).
+instead was not looked into at M3. Milestone M4 read what SP1's source says about it: the next section.
+
+## Seen at milestone M4
+
+Done on 22 Nov 2026 with the same SP1 release on the same laptop, in the local executor; nothing was
+proved. The checked guest of M3, unchanged, was run on inputs in which one thing was changed (tamper
+tests). Commands and output: `../research/runs/M4-exit-test.md`; source references:
+`../research/evidence/sp1-findings.md`, section H11. These are observations about this project's guest
+program and about SP1's executor as this project uses it, not a benchmark of SP1.
+
+| Question | Answer | Grade |
+|---|---|---|
+| How does the host learn that a guest stopped, and why? | Three ways. The exit code in the executor's report: 1 for a panic, 3 if SP1 halts a guest that reads past its input. The guest's standard error, which carries the message of the panic and the source file and line; SP1 hands the host the last 2 KiB of it through a channel. And the public values, which are empty if the guest commits them last, as this one does | read in the source at `d83ed91`; each seen in the runs |
+| Is the exit code always in the report? | No. It is filled in by the executor that estimates gas. With gas estimation off the report says 0 whatever the guest did: a guest that panicked on a wrong hint was reported with exit code 1 with gas estimation on and 0 with it off | read in the source; measured (`crates/sp1/tests/tamper.rs`) |
+| Does a guest that stops commit anything? | It commits what it wrote before it stopped: the halt hashes the public values written so far. This guest writes them as its last step, and every run that stopped had 0 bytes of public values | read in the source; measured in every case |
+| What does SP1 say a hint check should end with? | Exit code 3, through `halt_invalid_hint`: "Patches should call this on any hint check that would otherwise panic, so a malicious prover cannot forge a "panicked" proof by feeding wrong hints." (SP1, `crates/zkvm/lib/src/lib.rs`, lines 28 to 30, at `d83ed91`). The comment speaks of SP1's patched cryptography crates; whether it is meant for guest programs in general was not asked of anyone | quoted from the source |
+| Which exit codes do SP1's verifiers accept? | 0, unless the caller asks for another code and the build has the feature `experimental`. A run that ended with another code can be proved, and SP1's own test checks that such a proof is refused by default | read in the source; nothing of it was run here |
+
+What this means for the build is written down as a record, not as a decision
+(`../research/evidence/sp1-findings.md`, section H11, "What follows for milestones M5 and M6"): the
+verifier must accept exit code 0 and nothing else; a run of this guest that stopped names no claim,
+whatever its exit code; and so whether a failed check ends with 1 or with 3 changes nothing for such a
+verifier. Whether the guest should follow SP1's convention all the same is open
+(`../plan/DECISIONS.md`, P-9; `05-open-questions.md`, Q24).
 
 ## What would change the choice
 

@@ -772,11 +772,15 @@ out why:
   formula of C5 turns into gas. So the reported gas depends on which instruction happens to lie at the
   last address of a 2^16-byte block of the code, and on how often it runs. The cycle count does not.
 - **Where the guest's code lies depends on the strings before it.** In the guest's ELF the read-only
-  data comes first and the code after it (`llvm-objdump -h`; the image starts at `STACK_TOP`,
+  data comes first and the code after it (the image starts at `STACK_TOP`,
   `crates/build/src/command/utils.rs:60-72`). The compiler puts the names of source files into the
   read-only data, for the messages of panics, and by default as absolute paths. A checkout in a folder
   with a longer path therefore has longer strings and its code a little further on, with another
-  instruction at the block boundary. The guest's code crosses one such boundary.
+  instruction at the block boundary. The guest's code crosses one such boundary. (The section table
+  behind the first and the last sentence was read with `llvm-objdump -h` when this was written and not
+  recorded then. Since milestone M4 a command prints it, `python3 -I model/guest_loops.py --sections`,
+  with the number of multiples of 2^16 inside the code; its output for the guest of the records is in
+  `research/runs/M4-exit-test.md`, section 5.)
 - **What the executor takes from the ELF.** `Elf::decode`
   (`crates/core/executor/src/disassembler/elf.rs:89-230`): the entry point (`:106`), every `PT_LOAD`
   segment, read word by word into the first memory, and into the instructions if the segment is
@@ -826,3 +830,115 @@ the block that prints them).
   what the source says and what the runs of section 8 agree with, not a count. Whether the verification
   key of the program, which is SP1's identity of a program, is the same in two folders: no key was
   computed. The guests of `spike/m0` are built as before.
+
+
+### H11. How a guest that stops reaches the host: exit code, message, public values; exit code 3
+
+> Added 22 Nov 2026 by the M4 build session (tamper tests). Read in the same clone of release `v6.10.0`
+> at `d83ed91`, which was not built or run. Measurements: `research/runs/M4-exit-test.md` and the tests
+> of `crates/sp1/tests/tamper.rs`. Nothing was proved; everything here is about SP1's local executor,
+> except the last two parts, which are about what SP1's verifiers do and were read, not run.
+
+- **A panic of the guest.** `sys_panic` writes the message to file descriptor 2 and halts with exit code
+  1 (`crates/zkvm/entrypoint/src/syscalls/sys.rs:56-59`: `sys_write(2, msg_ptr, len);
+  syscall_halt(1);`). Before that the standard library of the guest has written its own lines to the
+  same descriptor. What arrives on the host for a failed check of this guest (seen in the runs, not read
+  in the source of the Succinct Rust toolchain): a line `thread '<unnamed>' (1) panicked at
+  check/src/checked.rs:167:13:`, the message, a line `stack backtrace:`, a note, and the message once
+  more. The file name is relative to the guest's workspace because of how the guest is built (H10).
+- **The halt commits the public values written so far.** `syscall_halt`
+  (`crates/zkvm/entrypoint/src/syscalls/halt.rs:18-21`, "Before halting, the syscall will commit to the
+  public values") finishes the hash of whatever the guest wrote to the public-values descriptor and
+  hands it to the executor, then issues the `HALT` call with the exit code (`halt.rs:61`). The guest of
+  this repository writes its public values as its last step, so a run that stops earlier has written
+  none: the executor returns an empty public-values stream for it (measured in every case of
+  `research/runs/M4-exit-test.md`: "0 bytes of public values").
+- **The executor.** `HALT` stores the exit code (`crates/core/executor/src/minimal/ecall.rs:167-170`).
+  A write to descriptor 1 or 2 is split into lines; each line goes to a consumer, if the caller gave
+  one, and is otherwise printed on the host's standard error with the prefix `stdout:` or `stderr:`
+  (`crates/core/executor/src/minimal/write.rs:67-79,132-184`). A consumer is a `tokio` watch channel
+  that holds a bounded text: `const OUTPUT_SNAPSHOT_MAX_BYTES: usize = 2 * 1024;` (`write.rs:10`). A
+  write to the public-values descriptor is appended to the stream the executor returns
+  (`write.rs:212-213`). `client.execute` does not fail for a guest that panicked: it returns the public
+  values and the report.
+- **How the host of this repository reads the message.** `ExecuteRequest::stderr(sender)`: "Publish the
+  latest 2 KiB snapshot of guest `stderr`." (`crates/sdk/src/prover/execute.rs:173-180`). SP1's own
+  test does the same and looks for the panic in the text (`test_execute_panic`,
+  `crates/sdk/src/lib.rs:103-116`). `crates/sp1/src/lib.rs` passes such a channel on every run and
+  parses the panic out of it (`parse_panic`). The messages of this guest are far below 2 KiB.
+- **The exit code is reported only with gas estimation on.** The exit code reaches the
+  `ExecutionReport` from the executor that estimates gas: `self.gas_calculator.set_exit_code(result.b)`
+  on `HALT` (`crates/core/executor/src/estimating.rs:465-467`), copied into the report
+  (`crates/core/executor/src/vm/gas.rs:107,112-114`) and merged over the chunks of a run
+  (`crates/core/executor/src/report.rs:115-116`). With `calculate_gas(false)` that executor is not run:
+  `if !self.calculate_gas { return Ok(ExecutionReport::default()); }`
+  (`crates/prover/src/worker/prover/execute.rs:97-99`), and the default report has exit code 0. The
+  function returns the public values and their digest from the bare executor (`execute.rs:289-290`) and
+  no exit code. **Measured:** the same wrong hint gives a report with exit code 1 with gas estimation
+  on and exit code 0 with it off, with the same panic message and no public values both times
+  (`crates/sp1/tests/tamper.rs`, `without_gas_estimation_sp1_reports_no_exit_code`). Consequences here:
+  `Run::exit_code` of `crates/sp1` returns nothing for a run without gas estimation, the tamper tests
+  run with it on, and `intgpt2-sp1 execute --no-gas` no longer prints an exit code. Earlier records: the
+  one run of this repository's guest without gas estimation printed `guest: exit code 0`
+  (`research/runs/M2-exit-test.md`, section 4). That zero was the default of the report. What showed
+  that the guest ran to its end is the comparison of its public values with the native values in the
+  same output. The runs of `spike/m0` without gas estimation compare committed values in the same way,
+  and its hint example ran with gas estimation on.
+- **Exit code 3, and what SP1 says hint checks should call.** `crates/zkvm/lib/src/lib.rs:24-37
+  @d83ed91` defines `halt_invalid_hint`, which calls `syscall_halt(3)`. Its comment, lines 27 to 30,
+  quoted from SP1's source:
+
+  > "This exists to disambiguate hint-validation failures from regular Rust panics (which use exit
+  > code 1). Patches should call this on any hint check that would otherwise panic, so a malicious
+  > prover cannot forge a "panicked" proof by feeding wrong hints."
+
+  The macro `invalid_hint!` (`lib.rs:68`) does the same after writing a message to descriptor 2. SP1
+  itself calls `halt_invalid_hint` when a guest reads from an empty input stream
+  (`crates/zkvm/lib/src/io.rs:62-72,108`), which is the one way the guest of this repository ends with
+  code 3: a claim in mode checked and no third input buffer (measured, `crates/sp1/tests/tamper.rs`).
+  Every requirement the guest itself makes ends in a panic, exit code 1: the commitment, the length of
+  the hints, each check, the top-token rule (measured for each, `research/runs/M4-exit-test.md`).
+  "Patches" in the comment are SP1's patched cryptography crates, which take results as hints and
+  check them; the comment does not speak of guest programs in general, and whether it is meant for
+  them was not asked of anyone.
+- **Which exit codes SP1's verifiers accept.** `StatusCode` (`crates/core/executor/src/context.rs:10-60`)
+  knows three codes, "`0` (success), `1` (panic), and `3` (invalid prover hint)", and
+  `is_accepted_code` accepts a code other than 0 only in a build with the feature `experimental`
+  (`context.rs:56-60`). `Prover::verify` takes an optional status code: "If the status code is not set,
+  the verification process will check for success." (`crates/sdk/src/prover.rs:71`; `verify_proof`,
+  `prover.rs:143-150`, compares the exit code in the proof's public values with it). The stand-alone
+  verifier for compressed proofs refuses a non-zero exit code unless built with that feature
+  (`crates/verifier/src/compressed/internal.rs:108-113`). `crates/sp1` of this repository does not
+  turn the feature on.
+- **A run that failed can be proved.** SP1's test `test_e2e_core_panic` proves a program that panics
+  and then requires that `verify` with no status code fails, and that `verify` with status code 1
+  passes only with the feature `experimental` (`crates/sdk/src/lib.rs:308-333`). So the exit code is
+  part of what a proof states, and it is the verifier that decides which code it accepts.
+
+What follows for milestones M5 and M6. This is a record of what was read, for the owner to decide on;
+the guest was not changed.
+
+1. **The verifier must require exit code 0 and nothing else.** With SP1 6.10.0 that is what
+   `verify` does when no status code is given, in a build without the feature `experimental`. The
+   verifier of this project must not be built with that feature and must not ask for another code or
+   for any code. A proof with another exit code states nothing about a claim.
+2. **A failed run says nothing about its claim.** The guest commits its public values last, so a run
+   that stopped has none: a proof of it would carry the digest of no bytes and name no commitment, no
+   prompt and no reply. And the prover chooses the hints and the weights file, so it can make the
+   guest stop on a true claim. Nobody should read a failed run, proved or not, as "the reply is not
+   the model's reply".
+3. **Exit code 1 or 3 for a failed check changes nothing for a verifier that accepts only 0.** The
+   difference would matter to someone who gave a meaning to a proof with code 1. This design has no
+   such reader. If the guest were to follow SP1's convention all the same, the question is which of its
+   requirements are "hint checks" in SP1's sense: the checks of the products and the length of the
+   hints are; the commitment of the weights file is a check of prover-supplied input too; the
+   top-token rule is the statement itself. That is the open point of `specs/SPEC-0002`, section 14.
+4. **The exit code is not in the executor's report without gas estimation** (above). Whatever M5
+   builds to run the guest before proving must not take "exit code 0" from such a report as a sign of
+   success.
+
+- **Not verified:** proving of any kind, and so nothing above about proofs and verifiers was run: it is
+  what the source says. How the exit code is constrained inside SP1's proof system. Whether the 2 KiB
+  bound can cut a panic message of this guest (its longest message is a failed check with four
+  numbers; no case came near the bound). The panic handler of the guest's standard library, which is
+  in the Succinct Rust toolchain and was not read: the shape of its output is what the runs show.

@@ -2,6 +2,7 @@
 //!
 //! ```text
 //! intgpt2-sp1 execute --weights FILE --request FILE [--mode plain|checked] [--hints FILE] [--no-gas]
+//! intgpt2-sp1 tamper  --weights FILE --request FILE [--only NAME,NAME...]
 //! intgpt2-sp1 program
 //! ```
 //!
@@ -18,6 +19,18 @@
 //! made here. Before the guest runs, the same check is run natively on the same hints
 //! (`intgpt2_host::check_hints`), which prints how many multiply-accumulates it made.
 //!
+//! `--no-gas` runs without SP1's gas estimation. The report then has no cycle count and no exit
+//! code (`intgpt2_sp1::Run::exit_code`); the comparison of the public values still tells whether
+//! the guest ran to its end.
+//!
+//! `tamper` runs the tamper cases of milestone M4 (`intgpt2_host::tamper`): from a request the
+//! guest accepts it changes one thing at a time, a weight, a prompt token, a reply token or a
+//! hint, runs the guest in mode checked on each, and requires the guest to stop for the expected
+//! reason and to commit nothing. `execute` cannot do this: it refuses to start the guest when its
+//! native check rejects the hints. One `CASE` line per case and a `TAMPER` line with the count;
+//! exits non-zero unless every case ends as expected. `--only` runs the cases with those names.
+//! Nothing is proved, and a case that passes says nothing about changes that were not tried.
+//!
 //! Lines starting with `RESULT`, `REGION`, `OPCODE`, `SYSCALL` and `CHECKED` carry the figures that
 //! `model/m2_guest.py` and `model/m3_checked.py` read. All but `CHECKED` are counts the executor
 //! reported for this run; `CHECKED` is counted by the native run of the check.
@@ -25,17 +38,80 @@
 use std::process::ExitCode;
 
 use intgpt2_claim::{split_public_values, MODE_CHECKED, MODE_PLAIN};
+use intgpt2_host::tamper::Base;
 use intgpt2_host::{check_hints, checked_report, hex, hints_line, parse_request_file};
+use intgpt2_sp1::tamper::{case_line, run_case};
 use intgpt2_sp1::{check, client, execute, execute_raw_checked, hints, native, program_line};
 
 const USAGE: &str =
-    "usage: intgpt2-sp1 execute --weights FILE --request FILE [--mode plain|checked] [--hints FILE] [--no-gas]\n       intgpt2-sp1 program";
+    "usage: intgpt2-sp1 execute --weights FILE --request FILE [--mode plain|checked] [--hints FILE] [--no-gas]\n       intgpt2-sp1 tamper  --weights FILE --request FILE [--only NAME,NAME...]\n       intgpt2-sp1 program";
+
+/// `intgpt2-sp1 tamper`: every tamper case of the request, natively and through the guest.
+async fn tamper(args: &[String]) -> Result<(), String> {
+    let (mut weights, mut request, mut only) = (None, None, None);
+    let mut it = args.iter();
+    while let Some(arg) = it.next() {
+        match arg.as_str() {
+            "--weights" => weights = it.next().cloned(),
+            "--request" => request = it.next().cloned(),
+            "--only" => only = Some(it.next().cloned().ok_or(USAGE)?),
+            other => return Err(format!("unknown argument {other}\n{USAGE}")),
+        }
+    }
+    let (weights, request) = (weights.ok_or(USAGE)?, request.ok_or(USAGE)?);
+    let data = std::fs::read(&weights).map_err(|e| format!("{weights}: {e}"))?;
+    let text = std::fs::read_to_string(&request).map_err(|e| format!("{request}: {e}"))?;
+    let base = Base::new(&data, &parse_request_file(&text)?)?;
+    println!(
+        "request prompt {} reply {} commitment {}",
+        base.claim.prompt.len(),
+        base.claim.reply.len(),
+        hex(&base.claim.commitment)
+    );
+    println!("{}", hints_line(&base.hints));
+    let mut cases = base.cases()?;
+    let all = cases.len();
+    if let Some(names) = &only {
+        let wanted: Vec<&str> = names.split(',').collect();
+        if let Some(unknown) = wanted
+            .iter()
+            .find(|name| !cases.iter().any(|c| c.name == **name))
+        {
+            return Err(format!("no tamper case is called {unknown}"));
+        }
+        cases.retain(|c| wanted.contains(&c.name));
+    }
+    println!(
+        "tamper cases: {} of {all}, each run natively and in the guest in mode checked, with gas estimation on",
+        cases.len()
+    );
+    let client = client().await;
+    let (mut passed, mut wall) = (0, 0.0);
+    for (i, case) in cases.iter().enumerate() {
+        let outcome = run_case(&client, &base, case).await;
+        passed += outcome.pass as usize;
+        wall += outcome.wall.as_secs_f64();
+        println!("{}", case_line(i + 1, case, &outcome));
+    }
+    println!(
+        "TAMPER cases={} passed={passed} failed={} guest_wall_s={wall:.1}",
+        cases.len(),
+        cases.len() - passed
+    );
+    if passed != cases.len() {
+        return Err("a tamper case did not end as expected".to_string());
+    }
+    Ok(())
+}
 
 async fn run() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.len() == 1 && args[0] == "program" {
         println!("{}", program_line());
         return Ok(());
+    }
+    if args.first().map(String::as_str) == Some("tamper") {
+        return tamper(&args[1..]).await;
     }
     if args.first().map(String::as_str) != Some("execute") {
         return Err(USAGE.to_string());
@@ -98,11 +174,21 @@ async fn run() -> Result<(), String> {
         Some(bytes) => execute_raw_checked(&client, &claim.encode(), &data, bytes, gas).await,
         None => execute(&client, &claim, &data, gas).await,
     };
-    println!(
-        "guest: exit code {}, {} bytes of public values",
-        run.exit_code(),
-        run.committed().len()
-    );
+    match run.exit_code() {
+        Some(code) => println!(
+            "guest: exit code {code}, {} bytes of public values",
+            run.committed().len()
+        ),
+        None => println!(
+            "guest: exit code not reported (gas estimation is off), {} bytes of public values",
+            run.committed().len()
+        ),
+    }
+    // What the guest wrote to its standard error, which holds the message if it panicked. SP1
+    // hands it to this command instead of printing it; an accepted run writes nothing there.
+    for line in run.stderr.lines().filter(|line| !line.trim().is_empty()) {
+        println!("guest standard error: {line}");
+    }
     if let Ok((committed, digest)) = split_public_values(run.committed()) {
         println!(
             "committed: mode {} commitment {} semantics {} prompt {} tokens reply {} tokens",

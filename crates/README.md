@@ -7,14 +7,15 @@ The Rust code of the prover, as far as it exists. The plan for the whole is `pla
 | `model` (`intgpt2-model`) | the integer forward pass of `specs/SPEC-0003-integer-gpt2.md`: `no_std` with `alloc`, no floating point, no dependencies, generic over the model configuration read from the weights file. Every matrix product goes through the trait `Products` (`src/product.rs`) | milestone M1 |
 | `claim` (`intgpt2-claim`) | what one run of the guest is about, as bytes: mode, model commitment, semantics identifier, prompt, reply. `no_std`, no dependencies. The encoding is written out at the top of `src/lib.rs` | milestone M2 |
 | `check` (`intgpt2-check`) | the check of the matrix products of `specs/SPEC-0002-checked-matmul.md` (Draft): arithmetic in the field 2^61 - 1, the seed and the challenges, the three checks, the implementation of `Products` that takes every result from the hints and checks it (`Checked`), the calls of the forward pass that fix the order of the hints, and the recorder that writes the hints. `no_std` with `alloc`, no unsafe code; one dependency besides `model`, `sha2` | milestone M3 |
-| `host` (`intgpt2-host`, command `intgpt2`) | native command: digests of logits, greedy replies, the model commitment; a threaded implementation of `Products`; since M2 also request files and the native reference for one request; since M3 the witness (the hints of a request) and a native run of the check | milestone M1 |
+| `host` (`intgpt2-host`, command `intgpt2`) | native command: digests of logits, greedy replies, the model commitment; a threaded implementation of `Products`; since M2 also request files and the native reference for one request; since M3 the witness (the hints of a request) and a native run of the check; since M4 the tamper cases (`src/tamper.rs`): changed inputs, the reason the guest must give for refusing each, and a sweep over changed hints | milestone M1 |
 | `guest` (`intgpt2-guest`) | the SP1 program, with `model` as its only model code. Mode plain (design 1): it computes every matrix product itself. Mode checked (design 2): it computes none; it takes each product from the hints and checks it with `check` | milestone M2; mode checked since M3 |
-| `sp1` (`intgpt2-sp1`, command `intgpt2-sp1`) | the SP1 side of the host: compiles the guest, runs it in SP1's local executor in either mode and compares what it commits with the native reference | milestone M2 |
+| `sp1` (`intgpt2-sp1`, command `intgpt2-sp1`) | the SP1 side of the host: compiles the guest, runs it in SP1's local executor in either mode and compares what it commits with the native reference; since M4 it also runs the tamper cases through the guest and reads the reason out of the guest's panic (`src/tamper.rs`) | milestone M2 |
 
 Not built yet: proving, and a verifier. Nothing here has been proved, and **no security claim is made for
 any of it**. In particular nothing is claimed for the check of mode checked: `SPEC-0002` is a draft that
 nobody has reviewed, and whether a wrong hint can pass has not been worked out. The tests show that
-honest hints pass and that the changed hints they try are rejected.
+honest hints pass and that the changed inputs they try are refused, each for the reason it should be
+(milestone M4, "Tamper tests" below). They show nothing about changes that were not tried.
 
 ## Three Cargo workspaces
 
@@ -77,6 +78,11 @@ sources of the three crates by their place in the guest's workspace and those of
 under `cargo-home`; the three links must be there; and the `[workspace.package]` keys of the two
 workspaces must be equal.
 
+Milestone M4 changed the host side only, and its exit test stops unless the `PROGRAM` line is the one
+of the record of milestone M3. The line numbers of the guest's sources are part of the program, in the
+messages of its panics, so a change to `guest/`, `model/`, `claim/` or `check/` that moves a line can
+change the program even if it changes no instruction.
+
 ## What the guest does
 
 Input, from SP1's input stream: the claim as bytes, then the weights file, then, in mode checked only, the
@@ -94,6 +100,33 @@ Then it commits, as public values, the claim byte for byte as it read it, follow
 SHA-256 of the logits it compared, as little-endian int32, position after position. **That digest is a
 test aid**: it lets a test compare the guest's logits with the native ones bit for bit. It is not part of
 the claim of SPEC-0001 and would be dropped from a prover.
+
+Why the guest stopped reaches the host in three ways, which the tamper tests of milestone M4 read
+together (`sp1/src/tamper.rs`; what was read in SP1's source is in
+`research/evidence/sp1-findings.md`, section H11):
+
+| What | Where the host finds it |
+|---|---|
+| the exit code: 1 for a panic, which is how every requirement above fails; 3 if SP1 itself halts the guest for reading past its input, which happens when the claim says mode checked and there is no third input | SP1's report, **only when gas estimation is on**. Without it the report says 0 whatever the guest did, so `Run::exit_code` gives nothing for such a run |
+| the message of the panic and the source file that raised it | the guest's standard error, of which SP1 hands over the last 2 KiB; `parse_panic` reads it |
+| nothing committed | the public values of the run are empty: the guest commits as its last step |
+
+| Requirement that fails | Message of the panic | Raised in |
+|---|---|---|
+| the first input is a claim | `the first input is not a claim: ` and why (`Short`, `Trailing`, `Mode`, ...) | `src/main.rs` |
+| the claim names the semantics `intgpt2-v1` | `the claim names a semantics identifier this program does not implement` | `src/main.rs` |
+| the SHA-256 of the weights file is the commitment | `the SHA-256 of the weights file is not the model commitment` | `src/main.rs` |
+| the file is a valid weights file | `the weights file is not valid: ` and why | `src/main.rs` |
+| the hints are a whole number of 32-bit values | `the hints are not a whole number of aligned 32-bit values` | `src/main.rs` |
+| the hints have the number of values the request implies | `the hints do not have the length the request implies: Length { expected: Some(N), found: M }` | `src/main.rs` |
+| every hinted product passes its check | `mode checked rejects: Check { kind: K, block: B, head: H, position: T }`: the first check that fails, with its product, block, head and position. The output head reports as block `n_layer` | `check/src/checked.rs` |
+| token ids and the number of positions are ones the model accepts | `a token id or the number of positions is outside what the model accepts: ` and which | `src/main.rs` |
+| every reply token is the top token of the logits before it | `a reply token is not the top token of the logits before it`. The message does not say which token; the native run does | `src/main.rs` |
+
+Two more messages exist and no input reaches them in this guest: hints left over after the forward
+pass, and a product asked for out of order. The number of hints is required first, and the forward
+pass of a request takes exactly that many. `check/tests/synthetic.rs` reaches both natively by driving
+the check directly.
 
 Things to know about it:
 
@@ -162,6 +195,8 @@ target/release/intgpt2 make-request --weights out/gpt2-int.bin --tokens tests/pr
 target/release/intgpt2 request --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt
 target/release/intgpt2 witness --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt --out out/m3/hints-16x16.bin
 target/release/intgpt2 check   --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt --hints out/m3/hints-16x16.bin
+target/release/intgpt2 tamper  --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt
+target/release/intgpt2 sweep   --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt --per-kind 2
 ```
 
 `make-request` prints a request file: the first 16 tokens of sequence `p01` as the prompt, and the greedy
@@ -172,6 +207,10 @@ pass that the guest makes, computes every matrix product on all cores, and write
 as little-endian int32 (the folder of `--out` must exist: `mkdir -p out/m3`). `check` runs natively, on
 one thread, what the guest does with a hints file in mode checked, and prints how many
 multiply-accumulates the checks took (the line `CHECKED`); it exits non-zero if a check fails.
+`tamper` and `sweep` are the native side of the tamper tests ("Tamper tests" below): `tamper` prints
+one line `NATIVE` per case, `sweep` changes hinted values one at a time (`--all`, `--sample N`, or
+`--per-kind N` for N values of each of the seven kinds of product; `--seed S` for another sample) and
+prints `SWEEP` lines. Neither runs the guest.
 
 The second block needs the SP1 toolchain and `protoc` (root `README.md`, "Set up"):
 
@@ -180,9 +219,11 @@ The second block needs the SP1 toolchain and `protoc` (root `README.md`, "Set up
 (cd crates/sp1 && cargo build --release)
 crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt
 crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt --mode checked --hints out/m3/hints-16x16.bin
+crates/sp1/target/release/intgpt2-sp1 tamper --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt   # the tamper cases in the guest; 670 s in the recorded run
 crates/sp1/target/release/intgpt2-sp1 program   # which guest program this is: see the section above
 scripts/m2-exit-test.sh                     # the run in mode plain with its checks and derived figures
 scripts/m3-exit-test.sh                     # the run in mode checked with its checks and derived figures
+scripts/m4-exit-test.sh                     # the tamper cases on GPT-2 124M, natively and in the guest
 python3 -I model/guest_loops.py             # the inner loops of the guest, from its disassembly
 ```
 
@@ -190,8 +231,9 @@ python3 -I model/guest_loops.py             # the inner loops of the guest, from
 the verdict on the reply and the digest of the logits; any difference prints `MISMATCH` and exits
 non-zero. With `--mode checked` the guest gets the hints of `--hints`, or, without that option, hints
 made by a native run inside the command; before the guest runs, the command runs the check natively on
-the same hints. Add `--no-gas` for the bare executor, which reports no cycle count and needs far less
-memory. Run times and memory of the runs on GPT-2 124M, measured on the development machine, are in
+the same hints. Add `--no-gas` for the bare executor, which needs far less memory and reports no cycle
+count and no exit code: the command then says so, and what tells that the guest ran to its end is the
+comparison of its public values. Run times and memory of the runs on GPT-2 124M, measured on the development machine, are in
 `research/runs/M2-exit-test.md` (mode plain: sections 2 and 4) and `research/runs/M3-exit-test.md` (mode
 checked: sections 2 and 4); the root `README.md` has the table.
 
@@ -203,6 +245,55 @@ semantics identifier, a token id outside the vocabulary, too many positions, byt
 claim). In mode checked: every request accepted with the digest of mode plain and of the native run; one
 wrong hinted value, at a place in each kind of product, makes the guest fail; and the hints the guest
 must refuse (none, too few, too many, not a whole number of values, those of another request, honest
-hints for a reply that is not the greedy reply). The full set of tamper tests on GPT-2 124M is milestone
-M4. A second file of tests, `sp1/tests/program.rs`, is about the guest program as built and runs
-nothing in the executor (see "The guest program and the folder of the checkout").
+hints for a reply that is not the greedy reply). `sp1/tests/tamper.rs` holds the tamper tests of
+milestone M4 on the synthetic models, which also ask for the reason of each refusal (next section). A
+third file of tests, `sp1/tests/program.rs`, is about the guest program as built and runs nothing in
+the executor (see "The guest program and the folder of the checkout").
+
+## Tamper tests (milestone M4)
+
+From a request that the guest accepts in mode checked, one thing is changed, and the guest must stop
+for the reason that the change implies. **A case that passes shows that this change was refused. It
+shows nothing about changes that were not tried, and no security claim follows from it.** Nothing is
+proved: this is SP1's local executor.
+
+A case passes only if the native run of the guest's steps refuses it for the expected reason, the
+guest ends with exit code 1, it commits no public values, and its panic is raised in the expected
+source file with the expected message, word for word. A guest that stops for another reason does not
+pass, and neither does one that crashes (`sp1/tests/tamper.rs`,
+`a_stop_for_another_reason_does_not_pass`).
+
+`host/src/tamper.rs` makes 29 cases from a request (`Base::cases`), cheapest first for the guest:
+
+| What is changed | Cases | What must refuse | What the case shows, and what it does not |
+|---|---|---|---|
+| one byte of the weights file, the claim as it was (first, middle, last byte) | 3 | the commitment | The SHA-256 of the file is no longer the commitment of the claim, and the guest stops there, before it loads the file, reads a hint or makes a check. It does not show that a changed model is refused as such: see the last row but one |
+| the hints as a whole: one byte short, one value short, one value long | 3 | the count of the hints | The guest stops after hashing the hints and before any check |
+| one hinted value: the first; the last; one of each of the seven kinds of product, at places spread over blocks, heads and positions; one change that leaves every later value as it was | 10 | the check of that product, block, head and position | The place of a value in the order of SPEC-0002, section 8, says which check must fail, and the guest names exactly that one. The absorbed change is rounded away by the requantisation: the operands of every product, the residual stream and every logit stay as they were (`downstream`), so a guest without the check would compute the same reply. Only the check notices it |
+| two hinted values exchanged: two neighbours, and two far apart | 2 | the check of the first of the two | |
+| a prompt token, the hints as they were (first and last prompt token) | 2 | product 1 of block 0 at that position | The first check that has the token's position among its operands fails |
+| a reply token, the hints as they were (first, middle, last reply token) | 3 | product 1 of block 0 at the position the token is the input of | The last reply token is the input of the last position, which predicts nothing and which the guest processes all the same; its check is the one that fails |
+| a prompt token, with hints made again by the witness for the changed prompt | 1 | the top-token rule | Every check passes, because the hints are the products of the changed request, and the reply is not the greedy reply to the changed prompt. If the model gives the same reply to the changed prompt, the claim is true and the guest accepts it: the case then has the name `another-prompt-with-the-same-reply` and must be accepted (two of the three synthetic models are like that) |
+| a reply token, with hints made again (first, middle, last) | 3 | the top-token rule | The rule alone refuses a changed last reply token: no position that predicts a reply token reads it |
+| one weight, **and the commitment of the claim set to the SHA-256 of the changed file**, hints made again | 1 | nothing: the guest accepts | A limit, not a rejection. This is a claim about another model, and every requirement of the guest is met. The public values carry the other commitment. Only whoever compares the commitment with the published one can refuse it: the verifier of milestone M6, not the guest |
+| nothing: the control | 1 | nothing: the guest accepts | The honest request passes under the same harness, with the cycles of the record of milestone M3 |
+
+The sweep is wider and native: on each synthetic model, every hinted value of one request is changed
+in four ways (plus one, minus one, one bit flipped, another 32-bit word), one value at a time, and the
+native check must reject each changed set of hints with the check of the value's place
+(`host/tests/tamper.rs`; `intgpt2 sweep --all` prints the counts). The native check and the guest are
+the same crate, `check`, compiled twice, which is why a native sweep says something about the guest.
+It is still not a run of the guest, so a seeded sample of 96 changed values per synthetic model goes
+through the guest as well (`sp1/tests/tamper.rs`; the seed is `SWEEP_SEED` in `host/src/tamper.rs`).
+
+`intgpt2-sp1 tamper` prints one line per case: `CASE`, its number, `pass` or `FAIL`, its name, the
+change, the expected reason, the reason the native run found, what the guest did, and the cycles and
+prover gas the guest ran before it ended. The last line, `TAMPER`, has the counts.
+`model/m4_tamper.py` derives figures from those lines. On GPT-2 124M the cases are the exit test of
+milestone M4: `scripts/m4-exit-test.sh`, recorded in `research/runs/M4-exit-test.md`.
+
+What a failed run ends with is a panic, exit code 1, for every requirement of the guest. SP1 has
+another code, 3, for a prover's bad input, and a comment in its source on what should use it. Whether
+this guest should is open and was not decided here: `specs/SPEC-0002-checked-matmul.md`, section 14,
+and `research/evidence/sp1-findings.md`, section H11, which also says what a verifier must require of
+the exit code.

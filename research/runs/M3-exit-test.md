@@ -1707,3 +1707,34 @@ Cs4qUOJOqEDKb_13intgpt2_check Cs7H2cCwuKGGP_13intgpt2_claim Cs981GoV7dE98_13intg
   of the file: the first part of this section.
 - **What this section does not show:** that the program is the same on another machine, with another
   operating system or another build of the toolchain. That was not tried.
+
+## 9. Notes added at milestone M4 (22 Nov 2026)
+
+Nothing above was changed. These notes say where the record above no longer matches what the repository
+does or says now.
+
+- **Two lines of `python3 -I model/m3_checked.py` are worded differently now.** Sections 3 and 6 show the
+  output of the script as it was when they were recorded. Two things in it were corrected at milestone
+  M4, after the verification of this milestone, and no figure changed:
+  - the line that starts `plain over checked:` ended with "A cycle of mode checked costs more gas: more
+    of its instructions are multiplications and SHA-256 rows". That stated a cause that was not
+    measured: SP1 reports gas for a whole run only. The line now says that a cycle of mode checked is
+    reported at more gas, that why was not measured, and that what the file shows is the figure for the
+    rest of the run without its hashes, 0.983 PGU per cycle, which the script prints further down
+    (projected);
+  - the line `mode plain on the same request with the guest of this milestone` was printed twice in
+    section 6, once for each of the two plain runs in this file. It is printed once now and says that
+    two runs gave the same counts.
+  The block as the script prints it now is recorded in `research/runs/M4-exit-test.md`, section 5.
+  `scripts/m3-exit-test.sh` and `scripts/test-all.sh` call the script, so a run of either today prints
+  the new wording.
+- **The tamper tests on GPT-2 124M exist.** Section 7 says they are milestone M4. Their record is
+  `research/runs/M4-exit-test.md`. The guest program did not change for them: the exit test of M4
+  prints the `PROGRAM` line of this file and stops if it is another, and its control ran the request of
+  section 2 again with the same cycles and the same prover gas.
+- **The section table of the guest program is printed by a command now.**
+  `research/evidence/sp1-findings.md`, section H10, says that the read-only data of the program lies
+  before its code and that the code crosses one boundary of 2^16 bytes; this file has no command that
+  shows either. `python3 -I model/guest_loops.py --sections` prints the table and the count; its output
+  for this program is in `research/runs/M4-exit-test.md`, section 5.
+

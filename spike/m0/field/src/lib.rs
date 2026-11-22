@@ -2,8 +2,8 @@
 //!
 //! This crate exists to answer one question in SP1's executor: how many RISC-V cycles one field
 //! multiply-accumulate of the design 2 check costs on a 64-bit guest (open question Q2 in
-//! `docs/05-open-questions.md`). It is a spike, not the library that milestone M3 will build, and
-//! it makes no security claim.
+//! `docs/05-open-questions.md`). It is a spike, not the library that milestone M3 built since
+//! (`crates/check`), and it makes no security claim.
 //!
 //! One multiply-accumulate is `acc = acc + x[i] * y[i] (mod p)` for one index `i`. Three operand
 //! shapes are measured, each written two ways:

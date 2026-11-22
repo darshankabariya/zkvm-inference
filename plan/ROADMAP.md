@@ -10,10 +10,11 @@ re-ordered whenever a result changes what matters.
 | 0. Collect | everything known is in the repository: baseline, designs, prior art, sources, draft specs | done, 20 Nov 2026 |
 | 1. Choose | one direction, the first model, the first zkVM | done, 21 Nov 2026: design 2 on GPT-2 124M (`DECISIONS.md`, D-006), on SP1, confirmed at milestone M0 (D-007) |
 | 2. Go public | the repository is safe and clear for strangers | open; every box in `PUBLIC-RELEASE-CHECKLIST.md`; target about 27 Nov 2026, owner's call |
-| 3. Build | the first prover, milestones M0 to M6 | M0 passed on 21 Nov 2026, M1, M2 and M3 on 22 Nov 2026; M4 is next; `BUILD-PLAN.md` |
+| 3. Build | the first prover, milestones M0 to M6 | M0 passed on 21 Nov 2026, M1, M2, M3 and M4 on 22 Nov 2026; M5, the first proof, is next and needs a go-ahead with a stated cost; `BUILD-PLAN.md` |
 | 4. Scale or stop | decide from measured cost: a larger model, a precompile (design 3), or stop | after M6 |
 
-Phases 2 and 3 are independent. M0 to M4 cost no money. M5 and M6 need a stated GPU budget and a go-ahead.
+Phases 2 and 3 are independent. M0 to M4 cost no money and are done. M5 and M6 need a stated GPU budget
+and a go-ahead.
 
 ## Backlog
 
@@ -41,7 +42,13 @@ Phases 2 and 3 are independent. M0 to M4 cost no money. M5 and M6 need a stated 
       (`../research/runs/M2-exit-test.md`).
 - [x] M3: the checked guest (`BUILD-PLAN.md`). Passed on 22 Nov 2026
       (`../research/runs/M3-exit-test.md`).
-- [ ] M4: tamper tests on GPT-2 124M.
+- [x] M4: tamper tests on GPT-2 124M (`BUILD-PLAN.md`). Passed on 22 Nov 2026
+      (`../research/runs/M4-exit-test.md`).
+- [ ] Decide which exit code a failed check of the guest ends with: a panic, exit code 1, as built, or
+      SP1's code 3 for a prover's bad input (P-9). What SP1's source says, and what a verifier must
+      require of the exit code either way, was read at M4 (`../research/evidence/sp1-findings.md`,
+      section H11). A question of direction: for the research session, before the program identity of
+      the guest is fixed for M5.
 - [x] Replace the guessed instruction counts in `model/designs.py` with measured ones; regrade the design 2
       figures in `docs/02-designs.md`. Done at M3 for GPT-2 124M: the cycles per multiply-accumulate of
       the check, per hinted value and per other value are derived from the measured cycles of the checked

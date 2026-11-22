@@ -806,6 +806,9 @@ sketch. The tests show that honest hints pass and that the changed hints they tr
 - Recorded as at M2: the code was committed first (`2500e3c`), the exit test and the further runs were
   recorded in a fresh clone of that commit, the transcript and the documents were committed, and the
   whole suite was recorded in a second fresh clone. No program or script changed after the first commit.
+  (Note added on 22 Nov 2026 with milestone M4: this item describes the first recording only. The
+  build of the guest was corrected afterwards and the record made again twice, from commits `bbdcc00`
+  and `5a35ee1`; the entry on the correction of M3 below has the account.)
 
 ### What was built
 
@@ -1096,3 +1099,318 @@ a place where the recordings are compared and named as such, or another figure t
 same digits, most of them figures of the earlier milestones; each was read. The search was made by hand
 in this session and is not a script of the repository. It does not find a note that quotes a value
 which changed in one block and still stands in another.
+
+## 22 Nov 2026: milestone M4, the tamper tests
+
+**The exit test passed.** In SP1's executor, on GPT-2 124M with the request of 16 + 16 tokens, a changed
+weight, a changed prompt token, a changed reply token and a changed hint each make the guest in mode
+checked fail: 3, 3, 6 and 15 cases, 27 in all, and each for the reason the change implies. Two more
+cases must be accepted and are: the control, and a claim about another model. Transcript with every
+command: `research/runs/M4-exit-test.md`. No stop rule applies to this milestone. Everything ran in
+SP1's local executor on one laptop: nothing was proved, no GPU was used, and these are tests of this
+project's guest program, not a benchmark of SP1.
+
+**No security claim is made.** A case that passes shows that this change was refused. It shows nothing
+about changes that were not tried, and nothing about a prover who chooses a wrong value with care.
+`specs/SPEC-0002-checked-matmul.md` stays a draft.
+
+**The guest program did not change.** `intgpt2-sp1 program` prints the line of the record of M3,
+204,360 bytes and `8b2b9942...bf06`, in both clones of the record, and the control executes the
+3,260,186,740 cycles and reports the 4,557,022,592 PGU of milestone M3 (measured). No tamper test
+found something the guest accepts and must not.
+
+### Method
+
+- Read first, at the installed release (SP1 6.10.0, commit `d83ed91`), in the clone kept under the
+  ignored `attachments/raw/` and never built: how a panic of the guest ends, what the halt commits, how
+  the executor takes the exit code and the guest's standard error, where the exit code enters the
+  report, the exit code for a prover's bad input and the comment on what should use it, and which exit
+  codes SP1's verifiers accept. File and line for each: `research/evidence/sp1-findings.md`, section
+  H11.
+- The reason is part of every test. A case passes only if the native run of the guest's steps refuses
+  it for the expected reason, the guest ends with exit code 1, it commits no public values, and its
+  panic is raised in the expected source file with the expected message, word for word
+  (`stop_faults` in `crates/sp1/src/tamper.rs`). A test holds the harness to that: the same stopped run
+  is held against other reasons (another position, another product, another block, the commitment, the
+  count of the hints, the top-token rule) and must not pass for any
+  (`a_stop_for_another_reason_does_not_pass`).
+- Which check a changed hint must fail is not asked of the check. The order of the hints was written
+  out a second time from `SPEC-0002`, section 8, and from nothing else (`Layout` in
+  `crates/host/src/tamper.rs`); the index of a hinted value gives its product, block, head and
+  position, and that check must be the first to fail. A test compares the order with the products the
+  forward pass asks for, on every request of the synthetic models.
+- The places were chosen natively before any guest run was spent on them: `intgpt2 tamper` makes the
+  cases of a request and runs the guest's steps natively on each, in seconds. The cases are ordered so
+  that the guest stops early in the cheap ones: a failed commitment stops it after 13.38 % of the
+  cycles of an accepted run, a failed top-token rule after 98.83 % to 99.16 % (derived,
+  `python3 -I model/m4_tamper.py`).
+- Recorded as at M2 and M3: the code was committed first (`fd0884a`), the exit test and the blocks
+  recorded again were recorded in a fresh clone of that commit, the transcript and the documents were
+  committed, and the whole suite was recorded in a second fresh clone.
+
+### What was built
+
+- `crates/host/src/tamper.rs` (new): `Layout`, the order of the hints from the specification; `Reason`,
+  the requirement of the guest that a run does not meet, with the message the guest must give for it;
+  `Base::cases`, 29 cases made from a request the guest accepts; `native`, the guest's steps run
+  natively on changed inputs, which names the first requirement that fails in the guest's order;
+  `downstream`, the forward pass with every product taken from the hints and none checked, as three
+  digests; `sweep`, which changes hinted values one at a time in four ways; a small seeded generator.
+  Commands `intgpt2 tamper` and `intgpt2 sweep`.
+- `crates/sp1/src/lib.rs`: every run captures the guest's standard error (SP1 hands over its last
+  2 KiB through a channel) and `parse_panic` reads the file, the line and the message of a panic out
+  of it. `Run::exit_code` returns nothing for a run without gas estimation (see "What was found").
+- `crates/sp1/src/tamper.rs` (new): runs a case natively and in the guest and says what does not
+  match. Command `intgpt2-sp1 tamper`, one `CASE` line per case with the change, the expected reason,
+  the reason the native run found, what the guest did, and the cycles and prover gas the guest ran
+  before it ended; a `TAMPER` line with the counts.
+- Tests: `crates/host/tests/tamper.rs`, 11 tests, natively on the synthetic models;
+  `crates/sp1/tests/tamper.rs`, 7 tests, in the guest (the counts are in the transcript, section 2).
+- `scripts/m4-exit-test.sh`; step 13 of `scripts/test-all.sh`; `model/m4_tamper.py`.
+
+### What was found
+
+- **Every case ended as expected.** A changed weight: the commitment (3 cases). The hints as a whole,
+  one byte short, one value short, one value long: their count, before any check (3). One changed
+  hinted value, in each of the seven kinds of product, the first and the last value, and values
+  exchanged: the check of that value's own product, block, head and position (11, and 1 for the
+  absorbed change below). A changed prompt or reply token with the old hints: product 1 of block 0 at
+  the token's position (5). The same with hints made again by the witness: the top-token rule (4).
+- **A wrong hint that nothing but the check can notice.** One hinted value, changed by one, is rounded
+  away by the requantisation after it: the operands of every product, the residual stream after the
+  embedding and after every half block, and every logit are what they were with the honest hints
+  (`downstream`; a test asserts the three digests equal on each synthetic model, and the case is found
+  by that comparison on GPT-2 124M). A guest that took its products from the hints unchecked would
+  compute the same reply. The check of that product rejects it, natively and in the guest.
+- **The last reply token.** No position that predicts a reply token reads it. With hints made again
+  the top-token rule refuses it, at the last index. With the old hints the check of the last position
+  refuses it first; that position is processed although the statement of `SPEC-0001` does not need
+  it. Either way it is refused.
+- **What the guest does not refuse, shown as a case.** One weight changed, the commitment of the claim
+  set to the SHA-256 of the changed file, hints made again: the guest accepts, with the other
+  commitment in its public values, in as many cycles as the control. Every requirement of the guest is
+  met. It is a claim about another model, and only whoever compares the commitment with the published
+  one can refuse it: the verifier of M5 and M6. In the same way a changed prompt to which the model
+  gives the same reply is a true claim: two of the three synthetic models write one token whatever
+  they read, and for them the case with a changed prompt and hints made again must be accepted, and
+  is.
+- **Two requirements of the guest cannot be reached by any input.** Hints left over after the forward
+  pass, and a product asked for out of order: the number of hints is required first, and the forward
+  pass of a request takes exactly that many. They are tested natively by driving the check directly
+  (`crates/check/tests/synthetic.rs`, since M3). `SPEC-0002`, section 8, says so now.
+- **The sweep.** Natively, every hinted value of one request on each of the three synthetic models,
+  changed in four ways (plus one, minus one, one bit flipped, another 32-bit word from a seeded
+  generator): 44,116 changed sets of hints, each rejected by the check of the changed value's own
+  place, none otherwise (measured; the total derived). A build with overflow checks runs a part of the
+  same sweep and no arithmetic of the forward pass overflowed on the changed values, which include
+  arbitrary 32-bit words. On GPT-2 124M, natively, two values of each kind of product: 56 changed
+  sets, each rejected. Through the guest: 96 changed values on each synthetic model. The seed is
+  20261122, in the code and in the output. The native check and the guest are one crate compiled
+  twice; the native sweep is not a run of the guest.
+- **SP1's executor reports the exit code of a guest only with gas estimation on.** With it off, the
+  report holds exit code 0 whatever the guest did: the executor that fills the exit code in is the one
+  that estimates gas (read in the source; measured: the same wrong hint gives 1 with gas estimation on
+  and 0 with it off, `crates/sp1/tests/tamper.rs`). The brief for this milestone suggested running the
+  tamper cases without gas estimation to save memory; they run with it on for this reason. One earlier
+  record is touched: the run of M2 without gas estimation printed `guest: exit code 0`
+  (`research/runs/M2-exit-test.md`, section 4). That zero said nothing; the comparison of the public
+  values in the same output is what showed the run was accepted. A note there says so, the command no
+  longer prints an exit code for such a run, and the block is recorded again
+  (`research/runs/M4-exit-test.md`, section 5).
+- **Exit codes, read and not decided.** Every requirement of the guest fails with a panic, exit
+  code 1. The one way this guest ends with SP1's code for a prover's bad input, 3, is SP1's own halt
+  when the claim says mode checked and there are no hints to read (measured). SP1's source says of
+  that code: "Patches should call this on any hint check that would otherwise panic, so a malicious
+  prover cannot forge a "panicked" proof by feeding wrong hints." (`crates/zkvm/lib/src/lib.rs`,
+  lines 28 to 30, at `d83ed91`). What follows for M5 and M6 is written in
+  `research/evidence/sp1-findings.md`, section H11: a verifier must accept exit code 0 and nothing
+  else, which SP1's does unless asked otherwise and built with a feature called `experimental`; a run
+  of this guest that stopped has committed nothing and names no claim, whatever its exit code; so the
+  choice between 1 and 3 changes nothing for such a verifier. The guest was not changed.
+
+### The test suite
+
+`scripts/test-all.sh` has thirteen steps now. New in it: the native side of the tamper cases and the
+sweep, in step 6, with overflow checks and optimised; the tamper cases and the sample in the guest, in
+step 8; `model/m4_tamper.py` in step 1; and as step 13 the M4 exit test. `--quick` runs the tamper tests
+on the synthetic models and skips the last five steps. The exit test, as the first run in a fresh clone,
+took 814.34 s, of which the command that runs the 29 cases in the guest is 670.36 s, with a peak memory
+footprint of 5.57 GB (measured, one run; `research/runs/M4-exit-test.md`, section 2; the GB derived). Recorded in a second
+fresh clone (section 4 of that file; measured, one run each): the quick tests take 189.74 s as the first
+run in a fresh clone, which compiles the SP1 SDK twice, and 45.43 s once built, where they took 16.06 s
+at milestone M3; the whole suite takes 1294.56 s once built, of which the M0 exit test printed 37 s for
+itself, the M1 exit test 120 s, the M2 exit test 270 s, the M3 exit test 65 s and the M4 exit test
+755 s. Inside the suite, in the second clone, each of the 29 cases had the outcome, the cycles and the
+prover gas it had in the first (a block of section 4 compares them).
+
+### Corrections carried over from the verification of M3
+
+Ten small items that the verification of M3 found and did not hold the milestone for. No recorded
+output in `research/runs/` was edited; where a correction changed a line that a script prints, the
+block was recorded again (`research/runs/M4-exit-test.md`, section 5) and a note added to the older
+transcript.
+
+1. `README.md` and `docs/README.md` gave design 2 for Llama 3.1 8B as 2 x 10^5 to 3 x 10^5 without
+   the basis. They now say that this is at the fastest published prover rate, which its vendor reports
+   of its own system (asserted), and give the range at SP1's published rate, 9 x 10^5 to 1.5 x 10^6
+   (projected; both are lines of `python3 -I model/designs.py`).
+2. Sentences that called a rate measured where the tables grade it derived from measured cycles:
+   `docs/02-designs.md` (the introduction, the rows of its assumptions table, and the places that
+   quote the 19.08 cycles per nonlinear value), `docs/explainer.html`, the M3 row of
+   `plan/BUILD-PLAN.md`, two back-references in `docs/05-open-questions.md`, and the grade column of
+   the design 2 row in `README.md`. They say "derived from the cycles measured" now.
+3. `docs/02-designs.md` has, beside its table of GPU time per zkVM and beside its measured table, the
+   sentence the other documents have: this is not a benchmark of those zkVMs, and none of them was run
+   to produce it.
+4. `docs/02-designs.md`, `docs/04-zkvm-choice.md` and the output of `model/m3_checked.py` stated as fact
+   that a cycle of mode checked costs more gas because more of its instructions are multiplications
+   and SHA-256 rows. The split of the gas was never measured: SP1 reports gas for a whole run. They
+   now say what the figures show, 0.983 PGU per cycle for the rest of the short checked run with its
+   three hashes taken out at the rate of the M0 run (projected), and call the cause an explanation
+   that was not measured. The same script printed the line on mode plain with the guest of M3 twice;
+   it prints it once and says two runs gave the same counts. The block is recorded again and
+   `research/runs/M3-exit-test.md` has a note (its section 9).
+5. `docs/04-zkvm-choice.md` gave the estimate of 1.3 x 10^10 to 2.6 x 10^10 cycles for design 2 in the
+   present tense. It is labelled as the estimate before M3 now, with the measured 22,108,731,834
+   beside it.
+6. `plan/ARCHITECTURE.md` said that a false claim passes one check with probability about 2^-122, and
+   that hashing the hints before deriving challenges is necessary for the check to be sound, while its
+   own risk list says the word is not used. Both are worded as working assumptions of a Draft that
+   claims nothing about the build.
+7. This file, the first entry on M3: the item "Recorded as at M2" said the record was made at
+   `2500e3c` and that no program or script changed after the first commit. A note in brackets marks it
+   as describing the first recording.
+8. `research/evidence/sp1-findings.md`, section H10, said that the guest's code crosses one boundary
+   of 2^16 bytes and named `llvm-objdump -h` without recorded output. `python3 -I model/guest_loops.py
+   --sections` now prints the section table and the count; its output is recorded
+   (`research/runs/M4-exit-test.md`, section 5): the read-only data lies before the code, and one
+   multiple of 2^16 lies inside the code (measured from the table; the count derived).
+9. `docs/FAQ.md` said each of three reasons to stop has a stop rule in `plan/BUILD-PLAN.md`. The plan
+   has none for the third, the security argument; the FAQ says so now. No stop rule was added.
+10. `spike/m0/field/src/lib.rs`, line 5, spoke of the library that milestone M3 will build. It is
+    reworded, with the same number of lines, and `scripts/m0-exit-test.sh` prints the cycles and the
+    gas of the record of M0 afterwards: every `RESULT` line of the run, without its times, is a line
+    of `research/runs/M0-exit-test.md` (recorded: section 5 of the M4 transcript).
+
+Decision P-8 in `plan/DECISIONS.md` was not touched.
+
+### What was installed
+
+Nothing new. The record was made with the tools of milestone M0 and the set-up of milestone M1, which
+downloads GPT-2 124M into the ignored `attachments/raw/gpt2/` of each clone.
+
+### What changed in the documents and scripts
+
+- New: `research/runs/M4-exit-test.md`; `crates/host/src/tamper.rs`, `crates/sp1/src/tamper.rs` and
+  their tests; `scripts/m4-exit-test.sh`; `model/m4_tamper.py`.
+- `research/evidence/sp1-findings.md`: section H11, how a guest that stops reaches the host, exit
+  code 3, and what follows for M5 and M6.
+- `specs/SPEC-0002-checked-matmul.md` (still Draft): what the guest says when a check fails
+  (section 4.4); which of its requirements no input can reach (section 8); the tamper tests and what a
+  tamper test cannot show (section 13); the open point on exit codes, with SP1's comment (section 14).
+- `plan/DECISIONS.md`: P-9, pending, which exit code a failed check ends with. A new row; nothing
+  decided.
+- `crates/README.md`: why the guest stops and how the host reads it; the section "Tamper tests" with
+  the table of cases. `tests/README.md`: the tamper tests add no data.
+- `CLAUDE.md`: a section "Tamper tests (milestone M4)"; the lines of the layout; and one item that the
+  correction of M3 left out, on the three symbolic links of `crates/guest`,
+  `crates/sp1/tests/program.rs` and the `PROGRAM` line. For the owner to review.
+- Status and results: `README.md` (status, "What has been run", repository map, how to run the tests,
+  run times), `docs/README.md`, `docs/02-designs.md`, `docs/04-zkvm-choice.md` ("Seen at milestone
+  M4"), `docs/05-open-questions.md` (Q24, "What milestone M4 showed"), `docs/06-sources.md`,
+  `docs/FAQ.md`, `plan/ARCHITECTURE.md`, `plan/BUILD-PLAN.md`, `plan/ROADMAP.md`,
+  `plan/MASTER-SESSION-PROMPT.md`, `plan/BUILD-SESSION-PROMPT.md`.
+- Notes in `research/runs/M2-exit-test.md` and `research/runs/M3-exit-test.md`; nothing recorded there
+  was changed.
+- `model/designs.py` was not changed: this milestone measures none of its guesses, and its output is
+  the same before and after.
+
+### Not done, and limits
+
+- Nothing was proved. Whether a proof of a tampered run can be made, what it would look like, and that
+  a verifier rejects it, is M5. Everything said here about proofs and verifiers was read in SP1's
+  source, not run.
+- No security argument. The changes tried are small steps and values from a seeded generator that
+  knows nothing of the challenges. A tamper test cannot show that no wrong value passes.
+- One request on GPT-2 124M, of 16 + 16 tokens. The request of 512 + 512 tokens was not tampered with.
+- One change per case, apart from the claim about another model.
+- The claims the guest refuses before it reads a hint (another semantics identifier, bytes that are not
+  a claim, a token id outside the vocabulary, too many positions, a weights file that is not valid)
+  are tested with their messages on a synthetic model, not on GPT-2 124M.
+- The guest's message for the top-token rule does not say which reply token failed; the native run
+  does. The guest was not changed for it.
+- One machine, one operating system. The messages of a panic are read as SP1 6.10.0 and the Succinct
+  Rust toolchain of that release write them; another release may write them otherwise, and the tests
+  would then fail rather than pass by mistake.
+- The time this milestone took was not measured.
+
+### Questions of direction, for the research session
+
+1. **P-9: which exit code should a failed check end with?** What was read is in section H11 of the SP1
+   findings. For a verifier that accepts only exit code 0 the choice changes nothing; it changes the
+   guest program. If it is to change, it should change together with whatever P-8 decides, before the
+   program identity is fixed for M5, so that the runs of M3 are recorded again once.
+2. **Should the public values say more?** The guest commits the claim it was given, and the verifier
+   must compare the commitment with the published one. Whether the published commitment, or the
+   identity of the request, should be bound in another way is a question about `SPEC-0001`, not about
+   the guest.
+3. **Is the position of the last reply token to stay in the guest's forward pass?** The statement does
+   not need it; the estimates count it. With it, a changed last reply token is caught twice.
+
+### Next
+
+Milestone M5, the first real proof, after a go-ahead with a stated cost (`plan/BUILD-PLAN.md`). Before
+any GPU is rented: the choice of card against section 2.8 of NVIDIA's driver licence and the rental
+provider's terms (the stop rule of M5). Before the program identity is fixed: P-8 and P-9.
+
+## 22 Nov 2026: milestone M4, summary sentences of the tamper tests reworded after its verification
+
+**What was wrong.** A check of the record of M4, made from clean checkouts and not recorded in this
+repository, found summary sentences that give the result of the tamper tests as a rule about the guest,
+of the form "a changed weight, prompt token, reply token or hint makes it stop, for the reason it
+should". The record holds something narrower: a list of cases, 27 changed inputs on GPT-2 124M, each of
+which the guest refused for the expected reason (measured; `research/runs/M4-exit-test.md`, section 2).
+Each of the sentences had its limit in the same or the next paragraph, and none claimed a security
+level; the form was still that of a rule. One of them, in `plan/ARCHITECTURE.md`, said that each of
+the guest's requirements stops it on GPT-2 124M. The cases there reach the commitment, the two
+requirements on the count of the hints, the check, at the places the cases name, and the top-token
+rule. They do not reach the other requirements of the list in `crates/README.md`, "What the guest
+does": that the first input is a claim, that it names the semantics `intgpt2-v1`, that the file is a
+valid weights file, and that token ids and the number of positions are ones the model accepts. Those
+are tested on a synthetic model, each with its message (`every_refusal_of_a_claim_says_why` in
+`crates/sp1/tests/tamper.rs`).
+
+**Corrected.** The sentences now say what was run: in each of the 27 cases tried the guest stopped for
+the reason the change implies, and that shows nothing about changes that were not tried. Where:
+
+- `README.md`, the status paragraph.
+- `docs/README.md`, item 10 of "The research in ten lines".
+- `docs/02-designs.md`, the paragraph on what engineering is left.
+- `docs/05-open-questions.md`, the opening paragraph; and under "What milestone M4 showed", "Not done",
+  the item on what was not run on GPT-2 124M, which now says which requirements the cases reach, adds
+  the weights file that is not valid, and says "a synthetic model" where it said "the synthetic
+  models": the test of the messages reads one of them.
+- `docs/FAQ.md`, "What happens when the guest is given something false?": the answer begins with the
+  cases that were tried and is in the past tense, with the count of cases beside each kind of change.
+- `plan/ARCHITECTURE.md`, the opening paragraph; and after "Data flow" the paragraph that began "Shown
+  at milestone M4", which now names the requirements that were run on GPT-2 124M and those that were
+  not, with its list of steps in the past tense. The list said of a changed hinted value that the
+  check of its place fails "and no other"; the guest stops at the first check that fails, so it now
+  says that the check which failed was the one of that place and that the guest named it.
+
+Nothing was run again. No program, script, test or recorded block was changed, and no figure: the
+count of 27 and the counts by kind of change, 3, 3, 6 and 15, are the ones the documents already
+quoted, as `python3 -I model/m4_tamper.py` prints them from the record ("expected to be refused: 27";
+"weight 3, hint 15, prompt 3, reply 6"). That script, the same with `--control`,
+`python3 -I model/m3_checked.py` and `python3 -I model/designs.py` print the same output before and
+after the change.
+
+**Looked for more of the kind.** The tracked documents were searched for sentences on the tamper tests
+with the words "stops", "makes it stop", "makes the guest fail", "for the reason it should", "says
+why" and "says which", and each was read. Left as they are: the tables of results in `README.md` and
+`docs/05-open-questions.md`, the row of M4 in `plan/BUILD-PLAN.md`, the table of cases in
+`crates/README.md`, the earlier entry of this log and the transcript, which give the cases with their
+counts; sentences that state what a case must do to pass, or the question the tests asked; and the
+four clauses of the exit test as `plan/BUILD-PLAN.md` words it and `scripts/m4-exit-test.sh` prints
+it, each with the count of its cases. The script was not touched, so the record stands as recorded.
+The search was made by hand in this session and is not a script of the repository.

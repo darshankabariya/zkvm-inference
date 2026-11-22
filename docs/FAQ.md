@@ -114,8 +114,8 @@ Least friction for design 2, not highest speed: 64-bit registers, enough address
 stated limit on one execution, a published cost model, and a CUDA prover. ZisK is the alternative; OpenVM is
 the better home for design 3. Its licence ("MIT OR Apache-2.0", GPU prover included) was read and its
 executor was run on the development machine at milestone M0, at milestone M2 it executed the integer
-GPT-2 on a short request, and at milestone M3 the checked guest on a full one; its prover has not been
-run. → `04-zkvm-choice.md`.
+GPT-2 on a short request, at milestone M3 the checked guest on a full one, and at milestone M4 the
+checked guest on changed inputs; its prover has not been run. → `04-zkvm-choice.md`.
 
 **Has anything been run inside a zkVM?**
 Yes, in SP1's executor, which runs a guest and counts its instructions without proving anything. On
@@ -129,14 +129,36 @@ the same integers in 3,260,186,740 cycles, 7.41 times fewer; a full request of 5
 with no security claim: its argument is a sketch.
 → `05-open-questions.md`, "What milestone M2 measured" and "What milestone M3 measured".
 
+**What happens when the guest is given something false?**
+In each of the 27 cases that were tried, it stopped and said why. That is a statement about those cases,
+not about every false input. On 22 Nov 2026 the checked guest was run in SP1's executor on GPT-2 124M
+with one thing changed at a time (milestone M4). A changed weight, 3 cases, each one flipped bit of the
+weights file: the hash of the file was no longer the commitment, and the guest stopped there, before it
+loaded the file, read a hint or made a check. A changed hint, 15 cases: where one value was changed, or
+two were exchanged, the check of that value's own product failed (for an exchange, of the first of the
+two), and the guest named its product, block, head and position; where the hints were too short or too
+long, the guest stopped at the count of the hints, before any check. A changed prompt or reply token,
+3 and 6 cases: with the old hints, the first check that reads the token's position failed; with hints
+made again honestly for the changed claim, every check passed, and the rule that each reply token must
+be the model's top token stopped the guest. In all 27 cases the guest ended with the exit code of a
+panic and committed nothing (measured).
+Three things to keep in mind. These are tests of a guest in an executor, not of a proof. A changed input
+that was refused shows nothing about the inputs that were not tried, so none of this is a security
+claim. And the guest cannot refuse a claim about another model: change a weight and the commitment with
+it, and the run passes, with the other commitment in its public values; it is the verifier who must
+compare the commitment with the published one.
+→ `05-open-questions.md`, "What milestone M4 showed"; `../crates/README.md`, "Tamper tests".
+
 ## Judgement
 
 **What would make this not worth doing?**
 Any of: the integer model cannot reach usable fidelity; measured cycles for design 2 come out more than ten
-times above the estimate; the in-guest randomness cannot be given a sound argument. Each has a stop rule in
-`../plan/BUILD-PLAN.md`. The first did not fire at milestone M1 on its working threshold of 80 %; what
-counts as usable is still to be decided. The second did not fire at milestone M3: the measured cycles are
-inside the estimate. The third is untouched: the argument has not been written.
+times above the estimate; the in-guest randomness cannot be given a sound argument. The first two have a
+stop rule in `../plan/BUILD-PLAN.md`. The first did not fire at milestone M1 on its working threshold of
+80 %; what counts as usable is still to be decided. The second did not fire at milestone M3: the measured
+cycles are inside the estimate. The third has no stop rule: the plan's working rule for it is that no
+security claim is made and `SPEC-0002` stays a draft until a person has reviewed it. It is untouched: the
+argument has not been written.
 
 **What is the best realistic outcome?**
 A measured, open implementation of design 2 on a real small model, with an honest cost per reply and tamper

@@ -1,13 +1,17 @@
 # Architecture of the first prover (design 2, GPT-2 124M)
 
-Written 21 Nov 2026, updated the same day after milestone M0 and on 22 Nov 2026 after milestones M1, M2
-and M3. This is a plan. Of the prover, the integer model exists since milestone M1: the converter, the
+Written 21 Nov 2026, updated the same day after milestone M0 and on 22 Nov 2026 after milestones M1, M2,
+M3 and M4. This is a plan. Of the prover, the integer model exists since milestone M1: the converter, the
 forward pass in NumPy and in Rust, and a native command. Since milestone M2 there is a guest program in
 its plain mode: it computes the whole forward pass itself (design 1) and gives the native integers in
 SP1's executor. Since milestone M3 the guest has its checked mode, which makes it design 2: it takes
-every matrix product as a hint and checks it, and gives the same integers. There is no proof and no
-verifier yet, and no security claim is made for the check. Milestone M0 installed SP1 and measured a
-toolchain spike in its executor. Where a sentence below rests on one of the four milestones, it says so.
+every matrix product as a hint and checks it, and gives the same integers. Since milestone M4 there are
+tamper tests: in the executor, on GPT-2 124M, the checked guest was given a changed weight, prompt
+token, reply token or hint in 27 cases, and in each of them it stopped for the reason the change
+implies (measured, `research/runs/M4-exit-test.md`). That shows nothing about changes that were not
+tried. There is no proof and no verifier yet, and no security claim is made for the check. Milestone M0
+installed SP1 and measured a toolchain spike in its executor.
+Where a sentence below rests on one of the five milestones, it says so.
 Figures marked "estimate" come from `model/designs.py` and rest on the assumptions listed in
 `docs/02-designs.md`.
 
@@ -24,12 +28,13 @@ token is changed. The prover is an unmodified zkVM. The statement is `specs/SPEC
 | Design | 2: the guest checks each matmul by random projection | no prover change; matches the thesis | never for this build |
 | Model | GPT-2 124M | small; released under OpenAI's Modified MIT License; no system on the benchmark's GPT-2 rung | the integer version cannot reach usable fidelity |
 | zkVM | SP1, release 6.10.0 (`DECISIONS.md`, D-007; reasons in `docs/04-zkvm-choice.md`) | 64-bit (cheap 61-bit field arithmetic), address space holds the model, published cost model, cycle counts without a GPU; licence read and executor run at milestone M0 | proving at M5 fails for a reason specific to SP1 |
-| Field for the check | 2^61 - 1, two independent challenge vectors, every entry drawn independently | fits 64-bit registers; a false claim passes one check with probability about 2^-122 | the security review asks for something else |
+| Field for the check | 2^61 - 1, two independent challenge vectors, every entry drawn independently | fits 64-bit registers. The working assumption of the Draft `specs/SPEC-0002`: if the challenges were uniform and independent of a false result, that result would pass one check with probability about 2^-122. Nothing is claimed about the build from it | the security review asks for something else |
 | Integer scheme | the one of `specs/SPEC-0003-integer-gpt2.md`, defined in milestone M1 (`DECISIONS.md`, D-008) | no published scheme that was read could be taken whole; two implementations agree bit for bit, and top-token agreement with the float model is 98.13 % on the prompt set (derived from measured counts) | the guest cannot run it at an acceptable cost, or its fidelity is not accepted (`docs/05-open-questions.md`, Q22) |
 
-One of these is not settled. The field parameters are a working assumption: the 2^-122 is the chance for
-one fixed false claim, and what security level that gives against a prover who can retry, across all checks
-and together with SP1's own level, has not been worked out (`specs/SPEC-0002`, section 9). Challenge entries
+One of these is not settled. The field parameters are a working assumption: the 2^-122 is what uniform
+and independent challenges would give for one fixed false result, and what security level the build has
+against a prover who can retry, across all checks and together with SP1's own level, has not been worked
+out (`specs/SPEC-0002`, section 9). Challenge entries
 must be independent; powers of one random number would be far weaker here, because the output head is
 50,257 wide. Milestone M3 built the check with these parameters, every entry drawn on its own from a
 hash; that settles what it costs, not whether the parameters are enough.
@@ -51,22 +56,26 @@ crates/claim/   Rust, no_std. What a run is about, as bytes: mode, commitment, s
 crates/check/   Rust, no_std. Field arithmetic, challenge derivation, the matmul and attention checks.
 crates/guest/   The SP1 program. Two modes behind one flag: "plain" (design 1) and "checked" (design 2).
 crates/host/    CLI without SP1: digests, greedy replies, request files, the native reference of a
-                request, witness (the native run that produces the hints), check (the check run natively).
-crates/sp1/     CLI with SP1: execute (cycle counts), in either mode; later prove and verify.
+                request, witness (the native run that produces the hints), check (the check run natively),
+                tamper and sweep (the tamper cases and changed hints, natively).
+crates/sp1/     CLI with SP1: execute (cycle counts), in either mode; tamper (the tamper cases in the
+                guest); later prove and verify.
 crates/verifier/ Verifies a proof against public inputs only. No weights.
-tests/          Bit-exact tests (Python vs Rust vs guest), and the three tamper tests.
+tests/          Data for the bit-exact tests (Python vs Rust vs guest) and for the tamper tests; the
+                tests themselves lie with the code they test.
 ```
 
-What exists after milestone M3: `convert/`, with a Python oracle of the check; `crates/model`;
+What exists after milestone M4: `convert/`, with a Python oracle of the check; `crates/model`;
 `crates/claim`; `crates/check`; of `crates/host` the commands that print digests of logits, greedy
 replies and the model commitment, make a request file, print the native reference for one, write the
-hints for one (`witness`) and run the check natively (`check`); `crates/guest` in both modes; of
-`crates/sp1` the command `execute`; of `tests/` the test vectors, the synthetic models, the comparison of
-Python with Rust and of the guest with native Rust, and two requests for GPT-2. Not yet:
-`crates/verifier`, the commands prove and verify, the tamper tests of M4 on GPT-2 (the guest's tests
-already include a wrong reply token, another commitment, a changed weight byte and a wrong hinted value
-in each kind of product, on small models). The tables are data in the weights file, not code in
-`crates/model`.
+hints for one (`witness`), run the check natively (`check`), and run the tamper cases and a sweep over
+changed hints natively (`tamper`, `sweep`); `crates/guest` in both modes; of `crates/sp1` the commands
+`execute` and `tamper`; of `tests/` the test vectors, the synthetic models, the comparison of Python
+with Rust and of the guest with native Rust, and two requests for GPT-2. The tamper tests exist as
+runs in the executor: on the synthetic models in the test suite, and on GPT-2 124M as the exit test of
+M4 (`research/runs/M4-exit-test.md`). They are tests of the guest, not yet of a verifier: the goal
+above speaks of rejecting a proof, and that needs M5. Not yet: `crates/verifier`, the commands prove
+and verify. The tables are data in the weights file, not code in `crates/model`.
 
 Two things differ from the list as first planned. The encoding of the public inputs got a crate of its
 own, `crates/claim`, because the guest, the host and later the verifier must agree on it. And the commands
@@ -102,8 +111,9 @@ guest (inside the zkVM):
 proof  -->  verifier: checks the zkVM proof, the program identity and the public values
 ```
 
-Step 3 before step 4 is necessary for the check to be sound: no challenge exists until every claim is
-fixed. It is not the whole argument, which is still a draft (`specs/SPEC-0002`).
+Step 3 comes before step 4 on purpose: no challenge exists until every hinted value is fixed. That
+order is a working assumption of the Draft `specs/SPEC-0002`, whose section 9 is a sketch. The argument
+that would rest on it has not been written, and no claim about the build is made from it.
 
 Built at milestone M2, in mode plain: steps 1, 2, 6 and 7, and step 5 with every product computed instead
 of checked. Built at milestone M3, in mode checked: steps 3 and 4, and step 5 with every product taken
@@ -125,6 +135,45 @@ SHA-256 for the digest of the hints is a working choice (`DECISIONS.md`, P-8). D
   attention checks carry over from call to call.
 - The host's witness is the same forward pass, in the same calls, with every product computed and
   written down (`intgpt2 witness`); the native reference of M2, which makes one call, is not the witness.
+
+Run at milestone M4, in SP1's executor, on GPT-2 124M with the request of 16 + 16 tokens: 27 cases, in
+each of which one input was changed against a requirement of the guest. In each case the guest stopped,
+and its panic named the requirement the case expects (measured, `research/runs/M4-exit-test.md`; the
+cases are listed in `crates/README.md`, "Tamper tests"). That is a statement about these cases, not
+about every changed input.
+
+Of the requirements listed in `crates/README.md`, "What the guest does", these were run on GPT-2 124M:
+the SHA-256 of the weights file is the commitment; the hints are a whole number of 32-bit values; the
+hints have the number of values the request implies; every hinted product passes its check; every
+reply token is the top token of the logits before it. The check was tried at the places the cases
+name, not at every hinted value. The other requirements of that list were not run on GPT-2 124M: the
+first input is a claim; the claim names the semantics `intgpt2-v1`; the file is a valid weights file;
+token ids and the number of positions are ones the model accepts. Those are tested on a synthetic
+model, each with its message (`crates/sp1/tests/tamper.rs`). The cases on GPT-2 124M, by step:
+
+- Step 2: one changed byte of the weights file, the claim as it was. The guest stopped when the hash
+  was not `C`, after 436,201,320 cycles, before it loaded the file, read a hint or made a check
+  (measured).
+- Step 3 and the count of the hints: one byte or one value short, one value long. The guest stopped
+  before any check.
+- Step 5: one changed hinted value, in each of the seven kinds of product, the first and the last
+  value, two exchanged, and one whose change every later computation rounds away. The check that
+  failed was the one of that value's product, block, head and position, for an exchange of the first
+  of the two, and the guest named it. A changed prompt or reply token with the hints as they were
+  failed the first check that reads the token's position.
+- Step 6: a changed prompt or reply token with hints made again honestly for the changed claim. Every
+  check passed and the top-token rule stopped the guest.
+- Step 7 was reached by none of the runs that stopped: each committed no public values (measured in
+  every case).
+
+Two things these runs do not show, by construction. First, the guest cannot refuse a claim about
+another model: with one weight changed and the commitment of the claim changed with it, every
+requirement is met and the guest accepts, with the other commitment in its public values (run as a
+case, and accepted). Refusing it is the verifier's part: it compares the commitment with the published
+one (M5, M6). The same holds for a changed prompt whose greedy reply is the same reply: that claim is
+true, and the public values name the prompt it is about. Second, a tamper test that passes shows that
+one change was refused. It says nothing about changes that were not tried, and nothing about a prover
+who chooses a wrong value with care (risk 3).
 
 The proof handed to the verifier is SP1's compressed proof, one constant-size proof for the whole run. The
 program identity it is checked against must be reproducible, so the guest build has to be pinned.
@@ -164,6 +213,17 @@ Fidelity is reported, not gated. Measured at M1: top-token agreement with the fl
 As `SPEC-0001`: the committed integer model's greedy reply. Not claimed: closeness to the float model, hiding
 of weights or prompt, any security level beyond what SP1 states plus the unreviewed check of `SPEC-0002`.
 The first release is a research prototype and says so.
+
+What a verifier has to do for the statement to mean anything, as far as milestone M4 can say
+(`research/evidence/sp1-findings.md`, section H11; nothing of it is built):
+
+- compare the public values with what it expects: the commitment with the published one, the prompt
+  and the reply with the request, the semantics identifier and the mode. The guest commits whatever
+  claim it was given, if the claim holds; it does not know which model was meant;
+- check the proof against the identity of the guest program, which the build does not pin yet (risk 4);
+- accept exit code 0 and no other. SP1 can prove a run that ended with a non-zero exit code, and its
+  verifier refuses such a proof unless asked otherwise. A run of this guest that stopped has committed
+  nothing, so it says nothing about any claim.
 
 ## Size and cost
 
@@ -274,7 +334,10 @@ Consequences for the build:
    the gas the run reported (projected; P-8), and nothing says yet that gas predicts GPU time here (Q4).
 3. **Soundness of the check.** The check is built (M3) and specified as built (`SPEC-0002`, Draft); its
    section 9 is a sketch. Mitigation: the argument is written out and read by a second person before any
-   public claim; until then the word "sound" is not used, and no security level is stated.
+   public claim; until then the word "sound" is not used, and no security level is stated. The tamper
+   tests of M4 do not reduce this risk: they change values by small steps or to values from a seeded
+   generator, and every such change was rejected, as it should be if the code does what the
+   specification says. They cannot say how the check fares against values chosen to pass it.
 4. **Toolchain friction** (memory limits, hint size, proving memory). M0 executed a trivial guest and the
    spike guests but proved nothing, so proving memory is still unknown. What M0 found: the build needs
    `protoc`; on an arm64 Mac SP1 uses its portable executor; an 800 MB input buffer is read without
@@ -290,7 +353,13 @@ Consequences for the build:
    added: 0.78 GB of hints fit the guest's input region and can be used where they lie; the executor's
    peak memory footprint reached 11.98 GB for the full request with gas estimation on (measured, one
    run); and SP1 uses exit code 3 for a prover's bad input, which the guest's panic on a failed check
-   does not yet follow (`specs/SPEC-0002`, section 14).
+   does not follow (`specs/SPEC-0002`, section 14). What M4 added: SP1's executor reports the exit
+   code of a guest only with gas estimation on, and says 0 without it whatever the guest did (read in
+   the source and measured; `research/evidence/sp1-findings.md`, section H11), so whatever runs the
+   guest before proving at M5 must not take that zero for success; the message of a panic reaches the
+   host on the guest's standard error, of which SP1 keeps the last 2 KiB; and whether a failed check
+   should end with exit code 3 is now a pending decision with its reading beside it (`DECISIONS.md`,
+   P-9).
 5. **Licences around the GPU prover.** SP1's own licence is settled at M0 (`DECISIONS.md`, D-007). Two
    things are not. First, NVIDIA's driver licence, which the proving host needs, says in its section 2.8:
    "You agree that GeForce or Titan SOFTWARE: (i) is licensed for use only on GeForce or Titan hardware

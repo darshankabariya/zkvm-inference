@@ -1,6 +1,7 @@
 # The SP1 side of the host: builds the guest of ../guest, runs it in SP1's local executor and
 # compares what it commits with the native reference of ../host. Execute only: mode plain since
-# milestone M2, mode checked since milestone M3.
+# milestone M2, mode checked since milestone M3, the tamper cases of ../host/src/tamper.rs since
+# milestone M4.
 #
 # A Cargo workspace of its own, kept out of the top-level workspace on purpose: the SP1 SDK is a
 # large build and needs protoc and the Succinct toolchain, and `cargo test` at the repository
@@ -25,7 +26,9 @@ path = "src/main.rs"
 # `profiling` turns on SP1's cycle tracker: without it the report has no per-region cycle counts
 # (SP1 6.10.0, crates/core/executor/src/minimal/write.rs).
 sp1-sdk = { version = "=6.10.0", features = ["profiling"] }
-tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+# `sync`: the watch channel through which SP1 hands over what the guest wrote to its standard
+# error (`ExecuteRequest::stderr`, crates/sdk/src/prover/execute.rs at release 6.10.0).
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync"] }
 intgpt2-model = { path = "../model" }
 intgpt2-claim = { path = "../claim" }
 intgpt2-host = { path = "../host" }
