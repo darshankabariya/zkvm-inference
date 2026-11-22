@@ -96,9 +96,10 @@ demo for each design; open it in a browser.
   value (derived): a first figure inside the guessed 5 to 40, from a short request and untuned code.
 - **Measured for path A in a zkVM's executor (22 Nov 2026, SP1, nothing proved, no security claim):**
   the same model with every matrix product taken as a hint and checked by a random projection gives the
-  same integers. A request of 16 + 16 tokens takes 3,260,186,740 cycles, 7.41 times fewer than as ordinary
-  code; a full request of 512 + 512 tokens takes 22,108,731,834 (measured), where ordinary code projects
-  to 8.60 x 10^11. One product of the check with its two challenges costs 18 to 20 cycles, a hinted value
+  same integers. A request of 16 + 16 tokens takes 3,260,186,740 cycles, 7.41 times fewer than the plain
+  guest of milestone M2 took and 7.40 times fewer than the same program in its plain mode (derived); a
+  full request of 512 + 512 tokens takes 22,108,731,834 (measured), where ordinary code projects to
+  8.60 x 10^11. One product of the check with its two challenges costs 18 to 20 cycles, a hinted value
   15.13, every other value 19.08 (derived from the measured cycles). On the full request the other values
   are 38.08 % of the cycles and hashing the hints and the weights 14.03 %, or 36.87 % in SP1's prover gas
   (derived; the gas projected). One model, one zkVM, untuned code.

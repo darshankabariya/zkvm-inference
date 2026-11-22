@@ -403,7 +403,7 @@ did not touch.
 | Question | Result | Grade |
 |---|---|---|
 | Does the request of M2 pass in mode checked? | Yes. The guest takes 3,829,264 hinted results for the request of 16 + 16 tokens and commits the SHA-256 of the logits that the native code and the plain guest give. On three small synthetic models the same holds for every request of the tests, and one wrong hinted value in any kind of product makes the guest stop | measured |
-| How many cycles? | 3,260,186,740 for 16 + 16 tokens, 4,557,022,592 PGU. Mode plain on the same request: 24,147,804,228 cycles, 7.41 times more, and 5.06 times more PGU | measured; ratios derived |
+| How many cycles? | 3,260,186,740 for 16 + 16 tokens, 4,557,022,592 PGU. The plain guest of M2 on the same request: 24,147,804,228 cycles, 7.41 times more, and 5.06 times more PGU. Like with like, the guest of M3 in mode plain: 24,116,716,849 cycles, 7.40 times more | measured; ratios derived |
 | Does the request of the yardstick run? | Yes: 512 + 512 tokens, 195,674,624 hinted values in 782,698,496 bytes, 22,108,731,834 cycles, 31,330,818,140 PGU. Design 1 on that request is projected at 8.60 x 10^11 cycles, 38.9 times more | measured; the comparison derived from a projection |
 | Was the estimate right? | `model/designs.py` had 1.28 x 10^10 to 2.60 x 10^10 cycles; the run without its test digest is 2.12 x 10^10. The stop rule of the build plan is 2.6 x 10^11 | estimate against measurement |
 

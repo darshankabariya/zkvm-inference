@@ -124,8 +124,9 @@ tokens as ordinary code (design 1) and gave the same integers as the native code
 7.2 per multiply-add over the whole run (cycles measured, the ratio derived). That is the baseline the
 checked guest of design 2 is measured against. The same day the guest ran in its second mode, design 2:
 it computed no matrix product, took each one as a hint and checked it by a random projection, and gave
-the same integers in 3,260,186,740 cycles, 7.41 times fewer; a full request of 512 + 512 tokens took
-22,108,731,834 cycles (measured; the ratio derived). No proof has been generated, and the check comes
+the same integers in 3,260,186,740 cycles, 7.41 times fewer than that first guest took and 7.40 times fewer
+than the same program takes in its plain mode; a full request of 512 + 512 tokens took
+22,108,731,834 cycles (measured; the ratios derived). No proof has been generated, and the check comes
 with no security claim: its argument is a sketch.
 → `05-open-questions.md`, "What milestone M2 measured" and "What milestone M3 measured".
 
