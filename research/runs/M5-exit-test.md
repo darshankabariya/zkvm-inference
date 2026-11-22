@@ -31,7 +31,7 @@ What part A asks for, and where it is shown:
 | Asked for | Evidence |
 |---|---|
 | (1) The commands that make a proof and verify it exist, and the tests of the repository pass with them | `intgpt2-sp1 prove` and `intgpt2-verify`: section 2. `scripts/test-all.sh`: section 4 |
-| (2) A real proof, not a mock, of the checked guest on a synthetic model, made with SP1's CPU prover on this machine, is accepted by the command of `crates/verifier`, with time, peak memory and proof size recorded | section 2, "The real proof" and "It is accepted by the verifier": a compressed proof of 1,272,695 bytes, made in 36.365 s of proving and 45.43 s of wall time for the command, with 9,365,438,464 bytes of peak resident memory and a peak memory footprint of 13,653,161,856 bytes; verified in 0.03 s. The first settings that were tried were enough, so no smaller ones were needed; they are one SP1 worker of each kind, and the proof ran under `scripts/m5-guard.sh` |
+| (2) A real proof, not a mock, of the checked guest on a synthetic model, made with SP1's CPU prover on this machine, is accepted by the command of `crates/verifier`, with time, peak memory and proof size recorded | section 2, "The real proof" and "It is accepted by the verifier": a compressed proof of 1,272,695 bytes, made in 37.281 s of proving and 46.84 s of wall time for the command, with 7,354,384,384 bytes of peak resident memory and a peak memory footprint of 13,704,362,192 bytes; verified in 0.03 s. The first settings that were tried were enough, so no smaller ones were needed; they are one SP1 worker of each kind, and the proof ran under `scripts/m5-guard.sh` |
 | (3) The verifier refuses, each for the expected reason, a changed claim (mode, model commitment, semantics id, prompt token, reply token), changed public values, a changed and a truncated proof, a proof of another program, and a run that did not exit with code 0 | section 2, "The verifier on changed claims ...": cases 2 to 6 (claim), 7 (public values), 8 (changed proof), 9 and 10 (truncated), 11 (another program), 12 (exit code 1). All are real proofs. Cases 13 to 15 are beyond the list: a core proof, a mock, and a caller who contradicts the request. `VERIFIER cases=15 faults=0`. Then the same as tests, with sweeps (the `REFUSALS` lines), and the forged files of `crates/verifier/tests/forged.rs`, which need no prover |
 | (4) The scripts that will run on the rented Linux GPU machine exist, are documented, and everything in them that can be tried on this machine was tried | section 2, the headings from "The scripts for the GPU machine" to the end. Documented in `README.md`, "Set up, M5", and `crates/README.md`, which say what was not tried |
 | (5) The check of the card against section 2.8 of NVIDIA's driver licence and the reading of the rental provider's terms are recorded | `research/evidence/sp1-findings.md`, section H13; the commands behind it are in section 5 here |
@@ -42,7 +42,7 @@ What else part A was asked for, and where it is:
 |---|---|
 | `prove` refuses a guest that is not the recorded program, runs the native check of the hints first, and writes nothing if that check rejects | `crates/sp1/src/prove.rs` (`check_program`) and `crates/sp1/tests/prove.rs`, with SP1's mock prover: section 2, "the command prove with SP1's mock prover". A mock proof is no proof, and nothing about verification is tested with one, except that the verifier refuses it |
 | The expected verifying-key hash and program hash in one tracked file, made by a command, checked by a test | `crates/verifier/program.txt`; section 2, `intgpt2-sp1 vkey ... IDENTICAL`; the test `the_program_file_of_the_verifier_is_what_this_build_gives` |
-| What the verifier needs to build, and how long it takes | section 2, "Build": no SP1 SDK, no prover, no `protoc` and no Succinct toolchain; 19.08 s as cargo printed it, with the crates already downloaded |
+| What the verifier needs to build, and how long it takes | section 2, "Build": no SP1 SDK, no prover, no `protoc` and no Succinct toolchain; 20.21 s as cargo printed it, with the crates already downloaded |
 | The model with the fewest cycles, counted with execute first | section 2, "Which synthetic model" |
 | `crates/sp1` with `--features cuda` on this machine | section 2: it compiles, in a build from the unpacked bundle and without a build of the guest, and stops with SP1's panic when asked to prove, because SP1's launcher of the GPU server exists for x86-64 only |
 | `model/m5_proof.py` | section 3; its tests on made-up lines, section 2 |
@@ -61,18 +61,20 @@ What else part A was asked for, and where it is:
 How to read it:
 
 - **Recorded at two commits of branch `m5-first-proof-2026-11-22`, each in a fresh clone of this
-  repository.** Sections 1, 2, 3 and 5 were recorded at commit `071a93e`
-  (`071a93eae8551068bc9415ca55c39c1936061c10`), sections 1 to 3 between 22 Nov 2026 19:55 local time and
-  22 Nov 2026 20:06 local time, section 5 between 22 Nov 2026 20:06 local time and 22 Nov 2026 20:08 local time in the same clone. That
-  commit holds every program and script this file runs. It also holds an earlier recording of the same
-  sections, made at commit `b5f771b` before three things were changed: `prove` writes the proof file before
-  it judges the proof and reads the memory of its child processes while they run, the scripts for the GPU
-  machine overwrite no earlier file, and the exit test leaves alone what it did not make. Nothing here is
-  taken from that recording. Section 4 was recorded afterwards in a second fresh clone, at a later commit,
-  which put this recording in its place and changed documents; section 4 shows that no program or script
-  differs between the two. The split has a reason: `scripts/test-all.sh`
-  runs `python3 -I model/m5_proof.py`, which reads this file. Section 6 is the output of that script on
-  this file with section 4 in it.
+  repository.** Sections 1, 2, 3 and 5 were recorded at commit `5711c32`
+  (`5711c321d7e3502106e719c9028553b5d250f1e3`), sections 1 to 3 between 22 Nov 2026 20:22 local time and
+  22 Nov 2026 20:34 local time, section 5 in the same clone between 22 Nov 2026 20:34 local time and
+  22 Nov 2026 20:36 local time. That commit holds every program and script this file runs. Section 4 was
+  recorded afterwards in a second fresh clone, at a later commit, which put these sections in their place
+  and changed documents; section 4 shows that no program or script differs between the two. The split has a
+  reason: `scripts/test-all.sh` runs `python3 -I model/m5_proof.py`, which reads this file. Section 6 is the
+  output of that script on this file with section 4 in it.
+- Two earlier recordings of sections 1 to 3 and 5 were made, at commits `b5f771b` and `071a93e`, before
+  changes to the programs and scripts: `prove` writes the proof file before it judges the proof and reads
+  the memory of its child processes while they run; the scripts for the GPU machine overwrite no earlier
+  file, start a GPU server beforehand on a second try, check its release, and verify against the model
+  commitment the repository records; and the exit test leaves alone what it did not make. Nothing here is
+  taken from those recordings.
 - Each clone had no downloaded files, no Python environment and no build output; what a command needed,
   the commands above it made. From outside the clone came the tools of `README.md`, "Set up" (Rust, uv, the
   SP1 toolchain), and the packages already in the caches of cargo and uv, so the times of the first builds
@@ -106,8 +108,11 @@ How to read it:
 - **Grades** (defined in `README.md`). *Measured*: a figure that a command in this file printed about its
   own run: times, memory, sizes, cycles, PGU, the outcome of a case, counts of refusals, digests.
   *Derived*: arithmetic on measured figures, done by `model/m5_proof.py`: rates and GB.
-- Wall times and memory figures are single runs. The peak resident memory of the same proof differs from run
-  to run: section 2 has it twice, in the first `RESULT prove` line and in that of `scripts/m5-gpu-run.sh`.
+- Wall times and memory figures are single runs. **The peak resident memory of the same proof differs much
+  from run to run**, and section 2 has it twice: 7,354,384,384 bytes in the first `RESULT prove` line and
+  10,339,287,040 in that of `scripts/m5-gpu-run.sh`. The system compresses pages when memory is short, and
+  compressed pages are not resident. The peak memory footprint, which counts them, is the steadier figure:
+  13,704,362,192 bytes for the first of the two.
 
 ### 1. Set-up
 
@@ -122,7 +127,7 @@ $ git clone -q <the working copy of this repository> clean
 $ cd clean
 $ git checkout -q m5-first-proof-2026-11-22
 $ git rev-parse HEAD
-071a93eae8551068bc9415ca55c39c1936061c10
+5711c321d7e3502106e719c9028553b5d250f1e3
 $ git status --short | wc -l
        0
 $ pwd | tr -d '\n' | wc -c
@@ -136,8 +141,8 @@ Using CPython 3.14.7 interpreter at: /opt/homebrew/opt/python@3.14/bin/python3.1
 Creating virtual environment at: convert/.venv
    Building intgpt2 @ file://<repo>/convert
       Built intgpt2 @ file://<repo>/convert
-Prepared 1 package in 186ms
-Installed 39 packages in 333ms
+Prepared 1 package in 473ms
+Installed 39 packages in 564ms
  + annotated-doc==0.0.7
  + annotated-types==0.8.0
  + anyio==4.16.0
@@ -201,9 +206,9 @@ the commitment equals the one recorded in tests/expected/gpt2-int.digests.txt
  128057104 out/gpt2-int.bin
 uv keeps the packages it downloaded in its own cache, outside this checkout (uv cache dir).
 
-M1 SET-UP DONE (wall time of this script: 64 s)
-       63.61 real         9.41 user         6.82 sys
-          2507718656  maximum resident set size
+M1 SET-UP DONE (wall time of this script: 66 s)
+       65.73 real        10.01 user         6.30 sys
+          2519859200  maximum resident set size
 ```
 
 
@@ -261,17 +266,17 @@ of the packages of crates/verifier, SP1's SDK, prover and CUDA client, and proto
 
 ## Build: the native command; the verifier, which needs neither the SP1 SDK nor protoc nor the Succinct toolchain; the SP1 side with the prover, which compiles the guest; the trivial guest of milestone M0, a second program
 $ cargo build --release 2>&1 | tail -1
-    Finished `release` profile [optimized] target(s) in 2.96s
+    Finished `release` profile [optimized] target(s) in 3.92s
 $ /usr/bin/time -l env -u PROTOC cargo build --release --locked --manifest-path crates/verifier/Cargo.toml 2>&1 | grep -E '^(warning|error|    Finished)| real |maximum resident'
-    Finished `release` profile [optimized] target(s) in 19.08s
-       19.10 real        86.61 user         6.11 sys
-           702431232  maximum resident set size
+    Finished `release` profile [optimized] target(s) in 20.21s
+       20.23 real        89.24 user         7.47 sys
+           700481536  maximum resident set size
 $ (cd crates/sp1 && cargo build --release --locked 2>&1 | grep -E '^(warning: intgpt2-sp1|error|    Finished)')
 warning: intgpt2-sp1@0.1.0: rustc +succinct --version: "rustc 1.96.0-dev\n"
-warning: intgpt2-sp1@0.1.0: intgpt2-guest built at 2026-11-22 19:58:49
-    Finished `release` profile [optimized] target(s) in 1m 22s
+warning: intgpt2-sp1@0.1.0: intgpt2-guest built at 2026-11-22 20:26:31
+    Finished `release` profile [optimized] target(s) in 1m 27s
 $ (cd spike/m0 && cargo build --release 2>&1 | grep -E '^(error|    Finished)')
-    Finished `release` profile [optimized] target(s) in 54.71s
+    Finished `release` profile [optimized] target(s) in 1m 00s
 $ crates/sp1/target/release/intgpt2-sp1 program | tee out/m5/program.txt
 PROGRAM bytes=204360 sha256=8b2b99428b89f5599028aa13aa7d7f61bd6586e0f0099d7485b552b88cb8bf06
 IDENTICAL: the guest program is the one of the record of milestone M3 (research/runs/M3-exit-test.md)
@@ -287,30 +292,30 @@ IDENTICAL: the verifying key of this guest is the one the verifier has
 ## Tests that need no proof: the verifier on files that are no proofs and on forged ones, the comparison of claims, the reader of requests
 $ (cd crates/verifier && cargo test --release 2>&1 | grep -E '^test [a-z_0-9:]+ \.\.\.|^test result: .* [1-9][0-9]* (passed|ignored)|FAILED|panicked at .*tests/')
 test program::tests::bytes32_packs_31_bits_per_word ... ok
-test program::tests::a_damaged_file_is_refused ... ok
 test program::tests::the_tracked_file_reads_back_as_it_is ... ok
+test program::tests::a_damaged_file_is_refused ... ok
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test the_command_prints_the_program_it_accepts_proofs_of ... ok
 test a_refusal_is_the_last_line_and_exit_code_1 ... ok
 test a_command_that_cannot_start_exits_with_2_and_verifies_nothing ... ok
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.46s
+test a_change_in_each_field_is_refused_and_named ... ok
 test another_length_is_refused_also_if_the_tokens_run_on ... ok
 test the_claim_and_any_digest_are_accepted_and_the_digest_is_returned ... ok
-test a_change_in_each_field_is_refused_and_named ... ok
 test values_that_are_no_claim_are_refused ... ok
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test a_file_with_a_tee_signature_is_refused ... ok
 test another_exit_code_is_refused ... ok
 test another_kind_of_proof_is_refused ... ok
-test another_version_is_refused ... ok
-test another_number_of_recursion_public_values_is_refused ... ok
-test bytes_that_are_no_proof_are_refused ... ok
 test another_program_is_refused ... ok
+test another_number_of_recursion_public_values_is_refused ... ok
+test another_version_is_refused ... ok
+test bytes_that_are_no_proof_are_refused ... ok
 test a_truncated_or_extended_file_is_refused ... ok
 test a_forged_proof_with_everything_in_order_is_refused_by_sp1s_verifier ... ok
 test public_values_that_the_proof_does_not_commit_to_are_refused ... ok
 test another_encoding_of_the_same_values_is_refused ... ok
-test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
 test a_changed_claim_is_refused ... ignored, needs the proofs made by scripts/m5-exit-test.sh
 test a_changed_proof_is_refused ... ignored, needs the proofs made by scripts/m5-exit-test.sh
 test a_changed_statement_inside_the_proof_is_refused ... ignored, needs the proofs made by scripts/m5-exit-test.sh
@@ -335,40 +340,43 @@ test prove::tests::only_the_recorded_program_is_proved_unless_asked_otherwise ..
 test prove::tests::this_process_has_a_peak_and_it_is_in_bytes ... ok
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 test the_guest_reaches_its_crates_through_links_inside_its_workspace ... ok
-test the_guest_workspace_repeats_the_package_keys_of_the_top_level_workspace ... ok
 test the_guest_program_names_its_sources_the_fixed_way ... ok
+test the_guest_workspace_repeats_the_package_keys_of_the_top_level_workspace ... ok
 test the_program_line_names_the_program_this_crate_runs ... ok
 test the_guest_program_holds_no_path_of_this_machine ... ok
 test the_program_file_of_the_verifier_is_what_this_build_gives ... ok
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.86s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.87s
 test a_request_about_other_weights_is_not_proved ... ok
 test a_build_without_the_cuda_prover_says_so ... ok
 test arguments_that_make_no_sense_are_refused ... ok
-test without_count_the_line_says_that_the_cycles_were_not_counted ... ok
 test hints_that_the_native_check_rejects_are_not_proved ... ok
+test without_count_the_line_says_that_the_cycles_were_not_counted ... ok
 test the_command_writes_a_proof_file_and_one_result_line ... ok
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.36s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.55s
 
 ## Tests of the scripts for the GPU machine and of model/m5_proof.py, on made-up input
 $ python3 -I tests/m5/test_scripts.py -v 2>&1 | grep -vE '^$|^-----'
 test_shared_memory (__main__.Decisions.test_shared_memory) ... ok
 test_the_card_and_the_driver (__main__.Decisions.test_the_card_and_the_driver) ... ok
 test_without_a_bundle_nothing_starts (__main__.Decisions.test_without_a_bundle_nothing_starts) ... ok
+test_a_proof_that_fails_at_once_is_tried_again (__main__.GpuRun.test_a_proof_that_fails_at_once_is_tried_again) ... ok
+test_a_proof_that_fails_late_is_not_tried_again (__main__.GpuRun.test_a_proof_that_fails_late_is_not_tried_again) ... ok
 test_a_refused_proof_is_the_end (__main__.GpuRun.test_a_refused_proof_is_the_end) ... ok
 test_a_second_run_overwrites_nothing (__main__.GpuRun.test_a_second_run_overwrites_nothing) ... ok
-test_a_smallest_proof_that_fails_twice_is_tried_again (__main__.GpuRun.test_a_smallest_proof_that_fails_twice_is_tried_again) ... ok
 test_arguments (__main__.GpuRun.test_arguments) ... ok
 test_in_the_background (__main__.GpuRun.test_in_the_background) ... ok
+test_the_second_try_has_a_gpu_server_started_beforehand (__main__.GpuRun.test_the_second_try_has_a_gpu_server_started_beforehand) ... ok
 test_the_smallest_proof_alone (__main__.GpuRun.test_the_smallest_proof_alone) ... ok
 test_the_smallest_proof_comes_before_the_request (__main__.GpuRun.test_the_smallest_proof_comes_before_the_request) ... ok
 test_the_time_cap (__main__.GpuRun.test_the_time_cap) ... ok
+test_the_verifier_is_given_the_commitment_the_repository_records (__main__.GpuRun.test_the_verifier_is_given_the_commitment_the_repository_records) ... ok
 test_three_failures_are_the_end (__main__.GpuRun.test_three_failures_are_the_end) ... ok
 test_a_child_of_the_command_counts_and_is_stopped_too (__main__.Guard.test_a_child_of_the_command_counts_and_is_stopped_too) ... ok
 test_memory (__main__.Guard.test_memory) ... ok
 test_the_exit_code_and_the_output_are_the_commands (__main__.Guard.test_the_exit_code_and_the_output_are_the_commands) ... ok
 test_time (__main__.Guard.test_time) ... ok
 test_every_script_parses (__main__.Syntax.test_every_script_parses) ... ok
-Ran 17 tests in 28.123s
+Ran 20 tests in 38.702s
 OK
 $ python3 -I tests/m5/test_m5_proof.py -v 2>&1 | grep -vE '^$|^-----'
 test_a_cpu_proof_of_a_synthetic_model_gives_no_projection (__main__.Cpu.test_a_cpu_proof_of_a_synthetic_model_gives_no_projection) ... ok
@@ -381,7 +389,7 @@ test_memory_and_samples (__main__.Gpu.test_memory_and_samples) ... ok
 test_the_file_says_that_it_is_made_up (__main__.Gpu.test_the_file_says_that_it_is_made_up) ... ok
 test_the_projections (__main__.Gpu.test_the_projections) ... ok
 test_the_rate_comes_from_the_recorded_cycles (__main__.Gpu.test_the_rate_comes_from_the_recorded_cycles) ... ok
-Ran 10 tests in 0.105s
+Ran 10 tests in 0.108s
 OK
 
 ## Which synthetic model: the same request, 4 prompt tokens of sequence s0 and the greedy reply of 5, on each of the three, run in SP1's executor
@@ -394,7 +402,7 @@ $ target/release/intgpt2 make-request --weights tests/fixtures/synth-b.bin --tok
 $ target/release/intgpt2 witness --weights tests/fixtures/synth-b.bin --request out/m5/synth-b-4x5.txt --out out/m5/hints-synth-b-4x5.bin 2>&1 | grep '^hints '
 hints values 5613 bytes 22452 sha256 45ad102f41b604cf22e4e693ed10f1370be475325caf9985a9fc23df16df3b6d
 $ crates/sp1/target/release/intgpt2-sp1 execute --weights tests/fixtures/synth-b.bin --request out/m5/synth-b-4x5.txt --mode checked --hints out/m5/hints-synth-b-4x5.bin 2>&1 | grep '^RESULT'
-RESULT execute mode=checked prompt=4 reply=5 weights_bytes=177248 hints_bytes=22452 cycles=2748708 gas=4822325 wall_s=0.070 checks_passed=4
+RESULT execute mode=checked prompt=4 reply=5 weights_bytes=177248 hints_bytes=22452 cycles=2748708 gas=4822325 wall_s=0.071 checks_passed=4
 $ target/release/intgpt2 make-request --weights tests/fixtures/synth-c.bin --tokens tests/fixtures/synth-c.tokens.txt --id s0 --prompt 4 --new 5 > out/m5/synth-c-4x5.txt
 $ target/release/intgpt2 witness --weights tests/fixtures/synth-c.bin --request out/m5/synth-c-4x5.txt --out out/m5/hints-synth-c-4x5.bin 2>&1 | grep '^hints '
 hints values 2036 bytes 8144 sha256 218e0b28d20edb0dc917772e30256b0aa57ee435fd83e296257bbf2366b2e84a
@@ -418,24 +426,24 @@ checked logits 5e88f50a40f32321b431f9b2acadda60003e32570aa6518580fa83505b149895
 CHECKED hints=2036 challenges=260 weight_pass=2592 linear_rows=2708 attention=1224
 executor: exit code 0, 126 bytes of public values, 597503 cycles, 769888 PGU, 0.018 s
 proving: prover cpu, kind compressed, prompt 4 reply 5
-proof file: 1272695 bytes, sha256 cdf1cc883f436cf03b99ec243d3e1561db7e9223a3a80ddff3e533fb5f0b72f0, a compressed proof for SP1 circuit version v6.1.0
+proof file: 1272695 bytes, sha256 af9f7644eea08dce6315b150e7ff2b6f70d20e24c953bc963acc3e153fe0f2c8, a compressed proof for SP1 circuit version v6.1.0
 check: the public values are the claim and the digest of the native logits
 SP1's client: the proof verifies, with exit code 0
 public values: 126 bytes: 01000000d1746cf45f7bc55e4facb84f45323ebcf0dfe666a4449f7faff7a51b2661e1d40a000000696e74677074322d7631040000000d000000230000000d0000000d000000050000001d0000001d0000001d0000001d0000001d0000005e88f50a40f32321b431f9b2acadda60003e32570aa6518580fa83505b149895
 committed: mode 1 commitment d1746cf45f7bc55e4facb84f45323ebcf0dfe666a4449f7faff7a51b2661e1d4 semantics intgpt2-v1 prompt 4 tokens reply 5 tokens
 committed: sha256 of the logits 5e88f50a40f32321b431f9b2acadda60003e32570aa6518580fa83505b149895
-memory: peak resident memory of this process 9365438464 bytes; no other process is in this figure
-RESULT prove prover=cpu kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=597503 gas=769888 client_s=7.794 setup_s=0.673 prove_s=36.365 sp1_verify_s=0.027 peak_rss_bytes=9365438464 gpu_server_peak_rss_bytes=none proof_bytes=1272695 public_values_bytes=126 vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
-       45.43 real       329.05 user        70.56 sys
-          9365438464  maximum resident set size
-         13653161856  peak memory footprint
-GUARD: not stopped, the command ended after 46 s; largest resident memory seen 8962816 KiB; limits 1200 s and 17 GiB
+memory: peak resident memory of this process 7354384384 bytes; no other process is in this figure
+RESULT prove prover=cpu kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=597503 gas=769888 client_s=8.267 setup_s=0.662 prove_s=37.281 sp1_verify_s=0.027 peak_rss_bytes=7354384384 gpu_server_peak_rss_bytes=none proof_bytes=1272695 public_values_bytes=126 vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
+       46.84 real       327.16 user        71.24 sys
+          7354384384  maximum resident set size
+         13704362192  peak memory footprint
+GUARD: not stopped, the command ended after 47 s; largest resident memory seen 6682192 KiB; limits 1200 s and 17 GiB
 
 ## It is accepted by the verifier, which has no weights, no hints and no prover
 $ /usr/bin/time -l crates/verifier/target/release/intgpt2-verify --proof out/m5/synth-c.proof --request out/m5/synth-c-4x5.txt --commitment d1746cf45f7bc55e4facb84f45323ebcf0dfe666a4449f7faff7a51b2661e1d4 2>&1
 expected program: verifying key hash 0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe, guest file of 204360 bytes with sha256 8b2b99428b89f5599028aa13aa7d7f61bd6586e0f0099d7485b552b88cb8bf06, SP1 6.10.0
 expected claim: mode checked commitment d1746cf45f7bc55e4facb84f45323ebcf0dfe666a4449f7faff7a51b2661e1d4 semantics intgpt2-v1 prompt 4 tokens reply 5 tokens
-proof file: 1272695 bytes, sha256 cdf1cc883f436cf03b99ec243d3e1561db7e9223a3a80ddff3e533fb5f0b72f0
+proof file: 1272695 bytes, sha256 af9f7644eea08dce6315b150e7ff2b6f70d20e24c953bc963acc3e153fe0f2c8
 check: a compressed proof for SP1 circuit version v6.1.0
 check: the hash of the verifying key is the one of the expected program
 check: the exit code of the run is 0
@@ -445,19 +453,19 @@ check: the public values are the expected claim, 94 bytes, followed by a digest 
 reported, not required: sha256 of the logits in the public values 5e88f50a40f32321b431f9b2acadda60003e32570aa6518580fa83505b149895 (a test aid)
 VERIFIED
         0.03 real         0.03 user         0.00 sys
-             8159232  maximum resident set size
-             6914384  peak memory footprint
+             8208384  maximum resident set size
+             6947152  peak memory footprint
 
 ## The proofs that must be refused: a core proof of the same run; a run that stopped (one hinted value changed; exit code 1); another program (the trivial guest of milestone M0); SP1's mock
 $ env SP1_WORKER_NUM_CORE_WORKERS=1 SP1_WORKER_NUM_RECURSION_PROVER_WORKERS=1 SP1_WORKER_NUM_RECURSION_EXECUTOR_WORKERS=1 SP1_WORKER_NUM_PREPARE_REDUCE_WORKERS=1 SP1_WORKER_NUM_SPLICING_WORKERS=1 SP1_WORKER_NUM_SETUP_WORKERS=1 scripts/m5-guard.sh 1200 17 /usr/bin/time -l crates/sp1/target/release/intgpt2-sp1 prove --weights tests/fixtures/synth-c.bin --request out/m5/synth-c-4x5.txt --hints out/m5/hints-synth-c-4x5.bin --proof out/m5/synth-c-core.proof --prover cpu --kind core --count 2>&1 | grep -E '^(proving|SP1|proof file|RESULT|GUARD)| real |maximum resident|footprint'
 proving: prover cpu, kind core, prompt 4 reply 5
-proof file: 2802413 bytes, sha256 139391d73ecc74039888c3e2b16d3a90c6b1f5f68a3ca053a2516b9ac0c85bc7, a core proof for SP1 circuit version v6.1.0
+proof file: 2802413 bytes, sha256 b0a1b652baf23fa8e41c5bab70a4c40df653e7f834d9e45fae927708de04bbde, a core proof for SP1 circuit version v6.1.0
 SP1's client: the proof verifies, with exit code 0
-RESULT prove prover=cpu kind=core mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=597503 gas=769888 client_s=7.761 setup_s=0.656 prove_s=14.878 sp1_verify_s=0.063 peak_rss_bytes=11633131520 gpu_server_peak_rss_bytes=none proof_bytes=2802413 public_values_bytes=126 vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
-       23.75 real       165.68 user        38.30 sys
-         11633131520  maximum resident set size
-          9670454624  peak memory footprint
-GUARD: not stopped, the command ended after 24 s; largest resident memory seen 11332912 KiB; limits 1200 s and 17 GiB
+RESULT prove prover=cpu kind=core mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=597503 gas=769888 client_s=7.893 setup_s=0.648 prove_s=14.775 sp1_verify_s=0.064 peak_rss_bytes=11021598720 gpu_server_peak_rss_bytes=none proof_bytes=2802413 public_values_bytes=126 vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
+       23.78 real       164.92 user        37.72 sys
+         11021598720  maximum resident set size
+          9478974936  peak memory footprint
+GUARD: not stopped, the command ended after 23 s; largest resident memory seen 10200592 KiB; limits 1200 s and 17 GiB
 $ python3 -I -c "d = bytearray(open('out/m5/hints-synth-c-4x5.bin', 'rb').read()); d[0] ^= 1; open('out/m5/hints-changed.bin', 'wb').write(d)"
 $ env SP1_WORKER_NUM_CORE_WORKERS=1 SP1_WORKER_NUM_RECURSION_PROVER_WORKERS=1 SP1_WORKER_NUM_RECURSION_EXECUTOR_WORKERS=1 SP1_WORKER_NUM_PREPARE_REDUCE_WORKERS=1 SP1_WORKER_NUM_SPLICING_WORKERS=1 SP1_WORKER_NUM_SETUP_WORKERS=1 scripts/m5-guard.sh 1200 17 /usr/bin/time -l crates/sp1/target/release/intgpt2-sp1 prove --weights tests/fixtures/synth-c.bin --request out/m5/synth-c-4x5.txt --hints out/m5/hints-changed.bin --proof out/m5/stopped.proof --prover cpu --kind compressed --count --unchecked 2>&1
 PROGRAM bytes=204360 sha256=8b2b99428b89f5599028aa13aa7d7f61bd6586e0f0099d7485b552b88cb8bf06
@@ -471,30 +479,30 @@ stderr: mode checked rejects: Check { kind: Attn, block: 0, head: 0, position: 0
 stderr: stack backtrace:
 stderr: note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
 stderr: mode checked rejects: Check { kind: Attn, block: 0, head: 0, position: 0 }
-proof file: 1272569 bytes, sha256 77f2ebbbf0352ed79babea5b5183443a74a2924cbf73a4c3089cec4285d358ad, a compressed proof for SP1 circuit version v6.1.0
+proof file: 1272569 bytes, sha256 78cb052ad9e28e8c8122df5cf07b03dfb4a097f7dfc4e32e2bf84e93e69fbcbe, a compressed proof for SP1 circuit version v6.1.0
 SP1's client: REFUSED: Unexpected exit code: 1
 public values: 0 bytes: 
-memory: peak resident memory of this process 11438931968 bytes; no other process is in this figure
-RESULT prove prover=cpu kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=127449 gas=277388 client_s=7.878 setup_s=0.647 prove_s=34.073 sp1_verify_s=0.000 peak_rss_bytes=11438931968 gpu_server_peak_rss_bytes=none proof_bytes=1272569 public_values_bytes=0 vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
-       43.19 real       311.46 user        66.30 sys
-         11438931968  maximum resident set size
-         13717550952  peak memory footprint
-GUARD: not stopped, the command ended after 44 s; largest resident memory seen 11013840 KiB; limits 1200 s and 17 GiB
+memory: peak resident memory of this process 10656792576 bytes; no other process is in this figure
+RESULT prove prover=cpu kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=127449 gas=277388 client_s=7.976 setup_s=0.737 prove_s=34.611 sp1_verify_s=0.000 peak_rss_bytes=10656792576 gpu_server_peak_rss_bytes=none proof_bytes=1272569 public_values_bytes=0 vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
+       43.90 real       309.60 user        66.05 sys
+         10656792576  maximum resident set size
+         13740046256  peak memory footprint
+GUARD: not stopped, the command ended after 44 s; largest resident memory seen 10236928 KiB; limits 1200 s and 17 GiB
 $ env SP1_WORKER_NUM_CORE_WORKERS=1 SP1_WORKER_NUM_RECURSION_PROVER_WORKERS=1 SP1_WORKER_NUM_RECURSION_EXECUTOR_WORKERS=1 SP1_WORKER_NUM_PREPARE_REDUCE_WORKERS=1 SP1_WORKER_NUM_SPLICING_WORKERS=1 SP1_WORKER_NUM_SETUP_WORKERS=1 scripts/m5-guard.sh 1200 17 /usr/bin/time -l crates/sp1/target/release/intgpt2-sp1 prove-elf --elf spike/m0/guest/target/elf-compilation/riscv64im-succinct-zkvm-elf/release/m0-guest-io --u32 0 --proof out/m5/other-program.proof --prover cpu --kind compressed 2>&1
 program: 64912 bytes, sha256 8cc0bf3510c0dc618cccf42aaa18a9825de6cd27031af984e565cbb56695360b
-proof file: 1272569 bytes, sha256 ae50f1eaff2238911bedf306e2c658fc14ebbe8b7b3d653eabb4329dc18a4504, a compressed proof for SP1 circuit version v6.1.0
+proof file: 1272569 bytes, sha256 c26617b6ff23c6297eebe29f6098ed0a1e24c3c4a86cd8c895e9b1ff77d7daa7, a compressed proof for SP1 circuit version v6.1.0
 SP1's client: the proof verifies, with exit code 0
 public values: 0 bytes: 
-memory: peak resident memory of this process 11189010432 bytes; no other process is in this figure
-RESULT prove-elf prover=cpu kind=compressed client_s=7.816 setup_s=0.629 prove_s=32.484 sp1_verify_s=0.027 peak_rss_bytes=11189010432 gpu_server_peak_rss_bytes=none proof_bytes=1272569 public_values_bytes=0 vkey=0x006546d5b6036287116325efcb9a5bcd2b143a6d384834bb72d82ac530b20174
-       41.30 real       300.50 user        60.42 sys
-         11189010432  maximum resident set size
-         13669808168  peak memory footprint
-GUARD: not stopped, the command ended after 42 s; largest resident memory seen 10545312 KiB; limits 1200 s and 17 GiB
+memory: peak resident memory of this process 10983407616 bytes; no other process is in this figure
+RESULT prove-elf prover=cpu kind=compressed client_s=8.034 setup_s=0.656 prove_s=32.327 sp1_verify_s=0.027 peak_rss_bytes=10983407616 gpu_server_peak_rss_bytes=none proof_bytes=1272569 public_values_bytes=0 vkey=0x006546d5b6036287116325efcb9a5bcd2b143a6d384834bb72d82ac530b20174
+       41.40 real       302.57 user        61.53 sys
+         10983407616  maximum resident set size
+         13661763600  peak memory footprint
+GUARD: not stopped, the command ended after 42 s; largest resident memory seen 10245792 KiB; limits 1200 s and 17 GiB
 $ crates/sp1/target/release/intgpt2-sp1 prove --weights tests/fixtures/synth-c.bin --request out/m5/synth-c-4x5.txt --hints out/m5/hints-synth-c-4x5.bin --proof out/m5/mock.proof --prover mock 2>&1 | grep -E '^(SP1|proof file|RESULT)'
 proof file: 701 bytes, sha256 c591287b2711bdae21c43643700155831416c0d91c0cf04e0a78b42af97b7aac, a compressed proof for SP1 circuit version v6.1.0
 SP1's mock client accepts it, which says nothing: it accepts every mock. A mock proof is no proof
-RESULT prove prover=mock kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=not-counted gas=not-counted client_s=0.187 setup_s=0.645 prove_s=0.018 sp1_verify_s=0.000 peak_rss_bytes=627048448 gpu_server_peak_rss_bytes=none proof_bytes=701 public_values_bytes=126 vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
+RESULT prove prover=mock kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=not-counted gas=not-counted client_s=0.192 setup_s=0.634 prove_s=0.017 sp1_verify_s=0.000 peak_rss_bytes=636502016 gpu_server_peak_rss_bytes=none proof_bytes=701 public_values_bytes=126 vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
 $ python3 -I tests/m5/change.py out/m5
 in out/m5/changed:
   commitment.txt: the request with the first digit of the commitment changed
@@ -559,8 +567,8 @@ $ (cd crates/verifier && cargo test --release --test real -- --ignored --nocaptu
 test a_core_proof_and_a_mock_proof_are_refused ... ok
 REFUSALS truncated or extended proof tried=27 refused=27
 test a_truncated_or_extended_proof_is_refused ... ok
-test the_real_proof_is_accepted_for_its_claim ... ok
 test a_run_that_stopped_is_refused_for_its_exit_code ... ok
+test the_real_proof_is_accepted_for_its_claim ... ok
 test a_proof_of_another_program_is_refused_for_that_and_for_nothing_else ... ok
 REFUSALS changed public values tried=129 refused=129
 test changed_public_values_are_refused ... ok
@@ -570,17 +578,17 @@ REFUSALS changed statement tried=187 reasons={"exit-code": 1, "file": 8, "progra
 test a_changed_statement_inside_the_proof_is_refused ... ok
 REFUSALS another encoding tried=100 refused=100 of which 38 read as the same proof, reasons={"file": 38, "proof": 62}
 test another_encoding_of_the_proof_is_refused ... ok
-REFUSALS changed proof: one bit tried=440 refused=440 seed=20261122 reasons={"file": 17, "proof": 391, "public-values": 26, "version": 6}
+REFUSALS changed proof: one bit tried=440 refused=440 seed=20261122 reasons={"file": 16, "proof": 392, "public-values": 26, "version": 6}
 test a_changed_proof_is_refused ... ok
-test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.08s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.15s
 
 ## The scripts for the GPU machine: the bundle, made from HEAD
 $ scripts/m5-bundle.sh
 intgpt2 witness: 9 positions, 14 threads, 0.00 s (weights file read before the clock started; writing out/m5/m5-bundle/requests/smallest.hints.bin included)
 hints values 2036 bytes 8144 sha256 218e0b28d20edb0dc917772e30256b0aa57ee435fd83e296257bbf2366b2e84a
-intgpt2 witness: 32 positions, 14 threads, 0.51 s (weights file read before the clock started; writing out/m5/m5-bundle/requests/16x16.hints.bin included)
+intgpt2 witness: 32 positions, 14 threads, 0.52 s (weights file read before the clock started; writing out/m5/m5-bundle/requests/16x16.hints.bin included)
 hints values 3829264 bytes 15317056 sha256 2aff54fe8efbce23b15397144fe054c8534d7f5a63760d5181e85eabf4db8989
-commit 071a93eae8551068bc9415ca55c39c1936061c10
+commit 5711c321d7e3502106e719c9028553b5d250f1e3
 files in the bundle, with their sizes in bytes:
             41  m5-bundle/commit.txt
      128057104  m5-bundle/gpt2-int.bin
@@ -591,7 +599,7 @@ files in the bundle, with their sizes in bytes:
           8144  m5-bundle/requests/smallest.hints.bin
            378  m5-bundle/requests/smallest.txt
            669  m5-bundle/SHA256SUMS
-wrote out/m5/m5-bundle.tar: 147927040 bytes, sha256 80dbcfc4cbc64df7dc3ed8a0ee1a4a57a5c953a1ce0e6029938017b448dc35e7
+wrote out/m5/m5-bundle.tar: 147927040 bytes, sha256 4065fd42739ee8f731e0ab6b61513cca59f36509ee53a556bf86f776ff693eb9
 On the rented GPU machine: tar xf m5-bundle.tar && cd m5-bundle && sha256sum -c SHA256SUMS &&
 tar xf repo.tar && cd zkvm-inference && scripts/m5-gpu-setup.sh ..    (README.md, "Set up", M5)
 
@@ -645,22 +653,22 @@ request smallest, prover cpu, time cap 3 hours, a sample every 5 s
 Stand-in, 24576 MiB, 0.0
 Darwin 24.6.0 arm64
 PROGRAM bytes=204360 sha256=8b2b99428b89f5599028aa13aa7d7f61bd6586e0f0099d7485b552b88cb8bf06
-start 2026-11-22T14:35:33Z: proof smallest, prover cpu, compressed
-end   2026-11-22T14:36:23Z: proof smallest, exit code 0, 50 s by the clock of this script
+start 2026-11-22T15:03:40Z: proof smallest, prover cpu, compressed
+end   2026-11-22T15:04:31Z: proof smallest, exit code 0, 51 s by the clock of this script
 PROGRAM bytes=204360 sha256=8b2b99428b89f5599028aa13aa7d7f61bd6586e0f0099d7485b552b88cb8bf06
 the guest program is the recorded one (crates/verifier/program.txt)
 proving: prover cpu, kind compressed, prompt 4 reply 5
-proof file: 1272695 bytes, sha256 d98e3c7d2bf0f1ed61ab848db1b5122d0430d522684410439b5d6875b0dcbf61, a compressed proof for SP1 circuit version v6.1.0
+proof file: 1272695 bytes, sha256 8298484339790e3823f66570bd3efbb8719caaa06ba4d91f3eff3a83a1bc4525, a compressed proof for SP1 circuit version v6.1.0
 check: the public values are the claim and the digest of the native logits
 SP1's client: the proof verifies, with exit code 0
 committed: mode 1 commitment d1746cf45f7bc55e4facb84f45323ebcf0dfe666a4449f7faff7a51b2661e1d4 semantics intgpt2-v1 prompt 4 tokens reply 5 tokens
 committed: sha256 of the logits 5e88f50a40f32321b431f9b2acadda60003e32570aa6518580fa83505b149895
-memory: peak resident memory of this process 10870685696 bytes; no other process is in this figure
-RESULT prove prover=cpu kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=not-counted gas=not-counted client_s=7.888 setup_s=0.692 prove_s=36.887 sp1_verify_s=0.028 peak_rss_bytes=10870685696 gpu_server_peak_rss_bytes=none proof_bytes=1272695 public_values_bytes=126 vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
+memory: peak resident memory of this process 10339287040 bytes; no other process is in this figure
+RESULT prove prover=cpu kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=not-counted gas=not-counted client_s=7.800 setup_s=0.647 prove_s=37.616 sp1_verify_s=0.027 peak_rss_bytes=10339287040 gpu_server_peak_rss_bytes=none proof_bytes=1272695 public_values_bytes=126 vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
 verifying the proof smallest
 expected program: verifying key hash 0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe, guest file of 204360 bytes with sha256 8b2b99428b89f5599028aa13aa7d7f61bd6586e0f0099d7485b552b88cb8bf06, SP1 6.10.0
 expected claim: mode checked commitment d1746cf45f7bc55e4facb84f45323ebcf0dfe666a4449f7faff7a51b2661e1d4 semantics intgpt2-v1 prompt 4 tokens reply 5 tokens
-proof file: 1272695 bytes, sha256 d98e3c7d2bf0f1ed61ab848db1b5122d0430d522684410439b5d6875b0dcbf61
+proof file: 1272695 bytes, sha256 8298484339790e3823f66570bd3efbb8719caaa06ba4d91f3eff3a83a1bc4525
 check: a compressed proof for SP1 circuit version v6.1.0
 check: the hash of the verifying key is the one of the expected program
 check: the exit code of the run is 0
@@ -670,9 +678,9 @@ check: the public values are the expected claim, 94 bytes, followed by a digest 
 reported, not required: sha256 of the logits in the public values 5e88f50a40f32321b431f9b2acadda60003e32570aa6518580fa83505b149895 (a test aid)
 VERIFIED
 
-SAMPLES proof=smallest prover=cpu samples=10 gpu_mem_mib=1234 gpu_util_percent=56 gpu_server_rss_kib=0 prove_rss_kib=10230272
-RESULT prove prover=cpu kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=not-counted gas=not-counted client_s=7.888 setup_s=0.692 prove_s=36.887 sp1_verify_s=0.028 peak_rss_bytes=10870685696 gpu_server_peak_rss_bytes=none proof_bytes=1272695 public_values_bytes=126 vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
-GPU RUN DONE: 1 proof(s) made and verified, 52 s
+SAMPLES proof=smallest prover=cpu samples=10 gpu_mem_mib=1234 gpu_util_percent=56 gpu_server_rss_kib=0 prove_rss_kib=9772928
+RESULT prove prover=cpu kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=not-counted gas=not-counted client_s=7.800 setup_s=0.647 prove_s=37.616 sp1_verify_s=0.027 peak_rss_bytes=10339287040 gpu_server_peak_rss_bytes=none proof_bytes=1272695 public_values_bytes=126 vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
+GPU RUN DONE: 1 proof(s) made and verified, 51 s
 ```
 
 
@@ -684,26 +692,26 @@ $ python3 -I model/m5_proof.py <log of this run>
 measured inputs: <log of this run>; cycles and PGU of GPT-2 124M: research/runs/M3-exit-test.md
 == every proof of the file (times, bytes and memory measured; GB = 10^9 bytes, derived)
   1. a synthetic model (5,944 bytes of weights), 4 + 5 tokens, mode checked, prover cpu, compressed
-     proving 36.365 s; setting up the key 0.673 s; building SP1's client 7.794 s; one verification by SP1's client 0.027 s
-     proof 1,272,695 bytes; public values 126 bytes; peak resident memory of the proving process 9,365,438,464 bytes = 9.37 GB
-     597,503 cycles and 769,888 PGU (measured, SP1's executor in the same command): 16,431 cycles and 21,171 PGU per second of proving (derived)
+     proving 37.281 s; setting up the key 0.662 s; building SP1's client 8.267 s; one verification by SP1's client 0.027 s
+     proof 1,272,695 bytes; public values 126 bytes; peak resident memory of the proving process 7,354,384,384 bytes = 7.35 GB
+     597,503 cycles and 769,888 PGU (measured, SP1's executor in the same command): 16,027 cycles and 20,651 PGU per second of proving (derived)
   2. a synthetic model (5,944 bytes of weights), 4 + 5 tokens, mode checked, prover cpu, core
-     proving 14.878 s; setting up the key 0.656 s; building SP1's client 7.761 s; one verification by SP1's client 0.063 s
-     proof 2,802,413 bytes; public values 126 bytes; peak resident memory of the proving process 11,633,131,520 bytes = 11.63 GB
-     597,503 cycles and 769,888 PGU (measured, SP1's executor in the same command): 40,160 cycles and 51,747 PGU per second of proving (derived)
+     proving 14.775 s; setting up the key 0.648 s; building SP1's client 7.893 s; one verification by SP1's client 0.064 s
+     proof 2,802,413 bytes; public values 126 bytes; peak resident memory of the proving process 11,021,598,720 bytes = 11.02 GB
+     597,503 cycles and 769,888 PGU (measured, SP1's executor in the same command): 40,440 cycles and 52,107 PGU per second of proving (derived)
   3. a synthetic model (5,944 bytes of weights), 4 + 5 tokens, mode checked, prover cpu, compressed, a run that stopped (no public values)
-     proving 34.073 s; setting up the key 0.647 s; building SP1's client 7.878 s; one verification by SP1's client 0.000 s
-     proof 1,272,569 bytes; public values 0 bytes; peak resident memory of the proving process 11,438,931,968 bytes = 11.44 GB
-     127,449 cycles and 277,388 PGU (measured, SP1's executor in the same command): 3,740 cycles and 8,141 PGU per second of proving (derived)
+     proving 34.611 s; setting up the key 0.737 s; building SP1's client 7.976 s; one verification by SP1's client 0.000 s
+     proof 1,272,569 bytes; public values 0 bytes; peak resident memory of the proving process 10,656,792,576 bytes = 10.66 GB
+     127,449 cycles and 277,388 PGU (measured, SP1's executor in the same command): 3,682 cycles and 8,014 PGU per second of proving (derived)
   4. another program, prover cpu, compressed
-     proving 32.484 s; setting up the key 0.629 s; building SP1's client 7.816 s; one verification by SP1's client 0.027 s
-     proof 1,272,569 bytes; public values 0 bytes; peak resident memory of the proving process 11,189,010,432 bytes = 11.19 GB
+     proving 32.327 s; setting up the key 0.656 s; building SP1's client 8.034 s; one verification by SP1's client 0.027 s
+     proof 1,272,569 bytes; public values 0 bytes; peak resident memory of the proving process 10,983,407,616 bytes = 10.98 GB
      cycles not counted
   5. a synthetic model (5,944 bytes of weights), 4 + 5 tokens, mode checked, prover mock, compressed
      a mock: no proof, nothing is derived from its times
   6. a synthetic model (5,944 bytes of weights), 4 + 5 tokens, mode checked, prover cpu, compressed
-     proving 36.887 s; setting up the key 0.692 s; building SP1's client 7.888 s; one verification by SP1's client 0.028 s
-     proof 1,272,695 bytes; public values 126 bytes; peak resident memory of the proving process 10,870,685,696 bytes = 10.87 GB
+     proving 37.616 s; setting up the key 0.647 s; building SP1's client 7.800 s; one verification by SP1's client 0.027 s
+     proof 1,272,695 bytes; public values 126 bytes; peak resident memory of the proving process 10,339,287,040 bytes = 10.34 GB
      cycles not counted
 == what the proofs made with SP1's CPU prover are
   They were made on the development machine's CPU, of a synthetic model with random weights or of a trivial program.
@@ -711,14 +719,14 @@ measured inputs: <log of this run>; cycles and PGU of GPT-2 124M: research/runs/
 == projections
   none: the file has no compressed proof of GPT-2 124M made with SP1's CUDA prover
 == the largest samples while a proof was made (measured every few seconds; a peak between two samples is not seen; GB derived)
-  smallest, prover cpu: no GPU took part, so the GPU columns of its samples are left out; the proving process 10,230,272 KiB; 10 samples
+  smallest, prover cpu: no GPU took part, so the GPU columns of its samples are left out; the proving process 9,772,928 KiB; 10 samples
 == wall time, largest resident set and, where shown, peak memory footprint of every command shown with /usr/bin/time -l (measured; GB = 10^9 bytes, derived)
-     19.10 s     702,431,232 bytes =  0.70 GB  /usr/bin/time -l env -u PROTOC cargo build --release --locke ... '^(warning|error|    Finished)| real |maximum resident'
-     45.43 s   9,365,438,464 bytes =  9.37 GB; footprint 13.65 GB  env scripts/m5-guard.sh 1200 17 /usr/bin/time -l crates/sp1/ ... nth-c.proof --prover cpu --kind compressed --count 2>&1
-      0.03 s       8,159,232 bytes =  0.01 GB; footprint 0.01 GB  /usr/bin/time -l crates/verifier/target/release/intgpt2-veri ... 5e4facb84f45323ebcf0dfe666a4449f7faff7a51b2661e1d4 2>&1
-     23.75 s  11,633,131,520 bytes = 11.63 GB; footprint 9.67 GB  env scripts/m5-guard.sh 1200 17 /usr/bin/time -l crates/sp1/ ... f file|RESULT|GUARD)| real |maximum resident|footprint'
-     43.19 s  11,438,931,968 bytes = 11.44 GB; footprint 13.72 GB  env scripts/m5-guard.sh 1200 17 /usr/bin/time -l crates/sp1/ ... --prover cpu --kind compressed --count --unchecked 2>&1
-     41.30 s  11,189,010,432 bytes = 11.19 GB; footprint 13.67 GB  env scripts/m5-guard.sh 1200 17 /usr/bin/time -l crates/sp1/ ... other-program.proof --prover cpu --kind compressed 2>&1
+     20.23 s     700,481,536 bytes =  0.70 GB  /usr/bin/time -l env -u PROTOC cargo build --release --locke ... '^(warning|error|    Finished)| real |maximum resident'
+     46.84 s   7,354,384,384 bytes =  7.35 GB; footprint 13.70 GB  env scripts/m5-guard.sh 1200 17 /usr/bin/time -l crates/sp1/ ... nth-c.proof --prover cpu --kind compressed --count 2>&1
+      0.03 s       8,208,384 bytes =  0.01 GB; footprint 0.01 GB  /usr/bin/time -l crates/verifier/target/release/intgpt2-veri ... 5e4facb84f45323ebcf0dfe666a4449f7faff7a51b2661e1d4 2>&1
+     23.78 s  11,021,598,720 bytes = 11.02 GB; footprint 9.48 GB  env scripts/m5-guard.sh 1200 17 /usr/bin/time -l crates/sp1/ ... f file|RESULT|GUARD)| real |maximum resident|footprint'
+     43.90 s  10,656,792,576 bytes = 10.66 GB; footprint 13.74 GB  env scripts/m5-guard.sh 1200 17 /usr/bin/time -l crates/sp1/ ... --prover cpu --kind compressed --count --unchecked 2>&1
+     41.40 s  10,983,407,616 bytes = 10.98 GB; footprint 13.66 GB  env scripts/m5-guard.sh 1200 17 /usr/bin/time -l crates/sp1/ ... other-program.proof --prover cpu --kind compressed 2>&1
 ```
 
 
@@ -728,11 +736,11 @@ $ du -sh crates/verifier/target out/m5 | sed 's/ *\t/ /'
 408M crates/verifier/target
 309M out/m5
 
-wall time of this script: 523 s
+wall time of this script: 550 s
 
 M5 EXIT TEST, PART A, PASSED
-      522.99 real      3653.46 user       422.06 sys
-         11633131520  maximum resident set size
+      550.64 real      3685.54 user       439.05 sys
+         11021598720  maximum resident set size
 ```
 
 
