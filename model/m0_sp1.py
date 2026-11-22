@@ -141,6 +141,27 @@ def load_designs():
     return module
 
 
+def recorded_rates(path=DEFAULT_TRANSCRIPT):
+    """Unrounded rates from a transcript, for the other scripts under model/ to import, so that none
+    of them scales a figure this script printed rounded: the cycles and the PGU per byte of SHA-256
+    in the guest (the 100 MB hash run minus the start-up run, as main() derives them), and the
+    lowest and highest executor rate with gas estimation over the sum, hash and both runs (each
+    run's own cycles_per_s). The first run of a case is the one used, as in main()."""
+    runs, _ = parse(path)
+    io = {}
+    for r in runs:
+        io.setdefault(case(r), r)
+    size = 100_000_000
+    base, hashed = io[("none", 0, True, None)], io[("hash", size, True, None)]
+    on_rates = [float(io[(mode, size, True, None)]["cycles_per_s"]) for mode in ("sum", "hash", "both")]
+    return {
+        "hash_cycles_per_byte": (int(hashed["cycles"]) - int(base["cycles"])) / size,
+        "hash_gas_per_byte": (int(hashed["gas"]) - int(base["gas"])) / size,
+        "executor_rate_low": min(on_rates),
+        "executor_rate_high": max(on_rates),
+    }
+
+
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_TRANSCRIPT
     runs, field = parse(path)
@@ -236,8 +257,7 @@ def main():
 
     print("== Q3: reading and hashing inputs, projected from the per-byte rates derived above")
     hash_c, hash_g = per_byte["hash"]
-    n_gpt2 = 12 * 1024 * (2304 + 768 + 3072 + 768) + 512 * 50257 + 12 * 12 * (1024 * 1025 // 2) + 12 * 1024 * 12 * 64
-    n_llama = 32 * 1024 * 43008 + 512 * 128256 + 32 * 32 * (1024 * 1025 // 2) + 32 * 1024 * 32 * 128
+    n_gpt2, n_llama = g["hinted"], d.llama()["hinted"]      # one definition, in model/designs.py
     binding, hash_cycles_of = {}, {}
     for name, nbytes, assumed in (("GPT-2 hints, int32", 4 * n_gpt2, d.HINT_CYCLES_GPT2),
                                   ("GPT-2 weights, int8", g["params"], None),

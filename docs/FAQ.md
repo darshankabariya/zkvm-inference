@@ -86,21 +86,38 @@ fail the check. The June 2026 paper gives the same reason for sampling entries i
 prover on the benchmark also proves an integer or quantised version. → `02-designs.md`, "Why integers".
 
 **Why GPT-2 124M first?**
-It is small (124 MB of int8 weights), permissively licensed, and estimated at minutes of GPU time per reply
-under design 2. The benchmark's GPT-2 rung has no system on it. → `02-designs.md`, the GPT-2 table.
+It is small (its integer weights file is 128.1 MB), permissively licensed, and estimated at minutes of GPU
+time per reply under design 2. The benchmark's GPT-2 rung has no system on it. → `02-designs.md`, the GPT-2
+table.
+
+**How close is the integer GPT-2 to the original?**
+On 20 short prompts written for this repository, it has the original's top token at 1,050 of 1,070
+positions, 98.13 % (counts measured on 22 Nov 2026, percentage derived). That is one measure on a small
+text, and not the benchmark's fidelity figure. Which level is enough is undecided.
+→ `05-open-questions.md`, "What milestone M1 measured".
 
 **Why SP1?**
 Least friction for design 2, not highest speed: 64-bit registers, enough address space for a whole model, no
 stated limit on one execution, a published cost model, and a CUDA prover. ZisK is the alternative; OpenVM is
 the better home for design 3. Its licence ("MIT OR Apache-2.0", GPU prover included) was read and its
-executor was run on the development machine at milestone M0; its prover has not been run. → `04-zkvm-choice.md`.
+executor was run on the development machine at milestone M0, and at milestone M2 it executed the integer
+GPT-2 on a short request; its prover has not been run. → `04-zkvm-choice.md`.
+
+**Has anything been run inside a zkVM?**
+Yes, in SP1's executor, which runs a guest and counts its instructions without proving anything. On
+22 Nov 2026 a guest computed the whole integer forward pass of GPT-2 124M for 16 prompt and 16 reply
+tokens as ordinary code (design 1) and gave the same integers as the native code: 24,147,804,228 cycles,
+7.2 per multiply-add over the whole run (cycles measured, the ratio derived). That is the baseline the
+checked guest of design 2 is to be measured against. No proof has been generated.
+→ `05-open-questions.md`, "What milestone M2 measured".
 
 ## Judgement
 
 **What would make this not worth doing?**
 Any of: the integer model cannot reach usable fidelity; measured cycles for design 2 come out more than ten
 times above the estimate; the in-guest randomness cannot be given a sound argument. Each has a stop rule in
-`../plan/BUILD-PLAN.md`.
+`../plan/BUILD-PLAN.md`. The first did not fire at milestone M1 on its working threshold of 80 %; what
+counts as usable is still to be decided.
 
 **What is the best realistic outcome?**
 A measured, open implementation of design 2 on a real small model, with an honest cost per reply and tamper

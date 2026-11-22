@@ -28,5 +28,8 @@ After M0 I will decide whether to continue to M1 (the integer model).
 
 For later milestones, replace the "Today" paragraph with the milestone's row from `plan/BUILD-PLAN.md`.
 
-M0 was run on 21 Nov 2026 and passed: `research/runs/M0-exit-test.md`. A session for M1 or later should
-also read the README's "Set up" section and run `scripts/test-all.sh --quick` before changing anything.
+M0 was run on 21 Nov 2026 and passed: `research/runs/M0-exit-test.md`. M1 passed on 22 Nov 2026:
+`research/runs/M1-exit-test.md`. M2 passed on 22 Nov 2026: `research/runs/M2-exit-test.md`. A session for
+M3 or later should also read `specs/SPEC-0003-integer-gpt2.md`, `crates/README.md` (what the guest does,
+the three Cargo workspaces, the cycle tracker), the README's "Set up" section, and run
+`scripts/m1-setup.sh` and `scripts/test-all.sh --quick` before changing anything.

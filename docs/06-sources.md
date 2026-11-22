@@ -12,7 +12,8 @@ and file-and-line references are in `research/evidence/`. Figures measured in th
 - Llama 3.1 8B shape: https://huggingface.co/unsloth/Meta-Llama-3.1-8B-Instruct/blob/a2856192dd7c25b842431f39c179a6c2c2f627d1/config.json
   (a public mirror of the model's config; 8,030,261,248 parameters).
 - GPT-2 124M shape: 12 layers, width 768, MLP 3072, 12 heads, vocabulary 50,257 (the standard published
-  configuration; not re-fetched). Licence: "Modified MIT License", https://github.com/openai/gpt-2/blob/master/LICENSE
+  configuration; confirmed on 21 Nov 2026 from the `config.json` listed under "Milestone M1" below).
+  Licence: "Modified MIT License", https://github.com/openai/gpt-2/blob/master/LICENSE
   (read 21 Nov 2026); it asks that content created with GPT-2 be labelled as such.
 
 ## Design documents quoted
@@ -65,6 +66,64 @@ section H):
   tool; downloaded by `scripts/install-protoc.sh`, not tracked).
 
 Measured here on 21 Nov 2026, in SP1's local executor: `research/runs/M0-exit-test.md`.
+
+## Milestone M1: the integer GPT-2
+
+Read or downloaded on 21 Nov 2026. What was read of each paper is stated in
+`research/evidence/integer-schemes.md`; none was read in full.
+
+- GPT-2 124M weights, configuration and tokenizer files: https://huggingface.co/openai-community/gpt2 at
+  revision `607a30d783dfa663caf39e06633721c8d4cfcd7e` (`model.safetensors`, `config.json`,
+  `tokenizer.json`, `tokenizer_config.json`, `vocab.json`, `merges.txt`). Sizes and SHA-256 values are in
+  `scripts/m1-setup.sh`. Downloaded into the ignored `attachments/raw/gpt2/`; not tracked. The model card
+  at that revision declares `license: mit`.
+- GPT-2's licence text: https://github.com/openai/gpt-2/blob/9b63575ef42771a015060c964af2c3da4cf7c8ab/LICENSE
+  ("Modified MIT License", "Software Copyright (c) 2019 OpenAI"). It requires that "The above copyright
+  notice and this permission notice shall be included in all copies or substantial portions of the
+  Software", and says they "need not be included with content created by the Software".
+- Jacob et al., "Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only
+  Inference", https://arxiv.org/abs/1712.05877 (15 Dec 2017): abstract page.
+- Kim et al., "I-BERT: Integer-only BERT Quantization", https://arxiv.org/abs/2101.01321 (v3, 8 Jun 2021):
+  abstract page, and the text through https://ar5iv.labs.arxiv.org/html/2101.01321 for sections 3.6 and
+  C.2.
+- Lin et al., "FQ-ViT: Post-Training Quantization for Fully Quantized Vision Transformer",
+  https://arxiv.org/abs/2111.13824 (v4, 17 Feb 2023): abstract page.
+- Hu et al., "I-LLM: Efficient Integer-Only Inference for Fully-Quantized Low-Bit Large Language Models",
+  https://arxiv.org/abs/2405.17849 (v2, 5 Jun 2024): abstract page and https://arxiv.org/html/2405.17849v2 .
+- Sun et al., "zkLLM: Zero Knowledge Proofs for Large Language Models", https://arxiv.org/abs/2404.16109
+  (24 Apr 2024): abstract page.
+- Qu et al., "zkGPT: An Efficient Non-interactive Zero-knowledge Proof Framework for LLM Inference",
+  https://eprint.iacr.org/2025/1184 (received 24 Jun 2025): the ePrint page.
+- inference-proofs benchmark, https://inferenceproofs.ai/checks : the definition of its fidelity figure.
+- SP1 release `v6.10.0` at `d83ed91`, `crates/build/src/command/local.rs` and `utils.rs`, and
+  `crates/build/src/lib.rs`: how SP1 builds a guest program (toolchain, target, compiler flags), for the
+  check that `crates/model` compiles for the guest target.
+- Python packages, from PyPI through `uv`, versions in `convert/uv.lock`: NumPy, PyTorch, transformers,
+  safetensors, tokenizers. Rust crate `sha2` 0.10.9, in `Cargo.lock`.
+
+## Milestone M2: the plain guest
+
+Read on 22 Nov 2026. File-and-line references are in `research/evidence/sp1-findings.md`, section H8.
+
+- SP1 release `v6.10.0` at `d83ed91`, https://github.com/succinctlabs/sp1 : the cycle tracker
+  (`crates/core/executor/src/minimal/write.rs`, `crates/core/executor/src/minimal/arch/portable/mod.rs`,
+  `crates/prover/src/worker/prover/execute.rs`, the feature `profiling` in `crates/sdk/Cargo.toml`); the
+  guest's output and input calls (`crates/zkvm/lib/src/io.rs`, `crates/zkvm/entrypoint/src/lib.rs`); the
+  guest's allocator and memory layout (`crates/zkvm/entrypoint/src/allocators/`,
+  `crates/zkvm/entrypoint/build.rs`); the execution report (`crates/core/executor/src/report.rs`,
+  `crates/core/executor/src/vm/gas.rs`); the options of the executor
+  (`crates/core/executor/src/opts.rs`); `BuildArgs` of `sp1-build` (`crates/build/src/lib.rs`); and the
+  row `LoadWord` of the cost table (`crates/core/executor/src/artifacts/rv64im_costs.json` and
+  `rv64im_complexity.json`).
+- SP1's documentation page on cycle tracking,
+  https://docs.succinct.xyz/docs/sp1/optimizing-programs/cycle-tracking (fetched 21 Nov 2026; the page
+  carries no date).
+- Rust crates, from crates.io through Cargo: `sp1-zkvm` 6.10.0 in the guest, `sp1-sdk` and `sp1-build`
+  6.10.0 and `tokio` on the host side; versions of everything they pull in are in `crates/guest/Cargo.lock`
+  and `crates/sp1/Cargo.lock`. The guest's `sha2` is the patched crate listed under SP1 above, at the same
+  tag.
+
+Measured here on 22 Nov 2026, in SP1's local executor: `research/runs/M2-exit-test.md`.
 
 ## OpenVM
 

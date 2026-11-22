@@ -1,0 +1,132 @@
+//! The primitives of SPEC-0003: scalar helpers (section 4.1) and the row operations.
+//!
+//! Plain `+`, `-`, `*` are used throughout. The specification bounds every intermediate value below
+//! 2^63, so nothing here overflows for any valid weights file; a debug build checks that.
+
+use crate::consts::*;
+
+/// Rounding right shift: `x` for s = 0, floor((x + 2^(s-1)) / 2^s) for 1 <= s <= 62.
+#[inline(always)]
+pub fn rshr(x: i64, s: u32) -> i64 {
+    if s == 0 {
+        x
+    } else {
+        (x + (1i64 << (s - 1))) >> s
+    }
+}
+
+/// Number of bits of `v`: 0 for 0, otherwise the position of the highest set bit plus one.
+#[inline]
+pub fn bitlen(v: u64) -> u32 {
+    64 - v.leading_zeros()
+}
+
+/// Floor of the square root.
+pub fn isqrt(v: u64) -> u64 {
+    // Digit by digit, from the highest pair of bits down.
+    let mut rem = v;
+    let mut root = 0u64;
+    let mut bit = 1u64 << 62;
+    while bit > rem {
+        bit >>= 2;
+    }
+    while bit != 0 {
+        if rem >= root + bit {
+            rem -= root + bit;
+            root = (root >> 1) + bit;
+        } else {
+            root >>= 1;
+        }
+        bit >>= 2;
+    }
+    root
+}
+
+/// LayerNorm of one row (section 4.3). `x`: residual values; the result is in units of 2^-20.
+pub fn layer_norm(x: &[i32], g: &[i32], b: &[i32], eps: i64, out: &mut [i64]) {
+    let n = x.len() as i64;
+    let mut total = 0i64;
+    for &v in x {
+        total += v as i64;
+    }
+    let mean = (total + (n >> 1)).div_euclid(n);
+    let mut sq = 0i64;
+    for &v in x {
+        let d = v as i64 - mean;
+        sq += d * d;
+    }
+    let var = sq / n + eps;
+    let h = (62 - bitlen(var as u64)) >> 1;
+    let s = isqrt((var as u64) << (2 * h));
+    let inv = ((1u64 << 62) / s) as i64;
+    let shift = 62 - NRM_FRAC - h;
+    for j in 0..x.len() {
+        let nrm = rshr((x[j] as i64 - mean) * inv, shift);
+        out[j] = rshr(nrm * g[j] as i64, LN_GAIN_SHIFT) + b[j] as i64;
+    }
+}
+
+/// Quantise one row (section 4.4): activations of magnitude at most 2^bits - 1 and the row's shift.
+pub fn quantise(o: &[i64], bits: u32, a: &mut [i32]) -> u32 {
+    let amax = (1i64 << bits) - 1;
+    let mut m = 0u64;
+    for &v in o {
+        m = m.max(v.unsigned_abs());
+    }
+    let s = bitlen(m).saturating_sub(bits).min(SHIFT_CAP);
+    for (dst, &v) in a.iter_mut().zip(o) {
+        *dst = rshr(v, s).clamp(-amax, amax) as i32;
+    }
+    s
+}
+
+/// Requantise one product entry (section 4.5): rshr(y * m, shift), 1 <= shift <= 62.
+#[inline(always)]
+pub fn requant(y: i32, m: i32, shift: u32) -> i64 {
+    rshr(y as i64 * m as i64, shift)
+}
+
+/// GELU (section 4.7). `g` in units of 2^-10, already clamped; the result in units of 2^-16.
+#[inline]
+pub fn gelu(g: i64, table: &[i32]) -> i64 {
+    let half = (table.len() / 2) as i64;
+    if g < -half {
+        0
+    } else if g >= half {
+        g << GELU_ID_SHIFT
+    } else {
+        table[(g + half) as usize] as i64
+    }
+}
+
+/// Attention weights of one row from its logits (section 4.6, steps 3 to 6). `z` and `p` have one
+/// entry per position the row may look at. The weights sum to at most 2^16.
+pub fn attention_weights(z: &[i64], exp: &[i32], p: &mut [i32]) {
+    let mut zmax = z[0];
+    for &v in z {
+        zmax = zmax.max(v);
+    }
+    let n_exp = exp.len() as i64;
+    let mut total = 0i64;
+    for (dst, &v) in p.iter_mut().zip(z) {
+        let u = zmax - v;
+        let e = if u < n_exp { exp[u as usize] } else { 0 };
+        *dst = e;
+        total += e as i64;
+    }
+    let inv = (1i64 << 62) / total;
+    for dst in p.iter_mut() {
+        *dst = ((*dst as i64 * inv) >> (62 - P_BITS)) as i32;
+    }
+}
+
+/// Arg-max with the tie rule of section 4.10: the smallest index among the largest entries.
+pub fn argmax(v: &[i32]) -> usize {
+    let mut best = 0;
+    for (i, &x) in v.iter().enumerate() {
+        if x > v[best] {
+            best = i;
+        }
+    }
+    best
+}

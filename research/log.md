@@ -356,3 +356,414 @@ was used. What is affected is the choice of GPU to rent at milestone M5, which i
   (the M0 paragraph, a note under the cost table, risk 5), `plan/DECISIONS.md` (D-007: what it does not
   cover), `plan/BUILD-PLAN.md` (a stop rule for M5), `plan/ROADMAP.md` (a backlog item), `README.md`
   ("What has been run").
+
+## 22 Nov 2026: milestone M1, the integer GPT-2
+
+**The exit test passed and the stop rule did not fire.** `specs/SPEC-0003-integer-gpt2.md` is written
+(Draft). The NumPy and the native Rust forward pass agree bit for bit on the 20 prompts. The fidelity
+report is produced: the integer model has the float model's top token at 1,050 of 1,070 positions,
+98.13 % (counts measured, percentage derived). Transcript with every command:
+`research/runs/M1-exit-test.md`. The work was done on 21 and 22 Nov 2026. No zkVM, proof or GPU was
+involved; these are measurements of this project's own programs on one laptop.
+
+### Method
+
+- Set-up first, and the ignore rules before any download: a Python environment under `convert/.venv`
+  made by `uv` from a tracked lock file, GPT-2 124M from Hugging Face at a pinned revision as
+  `model.safetensors` (never a pickle file) into the ignored `attachments/raw/gpt2/`, each file checked
+  against a SHA-256 written in `scripts/m1-setup.sh`. PyTorch has a package for the system's Python 3.14,
+  so no other interpreter was installed.
+- Decision P-7 (reuse a published integer scheme or define one) was taken in two steps: a short look for
+  a published scheme that fits, recorded in `research/evidence/integer-schemes.md`, then a scheme
+  defined here (decision D-008). The look took about half an hour; that is an estimate of the time
+  spent, it was not measured, and no document had set a time for it.
+- The scheme was built in NumPy first, because fidelity is cheap to learn there. An attempt is a complete
+  scheme measured on the prompt set against the published model run unchanged in PyTorch. The prompt set
+  is 20 prompts written for this repository, 1,070 tokens; the calibration text of the converter is 12
+  other passages, also written here, 761 tokens. Choices between attempts were made on the calibration
+  text, not on the prompts.
+- Tests before the Rust code: test vectors for each primitive, written with plain Python integers, and
+  three small synthetic models with every logit from the NumPy reference. A second Python implementation
+  in plain integers checks the NumPy one, since NumPy would not report an overflow.
+- Rust: `crates/model` (`no_std`, no floating point, every matrix product behind one trait) and
+  `crates/host` (the command `intgpt2`). They were written against the vectors and the synthetic models,
+  then run on the real model.
+- The transcript was recorded twice in fresh clones, at commits `5943b2d` and `f5b51f7`, following only
+  the written commands. The second recording is the one in the file: between the two the exit test
+  learnt to print its derived figures (`model/m1_runs.py`). Counts, digests and percentages were the same
+  in both.
+- Machine: Apple M4 Pro, 14 cores, 24 GB, arm64 macOS (printed at the top of the exit test's output).
+
+### Findings
+
+1. **P-7 is decided: a scheme defined here** (D-008). None of the published schemes that were read could
+   be taken whole: each needs training or fine-tuning, or targets another kind of model, or is not defined
+   exactly enough to be implemented twice with the same integers. The parts of the scheme are known
+   techniques.
+2. **Attempt 1: 855 of 1,070 positions, 79.91 %** (counts measured, percentage derived). This was the
+   scheme as `plan/ARCHITECTURE.md` sketched it, with wider activations: every matrix int8 with one scale
+   per row, the embedding matrix included, which GPT-2 also uses as its output head. Below the 80 % of
+   the stop rule. Its greedy replies of 16 tokens equalled the float model's for 1 of 20 prompts. The run
+   that first gave this figure was not kept; the converter keeps the variant behind `--head plain`, and
+   the transcript measures it again with the same result (section 6).
+3. **Where attempt 1 lost.** A floating-point experiment on the calibration text, with one kind of matrix
+   at a time replaced by its int8 version, compared with the unchanged float64 copy over 761 positions:
+   with one kind of block matrix as int8, 749 to 754 positions kept their top token; with only the
+   embedding matrix, 630; with the embedding matrix after removing its mean row and scaling every column
+   to largest entry 1, 753 (measured; transcript, section 7; `convert/intgpt2/ablate.py`). The mean row
+   adds the same amount to every logit of a position, so the head can leave it out; the column factors
+   move into the last LayerNorm, and the embedding undoes both with one multiplier per column and the mean
+   row added to the position table. Scaling the columns of the other matrices the same way was tried on
+   the calibration text and did not help; those runs were not kept and no figure from them is quoted.
+4. **Attempt 2: 1,050 of 1,070 positions, 98.13 %** (counts measured, percentage derived): the scheme of
+   SPEC-0003, which is attempt 1 with the embedding matrix stored as in finding 3. That is 195 more
+   agreeing positions, 18.22 percentage points (derived, `model/m1_runs.py`). Per prompt 93.62 % to
+   100 %. Greedy replies of 16 tokens: identical for 15 of 20 prompts, 287 of 320 reply positions with
+   the same token, 286 of 320 matched leading tokens (measured). The stop rule needs two attempts below
+   80 %, so it did not fire. No third scheme was measured on the prompt set.
+5. **The two implementations give the same integers.** For the 20 prompts, NumPy and Rust print the same
+   SHA-256 of all logits of every prompt, 53,774,990 logits, and of the residual stream after the
+   embedding and after every half block, 500 digests; the same for the greedy replies and for one
+   sequence of 1,024 tokens, 51,463,168 logits (measured). On the synthetic models every logit is compared
+   as a number, and the Rust tests also run in a build with overflow checks.
+6. **The forward pass is defined for every valid weights file.** The specification bounds the values
+   inside the forward pass below 2^63 from the clamps and the types alone: section 9 of SPEC-0003 lists
+   the 20 that can be largest, and `model/m1_products.py` computes each bound and checks that it fits a
+   signed 64-bit integer (derived, `python3 -I model/m1_products.py`). One synthetic model fills every
+   array with random values over its valid range; NumPy, Rust with overflow checks and plain Python
+   integers agree on it.
+7. **The hinted products are the ones `model/designs.py` assumed.** Seven kinds; 195,674,624 results for
+   a request of 512 + 512 tokens, which is the script's count; every result within int32 (derived,
+   `model/m1_products.py`). What differs from what `specs/SPEC-0002-checked-matmul.md` had in mind is the
+   width of the operands: activations of up to 14 bits, not int8. `model/designs.py` was not changed and
+   prints what it printed before.
+8. **The weights file is 128,057,104 bytes** (measured), 3.0 % more than the 124.3 MB the estimates took
+   for the weights (derived). The M0 projection for hashing the weights in the guest moves from
+   4.23 x 10^8 to 4.36 x 10^8 cycles (projected, `model/m1_products.py`). `plan/ARCHITECTURE.md`,
+   `docs/04-zkvm-choice.md` and `docs/FAQ.md` said 124 MB and now give the measured size.
+9. **No calibrated format was exceeded on the prompt set.** Over all passes of the fidelity report no
+   query, key, value, residual value or GELU input hit a clamp; 11 activations did (counts measured;
+   transcript, section 5). Those 11 are in the last step of `Quantise`, where rounding can lift the
+   largest entry of a row one above the bound. By how much a clamp changed a value was not measured:
+   the program counts changed values only.
+10. **Speed.** The Rust command took 1.74 s for the 20 prompts and 1.65 s for the 1,024-token sequence,
+    with logits at every position, on 14 threads (measured by the program, one run each). The exit test
+    took 119.25 s and the whole test suite 158.20 s once built (measured, one run each; transcript,
+    sections 6 and 8).
+11. **`crates/model` compiles for SP1's guest target** (`riscv64im-succinct-zkvm-elf`), with the compiler
+    of the `succinct` toolchain that SP1 6.10.0 installs and two of the flags SP1's own build passes,
+    `-C passes=lower-atomic` and `-C panic=abort` (read in `crates/build/src/command/utils.rs` at commit
+    `d83ed91`). SP1's build passes more: a link argument, a configuration flag for `getrandom` and two
+    scheduling flags for LLVM; they were left out because a library is compiled here and nothing is
+    linked. The crate was not run in a guest.
+
+### What was installed
+
+Measured in the recorded run (transcript, sections 1 and 8), sizes as `du` prints them:
+
+- `convert/.venv`, inside the checkout: NumPy alone 24M; with PyTorch, transformers, safetensors and what
+  they pull in, 780M after the set-up and 815M after the tests had run. `uv` also keeps downloaded
+  packages in its own cache outside the checkout; that was not measured.
+- `attachments/raw/gpt2/`, ignored: six files, 531M, of which `model.safetensors` is 548,105,171 bytes.
+- `out/`, ignored: the integer weights file, and after the exit test 244M in all.
+- Nothing with `sudo`, nothing that costs money, no run near the two-hour limit.
+
+### What changed in the repository
+
+- New: `specs/SPEC-0003-integer-gpt2.md`; `convert/` (converter, NumPy reference, float reference,
+  fidelity report, test generators, tests); `crates/model`, `crates/host` and the workspace files
+  `Cargo.toml` and `Cargo.lock`; `tests/` (prompt set, vectors, synthetic models, recorded digests);
+  `scripts/m1-setup.sh`, `scripts/m1-exit-test.sh`; `model/m1_products.py`, `model/m1_runs.py`;
+  `research/runs/M1-exit-test.md`; `research/evidence/integer-schemes.md`.
+- Changed: `scripts/test-all.sh` (steps 5 to 7 and 9), `scripts/env.sh`, `.gitignore`;
+  `plan/DECISIONS.md` (D-008; P-7 leaves the pending list), `plan/BUILD-PLAN.md` (status),
+  `plan/ARCHITECTURE.md` (what exists, the integer scheme, the size of the weights file, risk 1),
+  `plan/ROADMAP.md`, `plan/BUILD-SESSION-PROMPT.md`, `plan/PUBLIC-RELEASE-CHECKLIST.md`;
+  `docs/05-open-questions.md` (Q22 and "What milestone M1 measured"), `docs/02-designs.md` ("Why
+  integers", the GPT-2 section, one row of the assumptions), `docs/03-prior-art.md` (a section on
+  integer-only inference), `docs/04-zkvm-choice.md` and `docs/FAQ.md` (the size of the weights; a
+  question on fidelity), `docs/README.md`, `docs/06-sources.md`; `specs/SPEC-0001-claim.md` (two pointers
+  to the fidelity measure), `specs/SPEC-0002-checked-matmul.md` (a note that the built scheme's operands
+  are wider than its int8 example; still Draft); `README.md`, `CLAUDE.md`, `attachments/README.md`,
+  `research/evidence/README.md`.
+- `README.md` had a table of run times of `scripts/test-all.sh` from milestone M0. The script now does
+  more, so the table gives the times of the M1 recording; M0's own figures stay in its transcript.
+
+### Not done, and limits
+
+- One machine, arm64 macOS. The converter uses floating point and may write a weights file that differs
+  in a few integers on another machine; this was not tried. The integer forward pass has no such step.
+- The fidelity figure is from 20 short English prompts written here. It is not the fidelity figure of the
+  inference-proofs benchmark and must not be compared with figures from it. No confidence interval, no
+  longer text, no measure of the distance between the two probability distributions.
+- The specification has not been read by a second person, and there is no third implementation yet.
+- The search for a published scheme was short, and no paper was read in full.
+- Nothing was measured about the cost of the scheme in a guest: no cycle count, no instruction count.
+- Wall times are single runs.
+
+### Questions of direction, for the research session
+
+- What level of fidelity is acceptable, and on which measure and text (Q22). The 80 % is a working
+  threshold of the build plan.
+- Whether the weights file should stay one file bound by one SHA-256, now that its size and layout are
+  known (P-8). It holds 4,525,008 bytes of int32 arrays besides the int8 matrices, and the embedding
+  reads only the rows of the tokens that occur.
+- Whether the fixed formats of queries, keys and values from a short calibration text are acceptable for
+  a statement about arbitrary prompts, since a text outside their range is clamped without notice.
+
+### Next
+
+Milestone M2, the plain guest, after a go-ahead (`plan/BUILD-PLAN.md`).
+
+## 22 Nov 2026: the M1 record corrected after an audit
+
+An audit of the M1 branch, made from clean checkouts, found the faults in the record that are listed
+below. None is in the programs, no measured figure changed, and the result of the exit test stands.
+Nothing was recorded again except the output of one script, which takes nothing from the runs of this
+milestone.
+
+- **The bounds of SPEC-0003, section 9, now come from a script.** The section stated the largest
+  magnitudes of the intermediate values in a table with no grade and no script, and finding 6 above and
+  section 1 of the specification rest on them. `model/m1_products.py` now computes each bound from the
+  constants of the specification, the limits of the header and the validity rules, prints it, and stops
+  with an error if one does not fit a signed 64-bit integer. Section 9 quotes that output and grades it
+  derived. What differs from the first text (`git show 3d27fd2:specs/SPEC-0003-integer-gpt2.md`):
+
+  | | First text | Now (derived, `python3 -I model/m1_products.py`) |
+  |---|---|---|
+  | Rows | 12 | 20: added are the embedding sum, the sum behind the mean, `var`, `n[j]`, `o[j]`, `out[i]`, `x[t][j] + r[j]` and `S[j] * SCORE_M[h]` |
+  | Embedding product (4.2) | 2^55 | below 2^62, because the row now includes the rounding term of `rshr`, at most 2^61; the product itself is below 2^55 |
+  | `c[j] * inv` (4.3) | 2^57 | below 2^58, for the same reason |
+  | `n[j] * G[j]` (4.3) | about 2^52 | below 2^52, from a stated bound on `n[j]` |
+  | Input of `Quantise` plus rounding (4.4) | `o[j]` plus 2^29, no figure | below 2^44 |
+  | The other figures | | the same power of two, as "below 2^n" or as the exact power |
+
+  The bounds of the first text hold. The script also evaluates the bounds of the seven matrix products
+  for every header the specification allows, and none is above 2^31 - 1 (derived); section 7 said so
+  from the definitions alone. The rows of the table were listed by hand from section 4; the script
+  checks the arithmetic, not that the list is complete, and section 9 says so.
+- **One block of the transcript recorded again.** The output of `python3 -I model/m1_products.py` in
+  section 7 of `research/runs/M1-exit-test.md`, in a fresh clone at commit `19eb664`. The lines the
+  script printed before are unchanged; the new part follows them. The note at the top of the transcript
+  says what was recorded at which commit. Between `f5b51f7`, where the rest was recorded, and `19eb664`,
+  the only file changed that is not a document is that script (`git diff --stat f5b51f7 19eb664`).
+- **`plan/ROADMAP.md` was stale.** Its phase table still said that M1 was next, while its backlog said
+  that M1 had passed. The table now says that M0 and M1 passed and M2 is next.
+- **Two sentences about GPT-2 were false as written.** `README.md` said the repository tracks nothing
+  derived from the weights, and `tests/README.md` that nothing under `tests/` comes from GPT-2's weights
+  or vocabulary files. Tracked are: SHA-256 digests of the downloaded files, of the integer weights file
+  and of the converted model's logits and top tokens; the converted model's greedy replies to the 20
+  prompts as token ids, which are content created with GPT-2; the token ids that GPT-2's tokenizer gives
+  for this repository's own prompts and calibration text; and the counts of the transcript. Not tracked,
+  as before: the weights, the vocabulary files, the integer weights file, the output of the float
+  reference. Both files now say this. No tracked file was added or removed.
+- **`docs/06-sources.md`: the M1 section stood inside the SP1 list.** The last two entries of the M0
+  sources (the patched `sha2` crate of the spike's guest, `protoc`) and the line that points to the M0
+  transcript came after the M1 heading and read as M1 sources. The M1 section now follows them.
+- **Finding 9 above claimed more than was measured.** It said that 11 activations hit a clamp "by one
+  unit" and graded the sentence measured. The program counts the values a clamp changed and does not
+  record by how much. The finding now gives the count as measured and words the rest as the transcript
+  does.
+- **"About half an hour" had no grade.** The time spent looking for a published integer scheme was not
+  measured. It is now labelled an estimate of the time spent in `docs/05-open-questions.md`,
+  `plan/DECISIONS.md` (D-008), `research/evidence/integer-schemes.md` and the method of the M1 entry
+  above. That entry also said the half hour was what `plan/ARCHITECTURE.md` asked; that document, as it
+  stood before the milestone, asked for a published scheme to be reused if one fits and set no time, so
+  the attribution is gone.
+- Changed: `model/m1_products.py`; `specs/SPEC-0003-integer-gpt2.md` (sections 1, 7 and 9; still Draft,
+  and no integer it defines changed); `research/runs/M1-exit-test.md` (the note on what was recorded
+  when, and the last block of section 7); the M1 entry above (the method, findings 6 and 9);
+  `plan/ROADMAP.md`; `README.md` ("Set up", and two lines that describe the script); `tests/README.md`;
+  `docs/06-sources.md`; `docs/05-open-questions.md`; `plan/DECISIONS.md`;
+  `research/evidence/integer-schemes.md`. `model/designs.py`, `model/model.py`, `model/m0_sp1.py` and
+  `model/m1_runs.py` are unchanged, and so is every figure they print.
+
+## 22 Nov 2026: milestone M2, the plain guest
+
+**The exit test passed.** The guest's output equals the native output bit for bit on a request of
+16 + 16 tokens; its cycle count is recorded: 24,147,804,228 cycles (measured); and its instructions per
+multiply-add are set beside the 4.9 to 7 of `docs/01-baseline.md`: 7.010 in the products of an int8
+matrix with activations (derived). Transcript with every command: `research/runs/M2-exit-test.md`. No
+stop rule of `plan/BUILD-PLAN.md` applies to M2. Everything ran in SP1's local executor on one laptop:
+nothing was proved, no GPU was used, and these are measurements of this project's guest program, not a
+benchmark of SP1.
+
+### Method
+
+- Read first, at the installed release (SP1 6.10.0, commit `d83ed91`), in the clone kept under the
+  ignored `attachments/raw/` and never built: the cycle tracker, the guest's input and output calls, its
+  allocator, the execution report, the options of the executor and of `sp1-build`. What was read is in
+  `research/evidence/sp1-findings.md`, section H8.
+- Tests before the guest: the native reference of a request and its request file in `crates/host`,
+  checked against a pass made position by position, and the encoding of a claim in `crates/claim`. Then
+  the guest, against the native reference on the three synthetic models of `tests/fixtures/`, with the
+  claims it must refuse. Then the real model.
+- The guest computes with `crates/model` unchanged: no line of the forward pass was touched. It wraps the
+  trait `Products` to put the markers of SP1's cycle tracker around every matrix product, so each cycle
+  of the forward pass falls into a product or into the stretch after one.
+- The request: the first 16 tokens of prompt `p01` of the tracked prompt set, and the greedy reply of 16
+  tokens that the integer model itself writes to them, natively. Tracked as token ids in
+  `tests/requests/gpt2-16x16.txt`.
+- An estimate was printed before the guest was first run on GPT-2
+  (`python3 -I model/m2_guest.py --estimate 16 16`): 2.39 x 10^10 to 2.42 x 10^10 cycles and 3.9 to 6.6
+  minutes, from the dimensions, the 7 instructions of the inner loop as read in the guest's disassembly,
+  and the rates of the M0 run. Two shorter requests, of 1 + 1 and 4 + 4 tokens, were then run to watch the
+  executor's memory, and then the request of 16 + 16 tokens.
+- The transcript was recorded in fresh clones, following only the written commands: sections 1 to 4
+  (set-up, the exit test, its derived figures, the extra runs) at commit `d17e808`, which holds every
+  program and script; section 5 (the whole test suite) at commit `da453ca`, which differs from it in
+  documents only. The suite could not be recorded at the first commit, because one of its steps runs
+  `model/m2_guest.py` on the transcript. Section 6 is that script's output on the finished file; it was
+  produced when the file was put together, and then compared with what the script prints in a third
+  fresh clone, at commit `f2ea571`, which holds the finished file: the same, line for line. In that clone
+  the derived figures of section 3 are also the start of the script's output, and every script under
+  `model/` runs. Machine: Apple M4 Pro, 14 cores, 24 GB, arm64 macOS (printed at the top of the exit
+  test's output).
+
+### Findings
+
+1. **The guest computes what the native code computes.** On the request of 16 + 16 tokens the SHA-256 of
+   the 804,112 logits at the 16 positions that predict a reply token is the same in the guest and in the
+   native command, the guest commits the claim it was given, and it accepts the reply (measured). The
+   guest reaches the logits in three calls of the forward pass with the single-threaded products, the
+   native command in one call with the threaded ones. On the synthetic models every request of the tests
+   passes the same comparison, and the guest stops on a wrong reply token (first, middle and last), on
+   another commitment, a changed weight byte, another semantics identifier, mode checked, a token id
+   outside the vocabulary, too many positions, and bytes that are not a claim (measured: the tests of
+   `crates/sp1`).
+2. **Cycles and gas of the run:** 24,147,804,228 cycles and 23,056,097,599 PGU (measured), 0.955 PGU per
+   cycle (derived). The estimate made before the run was 2.39 x 10^10 to 2.42 x 10^10 cycles; the run is
+   inside it.
+3. **Where the cycles go** (regions measured with SP1's cycle tracker, shares derived): 97.26 % in the
+   seven kinds of matrix product; 1.81 % hashing the weights file; 0.07 % loading it; 0.71 % in the
+   forward pass outside the products; 0.05 % in the arg-max; 0.11 % in the digest of the logits, which is
+   a test aid and not part of the claim of SPEC-0001.
+4. **Instructions per multiply-add.** The request has 3,345,199,104 multiply-adds (derived from the
+   dimensions, `model/designs.py`). The products of an int8 matrix with activations took 7.010 cycles
+   per multiply-add, all seven kinds 7.021, the whole run 7.219 (derived). The inner loop is
+   `lb, lw, mul, add, addi, addi, bne`: the plain loop of `docs/01-baseline.md`, 7.000, with one byte
+   load replaced by a 32-bit load. The compiler did not unroll it, and the 4.875 of the hand-unrolled
+   kernel has no measured counterpart, because that kernel was not built into the guest. The two do not
+   measure the same thing (int8 x int8 against int8 x up to 14 bits; an inner loop against whole product
+   calls; two compilers); `docs/01-baseline.md`, section 5, says what differs. The attention products
+   take 10.209 (scores) and 10.950 (weights times values) cycles per multiply-add and are 0.43 % of the run
+   (derived).
+5. **A first figure for Q1:** 19.77 cycles per nonlinear value (derived): the 182,177,478 cycles outside
+   products, both hashes and loading, over the 9,213,712 nonlinear values that `model/designs.py` counts
+   for this request. The assumption is 5 to 40. The figure is from untuned code and a short request; M3
+   measures it for the checked guest. `model/designs.py` is unchanged.
+6. **Projection of the request of 512 + 512 tokens in this guest:** 8.60 x 10^11 cycles (projected), 1.52
+   times the 5.67 x 10^11 that `model/designs.py` estimates for design 1. The estimate takes the
+   hand-unrolled int8 kernel, 4.875 instructions per multiply-add, and nothing else. It was not replaced:
+   the run measures another kernel on other operands. The request was not run: at the measured executor
+   rate it would take 2.4 hours (projected), over the two-hour limit of the build plan.
+7. **Hashing the weights file costs what M0 projected, in cycles:** 436,195,624 (measured), 3.406 per
+   byte (derived), against a projection of 4.36 x 10^8. At the M0 rate it is 7.0 % of the run's reported
+   gas and 1.8 % of its cycles (projected and derived).
+8. **Executor.** The run of 24,147,804,228 cycles took 245.1 s, which is 9.85 x 10^7 cycles per second
+   with gas estimation (the time measured, the rate derived), and had a peak memory footprint of 5.30 GB.
+   Runs of 1,928,693,396 and 6,358,752,199 cycles, the requests of 1 + 1 and 4 + 4 tokens, peaked at
+   4.85 and 4.86 GB: the footprint does not grow with the length of a run, which M0 had left open. With gas
+   estimation off the request of 16 + 16 tokens took 235.1 s and 0.69 GB (measured, one run each;
+   transcript, sections 2, 4 and 6). SP1's cycle tracker needs the feature `profiling` of `sp1-sdk`; a
+   pair of markers costs 6 cycles (measured).
+9. **The test suite.** `scripts/test-all.sh` took 412.44 s once built, of which the M0 exit test printed
+   38 s for itself, the M1 exit test 119 s and the M2 exit test 249 s; with `--quick`, which skips those
+   three, 7.26 s once built and 135.51 s as the first run in a fresh clone, where it compiles the SP1 SDK
+   twice (measured, one run each; transcript, section 5). Inside the suite the M0 exit test's
+   hash-and-sum over 100 MB had a peak memory footprint of 9,854,525,072 bytes, more than the
+   9,238,830,280 bytes that were the largest of M0's own transcript (measured).
+10. **The guest's ELF is not the same in every checkout.** It holds the path of the checkout it was built
+   in, in four strings (measured: `strings` and `grep -c`, transcript, section 5). The cycle counts were
+   the same in every recorded run. A reproducible build, which a verifier needs for the program identity,
+   was not attempted.
+11. **The packed kernel of `docs/01-baseline.md` does not fit the integer GPT-2 as written:** its fields
+   hold 21 bits, and one offset product of an int8 weight and a 14-bit activation can reach 8,355,330
+   (derived). In SP1's cost table the wider activation does not make the loop dearer: a 32-bit load is 44
+   columns, a byte load 47 (read at `d83ed91`).
+
+### Corrections carried over from the verification of M1
+
+- **A projected figure changed in its third digit.** `model/m1_products.py` printed 1.63e+09 PGU for
+  hashing the weights file in the guest. It had scaled two figures that `model/m0_sp1.py` prints rounded
+  to three digits. It now takes the per-byte rates of the M0 run unrounded and prints 1.62e+09. The
+  figure was quoted in `docs/05-open-questions.md` ("What milestone M1 measured") and in section 7 of
+  `research/runs/M1-exit-test.md`; both now say 1.62 x 10^9. The block of the transcript was recorded
+  again in a fresh clone at commit `d17e808`; every other line of it came out the same, and the note at
+  the top of that file says so. No other figure of M1 changed.
+- `model/m1_products.py` and `model/m0_sp1.py` import the count of hinted values from `model/designs.py`
+  instead of repeating its formula; `model/designs.py` takes the request as parameters. Each of the
+  three prints what it printed before, apart from the figure above.
+- `scripts/m1-exit-test.sh` runs its commands with `pipefail`, and its check that SPEC-0003 says Draft
+  now fails if it does not. `scripts/m1-setup.sh` links GPT-2's licence at the pinned commit.
+  `.gitignore` covers `convert/build/` and `convert/dist/`. `convert/intgpt2/floatmodel.py` names the
+  test that exists. `Cargo.toml` names the sections of `CLAUDE.md` by their titles.
+- SPEC-0003, section 6, said that the commitment "binds" the configuration and every array. It now says
+  "covers": the specification makes no security claim. Still Draft; no integer it defines changed.
+- `plan/MASTER-SESSION-PROMPT.md` lists SPEC-0003, decision D-008 and the scripts of M1 and M2.
+  `CLAUDE.md` says that `model/m1_products.py` also derives the bounds of SPEC-0003, section 9.
+
+### What was installed
+
+Nothing outside the checkout, and nothing with `sudo`. In a checkout that has run everything, as `du`
+prints them (transcript, section 5): `crates/sp1/target` 1.4G, which is the SP1 SDK compiled once more,
+now with its feature `profiling`, and `crates/guest/target` 188M. Cargo fetched the crates of the two new
+lockfiles, and the patched `sha2` from its git repository, into its own cache outside the checkout; the
+size of that was not measured. The SP1 toolchain, `protoc`, the Python environment and the GPT-2 files
+are those of milestones M0 and M1. Nothing cost money. The longest single run was the request of
+16 + 16 tokens, 245.79 s.
+
+### What changed in the repository
+
+- New: `crates/claim`, `crates/guest`, `crates/sp1`; `model/m2_guest.py`; `scripts/m2-exit-test.sh`,
+  `scripts/m2-extra-runs.sh`; `tests/requests/gpt2-16x16.txt`; `research/runs/M2-exit-test.md`.
+- Changed, programs and scripts: `crates/host` (request files, the native reference of a request, two
+  commands); `Cargo.toml`, `Cargo.lock`; `model/designs.py`, `model/m0_sp1.py`, `model/m1_products.py`;
+  `scripts/test-all.sh` (steps 8 and 11), `scripts/m1-exit-test.sh`, `scripts/m1-setup.sh`;
+  `.gitignore`; `convert/intgpt2/floatmodel.py` (a comment).
+- Changed, documents: `README.md`; `CLAUDE.md`; `crates/README.md`, `tests/README.md`;
+  `docs/01-baseline.md` (section 5, the cross-check), `docs/02-designs.md` (the GPT-2 section and one
+  row of the assumptions), `docs/04-zkvm-choice.md`, `docs/05-open-questions.md` (Q1, Q5, Q6 and "What
+  milestone M2 measured"), `docs/06-sources.md`, `docs/README.md`, `docs/FAQ.md`;
+  `plan/ARCHITECTURE.md`, `plan/BUILD-PLAN.md`, `plan/ROADMAP.md`, `plan/DECISIONS.md` (a note under
+  D-008 and one in P-8), `plan/MASTER-SESSION-PROMPT.md`, `plan/BUILD-SESSION-PROMPT.md`,
+  `plan/PUBLIC-RELEASE-CHECKLIST.md`; `specs/SPEC-0003-integer-gpt2.md` (section 6: one word, and where
+  the commitment is computed; sections 2, 11 and 12), `specs/SPEC-0001-claim.md` (open points); `research/evidence/sp1-findings.md`
+  (section H8), `research/evidence/README.md`, `attachments/README.md`; `research/runs/M1-exit-test.md`
+  (one block and its note).
+- `model/designs.py`, `model/model.py`, `model/m0_sp1.py` and `model/m1_runs.py` print what they printed
+  before. No guess in `model/designs.py` was replaced: what M2 measured is another kernel on other
+  operands than its design 1 estimate assumes, and a first figure, from another guest, for its
+  instructions per nonlinear value.
+- `README.md` had a table of run times of `scripts/test-all.sh` from milestone M1. The script now does
+  more, so the table gives the times of the M2 recording; M1's own figures stay in its transcript.
+
+### Not done, and limits
+
+- Nothing was proved. Cycle counts and prover gas are what SP1's executor reports.
+- One request, 32 positions, one machine. Wall times and memory are single runs.
+- The request of 512 + 512 tokens was not run in mode plain; its figure is a projection.
+- The guest was not tuned: the inner loop is as the compiler left it, the order of the loops is position
+  by position, the weights are hashed with SHA-256 as drafted. No unrolled, blocked or packed variant
+  was built, so nothing here says what a tuned design 1 would take.
+- SP1's cycle tracker gives cycles, not gas. How the prover gas divides between products and the rest
+  was not measured; one line of the derived figures prices the weights hash at the M0 rate.
+- The guest build is not pinned to the point of a reproducible program identity.
+- The public values hold a digest of the logits that only the tests need. A prover would drop it.
+- The forward pass also runs at the position of the last reply token, which the statement of SPEC-0001
+  does not need: one position of 32 here.
+- The encoding of the claim is the one of this build; SPEC-0001 still leaves it open.
+
+### Questions of direction, for the research session
+
+- Whether design 1, as the baseline that design 2 is compared with, should stay the loop as compiled, 7
+  instructions per multiply-add, or be given the hand-unrolled loop of its estimate, 4.875. It changes
+  the ratio of design 2 to design 1 that the build is meant to measure, not design 2.
+- Whether the mode belongs in the public values, as built, and whether the forward pass should skip the
+  last reply position.
+- P-8 is still open: the guest hashes the weights with SHA-256, 7.0 % of this run's reported gas at the
+  M0 rate (projected).
+
+### Next
+
+Milestone M3, the checked guest, after a go-ahead (`plan/BUILD-PLAN.md`).

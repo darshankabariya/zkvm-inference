@@ -1,6 +1,6 @@
 # Build plan: a first prover for GPT-2 124M (design 2)
 
-Written 21 Nov 2026; status updated the same day after milestone M0. Architecture: `plan/ARCHITECTURE.md`.
+Written 21 Nov 2026; status updated the same day after milestone M0 and on 22 Nov 2026 after milestones M1 and M2. Architecture: `plan/ARCHITECTURE.md`.
 Time and cost figures are estimates. The times are guesses for one person working with an AI coding
 assistant; M1 is the least predictable.
 
@@ -26,7 +26,9 @@ Total: about 9 to 15 working days and at most US$30 of GPU rental. M0 to M4 need
 | # | State | Record |
 |---|---|---|
 | M0 | passed, 21 Nov 2026; the stop rule did not fire | `research/runs/M0-exit-test.md`; `research/log.md`, entry of 21 Nov 2026; decision D-007 |
-| M1 to M6 | not started | |
+| M1 | passed, 22 Nov 2026; the stop rule did not fire: the first attempt measured 79.91 %, the second 98.13 % | `research/runs/M1-exit-test.md`; `research/log.md`, entry of 22 Nov 2026; decision D-008; `specs/SPEC-0003-integer-gpt2.md` |
+| M2 | passed, 22 Nov 2026; no stop rule applies to it. The guest's logits on the request of 16 + 16 tokens have the SHA-256 of the native ones; 24,147,804,228 cycles; 7.010 cycles per multiply-add in the products with an int8 matrix, against the 4.875 to 7.000 of `docs/01-baseline.md` | `research/runs/M2-exit-test.md`; `research/log.md`, entry of 22 Nov 2026 on milestone M2; `docs/01-baseline.md`, section 5 |
+| M3 to M6 | not started | |
 
 `scripts/test-all.sh` runs every test in the repository; each milestone adds its tests to it.
 

@@ -1,7 +1,8 @@
 # 01. Baseline: the forward pass as ordinary RISC-V code (design 1)
 
-Computed 20 Nov 2026. Every derived number below is printed by `python3 -I model/model.py`. Grades are
-defined in the README. No zkVM was run for this document.
+Computed 20 Nov 2026. Every derived number in sections 1 to 4 is printed by `python3 -I model/model.py`.
+Grades are defined in the README. No zkVM was run for those sections. Section 5, added on 22 Nov 2026,
+sets one of their inputs, the instructions per multiply-accumulate, beside a run in SP1's executor.
 
 ## Short answer
 
@@ -235,11 +236,63 @@ Most of the gap is therefore not proof overhead. A zkVM proves a scalar instruct
 instruction stream is five decades dearer than tensor-core serving before the first hash. Design 2
 (`02-designs.md`) attacks exactly this: it removes most of the instructions rather than making each cheaper.
 
+## 5. Cross-check of the instructions per MAC against a run (milestone M2)
+
+Added 22 Nov 2026. Section 2.2 counts the instructions of three int8 kernels in compiler output. Milestone
+M2 of the build ran a real forward pass as ordinary code inside SP1's executor: the integer GPT-2 124M of
+`../specs/SPEC-0003-integer-gpt2.md`, on a request of 16 prompt and 16 reply tokens, with SP1 6.10.0 on a
+laptop. Nothing was proved. Commands and output: `../research/runs/M2-exit-test.md`; every figure below is
+printed by `python3 -I model/m2_guest.py`. This is a measurement of this project's guest program, not a
+benchmark of SP1.
+
+| | Instructions per MAC | What it is |
+|---|---|---|
+| Plain loop of section 2.2 | 7.000 | static count of the inner loop; int8 x int8 |
+| Hand-unrolled by 8, section 2.2 | 4.875 | static count; int8 x int8 |
+| Packed, section 2.2 | 1.625 | static count; int8 x int8, 64-bit words |
+| The guest, products of an int8 matrix with activations | 7.010 | executed cycles of every such product call over its multiply-adds (derived from measured cycles and derived counts) |
+| The guest, all seven kinds of matrix product | 7.021 | the same over all products; the two attention products take 10.209 and 10.950 |
+| The guest, the whole run | 7.219 | every executed instruction over the multiply-adds: with the hash of the weights, loading them, and everything that is not a product |
+
+The run had 24,147,804,228 cycles (measured) for 3,345,199,104 multiply-adds (derived from the dimensions),
+of which 23,485,833,589 cycles, 97.26 %, were inside the matrix products (measured with SP1's cycle
+tracker; the share is derived).
+
+The 7.010 agrees with the plain loop's 7.000 because it is the same loop. The compiler did not unroll it,
+and the executed opcodes per multiply-add of the whole run are 0.997 `lb`, 1.008 `lw`, 1.002 `mul`,
+1.014 `add`, 2.025 `addi` and 1.002 `bne` (derived from the measured opcode counts). The 0.010 on top is the work
+per row of a matrix and per call. The two figures still do not measure the same thing:
+
+- **Operands.** Section 2.2 multiplies two int8 values, read with two `lb`. In the integer GPT-2 the
+  weight is an int8 and the activation has up to 14 bits (12 for one of the five matrices) and is held in
+  a 32-bit word, read with `lw`. In SP1's cost table that does not make the loop dearer: a 32-bit load
+  is 44 columns and a byte load 47, and the guest's loop comes to 311 main-trace cells per multiply-add
+  against 317 for the plain int8 loop (derived from SP1's table at commit `d83ed91`). Other provers were
+  not looked at for this.
+- **What is counted.** Section 2.2 counts the inner loop of a kernel compiled on its own. The run counts
+  every executed instruction of the product calls.
+- **Compiler and target.** Section 2.2 is rustc 1.99.0 for `riscv64imac-unknown-none-elf`; the guest is
+  built by the Succinct toolchain, rustc 1.96.0-dev, for `riscv64im-succinct-zkvm-elf`.
+
+So the cross-check covers the top of the range in section 2.2 and nothing below it:
+
+- The **unrolled** kernel, 4.875, was not built into the guest. Nothing measured says whether a
+  hand-unrolled loop with these operands reaches it.
+- The **packed** kernel, 1.625, does not carry over as written. It keeps sums of offset products in
+  21-bit fields, and one offset product of an int8 weight and a 14-bit activation can reach 8,355,330,
+  above the 2,097,152 a field holds (derived). Whether another packed layout exists for these operands was
+  not looked into (`05-open-questions.md`, Q6).
+
+For the multiples of section 4 this changes nothing: they are for Llama 3.1 8B in int8, and stay
+estimates. What it changes is the first-build sizing of GPT-2 in `02-designs.md`, which took the unrolled
+kernel: the run projects to 1.52 times that estimate.
+
 ## Not verified, and limits
 
-- No zkVM was run to produce these figures. Every rate is someone else's, and the Airbender, OpenVM, SP1 and
-  ZisK rates behind the bold multiples are the projects' own. (SP1's executor was first run here on
-  21 Nov 2026, for a toolchain spike that proved nothing: `05-open-questions.md`.)
+- No zkVM was run to produce the figures of sections 1 to 4. Every rate is someone else's, and the
+  Airbender, OpenVM, SP1 and ZisK rates behind the bold multiples are the projects' own. (SP1's executor
+  was first run here on 21 Nov 2026, for a toolchain spike that proved nothing, and on 22 Nov 2026 for
+  the cross-check of section 5: `05-open-questions.md`.)
 - No rate exists on an H200 or, except Airbender's 2025 fibonacci figure, on an H100. No conversion between
   GPU types was applied.
 - Airbender: the repository head is labelled "Airbender V2", ethproofs lists "Airbender v3 0.1.0" and the
@@ -249,8 +302,10 @@ instruction stream is five decades dearer than tensor-core serving before the fi
   versions differ and the two could not be reconciled from public data.
 - OpenVM's 19.4 MHz is for 2.0 beta and the post does not say what it includes. SP1's ethproofs cluster runs
   6.3.1, not 6.10.0. RISC Zero has no published figure for 3.1.0.
-- Instruction counts are static counts of compiler output. The packed kernel's offset bookkeeping and its
-  8/3 storage are not costed.
-- Not collected: Jolt's cost per cycle; published measurements of machine learning inside a zkVM to
-  cross-check the instructions per MAC; ZisK's and RISC Zero's recursion overhead.
+- Instruction counts are static counts of compiler output. One of them, the plain loop's, has an executed
+  counterpart in section 5, with wider operands. The packed kernel's offset bookkeeping and its 8/3
+  storage are not costed.
+- Not collected: Jolt's cost per cycle; published measurements by others of machine learning inside a
+  zkVM to cross-check the instructions per MAC (section 5 is this project's own run); ZisK's and RISC
+  Zero's recursion overhead.
 - What was re-checked by hand against the sources, and what was not, is listed in `06-sources.md`.

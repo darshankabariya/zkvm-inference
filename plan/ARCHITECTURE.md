@@ -1,9 +1,13 @@
 # Architecture of the first prover (design 2, GPT-2 124M)
 
-Written 21 Nov 2026, updated the same day after milestone M0. This is a plan. Nothing of the prover is
-built yet. Milestone M0 installed SP1 and measured a toolchain spike in its executor; where a sentence
-below rests on that, it says so. Figures marked "estimate" come from `model/designs.py` and rest on the
-assumptions listed in `docs/02-designs.md`.
+Written 21 Nov 2026, updated the same day after milestone M0 and on 22 Nov 2026 after milestones M1 and
+M2. This is a plan. Of the prover, the integer model exists since milestone M1: the converter, the forward
+pass in NumPy and in Rust, and a native command. Since milestone M2 there is a guest program in its plain
+mode: it computes the whole forward pass itself (design 1) and gives the native integers in SP1's
+executor. There is no check of a product, which is what makes the guest design 2, no proof and no
+verifier yet. Milestone M0 installed SP1 and measured a toolchain spike in its executor. Where a sentence
+below rests on one of the three milestones, it says so. Figures marked "estimate" come from
+`model/designs.py` and rest on the assumptions listed in `docs/02-designs.md`.
 
 ## Goal
 
@@ -19,7 +23,7 @@ token is changed. The prover is an unmodified zkVM. The statement is `specs/SPEC
 | Model | GPT-2 124M | small; released under OpenAI's Modified MIT License; no system on the benchmark's GPT-2 rung | the integer version cannot reach usable fidelity |
 | zkVM | SP1, release 6.10.0 (`DECISIONS.md`, D-007; reasons in `docs/04-zkvm-choice.md`) | 64-bit (cheap 61-bit field arithmetic), address space holds the model, published cost model, cycle counts without a GPU; licence read and executor run at milestone M0 | proving at M5 fails for a reason specific to SP1 |
 | Field for the check | 2^61 - 1, two independent challenge vectors, every entry drawn independently | fits 64-bit registers; a false claim passes one check with probability about 2^-122 | the security review asks for something else |
-| Integer scheme | to be fixed in milestone M1 | reuse a published scheme if one fits; otherwise the minimal scheme below | |
+| Integer scheme | the one of `specs/SPEC-0003-integer-gpt2.md`, defined in milestone M1 (`DECISIONS.md`, D-008) | no published scheme that was read could be taken whole; two implementations agree bit for bit, and top-token agreement with the float model is 98.13 % on the prompt set (derived from measured counts) | the guest cannot run it at an acceptable cost, or its fidelity is not accepted (`docs/05-open-questions.md`, Q22) |
 
 One of these is not settled. The field parameters are a working assumption: the 2^-122 is the chance for
 one fixed false claim, and what security level that gives against a prover who can retry, across all checks
@@ -39,16 +43,37 @@ GeForce cards (risk 5 below).
 
 ```
 convert/        Python. Published GPT-2 weights -> integer weights file + commitment + fidelity report.
-crates/model/   Rust, no_std. The integer forward pass and the tables. Shared by host and guest.
+crates/model/   Rust, no_std. The integer forward pass. Shared by host and guest.
+crates/claim/   Rust, no_std. What a run is about, as bytes: mode, commitment, semantics id, prompt, reply.
 crates/check/   Rust, no_std. Field arithmetic, challenge derivation, the matmul and attention checks.
 crates/guest/   The SP1 program. Two modes behind one flag: "plain" (design 1) and "checked" (design 2).
-crates/host/    CLI: witness (native run that produces the hints), execute (cycle counts), prove, verify.
+crates/host/    CLI without SP1: digests, greedy replies, request files, the native reference of a
+                request; later witness (the native run that produces the hints).
+crates/sp1/     CLI with SP1: execute (cycle counts); later prove and verify.
 crates/verifier/ Verifies a proof against public inputs only. No weights.
 tests/          Bit-exact tests (Python vs Rust vs guest), and the three tamper tests.
 ```
 
-`crates/model` is compiled twice: natively in the host to produce the hints, and for RISC-V in the guest.
-One source, so the two cannot drift.
+What exists after milestone M2: `convert/`; `crates/model`; `crates/claim`; of `crates/host` the commands
+that print digests of logits, greedy replies and the model commitment, make a request file and print the
+native reference for one; `crates/guest` in mode plain; of `crates/sp1` the command `execute`; of
+`tests/` the test vectors, the synthetic models, the comparison of Python with Rust and of the guest with
+native Rust, and one request for GPT-2. Not yet: `crates/check`, mode checked of the guest,
+`crates/verifier`, the commands witness, prove and verify, the tamper tests of M4 (the guest's tests
+already include a wrong reply token, another commitment and a changed weight byte on small models). The
+tables are data in the weights file, not code in `crates/model`.
+
+Two things differ from the list as first planned. The encoding of the public inputs got a crate of its
+own, `crates/claim`, because the guest, the host and later the verifier must agree on it. And the commands
+that need SP1 are in a crate of their own, `crates/sp1`, because the SP1 SDK is a large build that needs
+`protoc` and the Succinct toolchain, and the tests of everything else should not wait for it.
+
+`crates/model` is compiled twice: natively in the host, where it will produce the hints, and for RISC-V in
+the guest. One source, so the two cannot drift. Since M2 it runs in the guest: on a request of 16 + 16
+tokens the guest's logits have the SHA-256 of the native ones (measured, `research/runs/M2-exit-test.md`).
+Every matrix product in it goes through one interface (the trait `Products`), which is where the checked
+mode will take a hinted result and check it instead of computing it. The guest's mode chooses the
+implementation of that trait and nothing else.
 
 ## Data flow
 
@@ -73,22 +98,49 @@ proof  -->  verifier: checks the zkVM proof, the program identity and the public
 Step 3 before step 4 is necessary for the check to be sound: no challenge exists until every claim is
 fixed. It is not the whole argument, which is still a draft (`specs/SPEC-0002`).
 
+Built at milestone M2, in mode plain: steps 1, 2, 6 and 7, and step 5 with every product computed instead
+of checked. Steps 3 and 4 belong to mode checked. Two details of what was built:
+
+- The public values are the claim as the guest read it (mode, commitment, semantics identifier, prompt,
+  reply; `crates/claim/src/lib.rs` has the layout), followed by a SHA-256 of the logits the guest
+  computed. That digest is a test aid for comparing the guest with the native code bit for bit. It is not
+  part of the claim of `SPEC-0001`, and a prover would drop it.
+- The forward pass runs over all positions of the prompt and the reply; the output head is evaluated at
+  the positions that predict a reply token. The pass over the last reply token is not needed by the
+  statement of `SPEC-0001`; the guest makes it, so that a request has the positions the estimates count.
+
 The proof handed to the verifier is SP1's compressed proof, one constant-size proof for the whole run. The
 program identity it is checked against must be reproducible, so the guest build has to be pinned.
 
-## Minimal integer scheme (default if nothing published fits)
+## Integer scheme (built in milestone M1)
 
-This scheme is a sketch. It has not been run, and its fidelity is unknown until M1.
+Defined in `specs/SPEC-0003-integer-gpt2.md` (Draft), semantics identifier `intgpt2-v1`. No published
+scheme that was read could be taken whole (`DECISIONS.md`, D-008), so it follows the sketch this section
+held before M1, with three differences that the measurements asked for.
 
-- Weights: int8, one scale per output row. Activations entering a matmul: int8, one scale per token.
-- Accumulators: exact int32. Residual stream: int32 fixed point.
-- GELU and exp: lookup tables over a clamped integer input.
-- LayerNorm: integer mean and variance, integer inverse square root, fixed-point scale.
-- Softmax: exp table, integer sum, integer division.
-- Every operation is defined once in `specs/SPEC-0003-integer-gpt2.md` and implemented three times (NumPy,
-  native Rust, guest) with bit-exact tests between them.
+- Weights: int8, one scale per output row. The weights file also holds, as int32, a multiplier and a bias
+  per row, the LayerNorm parameters, the position table and the two tables.
+- Activations entering a matmul: one power-of-two scale per token, set at run time, as sketched; but up to
+  14 bits wide instead of 8 (12 bits where the product has 3,072 inputs), the widest for which every
+  product still fits int32 whatever the weights are. First difference.
+- Accumulators: exact int32. Residual stream: int32 fixed point, in units of 2^-10, clamped.
+- GELU and exp: lookup tables over a clamped integer input, stored in the weights file.
+- LayerNorm: integer mean and variance, integer square root, one reciprocal per token; no division per
+  entry.
+- Softmax: exp table, integer sum, one integer division per row of attention and head.
+- Queries, keys and values: fixed formats chosen by the converter on a short calibration text, not one
+  scale per token, because attention adds the values of different tokens. Second difference.
+- The embedding matrix, which is also the output head: stored with its mean row removed and its columns
+  equalised; the last LayerNorm and two small multiplier arrays undo that. Without this step the first
+  attempt of M1 fell below the stop rule's 80 %. Third difference.
+- Every operation is defined once in the specification. Two implementations exist, NumPy and native Rust,
+  and agree bit for bit on the 20 prompts and on a sequence of 1,024 tokens (measured at M1). The guest is
+  not a third implementation: it is the Rust one compiled for RISC-V, and M2 measured that it gives the
+  same integers there.
 
-Fidelity is reported, not gated: top-token agreement with the float model on a fixed prompt set.
+Fidelity is reported, not gated. Measured at M1: top-token agreement with the float model at 1,050 of
+1,070 positions of the 20 prompts, 98.13 % (counts measured, percentage derived;
+`research/runs/M1-exit-test.md`). What level is acceptable, and on which measure, is open (Q22).
 
 ## What the proof does and does not claim
 
@@ -103,6 +155,13 @@ The first release is a research prototype and says so.
 | Cycles, full request (512 + 512) | 5.7 x 10^11 | 1.3 x 10^10 to 2.6 x 10^10 |
 | GPU time on SP1's published rate | 20 hours | 27 to 55 minutes |
 | Rental cost per reply at $0.60 per RTX 5090-hour | $12 | $0.27 to $0.56 |
+| The same, projected from the run of milestone M2 | 8.60 x 10^11 cycles, 30.5 hours, $18.37 | not built |
+
+The estimate for design 1 takes the hand-unrolled int8 kernel of `docs/01-baseline.md`, 4.875 instructions
+per multiply-add. The guest of M2 runs the loop as the compiler left it, 7 instructions, on activations of
+up to 14 bits, and its run of 16 + 16 tokens projects to 1.52 times the estimate (projected,
+`model/m2_guest.py`). The last row measures another kernel on other operands, so the estimate stays
+beside it.
 
 The last two rows assume RTX 5090 cards, rented: the rate was reported on that card and the price is a
 rental index for it. Whether such a card may be used as rented is open, because NVIDIA's driver licence
@@ -113,15 +172,26 @@ are for the previous generation of SP1 (`docs/01-baseline.md`, section 3.4).
 Consequences for the build:
 
 - Cycle counts come from SP1's executor on a laptop and cost nothing. Design 1 is only ever run on a short
-  request (16 + 16 tokens) to measure the ratio.
+  request (16 + 16 tokens) to measure the ratio. That run was made at M2: 24,147,804,228 cycles and
+  23,056,097,599 PGU (measured), 97.26 % of the cycles inside the matrix products (derived), 7.021 cycles
+  per multiply-add there and 7.219 over the whole run (derived; `research/runs/M2-exit-test.md`).
 - The executor ran 6.1 x 10^7 to 1.0 x 10^8 cycles per second with gas estimation on, the mode that reports
   cycle counts (measured at M0 on an Apple M4 Pro). At the slowest of those rates the design 2 estimate for
   a full request is 3 to 7 minutes of executor time, and the design 1 estimate is 155 minutes, over the
-  two-hour limit of `BUILD-PLAN.md` (projected, `model/m0_sp1.py`).
-- Weights are 124 MB. Hashing them with SHA-256 in the guest projects to 4.2 x 10^8 cycles from the rate
-  derived from the M0 run (3.41 cycles per byte); the earlier guess was 10^9.
-- The hints for a full request are 1.96 x 10^8 values, 0.78 GB as 32-bit integers (derived). The estimates
-  above price reading and hashing them at 10^9 cycles. The rate derived from the M0 run projects to
+  two-hour limit of `BUILD-PLAN.md` (projected, `model/m0_sp1.py`). The run of M2 went at 9.85 x 10^7
+  cycles per second (derived from its measured cycles and wall time); at that rate the 8.60 x 10^11
+  cycles projected for design 1 on a full request are 2.4 hours (projected, `model/m2_guest.py`), so
+  that request was not run.
+- The weights file is 128,057,104 bytes (measured at M1), 3.0 % more than the 124.3 MB assumed before the
+  scheme existed. Hashing it with SHA-256 in the guest took 436,195,624 cycles at M2 (measured), the
+  4.36 x 10^8 that the rate derived from the M0 run projected (3.41 cycles per byte; projected,
+  `model/m1_products.py`). The guess before M0 was 10^9. Loading the file, which is checking its validity
+  rules and decoding its int32 arrays, took 16,346,456 cycles (measured).
+- The native forward pass is fast enough not to matter: the Rust command took 1.65 s for a sequence of
+  1,024 tokens with the output head at every position, on 14 threads (measured at M1, one run).
+- The hints for a full request are 1.96 x 10^8 values, 0.78 GB as 32-bit integers (derived). The list of
+  matrix products in SPEC-0003, section 7, gives the same count, 195,674,624 (derived,
+  `model/m1_products.py`). The estimates above price reading and hashing them at 10^9 cycles. The rate derived from the M0 run projects to
   2.7 x 10^9 cycles, which would add 6 to 13 % to the design 2 figures (projected, `model/m0_sp1.py`). M3
   measures it.
 - Cycles understate hashing. In SP1 one SHA-256 block is 218 cycles but 812 units of prover gas, so the
@@ -134,25 +204,39 @@ Consequences for the build:
 - With gas estimation on, the executor's peak memory footprint reached 9.24 GB in the recorded M0 runs,
   on a 24 GB machine (measured: one 100 MB hash-and-sum run inside the test suite, directly after a
   build; five repeats of that case on its own had 8.10 to 8.21 GB, and a sum over 400 MB had 8.45 GB).
-  It appears to level off on longer runs; that has not been measured.
+  The long run of M2, 24,147,804,228 cycles with the 128 MB weights file as input, peaked at 5.30 GB,
+  and runs of 1,928,693,396 and 6,358,752,199 cycles at 4.85 and 4.86 GB (measured, one run each): the
+  footprint does not grow with the length of a run. The M0 case itself reached 9,854,525,072 bytes when it ran
+  inside the test suite at M2 (measured, `research/runs/M2-exit-test.md`, section 5), the largest so
+  far. What a run with 0.78 GB of hints takes is for M3.
 - Proving needs an NVIDIA GPU with at least 24 GB on x86-64 Linux with the CUDA 12 runtime (SP1's
   documentation). The whole build is planned inside a rental budget of US$30 (`BUILD-PLAN.md`), which
   assumes rented RTX 5090 cards; which card may be rented is open (risk 5).
 
 ## Risks, in order
 
-1. **The integer model.** It is the largest piece of work and decides fidelity. Mitigation: milestone M1
-   ends with a go or no-go on fidelity before any zkVM work.
+1. **The integer model.** It is the largest piece of work and decides fidelity. Milestone M1 built it and
+   measured 98.13 % top-token agreement on 20 short prompts (derived from measured counts), after a first
+   attempt at 79.91 %. What remains of this risk: the figure is from 1,070 positions of text written for
+   this repository, the acceptable level is not decided (Q22), and the formats of queries, keys and values
+   rest on 761 tokens of calibration text. The cost of the scheme in guest cycles was measured at M2 for
+   the plain guest: everything outside the matrix products, the hashing and the loading is 19.77 cycles
+   per nonlinear value on a request of 16 + 16 tokens (derived), inside the 5 to 40 that the estimates
+   assume.
 2. **Cycles above the estimate.** The 15 instructions per field multiply and 5 to 40 per other value are
    guesses. A first spike at M0 measured 11 cycles for one int8 x field product and 19 for the two products
-   that a two-challenge check needs (`docs/05-open-questions.md`, Q2). Mitigation: M2 and M3 measure the
-   real loops before any GPU is rented.
+   that a two-challenge check needs (`docs/05-open-questions.md`, Q2). M2 gave a first figure for the
+   other values, 19.77 cycles each in the plain guest (derived; same document, Q1), and found design 1
+   itself 1.52 times above its estimate, because the estimate assumed a hand-unrolled loop (projected).
+   Mitigation: M3 measures the real loops of the check before any GPU is rented.
 3. **Soundness of the check.** Mitigation: `SPEC-0002` is completed and read by a second person before any
    public claim; until then the word "sound" is not used.
 4. **Toolchain friction** (memory limits, hint size, proving memory). M0 executed a trivial guest and the
    spike guests but proved nothing, so proving memory is still unknown. What M0 found: the build needs
    `protoc`; on an arm64 Mac SP1 uses its portable executor; an 800 MB input buffer is read without
-   trouble; the executor's memory with gas estimation on is the figure to watch.
+   trouble; the executor's memory with gas estimation on is the figure to watch. What M2 added: SP1's
+   cycle tracker needs the feature `profiling` of `sp1-sdk`; the guest is built with the versions of its
+   own lockfile, but its build is not yet pinned to the point of a reproducible program identity.
 5. **Licences around the GPU prover.** SP1's own licence is settled at M0 (`DECISIONS.md`, D-007). Two
    things are not. First, NVIDIA's driver licence, which the proving host needs, says in its section 2.8:
    "You agree that GeForce or Titan SOFTWARE: (i) is licensed for use only on GeForce or Titan hardware

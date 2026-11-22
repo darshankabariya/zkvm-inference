@@ -35,7 +35,9 @@ inference-proofs request).
 ## 4. What is not stated
 
 - **Closeness to the original model.** The statement is about the integer model. How close its replies stay
-  to the publisher's floating-point release is measured separately and reported as a fidelity figure.
+  to the publisher's floating-point release is measured separately and reported as a fidelity figure. For
+  the first integer model the measure is defined in `SPEC-0003`, section 10 (top-token agreement on a
+  fixed prompt set), and what was measured is in `research/runs/M1-exit-test.md`.
 - **Privacy.** zkVM proofs are generally not zero-knowledge (SP1's documentation says so of its own core
   proofs). In the first version the prompt and reply are public and nothing is promised about hiding the
   weights. Whether privacy enters the scope later is open (`docs/05-open-questions.md`, Q11).
@@ -71,8 +73,16 @@ proofs are joined into one statement is open (Q12).
 
 ## 8. Open points
 
-- The exact encoding of every public input.
+- The exact encoding of every public input. The first guest, built at milestone M2 in its plain mode,
+  commits one encoding, written out in `crates/claim/src/lib.rs`: a mode field, the model commitment, the
+  semantics identifier, the prompt and the reply as token ids. It is the encoding of that build, not a
+  decision. That guest also commits a SHA-256 of the logits it computed, as an aid for testing it
+  against the native forward pass; the digest is not one of the public inputs of section 2 and not part
+  of the statement of section 3.
 - Whether the model commitment is part of the program identity (weights compiled into the guest image) or a
-  separate input that the guest hashes.
+  separate input that the guest hashes. The first guest takes the weights file as an input and hashes
+  it; that is what was built, not a decision either.
 - The join of several proofs (section 7).
-- The fidelity measure and its acceptance level.
+- The acceptance level of fidelity, and whether the measure of `SPEC-0003`, section 10, is the one to
+  hold a model to (`docs/05-open-questions.md`, Q22). The measure itself is defined there since
+  22 Nov 2026.

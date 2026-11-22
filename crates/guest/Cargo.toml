@@ -1,0 +1,36 @@
+# The SP1 guest program of the first prover (milestone M2: mode plain, design 1).
+#
+# Compiled for riscv64im-succinct-zkvm-elf by the Succinct toolchain, through the build script of
+# ../sp1 (sp1-build). A Cargo workspace of its own, with its own lockfile, as in SP1's project
+# template: it patches `sha2` to reach SP1's SHA-256 precompiles, and that patch must not reach
+# the host, whose unpatched `sha2` computes the native reference.
+#
+# The model code is ../model and nothing else; ../claim is the encoding of the public inputs.
+[workspace]
+
+[package]
+name = "intgpt2-guest"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "intgpt2-guest"
+path = "src/main.rs"
+
+[dependencies]
+sp1-zkvm = "=6.10.0"
+sha2 = "=0.10.9"
+intgpt2-model = { path = "../model" }
+intgpt2-claim = { path = "../claim" }
+
+# SHA-256 through SP1's precompiles, as SP1's documentation describes for version 6.10.0
+# (https://docs.succinct.xyz/docs/sp1/optimizing-programs/precompiles, read 21 Nov 2026):
+# the patched crate issues SHA_EXTEND and SHA_COMPRESS syscalls instead of hashing in software.
+[patch.crates-io]
+sha2 = { git = "https://github.com/sp1-patches/RustCrypto-hashes", package = "sha2", tag = "patch-sha2-0.10.9-sp1-6.10.0" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1

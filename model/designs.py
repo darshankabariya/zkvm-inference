@@ -43,25 +43,46 @@ def llama():
     weight_pass = (layers * w_layer + vocab * d) * c
     per_token = (layers * t * ((6 * d + f) + (2 * d + 2 * hkv * dh + 2 * f + d)) + 512 * (d + vocab)) * c
     attention = 2 * layers * h * (2 * t * dh + pairs) * c
+    hinted = 32 * 1024 * 43008 + 512 * 128256 + 32 * 32 * (1024 * 1025 // 2) + 32 * 1024 * 32 * 128
     return {"macs": macs, "values": values, "weight_pass": weight_pass, "per_token": per_token,
-            "attention": attention, "hints": HINT_CYCLES_LLAMA}
+            "attention": attention, "hints": HINT_CYCLES_LLAMA, "hinted": hinted}
 
 
-def gpt2():
-    d, f, layers, vocab, h, dh, t = 768, 3072, 12, 50257, 12, 64, 1024
+def gpt2(prompt=512, reply=512):
+    """GPT-2 124M for a request of `prompt` + `reply` tokens: every position goes through the twelve
+    blocks, and the output head is evaluated at the `reply` positions that predict a reply token.
+    The defaults are the request of the yardstick. Other scripts under model/ import this function,
+    so that each count is written down once."""
+    d, f, layers, vocab, h, dh = 768, 3072, 12, 50257, 12, 64
+    t = prompt + reply
     w_layer = d * 3 * d + d * d + d * f + f * d
     pairs = t * (t + 1) // 2
-    macs = t * layers * w_layer + 2 * layers * h * dh * pairs + 512 * d * vocab
+    macs = t * layers * w_layer + 2 * layers * h * dh * pairs + reply * d * vocab
+    # Multiply-accumulates of each of the seven kinds of matrix product (SPEC-0003, section 7).
+    macs_by_product = {
+        1: layers * t * d * 3 * d, 2: layers * h * dh * pairs, 3: layers * h * dh * pairs,
+        4: layers * t * d * d, 5: layers * t * d * f, 6: layers * t * f * d, 7: reply * d * vocab,
+    }
+    assert sum(macs_by_product.values()) == macs
+    # Values that are not a matmul inner loop, per token and block: two LayerNorms at three values
+    # an entry, the outputs of the four matrix products requantised, GELU, two residual additions,
+    # and the four inputs of matrix products quantised. Then two values per attention score (the
+    # exponential and the normalisation) and one per logit.
     per_tok = 2 * d * 3 + 3 * d + d + f + f + d + 2 * d + (d + d + d + f)
-    values = layers * (per_tok * t + 2 * h * pairs) + 512 * vocab
+    values = layers * (per_tok * t + 2 * h * pairs) + reply * vocab
     c = INSTR_PER_FIELD_MAC
     sum_io = (d + 3 * d) + (d + d) + (d + f) + (f + d)
     weight_pass = (layers * w_layer + vocab * d) * c
-    per_token = (layers * t * sum_io + 512 * (d + vocab)) * c
+    per_token = (layers * t * sum_io + reply * (d + vocab)) * c
     attention = 2 * layers * h * (2 * t * dh + pairs) * c
     params = layers * w_layer + vocab * d + 1024 * d
+    # Results of the matrix products: what the host hands to the guest in design 2.
+    hinted = layers * t * (3 * d + d + f + d) + reply * vocab + layers * h * pairs + layers * t * h * dh
     return {"macs": macs, "values": values, "weight_pass": weight_pass, "per_token": per_token,
-            "attention": attention, "hints": HINT_CYCLES_GPT2, "params": params}
+            "attention": attention, "hints": HINT_CYCLES_GPT2, "params": params, "hinted": hinted,
+            "macs_by_product": macs_by_product, "positions": t, "pairs": pairs,
+            "values_per_position": layers * per_tok, "values_per_pair": layers * 2 * h,
+            "values_per_logit": 1}
 
 
 def main():
@@ -112,10 +133,8 @@ def main():
             c = g["weight_pass"] + g["per_token"] + g["attention"] + g["hints"] + ipv * g["values"]
             print(f"      design 2, {ipv} instr/value: {c:.2e} cycles = {c / rate / 60:.0f} GPU-min (${c / rate * usd:.2f})")
     print("== hints: how many values the host hands to the guest (derived), and a second cost guess")
-    for name, n, assumed in (("GPT-2 124M", 12 * 1024 * (2304 + 768 + 3072 + 768) + 512 * 50257
-                      + 12 * 12 * (1024 * 1025 // 2) + 12 * 1024 * 12 * 64, HINT_CYCLES_GPT2),
-                     ("Llama 3.1 8B", 32 * 1024 * 43008 + 512 * 128256
-                      + 32 * 32 * (1024 * 1025 // 2) + 32 * 1024 * 32 * 128, HINT_CYCLES_LLAMA)):
+    for name, n, assumed in (("GPT-2 124M", g["hinted"], HINT_CYCLES_GPT2),
+                     ("Llama 3.1 8B", m["hinted"], HINT_CYCLES_LLAMA)):
         print(f"  {name}: {n:.2e} hinted values = {n * 4 / 1e9:.2f} GB as int32; the totals above assume "
               f"{assumed:.1e} cycles for them; at 15 cycle-equivalents per value it would be {n * 15:.1e}")
     t = 1.6e5 * B

@@ -66,6 +66,18 @@ These aim at "any model built from supported operations" without a VM: EZKL, Dee
 JSTprove, LuminAIR, Remainder. They are the established route to generality. An unsupported operation needs
 new prover code.
 
+## Integer-only inference
+
+Every proof of inference runs an integer or quantised version of the model, so this project needs one too.
+Integer-only inference is an established field with its own literature: for transformers, I-BERT
+(arXiv 2101.01321) for encoders, FQ-ViT (arXiv 2111.13824) for vision models, and I-LLM (arXiv 2405.17849)
+for large language models, on top of the integer-arithmetic-only scheme of Jacob et al. (arXiv 1712.05877).
+A short look on 21 Nov 2026 found none of them usable as it stands for the first build: each needs
+training or fine-tuning, or targets another kind of model, or is not defined exactly enough to be
+implemented twice with the same integers. The integer GPT-2 of `../specs/SPEC-0003-integer-gpt2.md` was
+therefore defined here from the same known parts; nothing in it is new. What was read of each paper, and
+what was not: `../research/evidence/integer-schemes.md`.
+
 ## Related, different setting
 
 - Maverick, arXiv 2609.10264 (9 Sep 2026): delegation of matrix-vector products for private inference, with

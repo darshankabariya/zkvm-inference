@@ -1,0 +1,5 @@
+# Token sequences for the synthetic model synth-c. Made by convert/intgpt2/synth.py.
+s0 13 35 13 13 29 28 38 17 36 21 29 13 25 9 12 26
+s1 3
+s2 18 16 22 20 18 36 10 6 16
+s3 37 36 3 2 11 12 20 37 35 31 27 12 33 38

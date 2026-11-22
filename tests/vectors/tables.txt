@@ -1,0 +1,31 @@
+# Test vectors for SPEC-0003. Made by convert/intgpt2/vectors.py with plain Python integers.
+# The two tables of the weights file (SPEC-0003, section 5.2): entries at chosen indices, and
+# the SHA-256 of each table as little-endian int32. 'exp u value', 'gelu i value'.
+exp_entries 22528
+gelu_entries 16384
+exp_sha256 c753acc01096068c513d59575d37dd8e952fbc89aa16123a62c669718d5f34ea
+gelu_sha256 fc2a17c0d6d3f869a39d6e6ad84233a0210b6073c619c8c8051cd085d9992d13
+exp 0 1073741824
+exp 1 1072693760
+exp 2 1071646719
+exp 512 651257337
+exp 1023 395393480
+exp 1024 395007542
+exp 1025 394621981
+exp 2048 145315154
+exp 10240 48748
+exp 20480 2
+exp 21000 1
+exp 22527 0
+gelu 0 0
+gelu 1 0
+gelu 5120 -238
+gelu 7168 -10408
+gelu 7422 -11144
+gelu 8191 -32
+gelu 8192 0
+gelu 8193 32
+gelu 8704 22657
+gelu 9216 55128
+gelu 12288 262139
+gelu 16383 524224

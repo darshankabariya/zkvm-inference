@@ -1,0 +1,20 @@
+# Native command for the integer GPT-2 of SPEC-0003: digests of logits, greedy replies, the model
+# commitment, and the native reference for one claim (a prompt and a reply). Nothing here needs
+# SP1: the commands that run the guest are in crates/sp1.
+[package]
+name = "intgpt2-host"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+name = "intgpt2_host"
+
+[[bin]]
+name = "intgpt2"
+path = "src/main.rs"
+
+[dependencies]
+intgpt2-model = { path = "../model" }
+intgpt2-claim = { path = "../claim" }
+sha2 = "=0.10.9"

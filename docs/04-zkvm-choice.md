@@ -1,8 +1,9 @@
 # 04. Which zkVM first, and why SP1
 
-Written 21 Nov 2026, updated the same day after milestone M0. The comparison is a reasoned choice, not a
-measurement: every fact in the table is taken from `01-baseline.md` section 3 and the evidence files, and the
-judgement is ours. What M0 then checked on SP1 itself is in "Confirmed at milestone M0" below.
+Written 21 Nov 2026, updated the same day after milestone M0 and on 22 Nov 2026 after milestone M2. The
+comparison is a reasoned choice, not a measurement: every fact in the table is taken from `01-baseline.md`
+section 3 and the evidence files, and the judgement is ours. What M0 then checked on SP1 itself is in
+"Confirmed at milestone M0" below, and what the first long run showed in "Seen at milestone M2".
 
 ## Short answer
 
@@ -10,14 +11,15 @@ SP1 is the first zkVM (`plan/DECISIONS.md`, D-007). It was chosen because it has
 design 2, not because it is the fastest. It is the only one of the six that is 64-bit, can address a whole
 model, has no stated limit on the length of one execution, publishes its own cost model, and has a CUDA
 prover. Milestone M0 read the licence of its GPU prover and ran its executor on the development machine;
-neither turned up a reason to switch. No proof has been generated yet.
+neither turned up a reason to switch. Milestone M2 ran the whole integer GPT-2 as ordinary code in that
+executor, 2.4 x 10^10 cycles in one execution, and did not either. No proof has been generated yet.
 
 ## What design 2 needs from a zkVM
 
 | Need | Why it matters for design 2 |
 |---|---|
 | 64-bit registers | The check multiplies by random numbers in a 61-bit field. On a 64-bit machine that is a few instructions per product; on a 32-bit machine several times more. |
-| Enough guest memory | GPT-2's weights are 124 MB, and every matmul result arrives as a hint. Larger models need far more. |
+| Enough guest memory | GPT-2's integer weights file is 128.1 MB (128,057,104 bytes, measured at milestone M1), and every matmul result arrives as a hint. Larger models need far more. |
 | A long single execution | Design 2 on GPT-2 is estimated at 1.3 x 10^10 to 2.6 x 10^10 cycles for one reply. |
 | Cost visible without a GPU | The first five milestones measure cycles on a laptop. A published cost model turns cycles into expected proving cost. |
 | A GPU prover | The yardstick is GPU time. |
@@ -76,6 +78,31 @@ Two things M0 found that the estimates did not have:
   (derived from the measured runs). Cycle counts alone understate the cost of hashing weights and hints:
   the hash run costs 3.72 PGU per cycle, the sum loop 1.07 (derived; `05-open-questions.md`, Q3).
 
+## Seen at milestone M2
+
+Done on 22 Nov 2026 with the same SP1 release on the same laptop, in the local executor; nothing was
+proved. The guest computes the whole forward pass of the integer GPT-2 124M itself (design 1). Commands
+and output: `../research/runs/M2-exit-test.md`; derived figures: `python3 -I model/m2_guest.py`; source
+references: `../research/evidence/sp1-findings.md`, section H8. These are measurements of this project's
+guest program, not a benchmark of SP1.
+
+| Question | Answer | Grade |
+|---|---|---|
+| Does a long single execution work? | Yes: 24,147,804,228 cycles in one execution, with a weights file of 128,057,104 bytes as input | measured |
+| How fast is the executor on this workload? | 9.85 x 10^7 cycles per second with gas estimation, inside the 6.1 x 10^7 to 1.0 x 10^8 of the M0 runs; the run took 245.1 s. With gas estimation off the same request took 235.1 s | the times measured, one run each; the rate derived |
+| Does the executor's memory grow with the length of a run? | Not over this range: the peak memory footprint was 4.85, 4.86 and 5.30 GB for runs of 1,928,693,396, 6,358,752,199 and 24,147,804,228 cycles with gas estimation on, and 0.69 GB with it off | measured, one run each; the GB derived |
+| Can the cycles of one part of a guest be counted? | Yes, with SP1's cycle tracker: the guest writes two marker lines around a region and the executor reports the cycles between them. It needs the feature `profiling` of `sp1-sdk`. A pair of markers costs 6 cycles when written as two plain `write` calls | measured; the mechanism read in the source at `d83ed91` |
+| Does SHA-256 cost in the real guest what the spike said? | In cycles, yes: 3.406 per byte for the weights file, the rate of the M0 run | derived from measured cycles |
+
+Two things to keep in mind when reading SP1's figures for this guest:
+
+- **The cycle tracker counts cycles, not gas.** The prover gas of the run is known only as a whole:
+  23,056,097,599 PGU, 0.955 per cycle (derived). SP1's cost table prices the guest's inner loop at 0.863
+  PGU per instruction (derived from the table at `d83ed91`).
+- **The guest's binary depends on where it was built.** It holds the paths of the checkout, so two
+  checkouts give different files. The cycle counts were the same in every recorded run. A build pinned
+  for a reproducible program identity, which a verifier needs, was not attempted.
+
 ## What would change the choice
 
 1. Proving at milestone M5 shows that SP1's GPU prover cannot handle this workload in the memory of a rented
@@ -93,13 +120,15 @@ whether the GPU provers of the other five can run without that driver was not ch
 - Whether the published speeds carry over to this workload on any of the six (Q4).
 - Host memory and GPU memory needed to prove shards of this size on SP1. SP1's documentation asks for
   x86-64 Linux, the CUDA 12 runtime and at least 24 GB of GPU memory; none of it was run.
-- How the executor's memory use behaves on long runs. With gas estimation on, the peak memory footprint was
-  8.10 to 9.24 GB over nine runs of the 100 MB hash-and-sum case and 8.45 GB for a 400 MB sum, on a 24 GB
-  machine (measured; `../research/runs/M0-exit-test.md`, sections 6 to 8). Inside the test suite that case
-  peaked at 8.27 to 9.24 GB over three runs, the 9.24 GB directly after a build; in five repeats on its
-  own it peaked at 8.10 to 8.21 GB. Runs with one gas worker suggest the footprint levels off, but no
-  long run was made. A buffer of 800 MB, a little more than the 0.78 GB of
-  hints of a full GPT-2 request, was read with gas estimation on but not summed or hashed.
+- How the executor's memory use behaves on runs with large inputs that are all read. With gas estimation
+  on, the peak memory footprint was 8.10 to 9.24 GB over nine runs of the 100 MB hash-and-sum case and
+  8.45 GB for a 400 MB sum, on a 24 GB machine (measured; `../research/runs/M0-exit-test.md`, sections 6
+  to 8). Inside the test suite that case peaked at 8.27 to 9.24 GB over three runs, the 9.24 GB directly
+  after a build; in five repeats on its own it peaked at 8.10 to 8.21 GB. The long run of milestone M2,
+  2.4 x 10^10 cycles with 128 MB of input, stayed at 5.30 GB (measured), so the length of a run alone
+  does not raise it. A buffer of 800 MB, a little more than the 0.78 GB of hints of a full GPT-2
+  request, was read with gas estimation on but not summed or hashed; a run that reads that much and
+  hashes it is for milestone M3.
 - How much the 32-bit penalty for the check really is. It was reasoned, not measured. M0 measured the
   64-bit side only (Q2).
 - The licences of the other five GPU provers (Q18). Only SP1's was read.

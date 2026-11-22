@@ -1,0 +1,7 @@
+commitment d1746cf45f7bc55e4facb84f45323ebcf0dfe666a4449f7faff7a51b2661e1d4
+semantics intgpt2-v1
+config n_layer=2 n_head=2 n_embd=12 n_ctx=16 vocab=40 d_mlp=20
+greedy s0 29 29 29 29 29
+greedy s1 29 29 29 29 29
+greedy s2 29 29 29 29 29
+greedy s3 29 29 29 29 29

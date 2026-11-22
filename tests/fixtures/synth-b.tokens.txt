@@ -1,0 +1,5 @@
+# Token sequences for the synthetic model synth-b. Made by convert/intgpt2/synth.py.
+s0 22 3 35 25 43 45 21 41 1 30 37 12 33 20 41 22 44 26 33 20
+s1 36
+s2 31 31 2 21 40 31 26 17 31 31 35 16 32 28 0 45 24 15 0
+s3 2 2
