@@ -100,6 +100,9 @@ pub struct Proved {
     pub verdict: Result<(), String>,
     /// How long that took.
     pub check: Duration,
+    /// The processes this one had started and that were still running when the proof was made:
+    /// with the CUDA prover, SP1's GPU server, which ends when the client is dropped. Linux only.
+    pub children: Vec<ProcessStatus>,
 }
 
 /// The guest's input stream in mode checked: the claim, the weights file, the hints.
@@ -133,6 +136,7 @@ pub async fn prove_with<P: Prover>(
     };
     let proof = request.await.map_err(|e| format!("proving: {e}"))?;
     let prove = start.elapsed();
+    let children = children();
     let start = Instant::now();
     let verdict = client
         .verify(&proof, pk.verifying_key(), None)
@@ -145,6 +149,7 @@ pub async fn prove_with<P: Prover>(
         prove,
         verdict,
         check: start.elapsed(),
+        children,
     })
 }
 

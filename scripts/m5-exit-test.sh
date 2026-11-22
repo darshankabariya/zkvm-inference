@@ -58,8 +58,11 @@ OTHER=spike/m0/guest/target/elf-compilation/riscv64im-succinct-zkvm-elf/release/
 # everything else on a laptop (crates/prover/src/worker/config.rs at SP1 6.10.0).
 ONE="env SP1_WORKER_NUM_CORE_WORKERS=1 SP1_WORKER_NUM_RECURSION_PROVER_WORKERS=1 SP1_WORKER_NUM_RECURSION_EXECUTOR_WORKERS=1 SP1_WORKER_NUM_PREPARE_REDUCE_WORKERS=1 SP1_WORKER_NUM_SPLICING_WORKERS=1 SP1_WORKER_NUM_SETUP_WORKERS=1"
 GUARD="scripts/m5-guard.sh 1200 17"
-rm -rf "$OUT"
 mkdir -p "$OUT"
+# What this script made before. Anything else in out/m5, such as a proof copied back from the GPU
+# machine (gpu-*), is left alone: this script writes no file of such a name there.
+rm -rf "$OUT/changed" "$OUT/unpacked" "$OUT/stand-in" "$OUT/cpu-run"
+rm -f "$OUT/synth-c.proof" "$OUT/synth-c-core.proof" "$OUT/stopped.proof" "$OUT/other-program.proof" "$OUT/mock.proof"
 
 # On macOS, /usr/bin/time -l also prints the peak memory footprint, which counts compressed pages.
 if [ "$(uname -s)" = "Darwin" ]; then TIME="/usr/bin/time -l "; else TIME=""; fi
@@ -211,10 +214,11 @@ done
 run "scripts/m5-gpu-setup.sh --decide-shm 65536 || true"
 run "scripts/m5-gpu-setup.sh $OUT/m5-bundle || true"
 say "A whole run of scripts/m5-gpu-run.sh on this machine: the smallest proof only, with the CPU prover and a stand-in for nvidia-smi (its figures of a GPU are made up: 1234 MiB, 56 %)"
-cp -r "$OUT/m5-bundle/requests" "$OUT/requests"
+mkdir -p "$OUT/cpu-run"
+cp -r "$OUT/m5-bundle/requests" "$OUT/cpu-run/requests"
 printf '#!/bin/sh\n# A stand-in for a test: no card.\ncase "$*" in *memory.used*) echo "1234, 56" ;; *) echo "Stand-in, 24576 MiB, 0.0" ;; esac\n' > "$OUT/stand-in/nvidia-smi"
 chmod +x "$OUT/stand-in/nvidia-smi"
-run "$ONE M5_PROVER=cpu PATH=$OUT/stand-in:\$PATH scripts/m5-gpu-run.sh smallest --foreground 2>&1 | grep -vE '^(public values|hints values|seed|checked|CHECKED|native check)'"
+run "$ONE M5_PROVER=cpu M5_OUT=$OUT/cpu-run PATH=$OUT/stand-in:\$PATH scripts/m5-gpu-run.sh smallest --foreground 2>&1 | grep -vE '^(public values|hints values|seed|checked|CHECKED|native check)'"
 
 say "Figures derived from the lines above"
 run "python3 -I model/m5_proof.py $LOG"

@@ -13,7 +13,7 @@
 #   1. prints nvidia-smi, uname and lscpu;
 #   2. decides whether this card may be used: refuses a card whose name contains GeForce or Titan
 #      (section 2.8 of NVIDIA's driver licence; research/evidence/sp1-findings.md, sections H1 and
-#      H12), a card with less than 24,000 MiB, and a driver whose CUDA version is below 12.8, the
+#      H13), a card with less than 24,000 MiB, and a driver whose CUDA version is below 12.8, the
 #      version SP1's server was built with; and refuses a machine with less than 4 GiB of
 #      /dev/shm, where SP1's executor on x86-64 Linux keeps the memory of the guest and its ring of
 #      trace chunks (section H12). A container often has 64 MB there unless it was started with

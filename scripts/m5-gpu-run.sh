@@ -21,7 +21,9 @@
 # GPU server and of the proving command as ps gives them. At the end it prints the RESULT line of
 # every proof again, and one SAMPLES line each with the largest of these.
 #
-# The proof and the log stay in out/m5. Copy them off the machine before it is destroyed.
+# The proofs, the output of each proof and the samples stay in out/m5 as gpu-REQUEST-TIME.*, with the
+# UTC time of the start, so that a later run overwrites nothing; so does the log. Copy them off the
+# machine before it is destroyed.
 #
 # NOT RUN ON A GPU YET. For trying the script on another machine: M5_PROVER=cpu makes the same run
 # with SP1's CPU prover (with any nvidia-smi on PATH, or none; scripts/m5-exit-test.sh does it with a
@@ -50,6 +52,7 @@ while [ "$#" -gt 0 ]; do
 done
 case "$CAP_HOURS" in ''|*[!0-9]*|0) echo "--cap-hours: not a whole number of hours" >&2; exit 2 ;; esac
 
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 SP1="${M5_SP1:-crates/sp1/target/release/intgpt2-sp1}"
 VERIFY="${M5_VERIFY:-crates/verifier/target/release/intgpt2-verify}"
 OUT="${M5_OUT:-out/m5}"
@@ -68,7 +71,7 @@ fi
 export LD_LIBRARY_PATH="$ROOT/.tools/cuda-runtime-12.8.90${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 if [ "$FOREGROUND" = 0 ]; then
-  LOG="$OUT/gpu-run-$REQUEST-$(date -u +%Y%m%dT%H%M%SZ).log"
+  LOG="$OUT/gpu-run-$REQUEST-$STAMP.log"
   nohup "$ROOT/scripts/m5-gpu-run.sh" "$REQUEST" --cap-hours "$CAP_HOURS" --foreground ${MORE[@]+"${MORE[@]}"} > "$LOG" 2>&1 < /dev/null &
   echo "started in the background, process $!; log: $LOG"
   echo "follow it with: tail -f $LOG"
@@ -102,11 +105,11 @@ sample() {  # seconds since the start of the proof
 # Makes one proof. Returns the exit code of the proving command, or 124 when the time cap is reached.
 prove() {  # name, weights, request, hints
   local name="$1" started code=0
-  local log="$OUT/gpu-$name.prove.txt" samples="$OUT/gpu-$name.samples.csv"
+  local log="$OUT/gpu-$name-$STAMP.prove.txt" samples="$OUT/gpu-$name-$STAMP.samples.csv"
   echo "start $(now): proof $name, prover $PROVER, compressed"
   echo "seconds,gpu_mem_mib,gpu_util_percent,gpu_server_rss_kib,prove_rss_kib" > "$samples"
   started=$SECONDS
-  "$SP1" prove --weights "$2" --request "$3" --hints "$4" --proof "$OUT/gpu-$name.proof" \
+  "$SP1" prove --weights "$2" --request "$3" --hints "$4" --proof "$OUT/gpu-$name-$STAMP.proof" \
     --prover "$PROVER" --kind compressed ${MORE[@]+"${MORE[@]}"} > "$log" 2>&1 &
   CHILD=$!
   while kill -0 "$CHILD" 2>/dev/null; do
@@ -131,8 +134,9 @@ verify() {  # name, request
   local name="$1" commitment
   commitment="$(sed -n 's/^commitment //p' "$2")"
   echo "verifying the proof $name"
-  "$VERIFY" --proof "$OUT/gpu-$name.proof" --request "$2" --commitment "$commitment" | tee "$OUT/gpu-$name.verify.txt"
-  [ "$(tail -1 "$OUT/gpu-$name.verify.txt")" = VERIFIED ]
+  "$VERIFY" --proof "$OUT/gpu-$name-$STAMP.proof" --request "$2" --commitment "$commitment" |
+    tee "$OUT/gpu-$name-$STAMP.verify.txt"
+  [ "$(tail -1 "$OUT/gpu-$name-$STAMP.verify.txt")" = VERIFIED ]
 }
 
 # The largest value of each column of a file of samples.
@@ -140,7 +144,7 @@ samples_line() {  # name
   awk -F, -v name="$1" -v prover="$PROVER" '
     NR > 1 { for (i = 2; i <= 5; i++) if ($i + 0 > max[i]) max[i] = $i + 0; n++ }
     END { printf "SAMPLES proof=%s prover=%s samples=%d gpu_mem_mib=%d gpu_util_percent=%d gpu_server_rss_kib=%d prove_rss_kib=%d\n",
-          name, prover, n, max[2], max[3], max[4], max[5] }' "$OUT/gpu-$1.samples.csv"
+          name, prover, n, max[2], max[3], max[4], max[5] }' "$OUT/gpu-$1-$STAMP.samples.csv"
 }
 
 echo "request $REQUEST, prover $PROVER, time cap $CAP_HOURS hours, a sample every $EVERY s"
@@ -176,6 +180,6 @@ fi
 printf '\n'
 for name in "${DONE[@]}"; do
   samples_line "$name"
-  grep '^RESULT prove ' "$OUT/gpu-$name.prove.txt"
+  grep '^RESULT prove ' "$OUT/gpu-$name-$STAMP.prove.txt"
 done
 printf 'GPU RUN DONE: %d proof(s) made and verified, %d s\n' "${#DONE[@]}" "$SECONDS"

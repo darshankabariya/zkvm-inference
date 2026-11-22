@@ -226,6 +226,14 @@ class GpuRun(unittest.TestCase):
         self.assertEqual(len([x for x in out.stdout.splitlines() if x.startswith("start 20")]), 2)
         self.assertEqual(len([x for x in out.stdout.splitlines() if x.startswith("end   20")]), 2)
 
+    def test_a_second_run_overwrites_nothing(self):
+        for n in [1, 2]:
+            out = self.start("smallest", "--foreground")
+            self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+            self.assertEqual(len(glob.glob(os.path.join(self.out, "gpu-smallest-*Z.proof"))), n)
+            self.assertEqual(len(glob.glob(os.path.join(self.out, "gpu-smallest-*Z.samples.csv"))), n)
+            time.sleep(1.1)
+
     def test_a_smallest_proof_that_fails_twice_is_tried_again(self):
         out = self.start("smallest", "--foreground", FAIL_FIRST="2")
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)

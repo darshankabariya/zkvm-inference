@@ -44,7 +44,8 @@
 //! unless the guest it was built with is the recorded one (`crates/verifier/program.txt`), runs
 //! the check of the hints natively first, as `execute` does, sets up the key, proves, asks SP1's
 //! own client about the proof once, and writes the proof file, which `intgpt2-verify`
-//! (crates/verifier) verifies. `--count` also runs the guest in SP1's executor before proving, for
+//! (crates/verifier) verifies. The file is written before what SP1's client says is looked at, so
+//! that a proof that took hours is not lost; the command still fails if the client refuses it. `--count` also runs the guest in SP1's executor before proving, for
 //! the cycles and the prover gas in the line it prints: SP1's provers report neither. `--log`
 //! shows SP1's progress log (`RUST_LOG`, `info` if unset). Two options exist for the tests of the
 //! verifier, which must refuse what they make: `--any-program` proves a guest that is not the
@@ -68,8 +69,8 @@ use intgpt2_claim::{split_public_values, MODE_CHECKED, MODE_PLAIN};
 use intgpt2_host::tamper::Base;
 use intgpt2_host::{check_hints, checked_report, hex, hints_line, parse_request_file};
 use intgpt2_sp1::prove::{
-    check_program, checked_stdin, children, kind_of, peak_rss_bytes, program, proof_bytes, prove,
-    Backend, Kind, Proved,
+    check_program, checked_stdin, kind_of, peak_rss_bytes, program, proof_bytes, prove, Backend,
+    Kind, Proved,
 };
 use intgpt2_sp1::tamper::{case_line, run_case};
 use intgpt2_sp1::{
@@ -91,17 +92,9 @@ fn start_log() {
     sp1_sdk::setup_logger();
 }
 
-/// What `prove` and `prove-elf` do with a finished proof: say what SP1's client found, write the
-/// file, print the public values, and the memory. Returns the fields of the RESULT line that are
-/// the same for both.
-fn finish(proved: &Proved, backend: Backend, proof_path: &str) -> Result<String, String> {
-    match (&proved.verdict, backend) {
-        (_, Backend::Mock) => println!(
-            "SP1's mock client accepts it, which says nothing: it accepts every mock. A mock proof is no proof"
-        ),
-        (Ok(()), _) => println!("SP1's client: the proof verifies, with exit code 0"),
-        (Err(e), _) => println!("SP1's client: REFUSED: {e}"),
-    }
+/// Writes the proof file. The first thing that is done with a proof: making one can take hours, and
+/// a check that fails afterwards must not lose it. Returns the size of the file.
+fn write_proof(proved: &Proved, proof_path: &str) -> Result<usize, String> {
     let bytes = proof_bytes(&proved.proof)?;
     std::fs::write(proof_path, &bytes).map_err(|e| format!("{proof_path}: {e}"))?;
     println!(
@@ -111,6 +104,19 @@ fn finish(proved: &Proved, backend: Backend, proof_path: &str) -> Result<String,
         kind_of(&proved.proof.proof),
         proved.proof.sp1_version
     );
+    Ok(bytes.len())
+}
+
+/// What `prove` and `prove-elf` print about a finished proof: what SP1's client found, the public
+/// values and the memory. Returns the fields of the RESULT line that are the same for both.
+fn finish(proved: &Proved, backend: Backend, proof_len: usize) -> String {
+    match (&proved.verdict, backend) {
+        (_, Backend::Mock) => println!(
+            "SP1's mock client accepts it, which says nothing: it accepts every mock. A mock proof is no proof"
+        ),
+        (Ok(()), _) => println!("SP1's client: the proof verifies, with exit code 0"),
+        (Err(e), _) => println!("SP1's client: REFUSED: {e}"),
+    }
     let values = proved.proof.public_values.as_slice();
     println!("public values: {} bytes: {}", values.len(), hex(values));
     if let Ok((committed, digest)) = split_public_values(values) {
@@ -127,7 +133,7 @@ fn finish(proved: &Proved, backend: Backend, proof_path: &str) -> Result<String,
     let rss = peak_rss_bytes();
     println!("memory: peak resident memory of this process {rss} bytes; no other process is in this figure");
     let mut server = "none".to_string();
-    for child in children() {
+    for child in &proved.children {
         println!(
             "memory: child process {}: peak resident memory {} bytes, not included above",
             child.name, child.peak_rss_bytes
@@ -139,16 +145,16 @@ fn finish(proved: &Proved, backend: Backend, proof_path: &str) -> Result<String,
     if backend == Backend::Cuda && server == "none" {
         println!("memory: the GPU server is another process; its memory is not included and was not read");
     }
-    Ok(format!(
+    format!(
         "client_s={:.3} setup_s={:.3} prove_s={:.3} sp1_verify_s={:.3} peak_rss_bytes={rss} gpu_server_peak_rss_bytes={server} proof_bytes={} public_values_bytes={} vkey={}",
         proved.client.as_secs_f64(),
         proved.setup.as_secs_f64(),
         proved.prove.as_secs_f64(),
         proved.check.as_secs_f64(),
-        bytes.len(),
+        proof_len,
         values.len(),
         proved.vk.bytes32()
-    ))
+    )
 }
 
 /// `intgpt2-sp1 prove`: a proof of the guest in mode checked.
@@ -240,6 +246,7 @@ async fn prove_request(args: &[String]) -> Result<(), String> {
     );
     let stdin = checked_stdin(&claim.encode(), &data, hint_bytes);
     let proved = prove(backend, GUEST_ELF, stdin, kind).await?;
+    let proof_len = write_proof(&proved, &out)?;
     if !any_program && proved.vk.bytes32() != recorded.vkey_bytes32 {
         return Err(format!(
             "the verifying key of the recorded guest program is {}, recorded is {}",
@@ -263,7 +270,7 @@ async fn prove_request(args: &[String]) -> Result<(), String> {
         }
         println!("check: the public values are the claim and the digest of the native logits");
     }
-    let fields = finish(&proved, backend, &out)?;
+    let fields = finish(&proved, backend, proof_len);
     println!(
         "RESULT prove prover={} kind={} mode=checked prompt={p} reply={r} weights_bytes={} hints_bytes={hints_len} {counted} {fields}",
         backend.name(),
@@ -304,7 +311,8 @@ async fn prove_elf(args: &[String]) -> Result<(), String> {
         start_log();
     }
     let proved = prove(backend, Elf::from(bytes), stdin, kind).await?;
-    let fields = finish(&proved, backend, &out)?;
+    let proof_len = write_proof(&proved, &out)?;
+    let fields = finish(&proved, backend, proof_len);
     println!(
         "RESULT prove-elf prover={} kind={} {fields}",
         backend.name(),
