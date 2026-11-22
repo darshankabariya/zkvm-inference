@@ -1013,8 +1013,11 @@ the guest was not changed.
   `scripts/m5-gpu-setup.sh` fetches it first and checks the SHA-256 recorded in H1. On another
   architecture than x86-64 the launcher panics (`server.rs:225`; measured on the development machine). The
   client gives the new server ten tries of 100 ms to open its socket in `/tmp`
-  (`crates/cuda/src/client.rs:154-160,211`), so a server that starts slowly makes the first attempt fail;
-  `scripts/m5-gpu-run.sh` tries the smallest proof up to three times. A request to the server has a 32-bit
+  (`crates/cuda/src/client.rs:154-160,211`), so a server that starts slowly makes the attempt fail. The
+  server opens its socket only after it has set up the card (`sp1-gpu/crates/server/src/main.rs`, then
+  `Server::run` in `server.rs`). For that case `scripts/m5-gpu-run.sh` starts a server itself before a second
+  and third try: the client still starts one of its own, but connects at once to the socket that is there,
+  and the second server, which then puts its own socket in that place, stays idle. A request to the server has a 32-bit
   length (`client.rs:185`), so an input of 4 GiB or more cannot be sent; that of 512 + 512 tokens is
   0.91 GB (derived, `model/m3_checked.py`).
 - **What the released server binary needs**, read from the archive without running it (transcript, part A,

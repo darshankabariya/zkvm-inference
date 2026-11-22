@@ -66,6 +66,11 @@ needs, limits GeForce drivers to hardware the user owns and excludes data-centre
 Reopen if: proving at M5 fails for a reason specific to SP1, or the plan moves to design 3
 (`docs/04-zkvm-choice.md`, "What would change the choice"). ZisK remains the alternative.
 
+Note after part A of milestone M5 (22 Nov 2026), on the two things not covered: SP1's CPU prover proved the
+checked guest on a small synthetic model (`research/runs/M5-exit-test.md`); its GPU prover has still not
+been run. And the check of a card against NVIDIA's driver licence was made, for an NVIDIA L40S
+(`research/evidence/sp1-findings.md`, section H13); it is a reading of texts and not an approval to rent.
+
 ### D-008. Integer scheme: the one of SPEC-0003, defined here (22 Nov 2026)
 
 The first prover uses the integer forward pass of `specs/SPEC-0003-integer-gpt2.md`, semantics identifier

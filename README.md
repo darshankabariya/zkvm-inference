@@ -324,7 +324,7 @@ done by hand.
 |---|---|---|---|
 | `scripts/m5-bundle.sh [16x16] [64x64] [512x512]`, here | packs `git archive HEAD`, the integer weights file, the guest program file, the requests with their hints and a `SHA256SUMS` into `out/m5/m5-bundle.tar`; no `.git`, no owner names, nothing secret. The weights file and the hints are derived from GPT-2 and go to the owner's own machine only | `scripts/m1-setup.sh`, a build of `crates/sp1`, no uncommitted changes | the requests of 64 + 64 and 512 + 512 tokens |
 | `scripts/m5-gpu-setup.sh FOLDER`, on the machine, from the unpacked bundle | prints `nvidia-smi`, `uname` and `lscpu`; refuses a GeForce or Titan card, less than 24,000 MiB, a CUDA version below 12.8, or less than 4 GiB of `/dev/shm` (start the container with a larger one: `--shm-size`); installs apt packages, Rust 1.99.0 and `protoc`; fetches SP1's GPU server and, if missing, NVIDIA's CUDA runtime library, each checked by SHA-256; builds `crates/sp1` with the feature `cuda` around the guest file of the bundle, and `crates/verifier`; requires the program and its verifying key, computed there, to be the recorded ones | Ubuntu 22.04 or 24.04 on x86-64, root inside the container, an NVIDIA driver, network, about 20 GB of disk (an estimate) | everything after its decisions: it was run here only with made-up `nvidia-smi` output and up to its refusal of this machine |
-| `scripts/m5-gpu-run.sh [16x16 or 64x64 or 512x512 or smallest] [--cap-hours H] [--foreground] [--log]`, on the machine | goes to the background with `nohup`; makes the smallest proof (the checked guest on `synth-c`), up to three tries, then the proof of the request, with SP1's CUDA prover; verifies each with `intgpt2-verify` on the same machine; stops everything after H hours (3 by default); samples GPU memory and the resident memory of the GPU server every 5 seconds into a file; ends with a `SAMPLES` and a `RESULT prove` line for each proof. Its files carry the time of the start, so a later run overwrites none | `scripts/m5-gpu-setup.sh` | the CUDA prover. It was run here with the CPU prover and a stand-in for `nvidia-smi` (`research/runs/M5-exit-test.md`, part A, section 2) |
+| `scripts/m5-gpu-run.sh [16x16 or 64x64 or 512x512 or smallest] [--cap-hours H] [--foreground] [--log]`, on the machine | goes to the background with `nohup`; makes the smallest proof (the checked guest on `synth-c`), then the proof of the request, with SP1's CUDA prover; a proof that fails within two minutes is tried again, up to three times in all, with a GPU server started beforehand; verifies each with `intgpt2-verify` on the same machine, against the model commitment the repository records; stops everything after H hours (3 by default); samples GPU memory and the resident memory of the GPU server every 5 seconds into a file; ends with a `SAMPLES` and a `RESULT prove` line for each proof. Its files carry the time of the start, so a later run overwrites none | `scripts/m5-gpu-setup.sh` | the CUDA prover. It was run here with the CPU prover and a stand-in for `nvidia-smi` (`research/runs/M5-exit-test.md`, part A, section 2) |
 
 ```
 # here
@@ -332,9 +332,9 @@ scripts/m5-bundle.sh
 # on the rented GPU machine, with m5-bundle.tar copied to it
 tar xf m5-bundle.tar && cd m5-bundle && sha256sum -c SHA256SUMS
 tar xf repo.tar && cd zkvm-inference
-scripts/m5-gpu-setup.sh ..
+scripts/m5-gpu-setup.sh .. 2>&1 | tee ../m5-gpu-setup.txt
 scripts/m5-gpu-run.sh                  # prints the name of its log; follow it with tail -f
-# copy out/m5/*.proof, *.txt, *.csv and *.log off the machine before it is destroyed
+# copy out/m5/gpu-* and m5-gpu-setup.txt off the machine before it is destroyed
 ```
 
 ## Run the tests

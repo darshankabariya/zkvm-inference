@@ -1458,7 +1458,8 @@ about GPT-2 and does not predict a GPU. No security claim is made.**
 7. **Read about the GPU machine, not run** (section H12): SP1's executor on x86-64 Linux keeps the guest's
    memory and a ring of about 1.43 GiB (SP1's comment) in `/dev/shm`, so the container must be started with
    a large one; the client fetches the GPU server without checking it and gives it one second to open its
-   socket; the released server was built with CUDA 12.8.1, needs `libcudart.so.12` and glibc 2.34, and holds
+   socket (the scripts fetch it first and check it, and start one beforehand if the first try fails); the
+   released server was built with CUDA 12.8.1, needs `libcudart.so.12` and glibc 2.34, and holds
    the string of the L40S's compute capability, `sm_89`.
 
 ### What was built
