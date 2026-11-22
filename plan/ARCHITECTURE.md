@@ -93,15 +93,15 @@ with exit code 1, each for the reason expected (measured, the cases of section 2
 `research/runs/M5-exit-test.md`). That is a statement about the cases that were tried.
 
 What part B of milestone M5 added: the proof of GPT-2 124M on the request of 16 + 16 tokens, made on the
-rented GPU machine with those scripts, and `scripts/m5-gpu-verify.sh`, which verifies a proof that was
-copied off such a machine. With it the goal above was tried on that proof: accepted against the recorded
-model commitment, and refused for a changed mode, model commitment, semantics identifier, prompt token and
-reply token, for changed public values, for a changed and two truncated proofs and for a caller who
-contradicts the request, each for the reason expected (measured, section B4 of
-`research/runs/M5-exit-test.md`). The same was done with a second proof, of the request of 64 + 64 tokens,
-with the same result (measured, section B9 there). A changed weight is the other half of that goal: the guest's part of it
-was tried at milestone M4, in the executor and without proving. Not yet: the full request of 512 + 512
-tokens, which is milestone M6.
+rented GPU machine with those scripts, a second one on the request of 64 + 64, and
+`scripts/m5-gpu-verify.sh`, which verifies a proof that was copied off such a machine. With it the goal
+above was tried on that proof: accepted against the recorded model commitment, and refused for a changed
+mode, model commitment, semantics identifier, prompt token and reply token, for changed public values,
+for a changed and two truncated proofs and for a caller who contradicts the request, each for the reason
+expected (measured, section B4 of `research/runs/M5-exit-test.md`). The same was done with a second
+proof, of the request of 64 + 64 tokens, with the same result (measured, section B9 there). A changed
+weight is the other half of that goal: the guest's part of it was tried at milestone M4, in the executor
+and without proving. Not yet: the full request of 512 + 512 tokens, which is milestone M6.
 
 Two things differ from the list as first planned. The encoding of the public inputs got a crate of its
 own, `crates/claim`, because the guest, the host and later the verifier must agree on it. And the commands
@@ -437,8 +437,8 @@ Consequences for the build:
    owner. One clause on benchmarks is ambiguous for publishing a proving time measured on a rented machine,
    which is left to the owner too. Consequence for the cost table: its rate and its rental price are for
    another card than part B's, so part B's cost is stated outside this repository before a go-ahead. Part
-   B's rate, derived from its proof, stands below the table beside the published one and does not replace
-   it: it is of another card and a short request, and the table's money row is for the published rate's
+   B's two rates, derived from its proofs, stand below the table beside the published one and do not replace
+   it: they are of another card and of short requests, and the table's money row is for the published rate's
    card. Part B's figures are in this repository since 23 Nov 2026, so the question of the clause on
    benchmarks has to be answered before it goes public (`PUBLIC-RELEASE-CHECKLIST.md`). Mitigation in the
    scripts: `scripts/m5-gpu-setup.sh` refuses a card whose name contains GeForce or Titan; on the machine of

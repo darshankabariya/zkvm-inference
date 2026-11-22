@@ -100,7 +100,7 @@ only GeForce and Titan), or someone qualified confirms that the planned set-up i
 case the rental price and the published SP1 rate behind the GPT-2 figures of `02-designs.md` no longer
 apply as they stand. No rental price of another card is recorded in this repository, and the measured SP1
 rates on one were then for the previous generation, SP1 5.2.3 on an L40S (`01-baseline.md`, section 3.4).
-Part B of M5 added one for SP1 6.10.0 and this project's guest (Q4).
+Part B of M5 added two for SP1 6.10.0 and this project's guest (Q4).
 
 Since then (22 Nov 2026): the first way was taken. The card chosen for part B of M5 is an NVIDIA L40S, and
 it was checked against section 2.8, and the rental provider's terms were read, before anything was rented:

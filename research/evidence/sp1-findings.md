@@ -551,7 +551,7 @@ of NVIDIA or of a lawyer.
   1.1 allows leased infrastructure. The rental price and the rate in the plan's cost table would both
   have to be replaced.
   No rental price of such a card is recorded in this repository. No rate that names SP1 6.x on one had been
-  collected at that time (part B of M5 made one since, H12): this repository has a third-party measurement of the previous generation, SP1 5.2.3, on one
+  collected at that time (part B of M5 made two since, H12): this repository has a third-party measurement of the previous generation, SP1 5.2.3, on one
   L40S (2.37 M cycles per second; `docs/01-baseline.md`, section 3.4), and an undated remark in SP1's
   documentation for prover operators, "closer to 1m PGU/s for less powerful GPUs (ex. L4)" (E1, item 1).
 
