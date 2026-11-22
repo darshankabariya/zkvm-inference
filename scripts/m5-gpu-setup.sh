@@ -154,7 +154,12 @@ uname -srm
 lscpu | grep -E '^(Architecture|CPU\(s\)|Model name|Thread|Core|Socket)'
 grep -E '^(MemTotal|MemAvailable)' /proc/meminfo
 df -h "$ROOT" | tail -1 | awk '{print "disk free in this folder:", $4}'
-. /etc/os-release && echo "system: $PRETTY_NAME"
+( . /etc/os-release
+  echo "system: $PRETTY_NAME"
+  case "$ID-$VERSION_ID" in
+    ubuntu-22.04|ubuntu-24.04) ;;
+    *) echo "NOTE: this script was written for Ubuntu 22.04 and 24.04" ;;
+  esac )
 
 step "2/7 may this card be used?"
 TMP="$(mktemp -d)"
