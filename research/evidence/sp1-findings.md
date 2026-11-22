@@ -691,7 +691,8 @@ for the plan".
   `--locked` to the guest's `cargo build` (`crates/build/src/lib.rs:152`,
   `crates/build/src/command/utils.rs:42-43`). `crates/sp1/build.rs` sets it, so the guest is compiled
   with the versions of its tracked `Cargo.lock`. A build pinned further, for a reproducible program
-  identity (`sp1-build` can build in Docker), was not tried.
+  identity (`sp1-build` can build in Docker), was not tried. (Since the correction of milestone M3 the
+  build script also keeps the paths of the checkout out of the program: section H10.)
 - **Cost table.** The rows of the guest's inner loop, re-read at `d83ed91` in
   `crates/core/executor/src/artifacts/rv64im_costs.json` and `rv64im_complexity.json` (columns /
   constraints): `LoadByte` 47 / 32, `LoadWord` 44 / 33, `Mul` 82 / 61, `Add` 33 / 16, `Addw` 36 / 21,
@@ -701,3 +702,127 @@ for the plan".
   of an empty region are what one measured pair of markers shows; the instructions that set up a marker
   inside a larger region may differ by a few. With the 1009 product calls of the run of M2 this is
   about 6,054 cycles in 23,485,833,589 (`model/m2_guest.py` prints both figures).
+
+### H9. Large inputs, the guest's memory and the executor's memory, as used in milestone M3
+
+> Added 22 Nov 2026 by the M3 build session. Read in the same clone of release `v6.10.0` at `d83ed91`,
+> which was not built or run. Measurements: `research/runs/M3-exit-test.md`.
+
+- **Where an input buffer lands.** `sp1_zkvm::io::read_vec` (`crates/zkvm/lib/src/io.rs:42`) calls
+  `read_vec_raw` (`crates/zkvm/entrypoint/src/lib.rs:81`). With the default allocator (the feature `bump`
+  off) the buffer is not allocated on the heap: it is read to the address held in
+  `EMBEDDED_RESERVED_INPUT_PTR`, which starts at `EMBEDDED_RESERVED_INPUT_START = MAX_MEMORY -
+  EMBEDDED_RESERVED_INPUT_REGION_SIZE` (`lib.rs:44-45`) and is advanced after each read by the buffer's
+  capacity, `(len / 8 * 8) + 8` (`lib.rs:101,113`). Both constants are multiples of eight by default
+  (2^37 and 2^34, `crates/zkvm/entrypoint/build.rs:9-20`), so every input buffer starts at an address
+  that is a multiple of eight. The guest of M3 relies on this to look at the hints as 32-bit integers
+  without copying them, and checks the alignment before it does (`as_i32s` in
+  `crates/guest/src/main.rs`).
+- **Limits on the input.** One buffer may not be longer than the input region, and the region may not
+  run past `MAX_MEMORY`: "Input region overflowed." (`lib.rs:96-98,108-110`). By default that is 2^34
+  bytes of input inside 2^37 bytes of guest memory. The weights file and the hints of a request of
+  512 + 512 tokens are 0.91 GB together (derived, `model/m3_checked.py`), 5.3 % of the region.
+- **Reading past the input.** A guest that calls `read_vec` when the input stream is empty is halted
+  with exit code 3, not 1: `empty_input_stream_halt` (`io.rs:62`) calls `halt_invalid_hint`
+  (`crates/zkvm/lib/src/lib.rs:35`: `syscall_halt(3)`). The comment there gives the reason: "so a
+  malicious prover cannot forge a regular panic (exit code 1) by withholding hint data". The guest of M3
+  stops with a panic, exit code 1, when a check fails or the hints have the wrong length. Whether those
+  cases should halt with code 3 as well, and what the exit code means for a proof, was not looked into;
+  it is listed among the open points of `specs/SPEC-0002-checked-matmul.md`.
+- **Handing a large buffer to the executor.** `SP1Stdin::write_slice` copies the slice
+  (`crates/core/machine/src/io.rs:52-54`: `self.buffer.push(slice.to_vec())`); `write_vec` takes the
+  vector as it is (`io.rs:56-58`). `crates/sp1` passes the hints with `write_vec`.
+- **The executor's memory limit.** The portable executor, the one used on arm64 macOS (H4), counts
+  created memory entries of eight bytes and stops at `memory_limit / 8` of them
+  (`crates/core/executor/src/minimal/arch/portable/cow.rs:115-118`); the default limit is 24 GiB
+  (`crates/core/executor/src/opts.rs:51`). It is a count of guest memory words, not a bound on the host
+  process. What the host process took is in the transcript: its peak memory footprint for each run in
+  mode checked, from the request of 16 + 16 tokens to that of 512 + 512 (measured, one run each;
+  `research/runs/M3-exit-test.md`, section 4).
+- **A disassembler.** The `succinct` Rust toolchain that `sp1up` installs ships `llvm-objdump` under
+  `lib/rustlib/<host>/bin/` of its sysroot (seen on the development machine; `rustc +succinct --print
+  sysroot` prints the sysroot). `model/guest_loops.py` uses it to print the inner loops of the guest.
+- **Not verified:** proving of any kind. That the alignment of input buffers is something SP1 promises:
+  it is how the code at this tag behaves, and the guest checks it at run time instead of assuming it.
+
+
+### H10. Prover gas depends on where the code lies; the guest build and the folder of the checkout
+
+> Added 22 Nov 2026 by the build session that corrected milestone M3 after its verification. Read in the
+> same clone of release `v6.10.0` at `d83ed91`, which was not built or run. Measurements:
+> `research/runs/M3-exit-test.md`, sections 2, 4, 5 and 8.
+
+The fault: the same request, run by the same commands in two clean checkouts, reported a prover gas that
+differed by one unit, with the same cycles, regions, opcode counts and digests. What was read to find
+out why:
+
+- **A row that depends on the address of an instruction.** Besides the row of its opcode, an instruction
+  can cost a row of the table `StateBump`. `needs_state_bump` (`crates/core/executor/src/vm.rs:970-980
+  @d83ed91`):
+  ```rust
+  let bump2 = !instruction.is_with_correct_next_pc()
+      && next_pc == self.pc().wrapping_add(4)
+      && (next_pc >> 16) != (self.pc() >> 16);
+  ```
+  That is: an instruction that is not a branch or a jump (`is_with_correct_next_pc`,
+  `crates/core/executor/src/instruction.rs:210`) and after which execution goes on at the next address,
+  when that address is in another block of 2^16 bytes. The gas estimator counts one `StateBump` row for
+  it (`crates/core/executor/src/vm/gas.rs:345`), and a row of that table is 14 columns and 8 constraints
+  (`crates/core/executor/src/artifacts/rv64im_costs.json` and `rv64im_complexity.json`), which the
+  formula of C5 turns into gas. So the reported gas depends on which instruction happens to lie at the
+  last address of a 2^16-byte block of the code, and on how often it runs. The cycle count does not.
+- **Where the guest's code lies depends on the strings before it.** In the guest's ELF the read-only
+  data comes first and the code after it (`llvm-objdump -h`; the image starts at `STACK_TOP`,
+  `crates/build/src/command/utils.rs:60-72`). The compiler puts the names of source files into the
+  read-only data, for the messages of panics, and by default as absolute paths. A checkout in a folder
+  with a longer path therefore has longer strings and its code a little further on, with another
+  instruction at the block boundary. The guest's code crosses one such boundary.
+- **What the executor takes from the ELF.** `Elf::decode`
+  (`crates/core/executor/src/disassembler/elf.rs:89-230`): the entry point (`:106`), every `PT_LOAD`
+  segment, read word by word into the first memory, and into the instructions if the segment is
+  executable (`process_load_segment`, `:233-357`), and a `PT_NOTE` segment that can name a region for
+  untrusted code (`:157`). From the symbol table it takes the address of one symbol by name, if there
+  is one (`__SUCCINCT_TRAP_CONTEXT`, `:16,119-131`; the guest of this repository has none), and, with
+  the feature `profiling`, the names and addresses of functions for the profiler (`:173-187`). The names
+  in the symbol table do not reach the program or its first memory.
+- **How a build script passes compiler flags.** `BuildArgs` has a field `rustflags`
+  (`crates/build/src/lib.rs:140-146`: "extra flags to invokes `rustc` with"), which
+  `get_rust_compiler_flags` appends to SP1's own flags (`crates/build/src/command/utils.rs:82-84`). The
+  guest's build is started in the folder of the guest with its symbolic links resolved
+  (`crates/build/src/command/local.rs:17-18,93`). `BuildArgs` also has `docker`: "Run compilation using
+  a Docker container for reproducible builds." (`crates/build/src/lib.rs:121-126`). That was not used.
+
+What was done, in two steps, because the first was not enough.
+
+1. `crates/sp1/build.rs` passes two `--remap-path-prefix` flags of `rustc`, so that the compiler writes
+   cargo's home as `cargo-home` and the repository root as `zkvm-inference`. The guest then holds no
+   path of the machine it was built on (`crates/sp1/tests/program.rs`).
+2. With that alone the file still differed from folder to folder: the two clones of the second
+   recording of the transcript print two SHA-256 of the file, and the program of that step, built in a
+   third folder, differs from them also in what the executor loads (measured; transcript, section 8,
+   third part). The names of the symbols of this repository's crates hold a hash, and the hash is
+   another in each of the three folders. The names are not loaded. But in the third folder the hash of
+   the guest is written with one character fewer and the file is shorter; the ELF header holds the
+   offset of the section table, which follows the names, and the header lies inside the first load
+   segment, at the image base, so a byte of it is part of the program's first memory (the last step
+   found by comparing two files during the correction, not recorded). The hashes come from cargo, and
+   they differed for exactly the packages that lay outside the guest's workspace: `model`, `claim` and
+   `check`, and the guest, which depends on them. `crates/guest` now reaches the three through
+   symbolic links inside its own folder, which puts them inside its workspace. Built that way the whole
+   file is the same in every folder that was tried (measured: the same line of `intgpt2-sp1 program`,
+   size and SHA-256 of the file, in three folders with paths of three lengths; transcript, sections 2,
+   5 and 8). Why cargo's hash depends on the folder for a package outside the workspace was not read
+   in cargo's source; that it does, and that it does not for a package inside, is what the builds
+   show.
+
+The gas of the requests is the same in the folders of the transcript (measured). Section 8 of the
+transcript also runs the program as it was built before the correction in two folders: there the gas of
+the request of 16 + 16 tokens differs by one unit (the two figures measured, their difference derived by
+the block that prints them).
+
+- **Not verified:** that another machine, another operating system or another build of the toolchain
+  gives the same program; that was not tried, and SP1's Docker build, which is meant for it, was not
+  used. How many `StateBump` rows a run has: the report does not show it, so the explanation above is
+  what the source says and what the runs of section 8 agree with, not a count. Whether the verification
+  key of the program, which is SP1's identity of a program, is the same in two folders: no key was
+  computed. The guests of `spike/m0` are built as before.

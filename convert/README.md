@@ -21,7 +21,9 @@ call it.
 | `run.py` | digests of logits and greedy replies, printed like the Rust command `intgpt2` prints them |
 | `tokens.py` | token files; the one place that calls the tokenizer |
 | `refint.py` | the forward pass a second time in plain Python integers, as a test oracle |
+| `checkref.py` | the check of the matrix products (`specs/SPEC-0002-checked-matmul.md`, milestone M3) a second time, in plain Python integers and hashlib: field, seed, challenges, the hints of a request from the NumPy forward pass, and mode checked as a whole for small models. A test oracle for `crates/check` |
 | `synth.py`, `vectors.py` | generators of `tests/fixtures/` and `tests/vectors/` |
+| `checkvec.py` | generator of `tests/vectors/check.txt` and of `tests/fixtures/*.hints.txt`, from `checkref.py` |
 | `ablate.py` | a float experiment: which matrix costs fidelity when stored as int8 |
 
 `calibration/` holds the calibration text of the converter: twelve short passages written for this

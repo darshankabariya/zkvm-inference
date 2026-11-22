@@ -33,9 +33,10 @@ Tick every box in one pull request. The switch from private to public is the own
 
 ## Claims
 
-- [ ] The README says in its first lines that this is research with no working prover (no check of a
-      matrix product, no proof, no verifier), if that is still true. Since milestone M2 there is a guest
-      program, in its plain mode; the README must not present it as a prover.
+- [ ] The README says in its first lines that this is research with no working prover (no proof, no
+      verifier, no security claim), if that is still true. Since milestone M2 there is a guest program,
+      and since milestone M3 it checks its matrix products instead of computing them; the README must
+      not present it as a prover, and must not present the check as sound or secure.
 - [ ] Nothing presents the ideas as new. `docs/03-prior-art.md` is linked from the README.
 - [ ] No security level is claimed. Draft specifications say "Draft".
 

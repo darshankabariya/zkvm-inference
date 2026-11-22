@@ -1,0 +1,9 @@
+# The hints of the requests of synth-a: for every sequence the request made of its first
+# four tokens and its recorded greedy reply (SPEC-0002, section 8). Made by
+# convert/intgpt2/checkvec.py with the NumPy forward pass.
+# hints ID values N sha256 D seed S: N hinted values; D the SHA-256 of them as little-endian int32;
+#   S the seed of the challenges for this request (section 6)
+hints s0 values 3380 sha256 b5e9d9b780a7d7736828c1510340d39d3660c1df53245c3395021cca89b7db9a seed 7adf51518f95f521c9c09a6c838843f810c7171d275a9edd8d3da075f50d9536
+hints s1 values 2324 sha256 553781b9663ab536412e00b6599aaae91294945e4c8dc3d4da0f71ab8c3e3825 seed f9cd390caec2b52197333dc694891b776a6a166a18a65a5fbd38abe9a14ce07a
+hints s2 values 3380 sha256 8ffaa6313d37d0cb479333b3e06c7495f9d5c371df9f99c82ab9fbbc2db995b8 seed 99957147e0c948ecc0203c74f31e9d66bed2ffdb1e39a3b939d6d8169f9b4604
+hints s3 values 3380 sha256 2652f226e0d7932eb6335eeabd1b1ead4ae1f48afefd102b7f127dd2110de907 seed e3968cf91adc84d342f546dd9f0b1c16a0f74f556691b8d962c741bcfee906a7

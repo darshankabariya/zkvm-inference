@@ -9,15 +9,19 @@ the first half of Q22, which integer scheme, and measured that scheme's fidelity
 of fidelity is acceptable stays open. Its results are in "What milestone M1 measured". Milestone M2
 (22 Nov 2026) ran the whole integer forward pass as ordinary code in SP1's executor and gave first figures
 for Q1 and for the instruction counts of `01-baseline.md`; it settled none of the questions below. Its
-results are in "What milestone M2 measured" at the end.
+results are in "What milestone M2 measured". Milestone M3 (22 Nov 2026) built the check of design 2 and
+ran it inside the same guest, up to a request of 512 + 512 tokens. It measured Q1, the 64-bit side of Q2
+and Q3 for GPT-2 124M in SP1's executor, and `model/designs.py` now reads those rates instead of guesses.
+It settled nothing about Q8 and Q9: no security claim is made for the check. Its results are in "What
+milestone M3 measured" at the end.
 
 ## Assumptions inside the estimates
 
 | # | Assumption | Used in | What would settle it |
 |---|---|---|---|
-| Q1 | A nonlinear value takes 5 to 40 RISC-V instructions (requantise, table lookup, norm scaling, exp) | designs 2 and 3 | compile real loops and count. A first figure, from the plain guest of milestone M2: 19.77 cycles per value on a request of 16 + 16 tokens (derived; see "What milestone M2 measured"). The checked guest of M3 is to measure it properly |
-| Q2 | One field multiply-accumulate of the check takes about 15 instructions at about 120-bit soundness | design 2 | compile the check loop for 64-bit and 32-bit targets and count |
-| Q3 | Reading and hashing the hints costs about 1.5 x 10^10 cycles for the Llama request and 10^9 for GPT-2. Probably low: the hints are 2.15 x 10^9 and 1.96 x 10^8 values (8.6 GB and 0.78 GB), and 15 cycle-equivalents per value would give 3.2 x 10^10 and 2.9 x 10^9, adding 7 % and 15 % to the totals | design 2 | run a guest in an executor and read the counter |
+| Q1 | A nonlinear value takes 5 to 40 RISC-V instructions (requantise, table lookup, norm scaling, exp) | designs 2 and 3 | compile real loops and count. **Measured for GPT-2 124M** at milestone M3: 19.08 cycles per value in the checked guest on a request of 512 + 512 tokens, 19.52 on 16 + 16 (derived from measured cycles; see "What milestone M3 measured"). Untuned code. Open for Llama 3.1 8B, whose other operations differ: the estimates keep 5 to 40 there |
+| Q2 | One field multiply-accumulate of the check takes about 15 instructions at about 120-bit soundness | design 2 | compile the check loop for 64-bit and 32-bit targets and count. **Measured on the 64-bit side** at milestone M3, for the field 2^61 - 1 with two challenge vectors: 18.02 to 19.86 cycles for an integer times a pair of field elements, in the three parts of the check of GPT-2 124M (derived from measured cycles). No statement about soundness comes with it (Q8). The 32-bit side is open |
+| Q3 | Reading and hashing the hints costs about 1.5 x 10^10 cycles for the Llama request and 10^9 for GPT-2 | design 2 | run a guest in an executor and read the counter. **Measured for GPT-2 124M** at milestone M3: 15.13 cycles per hinted value, 3.406 per byte of SHA-256 and 1.50 to copy the value, which is 2.96 x 10^9 cycles for the 1.96 x 10^8 values of a full request (derived from measured cycles) and projects to 3.25 x 10^10 for Llama. In prover gas the hashing weighs far more; how weights and hints are bound is decision P-8, pending |
 | Q4 | Published rates on Ethereum blocks, CoreMark and fibonacci carry over to these loops | every multiple | prove a slice on a GPU |
 | Q5 | A blocked loop order keeps the per-shard memory boundary cost at 3 to 12 % | design 1, SP1 | derive it properly, then measure. Not settled by milestone M2: its guest uses the other order, and SP1's gas report does not count this cost per shard (see "What milestone M2 measured") |
 | Q6 | The packed kernel's 8/3 storage and offset bookkeeping are negligible | design 1 | count them. For the integer GPT-2 the question comes earlier: the packed kernel does not fit its operands as written (see "What milestone M2 measured") |
@@ -49,8 +53,10 @@ results are in "What milestone M2 measured" at the end.
 
 SP1 6.10.0 (commit `d83ed91`), local executor on an Apple M4 Pro laptop, nothing proved. Commands and output:
 `../research/runs/M0-exit-test.md`. Derived and projected figures: `python3 -I model/m0_sp1.py`. These are
-spike figures. They do not replace the assumptions in `model/designs.py`. Milestone M3 is to do that;
-milestone M2, the plain guest, gave a first figure for one of them and replaced none.
+spike figures. They did not replace the assumptions in `model/designs.py`. Milestone M3 did that, with the
+real check ("What milestone M3 measured"); milestone M2, the plain guest, gave a first figure for one of
+them and replaced none. Where the paragraphs below say that `model/designs.py` is unchanged, they
+describe the script as it was on 21 Nov 2026.
 
 ### Q18, for SP1: settled
 
@@ -119,8 +125,9 @@ What this says about the assumption of 15 instructions:
   read for the first time also pays 10.17 PGU per 8-byte word (derived). The lazy int8 loop is 21.08 PGU per
   product as measured here and 9.64 PGU without those first-touch rows (derived).
 
-Still open under Q2: the 32-bit side was not measured, and the figure for the real check, with its real
-operand layout, is for milestone M3.
+Still open under Q2: the 32-bit side was not measured. The figure for the real check, with its real
+operand layout, was measured at milestone M3 and is in "What milestone M3 measured": 19.02 cycles for an
+int8 weight with a pair of challenges, the 19.00 of this spike's two-challenge loop.
 
 ### Q3: what the 100 MB run says
 
@@ -154,8 +161,9 @@ Three things follow.
 
 Still open under Q3: whether a cheaper hash exists for this job in SP1 (only SHA-256 was measured), whether
 the hints can be hashed as 32-bit words without the byte swapping that, going by the opcode counts of the
-hash run, makes up most of the 218 cycles (the assembly was not read), and the measured cost in the real
-guest, which is for milestone M3. Whether prover gas predicts GPU time on this workload is Q4.
+hash run, makes up most of the 218 cycles (the assembly was not read). The cost in the real guest was
+measured at milestone M3, in cycles: 3.406 per byte of hints, the rate of this spike ("What milestone M3
+measured"). Whether prover gas predicts GPU time on this workload is Q4.
 
 ## Design questions
 
@@ -246,8 +254,9 @@ How far this figure goes, and how far it does not:
 - **The operands are wider than the draft of the check assumed.** `../specs/SPEC-0002-checked-matmul.md`
   was written with int8 activations in mind. The scheme uses activations of up to 14 bits, queries and
   keys of 12 bits, values of 14 bits and attention weights of 16 bits. The check works in a 61-bit field,
-  where that makes no difference to what it compares; whether it changes the instruction count of the
-  check's loops is for milestone M3.
+  where that makes no difference to what it compares. It made no difference to the loops either: the
+  check built at milestone M3 holds every operand in a 32-bit word and sums results and operands with one
+  loop of 18 instructions (`python3 -I model/guest_loops.py`). `SPEC-0002` was rewritten for these operands.
 - **The weights file is 3.0 % larger than assumed:** 128,057,104 bytes (measured) against 124.3 MB,
   because it also holds multipliers, biases, LayerNorm parameters, the position table and the two tables
   as int32. Hashing it in the guest projects to 4.36 x 10^8 cycles and 1.62 x 10^9 PGU at the rates
@@ -255,7 +264,7 @@ How far this figure goes, and how far it does not:
   `model/m1_products.py`).
 - **Nothing was learnt about Q1 at M1.** How many instructions the values outside the products cost
   (LayerNorm, requantisation, the tables, the softmax) was left to milestones M2 and M3; the first figure
-  is in "What milestone M2 measured". The scheme divides three times
+  is in "What milestone M2 measured" and the measured one in "What milestone M3 measured". The scheme divides three times
   per token in each LayerNorm (mean, variance, one reciprocal) and once per head and row of attention; an
   integer square root per LayerNorm aside, everything else is shifts, multiplications, comparisons and
   table lookups.
@@ -314,14 +323,18 @@ What that figure is and is not:
   `model/designs.py` is unchanged).
 - It is cycles. What the same code costs in prover gas was not separated: SP1's cycle tracker reports
   cycles only.
-- Design 2 changes this part too: the checked guest also reads and checks hints. Milestone M3 measures it.
+- Design 2 changes this part too: the checked guest also reads and checks hints. Milestone M3 measured it:
+  19.52 cycles per nonlinear value on the same request in the checked guest, and 19.08 on the request of
+  512 + 512 tokens (derived; "What milestone M3 measured").
 
 ### The instruction counts of `01-baseline.md`
 
 The products of an int8 matrix with activations took 7.010 cycles per multiply-add (derived). The inner
 loop is the plain loop of `01-baseline.md`, `lb, lw, mul, add, addi, addi, bne`, with one byte load
 replaced by a 32-bit load, because the activations of the integer GPT-2 have up to 14 bits. The compiler
-did not unroll it. The hand-unrolled kernel, 4.875, was not built into the guest, so the lower end of the
+did not unroll it. (`python3 -I model/guest_loops.py` prints the loop from the guest's disassembly; the
+command was added at milestone M3 and its output is recorded in `../research/runs/M3-exit-test.md`,
+section 4.) The hand-unrolled kernel, 4.875, was not built into the guest, so the lower end of the
 "4.9 to 7" range has no measured counterpart. Details and what differs: `01-baseline.md`, section 5.
 
 The two attention products are dearer per multiply-add, 10.209 for the scores and 10.950 for the weighted
@@ -363,4 +376,128 @@ zero; 2,581 of 76,032 were (measured in the native run), so it executed 96.61 % 
 - One request, 32 positions. The projection to 512 + 512 tokens assumes that the cycles per multiply-add
   of each kind of product do not depend on the length of the request.
 - The guest was not tuned: no unrolled or blocked loop, no cheaper hash.
-- Mode checked (design 2) is not built; the guest refuses it.
+- Mode checked (design 2) was not built at this milestone and the guest refused it. Milestone M3 built it.
+
+## What milestone M3 measured (22 Nov 2026)
+
+The checked guest: the SP1 program of milestone M2 in a second mode, in which it computes no matrix
+product. The host computes every product natively and hands the results over as hints; the guest hashes
+all hints, derives its challenges from that digest, the model commitment, the semantics identifier, the
+prompt and the reply, and checks every hinted product by a random projection in the field 2^61 - 1 with
+two challenge vectors. Everything else it computes itself. What was built is written down in
+`../specs/SPEC-0002-checked-matmul.md` (Draft). SP1 6.10.0 (commit `d83ed91`), local executor on an Apple
+M4 Pro laptop, nothing proved. Commands and output: `../research/runs/M3-exit-test.md`. Derived and
+projected figures: `python3 -I model/m3_checked.py`. These are measurements of this project's guest
+program, not a benchmark of SP1.
+
+**None of this is a security claim.** The runs show that honest hints pass and that the changed hints of
+the tests are rejected. Whether a wrong hint can pass, and how often, is Q8 and Q9, which this milestone
+did not touch.
+
+| Question | Result | Grade |
+|---|---|---|
+| Does the request of M2 pass in mode checked? | Yes. The guest takes 3,829,264 hinted results for the request of 16 + 16 tokens and commits the SHA-256 of the logits that the native code and the plain guest give. On three small synthetic models the same holds for every request of the tests, and one wrong hinted value in any kind of product makes the guest stop | measured |
+| How many cycles? | 3,260,186,740 for 16 + 16 tokens, 4,557,022,592 PGU. Mode plain on the same request: 24,147,804,228 cycles, 7.41 times more, and 5.06 times more PGU | measured; ratios derived |
+| Does the request of the yardstick run? | Yes: 512 + 512 tokens, 195,674,624 hinted values in 782,698,496 bytes, 22,108,731,834 cycles, 31,330,818,140 PGU. Design 1 on that request is projected at 8.60 x 10^11 cycles, 38.9 times more | measured; the comparison derived from a projection |
+| Was the estimate right? | `model/designs.py` had 1.28 x 10^10 to 2.60 x 10^10 cycles; the run without its test digest is 2.12 x 10^10. The stop rule of the build plan is 2.6 x 10^11 | estimate against measurement |
+
+### Q2: the multiply-accumulate of the check
+
+One multiply-accumulate is one term of one sum of a check taken with both challenge vectors: an integer
+times two field elements, each product added to its own sum. It is the unit the estimates count. Half of
+each figure is one field multiplication with its addition.
+
+| Part of the check | Operand | Request of 16 + 16 | Request of 512 + 512 |
+|---|---|---|---|
+| the pass over a weight matrix, once per matrix | int8 weight | 19.025 | 19.025 |
+| the per-token sums of the products with a weight matrix | 32-bit word: a hinted result, or an activation of up to 14 bits | 18.020 | 18.017 |
+| the scores check | 32-bit word | 33.394 | 21.427 |
+| the mix check | 32-bit word | 19.707 | 18.299 |
+| the two attention checks together | | 26.551 | 19.863 |
+
+All figures are cycles per multiply-accumulate, derived from the measured cycles of the regions and from
+counts that follow from the dimensions, which the native run of the check also counts as it goes.
+
+- **The guess was 15.** The loops are plain Rust as the compiler left it: 19 instructions for an int8
+  weight with a pair of challenges and 18 for a 32-bit word with a pair
+  (`python3 -I model/guest_loops.py` prints them from the disassembly of the guest). Products are added
+  into a 128-bit integer and reduced once per sum. Nothing was unrolled or tuned.
+- **Results and operands cost the same.** A hinted int32 result and a 14-bit activation are both held in
+  32-bit words and go through one loop, so there is one figure for the two.
+- **The scores check is dearer on short requests.** It keeps a running sum that is reduced at every step,
+  50 instructions per entry for the pair, and on a request of 32 positions 88.6 % of the terms of an
+  attention check are per position, not per attention pair (derived); on a long request the pairs
+  dominate.
+- **The spike was right.** M0 measured 19.00 cycles for an int8 with two field elements on a toy loop.
+- Not measured: a 32-bit instruction set; one 127-bit field instead of two 61-bit challenges; any tuned
+  loop.
+
+`model/designs.py` now takes 19.02, 18.02 and 19.86 for its three terms, the rates of the full request.
+
+### Q1: the values outside the products
+
+Every cycle of the run that is not in a check, a hash or the loading of the weights, over the nonlinear
+values `model/designs.py` counts: 19.52 cycles per value on the request of 16 + 16 tokens, 19.08 on
+512 + 512 (derived). The plain guest gave 19.77 on the short request. It is the same code, untuned.
+
+On the full request, split by what the cost grows with: 18.57 cycles per value for the part that grows
+with the positions (58.3 % of it), 18.64 for the softmax, which grows with the attention pairs (33.5 %),
+and 27.00 per logit with the arg-max (8.3 %) (derived). M2 had projected 20.1 cycles per value for this
+request from the plain guest.
+
+This is now the largest part of design 2 on GPT-2: 38.08 % of the cycles of the full request. For another
+architecture the figure is not known; `model/designs.py` keeps 5 to 40 for Llama 3.1 8B and shows 19.08
+beside it as a projection.
+
+### Q3 and decision P-8: the hints, and what binding by SHA-256 costs
+
+- **Reading** the hints costs no cycles, as M0 found: they are one buffer of the input, and the guest looks
+  at it as 32-bit integers where it lies.
+- **Hashing** them with SHA-256 through SP1's precompile: 3.406 cycles per byte, the rate of the M0 spike
+  (derived from measured cycles). For the full request that is 2,666,067,920 cycles (measured), 12.06 % of
+  the run.
+- **Copying** each value into the output of its product: 1.50 cycles per value (derived).
+- Together 15.13 cycles per hinted value, 2.96 x 10^9 for a full request, where the guess was 10^9.
+- **Deriving the challenges** costs 389.4 cycles per pair: one SHA-256 of one block gives four entries.
+  It is 0.51 % of the full request.
+- **In prover gas the binding weighs far more than in cycles.** Hashing the hints and the weights file is
+  14.03 % of the cycles of the full request and, with the gas of SHA-256 taken from the M0 run, 36.87 % of
+  the gas the run reported; on the short request 14.98 % and 39.91 % (cycles measured, shares derived, gas
+  projected). SP1 reports gas for a whole run only, so the gas of the hashes was not measured in this
+  guest. The whole run reported 1.417 PGU per cycle on the full request, against 0.955 for the plain
+  guest (derived).
+- Decision P-8, how weights and hints are bound, is not made. SHA-256 is the working choice; the figures
+  are beside the decision in `../plan/DECISIONS.md`.
+
+Still open under Q3: another hash; hashing 32-bit words; the first-touch memory rows of the hints, which
+SP1's report counts per chunk of memory and the cycle count does not show; and Q4, whether prover gas
+predicts GPU time on this workload.
+
+### Executor: speed and memory with large hints
+
+| Request, mode checked | Cycles | Hints | Wall time of the execute call | Peak memory footprint |
+|---|---|---|---|---|
+| 16 + 16 | 3,260,186,740 | 15,317,056 bytes | 37.1 s | 5.69 GB |
+| 64 + 64 | 4,536,845,609 | 64,807,168 bytes | 48.2 s | 6.10 GB |
+| 256 + 256 | 10,819,522,496 | 315,851,776 bytes | 108.7 s | 11.21 GB |
+| 512 + 512 | 22,108,731,834 | 782,698,496 bytes | 222.6 s | 11.98 GB |
+
+Measured, one run each, with gas estimation on; the times in seconds and the GB as
+`python3 -I model/m3_checked.py` prints them. The executor ran at 8.80 x 10^7 to 9.96 x 10^7 cycles per
+second (derived). The memory grew with the request, on a machine with 24 GB. The input of the full request, weights and hints, is 0.91 GB, 5.3 % of
+the 2^34 bytes a guest of SP1 6.10.0 has for its input by default (derived; the limit as read in the
+source, `../research/evidence/sp1-findings.md`, section H9).
+
+### Not done
+
+- Nothing was proved. Cycle counts and gas come from the executor.
+- No security argument: `SPEC-0002`, section 9, is a sketch. No tamper test on GPT-2 124M: that is
+  milestone M4; the wrong hints tried so far are on small synthetic models.
+- One model, two requests analysed in full, one run each.
+- Nothing was tuned: no unrolled loop, no cheaper hash, no cheaper running sum, no change to the code
+  outside the products.
+- Design 1 was not run on the full request, so the factor of 38.9 between the designs compares a
+  projection with a measurement. On the short request both were run with the same program: 24,116,716,849
+  cycles in mode plain and 3,260,186,740 in mode checked (measured).
+- A batch of requests sharing one pass over the weights was not built.
+

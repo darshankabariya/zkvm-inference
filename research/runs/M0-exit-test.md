@@ -1204,3 +1204,15 @@ What sections 6 to 8 say:
   an inference from these runs and the source, not a measurement of a long run.
 - **Largest footprint recorded:** 9.24 GB, in one hash-and-sum run over 100 MB, whose resident set was
   6.91 GB; the sum over 400 MB had 8.45 GB (measured). The machine has 24 GB.
+
+## Note added at milestone M3 (22 Nov 2026)
+
+Nothing above was changed. Section 5 and the sections after it show the output of
+`python3 -I model/m0_sp1.py` as it was on 21 Nov 2026, when `model/designs.py` held guesses for design 2:
+15 instructions per multiply-accumulate of the check and 10^9 cycles for the hints of GPT-2. Milestone M3
+replaced those guesses by rates measured on the checked guest (`research/runs/M3-exit-test.md`).
+`model/designs.py` keeps the old guesses so that `model/m0_sp1.py` still prints the same figures; seven of
+its lines now say `designs.py assumed ... at this milestone` and `designs.py was unchanged at this
+milestone` where the record above has `designs.py assumes` and `designs.py is unchanged`. No figure of
+those lines changed.
+

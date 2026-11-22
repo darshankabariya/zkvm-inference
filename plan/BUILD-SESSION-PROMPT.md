@@ -29,7 +29,12 @@ After M0 I will decide whether to continue to M1 (the integer model).
 For later milestones, replace the "Today" paragraph with the milestone's row from `plan/BUILD-PLAN.md`.
 
 M0 was run on 21 Nov 2026 and passed: `research/runs/M0-exit-test.md`. M1 passed on 22 Nov 2026:
-`research/runs/M1-exit-test.md`. M2 passed on 22 Nov 2026: `research/runs/M2-exit-test.md`. A session for
-M3 or later should also read `specs/SPEC-0003-integer-gpt2.md`, `crates/README.md` (what the guest does,
-the three Cargo workspaces, the cycle tracker), the README's "Set up" section, and run
-`scripts/m1-setup.sh` and `scripts/test-all.sh --quick` before changing anything.
+`research/runs/M1-exit-test.md`. M2 passed on 22 Nov 2026: `research/runs/M2-exit-test.md`. M3 passed on
+22 Nov 2026: `research/runs/M3-exit-test.md`. A session for M4 or later should also read
+`specs/SPEC-0003-integer-gpt2.md`, `specs/SPEC-0002-checked-matmul.md` (the check as built, the order and
+encoding of the hints), `crates/README.md` (what the guest does in its two modes, the three Cargo
+workspaces, what keeps the guest program the same file in every folder, the cycle tracker), the README's
+"Set up" section, and run `scripts/m1-setup.sh` and `scripts/test-all.sh --quick` before changing
+anything. A prover gas is a figure of one program at its addresses: a record that quotes one also shows
+the `PROGRAM` line of the guest that gave it, and a change to the guest's build is checked by building
+in two folders and comparing that line (`research/log.md`, the entry on the correction of M3).

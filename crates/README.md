@@ -6,53 +6,116 @@ The Rust code of the prover, as far as it exists. The plan for the whole is `pla
 |---|---|---|
 | `model` (`intgpt2-model`) | the integer forward pass of `specs/SPEC-0003-integer-gpt2.md`: `no_std` with `alloc`, no floating point, no dependencies, generic over the model configuration read from the weights file. Every matrix product goes through the trait `Products` (`src/product.rs`) | milestone M1 |
 | `claim` (`intgpt2-claim`) | what one run of the guest is about, as bytes: mode, model commitment, semantics identifier, prompt, reply. `no_std`, no dependencies. The encoding is written out at the top of `src/lib.rs` | milestone M2 |
-| `host` (`intgpt2-host`, command `intgpt2`) | native command: digests of logits, greedy replies, the model commitment; a threaded implementation of `Products`; since M2 also request files and the native reference for one request | milestone M1 |
-| `guest` (`intgpt2-guest`) | the SP1 program. Mode plain (design 1): it computes the whole forward pass itself, with `model` as its only model code. Mode checked (design 2) is milestone M3 and is refused | milestone M2 |
-| `sp1` (`intgpt2-sp1`, command `intgpt2-sp1`) | the SP1 side of the host: compiles the guest, runs it in SP1's local executor and compares what it commits with the native reference | milestone M2 |
+| `check` (`intgpt2-check`) | the check of the matrix products of `specs/SPEC-0002-checked-matmul.md` (Draft): arithmetic in the field 2^61 - 1, the seed and the challenges, the three checks, the implementation of `Products` that takes every result from the hints and checks it (`Checked`), the calls of the forward pass that fix the order of the hints, and the recorder that writes the hints. `no_std` with `alloc`, no unsafe code; one dependency besides `model`, `sha2` | milestone M3 |
+| `host` (`intgpt2-host`, command `intgpt2`) | native command: digests of logits, greedy replies, the model commitment; a threaded implementation of `Products`; since M2 also request files and the native reference for one request; since M3 the witness (the hints of a request) and a native run of the check | milestone M1 |
+| `guest` (`intgpt2-guest`) | the SP1 program, with `model` as its only model code. Mode plain (design 1): it computes every matrix product itself. Mode checked (design 2): it computes none; it takes each product from the hints and checks it with `check` | milestone M2; mode checked since M3 |
+| `sp1` (`intgpt2-sp1`, command `intgpt2-sp1`) | the SP1 side of the host: compiles the guest, runs it in SP1's local executor in either mode and compares what it commits with the native reference | milestone M2 |
 
-Not built yet: the check of a matrix product (`crates/check`), mode checked of the guest, proving, and a
-verifier. Nothing here has been proved, and no security claim is made for any of it.
+Not built yet: proving, and a verifier. Nothing here has been proved, and **no security claim is made for
+any of it**. In particular nothing is claimed for the check of mode checked: `SPEC-0002` is a draft that
+nobody has reviewed, and whether a wrong hint can pass has not been worked out. The tests show that
+honest hints pass and that the changed hints they try are rejected.
 
 ## Three Cargo workspaces
 
 | Workspace | Members | Why separate |
 |---|---|---|
-| the top-level `Cargo.toml` | `model`, `claim`, `host` | plain Rust, builds in seconds, needs nothing of SP1 |
-| `guest/` | `guest` | compiled for `riscv64im-succinct-zkvm-elf` by the Succinct toolchain, and patches `sha2` so that SHA-256 goes through SP1's precompiles. The patch must not reach the host, whose unpatched `sha2` computes the native values |
-| `sp1/` | `sp1` | needs the SP1 SDK, a large build that needs `protoc`, and the Succinct toolchain: its build script compiles `guest/` with `sp1-build`, using the versions of `guest/Cargo.lock` (`--locked`) |
+| the top-level `Cargo.toml` | `model`, `claim`, `check`, `host` | plain Rust, builds in seconds, needs nothing of SP1 |
+| `guest/` | `guest`; and `model`, `claim` and `check` a second time, through links (see the next section) | compiled for `riscv64im-succinct-zkvm-elf` by the Succinct toolchain, and patches `sha2` so that SHA-256 goes through SP1's precompiles, in the guest's own code and in `check`. The patch must not reach the host, whose unpatched `sha2` computes the native values |
+| `sp1/` | `sp1` | needs the SP1 SDK, a large build that needs `protoc`, and the Succinct toolchain: its build script compiles `guest/` with `sp1-build`, using the versions of `guest/Cargo.lock` (`--locked`) and writing the paths of this machine under fixed names (see the next section) |
 
 SP1 crates are pinned with `=6.10.0` (`sp1-zkvm` in the guest, `sp1-sdk` and `sp1-build` in `sp1/`), the
 release installed with `sp1up --version v6.10.0` (commit `d83ed91`). The SP1 API used was read in the
-source at that tag (`research/evidence/sp1-findings.md`, section H8).
+source at that tag (`research/evidence/sp1-findings.md`, sections H8, H9 and H10).
+
+## The guest program and the folder of the checkout
+
+Cycle counts and prover gas are figures of one program, and SP1's prover gas depends on the addresses
+the code of that program lies at. So a clean checkout in any folder must build the program the records
+were made with. Two things in the build see to that:
+
+- `sp1/build.rs` passes two `--remap-path-prefix` flags to the compiler of the guest. In the file names
+  that the compiler writes into the program for its panic messages, cargo's home, where the sources of
+  the registry crates lie, becomes `cargo-home`, and the repository root would become `zkvm-inference`.
+- `guest/` reaches `model`, `claim` and `check` through three symbolic links of those names in its own
+  folder (`guest/model` is a link to `../model`, and so on), not by the paths `../model`. The three
+  crates then lie inside the guest's workspace. Cargo gives their files to the compiler by relative
+  paths, so the program names them `model/src/forward.rs` and the like, and the hash that cargo hands
+  the compiler for each crate, which ends up in the names of the symbols, no longer depends on the
+  folder. Cargo also counts the three as members of the guest's workspace, which is why
+  `guest/Cargo.toml` repeats the `[workspace.package]` keys of the top-level `Cargo.toml`. They are
+  still members of the top-level workspace by their real paths, and the top-level workspace still
+  needs nothing of SP1.
+
+Why it matters: built without the two, the program differed from folder to folder, and the same request
+reported a gas figure one unit apart in two checkouts, with the same cycle count (the two figures
+measured, their difference derived: `research/runs/M3-exit-test.md`, section 8; what was read in SP1's
+source is in `research/evidence/sp1-findings.md`, section H10).
+
+```
+crates/sp1/target/release/intgpt2-sp1 program
+```
+
+prints one line about the guest program the command was built with: `bytes` and `sha256`, the size and
+the SHA-256 of its ELF file. Compare the line with the one in the transcript: if it is the same, the
+checkout runs the recorded program. The exit test of M3 and `scripts/m3-extra-runs.sh` print the line.
+
+What is known and what is not:
+
+- The line is the same in every folder of the transcript: its two clones, which lie in folders with
+  paths of different lengths, and a third folder with a longer path still (measured;
+  `research/runs/M3-exit-test.md`, sections 2, 5 and 8). So is the prover gas of each request that more
+  than one of them ran.
+- This is not SP1's reproducible build, which compiles in Docker, and nothing was tried on another
+  machine, operating system or build of the toolchain. No verification key was computed.
+- The links are symbolic links in the repository. A checkout on a system that does not make them, as
+  git on Windows may not, does not build the guest; that was not tried either.
+
+`sp1/tests/program.rs` holds the build to what one checkout can show: the program must not contain the
+repository root, the home directory, cargo's home or rustup's home as a string; it must name the
+sources of the three crates by their place in the guest's workspace and those of the registry crates
+under `cargo-home`; the three links must be there; and the `[workspace.package]` keys of the two
+workspaces must be equal.
 
 ## What the guest does
 
-Input, from SP1's input stream: the claim as bytes, then the weights file. The guest stops with a panic,
-which SP1 reports as exit code 1, unless
+Input, from SP1's input stream: the claim as bytes, then the weights file, then, in mode checked only, the
+hints. The guest stops with a panic, which SP1 reports as exit code 1, unless
 
 1. the claim is well formed and names the semantics `intgpt2-v1`;
 2. the SHA-256 of the weights file equals the model commitment in the claim, and the file is a valid
    weights file (SPEC-0003, section 5.3);
 3. at every reply position the reply token is the top token of the logits at the position before, for the
-   forward pass over the prompt followed by the reply (`specs/SPEC-0001-claim.md`, section 3).
+   forward pass over the prompt followed by the reply (`specs/SPEC-0001-claim.md`, section 3);
+4. in mode checked: the hints have exactly the number of values the request implies, every hinted product
+   passes its check, and every hint is used (SPEC-0002, sections 4 and 8).
 
 Then it commits, as public values, the claim byte for byte as it read it, followed by 32 bytes: the
 SHA-256 of the logits it compared, as little-endian int32, position after position. **That digest is a
 test aid**: it lets a test compare the guest's logits with the native ones bit for bit. It is not part of
 the claim of SPEC-0001 and would be dropped from a prover.
 
-Three things to know about it:
+Things to know about it:
 
 - The forward pass runs over all `P + R` positions, in three calls of `Model::extend`: positions `0` to
   `P - 2` without the output head, positions `P - 1` to `P + R - 2` with it, and the last position without
-  it. The last reply token predicts nothing, so SPEC-0001 does not need the pass at its position; it is
-  made all the same, so that a request has the positions that the yardstick and `model/designs.py`
-  count.
+  it (`intgpt2_check::calls`; two calls if the prompt has one token). The last reply token predicts
+  nothing, so SPEC-0001 does not need the pass at its position; it is made all the same, so that a request
+  has the positions that the yardstick and `model/designs.py` count.
 - The mode is a field of the claim and so of the public values. It says how the guest computed, not what
-  is claimed. In `src/main.rs` it chooses the implementation of `Products` and nothing else: mode checked
-  will put its own implementation there.
+  is claimed. In `src/main.rs` it chooses the implementation of `Products`, and with it what the guest
+  reads; the forward pass is the same code in both modes and does not know which one runs.
+- Mode checked, in the order of `plan/ARCHITECTURE.md`, "Data flow": the guest reads all hints as one
+  buffer and hashes them into one digest; only then does it derive the seed of its challenges, from the
+  model commitment, the semantics identifier, the prompt, the reply and that digest; then the forward
+  pass runs with every product taken from the hints and checked. The pass over a weight matrix is made
+  once, at the first product with that matrix, and the running sums of the attention checks go on from
+  one call of the forward pass to the next (`check/src/checked.rs`).
+- The hints are read where they lie: the guest looks at the input buffer as 32-bit integers, with one
+  `unsafe` block (`as_i32s` in `src/main.rs`) that checks length and alignment first. SP1 reads an input
+  buffer to an address that is a multiple of eight.
 - The encoding of the claim is the one of this build (`claim/src/lib.rs`). SPEC-0001 leaves the encoding
-  of the public inputs open.
+  of the public inputs open. The encoding and the order of the hints are in SPEC-0002, section 8.
 
 ## Cycle tracking
 
@@ -65,8 +128,13 @@ in it has 6 cycles (measured: the region `empty` of every run).
 |---|---|
 | `hash-weights` | SHA-256 of the weights file |
 | `load-weights` | `Model::new`: the validity rules and decoding the int32 arrays |
-| `forward` | the three calls of the forward pass; the next two groups lie inside it |
-| `product-1-attn` to `product-7-head` | the seven kinds of matrix product of SPEC-0003, section 7: every call of `Products` |
+| `hash-hints` | mode checked: SHA-256 of all hints |
+| `derive-seed` | mode checked: the hash that gives the seed of the challenges |
+| `forward` | the calls of the forward pass; the groups below lie inside it |
+| `product-1-attn` to `product-7-head` | the seven kinds of matrix product of SPEC-0003, section 7: every call of `Products`. In mode plain a call computes the product. In mode checked it copies the result from the hints and checks it; the next three groups lie inside these regions, and what is left of a product region is the sums of the check |
+| `take-1-attn` to `take-7-head` | mode checked: copying the hinted values of a product into its output |
+| `challenges-1-attn` to `challenges-7-head` | mode checked: deriving the challenge vectors of a check, at the first product that needs them |
+| `weight-pass-1-attn`, `-4-proj`, `-5-fc`, `-6-mlp-proj`, `-7-head` | mode checked: the one pass over a weight matrix, made at the first product with that matrix |
 | `other-embedding` | from the start of a call of the forward pass to its first product: embedding, first LayerNorm, quantise |
 | `other-after-1-attn` to `other-after-7-head` | from the end of a product of that kind to the start of the next product, or to the end of the call. After the scores of a head, for example, come requantisation, the exp table and the normalisation, until the mix of that head starts |
 | `argmax` | the arg-max rule at the reply positions |
@@ -74,7 +142,9 @@ in it has 6 cycles (measured: the region `empty` of every run).
 | `commit` | writing the public values |
 | `empty` | nothing: two markers one after the other |
 
-`model/m2_guest.py` turns these lines into the figures the documents quote.
+`model/m2_guest.py` turns these lines into the figures the documents quote for mode plain, and
+`model/m3_checked.py` for mode checked. `model/guest_loops.py` prints the inner loops of the products
+and of their checks as the compiler left them in the guest.
 
 ## Commands
 
@@ -82,7 +152,7 @@ From the repository root. The first block needs nothing of SP1; `out/gpt2-int.bi
 `scripts/m1-setup.sh` first.
 
 ```
-cargo test                      # model, claim, host; with overflow checks
+cargo test                      # model, claim, check, host; with overflow checks
 cargo test --release
 cargo build --release
 target/release/intgpt2 digests --weights out/gpt2-int.bin --tokens tests/prompts/prompts.tokens.txt --layers
@@ -90,30 +160,49 @@ target/release/intgpt2 greedy  --weights out/gpt2-int.bin --tokens tests/prompts
 target/release/intgpt2 commit  --weights out/gpt2-int.bin
 target/release/intgpt2 make-request --weights out/gpt2-int.bin --tokens tests/prompts/prompts.tokens.txt --id p01 --prompt 16 --new 16
 target/release/intgpt2 request --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt
+target/release/intgpt2 witness --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt --out out/m3/hints-16x16.bin
+target/release/intgpt2 check   --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt --hints out/m3/hints-16x16.bin
 ```
 
 `make-request` prints a request file: the first 16 tokens of sequence `p01` as the prompt, and the greedy
 reply of 16 tokens that the model writes to them. `request` prints the native reference for a request
 file: the digest of the logits at the reply positions, and whether the reply is the greedy reply.
+`witness` is the native run that produces the hints of mode checked: it makes the calls of the forward
+pass that the guest makes, computes every matrix product on all cores, and writes the results in order
+as little-endian int32 (the folder of `--out` must exist: `mkdir -p out/m3`). `check` runs natively, on
+one thread, what the guest does with a hints file in mode checked, and prints how many
+multiply-accumulates the checks took (the line `CHECKED`); it exits non-zero if a check fails.
 
 The second block needs the SP1 toolchain and `protoc` (root `README.md`, "Set up"):
 
 ```
-(cd crates/sp1 && cargo test --release)     # the guest against native on the synthetic models; a few seconds once built
+(cd crates/sp1 && cargo test --release)     # the guest against native on the synthetic models, both modes; a few seconds once built
 (cd crates/sp1 && cargo build --release)
 crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt
-scripts/m2-exit-test.sh                     # the same run with its checks and derived figures
+crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt --mode checked --hints out/m3/hints-16x16.bin
+crates/sp1/target/release/intgpt2-sp1 program   # which guest program this is: see the section above
+scripts/m2-exit-test.sh                     # the run in mode plain with its checks and derived figures
+scripts/m3-exit-test.sh                     # the run in mode checked with its checks and derived figures
+python3 -I model/guest_loops.py             # the inner loops of the guest, from its disassembly
 ```
 
 `execute` runs the guest on the request, computes the native reference and compares the committed claim,
 the verdict on the reply and the digest of the logits; any difference prints `MISMATCH` and exits
-non-zero. Add `--no-gas` for the bare executor, which reports no cycle count and needs far less memory.
-The run on GPT-2 124M with 16 + 16 tokens took 245.1 s and a peak memory footprint of 5.30 GB on the
-development machine; with `--no-gas`, 235.1 s and 0.69 GB (measured, one run each:
-`research/runs/M2-exit-test.md`, sections 2 and 4).
+non-zero. With `--mode checked` the guest gets the hints of `--hints`, or, without that option, hints
+made by a native run inside the command; before the guest runs, the command runs the check natively on
+the same hints. Add `--no-gas` for the bare executor, which reports no cycle count and needs far less
+memory. Run times and memory of the runs on GPT-2 124M, measured on the development machine, are in
+`research/runs/M2-exit-test.md` (mode plain: sections 2 and 4) and `research/runs/M3-exit-test.md` (mode
+checked: sections 2 and 4); the root `README.md` has the table.
 
-The tests of `model`, `claim` and `host` read the vectors and synthetic models under `tests/`; they need no
-download. So do the tests of `sp1`, which run the guest on the three synthetic models: every request
-accepted, with the digest of the logits equal to the native one, and the claims the guest must refuse (a
-wrong reply token, another commitment, a changed weight byte, another semantics identifier, mode
-checked, a token id outside the vocabulary, too many positions, bytes that are not a claim).
+The tests of `model`, `claim`, `check` and `host` read the vectors and synthetic models under `tests/`;
+they need no download. So do the tests of `sp1`, which run the guest on the three synthetic models. In
+mode plain: every request accepted, with the digest of the logits equal to the native one, and the
+claims the guest must refuse (a wrong reply token, another commitment, a changed weight byte, another
+semantics identifier, a token id outside the vocabulary, too many positions, bytes that are not a
+claim). In mode checked: every request accepted with the digest of mode plain and of the native run; one
+wrong hinted value, at a place in each kind of product, makes the guest fail; and the hints the guest
+must refuse (none, too few, too many, not a whole number of values, those of another request, honest
+hints for a reply that is not the greedy reply). The full set of tamper tests on GPT-2 124M is milestone
+M4. A second file of tests, `sp1/tests/program.rs`, is about the guest program as built and runs
+nothing in the executor (see "The guest program and the folder of the checkout").

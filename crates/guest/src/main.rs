@@ -16,29 +16,41 @@
 //! SHA-256 of the logits it computed. That digest is a test aid for comparing the guest with the
 //! native forward pass; it is not part of the claim of SPEC-0001.
 //!
-//! Two modes behind one field of the claim. Plain (design 1, milestone M2): the guest computes
-//! every matrix product itself, with `intgpt2_model::Direct`. Checked (design 2, milestone M3):
-//! not built; the guest refuses it. The mode decides only which implementation of
-//! `intgpt2_model::Products` the forward pass gets, in `main` below.
+//! Two modes behind one field of the claim. The mode decides which implementation of
+//! `intgpt2_model::Products` the forward pass gets, and what the guest reads for it; the forward
+//! pass itself is the same code in both.
+//!
+//! - Plain (design 1, milestone M2): the guest computes every matrix product itself, with
+//!   `intgpt2_model::Direct`.
+//! - Checked (design 2, milestone M3): the guest computes no matrix product. It reads a third
+//!   input, the hints: the result of every product, computed by the host. It hashes all of them,
+//!   derives its challenges from that digest and the claim, and then runs the forward pass with
+//!   `intgpt2_check::Checked`, which takes each product from the hints and checks it by a random
+//!   projection (`specs/SPEC-0002-checked-matmul.md`). It also stops unless the hints have
+//!   exactly the length the request implies, every check passes and every hint is used.
 //!
 //! The numbered steps in the comments are those of `plan/ARCHITECTURE.md`, "Data flow". Nothing is
-//! proved by running this program in SP1's executor, and no security claim is made for it.
+//! proved by running this program in SP1's executor, and no security claim is made for it:
+//! SPEC-0002 is a draft, and whether a wrong hint can pass its check has not been worked out.
 //!
 //! Cycle tracking. The program prints the marker lines of SP1's cycle tracker, as read in SP1's
 //! source at release 6.10.0 (`crates/core/executor/src/minimal/write.rs`): a line
 //! `cycle-tracker-report-start: NAME` and a line `cycle-tracker-report-end: NAME` on standard
 //! output make the executor add the cycles between the two to a total for NAME, when the host is
 //! built with the feature `profiling` of `sp1-sdk`. Each marker is one `write` syscall of a
-//! constant string. The regions are listed in `REGIONS`; `crates/README.md` says what each covers.
+//! constant string. `crates/README.md` says what each region covers.
 #![no_main]
 sp1_zkvm::entrypoint!(main);
 
+use intgpt2_check::{calls, hints_digest, Checked, Marks, Part, Seed};
 use intgpt2_claim::{Claim, MODE_CHECKED, MODE_PLAIN};
-use intgpt2_model::{
-    prim, Direct, Kind, Logits, Model, NoObserver, ProductId, Products, SEMANTICS_ID,
-};
+use intgpt2_model::{prim, Direct, Kind, Model, NoObserver, ProductId, Products, SEMANTICS_ID};
 use sha2::{Digest, Sha256};
 use sp1_zkvm::io;
+
+// The hints are read as 32-bit integers where they lie (`as_i32s`), which is the little-endian
+// encoding of SPEC-0002 only on a little-endian machine. SP1's guest target is one.
+const _: () = assert!(cfg!(target_endian = "little"));
 
 /// A region of the cycle tracker: its two marker lines.
 struct Region {
@@ -47,7 +59,7 @@ struct Region {
 }
 
 macro_rules! region {
-    ($name:literal) => {
+    ($name:expr) => {
         Region {
             start: concat!("cycle-tracker-report-start: ", $name, "\n").as_bytes(),
             end: concat!("cycle-tracker-report-end: ", $name, "\n").as_bytes(),
@@ -55,35 +67,43 @@ macro_rules! region {
     };
 }
 
+/// Seven regions, one per kind of matrix product (SPEC-0003, section 7).
+macro_rules! regions {
+    ($prefix:literal) => {
+        [
+            region!(concat!($prefix, "1-attn")),
+            region!(concat!($prefix, "2-scores")),
+            region!(concat!($prefix, "3-mix")),
+            region!(concat!($prefix, "4-proj")),
+            region!(concat!($prefix, "5-fc")),
+            region!(concat!($prefix, "6-mlp-proj")),
+            region!(concat!($prefix, "7-head")),
+        ]
+    };
+}
+
 // Outside the forward pass.
 const EMPTY: Region = region!("empty");
 const HASH_WEIGHTS: Region = region!("hash-weights");
 const LOAD_WEIGHTS: Region = region!("load-weights");
+const HASH_HINTS: Region = region!("hash-hints");
+const DERIVE_SEED: Region = region!("derive-seed");
 const FORWARD: Region = region!("forward");
 const ARGMAX: Region = region!("argmax");
 const LOGITS_DIGEST: Region = region!("logits-digest");
 const COMMIT: Region = region!("commit");
-// Inside the forward pass: the seven kinds of matrix product (SPEC-0003, section 7) ...
-const PRODUCT: [Region; 7] = [
-    region!("product-1-attn"),
-    region!("product-2-scores"),
-    region!("product-3-mix"),
-    region!("product-4-proj"),
-    region!("product-5-fc"),
-    region!("product-6-mlp-proj"),
-    region!("product-7-head"),
-];
-// ... and everything between two products, named after the product before it.
+// Inside the forward pass: every call of `Products`, by kind of product. In mode plain a call
+// computes the product; in mode checked it takes the result from the hints and checks it.
+const PRODUCT: [Region; 7] = regions!("product-");
+// Everything between two products, named after the product before it.
 const BEFORE_FIRST: Region = region!("other-embedding");
-const AFTER: [Region; 7] = [
-    region!("other-after-1-attn"),
-    region!("other-after-2-scores"),
-    region!("other-after-3-mix"),
-    region!("other-after-4-proj"),
-    region!("other-after-5-fc"),
-    region!("other-after-6-mlp-proj"),
-    region!("other-after-7-head"),
-];
+const AFTER: [Region; 7] = regions!("other-after-");
+// Mode checked only, inside a product region: copying the hinted values, deriving the challenges
+// of a check, and the one pass over a weight matrix. What is left of a product region is the
+// check proper: the sums over the hinted values and the operands.
+const TAKE: [Region; 7] = regions!("take-");
+const CHALLENGES: [Region; 7] = regions!("challenges-");
+const WEIGHT_PASS: [Region; 7] = regions!("weight-pass-");
 
 #[inline(always)]
 fn start(region: &Region) {
@@ -104,6 +124,30 @@ fn index(kind: Kind) -> usize {
         Kind::Fc => 4,
         Kind::MlpProj => 5,
         Kind::Head => 6,
+    }
+}
+
+/// The parts of a checked product, as regions of the cycle tracker.
+struct PartRegions;
+
+impl PartRegions {
+    fn region(part: Part, kind: Kind) -> &'static Region {
+        let table = match part {
+            Part::Take => &TAKE,
+            Part::Challenges => &CHALLENGES,
+            Part::WeightPass => &WEIGHT_PASS,
+        };
+        &table[index(kind)]
+    }
+}
+
+impl Marks for PartRegions {
+    fn start(&mut self, part: Part, kind: Kind) {
+        start(Self::region(part, kind));
+    }
+
+    fn end(&mut self, part: Part, kind: Kind) {
+        end(Self::region(part, kind));
     }
 }
 
@@ -179,58 +223,45 @@ impl<P: Products> Products for Tracked<P> {
     }
 }
 
-/// One call of the forward pass over further tokens, with its cycles attributed.
-fn extend<P: Products>(
-    model: &Model,
-    st: &mut intgpt2_model::State,
-    tokens: &[u32],
-    want: Logits,
-    prod: &mut Tracked<P>,
-) -> Vec<i32> {
-    prod.begin();
-    let logits = model
-        .extend(st, tokens, want, prod, &mut NoObserver)
-        .expect("a token id or the number of positions is outside what the model accepts");
-    prod.finish();
-    logits
-}
-
 /// Steps 5 and 6: the forward pass over the prompt followed by the reply, and the arg-max rule
-/// at every reply position. Returns the SHA-256 of the logits it compared.
-fn run<P: Products>(model: &Model, claim: &Claim, prod: P) -> [u8; 32] {
+/// at every reply position. Returns the SHA-256 of the logits it compared, and `prod` as the
+/// forward pass left it.
+fn run<P: Products>(model: &Model, claim: &Claim, prod: P) -> ([u8; 32], P) {
     let (p, r) = (claim.prompt.len(), claim.reply.len());
     let tokens: Vec<u32> = claim.prompt.iter().chain(&claim.reply).copied().collect();
     let vocab = model.w.cfg.vocab;
     let mut prod = Tracked::new(prod);
     let mut st = model.start();
 
-    // One pass over the p + r positions, in three calls, because the output head is needed only
-    // where a reply token is predicted: at positions p - 1 to p + r - 2. A position depends only
-    // on the tokens up to it (SPEC-0003, section 4.11), so the calls give what one call would.
+    // One pass over the p + r positions, in the calls of `intgpt2_check::calls`: three, because
+    // the output head is needed only where a reply token is predicted, at positions p - 1 to
+    // p + r - 2. A position depends only on the tokens up to it (SPEC-0003, section 4.11), so the
+    // calls give what one call would. The last reply token predicts nothing, and SPEC-0001 does
+    // not need the forward pass at its position. It is processed all the same, so that the
+    // request has the p + r positions that the yardstick and the estimates of model/designs.py
+    // count. In mode checked the order of the hints follows from these calls.
     start(&FORWARD);
-    if p > 1 {
-        extend(model, &mut st, &tokens[..p - 1], Logits::None, &mut prod);
+    let mut logits = Vec::new();
+    for call in calls(p, r) {
+        prod.begin();
+        let out = model
+            .extend(
+                &mut st,
+                &tokens[call.first..call.end],
+                call.logits(),
+                &mut prod,
+                &mut NoObserver,
+            )
+            .expect("a token id or the number of positions is outside what the model accepts");
+        prod.finish();
+        if call.head {
+            logits = out;
+        }
     }
-    let logits = extend(
-        model,
-        &mut st,
-        &tokens[p - 1..p + r - 1],
-        Logits::All,
-        &mut prod,
-    );
-    // The last reply token predicts nothing, and SPEC-0001 does not need the forward pass at its
-    // position. It is processed all the same, so that the request has the p + r positions that
-    // the yardstick and the estimates of model/designs.py count.
-    extend(
-        model,
-        &mut st,
-        &tokens[p + r - 1..],
-        Logits::None,
-        &mut prod,
-    );
     end(&FORWARD);
 
     start(&ARGMAX);
+    assert!(logits.len() == r * vocab);
     for (row, &token) in logits.chunks_exact(vocab).zip(&claim.reply) {
         assert!(
             prim::argmax(row) as u32 == token,
@@ -252,7 +283,21 @@ fn run<P: Products>(model: &Model, claim: &Claim, prod: P) -> [u8; 32] {
     }
     let digest = hasher.finalize().into();
     end(&LOGITS_DIGEST);
-    digest
+    (digest, prod.inner)
+}
+
+/// The hint buffer as 32-bit integers, where it lies: no value is copied or decoded.
+fn as_i32s(bytes: &[u8]) -> &[i32] {
+    assert!(
+        bytes.len() % 4 == 0 && bytes.as_ptr() as usize % 4 == 0,
+        "the hints are not a whole number of aligned 32-bit values"
+    );
+    // SAFETY: the pointer is aligned for i32 and the length is a multiple of four, both checked
+    // above; every bit pattern is an i32; the result borrows `bytes`, so it lives no longer; the
+    // bytes were written by SP1's read of the input (`sp1_zkvm::io::read_vec`, which reads into
+    // a buffer at an address that is a multiple of eight: `crates/zkvm/entrypoint/src/lib.rs`
+    // at release 6.10.0).
+    unsafe { core::slice::from_raw_parts(bytes.as_ptr().cast::<i32>(), bytes.len() / 4) }
 }
 
 pub fn main() {
@@ -282,11 +327,46 @@ pub fn main() {
     let model = Model::new(&weights).expect("the weights file is not valid");
     end(&LOAD_WEIGHTS);
 
-    // Steps 3 and 4 (the hints and the challenges) belong to mode checked. The mode chooses the
-    // implementation of the matrix products and nothing else.
+    // The mode chooses the implementation of the matrix products, and nothing else of the
+    // forward pass.
     let logits_digest = match claim.mode {
-        MODE_PLAIN => run(&model, &claim, Direct),
-        MODE_CHECKED => panic!("mode checked is milestone M3: not built"),
+        MODE_PLAIN => run(&model, &claim, Direct).0,
+        MODE_CHECKED => {
+            // Step 3: all hints, read as one buffer and hashed into one digest before any
+            // challenge exists.
+            let hint_bytes = io::read_vec();
+            start(&HASH_HINTS);
+            let digest = hints_digest(&hint_bytes);
+            end(&HASH_HINTS);
+            // Step 4: the seed of every challenge, from the claim and that digest. The challenge
+            // vectors themselves are expanded from the seed when a check first needs them; each
+            // is a function of the seed and of the label of its check alone.
+            start(&DERIVE_SEED);
+            let seed = Seed::new(
+                &claim.commitment,
+                &claim.semantics,
+                &claim.prompt,
+                &claim.reply,
+                &digest,
+            );
+            end(&DERIVE_SEED);
+            // Step 5, with every product taken from the hints and checked. `Checked::new` requires
+            // the hints to have exactly the length the request implies; a failed check panics.
+            let checked = Checked::new(
+                seed,
+                as_i32s(&hint_bytes),
+                &model.w.cfg,
+                claim.prompt.len(),
+                claim.reply.len(),
+                PartRegions,
+            )
+            .expect("the hints do not have the length the request implies")
+            .panic_on_failure();
+            let (logits_digest, checked) = run(&model, &claim, checked);
+            // Every hint must have been used.
+            checked.finish().expect("hints are left over");
+            logits_digest
+        }
         _ => unreachable!("Claim::decode accepts no other mode"),
     };
 

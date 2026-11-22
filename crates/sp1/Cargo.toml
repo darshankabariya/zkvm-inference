@@ -1,5 +1,6 @@
 # The SP1 side of the host: builds the guest of ../guest, runs it in SP1's local executor and
-# compares what it commits with the native reference of ../host. Milestone M2: execute only.
+# compares what it commits with the native reference of ../host. Execute only: mode plain since
+# milestone M2, mode checked since milestone M3.
 #
 # A Cargo workspace of its own, kept out of the top-level workspace on purpose: the SP1 SDK is a
 # large build and needs protoc and the Succinct toolchain, and `cargo test` at the repository
@@ -28,6 +29,9 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 intgpt2-model = { path = "../model" }
 intgpt2-claim = { path = "../claim" }
 intgpt2-host = { path = "../host" }
+intgpt2-check = { path = "../check" }
+# For the digest of the guest program (`intgpt2-sp1 program`). The version that crates/host uses.
+sha2 = "=0.10.9"
 
 [build-dependencies]
 sp1-build = "=6.10.0"

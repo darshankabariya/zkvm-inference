@@ -17,11 +17,14 @@ what is still a guess. It contains no build planning; that lives in `../plan/`.
 7. The way out is to stop proving multiply-adds one by one. There are three paths (below).
 8. None of the ideas is new. What was not found is a built and measured version on a general zkVM for a real
    language model (`03-prior-art.md`).
-9. Design 1's figures are derived from measured inputs. The figures for the three paths are rough estimates.
+9. Design 1's figures are derived from measured inputs. The figures for the three paths are rough
+   estimates, except that path A was built and run for one small model, GPT-2 124M: there its cycles are
+   measured, and its figure for Llama 3.1 8B uses the measured cost of the check as a projection.
 10. Nothing has been run on a GPU. One zkVM, SP1, has been run in its local executor: for a toolchain spike
-    on 21 Nov 2026, and on 22 Nov 2026 for the whole integer forward pass of GPT-2 124M as ordinary code
-    on a short request (`05-open-questions.md`, "What milestone M0 measured" and "What milestone M2
-    measured"). Nothing has been proved.
+    on 21 Nov 2026, and on 22 Nov 2026 for the whole integer forward pass of GPT-2 124M, first as ordinary
+    code on a short request and then with every matrix product checked instead of computed, up to a full
+    request (`05-open-questions.md`, "What milestone M0 measured", "What milestone M2 measured" and "What
+    milestone M3 measured"). Nothing has been proved, and no security claim is made for the check.
 
 ## The three paths
 
@@ -31,7 +34,7 @@ what is still a guess. It contains no build planning; that lives in `../plan/`.
 | Analogy | An auditor mixes the finished totals with secret random numbers and compares one number per row | The workshop buys one machine for the job that never stops | A kitchen of stations with a chef who can still do a step by hand |
 | Change to the zkVM | none | one precompile, once | several precompiles, once |
 | A new model needs | new guest code | new guest code | new guest code; uncovered operations run slower, not blocked |
-| Estimated cost, × serving | about 10^5 | 2 x 10^4 to 1.5 x 10^5 | 10^3 to 10^4 class |
+| Estimated cost, × serving | 2 x 10^5 to 3 x 10^5 (projected from rates measured on GPT-2 124M) | 2 x 10^4 to 1.5 x 10^5 | 10^3 to 10^4 class |
 | What it depends on | instructions per checked product and per other value | the precompile's own cost through the zkVM's memory | where tensors live; which operations to cover |
 | Main doubt | the other 5.5 billion values dominate; the randomness needs a security argument | small gain over path A; needs the zkVM's maintainers | is it still a general-purpose zkVM |
 
@@ -45,18 +48,19 @@ path B from one operation to a small set.
 | `00-question.md` | the question, the yardstick, the terms |
 | `01-baseline.md`, short answer and section 4 | what ordinary code costs and where the cost goes |
 | `02-designs.md` | the three paths, the budget argument, every estimate and its assumptions |
-| `../specs/SPEC-0002-checked-matmul.md` | how the check of path A works, step by step |
-| `../specs/SPEC-0003-integer-gpt2.md` | the integer version of GPT-2 that the first build is about, and the matrix products the check will have to cover |
+| `../specs/SPEC-0002-checked-matmul.md` | how the check of path A works, step by step, as it was built for GPT-2 124M; a draft with no security claim |
+| `../specs/SPEC-0003-integer-gpt2.md` | the integer version of GPT-2 that the first build is about, and the matrix products the check covers |
 | `FAQ.md` | the questions already asked, with short answers |
 | `03-prior-art.md` | who has done what |
-| `04-zkvm-choice.md` | how the six zkVMs differ, why SP1 was chosen, and what milestone M0 confirmed |
-| `05-open-questions.md` | what is assumed or unknown, and what milestones M0, M1 and M2 measured |
+| `04-zkvm-choice.md` | how the six zkVMs differ, why SP1 was chosen, and what milestones M0, M2 and M3 confirmed or showed on SP1 |
+| `05-open-questions.md` | what is assumed or unknown, and what milestones M0, M1, M2 and M3 measured |
 | `01-baseline.md`, section 3 | the per-zkVM facts, when a detail is needed |
 | `06-sources.md`, `../research/evidence/` | where each figure comes from |
 
 `../model/model.py` and `../model/designs.py` print every derived figure of the estimates; the scripts
-`m0_sp1.py`, `m1_products.py`, `m1_runs.py` and `m2_guest.py` beside them print the figures derived from
-the runs of the milestones. `explainer.html` is a self-contained page with an analogy and an interactive
+`m0_sp1.py`, `m1_products.py`, `m1_runs.py`, `m2_guest.py` and `m3_checked.py` beside them print the
+figures derived from the runs of the milestones, and `m3_bounds.py` the bounds of the sums inside the
+check. `explainer.html` is a self-contained page with an analogy and an interactive
 demo for each design; open it in a browser.
 
 ## Solid, borrowed, guessed
@@ -67,8 +71,10 @@ demo for each design; open it in a browser.
   the facts about each zkVM read from its source.
 - **Borrowed:** prover speeds, published by the zkVM teams on Ethereum workloads; tessera's unit costs,
   measured by that project on one H100.
-- **Guessed:** 15 instructions per product in the check; 5 to 40 per other value; the cost of reading and
-  hashing hints; that a large batch can share one weight pass; everything about path C's cost.
+- **Guessed:** 5 to 40 instructions per other value of Llama 3.1 8B; that a large batch can share one
+  weight pass; that the check, as built, is enough for a security statement; everything about path C's
+  cost. Until 22 Nov 2026 the cost of a product in the check (15 instructions) and of the hints were
+  guesses too; they are measured now, on one small model (below).
 - **First figures from a spike (21 Nov 2026, SP1's executor):** one int8 x field product in the field
   2^61 - 1 takes 11 cycles, and the two products of a two-challenge check take 19 (measured, as the
   difference between two runs); SHA-256 over input costs 3.41 cycles per byte but 12.7 units of SP1's
@@ -84,13 +90,24 @@ demo for each design; open it in a browser.
   for bit and takes 24,147,804,228 cycles (measured), 97.26 % of them in the matrix products (derived).
   What is not a matrix product, a hash or the loading of the weights takes 19.77 cycles per nonlinear
   value (derived): a first figure inside the guessed 5 to 40, from a short request and untuned code.
+- **Measured for path A in a zkVM's executor (22 Nov 2026, SP1, nothing proved, no security claim):**
+  the same model with every matrix product taken as a hint and checked by a random projection gives the
+  same integers. A request of 16 + 16 tokens takes 3,260,186,740 cycles, 7.41 times fewer than as ordinary
+  code; a full request of 512 + 512 tokens takes 22,108,731,834 (measured), where ordinary code projects
+  to 8.60 x 10^11. One product of the check with its two challenges costs 18 to 20 cycles, a hinted value
+  15.13, every other value 19.08 (derived from the measured cycles). On the full request the other values
+  are 38.08 % of the cycles and hashing the hints and the weights 14.03 %, or 36.87 % in SP1's prover gas
+  (derived; the gas projected). One model, one zkVM, untuned code.
 
 ## Questions that would move the picture most
 
-1. How many instructions do the check and the other values really take? (Q1, Q2) Decides whether path A is
-   10^5 or several times off, and whether path B is worth anything. For the other values there is a first
-   figure from the plain guest, about 20 cycles each (derived, 22 Nov 2026); for the check there are only
-   the spike figures.
+1. How many instructions do the check and the other values really take? (Q1, Q2) Measured on GPT-2 124M
+   on 22 Nov 2026: 18 to 20 cycles per product of the check with both challenges, 19 per other value
+   (derived from measured cycles). That puts path A at 2 x 10^5 to 3 x 10^5 for Llama 3.1 8B (projected)
+   and leaves path B a smaller gain than was thought: on a full request of GPT-2 the sums that a
+   precompile would replace are 10.63 %, 14.43 %, 9.15 % and 7.82 % of path A's cycles, and the other
+   values alone are 38.08 % (derived). Open: the other values of another architecture, a 32-bit
+   instruction set, and whether any of it is worth tuning.
 2. Is the in-guest randomness sound as specified, and can a batch share it? (Q8, Q9)
 3. Does a published prover speed carry over to this workload? (Q4)
 4. For path C: do tensors live in the zkVM's memory or outside it? (Q20) The two answers differ by 40 times.

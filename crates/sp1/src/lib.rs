@@ -1,5 +1,6 @@
 //! The SP1 side of the host: runs the guest of `crates/guest` in SP1's local executor (no
-//! proving) and compares what it commits with the native forward pass of `crates/host`.
+//! proving) and compares what it commits with the native forward pass of `crates/host`. In mode
+//! checked the guest gets a third input, the hints (`intgpt2_host::witness` makes them).
 //!
 //! SP1 API as read in the source of release 6.10.0 (commit d83ed91): `ProverClient::builder()
 //! .light()` builds a client that executes but cannot prove; `client.execute(elf, stdin)` returns
@@ -12,11 +13,29 @@ use std::time::{Duration, Instant};
 
 use intgpt2_claim::{split_public_values, Claim};
 use intgpt2_host::{hex, reference, Reference, Threaded};
+use sha2::{Digest, Sha256};
 use sp1_sdk::{
     include_elf, Elf, ExecutionReport, LightProver, Prover, ProverClient, SP1PublicValues, SP1Stdin,
 };
 
 pub const GUEST_ELF: Elf = include_elf!("intgpt2-guest");
+
+/// One line about the guest program this crate was built with: the size and the SHA-256 of its
+/// ELF file. Cycle counts and prover gas are figures of that program, and SP1's prover gas
+/// depends on the addresses its code lies at, so a record of a run names the program with this
+/// line. The file is built to be the same in every folder the repository is checked out in
+/// (`build.rs`; `../guest/Cargo.toml`; `tests/program.rs`).
+///
+/// This is a way to compare two builds. It is not SP1's identity of a program, the verification
+/// key, which needs the prover's set-up and was not computed.
+pub fn program_line() -> String {
+    let elf: &[u8] = &GUEST_ELF;
+    format!(
+        "PROGRAM bytes={} sha256={}",
+        elf.len(),
+        hex(&Sha256::digest(elf))
+    )
+}
 
 /// One execution of the guest in SP1's executor.
 pub struct Run {
@@ -107,7 +126,7 @@ impl Run {
     }
 }
 
-/// A client that can execute but not prove. Enough for every M2 measurement.
+/// A client that can execute but not prove. Enough for every measurement so far.
 pub async fn client() -> LightProver {
     ProverClient::builder().light().build().await
 }
@@ -120,9 +139,36 @@ pub async fn execute_raw(
     weights_file: &[u8],
     gas: bool,
 ) -> Run {
+    execute_inputs(client, claim_bytes, weights_file, None, gas).await
+}
+
+/// Runs the guest on raw input with a third buffer, which mode checked reads as its hints: the
+/// hinted values as little-endian int32.
+pub async fn execute_raw_checked(
+    client: &LightProver,
+    claim_bytes: &[u8],
+    weights_file: &[u8],
+    hint_bytes: Vec<u8>,
+    gas: bool,
+) -> Run {
+    execute_inputs(client, claim_bytes, weights_file, Some(hint_bytes), gas).await
+}
+
+/// The guest's input stream: the claim, the weights file and, if given, the hints, each one
+/// buffer. The hints are moved into the stream, not copied: for a full request they are large.
+async fn execute_inputs(
+    client: &LightProver,
+    claim_bytes: &[u8],
+    weights_file: &[u8],
+    hint_bytes: Option<Vec<u8>>,
+    gas: bool,
+) -> Run {
     let mut stdin = SP1Stdin::new();
     stdin.write_slice(claim_bytes);
     stdin.write_slice(weights_file);
+    if let Some(hints) = hint_bytes {
+        stdin.write_vec(hints);
+    }
     let start = Instant::now();
     let (public_values, report) = client
         .execute(GUEST_ELF, stdin)
@@ -136,9 +182,32 @@ pub async fn execute_raw(
     }
 }
 
-/// Runs the guest on a claim and a weights file.
+/// Runs the guest on a claim and a weights file: mode plain.
 pub async fn execute(client: &LightProver, claim: &Claim, weights_file: &[u8], gas: bool) -> Run {
     execute_raw(client, &claim.encode(), weights_file, gas).await
+}
+
+/// Runs the guest on a claim, a weights file and hints: mode checked, if the claim says so.
+pub async fn execute_checked(
+    client: &LightProver,
+    claim: &Claim,
+    weights_file: &[u8],
+    hints: &[i32],
+    gas: bool,
+) -> Run {
+    let bytes = intgpt2_check::hints_to_bytes(hints);
+    execute_raw_checked(client, &claim.encode(), weights_file, bytes, gas).await
+}
+
+/// The hints of a claim, from the native forward pass on all cores.
+pub fn hints(claim: &Claim, weights_file: &[u8]) -> Result<Vec<i32>, String> {
+    intgpt2_host::witness(
+        weights_file,
+        &claim.prompt,
+        &claim.reply,
+        &mut Threaded::new(),
+    )
+    .map(|w| w.hints)
 }
 
 /// Compares an accepted run with the claim it was given and with the native forward pass.

@@ -18,6 +18,12 @@ Counts that follow from the dimensions of GPT-2 124M (multiply-adds per kind of 
 nonlinear values) come from model/designs.py; the instruction counts of the int8 kernels from
 model/model.py; the rates of the M0 run from model/m0_sp1.py. Each is imported, not copied.
 
+This script reports the state at milestone M2. Where it sets the run beside the design 2 estimate
+of model/designs.py, it uses the guesses that script held then (15 instructions per
+multiply-accumulate of the check, 10^9 cycles for the hints, 5 to 40 per nonlinear value), which
+model/designs.py keeps for this purpose. Milestone M3 replaced them by measured rates
+(model/m3_checked.py). `recorded()` hands the figures of the recorded run to other scripts.
+
 What it prints:
 - the request: multiply-adds per kind of product and nonlinear values, from the dimensions;
 - the estimate made before the run;
@@ -85,6 +91,7 @@ RE_REGION = re.compile(r"^REGION (\S+) cycles=(\d+) calls=(\d+)$")
 RE_OPCODE = re.compile(r"^OPCODE (\S+) (\d+)$")
 RE_SYSCALL = re.compile(r"^SYSCALL (\S+) (\d+)$")
 RE_ATTENTION = re.compile(r"^native: attention weights (\d+) zero (\d+)$")
+RE_CHECKED = re.compile(r"^CHECKED (.*)$")       # mode checked (milestone M3): model/m3_checked.py reads it
 RE_MEMORY = re.compile(r"^\s*(\d+)\s+(maximum resident set size|peak memory footprint)\s*$")
 RE_REAL = re.compile(r"^\s*([0-9.]+) real\s")
 RE_TIMED = re.compile(r"^\$ /usr/bin/time -l (.*)$")
@@ -135,6 +142,10 @@ def parse(path):
             m = RE_ATTENTION.match(line)
             if m:
                 pending["attention"] = (int(m.group(1)), int(m.group(2)))
+                continue
+            m = RE_CHECKED.match(line)
+            if m:
+                pending["checked"] = {k: int(v) for k, v in (item.split("=", 1) for item in m.group(1).split())}
                 continue
             m = RE_RESULT.match(line)
             if m:
@@ -402,12 +413,12 @@ def report(path):
           f"logits, a test aid) - {load_c:,d} (loading) = {outside:,d} cycles")
     print(f"   over {g['values']:,d} nonlinear values (the count of model/designs.py, defined above) = "
           f"{outside / g['values']:.2f} cycles per nonlinear value (derived)")
-    print(f"   model/designs.py assumes {', '.join(str(v) for v in designs.INSTR_PER_VALUE)} instructions per "
-          f"nonlinear value and is unchanged: this figure is from a request with {g['pairs']:,d} attention pairs "
+    print(f"   model/designs.py assumed {', '.join(str(v) for v in designs.INSTR_PER_VALUE)} instructions per "
+          f"nonlinear value at milestone M2, which left it unchanged: this figure is from a request with {g['pairs']:,d} attention pairs "
           f"per head, where the values per pair are {100.0 * g['values_per_pair'] * g['pairs'] / g['values']:.1f} % "
           f"of the count; at {FULL[0]} + {FULL[1]} tokens they are "
           f"{100.0 * request(designs, *FULL)['values_per_pair'] * request(designs, *FULL)['pairs'] / request(designs, *FULL)['values']:.1f} %. "
-          f"Milestone M3 measures it for the checked guest")
+          f"Milestone M3 measured it for the checked guest (model/m3_checked.py)")
     drivers = {"positions": g["values_per_position"] * g["positions"],
                "pairs": g["values_per_pair"] * g["pairs"], "logits": g["logits"]}
     for driver, label in (("positions", "per position"), ("pairs", "per attention pair"), ("logits", "per logit")):
@@ -444,19 +455,19 @@ def report(path):
           "the share of attention weights that are zero stays what it was here; the softmax stretch grows with "
           "the attention pairs alone")
     p_outside = p_other + p_argmax
-    fixed = full["weight_pass"] + full["per_token"] + full["attention"] + full["hints"]
+    fixed = sum(designs.guesses_gpt2(*FULL).values())
     cases = [fixed + v * full["values"] for v in designs.INSTR_PER_VALUE[1:]]
     print(f"   for design 2, where the products are checked and this part stays as it is: the forward pass "
           f"outside the products and the arg-max project to {p_outside:.2e} cycles, {p_outside / full['values']:.1f} "
-          f"per nonlinear value of that request ({full['values']:,d}). In the design 2 estimate of "
-          f"model/designs.py that would give {fixed + p_outside:.2e} cycles, between its {cases[0]:.2e} at "
+          f"per nonlinear value of that request ({full['values']:,d}). In the design 2 estimate that "
+          f"model/designs.py held at milestone M2 that would give {fixed + p_outside:.2e} cycles, between its {cases[0]:.2e} at "
           f"{designs.INSTR_PER_VALUE[1]} and {cases[1]:.2e} at {designs.INSTR_PER_VALUE[2]} instructions per value "
-          f"(projected; model/designs.py is unchanged, milestone M3 measures the checked guest)")
+          f"(projected at milestone M2; milestone M3 measured the checked guest: model/m3_checked.py)")
     sp1_rate = designs.RATES["SP1, 7.83 M/s (asserted, self-reported)"]
     usd = designs.RTX5090_USD_PER_HOUR
     print(f"   at SP1's published 7.83 M cycles per second per GPU (asserted; Ethereum blocks, not this "
           f"workload): {p_total / sp1_rate / 3600:.1f} GPU-hours, ${p_total / sp1_rate / 3600 * usd:.2f} at "
-          f"${usd:.2f} per RTX 5090-hour (projected), beside {estimate_d1 / sp1_rate / 3600:.1f} GPU-hours and "
+          f"${usd} per RTX 5090-hour (projected), beside {estimate_d1 / sp1_rate / 3600:.1f} GPU-hours and "
           f"${estimate_d1 / sp1_rate / 3600 * usd:.2f} for the estimate")
 
     # ---- wall time and memory ----
@@ -514,6 +525,19 @@ def report(path):
                 sys.exit(f"{path}: no time or memory line after: {t['command']}")
             command = t["command"] if len(t["command"]) <= 70 else t["command"][:67] + "..."
             print(f"  {t['real']:8.2f} s  {t['rss']:>13,d} bytes = {t['rss'] / GB:5.2f} GB  {command}")
+    return {"prompt": prompt, "reply": reply, "cycles": cycles, "gas": gas, "regions": regions,
+            "outside_per_value": outside / g["values"], "full_request_projected": p_total,
+            "executor_rate": cycles / wall}
+
+
+def recorded(path=DEFAULT_TRANSCRIPT):
+    """The figures of the recorded run of the plain guest, for other scripts: cycles and prover gas
+    of the request (measured), its regions, the cycles outside the products per nonlinear value
+    (derived), the projection of the request of 512 + 512 tokens and the executor's rate."""
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()):
+        return report(path)
 
 
 def load_kernel_field_bits():

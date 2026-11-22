@@ -932,3 +932,51 @@ $ python3 -I model/m2_guest.py | sed -n '/^== every execution in the file/,$p'
   (section 5).
 - Mode checked (design 2) is not built. The guest refuses it; a test in `crates/sp1/tests/guest.rs`
   checks that it does.
+
+## Notes added at milestone M3 (22 Nov 2026)
+
+Nothing above was changed. These notes say where the record above no longer matches what the repository
+does or says now.
+
+- **Mode checked is built.** The last item of section 7 was true on the day of this record. Milestone M3
+  built mode checked; its record is `research/runs/M3-exit-test.md`.
+- **Three lines of `python3 -I model/m2_guest.py` are worded differently now.** Sections 3 and 6 show the
+  output of the script as it was at commit `d17e808`. Since milestone M3, `model/designs.py` no longer
+  holds guesses for design 2 but rates measured on the checked guest, and it keeps the guesses of this
+  milestone only so that this script can still print them. The script's figures are the same; three of
+  its lines changed their words:
+  - the line that starts `model/designs.py assumes 5, 10, 40 instructions per nonlinear value and is
+    unchanged` now starts `model/designs.py assumed 5, 10, 40 instructions per nonlinear value at
+    milestone M2, which left it unchanged`, and ends with `Milestone M3 measured it for the checked
+    guest (model/m3_checked.py)`;
+  - the line `for design 2, where the products are checked ...` now says `In the design 2 estimate that
+    model/designs.py held at milestone M2` and ends with `(projected at milestone M2; milestone M3
+    measured the checked guest: model/m3_checked.py)`;
+  - the line with the rental cost printed the price rounded, `$0.60 per RTX 5090-hour`. The price used
+    in the arithmetic was and is 0.602074, and the script now prints `$0.602074 per RTX 5090-hour`. The
+    dollar figures beside it did not change.
+- **The inner loop was read without a recorded command.** Sections 2 and 3 quote the loop
+  `lb, lw, mul, add, addi, addi, bne` "as read in the disassembly of the guest"; no command in this file
+  prints it. Since milestone M3, `python3 -I model/guest_loops.py` prints the inner loops of the built
+  guest, and its output for the guest of M3, whose mode plain has this loop, is recorded in
+  `research/runs/M3-exit-test.md`, section 4. What this file does show for the guest of M2 is the
+  opcode counts of the run per multiply-add (section 3).
+- **Memory of the executor.** Section 6 lists a peak memory footprint of 4.85 and 4.86 GB for the two
+  short requests and of 5.30 and 5.12 GB for the two runs of 16 + 16 tokens. These are single runs, and
+  the two runs of the same request differ by several percent, so they neither show nor exclude a small
+  growth with the length of a run. Documents that said "stayed at 5.30 GB" or "does not grow" were
+  reworded at milestone M3.
+- **`scripts/m2-exit-test.sh` now runs the guest of milestone M3.** The guest program changed at M3, when
+  it got its second mode, and its mode plain takes 24,116,716,849 cycles and 23,026,208,459 PGU for the
+  request of this file, where the guest of M2 recorded above took 24,147,804,228 and 23,056,097,599
+  (measured; `research/runs/M3-exit-test.md`, sections 4 and 5). The digest of the logits is the same.
+  Running the exit test or `scripts/m2-extra-runs.sh` today therefore prints other cycle counts than this
+  file holds; `python3 -I model/m2_guest.py` reads this file and prints the figures of the guest of M2.
+- **The guest no longer holds the path of its checkout.** The guest of this file did (section 5), and
+  so did the guest of M3 at first. The prover gas turned out to depend on it: the same request reported
+  a figure one unit apart in two checkouts. Since the correction of milestone M3 the guest is built
+  to be the same file in every folder (`crates/README.md`, "The guest program and the folder of the
+  checkout"; `research/runs/M3-exit-test.md`, section 8). The figures of this file are those of
+  the guest of M2 as it was built in the clones of this file; whether its gas would have come out one
+  unit apart in another folder was not tried.
+

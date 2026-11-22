@@ -1,113 +1,391 @@
 # SPEC-0002. Checked matmul in the guest (design 2)
 
-Status: **Draft**, 20 Nov 2026. Not reviewed. The soundness section is a sketch, not a proof, and no security
-level may be claimed from it. The technique is Freivalds' check (1977), long used inside circuits for machine
-learning; nothing here is new (`docs/03-prior-art.md`).
+Status: **Draft**, 22 Nov 2026 (first written 20 Nov 2026). Not reviewed. It makes no security claim.
+Sections 2 to 8 write down what milestone M3 built for the integer GPT-2 of `SPEC-0003`, exactly enough
+for a second implementation. Section 9 is a sketch, not a proof, and no security level may be claimed
+from it or from anything else in this document. The technique is Freivalds' check (1977), long used
+inside circuits for machine learning; nothing here is new (`docs/03-prior-art.md`).
 
 ## 1. Idea
 
-The guest does not compute a matmul. The host computes it, hands the result to the guest as a hint, and the
-guest checks the hint with a random projection. The check costs one pass over the weight matrix per proof
-instead of one per token.
+The guest does not compute a matrix product. The host computes it, hands the result to the guest as a
+hint, and the guest checks the hint with a random projection. For a product with a weight matrix the
+check costs one pass over the matrix per proof instead of one per token.
+
+What was built with it (milestone M3 of `plan/BUILD-PLAN.md`): mode checked of the guest in
+`crates/guest`, with the check in `crates/check`. It runs in SP1's local executor. Nothing has been
+proved with it. What was measured is in `research/runs/M3-exit-test.md`.
 
 ## 2. Setting
 
-- `W`: weights, `m x n` integers (int8 in the first target), fixed by the model commitment.
-- `X`: inputs, `T x n` integers, one row per token. Already known to the guest: it computed them, or checked
-  them, in the previous step.
-- `Y`: claimed outputs, `T x m` integers, supplied by the host. Claim: `Y = X W^T`, that is
-  `Y[t][i] = sum_j X[t][j] * W[i][j]` over the integers.
-- Bounds: with int8 operands, `|Y[t][i]| <= n * 127 * 127`, below 2^31 for every layer width used here. The
-  guest reads `Y` as 32-bit words, which bounds the hinted values.
-- The integer GPT-2 built since this draft (`SPEC-0003`, 22 Nov 2026) does not use int8 inputs: its
-  activations have up to 14 bits against int8 weights. Its section 7 lists the seven kinds of product that
-  would be hinted, with the bounds of their operands, and every result is within int32. That list, not the
-  int8 example above, is what this check has to cover for the first build. This draft has not been
-  reworked for it.
+The model is the integer GPT-2 of `SPEC-0003`, semantics identifier `intgpt2-v1`, with the configuration
+of its weights file: `L` blocks, `H` heads, width `d`, MLP width `F`, vocabulary `V`, `d_head = d / H`.
+Its section 7 lists the seven kinds of matrix product of the forward pass. Those are what is hinted and
+checked, and nothing else is:
 
-## 3. The check
+| # | Product, for position `t` | Hinted results | Operands the guest holds |
+|---|---|---|---|
+| 1, 4, 5, 6 | `y = a * W^T`, `W` one of `ATTN_W`, `PROJ_W`, `FC_W`, `MPROJ_W` of a block | `rows(W)` | the int8 matrix `W`; the activations `a`, at most 14 bits and a sign |
+| 7 | `y = a * HEAD_W^T`, at the positions that predict a reply token | `V` | the int8 matrix; the activations |
+| 2 | scores of head `h`: `s[j] = q_h[t] . k_h[j]` for `j = 0..t` | `t + 1` | queries and keys, at most 12 bits and a sign |
+| 3 | mix of head `h`: `o[c] = sum_{j<=t} p[j] * v_h[j][c]` | `d_head` | attention weights, each from 0 to 2^16; values, at most 14 bits and a sign |
 
-Work in a prime field `F` of size `p`, chosen so that every integer above maps to a distinct field element.
+The operands are not hinted. The guest computed them itself, as ordinary code, from the token ids and
+from products it has already checked. Operands and results are held in 32-bit words; `SPEC-0003`,
+section 7, shows that every true result is at most 2^31 - 1 in magnitude. A hinted result is a 32-bit
+word and nothing else is required of it.
 
-1. Derive `r` in `F^m` from a hash (section 5).
-2. Compute `v = W^T r` in `F^n`: `v[j] = sum_i W[i][j] * r[i]`. Cost: `m * n` field multiply-accumulates,
-   once for all tokens.
-3. For each token `t`, compute `a_t = sum_i Y[t][i] * r[i]` (`m` multiply-accumulates) and
-   `b_t = sum_j X[t][j] * v[j]` (`n` multiply-accumulates).
-4. Accept if `a_t = b_t` for every `t`.
+A request has a prompt of `P >= 1` tokens and a reply of `R >= 1` tokens. The forward pass runs over the
+`T = P + R` positions of the prompt followed by the reply. The first draft of this document spoke of int8
+activations; the integer GPT-2 does not have them, and the operand widths above are the ones of the
+build.
 
-Total: `m*n + T*(m + n)` field multiply-accumulates, against `T*m*n` integer ones for computing `Y`.
-For one Llama 3.1 8B layer at T = 1,024 that is 2.2 x 10^8 + 8.4 x 10^7 against 2.2 x 10^11.
+## 3. The field and the two challenges
 
-## 4. Attention products
+- The field is the integers modulo `p = 2^61 - 1`. A field element is an integer from 0 to `p - 1`.
+- An integer `x`, of either sign, stands for the field element `x mod p`, the remainder from 0 to `p - 1`.
+- **Every check is made twice, with two challenge vectors.** A challenge of a check is therefore a
+  vector of pairs `(r[i][0], r[i][1])` of field elements, and every sum below is a pair of sums, one
+  with the entries of copy 0 and one with those of copy 1. A check passes if both of its equations hold.
+- Two integers are *equal in the field* if their difference is a multiple of `p`.
 
-Both operands are activations, and the causal mask means row `i` uses only columns `j <= i`. Running sums
-handle the mask.
+A hinted result and the product it stands for differ by less than 2^32, which is below `p`, so they are
+equal in the field only if they are equal (derived, `python3 -I model/m3_bounds.py`).
 
-- **Scores** `S[i][j] = Q[i] . K[j]` for `j <= i`. Take `r` in `F^T`. Keep the running vector
-  `u_i = sum_{j<=i} r[j] * K[j]`. Check `sum_{j<=i} S[i][j] * r[j] = Q[i] . u_i` for each `i`.
-- **Value mix** `O[i] = sum_{j<=i} P[i][j] * V[j]`. Take `r` in `F^d`. Compute `z[j] = V[j] . r`. Check
-  `O[i] . r = sum_{j<=i} P[i][j] * z[j]` for each `i`.
+Two challenge vectors in a 61-bit field are the working assumption of `plan/ARCHITECTURE.md`. Whether
+they are enough, and for what, is not established (section 9).
 
-Each costs about `T^2/2 + 2*T*d` field multiply-accumulates per head, against `T^2/2 * d` integer ones.
+## 4. The checks
 
-## 5. Where the randomness comes from
+Each check has a *label*: the number of the product (1 to 7), the block `l` (0 for product 7) and the
+head `h` (0 for products that have none). Its challenge vector is derived from the label (section 6).
+Positions are processed in increasing order. All sums are over the integers and compared in the field.
 
-The guest has no access to a verifier's coins, so the challenge is derived inside the guest from a hash of
-everything the prover could otherwise adapt:
+### 4.1 A product with a weight matrix (products 1, 4, 5, 6, 7)
 
-- the model commitment and the semantics identifier,
-- the prompt and reply,
-- **every hinted value**, hashed before any challenge is derived.
+For the matrix `W` with `m` rows and `n` entries per row, label `(k, l, 0)`:
 
-A simple discipline: phase one reads all hints of the proof and hashes them; phase two derives every challenge
-from that one digest with a distinct label per check, then runs the checks and the ordinary code. All later
-inputs `X` are functions of the hints and the public inputs, so they are fixed by the digest.
+1. `r` is the challenge vector with that label, of length `m`.
+2. Once per matrix: `v[j] = sum_i W[i][j] * r[i] mod p` for `j = 0..n-1`. This is the pass over the
+   weight matrix: `m * n` multiply-accumulates. It is made when the first product with this matrix is
+   checked and never again, whatever the number of positions and of calls of the forward pass.
+3. For each position `t` with activations `x[0..n-1]` and hinted results `y[0..m-1]`, require
 
-The hash should be one the zkVM accelerates. Its cost is linear in the number of hinted values.
+   ```
+   sum_i y[i] * r[i]  =  sum_j x[j] * v[j]        in the field, for both copies
+   ```
 
-## 6. Soundness sketch
+   That is `m + n` multiply-accumulates per position.
 
-Suppose `Y != X W^T`. Then some row `d` of `Y - X W^T` is non-zero over the integers, and, by the bounds,
-non-zero in `F`. For `r` uniform in `F^m`, `d . r = 0` with probability `1/p`. With `r[i] = rho^i` for one
-random `rho`, the probability is at most `(m - 1)/p`.
+The embedding reads `HEAD_W` too (`SPEC-0003`, section 4.2); that is a lookup, not a product, and is
+not checked here.
 
-In the non-interactive setting the prover can try many hints. If the hash behaves like a random oracle and
-the prover makes `Q` hash evaluations, a false claim passes with probability at most about `Q * (m - 1) / p`
-per check. A field of about 120 bits, or two independent challenges in a 61-bit field, is the working
-assumption for the cost estimates. The exact parameters for a stated security level, the composition with the
-zkVM's own soundness, and the treatment of many checks sharing one digest still have to be written out and
-reviewed (`docs/05-open-questions.md`, Q8 and Q9).
+### 4.2 The scores of a head (product 2)
 
-## 7. Sharing across tokens and requests
+For block `l` and head `h`, label `(2, l, h)`, with `q[t]` and `k[t]` the query and key of position `t`
+(`d_head` entries each):
 
-One challenge serves all `T` tokens of a matrix (section 3). The same holds across the requests of a batch,
-provided every request's hints enter the digest before the challenge is derived. The weight pass `m*n` is
-then paid once per proof, not once per request.
+1. `r` is the challenge vector with that label, of length `T`: one pair per position of the request.
+2. A running sum `u`, `d_head` field elements per copy, starts at 0.
+3. For each position `t` in increasing order, with hinted scores `s[0..t]`:
 
-## 8. Cost model
+   ```
+   u[c]  =  (u[c] + k[t][c] * r[t]) mod p         for c = 0..d_head-1
+   require   sum_{j<=t} s[j] * r[j]  =  sum_c q[t][c] * u[c]      in the field, for both copies
+   ```
 
-`model/designs.py` prices a field multiply-accumulate at 15 RISC-V instructions. That figure is an assumption
-(Q2). It depends on the word size of the zkVM: a 64-bit instruction set handles a 61-bit field in a few
-instructions per limb product, a 32-bit one needs several times more. A first spike on a 64-bit guest
-measured 11 cycles for one int8 x field product in the field 2^61 - 1 and 19 for the pair that two challenges
-need (`docs/05-open-questions.md`, "What milestone M0 measured"). The spike measured cost only and says
-nothing about soundness.
+   That is `2 * d_head + t + 1` multiply-accumulates.
 
-## 9. What stays ordinary code
+### 4.3 The mix of a head (product 3)
 
-Everything that is not a product: quantisation, normalisation, table lookups for activations and `exp`,
-rotary embeddings, residual additions, arg-max. In design 2 these run as plain RISC-V code and are the largest
-remaining cost (`docs/02-designs.md`).
+For block `l` and head `h`, label `(3, l, h)`, with `v[t]` the value of position `t` (`d_head` entries)
+and `p[0..t]` its attention weights:
 
-## 10. Open points
+1. `r` is the challenge vector with that label, of length `d_head`.
+2. For each position `t` in increasing order: `z[t] = sum_c v[t][c] * r[c] mod p`, kept for all later
+   positions. Then, with hinted results `o[0..d_head-1]`:
 
-- Field and limb layout per instruction set; one 127-bit field or two 61-bit challenges.
-- Independent challenges or powers of one challenge.
-- How each zkVM passes hints, and what reading a hint costs. For SP1 6.10.0 this was looked at in a spike:
-  hints arrive on the input stream, reading costs no cycles, and hashing them with SHA-256 costs 3.41 cycles
-  but 12.7 units of prover gas per byte (derived from a measured run; `docs/05-open-questions.md`, Q3). The
-  other zkVMs are open.
-- The digest discipline when a model is split across several proofs.
-- Whether weights are hashed in the guest or bound through the program image.
-- A reviewed soundness statement.
+   ```
+   require   sum_c o[c] * r[c]  =  sum_{j<=t} p[j] * z[j]         in the field, for both copies
+   ```
+
+   That is `2 * d_head + t + 1` multiply-accumulates.
+
+### 4.4 State, and what a failure does
+
+The forward pass of a request is made in several calls (section 8). The state of a check lives across
+them: the challenge vector and `v` of each matrix, the running sum `u` and the count of positions of each
+scores check, and the list `z` of each mix check. A scores or mix check requires that the positions it is
+given continue where the call before stopped.
+
+If a check fails the guest stops with a panic, which SP1 reports as exit code 1, and commits nothing. So
+does a number of hints other than the one the request implies, before any check is made, and a hint left
+unused after the forward pass (section 8). In the guest the check that fails first stops the run; the
+native implementation reports the first failure with its product, block, head and position.
+
+## 5. How many multiply-accumulates
+
+One multiply-accumulate is one term of one sum of section 4, taken with both copies of the challenge: one
+integer multiplied by two field elements, each product added to its own sum. Per request:
+
+| Part | Multiply-accumulates |
+|---|---|
+| the passes over the weight matrices | `L * (3d*d + d*d + F*d + d*F) + V*d` |
+| the per-position sums of products 1, 4, 5, 6 | `L * T * ((3d + d) + (d + d) + (F + d) + (d + F))` |
+| the per-position sums of product 7 | `R * (V + d)` |
+| the two attention checks | `2 * L * H * (2 * T * d_head + T * (T + 1) / 2)` |
+
+For GPT-2 124M. The native run of the check counts the multiply-accumulates as it makes them and prints
+the counts in its line `CHECKED` (`research/runs/M3-exit-test.md`, sections 2 and 4); they are the counts
+the formulas give, and `python3 -I model/m3_checked.py` stops if they are not.
+
+| Request | Weight passes | Per-position sums | Attention checks | Integer multiply-adds of the products themselves |
+|---|---|---|---|---|
+| 16 + 16 tokens | 123,532,032 | 5,534,992 | 1,331,712 | 3,345,199,104 |
+| 512 + 512 tokens | 123,532,032 | 177,119,744 | 188,891,136 | 1.164 x 10^11 |
+
+For 16 + 16 tokens the three together are 130,398,736, which is 25.7 times fewer than the multiply-adds
+of the products (derived, same script; the last column from `model/designs.py`).
+
+## 6. The seed and the challenges
+
+The guest has no verifier to send it random numbers. It derives its challenges from a hash of everything
+it was given, with SHA-256 throughout. SHA-256 is the working choice of this build, not a decision:
+`plan/DECISIONS.md`, P-8, is pending.
+
+**Order.** The guest reads all hints and hashes them before it derives anything. The digest of the hints
+is the SHA-256 of the hints as bytes (section 8).
+
+**Seed.** `seed = SHA-256(M)`, 32 bytes, where the message `M` is these bytes one after the other. Every
+length and every token id is a little-endian unsigned 32-bit integer.
+
+| Part of `M` | Bytes |
+|---|---|
+| the ASCII string `intgpt2-check-v1` | 16 |
+| the model commitment (`SPEC-0003`, section 6) | 32 |
+| the length of the semantics identifier | 4 |
+| the semantics identifier | that many |
+| `P`, then the `P` prompt token ids | 4 + 4 P |
+| `R`, then the `R` reply token ids | 4 + 4 R |
+| the digest of the hints | 32 |
+
+**Challenge vectors.** Entry `e` (counted from 0) of copy `c` (0 or 1) of the challenge vector with the
+label `(k, l, h)` is made of
+
+```
+D = SHA-256( seed, then the four bytes k, l, h, c, then floor(e / 4) as a little-endian unsigned 32-bit integer )
+```
+
+a message of 40 bytes. Split `D` into four little-endian unsigned 64-bit words; take word `e mod 4`; keep
+its low 61 bits; if that value is `p` itself, the entry is 0, otherwise it is that value. So one hash
+gives four consecutive entries of one copy, and the entries of the two copies come from different hashes.
+
+Every entry is drawn on its own: no entry is a power or another function of another entry. One value is
+not uniform by construction: 0 comes from two of the 2^61 strings of 61 bits, every other field element
+from one (`python3 -I model/m3_bounds.py`).
+
+A challenge vector is a function of the seed and the label alone. The implementation derives each vector
+when its check is first needed, which is after every hint was hashed; deriving them all at the start
+would give the same values.
+
+Lengths: a product with a matrix of `m` rows needs `m` pairs; a scores check `T` pairs; a mix check
+`d_head` pairs. For GPT-2 124M that is 147,025 pairs for a request of 16 + 16 tokens and 289,873 for
+512 + 512 (the `CHECKED` lines of the runs; for 16 + 16 also derived, `python3 -I model/m3_checked.py`).
+
+## 7. Why no sum overflows
+
+The implementation adds the products of a sum into a signed 128-bit integer and reduces modulo `p` once,
+at the end of the sum; only the running sum `u` of section 4.2 is reduced at every step. That is exact as
+long as the magnitudes of the terms of a sum add up to less than 2^127. The table gives that total for
+every sum, twice: for any valid weights file and any 32-bit words as operands and hints ("any file": the
+largest model a weights file may describe has a vocabulary of 2^24, 16,384 inputs to a matrix, 65,536
+positions and up to 4,096 entries per head), and for GPT-2 124M with the operand bounds of `SPEC-0003`.
+Every figure is derived: `python3 -I model/m3_bounds.py` prints the table and stops with an error if a sum
+does not fit.
+
+| Sum | Any file | GPT-2 124M |
+|---|---|---|
+| pass over a weight matrix: `sum_i W[i][j] * r[i]` | below 2^92 | below 2^84 |
+| weight product, hinted side: `sum_i y[i] * r[i]` | below 2^116 | below 2^108 |
+| weight product, operand side: `sum_j x[j] * v[j]` | below 2^106 | below 2^87 |
+| scores, running sum: `u[c] + k[t][c] * r[t]` | below 2^93 | below 2^73 |
+| scores, hinted side: `sum_{j<=t} s[j] * r[j]` | below 2^108 | below 2^101 |
+| scores, operand side: `sum_c q[t][c] * u[c]` | below 2^104 | below 2^79 |
+| mix, per position: `z[t] = sum_c v[t][c] * r[c]` | below 2^104 | below 2^81 |
+| mix, hinted side: `sum_c o[c] * r[c]` | below 2^104 | below 2^97 |
+| mix, operand side: `sum_{j<=t} p[j] * z[j]` | below 2^108 | below 2^77 |
+| difference of the two sides of a check | below 2^117 | below 2^109 |
+
+All 10 are below 2^127. The bounds of the first column do not rest on the clamps of the forward pass:
+they hold whatever the hints and the weights are. The reduction itself takes any signed 128-bit integer
+(same script). An implementation that reduces more often gives the same field elements.
+
+## 8. The hints: order, encoding, number
+
+**The calls.** The forward pass over the `T` positions is made in up to three calls, in this order:
+
+| Call | Positions | Output head |
+|---|---|---|
+| A, only if `P > 1` | `0` to `P - 2` | not evaluated |
+| B | `P - 1` to `P + R - 2` | evaluated at every position: these are the positions that predict a reply token |
+| C | `P + R - 1` | not evaluated |
+
+Position `P + R - 1` holds the last reply token, which predicts nothing; it is processed so that a request
+has the positions the yardstick counts.
+
+**The order.** The hints are the results of the products in the order in which the forward pass needs
+them. For each call, with `first` its first position and `n` its number of positions:
+
+```
+for block l = 0 .. L-1:
+    product 1: for each position of the call, in order: 3d results
+    for head h = 0 .. H-1:
+        product 2: for each position t of the call, in order: its t + 1 scores, j = 0 .. t
+        product 3: for each position of the call, in order: d_head results
+    product 4: for each position of the call, in order: d results
+    product 5: for each position of the call, in order: F results
+    product 6: for each position of the call, in order: d results
+then, in call B only:
+    product 7: for each position of the call, in order: V results
+```
+
+So the scores of head `h` are followed by the mix of head `h`, then come the scores of head `h + 1`.
+
+**The encoding.** Each hinted value is a little-endian signed 32-bit integer. The hints of a request are
+those values one after the other, with no header, no padding and nothing after the last. The digest of
+the hints is the SHA-256 of these bytes.
+
+**The number.** A request has exactly
+
+```
+N = L * T * (3d + d + F + d)  +  L * H * T * (T + 1) / 2  +  L * H * T * d_head  +  R * V
+```
+
+hinted values. For GPT-2 124M: 3,829,264 for 16 + 16 tokens, 15,317,056 bytes; 195,674,624 for
+512 + 512 tokens, 782,698,496 bytes (derived, `python3 -I model/m3_checked.py`; `model/m1_products.py`
+gives the same count from the list of `SPEC-0003`).
+
+**What the guest requires.** It reads the hints as one buffer. Their number must be `N`: fewer, more, or
+a number of bytes that is not a multiple of four, and the guest stops before it checks anything. After
+the forward pass every hint must have been taken. The cut into calls is part of this specification
+because it fixes the order; `intgpt2_check::calls` is the one place in the code that makes it, and the
+guest, the witness and the native check take it from there.
+
+The host makes the hints with the command `intgpt2 witness`: a native run of the same forward pass in the
+same calls, with every product computed and written down.
+
+## 9. Soundness sketch (not a proof)
+
+This section is a sketch of an argument that has not been written out, let alone reviewed. Nothing in it
+is a claim about the guest that was built.
+
+Take one position of a product with a weight matrix and suppose the hinted `y` is not `x * W^T`. Then
+`delta = y - x * W^T` is a vector of integers that is not zero and, by section 3, not zero in the field.
+The check compares `sum_i y[i] * r[i]` with `sum_j x[j] * v[j] = sum_i (x * W^T)[i] * r[i]`, so it passes
+for one copy exactly when `sum_i delta[i] * r[i] = 0` in the field. If `r` were uniform and independent
+of `delta`, that would happen with probability `1 / p` for one copy, and for both with `1 / p^2` if the
+copies were independent. The attention checks have the same shape.
+
+What stands between this and a statement about the build:
+
+- The challenges are not random. They are a hash of the hints, among other things, and a prover can try
+  many sets of hints. If the hash behaves like a random oracle and the prover makes `Q` hash evaluations,
+  the usual bound multiplies the probability by about `Q`. Whether two copies in a 61-bit field are then
+  enough for a stated level has not been worked out (`docs/05-open-questions.md`, Q8).
+- The operands of a check depend on earlier hints. They are functions of the hints and the public
+  inputs, so they are fixed once the digest is; that the argument above then composes over all the checks
+  of a request, which share one digest, has to be shown (Q9).
+- The entries are not exactly uniform (section 6), and the two copies come from one hash function with
+  different inputs.
+- A proof made with this guest would also rest on SP1's own soundness level. How the two combine is open.
+- The guest binds the weights and the hints by SHA-256. Decision P-8 may replace that.
+
+Until this is written and read by a second person, no document of this repository says that the check is
+sound, and no security level is stated.
+
+## 10. Sharing across tokens and requests
+
+One challenge vector serves all positions of a matrix (section 4.1), so the pass over the matrix is paid
+once per run of the guest. The same would hold across the requests of a batch, if every request's hints
+entered the digest before the challenge is derived: the pass would then be paid once per proof, not once
+per request. A batch was not built.
+
+## 11. What it costs
+
+Measured in SP1's local executor at milestone M3 (`research/runs/M3-exit-test.md`; derived figures
+`python3 -I model/m3_checked.py`). These are cycles of this project's guest program, not a benchmark of
+SP1, and nothing was proved.
+
+| | Request of 16 + 16 tokens | Request of 512 + 512 tokens | Grade |
+|---|---|---|---|
+| cycles of the whole run, mode checked | 3,260,186,740 | 22,108,731,834 | measured |
+| prover gas reported | 4,557,022,592 PGU | 31,330,818,140 PGU | measured |
+| mode plain on the same request | 24,147,804,228 cycles (milestone M2) | 8.60 x 10^11 cycles | measured; projected from that run |
+| one multiply-accumulate, pass over a weight matrix | 19.025 cycles | 19.025 cycles | derived |
+| one multiply-accumulate, per-position sums | 18.020 cycles | 18.017 cycles | derived |
+| one multiply-accumulate, the two attention checks | 26.551 cycles | 19.863 cycles | derived |
+| one pair of challenges | 389.8 cycles | 389.4 cycles | derived |
+| one hinted value, hashed and copied | 15.14 cycles | 15.13 cycles | derived |
+
+A multiply-accumulate is the unit of section 5: an integer times two field elements. The inner loops are
+plain Rust as the compiler left it: 19 instructions for an int8 weight with a pair of challenges and 18
+for a 32-bit word with a pair (`python3 -I model/guest_loops.py`). `model/designs.py` assumed 15 before
+this milestone and now reads the measured rates. The attention checks cost more per multiply-accumulate
+on a short request, where most of their terms are per position and the running sum `u` is reduced at
+every step.
+
+Binding by SHA-256 is a large part of the cost in prover gas: section 14 and `plan/DECISIONS.md`, P-8.
+
+## 12. What stays ordinary code
+
+Everything that is not a product: quantisation, normalisation, table lookups for the activation and for
+`exp`, residual additions, arg-max, and for other models rotary embeddings. In design 2 these run as
+plain RISC-V code and are the largest remaining cost: 38 % of the cycles of the request of 512 + 512
+tokens (derived, `python3 -I model/m3_checked.py`; `docs/02-designs.md`).
+
+## 13. Implementations and tests
+
+| Implementation | Where | Role |
+|---|---|---|
+| Rust | `crates/check` | `no_std`, no unsafe code; compiled for RISC-V into the guest, and natively into the command `intgpt2 check` |
+| plain Python integers and hashlib | `convert/intgpt2/checkref.py` | test oracle: field, seed, challenges, each sum, the hints from the NumPy forward pass, and mode checked as a whole for small models |
+
+| What is tested | Where |
+|---|---|
+| reduction, seed, challenge entries and the kernel sum against vectors written with Python integers; each check gives the sums the vectors hold, accepts the product and rejects every changed value tried | `tests/vectors/check.txt`; `crates/check/tests/vectors.rs` |
+| the Rust witness writes the hints of the NumPy forward pass (number, SHA-256, seed) | `tests/fixtures/*.hints.txt`; `crates/check/tests/synthetic.rs`, `crates/host/tests/checked.rs` |
+| mode checked natively on the synthetic models: honest hints pass and give the logits of the plain forward pass; every hint of one request changed by one is rejected; wrong lengths, hints of another request, hints left over | `crates/check/tests/synthetic.rs`; the same in Python, `convert/tests/test_check.py` |
+| the guest in mode checked on the synthetic models gives the digests of mode plain and of the native run; one wrong hinted value in each kind of product makes it stop; the hints it must refuse | `crates/sp1/tests/guest.rs` |
+| the request of 16 + 16 tokens on GPT-2 124M in mode checked | `scripts/m3-exit-test.sh` |
+
+A check that rejects the changed values that were tried is not thereby shown to reject all wrong values.
+The full set of tamper tests on GPT-2 124M is milestone M4.
+
+## 14. Open points
+
+- **No reviewed soundness statement** (section 9; Q8 and Q9). Field size, number of copies, the count of
+  hash evaluations to allow for, the composition over many checks and with SP1's own level.
+- **How weights and hints are bound** (`plan/DECISIONS.md`, P-8, pending). The build hashes both with
+  SHA-256 through SP1's precompile. On the request of 512 + 512 tokens that is 14.03 % of the cycles
+  (measured, share derived) and 36.87 % of the prover gas the run reported, taking the gas of SHA-256 from
+  the M0 run (projected; `python3 -I model/m3_checked.py`). Other hashes SP1 accelerates, hashing 32-bit
+  words, or binding the weights through the program image were not tried.
+- **Independent entries or powers of one challenge.** The build draws every entry on its own. Powers
+  would save the derivation and nothing else in cycles; they would change section 9.
+- **One 127-bit field or two 61-bit copies.** Only the second was built and measured.
+- **The hash that expands the seed.** One SHA-256 of one block per four entries; 0.5 % of the cycles of
+  the full request (derived). The entries have the small bias of section 6.
+- **Exit codes.** A failed check is a panic, exit code 1. SP1 6.10.0 halts with exit code 3 when a guest
+  reads past its input, to tell a prover's bad input from a panic of the program
+  (`research/evidence/sp1-findings.md`, section H9). Whether a failed check should do the same, and what
+  an exit code means for a proof, is for milestones M4 and M5.
+- **The loops are not tuned.** The compiler did not unroll them; the running sum of the scores check is
+  reduced at every step (50 instructions per key entry for the pair, `model/guest_loops.py`).
+- **The cut into calls** (section 8) is a property of this build. A prover that splits a request
+  differently needs another order of hints, and a model split across several proofs needs a digest
+  discipline that this document does not have.
+- **Other zkVMs.** How each passes hints, and what a field multiplication costs on a 32-bit instruction
+  set, is open. For SP1 6.10.0: hints arrive on the input stream, reading them costs no cycles, and
+  hashing them with SHA-256 costs 3.406 cycles per byte (derived from the measured run).
+- **The first read of a hint** costs prover gas that SP1's report counts per chunk of memory and that
+  the cycle count does not show (`docs/05-open-questions.md`, Q3 and Q5).

@@ -1,10 +1,12 @@
 //! Native host side of the integer GPT-2 (SPEC-0003): the model commitment, digests of logits in
 //! the format the NumPy reference prints, token files, a threaded implementation of the matrix
-//! products, and (since milestone M2) the native reference for one claim: what the guest of
-//! `crates/guest` must compute for a prompt and a reply.
+//! products, (since milestone M2) the native reference for one claim: what the guest of
+//! `crates/guest` must compute for a prompt and a reply, and (since milestone M3) the witness of
+//! mode checked: the hints, and the native run of the check the guest makes on them.
 
 use std::fmt::Write as _;
 
+use intgpt2_check::{Checked, Failure, NoMarks, Recording, Seed, Stats};
 use intgpt2_claim::{Claim, MODE_PLAIN};
 use intgpt2_model::product::{self, ProductId, Products};
 use intgpt2_model::{
@@ -532,4 +534,143 @@ pub fn request_report<P: Products>(
     )
     .unwrap();
     Ok((out, reference))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Mode checked: the witness, and the check run natively (milestone M3)
+// ---------------------------------------------------------------------------------------------
+
+/// What the host hands to the guest in mode checked, with what the same run says about the reply.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Witness {
+    /// The result of every matrix product of the request, in the order of SPEC-0002, section 8.
+    pub hints: Vec<i32>,
+    /// SHA-256 of the logits at the positions that predict a reply token, as in [`Reference`].
+    pub logits_digest: [u8; 32],
+    /// The top token at each of those positions.
+    pub top: Vec<u32>,
+}
+
+/// The native run that produces the hints: the forward pass over the prompt followed by the
+/// reply, in the calls the guest makes (`intgpt2_check::calls`), with every product computed by
+/// `prod` and written down. The order of the hints is the order in which the guest takes them.
+pub fn witness<P: Products>(
+    weights_file: &[u8],
+    prompt: &[u32],
+    reply: &[u32],
+    prod: &mut P,
+) -> Result<Witness, String> {
+    let model = Model::new(weights_file).map_err(|e| format!("weights file: {e:?}"))?;
+    let vocab = model.w.cfg.vocab;
+    let mut recording = Recording::new(prod);
+    let logits =
+        intgpt2_check::run(&model, prompt, reply, &mut recording).map_err(|e| format!("{e:?}"))?;
+    Ok(Witness {
+        hints: recording.hints,
+        logits_digest: sha256_i32(&logits),
+        top: logits
+            .chunks_exact(vocab)
+            .map(|row| prim::argmax(row) as u32)
+            .collect(),
+    })
+}
+
+/// Why the native run of mode checked does not accept.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Rejected {
+    /// The claim or the weights file is not what the guest accepts: another commitment, another
+    /// semantics identifier, an invalid file, a token or a number of positions out of range.
+    Input(String),
+    /// The hints have another length than the request implies, a check failed, or hints are left.
+    Check(Failure),
+    /// Every check passed, and the reply token at this index is not the top token.
+    Reply(usize),
+}
+
+/// What the native run of mode checked found.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CheckedRun {
+    /// SHA-256 of the hints as little-endian int32.
+    pub hints_digest: [u8; 32],
+    /// The seed of the challenges.
+    pub seed: [u8; 32],
+    /// SHA-256 of the logits at the reply positions, computed with the hinted products.
+    pub logits_digest: [u8; 32],
+    /// Hints taken, challenges derived, multiply-accumulates made.
+    pub stats: Stats,
+}
+
+/// Mode checked, natively, step for step as the guest does it: the commitment, the digest of the
+/// hints, the seed, the forward pass with every product taken from the hints and checked, the
+/// arg-max rule. Single-threaded. The guest stops at the first failure; this reports it.
+pub fn check_hints(
+    weights_file: &[u8],
+    claim: &Claim,
+    hints: &[i32],
+) -> Result<CheckedRun, Rejected> {
+    let input = |text: String| Rejected::Input(text);
+    if claim.commitment != commitment(weights_file) {
+        return Err(input("the commitments differ".to_string()));
+    }
+    if claim.semantics != SEMANTICS_ID.as_bytes() {
+        return Err(input(format!(
+            "the semantics identifier is not {SEMANTICS_ID}"
+        )));
+    }
+    let model = Model::new(weights_file).map_err(|e| input(format!("weights file: {e:?}")))?;
+    let hints_digest = intgpt2_check::hints_digest(&intgpt2_check::hints_to_bytes(hints));
+    let seed = Seed::new(
+        &claim.commitment,
+        &claim.semantics,
+        &claim.prompt,
+        &claim.reply,
+        &hints_digest,
+    );
+    let (p, r) = (claim.prompt.len(), claim.reply.len());
+    let mut checked =
+        Checked::new(seed, hints, &model.w.cfg, p, r, NoMarks).map_err(Rejected::Check)?;
+    let logits = intgpt2_check::run(&model, &claim.prompt, &claim.reply, &mut checked)
+        .map_err(|e| input(format!("{e:?}")))?;
+    let stats = checked.finish().map_err(Rejected::Check)?;
+    for (i, (row, &token)) in logits
+        .chunks_exact(model.w.cfg.vocab)
+        .zip(&claim.reply)
+        .enumerate()
+    {
+        if prim::argmax(row) as u32 != token {
+            return Err(Rejected::Reply(i));
+        }
+    }
+    Ok(CheckedRun {
+        hints_digest,
+        seed: seed.0,
+        logits_digest: sha256_i32(&logits),
+        stats,
+    })
+}
+
+/// The line both `intgpt2 witness` and `intgpt2 check` print about a set of hints.
+pub fn hints_line(hints: &[i32]) -> String {
+    let bytes = intgpt2_check::hints_to_bytes(hints);
+    format!(
+        "hints values {} bytes {} sha256 {}",
+        hints.len(),
+        bytes.len(),
+        hex(&intgpt2_check::hints_digest(&bytes))
+    )
+}
+
+/// The lines `intgpt2 check` prints about an accepted run; `intgpt2-sp1` prints the last one too.
+pub fn checked_report(run: &CheckedRun) -> String {
+    let s = &run.stats;
+    format!(
+        "seed {}\nchecked logits {}\nCHECKED hints={} challenges={} weight_pass={} linear_rows={} attention={}\n",
+        hex(&run.seed),
+        hex(&run.logits_digest),
+        s.hints,
+        s.challenges,
+        s.weight_pass,
+        s.linear_rows,
+        s.attention
+    )
 }

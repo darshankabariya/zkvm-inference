@@ -110,6 +110,14 @@ estimates assume (`research/runs/M2-exit-test.md`; `docs/05-open-questions.md`, 
 measured"). Whether that is acceptable next to the cost of the check is for milestone M3 to show. The
 decision stands.
 
+Note after milestone M3 (22 Nov 2026): the checked guest runs the same scheme with every matrix product
+taken from a hint and checked. On the request of 512 + 512 tokens, 22,108,731,834 cycles (measured),
+everything that is not a product is 38.08 % of the cycles, 19.08 per nonlinear value. The parts of the
+check are each smaller: the pass over the weight matrices 10.63 %, the per-token sums 14.43 %, the two
+attention checks 9.15 % and 7.82 % (derived, `python3 -I model/m3_checked.py`;
+`research/runs/M3-exit-test.md`). The scheme's own cost is now the largest single part of design 2 on
+this model. Whether to tune it is a question for the research session; the decision stands.
+
 ## Pending
 
 | Id | Decision | Options | Needed by |
@@ -117,4 +125,33 @@ decision stands.
 | P-1 | Repository name | `zkvm-inference` is a working name | before going public |
 | P-2 | Licence | Apache-2.0, MIT, or dual | before going public |
 | P-6 | Is hiding the weights in scope? | no (first version), later, or required | before any security statement |
-| P-8 | How the hints and weights are bound | SHA-256 as drafted, another hash SP1 accelerates, or hashing 32-bit words without byte swapping; raised by M0, where SHA-256 cost 3.4 cycles but 12.7 PGU per byte (derived from a measured run; `docs/05-open-questions.md`, Q3). The guest of M2 uses SHA-256 as drafted: hashing the weights file took 436,195,624 cycles (measured) | milestone M3 |
+| P-8 | How the hints and weights are bound | SHA-256 as drafted, another hash SP1 accelerates, hashing 32-bit words without byte swapping, or binding the weights through the program image; raised by M0, where SHA-256 cost 3.4 cycles but 12.7 PGU per byte (derived from a measured run; `docs/05-open-questions.md`, Q3). The guests of M2 and M3 use SHA-256 as drafted, as a working choice. What it costs was measured at M3 and is below the table. Not decided | before the first proof (milestone M5) |
+
+### P-8: what the working choice costs (measured at milestone M3, 22 Nov 2026; not a decision)
+
+The checked guest binds the weights file to the model commitment and the hints to the challenges by
+SHA-256 through SP1's precompile. In SP1's executor, on GPT-2 124M (`research/runs/M3-exit-test.md`;
+`python3 -I model/m3_checked.py` prints every figure):
+
+| | Request of 16 + 16 tokens | Request of 512 + 512 tokens | Grade |
+|---|---|---|---|
+| bytes hashed: hints | 15,317,056 | 782,698,496 | derived from the dimensions |
+| bytes hashed: weights file | 128,057,104 | 128,057,104 | measured |
+| cycles: SHA-256 of the hints | 52,174,890 | 2,666,067,920 | measured |
+| cycles: SHA-256 of the weights file | 436,195,654 | 436,195,654 | measured |
+| the two together, share of the cycles of the run | 14.98 % | 14.03 % | derived |
+| the two together, in prover gas | 1.819 x 10^9 PGU | 1.155 x 10^10 PGU | projected: 12.685 PGU per byte, the rate derived from the M0 run |
+| that gas as a share of the gas the run reported | 39.91 % | 36.87 % | projected |
+
+So the binding is about a seventh of design 2 in cycles and over a third in SP1's prover gas, on both
+requests. On the short request it is the weights file that weighs, on the full one the hints. SP1 reports
+gas for a whole run only, so the gas of the hashing is a projection from the M0 spike, not a measurement
+of this guest; and SP1's report leaves out the initialise and finalise rows of the input, which the M0
+figures put at 1.39 PGU-equivalent per byte more (`docs/05-open-questions.md`, Q3). Whether prover gas
+predicts GPU time on this workload is itself open (Q4).
+
+What was not tried: any other hash; hashing 32-bit words; binding the weights through the program image;
+a commitment that lets a batch of requests share the weights. Changing the choice changes
+`crates/check/src/challenge.rs`, the three places that compute the model commitment (`SPEC-0003`,
+section 6) and `SPEC-0002`, section 6.
+

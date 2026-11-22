@@ -1,6 +1,6 @@
 # The integer GPT-2 forward pass of specs/SPEC-0003-integer-gpt2.md.
-# no_std with alloc, no floating point, no dependencies: the same source is meant to be compiled
-# natively (crates/host) and for the zkVM guest (milestone M2).
+# no_std with alloc, no floating point, no dependencies: the same source is compiled natively
+# (crates/host) and, since milestone M2, for the zkVM guest (crates/guest).
 [package]
 name = "intgpt2-model"
 version.workspace = true

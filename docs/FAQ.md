@@ -29,18 +29,30 @@ today's best published rate would put designs 2 and 3 near it (projection). → 
 Design 2. The technique is a library inside the guest program. A new model is new guest code and nothing
 else. → `02-designs.md`; the check itself is in `../specs/SPEC-0002-checked-matmul.md`.
 
-**What does design 2 cost, and how can that be known before any code exists?**
-About 10^5 (1.5 x 10^5 to 2.7 x 10^5 at the fastest published zkVM rate; 6.5 x 10^5 to 1.2 x 10^6 at SP1's).
-It is an estimate made by counting: operations the guest must do, times instructions per operation, over the
-prover's published speed, over the serving time. The operation counts and the serving time are solid. The
-prover speeds are the vendors' own. Three inputs are guesses: 15 instructions per product in the check, 5 to
-40 per other value, and the cost of reading hints. → `02-designs.md`, the cycle table and the assumptions
-table; `../model/designs.py`.
+**What does design 2 cost, and how is that known?**
+For Llama 3.1 8B: 2.05 x 10^5 to 3.33 x 10^5 at the fastest published zkVM rate, 9.21 x 10^5 to
+1.49 x 10^6 at SP1's (projected). It is made by counting: operations the guest must do, times cycles per
+operation, over the prover's published speed, over the serving time. The operation counts and the serving
+time are solid. The prover speeds are the vendors' own. The cycles per operation of the check and of the
+hints were guesses until 22 Nov 2026 and are now measured, on a small model: design 2 was built for GPT-2
+124M and run in SP1's executor, where one product of the check with its two challenges costs 18 to 20
+cycles and one hinted value 15.13 (derived from measured cycles). One input is still a guess for Llama: 5
+to 40 instructions per other value. Before the measurement the answer here was "about 10^5".
+→ `02-designs.md`, the cycle table and the assumptions table; `../model/designs.py`.
+
+**What did design 2 cost on the model it was built for?**
+For GPT-2 124M and a request of 512 + 512 tokens: 22,108,731,834 cycles in SP1's executor (measured,
+22 Nov 2026), where design 1 projects to 8.60 x 10^11, 38.9 times more. At SP1's published rate that
+would be 47 GPU-minutes and $0.47 of rental per reply (projected). Nothing was proved, and no security
+claim is made for the check. → `02-designs.md`, "A small first target"; `05-open-questions.md`, "What
+milestone M3 measured".
 
 **What does design 3 cost?**
 2 x 10^4 to 1.5 x 10^5 at the fastest published rate, up to 6.5 x 10^5 at SP1's (rough estimate). This is a
-lower bound: it prices the precompile at zero. The gain over design 2 is only 3 to 5 times, because once the
-matmuls are checked the other 5.5 billion values dominate both designs. → `02-designs.md`.
+lower bound: it prices the precompile at zero and leaves out the hints and the hashing, which design 3
+still pays. The gain over design 2 is limited, because once the matmuls are checked the other values and
+the hashing weigh as much as the check: on GPT-2 124M the other values are 38.08 % of design 2's cycles
+and the hashing 14.03 % (derived from the run of 22 Nov 2026). → `02-designs.md`.
 
 **Can design 2 be upgraded to design 3 later?**
 Yes. Design 3 is design 2 with the inner-product routine replaced by a call. The integer model, the hints,
@@ -52,7 +64,8 @@ design 3".
 
 **How do these compare with the provers already on the benchmark?**
 The benchmark lists two hand-built systems (measured by the benchmark): 62,160 on Llama 3.1 8B and 1,317 on
-Llama 4 Maverick, a different and larger model. Design 2 is estimated a few times above the first figure.
+Llama 4 Maverick, a different and larger model. Design 2 is projected a few times above the first figure:
+2.05 x 10^5 to 3.33 x 10^5 at the fastest published zkVM rate.
 Design 3's lower bound overlaps it. Neither design is cost-competitive with the second. What a zkVM-based
 prover offers in exchange is generality: one prover for any model, including models no hand-built system
 covers. No comparison is made here with systems that have no figure on the benchmark.
@@ -86,8 +99,8 @@ fail the check. The June 2026 paper gives the same reason for sampling entries i
 prover on the benchmark also proves an integer or quantised version. → `02-designs.md`, "Why integers".
 
 **Why GPT-2 124M first?**
-It is small (its integer weights file is 128.1 MB), permissively licensed, and estimated at minutes of GPU
-time per reply under design 2. The benchmark's GPT-2 rung has no system on it. → `02-designs.md`, the GPT-2
+It is small (its integer weights file is 128.1 MB), permissively licensed, and projected at 10 to 47
+minutes of GPU time per reply under design 2, from its measured cycles and the published prover rates. The benchmark's GPT-2 rung has no system on it. → `02-designs.md`, the GPT-2
 table.
 
 **How close is the integer GPT-2 to the original?**
@@ -100,16 +113,21 @@ text, and not the benchmark's fidelity figure. Which level is enough is undecide
 Least friction for design 2, not highest speed: 64-bit registers, enough address space for a whole model, no
 stated limit on one execution, a published cost model, and a CUDA prover. ZisK is the alternative; OpenVM is
 the better home for design 3. Its licence ("MIT OR Apache-2.0", GPU prover included) was read and its
-executor was run on the development machine at milestone M0, and at milestone M2 it executed the integer
-GPT-2 on a short request; its prover has not been run. → `04-zkvm-choice.md`.
+executor was run on the development machine at milestone M0, at milestone M2 it executed the integer
+GPT-2 on a short request, and at milestone M3 the checked guest on a full one; its prover has not been
+run. → `04-zkvm-choice.md`.
 
 **Has anything been run inside a zkVM?**
 Yes, in SP1's executor, which runs a guest and counts its instructions without proving anything. On
 22 Nov 2026 a guest computed the whole integer forward pass of GPT-2 124M for 16 prompt and 16 reply
 tokens as ordinary code (design 1) and gave the same integers as the native code: 24,147,804,228 cycles,
 7.2 per multiply-add over the whole run (cycles measured, the ratio derived). That is the baseline the
-checked guest of design 2 is to be measured against. No proof has been generated.
-→ `05-open-questions.md`, "What milestone M2 measured".
+checked guest of design 2 is measured against. The same day the guest ran in its second mode, design 2:
+it computed no matrix product, took each one as a hint and checked it by a random projection, and gave
+the same integers in 3,260,186,740 cycles, 7.41 times fewer; a full request of 512 + 512 tokens took
+22,108,731,834 cycles (measured; the ratio derived). No proof has been generated, and the check comes
+with no security claim: its argument is a sketch.
+→ `05-open-questions.md`, "What milestone M2 measured" and "What milestone M3 measured".
 
 ## Judgement
 
@@ -117,7 +135,8 @@ checked guest of design 2 is to be measured against. No proof has been generated
 Any of: the integer model cannot reach usable fidelity; measured cycles for design 2 come out more than ten
 times above the estimate; the in-guest randomness cannot be given a sound argument. Each has a stop rule in
 `../plan/BUILD-PLAN.md`. The first did not fire at milestone M1 on its working threshold of 80 %; what
-counts as usable is still to be decided.
+counts as usable is still to be decided. The second did not fire at milestone M3: the measured cycles are
+inside the estimate. The third is untouched: the argument has not been written.
 
 **What is the best realistic outcome?**
 A measured, open implementation of design 2 on a real small model, with an honest cost per reply and tamper

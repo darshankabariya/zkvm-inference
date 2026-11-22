@@ -196,7 +196,7 @@ svg{display:block;min-width:680px;width:100%;height:auto;color:var(--ink)}
     </div>
     <div id="d2-cmp" style="display:flex;flex-direction:column;gap:6px"></div>
     <p class="status" id="d2-status" aria-live="polite"></p>
-    <figcaption>Computing these outputs takes 3 × 4 × 6 = 72 multiply-adds. Checking them takes 4 × 6 + 3 × (4 + 6) = 54. The saving looks small here because the toy has only 3 tokens. In the real check the random numbers are about 120 bits long.</figcaption>
+    <figcaption>Computing these outputs takes 3 × 4 × 6 = 72 multiply-adds. Checking them takes 4 × 6 + 3 × (4 + 6) = 54. The saving looks small here because the toy has only 3 tokens. In the check as it was built, every random number shown here is a pair of numbers of 61 bits each.</figcaption>
     <div class="slider">
       <label for="d2-t" class="cap">Real size: one 4096 × 4096 weight matrix, <b id="d2-tl">1,024</b> tokens sharing one check</label>
       <input type="range" id="d2-t" min="0" max="10" step="1" value="10">
@@ -216,7 +216,7 @@ svg{display:block;min-width:680px;width:100%;height:auto;color:var(--ink)}
   <div class="facts">
     <div class="fact"><span class="lab">Change to the prover</span><b>None</b><span>A guest library only.</span></div>
     <div class="fact"><span class="lab">A new model needs</span><b>New guest code</b><span>Same library.</span></div>
-    <div class="fact"><span class="lab">Cost</span><b>About 100,000 ×</b><span>1 to 2 GPU-hours per reply at the fastest published zkVM speed; up to 1.2 million × at slower ones.</span></div>
+    <div class="fact"><span class="lab">Cost</span><b>200,000 to 300,000 ×</b><span>About 3 GPU-hours per reply at the fastest published zkVM speed; up to 1.5 million × at slower ones. Projected from the cost of the check measured on a small model.</span></div>
     <div class="fact"><span class="lab">Build effort</span><b>Weeks</b><span>Your own code; a small model first.</span></div>
   </div>
 </section>
@@ -250,7 +250,7 @@ svg{display:block;min-width:680px;width:100%;height:auto;color:var(--ink)}
     <span class="lab">Steps</span>
     <ol class="steps"><li>A zkVM gains one precompile: the inner product of two arrays in memory.</li><li>The guest replaces its inner loop with one call.</li><li>The zkVM proves the call and the memory reads. A dedicated circuit proves the arithmetic.</li><li>The rest works as in design 2.</li></ol>
     <span class="lab">The catch</span>
-    <ul><li>You must change a zkVM and have its maintainers accept the change.</li><li>The estimated gain over design 2 is only 3 to 5 times. Once matmuls are checked, the other values dominate both designs.</li></ul>
+    <ul><li>You must change a zkVM and have its maintainers accept the change.</li><li>The estimated gain over design 2 is limited. Once matmuls are checked, the other values and the hashing of the hints weigh as much as the check itself.</li></ul>
   </div>
   <div class="facts">
     <div class="fact"><span class="lab">Change to the prover</span><b>One precompile, once</b><span>Independent of the model.</span></div>
@@ -340,7 +340,7 @@ svg{display:block;min-width:680px;width:100%;height:auto;color:var(--ink)}
     <thead><tr><th>Design</th><th>Matmuls are</th><th>Change to the prover</th><th>A new model needs</th><th>Cost, × serving</th><th>GPU time per reply</th><th>Build effort</th><th>Main risk</th></tr></thead>
     <tbody>
       <tr><td>1</td><td>computed as instructions</td><td>none</td><td>new guest code</td><td>20 million to 1 billion</td><td>10 days to 1.4 years</td><td>small</td><td>cost rules it out</td></tr>
-      <tr><td>2</td><td>computed outside, checked inside</td><td>none</td><td>new guest code</td><td>about 100,000; 70,000 to 1.2 million across zkVMs</td><td>50 minutes to 14 hours</td><td>weeks</td><td>the security argument; other values dominate</td></tr>
+      <tr><td>2</td><td>computed outside, checked inside</td><td>none</td><td>new guest code</td><td>200,000 to 300,000; 94,000 to 1.5 million across zkVMs</td><td>about 3 hours at the fastest published speed</td><td>weeks</td><td>the security argument; other values dominate</td></tr>
       <tr><td>3</td><td>proved by one precompile</td><td>one, once</td><td>new guest code</td><td>20,000 to 650,000</td><td>13 minutes to 8 hours</td><td>weeks, plus upstream</td><td>small gain over design 2</td></tr>
       <tr><td>4</td><td>proved by tensor precompiles</td><td>a handful, once</td><td>new guest code if covered; else slower</td><td>1,000 to 10,000 class</td><td>43 seconds to 7 minutes</td><td>months</td><td>least certain; may stop being a general zkVM</td></tr>
     </tbody>
@@ -349,7 +349,7 @@ svg{display:block;min-width:680px;width:100%;height:auto;color:var(--ink)}
   <div class="kv">
     <span class="lab">Solid</span><p>The operation counts, the serving time, and the instruction counts for design 1, which were read from real compiler output.</p>
     <span class="lab">Borrowed</span><p>The prover speeds. They are published by the zkVM teams and were measured on Ethereum blocks, not on this workload. The benchmark points are for hand-built provers; the lower one is on a different, larger model.</p>
-    <span class="lab">Guessed</span><p>For designs 2 to 4: 15 instructions per multiply in the check and 5 to 40 per other value. Compiling those loops and counting replaces both guesses and needs no GPU.</p>
+    <span class="lab">Guessed</span><p>For designs 2 to 4 on Llama 3.1 8B: 5 to 40 instructions per value that is not a multiply. The cost of the check itself was a guess of 15 instructions per multiply until 22 Nov 2026. It is measured now, on GPT-2 124M in SP1's executor: 18 to 20 cycles for one multiply of the check with its two random numbers, and 19 for each other value. Nothing was proved, and no security claim is made for the check.</p>
   </div>
 </section>
 </div>
@@ -437,7 +437,7 @@ function dur(s){if(s<90)return Math.round(s)+' seconds';if(s<5400)return Math.ro
 function mult(v){if(v>=1e9)return (v/1e9)+' billion';if(v>=1e6)return (v/1e6)+' million';return fmt(v);}
 var rows=[
  {n:'Design 1',s:'ordinary code',lo:2e7,hi:1e9,g:'Derived from published prover speeds.'},
- {n:'Design 2',s:'check, do not compute',lo:7e4,hi:1.2e6,g:'Rough estimate.'},
+ {n:'Design 2',s:'check, do not compute',lo:9.4e4,hi:1.5e6,g:'Projected: the check and the hints at rates measured on GPT-2 124M, the other values at an assumed cost.'},
  {n:'Design 3',s:'one inner-product precompile',lo:1.8e4,hi:6.5e5,g:'Rough estimate; assumes the precompile is free.'},
  {n:'Design 4',s:'tensor precompiles',lo:1e3,hi:1e4,g:'The least certain figure.'},
  {n:'Hand-built provers',s:'on the benchmark, for scale',pts:[{v:1317,t:'1,317 × serving',g:'Measured on Llama 4 Maverick, a different and larger model.'},{v:62160,t:'62,160 × serving',g:'Measured on Llama 3.1 8B: about 45 minutes per reply.'}]}];

@@ -1,0 +1,255 @@
+"""The check of the matrix products (specs/SPEC-0002-checked-matmul.md) a second time, in Python.
+
+A test oracle for crates/check, as refint.py is one for the forward pass. Field arithmetic, the
+seed, the challenges and every sum of a check are plain Python integers and hashlib, and share no
+code with the Rust crate. Section numbers in the comments are those of SPEC-0002.
+
+It has three uses:
+- `reduce`, `seed`, `challenge`: what tests/vectors/check.txt is written from (checkvec.py);
+- `witness`: the hints of a request, made with the NumPy forward pass of forward.py, in the order of
+  section 8. Its SHA-256 must be the one of the hints the Rust command `intgpt2 witness` writes;
+- `check`: mode checked as a whole, for small models. The NumPy forward pass runs with every matrix
+  product taken from the hints and checked here, as the guest does it.
+
+Nothing here is a security claim, and nothing here runs inside a zkVM.
+"""
+
+import hashlib
+import struct
+
+import numpy as np
+
+from . import forward as F
+
+P = (1 << 61) - 1                 # the field (section 3)
+TAG = b"intgpt2-check-v1"         # first bytes of the message that gives the seed (section 6)
+ATTN, SCORES, MIX, PROJ, FC, MLP_PROJ, HEAD = 1, 2, 3, 4, 5, 6, 7   # the kinds of product, SPEC-0003 section 7
+
+
+def reduce(x):
+    """The field element of an integer."""
+    return x % P
+
+
+def hints_bytes(hints):
+    """Hints as bytes: each value a little-endian int32, in order (section 8)."""
+    return np.asarray(hints, dtype="<i4").tobytes()
+
+
+def hints_digest(hints):
+    return hashlib.sha256(hints_bytes(hints)).digest()
+
+
+def u32(v):
+    return struct.pack("<I", v)
+
+
+def seed(commitment, semantics, prompt, reply, digest):
+    """Section 6: SHA-256 of the tag, the model commitment, the semantics identifier, the prompt, the
+    reply and the digest of the hints. Lengths are little-endian uint32, as are token ids."""
+    assert len(commitment) == 32 and len(digest) == 32
+    msg = TAG + commitment + u32(len(semantics)) + semantics
+    for tokens in (prompt, reply):
+        msg += u32(len(tokens)) + b"".join(u32(t) for t in tokens)
+    return hashlib.sha256(msg + digest).digest()
+
+
+def challenge(seed_, kind, block, head, copy, e):
+    """Section 6: entry `e` of copy `copy` (0 or 1) of the challenge vector with that label."""
+    block_no, word = divmod(e, 4)
+    d = hashlib.sha256(seed_ + bytes([kind, block, head, copy]) + u32(block_no)).digest()
+    v = int.from_bytes(d[8 * word:8 * word + 8], "little") & P
+    return 0 if v == P else v
+
+
+def challenges(seed_, kind, block, head, n):
+    """The first n entries of both copies: a list of pairs."""
+    return [(challenge(seed_, kind, block, head, 0, e), challenge(seed_, kind, block, head, 1, e))
+            for e in range(n)]
+
+
+def dot(a, r):
+    """The pair of sums of a[i] * r[i][c], over the integers."""
+    return (sum(int(x) * y[0] for x, y in zip(a, r)), sum(int(x) * y[1] for x, y in zip(a, r)))
+
+
+def same(a, b):
+    return reduce(a[0] - b[0]) == 0 and reduce(a[1] - b[1]) == 0
+
+
+def weight_pass(w, r):
+    """Section 4.1: v[j] = sum_i w[i][j] * r[i] in the field, both copies. w: rows of int8."""
+    n = len(w[0])
+    return [tuple(reduce(sum(int(w[i][j]) * r[i][c] for i in range(len(w)))) for c in (0, 1)) for j in range(n)]
+
+
+def calls(p, r):
+    """Section 8: the calls of the forward pass for a request of p prompt and r reply tokens, as
+    (first position, one past the last, whether the output head is evaluated)."""
+    out = [(0, p - 1, False)] if p > 1 else []
+    return out + [(p - 1, p + r - 1, True), (p + r - 1, p + r, False)]
+
+
+def packed_len(first, new):
+    return new * first + new * (new + 1) // 2
+
+
+def hint_len(cfg, p, r):
+    """Section 8: the number of hinted values of a request."""
+    L, H, d, f, v = cfg["n_layer"], cfg["n_head"], cfg["n_embd"], cfg["d_mlp"], cfg["vocab"]
+    total = 0
+    for first, end, head in calls(p, r):
+        new = end - first
+        total += L * (new * (3 * d + d + f + d) + H * packed_len(first, new) + new * d)
+        total += new * v if head else 0
+    return total
+
+
+class Rejected(Exception):
+    """A check failed, or the hints do not have the length the request implies."""
+
+
+class _Products:
+    """Stands in for the three product functions of forward.py during one request. It follows the
+    order in which forward.py calls them: per block linear (1), scores of all heads, mix of all
+    heads, linear (4), (5), (6); after the last block the head (7), if the call evaluates it."""
+
+    def __init__(self, cfg, mode, hints=None, seed_=None, positions=0):
+        self.cfg, self.mode = cfg, mode             # mode: "record" or "check"
+        self.hints = [] if mode == "record" else np.asarray(hints, dtype=np.int64)
+        self.at = 0
+        self.seed, self.positions = seed_, positions
+        self.linear_state, self.u, self.z, self.r = {}, {}, {}, {}
+        self.step, self.first = 0, 0
+
+    def begin(self, first):
+        self.step, self.first = 0, first
+
+    def where(self):
+        """(kind, block) of the next call of a product function."""
+        block, slot = divmod(self.step, 6)
+        self.step += 1
+        return (HEAD, 0) if block == self.cfg["n_layer"] else ((ATTN, SCORES, MIX, PROJ, FC, MLP_PROJ)[slot], block)
+
+    def take(self, n, at=None):
+        start = self.at if at is None else at
+        if start + n > len(self.hints):
+            raise Rejected("the hints end too early")
+        if at is None:
+            self.at += n
+        return self.hints[start:start + n]
+
+    def linear(self, a, w32):
+        kind, block = self.where()
+        if self.mode == "record":
+            y = self.real["linear"](a, w32)
+            self.hints.extend(int(e) for e in y.ravel())
+            return y
+        rows = w32.shape[0]
+        y = self.take(a.shape[0] * rows).reshape(a.shape[0], rows)
+        if (kind, block) not in self.linear_state:
+            r = challenges(self.seed, kind, block, 0, rows)
+            self.linear_state[kind, block] = (r, weight_pass(w32.tolist(), r))
+        r, v = self.linear_state[kind, block]
+        for t in range(a.shape[0]):
+            if not same(dot(y[t], r), dot(a[t], v)):
+                raise Rejected(f"product {kind}, block {block}, position {self.first + t}")
+        return y.astype(np.int32)
+
+    def scores(self, q, k):
+        kind, block = self.where()
+        heads, new, dh = q.shape
+        if self.mode == "record":
+            self.pending = self.real["scores"](q, k)
+            return self.pending
+        tri = packed_len(self.first, new)
+        sc = np.zeros((heads, new, k.shape[1]), dtype=np.int64)
+        for h in range(heads):
+            # The scores of head h are followed by its mix; the scores of head h + 1 come after both.
+            s = self.take(tri, self.at + h * (tri + new * dh))
+            key = (block, h)
+            if key not in self.r:
+                self.r[key] = challenges(self.seed, SCORES, block, h, self.positions)
+                self.u[key] = [(0, 0)] * dh
+            r, at = self.r[key], 0
+            for row in range(new):
+                i = self.first + row
+                self.u[key] = [tuple(reduce(u[c] + int(kv) * r[i][c]) for c in (0, 1))
+                               for u, kv in zip(self.u[key], k[h][i])]
+                if not same(dot(s[at:at + i + 1], r), dot(q[h][row], self.u[key])):
+                    raise Rejected(f"product {kind}, block {block}, head {h}, position {i}")
+                sc[h][row][:i + 1] = s[at:at + i + 1]
+                at += i + 1
+        return sc.astype(np.int32)
+
+    def mix(self, p, v):
+        kind, block = self.where()
+        heads, new, dh = p.shape[0], p.shape[1], v.shape[2]
+        tri = packed_len(self.first, new)
+        if self.mode == "record":
+            o, sc = self.real["mix"](p, v), self.pending
+            for h in range(heads):
+                for row in range(new):
+                    self.hints.extend(int(e) for e in sc[h][row][:self.first + row + 1])
+                self.hints.extend(int(e) for e in o[h].ravel())
+            return o
+        out = np.zeros((heads, new, dh), dtype=np.int64)
+        for h in range(heads):
+            self.take(tri)                                      # the scores, checked already
+            o = self.take(new * dh).reshape(new, dh)
+            key = (block, h)
+            r = challenges(self.seed, MIX, block, h, dh)
+            z = self.z.setdefault(key, [])
+            for j in range(self.first, self.first + new):
+                z.append(tuple(reduce(s) for s in dot(v[h][j], r)))
+            for row in range(new):
+                i = self.first + row
+                if not same(dot(o[row], r), dot(p[h][row][:i + 1], z)):
+                    raise Rejected(f"product {kind}, block {block}, head {h}, position {i}")
+            out[h] = o
+        return out.astype(np.int32)
+
+    def __enter__(self):
+        self.real = {"linear": F.product_linear, "scores": F.product_scores, "mix": F.product_mix}
+        F.product_linear, F.product_scores, F.product_mix = self.linear, self.scores, self.mix
+        return self
+
+    def __exit__(self, *exc):
+        F.product_linear, F.product_scores, F.product_mix = (self.real[k] for k in ("linear", "scores", "mix"))
+
+
+def _run(model, prompt, reply, products):
+    """The forward pass over prompt + reply in the calls of section 8. Returns the logits at the
+    positions that predict a reply token."""
+    tokens = list(prompt) + list(reply)
+    model.reset()
+    logits = None
+    with products:
+        for first, end, head in calls(len(prompt), len(reply)):
+            products.begin(first)
+            out = model.extend(tokens[first:end], logits="all" if head else None)
+            logits = out if head else logits
+    return logits
+
+
+def witness(model, prompt, reply):
+    """(hints as a list of integers, logits at the reply positions), from the NumPy forward pass."""
+    rec = _Products(model.cfg, "record")
+    logits = _run(model, prompt, reply, rec)
+    assert len(rec.hints) == hint_len(model.cfg, len(prompt), len(reply))
+    return rec.hints, logits
+
+
+def check(model, commitment, semantics, prompt, reply, hints):
+    """Mode checked: every product taken from the hints and checked, then the arg-max rule. Returns
+    the logits at the reply positions; raises Rejected otherwise."""
+    if len(hints) != hint_len(model.cfg, len(prompt), len(reply)):
+        raise Rejected("the hints do not have the length the request implies")
+    s = seed(commitment, semantics, prompt, reply, hints_digest(hints))
+    chk = _Products(model.cfg, "check", hints, s, len(prompt) + len(reply))
+    logits = _run(model, prompt, reply, chk)
+    if chk.at != len(hints):
+        raise Rejected("hints left over")
+    if [int(t) for t in F.argmax_lowest(logits)] != list(reply):
+        raise Rejected("a reply token is not the top token of the logits before it")
+    return logits

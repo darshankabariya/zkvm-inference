@@ -1,7 +1,8 @@
 # tests
 
-Data shared by the tests of the integer GPT-2 (`specs/SPEC-0003-integer-gpt2.md`). The tests themselves
-live with the code: `convert/tests/` (Python), `crates/model/tests/`, `crates/host/tests/` and
+Data shared by the tests of the integer GPT-2 (`specs/SPEC-0003-integer-gpt2.md`) and of the check of
+its matrix products (`specs/SPEC-0002-checked-matmul.md`). The tests themselves live with the code:
+`convert/tests/` (Python), `crates/model/tests/`, `crates/check/tests/`, `crates/host/tests/` and
 `crates/sp1/tests/` (Rust; the unit tests of `crates/claim` are in its source file).
 `scripts/test-all.sh` runs them all.
 
@@ -10,15 +11,20 @@ kinds of data here were made with GPT-2: the token ids in `prompts/` and the pro
 are what GPT-2's tokenizer gives for this repository's own text; the SHA-256 digests in `expected/` and
 `requests/`, of the integer weights file and of the converted model's logits and top tokens; and the
 greedy replies in `expected/` and `requests/`, token ids that the converted GPT-2 124M wrote. `vectors/`
-and `fixtures/` are made without the GPT-2 files. The prompts were written for this repository.
+and `fixtures/` are made without the GPT-2 files. The prompts were written for this repository. No hints
+of GPT-2 124M are here either: the results of its matrix products are written under the ignored `out/`
+when a script needs them.
 
 | Folder | What | Made by |
 |---|---|---|
 | `prompts/` | The prompt set of the fidelity measure: 20 original prompts as text (`prompts.json`) and as GPT-2 token ids (`prompts.tokens.txt`), so that nothing but the Python tokenizer step needs the tokenizer. `long.tokens.txt` is one sequence of 1,024 tokens, the prompts' ids one after the other, for a full-length pass; it is not part of the fidelity figure | written by hand; ids by `python -I -m intgpt2.tokens encode` |
 | `vectors/` | Test vectors for each primitive of SPEC-0003, edge cases included, computed with plain Python integers | `python -I -m intgpt2.vectors --out tests/vectors` |
+| `vectors/check.txt` | Test vectors for the check of SPEC-0002, computed with plain Python integers and hashlib: reduction modulo 2^61 - 1, the seed, entries of challenge vectors, the kernel sum, and for small examples of each of the three checks the operands, the product and the sums both sides must give | `python -I -m intgpt2.checkvec --out tests` |
 | `fixtures/` | Three small synthetic models (`synth-a`, `synth-b`, `synth-c`: seeded random numbers, see the top of `convert/intgpt2/synth.py`) with token sequences, every logit, the residual stream after each half block, and the output of the `digests` and `greedy` commands, all from the NumPy reference | `python -I -m intgpt2.synth --out tests/fixtures` |
+| `fixtures/*.hints.txt` | For every request of the guest's tests on a synthetic model (the first four tokens of a sequence and its recorded greedy reply): the number of hints, their SHA-256 and the seed of the challenges, from the NumPy forward pass. The Rust witness must write the same hints | `python -I -m intgpt2.checkvec --out tests` |
 | `expected/` | What the Rust command printed for the converted GPT-2 124M on the development machine: digests of the logits of the 20 prompts and of the 1,024-token sequence, and the greedy replies. The first line of each file is the commitment of the weights file they belong to. `scripts/m1-exit-test.sh` compares a run with them when it has the same weights file | `target/release/intgpt2 digests` and `greedy`, without `--layers` |
-| `requests/` | The request of the M2 exit test, `gpt2-16x16.txt`: the commitment of the weights file it belongs to, the semantics identifier, the first 16 token ids of prompt `p01` as the prompt, and the greedy reply of 16 tokens that the converted GPT-2 124M wrote to them on the development machine. `scripts/m2-exit-test.sh` makes the request again from the weights file it finds and says whether it is this one | `target/release/intgpt2 make-request --weights out/gpt2-int.bin --tokens tests/prompts/prompts.tokens.txt --id p01 --prompt 16 --new 16` |
+| `requests/` | The request of the M2 and M3 exit tests, `gpt2-16x16.txt`: the commitment of the weights file it belongs to, the semantics identifier, the first 16 token ids of prompt `p01` as the prompt, and the greedy reply of 16 tokens that the converted GPT-2 124M wrote to them on the development machine. `scripts/m2-exit-test.sh` and `scripts/m3-exit-test.sh` make the request again from the weights file they find and say whether it is this one | `target/release/intgpt2 make-request --weights out/gpt2-int.bin --tokens tests/prompts/prompts.tokens.txt --id p01 --prompt 16 --new 16` |
+| `requests/gpt2-512x512.txt` | The request of the yardstick's size, run in mode checked at milestone M3: the first 512 token ids of `prompts/long.tokens.txt` as the prompt, and the greedy reply of 512 tokens that the converted GPT-2 124M wrote to them on the development machine. `scripts/m3-extra-runs.sh` makes it again and says whether it is this one | `target/release/intgpt2 make-request --weights out/gpt2-int.bin --tokens tests/prompts/long.tokens.txt --id long1024 --prompt 512 --new 512` |
 
 Token files are text: one sequence per line, an identifier and then the token ids, separated by single
 spaces; lines starting with `#` are comments. A request file is text as well: a line `commitment` with 64
@@ -26,5 +32,5 @@ hexadecimal digits, a line `semantics` with the identifier, and the lines `promp
 ids (`parse_request_file` in `crates/host/src/lib.rs`).
 
 The Python tests regenerate `vectors/` and `fixtures/` and fail if a tracked file differs from what the
-generators write now. To change a vector or a fixture, change the generator and run the two commands
+generators write now. To change a vector or a fixture, change the generator and run the three commands
 above from the repository root with `convert/.venv/bin/python`.
