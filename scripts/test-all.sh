@@ -72,7 +72,7 @@ RUSTC="$(rustc +succinct --print sysroot)/bin/rustc" \
 ls target/guest-check/riscv64im-succinct-zkvm-elf/release/libintgpt2_model.rlib \
    target/guest-check/riscv64im-succinct-zkvm-elf/release/libintgpt2_check.rlib
 
-step "8/12 the guest in SP1's executor, in mode plain and in mode checked, equals the native forward pass on the synthetic models; claims and hints it must refuse; its inner loops can be read (crates/sp1, crates/guest)"
+step "8/12 the guest in SP1's executor, in mode plain and in mode checked, equals the native forward pass on the synthetic models; claims and hints it must refuse; the guest program holds no path of this machine; its inner loops can be read (crates/sp1, crates/guest)"
 (cd crates/sp1 && cargo test --release)
 python3 -I model/guest_loops.py >/dev/null
 echo "ok: model/guest_loops.py reads the guest's disassembly"

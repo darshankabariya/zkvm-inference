@@ -13,11 +13,84 @@ use std::time::{Duration, Instant};
 
 use intgpt2_claim::{split_public_values, Claim};
 use intgpt2_host::{hex, reference, Reference, Threaded};
+use sha2::{Digest, Sha256};
 use sp1_sdk::{
     include_elf, Elf, ExecutionReport, LightProver, Prover, ProverClient, SP1PublicValues, SP1Stdin,
 };
 
 pub const GUEST_ELF: Elf = include_elf!("intgpt2-guest");
+
+/// SHA-256 of the parts of a guest program that SP1's executor runs: the entry point, then every
+/// load segment and note segment, each as its program header followed by its bytes in the file.
+/// Those are what SP1 6.10.0 takes from the file to build the program and its first memory
+/// (`Elf::decode`, `crates/core/executor/src/disassembler/elf.rs`).
+///
+/// Why not the SHA-256 of the file: the file also holds a symbol table, which is not loaded, and
+/// the names in it carry hashes that cargo derives from the absolute paths of `crates/model`,
+/// `crates/claim` and `crates/check`, which lie outside the guest's workspace. So the file still
+/// differs from one checkout to the next, in those names only, while this digest does not
+/// (`build.rs`; `tests/program.rs`). Two checkouts that print the same digest run the same
+/// instructions at the same addresses on the same first memory.
+///
+/// This is a way to compare two builds. It is not SP1's identity of a program, the verification
+/// key, which needs the prover's set-up and was not computed.
+pub fn loaded_digest(elf: &[u8]) -> Result<[u8; 32], String> {
+    const PT_LOAD: u32 = 1;
+    const PT_NOTE: u32 = 4;
+    const PROGRAM_HEADER: usize = 56;
+    let field = |at: usize, len: usize| -> Result<u64, String> {
+        let bytes = at
+            .checked_add(len)
+            .and_then(|end| elf.get(at..end))
+            .ok_or("the file ends inside a header")?;
+        Ok(bytes
+            .iter()
+            .rev()
+            .fold(0u64, |value, byte| (value << 8) | u64::from(*byte)))
+    };
+    // 64-bit, little-endian: the only kind the Succinct toolchain writes for this target.
+    if elf.get(..6) != Some(&[0x7f, b'E', b'L', b'F', 2, 1][..]) {
+        return Err("not a 64-bit little-endian ELF file".to_string());
+    }
+    let entry = field(24, 8)?;
+    let headers_at = field(32, 8)? as usize;
+    let header_size = field(54, 2)? as usize;
+    let headers = field(56, 2)? as usize;
+    if header_size != PROGRAM_HEADER {
+        return Err(format!("program headers of {header_size} bytes"));
+    }
+    let mut hasher = Sha256::new();
+    hasher.update(entry.to_le_bytes());
+    for index in 0..headers {
+        let at = headers_at
+            .checked_add(index * PROGRAM_HEADER)
+            .ok_or("program header offset out of range")?;
+        let kind = field(at, 4)? as u32;
+        if kind != PT_LOAD && kind != PT_NOTE {
+            continue;
+        }
+        let (offset, size) = (field(at + 8, 8)? as usize, field(at + 32, 8)? as usize);
+        let segment = offset
+            .checked_add(size)
+            .and_then(|end| elf.get(offset..end))
+            .ok_or("a segment lies outside the file")?;
+        hasher.update(&elf[at..at + PROGRAM_HEADER]);
+        hasher.update(segment);
+    }
+    Ok(hasher.finalize().into())
+}
+
+/// One line about the guest program this crate was built with: the size and SHA-256 of the file,
+/// and the digest of what the executor loads from it (`loaded_digest`).
+pub fn program_line() -> Result<String, String> {
+    let elf: &[u8] = &GUEST_ELF;
+    Ok(format!(
+        "PROGRAM file_bytes={} file_sha256={} loaded_sha256={}",
+        elf.len(),
+        hex(&Sha256::digest(elf)),
+        hex(&loaded_digest(elf)?)
+    ))
+}
 
 /// One execution of the guest in SP1's executor.
 pub struct Run {

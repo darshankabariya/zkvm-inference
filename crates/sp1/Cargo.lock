@@ -1709,6 +1709,7 @@ dependencies = [
  "intgpt2-claim",
  "intgpt2-host",
  "intgpt2-model",
+ "sha2",
  "sp1-build",
  "sp1-sdk",
  "tokio",

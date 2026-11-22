@@ -22,11 +22,52 @@ honest hints pass and that the changed hints they try are rejected.
 |---|---|---|
 | the top-level `Cargo.toml` | `model`, `claim`, `check`, `host` | plain Rust, builds in seconds, needs nothing of SP1 |
 | `guest/` | `guest` | compiled for `riscv64im-succinct-zkvm-elf` by the Succinct toolchain, and patches `sha2` so that SHA-256 goes through SP1's precompiles, in the guest's own code and in `check`. The patch must not reach the host, whose unpatched `sha2` computes the native values |
-| `sp1/` | `sp1` | needs the SP1 SDK, a large build that needs `protoc`, and the Succinct toolchain: its build script compiles `guest/` with `sp1-build`, using the versions of `guest/Cargo.lock` (`--locked`) |
+| `sp1/` | `sp1` | needs the SP1 SDK, a large build that needs `protoc`, and the Succinct toolchain: its build script compiles `guest/` with `sp1-build`, using the versions of `guest/Cargo.lock` (`--locked`) and writing the paths of this machine under fixed names (see the next section) |
 
 SP1 crates are pinned with `=6.10.0` (`sp1-zkvm` in the guest, `sp1-sdk` and `sp1-build` in `sp1/`), the
 release installed with `sp1up --version v6.10.0` (commit `d83ed91`). The SP1 API used was read in the
-source at that tag (`research/evidence/sp1-findings.md`, sections H8 and H9).
+source at that tag (`research/evidence/sp1-findings.md`, sections H8, H9 and H10).
+
+## The guest program and the folder of the checkout
+
+Cycle counts and prover gas are figures of one program. So that a clean checkout in any folder builds
+the program the records were made with, `sp1/build.rs` passes two `--remap-path-prefix` flags to the
+compiler of the guest: in the file names that the compiler writes into the program for its panic
+messages, the repository root becomes `zkvm-inference` and cargo's home, where the sources of the
+registry crates lie, becomes `cargo-home`.
+
+Why it matters: without the flags those names are absolute paths, a longer path moves the code that
+lies after the strings, and SP1's prover gas depends on where the code lies. The same request then
+reported a gas figure one unit apart in two checkouts, with the same cycle count (measured,
+`research/runs/M3-exit-test.md`, section 8; what was read in SP1's source is in
+`research/evidence/sp1-findings.md`, section H10).
+
+```
+crates/sp1/target/release/intgpt2-sp1 program
+```
+
+prints one line about the guest program the command was built with: `file_bytes` and `file_sha256`, the
+size and SHA-256 of the ELF file, and `loaded_sha256`, the SHA-256 of what SP1's executor loads from it:
+the entry point and every load and note segment, each as its program header followed by its bytes
+(`loaded_digest` in `sp1/src/lib.rs`). Compare `loaded_sha256` with the one in the transcript: if it is
+the same, the checkout runs the recorded program. The exit test of M3 and `scripts/m3-extra-runs.sh`
+print the line.
+
+What is the same and what is not:
+
+- `loaded_sha256` is the same in the two clones of the transcript, which lie in folders with paths of
+  different lengths (measured; `research/runs/M3-exit-test.md`, sections 2 and 5), and so is the prover
+  gas of each request that both ran.
+- `file_sha256` still differs from folder to folder. The file keeps its symbol table, which
+  `model/guest_loops.py` needs, and the names of the symbols of this repository's crates hold a hash
+  that differs between folders. The executor does not load them.
+- This is not SP1's reproducible build, which compiles in Docker, and nothing was tried on another
+  machine, operating system or build of the toolchain. No verification key was computed.
+
+`sp1/tests/program.rs` holds the build to this: the program must not contain the repository root, the
+home directory, cargo's home or rustup's home as a string, it must name its sources by the two fixed
+names, and the digest of what is loaded must cover the code and the entry point and not the symbol
+table.
 
 ## What the guest does
 
@@ -131,6 +172,7 @@ The second block needs the SP1 toolchain and `protoc` (root `README.md`, "Set up
 (cd crates/sp1 && cargo build --release)
 crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt
 crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt --mode checked --hints out/m3/hints-16x16.bin
+crates/sp1/target/release/intgpt2-sp1 program   # which guest program this is: see the section above
 scripts/m2-exit-test.sh                     # the run in mode plain with its checks and derived figures
 scripts/m3-exit-test.sh                     # the run in mode checked with its checks and derived figures
 python3 -I model/guest_loops.py             # the inner loops of the guest, from its disassembly
@@ -154,4 +196,5 @@ claim). In mode checked: every request accepted with the digest of mode plain an
 wrong hinted value, at a place in each kind of product, makes the guest fail; and the hints the guest
 must refuse (none, too few, too many, not a whole number of values, those of another request, honest
 hints for a reply that is not the greedy reply). The full set of tamper tests on GPT-2 124M is milestone
-M4.
+M4. A second file of tests, `sp1/tests/program.rs`, is about the guest program as built and runs
+nothing in the executor (see "The guest program and the folder of the checkout").

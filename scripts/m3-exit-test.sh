@@ -16,10 +16,11 @@
 # What it does, in order:
 #   1. prints the machine and the tool versions;
 #   2. builds the native command (crates/host) and the SP1 side (crates/sp1, which compiles the
-#      guest of crates/guest for RISC-V);
+#      guest of crates/guest for RISC-V), and prints which guest program that gave;
 #   3. tests first: the check against the vectors made with Python integers and on the synthetic
 #      models, natively (crates/check, crates/host); then the guest in both modes on the
-#      synthetic models, with a wrong hinted value and the other inputs it must refuse (crates/sp1);
+#      synthetic models, with a wrong hinted value and the other inputs it must refuse, and the
+#      guest program itself, which must hold no path of this machine (crates/sp1);
 #   4. makes the request from the weights file, as the M2 exit test does, and compares it with the
 #      tracked request;
 #   5. the witness: the native run that writes the hints; then the check of them run natively;
@@ -84,13 +85,16 @@ run "grep -A2 -E '^name = \"(sp1-zkvm|sha2)\"' crates/guest/Cargo.lock | grep -v
 say "Build: the native command, then the SP1 side, which compiles the guest for RISC-V"
 run "cargo build --release 2>&1 | tail -1"
 run "(cd crates/sp1 && cargo build --release 2>&1 | grep -E '^(warning: intgpt2-sp1|error|    Finished)')"
-run "wc -c < crates/guest/target/elf-compilation/riscv64im-succinct-zkvm-elf/release/intgpt2-guest"
+# The guest program that was built: the size and SHA-256 of the file, and the SHA-256 of what
+# SP1's executor loads from it. The last is the same in every folder the repository is checked out
+# in (crates/sp1/build.rs); cycle counts and prover gas are figures of that program.
+run "$SP1 program"
 
 say "Tests first, natively: field arithmetic, the seed and the challenges against vectors made with Python integers; each check accepts the product and rejects a changed value; mode checked on the synthetic models"
 run "cargo test --release -p intgpt2-check 2>&1 | grep -E '^test [a-z_:]+ \.\.\.|^test [a-z_:]+ - should panic \.\.\.|^test result: .* [1-9][0-9]* passed|FAILED|panicked at'"
 run "cargo test --release -p intgpt2-host --test checked 2>&1 | grep -E '^test [a-z_]+ \.\.\.|^test result: .* [1-9][0-9]* passed|FAILED|panicked at'"
 
-say "Tests first, in the guest: both modes against native on the synthetic models; one wrong hinted value makes the guest fail"
+say "Tests first, in the guest: both modes against native on the synthetic models; one wrong hinted value makes the guest fail; the guest program holds no path of this machine"
 run "(cd crates/sp1 && cargo test --release 2>&1 | grep -E '^test [a-z_]+ \.\.\.|^test result: .* [1-9][0-9]* passed|FAILED|panicked at')"
 
 say "The request: 16 prompt tokens of the tracked prompt set, and the integer model's own greedy reply of 16 (the request of the M2 exit test)"

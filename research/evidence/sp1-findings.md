@@ -691,7 +691,8 @@ for the plan".
   `--locked` to the guest's `cargo build` (`crates/build/src/lib.rs:152`,
   `crates/build/src/command/utils.rs:42-43`). `crates/sp1/build.rs` sets it, so the guest is compiled
   with the versions of its tracked `Cargo.lock`. A build pinned further, for a reproducible program
-  identity (`sp1-build` can build in Docker), was not tried.
+  identity (`sp1-build` can build in Docker), was not tried. (Since the correction of milestone M3 the
+  build script also keeps the paths of the checkout out of the program: section H10.)
 - **Cost table.** The rows of the guest's inner loop, re-read at `d83ed91` in
   `crates/core/executor/src/artifacts/rv64im_costs.json` and `rv64im_complexity.json` (columns /
   constraints): `LoadByte` 47 / 32, `LoadWord` 44 / 33, `Mul` 82 / 61, `Add` 33 / 16, `Addw` 36 / 21,
@@ -744,3 +745,71 @@ for the plan".
 - **Not verified:** proving of any kind. That the alignment of input buffers is something SP1 promises:
   it is how the code at this tag behaves, and the guest checks it at run time instead of assuming it.
 
+
+### H10. Prover gas depends on where the code lies; the guest build and the folder of the checkout
+
+> Added 22 Nov 2026 by the build session that corrected milestone M3 after its verification. Read in the
+> same clone of release `v6.10.0` at `d83ed91`, which was not built or run. Measurements:
+> `research/runs/M3-exit-test.md`, sections 2, 4, 5 and 8.
+
+The fault: the same request, run by the same commands in two clean checkouts, reported a prover gas that
+differed by one unit, with the same cycles, regions, opcode counts and digests. What was read to find
+out why:
+
+- **A row that depends on the address of an instruction.** Besides the row of its opcode, an instruction
+  can cost a row of the table `StateBump`. `needs_state_bump` (`crates/core/executor/src/vm.rs:970-980
+  @d83ed91`):
+  ```rust
+  let bump2 = !instruction.is_with_correct_next_pc()
+      && next_pc == self.pc().wrapping_add(4)
+      && (next_pc >> 16) != (self.pc() >> 16);
+  ```
+  That is: an instruction that is not a branch or a jump (`is_with_correct_next_pc`,
+  `crates/core/executor/src/instruction.rs:210`) and after which execution goes on at the next address,
+  when that address is in another block of 2^16 bytes. The gas estimator counts one `StateBump` row for
+  it (`crates/core/executor/src/vm/gas.rs:345`), and a row of that table is 14 columns and 8 constraints
+  (`crates/core/executor/src/artifacts/rv64im_costs.json` and `rv64im_complexity.json`), which the
+  formula of C5 turns into gas. So the reported gas depends on which instruction happens to lie at the
+  last address of a 2^16-byte block of the code, and on how often it runs. The cycle count does not.
+- **Where the guest's code lies depends on the strings before it.** In the guest's ELF the read-only
+  data comes first and the code after it (`llvm-objdump -h`; the image starts at `STACK_TOP`,
+  `crates/build/src/command/utils.rs:60-72`). The compiler puts the names of source files into the
+  read-only data, for the messages of panics, and by default as absolute paths. A checkout in a folder
+  with a longer path therefore has longer strings and its code a little further on, with another
+  instruction at the block boundary. The guest's code crosses one such boundary.
+- **What the executor takes from the ELF.** `Elf::decode`
+  (`crates/core/executor/src/disassembler/elf.rs:89-230`): the entry point (`:106`), every `PT_LOAD`
+  segment, read word by word into the first memory, and into the instructions if the segment is
+  executable (`process_load_segment`, `:233-357`), and a `PT_NOTE` segment that can name a region for
+  untrusted code (`:157`). From the symbol table it takes the address of one symbol by name, if there
+  is one (`__SUCCINCT_TRAP_CONTEXT`, `:16,119-131`; the guest of this repository has none), and, with
+  the feature `profiling`, the names and addresses of functions for the profiler (`:173-187`). The names
+  in the symbol table do not reach the program or its first memory.
+- **How a build script passes compiler flags.** `BuildArgs` has a field `rustflags`
+  (`crates/build/src/lib.rs:140-146`: "extra flags to invokes `rustc` with"), which
+  `get_rust_compiler_flags` appends to SP1's own flags (`crates/build/src/command/utils.rs:82-84`). The
+  guest's build is started in the folder of the guest with its symbolic links resolved
+  (`crates/build/src/command/local.rs:17-18,93`). `BuildArgs` also has `docker`: "Run compilation using
+  a Docker container for reproducible builds." (`crates/build/src/lib.rs:121-126`). That was not used.
+
+What was done. `crates/sp1/build.rs` passes two `--remap-path-prefix` flags of `rustc`, so that the
+compiler writes the repository root as `zkvm-inference` and cargo's home as `cargo-home`. The guest then
+holds no path of the machine it was built on (`crates/sp1/tests/program.rs`), and what the executor
+loads from it is the same in every folder it was built in: `intgpt2-sp1 program` prints a SHA-256 of
+those parts, and it is the same in the two clones of the transcript, which lie in folders with paths of
+different lengths (measured; transcript, sections 2 and 5). The gas of the requests is the same in both
+(measured). Section 8 of the transcript runs the program as it was built before the change in two
+folders of those two lengths: there the gas of the request of 16 + 16 tokens differs by one unit
+(measured).
+
+- **Still different from folder to folder:** the file. Its SHA-256 differs between the two clones while
+  the digest of what is loaded is equal (measured; the `PROGRAM` lines of sections 2 and 5). The file
+  keeps its symbol table, which `model/guest_loops.py` reads, and the names of the symbols of this
+  repository's crates hold a hash that differs between the two folders (seen with `llvm-nm`; transcript,
+  section 8). Cargo gives it to the compiler; why it depends on the folder was not looked into.
+- **Not verified:** that another machine, another operating system or another build of the toolchain
+  gives the same program; that was not tried, and SP1's Docker build, which is meant for it, was not
+  used. How many `StateBump` rows a run has: the report does not show it, so the explanation above is
+  what the source says and what the runs of section 8 agree with, not a count. Whether the verification
+  key of the program, which is SP1's identity of a program, is the same in two folders: no key was
+  computed. The guests of `spike/m0` are built as before.

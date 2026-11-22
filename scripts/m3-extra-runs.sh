@@ -60,6 +60,9 @@ ALL='RESULT|REGION|OPCODE|SYSCALL|MISMATCH|REJECTED|check:|guest:|committed:|nat
 cargo build --release 2>&1 | grep -E '^(error|    Finished)' | scrub
 (cd crates/sp1 && cargo build --release 2>&1) | grep -E '^(error|    Finished)' | scrub
 
+say "The guest program of these runs: its file, and the SHA-256 of what SP1's executor loads from it, which does not depend on the folder of the checkout"
+run "$SP1 program"
+
 say "Mode checked on longer requests, going up in steps: 64 + 64, 256 + 256, then 512 + 512 tokens of the 1,024-token sequence, each with the model's own greedy reply"
 for n in 64 256 512; do
   request="$OUT/gpt2-${n}x${n}.txt"

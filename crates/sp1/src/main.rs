@@ -2,7 +2,13 @@
 //!
 //! ```text
 //! intgpt2-sp1 execute --weights FILE --request FILE [--mode plain|checked] [--hints FILE] [--no-gas]
+//! intgpt2-sp1 program
 //! ```
+//!
+//! `program` runs nothing. It prints one line about the guest program this command was built
+//! with: the size and SHA-256 of the file, and the SHA-256 of what SP1's executor loads from it
+//! (`intgpt2_sp1::loaded_digest`). Two checkouts that print the same `loaded_sha256` run the same
+//! program; cycle counts and prover gas are figures of that program.
 //!
 //! Builds the guest's input from a request file (`intgpt2 make-request` writes one), runs the
 //! guest, computes the native reference for the same request and compares: the committed claim,
@@ -21,13 +27,17 @@ use std::process::ExitCode;
 
 use intgpt2_claim::{split_public_values, MODE_CHECKED, MODE_PLAIN};
 use intgpt2_host::{check_hints, checked_report, hex, hints_line, parse_request_file};
-use intgpt2_sp1::{check, client, execute, execute_raw_checked, hints, native};
+use intgpt2_sp1::{check, client, execute, execute_raw_checked, hints, native, program_line};
 
 const USAGE: &str =
-    "usage: intgpt2-sp1 execute --weights FILE --request FILE [--mode plain|checked] [--hints FILE] [--no-gas]";
+    "usage: intgpt2-sp1 execute --weights FILE --request FILE [--mode plain|checked] [--hints FILE] [--no-gas]\n       intgpt2-sp1 program";
 
 async fn run() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.len() == 1 && args[0] == "program" {
+        println!("{}", program_line()?);
+        return Ok(());
+    }
     if args.first().map(String::as_str) != Some("execute") {
         return Err(USAGE.to_string());
     }
