@@ -1693,7 +1693,7 @@ again without one.
 
 ### Incidents, as the directing session reports them
 
-- A first machine was rented and given back because its SSH server refused the key; it was never used.
+- A first machine was rented and given back because its SSH server refused the key.
 - Calling the provider's API to keep a running instance alive restarted its container. No data was lost.
 
 ### What was built here
