@@ -96,13 +96,16 @@ and the rental provider's terms are read. Either a card outside the GeForce line
 documentation names the A100 and the H100 among its examples of supported cards, and section 2.8 names
 only GeForce and Titan), or someone qualified confirms that the planned set-up is licensed. In the first
 case the rental price and the published SP1 rate behind the GPT-2 figures of `02-designs.md` no longer
-apply as they stand. No rental price was collected for another card, and the measured SP1 rates on one
-are for the previous generation, SP1 5.2.3 on an L40S (`01-baseline.md`, section 3.4).
+apply as they stand. No rental price of another card is recorded in this repository, and the measured SP1
+rates on one are for the previous generation, SP1 5.2.3 on an L40S (`01-baseline.md`, section 3.4).
 
 Since then (22 Nov 2026): the first way was taken. The card chosen for part B of M5 is an NVIDIA L40S, and
 it was checked against section 2.8, and the rental provider's terms were read, before anything was rented:
-`../research/evidence/sp1-findings.md`, section H13, with what was not established. Still no rental price
-is recorded here, for another reason: the provider's terms restrict what may be published of its prices.
+`../research/evidence/sp1-findings.md`, section H13, with what was not established. Still no rental price of
+such a card is recorded here, for another reason: the provider's terms restrict what may be published of its
+prices. The same section says where the rental index of the RTX 5090, which the estimates use, comes from:
+from offers of that provider, through ethproofs. Whether the clause on prices reaches it was not
+established and is for the owner to decide.
 
 ### Q2: a first figure for the 64-bit side
 

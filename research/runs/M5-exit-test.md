@@ -60,15 +60,17 @@ What else part A was asked for, and where it is:
 
 How to read it:
 
-- **Recorded at two commits of branch `m5-first-proof-2026-11-22`, each in a fresh clone of this
+- **Recorded at three commits of branch `m5-first-proof-2026-11-22`, each in a fresh clone of this
   repository.** Sections 1, 2, 3 and 5 were recorded at commit `5711c32`
   (`5711c321d7e3502106e719c9028553b5d250f1e3`), sections 1 to 3 between 22 Nov 2026 20:22 local time and
   22 Nov 2026 20:34 local time, section 5 in the same clone between 22 Nov 2026 20:34 local time and
   22 Nov 2026 20:36 local time. That commit holds every program and script this file runs. Section 4 was
   recorded afterwards in a second fresh clone, at a later commit, which put these sections in their place
-  and changed documents; section 4 shows that no program or script differs between the two. The split has a
+  and changed documents; section 4 shows that no program or script differs between the two. That split has a
   reason: `scripts/test-all.sh` runs `python3 -I model/m5_proof.py`, which reads this file. Section 6 is the
-  output of that script on this file with section 4 in it.
+  output of that script on this file with section 4 in it. Section 8 was recorded on the same day, after a
+  first verification of this part from clean checkouts, in a third fresh clone, at commit `5770fb8`
+  (`5770fb8f9d81edf96c8addfd52f175fc144b6adf`); only documents were changed after that commit.
 - Two earlier recordings of sections 1 to 3 and 5 were made, at commits `b5f771b` and `071a93e`, before
   changes to the programs and scripts: `prove` writes the proof file before it judges the proof and reads
   the memory of its child processes while they run; the scripts for the GPU machine overwrite no earlier
@@ -95,6 +97,14 @@ How to read it:
   were tried and how many were refused, with the reasons counted. The seed of a sample is in the line.
 - **Proofs differ from run to run.** The same command on the same inputs writes another proof file each
   time; its size and its public values were the same in every run of this file, its bytes were not.
+- **The SHA-256 of the M0 guest's file depends on the folder of the checkout.** It stands in one line, the
+  output of `prove-elf` in section 2: `program: 64912 bytes, sha256 8cc0bf35...`. That program is the trivial
+  guest of milestone M0, the "other program" of the cases. `spike/m0` does nothing to keep the folder of the
+  checkout out of the file, as `crates/guest` and `crates/sp1/build.rs` do for the guest of this project.
+  Built from one commit in two folders, the file had the same size and differed in the table of symbols only,
+  and the verifying key, which is what the verifier looks at, was the same (section 8). No case, no test and
+  no other figure uses that digest. The digest of the guest of this project does not vary in this way: the
+  exit test requires it to be the recorded one.
 - The `GUARD` line is printed by `scripts/m5-guard.sh`, which samples the resident memory about once a
   second; it is not a peak. The peaks are those of `RESULT prove` and of `/usr/bin/time -l`.
 - **The lines about a GPU in the run of `scripts/m5-gpu-run.sh` are a stand-in's** (`Stand-in`, 1234 MiB,
@@ -1219,10 +1229,13 @@ $ du -sh ${CARGO_HOME:-$HOME/.cargo}/registry/src/*/sp1-cuda-6.10.0 | cut -f1
 ```
 
 
-The rental provider's terms of use. The copy was saved by hand on 22 Nov 2026 and put in the ignored folder
-before these commands. It is not tracked, and these commands cannot be repeated from a clone without such a
+The rental provider's terms of use. `terms.txt` is the text that `research/evidence/scripts/htmltext.py`
+makes of the page's HTML (section 8). The copy was made on 22 Nov 2026 outside the build session, which
+fetched nothing from the provider, and was put in the ignored folder before these commands; how it was made
+is not recorded here. It is not tracked, and these commands cannot be repeated from a clone without such a
 copy: the terms restrict automated access, so no script of this repository fetches them. The one occurrence
-of "NVIDIA" is in the banner of the website above the agreement.
+of "NVIDIA" is in the banner of the website above the agreement. (Corrected on 22 Nov 2026: this paragraph
+said that the copy was saved by hand, which nothing supported.)
 
 ```
 $ shasum -a 256 attachments/raw/m5-sources/terms.txt | cut -d' ' -f1; wc -c < attachments/raw/m5-sources/terms.txt
@@ -1359,6 +1372,77 @@ measured inputs: research/runs/M5-exit-test.md; cycles and PGU of GPT-2 124M: re
 - The verifier rests on SP1's verifier, and the command on a proof file of SP1's SDK; another release of
   SP1 may write other files.
 - The time this part took was not measured.
+
+### 8. Added after the first verification: the file of the M0 guest in two folders; the copy of the terms
+
+Independent verifiers, working from clean checkouts, found one digest of section 2 that another checkout does
+not reproduce and a statement on the copy of the provider's terms that nothing supported. This section has
+what was run for the corrections; `research/log.md` has the account. No program and no script was changed
+and no proof was made again.
+
+A fresh clone, `protoc`, and the command with the prover, which sections 1 and 2 also build. The commands
+were run in bash after `source scripts/env.sh` (`README.md`, "Set up"), and that again after
+`scripts/install-protoc.sh`, so that the build finds `protoc`. Recorded from 22 Nov 2026 23:11 local time
+until 23:12; nothing is trimmed but what the commands themselves leave out.
+
+```
+$ git rev-parse HEAD
+5770fb8f9d81edf96c8addfd52f175fc144b6adf
+$ git status --short | wc -l | tr -d ' '
+0
+$ scripts/install-protoc.sh
+installed: .tools/protoc-29.4 (libprotoc 29.4)
+$ (cd crates/sp1 && cargo build --release --locked 2>&1 | grep -E '^(warning: intgpt2-sp1|error)|^    Finished' | sed 's/ in .*//')
+warning: intgpt2-sp1@0.1.0: rustc +succinct --version: "rustc 1.96.0-dev\n"
+warning: intgpt2-sp1@0.1.0: intgpt2-guest built at 2026-11-22 23:11:58
+    Finished `release` profile [optimized] target(s)
+```
+
+
+The guests of `spike/m0` built in two folders whose paths differ, by the command of the SP1 toolchain that
+builds a program. Printed: the sizes of the two files; how many digests they have (2: they differ); whether
+they are the same when their symbol tables are taken out; the verifying key of each, as `prove-elf` prints it
+with SP1's mock prover, which makes no proof and is used for the key alone; and how many proofs of the M0 guest
+in this file, in sections 2 and 4, have that key (made in two other folders).
+
+```
+$ for d in one another-one; do git clone -q . out/m5/folders/$d && (cd out/m5/folders/$d/spike/m0/guest && cargo prove build 2>&1 | grep -oE 'Finished .release. profile'); done
+Finished `release` profile
+Finished `release` profile
+$ for d in one another-one; do wc -c < out/m5/folders/$d/spike/m0/guest/target/elf-compilation/riscv64im-succinct-zkvm-elf/release/m0-guest-io | tr -d ' '; done
+64912
+64912
+$ shasum -a 256 out/m5/folders/*/spike/m0/guest/target/elf-compilation/riscv64im-succinct-zkvm-elf/release/m0-guest-io | cut -d' ' -f1 | sort -u | wc -l | tr -d ' '
+2
+$ for d in one another-one; do $(rustc +succinct --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin/llvm-objcopy --strip-all out/m5/folders/$d/spike/m0/guest/target/elf-compilation/riscv64im-succinct-zkvm-elf/release/m0-guest-io out/m5/folders/$d.stripped; done; cmp out/m5/folders/one.stripped out/m5/folders/another-one.stripped && echo 'IDENTICAL: without their symbol tables the two files are the same'
+IDENTICAL: without their symbol tables the two files are the same
+$ for d in one another-one; do crates/sp1/target/release/intgpt2-sp1 prove-elf --elf out/m5/folders/$d/spike/m0/guest/target/elf-compilation/riscv64im-succinct-zkvm-elf/release/m0-guest-io --u32 0 --proof out/m5/folders/$d.mock --prover mock 2>&1 | grep -o 'vkey=.*'; done
+vkey=0x006546d5b6036287116325efcb9a5bcd2b143a6d384834bb72d82ac530b20174
+vkey=0x006546d5b6036287116325efcb9a5bcd2b143a6d384834bb72d82ac530b20174
+$ grep -c '^RESULT prove-elf prover=cpu .* vkey=0x006546d5b6036287116325efcb9a5bcd2b143a6d384834bb72d82ac530b20174$' research/runs/M5-exit-test.md
+2
+$ strings -a out/m5/folders/one/spike/m0/guest/target/elf-compilation/riscv64im-succinct-zkvm-elf/release/m0-guest-io > out/m5/folders/one.strings; echo "names of source files under cargo's home: $(grep -c "^${CARGO_HOME:-$HOME/.cargo}/registry" out/m5/folders/one.strings), under the checkout: $(grep -c out/m5/folders out/m5/folders/one.strings)"
+names of source files under cargo's home: 5, under the checkout: 0
+$ rm -rf out/m5/folders
+```
+
+The names of source files under cargo's home are in the program, for the messages of panics, as they were in
+the guest of this project before milestone M3 was corrected (`research/evidence/sp1-findings.md`, section
+H10). So on a machine with another home directory the key of the M0 guest may be another one as well; that
+was not tried. Case 11 of the verifier would then print another hash.
+
+
+The copy of the terms. `terms.html` is the page and `terms.txt` the text that was read; both were put in the
+ignored folder before these commands, neither is tracked, and the commands cannot be repeated from a clone
+without them.
+
+```
+$ python3 -I research/evidence/scripts/htmltext.py attachments/raw/m5-sources/terms.html attachments/raw/m5-sources/terms-again.txt && cmp attachments/raw/m5-sources/terms-again.txt attachments/raw/m5-sources/terms.txt && echo 'IDENTICAL: terms.txt is the text that htmltext.py makes of terms.html'
+attachments/raw/m5-sources/terms-again.txt 50703
+IDENTICAL: terms.txt is the text that htmltext.py makes of terms.html
+$ shasum -a 256 attachments/raw/m5-sources/terms.txt | cut -d' ' -f1
+27e1d55a8a1945053df89529a13e87daaf276169762224b72e2be9e431858fcb
+```
 
 ## Part B
 

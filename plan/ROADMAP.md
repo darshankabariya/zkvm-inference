@@ -76,6 +76,9 @@ need a stated GPU budget and a go-ahead.
 - [ ] Decide whether a proving time measured on the rented machine may be published, in view of the
       provider's clause on benchmarks (section H13 of the SP1 findings). For the owner, before part B's
       figures are published.
+- [ ] Decide whether the rental index behind the money figures stays, in view of the provider's clause on
+      prices: ethproofs makes it from that provider's offers (the same section). For the owner, before the
+      repository goes public.
 - [ ] M5, part B, and M6: a proof of GPT-2 124M, then the full request.
 - [ ] Paper costing of one inner-product precompile through a zkVM's memory model (design 3).
 - [ ] Design note on where tensors live for a tensor extension (design 4, Q20).

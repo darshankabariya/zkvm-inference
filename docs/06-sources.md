@@ -196,7 +196,8 @@ Read on 22 Nov 2026. File-and-line references, quotes and what was not read are 
   and Ubuntu's package list on the glibc of 22.04, https://packages.ubuntu.com/jammy/libc6 ; both looked up
   22 Nov 2026.
 - The terms of use of the rental provider, version of 1 Sep 2026, and two pages of its documentation, from
-  copies saved on 22 Nov 2026; not fetched by this build and not tracked.
+  copies made on 22 Nov 2026 outside the build session, which fetched nothing from the provider; how they
+  were made is not recorded here. Not tracked (section H13).
 - For the GPU machine, checked by SHA-256 and not run here: `rustup-init` 1.29.0
   (https://static.rust-lang.org/rustup/archive/1.29.0/) and NVIDIA's package `nvidia-cuda-runtime-cu12`
   12.8.90 (https://pypi.org/project/nvidia-cuda-runtime-cu12/12.8.90/).

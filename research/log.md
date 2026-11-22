@@ -1523,3 +1523,51 @@ transcript, section 5). Downloaded into ignored folders and not run: SP1's GPU s
 
 Part B of M5, after a go-ahead with a stated cost: the bundle to the rented GPU machine, `scripts/m5-gpu-setup.sh`,
 `scripts/m5-gpu-run.sh`, and the record in `research/runs/M5-exit-test.md`.
+
+## 22 Nov 2026: milestone M5, part A, three corrections after its verification
+
+Independent verifiers, working from clean checkouts, rejected the record of part A for three reasons. All three
+are about what documents say. No program, script, test or recorded block was changed, no proof was made again,
+and no figure changed: `python3 -I model/m5_proof.py` prints the same before and after. Section 8 of
+`research/runs/M5-exit-test.md` is new and has what was run for this entry.
+
+**1. A digest that another checkout does not reproduce.** The output of `prove-elf` in section 2 of the
+transcript has the SHA-256 of the file of the M0 guest, the "other program" of the verifier's cases. It
+depends on the folder of the checkout, and nothing said so. Built from one commit in two folders, the file has
+the same size and differs in the table of symbols only; without it the two files are the same, and their
+verifying keys are the same and are the recorded one (measured; transcript, section 8). `spike/m0` is as it
+was at M0: it has nothing of what the correction of M3 did for `crates/guest` (section H10 of the SP1 findings,
+last paragraph). Corrected: "How to read it" of the transcript, and `crates/README.md`. Not claimed: that the
+key is the same on another machine. The program holds names of files under cargo's home, so it may not be.
+
+**2. How the copy of the provider's terms was made.** The transcript said that the copy was saved by hand, and
+section H13 of the SP1 findings said of "this build" that it fetched nothing from the provider. The build
+session did not make the copy and had no ground for "by hand"; the words are withdrawn. The text that was read
+is what `research/evidence/scripts/htmltext.py` makes of the page's HTML (transcript, section 8). H13 now says
+what is said of the build session alone, and that how the copy was made is not recorded here.
+`docs/06-sources.md` and `plan/BUILD-PLAN.md` follow; H13 no longer says that the owner rents by hand, and
+`README.md` says of renting only that no script does it. "No rental price was collected" for another card than
+the RTX 5090 was more than the repository can say of work outside it: `docs/02-designs.md`,
+`docs/04-zkvm-choice.md`, `docs/05-open-questions.md` (Q18), `plan/ARCHITECTURE.md` and section H1 of the SP1
+findings now say that none is recorded here. The earlier entries of this log stay as they were written.
+
+**3. The provider's name, and a price that goes back to its offers.** Section H13, `plan/ARCHITECTURE.md`
+(risk 5) and `plan/PUBLIC-RELEASE-CHECKLIST.md` said that no price of the provider is in this repository.
+The rental index behind the money figures is, since the first research session: ethproofs makes it from that
+provider's RTX 5090 offers, and `research/evidence/crosscut-findings.md`, section 1.0, says so and names the
+provider. The three places now say what M5 adds and does not add. H13 has a paragraph on the index: where it
+and figures computed from it stand, that the clause on prices covers derived values, and what was not
+established. The checklist and `plan/ROADMAP.md` have a line for the owner's decision. The index itself and
+every figure computed from it are unchanged.
+
+### Left for the owner
+
+1. **`CLAUDE.md`, "Proving and crates/verifier", the bullet on the scripts for the GPU machine** has the third
+   fault too: it says that no document names a provider or a price and that the provider's name stands once.
+   It was not changed in this round, because the rules file is the owner's to change. Proposed in place of its
+   first sentence: "Scripts for the GPU machine: nothing in them contacts the provider, and none of them names
+   a provider, a host, a key, an account or a price. Milestone M5 adds no price and no offer of the provider,
+   and its name once, in `research/evidence/sp1-findings.md`, section H13; the name and a rental index made
+   from its offers were in `research/evidence/crosscut-findings.md`, section 1.0, before."
+2. **How the copy of the terms was made**, if the repository should say it.
+3. **The rental index**: whether it stays, is replaced or is taken out before the repository goes public.

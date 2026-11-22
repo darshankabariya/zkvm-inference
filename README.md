@@ -318,7 +318,7 @@ resident memory (here 17 GiB).
 
 **For the rented GPU machine** (part B, which needs the owner's go-ahead first) there are three scripts. None
 of them contacts a provider; renting the machine, copying the files to it and destroying it afterwards is
-done by hand.
+not done by them.
 
 | Script | What it does | Needs | What was not tried |
 |---|---|---|---|

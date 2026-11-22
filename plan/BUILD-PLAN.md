@@ -53,12 +53,14 @@ Total: about 9 to 15 working days and at most US$30 of GPU rental. M0 to M4 need
   **The check was made on 22 Nov 2026** (`research/evidence/sp1-findings.md`, section H13): for an NVIDIA
   L40S, a data-centre card and not a GeForce or Titan one, section 2.8 is read as not reaching it, with
   what was not established beside it; and the terms of the rental provider were read in full, from a
-  saved copy. They restrict automated access to the provider's data and the publication of its prices,
-  and one clause on benchmarks is ambiguous for publishing a proving time measured on a rented machine.
-  The check is a reading of texts and not legal advice, and it is not an approval: whether to rent, what
-  card and at what cost is the owner's decision. The money figures above still assume RTX 5090 cards; no
-  price of another card is recorded in this repository, because the provider's terms restrict what may be
-  published of its prices.
+  copy made outside the build session. They restrict automated access to the provider's data and the
+  publication of its prices, and one clause on benchmarks is ambiguous for publishing a proving time
+  measured on a rented machine. The check is a reading of texts and not legal advice, and it is not an
+  approval: whether to rent, what card and at what cost is the owner's decision. The money figures above
+  still assume RTX 5090 cards; no rental price of another card is recorded in this repository, because the
+  provider's terms restrict what may be published of its prices. The rental index of the RTX 5090 that the
+  estimates use is itself made from that provider's offers, by ethproofs; whether the terms reach it is for
+  the owner to decide (section H13).
 
 ## Working rules for the build session
 

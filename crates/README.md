@@ -404,7 +404,11 @@ and P-9).
   `sp1/tests/program.rs` holds `program.txt` to the guest.
 - `verifier/tests/real.rs` needs the proofs that `scripts/m5-exit-test.sh` makes in `out/m5`, so a plain
   `cargo test` lists its tests as ignored; the script runs them. The "other program" there is the trivial
-  guest of milestone M0 (`spike/m0`), which the script builds; nothing under `crates/` depends on it.
+  guest of milestone M0 (`spike/m0`), which the script builds; nothing under `crates/` depends on it. The
+  SHA-256 of that guest's file, which `prove-elf` prints, depends on the folder of the checkout: `spike/m0`
+  does nothing to keep the folder out of the file, as the guest here does. Its verifying key, which is what
+  the verifier looks at, was the same in the folders tried on one machine
+  (`research/runs/M5-exit-test.md`, section 8).
 - `scripts/m5-exit-test.sh` also runs the command of the verifier on 15 cases, one accepted and 14 refused,
   and requires the expected word for each.
 

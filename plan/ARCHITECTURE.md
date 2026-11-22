@@ -272,10 +272,10 @@ times the cycles (derived from a projection and a measurement).
 The two rows on GPU time and cost assume RTX 5090 cards, rented: the rate was reported on that card and
 the price is a rental index for it. Whether such a card may be used as rented is open, because NVIDIA's
 driver licence limits GeForce drivers to hardware the user owns and excludes data-centre deployment (risk 5
-below). On another card these rows change. No rental price was collected for one, and the measured SP1
-rates on one are for the previous generation of SP1 (`docs/01-baseline.md`, section 3.4). SP1's published
-rate is for Ethereum blocks; a cycle of design 2 costs 1.417 units of SP1's prover gas against 0.955 for
-design 1 (derived), so cycles may understate design 2 against design 1 on a prover.
+below). On another card these rows change. No rental price of one is recorded in this repository, and the
+measured SP1 rates on one are for the previous generation of SP1 (`docs/01-baseline.md`, section 3.4).
+SP1's published rate is for Ethereum blocks; a cycle of design 2 costs 1.417 units of SP1's prover gas
+against 0.955 for design 1 (derived), so cycles may understate design 2 against design 1 on a prover.
 
 Consequences for the build:
 
@@ -393,9 +393,11 @@ Consequences for the build:
    NVIDIA L40S, a data-centre card in NVIDIA's own tables, and the section is read as not reaching it. Not
    established: what "GeForce or Titan SOFTWARE" covers, and which driver package a rented host runs under
    which terms. Second, the terms of the rental provider were read in full: they restrict automated access
-   to the provider's data and what may be published of its prices, so no price of the provider goes into
-   this repository; and one clause on benchmarks is ambiguous for publishing a proving time measured on a
-   rented machine, which is left to the owner. Consequence for the cost table: its rate and its rental
-   price are for another card than part B's, so part B's cost is stated by the owner's own look at the
-   offers, and part B's measured rate replaces the rate. Mitigation in the scripts:
-   `scripts/m5-gpu-setup.sh` refuses a card whose name contains GeForce or Titan.
+   to the provider's data and what may be published of its prices, so part A of M5 adds no price and no
+   offer of the provider to this repository. The rental index in the cost table was here before; ethproofs
+   makes it from that provider's RTX 5090 offers, and whether the clause on prices reaches it is left to the
+   owner. One clause on benchmarks is ambiguous for publishing a proving time measured on a rented machine,
+   which is left to the owner too. Consequence for the cost table: its rate and its rental price are for another card
+   than part B's, so part B's cost is stated outside this repository before a go-ahead, and part B's
+   measured rate replaces the rate. Mitigation in the scripts: `scripts/m5-gpu-setup.sh` refuses a card
+   whose name contains GeForce or Titan.

@@ -211,11 +211,11 @@ whether the GPU provers of the other five can run without that driver was not ch
   estimates price proving on rented RTX 5090 cards, which are GeForce products. Whether section 2.8
   reaches the driver on a rented Linux host was not established. For part B of M5 the card is therefore one
   outside that line, an NVIDIA L40S, and the check of it was recorded on 22 Nov 2026, with what it did not
-  establish (`../research/evidence/sp1-findings.md`, section H13). On a card outside the GeForce line the rental price and the published rate
-  used in the estimates would both change. No rental price was collected for such a card, and the
-  measured SP1 rates on one are for the previous generation: 2.37 M cycles per second for SP1 5.2.3 on
-  one L40S, measured by a third party (`01-baseline.md`, section 3.4). Quotes of the licence:
-  `../research/evidence/sp1-findings.md`, section H1; Q18.
+  establish (`../research/evidence/sp1-findings.md`, section H13). On a card outside the GeForce line the
+  rental price and the published rate used in the estimates would both change. No rental price of such a
+  card is recorded in this repository, and the measured SP1 rates on one are for the previous generation:
+  2.37 M cycles per second for SP1 5.2.3 on one L40S, measured by a third party (`01-baseline.md`, section
+  3.4). Quotes of the licence: `../research/evidence/sp1-findings.md`, section H1; Q18.
 - Whether a clause on benchmarks in the terms of the GPU rental provider reaches a proving time measured on
   a rented machine and published. The terms were read on 22 Nov 2026 (section H13 of the same file); this is
   left to the owner.

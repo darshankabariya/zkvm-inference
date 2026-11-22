@@ -38,8 +38,11 @@ Tick every box in one pull request. The switch from private to public is the own
       still true. Since milestone M2 there is a guest program, and since milestone M3 it checks its matrix
       products instead of computing them; the README must not present the check as sound or secure.
 - [ ] The rental provider's clause on benchmarks was decided on before any proving time measured on a
-      rented machine is published (`research/evidence/sp1-findings.md`, section H13); no price and no offer
-      of a provider is tracked.
+      rented machine is published (`research/evidence/sp1-findings.md`, section H13); no rental price and no
+      offer of the card of part B of M5 is tracked.
+- [ ] The provider's clause on prices was decided on for the rental index that the money figures use,
+      which ethproofs makes from that provider's RTX 5090 offers (section H13 says which files have it or
+      figures computed from it): it stays, is replaced or is taken out.
 - [ ] Nothing presents the ideas as new. `docs/03-prior-art.md` is linked from the README.
 - [ ] No security level is claimed. Draft specifications say "Draft".
 

@@ -157,7 +157,7 @@ Same request shape (512 + 512 tokens). Design 2 was run for it: the cycles are m
 and prices are projections from published prover rates. Rental price US$0.602074 per RTX 5090-hour
 (ethproofs index, week of 16 Nov 2026, asserted). The dollar figures assume that an RTX 5090 can be used
 as rented. That is open: NVIDIA's driver licence limits GeForce drivers to hardware the user owns, outside
-data centres (`05-open-questions.md`, Q18). No price was collected for another card.
+data centres (`05-open-questions.md`, Q18). No rental price of another card is recorded in this repository.
 
 | Rate used | Design 1, estimate | Design 1, projected from its run on 16 + 16 tokens | Design 2, from its measured cycles |
 |---|---|---|---|
