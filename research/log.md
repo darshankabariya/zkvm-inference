@@ -1052,7 +1052,8 @@ the executor's memory stayed under half of the machine's. New text: `crates/READ
 program and the folder of the checkout", and the guest's workspace in the table above it),
 `research/evidence/sp1-findings.md` (section H10), a row in `docs/04-zkvm-choice.md` ("Seen at milestone
 M3"), a row and a paragraph in `README.md`, risk 4 of `plan/ARCHITECTURE.md`, a section for milestone M3
-in `docs/06-sources.md`, and a note at the end of `research/runs/M2-exit-test.md`.
+in `docs/06-sources.md`, a note at the end of `research/runs/M2-exit-test.md`, and two sentences for
+later build sessions in `plan/BUILD-SESSION-PROMPT.md`.
 
 **Not done, and limits.**
 
