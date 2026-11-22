@@ -14,18 +14,20 @@ order:
 3. docs/FAQ.md (questions I have already asked, with the answers)
 4. docs/00-question.md, then docs/02-designs.md in full
 5. specs/SPEC-0002-checked-matmul.md (the check as it was built at milestone M3; a draft with no
-   security claim), specs/SPEC-0001-claim.md and specs/SPEC-0003-integer-gpt2.md (the integer GPT-2 the
-   first build is about)
+   security claim; its section 13 says what the tamper tests of milestone M4 tried, and what a tamper
+   test cannot show), specs/SPEC-0001-claim.md and specs/SPEC-0003-integer-gpt2.md (the integer GPT-2
+   the first build is about)
 6. docs/03-prior-art.md, docs/04-zkvm-choice.md, docs/05-open-questions.md
 7. research/log.md
 Read docs/01-baseline.md, docs/06-sources.md, research/evidence/ and the transcripts in research/runs/
 when a question needs the detail.
 Run `python3 -I model/model.py`, `python3 -I model/designs.py`, `python3 -I model/m0_sp1.py`,
 `python3 -I model/m1_products.py`, `python3 -I model/m1_runs.py`, `python3 -I model/m2_guest.py`,
-`python3 -I model/m3_checked.py` and `python3 -I model/m3_bounds.py` once, so you can quote figures from
-their output instead of from memory. They need only Python 3. The scripts that measure
-(scripts/m1-setup.sh, scripts/m1-exit-test.sh, scripts/m2-exit-test.sh, scripts/m3-exit-test.sh,
-scripts/m3-extra-runs.sh, scripts/test-all.sh) belong to the build session; do not run them here.
+`python3 -I model/m3_checked.py`, `python3 -I model/m3_bounds.py` and `python3 -I model/m4_tamper.py`
+once, so you can quote figures from their output instead of from memory. They need only Python 3. The
+scripts that measure (scripts/m1-setup.sh, scripts/m1-exit-test.sh, scripts/m2-exit-test.sh,
+scripts/m3-exit-test.sh, scripts/m3-extra-runs.sh, scripts/m4-exit-test.sh, scripts/test-all.sh) belong
+to the build session; do not run them here.
 
 Scope: why ordinary code in a zkVM cannot reach the target; the three paths (design 2, design 3,
 design 4): how each works, what is unique to it, what it costs and why, what it depends on; how the six

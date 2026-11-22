@@ -58,12 +58,15 @@ the conversation that produced a file must be able to follow it.
   figures from the recorded M2 run of the plain guest; `m3_checked.py` derives figures from the recorded
   M3 runs of the checked guest and hands their rates to `designs.py`; `m3_bounds.py` derives the bounds
   of the sums inside the check (SPEC-0002, section 7); `guest_loops.py` prints the inner loops of the
-  built guest. A count or a rate that one script has is imported by the others, not copied.
+  built guest, and with `--sections` where its code lies; `m4_tamper.py` derives figures from the
+  recorded tamper cases of M4. A count or a rate that one script has is imported by the others, not
+  copied.
 - `research/log.md` what was done and found, newest last. `research/evidence/` quotes from primary sources.
   `research/runs/` one transcript per milestone exit test: date, machine, versions, commands, output.
 - `scripts/` `test-all.sh` runs every test in the repository; each milestone adds its tests to it.
-  `m0-exit-test.sh`, `m1-exit-test.sh`, `m2-exit-test.sh` and `m3-exit-test.sh` are the exit tests of
-  the milestones. `m1-setup.sh` makes the Python environment, downloads GPT-2 124M and converts it.
+  `m0-exit-test.sh`, `m1-exit-test.sh`, `m2-exit-test.sh`, `m3-exit-test.sh` and `m4-exit-test.sh` are
+  the exit tests of the milestones. `m1-setup.sh` makes the Python environment, downloads GPT-2 124M
+  and converts it.
   `m0-extra-runs.sh`, `m2-extra-runs.sh` and `m3-extra-runs.sh` make further runs beside an exit test.
   `env.sh` finds the tools and scrubs machine paths from output. A script that pipes a command into
   `tail` or `grep` sets `pipefail`.
@@ -72,14 +75,14 @@ the conversation that produced a file must be able to follow it.
 - `convert/` Python side of the integer GPT-2 (milestone M1): converter, NumPy reference, float reference,
   fidelity report; since M3 also a Python oracle of the check. `crates/` the prover's Rust code: `model`,
   `claim`, `check` and `host` in the workspace of the top-level `Cargo.toml` and `Cargo.lock`; `guest`
-  and `sp1` each a workspace of its own. `tests/` data shared by their tests. See the three sections
+  and `sp1` each a workspace of its own. `tests/` data shared by their tests. See the four sections
   below.
 - `out/` what the converter and the exit tests write. Ignored by git, like `attachments/raw/`, where the
   downloaded GPT-2 files go.
 - There is a guest program with two modes: plain (milestone M2) and checked (milestone M3), in which
-  every matrix product is a hint checked by a random projection. There is no proof and no verifier yet.
-  When one arrives, it goes under `crates/` (`plan/ARCHITECTURE.md`, "Components") and gets its lines in
-  a section below.
+  every matrix product is a hint checked by a random projection, and there are tamper tests for mode
+  checked (milestone M4). There is no proof and no verifier yet. When one arrives, it goes under
+  `crates/` (`plan/ARCHITECTURE.md`, "Components") and gets its lines in a section below.
 
 ## spike/m0 (milestone M0)
 
@@ -155,6 +158,13 @@ The README is `crates/README.md`.
   say so wherever it is mentioned.
 - The guest stops with a panic on anything it must not accept; a test in `crates/sp1/tests` covers each
   such case. Add the test with the case.
+- The guest program must be the same file in every checkout, because cycle counts and prover gas are
+  figures of one program: `crates/guest` reaches `model`, `claim` and `check` through three symbolic
+  links in its own folder (do not replace them by `../` paths), `crates/sp1/build.rs` has the compiler
+  write fixed names for the folders of the machine, `crates/sp1/tests/program.rs` holds the build to
+  that, and `intgpt2-sp1 program` prints the `PROGRAM` line, the size and SHA-256 of the guest's file,
+  which every transcript records. A change under `crates/guest`, `crates/model`, `crates/claim` or
+  `crates/check` changes the program, even a moved line: record the runs again with their scripts.
 - Cycle figures come from SP1's cycle tracker (feature `profiling` of `sp1-sdk`): the guest marks
   regions, `intgpt2-sp1` prints them as `REGION` lines, `model/m2_guest.py` derives the rest. A new
   region needs a line in `crates/README.md` and in that script.
@@ -191,12 +201,47 @@ definition is `specs/SPEC-0002-checked-matmul.md` (Draft); the README is `crates
 - The hints of GPT-2 124M are never tracked: they are results of its matrix products. They are written
   under `out/`.
 - Tests: `scripts/test-all.sh` (`--quick` skips the run on GPT-2 124M); `scripts/m3-exit-test.sh` alone;
-  `cargo test -p intgpt2-check` and `(cd crates/sp1 && cargo test --release)`. The tamper tests on
-  GPT-2 124M are milestone M4.
+  `cargo test -p intgpt2-check` and `(cd crates/sp1 && cargo test --release)`. The tamper tests are
+  the next section.
 - Figures: measured values are recorded in `research/runs/M3-exit-test.md`; `model/m3_checked.py`
   derives the rest, and `model/designs.py` reads its rates from there. One multiply-accumulate of the
   check means one term of a sum with both challenges; say so where a figure per multiply-accumulate is
   quoted.
+
+## Tamper tests (milestone M4)
+
+From a request the guest accepts in mode checked, one thing is changed, a weight, a prompt token, a
+reply token or a hint, and the guest must stop for the reason the change implies. Host side only: the
+guest program is the one of milestone M3. The README is `crates/README.md`, "Tamper tests".
+
+- What it is: `crates/host/src/tamper.rs` holds the order of the hints written out from SPEC-0002,
+  section 8 (`Layout`), the reasons a run must stop (`Reason`), the cases (`Base::cases`), the native
+  run of the guest's steps (`native`) and the sweep over changed hints; the commands `intgpt2 tamper`
+  and `intgpt2 sweep`. `crates/sp1/src/tamper.rs` runs the cases through the guest; the command
+  `intgpt2-sp1 tamper`.
+- No security claim. A case that passes shows that this change was refused, and nothing about changes
+  that were not tried. Say so wherever a count of cases or of rejected hints is quoted.
+- A case must ask for the reason, not only for a failure: exit code 1, no public values, and the
+  panic's source file and message, word for word (`stop_faults`). Keep the test that shows a stop for
+  another reason failing (`a_stop_for_another_reason_does_not_pass`). The messages are those of
+  `crates/guest/src/main.rs` and `crates/check/src/checked.rs`; `Reason::guest_message` repeats them,
+  so a reworded message there fails the tests on purpose.
+- The expected check of a changed hint comes from `Layout`, which is written from the specification
+  and not from the forward pass or from `crates/check`. Keep it independent; a test compares the two.
+- Run the guest with gas estimation on when the exit code matters: SP1 6.10.0 reports no exit code
+  without it (`Run::exit_code`; `research/evidence/sp1-findings.md`, section H11).
+- The guest must not change for a tamper test. If a test shows that the guest accepts something it
+  must not accept, that is a finding: write the failing test first, then correct the guest, record the
+  runs of M3 again and update every document that quotes a changed figure.
+- Which exit code a failed check ends with is open (`specs/SPEC-0002`, section 14; `plan/DECISIONS.md`,
+  P-9). It is the owner's decision; do not change the guest for it in a build session.
+- Nothing of GPT-2 124M is tracked for these tests: the changed inputs are made in memory from the
+  tracked request and the weights file. The seed of every sample is in the code and in the output.
+- Tests: `scripts/test-all.sh` (`--quick` runs the cases on the synthetic models, natively and in the
+  guest, and skips GPT-2 124M); `scripts/m4-exit-test.sh` alone; `cargo test -p intgpt2-host --test
+  tamper` and `(cd crates/sp1 && cargo test --release --test tamper)`.
+- Figures: measured values are recorded in `research/runs/M4-exit-test.md`; `model/m4_tamper.py` derives
+  the rest.
 
 ## When a figure in `docs/` changes
 

@@ -980,3 +980,18 @@ does or says now.
   the guest of M2 as it was built in the clones of this file; whether its gas would have come out one
   unit apart in another folder was not tried.
 
+## Notes added at milestone M4 (22 Nov 2026)
+
+Nothing above was changed.
+
+- **The exit code printed for the run without gas estimation said nothing.** Section 4 shows
+  `guest: exit code 0, 218 bytes of public values` for the run with `--no-gas`. SP1 6.10.0 fills the
+  exit code of its report in the executor that estimates gas; without gas estimation the report holds 0
+  whatever the guest did (read in SP1's source and measured at milestone M4:
+  `research/evidence/sp1-findings.md`, section H11). What shows that the guest of that run ran to its
+  end is the three `check:` lines after it, which compare its public values with the native values.
+  The other runs of this file were made with gas estimation on, and their exit codes are what the
+  executor reported. Since milestone M4, `intgpt2-sp1 execute --no-gas` prints `guest: exit code not
+  reported (gas estimation is off)` instead. The run as the command prints it now, with the guest of
+  milestone M3, is recorded in `research/runs/M4-exit-test.md`, section 5.
+

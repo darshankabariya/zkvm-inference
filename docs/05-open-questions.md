@@ -13,7 +13,10 @@ results are in "What milestone M2 measured". Milestone M3 (22 Nov 2026) built th
 ran it inside the same guest, up to a request of 512 + 512 tokens. It measured Q1, the 64-bit side of Q2
 and Q3 for GPT-2 124M in SP1's executor, and `model/designs.py` now reads those rates instead of guesses.
 It settled nothing about Q8 and Q9: no security claim is made for the check. Its results are in "What
-milestone M3 measured" at the end.
+milestone M3 measured". Milestone M4 (22 Nov 2026) ran tamper tests on that guest: a changed weight,
+prompt token, reply token or hint each makes it stop, for the reason it should. It settled none of the
+questions below either, and it raised one, Q24, on the exit code of a failed check. Its results are in
+"What milestone M4 showed" at the end.
 
 ## Assumptions inside the estimates
 
@@ -36,6 +39,7 @@ milestone M3 measured" at the end.
 | Q10 | What exactly does an accepted proof state, and what does it not (fidelity, privacy)? | `specs/SPEC-0001-claim.md` reviewed |
 | Q11 | zkVM proofs are generally not zero-knowledge. Is hiding the weights in scope at all? | a decision in `plan/DECISIONS.md` |
 | Q12 | How are per-layer or per-segment proofs joined into one statement about the whole request? | read each zkVM's aggregation interface |
+| Q24 | Which exit code should a failed check of the guest end with: that of a panic, 1, as built, or the one SP1 uses for a prover's bad input, 3? Does anything a verifier accepts depend on it? | a decision (`../plan/DECISIONS.md`, P-9). Read at milestone M4, not decided: a verifier that accepts only exit code 0, which is what SP1's does unless asked otherwise, accepts the same proofs either way (see "What milestone M4 showed") |
 
 ## Facts about the zkVMs still missing
 
@@ -126,8 +130,9 @@ What this says about the assumption of 15 instructions:
   product as measured here and 9.64 PGU without those first-touch rows (derived).
 
 Still open under Q2: the 32-bit side was not measured. The figure for the real check, with its real
-operand layout, was measured at milestone M3 and is in "What milestone M3 measured": 19.02 cycles for an
-int8 weight with a pair of challenges, the 19.00 of this spike's two-challenge loop.
+operand layout, was derived from the cycles measured at milestone M3 and is in "What milestone M3
+measured": 19.02 cycles for an int8 weight with a pair of challenges, the 19.00 of this spike's
+two-challenge loop.
 
 ### Q3: what the 100 MB run says
 
@@ -162,8 +167,8 @@ Three things follow.
 Still open under Q3: whether a cheaper hash exists for this job in SP1 (only SHA-256 was measured), whether
 the hints can be hashed as 32-bit words without the byte swapping that, going by the opcode counts of the
 hash run, makes up most of the 218 cycles (the assembly was not read). The cost in the real guest was
-measured at milestone M3, in cycles: 3.406 per byte of hints, the rate of this spike ("What milestone M3
-measured"). Whether prover gas predicts GPU time on this workload is Q4.
+derived from the cycles measured at milestone M3: 3.406 cycles per byte of hints, the rate of this spike
+("What milestone M3 measured"). Whether prover gas predicts GPU time on this workload is Q4.
 
 ## Design questions
 
@@ -491,8 +496,9 @@ source, `../research/evidence/sp1-findings.md`, section H9).
 ### Not done
 
 - Nothing was proved. Cycle counts and gas come from the executor.
-- No security argument: `SPEC-0002`, section 9, is a sketch. No tamper test on GPT-2 124M: that is
-  milestone M4; the wrong hints tried so far are on small synthetic models.
+- No security argument: `SPEC-0002`, section 9, is a sketch. No tamper test on GPT-2 124M at this
+  milestone; the wrong hints it tried are on small synthetic models. (Milestone M4 ran the tamper
+  tests on GPT-2 124M: the next section.)
 - One model, two requests analysed in full, one run each.
 - Nothing was tuned: no unrolled loop, no cheaper hash, no cheaper running sum, no change to the code
   outside the products.
@@ -501,3 +507,81 @@ source, `../research/evidence/sp1-findings.md`, section H9).
   cycles in mode plain and 3,260,186,740 in mode checked (measured).
 - A batch of requests sharing one pass over the weights was not built.
 
+## What milestone M4 showed (22 Nov 2026)
+
+Tamper tests. The checked guest of milestone M3, unchanged, was run in SP1's executor on GPT-2 124M
+with the request of 16 + 16 tokens, each time with one thing changed: a weight, a prompt token, a reply
+token or a hint. The question was whether the guest stops, and whether it stops for the reason it
+should. SP1 6.10.0 (commit `d83ed91`), local executor on an Apple M4 Pro laptop, nothing proved. Commands
+and output: `../research/runs/M4-exit-test.md`. Derived figures: `python3 -I model/m4_tamper.py`. The
+cases are listed in `../crates/README.md`, "Tamper tests". These are tests of this project's guest
+program, not a benchmark of SP1.
+
+**None of this is a security claim.** A case that passes shows that this change was refused. It shows
+nothing about changes that were not tried, and nothing about a prover who chooses a wrong value with
+care: that is Q8 and Q9, which this milestone did not touch. Nothing was proved, so no proof was shown
+to be rejected either: these are runs of a guest in an executor.
+
+| Question | Result | Grade |
+|---|---|---|
+| Does a changed weight make the guest fail? | Yes, in each of 3 cases: one bit flipped in the first, the middle and the last byte of the weights file, the claim as it was. The SHA-256 of the file is no longer the commitment, and the guest stops there: after 436,201,320 cycles, 13.38 % of an accepted run, before it loads the file, reads a hint or makes a check | measured; the share derived |
+| Does a changed prompt token make it fail? | Yes, in each of 3 cases. With the hints as they were (first and last prompt token): the first check that reads the token's position fails, product 1 of block 0. With hints made again honestly for the changed prompt and the old reply: every check passes and the top-token rule stops the guest, because the model's greedy reply to the changed prompt differs from the old reply at its first token | measured |
+| Does a changed reply token make it fail? | Yes, in each of 6 cases: the first, the middle and the last reply token, each with the old hints (the first check of the position that reads the token fails) and with hints made again (the top-token rule stops the guest). The last reply token is read by no position that predicts a reply token; the rule refuses it all the same, and with the old hints so does the check of the last position, which the guest processes although the statement does not need it | measured |
+| Does a changed hint make it fail? | Yes, in each of 15 cases: one value of each of the seven kinds of product, at places spread over the blocks, heads and positions; the first and the last hinted value; two neighbours exchanged, and two values far apart; the hints one value short, one value long and one byte short. For a changed value the guest names the check that failed, and it is the check of that value's own product, block, head and position | measured |
+| Can a wrong hint go unnoticed by everything but the check? | Yes, and the check notices it. One hinted value was changed by one in a way that the requantisation after it rounds away: the operands of every product, the residual stream after every half block and every logit are what they were, so a guest that took its products from the hints without checking them would compute the same reply. The check of that product rejected it | measured: the comparison natively (`downstream` in `crates/host/src/tamper.rs`), the rejection in the guest |
+| Does the guest say why it stopped? | Yes. Every one of the 27 refused cases ended with exit code 1, the code of a panic, committed no public values, and wrote a panic message that names the requirement: the commitment, the count of the hints, the check with its product, block, head and position, or the top-token rule. A case passes only if all of that is as expected, so a guest that stopped for another reason would not pass | measured |
+| Does the honest request still pass under the same harness? | Yes: the control ran to its end in 3,260,186,740 cycles and 4,557,022,592 PGU, the figures of milestone M3 for this request, and committed the claim and the digest of the native logits. The guest program is the file of the record of M3 | measured |
+| What does the guest not refuse? | A claim about another model. With one weight changed **and the commitment of the claim set to the hash of the changed file**, and hints made again, every requirement is met: the guest accepted, with the other commitment in its public values. It cannot do otherwise, because it does not know which model was meant. Whoever compares the commitment with the published one must refuse it: the verifier of milestones M5 and M6. Likewise a changed prompt to which the model gives the same reply is a true claim and passes, with the changed prompt in the public values (seen on two of the synthetic models, which write one token whatever they read) | measured |
+| How wide was the search for a wrong hint that passes? | On three small synthetic models, every hinted value of one request was changed in four ways, one value at a time: 44,116 changed sets of hints in all, and the native check rejected each with the check of the value's own place. On GPT-2 124M a seeded sample of two values of each kind of product, 56 changed sets, natively. A seeded sample of 96 changed values per synthetic model went through the guest. None passed. The native check and the guest are one crate compiled twice, which is why the native sweep says something about the guest; it is not a run of the guest | measured; the total derived |
+
+### Q24: the exit code of a failed check, read and not decided
+
+Every requirement of the guest fails with a panic, which SP1 reports as exit code 1. SP1 has another
+code, 3, with which it halts a guest that reads past its input, and its source says what should use it:
+"Patches should call this on any hint check that would otherwise panic, so a malicious prover cannot
+forge a "panicked" proof by feeding wrong hints." (SP1 6.10.0, `crates/zkvm/lib/src/lib.rs`, lines 28
+to 30, at commit `d83ed91`). What was read around it, in the same source, not run:
+
+- A run that ends with a non-zero exit code can be proved. SP1's verifier accepts exit code 0 unless
+  the caller asks for another code and the build has a feature called `experimental`.
+- So a verifier for this project must accept exit code 0 and nothing else, and must not be built with
+  that feature. That holds whichever code a failed check ends with.
+- A run of this guest that stopped has committed nothing. A proof of it would name no commitment, no
+  prompt and no reply. And the prover chooses the hints, so it can make the guest stop on a true claim.
+  Nobody should read a failed run as "the reply is not the model's reply".
+- For a verifier that accepts only 0, the choice between 1 and 3 therefore changes nothing. It would
+  matter to someone who gave a meaning to a proof with code 1, and this design has no such reader.
+
+Whether the guest should follow SP1's convention all the same is a decision for the owner
+(`../plan/DECISIONS.md`, P-9). It changes the guest program, so the runs of M3 would be recorded again.
+The full reading is in `../research/evidence/sp1-findings.md`, section H11.
+
+### What SP1's executor tells the host about a guest that stops
+
+- The message of a panic arrives on the guest's standard error, with the source file and line that
+  raised it. SP1 hands the host the last 2 KiB of that stream; the messages of this guest are far
+  shorter.
+- **The exit code is reported only with gas estimation on.** Without it SP1 6.10.0 returns a report
+  whose exit code is 0 whatever the guest did (read in the source; measured: the same wrong hint gave
+  exit code 1 with gas estimation on and 0 with it off). The tamper tests therefore run with gas
+  estimation on. One earlier record printed an exit code for a run without gas estimation
+  (`../research/runs/M2-exit-test.md`, section 4, "exit code 0"): that zero said nothing, and what
+  showed that the guest ran to its end is the comparison of its public values in the same output. The
+  command no longer prints an exit code for such a run.
+- A guest that stops has committed whatever it wrote before; this one writes its public values last.
+
+### Not done
+
+- Nothing was proved, so nothing is known about what a proof of a failed run looks like in practice or
+  about how a verifier rejects one. Everything about proofs and verifiers above was read, not run.
+- No security argument: Q8 and Q9 are where they were. The changes tried are small steps and values
+  from a seeded generator that knows nothing of the challenges.
+- One request, of 16 + 16 tokens. The request of 512 + 512 tokens was not tampered with; its checks are
+  the same code on more positions.
+- One changed thing per case, apart from the claim about another model. Combinations were not tried in
+  the guest; natively, the order of the requirements was checked for a few pairs
+  (`crates/host/tests/tamper.rs`).
+- The claim itself was not tampered with beyond tokens and the commitment: another semantics
+  identifier, bytes that are not a claim and token ids outside the vocabulary are refused on the
+  synthetic models, with their messages (`crates/sp1/tests/tamper.rs`), and were not run on GPT-2 124M.
+- The exit code of a failed check was not changed (Q24).

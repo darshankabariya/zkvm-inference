@@ -3,7 +3,7 @@
 Research project. The question: **can a general-purpose zkVM prove language-model inference at a useful cost,
 so that a new model or a new architecture needs no new prover?**
 
-Status, 22 Nov 2026: research notes, a cost model, draft specifications, a build plan, and the first four
+Status, 22 Nov 2026: research notes, a cost model, draft specifications, a build plan, and the first five
 milestones of the build. There is no prover yet: no proof and no verifier, nothing here has been run on
 a GPU, and no security claim is made for anything in it. The first build is decided: design 2 below, on
 GPT-2 124M, in SP1.
@@ -13,9 +13,10 @@ two implementations that agree bit for bit and a measured fidelity. Milestone M2
 program computes that integer forward pass as ordinary code inside SP1's executor (design 1) and gives
 the native integers bit for bit on a short request. Milestone M3 has passed: the same guest in a second
 mode computes no matrix product, takes each one as a hint and checks it by a random projection
-(design 2), and gives the same integers, on the short request and on a full one of 512 + 512 tokens. In
-both modes the cycles are counted and nothing is proved (see "What has been run"). Every number carries
-a grade (see "How numbers are graded").
+(design 2), and gives the same integers, on the short request and on a full one of 512 + 512 tokens.
+Milestone M4 has passed: given a changed weight, prompt token, reply token or hint, that guest stops, and
+says which of its requirements failed. In both modes the cycles are counted and nothing is proved (see
+"What has been run"). Every number carries a grade (see "How numbers are graded").
 
 ## Why
 
@@ -35,7 +36,7 @@ For Llama 3.1 8B. Details and derivations: [`docs/01-baseline.md`](docs/01-basel
 | Design | Change to the zkVM prover | Multiple of serving cost | Grade |
 |---|---|---|---|
 | 1. Forward pass as ordinary RISC-V code | none | 2 x 10^7 to 10^9 | derived from published prover rates |
-| 2. Guest checks each matmul with a random projection instead of computing it | none | 2 x 10^5 to 3 x 10^5 | projected: the check and the hints at rates measured on GPT-2 124M (milestone M3), the other values at an assumed 5 to 40 instructions each |
+| 2. Guest checks each matmul with a random projection instead of computing it | none | 2 x 10^5 to 3 x 10^5 at the fastest published prover rate, which its vendor reports of its own system (asserted); 9 x 10^5 to 1.5 x 10^6 at SP1's published rate, also self-reported | projected: the check and the hints at rates derived from cycles measured on GPT-2 124M (milestone M3), the other values at an assumed 5 to 40 instructions each |
 | 3. Design 2 plus one inner-product precompile | one, added once | 2 x 10^4 to 1.5 x 10^5 | rough estimate |
 | 4. A fixed set of tensor precompiles | a handful, added once | 10^3 to 10^4 class | least certain |
 
@@ -144,6 +145,29 @@ comparison of the two designs is on one program and one request: the guest of M3
 24,116,716,849 cycles for the 16 + 16 request (measured). On the full request design 1 was not run, so
 the factor of 38.9 compares a projection with a measurement.
 
+Milestone M4, 22 Nov 2026: tamper tests. The checked guest of M3, unchanged, was run on the request of
+16 + 16 tokens with one thing changed at a time, to see whether it stops and whether it stops for the
+reason it should. SP1 6.10.0, local executor only, on the same laptop; nothing was proved. Commands and
+output: [`research/runs/M4-exit-test.md`](research/runs/M4-exit-test.md). Derived figures:
+`python3 -I model/m4_tamper.py`. **No security claim follows from these tests**: a case that passes
+shows that this change was refused, and nothing about changes that were not tried.
+
+| Question | Result | Grade |
+|---|---|---|
+| Does a changed weight make the guest fail? | Yes, in 3 cases of 3. One flipped bit in the weights file and the SHA-256 of the file is no longer the commitment of the claim: the guest stops after 436,201,320 cycles, 13.38 % of an accepted run, before it loads the file or makes a check | measured; the share derived |
+| Does a changed prompt token, or a changed reply token? | Yes, in 3 cases of 3 and 6 of 6: the first and the last prompt token; the first, the middle and the last reply token. With the hints as they were, the first check that reads the token's position fails. With hints made again honestly for the changed claim, every check passes and the rule that each reply token is the top token of the logits before it stops the guest | measured |
+| Does a changed hint? | Yes, in 15 cases of 15: one value of each of the seven kinds of matrix product, the first and the last hinted value, values exchanged, the hints too short or too long by one value. One of them is a change that every later computation rounds away, so that only the check can notice it; the check does | measured |
+| Does the guest say why? | Yes. Each of the 27 refused cases ends with exit code 1 and no public values, and its panic names the requirement that failed, for a check with its product, block, head and position. A case passes only if all of this is as expected | measured |
+| Does the honest request pass under the same harness? | Yes, with the 3,260,186,740 cycles and 4,557,022,592 PGU of milestone M3. The guest program is the same file | measured |
+| What can the guest not refuse? | A claim about another model: one weight changed and the commitment of the claim changed with it. Every requirement is met and the guest accepts, with the other commitment in its public values. Refusing that is the part of the verifier, which compares the commitment with the published one and does not exist yet | measured |
+| How many wrong hints were tried beyond the cases? | Natively, every hinted value of one request on each of three small synthetic models, in four ways each: 44,116 changed sets of hints, each rejected by the check of the changed value's own place. A seeded sample went through the guest, and a seeded sample of 56 on GPT-2 124M natively. The native check is the guest's check compiled for the host; it is not a run of the guest | measured; the total derived |
+| Which exit code should a failed check end with? | Open. The guest panics, exit code 1. SP1 has a code for a prover's bad input, 3, and a comment in its source on what should use it. Read, not decided: a verifier that accepts only exit code 0 accepts the same proofs either way ([`research/evidence/sp1-findings.md`](research/evidence/sp1-findings.md), section H11; [`plan/DECISIONS.md`](plan/DECISIONS.md), P-9) | read in SP1's source at `d83ed91` |
+
+These are tests of this project's guest program in an executor, not of a proof and not of SP1. One
+thing they found about SP1's executor is worth knowing when reading older records: it reports the exit
+code of a guest only with gas estimation on, and says 0 without it whatever the guest did (measured;
+`research/evidence/sp1-findings.md`, section H11).
+
 ## Repository map
 
 ```
@@ -162,7 +186,8 @@ model/           the cost model: model.py (baseline), designs.py (design estimat
                  run), m2_guest.py (figures derived from the M2 run of the plain guest), m3_checked.py
                  (figures derived from the M3 runs of the checked guest; designs.py reads its rates
                  from there), m3_bounds.py (bounds of the sums inside the check), guest_loops.py (the
-                 inner loops of the built guest)
+                 inner loops of the built guest, and where its code lies), m4_tamper.py (figures
+                 derived from the tamper cases of M4)
 convert/         milestone M1, Python: converter from the published GPT-2 weights to the integer weights
                  file, NumPy reference of the integer forward pass, float reference, fidelity report;
                  since M3 also the check of the matrix products a second time in Python, as a test oracle
@@ -170,22 +195,25 @@ crates/          Rust (see crates/README.md). Milestone M1: model (the integer f
                  host (native command). Milestone M2: claim (what a run is about, as bytes), guest (the
                  SP1 program, mode plain) and sp1 (runs the guest in SP1's executor). Milestone M3: check
                  (the check of the matrix products: field, challenges, hints) and mode checked of the
-                 guest. Cargo.toml and Cargo.lock at the top level are the workspace of model, claim,
+                 guest. Milestone M4: the tamper cases, in host and sp1; the guest is unchanged.
+                 Cargo.toml and Cargo.lock at the top level are the workspace of model, claim,
                  check and host; guest and sp1 are workspaces of their own
 tests/           data for the tests of the integer GPT-2 and of the check: the prompt set, test vectors,
-                 small synthetic models, recorded digests, the requests of the M2 and M3 runs (see
+                 small synthetic models, recorded digests, the requests of the M2, M3 and M4 runs (see
                  tests/README.md)
 spike/m0/        milestone M0: throwaway SP1 guest and host programs for the toolchain spike
-scripts/         test-all.sh runs every test; m0-exit-test.sh, m1-exit-test.sh, m2-exit-test.sh and
-                 m3-exit-test.sh are the exit tests of the milestones; m1-setup.sh makes the Python
-                 environment, downloads GPT-2 and converts it; m0-extra-runs.sh, m2-extra-runs.sh and
-                 m3-extra-runs.sh make further runs beside an exit test; install-protoc.sh
+scripts/         test-all.sh runs every test; m0-exit-test.sh, m1-exit-test.sh, m2-exit-test.sh,
+                 m3-exit-test.sh and m4-exit-test.sh are the exit tests of the milestones; m1-setup.sh
+                 makes the Python environment, downloads GPT-2 and converts it; m0-extra-runs.sh,
+                 m2-extra-runs.sh and m3-extra-runs.sh make further runs beside an exit test;
+                 install-protoc.sh
 research/        log of what was done, evidence files with quotes from primary sources, and runs/,
                  the transcripts of milestone exit tests
 attachments/     local copies of fetched pages and the downloaded GPT-2 files; not tracked (see
                  attachments/README.md)
 out/             what the converter and the exit tests write, the integer weights file and the hints
-                 of mode checked included; not tracked
+                 of mode checked included; not tracked. The tamper tests write no changed weights or
+                 hints to disk: they make them in memory
 ```
 
 ## Set up
@@ -229,10 +257,11 @@ repository tracks of it, and what it does not:
 | | |
 |---|---|
 | Not tracked | GPT-2's weights; its vocabulary files; the integer weights file the converter makes from the weights; the output of the float reference; the hints of mode checked, which are the results of the model's matrix products |
-| Tracked: SHA-256 digests | of the downloaded files (`scripts/m1-setup.sh`); of the integer weights file, and of the converted model's logits and top tokens on the 20 prompts and on the 1,024-token sequence (`tests/expected/`, and the transcripts); of its logits on the request of the M2 exit test (`research/runs/M2-exit-test.md`); of its logits and of its hints on the requests of milestone M3, with the seeds derived from them (`research/runs/M3-exit-test.md`) |
+| Tracked: SHA-256 digests | of the downloaded files (`scripts/m1-setup.sh`); of the integer weights file, and of the converted model's logits and top tokens on the 20 prompts and on the 1,024-token sequence (`tests/expected/`, and the transcripts); of its logits on the request of the M2 exit test (`research/runs/M2-exit-test.md`); of its logits and of its hints on the requests of milestone M3, with the seeds derived from them (`research/runs/M3-exit-test.md`); of its hints on the request of milestone M4 (`research/runs/M4-exit-test.md`) |
 | Tracked: reply token ids | the greedy replies of 16 tokens that the converted GPT-2 124M wrote to the 20 prompts, as token ids (`tests/expected/gpt2-int.greedy.txt`), its greedy reply of 16 tokens to the first 16 tokens of the first prompt (`tests/requests/gpt2-16x16.txt`), and its greedy reply of 512 tokens to the first 512 tokens of the 1,024-token sequence (`tests/requests/gpt2-512x512.txt`). This is content created with GPT-2 |
 | Tracked: token ids of this repository's own text | what GPT-2's tokenizer gives for the prompts and the calibration text, both written here (`tests/prompts/`, `convert/calibration/`, and the prompts of the two files in `tests/requests/`) |
 | Tracked: counts | what the transcripts report about runs of the model, such as the agreeing positions of the fidelity report (`research/runs/M1-exit-test.md`) and the cycle counts of the guest and the number of attention weights that were zero (`research/runs/M2-exit-test.md`, `research/runs/M3-exit-test.md`) |
+| Tracked: single token ids of the model | in the transcript of the tamper tests, the token the converted GPT-2 124M would write first to a prompt with one changed token, and the changed token ids themselves (`research/runs/M4-exit-test.md`). The first is content created with GPT-2, like the replies above |
 
 The converter uses floating point, so another machine may write a weights file that differs from the
 recorded one in a few integers; the tests then still compare the two implementations on that file
@@ -245,16 +274,18 @@ larger, which was not tried.
 
 ```
 scripts/test-all.sh            # every test in the repository
-scripts/test-all.sh --quick    # the same without the full-size M0 runs and without the M1, M2 and M3 exit tests
+scripts/test-all.sh --quick    # the same without the full-size M0 runs and without the M1, M2, M3 and M4 exit tests
 scripts/m0-exit-test.sh        # the exit test of milestone M0 on its own
 scripts/m1-exit-test.sh        # the exit test of milestone M1 on its own
 scripts/m2-exit-test.sh        # the exit test of milestone M2 on its own
 scripts/m3-exit-test.sh        # the exit test of milestone M3 on its own
+scripts/m4-exit-test.sh        # the exit test of milestone M4 on its own
 ```
 
-From a clean checkout, with the tools of "Set up" installed, the M3 exit test needs three commands:
+From a clean checkout, with the tools of "Set up" installed, the M4 exit test needs three commands:
 `scripts/install-protoc.sh` (unless `protoc` is on your `PATH`), `scripts/m1-setup.sh` and
-`scripts/m3-exit-test.sh`. The M2 exit test needs the same first two and `scripts/m2-exit-test.sh`.
+`scripts/m4-exit-test.sh`. The M3 and M2 exit tests need the same first two and
+`scripts/m3-exit-test.sh` or `scripts/m2-exit-test.sh`.
 `scripts/m3-extra-runs.sh` makes the longer runs of milestone M3, up to the request of 512 + 512 tokens;
 it is not a test and takes about 11 minutes and 12 GB of memory (measured: 653 s, and a peak memory
 footprint of 11.98 GB for its largest run; `research/runs/M3-exit-test.md`, section 4).
@@ -264,18 +295,20 @@ tests and the host-side checks of `spike/m0` (guest results against native value
 tests of the integer GPT-2 that need no download: the NumPy reference and the Rust crates against test
 vectors for each primitive and against three small synthetic models, on every logit, the encoding of a
 claim and the native reference of a request, the check of the matrix products against vectors made with
-Python integers and on the synthetic models, in Rust and a second time in Python, and a check that
+Python integers and on the synthetic models, in Rust and a second time in Python, the native side of
+the tamper cases with a sweep over every hint of a request on each synthetic model, and a check that
 `crates/model` and `crates/check` have no floating point and compile for SP1's guest target; then the
 guest in SP1's executor, in mode plain and in mode checked, against the native forward pass on the
-synthetic models, with the claims and the hints it must refuse, and a check that the guest program
-holds no path of the machine it was built on; then the M0 exit test at full size
-(100 MB of input, one million field products), the M1 exit test on GPT-2 124M, the M2 exit test, which
-runs GPT-2 124M inside the guest in mode plain, and the M3 exit test, which runs it in mode checked. A
-passing run ends with `ALL TESTS PASSED`; the exit tests alone end with `M0 EXIT TEST PASSED`,
-`M1 EXIT TEST PASSED`, `M2 EXIT TEST PASSED` and `M3 EXIT TEST PASSED`.
+synthetic models, with the claims and the hints it must refuse, the tamper cases, each refused for
+its reason, and a check that the guest program holds no path of the machine it was built on; then the
+M0 exit test at full size (100 MB of input, one million field products), the M1 exit test on GPT-2
+124M, the M2 exit test, which runs GPT-2 124M inside the guest in mode plain, the M3 exit test, which
+runs it in mode checked, and the M4 exit test, which runs the tamper cases on it. A passing run ends
+with `ALL TESTS PASSED`; the exit tests alone end with `M0 EXIT TEST PASSED`, `M1 EXIT TEST PASSED`,
+`M2 EXIT TEST PASSED`, `M3 EXIT TEST PASSED` and `M4 EXIT TEST PASSED`.
 
 `--quick` needs `scripts/m1-setup.sh --env-only` first; the full run, `m1-exit-test.sh`,
-`m2-exit-test.sh` and `m3-exit-test.sh` need `scripts/m1-setup.sh`. The M1 exit test compares the two implementations on the 20
+`m2-exit-test.sh`, `m3-exit-test.sh` and `m4-exit-test.sh` need `scripts/m1-setup.sh`. The M1 exit test compares the two implementations on the 20
 prompts, on greedy replies and on a sequence of 1,024 tokens, makes the float reference in PyTorch, prints
 the fidelity report, and measures the first attempt of the milestone again. The M2 exit test runs the
 guest's tests on the synthetic models, makes the request of 16 + 16 tokens from the weights file, runs
@@ -286,7 +319,14 @@ runs the tests of the check natively and in the guest, makes the same request, w
 native witness, runs the check natively and then the guest in mode checked, compares what the guest
 commits with the native values, and prints the figures derived from the run. Its guest run took 37.97 s
 in the recorded run, with a peak memory footprint of 5.69 GB (measured, one run;
-`research/runs/M3-exit-test.md`, section 2).
+`research/runs/M3-exit-test.md`, section 2). The M4 exit test runs the tamper tests on the synthetic
+models, natively and in the guest, sweeps every hint of a request on each of them natively, makes the
+same request of 16 + 16 tokens, runs the 29 tamper cases on it natively, which takes seconds, and then
+in the guest, cheapest first, and prints one line per case and the figures derived from them. The
+command that runs the 29 cases in the guest is the slow part: 670.36 s in the recorded run, with a peak
+memory footprint of 5.57 GB (measured, one run; `research/runs/M4-exit-test.md`, section 2; the GB
+derived, `python3 -I model/m4_tamper.py`). Each of them is made with SP1's gas estimation on, because the
+executor reports the exit code of a guest only then.
 
 Measured on an Apple M4 Pro with 24 GB of memory, in fresh clones, one run each
 (`research/runs/M3-exit-test.md`, sections 2, 4, 5 and 6; the memory figures in GB are derived,
@@ -324,6 +364,7 @@ python3 -I model/m1_runs.py    # percentages, run times and memory from the M1 r
 python3 -I model/m2_guest.py   # cycles per multiply-add, where the cycles go, the projection, from the M2 run (docs/01, docs/05)
 python3 -I model/m3_checked.py # cycles per multiply-accumulate of the check and per other value, where the cycles go, from the M3 runs (docs/02, docs/05)
 python3 -I model/m3_bounds.py  # the bounds of the sums inside the check (SPEC-0002, section 7)
+python3 -I model/m4_tamper.py  # the tamper cases of M4: counts, how far the guest ran before it stopped, the sweeps (docs/05)
 python3 -I model/guest_loops.py  # the inner loops of the guest, read from its disassembly; needs the guest built
 ```
 
@@ -352,6 +393,12 @@ the line is the one of the record, 204,360 bytes and `8b2b9942...bf06`, in full 
 same in the three folders of the record, whose paths have different lengths, and so were the cycles
 and the gas (measured). No other machine was tried (`crates/README.md`, "The guest program and the
 folder of the checkout").
+
+`m4_tamper.py` works the same way with `research/runs/M4-exit-test.md` and `scripts/m4-exit-test.sh`,
+and `python3 -I model/m4_tamper.py --control` compares the control of the tamper cases with the run of
+milestone M3 on the same request. To run the tamper cases yourself: `scripts/m1-setup.sh`, then
+`scripts/m4-exit-test.sh`; `intgpt2-sp1 tamper --only NAME` runs single cases (`crates/README.md`,
+"Tamper tests").
 
 `m0_sp1.py` takes its measured inputs from the recorded run, `research/runs/M0-exit-test.md`. To derive the
 same figures from a run of your own: `scripts/m0-exit-test.sh > my-run.txt`, then

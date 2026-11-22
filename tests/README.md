@@ -6,6 +6,11 @@ its matrix products (`specs/SPEC-0002-checked-matmul.md`). The tests themselves 
 `crates/sp1/tests/` (Rust; the unit tests of `crates/claim` are in its source file).
 `scripts/test-all.sh` runs them all.
 
+The tamper tests of milestone M4 (`crates/host/tests/tamper.rs`, `crates/sp1/tests/tamper.rs`,
+`scripts/m4-exit-test.sh`) add no data here. Each starts from a request of this folder, a synthetic
+model or `requests/gpt2-16x16.txt`, and makes its changed weights, claims and hints in memory; the
+places it changes, and the seeds of its samples, are in the code and in its output.
+
 No weights and no vocabulary file of GPT-2 are here, and no integer weights file made from them. Three
 kinds of data here were made with GPT-2: the token ids in `prompts/` and the prompt of `requests/`, which
 are what GPT-2's tokenizer gives for this repository's own text; the SHA-256 digests in `expected/` and
@@ -23,7 +28,7 @@ when a script needs them.
 | `fixtures/` | Three small synthetic models (`synth-a`, `synth-b`, `synth-c`: seeded random numbers, see the top of `convert/intgpt2/synth.py`) with token sequences, every logit, the residual stream after each half block, and the output of the `digests` and `greedy` commands, all from the NumPy reference | `python -I -m intgpt2.synth --out tests/fixtures` |
 | `fixtures/*.hints.txt` | For every request of the guest's tests on a synthetic model (the first four tokens of a sequence and its recorded greedy reply): the number of hints, their SHA-256 and the seed of the challenges, from the NumPy forward pass. The Rust witness must write the same hints | `python -I -m intgpt2.checkvec --out tests` |
 | `expected/` | What the Rust command printed for the converted GPT-2 124M on the development machine: digests of the logits of the 20 prompts and of the 1,024-token sequence, and the greedy replies. The first line of each file is the commitment of the weights file they belong to. `scripts/m1-exit-test.sh` compares a run with them when it has the same weights file | `target/release/intgpt2 digests` and `greedy`, without `--layers` |
-| `requests/` | The request of the M2 and M3 exit tests, `gpt2-16x16.txt`: the commitment of the weights file it belongs to, the semantics identifier, the first 16 token ids of prompt `p01` as the prompt, and the greedy reply of 16 tokens that the converted GPT-2 124M wrote to them on the development machine. `scripts/m2-exit-test.sh` and `scripts/m3-exit-test.sh` make the request again from the weights file they find and say whether it is this one | `target/release/intgpt2 make-request --weights out/gpt2-int.bin --tokens tests/prompts/prompts.tokens.txt --id p01 --prompt 16 --new 16` |
+| `requests/` | The request of the M2, M3 and M4 exit tests, `gpt2-16x16.txt`: the commitment of the weights file it belongs to, the semantics identifier, the first 16 token ids of prompt `p01` as the prompt, and the greedy reply of 16 tokens that the converted GPT-2 124M wrote to them on the development machine. `scripts/m2-exit-test.sh`, `scripts/m3-exit-test.sh` and `scripts/m4-exit-test.sh` make the request again from the weights file they find and say whether it is this one | `target/release/intgpt2 make-request --weights out/gpt2-int.bin --tokens tests/prompts/prompts.tokens.txt --id p01 --prompt 16 --new 16` |
 | `requests/gpt2-512x512.txt` | The request of the yardstick's size, run in mode checked at milestone M3: the first 512 token ids of `prompts/long.tokens.txt` as the prompt, and the greedy reply of 512 tokens that the converted GPT-2 124M wrote to them on the development machine. `scripts/m3-extra-runs.sh` makes it again and says whether it is this one | `target/release/intgpt2 make-request --weights out/gpt2-int.bin --tokens tests/prompts/long.tokens.txt --id long1024 --prompt 512 --new 512` |
 
 Token files are text: one sequence per line, an identifier and then the token ids, separated by single
