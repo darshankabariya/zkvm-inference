@@ -1443,7 +1443,9 @@ about GPT-2 and does not predict a GPU. No security claim is made.**
    core proof; a mock; a caller who contradicts the request), and as tests with sweeps over the honest
    proof: 16 changed claims, 129 changed public values, 440 places with one bit changed, 27 truncated or
    extended files, the 187 values of the statement inside the proof, and 100 other encodings, of which those
-   that read as the same proof are refused for their encoding (measured). Forged files that need no prover
+   that read as the same proof are refused for their encoding (measured). [Corrected on 23 Nov 2026, last
+   entry: 179 of the 187 were changed and refused, 8 places change nothing; and the 440 one-bit changes were
+   required to be refused, not to be refused for an expected reason.] Forged files that need no prover
    are refused too. These are statements about what was tried.
 4. **A run that stopped can be proved**, which M4 could only read: with one changed hint, 127,449 cycles and
    exit code 1. SP1's client refuses the proof, SP1's verifier crate refuses it because the feature
@@ -1571,3 +1573,21 @@ every figure computed from it are unchanged.
    from its offers were in `research/evidence/crosscut-findings.md`, section 1.0, before."
 2. **How the copy of the terms was made**, if the repository should say it.
 3. **The rental index**: whether it stays, is replaced or is taken out before the repository goes public.
+
+## 23 Nov 2026: milestone M5, part A, two sentences corrected after the second verification
+
+The second verification found two sentences that are not true as written. Documents only: no program, script,
+test, figure or recorded block was changed.
+
+1. **`CLAUDE.md`, the bullet on the scripts for the GPU machine** (item 1 of "Left for the owner" above). The
+   sentence was added by this branch and was false. It now says what the scripts do not name, and what
+   milestone M5 adds and does not add to documents; nothing it forbids of the scripts became allowed. The
+   session that directs the build made this change, not the agent that declined to. **It is for the owner's
+   review**, with the rest of the section this branch adds.
+2. **The entry of 22 Nov 2026 on part A, item 3**, counted all 187 values of the statement inside the proof as
+   changed and refused. 8 of those places are the digest itself and change nothing, so 179 were changed and
+   refused, as `docs/05-open-questions.md` says. The same sentence put the 440 places with one bit changed under
+   "for the expected reason"; that test requires a refusal and names no expected reason (measured, as recorded;
+   the line `REFUSALS changed proof: one bit` of the transcript). A correction stands in the entry.
+
+Items 2 and 3 of "Left for the owner" are open.

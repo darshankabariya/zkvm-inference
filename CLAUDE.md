@@ -274,10 +274,11 @@ on the rented GPU machine, is to prove the request of 16 + 16 tokens on GPT-2 12
   need them (`crates/verifier/tests/real.rs`, ignored by a plain `cargo test`).
 - A proof on a laptop runs under `scripts/m5-guard.sh`, with one SP1 worker of each kind (the variables
   are in `scripts/m5-exit-test.sh`).
-- Scripts for the GPU machine: nothing in them contacts the provider, and no script or document names a
-  provider, a host, a key, an account or a price; the provider's name stands once, in
-  `research/evidence/sp1-findings.md`, section H13. What only the GPU machine can try is marked as not
-  tried. Made-up lines for tests lie in `tests/m5/` and say in their first line that they are made up.
+- Scripts for the GPU machine: nothing in them contacts the provider, and none of them names a provider, a
+  host, a key, an account or a price. Milestone M5 adds no host, key, account, price or offer to any
+  document, and the provider's name once, in `research/evidence/sp1-findings.md`, section H13. The name and
+  a rental index made from its offers stood in `research/evidence/crosscut-findings.md`, section 1.0,
+  before M5. What only the GPU machine can try is marked as not tried. Made-up lines for tests lie in `tests/m5/` and say in their first line that they are made up.
 - Decisions P-8 and P-9 are pending. Part A was built with the working choices; changing either changes
   the program, its key, every proof and the records. It is the owner's decision.
 - Tests: `scripts/test-all.sh` (`--quick` makes no proof); `scripts/m5-exit-test.sh` alone, on a clean
