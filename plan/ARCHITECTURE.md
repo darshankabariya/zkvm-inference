@@ -397,7 +397,7 @@ Consequences for the build:
    offer of the provider to this repository. The rental index in the cost table was here before; ethproofs
    makes it from that provider's RTX 5090 offers, and whether the clause on prices reaches it is left to the
    owner. One clause on benchmarks is ambiguous for publishing a proving time measured on a rented machine,
-   which is left to the owner too. Consequence for the cost table: its rate and its rental price are for another card
-   than part B's, so part B's cost is stated outside this repository before a go-ahead, and part B's
-   measured rate replaces the rate. Mitigation in the scripts: `scripts/m5-gpu-setup.sh` refuses a card
-   whose name contains GeForce or Titan.
+   which is left to the owner too. Consequence for the cost table: its rate and its rental price are for
+   another card than part B's, so part B's cost is stated outside this repository before a go-ahead, and
+   part B's measured rate replaces the rate. Mitigation in the scripts: `scripts/m5-gpu-setup.sh` refuses a
+   card whose name contains GeForce or Titan.

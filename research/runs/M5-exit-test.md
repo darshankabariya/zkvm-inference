@@ -1383,7 +1383,8 @@ and no proof was made again.
 A fresh clone, `protoc`, and the command with the prover, which sections 1 and 2 also build. The commands
 were run in bash after `source scripts/env.sh` (`README.md`, "Set up"), and that again after
 `scripts/install-protoc.sh`, so that the build finds `protoc`. Recorded from 22 Nov 2026 23:11 local time
-until 23:12; nothing is trimmed but what the commands themselves leave out.
+until 23:12; nothing is trimmed but what the commands themselves leave out. The commit and the time at which
+the guest was built are of this run.
 
 ```
 $ git rev-parse HEAD
