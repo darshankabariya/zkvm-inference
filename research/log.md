@@ -1800,3 +1800,68 @@ of the design figures only, and says whose the two points are.
 
 1. **The edit of `CLAUDE.md`**, or the word that it is not wanted. The words proposed are in the entry above and
    are unchanged.
+
+## 23 Nov 2026: milestone M5, part B, the proof of 64 + 64 tokens
+
+Fix round 2 of part B, after a second independent verification. It named one fault of the record, below, and the
+open point of `CLAUDE.md` once more ("Left for the owner").
+
+**The documents said that one request of GPT-2 had been proved, and there were two.** The session that directs the
+build made a second run on the rented GPU on 22 Nov 2026 (UTC), after the one that is recorded: the smallest proof
+again, and the request of 64 + 64 tokens. Its files were copied off after the first ones and the record did not have
+them. They are recorded now: `research/runs/M5-exit-test.md`, section B9, at commit `3a639ff`, with the log and the
+tables of samples whole. The exit test of M5 does not ask for that proof; nothing that was recorded before changed.
+
+- **The proof**: compressed, 1,273,171 bytes; 1441.584 s of proving, 20.610 s to set up the key, at the first
+  attempt; at most 27,407 MiB of GPU memory in use over 281 samples; peak resident memory 25,245,364,224 bytes for
+  SP1's GPU server and 553,431,040 for the proving process (measured, one run).
+- **Verified on the laptop** against the recorded model commitment and a request made there from the weights file:
+  accepted, and refused in each of the same 10 changed cases for the expected reason (measured). The digest of the
+  logits in its public values is the one the guest gave for that request in SP1's executor at M3.
+- **The rate**: 3,147,125 cycles and 4,401,521 PGU per second; it took 0.988 times the 1,459 s that the proof of
+  16 + 16 tokens projects for it (derived). From it 512 + 512 tokens project to 7,025 s by cycles and 7,118 s by
+  PGU, from the first 7,108 s and 7,206 s (projected). Two requests, one run each; what makes the difference was
+  not looked into.
+- **Times vary from run to run**: the smallest proof took 3.214 s of proving and 20.088 s for the key in the first
+  run, 6.171 s and 39.318 s in the second (measured). For GPT-2 this is not known.
+- **The GPU was not busy all the time here either**: 0 % in 99 of 281 samples, 90 % or more in 35, 36.5 % on average
+  (samples measured, average derived).
+- **No security claim is made.** Of GPT-2 there is one proof of each of two short requests, and none of the request
+  of 512 + 512 tokens.
+
+Changed beside the record: `model/m5_proof.py` projects from each proved request to the larger ones, where it took
+the first proof of the file only (test first, `tests/m5/test_m5_proof.py`; for a file with one such proof the
+output is the same as before); the comments at the top of `scripts/m5-gpu-run.sh` and `scripts/m5-gpu-verify.sh`.
+No guest, no prover and no verifier was changed. The documents that spoke of one proof or one request: `README.md`,
+`docs/README.md`, `docs/02-designs.md` (the part "Design 2, proved once" is now "Design 2, proved on a GPU"),
+`docs/04-zkvm-choice.md`, `docs/05-open-questions.md`, `docs/06-sources.md`, `docs/FAQ.md`, `docs/explainer.html`,
+`crates/README.md`, `tests/README.md`, `plan/ARCHITECTURE.md`, `plan/BUILD-PLAN.md`, `plan/ROADMAP.md`,
+`plan/DECISIONS.md`, `plan/BUILD-SESSION-PROMPT.md`, `plan/MASTER-SESSION-PROMPT.md`,
+`plan/PUBLIC-RELEASE-CHECKLIST.md` and `research/evidence/sp1-findings.md` (the note at the end of H12). The
+entries above are as they were written: where they say "one proof of one request", they speak of the first. The
+README's table of what is tracked says that the transcript now has that request's reply of 64 tokens too, in
+hexadecimal.
+
+Beside the fault: the checklist counted two places with token ids that GPT-2 wrote, and
+`tests/requests/gpt2-512x512.txt` and the transcripts are more; the line now names them.
+
+### Left for the owner
+
+1. **`CLAUDE.md` still says that no proof of GPT-2 124M exists and that part B is to make one.** It was not changed
+   in this round either: the file is the owner's, the request came from another agent, and no word of the owner on it
+   is in this repository. So (4) of part B stays open, and the milestone's record says so in the places that the
+   checklist names. The words proposed, which replace those of the entry on part B:
+   - Layout, the bullet "There is a guest program": in place of its last two sentences, "Since milestone M5 there is
+     a command that proves mode checked and a verifier. Proved: a run on a synthetic model, on a CPU (part A), and
+     GPT-2 124M on the requests of 16 + 16 and 64 + 64 tokens, once each, on a rented GPU machine (part B). The full
+     request of 512 + 512 tokens has not been proved."
+   - "Proving and crates/verifier", first paragraph: in place of "part B, on the rented GPU machine, is to prove the
+     request of 16 + 16 tokens on GPT-2 124M", "part B, on the rented GPU machine on 22 Nov 2026, proved the request
+     of 16 + 16 tokens on GPT-2 124M with SP1's CUDA prover, and after it the request of 64 + 64;
+     `scripts/m5-gpu-verify.sh` verifies those proofs here".
+   - the bullet "A proof is not tracked": add that the proofs of part B are kept outside git.
+   - Layout, the bullet on `scripts/`; the bullet "Scripts for the GPU machine"; the bullet "Decisions P-8 and P-9":
+     as in the entry on part B.
+   When that is settled, three places follow: the status of M5 in `plan/BUILD-PLAN.md`, the result of part B in
+   `research/runs/M5-exit-test.md` and the line on `CLAUDE.md` in the repository map of `README.md`.
+2. Items 2 to 4 of the entry on part B are open.

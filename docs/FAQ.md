@@ -41,13 +41,14 @@ to 40 instructions per other value. Before the measurement the answer here was "
 → `02-designs.md`, the cycle table and the assumptions table; `../model/designs.py`.
 
 **What did design 2 cost on the model it was built for?**
-For GPT-2 124M and a request of 512 + 512 tokens: 22,108,731,834 cycles in SP1's executor (measured,
-22 Nov 2026), where design 1 projects to 8.60 x 10^11, 38.9 times more. At SP1's published rate that
-would be 47 GPU-minutes and $0.47 of rental per reply (projected). That request has not been proved. A
-shorter one, 16 + 16 tokens, was proved on one rented L40S on 22 Nov 2026: 1048.124 s (measured), which at
-its rate puts 512 + 512 tokens at 7,108 s (projected; another card than the published rate's, and no
-conclusion is drawn from the pair). No security claim is made for the check. → `02-designs.md`, "A small
-first target"; `05-open-questions.md`, "What milestone M3 measured" and "What part B of milestone M5 showed".
+For GPT-2 124M and a request of 512 + 512 tokens: 22,108,731,834 cycles in SP1's executor (measured, 22 Nov
+2026), where design 1 projects to 8.60 x 10^11, 38.9 times more. At SP1's published rate that would be 47
+GPU-minutes and $0.47 of rental per reply (projected). That request has not been proved. Two shorter ones
+were, on a rented L40S on 22 Nov 2026: 16 + 16 tokens in 1048.124 s and 64 + 64 in 1441.584 s (measured),
+whose rates put 512 + 512 tokens at 7,108 s and at 7,025 s by cycles (projected; another card than the
+published rate's, and no conclusion is drawn from the pair). No security claim is made for the check. →
+`02-designs.md`, "A small first target"; `05-open-questions.md`, "What milestone M3 measured" and "What part B
+of milestone M5 showed".
 
 **What does design 3 cost?**
 2 x 10^4 to 1.5 x 10^5 at the fastest published rate, up to 6.5 x 10^5 at SP1's (rough estimate). This is a
@@ -135,7 +136,7 @@ question. The check comes with no security claim: its argument is a sketch.
 → `05-open-questions.md`, "What milestone M2 measured" and "What milestone M3 measured".
 
 **Has anything been proved?**
-Two things. First, on 22 Nov 2026 (part A of milestone M5), a run of the checked guest on a synthetic model
+Three things. First, on 22 Nov 2026 (part A of milestone M5), a run of the checked guest on a synthetic model
 with random weights, 4 prompt and 5 reply tokens, 597,503 cycles, with SP1's CPU prover on a laptop. The
 proof has 1,272,695 bytes, took 37.281 s to make, and a verifier that has no weights, no hints and no
 prover accepted it in 0.03 s (measured). The verifier refused each of 14 changed cases for the reason
@@ -147,9 +148,13 @@ security claim: a proof that was refused shows that this change was refused.
 Second, part B: the same guest on GPT-2 124M, 16 prompt and 16 reply tokens, with SP1's CUDA prover on one
 rented NVIDIA L40S, made on 22 Nov 2026 and recorded on 23 Nov 2026. The proof has 1,272,787 bytes, took
 1048.124 s to make, and the verifier accepted it on the laptop against the recorded model commitment and
-refused each of 10 changed cases for the reason expected (measured). It is one proof of one request: nothing
-about 512 + 512 tokens but a projection, and no security claim. → `05-open-questions.md`, "What part A of
-milestone M5 showed" and "What part B of milestone M5 showed".
+refused each of 10 changed cases for the reason expected (measured).
+
+Third, in a second run the same day, the same guest on GPT-2 124M with 64 prompt and 64 reply tokens: a proof
+of 1,273,171 bytes in 1441.584 s, accepted on the laptop, with the same 10 changed cases of it refused
+(measured). Of GPT-2 that is one proof of each of two short requests: nothing about 512 + 512 tokens but
+projections, and no security claim. → `05-open-questions.md`, "What part A of milestone M5 showed" and "What
+part B of milestone M5 showed".
 
 **What happens when the guest is given something false?**
 In each of the 27 cases that were tried, it stopped and said why. That is a statement about those cases,

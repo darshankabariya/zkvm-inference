@@ -28,7 +28,8 @@ Run `python3 -I model/model.py`, `python3 -I model/designs.py`, `python3 -I mode
 They need only Python 3. The scripts that measure (scripts/m1-setup.sh, scripts/m1-exit-test.sh,
 scripts/m2-exit-test.sh, scripts/m3-exit-test.sh, scripts/m3-extra-runs.sh, scripts/m4-exit-test.sh,
 scripts/m5-exit-test.sh, the m5-gpu scripts, scripts/test-all.sh) belong to the build session; do not run
-them here. The first proof of GPT-2 124M, on a short request, is in research/runs/M5-exit-test.md, part B.
+them here. The first two proofs of GPT-2 124M, on two short requests, are in research/runs/M5-exit-test.md,
+part B.
 
 Scope: why ordinary code in a zkVM cannot reach the target; the three paths (design 2, design 3,
 design 4): how each works, what is unique to it, what it costs and why, what it depends on; how the six

@@ -34,9 +34,10 @@ Tick every box in one pull request. The switch from private to public is the own
 ## Claims
 
 - [ ] The README says in its first lines what exists: since milestone M5 a command that proves and a
-      verifier, and of GPT-2 one proof of one short request, of 16 + 16 tokens, with no proof of the full
-      request and no security claim, if that is still true. Since milestone M2 there is a guest program, and since milestone M3 it checks its matrix
-      products instead of computing them; the README must not present the check as sound or secure.
+      verifier, and of GPT-2 one proof of each of two short requests, of 16 + 16 and 64 + 64 tokens, with no
+      proof of the full request and no security claim, if that is still true. Since milestone M2 there is a
+      guest program, and since milestone M3 it checks its matrix products instead of computing them; the README
+      must not present the check as sound or secure.
 - [ ] The rental provider's clause on benchmarks was decided on before any proving time measured on a
       rented machine is published (`research/evidence/sp1-findings.md`, section H13); no rental price and no
       offer of the card of part B of M5 is tracked. Part B's proving time is tracked since 23 Nov 2026
@@ -58,7 +59,8 @@ Tick every box in one pull request. The switch from private to public is the own
       (`research/log.md`, the entries of that day).
 - [ ] `CLAUDE.md` no longer says that no proof of GPT-2 124M exists and that part B of M5 is to make one. Both
       are wrong since 22 Nov 2026 (UTC), and four more places of it are incomplete; the words proposed for all
-      six are in `research/log.md`, the entry of 23 Nov 2026 on part B, "Left for the owner", item 1. Part B of
+      six are in `research/log.md`, the entry of 23 Nov 2026 on the proof of 64 + 64 tokens, "Left for the
+      owner", item 1. Part B of
       M5 was asked for this, so it is open until the owner makes the change, has it made, or says that what was
       asked does not cover that file. When it is settled, three places follow: the status of M5 in
       `BUILD-PLAN.md`, the result of part B in `research/runs/M5-exit-test.md` and the line on `CLAUDE.md` in
@@ -71,7 +73,9 @@ Tick every box in one pull request. The switch from private to public is the own
       of the Software"; before that file is ever published, check what this asks of it.
 - [ ] The prompts and the calibration text under `tests/prompts/` and `convert/calibration/` were written
       for this repository; no third-party text was added to them since.
-- [ ] Token ids that GPT-2 wrote are tracked in two places, `tests/expected/gpt2-int.greedy.txt` and
-      `tests/requests/gpt2-16x16.txt`: greedy replies of 16 tokens to this repository's own prompts.
+- [ ] Token ids that GPT-2 wrote are tracked: `tests/expected/gpt2-int.greedy.txt` and
+      `tests/requests/gpt2-16x16.txt` (greedy replies of 16 tokens to this repository's own prompts),
+      `tests/requests/gpt2-512x512.txt` (512 tokens), and the transcripts, as the README's table of what is
+      tracked says; the one of M5 has the replies of 16 and of 64 tokens in hexadecimal.
       GPT-2's licence says its notices "need not be included with content created by the Software";
       confirm that reading before going public.

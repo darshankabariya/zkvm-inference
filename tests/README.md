@@ -14,8 +14,8 @@ places it changes, and the seeds of its samples, are in the code and in its outp
 
 No proof is here. The proofs of part A of milestone M5 are made by `scripts/m5-exit-test.sh` under the
 ignored `out/m5`, and the tests that need them (`crates/verifier/tests/real.rs`) are run by it; a plain
-`cargo test` lists them as ignored. The proof of GPT-2 124M of part B was made on a rented GPU machine and
-is kept outside git; its SHA-256 is in `research/runs/M5-exit-test.md`.
+`cargo test` lists them as ignored. The proofs of GPT-2 124M of part B were made on a rented GPU machine
+and are kept outside git; their SHA-256 are in `research/runs/M5-exit-test.md`.
 
 No weights and no vocabulary file of GPT-2 are here, and no integer weights file made from them. Three
 kinds of data here were made with GPT-2: the token ids in `prompts/` and the prompt of `requests/`, which

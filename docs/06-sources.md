@@ -208,7 +208,7 @@ Read on 22 Nov 2026. File-and-line references, quotes and what was not read are 
 
 Measured here on 22 Nov 2026, with SP1's CPU prover: `research/runs/M5-exit-test.md`.
 
-## Milestone M5, part B: the proof of GPT-2 124M on a GPU
+## Milestone M5, part B: the proofs of GPT-2 124M on a GPU
 
 Nothing new was read for it. The programs on the GPU machine were those of part A's list for it (SP1's GPU
 server of release 6.10.0, `rustup-init` 1.29.0, NVIDIA's `nvidia-cuda-runtime-cu12` 12.8.90), the Ubuntu

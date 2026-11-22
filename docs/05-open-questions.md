@@ -21,8 +21,8 @@ Its results are in "What milestone M4 showed". Part A of milestone M5 (22 Nov 20
 of a synthetic model with SP1's CPU prover, and a verifier that accepts one and refuses the changed ones
 that were tried; and it made the check of the card and of the rental provider's terms that Q18 left open,
 as a reading of texts. It settled none of the other questions. Its results are in "What part A of milestone
-M5 showed". Part B of milestone M5 (recorded 23 Nov 2026) proved that guest on GPT-2 124M, on a short
-request, with SP1's GPU prover on one rented card, and gave Q4 one rate; it settled none of the questions
+M5 showed". Part B of milestone M5 (recorded 23 Nov 2026) proved that guest on GPT-2 124M, on two short
+requests, with SP1's GPU prover on a rented card, and gave Q4 two rates; it settled none of the questions
 either. Its results are in "What part B of milestone M5 showed" at the end.
 
 ## Assumptions inside the estimates
@@ -32,7 +32,7 @@ either. Its results are in "What part B of milestone M5 showed" at the end.
 | Q1 | A nonlinear value takes 5 to 40 RISC-V instructions (requantise, table lookup, norm scaling, exp) | designs 2 and 3 | compile real loops and count. **Measured for GPT-2 124M** at milestone M3: 19.08 cycles per value in the checked guest on a request of 512 + 512 tokens, 19.52 on 16 + 16 (derived from measured cycles; see "What milestone M3 measured"). Untuned code. Open for Llama 3.1 8B, whose other operations differ: the estimates keep 5 to 40 there |
 | Q2 | One field multiply-accumulate of the check takes about 15 instructions at about 120-bit soundness | design 2 | compile the check loop for 64-bit and 32-bit targets and count. **Measured on the 64-bit side** at milestone M3, for the field 2^61 - 1 with two challenge vectors: 18.02 to 19.86 cycles for an integer times a pair of field elements, in the three parts of the check of GPT-2 124M (derived from measured cycles). No statement about soundness comes with it (Q8). The 32-bit side is open |
 | Q3 | Reading and hashing the hints costs about 1.5 x 10^10 cycles for the Llama request and 10^9 for GPT-2 | design 2 | run a guest in an executor and read the counter. **Measured for GPT-2 124M** at milestone M3: 15.13 cycles per hinted value, 3.406 per byte of SHA-256 and 1.50 to copy the value, which is 2.96 x 10^9 cycles for the 1.96 x 10^8 values of a full request (derived from measured cycles) and projects to 3.25 x 10^10 for Llama. In prover gas the hashing weighs far more; how weights and hints are bound is decision P-8, pending |
-| Q4 | Published rates on Ethereum blocks, CoreMark and fibonacci carry over to these loops | every multiple | prove a slice on a GPU. **One proof was made** at part B of milestone M5: 3,110,497 cycles per second of proving for the checked guest of GPT-2 124M on one L40S, 16 + 16 tokens (derived). It does not settle the question: the published rates are for other cards and workloads, and what limited this one was not measured ("What part B of milestone M5 showed"). Open: the same request on a card of a published rate, or a published rate on this card and release |
+| Q4 | Published rates on Ethereum blocks, CoreMark and fibonacci carry over to these loops | every multiple | prove a slice on a GPU. **Two proofs were made** at part B of milestone M5: 3,110,497 cycles per second of proving for the checked guest of GPT-2 124M on one L40S, 16 + 16 tokens, and 3,147,125 on 64 + 64 (derived). They do not settle the question: the published rates are for other cards and workloads, and what limited these was not measured ("What part B of milestone M5 showed"). Open: the same request on a card of a published rate, or a published rate on this card and release |
 | Q5 | A blocked loop order keeps the per-shard memory boundary cost at 3 to 12 % | design 1, SP1 | derive it properly, then measure. Not settled by milestone M2: its guest uses the other order, and SP1's gas report does not count this cost per shard (see "What milestone M2 measured") |
 | Q6 | The packed kernel's 8/3 storage and offset bookkeeping are negligible | design 1 | count them. For the integer GPT-2 the question comes earlier: the packed kernel does not fit its operands as written (see "What milestone M2 measured") |
 | Q7 | One GPU of the types the rates were published on equals one H200 | every multiple | a rate on an H200, or a published pair of rates for one prover on two GPU types |
@@ -648,44 +648,51 @@ and no other, so Q24 changes nothing for it.
 
 The first proof of GPT-2 124M: the checked guest of milestone M3, unchanged, on the request of 16 + 16
 tokens of milestones M2 to M4, proved with SP1 6.10.0's CUDA prover on a rented GPU machine with one NVIDIA
-L40S, and verified on the laptop. Commands, logs and output: `../research/runs/M5-exit-test.md`, part B.
+L40S, and verified on the laptop. And, in a second run the same day, the request of 64 + 64 tokens of milestone
+M3, the last two rows of the table. Commands, logs and output: `../research/runs/M5-exit-test.md`, part B.
 Derived and projected figures: `python3 -I model/m5_proof.py`. These are measurements of this project's
-programs on one machine, not a benchmark of SP1 or of the card.
+programs, not a benchmark of SP1 or of the card.
 
 **None of this is a security claim.** A proof that was accepted shows that SP1's verifier accepts it for the
 recorded program and that its public values are the claim. A proof that was refused shows that this change
-was refused. One proof of one request says nothing about 512 + 512 tokens beyond the projection.
+was refused. One proof of each of two short requests says nothing about 512 + 512 tokens beyond the
+projections.
 
 | Question | Result | Grade |
 |---|---|---|
-| Can the GPU prover prove the checked guest of GPT-2 124M? | Yes: a compressed proof of 1,272,787 bytes. Proving took 1048.124 s, setting up the key 19.284 s, building SP1's client 1.227 s; the first attempt succeeded, for this proof and for the small synthetic one before it (3.214 s of proving, 20.088 s for the key) | measured, one run each |
+| Can the GPU prover prove the checked guest of GPT-2 124M? | Yes: a compressed proof of 1,272,787 bytes. Proving took 1048.124 s, setting up the key 19.284 s, building SP1's client 1.227 s; the first attempt succeeded, for this proof and for the small synthetic one before it (3.214 s of proving, 20.088 s for the key; in the second run 6.171 s and 39.318 s) | measured, one run each |
 | Does the verifier accept it without weights or hints? | Yes, on the GPU machine and on the laptop, against the model commitment the repository records: 0.33 s in the first run of the newly built command, 0.03 s in the next | measured |
 | What does it refuse of that proof? | Each of 10 changed cases for the expected reason: five changed claims (mode, commitment, semantics identifier, prompt token, reply token), changed public values, one changed bit of the proof, two truncated proofs, and a caller who contradicts the request. Not the sweeps of part A, which were made on the synthetic proof | measured |
 | How much memory? | GPU memory in use at most 27,535 MiB over 205 samples, one about every 5 s; SP1's GPU server a peak resident memory of 24,663,805,952 bytes; the proving process 453,980,160. Other processes of the machine were not read | measured; a peak between two samples is not seen |
 | What rate is it? | 3,110,497 cycles and 4,347,790 PGU per second of proving, from the cycles and gas of the same request in SP1's executor (M3). Recursion to the compressed proof is included | derived |
 | What does it say about 512 + 512 tokens? | 7,108 s by cycles and 7,206 s by PGU at that rate; 64 + 64 tokens 1,459 s. Proving need not grow in proportion to either | projected |
+| What did the request of 64 + 64 tokens take? | A compressed proof of 1,273,171 bytes in 1441.584 s of proving and 20.610 s for the key, at the first attempt; GPU memory in use at most 27,407 MiB over 281 samples, SP1's GPU server 25,245,364,224 bytes, the proving process 553,431,040. The verifier accepts it on the laptop and refuses the same 10 changed cases of it for the expected reason | measured, one run |
+| What does that say beside the first? | 3,147,125 cycles and 4,401,521 PGU per second; 0.988 times the 1,459 s projected from 16 + 16 tokens. At its rate 512 + 512 tokens are 7,025 s by cycles and 7,118 s by PGU. Two requests, one run each: how much of the difference is the request and how much the run is not known | derived; the last two projected |
 
-**Q4, whether a published rate carries over: not settled, and one rate is not enough to settle it.** What can
-be put beside the 3,110,497 cycles per second of this proof:
+**Q4, whether a published rate carries over: not settled, and the rates of two proofs on one model of card do
+not settle it.** What can be put beside them:
 
 | Rate, cycles per second | Card | Workload | SP1 | Grade |
 |---|---|---|---|---|
 | 3,110,497 | 1 NVIDIA L40S, rented | this project's checked guest, 16 + 16 tokens, recursion included | 6.10.0 | derived |
+| 3,147,125 | 1 NVIDIA L40S, rented | the same, 64 + 64 tokens | 6.10.0 | derived |
 | 7.83 M per GPU | 2 RTX 5090 | Ethereum blocks | 6.3.1 | asserted (ethproofs), `01-baseline.md`, section 3.4 |
 | 2.37 M | 1 NVIDIA L40S | 516 worst-case Ethereum blocks | 5.2.3, the generation before | measured by a third party, recomputed here; same place |
 
-Any two of the three differ in at least two of card, workload and release, so no conclusion is drawn from a
-pair of them. And in this proof the GPU was not busy all the time: over the
-205 samples `nvidia-smi` gave 0 % utilisation in 75 and 90 % or more in 32, 36.8 % on average (samples
-measured, average derived). What the proving waited for was not measured. SP1's documentation, about the
+Those of this project and any other, and the other two, differ in at least two of card, workload and release,
+so no conclusion is drawn from a pair of them. And in these proofs the GPU was not busy all the time: over the
+205 samples of the first `nvidia-smi` gave 0 % utilisation in 75 and 90 % or more in 32, 36.8 % on average, over
+the 281 of the second 0 % in 99 and 90 % or more in 35, 36.5 % on average (samples measured, averages derived).
+What the proving waited for was not measured. SP1's documentation, about the
 proving rate in gas for its own clusters, says "~2 million PGU/s ... per GPU node" for the RTX 4090 and 5090
-(`01-baseline.md`, section 3.4; asserted, version not stated): another card again, and a figure of 4,347,790
-for this one (derived) neither confirms nor contradicts it.
+(`01-baseline.md`, section 3.4; asserted, version not stated): another card again, and figures of 4,347,790
+and 4,401,521 for this one (derived) neither confirm nor contradict it.
 
 ### Not done
 
-- The request of 64 + 64 and 512 + 512 tokens was not proved at this part. That is milestone M6.
-- One proof, on one machine, at one time. How the time varies from run to run is not known.
+- The request of 512 + 512 tokens was not proved. That is milestone M6.
+- One proof of each of the two requests, so how the time of one varies from run to run is not known. The
+  small synthetic proof was made twice, with 3.214 s and 6.171 s of proving (measured).
 - What limited the proving rate, the total memory of the machine, the use of `/dev/shm` and the time of the
   stages inside proving were not measured.
 - The cause of any difference between the rates above.

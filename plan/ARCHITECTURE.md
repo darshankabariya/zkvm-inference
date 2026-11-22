@@ -13,7 +13,8 @@ tried. Since part A of milestone M5 there is a command that proves the checked g
 without weights; part A proved the checked guest on a small synthetic model with random weights, with SP1's
 CPU prover on a laptop, which says nothing about GPT-2 and predicts no GPU. Since part B there is a proof of
 GPT-2 124M: the request of 16 + 16 tokens, proved with SP1's CUDA prover on one rented NVIDIA L40S on
-22 Nov 2026 and accepted by the verifier on the laptop (measured, `research/runs/M5-exit-test.md`, part B).
+22 Nov 2026 and accepted by the verifier on the laptop, and after it one of the request of 64 + 64 tokens
+(measured, `research/runs/M5-exit-test.md`, part B).
 The full request of 512 + 512 tokens has not been proved. No security claim is made for the check or for
 anything else. Milestone M0 installed SP1 and measured a toolchain spike in its executor.
 Where a sentence below rests on one of the milestones, it says so.
@@ -50,7 +51,7 @@ the development machine, an arm64 Mac, and its executor ran a trivial guest, a g
 hashes 100 MB, a hint example and a field-arithmetic spike, each checked against native values
 (`research/runs/M0-exit-test.md`). SP1's CPU prover was run at part A of milestone M5, on a synthetic
 model. SP1's GPU prover, which needs an NVIDIA GPU on x86-64 Linux, was run at part B, on one rented
-L40S: it proved GPT-2 124M on the request of 16 + 16 tokens. NVIDIA's driver licence has a limit on
+L40S: it proved GPT-2 124M on the requests of 16 + 16 and 64 + 64 tokens. NVIDIA's driver licence has a limit on
 GeForce cards; the check of the card of part B against it is recorded (risk 5 below).
 
 ## Components
@@ -97,7 +98,8 @@ copied off such a machine. With it the goal above was tried on that proof: accep
 model commitment, and refused for a changed mode, model commitment, semantics identifier, prompt token and
 reply token, for changed public values, for a changed and two truncated proofs and for a caller who
 contradicts the request, each for the reason expected (measured, section B4 of
-`research/runs/M5-exit-test.md`). A changed weight is the other half of that goal: the guest's part of it
+`research/runs/M5-exit-test.md`). The same was done with a second proof, of the request of 64 + 64 tokens,
+with the same result (measured, section B9 there). A changed weight is the other half of that goal: the guest's part of it
 was tried at milestone M4, in the executor and without proving. Not yet: the full request of 512 + 512
 tokens, which is milestone M6.
 
@@ -259,8 +261,8 @@ three things:
 
 For the request of 512 + 512 tokens on GPT-2 124M. Cycles of design 2 are measured in SP1's executor
 (milestone M3); the GPU time and the money of the two last rows are projections from a published prover
-rate. That request has not been proved. A proof of the request of 16 + 16 tokens has, at part B of M5; the
-rate derived from it, on another card, and the projection made from that are below the table.
+rate. That request has not been proved. The requests of 16 + 16 and 64 + 64 tokens have, at part B of M5; the
+rates derived from their proofs, on another card, and the projections made from those are below the table.
 
 | Quantity | Design 1, plain | Design 2, checked |
 |---|---|---|
@@ -287,19 +289,22 @@ the price is a rental index for it. Whether such a card may be used as rented is
 driver licence limits GeForce drivers to hardware the user owns and excludes data-centre deployment (risk 5
 below). On another card these rows change. No rental price of one is recorded in this repository; on an L40S
 a third party measured SP1 5.2.3, the previous generation (`docs/01-baseline.md`, section 3.4), and part B
-of M5 one proof of this project's guest (next paragraph).
+of M5 two proofs of this project's guest (the paragraph below).
 SP1's published rate is for Ethereum blocks; a cycle of design 2 costs 1.417 units of SP1's prover gas
 against 0.955 for design 1 (derived), so cycles may understate design 2 against design 1 on a prover.
 
-**Measured at part B of M5**, on one NVIDIA L40S with SP1 6.10.0: the proof of 16 + 16 tokens took
-1048.124 s of proving (measured), 3,110,497 cycles and 4,347,790 PGU per second (derived from that time and
-the cycles and gas recorded at M3). At that rate the request of 512 + 512 tokens is 7,108 s by cycles and
-7,206 s by gas, and that of 64 + 64 is 1,459 s by both (projected, `model/m5_proof.py`). The published rate
-in the table is 7.83 M cycles per second per RTX 5090, for Ethereum blocks and SP1 6.3.1, self-reported to
-ethproofs (asserted). Card, workload and release differ, so the two rates do not say by how much each of
-them matters. The GPU was not busy all the time: in 75 of 205 samples `nvidia-smi` gave 0 % (measured), so
-the rate is one of that machine as a whole, and what limited it was not measured. No price of that machine
-is recorded here (risk 5), so the row on rental cost has no counterpart.
+**Measured at part B of M5**, on one NVIDIA L40S with SP1 6.10.0: the proof of 16 + 16 tokens took 1048.124 s
+of proving (measured), 3,110,497 cycles and 4,347,790 PGU per second (derived from that time and the cycles
+and gas recorded at M3). At that rate the request of 512 + 512 tokens is 7,108 s by cycles and 7,206 s by gas,
+and that of 64 + 64 is 1,459 s by both (projected, `model/m5_proof.py`). The proof of 64 + 64 tokens, made
+after it, took 1441.584 s (measured), 0.988 times that projection: 3,147,125 cycles and 4,401,521 PGU per
+second (derived), from which 512 + 512 tokens are 7,025 s by cycles and 7,118 s by gas (projected). The
+published rate in the table is 7.83 M cycles per second per RTX 5090, for Ethereum blocks and SP1 6.3.1,
+self-reported to ethproofs (asserted). Card, workload and release differ, so the two rates do not say by how
+much each of them matters. The GPU was not busy all the time: in 75 of 205 samples of the first proof and 99
+of 281 of the second `nvidia-smi` gave 0 % (measured), so the rates are of that machine as a whole, and what
+limited them was not measured. No price of that machine is recorded here (risk 5), so the row on rental cost
+has no counterpart.
 
 Consequences for the build:
 
@@ -352,12 +357,13 @@ Consequences for the build:
   whose hints are 0.78 GB (measured at M3, one run each; `research/runs/M3-exit-test.md`, section 4). That
   is the largest so far, on a machine with 24 GB.
 - Proving needs an NVIDIA GPU with at least 24 GB on x86-64 Linux with the CUDA 12 runtime (SP1's
-  documentation). The proof of 16 + 16 tokens at part B of M5 took at most 27,535 MiB of GPU memory over
-  205 samples, on a card with 46,068 MiB, and SP1's GPU server a peak resident memory of 24,663,805,952
-  bytes (measured; a peak of GPU memory between two samples is not seen). The server sizes itself by the
-  card (`research/evidence/sp1-findings.md`, section H12), so a card with less memory may take less; that
-  was not tried. The whole build is planned inside a rental budget of US$30 (`BUILD-PLAN.md`), which
-  assumes rented RTX 5090 cards; which card may be rented is open (risk 5).
+  documentation). The proof of 16 + 16 tokens at part B of M5 took at most 27,535 MiB of GPU memory over 205
+  samples, on a card with 46,068 MiB, and SP1's GPU server a peak resident memory of 24,663,805,952 bytes;
+  that of 64 + 64 tokens 27,407 MiB over 281 samples and 25,245,364,224 bytes (measured; a peak of GPU memory
+  between two samples is not seen). The server sizes itself by the card (`research/evidence/sp1-findings.md`,
+  section H12), so a card with less memory may take less; that was not tried. The whole build is planned
+  inside a rental budget of US$30 (`BUILD-PLAN.md`), which assumes rented RTX 5090 cards; which card may be
+  rented is open (risk 5).
 
 ## Risks, in order
 
@@ -411,9 +417,10 @@ Consequences for the build:
    guest's memory and its trace ring in `/dev/shm`, so the rented container must be started with a large
    one, and the client downloads the GPU server unchecked and gives it one second to start (read, not
    run; `research/evidence/sp1-findings.md`, section H12). What part B of M5 added: the GPU prover proves
-   GPT-2 124M on 16 + 16 tokens on one L40S, at the first attempt, with `/dev/shm` at 131,072,000 KiB and the
-   server fetched and checked beforehand; proving memory for that request is measured (above). For 512 + 512
-   tokens neither the memory nor the time of proving is known beyond the projection.
+   GPT-2 124M on 16 + 16 and on 64 + 64 tokens on one L40S, at the first attempt, with `/dev/shm` at
+   131,072,000 KiB as the set-up found it and the server fetched and checked beforehand; proving memory for
+   those requests is measured (above). For 512 + 512 tokens neither the memory nor the time of proving is
+   known beyond the projections.
 5. **Licences around the GPU prover.** SP1's own licence is settled at M0 (`DECISIONS.md`, D-007). Two
    things were not, and were checked on 22 Nov 2026, before anything was rented, as the stop rule of M5
    asks (`research/evidence/sp1-findings.md`, section H13; a reading of texts, not legal advice, and not an

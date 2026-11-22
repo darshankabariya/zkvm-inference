@@ -1045,17 +1045,18 @@ the guest was not changed.
   statement about that.
 
 **Note after part B of M5 (23 Nov 2026).** On a rented GPU machine, one NVIDIA L40S (46,068 MiB), driver
-570.211.01, CUDA 12.8, Ubuntu 24.04.5 on x86-64, 22 Nov 2026, from the logs of `research/runs/M5-exit-test.md`,
-part B. What was read above and is now run: SP1's GPU server of release 6.10.0, with the CUDA runtime from
-NVIDIA's package and `libcudart.so.12`, starts and proves; the client that starts the server connected to it
-at the first attempt, for the smallest proof and for the request of 16 + 16 tokens, so the scripts' second
-try was not needed; `SP1_SKIP_PROGRAM_BUILD` builds `crates/sp1` around a guest file built elsewhere on this
-platform too, and SP1's verifying key of that program, computed there, is the recorded one; the peak of the
-server's resident memory was read from `/proc`; the verifier (`crates/verifier`) compiled there without the
-Succinct toolchain, which the set-up script does not install. The container had 131,072,000 KiB of
-`/dev/shm`, above the 4 GiB the script asks for; how much of it was used was not measured. Still read and
-not run: the memory of the processes the server starts (the executor of the guest); what the server does on
-a card with 24 to 30 GB of memory; everything about the request of 512 + 512 tokens.
+570.211.01, CUDA 12.8, Ubuntu 24.04.5 on x86-64, 22 Nov 2026, from the logs of
+`research/runs/M5-exit-test.md`, part B. What was read above and is now run: SP1's GPU server of release
+6.10.0, with the CUDA runtime from NVIDIA's package and `libcudart.so.12`, starts and proves; the client that
+starts the server connected to it at the first attempt, for the smallest proof and for the request of 16 + 16
+tokens, and in a second run for the smallest proof and for 64 + 64 tokens, so the scripts' second try was not
+needed; `SP1_SKIP_PROGRAM_BUILD` builds `crates/sp1` around a guest file built elsewhere on this platform too,
+and SP1's verifying key of that program, computed there, is the recorded one; the peak of the server's
+resident memory was read from `/proc`; the verifier (`crates/verifier`) compiled there without the Succinct
+toolchain, which the set-up script does not install. The container had 131,072,000 KiB of `/dev/shm`, above
+the 4 GiB the script asks for; how much of it was used was not measured. Still read and not run: the memory of
+the processes the server starts (the executor of the guest); what the server does on a card with 24 to 30 GB
+of memory; everything about the request of 512 + 512 tokens.
 
 
 ### H13. The card for milestone M5 against section 2.8 of NVIDIA's driver licence, and the rental provider's terms

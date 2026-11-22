@@ -13,9 +13,9 @@ The Rust code of the prover, as far as it exists. The plan for the whole is `pla
 | `verifier` (`intgpt2-verifier`, command `intgpt2-verify`) | verifies one proof file against public inputs only: the request, the model commitment, the semantics identifier, the mode and the identity of the guest program (`program.txt`). No weights, no hints, no SP1 SDK | milestone M5, part A |
 
 What has been proved: at part A of milestone M5, the checked guest on a synthetic model with random
-weights, with SP1's CPU prover, and at part B the same guest on GPT-2 124M, a request of 16 + 16 tokens,
-with SP1's CUDA prover on one rented GPU ("Proving and verifying" below). The full request of 512 + 512
-tokens has not been proved.
+weights, with SP1's CPU prover, and at part B the same guest on GPT-2 124M, a request of 16 + 16 tokens and
+one of 64 + 64, with SP1's CUDA prover on a rented GPU ("Proving and verifying" below). The full request of
+512 + 512 tokens has not been proved.
 **No security claim is made for any of this.** In particular nothing is claimed for the check of mode
 checked: `SPEC-0002` is a draft that nobody has reviewed, and whether a wrong hint can pass has not been
 worked out. The tests show that honest hints pass and that the changed inputs they try are refused, each
@@ -314,10 +314,11 @@ the exit code.
 Part A, 22 Nov 2026, on one laptop, at no cost: a run on a synthetic model with random weights, proved with
 SP1's CPU prover. It says nothing about GPT-2 and does not predict a GPU. Part B, made on a rented GPU machine
 on 22 Nov 2026 and recorded on 23 Nov 2026: the request of 16 + 16 tokens of GPT-2 124M, proved with SP1's
-CUDA prover on one NVIDIA L40S, 1048.124 s of proving, 1,272,787 bytes, accepted here (measured). It is one
-proof of one request. **No security claim is made for either.** Commands, output and figures:
-`research/runs/M5-exit-test.md`; what was read of SP1 for it: `research/evidence/sp1-findings.md`, section
-H12.
+CUDA prover on one NVIDIA L40S, 1048.124 s of proving, 1,272,787 bytes, accepted here (measured); and, in a
+second run the same day, the request of 64 + 64 tokens, 1441.584 s and 1,273,171 bytes, accepted here too
+(measured). One proof of each request. **No security claim is made for any of them.** Commands, output and
+figures: `research/runs/M5-exit-test.md`; what was read of SP1 for it: `research/evidence/sp1-findings.md`,
+section H12.
 
 ### The command that proves
 
@@ -431,6 +432,6 @@ A proof differs from run to run: the same command writes another file of the sam
 `scripts/m5-guard.sh SECONDS GIB command...` stops a command past a time or a size of resident memory; every
 proof in the exit test runs under it. `scripts/m5-bundle.sh`, `m5-gpu-setup.sh` and `m5-gpu-run.sh` are for the
 rented GPU machine: what each does, what it needs and what was not tried is in the root `README.md`, "Set
-up, M5". They ran there once, on 22 Nov 2026 (part B): the set-up, the smallest proof and the request of
-16 + 16 tokens. `m5-gpu-verify.sh` verifies a proof that was copied off such a machine. On this laptop the
-CUDA prover compiles and cannot run.
+up, M5". They ran there on 22 Nov 2026 (part B): the set-up once, and two runs, each of the smallest proof and
+one request, 16 + 16 and 64 + 64 tokens. `m5-gpu-verify.sh` verifies a proof that was copied off such a machine.
+On this laptop the CUDA prover compiles and cannot run.

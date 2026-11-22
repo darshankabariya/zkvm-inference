@@ -4,8 +4,9 @@ Milestone M5 of `plan/BUILD-PLAN.md`: the first real proof. It has two parts. **
 that can be done before a GPU is rented, on one laptop and at no cost: the command that makes a proof, the
 verifier, a real proof of a small synthetic model, the scripts for the GPU machine, and the check that the
 stop rule of M5 asks for. It is recorded here, on 22 Nov 2026. **Part B** is a proof of a short request of
-GPT-2 124M on a rented GPU machine, made on 22 Nov 2026 and recorded on 23 Nov 2026; its sections, B1 to B8,
-are at the end. What stands in part A about part B is as it was written on 22 Nov 2026.
+GPT-2 124M on a rented GPU machine, made on 22 Nov 2026 and recorded on 23 Nov 2026, and a second proof, of 64 + 64
+tokens, made the same day; its sections, B1 to B9, are at the end. What stands in part A about part B is as it was
+written on 22 Nov 2026.
 
 ## Part A
 
@@ -1472,10 +1473,14 @@ says that no proof of GPT-2 124M exists and that part B is to make it. Both are 
 The file is the owner's to change. Until it is changed, this transcript and `README.md` are right where
 `CLAUDE.md` says otherwise.
 
+**A second proof of GPT-2 124M, of the request of 64 + 64 tokens, is recorded in section B9.** It was made after
+the first, by the same session, and is not what the exit test is about. Sections B1 to B6 were written without
+it; where they speak of the proof, they mean the one of 16 + 16 tokens.
+
 **What was proved is the checked guest on GPT-2 124M, request of 16 + 16 tokens**, with SP1's CUDA prover, as
 a compressed proof. The guest program is the one of milestone M3, unchanged, and the request is the one of
-milestones M2 to M4 (`tests/requests/gpt2-16x16.txt`). It is one proof of one request. These are
-measurements of this project's programs on one machine, not a benchmark of SP1 or of the card.
+milestones M2 to M4 (`tests/requests/gpt2-16x16.txt`). With the one of section B9 that makes one proof of each
+of two requests. These are measurements of this project's programs, not a benchmark of SP1 or of the card.
 
 **No security claim is made.** `VERIFIED` means that SP1's verifier accepts the proof for the recorded guest
 program and that the public values are the claim. A refusal shows that this change was refused. It shows
@@ -1484,20 +1489,21 @@ reviewed, and the guest program is unaudited.
 
 **Who ran what.** The commands of sections B1 to B3 were run on 22 Nov 2026 on the rented GPU machine by the
 session that directs the build, with the scripts of commit
-`2522e5ef93f4120ded5e946359b8afde8cab6798`. This session has no GPU; it read the logs and the proof files
-that were copied off that machine, and it verified the proofs on the laptop (section B4). **The commands of
-sections B1 to B3 cannot be run again without such a machine**: what stands there is what the logs say, not
-what was run here. The machine is described by its hardware only. Nothing of the rental is recorded: no
-provider, no host, no address, no price.
+`2522e5ef93f4120ded5e946359b8afde8cab6798`; the run of section B9 was made by the same session the same day.
+This session has no GPU; it read the logs and the proof files that were copied off that machine, and it
+verified the proofs on the laptop (sections B4 and B9). **The commands of sections B1 to B3, and that of B9,
+cannot be run again without such a machine**: what stands there is what the logs say, not what was run here.
+The machine is described by its hardware only. Nothing of the rental is recorded: no provider, no host, no
+address, no price.
 
 What part B asks for, and where it is shown:
 
 | Asked for | Evidence |
 |---|---|
 | (1) The compressed proof of the checked guest on GPT-2 124M, request of 16 + 16 tokens, made with SP1's CUDA prover, is accepted on this Mac by the command of `crates/verifier` against the recorded commitment | section B4, "The proof made on the GPU machine" and `CASE 1`: `VERIFIED`, exit code 0; the proof has 1,272,787 bytes and the SHA-256 `f344aeb43624e7669ee557d2ac054b9a16300c7c769418359aa8dc5bb42bd8bf` |
-| (2) Time (setup, proving, verification), peak memory, proof size and the measured rate, from the logs; `model/m5_proof.py` projects 64 + 64 and 512 + 512 tokens | sections B2, B3 and B5. Setup 19.284 s, proving 1048.124 s, SP1's own verification 0.133 s, the verifier of this project 0.33 s and 0.03 s on this Mac; GPU memory at most 27,535 MiB over 205 samples, GPU server 24,663,805,952 bytes, proving process 453,980,160 bytes; 3,110,497 cycles per second (derived); 512 + 512 tokens 7,108 s (projected) |
-| (3) On the real GPT-2 proof the verifier refuses a changed claim (commitment, prompt token, reply token), changed public values and a changed proof byte | section B4, cases 3, 5, 6, 7 and 8; and cases 2, 4, 9, 10 and 11 beside them |
-| (4) The documents no longer say that no GPT-2 proof exists or that the scripts for the GPU machine were not run | **Open in one file.** `CLAUDE.md` still says in two places that there is no such proof (the last bullet under "Layout" and the first paragraph of "Proving and crates/verifier"); it is the owner's to change, and the words proposed for it are in `research/log.md`, the entry of 23 Nov 2026 on part B, "Left for the owner", item 1. Every other tracked document follows; the same entry lists those that changed, and the entry after it says how this was searched again |
+| (2) Time (setup, proving, verification), peak memory, proof size and the measured rate, from the logs; `model/m5_proof.py` projects 64 + 64 and 512 + 512 tokens | sections B2, B3 and B5. Setup 19.284 s, proving 1048.124 s, SP1's own verification 0.133 s, the verifier of this project 0.33 s and 0.03 s on this Mac; GPU memory at most 27,535 MiB over 205 samples, GPU server 24,663,805,952 bytes, proving process 453,980,160 bytes; 3,110,497 cycles per second (derived); 512 + 512 tokens 7,108 s (projected). The same of the proof of 64 + 64 tokens: section B9 |
+| (3) On the real GPT-2 proof the verifier refuses a changed claim (commitment, prompt token, reply token), changed public values and a changed proof byte | section B4, cases 3, 5, 6, 7 and 8; and cases 2, 4, 9, 10 and 11 beside them. The same of the proof of 64 + 64 tokens: section B9 |
+| (4) The documents no longer say that no GPT-2 proof exists or that the scripts for the GPU machine were not run | **Open in one file.** `CLAUDE.md` still says in two places that there is no such proof (the last bullet under "Layout" and the first paragraph of "Proving and crates/verifier"); it is the owner's to change, and the words proposed for it are in `research/log.md`, the entry of 23 Nov 2026 on the proof of 64 + 64 tokens, "Left for the owner", item 1. Every other tracked document follows: the entry of that day on part B lists those that changed, and the two entries after it say how this was searched again and what followed from section B9 |
 
 | | |
 |---|---|
@@ -1513,13 +1519,15 @@ How to read it:
 - **Recorded at commit `2503ccc` (`2503ccc87a23a8adb758772893188bde2ea3d6a3`) of branch
   `m5-first-proof-2026-11-22`, in one fresh clone**, between 23 Nov 2026 02:12 and 23 Nov 2026 02:28 local time. That
   commit holds every program and script that part B runs on this Mac. Documents were changed after it; no
-  program and no script was. The clone had no downloaded files, no Python environment and no build output;
+  program and no script was, until the fix round that added section B9, which has a commit and a clone of its
+  own. The clone had no downloaded files, no Python environment and no build output;
   what a command needed, the commands above it made. From outside the clone came the tools of `README.md`, "Set up", the packages in the caches
   of cargo and uv, and the files copied off the GPU machine, which this section names and which are not
   tracked.
 - **The files of the GPU machine**: `gpu-setup.log` (the output of `scripts/m5-gpu-setup.sh`),
   `gpu-run-16x16-20261122T201135Z.log` (the log of `scripts/m5-gpu-run.sh`), and for the two proofs the proof
-  file, the table of samples and two text files. Their SHA-256 are in section B4. Whoever repeats part B on
+  file, the table of samples and two text files. Their SHA-256 are in section B4. The files of the second run,
+  whose names have `20261122T203134Z`, are in section B9. Whoever repeats part B on
   this Mac needs the proof `gpu-16x16-20261122T201135Z.proof`, with that SHA-256, in `out/m5/gpu`. The set-up
   log is quoted in part (the command that cuts it is in section B1); the log of the run and the table of
   samples of the proof are quoted whole, and hold nothing that had to be taken out.
@@ -1916,7 +1924,8 @@ commitment to the caller and a request that names another. Each case has exit co
 The first run of the newly built command took 0.33 s, the second, below the block, 0.03 s.
 
 The last commands verify the smallest proof of the run in the same way, against its own request, which
-`intgpt2 make-request` makes, and the commitment recorded for `synth-c`.
+`intgpt2 make-request` makes, and the commitment recorded for `synth-c`. The folder of the working copy has held
+the nine files of the second run (section B9) as well since they were copied off; the `ls` below is from before.
 
 ```
 $ git clone -q <the working copy of this repository> clean
@@ -2062,7 +2071,7 @@ VERIFIED
 The output of the script on the log of section B2 and the table of samples of section B3, whole. The rate is
 derived from the proving time and the cycles and gas of the request in the record of milestone M3; the
 projections apply it to other requests. The figures for 64 + 64 tokens, by cycles and by PGU, agree to the
-second.
+second. That request was proved afterwards: section B9.
 
 ```
 $ python3 -I model/m5_proof.py out/m5/gpu/gpu-run-16x16-20261122T201135Z.log out/m5/gpu/gpu-16x16-20261122T201135Z.samples.csv
@@ -2350,9 +2359,12 @@ M5 EXIT TEST, PART A, PASSED
 
 ### B7. The figures of all runs, with part B
 
-The output of `python3 -I model/m5_proof.py` on this file, which now holds parts A and B. It is the block of
-section 6 with the proofs, the projections and the tables of samples of part B, and the timed commands of part B
-after those of part A. Section 6 was recorded before part B and was not changed.
+The output of `python3 -I model/m5_proof.py` on this file, which now holds parts A and B, section B9 included. It
+is the block of section 6 with the proofs, the projections and the tables of samples of part B, and the timed
+commands of part B after those of part A. Section 6 was recorded before part B and was not changed. This block
+was made again when section B9 was added, with the script of its commit, which projects from each proved request
+to the larger ones; proofs 1 to 14 and the projections from the proof of 16 + 16 tokens came out as before, with
+the line about the proof of 64 + 64 tokens added to the latter.
 
 ```
 $ python3 -I model/m5_proof.py
@@ -2412,6 +2424,16 @@ measured inputs: research/runs/M5-exit-test.md; cycles and PGU of GPT-2 124M: re
      proof 1,272,787 bytes; public values 218 bytes; peak resident memory of the proving process 453,980,160 bytes = 0.45 GB
      peak resident memory of the GPU server, another process: 24,663,805,952 bytes = 24.66 GB
      3,260,186,740 cycles and 4,557,022,592 PGU (measured, the record of milestone M3): 3,110,497 cycles and 4,347,790 PGU per second of proving (derived)
+  15. a synthetic model (5,944 bytes of weights), 4 + 5 tokens, mode checked, prover cuda, compressed
+     proving 6.171 s; setting up the key 39.318 s; building SP1's client 1.375 s; one verification by SP1's client 0.135 s
+     proof 1,272,695 bytes; public values 126 bytes; peak resident memory of the proving process 40,034,304 bytes = 0.04 GB
+     peak resident memory of the GPU server, another process: 12,389,867,520 bytes = 12.39 GB
+     cycles not counted
+  16. GPT-2 124M, 64 + 64 tokens, mode checked, prover cuda, compressed
+     proving 1441.584 s; setting up the key 20.610 s; building SP1's client 1.143 s; one verification by SP1's client 0.136 s
+     proof 1,273,171 bytes; public values 602 bytes; peak resident memory of the proving process 553,431,040 bytes = 0.55 GB
+     peak resident memory of the GPU server, another process: 25,245,364,224 bytes = 25.25 GB
+     4,536,845,609 cycles and 6,345,161,780 PGU (measured, the record of milestone M3): 3,147,125 cycles and 4,401,521 PGU per second of proving (derived)
 == what the proofs made with SP1's CPU prover are
   They were made on the development machine's CPU, of a synthetic model with random weights or of a trivial program.
   They say nothing about GPT-2 and do not predict a GPU: no rate is projected from them.
@@ -2419,14 +2441,23 @@ measured inputs: research/runs/M5-exit-test.md; cycles and PGU of GPT-2 124M: re
   3,110,497 cycles per second and 4,347,790 PGU per second (derived)
   The rate of one proof, applied to the recorded cycles and PGU of another request. The fixed part of a proof is inside the rate, and proving need not grow in proportion to either.
   64 + 64 tokens, 4,536,845,609 cycles and 6,345,161,780 PGU (measured at milestone M3): 1,459 s by cycles, 1,459 s by PGU, that is 24.3 and 24.3 minutes (projected)
+    proved in 1,441.584 s (measured): 0.988 times the projection by cycles, 0.988 times the one by PGU (derived)
   512 + 512 tokens, 22,108,731,834 cycles and 31,330,818,140 PGU (measured at milestone M3): 7,108 s by cycles, 7,206 s by PGU, that is 118.5 and 120.1 minutes (projected)
+== projections from the proof of 64 + 64 tokens: 1441.584 s of proving (measured), 4,536,845,609 cycles and 6,345,161,780 PGU (measured, the record of milestone M3)
+  3,147,125 cycles per second and 4,401,521 PGU per second (derived)
+  The rate of one proof, applied to the recorded cycles and PGU of another request. The fixed part of a proof is inside the rate, and proving need not grow in proportion to either.
+  512 + 512 tokens, 22,108,731,834 cycles and 31,330,818,140 PGU (measured at milestone M3): 7,025 s by cycles, 7,118 s by PGU, that is 117.1 and 118.6 minutes (projected)
 == the largest samples while a proof was made (measured every few seconds; a peak between two samples is not seen; GB derived)
   smallest, prover cpu: no GPU took part, so the GPU columns of its samples are left out; the proving process 9,772,928 KiB; 10 samples
   smallest: GPU memory in use 6,227 MiB; GPU server 11,565,624 KiB = 11.84 GB of resident memory; 5 samples
   16x16: GPU memory in use 27,535 MiB; GPU server 24,030,820 KiB = 24.61 GB of resident memory; 205 samples
+  smallest: GPU memory in use 11,341 MiB; GPU server 11,977,324 KiB = 12.26 GB of resident memory; 10 samples
+  64x64: GPU memory in use 27,407 MiB; GPU server 24,314,920 KiB = 24.90 GB of resident memory; 281 samples
 == tables of samples: how busy the GPU was, as nvidia-smi gave it at each sample, over the whole command, the set-up of the key included
   gpu-16x16-20261122T201135Z: 205 samples over 1,066 s; GPU utilisation 0 % in 75 of them and 90 % or more in 32 (measured), 36.8 % on average over the samples (derived); largest GPU memory in use 27,535 MiB (measured)
   gpu-smallest-20261122T201135Z: 5 samples over 21 s; GPU utilisation 0 % in 5 of them and 90 % or more in 0 (measured), 0.0 % on average over the samples (derived); largest GPU memory in use 6,227 MiB (measured)
+  gpu-64x64-20261122T203134Z: 281 samples over 1,462 s; GPU utilisation 0 % in 99 of them and 90 % or more in 35 (measured), 36.5 % on average over the samples (derived); largest GPU memory in use 27,407 MiB (measured)
+  gpu-smallest-20261122T203134Z: 10 samples over 47 s; GPU utilisation 0 % in 10 of them and 90 % or more in 0 (measured), 0.0 % on average over the samples (derived); largest GPU memory in use 11,341 MiB (measured)
 == wall time, largest resident set and, where shown, peak memory footprint of every command shown with /usr/bin/time -l (measured; GB = 10^9 bytes, derived)
      65.73 s   2,519,859,200 bytes =  2.52 GB  /usr/bin/time -l scripts/m1-setup.sh
     550.64 s  11,021,598,720 bytes = 11.02 GB  /usr/bin/time -l scripts/m5-exit-test.sh
@@ -2452,26 +2483,678 @@ measured inputs: research/runs/M5-exit-test.md; cycles and PGU of GPT-2 124M: re
      10.53 s   2,786,525,184 bytes =  2.79 GB; footprint 0.00 GB  /usr/bin/time -l scripts/m5-bundle.sh 16x16 64x64 512x512 2> ... ges|signals|voluntary|involuntary|instructions|cycles)"
     196.69 s   3,162,079,232 bytes =  3.16 GB; footprint 0.00 GB  /usr/bin/time -l scripts/test-all.sh --quick
     362.84 s  11,223,941,120 bytes = 11.22 GB; footprint 0.00 GB  /usr/bin/time -l scripts/m5-exit-test.sh
+     18.02 s     718,585,856 bytes =  0.72 GB  /usr/bin/time -l env -u PROTOC cargo build --release --locke ... '^(warning|error|    Finished)| real |maximum resident'
+      0.41 s       8,011,776 bytes =  0.01 GB; footprint 0.01 GB  /usr/bin/time -l crates/verifier/target/release/intgpt2-veri ... 9d6e7ee972e6bbb3901a8d93500a 2>&1 && echo 'exit code 0'
+      0.03 s       8,126,464 bytes =  0.01 GB; footprint 0.01 GB  /usr/bin/time -l crates/verifier/target/release/intgpt2-veri ... "^(VERIFIED|REFUSED)| real |maximum resident|footprint"
+    249.07 s   3,315,089,408 bytes =  3.32 GB; footprint 0.00 GB  /usr/bin/time -l scripts/test-all.sh --quick
 ```
 
 ### B8. Not done, and limits
 
-- **One proof of one request.** How the time or the memory varies from run to run, and how they grow with the
-  request, was not measured. The requests of 64 + 64 and 512 + 512 tokens were not proved in this part; nothing
-  is known of their memory but that the figures of section B5 project their time.
+- **One proof of each of two requests, 16 + 16 tokens and (section B9) 64 + 64.** How the time or the memory of
+  one request varies from run to run was not measured, except that the smallest proof was made twice, with
+  3.214 s and 6.171 s of proving and 20.088 s and 39.318 s for the key (measured). How they grow with the request
+  is known from these two points only. The request of 512 + 512 tokens was not proved; nothing is known of its
+  memory, and of its time the projections of sections B5 and B9.
 - **What limited the rate was not measured.** The GPU was at 0 % in 75 of 205 samples and its utilisation was
-  36.8 % on average (section B5), so the rate is of the machine and not of the card alone. The container had a
-  share of the host's CPUs (the limit above).
+  36.8 % on average (section B5); in the proof of section B9 it was at 0 % in 99 of 281 and at 36.5 %. So the
+  rates are of the machine and not of the card alone. The container had a share of the host's CPUs (the limit
+  above).
 - The memory of the processes that SP1's GPU server starts was not read, nor the use of `/dev/shm`, nor the peak
   of GPU memory between two samples. The peak of the whole machine is not known.
 - The time of the stages inside proving (execution, core proof, recursion) was not separated.
-- The proof was made once, on one card, with one driver and one build of SP1. Another card, another driver and
-  SP1's `--log` were not tried.
+- Each of the two proofs of GPT-2 was made once, with one model of card, one driver and one build of SP1. Another
+  card, another driver and SP1's `--log` were not tried.
 - The guest file was not built on the GPU machine: it came with the bundle. The verifying key computed there
   is the recorded one.
 - The sweeps of part A (changed places of a proof, encodings) were made on the synthetic proof of part A and not
-  on this one.
+  on these.
 - No wrong but accepted proof was looked for. The verifier was not read by a second person, and it rests on
   SP1's.
 - What the rental cost is not recorded here.
 - The time this part took was not measured.
+
+### B9. A second proof of GPT-2 124M: the request of 64 + 64 tokens
+
+**What it is.** The same guest program, the same model commitment, SP1's CUDA prover, a compressed proof. The
+request is the one of 64 + 64 tokens of milestone M3 (`research/runs/M3-exit-test.md`, section 4): the first 64
+tokens of the sequence `long1024` of `tests/prompts/long.tokens.txt`, and the greedy reply of 64 tokens. It is not
+tracked as a file of its own; the command below makes it from the weights file, and the log has it, as the claim
+in the public values, in hexadecimal. **The exit test of M5 does not ask for this proof.** It is recorded because
+it exists and section B5 says of that request only what it projects. No security claim is made for it either.
+
+**Who ran what.** The run was made on 22 Nov 2026 (UTC) by the session that directs the build, on the rented GPU,
+and cannot be run again here. The first line of the log and the name of the file are those of
+`scripts/m5-gpu-run.sh 64x64 --cap-hours 2` in the background. The log starts at 20:31:34Z; the last proof of
+section B2 had ended at 20:29:52Z. It names the same card, memory, driver and kernel as the log of section B2;
+that it was the same machine no log prints, and there is one set-up log. Nor does it print which commit the scripts
+were of; the SHA-256 of the hints it prints is that of the hints in the bundle of section B6, which was made at
+commit `2522e5e`. The smallest proof was made first, as before, and each of the two proofs was made at the first
+attempt. The files were copied off later than those of section B4, whose `ls` does not have them. How to read the
+figures, and their grades, is at the top of part B.
+
+**What is in the blocks.** Proving took 1441.584 s, setting up the key 20.610 s, building SP1's client 1.143 s, the
+one verification by SP1's client 0.136 s, the command 1467 s by the clock of the script. GPU memory in use was at
+most 27,407 MiB over 281 samples; the peak resident memory of SP1's GPU server was 25,245,364,224 bytes and of the
+proving process 553,431,040 bytes; the proof has 1,273,171 bytes (measured). That is 3,147,125 cycles and 4,401,521
+PGU per second of proving, and 0.988 times the 1,459 s projected in section B5 (derived). At that rate 512 + 512
+tokens project to 7,025 s by cycles and 7,118 s by PGU, where the proof of 16 + 16 tokens gives 7,108 s and 7,206 s
+(projected). These are two requests with one run each: how much of a difference between them is the request and
+how much the run is not known. The smallest proof, made a second time, took 6.171 s of proving and 39.318 s for the
+key, against 3.214 s and 20.088 s in section B2 (measured).
+
+The log, whole:
+
+```
+$ cat out/m5/gpu/gpu-run-64x64-20261122T203134Z.log
+request 64x64, prover cuda, time cap 2 hours, a sample every 5 s
+NVIDIA L40S, 46068 MiB, 570.211.01
+Linux 5.15.0-186-generic x86_64
+PROGRAM bytes=204360 sha256=8b2b99428b89f5599028aa13aa7d7f61bd6586e0f0099d7485b552b88cb8bf06
+start 2026-11-22T20:31:34Z: proof smallest, prover cuda, compressed
+end   2026-11-22T20:32:26Z: proof smallest, exit code 0, 52 s by the clock of this script
+PROGRAM bytes=204360 sha256=8b2b99428b89f5599028aa13aa7d7f61bd6586e0f0099d7485b552b88cb8bf06
+the guest program is the recorded one (crates/verifier/program.txt)
+hints values 2036 bytes 8144 sha256 218e0b28d20edb0dc917772e30256b0aa57ee435fd83e296257bbf2366b2e84a
+native check of the hints, as the guest makes it:
+seed e318e800d6ce3174035d4abf3e2d46b7f3f6bd5451883d7b8285f4aaf9991c61
+checked logits 5e88f50a40f32321b431f9b2acadda60003e32570aa6518580fa83505b149895
+CHECKED hints=2036 challenges=260 weight_pass=2592 linear_rows=2708 attention=1224
+proving: prover cuda, kind compressed, prompt 4 reply 5
+Running sp1-gpu-server 6.10.0 with device 0
+proof file: 1272695 bytes, sha256 fea2b8e0717b23efa65443a583f51f094cd6f7258b76f3064b1e5e9d351840aa, a compressed proof for SP1 circuit version v6.1.0
+check: the public values are the claim and the digest of the native logits
+SP1's client: the proof verifies, with exit code 0
+public values: 126 bytes: 01000000d1746cf45f7bc55e4facb84f45323ebcf0dfe666a4449f7faff7a51b2661e1d40a000000696e74677074322d7631040000000d000000230000000d0000000d000000050000001d0000001d0000001d0000001d0000001d0000005e88f50a40f32321b431f9b2acadda60003e32570aa6518580fa83505b149895
+committed: mode 1 commitment d1746cf45f7bc55e4facb84f45323ebcf0dfe666a4449f7faff7a51b2661e1d4 semantics intgpt2-v1 prompt 4 tokens reply 5 tokens
+committed: sha256 of the logits 5e88f50a40f32321b431f9b2acadda60003e32570aa6518580fa83505b149895
+memory: peak resident memory of this process 40034304 bytes; no other process is in this figure
+memory: child process sp1-gpu-server: peak resident memory 12389867520 bytes, not included above
+RESULT prove prover=cuda kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=not-counted gas=not-counted client_s=1.375 setup_s=39.318 prove_s=6.171 sp1_verify_s=0.135 peak_rss_bytes=40034304 gpu_server_peak_rss_bytes=12389867520 proof_bytes=1272695 public_values_bytes=126 vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
+verifying the proof smallest
+expected program: verifying key hash 0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe, guest file of 204360 bytes with sha256 8b2b99428b89f5599028aa13aa7d7f61bd6586e0f0099d7485b552b88cb8bf06, SP1 6.10.0
+expected claim: mode checked commitment d1746cf45f7bc55e4facb84f45323ebcf0dfe666a4449f7faff7a51b2661e1d4 semantics intgpt2-v1 prompt 4 tokens reply 5 tokens
+proof file: 1272695 bytes, sha256 fea2b8e0717b23efa65443a583f51f094cd6f7258b76f3064b1e5e9d351840aa
+check: a compressed proof for SP1 circuit version v6.1.0
+check: the hash of the verifying key is the one of the expected program
+check: the exit code of the run is 0
+check: the public values in the file, 126 bytes, have the SHA-256 that the proof commits to
+check: SP1's verifier for compressed proofs accepts the proof, for that key and those values
+check: the public values are the expected claim, 94 bytes, followed by a digest of 32 bytes
+reported, not required: sha256 of the logits in the public values 5e88f50a40f32321b431f9b2acadda60003e32570aa6518580fa83505b149895 (a test aid)
+VERIFIED
+start 2026-11-22T20:32:26Z: proof 64x64, prover cuda, compressed
+end   2026-11-22T20:56:53Z: proof 64x64, exit code 0, 1467 s by the clock of this script
+PROGRAM bytes=204360 sha256=8b2b99428b89f5599028aa13aa7d7f61bd6586e0f0099d7485b552b88cb8bf06
+the guest program is the recorded one (crates/verifier/program.txt)
+hints values 16201792 bytes 64807168 sha256 e2c17f04ff32d8689844ff34bbaf329bb2e8d2e72843169e561321bccc66ecf4
+native check of the hints, as the guest makes it:
+seed 063df9df6a40d3ae6ef000732cd4c2185a50ffe4d31b7e741a7e6c4acb2d31e4
+checked logits 183d47e11f72935c9f5eff190e7fe67ca5fb4caa18a4e6d09907d05263f00d63
+CHECKED hints=16201792 challenges=160849 weight_pass=123532032 linear_rows=22139968 attention=7096320
+proving: prover cuda, kind compressed, prompt 64 reply 64
+Running sp1-gpu-server 6.10.0 with device 0
+proof file: 1273171 bytes, sha256 deb1b758aff36b2cb4d1add674465425a5c110d9f1650494f4305edb505a296c, a compressed proof for SP1 circuit version v6.1.0
+check: the public values are the claim and the digest of the native logits
+SP1's client: the proof verifies, with exit code 0
+public values: 602 bytes: 010000009143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a0a000000696e74677074322d763140000000d00100005267000054050000060100006e1b00007b010000a94400000b00000022010000bc9c00003c1800007b01000006010000831a00005f01000001010000140d00006c1900001e010000b7220000f8030000541200001f0100005f020000fd0300000d0000005f05000026020000881f000067140000a1020000310200009701000024030000e00200007b01000006010000289b00000b000000db0100006a02000006010000622e00005d0d0000ff010000890d0000a1020000540b000040040000251b000022010000d20900001303000006010000f54200000b0000002a770000de02000069600000220100005b0400005d860000900200007a05000040000000571400000b0000002201000014030000d20400005e0200001f01000001010000b424000022010000d20400005e0200001f01000006010000ac6400000d0000005f050000260200004b0200000b020000f31f00005f0100005f0200009e02000046010000a10200002602000097010000040300005114000006010000f54200000d0000005f050000260200004b0200000b020000f31f00005f0100005f0200009e02000046010000a10200002602000097010000040300005114000006010000f54200000d0000005f050000260200004b0200000b020000f31f00005f0100005f0200009e02000046010000a102000026020000970100000403000051140000183d47e11f72935c9f5eff190e7fe67ca5fb4caa18a4e6d09907d05263f00d63
+committed: mode 1 commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a semantics intgpt2-v1 prompt 64 tokens reply 64 tokens
+committed: sha256 of the logits 183d47e11f72935c9f5eff190e7fe67ca5fb4caa18a4e6d09907d05263f00d63
+memory: peak resident memory of this process 553431040 bytes; no other process is in this figure
+memory: child process sp1-gpu-server: peak resident memory 25245364224 bytes, not included above
+RESULT prove prover=cuda kind=compressed mode=checked prompt=64 reply=64 weights_bytes=128057104 hints_bytes=64807168 cycles=not-counted gas=not-counted client_s=1.143 setup_s=20.610 prove_s=1441.584 sp1_verify_s=0.136 peak_rss_bytes=553431040 gpu_server_peak_rss_bytes=25245364224 proof_bytes=1273171 public_values_bytes=602 vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
+verifying the proof 64x64
+expected program: verifying key hash 0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe, guest file of 204360 bytes with sha256 8b2b99428b89f5599028aa13aa7d7f61bd6586e0f0099d7485b552b88cb8bf06, SP1 6.10.0
+expected claim: mode checked commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a semantics intgpt2-v1 prompt 64 tokens reply 64 tokens
+proof file: 1273171 bytes, sha256 deb1b758aff36b2cb4d1add674465425a5c110d9f1650494f4305edb505a296c
+check: a compressed proof for SP1 circuit version v6.1.0
+check: the hash of the verifying key is the one of the expected program
+check: the exit code of the run is 0
+check: the public values in the file, 602 bytes, have the SHA-256 that the proof commits to
+check: SP1's verifier for compressed proofs accepts the proof, for that key and those values
+check: the public values are the expected claim, 570 bytes, followed by a digest of 32 bytes
+reported, not required: sha256 of the logits in the public values 183d47e11f72935c9f5eff190e7fe67ca5fb4caa18a4e6d09907d05263f00d63 (a test aid)
+VERIFIED
+
+SAMPLES proof=smallest prover=cuda samples=10 gpu_mem_mib=11341 gpu_util_percent=0 gpu_server_rss_kib=11977324 prove_rss_kib=37576
+RESULT prove prover=cuda kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=not-counted gas=not-counted client_s=1.375 setup_s=39.318 prove_s=6.171 sp1_verify_s=0.135 peak_rss_bytes=40034304 gpu_server_peak_rss_bytes=12389867520 proof_bytes=1272695 public_values_bytes=126 vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
+SAMPLES proof=64x64 prover=cuda samples=281 gpu_mem_mib=27407 gpu_util_percent=99 gpu_server_rss_kib=24314920 prove_rss_kib=351600
+RESULT prove prover=cuda kind=compressed mode=checked prompt=64 reply=64 weights_bytes=128057104 hints_bytes=64807168 cycles=not-counted gas=not-counted client_s=1.143 setup_s=20.610 prove_s=1441.584 sp1_verify_s=0.136 peak_rss_bytes=553431040 gpu_server_peak_rss_bytes=25245364224 proof_bytes=1273171 public_values_bytes=602 vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
+GPU RUN DONE: 2 proof(s) made and verified, 1520 s
+```
+
+The table of samples of the proof of 64 + 64 tokens, whole, and that of the smallest proof of this run; the columns
+are those of section B3.
+
+```
+$ cat out/m5/gpu/gpu-64x64-20261122T203134Z.samples.csv
+seconds,gpu_mem_mib,gpu_util_percent,gpu_server_rss_kib,prove_rss_kib
+0,0,0,0,133044
+5,483,0,6141376,350980
+10,487,0,6509748,350980
+15,3059,0,10964328,351600
+22,6227,8,11595236,351600
+27,10613,0,12593928,163764
+32,18325,0,18651032,163764
+37,25583,54,18964656,163764
+43,25583,0,18959464,163764
+48,25583,56,18396884,163764
+53,25583,0,18226556,163764
+58,25583,0,17477776,163764
+63,25583,67,16924720,163764
+68,25583,51,16168876,163764
+73,25583,22,16508792,163764
+79,25583,93,16048424,163764
+84,25583,58,16028760,163764
+89,25583,95,16955356,163764
+94,25583,90,17705500,163764
+99,25583,9,19675404,163764
+104,25583,0,19182296,163764
+109,25583,0,18660620,163764
+115,25583,62,16652916,163764
+120,25583,64,16341540,163764
+125,25583,93,16248084,163764
+130,25583,83,15960472,163764
+135,25583,8,16034672,163764
+142,25583,98,16101108,163764
+147,25583,7,17871080,163764
+152,25583,95,18356592,163764
+158,25583,0,19662472,163764
+163,25583,0,18889604,163764
+168,25583,0,18264364,163764
+173,25583,0,16850300,163764
+178,25583,43,16081908,163764
+183,25583,81,16280972,163764
+189,25583,93,16763508,163764
+194,25583,18,18584892,163764
+199,25583,6,19124180,163764
+204,25583,0,19433736,163764
+209,25583,0,18061044,163764
+214,25583,0,16578316,163764
+219,25583,35,16050740,163764
+225,25583,87,16059060,163764
+230,25583,75,17782372,163764
+235,25583,1,17795896,163764
+240,25583,0,19786460,163764
+245,25583,0,18978056,163764
+250,25583,0,17711372,163764
+256,25583,0,18548996,163764
+263,25583,0,17955408,163764
+268,25583,48,16697788,163764
+273,25583,58,16126004,163764
+278,25583,81,16076100,163764
+283,25583,92,16272192,163764
+288,25583,97,18648456,163764
+293,25583,11,18554388,163764
+299,25583,0,19329452,163764
+304,25583,0,17882656,163764
+309,25583,33,16512664,163764
+314,25583,66,15830600,163764
+319,25583,92,15925440,163764
+324,25583,82,17454132,163764
+330,25583,70,19296320,163764
+335,25583,0,19432260,163764
+340,25583,0,19275212,163764
+345,25583,0,17415128,163764
+350,25583,29,17123684,163764
+355,25583,2,17002408,163764
+360,25583,78,17023684,163764
+366,25583,88,17122152,163764
+371,25583,92,17102812,163764
+376,25583,64,16284292,163764
+382,25583,89,17303288,163764
+388,25583,99,17926948,163764
+393,25583,9,19710268,163764
+398,25583,0,19677736,163764
+403,25583,64,18911792,163764
+408,25583,23,16570960,163764
+413,25583,52,16335600,163764
+418,25583,94,16289704,163764
+424,25583,99,17225252,163764
+429,25583,99,19001272,163764
+434,25583,0,19541660,163764
+439,25583,0,19522756,163764
+444,25583,0,17526040,163764
+449,25583,10,16781228,163764
+454,25583,97,16462172,163764
+460,25583,99,17160316,163764
+465,25583,92,18602364,163764
+470,25583,0,18852692,163764
+475,25583,0,20660296,163764
+480,25583,0,19378572,163764
+485,27407,53,19251276,163764
+491,27407,0,23248512,163764
+496,27407,50,22133632,163764
+502,27407,32,17667512,163764
+507,27407,32,23650220,163764
+513,27407,0,21500656,163764
+518,27407,35,16774792,163764
+523,27407,17,20654572,163764
+528,27407,0,21374540,163764
+533,27407,0,17650528,163764
+538,27407,94,17483844,163764
+544,27407,0,24221900,163764
+549,27407,0,17955396,163764
+554,27407,88,19669340,163764
+559,27407,9,22669108,163764
+564,27407,0,20028828,163764
+569,27407,43,18732348,163764
+574,27407,62,17463156,163764
+580,27407,0,23373408,163764
+585,27407,0,18783408,163764
+590,27407,95,17502092,163764
+595,27407,90,21503140,163764
+600,27407,72,18801704,163764
+605,27407,93,15669140,163764
+611,27407,88,21584736,163764
+616,27407,87,22171324,163764
+622,27407,0,22378724,163764
+628,27407,54,16068764,163764
+633,27407,0,21656168,163764
+638,27407,0,23250048,163764
+643,27407,0,18995588,163764
+648,27407,18,17033768,163764
+653,27407,0,24314920,163764
+658,27407,0,21748528,163764
+664,27407,48,18013336,163764
+669,27407,82,16638236,163764
+674,27407,98,20707148,163764
+679,27407,0,22876760,163764
+684,27407,12,17856876,163764
+689,27407,75,19144876,163764
+694,27407,0,22363128,163764
+700,27407,50,17943212,163764
+705,27407,77,19284192,163764
+710,27407,8,21763972,163764
+715,27407,62,19175668,163764
+720,27407,0,18332076,163764
+725,27407,86,19427876,163764
+731,27407,0,20903056,163764
+736,27407,0,19882884,163764
+742,27407,68,17195708,163764
+747,27407,9,20678980,163764
+753,27407,0,21121640,163764
+758,27407,0,19652408,163764
+763,27407,7,19155740,163764
+768,27407,68,19410624,163764
+773,27407,0,21375324,163764
+778,27407,66,19086556,163764
+783,27407,36,20776840,163764
+789,27407,47,20699420,163764
+794,27407,23,20937352,163764
+799,27407,35,17472692,163764
+804,27407,26,19473128,163764
+809,27407,23,19100816,163764
+814,27407,98,19318536,163764
+820,27407,0,21780168,163764
+825,27407,70,18981232,163764
+830,27407,79,17439940,163764
+835,27407,72,20139332,163764
+840,27407,0,21524376,163764
+845,27407,1,17383304,163764
+850,27407,54,21391044,163764
+856,27407,0,23807948,163764
+862,27407,0,18000268,163764
+868,27407,81,20508212,163764
+873,27407,0,23178616,163764
+878,27407,60,16438436,163764
+883,27407,44,19429704,163764
+888,27407,0,22641652,163764
+893,27407,61,16251052,163764
+898,27407,35,19956856,163764
+904,27407,0,21855568,163764
+909,27407,12,16937452,163764
+914,27407,0,22649752,163764
+919,27407,1,19801708,163764
+924,27407,10,17946472,163764
+929,27407,68,20330000,163764
+935,27407,51,19429164,163764
+940,27407,51,19598600,163764
+945,27407,68,20977656,163764
+950,27407,0,23050856,163764
+955,27407,15,17774488,163764
+960,27407,77,17544948,163764
+965,27407,14,22727276,163764
+971,27407,0,20234232,163764
+976,27407,0,19032156,163764
+982,27407,34,18644064,163764
+987,27407,0,18311452,163764
+993,27407,46,17578920,163764
+998,27407,90,21457756,163764
+1003,27407,61,19615404,163764
+1008,27407,12,17471120,163764
+1013,27407,97,15660736,163764
+1018,27407,0,20977820,163764
+1024,27407,0,20585344,163764
+1029,27407,0,17613212,163764
+1034,27407,94,17220996,163764
+1039,27407,52,22435484,163764
+1044,27407,55,20771732,163764
+1049,27407,38,17154060,163764
+1054,27407,78,17610992,163764
+1060,27407,0,20438596,163764
+1065,27407,45,18809872,163764
+1070,27407,26,19052836,163764
+1075,27407,6,17696836,163764
+1080,27407,8,18345016,163764
+1085,27407,51,18351000,163764
+1091,27407,79,19256364,163764
+1096,27407,0,18173816,163764
+1102,27407,93,17370668,163764
+1107,27407,71,17351988,163764
+1112,27407,31,18964380,163764
+1117,27407,0,20455980,163764
+1123,27407,3,18813344,163764
+1128,27407,0,17473584,163764
+1133,27407,0,18065092,163764
+1138,27407,0,21105032,163764
+1143,27407,3,16722904,163764
+1148,27407,3,19954516,163764
+1153,27407,0,22929428,163764
+1159,27407,0,17850220,163764
+1164,27407,86,16331740,163764
+1169,27407,0,23008072,163764
+1174,27407,0,17992112,163764
+1179,27407,72,19009232,163764
+1184,27407,0,21298144,163764
+1190,27407,60,17857232,163764
+1195,27407,80,17331040,163764
+1200,27407,0,21170860,163764
+1205,27407,0,20274760,163764
+1210,27407,83,17343680,163764
+1215,27407,84,18959896,163764
+1222,27407,0,22956600,163764
+1227,27407,0,19200064,163764
+1232,27407,97,19168512,163764
+1238,27407,0,20738236,163764
+1243,27407,4,20157840,163764
+1248,27407,64,17147320,163764
+1253,27407,63,21179536,163764
+1258,27407,0,21518324,163764
+1263,27407,96,17461980,163764
+1269,27407,0,22427940,163764
+1274,27407,8,18600592,163764
+1279,27407,77,18003476,163764
+1284,27407,0,21197624,163764
+1289,27407,90,18464872,163764
+1294,27407,32,17140716,163764
+1300,27407,61,20919300,163764
+1305,27407,0,22305808,163764
+1310,27407,21,17489252,163764
+1315,27407,88,18554328,163764
+1320,27407,0,20970876,163764
+1325,27407,0,18826608,163764
+1330,27407,61,15839868,163764
+1336,27407,43,18444988,163764
+1342,27407,0,22166284,163764
+1347,27407,66,17501496,163764
+1353,27407,77,16366324,163764
+1358,27407,66,19515072,163764
+1363,27407,93,19981736,163764
+1368,27407,19,20625120,163764
+1373,27407,0,21045108,163764
+1378,27407,63,18187588,163764
+1383,27407,69,17476856,163764
+1389,27407,23,19890040,163764
+1394,27407,32,20112284,163764
+1399,27407,16,16465144,163764
+1404,27407,68,18295996,163764
+1409,27407,0,20511484,163764
+1414,27407,0,20651480,163764
+1420,27407,23,17597212,163764
+1425,27407,56,15708196,163764
+1430,27407,89,15046356,163764
+1435,27407,98,14622732,163764
+1440,27407,34,14698764,163764
+1445,27407,97,14384044,163764
+1450,27407,95,14028876,163764
+1456,27407,78,14897688,163764
+1462,27407,37,13730364,163764
+```
+
+```
+$ cat out/m5/gpu/gpu-smallest-20261122T203134Z.samples.csv
+seconds,gpu_mem_mib,gpu_util_percent,gpu_server_rss_kib,prove_rss_kib
+0,0,0,0,15448
+5,487,0,6491780,36912
+11,487,0,6496184,36912
+16,487,0,6510016,37576
+21,493,0,10472084,37576
+26,493,0,10708888,37576
+31,3603,0,11310616,37576
+36,4915,0,11731784,37576
+41,10613,0,11593260,37576
+47,11341,0,11977324,37576
+```
+
+**Verified here, and what the verifier refuses.** Recorded at commit `3a639ff`
+(`3a639ffdd68e2585061b3f451eb676ecf8381a4f`) of branch `m5-first-proof-2026-11-22`, in one fresh clone, between
+23 Nov 2026 04:00 and 23 Nov 2026 04:07 local time. Of programs and scripts that commit differs from `2503ccc`, the
+one of sections B4 to B6, in `model/m5_proof.py` (it projects from each proved request to the larger ones), its
+test, and the comments at the top of `scripts/m5-gpu-run.sh` and `scripts/m5-gpu-verify.sh`; documents were changed
+after it, no program and no script. The request is made from the weights file that `scripts/m1-setup.sh` makes;
+its SHA-256 is that of the request that was in the bundle (the two lines of `shasum`; the second file is in the
+working copy, where `scripts/m5-bundle.sh` left it). The same eleven cases as in section B4, the reply token
+changed in case 6 and 7 being the last one, 63, from 5201 to 5202. The first run of the newly built command took
+0.41 s, the second, below the block, 0.03 s.
+
+```
+$ git clone -q <the working copy of this repository> clean
+$ cd clean
+$ git checkout -q m5-first-proof-2026-11-22
+$ git rev-parse HEAD
+3a639ffdd68e2585061b3f451eb676ecf8381a4f
+$ git status --short | wc -l
+       0
+$ mkdir -p out/m5/gpu && cp <the working copy of this repository>/out/m5/gpu/* out/m5/gpu/ && ls out/m5/gpu
+gpu-16x16-20261122T201135Z.proof
+gpu-16x16-20261122T201135Z.prove.txt
+gpu-16x16-20261122T201135Z.samples.csv
+gpu-16x16-20261122T201135Z.verify.txt
+gpu-64x64-20261122T203134Z.proof
+gpu-64x64-20261122T203134Z.prove.txt
+gpu-64x64-20261122T203134Z.samples.csv
+gpu-64x64-20261122T203134Z.verify.txt
+gpu-run-16x16-20261122T201135Z.log
+gpu-run-64x64-20261122T203134Z.log
+gpu-setup.log
+gpu-smallest-20261122T201135Z.proof
+gpu-smallest-20261122T201135Z.prove.txt
+gpu-smallest-20261122T201135Z.samples.csv
+gpu-smallest-20261122T201135Z.verify.txt
+gpu-smallest-20261122T203134Z.proof
+gpu-smallest-20261122T203134Z.prove.txt
+gpu-smallest-20261122T203134Z.samples.csv
+gpu-smallest-20261122T203134Z.verify.txt
+$ shasum -a 256 out/m5/gpu/*-20261122T203134Z.proof out/m5/gpu/*-20261122T203134Z.log out/m5/gpu/*-20261122T203134Z.samples.csv
+deb1b758aff36b2cb4d1add674465425a5c110d9f1650494f4305edb505a296c  out/m5/gpu/gpu-64x64-20261122T203134Z.proof
+fea2b8e0717b23efa65443a583f51f094cd6f7258b76f3064b1e5e9d351840aa  out/m5/gpu/gpu-smallest-20261122T203134Z.proof
+5ac1ecd21d38725fcdb329e2397c7053d5b624d2cb1efe82e66e6b7b9d3000e9  out/m5/gpu/gpu-run-64x64-20261122T203134Z.log
+70de95b158d601481ace816d49ffa9d204ebb531518ec7da023775372d5359d7  out/m5/gpu/gpu-64x64-20261122T203134Z.samples.csv
+9ba68abb96c3c72edd72c8fc6a7ce2b0abb451cf4de6b0e5c9baa98d68279f63  out/m5/gpu/gpu-smallest-20261122T203134Z.samples.csv
+$ git status --short | wc -l
+       0
+$ scripts/m1-setup.sh 2>&1 | tail -5
+531M	attachments/raw/gpt2
+ 128057104 out/gpt2-int.bin
+uv keeps the packages it downloaded in its own cache, outside this checkout (uv cache dir).
+
+M1 SET-UP DONE (wall time of this script: 63 s)
+$ shasum -a 256 out/gpt2-int.bin | cut -d" " -f1
+9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+$ cargo build --release 2>&1 | tail -1
+    Finished `release` profile [optimized] target(s) in 3.46s
+$ target/release/intgpt2 make-request --weights out/gpt2-int.bin --tokens tests/prompts/long.tokens.txt --id long1024 --prompt 64 --new 64 > out/m5/gpt2-64x64.txt
+$ shasum -a 256 out/m5/gpt2-64x64.txt | cut -d" " -f1
+f70d9827d47054b1a8a92017d28f607948792aec29d1926d30734262733d4615
+$ shasum -a 256 <the working copy of this repository>/out/m5/m5-bundle/requests/64x64.txt | cut -d" " -f1
+f70d9827d47054b1a8a92017d28f607948792aec29d1926d30734262733d4615
+$ scripts/m5-gpu-verify.sh out/m5/gpu/gpu-64x64-20261122T203134Z.proof out/m5/gpt2-64x64.txt
+
+## Machine and tool versions
+$ sysctl -n machdep.cpu.brand_string
+Apple M4 Pro
+$ uname -srm
+Darwin 24.6.0 arm64
+$ rustc --version
+rustc 1.99.0 (b940084d7 2026-09-28)
+$ python3 --version
+Python 3.14.7
+
+## Build of the verifier, which needs neither the SP1 SDK nor protoc nor the Succinct toolchain
+$ /usr/bin/time -l env -u PROTOC cargo build --release --locked --manifest-path crates/verifier/Cargo.toml 2>&1 | grep -E '^(warning|error|    Finished)| real |maximum resident'
+    Finished `release` profile [optimized] target(s) in 18.01s
+       18.02 real        87.77 user         6.47 sys
+           718585856  maximum resident set size
+
+## The proof made on the GPU machine, verified here against the recorded model commitment
+$ /usr/bin/time -l crates/verifier/target/release/intgpt2-verify --proof out/m5/gpu/gpu-64x64-20261122T203134Z.proof --request out/m5/gpt2-64x64.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a 2>&1 && echo 'exit code 0'
+expected program: verifying key hash 0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe, guest file of 204360 bytes with sha256 8b2b99428b89f5599028aa13aa7d7f61bd6586e0f0099d7485b552b88cb8bf06, SP1 6.10.0
+expected claim: mode checked commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a semantics intgpt2-v1 prompt 64 tokens reply 64 tokens
+proof file: 1273171 bytes, sha256 deb1b758aff36b2cb4d1add674465425a5c110d9f1650494f4305edb505a296c
+check: a compressed proof for SP1 circuit version v6.1.0
+check: the hash of the verifying key is the one of the expected program
+check: the exit code of the run is 0
+check: the public values in the file, 602 bytes, have the SHA-256 that the proof commits to
+check: SP1's verifier for compressed proofs accepts the proof, for that key and those values
+check: the public values are the expected claim, 570 bytes, followed by a digest of 32 bytes
+reported, not required: sha256 of the logits in the public values 183d47e11f72935c9f5eff190e7fe67ca5fb4caa18a4e6d09907d05263f00d63 (a test aid)
+VERIFIED
+        0.41 real         0.05 user         0.02 sys
+             8011776  maximum resident set size
+             6783336  peak memory footprint
+exit code 0
+
+## The changed copies, each with one thing changed
+$ python3 -I tests/m5/change.py out/m5/gpu/gpu-64x64-20261122T203134Z.proof out/m5/gpt2-64x64.txt out/m5/gpu-changed
+in out/m5/gpu-changed:
+  commitment.txt: the request with the first digit of the commitment changed
+  semantics.txt: the request with another semantics identifier
+  prompt.txt: the request with prompt token 0 changed from 464 to 465
+  reply.txt: the request with reply token 63 changed from 5201 to 5202
+  public-values.proof: the proof file with the last reply token changed in its public values, as in reply.txt
+  flipped.proof: the proof file with one bit of byte 636585 of 1273171 changed
+  half.proof: the first 636585 bytes of the proof file
+  short.proof: the proof file without its last byte
+
+## The verifier on the proof, on changed claims, changed public values, a changed and two truncated proofs, and a caller who contradicts the request
+$ crates/verifier/target/release/intgpt2-verify --proof out/m5/gpu/gpu-64x64-20261122T203134Z.proof --request out/m5/gpt2-64x64.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a --semantics intgpt2-v1 --mode checked
+VERIFIED
+CASE 1 pass: accepted, exit code 0
+$ crates/verifier/target/release/intgpt2-verify --proof out/m5/gpu/gpu-64x64-20261122T203134Z.proof --request out/m5/gpt2-64x64.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a --mode plain
+REFUSED claim-mode: the proof is about another claim: mode checked, expected plain
+CASE 2 pass: refused for the expected reason, exit code 1
+$ crates/verifier/target/release/intgpt2-verify --proof out/m5/gpu/gpu-64x64-20261122T203134Z.proof --request out/m5/gpu-changed/commitment.txt --commitment 0143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+REFUSED claim-commitment: the proof is about another claim: another model commitment
+CASE 3 pass: refused for the expected reason, exit code 1
+$ crates/verifier/target/release/intgpt2-verify --proof out/m5/gpu/gpu-64x64-20261122T203134Z.proof --request out/m5/gpu-changed/semantics.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a --semantics intgpt2-v2
+REFUSED claim-semantics: the proof is about another claim: another semantics identifier
+CASE 4 pass: refused for the expected reason, exit code 1
+$ crates/verifier/target/release/intgpt2-verify --proof out/m5/gpu/gpu-64x64-20261122T203134Z.proof --request out/m5/gpu-changed/prompt.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+REFUSED claim-prompt: the proof is about another claim: prompt token 0 is 464, expected 465
+CASE 5 pass: refused for the expected reason, exit code 1
+$ crates/verifier/target/release/intgpt2-verify --proof out/m5/gpu/gpu-64x64-20261122T203134Z.proof --request out/m5/gpu-changed/reply.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+REFUSED claim-reply: the proof is about another claim: reply token 63 is 5201, expected 5202
+CASE 6 pass: refused for the expected reason, exit code 1
+$ crates/verifier/target/release/intgpt2-verify --proof out/m5/gpu-changed/public-values.proof --request out/m5/gpu-changed/reply.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+REFUSED public-values: the public values in the file are not those the proof commits to
+CASE 7 pass: refused for the expected reason, exit code 1
+$ crates/verifier/target/release/intgpt2-verify --proof out/m5/gpu-changed/flipped.proof --request out/m5/gpt2-64x64.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+REFUSED proof: SP1's verifier rejects the proof: failed to verify proof: invalid shard proof: invalid pcs opening proof: dense pcs verification failed: PCS error: Query failed to verify: root mismatch
+CASE 8 pass: refused for the expected reason, exit code 1
+$ crates/verifier/target/release/intgpt2-verify --proof out/m5/gpu-changed/half.proof --request out/m5/gpt2-64x64.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+REFUSED file: not a proof file: io error: unexpected end of file
+CASE 9 pass: refused for the expected reason, exit code 1
+$ crates/verifier/target/release/intgpt2-verify --proof out/m5/gpu-changed/short.proof --request out/m5/gpt2-64x64.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+REFUSED file: not a proof file: io error: unexpected end of file
+CASE 10 pass: refused for the expected reason, exit code 1
+$ crates/verifier/target/release/intgpt2-verify --proof out/m5/gpu/gpu-64x64-20261122T203134Z.proof --request out/m5/gpt2-64x64.txt --commitment 0143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+REFUSED request: the request file names another model commitment than --commitment
+CASE 11 pass: refused for the expected reason, exit code 1
+VERIFIER cases=11 faults=0
+
+M5 GPU PROOF VERIFIED, 10 CHANGED CASES REFUSED
+```
+
+The proof of 64 + 64 tokens verified once more, with the wall time and memory of the command; the smallest proof of
+this run, against its own request and the commitment recorded for `synth-c`; and the two lines of the record of
+milestone M3 that have the SHA-256 of the logits that the proof's public values end with: there the guest in SP1's
+executor and the native run gave it for this request.
+
+```
+$ /usr/bin/time -l crates/verifier/target/release/intgpt2-verify --proof out/m5/gpu/gpu-64x64-20261122T203134Z.proof --request out/m5/gpt2-64x64.txt --commitment $(sed -n "s/^commitment //p" tests/expected/gpt2-int.digests.txt) 2>&1 | grep -E "^(VERIFIED|REFUSED)| real |maximum resident|footprint"
+VERIFIED
+        0.03 real         0.03 user         0.00 sys
+             8126464  maximum resident set size
+             6898024  peak memory footprint
+$ target/release/intgpt2 make-request --weights tests/fixtures/synth-c.bin --tokens tests/fixtures/synth-c.tokens.txt --id s0 --prompt 4 --new 5 > out/m5/synth-c-4x5.txt
+$ crates/verifier/target/release/intgpt2-verify --proof out/m5/gpu/gpu-smallest-20261122T203134Z.proof --request out/m5/synth-c-4x5.txt --commitment $(sed -n "s/^commitment //p" tests/fixtures/synth-c.greedy.txt)
+expected program: verifying key hash 0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe, guest file of 204360 bytes with sha256 8b2b99428b89f5599028aa13aa7d7f61bd6586e0f0099d7485b552b88cb8bf06, SP1 6.10.0
+expected claim: mode checked commitment d1746cf45f7bc55e4facb84f45323ebcf0dfe666a4449f7faff7a51b2661e1d4 semantics intgpt2-v1 prompt 4 tokens reply 5 tokens
+proof file: 1272695 bytes, sha256 fea2b8e0717b23efa65443a583f51f094cd6f7258b76f3064b1e5e9d351840aa
+check: a compressed proof for SP1 circuit version v6.1.0
+check: the hash of the verifying key is the one of the expected program
+check: the exit code of the run is 0
+check: the public values in the file, 126 bytes, have the SHA-256 that the proof commits to
+check: SP1's verifier for compressed proofs accepts the proof, for that key and those values
+check: the public values are the expected claim, 94 bytes, followed by a digest of 32 bytes
+reported, not required: sha256 of the logits in the public values 5e88f50a40f32321b431f9b2acadda60003e32570aa6518580fa83505b149895 (a test aid)
+VERIFIED
+$ grep 183d47e11f72935c9f5eff190e7fe67ca5fb4caa18a4e6d09907d05263f00d63 research/runs/M3-exit-test.md
+check: sha256 of the logits equals native: 183d47e11f72935c9f5eff190e7fe67ca5fb4caa18a4e6d09907d05263f00d63
+check: sha256 of the logits of the native run with hinted products equals both: 183d47e11f72935c9f5eff190e7fe67ca5fb4caa18a4e6d09907d05263f00d63
+```
+
+**The figures derived from this run alone.** The output of the script on the log and the table of samples above,
+whole. The comparison with the projection from the proof of 16 + 16 tokens, "0.988 times", needs both proofs: it is
+in section B7.
+
+```
+$ python3 -I model/m5_proof.py out/m5/gpu/gpu-run-64x64-20261122T203134Z.log out/m5/gpu/gpu-64x64-20261122T203134Z.samples.csv
+measured inputs: out/m5/gpu/gpu-run-64x64-20261122T203134Z.log, out/m5/gpu/gpu-64x64-20261122T203134Z.samples.csv; cycles and PGU of GPT-2 124M: research/runs/M3-exit-test.md
+== every proof of the file (times, bytes and memory measured; GB = 10^9 bytes, derived)
+  1. a synthetic model (5,944 bytes of weights), 4 + 5 tokens, mode checked, prover cuda, compressed
+     proving 6.171 s; setting up the key 39.318 s; building SP1's client 1.375 s; one verification by SP1's client 0.135 s
+     proof 1,272,695 bytes; public values 126 bytes; peak resident memory of the proving process 40,034,304 bytes = 0.04 GB
+     peak resident memory of the GPU server, another process: 12,389,867,520 bytes = 12.39 GB
+     cycles not counted
+  2. GPT-2 124M, 64 + 64 tokens, mode checked, prover cuda, compressed
+     proving 1441.584 s; setting up the key 20.610 s; building SP1's client 1.143 s; one verification by SP1's client 0.136 s
+     proof 1,273,171 bytes; public values 602 bytes; peak resident memory of the proving process 553,431,040 bytes = 0.55 GB
+     peak resident memory of the GPU server, another process: 25,245,364,224 bytes = 25.25 GB
+     4,536,845,609 cycles and 6,345,161,780 PGU (measured, the record of milestone M3): 3,147,125 cycles and 4,401,521 PGU per second of proving (derived)
+== projections from the proof of 64 + 64 tokens: 1441.584 s of proving (measured), 4,536,845,609 cycles and 6,345,161,780 PGU (measured, the record of milestone M3)
+  3,147,125 cycles per second and 4,401,521 PGU per second (derived)
+  The rate of one proof, applied to the recorded cycles and PGU of another request. The fixed part of a proof is inside the rate, and proving need not grow in proportion to either.
+  512 + 512 tokens, 22,108,731,834 cycles and 31,330,818,140 PGU (measured at milestone M3): 7,025 s by cycles, 7,118 s by PGU, that is 117.1 and 118.6 minutes (projected)
+== the largest samples while a proof was made (measured every few seconds; a peak between two samples is not seen; GB derived)
+  smallest: GPU memory in use 11,341 MiB; GPU server 11,977,324 KiB = 12.26 GB of resident memory; 10 samples
+  64x64: GPU memory in use 27,407 MiB; GPU server 24,314,920 KiB = 24.90 GB of resident memory; 281 samples
+== tables of samples: how busy the GPU was, as nvidia-smi gave it at each sample, over the whole command, the set-up of the key included
+  gpu-64x64-20261122T203134Z: 281 samples over 1,462 s; GPU utilisation 0 % in 99 of them and 90 % or more in 35 (measured), 36.5 % on average over the samples (derived); largest GPU memory in use 27,407 MiB (measured)
+```
+
+**The tests, at that commit, in that clone.** Nothing of the suite had been built there before but what the commands
+above built. The output of the second command is trimmed to step 9, which holds the test of the changed script, and
+the last lines.
+
+```
+$ scripts/install-protoc.sh
+installed: .tools/protoc-29.4 (libprotoc 29.4)
+$ /usr/bin/time -l scripts/test-all.sh --quick
+=== 9/15 the verifier on files that are no proofs and on forged ones, and its comparison of claims; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines (crates/verifier, tests/m5)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Ran 28 tests in 40.556s
+OK
+Ran 13 tests in 0.150s
+OK
+wall time of this script: 248 s
+ALL TESTS PASSED
+      249.07 real      1495.40 user        85.41 sys
+          3315089408  maximum resident set size
+             3588432  peak memory footprint
+```

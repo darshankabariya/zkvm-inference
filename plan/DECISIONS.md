@@ -72,9 +72,10 @@ been run. And the check of a card against NVIDIA's driver licence was made, for 
 (`research/evidence/sp1-findings.md`, section H13); it is a reading of texts and not an approval to rent.
 
 Note after part B of milestone M5 (23 Nov 2026), on the first of the two: SP1's GPU prover handled the short
-request of this workload. It proved the checked guest on GPT-2 124M for 16 + 16 tokens, on one rented L40S
-(`research/runs/M5-exit-test.md`, part B). Proving at M5 did not fail, so that condition for reopening is not
-met. Whether it handles the request of 512 + 512 tokens is milestone M6. The decision stands.
+request of this workload. It proved the checked guest on GPT-2 124M for 16 + 16 tokens, and after it for
+64 + 64, on one rented L40S (`research/runs/M5-exit-test.md`, part B). Proving at M5 did not fail, so that
+condition for reopening is not met. Whether it handles the request of 512 + 512 tokens is milestone M6. The
+decision stands.
 
 ### D-008. Integer scheme: the one of SPEC-0003, defined here (22 Nov 2026)
 
@@ -178,6 +179,6 @@ verifying key, the runs of M3 recorded again, and every proof made before refuse
 either is to change, the cheapest time is before part B proves GPT-2 124M on the rented GPU machine.
 
 After part B (23 Nov 2026; a note, not a decision): both are still pending. Part B was made with the working
-choices and the same program, so changing either now also means that the proof of GPT-2 124M of part B is
-refused by the new verifier and would have to be made again on a rented machine
+choices and the same program, so changing either now also means that the two proofs of GPT-2 124M of part B
+are refused by the new verifier and would have to be made again on a rented machine
 (`../research/runs/M5-exit-test.md`, part B).
