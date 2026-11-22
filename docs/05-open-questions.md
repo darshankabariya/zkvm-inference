@@ -397,8 +397,8 @@ did not touch.
 | Question | Result | Grade |
 |---|---|---|
 | Does the request of M2 pass in mode checked? | Yes. The guest takes 3,829,264 hinted results for the request of 16 + 16 tokens and commits the SHA-256 of the logits that the native code and the plain guest give. On three small synthetic models the same holds for every request of the tests, and one wrong hinted value in any kind of product makes the guest stop | measured |
-| How many cycles? | 3,260,186,740 for 16 + 16 tokens, 4,557,022,593 PGU. Mode plain on the same request: 24,147,804,228 cycles, 7.41 times more, and 5.06 times more PGU | measured; ratios derived |
-| Does the request of the yardstick run? | Yes: 512 + 512 tokens, 195,674,624 hinted values in 782,698,496 bytes, 22,108,731,834 cycles, 31,330,818,141 PGU. Design 1 on that request is projected at 8.60 x 10^11 cycles, 38.9 times more | measured; the comparison derived from a projection |
+| How many cycles? | 3,260,186,740 for 16 + 16 tokens, 4,557,022,592 PGU. Mode plain on the same request: 24,147,804,228 cycles, 7.41 times more, and 5.06 times more PGU | measured; ratios derived |
+| Does the request of the yardstick run? | Yes: 512 + 512 tokens, 195,674,624 hinted values in 782,698,496 bytes, 22,108,731,834 cycles, 31,330,818,140 PGU. Design 1 on that request is projected at 8.60 x 10^11 cycles, 38.9 times more | measured; the comparison derived from a projection |
 | Was the estimate right? | `model/designs.py` had 1.28 x 10^10 to 2.60 x 10^10 cycles; the run without its test digest is 2.12 x 10^10. The stop rule of the build plan is 2.6 x 10^11 | estimate against measurement |
 
 ### Q2: the multiply-accumulate of the check
@@ -477,14 +477,14 @@ predicts GPU time on this workload.
 
 | Request, mode checked | Cycles | Hints | Wall time of the execute call | Peak memory footprint |
 |---|---|---|---|---|
-| 16 + 16 | 3,260,186,740 | 15,317,056 bytes | 36.8 s | 5.65 GB |
-| 64 + 64 | 4,536,845,609 | 64,807,168 bytes | 48.0 s | 6.14 GB |
-| 256 + 256 | 10,819,522,496 | 315,851,776 bytes | 108.3 s | 11.07 GB |
-| 512 + 512 | 22,108,731,834 | 782,698,496 bytes | 221.0 s | 11.93 GB |
+| 16 + 16 | 3,260,186,740 | 15,317,056 bytes | 36.8 s | 5.69 GB |
+| 64 + 64 | 4,536,845,609 | 64,807,168 bytes | 48.1 s | 6.10 GB |
+| 256 + 256 | 10,819,522,496 | 315,851,776 bytes | 108.5 s | 11.23 GB |
+| 512 + 512 | 22,108,731,834 | 782,698,496 bytes | 219.3 s | 12.18 GB |
 
 Measured, one run each, with gas estimation on; the times in seconds and the GB as
-`python3 -I model/m3_checked.py` prints them. The executor ran at 8.87 x 10^7 to 1.00 x 10^8 cycles per
-second (derived). The memory grew with the request and stayed under half of the machine's 24 GB. The input of the full request, weights and hints, is 0.91 GB, 5.3 % of
+`python3 -I model/m3_checked.py` prints them. The executor ran at 8.86 x 10^7 to 1.01 x 10^8 cycles per
+second (derived). The memory grew with the request, on a machine with 24 GB. The input of the full request, weights and hints, is 0.91 GB, 5.3 % of
 the 2^34 bytes a guest of SP1 6.10.0 has for its input by default (derived; the limit as read in the
 source, `../research/evidence/sp1-findings.md`, section H9).
 

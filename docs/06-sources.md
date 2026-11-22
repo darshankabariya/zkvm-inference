@@ -127,6 +127,26 @@ Read on 22 Nov 2026. File-and-line references are in `research/evidence/sp1-find
 
 Measured here on 22 Nov 2026, in SP1's local executor: `research/runs/M2-exit-test.md`.
 
+## Milestone M3: the checked guest
+
+Read on 22 Nov 2026. File-and-line references are in `research/evidence/sp1-findings.md`, sections H9
+and H10.
+
+- SP1 release `v6.10.0` at `d83ed91`, https://github.com/succinctlabs/sp1 : where an input buffer lands
+  in the guest's memory and the limits of the input (`crates/zkvm/lib/src/io.rs`,
+  `crates/zkvm/lib/src/lib.rs`, `crates/zkvm/entrypoint/src/lib.rs`, `crates/zkvm/entrypoint/build.rs`);
+  how a buffer is handed to the executor (`crates/core/machine/src/io.rs`); the memory limit of the
+  portable executor (`crates/core/executor/src/minimal/arch/portable/cow.rs`,
+  `crates/core/executor/src/opts.rs`). For the correction of the milestone: when an instruction costs a
+  row of the table `StateBump` (`crates/core/executor/src/vm.rs`,
+  `crates/core/executor/src/instruction.rs`, `crates/core/executor/src/vm/gas.rs`, and the row in
+  `crates/core/executor/src/artifacts/rv64im_costs.json` and `rv64im_complexity.json`); what the
+  executor takes from a guest's ELF file (`crates/core/executor/src/disassembler/elf.rs`); and how
+  `sp1-build` passes compiler flags and where it starts the guest's build (`crates/build/src/lib.rs`,
+  `crates/build/src/command/utils.rs`, `crates/build/src/command/local.rs`).
+
+Measured here on 22 Nov 2026, in SP1's local executor: `research/runs/M3-exit-test.md`.
+
 ## OpenVM
 
 - https://github.com/openvm-org/openvm/blob/df4e8c5cce33b31e103be78856a6cc66ed08e410/docs/vocs/docs/pages/specs/reference/rust-frontend.mdx

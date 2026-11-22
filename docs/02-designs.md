@@ -170,8 +170,8 @@ SP1's executor on 22 Nov 2026 (`../research/runs/M3-exit-test.md`; derived figur
 
 | Request | Design 1, mode plain | Design 2, mode checked | Plain over checked |
 |---|---|---|---|
-| 16 + 16 tokens | 24,147,804,228 cycles, 23,056,097,599 PGU (measured, milestone M2) | 3,260,186,740 cycles, 4,557,022,593 PGU (measured) | 7.41 times the cycles, 5.06 times the PGU (derived) |
-| 512 + 512 tokens | 8.60 x 10^11 cycles (projected from the run above; not run, it would take over two hours) | 22,108,731,834 cycles, 31,330,818,141 PGU (measured) | 38.9 times the cycles (derived from a projection and a measurement) |
+| 16 + 16 tokens | 24,147,804,228 cycles, 23,056,097,599 PGU (measured, milestone M2) | 3,260,186,740 cycles, 4,557,022,592 PGU (measured) | 7.41 times the cycles, 5.06 times the PGU (derived) |
+| 512 + 512 tokens | 8.60 x 10^11 cycles (projected from the run above; not run, it would take over two hours) | 22,108,731,834 cycles, 31,330,818,140 PGU (measured) | 38.9 times the cycles (derived from a projection and a measurement) |
 
 The two modes are the same guest program with the same forward pass; they differ in how a matrix product
 is obtained. On the short request the pass over the weight matrices, which design 2 pays once whatever the

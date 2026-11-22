@@ -130,8 +130,8 @@ rejected, nothing more.
 | Question | Result | Grade |
 |---|---|---|
 | Does the request of M2 pass in mode checked? | Yes. On 16 + 16 tokens the guest takes 3,829,264 hinted results, checks them, and commits the SHA-256 of the logits that the native code and the plain guest give. On small synthetic models one wrong hinted value in any kind of product makes it stop | measured |
-| How many cycles for 16 + 16 tokens? | 3,260,186,740, and 4,557,022,593 PGU, against 24,147,804,228 cycles and 23,056,097,599 PGU in mode plain: 7.41 times fewer cycles, 5.06 times less gas | measured; ratios derived |
-| Does the full request run? | Yes: 512 + 512 tokens, 195,674,624 hinted values, 22,108,731,834 cycles and 31,330,818,141 PGU, in 221.0 s in the executor with a peak memory footprint of 11.93 GB. Design 1 projects to 8.60 x 10^11 cycles for it, 38.9 times more | measured; the comparison derived from a projection |
+| How many cycles for 16 + 16 tokens? | 3,260,186,740, and 4,557,022,592 PGU, against 24,147,804,228 cycles and 23,056,097,599 PGU in mode plain: 7.41 times fewer cycles, 5.06 times less gas | measured; ratios derived |
+| Does the full request run? | Yes: 512 + 512 tokens, 195,674,624 hinted values, 22,108,731,834 cycles and 31,330,818,140 PGU, in 219.3 s in the executor with a peak memory footprint of 12.18 GB. Design 1 projects to 8.60 x 10^11 cycles for it, 38.9 times more | measured; the comparison derived from a projection |
 | What does one multiply-accumulate of the check cost? | 19.02 cycles in the pass over a weight matrix, 18.02 in the per-token sums, 19.86 in the attention checks, each for an integer times the two field elements of a pair of challenges. The guess was 15 | derived from measured cycles and from counts that follow from the dimensions |
 | What do the values outside the products cost? | 19.08 cycles per nonlinear value on the full request, 19.52 on the short one. The guess was 5 to 40 | derived |
 | Where do the cycles of the full request go? | 38.08 % in everything that is not a product; 14.43 % in the per-token sums of the checks, 10.63 % in the pass over the weight matrices, 9.15 % and 7.82 % in the two attention checks; 12.06 % hashing the hints, 2.05 % hashing and loading the weights; 3.94 % in a digest of the logits that only the tests need | cycles measured with SP1's cycle tracker, shares derived |
@@ -255,8 +255,8 @@ From a clean checkout, with the tools of "Set up" installed, the M3 exit test ne
 `scripts/install-protoc.sh` (unless `protoc` is on your `PATH`), `scripts/m1-setup.sh` and
 `scripts/m3-exit-test.sh`. The M2 exit test needs the same first two and `scripts/m2-exit-test.sh`.
 `scripts/m3-extra-runs.sh` makes the longer runs of milestone M3, up to the request of 512 + 512 tokens;
-it is not a test and takes about 11 minutes and 12 GB of memory (measured: 651 s, and a peak memory
-footprint of 11.93 GB for its largest run; `research/runs/M3-exit-test.md`, section 4).
+it is not a test and takes about 11 minutes and 12 GB of memory (measured: 648 s, and a peak memory
+footprint of 12.18 GB for its largest run; `research/runs/M3-exit-test.md`, section 4).
 
 `test-all.sh` runs the cost-model scripts, the kernel test in `model/kernels`, the field-arithmetic unit
 tests and the host-side checks of `spike/m0` (guest results against native values at small sizes); then the
@@ -282,8 +282,8 @@ derived from the run. The guest run is the slow part: 245.79 s in the recorded r
 footprint of 5.30 GB (measured, one run; `research/runs/M2-exit-test.md`, section 2). The M3 exit test
 runs the tests of the check natively and in the guest, makes the same request, writes its hints with the
 native witness, runs the check natively and then the guest in mode checked, compares what the guest
-commits with the native values, and prints the figures derived from the run. Its guest run took 37.81 s
-in the recorded run, with a peak memory footprint of 5.65 GB (measured, one run;
+commits with the native values, and prints the figures derived from the run. Its guest run took 37.70 s
+in the recorded run, with a peak memory footprint of 5.69 GB (measured, one run;
 `research/runs/M3-exit-test.md`, section 2).
 
 Measured on an Apple M4 Pro with 24 GB of memory, in fresh clones, one run each
@@ -294,9 +294,9 @@ Measured on an Apple M4 Pro with 24 GB of memory, in fresh clones, one run each
 |---|---|---|
 | `scripts/test-all.sh --quick`, first run in a fresh clone; also compiles the SP1 SDK, twice | 146.52 s | 2.12 GB |
 | `scripts/test-all.sh --quick`, once built | 16.59 s | 0.89 GB |
-| `scripts/m3-exit-test.sh`, first run in a fresh clone; also compiles the SP1 SDK for `crates/sp1` | 113.58 s | 5.94 GB |
+| `scripts/m3-exit-test.sh`, first run in a fresh clone; also compiles the SP1 SDK for `crates/sp1` | 113.79 s | 5.97 GB |
 | `scripts/test-all.sh`, once built; inside it the M0 exit test printed 36 s for itself, the M1 exit test 118 s, the M2 exit test 251 s and the M3 exit test 49 s | 470.40 s | 7.65 GB |
-| `scripts/m3-extra-runs.sh`, once built; its largest run is the request of 512 + 512 tokens in mode checked | 651 s | 8.44 GB, with a peak memory footprint of 11.93 GB |
+| `scripts/m3-extra-runs.sh`, once built; its largest run is the request of 512 + 512 tokens in mode checked | 648 s | 8.43 GB, with a peak memory footprint of 12.18 GB |
 
 `--quick` skips the last four steps of the suite: the full-size M0 runs and the M1, M2 and M3 exit tests.
 The first runs had the crates and Python packages already downloaded. In the full run the largest

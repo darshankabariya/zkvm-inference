@@ -103,7 +103,9 @@ Two things to keep in mind when reading SP1's figures for this guest:
   PGU per instruction (derived from the table at `d83ed91`).
 - **The guest's binary depends on where it was built.** It holds the paths of the checkout, so two
   checkouts give different files. The cycle counts were the same in every recorded run. A build pinned
-  for a reproducible program identity, which a verifier needs, was not attempted.
+  for a reproducible program identity, which a verifier needs, was not attempted. (Milestone M3 found
+  that the prover gas was not the same, and took the paths out of the program: the last row of the
+  table below.)
 
 ## Seen at milestone M3
 
@@ -117,9 +119,10 @@ These are measurements of this project's guest program, not a benchmark of SP1.
 |---|---|---|
 | Can a guest take 0.78 GB of hints? | Yes. The request of 512 + 512 tokens has 782,698,496 bytes of hints beside the 128,057,104 bytes of weights, 5.3 % of the 2^34 bytes a guest has for its input by default; the guest read, hashed and used all of them | measured; the share derived, the limit read in the source at `d83ed91` |
 | Can the hints be used where they lie? | Yes. SP1 reads an input buffer to an address that is a multiple of eight, so the guest looks at the bytes as 32-bit integers without copying or decoding them; it checks the alignment first | measured that it works; the placement read in the source |
-| How much memory does the executor take with large hints? | With gas estimation on, the peak memory footprint was 5.65 GB for a request of 16 + 16 tokens (15 MB of hints), 6.14 GB for 64 + 64 (65 MB), 11.07 GB for 256 + 256 (316 MB) and 11.93 GB for 512 + 512 (783 MB), on a machine with 24 GB | measured, one run each; the GB derived |
-| How fast is the executor on this workload? | 8.87 x 10^7 to 1.00 x 10^8 cycles per second with gas estimation; the full request, 22,108,731,834 cycles, took 221.0 s | times measured, one run each; rates derived |
+| How much memory does the executor take with large hints? | With gas estimation on, the peak memory footprint was 5.69 GB for a request of 16 + 16 tokens (15 MB of hints), 6.10 GB for 64 + 64 (65 MB), 11.23 GB for 256 + 256 (316 MB) and 12.18 GB for 512 + 512 (783 MB), on a machine with 24 GB | measured, one run each; the GB derived |
+| How fast is the executor on this workload? | 8.86 x 10^7 to 1.01 x 10^8 cycles per second with gas estimation; the full request, 22,108,731,834 cycles, took 219.3 s | times measured, one run each; rates derived |
 | What does a cycle of design 2 cost in SP1's gas? | 1.398 PGU on the short request and 1.417 on the full one, against 0.955 for the plain guest: field multiplications and SHA-256 rows are wider than the plain guest's loop | derived from the measured cycles and gas |
+| Is the prover gas of a run fixed by its instructions and its input? | No: it also depends on the addresses the code lies at. SP1 counts a row of its table `StateBump` when an instruction that is not a branch or a jump runs on into the next 2^16 bytes of code. The guest's compiler wrote the path of the checkout into the program, in front of the code, so the program built in a folder with a longer path had its code at other addresses, and the request of 16 + 16 tokens reported 4,557,022,593 PGU in one folder and 4,557,022,592 in another, with the same cycles. Since the correction of the milestone the build writes fixed names instead, what the executor loads is the same in both folders, and so is the gas | measured (`../research/runs/M3-exit-test.md`, sections 2, 5 and 8); the rule read in the source at `d83ed91` (`../research/evidence/sp1-findings.md`, section H10) |
 
 One more thing to keep in mind: **SP1 tells a prover's bad input from a panic of the program by the exit
 code.** A guest that reads past its input is halted with exit code 3, not 1. The guest of M3 panics, exit
@@ -152,7 +155,7 @@ whether the GPU provers of the other five can run without that driver was not ch
   (measured; `../research/runs/M2-exit-test.md`, section 5). The long run of milestone M2, 2.4 x 10^10
   cycles with 128 MB of input, peaked at 5.30 GB in one recording and 5.12 GB in another (measured), so
   the length of a run alone does not raise it much. Milestone M3 then read and hashed the 0.78 GB of hints
-  of a full GPT-2 request and peaked at 11.93 GB ("Seen at milestone M3"). Nothing here says what a larger
+  of a full GPT-2 request and peaked at 12.18 GB ("Seen at milestone M3"). Nothing here says what a larger
   input takes, or what proving takes.
 - How much the 32-bit penalty for the check really is. It was reasoned, not measured. M0 measured the
   64-bit side only (Q2).

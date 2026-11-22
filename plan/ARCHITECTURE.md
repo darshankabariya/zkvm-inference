@@ -205,7 +205,7 @@ Consequences for the build:
   request (16 + 16 tokens) to measure the ratio. That run was made at M2: 24,147,804,228 cycles and
   23,056,097,599 PGU (measured), 97.26 % of the cycles inside the matrix products (derived), 7.021 cycles
   per multiply-add there and 7.219 over the whole run (derived; `research/runs/M2-exit-test.md`). Design 2
-  on the same request, at M3: 3,260,186,740 cycles and 4,557,022,593 PGU (measured), 7.41 times fewer
+  on the same request, at M3: 3,260,186,740 cycles and 4,557,022,592 PGU (measured), 7.41 times fewer
   cycles and 5.06 times less gas (derived; `research/runs/M3-exit-test.md`). With the guest of M3 in both
   modes the plain run is 24,116,716,849 cycles (measured).
 - The executor ran 6.1 x 10^7 to 1.0 x 10^8 cycles per second with gas estimation on, the mode that reports
@@ -214,8 +214,8 @@ Consequences for the build:
   two-hour limit of `BUILD-PLAN.md` (projected, `model/m0_sp1.py`). The run of M2 went at 9.85 x 10^7
   cycles per second (derived from its measured cycles and wall time); at that rate the 8.60 x 10^11
   cycles projected for design 1 on a full request are 2.4 hours (projected, `model/m2_guest.py`), so
-  that request was not run. Design 2 on the full request was run at M3: 221.0 s in the executor, at
-  1.00 x 10^8 cycles per second (measured; the rate derived).
+  that request was not run. Design 2 on the full request was run at M3: 219.3 s in the executor, at
+  1.01 x 10^8 cycles per second (measured; the rate derived).
 - The weights file is 128,057,104 bytes (measured at M1), 3.0 % more than the 124.3 MB assumed before the
   scheme existed. Hashing it with SHA-256 in the guest took 436,195,624 cycles at M2 (measured), the
   4.36 x 10^8 that the rate derived from the M0 run projected (3.41 cycles per byte; projected,
@@ -246,7 +246,7 @@ Consequences for the build:
   figures neither show nor exclude a small growth with the length of a run. The M0 case itself reached
   9,854,525,072 bytes when it ran inside the test suite at M2 (measured,
   `research/runs/M2-exit-test.md`, section 5). With the hints of mode checked the footprint grows with the
-  request: 5.65 GB at 16 + 16 tokens, 6.14 GB at 64 + 64, 11.07 GB at 256 + 256 and 11.93 GB at 512 + 512,
+  request: 5.69 GB at 16 + 16 tokens, 6.10 GB at 64 + 64, 11.23 GB at 256 + 256 and 12.18 GB at 512 + 512,
   whose hints are 0.78 GB (measured at M3, one run each; `research/runs/M3-exit-test.md`, section 4). That
   is the largest so far, on a machine with 24 GB.
 - Proving needs an NVIDIA GPU with at least 24 GB on x86-64 Linux with the CUDA 12 runtime (SP1's
@@ -280,9 +280,15 @@ Consequences for the build:
    `protoc`; on an arm64 Mac SP1 uses its portable executor; an 800 MB input buffer is read without
    trouble; the executor's memory with gas estimation on is the figure to watch. What M2 added: SP1's
    cycle tracker needs the feature `profiling` of `sp1-sdk`; the guest is built with the versions of its
-   own lockfile, but its build is not yet pinned to the point of a reproducible program identity. What M3
+   own lockfile, but its build is not yet pinned to the point of a reproducible program identity. Since
+   the correction of M3 the program no longer holds the path of its checkout, and what the executor
+   loads from it is the same in two folders of one machine (measured, `research/runs/M3-exit-test.md`,
+   sections 2 and 5); a build that is the same on every machine, which is what SP1's Docker build is
+   for, and a verification key are still to come. That correction was needed because SP1's prover gas
+   depends on the addresses of the code: the same request reported a gas figure one unit apart in two
+   checkouts (section 8 of that file; `research/evidence/sp1-findings.md`, section H10). What M3
    added: 0.78 GB of hints fit the guest's input region and can be used where they lie; the executor's
-   peak memory footprint reached 11.93 GB for the full request with gas estimation on (measured, one
+   peak memory footprint reached 12.18 GB for the full request with gas estimation on (measured, one
    run); and SP1 uses exit code 3 for a prover's bad input, which the guest's panic on a failed check
    does not yet follow (`specs/SPEC-0002`, section 14).
 5. **Licences around the GPU prover.** SP1's own licence is settled at M0 (`DECISIONS.md`, D-007). Two

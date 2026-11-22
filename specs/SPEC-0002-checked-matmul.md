@@ -319,7 +319,7 @@ SP1, and nothing was proved.
 | | Request of 16 + 16 tokens | Request of 512 + 512 tokens | Grade |
 |---|---|---|---|
 | cycles of the whole run, mode checked | 3,260,186,740 | 22,108,731,834 | measured |
-| prover gas reported | 4,557,022,593 PGU | 31,330,818,141 PGU | measured |
+| prover gas reported | 4,557,022,592 PGU | 31,330,818,140 PGU | measured |
 | mode plain on the same request | 24,147,804,228 cycles (milestone M2) | 8.60 x 10^11 cycles | measured; projected from that run |
 | one multiply-accumulate, pass over a weight matrix | 19.025 cycles | 19.025 cycles | derived |
 | one multiply-accumulate, per-position sums | 18.020 cycles | 18.017 cycles | derived |
