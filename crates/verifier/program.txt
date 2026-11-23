@@ -6,7 +6,7 @@
 # vkey_bytes32: the same hash as SP1's own tools print it.
 sp1 6.10.0
 circuit v6.1.0
-elf_bytes 202400
-elf_sha256 85368c608fe9488dc565a5e70199efa7a9f272f7d5f4a9bcceb271576f17eaca
-vkey_hash 2a173fdd 2ebc5fe7 58b4b4b3 0b67f9a1 6fdd51bd 4d821684 7c1c3f89 32d656c3
-vkey_bytes32 0x00542e7fbabaf17f9ec5a5a598b67f9a1dfbaa37b36085a13e0e1fc4b2d656c3
+elf_bytes 202680
+elf_sha256 7f21ce5d4e2c747fa925088e29a2bc7967cc4483dbaa5c2a83864c481ca9082e
+vkey_hash 0145b3e1 2bd66770 352c5f7e 36a4d8cb 1d78412f 50fb3b41 438ab9c4 73f7ef1e
+vkey_bytes32 0x00028b67c2af599dc1a962fbf36a4d8cb3af0825f43eced061c55ce273f7ef1e

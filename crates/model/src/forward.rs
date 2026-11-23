@@ -187,19 +187,32 @@ impl<'a> Model<'a> {
         let mut y = vec![0i32; new * 3 * d];
         prod.linear(id(Kind::Attn, 0), layer.attn_w, 3 * d, d, &act, &mut y);
 
-        // Queries of the new rows, per head; keys and values join those of the earlier rows.
+        // Queries of the new rows, per head; keys and values join those of the earlier rows. The
+        // d_head values of one head in one row are taken as one run of each slice, so that the
+        // loops need no index checks and the keys and values grow by one `extend` per head and
+        // row, not one `push` per value (milestone M7; the same integers in the same order).
         let mut q = vec![0i32; new * d];
+        let (qk_max, attn_m, attn_b) = (self.qk_max, &layer.attn_m, &layer.attn_b);
         for (r, yr) in y.chunks_exact(3 * d).enumerate() {
             let sh = layer.attn_k - shifts[r];
-            let out = |i: usize| prim::requant(yr[i], layer.attn_m[i], sh) + layer.attn_b[i] as i64;
+            // The values `at..at + d_head` of the row, requantised, biased and clamped.
+            let part = |at: usize, max: i64| {
+                yr[at..at + dh]
+                    .iter()
+                    .zip(&attn_m[at..at + dh])
+                    .zip(&attn_b[at..at + dh])
+                    .map(move |((&y, &m), &b)| {
+                        (prim::requant(y, m, sh) + b as i64).clamp(-max, max) as i32
+                    })
+            };
             for hd in 0..h {
-                let (keys, values) = (&mut st.keys[l * h + hd], &mut st.values[l * h + hd]);
-                for c in 0..dh {
-                    let j = hd * dh + c;
-                    q[(hd * new + r) * dh + c] = out(j).clamp(-self.qk_max, self.qk_max) as i32;
-                    keys.push(out(d + j).clamp(-self.qk_max, self.qk_max) as i32);
-                    values.push(out(2 * d + j).clamp(-V_MAX, V_MAX) as i32);
+                let j = hd * dh;
+                let row = (hd * new + r) * dh;
+                for (dst, v) in q[row..row + dh].iter_mut().zip(part(j, qk_max)) {
+                    *dst = v;
                 }
+                st.keys[l * h + hd].extend(part(d + j, qk_max));
+                st.values[l * h + hd].extend(part(2 * d + j, V_MAX));
             }
         }
 
