@@ -98,7 +98,8 @@ done and were made on rented GPUs; what they cost is not recorded here.
 - [ ] M7: a cheaper guest in the executor: the hints, and the logits digest, hashed with Poseidon2
       (`DECISIONS.md`, D-011), and the code outside the products tuned (`BUILD-PLAN.md`). $0.
 - [ ] M8: the M7 program proved on a GPU, 16 + 16 and 512 + 512 tokens only, with the CPU and GPU sampled to
-      find out what the proving waits for (`BUILD-PLAN.md`). Up to $3, after a go-ahead.
+      find out what the proving waits for (`BUILD-PLAN.md`). With the credit left in the current rental account only, after a go-ahead; later GPU
+      work goes to another provider, whose terms are read before the first rental there.
 - [ ] Paper costing of one inner-product precompile through a zkVM's memory model (design 3). Set aside on
       24 Nov 2026 by the owner, after M7 and M8.
 - [ ] Design note on where tensors live for a tensor extension (design 4, Q20).

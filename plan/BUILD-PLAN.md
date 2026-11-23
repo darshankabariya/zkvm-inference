@@ -19,7 +19,7 @@ until its exit test passes. If a stop rule fires, stop and report.
 | M5 | First real proof | One proof of a short request generated and verified by `crates/verifier`; time and peak memory recorded | 1 to 2 days | up to $10, after a go-ahead |
 | M6 | Full request and write-up | 512 + 512 proved and verified; `docs/01` and `docs/02` updated with measured figures; README states what was measured | 1 to 2 days | up to $20, after a go-ahead |
 | M7 | Cheaper guest, in the executor | The logits digest and the hints hashed more cheaply (D-011), the code outside the products tuned; 16 + 16 and 512 + 512 give the recorded replies with the checks passing; cycles and gas before and after each change recorded; tamper cases and the CPU proof pass with the new program | 2 to 4 days | $0 |
-| M8 | The cheaper guest on a GPU, and why the GPU waits | 16 + 16 and then 512 + 512 proved with the M7 program and verified on the laptop; proving times and the new multiples recorded; GPU and CPU utilisation and SP1's stage log recorded while proving, and what the proving waited for stated as far as they show it | 1 day | up to $3, after a go-ahead |
+| M8 | The cheaper guest on a GPU, and why the GPU waits | 16 + 16 and then 512 + 512 proved with the M7 program and verified on the laptop; proving times and the new multiples recorded; GPU and CPU utilisation and SP1's stage log recorded while proving, and what the proving waited for stated as far as they show it | 1 day | the credit left in the current rental account and no more, after a go-ahead |
 
 Total for M0 to M6: about 9 to 15 working days and at most US$30 of GPU rental. M0 to M4 need no GPU and no money;
 neither does M7.
@@ -192,7 +192,7 @@ breaks bit-exactness and is not fixed in two attempts is dropped. If the gas of 
 the 31,330,818,140 PGU of M3 after all three, stop and report. No local run over two hours without asking
 (the full request ran in the executor in 222.6 s at M3).
 
-### M8: the M7 program on a GPU, and why the GPU waits (up to $3, after a go-ahead)
+### M8: the M7 program on a GPU, and why the GPU waits (the remaining rental credit, after a go-ahead)
 
 **Before renting, on the laptop ($0).**
 - Add to `scripts/m5-gpu-run.sh` a sample of CPU use while proving: of the whole machine from `/proc/stat` and of
@@ -205,9 +205,14 @@ the 31,330,818,140 PGU of M3 after all three, stop and report. No local run over
   and the total. Past runs as a guide (session reports and records): about 40 minutes from rental to the start
   of the first proof; the 16 + 16 proof took 1048.124 s and the 512 + 512 proof 6358.076 s with the M3 program
   (measured); about 10 minutes to copy the files off. With the M3 program that is close to three hours of
-  machine time (estimate); the M7 program should be faster, by how much only M8 will show. The owner's credit
-  is limited: if the estimate for both proofs plus a margin of 30 % exceeds it, prove 512 + 512 only, or ask the
-  owner to add credit first.
+  machine time (estimate); the M7 program should be faster, by how much only M8 will show. M8 spends only the
+  credit left in the current rental account, which the owner will not top up: on 24 Nov 2026 the owner decided
+  to use it up on M8 and to rent later GPUs from another provider. So: if the estimate for both proofs plus a
+  margin of 30 % fits that credit, prove both; if only 512 + 512 does, prove it alone (the smallest synthetic
+  proof, which the script makes first, still tests the machine); if neither does, rent nothing and report. The
+  timer on the machine is set so that the rental stops before the credit runs out. The first rental from the
+  next provider needs its terms read first, as section H13 of `research/evidence/sp1-findings.md` did for this
+  one, and a new go-ahead.
 
 **On the machine.** First the bundle of the M7 program (`scripts/m5-bundle.sh`), from its merged commit. Set-up as at M5 and M6
 (`scripts/m5-gpu-setup.sh`), then `scripts/m5-gpu-run.sh 16x16 --log`

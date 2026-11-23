@@ -114,9 +114,11 @@ serving run (what went wrong on rented machines).
 First, on the laptop and at no cost: the changes to scripts/m5-gpu-run.sh and model/serving.py the plan
 lists, with their tests; the bundle of the merged M7 commit (scripts/m5-bundle.sh). Then stop and give me a
 cost statement: the offer (one NVIDIA L40S), its hourly price, the hours you expect for 16 + 16 and then
-512 + 512 (no 64 + 64), and the total, against my account's credit, which you may read but must not print
-anywhere tracked. Rent nothing before I say yes to that statement. If both proofs with a 30 % margin do not
-fit the credit, propose 512 + 512 alone.
+512 + 512 (no 64 + 64), and the total, against the credit left in my rental account, which you may read but
+must not print anywhere tracked. That credit is all M8 may spend: I will not add more, and later GPU work
+moves to another provider. Rent nothing before I say yes to that statement. If both proofs with a 30 %
+margin do not fit the credit, propose 512 + 512 alone; if that does not fit either, rent nothing and say so.
+Set the machine's own stop timer so that the rental ends before the credit runs out.
 
 On the machine: follow the plan's "Rental safety" whole, follow its stop rules, copy the files off and check
 their SHA-256 before giving the machine back. Then verify on the laptop, record (research/runs/M8-exit-test.md),
