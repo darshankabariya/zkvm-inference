@@ -55,6 +55,8 @@ sha="$(sed -n 's/^elf_sha256 //p' crates/verifier/program.txt)"
 [ "$(cat "$OUT/program.txt")" = "PROGRAM bytes=$bytes sha256=$sha" ] \
   || fail "the guest program is not the one of crates/verifier/program.txt"
 echo "IDENTICAL: the guest program is the one of crates/verifier/program.txt, whose key the verifier has" | out
+# The file pairs the guest's file with the hash of its verifying key; model/m5_proof.py reads the pair from here.
+run "grep -v '^#' crates/verifier/program.txt"
 
 for size in 16x16 512x512; do
   request="tests/requests/gpt2-$size.txt"

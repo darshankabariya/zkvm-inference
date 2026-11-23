@@ -6,10 +6,10 @@ The Rust code of the prover, as far as it exists. The plan for the whole is `pla
 |---|---|---|
 | `model` (`intgpt2-model`) | the integer forward pass of `specs/SPEC-0003-integer-gpt2.md`: `no_std` with `alloc`, no floating point, no dependencies, generic over the model configuration read from the weights file. Every matrix product goes through the trait `Products` (`src/product.rs`) | milestone M1 |
 | `claim` (`intgpt2-claim`) | what one run of the guest is about, as bytes: mode, model commitment, semantics identifier, prompt, reply. `no_std`, no dependencies. The encoding is written out at the top of `src/lib.rs` | milestone M2 |
-| `check` (`intgpt2-check`) | the check of the matrix products of `specs/SPEC-0002-checked-matmul.md` (Draft): arithmetic in the field 2^61 - 1, the seed and the challenges, the three checks, the implementation of `Products` that takes every result from the hints and checks it (`Checked`), the calls of the forward pass that fix the order of the hints, and the recorder that writes the hints. `no_std` with `alloc`, no unsafe code; one dependency besides `model`, `sha2` | milestone M3 |
+| `check` (`intgpt2-check`) | the check of the matrix products of `specs/SPEC-0002-checked-matmul.md` (Draft): arithmetic in the field 2^61 - 1, the seed and the challenges, the three checks, the implementation of `Products` that takes every result from the hints and checks it (`Checked`), the calls of the forward pass that fix the order of the hints, and the recorder that writes the hints; since M7 the digest of the hints, a sponge whose permutation, SP1's Poseidon2, comes in through the trait `Sponge`. `no_std` with `alloc`, no unsafe code; one dependency besides `model`, `sha2` | milestone M3 |
 | `host` (`intgpt2-host`, command `intgpt2`) | native command: digests of logits, greedy replies, the model commitment; a threaded implementation of `Products`; since M2 also request files and the native reference for one request; since M3 the witness (the hints of a request) and a native run of the check; since M4 the tamper cases (`src/tamper.rs`): changed inputs, the reason the guest must give for refusing each, and a sweep over changed hints | milestone M1 |
 | `guest` (`intgpt2-guest`) | the SP1 program, with `model` as its only model code. Mode plain (design 1): it computes every matrix product itself. Mode checked (design 2): it computes none; it takes each product from the hints and checks it with `check` | milestone M2; mode checked since M3 |
-| `sp1` (`intgpt2-sp1`, command `intgpt2-sp1`) | the SP1 side of the host: compiles the guest, runs it in SP1's local executor in either mode and compares what it commits with the native reference; since M4 it also runs the tamper cases through the guest and reads the reason out of the guest's panic (`src/tamper.rs`); since M5 it proves the guest in mode checked (`src/prove.rs`) | milestone M2 |
+| `sp1` (`intgpt2-sp1`, command `intgpt2-sp1`) | the SP1 side of the host: compiles the guest, runs it in SP1's local executor in either mode and compares what it commits with the native reference; since M4 it also runs the tamper cases through the guest and reads the reason out of the guest's panic (`src/tamper.rs`); since M5 it proves the guest in mode checked (`src/prove.rs`); since M7 it computes the digest of the hints natively with SP1's Poseidon2 (`src/digest.rs`), and the native runs of the check that need it are its commands `check`, `tamper --native` and `sweep` | milestone M2 |
 | `verifier` (`intgpt2-verifier`, command `intgpt2-verify`) | verifies one proof file against public inputs only: the request, the model commitment, the semantics identifier, the mode and the identity of the guest program (`program.txt`). No weights, no hints, no SP1 SDK | milestone M5, part A |
 
 What has been proved: at part A of milestone M5, the checked guest on a synthetic model with random
@@ -88,10 +88,14 @@ sources of the three crates by their place in the guest's workspace and those of
 under `cargo-home`; the three links must be there; and the `[workspace.package]` keys of the two
 workspaces must be equal.
 
-Milestone M4 changed the host side only, and its exit test stops unless the `PROGRAM` line is the one
-of the record of milestone M3. The line numbers of the guest's sources are part of the program, in the
+Milestone M4 changed the host side only, and its exit test stopped unless the `PROGRAM` line was the one
+of the record of milestone M3. Milestone M7 changed the program, in steps whose `PROGRAM` lines its record
+has (`research/runs/M7-exit-test.md`); since then the exit tests of M4, M5 and M7 stop unless the line is
+the one of `verifier/program.txt`. The line numbers of the guest's sources are part of the program, in the
 messages of its panics, so a change to `guest/`, `model/`, `claim/` or `check/` that moves a line can
-change the program even if it changes no instruction.
+change the program even if it changes no instruction. A feature of the guest (`hints-keccak`, the variant
+M7 measured) builds another program; `sp1/build.rs` turns one on only when `INTGPT2_GUEST_FEATURES` names
+it.
 
 ## What the guest does
 
@@ -106,10 +110,16 @@ hints. The guest stops with a panic, which SP1 reports as exit code 1, unless
 4. in mode checked: the hints have exactly the number of values the request implies, every hinted product
    passes its check, and every hint is used (SPEC-0002, sections 4 and 8).
 
-Then it commits, as public values, the claim byte for byte as it read it, followed by 32 bytes: the
-SHA-256 of the logits it compared, as little-endian int32, position after position. **That digest is a
-test aid**: it lets a test compare the guest's logits with the native ones bit for bit. It is not part of
-the claim of SPEC-0001 and would be dropped from a prover.
+Then it commits, as public values, the claim byte for byte as it read it, followed by 32 bytes: a digest
+of the logits it compared, position after position. Since milestone M7 that is the digest of
+`SPEC-0002`, section 6, the sponge over SP1's Poseidon2 precompile that also gives the digest of the hints;
+until then it was the SHA-256 of the logits as little-endian int32. **That digest is a test aid**: it lets a
+test compare the guest's logits with the native ones bit for bit (`intgpt2-sp1` computes the same digest of
+the native logits, and prints their SHA-256 beside it, by which the records name them). It is not part of
+the claim of SPEC-0001 and would be dropped from a prover. In mode checked the guest also writes the digest
+of its hints on its standard error, a line `hints digest` with 64 hexadecimal digits, once it has computed
+it; the host compares it with its own (`intgpt2_sp1::digest::guest_hints_digest`). That line is a test aid
+too and not part of the public values.
 
 Why the guest stopped reaches the host in three ways, which the tamper tests of milestone M4 read
 together (`sp1/src/tamper.rs`; what was read in SP1's source is in
@@ -149,7 +159,8 @@ Things to know about it:
   is claimed. In `src/main.rs` it chooses the implementation of `Products`, and with it what the guest
   reads; the forward pass is the same code in both modes and does not know which one runs.
 - Mode checked, in the order of `plan/ARCHITECTURE.md`, "Data flow": the guest reads all hints as one
-  buffer and hashes them into one digest; only then does it derive the seed of its challenges, from the
+  buffer, looks at it as 32-bit values (`as_i32s`, which since milestone M7 comes before the digest) and
+  hashes them into one digest; only then does it derive the seed of its challenges, from the
   model commitment, the semantics identifier, the prompt, the reply and that digest; then the forward
   pass runs with every product taken from the hints and checked. The pass over a weight matrix is made
   once, at the first product with that matrix, and the running sums of the attention checks go on from
@@ -171,7 +182,7 @@ in it has 6 cycles (measured: the region `empty` of every run).
 |---|---|
 | `hash-weights` | SHA-256 of the weights file |
 | `load-weights` | `Model::new`: the validity rules and decoding the int32 arrays |
-| `hash-hints` | mode checked: SHA-256 of all hints |
+| `hash-hints` | mode checked: the digest of all hints, by SP1's Poseidon2 since milestone M7 (SHA-256 before) |
 | `derive-seed` | mode checked: the hash that gives the seed of the challenges |
 | `forward` | the calls of the forward pass; the groups below lie inside it |
 | `product-1-attn` to `product-7-head` | the seven kinds of matrix product of SPEC-0003, section 7: every call of `Products`. In mode plain a call computes the product. In mode checked it copies the result from the hints and checks it; the next three groups lie inside these regions, and what is left of a product region is the sums of the check |
@@ -181,7 +192,7 @@ in it has 6 cycles (measured: the region `empty` of every run).
 | `other-embedding` | from the start of a call of the forward pass to its first product: embedding, first LayerNorm, quantise |
 | `other-after-1-attn` to `other-after-7-head` | from the end of a product of that kind to the start of the next product, or to the end of the call. After the scores of a head, for example, come requantisation, the exp table and the normalisation, until the mix of that head starts |
 | `argmax` | the arg-max rule at the reply positions |
-| `logits-digest` | the test aid |
+| `logits-digest` | the test aid, by SP1's Poseidon2 since milestone M7 (SHA-256 before) |
 | `commit` | writing the public values |
 | `empty` | nothing: two markers one after the other |
 
@@ -204,9 +215,6 @@ target/release/intgpt2 commit  --weights out/gpt2-int.bin
 target/release/intgpt2 make-request --weights out/gpt2-int.bin --tokens tests/prompts/prompts.tokens.txt --id p01 --prompt 16 --new 16
 target/release/intgpt2 request --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt
 target/release/intgpt2 witness --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt --out out/m3/hints-16x16.bin
-target/release/intgpt2 check   --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt --hints out/m3/hints-16x16.bin
-target/release/intgpt2 tamper  --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt
-target/release/intgpt2 sweep   --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt --per-kind 2
 ```
 
 `make-request` prints a request file: the first 16 tokens of sequence `p01` as the prompt, and the greedy
@@ -214,13 +222,11 @@ reply of 16 tokens that the model writes to them. `request` prints the native re
 file: the digest of the logits at the reply positions, and whether the reply is the greedy reply.
 `witness` is the native run that produces the hints of mode checked: it makes the calls of the forward
 pass that the guest makes, computes every matrix product on all cores, and writes the results in order
-as little-endian int32 (the folder of `--out` must exist: `mkdir -p out/m3`). `check` runs natively, on
-one thread, what the guest does with a hints file in mode checked, and prints how many
-multiply-accumulates the checks took (the line `CHECKED`); it exits non-zero if a check fails.
-`tamper` and `sweep` are the native side of the tamper tests ("Tamper tests" below): `tamper` prints
-one line `NATIVE` per case, `sweep` changes hinted values one at a time (`--all`, `--sample N`, or
-`--per-kind N` for N values of each of the seven kinds of product; `--seed S` for another sample) and
-prints `SWEEP` lines. Neither runs the guest.
+as little-endian int32 (the folder of `--out` must exist: `mkdir -p out/m3`). Its line `hints values N
+bytes B sha256 S` names the hints by the SHA-256 of their file, which is not the digest of SPEC-0002.
+The commands `check`, `tamper` and `sweep` of this program until milestone M7 need the digest of the
+hints, SP1's Poseidon2 since then, and moved to `intgpt2-sp1` (next block); asked for them, `intgpt2` says
+so.
 
 The second block needs the SP1 toolchain and `protoc` (root `README.md`, "Set up"):
 
@@ -228,6 +234,10 @@ The second block needs the SP1 toolchain and `protoc` (root `README.md`, "Set up
 (cd crates/sp1 && cargo test --release)     # the guest against native on the synthetic models, both modes; a few seconds once built
 (cd crates/sp1 && cargo build --release)
 (cd crates/verifier && cargo test --release)                # the verifier without a proof; needs nothing of this block's tools but Rust
+crates/sp1/target/release/intgpt2-sp1 check  --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt --hints out/m3/hints-16x16.bin
+crates/sp1/target/release/intgpt2-sp1 tamper --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt --native
+crates/sp1/target/release/intgpt2-sp1 sweep  --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt --per-kind 2
+crates/sp1/target/release/intgpt2-sp1 digests > tests/vectors/digests.txt   # the digests the Python oracle and the top-level tests read
 crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt
 crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt --mode checked --hints out/m3/hints-16x16.bin
 crates/sp1/target/release/intgpt2-sp1 tamper --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt   # the tamper cases in the guest; 670 s in the recorded run
@@ -239,9 +249,17 @@ scripts/m5-exit-test.sh                     # real proofs of a synthetic model o
 python3 -I model/guest_loops.py             # the inner loops of the guest, from its disassembly
 ```
 
+`check` runs natively, on one thread, what the guest does with a hints file in mode checked, with the
+digest of the hints computed as the guest computes it, and prints that digest, the seed and how many
+multiply-accumulates the checks took (the line `CHECKED`); it exits non-zero if a check fails. `tamper
+--native` and `sweep` are the native side of the tamper tests ("Tamper tests" below): `tamper --native`
+prints one line `NATIVE` per case, `sweep` changes hinted values one at a time (`--all`, `--sample N`, or
+`--per-kind N` for N values of each of the seven kinds of product; `--seed S` for another sample) and
+prints `SWEEP` lines. None of the three runs the guest. `digests` prints `tests/vectors/digests.txt`.
+
 `execute` runs the guest on the request, computes the native reference and compares the committed claim,
-the verdict on the reply and the digest of the logits; any difference prints `MISMATCH` and exits
-non-zero. With `--mode checked` the guest gets the hints of `--hints`, or, without that option, hints
+the verdict on the reply and the digest of the logits; in mode checked also the digest of the hints that
+the guest wrote on its standard error; any difference prints `MISMATCH` and exits non-zero. With `--mode checked` the guest gets the hints of `--hints`, or, without that option, hints
 made by a native run inside the command; before the guest runs, the command runs the check natively on
 the same hints. Add `--no-gas` for the bare executor, which needs far less memory and reports no cycle
 count and no exit code: the command then says so, and what tells that the guest ran to its end is the
@@ -293,7 +311,7 @@ pass, and neither does one that crashes (`sp1/tests/tamper.rs`,
 The sweep is wider and native: on each synthetic model, every hinted value of one request is changed
 in four ways (plus one, minus one, one bit flipped, another 32-bit word), one value at a time, and the
 native check must reject each changed set of hints with the check of the value's place
-(`host/tests/tamper.rs`; `intgpt2 sweep --all` prints the counts). The native check and the guest are
+(`host/tests/tamper.rs`; `intgpt2-sp1 sweep --all` prints the counts). The native check and the guest are
 the same crate, `check`, compiled twice, which is why a native sweep says something about the guest.
 It is still not a run of the guest, so a seeded sample of 96 changed values per synthetic model goes
 through the guest as well (`sp1/tests/tamper.rs`; the seed is `SWEEP_SEED` in `host/src/tamper.rs`).
@@ -406,7 +424,9 @@ their keys, which is compiled into SP1's crate; nothing is fetched when the comm
 SHA-256 of the guest's ELF file, and the hash of its verifying key in two notations. A proof does not
 contain the ELF file, so the SHA-256 is for the reader; the key is what is checked. Changing the guest means
 a new file here, recorded runs made again, and older proofs refused (`plan/DECISIONS.md`, D-009 and D-010,
-which keep the program of milestones M5 and M6).
+which kept the program of milestones M5 and M6). Milestone M7 made that change (D-011): the file names the
+program of M7 since then, and the proofs of M5 and M6, of the program of M3, are refused by this verifier
+for their key (`program`).
 
 ### Tests
 

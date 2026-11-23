@@ -2455,6 +2455,7 @@ $ python3 -I model/m7_guest.py
    other-after-7-head           334,520,309   1.51%     334,520,386   1.78%
    other-after-3-mix            327,494,987   1.48%     327,494,027   1.74%
    other-embedding               65,404,359   0.30%      59,110,962   0.31%
+   the regions above          8,057,825,756  36.45%   6,899,623,010  36.63%
 ```
 
 What the figures show, besides the summary at the top:

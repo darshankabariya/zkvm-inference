@@ -356,8 +356,10 @@ What stands between this and a statement about the build:
 - The entries are not exactly uniform (section 6), and the two copies come from one hash function with
   different inputs.
 - A proof made with this guest would also rest on SP1's own soundness level. How the two combine is open.
-- The guest binds the weights and the hints by SHA-256 (`plan/DECISIONS.md`, D-009). If that decision is
-  reopened and another binding chosen, this item changes with it.
+- The guest binds the weights by SHA-256 (`plan/DECISIONS.md`, D-009) and, since milestone M7, the hints by
+  the Poseidon2 sponge of section 6 (D-011). Whatever this sketch assumes of the hash that gives the seed
+  now has to hold of a digest made with SP1's sponge over SP1's permutation, which this repository has
+  not analysed; its construction is SP1's, read in SP1's source.
 
 Until this is written and read by a second person, no document of this repository says that the check is
 sound, and no security level is stated.
@@ -395,6 +397,20 @@ every step.
 
 Binding by SHA-256 is a large part of the cost in prover gas: section 14 and `plan/DECISIONS.md`, the figures
 beside P-8, which D-009 settled.
+
+**After milestone M7** (`research/runs/M7-exit-test.md`; derived figures `python3 -I model/m7_guest.py`),
+with the digests of the hints and of the logits by the Poseidon2 sponge of section 6 and the code outside
+the products tuned without changing an integer. Measured in SP1's executor, nothing proved:
+
+| | Request of 16 + 16 tokens | Request of 512 + 512 tokens | Grade |
+|---|---|---|---|
+| cycles of the whole run, mode checked | 3,188,878,237 | 18,836,985,890 | measured |
+| prover gas reported | 4,347,023,801 PGU | 21,618,071,690 PGU | measured |
+| against the program of M3 above | 2.19 % fewer cycles, 4.61 % less gas | 14.80 % fewer cycles, 31.00 % less gas | derived |
+| the digest of the hints alone: Poseidon2 against SHA-256 over the same hints | 3.17 % less gas | 23.54 % less gas | derived |
+
+The figures per multiply-accumulate above are those of the program of M3; M7 changed no loop of the
+checks.
 
 ## 12. What stays ordinary code
 
@@ -438,11 +454,15 @@ without checking them would compute the same reply. The check of that product re
 
 - **No reviewed soundness statement** (section 9; Q8 and Q9). Field size, number of copies, the count of
   hash evaluations to allow for, the composition over many checks and with SP1's own level.
-- **How weights and hints are bound** (`plan/DECISIONS.md`, P-8; settled by D-009 on 23 Nov 2026, which keeps
-  SHA-256 and says what would reopen it). The build hashes both with SHA-256 through SP1's precompile. On the request of 512 + 512 tokens that is 14.03 % of the cycles
-  (measured, share derived) and 36.87 % of the prover gas the run reported, taking the gas of SHA-256 from
-  the M0 run (projected; `python3 -I model/m3_checked.py`). Other hashes SP1 accelerates, hashing 32-bit
-  words, or binding the weights through the program image were not tried.
+- **How weights and hints are bound** (`plan/DECISIONS.md`, P-8; settled by D-009 on 23 Nov 2026, and for the
+  hints reopened by D-011 on 24 Nov 2026). Until milestone M7 the build hashed both with SHA-256 through
+  SP1's precompile: on the request of 512 + 512 tokens 14.03 % of the cycles (measured, share derived) and
+  36.87 % of the prover gas the run reported, taking the gas of SHA-256 from the M0 run (projected;
+  `python3 -I model/m3_checked.py`). Since M7 the hints are hashed by SP1's Poseidon2 sponge (section 6),
+  which lowered the gas of that request by 23.54 % against SHA-256 over the same hints, and Keccak-256 over
+  the same hints by 1.59 % (derived; `research/runs/M7-exit-test.md`). The weights file stays on SHA-256, so
+  that its commitment can be checked with `sha256sum`: 2.32 % of the cycles of the full request after M7.
+  Binding the weights through the program image was not tried.
 - **Independent entries or powers of one challenge.** The build draws every entry on its own. Powers
   would save the derivation and nothing else in cycles; they would change section 9.
 - **One 127-bit field or two 61-bit copies.** Only the second was built and measured.

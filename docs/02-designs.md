@@ -222,6 +222,26 @@ cycles and 36.87 % of the reported gas (the gas of the hashes projected from the
 how they are bound was an open decision (`plan/DECISIONS.md`, P-8). On 23 Nov 2026 the owner kept SHA-256,
 first a prover that works and optimisation later (D-009); these figures are the case for reopening it.
 
+**Design 2, made cheaper (milestone M7, 24 Nov 2026).** The guest of M3 was changed in three steps, each
+measured in SP1's executor on the requests of 16 + 16 and 512 + 512 tokens: the digest of the hints by SP1's
+Poseidon2 precompile instead of SHA-256 (decision D-011, which these figures reopened), the guest's digest
+of the logits by the same sponge, and the code outside the products tuned without changing an integer
+(`../research/runs/M7-exit-test.md`; derived figures `python3 -I model/m7_guest.py`). Nothing was proved:
+
+| Full request, 512 + 512 tokens | Cycles | Prover gas | Grade |
+|---|---|---|---|
+| the program of M3, proved at M6 | 22,108,731,834 | 31,330,818,140 PGU | measured |
+| the hints by Poseidon2 | 20,746,999,757 | 23,956,494,510 PGU: 23.54 % less | measured; share derived |
+| the hints by Keccak-256 instead, measured and set aside | 20,156,138,835 | 30,832,432,214 PGU: 1.59 % less | measured; share derived |
+| then the logits by Poseidon2 | 20,046,518,233 | 22,470,606,623 PGU | measured |
+| then the code outside the products tuned: the program of M7 | 18,836,985,890 | 21,618,071,690 PGU: 31.00 % less than M3 | measured; share derived |
+
+In cycles the gain is 14.80 %; in prover gas, which is what a proof's cost was guessed to follow (Q4), 31.00 %
+(derived). The digest of the hints costs about a quarter of the gas per byte that SHA-256 did (an estimate
+across two runs: `python3 -I model/m7_guest.py`). Everything that is not a product is still the largest part
+that is not a check: its regions are 36.63 % of the cycles of the full request in the program of M7, and the
+softmax rows alone 12.23 % (derived). Whether the lower gas gives a shorter proof on a GPU is milestone M8's to measure.
+
 **Design 2, proved on a GPU.** Milestone M5, part B: on 22 Nov 2026 the checked guest of M3, unchanged, was
 proved for the request of 16 + 16 tokens, and after it for the request of 64 + 64 tokens, on a rented GPU
 machine with one NVIDIA L40S, with SP1 6.10.0's CUDA prover, as compressed proofs, SP1's constant-size kind

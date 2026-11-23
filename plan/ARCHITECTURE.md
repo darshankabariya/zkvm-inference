@@ -64,10 +64,11 @@ crates/claim/   Rust, no_std. What a run is about, as bytes: mode, commitment, s
 crates/check/   Rust, no_std. Field arithmetic, challenge derivation, the matmul and attention checks.
 crates/guest/   The SP1 program. Two modes behind one flag: "plain" (design 1) and "checked" (design 2).
 crates/host/    CLI without SP1: digests, greedy replies, request files, the native reference of a
-                request, witness (the native run that produces the hints), check (the check run natively),
-                tamper and sweep (the tamper cases and changed hints, natively).
+                request, witness (the native run that produces the hints). Until milestone M7 also check,
+                tamper and sweep, which need the digest of the hints and moved to crates/sp1.
 crates/sp1/     CLI with SP1: execute (cycle counts), in either mode; tamper (the tamper cases in the
-                guest); prove (a proof of mode checked, with SP1's CPU or CUDA prover); vkey.
+                guest, or with --native natively); check and sweep (natively, with the guest's digest of
+                the hints); prove (a proof of mode checked, with SP1's CPU or CUDA prover); vkey; digests.
 crates/verifier/ Verifies a compressed proof against public inputs only. No weights, no SP1 SDK.
 tests/          Data for the bit-exact tests (Python vs Rust vs guest) and for the tamper tests; the
                 tests themselves lie with the code they test.
@@ -149,13 +150,16 @@ from the hints and checked. The guest requires the hints to have exactly the num
 implies, and every one of them to be used. The seed of the challenges is derived in step 4; each
 challenge vector is expanded from the seed and the label of its check when that check first needs it,
 which is after step 3 in every case. Hash and encodings are in `specs/SPEC-0002`, sections 6 and 8.
-SHA-256 for the digest of the hints was a working choice and is decided since 23 Nov 2026 (`DECISIONS.md`,
-D-009, which settled P-8). Details of what was built:
+SHA-256 for the digest of the hints was a working choice and was decided on 23 Nov 2026 (`DECISIONS.md`,
+D-009, which settled P-8); since milestone M7 the digest of the hints is SP1's Poseidon2 sponge (D-011,
+measured at M7: 23.54 % less gas on the full request), and the seed, the challenges and the commitment of
+step 2 stay SHA-256. Details of what was built:
 
 - The public values are the claim as the guest read it (mode, commitment, semantics identifier, prompt,
-  reply; `crates/claim/src/lib.rs` has the layout), followed by a SHA-256 of the logits the guest
-  computed. That digest is a test aid for comparing the guest with the native code bit for bit. It is not
-  part of the claim of `SPEC-0001`, and a prover would drop it.
+  reply; `crates/claim/src/lib.rs` has the layout), followed by a digest of the logits the guest
+  computed, a SHA-256 until milestone M7 and the Poseidon2 sponge of the hints since. That digest is a test
+  aid for comparing the guest with the native code bit for bit. It is not part of the claim of
+  `SPEC-0001`, and a prover would drop it.
 - The forward pass runs over all positions of the prompt and the reply; the output head is evaluated at
   the positions that predict a reply token. The pass over the last reply token is not needed by the
   statement of `SPEC-0001`; the guest makes it, so that a request has the positions the estimates count.

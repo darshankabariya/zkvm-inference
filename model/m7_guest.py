@@ -273,6 +273,10 @@ def main():
         old, new = full_m3["regions"].get(region, 0), final["regions"][region]
         print(f"   {region:<24} {old:>15,d} {100 * old / full_m3['cycles']:>6.2f}% {new:>15,d} "
               f"{100 * new / final['cycles']:>6.2f}%")
+    old_sum = sum(full_m3["regions"].get(r, 0) for r in inner)
+    new_sum = sum(final["regions"][r] for r in inner)
+    print(f"   {'the regions above':<24} {old_sum:>15,d} {100 * old_sum / full_m3['cycles']:>6.2f}% "
+          f"{new_sum:>15,d} {100 * new_sum / final['cycles']:>6.2f}%")
 
 
 if __name__ == "__main__":

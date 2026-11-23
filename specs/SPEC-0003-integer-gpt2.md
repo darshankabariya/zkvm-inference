@@ -334,7 +334,10 @@ It is computed in one place per language on the host: `commitment` in `crates/ho
 of `crates/guest/src/main.rs`, and compares it with the commitment it was given. SHA-256 of the whole file
 is decided since 23 Nov 2026 (`plan/DECISIONS.md`, D-009, which settled P-8, how weights and hints are bound
 inside the guest). If that decision is reopened and replaces SHA-256 or the way the file is cut up for
-hashing, this section and those three places are what would change.
+hashing, this section and those three places are what would change. Decision D-011 (24 Nov 2026) did not:
+milestone M7 moved the digest of the hints and the guest's digest of the logits to SP1's Poseidon2
+(`SPEC-0002`, section 6), and kept the commitment as it is here, so that it can still be checked with
+`sha256sum`. No integer of this specification changed at M7.
 
 ## 7. The matrix products
 

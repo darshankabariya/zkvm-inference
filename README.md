@@ -296,7 +296,8 @@ model/           the cost model: model.py (baseline), designs.py (design estimat
                  from there), m3_bounds.py (bounds of the sums inside the check), guest_loops.py (the
                  inner loops of the built guest, and where its code lies), m4_tamper.py (figures
                  derived from the tamper cases of M4), m5_proof.py (figures derived from proofs), serving.py
-                 (the time to serve GPT-2 124M, and the multiple of serving cost of each proof)
+                 (the time to serve GPT-2 124M, and the multiple of serving cost of each proof), m7_guest.py
+                 (cycles and prover gas of every step of M7)
 convert/         milestone M1, Python: converter from the published GPT-2 weights to the integer weights
                  file, NumPy reference of the integer forward pass, float reference, fidelity report;
                  since M3 also the check of the matrix products a second time in Python, as a test oracle
@@ -307,17 +308,22 @@ crates/          Rust (see crates/README.md). Milestone M1: model (the integer f
                  guest. Milestone M4: the tamper cases, in host and sp1; the guest is unchanged.
                  Milestone M5: the command prove, in sp1, and verifier (verifies a proof; no weights).
                  Part B of M5 changed no program, only what one line about a mock says;
-                 milestone M6 changed no program, only one doc comment in host.
+                 milestone M6 changed no program, only one doc comment in host. Milestone M7: a new
+                 program (the digests by SP1's Poseidon2, in check and sp1; the code outside the
+                 products tuned, in model); the native commands check, tamper and sweep moved from
+                 host to sp1.
                  Cargo.toml and Cargo.lock at the top level are the workspace of model, claim,
                  check and host; guest, sp1 and verifier are workspaces of their own
 tests/           data for the tests of the integer GPT-2 and of the check: the prompt set, test vectors,
-                 small synthetic models, recorded digests, the requests of the M2, M3 and M4 runs; and
+                 small synthetic models, recorded digests (since M7 also vectors/digests.txt, the digests
+                 of the hints that crates/sp1 writes), the requests of the M2, M3 and M4 runs; and
                  m5/, the tests of the scripts of M5, and serving/, those of model/serving.py (see
                  tests/README.md)
 spike/m0/        milestone M0: throwaway SP1 guest and host programs for the toolchain spike
 scripts/         test-all.sh runs every test; m0-exit-test.sh, m1-exit-test.sh, m2-exit-test.sh,
-                 m3-exit-test.sh, m4-exit-test.sh and m5-exit-test.sh (part A of M5) are the exit tests of
-                 the milestones; m1-setup.sh makes the Python environment, downloads GPT-2 and converts
+                 m3-exit-test.sh, m4-exit-test.sh, m5-exit-test.sh (part A of M5) and m7-exit-test.sh are
+                 the exit tests of the milestones; m7-runs.sh and m7-keccak.sh made the runs of M7;
+                 m1-setup.sh makes the Python environment, downloads GPT-2 and converts
                  it; m0-extra-runs.sh, m2-extra-runs.sh and m3-extra-runs.sh make further runs beside an
                  exit test; m5-guard.sh runs a command with a limit on time and memory; m5-bundle.sh,
                  m5-gpu-setup.sh and m5-gpu-run.sh are for the rented GPU machine, and m5-gpu-verify.sh
