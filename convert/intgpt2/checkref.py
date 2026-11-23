@@ -11,10 +11,18 @@ It has three uses:
 - `check`: mode checked as a whole, for small models. The NumPy forward pass runs with every matrix
   product taken from the hints and checked here, as the guest does it.
 
+The digest of the hints (section 6) is SP1's Poseidon2 since milestone M7 (plan/DECISIONS.md, D-011).
+This oracle does not compute it: that would mean copying the constants of SP1's permutation into
+this repository. It reads the digest from tests/vectors/digests.txt, which crates/sp1 writes with
+SP1's own permutation and holds to the guest's precompile (`hints_digest`). So it can derive the
+seed only for hints whose digest is recorded there: the hints of the requests of the synthetic
+models. Everything after the digest is computed here, as before.
+
 Nothing here is a security claim, and nothing here runs inside a zkVM.
 """
 
 import hashlib
+import os
 import struct
 
 import numpy as np
@@ -22,7 +30,8 @@ import numpy as np
 from . import forward as F
 
 P = (1 << 61) - 1                 # the field (section 3)
-TAG = b"intgpt2-check-v1"         # first bytes of the message that gives the seed (section 6)
+TAG = b"intgpt2-check-v2"         # first bytes of the message that gives the seed (section 6)
+DIGESTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tests", "vectors", "digests.txt")
 ATTN, SCORES, MIX, PROJ, FC, MLP_PROJ, HEAD = 1, 2, 3, 4, 5, 6, 7   # the kinds of product, SPEC-0003 section 7
 
 
@@ -36,8 +45,40 @@ def hints_bytes(hints):
     return np.asarray(hints, dtype="<i4").tobytes()
 
 
-def hints_digest(hints):
+def hints_sha256(hints):
+    """SHA-256 of the hints as bytes: a name for them, which tests/vectors/digests.txt is keyed by.
+    Not the digest of section 6."""
     return hashlib.sha256(hints_bytes(hints)).digest()
+
+
+_RECORDED = {}
+
+
+def recorded_digests(path=DIGESTS):
+    """{SHA-256 of the values: their digest} from the lines 'digest NAME values N sha256 S poseidon2 D'
+    of tests/vectors/digests.txt."""
+    if path not in _RECORDED:
+        table = {}
+        with open(path, encoding="ascii") as f:
+            for line in f:
+                w = line.split()
+                if w and w[0] == "digest":
+                    assert w[2] == "values" and w[4] == "sha256" and w[6] == "poseidon2", line
+                    table[bytes.fromhex(w[5])] = bytes.fromhex(w[7])
+        _RECORDED[path] = table
+    return _RECORDED[path]
+
+
+def hints_digest(hints, path=DIGESTS):
+    """The digest of the hints (section 6), as crates/sp1 recorded it in tests/vectors/digests.txt.
+    Raises KeyError for hints whose digest is not recorded there: this oracle does not compute
+    Poseidon2."""
+    key = hints_sha256(hints)
+    table = recorded_digests(path)
+    if key not in table:
+        raise KeyError(f"no digest is recorded for the hints with SHA-256 {key.hex()} in {path}; "
+                       "crates/sp1 writes it (intgpt2-sp1 digests)")
+    return table[key]
 
 
 def u32(v):
@@ -240,12 +281,19 @@ def witness(model, prompt, reply):
     return rec.hints, logits
 
 
-def check(model, commitment, semantics, prompt, reply, hints):
+def check(model, commitment, semantics, prompt, reply, hints, digest=None):
     """Mode checked: every product taken from the hints and checked, then the arg-max rule. Returns
-    the logits at the reply positions; raises Rejected otherwise."""
+    the logits at the reply positions; raises Rejected otherwise.
+
+    `digest` is the digest of the hints; by default the one recorded for them
+    (`hints_digest`). A test that changes hints passes the digest of the honest hints instead,
+    because the digest of the changed ones is not recorded: the check then runs with the challenges
+    of the honest request, which a changed hint must fail all the same."""
     if len(hints) != hint_len(model.cfg, len(prompt), len(reply)):
         raise Rejected("the hints do not have the length the request implies")
-    s = seed(commitment, semantics, prompt, reply, hints_digest(hints))
+    if digest is None:
+        digest = hints_digest(hints)
+    s = seed(commitment, semantics, prompt, reply, digest)
     chk = _Products(model.cfg, "check", hints, s, len(prompt) + len(reply))
     logits = _run(model, prompt, reply, chk)
     if chk.at != len(hints):

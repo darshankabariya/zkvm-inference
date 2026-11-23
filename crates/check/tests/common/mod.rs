@@ -1,8 +1,10 @@
 //! Shared by the integration tests: reading the tracked vectors and fixtures under `tests/`.
 #![allow(dead_code)]
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 
+use intgpt2_check::{hints_to_bytes, ValuesDigest};
 use sha2::{Digest, Sha256};
 
 pub const SYNTH: [&str; 3] = ["synth-a", "synth-b", "synth-c"];
@@ -84,4 +86,37 @@ pub fn fixture(name: &str) -> (Vec<u8>, Vec<Request>) {
     }
     assert_eq!(requests.len(), sequences.len(), "{name}");
     (data, requests)
+}
+
+/// The digest of the hints (SPEC-0002, section 6) where `tests/vectors/digests.txt` records one for
+/// the values, and a stand-in for any other values: their SHA-256. This workspace cannot compute the
+/// real digest, SP1's Poseidon2: `crates/sp1` does, writes the file and holds it to the guest's
+/// precompile. The stand-in gives other challenges than the guest would derive; the tests that meet
+/// it change hints, and a changed hint must fail its check whatever the challenges are.
+pub struct Recorded(HashMap<[u8; 32], [u8; 32]>);
+
+impl Recorded {
+    pub fn load() -> Self {
+        let mut table = HashMap::new();
+        for w in lines("tests/vectors/digests.txt") {
+            assert_eq!(
+                (w[2].as_str(), w[4].as_str(), w[6].as_str()),
+                ("values", "sha256", "poseidon2")
+            );
+            table.insert(digest32(&w[5]), digest32(&w[7]));
+        }
+        Recorded(table)
+    }
+
+    /// The recorded digest of these values, if there is one.
+    pub fn get(&self, values: &[i32]) -> Option<[u8; 32]> {
+        self.0.get(&sha256(&hints_to_bytes(values))).copied()
+    }
+}
+
+impl ValuesDigest for Recorded {
+    fn digest(&self, values: &[i32]) -> [u8; 32] {
+        let key = sha256(&hints_to_bytes(values));
+        self.0.get(&key).copied().unwrap_or(key)
+    }
 }

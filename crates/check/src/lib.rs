@@ -7,7 +7,9 @@
 //!
 //! - [`field`]: arithmetic in the field 2^61 - 1.
 //! - [`challenge`]: the seed and the challenge vectors, derived from a hash of the model
-//!   commitment, the semantics identifier, the prompt, the reply and a digest of all hints.
+//!   commitment, the semantics identifier, the prompt, the reply and a digest of all hints; and
+//!   that digest, a sponge whose permutation, SP1's Poseidon2, comes in through the trait
+//!   [`Sponge`] (milestone M7).
 //! - [`checks`]: the check of a product with a weight matrix and the two attention checks.
 //! - [`checked`]: [`Checked`], the implementation of `intgpt2_model::Products` that takes every
 //!   result from the hints and checks it.
@@ -33,7 +35,10 @@ pub mod field;
 pub mod record;
 pub mod request;
 
-pub use challenge::{challenges, hints_digest, Label, Seed, SEED_TAG};
+pub use challenge::{
+    challenges, digest, elements, Label, Seed, Sponge, ValuesDigest, RATE, SEED_TAG,
+    VALUES_PER_BLOCK,
+};
 pub use checked::{Checked, Failure, Marks, NoMarks, Part, Stats};
 pub use field::{Pair, P};
 pub use record::{hints_from_bytes, hints_to_bytes, Recording};

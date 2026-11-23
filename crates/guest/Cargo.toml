@@ -47,6 +47,13 @@ intgpt2-model = { path = "model" }
 intgpt2-claim = { path = "claim" }
 intgpt2-check = { path = "check" }
 
+# Off in the recorded program. Milestone M7 measures a second candidate for the digest of the
+# hints beside SP1's Poseidon2 (plan/DECISIONS.md, D-011): Keccak-256 through SP1's Keccak
+# precompile. ../sp1/build.rs turns the feature on only when the variable INTGPT2_GUEST_FEATURES
+# names it, and the program it gives is never the one of ../verifier/program.txt.
+[features]
+hints-keccak = []
+
 # SHA-256 through SP1's precompiles, as SP1's documentation describes for version 6.10.0
 # (https://docs.succinct.xyz/docs/sp1/optimizing-programs/precompiles, read 21 Nov 2026):
 # the patched crate issues SHA_EXTEND and SHA_COMPRESS syscalls instead of hashing in software.

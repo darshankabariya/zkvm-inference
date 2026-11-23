@@ -27,7 +27,11 @@
 //!   derives its challenges from that digest and the claim, and then runs the forward pass with
 //!   `intgpt2_check::Checked`, which takes each product from the hints and checks it by a random
 //!   projection (`specs/SPEC-0002-checked-matmul.md`). It also stops unless the hints have
-//!   exactly the length the request implies, every check passes and every hint is used.
+//!   exactly the length the request implies, every check passes and every hint is used. Since
+//!   milestone M7 the digest of the hints is `intgpt2_check::digest` with SP1's Poseidon2
+//!   precompile (decision D-011), and the guest writes it on its standard error, one line, so
+//!   that the host can hold its own computation of the digest to the precompile's. That line is a
+//!   test aid like the digest of the logits, and not part of the public values.
 //!
 //! The numbered steps in the comments are those of `plan/ARCHITECTURE.md`, "Data flow". Nothing is
 //! proved by running this program in SP1's executor, and no security claim is made for it:
@@ -42,11 +46,12 @@
 #![no_main]
 sp1_zkvm::entrypoint!(main);
 
-use intgpt2_check::{calls, hints_digest, Checked, Marks, Part, Seed};
+use intgpt2_check::{calls, Checked, Marks, Part, Seed, Sponge, RATE};
 use intgpt2_claim::{Claim, MODE_CHECKED, MODE_PLAIN};
 use intgpt2_model::{prim, Direct, Kind, Model, NoObserver, ProductId, Products, SEMANTICS_ID};
 use sha2::{Digest, Sha256};
 use sp1_zkvm::io;
+use sp1_zkvm::syscalls::Poseidon2State;
 
 // The hints are read as 32-bit integers where they lie (`as_i32s`), which is the little-endian
 // encoding of SPEC-0002 only on a little-endian machine. SP1's guest target is one.
@@ -286,6 +291,37 @@ fn run<P: Products>(model: &Model, claim: &Claim, prod: P) -> ([u8; 32], P) {
     (digest, prod.inner)
 }
 
+/// SP1's Poseidon2 precompile as the permutation of `intgpt2_check::digest`: SP1's own sponge
+/// state (`sp1-lib` 6.10.0, `src/poseidon2.rs`), which overwrites elements 0 to 7 with a block and
+/// permutes with one call of the precompile.
+struct Precompile(Poseidon2State);
+
+impl Sponge for Precompile {
+    #[inline(always)]
+    fn absorb(&mut self, block: &[u32; RATE]) {
+        // Every element of a block is below 2^24 (`intgpt2_check::elements`), so below the
+        // modulus, which is what `absorb_field_block_unchecked` asks of its caller.
+        self.0.absorb_field_block_unchecked(block);
+    }
+
+    fn output(self) -> [u32; RATE] {
+        self.0.output()
+    }
+}
+
+/// Writes the digest of the hints on the guest's standard error: `hints digest`, then 64
+/// hexadecimal digits. The host reads it there (`intgpt2_sp1::digest::guest_hints_digest`).
+fn report_hints_digest(digest: &[u8; 32]) {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut line = [b'\n'; 78];
+    line[..13].copy_from_slice(b"hints digest ");
+    for (i, byte) in digest.iter().enumerate() {
+        line[13 + 2 * i] = HEX[(byte >> 4) as usize];
+        line[14 + 2 * i] = HEX[(byte & 15) as usize];
+    }
+    io::write(2, &line);
+}
+
 /// The hint buffer as 32-bit integers, where it lies: no value is copied or decoded.
 fn as_i32s(bytes: &[u8]) -> &[i32] {
     assert!(
@@ -332,12 +368,17 @@ pub fn main() {
     let logits_digest = match claim.mode {
         MODE_PLAIN => run(&model, &claim, Direct).0,
         MODE_CHECKED => {
-            // Step 3: all hints, read as one buffer and hashed into one digest before any
-            // challenge exists.
+            // Step 3: all hints, read as one buffer, looked at as 32-bit values where they lie,
+            // and hashed into one digest before any challenge exists.
             let hint_bytes = io::read_vec();
+            let hints = as_i32s(&hint_bytes);
             start(&HASH_HINTS);
-            let digest = hints_digest(&hint_bytes);
+            #[cfg(not(feature = "hints-keccak"))]
+            let digest = intgpt2_check::digest(Precompile(Poseidon2State::default()), hints);
+            #[cfg(feature = "hints-keccak")]
+            let digest = keccak::digest(hints);
             end(&HASH_HINTS);
+            report_hints_digest(&digest);
             // Step 4: the seed of every challenge, from the claim and that digest. The challenge
             // vectors themselves are expanded from the seed when a check first needs them; each
             // is a function of the seed and of the label of its check alone.
@@ -354,7 +395,7 @@ pub fn main() {
             // the hints to have exactly the length the request implies; a failed check panics.
             let checked = Checked::new(
                 seed,
-                as_i32s(&hint_bytes),
+                hints,
                 &model.w.cfg,
                 claim.prompt.len(),
                 claim.reply.len(),
@@ -375,4 +416,44 @@ pub fn main() {
     io::commit_slice(&claim_bytes);
     io::commit_slice(&logits_digest);
     end(&COMMIT);
+}
+
+/// Milestone M7 only, for the measurement of the second candidate of D-011: Keccak-256 of the hints
+/// as little-endian bytes, through SP1's Keccak precompile (`syscall_keccak_permute`, `sp1-zkvm`
+/// 6.10.0, `src/syscalls/keccak_permute.rs`). Keccak-256 as `tiny-keccak` 2.0.2 defines it
+/// (`src/keccak.rs`): rate 136 bytes, the byte 0x01 after the message and 0x80 in the last byte of
+/// its block. Compiled only with the feature `hints-keccak`, which the recorded program does not
+/// have; the host computes the same digest natively (`intgpt2_sp1::digest::Keccak256`).
+#[cfg(feature = "hints-keccak")]
+mod keccak {
+    use sp1_zkvm::syscalls::syscall_keccak_permute;
+
+    /// Values in one block of 136 bytes.
+    const VALUES: usize = 34;
+
+    pub fn digest(values: &[i32]) -> [u8; 32] {
+        let mut state = [0u64; 25];
+        let (blocks, rest) = values.as_chunks::<VALUES>();
+        for block in blocks {
+            for (lane, pair) in state.iter_mut().zip(block.as_chunks::<2>().0) {
+                *lane ^= u64::from(pair[0] as u32) | u64::from(pair[1] as u32) << 32;
+            }
+            syscall_keccak_permute(&mut state);
+        }
+        let mut last = [0u8; 136];
+        for (chunk, v) in last.chunks_exact_mut(4).zip(rest) {
+            chunk.copy_from_slice(&v.to_le_bytes());
+        }
+        last[4 * rest.len()] ^= 0x01;
+        last[135] ^= 0x80;
+        for (lane, bytes) in state.iter_mut().zip(last.as_chunks::<8>().0) {
+            *lane ^= u64::from_le_bytes(*bytes);
+        }
+        syscall_keccak_permute(&mut state);
+        let mut out = [0u8; 32];
+        for (chunk, lane) in out.chunks_exact_mut(8).zip(&state[..4]) {
+            chunk.copy_from_slice(&lane.to_le_bytes());
+        }
+        out
+    }
 }

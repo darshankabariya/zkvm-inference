@@ -63,13 +63,18 @@ class Requests(unittest.TestCase):
         for name, (model, commitment, requests) in self.models.items():
             ident, prompt, reply = requests[0]
             hints, _ = C.witness(model, prompt, reply)
+            # The digest of changed hints is not recorded (this oracle does not compute Poseidon2), so
+            # the check runs with the challenges of the honest request: the digest of the honest hints.
+            honest = C.hints_digest(hints)
             # The first and the last hint, and a spread of the others: every kind of product is hit.
             for at in sorted({0, len(hints) - 1} | set(range(3, len(hints), max(1, len(hints) // 23)))):
                 for delta in (1, -1):
                     changed = list(hints)
                     changed[at] += delta
+                    with self.assertRaises(KeyError):
+                        C.hints_digest(changed)
                     with self.assertRaises(C.Rejected, msg=f"{name} {ident} hint {at} {delta:+d}"):
-                        C.check(model, commitment, self.semantics, prompt, reply, changed)
+                        C.check(model, commitment, self.semantics, prompt, reply, changed, digest=honest)
 
     def test_hints_of_another_length_or_another_request_are_rejected(self):
         model, commitment, requests = self.models["synth-a"]

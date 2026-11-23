@@ -105,7 +105,7 @@ run "(cd crates/sp1 && cargo test --release --test tamper 2>&1 | grep -E '^test 
 say "The wider sweep, natively: on each synthetic model, every hinted value of one request (a prompt of 4 tokens and the greedy reply of 5) changed in four ways, one value at a time. The native check and the guest share crates/check; this is not a run of the guest"
 for m in synth-a synth-b synth-c; do
   run "$INT make-request --weights tests/fixtures/$m.bin --tokens tests/fixtures/$m.tokens.txt --id s0 --prompt 4 --new 5 > $OUT/$m-s0.txt"
-  run "$INT sweep --weights tests/fixtures/$m.bin --request $OUT/$m-s0.txt --all 2>&1"
+  run "$SP1 sweep --weights tests/fixtures/$m.bin --request $OUT/$m-s0.txt --all 2>&1"
 done
 
 say "The request on GPT-2 124M: 16 prompt tokens of the tracked prompt set, and the integer model's own greedy reply of 16 (the request of the M2 and M3 exit tests)"
@@ -123,10 +123,10 @@ else
 fi
 
 say "The cases on GPT-2 124M, natively: the steps of the guest run as native code on the changed inputs, with the first requirement that fails. Seconds, before any guest run"
-run "$INT tamper --weights $W --request $REQUEST 2>&1"
+run "$SP1 tamper --weights $W --request $REQUEST --native 2>&1"
 
 say "A seeded sample of changed hints on GPT-2 124M, natively: two hinted values of each of the seven kinds of product, each changed in four ways"
-run "$INT sweep --weights $W --request $REQUEST --per-kind 2 2>&1"
+run "$SP1 sweep --weights $W --request $REQUEST --per-kind 2 2>&1"
 
 say "The exit test: every case on GPT-2 124M in the guest, in mode checked, cheapest first"
 run "$TIME$SP1 tamper --weights $W --request $REQUEST 2>&1 | tee $OUT/tamper.txt"

@@ -76,7 +76,7 @@ for n in 64 256 512; do
       echo "      The run goes on with the request made here."
     fi
     run "$INT witness --weights $W --request $request --out $hints 2>&1"
-    run "$INT check --weights $W --request $request --hints $hints 2>&1"
+    run "$SP1 check --weights $W --request $request --hints $hints 2>&1"
     run_timed "$ALL" "$SP1" execute --weights "$W" --request "$request" --mode checked --hints "$hints"
   else
     run "$INT witness --weights $W --request $request --out $hints 2>&1 | grep -E '^hints |greedy'"

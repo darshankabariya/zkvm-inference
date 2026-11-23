@@ -1,7 +1,8 @@
 # SPEC-0002. Checked matmul in the guest (design 2)
 
 Status: **Draft**, 22 Nov 2026 (first written 20 Nov 2026; status words of sections 1, 6, 9, 11 and 14
-updated 23 Nov 2026). Not reviewed. It makes no security claim.
+updated 23 Nov 2026; the digest of the hints of section 6 changed at milestone M7, 24 Nov 2026,
+decision D-011). Not reviewed. It makes no security claim.
 Sections 2 to 8 write down what milestone M3 built for the integer GPT-2 of `SPEC-0003`, exactly enough
 for a second implementation. Section 9 is a sketch, not a proof, and no security level may be claimed
 from it or from anything else in this document. Milestone M4 added tamper tests (section 13). They
@@ -165,24 +166,57 @@ of the products (derived, same script; the last column from `model/designs.py`).
 ## 6. The seed and the challenges
 
 The guest has no verifier to send it random numbers. It derives its challenges from a hash of everything
-it was given, with SHA-256 throughout. SHA-256 was the working choice of this build and is decided since
-23 Nov 2026: `plan/DECISIONS.md`, D-009, which settled P-8.
+it was given. Two hashes do it. The seed and the challenge vectors are SHA-256, as built since
+milestone M3 and decided on 23 Nov 2026 (`plan/DECISIONS.md`, D-009, which settled P-8). The digest of
+the hints is a sponge over SP1's Poseidon2 permutation since milestone M7 (D-011, 24 Nov 2026); until
+then it was the SHA-256 of the hints as bytes, and the tag of the seed was `intgpt2-check-v1`.
 
-**Order.** The guest reads all hints and hashes them before it derives anything. The digest of the hints
-is the SHA-256 of the hints as bytes (section 8).
+**Order.** The guest reads all hints and hashes them before it derives anything.
+
+**The digest of the hints.** The hints are the values of section 8, each a 32-bit integer. Their digest
+`D` is the following sponge, which follows the construction of `Poseidon2ByteHash::hash` of SP1's crate
+`sp1-lib` 6.10.0 (`src/poseidon2.rs`, lines 81 to 109; read in its source, and tested against a
+transcription of it: `crates/sp1/tests/digest.rs`):
+
+- The permutation is SP1's Poseidon2 over its field KoalaBear, of modulus `q = 2^31 - 2^24 + 1`, on a
+  state of 16 elements, with SP1's own constants (`sp1_primitives::poseidon2_init`). This document does
+  not write the constants down, and neither does the repository: the guest applies the permutation with
+  SP1's precompile, and the native code with SP1's crate.
+- The state starts at zero. A block is 8 elements; absorbing it means writing it over elements 0 to 7
+  of the state and applying the permutation (a sponge in overwrite mode, as SP1's `Poseidon2State`).
+- The hints are taken as bytes, each value little-endian, as section 8 writes them. The first block
+  holds their number of bytes as a little-endian unsigned 64-bit integer followed by 16 zero bytes.
+  Then come the bytes in blocks of 24, the last one filled up with zero bytes. A block of 24 bytes is 8
+  elements of 3 bytes each, little-endian: element `i` is `b[3i] + 256 b[3i+1] + 65536 b[3i+2]`.
+- `D` is elements 0 to 7 of the state after the last block, each as a little-endian unsigned 32-bit
+  integer: 32 bytes.
+
+Every element is below `2^24`, hence below `q`, as SP1's precompile requires of its input, and the 24
+bytes of a block can be read back from its elements. With the number of bytes in the first block, the
+encoding of a list of values into blocks is injective. Six values make one block. For the request of
+512 + 512 tokens that is 32,612,438 blocks and the first one, 32,612,439 calls of the precompile
+(the `SYSCALL POSEIDON2` line of the runs).
+
+The guest writes `D` on its standard error as a line `hints digest` followed by 64 hexadecimal digits.
+That line is a test aid, as the digest of the logits is (`specs/SPEC-0001-claim.md`, section 8): the
+host compares it with its own computation of `D`, which is how the native implementation is held to the
+precompile. It is not part of the public values.
 
 **Seed.** `seed = SHA-256(M)`, 32 bytes, where the message `M` is these bytes one after the other. Every
 length and every token id is a little-endian unsigned 32-bit integer.
 
 | Part of `M` | Bytes |
 |---|---|
-| the ASCII string `intgpt2-check-v1` | 16 |
+| the ASCII string `intgpt2-check-v2` | 16 |
 | the model commitment (`SPEC-0003`, section 6) | 32 |
 | the length of the semantics identifier | 4 |
 | the semantics identifier | that many |
 | `P`, then the `P` prompt token ids | 4 + 4 P |
 | `R`, then the `R` reply token ids | 4 + 4 R |
-| the digest of the hints | 32 |
+| the digest of the hints, `D` above | 32 |
+
+The ASCII string is `intgpt2-check-v2` since milestone M7: it names this derivation, and the digest of
+the hints changed.
 
 **Challenge vectors.** Entry `e` (counted from 0) of copy `c` (0 or 1) of the challenge vector with the
 label `(k, l, h)` is made of
@@ -268,7 +302,7 @@ So the scores of head `h` are followed by the mix of head `h`, then come the sco
 
 **The encoding.** Each hinted value is a little-endian signed 32-bit integer. The hints of a request are
 those values one after the other, with no header, no padding and nothing after the last. The digest of
-the hints is the SHA-256 of these bytes.
+the hints is `D` of section 6 over these bytes (until milestone M7 it was their SHA-256).
 
 **The number.** A request has exactly
 
@@ -373,13 +407,15 @@ tokens (derived, `python3 -I model/m3_checked.py`; `docs/02-designs.md`).
 
 | Implementation | Where | Role |
 |---|---|---|
-| Rust | `crates/check` | `no_std`, no unsafe code; compiled for RISC-V into the guest, and natively into the command `intgpt2 check` |
-| plain Python integers and hashlib | `convert/intgpt2/checkref.py` | test oracle: field, seed, challenges, each sum, the hints from the NumPy forward pass, and mode checked as a whole for small models |
+| Rust | `crates/check` | `no_std`, no unsafe code; compiled for RISC-V into the guest, and natively into the command `intgpt2-sp1 check` (`intgpt2 check` until milestone M7). The digest `D` is defined there (`challenge::digest`), and its permutation comes in through the trait `Sponge`: SP1's precompile in the guest, SP1's crate natively in `crates/sp1` (`src/digest.rs`) |
+| plain Python integers and hashlib | `convert/intgpt2/checkref.py` | test oracle: field, seed, challenges, each sum, the hints from the NumPy forward pass, and mode checked as a whole for small models. It does not compute `D`: it reads `D` from `tests/vectors/digests.txt`, which `crates/sp1` writes, so it derives the seed only for hints recorded there |
 
 | What is tested | Where |
 |---|---|
 | reduction, seed, challenge entries and the kernel sum against vectors written with Python integers; each check gives the sums the vectors hold, accepts the product and rejects every changed value tried | `tests/vectors/check.txt`; `crates/check/tests/vectors.rs` |
-| the Rust witness writes the hints of the NumPy forward pass (number, SHA-256, seed) | `tests/fixtures/*.hints.txt`; `crates/check/tests/synthetic.rs`, `crates/host/tests/checked.rs` |
+| the blocks the sponge of `D` is given: the number of bytes first, then the values three bytes to an element, padded with zeros (milestone M7) | `crates/check/src/challenge.rs`, tests |
+| `D` natively: the construction of `sp1-lib`'s `Poseidon2ByteHash` written out again, every change of a bit changes it, and `tests/vectors/digests.txt` is what it gives; the guest computes every digest of that file with the precompile in SP1's executor (milestone M7) | `crates/sp1/tests/digest.rs` |
+| the Rust witness writes the hints of the NumPy forward pass (number, SHA-256, seed, and since milestone M7 `D`, read from `tests/vectors/digests.txt`) | `tests/fixtures/*.hints.txt`; `crates/check/tests/synthetic.rs`, `crates/host/tests/checked.rs` |
 | mode checked natively on the synthetic models: honest hints pass and give the logits of the plain forward pass; every hint of one request changed by one is rejected; wrong lengths, hints of another request, hints left over | `crates/check/tests/synthetic.rs`; the same in Python, `convert/tests/test_check.py` |
 | the guest in mode checked on the synthetic models gives the digests of mode plain and of the native run; one wrong hinted value in each kind of product makes it stop; the hints it must refuse | `crates/sp1/tests/guest.rs` |
 | the request of 16 + 16 tokens on GPT-2 124M in mode checked | `scripts/m3-exit-test.sh` |

@@ -66,9 +66,21 @@ fn main() {
     if let Some(home) = cargo_home() {
         remap(&mut rustflags, &home, CARGO_HOME_NAME);
     }
+    // Features of the guest: none for the recorded program. Milestone M7 measures a variant of the
+    // guest with the feature `hints-keccak` (../guest/Cargo.toml): set INTGPT2_GUEST_FEATURES to
+    // build it, best into a target folder of its own. The value reaches the host's code as the
+    // variable of the same name (`intgpt2_sp1::digest::guest`).
+    println!("cargo:rerun-if-env-changed=INTGPT2_GUEST_FEATURES");
+    let features = std::env::var("INTGPT2_GUEST_FEATURES").unwrap_or_default();
+    println!("cargo:rustc-env=INTGPT2_GUEST_FEATURES={features}");
     let args = sp1_build::BuildArgs {
         locked: true,
         rustflags,
+        features: features
+            .split(',')
+            .filter(|f| !f.is_empty())
+            .map(str::to_string)
+            .collect(),
         ..Default::default()
     };
     sp1_build::build_program_with_args("../guest", args);

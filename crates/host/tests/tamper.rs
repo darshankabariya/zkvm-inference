@@ -7,6 +7,13 @@
 //! No security claim: these tests show that the changes they make are rejected, and nothing about
 //! changes that were not made. The native check and the guest share `crates/check`, which is why
 //! a sweep made here says something about the guest; it is not a run of the guest.
+//!
+//! The digest of the hints is SP1's Poseidon2 since milestone M7, which this workspace cannot
+//! compute: it is taken from `tests/vectors/digests.txt` for the honest hints and a stand-in for
+//! changed ones (`common::Recorded`). The commands `tamper` and `sweep` moved to `intgpt2-sp1` with
+//! it, and `crates/sp1/tests/native.rs` tests them there.
+
+mod common;
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -18,6 +25,8 @@ use intgpt2_host::tamper::{
     Reason, SplitMix64, Twist, KINDS, SWEEP_SEED, TWISTS,
 };
 use intgpt2_host::{commitment, parse_token_file, witness, Threaded};
+
+use common::recorded;
 use intgpt2_model::{Config, Direct, Kind, Model, ProductId, Products, SEMANTICS_ID};
 
 const SYNTH: [&str; 3] = ["synth-a", "synth-b", "synth-c"];
@@ -222,7 +231,7 @@ fn every_changed_hint_is_rejected_by_the_check_of_its_place() {
         for name in SYNTH {
             scope.spawn(move || {
                 let (data, claims) = fixture(name);
-                let base = Base::new(&data, &claims[0].1).unwrap();
+                let base = Base::new(&data, &claims[0].1, recorded()).unwrap();
                 let indices: Vec<usize> = (0..base.hints.len()).step_by(stride).collect();
                 let found = sweep(&base, indices.iter().copied(), &TWISTS, SWEEP_SEED);
                 assert_eq!(found.tried, 4 * indices.len() as u64, "{name}");
@@ -245,8 +254,8 @@ fn a_sweep_notices_a_value_that_is_not_changed() {
     // The sweep must not pass when a set of hints is accepted. Here the "change" is none: the
     // generator's word is replaced by the honest value, so the native check accepts.
     let (data, claims) = fixture("synth-c");
-    let base = Base::new(&data, &claims[0].1).unwrap();
-    let mut honest = Base::new(&data, &claims[0].1).unwrap();
+    let base = Base::new(&data, &claims[0].1, recorded()).unwrap();
+    let mut honest = Base::new(&data, &claims[0].1, recorded()).unwrap();
     // A base whose recorded hints differ from the true ones in one value: changing that value
     // back by one gives the honest hints.
     honest.hints[5] = honest.hints[5].wrapping_sub(1);
@@ -315,7 +324,7 @@ fn the_sample_is_made_again_from_its_seed() {
 fn every_tamper_case_ends_natively_as_expected() {
     for name in SYNTH {
         let (data, claims) = fixture(name);
-        let base = Base::new(&data, &claims[0].1).unwrap();
+        let base = Base::new(&data, &claims[0].1, recorded()).unwrap();
         let cases = base.cases().unwrap();
         let names: Vec<&str> = cases.iter().map(|c| c.name).collect();
         // synth-b and synth-c write one token whatever the prompt is. For them no changed prompt
@@ -331,7 +340,12 @@ fn every_tamper_case_ends_natively_as_expected() {
         let (mut stops, mut accepts) = (0, 0);
         for case in &cases {
             let inputs = base.inputs(&case.change).unwrap();
-            let found = native(&inputs.weights, &inputs.claim, &inputs.hint_bytes);
+            let found = native(
+                &inputs.weights,
+                &inputs.claim,
+                &inputs.hint_bytes,
+                recorded(),
+            );
             match (&case.expect, found) {
                 (Expect::Accept, Ok(_)) => accepts += 1,
                 (Expect::Stop(want), Err(reason)) => {
@@ -400,21 +414,24 @@ fn the_cases_need_a_request_the_native_check_accepts() {
     // A reply that is not the greedy reply.
     let mut wrong = claim.clone();
     wrong.reply[0] = (wrong.reply[0] + 1) % 64;
-    assert!(Base::new(&data, &wrong).is_err());
+    assert!(Base::new(&data, &wrong, recorded()).is_err());
     // Another commitment.
     let mut wrong = claim.clone();
     wrong.commitment[3] ^= 1;
-    assert!(Base::new(&data, &wrong).is_err());
+    assert!(Base::new(&data, &wrong, recorded()).is_err());
     // A prompt of one token: accepted as a base, but too short for the list of cases.
     let (_, short) = claims.iter().find(|(_, c)| c.prompt.len() == 1).unwrap();
-    assert!(Base::new(&data, short).unwrap().cases().is_err());
+    assert!(Base::new(&data, short, recorded())
+        .unwrap()
+        .cases()
+        .is_err());
 }
 
 #[test]
 fn an_absorbed_change_leaves_every_later_value_as_it_was() {
     for name in SYNTH {
         let (data, claims) = fixture(name);
-        let base = Base::new(&data, &claims[0].1).unwrap();
+        let base = Base::new(&data, &claims[0].1, recorded()).unwrap();
         let (prompt, reply) = (&base.claim.prompt, &base.claim.reply);
         let honest = downstream(&data, prompt, reply, &base.hints).unwrap();
         // With the honest hints the forward pass that takes its products from them gives the
@@ -439,7 +456,13 @@ fn an_absorbed_change_leaves_every_later_value_as_it_was() {
         );
         // ... and the check of its product rejects it all the same.
         assert_eq!(
-            native(&data, &base.claim, &intgpt2_check::hints_to_bytes(&hints)).map(|_| ()),
+            native(
+                &data,
+                &base.claim,
+                &intgpt2_check::hints_to_bytes(&hints),
+                recorded()
+            )
+            .map(|_| ()),
             Err(Reason::Hints(base.layout.place(index).failure())),
             "{name}"
         );
@@ -464,16 +487,16 @@ fn an_absorbed_change_leaves_every_later_value_as_it_was() {
 #[test]
 fn the_native_run_names_the_first_requirement_that_fails() {
     let (data, claims) = fixture("synth-b");
-    let base = Base::new(&data, &claims[0].1).unwrap();
+    let base = Base::new(&data, &claims[0].1, recorded()).unwrap();
     let bytes = intgpt2_check::hints_to_bytes(&base.hints);
-    assert!(native(&data, &base.claim, &bytes).is_ok());
+    assert!(native(&data, &base.claim, &bytes, recorded()).is_ok());
 
     // A changed weight and hints that are too short: the commitment comes first, as in the
     // guest, which hashes the weights file before it reads a hint.
     let mut changed = data.clone();
     changed[100] ^= 1;
     let short = &bytes[..bytes.len() - 4];
-    let found = |w: &[u8], c: &Claim, h: &[u8]| native(w, c, h).map(|_| ());
+    let found = |w: &[u8], c: &Claim, h: &[u8]| native(w, c, h, recorded()).map(|_| ());
     assert_eq!(found(&changed, &base.claim, short), Err(Reason::Commitment));
     assert_eq!(
         found(&changed, &base.claim, &bytes[..bytes.len() - 1]),
@@ -518,79 +541,19 @@ fn the_native_run_names_the_first_requirement_that_fails() {
 }
 
 #[test]
-fn the_tamper_and_sweep_commands() {
+fn the_tamper_and_sweep_commands_moved_to_intgpt2_sp1() {
+    // They need the digest of the hints, SP1's Poseidon2, since milestone M7; the commands are
+    // `intgpt2-sp1 tamper --native` and `intgpt2-sp1 sweep` (crates/sp1/tests/native.rs).
     let bin = env!("CARGO_BIN_EXE_intgpt2");
-    let weights = path("tests/fixtures/synth-a.bin");
-    let (_, claims) = fixture("synth-a");
-    let dir = std::env::temp_dir().join(format!("intgpt2-tamper-test-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let request = dir.join("request.txt");
-    std::fs::write(
-        &request,
-        intgpt2_host::format_request_file(&[], &claims[0].1),
-    )
-    .unwrap();
-    let (w, r) = (weights.to_str().unwrap(), request.to_str().unwrap());
-    let run = |args: &[&str]| {
-        let out = Command::new(bin).args(args).output().unwrap();
-        (out.status.success(), String::from_utf8(out.stdout).unwrap())
-    };
-
-    let (ok, out) = run(&["tamper", "--weights", w, "--request", r]);
-    assert!(ok, "{out}");
-    assert!(
-        out.contains("\nNATIVE cases=29 passed=29 failed=0\n"),
-        "{out}"
-    );
-    assert_eq!(out.matches("\nNATIVE ").count(), 30, "{out}");
-    assert!(!out.contains("FAIL"), "{out}");
-
-    let (ok, out) = run(&["sweep", "--weights", w, "--request", r, "--sample", "40"]);
-    assert!(ok, "{out}");
-    assert!(
-        out.contains("\nSWEEP total tried=160 rejected_by_the_expected_check=160 otherwise=0\n"),
-        "{out}"
-    );
-    assert!(out.contains(&format!("seed {SWEEP_SEED}\n")), "{out}");
-    // The same seed gives the same sweep; another seed is said so.
-    let (_, again) = run(&["sweep", "--weights", w, "--request", r, "--sample", "40"]);
-    assert_eq!(out, again);
-    let (ok, other) = run(&[
-        "sweep",
-        "--weights",
-        w,
-        "--request",
-        r,
-        "--sample",
-        "40",
-        "--seed",
-        "5",
-    ]);
-    assert!(ok && other.contains("seed 5\n") && other != out, "{other}");
-    // A sample of each kind of product.
-    let (ok, out) = run(&["sweep", "--weights", w, "--request", r, "--per-kind", "5"]);
-    assert!(ok, "{out}");
-    assert!(
-        out.contains("\nSWEEP tried per kind of product: product_1=20 product_2=20 product_3=20 product_4=20 product_5=20 product_6=20 product_7=20\n"),
-        "{out}"
-    );
-    assert!(
-        out.contains("\nSWEEP total tried=140 rejected_by_the_expected_check=140 otherwise=0\n"),
-        "{out}"
-    );
-    // None of --all, --sample and --per-kind, or two of them: refused.
-    let (ok, _) = run(&["sweep", "--weights", w, "--request", r]);
-    assert!(!ok);
-    let (ok, _) = run(&[
-        "sweep",
-        "--weights",
-        w,
-        "--request",
-        r,
-        "--all",
-        "--sample",
-        "3",
-    ]);
-    assert!(!ok);
-    std::fs::remove_dir_all(&dir).unwrap();
+    for (mode, there) in [
+        ("tamper", "intgpt2-sp1 tamper --native"),
+        ("sweep", "intgpt2-sp1 sweep"),
+    ] {
+        let out = Command::new(bin).args([mode]).output().unwrap();
+        assert!(!out.status.success());
+        assert!(
+            String::from_utf8(out.stderr).unwrap().contains(there),
+            "{mode}"
+        );
+    }
 }

@@ -2,7 +2,9 @@
 //!
 //! ```text
 //! intgpt2-sp1 execute --weights FILE --request FILE [--mode plain|checked] [--hints FILE] [--no-gas]
-//! intgpt2-sp1 tamper  --weights FILE --request FILE [--only NAME,NAME...]
+//! intgpt2-sp1 check   --weights FILE --request FILE --hints FILE
+//! intgpt2-sp1 tamper  --weights FILE --request FILE [--only NAME,NAME...] [--native]
+//! intgpt2-sp1 sweep   --weights FILE --request FILE (--all | --sample N | --per-kind N) [--seed S]
 //! intgpt2-sp1 prove   --weights FILE --request FILE --hints FILE --proof OUT
 //!                     [--prover cpu|cuda|mock] [--kind compressed|core] [--count] [--log]
 //!                     [--any-program] [--unchecked]
@@ -10,6 +12,7 @@
 //!                     [--kind compressed|core] [--log]
 //! intgpt2-sp1 program
 //! intgpt2-sp1 vkey
+//! intgpt2-sp1 digests [--fixtures DIR]
 //! ```
 //!
 //! `program` runs nothing. It prints one line about the guest program this command was built
@@ -26,7 +29,27 @@
 //! `--mode checked` runs the guest in mode checked (design 2): it gets the hints as a third input,
 //! from `--hints FILE` (`intgpt2 witness` writes one) or, without that option, from a native run
 //! made here. Before the guest runs, the same check is run natively on the same hints
-//! (`intgpt2_host::check_hints`), which prints how many multiply-accumulates it made.
+//! (`intgpt2_host::check_hints`), which prints how many multiply-accumulates it made. The digest of
+//! the hints is SP1's Poseidon2 since milestone M7 (`intgpt2_sp1::digest`); the guest writes the
+//! one it computed with SP1's precompile on its standard error, and `execute` requires it to be
+//! the native one.
+//!
+//! `check`, `sweep` and `tamper --native` run natively and start no guest. They are the native
+//! side of milestones M3 and M4 and were commands of `intgpt2` (`crates/host`) until milestone M7;
+//! they moved here because they need the digest of the hints, which the top-level workspace cannot
+//! compute without SP1. `check` runs what the guest does with a hints file in mode checked and
+//! prints how many multiply-accumulates the checks took (the line `CHECKED`); it exits non-zero if
+//! a check fails. `tamper --native` makes the tamper cases of a request and runs natively what the
+//! guest would do with each: one line `NATIVE` per case. `sweep` changes hinted values one at a
+//! time, each in four ways, and requires the native check to reject every changed set of hints with
+//! the check that the place of the value implies: all values (`--all`), a seeded sample of N
+//! (`--sample`), or a seeded sample of N of each of the seven kinds of product (`--per-kind`); one
+//! line `SWEEP` per count.
+//!
+//! `digests` prints `tests/vectors/digests.txt`: the digest of the hints of every request of the
+//! synthetic models that the tests use, and of a few lists of values that try the padding, computed
+//! natively (`intgpt2_sp1::digest::vector_file`). The Python oracle and the tests of the top-level
+//! workspace read the digest from that file, and `tests/digest.rs` holds it to the guest.
 //!
 //! `--no-gas` runs without SP1's gas estimation. The report then has no cycle count and no exit
 //! code (`intgpt2_sp1::Run::exit_code`); the comparison of the public values still tells whether
@@ -65,9 +88,15 @@
 
 use std::process::ExitCode;
 
+use std::time::Instant;
+
 use intgpt2_claim::{split_public_values, MODE_CHECKED, MODE_PLAIN};
-use intgpt2_host::tamper::Base;
-use intgpt2_host::{check_hints, checked_report, hex, hints_line, parse_request_file};
+use intgpt2_host::tamper::{self, Base, Expect, SplitMix64, TWISTS};
+use intgpt2_host::{
+    check_hints, checked_report, commitment, header, hex, hints_line, parse_request_file,
+};
+use intgpt2_model::{Model, SEMANTICS_ID};
+use intgpt2_sp1::digest::{self, guest_hints_digest};
 use intgpt2_sp1::prove::{
     check_program, checked_stdin, kind_of, peak_rss_bytes, program, proof_bytes, prove, Backend,
     Kind, Proved,
@@ -81,7 +110,7 @@ use sha2::{Digest, Sha256};
 use sp1_sdk::{Elf, HashableKey, SP1Stdin};
 
 const USAGE: &str =
-    "usage: intgpt2-sp1 execute --weights FILE --request FILE [--mode plain|checked] [--hints FILE] [--no-gas]\n       intgpt2-sp1 tamper  --weights FILE --request FILE [--only NAME,NAME...]\n       intgpt2-sp1 prove   --weights FILE --request FILE --hints FILE --proof OUT [--prover cpu|cuda|mock] [--kind compressed|core] [--count] [--log] [--any-program] [--unchecked]\n       intgpt2-sp1 prove-elf --elf FILE --proof OUT [--u32 N]... [--prover cpu|cuda|mock] [--kind compressed|core] [--log]\n       intgpt2-sp1 program\n       intgpt2-sp1 vkey";
+    "usage: intgpt2-sp1 execute --weights FILE --request FILE [--mode plain|checked] [--hints FILE] [--no-gas]\n       intgpt2-sp1 check   --weights FILE --request FILE --hints FILE\n       intgpt2-sp1 tamper  --weights FILE --request FILE [--only NAME,NAME...] [--native]\n       intgpt2-sp1 sweep   --weights FILE --request FILE (--all | --sample N | --per-kind N) [--seed S]\n       intgpt2-sp1 prove   --weights FILE --request FILE --hints FILE --proof OUT [--prover cpu|cuda|mock] [--kind compressed|core] [--count] [--log] [--any-program] [--unchecked]\n       intgpt2-sp1 prove-elf --elf FILE --proof OUT [--u32 N]... [--prover cpu|cuda|mock] [--kind compressed|core] [--log]\n       intgpt2-sp1 program\n       intgpt2-sp1 vkey\n       intgpt2-sp1 digests [--fixtures DIR]";
 
 /// Shows SP1's progress log on this process and, because it inherits the variable, on the GPU
 /// server. Off unless `--log` is given.
@@ -210,8 +239,8 @@ async fn prove_request(args: &[String]) -> Result<(), String> {
             "{hints_file}: the length is not a multiple of four bytes"
         ))?;
         println!("{}", hints_line(&values));
-        let run =
-            check_hints(&data, &claim, &values).map_err(|e| format!("REJECTED natively: {e:?}"))?;
+        let run = check_hints(&data, &claim, &values, digest::guest())
+            .map_err(|e| format!("REJECTED natively: {e:?}"))?;
         println!("native check of the hints, as the guest makes it:");
         print!("{}", checked_report(&run));
         Some(run.logits_digest)
@@ -325,22 +354,207 @@ async fn prove_elf(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// `intgpt2-sp1 tamper`: every tamper case of the request, natively and through the guest.
-async fn tamper(args: &[String]) -> Result<(), String> {
-    let (mut weights, mut request, mut only) = (None, None, None);
+/// `intgpt2-sp1 tamper --native`: the tamper cases of a request, natively only, one `NATIVE` line
+/// each. Until milestone M7 this was `intgpt2 tamper`; the lines are the same.
+fn tamper_native(data: &[u8], base: &Base<'_>, start: Instant) -> Result<(), String> {
+    print!("{}", header(data, &base.cfg));
+    println!(
+        "request prompt {} reply {}",
+        base.claim.prompt.len(),
+        base.claim.reply.len()
+    );
+    println!("{}", hints_line(&base.hints));
+    let cases = base.cases()?;
+    let mut passed = 0;
+    for (i, case) in cases.iter().enumerate() {
+        let inputs = base.inputs(&case.change)?;
+        let found = tamper::native(
+            &inputs.weights,
+            &inputs.claim,
+            &inputs.hint_bytes,
+            base.digest,
+        );
+        let (ok, found) = match (&case.expect, found) {
+            (Expect::Accept, Ok(_)) => (true, "accepted".to_string()),
+            (Expect::Stop(want), Err(reason)) => (*want == reason, reason.to_string()),
+            (_, Ok(_)) => (false, "accepted".to_string()),
+            (_, Err(reason)) => (false, reason.to_string()),
+        };
+        passed += ok as usize;
+        println!(
+            "NATIVE {:02} {} {} | change: {} | expected: {} | native: {found}",
+            i + 1,
+            if ok { "pass" } else { "FAIL" },
+            case.name,
+            case.what,
+            case.expect
+        );
+    }
+    println!(
+        "NATIVE cases={} passed={passed} failed={}",
+        cases.len(),
+        cases.len() - passed
+    );
+    eprintln!(
+        "intgpt2-sp1 tamper --native: {} cases natively, {:.2} s (making the cases included)",
+        cases.len(),
+        start.elapsed().as_secs_f64()
+    );
+    if passed != cases.len() {
+        return Err("a tamper case did not end as expected in the native run".to_string());
+    }
+    Ok(())
+}
+
+/// `intgpt2-sp1 sweep`: changed hints, natively. Until milestone M7 this was `intgpt2 sweep`; the
+/// lines are the same.
+fn sweep(args: &[String]) -> Result<(), String> {
+    let (mut weights, mut request) = (None, None);
+    let (mut all, mut sample, mut per_kind, mut seed) = (false, None, None, None);
     let mut it = args.iter();
+    let number = |text: Option<&String>| -> Result<usize, String> {
+        text.ok_or(USAGE.to_string())?
+            .parse::<usize>()
+            .map_err(|e| e.to_string())
+    };
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "--weights" => weights = it.next().cloned(),
             "--request" => request = it.next().cloned(),
-            "--only" => only = Some(it.next().cloned().ok_or(USAGE)?),
+            "--all" => all = true,
+            "--sample" => sample = Some(number(it.next())?),
+            "--per-kind" => per_kind = Some(number(it.next())?),
+            "--seed" => {
+                let text = it.next().ok_or(USAGE)?;
+                seed = Some(text.parse::<u64>().map_err(|e| format!("--seed: {e}"))?);
+            }
             other => return Err(format!("unknown argument {other}\n{USAGE}")),
         }
     }
     let (weights, request) = (weights.ok_or(USAGE)?, request.ok_or(USAGE)?);
     let data = std::fs::read(&weights).map_err(|e| format!("{weights}: {e}"))?;
     let text = std::fs::read_to_string(&request).map_err(|e| format!("{request}: {e}"))?;
-    let base = Base::new(&data, &parse_request_file(&text)?)?;
+    let start = Instant::now();
+    let base = Base::new(&data, &parse_request_file(&text)?, digest::guest())?;
+    print!("{}", header(&data, &base.cfg));
+    println!(
+        "request prompt {} reply {}",
+        base.claim.prompt.len(),
+        base.claim.reply.len()
+    );
+    println!("{}", hints_line(&base.hints));
+    // The seed of the sample and of the changed values. Written down so that the same changes can
+    // be made again.
+    let seed = seed.unwrap_or(tamper::SWEEP_SEED);
+    let mut rng = SplitMix64(seed);
+    let (indices, how): (Vec<usize>, String) = match (all, sample, per_kind) {
+        (true, None, None) => ((0..base.hints.len()).collect(), "all".to_string()),
+        (false, Some(count), None) => (
+            tamper::sample(base.hints.len(), count, &mut rng),
+            "a sample over all hints".to_string(),
+        ),
+        (false, None, Some(count)) => (
+            tamper::sample_per_kind(&base.layout, count, &mut rng),
+            format!("a sample of {count} of each kind of product"),
+        ),
+        _ => {
+            return Err(format!(
+                "sweep needs one of --all, --sample N and --per-kind N\n{USAGE}"
+            ))
+        }
+    };
+    println!(
+        "sweep: {} of {} hinted values, each changed in {} ways, one value changed at a time; {how}; seed {seed}",
+        indices.len(),
+        base.hints.len(),
+        TWISTS.len()
+    );
+    let found = tamper::sweep(&base, indices, &TWISTS, rng.next());
+    print!("{}", tamper::sweep_report(&found));
+    eprintln!(
+        "intgpt2-sp1 sweep: {} native checks, 1 thread, {:.2} s",
+        found.tried,
+        start.elapsed().as_secs_f64()
+    );
+    if found.tried != found.as_expected {
+        return Err("a changed hint was not rejected by the expected check".to_string());
+    }
+    Ok(())
+}
+
+/// `intgpt2-sp1 check`: what the guest does with a hints file in mode checked, natively. Until
+/// milestone M7 this was `intgpt2 check`; it now also prints the digest of the hints.
+fn check_command(args: &[String]) -> Result<(), String> {
+    let (mut weights, mut request, mut hints_file) = (None, None, None);
+    let mut it = args.iter();
+    while let Some(arg) = it.next() {
+        match arg.as_str() {
+            "--weights" => weights = it.next().cloned(),
+            "--request" => request = it.next().cloned(),
+            "--hints" => hints_file = it.next().cloned(),
+            other => return Err(format!("unknown argument {other}\n{USAGE}")),
+        }
+    }
+    let (weights, request) = (weights.ok_or(USAGE)?, request.ok_or(USAGE)?);
+    let hints_file = hints_file.ok_or(USAGE)?;
+    let data = std::fs::read(&weights).map_err(|e| format!("{weights}: {e}"))?;
+    let text = std::fs::read_to_string(&request).map_err(|e| format!("{request}: {e}"))?;
+    let claim = parse_request_file(&text)?;
+    if claim.commitment != commitment(&data) {
+        return Err("the request names another weights file: the commitments differ".to_string());
+    }
+    if claim.semantics != SEMANTICS_ID.as_bytes() {
+        return Err(format!(
+            "the request names another semantics identifier than {SEMANTICS_ID}"
+        ));
+    }
+    let model = Model::new(&data).map_err(|e| format!("weights file: {e:?}"))?;
+    print!("{}", header(&data, &model.w.cfg));
+    let positions = claim.prompt.len() + claim.reply.len();
+    drop(model);
+    let start = Instant::now();
+    let bytes = std::fs::read(&hints_file).map_err(|e| format!("{hints_file}: {e}"))?;
+    let hints = intgpt2_check::hints_from_bytes(&bytes).ok_or(format!(
+        "{hints_file}: the length is not a multiple of four bytes"
+    ))?;
+    drop(bytes);
+    println!("{}", hints_line(&hints));
+    let run = check_hints(&data, &claim, &hints, digest::guest())
+        .map_err(|e| format!("REJECTED {e:?}"))?;
+    print!("{}", checked_report(&run));
+    println!("ACCEPTED: every product of the request was taken from the hints and passed its check, every hint was used, and the reply is the greedy reply");
+    eprintln!(
+        "intgpt2-sp1 check: {positions} positions, 1 thread, {:.2} s (weights file read before the clock started; reading {hints_file} included)",
+        start.elapsed().as_secs_f64()
+    );
+    Ok(())
+}
+
+/// `intgpt2-sp1 tamper`: every tamper case of the request, natively and through the guest; with
+/// `--native`, natively only.
+async fn tamper(args: &[String]) -> Result<(), String> {
+    let (mut weights, mut request, mut only, mut native_only) = (None, None, None, false);
+    let mut it = args.iter();
+    while let Some(arg) = it.next() {
+        match arg.as_str() {
+            "--weights" => weights = it.next().cloned(),
+            "--request" => request = it.next().cloned(),
+            "--only" => only = Some(it.next().cloned().ok_or(USAGE)?),
+            "--native" => native_only = true,
+            other => return Err(format!("unknown argument {other}\n{USAGE}")),
+        }
+    }
+    let (weights, request) = (weights.ok_or(USAGE)?, request.ok_or(USAGE)?);
+    let data = std::fs::read(&weights).map_err(|e| format!("{weights}: {e}"))?;
+    let text = std::fs::read_to_string(&request).map_err(|e| format!("{request}: {e}"))?;
+    let start = Instant::now();
+    let base = Base::new(&data, &parse_request_file(&text)?, digest::guest())?;
+    if native_only {
+        if only.is_some() {
+            return Err(format!("--only and --native do not go together\n{USAGE}"));
+        }
+        return tamper_native(&data, &base, start);
+    }
     println!(
         "request prompt {} reply {} commitment {}",
         base.claim.prompt.len(),
@@ -395,6 +609,20 @@ async fn run() -> Result<(), String> {
     }
     match args.first().map(String::as_str) {
         Some("tamper") => return tamper(&args[1..]).await,
+        Some("check") => return check_command(&args[1..]),
+        Some("digests") => {
+            let dir = match &args[1..] {
+                [] => "tests/fixtures".to_string(),
+                [flag, dir] if flag == "--fixtures" => dir.clone(),
+                _ => return Err(USAGE.to_string()),
+            };
+            print!(
+                "{}",
+                intgpt2_sp1::digest::vector_file(std::path::Path::new(&dir))?
+            );
+            return Ok(());
+        }
+        Some("sweep") => return sweep(&args[1..]),
         Some("prove") => return prove_request(&args[1..]).await,
         Some("prove-elf") => return prove_elf(&args[1..]).await,
         _ => {}
@@ -444,12 +672,12 @@ async fn run() -> Result<(), String> {
             None => hints(&claim, &data)?,
         };
         println!("{}", hints_line(&values));
-        let native_check =
-            check_hints(&data, &claim, &values).map_err(|e| format!("REJECTED natively: {e:?}"))?;
+        let native_check = check_hints(&data, &claim, &values, digest::guest())
+            .map_err(|e| format!("REJECTED natively: {e:?}"))?;
         println!("native check of the hints, as the guest makes it:");
         print!("{}", checked_report(&native_check));
         let bytes = intgpt2_check::hints_to_bytes(&values);
-        (Some(bytes), Some(native_check.logits_digest))
+        (Some(bytes), Some(native_check))
     } else {
         (None, None)
     };
@@ -497,9 +725,32 @@ async fn run() -> Result<(), String> {
         reference.attention_weights, reference.attention_zeros
     );
     let mut checks = check(&run, &claim, &reference).map_err(|e| format!("MISMATCH {e}"))?;
-    if let Some(digest) = checked_digest {
+    if let Some(native_check) = checked_digest {
+        // The digest of the hints: the guest's, made with SP1's precompile, and the native one.
+        let hints_digest = native_check.hints_digest;
+        match guest_hints_digest(&run.stderr) {
+            Some(guest) if guest == hints_digest => checks.push(format!(
+                "digest of the hints of the guest ({}) equals the native one: {}",
+                digest::guest_name(),
+                hex(&hints_digest)
+            )),
+            Some(guest) => {
+                return Err(format!(
+                    "MISMATCH digest of the hints: guest {}, native {}",
+                    hex(&guest),
+                    hex(&hints_digest)
+                ))
+            }
+            None => {
+                return Err(
+                    "MISMATCH the guest wrote no digest of the hints on its standard error"
+                        .to_string(),
+                )
+            }
+        }
         // Three computations of the same logits: the guest with hinted products, the native code
         // with hinted products, and the native code that computes its products.
+        let digest = native_check.logits_digest;
         if digest != reference.logits_digest {
             return Err(format!(
                 "MISMATCH logits: native with hints {}, native {}",

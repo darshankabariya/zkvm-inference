@@ -13,6 +13,7 @@ use std::path::PathBuf;
 use intgpt2_claim::{split_public_values, Claim, MODE_CHECKED, MODE_PLAIN};
 use intgpt2_host::{check_hints, commitment, parse_token_file};
 use intgpt2_model::{Model, SEMANTICS_ID};
+use intgpt2_sp1::digest::{self, guest_hints_digest};
 use intgpt2_sp1::*;
 
 const SYNTH: [&str; 3] = ["synth-a", "synth-b", "synth-c"];
@@ -305,8 +306,15 @@ async fn mode_checked_gives_the_digests_of_mode_plain_and_of_the_native_run() {
             assert_eq!(plain_committed.mode, MODE_PLAIN);
             assert_eq!(digest, plain_digest, "{name} {ident}");
             // ... and so does the check run natively on the same hints.
-            let native_check = check_hints(&data, &claim, &values).unwrap();
+            let native_check = check_hints(&data, &claim, &values, digest::guest()).unwrap();
             assert_eq!(digest, native_check.logits_digest, "{name} {ident}");
+            // The digest of the hints that the guest computed with SP1's precompile and wrote on
+            // its standard error is the native one (milestone M7).
+            assert_eq!(
+                guest_hints_digest(&run.stderr),
+                Some(native_check.hints_digest),
+                "{name} {ident}"
+            );
             seen += 1;
         }
     }
@@ -356,7 +364,7 @@ async fn one_wrong_hinted_value_makes_the_guest_fail() {
                 assert!(run.committed().is_empty(), "{name} {ident}: {what}");
                 // The native run of the check rejects the same hints.
                 assert!(
-                    check_hints(&data, &claim, &wrong).is_err(),
+                    check_hints(&data, &claim, &wrong, digest::guest()).is_err(),
                     "{name} {ident}: {what}"
                 );
             }
@@ -375,7 +383,7 @@ async fn one_wrong_hinted_value_makes_the_guest_fail() {
             "{name} {ident}: a product 7 value changed"
         );
         assert_eq!(
-            check_hints(&data, &claim, &wrong),
+            check_hints(&data, &claim, &wrong, digest::guest()),
             Err(intgpt2_host::Rejected::Check(
                 intgpt2_check::Failure::Check {
                     kind: intgpt2_model::Kind::Head,
@@ -441,7 +449,7 @@ async fn hints_the_guest_must_refuse() {
     let run = execute_checked(&client, &wrong, &data, &wrong_values, true).await;
     assert_ne!(run.exit_code(), Some(0));
     assert_eq!(
-        check_hints(&data, &wrong, &wrong_values),
+        check_hints(&data, &wrong, &wrong_values, digest::guest()),
         Err(intgpt2_host::Rejected::Reply(1))
     );
 
@@ -509,9 +517,10 @@ async fn the_cycle_tracker_accounts_for_mode_checked() {
         assert_eq!(get(name).1, 1, "{name}");
     }
 
-    // SHA-256 compressions: the weights file, the hints, the logits and the public values, as in
-    // mode plain plus the hints; the message of the seed; and two hashes of one block for every
-    // four entries of a challenge vector (SPEC-0002, section 6).
+    // SHA-256 compressions: the weights file, the logits and the public values, as in mode plain;
+    // the message of the seed; and two hashes of one block for every four entries of a challenge
+    // vector (SPEC-0002, section 6). The hints go through SP1's Poseidon2 precompile since
+    // milestone M7: one call for the number of bytes and one for every six values or part of six.
     let blocks = |bytes: u64| (bytes + 9).div_ceil(64);
     let (p, r) = (claim.prompt.len() as u64, claim.reply.len() as u64);
     let (d, f, v, dh) = (
@@ -528,11 +537,14 @@ async fn the_cycle_tracker_accounts_for_mode_checked() {
         + vector(v)
         + layers * heads * (vector(p + r) + vector(dh));
     let want = blocks(data.len() as u64)
-        + blocks(4 * values.len() as u64)
         + blocks(logits_bytes)
         + blocks(public_bytes)
         + blocks(seed_bytes)
         + challenge_hashes;
     assert_eq!(run.syscall("SHA_COMPRESS"), want);
     assert_eq!(run.syscall("SHA_EXTEND"), want);
+    assert_eq!(
+        run.syscall("POSEIDON2"),
+        1 + (values.len() as u64).div_ceil(6)
+    );
 }

@@ -1,7 +1,11 @@
 //! The host side of mode checked on the synthetic models of `tests/fixtures/`: the witness writes
 //! the hints the NumPy reference gives (`tests/fixtures/NAME.hints.txt`, made by
 //! `convert/intgpt2/checkvec.py`), on one thread and on several; the native run of the check
-//! accepts them and rejects changed ones; and the two commands, `witness` and `check`.
+//! accepts them and rejects changed ones; and the command `witness`. The command `check` is
+//! `intgpt2-sp1 check` since milestone M7, and `crates/sp1/tests/digest.rs` tests it; the native
+//! check takes the digest of the hints from `tests/vectors/digests.txt` here (`common::Recorded`).
+
+mod common;
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -13,6 +17,8 @@ use intgpt2_host::{
     Threaded,
 };
 use intgpt2_model::{Direct, Kind, SEMANTICS_ID};
+
+use common::Recorded;
 
 const SYNTH: [&str; 3] = ["synth-a", "synth-b", "synth-c"];
 // As in convert/intgpt2/synth.py.
@@ -93,8 +99,9 @@ fn the_witness_writes_the_hints_of_the_numpy_reference() {
             assert_eq!(w.top, native.top, "{name} {ident}");
             assert_eq!(w.top, claim.reply, "{name} {ident}");
 
-            let run = check_hints(&data, claim, &w.hints).unwrap();
+            let run = check_hints(&data, claim, &w.hints, &Recorded::load()).unwrap();
             assert_eq!(hex(&run.seed), words[7], "{name} {ident}");
+            assert_eq!(hex(&run.hints_digest), words[9], "{name} {ident}");
             assert_eq!(run.logits_digest, native.logits_digest, "{name} {ident}");
             assert_eq!(run.stats.hints, w.hints.len() as u64);
         }
@@ -106,13 +113,14 @@ fn the_native_check_rejects_what_the_guest_must_reject() {
     let (data, claims) = fixture("synth-b");
     let (_, claim) = &claims[0];
     let w = witness(&data, &claim.prompt, &claim.reply, &mut Direct).unwrap();
-    assert!(check_hints(&data, claim, &w.hints).is_ok());
+    let digest = Recorded::load();
+    assert!(check_hints(&data, claim, &w.hints, &digest).is_ok());
 
     // A changed hint: the check of its product fails.
     let mut wrong = w.hints.clone();
     wrong[7] += 1;
     assert_eq!(
-        check_hints(&data, claim, &wrong),
+        check_hints(&data, claim, &wrong, &digest),
         Err(Rejected::Check(Failure::Check {
             kind: Kind::Attn,
             block: 0,
@@ -122,20 +130,20 @@ fn the_native_check_rejects_what_the_guest_must_reject() {
     );
     // Hints of another length.
     assert!(matches!(
-        check_hints(&data, claim, &w.hints[1..]),
+        check_hints(&data, claim, &w.hints[1..], &digest),
         Err(Rejected::Check(Failure::Length { .. }))
     ));
     // Another commitment, another semantics identifier, a weights file that is not valid.
     let mut other = claim.clone();
     other.commitment[0] ^= 1;
     assert!(matches!(
-        check_hints(&data, &other, &w.hints),
+        check_hints(&data, &other, &w.hints, &digest),
         Err(Rejected::Input(_))
     ));
     let mut other = claim.clone();
     other.semantics = b"intgpt2-v0".to_vec();
     assert!(matches!(
-        check_hints(&data, &other, &w.hints),
+        check_hints(&data, &other, &w.hints, &digest),
         Err(Rejected::Input(_))
     ));
     // A reply that is not the greedy reply, with the honest hints of that reply: every check
@@ -145,11 +153,14 @@ fn the_native_check_rejects_what_the_guest_must_reject() {
     let hints = witness(&data, &other.prompt, &other.reply, &mut Direct)
         .unwrap()
         .hints;
-    assert_eq!(check_hints(&data, &other, &hints), Err(Rejected::Reply(2)));
+    assert_eq!(
+        check_hints(&data, &other, &hints, &digest),
+        Err(Rejected::Reply(2))
+    );
 }
 
 #[test]
-fn the_witness_and_check_commands() {
+fn the_witness_command_and_where_check_went() {
     let bin = env!("CARGO_BIN_EXE_intgpt2");
     let weights = path("tests/fixtures/synth-a.bin");
     let w = weights.to_str().unwrap();
@@ -185,22 +196,15 @@ fn the_witness_and_check_commands() {
     )));
     assert!(out.contains("reply is the greedy reply: yes\n"));
 
-    let (ok, out) = run(&["check", "--weights", w, "--request", r, "--hints", h]);
-    assert!(ok, "{out}");
-    assert!(out.contains(&format!("seed {}\n", line[7])));
-    assert!(out.contains("\nCHECKED hints="));
-    assert!(out.contains("\nACCEPTED: "));
-
-    // One byte of the hints changed: the command fails and does not print ACCEPTED.
-    let mut changed = bytes.clone();
-    changed[bytes.len() / 2] ^= 1;
-    std::fs::write(&hints, &changed).unwrap();
-    let (ok, out) = run(&["check", "--weights", w, "--request", r, "--hints", h]);
-    assert!(!ok);
-    assert!(!out.contains("ACCEPTED"));
-    // A file that is not a whole number of values.
-    std::fs::write(&hints, &bytes[..bytes.len() - 1]).unwrap();
-    let (ok, _) = run(&["check", "--weights", w, "--request", r, "--hints", h]);
-    assert!(!ok);
+    // `check` needs the digest of the hints, SP1's Poseidon2, and moved to intgpt2-sp1 at
+    // milestone M7: the command says so and fails.
+    let out = Command::new(bin)
+        .args(["check", "--weights", w, "--request", r, "--hints", h])
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    assert!(String::from_utf8(out.stderr)
+        .unwrap()
+        .contains("intgpt2-sp1 check"));
     std::fs::remove_dir_all(&dir).unwrap();
 }

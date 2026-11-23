@@ -15,6 +15,7 @@
 //! [`tamper`] runs the tamper cases of milestone M4 through the guest. [`prove`] proves the guest
 //! (milestone M5).
 
+pub mod digest;
 pub mod prove;
 pub mod tamper;
 

@@ -112,7 +112,7 @@ fi
 say "The witness: the native run that writes the hints, and the check of them run natively"
 run "$INT witness --weights $W --request $REQUEST --out $HINTS 2>&1"
 run "wc -c < $HINTS"
-run "$INT check --weights $W --request $REQUEST --hints $HINTS 2>&1"
+run "$SP1 check --weights $W --request $REQUEST --hints $HINTS 2>&1"
 
 say "Clause 1: the same request passes in mode checked"
 run "$INT request --weights $W --request $REQUEST 2>&1 | tee $OUT/native.txt"

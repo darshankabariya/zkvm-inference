@@ -19,14 +19,21 @@
 //! Every run is made with SP1's gas estimation on, because the executor reports an exit code only
 //! then ([`crate::Run::exit_code`]).
 //!
+//! Since milestone M7 the guest writes the digest of the hints on its standard error once it has
+//! computed it with SP1's precompile; where it did, that digest must also be the one computed
+//! natively for the same hints ([`crate::digest`]), or the case does not pass.
+//!
 //! **No security claim.** A case that passes shows that this change was refused. Nothing is
 //! proved here, and nothing is shown about changes that were not tried.
 
 use std::time::Duration;
 
+use intgpt2_check::hints_from_bytes;
+use intgpt2_host::hex;
 use intgpt2_host::tamper::{native as native_steps, Base, Case, Expect, Reason};
 use sp1_sdk::LightProver;
 
+use crate::digest::guest_hints_digest;
 use crate::{check, execute_raw_checked, native as native_reference, Run};
 
 /// How one case ended.
@@ -45,20 +52,39 @@ pub struct Outcome {
     pub wall: Duration,
 }
 
-/// What a run of the guest looks like from the host, in one line.
+/// What a run of the guest looks like from the host, in one line. The line with the digest of the
+/// hints, which every run in mode checked writes once it has hashed them, is left out of it.
 pub fn describe(run: &Run) -> String {
     let code = match run.exit_code() {
         Some(code) => format!("exit code {code}"),
         None => "exit code not reported".to_string(),
     };
     let values = format!("{} bytes of public values", run.committed().len());
+    let other: Vec<&str> = run
+        .stderr
+        .lines()
+        .filter(|line| !line.trim().is_empty() && !line.starts_with("hints digest "))
+        .collect();
     match run.panic() {
         Some(p) => format!("{code}, {values}, panic at {}: {}", p.location, p.message),
-        None if run.stderr.trim().is_empty() => format!("{code}, {values}, no panic"),
-        None => format!(
-            "{code}, {values}, standard error: {}",
-            run.stderr.trim().replace('\n', " / ")
-        ),
+        None if other.is_empty() => format!("{code}, {values}, no panic"),
+        None => format!("{code}, {values}, standard error: {}", other.join(" / ")),
+    }
+}
+
+/// If the guest wrote the digest of the hints, whether it is the one computed natively for the same
+/// bytes. `None` if it wrote none, which is what a guest that stops before it hashes the hints does.
+pub fn digest_fault(run: &Run, base: &Base<'_>, hint_bytes: &[u8]) -> Option<String> {
+    let guest = guest_hints_digest(&run.stderr)?;
+    let native = hints_from_bytes(hint_bytes).map(|hints| base.digest.digest(&hints));
+    match native {
+        Some(native) if native == guest => None,
+        Some(native) => Some(format!(
+            "the guest's digest of the hints is {}, the native one {}",
+            hex(&guest),
+            hex(&native)
+        )),
+        None => Some("the guest hashed hints that are not a whole number of values".to_string()),
     }
 }
 
@@ -104,7 +130,12 @@ pub async fn run_case(client: &LightProver, base: &Base<'_>, case: &Case) -> Out
     let inputs = base
         .inputs(&case.change)
         .unwrap_or_else(|e| panic!("{}: {e}", case.name));
-    let native = native_steps(&inputs.weights, &inputs.claim, &inputs.hint_bytes);
+    let native = native_steps(
+        &inputs.weights,
+        &inputs.claim,
+        &inputs.hint_bytes,
+        base.digest,
+    );
     let mut faults = Vec::new();
     let native_words = match (&case.expect, &native) {
         (Expect::Accept, Ok(_)) => "accepted".to_string(),
@@ -128,10 +159,11 @@ pub async fn run_case(client: &LightProver, base: &Base<'_>, case: &Case) -> Out
         client,
         &inputs.claim.encode(),
         &inputs.weights,
-        inputs.hint_bytes,
+        inputs.hint_bytes.clone(),
         true,
     )
     .await;
+    faults.extend(digest_fault(&run, base, &inputs.hint_bytes));
     match &case.expect {
         Expect::Stop(reason) => faults.extend(stop_faults(&run, reason)),
         Expect::Accept => {

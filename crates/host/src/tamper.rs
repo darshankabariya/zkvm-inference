@@ -22,7 +22,7 @@
 use std::borrow::Cow;
 use std::fmt;
 
-use intgpt2_check::{hints_from_bytes, hints_to_bytes, Failure};
+use intgpt2_check::{hints_from_bytes, hints_to_bytes, Failure, ValuesDigest};
 use intgpt2_claim::{Claim, MODE_CHECKED};
 use intgpt2_model::{
     Config, Kind, Logits, Model, Observer, ProductId, Products, Stage, SEMANTICS_ID,
@@ -322,8 +322,14 @@ impl fmt::Display for Reason {
 
 /// What the guest's steps give natively for these inputs: the claim, the weights file and the
 /// hints as the bytes the guest would read. `Ok` if every requirement is met; otherwise the first
-/// one that is not, in the guest's order.
-pub fn native(weights_file: &[u8], claim: &Claim, hint_bytes: &[u8]) -> Result<CheckedRun, Reason> {
+/// one that is not, in the guest's order. `digest` gives the digest of the hints, as for
+/// [`check_hints`].
+pub fn native(
+    weights_file: &[u8],
+    claim: &Claim,
+    hint_bytes: &[u8],
+    digest: &dyn ValuesDigest,
+) -> Result<CheckedRun, Reason> {
     let rejected = |r: Rejected| match r {
         Rejected::Input(text) if text == "the commitments differ" => Reason::Commitment,
         Rejected::Input(text) => Reason::Input(text),
@@ -331,10 +337,10 @@ pub fn native(weights_file: &[u8], claim: &Claim, hint_bytes: &[u8]) -> Result<C
         Rejected::Reply(i) => Reason::Reply(i),
     };
     match hints_from_bytes(hint_bytes) {
-        Some(hints) => check_hints(weights_file, claim, &hints).map_err(rejected),
+        Some(hints) => check_hints(weights_file, claim, &hints, digest).map_err(rejected),
         // The guest looks at the claim and the weights file before it looks at the hints: run
         // those steps on no hints at all, and only if they pass is the byte count the reason.
-        None => match check_hints(weights_file, claim, &[]).map_err(rejected) {
+        None => match check_hints(weights_file, claim, &[], digest).map_err(rejected) {
             Err(Reason::Hints(_)) | Err(Reason::Reply(_)) | Ok(_) => Err(Reason::HintBytes),
             Err(other) => Err(other),
         },
@@ -583,6 +589,9 @@ pub struct Inputs<'a> {
 /// A request the guest accepts, with what the cases are made from.
 pub struct Base<'a> {
     pub weights: &'a [u8],
+    /// What gives the digest of the hints to every native run of the check made from this base
+    /// ([`check_hints`]).
+    pub digest: &'a dyn ValuesDigest,
     /// The claim, in mode checked.
     pub claim: Claim,
     /// The hints the witness wrote for it.
@@ -595,7 +604,11 @@ impl<'a> Base<'a> {
     /// Fails unless the claim names this weights file and this semantics, the reply is the greedy
     /// reply, and the native check accepts the hints of the witness: a tamper test means
     /// something only if the request it starts from passes.
-    pub fn new(weights: &'a [u8], claim: &Claim) -> Result<Base<'a>, String> {
+    pub fn new(
+        weights: &'a [u8],
+        claim: &Claim,
+        digest: &'a dyn ValuesDigest,
+    ) -> Result<Base<'a>, String> {
         let claim = Claim {
             mode: MODE_CHECKED,
             ..claim.clone()
@@ -624,10 +637,11 @@ impl<'a> Base<'a> {
                 layout.len
             ));
         }
-        check_hints(weights, &claim, &w.hints)
+        check_hints(weights, &claim, &w.hints, digest)
             .map_err(|e| format!("the native check rejects the honest request: {e:?}"))?;
         Ok(Base {
             weights,
+            digest,
             claim,
             hints: w.hints,
             cfg,
@@ -1228,7 +1242,7 @@ pub fn sweep(
         for twist in twists {
             let t = TWISTS.iter().position(|x| x == twist).unwrap();
             hints[index] = twist.apply(base.hints[index], &mut rng);
-            let found = check_hints(base.weights, &base.claim, &hints).map(|_| ());
+            let found = check_hints(base.weights, &base.claim, &hints, base.digest).map(|_| ());
             out.tried += 1;
             out.by_twist[t].0 += 1;
             out.by_kind[kind] += 1;
