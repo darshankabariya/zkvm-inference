@@ -33,7 +33,8 @@ what is still a guess. It contains no build planning; that lives in `../plan/`.
     (measured; "What part B of milestone M5 showed"; before them a small synthetic model, on a laptop's CPU).
     On 23 Nov 2026 the full request of 512 + 512 tokens: 6358.076 s of proving on the same kind of machine, a
     proof of 1,276,755 bytes, verified in the same way (measured; "What milestone M6 showed"). Its serving
-    time was not measured, so no multiple of GPT-2 is known. No security claim is made for the check: a
+    time was measured afterwards on the same model of card, with vLLM: proving the full request took
+    2.05 x 10^5 times serving it, one L40S over one L40S (derived; `01-baseline.md`, section 6). No security claim is made for the check: a
     changed input that was refused says nothing about the ones that were not tried.
 
 ## The three paths
@@ -116,7 +117,10 @@ demo for each design; open it in a browser.
   rate 7,025 s (projected). And, at milestone M6 on 23 Nov 2026, one of the full request of 512 + 512 tokens:
   6358.076 s (measured), 3,477,268 cycles per second, 0.895 and 0.905 times the two projections by cycles
   (derived). One proof of each request; the GPU was not busy all the time, and what limited the rate was not
-  measured. The time to serve GPT-2 124M was not measured, so its multiple of serving cost is not known.
+  measured. The time to serve GPT-2 124M was measured on 23 Nov 2026 with vLLM on the same model of card: 0.0310
+  GPU-seconds per reply of 512 + 512 tokens at full load, so a multiple of 2.05 x 10^5 for the full request,
+  1.02 x 10^6 and 2.51 x 10^6 for the two short ones (derived; `../research/runs/serving-time.md`). Serving was
+  not tuned, and the float model was served, the integer one proved.
 
 ## Questions that would move the picture most
 

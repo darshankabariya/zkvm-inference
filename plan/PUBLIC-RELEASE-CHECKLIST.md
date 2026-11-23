@@ -35,15 +35,18 @@ Tick every box in one pull request. The switch from private to public is the own
 
 - [ ] The README says in its first lines what exists: since milestone M5 a command that proves and a
       verifier, and of GPT-2 one proof of each of three requests, of 16 + 16 and 64 + 64 tokens (M5) and of
-      the full request of 512 + 512 tokens (M6), with no security claim and no multiple of serving cost for
-      GPT-2, if that is still true. Since milestone M2 there is a
+      the full request of 512 + 512 tokens (M6), with no security claim; and the multiple of serving cost
+      of GPT-2 124M measured since on the same model of card, 2.05 x 10^5 for the full request, with what it is
+      not (one L40S over one L40S, serving untuned, float served and integer proved), if that is still true. Since milestone M2 there is a
       guest program, and since milestone M3 it checks its matrix products instead of computing them; the README
       must not present the check as sound or secure.
 - [ ] The rental provider's clause on benchmarks was decided on before any proving time measured on a
       rented machine is published (`research/evidence/sp1-findings.md`, section H13); no rental price and no
       offer of the card of part B of M5 is tracked. Part B's proving time is tracked since 23 Nov 2026
       (`research/runs/M5-exit-test.md`, and the documents that quote it), and so is the proving time of M6
-      (`research/runs/M6-exit-test.md`), so this comes before the repository goes public.
+      (`research/runs/M6-exit-test.md`), so this comes before the repository goes public. The serving times
+      of GPT-2 124M were measured on a rented machine too, from the same provider, and are tracked since
+      24 Nov 2026 (`research/runs/serving-time.md`): the same decision covers them.
 - [ ] The provider's clause on prices was decided on for the rental index that the money figures use,
       which ethproofs makes from that provider's RTX 5090 offers (section H13 says which files have it or
       figures computed from it): it stays, is replaced or is taken out.

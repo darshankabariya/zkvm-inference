@@ -2032,3 +2032,60 @@ cost-versus-serving multiple of GPT-2 124M is stated: the time to serve it was n
    program, its key and every proof, so it waits for the next change of the guest that is made for another
    reason.
 5. The approval of the section of `CLAUDE.md` on milestone M5 (`plan/PUBLIC-RELEASE-CHECKLIST.md`), as before.
+
+## 24 Nov 2026: the time to serve GPT-2 124M, and the multiple of each proof
+
+**The serving half of the yardstick for GPT-2 124M is measured**, on the model of card of the proofs. The float
+GPT-2 124M of OpenAI's release, in bfloat16, was served with vLLM 0.11.0 on 23 Nov 2026 on a rented machine with
+one NVIDIA L40S, at full load, three timed runs at each of two levels of concurrency: 4.1684 x 10^-4,
+1.4106 x 10^-3 and 3.0962 x 10^-2 GPU-seconds per reply of 16 + 16, 64 + 64 and 512 + 512 tokens (derived from
+measured wall times). Over the proving times of M5 and M6 that is a multiple of **2.51 x 10^6, 1.02 x 10^6 and
+2.05 x 10^5** (derived). Transcript: `research/runs/serving-time.md`. Derived figures:
+`python3 -I model/serving.py`. Not a milestone of the build plan: the item of `plan/ROADMAP.md` that M6 left.
+
+**What the multiple is not.** It is one L40S over one L40S, not the benchmark's H200, and no conversion is
+applied. The float model was served and the integer model proved. The proving time is SP1's prover alone,
+without generation, which the yardstick counts in. Serving was not tuned: the GPU was at 90 % utilisation or
+more in 4 of 1,335 samples taken while a model was loaded (measured), so a busier server would raise every
+multiple. One proof of each request.
+
+### Who did what
+
+- The owner asked in the session that directs the build for the serving time to be measured on a GPU,
+  averaged over runs, and to be compared with the proving times, and allowed a GPU to be rented after a stated
+  cost. That session rented the machine, ran the commands, copied the files off, gave the machine back and, on
+  the owner's later word in the same session to store the result in the repository, wrote this record and
+  these changes. No build session took part. No price, no cost and no account is recorded here.
+- The first attempt stopped before serving anything: pip installed transformers 5.24.0 with vLLM 0.11.0, which
+  then fails on GPT-2's tokenizer. The session installed transformers 4.57.6 in its place and ran again; that
+  command is not in any copied file, and the record says so. The machine was idle from 17:32Z to 18:03Z between
+  the two, because the session's watcher did not see the first attempt stop.
+
+### What was built here
+
+- `scripts/serve-gpt2.py`: the serving script, the same bytes as the `serve.py` that ran. `scripts/serve-gpt2-gpu.sh`:
+  the set-up, the pin of transformers and the run in one file; it was not run as one file, and its header lists
+  what differs from the three steps that ran.
+- `model/serving.py`: reads the serving lines and samples from the record and the proving times from the
+  records of M5 and M6 (through `model/m5_proof.py`), and prints b, the multiples, the requests served alone,
+  the ratios the documents quote and how busy the GPU was. Tests: `tests/serving/test_serving.py`, on a
+  made-up file that says so, on lines it must refuse and on the record; `scripts/test-all.sh` runs both.
+- No program changed, and no figure of a proof.
+
+### What changed in the documents
+
+`README.md` (status, the note under the table of Llama 3.1 8B, the row of M6 on serving, a new "Serving GPT-2
+124M", the map, reproduce), `docs/01-baseline.md` (section 6), `docs/02-designs.md` (the introduction, "The
+multiple for GPT-2 124M", a row in the comparison with the benchmark's provers), `docs/05-open-questions.md`
+(the introduction, two lines of "What milestone M6 showed", new "What the serving run showed"), `docs/FAQ.md`,
+`docs/README.md`, `docs/explainer.html` (the note), `plan/ARCHITECTURE.md`, `plan/ROADMAP.md` (the item done, a
+new one on tuned serving), `plan/MASTER-SESSION-PROMPT.md`, `plan/PUBLIC-RELEASE-CHECKLIST.md`, `CLAUDE.md`
+(layout, tests and figures lines), `tests/README.md`. Left as history: the records of M5 and M6 and the
+entries of this log above this one, which say that the serving time was not measured.
+
+### Left for the owner
+
+1. **Publishing.** The serving times were measured on a machine from the same rental provider as the proofs,
+   so the decision on its clause on benchmarks covers them too (`plan/PUBLIC-RELEASE-CHECKLIST.md`).
+2. **Whether to serve again with a tuned set-up**, or on the benchmark's card, before the multiple is quoted
+   outside this repository (`plan/ROADMAP.md`). Needs a GPU.

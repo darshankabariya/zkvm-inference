@@ -4,7 +4,9 @@ Computed 20 Nov 2026. Every derived number in sections 1 to 4 is printed by `pyt
 Grades are defined in the README. No zkVM was run for those sections. Section 5, added on 22 Nov 2026,
 sets one of their inputs, the instructions per multiply-accumulate, beside a run in SP1's executor.
 Section 6, added on 23 Nov 2026 after milestone M6, sets the proving rates measured on a GPU for this
-project's design 2 guest beside the published rates of section 3.4, and says what they do not measure.
+project's design 2 guest beside the published rates of section 3.4, and says what they do not measure; on
+24 Nov 2026 it got the time to serve GPT-2 124M on the same model of card, and with it that model's
+multiple.
 
 ## Short answer
 
@@ -327,9 +329,40 @@ What this does and does not change here:
   full request `nvidia-smi` gave 0 % utilisation in 317 of 1241 samples and 45.4 % on average (samples
   measured, average derived). So the rate is one of the machine, GPU and host together, and what limited it
   was not measured; it is not a figure of the card's cost per cell.
-- **The yardstick.** For GPT-2 124M the proving side of the multiple of section 1 is now measured once:
-  6358.076 s of one L40S for the request of 512 + 512 tokens. The serving side was not measured for that
-  model on any card, so no multiple is given for it.
+- **The yardstick.** For GPT-2 124M the proving side of the multiple of section 1 is measured once:
+  6358.076 s of one L40S for the request of 512 + 512 tokens. The serving side was measured afterwards, on
+  23 Nov 2026, on the same model of card (below).
+
+**The multiple for GPT-2 124M** (added 24 Nov 2026). The float GPT-2 124M of OpenAI's release, in bfloat16,
+was served with vLLM 0.11.0 on a rented machine with one NVIDIA L40S: random prompts, greedy replies of a fixed
+length, every request handed to the engine at once, three timed runs at each of two levels of concurrency
+(`../research/runs/serving-time.md`). Every figure of the table is printed by `python3 -I model/serving.py`.
+
+| Request | GPU-seconds per served reply, at full load (b) | Reply tokens served per second | Proving, above | Multiple, proving over b |
+|---|---|---|---|---|
+| 16 + 16 tokens | 4.1684 x 10^-4 | 38,384 | 1048.124 s | 2.51 x 10^6 |
+| 64 + 64 tokens | 1.4106 x 10^-3 | 45,369 | 1441.584 s | 1.02 x 10^6 |
+| 512 + 512 tokens | 3.0962 x 10^-2 | 16,536 | 6358.076 s | **2.05 x 10^5** |
+
+Grades: serving wall times measured, three runs at the faster of the two levels; b, tokens per second and
+multiples derived; proving measured, one proof each. Over all six serving runs of both levels the multiples
+are 2.51 x 10^6, 9.69 x 10^5 and 2.04 x 10^5 (derived).
+
+What this multiple is:
+
+- **One L40S over one L40S.** Section 1's b is of Llama 3.1 8B on an H200, which serves 11,876 reply tokens
+  per second (measured by the benchmark); GPT-2 124M was served here at 16,536 on an L40S. No conversion
+  between the cards is applied, so 2.05 x 10^5 is not the figure the benchmark would give.
+- **Another arithmetic on each side**: the float model was served, the integer model of
+  `../specs/SPEC-0003-integer-gpt2.md` was proved. Same architecture and size.
+- **The proving time is SP1's prover alone**; the yardstick's m counts generation in, which here was done
+  before the proof.
+- **Serving was not tuned**: vLLM's defaults apart from the settings of the record, and the GPU at 90 %
+  utilisation or more in 4 of 1,335 samples taken while a model was loaded (measured). A busier card would
+  lower b and raise the multiple.
+- **Against section 4**: this is design 2, not design 1, on another model, so it is no check of the bold
+  figures there. For scale only, the bold design 1 multiples of section 4.1 for Llama 3.1 8B are
+  2.5 x 10^7 to 7.5 x 10^8.
 
 ## Not verified, and limits
 

@@ -1,6 +1,6 @@
 # 05. Open questions
 
-What is assumed, unknown or unverified as of 23 Nov 2026. Each item says what would settle it. When one is
+What is assumed, unknown or unverified as of 24 Nov 2026. Each item says what would settle it. When one is
 settled, move it to `research/log.md` with the result and update the documents that depended on it.
 Milestone M0 (21 Nov 2026) settled Q18 for SP1 and gave first measurements for Q2 and Q3; they are in
 "What milestone M0 measured" below. The reading for Q18 also left one thing open for milestone M5, a limit
@@ -26,7 +26,9 @@ requests, with SP1's GPU prover on a rented card, and gave Q4 two rates; it sett
 either. Its results are in "What part B of milestone M5 showed". On 23 Nov 2026 the owner settled Q24 by
 decision D-010, and the binding of Q3 by D-009. Milestone M6 (23 Nov 2026) proved the full request of
 512 + 512 tokens in the same way and gave Q4 a third rate; it settled none of the questions either. Its
-results are in "What milestone M6 showed" at the end.
+results are in "What milestone M6 showed". On 23 Nov 2026, after M6, the time to serve GPT-2 124M was measured
+on the same model of card, which gives that model a multiple of serving cost; it settled none of the questions
+either. Its results are in "What the serving run showed" at the end.
 
 ## Assumptions inside the estimates
 
@@ -731,8 +733,9 @@ one model of card, against published rates of other cards, workloads or releases
 the 1241 samples here too (measured), and what the proving waited for was not measured.
 
 **The yardstick for GPT-2 124M.** Its proving side is measured once: 6358.076 s of one L40S. Its serving side,
-the GPU-seconds to serve the same request, was not measured on any card, and the machine was given back, so
-no cost-versus-serving multiple for GPT-2 124M is stated (`02-designs.md`, "Design 2, proved on a GPU").
+the GPU-seconds to serve the same request, was not measured at this milestone, and the machine was given back,
+so no cost-versus-serving multiple for GPT-2 124M was stated then. It was measured afterwards: "What the serving
+run showed", below.
 
 ### Not done
 
@@ -740,6 +743,45 @@ no cost-versus-serving multiple for GPT-2 124M is stated (`02-designs.md`, "Desi
   made three times on such machines, took 3.214 s, 6.171 s and 2.792 s of proving (measured).
 - What limited the proving rate, the total memory of the machine, the use of `/dev/shm`, the limits of the
   container and the time of the stages inside proving were not measured or not recorded.
-- The serving time of GPT-2 124M, so the multiple of the yardstick for it.
+- The serving time of GPT-2 124M, so the multiple of the yardstick for it. Measured afterwards, on another
+  machine with the same model of card ("What the serving run showed").
 - Another card, another driver, another release of SP1; SP1's `--log`.
 - The sweeps of part A of M5 were not made on this proof, and no proof that should not pass was attempted.
+
+## What the serving run showed (23 Nov 2026, recorded 24 Nov 2026)
+
+The other half of the yardstick for GPT-2 124M: the float GPT-2 124M of OpenAI's release, in bfloat16, served
+with vLLM 0.11.0 on a rented machine with one NVIDIA L40S, the model of card of the proofs of M5 and M6, at full
+load: random prompts of n tokens and greedy replies of exactly n tokens, for n = 16, 64 and 512, every request
+handed to the engine at once, three timed runs at each of two levels of concurrency. Commands, logs and output:
+`../research/runs/serving-time.md`. Derived figures: `python3 -I model/serving.py`.
+
+| Question | Result | Grade |
+|---|---|---|
+| How long does serving one reply take, at full load? | 4.1684 x 10^-4, 1.4106 x 10^-3 and 3.0962 x 10^-2 GPU-seconds for 16 + 16, 64 + 64 and 512 + 512 tokens: 38,384, 45,369 and 16,536 reply tokens per second, the mean of three runs at the faster of the two levels | wall times measured; the rest derived |
+| What is the multiple of each proof? | 2.51 x 10^6, 1.02 x 10^6 and **2.05 x 10^5** for the full request: the proving times of M5 and M6 over those figures. Over all six serving runs: 2.51 x 10^6, 9.69 x 10^5 and 2.04 x 10^5 | derived; proving measured, one proof each |
+| How much do the runs vary? | At the faster level the slowest of three runs took 1.110, 1.005 and 1.008 times the fastest; b at the level 1024 was 0.901 to 0.994 times b at 256 | derived |
+| One request served alone? | 0.0212, 0.0705 and 0.6273 s on average; proving over these is 4.93 x 10^4, 2.04 x 10^4 and 1.01 x 10^4. A figure of latency, not of the yardstick | measured runs, means derived |
+| Was the GPU busy? | Not fully: 67.7 % utilisation on average over the 1,335 samples taken while a model was loaded, which include loading, warming up and the requests served alone; 90 % or more in 4 of them | samples measured, average derived |
+
+What it says, and what it does not:
+
+- **The multiple is of one L40S over one L40S**, not the benchmark's figure, which serves on an H200; no
+  conversion is applied (Q7 stays open).
+- **Different arithmetic on the two sides**: the float model was served, the integer model of
+  `../specs/SPEC-0003-integer-gpt2.md` was proved. Serving an integer GPT-2 was not tried.
+- **The proving time leaves out generation**, which the yardstick counts in: the reply and the hints were made
+  before the proof.
+- **The serving set-up was not tuned.** vLLM's defaults apart from the record's settings; no FlashInfer; CUDA
+  graphs for batches of up to 512 requests; the GPU rarely at 90 % or more. A busier server would lower the
+  serving time and raise every multiple here; by how much was not measured.
+- **The short requests have the largest multiples** because a proof has costs paid once whatever the length:
+  from 16 + 16 tokens to 512 + 512, serving one reply takes 74.3 times as long and proving it 6.07 times
+  (derived).
+
+### Not done
+
+- The benchmark's card, software and settings for serving; an H200.
+- A tuned server, or a measure of what the serving waited for.
+- Repeated proofs, so how the proving side of the multiple varies is not known.
+- What the rental cost is not recorded here.

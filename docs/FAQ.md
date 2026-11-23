@@ -48,8 +48,11 @@ GPU-minutes and $0.47 of rental per reply (projected). Two shorter requests were
 tokens at 7,108 s and at 7,025 s by cycles (projected). Then, on 23 Nov 2026, the full request itself was
 proved on the same kind of machine: 6358.076 s of proving (measured), 0.895 and 0.905 times those two
 projections (derived). That is another card than the published rate's, so it neither confirms nor corrects
-the 47 minutes. And it is not a multiple of serving cost: the time to serve GPT-2 124M was not measured. No
-security claim is made for the check. → `02-designs.md`, "A small first target"; `05-open-questions.md`,
+the 47 minutes. Against serving: GPT-2 124M was served with vLLM on the same model of card on 23 Nov 2026,
+at 0.0310 GPU-seconds per reply of 512 + 512 tokens at full load (derived from measured runs), so proving the
+full request took 2.05 x 10^5 times serving it, one L40S over one L40S (derived). Serving was not tuned, the
+float model was served and the integer one proved, and the proving time leaves out generation; see
+`../research/runs/serving-time.md`. No security claim is made for the check. → `02-designs.md`, "A small first target"; `05-open-questions.md`,
 "What milestone M3 measured", "What part B of milestone M5 showed" and "What milestone M6 showed".
 
 **What does design 3 cost?**

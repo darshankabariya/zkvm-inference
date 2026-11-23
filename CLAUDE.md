@@ -60,10 +60,12 @@ the conversation that produced a file must be able to follow it.
   of the sums inside the check (SPEC-0002, section 7); `guest_loops.py` prints the inner loops of the
   built guest, and with `--sections` where its code lies; `m4_tamper.py` derives figures from the
   recorded tamper cases of M4; `m5_proof.py` derives figures from recorded proofs (M5 and M6) and projects only
-  from a proof of GPT-2 124M made on a GPU. A count or a rate that one script has is imported by the
+  from a proof of GPT-2 124M made on a GPU; `serving.py` derives the time to serve GPT-2 124M from the
+  recorded serving run, and the multiple of serving cost of each proof. A count or a rate that one script has is imported by the
   others, not copied.
 - `research/log.md` what was done and found, newest last. `research/evidence/` quotes from primary sources.
-  `research/runs/` one transcript per milestone exit test: date, machine, versions, commands, output.
+  `research/runs/` one transcript per milestone exit test, and `serving-time.md` for the serving run of
+  GPT-2 124M: date, machine, versions, commands, output.
 - `scripts/` `test-all.sh` runs every test in the repository; each milestone adds its tests to it.
   `m0-exit-test.sh`, `m1-exit-test.sh`, `m2-exit-test.sh`, `m3-exit-test.sh`, `m4-exit-test.sh` and
   `m5-exit-test.sh` are the exit tests of the milestones (the last one of part A of M5). `m1-setup.sh`
@@ -289,9 +291,13 @@ The README is `crates/README.md`, "Proving and verifying".
   keep the choices that parts A and B of M5 and milestone M6 were made with. Changing either changes the
   program, its key, every proof and the records. It is the owner's decision.
 - Tests: `scripts/test-all.sh` (`--quick` makes no proof); `scripts/m5-exit-test.sh` alone, on a clean
-  tree; `(cd crates/verifier && cargo test --release)`; `python3 -I tests/m5/test_scripts.py`.
+  tree; `(cd crates/verifier && cargo test --release)`; `python3 -I tests/m5/test_scripts.py`;
+  `python3 -I tests/serving/test_serving.py`.
 - Figures: measured values are recorded in `research/runs/M5-exit-test.md`, and those of the proof of
-  512 + 512 tokens in `research/runs/M6-exit-test.md`; `model/m5_proof.py` derives the rest.
+  512 + 512 tokens in `research/runs/M6-exit-test.md`; `model/m5_proof.py` derives the rest. The time to
+  serve GPT-2 124M, measured after M6 with vLLM on the same model of card, is recorded in
+  `research/runs/serving-time.md`; `model/serving.py` derives the multiples from it and the proving times.
+  The serving scripts are `scripts/serve-gpt2.py`, the file that ran, and `scripts/serve-gpt2-gpu.sh`.
 
 ## When a figure in `docs/` changes
 

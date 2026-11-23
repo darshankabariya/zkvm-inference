@@ -34,7 +34,7 @@ QUICK=0
 
 step() { printf '\n=== %s\n' "$*"; }
 
-step "1/15 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py)"
+step "1/15 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py)"
 python3 -I model/model.py >/dev/null
 python3 -I model/designs.py >/dev/null
 python3 -I model/m0_sp1.py >/dev/null
@@ -48,6 +48,7 @@ python3 -I model/m3_checked.py --project >/dev/null
 python3 -I model/m4_tamper.py >/dev/null
 python3 -I model/m4_tamper.py --control >/dev/null
 python3 -I model/m5_proof.py >/dev/null
+python3 -I model/serving.py >/dev/null
 echo "ok"
 
 step "2/15 packed kernel equals the plain loop (model/kernels)"
@@ -90,10 +91,11 @@ step "8/15 the guest in SP1's executor, in mode plain and in mode checked, equal
 python3 -I model/guest_loops.py >/dev/null
 echo "ok: model/guest_loops.py reads the guest's disassembly"
 
-step "9/15 the verifier on files that are no proofs and on forged ones, and its comparison of claims; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines (crates/verifier, tests/m5)"
+step "9/15 the verifier on files that are no proofs and on forged ones, and its comparison of claims; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/serving.py on made-up lines and the serving scripts (crates/verifier, tests/m5, tests/serving)"
 (cd crates/verifier && cargo test --release)
 python3 -I tests/m5/test_scripts.py
 python3 -I tests/m5/test_m5_proof.py
+python3 -I tests/serving/test_serving.py
 
 if [ "$QUICK" = 1 ]; then
   step "10/15 full-size M0 exit test: skipped (--quick)"

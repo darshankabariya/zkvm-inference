@@ -3,13 +3,14 @@
 Research project. The question: **can a general-purpose zkVM prove language-model inference at a useful cost,
 so that a new model or a new architecture needs no new prover?**
 
-Status, 23 Nov 2026: research notes, a cost model, draft specifications, a build plan, and the seven
+Status, 24 Nov 2026: research notes, a cost model, draft specifications, a build plan, and the seven
 milestones of the build plan, M0 to M6, all passed. There is a command that makes a proof and a verifier for
 it. What they have proved of GPT-2 is three requests on the integer GPT-2 124M, one proof of each, with SP1's
 CUDA prover on a rented NVIDIA L40S, verified on a laptop: 16 prompt and 16 reply tokens, 64 of each, and the
 full request of the yardstick, 512 + 512 tokens, in 6358.076 s of proving (measured, one run; milestone M6).
-No security claim is made for anything here, and no cost-versus-serving multiple of GPT-2 is stated: serving
-it was not measured. The first build is decided: design 2 below, on GPT-2 124M, in SP1.
+No security claim is made for anything here. The time to serve GPT-2 124M was measured after M6, with vLLM on
+one L40S, the model of card of the proofs: proving the full request took 2.05 x 10^5 times the GPU-seconds of
+serving one reply at full load, one L40S against one L40S (derived; "Serving GPT-2 124M" below). The first build is decided: design 2 below, on GPT-2 124M, in SP1.
 Milestone M0, a toolchain spike, has passed: SP1 6.10.0 is installed and its executor runs the spike
 programs in `spike/m0/` on a laptop. Milestone M1 has passed: an integer version of GPT-2 124M exists, with
 two implementations that agree bit for bit and a measured fidelity. Milestone M2 has passed: a guest
@@ -71,8 +72,10 @@ and 2 have since been run on a much smaller model, GPT-2 124M, in an executor an
 requests (milestone M5, part B) and once on the full request of 512 + 512 tokens (milestone M6). The run of design 1 checks one input of the first row, the instructions per
 multiply-add, and leaves the row as it is. The run of design 2 replaced the guessed cost of the check and
 of the hints in the second row, which was "about 10^5" before; the cost of the other values of Llama is
-still assumed. The proofs change no row: they are on another model and another card than the rows, and the
-time to serve GPT-2 124M, the other half of a multiple, was not measured.
+still assumed. The proofs change no row: they are on another model and another card than the rows. With the time to
+serve GPT-2 124M, measured afterwards on the card of the proofs, they give that model a multiple of its own:
+2.05 x 10^5 for the full request (derived, "Serving GPT-2 124M" below). That is one figure, for one small
+model, on one card, with SP1's prover, and it stays out of the table.
 
 ## What has been run
 
@@ -249,8 +252,29 @@ card, and **no security claim follows from them.**
 | How much memory? | GPU memory in use at most 27,249 MiB over 1241 samples, one about every 5 s (a peak between two samples is not seen); peak resident memory of SP1's GPU server 32,282,886,144 bytes, of the proving process 2,487,296,000 bytes. Other processes of the machine, and with them its total, were not measured | measured |
 | What does the verifier refuse? | The same 10 changed cases as for the two short proofs, each for the expected reason: a claim with another mode, model commitment, semantics identifier, prompt token or reply token; changed public values; a proof with one bit changed, the first half of one, one without its last byte; a caller who contradicts the request. Nothing is shown about changes that were not tried | measured |
 | Was the GPU busy all the time? | No: in 317 of the 1241 samples `nvidia-smi` gave 0 % utilisation, in 228 at least 90 %, and 45.4 % on average. What limited the rate was not measured | samples measured, average derived |
-| What does it say about the cost against serving? | For GPT-2 124M, nothing yet: the time to serve the same request was not measured, on any card, so no multiple is stated. The multiples at the top of this file are for Llama 3.1 8B and stay projections | not measured |
+| What does it say about the cost against serving? | Nothing at M6: the time to serve the request was not measured then. It was measured afterwards on the same model of card, and the multiple of this proof is 2.05 x 10^5 ("Serving GPT-2 124M" below). The multiples at the top of this file are for Llama 3.1 8B and stay projections | not measured at M6; derived since |
 | Did the scripts work there? | Yes, at the first try: the set-up ended with `SET UP`, the program and its verifying key computed there are the recorded ones, and each proof was made at its first attempt | measured |
+
+Serving GPT-2 124M, 23 Nov 2026: the other half of the yardstick for the three requests that were proved. The
+float GPT-2 124M of OpenAI's release, in bfloat16, served with vLLM 0.11.0 on a rented machine with one NVIDIA
+L40S, the model of card of the proofs: random prompts of n tokens, greedy replies of exactly n tokens, every
+request handed to the engine at once, three timed runs at each of two levels of concurrency. Commands, logs and
+output: [`research/runs/serving-time.md`](research/runs/serving-time.md). Derived figures:
+`python3 -I model/serving.py`. **The multiple is of one L40S over one L40S**, not the benchmark's figure, which
+serves on an H200; and what was served is the float model, what was proved the integer one.
+
+| Request | GPU-seconds per served reply, at full load | Reply tokens served per second | Proving (M5, M6) | Multiple | Grade |
+|---|---|---|---|---|---|
+| 16 + 16 tokens | 4.1684 x 10^-4 s | 38,384 | 1048.124 s | 2.51 x 10^6 | serving measured, three runs; proving measured, one proof; the rest derived |
+| 64 + 64 tokens | 1.4106 x 10^-3 s | 45,369 | 1441.584 s | 1.02 x 10^6 | the same |
+| 512 + 512 tokens | 3.0962 x 10^-2 s | 16,536 | 6358.076 s | **2.05 x 10^5** | the same |
+
+- The proving time is SP1's prover alone: the reply, the hints and the key were made before it. The yardstick
+  counts generation in.
+- Serving was not tuned, and the GPU was at 90 % utilisation or more in 4 of 1,335 samples taken while a model
+  was loaded (measured). A server that kept the card busier would make every multiple larger.
+- The fixed costs of a proof weigh most on a short request: from 16 + 16 tokens to 512 + 512, serving one reply
+  takes 74.3 times as long and proving it 6.07 times (derived).
 
 ## Repository map
 
@@ -271,7 +295,8 @@ model/           the cost model: model.py (baseline), designs.py (design estimat
                  (figures derived from the M3 runs of the checked guest; designs.py reads its rates
                  from there), m3_bounds.py (bounds of the sums inside the check), guest_loops.py (the
                  inner loops of the built guest, and where its code lies), m4_tamper.py (figures
-                 derived from the tamper cases of M4), m5_proof.py (figures derived from proofs)
+                 derived from the tamper cases of M4), m5_proof.py (figures derived from proofs), serving.py
+                 (the time to serve GPT-2 124M, and the multiple of serving cost of each proof)
 convert/         milestone M1, Python: converter from the published GPT-2 weights to the integer weights
                  file, NumPy reference of the integer forward pass, float reference, fidelity report;
                  since M3 also the check of the matrix products a second time in Python, as a test oracle
@@ -287,7 +312,8 @@ crates/          Rust (see crates/README.md). Milestone M1: model (the integer f
                  check and host; guest, sp1 and verifier are workspaces of their own
 tests/           data for the tests of the integer GPT-2 and of the check: the prompt set, test vectors,
                  small synthetic models, recorded digests, the requests of the M2, M3 and M4 runs; and
-                 m5/, the tests of the scripts of M5 (see tests/README.md)
+                 m5/, the tests of the scripts of M5, and serving/, those of model/serving.py (see
+                 tests/README.md)
 spike/m0/        milestone M0: throwaway SP1 guest and host programs for the toolchain spike
 scripts/         test-all.sh runs every test; m0-exit-test.sh, m1-exit-test.sh, m2-exit-test.sh,
                  m3-exit-test.sh, m4-exit-test.sh and m5-exit-test.sh (part A of M5) are the exit tests of
@@ -295,9 +321,10 @@ scripts/         test-all.sh runs every test; m0-exit-test.sh, m1-exit-test.sh, 
                  it; m0-extra-runs.sh, m2-extra-runs.sh and m3-extra-runs.sh make further runs beside an
                  exit test; m5-guard.sh runs a command with a limit on time and memory; m5-bundle.sh,
                  m5-gpu-setup.sh and m5-gpu-run.sh are for the rented GPU machine, and m5-gpu-verify.sh
-                 verifies here a proof that was made there (part B of M5 and M6); install-protoc.sh
+                 verifies here a proof that was made there (part B of M5 and M6); serve-gpt2.py and
+                 serve-gpt2-gpu.sh measure the time to serve GPT-2 124M on a GPU machine; install-protoc.sh
 research/        log of what was done, evidence files with quotes from primary sources, and runs/,
-                 the transcripts of milestone exit tests
+                 the transcripts of milestone exit tests and of the serving run
 attachments/     local copies of fetched pages and the downloaded GPT-2 files; not tracked (see
                  attachments/README.md)
 out/             what the converter and the exit tests write, the integer weights file, the hints of mode
@@ -553,6 +580,7 @@ python3 -I model/m3_bounds.py  # the bounds of the sums inside the check (SPEC-0
 python3 -I model/m4_tamper.py  # the tamper cases of M4: counts, how far the guest ran before it stopped, the sweeps (docs/05)
 python3 -I model/m5_proof.py   # the proofs of M5: times, memory, rates; projections from the GPU proofs of GPT-2 (docs/02, docs/05)
 python3 -I model/m5_proof.py --m6  # the proof of 512 + 512 tokens of M6 beside what the proofs of M5 project for it (docs/01, docs/02, docs/05)
+python3 -I model/serving.py    # the time to serve GPT-2 124M, and proving over serving for each proof (docs/01, docs/02, docs/05)
 python3 -I model/guest_loops.py  # the inner loops of the guest, read from its disassembly; needs the guest built
 ```
 
@@ -596,6 +624,11 @@ with the proofs of GPT-2 124M of part B of M5 as the starting points of the proj
 proof of 512 + 512 tokens beside them; `--bases FILE` does the same with any file. Without either option it
 prints what the record of M5 quotes. To make the CPU proofs yourself: `scripts/m1-setup.sh`, then
 `scripts/m5-exit-test.sh`. The GPU proofs need a machine as in "Set up, M5".
+
+`serving.py` reads the recorded serving run, `research/runs/serving-time.md`, and the proving times from the
+records of M5 and M6; it takes the log of a run of your own as its argument. To serve GPT-2 124M yourself you
+need a Linux machine with an NVIDIA GPU: copy `scripts/serve-gpt2.py` and `scripts/serve-gpt2-gpu.sh` there and
+run the second (it says what it needs).
 
 `m0_sp1.py` takes its measured inputs from the recorded run, `research/runs/M0-exit-test.md`. To derive the
 same figures from a run of your own: `scripts/m0-exit-test.sh > my-run.txt`, then
