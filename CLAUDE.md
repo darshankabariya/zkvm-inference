@@ -61,14 +61,16 @@ the conversation that produced a file must be able to follow it.
   built guest, and with `--sections` where its code lies; `m4_tamper.py` derives figures from the
   recorded tamper cases of M4; `m5_proof.py` derives figures from recorded proofs (M5 and M6) and projects only
   from a proof of GPT-2 124M made on a GPU; `serving.py` derives the time to serve GPT-2 124M from the
-  recorded serving run, and the multiple of serving cost of each proof. A count or a rate that one script has is imported by the
+  recorded serving run, and the multiple of serving cost of each proof; `m7_guest.py` derives the cycles
+  and prover gas of every step of milestone M7 from its recorded runs. A count or a rate that one script has is imported by the
   others, not copied.
 - `research/log.md` what was done and found, newest last. `research/evidence/` quotes from primary sources.
   `research/runs/` one transcript per milestone exit test, and `serving-time.md` for the serving run of
   GPT-2 124M: date, machine, versions, commands, output.
 - `scripts/` `test-all.sh` runs every test in the repository; each milestone adds its tests to it.
-  `m0-exit-test.sh`, `m1-exit-test.sh`, `m2-exit-test.sh`, `m3-exit-test.sh`, `m4-exit-test.sh` and
-  `m5-exit-test.sh` are the exit tests of the milestones (the last one of part A of M5). `m1-setup.sh`
+  `m0-exit-test.sh`, `m1-exit-test.sh`, `m2-exit-test.sh`, `m3-exit-test.sh`, `m4-exit-test.sh`,
+  `m5-exit-test.sh` (part A of M5) and `m7-exit-test.sh` are the exit tests of the milestones; since M7
+  those of M2 to M5 run the program of M7. `m7-runs.sh` and `m7-keccak.sh` made the runs of M7. `m1-setup.sh`
   makes the Python environment, downloads GPT-2 124M and converts it. `m5-guard.sh` runs a command with
   a limit on time and memory; `m5-bundle.sh`, `m5-gpu-setup.sh` and `m5-gpu-run.sh` are for the rented
   GPU machine; `m5-gpu-verify.sh` verifies here a proof that was copied off it.
@@ -90,6 +92,9 @@ the conversation that produced a file must be able to follow it.
   Proved: a run on a synthetic model, on a CPU (part A), and GPT-2 124M on the requests of 16 + 16 and
   64 + 64 tokens, once each, on a rented GPU machine (part B); and, at milestone M6, the full request of
   512 + 512 tokens, once, on a rented GPU machine of the same kind. M6 changed no code of the prover.
+  Milestone M7 made the guest cheaper, a new program with a new key: the digests of the hints and of the
+  logits by SP1's Poseidon2 (D-011), and the code outside the products tuned. Those proofs were of the
+  program of M3, and the verifier of M7 refuses them.
 
 ## spike/m0 (milestone M0)
 
@@ -162,7 +167,9 @@ The README is `crates/README.md`.
   checked is described in the next section.
 - Every value the guest commits is checked on the host against the native forward pass. The digest of
   the logits that the guest commits after the claim is a test aid, not part of the claim of SPEC-0001;
-  say so wherever it is mentioned.
+  say so wherever it is mentioned. Since milestone M7 it is SP1's Poseidon2 digest of the logits, which
+  `crates/sp1` computes natively; the records name the logits by their SHA-256, which the commands print
+  beside it. The same holds for the digest of the hints that the guest writes on its standard error.
 - The guest stops with a panic on anything it must not accept; a test in `crates/sp1/tests` covers each
   such case. Add the test with the case.
 - The guest program must be the same file in every checkout, because cycle counts and prover gas are
@@ -189,13 +196,14 @@ definition is `specs/SPEC-0002-checked-matmul.md` (Draft); the README is `crates
 - What it is: `crates/check` holds the field arithmetic (2^61 - 1, two challenge vectors per check), the
   seed and the challenges, the three checks, `Checked` (the implementation of `Products` that takes each
   result from the hints and checks it), the calls of the forward pass for a request, and `Recording`
-  (the witness side). `crates/host` has the commands `witness` and `check`; `crates/sp1` runs the guest
-  with `--mode checked`. `crates/model/src/forward.rs` does not know which mode runs.
+  (the witness side). `crates/host` has the command `witness`; `crates/sp1` runs the guest with
+  `--mode checked` and has the command `check` (a command of `crates/host` until M7).
+  `crates/model/src/forward.rs` does not know which mode runs.
 - No security claim, anywhere, about the check: SPEC-0002 is a draft, its section 9 is a sketch, and no
   document may say that the check is sound or secure or give a security level. The tests show that
   honest hints pass and that the changed hints they try are rejected, nothing more.
 - Three implementations must agree: `crates/check` in the guest, the same crate natively
-  (`intgpt2 check`), and for small models `convert/intgpt2/checkref.py` (plain Python integers).
+  (`intgpt2-sp1 check`), and for small models `convert/intgpt2/checkref.py` (plain Python integers).
   Change SPEC-0002 first, then all of them, then the generator of `tests/vectors/check.txt` and
   `tests/fixtures/*.hints.txt` (`convert/intgpt2/checkvec.py`).
 - The order of the hints follows from the calls of the forward pass, which are fixed in one place,
@@ -203,10 +211,17 @@ definition is `specs/SPEC-0002-checked-matmul.md` (Draft); the README is `crates
 - The guest hashes all hints before it derives any challenge. Keep that order.
 - Every accumulation in `crates/check` needs a bound; `model/m3_bounds.py` prints them. A new sum gets
   its line there.
-- SHA-256 for the digest of the hints and for the challenges is decided (`plan/DECISIONS.md`, D-009,
-  which settled P-8). The hash is called in one module, `crates/check/src/challenge.rs`. On 24 Nov 2026
-  D-011 moves the digest of the hints to SP1's Poseidon2 if milestone M7 measures it at least 10 % cheaper
-  in gas; the seed, the challenges and the model commitment stay SHA-256.
+- The hashes of the check are defined in one module, `crates/check/src/challenge.rs`. The seed and the
+  challenges are SHA-256 (`plan/DECISIONS.md`, D-009). The digest of the hints is SP1's Poseidon2 since
+  milestone M7 (D-011, whose condition M7 measured: 23.54 % less gas on the full request): the sponge is
+  `challenge::digest`, and its permutation comes in through the trait `Sponge`, SP1's precompile in the
+  guest and SP1's own crate natively in `crates/sp1/src/digest.rs`. No constant of the permutation is
+  written down in this repository. The model commitment stays SHA-256.
+- The top-level workspace cannot compute that digest, so its code takes it as a `ValuesDigest`, and the
+  native runs that must derive the guest's own seed run from `crates/sp1` (`intgpt2-sp1 check`,
+  `tamper --native`, `sweep`). The tests of the top-level workspace and the Python oracle read the digests
+  of the synthetic requests from `tests/vectors/digests.txt`, which `intgpt2-sp1 digests` writes and
+  `crates/sp1/tests/digest.rs` holds to the guest's precompile.
 - The hints of GPT-2 124M are never tracked: they are results of its matrix products. They are written
   under `out/`.
 - Tests: `scripts/test-all.sh` (`--quick` skips the run on GPT-2 124M); `scripts/m3-exit-test.sh` alone;
@@ -221,12 +236,14 @@ definition is `specs/SPEC-0002-checked-matmul.md` (Draft); the README is `crates
 
 From a request the guest accepts in mode checked, one thing is changed, a weight, a prompt token, a
 reply token or a hint, and the guest must stop for the reason the change implies. Host side only: the
-guest program is the one of milestone M3. The README is `crates/README.md`, "Tamper tests".
+guest program was the one of milestone M3, and since milestone M7 the cases run the program of M7. The
+README is `crates/README.md`, "Tamper tests".
 
 - What it is: `crates/host/src/tamper.rs` holds the order of the hints written out from SPEC-0002,
   section 8 (`Layout`), the reasons a run must stop (`Reason`), the cases (`Base::cases`), the native
-  run of the guest's steps (`native`) and the sweep over changed hints; the commands `intgpt2 tamper`
-  and `intgpt2 sweep`. `crates/sp1/src/tamper.rs` runs the cases through the guest; the command
+  run of the guest's steps (`native`) and the sweep over changed hints; the commands that run them are
+  `intgpt2-sp1 tamper --native` and `intgpt2-sp1 sweep` (`intgpt2 tamper` and `intgpt2 sweep` until
+  milestone M7). `crates/sp1/src/tamper.rs` runs the cases through the guest; the command
   `intgpt2-sp1 tamper`.
 - No security claim. A case that passes shows that this change was refused, and nothing about changes
   that were not tried. Say so wherever a count of cases or of rejected hints is quoted.
@@ -301,6 +318,26 @@ The README is `crates/README.md`, "Proving and verifying".
   serve GPT-2 124M, measured after M6 with vLLM on the same model of card, is recorded in
   `research/runs/serving-time.md`; `model/serving.py` derives the multiples from it and the proving times.
   The serving scripts are `scripts/serve-gpt2.py`, the file that ran, and `scripts/serve-gpt2-gpu.sh`.
+
+## A cheaper guest (milestone M7)
+
+Three changes to the guest, each in its own commit and each measured in SP1's executor on the requests of
+16 + 16 and 512 + 512 tokens: the digest of the hints by SP1's Poseidon2 (D-011), the digest of the logits by
+the same sponge, and the code outside the products tuned without changing an integer. The record is
+`research/runs/M7-exit-test.md`; the plan is `plan/BUILD-PLAN.md`, "Milestones M7 and M8".
+
+- What it is: `crates/check/src/challenge.rs` (the sponge and the traits `Sponge` and `ValuesDigest`),
+  `crates/sp1/src/digest.rs` (the permutation natively, the vectors of `tests/vectors/digests.txt`), the
+  guest's `Precompile` and its line `hints digest` on standard error, and in `crates/model` the fused passes
+  of `prim::attention_row`, `prim::quantise_with_max` and `prim::layer_norm`.
+- `scripts/m7-runs.sh` measures a program on both requests, with its `PROGRAM` line; `scripts/m7-keccak.sh`
+  measured the Keccak-256 variant, which the feature `hints-keccak` of `crates/guest` builds when
+  `INTGPT2_GUEST_FEATURES` names it (`crates/sp1/build.rs`). That variant is never the recorded program.
+  `scripts/m7-exit-test.sh` is the exit test; `model/m7_guest.py` derives the table of every step from
+  the record, by its headings `### Step NAME:`.
+- The integer model did not change: the native logits of both requests keep the SHA-256 of the record of
+  M3. A change of the code outside the products must keep it so; the exit test of M7 compares it.
+- No security claim, for the check or for either digest; SPEC-0002 stays Draft.
 
 ## When a figure in `docs/` changes
 
