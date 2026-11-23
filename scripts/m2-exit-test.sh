@@ -101,16 +101,23 @@ run "python3 -I model/m2_guest.py --estimate 16 16"
 say "Clause 1: guest output equals native output bit for bit on the 16 + 16 request"
 run "$INT request --weights $W --request $REQUEST 2>&1 | tee $OUT/native.txt"
 run "$TIME$SP1 execute --weights $W --request $REQUEST 2>&1 | tee $OUT/guest.txt"
+# Since milestone M7 the guest commits SP1's Poseidon2 digest of the logits, which only crates/sp1
+# computes natively; the native command names the logits by their SHA-256. So: the guest's digest
+# must be the one crates/sp1 computes from the native logits, and the SHA-256 of those logits must
+# be the one the native command printed.
 native_digest="$(sed -n 's/^request .* logits \([0-9a-f]*\) values .*/\1/p' "$OUT/native.txt")"
-guest_digest="$(sed -n 's/^committed: sha256 of the logits //p' "$OUT/guest.txt")"
-if [ -n "$native_digest" ] && [ "$native_digest" = "$guest_digest" ] \
+sp1_sha256="$(sed -n 's/^native: sha256 of the logits //p' "$OUT/guest.txt")"
+guest_digest="$(sed -n 's/^committed: digest of the logits //p' "$OUT/guest.txt")"
+sp1_digest="$(sed -n 's/^native: digest of the logits //p' "$OUT/guest.txt")"
+if [ -n "$native_digest" ] && [ "$native_digest" = "$sp1_sha256" ] \
+   && [ -n "$guest_digest" ] && [ "$guest_digest" = "$sp1_digest" ] \
    && grep -q '^reply is the greedy reply: yes$' "$OUT/native.txt" \
    && grep -q '^guest: exit code 0,' "$OUT/guest.txt" \
    && grep -q '^RESULT execute .* checks_passed=3$' "$OUT/guest.txt"; then
-  echo "IDENTICAL: the digest of the logits the guest committed is the digest the native command printed: $guest_digest" | out
+  echo "IDENTICAL: the digest of the logits the guest committed is the one of the native logits, $guest_digest, whose SHA-256 is the one the native command printed: $native_digest" | out
   echo "ACCEPTED: the guest ran to its end, so every reply token is the top token of the logits before it; the native command says the same" | out
 else
-  echo "MISMATCH: native '$native_digest', guest '$guest_digest'" | out
+  echo "MISMATCH: native '$native_digest' and '$sp1_sha256', guest '$guest_digest' and '$sp1_digest'" | out
   exit 1
 fi
 

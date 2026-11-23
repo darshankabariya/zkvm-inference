@@ -122,7 +122,7 @@ fn run() -> Result<bool, String> {
         digest.len()
     );
     println!(
-        "reported, not required: sha256 of the logits in the public values {} (a test aid)",
+        "reported, not required: the digest of the logits in the public values {} (a test aid)",
         hex(&digest)
     );
     println!("VERIFIED");

@@ -161,7 +161,7 @@ fn finish(proved: &Proved, backend: Backend, proof_len: usize) -> String {
             committed.prompt.len(),
             committed.reply.len()
         );
-        println!("committed: sha256 of the logits {}", hex(&digest));
+        println!("committed: digest of the logits {}", hex(&digest));
     }
     let rss = peak_rss_bytes();
     println!("memory: peak resident memory of this process {rss} bytes; no other process is in this figure");
@@ -243,7 +243,7 @@ async fn prove_request(args: &[String]) -> Result<(), String> {
             .map_err(|e| format!("REJECTED natively: {e:?}"))?;
         println!("native check of the hints, as the guest makes it:");
         print!("{}", checked_report(&run));
-        Some(run.logits_digest)
+        Some(digest::logits_digest(&run.logits))
     };
 
     // The executor, for the cycles and the prover gas of the same run.
@@ -712,10 +712,14 @@ async fn run() -> Result<(), String> {
             committed.prompt.len(),
             committed.reply.len()
         );
-        println!("committed: sha256 of the logits {}", hex(&digest));
+        println!("committed: digest of the logits {}", hex(&digest));
     }
 
     let reference = native(&claim, &data)?;
+    println!(
+        "native: digest of the logits {}",
+        hex(&digest::logits_digest(&reference.logits))
+    );
     println!(
         "native: sha256 of the logits {}",
         hex(&reference.logits_digest)
@@ -750,17 +754,16 @@ async fn run() -> Result<(), String> {
         }
         // Three computations of the same logits: the guest with hinted products, the native code
         // with hinted products, and the native code that computes its products.
-        let digest = native_check.logits_digest;
-        if digest != reference.logits_digest {
+        if native_check.logits != reference.logits {
             return Err(format!(
-                "MISMATCH logits: native with hints {}, native {}",
-                hex(&digest),
+                "MISMATCH logits: native with hints, sha256 {}; native, sha256 {}",
+                hex(&native_check.logits_digest),
                 hex(&reference.logits_digest)
             ));
         }
         checks.push(format!(
-            "sha256 of the logits of the native run with hinted products equals both: {}",
-            hex(&digest)
+            "the logits of the native run with hinted products are those of the native run: sha256 {}",
+            hex(&native_check.logits_digest)
         ));
     }
     for line in &checks {

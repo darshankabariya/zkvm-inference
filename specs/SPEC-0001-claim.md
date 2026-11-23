@@ -76,9 +76,10 @@ proofs are joined into one statement is open (Q12).
 - The exact encoding of every public input. The first guest, built at milestone M2 in its plain mode,
   commits one encoding, written out in `crates/claim/src/lib.rs`: a mode field, the model commitment, the
   semantics identifier, the prompt and the reply as token ids. It is the encoding of that build, not a
-  decision. That guest also commits a SHA-256 of the logits it computed, as an aid for testing it
+  decision. That guest also commits a digest of the logits it computed, as an aid for testing it
   against the native forward pass; the digest is not one of the public inputs of section 2 and not part
-  of the statement of section 3.
+  of the statement of section 3. It was the SHA-256 of the logits until milestone M7, and is since then
+  the digest of `SPEC-0002`, section 6, the one the guest takes of its hints.
 - Whether the model commitment is part of the program identity (weights compiled into the guest image) or a
   separate input that the guest hashes. The first guest takes the weights file as an input and hashes
   it; that is what was built, not a decision either.

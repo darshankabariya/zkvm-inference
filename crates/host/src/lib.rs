@@ -436,8 +436,12 @@ impl<P: Products> Products for CountMix<'_, P> {
 pub struct Reference {
     /// SHA-256 of the logits at the positions that predict a reply token (the last prompt
     /// position and every reply position but the last), each logit as a little-endian int32,
-    /// position after position. The guest commits the same digest.
+    /// position after position. The records name the logits of a request by it. The guest
+    /// committed this digest until milestone M7; since then it commits SP1's Poseidon2 digest of
+    /// the same values, which `crates/sp1` computes from [`Reference::logits`].
     pub logits_digest: [u8; 32],
+    /// Those logits.
+    pub logits: Vec<i32>,
     /// The top token (SPEC-0003, section 4.10) at each of those positions.
     pub top: Vec<u32>,
     /// Attention weights over all blocks, heads and positions, and how many of them are zero.
@@ -486,6 +490,7 @@ pub fn reference<P: Products>(
     let wanted = &logits[first * vocab..last * vocab];
     Ok(Reference {
         logits_digest: sha256_i32(wanted),
+        logits: wanted.to_vec(),
         top: wanted
             .chunks_exact(vocab)
             .map(|row| prim::argmax(row) as u32)
@@ -602,6 +607,8 @@ pub struct CheckedRun {
     pub seed: [u8; 32],
     /// SHA-256 of the logits at the reply positions, computed with the hinted products.
     pub logits_digest: [u8; 32],
+    /// Those logits, for the digest the guest commits (see [`Reference::logits_digest`]).
+    pub logits: Vec<i32>,
     /// Hints taken, challenges derived, multiply-accumulates made.
     pub stats: Stats,
 }
@@ -657,6 +664,7 @@ pub fn check_hints(
         hints_digest,
         seed: seed.0,
         logits_digest: sha256_i32(&logits),
+        logits,
         stats,
     })
 }

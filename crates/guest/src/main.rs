@@ -12,9 +12,11 @@
 //!    logits that the integer forward pass gives at the position before, reading the prompt
 //!    followed by the reply (SPEC-0001, section 3).
 //!
-//! Then it commits the claim, byte for byte as read, as its public values, followed by the
-//! SHA-256 of the logits it computed. That digest is a test aid for comparing the guest with the
-//! native forward pass; it is not part of the claim of SPEC-0001.
+//! Then it commits the claim, byte for byte as read, as its public values, followed by a digest of
+//! the logits it computed. That digest is a test aid for comparing the guest with the native
+//! forward pass; it is not part of the claim of SPEC-0001. Since milestone M7 it is
+//! `intgpt2_check::digest` of the logits, the sponge over SP1's Poseidon2 precompile that also
+//! gives the digest of the hints; until then it was the SHA-256 of their bytes.
 //!
 //! Two modes behind one field of the claim. The mode decides which implementation of
 //! `intgpt2_model::Products` the forward pass gets, and what the guest reads for it; the forward
@@ -229,7 +231,7 @@ impl<P: Products> Products for Tracked<P> {
 }
 
 /// Steps 5 and 6: the forward pass over the prompt followed by the reply, and the arg-max rule
-/// at every reply position. Returns the SHA-256 of the logits it compared, and `prod` as the
+/// at every reply position. Returns the digest of the logits it compared, and `prod` as the
 /// forward pass left it.
 fn run<P: Products>(model: &Model, claim: &Claim, prod: P) -> ([u8; 32], P) {
     let (p, r) = (claim.prompt.len(), claim.reply.len());
@@ -275,18 +277,10 @@ fn run<P: Products>(model: &Model, claim: &Claim, prod: P) -> ([u8; 32], P) {
     }
     end(&ARGMAX);
 
-    // The test aid: the logits as little-endian int32, position after position.
+    // The test aid: the digest of the logits, the values position after position, with the
+    // sponge of the digest of the hints (milestone M7; SHA-256 of their bytes until then).
     start(&LOGITS_DIGEST);
-    let mut hasher = Sha256::new();
-    let mut bytes = Vec::with_capacity(4 * vocab);
-    for row in logits.chunks_exact(vocab) {
-        bytes.clear();
-        for v in row {
-            bytes.extend_from_slice(&v.to_le_bytes());
-        }
-        hasher.update(&bytes);
-    }
-    let digest = hasher.finalize().into();
+    let digest = intgpt2_check::digest(Precompile(Poseidon2State::default()), &logits);
     end(&LOGITS_DIGEST);
     (digest, prod.inner)
 }

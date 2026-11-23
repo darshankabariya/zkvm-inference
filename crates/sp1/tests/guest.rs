@@ -261,13 +261,16 @@ async fn the_cycle_tracker_accounts_for_the_forward_pass() {
     assert!(outside < run.cycles());
 
     // The weights are hashed through the precompile: one compression per 64-byte block of the
-    // padded file, of the padded logits, and of the public values at exit.
+    // padded file and of the public values at exit. The logits go through SP1's Poseidon2
+    // precompile since milestone M7: one call for the number of bytes and one for every six values
+    // or part of six.
     let blocks = |bytes: u64| (bytes + 9).div_ceil(64);
-    let logits_bytes = 4 * claim.reply.len() as u64 * cfg.vocab as u64;
+    let logits = claim.reply.len() as u64 * cfg.vocab as u64;
     let public_bytes = claim.encode().len() as u64 + 32;
-    let want = blocks(data.len() as u64) + blocks(logits_bytes) + blocks(public_bytes);
+    let want = blocks(data.len() as u64) + blocks(public_bytes);
     assert_eq!(run.syscall("SHA_COMPRESS"), want);
     assert_eq!(run.syscall("SHA_EXTEND"), want);
+    assert_eq!(run.syscall("POSEIDON2"), 1 + logits.div_ceil(6));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -307,7 +310,11 @@ async fn mode_checked_gives_the_digests_of_mode_plain_and_of_the_native_run() {
             assert_eq!(digest, plain_digest, "{name} {ident}");
             // ... and so does the check run natively on the same hints.
             let native_check = check_hints(&data, &claim, &values, digest::guest()).unwrap();
-            assert_eq!(digest, native_check.logits_digest, "{name} {ident}");
+            assert_eq!(
+                digest,
+                digest::logits_digest(&native_check.logits),
+                "{name} {ident}"
+            );
             // The digest of the hints that the guest computed with SP1's precompile and wrote on
             // its standard error is the native one (milestone M7).
             assert_eq!(
@@ -517,10 +524,11 @@ async fn the_cycle_tracker_accounts_for_mode_checked() {
         assert_eq!(get(name).1, 1, "{name}");
     }
 
-    // SHA-256 compressions: the weights file, the logits and the public values, as in mode plain;
-    // the message of the seed; and two hashes of one block for every four entries of a challenge
-    // vector (SPEC-0002, section 6). The hints go through SP1's Poseidon2 precompile since
-    // milestone M7: one call for the number of bytes and one for every six values or part of six.
+    // SHA-256 compressions: the weights file and the public values, as in mode plain; the message
+    // of the seed; and two hashes of one block for every four entries of a challenge vector
+    // (SPEC-0002, section 6). The hints and the logits go through SP1's Poseidon2 precompile since
+    // milestone M7: for each, one call for the number of bytes and one for every six values or
+    // part of six.
     let blocks = |bytes: u64| (bytes + 9).div_ceil(64);
     let (p, r) = (claim.prompt.len() as u64, claim.reply.len() as u64);
     let (d, f, v, dh) = (
@@ -529,7 +537,7 @@ async fn the_cycle_tracker_accounts_for_mode_checked() {
         cfg.vocab as u64,
         cfg.d_head() as u64,
     );
-    let logits_bytes = 4 * r * v;
+    let logits = r * v;
     let public_bytes = claim.encode().len() as u64 + 32;
     let seed_bytes = 16 + 32 + 4 + claim.semantics.len() as u64 + 4 + 4 * p + 4 + 4 * r + 32;
     let vector = |len: u64| 2 * len.div_ceil(4);
@@ -537,7 +545,6 @@ async fn the_cycle_tracker_accounts_for_mode_checked() {
         + vector(v)
         + layers * heads * (vector(p + r) + vector(dh));
     let want = blocks(data.len() as u64)
-        + blocks(logits_bytes)
         + blocks(public_bytes)
         + blocks(seed_bytes)
         + challenge_hashes;
@@ -545,6 +552,6 @@ async fn the_cycle_tracker_accounts_for_mode_checked() {
     assert_eq!(run.syscall("SHA_EXTEND"), want);
     assert_eq!(
         run.syscall("POSEIDON2"),
-        1 + (values.len() as u64).div_ceil(6)
+        1 + (values.len() as u64).div_ceil(6) + 1 + logits.div_ceil(6)
     );
 }

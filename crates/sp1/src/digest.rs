@@ -87,7 +87,15 @@ impl ValuesDigest for Poseidon2 {
 
 /// The digest of the hints, natively: `intgpt2_check::digest` with SP1's permutation.
 pub fn digest(values: &[i32]) -> [u8; 32] {
-    Poseidon2::new().digest(values)
+    shared().digest(values)
+}
+
+/// The digest of the logits that the guest commits after the claim since milestone M7 (change 2):
+/// the same sponge as the digest of the hints, over the logits at the reply positions, natively.
+/// A test aid, not part of the claim. The records name the logits of a request by their SHA-256
+/// (`intgpt2_host::Reference::logits_digest`), which the commands print beside it.
+pub fn logits_digest(logits: &[i32]) -> [u8; 32] {
+    shared().digest(logits)
 }
 
 /// The line `hints digest HEX` that the guest writes on its standard error in mode checked: the
