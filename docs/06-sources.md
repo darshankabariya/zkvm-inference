@@ -217,6 +217,14 @@ packages that `scripts/m5-gpu-setup.sh` names, Rust 1.99.0 and `protoc` 29.4, fe
 Measured on the rented GPU machine on 22 Nov 2026 and recorded on 23 Nov 2026: `research/runs/M5-exit-test.md`,
 part B.
 
+## Milestone M6: the proof of the full request
+
+Nothing new was read for it, and nothing new was installed on this laptop. The programs on the GPU machine
+were those of part B of M5, fetched by `scripts/m5-gpu-setup.sh` there, from the bundle of commit `a385273`
+(`research/runs/M6-exit-test.md`, section 6).
+
+Measured on the rented GPU machine on 23 Nov 2026 and recorded the same day: `research/runs/M6-exit-test.md`.
+
 ## OpenVM
 
 - https://github.com/openvm-org/openvm/blob/df4e8c5cce33b31e103be78856a6cc66ed08e410/docs/vocs/docs/pages/specs/reference/rust-frontend.mdx

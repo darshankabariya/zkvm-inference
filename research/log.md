@@ -1904,3 +1904,131 @@ exit 1
 1. The approval of the section of `CLAUDE.md` on milestone M5 as a whole (`plan/PUBLIC-RELEASE-CHECKLIST.md`).
 2. Items 2 to 4 of the entry on part B: whether the proving time may be published in view of the provider's
    clause on benchmarks, P-8 and P-9, and what limits the rate on a GPU machine.
+
+## 23 Nov 2026: milestone M6, the full request of 512 + 512 tokens
+
+**M6 passed.** A compressed proof of the checked guest on GPT-2 124M for the full request of the yardstick,
+512 prompt and 512 reply tokens (`tests/requests/gpt2-512x512.txt`), made with SP1 6.10.0's CUDA prover on a
+rented GPU machine with one NVIDIA L40S, is accepted by `crates/verifier` on the laptop, against the model
+commitment that the repository records, and the same 10 changed cases of it are refused. `docs/01-baseline.md`
+and `docs/02-designs.md` have the measured figures, and the README says what was measured. Transcript:
+`research/runs/M6-exit-test.md`, recorded at commit `520722f`. Derived figures:
+`python3 -I model/m5_proof.py --m6`.
+
+**No security claim is made.** It is one compressed proof of one request, made once, on one machine. No
+cost-versus-serving multiple of GPT-2 124M is stated: the time to serve it was not measured.
+
+### Who did what
+
+- **Decisions P-8 and P-9, and `CLAUDE.md`.** The session that directs the build recorded D-009 (weights and
+  hints stay bound by SHA-256) and D-010 (a failed check stays a panic, exit code 1) in `plan/DECISIONS.md`,
+  and made every edit of `CLAUDE.md` that M6 needs, in commit `43714f5` on this branch, on the owner's word in
+  that session: "go M6"; on P-8 "keep SHA-256"; P-9 left to the session's recommendation, which was to keep
+  what is built; "yes, you can edit CLAUDE.md for M6". This session did not change either file's decisions
+  or `CLAUDE.md`.
+- **A first build agent for M6** stopped without changing anything: the latest message of the owner that it
+  saw was a question about the state of the work, and it would not record decisions of the owner, edit
+  `CLAUDE.md` or commit on another agent's word. Told why, the owner answered "continue", and this session was
+  started.
+- **The proof** was made on 23 Nov 2026 by the session that directs the build, on a machine it rented; it
+  copied the files off and gave the machine back. This session rented nothing, paid nothing, contacted
+  nothing and has no GPU. It read the ten files that were copied off, checked their SHA-256 against those that
+  session reported, verified the proof here, made the bundle again from its commit, ran the whole test suite
+  in a fresh clone, and wrote the record. No price, no cost and no account is recorded in this repository.
+
+### What was found
+
+1. **The proof.** Compressed: 1,276,755 bytes, of which 4,186 are public values; 6358.076 s of proving,
+   17.022 s to set up the key, 0.993 s to build SP1's client, at the first attempt (measured, one proof). The
+   smallest proof before it, the checked guest on `synth-c`, took 2.792 s of proving and 17.060 s for the key
+   (measured).
+2. **The verifier accepts it** on the GPU machine and on the laptop, which needs no GPU, weights, hints or
+   prover for it: 0.51 s for the command in its first run, 0.03 s in the next (measured). The digest of the
+   logits in its public values is the one the guest gave for this request in SP1's executor at milestone M3.
+3. **The verifier refuses each of the 10 changed cases for the expected reason** (measured), as for the two
+   short proofs: five changed claims (mode, commitment, semantics identifier, prompt token 0, reply token 511),
+   changed public values, one changed bit, two truncated proofs, a caller who contradicts the request.
+4. **Faster than projected.** 3,477,268 cycles and 4,927,720 PGU per second of proving; that is 0.895 and 0.882
+   times the 7,108 s and 7,206 s that the proof of 16 + 16 tokens projected, and 0.905 and 0.893 times the
+   7,025 s and 7,118 s of the proof of 64 + 64 tokens (derived). Proving grew less than in proportion to the
+   cycles. One run of each request: how much of that is the request and how much the run is not known.
+5. **Memory.** At most 27,249 MiB of GPU memory in use over 1241 samples, less than on the two short requests;
+   SP1's GPU server a peak resident memory of 32,282,886,144 bytes, the proving process 2,487,296,000
+   (measured; a peak between two samples is not seen; the memory of the processes the server starts, and so of
+   the machine, was not read).
+6. **The GPU was not busy all the time here either**: 0 % in 317 of 1241 samples, 90 % or more in 228, 45.4 % on
+   average (samples measured, average derived). What limited the rate was not measured.
+7. **The scripts of M5 worked unchanged**, at the first try: `SET UP`, the program and its key computed there
+   the recorded ones, each proof at its first attempt, inside the default cap of 3 hours.
+8. **The whole test suite passed** in a fresh clone at commit `520722f`, the exit tests of M0 to M5 (part A)
+   included: `ALL TESTS PASSED` in 1838.18 s, with 10,730,455,040 bytes for its largest process (measured;
+   transcript, section 8). It needs none of the files of the GPU machine.
+9. **The bundle**, made again by `scripts/m5-bundle.sh 512x512` at commit `a385273`, has the size and SHA-256
+   that the session that made the run reported: 915,578,880 bytes, `80571b23...f75f0` (measured here; that
+   this file is the one that went to the machine, no log prints).
+
+### Incidents, as the directing session reports them
+
+- A first machine rented that morning never finished loading its container. It was given back with nothing
+  run on it.
+- The machine of the run was rented from 10:38Z to 13:41Z on 23 Nov 2026. The run ended at about 13:04:26Z (in
+  the log), and the machine stayed idle from then until it was given back, because the session's watcher of
+  the run missed its end.
+- Here: a first form of the check that the text files of the two proofs are in the log, with `grep -F -f`, stopped
+  with `grep: out of memory` on the long line of the public values; an `awk` command did it instead (transcript,
+  section 1).
+
+### What was built here
+
+- `model/m5_proof.py`: `--m6` reads `research/runs/M6-exit-test.md` with the record of M5 as the starting points
+  of the projections, `--bases FILE` does the same for any file, and a new block sets the proof of the full
+  request beside what each proof of a smaller request projects for it. Without either option the output is byte
+  for byte what section B7 of the M5 record quotes; a new test holds it to that. Tests on made-up input,
+  `tests/m5/test_m5_proof.py`, written to fail with the script as it was.
+- Comments: the headers of `scripts/m5-gpu-setup.sh`, `m5-gpu-run.sh` and `m5-gpu-verify.sh` say which runs
+  of them are recorded; the doc comment of `commitment` in `crates/host/src/lib.rs` says that D-009 settled P-8.
+- No program changed: nothing under `crates/guest`, `crates/model`, `crates/claim` or `crates/check`. The
+  `PROGRAM` line is the recorded one (transcript, section 6).
+- `model/designs.py` was not changed: no measured figure replaces one of its guesses. Its GPU times are
+  published rates of other cards applied to measured cycles; the rate measured here is of an L40S, so it stands
+  beside them in `docs/01-baseline.md` and `docs/02-designs.md` and replaces none.
+
+### What changed in the documents
+
+- The proof of M6: `README.md` (status, what has been run, set up, tests, reproduce, what is tracked),
+  `docs/README.md`, `docs/01-baseline.md` (new section 6), `docs/02-designs.md` ("Design 2, proved on a GPU",
+  with what was and was not measured, and the lines that said the full request is not proved),
+  `docs/04-zkvm-choice.md` (new "Seen at milestone M6"), `docs/05-open-questions.md` (Q4, the introduction, new
+  "What milestone M6 showed"), `docs/06-sources.md`, `docs/FAQ.md`, `docs/explainer.html`, `plan/ARCHITECTURE.md`,
+  `plan/BUILD-PLAN.md` (M6 passed), `plan/ROADMAP.md` (phase 3 done; a new item: the serving time of GPT-2),
+  `plan/DECISIONS.md` (a note under D-007), `plan/MASTER-SESSION-PROMPT.md`, `plan/BUILD-SESSION-PROMPT.md`,
+  `plan/PUBLIC-RELEASE-CHECKLIST.md`, `crates/README.md`, `tests/README.md`, `research/evidence/sp1-findings.md`
+  (a note at the end of H12), `specs/SPEC-0002-checked-matmul.md` (section 1).
+- P-8 and P-9 are now D-009 and D-010 wherever a current statement called them pending, open or not decided:
+  `README.md` (two rows of the table of M3 and M4), `crates/README.md`, `crates/host/src/lib.rs`,
+  `docs/02-designs.md`, `docs/04-zkvm-choice.md`, `docs/05-open-questions.md` (Q3, Q24 and the notes),
+  `plan/ARCHITECTURE.md`, `plan/BUILD-PLAN.md` (the M4 row), `plan/ROADMAP.md` (two items done),
+  `plan/BUILD-SESSION-PROMPT.md`, `plan/MASTER-SESSION-PROMPT.md` (the decisions made),
+  `specs/SPEC-0002-checked-matmul.md` (sections 6, 9, 11 and 14; still Draft, still no security claim) and
+  `specs/SPEC-0003-integer-gpt2.md` (sections 6 and 12; no integer changed).
+- **Left as history, on purpose**: `research/runs/M3-exit-test.md`, `research/runs/M4-exit-test.md` and
+  `research/runs/M5-exit-test.md`, records of their day; the entries of this log above this one;
+  `model/m3_checked.py`, whose printed line "decision P-8 is pending" the record of M3 quotes byte for byte;
+  `crates/check/src/challenge.rs`, whose doc comment calls P-8 pending, because it is guest code and a change
+  would change the program; the notes under the pending table of `plan/DECISIONS.md`, kept there as the history
+  of P-8 and P-9; and the headings of the dated sections of `docs/05-open-questions.md`, which now say when the
+  question was decided.
+
+### Left for the owner
+
+1. **May the proving times be published**, in view of the rental provider's clause on benchmarks (section H13 of
+   the SP1 findings)? The one of M6 is in this repository now too, so the answer is due before it goes public
+   (`plan/PUBLIC-RELEASE-CHECKLIST.md`).
+2. **The serving side of the yardstick for GPT-2 124M.** Measuring it needs a GPU, so a stated cost and a
+   go-ahead (`plan/ROADMAP.md`).
+3. **What limits the proving rate** on such a machine, and **phase 4 of the roadmap**: a larger model, a
+   precompile, or stop. Questions of direction, for the research session.
+4. The doc comment of `crates/check/src/challenge.rs` still calls P-8 pending. Correcting it changes the guest
+   program, its key and every proof, so it waits for the next change of the guest that is made for another
+   reason.
+5. The approval of the section of `CLAUDE.md` on milestone M5 (`plan/PUBLIC-RELEASE-CHECKLIST.md`), as before.

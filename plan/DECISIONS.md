@@ -77,6 +77,11 @@ request of this workload. It proved the checked guest on GPT-2 124M for 16 + 16 
 condition for reopening is not met. Whether it handles the request of 512 + 512 tokens is milestone M6. The
 decision stands.
 
+Note after milestone M6 (23 Nov 2026): it handled that request too. SP1's GPU prover proved the checked guest
+on GPT-2 124M for 512 + 512 tokens (22,108,731,834 cycles in SP1's executor at M3), once, on one rented L40S, in 6358.076 s of proving,
+at the first attempt, and the verifier accepts the proof (measured; `research/runs/M6-exit-test.md`). No limit
+of SP1 was reached for this model. The decision stands.
+
 ### D-008. Integer scheme: the one of SPEC-0003, defined here (22 Nov 2026)
 
 The first prover uses the integer forward pass of `specs/SPEC-0003-integer-gpt2.md`, semantics identifier

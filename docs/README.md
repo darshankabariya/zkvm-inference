@@ -31,7 +31,9 @@ what is still a guess. It contains no build planning; that lives in `../plan/`.
     of 1,272,787 bytes, accepted by a verifier without weights that refused the changed proofs and claims that
     were tried; and on one of 64 + 64 tokens, 1441.584 s and 1,273,171 bytes, verified in the same way
     (measured; "What part B of milestone M5 showed"; before them a small synthetic model, on a laptop's CPU).
-    The full request of 512 + 512 tokens has not been proved. No security claim is made for the check: a
+    On 23 Nov 2026 the full request of 512 + 512 tokens: 6358.076 s of proving on the same kind of machine, a
+    proof of 1,276,755 bytes, verified in the same way (measured; "What milestone M6 showed"). Its serving
+    time was not measured, so no multiple of GPT-2 is known. No security claim is made for the check: a
     changed input that was refused says nothing about the ones that were not tried.
 
 ## The three paths
@@ -107,12 +109,14 @@ demo for each design; open it in a browser.
   15.13, every other value 19.08 (derived from the measured cycles). On the full request the other values
   are 38.08 % of the cycles and hashing the hints and the weights 14.03 %, or 36.87 % in SP1's prover gas
   (derived; the gas projected). One model, one zkVM, untuned code.
-- **Measured on a GPU (22 Nov 2026, SP1's CUDA prover on a rented NVIDIA L40S, no security claim):** a proof
+- **Measured on a GPU (22 and 23 Nov 2026, SP1's CUDA prover on a rented NVIDIA L40S, no security claim):** a proof
   of that checked guest on GPT-2 124M, request of 16 + 16 tokens: 1048.124 s of proving (measured),
   3,110,497 cycles per second (derived), and 512 + 512 tokens at that rate 7,108 s (projected). And one of
   64 + 64 tokens: 1441.584 s (measured), 3,147,125 cycles per second (derived), and 512 + 512 tokens at that
-  rate 7,025 s (projected). One proof of each request; the GPU was not busy all the time, and what limited the
-  rate was not measured.
+  rate 7,025 s (projected). And, at milestone M6 on 23 Nov 2026, one of the full request of 512 + 512 tokens:
+  6358.076 s (measured), 3,477,268 cycles per second, 0.895 and 0.905 times the two projections by cycles
+  (derived). One proof of each request; the GPU was not busy all the time, and what limited the rate was not
+  measured. The time to serve GPT-2 124M was not measured, so its multiple of serving cost is not known.
 
 ## Questions that would move the picture most
 
@@ -124,8 +128,9 @@ demo for each design; open it in a browser.
    values alone are 38.08 % (derived). Open: the other values of another architecture, a 32-bit
    instruction set, and whether any of it is worth tuning.
 2. Is the in-guest randomness sound as specified, and can a batch share it? (Q8, Q9)
-3. Does a published prover speed carry over to this workload? (Q4) Two proofs on an L40S give 3,110,497 and
-   3,147,125 cycles per second for GPT-2 124M (derived, 22 Nov 2026). SP1's published 7.83 M is for another
+3. Does a published prover speed carry over to this workload? (Q4) Three proofs on an L40S give 3,110,497,
+   3,147,125 and, on the full request, 3,477,268 cycles per second for GPT-2 124M (derived, 22 and 23 Nov
+   2026). SP1's published 7.83 M is for another
    card and Ethereum blocks (asserted); a measured 2.37 M on an L40S is for another generation of SP1 and
    Ethereum blocks (third party). Neither says whether the other carries over.
 4. For path C: do tensors live in the zkVM's memory or outside it? (Q20) The two answers differ by 40 times.

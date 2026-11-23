@@ -33,17 +33,18 @@ M0 was run on 21 Nov 2026 and passed: `research/runs/M0-exit-test.md`. M1 passed
 22 Nov 2026: `research/runs/M3-exit-test.md`. M4 passed on 22 Nov 2026: `research/runs/M4-exit-test.md`.
 M5 passed on 23 Nov 2026: `research/runs/M5-exit-test.md`, part A (22 Nov 2026, one laptop) and part B (the
 proof of GPT-2 124M on 16 + 16 tokens, and a second one on 64 + 64, made on a rented GPU machine on
-22 Nov 2026 and recorded on 23 Nov 2026). M6, the full request, starts from the README's "Set up, M5", from
-part B's sections B2, B3, B8 and B9, and from `research/evidence/sp1-findings.md`, sections H12 and H13, and
-needs the owner's go-ahead with a stated cost.
-A session for M6 or later should also read
+22 Nov 2026 and recorded on 23 Nov 2026). M6 passed on 23 Nov 2026: `research/runs/M6-exit-test.md` (the
+full request of 512 + 512 tokens, proved once on a rented GPU machine of the same kind). It was the last
+milestone of `plan/BUILD-PLAN.md`; what follows is a decision of phase 4 of `plan/ROADMAP.md`, and anything
+that rents a GPU needs the owner's go-ahead with a stated cost.
+A session for a milestone after M6 should also read
 `specs/SPEC-0003-integer-gpt2.md`, `specs/SPEC-0002-checked-matmul.md` (the check as built, the order and
-encoding of the hints, and in section 14 the open point on exit codes), `crates/README.md` (what the
+encoding of the hints, and in section 14 the reading on exit codes), `crates/README.md` (what the
 guest does in its two modes, why it stops and how the host reads the reason, the four Cargo
 workspaces, what keeps the guest program the same file in every folder, the cycle tracker, the tamper
 tests, proving and verifying), `research/evidence/sp1-findings.md`, section H11 (what a verifier must require of the exit code;
-SP1's executor reports no exit code without gas estimation), `plan/DECISIONS.md`, P-8 and P-9, which
-are pending and both change the guest program, the README's
+SP1's executor reports no exit code without gas estimation), `plan/DECISIONS.md`, D-009 and D-010,
+which settled P-8 and P-9 on 23 Nov 2026 and keep the guest program as it is, the README's
 "Set up" section, and run `scripts/m1-setup.sh` and `scripts/test-all.sh --quick` before changing
 anything. A prover gas is a figure of one program at its addresses: a record that quotes one also shows
 the `PROGRAM` line of the guest that gave it, and a change to the guest's build is checked by building

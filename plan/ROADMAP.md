@@ -10,11 +10,11 @@ re-ordered whenever a result changes what matters.
 | 0. Collect | everything known is in the repository: baseline, designs, prior art, sources, draft specs | done, 20 Nov 2026 |
 | 1. Choose | one direction, the first model, the first zkVM | done, 21 Nov 2026: design 2 on GPT-2 124M (`DECISIONS.md`, D-006), on SP1, confirmed at milestone M0 (D-007) |
 | 2. Go public | the repository is safe and clear for strangers | open; every box in `PUBLIC-RELEASE-CHECKLIST.md`; target about 27 Nov 2026, owner's call |
-| 3. Build | the first prover, milestones M0 to M6 | M0 passed on 21 Nov 2026, M1, M2, M3 and M4 on 22 Nov 2026, M5 on 23 Nov 2026: a proof of GPT-2 124M on the request of 16 + 16 tokens, and a second one on 64 + 64, made on a rented GPU and verified without one. M6, the full request, is next and needs a go-ahead with a stated cost; `BUILD-PLAN.md` |
-| 4. Scale or stop | decide from measured cost: a larger model, a precompile (design 3), or stop | after M6 |
+| 3. Build | the first prover, milestones M0 to M6 | done, 23 Nov 2026. M0 passed on 21 Nov 2026, M1, M2, M3 and M4 on 22 Nov 2026, M5 on 23 Nov 2026: a proof of GPT-2 124M on the request of 16 + 16 tokens, and a second one on 64 + 64, made on a rented GPU and verified without one. M6 on 23 Nov 2026: the full request of 512 + 512 tokens, proved once in 6358.076 s on one rented L40S and verified without a GPU (measured); `BUILD-PLAN.md` |
+| 4. Scale or stop | decide from measured cost: a larger model, a precompile (design 3), or stop | next; open. The serving time of GPT-2 124M, the other half of its multiple, was not measured |
 
-Phases 2 and 3 are independent. M0 to M4 and part A of M5 cost no money and are done. Part B of M5 is done
-and was made on a rented GPU; what it cost is not recorded here. M6 needs a stated GPU budget and a go-ahead.
+Phases 2 and 3 are independent. M0 to M4 and part A of M5 cost no money and are done. Part B of M5 and M6 are
+done and were made on rented GPUs; what they cost is not recorded here.
 
 ## Backlog
 
@@ -22,12 +22,12 @@ and was made on a rented GPU; what it cost is not recorded here. M6 needs a stat
 
 - [x] M0: toolchain spike and the licence of the first zkVM's GPU prover (`BUILD-PLAN.md`). Passed on
       21 Nov 2026 (`../research/runs/M0-exit-test.md`).
-- [ ] Decide how hints and weights are bound, now that hashing with SHA-256 in SP1 is known to cost 3.72
+- [x] Decide how hints and weights are bound, now that hashing with SHA-256 in SP1 is known to cost 3.72
       units of prover gas per cycle, against 1.07 for a plain summing loop (derived at M0; P-8, Q3). The
-      checked guest of M3 uses SHA-256 as a working choice: 14.03 % of the cycles of a full request and
-      36.87 % of the prover gas the run reported, the gas of the hashes taken from the M0 rate (measured,
-      derived and projected; the figures are beside P-8 in `DECISIONS.md`). A question of direction: for
-      the research session.
+      checked guest of M3 uses SHA-256: 14.03 % of the cycles of a full request and 36.87 % of the prover
+      gas the run reported, the gas of the hashes taken from the M0 rate (measured, derived and projected;
+      the figures are beside P-8 in `DECISIONS.md`). Decided by the owner on 23 Nov 2026: SHA-256 stays,
+      first a prover that works and optimisation later (`DECISIONS.md`, D-009).
 - [ ] Decide the repository name and licence (P-1, P-2).
 - [ ] Write out the soundness argument for the in-guest challenge (Q8, Q9) and have it read by someone else.
 
@@ -44,11 +44,10 @@ and was made on a rented GPU; what it cost is not recorded here. M6 needs a stat
       (`../research/runs/M3-exit-test.md`).
 - [x] M4: tamper tests on GPT-2 124M (`BUILD-PLAN.md`). Passed on 22 Nov 2026
       (`../research/runs/M4-exit-test.md`).
-- [ ] Decide which exit code a failed check of the guest ends with: a panic, exit code 1, as built, or
+- [x] Decide which exit code a failed check of the guest ends with: a panic, exit code 1, as built, or
       SP1's code 3 for a prover's bad input (P-9). What SP1's source says, and what a verifier must
       require of the exit code either way, was read at M4 (`../research/evidence/sp1-findings.md`,
-      section H11). A question of direction: for the research session, before the program identity of
-      the guest is fixed for M5.
+      section H11). Decided on 23 Nov 2026: exit code 1 stays (`DECISIONS.md`, D-010).
 - [x] Replace the guessed instruction counts in `model/designs.py` with measured ones; regrade the design 2
       figures in `docs/02-designs.md`. Done at M3 for GPT-2 124M: the cycles per multiply-accumulate of
       the check, per hinted value and per other value are derived from the measured cycles of the checked
@@ -81,11 +80,16 @@ and was made on a rented GPU; what it cost is not recorded here. M6 needs a stat
       repository goes public.
 - [x] M5, part B: a proof of GPT-2 124M on the request of 16 + 16 tokens, on a rented GPU, and after it one on
       the request of 64 + 64 (`../research/runs/M5-exit-test.md`). Recorded on 23 Nov 2026.
-- [ ] M6: the full request of 512 + 512 tokens. Projected at 7,108 s of proving by cycles and 7,206 s by
-      prover gas from the proof of 16 + 16 tokens, and at 7,025 s and 7,118 s from that of 64 + 64, on the
-      machine of part B (projected); its GPU and shared memory are not known.
+- [x] M6: the full request of 512 + 512 tokens. Projected at 7,108 s of proving by cycles and 7,206 s by
+      prover gas from the proof of 16 + 16 tokens, and at 7,025 s and 7,118 s from that of 64 + 64
+      (projected); proved on 23 Nov 2026 in 6358.076 s (measured), 0.882 to 0.905 times those (derived)
+      (`../research/runs/M6-exit-test.md`).
+- [ ] Measure the time to serve GPT-2 124M on the request of 512 + 512 tokens, on the card of the proofs or
+      on the benchmark's, so that its cost-versus-serving multiple can be stated. Not done at M6: the machine
+      was given back. Needs a GPU, so a stated cost and a go-ahead.
 - [ ] Find out what limits the proving rate on a GPU machine: at part B of M5 the GPU was at 0 % in 75 of
-      205 samples of one proof and in 99 of 281 of the other (measured). A question of direction, for the research session.
+      205 samples of one proof and in 99 of 281 of the other, and at M6 in 317 of 1241 (measured). A question
+      of direction, for the research session.
 - [ ] Paper costing of one inner-product precompile through a zkVM's memory model (design 3).
 - [ ] Design note on where tensors live for a tensor extension (design 4, Q20).
 - [ ] A second zkVM, to show the guest library is portable.
