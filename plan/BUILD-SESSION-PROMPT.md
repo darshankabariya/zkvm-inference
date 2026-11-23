@@ -52,7 +52,8 @@ in two folders and comparing that line (`research/log.md`, the entry on the corr
 
 ## Prompts for milestones M7 and M8 (written 24 Nov 2026)
 
-Paste the first block as the first message of a new session for M7. Paste the second only after M7 is
+For one unattended session that does M7 and then M8, paste the third block instead (written 24 Nov 2026,
+on the owner's go-ahead for M8 in advance). Paste the first block as the first message of a new session for M7. Paste the second only after M7 is
 merged. The plan of M7 and M8 is pull request #10 (branch `plan-m7-m8-2026-11-24`); the M7 session starts
 from `main` once that is merged, and from the branch if it is not.
 
@@ -129,4 +130,33 @@ with the new proving times, the new multiples and what the GPU waited for.
 
 Rules: the same as for M7, and nothing of the rental (provider, host, address, price, account, credit) in any
 tracked file.
+```
+
+```
+One unattended session: milestone M7 of plan/BUILD-PLAN.md, then, only if M7 passes, milestone M8. I am
+asleep; nobody will answer questions until morning.
+
+Part 1, M7: read plan/BUILD-SESSION-PROMPT.md, the section "Prompts for milestones M7 and M8", and follow
+its first block (the M7 prompt) word for word, with one change: after its pull request is open, do not stop
+and report; go on to part 2 if M7 passed.
+
+M7 passed means: its exit test passed, both verifiers passed within three rounds of fixes, and its pull
+request is open. If any of that is not so, or a stop rule of M7 fired, stop there, rent nothing, and write
+the report for me.
+
+Part 2, M8: follow the second block of that section, with these changes. My go-ahead for the rental is
+given now, in advance: do not wait for a yes to the cost statement; write it into your report instead, and
+rent only if it fits the credit left in my rental account, which is all you may spend (both proofs with a
+30 % margin, else 512 + 512 alone, else nothing). Branch m8-gpu-<date> from M7's branch, and make the bundle
+from the head commit of M7's pull request. Follow "Rental safety" in plan/BUILD-PLAN.md whole; the rental
+commands that worked before are in your memory notes on the rental account. Give the machine back as soon
+as the files are copied off and checked, and confirm that no instance is left running. Open M8's pull
+request (based on M7's branch) when its exit test and verifiers pass.
+
+Throughout: never merge; never touch main; work in this session yourself, with at most two agents at once
+(the verifiers), and no multi-agent workflow. If something needs my decision, do not guess: stop that part,
+leave the work committed on its branch, give back any rented machine, and write down the question. End
+with one report of at most thirty lines covering M7 and M8: what passed, the cycles, gas, proving times and
+multiples, what the GPU waited for, what was spent against the credit (in this report only, not in any
+tracked file), and the links to the pull requests.
 ```

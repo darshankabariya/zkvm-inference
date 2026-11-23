@@ -36,7 +36,7 @@ neither does M7.
 | M5 | passed, 23 Nov 2026; the stop rule did not fire. **Part B**, recorded on 23 Nov 2026: on a rented GPU machine with one NVIDIA L40S, on 22 Nov 2026, SP1's CUDA prover made a compressed proof of the checked guest on GPT-2 124M for the request of 16 + 16 tokens, in 1048.124 s of proving (19.284 s to set up the key), with at most 27,535 MiB of GPU memory in use over 205 samples and a peak resident memory of 24,663,805,952 bytes for SP1's GPU server and 453,980,160 for the proving process; the proof has 1,272,787 bytes (measured). `crates/verifier` accepts it on the laptop against the recorded commitment, in 0.03 s, and refuses each of 10 changed cases for the expected reason (measured). That is 3,110,497 cycles per second (derived); 512 + 512 tokens project to 7,108 s at that rate, 7,206 s by prover gas. Beside what the exit test asks for, a second run the same day made a proof of the request of 64 + 64 tokens, in 1441.584 s of proving, 1,273,171 bytes, accepted and tried in the same 10 changed cases here (measured; section B9): 0.988 times what the first projects (derived). It is one proof of each of two requests, and no security claim is made. No cost and no price is recorded here. **Part A**, 22 Nov 2026, at no cost and without a GPU: the commands that make a proof and verify it exist; a compressed proof of the checked guest on the synthetic model `synth-c` (597,503 cycles), made with SP1's CPU prover in 37.281 s with a peak memory footprint of 13.70 GB, 1,272,695 bytes, is accepted by `crates/verifier` (measured; the GB derived); at the command line the verifier refuses each of 14 changed cases for the expected reason, among them changed claims, public values and proofs, a proof of another program and a proof of a run that stopped, and the changes of the wider sweeps were refused too (measured); the scripts for the GPU machine exist and were tried here as far as possible. Part A says nothing about GPT-2 and predicts no GPU. The stop rule: the check of the card and the reading of the provider's terms were recorded before a machine was rented, and it did not fire; that was not an approval to rent | `research/runs/M5-exit-test.md`, Parts A and B; `research/log.md`, entry of 22 Nov 2026 on part A and of 23 Nov 2026 on part B of milestone M5; `crates/README.md`, "Proving and verifying"; `research/evidence/sp1-findings.md`, sections H12 and H13 |
 | M6 | passed, 23 Nov 2026; no stop rule fired. The machine was rented by the session that directs the build, on the owner's go-ahead ("go M6") in that session. On a rented GPU machine with one NVIDIA L40S, on 23 Nov 2026, SP1's CUDA prover made a compressed proof of the checked guest of M3, unchanged, on GPT-2 124M for the full request of 512 + 512 tokens (`tests/requests/gpt2-512x512.txt`), in 6358.076 s of proving (17.022 s to set up the key), with at most 27,249 MiB of GPU memory in use over 1241 samples and a peak resident memory of 32,282,886,144 bytes for SP1's GPU server and 2,487,296,000 for the proving process; the proof has 1,276,755 bytes (measured). `crates/verifier` accepts it on the laptop against the recorded commitment and the tracked request, and refuses each of the same 10 changed cases for the expected reason (measured). That is 3,477,268 cycles per second, and 0.882 to 0.905 times what the proofs of 16 + 16 and 64 + 64 tokens projected (derived). `docs/01-baseline.md` (section 6) and `docs/02-designs.md` ("Design 2, proved on a GPU") have the measured figures and say what was not measured, among them the time to serve GPT-2 124M, so no cost-versus-serving multiple of it is stated; the README says what was measured: one compressed proof of one request, made once on one machine. No security claim is made. No cost and no price is recorded here | `research/runs/M6-exit-test.md`; `research/log.md`, entry of 23 Nov 2026 on milestone M6; `plan/DECISIONS.md`, D-009 and D-010 |
 | M7 | planned 24 Nov 2026; not started | section "Milestones M7 and M8" below; `plan/DECISIONS.md`, D-011 |
-| M8 | planned 24 Nov 2026; not started; starts after M7 is merged and after the owner's go-ahead with a stated cost | section "Milestones M7 and M8" below |
+| M8 | planned 24 Nov 2026; not started; starts as soon as M7 has passed, on the owner's go-ahead given in advance (section "Milestones M7 and M8") | section "Milestones M7 and M8" below |
 
 `scripts/test-all.sh` runs every test in the repository; each milestone adds its tests to it.
 
@@ -194,6 +194,14 @@ the 31,330,818,140 PGU of M3 after all three, stop and report. No local run over
 
 ### M8: the M7 program on a GPU, and why the GPU waits (the remaining rental credit, after a go-ahead)
 
+**The owner's go-ahead, given in advance on 24 Nov 2026** in the session that directs the build ("make sure both
+M7 and M8 [run] continuously if M7 work[s] fine"; and earlier, "just use whatever credit we have"): M8 starts in
+the same session right after M7, without waiting for a merge or a further yes, if and only if M7 passed: its exit
+test passed, both verifiers passed within three rounds of fixes, and its pull request is open. The rental may
+spend the credit left in the rental account and nothing more, under every rule of this section. If M7 did not
+pass, M8 does not start. M8's branch then starts from M7's branch, and its bundle is made from the head commit
+of M7's pull request (or from `main`, if the owner has merged it by then).
+
 **Before renting, on the laptop ($0).**
 - Add to `scripts/m5-gpu-run.sh` a sample of CPU use while proving: of the whole machine from `/proc/stat` and of
   SP1's GPU server and the proving command from `ps`, beside the GPU samples it takes now, with tests on made-up
@@ -214,7 +222,7 @@ the 31,330,818,140 PGU of M3 after all three, stop and report. No local run over
   next provider needs its terms read first, as section H13 of `research/evidence/sp1-findings.md` did for this
   one, and a new go-ahead.
 
-**On the machine.** First the bundle of the M7 program (`scripts/m5-bundle.sh`), from its merged commit. Set-up as at M5 and M6
+**On the machine.** First the bundle of the M7 program (`scripts/m5-bundle.sh`), from M7's commit as above. Set-up as at M5 and M6
 (`scripts/m5-gpu-setup.sh`), then `scripts/m5-gpu-run.sh 16x16 --log`
 and, if it passed, `scripts/m5-gpu-run.sh 512x512 --log`; no 64 + 64. Copy the files off and check their SHA-256
 here before the machine is given back.
