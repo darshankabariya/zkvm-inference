@@ -223,10 +223,8 @@ impl<'a> Model<'a> {
             let mut at = 0;
             for r in 0..new {
                 let len = first + r + 1;
-                for (dst, &sv) in z[..len].iter_mut().zip(&s[at..at + len]) {
-                    *dst = prim::requant(sv, m, k);
-                }
-                prim::attention_weights(&z[..len], &self.w.exp, &mut p[at..at + len]);
+                let row = &s[at..at + len];
+                prim::attention_row(row, m, k, &self.w.exp, &mut z, &mut p[at..at + len]);
                 at += len;
             }
             prod.mix(id(Kind::Mix, hd), &p, values, dh, first, &mut o_head);

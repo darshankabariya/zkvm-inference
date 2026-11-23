@@ -106,10 +106,36 @@ pub fn attention_weights(z: &[i64], exp: &[i32], p: &mut [i32]) {
     for &v in z {
         zmax = zmax.max(v);
     }
-    let n_exp = exp.len() as i64;
+    weights_below(z, zmax, exp, p);
+}
+
+/// Steps 2 to 6 of section 4.6 for one row: the logits `z[j] = rshr(s[j] * m, k)` of its scores
+/// `s`, written to the first entries of `z`, then their attention weights, the integers
+/// [`requant`] and [`attention_weights`] give one after the other. One pass over the row fewer:
+/// the largest logit is found while the logits are made (milestone M7).
+pub fn attention_row(s: &[i32], m: i32, k: u32, exp: &[i32], z: &mut [i64], p: &mut [i32]) {
+    let z = &mut z[..s.len()];
+    let mut zmax = i64::MIN;
+    for (dst, &sv) in z.iter_mut().zip(s) {
+        let v = requant(sv, m, k);
+        *dst = v;
+        if v > zmax {
+            zmax = v;
+        }
+    }
+    weights_below(z, zmax, exp, p);
+}
+
+/// Steps 4 to 6 of section 4.6, given the largest logit `zmax` of the row.
+#[inline(always)]
+fn weights_below(z: &[i64], zmax: i64, exp: &[i32], p: &mut [i32]) {
+    let n_exp = exp.len() as u64;
     let mut total = 0i64;
     for (dst, &v) in p.iter_mut().zip(z) {
-        let u = zmax - v;
+        // `v` is at most `zmax`, so the difference is not negative: compared as an unsigned
+        // number it is below the length of the table exactly when the table has an entry for it,
+        // and the index needs no other check.
+        let u = (zmax - v) as u64;
         let e = if u < n_exp { exp[u as usize] } else { 0 };
         *dst = e;
         total += e as i64;

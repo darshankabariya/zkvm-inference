@@ -134,3 +134,47 @@ fn argmax_takes_the_smallest_index_on_ties() {
     }
     assert!(all.len() >= 20);
 }
+
+/// A small generator for the tests that compare two ways of computing the same integers.
+struct SplitMix64(u64);
+
+impl SplitMix64 {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^ (z >> 31)
+    }
+
+    fn between(&mut self, lo: i64, hi: i64) -> i64 {
+        lo + (self.next() % (hi - lo + 1) as u64) as i64
+    }
+}
+
+#[test]
+fn the_fused_row_of_attention_gives_the_integers_of_its_two_steps() {
+    // Milestone M7 joined the requantisation of a row of scores and its attention weights into one
+    // function, `attention_row`. It must give what `requant` and `attention_weights` give one after
+    // the other, for rows of every length, with spreads beyond the table and with ties.
+    let data = read_bytes("tests/fixtures/synth-a.bin");
+    let w = Weights::parse(&data).unwrap();
+    let mut rng = SplitMix64(20261124);
+    for case in 0..400 {
+        let len = 1 + (rng.next() % 300) as usize;
+        let spread = [1i64, 1 << 8, 1 << 16, 1 << 24, i32::MAX as i64][case % 5];
+        let s: Vec<i32> = (0..len)
+            .map(|_| rng.between(-spread, spread.min(i32::MAX as i64)) as i32)
+            .collect();
+        let m = rng.between(1, 1 << 20) as i32;
+        let k = 1 + (rng.next() % 40) as u32;
+        let z: Vec<i64> = s.iter().map(|&v| prim::requant(v, m, k)).collect();
+        let mut want = vec![0i32; len];
+        prim::attention_weights(&z, &w.exp, &mut want);
+        let mut scratch = vec![7i64; len + 3];
+        let mut got = vec![0i32; len];
+        prim::attention_row(&s, m, k, &w.exp, &mut scratch, &mut got);
+        assert_eq!(got, want, "case {case}");
+        assert_eq!(&scratch[..len], &z[..], "case {case}");
+    }
+}
