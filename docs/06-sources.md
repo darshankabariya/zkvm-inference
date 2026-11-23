@@ -221,7 +221,8 @@ part B.
 
 Nothing new was read for it, and nothing new was installed on this laptop. The programs on the GPU machine
 were those of part B of M5, fetched by `scripts/m5-gpu-setup.sh` there, from the bundle of commit `a385273`
-(`research/runs/M6-exit-test.md`, section 6).
+as the session that made the run reports it; no log shows which file was copied there, but the bundle made
+again at that commit has the recorded size and SHA-256 (`research/runs/M6-exit-test.md`, section 6).
 
 Measured on the rented GPU machine on 23 Nov 2026 and recorded the same day: `research/runs/M6-exit-test.md`.
 

@@ -136,9 +136,9 @@ this model. Whether to tune it is a question for the research session; the decis
 
 ### D-009. Weights and hints stay bound by SHA-256 (23 Nov 2026)
 
-This settles P-8, by the owner's decision in the build session of 23 Nov 2026. The guest keeps SHA-256,
-through SP1's precompile, as built since milestone M2: for the model commitment of the weights file, for
-the digest of the hints and for the challenges (`specs/SPEC-0003-integer-gpt2.md`, section 6;
+This settles P-8, by the owner's decision in the session that directed the build on 23 Nov 2026. The guest
+keeps SHA-256, through SP1's precompile, as built since milestone M2: for the model commitment of the
+weights file, for the digest of the hints and for the challenges (`specs/SPEC-0003-integer-gpt2.md`, section 6;
 `specs/SPEC-0002-checked-matmul.md`, section 6). The owner's reason: first a prover that works, and
 optimisation later.
 
@@ -154,10 +154,10 @@ verifying key, the runs of M3 recorded again and every proof made before refused
 
 ### D-010. A failed check stays a panic, exit code 1 (23 Nov 2026)
 
-This settles P-9. The owner left the choice to the build session's recommendation, which was to keep what
-is built, and accepted it on 23 Nov 2026. Every requirement of the guest, including the checks of
-prover-supplied hints, ends a run it must not accept with a panic, exit code 1; SP1's exit code 3 for a
-prover's bad input is not used.
+This settles P-9. The owner left the choice to the recommendation of the session that directed the build,
+which was to keep what is built, and accepted it on 23 Nov 2026. Every requirement of the guest, including
+the checks of prover-supplied hints, ends a run it must not accept with a panic, exit code 1; SP1's exit
+code 3 for a prover's bad input is not used.
 
 Why: the verifier of milestone M5 accepts exit code 0 and no other, so it accepts the same proofs either way
 (`research/evidence/sp1-findings.md`, section H11). Changing the code would change the guest program, its

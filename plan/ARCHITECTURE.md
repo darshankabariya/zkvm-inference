@@ -292,8 +292,8 @@ The two rows on GPU time and cost assume RTX 5090 cards, rented: the rate was re
 the price is a rental index for it. Whether such a card may be used as rented is open, because NVIDIA's
 driver licence limits GeForce drivers to hardware the user owns and excludes data-centre deployment (risk 5
 below). On another card these rows change. No rental price of one is recorded in this repository; on an L40S
-a third party measured SP1 5.2.3, the previous generation (`docs/01-baseline.md`, section 3.4), and part B
-of M5 two proofs of this project's guest (the paragraph below).
+a third party measured SP1 5.2.3, the previous generation (`docs/01-baseline.md`, section 3.4), part B of
+M5 two proofs of this project's guest, and M6 a third (the paragraphs below).
 SP1's published rate is for Ethereum blocks; a cycle of design 2 costs 1.417 units of SP1's prover gas
 against 0.955 for design 1 (derived), so cycles may understate design 2 against design 1 on a prover.
 

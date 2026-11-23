@@ -59,7 +59,7 @@ the conversation that produced a file must be able to follow it.
   M3 runs of the checked guest and hands their rates to `designs.py`; `m3_bounds.py` derives the bounds
   of the sums inside the check (SPEC-0002, section 7); `guest_loops.py` prints the inner loops of the
   built guest, and with `--sections` where its code lies; `m4_tamper.py` derives figures from the
-  recorded tamper cases of M4; `m5_proof.py` derives figures from recorded proofs (M5) and projects only
+  recorded tamper cases of M4; `m5_proof.py` derives figures from recorded proofs (M5 and M6) and projects only
   from a proof of GPT-2 124M made on a GPU. A count or a rate that one script has is imported by the
   others, not copied.
 - `research/log.md` what was done and found, newest last. `research/evidence/` quotes from primary sources.
