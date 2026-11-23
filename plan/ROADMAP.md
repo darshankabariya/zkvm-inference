@@ -1,6 +1,6 @@
 # Roadmap
 
-Updated 23 Nov 2026. This is a research project: each phase ends with a decision, and the backlog is
+Updated 24 Nov 2026. This is a research project: each phase ends with a decision, and the backlog is
 re-ordered whenever a result changes what matters.
 
 ## Phases
@@ -11,7 +11,7 @@ re-ordered whenever a result changes what matters.
 | 1. Choose | one direction, the first model, the first zkVM | done, 21 Nov 2026: design 2 on GPT-2 124M (`DECISIONS.md`, D-006), on SP1, confirmed at milestone M0 (D-007) |
 | 2. Go public | the repository is safe and clear for strangers | open; every box in `PUBLIC-RELEASE-CHECKLIST.md`; target about 27 Nov 2026, owner's call |
 | 3. Build | the first prover, milestones M0 to M6 | done, 23 Nov 2026. M0 passed on 21 Nov 2026, M1, M2, M3 and M4 on 22 Nov 2026, M5 on 23 Nov 2026: a proof of GPT-2 124M on the request of 16 + 16 tokens, and a second one on 64 + 64, made on a rented GPU and verified without one. M6 on 23 Nov 2026: the full request of 512 + 512 tokens, proved once in 6358.076 s on one rented L40S and verified without a GPU (measured); `BUILD-PLAN.md` |
-| 4. Scale or stop | decide from measured cost: a larger model, a precompile (design 3), or stop | next; open. The serving time of GPT-2 124M, the other half of its multiple, was not measured |
+| 4. Scale or stop | decide from measured cost: a larger model, a precompile (design 3), or stop | next; open. The serving time of GPT-2 124M was measured on 23 Nov 2026 on the card of the proofs: the full request's multiple is 2.05 x 10^5, one L40S over one L40S (derived; `../research/runs/serving-time.md`) |
 
 Phases 2 and 3 are independent. M0 to M4 and part A of M5 cost no money and are done. Part B of M5 and M6 are
 done and were made on rented GPUs; what they cost is not recorded here.
@@ -84,9 +84,14 @@ done and were made on rented GPUs; what they cost is not recorded here.
       prover gas from the proof of 16 + 16 tokens, and at 7,025 s and 7,118 s from that of 64 + 64
       (projected); proved on 23 Nov 2026 in 6358.076 s (measured), 0.882 to 0.905 times those (derived)
       (`../research/runs/M6-exit-test.md`).
-- [ ] Measure the time to serve GPT-2 124M on the request of 512 + 512 tokens, on the card of the proofs or
-      on the benchmark's, so that its cost-versus-serving multiple can be stated. Not done at M6: the machine
-      was given back. Needs a GPU, so a stated cost and a go-ahead.
+- [x] Measure the time to serve GPT-2 124M on the request of 512 + 512 tokens, on the card of the proofs or
+      on the benchmark's, so that its cost-versus-serving multiple can be stated. Done on 23 Nov 2026 on the
+      card of the proofs, after a stated cost and the owner's go-ahead: 0.0310 GPU-seconds per reply at full
+      load with vLLM, so a multiple of 2.05 x 10^5 for the full request, and 1.02 x 10^6 and 2.51 x 10^6 for
+      the two short ones (derived; `../research/runs/serving-time.md`).
+- [ ] Serve GPT-2 124M with a tuned set-up, or find out what the serving waited for: the GPU was at 90 %
+      utilisation or more in 4 of 1,335 samples (samples measured, count derived), so the serving side of the multiple may be slow.
+      Needs a GPU.
 - [ ] Find out what limits the proving rate on a GPU machine: at part B of M5 the GPU was at 0 % in 75 of
       205 samples of one proof and in 99 of 281 of the other, and at M6 in 317 of 1241 (measured). A question
       of direction, for the research session.

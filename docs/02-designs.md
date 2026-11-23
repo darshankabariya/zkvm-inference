@@ -1,11 +1,14 @@
 # 02. Four designs, and what each costs
 
-Written 20 Nov 2026, updated 22 Nov 2026 after milestone M3 and 23 Nov 2026 after milestones M5 and M6.
+Written 20 Nov 2026, updated 22 Nov 2026 after milestone M3, 23 Nov 2026 after milestones M5 and M6, and
+24 Nov 2026 with the time to serve GPT-2 124M.
 Design 1 is derived in `01-baseline.md`.
 **The figures for designs 2 to 4 are rough estimates**, with one exception: design 2 was built for GPT-2
 124M and run in SP1's executor on 22 Nov 2026 (milestone M3), so its cycle counts for that model are
 measured; two short requests of it were proved on a GPU the same day (milestone M5), and the full request of
-512 + 512 tokens on 23 Nov 2026 (milestone M6), once each ("Design 2, proved on a GPU" below). Everything else is printed by `python3 -I model/designs.py`. Three inputs of
+512 + 512 tokens on 23 Nov 2026 (milestone M6), once each ("Design 2, proved on a GPU" below); with the time
+to serve GPT-2 124M, measured on the same model of card, that gives GPT-2 124M a multiple derived from measurements
+("The multiple for GPT-2 124M" below). Everything else is printed by `python3 -I model/designs.py`. Three inputs of
 design 2 that were guesses until then are now rates derived from the cycles measured on that guest: the
 cycles of one multiply-accumulate of the check, of one hinted value, and of everything that is not a
 matrix product.
@@ -264,12 +267,35 @@ greedy replies, for this project's integer GPT-2 124M: 6358.076 s of proving, re
 proof included; the set-up of the key and the native check of the hints before it are not in that figure
 (measured). The proof took less than the rates of the two short proofs projected, by 0.882 to 0.905 times
 (derived): proving grew less than in proportion to the cycles. With one run of each request it is not known
-how much of that is the request and how much the run. It did not measure the other half of the yardstick:
-the GPU-seconds to serve the same request. Nothing here serves GPT-2 124M, no serving rate for it is recorded
-in this repository (the benchmark's serving rate used here is for Llama 3.1 8B on an H200, `00-question.md`),
-and the rented machine was given back, so **no cost-versus-serving multiple for GPT-2 124M is stated here**; the multiples of this document stay those of Llama 3.1 8B,
-projected. Nor did it measure what limited the rate, how the time varies from run to run, another card, or
-what the proof cost.
+how much of that is the request and how much the run. It did not measure the other half of the yardstick,
+the GPU-seconds to serve the same request; that was measured afterwards (next paragraph). Nor did it measure
+what limited the rate, how the time varies from run to run, another card, or what the proof cost.
+
+**The multiple for GPT-2 124M.** On 23 Nov 2026 the float GPT-2 124M of OpenAI's release, in bfloat16, was
+served with vLLM 0.11.0 on a rented machine with one NVIDIA L40S, the model of card of the proofs: random
+prompts, greedy replies of a fixed length, every request handed to the engine at once, three timed runs at each
+of two levels of concurrency (`../research/runs/serving-time.md`; figures `python3 -I model/serving.py`).
+
+| Request | GPU-seconds per served reply, at full load | Proving | Multiple |
+|---|---|---|---|
+| 16 + 16 tokens | 4.1684 x 10^-4 | 1048.124 s | 2.51 x 10^6 |
+| 64 + 64 tokens | 1.4106 x 10^-3 | 1441.584 s | 1.02 x 10^6 |
+| 512 + 512 tokens | 3.0962 x 10^-2 | 6358.076 s | **2.05 x 10^5** |
+
+Grades: serving measured, three runs; proving measured, one proof each; per reply and multiples derived. It is
+one L40S over one L40S, not the benchmark's H200, and the float model served against the integer model proved;
+the proving time leaves out generation, which the yardstick counts in; and serving was not tuned: the GPU was
+at 90 % utilisation or more in 4 of 1,335 samples taken while a model was loaded (samples measured, count derived), so a busier server
+would raise every multiple. The shorter the request, the larger the multiple: from 16 + 16 tokens to 512 + 512,
+serving one reply takes 74.3 times as long and proving it 6.07 times (derived), because the pass over the
+weight matrices and the hash of the weights file are paid once per proof whatever its length.
+
+For scale, and not as a check of anything: the projection of this document for design 2 on Llama 3.1 8B at the
+fastest published zkVM rate is 2.05 x 10^5 to 3.33 x 10^5, and the figure for GPT-2 124M derived from measurements, with SP1 at
+the rate of the proof above, is at its low end. GPT-2 124M is far smaller, so it proves in far fewer cycles; it
+is also served faster, but by much less than its size suggests: 16,536 reply tokens per second here on an L40S,
+against 11,876 for Llama 3.1 8B on an H200 (measured by the benchmark). Model, card and prover rate all differ
+between the two figures.
 
 **Design 1.** The estimate column prices 4.875 instructions per multiply-accumulate, the hand-unrolled int8
 kernel of `01-baseline.md`, and nothing else: 5.67 x 10^11 cycles (estimate). Milestone M2 of the build ran
@@ -345,8 +371,9 @@ Maverick, a different and larger model.
 
 | | Multiple | Note |
 |---|---|---|
-| Design 2 | 2.05 x 10^5 to 3.33 x 10^5 at the fastest published zkVM rate | projected from rates measured on GPT-2 124M, with an assumed cost per nonlinear value; a few times above the measured figure for the same model |
-| Design 3 | 1.8 x 10^4 to 1.5 x 10^5 at the same rate | rough estimate and a lower bound; overlaps that figure |
+| Design 2 | 2.05 x 10^5 to 3.33 x 10^5 at the fastest published zkVM rate | projected from rates measured on GPT-2 124M, with an assumed cost per nonlinear value; a few times above the benchmark's 62,160 on Llama 3.1 8B |
+| Design 2 on GPT-2 124M, proved and served | 2.05 x 10^5 | the full request, one proof with SP1 on one L40S over serving with vLLM on one L40S (derived from measurements); another model and card than the benchmark's, so not its figure ("The multiple for GPT-2 124M") |
+| Design 3 | 1.8 x 10^4 to 1.5 x 10^5 at the same rate | rough estimate and a lower bound; overlaps the benchmark's 62,160 |
 | Design 4 | 10^3 to 10^4 class | least certain |
 
 Neither design 2 nor design 3 is a cheaper way to prove one fixed model. What they offer is one prover for any

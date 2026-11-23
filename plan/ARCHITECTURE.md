@@ -315,7 +315,12 @@ proving (measured), 3,477,268 cycles and 4,927,720 PGU per second (derived), whi
 the projections from the proof of 16 + 16 tokens and 0.905 and 0.893 times those from the proof of 64 + 64
 (derived; `python3 -I model/m5_proof.py --m6`). The GPU was at 0 % in 317 of 1241 samples (measured). The row
 on GPU time in the table stays a projection for another card; this measurement does not replace it. The time to
-serve the same request was not measured, so the multiple of the yardstick for GPT-2 124M is not known.
+serve the same request was not measured at M6.
+
+**Measured after M6**, on another machine with the same model of card: the float GPT-2 124M served with vLLM at
+0.0310 GPU-seconds per reply of 512 + 512 tokens at full load (derived from measured runs), so the multiple of
+the yardstick for GPT-2 124M is 2.05 x 10^5, one L40S over one L40S, with serving untuned and the proving time
+of SP1's prover alone (derived; `research/runs/serving-time.md`, `python3 -I model/serving.py`).
 
 Consequences for the build:
 
