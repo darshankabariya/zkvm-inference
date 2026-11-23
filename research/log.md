@@ -2089,3 +2089,31 @@ entries of this log above this one, which say that the serving time was not meas
    so the decision on its clause on benchmarks covers them too (`plan/PUBLIC-RELEASE-CHECKLIST.md`).
 2. **Whether to serve again with a tuned set-up**, or on the benchmark's card, before the multiple is quoted
    outside this repository (`plan/ROADMAP.md`). Needs a GPU.
+
+## 24 Nov 2026: the plan of milestones M7 and M8, and decision D-011
+
+The session that directs the build wrote milestones M7 and M8 into `plan/BUILD-PLAN.md` and decision D-011
+into `plan/DECISIONS.md`, on the owner's decisions in that session:
+
+- **Design 3 set aside for now.** Asked whether to build the precompile before applying to the benchmark, the
+  owner chose to cut the cost of design 2 first. The session's estimate, from the shares measured at M3, was
+  that a free inner product would make the full request at most 1.73 times cheaper in cycles and about 1.4
+  times in gas (estimate), at the price of a change to SP1.
+- **D-011: the digest of the hints by Poseidon2.** SP1 6.10.0 offers guests a Poseidon2 permutation over its
+  field KoalaBear, beside SHA-256 and Keccak. Its source was read on 24 Nov 2026: rows per call in
+  `sp1-core-executor-6.10.0/src/air.rs`, cost per row in `src/artifacts/rv64im_costs.json`, and the memory each
+  call touches in `src/utils.rs`. On those values a Poseidon2 call costs about 192 units per byte hashed,
+  Keccak-256 about 565 and SHA-256 about 1,429 (estimate: arithmetic on read values, without the guest code
+  around each call). A first figure given to the owner left out the memory term and said 15 units for
+  Poseidon2 and that Keccak was dearer than SHA-256; a fact-check of the plan corrected both before it was
+  used. The owner chose Poseidon2; M7 measures Keccak beside it.
+  The model commitment stays SHA-256, so that it can be checked with `sha256sum`; the condition is a measured
+  gain of at least 10 % in gas at M7.
+- **Funds.** For M8, only 16 + 16 and 512 + 512 tokens are to be proved, no 64 + 64, and both only if the
+  owner's credit covers the stated cost with a margin.
+
+M7 (a cheaper guest in the executor: Poseidon2, the logits digest, the code outside the products) costs
+nothing. M8 (the M7 program on a rented GPU, with the CPU and the GPU sampled to find what the proving waits
+for) needs a go-ahead with a stated cost. The prompts that start their sessions are in
+`plan/BUILD-SESSION-PROMPT.md`. Changed: `plan/BUILD-PLAN.md`, `plan/DECISIONS.md` (D-011, a note under
+D-009), `plan/ROADMAP.md`, `plan/BUILD-SESSION-PROMPT.md`, `CLAUDE.md` (two lines on D-011).

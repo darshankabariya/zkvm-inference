@@ -49,3 +49,84 @@ which settled P-8 and P-9 on 23 Nov 2026 and keep the guest program as it is, th
 anything. A prover gas is a figure of one program at its addresses: a record that quotes one also shows
 the `PROGRAM` line of the guest that gave it, and a change to the guest's build is checked by building
 in two folders and comparing that line (`research/log.md`, the entry on the correction of M3).
+
+## Prompts for milestones M7 and M8 (written 24 Nov 2026)
+
+Paste the first block as the first message of a new session for M7. Paste the second only after M7 is
+merged. The plan of M7 and M8 is pull request #10 (branch `plan-m7-m8-2026-11-24`); the M7 session starts
+from `main` once that is merged, and from the branch if it is not.
+
+```
+Build task: milestone M7 of plan/BUILD-PLAN.md, "a cheaper guest, measured in the executor". Laptop only:
+no GPU, no money.
+
+Start: the plan is pull request #10 (branch plan-m7-m8-2026-11-24). Run `git status` (it must be clean) and
+`gh pr view 10 --repo darshankabariya/zkvm-inference --json state`. If it is MERGED: `git checkout main`,
+`git pull https://github.com/darshankabariya/zkvm-inference.git main`, then check that
+plan/BUILD-PLAN.md has the section "Milestones M7 and M8". If it is not merged: `git checkout
+plan-m7-m8-2026-11-24`, and say in your pull request that it carries the plan's commits. Either way, then
+`git checkout -b m7-cheaper-guest-<today's date>`; all work goes on that branch.
+
+Read first, in this order, and do not start before you have: CLAUDE.md; plan/BUILD-PLAN.md, all of it, then
+its section "Milestones M7 and M8" a second time; plan/DECISIONS.md, D-009, D-010, D-011 and the P-8 table;
+specs/SPEC-0002-checked-matmul.md (sections 6, 8, 9, 13 and 14); specs/SPEC-0001-claim.md;
+specs/SPEC-0003-integer-gpt2.md (section 6); crates/README.md; research/runs/M3-exit-test.md (how the
+runs were made and the table of regions); the last three entries of research/log.md. Then run
+scripts/m1-setup.sh and scripts/test-all.sh --quick before changing anything, and keep their output.
+
+Do M7 as the plan writes it, in its order: (1) the digest of the hints by Poseidon2 (D-011), (2) the logits
+digest made cheap, (3) the code outside the products tuned, time-boxed. Each change in its own commit, with
+cycles, gas and the PROGRAM line measured in SP1's executor on 16 + 16 and 512 + 512 tokens. Then the exit
+test, then two verifier agents that did not build it, on a clean clone, then fixes (at most three rounds),
+then the record (research/runs/M7-exit-test.md, research/log.md, the documents a result contradicts), then a
+pull request from that branch to main. Stop at the pull request and report to me in at most
+twenty lines: the cycles and gas of both requests before and after each change, whether Poseidon2 met
+D-011's condition, and what was left undone.
+
+Rules against wrong knowledge:
+- Every fact about SP1 comes from its source under ~/.cargo/registry/src/index.crates.io-*/ (the sp1-*
+  crates at 6.10.0) or from a run on this machine, cited with file and line or command. The plan's cost
+  figures for the hashes are estimates; only your measurements count.
+- The top-level workspace (crates/check, crates/host) must keep needing nothing of SP1. The plan proposes
+  how (a trait for the digest of the hints, the native Poseidon2 in crates/sp1 through
+  sp1_primitives::poseidon2_init()); if that does not work without changing a rule of CLAUDE.md, ask me.
+- Nothing about SP1's API, Poseidon2's parameters or its constants from memory. The native Poseidon2
+  digest is tested against vectors that the precompile produces in the executor; the Python oracle reads
+  the digest from such a file instead of computing Poseidon2.
+- Every number is measured with its command, derived by a script in model/, or labelled an estimate.
+- If the plan and the code disagree, or a fact you need is in neither the repository nor SP1's source, stop
+  and ask me instead of guessing.
+- The integer model must not change: replies and logits stay bit for bit those of the records.
+
+Other rules: follow CLAUDE.md and the working rules of plan/BUILD-PLAN.md. Never commit to main and never
+merge: I merge. Commit with `git -c commit.gpgsign=false commit`, push with
+`git push https://github.com/darshankabariya/zkvm-inference.git <branch>`. No rental, no spending, no
+contact with anyone, no post anywhere but this repository's pull requests. No security claim; SPEC-0002
+stays Draft. At most two agents at once, each with one narrow job and the files to read named.
+```
+
+```
+Build task: milestone M8 of plan/BUILD-PLAN.md, "the M7 program on a GPU, and why the GPU waits".
+
+Read first: CLAUDE.md; plan/BUILD-PLAN.md, section "Milestones M7 and M8"; research/runs/M7-exit-test.md;
+research/runs/M6-exit-test.md (how the GPU run was made, and its section 9); research/runs/serving-time.md
+(header and section 7); README.md, "Set up, M5"; the entries of research/log.md on M5 part B, M6 and the
+serving run (what went wrong on rented machines).
+
+First, on the laptop and at no cost: the changes to scripts/m5-gpu-run.sh and model/serving.py the plan
+lists, with their tests; the bundle of the merged M7 commit (scripts/m5-bundle.sh). Then stop and give me a
+cost statement: the offer (one NVIDIA L40S), its hourly price, the hours you expect for 16 + 16 and then
+512 + 512 (no 64 + 64), and the total, against the credit left in my rental account, which you may read but
+must not print anywhere tracked. That credit is all M8 may spend: I will not add more, and later GPU work
+moves to another provider. Rent nothing before I say yes to that statement. If both proofs with a 30 %
+margin do not fit the credit, propose 512 + 512 alone; if that does not fit either, rent nothing and say so.
+Set the machine's own stop timer so that the rental ends before the credit runs out.
+
+On the machine: follow the plan's "Rental safety" whole, follow its stop rules, copy the files off and check
+their SHA-256 before giving the machine back. Then verify on the laptop, record (research/runs/M8-exit-test.md),
+two verifier agents, fixes, and a pull request from branch m8-gpu-<date>. Report in at most twenty lines,
+with the new proving times, the new multiples and what the GPU waited for.
+
+Rules: the same as for M7, and nothing of the rental (provider, host, address, price, account, credit) in any
+tracked file.
+```
