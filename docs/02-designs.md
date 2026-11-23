@@ -371,7 +371,7 @@ Maverick, a different and larger model.
 
 | | Multiple | Note |
 |---|---|---|
-| Design 2 | 2.05 x 10^5 to 3.33 x 10^5 at the fastest published zkVM rate | projected from rates measured on GPT-2 124M, with an assumed cost per nonlinear value; a few times above the benchmark's 62,160 for the same model |
+| Design 2 | 2.05 x 10^5 to 3.33 x 10^5 at the fastest published zkVM rate | projected from rates measured on GPT-2 124M, with an assumed cost per nonlinear value; a few times above the benchmark's 62,160 on Llama 3.1 8B |
 | Design 2 on GPT-2 124M, proved and served | 2.05 x 10^5 | the full request, one proof with SP1 on one L40S over serving with vLLM on one L40S (derived from measurements); another model and card than the benchmark's, so not its figure ("The multiple for GPT-2 124M") |
 | Design 3 | 1.8 x 10^4 to 1.5 x 10^5 at the same rate | rough estimate and a lower bound; overlaps the benchmark's 62,160 |
 | Design 4 | 10^3 to 10^4 class | least certain |
