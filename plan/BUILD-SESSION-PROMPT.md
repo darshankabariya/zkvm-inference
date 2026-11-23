@@ -87,9 +87,10 @@ Rules against wrong knowledge:
   figures for the hashes are estimates; only your measurements count.
 - The top-level workspace (crates/check, crates/host) must keep needing nothing of SP1. The plan proposes
   how (a trait for the digest of the hints, the native Poseidon2 in crates/sp1 through
-  sp1_primitives::poseidon2_init()); if that does not work without changing a rule of CLAUDE.md, ask me. Nothing about SP1's
-  API, Poseidon2's parameters or its constants from memory. Native and Python implementations of the
-  Poseidon2 digest are tested against vectors that the precompile produces in the executor.
+  sp1_primitives::poseidon2_init()); if that does not work without changing a rule of CLAUDE.md, ask me.
+- Nothing about SP1's API, Poseidon2's parameters or its constants from memory. The native Poseidon2
+  digest is tested against vectors that the precompile produces in the executor; the Python oracle reads
+  the digest from such a file instead of computing Poseidon2.
 - Every number is measured with its command, derived by a script in model/, or labelled an estimate.
 - If the plan and the code disagree, or a fact you need is in neither the repository nor SP1's source, stop
   and ask me instead of guessing.
