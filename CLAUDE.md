@@ -86,8 +86,8 @@ the conversation that produced a file must be able to follow it.
   every matrix product is a hint checked by a random projection, and there are tamper tests for mode
   checked (milestone M4). Since milestone M5 there is a command that proves mode checked and a verifier.
   Proved: a run on a synthetic model, on a CPU (part A), and GPT-2 124M on the requests of 16 + 16 and
-  64 + 64 tokens, once each, on a rented GPU machine (part B). The full request of 512 + 512 tokens has
-  not been proved.
+  64 + 64 tokens, once each, on a rented GPU machine (part B); and, at milestone M6, the full request of
+  512 + 512 tokens, once, on a rented GPU machine of the same kind. M6 changed no code of the prover.
 
 ## spike/m0 (milestone M0)
 
@@ -125,7 +125,7 @@ The integer GPT-2. Its definition is `specs/SPEC-0003-integer-gpt2.md`; READMEs 
   matrices anywhere else: the checked guest replaces that trait's implementation.
 - The model commitment is computed in one place per language on the host (`commitment` in
   `crates/host/src/lib.rs` and in `convert/intgpt2/weights.py`), and once more inside the guest (`main`
-  of `crates/guest/src/main.rs`); decision P-8 may change it.
+  of `crates/guest/src/main.rs`). It is SHA-256 of the weights file (`plan/DECISIONS.md`, D-009).
 - Never tracked: GPT-2's weights or vocabulary files, the integer weights file, the float reference's
   output. The prompts (`tests/prompts/`) and the calibration text (`convert/calibration/`) were written
   for this repository; add no third-party text to them. Changing the prompts changes the fidelity
@@ -201,8 +201,8 @@ definition is `specs/SPEC-0002-checked-matmul.md` (Draft); the README is `crates
 - The guest hashes all hints before it derives any challenge. Keep that order.
 - Every accumulation in `crates/check` needs a bound; `model/m3_bounds.py` prints them. A new sum gets
   its line there.
-- SHA-256 for the digest of the hints and for the challenges is the working choice; decision P-8 is
-  pending. The hash is called in one module, `crates/check/src/challenge.rs`.
+- SHA-256 for the digest of the hints and for the challenges is decided (`plan/DECISIONS.md`, D-009,
+  which settled P-8). The hash is called in one module, `crates/check/src/challenge.rs`.
 - The hints of GPT-2 124M are never tracked: they are results of its matrix products. They are written
   under `out/`.
 - Tests: `scripts/test-all.sh` (`--quick` skips the run on GPT-2 124M); `scripts/m3-exit-test.sh` alone;
@@ -238,8 +238,9 @@ guest program is the one of milestone M3. The README is `crates/README.md`, "Tam
 - The guest must not change for a tamper test. If a test shows that the guest accepts something it
   must not accept, that is a finding: write the failing test first, then correct the guest, record the
   runs of M3 again and update every document that quotes a changed figure.
-- Which exit code a failed check ends with is open (`specs/SPEC-0002`, section 14; `plan/DECISIONS.md`,
-  P-9). It is the owner's decision; do not change the guest for it in a build session.
+- A failed check ends with a panic, exit code 1 (`plan/DECISIONS.md`, D-010, which settled P-9;
+  `specs/SPEC-0002`, section 14). Changing it is the owner's decision; do not change the guest for it in
+  a build session.
 - Nothing of GPT-2 124M is tracked for these tests: the changed inputs are made in memory from the
   tracked request and the weights file. The seed of every sample is in the code and in the output.
 - Tests: `scripts/test-all.sh` (`--quick` runs the cases on the synthetic models, natively and in the
@@ -253,7 +254,8 @@ guest program is the one of milestone M3. The README is `crates/README.md`, "Tam
 The command that proves the guest in mode checked, and the verifier that has no weights, no hints and no
 prover. Part A, done on this machine at no cost, proved a synthetic model with SP1's CPU prover; part B,
 on the rented GPU machine on 22 Nov 2026, proved the request of 16 + 16 tokens on GPT-2 124M with SP1's
-CUDA prover, and after it the request of 64 + 64; `scripts/m5-gpu-verify.sh` verifies those proofs here.
+CUDA prover, and after it the request of 64 + 64; milestone M6, on 23 Nov 2026, proved the request of
+512 + 512 with the same program and scripts. `scripts/m5-gpu-verify.sh` verifies those proofs here.
 The README is `crates/README.md`, "Proving and verifying".
 
 - What it is: `crates/sp1/src/prove.rs` and the commands `prove`, `prove-elf` and `vkey` of
@@ -273,8 +275,8 @@ The README is `crates/README.md`, "Proving and verifying".
   only to name a reason; SP1's verifier has the last word. The feature `experimental` of SP1's crates
   stays off: with it a run with a non-zero exit code is accepted.
 - A proof is not tracked. `scripts/m5-exit-test.sh` makes the proofs in `out/m5` and runs the tests that
-  need them (`crates/verifier/tests/real.rs`, ignored by a plain `cargo test`). The proofs of part B are
-  kept outside git.
+  need them (`crates/verifier/tests/real.rs`, ignored by a plain `cargo test`). The proofs of part B and
+  of milestone M6 are kept outside git.
 - A proof on a laptop runs under `scripts/m5-guard.sh`, with one SP1 worker of each kind (the variables
   are in `scripts/m5-exit-test.sh`).
 - Scripts for the GPU machine: nothing in them contacts the provider, and none of them names a provider, a
@@ -283,12 +285,13 @@ The README is `crates/README.md`, "Proving and verifying".
   a rental index made from its offers stood in `research/evidence/crosscut-findings.md`, section 1.0,
   before M5. What only the GPU machine can try and was not tried there is marked as not tried. Made-up
   lines for tests lie in `tests/m5/` and say in their first line that they are made up.
-- Decisions P-8 and P-9 are pending. Parts A and B were made with the working choices; changing either changes
-  the program, its key, every proof and the records. It is the owner's decision.
+- Decisions D-009 (SHA-256) and D-010 (a panic, exit code 1), which settled P-8 and P-9 on 23 Nov 2026,
+  keep the choices that parts A and B of M5 and milestone M6 were made with. Changing either changes the
+  program, its key, every proof and the records. It is the owner's decision.
 - Tests: `scripts/test-all.sh` (`--quick` makes no proof); `scripts/m5-exit-test.sh` alone, on a clean
   tree; `(cd crates/verifier && cargo test --release)`; `python3 -I tests/m5/test_scripts.py`.
-- Figures: measured values are recorded in `research/runs/M5-exit-test.md`; `model/m5_proof.py` derives
-  the rest.
+- Figures: measured values are recorded in `research/runs/M5-exit-test.md`, and those of the proof of
+  512 + 512 tokens in `research/runs/M6-exit-test.md`; `model/m5_proof.py` derives the rest.
 
 ## When a figure in `docs/` changes
 
