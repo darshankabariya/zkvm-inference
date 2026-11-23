@@ -53,17 +53,19 @@ in two folders and comparing that line (`research/log.md`, the entry on the corr
 ## Prompts for milestones M7 and M8 (written 24 Nov 2026)
 
 Paste the first block as the first message of a new session for M7. Paste the second only after M7 is
-merged and the owner has the credit for M8. The plan of M7 and M8 was written on branch
-`plan-m7-m8-2026-11-24` and not merged on its own: the M7 session starts from that branch, and its pull
-request carries the plan with the work.
+merged. The plan of M7 and M8 is pull request #10 (branch `plan-m7-m8-2026-11-24`); the M7 session starts
+from `main` once that is merged, and from the branch if it is not.
 
 ```
 Build task: milestone M7 of plan/BUILD-PLAN.md, "a cheaper guest, measured in the executor". Laptop only:
 no GPU, no money.
 
-Start: the plan is on branch plan-m7-m8-2026-11-24, not yet in main. Run `git status` (it must be clean),
-`git checkout plan-m7-m8-2026-11-24`, then `git checkout -b m7-cheaper-guest-<today's date>`; all work goes
-on that branch, and its pull request will carry the plan's commits too. Say so in the pull request.
+Start: the plan is pull request #10 (branch plan-m7-m8-2026-11-24). Run `git status` (it must be clean) and
+`gh pr view 10 --repo darshankabariya/zkvm-inference --json state`. If it is MERGED: `git checkout main`,
+`git pull https://github.com/darshankabariya/zkvm-inference.git main`, then check that
+plan/BUILD-PLAN.md has the section "Milestones M7 and M8". If it is not merged: `git checkout
+plan-m7-m8-2026-11-24`, and say in your pull request that it carries the plan's commits. Either way, then
+`git checkout -b m7-cheaper-guest-<today's date>`; all work goes on that branch.
 
 Read first, in this order, and do not start before you have: CLAUDE.md; plan/BUILD-PLAN.md, all of it, then
 its section "Milestones M7 and M8" a second time; plan/DECISIONS.md, D-009, D-010, D-011 and the P-8 table;
