@@ -45,8 +45,10 @@ fn layer_norm() {
         );
         let want: Vec<i64> = ints(&case[4][1..]);
         let mut got = vec![0i64; x.len()];
-        prim::layer_norm(&x, &g, &b, eps, &mut got);
+        let big = prim::layer_norm(&x, &g, &b, eps, &mut got);
         assert_eq!(got, want, "n = {}, eps = {eps}", x.len());
+        // Since milestone M7 it also returns the largest magnitude of its result.
+        assert_eq!(big, got.iter().map(|v| v.unsigned_abs()).max().unwrap());
     }
     assert!(all.len() / 5 >= 30);
 }

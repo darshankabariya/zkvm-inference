@@ -43,7 +43,10 @@ pub fn isqrt(v: u64) -> u64 {
 }
 
 /// LayerNorm of one row (section 4.3). `x`: residual values; the result is in units of 2^-20.
-pub fn layer_norm(x: &[i32], g: &[i32], b: &[i32], eps: i64, out: &mut [i64]) {
+/// Returns the largest magnitude of the result, which [`quantise_with_max`] takes, so that
+/// quantising the row needs no pass of its own to find it (milestone M7).
+pub fn layer_norm(x: &[i32], g: &[i32], b: &[i32], eps: i64, out: &mut [i64]) -> u64 {
+    assert!(g.len() == x.len() && b.len() == x.len() && out.len() == x.len());
     let n = x.len() as i64;
     let mut total = 0i64;
     for &v in x {
@@ -60,10 +63,14 @@ pub fn layer_norm(x: &[i32], g: &[i32], b: &[i32], eps: i64, out: &mut [i64]) {
     let s = isqrt((var as u64) << (2 * h));
     let inv = ((1u64 << 62) / s) as i64;
     let shift = 62 - NRM_FRAC - h;
-    for j in 0..x.len() {
-        let nrm = rshr((x[j] as i64 - mean) * inv, shift);
-        out[j] = rshr(nrm * g[j] as i64, LN_GAIN_SHIFT) + b[j] as i64;
+    let mut big = 0u64;
+    for (((dst, &xv), &gv), &bv) in out.iter_mut().zip(x).zip(g).zip(b) {
+        let nrm = rshr((xv as i64 - mean) * inv, shift);
+        let v = rshr(nrm * gv as i64, LN_GAIN_SHIFT) + bv as i64;
+        *dst = v;
+        big = big.max(v.unsigned_abs());
     }
+    big
 }
 
 /// Quantise one row (section 4.4): activations of magnitude at most 2^bits - 1 and the row's shift.

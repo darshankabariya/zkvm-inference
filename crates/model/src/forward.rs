@@ -145,19 +145,22 @@ impl<'a> Model<'a> {
         let d = self.w.cfg.n_embd;
         let mut o = vec![0i64; d];
         for (r, xr) in x.chunks_exact(d).enumerate() {
-            prim::layer_norm(xr, g, b, self.w.cfg.ln_eps, &mut o);
-            shifts[r] = prim::quantise(&o, self.bits_d, &mut act[r * d..(r + 1) * d]);
+            let big = prim::layer_norm(xr, g, b, self.w.cfg.ln_eps, &mut o);
+            let a = &mut act[r * d..(r + 1) * d];
+            shifts[r] = prim::quantise_with_max(&o, big, self.bits_d, a);
         }
     }
 
     /// Adds `rshr(y * m, k - s) + b` to every row of the residual stream and clamps (section 4.5).
+    /// The loop runs over the four slices together and needs no index checks (milestone M7).
     fn add_to_residual(x: &mut [i32], y: &[i32], m: &[i32], b: &[i32], k: u32, shifts: &[u32]) {
         let d = m.len();
+        assert_eq!(b.len(), d);
         for (r, (xr, yr)) in x.chunks_exact_mut(d).zip(y.chunks_exact(d)).enumerate() {
             let sh = k - shifts[r];
-            for j in 0..d {
-                let delta = prim::requant(yr[j], m[j], sh) + b[j] as i64;
-                xr[j] = (xr[j] as i64 + delta).clamp(-RES_MAX, RES_MAX) as i32;
+            for (((xv, &yv), &mv), &bv) in xr.iter_mut().zip(yr).zip(m).zip(b) {
+                let delta = prim::requant(yv, mv, sh) + bv as i64;
+                *xv = (*xv as i64 + delta).clamp(-RES_MAX, RES_MAX) as i32;
             }
         }
     }
