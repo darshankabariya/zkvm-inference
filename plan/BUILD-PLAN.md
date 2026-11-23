@@ -1,6 +1,6 @@
 # Build plan: a first prover for GPT-2 124M (design 2)
 
-Written 21 Nov 2026; status updated the same day after milestone M0, on 22 Nov 2026 after milestones M1, M2, M3 and M4 and part A of M5, and on 23 Nov 2026 after part B of M5 and after milestone M6. Architecture: `plan/ARCHITECTURE.md`.
+Written 21 Nov 2026; status updated the same day after milestone M0, on 22 Nov 2026 after milestones M1, M2, M3 and M4 and part A of M5, and on 23 Nov 2026 after part B of M5 and after milestone M6. Milestones M7 and M8 were added on 24 Nov 2026 (section "Milestones M7 and M8"). Architecture: `plan/ARCHITECTURE.md`.
 Time and cost figures are estimates. The times are guesses for one person working with an AI coding
 assistant; M1 is the least predictable.
 
@@ -18,8 +18,11 @@ until its exit test passes. If a stop rule fires, stop and report.
 | M4 | Tamper tests | In the executor, a changed weight, prompt token, reply token and hint each make the guest fail | 1 day | $0 |
 | M5 | First real proof | One proof of a short request generated and verified by `crates/verifier`; time and peak memory recorded | 1 to 2 days | up to $10, after a go-ahead |
 | M6 | Full request and write-up | 512 + 512 proved and verified; `docs/01` and `docs/02` updated with measured figures; README states what was measured | 1 to 2 days | up to $20, after a go-ahead |
+| M7 | Cheaper guest, in the executor | The logits digest and the hints hashed more cheaply (D-011), the code outside the products tuned; 16 + 16 and 512 + 512 give the recorded replies with the checks passing; cycles and gas before and after each change recorded; tamper cases and the CPU proof pass with the new program | 2 to 4 days | $0 |
+| M8 | The cheaper guest on a GPU, and why the GPU waits | 16 + 16 and then 512 + 512 proved with the M7 program and verified on the laptop; proving times and the new multiples recorded; GPU and CPU utilisation and SP1's stage log recorded while proving, and what the proving waited for stated as far as they show it | 1 day | up to $3, after a go-ahead |
 
-Total: about 9 to 15 working days and at most US$30 of GPU rental. M0 to M4 need no GPU and no money.
+Total for M0 to M6: about 9 to 15 working days and at most US$30 of GPU rental. M0 to M4 need no GPU and no money;
+neither does M7.
 
 ## Status
 
@@ -32,6 +35,9 @@ Total: about 9 to 15 working days and at most US$30 of GPU rental. M0 to M4 need
 | M4 | passed, 22 Nov 2026; no stop rule applies to it. In SP1's executor, on GPT-2 124M with the request of 16 + 16 tokens, the guest in mode checked stops for the expected reason in each of 27 cases: a changed weight (3 cases; the commitment), a changed prompt token (3), a changed reply token (6) and a changed hint (15), each with exit code 1, no public values and a panic that names the requirement, with product, block, head and position for a failed check. Two cases must be accepted and are: the control, which executes the 3,260,186,740 cycles of the record of M3, and a claim about another model with its own commitment, which the guest cannot refuse and the verifier of M5 and M6 must. The guest program did not change. No security claim: a case that passes shows that this change was refused, nothing about changes that were not tried | `research/runs/M4-exit-test.md`; `research/log.md`, entry of 22 Nov 2026 on milestone M4; `crates/README.md`, "Tamper tests"; `research/evidence/sp1-findings.md`, section H11; `plan/DECISIONS.md`, P-9, settled since by D-010 |
 | M5 | passed, 23 Nov 2026; the stop rule did not fire. **Part B**, recorded on 23 Nov 2026: on a rented GPU machine with one NVIDIA L40S, on 22 Nov 2026, SP1's CUDA prover made a compressed proof of the checked guest on GPT-2 124M for the request of 16 + 16 tokens, in 1048.124 s of proving (19.284 s to set up the key), with at most 27,535 MiB of GPU memory in use over 205 samples and a peak resident memory of 24,663,805,952 bytes for SP1's GPU server and 453,980,160 for the proving process; the proof has 1,272,787 bytes (measured). `crates/verifier` accepts it on the laptop against the recorded commitment, in 0.03 s, and refuses each of 10 changed cases for the expected reason (measured). That is 3,110,497 cycles per second (derived); 512 + 512 tokens project to 7,108 s at that rate, 7,206 s by prover gas. Beside what the exit test asks for, a second run the same day made a proof of the request of 64 + 64 tokens, in 1441.584 s of proving, 1,273,171 bytes, accepted and tried in the same 10 changed cases here (measured; section B9): 0.988 times what the first projects (derived). It is one proof of each of two requests, and no security claim is made. No cost and no price is recorded here. **Part A**, 22 Nov 2026, at no cost and without a GPU: the commands that make a proof and verify it exist; a compressed proof of the checked guest on the synthetic model `synth-c` (597,503 cycles), made with SP1's CPU prover in 37.281 s with a peak memory footprint of 13.70 GB, 1,272,695 bytes, is accepted by `crates/verifier` (measured; the GB derived); at the command line the verifier refuses each of 14 changed cases for the expected reason, among them changed claims, public values and proofs, a proof of another program and a proof of a run that stopped, and the changes of the wider sweeps were refused too (measured); the scripts for the GPU machine exist and were tried here as far as possible. Part A says nothing about GPT-2 and predicts no GPU. The stop rule: the check of the card and the reading of the provider's terms were recorded before a machine was rented, and it did not fire; that was not an approval to rent | `research/runs/M5-exit-test.md`, Parts A and B; `research/log.md`, entry of 22 Nov 2026 on part A and of 23 Nov 2026 on part B of milestone M5; `crates/README.md`, "Proving and verifying"; `research/evidence/sp1-findings.md`, sections H12 and H13 |
 | M6 | passed, 23 Nov 2026; no stop rule fired. The machine was rented by the session that directs the build, on the owner's go-ahead ("go M6") in that session. On a rented GPU machine with one NVIDIA L40S, on 23 Nov 2026, SP1's CUDA prover made a compressed proof of the checked guest of M3, unchanged, on GPT-2 124M for the full request of 512 + 512 tokens (`tests/requests/gpt2-512x512.txt`), in 6358.076 s of proving (17.022 s to set up the key), with at most 27,249 MiB of GPU memory in use over 1241 samples and a peak resident memory of 32,282,886,144 bytes for SP1's GPU server and 2,487,296,000 for the proving process; the proof has 1,276,755 bytes (measured). `crates/verifier` accepts it on the laptop against the recorded commitment and the tracked request, and refuses each of the same 10 changed cases for the expected reason (measured). That is 3,477,268 cycles per second, and 0.882 to 0.905 times what the proofs of 16 + 16 and 64 + 64 tokens projected (derived). `docs/01-baseline.md` (section 6) and `docs/02-designs.md` ("Design 2, proved on a GPU") have the measured figures and say what was not measured, among them the time to serve GPT-2 124M, so no cost-versus-serving multiple of it is stated; the README says what was measured: one compressed proof of one request, made once on one machine. No security claim is made. No cost and no price is recorded here | `research/runs/M6-exit-test.md`; `research/log.md`, entry of 23 Nov 2026 on milestone M6; `plan/DECISIONS.md`, D-009 and D-010 |
+
+| M7 | planned 24 Nov 2026; not started | section "Milestones M7 and M8" below; `plan/DECISIONS.md`, D-011 |
+| M8 | planned 24 Nov 2026; not started; starts after M7 is merged and after the owner's go-ahead with a stated cost | section "Milestones M7 and M8" below |
 
 `scripts/test-all.sh` runs every test in the repository; each milestone adds its tests to it.
 
@@ -77,4 +83,129 @@ Total: about 9 to 15 working days and at most US$30 of GPU rental. M0 to M4 need
 
 Zero knowledge, sampling, models larger than GPT-2, a precompile (design 3), a second zkVM, the benchmark
 adapter, and any public post. Each can follow now that M6 is done; which comes next is phase 4 of
-`ROADMAP.md`, a decision for the owner and the research session.
+`ROADMAP.md`, a decision for the owner and the research session. On 24 Nov 2026 the owner chose to cut the
+cost of design 2 first, without a precompile: milestones M7 and M8 below. Design 3 is set aside for now.
+
+## Milestones M7 and M8 (planned 24 Nov 2026)
+
+Planned by the session that directs the build, on the owner's decisions of 24 Nov 2026 in that session: cut
+the cost of design 2 before anything else, set design 3 aside, bind the hints with Poseidon2 (D-011), and,
+for lack of funds, prove only 16 + 16 and 512 + 512 tokens on the GPU (no 64 + 64). Every figure below is
+graded; an estimate of this planning session is marked as one and must be replaced by a measurement.
+
+### What is known before starting (with sources)
+
+- **Where the cycles and the gas of the full request go**, the checked guest of M3 on 512 + 512 tokens
+  (measured regions, shares derived; `docs/02-designs.md`, "Design 2, measured"; `python3 -I model/m3_checked.py`):
+  checks of the products 42.03 %, everything that is not a product 38.08 % (19.08 cycles per nonlinear value),
+  SHA-256 of the hints 12.06 %, SHA-256 of the weights file and loading it 2.05 %, SHA-256 of the logits
+  3.94 %, copying the hints 1.33 %, deriving the challenges 0.51 %. In prover gas, the two hashes of the hints
+  and the weights are 36.87 % of the 31,330,818,140 PGU the run reported (projected from the M0 rate of
+  12.685 PGU per byte; `plan/DECISIONS.md`, the P-8 table). The SHA-256 of the logits, at the M0 rate of 3.72
+  PGU per cycle of SHA-256, would be about a tenth of that gas (estimate of this planning session; not in
+  any record).
+- **The logits digest** is a 32-byte SHA-256 of the logits at the reply positions that the guest commits after
+  the claim: `crates/guest/src/main.rs` (region `logits-digest`, `io::commit_slice`), split off by
+  `crates/claim/src/lib.rs`. It is how the repository's tests check that the guest computes the native
+  integers bit for bit: the native reference computes it in `crates/host/src/lib.rs` (`sha256_i32`), and
+  `crates/sp1/src/main.rs` (about line 265) and `crates/sp1/src/tamper.rs` (about line 149) compare it.
+  The verifier requires 32 bytes after the claim and does not check their value (`research/runs/M6-exit-test.md`,
+  section 5).
+- **The hash precompiles of SP1 6.10.0**, read in its source on 24 Nov 2026 (cargo registry,
+  `~/.cargo/registry/src/index.crates.io-*/`; read, not run):
+  - `sp1-zkvm-6.10.0/src/syscalls/` has `sha_extend.rs`, `sha_compress.rs`, `keccak_permute.rs` and
+    `poseidon2.rs` (`syscall_poseidon2`, one permutation of a state of 16 words, in place).
+  - `sp1-lib-6.10.0/src/poseidon2.rs`: `WIDTH = 16`, `RATE = 8`, `BYTE_BLOCK_SIZE = 24` (three bytes per field
+    element); `Poseidon2State::absorb_field_block_unchecked`, whose comment says every element must be below the
+    field's modulus or the proof will not verify; `absorb_byte_block`; `Poseidon2ByteHash::hash`, a sponge that
+    absorbs the length first.
+  - `sp1-primitives-6.10.0/src/lib.rs`: `SP1Field = KoalaBear`, the prime 2^31 - 2^24 + 1.
+  - `sp1-core-executor-6.10.0/src/minimal/precompiles/poseidon2.rs`: the executor computes the permutation
+    natively with `sp1_hypercube::inner_perm()`, which is where a native implementation with the same
+    parameters can come from.
+  - `sp1-core-executor-6.10.0/src/air.rs`, `rows_per_event`: 80 rows per SHA-256 compression, 48 per
+    extension, 24 per Keccak permutation, 1 per Poseidon2 permutation; `src/artifacts/rv64im_costs.json`: a
+    cost per row of 206 (ShaCompress), 128 (ShaExtend), 2,640 (KeccakPermute), 348 (Poseidon2). From these,
+    the hash circuits alone cost about 355 units per byte for SHA-256, 470 for Keccak-256 and 15 for Poseidon2
+    (estimate of this planning session: arithmetic on read values; the guest code that feeds each call is not
+    in it). Keccak is therefore not a candidate.
+
+### M7: a cheaper guest, measured in the executor ($0)
+
+Three changes to the guest, in this order, each in its own commit with its own measurement in SP1's executor
+(cycles and gas on 16 + 16 and on 512 + 512, and the `PROGRAM` line), so that what each one saves is known.
+The integer model of `SPEC-0003` does not change: the replies and the logits stay bit for bit what they are.
+
+1. **The digest of the hints by Poseidon2** (D-011). Only the bytes hashed into "the digest of the hints" of
+   `SPEC-0002`, section 6, change hash. The seed, the challenge vectors and the model commitment stay
+   SHA-256: they are 0.51 % of the cycles and the commitment must stay checkable with `sha256sum`. The
+   domain string becomes `intgpt2-check-v2`. The encoding of the hints into field elements must be
+   injective and keep every element below the modulus. The native witness (`crates/check`), the host and the
+   Python oracle (`convert/intgpt2/checkref.py`) must give the same digest; their tests take vectors made by
+   the precompile itself in the executor, not values written by hand.
+2. **The logits digest made cheap.** Default: hash the logits with the same Poseidon2 sponge, which keeps
+   every test that compares guest and native as it is. Removing the digest from the proved program is allowed
+   only if the session shows another check that the program that is proved computes the native logits bit for
+   bit, on the synthetic models and on GPT-2 124M; a test-only build of another program does not count.
+3. **The code outside the products tuned**, without changing a single integer: the regions of the cycle tracker
+   (`crates/guest/src/main.rs`; `model/m3_checked.py` prints them) from the largest down. Time-boxed to one
+   working day; stop earlier when the next region would save under 1 % of the cycles of the full request.
+
+Consequences the milestone must carry: a new guest program, a new verifying key in
+`crates/verifier/program.txt`, and every check pinned to the program of M3 pointed at the record of M7
+(`git grep` for `8b2b9942` and `0x0071c455`; `scripts/m4-exit-test.sh` compares the program with the M3 record;
+`tests/m5/test_m5_proof.py`; the claims, tests and records that quote the public values). The records of M3
+to M6 stay as history. `SPEC-0002` (sections 6, 8, 9 and 14) and `SPEC-0003` (section 6) say what was built;
+`SPEC-0002` stays Draft and no security claim is made. A new bundle for the GPU machine is made with
+`scripts/m5-bundle.sh` from the merged commit, for M8.
+
+**Exit test.** In SP1's executor with the M7 program: the requests `tests/requests/gpt2-16x16.txt` and
+`tests/requests/gpt2-512x512.txt` give the recorded replies in mode checked with every check passing, and mode
+plain still agrees with native on 16 + 16; a table of cycles and gas for M3 and after each of the three changes;
+the tamper cases of M4 on 16 + 16 each refused for their reason, with the control and the other-model case
+accepted; the CPU proof of `synth-c` (M5, part A) made and accepted by the verifier with the new key, and its
+changed cases refused; `scripts/test-all.sh` passes. Recorded in `research/runs/M7-exit-test.md`, derived
+figures in a script under `model/`.
+
+**Stop rules.** D-011's condition: if Poseidon2 does not lower the gas of the full request by at least 10 %
+against SHA-256 over the same hints, go back to SHA-256 for the hints and record why. A change that
+breaks bit-exactness and is not fixed in two attempts is dropped. If the gas of the full request is not below
+the 31,330,818,140 PGU of M3 after all three, stop and report. No local run over two hours without asking
+(the full request ran in the executor in 222.6 s at M3).
+
+### M8: the M7 program on a GPU, and why the GPU waits (up to $3, after a go-ahead)
+
+**Before renting, on the laptop ($0).**
+- Add to `scripts/m5-gpu-run.sh` a sample of CPU use while proving: of the whole machine from `/proc/stat` and of
+  SP1's GPU server and the proving command from `ps`, beside the GPU samples it takes now, with tests on made-up
+  input like `tests/m5/test_scripts.py`. Run the proofs with `--log`, so that SP1's own progress lines, with
+  their times, are in the log.
+- Let `model/serving.py` take the proofs of a given record, so that the multiples of the M7 program can be
+  derived from the serving times of `research/runs/serving-time.md` (same model of card).
+- A cost statement for the owner: the offer's card (one NVIDIA L40S, as before), its hourly price, the hours
+  and the total. Past runs as a guide (session reports and records): about 40 minutes from rental to the start
+  of the first proof; the 16 + 16 proof took 1048.124 s and the 512 + 512 proof 6358.076 s with the M3 program
+  (measured); about 10 minutes to copy the files off. With the M3 program that is close to three hours of
+  machine time (estimate); the M7 program should be faster, by how much only M8 will show. The owner's credit
+  is limited: if the estimate for both proofs plus a margin of 30 % exceeds it, prove 512 + 512 only, or ask the
+  owner to add credit first.
+
+**On the machine.** Set-up as at M5 and M6 (`scripts/m5-gpu-setup.sh`), then `scripts/m5-gpu-run.sh 16x16 --log`
+and, if it passed, `scripts/m5-gpu-run.sh 512x512 --log`; no 64 + 64. Copy the files off and check their SHA-256
+here before the machine is given back.
+
+**Rental safety**, from what went wrong before (`research/log.md`): a timer on the machine that stops it at the
+cap whatever the session does; a watcher that ends on the last line the script prints, not on `pgrep` (which
+matched its own command line twice and left a machine idle for half an hour); the machine given back as soon
+as the files are copied off and checked; no GitHub token and no copy of the repository's history on the
+machine; nothing of the rental (provider, host, address, price, account) in a tracked file.
+
+**Exit test.** Both proofs verified on the laptop with `scripts/m5-gpu-verify.sh` against the M7 key, and the
+changed cases refused; proving times, memory and the new multiples recorded; the share of samples with the GPU
+at 0 % and the CPU use at those times, and SP1's stage times, reported, with what the proving waited for stated
+as far as they show it and marked as not established where they do not. Recorded in
+`research/runs/M8-exit-test.md`.
+
+**Stop rules.** If the 16 + 16 proof fails twice, or takes more than 1.2 times the 1048.124 s of M5, stop before
+the full request and report: it would cost money to learn nothing new. No second rental without a new
+go-ahead. Fixing what makes the GPU wait is not part of M8.

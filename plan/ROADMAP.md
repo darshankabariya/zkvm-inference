@@ -1,6 +1,6 @@
 # Roadmap
 
-Updated 24 Nov 2026. This is a research project: each phase ends with a decision, and the backlog is
+Updated 24 Nov 2026, twice. This is a research project: each phase ends with a decision, and the backlog is
 re-ordered whenever a result changes what matters.
 
 ## Phases
@@ -11,7 +11,7 @@ re-ordered whenever a result changes what matters.
 | 1. Choose | one direction, the first model, the first zkVM | done, 21 Nov 2026: design 2 on GPT-2 124M (`DECISIONS.md`, D-006), on SP1, confirmed at milestone M0 (D-007) |
 | 2. Go public | the repository is safe and clear for strangers | open; every box in `PUBLIC-RELEASE-CHECKLIST.md`; target about 27 Nov 2026, owner's call |
 | 3. Build | the first prover, milestones M0 to M6 | done, 23 Nov 2026. M0 passed on 21 Nov 2026, M1, M2, M3 and M4 on 22 Nov 2026, M5 on 23 Nov 2026: a proof of GPT-2 124M on the request of 16 + 16 tokens, and a second one on 64 + 64, made on a rented GPU and verified without one. M6 on 23 Nov 2026: the full request of 512 + 512 tokens, proved once in 6358.076 s on one rented L40S and verified without a GPU (measured); `BUILD-PLAN.md` |
-| 4. Scale or stop | decide from measured cost: a larger model, a precompile (design 3), or stop | next; open. The serving time of GPT-2 124M was measured on 23 Nov 2026 on the card of the proofs: the full request's multiple is 2.05 x 10^5, one L40S over one L40S (derived; `../research/runs/serving-time.md`) |
+| 4. Scale or stop | decide from measured cost: a larger model, a precompile (design 3), or stop | open. The serving time of GPT-2 124M was measured on 23 Nov 2026 on the card of the proofs: the full request's multiple is 2.05 x 10^5, one L40S over one L40S (derived; `../research/runs/serving-time.md`). On 24 Nov 2026 the owner chose to cut the cost of design 2 first, without a precompile: milestones M7 (a cheaper guest, in the executor) and M8 (the cheaper guest on a GPU, and why the GPU waits) in `BUILD-PLAN.md`; design 3 is set aside |
 
 Phases 2 and 3 are independent. M0 to M4 and part A of M5 cost no money and are done. Part B of M5 and M6 are
 done and were made on rented GPUs; what they cost is not recorded here.
@@ -95,7 +95,12 @@ done and were made on rented GPUs; what they cost is not recorded here.
 - [ ] Find out what limits the proving rate on a GPU machine: at part B of M5 the GPU was at 0 % in 75 of
       205 samples of one proof and in 99 of 281 of the other, and at M6 in 317 of 1241 (measured). A question
       of direction, for the research session.
-- [ ] Paper costing of one inner-product precompile through a zkVM's memory model (design 3).
+- [ ] M7: a cheaper guest in the executor: the hints, and the logits digest, hashed with Poseidon2
+      (`DECISIONS.md`, D-011), and the code outside the products tuned (`BUILD-PLAN.md`). $0.
+- [ ] M8: the M7 program proved on a GPU, 16 + 16 and 512 + 512 tokens only, with the CPU and GPU sampled to
+      find out what the proving waits for (`BUILD-PLAN.md`). Up to $3, after a go-ahead.
+- [ ] Paper costing of one inner-product precompile through a zkVM's memory model (design 3). Set aside on
+      24 Nov 2026 by the owner, after M7 and M8.
 - [ ] Design note on where tensors live for a tensor extension (design 4, Q20).
 - [ ] A second zkVM, to show the guest library is portable.
 - [ ] Llama 3.1 8B, one layer per proof.

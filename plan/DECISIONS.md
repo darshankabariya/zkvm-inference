@@ -149,7 +149,8 @@ gas (derived and projected at M3). Those figures are the case for reopening it.
 
 Reopen if: the binding is the next cost to cut, once a measurement shows how much of the proving time on a
 GPU the hashing takes (`docs/05-open-questions.md`, Q3 and Q4); or a batch of requests should share the
-binding of the weights. Changing it means a new guest program, a new
+binding of the weights. Reopened in part on 24 Nov 2026: D-011 moves the digest of the hints to
+Poseidon2, if milestone M7 measures it cheaper. Changing it means a new guest program, a new
 verifying key, the runs of M3 recorded again and every proof made before refused by the verifier.
 
 ### D-010. A failed check stays a panic, exit code 1 (23 Nov 2026)
@@ -167,6 +168,29 @@ M4 require it word for word (`crates/README.md`, "Tamper tests").
 
 Reopen if: a verifier or an aggregation layer must tell a prover's bad input apart from a fault of the
 program; or SP1 changes what it does with exit code 3.
+
+### D-011. The digest of the hints by Poseidon2; the model commitment stays SHA-256 (24 Nov 2026)
+
+This replaces D-009 for the digest of the hints, by the owner's decision in the session that directed the
+build on 24 Nov 2026, after a comparison of the hash precompiles of SP1 6.10.0 read in its source
+(`plan/BUILD-PLAN.md`, "Milestones M7 and M8"). The guest will hash the hints with SP1's Poseidon2
+precompile over its field KoalaBear, and the logits digest with it too unless milestone M7 removes that
+digest. The model commitment stays SHA-256 of the weights file, so that anyone can check it with
+`sha256sum`; the seed and the challenge vectors stay SHA-256 (`specs/SPEC-0002-checked-matmul.md`,
+section 6). The rest of D-009 holds.
+
+Why: hashing the hints with SHA-256 is about a third of the prover gas of the full request (projected at M3;
+the P-8 table below), and SP1's own cost tables put its Poseidon2 circuit at a small fraction of the cost of
+its SHA-256 circuits per byte (an estimate from read values, not a measurement). The hints never leave the
+prover, so no outside tool has to recompute their digest.
+
+Condition: milestone M7 measures it. If Poseidon2 does not lower the gas of the full request by at least
+10 % against SHA-256 over the same hints, the hints stay on SHA-256, D-009 holds whole, and the record says
+why. No security claim follows: the soundness sketch of `SPEC-0002`, section 9, changes with the hash and
+stays a sketch.
+
+Reopen if: the measurement of M7 or the proving times of M8 say otherwise; or a reviewer of the soundness
+argument asks for another hash.
 
 ## Pending
 

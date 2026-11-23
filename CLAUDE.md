@@ -204,7 +204,9 @@ definition is `specs/SPEC-0002-checked-matmul.md` (Draft); the README is `crates
 - Every accumulation in `crates/check` needs a bound; `model/m3_bounds.py` prints them. A new sum gets
   its line there.
 - SHA-256 for the digest of the hints and for the challenges is decided (`plan/DECISIONS.md`, D-009,
-  which settled P-8). The hash is called in one module, `crates/check/src/challenge.rs`.
+  which settled P-8). The hash is called in one module, `crates/check/src/challenge.rs`. On 24 Nov 2026
+  D-011 moved the digest of the hints to SP1's Poseidon2, to be built and measured at milestone M7; the
+  seed, the challenges and the model commitment stay SHA-256.
 - The hints of GPT-2 124M are never tracked: they are results of its matrix products. They are written
   under `out/`.
 - Tests: `scripts/test-all.sh` (`--quick` skips the run on GPT-2 124M); `scripts/m3-exit-test.sh` alone;
@@ -289,7 +291,8 @@ The README is `crates/README.md`, "Proving and verifying".
   lines for tests lie in `tests/m5/` and say in their first line that they are made up.
 - Decisions D-009 (SHA-256) and D-010 (a panic, exit code 1), which settled P-8 and P-9 on 23 Nov 2026,
   keep the choices that parts A and B of M5 and milestone M6 were made with. Changing either changes the
-  program, its key, every proof and the records. It is the owner's decision.
+  program, its key, every proof and the records. It is the owner's decision. D-011 (24 Nov 2026) is such a
+  decision: milestone M7 changes the program, and M8 proves it again (`plan/BUILD-PLAN.md`).
 - Tests: `scripts/test-all.sh` (`--quick` makes no proof); `scripts/m5-exit-test.sh` alone, on a clean
   tree; `(cd crates/verifier && cargo test --release)`; `python3 -I tests/m5/test_scripts.py`;
   `python3 -I tests/serving/test_serving.py`.
