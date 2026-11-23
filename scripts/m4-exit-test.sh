@@ -86,13 +86,16 @@ run "grep -A2 -E '^name = \"(sp1-zkvm|sha2)\"' crates/guest/Cargo.lock | grep -v
 say "Build: the native command, then the SP1 side, which compiles the guest for RISC-V"
 run "cargo build --release 2>&1 | tail -1"
 run "(cd crates/sp1 && cargo build --release 2>&1 | grep -E '^(warning: intgpt2-sp1|error|    Finished)')"
-# This milestone changes the host side only. The guest program must be the file the cycle counts
-# of milestone M3 were recorded with: its line is in that transcript.
+# Milestone M4 changed the host side only, and ran the program of milestone M3. Since milestone M7
+# the test runs the recorded program, the one crates/verifier/program.txt names, whose runs are in
+# research/runs/M7-exit-test.md.
 run "$SP1 program | tee $OUT/program.txt"
-if grep -qxF "$(cat "$OUT/program.txt")" research/runs/M3-exit-test.md; then
-  echo "IDENTICAL: the guest program is the one of the record of milestone M3 (research/runs/M3-exit-test.md)" | out
+bytes="$(sed -n 's/^elf_bytes //p' crates/verifier/program.txt)"
+sha="$(sed -n 's/^elf_sha256 //p' crates/verifier/program.txt)"
+if [ "$(cat "$OUT/program.txt")" = "PROGRAM bytes=$bytes sha256=$sha" ]; then
+  echo "IDENTICAL: the guest program is the recorded one (crates/verifier/program.txt)" | out
 else
-  echo "MISMATCH: the guest program is not the one of the record of milestone M3; this milestone must not change it" | out
+  echo "MISMATCH: the guest program is not the one of crates/verifier/program.txt" | out
   exit 1
 fi
 
@@ -163,7 +166,7 @@ if ! grep -qE '^TAMPER cases=29 passed=29 failed=0 ' "$OUT/tamper.txt"; then
 fi
 [ "$CLAUSES_OK" = 1 ] || exit 1
 
-say "The control against the record of milestone M3: the same program on the same request must execute the same cycles"
+say "The control against the record of the program: the same program on the same request must execute the same cycles"
 if [ "$SAME_REQUEST" = 1 ]; then
   run "python3 -I model/m4_tamper.py --control $LOG"
 else
