@@ -119,6 +119,110 @@ class Gpu(unittest.TestCase):
     def test_a_mock_gives_no_figure(self):
         self.assertIn("a mock: no proof, nothing is derived from its times", self.out)
 
+    def test_the_full_request_beside_its_projections(self):
+        # The proof of 512 + 512 tokens of the file, 5,000 s, over what the one of 16 + 16 tokens projects.
+        by_cycles = CYCLES["512"] / (CYCLES["16"] / 1000)
+        by_gas = GAS["512"] / (GAS["16"] / 1000)
+        block = self.out.split("== the proof of 512 + 512 tokens, the full request, beside what the proofs of smaller "
+                               "requests project for it\n")[1]
+        self.assertTrue(block.startswith("  proved in 5,000.000 s of proving (measured), that is 83.3 minutes (derived)\n"))
+        self.assertIn(f"  from the proof of 16 + 16 tokens, 1,000.000 s: {by_cycles:,.0f} s by cycles and {by_gas:,.0f} s by "
+                      f"PGU, as projected above; the proof took {5000 / by_cycles:.3f} and {5000 / by_gas:.3f} times these "
+                      f"(derived)", block)
+        self.assertEqual(self.out.count("== the proof of 512 + 512 tokens"), 1)
+
+
+M6_RECORD = os.path.join(HERE, "..", "..", "research", "runs", "M6-exit-test.md")
+M5_RECORD = os.path.join(HERE, "..", "..", "research", "runs", "M5-exit-test.md")
+
+
+class Bases(unittest.TestCase):
+    """--bases: a file of the full request alone, with the made-up run of 16 + 16 tokens as the start of
+    the projections, as --m6 does with the records of milestones M6 and M5."""
+
+    @classmethod
+    def setUpClass(cls):
+        with open(os.path.join(HERE, "made-up-gpu-run.txt"), encoding="ascii") as f:
+            lines = f.read().splitlines()
+        full = next(line for line in lines if "prompt=512 reply=512" in line).replace("prove_s=5000.000", "prove_s=6000.000")
+        cls.folder = tempfile.TemporaryDirectory()
+        cls.full = os.path.join(cls.folder.name, "full.log")
+        with open(cls.full, "w", encoding="ascii") as f:
+            f.write("MADE UP FOR A TEST, from made-up-gpu-run.txt.\n" + full + "\n" + full + "\n")
+        cls.bases = os.path.join(HERE, "made-up-gpu-run.txt")
+        out = run(cls.full, "--bases", cls.bases)
+        assert out.returncode == 0, out.stderr
+        cls.out = out.stdout
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.folder.cleanup()
+
+    def test_the_files_are_named(self):
+        self.assertTrue(self.out.startswith(f"measured inputs: {self.full}; projected from the proofs of GPT-2 124M on a "
+                                            f"GPU in: {self.bases}; cycles and PGU of GPT-2 124M: "
+                                            "research/runs/M3-exit-test.md\n"))
+
+    def test_only_the_proofs_of_the_measured_file_are_listed(self):
+        self.assertIn("  1. GPT-2 124M, 512 + 512 tokens, mode checked, prover cuda, compressed", self.out)
+        self.assertNotIn("  2. ", self.out)
+        # The proof of 512 + 512 tokens of the bases, 5,000 s, its samples and its mock are not used.
+        self.assertNotIn("5,000.000", self.out)
+        self.assertNotIn("GPU memory in use", self.out)
+        self.assertNotIn("mock", self.out)
+
+    def test_the_proof_beside_the_projection_from_the_bases(self):
+        by_cycles = CYCLES["512"] / (CYCLES["16"] / 1000)
+        by_gas = GAS["512"] / (GAS["16"] / 1000)
+        self.assertIn("== projections from the proof of 16 + 16 tokens: 1000.000 s of proving (measured), ", self.out)
+        self.assertIn(f"proved in 6,000.000 s (measured): {6000 / by_cycles:.3f} times the projection by cycles, "
+                      f"{6000 / by_gas:.3f} times the one by PGU (derived)", self.out)
+        # 64 + 64 tokens is projected, and the measured file has no proof of it to put beside it.
+        self.assertEqual(self.out.count("proved in 6,000.000 s (measured)"), 1)
+        self.assertIn(f"from the proof of 16 + 16 tokens, 1,000.000 s: {by_cycles:,.0f} s by cycles and {by_gas:,.0f} s "
+                      f"by PGU, as projected above; the proof took {6000 / by_cycles:.3f} and {6000 / by_gas:.3f} times "
+                      f"these (derived)", self.out)
+        self.assertIn("  proved in 6,000.000 s of proving (measured), that is 100.0 minutes (derived)", self.out)
+
+    def test_without_bases_nothing_is_projected(self):
+        out = run(self.full)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertNotIn("== projections from", out.stdout)
+        self.assertNotIn("the full request", out.stdout)
+
+    def test_bases_alone_or_without_a_file_is_an_error(self):
+        for args in [("--bases",), ("--bases", self.bases), (self.full, "--bases"), (self.full, "--other")]:
+            out = run(*args)
+            self.assertNotEqual(out.returncode, 0, args)
+            self.assertIn("usage: python3 -I model/m5_proof.py", out.stderr)
+
+
+class Records(unittest.TestCase):
+    def test_the_record_of_m5_is_what_the_script_prints(self):
+        # Section B7 of research/runs/M5-exit-test.md quotes the output without arguments, whole; the
+        # command line stands there more than once, and the last time is that block.
+        with open(M5_RECORD, encoding="utf-8") as f:
+            text = f.read()
+        block = text.rsplit("\n$ python3 -I model/m5_proof.py\n", 1)[1].split("\n```\n", 1)[0] + "\n"
+        out = run()
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(out.stdout, block)
+
+    def test_m6_reads_the_two_records(self):
+        out = run("--m6")
+        if not os.path.exists(M6_RECORD):
+            # Before the record of milestone M6 is written, --m6 says that it is missing.
+            self.assertNotEqual(out.returncode, 0)
+            self.assertIn("M6-exit-test.md does not exist", out.stderr)
+            return
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertTrue(out.stdout.startswith("measured inputs: research/runs/M6-exit-test.md; projected from the proofs of "
+                                              "GPT-2 124M on a GPU in: research/runs/M5-exit-test.md; "))
+        self.assertIn("== the proof of 512 + 512 tokens, the full request, beside what the proofs of smaller requests "
+                      "project for it", out.stdout)
+        self.assertIn("  from the proof of 16 + 16 tokens, ", out.stdout)
+        self.assertIn("  from the proof of 64 + 64 tokens, ", out.stdout)
+
 
 class Cpu(unittest.TestCase):
     def test_a_cpu_proof_of_a_synthetic_model_gives_no_projection(self):
