@@ -13,9 +13,10 @@ The Rust code of the prover, as far as it exists. The plan for the whole is `pla
 | `verifier` (`intgpt2-verifier`, command `intgpt2-verify`) | verifies one proof file against public inputs only: the request, the model commitment, the semantics identifier, the mode and the identity of the guest program (`program.txt`). No weights, no hints, no SP1 SDK | milestone M5, part A |
 
 What has been proved: at part A of milestone M5, the checked guest on a synthetic model with random
-weights, with SP1's CPU prover, and at part B the same guest on GPT-2 124M, a request of 16 + 16 tokens and
-one of 64 + 64, with SP1's CUDA prover on a rented GPU ("Proving and verifying" below). The full request of
-512 + 512 tokens has not been proved.
+weights, with SP1's CPU prover; at part B the same guest on GPT-2 124M, a request of 16 + 16 tokens and
+one of 64 + 64, with SP1's CUDA prover on a rented GPU; and at milestone M6 the full request of 512 + 512
+tokens in the same way, once ("Proving and verifying" below). Milestone M6 changed nothing here but one doc
+comment of `host`.
 **No security claim is made for any of this.** In particular nothing is claimed for the check of mode
 checked: `SPEC-0002` is a draft that nobody has reviewed, and whether a wrong hint can pass has not been
 worked out. The tests show that honest hints pass and that the changed inputs they try are refused, each
@@ -304,10 +305,11 @@ prover gas the guest ran before it ended. The last line, `TAMPER`, has the count
 milestone M4: `scripts/m4-exit-test.sh`, recorded in `research/runs/M4-exit-test.md`.
 
 What a failed run ends with is a panic, exit code 1, for every requirement of the guest. SP1 has
-another code, 3, for a prover's bad input, and a comment in its source on what should use it. Whether
-this guest should is open and was not decided here: `specs/SPEC-0002-checked-matmul.md`, section 14,
-and `research/evidence/sp1-findings.md`, section H11, which also says what a verifier must require of
-the exit code.
+another code, 3, for a prover's bad input, and a comment in its source on what should use it. The owner
+decided on 23 Nov 2026 that this guest keeps exit code 1 (`plan/DECISIONS.md`, D-010, which settled
+P-9); the reading is in `specs/SPEC-0002-checked-matmul.md`, section 14, and
+`research/evidence/sp1-findings.md`, section H11, which also says what a verifier must require of the
+exit code.
 
 ## Proving and verifying (milestone M5)
 
@@ -316,9 +318,12 @@ SP1's CPU prover. It says nothing about GPT-2 and does not predict a GPU. Part B
 on 22 Nov 2026 and recorded on 23 Nov 2026: the request of 16 + 16 tokens of GPT-2 124M, proved with SP1's
 CUDA prover on one NVIDIA L40S, 1048.124 s of proving, 1,272,787 bytes, accepted here (measured); and, in a
 second run the same day, the request of 64 + 64 tokens, 1441.584 s and 1,273,171 bytes, accepted here too
-(measured). One proof of each request. **No security claim is made for any of them.** Commands, output and
-figures: `research/runs/M5-exit-test.md`; what was read of SP1 for it: `research/evidence/sp1-findings.md`,
-section H12.
+(measured). Milestone M6, on a rented machine of the same kind on 23 Nov 2026: the full request of 512 + 512
+tokens, 6358.076 s of proving and 1,276,755 bytes, accepted here, and the same 10 changed cases of it refused
+(measured; `research/runs/M6-exit-test.md`), with the same program, commands and scripts. One proof of each
+request. **No security claim is made for any of them.** Commands, output and figures:
+`research/runs/M5-exit-test.md` and `research/runs/M6-exit-test.md`; what was read of SP1 for it:
+`research/evidence/sp1-findings.md`, section H12.
 
 ### The command that proves
 
@@ -400,8 +405,8 @@ their keys, which is compiled into SP1's crate; nothing is fetched when the comm
 `verifier/program.txt` is the program an accepted proof must be about: the release of SP1, the size and
 SHA-256 of the guest's ELF file, and the hash of its verifying key in two notations. A proof does not
 contain the ELF file, so the SHA-256 is for the reader; the key is what is checked. Changing the guest means
-a new file here, recorded runs made again, and older proofs refused (`plan/DECISIONS.md`, the note on P-8
-and P-9).
+a new file here, recorded runs made again, and older proofs refused (`plan/DECISIONS.md`, D-009 and D-010,
+which keep the program of milestones M5 and M6).
 
 ### Tests
 
@@ -433,5 +438,7 @@ A proof differs from run to run: the same command writes another file of the sam
 proof in the exit test runs under it. `scripts/m5-bundle.sh`, `m5-gpu-setup.sh` and `m5-gpu-run.sh` are for the
 rented GPU machine: what each does, what it needs and what was not tried is in the root `README.md`, "Set
 up, M5". They ran there on 22 Nov 2026 (part B): the set-up once, and two runs, each of the smallest proof and
-one request, 16 + 16 and 64 + 64 tokens. `m5-gpu-verify.sh` verifies a proof that was copied off such a machine.
+one request, 16 + 16 and 64 + 64 tokens; and on 23 Nov 2026 (milestone M6) the set-up and one run, of the
+smallest proof and the request of 512 + 512 tokens. `m5-gpu-verify.sh` verifies a proof that was copied off
+such a machine.
 On this laptop the CUDA prover compiles and cannot run.

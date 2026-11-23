@@ -1,7 +1,7 @@
 # Architecture of the first prover (design 2, GPT-2 124M)
 
 Written 21 Nov 2026, updated the same day after milestone M0, on 22 Nov 2026 after milestones M1, M2,
-M3 and M4 and part A of M5, and on 23 Nov 2026 after part B of M5. This is a plan. Of the prover, the integer model exists since milestone M1: the converter, the
+M3 and M4 and part A of M5, and on 23 Nov 2026 after part B of M5 and after milestone M6. This is a plan. Of the prover, the integer model exists since milestone M1: the converter, the
 forward pass in NumPy and in Rust, and a native command. Since milestone M2 there is a guest program in
 its plain mode: it computes the whole forward pass itself (design 1) and gives the native integers in
 SP1's executor. Since milestone M3 the guest has its checked mode, which makes it design 2: it takes
@@ -14,9 +14,10 @@ without weights; part A proved the checked guest on a small synthetic model with
 CPU prover on a laptop, which says nothing about GPT-2 and predicts no GPU. Since part B there is a proof of
 GPT-2 124M: the request of 16 + 16 tokens, proved with SP1's CUDA prover on one rented NVIDIA L40S on
 22 Nov 2026 and accepted by the verifier on the laptop, and after it one of the request of 64 + 64 tokens
-(measured, `research/runs/M5-exit-test.md`, part B).
-The full request of 512 + 512 tokens has not been proved. No security claim is made for the check or for
-anything else. Milestone M0 installed SP1 and measured a toolchain spike in its executor.
+(measured, `research/runs/M5-exit-test.md`, part B). Since milestone M6 there is a proof of the full request
+of 512 + 512 tokens, made once in the same way on 23 Nov 2026 and accepted by the verifier on the laptop
+(measured, `research/runs/M6-exit-test.md`); M6 changed no part of the prover. No security claim is made for
+the check or for anything else. Milestone M0 installed SP1 and measured a toolchain spike in its executor.
 Where a sentence below rests on one of the milestones, it says so.
 Figures marked "estimate" come from `model/designs.py` and rest on the assumptions listed in
 `docs/02-designs.md`.
@@ -101,7 +102,8 @@ for a changed and two truncated proofs and for a caller who contradicts the requ
 expected (measured, section B4 of `research/runs/M5-exit-test.md`). The same was done with a second
 proof, of the request of 64 + 64 tokens, with the same result (measured, section B9 there). A changed
 weight is the other half of that goal: the guest's part of it was tried at milestone M4, in the executor
-and without proving. Not yet: the full request of 512 + 512 tokens, which is milestone M6.
+and without proving. What milestone M6 added: the same, for the full request of 512 + 512 tokens: accepted,
+and refused for the same ten changes (measured, `research/runs/M6-exit-test.md`, section 5).
 
 Two things differ from the list as first planned. The encoding of the public inputs got a crate of its
 own, `crates/claim`, because the guest, the host and later the verifier must agree on it. And the commands
@@ -147,7 +149,8 @@ from the hints and checked. The guest requires the hints to have exactly the num
 implies, and every one of them to be used. The seed of the challenges is derived in step 4; each
 challenge vector is expanded from the seed and the label of its check when that check first needs it,
 which is after step 3 in every case. Hash and encodings are in `specs/SPEC-0002`, sections 6 and 8.
-SHA-256 for the digest of the hints is a working choice (`DECISIONS.md`, P-8). Details of what was built:
+SHA-256 for the digest of the hints was a working choice and is decided since 23 Nov 2026 (`DECISIONS.md`,
+D-009, which settled P-8). Details of what was built:
 
 - The public values are the claim as the guest read it (mode, commitment, semantics identifier, prompt,
   reply; `crates/claim/src/lib.rs` has the layout), followed by a SHA-256 of the logits the guest
@@ -261,8 +264,9 @@ three things:
 
 For the request of 512 + 512 tokens on GPT-2 124M. Cycles of design 2 are measured in SP1's executor
 (milestone M3); the GPU time and the money of the two last rows are projections from a published prover
-rate. That request has not been proved. The requests of 16 + 16 and 64 + 64 tokens have, at part B of M5; the
-rates derived from their proofs, on another card, and the projections made from those are below the table.
+rate. That request was proved once at milestone M6, on another card than the rate's; the requests of 16 + 16
+and 64 + 64 tokens were at part B of M5. The rates derived from those proofs, the projections made from the
+short ones and the measured time of the full one are below the table.
 
 | Quantity | Design 1, plain | Design 2, checked |
 |---|---|---|
@@ -288,8 +292,8 @@ The two rows on GPU time and cost assume RTX 5090 cards, rented: the rate was re
 the price is a rental index for it. Whether such a card may be used as rented is open, because NVIDIA's
 driver licence limits GeForce drivers to hardware the user owns and excludes data-centre deployment (risk 5
 below). On another card these rows change. No rental price of one is recorded in this repository; on an L40S
-a third party measured SP1 5.2.3, the previous generation (`docs/01-baseline.md`, section 3.4), and part B
-of M5 two proofs of this project's guest (the paragraph below).
+a third party measured SP1 5.2.3, the previous generation (`docs/01-baseline.md`, section 3.4), part B of
+M5 two proofs of this project's guest, and M6 a third (the paragraphs below).
 SP1's published rate is for Ethereum blocks; a cycle of design 2 costs 1.417 units of SP1's prover gas
 against 0.955 for design 1 (derived), so cycles may understate design 2 against design 1 on a prover.
 
@@ -305,6 +309,13 @@ much each of them matters. The GPU was not busy all the time: in 75 of 205 sampl
 of 281 of the second `nvidia-smi` gave 0 % (measured), so the rates are of that machine as a whole, and what
 limited them was not measured. No price of that machine is recorded here (risk 5), so the row on rental cost
 has no counterpart.
+
+**Measured at M6**, on a machine of the same kind: the full request of 512 + 512 tokens took 6358.076 s of
+proving (measured), 3,477,268 cycles and 4,927,720 PGU per second (derived), which is 0.895 and 0.882 times
+the projections from the proof of 16 + 16 tokens and 0.905 and 0.893 times those from the proof of 64 + 64
+(derived; `python3 -I model/m5_proof.py --m6`). The GPU was at 0 % in 317 of 1241 samples (measured). The row
+on GPU time in the table stays a projection for another card; this measurement does not replace it. The time to
+serve the same request was not measured, so the multiple of the yardstick for GPT-2 124M is not known.
 
 Consequences for the build:
 
@@ -339,8 +350,9 @@ Consequences for the build:
 - Cycles understate hashing. In SP1 one SHA-256 block is 218 cycles but 812 units of prover gas (derived
   from the M0 runs). On the full request of M3, hashing the hints and the weights is 14.03 % of the cycles
   and, at that gas rate, 36.87 % of the prover gas the run reported (measured, derived and projected;
-  `docs/05-open-questions.md`, Q3). How the hints and the weights are bound is therefore an open design
-  point (`DECISIONS.md`, P-8, with the figures beside it).
+  `docs/05-open-questions.md`, Q3). How the hints and the weights are bound was therefore an open design
+  point; on 23 Nov 2026 the owner kept SHA-256, first a prover that works and optimisation later
+  (`DECISIONS.md`, D-009, which settled P-8; the figures are beside P-8).
 - SP1's reported prover gas leaves out the initialise and finalise rows of memory: 542 trace cells for each
   8-byte word of input, weights and hints included (derived; `model/m0_sp1.py`). Costs taken from SP1's gas
   must add them.
@@ -359,8 +371,9 @@ Consequences for the build:
 - Proving needs an NVIDIA GPU with at least 24 GB on x86-64 Linux with the CUDA 12 runtime (SP1's
   documentation). The proof of 16 + 16 tokens at part B of M5 took at most 27,535 MiB of GPU memory over 205
   samples, on a card with 46,068 MiB, and SP1's GPU server a peak resident memory of 24,663,805,952 bytes;
-  that of 64 + 64 tokens 27,407 MiB over 281 samples and 25,245,364,224 bytes (measured; a peak of GPU memory
-  between two samples is not seen). The server sizes itself by the card (`research/evidence/sp1-findings.md`,
+  that of 64 + 64 tokens 27,407 MiB over 281 samples and 25,245,364,224 bytes, and at M6 that of 512 + 512
+  tokens 27,249 MiB over 1241 samples and 32,282,886,144 bytes, with 2,487,296,000 bytes for the proving
+  process (measured; a peak of GPU memory between two samples is not seen). The server sizes itself by the card (`research/evidence/sp1-findings.md`,
   section H12), so a card with less memory may take less; that was not tried. The whole build is planned
   inside a rental budget of US$30 (`BUILD-PLAN.md`), which assumes rented RTX 5090 cards; which card may be
   rented is open (risk 5).
@@ -383,7 +396,8 @@ Consequences for the build:
    22,108,731,834 cycles, inside the estimate of 1.3 x 10^10 to 2.6 x 10^10 and 0.085 times the stop rule
    (derived from measured cycles; `docs/05-open-questions.md`, "What milestone M3 measured"). What remains
    of this risk is in prover gas, not cycles: the SHA-256 that binds hints and weights is over a third of
-   the gas the run reported (projected; P-8), and nothing says yet that gas predicts GPU time here (Q4).
+   the gas the run reported (projected; kept by D-009), and nothing says yet that gas predicts GPU time here
+   (Q4).
 3. **Soundness of the check.** The check is built (M3) and specified as built (`SPEC-0002`, Draft); its
    section 9 is a sketch. Mitigation: the argument is written out and read by a second person before any
    public claim; until then the word "sound" is not used, and no security level is stated. The tamper
@@ -410,8 +424,8 @@ Consequences for the build:
    the source and measured; `research/evidence/sp1-findings.md`, section H11), so whatever runs the
    guest before proving at M5 must not take that zero for success; the message of a panic reaches the
    host on the guest's standard error, of which SP1 keeps the last 2 KiB; and whether a failed check
-   should end with exit code 3 is now a pending decision with its reading beside it (`DECISIONS.md`,
-   P-9). What part A of M5 added: SP1's CPU prover proves a small synthetic run on a laptop, with one
+   should end with exit code 3 became a pending decision with its reading beside it (P-9), which the owner
+   settled on 23 Nov 2026 by keeping exit code 1 (`DECISIONS.md`, D-010). What part A of M5 added: SP1's CPU prover proves a small synthetic run on a laptop, with one
    worker of each kind to keep the memory down (measured, `research/runs/M5-exit-test.md`); a run that
    stopped can be proved, and the verifier refuses the proof; on x86-64 Linux SP1's executor keeps the
    guest's memory and its trace ring in `/dev/shm`, so the rented container must be started with a large
@@ -419,8 +433,9 @@ Consequences for the build:
    run; `research/evidence/sp1-findings.md`, section H12). What part B of M5 added: the GPU prover proves
    GPT-2 124M on 16 + 16 and on 64 + 64 tokens on one L40S, at the first attempt, with `/dev/shm` at
    131,072,000 KiB as the set-up found it and the server fetched and checked beforehand; proving memory for
-   those requests is measured (above). For 512 + 512 tokens neither the memory nor the time of proving is
-   known beyond the projections.
+   those requests is measured (above). What M6 added: the request of 512 + 512 tokens on the same kind of
+   machine, at the first attempt, with its time and the memory of the GPU server and the proving process
+   measured (above); the memory of the processes the server starts, and so of the machine, is still not.
 5. **Licences around the GPU prover.** SP1's own licence is settled at M0 (`DECISIONS.md`, D-007). Two
    things were not, and were checked on 22 Nov 2026, before anything was rented, as the stop rule of M5
    asks (`research/evidence/sp1-findings.md`, section H13; a reading of texts, not legal advice, and not an
@@ -439,7 +454,8 @@ Consequences for the build:
    another card than part B's, so part B's cost is stated outside this repository before a go-ahead. Part
    B's two rates, derived from its proofs, stand below the table beside the published one and do not replace
    it: they are of another card and of short requests, and the table's money row is for the published rate's
-   card. Part B's figures are in this repository since 23 Nov 2026, so the question of the clause on
-   benchmarks has to be answered before it goes public (`PUBLIC-RELEASE-CHECKLIST.md`). Mitigation in the
+   card. Part B's figures, and since milestone M6 the proving time of the full request, are in this
+   repository since 23 Nov 2026, so the question of the clause on benchmarks has to be answered before it
+   goes public (`PUBLIC-RELEASE-CHECKLIST.md`). Mitigation in the
    scripts: `scripts/m5-gpu-setup.sh` refuses a card whose name contains GeForce or Titan; on the machine of
    part B it read "NVIDIA L40S" and accepted it (measured).

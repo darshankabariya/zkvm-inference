@@ -77,6 +77,11 @@ request of this workload. It proved the checked guest on GPT-2 124M for 16 + 16 
 condition for reopening is not met. Whether it handles the request of 512 + 512 tokens is milestone M6. The
 decision stands.
 
+Note after milestone M6 (23 Nov 2026): it handled that request too. SP1's GPU prover proved the checked guest
+on GPT-2 124M for 512 + 512 tokens (22,108,731,834 cycles in SP1's executor at M3), once, on one rented L40S, in 6358.076 s of proving,
+at the first attempt, and the verifier accepts the proof (measured; `research/runs/M6-exit-test.md`). No limit
+of SP1 was reached for this model. The decision stands.
+
 ### D-008. Integer scheme: the one of SPEC-0003, defined here (22 Nov 2026)
 
 The first prover uses the integer forward pass of `specs/SPEC-0003-integer-gpt2.md`, semantics identifier
@@ -129,6 +134,40 @@ attention checks 9.15 % and 7.82 % (derived, `python3 -I model/m3_checked.py`;
 `research/runs/M3-exit-test.md`). The scheme's own cost is now the largest single part of design 2 on
 this model. Whether to tune it is a question for the research session; the decision stands.
 
+### D-009. Weights and hints stay bound by SHA-256 (23 Nov 2026)
+
+This settles P-8, by the owner's decision in the session that directed the build on 23 Nov 2026. The guest
+keeps SHA-256, through SP1's precompile, as built since milestone M2: for the model commitment of the
+weights file, for the digest of the hints and for the challenges (`specs/SPEC-0003-integer-gpt2.md`, section 6;
+`specs/SPEC-0002-checked-matmul.md`, section 6). The owner's reason: first a prover that works, and
+optimisation later.
+
+What this keeps: the guest program, its verifying key (`crates/verifier/program.txt`) and every proof made
+with it, at milestones M5 and M6. What it costs is recorded below the table of pending decisions ("P-8:
+what the working choice costs"): about a seventh of the cycles of design 2 and over a third of its prover
+gas (derived and projected at M3). Those figures are the case for reopening it.
+
+Reopen if: the binding is the next cost to cut, once a measurement shows how much of the proving time on a
+GPU the hashing takes (`docs/05-open-questions.md`, Q3 and Q4); or a batch of requests should share the
+binding of the weights. Changing it means a new guest program, a new
+verifying key, the runs of M3 recorded again and every proof made before refused by the verifier.
+
+### D-010. A failed check stays a panic, exit code 1 (23 Nov 2026)
+
+This settles P-9. The owner left the choice to the recommendation of the session that directed the build,
+which was to keep what is built, and accepted it on 23 Nov 2026. Every requirement of the guest, including
+the checks of prover-supplied hints, ends a run it must not accept with a panic, exit code 1; SP1's exit
+code 3 for a prover's bad input is not used.
+
+Why: the verifier of milestone M5 accepts exit code 0 and no other, so it accepts the same proofs either way
+(`research/evidence/sp1-findings.md`, section H11). Changing the code would change the guest program, its
+key and every proof. And the panic's message names the requirement that failed, with product, block, head
+and position for a failed check, which makes a refused run easy to diagnose; the tamper tests of milestone
+M4 require it word for word (`crates/README.md`, "Tamper tests").
+
+Reopen if: a verifier or an aggregation layer must tell a prover's bad input apart from a fault of the
+program; or SP1 changes what it does with exit code 3.
+
 ## Pending
 
 | Id | Decision | Options | Needed by |
@@ -136,10 +175,17 @@ this model. Whether to tune it is a question for the research session; the decis
 | P-1 | Repository name | `zkvm-inference` is a working name | before going public |
 | P-2 | Licence | Apache-2.0, MIT, or dual | before going public |
 | P-6 | Is hiding the weights in scope? | no (first version), later, or required | before any security statement |
-| P-8 | How the hints and weights are bound | SHA-256 as drafted, another hash SP1 accelerates, hashing 32-bit words without byte swapping, or binding the weights through the program image; raised by M0, where SHA-256 cost 3.4 cycles but 12.7 PGU per byte (derived from a measured run; `docs/05-open-questions.md`, Q3). The guests of M2 and M3 use SHA-256 as drafted, as a working choice. What it costs was measured at M3 and is below the table. Not decided | before the first proof (milestone M5) |
-| P-9 | Which exit code a failed check of the guest ends with | a panic, exit code 1, as built for every requirement of the guest; or SP1's exit code 3 for a prover's bad input (`halt_invalid_hint`), for the requirements that check prover-supplied data. Raised at M3, read at M4: SP1's comment on what should use code 3, how its verifiers treat exit codes, and what follows for M5 and M6 are in `research/evidence/sp1-findings.md`, section H11, and `specs/SPEC-0002-checked-matmul.md`, section 14. A verifier that accepts only exit code 0 accepts the same proofs either way. The choice changes the guest program, so the runs of M3 would be recorded again | before the program identity of the guest is fixed for the first proof (M5) |
 
-### P-8: what the working choice costs (measured at milestone M3, 22 Nov 2026; not a decision)
+P-8 (how the hints and weights are bound) and P-9 (which exit code a failed check ends with) were pending
+here until 23 Nov 2026 and are now D-009 and D-010. They were: P-8, SHA-256 as drafted, another hash SP1
+accelerates, hashing 32-bit words without byte swapping, or binding the weights through the program image,
+raised by M0, where SHA-256 cost 3.4 cycles but 12.7 PGU per byte (derived from a measured run;
+`docs/05-open-questions.md`, Q3); P-9, a panic, exit code 1, as built for every requirement of the guest, or
+SP1's exit code 3 for a prover's bad input (`halt_invalid_hint`) for the requirements that check
+prover-supplied data, raised at M3 and read at M4 (`research/evidence/sp1-findings.md`, section H11;
+`specs/SPEC-0002-checked-matmul.md`, section 14). The notes below are kept as their history.
+
+### P-8: what the working choice costs (measured at milestone M3, 22 Nov 2026; kept for D-009)
 
 The checked guest binds the weights file to the model commitment and the hints to the challenges by
 SHA-256 through SP1's precompile. In SP1's executor, on GPT-2 124M (`research/runs/M3-exit-test.md`;
@@ -182,3 +228,6 @@ After part B (23 Nov 2026; a note, not a decision): both are still pending. Part
 choices and the same program, so changing either now also means that the two proofs of GPT-2 124M of part B
 are refused by the new verifier and would have to be made again on a rented machine
 (`../research/runs/M5-exit-test.md`, part B).
+
+On 23 Nov 2026 the owner decided both, keeping the working choices: D-009 and D-010 above. The program of
+milestones M5 and M6 is therefore the one these decisions keep.

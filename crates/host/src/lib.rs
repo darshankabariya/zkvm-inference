@@ -20,8 +20,9 @@ use sha2::{Digest, Sha256};
 
 /// The model commitment: SHA-256 of the weights file (SPEC-0003, section 6).
 ///
-/// This is the only place where the Rust side computes it. If decision P-8 changes how weights are
-/// bound, this function and its counterpart `commitment` in `convert/intgpt2/weights.py` change.
+/// This is the only place where the Rust side computes it. SHA-256 is decided (`plan/DECISIONS.md`,
+/// D-009, which settled P-8); if that is reopened and changes how weights are bound, this function and
+/// its counterpart `commitment` in `convert/intgpt2/weights.py` change.
 pub fn commitment(weights_file: &[u8]) -> [u8; 32] {
     Sha256::digest(weights_file).into()
 }

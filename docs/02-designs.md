@@ -1,11 +1,11 @@
 # 02. Four designs, and what each costs
 
-Written 20 Nov 2026, updated 22 Nov 2026 after milestone M3 and 23 Nov 2026 after milestone M5. Design 1 is
-derived in `01-baseline.md`.
+Written 20 Nov 2026, updated 22 Nov 2026 after milestone M3 and 23 Nov 2026 after milestones M5 and M6.
+Design 1 is derived in `01-baseline.md`.
 **The figures for designs 2 to 4 are rough estimates**, with one exception: design 2 was built for GPT-2
 124M and run in SP1's executor on 22 Nov 2026 (milestone M3), so its cycle counts for that model are
-measured, and two short requests of it were proved on a GPU the same day (milestone M5, "Design 2, proved on
-a GPU" below). Everything else is printed by `python3 -I model/designs.py`. Three inputs of
+measured; two short requests of it were proved on a GPU the same day (milestone M5), and the full request of
+512 + 512 tokens on 23 Nov 2026 (milestone M6), once each ("Design 2, proved on a GPU" below). Everything else is printed by `python3 -I model/designs.py`. Three inputs of
 design 2 that were guesses until then are now rates derived from the cycles measured on that guest: the
 cycles of one multiply-accumulate of the check, of one hinted value, and of everything that is not a
 matrix product.
@@ -78,8 +78,8 @@ an elementwise product), and no integer scheme has been defined for it.
 Before milestone M3 this table had 2.5 x 10^11. Three things raised it. The multiply-accumulate was
 guessed at 15 instructions and measures 18 to 20. The hints were guessed at 1.5 x 10^10 cycles. And the
 formula now has two terms it lacked, because the guest that was built does both: it hashes the weights
-file, and it derives its challenges. How the weights are bound is not decided (`plan/DECISIONS.md`, P-8);
-the term prices the working choice, SHA-256 over one byte per weight.
+file, and it derives its challenges. How the weights are bound was decided on 23 Nov 2026: SHA-256, as built
+(`plan/DECISIONS.md`, D-009, which settled P-8); the term prices it, SHA-256 over one byte per weight.
 
 | Rate used | Multiple, one request | Multiple when a large batch shares the weight pass and the weights hash |
 |---|---|---|
@@ -156,7 +156,9 @@ per cycle, 13 times faster than the best self-reported rate today. Nothing like 
 ## A small first target: GPT-2 124M
 
 Same request shape (512 + 512 tokens). Design 2 was run for it: the cycles are measured, the GPU times
-and prices are projections from published prover rates. Rental price US$0.602074 per RTX 5090-hour
+and prices of the table are projections from published prover rates. It was also proved once, on one
+NVIDIA L40S, at milestone M6; that measurement is in "Design 2, proved on a GPU" below and replaces no row,
+because no row is for that card. Rental price US$0.602074 per RTX 5090-hour
 (ethproofs index, week of 16 Nov 2026, asserted). The dollar figures assume that an RTX 5090 can be used
 as rented. That is open: NVIDIA's driver licence limits GeForce drivers to hardware the user owns, outside
 data centres (`05-open-questions.md`, Q18). No rental price of another card is recorded in this repository.
@@ -170,8 +172,8 @@ data centres (`05-open-questions.md`, Q18). No rental price of another card is r
 This table is not a benchmark of Airbender, OpenVM or SP1, and none of them was run to produce it. It
 applies the rate each project reports for its own prover, on Ethereum blocks, to cycle counts of a
 workload none of them was built for; whether those rates carry over is an assumption (the list at the
-end). The two rates that were derived from proofs made here, on another card, are in "Design 2, proved on a
-GPU" below.
+end). The three rates that were derived from proofs made here, on another card, are in "Design 2, proved on
+a GPU" below.
 
 **Design 2, measured.** Milestone M3 of the build ran the checked guest for the integer GPT-2 124M in
 SP1's executor on 22 Nov 2026 (`../research/runs/M3-exit-test.md`; derived figures
@@ -214,14 +216,17 @@ Before the run the estimate was 1.28 x 10^10 to 2.60 x 10^10 cycles, for 10 and 
 nonlinear value. The run, without the test aid, is 2.12 x 10^10: inside that range, by parts that moved in
 both directions. In prover gas the picture differs: hashing the hints and the weights is 14.03 % of the
 cycles and 36.87 % of the reported gas (the gas of the hashes projected from the M0 run), which is why
-how they are bound is an open decision (`plan/DECISIONS.md`, P-8).
+how they are bound was an open decision (`plan/DECISIONS.md`, P-8). On 23 Nov 2026 the owner kept SHA-256,
+first a prover that works and optimisation later (D-009); these figures are the case for reopening it.
 
 **Design 2, proved on a GPU.** Milestone M5, part B: on 22 Nov 2026 the checked guest of M3, unchanged, was
 proved for the request of 16 + 16 tokens, and after it for the request of 64 + 64 tokens, on a rented GPU
 machine with one NVIDIA L40S, with SP1 6.10.0's CUDA prover, as compressed proofs, SP1's constant-size kind
 (`../research/runs/M5-exit-test.md`, part B; derived and projected figures `python3 -I model/m5_proof.py`).
-These are measurements of this project's programs, not a benchmark of SP1 or of the card, and no security
-claim is made.
+Milestone M6: on 23 Nov 2026 the same program was proved in the same way for the full request of 512 + 512
+tokens, on a rented machine of the same kind (`../research/runs/M6-exit-test.md`; derived figures
+`python3 -I model/m5_proof.py --m6`). These are measurements of this project's programs, not a benchmark of
+SP1 or of the card, and no security claim is made.
 
 | | Figure | Grade |
 |---|---|---|
@@ -236,15 +241,35 @@ claim is made.
 | Rate of that proof, with recursion | 3,147,125 cycles per second, 4,401,521 PGU per second | derived |
 | 512 + 512 tokens at that rate | 7,025 s by cycles, 7,118 s by PGU | projected |
 | Peak GPU memory in use, over 281 samples | 27,407 MiB | measured; a peak between two samples is not seen |
+| **Proving, 512 + 512 tokens** (M6) | **6358.076 s**, 106.0 minutes; 17.022 s more to set up the key | measured, one proof; the minutes derived |
+| That over the projections above | 0.895 and 0.882 times those from 16 + 16 tokens, 0.905 and 0.893 times those from 64 + 64 (by cycles, by PGU) | derived |
+| Cycles and prover gas of that request | 22,108,731,834 and 31,330,818,140 | measured in SP1's executor at M3 |
+| Rate of that proof, with recursion | 3,477,268 cycles per second, 4,927,720 PGU per second | derived |
+| Proof | 1,276,755 bytes, of which 4,186 bytes of public values | measured |
+| Peak GPU memory in use, over 1241 samples | 27,249 MiB | measured; a peak between two samples is not seen |
+| Peak resident memory: SP1's GPU server, the proving process | 32,282,886,144 and 2,487,296,000 bytes | measured; other processes of the machine were not read |
 
-Beside these two, not in place of them, two other rates for SP1, each of something else. The 7.83 M cycles per second
+Beside these three, not in place of them, two other rates for SP1, each of something else. The 7.83 M cycles per second
 per GPU of the table above is for RTX 5090 cards, Ethereum blocks and SP1 6.3.1 (asserted, self-reported to
 ethproofs; `01-baseline.md`, section 3.4). On the model of card of these proofs, one L40S, the Ethereum
 Foundation's run gives 2.37 M cycles per second, for SP1 5.2.3, the generation before, on worst-case
 Ethereum blocks (measured by that third party, recomputed here; same place). Card, workload, release and the
 machine around the card are not the same in any two of the three sources, so nothing can be said here about
-how much each of them matters. In the two proofs made here the GPU was at 0 % in 75 of 205 samples and in 99
-of 281 (measured), so what limited their rate is not known (Q4 in `05-open-questions.md`).
+how much each of them matters. In the three proofs made here the GPU was at 0 % in 75 of 205 samples, in 99
+of 281 and in 317 of 1241 (measured), so what limited their rate is not known (Q4 in `05-open-questions.md`).
+
+What the proof of the full request measured, and what it did not. It measured, once, on one rented L40S and
+its host, the GPU-seconds to prove the request the yardstick is about, 512 prompt and 512 reply tokens with
+greedy replies, for this project's integer GPT-2 124M: 6358.076 s of proving, recursion to one compressed
+proof included; the set-up of the key and the native check of the hints before it are not in that figure
+(measured). The proof took less than the rates of the two short proofs projected, by 0.882 to 0.905 times
+(derived): proving grew less than in proportion to the cycles. With one run of each request it is not known
+how much of that is the request and how much the run. It did not measure the other half of the yardstick:
+the GPU-seconds to serve the same request. Nothing here serves GPT-2 124M, no serving rate for it is recorded
+in this repository (the benchmark's serving rate used here is for Llama 3.1 8B on an H200, `00-question.md`),
+and the rented machine was given back, so **no cost-versus-serving multiple for GPT-2 124M is stated here**; the multiples of this document stay those of Llama 3.1 8B,
+projected. Nor did it measure what limited the rate, how the time varies from run to run, another card, or
+what the proof cost.
 
 **Design 1.** The estimate column prices 4.875 instructions per multiply-accumulate, the hand-unrolled int8
 kernel of `01-baseline.md`, and nothing else: 5.67 x 10^11 cycles (estimate). Milestone M2 of the build ran
@@ -273,10 +298,11 @@ Negative tests exist since the same day for the guest in the executor: on GPT-2 
 cases tried, with a changed weight, prompt token, reply token or hint, it stopped for the reason the
 change implies (measured; `05-open-questions.md`, "What milestone M4 showed"). Since milestone M5
 there is a verifier package, with negative tests on real proofs: of a small synthetic model, made on a
-CPU, and of GPT-2 124M on two short requests, made on a GPU; what was changed there was refused too (measured;
-"What part A of milestone M5 showed" and "What part B of milestone M5 showed"). Limits on the size of one
-proof were not reached: the largest run proved is the 64 + 64 tokens, 4,536,845,609 cycles, with a proof of
-1,273,171 bytes, and the full request is not proved. The security argument for the check is a sketch. The
+CPU, and of GPT-2 124M on two short requests and, at milestone M6, on the full request, made on a GPU; what was
+changed there was refused too (measured; "What part A of milestone M5 showed", "What part B of milestone M5
+showed" and "What milestone M6 showed"). Limits on the size of one proof were not reached for this model: the
+largest run proved is the full request of 512 + 512 tokens, 22,108,731,834 cycles, with a proof of 1,276,755
+bytes (measured). The security argument for the check is a sketch. The
 negative tests show that the changes they made were refused, nothing more.
 
 ## Why integers
@@ -341,7 +367,7 @@ challenges: an integer times two field elements.
 | Instructions per nonlinear value, Llama 3.1 8B | 5, 10, 40 | still an assumption: another architecture, no integer scheme. The GPT-2 figure is shown beside it as a projection |
 | Cycles per hinted value | 15.13: SHA-256 at 3.406 cycles per byte over 4 bytes, and 1.50 to copy the value | derived from the cycles measured on GPT-2 124M; the guesses were 10^9 cycles for all hints of GPT-2 and 1.5 x 10^10 for Llama, against 2.96 x 10^9 at that rate for GPT-2 (derived) and 3.25 x 10^10 projected. In SP1's prover gas the same hashing costs 3.72 PGU per cycle, against 1.07 for a plain summing loop (derived at M0; `05-open-questions.md`, Q3) |
 | Hashing the weights, deriving the challenges | 3.406 cycles per byte; 389 cycles per pair of challenges | derived from the cycles measured on GPT-2 124M; new terms of the formula since M3 |
-| Published prover rates carry over to these loops | yes | still an assumption. Two short requests were proved on a rented GPU on 22 Nov 2026 ("Design 2, proved on a GPU"): their rates are of another card, so they neither confirm nor correct this. A full request on one of the cards of the published rates would |
+| Published prover rates carry over to these loops | yes | still an assumption. Two short requests were proved on a rented GPU on 22 Nov 2026 and the full request on 23 Nov 2026 ("Design 2, proved on a GPU"): their rates are of another card, so they neither confirm nor correct this. A full request on one of the cards of the published rates would |
 | A large batch can share one weight pass | yes | assumption; write out the argument for a shared challenge (`05-open-questions.md`, Q9) |
 | The check does what it is meant to | not established | `../specs/SPEC-0002-checked-matmul.md`, section 9, is a sketch; no security claim is made |
 | Which products are hinted, and how many values that is | the four matrices of each block, the attention scores, the attention weights times values, and the head on reply positions: 1.96 x 10^8 values for GPT-2 | confirmed for GPT-2 by the integer scheme of 22 Nov 2026: `../specs/SPEC-0003-integer-gpt2.md`, section 7, has this list, 195,674,624 values, each within int32 (derived, `model/m1_products.py`), and the checked guest of M3 took exactly that many. The operands are wider than int8: activations up to 14 bits |

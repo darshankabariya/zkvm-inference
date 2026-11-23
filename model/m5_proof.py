@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Figures derived from proofs of the checked guest (milestone M5): the integer GPT-2 of SPEC-0003
+"""Figures derived from proofs of the checked guest (milestones M5 and M6): the integer GPT-2 of SPEC-0003
 proved with SP1's prover (design 2, specs/SPEC-0002-checked-matmul.md).
 
-Run: python3 -I model/m5_proof.py [file...]
+Run: python3 -I model/m5_proof.py [file...] [--bases file]
+     python3 -I model/m5_proof.py --m6
 
 Nothing measured is typed in here. The measured inputs are read from a file, by default the
 recorded transcript research/runs/M5-exit-test.md; the file may also be the output of
@@ -12,6 +13,13 @@ prove` and `RESULT prove-elf` that `intgpt2-sp1` prints about one proof, the lin
 scripts/m5-gpu-run.sh and its tables of samples, and the lines of /usr/bin/time. "measured" marks a value copied from the
 file or from the record of milestone M3; "derived" marks arithmetic done here; "projected" marks
 the rate of one proof applied to a request that was not proved (grades: README.md).
+
+--bases file: the proofs of GPT-2 124M made on a GPU in that file are used as the starting points of
+projections as well, and nothing else of it: they are not listed, and its samples and timed commands
+are left out. --m6 reads the record of milestone M6, research/runs/M6-exit-test.md, with the record of
+milestone M5 as bases, so that the proof of the full request of 512 + 512 tokens stands beside what the
+proofs of 16 + 16 and 64 + 64 tokens of part B of M5 project for it. Without either option the output
+is what it was at milestone M5, which its record quotes.
 
 Where the cycles and the prover gas of a proof come from. SP1's provers report neither. A proof
 made with `--count` has both in its line, from SP1's executor on the same inputs in the same
@@ -26,6 +34,8 @@ What it prints:
 - from each request of GPT-2 124M that the file has a proof of made on a GPU, the larger ones of 64 + 64
   and 512 + 512 tokens projected, at the rate in cycles and at the rate in PGU, and beside them the proofs
   of these requests, if the file has them;
+- if the file has a proof of the full request of 512 + 512 tokens and a smaller request projects to it:
+  the measured proving time over each of those projections;
 - the largest samples, for a whole table of samples how busy the GPU was, and the wall time and memory
   of the commands shown under /usr/bin/time.
 
@@ -40,10 +50,12 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M5-exit-test.md")
+M6_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M6-exit-test.md")
 M3_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M3-exit-test.md")
 GB = 1e9
 GPT2_WEIGHTS_BYTES = "128057104"        # the integer weights file of GPT-2 124M (measured at M1)
-TARGETS = [(64, 64), (512, 512)]        # the requests of milestone M6
+TARGETS = [(64, 64), (512, 512)]        # the larger requests: 64 + 64 (M5, part B), 512 + 512 (M6)
+FULL = (512, 512)                       # the full request of the yardstick (docs/00-question.md)
 
 RE_PROVE = re.compile(r"^RESULT (prove|prove-elf) (.*)$")
 RE_SAMPLES = re.compile(r"^SAMPLES (.*)$")
@@ -188,13 +200,20 @@ def print_cpu_note(proofs):
         print("  They say nothing about GPT-2 and do not predict a GPU: no rate is projected from them.")
 
 
-def print_projections(proofs, recorded):
-    """One block for each request that was proved, the first proof of it, and that a larger request follows."""
+def projection_bases(proofs, recorded):
+    """{request: the first proof of it} for the proofs that a projection may start from."""
     base = {}
     for p in proofs:
         if (is_gpt2(p) and p["prover"] == "cuda" and p["kind"] == "compressed" and p["public_values_bytes"] != "0"
                 and counts_of(p, recorded)):
             base.setdefault(request_of(p), p)
+    return base
+
+
+def print_projections(proofs, recorded, bases=()):
+    """One block for each request that was proved, the first proof of it, and that a larger request follows.
+    The proofs of `bases` may start a projection; only those of `proofs` stand beside one."""
+    base = projection_bases(list(bases) + proofs, recorded)
     if not base:
         print("== projections")
         print("  none: the file has no compressed proof of GPT-2 124M made with SP1's CUDA prover")
@@ -224,6 +243,30 @@ def print_projection(b, targets, proofs, recorded):
                 t = float(p["prove_s"])
                 print(f"    proved in {t:,.3f} s (measured): {t / by_cycles:.3f} times the projection by cycles, "
                       f"{t / by_gas:.3f} times the one by PGU (derived)")
+
+
+def print_full_request(proofs, recorded, bases=()):
+    """The proof of the full request beside what each proof of a smaller request projects for it: the same
+    arithmetic as print_projection, gathered in one place for the request that the yardstick is about."""
+    if FULL not in recorded:
+        return
+    full = [p for p in proofs if is_gpt2(p) and request_of(p) == FULL and p["prover"] == "cuda" and p["kind"] == "compressed"]
+    smaller = [b for r, b in projection_bases(list(bases) + proofs, recorded).items() if sum(r) < sum(FULL)]
+    if not full or not smaller:
+        return
+    c, g = recorded[FULL]
+    for p in full:
+        t = float(p["prove_s"])
+        print(f"== the proof of {FULL[0]} + {FULL[1]} tokens, the full request, beside what the proofs of smaller "
+              f"requests project for it")
+        print(f"  proved in {t:,.3f} s of proving (measured), that is {t / 60:,.1f} minutes (derived)")
+        for b in smaller:
+            bc, bg, _ = counts_of(b, recorded)
+            s = float(b["prove_s"])
+            by_cycles, by_gas = c * s / bc, g * s / bg
+            print(f"  from the proof of {b['prompt']} + {b['reply']} tokens, {s:,.3f} s: {by_cycles:,.0f} s by cycles and "
+                  f"{by_gas:,.0f} s by PGU, as projected above; the proof took {t / by_cycles:.3f} and {t / by_gas:.3f} "
+                  f"times these (derived)")
 
 
 def print_samples(samples):
@@ -293,25 +336,43 @@ def print_timed(paths):
         print(f"  {t['real']:8.2f} s  {t['rss']:>14,d} bytes = {t['rss'] / GB:5.2f} GB{footprint}  {command}")
 
 
-def report(paths, shown):
+def report(paths, shown, bases=(), bases_shown=""):
     proofs, samples = parse(paths)
     if not proofs:
         sys.exit(f"{shown}: no RESULT prove line")
+    base_proofs = parse(bases)[0] if bases else []
     recorded = recorded_counts()
-    print(f"measured inputs: {shown}; cycles and PGU of GPT-2 124M: research/runs/M3-exit-test.md")
+    starts = f"projected from the proofs of GPT-2 124M on a GPU in: {bases_shown}; " if bases else ""
+    print(f"measured inputs: {shown}; {starts}cycles and PGU of GPT-2 124M: research/runs/M3-exit-test.md")
     print_proofs(proofs, recorded)
     print_cpu_note(proofs)
-    print_projections(proofs, recorded)
+    print_projections(proofs, recorded, base_proofs)
+    print_full_request(proofs, recorded, base_proofs)
     print_samples(samples)
     print_tables([t for path in paths for t in sample_tables(path)])
     print_timed(paths)
 
 
+USAGE = "usage: python3 -I model/m5_proof.py [file...] [--bases file], or python3 -I model/m5_proof.py --m6"
+
+
 def main():
     args = sys.argv[1:]
+    if args == ["--m6"]:
+        report([M6_TRANSCRIPT], "research/runs/M6-exit-test.md", [DEFAULT_TRANSCRIPT], "research/runs/M5-exit-test.md")
+        return
+    bases = []
+    if "--bases" in args:
+        at = args.index("--bases")
+        if at + 1 >= len(args) or args[at + 1].startswith("--"):
+            sys.exit(USAGE)
+        bases = [args[at + 1]]
+        del args[at:at + 2]
+    if any(a.startswith("--") for a in args) or (bases and not args):
+        sys.exit(USAGE)
     # The files are named as they were given, so that a script that scrubs its own paths finds them.
     if args:
-        report(args, ", ".join(args))
+        report(args, ", ".join(args), bases, ", ".join(bases))
     else:
         report([DEFAULT_TRANSCRIPT], "research/runs/M5-exit-test.md")
 

@@ -23,7 +23,10 @@ that were tried; and it made the check of the card and of the rental provider's 
 as a reading of texts. It settled none of the other questions. Its results are in "What part A of milestone
 M5 showed". Part B of milestone M5 (recorded 23 Nov 2026) proved that guest on GPT-2 124M, on two short
 requests, with SP1's GPU prover on a rented card, and gave Q4 two rates; it settled none of the questions
-either. Its results are in "What part B of milestone M5 showed" at the end.
+either. Its results are in "What part B of milestone M5 showed". On 23 Nov 2026 the owner settled Q24 by
+decision D-010, and the binding of Q3 by D-009. Milestone M6 (23 Nov 2026) proved the full request of
+512 + 512 tokens in the same way and gave Q4 a third rate; it settled none of the questions either. Its
+results are in "What milestone M6 showed" at the end.
 
 ## Assumptions inside the estimates
 
@@ -31,8 +34,8 @@ either. Its results are in "What part B of milestone M5 showed" at the end.
 |---|---|---|---|
 | Q1 | A nonlinear value takes 5 to 40 RISC-V instructions (requantise, table lookup, norm scaling, exp) | designs 2 and 3 | compile real loops and count. **Measured for GPT-2 124M** at milestone M3: 19.08 cycles per value in the checked guest on a request of 512 + 512 tokens, 19.52 on 16 + 16 (derived from measured cycles; see "What milestone M3 measured"). Untuned code. Open for Llama 3.1 8B, whose other operations differ: the estimates keep 5 to 40 there |
 | Q2 | One field multiply-accumulate of the check takes about 15 instructions at about 120-bit soundness | design 2 | compile the check loop for 64-bit and 32-bit targets and count. **Measured on the 64-bit side** at milestone M3, for the field 2^61 - 1 with two challenge vectors: 18.02 to 19.86 cycles for an integer times a pair of field elements, in the three parts of the check of GPT-2 124M (derived from measured cycles). No statement about soundness comes with it (Q8). The 32-bit side is open |
-| Q3 | Reading and hashing the hints costs about 1.5 x 10^10 cycles for the Llama request and 10^9 for GPT-2 | design 2 | run a guest in an executor and read the counter. **Measured for GPT-2 124M** at milestone M3: 15.13 cycles per hinted value, 3.406 per byte of SHA-256 and 1.50 to copy the value, which is 2.96 x 10^9 cycles for the 1.96 x 10^8 values of a full request (derived from measured cycles) and projects to 3.25 x 10^10 for Llama. In prover gas the hashing weighs far more; how weights and hints are bound is decision P-8, pending |
-| Q4 | Published rates on Ethereum blocks, CoreMark and fibonacci carry over to these loops | every multiple | prove a slice on a GPU. **Two proofs were made** at part B of milestone M5: 3,110,497 cycles per second of proving for the checked guest of GPT-2 124M on one L40S, 16 + 16 tokens, and 3,147,125 on 64 + 64 (derived). They do not settle the question: the published rates are for other cards and workloads, and what limited these was not measured ("What part B of milestone M5 showed"). Open: the same request on a card of a published rate, or a published rate on this card and release |
+| Q3 | Reading and hashing the hints costs about 1.5 x 10^10 cycles for the Llama request and 10^9 for GPT-2 | design 2 | run a guest in an executor and read the counter. **Measured for GPT-2 124M** at milestone M3: 15.13 cycles per hinted value, 3.406 per byte of SHA-256 and 1.50 to copy the value, which is 2.96 x 10^9 cycles for the 1.96 x 10^8 values of a full request (derived from measured cycles) and projects to 3.25 x 10^10 for Llama. In prover gas the hashing weighs far more. How weights and hints are bound was decided on 23 Nov 2026: by SHA-256, as built (`../plan/DECISIONS.md`, D-009, which settled P-8) |
+| Q4 | Published rates on Ethereum blocks, CoreMark and fibonacci carry over to these loops | every multiple | prove a slice on a GPU. **Three proofs were made**, at part B of milestone M5 and at milestone M6: 3,110,497 cycles per second of proving for the checked guest of GPT-2 124M on one L40S, 16 + 16 tokens, 3,147,125 on 64 + 64, and 3,477,268 on the full request of 512 + 512 (derived). They do not settle the question: the published rates are for other cards and workloads, and what limited these was not measured ("What part B of milestone M5 showed", "What milestone M6 showed"). Open: the same request on a card of a published rate, or a published rate on this card and release |
 | Q5 | A blocked loop order keeps the per-shard memory boundary cost at 3 to 12 % | design 1, SP1 | derive it properly, then measure. Not settled by milestone M2: its guest uses the other order, and SP1's gas report does not count this cost per shard (see "What milestone M2 measured") |
 | Q6 | The packed kernel's 8/3 storage and offset bookkeeping are negligible | design 1 | count them. For the integer GPT-2 the question comes earlier: the packed kernel does not fit its operands as written (see "What milestone M2 measured") |
 | Q7 | One GPU of the types the rates were published on equals one H200 | every multiple | a rate on an H200, or a published pair of rates for one prover on two GPU types |
@@ -46,7 +49,7 @@ either. Its results are in "What part B of milestone M5 showed" at the end.
 | Q10 | What exactly does an accepted proof state, and what does it not (fidelity, privacy)? | `specs/SPEC-0001-claim.md` reviewed |
 | Q11 | zkVM proofs are generally not zero-knowledge. Is hiding the weights in scope at all? | a decision in `plan/DECISIONS.md` |
 | Q12 | How are per-layer or per-segment proofs joined into one statement about the whole request? | read each zkVM's aggregation interface |
-| Q24 | Which exit code should a failed check of the guest end with: that of a panic, 1, as built, or the one SP1 uses for a prover's bad input, 3? Does anything a verifier accepts depend on it? | a decision (`../plan/DECISIONS.md`, P-9). Read at milestone M4, not decided: a verifier that accepts only exit code 0, which is what SP1's does unless asked otherwise, accepts the same proofs either way (see "What milestone M4 showed") |
+| Q24 | Which exit code should a failed check of the guest end with: that of a panic, 1, as built, or the one SP1 uses for a prover's bad input, 3? Does anything a verifier accepts depend on it? | a decision. **Settled** on 23 Nov 2026 by the owner: exit code 1, as built (`../plan/DECISIONS.md`, D-010, which settled P-9). Read at milestone M4: a verifier that accepts only exit code 0, which is what SP1's does unless asked otherwise, accepts the same proofs either way (see "What milestone M4 showed") |
 
 ## Facts about the zkVMs still missing
 
@@ -388,7 +391,8 @@ zero; 2,581 of 76,032 were (measured in the native run), so it executed 96.61 % 
 - **Hashing the weights costs what M0 projected, in cycles:** 436,195,624 cycles for 128,057,104 bytes,
   3.406 per byte (measured; the per-byte figure derived), against a projection of 4.36 x 10^8. In prover
   gas it is a larger share: 1.62 x 10^9 PGU at the M0 rate, 7.0 % of the run's reported gas against 1.8 %
-  of its cycles (projected and derived). Decision P-8, how weights and hints are bound, is still open.
+  of its cycles (projected and derived). Decision P-8, how weights and hints are bound, was open then; D-009
+  settled it on 23 Nov 2026 and keeps SHA-256.
 - **Loading the weights file** (the validity rules, and decoding 4.5 MB of int32 arrays) took 16,346,456
   cycles (measured).
 - **The cycle tracker works for this:** with the feature `profiling` of `sp1-sdk`, the executor reports
@@ -492,8 +496,8 @@ beside it as a projection.
   projected). SP1 reports gas for a whole run only, so the gas of the hashes was not measured in this
   guest. The whole run reported 1.417 PGU per cycle on the full request, against 0.955 for the plain
   guest (derived).
-- Decision P-8, how weights and hints are bound, is not made. SHA-256 is the working choice; the figures
-  are beside the decision in `../plan/DECISIONS.md`.
+- Decision P-8, how weights and hints are bound, was not made at this milestone. SHA-256 was the working
+  choice, and D-009 kept it on 23 Nov 2026; the figures are beside P-8 in `../plan/DECISIONS.md`.
 
 Still open under Q3: another hash; hashing 32-bit words; the first-touch memory rows of the hints, which
 SP1's report counts per chunk of memory and the cycle count does not show; and Q4, whether prover gas
@@ -555,7 +559,7 @@ to be rejected either: these are runs of a guest in an executor.
 | What does the guest not refuse? | A claim about another model. With one weight changed **and the commitment of the claim set to the hash of the changed file**, and hints made again, every requirement is met: the guest accepted, with the other commitment in its public values. It cannot do otherwise, because it does not know which model was meant. Whoever compares the commitment with the published one must refuse it: the verifier of milestones M5 and M6. Likewise a changed prompt to which the model gives the same reply is a true claim and passes, with the changed prompt in the public values (seen on two of the synthetic models, which write one token whatever they read) | measured |
 | How wide was the search for a wrong hint that passes? | On three small synthetic models, every hinted value of one request was changed in four ways, one value at a time: 44,116 changed sets of hints in all, and the native check rejected each with the check of the value's own place. On GPT-2 124M a seeded sample of two values of each kind of product, 56 changed sets, natively. A seeded sample of 96 changed values per synthetic model went through the guest. None passed. The native check and the guest are one crate compiled twice, which is why the native sweep says something about the guest; it is not a run of the guest | measured; the total derived |
 
-### Q24: the exit code of a failed check, read and not decided
+### Q24: the exit code of a failed check, read at M4 and decided since (D-010)
 
 Every requirement of the guest fails with a panic, which SP1 reports as exit code 1. SP1 has another
 code, 3, with which it halts a guest that reads past its input, and its source says what should use it:
@@ -573,8 +577,9 @@ to 30, at commit `d83ed91`). What was read around it, in the same source, not ru
 - For a verifier that accepts only 0, the choice between 1 and 3 therefore changes nothing. It would
   matter to someone who gave a meaning to a proof with code 1, and this design has no such reader.
 
-Whether the guest should follow SP1's convention all the same is a decision for the owner
-(`../plan/DECISIONS.md`, P-9). It changes the guest program, so the runs of M3 would be recorded again.
+Whether the guest should follow SP1's convention all the same was a decision for the owner
+(`../plan/DECISIONS.md`, P-9). It would change the guest program, so the runs of M3 would be recorded
+again. On 23 Nov 2026 the owner kept exit code 1 (D-010).
 The full reading is in `../research/evidence/sp1-findings.md`, section H11.
 
 ### What SP1's executor tells the host about a guest that stops
@@ -633,8 +638,9 @@ proof of GPT-2.
 | May the card of part B be used as rented? | It is an NVIDIA L40S, and section 2.8 of NVIDIA's driver licence is read as not reaching it; the rental provider's terms were read (Q18; `../research/evidence/sp1-findings.md`, section H13). Open there: what a driver on a rented host is licensed as, and whether a clause on benchmarks reaches a published proving time | read, not legal advice |
 
 What it says about the open questions: nothing about Q8 and Q9, the security of the check; nothing yet
-about Q4, whether published rates carry over, which needs the GPU (part B, the next section). P-8 and P-9 are still pending, and part
-A used the working choices: SHA-256, and exit code 1 for a failed check. The verifier accepts exit code 0
+about Q4, whether published rates carry over, which needs the GPU (part B, the next section). P-8 and P-9 were
+still pending then, and part A used the working choices: SHA-256, and exit code 1 for a failed check, which
+D-009 and D-010 kept on 23 Nov 2026. The verifier accepts exit code 0
 and no other, so Q24 changes nothing for it.
 
 ### Not done
@@ -656,7 +662,7 @@ programs, not a benchmark of SP1 or of the card.
 **None of this is a security claim.** A proof that was accepted shows that SP1's verifier accepts it for the
 recorded program and that its public values are the claim. A proof that was refused shows that this change
 was refused. One proof of each of two short requests says nothing about 512 + 512 tokens beyond the
-projections.
+projections; that request was proved since, at milestone M6 ("What milestone M6 showed").
 
 | Question | Result | Grade |
 |---|---|---|
@@ -665,7 +671,7 @@ projections.
 | What does it refuse of that proof? | Each of 10 changed cases for the expected reason: five changed claims (mode, commitment, semantics identifier, prompt token, reply token), changed public values, one changed bit of the proof, two truncated proofs, and a caller who contradicts the request. Not the sweeps of part A, which were made on the synthetic proof | measured |
 | How much memory? | GPU memory in use at most 27,535 MiB over 205 samples, one about every 5 s; SP1's GPU server a peak resident memory of 24,663,805,952 bytes; the proving process 453,980,160. Other processes of the machine were not read | measured; a peak between two samples is not seen |
 | What rate is it? | 3,110,497 cycles and 4,347,790 PGU per second of proving, from the cycles and gas of the same request in SP1's executor (M3). Recursion to the compressed proof is included | derived |
-| What does it say about 512 + 512 tokens? | 7,108 s by cycles and 7,206 s by PGU at that rate; 64 + 64 tokens 1,459 s. Proving need not grow in proportion to either | projected |
+| What does it say about 512 + 512 tokens? | 7,108 s by cycles and 7,206 s by PGU at that rate; 64 + 64 tokens 1,459 s. Proving need not grow in proportion to either. (512 + 512 tokens proved since, at M6: "What milestone M6 showed") | projected |
 | What did the request of 64 + 64 tokens take? | A compressed proof of 1,273,171 bytes in 1441.584 s of proving and 20.610 s for the key, at the first attempt; GPU memory in use at most 27,407 MiB over 281 samples, SP1's GPU server 25,245,364,224 bytes, the proving process 553,431,040. The verifier accepts it on the laptop and refuses the same 10 changed cases of it for the expected reason | measured, one run |
 | What does that say beside the first? | 3,147,125 cycles and 4,401,521 PGU per second; 0.988 times the 1,459 s projected from 16 + 16 tokens. At its rate 512 + 512 tokens are 7,025 s by cycles and 7,118 s by PGU. Two requests, one run each: how much of the difference is the request and how much the run is not known | derived; the last two projected |
 
@@ -690,10 +696,50 @@ and 4,401,521 for this one (derived) neither confirm nor contradict it.
 
 ### Not done
 
-- The request of 512 + 512 tokens was not proved. That is milestone M6.
+- The request of 512 + 512 tokens was not proved. That is milestone M6, the next section.
 - One proof of each of the two requests, so how the time of one varies from run to run is not known. The
   small synthetic proof was made twice, with 3.214 s and 6.171 s of proving (measured).
 - What limited the proving rate, the total memory of the machine, the use of `/dev/shm` and the time of the
   stages inside proving were not measured.
 - The cause of any difference between the rates above.
 - No proof that should not pass was attempted.
+
+## What milestone M6 showed (23 Nov 2026)
+
+The full request of the yardstick, 512 prompt and 512 reply tokens with a greedy reply, on GPT-2 124M: the
+checked guest of milestone M3, unchanged, proved with SP1 6.10.0's CUDA prover on a rented GPU machine with one
+NVIDIA L40S, a machine whose set-up log prints the same card, driver, system and processors as that of part B,
+and verified on the laptop. Commands, logs and output: `../research/runs/M6-exit-test.md`. Derived figures:
+`python3 -I model/m5_proof.py --m6`. These are measurements of this project's programs, not a benchmark of SP1
+or of the card.
+
+**None of this is a security claim.** An accepted proof shows that SP1's verifier accepts it for the recorded
+program and that its public values are the claim; a refused one shows that this change was refused.
+
+| Question | Result | Grade |
+|---|---|---|
+| Can the GPU prover prove the full request? | Yes: a compressed proof of 1,276,755 bytes, 4,186 of them public values. Proving took 6358.076 s, setting up the key 17.022 s, building SP1's client 0.993 s; the first attempt succeeded, for this proof and for the small synthetic one before it (2.792 s of proving, 17.060 s for the key) | measured, one run |
+| Does the verifier accept it without weights or hints? | Yes, on the GPU machine and on the laptop, against the model commitment the repository records and the tracked request `tests/requests/gpt2-512x512.txt`: 0.51 s in the first run of the newly built command, 0.03 s in the next. The digest of the logits in its public values is the one the guest gave for this request in SP1's executor at M3 | measured |
+| What does it refuse of that proof? | Each of the same 10 changed cases for the expected reason: five changed claims (mode, commitment, semantics identifier, prompt token 0, reply token 511), changed public values, one changed bit of the proof, two truncated proofs, and a caller who contradicts the request | measured |
+| How much memory? | GPU memory in use at most 27,249 MiB over 1241 samples, one about every 5 s; SP1's GPU server a peak resident memory of 32,282,886,144 bytes; the proving process 2,487,296,000. Other processes of the machine were not read | measured; a peak between two samples is not seen |
+| What rate is it? | 3,477,268 cycles and 4,927,720 PGU per second of proving, from the cycles and gas of the same request in SP1's executor (M3); recursion to the compressed proof is included | derived |
+| Against the projections | 0.895 times the 7,108 s that the proof of 16 + 16 tokens projects by cycles and 0.882 times its 7,206 s by PGU; 0.905 and 0.893 times the 7,025 s and 7,118 s of the proof of 64 + 64 tokens. Proving grew less than in proportion to the cycles; with one run per request, how much of that is the request and how much the run is not known | derived; the projections projected |
+| Was the GPU busy all the time? | No: 0 % utilisation in 317 of the 1241 samples, 90 % or more in 228, 45.4 % on average over the samples | samples measured, average derived |
+
+**Q4: still not settled.** The rate of the full request joins the two of part B: three rates of one program on
+one model of card, against published rates of other cards, workloads or releases. The GPU was at 0 % in 317 of
+the 1241 samples here too (measured), and what the proving waited for was not measured.
+
+**The yardstick for GPT-2 124M.** Its proving side is measured once: 6358.076 s of one L40S. Its serving side,
+the GPU-seconds to serve the same request, was not measured on any card, and the machine was given back, so
+no cost-versus-serving multiple for GPT-2 124M is stated (`02-designs.md`, "Design 2, proved on a GPU").
+
+### Not done
+
+- One proof of the full request. How its time varies from run to run is not known; the small synthetic proof,
+  made three times on such machines, took 3.214 s, 6.171 s and 2.792 s of proving (measured).
+- What limited the proving rate, the total memory of the machine, the use of `/dev/shm`, the limits of the
+  container and the time of the stages inside proving were not measured or not recorded.
+- The serving time of GPT-2 124M, so the multiple of the yardstick for it.
+- Another card, another driver, another release of SP1; SP1's `--log`.
+- The sweeps of part A of M5 were not made on this proof, and no proof that should not pass was attempted.

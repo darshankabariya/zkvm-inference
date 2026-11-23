@@ -23,13 +23,15 @@ Read docs/01-baseline.md, docs/06-sources.md, research/evidence/ and the transcr
 when a question needs the detail.
 Run `python3 -I model/model.py`, `python3 -I model/designs.py`, `python3 -I model/m0_sp1.py`,
 `python3 -I model/m1_products.py`, `python3 -I model/m1_runs.py`, `python3 -I model/m2_guest.py`,
-`python3 -I model/m3_checked.py`, `python3 -I model/m3_bounds.py`, `python3 -I model/m4_tamper.py` and
-`python3 -I model/m5_proof.py` once, so you can quote figures from their output instead of from memory.
+`python3 -I model/m3_checked.py`, `python3 -I model/m3_bounds.py`, `python3 -I model/m4_tamper.py`,
+`python3 -I model/m5_proof.py` and `python3 -I model/m5_proof.py --m6` once, so you can quote figures from
+their output instead of from memory.
 They need only Python 3. The scripts that measure (scripts/m1-setup.sh, scripts/m1-exit-test.sh,
 scripts/m2-exit-test.sh, scripts/m3-exit-test.sh, scripts/m3-extra-runs.sh, scripts/m4-exit-test.sh,
 scripts/m5-exit-test.sh, the m5-gpu scripts, scripts/test-all.sh) belong to the build session; do not run
 them here. The first two proofs of GPT-2 124M, on two short requests, are in research/runs/M5-exit-test.md,
-part B.
+part B, and the proof of the full request of 512 + 512 tokens (milestone M6, the last of the build plan) in
+research/runs/M6-exit-test.md. No serving time of GPT-2 124M was measured, so no multiple of it exists.
 
 Scope: why ordinary code in a zkVM cannot reach the target; the three paths (design 2, design 3,
 design 4): how each works, what is unique to it, what it costs and why, what it depends on; how the six
@@ -40,7 +42,8 @@ one line and point me to plan/BUILD-PLAN.md.
 
 Decisions already made, not to be reopened unless I ask: design 2 on GPT-2 124M is the first build
 (plan/DECISIONS.md, D-006); SP1 is the first zkVM, confirmed at milestone M0 (D-007); the integer scheme
-is the one of SPEC-0003, defined at milestone M1 (D-008).
+is the one of SPEC-0003, defined at milestone M1 (D-008); weights and hints are bound by SHA-256 (D-009);
+a failed check ends with exit code 1 (D-010).
 
 How to answer:
 - The direct answer first, in plain words, then the reasoning. Keep it short.

@@ -1058,6 +1058,14 @@ the 4 GiB the script asks for; how much of it was used was not measured. Still r
 the processes the server starts (the executor of the guest); what the server does on a card with 24 to 30 GB
 of memory; everything about the request of 512 + 512 tokens.
 
+**Note after milestone M6 (23 Nov 2026).** On a rented machine whose set-up log prints the same card, driver,
+CUDA version, system and processors, from the logs of `research/runs/M6-exit-test.md`: the request of
+512 + 512 tokens, whose input of weights and hints is below the 32-bit length of a request to the server, was
+proved by the server of release 6.10.0 at the first attempt, in 6358.076 s of proving, with at most 27,249 MiB
+of GPU memory in use in the samples and a peak resident memory of 32,282,886,144 bytes for the server
+(measured). Still read and not run: the memory of the processes the server starts; what the server does on a
+card with 24 to 30 GB of memory.
+
 
 ### H13. The card for milestone M5 against section 2.8 of NVIDIA's driver licence, and the rental provider's terms
 
@@ -1072,7 +1080,7 @@ of memory; everything about the request of 512 + 512 tokens.
 | Question | What was found |
 |---|---|
 | Is it a GeForce or Titan card? | No. NVIDIA's table of compute capabilities lists "NVIDIA L40S" in its column "Data Center", beside L4 and L40, at compute capability 8.9; the GeForce cards are in the column "Workstation/Consumer" (https://developer.nvidia.com/cuda/gpus, fetched 22 Nov 2026, the page has no date). Its product page is under https://www.nvidia.com/en-us/data-center/l40s/ (fetched 22 Nov 2026): "NVIDIA Ada Lovelace architecture", "48GB GDDR6 with ECC"; the words "GeForce" and "Titan" do not occur on it |
-| Can SP1's prover run on it? | By SP1's documentation, yes: compute capability 8.0 or higher (H1) and 24 GB or more (H6). The released server holds the string `sm_89` (H12). Run at part B of M5, on one L40S, and it worked (the note at the end of H12). A third party measured SP1 5.2.3, the generation before, on one L40S (`docs/01-baseline.md`, section 3.4) |
+| Can SP1's prover run on it? | By SP1's documentation, yes: compute capability 8.0 or higher (H1) and 24 GB or more (H6). The released server holds the string `sm_89` (H12). Run at part B of M5 and at milestone M6, on one L40S, and it worked (the notes at the end of H12). A third party measured SP1 5.2.3, the generation before, on one L40S (`docs/01-baseline.md`, section 3.4) |
 | What does section 2.8 say? | "You agree that GeForce or Titan SOFTWARE: (i) is licensed for use only on GeForce or Titan hardware products you own, and (ii) is not licensed for datacenter deployment." (H1; https://www.nvidia.com/en-us/drivers/nvidia-license/, "v. February 25, 2025"; fetched again on 22 Nov 2026: the same version line and the same length of text, 43,980 characters, as the page read at milestone M0) |
 | Why it is read as not reaching this card | The section names GeForce or Titan software and GeForce or Titan hardware, and no other. By NVIDIA's own pages the L40S is neither. Section 1.1 grants the right to deploy the software "for your own use ... on infrastructure you own or lease" (H1). No other section of that licence was found to limit a card to owned hardware or to exclude a data centre (H1 lists what was read) |
 

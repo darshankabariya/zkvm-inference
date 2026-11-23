@@ -1,6 +1,7 @@
 # SPEC-0002. Checked matmul in the guest (design 2)
 
-Status: **Draft**, 22 Nov 2026 (first written 20 Nov 2026). Not reviewed. It makes no security claim.
+Status: **Draft**, 22 Nov 2026 (first written 20 Nov 2026; status words of sections 1, 6, 9, 11 and 14
+updated 23 Nov 2026). Not reviewed. It makes no security claim.
 Sections 2 to 8 write down what milestone M3 built for the integer GPT-2 of `SPEC-0003`, exactly enough
 for a second implementation. Section 9 is a sketch, not a proof, and no security level may be claimed
 from it or from anything else in this document. Milestone M4 added tamper tests (section 13). They
@@ -18,8 +19,9 @@ What was built with it (milestone M3 of `plan/BUILD-PLAN.md`): mode checked of t
 `crates/guest`, with the check in `crates/check`. It runs in SP1's local executor. At part A of milestone M5
 one run of it, on a small synthetic model, was proved with SP1's CPU prover, and at part B, on 22 Nov 2026,
 GPT-2 124M on the requests of 16 + 16 and 64 + 64 tokens, once each, with SP1's GPU prover
-(`research/runs/M5-exit-test.md`). That says nothing about what the check is worth. What was measured of
-the check is in `research/runs/M3-exit-test.md`.
+(`research/runs/M5-exit-test.md`); at milestone M6, on 23 Nov 2026, the full request of 512 + 512 tokens,
+once, in the same way (`research/runs/M6-exit-test.md`). That says nothing about what the check is worth.
+What was measured of the check is in `research/runs/M3-exit-test.md`.
 
 ## 2. Setting
 
@@ -163,8 +165,8 @@ of the products (derived, same script; the last column from `model/designs.py`).
 ## 6. The seed and the challenges
 
 The guest has no verifier to send it random numbers. It derives its challenges from a hash of everything
-it was given, with SHA-256 throughout. SHA-256 is the working choice of this build, not a decision:
-`plan/DECISIONS.md`, P-8, is pending.
+it was given, with SHA-256 throughout. SHA-256 was the working choice of this build and is decided since
+23 Nov 2026: `plan/DECISIONS.md`, D-009, which settled P-8.
 
 **Order.** The guest reads all hints and hashes them before it derives anything. The digest of the hints
 is the SHA-256 of the hints as bytes (section 8).
@@ -320,7 +322,8 @@ What stands between this and a statement about the build:
 - The entries are not exactly uniform (section 6), and the two copies come from one hash function with
   different inputs.
 - A proof made with this guest would also rest on SP1's own soundness level. How the two combine is open.
-- The guest binds the weights and the hints by SHA-256. Decision P-8 may replace that.
+- The guest binds the weights and the hints by SHA-256 (`plan/DECISIONS.md`, D-009). If that decision is
+  reopened and another binding chosen, this item changes with it.
 
 Until this is written and read by a second person, no document of this repository says that the check is
 sound, and no security level is stated.
@@ -356,7 +359,8 @@ this milestone and now reads the measured rates. The attention checks cost more 
 on a short request, where most of their terms are per position and the running sum `u` is reduced at
 every step.
 
-Binding by SHA-256 is a large part of the cost in prover gas: section 14 and `plan/DECISIONS.md`, P-8.
+Binding by SHA-256 is a large part of the cost in prover gas: section 14 and `plan/DECISIONS.md`, the figures
+beside P-8, which D-009 settled.
 
 ## 12. What stays ordinary code
 
@@ -398,8 +402,8 @@ without checking them would compute the same reply. The check of that product re
 
 - **No reviewed soundness statement** (section 9; Q8 and Q9). Field size, number of copies, the count of
   hash evaluations to allow for, the composition over many checks and with SP1's own level.
-- **How weights and hints are bound** (`plan/DECISIONS.md`, P-8, pending). The build hashes both with
-  SHA-256 through SP1's precompile. On the request of 512 + 512 tokens that is 14.03 % of the cycles
+- **How weights and hints are bound** (`plan/DECISIONS.md`, P-8; settled by D-009 on 23 Nov 2026, which keeps
+  SHA-256 and says what would reopen it). The build hashes both with SHA-256 through SP1's precompile. On the request of 512 + 512 tokens that is 14.03 % of the cycles
   (measured, share derived) and 36.87 % of the prover gas the run reported, taking the gas of SHA-256 from
   the M0 run (projected; `python3 -I model/m3_checked.py`). Other hashes SP1 accelerates, hashing 32-bit
   words, or binding the weights through the program image were not tried.
@@ -417,10 +421,10 @@ without checking them would compute the same reply. The check of that product re
   follows for milestones M5 and M6 are in `research/evidence/sp1-findings.md`, section H11. In short: a
   verifier must accept exit code 0 and nothing else, which is what SP1's does unless asked otherwise; a
   run that failed commits no public values and says nothing about its claim, whichever code it ends
-  with; so for a verifier that accepts only 0 the choice between 1 and 3 changes nothing. **Whether a
-  failed check of this guest should end with code 3 is not decided** (`plan/DECISIONS.md`, P-9). It
-  would change the guest program, so the runs of milestone M3 would have to be recorded again. The
-  milestone that read this did not change the guest.
+  with; so for a verifier that accepts only 0 the choice between 1 and 3 changes nothing. **A failed check
+  of this guest stays a panic, exit code 1**: the owner decided so on 23 Nov 2026 (`plan/DECISIONS.md`,
+  D-010, which settled P-9). Code 3 would change the guest program, so the runs of milestone M3 would
+  have to be recorded again. The milestone that read this did not change the guest.
 - **The loops are not tuned.** The compiler did not unroll them; the running sum of the scores check is
   reduced at every step (50 instructions per key entry for the pair, `model/guest_loops.py`).
 - **The cut into calls** (section 8) is a property of this build. A prover that splits a request

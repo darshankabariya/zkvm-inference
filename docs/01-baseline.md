@@ -3,6 +3,8 @@
 Computed 20 Nov 2026. Every derived number in sections 1 to 4 is printed by `python3 -I model/model.py`.
 Grades are defined in the README. No zkVM was run for those sections. Section 5, added on 22 Nov 2026,
 sets one of their inputs, the instructions per multiply-accumulate, beside a run in SP1's executor.
+Section 6, added on 23 Nov 2026 after milestone M6, sets the proving rates measured on a GPU for this
+project's design 2 guest beside the published rates of section 3.4, and says what they do not measure.
 
 ## Short answer
 
@@ -291,12 +293,51 @@ For the multiples of section 4 this changes nothing: they are for Llama 3.1 8B i
 estimates. What it changes is the first-build sizing of GPT-2 in `02-designs.md`, which took the unrolled
 kernel: the run projects to 1.52 times that estimate.
 
+## 6. Proving times measured on a GPU (milestones M5 and M6)
+
+Added 23 Nov 2026. Sections 1 to 4 price design 1 for Llama 3.1 8B from published rates; nothing of design 1
+was proved. What the build measured on a GPU is the proving time of design 2, the checked guest of
+`02-designs.md`, for the integer GPT-2 124M, with SP1 6.10.0's CUDA prover on one rented NVIDIA L40S: two short
+requests at part B of milestone M5 (22 Nov 2026) and the full request of 512 + 512 tokens at milestone M6
+(23 Nov 2026), one compressed proof each. Commands and logs: `../research/runs/M5-exit-test.md`, part B, and
+`../research/runs/M6-exit-test.md`. Every figure of the table below and the ratios after it are printed by
+`python3 -I model/m5_proof.py --m6`, the first two rows also by `python3 -I model/m5_proof.py`; the published
+rates in the list are those of section 3.4. These are measurements of this project's programs, not
+a benchmark of SP1 or of the card, and no security claim is made.
+
+| Request | Cycles in SP1's executor (milestone M3) | Proving | Rate, recursion to one compressed proof included |
+|---|---|---|---|
+| 16 + 16 tokens | 3,260,186,740 | 1048.124 s | 3,110,497 cycles per second |
+| 64 + 64 tokens | 4,536,845,609 | 1441.584 s | 3,147,125 cycles per second |
+| 512 + 512 tokens | 22,108,731,834 | 6358.076 s | 3,477,268 cycles per second |
+
+Grades: cycles and proving times measured, one run each; rates derived. The full request took 0.895 and 0.905
+times what the rates of the two short proofs project for it by cycles (derived).
+
+What this does and does not change here:
+
+- **The rows of section 3.4 and the multiples of section 4 stay as they are.** The rates above are of
+  another program than any row there, and none of the SP1 rows is for this release on this card: 7.83 M per
+  RTX 5090 is SP1 6.3.1 on Ethereum blocks (asserted), and 2.37 M on one L40S is SP1 5.2.3 on worst-case
+  Ethereum blocks (measured by a third party). Putting the rates above in their place would compare unlike
+  workloads.
+- **Hypothesis (e), recursion.** The times include recursion to one constant-size proof. The stages inside
+  proving were not timed separately, so the factor of 1.1 to 2.6 of section 4.2 is not checked by them.
+- **Hypothesis (c), the cost per committed cell.** The GPU was not busy all the time: in the proof of the
+  full request `nvidia-smi` gave 0 % utilisation in 317 of 1241 samples and 45.4 % on average (samples
+  measured, average derived). So the rate is one of the machine, GPU and host together, and what limited it
+  was not measured; it is not a figure of the card's cost per cell.
+- **The yardstick.** For GPT-2 124M the proving side of the multiple of section 1 is now measured once:
+  6358.076 s of one L40S for the request of 512 + 512 tokens. The serving side was not measured for that
+  model on any card, so no multiple is given for it.
+
 ## Not verified, and limits
 
 - No zkVM was run to produce the figures of sections 1 to 4. Every rate is someone else's, and the
   Airbender, OpenVM, SP1 and ZisK rates behind the bold multiples are the projects' own. (SP1's executor
   was first run here on 21 Nov 2026, for a toolchain spike that proved nothing, and on 22 Nov 2026 for
-  the cross-check of section 5: `05-open-questions.md`.)
+  the cross-check of section 5: `05-open-questions.md`.) Section 6 reports
+  this project's own proofs, of design 2 on GPT-2 124M; nothing of design 1 was proved.
 - No rate exists on an H200 or, except Airbender's 2025 fibonacci figure, on an H100. No conversion between
   GPU types was applied.
 - Airbender: the repository head is labelled "Airbender V2", ethproofs lists "Airbender v3 0.1.0" and the

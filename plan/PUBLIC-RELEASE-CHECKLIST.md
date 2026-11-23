@@ -34,15 +34,16 @@ Tick every box in one pull request. The switch from private to public is the own
 ## Claims
 
 - [ ] The README says in its first lines what exists: since milestone M5 a command that proves and a
-      verifier, and of GPT-2 one proof of each of two short requests, of 16 + 16 and 64 + 64 tokens, with no
-      proof of the full request and no security claim, if that is still true. Since milestone M2 there is a
+      verifier, and of GPT-2 one proof of each of three requests, of 16 + 16 and 64 + 64 tokens (M5) and of
+      the full request of 512 + 512 tokens (M6), with no security claim and no multiple of serving cost for
+      GPT-2, if that is still true. Since milestone M2 there is a
       guest program, and since milestone M3 it checks its matrix products instead of computing them; the README
       must not present the check as sound or secure.
 - [ ] The rental provider's clause on benchmarks was decided on before any proving time measured on a
       rented machine is published (`research/evidence/sp1-findings.md`, section H13); no rental price and no
       offer of the card of part B of M5 is tracked. Part B's proving time is tracked since 23 Nov 2026
-      (`research/runs/M5-exit-test.md`, and the documents that quote it), so this comes before the repository
-      goes public.
+      (`research/runs/M5-exit-test.md`, and the documents that quote it), and so is the proving time of M6
+      (`research/runs/M6-exit-test.md`), so this comes before the repository goes public.
 - [ ] The provider's clause on prices was decided on for the rental index that the money figures use,
       which ethproofs makes from that provider's RTX 5090 offers (section H13 says which files have it or
       figures computed from it): it stays, is replaced or is taken out.
@@ -56,7 +57,9 @@ Tick every box in one pull request. The switch from private to public is the own
 - [ ] `CLAUDE.md` contains nothing the owner would not want public.
 - [ ] The owner has approved the section of `CLAUDE.md` on milestone M5. A session replaced a false sentence in
       it, in the bullet on the scripts for the GPU machine, on 23 Nov 2026; no approval of that is recorded
-      (`research/log.md`, the entries of that day).
+      (`research/log.md`, the entries of that day). The edits of `CLAUDE.md` for milestone M6 (commit `43714f5`)
+      were made by the session that directs the build on the owner's word in that session ("yes, you can edit
+      CLAUDE.md for M6"), as the commit message and the log say.
 - [x] `CLAUDE.md` no longer says that no proof of GPT-2 124M exists and that part B of M5 is to make one. Both
       were wrong since 22 Nov 2026 (UTC), and four more places of it were incomplete; what was changed is in
       `research/log.md`.
@@ -71,6 +74,7 @@ Tick every box in one pull request. The switch from private to public is the own
 - [ ] Token ids that GPT-2 wrote are tracked: `tests/expected/gpt2-int.greedy.txt` and
       `tests/requests/gpt2-16x16.txt` (greedy replies of 16 tokens to this repository's own prompts),
       `tests/requests/gpt2-512x512.txt` (512 tokens), and the transcripts, as the README's table of what is
-      tracked says; the one of M5 has the replies of 16 and of 64 tokens in hexadecimal.
+      tracked says; the one of M5 has the replies of 16 and of 64 tokens in hexadecimal, the one of M6 the
+      reply of 512 tokens.
       GPT-2's licence says its notices "need not be included with content created by the Software";
       confirm that reading before going public.

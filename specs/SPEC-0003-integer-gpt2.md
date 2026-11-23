@@ -1,6 +1,7 @@
 # SPEC-0003. The integer GPT-2
 
-Status: **Draft**, 21 Nov 2026. Not reviewed. It makes no security claim.
+Status: **Draft**, 21 Nov 2026 (status words of sections 6 and 12 updated 23 Nov 2026; no integer changed).
+Not reviewed. It makes no security claim.
 
 This document defines one integer forward pass for models of GPT-2's architecture, precisely enough that
 independent implementations give the same integers. It is the "integer forward pass" that `SPEC-0001` refers
@@ -330,9 +331,10 @@ header holds the configuration, the commitment covers the configuration and ever
 
 It is computed in one place per language on the host: `commitment` in `crates/host/src/lib.rs` and
 `commitment` in `convert/intgpt2/weights.py`. The guest computes it once more, inside the zkVM, in `main`
-of `crates/guest/src/main.rs`, and compares it with the commitment it was given. Decision P-8 of
-`plan/DECISIONS.md` (how weights and hints are bound inside the guest) is pending and may replace SHA-256
-or the way the file is cut up for hashing; this section and those three places are what would change.
+of `crates/guest/src/main.rs`, and compares it with the commitment it was given. SHA-256 of the whole file
+is decided since 23 Nov 2026 (`plan/DECISIONS.md`, D-009, which settled P-8, how weights and hints are bound
+inside the guest). If that decision is reopened and replaces SHA-256 or the way the file is cut up for
+hashing, this section and those three places are what would change.
 
 ## 7. The matrix products
 
@@ -498,7 +500,8 @@ question (`docs/05-open-questions.md`, Q22).
 - Not reviewed by a second person. No third implementation exists. The guest of milestone M2 is not one:
   it compiles `crates/model` unchanged for RISC-V. What it adds is a measurement that this source gives
   the same integers inside SP1's executor as natively (`research/runs/M2-exit-test.md`).
-- The model commitment may change with decision P-8 (section 6).
+- The model commitment is SHA-256 of the weights file by decision D-009 (section 6); it would change only if
+  that decision were reopened.
 - The encodings of the public inputs of `SPEC-0001` (prompt, reply, semantics identifier as bytes) are not
   defined here. The guest of milestone M2 uses the encoding written out in `crates/claim/src/lib.rs`,
   which is the encoding of that build and not a decision.

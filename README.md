@@ -3,12 +3,13 @@
 Research project. The question: **can a general-purpose zkVM prove language-model inference at a useful cost,
 so that a new model or a new architecture needs no new prover?**
 
-Status, 23 Nov 2026: research notes, a cost model, draft specifications, a build plan, and the first six
-milestones of the build. There is a command that makes a proof and a verifier for it. What they have proved
-of GPT-2 is two short requests on the integer GPT-2 124M, 16 prompt and 16 reply tokens and 64 of each, one
-proof of each, with SP1's CUDA prover on a rented GPU, verified on a laptop. The full request of the
-yardstick, 512 + 512 tokens, has not been proved, and no security claim is made for anything here. The first
-build is decided: design 2 below, on GPT-2 124M, in SP1.
+Status, 23 Nov 2026: research notes, a cost model, draft specifications, a build plan, and the seven
+milestones of the build plan, M0 to M6, all passed. There is a command that makes a proof and a verifier for
+it. What they have proved of GPT-2 is three requests on the integer GPT-2 124M, one proof of each, with SP1's
+CUDA prover on a rented NVIDIA L40S, verified on a laptop: 16 prompt and 16 reply tokens, 64 of each, and the
+full request of the yardstick, 512 + 512 tokens, in 6358.076 s of proving (measured, one run; milestone M6).
+No security claim is made for anything here, and no cost-versus-serving multiple of GPT-2 is stated: serving
+it was not measured. The first build is decided: design 2 below, on GPT-2 124M, in SP1.
 Milestone M0, a toolchain spike, has passed: SP1 6.10.0 is installed and its executor runs the spike
 programs in `spike/m0/` on a laptop. Milestone M1 has passed: an integer version of GPT-2 124M exists, with
 two implementations that agree bit for bit and a measured fidelity. Milestone M2 has passed: a guest
@@ -24,8 +25,12 @@ model with SP1's CPU prover; that says nothing about GPT-2 and predicts no GPU. 
 GPT-2 124M on 16 + 16 tokens: 1048.124 s of proving on one NVIDIA L40S, a proof of 1,272,787 bytes, accepted
 by a verifier without weights, which refused the changed proofs and claims that were tried (measured; see
 "What has been run"). The proof of 64 + 64 tokens was made after it, in 1441.584 s of proving (measured).
-That is one proof of each of two requests, and no security claim follows from them. Every number carries a
-grade (see "How numbers are graded").
+That is one proof of each of two requests, and no security claim follows from them. Milestone M6 has passed:
+the same program proved the full request of 512 + 512 tokens on a rented machine of the same kind, in 6358.076 s
+of proving, a proof of 1,276,755 bytes, accepted by the verifier on the laptop, which refused the same changed
+proofs and claims (measured). That took 0.882 to 0.905 times what the two short proofs projected (derived). It is
+one proof, of one request, made once, on one machine, a compressed proof; no security claim follows from it
+either. Every number carries a grade (see "How numbers are graded").
 
 ## Why
 
@@ -62,11 +67,12 @@ For Llama 3.1 8B. Details and derivations: [`docs/01-baseline.md`](docs/01-basel
 The zkVM figures are estimates for a workload these systems were not built for. They are not a benchmark of
 any zkVM, and none of them was run to produce the table above. The table is for Llama 3.1 8B. Designs 1
 and 2 have since been run on a much smaller model, GPT-2 124M, in an executor and without proving
-(milestones M2 and M3 below), and design 2 has been proved on it twice, once on each of two short requests
-(milestone M5, part B). The run of design 1 checks one input of the first row, the instructions per
+(milestones M2 and M3 below), and design 2 has been proved on it three times, once on each of two short
+requests (milestone M5, part B) and once on the full request of 512 + 512 tokens (milestone M6). The run of design 1 checks one input of the first row, the instructions per
 multiply-add, and leaves the row as it is. The run of design 2 replaced the guessed cost of the check and
 of the hints in the second row, which was "about 10^5" before; the cost of the other values of Llama is
-still assumed. The proofs change no row: they are on another model, another card and short requests.
+still assumed. The proofs change no row: they are on another model and another card than the rows, and the
+time to serve GPT-2 124M, the other half of a multiple, was not measured.
 
 ## What has been run
 
@@ -146,7 +152,7 @@ rejected, nothing more.
 | What does one multiply-accumulate of the check cost? | 19.02 cycles in the pass over a weight matrix, 18.02 in the per-token sums, 19.86 in the attention checks, each for an integer times the two field elements of a pair of challenges. The guess was 15 | derived from measured cycles and from counts that follow from the dimensions |
 | What do the values outside the products cost? | 19.08 cycles per nonlinear value on the full request, 19.52 on the short one. The guess was 5 to 40 | derived |
 | Where do the cycles of the full request go? | 38.08 % in everything that is not a product; 14.43 % in the per-token sums of the checks, 10.63 % in the pass over the weight matrices, 9.15 % and 7.82 % in the two attention checks; 12.06 % hashing the hints, 2.05 % hashing and loading the weights; 3.94 % in a digest of the logits that only the tests need | cycles measured with SP1's cycle tracker, shares derived |
-| What does binding weights and hints by SHA-256 cost? | 14.03 % of the cycles of the full request, and 36.87 % of its reported prover gas if the gas of SHA-256 is taken from the M0 run. How they are bound is not decided ([`plan/DECISIONS.md`](plan/DECISIONS.md), P-8) | cycles measured, share derived; the gas projected |
+| What does binding weights and hints by SHA-256 cost? | 14.03 % of the cycles of the full request, and 36.87 % of its reported prover gas if the gas of SHA-256 is taken from the M0 run. Decided on 23 Nov 2026, after this milestone: they stay bound by SHA-256 ([`plan/DECISIONS.md`](plan/DECISIONS.md), D-009, which settled P-8) | cycles measured, share derived; the gas projected |
 | Was the estimate right? | For GPT-2 it was 1.28 x 10^10 to 2.60 x 10^10 cycles; the run without the test digest is 2.12 x 10^10. The stop rule of the build plan, 2.6 x 10^11, did not fire | estimate against measurement |
 | Do the figures come out the same in another checkout? | The cycles did from the start. The prover gas did not: SP1 counts rows that depend on the addresses of the code, and the guest held the path of its checkout, which moved the code. Built that way in two folders, the program reported 4,557,022,593 and 4,557,022,592 PGU for the request of 16 + 16 tokens. The build now keeps the folder out of the program, out of its strings and out of the names of its symbols: three folders with paths of different lengths build one file and report the same gas. Another machine was not tried | measured (`research/runs/M3-exit-test.md`, sections 2, 5 and 8) |
 
@@ -171,7 +177,7 @@ shows that this change was refused, and nothing about changes that were not trie
 | Does the honest request pass under the same harness? | Yes, with the 3,260,186,740 cycles and 4,557,022,592 PGU of milestone M3. The guest program is the same file | measured |
 | What can the guest not refuse? | A claim about another model: one weight changed and the commitment of the claim changed with it. Every requirement is met and the guest accepts, with the other commitment in its public values. Refusing that is the part of the verifier, which compares the commitment with the published one; it was built later, at part A of milestone M5 | measured |
 | How many wrong hints were tried beyond the cases? | Natively, every hinted value of one request on each of three small synthetic models, in four ways each: 44,116 changed sets of hints, each rejected by the check of the changed value's own place. A seeded sample went through the guest, and a seeded sample of 56 on GPT-2 124M natively. The native check is the guest's check compiled for the host; it is not a run of the guest | measured; the total derived |
-| Which exit code should a failed check end with? | Open. The guest panics, exit code 1. SP1 has a code for a prover's bad input, 3, and a comment in its source on what should use it. Read, not decided: a verifier that accepts only exit code 0 accepts the same proofs either way ([`research/evidence/sp1-findings.md`](research/evidence/sp1-findings.md), section H11; [`plan/DECISIONS.md`](plan/DECISIONS.md), P-9) | read in SP1's source at `d83ed91` |
+| Which exit code should a failed check end with? | Exit code 1, the guest's panic, as built: decided on 23 Nov 2026, after this milestone ([`plan/DECISIONS.md`](plan/DECISIONS.md), D-010, which settled P-9). SP1 has a code for a prover's bad input, 3, and a comment in its source on what should use it. A verifier that accepts only exit code 0 accepts the same proofs either way ([`research/evidence/sp1-findings.md`](research/evidence/sp1-findings.md), section H11) | read in SP1's source at `d83ed91`; the decision recorded |
 
 These are tests of this project's guest program in an executor, not of a proof and not of SP1. One
 thing they found about SP1's executor is worth knowing when reading older records: it reports the exit
@@ -207,7 +213,8 @@ off and verified on the laptop. Commands, logs and output:
 [`research/runs/M5-exit-test.md`](research/runs/M5-exit-test.md), part B. Derived figures:
 `python3 -I model/m5_proof.py`. These are measurements of this project's programs, not a benchmark of SP1 or of
 the card, and **no security claim follows from them.** One proof of each of two short requests says nothing
-about 512 + 512 tokens beyond the projections below.
+about 512 + 512 tokens beyond the projections below; that request was proved since, at milestone M6 (the next
+table).
 
 | Question | Result | Grade |
 |---|---|---|
@@ -217,11 +224,33 @@ about 512 + 512 tokens beyond the projections below.
 | How large is the proof, and how long does verifying take? | 1,272,787 bytes. On the laptop 0.33 s in the first run of the newly built command and 0.03 s in the next, with 8,404,992 and 8,142,848 bytes of memory | measured, one run each |
 | What does the verifier refuse? | In each of 10 changed cases, for the expected reason: a claim with another mode, model commitment, semantics identifier, prompt token or reply token; changed public values; a proof with one bit changed, the first half of one, one without its last byte; a caller who contradicts the request. Nothing is shown about changes that were not tried | measured |
 | What rate is that? | 3,110,497 cycles and 4,347,790 units of SP1's prover gas per second of proving, recursion to one constant-size proof included, from the cycles and gas of the same run in SP1's executor at milestone M3 | derived |
-| What would a longer request take at that rate? | 64 + 64 tokens 1,459 s (proved since: the last two rows); 512 + 512 tokens 7,108 s by cycles and 7,206 s by gas. Proving need not grow in proportion to either | projected |
+| What would a longer request take at that rate? | 64 + 64 tokens 1,459 s (proved since: the last two rows); 512 + 512 tokens 7,108 s by cycles and 7,206 s by gas (proved since, at M6: 6358.076 s, the next table). Proving need not grow in proportion to either | projected |
 | Was the GPU busy all the time? | No: in 75 of the 205 samples `nvidia-smi` gave 0 % utilisation, in 32 at least 90 %, and 36.8 % on average. So the rate is one of this machine, GPU and host together; what limited it was not measured | samples measured, average derived |
 | Did the scripts work there? | Yes, at the first try: the set-up ended with `SET UP`, the program and its verifying key computed there are the recorded ones, and each proof was made at its first attempt, in both runs | measured |
 | What did the request of 64 + 64 tokens take? | 1441.584 s of proving, 20.610 s to set up the key; a proof of 1,273,171 bytes; GPU memory in use at most 27,407 MiB over 281 samples; peak resident memory of SP1's GPU server 25,245,364,224 bytes, of the proving process 553,431,040 bytes. `intgpt2-verify` accepts it on the laptop against the recorded model commitment and the request made here, in 0.41 s in the first run of the newly built command and 0.03 s in the next, and refuses the same 10 changed cases of it for the expected reason | measured, one run |
-| What does it say beside the first? | 3,147,125 cycles and 4,401,521 units of gas per second of proving; it took 0.988 times the 1,459 s that the first one projects. At its rate 512 + 512 tokens project to 7,025 s by cycles and 7,118 s by gas | derived; the last two projected |
+| What does it say beside the first? | 3,147,125 cycles and 4,401,521 units of gas per second of proving; it took 0.988 times the 1,459 s that the first one projects. At its rate 512 + 512 tokens project to 7,025 s by cycles and 7,118 s by gas (proved since, at M6) | derived; the last two projected |
+
+Milestone M6, 23 Nov 2026: **the full request of the yardstick, 512 + 512 tokens, on GPT-2 124M, proved.** On a
+rented GPU machine with one NVIDIA L40S, whose set-up log prints the card, driver, system and processors of the
+machine of part B, the scripts of M5, unchanged, set the machine up and made two compressed proofs of the
+checked guest of M3, unchanged, with SP1's CUDA prover (6.10.0): the small synthetic one, and the request of
+`tests/requests/gpt2-512x512.txt`, the first 512 tokens of the 1,024-token sequence of the prompt set and the
+model's greedy reply of 512 tokens. The proof was copied off and verified on the laptop. Commands, logs and
+output: [`research/runs/M6-exit-test.md`](research/runs/M6-exit-test.md). Derived figures:
+`python3 -I model/m5_proof.py --m6`. **What was measured is one compressed proof, of one request, made in one
+run on one machine.** These are measurements of this project's programs, not a benchmark of SP1 or of the
+card, and **no security claim follows from them.**
+
+| Question | Result | Grade |
+|---|---|---|
+| Is there a proof, and does the verifier accept it? | Yes: one compressed proof for the recorded guest program and the recorded model commitment, 1,276,755 bytes, accepted by `intgpt2-verify` on the GPU machine and on the laptop: 0.51 s in the first run of the newly built command, 0.03 s in the next | measured |
+| How long did it take? | 6358.076 s of proving, 106.0 minutes; 17.022 s to set up the key, 0.993 s to build SP1's client, 0.128 s for the one verification by SP1's client; 6389 s for the command by the clock of the script. The synthetic proof before it: 2.792 s of proving, 17.060 s for the key | measured, one run each; the minutes derived |
+| How does it compare with the projections? | 0.895 times the 7,108 s that the proof of 16 + 16 tokens projected by cycles and 0.882 times its 7,206 s by gas; 0.905 and 0.893 times the 7,025 s and 7,118 s of the proof of 64 + 64 tokens. That is 3,477,268 cycles and 4,927,720 units of gas per second of proving | derived; the projections projected |
+| How much memory? | GPU memory in use at most 27,249 MiB over 1241 samples, one about every 5 s (a peak between two samples is not seen); peak resident memory of SP1's GPU server 32,282,886,144 bytes, of the proving process 2,487,296,000 bytes. Other processes of the machine, and with them its total, were not measured | measured |
+| What does the verifier refuse? | The same 10 changed cases as for the two short proofs, each for the expected reason: a claim with another mode, model commitment, semantics identifier, prompt token or reply token; changed public values; a proof with one bit changed, the first half of one, one without its last byte; a caller who contradicts the request. Nothing is shown about changes that were not tried | measured |
+| Was the GPU busy all the time? | No: in 317 of the 1241 samples `nvidia-smi` gave 0 % utilisation, in 228 at least 90 %, and 45.4 % on average. What limited the rate was not measured | samples measured, average derived |
+| What does it say about the cost against serving? | For GPT-2 124M, nothing yet: the time to serve the same request was not measured, on any card, so no multiple is stated. The multiples at the top of this file are for Llama 3.1 8B and stay projections | not measured |
+| Did the scripts work there? | Yes, at the first try: the set-up ended with `SET UP`, the program and its verifying key computed there are the recorded ones, and each proof was made at its first attempt | measured |
 
 ## Repository map
 
@@ -252,7 +281,8 @@ crates/          Rust (see crates/README.md). Milestone M1: model (the integer f
                  (the check of the matrix products: field, challenges, hints) and mode checked of the
                  guest. Milestone M4: the tamper cases, in host and sp1; the guest is unchanged.
                  Milestone M5: the command prove, in sp1, and verifier (verifies a proof; no weights).
-                 Part B of M5 changed no program, only what one line about a mock says.
+                 Part B of M5 changed no program, only what one line about a mock says;
+                 milestone M6 changed no program, only one doc comment in host.
                  Cargo.toml and Cargo.lock at the top level are the workspace of model, claim,
                  check and host; guest, sp1 and verifier are workspaces of their own
 tests/           data for the tests of the integer GPT-2 and of the check: the prompt set, test vectors,
@@ -265,7 +295,7 @@ scripts/         test-all.sh runs every test; m0-exit-test.sh, m1-exit-test.sh, 
                  it; m0-extra-runs.sh, m2-extra-runs.sh and m3-extra-runs.sh make further runs beside an
                  exit test; m5-guard.sh runs a command with a limit on time and memory; m5-bundle.sh,
                  m5-gpu-setup.sh and m5-gpu-run.sh are for the rented GPU machine, and m5-gpu-verify.sh
-                 verifies here a proof that was made there (part B of M5); install-protoc.sh
+                 verifies here a proof that was made there (part B of M5 and M6); install-protoc.sh
 research/        log of what was done, evidence files with quotes from primary sources, and runs/,
                  the transcripts of milestone exit tests
 attachments/     local copies of fetched pages and the downloaded GPT-2 files; not tracked (see
@@ -315,9 +345,9 @@ repository tracks of it, and what it does not:
 
 | | |
 |---|---|
-| Not tracked | GPT-2's weights; its vocabulary files; the integer weights file the converter makes from the weights; the output of the float reference; the hints of mode checked, which are the results of the model's matrix products; the proofs of GPT-2 124M of milestone M5, which are kept outside git |
-| Tracked: SHA-256 digests | of the downloaded files (`scripts/m1-setup.sh`); of the integer weights file, and of the converted model's logits and top tokens on the 20 prompts and on the 1,024-token sequence (`tests/expected/`, and the transcripts); of its logits on the request of the M2 exit test (`research/runs/M2-exit-test.md`); of its logits and of its hints on the requests of milestone M3, with the seeds derived from them (`research/runs/M3-exit-test.md`); of its hints on the request of milestone M4 (`research/runs/M4-exit-test.md`); of the proofs of milestone M5, of the hints they were made with and of the logits (`research/runs/M5-exit-test.md`, part B) |
-| Tracked: reply token ids | the greedy replies of 16 tokens that the converted GPT-2 124M wrote to the 20 prompts, as token ids (`tests/expected/gpt2-int.greedy.txt`), its greedy reply of 16 tokens to the first 16 tokens of the first prompt (`tests/requests/gpt2-16x16.txt`), and its greedy reply of 512 tokens to the first 512 tokens of the 1,024-token sequence (`tests/requests/gpt2-512x512.txt`). The transcript of milestone M5, part B, has the 16 + 16 request a second time, as the public values of the proof in hexadecimal, and in the same way the request of 64 + 64 tokens: the first 64 tokens of the 1,024-token sequence and the model's greedy reply of 64 tokens to them, which no request file here has. This is content created with GPT-2 |
+| Not tracked | GPT-2's weights; its vocabulary files; the integer weights file the converter makes from the weights; the output of the float reference; the hints of mode checked, which are the results of the model's matrix products; the proofs of GPT-2 124M of milestones M5 and M6 and the files of the GPU machine, which are kept outside git |
+| Tracked: SHA-256 digests | of the downloaded files (`scripts/m1-setup.sh`); of the integer weights file, and of the converted model's logits and top tokens on the 20 prompts and on the 1,024-token sequence (`tests/expected/`, and the transcripts); of its logits on the request of the M2 exit test (`research/runs/M2-exit-test.md`); of its logits and of its hints on the requests of milestone M3, with the seeds derived from them (`research/runs/M3-exit-test.md`); of its hints on the request of milestone M4 (`research/runs/M4-exit-test.md`); of the proofs of milestone M5, of the hints they were made with and of the logits (`research/runs/M5-exit-test.md`, part B); of the proof of milestone M6, of the other files of its run, of its hints, of its logits and of the bundle it was made from (`research/runs/M6-exit-test.md`) |
+| Tracked: reply token ids | the greedy replies of 16 tokens that the converted GPT-2 124M wrote to the 20 prompts, as token ids (`tests/expected/gpt2-int.greedy.txt`), its greedy reply of 16 tokens to the first 16 tokens of the first prompt (`tests/requests/gpt2-16x16.txt`), and its greedy reply of 512 tokens to the first 512 tokens of the 1,024-token sequence (`tests/requests/gpt2-512x512.txt`). The transcript of milestone M5, part B, has the 16 + 16 request a second time, as the public values of the proof in hexadecimal, and in the same way the request of 64 + 64 tokens: the first 64 tokens of the 1,024-token sequence and the model's greedy reply of 64 tokens to them, which no request file here has. The transcript of milestone M6 has the request of 512 + 512 tokens a second time, as the public values of its proof in hexadecimal. This is content created with GPT-2 |
 | Tracked: token ids of this repository's own text | what GPT-2's tokenizer gives for the prompts and the calibration text, both written here (`tests/prompts/`, `convert/calibration/`, and the prompts of the two files in `tests/requests/`) |
 | Tracked: counts | what the transcripts report about runs of the model, such as the agreeing positions of the fidelity report (`research/runs/M1-exit-test.md`) and the cycle counts of the guest and the number of attention weights that were zero (`research/runs/M2-exit-test.md`, `research/runs/M3-exit-test.md`) |
 | Tracked: single token ids of the model | in the transcript of the tamper tests, the token the converted GPT-2 124M would write first to a prompt with one changed token, and the changed token ids themselves (`research/runs/M4-exit-test.md`). The first is content created with GPT-2, like the replies above |
@@ -352,14 +382,15 @@ resident memory (here 17 GiB).
 are three scripts. None of them contacts a provider; renting the machine, copying the files to it and
 destroying it afterwards is not done by them. They ran there on 22 Nov 2026, as
 `research/runs/M5-exit-test.md`, part B, records: the set-up, then a run of the smallest proof and the request
-of 16 + 16 tokens, and a run of the smallest proof and the request of 64 + 64 tokens. The last column says what
-was not tried there.
+of 16 + 16 tokens, and a run of the smallest proof and the request of 64 + 64 tokens; and on 23 Nov 2026, as
+`research/runs/M6-exit-test.md` records, the set-up and a run of the smallest proof and the request of
+512 + 512 tokens. The last column says what was not tried there.
 
 | Script | What it does | Needs | What was not tried |
 |---|---|---|---|
-| `scripts/m5-bundle.sh [16x16] [64x64] [512x512]`, here | packs `git archive HEAD`, the integer weights file, the guest program file, the requests with their hints and a `SHA256SUMS` into `out/m5/m5-bundle.tar`; no `.git`, no owner names, nothing secret. The weights file and the hints are derived from GPT-2 and are not published: the bundle is for the machine the owner rents | `scripts/m1-setup.sh`, a build of `crates/sp1`, no uncommitted changes | nothing: for the run on the GPU machine it packed the requests of 16 + 16 and 64 + 64 tokens, and here all three (a tar of 995,532,800 bytes in 10.53 s, checksums OK; measured, part B, section B6) |
+| `scripts/m5-bundle.sh [16x16] [64x64] [512x512]`, here | packs `git archive HEAD`, the integer weights file, the guest program file, the requests with their hints and a `SHA256SUMS` into `out/m5/m5-bundle.tar`; no `.git`, no owner names, nothing secret. The weights file and the hints are derived from GPT-2 and are not published: the bundle is for the machine the owner rents | `scripts/m1-setup.sh`, a build of `crates/sp1`, no uncommitted changes | nothing: for the runs on the GPU machine it packed the requests of 16 + 16 and 64 + 64 tokens, and for that of M6 the request of 512 + 512 tokens alone (a tar of 915,578,880 bytes, made again from its commit with the same SHA-256; `research/runs/M6-exit-test.md`); here all three at once (a tar of 995,532,800 bytes in 10.53 s, checksums OK; measured, part B, section B6) |
 | `scripts/m5-gpu-setup.sh FOLDER`, on the machine, from the unpacked bundle | prints `nvidia-smi`, `uname` and `lscpu`; refuses a GeForce or Titan card, less than 24,000 MiB, a CUDA version below 12.8, or less than 4 GiB of `/dev/shm` (start the container with a larger one: `--shm-size`); installs apt packages, Rust 1.99.0 and `protoc`; fetches SP1's GPU server and, if missing, NVIDIA's CUDA runtime library, each checked by SHA-256; builds `crates/sp1` with the feature `cuda` around the guest file of the bundle, and `crates/verifier`; requires the program and its verifying key, computed there, to be the recorded ones | Ubuntu 22.04 or 24.04 on x86-64, root inside the container, an NVIDIA driver, network, about 20 GB of disk (an estimate) | Ubuntu 22.04; another card than an L40S, of which the decisions were tried on made-up `nvidia-smi` output; a system with `rustup` or `libcudart.so.12` already there |
-| `scripts/m5-gpu-run.sh [16x16 or 64x64 or 512x512 or smallest] [--cap-hours H] [--foreground] [--log]`, on the machine | goes to the background with `nohup`; makes the smallest proof (the checked guest on `synth-c`), then the proof of the request, with SP1's CUDA prover; a proof that fails within two minutes is tried again, up to three times in all, with a GPU server started beforehand; verifies each with `intgpt2-verify` on the same machine, against the model commitment the repository records; stops everything after H hours (3 by default); samples GPU memory and the resident memory of the GPU server every 5 seconds into a file; ends with a `SAMPLES` and a `RESULT prove` line for each proof. Its files carry the time of the start, so a later run overwrites none | `scripts/m5-gpu-setup.sh` | with the CUDA prover: the request of 512 + 512 tokens; a second try with a GPU server started beforehand, because each proof was made at the first; the time cap, a refused proof and `--log`. The second try, the cap and a refused proof were tried here with stand-ins (`tests/m5/test_scripts.py`) |
+| `scripts/m5-gpu-run.sh [16x16 or 64x64 or 512x512 or smallest] [--cap-hours H] [--foreground] [--log]`, on the machine | goes to the background with `nohup`; makes the smallest proof (the checked guest on `synth-c`), then the proof of the request, with SP1's CUDA prover; a proof that fails within two minutes is tried again, up to three times in all, with a GPU server started beforehand; verifies each with `intgpt2-verify` on the same machine, against the model commitment the repository records; stops everything after H hours (3 by default); samples GPU memory and the resident memory of the GPU server every 5 seconds into a file; ends with a `SAMPLES` and a `RESULT prove` line for each proof. Its files carry the time of the start, so a later run overwrites none | `scripts/m5-gpu-setup.sh` | with the CUDA prover: a second try with a GPU server started beforehand, because each proof was made at the first; the time cap, a refused proof and `--log`. The request of 512 + 512 tokens ran there at M6, inside the cap of 3 hours. The second try, the cap and a refused proof were tried here with stand-ins (`tests/m5/test_scripts.py`) |
 
 ```
 # here
@@ -377,8 +408,9 @@ python3 -I model/m5_proof.py out/m5/gpu/gpu-run-16x16-TIME.log out/m5/gpu/gpu-16
 
 The last two commands need the files of a run on a GPU machine, which are not tracked: the recorded proof of
 16 + 16 tokens has 1,272,787 bytes and the SHA-256 `f344aeb4...d8bf`, the one of 64 + 64 tokens 1,273,171
-bytes and `deb1b758...296c` (both in full in `research/runs/M5-exit-test.md`, part B), and they are kept
-outside git. To verify the second, its request has to be made first and given as second argument; section B9
+bytes and `deb1b758...296c` (both in full in `research/runs/M5-exit-test.md`, part B), the one of 512 + 512
+tokens of milestone M6 1,276,755 bytes and `00c8c139...8aa6` (in full, with the other nine files of that run,
+in `research/runs/M6-exit-test.md`), and they are kept outside git. To verify the second, its request has to be made first and given as second argument; section B9
 there has the commands. The logs and the tables of samples of the two runs are in the transcript, so
 `python3 -I model/m5_proof.py` without arguments derives the same figures.
 
@@ -394,6 +426,8 @@ scripts/m3-exit-test.sh        # the exit test of milestone M3 on its own
 scripts/m4-exit-test.sh        # the exit test of milestone M4 on its own
 scripts/m5-exit-test.sh        # the exit test of part A of milestone M5 on its own; nothing may be uncommitted
 scripts/m5-gpu-verify.sh PROOF # part B of milestone M5: verifies a proof made on a GPU machine, and refuses changed copies
+M5_CHANGED=out/m6/gpu-changed scripts/m5-gpu-verify.sh out/m6/gpu/gpu-512x512-20261123T111732Z.proof tests/requests/gpt2-512x512.txt
+                               # the exit test of milestone M6, on this machine: the proof of 512 + 512 tokens
 ```
 
 From a clean checkout, with the tools of "Set up" installed, the exit test of part A of M5 needs three
@@ -459,6 +493,16 @@ copied off a GPU machine, so `test-all.sh` does not run it; step 9 runs it with 
 It builds `crates/verifier`, which took 19.63 s in the recorded run, and verifies the proof and 10 changed
 cases, which takes seconds (measured; `research/runs/M5-exit-test.md`, part B, section B4).
 
+The exit test of milestone M6 on this machine is the same script on the proof of 512 + 512 tokens: it must
+print `VERIFIED` and refuse the 10 changed cases, ending with `M5 GPU PROOF VERIFIED, 10 CHANGED CASES
+REFUSED`. From a clean checkout it needs Rust and Python 3, and the ten files of the GPU machine copied into
+`out/m6/gpu`, which are not tracked: their names and SHA-256 are in `research/runs/M6-exit-test.md`, section
+1, and the commands that verify the proof in its section 5. `M5_CHANGED` puts the changed copies in
+`out/m6/gpu-changed`. The build of the verifier took 21.83 s in the recorded run, the rest seconds (measured,
+section 5 there). Then
+`python3 -I model/m5_proof.py --m6` prints the figures derived from the record. The proof itself cannot be
+made again without a rented GPU machine and the owner's go-ahead ("Set up, M5").
+
 Measured on an Apple M4 Pro with 24 GB of memory, in fresh clones, one run each
 (`research/runs/M5-exit-test.md`, part A, sections 2, 4 and 6; the memory figures in GB are derived,
 `python3 -I model/m5_proof.py`). Part B of M5 added tests to `--quick`; with them it took 196.69 s in a clone
@@ -472,6 +516,7 @@ part A:
 | `scripts/m5-exit-test.sh`, first run in a fresh clone; also compiles the SP1 SDK three times: for `crates/sp1`, for `spike/m0`, and with the feature `cuda` from the unpacked bundle | 550.64 s | 11.02 GB |
 | `scripts/m4-exit-test.sh`, first run in a fresh clone, as recorded at milestone M4 (`research/runs/M4-exit-test.md`, section 2); also compiles the SP1 SDK for `crates/sp1` | 814.34 s | 6.79 GB |
 | `scripts/test-all.sh`, once built; inside it the M0 exit test printed 36 s for itself, the M1 exit test 118 s, the M2 exit test 270 s, the M3 exit test 66 s, the M4 exit test 755 s and the exit test of part A of M5 373 s | 1706.71 s | 10.84 GB |
+| `scripts/test-all.sh`, at milestone M6, in a fresh clone in which the set-up and the builds of `research/runs/M6-exit-test.md`, sections 5 and 6, had run first; inside it the M0 exit test printed 36 s, the M1 exit test 118 s, the M2 exit test 267 s, the M3 exit test 66 s, the M4 exit test 757 s and the exit test of part A of M5 374 s | 1838.18 s | 10.73 GB |
 | `scripts/m3-extra-runs.sh`, once built, as recorded at milestone M3 (`research/runs/M3-exit-test.md`, section 4); its largest run is the request of 512 + 512 tokens in mode checked | 653 s | 8.43 GB, with a peak memory footprint of 11.98 GB |
 
 `--quick` skips the last six steps of the suite: the full-size M0 runs and the M1, M2, M3, M4 and M5 exit
@@ -507,6 +552,7 @@ python3 -I model/m3_checked.py # cycles per multiply-accumulate of the check and
 python3 -I model/m3_bounds.py  # the bounds of the sums inside the check (SPEC-0002, section 7)
 python3 -I model/m4_tamper.py  # the tamper cases of M4: counts, how far the guest ran before it stopped, the sweeps (docs/05)
 python3 -I model/m5_proof.py   # the proofs of M5: times, memory, rates; projections from the GPU proofs of GPT-2 (docs/02, docs/05)
+python3 -I model/m5_proof.py --m6  # the proof of 512 + 512 tokens of M6 beside what the proofs of M5 project for it (docs/01, docs/02, docs/05)
 python3 -I model/guest_loops.py  # the inner loops of the guest, read from its disassembly; needs the guest built
 ```
 
@@ -545,7 +591,10 @@ milestone M3 on the same request. To run the tamper cases yourself: `scripts/m1-
 `m5_proof.py` works the same way with `research/runs/M5-exit-test.md` and `scripts/m5-exit-test.sh`, and
 reads the log of `scripts/m5-gpu-run.sh` and its tables of samples as well. From the CPU proofs of a
 synthetic model it projects nothing; from each request of GPT-2 124M proved on the GPU in part B it projects
-the larger ones of 64 + 64 and 512 + 512 tokens. To make the CPU proofs yourself: `scripts/m1-setup.sh`, then
+the larger ones of 64 + 64 and 512 + 512 tokens. With `--m6` it reads `research/runs/M6-exit-test.md` instead,
+with the proofs of GPT-2 124M of part B of M5 as the starting points of the projections, and puts the measured
+proof of 512 + 512 tokens beside them; `--bases FILE` does the same with any file. Without either option it
+prints what the record of M5 quotes. To make the CPU proofs yourself: `scripts/m1-setup.sh`, then
 `scripts/m5-exit-test.sh`. The GPU proofs need a machine as in "Set up, M5".
 
 `m0_sp1.py` takes its measured inputs from the recorded run, `research/runs/M0-exit-test.md`. To derive the
