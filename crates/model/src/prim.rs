@@ -68,11 +68,18 @@ pub fn layer_norm(x: &[i32], g: &[i32], b: &[i32], eps: i64, out: &mut [i64]) {
 
 /// Quantise one row (section 4.4): activations of magnitude at most 2^bits - 1 and the row's shift.
 pub fn quantise(o: &[i64], bits: u32, a: &mut [i32]) -> u32 {
-    let amax = (1i64 << bits) - 1;
     let mut m = 0u64;
     for &v in o {
         m = m.max(v.unsigned_abs());
     }
+    quantise_with_max(o, m, bits, a)
+}
+
+/// [`quantise`], given `m`, the largest magnitude of the entries of `o`, which the caller found
+/// while it made them: one pass over the row fewer (milestone M7). The same integers when `m` is
+/// that largest magnitude, and only then.
+pub fn quantise_with_max(o: &[i64], m: u64, bits: u32, a: &mut [i32]) -> u32 {
+    let amax = (1i64 << bits) - 1;
     let s = bitlen(m).saturating_sub(bits).min(SHIFT_CAP);
     for (dst, &v) in a.iter_mut().zip(o) {
         *dst = rshr(v, s).clamp(-amax, amax) as i32;

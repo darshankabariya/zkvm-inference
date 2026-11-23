@@ -272,11 +272,17 @@ impl<'a> Model<'a> {
         let mut hidden = vec![0i64; f];
         for (r, yr) in y.chunks_exact(f).enumerate() {
             let sh = layer.fc_k - shifts[r];
+            // The largest magnitude of the row is found while the row is made, so that quantising
+            // it takes one pass and not two (milestone M7; the same integers).
+            let mut big = 0u64;
             for i in 0..f {
                 let g = prim::requant(yr[i], layer.fc_m[i], sh) + layer.fc_b[i] as i64;
-                hidden[i] = prim::gelu(g.clamp(-GELU_IN_MAX, GELU_IN_MAX), &self.w.gelu);
+                let v = prim::gelu(g.clamp(-GELU_IN_MAX, GELU_IN_MAX), &self.w.gelu);
+                hidden[i] = v;
+                big = big.max(v.unsigned_abs());
             }
-            shifts[r] = prim::quantise(&hidden, self.bits_mlp, &mut act2[r * f..(r + 1) * f]);
+            let a = &mut act2[r * f..(r + 1) * f];
+            shifts[r] = prim::quantise_with_max(&hidden, big, self.bits_mlp, a);
         }
         let mut y = vec![0i32; new * d];
         prod.linear(id(Kind::MlpProj), layer.mproj_w, d, f, &act2, &mut y);
