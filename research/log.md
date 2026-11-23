@@ -2097,13 +2097,16 @@ into `plan/DECISIONS.md`, on the owner's decisions in that session:
 
 - **Design 3 set aside for now.** Asked whether to build the precompile before applying to the benchmark, the
   owner chose to cut the cost of design 2 first. The session's estimate, from the shares measured at M3, was
-  that a free inner product would make the full request at most 1.73 times cheaper in cycles and 1.37 times in
-  gas (estimate), at the price of a change to SP1.
+  that a free inner product would make the full request at most 1.73 times cheaper in cycles and about 1.4
+  times in gas (estimate), at the price of a change to SP1.
 - **D-011: the digest of the hints by Poseidon2.** SP1 6.10.0 offers guests a Poseidon2 permutation over its
   field KoalaBear, beside SHA-256 and Keccak. Its source was read on 24 Nov 2026: rows per call in
-  `sp1-core-executor-6.10.0/src/air.rs` and cost per row in `src/artifacts/rv64im_costs.json`. On those values
-  the Poseidon2 circuit costs about 15 units per byte hashed against about 355 for SHA-256 and 470 for Keccak
-  (estimate: arithmetic on read values, without the guest code around each call). The owner chose Poseidon2.
+  `sp1-core-executor-6.10.0/src/air.rs`, cost per row in `src/artifacts/rv64im_costs.json`, and the memory each
+  call touches in `src/utils.rs`. On those values a Poseidon2 call costs about 192 units per byte hashed,
+  Keccak-256 about 565 and SHA-256 about 1,429 (estimate: arithmetic on read values, without the guest code
+  around each call). A first figure given to the owner left out the memory term and said 15 units for
+  Poseidon2 and that Keccak was dearer than SHA-256; a fact-check of the plan corrected both before it was
+  used. The owner chose Poseidon2; M7 measures Keccak beside it.
   The model commitment stays SHA-256, so that it can be checked with `sha256sum`; the condition is a measured
   gain of at least 10 % in gas at M7.
 - **Funds.** For M8, only 16 + 16 and 512 + 512 tokens are to be proved, no 64 + 64, and both only if the

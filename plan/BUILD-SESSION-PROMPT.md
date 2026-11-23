@@ -53,11 +53,17 @@ in two folders and comparing that line (`research/log.md`, the entry on the corr
 ## Prompts for milestones M7 and M8 (written 24 Nov 2026)
 
 Paste the first block as the first message of a new session for M7. Paste the second only after M7 is
-merged and the owner has the credit for M8.
+merged and the owner has the credit for M8. The plan of M7 and M8 was written on branch
+`plan-m7-m8-2026-11-24` and not merged on its own: the M7 session starts from that branch, and its pull
+request carries the plan with the work.
 
 ```
 Build task: milestone M7 of plan/BUILD-PLAN.md, "a cheaper guest, measured in the executor". Laptop only:
 no GPU, no money.
+
+Start: the plan is on branch plan-m7-m8-2026-11-24, not yet in main. Run `git status` (it must be clean),
+`git checkout plan-m7-m8-2026-11-24`, then `git checkout -b m7-cheaper-guest-<today's date>`; all work goes
+on that branch, and its pull request will carry the plan's commits too. Say so in the pull request.
 
 Read first, in this order, and do not start before you have: CLAUDE.md; plan/BUILD-PLAN.md, all of it, then
 its section "Milestones M7 and M8" a second time; plan/DECISIONS.md, D-009, D-010, D-011 and the P-8 table;
@@ -71,13 +77,17 @@ digest made cheap, (3) the code outside the products tuned, time-boxed. Each cha
 cycles, gas and the PROGRAM line measured in SP1's executor on 16 + 16 and 512 + 512 tokens. Then the exit
 test, then two verifier agents that did not build it, on a clean clone, then fixes (at most three rounds),
 then the record (research/runs/M7-exit-test.md, research/log.md, the documents a result contradicts), then a
-pull request from branch m7-cheaper-guest-<date>. Stop at the pull request and report to me in at most
+pull request from that branch to main. Stop at the pull request and report to me in at most
 twenty lines: the cycles and gas of both requests before and after each change, whether Poseidon2 met
 D-011's condition, and what was left undone.
 
 Rules against wrong knowledge:
 - Every fact about SP1 comes from its source under ~/.cargo/registry/src/index.crates.io-*/ (the sp1-*
-  crates at 6.10.0) or from a run on this machine, cited with file and line or command. Nothing about SP1's
+  crates at 6.10.0) or from a run on this machine, cited with file and line or command. The plan's cost
+  figures for the hashes are estimates; only your measurements count.
+- The top-level workspace (crates/check, crates/host) must keep needing nothing of SP1. The plan proposes
+  how (a trait for the digest of the hints, the native Poseidon2 in crates/sp1 through
+  sp1_primitives::poseidon2_init()); if that does not work without changing a rule of CLAUDE.md, ask me. Nothing about SP1's
   API, Poseidon2's parameters or its constants from memory. Native and Python implementations of the
   Poseidon2 digest are tested against vectors that the precompile produces in the executor.
 - Every number is measured with its command, derived by a script in model/, or labelled an estimate.

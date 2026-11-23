@@ -179,9 +179,10 @@ digest. The model commitment stays SHA-256 of the weights file, so that anyone c
 `sha256sum`; the seed and the challenge vectors stay SHA-256 (`specs/SPEC-0002-checked-matmul.md`,
 section 6). The rest of D-009 holds.
 
-Why: hashing the hints with SHA-256 is about a third of the prover gas of the full request (projected at M3;
-the P-8 table below), and SP1's own cost tables put its Poseidon2 circuit at a small fraction of the cost of
-its SHA-256 circuits per byte (an estimate from read values, not a measurement). The hints never leave the
+Why: hashing the hints with SHA-256 is about 32 % of the prover gas of the full request (derived from the
+bytes of the P-8 table below at 12.685 PGU per byte, a projection), and SP1's own cost tables, with the memory
+each call touches, put a Poseidon2 call at about a seventh of the cost of SHA-256 per byte hashed (an estimate
+from read values, not a measurement; `plan/BUILD-PLAN.md`, "What is known before starting"). The hints never leave the
 prover, so no outside tool has to recompute their digest.
 
 Condition: milestone M7 measures it. If Poseidon2 does not lower the gas of the full request by at least

@@ -205,8 +205,8 @@ definition is `specs/SPEC-0002-checked-matmul.md` (Draft); the README is `crates
   its line there.
 - SHA-256 for the digest of the hints and for the challenges is decided (`plan/DECISIONS.md`, D-009,
   which settled P-8). The hash is called in one module, `crates/check/src/challenge.rs`. On 24 Nov 2026
-  D-011 moved the digest of the hints to SP1's Poseidon2, to be built and measured at milestone M7; the
-  seed, the challenges and the model commitment stay SHA-256.
+  D-011 moves the digest of the hints to SP1's Poseidon2 if milestone M7 measures it at least 10 % cheaper
+  in gas; the seed, the challenges and the model commitment stay SHA-256.
 - The hints of GPT-2 124M are never tracked: they are results of its matrix products. They are written
   under `out/`.
 - Tests: `scripts/test-all.sh` (`--quick` skips the run on GPT-2 124M); `scripts/m3-exit-test.sh` alone;
