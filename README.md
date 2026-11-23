@@ -272,7 +272,7 @@ serves on an H200; and what was served is the float model, what was proved the i
 - The proving time is SP1's prover alone: the reply, the hints and the key were made before it. The yardstick
   counts generation in.
 - Serving was not tuned, and the GPU was at 90 % utilisation or more in 4 of 1,335 samples taken while a model
-  was loaded (measured). A server that kept the card busier would make every multiple larger.
+  was loaded (samples measured, count derived). A server that kept the card busier would make every multiple larger.
 - The fixed costs of a proof weigh most on a short request: from 16 + 16 tokens to 512 + 512, serving one reply
   takes 74.3 times as long and proving it 6.07 times (derived).
 

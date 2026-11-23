@@ -48,7 +48,7 @@ host, no address, no price.
 
 | | |
 |---|---|
-| GPU machine | one NVIDIA L40S, 46,068 MiB, driver 580.178.04; 192 logical CPUs and 2,113,403,772 kB of memory visible; x86-64 Linux. All printed by the set-up (section 2). The machines of the proofs had driver 570.211.01 (`research/runs/M6-exit-test.md`); the system of the container was not printed here |
+| GPU machine | one NVIDIA L40S, 46,068 MiB, driver 580.178.04; 192 logical CPUs and 2,113,403,772 kB of memory visible. All printed by the set-up (section 2). The machines of the proofs had driver 570.211.01 (`research/runs/M6-exit-test.md`); the system of the container was not printed here |
 | Software | Python 3.12.3, vLLM 0.11.0, PyTorch 2.8.0+cu128, CUDA 12.8 as PyTorch reports it (section 3); transformers 4.57.6, see section 2 |
 | Model | `openai-community/gpt2` from the Hugging Face hub, revision `607a30d783dfa663caf39e06633721c8d4cfcd7e`; `model.safetensors` with the SHA-256 `248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707`, printed on the machine (sections 2 and 3) |
 | Scripts | `scripts/serve-gpt2.py`, the same bytes as the `serve.py` that ran (section 1); the shell commands that ran are quoted whole in sections 2 and 3, and `scripts/serve-gpt2-gpu.sh` puts them together in one file, which was not run as one file (section 2) |
@@ -65,8 +65,9 @@ host, no address, no price.
   they are does not change the work of a forward pass. That is reasoning, not a measurement.
 - For each n: one warm-up batch of `max_num_seqs` requests, not timed; then three timed runs, each handing all
   its requests to the engine at once, max(8 x `max_num_seqs`, 2^20 / n) of them, the same requests in each run;
-  then one request alone, five times. **Full load**: the engine always has more requests waiting than it runs at
-  once. **GPU-seconds per reply**: the wall time of a run over its requests, on one GPU. The check in the script
+  then one request alone, five times. **Full load**: the engine is given at least 8 times as many requests as it runs
+  at once, so requests wait for it during most of a run; at the end of each run the queue drains, and no file
+  shows the queue. **GPU-seconds per reply**: the wall time of a run over its requests, on one GPU. The check in the script
   that every reply has exactly n tokens held in every run.
 - A sample of `nvidia-smi` about every second, for the whole run: utilisation and memory in use (section 4).
 
@@ -98,9 +99,9 @@ quoted here, except where a section is named:
 
 ### 1. The files of the GPU machine
 
-The twelve files copied off the GPU machine, in `out/serve/gpu`, which git ignores; a copy of them, byte for
-byte, is kept outside the repository. `remote-sha256.txt` is the output of `sha256sum` on the machine, made
-there over the other eleven files just before they were copied off; the second command checks each file here
+The thirteen files copied off the GPU machine, in `out/serve/gpu`, which git ignores; the session reports that
+a copy of them, byte for byte, is kept outside the repository. `remote-sha256.txt` is the output of `sha256sum`
+on the machine, made there over the other twelve files just before they were copied off; the second command checks each file here
 against it. The third shows that `scripts/serve-gpt2.py` is the `serve.py` that ran.
 
 - `setup-and-run.sh`: the script of the first attempt, set-up and run (section 2). `setup-attempt1.log`: its
@@ -146,8 +147,8 @@ $ cmp out/serve/gpu/serve.py scripts/serve-gpt2.py && shasum -a 256 scripts/serv
 
 ### 2. The machine, the set-up and the first attempt
 
-The script of the first attempt, then its log, cut of one line: the progress bar of the download of the model
-files, in which the hub's client also warns that the requests were made without a token. The log has the card,
+The script of the first attempt, then its log, cut of two lines: the progress bars of the download of the model
+files, the first of which also carries the hub client's warning that the requests were made without a token. The log has the card,
 its memory and driver, the processors and memory that the container sees, the packages pip installed, the model
 files and the SHA-256 of the weights, and then, at each level, the error that stopped the attempt. The lines
 `Error retrieving safetensors` are vLLM looking up the model on the hub by its local path; vLLM goes on after
@@ -1809,7 +1810,7 @@ OK
 - **Serving was not tuned.** Two levels of concurrency, vLLM's defaults otherwise; FlashInfer was not installed;
   CUDA graphs reached batches of 512. The GPU was rarely at 90 % or more. A better set-up could serve faster and
   so make every multiple here larger.
-- **The proving times are one proof each**, made on other days' machines with another driver; this machine
+- **The proving times are one proof each**, made on other machines with another driver; this machine
   proved nothing and the machines of the proofs served nothing.
 - **What the proving time leaves out**: making the reply and the hints, on the CPU, and setting up the key. The
   yardstick's m includes generation; the reply here is made natively before the proof, and its time was not

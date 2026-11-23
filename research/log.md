@@ -2046,7 +2046,7 @@ measured wall times). Over the proving times of M5 and M6 that is a multiple of 
 **What the multiple is not.** It is one L40S over one L40S, not the benchmark's H200, and no conversion is
 applied. The float model was served and the integer model proved. The proving time is SP1's prover alone,
 without generation, which the yardstick counts in. Serving was not tuned: the GPU was at 90 % utilisation or
-more in 4 of 1,335 samples taken while a model was loaded (measured), so a busier server would raise every
+more in 4 of 1,335 samples taken while a model was loaded (samples measured, count derived), so a busier server would raise every
 multiple. One proof of each request.
 
 ### Who did what

@@ -7,7 +7,7 @@ Design 1 is derived in `01-baseline.md`.
 124M and run in SP1's executor on 22 Nov 2026 (milestone M3), so its cycle counts for that model are
 measured; two short requests of it were proved on a GPU the same day (milestone M5), and the full request of
 512 + 512 tokens on 23 Nov 2026 (milestone M6), once each ("Design 2, proved on a GPU" below); with the time
-to serve GPT-2 124M, measured on the same model of card, that gives GPT-2 124M a measured multiple
+to serve GPT-2 124M, measured on the same model of card, that gives GPT-2 124M a multiple derived from measurements
 ("The multiple for GPT-2 124M" below). Everything else is printed by `python3 -I model/designs.py`. Three inputs of
 design 2 that were guesses until then are now rates derived from the cycles measured on that guest: the
 cycles of one multiply-accumulate of the check, of one hinted value, and of everything that is not a
@@ -285,13 +285,13 @@ of two levels of concurrency (`../research/runs/serving-time.md`; figures `pytho
 Grades: serving measured, three runs; proving measured, one proof each; per reply and multiples derived. It is
 one L40S over one L40S, not the benchmark's H200, and the float model served against the integer model proved;
 the proving time leaves out generation, which the yardstick counts in; and serving was not tuned: the GPU was
-at 90 % utilisation or more in 4 of 1,335 samples taken while a model was loaded (measured), so a busier server
+at 90 % utilisation or more in 4 of 1,335 samples taken while a model was loaded (samples measured, count derived), so a busier server
 would raise every multiple. The shorter the request, the larger the multiple: from 16 + 16 tokens to 512 + 512,
 serving one reply takes 74.3 times as long and proving it 6.07 times (derived), because the pass over the
 weight matrices and the hash of the weights file are paid once per proof whatever its length.
 
 For scale, and not as a check of anything: the projection of this document for design 2 on Llama 3.1 8B at the
-fastest published zkVM rate is 2.05 x 10^5 to 3.33 x 10^5, and the measured figure for GPT-2 124M, with SP1 at
+fastest published zkVM rate is 2.05 x 10^5 to 3.33 x 10^5, and the figure for GPT-2 124M derived from measurements, with SP1 at
 the rate of the proof above, is at its low end. GPT-2 124M is far smaller, so it proves in far fewer cycles; it
 is also served faster, but by much less than its size suggests: 16,536 reply tokens per second here on an L40S,
 against 11,876 for Llama 3.1 8B on an H200 (measured by the benchmark). Model, card and prover rate all differ
@@ -371,9 +371,9 @@ Maverick, a different and larger model.
 
 | | Multiple | Note |
 |---|---|---|
-| Design 2 | 2.05 x 10^5 to 3.33 x 10^5 at the fastest published zkVM rate | projected from rates measured on GPT-2 124M, with an assumed cost per nonlinear value; a few times above the measured figure for the same model |
-| Design 2, measured on GPT-2 124M | 2.05 x 10^5 | the full request, one proof with SP1 on one L40S over serving with vLLM on one L40S (derived from measurements); another model and card than the benchmark's, so not its figure ("The multiple for GPT-2 124M") |
-| Design 3 | 1.8 x 10^4 to 1.5 x 10^5 at the same rate | rough estimate and a lower bound; overlaps that figure |
+| Design 2 | 2.05 x 10^5 to 3.33 x 10^5 at the fastest published zkVM rate | projected from rates measured on GPT-2 124M, with an assumed cost per nonlinear value; a few times above the benchmark's 62,160 for the same model |
+| Design 2 on GPT-2 124M, proved and served | 2.05 x 10^5 | the full request, one proof with SP1 on one L40S over serving with vLLM on one L40S (derived from measurements); another model and card than the benchmark's, so not its figure ("The multiple for GPT-2 124M") |
+| Design 3 | 1.8 x 10^4 to 1.5 x 10^5 at the same rate | rough estimate and a lower bound; overlaps the benchmark's 62,160 |
 | Design 4 | 10^3 to 10^4 class | least certain |
 
 Neither design 2 nor design 3 is a cheaper way to prove one fixed model. What they offer is one prover for any

@@ -15,7 +15,9 @@
 # one file. What differs from those steps: the folder, which was /root/serve; the name of the Python
 # script, which was serve.py there (the same bytes as scripts/serve-gpt2.py); the logs, which were
 # setup-and-run.log and run.log; the revision of GPT-2, which is named here and was not there, where
-# the download gave this one; and the list of packages printed, which adds tokenizers.
+# the download gave this one; the folder of the model, which is the fixed path that run.sh used and not the
+# path the download returns, as in the set-up of the first attempt; the set-up's output, which no longer lists
+# that folder (its lines MODEL_DIR and ls -la); and the list of packages printed, which adds tokenizers.
 set -euo pipefail
 cd "$(dirname "$0")"
 D=/root/.cache/huggingface/hub/models--openai-community--gpt2/snapshots/607a30d783dfa663caf39e06633721c8d4cfcd7e

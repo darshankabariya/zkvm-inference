@@ -358,7 +358,7 @@ What this multiple is:
 - **The proving time is SP1's prover alone**; the yardstick's m counts generation in, which here was done
   before the proof.
 - **Serving was not tuned**: vLLM's defaults apart from the settings of the record, and the GPU at 90 %
-  utilisation or more in 4 of 1,335 samples taken while a model was loaded (measured). A busier card would
+  utilisation or more in 4 of 1,335 samples taken while a model was loaded (samples measured, count derived). A busier card would
   lower b and raise the multiple.
 - **Against section 4**: this is design 2, not design 1, on another model, so it is no check of the bold
   figures there. For scale only, the bold design 1 multiples of section 4.1 for Llama 3.1 8B are

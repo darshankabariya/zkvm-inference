@@ -90,7 +90,7 @@ done and were made on rented GPUs; what they cost is not recorded here.
       load with vLLM, so a multiple of 2.05 x 10^5 for the full request, and 1.02 x 10^6 and 2.51 x 10^6 for
       the two short ones (derived; `../research/runs/serving-time.md`).
 - [ ] Serve GPT-2 124M with a tuned set-up, or find out what the serving waited for: the GPU was at 90 %
-      utilisation or more in 4 of 1,335 samples (measured), so the serving side of the multiple may be slow.
+      utilisation or more in 4 of 1,335 samples (samples measured, count derived), so the serving side of the multiple may be slow.
       Needs a GPU.
 - [ ] Find out what limits the proving rate on a GPU machine: at part B of M5 the GPU was at 0 % in 75 of
       205 samples of one proof and in 99 of 281 of the other, and at M6 in 317 of 1241 (measured). A question
