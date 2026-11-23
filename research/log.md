@@ -1868,7 +1868,8 @@ Beside the fault: the checklist counted two places with token ids that GPT-2 wro
 
 ## 23 Nov 2026: milestone M5, part B, `CLAUDE.md` corrected with the owner's word
 
-The third verification after fix round 3 failed on one point only, as the two before it had: (4) of part B,
+The fourth verification of part B, after fix round 3, failed on one point only, as the three before it had (fix
+round 3 made no commit: its agent would not change `CLAUDE.md` at another agent's request): (4) of part B,
 "the documents no longer say that no GPT-2 proof exists", was not met in `CLAUDE.md`, and three smaller
 sentences elsewhere still spoke of one proof. The build loop allows three fix rounds and then stops, so it
 stopped there, and the session asked the owner. The owner approved, in the session, the change of `CLAUDE.md`
