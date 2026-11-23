@@ -160,12 +160,18 @@ fn weights_below(z: &[i64], zmax: i64, exp: &[i32], p: &mut [i32]) {
     }
 }
 
-/// Arg-max with the tie rule of section 4.10: the smallest index among the largest entries.
+/// Arg-max with the tie rule of section 4.10: the smallest index among the largest entries. The
+/// largest entry so far is kept beside its index instead of being read again at every step
+/// (milestone M7); 0 for an empty row, as before.
 pub fn argmax(v: &[i32]) -> usize {
-    let mut best = 0;
+    let Some(&first) = v.first() else {
+        return 0;
+    };
+    let (mut best, mut top) = (0, first);
     for (i, &x) in v.iter().enumerate() {
-        if x > v[best] {
+        if x > top {
             best = i;
+            top = x;
         }
     }
     best

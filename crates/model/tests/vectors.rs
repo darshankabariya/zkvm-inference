@@ -180,3 +180,22 @@ fn the_fused_row_of_attention_gives_the_integers_of_its_two_steps() {
         assert_eq!(&scratch[..len], &z[..], "case {case}");
     }
 }
+
+#[test]
+fn the_arg_max_is_the_first_index_of_the_largest_entry() {
+    // Milestone M7 keeps the largest entry so far in a variable instead of reading it again at
+    // every step. It must give what the definition gives: the smallest index among the largest
+    // entries, and 0 for an empty row.
+    let mut rng = SplitMix64(4);
+    assert_eq!(prim::argmax(&[]), 0);
+    for case in 0..500 {
+        let len = 1 + (rng.next() % 200) as usize;
+        let range = [1i64, 3, 100, i32::MAX as i64][case % 4];
+        let v: Vec<i32> = (0..len)
+            .map(|_| rng.between(-range - 1, range) as i32)
+            .collect();
+        let top = *v.iter().max().unwrap();
+        let want = v.iter().position(|&x| x == top).unwrap();
+        assert_eq!(prim::argmax(&v), want, "{v:?}");
+    }
+}
