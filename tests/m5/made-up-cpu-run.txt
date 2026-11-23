@@ -1,0 +1,17 @@
+MADE UP FOR A TEST. No proof, no measurement. Every number below was typed by hand, and the times
+and sizes are round on purpose. tests/m5/test_m5_proof.py feeds this file to model/m5_proof.py.
+
+$ env SP1_WORKER_NUM_CORE_WORKERS=1 scripts/m5-guard.sh 100 17 /usr/bin/time -l intgpt2-sp1 prove --prover cpu
+RESULT prove prover=cpu kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=500000 gas=800000 client_s=1.000 setup_s=1.000 prove_s=10.000 sp1_verify_s=1.000 peak_rss_bytes=10000000000 gpu_server_peak_rss_bytes=none proof_bytes=1000000 public_values_bytes=126 vkey=0xmade-up
+RESULT prove prover=cpu kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=100000 gas=200000 client_s=1.000 setup_s=1.000 prove_s=20.000 sp1_verify_s=1.000 peak_rss_bytes=10000000000 gpu_server_peak_rss_bytes=none proof_bytes=1000000 public_values_bytes=0 vkey=0xmade-up
+RESULT prove-elf prover=cpu kind=compressed client_s=1.000 setup_s=1.000 prove_s=30.000 sp1_verify_s=1.000 peak_rss_bytes=10000000000 gpu_server_peak_rss_bytes=none proof_bytes=1000000 public_values_bytes=0 vkey=0xmade-up
+       40.00 real       300.00 user        50.00 sys
+         10000000000  maximum resident set size
+         15000000000  peak memory footprint
+$ /usr/bin/time -l scripts/outer.sh
+$ /usr/bin/time -l scripts/inner.sh
+        1.00 real         1.00 user         1.00 sys
+          1000000000  maximum resident set size
+        2.00 real         1.00 user         1.00 sys
+          3000000000  maximum resident set size
+SAMPLES proof=smallest prover=cpu samples=10 gpu_mem_mib=1234 gpu_util_percent=56 gpu_server_rss_kib=0 prove_rss_kib=10000000

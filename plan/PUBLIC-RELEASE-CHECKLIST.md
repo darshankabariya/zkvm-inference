@@ -33,10 +33,19 @@ Tick every box in one pull request. The switch from private to public is the own
 
 ## Claims
 
-- [ ] The README says in its first lines that this is research with no working prover (no proof, no
-      verifier, no security claim), if that is still true. Since milestone M2 there is a guest program,
-      and since milestone M3 it checks its matrix products instead of computing them; the README must
-      not present it as a prover, and must not present the check as sound or secure.
+- [ ] The README says in its first lines what exists: since milestone M5 a command that proves and a
+      verifier, and of GPT-2 one proof of each of two short requests, of 16 + 16 and 64 + 64 tokens, with no
+      proof of the full request and no security claim, if that is still true. Since milestone M2 there is a
+      guest program, and since milestone M3 it checks its matrix products instead of computing them; the README
+      must not present the check as sound or secure.
+- [ ] The rental provider's clause on benchmarks was decided on before any proving time measured on a
+      rented machine is published (`research/evidence/sp1-findings.md`, section H13); no rental price and no
+      offer of the card of part B of M5 is tracked. Part B's proving time is tracked since 23 Nov 2026
+      (`research/runs/M5-exit-test.md`, and the documents that quote it), so this comes before the repository
+      goes public.
+- [ ] The provider's clause on prices was decided on for the rental index that the money figures use,
+      which ethproofs makes from that provider's RTX 5090 offers (section H13 says which files have it or
+      figures computed from it): it stays, is replaced or is taken out.
 - [ ] Nothing presents the ideas as new. `docs/03-prior-art.md` is linked from the README.
 - [ ] No security level is claimed. Draft specifications say "Draft".
 
@@ -45,6 +54,12 @@ Tick every box in one pull request. The switch from private to public is the own
 - [ ] Licence chosen and added (decision P-2).
 - [ ] Repository name final (decision P-1); description and topics set.
 - [ ] `CLAUDE.md` contains nothing the owner would not want public.
+- [ ] The owner has approved the section of `CLAUDE.md` on milestone M5. A session replaced a false sentence in
+      it, in the bullet on the scripts for the GPU machine, on 23 Nov 2026; no approval of that is recorded
+      (`research/log.md`, the entries of that day).
+- [x] `CLAUDE.md` no longer says that no proof of GPT-2 124M exists and that part B of M5 is to make one. Both
+      were wrong since 22 Nov 2026 (UTC), and four more places of it were incomplete; what was changed is in
+      `research/log.md`.
 - [ ] A short note on how to report an error in the numbers (issues enabled, or a contact line).
 - [ ] Model licences checked for anything redistributed. Nothing is redistributed today: no weights and no
       vocabulary files of GPT-2 are tracked, and `git ls-files` shows no file under `out/` or
@@ -53,7 +68,9 @@ Tick every box in one pull request. The switch from private to public is the own
       of the Software"; before that file is ever published, check what this asks of it.
 - [ ] The prompts and the calibration text under `tests/prompts/` and `convert/calibration/` were written
       for this repository; no third-party text was added to them since.
-- [ ] Token ids that GPT-2 wrote are tracked in two places, `tests/expected/gpt2-int.greedy.txt` and
-      `tests/requests/gpt2-16x16.txt`: greedy replies of 16 tokens to this repository's own prompts.
+- [ ] Token ids that GPT-2 wrote are tracked: `tests/expected/gpt2-int.greedy.txt` and
+      `tests/requests/gpt2-16x16.txt` (greedy replies of 16 tokens to this repository's own prompts),
+      `tests/requests/gpt2-512x512.txt` (512 tokens), and the transcripts, as the README's table of what is
+      tracked says; the one of M5 has the replies of 16 and of 64 tokens in hexadecimal.
       GPT-2's licence says its notices "need not be included with content created by the Software";
       confirm that reading before going public.

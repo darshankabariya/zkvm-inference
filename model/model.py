@@ -230,7 +230,8 @@ def main() -> None:
         cons = sum(SP1_CONSTRAINTS[c] * n for c, n in SP1_ROWS[k].items())
         rows = sum(SP1_ROWS[k].values())
         print(f"  SP1 {k:34s} {cells:6.1f} cells/MAC, {cells / rows:5.1f} cells/row, "
-              f"{(3 * cells + cons) / 191:5.3f} gas/MAC, {(3 * cells + cons) / 191 / rows:5.3f} gas/row")
+              f"{(3 * cells + cons) / 191:5.3f} gas/MAC, {(3 * cells + cons) / 191 / rows:5.3f} gas/row | "
+              f"the MACs of the request: {(3 * cells + cons) / 191 * req['macs']:.1e} gas")
     cls = {}
     for chip, n in SP1_ROWS[UNROLLED].items():
         for name, w in SP1_CLASSES[chip].items():

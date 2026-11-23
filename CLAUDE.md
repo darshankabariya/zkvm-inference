@@ -59,14 +59,17 @@ the conversation that produced a file must be able to follow it.
   M3 runs of the checked guest and hands their rates to `designs.py`; `m3_bounds.py` derives the bounds
   of the sums inside the check (SPEC-0002, section 7); `guest_loops.py` prints the inner loops of the
   built guest, and with `--sections` where its code lies; `m4_tamper.py` derives figures from the
-  recorded tamper cases of M4. A count or a rate that one script has is imported by the others, not
-  copied.
+  recorded tamper cases of M4; `m5_proof.py` derives figures from recorded proofs (M5) and projects only
+  from a proof of GPT-2 124M made on a GPU. A count or a rate that one script has is imported by the
+  others, not copied.
 - `research/log.md` what was done and found, newest last. `research/evidence/` quotes from primary sources.
   `research/runs/` one transcript per milestone exit test: date, machine, versions, commands, output.
 - `scripts/` `test-all.sh` runs every test in the repository; each milestone adds its tests to it.
-  `m0-exit-test.sh`, `m1-exit-test.sh`, `m2-exit-test.sh`, `m3-exit-test.sh` and `m4-exit-test.sh` are
-  the exit tests of the milestones. `m1-setup.sh` makes the Python environment, downloads GPT-2 124M
-  and converts it.
+  `m0-exit-test.sh`, `m1-exit-test.sh`, `m2-exit-test.sh`, `m3-exit-test.sh`, `m4-exit-test.sh` and
+  `m5-exit-test.sh` are the exit tests of the milestones (the last one of part A of M5). `m1-setup.sh`
+  makes the Python environment, downloads GPT-2 124M and converts it. `m5-guard.sh` runs a command with
+  a limit on time and memory; `m5-bundle.sh`, `m5-gpu-setup.sh` and `m5-gpu-run.sh` are for the rented
+  GPU machine; `m5-gpu-verify.sh` verifies here a proof that was copied off it.
   `m0-extra-runs.sh`, `m2-extra-runs.sh` and `m3-extra-runs.sh` make further runs beside an exit test.
   `env.sh` finds the tools and scrubs machine paths from output. A script that pipes a command into
   `tail` or `grep` sets `pipefail`.
@@ -74,15 +77,17 @@ the conversation that produced a file must be able to follow it.
   Throwaway; later milestones must not depend on it. See the section below.
 - `convert/` Python side of the integer GPT-2 (milestone M1): converter, NumPy reference, float reference,
   fidelity report; since M3 also a Python oracle of the check. `crates/` the prover's Rust code: `model`,
-  `claim`, `check` and `host` in the workspace of the top-level `Cargo.toml` and `Cargo.lock`; `guest`
-  and `sp1` each a workspace of its own. `tests/` data shared by their tests. See the four sections
-  below.
+  `claim`, `check` and `host` in the workspace of the top-level `Cargo.toml` and `Cargo.lock`; `guest`,
+  `sp1` and `verifier` each a workspace of its own. `tests/` data shared by their tests, and in
+  `tests/m5/` the tests of the scripts of M5. See the five sections below.
 - `out/` what the converter and the exit tests write. Ignored by git, like `attachments/raw/`, where the
   downloaded GPT-2 files go.
 - There is a guest program with two modes: plain (milestone M2) and checked (milestone M3), in which
   every matrix product is a hint checked by a random projection, and there are tamper tests for mode
-  checked (milestone M4). There is no proof and no verifier yet. When one arrives, it goes under
-  `crates/` (`plan/ARCHITECTURE.md`, "Components") and gets its lines in a section below.
+  checked (milestone M4). Since milestone M5 there is a command that proves mode checked and a verifier.
+  Proved: a run on a synthetic model, on a CPU (part A), and GPT-2 124M on the requests of 16 + 16 and
+  64 + 64 tokens, once each, on a rented GPU machine (part B). The full request of 512 + 512 tokens has
+  not been proved.
 
 ## spike/m0 (milestone M0)
 
@@ -142,11 +147,11 @@ The README is `crates/README.md`.
   followed by the reply, requires every reply token to be the top token of the logits before it, and
   commits the claim. `crates/claim` is the claim as bytes, shared by guest and host. `crates/sp1` builds
   the guest, runs it in SP1's local executor and compares what it commits with the native reference in
-  `crates/host`. Nothing is proved.
-- Three Cargo workspaces. The top-level one (`model`, `claim`, `host`, and since M3 `check`) must need
-  nothing of SP1 and build in seconds. `crates/guest` patches `sha2` to reach SP1's SHA-256 precompiles; the host's `sha2` stays
-  unpatched and computes the native values. `crates/sp1` holds everything that needs the SP1 SDK. Do not
-  merge them.
+  `crates/host`. Nothing is proved by that; the command that proves is in the section on milestone M5.
+- Four Cargo workspaces. The top-level one (`model`, `claim`, `host`, and since M3 `check`) must need
+  nothing of SP1 and build in seconds. `crates/guest` patches `sha2` to reach SP1's SHA-256 precompiles;
+  the host's `sha2` stays unpatched and computes the native values. `crates/sp1` holds everything that
+  needs the SP1 SDK. `crates/verifier`, since M5, needs SP1's verifier crate and no SDK. Do not merge them.
 - Versions: SP1 crates pinned with `=6.10.0`, as in `spike/m0`; nothing depends on `spike/m0`. Read the
   SP1 source at that tag before using a part of its API, and note what was read in
   `research/evidence/sp1-findings.md`.
@@ -241,6 +246,48 @@ guest program is the one of milestone M3. The README is `crates/README.md`, "Tam
   guest, and skips GPT-2 124M); `scripts/m4-exit-test.sh` alone; `cargo test -p intgpt2-host --test
   tamper` and `(cd crates/sp1 && cargo test --release --test tamper)`.
 - Figures: measured values are recorded in `research/runs/M4-exit-test.md`; `model/m4_tamper.py` derives
+  the rest.
+
+## Proving and crates/verifier (milestone M5)
+
+The command that proves the guest in mode checked, and the verifier that has no weights, no hints and no
+prover. Part A, done on this machine at no cost, proved a synthetic model with SP1's CPU prover; part B,
+on the rented GPU machine on 22 Nov 2026, proved the request of 16 + 16 tokens on GPT-2 124M with SP1's
+CUDA prover, and after it the request of 64 + 64; `scripts/m5-gpu-verify.sh` verifies those proofs here.
+The README is `crates/README.md`, "Proving and verifying".
+
+- What it is: `crates/sp1/src/prove.rs` and the commands `prove`, `prove-elf` and `vkey` of
+  `intgpt2-sp1`; `crates/verifier` (`intgpt2-verify`), a workspace of its own that depends on SP1's crate
+  `sp1-verifier` and must not depend on the SP1 SDK, on `crates/host` (except its tests) or on protoc.
+- No security claim, anywhere. `VERIFIED` means that SP1's verifier accepts the proof for the recorded
+  program and that the public values are the claim. A refusal in a test shows that this change was
+  refused. A CPU proof of a synthetic model says nothing about GPT-2 and predicts no GPU: say so wherever
+  one of its figures is quoted.
+- A mock proof is no proof. SP1's mock client accepts every one, so a mock may only be used to try a
+  command or as something the verifier must refuse, and the place says so.
+- The program: `crates/verifier/program.txt` holds the SHA-256 of the guest's file and the hash of its
+  verifying key. It is printed by `intgpt2-sp1 vkey`; a test in `crates/sp1/tests/program.rs` requires the
+  two to agree. A changed guest needs its runs recorded again first. `prove` refuses another guest unless
+  `--any-program` is given, which is for tests, as `--unchecked` is.
+- The verifier reads the program key, the exit code and the digest of the public values out of the proof
+  only to name a reason; SP1's verifier has the last word. The feature `experimental` of SP1's crates
+  stays off: with it a run with a non-zero exit code is accepted.
+- A proof is not tracked. `scripts/m5-exit-test.sh` makes the proofs in `out/m5` and runs the tests that
+  need them (`crates/verifier/tests/real.rs`, ignored by a plain `cargo test`). The proofs of part B are
+  kept outside git.
+- A proof on a laptop runs under `scripts/m5-guard.sh`, with one SP1 worker of each kind (the variables
+  are in `scripts/m5-exit-test.sh`).
+- Scripts for the GPU machine: nothing in them contacts the provider, and none of them names a provider, a
+  host, a key, an account or a price. Milestone M5 adds no host, key, account, price or offer to any
+  document, and the provider's name once, in `research/evidence/sp1-findings.md`, section H13. The name and
+  a rental index made from its offers stood in `research/evidence/crosscut-findings.md`, section 1.0,
+  before M5. What only the GPU machine can try and was not tried there is marked as not tried. Made-up
+  lines for tests lie in `tests/m5/` and say in their first line that they are made up.
+- Decisions P-8 and P-9 are pending. Parts A and B were made with the working choices; changing either changes
+  the program, its key, every proof and the records. It is the owner's decision.
+- Tests: `scripts/test-all.sh` (`--quick` makes no proof); `scripts/m5-exit-test.sh` alone, on a clean
+  tree; `(cd crates/verifier && cargo test --release)`; `python3 -I tests/m5/test_scripts.py`.
+- Figures: measured values are recorded in `research/runs/M5-exit-test.md`; `model/m5_proof.py` derives
   the rest.
 
 ## When a figure in `docs/` changes

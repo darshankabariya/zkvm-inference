@@ -31,12 +31,17 @@ For later milestones, replace the "Today" paragraph with the milestone's row fro
 M0 was run on 21 Nov 2026 and passed: `research/runs/M0-exit-test.md`. M1 passed on 22 Nov 2026:
 `research/runs/M1-exit-test.md`. M2 passed on 22 Nov 2026: `research/runs/M2-exit-test.md`. M3 passed on
 22 Nov 2026: `research/runs/M3-exit-test.md`. M4 passed on 22 Nov 2026: `research/runs/M4-exit-test.md`.
-A session for M5 or later should also read
+M5 passed on 23 Nov 2026: `research/runs/M5-exit-test.md`, part A (22 Nov 2026, one laptop) and part B (the
+proof of GPT-2 124M on 16 + 16 tokens, and a second one on 64 + 64, made on a rented GPU machine on
+22 Nov 2026 and recorded on 23 Nov 2026). M6, the full request, starts from the README's "Set up, M5", from
+part B's sections B2, B3, B8 and B9, and from `research/evidence/sp1-findings.md`, sections H12 and H13, and
+needs the owner's go-ahead with a stated cost.
+A session for M6 or later should also read
 `specs/SPEC-0003-integer-gpt2.md`, `specs/SPEC-0002-checked-matmul.md` (the check as built, the order and
 encoding of the hints, and in section 14 the open point on exit codes), `crates/README.md` (what the
-guest does in its two modes, why it stops and how the host reads the reason, the three Cargo
+guest does in its two modes, why it stops and how the host reads the reason, the four Cargo
 workspaces, what keeps the guest program the same file in every folder, the cycle tracker, the tamper
-tests), `research/evidence/sp1-findings.md`, section H11 (what a verifier must require of the exit code;
+tests, proving and verifying), `research/evidence/sp1-findings.md`, section H11 (what a verifier must require of the exit code;
 SP1's executor reports no exit code without gas estimation), `plan/DECISIONS.md`, P-8 and P-9, which
 are pending and both change the guest program, the README's
 "Set up" section, and run `scripts/m1-setup.sh` and `scripts/test-all.sh --quick` before changing

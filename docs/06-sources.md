@@ -167,6 +167,56 @@ Read on 22 Nov 2026. File-and-line references are in `research/evidence/sp1-find
 
 Measured here on 22 Nov 2026, in SP1's local executor: `research/runs/M4-exit-test.md`.
 
+## Milestone M5, part A: the first proofs, the verifier, the card and the terms
+
+Read on 22 Nov 2026. File-and-line references, quotes and what was not read are in
+`research/evidence/sp1-findings.md`, sections H12 and H13.
+
+- SP1 release `v6.10.0` at `d83ed91`, https://github.com/succinctlabs/sp1 : the clients and their proofs
+  (`crates/sdk/src/client.rs`, `crates/sdk/src/prover.rs`, `crates/sdk/src/proof.rs`,
+  `crates/sdk/src/mock/mod.rs`, `crates/sdk/src/cpu/`, `crates/sdk/src/cuda/`); the verifier of compressed
+  proofs (`crates/verifier/src/`); what a compressed proof states
+  (`crates/recursion/executor/src/public_values.rs`); the hash of a verifying key
+  (`crates/hypercube/src/verifier/hashable_key.rs`); the options of the local prover
+  (`crates/prover/src/worker/config.rs`, `builder.rs`, `crates/core/executor/src/opts.rs`); the launcher
+  and client of the GPU server (`crates/cuda/src/server.rs`, `client.rs`), the server
+  (`sp1-gpu/crates/server/src/`) and how it sizes itself
+  (`sp1-gpu/crates/prover_components/src/builder.rs`); the native executor's shared memory
+  (`crates/core/runner/src/native.rs`, `crates/core/jit/src/shm.rs`); building without the guest
+  (`crates/build/src/build.rs`); the release workflow (`.github/workflows/release.yml`).
+- The released archive of SP1's GPU server of release 6.10.0, listed and read with `llvm-objdump` and
+  `strings`, not run on this laptop (run on the rented GPU machine at part B).
+- `p3-koala-bear` 0.4.3-succinct, from crates.io, `src/koala_bear.rs`: how a field element is read.
+- NVIDIA: the table of compute capabilities, https://developer.nvidia.com/cuda/gpus ; the L40S product
+  page, https://www.nvidia.com/en-us/data-center/l40s/ ; the driver licence, "v. February 25, 2025",
+  https://www.nvidia.com/en-us/drivers/nvidia-license/ ; the CUDA toolkit release notes,
+  https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html . All fetched 22 Nov 2026; the pages
+  carry no date unless one is given.
+- Docker's documentation on the default size of `/dev/shm`, https://docs.docker.com/engine/containers/run/ ,
+  and Ubuntu's package list on the glibc of 22.04, https://packages.ubuntu.com/jammy/libc6 ; both looked up
+  22 Nov 2026.
+- The terms of use of the rental provider, version of 1 Sep 2026, and two pages of its documentation, from
+  copies made on 22 Nov 2026 outside the build session, which fetched nothing from the provider; how they
+  were made is not recorded here. Not tracked (section H13).
+- For the GPU machine, checked by SHA-256 and not run on this laptop: `rustup-init` 1.29.0
+  (https://static.rust-lang.org/rustup/archive/1.29.0/) and NVIDIA's package `nvidia-cuda-runtime-cu12`
+  12.8.90 (https://pypi.org/project/nvidia-cuda-runtime-cu12/12.8.90/).
+- Rust crates, from crates.io through Cargo: `sp1-verifier`, `sp1-hypercube`, `sp1-primitives`,
+  `sp1-recursion-executor` and `slop-algebra` 6.10.0, `bincode` 1.3.3 and `serde`; versions of everything
+  they pull in are in `crates/verifier/Cargo.lock`. `crates/sp1` gained `sp1-cuda` 6.10.0 behind a feature,
+  and `libc`.
+
+Measured here on 22 Nov 2026, with SP1's CPU prover: `research/runs/M5-exit-test.md`.
+
+## Milestone M5, part B: the proofs of GPT-2 124M on a GPU
+
+Nothing new was read for it. The programs on the GPU machine were those of part A's list for it (SP1's GPU
+server of release 6.10.0, `rustup-init` 1.29.0, NVIDIA's `nvidia-cuda-runtime-cu12` 12.8.90), the Ubuntu
+packages that `scripts/m5-gpu-setup.sh` names, Rust 1.99.0 and `protoc` 29.4, fetched by that script there.
+
+Measured on the rented GPU machine on 22 Nov 2026 and recorded on 23 Nov 2026: `research/runs/M5-exit-test.md`,
+part B.
+
 ## OpenVM
 
 - https://github.com/openvm-org/openvm/blob/df4e8c5cce33b31e103be78856a6cc66ed08e410/docs/vocs/docs/pages/specs/reference/rust-frontend.mdx

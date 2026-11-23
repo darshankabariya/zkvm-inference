@@ -550,8 +550,8 @@ of NVIDIA or of a lawyer.
   card the text read has no limit of this kind: section 2.8 names only GeForce and Titan, and section
   1.1 allows leased infrastructure. The rental price and the rate in the plan's cost table would both
   have to be replaced.
-  No rental price was collected for such a card. No rate that names SP1 6.x on one was collected
-  either: this repository has a third-party measurement of the previous generation, SP1 5.2.3, on one
+  No rental price of such a card is recorded in this repository. No rate that names SP1 6.x on one had been
+  collected at that time (part B of M5 made two since, H12): this repository has a third-party measurement of the previous generation, SP1 5.2.3, on one
   L40S (2.37 M cycles per second; `docs/01-baseline.md`, section 3.4), and an undated remark in SP1's
   documentation for prover operators, "closer to 1m PGU/s for less powerful GPUs (ex. L4)" (E1, item 1).
 
@@ -942,3 +942,190 @@ the guest was not changed.
   bound can cut a panic message of this guest (its longest message is a failed check with four
   numbers; no case came near the bound). The panic handler of the guest's standard library, which is
   in the Succinct Rust toolchain and was not read: the shape of its output is what the runs show.
+
+
+### H12. Proving and verifying, as used in milestone M5; what SP1's GPU prover needs on the rented machine
+
+> Added 22 Nov 2026 by the M5 build session, part A (no GPU). Read in the same clone of release `v6.10.0`
+> at `d83ed91`, which was not built or run; the crates `sp1-sdk` and `sp1-verifier` 6.10.0 as cargo
+> downloads them have the same `src` folders as the tag (`diff -rq`, no output;
+> `research/runs/M5-exit-test.md`, part A, section 5). Measurements: that file. What is said here about
+> the CUDA prover and about x86-64 Linux was read and not run by that session; part B ran some of it, and
+> the note at the end of this section says which.
+
+- **Three clients.** `ProverClient::builder()` gives `.cpu()`, `.mock()` and, with the feature `cuda` of
+  `sp1-sdk`, `.cuda()` (`crates/sdk/src/client.rs`). Each has `setup(elf)`, `prove(&pk, stdin)` with
+  `.core()` or `.compressed()`, and `verify(&proof, vk, None)`, where no status code means that exit code
+  0 is required (`crates/sdk/src/prover.rs:71,143-150`). `crates/sp1/src/prove.rs` uses these and nothing
+  else.
+- **Which kind of proof the verifier crate verifies.** `sp1-verifier` has modules `compressed`, `groth16`
+  and `plonk` (`crates/verifier/src/lib.rs`). A core proof is verified only by the prover's own code
+  (`SP1Verifier::verify`, `crates/prover/src/verify.rs`, reached through the SDK's client). So a verifier
+  without the SDK is a verifier of compressed proofs. Its module `compressed` is in the default feature
+  `full`; the recursion programs it accepts are fixed by the Merkle root of their keys, which is compiled in
+  (a file of 41 bytes, `crates/verifier/src/recursion_vks.rs`), so it downloads nothing.
+- **What `SP1CompressedVerifier` checks** (`crates/verifier/src/compressed/internal.rs:85-155`): the shard
+  proof of the last recursion step; the number of public values; exit code 0, unless built with the
+  feature `experimental`; the digest that binds the recursion public values; that the key of the last
+  step is in the tree of allowed keys; that the proof is complete; and that the program's verifying key
+  has the hash the caller gives. `verify_compressed_with_public_values` (`:159`) also requires the bytes
+  the caller gives to have the SHA-256 (or Blake3 hash) the proof commits to.
+- **Where a compressed proof says what it is about.** Its recursion public values
+  (`crates/recursion/executor/src/public_values.rs`): `committed_value_digest` (line 46), the SHA-256 of
+  the bytes the guest committed, one field element per byte; `sp1_vk_digest` (103), the hash of the
+  program's verifying key, eight field elements; `exit_code` (125). `crates/verifier` of this repository
+  reads these three to say why it refuses a proof, and then calls SP1's verifier.
+- **The doc comment on single-shard proofs.** `crates/verifier/src/compressed/mod.rs:51-53` says that the
+  verifier rejects proofs of very short programs with `CompressedError::SingleShard`. The enum has no such
+  variant at this tag, and the proof of the trivial guest of M0 is accepted when its own key is given
+  (measured: `a_proof_of_another_program_is_refused_for_that_and_for_nothing_else` in
+  `crates/verifier/tests/real.rs`).
+- **A field element has more than one encoding in a proof file.** It is written as a 32-bit word and read
+  with `KoalaBear::from_canonical_u32` (`p3-koala-bear` 0.4.3-succinct, `src/koala_bear.rs:92-97`), which
+  does not require the word to be below the modulus in a release build: the word plus the modulus reads
+  as the same element. `crates/verifier` therefore encodes what it read again and refuses a file that is
+  not that encoding. Measured: of 100 proof files with the modulus added to one word, those that read as
+  the same proof are refused for their encoding (`another_encoding_of_the_proof_is_refused`). This is
+  about the bytes of a file, not about what a proof states.
+- **A mock proof is no proof.** `MockProver` runs the executor and fills a proof with zeros
+  (`create_dummy_recursion_proof`, `crates/hypercube/src/verifier/proof.rs:190`), and its `verify` returns
+  `Ok(())` for a core or compressed proof without looking at it (`crates/sdk/src/mock/mod.rs:107`). The
+  mock is not verified by the code that verifies a real proof. `crates/verifier` refuses one.
+- **A run that stopped can be proved, and the proof is refused.** H11 read this; it is now measured, with
+  a compressed proof of the checked guest on a request with one changed hint: SP1's client says
+  `Unexpected exit code: 1`, SP1's verifier crate called directly says that a non-zero exit code needs the
+  feature `experimental`, and `intgpt2-verify` refuses with the reason `exit-code`. The proof commits no
+  public values.
+- **The memory of the CPU prover** follows from how many shards are worked on at once: four provers
+  (`crates/prover/src/worker/builder.rs:332`) and by default four core workers and eight recursion workers
+  (`crates/prover/src/worker/config.rs:181-200`), each number read from the environment
+  (`SP1_WORKER_NUM_CORE_WORKERS` and so on). The proofs of M5, part A, were made with one worker of each
+  kind; the memory with the defaults was not recorded.
+- **Building without the guest.** `sp1-build` skips the build of a program if `SP1_SKIP_PROGRAM_BUILD` is
+  `true` and then takes the ELF from where the build would have put it:
+  `<guest>/target/elf-compilation/riscv64im-succinct-zkvm-elf/release/<name>`
+  (`crates/build/src/build.rs:95-111`, `generate_elf_paths`). It still runs `cargo metadata` on the guest's
+  manifest, which fetches the guest's dependencies, the patched `sha2` included. Tried on the development
+  machine: `crates/sp1` builds that way from the unpacked bundle, with the feature `cuda`, and prints the
+  recorded `PROGRAM` line (measured).
+- **The GPU server.** The client starts `~/.sp1/bin/sp1-gpu-server` as a child process
+  (`crates/cuda/src/server.rs:35-45`), after downloading it from the release page if it is missing or its
+  `--version` is another one; the download is not checked against a digest (`server.rs:81-140`).
+  `scripts/m5-gpu-setup.sh` fetches it first and checks the SHA-256 recorded in H1. On another
+  architecture than x86-64 the launcher panics (`server.rs:225`; measured on the development machine). The
+  client gives the new server ten tries of 100 ms to open its socket in `/tmp`
+  (`crates/cuda/src/client.rs:154-160,211`), so a server that starts slowly makes the attempt fail. The
+  server opens its socket only after it has set up the card (`sp1-gpu/crates/server/src/main.rs`, then
+  `Server::run` in `server.rs`). For that case `scripts/m5-gpu-run.sh` starts a server itself before a second
+  and third try: the client still starts one of its own, but connects at once to the socket that is there,
+  and the second server, which then puts its own socket in that place, stays idle. A request to the server has a 32-bit
+  length (`client.rs:185`), so an input of 4 GiB or more cannot be sent; that of 512 + 512 tokens is
+  0.91 GB (derived, `model/m3_checked.py`).
+- **What the released server binary needs**, read from the archive without running it (transcript, part A,
+  section 5): `libcudart.so.12`, `libstdc++`, `libgcc_s` and a glibc with the symbols of 2.34, which Ubuntu
+  22.04 has (glibc 2.35, https://packages.ubuntu.com/jammy/libc6 , looked up 22 Nov 2026). It was built with
+  CUDA 12.8.1 (`.github/workflows/release.yml:272`). The string `sm_89`, the compute capability of the
+  L40S, occurs 112 times in it, which suggests that it holds code for that card. NVIDIA's CUDA release notes
+  give Linux driver 570.26 or later for CUDA 12.8 and 570.124.06 for its update 1
+  (https://docs.nvidia.com/cuda/cuda-toolkit-release-notes/index.html, fetched 22 Nov 2026).
+- **The server sizes itself by the card**: it stops below 24 GB, with 4 GB added to what the card reports,
+  and uses smaller shards up to 30 GB of the same count (`sp1-gpu/crates/prover_components/src/builder.rs:33-47`).
+- **Shared memory.** On x86-64 Linux the executor runs the guest natively in a child process of whoever
+  executes, here of the GPU server, and keeps two things in POSIX shared memory: the guest's memory and a
+  ring of trace chunks (`crates/core/runner/src/native.rs:450-462`; `crates/core/jit/src/shm.rs:285,629`,
+  `shm_open`), which Linux puts in `/dev/shm`. SP1's own comment puts the ring at "~5 × 256 MiB × 10/9 ≈
+  1.43 GiB" (`crates/core/executor/src/opts.rs:21`). A container of Docker that is started without another
+  size has 64 MB of `/dev/shm` ("If you omit the size entirely, the system uses 64m",
+  https://docs.docker.com/engine/containers/run/ , looked up 22 Nov 2026) and would not hold it.
+  `scripts/m5-gpu-setup.sh` asks for 4 GiB, an estimate with room to spare. `crates/sp1` itself is built with
+  the feature `profiling`, with which the portable executor is used
+  (`crates/core/executor/src/build.rs:10-26`), so its own executor runs do not need this.
+- **Not verified by part A:** everything about the CUDA prover and the native executor beyond what the source
+  says. Whether SP1's verifier is correct. How the kinds of proof compare in security; nothing here is a
+  statement about that.
+
+**Note after part B of M5 (23 Nov 2026).** On a rented GPU machine, one NVIDIA L40S (46,068 MiB), driver
+570.211.01, CUDA 12.8, Ubuntu 24.04.5 on x86-64, 22 Nov 2026, from the logs of
+`research/runs/M5-exit-test.md`, part B. What was read above and is now run: SP1's GPU server of release
+6.10.0, with the CUDA runtime from NVIDIA's package and `libcudart.so.12`, starts and proves; the client that
+starts the server connected to it at the first attempt, for the smallest proof and for the request of 16 + 16
+tokens, and in a second run for the smallest proof and for 64 + 64 tokens, so the scripts' second try was not
+needed; `SP1_SKIP_PROGRAM_BUILD` builds `crates/sp1` around a guest file built elsewhere on this platform too,
+and SP1's verifying key of that program, computed there, is the recorded one; the peak of the server's
+resident memory was read from `/proc`; the verifier (`crates/verifier`) compiled there without the Succinct
+toolchain, which the set-up script does not install. The container had 131,072,000 KiB of `/dev/shm`, above
+the 4 GiB the script asks for; how much of it was used was not measured. Still read and not run: the memory of
+the processes the server starts (the executor of the guest); what the server does on a card with 24 to 30 GB
+of memory; everything about the request of 512 + 512 tokens.
+
+
+### H13. The card for milestone M5 against section 2.8 of NVIDIA's driver licence, and the rental provider's terms
+
+> Added 22 Nov 2026 by the M5 build session, part A. This is the check that the stop rule of M5
+> (`plan/BUILD-PLAN.md`) asks for before any GPU is rented. It is a reading of texts by a person working
+> with an AI coding assistant, not legal advice; nothing was asked of NVIDIA, of the provider or of a
+> lawyer. **It is not an approval to rent: only the owner gives that.** The commands behind the statements
+> on NVIDIA's pages are in `research/runs/M5-exit-test.md`, part A, section 5.
+
+**The card: NVIDIA L40S.**
+
+| Question | What was found |
+|---|---|
+| Is it a GeForce or Titan card? | No. NVIDIA's table of compute capabilities lists "NVIDIA L40S" in its column "Data Center", beside L4 and L40, at compute capability 8.9; the GeForce cards are in the column "Workstation/Consumer" (https://developer.nvidia.com/cuda/gpus, fetched 22 Nov 2026, the page has no date). Its product page is under https://www.nvidia.com/en-us/data-center/l40s/ (fetched 22 Nov 2026): "NVIDIA Ada Lovelace architecture", "48GB GDDR6 with ECC"; the words "GeForce" and "Titan" do not occur on it |
+| Can SP1's prover run on it? | By SP1's documentation, yes: compute capability 8.0 or higher (H1) and 24 GB or more (H6). The released server holds the string `sm_89` (H12). Run at part B of M5, on one L40S, and it worked (the note at the end of H12). A third party measured SP1 5.2.3, the generation before, on one L40S (`docs/01-baseline.md`, section 3.4) |
+| What does section 2.8 say? | "You agree that GeForce or Titan SOFTWARE: (i) is licensed for use only on GeForce or Titan hardware products you own, and (ii) is not licensed for datacenter deployment." (H1; https://www.nvidia.com/en-us/drivers/nvidia-license/, "v. February 25, 2025"; fetched again on 22 Nov 2026: the same version line and the same length of text, 43,980 characters, as the page read at milestone M0) |
+| Why it is read as not reaching this card | The section names GeForce or Titan software and GeForce or Titan hardware, and no other. By NVIDIA's own pages the L40S is neither. Section 1.1 grants the right to deploy the software "for your own use ... on infrastructure you own or lease" (H1). No other section of that licence was found to limit a card to owned hardware or to exclude a data centre (H1 lists what was read) |
+
+What was not established:
+
+- What "GeForce or Titan SOFTWARE" covers; the licence does not define it. A Linux driver package serves
+  several product lines, so a driver on a host with an L40S may be the same file that also serves GeForce
+  cards. The reading above takes the sentence to be about GeForce and Titan products.
+- Which driver package a rented host runs, who installed it and under which terms; and who is bound by
+  them, the provider that installs the driver or the tenant that only uses it.
+- Whether a licence of NVIDIA other than the two read at M0 applies to a data-centre card or its driver.
+- That a rented machine has the card it is offered with. `scripts/m5-gpu-setup.sh` reads the name that
+  the driver reports and refuses one that contains GeForce or Titan.
+
+**The rental provider: Vast.ai, Terms of Use Agreement, "Version Date: September 1, 2026".** Read in full
+from a copy made on 22 Nov 2026. The M5 build session fetched nothing from the provider and used none of
+its tools, because the terms restrict automated access (below). That is said of that session and of no
+other. It did not make the copy: the copy was made outside it, earlier on the same day, and how is not
+recorded in this repository. What was read is the text that `research/evidence/scripts/htmltext.py` makes
+of the page's HTML (`research/runs/M5-exit-test.md`, part A, section 8); neither file is tracked. The quotes
+are short and verbatim; the rest is a summary. (Corrected on 22 Nov 2026: the transcript first said that
+the copy was saved by hand, which nothing supported. The words are withdrawn.)
+
+| Point | What the terms say | What follows here |
+|---|---|---|
+| NVIDIA and its driver | The words "GeForce", "Titan" and "driver" do not occur; "NVIDIA" occurs once, in the banner of the website above the agreement. So the terms add nothing to section 2.8. Two clauses touch licences in general: hardware and software are to be used "in accordance with all applicable manufacturer, developers and/or vendor specifications", and the user represents that it "has all necessary license rights to all software, materials and content to run on Provider's hardware" | the renter answers for what it runs: SP1 (MIT or Apache-2.0), this repository, the integer form of GPT-2 (OpenAI's Modified MIT License). The machine's driver is the provider's side |
+| Automated access | prohibited: "Using any robot, spider, crawler, scraper, script, browser automation ... or any other automated method to access, query, copy, download, monitor, collect, cache, store or extract data from the Website or Services, except as expressly authorized in a separate written agreement" | no script of this repository contacts the provider. The website's menu offers a command-line tool and an API of the provider; the clause does not say how it stands to them. Renting is in none of the scripts; whether and how is the owner's decision |
+| Prices and availability | "Authorized Data", which may include "individual prices, availability counts and other factual information", may be used "to evaluate, configure and purchase Company Services for your own use" and to set the prices of one's own products. It may not be used, "(or any value derived therefrom)", as an input to an index, a benchmark, a price comparison or "other product or service that measures, compares, tracks, summarizes or reflects pricing, availability, capacity or market conditions" | part A of M5 adds no price and no offer of the provider, and no rental price of part B's card is recorded in this repository. One figure that was here before goes back to the provider's offers: see below the table |
+| Benchmarks | prohibited: "Using the Company Services or any data or information made available through the Website or Services ... (ii) to construct, publish, or maintain any index, benchmark, pricing-comparison service, market-data product, or similar product or service" | ambiguous for this project. Read with its neighbours it is about market data. Read word for word, using the services to publish a benchmark is in it, and a proving time measured on a rented machine might be called one. Left to the owner to decide before part B's figures are published |
+| Cryptocurrency mining | with credits bought by credit card "you may not engage in any cryptocurrency mining", defined as validating and recording transactions of a cryptocurrency network, with any operation on problems "associated with the generation or transaction of cryptocurrencies" | proving an inference is neither: no network, token or transaction is involved. SP1 is also used for blockchains, so the purpose is worth being able to show |
+| Money | "All payments for credits spent on or through the Website are final"; prices may change at any time; charges to the payment method may recur without a new approval | stated for the owner |
+| The machine | providers are independent of the company; the company disclaims fitness, quality and capacity of the hardware and any loss of data | nothing secret goes to the machine (`scripts/m5-bundle.sh`), and the proof and the log are copied off it before it is destroyed |
+
+**A figure that was here before, for the owner to decide on.** The money figures of the estimates use a
+rental index per RTX 5090-hour (week of 16 Nov 2026, asserted), which was read from ethproofs and not from
+the provider. By ethproofs' own description and source code the index is the median of hourly prices of
+this provider's RTX 5090 offers; `crosscut-findings.md`, section 1.0, has its value, records that and names
+the provider for it. The index, or figures computed from it, stand in `crosscut-findings.md`,
+`openvm-findings.md` (costs per proof as ethproofs shows them), `model/designs.py`, `model/m2_guest.py`,
+`docs/02-designs.md`, `docs/06-sources.md`, `docs/FAQ.md`, `plan/ARCHITECTURE.md`, `research/log.md` and
+the transcripts of milestones M2 and M3 (found by searching the tracked files for the value and for
+amounts in dollars; the list may not be complete). The clause on prices covers values derived from the
+provider's data. Not established: whether it reaches a figure that a third party computes and publishes and
+that this project quotes and multiplies, and on what terms ethproofs uses the offers. Nothing was taken out
+or changed for this. Whether the index stays, is replaced or is taken out before the repository goes public
+is the owner's decision (`plan/PUBLIC-RELEASE-CHECKLIST.md`).
+
+Two points on billing that the owner should know are not in the terms but in the provider's documentation
+pages "Billing" and "Storage Types" (copies made outside the build session on 22 Nov 2026): storage is
+charged while a machine is stopped, "even if your balance is negative", and only destroying the machine
+ends it; and with a credit card saved, "Your credit card will be periodically and automatically charged to
+cover any negative balance." So a machine is destroyed after the run, not stopped.
+
+Not read: the supplemental terms and other documents that the agreement incorporates by reference, the
+privacy policy and the data-processing agreement, and what the company agrees with the providers. The
+terms change by being posted, so the version has to be looked at again when a machine is rented.

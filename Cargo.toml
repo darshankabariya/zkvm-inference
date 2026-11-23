@@ -2,14 +2,16 @@
 # integer forward pass of SPEC-0003, crates/claim the encoding of what a run is about, crates/check
 # the check of the matrix products of SPEC-0002, crates/host the native command. See CLAUDE.md,
 # "convert/, crates/, tests/ (milestone M1)", "crates/claim, crates/guest, crates/sp1 (milestone
-# M2)", "crates/check and mode checked (milestone M3)" and "Tamper tests (milestone M4)".
+# M2)", "crates/check and mode checked (milestone M3)", "Tamper tests (milestone M4)" and "Proving
+# and crates/verifier (milestone M5)".
 #
 # Not part of this workspace, each a Cargo workspace of its own: crates/guest (the SP1 program,
-# compiled for RISC-V, with a patched sha2), crates/sp1 (runs the guest; needs the SP1 SDK and
-# protoc), spike/m0 and model/kernels.
+# compiled for RISC-V, with a patched sha2), crates/sp1 (runs and proves the guest; needs the SP1
+# SDK and protoc), crates/verifier (verifies a proof; needs SP1's verifier crate and nothing else of
+# SP1), spike/m0 and model/kernels.
 [workspace]
 members = ["crates/model", "crates/claim", "crates/check", "crates/host"]
-exclude = ["crates/guest", "crates/sp1", "spike", "model/kernels"]
+exclude = ["crates/guest", "crates/sp1", "crates/verifier", "spike", "model/kernels"]
 resolver = "2"
 
 [workspace.package]

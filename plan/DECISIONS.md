@@ -66,6 +66,17 @@ needs, limits GeForce drivers to hardware the user owns and excludes data-centre
 Reopen if: proving at M5 fails for a reason specific to SP1, or the plan moves to design 3
 (`docs/04-zkvm-choice.md`, "What would change the choice"). ZisK remains the alternative.
 
+Note after part A of milestone M5 (22 Nov 2026), on the two things not covered: SP1's CPU prover proved the
+checked guest on a small synthetic model (`research/runs/M5-exit-test.md`); its GPU prover has still not
+been run. And the check of a card against NVIDIA's driver licence was made, for an NVIDIA L40S
+(`research/evidence/sp1-findings.md`, section H13); it is a reading of texts and not an approval to rent.
+
+Note after part B of milestone M5 (23 Nov 2026), on the first of the two: SP1's GPU prover handled the short
+request of this workload. It proved the checked guest on GPT-2 124M for 16 + 16 tokens, and after it for
+64 + 64, on one rented L40S (`research/runs/M5-exit-test.md`, part B). Proving at M5 did not fail, so that
+condition for reopening is not met. Whether it handles the request of 512 + 512 tokens is milestone M6. The
+decision stands.
+
 ### D-008. Integer scheme: the one of SPEC-0003, defined here (22 Nov 2026)
 
 The first prover uses the integer forward pass of `specs/SPEC-0003-integer-gpt2.md`, semantics identifier
@@ -156,3 +167,18 @@ a commitment that lets a batch of requests share the weights. Changing the choic
 `crates/check/src/challenge.rs`, the three places that compute the model commitment (`SPEC-0003`,
 section 6) and `SPEC-0002`, section 6.
 
+### P-8 and P-9 after part A of milestone M5 (22 Nov 2026; a note, not a decision)
+
+Both are still pending. Part A of M5 made the command that proves and the verifier with the working
+choices: SHA-256 for the hints, the challenges and the model commitment (P-8), and a panic, exit code 1,
+for a failed check (P-9). The verifier accepts exit code 0 and no other, so P-9 changes nothing for it.
+The program those choices give now has an identity, the hash of its verifying key in
+`crates/verifier/program.txt`, and proofs of it exist, on a synthetic model
+(`../research/runs/M5-exit-test.md`). Changing either choice later means a new guest program: a new
+verifying key, the runs of M3 recorded again, and every proof made before refused by the verifier. If
+either is to change, the cheapest time is before part B proves GPT-2 124M on the rented GPU machine.
+
+After part B (23 Nov 2026; a note, not a decision): both are still pending. Part B was made with the working
+choices and the same program, so changing either now also means that the two proofs of GPT-2 124M of part B
+are refused by the new verifier and would have to be made again on a rented machine
+(`../research/runs/M5-exit-test.md`, part B).

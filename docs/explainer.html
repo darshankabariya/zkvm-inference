@@ -137,7 +137,7 @@ svg{display:block;min-width:680px;width:100%;height:auto;color:var(--ink)}
   <p class="eyebrow">Explainer · estimates for Llama 3.1 8B · 20 Nov 2026</p>
   <h1>Three ways to prove a language model inside a zkVM</h1>
   <p class="lede">A zkVM can prove that any program ran correctly. So a model could be just a program, and a new model would need no new prover. The obstacle is cost. This page shows the plain approach, why it is too expensive, and three designs that bring the cost down.</p>
-  <p class="note">Cost is given as a multiple of serving: GPU time to prove one reply (512 prompt and 512 reply tokens) over the 0.043 GPU-seconds it takes to serve it. Nothing here was run on a GPU. Design 1 is derived from published prover speeds; designs 2 to 4 are rough estimates.</p>
+  <p class="note">Cost is given as a multiple of serving: GPU time to prove one reply (512 prompt and 512 reply tokens) over the 0.043 GPU-seconds it takes to serve it. No figure on this page was measured on a GPU by this project: the design figures are estimates for Llama 3.1 8B, and the two points marked as measured on the cost ladder are the inference-proofs benchmark's, one of them on Llama 4 Maverick. (Design 2 was proved on a GPU since, for GPT-2 124M and two short requests, on 22 Nov 2026: <code>docs/05-open-questions.md</code>, "What part B of milestone M5 showed".) Design 1 is derived from published prover speeds; designs 2 to 4 are rough estimates.</p>
   <nav class="jump" aria-label="Sections"><a href="#d1">Design 1, the plain approach</a><a href="#d2">Design 2, check</a><a href="#d3">Design 3, one precompile</a><a href="#d4">Design 4, tensor operations</a><a href="#cost">Cost ladder</a><a href="#compare">Side by side</a></nav>
 </header>
 
@@ -278,7 +278,7 @@ svg{display:block;min-width:680px;width:100%;height:auto;color:var(--ink)}
     </div>
     <div class="stats"><div class="stat"><span class="stat-n" id="d4-n">60</span><span class="stat-l">instructions the zkVM proves for this block, per token (about 10 per call, illustrative)</span></div></div>
     <div class="tape" id="d4-tape" aria-hidden="true"></div>
-    <figcaption>With every step covered, the zkVM proves only the calls. Tick the box to see the fallback: the uncovered activation runs as ordinary code, about 143,000 instructions per token, and the block still completes.</figcaption>
+    <figcaption>With every step covered, the zkVM proves only the calls. Tick the box to see the fallback: the uncovered activation runs as ordinary code, about 143,000 instructions per token (illustrative), and the block still completes.</figcaption>
   </figure>
   <div class="kv">
     <span class="lab">Steps</span>
@@ -349,7 +349,7 @@ svg{display:block;min-width:680px;width:100%;height:auto;color:var(--ink)}
   <div class="kv">
     <span class="lab">Solid</span><p>The operation counts, the serving time, and the instruction counts for design 1, which were read from real compiler output.</p>
     <span class="lab">Borrowed</span><p>The prover speeds. They are published by the zkVM teams and were measured on Ethereum blocks, not on this workload. The benchmark points are for hand-built provers; the lower one is on a different, larger model.</p>
-    <span class="lab">Guessed</span><p>For designs 2 to 4 on Llama 3.1 8B: 5 to 40 instructions per value that is not a multiply. The cost of the check itself was a guess of 15 instructions per multiply until 22 Nov 2026. Since then it is derived from cycles measured on GPT-2 124M in SP1's executor: 18 to 20 cycles for one multiply of the check with its two random numbers, and 19 for each other value. Nothing was proved, and no security claim is made for the check.</p>
+    <span class="lab">Guessed</span><p>For designs 2 to 4 on Llama 3.1 8B: 5 to 40 instructions per value that is not a multiply. The cost of the check itself was a guess of 15 instructions per multiply until 22 Nov 2026. Since then it is derived from cycles measured on GPT-2 124M in SP1's executor: 18 to 20 cycles for one multiply of the check with its two random numbers, and 19 for each other value. Two short requests of that model, of 16 + 16 and 64 + 64 tokens, were proved on a GPU, on 22 Nov 2026; no security claim is made for the check.</p>
   </div>
 </section>
 </div>

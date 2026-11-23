@@ -1,6 +1,6 @@
 # Roadmap
 
-Updated 22 Nov 2026. This is a research project: each phase ends with a decision, and the backlog is
+Updated 23 Nov 2026. This is a research project: each phase ends with a decision, and the backlog is
 re-ordered whenever a result changes what matters.
 
 ## Phases
@@ -10,11 +10,11 @@ re-ordered whenever a result changes what matters.
 | 0. Collect | everything known is in the repository: baseline, designs, prior art, sources, draft specs | done, 20 Nov 2026 |
 | 1. Choose | one direction, the first model, the first zkVM | done, 21 Nov 2026: design 2 on GPT-2 124M (`DECISIONS.md`, D-006), on SP1, confirmed at milestone M0 (D-007) |
 | 2. Go public | the repository is safe and clear for strangers | open; every box in `PUBLIC-RELEASE-CHECKLIST.md`; target about 27 Nov 2026, owner's call |
-| 3. Build | the first prover, milestones M0 to M6 | M0 passed on 21 Nov 2026, M1, M2, M3 and M4 on 22 Nov 2026; M5, the first proof, is next and needs a go-ahead with a stated cost; `BUILD-PLAN.md` |
+| 3. Build | the first prover, milestones M0 to M6 | M0 passed on 21 Nov 2026, M1, M2, M3 and M4 on 22 Nov 2026, M5 on 23 Nov 2026: a proof of GPT-2 124M on the request of 16 + 16 tokens, and a second one on 64 + 64, made on a rented GPU and verified without one. M6, the full request, is next and needs a go-ahead with a stated cost; `BUILD-PLAN.md` |
 | 4. Scale or stop | decide from measured cost: a larger model, a precompile (design 3), or stop | after M6 |
 
-Phases 2 and 3 are independent. M0 to M4 cost no money and are done. M5 and M6 need a stated GPU budget
-and a go-ahead.
+Phases 2 and 3 are independent. M0 to M4 and part A of M5 cost no money and are done. Part B of M5 is done
+and was made on a rented GPU; what it cost is not recorded here. M6 needs a stated GPU budget and a go-ahead.
 
 ## Backlog
 
@@ -66,11 +66,26 @@ and a go-ahead.
 
 ### Later
 
-- [ ] Before M5: check the GPU to rent against section 2.8 of NVIDIA's driver licence, which limits
+- [x] Before M5: check the GPU to rent against section 2.8 of NVIDIA's driver licence, which limits
       GeForce drivers to owned hardware outside data centres, and read the rental provider's terms
-      (`ARCHITECTURE.md`, risk 5; Q18). If it changes the card, the cost figures change with it: a
-      question of direction, for the research session.
-- [ ] M5 and M6: a real proof, then the full request.
+      (`ARCHITECTURE.md`, risk 5; Q18). Done on 22 Nov 2026 for an NVIDIA L40S
+      (`../research/evidence/sp1-findings.md`, section H13); not an approval to rent. The cost figures
+      still assume another card: a question of direction, for the research session.
+- [x] M5, part A: the command that proves, the verifier, a real proof of a synthetic model on the CPU, the
+      scripts for the GPU machine (`../research/runs/M5-exit-test.md`). Done on 22 Nov 2026.
+- [ ] Decide whether a proving time measured on the rented machine may be published, in view of the
+      provider's clause on benchmarks (section H13 of the SP1 findings). For the owner. Part B's figures are
+      in this repository since 23 Nov 2026, so the decision comes before the repository goes public.
+- [ ] Decide whether the rental index behind the money figures stays, in view of the provider's clause on
+      prices: ethproofs makes it from that provider's offers (the same section). For the owner, before the
+      repository goes public.
+- [x] M5, part B: a proof of GPT-2 124M on the request of 16 + 16 tokens, on a rented GPU, and after it one on
+      the request of 64 + 64 (`../research/runs/M5-exit-test.md`). Recorded on 23 Nov 2026.
+- [ ] M6: the full request of 512 + 512 tokens. Projected at 7,108 s of proving by cycles and 7,206 s by
+      prover gas from the proof of 16 + 16 tokens, and at 7,025 s and 7,118 s from that of 64 + 64, on the
+      machine of part B (projected); its GPU and shared memory are not known.
+- [ ] Find out what limits the proving rate on a GPU machine: at part B of M5 the GPU was at 0 % in 75 of
+      205 samples of one proof and in 99 of 281 of the other (measured). A question of direction, for the research session.
 - [ ] Paper costing of one inner-product precompile through a zkVM's memory model (design 3).
 - [ ] Design note on where tensors live for a tensor extension (design 4, Q20).
 - [ ] A second zkVM, to show the guest library is portable.

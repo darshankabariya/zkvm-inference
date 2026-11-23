@@ -15,8 +15,11 @@ hint, and the guest checks the hint with a random projection. For a product with
 check costs one pass over the matrix per proof instead of one per token.
 
 What was built with it (milestone M3 of `plan/BUILD-PLAN.md`): mode checked of the guest in
-`crates/guest`, with the check in `crates/check`. It runs in SP1's local executor. Nothing has been
-proved with it. What was measured is in `research/runs/M3-exit-test.md`.
+`crates/guest`, with the check in `crates/check`. It runs in SP1's local executor. At part A of milestone M5
+one run of it, on a small synthetic model, was proved with SP1's CPU prover, and at part B, on 22 Nov 2026,
+GPT-2 124M on the requests of 16 + 16 and 64 + 64 tokens, once each, with SP1's GPU prover
+(`research/runs/M5-exit-test.md`). That says nothing about what the check is worth. What was measured of
+the check is in `research/runs/M3-exit-test.md`.
 
 ## 2. Setting
 

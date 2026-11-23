@@ -1,0 +1,12 @@
+# The guest program that an accepted proof must be about (crates/verifier/src/program.rs).
+# Printed by `crates/sp1/target/release/intgpt2-sp1 vkey` from the guest it was built with;
+# crates/sp1/tests/program.rs requires this file to be what that command prints.
+# elf_bytes, elf_sha256: the guest's ELF file, as in the PROGRAM line of the transcripts.
+# vkey_hash: SP1's hash of the program's verifying key, eight field elements in hexadecimal;
+# vkey_bytes32: the same hash as SP1's own tools print it.
+sp1 6.10.0
+circuit v6.1.0
+elf_bytes 204360
+elf_sha256 8b2b99428b89f5599028aa13aa7d7f61bd6586e0f0099d7485b552b88cb8bf06
+vkey_hash 38e22af0 45eb70a3 1750b968 1b6203f7 422160f6 15fac0ec 3e7f7bc9 6d8087fe
+vkey_bytes32 0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe

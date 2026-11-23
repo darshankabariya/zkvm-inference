@@ -20,15 +20,19 @@ what is still a guess. It contains no build planning; that lives in `../plan/`.
 9. Design 1's figures are derived from measured inputs. The figures for the three paths are rough
    estimates, except that path A was built and run for one small model, GPT-2 124M: there its cycles are
    measured, and its figure for Llama 3.1 8B uses the measured cost of the check as a projection.
-10. Nothing has been run on a GPU. One zkVM, SP1, has been run in its local executor: for a toolchain spike
-    on 21 Nov 2026, and on 22 Nov 2026 for the whole integer forward pass of GPT-2 124M, first as ordinary
-    code on a short request and then with every matrix product checked instead of computed, up to a full
-    request (`05-open-questions.md`, "What milestone M0 measured", "What milestone M2 measured" and "What
-    milestone M3 measured"). The same day the checked guest was given changed inputs, a changed weight,
-    prompt token, reply token or hint, in 27 cases, and stopped in each for the reason the change
-    implies (measured; "What milestone M4 showed"). Nothing has been proved, and no security claim is
-    made for the check: a changed input that was refused says nothing about the ones that were not
-    tried.
+10. One zkVM, SP1, has been run. In its local executor: for a toolchain spike on 21 Nov 2026, and on 22 Nov
+    2026 for the whole integer forward pass of GPT-2 124M, first as ordinary code on a short request and then
+    with every matrix product checked instead of computed, up to a full request (`05-open-questions.md`, "What
+    milestone M0 measured", "What milestone M2 measured" and "What milestone M3 measured"). On a GPU: on 22
+    Nov 2026, for the proofs named below. The same day the checked guest was given changed inputs, a changed
+    weight, prompt token, reply token or hint, in 27 cases, and stopped in each for the reason the change
+    implies (measured; "What milestone M4 showed"). What has been proved of GPT-2 124M is that guest on a
+    request of 16 + 16 tokens, with SP1's CUDA prover on a rented NVIDIA L40S: 1048.124 s of proving, a proof
+    of 1,272,787 bytes, accepted by a verifier without weights that refused the changed proofs and claims that
+    were tried; and on one of 64 + 64 tokens, 1441.584 s and 1,273,171 bytes, verified in the same way
+    (measured; "What part B of milestone M5 showed"; before them a small synthetic model, on a laptop's CPU).
+    The full request of 512 + 512 tokens has not been proved. No security claim is made for the check: a
+    changed input that was refused says nothing about the ones that were not tried.
 
 ## The three paths
 
@@ -56,14 +60,14 @@ path B from one operation to a small set.
 | `../specs/SPEC-0003-integer-gpt2.md` | the integer version of GPT-2 that the first build is about, and the matrix products the check covers |
 | `FAQ.md` | the questions already asked, with short answers |
 | `03-prior-art.md` | who has done what |
-| `04-zkvm-choice.md` | how the six zkVMs differ, why SP1 was chosen, and what milestones M0, M2, M3 and M4 confirmed or showed on SP1 |
-| `05-open-questions.md` | what is assumed or unknown, what milestones M0, M1, M2 and M3 measured, and what the tamper tests of M4 showed |
+| `04-zkvm-choice.md` | how the six zkVMs differ, why SP1 was chosen, and what milestones M0, M2, M3 and M4 and both parts of M5 confirmed or showed on SP1 |
+| `05-open-questions.md` | what is assumed or unknown, what milestones M0, M1, M2 and M3 measured, and what the tamper tests of M4 and the first proofs of M5 showed |
 | `01-baseline.md`, section 3 | the per-zkVM facts, when a detail is needed |
 | `06-sources.md`, `../research/evidence/` | where each figure comes from |
 
 `../model/model.py` and `../model/designs.py` print every derived figure of the estimates; the scripts
-`m0_sp1.py`, `m1_products.py`, `m1_runs.py`, `m2_guest.py`, `m3_checked.py` and `m4_tamper.py` beside
-them print the figures derived from the runs of the milestones, and `m3_bounds.py` the bounds of the
+`m0_sp1.py`, `m1_products.py`, `m1_runs.py`, `m2_guest.py`, `m3_checked.py`, `m4_tamper.py` and `m5_proof.py`
+beside them print the figures derived from the runs of the milestones, and `m3_bounds.py` the bounds of the
 sums inside the check. `explainer.html` is a self-contained page with an analogy and an interactive
 demo for each design; open it in a browser.
 
@@ -96,12 +100,19 @@ demo for each design; open it in a browser.
   value (derived): a first figure inside the guessed 5 to 40, from a short request and untuned code.
 - **Measured for path A in a zkVM's executor (22 Nov 2026, SP1, nothing proved, no security claim):**
   the same model with every matrix product taken as a hint and checked by a random projection gives the
-  same integers. A request of 16 + 16 tokens takes 3,260,186,740 cycles, 7.41 times fewer than as ordinary
-  code; a full request of 512 + 512 tokens takes 22,108,731,834 (measured), where ordinary code projects
-  to 8.60 x 10^11. One product of the check with its two challenges costs 18 to 20 cycles, a hinted value
+  same integers. A request of 16 + 16 tokens takes 3,260,186,740 cycles, 7.41 times fewer than the plain
+  guest of milestone M2 took and 7.40 times fewer than the same program in its plain mode (derived); a
+  full request of 512 + 512 tokens takes 22,108,731,834 (measured), where ordinary code projects to
+  8.60 x 10^11. One product of the check with its two challenges costs 18 to 20 cycles, a hinted value
   15.13, every other value 19.08 (derived from the measured cycles). On the full request the other values
   are 38.08 % of the cycles and hashing the hints and the weights 14.03 %, or 36.87 % in SP1's prover gas
   (derived; the gas projected). One model, one zkVM, untuned code.
+- **Measured on a GPU (22 Nov 2026, SP1's CUDA prover on a rented NVIDIA L40S, no security claim):** a proof
+  of that checked guest on GPT-2 124M, request of 16 + 16 tokens: 1048.124 s of proving (measured),
+  3,110,497 cycles per second (derived), and 512 + 512 tokens at that rate 7,108 s (projected). And one of
+  64 + 64 tokens: 1441.584 s (measured), 3,147,125 cycles per second (derived), and 512 + 512 tokens at that
+  rate 7,025 s (projected). One proof of each request; the GPU was not busy all the time, and what limited the
+  rate was not measured.
 
 ## Questions that would move the picture most
 
@@ -113,7 +124,10 @@ demo for each design; open it in a browser.
    values alone are 38.08 % (derived). Open: the other values of another architecture, a 32-bit
    instruction set, and whether any of it is worth tuning.
 2. Is the in-guest randomness sound as specified, and can a batch share it? (Q8, Q9)
-3. Does a published prover speed carry over to this workload? (Q4)
+3. Does a published prover speed carry over to this workload? (Q4) Two proofs on an L40S give 3,110,497 and
+   3,147,125 cycles per second for GPT-2 124M (derived, 22 Nov 2026). SP1's published 7.83 M is for another
+   card and Ethereum blocks (asserted); a measured 2.37 M on an L40S is for another generation of SP1 and
+   Ethereum blocks (third party). Neither says whether the other carries over.
 4. For path C: do tensors live in the zkVM's memory or outside it? (Q20) The two answers differ by 40 times.
 5. Which integer version of a model, and how faithful is it? (Q22) For GPT-2 124M a scheme now exists and
    was measured on 22 Nov 2026: the float model's top token at 98.13 % of 1,070 positions of 20 short

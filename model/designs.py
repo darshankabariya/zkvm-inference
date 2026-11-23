@@ -205,6 +205,9 @@ def main():
           "weights hash %.1e | nonlinear values %.3e"
           % (base["weight pass"], base["per-token sums"], base["attention checks"], base["challenges"],
              base["hints"], base["weights hash"], m["values"]))
+    print("  the nonlinear values at %d instructions each (assumed): %.1e cycles; total with them %.1e"
+          % (INSTR_PER_VALUE[1], design2(m, r, INSTR_PER_VALUE[1])["nonlinear values"],
+             design2(m, r, INSTR_PER_VALUE[1])["total"]))
     rates = dict(RATES)
     rates["projected VM at 2.16 ns per cycle"] = CEILING_RATE
     cases = [(f"{ipv:2d} instr/value", ipv) for ipv in INSTR_PER_VALUE]

@@ -23,11 +23,13 @@ Read docs/01-baseline.md, docs/06-sources.md, research/evidence/ and the transcr
 when a question needs the detail.
 Run `python3 -I model/model.py`, `python3 -I model/designs.py`, `python3 -I model/m0_sp1.py`,
 `python3 -I model/m1_products.py`, `python3 -I model/m1_runs.py`, `python3 -I model/m2_guest.py`,
-`python3 -I model/m3_checked.py`, `python3 -I model/m3_bounds.py` and `python3 -I model/m4_tamper.py`
-once, so you can quote figures from their output instead of from memory. They need only Python 3. The
-scripts that measure (scripts/m1-setup.sh, scripts/m1-exit-test.sh, scripts/m2-exit-test.sh,
-scripts/m3-exit-test.sh, scripts/m3-extra-runs.sh, scripts/m4-exit-test.sh, scripts/test-all.sh) belong
-to the build session; do not run them here.
+`python3 -I model/m3_checked.py`, `python3 -I model/m3_bounds.py`, `python3 -I model/m4_tamper.py` and
+`python3 -I model/m5_proof.py` once, so you can quote figures from their output instead of from memory.
+They need only Python 3. The scripts that measure (scripts/m1-setup.sh, scripts/m1-exit-test.sh,
+scripts/m2-exit-test.sh, scripts/m3-exit-test.sh, scripts/m3-extra-runs.sh, scripts/m4-exit-test.sh,
+scripts/m5-exit-test.sh, the m5-gpu scripts, scripts/test-all.sh) belong to the build session; do not run
+them here. The first two proofs of GPT-2 124M, on two short requests, are in research/runs/M5-exit-test.md,
+part B.
 
 Scope: why ordinary code in a zkVM cannot reach the target; the three paths (design 2, design 3,
 design 4): how each works, what is unique to it, what it costs and why, what it depends on; how the six

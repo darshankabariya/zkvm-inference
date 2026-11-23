@@ -1705,14 +1705,33 @@ version = "0.1.0"
 name = "intgpt2-sp1"
 version = "0.1.0"
 dependencies = [
+ "bincode",
  "intgpt2-check",
  "intgpt2-claim",
  "intgpt2-host",
  "intgpt2-model",
+ "intgpt2-verifier",
+ "libc",
  "sha2",
  "sp1-build",
+ "sp1-primitives",
  "sp1-sdk",
  "tokio",
+]
+
+[[package]]
+name = "intgpt2-verifier"
+version = "0.1.0"
+dependencies = [
+ "bincode",
+ "intgpt2-claim",
+ "serde",
+ "sha2",
+ "slop-algebra",
+ "sp1-hypercube",
+ "sp1-primitives",
+ "sp1-recursion-executor",
+ "sp1-verifier",
 ]
 
 [[package]]
@@ -3948,6 +3967,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "sp1-cuda"
+version = "6.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "42c89a7e94d170da840bad7a040d2ea02009427074926124f82a9fee03f8ad6f"
+dependencies = [
+ "bincode",
+ "bytes",
+ "reqwest",
+ "serde",
+ "sp1-core-executor",
+ "sp1-core-machine",
+ "sp1-hypercube",
+ "sp1-primitives",
+ "sp1-prover",
+ "sp1-prover-types",
+ "thiserror 1.0.69",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "sp1-curves"
 version = "6.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4314,6 +4354,7 @@ dependencies = [
  "sp1-core-executor",
  "sp1-core-executor-runner",
  "sp1-core-machine",
+ "sp1-cuda",
  "sp1-hypercube",
  "sp1-primitives",
  "sp1-prover",

@@ -14,6 +14,9 @@
 //!   symbols. `../guest/Cargo.toml` reaches the three crates through links inside the guest's
 //!   workspace, where the hash does not depend on the folder.
 //!
+//! Since milestone M5 a last test compares the program with the one that `crates/verifier`
+//! accepts proofs of, by SP1's identity of a program, the hash of its verifying key.
+//!
 //! These tests hold the build to what one checkout can show: no path of this machine in the
 //! program, and the sources named the fixed way. That two checkouts give the same file is shown
 //! by building in two folders and comparing the line of `intgpt2-sp1 program`; the transcript
@@ -24,7 +27,8 @@
 
 use std::path::{Path, PathBuf};
 
-use intgpt2_sp1::{program_line, GUEST_ELF};
+use intgpt2_sp1::{client, program_line, GUEST_ELF};
+use intgpt2_verifier::program::{Program, PROGRAM_FILE};
 
 fn contains(haystack: &[u8], needle: &[u8]) -> bool {
     !needle.is_empty() && haystack.windows(needle.len()).any(|w| w == needle)
@@ -156,4 +160,19 @@ fn the_program_line_names_the_program_this_crate_runs() {
     let digest = &line[prefix.len()..];
     assert_eq!(digest.len(), 64, "{line}");
     assert!(digest.bytes().all(|b| b.is_ascii_hexdigit()), "{line}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_program_file_of_the_verifier_is_what_this_build_gives() {
+    // What `intgpt2-sp1 vkey` prints: SP1 makes the verifying key of the guest this crate was
+    // built with. The tracked file is what `crates/verifier` was built with.
+    let program = intgpt2_sp1::prove::program(&client().await).await.unwrap();
+    assert_eq!(
+        program.format(),
+        PROGRAM_FILE,
+        "crates/verifier/program.txt is not about the guest of this checkout: the proofs of this \
+         guest would be refused. A changed guest needs its runs recorded again (CLAUDE.md), then \
+         `intgpt2-sp1 vkey > crates/verifier/program.txt`"
+    );
+    assert_eq!(program, Program::recorded());
 }
