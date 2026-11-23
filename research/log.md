@@ -1865,3 +1865,41 @@ Beside the fault: the checklist counted two places with token ids that GPT-2 wro
    When that is settled, three places follow: the status of M5 in `plan/BUILD-PLAN.md`, the result of part B in
    `research/runs/M5-exit-test.md` and the line on `CLAUDE.md` in the repository map of `README.md`.
 2. Items 2 to 4 of the entry on part B are open.
+
+## 23 Nov 2026: milestone M5, part B, `CLAUDE.md` corrected with the owner's word
+
+The third verification after fix round 3 failed on one point only, as the two before it had: (4) of part B,
+"the documents no longer say that no GPT-2 proof exists", was not met in `CLAUDE.md`, and three smaller
+sentences elsewhere still spoke of one proof. The build loop allows three fix rounds and then stops, so it
+stopped there, and the session asked the owner. The owner approved, in the session, the change of `CLAUDE.md`
+and one more round of corrections. Nothing else changed: no program, script, figure or recorded output.
+
+What changed:
+
+- **`CLAUDE.md`, the six places of item 1 of "Left for the owner" in the entry above**, in the words given there:
+  the bullet "There is a guest program" (what has been proved: a synthetic model on a CPU at part A, GPT-2 124M on
+  16 + 16 and 64 + 64 tokens at part B, not 512 + 512), the first paragraph of "Proving and crates/verifier", the
+  bullet "A proof is not tracked", the bullet on `scripts/` (adds `m5-gpu-verify.sh`), the bullet "Scripts for the
+  GPU machine" (one long line wrapped too) and the bullet "Decisions P-8 and P-9".
+- **The three places that follow from it**: the status of M5 in `plan/BUILD-PLAN.md` (the sentence "Open, for the
+  owner" is gone), the result of part B and row (4) of its table in `research/runs/M5-exit-test.md` (all four are
+  met), and the line on `CLAUDE.md` in the repository map of `README.md`. In `plan/PUBLIC-RELEASE-CHECKLIST.md`
+  the box on this is ticked; the box above it, the owner's approval of the section of `CLAUDE.md` on M5 as a
+  whole, is not.
+- **Three sentences the third audit named**: `specs/SPEC-0002-checked-matmul.md`, section 1, named only the proof
+  of part A and now names the two of part B (status words only; the specification stays Draft);
+  `docs/explainer.html`, the box "Guessed", said that one short request was proved on a GPU, and now says two, as
+  the note at the top of the same page does; `docs/FAQ.md`, "Why SP1?", the same.
+
+The search, run after the change, finds none of the stale sentences outside this log, which quotes them:
+
+```
+$ git grep -nE "No proof of GPT-2 124M exists|is to prove the request|One short request of that model|on a short request, at part B|what it says of proofs is out of date" -- ':!research/log.md'; echo "exit $?"
+exit 1
+```
+
+### Left for the owner
+
+1. The approval of the section of `CLAUDE.md` on milestone M5 as a whole (`plan/PUBLIC-RELEASE-CHECKLIST.md`).
+2. Items 2 to 4 of the entry on part B: whether the proving time may be published in view of the provider's
+   clause on benchmarks, P-8 and P-9, and what limits the rate on a GPU machine.

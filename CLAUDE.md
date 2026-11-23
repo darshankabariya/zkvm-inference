@@ -69,7 +69,7 @@ the conversation that produced a file must be able to follow it.
   `m5-exit-test.sh` are the exit tests of the milestones (the last one of part A of M5). `m1-setup.sh`
   makes the Python environment, downloads GPT-2 124M and converts it. `m5-guard.sh` runs a command with
   a limit on time and memory; `m5-bundle.sh`, `m5-gpu-setup.sh` and `m5-gpu-run.sh` are for the rented
-  GPU machine.
+  GPU machine; `m5-gpu-verify.sh` verifies here a proof that was copied off it.
   `m0-extra-runs.sh`, `m2-extra-runs.sh` and `m3-extra-runs.sh` make further runs beside an exit test.
   `env.sh` finds the tools and scrubs machine paths from output. A script that pipes a command into
   `tail` or `grep` sets `pipefail`.
@@ -84,9 +84,10 @@ the conversation that produced a file must be able to follow it.
   downloaded GPT-2 files go.
 - There is a guest program with two modes: plain (milestone M2) and checked (milestone M3), in which
   every matrix product is a hint checked by a random projection, and there are tamper tests for mode
-  checked (milestone M4). Since part A of milestone M5 there is a command that proves mode checked and a
-  verifier; what has been proved is a run on a synthetic model, on a CPU. No proof of GPT-2 124M exists
-  yet: that is part B of M5, on the rented GPU machine.
+  checked (milestone M4). Since milestone M5 there is a command that proves mode checked and a verifier.
+  Proved: a run on a synthetic model, on a CPU (part A), and GPT-2 124M on the requests of 16 + 16 and
+  64 + 64 tokens, once each, on a rented GPU machine (part B). The full request of 512 + 512 tokens has
+  not been proved.
 
 ## spike/m0 (milestone M0)
 
@@ -251,8 +252,9 @@ guest program is the one of milestone M3. The README is `crates/README.md`, "Tam
 
 The command that proves the guest in mode checked, and the verifier that has no weights, no hints and no
 prover. Part A, done on this machine at no cost, proved a synthetic model with SP1's CPU prover; part B,
-on the rented GPU machine, is to prove the request of 16 + 16 tokens on GPT-2 124M. The README is
-`crates/README.md`, "Proving and verifying".
+on the rented GPU machine on 22 Nov 2026, proved the request of 16 + 16 tokens on GPT-2 124M with SP1's
+CUDA prover, and after it the request of 64 + 64; `scripts/m5-gpu-verify.sh` verifies those proofs here.
+The README is `crates/README.md`, "Proving and verifying".
 
 - What it is: `crates/sp1/src/prove.rs` and the commands `prove`, `prove-elf` and `vkey` of
   `intgpt2-sp1`; `crates/verifier` (`intgpt2-verify`), a workspace of its own that depends on SP1's crate
@@ -271,15 +273,17 @@ on the rented GPU machine, is to prove the request of 16 + 16 tokens on GPT-2 12
   only to name a reason; SP1's verifier has the last word. The feature `experimental` of SP1's crates
   stays off: with it a run with a non-zero exit code is accepted.
 - A proof is not tracked. `scripts/m5-exit-test.sh` makes the proofs in `out/m5` and runs the tests that
-  need them (`crates/verifier/tests/real.rs`, ignored by a plain `cargo test`).
+  need them (`crates/verifier/tests/real.rs`, ignored by a plain `cargo test`). The proofs of part B are
+  kept outside git.
 - A proof on a laptop runs under `scripts/m5-guard.sh`, with one SP1 worker of each kind (the variables
   are in `scripts/m5-exit-test.sh`).
 - Scripts for the GPU machine: nothing in them contacts the provider, and none of them names a provider, a
   host, a key, an account or a price. Milestone M5 adds no host, key, account, price or offer to any
   document, and the provider's name once, in `research/evidence/sp1-findings.md`, section H13. The name and
   a rental index made from its offers stood in `research/evidence/crosscut-findings.md`, section 1.0,
-  before M5. What only the GPU machine can try is marked as not tried. Made-up lines for tests lie in `tests/m5/` and say in their first line that they are made up.
-- Decisions P-8 and P-9 are pending. Part A was built with the working choices; changing either changes
+  before M5. What only the GPU machine can try and was not tried there is marked as not tried. Made-up
+  lines for tests lie in `tests/m5/` and say in their first line that they are made up.
+- Decisions P-8 and P-9 are pending. Parts A and B were made with the working choices; changing either changes
   the program, its key, every proof and the records. It is the owner's decision.
 - Tests: `scripts/test-all.sh` (`--quick` makes no proof); `scripts/m5-exit-test.sh` alone, on a clean
   tree; `(cd crates/verifier && cargo test --release)`; `python3 -I tests/m5/test_scripts.py`.

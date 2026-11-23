@@ -119,7 +119,8 @@ the better home for design 3. Its licence ("MIT OR Apache-2.0", GPU prover inclu
 executor was run on the development machine at milestone M0, at milestone M2 it executed the integer
 GPT-2 on a short request, at milestone M3 the checked guest on a full one, and at milestone M4 the
 checked guest on changed inputs. Its CPU prover proved the checked guest on a small synthetic model at
-part A of milestone M5, and its GPU prover proved it on GPT-2 124M, on a short request, at part B.
+part A of milestone M5, and its GPU prover proved it on GPT-2 124M, on two short requests (16 + 16
+and 64 + 64 tokens), at part B.
 → `04-zkvm-choice.md`.
 
 **Has anything been run inside a zkVM?**
