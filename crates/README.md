@@ -461,4 +461,10 @@ up, M5". They ran there on 22 Nov 2026 (part B): the set-up once, and two runs, 
 one request, 16 + 16 and 64 + 64 tokens; and on 23 Nov 2026 (milestone M6) the set-up and one run, of the
 smallest proof and the request of 512 + 512 tokens. `m5-gpu-verify.sh` verifies a proof that was copied off
 such a machine.
+Since milestone M9, `m5-gpu-run.sh` also takes the settings of a run: `--env NAME=VALUE`, a variable in the
+environment of the proving command, which SP1's client hands on to the GPU server it starts; `--cpus N`, a limit
+on the CPUs of the command, the server and the executor (`taskset`); `--label` and `--skip-smallest`; and it
+samples the container's CPU time and throttling (`research/evidence/sp1-findings.md`, section H15, for what the
+server reads). `m9-gpu-runs.sh` ran the configurations of M9 one after another on each machine
+(`research/runs/M9-exit-test.md`).
 On this laptop the CUDA prover compiles and cannot run.

@@ -63,9 +63,11 @@ the conversation that produced a file must be able to follow it.
   M3 runs of the checked guest and hands their rates to `designs.py`; `m3_bounds.py` derives the bounds
   of the sums inside the check (SPEC-0002, section 7); `guest_loops.py` prints the inner loops of the
   built guest, and with `--sections` where its code lies; `m4_tamper.py` derives figures from the
-  recorded tamper cases of M4; `m5_proof.py` derives figures from recorded proofs (M5, M6, M8 and the proof
-  of 64 + 64 tokens after M8) and projects only from a proof of GPT-2 124M made on a GPU, and with `--m8` sets
-  the proofs of the program of M7 beside those of M3; `serving.py` derives the time to serve GPT-2 124M from the
+  recorded tamper cases of M4; `m5_proof.py` derives figures from recorded proofs (M5, M6, M8, the proof
+  of 64 + 64 tokens after M8 and M9) and projects only from a proof of GPT-2 124M made on a GPU, and with `--m8` sets
+  the proofs of the program of M7 beside those of M3; since M9 it prints every proof with the configuration of
+  its run, with `--m9` beside the proofs of M8, and with `--permits` the GPU permit of SP1's server from the
+  lines at level debug of a proof's output; `serving.py` derives the time to serve GPT-2 124M from the
   recorded serving run, and the multiple of serving cost of each proof, with `--proofs` of the proofs of another
   record, and with `--design1` the projection of design 1 on the full request at the rates of the proofs of M6
   and M8; `m7_guest.py` derives the cycles
@@ -74,7 +76,7 @@ the conversation that produced a file must be able to follow it.
 - `research/log.md` what was done and found, newest last. `research/evidence/` quotes from primary sources.
   `research/runs/` one transcript per milestone exit test, `serving-time.md` for the serving run of
   GPT-2 124M, and `M8-64x64.md` for the proof of 64 + 64 tokens made after milestone M8: date, machine,
-  versions, commands, output.
+  versions, commands, output. `M9-exit-test.md` holds the runs of milestone M9 on two machines.
 - `scripts/` `test-all.sh` runs every test in the repository; each milestone adds its tests to it.
   `m0-exit-test.sh`, `m1-exit-test.sh`, `m2-exit-test.sh`, `m3-exit-test.sh`, `m4-exit-test.sh`,
   `m5-exit-test.sh` (part A of M5) and `m7-exit-test.sh` are the exit tests of the milestones; since M7
@@ -82,7 +84,9 @@ the conversation that produced a file must be able to follow it.
   `m7-runs.sh 64x64` the run of 64 + 64 tokens after M8. `m1-setup.sh` makes the Python environment, downloads
   GPT-2 124M and converts it. `m5-guard.sh` runs a command with
   a limit on time and memory; `m5-bundle.sh`, `m5-gpu-setup.sh` and `m5-gpu-run.sh` are for the rented
-  GPU machine; `m5-gpu-verify.sh` verifies here a proof that was copied off it.
+  GPU machine, and since M9 `m5-gpu-run.sh` takes the settings of a run (`--env`, `--cpus`); `m9-gpu-runs.sh`
+  made the runs of M9 there, one configuration after another; `m5-gpu-verify.sh` verifies here a proof that
+  was copied off it.
   `m0-extra-runs.sh`, `m2-extra-runs.sh` and `m3-extra-runs.sh` make further runs beside an exit test.
   `env.sh` finds the tools and scrubs machine paths from output. A script that pipes a command into
   `tail` or `grep` sets `pipefail`.
