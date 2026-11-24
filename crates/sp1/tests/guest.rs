@@ -544,10 +544,8 @@ async fn the_cycle_tracker_accounts_for_mode_checked() {
     let challenge_hashes = layers * (vector(3 * d) + vector(d) + vector(f) + vector(d))
         + vector(v)
         + layers * heads * (vector(p + r) + vector(dh));
-    let want = blocks(data.len() as u64)
-        + blocks(public_bytes)
-        + blocks(seed_bytes)
-        + challenge_hashes;
+    let want =
+        blocks(data.len() as u64) + blocks(public_bytes) + blocks(seed_bytes) + challenge_hashes;
     assert_eq!(run.syscall("SHA_COMPRESS"), want);
     assert_eq!(run.syscall("SHA_EXTEND"), want);
     assert_eq!(

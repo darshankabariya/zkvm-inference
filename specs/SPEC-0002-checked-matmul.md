@@ -175,8 +175,8 @@ then it was the SHA-256 of the hints as bytes, and the tag of the seed was `intg
 
 **The digest of the hints.** The hints are the values of section 8, each a 32-bit integer. Their digest
 `D` is the following sponge, which follows the construction of `Poseidon2ByteHash::hash` of SP1's crate
-`sp1-lib` 6.10.0 (`src/poseidon2.rs`, lines 81 to 109; read in its source, and tested against a
-transcription of it: `crates/sp1/tests/digest.rs`):
+`sp1-lib` 6.10.0 (`src/poseidon2.rs`, lines 81 to 109; read in its source, and the repository's digest is
+tested against a second implementation written from this section, byte by byte: `crates/sp1/tests/digest.rs`):
 
 - The permutation is SP1's Poseidon2 over its field KoalaBear, of modulus `q = 2^31 - 2^24 + 1`, on a
   state of 16 elements, with SP1's own constants (`sp1_primitives::poseidon2_init`). This document does
@@ -193,9 +193,10 @@ transcription of it: `crates/sp1/tests/digest.rs`):
 
 Every element is below `2^24`, hence below `q`, as SP1's precompile requires of its input, and the 24
 bytes of a block can be read back from its elements. With the number of bytes in the first block, the
-encoding of a list of values into blocks is injective. Six values make one block. For the request of
-512 + 512 tokens that is 32,612,438 blocks and the first one, 32,612,439 calls of the precompile
-(the `SYSCALL POSEIDON2` line of the runs).
+encoding of a list of values into blocks is injective. Six values make one block. For the hints of the
+request of 512 + 512 tokens that is 32,612,438 blocks and the first one, 32,612,439 calls of the precompile
+(the `SYSCALL POSEIDON2` line of step 1 of `research/runs/M7-exit-test.md`); from step 2 on the guest takes
+the digest of its logits with the same sponge, and the line says 36,901,038 for that request.
 
 The guest writes `D` on its standard error as a line `hints digest` followed by 64 hexadecimal digits.
 That line is a test aid, as the digest of the logits is (`specs/SPEC-0001-claim.md`, section 8): the

@@ -1,10 +1,11 @@
 //! The digest of the hints since milestone M7 (SPEC-0002, section 6; `plan/DECISIONS.md`, D-011):
 //! `intgpt2_check::digest` over SP1's Poseidon2 permutation.
 //!
-//! - The native digest (`intgpt2_sp1::digest`) is the byte hash of `sp1-lib` 6.10.0
-//!   (`Poseidon2ByteHash::hash`, `src/poseidon2.rs`, lines 81 to 109) applied to the values as
-//!   little-endian bytes, written out again here line for line with the permutation applied
-//!   natively. SP1's own function calls the precompile and runs only in the zkVM.
+//! - The native digest (`intgpt2_sp1::digest`), which packs six 32-bit values into a block at once, is
+//!   the digest written a second time from the text of `SPEC-0002`, section 6, byte by byte, with the
+//!   permutation applied natively: the construction of `Poseidon2ByteHash::hash` of `sp1-lib` 6.10.0
+//!   (`src/poseidon2.rs`, lines 81 to 109), read there. SP1's own function calls the precompile and runs
+//!   only in the zkVM.
 //! - `tests/vectors/digests.txt` is what the native digest gives (`intgpt2-sp1 digests`).
 //! - The guest computes every digest of that file with SP1's precompile in SP1's executor, and
 //!   writes it on its standard error: the native digest is held to the precompile.
@@ -27,34 +28,23 @@ fn fixtures() -> PathBuf {
     root().join("tests/fixtures")
 }
 
-/// `sp1-lib` 6.10.0, `src/poseidon2.rs`, `Poseidon2ByteHash::hash`, with the permutation natively.
+/// The digest of `SPEC-0002`, section 6, written a second time from that text and byte by byte: the message
+/// is the number of bytes as a little-endian `u64` filled up to 24 bytes, then the bytes, filled up with zeros
+/// to a whole number of blocks of 24; each block is eight elements of three bytes, the first the lowest, which
+/// overwrite elements 0 to 7 of the state before the permutation. That is the construction of
+/// `Poseidon2ByteHash::hash` in `sp1-lib` 6.10.0 (`src/poseidon2.rs`), read there; SP1's own function calls the
+/// precompile and runs only in the zkVM, so it is not called here.
 fn byte_hash(perm: &Poseidon2, input: &[u8]) -> [u32; 8] {
-    const BYTE_BLOCK_SIZE: usize = 24;
+    let mut message = (input.len() as u64).to_le_bytes().to_vec();
+    message.resize(24, 0);
+    message.extend_from_slice(input);
+    message.resize(message.len().div_ceil(24) * 24, 0);
     let mut state = [0u32; 16];
-    let mut absorb_byte_block = |block: &[u8; BYTE_BLOCK_SIZE]| {
-        let mut field_block = [0u32; 8];
-        for (i, element) in field_block.iter_mut().enumerate() {
-            let start_idx = 3 * i;
-            *element += block[start_idx] as u32;
-            *element += (block[start_idx + 1] as u32) << 8;
-            *element += (block[start_idx + 2] as u32) << 16;
+    for block in message.chunks_exact(24) {
+        for (i, three) in block.chunks_exact(3).enumerate() {
+            state[i] = u32::from_le_bytes([three[0], three[1], three[2], 0]);
         }
-        state[0..8].copy_from_slice(&field_block);
         state = perm.permute(state);
-    };
-    // `input.len().to_le_bytes()`: a usize, eight bytes on SP1's 64-bit target and here.
-    let len_bytes = (input.len() as u64).to_le_bytes();
-    let mut len_block = [0u8; BYTE_BLOCK_SIZE];
-    len_block[..len_bytes.len()].copy_from_slice(&len_bytes);
-    absorb_byte_block(&len_block);
-    let (chunks, remainder) = input.as_chunks::<BYTE_BLOCK_SIZE>();
-    for chunk in chunks {
-        absorb_byte_block(chunk);
-    }
-    if !remainder.is_empty() {
-        let mut last_block = [0u8; BYTE_BLOCK_SIZE];
-        last_block[..remainder.len()].copy_from_slice(remainder);
-        absorb_byte_block(&last_block);
     }
     core::array::from_fn(|i| state[i])
 }

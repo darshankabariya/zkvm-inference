@@ -3173,6 +3173,11 @@ What it shows:
 - **The proof** (step 15): the CPU proof of `synth-c` with the key of M7, verified, and the changed cases
   refused; it says nothing about GPT-2 and predicts no GPU.
 - The whole suite took 2484.95 s, with 11,404,623,872 bytes for its largest process (measured, one run).
+- After this run, commit `5bdc649` added one line of output to `scripts/m7-exit-test.sh` (it prints
+  `crates/verifier/program.txt`) and one to `model/m7_guest.py` (the share of the regions `other-`); the fix
+  round after the verifiers (section 5) made `scripts/m4-exit-test.sh` and `scripts/m5-exit-test.sh` also
+  require the `PROGRAM` line to be in this file. Verifier A ran the exit test of M7 again with the first of
+  these, in a clone of its own, and got every value of this section (section 5).
 
 The new key also means that the proofs made before M7, of the program of M3, are refused: the verifier of
 M7, run in the working folder on the proof of 512 + 512 tokens of milestone M6 (kept outside git;
@@ -3183,6 +3188,26 @@ $ crates/verifier/target/release/intgpt2-verify --proof out/m6/gpu/gpu-512x512-2
 expected program: verifying key hash 0x007b46b32debee84d48e2642f29d452132462ef8f89b5af7241da51cacc873b5, guest file of 202456 bytes with sha256 c64603471a2f996f8e8e6346e4a3ed94b9b4cde67b4e90ee42d1547705494a5c, SP1 6.10.0
 expected claim: mode checked commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a semantics intgpt2-v1 prompt 512 tokens reply 512 tokens
 proof file: 1276755 bytes, sha256 00c8c139941c663fc872221b8340a3f6f68aa76e751b1d990839004df5428aa6
+REFUSED program: the proof is about another program: verifying key hash 0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
+exit code 1
+```
+
+The same for the two proofs of part B of milestone M5, of 16 + 16 and 64 + 64 tokens (kept outside git; their
+SHA-256, `f344aeb4...d8bf` and `deb1b758...296c`, are those of `research/runs/M5-exit-test.md`, part B), the
+second against the request of 64 + 64 tokens that the runs of M3 made from the tracked prompts
+(`out/m3/gpt2-64x64.txt`, not tracked; `research/runs/M3-exit-test.md`, section 4, has the command):
+
+```
+$ crates/verifier/target/release/intgpt2-verify --proof out/m5/gpu/gpu-16x16-20261122T201135Z.proof --request tests/requests/gpt2-16x16.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+expected program: verifying key hash 0x007b46b32debee84d48e2642f29d452132462ef8f89b5af7241da51cacc873b5, guest file of 202456 bytes with sha256 c64603471a2f996f8e8e6346e4a3ed94b9b4cde67b4e90ee42d1547705494a5c, SP1 6.10.0
+expected claim: mode checked commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a semantics intgpt2-v1 prompt 16 tokens reply 16 tokens
+proof file: 1272787 bytes, sha256 f344aeb43624e7669ee557d2ac054b9a16300c7c769418359aa8dc5bb42bd8bf
+REFUSED program: the proof is about another program: verifying key hash 0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
+exit code 1
+$ crates/verifier/target/release/intgpt2-verify --proof out/m5/gpu/gpu-64x64-20261122T203134Z.proof --request out/m3/gpt2-64x64.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+expected program: verifying key hash 0x007b46b32debee84d48e2642f29d452132462ef8f89b5af7241da51cacc873b5, guest file of 202456 bytes with sha256 c64603471a2f996f8e8e6346e4a3ed94b9b4cde67b4e90ee42d1547705494a5c, SP1 6.10.0
+expected claim: mode checked commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a semantics intgpt2-v1 prompt 64 tokens reply 64 tokens
+proof file: 1273171 bytes, sha256 deb1b758aff36b2cb4d1add674465425a5c110d9f1650494f4305edb505a296c
 REFUSED program: the proof is about another program: verifying key hash 0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
 exit code 1
 ```
@@ -3201,7 +3226,55 @@ vkey_bytes32 0x007b46b32debee84d48e2642f29d452132462ef8f89b5af7241da51cacc873b5
 
 ## 5. Two verifiers that did not build it
 
-VERIFIERS_PLACEHOLDER
+Two verifier agents that had not built M7 were started at commit `58b4bc1`, each in a fresh clone of its own
+outside the working folder, with no network downloads and nothing to change outside their clone. Their reports
+are summarised here; they are not tracked otherwise.
+
+**Verifier A**, the measurements: **VERDICT PASS**.
+
+| Task | Result |
+|---|---|
+| `scripts/m7-exit-test.sh` in its clone | `M7 EXIT TEST PASSED`; the `PROGRAM` line, and the cycles and gas of 16 + 16 and 512 + 512 tokens in mode checked and of 16 + 16 in mode plain, equal to step 3e and section 4 to the last digit, and so is every `REGION`, `SYSCALL`, `committed:`, `native:` and `check:` line of the two checked runs; only wall times and memory differ (512 + 512: 195.696 s against 195.782 s) |
+| change 1 again, at its commit `15a583a`: `scripts/m7-runs.sh 512x512` | `PROGRAM bytes=204464 sha256=de0bfe92...ac6f`, 20,746,999,757 cycles and 23,956,494,510 PGU, equal to step 1, the run that D-011's condition rests on; all 64 lines that do not depend on time equal |
+| `python3 -I model/m7_guest.py`, and the figures the documents quote | the output equals section 3; every figure of M7 in the summary of this file, `SPEC-0002` sections 11 and 14, `docs/02-designs.md`, `docs/05-open-questions.md`, `plan/DECISIONS.md` (D-011), the README and the M7 row of `plan/BUILD-PLAN.md` is the script's output or a measured line of this file |
+
+**Verifier B**, the review and the light tests, with nothing built of `crates/sp1` or `crates/guest`:
+**VERDICT PASS**, "Wrong: nothing".
+
+| Check | Result |
+|---|---|
+| The top-level workspace needs nothing of SP1, and no constant of SP1's permutation is in a tracked file | PASS: `cargo tree` lists 13 crates, none of SP1; none of the 480 round constants of `sp1-primitives` nor of the 149 of `slop-koala-bear` (the ones `poseidon2_init` uses) is in a tracked file |
+| The digest of `SPEC-0002`, section 6, against `challenge::digest`, the guest's `Precompile` and `crates/sp1/src/digest.rs`, and SP1's sources | PASS, no disagreement found; the counts of `SYSCALL POSEIDON2` are what the encoding implies. Where they could part, noted: SP1 hashes a `usize` length and this repository a `u64`, the same 8 bytes on SP1's target; an element at or above the modulus cannot occur; whether the executor agrees with SP1's Poseidon2 chip only a proof tests (the CPU proof of `synth-c`, section 4); the Python oracle and the top-level tests cannot see a stale vector file, which only `crates/sp1/tests/digest.rs` can |
+| The changes of `crates/model` keep every integer | PASS: each change read for equivalence, empty, one-element rows and ties included |
+| `cargo test` and `cargo test --release` (68 tests each), the Python tests of `convert` (26), `tests/m5` (28 and 21), `tests/serving` (16), `model/m4_tamper.py --control`, `model/m7_guest.py` | PASS |
+| The rules of `CLAUDE.md` on the diff: no claim of soundness or security, `SPEC-0002` Draft, nothing of the rental, dates, derived figures from scripts | PASS |
+| The commits of the steps, and the table at the top against section 2 | PASS: the nine commits are on the branch; the 36 figures of the table equal the `RESULT` lines |
+
+**The fix round.** Both verifiers passed, so no round of fixes was needed for the verdict. Their points worth a
+word were taken up in one round, in the commit after `58b4bc1`; it changed no program:
+
+- Section 5 was still empty: it is this section.
+- The documents said the verifier of M7 refuses the proofs of M5 and M6, and only the proof of M6 had been run:
+  the two proofs of M5 were run too (section 4), and are refused for their key.
+- `CLAUDE.md` said that `scripts/m5-gpu-verify.sh` verifies the proofs of M5 and M6 here: it now says that it did,
+  with the verifier of their program, and that on this branch they are refused.
+- `CLAUDE.md` had "The hash is called in one module" changed into "The hashes of the check are defined in one
+  module", which reads as a change of a rule: the sentence is back for SHA-256, which is still called only in
+  `crates/check/src/challenge.rs`, and the digest of the hints is described beside it, its sponge in the same
+  module and its permutation called, as the plan of M7 has it, in the guest and in `crates/sp1`. The owner is
+  asked to confirm this reading in the pull request.
+- `scripts/m4-exit-test.sh` and `scripts/m5-exit-test.sh` checked the program against
+  `crates/verifier/program.txt` only; the plan says the checks pinned to M3 point at the record of M7: they now
+  also require the `PROGRAM` line to be in this file.
+- `SPEC-0002`, section 6, gave 32,612,439 calls of the precompile as those of "the runs"; that is step 1, and the
+  section now also gives the 36,901,038 of the program of M7, which hashes its logits too.
+- `docs/05-open-questions.md` called the 23.54 % measured; it is derived from measured gas, and says so.
+- Two doc comments of `crates/host/src/tamper.rs` still named `intgpt2 sweep`; they name `intgpt2-sp1 sweep`.
+  (`model/m4_tamper.py` keeps its labels: they describe the record of M4, which `intgpt2` made.)
+- `crates/sp1/tests/digest.rs` had SP1's `Poseidon2ByteHash::hash` copied line for line as the reference of a
+  test; it now has a second implementation written from section 6 of `SPEC-0002`, byte by byte, which the
+  tests hold the repository's digest to as before.
+- Section 4 ran at `aa832d9`, before `5bdc649` added two lines of output: said in section 4.
 
 ## 6. Not done, and limits
 

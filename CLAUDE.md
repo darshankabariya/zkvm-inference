@@ -211,11 +211,12 @@ definition is `specs/SPEC-0002-checked-matmul.md` (Draft); the README is `crates
 - The guest hashes all hints before it derives any challenge. Keep that order.
 - Every accumulation in `crates/check` needs a bound; `model/m3_bounds.py` prints them. A new sum gets
   its line there.
-- The hashes of the check are defined in one module, `crates/check/src/challenge.rs`. The seed and the
-  challenges are SHA-256 (`plan/DECISIONS.md`, D-009). The digest of the hints is SP1's Poseidon2 since
-  milestone M7 (D-011, whose condition M7 measured: 23.54 % less gas on the full request): the sponge is
-  `challenge::digest`, and its permutation comes in through the trait `Sponge`, SP1's precompile in the
-  guest and SP1's own crate natively in `crates/sp1/src/digest.rs`. No constant of the permutation is
+- SHA-256 for the seed and the challenges is decided (`plan/DECISIONS.md`, D-009, which settled P-8). The
+  hash is called in one module, `crates/check/src/challenge.rs`. The digest of the hints is SP1's
+  Poseidon2 since milestone M7 (D-011, whose condition M7 measured: 23.54 % less gas on the full request,
+  derived): its sponge is defined in the same module (`challenge::digest`), and its permutation, as the plan
+  of M7 has it, comes in through the trait `Sponge`: SP1's precompile in the guest and SP1's own crate
+  natively in `crates/sp1/src/digest.rs`, the two places that call it. No constant of the permutation is
   written down in this repository. The model commitment stays SHA-256.
 - The top-level workspace cannot compute that digest, so its code takes it as a `ValuesDigest`, and the
   native runs that must derive the guest's own seed run from `crates/sp1` (`intgpt2-sp1 check`,
@@ -276,8 +277,10 @@ The command that proves the guest in mode checked, and the verifier that has no 
 prover. Part A, done on this machine at no cost, proved a synthetic model with SP1's CPU prover; part B,
 on the rented GPU machine on 22 Nov 2026, proved the request of 16 + 16 tokens on GPT-2 124M with SP1's
 CUDA prover, and after it the request of 64 + 64; milestone M6, on 23 Nov 2026, proved the request of
-512 + 512 with the same program and scripts. `scripts/m5-gpu-verify.sh` verifies those proofs here.
-The README is `crates/README.md`, "Proving and verifying".
+512 + 512 with the same program and scripts. `scripts/m5-gpu-verify.sh` verified those proofs here, with
+the verifier of that program; since milestone M7 the verifier is that of the program of M7, which refuses
+them for their key (measured: `research/runs/M7-exit-test.md`, section 4), so they verify at the commits of
+their records. The README is `crates/README.md`, "Proving and verifying".
 
 - What it is: `crates/sp1/src/prove.rs` and the commands `prove`, `prove-elf` and `vkey` of
   `intgpt2-sp1`; `crates/verifier` (`intgpt2-verify`), a workspace of its own that depends on SP1's crate

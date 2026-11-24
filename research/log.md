@@ -2149,12 +2149,15 @@ commit onto its branch. No money was spent and nothing was rented for M7.
    (`83a80919...1ecb` and `fd1ede60...5c43`), and the guest's digest of its logits is the native one.
 5. **Gas and cycles part ways.** Keccak-256 and the tuning saved more cycles than gas, Poseidon2 more gas than
    cycles. Which of the two a proof on a GPU follows (Q4) is milestone M8's to measure.
-6. **The verifier of M7 refuses the proof of M6** for its program (`REFUSED program`, the key of M3), as a new
-   program must (measured; record, section 4).
+6. **The verifier of M7 refuses the proofs of M5 and M6** for their program (`REFUSED program`, the key of M3),
+   as a new program must (measured on the three GPU proofs; record, section 4).
 7. **The exit test passed in a fresh clone**, in a folder of another path length: the same program file, both
    requests with the cycles and gas of the record to the last digit, mode plain, the 29 tamper cases of M4, the
    CPU proof of `synth-c` with the new key, and `scripts/test-all.sh`, `ALL TESTS PASSED` in 2484.95 s
-   (measured; record, section 4). Two verifiers that did not build it checked it afterwards (record, section 5).
+   (measured; record, section 4). Two verifiers that did not build it, each in a fresh clone, passed it at
+   `58b4bc1`: one reproduced every cycle and gas figure of the exit test and of change 1 to the last digit, the
+   other found nothing wrong in the code, the specification, the tests or the documents (record, section 5).
+   Their points worth a word were taken up in one round, which changed no program.
 
 ### What was built
 
@@ -2191,7 +2194,11 @@ M4 is unchanged.
 ### Left for the owner
 
 1. **The edits of `CLAUDE.md`.** They describe what M7 built (the commands that moved, the digest, the new
-   section on M7); no rule was changed, but the file is the owner's, so the pull request lists them for approval.
+   section on M7). The rule that SHA-256 is called in one module, `crates/check/src/challenge.rs`, stands as it
+   was; beside it the file now says that the sponge of the digest of the hints is defined in that module and
+   that its permutation is called, as the plan of M7 has it, in the guest and in `crates/sp1`. If the owner read
+   the old sentence as covering every hash of the check, that is a change of a rule and needs the owner's
+   word; the pull request asks for it.
 2. **What comes after M8**, given that the code outside the products is 36.63 % of the cycles of the full
    request in the program of M7 (derived, `python3 -I model/m7_guest.py`): a change of method there, or design 3
    (`plan/ROADMAP.md`, phase 4).

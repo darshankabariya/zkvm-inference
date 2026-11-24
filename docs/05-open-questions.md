@@ -797,7 +797,7 @@ proved.
 | Question | Result | Grade |
 |---|---|---|
 | Q3: what does binding the hints cost, by hash? | On the full request, against SHA-256 over the same hints, Poseidon2 took 23.54 % less prover gas and Keccak-256 1.59 % less; Keccak-256 took the fewest cycles, 0.912 per byte of hints, against 1.667 for Poseidon2 and 3.406 for SHA-256 | gas and cycles measured; shares and rates derived |
-| Did D-011's condition hold? | Yes: at least 10 % less gas was asked for, 23.54 % was measured. The hints and the digest of the logits stay on Poseidon2; the model commitment, the seed and the challenges stay SHA-256 | derived |
+| Did D-011's condition hold? | Yes: at least 10 % less gas was asked for, and 23.54 % less follows from the gas measured with each hash. The hints and the digest of the logits stay on Poseidon2; the model commitment, the seed and the challenges stay SHA-256 | derived |
 | What did all three changes give? | 18,836,985,890 cycles and 21,618,071,690 PGU on the full request, 14.80 % and 31.00 % below the program of M3; 4.61 % less gas on 16 + 16, where the SHA-256 of the weights file weighs most | measured; shares derived |
 | Q4: does prover gas predict proving time on a GPU? | Still open. The program of M7 has 31.00 % less gas and 14.80 % fewer cycles than the program that M5 and M6 proved, so a proof of it on the same card tells the two predictors apart better than the three proofs of one program did. That is milestone M8 | open |
 

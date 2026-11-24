@@ -1139,7 +1139,7 @@ impl<'a> Base<'a> {
 // The sweep
 // ---------------------------------------------------------------------------------------------
 
-/// The seed `intgpt2 sweep` and the tests use unless another is given: the date the sweep was
+/// The seed `intgpt2-sp1 sweep` (`intgpt2 sweep` until milestone M7) and the tests use unless another is given: the date the sweep was
 /// written, 22 Nov 2026, as a number.
 pub const SWEEP_SEED: u64 = 20261122;
 
@@ -1296,7 +1296,7 @@ pub fn sample_per_kind(layout: &Layout, count: usize, rng: &mut SplitMix64) -> V
     out
 }
 
-/// The lines `intgpt2 sweep` prints about a sweep.
+/// The lines `intgpt2-sp1 sweep` (`intgpt2 sweep` until milestone M7) prints about a sweep.
 pub fn sweep_report(s: &Sweep) -> String {
     use std::fmt::Write as _;
     let mut out = String::new();
