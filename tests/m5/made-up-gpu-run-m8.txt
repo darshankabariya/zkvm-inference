@@ -1,0 +1,21 @@
+MADE UP FOR A TEST. Not a measurement: lines in the form of a run of scripts/m5-gpu-run.sh with --log at milestone M8, and of readings of the container's cpu.stat, written by hand for tests/m5/test_m5_proof.py; no number in it may be quoted.
+request 16x16, prover cuda, time cap 1 hours, a sample every 5 s
+start 2026-01-01T00:00:00Z: proof 16x16, prover cuda, compressed
+end   2026-01-01T00:10:00Z: proof 16x16, exit code 0, 600 s by the clock of this script
+2026-01-01T00:00:01.000000Z  INFO initializing cuda prover
+[2m2026-01-01T00:00:01.500000Z[0m [32m INFO[0m [2msp1_gpu_server::server[0m[2m:[0m Connection accepted
+2026-01-01T00:00:11.500000Z  INFO sp1_gpu_server::server: Running setup
+2026-01-01T00:00:12.000000Z  INFO sp1_gpu_server::server: Proving with mode: Compressed
+2026-01-01T00:09:52.000000Z  INFO sp1_gpu_server::server: Destroying key
+RESULT prove prover=cuda kind=compressed mode=checked prompt=16 reply=16 weights_bytes=128057104 hints_bytes=15317056 cycles=not-counted gas=not-counted client_s=1.000 setup_s=10.000 prove_s=580.000 sp1_verify_s=0.100 peak_rss_bytes=1000000 gpu_server_peak_rss_bytes=2000000 proof_bytes=1000 public_values_bytes=218 vkey=0x007b46b32debee84d48e2642f29d452132462ef8f89b5af7241da51cacc873b5
+$ cat out/m5/gpu-16x16-20260101T000000Z.samples.csv
+seconds,gpu_mem_mib,gpu_util_percent,gpu_server_rss_kib,prove_rss_kib,cpu_busy_percent,gpu_server_cpu_percent,prove_cpu_percent
+0,100,0,1000,500,,,
+60,100,0,1000,500,10.0,200.0,0.0
+120,100,0,1000,500,10.0,200.0,0.0
+180,100,95,1000,500,20.0,400.0,0.0
+240,100,95,1000,500,20.0,400.0,0.0
+$ cat cgroup-cpu-stat.txt
+1767225600 usage_usec 0 user_usec 0 system_usec 0 nr_periods 0 nr_throttled 0 throttled_usec 0
+1767225750 usage_usec 300000000 user_usec 0 system_usec 0 nr_periods 1500 nr_throttled 150 throttled_usec 15000000
+1767225900 usage_usec 900000000 user_usec 0 system_usec 0 nr_periods 3000 nr_throttled 1200 throttled_usec 60000000

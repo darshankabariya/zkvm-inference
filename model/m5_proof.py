@@ -2,8 +2,9 @@
 """Figures derived from proofs of the checked guest (milestones M5 and M6): the integer GPT-2 of SPEC-0003
 proved with SP1's prover (design 2, specs/SPEC-0002-checked-matmul.md).
 
-Run: python3 -I model/m5_proof.py [file...] [--bases file]
+Run: python3 -I model/m5_proof.py [file...] [--bases file] [--against file...]
      python3 -I model/m5_proof.py --m6
+     python3 -I model/m5_proof.py --m8
 
 Nothing measured is typed in here. The measured inputs are read from a file, by default the
 recorded transcript research/runs/M5-exit-test.md; the file may also be the output of
@@ -20,6 +21,12 @@ are left out. --m6 reads the record of milestone M6, research/runs/M6-exit-test.
 milestone M5 as bases, so that the proof of the full request of 512 + 512 tokens stands beside what the
 proofs of 16 + 16 and 64 + 64 tokens of part B of M5 project for it. Without either option the output
 is what it was at milestone M5, which its record quotes.
+
+--against file...: each proof of GPT-2 124M on a GPU in the file stands beside the proof of the same request
+by another program in these files, with the two proving times and the two shares of samples with the GPU
+idle; nothing else of them is used. --m8 reads the record of milestone M8, research/runs/M8-exit-test.md,
+against the records of M5 and M6: the program of milestone M7 beside the program of milestone M3, which made
+the proofs of those records, on the same model of card.
 
 Where the cycles and the prover gas of a proof come from. SP1's provers report neither. A proof
 made with `--count` has both in its line, from SP1's executor on the same inputs in the same
@@ -41,7 +48,11 @@ What it prints:
   the measured proving time over each of those projections;
 - the largest samples, for a whole table of samples how busy the GPU was and, for a table that has the CPU
   columns of milestone M8, how busy the CPUs were while the GPU was idle, partly busy and busy, and the wall
-  time and memory of the commands shown under /usr/bin/time.
+  time and memory of the commands shown under /usr/bin/time;
+- since milestone M8: the lines that SP1 prints at the level info while a proof is made (the run's option
+  --log), each with the seconds since the line before; and, if the file has the readings of the container's
+  /sys/fs/cgroup/cpu.stat that the record of M8 quotes, the CPU time and the throttling of the container
+  while each proof was made, for the minutes with the GPU mostly idle and for the others.
 
 A proof of a synthetic model on a CPU gives no projection: its rate is that of another machine, of
 another prover and of a run so short that the fixed work of the prover is most of it.
@@ -57,6 +68,7 @@ DEFAULT_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M5-exit-test.
 M6_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M6-exit-test.md")
 M3_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M3-exit-test.md")
 M7_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M7-exit-test.md")
+M8_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M8-exit-test.md")
 # The records that print the text of crates/verifier/program.txt, which pairs a key with a guest file.
 KEY_RECORDS = [os.path.join(HERE, "..", "research", "runs", n) for n in ("M5-exit-test.md", "M7-exit-test.md")]
 GB = 1e9
@@ -74,6 +86,15 @@ RE_SAMPLES_ROW = re.compile(r"^(\d+),(\d+),(\d+),(\d+),(\d*)$")
 SAMPLES_HEADER_CPU = SAMPLES_HEADER + ",cpu_busy_percent,gpu_server_cpu_percent,prove_cpu_percent"
 RE_SAMPLES_ROW_CPU = re.compile(r"^(\d+),(\d+),(\d+),(\d+),(\d*),([0-9.]*),([0-9.]*),([0-9.]*)$")
 RE_SAMPLES_FILE = re.compile(r"([^\s/]+)\.samples\.csv")
+# The lines of scripts/m5-gpu-run.sh around a proof, and SP1's own lines (with --log), whose colours the
+# terminal codes of its logger may still be in.
+RE_ANSI = re.compile(r"\x1b\[[0-9;]*m")
+RE_RUN_START = re.compile(r"^start (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)Z: proof (\S+), prover \S+, compressed$")
+RE_RUN_END = re.compile(r"^end   (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)Z: proof (\S+), exit code (\d+), (\d+) s by the clock")
+RE_SP1_LINE = re.compile(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+)Z\s+(INFO|WARN|ERROR)\s+(?:sp1_gpu_server::server: )?(.*)$")
+# One reading of /sys/fs/cgroup/cpu.stat: the time (seconds since 1970, UTC) and the counters of the file.
+RE_CGROUP = re.compile(r"^(\d{9,11}) usage_usec (\d+) user_usec \d+ system_usec \d+ nr_periods (\d+) "
+                       r"nr_throttled (\d+) throttled_usec (\d+)\b")
 
 
 def load(name):
@@ -437,7 +458,191 @@ def print_timed(paths):
         print(f"  {t['real']:8.2f} s  {t['rss']:>14,d} bytes = {t['rss'] / GB:5.2f} GB{footprint}  {command}")
 
 
-def report(paths, shown, bases=(), bases_shown=""):
+def epoch(text):
+    """Seconds since 1970 of a UTC time written as 2026-11-24T02:03:58 or with a fraction of a second."""
+    import calendar
+    whole, _, fraction = text.partition(".")
+    seconds = calendar.timegm(tuple(int(x) for x in re.split(r"[-T:]", whole)) + (0, 0, 0))
+    return seconds + float("0." + fraction) if fraction else seconds
+
+
+def run_lines(path):
+    """The lines of a file with the terminal codes of colours taken out."""
+    with open(path, encoding="utf-8") as f:
+        return [RE_ANSI.sub("", line.rstrip("\n")) for line in f]
+
+
+def windows(paths):
+    """[(name, start, end)] of each proof that scripts/m5-gpu-run.sh started and ended, in seconds since
+    1970, from its lines `start` and `end` (whole seconds, as the script prints them). Every run makes the
+    smallest proof first, so a name may come more than once."""
+    starts, out = {}, []
+    for path in paths:
+        for line in run_lines(path):
+            m = RE_RUN_START.match(line)
+            if m:
+                starts[m.group(2)] = epoch(m.group(1))
+                continue
+            m = RE_RUN_END.match(line)
+            if m and m.group(2) in starts:
+                out.append((m.group(2), starts.pop(m.group(2)), epoch(m.group(1))))
+    return out
+
+
+RE_TABLE_NAME = re.compile(r"^gpu-(\S+)-(\d{8})T(\d{6})Z$")
+
+
+def window_of(table, spans):
+    """The proof that a table of samples belongs to: its file is named gpu-NAME-STAMP, STAMP the time its
+    run started, a moment before the line `start` of the first proof of the run. The first proof of that
+    name that started at that time or after it."""
+    m = RE_TABLE_NAME.match(table)
+    if not m:
+        return None
+    d, t = m.group(2), m.group(3)
+    stamp = epoch(f"{d[:4]}-{d[4:6]}-{d[6:]}T{t[:2]}:{t[2:4]}:{t[4:]}")
+    later = [w for w in spans if w[0] == m.group(1) and w[1] >= stamp]
+    return min(later, key=lambda w: w[1]) if later else None
+
+
+def stage_lines(path):
+    """[(proof, [(time, text)])]: SP1's lines at the level info or above, by proof. The script prints the
+    output of a proof after its line `end`, so a line of SP1 belongs to the proof of the last line `start`
+    or `end` above it. A line that is the same as one before it, to the digit, is taken once."""
+    out, name, seen = [], None, set()
+    for line in run_lines(path):
+        m = RE_RUN_START.match(line) or RE_RUN_END.match(line)
+        if m:
+            name = m.group(2)
+            continue
+        m = RE_SP1_LINE.match(line)
+        if m and name and line not in seen:
+            seen.add(line)
+            if not out or out[-1][0] != name:
+                out.append((name, []))
+            out[-1][1].append((epoch(m.group(1)), m.group(3)))
+    return out
+
+
+def print_stages(paths):
+    groups = [g for path in paths for g in stage_lines(path)]
+    if not groups:
+        return
+    print("== SP1's own lines while each proof was made (the option --log; level info), with the seconds since the "
+          "line before (times measured, differences derived)")
+    print("  Between two of these lines SP1 prints nothing at this level.")
+    for name, lines in groups:
+        print(f"  {name}: {len(lines)} lines over {lines[-1][0] - lines[0][0]:,.3f} s")
+        before = lines[0][0]
+        for t, text in lines:
+            print(f"    {t - before:10.3f}  {text}")
+            before = t
+
+
+def cgroup_readings(paths):
+    rows = []
+    for path in paths:
+        for line in run_lines(path):
+            m = RE_CGROUP.match(line)
+            if m:
+                rows.append(tuple(int(x) for x in m.groups()))
+    return sorted(set(rows))
+
+
+def idle_share(rows, start, a, b):
+    """The samples of a table taken between a and b (seconds since 1970) and how many had the GPU at 0 %; a
+    sample's time is the start of its proof plus its first column."""
+    inside = [r for r in rows if a <= start + r[0] < b]
+    return len(inside), sum(r[2] == 0 for r in inside)
+
+
+def print_throttling(paths, tables):
+    readings = cgroup_readings(paths)
+    if len(readings) < 2:
+        return
+    spans = windows(paths)
+    print("== the container's CPU time and throttling while each proof was made: readings of /sys/fs/cgroup/cpu.stat "
+          "about once a minute (counters measured; CPUs, shares and seconds derived)")
+    print("  A period is the 0.1 s over which the container's quota of CPU time is counted (cpu.max, quoted in the "
+          "record); a throttled period is one in which it used up its quota and its processes waited.")
+    for name, rows in tables:
+        span = window_of(name, spans)
+        if span is None:
+            continue
+        proof, start, end = span
+        inside = [r for r in readings if start <= r[0] <= end]
+        if len(inside) < 2:
+            print(f"  {proof}: fewer than two readings while it was made")
+            continue
+        def summary(pairs):
+            seconds = sum(b[0] - a[0] for a, b in pairs)
+            used = sum(b[1] - a[1] for a, b in pairs) / 1e6
+            periods = sum(b[2] - a[2] for a, b in pairs)
+            throttled = sum(b[3] - a[3] for a, b in pairs)
+            waited = sum(b[4] - a[4] for a, b in pairs) / 1e6
+            return (f"{used:,.0f} s of CPU time in {seconds:,d} s, {used / seconds:.2f} CPUs on average; throttled in "
+                    f"{throttled:,d} of {periods:,d} periods ({100 * throttled / max(periods, 1):.1f} %), {waited:,.1f} s "
+                    f"of throttling")
+        pairs = list(zip(inside, inside[1:]))
+        print(f"  {proof}: {len(inside)} readings from {inside[0][0] - start:,d} s to {inside[-1][0] - start:,d} s after its "
+              f"start: {summary(pairs)}")
+        idle, other = [], []
+        for a, b in pairs:
+            n, zero = idle_share(rows, start, a[0], b[0])
+            if n:
+                (idle if 2 * zero > n else other).append((a, b))
+        for what, group in [("more than half of the samples with the GPU at 0 %", idle),
+                            ("half of the samples or fewer with the GPU at 0 %", other)]:
+            if group:
+                print(f"    the {len(group)} intervals with {what}: {summary(group)}")
+            else:
+                print(f"    no interval with {what}")
+
+
+def print_against(proofs, against):
+    """Each proof of GPT-2 124M on a GPU beside the proof of the same request by another program in `against`."""
+    if not against:
+        return
+    others, _ = parse(against)
+    tables = {}
+    for path in list(against):
+        for name, rows in sample_tables(path):
+            tables.setdefault(name, rows)
+    keys = program_keys()
+    recorded = recorded_counts()
+    def idle(p, table_list):
+        size = f"{p['prompt']}x{p['reply']}"
+        for name, rows in table_list:
+            if f"-{size}-" in name:
+                return f"GPU at 0 % in {sum(r[2] == 0 for r in rows)} of {len(rows)} samples"
+        return "no table of samples"
+    print("== each proof beside the proof of the same request by another program, on the same model of card (proving "
+          "times and samples measured, ratios derived)")
+    for p in proofs:
+        if not (is_gpt2(p) and p["prover"] == "cuda" and p["kind"] == "compressed"):
+            continue
+        program = program_of(p, keys)
+        for b in others:
+            if not (is_gpt2(b) and b["prover"] == "cuda" and b["kind"] == "compressed" and request_of(b) == request_of(p)):
+                continue
+            other = program_of(b, keys)
+            if other == program:
+                continue
+            t, u = float(p["prove_s"]), float(b["prove_s"])
+            line = (f"  {p['prompt']} + {p['reply']} tokens: {t:,.3f} s of proving with the program of key "
+                    f"{p['vkey'][:12]}, {u:,.3f} s with that of key {b['vkey'][:12]}: {t / u:.3f} times")
+            mine, theirs = recorded.get((program, request_of(p))), recorded.get((other, request_of(b)))
+            if mine and theirs:
+                line += (f"; its cycles are {mine[0] / theirs[0]:.3f} times and its PGU {mine[1] / theirs[1]:.3f} times "
+                         f"those of the other ({mine[2]}; {theirs[2]})")
+            print(line)
+            print(f"    samples: {idle(p, current_tables)} for the first, {idle(b, list(tables.items()))} for the second")
+
+
+current_tables = []
+
+
+def report(paths, shown, bases=(), bases_shown="", against=()):
     proofs, samples = parse(paths)
     if not proofs:
         sys.exit(f"{shown}: no RESULT prove line")
@@ -450,11 +655,17 @@ def report(paths, shown, bases=(), bases_shown=""):
     print_projections(proofs, recorded, base_proofs)
     print_full_request(proofs, recorded, base_proofs)
     print_samples(samples)
-    print_tables([t for path in paths for t in sample_tables(path)])
+    tables = [t for path in paths for t in sample_tables(path)]
+    current_tables[:] = tables
+    print_tables(tables)
+    print_against(proofs, against)
+    print_stages(paths)
+    print_throttling(paths, tables)
     print_timed(paths)
 
 
-USAGE = "usage: python3 -I model/m5_proof.py [file...] [--bases file], or python3 -I model/m5_proof.py --m6"
+USAGE = ("usage: python3 -I model/m5_proof.py [file...] [--bases file] [--against file...], or python3 -I "
+         "model/m5_proof.py --m6, or python3 -I model/m5_proof.py --m8")
 
 
 def main():
@@ -462,6 +673,16 @@ def main():
     if args == ["--m6"]:
         report([M6_TRANSCRIPT], "research/runs/M6-exit-test.md", [DEFAULT_TRANSCRIPT], "research/runs/M5-exit-test.md")
         return
+    if args == ["--m8"]:
+        report([M8_TRANSCRIPT], "research/runs/M8-exit-test.md", against=[DEFAULT_TRANSCRIPT, M6_TRANSCRIPT])
+        return
+    against = []
+    if "--against" in args:
+        at = args.index("--against")
+        against = [a for a in args[at + 1:] if not a.startswith("--")]
+        if not against:
+            sys.exit(USAGE)
+        del args[at:at + 1 + len(against)]
     bases = []
     if "--bases" in args:
         at = args.index("--bases")
@@ -473,7 +694,7 @@ def main():
         sys.exit(USAGE)
     # The files are named as they were given, so that a script that scrubs its own paths finds them.
     if args:
-        report(args, ", ".join(args), bases, ", ".join(bases))
+        report(args, ", ".join(args), bases, ", ".join(bases), against)
     else:
         report([DEFAULT_TRANSCRIPT], "research/runs/M5-exit-test.md")
 
