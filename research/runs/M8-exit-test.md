@@ -1907,8 +1907,9 @@ the records of M5 and M6, whose proofs are of the program of M3; the second read
 `research/runs/serving-time.md` and the proofs of this file.
 
 Added on 24 Nov 2026, after this record: the proof of 64 + 64 tokens made after M8 (`research/runs/M8-64x64.md`)
-recorded the cycles and the gas of the program of M7 on that request, in SP1's executor. Since then the first
-command prints one more line, the projection of 64 + 64 tokens from the proof of 16 + 16 tokens (`64 + 64 tokens,
+recorded the cycles and the gas of the program of M7 on that request, in SP1's executor. Since then (from commit
+`d237e5d` of branch `m8-gpu-64x64-2026-11-24`, which added that record; `model/m5_proof.py` reads it since
+`d6fdcdb`) the first command prints one more line, the projection of 64 + 64 tokens from the proof of 16 + 16 tokens (`64 + 64 tokens,
 4,240,827,121 cycles ...`), and the block below has it; nothing else of its output changed.
 
 ```

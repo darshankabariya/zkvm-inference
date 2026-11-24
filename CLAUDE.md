@@ -59,10 +59,10 @@ the conversation that produced a file must be able to follow it.
   M3 runs of the checked guest and hands their rates to `designs.py`; `m3_bounds.py` derives the bounds
   of the sums inside the check (SPEC-0002, section 7); `guest_loops.py` prints the inner loops of the
   built guest, and with `--sections` where its code lies; `m4_tamper.py` derives figures from the
-  recorded tamper cases of M4; `m5_proof.py` derives figures from recorded proofs (M5, M6, M8 and the proof of 64 + 64 tokens after M8) and
-  projects only
-  from a proof of GPT-2 124M made on a GPU, and with `--m8` sets the proofs of the program of M7 beside those of
-  M3; `serving.py` derives the time to serve GPT-2 124M from the recorded serving run, and the multiple of
+  recorded tamper cases of M4; `m5_proof.py` derives figures from recorded proofs (M5, M6, M8 and the proof
+  of 64 + 64 tokens after M8) and projects only from a proof of GPT-2 124M made on a GPU, and with `--m8` sets
+  the proofs of the program of M7 beside those of M3; `serving.py` derives the time to serve GPT-2 124M from the
+  recorded serving run, and the multiple of
   serving cost of each proof, with `--proofs` of the proofs of another record; `m7_guest.py` derives the cycles
   and prover gas of every step of milestone M7 from its recorded runs. A count or a rate that one script has is imported by the
   others, not copied.
@@ -73,9 +73,9 @@ the conversation that produced a file must be able to follow it.
 - `scripts/` `test-all.sh` runs every test in the repository; each milestone adds its tests to it.
   `m0-exit-test.sh`, `m1-exit-test.sh`, `m2-exit-test.sh`, `m3-exit-test.sh`, `m4-exit-test.sh`,
   `m5-exit-test.sh` (part A of M5) and `m7-exit-test.sh` are the exit tests of the milestones; since M7
-  those of M2 to M5 run the program of M7. `m7-runs.sh` and `m7-keccak.sh` made the runs of M7, and `m7-runs.sh 64x64` the run of
-  64 + 64 tokens after M8. `m1-setup.sh`
-  makes the Python environment, downloads GPT-2 124M and converts it. `m5-guard.sh` runs a command with
+  those of M2 to M5 run the program of M7. `m7-runs.sh` and `m7-keccak.sh` made the runs of M7, and
+  `m7-runs.sh 64x64` the run of 64 + 64 tokens after M8. `m1-setup.sh` makes the Python environment, downloads
+  GPT-2 124M and converts it. `m5-guard.sh` runs a command with
   a limit on time and memory; `m5-bundle.sh`, `m5-gpu-setup.sh` and `m5-gpu-run.sh` are for the rented
   GPU machine; `m5-gpu-verify.sh` verifies here a proof that was copied off it.
   `m0-extra-runs.sh`, `m2-extra-runs.sh` and `m3-extra-runs.sh` make further runs beside an exit test.
@@ -362,7 +362,8 @@ scripts of M5, and what the GPU waited for as far as the samples show it. The re
   tables of samples, and a line `CPU` per proof) and runs with `--log`, which adds SP1's own lines; in
   `model/m5_proof.py`, `--against` and `--m8` (each proof beside the proof of the same request by the program
   of M3, SP1's lines with the seconds between them, the throttling of the container); `model/serving.py
-  --proofs`. Their tests are in `tests/m5` and `tests/serving`, on made-up input that says so.
+  --proofs`. Their tests are in `tests/m5` and `tests/serving`, on made-up input that says so; those of the proof
+  of 64 + 64 tokens after M8 read its record and that of M8.
 - The readings of the container's cgroup files in the record were made by commands of the session on the
   machine, not by a script of the repository; the record says so where it quotes them.
 - What the GPU waited for is not established. In the samples with the GPU at 0 %, SP1's GPU server had been
@@ -374,8 +375,8 @@ scripts of M5, and what the GPU waited for as far as the samples show it. The re
   (`tests/requests/gpt2-64x64.txt`, the request that milestone M5 proved with the program of M3) with the same
   scripts, on a machine of the same kind: `research/runs/M8-64x64.md`. Its cycles and prover gas are those of
   `scripts/m7-runs.sh 64x64` in that record, which `model/m5_proof.py` reads.
-- One proof of each request and program, on one machine. No security claim. The proofs are kept outside git,
-  and nothing of the rental is in a tracked file.
+- One proof of each request and program, each made on one machine. No security claim. The proofs are kept
+  outside git, and nothing of the rental is in a tracked file.
 
 ## When a figure in `docs/` changes
 

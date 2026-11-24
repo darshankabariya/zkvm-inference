@@ -822,6 +822,9 @@ The program of M7 proved on a rented NVIDIA L40S, on a machine with the same har
 once on the request of 16 + 16 tokens and once on the full request, with the CPU use and the container's CPU quota
 recorded beside the GPU samples. Commands and output: `../research/runs/M8-exit-test.md`. Derived figures:
 `python3 -I model/m5_proof.py --m8` and `python3 -I model/serving.py --proofs research/runs/M8-exit-test.md`.
+After M8 the program of M7 proved the request of 64 + 64 tokens once too: `../research/runs/M8-64x64.md`, derived
+by `python3 -I model/m5_proof.py research/runs/M8-64x64.md --against research/runs/M5-exit-test.md` and `python3 -I
+model/serving.py --proofs research/runs/M8-64x64.md`.
 
 | Question | Result | Grade |
 |---|---|---|

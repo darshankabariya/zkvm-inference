@@ -261,9 +261,8 @@ multiple of serving cost of the full request went from 2.05 x 10^5 to 1.51 x 10^
 from 1.02 x 10^6 to 8.54 x 10^5 (derived; `python3 -I model/serving.py --proofs research/runs/M8-exit-test.md`
 and `--proofs research/runs/M8-64x64.md`). The GPU was still at 0 % in 24.3 % of the samples of the full
 request, against 25.5 % with the program of M3, and in 38.4 % of those of 64 + 64 tokens, against 35.2 %; in the
-seconds before
-those samples SP1's GPU server had been working on the CPUs, and what the GPU waited for is not established (the
-record, section 9).
+seconds before those samples SP1's GPU server had been working on the CPUs, and what the GPU waited for is not
+established (`../research/runs/M8-exit-test.md`, section 9, and `../research/runs/M8-64x64.md`, section 10).
 
 **Design 2, proved on a GPU.** Milestone M5, part B: on 22 Nov 2026 the checked guest of M3, unchanged, was
 proved for the request of 16 + 16 tokens, and after it for the request of 64 + 64 tokens, on a rented GPU

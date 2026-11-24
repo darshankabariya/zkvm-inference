@@ -2316,8 +2316,8 @@ funds are in the session's report to the owner, not in a tracked file.
 
 ### Incidents
 
-- Copying the bundle of 198,604,800 bytes from the laptop to the machine went from 07:47:52Z to 07:57:54Z, at half
-  the rate of the copy of M8. The machine was rented from 07:46:37Z to 08:26:13Z.
+- Copying the bundle of 198,604,800 bytes from the laptop to the machine went from 07:47:52Z to 07:57:54Z. The
+  machine was rented from 07:46:37Z to 08:26:13Z.
 
 ### What was built here
 
