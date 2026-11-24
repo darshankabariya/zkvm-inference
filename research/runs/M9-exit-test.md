@@ -3593,8 +3593,8 @@ otherwise.
 changed, section 8 was still what the scripts print, and each of its points was fixed as above; it failed the fourth on
 one place, the sizes of the `.prove.txt` files that `CLAUDE.md` gave and no line of this record does, and noted that
 the last command of section 7 now also lists the header of `scripts/m9-gpu-runs.sh`, which the text beside it did not
-say, and that the first run on a machine may be up to twelve proving commands, not six, as it makes the smallest proof
-first. Verifier B passed two of its four checks, the header and test of `scripts/m9-gpu-runs.sh` and the rules, and
+say, and that R1 with its repeat may be up to twelve proving commands, not six, as each of its runs makes the smallest
+proof first. Verifier B passed two of its four checks, the header and test of `scripts/m9-gpu-runs.sh` and the rules, and
 failed two on one detail: of the five chips of the recursion that the fix put on the GPU, `PrefixSumChecks` makes only
 its main trace there and its preprocessed trace on the CPU (`sp1-gpu/crates/tracegen/src/recursion/prefix_sum_checks.rs`,
 12 to 15; the trait's default, `src/lib.rs`, 369 to 371), in H15 and in section 9.
@@ -3607,3 +3607,10 @@ its main trace there and its preprocessed trace on the CPU (`sp1-gpu/crates/trac
   after the recorded commit; section 1 says who wrote the three files that the machine's list does not cover.
 - `scripts/m9-gpu-runs.sh`: its header gives up to twelve proving commands for R1; the comment of its new test says that
   it tries the floor before the first run only.
+
+**Round 2**, at `e149552`: both verifiers passed every check. Verifier A found no line inside a block of sections 1 to 8
+changed, only comments changed in the scripts and tests, its round 1 points fixed, and a source for every figure on an
+added line, the counts of chips checked in SP1's source. Verifier B found H15's sentence on the chips of the recursion
+and section 9's sentence on normalize proofs as the source says, this section's account of its reports accurate, the
+header's count of proving commands as the scripts work, and nothing against the rules. It noted one wording of this
+section, on the twelve proving commands of R1, which was corrected after round 2 and not checked again.
