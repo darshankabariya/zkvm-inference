@@ -1906,6 +1906,11 @@ Run on this file once it was written, in the working copy, with the programs and
 the records of M5 and M6, whose proofs are of the program of M3; the second reads the serving times of
 `research/runs/serving-time.md` and the proofs of this file.
 
+Added on 24 Nov 2026, after this record: the proof of 64 + 64 tokens made after M8 (`research/runs/M8-64x64.md`)
+recorded the cycles and the gas of the program of M7 on that request, in SP1's executor. Since then the first
+command prints one more line, the projection of 64 + 64 tokens from the proof of 16 + 16 tokens (`64 + 64 tokens,
+4,240,827,121 cycles ...`), and the block below has it; nothing else of its output changed.
+
 ```
 $ python3 -I model/m5_proof.py --m8
 measured inputs: research/runs/M8-exit-test.md; cycles and PGU of GPT-2 124M: research/runs/M3-exit-test.md and research/runs/M7-exit-test.md, as the line of each proof says
@@ -1933,6 +1938,7 @@ measured inputs: research/runs/M8-exit-test.md; cycles and PGU of GPT-2 124M: re
 == projections from the proof of 16 + 16 tokens: 893.255 s of proving (measured), 3,188,878,237 cycles and 4,347,023,801 PGU (measured, the record of milestone M7, step 3e)
   3,569,953 cycles per second and 4,866,498 PGU per second (derived)
   The rate of one proof, applied to the recorded cycles and PGU of another request. The fixed part of a proof is inside the rate, and proving need not grow in proportion to either.
+  64 + 64 tokens, 4,240,827,121 cycles and 5,478,469,436 PGU (measured in research/runs/M8-64x64.md, step 64x64): 1,188 s by cycles, 1,126 s by PGU, that is 19.8 and 18.8 minutes (projected)
   512 + 512 tokens, 18,836,985,890 cycles and 21,618,071,690 PGU (measured in the record of milestone M7, step 3e): 5,277 s by cycles, 4,442 s by PGU, that is 87.9 and 74.0 minutes (projected)
     proved in 4,673.533 s (measured): 0.886 times the projection by cycles, 1.052 times the one by PGU (derived)
 == the proof of 512 + 512 tokens, the full request, beside what the proofs of smaller requests project for it

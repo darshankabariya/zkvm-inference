@@ -131,6 +131,62 @@ class Milestone8(unittest.TestCase):
         self.assertNotIn("== each proof beside the proof of the same request", out.stdout)
 
 
+class After8(unittest.TestCase):
+    """The proof of 64 + 64 tokens made after milestone M8 with the program of M7. Its record,
+    research/runs/M8-64x64.md, has the run of that request in SP1's executor (its section "### Step 64x64"),
+    and the proof's cycles and PGU come from there. These tests read that record, not a made-up file."""
+
+    ROOT = os.path.join(HERE, "..", "..")
+    RECORD = "research/runs/M8-64x64.md"
+    COMMAND = ["research/runs/M8-64x64.md", "--against", "research/runs/M5-exit-test.md"]
+
+    @classmethod
+    def setUpClass(cls):
+        # Run from the repository's root with the paths as the record shows them: the script names the files
+        # as it was given them.
+        out = subprocess.run([sys.executable, "-I", SCRIPT, *cls.COMMAND], capture_output=True, text=True,
+                             timeout=120, cwd=cls.ROOT)
+        assert out.returncode == 0, out.stderr
+        cls.out = out.stdout
+
+    def test_the_first_line_names_the_record_of_the_proof_for_its_counts(self):
+        self.assertIn("cycles and PGU of GPT-2 124M: research/runs/M3-exit-test.md and research/runs/M8-64x64.md, "
+                      "as the line of each proof says", self.out.splitlines()[0])
+
+    def test_the_counts_are_those_of_its_run_in_the_executor(self):
+        # The RESULT line of scripts/m7-runs.sh 64x64 in the record: cycles=4240827121 gas=5478469436.
+        self.assertIn("4,240,827,121 cycles and 5,478,469,436 PGU (measured, research/runs/M8-64x64.md, step 64x64)",
+                      self.out)
+
+    def test_the_record_quotes_what_the_script_prints(self):
+        with open(os.path.join(self.ROOT, self.RECORD), encoding="utf-8") as f:
+            text = f.read()
+        block = text.split("\n$ python3 -I model/m5_proof.py " + " ".join(self.COMMAND) + "\n", 1)[1]
+        self.assertEqual(self.out, block.split("\n```\n", 1)[0] + "\n")
+
+    def test_the_record_of_m8_quotes_what_the_script_prints(self):
+        # Section 8 of research/runs/M8-exit-test.md quotes the output of --m8, then that of model/serving.py;
+        # since this record exists, --m8 has one more line, the projection of 64 + 64 tokens, and so has the record.
+        with open(os.path.join(self.ROOT, "research", "runs", "M8-exit-test.md"), encoding="utf-8") as f:
+            text = f.read()
+        block = text.split("\n$ python3 -I model/m5_proof.py --m8\n", 1)[1]
+        block = block.split("$ python3 -I model/serving.py --proofs research/runs/M8-exit-test.md\n", 1)[0]
+        out = run("--m8")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(out.stdout, block)
+        self.assertIn("  64 + 64 tokens, 4,240,827,121 cycles and 5,478,469,436 PGU (measured in research/runs/M8-64x64.md, "
+                      "step 64x64): 1,188 s by cycles, 1,126 s by PGU", out.stdout)
+
+    def test_the_proofs_of_the_other_records_keep_their_counts(self):
+        # The run of 64 + 64 tokens in the new record is of the program of M7; the proof of that request in the
+        # record of M5 is of the program of M3 and keeps the counts of the record of M3.
+        out = run(M5_RECORD)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertNotIn("M8-64x64.md", out.stdout)
+        self.assertIn(f"{CYCLES['64']:,d} cycles and {GAS['64']:,d} PGU (measured, the record of milestone M3)",
+                      out.stdout)
+
+
 class Gpu(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

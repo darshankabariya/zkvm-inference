@@ -2276,3 +2276,60 @@ price and the funds are in the session's report to the owner, not in a tracked f
 - The proof of 64 + 64 tokens was not made again; the plan has no 64 + 64 for M8.
 - The whole suite was not run for the record; the quick suite and the exit test of part A of M5 were (record,
   section 10).
+
+## 24 Nov 2026: after M8, the program of M7 on 64 + 64 tokens
+
+**The request of 64 + 64 tokens was proved with the program of M7**, at the first try, on a rented GPU machine of
+the same kind as at M8, in 1204.220 s of proving (measured): 0.835 times the 1441.584 s of the proof of the program
+of M3 at M5, with 0.935 times its cycles and 0.863 times its gas (derived). The proof was verified on the laptop
+against the key of M7, and the ten changed cases were refused. The multiple of serving cost became 8.54 x 10^5, from
+1.02 x 10^6 (derived; one L40S over one L40S). Transcript: `research/runs/M8-64x64.md`. Derived figures: `python3 -I
+model/m5_proof.py research/runs/M8-64x64.md --against research/runs/M5-exit-test.md` and `python3 -I
+model/serving.py --proofs research/runs/M8-64x64.md`. No security claim is made.
+
+### Who did what
+
+The session that built M7 and M8, after M8 was merged, on the owner's go-ahead of the same day for this proof; the
+plan of M7 and M8 had left out 64 + 64 tokens for lack of funds. It measured the request in SP1's executor, made the
+bundle, rented the machine, ran the set-up and the run, copied the files off and checked them, gave the machine
+back, verified the proof here, wrote the record and had it checked by two verifiers. The estimate, the price and the
+funds are in the session's report to the owner, not in a tracked file.
+
+### What was found
+
+1. **In SP1's executor the program of M7 takes 4,240,827,121 cycles and 5,478,469,436 PGU on this request**
+   (measured; `scripts/m7-runs.sh 64x64`), 0.935 and 0.863 times the program of M3 (derived), and its native logits
+   are bit for bit those of the record of M3.
+2. **The proof took 0.835 times the proving time of the program of M3**, a larger fall than that of the cycles or
+   of the gas, as on 16 + 16 tokens at M8 and unlike the full request, whose fall lies between the two. With the
+   proofs of M8, the program of M7 took 0.852, 0.835 and 0.735 times the proving time of the program of M3 on
+   16 + 16, 64 + 64 and 512 + 512 tokens (derived). One proof of each request and program.
+3. **The proof of 16 + 16 tokens of M8 projects 1,126 s for this request by gas and 1,188 s by cycles** (projected;
+   `python3 -I model/m5_proof.py --m8`, which prints that line since this record exists); it took 1204.220 s.
+4. **The GPU waited more often**: at 0 % in 38.4 % of the samples, against 35.2 % with the program of M3 (derived).
+   In the seconds before those samples SP1's GPU server had used 1,071.0 % of one CPU on average, against 1,285.9 %
+   before the samples with the GPU at 90 % or more, and the client was idle; the container used 12.08 of its 23.04
+   CPUs on average and was throttled in 13.2 % of its periods (derived). What the GPU waited for is not
+   established.
+5. **Memory**: the GPU server's peak resident memory was 25,004,797,952 bytes, and the GPU's memory in use at most
+   27,279 MiB in the samples (measured).
+
+### Incidents
+
+- Copying the bundle of 198,604,800 bytes from the laptop to the machine went from 07:47:52Z to 07:57:54Z, at half
+  the rate of the copy of M8. The machine was rented from 07:46:37Z to 08:26:13Z.
+
+### What was built here
+
+- `tests/requests/gpt2-64x64.txt`, the request that milestone M5 proved, now tracked; `scripts/m7-runs.sh` accepts
+  `64x64`; the verifier's test of the tracked requests reads it too.
+- `model/m5_proof.py` takes the cycles and the gas of the program of M7 on 64 + 64 tokens from the record of this
+  proof (its section 3) and names that record in its first line; tests in `tests/m5/test_m5_proof.py`, among them
+  one that holds section 8 of the record of M8 to what `--m8` prints. The outputs that the records of M5 and M6 quote
+  do not change. That of M8 has one more line, the projection of 64 + 64 tokens from the proof of 16 + 16, which its
+  section 8 now has, with a note.
+
+### Not done
+
+- Nothing was tried to make the GPU wait less.
+- The whole suite was not run for the record; the quick suite was (record, section 11).
