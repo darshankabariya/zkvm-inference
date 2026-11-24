@@ -316,7 +316,7 @@ run_line() {  # name of the proof
 # The output of a proof for the log, without the lines at level debug, which stay in the file.
 show_output() {  # file
   awk '{ plain = $0; gsub(/\033\[[0-9;]*m/, "", plain) }
-       plain ~ /^[0-9]{4}-[0-9][0-9]-[0-9][0-9]T[0-9:.]+Z +DEBUG / { n++; next }
+       plain ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9:.]+Z +DEBUG / { n++; next }
        { print }
        END { if (n) printf "(%d lines at level debug left out here; they are in %s)\n", n, FILENAME }' "$1" | scrub
 }
