@@ -23,6 +23,44 @@ def run(*paths):
     return subprocess.run([sys.executable, "-I", SCRIPT, *paths], capture_output=True, text=True, timeout=120)
 
 
+class Keys(unittest.TestCase):
+    def test_a_proof_of_gpt2_whose_key_no_record_names_is_not_counted(self):
+        # The program of a proof is the hash of its key; without a record that pairs it with a guest file,
+        # the cycles of the proof would be a guess, and none is made.
+        with open(os.path.join(HERE, "made-up-gpu-run.txt"), encoding="ascii") as f:
+            text = f.read().replace("vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe",
+                                    "vkey=0x" + "ab" * 32)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "other-key.txt")
+            with open(path, "w", encoding="ascii") as f:
+                f.write(text)
+            out = run(path)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertNotIn("the record of milestone M3", out.stdout)
+        self.assertEqual(out.stdout.count("cycles not counted"), 2)
+        self.assertIn("none: no compressed proof of GPT-2 124M made with SP1's CUDA prover in the file has the cycles "
+                      "of its program on record", out.stdout)
+
+
+    def test_a_proof_of_the_program_of_m7_is_counted_from_the_record_of_m7(self):
+        # The key of the program of milestone M7, which research/runs/M7-exit-test.md pairs with its file: the
+        # cycles of a proof of it are those of step 3e there, and its projections stay inside that program.
+        with open(os.path.join(HERE, "made-up-gpu-run.txt"), encoding="ascii") as f:
+            text = f.read().replace("vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe",
+                                    "vkey=0x007b46b32debee84d48e2642f29d452132462ef8f89b5af7241da51cacc873b5")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "m7-key.txt")
+            with open(path, "w", encoding="ascii") as f:
+                f.write(text)
+            out = run(path)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("3,188,878,237 cycles and 4,347,023,801 PGU (measured, the record of milestone M7, step 3e)",
+                      out.stdout)
+        self.assertIn("512 + 512 tokens, 18,836,985,890 cycles and 21,618,071,690 PGU (measured in the record of "
+                      "milestone M7, step 3e)", out.stdout)
+        self.assertNotIn("the record of milestone M3)", out.stdout.split("== projections")[1])
+
+
 class Gpu(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

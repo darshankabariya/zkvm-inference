@@ -3,7 +3,7 @@
 measured at milestones M5 and M6, over the GPU-seconds to serve one reply, measured with vLLM on the same
 model of card (research/runs/serving-time.md).
 
-Run: python3 -I model/serving.py [file]
+Run: python3 -I model/serving.py [file] [--proofs record]
 
 Nothing measured is typed in here. The serving side is read from a file, by default the record
 research/runs/serving-time.md; the file may also be a log of scripts/serve-gpt2.py, or what
@@ -13,7 +13,9 @@ scripts/serve-gpt2-gpu.sh leaves, put together in one file. Read from it: the li
 (max_num_seqs) of the last `RESULT full-load` line above it. A line that is the same as an earlier one,
 to its last digit, is taken once. The proving side is the line `RESULT prove` of each compressed proof of
 GPT-2 124M made on a GPU, read from the records of milestones M5 and M6 by model/m5_proof.py, which is
-imported, not copied.
+imported, not copied. With --proofs the proving side is read from that record instead, for example that of
+milestone M8 (research/runs/M8-exit-test.md), whose proofs are of another program: the multiples are then
+those of its proofs, and the serving side, the same model of card, stays.
 
 Grades (README.md): "measured" for a value copied from a file, "derived" for arithmetic done here.
 
@@ -90,11 +92,12 @@ def parse(path):
     return runs, singles, samples
 
 
-def proving_times():
-    """{n: (prove_s, record)} of the compressed proofs of GPT-2 124M made on a GPU, request n + n."""
+def proving_times(records=None):
+    """{n: (prove_s, record)} of the compressed proofs of GPT-2 124M made on a GPU, request n + n, in the
+    records of milestones M5 and M6, or in the records given."""
     m5 = load("m5_proof")
     out = {}
-    for path in PROOF_RECORDS:
+    for path in records or PROOF_RECORDS:
         proofs, _ = m5.parse([path])
         for p in proofs:
             if (p["command"] == "prove" and p["prover"] == "cuda" and p["kind"] == "compressed"
@@ -151,14 +154,14 @@ def serving_b(runs):
     return out
 
 
-def print_multiples(b, proofs):
+def print_multiples(b, proofs, records=None):
     print("== b, the GPU-seconds per served reply, and the multiple of serving cost: seconds of proving over b "
           "(derived)")
     for n, (best, level, mean_all, count, levels) in b.items():
         print(f"  {n} + {n} tokens: b = {best:.4e} s at max_num_seqs {level}, the faster of "
               f"{', '.join(str(x) for x in levels)}; {mean_all:.4e} s over all {count} timed runs")
         if n not in proofs:
-            print(f"      no proof of {n} + {n} tokens in {', '.join(os.path.basename(p) for p in PROOF_RECORDS)}")
+            print(f"      no proof of {n} + {n} tokens in {', '.join(os.path.basename(p) for p in records or PROOF_RECORDS)}")
             continue
         prove, where = proofs[n]
         print(f"      proved in {prove:.3f} s of proving (measured, {where}): multiple {sci(prove / best)} at the "
@@ -230,21 +233,33 @@ def print_samples(samples):
               f"warming up and the requests served alone, not only the timed runs")
 
 
+USAGE = "usage: python3 -I model/serving.py [file] [--proofs record]"
+
+
 def main():
     args = sys.argv[1:]
+    records = None
+    if "--proofs" in args:
+        at = args.index("--proofs")
+        if at + 1 >= len(args) or args[at + 1].startswith("-"):
+            sys.exit(USAGE)
+        records = [args[at + 1]]
+        del args[at:at + 2]
     if len(args) > 1 or (args and args[0].startswith("-")):
-        sys.exit("usage: python3 -I model/serving.py [file]")
+        sys.exit(USAGE)
     path = args[0] if args else DEFAULT_RECORD
     shown = args[0] if args else "research/runs/serving-time.md"
     runs, singles, samples = parse(path)
     if not runs:
         sys.exit(f"{shown}: no RESULT full-load line")
     check_runs(runs)
-    proofs = proving_times()
+    proofs = proving_times(records)
+    if records and not proofs:
+        sys.exit(f"{records[0]}: no compressed proof of GPT-2 124M made on a GPU")
     print(f"measured inputs: serving {shown}; proving {', '.join(sorted({w for _, w in proofs.values()}))}")
     print_runs(runs)
     b = serving_b(runs)
-    print_multiples(b, proofs)
+    print_multiples(b, proofs, records)
     print_singles(singles, proofs)
     print_ratios(runs, b, singles, proofs)
     print_samples(samples)

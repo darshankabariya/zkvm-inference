@@ -19,9 +19,15 @@
 # proof that fails within two minutes of its start is therefore tried again, up to three times in
 # all, with a server started beforehand (`warm` below). While a proof is made, every 5 seconds one
 # line goes to a file beside the log: seconds since the start, GPU memory in use in MiB and GPU
-# utilisation in percent as nvidia-smi gives them, and the resident memory in KiB of the GPU server
-# and of the proving command as ps gives them. At the end it prints the RESULT line of every proof
-# again, and one SAMPLES line each with the largest of these.
+# utilisation in percent as nvidia-smi gives them, the resident memory in KiB of the GPU server
+# and of the proving command as ps gives them, and since milestone M8 the use of the CPUs since the
+# sample before: of the whole machine, in percent of all its CPUs, from the line `cpu` of /proc/stat
+# (everything but idle and iowait over everything), and of the GPU server and of the proving command,
+# in percent of one CPU, from the time each has run as /proc/PID/stat counts it (fields 14 and 15,
+# user and system), over the time the machine's CPUs ran divided by their number. /proc and not ps:
+# ps gives a process's CPU as an average over its whole life, and its time to the second. The first
+# sample of a proof has no CPU columns, and a machine without /proc has none at all. At the end it
+# prints the RESULT line of every proof again, and one SAMPLES line each with the largest of these.
 #
 # The proofs, the output of each proof and the samples stay in out/m5 as gpu-REQUEST-TIME.*, with the
 # UTC time of the start, so that a later run overwrites nothing; so does the log. Copy them off the
@@ -40,7 +46,8 @@
 # stand-in). For the tests of this script (tests/m5/test_scripts.py): M5_SAMPLE_SECONDS, the
 # interval of the samples; M5_CAP_SECONDS, the cap in seconds; M5_RETRY_SECONDS, the two minutes;
 # M5_OUT, another folder than out/m5; M5_SP1, M5_VERIFY and M5_SERVER, stand-ins for the two commands
-# and for the GPU server, M5_SOCKET the socket of the last; M5_WEIGHTS, another weights file.
+# and for the GPU server, M5_SOCKET the socket of the last; M5_WEIGHTS, another weights file; M5_PROC,
+# another folder than /proc, with made-up files in its form.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 cd "$ROOT"
@@ -70,6 +77,7 @@ OUT="${M5_OUT:-out/m5}"
 WEIGHTS="${M5_WEIGHTS:-out/gpt2-int.bin}"
 SERVER="${M5_SERVER:-$HOME/.sp1/bin/sp1-gpu-server}"
 SOCKET="${M5_SOCKET:-/tmp/sp1-cuda-0.sock}"          # crates/cuda/src/client.rs at SP1 6.10.0, for card 0
+PROC="${M5_PROC:-/proc}"
 RETRY_S="${M5_RETRY_SECONDS:-120}"
 REQUESTS="$OUT/requests"
 mkdir -p "$OUT"
@@ -108,14 +116,52 @@ trap 'exit 130' INT TERM
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 rss_of() { ps -o rss= -p "$1" 2>/dev/null | tr -d ' ' || true; }
 
-# One sample: seconds, GPU memory MiB, GPU utilisation %, KiB of the server, KiB of the command.
+# The CPU time of the whole machine from the line `cpu` of /proc/stat, in ticks summed over its CPUs:
+# "TOTAL IDLE CPUS", idle counting idle and iowait. Nothing if there is no such file.
+machine_ticks() {
+  awk '$1 == "cpu" { for (i = 2; i <= NF; i++) total += $i; idle = $5 + $6 }
+       $1 ~ /^cpu[0-9]+$/ { cpus++ }
+       END { if (cpus) print total, idle, cpus }' "$PROC/stat" 2>/dev/null || true
+}
+# The CPU time of one process in ticks, user and system, from /proc/PID/stat; its second field, the
+# name in brackets, may hold spaces, so the fields are counted from after its closing bracket.
+process_ticks() {  # pid
+  [ -n "$1" ] || return 0
+  sed 's/^.*) //' "$PROC/$1/stat" 2>/dev/null | awk '{ print $12 + $13 }' || true
+}
+PREV_MACHINE=""
+PREV_SERVER=""
+PREV_CHILD=""
+# Percent from two counts of ticks and the ticks of one CPU between them; nothing without both.
+percent() {  # now, before, ticks
+  if [ -n "$1" ] && [ -n "$2" ] && [ "${3:-0}" -gt 0 ] && [ "$1" -ge "$2" ]; then
+    awk -v a="$1" -v b="$2" -v t="$3" 'BEGIN { printf "%.1f", 100 * (a - b) / t }'
+  fi
+}
+
+# One sample: seconds, GPU memory MiB, GPU utilisation %, KiB of the server, KiB of the command, and
+# since the sample before: CPU % of the machine, of the server and of the command (see the top).
 sample() {  # seconds since the start of the proof
-  local gpu server rss
+  local gpu server rss machine busy="" server_cpu="" child_cpu="" s_ticks c_ticks
   gpu="$(nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader,nounits 2>/dev/null | head -1 | tr -d ' ' || true)"
   server="$(pgrep -x sp1-gpu-server 2>/dev/null | head -1 || true)"
   rss=0
   [ -z "$server" ] || rss="$(rss_of "$server")"
-  echo "$1,${gpu:-0,0},${rss:-0},$(rss_of "$CHILD")"
+  machine="$(machine_ticks)"
+  s_ticks="$(process_ticks "$server")"
+  c_ticks="$(process_ticks "$CHILD")"
+  if [ -n "$machine" ] && [ -n "$PREV_MACHINE" ]; then
+    set -- "$1" $machine $PREV_MACHINE
+    # $2 total, $3 idle, $4 cpus now; $5 total, $6 idle before
+    local all=$(($2 - $5)) per_cpu=$((($2 - $5) / $4))
+    busy="$(percent "$((all - ($3 - $6)))" 0 "$all")"
+    server_cpu="$(percent "$s_ticks" "$PREV_SERVER" "$per_cpu")"
+    child_cpu="$(percent "$c_ticks" "$PREV_CHILD" "$per_cpu")"
+  fi
+  PREV_MACHINE="$machine"
+  PREV_SERVER="$s_ticks"
+  PREV_CHILD="$c_ticks"
+  echo "$1,${gpu:-0,0},${rss:-0},$(rss_of "$CHILD"),$busy,$server_cpu,$child_cpu"
 }
 
 # Makes one proof. Returns the exit code of the proving command, or 124 when the time cap is reached.
@@ -123,7 +169,10 @@ prove() {  # name, weights, request, hints
   local name="$1" started code=0
   local log="$OUT/gpu-$name-$STAMP.prove.txt" samples="$OUT/gpu-$name-$STAMP.samples.csv"
   echo "start $(now): proof $name, prover $PROVER, compressed"
-  echo "seconds,gpu_mem_mib,gpu_util_percent,gpu_server_rss_kib,prove_rss_kib" > "$samples"
+  echo "seconds,gpu_mem_mib,gpu_util_percent,gpu_server_rss_kib,prove_rss_kib,cpu_busy_percent,gpu_server_cpu_percent,prove_cpu_percent" > "$samples"
+  PREV_MACHINE=""
+  PREV_SERVER=""
+  PREV_CHILD=""
   started=$SECONDS
   "$SP1" prove --weights "$2" --request "$3" --hints "$4" --proof "$OUT/gpu-$name-$STAMP.proof" \
     --prover "$PROVER" --kind compressed ${MORE[@]+"${MORE[@]}"} > "$log" 2>&1 &
@@ -204,12 +253,16 @@ verify() {  # name, request
   [ "$(tail -1 "$OUT/gpu-$name-$STAMP.verify.txt")" = VERIFIED ]
 }
 
-# The largest value of each column of a file of samples.
+# The largest value of each column of a file of samples; and the CPU columns, which since milestone M8
+# are there, on average, in the line CPU, over the samples that have them.
 samples_line() {  # name
   awk -F, -v name="$1" -v prover="$PROVER" '
-    NR > 1 { for (i = 2; i <= 5; i++) if ($i + 0 > max[i]) max[i] = $i + 0; n++ }
+    NR > 1 { for (i = 2; i <= 5; i++) if ($i + 0 > max[i]) max[i] = $i + 0; n++
+             if ($6 != "") { k++; for (i = 6; i <= 8; i++) sum[i] += $i } }
     END { printf "SAMPLES proof=%s prover=%s samples=%d gpu_mem_mib=%d gpu_util_percent=%d gpu_server_rss_kib=%d prove_rss_kib=%d\n",
-          name, prover, n, max[2], max[3], max[4], max[5] }' "$OUT/gpu-$1-$STAMP.samples.csv"
+          name, prover, n, max[2], max[3], max[4], max[5]
+          if (k) printf "CPU proof=%s samples=%d mean_cpu_busy_percent=%.1f mean_gpu_server_cpu_percent=%.1f mean_prove_cpu_percent=%.1f\n",
+                        name, k, sum[6] / k, sum[7] / k, sum[8] / k }' "$OUT/gpu-$1-$STAMP.samples.csv"
 }
 
 echo "request $REQUEST, prover $PROVER, time cap $CAP_HOURS hours, a sample every $EVERY s"

@@ -23,10 +23,13 @@ is what it was at milestone M5, which its record quotes.
 
 Where the cycles and the prover gas of a proof come from. SP1's provers report neither. A proof
 made with `--count` has both in its line, from SP1's executor on the same inputs in the same
-command. For a proof of GPT-2 124M made without it they are those of the record of milestone M3
-(research/runs/M3-exit-test.md) for a request of that size: the same program on the same request
-executes the same cycles (measured there; model/m2_guest.py parses that record and is imported, not
-copied).
+command. For a proof of GPT-2 124M made without it they are those of the recorded run of its own
+program for a request of that size: the same program on the same request executes the same cycles.
+The program of a proof is the hash of its verifying key (`vkey=` in its line); the records that print
+the text of crates/verifier/program.txt pair that hash with the guest's file. The program of milestone
+M3, which milestones M5 and M6 proved, has its runs in research/runs/M3-exit-test.md (model/m2_guest.py
+parses it); the programs of milestone M7 have theirs in research/runs/M7-exit-test.md (model/m7_guest.py
+parses it). Both are imported, not copied.
 
 What it prints:
 - every proof of the file with its times, sizes and memory;
@@ -36,8 +39,9 @@ What it prints:
   of these requests, if the file has them;
 - if the file has a proof of the full request of 512 + 512 tokens and a smaller request projects to it:
   the measured proving time over each of those projections;
-- the largest samples, for a whole table of samples how busy the GPU was, and the wall time and memory
-  of the commands shown under /usr/bin/time.
+- the largest samples, for a whole table of samples how busy the GPU was and, for a table that has the CPU
+  columns of milestone M8, how busy the CPUs were while the GPU was idle, partly busy and busy, and the wall
+  time and memory of the commands shown under /usr/bin/time.
 
 A proof of a synthetic model on a CPU gives no projection: its rate is that of another machine, of
 another prover and of a run so short that the fixed work of the prover is most of it.
@@ -52,6 +56,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M5-exit-test.md")
 M6_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M6-exit-test.md")
 M3_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M3-exit-test.md")
+M7_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M7-exit-test.md")
+# The records that print the text of crates/verifier/program.txt, which pairs a key with a guest file.
+KEY_RECORDS = [os.path.join(HERE, "..", "research", "runs", n) for n in ("M5-exit-test.md", "M7-exit-test.md")]
 GB = 1e9
 GPT2_WEIGHTS_BYTES = "128057104"        # the integer weights file of GPT-2 124M (measured at M1)
 TARGETS = [(64, 64), (512, 512)]        # the larger requests: 64 + 64 (M5, part B), 512 + 512 (M6)
@@ -63,6 +70,9 @@ RE_MEMORY = re.compile(r"^\s*(\d+)\s+(maximum resident set size|peak memory foot
 RE_REAL = re.compile(r"^\s*([0-9.]+) real\s")
 SAMPLES_HEADER = "seconds,gpu_mem_mib,gpu_util_percent,gpu_server_rss_kib,prove_rss_kib"
 RE_SAMPLES_ROW = re.compile(r"^(\d+),(\d+),(\d+),(\d+),(\d*)$")
+# Since milestone M8 three columns of CPU use follow, each empty where it was not taken.
+SAMPLES_HEADER_CPU = SAMPLES_HEADER + ",cpu_busy_percent,gpu_server_cpu_percent,prove_cpu_percent"
+RE_SAMPLES_ROW_CPU = re.compile(r"^(\d+),(\d+),(\d+),(\d+),(\d*),([0-9.]*),([0-9.]*),([0-9.]*)$")
 RE_SAMPLES_FILE = re.compile(r"([^\s/]+)\.samples\.csv")
 
 
@@ -114,25 +124,71 @@ def sample_tables(path):
                 m = RE_SAMPLES_FILE.search(line)
                 name, rows = m.group(1) if m else "a table without a name", None
                 continue
-            if line == SAMPLES_HEADER:
+            if line in (SAMPLES_HEADER, SAMPLES_HEADER_CPU):
                 rows = []
                 tables.append((name, rows))
                 continue
-            m = RE_SAMPLES_ROW.match(line)
+            m = RE_SAMPLES_ROW.match(line) or RE_SAMPLES_ROW_CPU.match(line)
             if m and rows is not None:
-                rows.append([int(x or 0) for x in m.groups()])
+                # The first five columns as integers; the CPU columns, if any, as numbers or None.
+                g = m.groups()
+                rows.append([int(x or 0) for x in g[:5]] + [float(x) if x else None for x in g[5:]])
             else:
                 rows = None
     return [(n, r) for n, r in tables if r]
 
 
+RE_ELF_BYTES = re.compile(r"^elf_bytes (\d+)$")
+RE_ELF_SHA = re.compile(r"^elf_sha256 ([0-9a-f]{64})$")
+RE_VKEY = re.compile(r"^vkey_bytes32 (0x[0-9a-f]{64})$")
+RE_PROGRAM_LINE = re.compile(r"^PROGRAM bytes=(\d+) sha256=([0-9a-f]{64})$")
+
+
+def program_keys():
+    """{key: (bytes, sha256) of the guest file}, from the records that print crates/verifier/program.txt."""
+    keys = {}
+    for path in KEY_RECORDS:
+        if not os.path.exists(path):
+            continue
+        size = sha = None
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                line = line.rstrip("\n")
+                m = RE_ELF_BYTES.match(line)
+                if m:
+                    size, sha = int(m.group(1)), None
+                    continue
+                m = RE_ELF_SHA.match(line)
+                if m:
+                    sha = m.group(1)
+                    continue
+                m = RE_VKEY.match(line)
+                if m and size is not None and sha is not None:
+                    keys[m.group(1)] = (size, sha)
+    return keys
+
+
 def recorded_counts():
-    """{(prompt, reply): (cycles, gas)} of GPT-2 124M in mode checked, as recorded at milestone M3."""
-    runs, _ = load("m2_guest").parse(M3_TRANSCRIPT)
+    """{(program, (prompt, reply)): (cycles, gas, record)} of GPT-2 124M in mode checked: the program of
+    milestone M3 from its record, and each program of milestone M7 from the record of M7. A program is
+    (bytes, sha256) of its guest file."""
     out = {}
+    m3_program = None
+    with open(M3_TRANSCRIPT, encoding="utf-8") as f:
+        for line in f:
+            m = RE_PROGRAM_LINE.match(line.rstrip("\n"))
+            if m:
+                m3_program = (int(m.group(1)), m.group(2))
+    runs, _ = load("m2_guest").parse(M3_TRANSCRIPT)
     for r in runs:
         if r.get("mode") == "checked" and r.get("weights_bytes") == GPT2_WEIGHTS_BYTES and "cycles" in r:
-            out.setdefault((int(r["prompt"]), int(r["reply"])), (int(r["cycles"]), int(r["gas"])))
+            out.setdefault((m3_program, (int(r["prompt"]), int(r["reply"]))),
+                           (int(r["cycles"]), int(r["gas"]), "the record of milestone M3"))
+    if os.path.exists(M7_TRANSCRIPT):
+        for name, _, m7_runs in load("m7_guest").parse(M7_TRANSCRIPT):
+            for r in m7_runs:
+                out.setdefault((r["program"], r["size"]),
+                               (r["cycles"], r["gas"], f"the record of milestone M7, step {name}"))
     return out
 
 
@@ -148,12 +204,15 @@ def request_of(p):
     return (int(p["prompt"]), int(p["reply"])) if "prompt" in p else None
 
 
-def counts_of(p, recorded):
-    """(cycles, gas, where from) of a proof, or None."""
+def counts_of(p, recorded, keys=None):
+    """(cycles, gas, where from) of a proof, or None. A proof of GPT-2 124M whose key no record pairs
+    with a guest file has none: its counts would be a guess."""
     if p.get("cycles", "not-counted") != "not-counted":
         return int(p["cycles"]), int(p["gas"]), "SP1's executor in the same command"
-    if is_gpt2(p) and request_of(p) in recorded:
-        return (*recorded[request_of(p)], "the record of milestone M3")
+    keys = program_keys() if keys is None else keys
+    program = keys.get(p.get("vkey"))
+    if is_gpt2(p) and program and (program, request_of(p)) in recorded:
+        return recorded[(program, request_of(p))]
     return None
 
 
@@ -200,13 +259,20 @@ def print_cpu_note(proofs):
         print("  They say nothing about GPT-2 and do not predict a GPU: no rate is projected from them.")
 
 
+def program_of(p, keys=None):
+    """(bytes, sha256) of the guest file of a proof, by the hash of its key; None if no record pairs them."""
+    keys = program_keys() if keys is None else keys
+    return keys.get(p.get("vkey"))
+
+
 def projection_bases(proofs, recorded):
-    """{request: the first proof of it} for the proofs that a projection may start from."""
+    """{(program, request): the first proof of it} for the proofs that a projection may start from."""
     base = {}
+    keys = program_keys()
     for p in proofs:
         if (is_gpt2(p) and p["prover"] == "cuda" and p["kind"] == "compressed" and p["public_values_bytes"] != "0"
-                and counts_of(p, recorded)):
-            base.setdefault(request_of(p), p)
+                and counts_of(p, recorded, keys)):
+            base.setdefault((program_of(p, keys), request_of(p)), p)
     return base
 
 
@@ -216,10 +282,16 @@ def print_projections(proofs, recorded, bases=()):
     base = projection_bases(list(bases) + proofs, recorded)
     if not base:
         print("== projections")
-        print("  none: the file has no compressed proof of GPT-2 124M made with SP1's CUDA prover")
+        uncounted = [p for p in proofs if is_gpt2(p) and p["prover"] == "cuda" and p["kind"] == "compressed"]
+        if uncounted:
+            print("  none: no compressed proof of GPT-2 124M made with SP1's CUDA prover in the file has the cycles of "
+                  "its program on record (the hash of its key is paired with no guest file by a record)")
+        else:
+            print("  none: the file has no compressed proof of GPT-2 124M made with SP1's CUDA prover")
         return
-    for request, b in base.items():
-        targets = [t for t in TARGETS if t in recorded and sum(t) > sum(request)]
+    for (program, request), b in base.items():
+        # A projection stays inside one program: the rate of a proof applied to runs of the same program.
+        targets = [t for t in TARGETS if (program, t) in recorded and sum(t) > sum(request)]
         if targets:
             print_projection(b, targets, proofs, recorded)
 
@@ -232,14 +304,17 @@ def print_projection(b, targets, proofs, recorded):
     print(f"  {cycles / seconds:,.0f} cycles per second and {gas / seconds:,.0f} PGU per second (derived)")
     print("  The rate of one proof, applied to the recorded cycles and PGU of another request. The fixed part of a "
           "proof is inside the rate, and proving need not grow in proportion to either.")
+    program = program_of(b)
     for target in targets:
-        c, g = recorded[target]
+        c, g, where = recorded[(program, target)]
+        at = "at milestone M3" if where == "the record of milestone M3" else f"in {where}"
         by_cycles, by_gas = c * seconds / cycles, g * seconds / gas
-        print(f"  {target[0]} + {target[1]} tokens, {c:,d} cycles and {g:,d} PGU (measured at milestone M3): "
+        print(f"  {target[0]} + {target[1]} tokens, {c:,d} cycles and {g:,d} PGU (measured {at}): "
               f"{by_cycles:,.0f} s by cycles, {by_gas:,.0f} s by PGU, that is {by_cycles / 60:,.1f} and "
               f"{by_gas / 60:,.1f} minutes (projected)")
         for p in proofs:
-            if is_gpt2(p) and request_of(p) == target and p["prover"] == "cuda" and p["kind"] == "compressed":
+            if (is_gpt2(p) and request_of(p) == target and p["prover"] == "cuda" and p["kind"] == "compressed"
+                    and program_of(p) == program):
                 t = float(p["prove_s"])
                 print(f"    proved in {t:,.3f} s (measured): {t / by_cycles:.3f} times the projection by cycles, "
                       f"{t / by_gas:.3f} times the one by PGU (derived)")
@@ -248,14 +323,16 @@ def print_projection(b, targets, proofs, recorded):
 def print_full_request(proofs, recorded, bases=()):
     """The proof of the full request beside what each proof of a smaller request projects for it: the same
     arithmetic as print_projection, gathered in one place for the request that the yardstick is about."""
-    if FULL not in recorded:
-        return
     full = [p for p in proofs if is_gpt2(p) and request_of(p) == FULL and p["prover"] == "cuda" and p["kind"] == "compressed"]
-    smaller = [b for r, b in projection_bases(list(bases) + proofs, recorded).items() if sum(r) < sum(FULL)]
-    if not full or not smaller:
-        return
-    c, g = recorded[FULL]
     for p in full:
+        program = program_of(p)
+        if (program, FULL) not in recorded:
+            continue
+        c, g, _ = recorded[(program, FULL)]
+        smaller = [b for (pr, r), b in projection_bases(list(bases) + proofs, recorded).items()
+                   if pr == program and sum(r) < sum(FULL)]
+        if not smaller:
+            continue
         t = float(p["prove_s"])
         print(f"== the proof of {FULL[0]} + {FULL[1]} tokens, the full request, beside what the proofs of smaller "
               f"requests project for it")
@@ -294,6 +371,30 @@ def print_tables(tables):
         print(f"  {name}: {len(rows)} samples over {rows[-1][0] - rows[0][0]:,d} s; GPU utilisation 0 % in {busy.count(0)} of them "
               f"and 90 % or more in {sum(b >= 90 for b in busy)} (measured), {sum(busy) / len(busy):.1f} % on average over the "
               f"samples (derived); largest GPU memory in use {max(r[1] for r in rows):,d} MiB (measured)")
+        print_cpu(rows)
+
+
+def print_cpu(rows):
+    """Since milestone M8 a sample also has the CPU use since the sample before: of the machine, in percent
+    of all its CPUs, and of SP1's GPU server and of the proving command, in percent of one CPU. Shown for
+    the samples with the GPU idle, at 0 %, those with it busy, at 90 % or more, and those between."""
+    cpu = [r for r in rows if len(r) > 5 and r[5] is not None]
+    if not cpu:
+        return
+    mean = lambda xs: sum(xs) / len(xs)
+    for what, keep in [("the GPU at 0 %", lambda u: u == 0), ("the GPU at 1 to 89 %", lambda u: 0 < u < 90),
+                       ("the GPU at 90 % or more", lambda u: u >= 90)]:
+        group = [r for r in cpu if keep(r[2])]
+        if not group:
+            print(f"    CPU, samples with {what}: none")
+            continue
+        server = [r[6] for r in group if r[6] is not None]
+        prove = [r[7] for r in group if r[7] is not None]
+        print(f"    CPU, samples with {what}: {len(group)} of the {len(cpu)} that have CPU columns; the machine "
+              f"{mean([r[5] for r in group]):.1f} % busy on average, of all its CPUs; SP1's GPU server "
+              + (f"{mean(server):.1f} %" if server else "not running") + " and the proving command "
+              + (f"{mean(prove):.1f} %" if prove else "not seen") + " of one CPU on average (samples measured, "
+              "averages derived)")
 
 
 def timed_commands(path):

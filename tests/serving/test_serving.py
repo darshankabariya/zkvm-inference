@@ -124,6 +124,24 @@ class Record(unittest.TestCase):
             self.assertIn(line, out.stdout)
 
 
+class Proofs(unittest.TestCase):
+    """--proofs takes the proving side from one record instead of those of M5 and M6: milestone M8 proves
+    another program and states its own multiples. Tried here on the record of M6, which has one proof."""
+
+    def test_the_proofs_of_one_record(self):
+        out = run("--proofs", os.path.join(HERE, "..", "..", "research", "runs", "M6-exit-test.md"))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("multiple 2.05 x 10^5 at the faster level, 2.04 x 10^5 over all runs", out.stdout)
+        self.assertIn("no proof of 16 + 16 tokens in M6-exit-test.md", out.stdout)
+        self.assertNotIn("2.51 x 10^6", out.stdout)
+
+    def test_a_record_without_a_proof_and_a_missing_argument(self):
+        out = run("--proofs", os.path.join(HERE, "..", "..", "research", "runs", "M3-exit-test.md"))
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("no compressed proof of GPT-2 124M made on a GPU", out.stderr)
+        self.assertNotEqual(run("--proofs").returncode, 0)
+
+
 class Scripts(unittest.TestCase):
     def test_serve_gpt2_is_the_script_that_ran(self):
         with open(os.path.join(ROOT, "scripts", "serve-gpt2.py"), "rb") as f:
