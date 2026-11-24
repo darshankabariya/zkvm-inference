@@ -63,21 +63,24 @@ the conversation that produced a file must be able to follow it.
   M3 runs of the checked guest and hands their rates to `designs.py`; `m3_bounds.py` derives the bounds
   of the sums inside the check (SPEC-0002, section 7); `guest_loops.py` prints the inner loops of the
   built guest, and with `--sections` where its code lies; `m4_tamper.py` derives figures from the
-  recorded tamper cases of M4; `m5_proof.py` derives figures from recorded proofs (M5, M6 and M8) and projects only
-  from a proof of GPT-2 124M made on a GPU, and with `--m8` sets the proofs of the program of M7 beside those of
-  M3; `serving.py` derives the time to serve GPT-2 124M from the recorded serving run, and the multiple of
-  serving cost of each proof, with `--proofs` of the proofs of another record, and with `--design1` the projection
-  of design 1 on the full request at the rates of the proofs of M6 and M8; `m7_guest.py` derives the cycles
+  recorded tamper cases of M4; `m5_proof.py` derives figures from recorded proofs (M5, M6, M8 and the proof
+  of 64 + 64 tokens after M8) and projects only from a proof of GPT-2 124M made on a GPU, and with `--m8` sets
+  the proofs of the program of M7 beside those of M3; `serving.py` derives the time to serve GPT-2 124M from the
+  recorded serving run, and the multiple of serving cost of each proof, with `--proofs` of the proofs of another
+  record, and with `--design1` the projection of design 1 on the full request at the rates of the proofs of M6
+  and M8; `m7_guest.py` derives the cycles
   and prover gas of every step of milestone M7 from its recorded runs. A count or a rate that one script has is imported by the
   others, not copied.
 - `research/log.md` what was done and found, newest last. `research/evidence/` quotes from primary sources.
-  `research/runs/` one transcript per milestone exit test, and `serving-time.md` for the serving run of
-  GPT-2 124M: date, machine, versions, commands, output.
+  `research/runs/` one transcript per milestone exit test, `serving-time.md` for the serving run of
+  GPT-2 124M, and `M8-64x64.md` for the proof of 64 + 64 tokens made after milestone M8: date, machine,
+  versions, commands, output.
 - `scripts/` `test-all.sh` runs every test in the repository; each milestone adds its tests to it.
   `m0-exit-test.sh`, `m1-exit-test.sh`, `m2-exit-test.sh`, `m3-exit-test.sh`, `m4-exit-test.sh`,
   `m5-exit-test.sh` (part A of M5) and `m7-exit-test.sh` are the exit tests of the milestones; since M7
-  those of M2 to M5 run the program of M7. `m7-runs.sh` and `m7-keccak.sh` made the runs of M7. `m1-setup.sh`
-  makes the Python environment, downloads GPT-2 124M and converts it. `m5-guard.sh` runs a command with
+  those of M2 to M5 run the program of M7. `m7-runs.sh` and `m7-keccak.sh` made the runs of M7, and
+  `m7-runs.sh 64x64` the run of 64 + 64 tokens after M8. `m1-setup.sh` makes the Python environment, downloads
+  GPT-2 124M and converts it. `m5-guard.sh` runs a command with
   a limit on time and memory; `m5-bundle.sh`, `m5-gpu-setup.sh` and `m5-gpu-run.sh` are for the rented
   GPU machine; `m5-gpu-verify.sh` verifies here a proof that was copied off it.
   `m0-extra-runs.sh`, `m2-extra-runs.sh` and `m3-extra-runs.sh` make further runs beside an exit test.
@@ -102,7 +105,8 @@ the conversation that produced a file must be able to follow it.
   logits by SP1's Poseidon2 (D-011), and the code outside the products tuned. Those proofs were of the
   program of M3, and the verifier of M7 refuses them. Milestone M8 proved the program of M7 on the requests of
   16 + 16 and 512 + 512 tokens, once each, on a rented GPU machine of the same kind, with the CPU use sampled
-  beside the GPU.
+  beside the GPU; after it, on the owner's go-ahead, the request of 64 + 64 tokens too, once, on a machine of
+  the same kind.
 
 ## spike/m0 (milestone M0)
 
@@ -326,7 +330,8 @@ their records. The README is `crates/README.md`, "Proving and verifying".
   `python3 -I tests/serving/test_serving.py`.
 - Figures: measured values are recorded in `research/runs/M5-exit-test.md`, those of the proof of
   512 + 512 tokens in `research/runs/M6-exit-test.md`, and those of the proofs of the program of M7 in
-  `research/runs/M8-exit-test.md`; `model/m5_proof.py` derives the rest. The time to
+  `research/runs/M8-exit-test.md` and, for 64 + 64 tokens, `research/runs/M8-64x64.md`; `model/m5_proof.py`
+  derives the rest. The time to
   serve GPT-2 124M, measured after M6 with vLLM on the same model of card, is recorded in
   `research/runs/serving-time.md`; `model/serving.py` derives the multiples from it and the proving times.
   The serving scripts are `scripts/serve-gpt2.py`, the file that ran, and `scripts/serve-gpt2-gpu.sh`.
@@ -342,7 +347,8 @@ the same sponge, and the code outside the products tuned without changing an int
   `crates/sp1/src/digest.rs` (the permutation natively, the vectors of `tests/vectors/digests.txt`), the
   guest's `Precompile` and its line `hints digest` on standard error, and in `crates/model` the fused passes
   of `prim::attention_row`, `prim::quantise_with_max` and `prim::layer_norm`.
-- `scripts/m7-runs.sh` measures a program on both requests, with its `PROGRAM` line; `scripts/m7-keccak.sh`
+- `scripts/m7-runs.sh` measures a program on both requests, with its `PROGRAM` line (and, given `64x64`, on the
+  request of 64 + 64 tokens, for its proof after milestone M8); `scripts/m7-keccak.sh`
   measured the Keccak-256 variant, which the feature `hints-keccak` of `crates/guest` builds when
   `INTGPT2_GUEST_FEATURES` names it (`crates/sp1/build.rs`). That variant is never the recorded program.
   `scripts/m7-exit-test.sh` is the exit test; `model/m7_guest.py` derives the table of every step from
@@ -361,7 +367,8 @@ scripts of M5, and what the GPU waited for as far as the samples show it. The re
   tables of samples, and a line `CPU` per proof) and runs with `--log`, which adds SP1's own lines; in
   `model/m5_proof.py`, `--against` and `--m8` (each proof beside the proof of the same request by the program
   of M3, SP1's lines with the seconds between them, the throttling of the container); `model/serving.py
-  --proofs`. Their tests are in `tests/m5` and `tests/serving`, on made-up input that says so.
+  --proofs`. Their tests are in `tests/m5` and `tests/serving`, on made-up input that says so; those of the proof
+  of 64 + 64 tokens after M8 read its record and that of M8.
 - The readings of the container's cgroup files in the record were made by commands of the session on the
   machine, not by a script of the repository; the record says so where it quotes them.
 - What the GPU waited for is not established. In the samples with the GPU at 0 %, SP1's GPU server had been
@@ -369,8 +376,12 @@ scripts of M5, and what the GPU waited for as far as the samples show it. The re
   card's, or for something else, the samples cannot tell: SP1 prints nothing during the proof at the level info,
   and the server's source is not in cargo's registry. Say nothing about what the server does without its source
   or a finer log.
-- One proof of each request and program, on one machine. No security claim. The proofs are kept outside git,
-  and nothing of the rental is in a tracked file.
+- After M8, on the owner's go-ahead of 24 Nov 2026, the program of M7 proved the request of 64 + 64 tokens
+  (`tests/requests/gpt2-64x64.txt`, the request that milestone M5 proved with the program of M3) with the same
+  scripts, on a machine of the same kind: `research/runs/M8-64x64.md`. Its cycles and prover gas are those of
+  `scripts/m7-runs.sh 64x64` in that record, which `model/m5_proof.py` reads.
+- One proof of each request and program, each made on one machine. No security claim. The proofs are kept
+  outside git, and nothing of the rental is in a tracked file.
 
 ## When a figure in `docs/` changes
 

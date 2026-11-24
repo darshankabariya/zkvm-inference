@@ -320,3 +320,21 @@ research/runs/M8-exit-test.md`.
   established: SP1 prints nothing during the proof at the level the runs logged.
 - One proof of each request and program, on one machine; no security claim.
 
+After M8, 24 Nov 2026: **the program of M7 on 64 + 64 tokens.** On the owner's go-ahead the same day, the request
+of 64 + 64 tokens that milestone M5 proved with the program of M3 was proved with the program of M7 too, once, on a
+machine of the same kind, and the proof was verified on the laptop against the key of M7, with the same ten changed
+cases refused. Commands and output: [`research/runs/M8-64x64.md`](research/runs/M8-64x64.md). Derived figures:
+`python3 -I model/m5_proof.py research/runs/M8-64x64.md --against research/runs/M5-exit-test.md` and `python3 -I
+model/serving.py --proofs research/runs/M8-64x64.md`.
+
+| 64 + 64 tokens | Program of M3 (M5) | Program of M7 | Grade |
+|---|---|---|---|
+| Proving | 1441.584 s | 1204.220 s | measured, one proof each |
+| M7 over M3: proving, cycles, prover gas | | 0.835, 0.935, 0.863 | derived |
+| Multiple of serving cost | 1.02 x 10^6 | 8.54 x 10^5 | derived |
+| Samples with the GPU at 0 % | 99 of 281 | 91 of 237 | measured |
+
+As on 16 + 16 tokens, the proving time fell by more than the cycles and the gas; the GPU was at 0 % in a larger share
+of the samples than with the program of M3, 38.4 % against 35.2 % (derived), and what it waited for is not
+established. One proof of each request and program; no security claim.
+

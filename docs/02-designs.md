@@ -243,21 +243,26 @@ that is not a check: its regions are 36.63 % of the cycles of the full request i
 softmax rows alone 12.23 % (derived).
 
 **On a GPU (milestone M8, 24 Nov 2026)** the program of M7 proved the full request in 4673.533 s and 16 + 16 tokens
-in 893.255 s, on a machine with the same hardware as the proofs of M5 and M6 (measured, one proof each;
-`../research/runs/M8-exit-test.md`; ratios `python3 -I model/m5_proof.py --m8`):
+in 893.255 s, on a machine with the same hardware as the proofs of M5 and M6, and after M8 the request of 64 + 64
+tokens in 1204.220 s (measured, one proof each; `../research/runs/M8-exit-test.md` and
+`../research/runs/M8-64x64.md`; ratios `python3 -I model/m5_proof.py --m8` and `python3 -I model/m5_proof.py
+research/runs/M8-64x64.md --against research/runs/M5-exit-test.md`):
 
 | Request | Proving, program of M3 | Proving, program of M7 | M7 over M3: proving | cycles | prover gas |
 |---|---|---|---|---|---|
 | 16 + 16 tokens | 1048.124 s | 893.255 s | 0.852 | 0.978 | 0.954 |
+| 64 + 64 tokens, after M8 | 1441.584 s | 1204.220 s | 0.835 | 0.935 | 0.863 |
 | 512 + 512 tokens | 6358.076 s | 4673.533 s | 0.735 | 0.852 | 0.690 |
 
-Grades: proving times measured; cycles and gas measured in the records of M3 and M7; ratios derived. On the full
-request the proving time fell by less than the gas and by more than the cycles; on the short one by more than
-both, from one proof of each. The multiple of serving cost of the full request went from 2.05 x 10^5 to
-1.51 x 10^5 (derived; `python3 -I model/serving.py --proofs research/runs/M8-exit-test.md`). The GPU was still
-at 0 % in 24.3 % of the samples of the full request, against 25.5 % with the program of M3; in the seconds before
-those samples SP1's GPU server had been working on the CPUs, and what the GPU waited for is not established (the
-record, section 9).
+Grades: proving times measured; cycles and gas measured in the records of M3 and M7, and for 64 + 64 tokens with
+the program of M7 in the record of its proof; ratios derived. On the full request the proving time fell by less
+than the gas and by more than the cycles; on the two shorter ones by more than both, from one proof of each. The
+multiple of serving cost of the full request went from 2.05 x 10^5 to 1.51 x 10^5, and that of 64 + 64 tokens
+from 1.02 x 10^6 to 8.54 x 10^5 (derived; `python3 -I model/serving.py --proofs research/runs/M8-exit-test.md`
+and `--proofs research/runs/M8-64x64.md`). The GPU was still at 0 % in 24.3 % of the samples of the full
+request, against 25.5 % with the program of M3, and in 38.4 % of those of 64 + 64 tokens, against 35.2 %; in the
+seconds before those samples SP1's GPU server had been working on the CPUs, and what the GPU waited for is not
+established (`../research/runs/M8-exit-test.md`, section 9, and `../research/runs/M8-64x64.md`, section 10).
 
 **Design 1 on the same card, for comparison (projected, 24 Nov 2026).** Design 1 was not run on the full request
 and not proved. Its cycles project to 8.599 x 10^11 from the run of milestone M2, and its prover gas to
