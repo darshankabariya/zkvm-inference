@@ -666,7 +666,11 @@ def report(paths, shown, bases=(), bases_shown="", against=()):
     base_proofs = parse(bases)[0] if bases else []
     recorded = recorded_counts()
     starts = f"projected from the proofs of GPT-2 124M on a GPU in: {bases_shown}; " if bases else ""
-    print(f"measured inputs: {shown}; {starts}cycles and PGU of GPT-2 124M: research/runs/M3-exit-test.md")
+    # The counts of a proof of a program of milestone M7 come from the record of M7; each proof's line names it.
+    m7 = any(c and "milestone M7" in c[2] for c in (counts_of(p, recorded) for p in proofs))
+    counts_from = "research/runs/M3-exit-test.md" + (" and research/runs/M7-exit-test.md, as the line of each proof "
+                                                     "says" if m7 else "")
+    print(f"measured inputs: {shown}; {starts}cycles and PGU of GPT-2 124M: {counts_from}")
     print_proofs(proofs, recorded)
     print_cpu_note(proofs)
     print_projections(proofs, recorded, base_proofs)

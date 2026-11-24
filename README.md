@@ -315,9 +315,10 @@ research/runs/M8-exit-test.md`.
 | Peak resident memory of SP1's GPU server | 24,851,451,904 bytes | 32,620,949,504 bytes | measured |
 | Samples with the GPU at 0 % | 58 of 178 | 222 of 915 | measured |
 
-- While the GPU was idle, SP1's GPU server kept working on the CPUs, about as much as while the GPU was busy, and
-  the container it ran in reached its quota of CPU time in 11.2 % of its periods (derived). What the server
-  computed then SP1 does not print at the level the runs logged; it is not established.
+- In the samples with the GPU at 0 %, SP1's GPU server had been working on the CPUs about as much as before the
+  samples with it busy (derived). Over the whole of the full request, the only proof with readings of it, the
+  container reached its quota of CPU time in 11.2 % of its periods (derived). What the GPU waited for is not
+  established: SP1 prints nothing during the proof at the level the runs logged.
 - One proof of each request and program, on one machine; no security claim.
 
 ## Repository map

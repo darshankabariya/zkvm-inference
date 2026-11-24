@@ -359,9 +359,11 @@ scripts of M5, and what the GPU waited for as far as the samples show it. The re
   --proofs`. Their tests are in `tests/m5` and `tests/serving`, on made-up input that says so.
 - The readings of the container's cgroup files in the record were made by commands of the session on the
   machine, not by a script of the repository; the record says so where it quotes them.
-- What the GPU waited for is narrowed to the work of SP1's GPU server on the CPUs and not established further:
-  SP1 prints nothing during the proof at the level info, and the server's source is not in cargo's registry.
-  Say nothing about what the server does without its source or a finer log.
+- What the GPU waited for is not established. In the samples with the GPU at 0 %, SP1's GPU server had been
+  working on the CPUs, but whether the GPU waited for that work, for copies between the machine's memory and the
+  card's, or for something else, the samples cannot tell: SP1 prints nothing during the proof at the level info,
+  and the server's source is not in cargo's registry. Say nothing about what the server does without its source
+  or a finer log.
 - One proof of each request and program, on one machine. No security claim. The proofs are kept outside git,
   and nothing of the rental is in a tracked file.
 

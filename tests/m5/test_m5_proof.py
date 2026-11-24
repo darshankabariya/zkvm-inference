@@ -76,6 +76,10 @@ class Milestone8(unittest.TestCase):
         with open(os.path.join(HERE, "made-up-gpu-run-m8.txt"), encoding="utf-8") as f:
             self.assertTrue(f.readline().startswith("MADE UP FOR A TEST."))
 
+    def test_the_first_line_names_the_record_of_m7_for_a_proof_of_its_program(self):
+        self.assertIn("cycles and PGU of GPT-2 124M: research/runs/M3-exit-test.md and research/runs/M7-exit-test.md, "
+                      "as the line of each proof says", self.out.splitlines()[0])
+
     def test_the_cpu_columns_by_how_busy_the_gpu_was(self):
         # Four of the five samples have CPU columns: two with the GPU at 0 %, two at 95 %.
         self.assertIn("CPU, samples with the GPU at 0 %: 2 of the 4 that have CPU columns; the machine 10.0 % busy on "

@@ -2224,16 +2224,17 @@ price and the funds are in the session's report to the owner, not in a tracked f
 
 ### What was found
 
-1. **The cheaper guest gives a cheaper proof**: 0.735 times the proving time on the full request, on the same
-   hardware, with 0.690 times the gas and 0.852 times the cycles of the program of M3; on 16 + 16 tokens 0.852
+1. **The cheaper guest gave a cheaper proof**, in one proof of each: 0.735 times the proving time on the full
+   request, on the same hardware, with 0.690 times the gas and 0.852 times the cycles of the program of M3; on 16 + 16 tokens 0.852
    times, with 0.954 and 0.978 (derived). Gas came closer than cycles in both, and within the program of M7 the
    full request took 1.052 times what the proof of 16 + 16 projects for it by gas and 0.886 times by cycles
    (derived). One proof of each request and program.
 2. **The multiple of serving cost of the full request is 1.51 x 10^5**, from 2.05 x 10^5; that of 16 + 16 tokens
    2.14 x 10^6, from 2.51 x 10^6 (derived; one L40S over one L40S).
 3. **The GPU still waits about as often**: at 0 % in 24.3 % of the samples of the full request, against 25.5 %
-   with the program of M3 (derived). In those samples SP1's GPU server was working on the CPUs about as much as
-   when the GPU was busy, 1,168.6 % against 1,226.0 % of one CPU on average, and the client was idle (derived).
+   with the program of M3 (derived). In the seconds before those samples SP1's GPU server had been working on the
+   CPUs about as much as before the samples with the GPU busy, 1,168.6 % against 1,226.0 % of one CPU on average,
+   and the client was idle (derived). Whether the GPU waited for that work is not established.
 4. **The container reached its CPU quota**: a quota of 23.04 CPUs, of which it used 12.45 on average during the
    full request, and it was throttled in 11.2 % of its periods (derived). Whether that lengthened the GPU's idle
    times, the readings, a minute apart, cannot show.
@@ -2245,12 +2246,13 @@ price and the funds are in the session's report to the owner, not in a tracked f
 
 ### Incidents
 
-- Copying the bundle of 931,624,960 bytes from the laptop to the machine took 24 minutes 18 seconds; the set-up
-  after it about four minutes. The rental took 2 hours 9 minutes in all.
+- Copying the bundle of 931,624,960 bytes from the laptop to the machine went from 01:17:59Z to 01:42:17Z, longer
+  than the set-up after it, which had ended by 01:46:41Z. The machine was rented from 01:16:28Z to 03:25:38Z.
 - A command of the session that was to end its loop of readings on the machine used `pkill -f`, which matched the
   command's own shell, so it ended before it did anything: the case that the plan's "Rental safety" warns of. It
-  was run again without it; the files were then copied off and checked, and the machine was given back 2 minutes
-  15 seconds after the last line of the run.
+  was run again without it; the files were then copied off and checked. The proof's line `end` is at 03:22:49Z,
+  the session's watcher, which looked every 30 seconds, saw the run's last line at 03:23:23Z, and the machine was
+  given back at 03:25:38Z.
 - The bundle was made at `da059e4`, then the head of this branch, and not at the head commit of M7's pull request,
   `bf2d846`, as the plan words it: the CPU columns that this exit test asks for are in `scripts/m5-gpu-run.sh`,
   which the bundle carries, and came with `da059e4`. No file under `crates/` differs between the two commits, and
