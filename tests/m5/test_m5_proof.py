@@ -215,6 +215,19 @@ class Permits(unittest.TestCase):
         self.assertIn("samples inside that time: 6, with the GPU at 0 % in 5; at those moments the permit was held, before "
                       "its `Proving shard` in 2; held, after its `Proving shard` in 1; free in 2", self.text)
 
+    def test_the_steps_of_the_tasks_of_core_shards(self):
+        # Task a: tracing chunk at 1 s, core permit 3 to 5 s, normalize 7 to 7.5 s; task b: 2 s, 5 to 6 s, 8 to 9 s.
+        other = os.path.join(HERE, "made-up-m9-permits", "gpu-16x16-20260102T000000Z.prove.txt")
+        with open(other, encoding="utf-8") as f:
+            self.assertTrue(f.readline().startswith("MADE UP FOR A TEST. Not a measurement"))
+        out = subprocess.run([sys.executable, "-I", SCRIPT, "--permits", other], capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("the 2 tasks of a core shard with both permits, each from its `tracing chunk at clk range`: before "
+                      "the core permit 5.0 s in all, median 3.000 s; core permit held 3.0 s in all, median 2.000 s; between "
+                      "the two permits 4.0 s in all, median 2.000 s; normalize permit held 1.5 s in all, median 1.000 s; "
+                      "1.35 tasks in flight on average", out.stdout)
+        self.assertIn("no table of samples beside it", out.stdout)
+
     def test_durations_as_rust_prints_them(self):
         spec = importlib.util.spec_from_file_location("m5_proof", SCRIPT)
         module = importlib.util.module_from_spec(spec)

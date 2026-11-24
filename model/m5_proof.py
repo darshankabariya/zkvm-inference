@@ -782,6 +782,8 @@ def print_configurations(paths, tables):
 RE_DEBUG_LINE = re.compile(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+)Z\s+(TRACE|DEBUG|INFO|WARN|ERROR)\s+(.*)$")
 RE_PERMIT = re.compile(r"^(.*?)sp1_hypercube::prover::permits: permit acquired for (\S+)\s*$")
 RE_PROVING_SHARD = re.compile(r"^(.*?)sp1_gpu_jagged_tracegen(?:::\S+)?: Proving shard\s*$")
+RE_TASK = re.compile(r"ProveShard\{[^}]*task_id=([^ }]+)[^}]*\}")
+RE_TRACING_CHUNK = re.compile(r"sp1_prover::worker::prover::core: tracing chunk at clk range")
 DURATION_UNITS = {"s": 1.0, "ms": 1e-3, "µs": 1e-6, "us": 1e-6, "ns": 1e-9}
 
 
@@ -810,9 +812,11 @@ def permit_kind(spans):
     return "other"
 
 
-def permit_intervals(path):
+def permit_intervals(path, tasks=None):
     """(window, intervals, shards): the proving window (start, end) from the server's lines, every permit as
-    (taken, released, kind) and the times of the lines `Proving shard`, all in seconds since 1970."""
+    (taken, released, kind) and the times of the lines `Proving shard`, all in seconds since 1970. If `tasks` is a
+    dict, it gets for every task of a core shard (its span `ProveShard`, by task id) the time of its line `tracing
+    chunk at clk range` and its permits, as {"start": t, "permits": [(taken, released, kind)]}."""
     window, intervals, shards = [None, None], [], []
     for line in run_lines(path):
         m = RE_DEBUG_LINE.match(line)
@@ -824,10 +828,15 @@ def permit_intervals(path):
         elif rest.endswith("Destroying key"):
             window[1] = t
         mp = RE_PERMIT.match(rest)
+        task = RE_TASK.search(rest) if tasks is not None else None
         if mp:
             held = duration(mp.group(2))
             intervals.append((t - held, t, permit_kind(mp.group(1))))
+            if task:
+                tasks.setdefault(task.group(1), {"start": None, "permits": []})["permits"].append(intervals[-1])
             continue
+        if task and RE_TRACING_CHUNK.search(rest):
+            tasks.setdefault(task.group(1), {"start": None, "permits": []})["start"] = t
         if RE_PROVING_SHARD.match(rest):
             shards.append(t)
     return tuple(window), intervals, shards
@@ -841,7 +850,8 @@ def print_permits(paths):
     import bisect
     for path in paths:
         name = os.path.basename(path).replace(".prove.txt", "")
-        (start, end), intervals, shards = permit_intervals(path)
+        tasks = {}
+        (start, end), intervals, shards = permit_intervals(path, tasks)
         if start is None or end is None:
             print(f"  {name}: no `Proving with mode` and `Destroying key` lines")
             continue
@@ -883,6 +893,7 @@ def print_permits(paths):
             print(f"    the permit free: {head:,.1f} s before the first permit; {tail - tail_held:,.1f} s of the "
                   f"{tail:,.1f} s after the last core shard's permit, when only recursion proofs were left; "
                   f"{middle:,.1f} s between")
+        print_tasks(tasks, span)
         samples = path.replace(".prove.txt", ".samples.csv")
         if not os.path.exists(samples):
             print("    no table of samples beside it")
@@ -904,6 +915,37 @@ def print_permits(paths):
         busy = [r for r in rows if start <= r[8] <= end]
         print(f"    samples inside that time: {len(busy)}, with the GPU at 0 % in {len(idle)}; at those moments the permit was "
               + "; ".join(f"{what} in {n}" for what, n in counts.items()))
+
+
+def print_tasks(tasks, span):
+    """The steps of a core worker's task, from its lines: from `tracing chunk at clk range` (the record of the
+    shard, then its traces, made on the CPU) to taking the core shard's permit; holding it; from releasing it to
+    taking the normalize proof's permit (on the CPU: the verification of the shard proof, if on, and the run of
+    the recursion program); holding that one. The tasks in flight on average are the sum of their times over the
+    proving time."""
+    steps = {"before the core permit": [], "core permit held": [], "between the two permits": [],
+             "normalize permit held": []}
+    total = 0.0
+    for task in tasks.values():
+        core = [x for x in task["permits"] if x[2].startswith("a core shard")]
+        norm = [x for x in task["permits"] if x[2] == "a normalize proof"]
+        if task["start"] is None or len(core) != 1 or len(norm) != 1:
+            continue
+        (ca, cb, _), (na, nb, _) = core[0], norm[0]
+        steps["before the core permit"].append(ca - task["start"])
+        steps["core permit held"].append(cb - ca)
+        steps["between the two permits"].append(na - cb)
+        steps["normalize permit held"].append(nb - na)
+        total += nb - task["start"]
+    n = len(steps["core permit held"])
+    if not n:
+        return
+    def median(xs):
+        xs = sorted(xs)
+        return xs[len(xs) // 2]
+    print(f"    the {n:,d} tasks of a core shard with both permits, each from its `tracing chunk at clk range`: "
+          + "; ".join(f"{what} {sum(xs):,.1f} s in all, median {median(xs):.3f} s" for what, xs in steps.items())
+          + f"; {total / span:.2f} tasks in flight on average")
 
 
 def print_beside(proofs, beside):
