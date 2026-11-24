@@ -36,7 +36,9 @@ The program of a proof is the hash of its verifying key (`vkey=` in its line); t
 the text of crates/verifier/program.txt pair that hash with the guest's file. The program of milestone
 M3, which milestones M5 and M6 proved, has its runs in research/runs/M3-exit-test.md (model/m2_guest.py
 parses it); the programs of milestone M7 have theirs in research/runs/M7-exit-test.md (model/m7_guest.py
-parses it). Both are imported, not copied.
+parses it); the program of M7 on 64 + 64 tokens, which milestone M7 did not run, has its run in
+research/runs/M8-64x64.md, the record of the proof of that request made after milestone M8, in a section
+"### Step 64x64" that the same parser reads. All are imported, not copied.
 
 What it prints:
 - every proof of the file with its times, sizes and memory;
@@ -69,6 +71,8 @@ M6_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M6-exit-test.md")
 M3_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M3-exit-test.md")
 M7_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M7-exit-test.md")
 M8_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M8-exit-test.md")
+# The proof of 64 + 64 tokens made after milestone M8; its record has the run of that request in SP1's executor.
+M8_64_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M8-64x64.md")
 # The records that print the text of crates/verifier/program.txt, which pairs a key with a guest file.
 KEY_RECORDS = [os.path.join(HERE, "..", "research", "runs", n) for n in ("M5-exit-test.md", "M7-exit-test.md")]
 GB = 1e9
@@ -191,8 +195,9 @@ def program_keys():
 
 def recorded_counts():
     """{(program, (prompt, reply)): (cycles, gas, record)} of GPT-2 124M in mode checked: the program of
-    milestone M3 from its record, and each program of milestone M7 from the record of M7. A program is
-    (bytes, sha256) of its guest file."""
+    milestone M3 from its record, each program of milestone M7 from the record of M7, and the program of M7
+    on 64 + 64 tokens from the record of its proof made after milestone M8. A program is (bytes, sha256) of its
+    guest file."""
     out = {}
     m3_program = None
     with open(M3_TRANSCRIPT, encoding="utf-8") as f:
@@ -210,6 +215,11 @@ def recorded_counts():
             for r in m7_runs:
                 out.setdefault((r["program"], r["size"]),
                                (r["cycles"], r["gas"], f"the record of milestone M7, step {name}"))
+    if os.path.exists(M8_64_TRANSCRIPT):
+        for name, _, runs in load("m7_guest").parse(M8_64_TRANSCRIPT):
+            for r in runs:
+                out.setdefault((r["program"], r["size"]),
+                               (r["cycles"], r["gas"], f"research/runs/M8-64x64.md, step {name}"))
     return out
 
 
@@ -666,10 +676,14 @@ def report(paths, shown, bases=(), bases_shown="", against=()):
     base_proofs = parse(bases)[0] if bases else []
     recorded = recorded_counts()
     starts = f"projected from the proofs of GPT-2 124M on a GPU in: {bases_shown}; " if bases else ""
-    # The counts of a proof of a program of milestone M7 come from the record of M7; each proof's line names it.
-    m7 = any(c and "milestone M7" in c[2] for c in (counts_of(p, recorded) for p in proofs))
-    counts_from = "research/runs/M3-exit-test.md" + (" and research/runs/M7-exit-test.md, as the line of each proof "
-                                                     "says" if m7 else "")
+    # The counts of a proof of a program of milestone M7 come from the record of M7, or for 64 + 64 tokens from the
+    # record of that proof; each proof's line names it.
+    sources = [c[2] for c in (counts_of(p, recorded) for p in proofs) if c]
+    more = [record for record, mark in (("research/runs/M7-exit-test.md", "milestone M7"),
+                                        ("research/runs/M8-64x64.md", "M8-64x64.md"))
+            if any(mark in s for s in sources)]
+    counts_from = "research/runs/M3-exit-test.md" + (" and " + " and ".join(more) + ", as the line of each proof says"
+                                                     if more else "")
     print(f"measured inputs: {shown}; {starts}cycles and PGU of GPT-2 124M: {counts_from}")
     print_proofs(proofs, recorded)
     print_cpu_note(proofs)
