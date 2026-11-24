@@ -3276,6 +3276,19 @@ word were taken up in one round, in the commit after `58b4bc1`; it changed no pr
   tests hold the repository's digest to as before.
 - Section 4 ran at `aa832d9`, before `5bdc649` added two lines of output: said in section 4.
 
+After that round, at its commit `208c364`, the two exit tests whose program check it changed were run again in
+the working folder, `scripts/m5-exit-test.sh` and then `scripts/m4-exit-test.sh`. Their output is not recorded
+here beyond these lines of it, which are the same as in section 4 but for the wall time:
+
+```
+IDENTICAL: the guest program is the recorded one (crates/verifier/program.txt), and its runs are in research/runs/M7-exit-test.md
+M5 EXIT TEST, PART A, PASSED
+IDENTICAL: the guest program is the recorded one (crates/verifier/program.txt), and its runs are in research/runs/M7-exit-test.md
+TAMPER cases=29 passed=29 failed=0 guest_wall_s=662.3
+IDENTICAL: the control executed the cycles and reported the prover gas of the recorded run of the same program on the same request
+M4 EXIT TEST PASSED
+```
+
 ## 6. Not done, and limits
 
 - Nothing was proved: this is SP1's executor. Whether the lower prover gas gives a shorter proving time on a
