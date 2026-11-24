@@ -57,7 +57,7 @@ def objdump():
                              text=True).stdout.strip()
     found = glob.glob(os.path.join(sysroot, "lib", "rustlib", "*", "bin", "llvm-objdump"))
     if not found:
-        sys.exit("no llvm-objdump in the 'succinct' Rust toolchain (README.md, 'Set up')")
+        sys.exit("no llvm-objdump in the 'succinct' Rust toolchain (BUILDING.md, 'Set up')")
     return found[0]
 
 

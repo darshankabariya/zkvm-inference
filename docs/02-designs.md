@@ -264,6 +264,22 @@ request, against 25.5 % with the program of M3, and in 38.4 % of those of 64 + 6
 seconds before those samples SP1's GPU server had been working on the CPUs, and what the GPU waited for is not
 established (`../research/runs/M8-exit-test.md`, section 9, and `../research/runs/M8-64x64.md`, section 10).
 
+**Design 1 on the same card, for comparison (projected, 24 Nov 2026).** Design 1 was not run on the full request
+and not proved. Its cycles project to 8.599 x 10^11 from the run of milestone M2, and its prover gas to
+8.211 x 10^11 PGU at the 0.9548 PGU per cycle of that run. At the cycles and the gas per second of proving of the
+two proofs of the full request above, that is 166,619 to 247,300 s of proving, 46.3 to 68.7 hours on one L40S,
+and a multiple of serving cost of 5.38 x 10^6 to 7.99 x 10^6 (projected; `python3 -I model/serving.py
+--design1`). Design 2 took 26.2 to 38.9 times less proving time with the program of M3 and 35.7 to 52.9 times
+less with the program of M7 (projected). The assumptions: design 1 proves at the cycles or the gas per second of
+design 2 on the same card, which was not tried, and the PGU per cycle of the plain guest on the short request
+holds on the full one.
+
+| Full request on one L40S | Proving | Multiple of serving cost | Grade |
+|---|---|---|---|
+| Design 1, ordinary code | 166,619 to 247,300 s | 5.38 x 10^6 to 7.99 x 10^6 | projected |
+| Design 2, program of M3 (M6) | 6358.076 s | 2.05 x 10^5 | measured; multiple derived |
+| Design 2, program of M7 (M8) | 4673.533 s | 1.51 x 10^5 | measured; multiple derived |
+
 **Design 2, proved on a GPU.** Milestone M5, part B: on 22 Nov 2026 the checked guest of M3, unchanged, was
 proved for the request of 16 + 16 tokens, and after it for the request of 64 + 64 tokens, on a rented GPU
 machine with one NVIDIA L40S, with SP1 6.10.0's CUDA prover, as compressed proofs, SP1's constant-size kind

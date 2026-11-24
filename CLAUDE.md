@@ -41,6 +41,10 @@ the conversation that produced a file must be able to follow it.
 
 ## Layout
 
+- `README.md` is the short overview: why, what was achieved, how it would be used, what is next, and the
+  grades. `RESULTS.md` holds every measured table, milestone by milestone, and `BUILDING.md` the repository
+  map, set-up, tests and how to reproduce each number (both moved out of `README.md` on 24 Nov 2026). A
+  figure that changes is changed in all three where it appears.
 - `docs/` is research only: the research map (`docs/README.md`), question, baseline, designs, prior art,
   choice of zkVM, open questions, sources, FAQ. No build planning goes here.
 - `specs/` specifications. A spec that has not been reviewed says "Draft" at the top and makes no security
@@ -62,8 +66,9 @@ the conversation that produced a file must be able to follow it.
   recorded tamper cases of M4; `m5_proof.py` derives figures from recorded proofs (M5, M6, M8 and the proof
   of 64 + 64 tokens after M8) and projects only from a proof of GPT-2 124M made on a GPU, and with `--m8` sets
   the proofs of the program of M7 beside those of M3; `serving.py` derives the time to serve GPT-2 124M from the
-  recorded serving run, and the multiple of
-  serving cost of each proof, with `--proofs` of the proofs of another record; `m7_guest.py` derives the cycles
+  recorded serving run, and the multiple of serving cost of each proof, with `--proofs` of the proofs of another
+  record, and with `--design1` the projection of design 1 on the full request at the rates of the proofs of M6
+  and M8; `m7_guest.py` derives the cycles
   and prover gas of every step of milestone M7 from its recorded runs. A count or a rate that one script has is imported by the
   others, not copied.
 - `research/log.md` what was done and found, newest last. `research/evidence/` quotes from primary sources.
