@@ -69,7 +69,8 @@ How to read it:
   fresh clone.** That commit holds every program, script and test that this record runs; after it, documents were
   changed, the comments at the top of three scripts were made to name the runs of M8, and this file was written;
   no command, program or test changed, but for the first line that `model/m5_proof.py` prints for proofs of the
-  program of M7, which the round of fixes after the verifiers corrected (section 11): section 8 was run with it. The clone had no downloaded files, no
+  program of M7, which the first round of fixes after the verifiers corrected and gave a test (section 11):
+  section 8 was run with it. The clone had no downloaded files, no
   Python environment and no build output; what a command needed, the commands above it made. From outside the
   clone came the tools of `README.md`, "Set up", with `protoc` 29.4 from the working copy's `.tools` (the variable
   `PROTOC`), the packages in the caches of cargo and uv, GPT-2's downloaded files (section 7) and the 21 files
@@ -98,9 +99,9 @@ How to read it:
   the two process columns are this run's processes alone. **A sample's CPU columns are the use over the interval
   since the sample before, about 5 s, and its GPU columns what `nvidia-smi` gave at the moment of the sample**: "the
   samples with the GPU at 0 %" below are samples whose GPU reading was 0 %, with the CPU use of the seconds before
-  them. The machine's column sums every field of the line `cpu`, `guest` and `guest_nice` among them, which the
-  kernel also counts inside `user` and `nice` (proc(5)), and counts `steal` as busy; the raw counters were not kept,
-  so whether those fields were zero is not known. The line `CPU` of each proof in the logs averages an empty cell of
+  them. The machine's column sums every field of the line `cpu`, `guest` and `guest_nice` among them, which may
+  also be counted inside `user` and `nice`, and counts `steal` as busy; the raw counters were not kept, so whether
+  those fields were zero is not known. The line `CPU` of each proof in the logs averages an empty cell of
   the server or of the command as 0; the figures of section 8 leave empty cells out.
 - **GPU memory and utilisation are samples**, one about every 5 s, as `nvidia-smi` gave them at that moment. A peak
   between two samples is not seen, and utilisation is what `nvidia-smi` reports, not a measurement of how much of
@@ -2059,8 +2060,8 @@ section 8, derived):
 - **The GPU was idle in about the same share of the samples as with the program of M3.** It was at 0 % in 222 of
   the 915 samples of the proof of 512 + 512 tokens (24.3 %) and in 58 of the 178 of 16 + 16 (32.6 %); with the
   program of M3 in 317 of 1,241 (25.5 %) and 75 of 205 (36.6 %). It was at 90 % or more in 163 and 34 of them.
-- **In the samples with the GPU at 0 %, SP1's GPU server had been working on the CPUs about as much as in those
-  with the GPU busy.** Over the seconds before the samples with the GPU at 0 %, the server used 1,168.6 % of one CPU
+- **In the samples with the GPU at 0 %, SP1's GPU server had still been working on the CPUs.** Over the seconds
+  before the samples with the GPU at 0 %, the server used 1,168.6 % of one CPU
   on average during the proof of 512 + 512 tokens and 1,083.4 % during 16 + 16; before those with the GPU at 90 % or
   more, 1,226.0 % and 1,257.1 %. The proving command, SP1's client, was at 3.4 % and 1.1 % of one CPU before the
   samples with the GPU at 0 %, and the machine as a whole, all its 192 CPUs and other containers' work with them, at
@@ -2091,7 +2092,8 @@ section 8, derived):
   program of M3, with 0.978 times the cycles and 0.954 times the PGU. For 512 + 512 tokens the fall, 0.735 times,
   lies between that of the PGU, 0.690, and that of the cycles, 0.852. One proof of each program and request: how much
   of a ratio is the program and how much the run is not established. The container of part B of M5 had the same
-  `cpu.max` and `memory.max` as this one (`research/runs/M5-exit-test.md`, part B); those of M6 were not recorded.
+  `cpu.max` and `memory.max` as this one, as the session that made that run reported them
+  (`research/runs/M5-exit-test.md`, part B, the table of the machine); those of M6 were not recorded.
 - Fixing what makes the GPU wait is not part of M8 (`plan/BUILD-PLAN.md`).
 
 ### 10. Tests
@@ -2155,7 +2157,7 @@ tracked otherwise.
 | What the GPU waited for | **failed**: section 9 holds, but five sentences elsewhere claimed more than it shows: `CLAUDE.md` and `plan/ROADMAP.md` said what the GPU waits for was "narrowed" to the GPU server's CPU work, and `docs/05-open-questions.md` "narrowed, not answered", where section 9 says the samples cannot tell; `README.md` and `plan/BUILD-PLAN.md` put the share of throttled periods, a figure of the whole proof, inside "while the GPU was idle". The SP1 citations hold |
 | The rules | PASS: nothing of the rental in a tracked file, no claim of soundness or security, dates as the rules ask, the stop rule checked. Worth a word: durations worked out by hand from clock times, and no sentence saying that no GitHub token was on the machine |
 
-**The round of fixes**, in the commit after `1db2c96`:
+**The first round of fixes**, in the commit after `1db2c96`, `2f8dd83`:
 
 - The time between the run's last line and the return of the machine is now given as clock times, in the record
   and in the log, and so are the other durations that were worked out by hand.
@@ -2175,3 +2177,22 @@ tracked otherwise.
 - Left as they were, as the verifier wrote them, worth a word only: after a second try of a proof, the samples could
   follow the wrong GPU server and `window_of` would take the first try's window; a test of the CPU columns could
   read a made-up file between two of its writes. No proof of M8 was tried twice.
+
+**Round 1**, at `2f8dd83`: verifier B passed every check, with notes worth a word only. Verifier A passed points 1,
+2 and 4 (the quoted blocks unchanged, section 8 equal to the scripts' output, every figure traced) and failed point 3
+on one wording: "over the whole proof", in `README.md`, `plan/BUILD-PLAN.md` and `docs/05-open-questions.md`, claimed
+more than the readings of the container, which cover 180 s to 4,681 s after the start of the proof of 512 + 512
+tokens, whose line `end` came at 4,736 s. It found the clock times of the session consistent with the files.
+
+**The second round of fixes**, in the commit after `2f8dd83`, wording only:
+
+- The share of throttled periods is that of the readings during the proof, in the three places.
+- The quota of the container of M5 is quoted as the session that made that run reported it.
+- How the machine's column counts `guest` and `guest_nice` is said without a citation that was not read again here.
+- Section 9's heading and `README.md` say that the GPU server had still been working on the CPUs in the samples with
+  the GPU at 0 %, with the figures, instead of "about as much", which fits the full request better than 16 + 16
+  tokens.
+- "How to read it" says that the first round also added a test.
+- Left as they were, worth a word only: `print_against` matches a table of samples to a proof by the size of its
+  request only, and for a file with proofs of the program of M7 the first line of `model/m5_proof.py` names the
+  record of M3 even when no count from it is used. The pull request of M8 says where the bundle was made and why.
