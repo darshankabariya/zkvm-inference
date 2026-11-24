@@ -34,7 +34,9 @@ what is still a guess. It contains no build planning; that lives in `../plan/`.
     On 23 Nov 2026 the full request of 512 + 512 tokens: 6358.076 s of proving on the same kind of machine, a
     proof of 1,276,755 bytes, verified in the same way (measured; "What milestone M6 showed"). Its serving
     time was measured afterwards on the same model of card, with vLLM: proving the full request took
-    2.05 x 10^5 times serving it, one L40S over one L40S (derived; `01-baseline.md`, section 6). No security claim is made for the check: a
+    2.05 x 10^5 times serving it, one L40S over one L40S (derived; `01-baseline.md`, section 6). On 24 Nov 2026
+    the cheaper program of milestone M7 was proved the same way, on the same hardware: the full request in
+    4673.533 s of proving, a multiple of 1.51 x 10^5 (measured and derived; "What milestone M8 showed"). No security claim is made for the check: a
     changed input that was refused says nothing about the ones that were not tried.
 
 ## The three paths
