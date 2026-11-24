@@ -683,7 +683,8 @@ class M9Runs(unittest.TestCase):
         self.assertFalse(any(line.startswith("512x512") for line in self.runs()))
 
     def test_the_time_left_holds_at_least_45_minutes(self):
-        # 1.5 times the larger of 30 minutes and the slowest run: 2,700 s at least, however fast the runs are.
+        # 1.5 times the larger of 30 minutes and the slowest run: 2,700 s before the first run, when no run has a time;
+        # after a fast first run the floor is the same, since the slowest only grows from 30 minutes (not tried here).
         out = self.start("--no-full", M9_CAP_SECONDS="2650")
         self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
         self.assertIn("less than 1.5 times 1800 s for run m1-R1", out.stdout)

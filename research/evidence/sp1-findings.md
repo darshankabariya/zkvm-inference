@@ -1225,11 +1225,14 @@ two points at once.
 `src/riscv/global.rs`, 61 to 63). The others are made on the CPU, in rayon's pool, chip by chip into the pinned
 buffer (`sp1-gpu/crates/jagged_tracegen/src/lib.rs`, 719 to 806, the rayon task at 760 to 784), and so are the
 preprocessed traces of a shard (368 to 429). Of the eight chips of the recursion's machine (`compress_machine`,
-`crates/recursion/machine/src/machine.rs`, 89 to 98), five make their traces on the GPU (`BaseAlu`, `ExtAlu`,
-`Poseidon2Wide`, `PrefixSumChecks`, `Select`), and three on the CPU: `MemoryConst`, `MemoryVar` and `PublicValues`,
-for which the `supports_device_*` functions return false (`sp1-gpu/crates/tracegen/src/recursion/mod.rs`, 19 to 33
-and 65 to 79). (Corrected in the round of fixes after the verifiers of M9: this sentence said first that all the
-chips of the recursion make their traces on the GPU.) Before that, still on the CPU, the
+`crates/recursion/machine/src/machine.rs`, 89 to 98), four make their main and their preprocessed traces on the
+GPU (`BaseAlu`, `ExtAlu`, `Poseidon2Wide`, `Select`); `PrefixSumChecks` makes its main trace on the GPU and its
+preprocessed trace on the CPU, since it overrides only `supports_device_main_tracegen`
+(`sp1-gpu/crates/tracegen/src/recursion/prefix_sum_checks.rs`, 12 to 15; the default, `src/lib.rs`, 369 to 371); and
+three make both on the CPU: `MemoryConst`, `MemoryVar` and `PublicValues`, for which the `supports_device_*`
+functions return false (`sp1-gpu/crates/tracegen/src/recursion/mod.rs`, 19 to 33 and 65 to 79). (Corrected in the
+rounds of fixes after the verifiers of M9: this sentence said first that all the chips of the recursion make their
+traces on the GPU, then that five do.) Before that, still on the CPU, the
 core worker runs the shard's chunk again to make its record and its dependencies (`crates/prover/src/worker/prover/core.rs`,
 335 to 581).
 

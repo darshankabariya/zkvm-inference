@@ -147,8 +147,9 @@ read here, except where a section is named:
 - **The bundle** was made with `scripts/m5-bundle.sh 16x16` at commit `f227c88`, then the head of this branch, and was
   149,340,160 bytes with the SHA-256 `44732529...1bd3`; on each machine its SHA-256 was printed again, the same,
   `sha256sum -c SHA256SUMS` passed for every file in it, and its `commit.txt` named `f227c88`. Section 7 makes it again
-  from that commit. After it nothing under `scripts/` changed and, under `crates/`, only `crates/README.md` (section 7,
-  the last command). The hints of 512 + 512 tokens were not in it: machine 1 made them with the witness command and held
+  from that commit. After it, up to the recorded commit, nothing under `scripts/` changed and, under `crates/`, only
+  `crates/README.md` (section 7, the last command); the rounds of fixes after the verifiers then changed the header
+  of `scripts/m9-gpu-runs.sh`, a comment (section 12). The hints of 512 + 512 tokens were not in it: machine 1 made them with the witness command and held
   them to the record of M7 before any proof (section 3, its log).
 - **The machines.** Machine 1 was rented at 20:55:27Z and given back at 22:33:07Z on 24 Nov 2026; copying the bundle to
   it went from 20:57:08Z to 20:59:53Z, and its set-up started at 21:00:22Z, the time that `nvidia-smi` printed at its
@@ -192,8 +193,9 @@ read here, except where a section is named:
 A fresh clone at the recorded commit, with nothing uncommitted, and the files copied off the two machines copied
 into `out/m9/gpu-m1` and `out/m9/gpu-m2`, which git ignores. The SHA-256 of each file that the machine listed in
 `sums-mN.txt`, computed there before the file was copied, is checked against that list (`OK` for each), and each `.xz`
-copy unpacks to its `.prove.txt`. Three files of each folder are not in that list, because the session made them:
-`sums-mN.txt` itself, `copy-list-mN.txt` and `card-and-limits.txt`; only the SHA-256 printed here, on this Mac, covers
+copy unpacks to its `.prove.txt`. Three files of each folder are not in that list: `sums-mN.txt` itself and
+`copy-list-mN.txt`, which the command that made the list wrote beside it, and `card-and-limits.txt`, which a command
+of the session wrote on this Mac from a reading on the machine; only the SHA-256 printed here, on this Mac, covers
 them.
 
 ```
@@ -3446,8 +3448,9 @@ the table at the top, derived by section 8):
   proving had the GPU at 0 %, both with the permit free.
 - **Inside the permit**, the time before a shard's `Proving shard` line, while its traces were being made and copied
   to the card (they are laid out on the card after that line: H15), was 40.1 s of the 289.9 s that core shards held it
-  in R1 and 5.9 s of 267.9 s in R5. For normalize proofs it was 47.4 s and 48.8 s; their traces are made on the card
-  for five of the eight chips of the recursion and on the CPU for the other three (H15).
+  in R1 and 5.9 s of 267.9 s in R5. For normalize proofs it was 47.4 s and 48.8 s; of the eight chips of the
+  recursion, four make their traces on the card, one its main trace on the card and its preprocessed trace on the
+  CPU, and three both on the CPU (H15).
 - **Per shard, machine 2 was slower on both sides of the permit**: its median core shard took 3.604 s from the start
   of its record to taking the permit (1.879 s on machine 1), 1.068 s between its two permits (0.544 s), and held the
   core permit 0.517 s (0.444 s) and the normalize permit 0.277 s (0.198 s). Its container was throttled in 12.5 % of
@@ -3556,7 +3559,7 @@ otherwise.
 
 | Check | Result |
 |---|---|
-| The citations of section H15 | **failed** on one of 30: "The chips of the recursion make their traces on the GPU" is wrong for three of the eight chips of the recursion's machine, `MemoryConst`, `MemoryVar` and `PublicValues` (`sp1-gpu/crates/tracegen/src/recursion/mod.rs`, 19 to 33 and 65 to 79; `crates/recursion/machine/src/machine.rs`, 89 to 98). The other 29 hold, line numbers included |
+| The citations of section H15 | **failed** on one of 30: "The chips of the recursion make their traces on the GPU" is wrong for three of the eight chips of the recursion's machine, `MemoryConst`, `MemoryVar` and `PublicValues` (`sp1-gpu/crates/tracegen/src/recursion/mod.rs`, 19 to 33 and 65 to 79; `crates/recursion/machine/src/machine.rs`, 89 to 98), and, as round 1 found, for the preprocessed trace of a fourth, `PrefixSumChecks`. The other 29 hold, line numbers included |
 | `scripts/m5-gpu-run.sh` and `scripts/m9-gpu-runs.sh` | PASS: `tests/m5/test_scripts.py` passed; the settings and the CPU limit reach the server and its executor, the counters are read with the right units, the debug filter drops the lines at level debug and no other, the plan's rule and stop rules are as the plan words them, and the server's environment is printed only for the variables a run set. Noted: the header of `scripts/m9-gpu-runs.sh` said less than its code about the time left (the code keeps a floor of 30 minutes), and two failed runs may be up to six proving commands |
 | `model/m5_proof.py` and `model/serving.py --proofs` | PASS: their tests passed; the outputs that the records of M5, M6, M8, M8-64x64 and the serving run quote are the same as before M9, and those of this record are what the scripts print |
 | Sections 9 and 10 | **failed** on three sentences: "for normalize proofs, whose traces the card makes itself" repeats the error of H15; "while its traces were being made, copied and laid out on the card" puts the layout before `Proving shard`, which comes before it (`lib.rs`, 985 and 987 to 1003); and in R5 "because a shard now waited for the permit" says more than section 5 shows: splitting the time at the line `Using fixed PK` with a script of its own, the verifier found the step on the CPU about as long in R4 and R5 and the wait after it longer, a wait for a pinned buffer or for the permit, which the lines cannot tell apart. Noted besides: "the permit shows most of it on the CPU side" is a share that no script prints; `main_tracegen` is used by compress proofs, not by every recursion proof; and `docs/README.md` dated the full request 25 Nov 2026, not 24 Nov 2026 (UTC) |
@@ -3567,7 +3570,8 @@ otherwise.
 - `research/log.md`: the time the permit was held is given as 439.6 s, 441.0 s and 474.8 s, one proof each; and the
   settings of R4 are no longer said to be "within what two runs might differ".
 - Section H15: three of the eight chips of the recursion make their traces on the CPU, with file and line, and a note
-  that the sentence was corrected; `main_tracegen` is used by compress proofs and, with a fixed key, by core shards.
+  that the sentence was corrected (round 1 found that a fourth makes its preprocessed trace on the CPU: below);
+  `main_tracegen` is used by compress proofs and, with a fixed key, by core shards.
 - Section 9: the time before `Proving shard` is that of making the traces and copying them to the card, the layout
   coming after; normalize proofs make the traces of three of their chips on the CPU; in R5 the longer time to the core
   permit is not put down to the permit, since the wait may be for a buffer; the settings of R4 are said to be one proof
@@ -3575,7 +3579,7 @@ otherwise.
   m2-R1 against M8 (1.076 times), is named; the median hold of a core permit is given for R4 and R1.
 - Section 10: the machines' difference is given by the permit's free and held times of section 5, not as a share.
 - Section 1 says which three files the machine's list does not cover; "How to read it" gives the lines at level debug
-  of every proof, and says what changed after the recorded commit.
+  of every proof of GPT-2 124M, and says what changed after the recorded commit.
 - `scripts/m9-gpu-runs.sh`: its header says the time left must hold 1.5 times the larger of 30 minutes and the slowest
   run, and that two failed runs may be up to six proving commands; a test holds the floor
   (`test_the_time_left_holds_at_least_45_minutes`). No code changed.
@@ -3585,4 +3589,21 @@ otherwise.
 - Left as it was: verifier B's split of the time before the core permit at `Using fixed PK` came from a script of its
   own and is not quoted as a figure; adding it to `model/m5_proof.py` is left for a later milestone.
 
-<<<round1>>>
+**Round 1**, at `b3ed7c3`. Verifier A passed three of its four tasks: no line inside a block of sections 1 to 8 had
+changed, section 8 was still what the scripts print, and each of its points was fixed as above; it failed the fourth on
+one place, the sizes of the `.prove.txt` files that `CLAUDE.md` gave and no line of this record does, and noted that
+the last command of section 7 now also lists the header of `scripts/m9-gpu-runs.sh`, which the text beside it did not
+say, and that the first run on a machine may be up to twelve proving commands, not six, as it makes the smallest proof
+first. Verifier B passed two of its four checks, the header and test of `scripts/m9-gpu-runs.sh` and the rules, and
+failed two on one detail: of the five chips of the recursion that the fix put on the GPU, `PrefixSumChecks` makes only
+its main trace there and its preprocessed trace on the CPU (`sp1-gpu/crates/tracegen/src/recursion/prefix_sum_checks.rs`,
+12 to 15; the trait's default, `src/lib.rs`, 369 to 371), in H15 and in section 9.
+
+**The second round of fixes**, in the commit after `b3ed7c3`, wording and comments only:
+
+- H15 and section 9: four chips of the recursion make both their traces on the GPU, `PrefixSumChecks` its main trace,
+  and three both on the CPU; section 12 says what round 1 found.
+- `CLAUDE.md` gives no sizes of the `.prove.txt` files; the text beside the bundle says what changed under `scripts/`
+  after the recorded commit; section 1 says who wrote the three files that the machine's list does not cover.
+- `scripts/m9-gpu-runs.sh`: its header gives up to twelve proving commands for R1; the comment of its new test says that
+  it tries the floor before the first run only.

@@ -40,8 +40,8 @@
 # (the plan's rule). Fastest means the smallest `prove_s` of the RESULT lines. A run whose proof the
 # verifier refused is recorded and left out of the choice (the plan's stop rule); a run that fails
 # otherwise is made once more, and a second failure ends the runs. Inside each run scripts/m5-gpu-run.sh
-# itself tries a proof that fails within two minutes up to three times, so two failed runs may be up to
-# six proving commands.
+# itself tries each of its proofs up to three times when one fails within two minutes, so two failed runs
+# may be up to six proving commands, and for R1, whose runs make the smallest proof first, up to twelve.
 #
 # The time left: a run of 16 + 16 tokens starts only if at least 1.5 times the larger of 30 minutes and
 # the slowest run so far is left; the full request only if 1.3 times what the fastest run of
