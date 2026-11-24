@@ -871,6 +871,18 @@ def print_permits(paths):
             waits.sort()
             print(f"    from taking a permit to its `Proving shard`: {sum(waits):,.1f} s in all, median {waits[len(waits) // 2]:.3f} s, "
                   f"largest {waits[-1]:.3f} s")
+        # Where the permit was free: before the first permit, after the last core shard's (the end of the proof,
+        # when only recursion proofs are left), and between.
+        cores = [x for x in inside if x[2].startswith("a core shard")]
+        if inside and cores:
+            head = max(inside[0][0] - start, 0.0)
+            last_core = cores[-1][1]
+            tail_held = sum(min(b, end) - max(a, last_core) for a, b, _ in inside if b > last_core)
+            tail = end - last_core
+            middle = (span - held) - head - (tail - tail_held)
+            print(f"    the permit free: {head:,.1f} s before the first permit; {tail - tail_held:,.1f} s of the "
+                  f"{tail:,.1f} s after the last core shard's permit, when only recursion proofs were left; "
+                  f"{middle:,.1f} s between")
         samples = path.replace(".prove.txt", ".samples.csv")
         if not os.path.exists(samples):
             print("    no table of samples beside it")
