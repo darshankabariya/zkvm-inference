@@ -167,6 +167,10 @@ class Milestone9(unittest.TestCase):
         self.assertIn("| m1-R2 | 16 + 16 | 16 | SP1_WORKER_NUM_CORE_WORKERS=8 | 600.000 | 1.200 | 45.0 | 50.0 | 8.00 | "
                       "8.00 | 0.0 % |", self.text)
 
+    def test_the_first_proofs_of_two_machines(self):
+        self.assertIn("  16 + 16 tokens, the first proof on each of two machines, with the same settings: m1-R1 500.000 s, "
+                      "m2-R1 700.000 s; m1-R1 over m2-R1 0.714, m2-R1 over m1-R1 1.400", self.text)
+
     def test_a_file_without_run_lines_has_no_such_table(self):
         out = run(os.path.join(HERE, "made-up-gpu-run-m8.txt"))
         self.assertNotIn("configuration of its run", out.stdout)

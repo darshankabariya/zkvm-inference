@@ -771,6 +771,20 @@ def print_configurations(paths, tables):
             cells += ["-"] * 5
         print(line)
         rows_out.append(cells)
+    # The first proof of a request on each machine beside the first on the machine before it in the file: the same
+    # configuration only if their RUN lines say so, which the line names.
+    seen = {}
+    for c in configs:
+        label = c["run"].get("label", "-")
+        machine = label.split("-", 1)[0] if "-" in label else label
+        key = request_of(c["result"])
+        seen.setdefault(key, {}).setdefault(machine, (label, float(c["result"]["prove_s"]), describe_run(c["run"])[1]))
+    for key, machines in seen.items():
+        items = list(machines.values())
+        for (la, ta, sa), (lb, tb, sb) in zip(items, items[1:]):
+            same = "the same settings" if sa == sb else "other settings"
+            print(f"  {key[0]} + {key[1]} tokens, the first proof on each of two machines, with {same}: {la} {ta:,.3f} s, "
+                  f"{lb} {tb:,.3f} s; {la} over {lb} {ta / tb:.3f}, {lb} over {la} {tb / ta:.3f}")
     print("  As a table:")
     print("  | Run | Tokens | CPUs | Settings | Proving, s | Over the first on its machine | GPU, mean % | Samples at 0 %, "
           "% | Container CPUs, mean | GPU server CPUs, mean | Periods throttled |")
