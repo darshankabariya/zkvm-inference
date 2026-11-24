@@ -142,6 +142,29 @@ class Proofs(unittest.TestCase):
         self.assertNotEqual(run("--proofs").returncode, 0)
 
 
+class Design1(unittest.TestCase):
+    """--design1 projects design 1 on the full request from the records: the cycles of model/m2_guest.py and the
+    rates of the proofs of M6 and M8. The figures are those the documents quote."""
+
+    def test_the_projection_from_the_records(self):
+        out = run("--design1")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        for line in [
+            "cycles 8.599e+11 (projected by model/m2_guest.py from the run of milestone M2, 16 + 16 tokens)",
+            "at the 0.9548 PGU per cycle of that run (23,056,097,599 PGU over 24,147,804,228 cycles, measured)",
+            "(3,477,268 cycles and 4,927,720 PGU per second; derived): 247,300 s by cycles, 166,619 s by gas",
+            "(4,030,567 cycles and 4,625,638 PGU per second; derived): 213,352 s by cycles, 177,500 s by gas",
+            "design 1: 166,619 to 247,300 s of proving, 46.3 to 68.7 hours; multiple of serving cost "
+            "5.38 x 10^6 to 7.99 x 10^6, over b = 3.0962e-02 s (projected)",
+            "multiple 2.05 x 10^5: design 1 takes 26.2 to 38.9 times as long (projected)",
+            "multiple 1.51 x 10^5: design 1 takes 35.7 to 52.9 times as long (projected)",
+        ]:
+            self.assertIn(line, out.stdout)
+
+    def test_design1_takes_no_other_argument(self):
+        self.assertNotEqual(run("--design1", "x").returncode, 0)
+
+
 class Scripts(unittest.TestCase):
     def test_serve_gpt2_is_the_script_that_ran(self):
         with open(os.path.join(ROOT, "scripts", "serve-gpt2.py"), "rb") as f:

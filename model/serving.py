@@ -4,6 +4,7 @@ measured at milestones M5 and M6, over the GPU-seconds to serve one reply, measu
 model of card (research/runs/serving-time.md).
 
 Run: python3 -I model/serving.py [file] [--proofs record]
+     python3 -I model/serving.py --design1
 
 Nothing measured is typed in here. The serving side is read from a file, by default the record
 research/runs/serving-time.md; the file may also be a log of scripts/serve-gpt2.py, or what
@@ -28,6 +29,14 @@ What it prints:
 - the time of one request served alone, which is not the yardstick, and proving over it;
 - how busy the GPU was in the samples, for each stretch in which a model was in GPU memory.
 
+With --design1 it prints instead what design 1, the forward pass as ordinary code with no check, would take to
+prove the full request on the same card, and its multiple: a projection, since design 1 was neither run on that
+request nor proved. Its cycles are the projection of model/m2_guest.py from the recorded run of milestone M2, its
+prover gas those cycles at the PGU per cycle of that run; the rates are the cycles and the gas per second of
+proving of each proof of the full request in the records of milestones M6 and M8 (research/runs/M6-exit-test.md,
+research/runs/M8-exit-test.md), whose counts model/m5_proof.py pairs with them. The assumptions are printed with
+it.
+
 What the multiple is and is not. The proving time is that of SP1's prover alone: the reply, the hints and
 the key were made before it and are not in it. The serving time is of the float GPT-2 124M in bfloat16,
 the proof is of the integer GPT-2 124M of SPEC-0003: the same architecture and size, not the same
@@ -44,6 +53,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_RECORD = os.path.join(HERE, "..", "research", "runs", "serving-time.md")
 PROOF_RECORDS = [os.path.join(HERE, "..", "research", "runs", name)
                  for name in ["M5-exit-test.md", "M6-exit-test.md"]]
+# The proofs of the full request whose rates the projection of design 1 uses: the programs of M3 and M7.
+DESIGN1_RECORDS = [os.path.join(HERE, "..", "research", "runs", name)
+                   for name in ["M6-exit-test.md", "M8-exit-test.md"]]
+
+FULL = (512, 512)        # the request of the yardstick (docs/00-question.md)
 
 RE_FULL = re.compile(r"^RESULT full-load (.*)$")
 RE_SINGLE = re.compile(r"^SUMMARY single (.*)$")
@@ -233,11 +247,74 @@ def print_samples(samples):
               f"warming up and the requests served alone, not only the timed runs")
 
 
-USAGE = "usage: python3 -I model/serving.py [file] [--proofs record]"
+def full_request_rates(records=None):
+    """[(record, prove_s, cycles, gas)] of each compressed proof of GPT-2 124M of the full request made on a
+    GPU in the records, with the cycles and prover gas of its program in SP1's executor, as
+    model/m5_proof.py pairs them."""
+    m5 = load("m5_proof")
+    recorded, keys = m5.recorded_counts(), m5.program_keys()
+    out = []
+    for path in records or DESIGN1_RECORDS:
+        proofs, _ = m5.parse([path])
+        for p in proofs:
+            if (p["command"] == "prove" and p["prover"] == "cuda" and p["kind"] == "compressed"
+                    and m5.is_gpt2(p) and m5.request_of(p) == FULL):
+                counts = m5.counts_of(p, recorded, keys)
+                if counts is None:
+                    sys.exit(f"{path}: a proof of the full request whose program has no recorded counts")
+                out.append((os.path.relpath(path, os.path.join(HERE, "..")), float(p["prove_s"]), counts[0], counts[1]))
+    if not out:
+        sys.exit("no proof of the full request in the records")
+    return out
+
+
+def print_design1(b):
+    """Design 1 on the full request, proved on the card of the proofs: projected."""
+    n = FULL[0]
+    if n not in b:
+        sys.exit(f"no serving time of {n} + {n} tokens")
+    best = b[n][0]
+    m2 = load("m2_guest").recorded()
+    cycles = m2["full_request_projected"]
+    per_cycle = m2["gas"] / m2["cycles"]
+    gas = cycles * per_cycle
+    print(f"== design 1, the forward pass as ordinary code, on the request of {n} + {n} tokens, proved on the card "
+          f"of the proofs (projected: design 1 was neither run on this request nor proved)")
+    print(f"  cycles {cycles:.3e} (projected by model/m2_guest.py from the run of milestone M2, "
+          f"{m2['prompt']} + {m2['reply']} tokens); prover gas {gas:.3e} PGU, at the {per_cycle:.4f} PGU per cycle "
+          f"of that run ({m2['gas']:,d} PGU over {m2['cycles']:,d} cycles, measured)")
+    times, ours = [], []
+    for where, prove, c, g in full_request_rates():
+        by_cycles, by_gas = cycles / (c / prove), gas / (g / prove)
+        times += [by_cycles, by_gas]
+        ours.append((where, prove, by_cycles, by_gas))
+        print(f"  at the rate of the proof in {where}, {prove:.3f} s of proving of {c:,d} cycles and {g:,d} PGU "
+              f"({c / prove:,.0f} cycles and {g / prove:,.0f} PGU per second; derived): {by_cycles:,.0f} s by cycles, "
+              f"{by_gas:,.0f} s by gas")
+    lo, hi = min(times), max(times)
+    print(f"  design 1: {lo:,.0f} to {hi:,.0f} s of proving, {lo / 3600:.1f} to {hi / 3600:.1f} hours; multiple of "
+          f"serving cost {sci(lo / best)} to {sci(hi / best)}, over b = {best:.4e} s (projected)")
+    for where, prove, by_cycles, by_gas in ours:
+        print(f"  beside the proof of design 2 in {where}, {prove:.3f} s (measured), multiple {sci(prove / best)}: "
+              f"design 1 takes {lo / prove:.1f} to {hi / prove:.1f} times as long (projected)")
+    print("  assumptions: design 1 proves at the cycles or the gas per second of design 2 on the same card; the PGU "
+          "per cycle of the plain guest on the short request holds on the full one; the projection of cycles of "
+          "model/m2_guest.py, with its own assumptions")
+
+
+USAGE = "usage: python3 -I model/serving.py [file] [--proofs record] | --design1"
 
 
 def main():
     args = sys.argv[1:]
+    if args == ["--design1"]:
+        runs, _, _ = parse(DEFAULT_RECORD)
+        check_runs(runs)
+        print("measured inputs: serving research/runs/serving-time.md; proving "
+              f"{', '.join(os.path.relpath(r, os.path.join(HERE, '..')) for r in DESIGN1_RECORDS)}; the plain guest "
+              "research/runs/M2-exit-test.md")
+        print_design1(serving_b(runs))
+        return
     records = None
     if "--proofs" in args:
         at = args.index("--proofs")

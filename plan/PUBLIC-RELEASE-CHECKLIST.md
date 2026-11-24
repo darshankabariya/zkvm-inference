@@ -35,9 +35,10 @@ Tick every box in one pull request. The switch from private to public is the own
 
 - [ ] The README says in its first lines what exists: since milestone M5 a command that proves and a
       verifier, and of GPT-2 one proof of each of three requests, of 16 + 16 and 64 + 64 tokens (M5) and of
-      the full request of 512 + 512 tokens (M6), with no security claim; and the multiple of serving cost
-      of GPT-2 124M measured since on the same model of card, 2.05 x 10^5 for the full request, with what it is
-      not (one L40S over one L40S, serving untuned, float served and integer proved), if that is still true. Since milestone M2 there is a
+      the full request of 512 + 512 tokens (M6), and of the cheaper program of M7 one proof each of 16 + 16 and
+      512 + 512 tokens (M8), with no security claim; and the multiple of serving cost of GPT-2 124M measured
+      since on the same model of card, 1.51 x 10^5 for the full request since M8, with what it is not (one L40S
+      over one L40S, serving untuned, float served and integer proved), if that is still true. Since milestone M2 there is a
       guest program, and since milestone M3 it checks its matrix products instead of computing them; the README
       must not present the check as sound or secure.
 - [ ] The rental provider's clause on benchmarks was decided on before any proving time measured on a
@@ -76,8 +77,8 @@ Tick every box in one pull request. The switch from private to public is the own
       for this repository; no third-party text was added to them since.
 - [ ] Token ids that GPT-2 wrote are tracked: `tests/expected/gpt2-int.greedy.txt` and
       `tests/requests/gpt2-16x16.txt` (greedy replies of 16 tokens to this repository's own prompts),
-      `tests/requests/gpt2-512x512.txt` (512 tokens), and the transcripts, as the README's table of what is
-      tracked says; the one of M5 has the replies of 16 and of 64 tokens in hexadecimal, the one of M6 the
+      `tests/requests/gpt2-512x512.txt` (512 tokens), and the transcripts, as the table of what is tracked in
+      `BUILDING.md`, "Set up", says; the one of M5 has the replies of 16 and of 64 tokens in hexadecimal, the one of M6 the
       reply of 512 tokens.
       GPT-2's licence says its notices "need not be included with content created by the Software";
       confirm that reading before going public.

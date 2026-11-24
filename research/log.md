@@ -2276,3 +2276,31 @@ price and the funds are in the session's report to the owner, not in a tracked f
 - The proof of 64 + 64 tokens was not made again; the plan has no 64 + 64 for M8.
 - The whole suite was not run for the record; the quick suite and the exit test of part A of M5 were (record,
   section 10).
+
+## 24 Nov 2026: the README made a short overview; its tables moved to RESULTS.md and BUILDING.md
+
+On the owner's request, `README.md` became a short overview for a reader new to the project: why it exists, the
+idea, what was achieved, how the pieces would fit in a data centre, and what is still pending, with links to
+the rest. Nothing was measured or derived for it; every figure it quotes is one of the records or of a script
+under `model/`, with its grade. The long sections it held were moved unchanged: the status paragraph, "What is
+known so far" and "What has been run" to `RESULTS.md`; the repository map, "Set up" (with "Set up, M5" and the
+table of what is tracked), "Run the tests" and "Reproduce the numbers" to `BUILDING.md`. "How numbers are
+graded", "Credit" and "Licence" stay in the README. Records written before this entry that cite `README.md`,
+"Set up", or "What has been run", mean those sections in their new files; both files say so at the top.
+Changed beside them: `CLAUDE.md` (Layout: what the three files hold), `plan/PUBLIC-RELEASE-CHECKLIST.md` (the
+proofs of M8 and the multiple since M8 in the item on the README; where the table of what is tracked now is),
+and the message of `model/guest_loops.py` that points at "Set up". The section of the README on a data centre
+describes how the built prover and verifier would be used; the queue, the delivery of proofs and serving the
+integer model are not built, and it says so.
+
+## 24 Nov 2026: what design 1 would take to prove the full request, projected
+
+The owner asked what the first idea, design 1 (the forward pass as ordinary code, no check), would cost against
+what is proved now. `model/serving.py --design1` projects it from the records, nothing typed in: the 8.599 x 10^11
+cycles that `model/m2_guest.py` projects for the full request from the run of M2, its prover gas at the 0.9548 PGU
+per cycle of that run, and the cycles and gas per second of proving of the two proofs of the full request (M6,
+program of M3; M8, program of M7). Result: 166,619 to 247,300 s of proving on one L40S, 46.3 to 68.7 hours, a
+multiple of serving cost of 5.38 x 10^6 to 7.99 x 10^6, so 35.7 to 52.9 times the proving time of M8 (all
+projected). It assumes that design 1 proves at design 2's rate per cycle or per unit of gas, which was not tried.
+Added to `docs/02-designs.md` ("Design 1 on the same card"), `RESULTS.md` (serving section), the README (the
+table "From the first idea to today"), `BUILDING.md` and `CLAUDE.md`; a test in `tests/serving/test_serving.py`.
