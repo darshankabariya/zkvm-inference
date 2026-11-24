@@ -164,14 +164,14 @@ tracked file), and the links to the pull requests.
 
 ## Prompt for milestone M9 (written 25 Nov 2026)
 
-For one unattended session, overnight. The plan of M9 is pull request #PRNUM (branch `plan-m9-2026-11-25`).
+For one unattended session, overnight. The plan of M9 is pull request #16 (branch `plan-m9-2026-11-25`).
 
 ```
 One unattended session, overnight: milestone M9 of plan/BUILD-PLAN.md, "feed the GPU". I am asleep; nobody
 will answer questions until morning.
 
-Start: `git status` must be clean. The plan is pull request #PRNUM (branch plan-m9-2026-11-25). Run
-`gh pr view PRNUM --repo darshankabariya/zkvm-inference --json state`. If it is MERGED: `git checkout main`,
+Start: `git status` must be clean. The plan is pull request #16 (branch plan-m9-2026-11-25). Run
+`gh pr view 16 --repo darshankabariya/zkvm-inference --json state`. If it is MERGED: `git checkout main`,
 `git pull https://github.com/darshankabariya/zkvm-inference.git main`, and check that plan/BUILD-PLAN.md has
 the section "Milestone M9". If it is not merged: `git checkout plan-m9-2026-11-25`, and say in your pull
 request that it carries the plan's commits. Then `git checkout -b m9-feed-gpu-<today's date>`; all work goes
