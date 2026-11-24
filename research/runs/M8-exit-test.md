@@ -2180,8 +2180,8 @@ tracked otherwise.
 
 **Round 1**, at `2f8dd83`: verifier B passed every check, with notes worth a word only. Verifier A passed points 1,
 2 and 4 (the quoted blocks unchanged, section 8 equal to the scripts' output, every figure traced) and failed point 3
-on one wording: "over the whole proof", in `README.md`, `plan/BUILD-PLAN.md` and `docs/05-open-questions.md`, claimed
-more than the readings of the container, which cover 180 s to 4,681 s after the start of the proof of 512 + 512
+on one wording: "over the whole proof", in `plan/BUILD-PLAN.md` and `docs/05-open-questions.md`, and "over the whole
+of the full request", in `README.md`, claimed more than the readings of the container, which cover 180 s to 4,681 s after the start of the proof of 512 + 512
 tokens, whose line `end` came at 4,736 s. It found the clock times of the session consistent with the files.
 
 **The second round of fixes**, in the commit after `2f8dd83`, wording only:
@@ -2196,3 +2196,8 @@ tokens, whose line `end` came at 4,736 s. It found the clock times of the sessio
 - Left as they were, worth a word only: `print_against` matches a table of samples to a proof by the size of its
   request only, and for a file with proofs of the program of M7 the first line of `model/m5_proof.py` names the
   record of M3 even when no count from it is used. The pull request of M8 says where the bundle was made and why.
+
+**Round 2**, at `d36d742`: both verifiers passed. Verifier A found the three places within the readings, every new
+figure in section 8 or a measured line, and the quoted blocks and section 8 unchanged; it noted that the account of
+round 1 above had quoted the words of `README.md` wrongly, which is corrected here. Verifier B found no sentence of
+the round that claims more than the record shows.
