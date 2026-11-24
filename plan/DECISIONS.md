@@ -193,6 +193,14 @@ stays a sketch.
 Reopen if: the measurement of M7 or the proving times of M8 say otherwise; or a reviewer of the soundness
 argument asks for another hash.
 
+**Measured at milestone M7, 24 Nov 2026** (`research/runs/M7-exit-test.md`; `python3 -I model/m7_guest.py`):
+the condition is met. In SP1's executor, on the request of 512 + 512 tokens, the program with the digest of
+the hints by Poseidon2 reported 23,956,494,510 PGU against 31,330,818,140 with SHA-256 over the same hints:
+23.54 % less (derived). Keccak-256 over the same hints, measured as the plan asked, reported 30,832,432,214
+PGU: 28.70 % more than Poseidon2 (derived), so nothing went back to the owner. The hints stay on Poseidon2,
+and so does the digest of the logits that the guest commits as a test aid (change 2 of M7). The model
+commitment, the seed and the challenges stay SHA-256. No security claim follows.
+
 ## Pending
 
 | Id | Decision | Options | Needed by |

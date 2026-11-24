@@ -33,6 +33,9 @@ them here. The first two proofs of GPT-2 124M, on two short requests, are in res
 part B, and the proof of the full request of 512 + 512 tokens (milestone M6, the last of the build plan) in
 research/runs/M6-exit-test.md. The time to serve GPT-2 124M was measured afterwards on the same model of card,
 in research/runs/serving-time.md: the full request's multiple is 2.05 x 10^5 (derived), one L40S over one L40S.
+Milestone M7 made the guest cheaper in SP1's executor (research/runs/M7-exit-test.md): the digests by SP1's
+Poseidon2 and the code outside the products tuned, 31.00 % less prover gas on the full request (derived); its
+program was not proved at M7.
 
 Scope: why ordinary code in a zkVM cannot reach the target; the three paths (design 2, design 3,
 design 4): how each works, what is unique to it, what it costs and why, what it depends on; how the six

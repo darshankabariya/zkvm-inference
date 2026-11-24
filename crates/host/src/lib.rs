@@ -10,7 +10,7 @@ pub mod tamper;
 
 use std::fmt::Write as _;
 
-use intgpt2_check::{Checked, Failure, NoMarks, Recording, Seed, Stats};
+use intgpt2_check::{Checked, Failure, NoMarks, Recording, Seed, Stats, ValuesDigest};
 use intgpt2_claim::{Claim, MODE_PLAIN};
 use intgpt2_model::product::{self, ProductId, Products};
 use intgpt2_model::{
@@ -436,8 +436,12 @@ impl<P: Products> Products for CountMix<'_, P> {
 pub struct Reference {
     /// SHA-256 of the logits at the positions that predict a reply token (the last prompt
     /// position and every reply position but the last), each logit as a little-endian int32,
-    /// position after position. The guest commits the same digest.
+    /// position after position. The records name the logits of a request by it. The guest
+    /// committed this digest until milestone M7; since then it commits SP1's Poseidon2 digest of
+    /// the same values, which `crates/sp1` computes from [`Reference::logits`].
     pub logits_digest: [u8; 32],
+    /// Those logits.
+    pub logits: Vec<i32>,
     /// The top token (SPEC-0003, section 4.10) at each of those positions.
     pub top: Vec<u32>,
     /// Attention weights over all blocks, heads and positions, and how many of them are zero.
@@ -486,6 +490,7 @@ pub fn reference<P: Products>(
     let wanted = &logits[first * vocab..last * vocab];
     Ok(Reference {
         logits_digest: sha256_i32(wanted),
+        logits: wanted.to_vec(),
         top: wanted
             .chunks_exact(vocab)
             .map(|row| prim::argmax(row) as u32)
@@ -595,12 +600,15 @@ pub enum Rejected {
 /// What the native run of mode checked found.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CheckedRun {
-    /// SHA-256 of the hints as little-endian int32.
+    /// The digest of the hints (SPEC-0002, section 6), as the [`ValuesDigest`] the run was given
+    /// computed it.
     pub hints_digest: [u8; 32],
     /// The seed of the challenges.
     pub seed: [u8; 32],
     /// SHA-256 of the logits at the reply positions, computed with the hinted products.
     pub logits_digest: [u8; 32],
+    /// Those logits, for the digest the guest commits (see [`Reference::logits_digest`]).
+    pub logits: Vec<i32>,
     /// Hints taken, challenges derived, multiply-accumulates made.
     pub stats: Stats,
 }
@@ -608,10 +616,16 @@ pub struct CheckedRun {
 /// Mode checked, natively, step for step as the guest does it: the commitment, the digest of the
 /// hints, the seed, the forward pass with every product taken from the hints and checked, the
 /// arg-max rule. Single-threaded. The guest stops at the first failure; this reports it.
+///
+/// `digest` gives the digest of the hints. The guest's is SP1's Poseidon2, which this crate cannot
+/// compute: it needs nothing of SP1. `crates/sp1` passes SP1's permutation natively
+/// (`intgpt2_sp1::digest`), so a run made there derives the guest's seed and challenges; a test
+/// here may pass a stand-in, which gives other challenges and the same verdict for honest hints.
 pub fn check_hints(
     weights_file: &[u8],
     claim: &Claim,
     hints: &[i32],
+    digest: &dyn ValuesDigest,
 ) -> Result<CheckedRun, Rejected> {
     let input = |text: String| Rejected::Input(text);
     if claim.commitment != commitment(weights_file) {
@@ -623,7 +637,7 @@ pub fn check_hints(
         )));
     }
     let model = Model::new(weights_file).map_err(|e| input(format!("weights file: {e:?}")))?;
-    let hints_digest = intgpt2_check::hints_digest(&intgpt2_check::hints_to_bytes(hints));
+    let hints_digest = digest.digest(hints);
     let seed = Seed::new(
         &claim.commitment,
         &claim.semantics,
@@ -650,26 +664,29 @@ pub fn check_hints(
         hints_digest,
         seed: seed.0,
         logits_digest: sha256_i32(&logits),
+        logits,
         stats,
     })
 }
 
-/// The line both `intgpt2 witness` and `intgpt2 check` print about a set of hints.
+/// The line both `intgpt2 witness` and `intgpt2-sp1 check` print about a set of hints. The SHA-256
+/// is that of the file of the hints, a name for them; it is not the digest of SPEC-0002, section 6,
+/// which is SP1's Poseidon2 since milestone M7 and which `intgpt2-sp1` prints beside it.
 pub fn hints_line(hints: &[i32]) -> String {
-    let bytes = intgpt2_check::hints_to_bytes(hints);
     format!(
         "hints values {} bytes {} sha256 {}",
         hints.len(),
-        bytes.len(),
-        hex(&intgpt2_check::hints_digest(&bytes))
+        4 * hints.len(),
+        hex(&sha256_i32(hints))
     )
 }
 
-/// The lines `intgpt2 check` prints about an accepted run; `intgpt2-sp1` prints the last one too.
+/// The lines `intgpt2-sp1 check` prints about an accepted run; `intgpt2-sp1 execute` prints them too.
 pub fn checked_report(run: &CheckedRun) -> String {
     let s = &run.stats;
     format!(
-        "seed {}\nchecked logits {}\nCHECKED hints={} challenges={} weight_pass={} linear_rows={} attention={}\n",
+        "hints digest {}\nseed {}\nchecked logits {}\nCHECKED hints={} challenges={} weight_pass={} linear_rows={} attention={}\n",
+        hex(&run.hints_digest),
         hex(&run.seed),
         hex(&run.logits_digest),
         s.hints,

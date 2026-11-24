@@ -6,8 +6,11 @@ Run:  python -I -m intgpt2.checkvec --out tests          (writes the files)
 
 It writes tests/vectors/check.txt, which crates/check is tested against, and for every synthetic
 model tests/fixtures/NAME.hints.txt: for each request of the guest's tests the number of hints, their
-SHA-256 and the seed of the challenges, from the NumPy forward pass. crates/host must write the same
-hints. Lines starting with '#' are comments; the comments of each file give its layout.
+SHA-256, the seed of the challenges and the digest of the hints, from the NumPy forward pass.
+crates/host must write the same hints. The digest is SP1's Poseidon2 since milestone M7 and is read
+from tests/vectors/digests.txt, which crates/sp1 writes (`intgpt2-sp1 digests`): this generator, like
+checkref.py, does not compute Poseidon2. Lines starting with '#' are comments; the comments of each
+file give its layout.
 """
 
 import argparse
@@ -58,7 +61,7 @@ def seed_cases(rng):
 def seed_lines(cases):
     out = ["# seed C S P R D seed: the seed of SPEC-0002, section 6. C: model commitment, 64 hex digits;",
            "#   S: semantics identifier as hex ('-' if empty); P and R: prompt and reply token ids, separated",
-           "#   by commas; D: SHA-256 of the hints; seed: 64 hex digits"]
+           "#   by commas; D: the digest of the hints, 32 bytes as 64 hex digits; seed: 64 hex digits"]
     ids = lambda t: ",".join(str(v) for v in t)
     for c, s, p, r, d in cases:
         out.append(f"seed {c.hex()} {s.hex() or '-'} {ids(p)} {ids(r)} {d.hex()} {C.seed(c, s, p, r, d).hex()}")
@@ -186,13 +189,14 @@ def hints_lines(fixtures, name):
     out = [f"# The hints of the requests of {name}: for every sequence the request made of its first",
            "# four tokens and its recorded greedy reply (SPEC-0002, section 8). Made by",
            "# convert/intgpt2/checkvec.py with the NumPy forward pass.",
-           "# hints ID values N sha256 D seed S: N hinted values; D the SHA-256 of them as little-endian int32;",
-           "#   S the seed of the challenges for this request (section 6)"]
+           "# hints ID values N sha256 H seed S digest D: N hinted values; H the SHA-256 of them as little-endian",
+           "#   int32, a name for them; S the seed of the challenges for this request; D the digest of the hints",
+           "#   (section 6), as tests/vectors/digests.txt records it, which S is derived from"]
     for ident, prompt, reply in requests(fixtures, name):
         hints, _ = C.witness(model, prompt, reply)
         digest = C.hints_digest(hints)
         s = C.seed(commitment, weights.SEMANTICS_ID.encode(), prompt, reply, digest)
-        out.append(f"hints {ident} values {len(hints)} sha256 {digest.hex()} seed {s.hex()}")
+        out.append(f"hints {ident} values {len(hints)} sha256 {C.hints_sha256(hints).hex()} seed {s.hex()} digest {digest.hex()}")
     return out
 
 

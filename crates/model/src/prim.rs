@@ -43,7 +43,10 @@ pub fn isqrt(v: u64) -> u64 {
 }
 
 /// LayerNorm of one row (section 4.3). `x`: residual values; the result is in units of 2^-20.
-pub fn layer_norm(x: &[i32], g: &[i32], b: &[i32], eps: i64, out: &mut [i64]) {
+/// Returns the largest magnitude of the result, which [`quantise_with_max`] takes, so that
+/// quantising the row needs no pass of its own to find it (milestone M7).
+pub fn layer_norm(x: &[i32], g: &[i32], b: &[i32], eps: i64, out: &mut [i64]) -> u64 {
+    assert!(g.len() == x.len() && b.len() == x.len() && out.len() == x.len());
     let n = x.len() as i64;
     let mut total = 0i64;
     for &v in x {
@@ -60,19 +63,30 @@ pub fn layer_norm(x: &[i32], g: &[i32], b: &[i32], eps: i64, out: &mut [i64]) {
     let s = isqrt((var as u64) << (2 * h));
     let inv = ((1u64 << 62) / s) as i64;
     let shift = 62 - NRM_FRAC - h;
-    for j in 0..x.len() {
-        let nrm = rshr((x[j] as i64 - mean) * inv, shift);
-        out[j] = rshr(nrm * g[j] as i64, LN_GAIN_SHIFT) + b[j] as i64;
+    let mut big = 0u64;
+    for (((dst, &xv), &gv), &bv) in out.iter_mut().zip(x).zip(g).zip(b) {
+        let nrm = rshr((xv as i64 - mean) * inv, shift);
+        let v = rshr(nrm * gv as i64, LN_GAIN_SHIFT) + bv as i64;
+        *dst = v;
+        big = big.max(v.unsigned_abs());
     }
+    big
 }
 
 /// Quantise one row (section 4.4): activations of magnitude at most 2^bits - 1 and the row's shift.
 pub fn quantise(o: &[i64], bits: u32, a: &mut [i32]) -> u32 {
-    let amax = (1i64 << bits) - 1;
     let mut m = 0u64;
     for &v in o {
         m = m.max(v.unsigned_abs());
     }
+    quantise_with_max(o, m, bits, a)
+}
+
+/// [`quantise`], given `m`, the largest magnitude of the entries of `o`, which the caller found
+/// while it made them: one pass over the row fewer (milestone M7). The same integers when `m` is
+/// that largest magnitude, and only then.
+pub fn quantise_with_max(o: &[i64], m: u64, bits: u32, a: &mut [i32]) -> u32 {
+    let amax = (1i64 << bits) - 1;
     let s = bitlen(m).saturating_sub(bits).min(SHIFT_CAP);
     for (dst, &v) in a.iter_mut().zip(o) {
         *dst = rshr(v, s).clamp(-amax, amax) as i32;
@@ -106,10 +120,36 @@ pub fn attention_weights(z: &[i64], exp: &[i32], p: &mut [i32]) {
     for &v in z {
         zmax = zmax.max(v);
     }
-    let n_exp = exp.len() as i64;
+    weights_below(z, zmax, exp, p);
+}
+
+/// Steps 2 to 6 of section 4.6 for one row: the logits `z[j] = rshr(s[j] * m, k)` of its scores
+/// `s`, written to the first entries of `z`, then their attention weights, the integers
+/// [`requant`] and [`attention_weights`] give one after the other. One pass over the row fewer:
+/// the largest logit is found while the logits are made (milestone M7).
+pub fn attention_row(s: &[i32], m: i32, k: u32, exp: &[i32], z: &mut [i64], p: &mut [i32]) {
+    let z = &mut z[..s.len()];
+    let mut zmax = i64::MIN;
+    for (dst, &sv) in z.iter_mut().zip(s) {
+        let v = requant(sv, m, k);
+        *dst = v;
+        if v > zmax {
+            zmax = v;
+        }
+    }
+    weights_below(z, zmax, exp, p);
+}
+
+/// Steps 4 to 6 of section 4.6, given the largest logit `zmax` of the row.
+#[inline(always)]
+fn weights_below(z: &[i64], zmax: i64, exp: &[i32], p: &mut [i32]) {
+    let n_exp = exp.len() as u64;
     let mut total = 0i64;
     for (dst, &v) in p.iter_mut().zip(z) {
-        let u = zmax - v;
+        // `v` is at most `zmax`, so the difference is not negative: compared as an unsigned
+        // number it is below the length of the table exactly when the table has an entry for it,
+        // and the index needs no other check.
+        let u = (zmax - v) as u64;
         let e = if u < n_exp { exp[u as usize] } else { 0 };
         *dst = e;
         total += e as i64;
@@ -120,12 +160,18 @@ pub fn attention_weights(z: &[i64], exp: &[i32], p: &mut [i32]) {
     }
 }
 
-/// Arg-max with the tie rule of section 4.10: the smallest index among the largest entries.
+/// Arg-max with the tie rule of section 4.10: the smallest index among the largest entries. The
+/// largest entry so far is kept beside its index instead of being read again at every step
+/// (milestone M7); 0 for an empty row, as before.
 pub fn argmax(v: &[i32]) -> usize {
-    let mut best = 0;
+    let Some(&first) = v.first() else {
+        return 0;
+    };
+    let (mut best, mut top) = (0, first);
     for (i, &x) in v.iter().enumerate() {
-        if x > v[best] {
+        if x > top {
             best = i;
+            top = x;
         }
     }
     best

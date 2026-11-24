@@ -785,3 +785,33 @@ What it says, and what it does not:
 - A tuned server, or a measure of what the serving waited for.
 - Repeated proofs, so how the proving side of the multiple varies is not known.
 - What the rental cost is not recorded here.
+
+## What milestone M7 showed (24 Nov 2026)
+
+A cheaper guest, measured in SP1's executor: the digest of the hints by SP1's Poseidon2 (decision D-011), the
+guest's digest of the logits by the same sponge, and the code outside the products tuned without changing an
+integer. Each change was its own program, measured on the requests of 16 + 16 and 512 + 512 tokens. Commands
+and output: `../research/runs/M7-exit-test.md`. Derived figures: `python3 -I model/m7_guest.py`. Nothing was
+proved.
+
+| Question | Result | Grade |
+|---|---|---|
+| Q3: what does binding the hints cost, by hash? | On the full request, against SHA-256 over the same hints, Poseidon2 took 23.54 % less prover gas and Keccak-256 1.59 % less; Keccak-256 took the fewest cycles, 0.912 per byte of hints, against 1.667 for Poseidon2 and 3.406 for SHA-256 | gas and cycles measured; shares and rates derived |
+| Did D-011's condition hold? | Yes: at least 10 % less gas was asked for, and 23.54 % less follows from the gas measured with each hash. The hints and the digest of the logits stay on Poseidon2; the model commitment, the seed and the challenges stay SHA-256 | derived |
+| What did all three changes give? | 18,836,985,890 cycles and 21,618,071,690 PGU on the full request, 14.80 % and 31.00 % below the program of M3; 4.61 % less gas on 16 + 16, where the SHA-256 of the weights file weighs most | measured; shares derived |
+| Q4: does prover gas predict proving time on a GPU? | Still open. The program of M7 has 31.00 % less gas and 14.80 % fewer cycles than the program that M5 and M6 proved, so a proof of it on the same card tells the two predictors apart better than the three proofs of one program did. That is milestone M8 | open |
+
+What it says, and what it does not:
+
+- **Cycles and gas moved apart.** Keccak-256 took fewer cycles than Poseidon2 and far more gas, and the
+  tuning of step 3 saved 6.03 % of the cycles of the full request and 3.79 % of its gas (derived). In SP1's
+  gas a precompile is priced by the rows of its chip and a cycle by its kind of instruction
+  (`../research/evidence/sp1-findings.md`, section H14), so which of the two to minimise depends on which one
+  the proving time follows: Q4.
+- **The code outside the products is the next cost.** In the program of M7 its regions are 36.63 % of the
+  cycles of the full request, against 36.45 % in the program of M3, because the other changes took cycles
+  away elsewhere too; the softmax rows alone are 12.23 % (derived). The tuning stopped by the plan's
+  rule, when the next region would have saved under 1 % of the cycles; more would take a change of method,
+  not of loops.
+- **No security claim.** The hash of the hints changed, and the sketch of `../specs/SPEC-0002-checked-matmul.md`,
+  section 9, now has to be read with SP1's Poseidon2 sponge in it; nothing here analyses that sponge.

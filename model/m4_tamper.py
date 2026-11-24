@@ -3,8 +3,10 @@
 checked, given inputs in which one thing was changed, in SP1's local executor.
 
 Run: python3 -I model/m4_tamper.py [file]            figures of the recorded run
-     python3 -I model/m4_tamper.py --control [file]  the control of the file against the record
-                                                     of milestone M3; exits non-zero if they differ
+     python3 -I model/m4_tamper.py --control [file]  the control of the file against the recorded
+                                                     run of its program: the record of milestone M3
+                                                     for the program of M3, the record of milestone
+                                                     M7 for a later one; exits non-zero if they differ
 
 Nothing measured is typed in here. The measured inputs are read from a file, by default the
 recorded transcript research/runs/M4-exit-test.md; the file may also be the output of
@@ -36,6 +38,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M4-exit-test.md")
 M3_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M3-exit-test.md")
+M7_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M7-exit-test.md")
 GB = 1e9
 
 RE_CASE = re.compile(
@@ -142,17 +145,44 @@ def m3_checked_run():
     sys.exit("research/runs/M3-exit-test.md has no run of 16 + 16 tokens in mode checked")
 
 
+def m7_checked_run(program):
+    """Cycles and prover gas of the request of 16 + 16 tokens in mode checked with this program, from
+    the record of milestone M7 (measured there), and the step of that record."""
+    if os.path.exists(M7_TRANSCRIPT):
+        for name, _, runs in load("m7_guest").parse(M7_TRANSCRIPT):
+            for run in runs:
+                if run["program"] == program and run["size"] == (16, 16):
+                    return run["cycles"], run["gas"], name
+    sys.exit("neither research/runs/M3-exit-test.md nor research/runs/M7-exit-test.md has a run of 16 + 16 "
+             "tokens in mode checked with the program of this file")
+
+
 def compare_control(path):
-    runs, _, _, _ = parse(path)
+    """The control against the recorded run of the same program on the same request: the program of
+    milestone M3 is in the record of M3; a program of milestone M7 or later in the record of M7."""
+    runs, _, _, programs = parse(path)
     control = control_of(gpt2_run(runs, path))
-    cycles, gas = m3_checked_run()
+    with open(M3_TRANSCRIPT, encoding="utf-8") as f:
+        m3_lines = f.read().splitlines()
+    program = programs[-1] if programs else None
+    if program is None or f"PROGRAM bytes={program[0]} sha256={program[1]}" in m3_lines:
+        cycles, gas = m3_checked_run()
+        print(f"control of this run:        cycles={control['cycles']} gas={control['gas']} (measured)")
+        print(f"record of milestone M3:     cycles={cycles} gas={gas} (measured, research/runs/M3-exit-test.md, section 2)")
+        if (control["cycles"], control["gas"]) != (cycles, gas):
+            print("MISMATCH: the control did not execute the cycles of the record of milestone M3")
+            sys.exit(1)
+        print("IDENTICAL: the control executed the cycles and reported the prover gas of the run of milestone M3 "
+              "on the same request")
+        return
+    cycles, gas, step = m7_checked_run(program)
     print(f"control of this run:        cycles={control['cycles']} gas={control['gas']} (measured)")
-    print(f"record of milestone M3:     cycles={cycles} gas={gas} (measured, research/runs/M3-exit-test.md, section 2)")
+    print(f"record of milestone M7:     cycles={cycles} gas={gas} (measured, research/runs/M7-exit-test.md, step {step})")
     if (control["cycles"], control["gas"]) != (cycles, gas):
-        print("MISMATCH: the control did not execute the cycles of the record of milestone M3")
+        print("MISMATCH: the control did not execute the cycles of the record of milestone M7 for this program")
         sys.exit(1)
-    print("IDENTICAL: the control executed the cycles and reported the prover gas of the run of milestone M3 "
-          "on the same request")
+    print("IDENTICAL: the control executed the cycles and reported the prover gas of the recorded run of the "
+          "same program on the same request")
 
 
 def requirement(expected):

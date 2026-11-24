@@ -1,9 +1,10 @@
 # The hints of the requests of synth-c: for every sequence the request made of its first
 # four tokens and its recorded greedy reply (SPEC-0002, section 8). Made by
 # convert/intgpt2/checkvec.py with the NumPy forward pass.
-# hints ID values N sha256 D seed S: N hinted values; D the SHA-256 of them as little-endian int32;
-#   S the seed of the challenges for this request (section 6)
-hints s0 values 2036 sha256 218e0b28d20edb0dc917772e30256b0aa57ee435fd83e296257bbf2366b2e84a seed e318e800d6ce3174035d4abf3e2d46b7f3f6bd5451883d7b8285f4aaf9991c61
-hints s1 values 1388 sha256 b21519962e6d9822a3523d5047ab3a17d3ee515c1c3cab846089ebfd7c00decf seed 8b826ea89bb88a9901e321bec2fa8f8c2c57f75788728c91ba529adb5983d72f
-hints s2 values 2036 sha256 f2b7652269d559aac8df1bc467497b55ed6703182d726f7f7695ef79646702f3 seed bab0c64ef221a398b533d21c027d4df365fbc135cf60ca5d36fe2567afb4b53c
-hints s3 values 2036 sha256 5c0aae34f2c0fc4187e180990f5f548b08ccadfb81b77f12e8c649c99129f369 seed 3c42177f70a0c281f846a0c8d372d9eb8d878456092f8058904a415dc70bae12
+# hints ID values N sha256 H seed S digest D: N hinted values; H the SHA-256 of them as little-endian
+#   int32, a name for them; S the seed of the challenges for this request; D the digest of the hints
+#   (section 6), as tests/vectors/digests.txt records it, which S is derived from
+hints s0 values 2036 sha256 218e0b28d20edb0dc917772e30256b0aa57ee435fd83e296257bbf2366b2e84a seed d9e514582fc49b47adcd96c4d629bc3c5d46219e383c16ace76b8bf4f72db686 digest 123b6710949faf5e63bff9557a21415585582b744e734032b6807422757afa50
+hints s1 values 1388 sha256 b21519962e6d9822a3523d5047ab3a17d3ee515c1c3cab846089ebfd7c00decf seed e24f47ef746eb200308d606c0fe650c7459a546c3acb2abe71d8f771912e3792 digest ffffa758bc7a342050b431341251290a098e7a3e00dacf556567554827b94f41
+hints s2 values 2036 sha256 f2b7652269d559aac8df1bc467497b55ed6703182d726f7f7695ef79646702f3 seed dd858f4f9e2f33092c3f5345acaec9e172f30ba0a02c9b36d68b46e6c568ea95 digest 1a7f5c46fd96a3558c150a1f5a52a87540032c498e30be3559c0f25902e1ae12
+hints s3 values 2036 sha256 5c0aae34f2c0fc4187e180990f5f548b08ccadfb81b77f12e8c649c99129f369 seed 222e77c47e003479fef1b331b09c19f4897d84b3340a82a1f60c37cb496e251e digest bf37e16f070875115de2f979df7f1c501092da07af3fae00c79ef956ef9a5102

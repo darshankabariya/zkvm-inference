@@ -36,8 +36,16 @@ intgpt2-check = { path = "../check" }
 # The recorded program (program.txt) and its reader, and the comparison of public values with a
 # claim. SP1's crates behind it are in the SDK's dependencies anyway.
 intgpt2-verifier = { path = "../verifier" }
-# SP1's release number, which `intgpt2-sp1 vkey` prints.
+# SP1's release number, which `intgpt2-sp1 vkey` prints; and SP1's Poseidon2 permutation with its
+# own constants (`poseidon2_init`), with which `src/digest.rs` computes the digest of the hints
+# natively (milestone M7). The two crates after it give the trait that applies the permutation and
+# the conversions of the field, as SP1's executor uses them for the precompile.
 sp1-primitives = "=6.10.0"
+slop-algebra = "=6.10.0"
+slop-symmetric = "=6.10.0"
+# Keccak-256 natively, for the variant of the guest that milestone M7 measures beside Poseidon2
+# (`src/digest.rs`, `Keccak256`). The version already in this workspace's lockfile.
+tiny-keccak = { version = "=2.0.2", features = ["keccak"] }
 # The encoding of a proof file, as SP1's SDK makes it (`SP1ProofWithPublicValues::save`).
 bincode = "=1.3.3"
 # `getrusage`: peak resident memory of the proving process.

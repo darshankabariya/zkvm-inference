@@ -17,6 +17,7 @@ use intgpt2_claim::{Claim, MODE_CHECKED, MODE_PLAIN};
 use intgpt2_host::tamper::{sample, Base, Expect, Reason, SplitMix64, SWEEP_SEED, TWISTS};
 use intgpt2_host::{commitment, parse_token_file};
 use intgpt2_model::{Kind, Model, SEMANTICS_ID};
+use intgpt2_sp1::digest;
 use intgpt2_sp1::tamper::{case_line, describe, run_case, stop_faults};
 use intgpt2_sp1::*;
 
@@ -64,7 +65,7 @@ async fn every_tamper_case_ends_as_expected_on_the_synthetic_models() {
     let client = client().await;
     for name in SYNTH {
         let (data, claim) = fixture(name);
-        let base = Base::new(&data, &claim).unwrap();
+        let base = Base::new(&data, &claim, digest::guest()).unwrap();
         let cases = base.cases().unwrap();
         assert_eq!(cases.len(), 29, "{name}");
         let (mut stopped, mut accepted) = (0, 0);
@@ -96,7 +97,7 @@ async fn a_seeded_sample_of_changed_hints_stops_the_guest_at_the_check_of_its_pl
     let mut runs = 0;
     for (m, name) in SYNTH.into_iter().enumerate() {
         let (data, claim) = fixture(name);
-        let base = Base::new(&data, &claim).unwrap();
+        let base = Base::new(&data, &claim, digest::guest()).unwrap();
         let mut rng = SplitMix64(SWEEP_SEED + m as u64);
         let indices = sample(base.hints.len(), PER_MODEL, &mut rng);
         assert_eq!(indices.len(), PER_MODEL);
@@ -129,7 +130,7 @@ async fn a_stop_for_another_reason_does_not_pass() {
     // The harness itself: a run that stops is not enough. It must stop for the reason asked for.
     let client = client().await;
     let (data, claim) = fixture("synth-a");
-    let base = Base::new(&data, &claim).unwrap();
+    let base = Base::new(&data, &claim, digest::guest()).unwrap();
     let place = base.layout.place(0);
     let mut hints = base.hints.clone();
     hints[0] += 1;
@@ -225,7 +226,7 @@ async fn without_gas_estimation_sp1_reports_no_exit_code() {
     // host still has without gas: the panic message and the empty public values.
     let client = client().await;
     let (data, claim) = fixture("synth-a");
-    let base = Base::new(&data, &claim).unwrap();
+    let base = Base::new(&data, &claim, digest::guest()).unwrap();
     let mut hints = base.hints.clone();
     hints[0] += 1;
     let reason = Reason::Hints(base.layout.place(0).failure());
@@ -264,7 +265,7 @@ async fn every_refusal_of_a_claim_says_why() {
     // of its panic. `tests/guest.rs` has the same claims and asks only that the guest fails.
     let client = client().await;
     let (data, checked) = fixture("synth-a");
-    let base = Base::new(&data, &checked).unwrap();
+    let base = Base::new(&data, &checked, digest::guest()).unwrap();
     let hint_bytes = hints_to_bytes(&base.hints);
     let cfg = Model::new(&data).unwrap().w.cfg;
     for mode in [MODE_PLAIN, MODE_CHECKED] {

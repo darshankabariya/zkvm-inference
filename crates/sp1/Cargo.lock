@@ -1713,9 +1713,12 @@ dependencies = [
  "intgpt2-verifier",
  "libc",
  "sha2",
+ "slop-algebra",
+ "slop-symmetric",
  "sp1-build",
  "sp1-primitives",
  "sp1-sdk",
+ "tiny-keccak",
  "tokio",
 ]
 

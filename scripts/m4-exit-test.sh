@@ -86,13 +86,17 @@ run "grep -A2 -E '^name = \"(sp1-zkvm|sha2)\"' crates/guest/Cargo.lock | grep -v
 say "Build: the native command, then the SP1 side, which compiles the guest for RISC-V"
 run "cargo build --release 2>&1 | tail -1"
 run "(cd crates/sp1 && cargo build --release 2>&1 | grep -E '^(warning: intgpt2-sp1|error|    Finished)')"
-# This milestone changes the host side only. The guest program must be the file the cycle counts
-# of milestone M3 were recorded with: its line is in that transcript.
+# Milestone M4 changed the host side only, and ran the program of milestone M3. Since milestone M7
+# the test runs the recorded program, the one crates/verifier/program.txt names, whose runs are in
+# research/runs/M7-exit-test.md.
 run "$SP1 program | tee $OUT/program.txt"
-if grep -qxF "$(cat "$OUT/program.txt")" research/runs/M3-exit-test.md; then
-  echo "IDENTICAL: the guest program is the one of the record of milestone M3 (research/runs/M3-exit-test.md)" | out
+bytes="$(sed -n 's/^elf_bytes //p' crates/verifier/program.txt)"
+sha="$(sed -n 's/^elf_sha256 //p' crates/verifier/program.txt)"
+if [ "$(cat "$OUT/program.txt")" = "PROGRAM bytes=$bytes sha256=$sha" ] \
+   && grep -qxF "$(cat "$OUT/program.txt")" research/runs/M7-exit-test.md; then
+  echo "IDENTICAL: the guest program is the recorded one (crates/verifier/program.txt), and its runs are in research/runs/M7-exit-test.md" | out
 else
-  echo "MISMATCH: the guest program is not the one of the record of milestone M3; this milestone must not change it" | out
+  echo "MISMATCH: the guest program is not the one of crates/verifier/program.txt, or the record of milestone M7 has no run of it" | out
   exit 1
 fi
 
@@ -105,7 +109,7 @@ run "(cd crates/sp1 && cargo test --release --test tamper 2>&1 | grep -E '^test 
 say "The wider sweep, natively: on each synthetic model, every hinted value of one request (a prompt of 4 tokens and the greedy reply of 5) changed in four ways, one value at a time. The native check and the guest share crates/check; this is not a run of the guest"
 for m in synth-a synth-b synth-c; do
   run "$INT make-request --weights tests/fixtures/$m.bin --tokens tests/fixtures/$m.tokens.txt --id s0 --prompt 4 --new 5 > $OUT/$m-s0.txt"
-  run "$INT sweep --weights tests/fixtures/$m.bin --request $OUT/$m-s0.txt --all 2>&1"
+  run "$SP1 sweep --weights tests/fixtures/$m.bin --request $OUT/$m-s0.txt --all 2>&1"
 done
 
 say "The request on GPT-2 124M: 16 prompt tokens of the tracked prompt set, and the integer model's own greedy reply of 16 (the request of the M2 and M3 exit tests)"
@@ -123,10 +127,10 @@ else
 fi
 
 say "The cases on GPT-2 124M, natively: the steps of the guest run as native code on the changed inputs, with the first requirement that fails. Seconds, before any guest run"
-run "$INT tamper --weights $W --request $REQUEST 2>&1"
+run "$SP1 tamper --weights $W --request $REQUEST --native 2>&1"
 
 say "A seeded sample of changed hints on GPT-2 124M, natively: two hinted values of each of the seven kinds of product, each changed in four ways"
-run "$INT sweep --weights $W --request $REQUEST --per-kind 2 2>&1"
+run "$SP1 sweep --weights $W --request $REQUEST --per-kind 2 2>&1"
 
 say "The exit test: every case on GPT-2 124M in the guest, in mode checked, cheapest first"
 run "$TIME$SP1 tamper --weights $W --request $REQUEST 2>&1 | tee $OUT/tamper.txt"
@@ -163,7 +167,7 @@ if ! grep -qE '^TAMPER cases=29 passed=29 failed=0 ' "$OUT/tamper.txt"; then
 fi
 [ "$CLAUSES_OK" = 1 ] || exit 1
 
-say "The control against the record of milestone M3: the same program on the same request must execute the same cycles"
+say "The control against the record of the program: the same program on the same request must execute the same cycles"
 if [ "$SAME_REQUEST" = 1 ]; then
   run "python3 -I model/m4_tamper.py --control $LOG"
 else

@@ -145,19 +145,22 @@ impl<'a> Model<'a> {
         let d = self.w.cfg.n_embd;
         let mut o = vec![0i64; d];
         for (r, xr) in x.chunks_exact(d).enumerate() {
-            prim::layer_norm(xr, g, b, self.w.cfg.ln_eps, &mut o);
-            shifts[r] = prim::quantise(&o, self.bits_d, &mut act[r * d..(r + 1) * d]);
+            let big = prim::layer_norm(xr, g, b, self.w.cfg.ln_eps, &mut o);
+            let a = &mut act[r * d..(r + 1) * d];
+            shifts[r] = prim::quantise_with_max(&o, big, self.bits_d, a);
         }
     }
 
     /// Adds `rshr(y * m, k - s) + b` to every row of the residual stream and clamps (section 4.5).
+    /// The loop runs over the four slices together and needs no index checks (milestone M7).
     fn add_to_residual(x: &mut [i32], y: &[i32], m: &[i32], b: &[i32], k: u32, shifts: &[u32]) {
         let d = m.len();
+        assert_eq!(b.len(), d);
         for (r, (xr, yr)) in x.chunks_exact_mut(d).zip(y.chunks_exact(d)).enumerate() {
             let sh = k - shifts[r];
-            for j in 0..d {
-                let delta = prim::requant(yr[j], m[j], sh) + b[j] as i64;
-                xr[j] = (xr[j] as i64 + delta).clamp(-RES_MAX, RES_MAX) as i32;
+            for (((xv, &yv), &mv), &bv) in xr.iter_mut().zip(yr).zip(m).zip(b) {
+                let delta = prim::requant(yv, mv, sh) + bv as i64;
+                *xv = (*xv as i64 + delta).clamp(-RES_MAX, RES_MAX) as i32;
             }
         }
     }
@@ -187,19 +190,32 @@ impl<'a> Model<'a> {
         let mut y = vec![0i32; new * 3 * d];
         prod.linear(id(Kind::Attn, 0), layer.attn_w, 3 * d, d, &act, &mut y);
 
-        // Queries of the new rows, per head; keys and values join those of the earlier rows.
+        // Queries of the new rows, per head; keys and values join those of the earlier rows. The
+        // d_head values of one head in one row are taken as one run of each slice, so that the
+        // loops need no index checks and the keys and values grow by one `extend` per head and
+        // row, not one `push` per value (milestone M7; the same integers in the same order).
         let mut q = vec![0i32; new * d];
+        let (qk_max, attn_m, attn_b) = (self.qk_max, &layer.attn_m, &layer.attn_b);
         for (r, yr) in y.chunks_exact(3 * d).enumerate() {
             let sh = layer.attn_k - shifts[r];
-            let out = |i: usize| prim::requant(yr[i], layer.attn_m[i], sh) + layer.attn_b[i] as i64;
+            // The values `at..at + d_head` of the row, requantised, biased and clamped.
+            let part = |at: usize, max: i64| {
+                yr[at..at + dh]
+                    .iter()
+                    .zip(&attn_m[at..at + dh])
+                    .zip(&attn_b[at..at + dh])
+                    .map(move |((&y, &m), &b)| {
+                        (prim::requant(y, m, sh) + b as i64).clamp(-max, max) as i32
+                    })
+            };
             for hd in 0..h {
-                let (keys, values) = (&mut st.keys[l * h + hd], &mut st.values[l * h + hd]);
-                for c in 0..dh {
-                    let j = hd * dh + c;
-                    q[(hd * new + r) * dh + c] = out(j).clamp(-self.qk_max, self.qk_max) as i32;
-                    keys.push(out(d + j).clamp(-self.qk_max, self.qk_max) as i32);
-                    values.push(out(2 * d + j).clamp(-V_MAX, V_MAX) as i32);
+                let j = hd * dh;
+                let row = (hd * new + r) * dh;
+                for (dst, v) in q[row..row + dh].iter_mut().zip(part(j, qk_max)) {
+                    *dst = v;
                 }
+                st.keys[l * h + hd].extend(part(d + j, qk_max));
+                st.values[l * h + hd].extend(part(2 * d + j, V_MAX));
             }
         }
 
@@ -223,10 +239,8 @@ impl<'a> Model<'a> {
             let mut at = 0;
             for r in 0..new {
                 let len = first + r + 1;
-                for (dst, &sv) in z[..len].iter_mut().zip(&s[at..at + len]) {
-                    *dst = prim::requant(sv, m, k);
-                }
-                prim::attention_weights(&z[..len], &self.w.exp, &mut p[at..at + len]);
+                let row = &s[at..at + len];
+                prim::attention_row(row, m, k, &self.w.exp, &mut z, &mut p[at..at + len]);
                 at += len;
             }
             prod.mix(id(Kind::Mix, hd), &p, values, dh, first, &mut o_head);
@@ -274,11 +288,17 @@ impl<'a> Model<'a> {
         let mut hidden = vec![0i64; f];
         for (r, yr) in y.chunks_exact(f).enumerate() {
             let sh = layer.fc_k - shifts[r];
+            // The largest magnitude of the row is found while the row is made, so that quantising
+            // it takes one pass and not two (milestone M7; the same integers).
+            let mut big = 0u64;
             for i in 0..f {
                 let g = prim::requant(yr[i], layer.fc_m[i], sh) + layer.fc_b[i] as i64;
-                hidden[i] = prim::gelu(g.clamp(-GELU_IN_MAX, GELU_IN_MAX), &self.w.gelu);
+                let v = prim::gelu(g.clamp(-GELU_IN_MAX, GELU_IN_MAX), &self.w.gelu);
+                hidden[i] = v;
+                big = big.max(v.unsigned_abs());
             }
-            shifts[r] = prim::quantise(&hidden, self.bits_mlp, &mut act2[r * f..(r + 1) * f]);
+            let a = &mut act2[r * f..(r + 1) * f];
+            shifts[r] = prim::quantise_with_max(&hidden, big, self.bits_mlp, a);
         }
         let mut y = vec![0i32; new * d];
         prod.linear(id(Kind::MlpProj), layer.mproj_w, d, f, &act2, &mut y);

@@ -35,8 +35,9 @@ M5 passed on 23 Nov 2026: `research/runs/M5-exit-test.md`, part A (22 Nov 2026, 
 proof of GPT-2 124M on 16 + 16 tokens, and a second one on 64 + 64, made on a rented GPU machine on
 22 Nov 2026 and recorded on 23 Nov 2026). M6 passed on 23 Nov 2026: `research/runs/M6-exit-test.md` (the
 full request of 512 + 512 tokens, proved once on a rented GPU machine of the same kind). It was the last
-milestone of `plan/BUILD-PLAN.md`; what follows is a decision of phase 4 of `plan/ROADMAP.md`, and anything
-that rents a GPU needs the owner's go-ahead with a stated cost.
+milestone of the first build plan; what follows is a decision of phase 4 of `plan/ROADMAP.md`, and anything
+that rents a GPU needs the owner's go-ahead with a stated cost. M7 passed on 24 Nov 2026:
+`research/runs/M7-exit-test.md` (a cheaper guest, measured in the executor; a new program and key).
 A session for a milestone after M6 should also read
 `specs/SPEC-0003-integer-gpt2.md`, `specs/SPEC-0002-checked-matmul.md` (the check as built, the order and
 encoding of the hints, and in section 14 the reading on exit codes), `crates/README.md` (what the
@@ -52,7 +53,8 @@ in two folders and comparing that line (`research/log.md`, the entry on the corr
 
 ## Prompts for milestones M7 and M8 (written 24 Nov 2026)
 
-Paste the first block as the first message of a new session for M7. Paste the second only after M7 is
+For one unattended session that does M7 and then M8, paste the third block instead (written 24 Nov 2026,
+on the owner's go-ahead for M8 in advance). Paste the first block as the first message of a new session for M7. Paste the second only after M7 is
 merged. The plan of M7 and M8 is pull request #10 (branch `plan-m7-m8-2026-11-24`); the M7 session starts
 from `main` once that is merged, and from the branch if it is not.
 
@@ -129,4 +131,33 @@ with the new proving times, the new multiples and what the GPU waited for.
 
 Rules: the same as for M7, and nothing of the rental (provider, host, address, price, account, credit) in any
 tracked file.
+```
+
+```
+One unattended session: milestone M7 of plan/BUILD-PLAN.md, then, only if M7 passes, milestone M8. I am
+asleep; nobody will answer questions until morning.
+
+Part 1, M7: read plan/BUILD-SESSION-PROMPT.md, the section "Prompts for milestones M7 and M8", and follow
+its first block (the M7 prompt) word for word, with one change: after its pull request is open, do not stop
+and report; go on to part 2 if M7 passed.
+
+M7 passed means: its exit test passed, both verifiers passed within three rounds of fixes, and its pull
+request is open. If any of that is not so, or a stop rule of M7 fired, stop there, rent nothing, and write
+the report for me.
+
+Part 2, M8: follow the second block of that section, with these changes. My go-ahead for the rental is
+given now, in advance: do not wait for a yes to the cost statement; write it into your report instead, and
+rent only if it fits the credit left in my rental account, which is all you may spend (both proofs with a
+30 % margin, else 512 + 512 alone, else nothing). Branch m8-gpu-<date> from M7's branch, and make the bundle
+from the head commit of M7's pull request. Follow "Rental safety" in plan/BUILD-PLAN.md whole; the rental
+commands that worked before are in your memory notes on the rental account. Give the machine back as soon
+as the files are copied off and checked, and confirm that no instance is left running. Open M8's pull
+request (based on M7's branch) when its exit test and verifiers pass.
+
+Throughout: never merge; never touch main; work in this session yourself, with at most two agents at once
+(the verifiers), and no multi-agent workflow. If something needs my decision, do not guess: stop that part,
+leave the work committed on its branch, give back any rented machine, and write down the question. End
+with one report of at most thirty lines covering M7 and M8: what passed, the cycles, gas, proving times and
+multiples, what the GPU waited for, what was spent against the credit (in this report only, not in any
+tracked file), and the links to the pull requests.
 ```

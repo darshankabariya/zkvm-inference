@@ -1,16 +1,20 @@
 //! Mode checked, natively, on the small synthetic models of `tests/fixtures/`.
 //!
-//! For every request: the recorded hints are the ones the NumPy forward pass gives (count, SHA-256
-//! and seed in `tests/fixtures/NAME.hints.txt`, written by `convert/intgpt2/checkvec.py`); the
+//! For every request: the recorded hints are the ones the NumPy forward pass gives (count, SHA-256,
+//! seed and digest in `tests/fixtures/NAME.hints.txt`, written by `convert/intgpt2/checkvec.py`); the
 //! forward pass with every product taken from the hints and checked gives the logits of the
 //! forward pass that computes its products; and a changed hint is rejected.
+//!
+//! The digest of the hints is SP1's Poseidon2 since milestone M7, which this workspace cannot
+//! compute: the tests take it from `tests/vectors/digests.txt` (`common::Recorded`), which
+//! `crates/sp1` writes, and use a stand-in for hints whose digest is not recorded there.
 
 mod common;
 
-use common::{digest32, fixture, hex, lines, sha256, Request, SYNTH};
+use common::{digest32, fixture, hex, lines, sha256, Recorded, Request, SYNTH};
 use intgpt2_check::{
-    hint_len, hints_digest, hints_from_bytes, hints_to_bytes, run, Checked, Failure, NoMarks,
-    Recording, Seed, Stats,
+    hint_len, hints_from_bytes, hints_to_bytes, run, Checked, Failure, NoMarks, Recording, Seed,
+    Stats, ValuesDigest,
 };
 use intgpt2_model::{Direct, Kind, Model, SEMANTICS_ID};
 
@@ -28,7 +32,7 @@ fn seed_of(data: &[u8], req: &Request, hints: &[i32]) -> Seed {
         SEMANTICS_ID.as_bytes(),
         &req.prompt,
         &req.reply,
-        &hints_digest(&hints_to_bytes(hints)),
+        &Recorded::load().digest(hints),
     )
 }
 
@@ -77,7 +81,16 @@ fn hints_are_the_ones_of_the_numpy_reference() {
                 Some(hints.len()),
                 hint_len(&model.w.cfg, req.prompt.len(), req.reply.len())
             );
-            assert_eq!(hex(&hints_digest(&bytes)), w[5], "{name} {}", req.ident);
+            assert_eq!(hex(&sha256(&bytes)), w[5], "{name} {}", req.ident);
+            // The digest of the fixture is the one crates/sp1 recorded for these hints, and the
+            // seed the NumPy side derived from it is the one this crate derives.
+            assert_eq!(w[8], "digest");
+            assert_eq!(
+                Recorded::load().get(&hints),
+                Some(digest32(&w[9])),
+                "{name} {}",
+                req.ident
+            );
             assert_eq!(
                 seed_of(&data, req, &hints).0,
                 digest32(&w[7]),

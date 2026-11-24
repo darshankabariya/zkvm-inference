@@ -15,6 +15,7 @@
 //! [`tamper`] runs the tamper cases of milestone M4 through the guest. [`prove`] proves the guest
 //! (milestone M5).
 
+pub mod digest;
 pub mod prove;
 pub mod tamper;
 
@@ -287,11 +288,13 @@ pub fn check(run: &Run, claim: &Claim, native: &Reference) -> Result<Vec<String>
     if !native.accepts(&claim.reply) {
         return Err("the guest accepted a reply that is not the native greedy reply".to_string());
     }
-    if digest != native.logits_digest {
+    // The guest commits SP1's Poseidon2 digest of the logits since milestone M7.
+    let want = digest::logits_digest(&native.logits);
+    if digest != want {
         return Err(format!(
             "logits: guest {}, native {}",
             hex(&digest),
-            hex(&native.logits_digest)
+            hex(&want)
         ));
     }
     Ok(vec![
@@ -303,7 +306,11 @@ pub fn check(run: &Run, claim: &Claim, native: &Reference) -> Result<Vec<String>
             "reply accepted by the guest is the native greedy reply: {} tokens",
             claim.reply.len()
         ),
-        format!("sha256 of the logits equals native: {}", hex(&digest)),
+        format!(
+            "digest of the logits equals native: {}; the native logits have the sha256 {}",
+            hex(&digest),
+            hex(&native.logits_digest)
+        ),
     ])
 }
 
