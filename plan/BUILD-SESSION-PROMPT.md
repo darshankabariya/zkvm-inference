@@ -161,3 +161,66 @@ with one report of at most thirty lines covering M7 and M8: what passed, the cyc
 multiples, what the GPU waited for, what was spent against the credit (in this report only, not in any
 tracked file), and the links to the pull requests.
 ```
+
+## Prompt for milestone M9 (written 25 Nov 2026)
+
+For one unattended session, overnight. The plan of M9 is pull request #16 (branch `plan-m9-2026-11-25`).
+
+```
+One unattended session, overnight: milestone M9 of plan/BUILD-PLAN.md, "feed the GPU". I am asleep; nobody
+will answer questions until morning.
+
+Start: `git status` must be clean. The plan is pull request #16 (branch plan-m9-2026-11-25). Run
+`gh pr view 16 --repo darshankabariya/zkvm-inference --json state`. If it is MERGED: `git checkout main`,
+`git pull https://github.com/darshankabariya/zkvm-inference.git main`, and check that plan/BUILD-PLAN.md has
+the section "Milestone M9". If it is not merged: `git checkout plan-m9-2026-11-25`, and say in your pull
+request that it carries the plan's commits. Then `git checkout -b m9-feed-gpu-<today's date>`; all work goes
+on that branch.
+
+Read first, in this order, and do not start before you have: CLAUDE.md; plan/BUILD-PLAN.md, the section
+"Milestones M7 and M8" (above all M8 and its "Rental safety"), then the section "Milestone M9" twice;
+research/runs/M8-exit-test.md (how the runs were made, the samples, sections 5 and 9) and
+research/runs/M8-64x64.md; research/evidence/sp1-findings.md, sections H12 to H14; crates/README.md,
+"Proving and verifying"; the last four entries of research/log.md. Then run scripts/test-all.sh --quick
+before changing anything, and keep its output.
+
+Do M9 as the plan writes it: part A on the laptop (SP1's GPU server read in its source, with file and line;
+the correction of CLAUDE.md in its own commit; the scripts with their tests; the bundles; the cost
+statement), then part B. My go-ahead for the rentals is given now, in advance: at most US$10 for all of M9,
+every machine together, and at most three rentals. You may register the laptop's existing SSH public key
+(~/.ssh/id_ed25519.pub) with the rental account. Do not wait for a yes to the cost statement: write it into
+your report, and rent only if the estimate with a 30 % margin fits what is left of the cap. Use the rental
+CLI that is installed (~/.local/bin/vastai, version 1.8.3): do not upgrade it, never print its key, and
+record nothing of the rental (provider, account, host, address, price, credit) in a tracked file. Give each
+machine back as soon as its files are copied off and checked, and confirm at the end that no instance is
+left running.
+
+Then verify every proof on the laptop, record (research/runs/M9-exit-test.md, research/log.md, the
+documents a result contradicts), have two verifier agents that did not build it check it, each in a fresh
+clone, make the fixes they ask for (at most three rounds), and open a pull request from that branch to main.
+
+Rules against wrong knowledge:
+- Every fact about SP1's GPU server comes from its source at commit d83ed91, cited with file and line, or
+  from a run you made, with its command. The plan's reading of the server is a starting point to check, not
+  a fact.
+- Every number is measured with its command, derived by a script in model/, or labelled an estimate. There
+  is one proof per configuration: say so wherever a ratio between two of them is quoted.
+- Machines differ in more than their CPUs. Compare runs on the same machine first, and say what differs
+  between machines.
+- No change to SP1, to the guest program or to crates/verifier/program.txt, and no build of SP1 from source.
+  A patch that the reading suggests is written down for a later milestone.
+- If the plan and what you find disagree, or something needs my decision, do not guess: stop that part,
+  leave the work committed on its branch, give back any rented machine, and write the question down.
+
+Other rules: follow CLAUDE.md. Never commit to main and never merge: I merge. Commit with
+`git -c commit.gpgsign=false commit`, push with
+`git push https://github.com/darshankabariya/zkvm-inference.git <branch>`. No contact with anyone and no post
+anywhere but this repository's pull requests. No security claim. Work in this session yourself, with at most
+two agents at once (the verifiers), and no multi-agent workflow.
+
+End with one report of at most thirty lines: the table of configurations (proving time, average GPU
+utilisation, share of samples at 0 %, CPU use), the full request's proving time and multiple against M8's,
+what the GPU waited for, what each of the three things I asked for gave (a better machine, less fully idle
+time, a higher average utilisation), what was spent against the US$10 cap (in this report only), that no
+instance is left running, and the link to the pull request.
+```

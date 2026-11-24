@@ -93,8 +93,11 @@ done and were made on rented GPUs; what they cost is not recorded here.
       utilisation or more in 4 of 1,335 samples (samples measured, count derived), so the serving side of the multiple may be slow.
       Needs a GPU.
 - [ ] Find out what limits the proving rate on a GPU machine: at part B of M5 the GPU was at 0 % in 75 of
-      205 samples of one proof and in 99 of 281 of the other, and at M6 in 317 of 1241 (measured). A question
-      of direction, for the research session.
+      205 samples of one proof and in 99 of 281 of the other, and at M6 in 317 of 1241 (measured); at M8 in
+      24.3 % of the samples of the full request, at 46.4 % utilisation on average (derived). Planned on
+      25 Nov 2026 as milestone M9 (`BUILD-PLAN.md`): SP1's GPU server read in its source, then a better machine
+      and SP1's settings tried on 16 + 16 tokens, and the best configuration on the full request; at most
+      US$10.
 - [x] M7: a cheaper guest in the executor: the hints, and the logits digest, hashed with Poseidon2
       (`DECISIONS.md`, D-011), and the code outside the products tuned (`BUILD-PLAN.md`). $0. Done 24 Nov 2026:
       31.00 % less prover gas and 14.80 % fewer cycles on the full request than the program of M3 (derived;
@@ -102,8 +105,9 @@ done and were made on rented GPUs; what they cost is not recorded here.
 - [x] M8: the M7 program proved on a GPU, 16 + 16 and 512 + 512 tokens only, with the CPU and GPU sampled to
       find out what the proving waits for (`BUILD-PLAN.md`). Done 24 Nov 2026: the full request in 4673.533 s of
       proving, 0.735 times the program of M3, and a multiple of serving cost of 1.51 x 10^5 (measured and derived;
-      `../research/runs/M8-exit-test.md`); what the GPU waits for is not established. Later GPU work goes to
-      another provider, whose terms are read before the first rental there.
+      `../research/runs/M8-exit-test.md`); what the GPU waits for is not established. Later GPU work was to go to
+      another provider; on 25 Nov 2026 the owner kept the provider of M5 to M8, through a second account, so
+      its terms of H13 still apply (M9).
 - [ ] Paper costing of one inner-product precompile through a zkVM's memory model (design 3). Set aside on
       24 Nov 2026 by the owner, after M7 and M8.
 - [ ] Design note on where tensors live for a tensor extension (design 4, Q20).

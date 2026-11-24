@@ -2362,3 +2362,15 @@ funds are in the session's report to the owner, not in a tracked file.
 
 - Nothing was tried to make the GPU wait less.
 - The whole suite was not run for the record; the quick suite was (record, section 11).
+
+## 25 Nov 2026: the plan of milestone M9, feed the GPU
+
+Planned by the session that directs the build, on the owner's decisions of 24 and 25 Nov 2026: after M8 the
+three things to try are, in this order, a better machine, the GPU's fully idle time (0 % in 24.3 % of the samples
+of the full request at M8) and its average utilisation (46.4 %). The bounds, derived from those samples: at most
+1.32 times faster if only the fully idle time went, at most 2.16 times if the GPU were busy all the time. M9 first
+reads SP1's GPU server in its source, which is in SP1's repository under `sp1-gpu/` and not, as `CLAUDE.md` says,
+nowhere to be read; then proves 16 + 16 tokens under several configurations of machine, CPU count and settings,
+and the full request once with the best. It changes no program. The rental stays with the provider of M5 to M8
+through a second account of the owner's; at most US$10 for all of M9. Plan: `plan/BUILD-PLAN.md`, "Milestone
+M9"; prompt: `plan/BUILD-SESSION-PROMPT.md`, "Prompt for milestone M9".

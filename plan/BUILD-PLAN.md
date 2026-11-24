@@ -1,6 +1,6 @@
 # Build plan: a first prover for GPT-2 124M (design 2)
 
-Written 21 Nov 2026; status updated the same day after milestone M0, on 22 Nov 2026 after milestones M1, M2, M3 and M4 and part A of M5, and on 23 Nov 2026 after part B of M5 and after milestone M6. Milestones M7 and M8 were added on 24 Nov 2026 (section "Milestones M7 and M8"). Architecture: `plan/ARCHITECTURE.md`.
+Written 21 Nov 2026; status updated the same day after milestone M0, on 22 Nov 2026 after milestones M1, M2, M3 and M4 and part A of M5, and on 23 Nov 2026 after part B of M5 and after milestone M6. Milestones M7 and M8 were added on 24 Nov 2026 (section "Milestones M7 and M8"), and M9 on 25 Nov 2026 (section "Milestone M9"). Architecture: `plan/ARCHITECTURE.md`.
 Time and cost figures are estimates. The times are guesses for one person working with an AI coding
 assistant; M1 is the least predictable.
 
@@ -20,6 +20,7 @@ until its exit test passes. If a stop rule fires, stop and report.
 | M6 | Full request and write-up | 512 + 512 proved and verified; `docs/01` and `docs/02` updated with measured figures; README states what was measured | 1 to 2 days | up to $20, after a go-ahead |
 | M7 | Cheaper guest, in the executor | The logits digest and the hints hashed more cheaply (D-011), the code outside the products tuned; 16 + 16 and 512 + 512 give the recorded replies with the checks passing; cycles and gas before and after each change recorded; tamper cases and the CPU proof pass with the new program | 2 to 4 days | $0 |
 | M8 | The cheaper guest on a GPU, and why the GPU waits | 16 + 16 and then 512 + 512 proved with the M7 program and verified on the laptop; proving times and the new multiples recorded; GPU and CPU utilisation and SP1's stage log recorded while proving, and what the proving waited for stated as far as they show it | 1 day | the credit left in the current rental account and no more, after a go-ahead |
+| M9 | Feed the GPU: a better machine and SP1's settings | SP1's GPU server read in its source and its settings listed; 16 + 16 proved with the M7 program under each configuration of the plan (machine, CPU count, settings), each verified on the laptop; proving time, GPU utilisation and CPU use recorded for each; the best configuration proves 512 + 512 once; what the GPU waits for stated as far as the source and the logs show it | 1 night | at most US$10 of rental, after a go-ahead |
 
 Total for M0 to M6: about 9 to 15 working days and at most US$30 of GPU rental. M0 to M4 need no GPU and no money;
 neither does M7.
@@ -37,6 +38,7 @@ neither does M7.
 | M6 | passed, 23 Nov 2026; no stop rule fired. The machine was rented by the session that directs the build, on the owner's go-ahead ("go M6") in that session. On a rented GPU machine with one NVIDIA L40S, on 23 Nov 2026, SP1's CUDA prover made a compressed proof of the checked guest of M3, unchanged, on GPT-2 124M for the full request of 512 + 512 tokens (`tests/requests/gpt2-512x512.txt`), in 6358.076 s of proving (17.022 s to set up the key), with at most 27,249 MiB of GPU memory in use over 1241 samples and a peak resident memory of 32,282,886,144 bytes for SP1's GPU server and 2,487,296,000 for the proving process; the proof has 1,276,755 bytes (measured). `crates/verifier` accepts it on the laptop against the recorded commitment and the tracked request, and refuses each of the same 10 changed cases for the expected reason (measured). That is 3,477,268 cycles per second, and 0.882 to 0.905 times what the proofs of 16 + 16 and 64 + 64 tokens projected (derived). `docs/01-baseline.md` (section 6) and `docs/02-designs.md` ("Design 2, proved on a GPU") have the measured figures and say what was not measured, among them the time to serve GPT-2 124M, so no cost-versus-serving multiple of it is stated; the README says what was measured: one compressed proof of one request, made once on one machine. No security claim is made. No cost and no price is recorded here | `research/runs/M6-exit-test.md`; `research/log.md`, entry of 23 Nov 2026 on milestone M6; `plan/DECISIONS.md`, D-009 and D-010 |
 | M7 | passed, 24 Nov 2026; no stop rule fired. In SP1's executor, on GPT-2 124M, three changes to the guest, each its own program and each measured on the requests of 16 + 16 and 512 + 512 tokens: the digest of the hints by SP1's Poseidon2 precompile, 23.54 % less gas on the full request than SHA-256 over the same hints (derived; D-011's condition was 10 %), with Keccak-256 measured beside it at 1.59 % less; the guest's digest of the logits by the same sponge; and the code outside the products tuned in five steps without changing an integer, stopped by the plan's rule. The program of M7, 202,456 bytes, takes 18,836,985,890 cycles and 21,618,071,690 PGU on the full request, 14.80 % and 31.00 % less than the program of M3 (measured; shares derived), and 4.61 % less gas on 16 + 16. The replies and the logits are those of the records. In a fresh clone the exit test passed: the two requests in mode checked and mode plain, the 29 tamper cases of M4, the CPU proof of `synth-c` with the new key, and `scripts/test-all.sh` (2484.95 s). New key in `crates/verifier/program.txt`; the proofs of M5 and M6 are refused by it. Nothing was proved on a GPU and no security claim is made | `research/runs/M7-exit-test.md`; `research/log.md`, entry of 24 Nov 2026 on milestone M7; `plan/DECISIONS.md`, D-011 |
 | M8 | passed, 24 Nov 2026; no stop rule fired. The session that built M7 rented the machine on the owner's go-ahead given in advance; the rule on funds allowed both proofs. On a rented GPU machine with one NVIDIA L40S and the same hardware as at M5 and M6, SP1's CUDA prover made one compressed proof each of the checked guest of M7 on GPT-2 124M: 16 + 16 tokens in 893.255 s of proving and the full request of 512 + 512 tokens in 4673.533 s (measured), 0.852 and 0.735 times the proofs of the program of M3; the program of M7 has 0.954 and 0.690 times the gas of the program of M3 on these requests, and 0.978 and 0.852 times its cycles (derived). Both verified on the laptop against the key of M7, with 10 changed cases refused for each. The multiples of serving cost became 2.14 x 10^6 and 1.51 x 10^5 (derived). In the full request the GPU was at 0 % in 24.3 % of the samples, before which SP1's GPU server had been working on the CPUs, and over the readings of its counters during the proof the container reached its CPU quota in 11.2 % of its periods (derived); what the GPU waited for is not established. After M8, on the owner's go-ahead the same day, the request of 64 + 64 tokens was proved with the program of M7 too, on a machine of the same kind: 1204.220 s of proving (measured), 0.835 times the proof of the program of M3 at M5, with 0.935 times its cycles and 0.863 times its gas (derived) | `research/runs/M8-exit-test.md`; `research/runs/M8-64x64.md`; `research/log.md`, entries of 24 Nov 2026 on M8 and on the proof of 64 + 64 tokens |
+| M9 | planned, 25 Nov 2026: "Milestone M9" below | |
 
 `scripts/test-all.sh` runs every test in the repository; each milestone adds its tests to it.
 
@@ -243,3 +245,101 @@ as far as they show it and marked as not established where they do not. Recorded
 **Stop rules.** If a 16 + 16 proof is made and it fails twice, or takes more than 1.2 times the 1048.124 s of
 M5, stop before the full request and report: it would cost money to learn nothing new. No second rental without a new
 go-ahead. Fixing what makes the GPU wait is not part of M8.
+
+## Milestone M9: feed the GPU (planned 25 Nov 2026)
+
+Planned by the session that directs the build, on the owner's decisions of 24 and 25 Nov 2026 in that session:
+the three things to try, in this order, are a better machine, the GPU's fully idle time, and its average
+utilisation. M9 tries the first with rented machines and the other two with SP1's own settings. It changes no
+program: the guest of M7, its key in `crates/verifier/program.txt` and every recorded figure stay as they are.
+GPU work stays with the provider of M5 to M8, through a second account of the owner's; its terms were read for
+M5 (`research/evidence/sp1-findings.md`, section H13), so no new reading is needed.
+
+### What is known before starting (with sources)
+
+- **How long the GPU waits.** In the full request of M8 the GPU was at 0 % in 222 of 915 samples, 24.3 %, and at
+  46.4 % utilisation on average (measured samples, derived shares; `python3 -I model/m5_proof.py --m8`). On
+  16 + 16 tokens it was at 0 % in 32.6 % of samples, and on 64 + 64 in 38.4 % (`research/runs/M8-64x64.md`).
+  Removing only the samples at 0 % would make the full request at most 1.32 times faster; a GPU busy all the
+  time, at most 2.16 times (derived from those shares; a bound, not a prediction). A guess for what settings and
+  a better machine give: 1.2 to 1.6 times (estimate of this planning session).
+- **The machine of M8.** Two Intel Xeon Platinum 8558 with 192 logical CPUs visible, in a container with a quota
+  of 23.04 CPUs, of which SP1's GPU server used about 12 on average; the container was throttled in 11.2 % of
+  its periods (`research/runs/M8-exit-test.md`, sections 2 and 5).
+- **SP1's GPU server has its source in SP1's repository.** `CLAUDE.md` says the server's source is not in
+  cargo's registry; it is in the SP1 repository under `sp1-gpu/`. A reading made for the planning session at
+  release commit `d83ed91`, which M9 must check for itself and cite with file and line before it is relied on:
+  core traces are built on the CPU, and only the chip `Global` has GPU trace generation
+  (`sp1-gpu/crates/tracegen/src/riscv/mod.rs`); the server holds one GPU permit for core, compress, shrink and
+  wrap (`sp1-gpu/crates/prover_components/src/builder.rs`); a shard's trace step starts the host's trace
+  generation, takes the permit and then waits for those traces (`sp1-gpu/crates/jagged_tracegen/src/lib.rs`).
+  That would let the card sit reserved and idle while the CPU works. It fits M8's samples (idle samples spread
+  through the whole run) and is not proven. Settings named in that reading, none of them tried:
+  `SP1_WORKER_NUM_CORE_WORKERS` (default 4), the splicing and recursion worker counts, `TRACE_CHUNK_SLOTS`
+  (default 5), `RAYON_NUM_THREADS`. Not known: whether the server reads the client's environment.
+
+### Part A, on the laptop ($0)
+
+1. **Read the server.** Clone SP1 at the tag of release 6.10.0 (commit `d83ed91`) into the ignored
+   `attachments/raw/`. Read only: nothing there is built or run. Establish, each with file and line: how the
+   server is started and with what environment; which settings it reads (environment variables, options) and
+   what each controls; where core trace generation runs; how the GPU permit is taken and released; which log
+   lines and targets would give the times of the stages if the log level were raised. Write it as a new section of
+   `research/evidence/sp1-findings.md`. Say also that whether the prebuilt server that `scripts/m5-gpu-setup.sh`
+   fetches (checked by SHA-256) was built from this source is not established.
+2. **Correct `CLAUDE.md`** where it says the server's source is not in cargo's registry: in its own commit, named
+   in the pull request for the owner's approval.
+3. **The scripts.** `scripts/m5-gpu-run.sh` gets a way to run a proof with settings: environment variables passed
+   to the command that proves and, if part A shows how, to the GPU server; and a limit on the CPUs both may use
+   (for example `taskset`), with every setting printed in the log and in the `RESULT prove` line's run. It also
+   reads the container's CPU quota and throttling counters at each sample, which M8 read by hand. Tests on made-up
+   input in `tests/m5/test_scripts.py`, like those of M8. `model/m5_proof.py` gets a table of every proof of a
+   record with its settings, proving time, average utilisation, share of samples at 0 % and CPU use, and the
+   ratio of each to the first proof of the same machine.
+4. **Bundles.** For the short runs, a bundle with the request of 16 + 16 tokens only (`scripts/m5-bundle.sh
+   16x16`): about a sixth of the size of M8's, so the copy to the machine takes minutes. For the full request,
+   either a second bundle with 512 + 512, or the hints made on the machine with the native witness command and
+   held to the SHA-256 of the record of M7 before any proof is made.
+5. **A cost statement**, as at M8: the offer, its hourly price, the hours, the total and the margin. The cap is
+   **US$10 for all of M9**, every machine together.
+
+### Part B, on rented machines (at most US$10)
+
+Machine 1, the main one: one NVIDIA L40S (the card of M5 to M8), at least 32 effective CPU cores, at least 64 GB
+of memory, verified and reliable as at M8, CUDA 12.8 or newer. Its CPU should differ from M8's if such an offer
+exists, so that the machine itself is tried. On it, each a proof of 16 + 16 tokens with `--log`, in this order:
+
+| Run | Configuration | What it tells |
+|---|---|---|
+| R1 | defaults, every CPU of the container | the machine against M8's 893.255 s |
+| R2 | defaults, half the CPUs | how much the CPU count matters |
+| R3 | defaults, a quarter of the CPUs, at least 8 | the same, further down |
+| R4 | every CPU, the settings part A shows to matter for the CPU side | whether SP1's settings feed the GPU |
+| R5 | the best of R1 to R4 changed once more, if part A gives a reason | optional |
+
+Then the request of 512 + 512 tokens once, with the best configuration of R1 to R5, or with R1's if none is at
+least 5 % faster than R1.
+
+Machine 2, only if the cap and the night allow: the kind of machine of M8 (Intel Xeon Platinum 8558, about 24
+effective cores), R1 only. It ties the numbers of machine 1 to those of M5 to M8.
+
+**Rental safety:** all of "Rental safety" under M8 above applies, and: register the laptop's existing SSH public
+key with the new account before the first rental; at most three rentals in all; each machine given back as soon
+as its files are copied off and checked; before each rental, the estimate with a margin of 30 % must fit what is
+left of the cap, and the timer on the machine is set so the rental stops before the cap is reached; confirm at
+the end that no instance is left running. Nothing of the rental (provider, account, host, address, price, credit)
+in a tracked file.
+
+**Exit test.** Every proof made under M9 verified on the laptop with `scripts/m5-gpu-verify.sh` against the key
+of M7, with the 10 changed cases refused; for each configuration, the proving time, the average GPU utilisation,
+the share of samples at 0 %, the CPU use and the throttling, in a table derived by `model/m5_proof.py`; the proof
+of 512 + 512 tokens set beside M8's 4673.533 s with its new multiple of serving cost (`model/serving.py
+--proofs`); what the GPU waited for, as far as part A's reading and the logs show it, and marked as not
+established where they do not; for each of the three things the owner asked for, what M9 found. Recorded in
+`research/runs/M9-exit-test.md`.
+
+**Stop rules.** A proof that fails twice on a machine: give that machine back and try at most one other offer. No
+change to SP1 itself, no build of it from source and no change of the program: a patch that part A suggests is
+written down for a later milestone, not made. A setting under which a proof is refused by the verifier is dropped
+and recorded. If what part A finds makes the runs above pointless, or the cap cannot hold machine 1 with R1 to R4
+and the full request, rent nothing and report.
