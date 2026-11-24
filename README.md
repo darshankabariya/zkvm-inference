@@ -107,6 +107,7 @@ record, is in [`RESULTS.md`](RESULTS.md).
 | Serving | 23 Nov 2026 | the time to serve GPT-2 124M on the same model of card, so the multiple can be stated | [serving](research/runs/serving-time.md) |
 | M7 | 24 Nov 2026 | a cheaper program: the digests by SP1's Poseidon2, the code outside the products tuned | [M7](research/runs/M7-exit-test.md) |
 | M8 | 24 Nov 2026 | the cheaper program proved: the full request in 4,673.533 s | [M8](research/runs/M8-exit-test.md) |
+| After M8 | 24 Nov 2026 | the cheaper program on 64 + 64 tokens: 1,204.220 s, 0.835 times the proof of the program of M3 | [64 + 64](research/runs/M8-64x64.md) |
 
 ## How it would work in a data centre
 

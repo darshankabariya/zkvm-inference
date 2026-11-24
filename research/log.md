@@ -2351,6 +2351,7 @@ funds are in the session's report to the owner, not in a tracked file.
 
 - `tests/requests/gpt2-64x64.txt`, the request that milestone M5 proved, now tracked; `scripts/m7-runs.sh` accepts
   `64x64`; the verifier's test of the tracked requests reads it too.
+- `RESULTS.md` has a section on this proof after that of M8, and the table of milestones of `README.md` a row.
 - `model/m5_proof.py` takes the cycles and the gas of the program of M7 on 64 + 64 tokens from the record of this
   proof (its section 3) and names that record in its first line; tests in `tests/m5/test_m5_proof.py`, among them
   one that holds section 8 of the record of M8 to what `--m8` prints. The outputs that the records of M5 and M6 quote
