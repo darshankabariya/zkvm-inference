@@ -5,6 +5,7 @@ The four files beside this one, made-up-gpu-run.txt, made-up-gpu-run-m8.txt, mad
 made-up-cpu-run.txt, were written by hand and say so in their first lines. No number in them is a measurement, and none may be quoted.
 """
 
+import importlib.util
 import os
 import subprocess
 import sys
@@ -176,6 +177,50 @@ class Milestone9(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn("  16 + 16 tokens: 500.000 s of proving here, 893.255 s there: 0.560 times", out.stdout)
         out = run(os.path.join(HERE, "made-up-gpu-run-m9.txt"), "--beside")
+        self.assertNotEqual(out.returncode, 0)
+
+
+class Permits(unittest.TestCase):
+    """--permits on made-up-m9-permits/, two files that say in their first lines that they are made up."""
+
+    PROVE = os.path.join(HERE, "made-up-m9-permits", "gpu-16x16-20260101T000000Z.prove.txt")
+
+    def setUp(self):
+        out = subprocess.run([sys.executable, "-I", SCRIPT, "--permits", self.PROVE], capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.text = out.stdout
+
+    def test_the_files_say_that_they_are_made_up(self):
+        for name in ("gpu-16x16-20260101T000000Z.prove.txt", "gpu-16x16-20260101T000000Z.samples.csv"):
+            with open(os.path.join(HERE, "made-up-m9-permits", name), encoding="utf-8") as f:
+                self.assertTrue(f.readline().startswith("MADE UP FOR A TEST. Not a measurement"), name)
+
+    def test_the_permits_inside_the_proving(self):
+        # The permit of the set-up, released before `Proving with mode`, is left out.
+        self.assertIn("gpu-16x16-20260101T000000Z: 20.000 s from `Proving with mode` to `Destroying key`; 3 permits "
+                      "released in it, held 9.5 s in all (47.5 %), free 10.5 s", self.text)
+
+    def test_by_kind_and_the_wait_for_the_traces(self):
+        self.assertIn("a core shard: 2 permits, held 8.0 s; before its `Proving shard` 5.0 s of it (62.5 %, over the 2 "
+                      "with such a line)", self.text)
+        self.assertIn("a compress proof: 1 permits, held 1.5 s; before its `Proving shard` 0.5 s", self.text)
+        self.assertIn("from taking a permit to its `Proving shard`: 5.5 s in all, median 2.000 s, largest 3.000 s", self.text)
+
+    def test_the_idle_samples_by_the_permit(self):
+        self.assertIn("samples inside that time: 6, with the GPU at 0 % in 5; at those moments the permit was held, before "
+                      "its `Proving shard` in 2; held, after its `Proving shard` in 1; free in 2", self.text)
+
+    def test_durations_as_rust_prints_them(self):
+        spec = importlib.util.spec_from_file_location("m5_proof", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        for text, seconds in [("1.5s", 1.5), ("812.3ms", 0.8123), ("45.6µs", 45.6e-6), ("123ns", 123e-9), ("2us", 2e-6)]:
+            self.assertAlmostEqual(module.duration(text), seconds, places=12)
+        with self.assertRaises(ValueError):
+            module.duration("1.5 s")
+
+    def test_without_a_file_is_an_error(self):
+        out = subprocess.run([sys.executable, "-I", SCRIPT, "--permits"], capture_output=True, text=True)
         self.assertNotEqual(out.returncode, 0)
 
 

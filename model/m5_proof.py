@@ -6,6 +6,7 @@ Run: python3 -I model/m5_proof.py [file...] [--bases file] [--against file...] [
      python3 -I model/m5_proof.py --m6
      python3 -I model/m5_proof.py --m8
      python3 -I model/m5_proof.py --m9
+     python3 -I model/m5_proof.py --permits FILE.prove.txt...
 
 Nothing measured is typed in here. The measured inputs are read from a file, by default the
 recorded transcript research/runs/M5-exit-test.md; the file may also be the output of
@@ -68,6 +69,15 @@ the first proof of the same request on the same machine; the machine is the part
 "-" (scripts/m9-gpu-runs.sh labels the runs of its machine N mN-R1, mN-R2, ...). --beside file...: each proof of
 GPT-2 124M on a GPU in the file stands beside the proof of the same request by the same program in these files.
 --m9 reads the record of milestone M9, research/runs/M9-exit-test.md, beside the record of milestone M8.
+
+--permits FILE.prove.txt...: the output of a proof whose run raised the GPU server's log to level debug for the
+targets of research/evidence/sp1-findings.md, section H15, with the table of samples of the same name beside it
+(FILE.samples.csv). From the server's lines: the time between `Proving with mode` and `Destroying key`; every
+release of the GPU permit, `permit acquired for` and the time it was held, so when it was taken; the kind of proof
+that held it, from the spans the line names; and in each interval the line `Proving shard`, printed once the
+shard's traces are on the card. Printed: how long the permit was held and free, how much of the holding came before
+`Proving shard`, and for the samples with the GPU at 0 % whether the permit was held then, and if so whether before
+or after that line. These files are not tracked: the record names them with their SHA-256.
 
 A proof of a synthetic model on a CPU gives no projection: its rate is that of another machine, of
 another prover and of a run so short that the fixed work of the prover is most of it.
@@ -769,6 +779,121 @@ def print_configurations(paths, tables):
         print("  | " + " | ".join(cells) + " |")
 
 
+RE_DEBUG_LINE = re.compile(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+)Z\s+(TRACE|DEBUG|INFO|WARN|ERROR)\s+(.*)$")
+RE_PERMIT = re.compile(r"^(.*?)sp1_hypercube::prover::permits: permit acquired for (\S+)\s*$")
+RE_PROVING_SHARD = re.compile(r"^(.*?)sp1_gpu_jagged_tracegen(?:::\S+)?: Proving shard\s*$")
+DURATION_UNITS = {"s": 1.0, "ms": 1e-3, "µs": 1e-6, "us": 1e-6, "ns": 1e-9}
+
+
+def duration(text):
+    """Seconds of a Duration as Rust's Debug prints it: 1.5s, 812.3ms, 45.6µs, 123ns."""
+    m = re.match(r"^([0-9.]+)(s|ms|µs|us|ns)$", text)
+    if not m:
+        raise ValueError(f"not a duration: {text}")
+    return float(m.group(1)) * DURATION_UNITS[m.group(2)]
+
+
+def permit_kind(spans):
+    """The kind of proof that held a permit, by the spans its line names (sp1-findings.md, H15): a core worker's
+    `core setup and prove` (or `core prove with pk` with a fixed key), its `normalize prove shard`, a compress
+    proof of the tree (task `RecursionReduce`, `main_tracegen`), and the set-up of a key (`setup_tracegen`)."""
+    if "core setup and prove" in spans:
+        return "a core shard"
+    if "core prove with pk" in spans:
+        return "a core shard, with the fixed key"
+    if "normalize prove shard" in spans:
+        return "a normalize proof"
+    if "RecursionReduce" in spans:
+        return "a compress proof"
+    if "setup_tracegen" in spans:
+        return "the set-up of a key"
+    return "other"
+
+
+def permit_intervals(path):
+    """(window, intervals, shards): the proving window (start, end) from the server's lines, every permit as
+    (taken, released, kind) and the times of the lines `Proving shard`, all in seconds since 1970."""
+    window, intervals, shards = [None, None], [], []
+    for line in run_lines(path):
+        m = RE_DEBUG_LINE.match(line)
+        if not m:
+            continue
+        t, rest = epoch(m.group(1)), m.group(3)
+        if rest.endswith("Proving with mode: Compressed") and window[0] is None:
+            window[0] = t
+        elif rest.endswith("Destroying key"):
+            window[1] = t
+        mp = RE_PERMIT.match(rest)
+        if mp:
+            held = duration(mp.group(2))
+            intervals.append((t - held, t, permit_kind(mp.group(1))))
+            continue
+        if RE_PROVING_SHARD.match(rest):
+            shards.append(t)
+    return tuple(window), intervals, shards
+
+
+def print_permits(paths):
+    print("== the GPU permit of SP1's server while each proof was made, from its lines at level debug "
+          "(research/evidence/sp1-findings.md, section H15; times measured, sums and shares derived)")
+    print("  The server has one permit; a proof holds it from before its shard's traces are on the card until the "
+          "shard is proved. `Proving shard` is printed once the traces are on the card.")
+    import bisect
+    for path in paths:
+        name = os.path.basename(path).replace(".prove.txt", "")
+        (start, end), intervals, shards = permit_intervals(path)
+        if start is None or end is None:
+            print(f"  {name}: no `Proving with mode` and `Destroying key` lines")
+            continue
+        inside = sorted((a, b, k) for a, b, k in intervals if b > start and a < end)
+        shards.sort()
+        span = end - start
+        held = sum(min(b, end) - max(a, start) for a, b, _ in inside)
+        print(f"  {name}: {span:,.3f} s from `Proving with mode` to `Destroying key`; {len(inside):,d} permits released in "
+              f"it, held {held:,.1f} s in all ({100 * held / span:.1f} %), free {span - held:,.1f} s")
+        kinds = {}
+        waits = []
+        for a, b, k in inside:
+            i = bisect.bisect_left(shards, a)
+            first = shards[i] if i < len(shards) and shards[i] <= b else None
+            wait = (first - a) if first is not None else None
+            e = kinds.setdefault(k, [0, 0.0, 0.0, 0])
+            e[0] += 1
+            e[1] += b - a
+            if wait is not None:
+                e[2] += wait
+                e[3] += 1
+                waits.append(wait)
+        for k, (n, h, w, nw) in sorted(kinds.items(), key=lambda x: -x[1][1]):
+            print(f"    {k}: {n:,d} permits, held {h:,.1f} s; before its `Proving shard` {w:,.1f} s of it "
+                  f"({100 * w / h if h else 0:.1f} %, over the {nw:,d} with such a line)")
+        if waits:
+            waits.sort()
+            print(f"    from taking a permit to its `Proving shard`: {sum(waits):,.1f} s in all, median {waits[len(waits) // 2]:.3f} s, "
+                  f"largest {waits[-1]:.3f} s")
+        samples = path.replace(".prove.txt", ".samples.csv")
+        if not os.path.exists(samples):
+            print("    no table of samples beside it")
+            continue
+        rows = [r for _, rs in sample_tables(samples) for r in rs if len(r) > 8 and r[8] is not None]
+        idle = [r for r in rows if r[2] == 0 and start <= r[8] <= end]
+        counts = {"held, before its `Proving shard`": 0, "held, after its `Proving shard`": 0, "free": 0}
+        starts = [a for a, _, _ in inside]
+        for r in idle:
+            t = r[8]
+            j = bisect.bisect_right(starts, t) - 1
+            if j >= 0 and inside[j][0] <= t <= inside[j][1]:
+                a, b, _ = inside[j]
+                i = bisect.bisect_left(shards, a)
+                first = shards[i] if i < len(shards) and shards[i] <= b else None
+                counts["held, before its `Proving shard`" if first is None or t < first else "held, after its `Proving shard`"] += 1
+            else:
+                counts["free"] += 1
+        busy = [r for r in rows if start <= r[8] <= end]
+        print(f"    samples inside that time: {len(busy)}, with the GPU at 0 % in {len(idle)}; at those moments the permit was "
+              + "; ".join(f"{what} in {n}" for what, n in counts.items()))
+
+
 def print_beside(proofs, beside):
     """Each proof of GPT-2 124M on a GPU beside the proof of the same request by the same program in `beside`."""
     if not beside:
@@ -865,7 +990,7 @@ def report(paths, shown, bases=(), bases_shown="", against=(), beside=()):
 
 
 USAGE = ("usage: python3 -I model/m5_proof.py [file...] [--bases file] [--against file...] [--beside file...], or "
-         "python3 -I model/m5_proof.py --m6, --m8 or --m9")
+         "python3 -I model/m5_proof.py --m6, --m8 or --m9, or python3 -I model/m5_proof.py --permits FILE.prove.txt...")
 
 
 def main():
@@ -878,6 +1003,11 @@ def main():
         return
     if args == ["--m9"]:
         report([M9_TRANSCRIPT], "research/runs/M9-exit-test.md", beside=[M8_TRANSCRIPT])
+        return
+    if args and args[0] == "--permits":
+        if len(args) < 2 or any(a.startswith("--") for a in args[1:]):
+            sys.exit(USAGE)
+        print_permits(args[1:])
         return
     lists = {}
     for option in ("--against", "--beside"):
