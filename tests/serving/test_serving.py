@@ -52,6 +52,27 @@ class MadeUp(unittest.TestCase):
         self.assertIn("proved in 6358.076 s of proving (measured, research/runs/M6-exit-test.md): "
                       "multiple 6.36 x 10^3 at the faster level, 6.36 x 10^3 over all runs", self.out)
 
+    def test_several_proofs_of_one_request_each_get_a_multiple(self):
+        # Since milestone M9 a record may have several proofs of one request; made-up RESULT lines in the form of
+        # those of intgpt2-sp1 prove, in a temporary file that says it is made up.
+        line = ("RESULT prove prover=cuda kind=compressed mode=checked prompt={n} reply={n} weights_bytes=128057104 "
+                "hints_bytes=1 cycles=not-counted gas=not-counted client_s=1.000 setup_s=1.000 prove_s={t} "
+                "sp1_verify_s=0.100 peak_rss_bytes=1 gpu_server_peak_rss_bytes=1 proof_bytes=1 public_values_bytes=218 "
+                "vkey=0x00")
+        with tempfile.TemporaryDirectory() as folder:
+            record = os.path.join(folder, "made-up-record.md")
+            with open(record, "w", encoding="ascii") as f:
+                f.write("MADE UP FOR A TEST, not a measurement\n" + line.format(n=16, t="500.000") + "\n"
+                        + line.format(n=16, t="400.000") + "\n" + line.format(n=16, t="500.000") + "\n"
+                        + line.format(n=512, t="2000.000") + "\n")
+            out = run(MADE_UP, "--proofs", record)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(out.stdout.count("proved in 500.000 s of proving"), 1, out.stdout)
+        self.assertIn("proved in 400.000 s of proving", out.stdout)
+        self.assertIn("proved in 2000.000 s of proving", out.stdout)
+        # The ratio between requests needs one proof of each, so it is left out here.
+        self.assertNotIn("tokens over 16 + 16", out.stdout)
+
     def test_a_request_with_no_proof_gets_no_multiple(self):
         self.assertIn("7 + 7 tokens: b = 1.0000e-01 s", self.out)
         self.assertIn("no proof of 7 + 7 tokens", self.out)
