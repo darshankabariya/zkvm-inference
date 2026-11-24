@@ -861,6 +861,12 @@ def print_permits(paths):
         held = sum(min(b, end) - max(a, start) for a, b, _ in inside)
         print(f"  {name}: {span:,.3f} s from `Proving with mode` to `Destroying key`; {len(inside):,d} permits released in "
               f"it, held {held:,.1f} s in all ({100 * held / span:.1f} %), free {span - held:,.1f} s")
+        # One permit (sp1-findings.md, H15): no interval may begin before the one before it ended.
+        gaps = [b[0] - a[1] for a, b in zip(inside, inside[1:])]
+        if gaps:
+            overlaps = sum(g < 0 for g in gaps)
+            print(f"    {'no two permits overlapped' if not overlaps else f'{overlaps} permits began before the one before ended'}; "
+                  f"the shortest time from a release to the next taking {1000 * min(gaps):.3f} ms")
         kinds = {}
         waits = []
         for a, b, k in inside:

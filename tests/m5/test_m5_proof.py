@@ -206,6 +206,9 @@ class Permits(unittest.TestCase):
         self.assertIn("a compress proof: 1 permits, held 1.5 s; before its `Proving shard` 0.5 s", self.text)
         self.assertIn("from taking a permit to its `Proving shard`: 5.5 s in all, median 2.000 s, largest 3.000 s", self.text)
 
+    def test_the_permits_do_not_overlap(self):
+        self.assertIn("no two permits overlapped; the shortest time from a release to the next taking 500.000 ms", self.text)
+
     def test_where_the_permit_was_free(self):
         # Free from 10 to 10 s (none), 14 to 14.5, 16 to 18 and, after the last core shard's permit at 22 s, to 30 s.
         self.assertIn("the permit free: 0.0 s before the first permit; 8.0 s of the 8.0 s after the last core shard's "
