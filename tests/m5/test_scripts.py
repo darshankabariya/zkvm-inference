@@ -304,6 +304,53 @@ class GpuRun(unittest.TestCase):
         self.assertIn("--commitment " + recorded("tests/fixtures/synth-c.greedy.txt"), first)
         self.assertIn("--commitment " + recorded("tests/expected/gpt2-int.digests.txt"), second)
 
+    def test_the_samples_of_the_cpus(self):
+        # A made-up /proc: the stand-in for the proving command adds, every tenth of a second, 400 ticks
+        # to the machine's 4 CPUs, of which 100 idle, and 50 to its own user time; so the machine is 75 %
+        # busy and the command takes half of one CPU, whatever the number of steps between two samples.
+        proc = os.path.join(self.folder, "proc")
+        os.makedirs(proc)
+        stand_in = os.path.join(self.folder, "intgpt2-sp1")
+        with open(stand_in, encoding="ascii") as f:
+            text = f.read()
+        text = text.replace('sleep "${SECONDS_PER_PROOF:-1}"', """mkdir -p "$M5_PROC/$$"
+i=0
+while [ "$i" -lt 25 ]; do
+  printf 'cpu  %d 0 %d %d 0 0 0 0 0 0\\ncpu0 0\\ncpu1 0\\ncpu2 0\\ncpu3 0\\n' $((200 * i)) $((100 * i)) $((100 * i)) > "$M5_PROC/stat.new"
+  mv "$M5_PROC/stat.new" "$M5_PROC/stat"
+  echo "$$ (stand in) S 1 1 1 0 0 0 0 0 0 0 $((50 * i)) 0 0 0" > "$M5_PROC/$$/stat.new"
+  mv "$M5_PROC/$$/stat.new" "$M5_PROC/$$/stat"
+  i=$((i + 1))
+  sleep 0.1
+done""")
+        with open(stand_in, "w", encoding="ascii") as f:
+            f.write(text)
+        out = self.start("smallest", "--foreground", M5_PROC=proc)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        (samples,) = glob.glob(os.path.join(self.out, "gpu-smallest-*.samples.csv"))
+        with open(samples, encoding="ascii") as f:
+            rows = [line.split(",") for line in f.read().splitlines()]
+        self.assertEqual(rows[0][5:], ["cpu_busy_percent", "gpu_server_cpu_percent", "prove_cpu_percent"])
+        self.assertTrue(all(len(r) == 8 for r in rows), rows)
+        # The first sample has nothing to compare with; every later one that saw the counters move has
+        # the made-up shares. No GPU server ran, so its column is empty.
+        self.assertEqual(rows[1][5:], ["", "", ""])
+        moved = [r for r in rows[2:] if r[5] != ""]
+        self.assertTrue(moved, rows)
+        for r in moved:
+            self.assertEqual((r[5], r[6], r[7]), ("75.0", "", "50.0"), rows)
+        self.assertIn(f"CPU proof=smallest samples={len(moved)} mean_cpu_busy_percent=75.0 "
+                      f"mean_gpu_server_cpu_percent=0.0 mean_prove_cpu_percent=50.0", out.stdout)
+
+    def test_without_proc_there_are_no_cpu_samples(self):
+        out = self.start("smallest", "--foreground", M5_PROC=os.path.join(self.folder, "none"))
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        (samples,) = glob.glob(os.path.join(self.out, "gpu-smallest-*.samples.csv"))
+        with open(samples, encoding="ascii") as f:
+            rows = [line.split(",") for line in f.read().splitlines()]
+        self.assertTrue(all(r[5:] == ["", "", ""] for r in rows[1:]), rows)
+        self.assertNotIn("CPU proof=", out.stdout)
+
     def test_the_time_cap(self):
         before = time.monotonic()
         out = self.start("smallest", "--foreground", SECONDS_PER_PROOF="60", M5_CAP_SECONDS="2")

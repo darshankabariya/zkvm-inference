@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Tests of model/m5_proof.py on made-up lines. Run: python3 -I tests/m5/test_m5_proof.py
 
-The two files beside this one, made-up-gpu-run.txt and made-up-cpu-run.txt, were written by hand and
-say so in their first lines. No number in them is a measurement, and none may be quoted.
+The three files beside this one, made-up-gpu-run.txt, made-up-gpu-run-m8.txt and made-up-cpu-run.txt,
+were written by hand and say so in their first lines. No number in them is a measurement, and none may be quoted.
 """
 
 import os
@@ -21,6 +21,114 @@ GAS = {"16": 4557022592, "64": 6345161780, "512": 31330818140}
 
 def run(*paths):
     return subprocess.run([sys.executable, "-I", SCRIPT, *paths], capture_output=True, text=True, timeout=120)
+
+
+class Keys(unittest.TestCase):
+    def test_a_proof_of_gpt2_whose_key_no_record_names_is_not_counted(self):
+        # The program of a proof is the hash of its key; without a record that pairs it with a guest file,
+        # the cycles of the proof would be a guess, and none is made.
+        with open(os.path.join(HERE, "made-up-gpu-run.txt"), encoding="ascii") as f:
+            text = f.read().replace("vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe",
+                                    "vkey=0x" + "ab" * 32)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "other-key.txt")
+            with open(path, "w", encoding="ascii") as f:
+                f.write(text)
+            out = run(path)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertNotIn("the record of milestone M3", out.stdout)
+        self.assertEqual(out.stdout.count("cycles not counted"), 2)
+        self.assertIn("none: no compressed proof of GPT-2 124M made with SP1's CUDA prover in the file has the cycles "
+                      "of its program on record", out.stdout)
+
+
+    def test_a_proof_of_the_program_of_m7_is_counted_from_the_record_of_m7(self):
+        # The key of the program of milestone M7, which research/runs/M7-exit-test.md pairs with its file: the
+        # cycles of a proof of it are those of step 3e there, and its projections stay inside that program.
+        with open(os.path.join(HERE, "made-up-gpu-run.txt"), encoding="ascii") as f:
+            text = f.read().replace("vkey=0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe",
+                                    "vkey=0x007b46b32debee84d48e2642f29d452132462ef8f89b5af7241da51cacc873b5")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "m7-key.txt")
+            with open(path, "w", encoding="ascii") as f:
+                f.write(text)
+            out = run(path)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("3,188,878,237 cycles and 4,347,023,801 PGU (measured, the record of milestone M7, step 3e)",
+                      out.stdout)
+        self.assertIn("512 + 512 tokens, 18,836,985,890 cycles and 21,618,071,690 PGU (measured in the record of "
+                      "milestone M7, step 3e)", out.stdout)
+        self.assertNotIn("the record of milestone M3)", out.stdout.split("== projections")[1])
+
+
+class Milestone8(unittest.TestCase):
+    """The parts that milestone M8 added: the CPU columns of the samples, SP1's own lines, the readings of
+    the container's cpu.stat, and the proof beside the proof of the same request by another program."""
+
+    @classmethod
+    def setUpClass(cls):
+        out = run(os.path.join(HERE, "made-up-gpu-run-m8.txt"), "--against", os.path.join(HERE, "..", "..",
+                  "research", "runs", "M5-exit-test.md"))
+        assert out.returncode == 0, out.stderr
+        cls.out = out.stdout
+
+    def test_the_file_says_that_it_is_made_up(self):
+        with open(os.path.join(HERE, "made-up-gpu-run-m8.txt"), encoding="utf-8") as f:
+            self.assertTrue(f.readline().startswith("MADE UP FOR A TEST."))
+
+    def test_the_first_line_names_the_record_of_m7_for_a_proof_of_its_program(self):
+        self.assertIn("cycles and PGU of GPT-2 124M: research/runs/M3-exit-test.md and research/runs/M7-exit-test.md, "
+                      "as the line of each proof says", self.out.splitlines()[0])
+
+    def test_the_cpu_columns_by_how_busy_the_gpu_was(self):
+        # Four of the five samples have CPU columns: two with the GPU at 0 %, two at 95 %.
+        self.assertIn("CPU, samples with the GPU at 0 %: 2 of the 4 that have CPU columns; the machine 10.0 % busy on "
+                      "average, of all its CPUs; SP1's GPU server 200.0 % and the proving command 0.0 % of one CPU",
+                      self.out)
+        self.assertIn("CPU, samples with the GPU at 1 to 89 %: none", self.out)
+        self.assertIn("CPU, samples with the GPU at 90 % or more: 2 of the 4 that have CPU columns; the machine 20.0 % "
+                      "busy on average, of all its CPUs; SP1's GPU server 400.0 %", self.out)
+
+    def test_sp1_lines_with_the_seconds_between_them_and_without_terminal_codes(self):
+        block = self.out.split("== SP1's own lines")[1].split("==")[0]
+        self.assertIn("16x16: 5 lines over 591.000 s", block)
+        for text in ["     0.000  initializing cuda prover", "     0.500  Connection accepted",
+                     "    10.000  Running setup", "     0.500  Proving with mode: Compressed",
+                     "   580.000  Destroying key"]:
+            self.assertIn(text, block)
+        self.assertNotIn("\x1b", self.out)
+
+    def test_throttling_over_the_proof_and_by_how_busy_the_gpu_was(self):
+        block = self.out.split("== the container's CPU time")[1].split("==")[0]
+        self.assertIn("the quota: 400,000 microseconds of CPU time in every period of 100,000 (measured), that is 4.00 "
+                      "CPUs (derived)", block)
+        self.assertIn("16x16: 3 readings from 0 s to 300 s after its start: 900 s of CPU time in 300 s, 3.00 CPUs on "
+                      "average; throttled in 1,200 of 3,000 periods (40.0 %), 60.0 s of throttling", block)
+        # The first interval holds the samples at 0, 60 and 120 s, all with the GPU idle; the second those at 180
+        # and 240 s, with it busy.
+        self.assertIn("the 1 intervals with more than half of the samples with the GPU at 0 %: 300 s of CPU time in "
+                      "150 s, 2.00 CPUs on average; throttled in 150 of 1,500 periods (10.0 %), 15.0 s", block)
+        self.assertIn("the 1 intervals with half of the samples or fewer with the GPU at 0 %: 600 s of CPU time in "
+                      "150 s, 4.00 CPUs on average; throttled in 1,050 of 1,500 periods (70.0 %), 45.0 s", block)
+
+    def test_the_proof_beside_the_proof_of_the_same_request_by_the_program_of_m3(self):
+        # 580 s against the 1048.124 s of the proof of 16 + 16 tokens of part B of M5, and the counts of the two
+        # programs: step 3e of the record of M7 and the record of M3.
+        self.assertIn("16 + 16 tokens: 580.000 s of proving with the program of key 0x007b46b32d, 1,048.124 s with that "
+                      "of key 0x0071c455e1: 0.553 times; its cycles are 0.978 times and its PGU 0.954 times those of "
+                      "the other", self.out)
+        self.assertIn("samples: GPU at 0 % in 3 of 5 samples (60.0 %) for the first, GPU at 0 % in 75 of 205 samples "
+                      "(36.6 %) for the second", self.out)
+
+    def test_against_without_a_file_is_an_error(self):
+        out = run(os.path.join(HERE, "made-up-gpu-run-m8.txt"), "--against")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("usage:", out.stderr)
+
+    def test_without_against_no_proof_stands_beside_another(self):
+        out = run(os.path.join(HERE, "made-up-gpu-run-m8.txt"))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertNotIn("== each proof beside the proof of the same request", out.stdout)
 
 
 class Gpu(unittest.TestCase):
