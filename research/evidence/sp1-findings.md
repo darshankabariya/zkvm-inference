@@ -1166,3 +1166,104 @@ What was not done: the variant with Keccak-256 was measured in the executor only
 security of either sponge is claimed here or anywhere (`SPEC-0002`, section 9). The overwrite mode of SP1's
 sponge, the padding by a length block and the use of 3 bytes per element are SP1's construction, read in its
 source; this repository did not analyse them.
+
+### H15. SP1's GPU server read in its source: how it starts, what it reads, where it waits (milestone M9)
+
+> Added 25 Nov 2026 by the M9 build session, part A. Read in a shallow clone of SP1 at tag `v6.10.0`, commit
+> `d83ed91f96701209613720708f36ffce0e98ed33` (`git clone --depth 1 --branch v6.10.0
+> https://github.com/succinctlabs/sp1.git`, into the ignored `attachments/raw/m9-sp1/`); nothing there was built
+> or run. Its files are those of the clone that H12 read (`diff -rq -x .git`, no output). For the files of
+> `crates/` cited below, the crates of this release in cargo's registry have the same text (`diff -rq` of
+> `sp1-cuda-6.10.0/src` and `sp1-prover-6.10.0/src/worker`, `diff -q` of `opts.rs` and `permits.rs`; no output).
+> Paths are relative to the clone; "lines" are of the files at that commit. Read, not run, except where the end
+> of this section says what milestone M9 ran.
+
+**Where the server's source is.** The server is the package `sp1-gpu-server` in `sp1-gpu/crates/server`, inside
+SP1's repository, with the GPU prover in the other crates of `sp1-gpu/crates/`. No `sp1-gpu-*` crate is in cargo's
+registry on the development machine, and `crates/sp1/Cargo.lock` names only the client, `sp1-cuda`. **Not
+established:** that the prebuilt server which `scripts/m5-gpu-setup.sh` fetches, `sp1_gpu_server_v6.10.0_x86_64.tar.gz`,
+checked by the SHA-256 recorded in H1, was built from this source. SP1's release workflow builds it with `cargo
+build --release --bin sp1-gpu-server`, default features, CUDA 12.8.1 and the Rust that `rustup install stable` gave
+that day (`.github/workflows/release.yml`, lines 235 to 314); nobody here built it again to compare.
+
+**How the server starts, and with what environment.**
+
+| What | Where (file, lines) |
+|---|---|
+| The client starts `~/.sp1/bin/sp1-gpu-server` as a child process with `CUDA_VISIBLE_DEVICES` set to the card's number, its standard output and error inherited, and `kill_on_drop`; it calls no `env_clear`, so the server inherits the client's whole environment ("Child processes will inherit environment variables from their parent process by default", the documentation of `std::process::Command`, `library/std/src/process.rs`, line 812, in the source of Rust 1.100.0; tokio 1.52.1's `Command` wraps that one, `src/process/mod.rs`, 252 to 275) | `crates/cuda/src/server.rs`, 19 to 45 |
+| The server's only option is `--version`; it reads `CUDA_VISIBLE_DEVICES`, binds `/tmp/sp1-cuda-N.sock` and serves the requests `Setup`, `ProveWithMode` and `Destroy`, printing `Running setup`, `Proving with mode` and `Destroying key` at level info | `sp1-gpu/crates/server/src/main.rs`, 14 to 41; `src/server.rs`, 41 to 186 |
+| Its log: `tracing_subscriber::fmt::init()`, which filters by `RUST_LOG` and prints only errors when it is not set (tracing-subscriber 0.3.23, the version of SP1's `Cargo.lock`, lines 9317 to 9319: `src/fmt/mod.rs`, 1200 to 1204, and `src/filter/env/mod.rs`, 289 to 293). `intgpt2-sp1 prove --log` sets `RUST_LOG=info` when it is not set (`crates/sp1/src/main.rs` of this repository, 117 to 122), which is how the logs of M8 got the server's lines | `sp1-gpu/crates/server/src/main.rs`, 23 |
+| The prover is built when the first `Setup` arrives, by `cuda_worker_builder_with_machine`, so the settings below are read then, from the server's environment | `sp1-gpu/crates/server/src/server.rs`, 133 to 151 |
+| The executor that runs the guest is a child process of the server, started with piped input and output and no change of environment or of CPU affinity | `crates/core/runner/src/native.rs`, 148 to 154 and 501 to 520 |
+
+**The settings it reads.** All are environment variables, read when the prover is built. Defaults as the code
+gives them; what each controls as the code that uses it shows.
+
+| Variable (default) | What it controls | Where |
+|---|---|---|
+| `SP1_WORKER_NUM_CORE_WORKERS` (4), `SP1_WORKER_CORE_BUFFER_SIZE` (4) | how many core shards are worked on at once: each core worker makes a shard's record on the CPU, proves the shard, then submits its normalize proof and waits for it before it takes another shard | `crates/prover/src/worker/config.rs`, 84 to 91 and 188 to 189; `prover/core.rs`, 308 to 739 and 914 to 930 |
+| `SP1_WORKER_VERIFY_INTERMEDIATES` (true) | whether every core and recursion shard proof is verified on the CPU after its permit is released | `config.rs`, 64 to 68; `prover/core.rs`, 670 to 682; `prover/recursion.rs`, 315 to 332 and 343 to 360 |
+| `SP1_WORKER_USE_FIXED_PK` (false) | true: the core proving key is set up once and every core shard is proved with it (`prove_shard_with_pk`); false: each core shard makes the program's preprocessed traces on the CPU and commits them on the GPU again (`setup_and_prove_shard`, which calls `setup_from_preprocessed_data_and_traces`). Also keeps the executor between proofs | `config.rs`, 58 to 62; `prover/core.rs`, 627 to 662 and 905; `sp1-gpu/crates/shard_prover/src/prover.rs`, 226 to 372; `src/setup.rs`, 83 to 110; `controller/mod.rs`, 95 |
+| `SP1_WORKER_NUM_SPLICING_WORKERS` (2), `SP1_WORKER_SPLICING_BUFFER_SIZE` (2) | the workers that run the trace chunks of the executor again to cut them into shards | `config.rs`, 29 to 36 and 181 to 182; `controller/mod.rs`, 126 to 137; `controller/core.rs`, 335 to 359 |
+| `SP1_WORKER_NUM_PREPARE_REDUCE_WORKERS` (4), `SP1_WORKER_NUM_RECURSION_EXECUTOR_WORKERS` (4), `SP1_WORKER_NUM_RECURSION_PROVER_WORKERS` (8) and their buffer sizes (4, 4, 8) | the recursion: a recursion executor worker runs the recursion program on the CPU, a prover worker proves its record on the GPU | `config.rs`, 115 to 139 and 196 to 201; `prover/recursion.rs`, 205 to 272 and 544 to 583 |
+| `SP1_WORKER_MAX_COMPOSE_ARITY` (4) | the shape of the recursion tree (`retrieve_or_compute_reduce_shape`). Not to be changed here: the recursion programs a verifier accepts are fixed (H12) | `config.rs`, 140 to 145 |
+| `SP1_WORKER_MAX_REDUCE_ARITY` (4), `SP1_WORKER_NUMBER_OF_SEND_SPLICE_WORKERS_PER_SPLICE` (2), `SP1_WORKER_SEND_SPLICE_INPUT_BUFFER_SIZE_PER_SPLICE` (2), `SP1_WORKER_GLOBAL_MEMORY_BUFFER_SIZE` (twice the splicing workers), `SP1_WORKER_NUM_SETUP_WORKERS` (2), `SP1_WORKER_SETUP_BUFFER_SIZE` (2), `SP1_WORKER_NORMALIZE_PROGRAM_CACHE_SIZE` (5), `SP1_WORKER_NUM_DEFERRED_WORKERS` (4), `SP1_WORKER_DEFERRED_BUFFER_SIZE` (2) | read; what each does was not followed further | `config.rs`, 37 to 56, 92 to 103 and 159 to 167 |
+| `TRACE_CHUNK_SLOTS` (5), `MINIMAL_TRACE_CHUNK_THRESHOLD` (16,777,216 entries), `MEMORY_LIMIT` (24 GiB), `HEIGHT_THRESHOLD`, `GAS_TRACE_CHUNK_THRESHOLD`, `GAS_TRACE_CHUNK_SLOTS` | the executor's ring of trace chunks in shared memory, the limit on the resident memory of the executor's process (`native.rs`, 522 to 560), and the shards' height; `SHARD_SIZE` and `ELEMENT_THRESHOLD` are read too, but the GPU prover replaces them (shards of 2^24 cycles, the element threshold from the card's memory), and `FULL_SIZE_SHARDS` changes nothing on a card with more than 30 GB | `crates/core/executor/src/opts.rs`, 99 to 163; `sp1-gpu/crates/prover_components/src/builder.rs`, 26 to 55 |
+| `RAYON_NUM_THREADS` (none) | the threads of rayon's pool, on which the traces are made on the CPU; without it, `std::thread::available_parallelism`, which on Linux is the smaller of the CPUs in the process's affinity mask and the cgroup's CPU quota (read in the source of Rust 1.100.0, `library/std/src/sys/thread/unix.rs`, 156 to 200 and 839 to 900; which Rust built the server is not known) | rayon-core 1.13.0 (SP1's `Cargo.lock`, 5669 to 5670), `src/lib.rs`, 457 to 485 |
+| `RUST_LOG` (none) | the server's log filter, above | `sp1-gpu/crates/server/src/main.rs`, 23 |
+| `WITHOUT_VK_VERIFICATION`, `SP1_RECORD_WRITE_DIR`, `SP1_RECORD_MAX_ARITY_INPUT`, `SP1_RECORD_SHRINK_INPUT`, `SP1_GPU_ZEROCHECK_TIMING` and the zerocheck's other switches | not for these runs: the first exists only with the feature `experimental`, which the release does not name; the next three write records to disk; the last adds lines at level info about the zerocheck's timing, and what it costs the GPU was not read | `sp1-gpu/crates/prover_components/src/builder.rs`, 136 to 146; `crates/prover/src/worker/builder.rs`, 361 to 370; `prover/core.rs`, 907 to 911; `prover/recursion.rs`, 556 and 1068; `sp1-gpu/crates/zerocheck/src/prover.rs`, 207, 598 and 2447 |
+
+Fixed in the code, with no setting: **one GPU permit**, "assuming a single proof happens at a time", shared by the
+core, compress, shrink and wrap provers (`sp1-gpu/crates/prover_components/src/builder.rs`, 106 to 107 and 129 to
+134); and **four pinned host buffers** of trace per prover (the `4` of `new_cuda_prover` at lines 77, 95, 119 and
+125; `src/components.rs`, 99 to 105), each held from before a shard's traces are made until its proof ends
+(`sp1-gpu/crates/shard_prover/src/prover.rs`, 164 to 166, 250 and 315), so at most four shards are between those
+two points at once.
+
+**Where the traces of a core shard are made.** Of the RISC-V chips only `Global` makes its main trace on the GPU;
+"Other chips don't have `CudaTracegenAir` implemented yet" (`sp1-gpu/crates/tracegen/src/riscv/mod.rs`, 9 to 16;
+`src/riscv/global.rs`, 61 to 63). The others are made on the CPU, in rayon's pool, chip by chip into the pinned
+buffer (`sp1-gpu/crates/jagged_tracegen/src/lib.rs`, 719 to 806, the rayon task at 760 to 784), and so are the
+preprocessed traces of a shard (368 to 429). The chips of the recursion make their traces on the GPU
+(`sp1-gpu/crates/tracegen/src/recursion/`, the `supports_device_*` functions). Before that, still on the CPU, the
+core worker runs the shard's chunk again to make its record and its dependencies (`crates/prover/src/worker/prover/core.rs`,
+335 to 581).
+
+**How the permit is taken and released.** The permit is a tokio semaphore of one (`crates/hypercube/src/prover/permits.rs`,
+34 to 56). For a core shard (`full_tracegen`, `sp1-gpu/crates/jagged_tracegen/src/lib.rs`, 954 to 1006): the host
+traces are started (966 to 970), then the permit is awaited (972 to 974), and only then, holding it, are the host
+traces copied to the card as they come in and the device traces made (976 to 983), the traces laid out on the card
+(987 to 1003), and the shard proved (`sp1-gpu/crates/shard_prover/src/prover.rs`, 254 to 311); the core worker
+releases the permit after that (`crates/prover/src/worker/prover/core.rs`, 663 to 665), then verifies the proof on
+the CPU if `SP1_WORKER_VERIFY_INTERMEDIATES` is true (670 to 682), then submits the shard's normalize proof and
+waits for it (684 to 704). `main_tracegen`, used by recursion proofs and with a fixed key, takes the permit in the
+same place (881 to 919, at 897 to 898). A recursion proof: the recursion program runs on the CPU
+(`prover/recursion.rs`, 209 to 235), the proof takes the permit (300 to 342), and the proof is verified on the CPU
+after it (315 to 360). **So the card can be reserved while the CPU still makes the shard's traces**, and nothing
+else can use it then. When the permit is released, its hold time is logged at level debug (`permits.rs`, 27 to 31).
+
+**Which log lines would give the times of the stages**, if the server's `RUST_LOG` raised their targets to debug;
+each line of the server carries its time, in UTC to the microsecond, as the logs of M8 show:
+
+| Target | Line | Where |
+|---|---|---|
+| `sp1_hypercube::prover::permits` | `permit acquired for` and the time the permit was held, when it is released; with the spans of the targets below enabled, the line names them, so a core shard's permit (span `core setup and prove`, or `core prove with pk` with a fixed key) is told from the others | `crates/hypercube/src/prover/permits.rs`, 27 to 31; spans `acquire` and `acquire permit` in `sp1-gpu/crates/jagged_tracegen/src/lib.rs`, 974 and 898; `generate all traces` and `generate main traces` in `sp1-gpu/crates/shard_prover/src/prover.rs`, 267 and 343; `core setup and prove`, `core prove with pk` and `normalize prove shard` in `crates/prover/src/worker/prover/core.rs`, 659, 647 and 701 |
+| `sp1_gpu_jagged_tracegen` | `Proving shard`, then one line per chip and the total of cells: printed once a shard's traces are on the card, so the time from the permit's start to it is the wait for the host traces inside the permit | `sp1-gpu/crates/jagged_tracegen/src/lib.rs`, 985 and 1037 to 1057 |
+| `sp1_prover::worker` | `tracing chunk at clk range` when a core worker starts a shard's record (`prover/core.rs`, 355 to 359); a line per trace chunk of the executor and `minimal Executor finished. elapsed: ..., mhz: ...` (`controller/core.rs`, 317 to 322 and 364 to 368); `starting new shard at clk` (`controller/splicing.rs`, 204); `submitting task of kind` and `task succeeded` (`client/local.rs`, 193; `node/full/init.rs`, 595) | as named |
+
+At level info none of these print, which is why the logs of M8 have nothing between `Proving with mode:
+Compressed` and `Destroying key` (`research/runs/M8-exit-test.md`, section 9).
+
+**What the reading allows, as hypotheses for the runs of M9 and nothing more.** The GPU can be idle (a) inside a
+permit, waiting for a shard's host traces; (b) with the permit free, when every core worker is in a step on the CPU
+or waiting for its normalize proof, four workers by default; (c) while the CPU also verifies every shard proof. More
+CPUs, or less work on them, would shorten (a); more core workers might shorten (b). Which of these happens, and how
+often, only a log of a run shows.
+
+**A patch for a later milestone, written down and not made** (`plan/BUILD-PLAN.md`, M9: no change to SP1): wait for
+a shard's host traces before awaiting the permit in `full_tracegen` and `main_tracegen`, so that another proof can
+use the card meanwhile; and make the number of pinned buffers a setting. Whether either would help is not
+established.
+
+Not done: nothing in the clone was built or run; the prebuilt server was not compared with this source; tokio's own
+defaults and the rest of the GPU prover's code were not read.
