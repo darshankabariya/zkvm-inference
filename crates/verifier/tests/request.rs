@@ -21,7 +21,7 @@ fn both(text: &str) -> (Result<Claim, String>, Result<Claim, String>) {
 
 #[test]
 fn the_tracked_requests_read_the_same() {
-    for name in ["gpt2-16x16.txt", "gpt2-512x512.txt"] {
+    for name in ["gpt2-16x16.txt", "gpt2-64x64.txt", "gpt2-512x512.txt"] {
         let text = tracked(name);
         let (here, host) = both(&text);
         assert_eq!(here, host, "{name}");

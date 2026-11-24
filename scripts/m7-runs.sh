@@ -11,6 +11,10 @@
 #
 # Run from anywhere:   scripts/m7-runs.sh            both requests, the short one first
 #                      scripts/m7-runs.sh 16x16      one of them
+#                      scripts/m7-runs.sh 64x64      the request of 64 + 64 tokens, which milestone M5 proved
+#                                                    with the program of M3; run after milestone M8 for the
+#                                                    proof of that request with the program of M7
+#                                                    (research/runs/M8-64x64.md)
 # Prerequisites:       README.md, "Set up", and scripts/m1-setup.sh. Builds crates/host and
 #                      crates/sp1 if that has not been done.
 # Run time and memory: about 5 minutes once built; the request of 512 + 512 tokens took 222.6 s
@@ -34,8 +38,8 @@ mkdir -p "$OUT"
 
 case "${1:-both}" in
   both) SIZES="16x16 512x512" ;;
-  16x16|512x512) SIZES="$1" ;;
-  *) echo "usage: scripts/m7-runs.sh [16x16|512x512]" >&2; exit 2 ;;
+  16x16|64x64|512x512) SIZES="$1" ;;
+  *) echo "usage: scripts/m7-runs.sh [16x16|64x64|512x512]" >&2; exit 2 ;;
 esac
 
 if [ "$(uname -s)" = "Darwin" ]; then TIME=(/usr/bin/time -l); else TIME=(); fi
