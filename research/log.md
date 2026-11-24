@@ -2117,3 +2117,81 @@ nothing. M8 (the M7 program on a rented GPU, with the CPU and the GPU sampled to
 for) needs a go-ahead with a stated cost. The prompts that start their sessions are in
 `plan/BUILD-SESSION-PROMPT.md`. Changed: `plan/BUILD-PLAN.md`, `plan/DECISIONS.md` (D-011, a note under
 D-009), `plan/ROADMAP.md`, `plan/BUILD-SESSION-PROMPT.md`, `CLAUDE.md` (two lines on D-011).
+
+## 24 Nov 2026: milestone M7, a cheaper guest, measured in the executor
+
+**M7 passed.** The three changes of the plan, each in its own commit and each measured in SP1's executor on
+the requests of 16 + 16 and 512 + 512 tokens with the `PROGRAM` line of the guest that ran: the digest of the
+hints by SP1's Poseidon2 precompile (decision D-011), the guest's digest of the logits by the same sponge, and
+the code outside the products tuned in five steps without changing an integer. On the full request the program
+of M7 takes 18,836,985,890 cycles and 21,618,071,690 PGU, 14.80 % and 31.00 % less than the program of M3 that
+M5 and M6 proved (measured; shares derived). Transcript: `research/runs/M7-exit-test.md`. Derived figures:
+`python3 -I model/m7_guest.py`. Nothing was proved, and no security claim is made.
+
+### Who did what
+
+One build session, unattended, on the owner's instructions given in advance (`plan/BUILD-SESSION-PROMPT.md`, the
+third block of "Prompts for milestones M7 and M8"). Pull request #10 had been merged before the session
+started, without its last commit (`9226942`, the owner's go-ahead for M8 in advance); the session carried that
+commit onto its branch. No money was spent and nothing was rented for M7.
+
+### What was found
+
+1. **D-011's condition is met.** Poseidon2 lowered the gas of the full request by 23.54 % against SHA-256 over the
+   same hints (derived; the condition was 10 %). Keccak-256, measured over the same hints as the plan asked,
+   lowered it by 1.59 % and took 28.70 % more gas than Poseidon2, though 2.85 % fewer cycles (derived).
+2. **The digest of the logits by Poseidon2** saved a further 6.20 % of the gas of the full request (derived); the
+   loop that turned the logits into bytes went with SHA-256.
+3. **The tuning** of the five largest regions outside the products saved 6.03 % of the cycles and 3.79 % of the gas
+   of the full request (derived). It stopped by the plan's rule: the fifth step, the arg-max, had been estimated
+   at about 1 % and saved 0.32 %, and each region after it would save less.
+4. **The integer model did not change.** In every step the native logits keep the SHA-256 of the record of M3
+   (`83a80919...1ecb` and `fd1ede60...5c43`), and the guest's digest of its logits is the native one.
+5. **Gas and cycles part ways.** Keccak-256 and the tuning saved more cycles than gas, Poseidon2 more gas than
+   cycles. Which of the two a proof on a GPU follows (Q4) is milestone M8's to measure.
+6. **The verifier of M7 refuses the proof of M6** for its program (`REFUSED program`, the key of M3), as a new
+   program must (measured; record, section 4).
+7. **The exit test passed in a fresh clone**, in a folder of another path length: the same program file, both
+   requests with the cycles and gas of the record to the last digit, mode plain, the 29 tamper cases of M4, the
+   CPU proof of `synth-c` with the new key, and `scripts/test-all.sh`, `ALL TESTS PASSED` in 2484.95 s
+   (measured; record, section 4). Two verifiers that did not build it checked it afterwards (record, section 5).
+
+### What was built
+
+- `crates/check/src/challenge.rs`: the sponge of the digest (`digest`, `elements`) and the traits `Sponge` and
+  `ValuesDigest`; tag of the seed `intgpt2-check-v2`. `crates/sp1/src/digest.rs`: SP1's permutation natively
+  (`sp1_primitives::poseidon2_init`), the vector file `tests/vectors/digests.txt` (`intgpt2-sp1 digests`), and
+  Keccak-256 natively for the variant. The guest: the precompile behind `Sponge`, the digest written on its
+  standard error, the variant `hints-keccak` (off in the recorded program).
+- The native commands `check`, `tamper` and `sweep` moved from `intgpt2` to `intgpt2-sp1`, because the top-level
+  workspace cannot compute the digest without SP1; `crates/host` takes it as a `ValuesDigest`.
+- The Python oracle reads the digests from `tests/vectors/digests.txt` instead of computing Poseidon2; the fixtures
+  of the hints carry the digest their seed is derived from.
+- `crates/model`: `prim::attention_row`, `prim::quantise_with_max`, `prim::layer_norm` returning its largest
+  magnitude, the queries, keys and values over slices, the residual add over slices, and the arg-max keeping its
+  largest entry, each with a test that it gives the integers it gave.
+- `scripts/m7-runs.sh`, `scripts/m7-keccak.sh`, `scripts/m7-exit-test.sh` (step 16 of `scripts/test-all.sh`),
+  `model/m7_guest.py`; the exit tests of M4 and M5 and `model/m4_tamper.py --control` point at the recorded
+  program instead of the record of M3.
+- New program: 202,456 bytes, SHA-256 `c6460347...4a5c`; its key is in `crates/verifier/program.txt`.
+
+### What changed in the documents
+
+`specs/SPEC-0002-checked-matmul.md` (sections 6, 8, 9, 11, 13 and 14; still Draft, no security claim),
+`specs/SPEC-0001-claim.md` (section 8, what the digest of the logits is), `specs/SPEC-0003-integer-gpt2.md`
+(section 6: the commitment stays SHA-256; no integer changed), `plan/DECISIONS.md` (D-011 measured),
+`plan/BUILD-PLAN.md` (M7 passed), `plan/ROADMAP.md`, `plan/ARCHITECTURE.md`, `plan/BUILD-SESSION-PROMPT.md`,
+`plan/MASTER-SESSION-PROMPT.md`, `docs/02-designs.md` ("Design 2, made cheaper"), `docs/05-open-questions.md`
+("What milestone M7 showed"), `README.md` (status, "Milestone M7", the map, the tests), `crates/README.md`,
+`tests/README.md`, `research/evidence/sp1-findings.md` (section H14, what was read in SP1's source), and
+`CLAUDE.md` (its own commit, for the owner's approval). Left as history: the records of M3 to M6 and the
+entries above this one; `model/m3_checked.py` and `model/m4_tamper.py`, whose output on the records of M3 and
+M4 is unchanged.
+
+### Left for the owner
+
+1. **The edits of `CLAUDE.md`.** They describe what M7 built (the commands that moved, the digest, the new
+   section on M7); no rule was changed, but the file is the owner's, so the pull request lists them for approval.
+2. **What comes after M8**, given that the code outside the products is 36.63 % of the cycles of the full
+   request in the program of M7 (derived, `python3 -I model/m7_guest.py`): a change of method there, or design 3
+   (`plan/ROADMAP.md`, phase 4).

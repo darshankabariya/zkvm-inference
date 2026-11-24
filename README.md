@@ -4,7 +4,7 @@ Research project. The question: **can a general-purpose zkVM prove language-mode
 so that a new model or a new architecture needs no new prover?**
 
 Status, 24 Nov 2026: research notes, a cost model, draft specifications, a build plan, and the seven
-milestones of the build plan, M0 to M6, all passed. There is a command that makes a proof and a verifier for
+milestones of the build plan, M0 to M6, all passed, and after them milestone M7. There is a command that makes a proof and a verifier for
 it. What they have proved of GPT-2 is three requests on the integer GPT-2 124M, one proof of each, with SP1's
 CUDA prover on a rented NVIDIA L40S, verified on a laptop: 16 prompt and 16 reply tokens, 64 of each, and the
 full request of the yardstick, 512 + 512 tokens, in 6358.076 s of proving (measured, one run; milestone M6).
@@ -31,7 +31,9 @@ the same program proved the full request of 512 + 512 tokens on a rented machine
 of proving, a proof of 1,276,755 bytes, accepted by the verifier on the laptop, which refused the same changed
 proofs and claims (measured). That took 0.882 to 0.905 times what the two short proofs projected (derived). It is
 one proof, of one request, made once, on one machine, a compressed proof; no security claim follows from it
-either. Every number carries a grade (see "How numbers are graded").
+either. Milestone M7 has passed: a cheaper program, measured in SP1's executor and not yet proved, takes 31.00 %
+less prover gas and 14.80 % fewer cycles than that program on the full request, with the same replies and logits
+(derived; "Milestone M7" below). Every number carries a grade (see "How numbers are graded").
 
 ## Why
 
@@ -276,6 +278,24 @@ serves on an H200; and what was served is the float model, what was proved the i
 - The fixed costs of a proof weigh most on a short request: from 16 + 16 tokens to 512 + 512, serving one reply
   takes 74.3 times as long and proving it 6.07 times (derived).
 
+Milestone M7, 24 Nov 2026: **a cheaper guest, measured in SP1's executor.** The guest of M3 was changed in
+three steps, each its own program, measured on the requests of 16 + 16 and 512 + 512 tokens: the digest of the
+hints by SP1's Poseidon2 precompile instead of SHA-256 (decision D-011), the guest's digest of the logits by the
+same sponge, and the code outside the products tuned without changing an integer. Nothing was proved; the
+proofs above are of the program of M3, which the verifier of M7 refuses for its key. Commands and output:
+[`research/runs/M7-exit-test.md`](research/runs/M7-exit-test.md). Derived figures: `python3 -I model/m7_guest.py`.
+
+| Full request, 512 + 512 tokens | Program of M3 | Program of M7 | Grade |
+|---|---|---|---|
+| Cycles in SP1's executor | 22,108,731,834 | 18,836,985,890: 14.80 % fewer | measured; share derived |
+| Prover gas | 31,330,818,140 PGU | 21,618,071,690 PGU: 31.00 % less | measured; share derived |
+| Of which the digest of the hints by Poseidon2 instead of SHA-256 | | 23.54 % less gas on its own; Keccak-256 instead would have given 1.59 % | derived |
+| Request of 16 + 16 tokens | 4,557,022,592 PGU | 4,347,023,801 PGU: 4.61 % less | measured; share derived |
+
+The logits are bit for bit those of the records: the native logits of both requests keep their SHA-256, and the
+guest's digest of its logits is the native one. Whether 31 % less gas gives a shorter proof on a GPU is
+milestone M8's to measure.
+
 ## Repository map
 
 ```
@@ -451,17 +471,23 @@ there has the commands. The logs and the tables of samples of the two runs are i
 
 ```
 scripts/test-all.sh            # every test in the repository
-scripts/test-all.sh --quick    # the same without the full-size M0 runs and without the M1, M2, M3, M4 and M5 exit tests
+scripts/test-all.sh --quick    # the same without the full-size M0 runs and without the M1, M2, M3, M4, M5 and M7 exit tests
 scripts/m0-exit-test.sh        # the exit test of milestone M0 on its own
 scripts/m1-exit-test.sh        # the exit test of milestone M1 on its own
 scripts/m2-exit-test.sh        # the exit test of milestone M2 on its own
 scripts/m3-exit-test.sh        # the exit test of milestone M3 on its own
 scripts/m4-exit-test.sh        # the exit test of milestone M4 on its own
 scripts/m5-exit-test.sh        # the exit test of part A of milestone M5 on its own; nothing may be uncommitted
+scripts/m7-exit-test.sh        # the exit test of milestone M7 on its own: both requests with the program of M7, and mode plain
 scripts/m5-gpu-verify.sh PROOF # part B of milestone M5: verifies a proof made on a GPU machine, and refuses changed copies
 M5_CHANGED=out/m6/gpu-changed scripts/m5-gpu-verify.sh out/m6/gpu/gpu-512x512-20261123T111732Z.proof tests/requests/gpt2-512x512.txt
                                # the exit test of milestone M6, on this machine: the proof of 512 + 512 tokens
 ```
+
+Since milestone M7 the verifier is that of the program of M7, and it refuses the proofs of M5 and M6, which are of
+the program of M3, for their key (`REFUSED program`; `research/runs/M7-exit-test.md`, section 4). Their exit tests
+pass at the commits of their records, not on the branch of M7; `--quick` of `scripts/test-all.sh` also skips
+the exit test of M7.
 
 From a clean checkout, with the tools of "Set up" installed, the exit test of part A of M5 needs three
 commands: `scripts/install-protoc.sh` (unless `protoc` is on your `PATH`), `scripts/m1-setup.sh` and

@@ -95,8 +95,10 @@ done and were made on rented GPUs; what they cost is not recorded here.
 - [ ] Find out what limits the proving rate on a GPU machine: at part B of M5 the GPU was at 0 % in 75 of
       205 samples of one proof and in 99 of 281 of the other, and at M6 in 317 of 1241 (measured). A question
       of direction, for the research session.
-- [ ] M7: a cheaper guest in the executor: the hints, and the logits digest, hashed with Poseidon2
-      (`DECISIONS.md`, D-011), and the code outside the products tuned (`BUILD-PLAN.md`). $0.
+- [x] M7: a cheaper guest in the executor: the hints, and the logits digest, hashed with Poseidon2
+      (`DECISIONS.md`, D-011), and the code outside the products tuned (`BUILD-PLAN.md`). $0. Done 24 Nov 2026:
+      31.00 % less prover gas and 14.80 % fewer cycles on the full request than the program of M3 (derived;
+      `../research/runs/M7-exit-test.md`).
 - [ ] M8: the M7 program proved on a GPU, 16 + 16 and 512 + 512 tokens only, with the CPU and GPU sampled to
       find out what the proving waits for (`BUILD-PLAN.md`). With the credit left in the current rental account only, after a go-ahead; later GPU
       work goes to another provider, whose terms are read before the first rental there.

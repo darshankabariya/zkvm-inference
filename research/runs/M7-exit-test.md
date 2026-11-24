@@ -1,7 +1,7 @@
 # M7 exit test: transcript
 
 Date: 24 Nov 2026. Milestone M7 of `plan/BUILD-PLAN.md`, section "Milestones M7 and M8": a cheaper guest,
-measured in SP1's executor. **Result: RESULT_PLACEHOLDER**
+measured in SP1's executor. **Result: passed.** The stop rules of M7 did not fire: D-011's condition is met, no change broke bit-exactness, and the gas of the full request is below that of M3. Two verifiers that did not build it then checked it (section 5).
 
 Everything below ran in SP1's local executor on a laptop. Nothing was proved and no GPU was used. These
 figures are measurements of this project's guest program; they are not a benchmark of SP1. **No security
@@ -47,7 +47,12 @@ The exit test of the plan, clause by clause (section 4):
 
 | Clause | Evidence |
 |---|---|
-CLAUSES_PLACEHOLDER
+| The requests of 16 + 16 and 512 + 512 tokens give the recorded replies in mode checked with every check passing, with the M7 program | section 4, step 16: `scripts/m7-exit-test.sh` in a fresh clone; for each request `IDENTICAL` (the native logits have the SHA-256 of the record of M3, the guest's digest of its logits is the native one) and `ACCEPTED`, with `checks_passed=5`; and section 2, step 3e |
+| Mode plain still agrees with native on 16 + 16 | section 4, step 16 of the suite (`RESULT execute mode=plain ... checks_passed=3`, `IDENTICAL`), and step 12, the exit test of M2, which runs mode plain on the same request with the program of M7 |
+| A table of cycles and gas for M3 and after each of the three changes | the table above and section 3 (`python3 -I model/m7_guest.py`), from the runs of section 2 |
+| The tamper cases of M4 on 16 + 16 each refused for their reason, the control and the other-model case accepted | section 4, step 14: `scripts/m4-exit-test.sh` with the program of M7: `TAMPER cases=29 passed=29 failed=0`, the four clauses hold, and the control executed the cycles and gas of step 3e |
+| The CPU proof of `synth-c` (M5, part A) made and accepted with the new key, and its changed cases refused | section 4, step 15: `scripts/m5-exit-test.sh` with the program of M7: the proof carries the key `0x007b46b3...73b5` of `crates/verifier/program.txt`, `VERIFIED`, and every changed case `REFUSED` for its reason |
+| `scripts/test-all.sh` passes | section 4: `ALL TESTS PASSED` in a fresh clone, 2484.95 s |
 
 | | |
 |---|---|
@@ -2475,7 +2480,724 @@ What the figures show, besides the summary at the top:
 
 ## 4. The exit test
 
-EXIT_PLACEHOLDER
+`scripts/test-all.sh`, the whole suite, in a fresh clone of the branch at commit `aa832d9` (the commit that
+added sections 1 to 3 of this file and the exit test of M7), in a folder whose path has 125 characters, not
+the folder of sections 1 and 2. Since M7 the suite runs the exit test of M7 as its step 16, and those of M2 to M5
+with the program of M7. Before it, the clone was set up with `scripts/m1-setup.sh`; the GPT-2 files were copied
+into it from the working folder, not downloaded again, and the set-up checked each against the SHA-256 it pins;
+`protoc`, one of the tools of `README.md`, "Set up", was the working folder's (`PROTOC`). The driver of the run
+is not part of the repository; what it ran is the lines that start with `$`.
+
+The output is cut: the set-up and step 16 whole, and of steps 1 to 15 the step headings and the lines that say
+what passed or what a run measured. The command that cuts it, on the whole log (4,166 lines; kept outside git):
+
+```
+awk '!setup_done { print; if ($0 ~ /^M1 SET-UP DONE/) setup_done = 1; next }
+     /^=== 16\/16/ { whole = 1 }
+     whole { print; next }
+     /^=== |^test result:|PASSED|^IDENTICAL|^ACCEPTED|^CLAUSE|^MISMATCH|^CASE |^NATIVE cases|^TAMPER cases|^SWEEP total|^RESULT |^VERIFIED|^REFUSED|^wall time|^PROGRAM |^ALL TESTS|^exit |real .* user/ { print }' log
+```
+
+```
+$ git clone <repo> clean-m7 --branch m7-cheaper-guest-2026-11-24
+PROTOC: the working folder's .tools/protoc-29.4/bin/protoc (libprotoc 29.4)
+$ git rev-parse HEAD
+aa832d904f3b00120d2cf7b7abe09b635aca2aef
+$ git status --short
+folder of this clone: a path of 125 characters
+$ scripts/m1-setup.sh
+
+=== 1/3 Python environment convert/.venv (uv sync)
+Using CPython 3.14.7 interpreter at: /opt/homebrew/opt/python@3.14/bin/python3.14
+Creating virtual environment at: convert/.venv
+   Building intgpt2 @ file://<repo>/convert
+      Built intgpt2 @ file://<repo>/convert
+Prepared 1 package in 191ms
+Installed 39 packages in 306ms
+ + annotated-doc==0.0.7
+ + annotated-types==0.8.0
+ + anyio==4.16.0
+ + click==8.5.1
+ + filelock==4.2.12
+ + fsspec==2026.9.0
+ + h11==0.16.0
+ + hf-xet==1.8.0
+ + httpcore2==2.16.2
+ + httpx2==2.16.2
+ + huggingface-hub==2.4.0
+ + idna==3.20
+ + intgpt2==0.1.0 (from file://<repo>/convert)
+ + jinja2==3.1.6
+ + markdown-it-py==4.3.0
+ + markupsafe==3.0.4
+ + mdurl==0.1.2
+ + mpmath==1.3.0
+ + networkx==3.7
+ + numpy==2.5.5
+ + packaging==26.3
+ + pydantic==2.14.4
+ + pydantic-core==2.50.5
+ + pygments==2.21.0
+ + pyyaml==6.0.4
+ + regex==2026.11.19
+ + rich==15.0.0
+ + safetensors==0.8.0
+ + setuptools==84.2.1
+ + shellingham==1.5.4
+ + sympy==1.14.0
+ + tokenizers==0.23.3
+ + torch==2.15.0
+ + tqdm==4.70.1
+ + transformers==5.24.0
+ + truststore==0.10.5
+ + typer==0.29.2
+ + typing-extensions==4.16.0
+ + typing-inspection==0.4.5
+python 3.14.7 numpy 2.5.5 torch 2.15.0 transformers 5.24.0 safetensors 0.8.0 tokenizers 0.23.3
+
+=== 2/3 GPT-2 124M, openai-community/gpt2 at revision 607a30d783dfa663caf39e06633721c8d4cfcd7e, into attachments/raw/gpt2
+config.json                   665 bytes  sha256 0daed7749b4f02b8f76240d5444551d7b08712dab4d0adb8239c56ba823bb7b4  (already there)
+merges.txt                 456318 bytes  sha256 1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5  (already there)
+model.safetensors       548105171 bytes  sha256 248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707  (already there)
+tokenizer.json            1355256 bytes  sha256 8414cab924d8b9b33013f0d221c5862f365ee9be39c5c2bfae8a5a9e970478a6  (already there)
+tokenizer_config.json          26 bytes  sha256 5e04eb606e3a1583530a42e36c2a6b6615c86f34fe77e44d9ddeb43ff940931f  (already there)
+vocab.json                1042301 bytes  sha256 196139668be63f3b5d6574427317ae82f612a97c5d1cdaf36ed2256dbf636783  (already there)
+
+=== 3/3 conversion to the integer weights file out/gpt2-int.bin
+ok: convert/calibration/calibration.tokens.txt holds the token ids of convert/calibration/calibration.json: 12 texts, 761 tokens, shortest 51, longest 87
+wrote out/gpt2-int.bin: 128057104 bytes, semantics intgpt2-v1, head matrix equalised
+model commitment (SHA-256 of the file): 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+calibration: 12 texts, 761 tokens
+report: out/convert-report.json
+the commitment equals the one recorded in tests/expected/gpt2-int.digests.txt
+
+=== what is on disk now (du counts in powers of 1024)
+780M	convert/.venv
+525M	attachments/raw/gpt2
+ 128057104 out/gpt2-int.bin
+uv keeps the packages it downloaded in its own cache, outside this checkout (uv cache dir).
+
+M1 SET-UP DONE (wall time of this script: 11 s)
+=== 1/16 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py)
+=== 2/16 packed kernel equals the plain loop (model/kernels)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 3/16 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 4/16 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host)
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.78s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 5/16 integer GPT-2, Python: primitives against the test vectors, synthetic models against plain integers; the check of the matrix products a second time in Python, on the synthetic models (convert/tests)
+=== 6/16 integer GPT-2, Rust: the same vectors and synthetic models, the claim encoding, the native reference of a request, the check of the matrix products and the witness, and the native side of the tamper cases with a sweep over every hint of a request (crates/model, claim, check, host), first with overflow checks, then optimised
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.58s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.75s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.54s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.66s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 7/16 crates/model and crates/check have no floating point and compile for SP1's guest target
+=== 8/16 the guest in SP1's executor, in mode plain and in mode checked, equals the native forward pass on the synthetic models; claims and hints it must refuse; the tamper cases, each refused for its reason; the guest program holds no path of this machine and is the one the verifier accepts proofs of; its inner loops can be read; the command prove with SP1's mock prover (crates/sp1, crates/guest)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.55s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.95s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.51s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.85s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.98s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.60s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 9/16 the verifier on files that are no proofs and on forged ones, and its comparison of claims; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/serving.py on made-up lines and the serving scripts (crates/verifier, tests/m5, tests/serving)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+test result: ok. 0 passed; 0 failed; 10 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 10/16 full-size M0 exit test (scripts/m0-exit-test.sh)
+RESULT io mode=none bytes=0 cycles=1112 gas=3191 wall_s=0.005 cycles_per_s=2.259e5 peak_rss_mb=61 checks_passed=0
+RESULT io mode=read bytes=100000000 cycles=1208 gas=3267 wall_s=0.084 cycles_per_s=1.443e4 peak_rss_mb=656 checks_passed=1
+RESULT io mode=sum bytes=100000000 cycles=400001273 gas=429193487 wall_s=5.412 cycles_per_s=7.391e7 peak_rss_mb=2256 checks_passed=2
+RESULT io mode=hash bytes=100000000 cycles=340627428 gas=1268524322 wall_s=5.643 cycles_per_s=6.037e7 peak_rss_mb=5596 checks_passed=2
+RESULT io mode=both bytes=100000000 cycles=740627505 gas=1691151270 wall_s=7.871 cycles_per_s=9.409e7 peak_rss_mb=7723 checks_passed=3
+RESULT io mode=read bytes=100000000 gas=off wall_s=0.083 peak_rss_mb=654 checks_passed=1
+RESULT io mode=sum bytes=100000000 gas=off wall_s=1.694 peak_rss_mb=654 checks_passed=2
+RESULT io mode=hash bytes=100000000 gas=off wall_s=4.013 peak_rss_mb=654 checks_passed=2
+RESULT io mode=both bytes=100000000 gas=off wall_s=5.531 peak_rss_mb=654 checks_passed=3
+RESULT hint honest=true exit_code=0 cycles=1522
+RESULT hint honest=false exit_code=1 cycles=3966
+RESULT field loop=ff_each n=1000000 cycles_n=22001464 cycles_0=1457 cycles_per_mac=22.000 gas_n=40993177 gas_0=3553 gas_per_mac=40.990
+RESULT field loop=ff_lazy n=1000000 cycles_n=8595258 cycles_0=1499 cycles_per_mac=8.594 gas_n=28287007 gas_0=3588 gas_per_mac=28.283
+RESULT field loop=i8f_each n=1000000 cycles_n=24001465 cycles_0=1457 cycles_per_mac=24.000 gas_n=33295543 gas_0=3553 gas_per_mac=33.292
+RESULT field loop=i8f_lazy n=1000000 cycles_n=11001489 cycles_0=1475 cycles_per_mac=11.000 gas_n=21080851 gas_0=3568 gas_per_mac=21.077
+RESULT field loop=i32f_each n=1000000 cycles_n=24001464 cycles_0=1456 cycles_per_mac=24.000 gas_n=37066485 gas_0=3552 gas_per_mac=37.063
+RESULT field loop=i32f_lazy n=1000000 cycles_n=11001480 cycles_0=1473 cycles_per_mac=11.000 gas_n=24851788 gas_0=3567 gas_per_mac=24.848
+RESULT field loop=i8f2_lazy n=1000000 cycles_n=19001582 cycles_0=1560 cycles_per_mac=19.000 gas_n=38468393 gas_0=3635 gas_per_mac=38.465
+wall time of this script: 37 s
+M0 EXIT TEST PASSED
+=== 11/16 M1 exit test on GPT-2 124M (scripts/m1-exit-test.sh)
+IDENTICAL: every digest of the NumPy run equals that of the Rust run
+IDENTICAL: the greedy replies of the NumPy run equal those of the Rust run
+IDENTICAL: every digest of the NumPy run equals that of the Rust run
+wall time of this script: 118 s
+M1 EXIT TEST PASSED
+=== 12/16 M2 exit test, GPT-2 124M in the guest, mode plain (scripts/m2-exit-test.sh)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.55s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.81s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.83s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.99s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.49s
+IDENTICAL: the request made from this weights file is the tracked request
+RESULT execute mode=plain prompt=16 reply=16 weights_bytes=128057104 cycles=24071732364 gas=22957875889 wall_s=245.155 checks_passed=3
+      245.59 real       472.52 user         9.25 sys
+IDENTICAL: the digest of the logits the guest committed is the one of the native logits, 15738d5839a06212819e900f949016143a22be1fbb5ac562bbf6783bf97c0466, whose SHA-256 is the one the native command printed: 83a809197a1aa9b53b0a779e10504750336afa8109b75e56a03f1a4c33fd1ecb
+ACCEPTED: the guest ran to its end, so every reply token is the top token of the logits before it; the native command says the same
+wall time of this script: 268 s
+M2 EXIT TEST PASSED
+=== 13/16 M3 exit test, GPT-2 124M in the guest, mode checked (scripts/m3-exit-test.sh)
+PROGRAM bytes=202456 sha256=c64603471a2f996f8e8e6346e4a3ed94b9b4cde67b4e90ee42d1547705494a5c
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.54s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.54s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.89s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.83s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.63s
+IDENTICAL: the request made from this weights file is the tracked request
+ACCEPTED: every product of the request was taken from the hints and passed its check, every hint was used, and the reply is the greedy reply
+RESULT execute mode=checked prompt=16 reply=16 weights_bytes=128057104 hints_bytes=15317056 cycles=3188878237 gas=4347023801 wall_s=37.591 checks_passed=5
+       38.87 real        65.82 user         1.51 sys
+IDENTICAL: the digest of the logits the guest committed in mode checked is the one of the native logits, 15738d5839a06212819e900f949016143a22be1fbb5ac562bbf6783bf97c0466, whose SHA-256 is the one the native command printed: 83a809197a1aa9b53b0a779e10504750336afa8109b75e56a03f1a4c33fd1ecb
+ACCEPTED: the guest ran to its end in mode checked: the hints have the length the request implies, every check passed, every hint was used, and every reply token is the top token of the logits before it
+wall time of this script: 70 s
+M3 EXIT TEST PASSED
+=== 14/16 M4 exit test, the tamper cases on GPT-2 124M in the guest (scripts/m4-exit-test.sh)
+PROGRAM bytes=202456 sha256=c64603471a2f996f8e8e6346e4a3ed94b9b4cde67b4e90ee42d1547705494a5c
+IDENTICAL: the guest program is the recorded one (crates/verifier/program.txt)
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.63s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.56s
+SWEEP total tried=13520 rejected_by_the_expected_check=13520 otherwise=0
+SWEEP total tried=22452 rejected_by_the_expected_check=22452 otherwise=0
+SWEEP total tried=8144 rejected_by_the_expected_check=8144 otherwise=0
+IDENTICAL: the request made from this weights file is the tracked request
+NATIVE cases=29 passed=29 failed=0
+SWEEP total tried=56 rejected_by_the_expected_check=56 otherwise=0
+CASE 01 pass weight-first-byte | change: the first byte of the weights file (offset 0 of 128057104) has its lowest bit flipped; claim and hints as they were | expected: commitment: the SHA-256 of the weights file is not the commitment of the claim | native: commitment: the SHA-256 of the weights file is not the commitment of the claim | guest: exit code 1, 0 bytes of public values, panic at src/main.rs:352:5: the SHA-256 of the weights file is not the model commitment | cycles=436201316 gas=1624441122 wall_s=9.1
+CASE 02 pass weight-middle-byte | change: the byte in the middle of the weights file (offset 64028552 of 128057104) has its lowest bit flipped; claim and hints as they were | expected: commitment: the SHA-256 of the weights file is not the commitment of the claim | native: commitment: the SHA-256 of the weights file is not the commitment of the claim | guest: exit code 1, 0 bytes of public values, panic at src/main.rs:352:5: the SHA-256 of the weights file is not the model commitment | cycles=436201316 gas=1624441122 wall_s=9.1
+CASE 03 pass weight-last-byte | change: the last byte of the weights file (offset 128057103 of 128057104) has its lowest bit flipped; claim and hints as they were | expected: commitment: the SHA-256 of the weights file is not the commitment of the claim | native: commitment: the SHA-256 of the weights file is not the commitment of the claim | guest: exit code 1, 0 bytes of public values, panic at src/main.rs:352:5: the SHA-256 of the weights file is not the model commitment | cycles=436201316 gas=1624441122 wall_s=9.1
+CASE 04 pass hints-one-byte-short | change: the last byte of the hints left out: 15317055 bytes | expected: hints: not a whole number of 32-bit values | native: hints: not a whole number of 32-bit values | guest: exit code 1, 0 bytes of public values, panic at src/main.rs:321:5: the hints are not a whole number of aligned 32-bit values | cycles=452550957 gas=1651498484 wall_s=9.1
+CASE 05 pass hints-one-value-short | change: the last hinted value left out: 3829263 values | expected: length of the hints: 3829263 values where the request implies 3829264 | native: length of the hints: 3829263 values where the request implies 3829264 | guest: exit code 1, 0 bytes of public values, panic at src/main.rs:398:14: the hints do not have the length the request implies: Length { expected: Some(3829264), found: 3829263 } | cycles=478087150 gas=1702434342 wall_s=10.3
+CASE 06 pass hints-one-value-long | change: one value more, a zero, after the last: 3829265 values | expected: length of the hints: 3829265 values where the request implies 3829264 | native: length of the hints: 3829265 values where the request implies 3829264 | guest: exit code 1, 0 bytes of public values, panic at src/main.rs:398:14: the hints do not have the length the request implies: Length { expected: Some(3829264), found: 3829265 } | cycles=478087120 gas=1702434339 wall_s=10.3
+CASE 07 pass hint-first-value | change: the first hinted value (hint 0: product 1 (query, key and value), block 0, head 0, position 0, entry 0) plus 1 | expected: check: product 1 (query, key and value), block 0, head 0, position 0 | native: check: product 1 (query, key and value), block 0, head 0, position 0 | guest: exit code 1, 0 bytes of public values, panic at check/src/checked.rs:167:13: mode checked rejects: Check { kind: Attn, block: 0, head: 0, position: 0 } | cycles=513622673 gas=1737200744 wall_s=10.9
+CASE 08 pass hint-absorbed | change: hint 17281 (product 1 (query, key and value), block 0, head 0, position 7, entry 1153) plus 1, a change that the requantisation rounds away: the operands of every product, the residual stream and every logit stay as they were, so nothing but the check can notice it | expected: check: product 1 (query, key and value), block 0, head 0, position 7 | native: check: product 1 (query, key and value), block 0, head 0, position 7 | guest: exit code 1, 0 bytes of public values, panic at check/src/checked.rs:167:13: mode checked rejects: Check { kind: Attn, block: 0, head: 0, position: 7 } | cycles=514010173 gas=1737550905 wall_s=10.9
+CASE 09 pass hints-neighbours-exchanged | change: hints 1152 and 1153 exchanged, two neighbours among the results of one position (product 1 (query, key and value), block 0, head 0, position 0, entry 1152) | expected: check: product 1 (query, key and value), block 0, head 0, position 0 | native: check: product 1 (query, key and value), block 0, head 0, position 0 | guest: exit code 1, 0 bytes of public values, panic at check/src/checked.rs:167:13: mode checked rejects: Check { kind: Attn, block: 0, head: 0, position: 0 } | cycles=513622673 gas=1737200744 wall_s=10.9
+CASE 10 pass hints-far-apart-exchanged | change: hints 2 and 3829261 exchanged (product 1 (query, key and value), block 0, head 0, position 0, entry 2; and product 6 (second MLP matrix), block 11, head 0, position 31, entry 765): the first of the two is the first check to fail | expected: check: product 1 (query, key and value), block 0, head 0, position 0 | native: check: product 1 (query, key and value), block 0, head 0, position 0 | guest: exit code 1, 0 bytes of public values, panic at check/src/checked.rs:167:13: mode checked rejects: Check { kind: Attn, block: 0, head: 0, position: 0 } | cycles=513622673 gas=1737200744 wall_s=10.9
+CASE 11 pass prompt-first-token-old-hints | change: prompt token 0 changed from 464 to 465; the hints as they were | expected: check: product 1 (query, key and value), block 0, head 0, position 0 | native: check: product 1 (query, key and value), block 0, head 0, position 0 | guest: exit code 1, 0 bytes of public values, panic at check/src/checked.rs:167:13: mode checked rejects: Check { kind: Attn, block: 0, head: 0, position: 0 } | cycles=513622671 gas=1737200743 wall_s=10.9
+CASE 12 pass hint-product-1 | change: hint 119944 (product 1 (query, key and value), block 1, head 0, position 1, entry 1000) plus 1 | expected: check: product 1 (query, key and value), block 1, head 0, position 1 | native: check: product 1 (query, key and value), block 1, head 0, position 1 | guest: exit code 1, 0 bytes of public values, panic at check/src/checked.rs:167:13: mode checked rejects: Check { kind: Attn, block: 1, head: 0, position: 1 } | cycles=661611035 gas=1880472566 wall_s=13.5
+CASE 13 pass hint-product-2 | change: hint 392047 (product 2 (scores), block 3, head 7, position 3, entry 1) minus 1 | expected: check: product 2 (scores), block 3, head 7, position 3 | native: check: product 2 (scores), block 3, head 7, position 3 | guest: exit code 1, 0 bytes of public values, panic at check/src/checked.rs:167:13: mode checked rejects: Check { kind: Scores, block: 3, head: 7, position: 3 } | cycles=960313226 gas=2169469216 wall_s=16.4
+CASE 14 pass hint-product-3 | change: hint 620456 (product 3 (mix), block 5, head 2, position 6, entry 32) plus 1 | expected: check: product 3 (mix), block 5, head 2, position 6 | native: check: product 3 (mix), block 5, head 2, position 6 | guest: exit code 1, 0 bytes of public values, panic at check/src/checked.rs:167:13: mode checked rejects: Check { kind: Mix, block: 5, head: 2, position: 6 } | cycles=1255409204 gas=2455478931 wall_s=19.4
+CASE 15 pass hint-product-4 | change: hint 870844 (product 4 (projection), block 7, head 0, position 8, entry 700) minus 1 | expected: check: product 4 (projection), block 7, head 0, position 8 | native: check: product 4 (projection), block 7, head 0, position 8 | guest: exit code 1, 0 bytes of public values, panic at check/src/checked.rs:167:13: mode checked rejects: Check { kind: Proj, block: 7, head: 0, position: 8 } | cycles=1564852684 gas=2755754080 wall_s=24.8
+CASE 16 pass hint-product-5 | change: hint 1145663 (product 5 (first MLP matrix), block 9, head 0, position 11, entry 3071) plus 1 | expected: check: product 5 (first MLP matrix), block 9, head 0, position 11 | native: check: product 5 (first MLP matrix), block 9, head 0, position 11 | guest: exit code 1, 0 bytes of public values, panic at check/src/checked.rs:167:13: mode checked rejects: Check { kind: Fc, block: 9, head: 0, position: 11 } | cycles=1908660540 gas=3090304615 wall_s=25.6
+CASE 17 pass hint-product-6 | change: hint 1398149 (product 6 (second MLP matrix), block 11, head 0, position 13, entry 5) minus 1 | expected: check: product 6 (second MLP matrix), block 11, head 0, position 13 | native: check: product 6 (second MLP matrix), block 11, head 0, position 13 | guest: exit code 1, 0 bytes of public values, panic at check/src/checked.rs:167:13: mode checked rejects: Check { kind: MlpProj, block: 11, head: 0, position: 13 } | cycles=2253247482 gas=3423864437 wall_s=29.0
+CASE 18 pass prompt-last-token-old-hints | change: prompt token 15 (the last) changed from 257 to 258; the hints as they were | expected: check: product 1 (query, key and value), block 0, head 0, position 15 | native: check: product 1 (query, key and value), block 0, head 0, position 15 | guest: exit code 1, 0 bytes of public values, panic at check/src/checked.rs:167:13: mode checked rejects: Check { kind: Attn, block: 0, head: 0, position: 15 } | cycles=2254552358 gas=3425297155 wall_s=29.0
+CASE 19 pass reply-first-token-old-hints | change: reply token 0 (the first; it is the input of position 16) changed from 1588 to 1589; the hints as they were | expected: check: product 1 (query, key and value), block 0, head 0, position 16 | native: check: product 1 (query, key and value), block 0, head 0, position 16 | guest: exit code 1, 0 bytes of public values, panic at check/src/checked.rs:167:13: mode checked rejects: Check { kind: Attn, block: 0, head: 0, position: 16 } | cycles=2254607693 gas=3425347164 wall_s=41.6
+CASE 20 pass reply-middle-token-old-hints | change: reply token 8 (the middle; it is the input of position 24) changed from 40 to 41; the hints as they were | expected: check: product 1 (query, key and value), block 0, head 0, position 24 | native: check: product 1 (query, key and value), block 0, head 0, position 24 | guest: exit code 1, 0 bytes of public values, panic at check/src/checked.rs:167:13: mode checked rejects: Check { kind: Attn, block: 0, head: 0, position: 24 } | cycles=2255050559 gas=3425747350 wall_s=29.0
+CASE 21 pass hint-product-7 | change: hint 3355568 (product 7 (output head), block 12, head 0, position 23, entry 25128) with its top bit flipped | expected: check: product 7 (output head), block 12, head 0, position 23 | native: check: product 7 (output head), block 12, head 0, position 23 | guest: exit code 1, 0 bytes of public values, panic at check/src/checked.rs:167:13: mode checked rejects: Check { kind: Head, block: 12, head: 0, position: 23 } | cycles=3148283112 gas=4300709176 wall_s=37.8
+CASE 22 pass reply-last-token-old-hints | change: reply token 15 (the last; it is the input of position 31) changed from 553 to 554; the hints as they were | expected: check: product 1 (query, key and value), block 0, head 0, position 31 | native: check: product 1 (query, key and value), block 0, head 0, position 31 | guest: exit code 1, 0 bytes of public values, panic at check/src/checked.rs:167:13: mode checked rejects: Check { kind: Attn, block: 0, head: 0, position: 31 } | cycles=3165287738 gas=4321404933 wall_s=37.6
+CASE 23 pass hint-last-value | change: the last hinted value (hint 3829263: product 6 (second MLP matrix), block 11, head 0, position 31, entry 767) minus 1 | expected: check: product 6 (second MLP matrix), block 11, head 0, position 31 | native: check: product 6 (second MLP matrix), block 11, head 0, position 31 | guest: exit code 1, 0 bytes of public values, panic at check/src/checked.rs:167:13: mode checked rejects: Check { kind: MlpProj, block: 11, head: 0, position: 31 } | cycles=3173656305 gas=4333807328 wall_s=37.5
+CASE 24 pass prompt-token-hints-made-again | change: prompt token 15 changed from 257 to 258; the hints made again by the witness for the changed prompt and the old reply. The greedy reply to the changed prompt has token 13 where the old reply has 1588, at reply token 0 | expected: top-token rule: reply token 0 is not the top token of the logits before it | native: top-token rule: reply token 0 is not the top token of the logits before it | guest: exit code 1, 0 bytes of public values, panic at src/main.rs:273:9: a reply token is not the top token of the logits before it | cycles=3174270612 gas=4334221352 wall_s=37.6
+CASE 25 pass reply-first-token-hints-made-again | change: reply token 0 (the first) changed from 1588 to 1589; the hints made again by the witness for the changed reply | expected: top-token rule: reply token 0 is not the top token of the logits before it | native: top-token rule: reply token 0 is not the top token of the logits before it | guest: exit code 1, 0 bytes of public values, panic at src/main.rs:273:9: a reply token is not the top token of the logits before it | cycles=3174270576 gas=4334221019 wall_s=37.8
+CASE 26 pass reply-middle-token-hints-made-again | change: reply token 8 (the middle) changed from 40 to 41; the hints made again by the witness for the changed reply | expected: top-token rule: reply token 8 is not the top token of the logits before it | native: top-token rule: reply token 8 is not the top token of the logits before it | guest: exit code 1, 0 bytes of public values, panic at src/main.rs:273:9: a reply token is not the top token of the logits before it | cycles=3179095241 gas=4337408811 wall_s=37.6
+CASE 27 pass reply-last-token-hints-made-again | change: reply token 15 (the last) changed from 553 to 554; the hints made again by the witness for the changed reply | expected: top-token rule: reply token 15 is not the top token of the logits before it | native: top-token rule: reply token 15 is not the top token of the logits before it | guest: exit code 1, 0 bytes of public values, panic at src/main.rs:273:9: a reply token is not the top token of the logits before it | cycles=3183316737 gas=4340197824 wall_s=37.5
+CASE 28 pass another-model-with-its-own-commitment | change: the byte at offset 128057103 of the weights file has its lowest bit flipped, the commitment of the claim is the SHA-256 of the changed file, and the hints are made again: a request about another model, whose greedy reply to this prompt is the same reply. Not a rejection: this shows what the guest cannot refuse | expected: accepted | native: accepted | guest: exit code 0, 218 bytes of public values, no panic | cycles=3188878237 gas=4347023801 wall_s=37.7
+CASE 29 pass control | change: nothing changed: the honest request under the same harness | expected: accepted | native: accepted | guest: exit code 0, 218 bytes of public values, no panic | cycles=3188878237 gas=4347023801 wall_s=37.6
+TAMPER cases=29 passed=29 failed=0 guest_wall_s=678.7
+      712.73 real      1144.04 user        34.03 sys
+CLAUSE holds: a changed weight makes the guest fail: 3 of 3 cases refused for the expected reason
+CLAUSE holds: a changed prompt token makes the guest fail: 3 of 3 cases refused for the expected reason
+CLAUSE holds: a changed reply token makes the guest fail: 6 of 6 cases refused for the expected reason
+CLAUSE holds: a changed hint makes the guest fail: 15 of 15 cases refused for the expected reason
+ACCEPTED, as it must be: control
+ACCEPTED, as it must be: another-model-with-its-own-commitment
+IDENTICAL: the control executed the cycles and reported the prover gas of the recorded run of the same program on the same request
+wall time of this script: 840 s
+M4 EXIT TEST PASSED
+=== 15/16 M5 exit test, part A, real proofs with SP1's CPU prover and the bundle for the GPU machine (scripts/m5-exit-test.sh)
+        0.17 real         0.03 user         0.04 sys
+PROGRAM bytes=202456 sha256=c64603471a2f996f8e8e6346e4a3ed94b9b4cde67b4e90ee42d1547705494a5c
+IDENTICAL: the guest program is the recorded one (crates/verifier/program.txt)
+IDENTICAL: the verifying key of this guest is the one the verifier has
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+test result: ok. 0 passed; 0 failed; 10 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.83s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.46s
+RESULT execute mode=checked prompt=4 reply=5 weights_bytes=168008 hints_bytes=13520 cycles=2057043 gas=3840916 wall_s=0.056 checks_passed=5
+RESULT execute mode=checked prompt=4 reply=5 weights_bytes=177248 hints_bytes=22452 cycles=2656354 gas=4560120 wall_s=0.068 checks_passed=5
+RESULT execute mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=562586 gas=670750 wall_s=0.017 checks_passed=5
+PROGRAM bytes=202456 sha256=c64603471a2f996f8e8e6346e4a3ed94b9b4cde67b4e90ee42d1547705494a5c
+RESULT prove prover=cpu kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=562586 gas=670750 client_s=7.980 setup_s=0.669 prove_s=37.449 sp1_verify_s=0.027 peak_rss_bytes=7048724480 gpu_server_peak_rss_bytes=none proof_bytes=1272695 public_values_bytes=126 vkey=0x007b46b32debee84d48e2642f29d452132462ef8f89b5af7241da51cacc873b5
+       46.70 real       330.19 user        73.23 sys
+VERIFIED
+        0.03 real         0.03 user         0.00 sys
+RESULT prove prover=cpu kind=core mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=562586 gas=670750 client_s=8.028 setup_s=0.667 prove_s=15.244 sp1_verify_s=0.068 peak_rss_bytes=11205394432 gpu_server_peak_rss_bytes=none proof_bytes=2922499 public_values_bytes=126 vkey=0x007b46b32debee84d48e2642f29d452132462ef8f89b5af7241da51cacc873b5
+       24.37 real       171.66 user        40.61 sys
+PROGRAM bytes=202456 sha256=c64603471a2f996f8e8e6346e4a3ed94b9b4cde67b4e90ee42d1547705494a5c
+RESULT prove prover=cpu kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=112552 gas=200143 client_s=8.195 setup_s=0.683 prove_s=36.023 sp1_verify_s=0.000 peak_rss_bytes=10960715776 gpu_server_peak_rss_bytes=none proof_bytes=1272569 public_values_bytes=0 vkey=0x007b46b32debee84d48e2642f29d452132462ef8f89b5af7241da51cacc873b5
+       45.49 real       332.64 user        68.96 sys
+RESULT prove-elf prover=cpu kind=compressed client_s=8.305 setup_s=0.692 prove_s=33.873 sp1_verify_s=0.028 peak_rss_bytes=11404623872 gpu_server_peak_rss_bytes=none proof_bytes=1272569 public_values_bytes=0 vkey=0x006546d5b6036287116325efcb9a5bcd2b143a6d384834bb72d82ac530b20174
+       43.26 real       324.07 user        61.42 sys
+RESULT prove prover=mock kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=not-counted gas=not-counted client_s=0.189 setup_s=0.671 prove_s=0.017 sp1_verify_s=0.000 peak_rss_bytes=636223488 gpu_server_peak_rss_bytes=none proof_bytes=701 public_values_bytes=126 vkey=0x007b46b32debee84d48e2642f29d452132462ef8f89b5af7241da51cacc873b5
+VERIFIED
+CASE 1 pass: accepted, exit code 0
+REFUSED claim-mode: the proof is about another claim: mode checked, expected plain
+CASE 2 pass: refused for the expected reason, exit code 1
+REFUSED claim-commitment: the proof is about another claim: another model commitment
+CASE 3 pass: refused for the expected reason, exit code 1
+REFUSED claim-semantics: the proof is about another claim: another semantics identifier
+CASE 4 pass: refused for the expected reason, exit code 1
+REFUSED claim-prompt: the proof is about another claim: prompt token 0 is 13, expected 14
+CASE 5 pass: refused for the expected reason, exit code 1
+REFUSED claim-reply: the proof is about another claim: reply token 4 is 29, expected 30
+CASE 6 pass: refused for the expected reason, exit code 1
+REFUSED public-values: the public values in the file are not those the proof commits to
+CASE 7 pass: refused for the expected reason, exit code 1
+REFUSED proof: SP1's verifier rejects the proof: failed to verify proof: invalid shard proof: invalid pcs opening proof: dense pcs verification failed: PCS error: Query failed to verify: root mismatch
+CASE 8 pass: refused for the expected reason, exit code 1
+REFUSED file: not a proof file: io error: unexpected end of file
+CASE 9 pass: refused for the expected reason, exit code 1
+REFUSED file: not a proof file: io error: unexpected end of file
+CASE 10 pass: refused for the expected reason, exit code 1
+REFUSED program: the proof is about another program: verifying key hash 0x006546d5b6036287116325efcb9a5bcd2b143a6d384834bb72d82ac530b20174
+CASE 11 pass: refused for the expected reason, exit code 1
+REFUSED exit-code: the run that was proved ended with exit code 1, expected 0
+CASE 12 pass: refused for the expected reason, exit code 1
+REFUSED kind: a core proof, expected a compressed one
+CASE 13 pass: refused for the expected reason, exit code 1
+REFUSED shape: the proof holds 0 recursion public values, expected 187
+CASE 14 pass: refused for the expected reason, exit code 1
+REFUSED request: the request file names another model commitment than --commitment
+CASE 15 pass: refused for the expected reason, exit code 1
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.13s
+PROGRAM bytes=202456 sha256=c64603471a2f996f8e8e6346e4a3ed94b9b4cde67b4e90ee42d1547705494a5c
+IDENTICAL: the program of the build from the bundle is the recorded one
+ACCEPTED: 1 card(s), none GeForce or Titan, CUDA 12.8
+REFUSED: CUDA 12.6 is below 12.8, with which SP1's GPU server was built
+REFUSED: NVIDIA GeForce RTX 5090 is a GeForce or Titan card: section 2.8 of NVIDIA's driver licence
+REFUSED: NVIDIA TITAN RTX is a GeForce or Titan card: section 2.8 of NVIDIA's driver licence
+REFUSED: /dev/shm has 65536 KiB, below 4194304: start the container with a larger one
+PROGRAM bytes=202456 sha256=c64603471a2f996f8e8e6346e4a3ed94b9b4cde67b4e90ee42d1547705494a5c
+PROGRAM bytes=202456 sha256=c64603471a2f996f8e8e6346e4a3ed94b9b4cde67b4e90ee42d1547705494a5c
+RESULT prove prover=cpu kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=not-counted gas=not-counted client_s=8.008 setup_s=0.754 prove_s=37.370 sp1_verify_s=0.027 peak_rss_bytes=10677747712 gpu_server_peak_rss_bytes=none proof_bytes=1272695 public_values_bytes=126 vkey=0x007b46b32debee84d48e2642f29d452132462ef8f89b5af7241da51cacc873b5
+VERIFIED
+RESULT prove prover=cpu kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=not-counted gas=not-counted client_s=8.008 setup_s=0.754 prove_s=37.370 sp1_verify_s=0.027 peak_rss_bytes=10677747712 gpu_server_peak_rss_bytes=none proof_bytes=1272695 public_values_bytes=126 vkey=0x007b46b32debee84d48e2642f29d452132462ef8f89b5af7241da51cacc873b5
+wall time of this script: 360 s
+M5 EXIT TEST, PART A, PASSED
+=== 16/16 M7 exit test, GPT-2 124M in the guest with the program of M7, both requests, and mode plain (scripts/m7-exit-test.sh)
+
+## Machine
+$ uname -mrs; sysctl -n machdep.cpu.brand_string hw.memsize 2>/dev/null || true
+Darwin 24.6.0 arm64
+Apple M4 Pro
+25769803776
+
+## Tool versions
+$ rustc --version; cargo --version; cargo prove --version; rustc +succinct --version
+rustc 1.99.0 (b940084d7 2026-09-28)
+cargo 1.99.0 (5f94df478 2026-08-27)
+cargo-prove sp1 (d83ed91 2026-10-23T15:22:23.918277000Z)
+rustc 1.96.0-dev
+
+## Build: the native command, then the SP1 side, which compiles the guest for RISC-V; the guest program must be the one crates/verifier/program.txt names
+$ cargo build --release 2>&1 | tail -1
+    Finished `release` profile [optimized] target(s) in 0.04s
+$ (cd crates/sp1 && cargo build --release 2>&1 | grep -E '^(warning: intgpt2-sp1|error|    Finished)')
+warning: intgpt2-sp1@0.1.0: rustc +succinct --version: "rustc 1.96.0-dev\n"
+warning: intgpt2-sp1@0.1.0: intgpt2-guest built at 2026-11-24 05:01:16
+    Finished `release` profile [optimized] target(s) in 0.54s
+$ crates/sp1/target/release/intgpt2-sp1 program | tee out/m7/exit/program.txt
+PROGRAM bytes=202456 sha256=c64603471a2f996f8e8e6346e4a3ed94b9b4cde67b4e90ee42d1547705494a5c
+IDENTICAL: the guest program is the one of crates/verifier/program.txt, whose key the verifier has
+
+## Clause 1, request tests/requests/gpt2-16x16.txt in mode checked: the native reference, the witness, then the guest
+$ target/release/intgpt2 request --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt 2>&1 | tee out/m7/exit/native-16x16.txt
+commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+semantics intgpt2-v1
+config n_layer=12 n_head=12 n_embd=768 n_ctx=1024 vocab=50257 d_mlp=3072
+request prompt 16 reply 16 logits 83a809197a1aa9b53b0a779e10504750336afa8109b75e56a03f1a4c33fd1ecb values 804112
+reply is the greedy reply: yes
+attention weights 76032 zero 2581
+intgpt2 request: 32 positions, 14 threads, 0.48 s (weights file read before the clock started)
+$ target/release/intgpt2 witness --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt --out out/m7/exit/hints-16x16.bin 2>&1 | grep -E '^hints |greedy'
+hints values 3829264 bytes 15317056 sha256 2aff54fe8efbce23b15397144fe054c8534d7f5a63760d5181e85eabf4db8989
+reply is the greedy reply: yes
+$ /usr/bin/time -l crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt --mode checked --hints out/m7/exit/hints-16x16.bin 2>&1 | grep -E 'RESULT|REGION|SYSCALL|MISMATCH|REJECTED|check:|guest|committed:|native|^hints |^seed |CHECKED|maximum resident|peak memory footprint| real ' | tee out/m7/exit/guest-16x16.txt
+hints values 3829264 bytes 15317056 sha256 2aff54fe8efbce23b15397144fe054c8534d7f5a63760d5181e85eabf4db8989
+native check of the hints, as the guest makes it:
+hints digest 50d87b1dc7aec93263ae0a2c83339941b65a491072c93e0225886d1ca0cdaa29
+seed 62b5ce3e4270aa46e3249019e7c2c05eabf9506a15dc4658ae151a5a0ab294d7
+CHECKED hints=3829264 challenges=147025 weight_pass=123532032 linear_rows=5534992 attention=1331712
+guest: exit code 0, 218 bytes of public values
+guest standard error: hints digest 50d87b1dc7aec93263ae0a2c83339941b65a491072c93e0225886d1ca0cdaa29
+committed: mode 1 commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a semantics intgpt2-v1 prompt 16 tokens reply 16 tokens
+committed: digest of the logits 15738d5839a06212819e900f949016143a22be1fbb5ac562bbf6783bf97c0466
+native: digest of the logits 15738d5839a06212819e900f949016143a22be1fbb5ac562bbf6783bf97c0466
+native: sha256 of the logits 83a809197a1aa9b53b0a779e10504750336afa8109b75e56a03f1a4c33fd1ecb
+native: attention weights 76032 zero 2581
+check: public values are the claim as given: 186 bytes, then a digest of 32 bytes
+check: reply accepted by the guest is the native greedy reply: 16 tokens
+check: digest of the logits equals native: 15738d5839a06212819e900f949016143a22be1fbb5ac562bbf6783bf97c0466; the native logits have the sha256 83a809197a1aa9b53b0a779e10504750336afa8109b75e56a03f1a4c33fd1ecb
+check: digest of the hints of the guest (SP1's Poseidon2) equals the native one: 50d87b1dc7aec93263ae0a2c83339941b65a491072c93e0225886d1ca0cdaa29
+check: the logits of the native run with hinted products are those of the native run: sha256 83a809197a1aa9b53b0a779e10504750336afa8109b75e56a03f1a4c33fd1ecb
+REGION argmax cycles=9649379 calls=1
+REGION challenges-1-attn cycles=10758933 calls=12
+REGION challenges-2-scores cycles=1841763 calls=144
+REGION challenges-3-mix cycles=3634815 calls=144
+REGION challenges-4-proj cycles=3589112 calls=12
+REGION challenges-5-fc cycles=14344296 calls=12
+REGION challenges-6-mlp-proj cycles=3589140 calls=12
+REGION challenges-7-head cycles=19551489 calls=1
+REGION commit cycles=1516 calls=1
+REGION derive-seed cycles=3927 calls=1
+REGION empty cycles=6 calls=1
+REGION forward cycles=2695578734 calls=1
+REGION hash-hints cycles=25528651 calls=1
+REGION hash-weights cycles=436195650 calls=1
+REGION load-weights cycles=16349367 calls=1
+REGION logits-digest cycles=5360976 calls=1
+REGION other-after-1-attn cycles=21611191 calls=36
+REGION other-after-2-scores cycles=2585798 calls=432
+REGION other-after-3-mix cycles=10258768 calls=432
+REGION other-after-4-proj cycles=21164115 calls=36
+REGION other-after-5-fc cycles=58055590 calls=36
+REGION other-after-6-mlp-proj cycles=21204204 calls=36
+REGION other-after-7-head cycles=10454247 calls=1
+REGION other-embedding cycles=1859378 calls=3
+REGION product-1-attn cycles=437224717 calls=36
+REGION product-2-scores cycles=24211351 calls=432
+REGION product-3-mix cycles=17202795 calls=432
+REGION product-4-proj cycles=149593676 calls=36
+REGION product-5-fc cycles=581040743 calls=36
+REGION product-6-mlp-proj cycles=570258024 calls=36
+REGION product-7-head cycles=768840539 calls=1
+REGION take-1-attn cycles=1328796 calls=36
+REGION take-2-scores cycles=133920 calls=432
+REGION take-3-mix cycles=460944 calls=432
+REGION take-4-proj cycles=444060 calls=36
+REGION take-5-fc cycles=1771164 calls=36
+REGION take-6-mlp-proj cycles=444060 calls=36
+REGION take-7-head cycles=1206215 calls=1
+REGION weight-pass-1-attn cycles=403876396 calls=12
+REGION weight-pass-4-proj cycles=134916708 calls=12
+REGION weight-pass-5-fc cycles=538356239 calls=12
+REGION weight-pass-6-mlp-proj cycles=539655780 calls=12
+REGION weight-pass-7-head cycles=733386547 calls=1
+SYSCALL POSEIDON2 772232
+SYSCALL SHA_COMPRESS 2074415
+SYSCALL SHA_EXTEND 2074415
+RESULT execute mode=checked prompt=16 reply=16 weights_bytes=128057104 hints_bytes=15317056 cycles=3188878237 gas=4347023801 wall_s=37.596 checks_passed=5
+       38.86 real        65.89 user         1.47 sys
+          6101958656  maximum resident set size
+          5817668552  peak memory footprint
+IDENTICAL: the native logits have the SHA-256 that the record of milestone M3 has for this request, 83a809197a1aa9b53b0a779e10504750336afa8109b75e56a03f1a4c33fd1ecb, and the guest's digest of its logits is the native one, 15738d5839a06212819e900f949016143a22be1fbb5ac562bbf6783bf97c0466
+ACCEPTED: the guest ran to its end in mode checked: the hints have the length the request implies, their digest is the native one, every check passed, every hint was used, and every reply token is the top token of the logits before it
+
+## Clause 1, request tests/requests/gpt2-512x512.txt in mode checked: the native reference, the witness, then the guest
+$ target/release/intgpt2 request --weights out/gpt2-int.bin --request tests/requests/gpt2-512x512.txt 2>&1 | tee out/m7/exit/native-512x512.txt
+commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+semantics intgpt2-v1
+config n_layer=12 n_head=12 n_embd=768 n_ctx=1024 vocab=50257 d_mlp=3072
+request prompt 512 reply 512 logits fd1ede6021dc555d3d9311d1689708d8968dc0433fa49fe97be538eb86f55c43 values 25731584
+reply is the greedy reply: yes
+attention weights 75571200 zero 38404921
+intgpt2 request: 1024 positions, 14 threads, 1.50 s (weights file read before the clock started)
+$ target/release/intgpt2 witness --weights out/gpt2-int.bin --request tests/requests/gpt2-512x512.txt --out out/m7/exit/hints-512x512.bin 2>&1 | grep -E '^hints |greedy'
+hints values 195674624 bytes 782698496 sha256 9077e77a43862369984ae4b06fc95ee904218d5a9619121f5b4f7990c6cae3ea
+reply is the greedy reply: yes
+$ /usr/bin/time -l crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-int.bin --request tests/requests/gpt2-512x512.txt --mode checked --hints out/m7/exit/hints-512x512.bin 2>&1 | grep -E 'RESULT|REGION|SYSCALL|MISMATCH|REJECTED|check:|guest|committed:|native|^hints |^seed |CHECKED|maximum resident|peak memory footprint| real ' | tee out/m7/exit/guest-512x512.txt
+hints values 195674624 bytes 782698496 sha256 9077e77a43862369984ae4b06fc95ee904218d5a9619121f5b4f7990c6cae3ea
+native check of the hints, as the guest makes it:
+hints digest 4c75c540c09d646108343f37f847423592c94e5a4087c1598ec5f27136dfa157
+seed 7b2cf30868490e086e4a8cc8f60db58b29ca1a1a0f47eaa52c505b4f930f417a
+CHECKED hints=195674624 challenges=289873 weight_pass=123532032 linear_rows=177119744 attention=188891136
+guest: exit code 0, 4186 bytes of public values
+guest standard error: hints digest 4c75c540c09d646108343f37f847423592c94e5a4087c1598ec5f27136dfa157
+committed: mode 1 commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a semantics intgpt2-v1 prompt 512 tokens reply 512 tokens
+committed: digest of the logits 6af01b0f725a2c158dba54086178d260a777a0152e2240615d9d86580e2cdd0f
+native: digest of the logits 6af01b0f725a2c158dba54086178d260a777a0152e2240615d9d86580e2cdd0f
+native: sha256 of the logits fd1ede6021dc555d3d9311d1689708d8968dc0433fa49fe97be538eb86f55c43
+native: attention weights 75571200 zero 38404921
+check: public values are the claim as given: 4154 bytes, then a digest of 32 bytes
+check: reply accepted by the guest is the native greedy reply: 512 tokens
+check: digest of the logits equals native: 6af01b0f725a2c158dba54086178d260a777a0152e2240615d9d86580e2cdd0f; the native logits have the sha256 fd1ede6021dc555d3d9311d1689708d8968dc0433fa49fe97be538eb86f55c43
+check: digest of the hints of the guest (SP1's Poseidon2) equals the native one: 4c75c540c09d646108343f37f847423592c94e5a4087c1598ec5f27136dfa157
+check: the logits of the native run with hinted products are those of the native run: sha256 fd1ede6021dc555d3d9311d1689708d8968dc0433fa49fe97be538eb86f55c43
+REGION argmax cycles=308778841 calls=1
+REGION challenges-1-attn cycles=10759224 calls=12
+REGION challenges-2-scores cycles=57409538 calls=144
+REGION challenges-3-mix cycles=3634285 calls=144
+REGION challenges-4-proj cycles=3589197 calls=12
+REGION challenges-5-fc cycles=14344267 calls=12
+REGION challenges-6-mlp-proj cycles=3589219 calls=12
+REGION challenges-7-head cycles=19551484 calls=1
+REGION commit cycles=15032 calls=1
+REGION derive-seed cycles=41535 calls=1
+REGION empty cycles=6 calls=1
+REGION forward cycles=16599330930 calls=1
+REGION hash-hints cycles=1304497717 calls=1
+REGION hash-weights cycles=436195650 calls=1
+REGION load-weights cycles=16349367 calls=1
+REGION logits-digest cycles=171544122 calls=1
+REGION other-after-1-attn cycles=684268635 calls=36
+REGION other-after-2-scores cycles=2302857598 calls=432
+REGION other-after-3-mix cycles=327494027 calls=432
+REGION other-after-4-proj cycles=671467373 calls=36
+REGION other-after-5-fc cycles=1846461221 calls=36
+REGION other-after-6-mlp-proj cycles=673442808 calls=36
+REGION other-after-7-head cycles=334520386 calls=1
+REGION other-embedding cycles=59110962 calls=3
+REGION product-1-attn cycles=1137334981 calls=36
+REGION product-2-scores cycles=2194464349 calls=432
+REGION product-3-mix cycles=1745999640 calls=432
+REGION product-4-proj cycles=493155058 calls=36
+REGION product-5-fc cycles=1459425018 calls=36
+REGION product-6-mlp-proj cycles=1407502111 calls=36
+REGION product-7-head cycles=1261813165 calls=1
+REGION take-1-attn cycles=42469020 calls=36
+REGION take-2-scores cycles=113376672 calls=432
+REGION take-3-mix cycles=14174352 calls=432
+REGION take-4-proj cycles=14157468 calls=36
+REGION take-5-fc cycles=56624796 calls=36
+REGION take-6-mlp-proj cycles=14157468 calls=36
+REGION take-7-head cycles=38597423 calls=1
+REGION weight-pass-1-attn cycles=403876417 calls=12
+REGION weight-pass-4-proj cycles=134916661 calls=12
+REGION weight-pass-5-fc cycles=538356287 calls=12
+REGION weight-pass-6-mlp-proj cycles=539655756 calls=12
+REGION weight-pass-7-head cycles=733386514 calls=1
+SYSCALL POSEIDON2 36901038
+SYSCALL SHA_COMPRESS 2145963
+SYSCALL SHA_EXTEND 2145963
+RESULT execute mode=checked prompt=512 reply=512 weights_bytes=128057104 hints_bytes=782698496 cycles=18836985890 gas=21618071690 wall_s=194.333 checks_passed=5
+      224.87 real       417.73 user         6.37 sys
+          9803284480  maximum resident set size
+          9331645928  peak memory footprint
+IDENTICAL: the native logits have the SHA-256 that the record of milestone M3 has for this request, fd1ede6021dc555d3d9311d1689708d8968dc0433fa49fe97be538eb86f55c43, and the guest's digest of its logits is the native one, 6af01b0f725a2c158dba54086178d260a777a0152e2240615d9d86580e2cdd0f
+ACCEPTED: the guest ran to its end in mode checked: the hints have the length the request implies, their digest is the native one, every check passed, every hint was used, and every reply token is the top token of the logits before it
+
+## Clause 2: mode plain on 16 + 16 still agrees with the native forward pass
+$ /usr/bin/time -l crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt 2>&1 | grep -E 'RESULT|MISMATCH|check:|guest|committed:|native|maximum resident|peak memory footprint| real ' | tee out/m7/exit/plain-16x16.txt
+guest: exit code 0, 218 bytes of public values
+committed: mode 0 commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a semantics intgpt2-v1 prompt 16 tokens reply 16 tokens
+committed: digest of the logits 15738d5839a06212819e900f949016143a22be1fbb5ac562bbf6783bf97c0466
+native: digest of the logits 15738d5839a06212819e900f949016143a22be1fbb5ac562bbf6783bf97c0466
+native: sha256 of the logits 83a809197a1aa9b53b0a779e10504750336afa8109b75e56a03f1a4c33fd1ecb
+native: attention weights 76032 zero 2581
+check: public values are the claim as given: 186 bytes, then a digest of 32 bytes
+check: reply accepted by the guest is the native greedy reply: 16 tokens
+check: digest of the logits equals native: 15738d5839a06212819e900f949016143a22be1fbb5ac562bbf6783bf97c0466; the native logits have the sha256 83a809197a1aa9b53b0a779e10504750336afa8109b75e56a03f1a4c33fd1ecb
+RESULT execute mode=plain prompt=16 reply=16 weights_bytes=128057104 cycles=24071732364 gas=22957875889 wall_s=244.671 checks_passed=3
+      245.10 real       472.06 user         8.16 sys
+          5142380544  maximum resident set size
+          4854567184  peak memory footprint
+IDENTICAL: in mode plain the guest commits the native digest of the logits, and accepts the greedy reply
+
+## Clause 3: cycles and prover gas of M3 and after each change, from the record
+$ python3 -I model/m7_guest.py
+== the runs, mode checked (program, cycles and PGU measured)
+   step  program                     16 + 16 cycles     16 + 16 PGU  512 + 512 cycles    512 + 512 PGU
+   m3    204,360 bytes 8b2b9942...bf06   3,260,186,740   4,557,022,592    22,108,731,834   31,330,818,140
+   1     204,464 bytes de0bfe92...ac6f   3,233,533,379   4,412,468,639    20,746,999,757   23,956,494,510
+   1k    204,984 bytes d6f78627...6072   3,221,970,207   4,548,278,730    20,156,138,835   30,832,432,214
+   2     202,496 bytes 548ee567...dd75   3,211,618,346   4,367,110,985    20,046,518,233   22,470,606,623
+   3a    201,840 bytes 34db19d0...b472   3,211,033,601   4,366,862,002    19,531,123,396   22,177,257,859
+   3b    202,400 bytes 85368c60...eaca   3,205,130,418   4,362,702,643    19,342,294,776   22,103,651,958
+   3c    202,680 bytes 7f21ce5d...082e   3,197,951,402   4,354,353,949    19,127,354,717   21,782,056,135
+   3d    202,632 bytes 511f81df...5ba8   3,190,775,300   4,349,156,689    18,897,739,479   21,634,382,527
+   3e    202,456 bytes c6460347...4a5c   3,188,878,237   4,347,023,801    18,836,985,890   21,618,071,690
+   m3: the program of milestone M3, the baseline
+   1: change 1, the digest of the hints by SP1's Poseidon2 (D-011)
+   1k: the same program with the digest of the hints by Keccak-256, the second candidate of D-011; never the recorded program
+   2: change 2, the digest of the logits by the same Poseidon2 sponge
+   3a: change 3a, one pass fewer over each row of attention scores
+   3b: change 3b, one pass fewer over each row of the MLP's hidden values
+   3c: change 3c, queries, keys and values requantised over slices
+   3d: change 3d, the residual add and LayerNorm over slices, one pass fewer
+   3e: change 3e, the arg-max keeps its largest entry
+
+== each change against the step it changed, and against the program of M3 (derived)
+   1: 16 + 16: cycles -0.82 %, gas -3.17 % against m3
+      512 + 512: cycles -6.16 %, gas -23.54 % against m3
+   1k: 16 + 16: cycles -1.17 %, gas -0.19 % against m3
+      512 + 512: cycles -8.83 %, gas -1.59 % against m3
+   2: 16 + 16: cycles -0.68 %, gas -1.03 % against 1; cycles -1.49 %, gas -4.17 % against m3
+      512 + 512: cycles -3.38 %, gas -6.20 % against 1; cycles -9.33 %, gas -28.28 % against m3
+   3a: 16 + 16: cycles -0.02 %, gas -0.01 % against 2; cycles -1.51 %, gas -4.17 % against m3
+      512 + 512: cycles -2.57 %, gas -1.31 % against 2; cycles -11.66 %, gas -29.22 % against m3
+   3b: 16 + 16: cycles -0.18 %, gas -0.10 % against 3a; cycles -1.69 %, gas -4.26 % against m3
+      512 + 512: cycles -0.97 %, gas -0.33 % against 3a; cycles -12.51 %, gas -29.45 % against m3
+   3c: 16 + 16: cycles -0.22 %, gas -0.19 % against 3b; cycles -1.91 %, gas -4.45 % against m3
+      512 + 512: cycles -1.11 %, gas -1.45 % against 3b; cycles -13.49 %, gas -30.48 % against m3
+   3d: 16 + 16: cycles -0.22 %, gas -0.12 % against 3c; cycles -2.13 %, gas -4.56 % against m3
+      512 + 512: cycles -1.20 %, gas -0.68 % against 3c; cycles -14.52 %, gas -30.95 % against m3
+   3e: 16 + 16: cycles -0.06 %, gas -0.05 % against 3d; cycles -2.19 %, gas -4.61 % against m3
+      512 + 512: cycles -0.32 %, gas -0.08 % against 3d; cycles -14.80 %, gas -31.00 % against m3
+
+== the program of M3 against its record
+   step m3, 512 + 512: 22,108,731,834 cycles, 31,330,818,140 PGU (measured); research/runs/M3-exit-test.md: 22,108,731,834 cycles, 31,330,818,140 PGU (measured): the same
+
+== D-011: the digest of the hints by Poseidon2 against SHA-256 over the same hints, request of 512 + 512 tokens
+   gas: 31,330,818,140 PGU with SHA-256 (step m3), 23,956,494,510 with Poseidon2 (step 1): 23.54 % less (derived)
+   D-011's condition, at least 10 % less: met
+   per byte of hints (782,698,496 bytes): 9.422 PGU and 1.740 cycles less (derived; the whole run's difference over the bytes of the hints, the only thing that changed)
+   beside milestone M0, where SHA-256 of 100 MB took 12.685 PGU per byte (model/m0_sp1.py): 3.264 PGU per byte left for Poseidon2, 0.257 of SHA-256 (derived from two runs, so an estimate of the hash alone, not a measurement of it)
+   region hash-hints: 2,666,067,920 cycles with SHA-256, 1,304,497,647 with Poseidon2 (measured): 3.406 and 1.667 cycles per byte (derived)
+   POSEIDON2 calls: 32,612,439 (measured); 1 + bytes / 24 rounded up = 32,612,439 (derived)
+
+== Keccak-256 against Poseidon2 over the same hints (step 1k against step 1), request of 512 + 512 tokens
+   gas: 30,832,432,214 PGU with Keccak-256, 23,956,494,510 with Poseidon2: Keccak-256 +28.70 % (derived); cycles -2.85 %
+   against SHA-256 (step m3): Keccak-256 -1.59 % gas
+   region hash-hints: 713,637,164 cycles with Keccak-256 (measured): 0.912 cycles per byte (derived)
+   Keccak-256 measures better than Poseidon2: no
+
+== change 3 as a whole: step 3e against step 2 (derived)
+   16 + 16: cycles -0.71 %, gas -0.46 %
+   512 + 512: cycles -6.03 %, gas -3.79 %
+
+== the stop rule of M7: the gas of the full request after the changes (step 3e) below that of M3
+   21,618,071,690 PGU against 31,330,818,140: -31.00 % (derived): below
+   cycles: 18,836,985,890 against 22,108,731,834: -14.80 % (derived)
+
+== where the cycles of the full request go, step 3e beside step m3 (regions measured, shares derived)
+   region                         m3 cycles   share       3e cycles   share
+   hash-weights                 436,195,654   1.97%     436,195,650   2.32%
+   load-weights                  16,349,300   0.07%      16,349,367   0.09%
+   hash-hints                 2,666,067,920  12.06%   1,304,497,717   6.93%
+   derive-seed                       41,549   0.00%          41,535   0.00%
+   forward                   17,757,583,200  80.32%  16,599,330,930  88.12%
+   argmax                       360,244,973   1.63%     308,778,841   1.64%
+   logits-digest                872,001,056   3.94%     171,544,122   0.91%
+   commit                            15,032   0.00%          15,032   0.00%
+   inside forward, the code outside the products, largest first:
+   other-after-2-scores       2,817,517,722  12.74%   2,302,857,598  12.23%
+   other-after-5-fc           2,035,262,514   9.21%   1,846,461,221   9.80%
+   other-after-1-attn           909,397,678   4.11%     684,268,635   3.63%
+   other-after-6-mlp-proj       783,528,961   3.54%     673,442,808   3.58%
+   other-after-4-proj           784,699,226   3.55%     671,467,373   3.56%
+   other-after-7-head           334,520,309   1.51%     334,520,386   1.78%
+   other-after-3-mix            327,494,987   1.48%     327,494,027   1.74%
+   other-embedding               65,404,359   0.30%      59,110,962   0.31%
+
+wall time of this script: 516 s
+
+M7 EXIT TEST PASSED
+
+wall time of this script: 2485 s
+
+ALL TESTS PASSED
+     2484.95 real      6996.11 user       543.73 sys
+         11404623872  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+           123827399  page reclaims
+              166705  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                6216  signals received
+               91469  voluntary context switches
+            17606812  involuntary context switches
+           106804384  instructions retired
+            61010036  cycles elapsed
+             3522896  peak memory footprint
+exit 0
+```
+
+What it shows:
+
+- **The program is the same file in another folder**: every `PROGRAM` line of the run is `bytes=202456
+  sha256=c6460347...4a5c`, the program of step 3e, and the tests of `crates/sp1/tests/program.rs` (step 8)
+  require it to be the one of `crates/verifier/program.txt`.
+- **Clause 1**: in step 16 both requests give the cycles and gas of step 3e to the last digit (3,188,878,237
+  cycles and 4,347,023,801 PGU; 18,836,985,890 and 21,618,071,690), the native logits have the SHA-256 of the
+  record of M3, and the guest ran to its end with five checks passing.
+- **Mode plain** on 16 + 16 tokens: 24,071,732,364 cycles and 22,957,875,889 PGU with the program of M7
+  (measured), against 24,116,716,849 cycles with the program of M3 in that mode (`research/runs/M3-exit-test.md`,
+  section 4): the digest of the logits of step 2 and the tuning of step 3 run in mode plain too, where the
+  products, computed, are most of the cycles.
+- **The tamper cases** (step 14): 29 of 29, with every reason as expected, and the control equal to the run of
+  the same program in this file.
+- **The proof** (step 15): the CPU proof of `synth-c` with the key of M7, verified, and the changed cases
+  refused; it says nothing about GPT-2 and predicts no GPU.
+- The whole suite took 2484.95 s, with 11,404,623,872 bytes for its largest process (measured, one run).
+
+The new key also means that the proofs made before M7, of the program of M3, are refused: the verifier of
+M7, run in the working folder on the proof of 512 + 512 tokens of milestone M6 (kept outside git;
+`research/runs/M6-exit-test.md` has its SHA-256):
+
+```
+$ crates/verifier/target/release/intgpt2-verify --proof out/m6/gpu/gpu-512x512-20261123T111732Z.proof --request tests/requests/gpt2-512x512.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+expected program: verifying key hash 0x007b46b32debee84d48e2642f29d452132462ef8f89b5af7241da51cacc873b5, guest file of 202456 bytes with sha256 c64603471a2f996f8e8e6346e4a3ed94b9b4cde67b4e90ee42d1547705494a5c, SP1 6.10.0
+expected claim: mode checked commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a semantics intgpt2-v1 prompt 512 tokens reply 512 tokens
+proof file: 1276755 bytes, sha256 00c8c139941c663fc872221b8340a3f6f68aa76e751b1d990839004df5428aa6
+REFUSED program: the proof is about another program: verifying key hash 0x0071c455e117adc28cba85cb41b6203f78442c1ec57eb03b1f3fbde4ed8087fe
+exit code 1
+```
+
+`crates/verifier/program.txt` of this commit, which pairs the guest's file with the hash of its verifying key:
+
+```
+$ grep -v '^#' crates/verifier/program.txt
+sp1 6.10.0
+circuit v6.1.0
+elf_bytes 202456
+elf_sha256 c64603471a2f996f8e8e6346e4a3ed94b9b4cde67b4e90ee42d1547705494a5c
+vkey_hash 3da35996 7afba135 11c4c85e 29d45213 123177c7 626d6bdc 483b4a39 2cc873b5
+vkey_bytes32 0x007b46b32debee84d48e2642f29d452132462ef8f89b5af7241da51cacc873b5
+```
 
 ## 5. Two verifiers that did not build it
 

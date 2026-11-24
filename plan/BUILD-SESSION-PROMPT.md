@@ -35,8 +35,9 @@ M5 passed on 23 Nov 2026: `research/runs/M5-exit-test.md`, part A (22 Nov 2026, 
 proof of GPT-2 124M on 16 + 16 tokens, and a second one on 64 + 64, made on a rented GPU machine on
 22 Nov 2026 and recorded on 23 Nov 2026). M6 passed on 23 Nov 2026: `research/runs/M6-exit-test.md` (the
 full request of 512 + 512 tokens, proved once on a rented GPU machine of the same kind). It was the last
-milestone of `plan/BUILD-PLAN.md`; what follows is a decision of phase 4 of `plan/ROADMAP.md`, and anything
-that rents a GPU needs the owner's go-ahead with a stated cost.
+milestone of the first build plan; what follows is a decision of phase 4 of `plan/ROADMAP.md`, and anything
+that rents a GPU needs the owner's go-ahead with a stated cost. M7 passed on 24 Nov 2026:
+`research/runs/M7-exit-test.md` (a cheaper guest, measured in the executor; a new program and key).
 A session for a milestone after M6 should also read
 `specs/SPEC-0003-integer-gpt2.md`, `specs/SPEC-0002-checked-matmul.md` (the check as built, the order and
 encoding of the hints, and in section 14 the reading on exit codes), `crates/README.md` (what the
