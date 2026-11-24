@@ -1267,3 +1267,13 @@ established.
 
 Not done: nothing in the clone was built or run; the prebuilt server was not compared with this source; tokio's own
 defaults and the rest of the GPU prover's code were not read.
+
+**What milestone M9 ran of this reading** (`research/runs/M9-exit-test.md`, sections 3 and 5; with the prebuilt
+server of release 6.10.0 on two machines with one L40S each). The variables given to the proving command were in the
+server's environment (its `SERVER-ENV` lines, read from `/proc/PID/environ`); with `SP1_WORKER_USE_FIXED_PK=true` the
+server printed `Initializing fixed PK cache` and its core shards took the path `core prove with pk`; with
+`SP1_WORKER_NUM_CORE_WORKERS=8` about twice as many core shards were in flight. The CPUs that `taskset` allowed the
+proving command were those of the server and of its child `sp1-native-runn`, the executor of the guest (its `AFFINITY`
+lines). With `RUST_LOG` raised for the targets above, the server printed the lines named in the table, with the span
+names that it gives; in each of the six proofs of 16 + 16 tokens no two permits overlapped. What those lines show is in
+section 9 of that record.
