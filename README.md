@@ -3,10 +3,10 @@
 **Proofs of language-model inference from a general-purpose zkVM: a new model is a new program, not a new
 prover.**
 
-> **Status, 24 Nov 2026.** This is a research prototype, and all nine build milestones (M0 to M8) have passed.
+> **Status, 25 Nov 2026.** This is a research prototype, and all ten build milestones (M0 to M9) have passed.
 > There is a command that makes a proof and a verifier for it. An integer version of GPT-2 124M was proved
 > with SP1's CUDA prover on one rented NVIDIA L40S, on requests of up to the full 512 prompt + 512 reply tokens.
-> Every proof was verified on a laptop with no weights and no GPU. Proving the full request costs 1.51 x 10^5
+> Every proof was verified on a laptop with no weights and no GPU. Proving the full request costs 8.02 x 10^4
 > times the GPU time of serving it (derived; one L40S against one L40S, serving not tuned, the float model
 > served and the integer model proved). **No security claim is made:** the
 > specification of the check is a draft nobody else has reviewed, and the code is unaudited.
@@ -72,10 +72,10 @@ real language model ([`docs/03-prior-art.md`](docs/03-prior-art.md)).
 
 | | Result | Grade |
 |---|---|---|
-| The full request, 512 + 512 tokens, proved on one NVIDIA L40S | **4,673.533 s** of proving | measured, one proof (M8) |
+| The full request, 512 + 512 tokens, proved on one NVIDIA L40S | **2,484.701 s** of proving, on a machine with more CPUs for its container and eight of SP1's core workers; 4,673.533 s at M8 | measured, one proof each (M9, M8) |
 | Size of that proof | 1,276,755 bytes | measured |
 | Verifying it | 0.16 s on a laptop, with no weights, no hints and no GPU | measured, one run |
-| Cost against serving, the yardstick | **1.51 x 10^5**, from 2.05 x 10^5 two milestones earlier. One L40S proving against one L40S serving with vLLM; the serving setup was not tuned; the float model was served and the integer model proved | derived |
+| Cost against serving, the yardstick | **8.02 x 10^4**, from 1.51 x 10^5 at M8 and 2.05 x 10^5 at M6. One L40S proving against one L40S serving with vLLM; the serving setup was not tuned; the float model was served and the integer model proved | derived |
 | A cheaper program (M7) | 31.00 % less prover gas and 14.80 % fewer cycles on the full request, with the same replies bit for bit | derived from measured runs |
 | Fidelity of the integer model | it picks the float model's top token at 1,050 of 1,070 positions, 98.13 %, on 20 prompts written for this repository | counts measured, percentage derived |
 | Tampering | each of 27 changed inputs (a weight, a prompt token, a reply token or a hint) was refused with the reason named; the verifier refused 10 changed proofs and claims for each proof | measured. This shows nothing about changes that were not tried |
@@ -87,10 +87,12 @@ real language model ([`docs/03-prior-art.md`](docs/03-prior-art.md)).
 | Serving one reply with vLLM, not tuned | 0.031 GPU-seconds | 1 | derived from measured runs |
 | Design 1: the whole model as ordinary code in the zkVM | 166,619 to 247,300 s, 46 to 69 hours | 5.38 x 10^6 to 7.99 x 10^6 | projected: never run on this request or proved |
 | Design 2: check the matrix products instead of computing them (M6) | 6,358.076 s | 2.05 x 10^5 | measured; multiple derived |
-| Design 2 with a cheaper hash for the hints and tuned code (M8) | **4,673.533 s** | **1.51 x 10^5** | measured; multiple derived |
+| Design 2 with a cheaper hash for the hints and tuned code (M8) | 4,673.533 s | 1.51 x 10^5 | measured; multiple derived |
+| The same program on a better machine, with SP1's settings for more shards at once (M9) | **2,484.701 s** | **8.02 x 10^4** | measured; multiple derived |
 
 Design 1's row assumes it would prove at design 2's rate (`python3 -I model/serving.py --design1` prints the
-assumptions); on that basis the proof is now 35.7 to 52.9 times cheaper than design 1 (projected).
+assumptions); on that basis the proof of M8 is 35.7 to 52.9 times cheaper than design 1 (projected; the projection was not
+made again for the machine and settings of M9).
 
 All figures are for this project's own programs, not a benchmark of SP1 or of the card. Every table, with its
 record, is in [`RESULTS.md`](RESULTS.md).
@@ -108,6 +110,7 @@ record, is in [`RESULTS.md`](RESULTS.md).
 | M7 | 24 Nov 2026 | a cheaper program: the digests by SP1's Poseidon2, the code outside the products tuned | [M7](research/runs/M7-exit-test.md) |
 | M8 | 24 Nov 2026 | the cheaper program proved: the full request in 4,673.533 s | [M8](research/runs/M8-exit-test.md) |
 | After M8 | 24 Nov 2026 | the cheaper program on 64 + 64 tokens: 1,204.220 s, 0.835 times the proof of the program of M3 | [64 + 64](research/runs/M8-64x64.md) |
+| M9 | 25 Nov 2026 | feeding the GPU: SP1's GPU server read in its source; the full request in 2,484.701 s on a better machine with SP1's settings, 0.532 times M8 (one proof each) | [M9](research/runs/M9-exit-test.md) |
 
 ## How it would work in a data centre
 
@@ -143,7 +146,7 @@ flowchart LR
    commitment. It either accepts or names the reason it refuses: another program, another model, another
    prompt or reply, a changed proof.
 
-**What a provider could do with it today.** Proving a full request costs about 1.51 x 10^5 times the GPU time
+**What a provider could do with it today.** Proving a full request costs about 8.02 x 10^4 times the GPU time
 of serving it (derived, above). That is research cost, not production cost. The realistic uses are proving a
 sample of replies chosen after they were served, or proving a reply only when someone disputes it. Neither
 pattern is built or measured here, and neither is a security claim.

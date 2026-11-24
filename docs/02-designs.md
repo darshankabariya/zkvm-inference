@@ -264,6 +264,18 @@ request, against 25.5 % with the program of M3, and in 38.4 % of those of 64 + 6
 seconds before those samples SP1's GPU server had been working on the CPUs, and what the GPU waited for is not
 established (`../research/runs/M8-exit-test.md`, section 9, and `../research/runs/M8-64x64.md`, section 10).
 
+**Feeding the GPU (milestone M9, 24 Nov 2026, UTC).** The same program, unchanged, proved 16 + 16 tokens in 510.109 s
+with SP1's defaults on a rented machine with one L40S and a container of 40.96 CPUs, and in 960.820 s on a machine of
+the kind of M8 (23.04 CPUs); on the first, with SP1's settings `SP1_WORKER_VERIFY_INTERMEDIATES=false`,
+`SP1_WORKER_USE_FIXED_PK=true` and `SP1_WORKER_NUM_CORE_WORKERS=8`, in 426.886 s, and the full request with those in
+**2484.701 s**, 0.532 times the proof of M8, a multiple of serving cost of **8.02 x 10^4** (measured, one proof each;
+ratios and multiple derived by `python3 -I model/m5_proof.py --m9` and `python3 -I model/serving.py --proofs
+research/runs/M9-exit-test.md`; `../research/runs/M9-exit-test.md`). SP1's GPU server, read in its source
+(`../research/evidence/sp1-findings.md`, section H15), has one permit for the card; its lines at level debug show that
+with SP1's defaults the GPU was idle mostly while no proof held it, and that eight core workers kept it held 99.5 % of
+the proving of the full request (derived; section 9 of the record). The two machines differ in more than their CPUs,
+and which difference made the first faster is not established.
+
 **Design 1 on the same card, for comparison (projected, 24 Nov 2026).** Design 1 was not run on the full request
 and not proved. Its cycles project to 8.599 x 10^11 from the run of milestone M2, and its prover gas to
 8.211 x 10^11 PGU at the 0.9548 PGU per cycle of that run. At the cycles and the gas per second of proving of the
@@ -279,6 +291,7 @@ holds on the full one.
 | Design 1, ordinary code | 166,619 to 247,300 s | 5.38 x 10^6 to 7.99 x 10^6 | projected |
 | Design 2, program of M3 (M6) | 6358.076 s | 2.05 x 10^5 | measured; multiple derived |
 | Design 2, program of M7 (M8) | 4673.533 s | 1.51 x 10^5 | measured; multiple derived |
+| Design 2, program of M7, a better machine and SP1's settings (M9) | 2484.701 s | 8.02 x 10^4 | measured; multiple derived |
 
 **Design 2, proved on a GPU.** Milestone M5, part B: on 22 Nov 2026 the checked guest of M3, unchanged, was
 proved for the request of 16 + 16 tokens, and after it for the request of 64 + 64 tokens, on a rented GPU

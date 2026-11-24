@@ -2374,3 +2374,74 @@ nowhere to be read; then proves 16 + 16 tokens under several configurations of m
 and the full request once with the best. It changes no program. The rental stays with the provider of M5 to M8
 through a second account of the owner's; at most US$10 for all of M9. Plan: `plan/BUILD-PLAN.md`, "Milestone
 M9"; prompt: `plan/BUILD-SESSION-PROMPT.md`, "Prompt for milestone M9".
+
+## 25 Nov 2026: milestone M9, feed the GPU
+
+**M9 passed.** SP1's GPU server was read in its source at release commit `d83ed91`
+(`research/evidence/sp1-findings.md`, section H15), and the program of M7 was proved under the plan's configurations on
+two rented machines with one NVIDIA L40S each, on 24 Nov 2026 (UTC): on machine 1 (a Xeon Gold 6438M host, a container
+of 40.96 CPUs) 16 + 16 tokens with SP1's defaults in 510.109 s, with half and a quarter of the CPUs in 544.724 s and
+680.151 s, with two settings that take work off the CPUs in 498.207 s, and with those and eight core workers in
+**426.886 s**; on machine 2, the kind of machine of M8, with SP1's defaults in 960.820 s. The full request of 512 + 512
+tokens, proved once on machine 1 with the configuration of the fastest run, took **2484.701 s**, 0.532 times the
+4673.533 s of M8, and its multiple of serving cost became 8.02 x 10^4, from 1.51 x 10^5 (derived; one L40S over one L40S). Every proof was
+verified on the laptop against the key of M7, with the ten changed cases refused for each proof of GPT-2 124M.
+Transcript: `research/runs/M9-exit-test.md`. Derived figures: `python3 -I model/m5_proof.py --m9`, `python3 -I
+model/m5_proof.py --permits` on the files of the machines, and `python3 -I model/serving.py --proofs
+research/runs/M9-exit-test.md`. One proof of each configuration. No security claim is made.
+
+### Who did what
+
+One session, unattended, on the owner's go-ahead given in advance (at most US$10 for all of M9 and at most three
+rentals; `plan/BUILD-PLAN.md`, M9): it read the server, wrote the scripts with their tests and the bundle, rented two
+machines, ran `scripts/m9-gpu-runs.sh` on each, copied the files off and checked them, gave the machines back, verified
+the proofs here, wrote the record and had it checked by two verifiers. The estimate, the price and the money spent are
+in the session's report to the owner, not in a tracked file.
+
+### What was found
+
+1. **The GPU waited for the CPU side of SP1's pipeline.** The server has one permit for the card; with SP1's defaults
+   most samples with the GPU at 0 % came while no proof held it (9 of 17 on machine 1, 58 of 73 on machine 2), and
+   fewer CPUs left it free longer (70.1 s, 103.3 s and 204.7 s with every CPU, 20 and 10 on machine 1) while the time it
+   was held stayed between 434 and 475 s (section 5 of the record; times measured, sums derived).
+2. **Eight core workers kept the permit busy**: 7.28 core shards in flight on average against about 3.5 with four, the
+   permit free for 5.1 s of 426.3 s, and the proof 0.837 times that of R1 (one proof each). In the full request with that
+   configuration the permit was held 99.5 % of the proving.
+3. **The machine of M8 was slower on both sides of the permit**: per shard, 3.604 s from the start of its record to the
+   core permit (1.879 s on machine 1) and 0.517 s holding it (0.444 s); its container was throttled in 12.5 % of its
+   periods. The
+   machines differ in their CPUs, quota, kernel, driver and the ECC of the card; which of these made the difference is
+   not established.
+4. **The two settings that take work off the CPUs** (`SP1_WORKER_VERIFY_INTERMEDIATES=false`,
+   `SP1_WORKER_USE_FIXED_PK=true`) gave 0.977 times R1, within what two runs might differ; their part in R5 is not
+   separated.
+
+### Incidents
+
+- The laptop's stable Rust toolchain became 1.100.0, from 1.99.0: a command of the session ran `rustc` inside the clone
+  of SP1, whose `rust-toolchain.toml` names the channel `stable`, and rustup updated it. The repository needs Rust
+  1.91.1 or newer and pins none; the machines kept 1.99.0 (`scripts/m5-gpu-setup.sh`). Nothing in the clone was built.
+- Copying from machine 1 to the laptop ran at about 20 to 35 kB/s per stream; the files of each run were copied while the
+  next ran, the outputs of the proofs compressed with `xz` on the machine first, so that the machine stood idle only for
+  the last copy.
+- A command of the session ran `model/m5_proof.py --permits` once on machine 2, at the lowest priority, on the partial
+  output of its proof while it was being made, to look at the permit's times; nothing from it is used.
+
+### What was built here
+
+- `scripts/m5-gpu-run.sh`: `--label`, `--env NAME=VALUE`, `--cpus N`, `--skip-smallest`; the container's CPU time and
+  throttling and the time in each sample; the lines `RUN`, `AFFINITY`, `SERVER-ENV` and `CONTAINER`; the lines at level
+  debug kept out of the log. `scripts/m9-gpu-runs.sh`: the runs of M9 one after another, the hints of the full request
+  made on the machine and held to the record of M7, the plan's rule for the full request and its stop rules. Tests in
+  `tests/m5/test_scripts.py`.
+- `model/m5_proof.py`: the table of every proof with the configuration of its run, `--beside`, `--m9` and `--permits`;
+  `model/serving.py --proofs` takes a record with several proofs of one request. Tests on made-up files that say so.
+- `research/evidence/sp1-findings.md`, section H15; `CLAUDE.md` corrected where it said the server's source could not be
+  read (its own commit, for the owner's approval).
+
+### Not done
+
+- The patch that H15 suggests (taking the permit only once a shard's traces are ready) is written down, not made: no
+  change to SP1.
+- Machine 2 made R1 only, as the plan asks; the settings of R4 and R5 were not tried on it.
+- The whole suite was not run for the record; the quick suite was (record, section 11).

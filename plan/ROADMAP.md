@@ -108,6 +108,11 @@ done and were made on rented GPUs; what they cost is not recorded here.
       `../research/runs/M8-exit-test.md`); what the GPU waits for is not established. Later GPU work was to go to
       another provider; on 25 Nov 2026 the owner kept the provider of M5 to M8, through a second account, so
       its terms of H13 still apply (M9).
+- [x] M9: feed the GPU: a better machine and SP1's settings, after reading SP1's GPU server in its source
+      (`BUILD-PLAN.md`). Done 25 Nov 2026: the full request in 2484.701 s of proving, 0.532 times M8, and a multiple
+      of serving cost of 8.02 x 10^4, on another machine with eight core workers (measured and derived; one proof
+      each; `../research/runs/M9-exit-test.md`); with SP1's defaults the GPU was idle mostly while the server's one
+      permit was free.
 - [ ] Paper costing of one inner-product precompile through a zkVM's memory model (design 3). Set aside on
       24 Nov 2026 by the owner, after M7 and M8.
 - [ ] Design note on where tensors live for a tensor extension (design 4, Q20).

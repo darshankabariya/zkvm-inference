@@ -355,7 +355,10 @@ proofs above (derived, `python3 -I model/m5_proof.py --m8`), and multiples of 2.
 against the same serving times (derived, `python3 -I model/serving.py --proofs research/runs/M8-exit-test.md`).
 The GPU was at 0 % in 222 of 915 samples of the full request, against 317 of 1241 above, and SP1's own lines,
 which M8 logged, do not divide the proving into stages at their level (info): hypotheses (c) and (e) stay as
-they were.
+they were. Milestone M9 proved the same program on another rented machine with one L40S and SP1's settings changed:
+the full request in 2484.701 s of proving and a multiple of 8.02 x 10^4 (measured and derived, one proof;
+`../research/runs/M9-exit-test.md`, which also says what the GPU waited for as far as SP1's lines at level debug show
+it).
 
 What this multiple is:
 
