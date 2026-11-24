@@ -373,9 +373,12 @@ scripts of M5, and what the GPU waited for as far as the samples show it. The re
   machine, not by a script of the repository; the record says so where it quotes them.
 - What the GPU waited for is not established. In the samples with the GPU at 0 %, SP1's GPU server had been
   working on the CPUs, but whether the GPU waited for that work, for copies between the machine's memory and the
-  card's, or for something else, the samples cannot tell: SP1 prints nothing during the proof at the level info,
-  and the server's source is not in cargo's registry. Say nothing about what the server does without its source
-  or a finer log.
+  card's, or for something else, the samples cannot tell: SP1 prints nothing during the proof at the level info.
+  The server's source is not among SP1's crates in cargo's registry, but it is in SP1's repository, under
+  `sp1-gpu/` (the package `sp1-gpu-server`); milestone M9 read it at the release commit `d83ed91`
+  (`research/evidence/sp1-findings.md`, section H15). Whether the prebuilt server that `scripts/m5-gpu-setup.sh`
+  fetches was built from that source is not established. Say nothing about what the server does without citing
+  that source with file and line, or a log of a run.
 - After M8, on the owner's go-ahead of 24 Nov 2026, the program of M7 proved the request of 64 + 64 tokens
   (`tests/requests/gpt2-64x64.txt`, the request that milestone M5 proved with the program of M3) with the same
   scripts, on a machine of the same kind: `research/runs/M8-64x64.md`. Its cycles and prover gas are those of
