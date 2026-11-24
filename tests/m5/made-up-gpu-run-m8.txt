@@ -15,6 +15,9 @@ seconds,gpu_mem_mib,gpu_util_percent,gpu_server_rss_kib,prove_rss_kib,cpu_busy_p
 120,100,0,1000,500,10.0,200.0,0.0
 180,100,95,1000,500,20.0,400.0,0.0
 240,100,95,1000,500,20.0,400.0,0.0
+$ cat cgroup-limits.txt
+== /sys/fs/cgroup/cpu.max
+400000 100000
 $ cat cgroup-cpu-stat.txt
 1767225600 usage_usec 0 user_usec 0 system_usec 0 nr_periods 0 nr_throttled 0 throttled_usec 0
 1767225750 usage_usec 300000000 user_usec 0 system_usec 0 nr_periods 1500 nr_throttled 150 throttled_usec 15000000

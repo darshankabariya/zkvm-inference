@@ -539,6 +539,18 @@ def print_stages(paths):
             before = t
 
 
+def cgroup_quota(paths):
+    """(quota, period) in microseconds from a quoted reading of /sys/fs/cgroup/cpu.max: the line after
+    `== /sys/fs/cgroup/cpu.max`; None if the files have none, or if the quota is `max`, no limit."""
+    for path in paths:
+        lines = run_lines(path)
+        for here, after in zip(lines, lines[1:]):
+            m = re.match(r"^(\d+) (\d+)$", after)
+            if here == "== /sys/fs/cgroup/cpu.max" and m:
+                return int(m.group(1)), int(m.group(2))
+    return None
+
+
 def cgroup_readings(paths):
     rows = []
     for path in paths:
@@ -565,6 +577,10 @@ def print_throttling(paths, tables):
           "about once a minute (counters measured; CPUs, shares and seconds derived)")
     print("  A period is the 0.1 s over which the container's quota of CPU time is counted (cpu.max, quoted in the "
           "record); a throttled period is one in which it used up its quota and its processes waited.")
+    quota = cgroup_quota(paths)
+    if quota:
+        print(f"  the quota: {quota[0]:,d} microseconds of CPU time in every period of {quota[1]:,d} (measured), that is "
+              f"{quota[0] / quota[1]:.2f} CPUs (derived)")
     for name, rows in tables:
         span = window_of(name, spans)
         if span is None:
@@ -614,7 +630,8 @@ def print_against(proofs, against):
         size = f"{p['prompt']}x{p['reply']}"
         for name, rows in table_list:
             if f"-{size}-" in name:
-                return f"GPU at 0 % in {sum(r[2] == 0 for r in rows)} of {len(rows)} samples"
+                zero = sum(r[2] == 0 for r in rows)
+                return f"GPU at 0 % in {zero} of {len(rows)} samples ({100 * zero / len(rows):.1f} %)"
         return "no table of samples"
     print("== each proof beside the proof of the same request by another program, on the same model of card (proving "
           "times and samples measured, ratios derived)")

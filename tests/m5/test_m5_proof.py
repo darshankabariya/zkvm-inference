@@ -96,6 +96,8 @@ class Milestone8(unittest.TestCase):
 
     def test_throttling_over_the_proof_and_by_how_busy_the_gpu_was(self):
         block = self.out.split("== the container's CPU time")[1].split("==")[0]
+        self.assertIn("the quota: 400,000 microseconds of CPU time in every period of 100,000 (measured), that is 4.00 "
+                      "CPUs (derived)", block)
         self.assertIn("16x16: 3 readings from 0 s to 300 s after its start: 900 s of CPU time in 300 s, 3.00 CPUs on "
                       "average; throttled in 1,200 of 3,000 periods (40.0 %), 60.0 s of throttling", block)
         # The first interval holds the samples at 0, 60 and 120 s, all with the GPU idle; the second those at 180
@@ -111,8 +113,8 @@ class Milestone8(unittest.TestCase):
         self.assertIn("16 + 16 tokens: 580.000 s of proving with the program of key 0x007b46b32d, 1,048.124 s with that "
                       "of key 0x0071c455e1: 0.553 times; its cycles are 0.978 times and its PGU 0.954 times those of "
                       "the other", self.out)
-        self.assertIn("samples: GPU at 0 % in 3 of 5 samples for the first, GPU at 0 % in 75 of 205 samples for the "
-                      "second", self.out)
+        self.assertIn("samples: GPU at 0 % in 3 of 5 samples (60.0 %) for the first, GPU at 0 % in 75 of 205 samples "
+                      "(36.6 %) for the second", self.out)
 
     def test_against_without_a_file_is_an_error(self):
         out = run(os.path.join(HERE, "made-up-gpu-run-m8.txt"), "--against")
