@@ -37,7 +37,7 @@ what is still a guess. It contains no build planning; that lives in `../plan/`.
     2.05 x 10^5 times serving it, one L40S over one L40S (derived; `01-baseline.md`, section 6). On 24 Nov 2026
     the cheaper program of milestone M7 was proved the same way, on the same hardware: the full request in
     4673.533 s of proving, a multiple of 1.51 x 10^5 (measured and derived; "What milestone M8 showed"), and on
-    25 Nov 2026 (milestone M9) on a better machine with SP1's settings in 2484.701 s, a multiple of 8.02 x 10^4
+    24 Nov 2026 (UTC; milestone M9) on a better machine with SP1's settings in 2484.701 s, a multiple of 8.02 x 10^4
     (`../research/runs/M9-exit-test.md`). No security claim is made for the check: a
     changed input that was refused says nothing about the ones that were not tried.
 

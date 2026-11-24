@@ -415,8 +415,9 @@ alone. The record is `research/runs/M9-exit-test.md`; the plan is `plan/BUILD-PL
 - One proof of each configuration: a ratio between two is of two runs, and the record says so where it quotes one.
   The machines differ in their CPUs, the quota of their containers, kernel, driver and the ECC of the card; say so
   wherever machine 1 and machine 2, or machine 1 and M8, are compared.
-- The `.prove.txt` files of the machines (tens to hundreds of MB, compressed with `xz` for the copy) are not tracked;
-  the record names them with their SHA-256. No security claim, and nothing of the rental in a tracked file.
+- The `.prove.txt` files of the machines (18.7 MB for 16 + 16 tokens, 110 MB for the full request, compressed with `xz`
+  for the copy) are not tracked; the record names them with their SHA-256. No security claim, and nothing of the
+  rental in a tracked file.
 
 ## When a figure in `docs/` changes
 

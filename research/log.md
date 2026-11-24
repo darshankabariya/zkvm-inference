@@ -2403,7 +2403,7 @@ in the session's report to the owner, not in a tracked file.
 1. **The GPU waited for the CPU side of SP1's pipeline.** The server has one permit for the card; with SP1's defaults
    most samples with the GPU at 0 % came while no proof held it (9 of 17 on machine 1, 58 of 73 on machine 2), and
    fewer CPUs left it free longer (70.1 s, 103.3 s and 204.7 s with every CPU, 20 and 10 on machine 1) while the time it
-   was held stayed between 434 and 475 s (section 5 of the record; times measured, sums derived).
+   was held was 439.6 s, 441.0 s and 474.8 s (section 5 of the record; times measured, sums derived; one proof each).
 2. **Eight core workers kept the permit busy**: 7.28 core shards in flight on average against about 3.5 with four, the
    permit free for 5.1 s of 426.3 s, and the proof 0.837 times that of R1 (one proof each). In the full request with that
    configuration the permit was held 99.5 % of the proving.
@@ -2413,8 +2413,8 @@ in the session's report to the owner, not in a tracked file.
    machines differ in their CPUs, quota, kernel, driver and the ECC of the card; which of these made the difference is
    not established.
 4. **The two settings that take work off the CPUs** (`SP1_WORKER_VERIFY_INTERMEDIATES=false`,
-   `SP1_WORKER_USE_FIXED_PK=true`) gave 0.977 times R1, within what two runs might differ; their part in R5 is not
-   separated.
+   `SP1_WORKER_USE_FIXED_PK=true`) gave 0.977 times R1, one proof each; no configuration was run twice, so a difference
+   of this size is not attributed to them, and their part in R5 is not separated.
 
 ### Incidents
 

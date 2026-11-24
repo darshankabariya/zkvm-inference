@@ -1224,8 +1224,12 @@ two points at once.
 "Other chips don't have `CudaTracegenAir` implemented yet" (`sp1-gpu/crates/tracegen/src/riscv/mod.rs`, 9 to 16;
 `src/riscv/global.rs`, 61 to 63). The others are made on the CPU, in rayon's pool, chip by chip into the pinned
 buffer (`sp1-gpu/crates/jagged_tracegen/src/lib.rs`, 719 to 806, the rayon task at 760 to 784), and so are the
-preprocessed traces of a shard (368 to 429). The chips of the recursion make their traces on the GPU
-(`sp1-gpu/crates/tracegen/src/recursion/`, the `supports_device_*` functions). Before that, still on the CPU, the
+preprocessed traces of a shard (368 to 429). Of the eight chips of the recursion's machine (`compress_machine`,
+`crates/recursion/machine/src/machine.rs`, 89 to 98), five make their traces on the GPU (`BaseAlu`, `ExtAlu`,
+`Poseidon2Wide`, `PrefixSumChecks`, `Select`), and three on the CPU: `MemoryConst`, `MemoryVar` and `PublicValues`,
+for which the `supports_device_*` functions return false (`sp1-gpu/crates/tracegen/src/recursion/mod.rs`, 19 to 33
+and 65 to 79). (Corrected in the round of fixes after the verifiers of M9: this sentence said first that all the
+chips of the recursion make their traces on the GPU.) Before that, still on the CPU, the
 core worker runs the shard's chunk again to make its record and its dependencies (`crates/prover/src/worker/prover/core.rs`,
 335 to 581).
 
@@ -1236,8 +1240,9 @@ traces copied to the card as they come in and the device traces made (976 to 983
 (987 to 1003), and the shard proved (`sp1-gpu/crates/shard_prover/src/prover.rs`, 254 to 311); the core worker
 releases the permit after that (`crates/prover/src/worker/prover/core.rs`, 663 to 665), then verifies the proof on
 the CPU if `SP1_WORKER_VERIFY_INTERMEDIATES` is true (670 to 682), then submits the shard's normalize proof and
-waits for it (684 to 704). `main_tracegen`, used by recursion proofs and with a fixed key, takes the permit in the
-same place (881 to 919, at 897 to 898). A recursion proof: the recursion program runs on the CPU
+waits for it (684 to 704). `main_tracegen`, used by compress proofs and, with a fixed key, by core shards, takes the
+permit in the same place (881 to 919, at 897 to 898); a normalize proof goes through `setup_and_prove_shard` and
+`full_tracegen`, as a core shard does without a fixed key (`prover/recursion.rs`, 336 to 340). A recursion proof: the recursion program runs on the CPU
 (`prover/recursion.rs`, 209 to 235), the proof takes the permit (300 to 342), and the proof is verified on the CPU
 after it (315 to 360). **So the card can be reserved while the CPU still makes the shard's traces**, and nothing
 else can use it then. When the permit is released, its hold time is logged at level debug (`permits.rs`, 27 to 31).

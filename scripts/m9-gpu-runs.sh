@@ -39,10 +39,12 @@
 # 16 + 16 tokens if that run took at most 0.95 times the proving time of R1, and with R1's otherwise
 # (the plan's rule). Fastest means the smallest `prove_s` of the RESULT lines. A run whose proof the
 # verifier refused is recorded and left out of the choice (the plan's stop rule); a run that fails
-# otherwise is made once more, and a second failure ends the runs.
+# otherwise is made once more, and a second failure ends the runs. Inside each run scripts/m5-gpu-run.sh
+# itself tries a proof that fails within two minutes up to three times, so two failed runs may be up to
+# six proving commands.
 #
-# The time left: a run of 16 + 16 tokens starts only if at least 1.5 times the slowest run so far, or
-# 30 minutes before the first, is left; the full request only if 1.3 times what the fastest run of
+# The time left: a run of 16 + 16 tokens starts only if at least 1.5 times the larger of 30 minutes and
+# the slowest run so far is left; the full request only if 1.3 times what the fastest run of
 # 16 + 16 tokens projects for it, plus 5 minutes, is left. The projection takes the ratio of the two
 # proofs of milestone M8, 512 + 512 over 16 + 16 tokens, from the `prove_s` of their RESULT lines in
 # research/runs/M8-exit-test.md; it is an estimate for this decision only, not a figure of the record.

@@ -10,8 +10,9 @@ that name below.
 
 Status, 25 Nov 2026: research notes, a cost model, draft specifications, a build plan, and the seven
 milestones of the build plan, M0 to M6, all passed, and after them milestones M7, M8 and M9. There is a command that makes a proof and a verifier for
-it. What they have proved of GPT-2 is three requests on the integer GPT-2 124M, one proof of each, with SP1's
-CUDA prover on a rented NVIDIA L40S, verified on a laptop: 16 prompt and 16 reply tokens, 64 of each, and the
+it. What they have proved of GPT-2 is three requests on the integer GPT-2 124M, one proof of each with each program,
+machine and configuration, with SP1's CUDA prover on rented NVIDIA L40S cards, verified on a laptop: 16 prompt and 16
+reply tokens, 64 of each, and the
 full request of the yardstick, 512 + 512 tokens, in 6358.076 s of proving (measured, one run; milestone M6). A
 cheaper program of the same integer model, that of milestone M7, was then proved on the same hardware: the full
 request in 4673.533 s (measured, one run; milestone M8), and on another rented machine with SP1's own settings changed
@@ -374,7 +375,7 @@ machine than M8's and with other settings. The multiple is of one L40S over one 
   normalize program). With eight core workers the permit was held 98.8 % of the proving time of 16 + 16 tokens
   (derived). How much of the time inside the permit the card computed is not established.
 - **The machines differ in more than their CPUs**: the quota of the container, the kernel, the driver and the ECC of the
-  card. Machine 1 took 0.531 times as long as machine 2 with the same defaults, but which difference did it is not
-  established; per shard, machine 2 was slower both on the CPU and holding the permit.
+  card. Machine 1 took 0.531 times as long as machine 2 with the same defaults (one proof each), but which difference
+  did it is not established; per shard, machine 2 was slower both on the CPU and holding the permit.
 - One proof of each configuration: every ratio above is of two runs. No security claim.
 

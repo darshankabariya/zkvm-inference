@@ -682,6 +682,14 @@ class M9Runs(unittest.TestCase):
         self.assertIn("too little time left for the full request", out.stdout)
         self.assertFalse(any(line.startswith("512x512") for line in self.runs()))
 
+    def test_the_time_left_holds_at_least_45_minutes(self):
+        # 1.5 times the larger of 30 minutes and the slowest run: 2,700 s at least, however fast the runs are.
+        out = self.start("--no-full", M9_CAP_SECONDS="2650")
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertIn("less than 1.5 times 1800 s for run m1-R1", out.stdout)
+        out = self.start("--only", "R1", M9_CAP_SECONDS="2750")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
     def test_r1_alone(self):
         out = self.start("--only", "R1")
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)

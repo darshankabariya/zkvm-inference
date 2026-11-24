@@ -98,7 +98,8 @@ How to read it:
   fresh clone.** That commit holds every program, script and test that this record runs; after it, documents were
   changed and this file was written, and `model/m5_proof.py` got one more line in its table of configurations (the first
   proofs of a request on two machines side by side), with a test, in commit `7f6de1c`; section 8 was run with it. The
-  clone had no downloaded files, no Python environment and no build output; what a command needed, the commands
+  first round of fixes after the verifiers (section 12) changed the header of `scripts/m9-gpu-runs.sh`, a comment, and
+  added a test of it, and changed no other code. The clone had no downloaded files, no Python environment and no build output; what a command needed, the commands
   above it made. From outside the clone came the tools of `BUILDING.md`, "Set up", the packages in the caches of
   cargo and uv, GPT-2's downloaded files (section 7) and the files copied off the two machines, which section 1
   names and which are not tracked.
@@ -111,9 +112,9 @@ How to read it:
   computed for each file before it was copied; `copy-list-mN.txt`, the list of files to copy; the `.xz` copies of the
   `.prove.txt` files, compressed on the machine for the copy and unpacked here (section 1 shows that each unpacks to
   the file of the machine); and `card-and-limits.txt`, one reading of `nvidia-smi` and of the container's `cpu.max`
-  and `memory.max` per machine, taken during the runs. The `.prove.txt` files hold 42,616 lines at level debug for a
-  proof of 16 + 16 tokens and are not quoted; section 5 is derived from them, and every other line of each is a line
-  of the log of its run.
+  and `memory.max` per machine, taken during the runs. The `.prove.txt` files hold 42,614 to 42,630 lines at level
+  debug for a proof of 16 + 16 tokens and 251,020 for the full request, as the log of each run says, and are not
+  quoted; section 5 is derived from them, and every other line of each is a line of the log of its run.
 - **Terminal codes.** With `--log`, SP1's loggers write colour codes into their lines. Section 3 shows the logs with
   them taken out, by the command it shows; the SHA-256 of section 1 are of the files as they were copied.
 - Commands are shown as run from the repository root. `<repo>` stands for the repository root and `<the working copy
@@ -189,9 +190,11 @@ read here, except where a section is named:
 ### 1. The clone, and the files of the two machines
 
 A fresh clone at the recorded commit, with nothing uncommitted, and the files copied off the two machines copied
-into `out/m9/gpu-m1` and `out/m9/gpu-m2`, which git ignores. The SHA-256 of each file of the machines is checked
-against `sums-mN.txt`, which the machine computed before the file was copied (`OK` for each), and each `.xz` copy
-unpacks to its `.prove.txt`.
+into `out/m9/gpu-m1` and `out/m9/gpu-m2`, which git ignores. The SHA-256 of each file that the machine listed in
+`sums-mN.txt`, computed there before the file was copied, is checked against that list (`OK` for each), and each `.xz`
+copy unpacks to its `.prove.txt`. Three files of each folder are not in that list, because the session made them:
+`sums-mN.txt` itself, `copy-list-mN.txt` and `card-and-limits.txt`; only the SHA-256 printed here, on this Mac, covers
+them.
 
 ```
 $ git clone -q <the working copy of this repository> clean
@@ -3434,19 +3437,21 @@ the table at the top, derived by section 8):
   474.8 s; the median core shard held it 0.444 s, 0.442 s and 0.438 s, and took 1.879 s, 1.966 s and 2.606 s from the
   start of its record on the CPU to taking the permit.
 - **More core workers kept the permit busy.** With eight core workers and the settings of R4 (R5), 7.28 tasks of core
-  shards were in flight on average, against 3.52 to 3.68 with four; the permit was held 98.8 % of the 426.273 s of proving and free 5.1 s, and
-  one sample of the 84 inside the proving had the GPU at 0 %. The steps on the CPU took longer per shard (a median of
-  2.964 s before the core permit), because a shard now waited for the permit, and the card was rarely without work.
-  In the full request with the same configuration the permit was held 99.5 % of the 2,481.912 s of proving and free
-  12.3 s, 7.38 tasks were in flight on average, and 2 of the 489 samples inside the proving had the GPU at 0 %, both
-  with the permit free.
-- **Inside the permit**, the time before a shard's `Proving shard` line, while its traces were being made, copied and
-  laid out on the card, was 40.1 s of the 289.9 s that core shards held it in R1 and 5.9 s of 267.9 s in R5. For
-  normalize proofs, whose traces the card makes itself (H15), it was 47.4 s and 48.8 s.
-- **Per shard, machine 2 was slower on both sides of the permit**: its median core shard took 3.604 s from the start of
-  its record to taking the permit (1.879 s on machine 1), 1.068 s between its two permits (0.544 s), and held the core
-  permit 0.517 s (0.444 s) and the normalize permit 0.277 s (0.198 s). Its container was throttled in 12.5 % of its periods, with a
-  quota of 23.04 CPUs, that of machine 1 in 0.3 %, with 40.96.
+  shards were in flight on average, against 3.52 to 3.68 with four; the permit was held 98.8 % of the 426.273 s of
+  proving and free 5.1 s, and one sample of the 84 inside the proving had the GPU at 0 %. The median time from the start
+  of a shard's record to its core permit was longer, 2.964 s; the lines of section 5 do not divide it, and with eight
+  core workers and the four pinned buffers of the core prover (H15) a shard may wait there for a buffer or for the
+  permit, which the lines cannot tell apart. The card was rarely without work. In the full request with the same configuration the permit was held 99.5 % of the
+  2,481.912 s of proving and free 12.3 s, 7.38 tasks were in flight on average, and 2 of the 489 samples inside the
+  proving had the GPU at 0 %, both with the permit free.
+- **Inside the permit**, the time before a shard's `Proving shard` line, while its traces were being made and copied
+  to the card (they are laid out on the card after that line: H15), was 40.1 s of the 289.9 s that core shards held it
+  in R1 and 5.9 s of 267.9 s in R5. For normalize proofs it was 47.4 s and 48.8 s; their traces are made on the card
+  for five of the eight chips of the recursion and on the CPU for the other three (H15).
+- **Per shard, machine 2 was slower on both sides of the permit**: its median core shard took 3.604 s from the start
+  of its record to taking the permit (1.879 s on machine 1), 1.068 s between its two permits (0.544 s), and held the
+  core permit 0.517 s (0.444 s) and the normalize permit 0.277 s (0.198 s). Its container was throttled in 12.5 % of
+  its periods, with a quota of 23.04 CPUs, that of machine 1 in 0.3 %, with 40.96.
 
 **What they do not show (not established):**
 
@@ -3457,11 +3462,15 @@ the table at the top, derived by section 8):
 - **Why machine 2 was slower**, per shard on the CPU and on the card: it differs from machine 1 in its CPUs (another
   model), the quota and throttling of its container, its kernel, its driver and the ECC of its card (the table of
   machines). Machine 1 with 10 CPUs and no throttling still took less per shard from the start of its record to the
-  permit (2.606 s) than machine 2 with its quota of 23.04 (3.604 s). One proof on machine 2, and none of these was changed alone.
-- **What the settings of R4 did.** R4 took 0.977 times the proving time of R1, which two runs of one configuration may
-  differ by as much; the gap between a shard's two permits fell from a median of 0.544 s to 0.488 s with
-  `SP1_WORKER_VERIFY_INTERMEDIATES=false`, and the median hold of a core permit stayed 0.439 s with
-  `SP1_WORKER_USE_FIXED_PK=true`. Their part in R5 was not separated from that of the eight core workers.
+  permit (2.606 s) than machine 2 with its quota of 23.04 (3.604 s). One proof on machine 2, and none of these was
+  changed alone.
+- **What the settings of R4 did.** R4 took 0.977 times the proving time of R1, one proof each; no configuration was run
+  twice, so how much two runs of one configuration differ is not known here, and a difference of this size is not
+  attributed to the settings. The median gap between a shard's two permits was 0.488 s in R4 against 0.544 s in R1,
+  with `SP1_WORKER_VERIFY_INTERMEDIATES=false`, and the median hold of a core permit 0.439 s against 0.444 s, with
+  `SP1_WORKER_USE_FIXED_PK=true`. Their part in R5 was not separated from that of the eight core workers. The nearest
+  thing to a repeat here is m2-R1 against M8's proof of 16 + 16 tokens: the same settings on the same kind of
+  machine, with SP1's log raised and in another rental, 1.076 times (section 8).
 - **What `nvidia-smi`'s utilisation says about the card's work**: R2 had a higher average utilisation than R1, 67.0 %
   against 57.9 %, and took longer.
 - **Whether the patch of H15 would help** (taking the permit only once a shard's traces are ready): not tried; SP1 was
@@ -3476,11 +3485,13 @@ ratio below is of two runs.
    container of 40.96 CPUs, a card with ECC off, driver 595.91.07) and 960.820 s on machine 2, the kind of machine of
    M8 (a Xeon Platinum 8558 host, 23.04 CPUs, ECC on, driver 570.211.01), where M8 took 893.255 s: machine 1 took 0.531
    times machine 2 and 0.571 times M8 (derived). What made the difference is not established, since the machines differ
-   in more than one way; the permit shows most of it on the CPU side (section 9).
+   in more than one way; section 9 shows machine 2 slower on both sides of the permit, free 368.3 s against 70.1 s and
+   held 591.7 s against 439.6 s (section 5).
 2. **Less fully idle time.** The samples with the GPU at 0 %, over each whole command, the set-up of the key included:
-   40.5 % on machine 2 with the defaults (32.6 % at M8 on 16 + 16 tokens), 19.4 % on machine 1 with the defaults, 4.6 %
-   with the configuration of R5 (derived). The permit free: 368.3 s on machine 2, 70.1 s with the defaults on machine
-   1, 5.1 s with R5. In the full request with R5's configuration, 2.6 % of the samples, against 24.3 % at M8; the permit was free 12.3 s of 2,481.9 s.
+   40.5 % on machine 2 with the defaults (32.6 % at M8 on 16 + 16 tokens), 19.4 % on machine 1 with the defaults,
+   4.6 % with the configuration of R5 (derived). The permit free: 368.3 s on machine 2, 70.1 s with the defaults on
+   machine 1, 5.1 s with R5. In the full request with R5's configuration, 2.6 % of the samples, against 24.3 % at M8;
+   the permit was free 12.3 s of 2,481.9 s.
 3. **A higher average utilisation.** On average over the samples: 39.3 % on machine 2 with the defaults (42.1 % at M8),
    57.9 % on machine 1 with the defaults, 74.2 % with R5 (derived). In the full request, 75.7 %, against 46.4 % at M8.
 
@@ -3526,8 +3537,52 @@ ALL TESTS PASSED
 
 ### 12. The verifiers, and the round of fixes
 
-Two verifier agents that had not made M9 were started at commit <<<vcommit>>>, each in a fresh clone of its own, with no
+Two verifier agents that had not made M9 were started at commit `bea1769`, each in a fresh clone of its own, with no
 network downloads and nothing to change outside their clone. Their reports are summarised here; they are not tracked
 otherwise.
 
-<<<vreports>>>
+**Verifier A**, the files and the derived figures: tasks 1 to 5 passed, task 6 failed on one figure.
+
+| Task | Result |
+|---|---|
+| The SHA-256 of the files of the machines against section 1, and `shasum -a 256 -c sums-mN.txt` | PASS: 44 and 13 `OK`, and the nine `.xz` copies unpack to their files |
+| Sections 2, 3 and 4 against the output of their commands | PASS: the 22 commands give their blocks byte for byte |
+| Section 5, `--permits` | PASS: byte for byte |
+| Section 6, the seven proofs of GPT-2 124M and the two of `synth-c` | PASS: each `M5 GPU PROOF VERIFIED, 10 CHANGED CASES REFUSED`, with the `VERIFIED`, `REFUSED` and `CASE` lines of this record; only times and memory different |
+| Section 8, `--m9` and `serving.py --proofs` | PASS: byte for byte |
+| Every figure of M9 in the documents, and the words "one proof each" | **failed** on one figure: `research/log.md` gave the time the permit was held with every CPU, 20 and 10 as "between 434 and 475 s", where section 5 gives 439.6 s, 441.0 s and 474.8 s. Noted besides: section 1 said that every file is checked against `sums-mN.txt`, which does not list three files the session made; "42,616 lines at level debug" is R1's count; "the median hold of a core permit stayed 0.439 s" (it was 0.444 s in R1); "which two runs of one configuration may differ by as much" has nothing in M9 behind it, as no configuration was run twice; the ratio of the machines in `RESULTS.md` had its "one proof each" in the next bullet; and four places out of date (`RESULTS.md`, "one proof of each" request; `docs/02-designs.md`, "the two proofs of the full request above"; `CLAUDE.md`, the sizes of the `.prove.txt` files; `plan/PUBLIC-RELEASE-CHECKLIST.md`, "five of 16 + 16") |
+
+**Verifier B**, the review and the light tests: checks 2, 3 and 5 passed, checks 1 and 4 failed.
+
+| Check | Result |
+|---|---|
+| The citations of section H15 | **failed** on one of 30: "The chips of the recursion make their traces on the GPU" is wrong for three of the eight chips of the recursion's machine, `MemoryConst`, `MemoryVar` and `PublicValues` (`sp1-gpu/crates/tracegen/src/recursion/mod.rs`, 19 to 33 and 65 to 79; `crates/recursion/machine/src/machine.rs`, 89 to 98). The other 29 hold, line numbers included |
+| `scripts/m5-gpu-run.sh` and `scripts/m9-gpu-runs.sh` | PASS: `tests/m5/test_scripts.py` passed; the settings and the CPU limit reach the server and its executor, the counters are read with the right units, the debug filter drops the lines at level debug and no other, the plan's rule and stop rules are as the plan words them, and the server's environment is printed only for the variables a run set. Noted: the header of `scripts/m9-gpu-runs.sh` said less than its code about the time left (the code keeps a floor of 30 minutes), and two failed runs may be up to six proving commands |
+| `model/m5_proof.py` and `model/serving.py --proofs` | PASS: their tests passed; the outputs that the records of M5, M6, M8, M8-64x64 and the serving run quote are the same as before M9, and those of this record are what the scripts print |
+| Sections 9 and 10 | **failed** on three sentences: "for normalize proofs, whose traces the card makes itself" repeats the error of H15; "while its traces were being made, copied and laid out on the card" puts the layout before `Proving shard`, which comes before it (`lib.rs`, 985 and 987 to 1003); and in R5 "because a shard now waited for the permit" says more than section 5 shows: splitting the time at the line `Using fixed PK` with a script of its own, the verifier found the step on the CPU about as long in R4 and R5 and the wait after it longer, a wait for a pinned buffer or for the permit, which the lines cannot tell apart. Noted besides: "the permit shows most of it on the CPU side" is a share that no script prints; `main_tracegen` is used by compress proofs, not by every recursion proof; and `docs/README.md` dated the full request 25 Nov 2026, not 24 Nov 2026 (UTC) |
+| The rules | PASS: nothing of the rentals in a tracked file, no claim of soundness or security, dates as the rules ask, nothing under `crates/` changed but `crates/README.md`, `crates/verifier/program.txt` unchanged |
+
+**The first round of fixes**, in the commit after `bea1769`:
+
+- `research/log.md`: the time the permit was held is given as 439.6 s, 441.0 s and 474.8 s, one proof each; and the
+  settings of R4 are no longer said to be "within what two runs might differ".
+- Section H15: three of the eight chips of the recursion make their traces on the CPU, with file and line, and a note
+  that the sentence was corrected; `main_tracegen` is used by compress proofs and, with a fixed key, by core shards.
+- Section 9: the time before `Proving shard` is that of making the traces and copying them to the card, the layout
+  coming after; normalize proofs make the traces of three of their chips on the CPU; in R5 the longer time to the core
+  permit is not put down to the permit, since the wait may be for a buffer; the settings of R4 are said to be one proof
+  each, with nothing in M9 to say how much two runs of one configuration differ, and the nearest thing to a repeat,
+  m2-R1 against M8 (1.076 times), is named; the median hold of a core permit is given for R4 and R1.
+- Section 10: the machines' difference is given by the permit's free and held times of section 5, not as a share.
+- Section 1 says which three files the machine's list does not cover; "How to read it" gives the lines at level debug
+  of every proof, and says what changed after the recorded commit.
+- `scripts/m9-gpu-runs.sh`: its header says the time left must hold 1.5 times the larger of 30 minutes and the slowest
+  run, and that two failed runs may be up to six proving commands; a test holds the floor
+  (`test_the_time_left_holds_at_least_45_minutes`). No code changed.
+- `RESULTS.md` (the status, and "one proof each" beside the ratio of the machines), `docs/02-designs.md` (the two
+  proofs of the full request of M6 and M8), `CLAUDE.md` (the sizes of the `.prove.txt` files),
+  `plan/PUBLIC-RELEASE-CHECKLIST.md` (six proofs of 16 + 16 tokens at M9) and `docs/README.md` (24 Nov 2026, UTC).
+- Left as it was: verifier B's split of the time before the core permit at `Using fixed PK` came from a script of its
+  own and is not quoted as a figure; adding it to `model/m5_proof.py` is left for a later milestone.
+
+<<<round1>>>
