@@ -7,7 +7,8 @@
 # PROOF is a proof file of scripts/m5-gpu-run.sh (out/m5/gpu-16x16-TIME.proof there), REQUEST the
 # request it is of, by default the tracked tests/requests/gpt2-16x16.txt. A proof is not tracked; the
 # sizes and SHA-256 of the recorded ones are in research/runs/M5-exit-test.md, part B, and for the
-# request of 512 + 512 tokens (tests/requests/gpt2-512x512.txt) in research/runs/M6-exit-test.md. The
+# request of 512 + 512 tokens (tests/requests/gpt2-512x512.txt) in research/runs/M6-exit-test.md; those
+# of milestone M8, of the program of M7, in research/runs/M8-exit-test.md, section 1. The
 # request of 64 + 64 tokens is not tracked; section B9 of the first has the command that makes it.
 #
 # Prerequisites: README.md, "Set up": Rust and Python 3. Not the SP1 toolchain, not protoc, and nothing

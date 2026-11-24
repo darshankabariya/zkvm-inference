@@ -240,7 +240,23 @@ In cycles the gain is 14.80 %; in prover gas, which is what a proof's cost was g
 (derived). The digest of the hints costs about a quarter of the gas per byte that SHA-256 did (an estimate
 across two runs: `python3 -I model/m7_guest.py`). Everything that is not a product is still the largest part
 that is not a check: its regions are 36.63 % of the cycles of the full request in the program of M7, and the
-softmax rows alone 12.23 % (derived). Whether the lower gas gives a shorter proof on a GPU is milestone M8's to measure.
+softmax rows alone 12.23 % (derived).
+
+**On a GPU (milestone M8, 24 Nov 2026)** the program of M7 proved the full request in 4673.533 s and 16 + 16 tokens
+in 893.255 s, on a machine with the same hardware as the proofs of M5 and M6 (measured, one proof each;
+`../research/runs/M8-exit-test.md`; ratios `python3 -I model/m5_proof.py --m8`):
+
+| Request | Proving, program of M3 | Proving, program of M7 | M7 over M3: proving | cycles | prover gas |
+|---|---|---|---|---|---|
+| 16 + 16 tokens | 1048.124 s | 893.255 s | 0.852 | 0.978 | 0.954 |
+| 512 + 512 tokens | 6358.076 s | 4673.533 s | 0.735 | 0.852 | 0.690 |
+
+Grades: proving times measured; cycles and gas measured in the records of M3 and M7; ratios derived. On the full
+request the proving time fell by less than the gas and by more than the cycles; on the short one by more than
+both, from one proof of each. The multiple of serving cost of the full request went from 2.05 x 10^5 to
+1.51 x 10^5 (derived; `python3 -I model/serving.py --proofs research/runs/M8-exit-test.md`). The GPU was still
+at 0 % in 24.3 % of the samples of the full request, against 25.5 % with the program of M3, while SP1's GPU
+server kept working on the CPUs; what it did then is not established (the record, section 9).
 
 **Design 2, proved on a GPU.** Milestone M5, part B: on 22 Nov 2026 the checked guest of M3, unchanged, was
 proved for the request of 16 + 16 tokens, and after it for the request of 64 + 64 tokens, on a rented GPU

@@ -7,9 +7,9 @@
 #   tar xf repo.tar && cd zkvm-inference
 #   scripts/m5-gpu-setup.sh ..                  the argument is the folder m5-bundle
 #
-# Two runs are recorded, each on such a machine with Ubuntu 24.04 and one NVIDIA L40S, and each ended
-# with SET UP: on 22 Nov 2026 (research/runs/M5-exit-test.md, part B) and on 23 Nov 2026 for milestone
-# M6 (research/runs/M6-exit-test.md). Not part of them: Ubuntu 22.04, another card, and a system that
+# Three runs are recorded, each on such a machine with Ubuntu 24.04 and one NVIDIA L40S, and each ended
+# with SET UP: on 22 Nov 2026 (research/runs/M5-exit-test.md, part B), on 23 Nov 2026 for milestone
+# M6 (research/runs/M6-exit-test.md) and on 24 Nov 2026 for milestone M8 (research/runs/M8-exit-test.md). Not part of them: Ubuntu 22.04, another card, and a system that
 # has rustup or libcudart.so.12 already (README.md, "Set up", M5).
 #
 # What it does, in order. It stops at the first thing that is not as it should be.

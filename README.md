@@ -4,13 +4,16 @@ Research project. The question: **can a general-purpose zkVM prove language-mode
 so that a new model or a new architecture needs no new prover?**
 
 Status, 24 Nov 2026: research notes, a cost model, draft specifications, a build plan, and the seven
-milestones of the build plan, M0 to M6, all passed, and after them milestone M7. There is a command that makes a proof and a verifier for
+milestones of the build plan, M0 to M6, all passed, and after them milestones M7 and M8. There is a command that makes a proof and a verifier for
 it. What they have proved of GPT-2 is three requests on the integer GPT-2 124M, one proof of each, with SP1's
 CUDA prover on a rented NVIDIA L40S, verified on a laptop: 16 prompt and 16 reply tokens, 64 of each, and the
-full request of the yardstick, 512 + 512 tokens, in 6358.076 s of proving (measured, one run; milestone M6).
+full request of the yardstick, 512 + 512 tokens, in 6358.076 s of proving (measured, one run; milestone M6). A
+cheaper program of the same integer model, that of milestone M7, was then proved on the same hardware: the full
+request in 4673.533 s (measured, one run; milestone M8).
 No security claim is made for anything here. The time to serve GPT-2 124M was measured after M6, with vLLM on
 one L40S, the model of card of the proofs: proving the full request took 2.05 x 10^5 times the GPU-seconds of
-serving one reply at full load, one L40S against one L40S (derived; "Serving GPT-2 124M" below). The first build is decided: design 2 below, on GPT-2 124M, in SP1.
+serving one reply at full load, one L40S against one L40S, and with the program of M7 1.51 x 10^5 times (derived;
+"Serving GPT-2 124M" and "Milestone M8" below). The first build is decided: design 2 below, on GPT-2 124M, in SP1.
 Milestone M0, a toolchain spike, has passed: SP1 6.10.0 is installed and its executor runs the spike
 programs in `spike/m0/` on a laptop. Milestone M1 has passed: an integer version of GPT-2 124M exists, with
 two implementations that agree bit for bit and a measured fidelity. Milestone M2 has passed: a guest
@@ -31,9 +34,10 @@ the same program proved the full request of 512 + 512 tokens on a rented machine
 of proving, a proof of 1,276,755 bytes, accepted by the verifier on the laptop, which refused the same changed
 proofs and claims (measured). That took 0.882 to 0.905 times what the two short proofs projected (derived). It is
 one proof, of one request, made once, on one machine, a compressed proof; no security claim follows from it
-either. Milestone M7 has passed: a cheaper program, measured in SP1's executor and not yet proved, takes 31.00 %
-less prover gas and 14.80 % fewer cycles than that program on the full request, with the same replies and logits
-(derived; "Milestone M7" below). Every number carries a grade (see "How numbers are graded").
+either. Milestone M7 has passed: a cheaper program, measured in SP1's executor, takes 31.00 % less prover gas and
+14.80 % fewer cycles than that program on the full request, with the same replies and logits (derived; "Milestone
+M7" below). Milestone M8 has passed: that program, proved on the same hardware, took 0.735 times the proving time
+on the full request and 0.852 times on 16 + 16 tokens (derived; "Milestone M8" below). Every number carries a grade (see "How numbers are graded").
 
 ## Why
 
@@ -293,8 +297,28 @@ proofs above are of the program of M3, which the verifier of M7 refuses for its 
 | Request of 16 + 16 tokens | 4,557,022,592 PGU | 4,347,023,801 PGU: 4.61 % less | measured; share derived |
 
 The logits are bit for bit those of the records: the native logits of both requests keep their SHA-256, and the
-guest's digest of its logits is the native one. Whether 31 % less gas gives a shorter proof on a GPU is
-milestone M8's to measure.
+guest's digest of its logits is the native one. Milestone M8 proved this program on a GPU: below.
+
+Milestone M8, 24 Nov 2026: **the program of M7 on a GPU.** The cheaper program was proved with SP1's CUDA prover
+on a rented NVIDIA L40S, on a machine with the same hardware as the proofs of M5 and M6, once on 16 + 16 tokens and
+once on the full request, and each proof was verified on the laptop against the key of M7, with the same ten
+changed cases refused. Commands and output: [`research/runs/M8-exit-test.md`](research/runs/M8-exit-test.md).
+Derived figures: `python3 -I model/m5_proof.py --m8` and `python3 -I model/serving.py --proofs
+research/runs/M8-exit-test.md`.
+
+| | 16 + 16 tokens | 512 + 512 tokens | Grade |
+|---|---|---|---|
+| Proving, program of M3 (M5, M6) | 1048.124 s | 6358.076 s | measured, one proof each |
+| Proving, program of M7 (M8) | 893.255 s | 4673.533 s | measured, one proof each |
+| M7 over M3: proving, cycles, prover gas | 0.852, 0.978, 0.954 | 0.735, 0.852, 0.690 | derived |
+| Multiple of serving cost, program of M7 | 2.14 x 10^6 | **1.51 x 10^5** | derived |
+| Peak resident memory of SP1's GPU server | 24,851,451,904 bytes | 32,620,949,504 bytes | measured |
+| Samples with the GPU at 0 % | 58 of 178 | 222 of 915 | measured |
+
+- While the GPU was idle, SP1's GPU server kept working on the CPUs, about as much as while the GPU was busy, and
+  the container it ran in reached its quota of CPU time in 11.2 % of its periods (derived). What the server
+  computed then SP1 does not print at the level the runs logged; it is not established.
+- One proof of each request and program, on one machine; no security claim.
 
 ## Repository map
 
@@ -437,7 +461,9 @@ destroying it afterwards is not done by them. They ran there on 22 Nov 2026, as
 `research/runs/M5-exit-test.md`, part B, records: the set-up, then a run of the smallest proof and the request
 of 16 + 16 tokens, and a run of the smallest proof and the request of 64 + 64 tokens; and on 23 Nov 2026, as
 `research/runs/M6-exit-test.md` records, the set-up and a run of the smallest proof and the request of
-512 + 512 tokens. The last column says what was not tried there.
+512 + 512 tokens; and on 24 Nov 2026, as `research/runs/M8-exit-test.md` records, with the program of M7, the
+set-up and two runs with `--log`: the smallest proof and 16 + 16 tokens, then the smallest proof and 512 + 512.
+The last column says what was not tried there.
 
 | Script | What it does | Needs | What was not tried |
 |---|---|---|---|
@@ -485,7 +511,8 @@ M5_CHANGED=out/m6/gpu-changed scripts/m5-gpu-verify.sh out/m6/gpu/gpu-512x512-20
 ```
 
 Since milestone M7 the verifier is that of the program of M7, and it refuses the proofs of M5 and M6, which are of
-the program of M3, for their key (`REFUSED program`; `research/runs/M7-exit-test.md`, section 4). Their exit tests
+the program of M3, for their key (`REFUSED program`; `research/runs/M7-exit-test.md`, section 4). The proofs of
+M8 are of the program of M7 and verify with it (`research/runs/M8-exit-test.md`, section 6). Their exit tests
 pass at the commits of their records, not on the branch of M7; `--quick` of `scripts/test-all.sh` also skips
 the exit test of M7.
 
@@ -562,6 +589,11 @@ section 5 there). Then
 `python3 -I model/m5_proof.py --m6` prints the figures derived from the record. The proof itself cannot be
 made again without a rented GPU machine and the owner's go-ahead ("Set up, M5").
 
+The exit test of milestone M8 on this machine is the same script on each of its two proofs, with the files of
+the GPU machine in `out/m8/gpu` (their names and SHA-256: `research/runs/M8-exit-test.md`, section 1; the
+commands: its section 6). Then `python3 -I model/m5_proof.py --m8` and `python3 -I model/serving.py --proofs
+research/runs/M8-exit-test.md` print the figures derived from the record.
+
 Measured on an Apple M4 Pro with 24 GB of memory, in fresh clones, one run each
 (`research/runs/M5-exit-test.md`, part A, sections 2, 4 and 6; the memory figures in GB are derived,
 `python3 -I model/m5_proof.py`). Part B of M5 added tests to `--quick`; with them it took 196.69 s in a clone
@@ -612,7 +644,9 @@ python3 -I model/m3_bounds.py  # the bounds of the sums inside the check (SPEC-0
 python3 -I model/m4_tamper.py  # the tamper cases of M4: counts, how far the guest ran before it stopped, the sweeps (docs/05)
 python3 -I model/m5_proof.py   # the proofs of M5: times, memory, rates; projections from the GPU proofs of GPT-2 (docs/02, docs/05)
 python3 -I model/m5_proof.py --m6  # the proof of 512 + 512 tokens of M6 beside what the proofs of M5 project for it (docs/01, docs/02, docs/05)
+python3 -I model/m5_proof.py --m8  # the proofs of the program of M7 beside those of M3, the CPU samples, SP1's lines, the throttling (docs/01, docs/02, docs/05)
 python3 -I model/serving.py    # the time to serve GPT-2 124M, and proving over serving for each proof (docs/01, docs/02, docs/05)
+python3 -I model/serving.py --proofs research/runs/M8-exit-test.md  # the same for the proofs of M8 (docs/01, docs/02, docs/05)
 python3 -I model/guest_loops.py  # the inner loops of the guest, read from its disassembly; needs the guest built
 ```
 

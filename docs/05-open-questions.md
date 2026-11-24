@@ -815,3 +815,25 @@ What it says, and what it does not:
   not of loops.
 - **No security claim.** The hash of the hints changed, and the sketch of `../specs/SPEC-0002-checked-matmul.md`,
   section 9, now has to be read with SP1's Poseidon2 sponge in it; nothing here analyses that sponge.
+
+## What milestone M8 showed (24 Nov 2026)
+
+The program of M7 proved on a rented NVIDIA L40S, on a machine with the same hardware as the proofs of M5 and M6,
+once on the request of 16 + 16 tokens and once on the full request, with the CPU use and the container's CPU quota
+recorded beside the GPU samples. Commands and output: `../research/runs/M8-exit-test.md`. Derived figures:
+`python3 -I model/m5_proof.py --m8` and `python3 -I model/serving.py --proofs research/runs/M8-exit-test.md`.
+
+| Question | Result | Grade |
+|---|---|---|
+| Q4: does prover gas predict proving time on a GPU? | Better than cycles, not exactly. Against the program of M3, the program of M7 proved the full request in 0.735 times the time, with 0.690 times the gas and 0.852 times the cycles; 16 + 16 tokens in 0.852 times, with 0.954 and 0.978. Within the program of M7, the full request took 1.052 times what the proof of 16 + 16 projects for it by gas and 0.886 times by cycles. One proof of each request and program | proving times measured; ratios derived |
+| What does the multiple of serving cost become? | 1.51 x 10^5 for the full request, from 2.05 x 10^5; 2.14 x 10^6 for 16 + 16 tokens, from 2.51 x 10^6; one L40S over one L40S | derived |
+| What does the GPU wait for? | Narrowed, not answered. The GPU was at 0 % in 24.3 % of the samples of the full request; in those samples SP1's GPU server was working on the CPUs about as much as when the GPU was busy, and the client was idle. The container reached its CPU quota in 11.2 % of its periods. What the server computes then is not printed by SP1 and its source is not in cargo's registry | samples measured; shares derived; the rest not established |
+
+What it says, and what it does not:
+
+- **The cheaper guest is a cheaper proof.** The 31.00 % less gas of M7 gave a full request proved in 0.735 times
+  the time, on the same hardware; the multiple of serving cost fell with it.
+- **The GPU still waits about as often.** The share of samples with the GPU idle hardly changed (24.3 % against
+  25.5 %), so the cheaper program shortened the time with the GPU idle about as much as the time with it busy. Finding what the GPU server
+  does in the idle stretches needs its source or a finer log than SP1's level info, and is not part of M8.
+- **No security claim.** Nothing about the check or the digests changed at M8; the proofs are of the program of M7.

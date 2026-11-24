@@ -99,9 +99,12 @@ done and were made on rented GPUs; what they cost is not recorded here.
       (`DECISIONS.md`, D-011), and the code outside the products tuned (`BUILD-PLAN.md`). $0. Done 24 Nov 2026:
       31.00 % less prover gas and 14.80 % fewer cycles on the full request than the program of M3 (derived;
       `../research/runs/M7-exit-test.md`).
-- [ ] M8: the M7 program proved on a GPU, 16 + 16 and 512 + 512 tokens only, with the CPU and GPU sampled to
-      find out what the proving waits for (`BUILD-PLAN.md`). With the credit left in the current rental account only, after a go-ahead; later GPU
-      work goes to another provider, whose terms are read before the first rental there.
+- [x] M8: the M7 program proved on a GPU, 16 + 16 and 512 + 512 tokens only, with the CPU and GPU sampled to
+      find out what the proving waits for (`BUILD-PLAN.md`). Done 24 Nov 2026: the full request in 4673.533 s of
+      proving, 0.735 times the program of M3, and a multiple of serving cost of 1.51 x 10^5 (measured and derived;
+      `../research/runs/M8-exit-test.md`); what the GPU waits for is narrowed to SP1's GPU server's CPU work, and
+      not established further. Later GPU work goes to another provider, whose terms are read before the first
+      rental there.
 - [ ] Paper costing of one inner-product precompile through a zkVM's memory model (design 3). Set aside on
       24 Nov 2026 by the owner, after M7 and M8.
 - [ ] Design note on where tensors live for a tensor extension (design 4, Q20).

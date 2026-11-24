@@ -348,6 +348,15 @@ Grades: serving wall times measured, three runs at the faster of the two levels;
 multiples derived; proving measured, one proof each. Over all six serving runs of both levels the multiples
 are 2.51 x 10^6, 9.69 x 10^5 and 2.04 x 10^5 (derived).
 
+**With the program of milestone M7** (added 24 Nov 2026). Milestone M8 proved the cheaper program of M7 on a
+machine with the same hardware, once on 16 + 16 and once on 512 + 512 tokens
+(`../research/runs/M8-exit-test.md`): 893.255 s and 4673.533 s of proving (measured), 0.852 and 0.735 times the
+proofs above (derived, `python3 -I model/m5_proof.py --m8`), and multiples of 2.14 x 10^6 and **1.51 x 10^5**
+against the same serving times (derived, `python3 -I model/serving.py --proofs research/runs/M8-exit-test.md`).
+The GPU was at 0 % in 222 of 915 samples of the full request, against 317 of 1241 above, and SP1's own lines,
+which M8 logged, do not divide the proving into stages at their level (info): hypotheses (c) and (e) stay as
+they were.
+
 What this multiple is:
 
 - **One L40S over one L40S.** Section 1's b is of Llama 3.1 8B on an H200, which serves 11,876 reply tokens
