@@ -7,6 +7,17 @@
 #   options: --cap-hours H   stop everything after H hours (default 3; a whole number)
 #            --foreground    do not go to the background (for use inside tmux)
 #            --log           show SP1's progress log
+#   since milestone M9 (plan/BUILD-PLAN.md, "Milestone M9"):
+#            --label NAME    the name of this run's configuration, printed in its RUN lines
+#            --env NAME=VALUE  may be given more than once: a variable in the environment of the proving
+#                            command and, because SP1's client starts the GPU server with its own
+#                            environment, of the server (research/evidence/sp1-findings.md, section H15).
+#                            NAME in capitals, VALUE without spaces. The server reads its settings from
+#                            such variables (H15); RUST_LOG raises the level of its log
+#            --cpus N        the proving command may run on N of the CPUs this script may run on, chosen
+#                            one per core before a second CPU of the same core, with taskset; the GPU
+#                            server and the executor it starts inherit that (H15). Default: every CPU
+#            --skip-smallest no smallest proof first: for a run after one that made it on this machine
 #
 # Without --foreground the script starts itself again in the background with nohup, so that it
 # survives the end of the shell, and prints the name of its log file, which `tail -f` follows.
@@ -26,8 +37,21 @@
 # in percent of one CPU, from the time each has run as /proc/PID/stat counts it (fields 14 and 15,
 # user and system), over the time the machine's CPUs ran divided by their number. /proc and not ps:
 # ps gives a process's CPU as an average over its whole life, and its time to the second. The first
-# sample of a proof has no CPU columns, and a machine without /proc has none at all. At the end it
-# prints the RESULT line of every proof again, and one SAMPLES line each with the largest of these.
+# sample of a proof has no CPU columns, and a machine without /proc has none at all. Since milestone
+# M9 five more columns: the time of the sample in seconds since 1970 (bash's EPOCHREALTIME), and from
+# the container's /sys/fs/cgroup/cpu.stat (cgroup v2), since the sample before, the CPUs its processes
+# used (usage_usec over the time between the two samples), the periods counted (nr_periods), those in
+# which it was throttled (nr_throttled) and the seconds of throttling (throttled_usec); empty where the
+# file or a counter is missing. At the end it prints, for every proof, its RUN line (the settings of the
+# run: label, CPUs, the container's quota from cpu.max, every --env), its SAMPLES line with the largest
+# of the samples, a CPU line and a CONTAINER line with averages, and its RESULT line again.
+#
+# Since milestone M9 the log also has, for each proof, an AFFINITY line with the CPUs that the proving
+# command, the GPU server and the server's children (the executor of the guest) may run on, read from
+# /proc/PID/status once each is seen, and a SERVER-ENV line with the value in the server's environment
+# of each variable given with --env, read from /proc/PID/environ: no other variable of it is printed.
+# The output of each proof is shown in the log without its lines at level debug, which stay in the
+# file gpu-NAME-TIME.prove.txt; a line says how many were left out.
 #
 # The proofs, the output of each proof and the samples stay in out/m5 as gpu-REQUEST-TIME.*, with the
 # UTC time of the start, so that a later run overwrites nothing; so does the log. Copy them off the
@@ -50,7 +74,9 @@
 # interval of the samples; M5_CAP_SECONDS, the cap in seconds; M5_RETRY_SECONDS, the two minutes;
 # M5_OUT, another folder than out/m5; M5_SP1, M5_VERIFY and M5_SERVER, stand-ins for the two commands
 # and for the GPU server, M5_SOCKET the socket of the last; M5_WEIGHTS, another weights file; M5_PROC,
-# another folder than /proc, with made-up files in its form.
+# another folder than /proc, with made-up files in its form; and since milestone M9 M5_CGROUP, another
+# folder than /sys/fs/cgroup, M5_SYS, another folder than /sys, and M5_TASKSET and M5_PGREP, stand-ins
+# for taskset and for pgrep, the last of which finds the GPU server and its children.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 cd "$ROOT"
@@ -61,17 +87,36 @@ CAP_HOURS=3
 REQUEST=16x16
 FOREGROUND=0
 MORE=()
+LABEL=-
+CPUS=all
+SKIP_SMALLEST=0
+SETTINGS=()
+ARGS=("$@")
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --cap-hours) CAP_HOURS="${2:-}"; shift ;;
     --foreground) FOREGROUND=1 ;;
     --log) MORE+=(--log) ;;
+    --label) LABEL="${2:-}"; shift ;;
+    --env) SETTINGS+=("${2:-}"); shift ;;
+    --cpus) CPUS="${2:-}"; shift ;;
+    --skip-smallest) SKIP_SMALLEST=1 ;;
     smallest|16x16|64x64|512x512) REQUEST="$1" ;;
     *) echo "unknown argument $1 (see the top of this script)" >&2; exit 2 ;;
   esac
   shift
 done
 case "$CAP_HOURS" in ''|*[!0-9]*|0) echo "--cap-hours: not a whole number of hours" >&2; exit 2 ;; esac
+case "$LABEL" in ''|*[!A-Za-z0-9_-]*) echo "--label: letters, digits, _ and - only" >&2; exit 2 ;; esac
+case "$CPUS" in all) ;; ''|*[!0-9]*|0) echo "--cpus: a whole number of CPUs, at least 1" >&2; exit 2 ;; esac
+for s in ${SETTINGS[@]+"${SETTINGS[@]}"}; do
+  if ! [[ "$s" =~ ^[A-Z][A-Z0-9_]*=[^[:space:]]*$ ]]; then
+    echo "--env: NAME=VALUE, NAME in capitals, no spaces: $s" >&2; exit 2
+  fi
+done
+if [ "$SKIP_SMALLEST" = 1 ] && [ "$REQUEST" = smallest ]; then
+  echo "--skip-smallest: then there is no proof to make" >&2; exit 2
+fi
 
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 SP1="${M5_SP1:-crates/sp1/target/release/intgpt2-sp1}"
@@ -81,6 +126,10 @@ WEIGHTS="${M5_WEIGHTS:-out/gpt2-int.bin}"
 SERVER="${M5_SERVER:-$HOME/.sp1/bin/sp1-gpu-server}"
 SOCKET="${M5_SOCKET:-/tmp/sp1-cuda-0.sock}"          # crates/cuda/src/client.rs at SP1 6.10.0, for card 0
 PROC="${M5_PROC:-/proc}"
+CGROUP="${M5_CGROUP:-/sys/fs/cgroup}"
+SYSFS="${M5_SYS:-/sys}"
+TASKSET="${M5_TASKSET:-taskset}"
+PGREP="${M5_PGREP:-pgrep}"
 RETRY_S="${M5_RETRY_SECONDS:-120}"
 REQUESTS="$OUT/requests"
 mkdir -p "$OUT"
@@ -92,12 +141,47 @@ if [ "$REQUEST" != smallest ]; then
     [ -e "$f" ] || { echo "missing: $f (it comes with the bundle: scripts/m5-bundle.sh $REQUEST)" >&2; exit 1; }
   done
 fi
+# The CPUs this script may run on (Cpus_allowed_list of its own status), one number per line.
+allowed_cpus() {
+  { sed -n 's/^Cpus_allowed_list:[[:space:]]*//p' "$PROC/self/status" 2>/dev/null || true; } | tr ',' '\n' |
+    awk -F- 'NF == 2 { for (i = $1; i <= $2; i++) print i; next } NF == 1 && $1 != "" { print $1 }'
+}
+# N of them, as a list for taskset: first one CPU of each core (package and core from sysfs, in the
+# order of the CPUs' numbers), then a second of each, and so on.
+choose_cpus() {  # n
+  local c t
+  allowed_cpus | while read -r c; do
+    t="$SYSFS/devices/system/cpu/cpu$c/topology"
+    echo "$c $(cat "$t/physical_package_id" 2>/dev/null || echo 0)-$(cat "$t/core_id" 2>/dev/null || echo "c$c")"
+  done | awk '{ print seen[$2]++, $1 }' | sort -n -k1,1 -k2,2 | head -n "$1" | awk '{ print $2 }' |
+    sort -n | paste -sd, -
+}
+# The container's quota of CPUs from cgroup v2's cpu.max ("QUOTA PERIOD" in microseconds, or "max PERIOD").
+cpu_quota() {
+  awk 'NR == 1 && $1 == "max" { print "max"; exit } NR == 1 && $2 > 0 { printf "%.2f\n", $1 / $2; exit }' \
+    "$CGROUP/cpu.max" 2>/dev/null | grep . || echo none
+}
+ALLOWED="$(allowed_cpus | wc -l | tr -d ' ')"
+PIN=()
+LIST=all
+if [ "$CPUS" != all ]; then
+  if [ "$ALLOWED" -eq 0 ]; then
+    echo "--cpus: cannot read the CPUs this script may run on ($PROC/self/status)" >&2; exit 2
+  fi
+  if [ "$CPUS" -gt "$ALLOWED" ]; then
+    echo "--cpus: $CPUS asked for, this script may run on $ALLOWED" >&2; exit 2
+  fi
+  command -v "$TASKSET" >/dev/null 2>&1 || { echo "--cpus: no $TASKSET here" >&2; exit 2; }
+  LIST="$(choose_cpus "$CPUS")"
+  PIN=("$TASKSET" -c "$LIST")
+fi
+
 # Where m5-gpu-setup.sh put NVIDIA's runtime library, if the system had none.
 export LD_LIBRARY_PATH="$ROOT/.tools/cuda-runtime-12.8.90${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 if [ "$FOREGROUND" = 0 ]; then
   LOG="$OUT/gpu-run-$REQUEST-$STAMP.log"
-  nohup "$ROOT/scripts/m5-gpu-run.sh" "$REQUEST" --cap-hours "$CAP_HOURS" --foreground ${MORE[@]+"${MORE[@]}"} > "$LOG" 2>&1 < /dev/null &
+  nohup "$ROOT/scripts/m5-gpu-run.sh" ${ARGS[@]+"${ARGS[@]}"} --foreground > "$LOG" 2>&1 < /dev/null &
   echo "started in the background, process $!; log: $LOG"
   echo "follow it with: tail -f $LOG"
   exit 0
@@ -135,6 +219,27 @@ process_ticks() {  # pid
 PREV_MACHINE=""
 PREV_SERVER=""
 PREV_CHILD=""
+PREV_CGROUP=""
+# The counters of the container from cgroup v2's cpu.stat and the time, in microseconds:
+# "TIME USAGE PERIODS THROTTLED THROTTLED_USEC", a counter that the file lacks left empty as "-".
+cgroup_counts() {  # time in microseconds
+  [ -r "$CGROUP/cpu.stat" ] || return 0
+  awk -v now="$1" '$1 == "usage_usec" { u = $2 } $1 == "nr_periods" { p = $2 } $1 == "nr_throttled" { t = $2 }
+       $1 == "throttled_usec" { w = $2 }
+       END { if (u != "") print now, u, (p == "" ? "-" : p), (t == "" ? "-" : t), (w == "" ? "-" : w) }' \
+    "$CGROUP/cpu.stat" 2>/dev/null || true
+}
+# The columns of the container since the sample before: CPUs used, periods, throttled periods, seconds.
+cgroup_columns() {  # now, before (each the output of cgroup_counts)
+  [ -n "$1" ] && [ -n "$2" ] || { echo ",,,"; return 0; }
+  awk -v a="$1" -v b="$2" 'BEGIN {
+    split(a, x, " "); split(b, y, " "); dt = x[1] - y[1]
+    cpus = (dt > 0 && x[2] >= y[2]) ? sprintf("%.2f", (x[2] - y[2]) / dt) : ""
+    per = (x[3] != "-" && y[3] != "-" && x[3] >= y[3]) ? x[3] - y[3] : ""
+    thr = (x[4] != "-" && y[4] != "-" && x[4] >= y[4]) ? x[4] - y[4] : ""
+    sec = (x[5] != "-" && y[5] != "-" && x[5] >= y[5]) ? sprintf("%.3f", (x[5] - y[5]) / 1e6) : ""
+    printf "%s,%s,%s,%s\n", cpus, per, thr, sec }'
+}
 # Percent from two counts of ticks and the ticks of one CPU between them; nothing without both.
 percent() {  # now, before, ticks
   if [ -n "$1" ] && [ -n "$2" ] && [ "${3:-0}" -gt 0 ] && [ "$1" -ge "$2" ]; then
@@ -145,9 +250,11 @@ percent() {  # now, before, ticks
 # One sample: seconds, GPU memory MiB, GPU utilisation %, KiB of the server, KiB of the command, and
 # since the sample before: CPU % of the machine, of the server and of the command (see the top).
 sample() {  # seconds since the start of the proof
-  local gpu server rss machine busy="" server_cpu="" child_cpu="" s_ticks c_ticks
+  local gpu server rss machine busy="" server_cpu="" child_cpu="" s_ticks c_ticks now cg
+  now="${EPOCHREALTIME/,/.}"
+  cg="$(cgroup_counts "$(awk -v t="$now" 'BEGIN { printf "%.0f", t * 1e6 }')")"
   gpu="$(nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader,nounits 2>/dev/null | head -1 | tr -d ' ' || true)"
-  server="$(pgrep -x sp1-gpu-server 2>/dev/null | head -1 || true)"
+  server="$("$PGREP" -x sp1-gpu-server 2>/dev/null | head -1 || true)"
   rss=0
   [ -z "$server" ] || rss="$(rss_of "$server")"
   machine="$(machine_ticks)"
@@ -164,20 +271,72 @@ sample() {  # seconds since the start of the proof
   PREV_MACHINE="$machine"
   PREV_SERVER="$s_ticks"
   PREV_CHILD="$c_ticks"
-  echo "$1,${gpu:-0,0},${rss:-0},$(rss_of "$CHILD"),$busy,$server_cpu,$child_cpu"
+  local container
+  container="$(cgroup_columns "$cg" "$PREV_CGROUP")"
+  PREV_CGROUP="$cg"
+  echo "$1,${gpu:-0,0},${rss:-0},$(rss_of "$CHILD"),$busy,$server_cpu,$child_cpu,$now,$container"
+}
+
+# The CPUs a process may run on, from its status; and, once each is seen, a line for the proving
+# command, the GPU server and the server's children.
+affinity_of() {  # pid
+  sed -n 's/^Cpus_allowed_list:[[:space:]]*//p' "$PROC/$1/status" 2>/dev/null || true
+}
+SHOWN_SERVER=""
+SHOWN_CHILDREN=""
+show_processes() {  # name of the proof
+  local server kids k list="" names="" s
+  server="$("$PGREP" -x sp1-gpu-server 2>/dev/null | head -1 || true)"
+  if [ -z "$SHOWN_SERVER" ] && [ -n "$server" ]; then
+    SHOWN_SERVER=1
+    echo "AFFINITY proof=$1 prove=$(affinity_of "$CHILD") gpu_server=$(affinity_of "$server")"
+    for s in ${SETTINGS[@]+"${SETTINGS[@]}"}; do names="$names|${s%%=*}"; done
+    if [ -n "$names" ]; then
+      echo "SERVER-ENV proof=$1 $( (tr '\0' '\n' < "$PROC/$server/environ") 2>/dev/null |
+        grep -E "^(${names#|})=" | sort | paste -sd' ' - )"
+    fi
+  fi
+  if [ -z "$SHOWN_CHILDREN" ] && [ -n "$server" ]; then
+    kids="$("$PGREP" -P "$server" 2>/dev/null || true)"
+    if [ -n "$kids" ]; then
+      SHOWN_CHILDREN=1
+      for k in $kids; do list="$list $(cat "$PROC/$k/comm" 2>/dev/null || echo "?")=$(affinity_of "$k")"; done
+      echo "AFFINITY proof=$1 gpu_server_children:$list"
+    fi
+  fi
+}
+
+# The settings of a run, for one proof.
+run_line() {  # name of the proof
+  local s line="RUN proof=$1 label=$LABEL cpus=$CPUS cpu_list=$LIST cpus_allowed=$ALLOWED cpu_quota=$(cpu_quota)"
+  for s in ${SETTINGS[@]+"${SETTINGS[@]}"}; do line="$line env=$s"; done
+  echo "$line"
+}
+
+# The output of a proof for the log, without the lines at level debug, which stay in the file.
+show_output() {  # file
+  awk '{ plain = $0; gsub(/\033\[[0-9;]*m/, "", plain) }
+       plain ~ /^[0-9]{4}-[0-9][0-9]-[0-9][0-9]T[0-9:.]+Z +DEBUG / { n++; next }
+       { print }
+       END { if (n) printf "(%d lines at level debug left out here; they are in %s)\n", n, FILENAME }' "$1" | scrub
 }
 
 # Makes one proof. Returns the exit code of the proving command, or 124 when the time cap is reached.
 prove() {  # name, weights, request, hints
   local name="$1" started code=0
   local log="$OUT/gpu-$name-$STAMP.prove.txt" samples="$OUT/gpu-$name-$STAMP.samples.csv"
+  run_line "$name"
   echo "start $(now): proof $name, prover $PROVER, compressed"
-  echo "seconds,gpu_mem_mib,gpu_util_percent,gpu_server_rss_kib,prove_rss_kib,cpu_busy_percent,gpu_server_cpu_percent,prove_cpu_percent" > "$samples"
+  echo "seconds,gpu_mem_mib,gpu_util_percent,gpu_server_rss_kib,prove_rss_kib,cpu_busy_percent,gpu_server_cpu_percent,prove_cpu_percent,time_unix,container_cpus,periods,throttled_periods,throttled_s" > "$samples"
   PREV_MACHINE=""
   PREV_SERVER=""
   PREV_CHILD=""
+  PREV_CGROUP=""
+  SHOWN_SERVER=""
+  SHOWN_CHILDREN=""
   started=$SECONDS
-  "$SP1" prove --weights "$2" --request "$3" --hints "$4" --proof "$OUT/gpu-$name-$STAMP.proof" \
+  env ${SETTINGS[@]+"${SETTINGS[@]}"} ${PIN[@]+"${PIN[@]}"} \
+    "$SP1" prove --weights "$2" --request "$3" --hints "$4" --proof "$OUT/gpu-$name-$STAMP.proof" \
     --prover "$PROVER" --kind compressed ${MORE[@]+"${MORE[@]}"} > "$log" 2>&1 &
   CHILD=$!
   while kill -0 "$CHILD" 2>/dev/null; do
@@ -188,12 +347,13 @@ prove() {  # name, weights, request, hints
       break
     fi
     sample "$((SECONDS - started))" >> "$samples"
+    show_processes "$name"
     sleep "$EVERY"
   done
   if [ "$code" = 124 ]; then wait "$CHILD" 2>/dev/null || true; else wait "$CHILD" || code=$?; fi
   CHILD=""
   echo "end   $(now): proof $name, exit code $code, $((SECONDS - started)) s by the clock of this script"
-  scrub < "$log"
+  show_output "$log"
   return "$code"
 }
 
@@ -203,7 +363,8 @@ prove() {  # name, weights, request, hints
 warm() {
   [ "$PROVER" = cuda ] || return 0
   rm -f "$SOCKET"
-  CUDA_VISIBLE_DEVICES=0 "$SERVER" > "$OUT/gpu-server-$STAMP.txt" 2>&1 &
+  env CUDA_VISIBLE_DEVICES=0 ${SETTINGS[@]+"${SETTINGS[@]}"} ${PIN[@]+"${PIN[@]}"} "$SERVER" \
+    > "$OUT/gpu-server-$STAMP.txt" 2>&1 &
   WARM=$!
   local i
   for i in $(seq 60); do
@@ -261,14 +422,19 @@ verify() {  # name, request
 samples_line() {  # name
   awk -F, -v name="$1" -v prover="$PROVER" '
     NR > 1 { for (i = 2; i <= 5; i++) if ($i + 0 > max[i]) max[i] = $i + 0; n++
-             if ($6 != "") { k++; for (i = 6; i <= 8; i++) sum[i] += $i } }
+             if ($6 != "") { k++; for (i = 6; i <= 8; i++) sum[i] += $i }
+             if ($10 != "") { c++; cpus += $10 }
+             if ($11 != "" && $12 != "") { per += $11; thr += $12; sec += $13 } }
     END { printf "SAMPLES proof=%s prover=%s samples=%d gpu_mem_mib=%d gpu_util_percent=%d gpu_server_rss_kib=%d prove_rss_kib=%d\n",
           name, prover, n, max[2], max[3], max[4], max[5]
           if (k) printf "CPU proof=%s samples=%d mean_cpu_busy_percent=%.1f mean_gpu_server_cpu_percent=%.1f mean_prove_cpu_percent=%.1f\n",
-                        name, k, sum[6] / k, sum[7] / k, sum[8] / k }' "$OUT/gpu-$1-$STAMP.samples.csv"
+                        name, k, sum[6] / k, sum[7] / k, sum[8] / k
+          if (c) printf "CONTAINER proof=%s samples=%d mean_cpus=%.2f periods=%d throttled_periods=%d throttled_s=%.3f\n",
+                        name, c, cpus / c, per, thr, sec }' "$OUT/gpu-$1-$STAMP.samples.csv"
 }
 
 echo "request $REQUEST, prover $PROVER, time cap $CAP_HOURS hours, a sample every $EVERY s"
+echo "configuration $LABEL: CPUs $CPUS ($LIST), $ALLOWED CPUs this script may run on, the container's quota $(cpu_quota) CPUs"
 if command -v nvidia-smi >/dev/null 2>&1; then
   nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader
 fi
@@ -276,12 +442,14 @@ uname -srm
 "$SP1" program
 
 DONE=()
-attempts smallest tests/fixtures/synth-c.bin "$REQUESTS/smallest.txt" "$REQUESTS/smallest.hints.bin" || {
-  echo "FAILED: the smallest proof could not be made"
-  exit 1
-}
-verify smallest "$REQUESTS/smallest.txt"
-DONE+=(smallest)
+if [ "$SKIP_SMALLEST" = 0 ]; then
+  attempts smallest tests/fixtures/synth-c.bin "$REQUESTS/smallest.txt" "$REQUESTS/smallest.hints.bin" || {
+    echo "FAILED: the smallest proof could not be made"
+    exit 1
+  }
+  verify smallest "$REQUESTS/smallest.txt"
+  DONE+=(smallest)
+fi
 
 if [ "$REQUEST" != smallest ]; then
   attempts "$REQUEST" "$WEIGHTS" "$REQUESTS/$REQUEST.txt" "$REQUESTS/$REQUEST.hints.bin" || {
@@ -294,6 +462,7 @@ fi
 
 printf '\n'
 for name in "${DONE[@]}"; do
+  run_line "$name"
   samples_line "$name"
   grep '^RESULT prove ' "$OUT/gpu-$name-$STAMP.prove.txt"
 done

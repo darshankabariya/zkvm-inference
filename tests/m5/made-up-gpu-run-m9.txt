@@ -1,0 +1,33 @@
+MADE UP FOR A TEST. Not a measurement: lines in the form of two runs of scripts/m5-gpu-run.sh with the RUN lines and the columns of milestone M9, on two made-up machines m1 and m2, written by hand for tests/m5/test_m5_proof.py; no number in it may be quoted.
+request 16x16, prover cuda, time cap 1 hours, a sample every 5 s
+RUN proof=16x16 label=m1-R1 cpus=all cpu_list=all cpus_allowed=64 cpu_quota=32.00 env=RUST_LOG=info,a=debug
+start 2026-01-01T00:00:00Z: proof 16x16, prover cuda, compressed
+end   2026-01-01T00:10:00Z: proof 16x16, exit code 0, 600 s by the clock of this script
+RESULT prove prover=cuda kind=compressed mode=checked prompt=16 reply=16 weights_bytes=128057104 hints_bytes=1 cycles=not-counted gas=not-counted client_s=1.000 setup_s=10.000 prove_s=500.000 sp1_verify_s=0.100 peak_rss_bytes=1 gpu_server_peak_rss_bytes=1 proof_bytes=1 public_values_bytes=218 vkey=0x007b46b32debee84d48e2642f29d452132462ef8f89b5af7241da51cacc873b5
+RUN proof=16x16 label=m1-R2 cpus=16 cpu_list=0-15 cpus_allowed=64 cpu_quota=32.00 env=RUST_LOG=info,a=debug env=SP1_WORKER_NUM_CORE_WORKERS=8
+start 2026-01-01T00:20:00Z: proof 16x16, prover cuda, compressed
+end   2026-01-01T00:30:00Z: proof 16x16, exit code 0, 600 s by the clock of this script
+RESULT prove prover=cuda kind=compressed mode=checked prompt=16 reply=16 weights_bytes=128057104 hints_bytes=1 cycles=not-counted gas=not-counted client_s=1.000 setup_s=10.000 prove_s=600.000 sp1_verify_s=0.100 peak_rss_bytes=1 gpu_server_peak_rss_bytes=1 proof_bytes=1 public_values_bytes=218 vkey=0x007b46b32debee84d48e2642f29d452132462ef8f89b5af7241da51cacc873b5
+
+RUN proof=16x16 label=m1-R1 cpus=all cpu_list=all cpus_allowed=64 cpu_quota=32.00 env=RUST_LOG=info,a=debug
+SAMPLES proof=16x16 prover=cuda samples=4 gpu_mem_mib=1 gpu_util_percent=1 gpu_server_rss_kib=1 prove_rss_kib=1
+RESULT prove prover=cuda kind=compressed mode=checked prompt=16 reply=16 weights_bytes=128057104 hints_bytes=1 cycles=not-counted gas=not-counted client_s=1.000 setup_s=10.000 prove_s=500.000 sp1_verify_s=0.100 peak_rss_bytes=1 gpu_server_peak_rss_bytes=1 proof_bytes=1 public_values_bytes=218 vkey=0x007b46b32debee84d48e2642f29d452132462ef8f89b5af7241da51cacc873b5
+request 16x16, prover cuda, time cap 1 hours, a sample every 5 s
+RUN proof=16x16 label=m2-R1 cpus=all cpu_list=all cpus_allowed=192 cpu_quota=max env=RUST_LOG=info,a=debug
+start 2026-01-01T01:00:00Z: proof 16x16, prover cuda, compressed
+end   2026-01-01T01:10:00Z: proof 16x16, exit code 0, 600 s by the clock of this script
+RESULT prove prover=cuda kind=compressed mode=checked prompt=16 reply=16 weights_bytes=128057104 hints_bytes=1 cycles=not-counted gas=not-counted client_s=1.000 setup_s=10.000 prove_s=700.000 sp1_verify_s=0.100 peak_rss_bytes=1 gpu_server_peak_rss_bytes=1 proof_bytes=1 public_values_bytes=218 vkey=0x007b46b32debee84d48e2642f29d452132462ef8f89b5af7241da51cacc873b5
+$ cat out/m9/gpu/gpu-16x16-20260101T000000Z.samples.csv
+seconds,gpu_mem_mib,gpu_util_percent,gpu_server_rss_kib,prove_rss_kib,cpu_busy_percent,gpu_server_cpu_percent,prove_cpu_percent,time_unix,container_cpus,periods,throttled_periods,throttled_s
+0,0,0,0,10,,,,1767225600.000000,,,,
+5,10,0,10,10,1.0,1000.0,0.0,1767225605.000000,10.00,50,5,0.100
+10,10,50,10,10,1.0,2000.0,0.0,1767225610.000000,20.00,50,0,0.000
+15,10,100,10,10,1.0,3000.0,0.0,1767225615.000000,30.00,50,15,0.300
+$ cat out/m9/gpu/gpu-16x16-20260101T002000Z.samples.csv
+seconds,gpu_mem_mib,gpu_util_percent,gpu_server_rss_kib,prove_rss_kib,cpu_busy_percent,gpu_server_cpu_percent,prove_cpu_percent,time_unix,container_cpus,periods,throttled_periods,throttled_s
+0,0,0,0,10,,,,1767226800.000000,,,,
+5,10,90,10,10,1.0,800.0,0.0,1767226805.000000,8.00,50,0,0.000
+$ cat out/m9/gpu/gpu-16x16-20260101T010000Z.samples.csv
+seconds,gpu_mem_mib,gpu_util_percent,gpu_server_rss_kib,prove_rss_kib,cpu_busy_percent,gpu_server_cpu_percent,prove_cpu_percent,time_unix,container_cpus,periods,throttled_periods,throttled_s
+0,0,0,0,10,,,,1767229200.000000,,,,
+5,10,40,10,10,1.0,1200.0,0.0,1767229205.000000,,,,

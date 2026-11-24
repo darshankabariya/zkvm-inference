@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Tests of model/m5_proof.py on made-up lines. Run: python3 -I tests/m5/test_m5_proof.py
 
-The three files beside this one, made-up-gpu-run.txt, made-up-gpu-run-m8.txt and made-up-cpu-run.txt,
-were written by hand and say so in their first lines. No number in them is a measurement, and none may be quoted.
+The four files beside this one, made-up-gpu-run.txt, made-up-gpu-run-m8.txt, made-up-gpu-run-m9.txt and
+made-up-cpu-run.txt, were written by hand and say so in their first lines. No number in them is a measurement, and none may be quoted.
 """
 
 import os
@@ -129,6 +129,54 @@ class Milestone8(unittest.TestCase):
         out = run(os.path.join(HERE, "made-up-gpu-run-m8.txt"))
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertNotIn("== each proof beside the proof of the same request", out.stdout)
+
+
+class Milestone9(unittest.TestCase):
+    """The table of configurations of milestone M9, on made-up-gpu-run-m9.txt, which says that it is made up."""
+
+    def setUp(self):
+        out = run(os.path.join(HERE, "made-up-gpu-run-m9.txt"))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.text = out.stdout
+
+    def test_the_file_says_that_it_is_made_up(self):
+        with open(os.path.join(HERE, "made-up-gpu-run-m9.txt"), encoding="utf-8") as f:
+            self.assertTrue(f.readline().startswith("MADE UP FOR A TEST. Not a measurement"))
+
+    def test_each_proof_once_with_its_configuration(self):
+        self.assertEqual(self.text.count("  m1-R1, 16 + 16 tokens: "), 1)
+        self.assertIn("  m1-R1, 16 + 16 tokens: every CPU; the container's quota 32.00 CPUs; SP1's defaults; SP1's log "
+                      "raised by RUST_LOG", self.text)
+        self.assertIn("  m1-R2, 16 + 16 tokens: 16 CPUs (0-15); the container's quota 32.00 CPUs; "
+                      "SP1_WORKER_NUM_CORE_WORKERS=8; SP1's log raised by RUST_LOG", self.text)
+        self.assertIn("  m2-R1, 16 + 16 tokens: every CPU; no quota of CPUs; SP1's defaults", self.text)
+
+    def test_the_ratio_is_to_the_first_proof_of_the_same_machine(self):
+        self.assertIn("proving 600.000 s, 1.200 times the first proof of this request on machine m1 (m1-R1)", self.text)
+        self.assertIn("proving 700.000 s, 1.000 times the first proof of this request on machine m2 (m2-R1)", self.text)
+
+    def test_the_samples_of_each_proof(self):
+        # m1-R1: utilisation 0, 0, 50 and 100 %; the container 10, 20 and 30 CPUs, the server 10, 20 and 30; 20 of 150
+        # periods throttled.
+        self.assertIn("4 samples: the GPU 37.5 % on average, at 0 % in 2 of them (50.0 %); CPUs used on average: the "
+                      "container 20.00, the GPU server 20.00; throttled in 20 of 150 periods (13.3 %)", self.text)
+        # m2-R1 has no counters of a container.
+        self.assertIn("2 samples: the GPU 20.0 % on average, at 0 % in 1 of them (50.0 %); CPUs used on average: the GPU "
+                      "server 12.00\n", self.text)
+        self.assertIn("| m1-R2 | 16 + 16 | 16 | SP1_WORKER_NUM_CORE_WORKERS=8 | 600.000 | 1.200 | 45.0 | 50.0 | 8.00 | "
+                      "8.00 | 0.0 % |", self.text)
+
+    def test_a_file_without_run_lines_has_no_such_table(self):
+        out = run(os.path.join(HERE, "made-up-gpu-run-m8.txt"))
+        self.assertNotIn("configuration of its run", out.stdout)
+
+    def test_beside_the_same_program(self):
+        out = run(os.path.join(HERE, "made-up-gpu-run-m9.txt"), "--beside", os.path.join(HERE, "..", "..", "research",
+                                                                                         "runs", "M8-exit-test.md"))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("  16 + 16 tokens: 500.000 s of proving here, 893.255 s there: 0.560 times", out.stdout)
+        out = run(os.path.join(HERE, "made-up-gpu-run-m9.txt"), "--beside")
+        self.assertNotEqual(out.returncode, 0)
 
 
 class After8(unittest.TestCase):

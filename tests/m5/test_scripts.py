@@ -12,7 +12,11 @@ Run from anywhere: python3 -I tests/m5/test_scripts.py
 - tests/m5/change.py on a made-up file in the form of a proof file: each copy differs from it where it
   says, and nowhere else;
 - scripts/m5-gpu-verify.sh, with a stand-in for the verifier: it passes only if every changed copy is
-  refused for the expected reason.
+  refused for the expected reason;
+- since milestone M9: the options of scripts/m5-gpu-run.sh for a configuration (--label, --env, --cpus,
+  --skip-smallest), its columns of the container and its lines RUN, AFFINITY and SERVER-ENV, on made-up
+  /proc, /sys and cgroup files; and scripts/m9-gpu-runs.sh with a stand-in for scripts/m5-gpu-run.sh: the
+  configurations, the choice of the full request's, and its stop rules.
 
 Everything that stands in for a card or a proof here was written by hand for these tests. Nothing in
 this file is output of a real card or machine, and no number in it is a measurement.
@@ -31,6 +35,7 @@ SETUP = os.path.join(ROOT, "scripts", "m5-gpu-setup.sh")
 GUARD = os.path.join(ROOT, "scripts", "m5-guard.sh")
 RUN = os.path.join(ROOT, "scripts", "m5-gpu-run.sh")
 GPU_VERIFY = os.path.join(ROOT, "scripts", "m5-gpu-verify.sh")
+M9 = os.path.join(ROOT, "scripts", "m9-gpu-runs.sh")
 CHANGE = os.path.join(ROOT, "tests", "m5", "change.py")
 REQUEST_16 = os.path.join(ROOT, "tests", "requests", "gpt2-16x16.txt")
 
@@ -241,8 +246,10 @@ class GpuRun(unittest.TestCase):
         self.assertIn("16x16.txt", self.calls()[1])
         tail = out.stdout.rstrip().splitlines()
         self.assertTrue(tail[-1].startswith("GPU RUN DONE: 2 proof(s)"), tail)
-        self.assertEqual([line.split(" ", 1)[0] for line in tail[-5:-1]],
-                         ["SAMPLES", "RESULT", "SAMPLES", "RESULT"])
+        self.assertEqual([line.split(" ", 1)[0] for line in tail[-7:-1]],
+                         ["RUN", "SAMPLES", "RESULT", "RUN", "SAMPLES", "RESULT"])
+        self.assertEqual(tail[-7], "RUN proof=smallest label=- cpus=all cpu_list=all "
+                                   f"cpus_allowed=0 cpu_quota=none")
         self.assertEqual(tail[-2], "RESULT prove prover=stand-in request=16x16.txt")
         # The time of the start and of the end of each proof, in UTC.
         self.assertEqual(len([x for x in out.stdout.splitlines() if x.startswith("start 20")]), 2)
@@ -330,11 +337,11 @@ done""")
         (samples,) = glob.glob(os.path.join(self.out, "gpu-smallest-*.samples.csv"))
         with open(samples, encoding="ascii") as f:
             rows = [line.split(",") for line in f.read().splitlines()]
-        self.assertEqual(rows[0][5:], ["cpu_busy_percent", "gpu_server_cpu_percent", "prove_cpu_percent"])
-        self.assertTrue(all(len(r) == 8 for r in rows), rows)
+        self.assertEqual(rows[0][5:8], ["cpu_busy_percent", "gpu_server_cpu_percent", "prove_cpu_percent"])
+        self.assertTrue(all(len(r) == 13 for r in rows), rows)
         # The first sample has nothing to compare with; every later one that saw the counters move has
         # the made-up shares. No GPU server ran, so its column is empty.
-        self.assertEqual(rows[1][5:], ["", "", ""])
+        self.assertEqual(rows[1][5:8], ["", "", ""])
         moved = [r for r in rows[2:] if r[5] != ""]
         self.assertTrue(moved, rows)
         for r in moved:
@@ -348,8 +355,167 @@ done""")
         (samples,) = glob.glob(os.path.join(self.out, "gpu-smallest-*.samples.csv"))
         with open(samples, encoding="ascii") as f:
             rows = [line.split(",") for line in f.read().splitlines()]
-        self.assertTrue(all(r[5:] == ["", "", ""] for r in rows[1:]), rows)
+        self.assertTrue(all(r[5:8] == ["", "", ""] and r[9:] == ["", "", "", ""] for r in rows[1:]), rows)
         self.assertNotIn("CPU proof=", out.stdout)
+        self.assertNotIn("CONTAINER proof=", out.stdout)
+
+    # ---- since milestone M9 ----
+
+    def stand_in_prints(self, text):
+        """Makes the stand-in for the proving command print `text` (shell, single-quoted lines) first."""
+        stand_in = os.path.join(self.folder, "intgpt2-sp1")
+        with open(stand_in, encoding="ascii") as f:
+            old = f.read()
+        with open(stand_in, "w", encoding="ascii") as f:
+            f.write(old.replace('[ "$1" = prove ] || exit 9\n', '[ "$1" = prove ] || exit 9\n' + text))
+
+    def test_settings_reach_the_command_and_are_printed(self):
+        self.stand_in_prints('echo "ENVIRONMENT A_B=$A_B RUST_LOG=$RUST_LOG" >> "$STAND_IN/env.txt"\n')
+        out = self.start("16x16", "--foreground", "--label", "R4", "--env", "A_B=1",
+                         "--env", "RUST_LOG=info,sp1_hypercube::prover::permits=debug")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        with open(os.path.join(self.folder, "env.txt"), encoding="ascii") as f:
+            self.assertEqual(f.read().splitlines(), ["ENVIRONMENT A_B=1 RUST_LOG=info,sp1_hypercube::prover::permits=debug"] * 2)
+        runs = [x for x in out.stdout.splitlines() if x.startswith("RUN ")]
+        self.assertEqual(len(runs), 4)                              # before each proof, and at the end
+        for line in runs:
+            self.assertTrue(line.endswith(" env=A_B=1 env=RUST_LOG=info,sp1_hypercube::prover::permits=debug"), line)
+            self.assertIn(" label=R4 cpus=all ", line)
+        self.assertIn("configuration R4: CPUs all (all)", out.stdout)
+        # The script's own environment does not get them.
+        self.assertNotIn("A_B", os.environ)
+
+    def made_up_cpus(self, allowed, cores):
+        """A made-up /proc/self/status that allows `allowed`, and a made-up sysfs in which CPU i is on core
+        cores[i] of package 0; each call in a folder of its own."""
+        here = tempfile.mkdtemp(dir=self.folder)
+        proc, sysfs = os.path.join(here, "proc"), os.path.join(here, "sys")
+        os.makedirs(os.path.join(proc, "self"))
+        with open(os.path.join(proc, "self", "status"), "w", encoding="ascii") as f:
+            f.write(f"Name:\tmade up\nCpus_allowed_list:\t{allowed}\n")
+        for cpu, core in enumerate(cores):
+            topology = os.path.join(sysfs, "devices", "system", "cpu", f"cpu{cpu}", "topology")
+            os.makedirs(topology)
+            for name, value in [("physical_package_id", 0), ("core_id", core)]:
+                with open(os.path.join(topology, name), "w", encoding="ascii") as f:
+                    f.write(f"{value}\n")
+        taskset = os.path.join(self.folder, "taskset")
+        with open(taskset, "w", encoding="ascii") as f:
+            f.write('#!/bin/sh\necho "$1 $2" >> "$STAND_IN/taskset.txt"\nshift 2\nexec "$@"\n')
+        os.chmod(taskset, 0o755)
+        return {"M5_PROC": proc, "M5_SYS": sysfs, "M5_TASKSET": taskset}
+
+    def test_a_limit_on_the_cpus_takes_one_cpu_of_each_core_first(self):
+        # Eight CPUs on four cores, the two CPUs of a core numbered four apart, as Linux numbers them.
+        env = self.made_up_cpus("0-7", [0, 1, 2, 3, 0, 1, 2, 3])
+        for n, chosen in [(4, "0,1,2,3"), (6, "0,1,2,3,4,5"), (2, "0,1"), (8, "0,1,2,3,4,5,6,7")]:
+            if os.path.exists(os.path.join(self.folder, "taskset.txt")):
+                os.remove(os.path.join(self.folder, "taskset.txt"))
+            out = self.start("smallest", "--foreground", "--cpus", str(n), **env)
+            self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+            with open(os.path.join(self.folder, "taskset.txt"), encoding="ascii") as f:
+                self.assertEqual(f.read().splitlines(), [f"-c {chosen}"])
+            self.assertIn(f"RUN proof=smallest label=- cpus={n} cpu_list={chosen} cpus_allowed=8 ", out.stdout)
+        # Two CPUs on each core, numbered side by side; and only some of them allowed.
+        env = self.made_up_cpus("2-5,8", [0, 0, 1, 1, 2, 2, 3, 3, 4, 4])
+        out = self.start("smallest", "--foreground", "--cpus", "3", **env)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("cpus=3 cpu_list=2,4,8 cpus_allowed=5 ", out.stdout)
+        out = self.start("smallest", "--foreground", "--cpus", "6", **env)
+        self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
+        self.assertIn("6 asked for, this script may run on 5", out.stderr)
+
+    def test_without_the_list_of_cpus_no_limit_is_set(self):
+        out = self.start("smallest", "--foreground", "--cpus", "4", M5_PROC=os.path.join(self.folder, "none"))
+        self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
+        self.assertIn("cannot read the CPUs", out.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.folder, "calls.txt")))
+
+    def test_the_samples_of_the_container(self):
+        # A made-up cgroup: the stand-in for the proving command adds, every tenth of a second, 150,000
+        # microseconds of CPU time, one period and, every second step, a throttled one of 2,000 microseconds;
+        # so the container uses about 1.5 CPUs. The quota is 2 CPUs.
+        cgroup = os.path.join(self.folder, "cgroup")
+        os.makedirs(cgroup)
+        with open(os.path.join(cgroup, "cpu.max"), "w", encoding="ascii") as f:
+            f.write("200000 100000\n")
+        stand_in = os.path.join(self.folder, "intgpt2-sp1")
+        with open(stand_in, encoding="ascii") as f:
+            text = f.read()
+        text = text.replace('sleep "${SECONDS_PER_PROOF:-1}"', """i=0
+while [ "$i" -lt 30 ]; do
+  printf 'usage_usec %d\\nuser_usec 0\\nsystem_usec 0\\nnr_periods %d\\nnr_throttled %d\\nthrottled_usec %d\\n' \\
+    $((150000 * i)) "$i" $((i / 2)) $((2000 * (i / 2))) > "$M5_CGROUP/cpu.stat.new"
+  mv "$M5_CGROUP/cpu.stat.new" "$M5_CGROUP/cpu.stat"
+  i=$((i + 1))
+  sleep 0.1
+done""")
+        with open(stand_in, "w", encoding="ascii") as f:
+            f.write(text)
+        out = self.start("smallest", "--foreground", M5_CGROUP=cgroup)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("cpu_quota=2.00", out.stdout)
+        (samples,) = glob.glob(os.path.join(self.out, "gpu-smallest-*.samples.csv"))
+        with open(samples, encoding="ascii") as f:
+            rows = [line.split(",") for line in f.read().splitlines()]
+        self.assertEqual(rows[0][8:], ["time_unix", "container_cpus", "periods", "throttled_periods", "throttled_s"])
+        moved = [r for r in rows[2:] if r[10] not in ("", "0")]
+        self.assertTrue(moved, rows)
+        for r in moved:
+            self.assertAlmostEqual(float(r[9]), 1.5, delta=0.5, msg=rows)
+            self.assertLessEqual(int(r[11]), int(r[10]), rows)
+        times = [float(r[8]) for r in rows[1:]]
+        self.assertEqual(times, sorted(times))
+        self.assertRegex(out.stdout, r"CONTAINER proof=smallest samples=\d+ mean_cpus=\d+\.\d\d periods=\d+ "
+                                     r"throttled_periods=\d+ throttled_s=\d+\.\d{3}")
+
+    def test_lines_at_level_debug_stay_in_the_file(self):
+        self.stand_in_prints("printf '\\033[2m2026-11-25T01:02:03.456789Z\\033[0m \\033[34mDEBUG\\033[0m a: permit acquired for 1.2s\\n'\n"
+                             "printf '2026-11-25T01:02:04.000001Z  INFO sp1_gpu_server::server: Proving with mode: Compressed\\n'\n"
+                             "printf '2026-11-25T01:02:05.000001Z DEBUG b: Proving shard\\n'\n")
+        out = self.start("smallest", "--foreground")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("INFO sp1_gpu_server::server: Proving with mode: Compressed", out.stdout)
+        self.assertNotIn("DEBUG", out.stdout)
+        self.assertIn("(2 lines at level debug left out here; they are in ", out.stdout)
+        (text,) = glob.glob(os.path.join(self.out, "gpu-smallest-*.prove.txt"))
+        with open(text, encoding="utf-8") as f:
+            self.assertEqual(f.read().count("DEBUG"), 2)
+
+    def test_the_smallest_proof_may_be_left_out(self):
+        out = self.start("16x16", "--foreground", "--skip-smallest")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertEqual(len(self.calls()), 1)
+        self.assertIn("16x16.txt", self.calls()[0])
+        self.assertIn("GPU RUN DONE: 1 proof(s)", out.stdout)
+        out = self.start("smallest", "--foreground", "--skip-smallest")
+        self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
+
+    def test_the_server_s_cpus_and_settings_are_read_from_its_status(self):
+        # A made-up GPU server of process number 4242 with a child 4243, which a stand-in for pgrep names,
+        # with a made-up status and environment in a made-up /proc; only the variables given with --env
+        # may be printed.
+        proc = os.path.join(self.folder, "proc")
+        for pid, comm, cpus in [("4242", "sp1-gpu-server", "0-3"), ("4243", "executor", "0-3")]:
+            os.makedirs(os.path.join(proc, pid))
+            with open(os.path.join(proc, pid, "status"), "w", encoding="ascii") as f:
+                f.write(f"Cpus_allowed_list:\t{cpus}\n")
+            with open(os.path.join(proc, pid, "comm"), "w", encoding="ascii") as f:
+                f.write(comm + "\n")
+        with open(os.path.join(proc, "4242", "environ"), "wb") as f:
+            f.write(b"SECRET=no\0A_B=7\0OTHER=x\0")
+        pgrep = os.path.join(self.folder, "pgrep")
+        with open(pgrep, "w", encoding="ascii") as f:
+            f.write('#!/bin/sh\ncase "$1 $2" in "-x sp1-gpu-server") echo 4242 ;; "-P 4242") echo 4243 ;; *) exit 1 ;; esac\n')
+        os.chmod(pgrep, 0o755)
+        self.stand_in_prints('mkdir -p "$M5_PROC/$$"\nprintf "Cpus_allowed_list:\\t0-3\\n" > "$M5_PROC/$$/status"\nsleep 2\n')
+        out = self.start("smallest", "--foreground", "--env", "A_B=7", M5_PROC=proc, M5_PGREP=pgrep)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("AFFINITY proof=smallest prove=0-3 gpu_server=0-3", out.stdout)
+        self.assertIn("AFFINITY proof=smallest gpu_server_children: executor=0-3", out.stdout)
+        self.assertIn("SERVER-ENV proof=smallest A_B=7", out.stdout)
+        self.assertNotIn("SECRET", out.stdout)
+        self.assertNotIn("OTHER", out.stdout)
 
     def test_the_time_cap(self):
         before = time.monotonic()
@@ -360,7 +526,9 @@ done""")
         self.assertLess(time.monotonic() - before, 30)
 
     def test_arguments(self):
-        for args in [("32x32",), ("--cap-hours", "x"), ("--cap-hours", "0"), ("--other",)]:
+        for args in [("32x32",), ("--cap-hours", "x"), ("--cap-hours", "0"), ("--other",),
+                     ("--label", "a b"), ("--label", ""), ("--cpus", "0"), ("--cpus", "x"), ("--env", "lower=1"),
+                     ("--env", "A_B"), ("--env", "A_B=two words"), ("--env", "1A=1")]:
             out = self.start(*args)
             self.assertEqual(out.returncode, 2, f"{args}: {out.stdout}{out.stderr}")
         # Hints of a request that did not come with the bundle.
@@ -382,6 +550,161 @@ done""")
             time.sleep(0.5)
         self.assertIn("GPU RUN DONE: 1 proof(s)", text)
         self.assertIn("time cap 1 hours", text)
+
+
+# A stand-in for scripts/m5-gpu-run.sh for the tests of scripts/m9-gpu-runs.sh. It writes its arguments
+# to runs.txt; the proving time of a run is the number after its label in M9T_TIMES ("LABEL=SECONDS ...");
+# a label in M9T_REFUSE is refused by the verifier; a label in M9T_FAIL fails as often as it is named there.
+M9_RUN_STAND_IN = """#!/bin/bash
+echo "$*" >> "$STAND_IN/runs.txt"
+request="$1"; label=""
+while [ "$#" -gt 0 ]; do [ "$1" = --label ] && label="$2"; shift; done
+base="${label%-again}"
+calls=$(grep -c -- "--label $base\\(-again\\)\\? " "$STAND_IN/runs.txt" || true)
+named=$(echo "${M9T_FAIL:-}" | tr ' ' '\\n' | grep -cx -- "$base" || true)
+if [ "$calls" -le "$named" ]; then
+  echo "FAILED: the proof of the request $request could not be made"; exit 1
+fi
+case " ${M9T_REFUSE:-} " in *" $label "*) echo "REFUSED proof: a stand-in"; exit 1 ;; esac
+t=$(echo " ${M9T_TIMES:-} " | tr ' ' '\\n' | sed -n "s/^$base=//p")
+n="${request%x*}"
+echo "RUN proof=$request label=$label"
+echo "RESULT prove prover=cuda kind=compressed mode=checked prompt=$n reply=$n prove_s=${t:-900.000} vkey=0x00"
+echo "GPU RUN DONE: 1 proof(s) made and verified, 5 s"
+"""
+# A stand-in for the witness command: writes three made-up values and says so in the form of `intgpt2 witness`.
+WITNESS_STAND_IN = """#!/bin/sh
+while [ "$#" -gt 0 ]; do [ "$1" = --out ] && out="$2"; shift; done
+printf 'abc' > "$out"
+echo "hints values 3 bytes 3 sha256 ${M9T_SHA:-0}"
+"""
+ABC_SHA256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+
+
+class M9Runs(unittest.TestCase):
+    """scripts/m9-gpu-runs.sh with a stand-in for scripts/m5-gpu-run.sh: the configurations, their order and
+    options, the choice of the configuration of the full request, and the stop rules."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.folder = self.tmp.name
+        for name, text in [("run", M9_RUN_STAND_IN), ("witness", WITNESS_STAND_IN)]:
+            path = os.path.join(self.folder, name)
+            with open(path, "w", encoding="ascii") as f:
+                f.write(text)
+            os.chmod(path, 0o755)
+        self.record = os.path.join(self.folder, "record.md")
+        with open(self.record, "w", encoding="ascii") as f:
+            f.write(f"made up for a test\nhints values 3 bytes 3 sha256 {ABC_SHA256}\n")
+
+    def start(self, *args, **env):
+        everything = dict(os.environ)
+        everything.update({"STAND_IN": self.folder, "M9_RUN": os.path.join(self.folder, "run"),
+                           "M9_OUT": os.path.join(self.folder, "out"), "M9_ALL_CPUS": "42",
+                           "M9_WITNESS": os.path.join(self.folder, "witness"), "M9_RECORD": self.record,
+                           "M9_WEIGHTS": os.path.join(self.folder, "run"), "M9T_SHA": ABC_SHA256})
+        everything.update(env)
+        return run([M9, "--machine", "1", "--foreground", *args], env=everything)
+
+    def runs(self):
+        with open(os.path.join(self.folder, "runs.txt"), encoding="ascii") as f:
+            return f.read().splitlines()
+
+    def test_the_configurations_in_order(self):
+        out = self.start("--no-full", M9T_TIMES="m1-R1=900 m1-R2=950 m1-R3=1200 m1-R4=800 m1-R5=790")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        runs = self.runs()
+        self.assertEqual(len(runs), 5, runs)
+        debug = " --env RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,"
+        for line, label in zip(runs, ["R1", "R2", "R3", "R4", "R5"]):
+            self.assertTrue(line.startswith(f"16x16 --foreground --log --cap-hours 1 --label m1-{label}{debug}"), line)
+        self.assertNotIn("--skip-smallest", runs[0])
+        self.assertTrue(runs[1].endswith(" --skip-smallest --cpus 21"), runs[1])
+        self.assertTrue(runs[2].endswith(" --skip-smallest --cpus 10"), runs[2])
+        self.assertTrue(runs[3].endswith(" --skip-smallest --env SP1_WORKER_VERIFY_INTERMEDIATES=false "
+                                         "--env SP1_WORKER_USE_FIXED_PK=true"), runs[3])
+        # R5 is the fastest of R1 to R4, here R4, with eight core workers.
+        self.assertTrue(runs[4].endswith(" --skip-smallest --env SP1_WORKER_VERIFY_INTERMEDIATES=false "
+                                         "--env SP1_WORKER_USE_FIXED_PK=true --env SP1_WORKER_NUM_CORE_WORKERS=8"), runs[4])
+        self.assertIn("every CPU of the container: 42; half: 21; a quarter, at least 8: 10", out.stdout)
+        self.assertTrue(out.stdout.rstrip().splitlines()[-1].startswith("M9 RUNS DONE: 5 run(s) of 16 + 16 tokens ("))
+
+    def test_the_full_request_takes_a_configuration_at_least_5_percent_faster(self):
+        out = self.start(M9T_TIMES="m1-R1=900 m1-R2=950 m1-R3=1200 m1-R4=860 m1-R5=850 m1-full=4000")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        runs = self.runs()
+        self.assertEqual(len(runs), 6, runs)
+        self.assertTrue(runs[5].startswith("512x512 --foreground --log --cap-hours 2 --label m1-full "), runs[5])
+        # 850 s is at most 0.95 times 900 s: R5's configuration.
+        self.assertTrue(runs[5].endswith(" --skip-smallest --env SP1_WORKER_VERIFY_INTERMEDIATES=false "
+                                         "--env SP1_WORKER_USE_FIXED_PK=true --env SP1_WORKER_NUM_CORE_WORKERS=8"), runs[5])
+        self.assertIn("IDENTICAL: the hints of 512 + 512 tokens made here", out.stdout)
+        self.assertIn("the full request is proved with the configuration of m1-R5", out.stdout)
+        self.assertTrue(out.stdout.rstrip().splitlines()[-1].startswith("M9 RUNS DONE: 5 run(s) of 16 + 16 tokens and the full request"))
+
+    def test_the_full_request_takes_r1_otherwise(self):
+        out = self.start(M9T_TIMES="m1-R1=900 m1-R2=950 m1-R3=1200 m1-R4=860 m1-R5=856")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        runs = self.runs()
+        self.assertTrue(runs[5].endswith(" --label m1-full --env RUST_LOG=info,sp1_hypercube::prover::permits=debug,"
+                                         "sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,"
+                                         "sp1_prover::worker=debug --skip-smallest"), runs[5])
+        self.assertIn("the full request is proved with the configuration of m1-R1", out.stdout)
+
+    def test_a_refused_configuration_is_dropped(self):
+        out = self.start("--no-full", M9T_TIMES="m1-R1=900 m1-R2=870 m1-R3=1200 m1-R4=800", M9T_REFUSE="m1-R4")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("run m1-R4: the verifier refused a proof; this configuration is dropped", out.stdout)
+        # R5 starts from the fastest that was not refused, R2.
+        self.assertTrue(self.runs()[4].endswith(" --skip-smallest --cpus 21 --env SP1_WORKER_NUM_CORE_WORKERS=8"))
+
+    def test_a_failed_run_is_made_once_more(self):
+        out = self.start("--no-full", M9T_FAIL="m1-R2")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        labels = [line.split(" --label ")[1].split()[0] for line in self.runs()]
+        self.assertEqual(labels, ["m1-R1", "m1-R2", "m1-R2-again", "m1-R3", "m1-R4", "m1-R5"])
+
+    def test_two_failures_end_the_runs(self):
+        out = self.start("--no-full", M9T_FAIL="m1-R2 m1-R2")
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertEqual(len(self.runs()), 3)
+        self.assertIn("M9 RUNS STOPPED: run m1-R2 failed twice", out.stdout.rstrip().splitlines()[-1])
+
+    def test_too_little_time_left(self):
+        out = self.start("--no-full", M9_CAP_SECONDS="600")
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertIn("M9 RUNS STOPPED: ", out.stdout)
+        self.assertFalse(os.path.exists(os.path.join(self.folder, "runs.txt")))
+        # Enough for the runs of 16 + 16 tokens, not for the full request.
+        out = self.start(M9_CAP_SECONDS="3000", M9T_TIMES="m1-R1=900")
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertIn("too little time left for the full request", out.stdout)
+        self.assertFalse(any(line.startswith("512x512") for line in self.runs()))
+
+    def test_r1_alone(self):
+        out = self.start("--only", "R1")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertEqual(len(self.runs()), 1)
+        self.assertNotIn("hints of 512 + 512", out.stdout)
+
+    def test_the_hints_must_be_those_of_the_record(self):
+        out = self.start(M9T_SHA="1" * 64)
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertIn("the hints are not those of the record of M7", out.stdout)
+        with open(self.record, "a", encoding="ascii") as f:
+            f.write("hints values 3 bytes 3 sha256 " + "1" * 64 + "\n")
+        out = self.start(M9T_SHA="1" * 64)
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertIn("the file of the hints has another SHA-256", out.stdout)
+        self.assertFalse(os.path.exists(os.path.join(self.folder, "runs.txt")))
+
+    def test_arguments(self):
+        for args in [(), ("--machine", "x"), ("--machine", "1", "--only", "R2"), ("--machine", "1", "--cap-hours", "0"),
+                     ("--machine", "1", "--other")]:
+            everything = dict(os.environ, M9_RUN=os.path.join(self.folder, "run"))
+            out = run([M9, "--foreground", *args], env=everything)
+            self.assertEqual(out.returncode, 2, f"{args}: {out.stdout}{out.stderr}")
 
 
 def recorded(path):
