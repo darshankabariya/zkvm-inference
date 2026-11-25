@@ -16,7 +16,10 @@ to its last digit, is taken once. The proving side is the line `RESULT prove` of
 GPT-2 124M made on a GPU, read from the records of milestones M5 and M6 by model/m5_proof.py, which is
 imported, not copied. With --proofs the proving side is read from that record instead, for example that of
 milestone M8 (research/runs/M8-exit-test.md), whose proofs are of another program: the multiples are then
-those of its proofs, and the serving side, the same model of card, stays.
+those of its proofs, and the serving side, the same model of card, stays. A record with several proofs of one
+request, as that of milestone M9 (research/runs/M9-exit-test.md), gets a multiple for each of them, in the
+order of the record; the time of one request served alone and the ratios between requests are then left out
+for that request.
 
 Grades (README.md): "measured" for a value copied from a file, "derived" for arithmetic done here.
 
@@ -107,8 +110,9 @@ def parse(path):
 
 
 def proving_times(records=None):
-    """{n: (prove_s, record)} of the compressed proofs of GPT-2 124M made on a GPU, request n + n, in the
-    records of milestones M5 and M6, or in the records given."""
+    """{n: [(prove_s, record), ...]} of the compressed proofs of GPT-2 124M made on a GPU, request n + n, in the
+    records of milestones M5 and M6, or in the records given, in their order; a proof that a record prints
+    twice, to the last digit, is one proof."""
     m5 = load("m5_proof")
     out = {}
     for path in records or PROOF_RECORDS:
@@ -117,9 +121,9 @@ def proving_times(records=None):
             if (p["command"] == "prove" and p["prover"] == "cuda" and p["kind"] == "compressed"
                     and m5.is_gpt2(p) and p["public_values_bytes"] != "0" and p["prompt"] == p["reply"]):
                 n = int(p["prompt"])
-                if n in out and out[n][0] != float(p["prove_s"]):
-                    sys.exit(f"two proofs of {n} + {n} tokens with different times; this script takes one")
-                out[n] = (float(p["prove_s"]), os.path.relpath(path, os.path.join(HERE, "..")))
+                entry = (float(p["prove_s"]), os.path.relpath(path, os.path.join(HERE, "..")))
+                if entry not in out.setdefault(n, []):
+                    out[n].append(entry)
     return out
 
 
@@ -177,9 +181,9 @@ def print_multiples(b, proofs, records=None):
         if n not in proofs:
             print(f"      no proof of {n} + {n} tokens in {', '.join(os.path.basename(p) for p in records or PROOF_RECORDS)}")
             continue
-        prove, where = proofs[n]
-        print(f"      proved in {prove:.3f} s of proving (measured, {where}): multiple {sci(prove / best)} at the "
-              f"faster level, {sci(prove / mean_all)} over all runs")
+        for prove, where in proofs[n]:
+            print(f"      proved in {prove:.3f} s of proving (measured, {where}): multiple {sci(prove / best)} at the "
+                  f"faster level, {sci(prove / mean_all)} over all runs")
 
 
 def print_singles(singles, proofs):
@@ -330,13 +334,15 @@ def main():
     if not runs:
         sys.exit(f"{shown}: no RESULT full-load line")
     check_runs(runs)
-    proofs = proving_times(records)
-    if records and not proofs:
+    every = proving_times(records)
+    if records and not every:
         sys.exit(f"{records[0]}: no compressed proof of GPT-2 124M made on a GPU")
-    print(f"measured inputs: serving {shown}; proving {', '.join(sorted({w for _, w in proofs.values()}))}")
+    # The single proof of each request that has one; the others are shown in the multiples only.
+    proofs = {n: v[0] for n, v in every.items() if len(v) == 1}
+    print(f"measured inputs: serving {shown}; proving {', '.join(sorted({w for v in every.values() for _, w in v}))}")
     print_runs(runs)
     b = serving_b(runs)
-    print_multiples(b, proofs, records)
+    print_multiples(b, every, records)
     print_singles(singles, proofs)
     print_ratios(runs, b, singles, proofs)
     print_samples(samples)

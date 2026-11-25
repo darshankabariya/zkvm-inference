@@ -1,0 +1,12 @@
+MADE UP FOR A TEST. Not a measurement: lines in the form of the output of a proof whose run raised SP1's GPU server's log to level debug (milestone M9), written by hand for tests/m5/test_m5_proof.py; no number in it may be quoted.
+2026-01-01T00:00:01.000000Z  INFO sp1_gpu_server::server: Running setup
+2026-01-01T00:00:01.500000Z DEBUG setup_tracegen: sp1_hypercube::prover::permits: permit acquired for 300ms 
+2026-01-01T00:00:10.000000Z  INFO sp1_gpu_server::server: Proving with mode: Compressed
+2026-01-01T00:00:12.000000Z DEBUG ProveShard{proof_id=p task_id=t}:core setup and prove:generate all traces:full_tracegen: sp1_gpu_jagged_tracegen: Proving shard
+2026-01-01T00:00:12.000100Z DEBUG ProveShard{proof_id=p task_id=t}:core setup and prove:generate all traces:full_tracegen: sp1_gpu_jagged_tracegen: Cpu  | 10 rows
+2026-01-01T00:00:14.000000Z DEBUG ProveShard{proof_id=p task_id=t}:core setup and prove:generate all traces:acquire: sp1_hypercube::prover::permits: permit acquired for 4s 
+2026-01-01T00:00:15.000000Z DEBUG RecursionReduce{proof_id=p task_id=u}:generate main traces:main_tracegen: sp1_gpu_jagged_tracegen: Proving shard
+2026-01-01T00:00:16.000000Z DEBUG RecursionReduce{proof_id=p task_id=u}:generate main traces:main_tracegen:acquire permit: sp1_hypercube::prover::permits: permit acquired for 1500ms 
+2026-01-01T00:00:21.000000Z DEBUG ProveShard{proof_id=p task_id=t}:core setup and prove:generate all traces:full_tracegen: sp1_gpu_jagged_tracegen: Proving shard
+2026-01-01T00:00:22.000000Z DEBUG ProveShard{proof_id=p task_id=t}:core setup and prove:generate all traces:acquire: sp1_hypercube::prover::permits: permit acquired for 4.000001s 
+2026-01-01T00:00:30.000000Z  INFO sp1_gpu_server::server: Destroying key

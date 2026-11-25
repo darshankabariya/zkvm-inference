@@ -1,0 +1,9 @@
+MADE UP FOR A TEST. Not a measurement: a table in the form of the samples of milestone M9, written by hand for tests/m5/test_m5_proof.py; no number in it may be quoted.
+seconds,gpu_mem_mib,gpu_util_percent,gpu_server_rss_kib,prove_rss_kib,cpu_busy_percent,gpu_server_cpu_percent,prove_cpu_percent,time_unix,container_cpus,periods,throttled_periods,throttled_s
+0,0,0,0,10,,,,1767225609.000000,,,,
+1,10,0,10,10,1.0,100.0,0.0,1767225611.000000,1.00,10,0,0.000
+2,10,90,10,10,1.0,100.0,0.0,1767225613.000000,1.00,10,0,0.000
+3,10,0,10,10,1.0,100.0,0.0,1767225617.000000,1.00,10,0,0.000
+4,10,0,10,10,1.0,100.0,0.0,1767225619.000000,1.00,10,0,0.000
+5,10,0,10,10,1.0,100.0,0.0,1767225621.500000,1.00,10,0,0.000
+6,10,0,10,10,1.0,100.0,0.0,1767225625.000000,1.00,10,0,0.000

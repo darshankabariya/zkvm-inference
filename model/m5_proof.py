@@ -2,9 +2,11 @@
 """Figures derived from proofs of the checked guest (milestones M5 and M6): the integer GPT-2 of SPEC-0003
 proved with SP1's prover (design 2, specs/SPEC-0002-checked-matmul.md).
 
-Run: python3 -I model/m5_proof.py [file...] [--bases file] [--against file...]
+Run: python3 -I model/m5_proof.py [file...] [--bases file] [--against file...] [--beside file...]
      python3 -I model/m5_proof.py --m6
      python3 -I model/m5_proof.py --m8
+     python3 -I model/m5_proof.py --m9
+     python3 -I model/m5_proof.py --permits FILE.prove.txt...
 
 Nothing measured is typed in here. The measured inputs are read from a file, by default the
 recorded transcript research/runs/M5-exit-test.md; the file may also be the output of
@@ -56,6 +58,27 @@ What it prints:
   /sys/fs/cgroup/cpu.stat that the record of M8 quotes, the CPU time and the throttling of the container
   while each proof was made, for the minutes with the GPU mostly idle and for the others.
 
+Since milestone M9 (plan/BUILD-PLAN.md, "Milestone M9"): the log of scripts/m5-gpu-run.sh has a RUN line before
+each proof with the settings of its run (a label, the CPUs it was given, the container's quota, every variable it
+set), and its tables of samples have five more columns: the time of the sample and, from the container's cgroup,
+the CPUs its processes used, the periods counted and those it was throttled in, and the seconds of throttling. For
+a file with RUN lines this prints every proof of GPT-2 124M with the configuration of its run, its proving time,
+the GPU's utilisation on average over its samples, the share of samples with the GPU at 0 %, the CPUs that the
+container and the GPU server used on average, the share of periods throttled, and its proving time over that of
+the first proof of the same request on the same machine; the machine is the part of the label before its first
+"-" (scripts/m9-gpu-runs.sh labels the runs of its machine N mN-R1, mN-R2, ...). --beside file...: each proof of
+GPT-2 124M on a GPU in the file stands beside the proof of the same request by the same program in these files.
+--m9 reads the record of milestone M9, research/runs/M9-exit-test.md, beside the record of milestone M8.
+
+--permits FILE.prove.txt...: the output of a proof whose run raised the GPU server's log to level debug for the
+targets of research/evidence/sp1-findings.md, section H15, with the table of samples of the same name beside it
+(FILE.samples.csv). From the server's lines: the time between `Proving with mode` and `Destroying key`; every
+release of the GPU permit, `permit acquired for` and the time it was held, so when it was taken; the kind of proof
+that held it, from the spans the line names; and in each interval the line `Proving shard`, printed once the
+shard's traces are on the card. Printed: how long the permit was held and free, how much of the holding came before
+`Proving shard`, and for the samples with the GPU at 0 % whether the permit was held then, and if so whether before
+or after that line. These files are not tracked: the record names them with their SHA-256.
+
 A proof of a synthetic model on a CPU gives no projection: its rate is that of another machine, of
 another prover and of a run so short that the fixed work of the prover is most of it.
 """
@@ -71,6 +94,7 @@ M6_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M6-exit-test.md")
 M3_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M3-exit-test.md")
 M7_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M7-exit-test.md")
 M8_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M8-exit-test.md")
+M9_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M9-exit-test.md")
 # The proof of 64 + 64 tokens made after milestone M8; its record has the run of that request in SP1's executor.
 M8_64_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M8-64x64.md")
 # The records that print the text of crates/verifier/program.txt, which pairs a key with a guest file.
@@ -89,6 +113,12 @@ RE_SAMPLES_ROW = re.compile(r"^(\d+),(\d+),(\d+),(\d+),(\d*)$")
 # Since milestone M8 three columns of CPU use follow, each empty where it was not taken.
 SAMPLES_HEADER_CPU = SAMPLES_HEADER + ",cpu_busy_percent,gpu_server_cpu_percent,prove_cpu_percent"
 RE_SAMPLES_ROW_CPU = re.compile(r"^(\d+),(\d+),(\d+),(\d+),(\d*),([0-9.]*),([0-9.]*),([0-9.]*)$")
+# Since milestone M9 five more: the time of the sample, and the container's CPUs, periods, throttled periods and
+# seconds of throttling since the sample before.
+SAMPLES_HEADER_M9 = SAMPLES_HEADER_CPU + ",time_unix,container_cpus,periods,throttled_periods,throttled_s"
+RE_SAMPLES_ROW_M9 = re.compile(r"^(\d+),(\d+),(\d+),(\d+),(\d*),([0-9.]*),([0-9.]*),([0-9.]*),"
+                               r"([0-9.]*),([0-9.]*),(\d*),(\d*),([0-9.]*)$")
+RE_RUN = re.compile(r"^RUN (proof=.*)$")
 RE_SAMPLES_FILE = re.compile(r"([^\s/]+)\.samples\.csv")
 # The lines of scripts/m5-gpu-run.sh around a proof, and SP1's own lines (with --log), whose colours the
 # terminal codes of its logger may still be in.
@@ -149,13 +179,13 @@ def sample_tables(path):
                 m = RE_SAMPLES_FILE.search(line)
                 name, rows = m.group(1) if m else "a table without a name", None
                 continue
-            if line in (SAMPLES_HEADER, SAMPLES_HEADER_CPU):
+            if line in (SAMPLES_HEADER, SAMPLES_HEADER_CPU, SAMPLES_HEADER_M9):
                 rows = []
                 tables.append((name, rows))
                 continue
-            m = RE_SAMPLES_ROW.match(line) or RE_SAMPLES_ROW_CPU.match(line)
+            m = RE_SAMPLES_ROW.match(line) or RE_SAMPLES_ROW_CPU.match(line) or RE_SAMPLES_ROW_M9.match(line)
             if m and rows is not None:
-                # The first five columns as integers; the CPU columns, if any, as numbers or None.
+                # The first five columns as integers; the others, if any, as numbers or None.
                 g = m.groups()
                 rows.append([int(x or 0) for x in g[:5]] + [float(x) if x else None for x in g[5:]])
             else:
@@ -625,6 +655,338 @@ def print_throttling(paths, tables):
                 print(f"    no interval with {what}")
 
 
+def run_fields(text):
+    """The fields of a RUN line: every `key=value`, the settings `env=NAME=VALUE` in a list of their own."""
+    out = {"env": []}
+    for item in text.split():
+        key, _, value = item.partition("=")
+        if key == "env":
+            out["env"].append(value)
+        else:
+            out[key] = value
+    return out
+
+
+def configurations(paths):
+    """[dict] of every proof of the files that a RUN line names, in order: the RUN line's fields (`run`), the
+    proof's name, start and end (seconds since 1970, as the lines `start` and `end` print them) and its RESULT
+    line's fields (`result`), which comes after its line `end`. The lines at the end of a run repeat RUN and
+    RESULT; a proof is taken once, at its line `start`."""
+    out = []
+    for path in paths:
+        pending = None
+        for line in run_lines(path):
+            m = RE_RUN.match(line)
+            if m:
+                pending = run_fields(m.group(1))
+                continue
+            m = RE_RUN_START.match(line)
+            if m:
+                if pending and pending.get("proof") == m.group(2):
+                    out.append({"run": pending, "name": m.group(2), "start": epoch(m.group(1)), "end": None,
+                                "result": None, "path": path})
+                pending = None
+                continue
+            m = RE_RUN_END.match(line)
+            if m and out and out[-1]["name"] == m.group(2) and out[-1]["end"] is None and out[-1]["path"] == path:
+                out[-1]["end"] = epoch(m.group(1))
+                continue
+            m = RE_PROVE.match(line)
+            if m and out and out[-1]["end"] is not None and out[-1]["result"] is None and out[-1]["path"] == path:
+                out[-1]["result"] = dict(fields(m.group(2)), command=m.group(1))
+    return out
+
+
+def table_stats(rows):
+    """Averages and shares of a table of samples: GPU utilisation, samples at 0 %, and where the columns are
+    there, the CPUs of the GPU server and of the container and the share of periods throttled."""
+    mean = lambda xs: sum(xs) / len(xs) if xs else None
+    util = [r[2] for r in rows]
+    server = [r[6] / 100 for r in rows if len(r) > 6 and r[6] is not None]
+    container = [r[9] for r in rows if len(r) > 9 and r[9] is not None]
+    periods = int(sum(r[10] for r in rows if len(r) > 11 and r[10] is not None and r[11] is not None))
+    throttled = int(sum(r[11] for r in rows if len(r) > 11 and r[10] is not None and r[11] is not None))
+    return {"samples": len(rows), "util": mean(util), "zero": util.count(0), "server": mean(server),
+            "container": mean(container), "periods": periods, "throttled": throttled}
+
+
+def describe_run(run):
+    cpus = run.get("cpus", "all")
+    where = "every CPU" if cpus == "all" else f"{cpus} CPUs ({run.get('cpu_list', '?')})"
+    quota = run.get("cpu_quota", "none")
+    where += f"; the container's quota {quota} CPUs" if quota not in ("none", "max") else "; no quota of CPUs"
+    settings = [e for e in run["env"] if not e.startswith("RUST_LOG=")]
+    return where, ", ".join(settings) if settings else "SP1's defaults"
+
+
+def print_configurations(paths, tables):
+    configs = [c for c in configurations(paths) if c["result"] and is_gpt2(c["result"])
+               and c["result"].get("prover") == "cuda"]
+    if not configs:
+        return
+    spans = [(c["name"], c["start"], c["end"]) for c in configs if c["end"] is not None]
+    stats = {}
+    for name, rows in tables:
+        span = window_of(name, spans)
+        if span is not None:
+            stats.setdefault(span, table_stats(rows))
+    print("== every proof of GPT-2 124M with the configuration of its run (its RUN line; proving times, samples and "
+          "counters measured; averages, shares and ratios derived). One proof of each configuration: a ratio between "
+          "two of them is of two runs, not of two configurations")
+    first = {}
+    rows_out = []
+    for c in configs:
+        run, result = c["run"], c["result"]
+        label = run.get("label", "-")
+        machine = label.split("-", 1)[0] if "-" in label else label
+        t = float(result["prove_s"])
+        key = (machine, request_of(result))
+        base = first.setdefault(key, (label, t))
+        where, settings = describe_run(run)
+        st = stats.get((c["name"], c["start"], c["end"]))
+        log = "; SP1's log raised by RUST_LOG" if any(e.startswith("RUST_LOG=") for e in run["env"]) else ""
+        print(f"  {label}, {result['prompt']} + {result['reply']} tokens: {where}; {settings}{log}")
+        line = (f"     proving {t:,.3f} s, {t / base[1]:.3f} times the first proof of this request on machine {machine} "
+                f"({base[0]})")
+        cells = [label, f"{result['prompt']} + {result['reply']}", run.get("cpus", "all"), settings,
+                 f"{t:,.3f}", f"{t / base[1]:.3f}"]
+        if st:
+            line += (f"; {st['samples']} samples: the GPU {st['util']:.1f} % on average, at 0 % in {st['zero']} of them "
+                     f"({100 * st['zero'] / st['samples']:.1f} %)")
+            cells += [f"{st['util']:.1f}", f"{100 * st['zero'] / st['samples']:.1f}"]
+            cpus = []
+            if st["container"] is not None:
+                cpus.append(f"the container {st['container']:.2f}")
+            if st["server"] is not None:
+                cpus.append(f"the GPU server {st['server']:.2f}")
+            if cpus:
+                line += "; CPUs used on average: " + ", ".join(cpus)
+            if st["periods"]:
+                line += f"; throttled in {st['throttled']:,d} of {st['periods']:,d} periods ({100 * st['throttled'] / st['periods']:.1f} %)"
+            cells += [f"{st['container']:.2f}" if st["container"] is not None else "-",
+                      f"{st['server']:.2f}" if st["server"] is not None else "-",
+                      f"{100 * st['throttled'] / st['periods']:.1f} %" if st["periods"] else "-"]
+        else:
+            line += "; no table of samples"
+            cells += ["-"] * 5
+        print(line)
+        rows_out.append(cells)
+    # The first proof of a request on each machine beside the first on the machine before it in the file: the same
+    # configuration only if their RUN lines say so, which the line names.
+    seen = {}
+    for c in configs:
+        label = c["run"].get("label", "-")
+        machine = label.split("-", 1)[0] if "-" in label else label
+        key = request_of(c["result"])
+        seen.setdefault(key, {}).setdefault(machine, (label, float(c["result"]["prove_s"]), describe_run(c["run"])[1]))
+    for key, machines in seen.items():
+        items = list(machines.values())
+        for (la, ta, sa), (lb, tb, sb) in zip(items, items[1:]):
+            same = "the same settings" if sa == sb else "other settings"
+            print(f"  {key[0]} + {key[1]} tokens, the first proof on each of two machines, with {same}: {la} {ta:,.3f} s, "
+                  f"{lb} {tb:,.3f} s; {la} over {lb} {ta / tb:.3f}, {lb} over {la} {tb / ta:.3f}")
+    print("  As a table:")
+    print("  | Run | Tokens | CPUs | Settings | Proving, s | Over the first on its machine | GPU, mean % | Samples at 0 %, "
+          "% | Container CPUs, mean | GPU server CPUs, mean | Periods throttled |")
+    print("  |---|---|---|---|---|---|---|---|---|---|---|")
+    for cells in rows_out:
+        print("  | " + " | ".join(cells) + " |")
+
+
+RE_DEBUG_LINE = re.compile(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+)Z\s+(TRACE|DEBUG|INFO|WARN|ERROR)\s+(.*)$")
+RE_PERMIT = re.compile(r"^(.*?)sp1_hypercube::prover::permits: permit acquired for (\S+)\s*$")
+RE_PROVING_SHARD = re.compile(r"^(.*?)sp1_gpu_jagged_tracegen(?:::\S+)?: Proving shard\s*$")
+RE_TASK = re.compile(r"ProveShard\{[^}]*task_id=([^ }]+)[^}]*\}")
+RE_TRACING_CHUNK = re.compile(r"sp1_prover::worker::prover::core: tracing chunk at clk range")
+DURATION_UNITS = {"s": 1.0, "ms": 1e-3, "µs": 1e-6, "us": 1e-6, "ns": 1e-9}
+
+
+def duration(text):
+    """Seconds of a Duration as Rust's Debug prints it: 1.5s, 812.3ms, 45.6µs, 123ns."""
+    m = re.match(r"^([0-9.]+)(s|ms|µs|us|ns)$", text)
+    if not m:
+        raise ValueError(f"not a duration: {text}")
+    return float(m.group(1)) * DURATION_UNITS[m.group(2)]
+
+
+def permit_kind(spans):
+    """The kind of proof that held a permit, by the spans its line names (sp1-findings.md, H15): a core worker's
+    `core setup and prove` (or `core prove with pk` with a fixed key), its `normalize prove shard`, a compress
+    proof of the tree (task `RecursionReduce`, `main_tracegen`), and the set-up of a key (`setup_tracegen`)."""
+    if "core setup and prove" in spans:
+        return "a core shard"
+    if "core prove with pk" in spans:
+        return "a core shard, with the fixed key"
+    if "normalize prove shard" in spans:
+        return "a normalize proof"
+    if "RecursionReduce" in spans:
+        return "a compress proof"
+    if "setup_tracegen" in spans:
+        return "the set-up of a key"
+    return "other"
+
+
+def permit_intervals(path, tasks=None):
+    """(window, intervals, shards): the proving window (start, end) from the server's lines, every permit as
+    (taken, released, kind) and the times of the lines `Proving shard`, all in seconds since 1970. If `tasks` is a
+    dict, it gets for every task of a core shard (its span `ProveShard`, by task id) the time of its line `tracing
+    chunk at clk range` and its permits, as {"start": t, "permits": [(taken, released, kind)]}."""
+    window, intervals, shards = [None, None], [], []
+    for line in run_lines(path):
+        m = RE_DEBUG_LINE.match(line)
+        if not m:
+            continue
+        t, rest = epoch(m.group(1)), m.group(3)
+        if rest.endswith("Proving with mode: Compressed") and window[0] is None:
+            window[0] = t
+        elif rest.endswith("Destroying key"):
+            window[1] = t
+        mp = RE_PERMIT.match(rest)
+        task = RE_TASK.search(rest) if tasks is not None else None
+        if mp:
+            held = duration(mp.group(2))
+            intervals.append((t - held, t, permit_kind(mp.group(1))))
+            if task:
+                tasks.setdefault(task.group(1), {"start": None, "permits": []})["permits"].append(intervals[-1])
+            continue
+        if task and RE_TRACING_CHUNK.search(rest):
+            tasks.setdefault(task.group(1), {"start": None, "permits": []})["start"] = t
+        if RE_PROVING_SHARD.match(rest):
+            shards.append(t)
+    return tuple(window), intervals, shards
+
+
+def print_permits(paths):
+    print("== the GPU permit of SP1's server while each proof was made, from its lines at level debug "
+          "(research/evidence/sp1-findings.md, section H15; times measured, sums and shares derived)")
+    print("  The server has one permit; a proof holds it from before its shard's traces are on the card until the "
+          "shard is proved. `Proving shard` is printed once the traces are on the card.")
+    import bisect
+    for path in paths:
+        name = os.path.basename(path).replace(".prove.txt", "")
+        tasks = {}
+        (start, end), intervals, shards = permit_intervals(path, tasks)
+        if start is None or end is None:
+            print(f"  {name}: no `Proving with mode` and `Destroying key` lines")
+            continue
+        inside = sorted((a, b, k) for a, b, k in intervals if b > start and a < end)
+        shards.sort()
+        span = end - start
+        held = sum(min(b, end) - max(a, start) for a, b, _ in inside)
+        print(f"  {name}: {span:,.3f} s from `Proving with mode` to `Destroying key`; {len(inside):,d} permits released in "
+              f"it, held {held:,.1f} s in all ({100 * held / span:.1f} %), free {span - held:,.1f} s")
+        # One permit (sp1-findings.md, H15): no interval may begin before the one before it ended.
+        gaps = [b[0] - a[1] for a, b in zip(inside, inside[1:])]
+        if gaps:
+            overlaps = sum(g < 0 for g in gaps)
+            print(f"    {'no two permits overlapped' if not overlaps else f'{overlaps} permits began before the one before ended'}; "
+                  f"the shortest time from a release to the next taking {1000 * min(gaps):.3f} ms")
+        kinds = {}
+        waits = []
+        for a, b, k in inside:
+            i = bisect.bisect_left(shards, a)
+            first = shards[i] if i < len(shards) and shards[i] <= b else None
+            wait = (first - a) if first is not None else None
+            e = kinds.setdefault(k, [0, 0.0, 0.0, 0])
+            e[0] += 1
+            e[1] += b - a
+            if wait is not None:
+                e[2] += wait
+                e[3] += 1
+                waits.append(wait)
+        for k, (n, h, w, nw) in sorted(kinds.items(), key=lambda x: -x[1][1]):
+            print(f"    {k}: {n:,d} permits, held {h:,.1f} s; before its `Proving shard` {w:,.1f} s of it "
+                  f"({100 * w / h if h else 0:.1f} %, over the {nw:,d} with such a line)")
+        if waits:
+            waits.sort()
+            print(f"    from taking a permit to its `Proving shard`: {sum(waits):,.1f} s in all, median {waits[len(waits) // 2]:.3f} s, "
+                  f"largest {waits[-1]:.3f} s")
+        # Where the permit was free: before the first permit, after the last core shard's (the end of the proof,
+        # when only recursion proofs are left), and between.
+        cores = [x for x in inside if x[2].startswith("a core shard")]
+        if inside and cores:
+            head = max(inside[0][0] - start, 0.0)
+            last_core = cores[-1][1]
+            tail_held = sum(min(b, end) - max(a, last_core) for a, b, _ in inside if b > last_core)
+            tail = end - last_core
+            middle = (span - held) - head - (tail - tail_held)
+            print(f"    the permit free: {head:,.1f} s before the first permit; {tail - tail_held:,.1f} s of the "
+                  f"{tail:,.1f} s after the last core shard's permit, when only recursion proofs were left; "
+                  f"{middle:,.1f} s between")
+        print_tasks(tasks, span)
+        samples = path.replace(".prove.txt", ".samples.csv")
+        if not os.path.exists(samples):
+            print("    no table of samples beside it")
+            continue
+        rows = [r for _, rs in sample_tables(samples) for r in rs if len(r) > 8 and r[8] is not None]
+        idle = [r for r in rows if r[2] == 0 and start <= r[8] <= end]
+        counts = {"held, before its `Proving shard`": 0, "held, after its `Proving shard`": 0, "free": 0}
+        starts = [a for a, _, _ in inside]
+        for r in idle:
+            t = r[8]
+            j = bisect.bisect_right(starts, t) - 1
+            if j >= 0 and inside[j][0] <= t <= inside[j][1]:
+                a, b, _ = inside[j]
+                i = bisect.bisect_left(shards, a)
+                first = shards[i] if i < len(shards) and shards[i] <= b else None
+                counts["held, before its `Proving shard`" if first is None or t < first else "held, after its `Proving shard`"] += 1
+            else:
+                counts["free"] += 1
+        busy = [r for r in rows if start <= r[8] <= end]
+        print(f"    samples inside that time: {len(busy)}, with the GPU at 0 % in {len(idle)}; at those moments the permit was "
+              + "; ".join(f"{what} in {n}" for what, n in counts.items()))
+
+
+def print_tasks(tasks, span):
+    """The steps of a core worker's task, from its lines: from `tracing chunk at clk range` (the record of the
+    shard, then its traces, made on the CPU) to taking the core shard's permit; holding it; from releasing it to
+    taking the normalize proof's permit (on the CPU: the verification of the shard proof, if on, and the run of
+    the recursion program); holding that one. The tasks in flight on average are the sum of their times over the
+    proving time."""
+    steps = {"before the core permit": [], "core permit held": [], "between the two permits": [],
+             "normalize permit held": []}
+    total = 0.0
+    for task in tasks.values():
+        core = [x for x in task["permits"] if x[2].startswith("a core shard")]
+        norm = [x for x in task["permits"] if x[2] == "a normalize proof"]
+        if task["start"] is None or len(core) != 1 or len(norm) != 1:
+            continue
+        (ca, cb, _), (na, nb, _) = core[0], norm[0]
+        steps["before the core permit"].append(ca - task["start"])
+        steps["core permit held"].append(cb - ca)
+        steps["between the two permits"].append(na - cb)
+        steps["normalize permit held"].append(nb - na)
+        total += nb - task["start"]
+    n = len(steps["core permit held"])
+    if not n:
+        return
+    def median(xs):
+        xs = sorted(xs)
+        return xs[len(xs) // 2]
+    print(f"    the {n:,d} tasks of a core shard with both permits, each from its `tracing chunk at clk range`: "
+          + "; ".join(f"{what} {sum(xs):,.1f} s in all, median {median(xs):.3f} s" for what, xs in steps.items())
+          + f"; {total / span:.2f} tasks in flight on average")
+
+
+def print_beside(proofs, beside):
+    """Each proof of GPT-2 124M on a GPU beside the proof of the same request by the same program in `beside`."""
+    if not beside:
+        return
+    others, _ = parse(beside)
+    keys = program_keys()
+    print("== each proof beside the proof of the same request by the same program in the other record (proving times "
+          "measured, ratios derived; one proof each, so a ratio is of two runs)")
+    for p in proofs:
+        if not (is_gpt2(p) and p["prover"] == "cuda" and p["kind"] == "compressed"):
+            continue
+        for b in others:
+            if (is_gpt2(b) and b["prover"] == "cuda" and b["kind"] == "compressed" and request_of(b) == request_of(p)
+                    and program_of(b, keys) == program_of(p, keys)):
+                t, u = float(p["prove_s"]), float(b["prove_s"])
+                print(f"  {p['prompt']} + {p['reply']} tokens: {t:,.3f} s of proving here, {u:,.3f} s there: {t / u:.3f} times")
+                break
+
+
 def print_against(proofs, against):
     """Each proof of GPT-2 124M on a GPU beside the proof of the same request by another program in `against`."""
     if not against:
@@ -669,7 +1031,7 @@ def print_against(proofs, against):
 current_tables = []
 
 
-def report(paths, shown, bases=(), bases_shown="", against=()):
+def report(paths, shown, bases=(), bases_shown="", against=(), beside=()):
     proofs, samples = parse(paths)
     if not proofs:
         sys.exit(f"{shown}: no RESULT prove line")
@@ -693,14 +1055,16 @@ def report(paths, shown, bases=(), bases_shown="", against=()):
     tables = [t for path in paths for t in sample_tables(path)]
     current_tables[:] = tables
     print_tables(tables)
+    print_configurations(paths, tables)
     print_against(proofs, against)
+    print_beside(proofs, beside)
     print_stages(paths)
     print_throttling(paths, tables)
     print_timed(paths)
 
 
-USAGE = ("usage: python3 -I model/m5_proof.py [file...] [--bases file] [--against file...], or python3 -I "
-         "model/m5_proof.py --m6, or python3 -I model/m5_proof.py --m8")
+USAGE = ("usage: python3 -I model/m5_proof.py [file...] [--bases file] [--against file...] [--beside file...], or "
+         "python3 -I model/m5_proof.py --m6, --m8 or --m9, or python3 -I model/m5_proof.py --permits FILE.prove.txt...")
 
 
 def main():
@@ -711,13 +1075,24 @@ def main():
     if args == ["--m8"]:
         report([M8_TRANSCRIPT], "research/runs/M8-exit-test.md", against=[DEFAULT_TRANSCRIPT, M6_TRANSCRIPT])
         return
-    against = []
-    if "--against" in args:
-        at = args.index("--against")
-        against = [a for a in args[at + 1:] if not a.startswith("--")]
-        if not against:
+    if args == ["--m9"]:
+        report([M9_TRANSCRIPT], "research/runs/M9-exit-test.md", beside=[M8_TRANSCRIPT])
+        return
+    if args and args[0] == "--permits":
+        if len(args) < 2 or any(a.startswith("--") for a in args[1:]):
             sys.exit(USAGE)
-        del args[at:at + 1 + len(against)]
+        print_permits(args[1:])
+        return
+    lists = {}
+    for option in ("--against", "--beside"):
+        lists[option] = []
+        if option in args:
+            at = args.index(option)
+            lists[option] = [a for a in args[at + 1:] if not a.startswith("--")]
+            if not lists[option]:
+                sys.exit(USAGE)
+            del args[at:at + 1 + len(lists[option])]
+    against, beside = lists["--against"], lists["--beside"]
     bases = []
     if "--bases" in args:
         at = args.index("--bases")
@@ -729,7 +1104,7 @@ def main():
         sys.exit(USAGE)
     # The files are named as they were given, so that a script that scrubs its own paths finds them.
     if args:
-        report(args, ", ".join(args), bases, ", ".join(bases), against)
+        report(args, ", ".join(args), bases, ", ".join(bases), against, beside)
     else:
         report([DEFAULT_TRANSCRIPT], "research/runs/M5-exit-test.md")
 

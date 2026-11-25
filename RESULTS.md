@@ -8,17 +8,20 @@ that name below.
 
 ## Status
 
-Status, 24 Nov 2026: research notes, a cost model, draft specifications, a build plan, and the seven
-milestones of the build plan, M0 to M6, all passed, and after them milestones M7 and M8. There is a command that makes a proof and a verifier for
-it. What they have proved of GPT-2 is three requests on the integer GPT-2 124M, one proof of each, with SP1's
-CUDA prover on a rented NVIDIA L40S, verified on a laptop: 16 prompt and 16 reply tokens, 64 of each, and the
+Status, 25 Nov 2026: research notes, a cost model, draft specifications, a build plan, and the seven
+milestones of the build plan, M0 to M6, all passed, and after them milestones M7, M8 and M9. There is a command that makes a proof and a verifier for
+it. What they have proved of GPT-2 is three requests on the integer GPT-2 124M, one proof of each with each program,
+machine and configuration, with SP1's CUDA prover on rented NVIDIA L40S cards, verified on a laptop: 16 prompt and 16
+reply tokens, 64 of each, and the
 full request of the yardstick, 512 + 512 tokens, in 6358.076 s of proving (measured, one run; milestone M6). A
 cheaper program of the same integer model, that of milestone M7, was then proved on the same hardware: the full
-request in 4673.533 s (measured, one run; milestone M8).
+request in 4673.533 s (measured, one run; milestone M8), and on another rented machine with SP1's own settings changed
+in 2484.701 s (measured, one run; milestone M9).
 No security claim is made for anything here. The time to serve GPT-2 124M was measured after M6, with vLLM on
 one L40S, the model of card of the proofs: proving the full request took 2.05 x 10^5 times the GPU-seconds of
-serving one reply at full load, one L40S against one L40S, and with the program of M7 1.51 x 10^5 times (derived;
-"Serving GPT-2 124M" and "Milestone M8" below). The first build is decided: design 2 below, on GPT-2 124M, in SP1.
+serving one reply at full load, one L40S against one L40S, with the program of M7 1.51 x 10^5 times, and with that
+program on the machine and settings of M9 8.02 x 10^4 times (derived; "Serving GPT-2 124M", "Milestone M8" and
+"Milestone M9" below). The first build is decided: design 2 below, on GPT-2 124M, in SP1.
 Milestone M0, a toolchain spike, has passed: SP1 6.10.0 is installed and its executor runs the spike
 programs in `spike/m0/` on a laptop. Milestone M1 has passed: an integer version of GPT-2 124M exists, with
 two implementations that agree bit for bit and a measured fidelity. Milestone M2 has passed: a guest
@@ -42,7 +45,9 @@ one proof, of one request, made once, on one machine, a compressed proof; no sec
 either. Milestone M7 has passed: a cheaper program, measured in SP1's executor, takes 31.00 % less prover gas and
 14.80 % fewer cycles than that program on the full request, with the same replies and logits (derived; "Milestone
 M7" below). Milestone M8 has passed: that program, proved on the same hardware, took 0.735 times the proving time
-on the full request and 0.852 times on 16 + 16 tokens (derived; "Milestone M8" below). Every number carries a grade (see [`README.md`](README.md), "How numbers are graded").
+on the full request and 0.852 times on 16 + 16 tokens (derived; "Milestone M8" below). Milestone M9 has passed: on a
+machine with more CPUs for its container and with eight of SP1's core workers, the same program proved the full request
+in 0.532 times the proving time of M8 (derived, one proof each; "Milestone M9" below). Every number carries a grade (see [`README.md`](README.md), "How numbers are graded").
 
 ## What is known so far
 
@@ -337,4 +342,40 @@ model/serving.py --proofs research/runs/M8-64x64.md`.
 As on 16 + 16 tokens, the proving time fell by more than the cycles and the gas; the GPU was at 0 % in a larger share
 of the samples than with the program of M3, 38.4 % against 35.2 % (derived), and what it waited for is not
 established. One proof of each request and program; no security claim.
+
+Milestone M9, 24 Nov 2026 (UTC): **feed the GPU.** SP1's GPU server was read in its source
+([`research/evidence/sp1-findings.md`](research/evidence/sp1-findings.md), section H15), and the program of M7 was
+proved under the configurations of the plan on two rented machines with one NVIDIA L40S each: machine 1, a Xeon Gold
+6438M host with a container of 40.96 CPUs, and machine 2, the kind of machine of M5 to M8 (a Xeon Platinum 8558 host,
+23.04 CPUs). Every proof was verified on the laptop against the key of M7, with the same ten changed cases refused for
+each proof of GPT-2 124M. Commands and output: [`research/runs/M9-exit-test.md`](research/runs/M9-exit-test.md).
+Derived figures: `python3 -I model/m5_proof.py --m9`, `python3 -I model/m5_proof.py --permits` on the files of the
+machines, and `python3 -I model/serving.py --proofs research/runs/M9-exit-test.md`.
+
+| 16 + 16 tokens | Proving | Over R1 of its machine | GPU, mean | Samples at 0 % | Permit of the GPU server free | Grade |
+|---|---|---|---|---|---|---|
+| Machine 2, SP1's defaults (M8's kind of machine) | 960.820 s | 1.000 | 39.3 % | 40.5 % | 368.3 s | measured; shares and ratios derived |
+| Machine 1, SP1's defaults (R1) | 510.109 s | 1.000 | 57.9 % | 19.4 % | 70.1 s | as above |
+| Machine 1, 20 CPUs (R2) | 544.724 s | 1.068 | 67.0 % | 11.8 % | 103.3 s | as above |
+| Machine 1, 10 CPUs (R3) | 680.151 s | 1.333 | 42.7 % | 38.7 % | 204.7 s | as above |
+| Machine 1, no verification of each shard, one fixed key (R4) | 498.207 s | 0.977 | 67.7 % | 9.9 % | 64.1 s | as above |
+| Machine 1, R4 and eight core workers (R5) | **426.886 s** | 0.837 | 74.2 % | 4.6 % | 5.1 s | as above |
+
+| 512 + 512 tokens | Proving | Over M8's 4673.533 s | GPU, mean | Samples at 0 % | Permit free | Multiple of serving cost |
+|---|---|---|---|---|---|---|
+| Machine 1, the configuration of R5 | **2484.701 s** | 0.532 | 75.7 % | 2.6 % | 12.3 s of 2481.9 s | **8.02 x 10^4**, from 1.51 x 10^5 |
+
+The full request's row: proving and samples measured; the ratio, shares and multiple derived; one proof, on another
+machine than M8's and with other settings. The multiple is of one L40S over one L40S, as in
+`research/runs/serving-time.md`.
+
+- **What the GPU waited for**, as far as the source and the server's lines at level debug show it: the server has one
+  permit for the card; with SP1's defaults the GPU was idle mostly while no proof held it, that is while each of the four
+  core workers was on a step on the CPU (making a shard's record and traces, verifying a shard proof, running a
+  normalize program). With eight core workers the permit was held 98.8 % of the proving time of 16 + 16 tokens
+  (derived). How much of the time inside the permit the card computed is not established.
+- **The machines differ in more than their CPUs**: the quota of the container, the kernel, the driver and the ECC of the
+  card. Machine 1 took 0.531 times as long as machine 2 with the same defaults (one proof each), but which difference
+  did it is not established; per shard, machine 2 was slower both on the CPU and holding the permit.
+- One proof of each configuration: every ratio above is of two runs. No security claim.
 

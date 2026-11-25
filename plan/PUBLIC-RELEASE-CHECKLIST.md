@@ -36,8 +36,9 @@ Tick every box in one pull request. The switch from private to public is the own
 - [ ] The README says in its first lines what exists: since milestone M5 a command that proves and a
       verifier, and of GPT-2 one proof of each of three requests, of 16 + 16 and 64 + 64 tokens (M5) and of
       the full request of 512 + 512 tokens (M6), and of the cheaper program of M7 one proof each of 16 + 16 and
-      512 + 512 tokens (M8), with no security claim; and the multiple of serving cost of GPT-2 124M measured
-      since on the same model of card, 1.51 x 10^5 for the full request since M8, with what it is not (one L40S
+      512 + 512 tokens (M8), and of that program at M9 six of 16 + 16 tokens, five on one machine and one on a
+      machine of the kind of M8, and one of 512 + 512 tokens, with no security claim; and the multiple of serving cost of GPT-2 124M measured
+      since on the same model of card, 8.02 x 10^4 for the full request since M9, with what it is not (one L40S
       over one L40S, serving untuned, float served and integer proved), if that is still true. Since milestone M2 there is a
       guest program, and since milestone M3 it checks its matrix products instead of computing them; the README
       must not present the check as sound or secure.

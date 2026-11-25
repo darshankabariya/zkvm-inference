@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Tests of model/m5_proof.py on made-up lines. Run: python3 -I tests/m5/test_m5_proof.py
 
-The three files beside this one, made-up-gpu-run.txt, made-up-gpu-run-m8.txt and made-up-cpu-run.txt,
-were written by hand and say so in their first lines. No number in them is a measurement, and none may be quoted.
+The four files beside this one, made-up-gpu-run.txt, made-up-gpu-run-m8.txt, made-up-gpu-run-m9.txt and
+made-up-cpu-run.txt, were written by hand and say so in their first lines. No number in them is a measurement, and none may be quoted.
 """
 
+import importlib.util
 import os
 import subprocess
 import sys
@@ -129,6 +130,123 @@ class Milestone8(unittest.TestCase):
         out = run(os.path.join(HERE, "made-up-gpu-run-m8.txt"))
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertNotIn("== each proof beside the proof of the same request", out.stdout)
+
+
+class Milestone9(unittest.TestCase):
+    """The table of configurations of milestone M9, on made-up-gpu-run-m9.txt, which says that it is made up."""
+
+    def setUp(self):
+        out = run(os.path.join(HERE, "made-up-gpu-run-m9.txt"))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.text = out.stdout
+
+    def test_the_file_says_that_it_is_made_up(self):
+        with open(os.path.join(HERE, "made-up-gpu-run-m9.txt"), encoding="utf-8") as f:
+            self.assertTrue(f.readline().startswith("MADE UP FOR A TEST. Not a measurement"))
+
+    def test_each_proof_once_with_its_configuration(self):
+        self.assertEqual(self.text.count("  m1-R1, 16 + 16 tokens: "), 1)
+        self.assertIn("  m1-R1, 16 + 16 tokens: every CPU; the container's quota 32.00 CPUs; SP1's defaults; SP1's log "
+                      "raised by RUST_LOG", self.text)
+        self.assertIn("  m1-R2, 16 + 16 tokens: 16 CPUs (0-15); the container's quota 32.00 CPUs; "
+                      "SP1_WORKER_NUM_CORE_WORKERS=8; SP1's log raised by RUST_LOG", self.text)
+        self.assertIn("  m2-R1, 16 + 16 tokens: every CPU; no quota of CPUs; SP1's defaults", self.text)
+
+    def test_the_ratio_is_to_the_first_proof_of_the_same_machine(self):
+        self.assertIn("proving 600.000 s, 1.200 times the first proof of this request on machine m1 (m1-R1)", self.text)
+        self.assertIn("proving 700.000 s, 1.000 times the first proof of this request on machine m2 (m2-R1)", self.text)
+
+    def test_the_samples_of_each_proof(self):
+        # m1-R1: utilisation 0, 0, 50 and 100 %; the container 10, 20 and 30 CPUs, the server 10, 20 and 30; 20 of 150
+        # periods throttled.
+        self.assertIn("4 samples: the GPU 37.5 % on average, at 0 % in 2 of them (50.0 %); CPUs used on average: the "
+                      "container 20.00, the GPU server 20.00; throttled in 20 of 150 periods (13.3 %)", self.text)
+        # m2-R1 has no counters of a container.
+        self.assertIn("2 samples: the GPU 20.0 % on average, at 0 % in 1 of them (50.0 %); CPUs used on average: the GPU "
+                      "server 12.00\n", self.text)
+        self.assertIn("| m1-R2 | 16 + 16 | 16 | SP1_WORKER_NUM_CORE_WORKERS=8 | 600.000 | 1.200 | 45.0 | 50.0 | 8.00 | "
+                      "8.00 | 0.0 % |", self.text)
+
+    def test_the_first_proofs_of_two_machines(self):
+        self.assertIn("  16 + 16 tokens, the first proof on each of two machines, with the same settings: m1-R1 500.000 s, "
+                      "m2-R1 700.000 s; m1-R1 over m2-R1 0.714, m2-R1 over m1-R1 1.400", self.text)
+
+    def test_a_file_without_run_lines_has_no_such_table(self):
+        out = run(os.path.join(HERE, "made-up-gpu-run-m8.txt"))
+        self.assertNotIn("configuration of its run", out.stdout)
+
+    def test_beside_the_same_program(self):
+        out = run(os.path.join(HERE, "made-up-gpu-run-m9.txt"), "--beside", os.path.join(HERE, "..", "..", "research",
+                                                                                         "runs", "M8-exit-test.md"))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("  16 + 16 tokens: 500.000 s of proving here, 893.255 s there: 0.560 times", out.stdout)
+        out = run(os.path.join(HERE, "made-up-gpu-run-m9.txt"), "--beside")
+        self.assertNotEqual(out.returncode, 0)
+
+
+class Permits(unittest.TestCase):
+    """--permits on made-up-m9-permits/, two files that say in their first lines that they are made up."""
+
+    PROVE = os.path.join(HERE, "made-up-m9-permits", "gpu-16x16-20260101T000000Z.prove.txt")
+
+    def setUp(self):
+        out = subprocess.run([sys.executable, "-I", SCRIPT, "--permits", self.PROVE], capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.text = out.stdout
+
+    def test_the_files_say_that_they_are_made_up(self):
+        for name in ("gpu-16x16-20260101T000000Z.prove.txt", "gpu-16x16-20260101T000000Z.samples.csv"):
+            with open(os.path.join(HERE, "made-up-m9-permits", name), encoding="utf-8") as f:
+                self.assertTrue(f.readline().startswith("MADE UP FOR A TEST. Not a measurement"), name)
+
+    def test_the_permits_inside_the_proving(self):
+        # The permit of the set-up, released before `Proving with mode`, is left out.
+        self.assertIn("gpu-16x16-20260101T000000Z: 20.000 s from `Proving with mode` to `Destroying key`; 3 permits "
+                      "released in it, held 9.5 s in all (47.5 %), free 10.5 s", self.text)
+
+    def test_by_kind_and_the_wait_for_the_traces(self):
+        self.assertIn("a core shard: 2 permits, held 8.0 s; before its `Proving shard` 5.0 s of it (62.5 %, over the 2 "
+                      "with such a line)", self.text)
+        self.assertIn("a compress proof: 1 permits, held 1.5 s; before its `Proving shard` 0.5 s", self.text)
+        self.assertIn("from taking a permit to its `Proving shard`: 5.5 s in all, median 2.000 s, largest 3.000 s", self.text)
+
+    def test_the_permits_do_not_overlap(self):
+        self.assertIn("no two permits overlapped; the shortest time from a release to the next taking 500.000 ms", self.text)
+
+    def test_where_the_permit_was_free(self):
+        # Free from 10 to 10 s (none), 14 to 14.5, 16 to 18 and, after the last core shard's permit at 22 s, to 30 s.
+        self.assertIn("the permit free: 0.0 s before the first permit; 8.0 s of the 8.0 s after the last core shard's "
+                      "permit, when only recursion proofs were left; 2.5 s between", self.text)
+
+    def test_the_idle_samples_by_the_permit(self):
+        self.assertIn("samples inside that time: 6, with the GPU at 0 % in 5; at those moments the permit was held, before "
+                      "its `Proving shard` in 2; held, after its `Proving shard` in 1; free in 2", self.text)
+
+    def test_the_steps_of_the_tasks_of_core_shards(self):
+        # Task a: tracing chunk at 1 s, core permit 3 to 5 s, normalize 7 to 7.5 s; task b: 2 s, 5 to 6 s, 8 to 9 s.
+        other = os.path.join(HERE, "made-up-m9-permits", "gpu-16x16-20260102T000000Z.prove.txt")
+        with open(other, encoding="utf-8") as f:
+            self.assertTrue(f.readline().startswith("MADE UP FOR A TEST. Not a measurement"))
+        out = subprocess.run([sys.executable, "-I", SCRIPT, "--permits", other], capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("the 2 tasks of a core shard with both permits, each from its `tracing chunk at clk range`: before "
+                      "the core permit 5.0 s in all, median 3.000 s; core permit held 3.0 s in all, median 2.000 s; between "
+                      "the two permits 4.0 s in all, median 2.000 s; normalize permit held 1.5 s in all, median 1.000 s; "
+                      "1.35 tasks in flight on average", out.stdout)
+        self.assertIn("no table of samples beside it", out.stdout)
+
+    def test_durations_as_rust_prints_them(self):
+        spec = importlib.util.spec_from_file_location("m5_proof", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        for text, seconds in [("1.5s", 1.5), ("812.3ms", 0.8123), ("45.6µs", 45.6e-6), ("123ns", 123e-9), ("2us", 2e-6)]:
+            self.assertAlmostEqual(module.duration(text), seconds, places=12)
+        with self.assertRaises(ValueError):
+            module.duration("1.5 s")
+
+    def test_without_a_file_is_an_error(self):
+        out = subprocess.run([sys.executable, "-I", SCRIPT, "--permits"], capture_output=True, text=True)
+        self.assertNotEqual(out.returncode, 0)
 
 
 class After8(unittest.TestCase):

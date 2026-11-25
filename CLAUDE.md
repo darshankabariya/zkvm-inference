@@ -63,9 +63,11 @@ the conversation that produced a file must be able to follow it.
   M3 runs of the checked guest and hands their rates to `designs.py`; `m3_bounds.py` derives the bounds
   of the sums inside the check (SPEC-0002, section 7); `guest_loops.py` prints the inner loops of the
   built guest, and with `--sections` where its code lies; `m4_tamper.py` derives figures from the
-  recorded tamper cases of M4; `m5_proof.py` derives figures from recorded proofs (M5, M6, M8 and the proof
-  of 64 + 64 tokens after M8) and projects only from a proof of GPT-2 124M made on a GPU, and with `--m8` sets
-  the proofs of the program of M7 beside those of M3; `serving.py` derives the time to serve GPT-2 124M from the
+  recorded tamper cases of M4; `m5_proof.py` derives figures from recorded proofs (M5, M6, M8, the proof
+  of 64 + 64 tokens after M8 and M9) and projects only from a proof of GPT-2 124M made on a GPU, and with `--m8` sets
+  the proofs of the program of M7 beside those of M3; since M9 it prints every proof with the configuration of
+  its run, with `--m9` beside the proofs of M8, and with `--permits` the GPU permit of SP1's server from the
+  lines at level debug of a proof's output; `serving.py` derives the time to serve GPT-2 124M from the
   recorded serving run, and the multiple of serving cost of each proof, with `--proofs` of the proofs of another
   record, and with `--design1` the projection of design 1 on the full request at the rates of the proofs of M6
   and M8; `m7_guest.py` derives the cycles
@@ -74,7 +76,7 @@ the conversation that produced a file must be able to follow it.
 - `research/log.md` what was done and found, newest last. `research/evidence/` quotes from primary sources.
   `research/runs/` one transcript per milestone exit test, `serving-time.md` for the serving run of
   GPT-2 124M, and `M8-64x64.md` for the proof of 64 + 64 tokens made after milestone M8: date, machine,
-  versions, commands, output.
+  versions, commands, output. `M9-exit-test.md` holds the runs of milestone M9 on two machines.
 - `scripts/` `test-all.sh` runs every test in the repository; each milestone adds its tests to it.
   `m0-exit-test.sh`, `m1-exit-test.sh`, `m2-exit-test.sh`, `m3-exit-test.sh`, `m4-exit-test.sh`,
   `m5-exit-test.sh` (part A of M5) and `m7-exit-test.sh` are the exit tests of the milestones; since M7
@@ -82,7 +84,9 @@ the conversation that produced a file must be able to follow it.
   `m7-runs.sh 64x64` the run of 64 + 64 tokens after M8. `m1-setup.sh` makes the Python environment, downloads
   GPT-2 124M and converts it. `m5-guard.sh` runs a command with
   a limit on time and memory; `m5-bundle.sh`, `m5-gpu-setup.sh` and `m5-gpu-run.sh` are for the rented
-  GPU machine; `m5-gpu-verify.sh` verifies here a proof that was copied off it.
+  GPU machine, and since M9 `m5-gpu-run.sh` takes the settings of a run (`--env`, `--cpus`); `m9-gpu-runs.sh`
+  made the runs of M9 there, one configuration after another; `m5-gpu-verify.sh` verifies here a proof that
+  was copied off it.
   `m0-extra-runs.sh`, `m2-extra-runs.sh` and `m3-extra-runs.sh` make further runs beside an exit test.
   `env.sh` finds the tools and scrubs machine paths from output. A script that pipes a command into
   `tail` or `grep` sets `pipefail`.
@@ -371,17 +375,49 @@ scripts of M5, and what the GPU waited for as far as the samples show it. The re
   of 64 + 64 tokens after M8 read its record and that of M8.
 - The readings of the container's cgroup files in the record were made by commands of the session on the
   machine, not by a script of the repository; the record says so where it quotes them.
-- What the GPU waited for is not established. In the samples with the GPU at 0 %, SP1's GPU server had been
-  working on the CPUs, but whether the GPU waited for that work, for copies between the machine's memory and the
-  card's, or for something else, the samples cannot tell: SP1 prints nothing during the proof at the level info,
-  and the server's source is not in cargo's registry. Say nothing about what the server does without its source
-  or a finer log.
+- What the GPU waited for is not established by the files of M8. In the samples with the GPU at 0 %, SP1's GPU
+  server had been working on the CPUs, but whether the GPU waited for that work, for copies between the machine's
+  memory and the card's, or for something else, the samples cannot tell: SP1 prints nothing during the proof at the
+  level info. Milestone M9 raised the server's log for the targets that time its permit; its record says what that
+  showed.
+  The server's source is not among SP1's crates in cargo's registry, but it is in SP1's repository, under
+  `sp1-gpu/` (the package `sp1-gpu-server`); milestone M9 read it at the release commit `d83ed91`
+  (`research/evidence/sp1-findings.md`, section H15). Whether the prebuilt server that `scripts/m5-gpu-setup.sh`
+  fetches was built from that source is not established. Say nothing about what the server does without citing
+  that source with file and line, or a log of a run.
 - After M8, on the owner's go-ahead of 24 Nov 2026, the program of M7 proved the request of 64 + 64 tokens
   (`tests/requests/gpt2-64x64.txt`, the request that milestone M5 proved with the program of M3) with the same
   scripts, on a machine of the same kind: `research/runs/M8-64x64.md`. Its cycles and prover gas are those of
   `scripts/m7-runs.sh 64x64` in that record, which `model/m5_proof.py` reads.
 - One proof of each request and program, each made on one machine. No security claim. The proofs are kept
   outside git, and nothing of the rental is in a tracked file.
+
+## Feeding the GPU (milestone M9)
+
+SP1's GPU server read in its source, and the program of M7 proved under several configurations of machine, CPU
+count and SP1's settings on two rented machines with one NVIDIA L40S each: on machine 1, 16 + 16 tokens five times
+(R1 to R5) and the full request once with the fastest configuration; on machine 2, the kind of machine of M8, R1
+alone. The record is `research/runs/M9-exit-test.md`; the plan is `plan/BUILD-PLAN.md`, "Milestone M9".
+
+- What it is: `research/evidence/sp1-findings.md`, section H15 (how the server starts, the settings it reads from
+  its environment, which it inherits from the proving command, its one GPU permit, the log lines that time it);
+  `scripts/m5-gpu-run.sh` with `--env`, `--cpus` (`taskset`), `--label` and `--skip-smallest`, and the container's
+  counters in its samples; `scripts/m9-gpu-runs.sh`, which ran the configurations one after another on a machine;
+  `model/m5_proof.py --m9` (the table of configurations) and `--permits` (the permit from the server's lines at
+  level debug, which stay in each proof's `.prove.txt`, not in the log).
+- No change to SP1, to the program or to `crates/verifier/program.txt`; a setting is an environment variable that
+  SP1 reads. `SP1_WORKER_VERIFY_INTERMEDIATES=false` turns off SP1's own check of each shard proof: the final proof
+  is still verified on the machine and here. A patch that the reading suggests is written down in H15, not made.
+- What the GPU waited for, as far as the source and the logs show it: with SP1's defaults the GPU was idle mostly
+  while no proof held the server's permit, that is while every core worker was on a step on the CPU; eight core
+  workers kept the permit held 98.8 % of the proving time of 16 + 16 tokens (section 9 of the record). How much of
+  the time inside the permit the card computed, and why machine 2 was slower per shard, are not established.
+- One proof of each configuration: a ratio between two is of two runs, and the record says so where it quotes one.
+  The machines differ in their CPUs, the quota of their containers, kernel, driver and the ECC of the card; say so
+  wherever machine 1 and machine 2, or machine 1 and M8, are compared.
+- The `.prove.txt` files of the machines (too large to track; compressed with `xz` for the copy) are not tracked; the
+  record names them with their SHA-256. No security claim, and nothing of the
+  rental in a tracked file.
 
 ## When a figure in `docs/` changes
 
