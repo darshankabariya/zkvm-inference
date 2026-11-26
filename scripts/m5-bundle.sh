@@ -4,6 +4,9 @@
 #
 #   scripts/m5-bundle.sh                 the request of 16 + 16 tokens
 #   scripts/m5-bundle.sh 16x16 64x64     more than one request: 16x16, 64x64 or 512x512
+#   scripts/m5-bundle.sh --model gemma3 16x16 512x512
+#                                        since milestone M10: the same for the integer Gemma 3
+#                                        (scripts/m10-setup.sh first). --model gpt2 is the default
 #
 # Prerequisites: README.md, "Set up", and scripts/m1-setup.sh (the integer weights file). Nothing may
 # be uncommitted: the code in the bundle is what `git archive HEAD` gives.
@@ -16,18 +19,42 @@
 #   commit.txt          the commit the archive was made from
 #   intgpt2-guest       the guest program file, which must be the recorded one
 #                       (crates/verifier/program.txt): the GPU machine builds no guest
-#   gpt2-int.bin        the integer weights file of GPT-2 124M
-#   requests/           for each request, and for the smallest proof, the request file and the hints
+#   intgemma3-guest     since milestone M10: the guest program file of the integer Gemma 3, which must
+#                       be the one of crates/verifier-gemma3/program.txt. Both are in every bundle: the
+#                       command that proves is built with both
+#   gpt2-int.bin        the integer weights file of GPT-2 124M; with --model gemma3, gemma3-int.bin,
+#                       that of Gemma 3 270M, in its place
+#   requests/           for each request, and for the smallest proof, the request file and the hints.
+#                       With --model gemma3 the hints of 512x512 are left out, 1,273,118,720 bytes:
+#                       the bundle has the line that the witness command printed about them
+#                       (512x512.hints.line), and the machine makes them again and holds them to it
 #   SHA256SUMS          the SHA-256 of each of these
-# GPT-2's weights and the hints are never tracked; this file is for the rented GPU machine.
+# The weights and the hints are never tracked; this file is for the rented GPU machine.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 cd "$ROOT"
-require_m1_setup
 
-W="$M1_WEIGHTS"
+MODEL=gpt2
+if [ "${1:-}" = "--model" ]; then
+  MODEL="${2:-}"
+  shift 2
+fi
+# What names the model: its weights file, the token files its requests are made from, the synthetic
+# model of the smallest proof, and the prefix of its tracked requests.
+case "$MODEL" in
+  gpt2)
+    require_m1_setup
+    W="$M1_WEIGHTS"; PROMPTS=tests/prompts/prompts.tokens.txt; LONG=tests/prompts/long.tokens.txt
+    SMALL=synth-c ;;
+  gemma3)
+    require_m10_setup
+    W="$M10_WEIGHTS"; PROMPTS=tests/prompts/gemma3.prompts.tokens.txt; LONG=tests/prompts/gemma3.long.tokens.txt
+    SMALL=gemma3-synth-c ;;
+  *) echo "unknown model $MODEL: gpt2 or gemma3" >&2; exit 2 ;;
+esac
 INT=target/release/intgpt2
 GUEST=crates/guest/target/elf-compilation/riscv64im-succinct-zkvm-elf/release/intgpt2-guest
+GUEST2=crates/guest-gemma3/target/elf-compilation/riscv64im-succinct-zkvm-elf/release/intgemma3-guest
 OUT=out/m5
 DIR="$OUT/m5-bundle"
 
@@ -44,16 +71,19 @@ if [ -n "$(git status --porcelain)" ]; then
   echo "refused: there are uncommitted changes, and the bundle is made from HEAD" >&2
   exit 1
 fi
-if [ ! -f "$GUEST" ]; then
-  echo "missing: the guest program file. Build it with (cd crates/sp1 && cargo build --release)" >&2
-  exit 1
-fi
-WANT="$(sed -n 's/^elf_sha256 //p' crates/verifier/program.txt)"
-GOT="$(sha256_of "$GUEST")"
-if [ "$GOT" != "$WANT" ]; then
-  echo "refused: the guest program file has sha256 $GOT, recorded is $WANT" >&2
-  exit 1
-fi
+for pair in "$GUEST crates/verifier/program.txt" "$GUEST2 crates/verifier-gemma3/program.txt"; do
+  set -- $pair
+  if [ ! -f "$1" ]; then
+    echo "missing: the guest program file $1. Build it with (cd crates/sp1 && cargo build --release)" >&2
+    exit 1
+  fi
+  WANT="$(sed -n 's/^elf_sha256 //p' "$2")"
+  GOT="$(sha256_of "$1")"
+  if [ "$GOT" != "$WANT" ]; then
+    echo "refused: the guest program file $1 has sha256 $GOT, recorded in $2 is $WANT" >&2
+    exit 1
+  fi
+done
 [ -x "$INT" ] || cargo build --release
 
 rm -rf "$DIR"
@@ -61,29 +91,37 @@ mkdir -p "$DIR/requests"
 git archive --format=tar --prefix=zkvm-inference/ HEAD > "$DIR/repo.tar"
 git rev-parse HEAD > "$DIR/commit.txt"
 cp "$GUEST" "$DIR/intgpt2-guest"
-cp "$W" "$DIR/gpt2-int.bin"
+cp "$GUEST2" "$DIR/intgemma3-guest"
+cp "$W" "$DIR/$MODEL-int.bin"
 
-# The smallest proof: the checked guest on the synthetic model synth-c, as scripts/m5-exit-test.sh
-# proves it on the CPU. Its weights file is in the repository.
-"$INT" make-request --weights tests/fixtures/synth-c.bin --tokens tests/fixtures/synth-c.tokens.txt \
+# The smallest proof: the checked guest on the synthetic model synth-c (gemma3-synth-c for the integer
+# Gemma 3), as scripts/m5-exit-test.sh proves it on the CPU. Its weights file is in the repository.
+"$INT" make-request --weights "tests/fixtures/$SMALL.bin" --tokens "tests/fixtures/$SMALL.tokens.txt" \
   --id s0 --prompt 4 --new 5 > "$DIR/requests/smallest.txt"
-"$INT" witness --weights tests/fixtures/synth-c.bin --request "$DIR/requests/smallest.txt" \
+"$INT" witness --weights "tests/fixtures/$SMALL.bin" --request "$DIR/requests/smallest.txt" \
   --out "$DIR/requests/smallest.hints.bin" | grep '^hints '
 
 for r in "${REQUESTS[@]}"; do
   n="${r%x*}"
   case "$r" in
-    16x16) tokens=tests/prompts/prompts.tokens.txt; id=p01 ;;
-    *) tokens=tests/prompts/long.tokens.txt; id=long1024 ;;
+    16x16) tokens="$PROMPTS"; id=p01 ;;
+    *) tokens="$LONG"; id=long1024 ;;
   esac
   request="$DIR/requests/$r.txt"
   "$INT" make-request --weights "$W" --tokens "$tokens" --id "$id" --prompt "$n" --new "$n" > "$request"
-  if [ -f "tests/requests/gpt2-$r.txt" ] && ! cmp -s "$request" "tests/requests/gpt2-$r.txt"; then
-    echo "refused: the request made from this weights file is not the tracked tests/requests/gpt2-$r.txt;" >&2
+  if [ -f "tests/requests/$MODEL-$r.txt" ] && ! cmp -s "$request" "tests/requests/$MODEL-$r.txt"; then
+    echo "refused: the request made from this weights file is not the tracked tests/requests/$MODEL-$r.txt;" >&2
     echo "         this machine's weights file is not the recorded one" >&2
     exit 1
   fi
-  "$INT" witness --weights "$W" --request "$request" --out "$DIR/requests/$r.hints.bin" | grep '^hints '
+  if [ "$MODEL" = gemma3 ] && [ "$r" = 512x512 ]; then
+    # Too large to carry: the line about them goes into the bundle, and the machine makes them again.
+    "$INT" witness --weights "$W" --request "$request" --out "$OUT/gemma3-512x512.hints.bin" |
+      grep '^hints ' | tee "$DIR/requests/$r.hints.line"
+    rm -f "$OUT/gemma3-512x512.hints.bin"
+  else
+    "$INT" witness --weights "$W" --request "$request" --out "$DIR/requests/$r.hints.bin" | grep '^hints '
+  fi
 done
 
 # SHA256SUMS in the format of sha256sum, then the tar. Python writes it, because the tar programs of
