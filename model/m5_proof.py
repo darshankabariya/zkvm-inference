@@ -1202,6 +1202,13 @@ def print_chunks(paths):
             longest = max(b for b in bands if 100 * bands[b][0] >= len(spans))
             rate = lambda b: SP1_ELEMENT_THRESHOLD * per_cycle * bands[b][0] / bands[b][1]
             commonest[name] = (most, rate(most), longest, rate(longest), result)
+    counted = [(name, len(chunk_spans(path)[0]), counts_of(chunk_spans(path)[1], recorded, keys))
+               for path in paths for name in [os.path.basename(path).replace(".prove.txt", "")]
+               if chunk_spans(path)[1] and "prompt" in chunk_spans(path)[1]
+               and counts_of(chunk_spans(path)[1], recorded, keys)]
+    for (a, na, ca), (b, nb, cb) in zip(counted, counted[1:]):
+        print(f"  {a} against {b}: {na:,d} shards against {nb:,d}, {na / nb:.3f} times, for {ca[0] / cb[0]:.3f} times the "
+              f"cycles and {ca[1] / cb[1]:.3f} times the PGU")
     step = weight_pass_step()
     for name, (most, dense, longest, sparse, result) in commonest.items():
         if most == longest or not step or not is_model(result) or is_gpt2(result):
@@ -1237,6 +1244,9 @@ def report(paths, shown, bases=(), bases_shown="", against=(), beside=(), other_
             if any(mark in s for s in sources)]
     counts_from = "research/runs/M3-exit-test.md" + (" and " + " and ".join(more) + ", as the line of each proof says"
                                                      if more else "")
+    if more and not any(is_gpt2(p) for p in proofs):
+        # A file with no proof of GPT-2 124M takes nothing from the record of milestone M3.
+        counts_from = " and ".join(more) + ", as the line of each proof says"
     print(f"measured inputs: {shown}; {starts}cycles and PGU of {names_of(proofs)}: {counts_from}")
     print_proofs(proofs, recorded)
     print_cpu_note(proofs)

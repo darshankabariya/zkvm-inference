@@ -251,6 +251,14 @@ class Chunks(unittest.TestCase):
         # The comparison with the pass over a weight matrix is for the second model only.
         self.assertNotIn("the commonest band", out.stdout)
 
+    def test_two_proofs_with_cycles_are_set_side_by_side(self):
+        out = run("--chunks", self.WITH_RESULT, self.WITH_RESULT)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("gpu-16x16-20260104T000000Z against gpu-16x16-20260104T000000Z: 2 shards against 2, 1.000 times, "
+                      "for 1.000 times the cycles and 1.000 times the PGU", out.stdout)
+        # A file without a RESULT line has no cycles, and is not set beside another.
+        self.assertNotIn(" against ", run("--chunks", self.PLAIN, self.WITH_RESULT).stdout)
+
     def test_a_file_without_such_lines_and_a_missing_argument(self):
         out = run("--chunks", os.path.join(HERE, "made-up-gpu-run.txt"))
         self.assertEqual(out.returncode, 0, out.stderr)
