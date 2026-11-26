@@ -7,6 +7,11 @@ Run: python3 -I model/m10_gemma3.py            from the specification: the produ
                                                from the recorded runs of the guest in SP1's executor
                                                (research/runs/M10-exit-test.md by default), beside those
                                                of GPT-2 124M with the program of milestone M7
+     python3 -I model/m10_gemma3.py --calibration [report]
+                                               from the report the converter wrote beside the weights file
+                                               (out/gemma3-convert-report.json by default, not tracked): the
+                                               largest values its float copy saw on the calibration text, beside
+                                               what the formats of SPEC-0004 hold
      python3 -I model/m10_gemma3.py --tamper [file]
                                                from the tamper cases of the same record: how many, which
                                                requirement of the guest refused how many, how far the guest
@@ -395,14 +400,46 @@ def from_the_tamper_cases(path):
               f"{sweep['rejected']:,d} rejected by the expected check, {sweep['otherwise']} otherwise")
 
 
+def from_the_calibration(path):
+    """What the converter's float copy saw on the calibration text (SPEC-0004, section 8), from its report."""
+    import json
+
+    if not os.path.exists(path):
+        sys.exit(f"{path} does not exist; scripts/m10-setup.sh writes it")
+    with open(path, encoding="utf-8") as f:
+        report = json.load(f)
+    seen = report["largest_seen_in_calibration"]
+    flat = lambda v: [x for item in v for x in (flat(item) if isinstance(item, list) else [item])]
+    print(f"== the largest magnitudes that the converter's float copy saw on the calibration text, "
+          f"{report['calibration_texts']} texts and {report['calibration_tokens']} tokens (measured; the weights file "
+          f"of this report has the SHA-256 {report['sha256']})")
+    names = [("resid", "the residual stream"), ("q_raw", "queries before their norm"), ("k_raw", "keys before their norm"),
+             ("attn_out", "the output of product 4, before its norm"), ("mlp_out", "the output of product 6, before its norm"),
+             ("q", "queries after norm and rotation"), ("k", "keys after norm and rotation"), ("v", "values")]
+    for key, what in names:
+        per_block = [max(flat([row])) for row in seen[key]]
+        print(f"   {what:<44} {max(per_block):>12,.1f} in block {per_block.index(max(per_block))}; the smallest of the "
+              f"blocks' largest values {min(per_block):,.1f}")
+    largest = max(flat(seen["resid"]))
+    holds = (RES_MAX + 1) / 256
+    print(f"   the residual stream is kept in units of 2^-8 within RES_MAX = 2^26 - 1, which holds magnitudes up to "
+          f"{holds:,.0f}: {holds / largest:.2f} times the largest seen (derived)")
+    first = (M1.RES_MAX + 1) / 1024
+    print(f"   the format of SPEC-0003, units of 2^-10 within 2^24 - 1, holds magnitudes up to {first:,.0f}: "
+          f"{'less' if first < largest else 'more'} than the largest seen here (derived)")
+
+
 def main():
     args = sys.argv[1:]
+    if args[:1] == ["--calibration"]:
+        from_the_calibration(args[1] if len(args) > 1 else os.path.join(HERE, "..", "out", "gemma3-convert-report.json"))
+        return
     if args[:1] == ["--runs"]:
         from_the_runs(args[1] if len(args) > 1 else DEFAULT_RECORD)
     elif args[:1] == ["--tamper"]:
         from_the_tamper_cases(args[1] if len(args) > 1 else DEFAULT_RECORD)
     elif args:
-        sys.exit("usage: python3 -I model/m10_gemma3.py [--runs [file] | --tamper [file]]")
+        sys.exit("usage: python3 -I model/m10_gemma3.py [--runs [file] | --tamper [file] | --calibration [report]]")
     else:
         from_the_specification()
 

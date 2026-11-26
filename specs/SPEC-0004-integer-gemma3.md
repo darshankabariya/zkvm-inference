@@ -456,9 +456,10 @@ the float model, not what the forward pass computes for the file it wrote.
 - **Matrices, multipliers and shifts** as in `SPEC-0003`, section 8: one scale per row, never -128, `M[i] /
   2^K` for (unit of the input) x (scale of row `i`) / (unit of the output).
 - **Why the residual stream is wider.** On the calibration text the float model's residual stream reaches
-  about 104,000 in magnitude at the first position and about 52,000 elsewhere, with a root mean square
-  between 1 and about 1,500 (measured by the converter's float copy; `research/runs/M10-exit-test.md`).
-  Units of 2^-8 within 2^26 hold 262,144.
+  104,162 in magnitude (measured by the converter's float copy; `python3 -I model/m10_gemma3.py
+  --calibration` prints it from the converter's report, and `research/runs/M10-exit-test.md` has the
+  output). Units of 2^-8 within 2^26 hold 262,144; the format of `SPEC-0003`, units of 2^-10 within 2^24,
+  holds 16,384.
 - **Gains.** `1 + w` of the float model in units of 2^-16. For the last norm the column factors of the
   head (below) are multiplied in.
 - **Epsilon.** The float model's 10^-6 in the square of the unit of the norm's input, at least 1.
@@ -508,8 +509,8 @@ scores, attention weights, GELU) have its bounds. The steps that are new:
 | 4.3 | `m[j] * G[j]`, plus rounding | below 2^61 | `G[j]` is an int32 |
 | 4.3 | `o[j]` | below 2^41 | that product shifted by 20 |
 | 4.6 | an entry of `Rot`, plus the rounding of 4.7, step 4 | below 2^63 | two products of an `o[j]` and a table entry within 2^20, each below 2^61; rounding adds at most 2^61 |
-| 4.7, 4.9 | `x[t][j] + rshr(y[j], 12)` | below 2^30 | a residual value plus an `o[j]` shifted by 12 |
-| 4.9 | `Gelu(g[i]) * up[i]`, plus rounding | below 2^56 | a GELU value is an int32 or at most 2^30; `up[i]` is within 2^24 |
+| 4.7, 4.9 | `x[t][j] + rshr(y[j], 12)` | below 2^29 | a residual value plus an `o[j]` shifted by 12 |
+| 4.9 | `Gelu(g[i]) * up[i]`, plus rounding | below 2^55 | a GELU value is an int32 or at most 2^30; `up[i]` is within 2^24 |
 | 4.4 | `hid[i]`, plus rounding | below 2^44 | that product shifted by 12; rounding adds at most 2^29 |
 
 The rows were listed by hand from section 4: the script checks the arithmetic, not that the list is

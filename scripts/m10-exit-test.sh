@@ -26,7 +26,8 @@
 #   6. the tamper cases on the request of 16 + 16 tokens, natively and through the guest;
 #   7. a proof of the second guest on a synthetic model with SP1's CPU prover, accepted by the second
 #      verifier and refused by the first; the proofs and files the second verifier must refuse;
-#   8. the figures that model/m10_gemma3.py derives from the lines above;
+#   8. the figures that model/m10_gemma3.py derives from the specification, from the converter's report
+#      and from the lines above;
 #   9. what the second architecture touched: model/m10_touched.py.
 # No security claim: a tamper case or a refusal that passes shows that this change was refused, and
 # nothing about changes that were not tried. A CPU proof of a synthetic model says nothing about Gemma
@@ -303,6 +304,8 @@ run "(cd crates/verifier-gemma3 && INTGPT2_PROOFS=$ROOT/$P cargo test --release 
 
 say "Derived figures: from the specification"
 run "python3 -I model/m10_gemma3.py"
+say "What the converter saw on the calibration text when scripts/m10-setup.sh made the weights file of this checkout (SPEC-0004, section 8)"
+run "python3 -I model/m10_gemma3.py --calibration"
 say "Derived figures: from the runs above, beside GPT-2 124M with the program of milestone M7"
 run "python3 -I model/m10_gemma3.py --runs $LOG"
 say "Derived figures: the tamper cases"
