@@ -2511,7 +2511,9 @@ The machine proved 16 + 16 tokens and began the full request. The laptop then we
 The machine went on alone and was stopped by the timer the session had set on it, with its disk kept; when the
 laptop woke, the machine could not be started again, its card being in use. A second machine, the last the owner had
 allowed, was reached over a route that lost 10 to 25 % of the packets, and the bundle did not arrive; the owner had it
-given back. The first machine is stopped with its disk. Whether it holds a proof of the full request is not known.
+given back. A third, allowed later that night, had the same kind of route (one stream carried 25 kB/s, 64 streams at
+once about 1 MB/s, which would have done); the owner dropped the attempt for the day. The first machine is stopped
+with its disk. Whether it holds a proof of the full request is not known.
 
 ### Incidents and lessons
 

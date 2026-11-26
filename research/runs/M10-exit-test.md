@@ -96,6 +96,7 @@ the session, which the record says where it quotes them):
 | about 14:58 | the machine was stopped by the timer that the session had set on it for five hours after its start, with its disk kept. Whether the proof of the full request had ended is not known |
 | 19:49 | the machine was asked to start again; it did not, no card being free on its host |
 | 19:58 to 20:22 | a second machine (the second and last rental the owner had allowed) was rented and reached; the route to it lost 10 to 25 % of the packets and one stream carried 26 kB/s (commands of the session), so the bundle did not arrive; by the owner's decision it was given back, nothing having run on it |
+| 20:34 to 20:40 | a third machine, which the owner then allowed, was reached over the same kind of route (25 kB/s on one stream; about 1 MB/s over 64 streams at once, which would have done); the owner dropped the attempt for the day and it was given back, nothing having run on it |
 
 The first machine is stopped with its disk; if it starts again, the files of the full request can be copied off and the
 proof, if there is one, verified here.
@@ -120,9 +121,9 @@ the owner's decision, stop that part": this is where part B stands.
 ## Open, for the owner
 
 1. **How to finish part B.** (a) Wait for the stopped machine to start again and copy its files off: a few minutes
-   of rental if the proof of the full request is there; then the serving run and nothing else is missing. (b) A third
-   rental, which the plan's "at most two rentals" does not allow: both proofs and the serving run again on another
-   machine, about three hours. (c) Record M10 as it stands and go on.
+   of rental if the proof of the full request is there; then the serving run and nothing else is missing. (b) Another
+   rental: both proofs and the serving run again on another machine, about three hours. (c) Record M10 as it stands
+   and go on. On 26 Nov 2026 (UTC) the owner said the milestone is to be completed and will take it up the next day.
 2. **The serving files.** The plan has the model's files for serving copied to the rented machine from the laptop. Over
    a route like the second machine's that is not practical (575 MB). The machine could fetch them itself from the copy
    without a form, with no token, and check them against the pinned SHA-256: allowed?
@@ -2119,3 +2120,142 @@ measured inputs: research/runs/M10-exit-test.md; cycles and PGU of Gemma 3 270M:
       0.32 s      58,048,512 bytes =  0.06 GB  /usr/bin/time -l env -u PROTOC cargo build --release --locke ... '^(warning|error|    Finished)| real |maximum resident'
       0.41 s       8,257,536 bytes =  0.01 GB; footprint 0.01 GB  /usr/bin/time -l crates/verifier-gemma3/target/release/intgp ... 3df --semantics intgemma3-v1 2>&1 && echo 'exit code 0'
 ```
+
+### 11. What the second architecture touched, at the commit that holds this file's first version
+
+The table of section 2 again, at commit `c997fa9`: the documents and this record are in it.
+
+```
+$ git rev-parse HEAD
+c997fa9913e1895aa0b604161d25c74cf56314ea
+$ python3 -I model/m10_touched.py
+== what milestone M10 touched: git diff --numstat a8e8ad0 c997fa9 (derived)
+   144 files; 16,343 lines added, 310 lines removed
+   area                               new files  changed  deleted  lines added  lines removed
+   specification                              1        0        0          564              0
+   converter and Python references           13        7        0        1,693             24
+   model: the first one                       1        1        0           53              0
+   model: the second one                      6        0        0          916              0
+   guest: the first program                   0        0        0            0              0
+   guest: the second program                  7        0        0        1,424              0
+   claim                                      0        0        0            0              0
+   check                                      0        3        0          154              0
+   verifier: its code                         0        0        0            0              0
+   verifier: its lockfile                     0        1        0            8              0
+   verifier: the second build                13        0        0        2,327              0
+   tests and their data                      42        7        0        3,909              5   (3 binary)
+   prover, host side                          1       12        0          632            140
+   scripts                                    5        7        0        1,029             88
+   cost model                                 2        2        0          875             27
+   documents and records                      2       11        0        2,759             26
+== the paths that must not change (plan/BUILD-PLAN.md, "What must not change")
+   crates/check/src/                    3 file(s), +154 -0: checked.rs changed +50 -0, lib.rs changed +5 -0, request.rs changed +99 -0
+                                        the check: field, challenges, the three checks, Checked; no line that was there before was changed or removed
+   crates/verifier/src/                 no file touched                      the verifier's code
+   crates/verifier/program.txt          no file touched                      the program of the integer GPT-2 that the verifier accepts
+   crates/guest/                        no file touched                      the guest of the integer GPT-2
+   crates/claim/                        no file touched                      the claim of SPEC-0001 as bytes
+   crates/model/src/                    2 file(s), +53 -0: lib.rs changed +7 -0, shape.rs new +46 -0
+                                        the integer GPT-2; no line that was there before was changed or removed
+   specs/SPEC-0001-claim.md             no file touched                      the claim
+   specs/SPEC-0002-checked-matmul.md    no file touched                      the check's specification
+   specs/SPEC-0003-integer-gpt2.md      no file touched                      the integer GPT-2's specification
+   tests/expected/gpt2-int              no file touched                      the recorded digests of GPT-2 124M
+   tests/requests/gpt2-                 no file touched                      the recorded requests of GPT-2 124M
+== SP1: no file of SP1 is in this repository; what names its release
+   17 dependencies on SP1's crates in crates/*/Cargo.toml at c997fa9, pinned to: =6.10.0
+   lines about them changed in the manifests that were there before M10: 0
+```
+
+### 12. Tests
+
+`scripts/test-all.sh --quick`, once, in the clone of section 2 at commit `c997fa9`, after everything above: the lines
+that name a step, the totals of the test commands, and the time and memory of the whole. The full suite, which runs
+every exit test, was not run.
+
+```
+$ /usr/bin/time -l scripts/test-all.sh --quick
+=== 1/17 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py)
+ok
+=== 2/17 packed kernel equals the plain loop (model/kernels)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 3/17 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 4/17 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.81s
+=== 5/17 integer GPT-2 and integer Gemma 3, Python: primitives against the test vectors, synthetic models against plain integers; the check of the matrix products a second time in Python, on the synthetic models (convert/tests)
+Ran 47 tests in 15.861s
+OK
+=== 6/17 integer GPT-2 and integer Gemma 3, Rust: the same vectors and synthetic models, the claim encoding, the native reference of a request, the check of the matrix products and the witness, and the native side of the tamper cases with a sweep over every hint of a request (crates/model, gemma3, claim, check, host), first with overflow checks, then optimised
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.47s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.44s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.71s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.49s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.89s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.47s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 7/17 crates/model, crates/gemma3 and crates/check have no floating point and compile for SP1's guest target
+no f32 or f64 in crates/model/src, crates/gemma3/src and crates/check/src
+=== 8/17 the guest in SP1's executor, in mode plain and in mode checked, equals the native forward pass on the synthetic models; claims and hints it must refuse; the tamper cases, each refused for its reason; the guest program holds no path of this machine and is the one the verifier accepts proofs of; its inner loops can be read; the command prove with SP1's mock prover (crates/sp1, crates/guest)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.83s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.78s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.50s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.82s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.92s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.59s
+ok: model/guest_loops.py reads the guest's disassembly
+=== 9/17 the verifier on files that are no proofs and on forged ones, and its comparison of claims; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/serving.py on made-up lines and the serving scripts (crates/verifier, tests/m5, tests/serving)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Ran 83 tests in 135.768s
+OK
+Ran 64 tests in 2.342s
+OK
+Ran 22 tests in 0.430s
+OK
+=== 10/17 full-size M0 exit test: skipped (--quick)
+=== 11/17 M1 exit test on GPT-2 124M: skipped (--quick)
+=== 12/17 M2 exit test, GPT-2 124M in the guest, mode plain: skipped (--quick)
+=== 13/17 M3 exit test, GPT-2 124M in the guest, mode checked: skipped (--quick)
+=== 14/17 M4 exit test, the tamper cases on GPT-2 124M in the guest: skipped (--quick)
+=== 15/17 M5 exit test, part A, real proofs with SP1's CPU prover: skipped (--quick)
+=== 16/17 M7 exit test, GPT-2 124M in the guest with the program of M7: skipped (--quick)
+=== 17/17 M10 exit test, part A, the integer Gemma 3 270M: skipped (--quick)
+wall time of this script: 260 s
+ALL TESTS PASSED
+      260.29 real       260.73 user        30.66 sys
+          2528854016  maximum resident set size
+```
+
+### 13. Not done
+
+- The proof of the full request is not on record, and the serving time is not measured (the summary).
+- No proof of GPT-2 124M was made on the machine of part B.
+- The two verifier agents that the plan asks for did not read this record: the milestone is unfinished.
+- The full test suite was not run for the record.
+
