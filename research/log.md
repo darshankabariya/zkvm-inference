@@ -2457,3 +2457,13 @@ By the session that directs the build, on the owner's decisions of that day (`pl
   results and animated figures, a roadmap, guides for integrators, builders and model authors, licence MIT OR
   Apache-2.0, no rental provider named and no dollar figure from a provider's prices ("Milestone M11").
 - Prompts: `plan/BUILD-SESSION-PROMPT.md`, "Prompts for milestones M10 and M11".
+
+## 26 Nov 2026: the model of M10 is Gemma 3 270M
+
+The owner chose Gemma 3 270M (`google/gemma-3-270m`) for milestone M10, for visibility, over SmolLM2-135M, which the
+plan first proposed (a plan for Llama 3.2 1B, pull request #19, was closed unmerged). Its design differs from GPT-2's
+more than a Llama model's would: sliding-window attention in five layers of six, one key-value head, four RMSNorms per
+layer and on queries and keys, two rotary bases, GeGLU, a vocabulary of 262,144 (all asserted, to be read from its
+files at part A). Its terms of use are gated on Hugging Face: the owner accepts them and logs in on the laptop before
+the session. The stop rule on cycles is now four times GPT-2's program of M7; the cap stays US$10
+(`plan/BUILD-PLAN.md`, "Milestone M10"; `plan/DECISIONS.md`, D-015).
