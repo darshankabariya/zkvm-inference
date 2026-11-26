@@ -2445,3 +2445,15 @@ in the session's report to the owner, not in a tracked file.
   change to SP1.
 - Machine 2 made R1 only, as the plan asks; the settings of R4 and R5 were not tried on it.
 - The whole suite was not run for the record; the quick suite was (record, section 11).
+
+## 26 Nov 2026: milestones M10 and M11 planned
+
+By the session that directs the build, on the owner's decisions of that day (`plan/DECISIONS.md`, D-012 to D-015):
+
+- Before going public, a second architecture: SmolLM2-135M of the Llama family (proposed; its facts asserted and
+  to be checked at part A), proved with the same SP1, check and verifier code as GPT-2 124M, GPT-2's program and
+  key unchanged; at most US$10 of rental (`plan/BUILD-PLAN.md`, "Milestone M10").
+- Then going public, in a new session: the whole repository reviewed again, the README by four stages with their
+  results and animated figures, a roadmap, guides for integrators, builders and model authors, licence MIT OR
+  Apache-2.0, no rental provider named and no dollar figure from a provider's prices ("Milestone M11").
+- Prompts: `plan/BUILD-SESSION-PROMPT.md`, "Prompts for milestones M10 and M11".

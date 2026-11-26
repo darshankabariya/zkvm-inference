@@ -1,6 +1,6 @@
 # Build plan: a first prover for GPT-2 124M (design 2)
 
-Written 21 Nov 2026; status updated the same day after milestone M0, on 22 Nov 2026 after milestones M1, M2, M3 and M4 and part A of M5, and on 23 Nov 2026 after part B of M5 and after milestone M6. Milestones M7 and M8 were added on 24 Nov 2026 (section "Milestones M7 and M8"), and M9 on 25 Nov 2026 (section "Milestone M9"); status updated after M9 the same day. Architecture: `plan/ARCHITECTURE.md`.
+Written 21 Nov 2026; status updated the same day after milestone M0, on 22 Nov 2026 after milestones M1, M2, M3 and M4 and part A of M5, and on 23 Nov 2026 after part B of M5 and after milestone M6. Milestones M7 and M8 were added on 24 Nov 2026 (section "Milestones M7 and M8"), M9 on 25 Nov 2026 (section "Milestone M9"); status updated after M9 the same day. Milestones M10 (a second architecture) and M11 (going public) were added on 26 Nov 2026 (sections "Milestone M10" and "Milestone M11"). Architecture: `plan/ARCHITECTURE.md`.
 Time and cost figures are estimates. The times are guesses for one person working with an AI coding
 assistant; M1 is the least predictable.
 
@@ -21,6 +21,8 @@ until its exit test passes. If a stop rule fires, stop and report.
 | M7 | Cheaper guest, in the executor | The logits digest and the hints hashed more cheaply (D-011), the code outside the products tuned; 16 + 16 and 512 + 512 give the recorded replies with the checks passing; cycles and gas before and after each change recorded; tamper cases and the CPU proof pass with the new program | 2 to 4 days | $0 |
 | M8 | The cheaper guest on a GPU, and why the GPU waits | 16 + 16 and then 512 + 512 proved with the M7 program and verified on the laptop; proving times and the new multiples recorded; GPU and CPU utilisation and SP1's stage log recorded while proving, and what the proving waited for stated as far as they show it | 1 day | the credit left in the current rental account and no more, after a go-ahead |
 | M9 | Feed the GPU: a better machine and SP1's settings | SP1's GPU server read in its source and its settings listed; 16 + 16 proved with the M7 program under each configuration of the plan (machine, CPU count, settings), each verified on the laptop; proving time, GPU utilisation and CPU use recorded for each; the best configuration proves 512 + 512 once; what the GPU waits for stated as far as the source and the logs show it | 1 night | at most US$10 of rental, after a go-ahead |
+| M10 | A second architecture | A model of the Llama family proved with the same SP1, the same check (`crates/check`) and the same verifier code as GPT-2 124M: SPEC-0004 written; NumPy and native Rust agree bit for bit; fidelity report; 16 + 16 and 512 + 512 in mode checked in the executor; tamper cases of each kind refused; both requests proved on a GPU and verified on the laptop; its serving time measured, so its multiple can be stated; what the new architecture touched, file by file, with nothing under SP1, `crates/check` or the verifier's code; GPT-2's program and key unchanged | 2 to 4 days | at most US$10 of rental, after a go-ahead |
+| M11 | Going public | Every box of `PUBLIC-RELEASE-CHECKLIST.md` ticked in one pull request, among them the owner's requirements of 26 Nov 2026: the README presents the idea and four stages with their results, with animated figures; two architectures; a roadmap; guides for integrators, builders and model authors; licence files; no provider named and no dollar figure from a provider's prices | 1 to 2 days | $0 |
 
 Total for M0 to M6: about 9 to 15 working days and at most US$30 of GPU rental. M0 to M4 need no GPU and no money;
 neither does M7.
@@ -39,6 +41,8 @@ neither does M7.
 | M7 | passed, 24 Nov 2026; no stop rule fired. In SP1's executor, on GPT-2 124M, three changes to the guest, each its own program and each measured on the requests of 16 + 16 and 512 + 512 tokens: the digest of the hints by SP1's Poseidon2 precompile, 23.54 % less gas on the full request than SHA-256 over the same hints (derived; D-011's condition was 10 %), with Keccak-256 measured beside it at 1.59 % less; the guest's digest of the logits by the same sponge; and the code outside the products tuned in five steps without changing an integer, stopped by the plan's rule. The program of M7, 202,456 bytes, takes 18,836,985,890 cycles and 21,618,071,690 PGU on the full request, 14.80 % and 31.00 % less than the program of M3 (measured; shares derived), and 4.61 % less gas on 16 + 16. The replies and the logits are those of the records. In a fresh clone the exit test passed: the two requests in mode checked and mode plain, the 29 tamper cases of M4, the CPU proof of `synth-c` with the new key, and `scripts/test-all.sh` (2484.95 s). New key in `crates/verifier/program.txt`; the proofs of M5 and M6 are refused by it. Nothing was proved on a GPU and no security claim is made | `research/runs/M7-exit-test.md`; `research/log.md`, entry of 24 Nov 2026 on milestone M7; `plan/DECISIONS.md`, D-011 |
 | M8 | passed, 24 Nov 2026; no stop rule fired. The session that built M7 rented the machine on the owner's go-ahead given in advance; the rule on funds allowed both proofs. On a rented GPU machine with one NVIDIA L40S and the same hardware as at M5 and M6, SP1's CUDA prover made one compressed proof each of the checked guest of M7 on GPT-2 124M: 16 + 16 tokens in 893.255 s of proving and the full request of 512 + 512 tokens in 4673.533 s (measured), 0.852 and 0.735 times the proofs of the program of M3; the program of M7 has 0.954 and 0.690 times the gas of the program of M3 on these requests, and 0.978 and 0.852 times its cycles (derived). Both verified on the laptop against the key of M7, with 10 changed cases refused for each. The multiples of serving cost became 2.14 x 10^6 and 1.51 x 10^5 (derived). In the full request the GPU was at 0 % in 24.3 % of the samples, before which SP1's GPU server had been working on the CPUs, and over the readings of its counters during the proof the container reached its CPU quota in 11.2 % of its periods (derived); what the GPU waited for is not established. After M8, on the owner's go-ahead the same day, the request of 64 + 64 tokens was proved with the program of M7 too, on a machine of the same kind: 1204.220 s of proving (measured), 0.835 times the proof of the program of M3 at M5, with 0.935 times its cycles and 0.863 times its gas (derived) | `research/runs/M8-exit-test.md`; `research/runs/M8-64x64.md`; `research/log.md`, entries of 24 Nov 2026 on M8 and on the proof of 64 + 64 tokens |
 | M9 | passed, 25 Nov 2026; no stop rule fired. SP1's GPU server was read in its source at `d83ed91` (`research/evidence/sp1-findings.md`, section H15). On a rented machine with one L40S and a container of 40.96 CPUs (machine 1), 16 + 16 tokens with SP1's defaults in 510.109 s, with 20 and 10 CPUs in 544.724 s and 680.151 s, with `SP1_WORKER_VERIFY_INTERMEDIATES=false` and `SP1_WORKER_USE_FIXED_PK=true` in 498.207 s, and with those and `SP1_WORKER_NUM_CORE_WORKERS=8` in 426.886 s; on the kind of machine of M8 (machine 2) with the defaults in 960.820 s (measured, one proof each). The full request with the configuration of the fastest, as the rule picks it: 2484.701 s (measured), 0.532 times M8's 4673.533 s, and a multiple of serving cost of 8.02 x 10^4 (derived). Every proof was verified on the laptop against the key of M7, with the ten changed cases refused for each proof of GPT-2 124M. With SP1's defaults the GPU was idle mostly while the server's one permit was free, every core worker being on a step on the CPU; eight core workers kept the permit held 98.8 % of the proving of 16 + 16 tokens and 99.5 % of the full request (derived from the server's lines at level debug). The machines differ in more than their CPUs; which difference made machine 1 faster is not established. No security claim | `research/runs/M9-exit-test.md`; `research/log.md`, entry of 25 Nov 2026 on M9; `research/evidence/sp1-findings.md`, section H15 |
+| M10 | planned, 26 Nov 2026: "Milestone M10" below | |
+| M11 | planned, 26 Nov 2026: "Milestone M11" below; starts after M10 is merged | |
 
 `scripts/test-all.sh` runs every test in the repository; each milestone adds its tests to it.
 
@@ -85,7 +89,9 @@ neither does M7.
 Zero knowledge, sampling, models larger than GPT-2, a precompile (design 3), a second zkVM, the benchmark
 adapter, and any public post. Each can follow now that M6 is done; which comes next is phase 4 of
 `ROADMAP.md`, a decision for the owner and the research session. On 24 Nov 2026 the owner chose to cut the
-cost of design 2 first, without a precompile: milestones M7 and M8 below. Design 3 is set aside for now.
+cost of design 2 first, without a precompile: milestones M7 and M8 below. Design 3 is set aside for now. On 26 Nov 2026 the owner
+brought one more model into scope, a small model of the Llama family, before the repository goes public (milestone M10,
+D-015); larger models stay out of scope.
 
 ## Milestones M7 and M8 (planned 24 Nov 2026)
 
@@ -343,3 +349,157 @@ change to SP1 itself, no build of it from source and no change of the program: a
 written down for a later milestone, not made. A setting under which a proof is refused by the verifier is dropped
 and recorded. If what part A finds makes the runs above pointless, or the cap cannot hold machine 1 with R1 to R4
 and the full request, rent nothing and report.
+
+## Milestone M10: a second architecture (planned 26 Nov 2026)
+
+Planned by the session that directs the build, on the owner's decision of 26 Nov 2026 in that session (D-015):
+before the repository goes public, prove a second model of another architecture family, so that "a new model is
+a new program, not a new prover" is shown on two architectures and not only stated. What is under test is the
+claim itself: a new architecture should need new model code and nothing in the prover.
+
+### The model
+
+**SmolLM2-135M** (HuggingFaceTB on Hugging Face), proposed by the planning session. Why: it is of the Llama
+architecture (RMSNorm, rotary position embeddings, a SwiGLU MLP with three matrices, grouped-query attention, no
+biases, the token embedding tied to the output head), the family of the benchmark's Llama 3.1 8B rung, and about
+the size of GPT-2 124M, so its proof fits the cap and its figures can be set beside GPT-2's. Asserted from memory
+by the planning session and not checked: licence Apache-2.0; 30 layers, width 576, 9 query heads and 3 key-value
+heads of 64, MLP width 1,536, vocabulary 49,152, rotary base 100,000, 8,192 positions. Part A reads each of these
+from the model's own files at a pinned revision before anything relies on it.
+
+If part A rules it out (licence, files, or a stop rule): TinyLlama-1.1B (Apache-2.0 as asserted on its card, the
+same family, about 8 times larger, so a longer proof), then Qwen2.5-0.5B (Apache-2.0 as asserted, biases on the
+query, key and value products). Not Llama 3.2 1B or any model behind an accepted licence. A change of model is
+written down with its reason; it needs no new go-ahead if the cap still holds.
+
+Rough size, an estimate of the planning session to be derived by a script at part A: about 134 million
+multiply-adds per token in the products, against about 124 million for GPT-2 124M; two and a half times GPT-2's
+layers, each narrower, so the code outside the products and the attention grow more than the products.
+
+### What must not change
+
+- SP1 (still 6.10.0 at `d83ed91`), `crates/check` (field, challenges, the three checks, `Checked`), the claim of
+  SPEC-0001, `crates/verifier`'s code, and the scripts that prove and verify, except for arguments that name a
+  model. If one of them must change, that is a finding against the claim under test: write it down, with the
+  reason, before changing anything.
+- GPT-2's program: the file of the guest that `crates/verifier/program.txt` names, its key and every record of
+  GPT-2. The preferred way is a second program for the new architecture (for example one guest built per
+  architecture), with its own program file beside `program.txt`; that matches "a new model is a new program". If
+  the GPT-2 program cannot stay the same file (`crates/sp1/tests/program.rs` will show it), stop that part and
+  report: one program for both architectures, with GPT-2's runs recorded again, is the owner's decision.
+- The weights file of GPT-2 and SPEC-0003's integers. The new architecture gets its own specification and its own
+  semantics identifier.
+
+### Part A, on the laptop ($0)
+
+1. **The model's files.** Download the configuration, tokenizer and weights at a pinned revision into the ignored
+   `attachments/raw/`. Record the revision, the SHA-256 of each file and the licence as the model's own files state
+   it, in a new section of `research/evidence/` (a short quote, attributed). Nothing of the model is tracked
+   except the token ids of this repository's own prompts and requests, as for GPT-2 (`BUILDING.md`, "Set up").
+2. **`specs/SPEC-0004`**, the integer model of this family, written first: RMSNorm, the rotary embeddings (their
+   tables computed by the converter and stored in the weights file, so the commitment binds them), the SwiGLU MLP
+   (SiLU by a table or by the method GELU uses in SPEC-0003), grouped-query attention, the tied head, and the
+   weights file's header with a field that names the architecture. Reuse SPEC-0003's quantisation where it fits,
+   and say where it does not.
+3. **Three implementations that agree**, as at M1: the converter and the NumPy reference in `convert/`, a
+   plain-Python reference for small synthetic models, and the forward pass in `crates/model`, every matrix product
+   through the trait `Products`. Bit for bit on the tracked prompts. Vectors and fixtures for the new
+   architecture beside GPT-2's.
+4. **Fidelity**, as at M1: top-token agreement with the float model on the 20 prompts of `tests/prompts/`,
+   tokenised with the model's own tokenizer. Stop rule: below 80 % after two attempts, report and rent nothing.
+5. **The guest in mode checked** on the requests of 16 + 16 and 512 + 512 tokens in SP1's executor: replies,
+   cycles, prover gas and `REGION` lines, with a `PROGRAM` line for the new program; a script under `model/`
+   derives the rest and the multiply-adds per token. Mode plain only on synthetic models, for the tests.
+   Stop rule: if the full request takes more than three times the cycles of GPT-2's program of M7
+   (18,836,985,890), report before renting.
+6. **Tamper cases** of each kind (a weight, a prompt token, a reply token, a hint) for the new architecture in the
+   executor, with the order of its hints written from SPEC-0004 and not from the forward pass, as `Layout` is for
+   GPT-2. No security claim.
+7. **A CPU proof** of a synthetic model of the new architecture, verified by `crates/verifier`, as at part A of M5.
+8. **What the new architecture touched**: a table of the files and lines added and changed, by area (spec,
+   converter, model, guest, tests, scripts, prover, check, verifier, SP1), derived by a script from `git diff
+   --numstat` against `main` at the start of M10. This table is the evidence for the claim; it is quoted as it
+   comes out.
+9. **A cost statement**, as at M9, against a cap of **US$10 for all of M10**.
+
+### Part B, on a rented machine (at most US$10)
+
+One machine of the kind of M9's machine 1 (one NVIDIA L40S, at least 32 effective CPU cores, at least 64 GB of
+memory, CUDA 12.8 or newer), with M9's configuration R5 (`SP1_WORKER_VERIFY_INTERMEDIATES=false`,
+`SP1_WORKER_USE_FIXED_PK=true`, `SP1_WORKER_NUM_CORE_WORKERS=8`). On it: a proof of 16 + 16 tokens, then of the
+full request of 512 + 512, with `--log`; and the time to serve the same request with vLLM on the same machine, by
+the method of `research/runs/serving-time.md`, so the multiple of serving cost can be derived (`model/serving.py`).
+Every proof verified on the laptop with the new program's key and the 10 changed cases refused.
+
+Rental safety: all of M8's and M9's rules; at most two rentals; nothing of the rental in a tracked file; confirm
+at the end that no instance is left running.
+
+**Exit test.** Two architectures, each proved on its full request by the same SP1, the same `crates/check` and the
+same verifier code, each verified on the laptop; for the new one, the fidelity, the cycles and gas, the proving
+times, the serving time and the multiple, set beside GPT-2's; the tamper cases; the table of what it touched; GPT-2's
+program and key unchanged (`scripts/test-all.sh --quick` passes in a fresh clone). Recorded in
+`research/runs/M10-exit-test.md`.
+
+**Stop rules.** The two above (fidelity, cycles). No change to SP1 and no build of it from source. A proof that fails
+twice on a machine: give it back and try at most one other offer. If something needs the owner's decision, stop that
+part, give back any rented machine, and write the question down.
+
+## Milestone M11: going public (planned 26 Nov 2026)
+
+Planned by the session that directs the build, on the owner's requirements of 26 Nov 2026 in that session (D-012 to
+D-015). It starts after M10's pull request is merged, in a new session that did not build M10, so that the review is
+made by a reader who has not seen the work being made. It rents nothing and makes no proof. Switching the repository
+to public, and its description and topics on GitHub, stay the owner's actions.
+
+### The owner's requirements
+
+1. **Review the entire repository again**: every box of `PUBLIC-RELEASE-CHECKLIST.md`, tracked files and history.
+2. **The README shows the idea and four stages, with their results**, and leaves the rest to linked files. The
+   internal milestone numbers (M0 to M11) stay in planning and records (`plan/`, `research/`, `RESULTS.md`) and do
+   not appear in the README. The stages:
+
+   | Stage | Idea | Built as | State |
+   |---|---|---|---|
+   | Stage 1 | the whole model as ordinary code in the zkVM | design 1, M2 | measured on 16 + 16 tokens; the full request projected |
+   | Stage 2 | check the matrix products instead of computing them (Freivalds' check), and feed the GPU | design 2, M3 to M10 | measured: GPT-2 124M and the M10 model, full request |
+   | Stage 3 | an inner-product precompile in the zkVM | design 3 | planned |
+   | Stage 4 | a tensor unit with the weights in memory outside the VM, committed | design 4 | research |
+
+   Each stage gets its result with its grade. A result of Stage 3 or 4 is an estimate from a script under `model/`,
+   re-based on M9's measured rate, or the row says "not estimated yet"; no figure from outside the repository's
+   scripts.
+3. **Better figures, animated.** At most four animated SVG figures in the README, for example: how a request is
+   proved (host, hints, the guest's check, the proof, the verifier on a laptop); the check of one matrix product by
+   a random projection; the stages and their multiples on one scale; one prover under two architectures. Animation by
+   CSS inside the SVG, no script, no external font; readable in GitHub's light and dark themes; still and meaningful
+   under `prefers-reduced-motion` and as a first frame. Every number in a figure is one the README states, with its
+   grade. Mermaid only where a figure need not move.
+4. **General purpose, shown**: two architectures proved by one prover (M10), the table of what the second one touched,
+   and what a third would need. Not "any model works today": the README says which models are built and what adding
+   one takes.
+5. **A proper roadmap**: a short one in the README by stage (more speed in Stage 2: batching several requests per
+   proof, the model's weights hashed with Poseidon2, the patch of SP1's GPU server that H15 describes; then Stage 3;
+   Stage 4; more architectures and larger models; a listing on the inference-proofs benchmark; a review of the check
+   by someone else), and `plan/ROADMAP.md` reworked to match.
+6. **Guides**: `INTEGRATION.md` for an operator who would run it (what is proved and what is not, the inputs, the
+   commands that prove and verify, publishing the model commitment, the time and GPU-hours per request today, what is
+   not built: queueing, batching, serving the integer model at speed, zero knowledge); `BUILDING.md` for a builder
+   who reproduces the figures (kept, brought up to date); `ADDING-A-MODEL.md` for a model author, written from what
+   M10 had to do, step by step.
+7. **The decisions applied**: D-012 (name `zkvm-inference`), D-013 (MIT OR Apache-2.0: `LICENSE-MIT`,
+   `LICENSE-APACHE`, the `license` fields of the Cargo manifests, a licence section in the README), D-014 (no rental
+   provider named in any tracked file, the reading of its terms kept outside the repository and summarised as "the
+   rental provider's terms"; no dollar figure computed from a provider's prices: the RTX 5090 rental index and what
+   was computed from it replaced by GPU-hours, or by the benchmark's own reference price per H200-hour where a dollar
+   figure is needed, with its source).
+8. **History**: count the commits whose content or message names the rental provider or holds anything the checklist
+   rules out, list them in the pull request, and rewrite nothing. Whether to rewrite history is the owner's decision:
+   a rewrite changes every commit hash that the records cite.
+9. A note on how to report an error in the numbers.
+
+**Exit test.** Every box of the checklist ticked in one pull request, each with how it was checked; the suite passes
+in a fresh clone; every number in the README, `RESULTS.md`, `INTEGRATION.md` and the figures matches the output of
+its script; two verifier agents that did not write the changes read the repository as strangers would, each in a
+fresh clone, and find nothing the checklist rules out (at most three rounds of fixes). The pull request ends with what
+only the owner can do: merge, switch to public, set the description and topics, enable issues, and the decision on
+history.

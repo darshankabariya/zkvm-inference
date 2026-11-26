@@ -201,13 +201,57 @@ PGU: 28.70 % more than Poseidon2 (derived), so nothing went back to the owner. T
 and so does the digest of the logits that the guest commits as a test aid (change 2 of M7). The model
 commitment, the seed and the challenges stay SHA-256. No security claim follows.
 
+### D-012. The repository's name stays `zkvm-inference` (26 Nov 2026)
+
+By the owner, in the session that directs the build, on 26 Nov 2026. This settles P-1. The name says what the
+repository is: proofs of inference from a zkVM.
+
+Reopen if: the name is taken in a way that confuses readers, or the project grows beyond one zkVM's programs.
+
+### D-013. Licence: MIT OR Apache-2.0 (26 Nov 2026)
+
+By the owner, in the same session. This settles P-2. The same choice as SP1 and most Rust crates, so the code can be
+combined with theirs. Milestone M11 adds `LICENSE-MIT` and `LICENSE-APACHE` and the `license` fields of the
+manifests. Third-party models and texts keep their own licences; nothing of them is redistributed today.
+
+### D-014. No rental provider named, no dollar figure from a provider's prices (26 Nov 2026)
+
+By the owner, in the same session, on the reading of the rental provider's terms in
+`research/evidence/sp1-findings.md`, section H13: one clause on benchmarks is ambiguous for publishing a proving time
+measured on a rented machine, and another restricts values derived from its prices. The decision:
+
+- Proving and serving times stay published, as measured on "one rented NVIDIA L40S", with no provider named. They are
+  measurements of this repository's own programs, not an index or a comparison of the provider's market.
+- No tracked file names the rental provider. Milestone M11 rewords H13 and `research/evidence/crosscut-findings.md`,
+  section 1.0, so that the terms are summarised as "the rental provider's terms"; the full reading is kept outside
+  the repository.
+- No dollar figure computed from a provider's prices. The RTX 5090 rental index (from ethproofs, made from the
+  provider's offers) and the figures computed from it are replaced by GPU-hours, or by the inference-proofs
+  benchmark's own reference price per H200-hour where a dollar figure is needed, cited with its release.
+- History is not rewritten by this decision: M11 lists the commits that name the provider, and the owner decides.
+
+This is a reading of texts, not legal advice. Reopen if: the provider's terms change, the provider objects, or a
+lawyer reads the clause otherwise.
+
+### D-015. A second architecture before going public; the README by stages (26 Nov 2026)
+
+By the owner, in the same session. Before the repository goes public, milestone M10 proves a small model of the Llama
+family with the same prover, so that the claim of generality is shown on two architectures. Then milestone M11 makes
+the repository public-ready. In the README the work is presented as four stages (Stage 1, the whole model as code;
+Stage 2, the check of the products and a fed GPU; Stage 3, an inner-product precompile; Stage 4, a tensor unit with
+the weights outside the VM), each with its result; the internal milestone numbers stay in planning and records. Both
+are in `plan/BUILD-PLAN.md`, "Milestone M10" and "Milestone M11".
+
+Reopen if: M10 finds that a second architecture needs a change in the prover, the check or the verifier; that is a
+finding against the claim, for the owner.
+
 ## Pending
 
 | Id | Decision | Options | Needed by |
 |---|---|---|---|
-| P-1 | Repository name | `zkvm-inference` is a working name | before going public |
-| P-2 | Licence | Apache-2.0, MIT, or dual | before going public |
 | P-6 | Is hiding the weights in scope? | no (first version), later, or required | before any security statement |
+
+P-1 (the name) and P-2 (the licence) were pending here until 26 Nov 2026 and are now D-012 and D-013.
 
 P-8 (how the hints and weights are bound) and P-9 (which exit code a failed check ends with) were pending
 here until 23 Nov 2026 and are now D-009 and D-010. They were: P-8, SHA-256 as drafted, another hash SP1

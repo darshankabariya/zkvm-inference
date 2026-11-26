@@ -1,6 +1,6 @@
 # Roadmap
 
-Updated 24 Nov 2026, twice. This is a research project: each phase ends with a decision, and the backlog is
+Updated 24 Nov 2026, twice, and 26 Nov 2026. This is a research project: each phase ends with a decision, and the backlog is
 re-ordered whenever a result changes what matters.
 
 ## Phases
@@ -9,7 +9,7 @@ re-ordered whenever a result changes what matters.
 |---|---|---|
 | 0. Collect | everything known is in the repository: baseline, designs, prior art, sources, draft specs | done, 20 Nov 2026 |
 | 1. Choose | one direction, the first model, the first zkVM | done, 21 Nov 2026: design 2 on GPT-2 124M (`DECISIONS.md`, D-006), on SP1, confirmed at milestone M0 (D-007) |
-| 2. Go public | the repository is safe and clear for strangers | open; every box in `PUBLIC-RELEASE-CHECKLIST.md`; target about 27 Nov 2026, owner's call |
+| 2. Go public | the repository is safe and clear for strangers | open. On 26 Nov 2026 the owner set the order: first a second architecture (milestone M10), then the review and the README by stages (milestone M11), every box in `PUBLIC-RELEASE-CHECKLIST.md`; name and licence decided (`DECISIONS.md`, D-012 to D-015). Switching to public stays the owner's action |
 | 3. Build | the first prover, milestones M0 to M6 | done, 23 Nov 2026. M0 passed on 21 Nov 2026, M1, M2, M3 and M4 on 22 Nov 2026, M5 on 23 Nov 2026: a proof of GPT-2 124M on the request of 16 + 16 tokens, and a second one on 64 + 64, made on a rented GPU and verified without one. M6 on 23 Nov 2026: the full request of 512 + 512 tokens, proved once in 6358.076 s on one rented L40S and verified without a GPU (measured); `BUILD-PLAN.md` |
 | 4. Scale or stop | decide from measured cost: a larger model, a precompile (design 3), or stop | open. The serving time of GPT-2 124M was measured on 23 Nov 2026 on the card of the proofs: the full request's multiple is 2.05 x 10^5, one L40S over one L40S (derived; `../research/runs/serving-time.md`). On 24 Nov 2026 the owner chose to cut the cost of design 2 first, without a precompile: milestones M7 (a cheaper guest, in the executor) and M8 (the cheaper guest on a GPU, and why the GPU waits) in `BUILD-PLAN.md`; design 3 is set aside |
 
@@ -28,7 +28,10 @@ done and were made on rented GPUs; what they cost is not recorded here.
       gas the run reported, the gas of the hashes taken from the M0 rate (measured, derived and projected;
       the figures are beside P-8 in `DECISIONS.md`). Decided by the owner on 23 Nov 2026: SHA-256 stays,
       first a prover that works and optimisation later (`DECISIONS.md`, D-009).
-- [ ] Decide the repository name and licence (P-1, P-2).
+- [x] Decide the repository name and licence (P-1, P-2). Decided by the owner on 26 Nov 2026: `zkvm-inference`,
+      MIT OR Apache-2.0 (`DECISIONS.md`, D-012 and D-013).
+- [ ] M10: a second architecture, a small model of the Llama family, proved with the same prover (`BUILD-PLAN.md`).
+- [ ] M11: going public, after M10 (`BUILD-PLAN.md`).
 - [ ] Write out the soundness argument for the in-guest challenge (Q8, Q9) and have it read by someone else.
 
 ### Next
