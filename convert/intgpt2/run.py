@@ -4,7 +4,8 @@ Run:  python -I -m intgpt2.run digests --weights out/gpt2-int.bin --tokens tests
       python -I -m intgpt2.run greedy  --weights out/gpt2-int.bin --tokens tests/prompts/prompts.tokens.txt --new 16
 
 The Rust command (crates/host, `intgpt2`) takes the same arguments and prints the same lines, so the
-two outputs can be compared with diff. A digest is the SHA-256 of the values as little-endian int32
+two outputs can be compared with diff. The weights file may be one of SPEC-0003 or, since milestone M10,
+one of SPEC-0004 (the integer Gemma 3): its magic says which forward pass runs (arch.py). A digest is the SHA-256 of the values as little-endian int32
 in row-major order: of all logits of a prompt, of its top tokens, and with --layers of the residual
 stream after the embedding and after each half block. The last line counts what was hashed.
 """
@@ -12,14 +13,17 @@ stream after the embedding and after each half block. The last line counts what 
 import argparse
 import sys
 
-from . import forward, weights
+from . import arch, forward, weights
 from .tokens import read_token_file
 
 
 def header_lines(path, cfg):
+    """The three lines every command prints first. The weights file may be of either specification
+    (arch.py): its magic says which semantics identifier and which fields of the header to print."""
+    a = arch.of_file(path)
     return [f"commitment {weights.commitment(path)}",
-            f"semantics {weights.SEMANTICS_ID}",
-            "config " + " ".join(f"{k}={cfg[k]}" for k in ("n_layer", "n_head", "n_embd", "n_ctx", "vocab", "d_mlp"))]
+            f"semantics {a.semantics_id}",
+            "config " + " ".join(f"{k}={cfg[k]}" for k in a.config_keys)]
 
 
 def digests_lines(model, sequences, layers):
@@ -53,8 +57,7 @@ def main():
     ap.add_argument("--new", type=int, default=16, help="greedy: number of tokens to generate")
     args = ap.parse_args()
 
-    cfg, arrays = weights.read(args.weights)
-    model = forward.Model(cfg, arrays)
+    _, cfg, _, model = arch.load(args.weights)
     sequences = read_token_file(args.tokens)
     try:
         lines = (digests_lines(model, sequences, args.layers) if args.mode == "digests"

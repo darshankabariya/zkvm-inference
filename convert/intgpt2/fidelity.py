@@ -11,6 +11,9 @@ Secondary figures. Each model also writes its own greedy reply to every prompt. 
 replies are identical, reply positions holding the same token, and matched leading tokens (the length of
 the common beginning of the two replies).
 
+The weights file may be one of SPEC-0003 or, since milestone M10, one of SPEC-0004 (the integer Gemma 3,
+with the float reference of `gemma3/floatref.py`): its magic says which forward pass runs (arch.py).
+
 Counts are what this program measures. The percentages are computed from the counts here and are derived
 figures (grades: README.md).
 """
@@ -19,7 +22,7 @@ import argparse
 import json
 import sys
 
-from . import forward, weights
+from . import arch, forward, weights
 from .tokens import read_token_file
 
 
@@ -41,8 +44,7 @@ def main():
         ref = json.load(f)
     by_id = {p["id"]: p for p in ref["prompts"]}
     n_reply = ref["reply_tokens"]
-    cfg, arrays = weights.read(args.weights)
-    model = forward.Model(cfg, arrays)
+    _, _, _, model = arch.load(args.weights)      # a file of SPEC-0003 or of SPEC-0004, by its magic
 
     rows = []
     for ident, ids in read_token_file(args.prompts):
