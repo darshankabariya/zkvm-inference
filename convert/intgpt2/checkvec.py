@@ -18,13 +18,14 @@ import os
 import random
 import sys
 
+from . import arch
 from . import checkref as C
-from . import forward, weights
 from .tokens import read_token_file
 
 I32_MIN, I32_MAX = -(1 << 31), (1 << 31) - 1
 I128_MIN, I128_MAX = -(1 << 127), (1 << 127) - 1
-SYNTH = ("synth-a", "synth-b", "synth-c")
+# The synthetic models of the integer GPT-2, and since milestone M10 those of the integer Gemma 3.
+SYNTH = ("synth-a", "synth-b", "synth-c", "gemma3-synth-a", "gemma3-synth-b", "gemma3-synth-c")
 GREEDY_PROMPT = 4                  # as in synth.py: a request is the first four tokens and the greedy reply
 
 
@@ -183,9 +184,8 @@ def requests(fixtures, name):
 
 def hints_lines(fixtures, name):
     path = os.path.join(fixtures, name + ".bin")
-    cfg, arrays = weights.read(path)
-    model = forward.Model(cfg, arrays)
-    commitment = bytes.fromhex(weights.commitment(path))
+    a, _, _, model = arch.load(path)                 # a file of SPEC-0003 or of SPEC-0004
+    commitment = bytes.fromhex(a.weights.commitment(path))
     out = [f"# The hints of the requests of {name}: for every sequence the request made of its first",
            "# four tokens and its recorded greedy reply (SPEC-0002, section 8). Made by",
            "# convert/intgpt2/checkvec.py with the NumPy forward pass.",
@@ -195,7 +195,7 @@ def hints_lines(fixtures, name):
     for ident, prompt, reply in requests(fixtures, name):
         hints, _ = C.witness(model, prompt, reply)
         digest = C.hints_digest(hints)
-        s = C.seed(commitment, weights.SEMANTICS_ID.encode(), prompt, reply, digest)
+        s = C.seed(commitment, a.semantics_id.encode(), prompt, reply, digest)
         out.append(f"hints {ident} values {len(hints)} sha256 {C.hints_sha256(hints).hex()} seed {s.hex()} digest {digest.hex()}")
     return out
 

@@ -18,12 +18,18 @@ SP1's own permutation and holds to the guest's precompile (`hints_digest`). So i
 seed only for hints whose digest is recorded there: the hints of the requests of the synthetic
 models. Everything after the digest is computed here, as before.
 
+Since milestone M10 the oracle also serves the integer Gemma 3 (SPEC-0004): its NumPy forward pass
+(gemma3/forward.py) asks for the same seven kinds of product in the same order, with other sizes, so
+`witness` and `check` take a model of either architecture. What differs is the number of hints
+(`hint_len`), which is written here from each specification.
+
 Nothing here is a security claim, and nothing here runs inside a zkVM.
 """
 
 import hashlib
 import os
 import struct
+import sys
 
 import numpy as np
 
@@ -136,12 +142,19 @@ def packed_len(first, new):
 
 
 def hint_len(cfg, p, r):
-    """Section 8: the number of hinted values of a request."""
+    """Section 8: the number of hinted values of a request. For a configuration of the integer
+    Gemma 3, which has the field `n_kv_head`: SPEC-0004, section 7.3."""
     L, H, d, f, v = cfg["n_layer"], cfg["n_head"], cfg["n_embd"], cfg["d_mlp"], cfg["vocab"]
+    if "n_kv_head" in cfg:
+        dh = cfg["d_head"]
+        r1 = (H + 2 * cfg["n_kv_head"]) * dh
+        linear, mixes = r1 + d + 2 * f + d, H * dh
+    else:
+        linear, mixes = 3 * d + d + f + d, d
     total = 0
     for first, end, head in calls(p, r):
         new = end - first
-        total += L * (new * (3 * d + d + f + d) + H * packed_len(first, new) + new * d)
+        total += L * (new * linear + H * packed_len(first, new) + new * mixes)
         total += new * v if head else 0
     return total
 
@@ -155,8 +168,9 @@ class _Products:
     order in which forward.py calls them: per block linear (1), scores of all heads, mix of all
     heads, linear (4), (5), (6); after the last block the head (7), if the call evaluates it."""
 
-    def __init__(self, cfg, mode, hints=None, seed_=None, positions=0):
+    def __init__(self, cfg, mode, hints=None, seed_=None, positions=0, module=F):
         self.cfg, self.mode = cfg, mode             # mode: "record" or "check"
+        self.module = module                        # the forward pass whose products are replaced
         self.hints = [] if mode == "record" else np.asarray(hints, dtype=np.int64)
         self.at = 0
         self.seed, self.positions = seed_, positions
@@ -251,12 +265,19 @@ class _Products:
         return out.astype(np.int32)
 
     def __enter__(self):
-        self.real = {"linear": F.product_linear, "scores": F.product_scores, "mix": F.product_mix}
-        F.product_linear, F.product_scores, F.product_mix = self.linear, self.scores, self.mix
+        m = self.module
+        self.real = {"linear": m.product_linear, "scores": m.product_scores, "mix": m.product_mix}
+        m.product_linear, m.product_scores, m.product_mix = self.linear, self.scores, self.mix
         return self
 
     def __exit__(self, *exc):
-        F.product_linear, F.product_scores, F.product_mix = (self.real[k] for k in ("linear", "scores", "mix"))
+        m = self.module
+        m.product_linear, m.product_scores, m.product_mix = (self.real[k] for k in ("linear", "scores", "mix"))
+
+
+def _module(model):
+    """The module of the forward pass a model belongs to: forward.py, or gemma3/forward.py."""
+    return sys.modules[type(model).__module__]
 
 
 def _run(model, prompt, reply, products):
@@ -275,7 +296,7 @@ def _run(model, prompt, reply, products):
 
 def witness(model, prompt, reply):
     """(hints as a list of integers, logits at the reply positions), from the NumPy forward pass."""
-    rec = _Products(model.cfg, "record")
+    rec = _Products(model.cfg, "record", module=_module(model))
     logits = _run(model, prompt, reply, rec)
     assert len(rec.hints) == hint_len(model.cfg, len(prompt), len(reply))
     return rec.hints, logits
@@ -294,7 +315,7 @@ def check(model, commitment, semantics, prompt, reply, hints, digest=None):
     if digest is None:
         digest = hints_digest(hints)
     s = seed(commitment, semantics, prompt, reply, digest)
-    chk = _Products(model.cfg, "check", hints, s, len(prompt) + len(reply))
+    chk = _Products(model.cfg, "check", hints, s, len(prompt) + len(reply), module=_module(model))
     logits = _run(model, prompt, reply, chk)
     if chk.at != len(hints):
         raise Rejected("hints left over")

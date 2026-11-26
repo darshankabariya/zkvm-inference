@@ -11,7 +11,8 @@ import unittest
 import numpy as np
 
 from common import FIXTURES, VECTORS, vector_lines, ints
-from intgpt2 import arch, run
+from intgpt2 import arch, checkvec, run
+from intgpt2 import checkref as C
 from intgpt2 import forward as gpt2_forward
 from intgpt2.gemma3 import forward, refint, synth, tables, vectors, weights
 from intgpt2.tokens import read_token_file
@@ -169,6 +170,60 @@ class Forward(unittest.TestCase):
             model.reset()
             with self.assertRaises(ValueError):
                 model.extend(bad)
+
+
+class Check(unittest.TestCase):
+    """The Python oracle of the check of SPEC-0002 (checkref.py) on the requests of the synthetic
+    models: the same oracle as for the integer GPT-2, with the number of hints of SPEC-0004."""
+
+    def requests(self, name):
+        cfg, arrays, _ = load(name)
+        path = f"{FIXTURES}/{name}.bin"
+        return forward.Model(cfg, arrays), bytes.fromhex(weights.commitment(path)), checkvec.requests(FIXTURES, name)
+
+    def test_the_number_of_hints_is_the_formula_of_the_specification(self):
+        for name in SYNTH:
+            model, _, requests = self.requests(name)
+            cfg = model.cfg
+            d, dh, h, g, f, _, r1 = weights.sizes(cfg)
+            for ident, prompt, reply in requests:
+                t = len(prompt) + len(reply)
+                want = (cfg["n_layer"] * t * (r1 + d + 2 * f + d) + cfg["n_layer"] * h * t * (t + 1) // 2
+                        + cfg["n_layer"] * h * t * dh + len(reply) * cfg["vocab"])
+                self.assertEqual(C.hint_len(cfg, len(prompt), len(reply)), want, f"{name} {ident}")
+                hints, _ = C.witness(model, prompt, reply)
+                self.assertEqual(len(hints), want, f"{name} {ident}")
+        # Gemma 3 270M, as SPEC-0004, section 7.3, has it.
+        real = {"n_layer": 18, "n_head": 4, "n_kv_head": 1, "d_head": 256, "n_embd": 640, "d_mlp": 2048,
+                "vocab": 262144}
+        self.assertEqual(C.hint_len(real, 16, 16), 8_803_456)
+        self.assertEqual(C.hint_len(real, 512, 512), 318_279_680)
+
+    def test_honest_hints_are_accepted_and_give_the_plain_logits(self):
+        semantics = weights.SEMANTICS_ID.encode()
+        for name in SYNTH:
+            model, commitment, requests = self.requests(name)
+            for ident, prompt, reply in requests:
+                hints, logits = C.witness(model, prompt, reply)
+                model.reset()
+                want = model.extend(prompt + reply)[len(prompt) - 1:len(prompt) + len(reply) - 1]
+                self.assertTrue(np.array_equal(logits, want), f"{name} {ident}")
+                got = C.check(model, commitment, semantics, prompt, reply, hints)
+                self.assertTrue(np.array_equal(got, want), f"{name} {ident}")
+
+    def test_one_changed_hint_is_rejected(self):
+        semantics = weights.SEMANTICS_ID.encode()
+        for name in SYNTH:
+            model, commitment, requests = self.requests(name)
+            ident, prompt, reply = requests[0]
+            hints, _ = C.witness(model, prompt, reply)
+            honest = C.hints_digest(hints)
+            for at in sorted({0, len(hints) - 1} | set(range(3, len(hints), max(1, len(hints) // 23)))):
+                for delta in (1, -1):
+                    changed = list(hints)
+                    changed[at] += delta
+                    with self.assertRaises(C.Rejected, msg=f"{name} {ident} hint {at} {delta:+d}"):
+                        C.check(model, commitment, semantics, prompt, reply, changed, digest=honest)
 
 
 class WeightsFile(unittest.TestCase):
