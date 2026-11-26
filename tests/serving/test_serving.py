@@ -73,6 +73,43 @@ class MadeUp(unittest.TestCase):
         # The ratio between requests needs one proof of each, so it is left out here.
         self.assertNotIn("tokens over 16 + 16", out.stdout)
 
+    def test_the_second_model_is_served_and_proved_by_its_own_lines(self):
+        # Milestone M10: --model gemma3 takes the proofs of the second model, told by the size of its weights file
+        # (273,120,524 bytes, SPEC-0004), and leaves those of GPT-2 124M in the same record out.
+        line = ("RESULT prove prover=cuda kind=compressed mode=checked prompt={n} reply={n} weights_bytes={w} "
+                "hints_bytes=1 cycles=not-counted gas=not-counted client_s=1.000 setup_s=1.000 prove_s={t} "
+                "sp1_verify_s=0.100 peak_rss_bytes=1 gpu_server_peak_rss_bytes=1 proof_bytes=1 public_values_bytes=218 "
+                "vkey=0x00")
+        with tempfile.TemporaryDirectory() as folder:
+            record = os.path.join(folder, "made-up-record.md")
+            with open(record, "w", encoding="ascii") as f:
+                f.write("MADE UP FOR A TEST, not a measurement\n"
+                        + line.format(n=16, t="900.000", w=273120524) + "\n"
+                        + line.format(n=16, t="450.000", w=128057104) + "\n"
+                        + line.format(n=512, t="4000.000", w=273120524) + "\n")
+            second = run(MADE_UP, "--proofs", record, "--model", "gemma3")
+            first = run(MADE_UP, "--proofs", record)
+            named = run(MADE_UP, "--proofs", record, "--model", "gpt2")
+            only_first = os.path.join(folder, "made-up-first.md")
+            with open(only_first, "w", encoding="ascii") as f:
+                f.write("MADE UP FOR A TEST, not a measurement\n" + line.format(n=16, t="450.000", w=128057104) + "\n")
+            none = run(MADE_UP, "--proofs", only_first, "--model", "gemma3")
+            bad = run(MADE_UP, "--model", "gpt3")
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertIn("== serving Gemma 3 270M at full load on one GPU", second.stdout)
+        self.assertIn("proved in 900.000 s of proving", second.stdout)
+        self.assertIn("proved in 4000.000 s of proving", second.stdout)
+        self.assertNotIn("proved in 450.000 s", second.stdout)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertIn("== serving GPT-2 124M at full load on one GPU", first.stdout)
+        self.assertIn("proved in 450.000 s of proving", first.stdout)
+        self.assertNotIn("proved in 900.000 s", first.stdout)
+        self.assertEqual(named.stdout, first.stdout)
+        self.assertNotEqual(none.returncode, 0)
+        self.assertIn("no compressed proof of Gemma 3 270M made on a GPU", none.stderr)
+        self.assertNotEqual(bad.returncode, 0)
+        self.assertIn("usage:", bad.stderr)
+
     def test_a_request_with_no_proof_gets_no_multiple(self):
         self.assertIn("7 + 7 tokens: b = 1.0000e-01 s", self.out)
         self.assertIn("no proof of 7 + 7 tokens", self.out)
