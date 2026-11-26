@@ -228,7 +228,7 @@ instance is left running, and the link to the pull request.
 ## Prompts for milestones M10 and M11 (written 26 Nov 2026)
 
 Two sessions, one after the other. The plan of both is pull request #18 (branch `plan-m10-m11-2026-11-26`), and the
-choice of Llama 3.2 1B for M10 is pull request #PLANPR (branch `plan-m10-llama-2026-11-26`). M11 starts only after
+choice of Llama 3.2 1B for M10 is pull request #19 (branch `plan-m10-llama-2026-11-26`). M11 starts only after
 M10's pull request is merged, in a new session. Before M10: accept the Llama 3.2 licence on Hugging Face and log in
 on the laptop with a read token.
 
@@ -239,7 +239,7 @@ One session, unattended where it can be: milestone M10 of plan/BUILD-PLAN.md, "a
 away for hours; do not wait for answers you can do without.
 
 Start: `git status` must be clean. The plan is pull request #18 (merged) and its update for Llama 3.2 1B, pull
-request #PLANPR (branch plan-m10-llama-2026-11-26). Run `gh pr view PLANPR --repo darshankabariya/zkvm-inference
+request #19 (branch plan-m10-llama-2026-11-26). Run `gh pr view 19 --repo darshankabariya/zkvm-inference
 --json state`. If it is MERGED: `git checkout main`, `git pull https://github.com/darshankabariya/zkvm-inference.git
 main`, and check that plan/BUILD-PLAN.md, "Milestone M10", names Llama 3.2 1B. If it is not merged: `git checkout
 plan-m10-llama-2026-11-26`, and say in your pull request that it carries the plan's commits. Then `git checkout -b m10-second-architecture-<today's date>`; all work goes on
