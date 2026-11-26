@@ -75,7 +75,8 @@ run_timed() {
   bash -c "set -o pipefail; $*" 2>&1 |
     { grep -vE '^ +[0-9]+ +(average|page|swaps|block|messages|signals|voluntary|involuntary|instructions|cycles)' || true; } | out
 }
-tests() { grep -E '^test [a-z_0-9:]+ \.\.\.|^test result: .* [1-9][0-9]* passed|FAILED|panicked at' || true; }
+# What is kept of the output of cargo test: a line per test, the totals, and any failure.
+TESTS="grep -E '^test [a-z_0-9:]+ \.\.\.|^test result: .* [1-9][0-9]* passed|FAILED|panicked at'"
 
 say "Machine"
 case "$(uname -s)" in
@@ -151,13 +152,13 @@ run "$VERIFY program | cmp - crates/verifier-gemma3/program.txt && $FIRST progra
 run "for f in lib main program request; do cmp crates/verifier/src/\$f.rs crates/verifier-gemma3/src/\$f.rs && readlink crates/verifier-gemma3/src/\$f.rs; done"
 
 say "Tests of the second architecture that need no download: the Rust forward pass against the vectors and the synthetic models of the NumPy reference; the host commands, the witness against the hints of the NumPy forward pass, the order of the hints written from SPEC-0004 against the forward pass, a sweep over every hint and the tamper cases, natively; the hint count that crates/check takes from a model's sizes"
-run "cargo test --release -p intgemma3-model 2>&1 | tests"
-run "cargo test --release -p intgpt2-host --test gemma3 2>&1 | tests"
+run "cargo test --release -p intgemma3-model 2>&1 | $TESTS"
+run "cargo test --release -p intgpt2-host --test gemma3 2>&1 | $TESTS"
 run "cargo test --release -p intgpt2-check --lib 2>&1 | grep -E 'shape_tests|^test result: .* [1-9][0-9]* passed|FAILED'"
 say "The same in Python: the NumPy reference against plain integers, the window, the check a second time in Python, the tracked fixtures and vectors"
 run "$PY -I -m unittest discover -s convert/tests -p 'test_gemma3.py' 2>&1 | tail -3"
 say "In the guest, on the synthetic models: the first program is still the recorded one; the second is built like the first; both modes equal the native forward pass; each guest refuses the claims of the other; the 29 tamper cases and a seeded sample of changed hints"
-run "(cd crates/sp1 && cargo test --release --test gemma3 --test program 2>&1 | tests)"
+run "(cd crates/sp1 && cargo test --release --test gemma3 --test program 2>&1 | $TESTS)"
 
 say "Three implementations agree bit for bit on the real model: the 20 prompts, every stage"
 run "$PY -I -m intgpt2.run digests --weights $W --tokens $PROMPTS --layers > $OUT/numpy-digests.txt"
