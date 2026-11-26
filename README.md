@@ -111,6 +111,7 @@ record, is in [`RESULTS.md`](RESULTS.md).
 | M8 | 24 Nov 2026 | the cheaper program proved: the full request in 4,673.533 s | [M8](research/runs/M8-exit-test.md) |
 | After M8 | 24 Nov 2026 | the cheaper program on 64 + 64 tokens: 1,204.220 s, 0.835 times the proof of the program of M3 | [64 + 64](research/runs/M8-64x64.md) |
 | M9 | 25 Nov 2026 | feeding the GPU: SP1's GPU server read in its source; the full request in 2,484.701 s on a better machine with SP1's settings, 0.532 times M8 (one proof each) | [M9](research/runs/M9-exit-test.md) |
+| M10, unfinished | 26 Nov 2026 | a second architecture, Gemma 3 270M, as a second program: the model, the checks in the executor and the tamper cases done; one proof, of 16 + 16 tokens, 1,387.265 s; the full request and the serving time are open | [M10](research/runs/M10-exit-test.md) |
 
 ## How it would work in a data centre
 

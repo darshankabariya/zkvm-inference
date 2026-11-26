@@ -2467,3 +2467,77 @@ layer and on queries and keys, two rotary bases, GeGLU, a vocabulary of 262,144 
 files at part A). Its terms of use are gated on Hugging Face: the owner accepts them and logs in on the laptop before
 the session. The stop rule on cycles is now four times GPT-2's program of M7; the cap stays US$10
 (`plan/BUILD-PLAN.md`, "Milestone M10"; `plan/DECISIONS.md`, D-015).
+
+## 26 Nov 2026: milestone M10, a second architecture: part A passed, part B unfinished
+
+Record: `research/runs/M10-exit-test.md`. One session did part A on the laptop and started part B on a rented machine.
+The exit test of M10 is not met: the second model is proved on 16 + 16 tokens only, and its serving time was not
+measured. The owner stopped the rentals and decides how part B is finished.
+
+### What was found
+
+1. **The model as integers.** Gemma 3 270M fits the scheme of SPEC-0003 with four additions (`specs/SPEC-0004-integer-gemma3.md`):
+   a wider residual stream (the float model's reaches 104,162 on the calibration text, measured), RMSNorm by an integer
+   square root, rotation tables stored in the weights file, and a window in the local blocks. Its matrix products are
+   the same seven kinds, so the three checks of SPEC-0002 check them unchanged. Fidelity 1,015 of 1,059 positions,
+   95.85 %, at the first attempt (measured; derived).
+2. **The claim under test.** Nothing in SP1, in the claim, in the verifier's code or in any existing line of
+   `crates/check` changed, and GPT-2's program is the same file. But `crates/check` had the first model's sizes built
+   into how it counts hints and sizes its checks; it gained two generic functions that take them from the model
+   (154 lines added in three files, derived). "A new model is a new program, not a new prover" holds for the prover and
+   the verifier, and for the check only with that addition.
+3. **Keeping GPT-2's program the same file was the hard part.** The second model's code inside `crates/model` changed
+   the first guest's file, and so did a function in `crates/check` that was not generic, and a second `impl` block
+   there: the compiler's symbol names moved, not the instructions. Hence a crate of its own for the second model and
+   generic, appended additions.
+4. **Cycles.** The checked guest takes 2.160 times GPT-2's cycles on 16 + 16 tokens and 1.616 times on 512 + 512
+   (measured; derived). On the short request 87.8 % of the cycles are paid once whatever the request's length (hashing
+   and loading the weights, the passes over the matrices), and the output head with 262,144 logits is 50.9 % (derived).
+5. **Prover gas did not predict the proving time across the two programs.** The proof of 16 + 16 tokens took 1,387.265 s
+   on one L40S (measured), 3.250 times GPT-2's 426.886 s of M9 with the same settings on another machine, for 2.169
+   times the gas (derived): 1,873 shards against 594, with nearly the same time per shard. SP1 ends a shard by its trace
+   area and charges 502 elements for each word of memory a shard touches for the first time
+   (`research/evidence/sp1-findings.md`, section H16, asserted from its source). The check's pass over a weight matrix
+   goes column by column; over the head matrix of 262,144 rows every step touches three words new to the shard, and
+   the lengths of the shards give 3.04 such words a step (derived). Not established: that the prebuilt server runs the
+   code that was read; what a pass row by row would cost.
+6. **The model's files.** Google's repository hands them out behind a form that was not approved in time. On the
+   owner's decision they came from a copy without a form and were held to the hashes that Hugging Face publishes for
+   Google's repository (`research/evidence/gemma3-findings.md`). `scripts/m10-setup.sh` does that anonymously.
+
+### What happened to part B
+
+The machine proved 16 + 16 tokens and began the full request. The laptop then went to sleep for about eight hours.
+The machine went on alone and was stopped by the timer the session had set on it, with its disk kept; when the
+laptop woke, the machine could not be started again, its card being in use. A second machine, the last the owner had
+allowed, was reached over a route that lost 10 to 25 % of the packets, and the bundle did not arrive; the owner had it
+given back. The first machine is stopped with its disk. Whether it holds a proof of the full request is not known.
+
+### Incidents and lessons
+
+- A run of hours must not depend on the laptop staying awake: either it stays awake by arrangement, or the machine
+  does every step by itself and its results stay reachable. A machine that stops itself keeps its disk and may not
+  start again for a long time.
+- The route to a machine should be tried with a small file before anything depends on it.
+- The first run of the exit test printed two paths of the laptop; corrected, and run again (the record, section 2).
+- The session's first download of the model was not made by `scripts/m10-setup.sh`; the script's own download was
+  then run in an empty clone (the record, section 1).
+
+### What was built here
+
+`specs/SPEC-0004`; `convert/intgpt2/gemma3/`; `crates/gemma3`, `crates/guest-gemma3`, `crates/verifier-gemma3`;
+`Shape` in `crates/model`, `hint_len_of` and `checked_with_shape` in `crates/check`; `Arch` and `AnyModel` in
+`crates/host`, `Layout::gemma3`; the commands of `crates/sp1` for either architecture; `scripts/m10-setup.sh`,
+`m10-exit-test.sh`, `m10-gpu-runs.sh`, `serve-gemma3.py`, `serve-gemma3-gpu.sh`, and `--model gemma3` in the scripts
+of M5; `model/m10_gemma3.py`, `model/m10_touched.py`, and in `model/m5_proof.py` the second model, `--m10` and
+`--chunks`, in `model/serving.py` `--model` and `--m10`; tests with each.
+
+### Not done
+
+- The full request is not proved on record; the serving time is not measured; `model/serving.py --m10` has nothing
+  to read yet.
+- No proof of GPT-2 was made on the machine of part B, so the two machines are compared only through the time per
+  shard in the server's lines.
+- The two verifier agents of the plan did not run: the milestone is unfinished, and they should read it when it is.
+- The whole suite was not run for the record; the quick suite was (the record, section 12).
+

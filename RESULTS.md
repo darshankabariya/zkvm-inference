@@ -379,3 +379,38 @@ machine than M8's and with other settings. The multiple is of one L40S over one 
   did it is not established; per shard, machine 2 was slower both on the CPU and holding the permit.
 - One proof of each configuration: every ratio above is of two runs. No security claim.
 
+Milestone M10, 26 Nov 2026 (UTC): **a second architecture; unfinished.** The claim under test was this repository's
+first line, a new model is a new program and not a new prover. Gemma 3 270M (Google; released under the Gemma Terms of
+Use) was written as an integer model ([`specs/SPEC-0004-integer-gemma3.md`](specs/SPEC-0004-integer-gemma3.md), Draft)
+and run by a second guest program with its own key, with the same SP1 6.10.0, the same `crates/check` and the same
+verifier code as GPT-2 124M, whose program is unchanged. Part A, on the laptop, passed. Part B has one proof, of 16 + 16
+tokens; **the full request of 512 + 512 tokens has no proof on record and the serving time was not measured**, so there
+is no multiple of serving cost for this model. Commands and output:
+[`research/runs/M10-exit-test.md`](research/runs/M10-exit-test.md). Derived figures: `python3 -I model/m10_gemma3.py`
+(with `--runs`, `--tamper`, `--calibration`), `python3 -I model/m10_touched.py`, `python3 -I model/m5_proof.py --m10`
+(and `--permits`, `--chunks` on the files of the machine).
+
+| | Gemma 3 270M | GPT-2 124M | Grade |
+|---|---|---|---|
+| Integer weights file | 273,120,524 bytes | 128,057,104 bytes | measured |
+| Fidelity: the float model's top token, every position of the 20 prompts | 1,015 of 1,059, **95.85 %** | 1,050 of 1,070, 98.13 % | counts measured, percentages derived; each model has its own tokenizer, so the positions differ |
+| Checked guest, 16 + 16 tokens, SP1's executor | 6,886,962,470 cycles; 9,429,216,220 PGU | 3,188,878,237; 4,347,023,801 (program of M7) | measured; 2.160 and 2.169 times, derived |
+| Checked guest, 512 + 512 tokens, SP1's executor | 30,433,454,400 cycles; 38,556,036,711 PGU | 18,836,985,890; 21,618,071,690 | measured; 1.616 and 1.784 times, derived |
+| Tamper cases, 16 + 16 tokens | 29 of 29 ended as expected, 27 of them refusals | 29 of 29 (M4) | measured; nothing about changes that were not tried |
+| Proof of 16 + 16 tokens, one L40S, the settings of M9's run R5 | **1,387.265 s**, verified on the laptop, ten changed cases refused | 426.886 s (M9, another machine) | measured, one proof each; 3.250 times, derived |
+| Shards of that proof's execution | 1,873 | 594 | measured from the proofs' outputs; 3.153 times, derived |
+| Proof of 512 + 512 tokens | **none on record**; 5,673 s by prover gas and 6,130 s by cycles from the proof above | 2,484.701 s (M9) | projected; not measured |
+| Serving time, multiple of serving cost | **not measured** | 8.02 x 10^4 (M9) | |
+
+- **What the second architecture touched** (derived from `git diff --numstat`): nothing under `crates/guest`,
+  `crates/claim`, `crates/verifier/src` or SP1's versions; `crates/check/src` gained 154 lines in three files and
+  `crates/model/src` 53 in two, with no existing line changed. The check took the sizes of the products from the
+  first model's configuration, so it gained two functions that take them from the model: the claim holds for SP1,
+  the claim format and the verifier's code, and not in its strict form for the check.
+- **Why the proof took more than its prover gas suggests**: it took 1.498 times GPT-2's proving time scaled by the ratio
+  of gas (derived), with nearly the same time per shard on the card and 3.153 times the shards. SP1 charges every
+  word of memory a shard touches for the first time, and the check's pass over the head matrix of 262,144 rows, column
+  by column, touches three new words at every step (`research/evidence/sp1-findings.md`, section H16; 3.04 words a
+  step derived from the shards' lengths). Not established beyond that; the pass was not changed.
+- Two models, two programs, two machines, one proof each: no ratio above is of one thing changed. No security claim.
+

@@ -49,6 +49,7 @@ the conversation that produced a file must be able to follow it.
   choice of zkVM, open questions, sources, FAQ. No build planning goes here.
 - `specs/` specifications. A spec that has not been reviewed says "Draft" at the top and makes no security
   claim. `SPEC-0003` defines the integer GPT-2; a change to any integer it produces needs a new semantics
+  identifier. `SPEC-0004` (Draft) defines the integer Gemma 3 of milestone M10 in the same way, with its own
   identifier.
 - `plan/` is planning only: roadmap, decision log, architecture and build plan of the first prover, the
   checklist before going public, and the prompts that start the two kinds of session.
@@ -71,34 +72,41 @@ the conversation that produced a file must be able to follow it.
   recorded serving run, and the multiple of serving cost of each proof, with `--proofs` of the proofs of another
   record, and with `--design1` the projection of design 1 on the full request at the rates of the proofs of M6
   and M8; `m7_guest.py` derives the cycles
-  and prover gas of every step of milestone M7 from its recorded runs. A count or a rate that one script has is imported by the
-  others, not copied.
+  and prover gas of every step of milestone M7 from its recorded runs; `m10_gemma3.py` derives the products,
+  hints, weights file and bounds of the integer Gemma 3 from SPEC-0004, and with `--runs` and `--tamper` the
+  figures of its recorded runs beside GPT-2's; `m10_touched.py` derives the table of what milestone M10 touched
+  from `git diff --numstat`. A count or a rate that one script has is imported by the others, not copied.
 - `research/log.md` what was done and found, newest last. `research/evidence/` quotes from primary sources.
   `research/runs/` one transcript per milestone exit test, `serving-time.md` for the serving run of
   GPT-2 124M, and `M8-64x64.md` for the proof of 64 + 64 tokens made after milestone M8: date, machine,
-  versions, commands, output. `M9-exit-test.md` holds the runs of milestone M9 on two machines.
+  versions, commands, output. `M9-exit-test.md` holds the runs of milestone M9 on two machines, and `M10-exit-test.md` those of the second
+  architecture: part A on the laptop, and of part B, which is unfinished, the proof of 16 + 16 tokens.
 - `scripts/` `test-all.sh` runs every test in the repository; each milestone adds its tests to it.
   `m0-exit-test.sh`, `m1-exit-test.sh`, `m2-exit-test.sh`, `m3-exit-test.sh`, `m4-exit-test.sh`,
-  `m5-exit-test.sh` (part A of M5) and `m7-exit-test.sh` are the exit tests of the milestones; since M7
-  those of M2 to M5 run the program of M7. `m7-runs.sh` and `m7-keccak.sh` made the runs of M7, and
+  `m5-exit-test.sh` (part A of M5), `m7-exit-test.sh` and `m10-exit-test.sh` (part A of M10) are the exit
+  tests of the milestones; since M7 those of M2 to M5 run the program of M7. `m7-runs.sh` and `m7-keccak.sh` made the runs of M7, and
   `m7-runs.sh 64x64` the run of 64 + 64 tokens after M8. `m1-setup.sh` makes the Python environment, downloads
-  GPT-2 124M and converts it. `m5-guard.sh` runs a command with
+  GPT-2 124M and converts it; `m10-setup.sh` does the same for Gemma 3 270M. `m5-guard.sh` runs a command with
   a limit on time and memory; `m5-bundle.sh`, `m5-gpu-setup.sh` and `m5-gpu-run.sh` are for the rented
   GPU machine, and since M9 `m5-gpu-run.sh` takes the settings of a run (`--env`, `--cpus`); `m9-gpu-runs.sh`
   made the runs of M9 there, one configuration after another; `m5-gpu-verify.sh` verifies here a proof that
-  was copied off it.
+  was copied off it. Since M10 these scripts take `--model gemma3`; `m10-gpu-runs.sh` is the driver of the runs of M10
+  there, and `serve-gemma3.py` with `serve-gemma3-gpu.sh` are for its serving run, which has not been made.
   `m0-extra-runs.sh`, `m2-extra-runs.sh` and `m3-extra-runs.sh` make further runs beside an exit test.
   `env.sh` finds the tools and scrubs machine paths from output. A script that pipes a command into
   `tail` or `grep` sets `pipefail`.
 - `spike/m0/` the toolchain spike of milestone M0: SP1 guest and host programs, its own Cargo workspaces.
   Throwaway; later milestones must not depend on it. See the section below.
 - `convert/` Python side of the integer GPT-2 (milestone M1): converter, NumPy reference, float reference,
-  fidelity report; since M3 also a Python oracle of the check. `crates/` the prover's Rust code: `model`,
-  `claim`, `check` and `host` in the workspace of the top-level `Cargo.toml` and `Cargo.lock`; `guest`,
-  `sp1` and `verifier` each a workspace of its own. `tests/` data shared by their tests, and in
-  `tests/m5/` the tests of the scripts of M5. See the five sections below.
+  fidelity report; since M3 also a Python oracle of the check; since M10 the same for the integer Gemma 3 in
+  `convert/intgpt2/gemma3/`. `crates/` the prover's Rust code: `model`, `gemma3` (since M10), `claim`, `check`
+  and `host` in the workspace of the top-level `Cargo.toml` and `Cargo.lock`; `guest`, `guest-gemma3`, `sp1`,
+  `verifier` and `verifier-gemma3` each a workspace of its own. `tests/` data shared by their tests, and in
+  `tests/m5/` the tests of the scripts of M5. See the sections below.
 - `out/` what the converter and the exit tests write. Ignored by git, like `attachments/raw/`, where the
   downloaded GPT-2 files go.
+- Since milestone M10 there are two guest programs, one per architecture, each with its own file, key and
+  verifier build ("A second architecture" below). What follows in this item is about the first, the integer GPT-2.
 - There is a guest program with two modes: plain (milestone M2) and checked (milestone M3), in which
   every matrix product is a hint checked by a random projection, and there are tamper tests for mode
   checked (milestone M4). Since milestone M5 there is a command that proves mode checked and a verifier.
@@ -418,6 +426,71 @@ alone. The record is `research/runs/M9-exit-test.md`; the plan is `plan/BUILD-PL
 - The `.prove.txt` files of the machines (too large to track; compressed with `xz` for the copy) are not tracked; the
   record names them with their SHA-256. No security claim, and nothing of the
   rental in a tracked file.
+
+## A second architecture (milestone M10)
+
+The integer Gemma 3 of `specs/SPEC-0004-integer-gemma3.md` (Draft), run on Gemma 3 270M: a second guest
+program, for the same SP1, the same `crates/check` and the same verifier code. The record is
+`research/runs/M10-exit-test.md`; the plan is `plan/BUILD-PLAN.md`, "Milestone M10"; the README is
+`crates/README.md`, "A second architecture".
+
+- **State, 26 Nov 2026: the milestone is not finished.** Part A passed. Of part B there is one proof, of 16 + 16
+  tokens, made on a rented machine and verified on the laptop. The full request of 512 + 512 tokens is not proved
+  as far as this repository can show, and the time to serve the model was not measured: say neither, and quote no
+  multiple of serving cost for this model, until the record does. How part B is finished is the owner's decision
+  (the record, "Open, for the owner").
+
+- What it is: `crates/gemma3` (package `intgemma3-model`, semantics `intgemma3-v1`, weights magic `INTGEM3`),
+  which uses the trait `Products`, the rounding, the tables and the arg-max rule of `crates/model`;
+  `crates/guest-gemma3`, the second SP1 program, the steps of `crates/guest` with that model;
+  `crates/verifier-gemma3`, the sources of `crates/verifier` by symbolic links, built with its own
+  `program.txt`; `convert/intgpt2/gemma3/`, the Python side; `crates/host/src/arch.rs` and `arch_of` in
+  `crates/sp1`, which choose the architecture by the magic of the weights file.
+- **GPT-2's program must stay the same file.** `crates/sp1/tests/program.rs` and `tests/gemma3.rs` hold it to
+  `crates/verifier/program.txt`. The compiler's output for the first guest depends on more than its own code:
+  Gemma code inside `crates/model`, a function in `crates/check` that is not generic, or a second `impl` block
+  there, each changed the file's SHA-256. So the second model is a crate of its own, and what M10 added to
+  `crates/check` (`hint_len_of`, `checked_with_shape`) and to `crates/model` (`Shape`) is generic and appended.
+  Change nothing under `crates/model`, `crates/check`, `crates/claim` or `crates/guest` for the second
+  architecture without running those two tests.
+- Those additions to `crates/check` and `crates/model` are a finding against the claim under test in its strict
+  form ("nothing in the check changes"): no line they had was changed, but the check took the sizes of the
+  products from the first model's configuration. Say so wherever the claim is quoted; `model/m10_touched.py`
+  prints the counts.
+- Four implementations must give the same integers: `gemma3/forward.py` (NumPy), `crates/gemma3`, for small
+  models `gemma3/refint.py`, and the guest. Change SPEC-0004 first, then all of them, then the generators of
+  `tests/vectors/gemma3-*.txt` and `tests/fixtures/gemma3-synth-*`. A change to any integer needs a new
+  semantics identifier. No floating point in `crates/gemma3` or in `gemma3/forward.py`.
+- The order of the hints is that of the calls of the forward pass, as for GPT-2; `Layout::gemma3` in
+  `crates/host/src/tamper.rs` writes it out from SPEC-0004, section 7.3, independently. In a block with a window
+  the scores of the positions before the window are hinted and checked and then not used: keep it so, or the
+  two kinds of block need two orders.
+- The model's files. Gemma 3 270M is Google's, released under the Gemma Terms of Use, and its repository on
+  Hugging Face is behind a form. `scripts/m10-setup.sh` takes the files from a copy without a form, on the
+  owner's decision of 26 Nov 2026, and holds the weights and `tokenizer.model` to the SHA-256 that Hugging Face
+  publishes for Google's repository, and `config.json`, made again, to its git blob id
+  (`research/evidence/gemma3-findings.md`). Every fact about the model comes from those files or from
+  transformers running, cited there; assert none from memory.
+- Never tracked: the model's weights, tokenizer or configuration files, the integer weights file, its hints,
+  the float reference's output, the proofs. Tracked: token ids of this repository's own texts, digests, and the
+  greedy replies of the integer model. No access token of Hugging Face in any file, and none on a rented
+  machine: the plan has the files for serving copied there from the laptop (the record, "Open, for the owner",
+  asks whether the machine may fetch them itself without a token).
+- The symbolic links of `crates/guest-gemma3` and `crates/verifier-gemma3` (and of `crates/guest`) need a git
+  that makes symbolic links; on Windows that is a setting. Milestone M11 must say so in `BUILDING.md`.
+- No security claim, for the check, for either digest or for the proof; SPEC-0002 and SPEC-0004 are drafts. One
+  proof, of one request, on one rented machine. Nothing of the rental in a tracked file.
+- The proof of 16 + 16 tokens was cut into 3.153 times the shards of GPT-2's for 2.169 times the prover gas
+  (derived). `research/evidence/sp1-findings.md`, section H16, has what SP1's source says ends a shard and why
+  the column-by-column pass of `Linear::new` over a matrix of 262,144 rows meets it; `model/m5_proof.py --chunks`
+  prints the shards of a proof. Changing that pass changes both programs: the owner's decision.
+- Tests: `scripts/test-all.sh` (`--quick` covers the second architecture on its synthetic models);
+  `scripts/m10-exit-test.sh` alone, on a clean tree, after `scripts/m10-setup.sh`;
+  `cargo test -p intgemma3-model`; `cargo test -p intgpt2-host --test gemma3`;
+  `(cd crates/sp1 && cargo test --release --test gemma3)`; `(cd crates/verifier-gemma3 && cargo test --release)`;
+  `convert/.venv/bin/python -I -m unittest discover -s convert/tests_download -p 'test_gemma3.py'`.
+- Figures: measured values are recorded in `research/runs/M10-exit-test.md`; `model/m10_gemma3.py`,
+  `model/m10_touched.py`, `model/m5_proof.py` and `model/serving.py` derive the rest.
 
 ## When a figure in `docs/` changes
 

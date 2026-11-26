@@ -102,3 +102,22 @@ Tick every box in one pull request. The switch from private to public is the own
 - [ ] What the Gemma Terms of Use ask of this repository (recorded at milestone M10) is met where it applies; the
       model is named factually, with no logo and no suggestion of endorsement; no weights of the model and no integer
       weights file are tracked.
+
+## Found at milestone M10 (26 Nov 2026), for milestone M11
+
+- [ ] `BUILDING.md` says that the checkout needs symbolic links: `crates/guest`, `crates/guest-gemma3` and
+      `crates/verifier-gemma3` reach other crates and source files through links that git stores as links. On
+      Windows git makes them only with `core.symlinks` set (and the right to create links); without them
+      those three do not build. Not tried on Windows.
+- [ ] Wherever Gemma 3 270M is named: that it is Google's model, released under the Gemma Terms of Use, with the
+      link; that `scripts/m10-setup.sh` downloads it, from which repository, and that whoever runs it is bound by
+      those terms and by the Gemma Prohibited Use Policy. What the terms ask, with short quotations:
+      `research/evidence/gemma3-findings.md`, section G6.
+- [ ] The files of Gemma 3 270M come from a copy without an access form (`scripts/m10-setup.sh`), held to the
+      hashes that Hugging Face publishes for Google's repository. The owner's decision of 26 Nov 2026; the
+      set-up section of `BUILDING.md` must say it as plainly as the script does.
+- [ ] The claim "a new model is a new program, not a new prover" is quoted with what milestone M10 found: no
+      line of the check, the claim, the verifier's code or SP1 changed, and `crates/check` gained two functions
+      that take the sizes of the products from the model (`crates/README.md`, "A second architecture";
+      `python3 -I model/m10_touched.py`).
+

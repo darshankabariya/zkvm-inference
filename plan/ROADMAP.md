@@ -31,6 +31,8 @@ done and were made on rented GPUs; what they cost is not recorded here.
 - [x] Decide the repository name and licence (P-1, P-2). Decided by the owner on 26 Nov 2026: `zkvm-inference`,
       MIT OR Apache-2.0 (`DECISIONS.md`, D-012 and D-013).
 - [ ] M10: a second architecture, Gemma 3 270M (the owner's choice), proved with the same prover (`BUILD-PLAN.md`).
+      Unfinished on 26 Nov 2026: part A passed, one proof of 16 + 16 tokens made and verified; the proof of the full
+      request and the serving time are open (`../research/runs/M10-exit-test.md`).
 - [ ] M11: going public, after M10 (`BUILD-PLAN.md`).
 - [ ] Write out the soundness argument for the in-guest challenge (Q8, Q9) and have it read by someone else.
 

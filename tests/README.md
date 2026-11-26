@@ -42,6 +42,23 @@ when a script needs them.
 | `m5/` | Milestone M5. `test_scripts.py`: tests of the scripts for the GPU machine, with made-up `nvidia-smi` output and stand-ins for the prover and the verifier; of `change.py`, on a made-up proof file; and of `scripts/m5-gpu-verify.sh`, with a stand-in for the verifier. `test_m5_proof.py`: tests of `model/m5_proof.py` on `made-up-gpu-run.txt` and `made-up-cpu-run.txt`, of its options `--bases` and `--m6` (milestone M6), and that without options it prints what the record of M5 quotes. `change.py`: makes the changed copies of a proof and a request that the verifier must refuse, for `scripts/m5-exit-test.sh` and `scripts/m5-gpu-verify.sh`. **Every line of the made-up files was written by hand and says so; no number in them is a measurement** | written by hand |
 | `serving/` | The time to serve GPT-2 124M (`research/runs/serving-time.md`). `test_serving.py`: tests of `model/serving.py` on `made-up-serve-log.txt` (a line seen twice, the faster level, the request served alone, the stretches of samples, the multiples against the recorded proving times), on lines it must refuse, and on the record; that `scripts/serve-gpt2.py` is the file that ran and parses its options without vLLM, and that `scripts/serve-gpt2-gpu.sh` parses. **Every line of the made-up file was written by hand and says so; no number in it is a measurement** | written by hand |
 
+**The second architecture (milestone M10)**, the integer Gemma 3 of
+`specs/SPEC-0004-integer-gemma3.md`, has its data beside GPT-2's, each file with `gemma3` in its name.
+No weights, tokenizer or configuration file of Gemma 3 is here, and no integer weights file or hints
+made from them. As for GPT-2, three kinds of data were made with the model: token ids of this
+repository's own texts, which are what the model's tokenizer gives for them with its
+beginning-of-sequence token first; SHA-256 digests; and greedy replies that the converted model wrote.
+The model is released under the Gemma Terms of Use (`research/evidence/gemma3-findings.md`, section G6).
+
+| File | What | Made by |
+|---|---|---|
+| `prompts/gemma3.prompts.tokens.txt`, `prompts/gemma3.long.tokens.txt` | The 20 prompts of `prompts.json` as token ids of Gemma 3's tokenizer, 1,059 in all, each sequence starting with token 2; and one sequence of 1,024 ids, the prompts one after the other with one such token at the start, which is twice the window of a local block | `python -I -m intgpt2.gemma3.tokens encode` and `long`; `scripts/m10-setup.sh` holds them to the tokenizer |
+| `vectors/gemma3-*.txt` | Test vectors of what SPEC-0004 adds to SPEC-0003: RMSNorm, the rotation, the attention weights inside a window, the hidden values of the MLP, entries of the rotation tables; computed with plain Python integers and decimal arithmetic | `python -I -m intgpt2.gemma3.vectors --out tests/vectors` |
+| `fixtures/gemma3-synth-{a,b,c}.*` | Three small synthetic models of the second architecture (seeded random numbers; the top of `convert/intgpt2/gemma3/synth.py` says what each is for: more query heads than key-value heads, a window of a few positions, every clamp reached), with the same kinds of file as GPT-2's fixtures, `.hints.txt` included | `python -I -m intgpt2.gemma3.synth --out tests/fixtures`, and `intgpt2.checkvec` for the hints |
+| `vectors/digests.txt` | gained the lines of the requests on those three models | `intgpt2-sp1 digests` |
+| `expected/gemma3-int.*` | What the Rust command printed for the converted Gemma 3 270M on the development machine: digests of the logits of the 20 prompts and of the 1,024-token sequence, and the greedy replies | `intgpt2 digests` and `greedy`; compared by `scripts/m10-exit-test.sh` |
+| `requests/gemma3-16x16.txt`, `requests/gemma3-512x512.txt` | The two requests of milestone M10: 16 token ids of prompt `p01` and 512 of the long sequence, each with the greedy reply of the converted model | `intgpt2 make-request`. The first was proved at part B of M10; the second has no proof on record |
+
 Token files are text: one sequence per line, an identifier and then the token ids, separated by single
 spaces; lines starting with `#` are comments. A request file is text as well: a line `commitment` with 64
 hexadecimal digits, a line `semantics` with the identifier, and the lines `prompt` and `reply` with token

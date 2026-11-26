@@ -15,7 +15,8 @@ CLAUDE.md        rules for AI coding sessions in this repository
 docs/            00 question and yardstick, 01 baseline, 02 designs, 03 prior art,
                  04 choice of zkVM, 05 open questions, 06 sources, FAQ, explainer.html;
                  docs/README.md is the research map: start there
-specs/           draft specifications (what a proof states; the checked matmul; the integer GPT-2)
+specs/           draft specifications (what a proof states; the checked matmul; the integer GPT-2; since
+                 milestone M10 the integer Gemma 3, a second architecture)
 plan/            roadmap, decisions, architecture and build plan of the first prover, earlier candidate
                  directions, prompts for the research and build sessions,
                  checklist before going public
@@ -28,10 +29,13 @@ model/           the cost model: model.py (baseline), designs.py (design estimat
                  inner loops of the built guest, and where its code lies), m4_tamper.py (figures
                  derived from the tamper cases of M4), m5_proof.py (figures derived from proofs), serving.py
                  (the time to serve GPT-2 124M, and the multiple of serving cost of each proof), m7_guest.py
-                 (cycles and prover gas of every step of M7)
+                 (cycles and prover gas of every step of M7), m10_gemma3.py (products, hints, weights file
+                 and largest values of the integer Gemma 3, and the figures of its recorded runs beside
+                 GPT-2's), m10_touched.py (what the second architecture touched, from git)
 convert/         milestone M1, Python: converter from the published GPT-2 weights to the integer weights
                  file, NumPy reference of the integer forward pass, float reference, fidelity report;
-                 since M3 also the check of the matrix products a second time in Python, as a test oracle
+                 since M3 also the check of the matrix products a second time in Python, as a test oracle;
+                 since M10 the same for Gemma 3 270M, in convert/intgpt2/gemma3/
 crates/          Rust (see crates/README.md). Milestone M1: model (the integer forward pass, no_std) and
                  host (native command). Milestone M2: claim (what a run is about, as bytes), guest (the
                  SP1 program, mode plain) and sp1 (runs the guest in SP1's executor). Milestone M3: check
@@ -43,28 +47,37 @@ crates/          Rust (see crates/README.md). Milestone M1: model (the integer f
                  program (the digests by SP1's Poseidon2, in check and sp1; the code outside the
                  products tuned, in model); the native commands check, tamper and sweep moved from
                  host to sp1.
-                 Cargo.toml and Cargo.lock at the top level are the workspace of model, claim,
-                 check and host; guest, sp1 and verifier are workspaces of their own
+                 Milestone M10, a second architecture: gemma3 (the integer forward pass of Gemma 3),
+                 guest-gemma3 (a second SP1 program) and verifier-gemma3 (the verifier's sources built
+                 with that program's file); the first program is unchanged.
+                 Cargo.toml and Cargo.lock at the top level are the workspace of model, gemma3, claim,
+                 check and host; guest, guest-gemma3, sp1, verifier and verifier-gemma3 are workspaces of
+                 their own. guest, guest-gemma3 and verifier-gemma3 hold symbolic links, which the
+                 checkout must keep as links
 tests/           data for the tests of the integer GPT-2 and of the check: the prompt set, test vectors,
                  small synthetic models, recorded digests (since M7 also vectors/digests.txt, the digests
                  of the hints that crates/sp1 writes), the requests of the M2, M3 and M4 runs; and
                  m5/, the tests of the scripts of M5, and serving/, those of model/serving.py (see
-                 tests/README.md)
+                 tests/README.md); since M10 the same kinds of data for the second architecture, each
+                 file with gemma3 in its name
 spike/m0/        milestone M0: throwaway SP1 guest and host programs for the toolchain spike
 scripts/         test-all.sh runs every test; m0-exit-test.sh, m1-exit-test.sh, m2-exit-test.sh,
-                 m3-exit-test.sh, m4-exit-test.sh, m5-exit-test.sh (part A of M5) and m7-exit-test.sh are
-                 the exit tests of the milestones; m7-runs.sh and m7-keccak.sh made the runs of M7;
-                 m1-setup.sh makes the Python environment, downloads GPT-2 and converts
-                 it; m0-extra-runs.sh, m2-extra-runs.sh and m3-extra-runs.sh make further runs beside an
+                 m3-exit-test.sh, m4-exit-test.sh, m5-exit-test.sh (part A of M5), m7-exit-test.sh and
+                 m10-exit-test.sh (part A of M10) are the exit tests of the milestones; m7-runs.sh and
+                 m7-keccak.sh made the runs of M7; m1-setup.sh makes the Python environment, downloads
+                 GPT-2 and converts it, and m10-setup.sh does the same for Gemma 3 270M; m0-extra-runs.sh, m2-extra-runs.sh and m3-extra-runs.sh make further runs beside an
                  exit test; m5-guard.sh runs a command with a limit on time and memory; m5-bundle.sh,
                  m5-gpu-setup.sh and m5-gpu-run.sh are for the rented GPU machine, and m5-gpu-verify.sh
                  verifies here a proof that was made there (part B of M5 and M6); m9-gpu-runs.sh makes the
-                 runs of milestone M9 there, one configuration after another; serve-gpt2.py and
-                 serve-gpt2-gpu.sh measure the time to serve GPT-2 124M on a GPU machine; install-protoc.sh
+                 runs of milestone M9 there, one configuration after another, and m10-gpu-runs.sh those of
+                 milestone M10 (the scripts of M5 take --model gemma3); serve-gpt2.py and
+                 serve-gpt2-gpu.sh measure the time to serve GPT-2 124M on a GPU machine; serve-gemma3.py
+                 and serve-gemma3-gpu.sh were written to do the same for Gemma 3 270M and have not run
+                 on a GPU; install-protoc.sh
 research/        log of what was done, evidence files with quotes from primary sources, and runs/,
                  the transcripts of milestone exit tests and of the serving run
-attachments/     local copies of fetched pages and the downloaded GPT-2 files; not tracked (see
-                 attachments/README.md)
+attachments/     local copies of fetched pages and the downloaded files of GPT-2 and of Gemma 3; not
+                 tracked (see attachments/README.md)
 out/             what the converter and the exit tests write, the integer weights file, the hints of mode
                  checked, the proofs and the bundle for the GPU machine included; not tracked. The tamper
                  tests write no changed weights or hints to disk: they make them in memory
@@ -83,6 +96,8 @@ without `sudo`.
 | `protoc` | building SP1's crates, for `spike/m0` and for `crates/sp1` | `scripts/install-protoc.sh`, or any `protoc` on your `PATH` |
 | `uv` | the Python environment of `convert/` | https://docs.astral.sh/uv/getting-started/installation/ |
 | Python environment, GPT-2 124M, the integer weights file | the integer GPT-2 | `scripts/m1-setup.sh`; with `--env-only` it makes the environment with NumPy alone, which is enough for `scripts/test-all.sh --quick` |
+| Gemma 3 270M, its integer weights file | the second architecture (milestone M10); not needed for `scripts/test-all.sh --quick` | `scripts/m10-setup.sh`, after reading the paragraph on it below: the model has its own terms |
+| A git that keeps symbolic links | `crates/guest`, `crates/guest-gemma3`, `crates/verifier-gemma3` | the default on macOS and Linux. Not tried on Windows, where git makes links only if `core.symlinks` is set |
 
 What the SP1 installer does, as read before running it (details in `research/evidence/sp1-findings.md`,
 section H2): the first command puts the `sp1up` script in `~/.sp1/bin` and adds that folder to your shell
@@ -120,6 +135,30 @@ repository tracks of it, and what it does not:
 The converter uses floating point, so another machine may write a weights file that differs from the
 recorded one in a few integers; the tests then still compare the two implementations on that file
 (`specs/SPEC-0003-integer-gpt2.md`, section 8).
+
+**Gemma 3 270M (milestone M10).** What `scripts/m10-setup.sh` does (it says so at its top; read it first).
+It adds SentencePiece to `convert/.venv`. It downloads the model's files into the ignored
+`attachments/raw/gemma3/`, anonymously, each checked against a size and a SHA-256 written in the script:
+`model.safetensors`, 536,223,056 bytes, `tokenizer.model`, and the configuration and tokenizer files that
+the float reference reads. Then it converts the weights into `out/gemma3-int.bin`, 273,120,524 bytes, also
+ignored, and prints its SHA-256, the model commitment.
+
+The model is Google's, released under the **Gemma Terms of Use** (https://ai.google.dev/gemma/terms), with
+the Gemma Prohibited Use Policy (https://ai.google.dev/gemma/prohibited_use_policy). Whoever runs the script
+downloads the model and is bound by those terms. Google's repository on Hugging Face,
+`google/gemma-3-270m`, hands its files out behind a form. The script takes them from a copy that has no
+form, `unsloth/gemma-3-270m`, at a pinned revision, and holds them to Google's: the SHA-256 of the weights
+and of `tokenizer.model` are the ones that Hugging Face publishes for Google's repository, which the script
+asks for without a token, and Google's `config.json` is made again from the copy's and has the git blob id
+published for it. The terms cover the model "regardless of the source that you obtained it from" (section
+1.1(c), quoted). What the model's files say, and what the terms ask of this repository, with short
+quotations: `research/evidence/gemma3-findings.md`.
+
+What is tracked of Gemma 3 270M and what is not follows the table above for GPT-2: no weights, no
+tokenizer or configuration file, no integer weights file, no hints and no proof; tracked are SHA-256
+digests, token ids of this repository's own texts as the model's tokenizer gives them, the greedy replies
+that the converted model wrote (`tests/expected/gemma3-int.greedy.txt`, `tests/requests/gemma3-*.txt`), and
+counts in the transcripts.
 
 No GPU, Docker or account is needed. Tested on arm64 macOS only; on Linux the PyTorch package is much
 larger, which was not tried.
