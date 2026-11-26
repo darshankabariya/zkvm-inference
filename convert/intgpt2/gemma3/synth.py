@@ -92,7 +92,13 @@ def model_b():
     cfg, a = converted(rng, hf, 20, 6.0)
     dh, f = cfg["d_head"], cfg["d_mlp"]
     big, small = (1 << 31) - 1, -(1 << 31)
-    a["emb_b"][0], a["emb_b"][1] = big, small        # the residual clamp
+    # The residual clamp and the logit clamp: the shifts of the embedding and of the head made
+    # smaller, so that every embedding and every logit is larger by a power of two and the largest
+    # of them pass the clamp. (Not by the row added to every position: with entries of it at the
+    # ends of their range every position has the same activations whatever its token is, and a
+    # request with a changed prompt token is then a true claim, which no tamper test can refuse.)
+    a["emb_k"][0] = max(1, int(a["emb_k"][0]) - 18)
+    a["head_k"][0] = max(31, int(a["head_k"][0]) - 12)
     a["head_w"][3, :5] = -128                        # the one int8 value the converter never writes
     a["h0.attn_w"][7, ::3] = -128
     a["h1.fc_m"][::5] *= -1                          # negative and zero multipliers
