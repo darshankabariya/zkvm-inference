@@ -83,3 +83,19 @@ Tick every box in one pull request. The switch from private to public is the own
       reply of 512 tokens.
       GPT-2's licence says its notices "need not be included with content created by the Software";
       confirm that reading before going public.
+
+## The owner's requirements of 26 Nov 2026 (milestone M11)
+
+- [ ] The README presents the idea and four stages with their results (Stage 1: the whole model as code; Stage 2: the
+      check of the products and a fed GPU; Stage 3: an inner-product precompile; Stage 4: a tensor unit with the
+      weights outside the VM), and no internal milestone number; the details are linked, not repeated.
+- [ ] At most four animated SVG figures in the README: CSS only, no script, no external font, readable in light and
+      dark, meaningful still and under reduced motion; every number in them stated in the README with its grade.
+- [ ] Two architectures proved by one prover (milestone M10), with the table of what the second touched; no sentence
+      says that any model works today.
+- [ ] A roadmap by stage in the README, and `plan/ROADMAP.md` to match.
+- [ ] `INTEGRATION.md` (operators), `BUILDING.md` (builders, up to date) and `ADDING-A-MODEL.md` (model authors).
+- [ ] `LICENSE-MIT` and `LICENSE-APACHE` added, the manifests' `license` fields set (D-013).
+- [ ] No tracked file names the rental provider; no dollar figure is computed from a provider's prices (D-014).
+- [ ] The commits that name the provider, or hold anything ruled out above, are listed in the pull request; history
+      is not rewritten without the owner's decision.
