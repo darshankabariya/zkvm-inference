@@ -3,6 +3,11 @@
 //! it. In mode checked the guest gets a third input, the hints (`intgpt2_host::witness` makes
 //! them).
 //!
+//! Since milestone M10 there are two guest programs, one per architecture: the guest of
+//! `crates/guest` for the integer GPT-2 and the guest of `crates/guest-gemma3` for the integer
+//! Gemma 3. Which one runs follows from the inputs ([`arch_of`]): a weights file is run by the
+//! program of its architecture. Everything else here is the same code for both.
+//!
 //! SP1 API as read in the source of release 6.10.0 (commit d83ed91): `ProverClient::builder()
 //! .light()` builds a client that executes but cannot prove; `client.execute(elf, stdin)` returns
 //! the public values and an `ExecutionReport` with per-opcode counts, the prover gas and, with
@@ -23,13 +28,41 @@ use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use intgpt2_claim::{split_public_values, Claim};
-use intgpt2_host::{hex, reference, Reference, Threaded};
+use intgpt2_host::{hex, reference, Arch, Reference, Threaded};
 use sha2::{Digest, Sha256};
 use sp1_sdk::{
     include_elf, Elf, ExecutionReport, LightProver, Prover, ProverClient, SP1PublicValues, SP1Stdin,
 };
 
+/// The guest program of the integer GPT-2 (`crates/guest`).
 pub const GUEST_ELF: Elf = include_elf!("intgpt2-guest");
+/// The guest program of the integer Gemma 3 (`crates/guest-gemma3`, milestone M10).
+pub const GEMMA3_GUEST_ELF: Elf = include_elf!("intgemma3-guest");
+
+/// The guest program of an architecture.
+pub fn guest_elf(arch: Arch) -> Elf {
+    match arch {
+        Arch::Gpt2 => GUEST_ELF,
+        Arch::Gemma3 => GEMMA3_GUEST_ELF,
+    }
+}
+
+/// Which guest program runs the inputs it is given: that of the architecture the weights file is
+/// of, by its magic. A weights file with neither magic, which the tamper tests make by changing
+/// its first bytes, goes to the program that the claim names by its semantics identifier, so
+/// that a changed file is refused by the guest of the model it was changed from; and inputs
+/// that name no architecture at all go to the guest of the integer GPT-2, as before there were
+/// two. Each guest still requires for itself that the claim names its semantics and that the
+/// file is a valid one of its specification.
+pub fn arch_of(claim_bytes: &[u8], weights_file: &[u8]) -> Arch {
+    Arch::of_file(weights_file)
+        .or_else(|| {
+            Claim::decode(claim_bytes)
+                .ok()
+                .and_then(|claim| Arch::of_semantics(&claim.semantics))
+        })
+        .unwrap_or(Arch::Gpt2)
+}
 
 /// One line about the guest program this crate was built with: the size and the SHA-256 of its
 /// ELF file. Cycle counts and prover gas are figures of that program, and SP1's prover gas
@@ -40,7 +73,13 @@ pub const GUEST_ELF: Elf = include_elf!("intgpt2-guest");
 /// This is a way to compare two builds. SP1's identity of a program is its verifying key; its hash
 /// is in `crates/verifier/program.txt` beside this line's two figures ([`prove::program`]).
 pub fn program_line() -> String {
-    let elf: &[u8] = &GUEST_ELF;
+    program_line_of(Arch::Gpt2)
+}
+
+/// [`program_line`] for the guest program of an architecture. The line of the integer GPT-2 is
+/// as it was; the line of the integer Gemma 3 is the same line about its own file.
+pub fn program_line_of(arch: Arch) -> String {
+    let elf: &[u8] = &guest_elf(arch);
     format!(
         "PROGRAM bytes={} sha256={}",
         elf.len(),
@@ -229,7 +268,7 @@ async fn execute_inputs(
     let (stderr_tx, stderr_rx) = tokio::sync::watch::channel(String::new());
     let start = Instant::now();
     let (public_values, report) = client
-        .execute(GUEST_ELF, stdin)
+        .execute(guest_elf(arch_of(claim_bytes, weights_file)), stdin)
         .calculate_gas(gas)
         .stderr(stderr_tx)
         .await

@@ -521,7 +521,7 @@ fn the_native_run_names_the_first_requirement_that_fails() {
     // A check comes before the top-token rule: a changed reply token with the hints as they
     // were fails the first check that reads its position, and the rule is never reached.
     let mut claim = base.claim.clone();
-    claim.reply[4] = (claim.reply[4] + 1) % base.cfg.vocab as u32;
+    claim.reply[4] = (claim.reply[4] + 1) % base.sizes.vocab as u32;
     assert_eq!(
         found(&data, &claim, &bytes),
         Err(Reason::Hints(Failure::Check {

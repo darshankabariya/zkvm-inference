@@ -1,0 +1,53 @@
+# The SP1 guest program of the integer Gemma 3 (milestone M10): the program of ../guest with
+# another model inside. Mode plain (design 1) and mode checked (design 2), as there.
+#
+# A second program beside ../guest, not a change to it: "a new model is a new program", and the
+# guest program of the integer GPT-2 must stay the recorded file (../verifier/program.txt). This
+# program has its own file, ../verifier-gemma3/program.txt.
+#
+# Compiled for riscv64im-succinct-zkvm-elf by the Succinct toolchain, through the build script of
+# ../sp1 (sp1-build). A Cargo workspace of its own, with its own lockfile, which pins the versions
+# of ../guest/Cargo.lock; it patches `sha2` to reach SP1's SHA-256 precompiles, as ../guest does.
+#
+# The model code is ../gemma3 (SPEC-0004), which takes the trait of the matrix products and the
+# shared primitives from ../model; ../claim is the encoding of the public inputs; ../check is the
+# check of the matrix products that mode checked uses, the crate that ../guest uses.
+#
+# The four crates are reached through the links `model`, `gemma3`, `claim` and `check` in this
+# folder (symbolic links to ../model and so on), not by the paths `../model`, for the reason
+# ../guest/Cargo.toml gives: the program is then the same file wherever the repository is checked
+# out. Cargo counts the four as members of this workspace too, so the keys they take from their
+# workspace are repeated below; a test keeps them equal to those of the top-level Cargo.toml.
+[workspace]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[package]
+name = "intgemma3-guest"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "intgemma3-guest"
+path = "src/main.rs"
+
+[dependencies]
+sp1-zkvm = "=6.10.0"
+sha2 = "=0.10.9"
+intgpt2-model = { path = "model" }
+intgemma3-model = { path = "gemma3" }
+intgpt2-claim = { path = "claim" }
+intgpt2-check = { path = "check" }
+
+# SHA-256 through SP1's precompiles, as in ../guest/Cargo.toml.
+[patch.crates-io]
+sha2 = { git = "https://github.com/sp1-patches/RustCrypto-hashes", package = "sha2", tag = "patch-sha2-0.10.9-sp1-6.10.0" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1

@@ -24,12 +24,10 @@ use std::fmt;
 
 use intgpt2_check::{hints_from_bytes, hints_to_bytes, Failure, ValuesDigest};
 use intgpt2_claim::{Claim, MODE_CHECKED};
-use intgpt2_model::{
-    Config, Kind, Logits, Model, Observer, ProductId, Products, Stage, SEMANTICS_ID,
-};
+use intgpt2_model::{Config, Kind, Logits, Observer, ProductId, Products, Stage};
 use sha2::{Digest, Sha256};
 
-use crate::{check_hints, commitment, witness, CheckedRun, Rejected, Threaded};
+use crate::{check_hints, commitment, witness, AnyModel, CheckedRun, Rejected, Threaded};
 
 // ---------------------------------------------------------------------------------------------
 // Where a hinted value lies
@@ -115,9 +113,79 @@ impl fmt::Display for Place {
     }
 }
 
-/// The order of the hints of a request, written out from SPEC-0002, section 8, and from nothing
-/// else: not from the forward pass and not from `intgpt2_check`. The tests compare it with the
-/// products the forward pass really asks for.
+/// How many results per position each product of a model has, written out from the model's
+/// specification and from nothing else: not from the forward pass, not from `intgpt2_check`, and
+/// not from the `Shape` that the model states for the check (a test compares the two).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sizes {
+    pub n_layer: usize,
+    /// Heads with a product 2 and a product 3 of their own.
+    pub n_head: usize,
+    /// Results per position of product 1.
+    pub attn: usize,
+    /// Results per position of product 3, per head.
+    pub d_head: usize,
+    /// Results per position of product 4.
+    pub proj: usize,
+    /// Results per position of product 5.
+    pub fc: usize,
+    /// Results per position of product 6.
+    pub mlp_proj: usize,
+    /// Results per position of product 7.
+    pub vocab: usize,
+}
+
+impl Sizes {
+    /// The integer GPT-2: SPEC-0002, section 8, with the `d`, `F`, `H` and `V` of SPEC-0003.
+    pub fn gpt2(cfg: &Config) -> Sizes {
+        let (d, f, h) = (cfg.n_embd, cfg.d_mlp, cfg.n_head);
+        Sizes {
+            n_layer: cfg.n_layer,
+            n_head: h,
+            attn: 3 * d,
+            d_head: d / h,
+            proj: d,
+            fc: f,
+            mlp_proj: d,
+            vocab: cfg.vocab,
+        }
+    }
+
+    /// The integer Gemma 3: SPEC-0004, section 7.3, with the `R1 = (H + 2 G) * d_head`, `d`, `F`,
+    /// `H` and `V` of its section 3. Product 5 has `2F` results; the heads are the query heads.
+    pub fn gemma3(cfg: &intgemma3_model::Config) -> Sizes {
+        let (d, f, h, g, dh) = (
+            cfg.n_embd,
+            cfg.d_mlp,
+            cfg.n_head,
+            cfg.n_kv_head,
+            cfg.d_head,
+        );
+        Sizes {
+            n_layer: cfg.n_layer,
+            n_head: h,
+            attn: (h + 2 * g) * dh,
+            d_head: dh,
+            proj: d,
+            fc: 2 * f,
+            mlp_proj: d,
+            vocab: cfg.vocab,
+        }
+    }
+
+    /// Those of a model of either architecture.
+    pub fn of(model: &AnyModel) -> Sizes {
+        match model {
+            AnyModel::Gpt2(m) => Sizes::gpt2(&m.w.cfg),
+            AnyModel::Gemma3(m) => Sizes::gemma3(&m.w.cfg),
+        }
+    }
+}
+
+/// The order of the hints of a request, written out from SPEC-0002, section 8 (and, for the
+/// integer Gemma 3, from SPEC-0004, section 7.3, which is the same order with other sizes), and
+/// from nothing else: not from the forward pass and not from `intgpt2_check`. The tests compare it
+/// with the products the forward pass really asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Layout {
     pub segments: Vec<Segment>,
@@ -126,10 +194,21 @@ pub struct Layout {
 }
 
 impl Layout {
-    /// For a request of `p` prompt tokens and `r` reply tokens, both at least 1.
+    /// For a request of `p` prompt tokens and `r` reply tokens of the integer GPT-2.
     pub fn new(cfg: &Config, p: usize, r: usize) -> Layout {
+        Layout::of(&Sizes::gpt2(cfg), p, r)
+    }
+
+    /// For a request of `p` prompt tokens and `r` reply tokens of the integer Gemma 3.
+    pub fn gemma3(cfg: &intgemma3_model::Config, p: usize, r: usize) -> Layout {
+        Layout::of(&Sizes::gemma3(cfg), p, r)
+    }
+
+    /// For a request of `p` prompt tokens and `r` reply tokens, both at least 1, of a model with
+    /// these sizes.
+    pub fn of(sizes: &Sizes, p: usize, r: usize) -> Layout {
         assert!(p >= 1 && r >= 1);
-        let (d, f, h, dh) = (cfg.n_embd, cfg.d_mlp, cfg.n_head, cfg.d_head());
+        let h = sizes.n_head;
         // The calls: A, positions 0 to P - 2, only if P > 1; B, positions P - 1 to P + R - 2, with
         // the output head; C, position P + R - 1.
         let mut calls = Vec::new();
@@ -157,18 +236,30 @@ impl Layout {
             };
             // Position t has t + 1 scores: the positions first..first + new have this many.
             let triangle = new * first + new * (new + 1) / 2;
-            for block in 0..cfg.n_layer {
-                push(Kind::Attn, block, 0, Some(3 * d), new * 3 * d);
+            for block in 0..sizes.n_layer {
+                push(Kind::Attn, block, 0, Some(sizes.attn), new * sizes.attn);
                 for hd in 0..h {
                     push(Kind::Scores, block, hd, None, triangle);
-                    push(Kind::Mix, block, hd, Some(dh), new * dh);
+                    push(Kind::Mix, block, hd, Some(sizes.d_head), new * sizes.d_head);
                 }
-                push(Kind::Proj, block, 0, Some(d), new * d);
-                push(Kind::Fc, block, 0, Some(f), new * f);
-                push(Kind::MlpProj, block, 0, Some(d), new * d);
+                push(Kind::Proj, block, 0, Some(sizes.proj), new * sizes.proj);
+                push(Kind::Fc, block, 0, Some(sizes.fc), new * sizes.fc);
+                push(
+                    Kind::MlpProj,
+                    block,
+                    0,
+                    Some(sizes.mlp_proj),
+                    new * sizes.mlp_proj,
+                );
             }
             if head {
-                push(Kind::Head, cfg.n_layer, 0, Some(cfg.vocab), new * cfg.vocab);
+                push(
+                    Kind::Head,
+                    sizes.n_layer,
+                    0,
+                    Some(sizes.vocab),
+                    new * sizes.vocab,
+                );
             }
         }
         Layout { segments, len: at }
@@ -445,8 +536,8 @@ pub fn downstream(
     reply: &[u32],
     hints: &[i32],
 ) -> Result<Downstream, String> {
-    let model = Model::new(weights_file).map_err(|e| format!("weights file: {e:?}"))?;
-    let vocab = model.w.cfg.vocab;
+    let model = AnyModel::new(weights_file).map_err(|e| format!("weights file: {e:?}"))?;
+    let vocab = model.vocab();
     let tokens: Vec<u32> = prompt.iter().chain(reply).copied().collect();
     let mut prod = Unchecked {
         hints,
@@ -596,7 +687,8 @@ pub struct Base<'a> {
     pub claim: Claim,
     /// The hints the witness wrote for it.
     pub hints: Vec<i32>,
-    pub cfg: Config,
+    /// The sizes of the model's products, from its specification.
+    pub sizes: Sizes,
     pub layout: Layout,
 }
 
@@ -616,23 +708,17 @@ impl<'a> Base<'a> {
         if claim.commitment != commitment(weights) {
             return Err("the request names another weights file: the commitments differ".into());
         }
-        if claim.semantics != SEMANTICS_ID.as_bytes() {
-            return Err(format!(
-                "the request names another semantics identifier than {SEMANTICS_ID}"
-            ));
-        }
-        let cfg = Model::new(weights)
-            .map_err(|e| format!("weights file: {e:?}"))?
-            .w
-            .cfg;
+        let model = AnyModel::new(weights).map_err(|e| format!("weights file: {e:?}"))?;
+        crate::require_semantics(&model, &claim)?;
+        let sizes = Sizes::of(&model);
         let w = witness(weights, &claim.prompt, &claim.reply, &mut Threaded::new())?;
         if w.top != claim.reply {
             return Err("the reply is not the greedy reply of this model to the prompt".into());
         }
-        let layout = Layout::new(&cfg, claim.prompt.len(), claim.reply.len());
+        let layout = Layout::of(&sizes, claim.prompt.len(), claim.reply.len());
         if layout.len != w.hints.len() {
             return Err(format!(
-                "the witness wrote {} hints, the order of SPEC-0002 has {}",
+                "the witness wrote {} hints, the order of the specification has {}",
                 w.hints.len(),
                 layout.len
             ));
@@ -644,7 +730,7 @@ impl<'a> Base<'a> {
             digest,
             claim,
             hints: w.hints,
-            cfg,
+            sizes,
             layout,
         })
     }
@@ -722,8 +808,8 @@ impl<'a> Base<'a> {
                 "the cases need a prompt of at least 2 tokens and a reply of at least 3; got {p} + {r}"
             ));
         }
-        let cfg = &self.cfg;
-        let (l, h, d, vocab) = (cfg.n_layer, cfg.n_head, cfg.n_embd, cfg.vocab as u32);
+        let sizes = &self.sizes;
+        let (l, h, vocab) = (sizes.n_layer, sizes.n_head, sizes.vocab as u32);
         let n = self.hints.len();
         let mut cases = Vec::new();
         let check = |place: Place| Expect::Stop(Reason::Hints(place.failure()));
@@ -810,8 +896,9 @@ impl<'a> Base<'a> {
         });
 
         // Two neighbours of one position's results exchanged, and two values far apart.
-        // The first run of hints is product 1 of block 0: 3d results per position.
-        let row = 3 * d;
+        // The first run of hints is product 1 of block 0: its results, position after position
+        // (3d of them per position for the integer GPT-2).
+        let row = sizes.attn;
         let a = (row / 2..row - 1)
             .find(|&i| self.hints[i] != self.hints[i + 1])
             .ok_or("no two unequal neighbours among the results of the first position")?;
@@ -862,12 +949,12 @@ impl<'a> Base<'a> {
         let span = p - 1;
         let spread = |i: usize, of: usize| ((2 * i + 1) * of / 12).min(of - 1);
         let picks = [
-            (Kind::Attn, 0, 1000 % (3 * d), 1),
+            (Kind::Attn, 0, 1000 % sizes.attn, 1),
             (Kind::Scores, (7 * h) / 12, usize::MAX, -1),
-            (Kind::Mix, (2 * h) / 12, cfg.d_head() / 2, 1),
-            (Kind::Proj, 0, 700 % d, -1),
-            (Kind::Fc, 0, cfg.d_mlp - 1, 1),
-            (Kind::MlpProj, 0, 5 % d, -1),
+            (Kind::Mix, (2 * h) / 12, sizes.d_head / 2, 1),
+            (Kind::Proj, 0, 700 % sizes.proj, -1),
+            (Kind::Fc, 0, sizes.fc - 1, 1),
+            (Kind::MlpProj, 0, 5 % sizes.mlp_proj, -1),
         ];
         const NAMES: [&str; 7] = [
             "hint-product-1",
@@ -948,7 +1035,7 @@ impl<'a> Base<'a> {
             block: l,
             head: 0,
             position: p - 1 + r / 2,
-            entry: cfg.vocab / 2,
+            entry: sizes.vocab / 2,
         };
         cases.push(self.one_hint(NAMES[6], place, i32::MIN)?);
 
@@ -1046,7 +1133,7 @@ impl<'a> Base<'a> {
     /// changed prompt is true, the guest must accept it, and the case says so under another
     /// name: it shows what a changed prompt alone does not make the guest refuse.
     fn prompt_with_honest_hints(&self) -> Result<Case, String> {
-        let vocab = self.cfg.vocab as u32;
+        let vocab = self.sizes.vocab as u32;
         let last = self.claim.prompt.len() - 1;
         for index in (0..=last).rev() {
             for step in 1..vocab.min(17) {
@@ -1111,7 +1198,7 @@ impl<'a> Base<'a> {
                 ..Change::none()
             };
             let inputs = self.inputs(&change)?;
-            if Model::new(&inputs.weights).is_err() {
+            if AnyModel::new(&inputs.weights).is_err() {
                 continue;
             }
             let w = witness(

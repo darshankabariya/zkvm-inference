@@ -31,7 +31,8 @@ use sp1_sdk::{
     SP1ProofWithPublicValues, SP1Stdin, SP1VerifyingKey, SP1_CIRCUIT_VERSION,
 };
 
-use crate::GUEST_ELF;
+use crate::guest_elf;
+use intgpt2_host::Arch;
 
 /// The kind of proof to make.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -202,11 +203,37 @@ pub async fn verifying_key(client: &LightProver, elf: Elf) -> Result<SP1Verifyin
         .map_err(|e| format!("setting up the key: {e}"))
 }
 
+/// The tracked file of the guest program of the integer Gemma 3 (milestone M10), in the format of
+/// `crates/verifier/program.txt`. `crates/verifier-gemma3` is the verifier built with it.
+pub const GEMMA3_PROGRAM_FILE: &str = include_str!("../../verifier-gemma3/program.txt");
+
+/// Where the tracked file of an architecture's guest program lies.
+pub fn program_file(arch: Arch) -> &'static str {
+    match arch {
+        Arch::Gpt2 => "crates/verifier/program.txt",
+        Arch::Gemma3 => "crates/verifier-gemma3/program.txt",
+    }
+}
+
+/// The recorded guest program of an architecture: what its tracked file says.
+pub fn recorded(arch: Arch) -> Program {
+    match arch {
+        Arch::Gpt2 => Program::recorded(),
+        Arch::Gemma3 => Program::parse(GEMMA3_PROGRAM_FILE)
+            .expect("the tracked program.txt of the integer Gemma 3 is well formed (a test reads it)"),
+    }
+}
+
 /// The guest program of this build as `crates/verifier/program.txt` records it: the size and the
 /// SHA-256 of its ELF file and the hash of its verifying key.
 pub async fn program(client: &LightProver) -> Result<Program, String> {
-    let vk = verifying_key(client, GUEST_ELF).await?;
-    let elf: &[u8] = &GUEST_ELF;
+    program_of(client, Arch::Gpt2).await
+}
+
+/// [`program`] for the guest program of an architecture.
+pub async fn program_of(client: &LightProver, arch: Arch) -> Result<Program, String> {
+    let vk = verifying_key(client, guest_elf(arch)).await?;
+    let elf: &[u8] = &guest_elf(arch);
     Ok(Program {
         sp1: sp1_primitives::SP1_CRATE_VERSION.to_string(),
         circuit: SP1_CIRCUIT_VERSION.to_string(),
@@ -220,11 +247,20 @@ pub async fn program(client: &LightProver) -> Result<Program, String> {
 /// Is `elf` the recorded guest program? A line to print if it may be proved, an error if not:
 /// another program is proved only if `any_program` asks for that.
 pub fn check_program(elf: &[u8], recorded: &Program, any_program: bool) -> Result<String, String> {
+    check_program_at(elf, recorded, any_program, program_file(Arch::Gpt2))
+}
+
+/// [`check_program`] with the path of the tracked file that `recorded` was read from, for the
+/// line it prints.
+pub fn check_program_at(
+    elf: &[u8],
+    recorded: &Program,
+    any_program: bool,
+    file: &str,
+) -> Result<String, String> {
     let sha256 = intgpt2_host::hex(&Sha256::digest(elf));
     if elf.len() as u64 == recorded.elf_bytes && sha256 == recorded.elf_sha256 {
-        return Ok(
-            "the guest program is the recorded one (crates/verifier/program.txt)".to_string(),
-        );
+        return Ok(format!("the guest program is the recorded one ({file})"));
     }
     if any_program {
         return Ok(
@@ -309,6 +345,7 @@ pub fn children() -> Vec<ProcessStatus> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::GUEST_ELF;
 
     #[test]
     fn the_status_of_a_process_is_read_from_its_three_lines() {

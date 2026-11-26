@@ -1,4 +1,6 @@
-//! `intgpt2`: runs the integer GPT-2 of SPEC-0003 natively.
+//! `intgpt2`: runs the integer GPT-2 of SPEC-0003 natively, and since milestone M10 the integer
+//! Gemma 3 of SPEC-0004 as well: every command takes a weights file of either specification, and
+//! the magic of the file says which forward pass runs (`intgpt2_host::arch`).
 //!
 //!   intgpt2 digests --weights W --tokens F [--layers] [--threads N]
 //!   intgpt2 greedy  --weights W --tokens F [--new 16] [--threads N]
@@ -27,9 +29,9 @@ use std::time::Instant;
 
 use intgpt2_host::{
     commitment, digests, format_request_file, greedy_replies, header, hex, hints_line,
-    make_request, parse_request_file, parse_token_file, request_report, witness, Threaded,
+    make_request, parse_request_file, parse_token_file, request_report, require_semantics, witness,
+    AnyModel, Threaded,
 };
-use intgpt2_model::{Model, SEMANTICS_ID};
 
 const USAGE: &str = "usage:
   intgpt2 digests --weights FILE --tokens FILE [--layers] [--threads N]
@@ -113,13 +115,9 @@ fn run() -> Result<(), String> {
                 "the request names another weights file: the commitments differ".to_string(),
             );
         }
-        if claim.semantics != SEMANTICS_ID.as_bytes() {
-            return Err(format!(
-                "the request names another semantics identifier than {SEMANTICS_ID}"
-            ));
-        }
-        let model = Model::new(&data).map_err(|e| format!("weights file: {e:?}"))?;
-        print!("{}", header(&data, &model.w.cfg));
+        let model = AnyModel::new(&data).map_err(|e| format!("weights file: {e:?}"))?;
+        require_semantics(&model, &claim)?;
+        print!("{}", header(&data, &model));
         let positions = claim.prompt.len() + claim.reply.len();
         let out_file = out_file.ok_or(USAGE)?;
         let w = witness(&data, &claim.prompt, &claim.reply, &mut prod)?;
@@ -130,7 +128,7 @@ fn run() -> Result<(), String> {
             claim.prompt.len(),
             claim.reply.len(),
             hex(&w.logits_digest),
-            claim.reply.len() * model.w.cfg.vocab
+            claim.reply.len() * model.vocab()
         );
         println!("{}", hints_line(&w.hints));
         let greedy = w.top == claim.reply;

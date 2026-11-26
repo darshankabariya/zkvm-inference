@@ -1676,6 +1676,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "intgemma3-model"
+version = "0.1.0"
+dependencies = [
+ "intgpt2-model",
+]
+
+[[package]]
 name = "intgpt2-check"
 version = "0.1.0"
 dependencies = [
@@ -1691,6 +1698,7 @@ version = "0.1.0"
 name = "intgpt2-host"
 version = "0.1.0"
 dependencies = [
+ "intgemma3-model",
  "intgpt2-check",
  "intgpt2-claim",
  "intgpt2-model",

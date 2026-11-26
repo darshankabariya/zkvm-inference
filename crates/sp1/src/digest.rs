@@ -197,6 +197,9 @@ pub const GREEDY_PROMPT: usize = 4;
 /// The three synthetic models of `tests/fixtures/`.
 pub const SYNTH: [&str; 3] = ["synth-a", "synth-b", "synth-c"];
 
+/// The three synthetic models of Gemma 3's shape (SPEC-0004, milestone M10).
+pub const GEMMA3_SYNTH: [&str; 3] = ["gemma3-synth-a", "gemma3-synth-b", "gemma3-synth-c"];
+
 /// The text of `tests/vectors/digests.txt`, computed natively from the synthetic models in
 /// `fixtures`: the digest of the hints of every request of the tests, then the vectors of the
 /// padding. `intgpt2-sp1 digests` prints it.
@@ -227,6 +230,21 @@ pub fn vector_file(fixtures: &std::path::Path) -> Result<String, String> {
     for (name, values) in padding_vectors() {
         out.push_str(&vector_line(&name, &values, &perm));
         out.push('\n');
+    }
+    // Milestone M10: the same for the requests of the synthetic models of Gemma 3's shape, after
+    // the lines the file had before.
+    out.push_str(
+        "# Since milestone M10: the hints of the requests of the synthetic models of the integer Gemma 3
+# (SPEC-0004), made in the same way; convert/intgpt2/gemma3 reads them from here.
+",
+    );
+    for name in GEMMA3_SYNTH {
+        let (data, requests) = synthetic_requests(fixtures, name)?;
+        for (ident, prompt, reply) in requests {
+            let w = intgpt2_host::witness(&data, &prompt, &reply, &mut intgpt2_model::Direct)?;
+            out.push_str(&vector_line(&format!("{name}/{ident}"), &w.hints, &perm));
+            out.push('\n');
+        }
     }
     Ok(out)
 }
