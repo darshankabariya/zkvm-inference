@@ -227,8 +227,10 @@ instance is left running, and the link to the pull request.
 
 ## Prompts for milestones M10 and M11 (written 26 Nov 2026)
 
-Two sessions, one after the other. The plan of both is pull request #18 (branch `plan-m10-m11-2026-11-26`). M11
-starts only after M10's pull request is merged, in a new session.
+Two sessions, one after the other. The plan of both is pull request #18 (branch `plan-m10-m11-2026-11-26`), and the
+owner's choice of Gemma 3 270M for M10 is pull request #GEMMAPR (branch `plan-m10-gemma-2026-11-26`). M11 starts only
+after M10's pull request is merged, in a new session. Before M10: accept the Gemma terms on Hugging Face for
+`google/gemma-3-270m`, and log in on the laptop with a read token (`convert/.venv/bin/hf auth login`).
 
 ### M10: a second architecture
 
@@ -236,12 +238,17 @@ starts only after M10's pull request is merged, in a new session.
 One session, unattended where it can be: milestone M10 of plan/BUILD-PLAN.md, "a second architecture". I may be
 away for hours; do not wait for answers you can do without.
 
-Start: `git status` must be clean. The plan is pull request #18 (branch plan-m10-m11-2026-11-26). Run
-`gh pr view 18 --repo darshankabariya/zkvm-inference --json state`. If it is MERGED: `git checkout main`,
-`git pull https://github.com/darshankabariya/zkvm-inference.git main`, and check that plan/BUILD-PLAN.md has the
-section "Milestone M10". If it is not merged: `git checkout plan-m10-m11-2026-11-26`, and say in your pull request
-that it carries the plan's commits. Then `git checkout -b m10-second-architecture-<today's date>`; all work goes on
-that branch.
+Start: `git status` must be clean. The plan is pull request #18 (merged) and its update for Gemma 3 270M, pull
+request #GEMMAPR (branch plan-m10-gemma-2026-11-26). Run `gh pr view GEMMAPR --repo darshankabariya/zkvm-inference
+--json state`. If it is MERGED: `git checkout main`, `git pull https://github.com/darshankabariya/zkvm-inference.git
+main`, and check that plan/BUILD-PLAN.md, "Milestone M10", names Gemma 3 270M. If it is not merged: `git checkout
+plan-m10-gemma-2026-11-26`, and say in your pull request that it carries the plan's commits. Then `git checkout -b
+m10-second-architecture-<today's date>`; all work goes on that branch.
+
+Before anything else, while I am still here: check that this laptop can download google/gemma-3-270m from Hugging
+Face with the token I logged in with (`convert/.venv/bin/hf`; fetch its config.json only). Never print the token,
+never write it into a file of the repository and never copy it to a rented machine. If access is refused, stop and
+tell me at once.
 
 Read first, in this order, and do not start before you have: CLAUDE.md; plan/DECISIONS.md, D-012 to D-015;
 plan/BUILD-PLAN.md, the section "Milestone M10" twice, then "Milestone M9" and M8's "Rental safety";
@@ -253,6 +260,8 @@ Do M10 as the plan writes it: part A on the laptop (the model's files at a pinne
 SPEC-0004 first, three implementations that agree, fidelity, the guest in mode checked in the executor, tamper
 cases, a CPU proof of a synthetic model, the table of what the new architecture touched, the cost statement), then
 part B. My go-ahead for the rentals is given now, in advance: at most US$10 for all of M10, at most two rentals.
+The model is Gemma 3 270M, my choice for its name: do not switch to another model without me; if it is ruled out,
+stop and report.
 Do not wait for a yes to the cost statement: write it into your report, and rent only if the estimate with a 30 %
 margin fits what is left of the cap and part A's stop rules did not fire. Use the rental CLI that is installed
 (~/.local/bin/vastai): do not upgrade it, never print its key, and record nothing of the rental (provider,
@@ -265,7 +274,9 @@ fixes they ask for (at most three rounds), and open a pull request from that bra
 
 Rules against wrong knowledge:
 - Every fact about the model (architecture, sizes, licence, tokenizer) comes from its own files at the pinned
-  revision, cited; the plan's figures for it are asserted from memory and are a starting point to check.
+  revision, cited; the plan's figures for it are asserted from memory and are a starting point to check. Its
+  details (the sliding window, the norms, the rotary bases, the beginning-of-sequence token) are held to the float
+  reference of transformers, bit for bit where integers are compared and by top token where floats are.
 - Every number is measured with its command, derived by a script in model/, or labelled an estimate.
 - GPT-2's program, its key and its records must not change: crates/sp1/tests/program.rs holds that. Nothing under
   SP1, crates/check or the verifier's code changes; if one must, that is a finding against the claim under test:
@@ -279,7 +290,8 @@ Other rules: follow CLAUDE.md. Never commit to main and never merge: I merge. Co
 anywhere but this repository's pull requests. No security claim. Work in this session yourself, with at most two
 agents at once (the verifiers), and no multi-agent workflow.
 
-End with one report of at most thirty lines: the model and its pinned revision and licence; fidelity; cycles and
+End with one report of at most thirty lines: the model and its pinned revision and licence, and what its terms ask
+of this repository; fidelity; cycles and
 gas of both requests beside GPT-2's; both proving times, the serving time and the multiple beside GPT-2's
 8.02 x 10^4; the tamper cases; the table of what the new architecture touched (and whether anything in SP1,
 crates/check or the verifier changed); what was spent against the US$10 cap (in this report only); that no
@@ -302,7 +314,7 @@ Read first, in this order: CLAUDE.md; plan/DECISIONS.md, D-012 to D-015; plan/BU
 research/runs/M9-exit-test.md and M10-exit-test.md. Then run scripts/test-all.sh --quick before changing anything,
 and keep its output.
 
-Do M11 as the plan writes it: the owner's nine requirements and every box of the checklist, each with how it was
+Do M11 as the plan writes it: the owner's ten requirements and every box of the checklist, each with how it was
 checked. The README shows the idea and the four stages with their results and the internal milestone numbers
 nowhere; at most four animated SVG figures (CSS only, no script, light and dark, still under reduced motion), every
 number in them stated in the README with its grade; two architectures and what adding a third takes, never "any

@@ -235,8 +235,8 @@ lawyer reads the clause otherwise.
 
 ### D-015. A second architecture before going public; the README by stages (26 Nov 2026)
 
-By the owner, in the same session. Before the repository goes public, milestone M10 proves a small model of the Llama
-family with the same prover, so that the claim of generality is shown on two architectures. Then milestone M11 makes
+By the owner, in the same session. Before the repository goes public, milestone M10 proves Gemma 3 270M
+(Google) with the same prover, so that the claim of generality is shown on two architectures. Then milestone M11 makes
 the repository public-ready. In the README the work is presented as four stages (Stage 1, the whole model as code;
 Stage 2, the check of the products and a fed GPU; Stage 3, an inner-product precompile; Stage 4, a tensor unit with
 the weights outside the VM), each with its result; the internal milestone numbers stay in planning and records. Both
@@ -244,6 +244,11 @@ are in `plan/BUILD-PLAN.md`, "Milestone M10" and "Milestone M11".
 
 Reopen if: M10 finds that a second architecture needs a change in the prover, the check or the verifier; that is a
 finding against the claim, for the owner.
+
+**The model, 26 Nov 2026, later the same day:** the owner chose Gemma 3 270M, for visibility, over SmolLM2-135M (the
+planning session's first proposal), Qwen2.5-0.5B and Llama 3.2 1B (pull request #19, closed). Its terms of use are
+gated on Hugging Face; the owner accepts them and logs in on the laptop, and the session never prints, tracks or
+copies the token. A switch to another model is the owner's decision.
 
 ## Pending
 

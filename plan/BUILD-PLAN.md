@@ -21,7 +21,7 @@ until its exit test passes. If a stop rule fires, stop and report.
 | M7 | Cheaper guest, in the executor | The logits digest and the hints hashed more cheaply (D-011), the code outside the products tuned; 16 + 16 and 512 + 512 give the recorded replies with the checks passing; cycles and gas before and after each change recorded; tamper cases and the CPU proof pass with the new program | 2 to 4 days | $0 |
 | M8 | The cheaper guest on a GPU, and why the GPU waits | 16 + 16 and then 512 + 512 proved with the M7 program and verified on the laptop; proving times and the new multiples recorded; GPU and CPU utilisation and SP1's stage log recorded while proving, and what the proving waited for stated as far as they show it | 1 day | the credit left in the current rental account and no more, after a go-ahead |
 | M9 | Feed the GPU: a better machine and SP1's settings | SP1's GPU server read in its source and its settings listed; 16 + 16 proved with the M7 program under each configuration of the plan (machine, CPU count, settings), each verified on the laptop; proving time, GPU utilisation and CPU use recorded for each; the best configuration proves 512 + 512 once; what the GPU waits for stated as far as the source and the logs show it | 1 night | at most US$10 of rental, after a go-ahead |
-| M10 | A second architecture | A model of the Llama family proved with the same SP1, the same check (`crates/check`) and the same verifier code as GPT-2 124M: SPEC-0004 written; NumPy and native Rust agree bit for bit; fidelity report; 16 + 16 and 512 + 512 in mode checked in the executor; tamper cases of each kind refused; both requests proved on a GPU and verified on the laptop; its serving time measured, so its multiple can be stated; what the new architecture touched, file by file, with nothing under SP1, `crates/check` or the verifier's code; GPT-2's program and key unchanged | 2 to 4 days | at most US$10 of rental, after a go-ahead |
+| M10 | A second architecture | Gemma 3 270M (Google), of another family than GPT-2, proved with the same SP1, the same check (`crates/check`) and the same verifier code as GPT-2 124M: SPEC-0004 written; NumPy and native Rust agree bit for bit; fidelity report; 16 + 16 and 512 + 512 in mode checked in the executor; tamper cases of each kind refused; both requests proved on a GPU and verified on the laptop; its serving time measured, so its multiple can be stated; what the new architecture touched, file by file, with nothing under SP1, `crates/check` or the verifier's code; GPT-2's program and key unchanged | 2 to 4 days | at most US$10 of rental, after a go-ahead |
 | M11 | Going public | Every box of `PUBLIC-RELEASE-CHECKLIST.md` ticked in one pull request, among them the owner's requirements of 26 Nov 2026: the README presents the idea and four stages with their results, with animated figures; two architectures; a roadmap; guides for integrators, builders and model authors; licence files; no provider named and no dollar figure from a provider's prices | 1 to 2 days | $0 |
 
 Total for M0 to M6: about 9 to 15 working days and at most US$30 of GPU rental. M0 to M4 need no GPU and no money;
@@ -90,8 +90,8 @@ Zero knowledge, sampling, models larger than GPT-2, a precompile (design 3), a s
 adapter, and any public post. Each can follow now that M6 is done; which comes next is phase 4 of
 `ROADMAP.md`, a decision for the owner and the research session. On 24 Nov 2026 the owner chose to cut the
 cost of design 2 first, without a precompile: milestones M7 and M8 below. Design 3 is set aside for now. On 26 Nov 2026 the owner
-brought one more model into scope, a small model of the Llama family, before the repository goes public (milestone M10,
-D-015); larger models stay out of scope.
+brought one more model into scope, Gemma 3 270M, before the repository goes public (milestone M10,
+D-015, model chosen by the owner the same day); larger models stay out of scope.
 
 ## Milestones M7 and M8 (planned 24 Nov 2026)
 
@@ -359,22 +359,45 @@ claim itself: a new architecture should need new model code and nothing in the p
 
 ### The model
 
-**SmolLM2-135M** (HuggingFaceTB on Hugging Face), proposed by the planning session. Why: it is of the Llama
-architecture (RMSNorm, rotary position embeddings, a SwiGLU MLP with three matrices, grouped-query attention, no
-biases, the token embedding tied to the output head), the family of the benchmark's Llama 3.1 8B rung, and about
-the size of GPT-2 124M, so its proof fits the cap and its figures can be set beside GPT-2's. Asserted from memory
-by the planning session and not checked: licence Apache-2.0; 30 layers, width 576, 9 query heads and 3 key-value
-heads of 64, MLP width 1,536, vocabulary 49,152, rotary base 100,000, 8,192 positions. Part A reads each of these
-from the model's own files at a pinned revision before anything relies on it.
+**Gemma 3 270M** (`google/gemma-3-270m`, the pretrained model, not the instruction-tuned `-it` one), the owner's
+choice of 26 Nov 2026 in the session that directs the build, for visibility: a model family that readers know, from
+another maker and of another design than GPT-2. The planning session had first proposed SmolLM2-135M; the owner chose
+Gemma 3 270M over it, and over Qwen2.5-0.5B and Llama 3.2 1B (closed pull request #19).
 
-If part A rules it out (licence, files, or a stop rule): TinyLlama-1.1B (Apache-2.0 as asserted on its card, the
-same family, about 8 times larger, so a longer proof), then Qwen2.5-0.5B (Apache-2.0 as asserted, biases on the
-query, key and value products). Not Llama 3.2 1B or any model behind an accepted licence. A change of model is
-written down with its reason; it needs no new go-ahead if the cap still holds.
+Its design differs from GPT-2's in more places than a Llama model's would, which makes it a harder test of the
+claim. Asserted from memory by the planning session and not checked; part A reads each from the model's own files at
+a pinned revision before anything relies on it:
 
-Rough size, an estimate of the planning session to be derived by a script at part A: about 134 million
-multiply-adds per token in the products, against about 124 million for GPT-2 124M; two and a half times GPT-2's
-layers, each narrower, so the code outside the products and the attention grow more than the products.
+| | GPT-2 124M | Gemma 3 270M (asserted) |
+|---|---|---|
+| Layers, width | 12, 768 | 18, 640 |
+| Attention | 12 heads of 64, every layer over all earlier positions | 4 query heads and 1 key-value head of 256; in five layers of every six only the last 512 positions (a sliding window), in the sixth all of them |
+| Positions | a learned table | rotary embeddings, base 10,000 in the local layers and 1,000,000 in the global ones; queries scaled by 256^-0.5 |
+| Norms | LayerNorm, twice per layer | RMSNorm computing x * (1 + w), four times per layer (before and after attention, before and after the MLP), plus RMSNorm on every head's queries and keys |
+| MLP | GELU, two matrices of width 3,072 | GeGLU (the tanh form of GELU on a gate), three matrices of width 2,048 |
+| Vocabulary, head | 50,257; head tied to the embedding | 262,144; head tied to the embedding; the embedding scaled by sqrt(640) on the way in |
+| Other | | a beginning-of-sequence token first; no soft-capping of logits in Gemma 3 (Gemma 2 had it) |
+
+**Licence and access.** The Gemma Terms of Use; the model is gated on Hugging Face. The owner accepts the terms there
+and logs in on the laptop (`convert/.venv/bin/hf auth login`, a read token) before the session starts. The session
+checks access first and stops at once if it is refused. The token is never printed, never written into a tracked
+file and never copied to a rented machine: the model files a rented machine needs (for serving) are copied to it from
+the laptop. Part A records what the terms ask of this repository (for example the notice that must go with a
+distribution of the model or of a derivative, and the prohibited use policy), with short quotes, so that milestone
+M11 can meet it. Nothing of the model is redistributed: no weights and no integer weights file are tracked.
+
+**Size and memory**, estimates of the planning session (rough), to be derived by a script at part A. The checked
+guest's work grows with the weights and the activations, not with every multiply-add. The weights are about 2.2 times
+GPT-2's, most of them in the embedding (about 168 million of about 270 million); the hints about 1.5 times GPT-2's;
+each reply position has 262,144 logits to check and scan against 50,257 for GPT-2, about 5 times; the softmax is
+smaller (4 heads, most layers over 512 positions). So the full request should take about 1.5 to 3 times the cycles
+of GPT-2's program of M7, and its proof about 1 to 2 hours at M9's rate. GPT-2's full request peaked at
+5,979,013,120 bytes resident in SP1's executor on the laptop (`research/runs/M3-exit-test.md`, measured); the laptop
+has about 26 GB, so the full request should run in its executor. Part A measures the shorter requests first and
+projects the full one before running it.
+
+**No other model without the owner.** If Gemma 3 270M is ruled out (access, the terms, a stop rule), stop and report:
+the owner chose this model for its name, so a switch to another is the owner's decision.
 
 ### What must not change
 
@@ -392,26 +415,33 @@ layers, each narrower, so the code outside the products and the attention grow m
 
 ### Part A, on the laptop ($0)
 
-1. **The model's files.** Download the configuration, tokenizer and weights at a pinned revision into the ignored
+1. **Access, then the model's files.** First check that the laptop can download `google/gemma-3-270m` (its
+   `config.json` only); if refused, stop at once. Then download the configuration, tokenizer and weights at a pinned revision into the ignored
    `attachments/raw/`. Record the revision, the SHA-256 of each file and the licence as the model's own files state
    it, in a new section of `research/evidence/` (a short quote, attributed). Nothing of the model is tracked
    except the token ids of this repository's own prompts and requests, as for GPT-2 (`BUILDING.md`, "Set up").
-2. **`specs/SPEC-0004`**, the integer model of this family, written first: RMSNorm, the rotary embeddings (their
-   tables computed by the converter and stored in the weights file, so the commitment binds them), the SwiGLU MLP
-   (SiLU by a table or by the method GELU uses in SPEC-0003), grouped-query attention, the tied head, and the
-   weights file's header with a field that names the architecture. Reuse SPEC-0003's quantisation where it fits,
-   and say where it does not.
+2. **`specs/SPEC-0004`**, the integer Gemma 3 text model, written first: RMSNorm as x * (1 + w) in all four places
+   of a layer and on the queries and keys of every head; the rotary embeddings with their two bases (the tables
+   computed by the converter and stored in the weights file, so the commitment binds them); the query scaling; the
+   sliding window of the local layers, with exactly which positions are inside it, held to the float reference on
+   a request longer than the window; one key-value head shared by the query heads; the GeGLU MLP (the tanh form of
+   GELU by a table, or by the method GELU uses in SPEC-0003); the embedding scaled on the way in and tied to the
+   head; the beginning-of-sequence token; soft-capping only if the configuration has it; and the weights file's
+   header with a field that names the architecture. Reuse SPEC-0003's quantisation where it fits, and say where it
+   does not.
 3. **Three implementations that agree**, as at M1: the converter and the NumPy reference in `convert/`, a
    plain-Python reference for small synthetic models, and the forward pass in `crates/model`, every matrix product
    through the trait `Products`. Bit for bit on the tracked prompts. Vectors and fixtures for the new
    architecture beside GPT-2's.
 4. **Fidelity**, as at M1: top-token agreement with the float model on the 20 prompts of `tests/prompts/`,
-   tokenised with the model's own tokenizer. Stop rule: below 80 % after two attempts, report and rent nothing.
+   tokenised with the model's own tokenizer, with the beginning-of-sequence token as the float reference uses it.
+   Stop rule: below 80 % after two attempts, report and rent nothing.
 5. **The guest in mode checked** on the requests of 16 + 16 and 512 + 512 tokens in SP1's executor: replies,
    cycles, prover gas and `REGION` lines, with a `PROGRAM` line for the new program; a script under `model/`
-   derives the rest and the multiply-adds per token. Mode plain only on synthetic models, for the tests.
-   Stop rule: if the full request takes more than three times the cycles of GPT-2's program of M7
-   (18,836,985,890), report before renting.
+   derives the rest and the multiply-adds per token. Mode plain only on synthetic models, for the tests. The
+   sliding window acts only past 512 positions: the full request (1,024) reaches it, and the tests reach it with a
+   synthetic model whose window is small. Stop rule: if the full request takes more than four times the cycles of
+   GPT-2's program of M7 (18,836,985,890), report before renting.
 6. **Tamper cases** of each kind (a weight, a prompt token, a reply token, a hint) for the new architecture in the
    executor, with the order of its hints written from SPEC-0004 and not from the forward pass, as `Layout` is for
    GPT-2. No security claim.
@@ -429,6 +459,9 @@ memory, CUDA 12.8 or newer), with M9's configuration R5 (`SP1_WORKER_VERIFY_INTE
 `SP1_WORKER_USE_FIXED_PK=true`, `SP1_WORKER_NUM_CORE_WORKERS=8`). On it: a proof of 16 + 16 tokens, then of the
 full request of 512 + 512, with `--log`; and the time to serve the same request with vLLM on the same machine, by
 the method of `research/runs/serving-time.md`, so the multiple of serving cost can be derived (`model/serving.py`).
+The model's files for serving are copied to the machine from the laptop, never fetched there with the owner's token.
+vLLM stays at the version of that record (0.11.0) if it serves Gemma 3; if it does not, a newer pinned version,
+named in the record with its reason.
 Every proof verified on the laptop with the new program's key and the 10 changed cases refused.
 
 Rental safety: all of M8's and M9's rules; at most two rentals; nothing of the rental in a tracked file; confirm
@@ -486,16 +519,19 @@ to public, and its description and topics on GitHub, stay the owner's actions.
    not built: queueing, batching, serving the integer model at speed, zero knowledge); `BUILDING.md` for a builder
    who reproduces the figures (kept, brought up to date); `ADDING-A-MODEL.md` for a model author, written from what
    M10 had to do, step by step.
-7. **The decisions applied**: D-012 (name `zkvm-inference`), D-013 (MIT OR Apache-2.0: `LICENSE-MIT`,
+7. **The model's terms**: what the Gemma Terms of Use ask of this repository, as recorded at M10, is met where it
+   applies (a notice where the model or a derivative is named or used; nothing of the model redistributed), and the
+   README names the model factually, without Google's logos or any suggestion of endorsement.
+8. **The decisions applied**: D-012 (name `zkvm-inference`), D-013 (MIT OR Apache-2.0: `LICENSE-MIT`,
    `LICENSE-APACHE`, the `license` fields of the Cargo manifests, a licence section in the README), D-014 (no rental
    provider named in any tracked file, the reading of its terms kept outside the repository and summarised as "the
    rental provider's terms"; no dollar figure computed from a provider's prices: the RTX 5090 rental index and what
    was computed from it replaced by GPU-hours, or by the benchmark's own reference price per H200-hour where a dollar
    figure is needed, with its source).
-8. **History**: count the commits whose content or message names the rental provider or holds anything the checklist
+9. **History**: count the commits whose content or message names the rental provider or holds anything the checklist
    rules out, list them in the pull request, and rewrite nothing. Whether to rewrite history is the owner's decision:
    a rewrite changes every commit hash that the records cite.
-9. A note on how to report an error in the numbers.
+10. A note on how to report an error in the numbers.
 
 **Exit test.** Every box of the checklist ticked in one pull request, each with how it was checked; the suite passes
 in a fresh clone; every number in the README, `RESULTS.md`, `INTEGRATION.md` and the figures matches the output of

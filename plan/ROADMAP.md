@@ -30,7 +30,7 @@ done and were made on rented GPUs; what they cost is not recorded here.
       first a prover that works and optimisation later (`DECISIONS.md`, D-009).
 - [x] Decide the repository name and licence (P-1, P-2). Decided by the owner on 26 Nov 2026: `zkvm-inference`,
       MIT OR Apache-2.0 (`DECISIONS.md`, D-012 and D-013).
-- [ ] M10: a second architecture, a small model of the Llama family, proved with the same prover (`BUILD-PLAN.md`).
+- [ ] M10: a second architecture, Gemma 3 270M (the owner's choice), proved with the same prover (`BUILD-PLAN.md`).
 - [ ] M11: going public, after M10 (`BUILD-PLAN.md`).
 - [ ] Write out the soundness argument for the in-guest challenge (Q8, Q9) and have it read by someone else.
 
