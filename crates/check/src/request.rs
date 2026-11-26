@@ -161,3 +161,102 @@ mod tests {
         assert_eq!(hint_len(&c, 16, 16), Some(3_829_264));
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Milestone M10: the count of the hints from the sizes that a model states
+// ---------------------------------------------------------------------------------------------
+//
+// Added below everything else, with no function above changed. `hint_len` counts with the sizes
+// of the integer GPT-2, which it reads from that model's `Config`. A second architecture has the
+// same seven kinds of product with other sizes (`SPEC-0004`, section 7), so the count is also
+// made from an `intgpt2_model::Shape`, which each model states for itself.
+//
+// The function is generic, though `&Shape` is all its callers pass. A generic function is
+// compiled where it is used and not into this crate's own code, and that keeps the guest program
+// of the integer GPT-2 the recorded file: with the same function not generic, the program built
+// from this crate had the recorded size and another SHA-256 (`research/runs/M10-exit-test.md`).
+
+/// The number of hinted values of a request of `p` prompt and `r` reply tokens, for a model whose
+/// products have the sizes of `shape`: [`hint_len`] with those sizes in place of the ones of the
+/// integer GPT-2. `None` if the count does not fit a `usize`.
+pub fn hint_len_of<S: core::borrow::Borrow<intgpt2_model::Shape>>(
+    shape: S,
+    p: usize,
+    r: usize,
+) -> Option<usize> {
+    let shape = shape.borrow();
+    let per_position = shape
+        .attn
+        .checked_add(shape.proj)?
+        .checked_add(shape.fc)?
+        .checked_add(shape.mlp_proj)?;
+    let mut total = 0usize;
+    for call in calls(p, r) {
+        let (first, new) = (call.first, call.end - call.first);
+        let linear = new.checked_mul(per_position)?;
+        let per_head = packed_len(first, new).checked_add(new.checked_mul(shape.d_head)?)?;
+        let attention = shape.n_head.checked_mul(per_head)?;
+        total = total.checked_add(shape.n_layer.checked_mul(linear.checked_add(attention)?)?)?;
+        if call.head {
+            total = total.checked_add(new.checked_mul(shape.vocab)?)?;
+        }
+    }
+    Some(total)
+}
+
+#[cfg(test)]
+mod shape_tests {
+    use super::*;
+    use intgpt2_model::Shape;
+
+    #[test]
+    fn the_count_from_the_shape_of_the_integer_gpt2_is_the_count_of_its_config() {
+        for (n_layer, n_head, n_embd, vocab, d_mlp) in
+            [(12, 12, 768, 50257, 3072), (2, 2, 16, 64, 64), (3, 3, 24, 48, 40), (1, 1, 1, 1, 1)]
+        {
+            let c = Config {
+                n_layer,
+                n_head,
+                n_embd,
+                n_ctx: 1024,
+                vocab,
+                d_mlp,
+                ln_eps: 10,
+                n_exp: 22528,
+                n_gelu: 16384,
+            };
+            for (p, r) in [(1usize, 1usize), (1, 5), (2, 1), (4, 5), (16, 16), (512, 512), (1023, 1)] {
+                assert_eq!(hint_len_of(&c.shape(), p, r), hint_len(&c, p, r), "{p} + {r}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_count_of_another_shape() {
+        // The sizes of Gemma 3 270M (SPEC-0004, section 3) and the formula of its section 7.3,
+        // written out again.
+        let s = Shape {
+            n_layer: 18,
+            n_head: 4,
+            attn: 1536,
+            d_head: 256,
+            proj: 640,
+            fc: 4096,
+            mlp_proj: 640,
+            vocab: 262144,
+        };
+        for (p, r) in [(1usize, 1usize), (16, 16), (512, 512), (1, 1023), (1023, 1)] {
+            let t = p + r;
+            let want = 18 * t * (1536 + 640 + 4096 + 640)
+                + 18 * 4 * (t * (t + 1) / 2)
+                + 18 * 4 * t * 256
+                + r * 262144;
+            assert_eq!(hint_len_of(&s, p, r), Some(want), "{p} + {r}");
+        }
+        assert_eq!(hint_len_of(&s, 16, 16), Some(8_803_456));
+        assert_eq!(hint_len_of(&s, 512, 512), Some(318_279_680));
+        // A count that does not fit.
+        let huge = Shape { vocab: usize::MAX, ..s };
+        assert_eq!(hint_len_of(&huge, 2, 2), None);
+    }
+}

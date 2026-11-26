@@ -5,7 +5,7 @@ Run:  python -I -m intgpt2.gemma3.vectors --out tests/vectors          (writes t
       python -I -m intgpt2.gemma3.vectors --out tests/vectors --check  (fails if the tracked files differ)
 
 Each file is text. Lines starting with '#' are comments; the first comment of a file gives its layout.
-The NumPy reference (convert/tests/test_gemma3.py) and the Rust crate (crates/model/tests/gemma3.rs) are
+The NumPy reference (convert/tests/test_gemma3.py) and the Rust crate (crates/gemma3/tests/model.rs) are
 both tested against these files. The primitives that SPEC-0004 takes from SPEC-0003 have their vectors
 there (`vectors` one folder up).
 """

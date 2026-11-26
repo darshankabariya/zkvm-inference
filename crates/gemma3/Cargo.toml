@@ -1,0 +1,17 @@
+# The integer Gemma 3 forward pass of specs/SPEC-0004-integer-gemma3.md (milestone M10).
+# no_std with alloc, no floating point; its one dependency is ../model, the integer GPT-2, from
+# which it takes the trait of the matrix products and the primitives that both specifications
+# share. A crate of its own, and not a module of ../model: with this code inside ../model the
+# guest program of the integer GPT-2 was no longer the recorded file (crates/README.md, "A
+# second architecture").
+[package]
+name = "intgemma3-model"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+name = "intgemma3_model"
+
+[dependencies]
+intgpt2-model = { path = "../model" }

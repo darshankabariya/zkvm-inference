@@ -39,7 +39,7 @@ Implementations in this repository:
 | Implementation | Where | Role |
 |---|---|---|
 | NumPy | `convert/intgpt2/gemma3/forward.py` | reference; int64 and int32 arrays |
-| Rust | `crates/model/src/gemma3/` | `no_std`, no floating point; used natively by `crates/host` and compiled for RISC-V into the zkVM guest of `crates/guest-gemma3` |
+| Rust | `crates/gemma3` | `no_std`, no floating point; used natively by `crates/host` and compiled for RISC-V into the zkVM guest of `crates/guest-gemma3`. A crate of its own beside `crates/model`, from which it takes the trait of the products and the shared primitives |
 | plain Python integers | `convert/intgpt2/gemma3/refint.py` | test oracle for small models: arbitrary precision, so it would expose an overflow in the other two |
 
 ## 3. Types, notation and constants
@@ -412,8 +412,8 @@ product from the call. Three things differ, and none of them changes a check:
 - **The number of hinted values** follows from the sizes of this specification (7.3), not from the formula
   of `SPEC-0002`, section 8, which is written with the sizes of `SPEC-0003`. `crates/check` counted the
   hints with that formula only; since milestone M10 it also takes the sizes from the model
-  (`intgpt2_check::Shape`, `hint_len_of`, `Checked::with_shape`), beside the functions it had, which did
-  not change.
+  (`intgpt2_model::Shape`, which each model states, and `hint_len_of` and `checked_with_shape` of
+  `intgpt2_check`), beside the functions it had, which did not change.
 
 No security claim is made for the check, for this model or the other: `SPEC-0002` is a draft.
 
@@ -544,7 +544,7 @@ implementations, and by top token against the float model, on a sequence longer 
 |---|---|
 | Test vectors for the primitives that are new here: RMSNorm, the rotation, the windowed attention weights, the product of two values, table entries and digests | `tests/vectors/gemma3-*.txt`, written with plain Python integers by `convert/intgpt2/gemma3/vectors.py` |
 | Three small synthetic models with every logit and the residual stream after each half block: one in the scheme's normal range, one that hits every clamp, one with every array random over its valid range. Their window is smaller than their context, so local blocks cut positions off | `tests/fixtures/gemma3-synth-*`, written by `convert/intgpt2/gemma3/synth.py` |
-| The three implementations against vectors and fixtures; a sequence in one piece and in several; invalid files | `convert/tests/test_gemma3.py`, `crates/model/tests/gemma3.rs`, `crates/host/tests/` |
+| The three implementations against vectors and fixtures; a sequence in one piece and in several; invalid files | `convert/tests/test_gemma3.py`, `crates/gemma3/tests/model.rs`, `crates/host/tests/` |
 | The real model: digests of all logits and of every half block, 20 prompts and one sequence of 1,024 tokens, NumPy against Rust; the float copy and the window against `transformers` | `scripts/m10-exit-test.sh`, `convert/tests_download/test_gemma3.py` |
 | The Rust implementation compiled for RISC-V and run in SP1's executor, in both modes on the synthetic models and in mode checked on the real model | `crates/sp1/tests/`, `scripts/m10-exit-test.sh` |
 

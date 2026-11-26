@@ -339,3 +339,53 @@ impl<M: Marks> Products for Checked<'_, M> {
         }
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Milestone M10: a constructor that takes the sizes of the products from the model
+// ---------------------------------------------------------------------------------------------
+//
+// Added below everything else, with no function above changed. `Checked::new` counts the hints
+// with the sizes of the integer GPT-2. The checks themselves take every size from the call, so
+// for a second architecture with the same seven kinds of product only that count differs
+// (`SPEC-0004`, section 7.2).
+//
+// It is a function and not a method of `Checked`, on purpose. A further `impl` block in this
+// module renumbers the implementations that the compiler derives in it, and with that the name
+// of one symbol of the guest program of the integer GPT-2, which then is no longer the recorded
+// file, though no instruction of it differs (`research/runs/M10-exit-test.md`).
+
+/// [`Checked::new`] for a model that states the sizes of its products as a `Shape`: fails if the
+/// hints do not have the length that a request of `p` prompt and `r` reply tokens implies for
+/// those sizes (`crate::request::hint_len_of`). Everything else is as there.
+pub fn with_shape<'h, M: Marks>(
+    seed: Seed,
+    hints: &'h [i32],
+    shape: &intgpt2_model::Shape,
+    p: usize,
+    r: usize,
+    marks: M,
+) -> Result<Checked<'h, M>, Failure> {
+    let expected = crate::request::hint_len_of(shape, p, r);
+    if expected != Some(hints.len()) {
+        return Err(Failure::Length {
+            expected,
+            found: hints.len(),
+        });
+    }
+    let heads = shape.n_layer * shape.n_head;
+    Ok(Checked {
+        seed,
+        hints,
+        at: 0,
+        positions: p + r,
+        n_layer: shape.n_layer,
+        n_head: shape.n_head,
+        linear: (0..4 * shape.n_layer + 1).map(|_| None).collect(),
+        scores: (0..heads).map(|_| None).collect(),
+        mix: (0..heads).map(|_| None).collect(),
+        failure: None,
+        panic_on_failure: false,
+        marks,
+        stats: Stats::default(),
+    })
+}
