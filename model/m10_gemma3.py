@@ -281,7 +281,7 @@ def groups(regions):
     ]
 
 
-def from_the_runs(path):
+def from_the_runs(path, shown):
     runs = parse_runs(path)
     if not runs:
         sys.exit(f"{path}: no RESULT execute line of the integer Gemma 3 in mode checked")
@@ -293,7 +293,7 @@ def from_the_runs(path):
         recorded = re.search(r"^elf_sha256 ([0-9a-f]{64})$", f.read(), re.M).group(1)
     if any(run["program"][1] != recorded for run in m7_runs):
         sys.exit(f"step {name} of the record of M7 is not the program of crates/verifier/program.txt")
-    print(f"== the checked guest of the integer Gemma 3 in SP1's executor ({os.path.relpath(path, os.path.join(HERE, '..'))}), "
+    print(f"== the checked guest of the integer Gemma 3 in SP1's executor ({shown}), "
           f"beside GPT-2 124M with the program of milestone M7 (research/runs/M7-exit-test.md)")
     print(f"   {'request':<12} {'':<14} {'Gemma 3 270M':>18} {'GPT-2 124M':>18} {'ratio':>8}")
     for key in sorted(runs):
@@ -336,14 +336,14 @@ def from_the_runs(path):
               f"the matrices): {fixed:,d}, {100.0 * fixed / total:.1f} %")
 
 
-def from_the_tamper_cases(path):
+def from_the_tamper_cases(path, shown):
     """The tamper cases of the record. The lines are those of `intgpt2-sp1 tamper`, which milestone M4
     defined; model/m4_tamper.py parses them, and its list of the guest's requirements is used here."""
     m4 = load("m4_tamper")
     runs, natives, sweeps, _ = m4.parse(path)
     run = m4.gpt2_run(runs, path)           # the run whose control executed the most cycles
     cases, control = run["cases"], m4.control_of(run)
-    print(f"== the tamper cases of the integer Gemma 3 in {os.path.relpath(path, os.path.join(HERE, '..'))}")
+    print(f"== the tamper cases of the integer Gemma 3 in {shown}")
     print("   A case that passes shows that this change was refused. It shows nothing about changes that were")
     print("   not tried, and no security claim follows from any count here.")
     passed = sum(1 for c in cases if c["pass"])
@@ -434,10 +434,12 @@ def main():
     if args[:1] == ["--calibration"]:
         from_the_calibration(args[1] if len(args) > 1 else os.path.join(HERE, "..", "out", "gemma3-convert-report.json"))
         return
+    # A file is named as it was given, so that a script that scrubs its own paths finds it.
+    given = (args[1], args[1]) if len(args) > 1 else (DEFAULT_RECORD, "research/runs/M10-exit-test.md")
     if args[:1] == ["--runs"]:
-        from_the_runs(args[1] if len(args) > 1 else DEFAULT_RECORD)
+        from_the_runs(*given)
     elif args[:1] == ["--tamper"]:
-        from_the_tamper_cases(args[1] if len(args) > 1 else DEFAULT_RECORD)
+        from_the_tamper_cases(*given)
     elif args:
         sys.exit("usage: python3 -I model/m10_gemma3.py [--runs [file] | --tamper [file] | --calibration [report]]")
     else:
