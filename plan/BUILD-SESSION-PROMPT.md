@@ -227,7 +227,7 @@ instance is left running, and the link to the pull request.
 
 ## Prompts for milestones M10 and M11 (written 26 Nov 2026)
 
-Two sessions, one after the other. The plan of both is pull request #PLANPR (branch `plan-m10-m11-2026-11-26`). M11
+Two sessions, one after the other. The plan of both is pull request #18 (branch `plan-m10-m11-2026-11-26`). M11
 starts only after M10's pull request is merged, in a new session.
 
 ### M10: a second architecture
@@ -236,8 +236,8 @@ starts only after M10's pull request is merged, in a new session.
 One session, unattended where it can be: milestone M10 of plan/BUILD-PLAN.md, "a second architecture". I may be
 away for hours; do not wait for answers you can do without.
 
-Start: `git status` must be clean. The plan is pull request #PLANPR (branch plan-m10-m11-2026-11-26). Run
-`gh pr view PLANPR --repo darshankabariya/zkvm-inference --json state`. If it is MERGED: `git checkout main`,
+Start: `git status` must be clean. The plan is pull request #18 (branch plan-m10-m11-2026-11-26). Run
+`gh pr view 18 --repo darshankabariya/zkvm-inference --json state`. If it is MERGED: `git checkout main`,
 `git pull https://github.com/darshankabariya/zkvm-inference.git main`, and check that plan/BUILD-PLAN.md has the
 section "Milestone M10". If it is not merged: `git checkout plan-m10-m11-2026-11-26`, and say in your pull request
 that it carries the plan's commits. Then `git checkout -b m10-second-architecture-<today's date>`; all work goes on
