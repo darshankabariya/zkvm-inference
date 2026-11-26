@@ -7,6 +7,10 @@ Run: python3 -I model/m10_gemma3.py            from the specification: the produ
                                                from the recorded runs of the guest in SP1's executor
                                                (research/runs/M10-exit-test.md by default), beside those
                                                of GPT-2 124M with the program of milestone M7
+     python3 -I model/m10_gemma3.py --tamper [file]
+                                               from the tamper cases of the same record: how many, which
+                                               requirement of the guest refused how many, how far the guest
+                                               ran, and the control against the run of the same request
 
 Nothing measured is typed in here. The first form takes the sizes of Gemma 3 270M as SPEC-0004, section 3,
 lists them, and the constants and limits of that specification; everything it prints is derived. The
@@ -327,12 +331,78 @@ def from_the_runs(path):
               f"the matrices): {fixed:,d}, {100.0 * fixed / total:.1f} %")
 
 
+def from_the_tamper_cases(path):
+    """The tamper cases of the record. The lines are those of `intgpt2-sp1 tamper`, which milestone M4
+    defined; model/m4_tamper.py parses them, and its list of the guest's requirements is used here."""
+    m4 = load("m4_tamper")
+    runs, natives, sweeps, _ = m4.parse(path)
+    run = m4.gpt2_run(runs, path)           # the run whose control executed the most cycles
+    cases, control = run["cases"], m4.control_of(run)
+    print(f"== the tamper cases of the integer Gemma 3 in {os.path.relpath(path, os.path.join(HERE, '..'))}")
+    print("   A case that passes shows that this change was refused. It shows nothing about changes that were")
+    print("   not tried, and no security claim follows from any count here.")
+    passed = sum(1 for c in cases if c["pass"])
+    if (run["count"], run["passed"]) != (len(cases), passed):
+        sys.exit(f"the TAMPER line says {run['count']} cases and {run['passed']} passed; the CASE lines are "
+                 f"{len(cases)} and {passed}")
+    refused = [c for c in cases if c["expected"] != "accepted"]
+    accepted = [c for c in cases if c["expected"] == "accepted"]
+    print(f"   cases in the guest (measured): {len(cases)}; ended as expected: {passed}; did not: {run['failed']}")
+    print(f"   expected to be refused: {len(refused)}; expected to be accepted: {len(accepted)} "
+          f"({', '.join(c['name'] for c in accepted)})")
+    print("   the refused cases, by the requirement of the guest that the case expects to refuse (counted here):")
+    seen = 0
+    for start, text in m4.REQUIREMENTS:
+        group = [c for c in refused if c["expected"].startswith(start)]
+        seen += len(group)
+        print(f"   {len(group):>5}  {text}")
+        if start == "check:":
+            per = [sum(1 for c in group if c["expected"].startswith(f"check: product {k} ")) for k in range(1, 8)]
+            print(f"          of them a check of product 1 to 7: {', '.join(str(n) for n in per)}")
+    if seen != len(refused):
+        sys.exit("a refused case expects a reason this script does not know")
+    for c in refused:
+        if c["pass"] and not c["guest"].startswith("exit code 1, 0 bytes of public values, panic at "):
+            sys.exit(f"case {c['name']} passed without exit code 1, empty public values and a panic")
+    print("   every refused case that passed: exit code 1, 0 bytes of public values, and a panic with the "
+          "expected message (read from the lines)")
+    commit = [c["cycles"] for c in refused if c["expected"].startswith("commitment:")]
+    late = [c["cycles"] for c in refused if c["expected"].startswith("top-token rule:")]
+    if commit:
+        print(f"   a changed weight stops the guest after {min(commit):,d} cycles, "
+              f"{100.0 * max(commit) / control['cycles']:.2f} % of the control (derived): after the hash of the "
+              f"weights file")
+    if late:
+        print(f"   the top-token rule stops it after {min(late):,d} to {max(late):,d} cycles, "
+              f"{100.0 * min(late) / control['cycles']:.2f} % to {100.0 * max(late) / control['cycles']:.2f} % of the "
+              f"control (derived): after every check has passed")
+    total = sum(c["cycles"] for c in cases)
+    print(f"   all {len(cases)} guest runs together: {total:,d} cycles, {total / control['cycles']:.2f} times the "
+          f"control (derived); {run['wall']:.1f} s of executor time (the sum the command printed)")
+    request = parse_runs(path).get((16, 16))
+    if request:
+        same = (control["cycles"], control["gas"]) == (request["cycles"], request["gas"])
+        print(f"   the control, {control['cycles']:,d} cycles and {control['gas']:,d} PGU, against the run of the same "
+              f"request in the same file, {request['cycles']:,d} and {request['gas']:,d} (both measured): "
+              f"{'the same' if same else 'DIFFERENT'}")
+        if not same:
+            sys.exit(1)
+    for count, ok, failed in natives:
+        print(f"   the same cases run natively (measured): {count}; ended as expected: {ok}; did not: {failed}")
+    for sweep in sweeps:
+        print(f"   a native sweep (measured): {sweep['values']:,d} of {sweep['of']:,d} hinted values, {sweep['ways']} "
+              f"ways each, seed {sweep['seed']}: {sweep['tried']:,d} changed sets of hints tried, "
+              f"{sweep['rejected']:,d} rejected by the expected check, {sweep['otherwise']} otherwise")
+
+
 def main():
     args = sys.argv[1:]
     if args[:1] == ["--runs"]:
         from_the_runs(args[1] if len(args) > 1 else DEFAULT_RECORD)
+    elif args[:1] == ["--tamper"]:
+        from_the_tamper_cases(args[1] if len(args) > 1 else DEFAULT_RECORD)
     elif args:
-        sys.exit("usage: python3 -I model/m10_gemma3.py [--runs [file]]")
+        sys.exit("usage: python3 -I model/m10_gemma3.py [--runs [file] | --tamper [file]]")
     else:
         from_the_specification()
 
