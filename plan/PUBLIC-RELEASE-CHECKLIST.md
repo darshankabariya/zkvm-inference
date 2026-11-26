@@ -99,3 +99,5 @@ Tick every box in one pull request. The switch from private to public is the own
 - [ ] No tracked file names the rental provider; no dollar figure is computed from a provider's prices (D-014).
 - [ ] The commits that name the provider, or hold anything ruled out above, are listed in the pull request; history
       is not rewritten without the owner's decision.
+- [ ] What the Llama 3.2 Community License asks of this repository (recorded at milestone M10) is met, for example a
+      notice or an attribution where it applies; no weights of the model and no integer weights file are tracked.

@@ -21,7 +21,7 @@ until its exit test passes. If a stop rule fires, stop and report.
 | M7 | Cheaper guest, in the executor | The logits digest and the hints hashed more cheaply (D-011), the code outside the products tuned; 16 + 16 and 512 + 512 give the recorded replies with the checks passing; cycles and gas before and after each change recorded; tamper cases and the CPU proof pass with the new program | 2 to 4 days | $0 |
 | M8 | The cheaper guest on a GPU, and why the GPU waits | 16 + 16 and then 512 + 512 proved with the M7 program and verified on the laptop; proving times and the new multiples recorded; GPU and CPU utilisation and SP1's stage log recorded while proving, and what the proving waited for stated as far as they show it | 1 day | the credit left in the current rental account and no more, after a go-ahead |
 | M9 | Feed the GPU: a better machine and SP1's settings | SP1's GPU server read in its source and its settings listed; 16 + 16 proved with the M7 program under each configuration of the plan (machine, CPU count, settings), each verified on the laptop; proving time, GPU utilisation and CPU use recorded for each; the best configuration proves 512 + 512 once; what the GPU waits for stated as far as the source and the logs show it | 1 night | at most US$10 of rental, after a go-ahead |
-| M10 | A second architecture | A model of the Llama family proved with the same SP1, the same check (`crates/check`) and the same verifier code as GPT-2 124M: SPEC-0004 written; NumPy and native Rust agree bit for bit; fidelity report; 16 + 16 and 512 + 512 in mode checked in the executor; tamper cases of each kind refused; both requests proved on a GPU and verified on the laptop; its serving time measured, so its multiple can be stated; what the new architecture touched, file by file, with nothing under SP1, `crates/check` or the verifier's code; GPT-2's program and key unchanged | 2 to 4 days | at most US$10 of rental, after a go-ahead |
+| M10 | A second architecture | A model of the Llama family proved with the same SP1, the same check (`crates/check`) and the same verifier code as GPT-2 124M: SPEC-0004 written; NumPy and native Rust agree bit for bit; fidelity report; 16 + 16 and 512 + 512 in mode checked in the executor; tamper cases of each kind refused; both requests proved on a GPU and verified on the laptop; its serving time measured, so its multiple can be stated; what the new architecture touched, file by file, with nothing under SP1, `crates/check` or the verifier's code; GPT-2's program and key unchanged | 2 to 4 days | at most US$15 of rental, after a go-ahead |
 | M11 | Going public | Every box of `PUBLIC-RELEASE-CHECKLIST.md` ticked in one pull request, among them the owner's requirements of 26 Nov 2026: the README presents the idea and four stages with their results, with animated figures; two architectures; a roadmap; guides for integrators, builders and model authors; licence files; no provider named and no dollar figure from a provider's prices | 1 to 2 days | $0 |
 
 Total for M0 to M6: about 9 to 15 working days and at most US$30 of GPU rental. M0 to M4 need no GPU and no money;
@@ -90,7 +90,7 @@ Zero knowledge, sampling, models larger than GPT-2, a precompile (design 3), a s
 adapter, and any public post. Each can follow now that M6 is done; which comes next is phase 4 of
 `ROADMAP.md`, a decision for the owner and the research session. On 24 Nov 2026 the owner chose to cut the
 cost of design 2 first, without a precompile: milestones M7 and M8 below. Design 3 is set aside for now. On 26 Nov 2026 the owner
-brought one more model into scope, a small model of the Llama family, before the repository goes public (milestone M10,
+brought one more model into scope, Llama 3.2 1B, before the repository goes public (milestone M10,
 D-015); larger models stay out of scope.
 
 ## Milestones M7 and M8 (planned 24 Nov 2026)
@@ -359,22 +359,37 @@ claim itself: a new architecture should need new model code and nothing in the p
 
 ### The model
 
-**SmolLM2-135M** (HuggingFaceTB on Hugging Face), proposed by the planning session. Why: it is of the Llama
-architecture (RMSNorm, rotary position embeddings, a SwiGLU MLP with three matrices, grouped-query attention, no
-biases, the token embedding tied to the output head), the family of the benchmark's Llama 3.1 8B rung, and about
-the size of GPT-2 124M, so its proof fits the cap and its figures can be set beside GPT-2's. Asserted from memory
-by the planning session and not checked: licence Apache-2.0; 30 layers, width 576, 9 query heads and 3 key-value
-heads of 64, MLP width 1,536, vocabulary 49,152, rotary base 100,000, 8,192 positions. Part A reads each of these
-from the model's own files at a pinned revision before anything relies on it.
+**Llama 3.2 1B** (`meta-llama/Llama-3.2-1B`, the base model, not the instruct one), the owner's choice of 26 Nov 2026
+in the session that directs the build, over the planning session's first proposal, SmolLM2-135M. Why: it is the
+best-known family of open models, of the Llama architecture (RMSNorm, rotary position embeddings, a SwiGLU MLP with
+three matrices, grouped-query attention, no biases, the token embedding tied to the output head), the family of the
+benchmark's Llama 3.1 8B rung. Asserted from memory by the planning session and not checked: about 1.24 billion
+parameters; 16 layers, width 2,048, 32 query heads and 8 key-value heads of 64, MLP width 8,192, vocabulary 128,256;
+rotary base 500,000 with the frequency scaling of Llama 3 (`rope_type` "llama3" in its configuration); 131,072
+positions. Part A reads each of these from the model's own files at a pinned revision before anything relies on it.
 
-If part A rules it out (licence, files, or a stop rule): TinyLlama-1.1B (Apache-2.0 as asserted on its card, the
-same family, about 8 times larger, so a longer proof), then Qwen2.5-0.5B (Apache-2.0 as asserted, biases on the
-query, key and value products). Not Llama 3.2 1B or any model behind an accepted licence. A change of model is
-written down with its reason; it needs no new go-ahead if the cap still holds.
+**Licence and access.** The Llama 3.2 Community License Agreement; the model is gated on Hugging Face. The owner
+accepts the licence there and logs in on the laptop with a read token before the session starts. The session checks
+access first and stops at once if it is refused. The token is never printed, never written into a tracked file and
+never copied to a rented machine: the model files a rented machine needs are copied to it from the laptop. Part A
+records what the licence asks of this repository (for example a notice or an attribution where the model or a
+derivative is made available; the acceptable use policy), with short quotes, so that milestone M11 can meet it.
+Nothing of the model is redistributed: no weights, no integer weights file.
 
-Rough size, an estimate of the planning session to be derived by a script at part A: about 134 million
-multiply-adds per token in the products, against about 124 million for GPT-2 124M; two and a half times GPT-2's
-layers, each narrower, so the code outside the products and the attention grow more than the products.
+**Size and memory**, estimates of the planning session (rough), to be derived by a script at part A: the checked
+guest's work grows with the weights and the activations, not with every multiply-add, so the full request should
+take about 5 to 8 times the cycles of GPT-2's program of M7, and its proof about 4 to 6 hours at M9's rate. The hints
+should be about 4 times GPT-2's. Memory: SP1 6.10.0 is RV64IM with a guest heap of 2^37 bytes by default
+(`research/evidence/sp1-findings.md`, A2), so the guest's address space is not the limit; the machines are. GPT-2's
+full request peaked at 5,979,013,120 bytes resident in SP1's executor on the laptop (`research/runs/M3-exit-test.md`,
+measured) with about a gigabyte of input; the laptop has about 26 GB, so the full request of Llama 3.2 1B may not fit
+in its executor. Part A measures 16 + 16 (and 64 + 64 if it helps the projection) on the laptop and projects the full
+request; the full request runs in the executor on the rented machine, before it is proved.
+
+**Fallbacks**, in this order, each written down with its reason, needing no new go-ahead if the cap holds: if Llama
+3.2 1B is ruled out after the start (memory, the cap, or a stop rule), Qwen2.5-0.5B (Apache-2.0 as asserted, biases
+on the query, key and value products), then SmolLM2-135M (Apache-2.0 as asserted). If access to Llama 3.2 1B is
+refused at the start, stop and report instead: the owner is still there and can fix it.
 
 ### What must not change
 
@@ -410,8 +425,10 @@ layers, each narrower, so the code outside the products and the attention grow m
 5. **The guest in mode checked** on the requests of 16 + 16 and 512 + 512 tokens in SP1's executor: replies,
    cycles, prover gas and `REGION` lines, with a `PROGRAM` line for the new program; a script under `model/`
    derives the rest and the multiply-adds per token. Mode plain only on synthetic models, for the tests.
-   Stop rule: if the full request takes more than three times the cycles of GPT-2's program of M7
-   (18,836,985,890), report before renting.
+   The full request is projected from the shorter requests by a script, and run in the executor on the rented
+   machine at part B, before it is proved (above, "Size and memory"). Stop rule: if the projected or measured
+   cycles of the full request are more than ten times those of GPT-2's program of M7 (18,836,985,890), report
+   before proving it.
 6. **Tamper cases** of each kind (a weight, a prompt token, a reply token, a hint) for the new architecture in the
    executor, with the order of its hints written from SPEC-0004 and not from the forward pass, as `Layout` is for
    GPT-2. No security claim.
@@ -420,14 +437,14 @@ layers, each narrower, so the code outside the products and the attention grow m
    converter, model, guest, tests, scripts, prover, check, verifier, SP1), derived by a script from `git diff
    --numstat` against `main` at the start of M10. This table is the evidence for the claim; it is quoted as it
    comes out.
-9. **A cost statement**, as at M9, against a cap of **US$10 for all of M10**.
+9. **A cost statement**, as at M9, against a cap of **US$15 for all of M10**.
 
-### Part B, on a rented machine (at most US$10)
+### Part B, on a rented machine (at most US$15)
 
-One machine of the kind of M9's machine 1 (one NVIDIA L40S, at least 32 effective CPU cores, at least 64 GB of
+One machine of the kind of M9's machine 1 (one NVIDIA L40S, at least 32 effective CPU cores, at least 128 GB of
 memory, CUDA 12.8 or newer), with M9's configuration R5 (`SP1_WORKER_VERIFY_INTERMEDIATES=false`,
-`SP1_WORKER_USE_FIXED_PK=true`, `SP1_WORKER_NUM_CORE_WORKERS=8`). On it: a proof of 16 + 16 tokens, then of the
-full request of 512 + 512, with `--log`; and the time to serve the same request with vLLM on the same machine, by
+`SP1_WORKER_USE_FIXED_PK=true`, `SP1_WORKER_NUM_CORE_WORKERS=8`). On it: the full request in mode checked in SP1's executor, with its cycles,
+prover gas and peak memory; a proof of 16 + 16 tokens, then of the full request of 512 + 512, with `--log`; and the time to serve the same request with vLLM on the same machine, by
 the method of `research/runs/serving-time.md`, so the multiple of serving cost can be derived (`model/serving.py`).
 Every proof verified on the laptop with the new program's key and the 10 changed cases refused.
 

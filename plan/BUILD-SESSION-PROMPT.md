@@ -227,8 +227,10 @@ instance is left running, and the link to the pull request.
 
 ## Prompts for milestones M10 and M11 (written 26 Nov 2026)
 
-Two sessions, one after the other. The plan of both is pull request #18 (branch `plan-m10-m11-2026-11-26`). M11
-starts only after M10's pull request is merged, in a new session.
+Two sessions, one after the other. The plan of both is pull request #18 (branch `plan-m10-m11-2026-11-26`), and the
+choice of Llama 3.2 1B for M10 is pull request #PLANPR (branch `plan-m10-llama-2026-11-26`). M11 starts only after
+M10's pull request is merged, in a new session. Before M10: accept the Llama 3.2 licence on Hugging Face and log in
+on the laptop with a read token.
 
 ### M10: a second architecture
 
@@ -236,12 +238,17 @@ starts only after M10's pull request is merged, in a new session.
 One session, unattended where it can be: milestone M10 of plan/BUILD-PLAN.md, "a second architecture". I may be
 away for hours; do not wait for answers you can do without.
 
-Start: `git status` must be clean. The plan is pull request #18 (branch plan-m10-m11-2026-11-26). Run
-`gh pr view 18 --repo darshankabariya/zkvm-inference --json state`. If it is MERGED: `git checkout main`,
-`git pull https://github.com/darshankabariya/zkvm-inference.git main`, and check that plan/BUILD-PLAN.md has the
-section "Milestone M10". If it is not merged: `git checkout plan-m10-m11-2026-11-26`, and say in your pull request
-that it carries the plan's commits. Then `git checkout -b m10-second-architecture-<today's date>`; all work goes on
+Start: `git status` must be clean. The plan is pull request #18 (merged) and its update for Llama 3.2 1B, pull
+request #PLANPR (branch plan-m10-llama-2026-11-26). Run `gh pr view PLANPR --repo darshankabariya/zkvm-inference
+--json state`. If it is MERGED: `git checkout main`, `git pull https://github.com/darshankabariya/zkvm-inference.git
+main`, and check that plan/BUILD-PLAN.md, "Milestone M10", names Llama 3.2 1B. If it is not merged: `git checkout
+plan-m10-llama-2026-11-26`, and say in your pull request that it carries the plan's commits. Then `git checkout -b m10-second-architecture-<today's date>`; all work goes on
 that branch.
+
+Before anything else, while I am still here: check that this laptop can download meta-llama/Llama-3.2-1B from
+Hugging Face with the token I logged in with (list or fetch its config.json only). Never print the token, never
+write it into a file of the repository and never copy it to a rented machine. If access is refused, stop and tell
+me at once.
 
 Read first, in this order, and do not start before you have: CLAUDE.md; plan/DECISIONS.md, D-012 to D-015;
 plan/BUILD-PLAN.md, the section "Milestone M10" twice, then "Milestone M9" and M8's "Rental safety";
@@ -252,7 +259,8 @@ scripts/test-all.sh --quick before changing anything, and keep its output.
 Do M10 as the plan writes it: part A on the laptop (the model's files at a pinned revision and their licence,
 SPEC-0004 first, three implementations that agree, fidelity, the guest in mode checked in the executor, tamper
 cases, a CPU proof of a synthetic model, the table of what the new architecture touched, the cost statement), then
-part B. My go-ahead for the rentals is given now, in advance: at most US$10 for all of M10, at most two rentals.
+part B. My go-ahead for the rentals is given now, in advance: at most US$15 for all of M10, at most two rentals.
+The fallbacks of the plan (Qwen2.5-0.5B, then SmolLM2-135M) need no new go-ahead; write down why if you take one.
 Do not wait for a yes to the cost statement: write it into your report, and rent only if the estimate with a 30 %
 margin fits what is left of the cap and part A's stop rules did not fire. Use the rental CLI that is installed
 (~/.local/bin/vastai): do not upgrade it, never print its key, and record nothing of the rental (provider,
@@ -266,6 +274,8 @@ fixes they ask for (at most three rounds), and open a pull request from that bra
 Rules against wrong knowledge:
 - Every fact about the model (architecture, sizes, licence, tokenizer) comes from its own files at the pinned
   revision, cited; the plan's figures for it are asserted from memory and are a starting point to check.
+- The laptop has about 26 GB of memory: run the full request of Llama 3.2 1B in the executor on the rented machine,
+  not here, unless part A's projection shows it fits with room to spare.
 - Every number is measured with its command, derived by a script in model/, or labelled an estimate.
 - GPT-2's program, its key and its records must not change: crates/sp1/tests/program.rs holds that. Nothing under
   SP1, crates/check or the verifier's code changes; if one must, that is a finding against the claim under test:
@@ -280,9 +290,9 @@ anywhere but this repository's pull requests. No security claim. Work in this se
 agents at once (the verifiers), and no multi-agent workflow.
 
 End with one report of at most thirty lines: the model and its pinned revision and licence; fidelity; cycles and
-gas of both requests beside GPT-2's; both proving times, the serving time and the multiple beside GPT-2's
+gas of both requests beside GPT-2's, and peak memory; both proving times, the serving time and the multiple beside GPT-2's
 8.02 x 10^4; the tamper cases; the table of what the new architecture touched (and whether anything in SP1,
-crates/check or the verifier changed); what was spent against the US$10 cap (in this report only); that no
+crates/check or the verifier changed); what was spent against the US$15 cap (in this report only); that no
 instance is left running; and the link to the pull request.
 ```
 

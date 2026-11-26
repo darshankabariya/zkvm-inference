@@ -2457,3 +2457,12 @@ By the session that directs the build, on the owner's decisions of that day (`pl
   results and animated figures, a roadmap, guides for integrators, builders and model authors, licence MIT OR
   Apache-2.0, no rental provider named and no dollar figure from a provider's prices ("Milestone M11").
 - Prompts: `plan/BUILD-SESSION-PROMPT.md`, "Prompts for milestones M10 and M11".
+
+## 26 Nov 2026, later: the model of M10 is Llama 3.2 1B
+
+The owner chose Llama 3.2 1B (`meta-llama/Llama-3.2-1B`, gated, Llama 3.2 Community License) over the planning
+session's SmolLM2-135M. `plan/BUILD-PLAN.md`, "Milestone M10", now has its licence and access rules (the owner
+accepts the licence and logs in; the token never leaves the laptop), rough estimates of its size (5 to 8 times GPT-2's
+cycles, a proof of 4 to 6 hours at M9's rate) and memory (the full request runs in the executor on the rented machine,
+not the laptop), a stop rule at ten times GPT-2's cycles, a cap of US$15, and the fallbacks Qwen2.5-0.5B, then
+SmolLM2-135M.

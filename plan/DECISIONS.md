@@ -235,8 +235,8 @@ lawyer reads the clause otherwise.
 
 ### D-015. A second architecture before going public; the README by stages (26 Nov 2026)
 
-By the owner, in the same session. Before the repository goes public, milestone M10 proves a small model of the Llama
-family with the same prover, so that the claim of generality is shown on two architectures. Then milestone M11 makes
+By the owner, in the same session. Before the repository goes public, milestone M10 proves Llama 3.2 1B (the owner's
+choice of model, the same day; fallbacks Qwen2.5-0.5B, then SmolLM2-135M) with the same prover, so that the claim of generality is shown on two architectures. Then milestone M11 makes
 the repository public-ready. In the README the work is presented as four stages (Stage 1, the whole model as code;
 Stage 2, the check of the products and a fed GPU; Stage 3, an inner-product precompile; Stage 4, a tensor unit with
 the weights outside the VM), each with its result; the internal milestone numbers stay in planning and records. Both
