@@ -8,6 +8,7 @@ Run: python3 -I model/m5_proof.py [file...] [--bases file] [--against file...] [
      python3 -I model/m5_proof.py --m9
      python3 -I model/m5_proof.py --m10
      python3 -I model/m5_proof.py --permits FILE.prove.txt...
+     python3 -I model/m5_proof.py --chunks FILE.prove.txt...
 
 Nothing measured is typed in here. The measured inputs are read from a file, by default the
 recorded transcript research/runs/M5-exit-test.md; the file may also be the output of
@@ -78,6 +79,13 @@ of its program in research/runs/M10-exit-test.md, which the same script parses. 
 proof with its configuration, the full request beside what the proof of 16 + 16 tokens projects for it, and each
 proof beside the proof of the request of the same size of GPT-2 124M with the same settings in the record of
 milestone M9, another model on another machine of the same kind, so no ratio there is of one thing changed.
+
+--chunks FILE.prove.txt... (milestone M10): the same kind of file. From the lines `tracing chunk at clk range` that
+SP1's core prover prints at level debug, one for each shard of the program's execution: how many shards, how long
+each is on SP1's clock, by band of length; and, with the cycles of the proof's program from the records, what a
+shard of each band holds per cycle if it was cut for its trace area, which is what cuts a shard unless a table
+reaches its largest height (research/evidence/sp1-findings.md, section H16). The three constants of SP1 that this
+needs are written here with where they were read; they are asserted from its source, not measured.
 
 --permits FILE.prove.txt...: the output of a proof whose run raised the GPU server's log to level debug for the
 targets of research/evidence/sp1-findings.md, section H15, with the table of samples of the same name beside it
@@ -1110,6 +1118,106 @@ def print_other_model(paths, others, others_shown):
                   f"the proof took {t / (u * a[1] / b[1]):.3f} times that")
 
 
+# What cuts a shard, read in SP1's source at release 6.10.0 (research/evidence/sp1-findings.md, section H16): a
+# shard ends when its trace area reaches ELEMENT_THRESHOLD or a table reaches 2^22 rows
+# (sp1-core-executor, src/opts.rs and src/vm/shapes.rs, `check_shard_limit`). A word of memory that an instruction
+# touches for the first time in a shard adds one row of the table MemoryLocal and two of the table Global
+# (`update_heights_and_area`), whose costs per row are in src/artifacts/rv64im_costs.json. Asserted from that source.
+SP1_ELEMENT_THRESHOLD = (1 << 28) + (1 << 27)
+SP1_COST_MEMORY_LOCAL, SP1_COST_GLOBAL = 20, 241
+SP1_COST_FIRST_TOUCH = SP1_COST_MEMORY_LOCAL + 2 * SP1_COST_GLOBAL
+RE_CHUNK = re.compile(r"tracing chunk at clk range: (\d+)\.\.(\d+)")
+BAND = 2_000_000                # the width of a band of shard lengths, in units of SP1's clock
+
+
+def chunk_spans(path):
+    """[(first, end)] of the shards of a proof's execution, sorted, and the fields of its RESULT line if the
+    file has one."""
+    spans, result = [], None
+    for line in run_lines(path):
+        m = RE_CHUNK.search(line)
+        if m:
+            spans.append((int(m.group(1)), int(m.group(2))))
+            continue
+        m = RE_PROVE.match(line)
+        if m:
+            result = dict(fields(m.group(2)), command=m.group(1))
+    return sorted(spans), result
+
+
+def weight_pass_step():
+    """Cycles of one step of the pass over a weight matrix in the checked guest of the second model: the cycles
+    of its regions `weight-pass-*` over the weights of the file, from the record of milestone M10. None without
+    that record."""
+    if not os.path.exists(M10_TRANSCRIPT):
+        return None
+    m10 = load("m10_gemma3")
+    run = m10.parse_runs(M10_TRANSCRIPT).get((16, 16))
+    if not run:
+        return None
+    cycles = sum(c for name, (c, _) in run["regions"].items() if name.startswith("weight-pass-"))
+    weights = m10.weights_file_bytes()[2]
+    return cycles / weights, cycles, weights
+
+
+def print_chunks(paths):
+    print("== the shards of each proof's execution, from the lines `tracing chunk at clk range` of its output (ranges "
+          "measured; counts, means and shares derived). A band is 2 million units of SP1's clock wide; bands with "
+          "fewer than 1 % of the shards are left out")
+    recorded, keys = recorded_counts(), program_keys()
+    commonest = {}
+    for path in paths:
+        name = os.path.basename(path).replace(".prove.txt", "")
+        spans, result = chunk_spans(path)
+        if not spans:
+            print(f"  {name}: no line `tracing chunk at clk range`")
+            continue
+        lengths = [b - a for a, b in spans]
+        total = sum(lengths)
+        gaps = sum(1 for (_, b), (c, _) in zip(spans, spans[1:]) if b != c)
+        counts = counts_of(result, recorded, keys) if result and "prompt" in result else None
+        per_cycle = total / counts[0] if counts else None
+        what = f"{model_name(result)}, {result['prompt']} + {result['reply']} tokens: " if result and is_model(result) else ""
+        print(f"  {name}: {what}{len(spans):,d} shards over {total:,d} units of the clock, "
+              f"{'one after the other without a gap' if not gaps else f'{gaps} gaps between them'}; the shortest "
+              f"{min(lengths):,d}, the longest {max(lengths):,d}")
+        if per_cycle:
+            print(f"    {counts[0]:,d} cycles ({counts[2]}): {per_cycle:.3f} units of the clock per cycle")
+        bands = {}
+        for length in lengths:
+            n, c = bands.get(length // BAND, (0, 0))
+            bands[length // BAND] = (n + 1, c + length)
+        for band in sorted(bands):
+            n, c = bands[band]
+            if 100 * n < len(spans):
+                continue
+            line = (f"    {band * BAND // 1_000_000:>3} to {(band + 1) * BAND // 1_000_000:<3} million: {n:>5,d} shards, "
+                    f"{100 * c / total:5.1f} % of the clock, mean length {c / n:,.0f}")
+            if per_cycle:
+                line += (f"; {c / n / per_cycle:,.0f} cycles a shard, {SP1_ELEMENT_THRESHOLD * per_cycle * n / c:6.1f} "
+                         f"elements of trace per cycle if cut for its area")
+            print(line)
+        if per_cycle:
+            most = max(bands, key=lambda b: bands[b][0])
+            longest = max(b for b in bands if 100 * bands[b][0] >= len(spans))
+            rate = lambda b: SP1_ELEMENT_THRESHOLD * per_cycle * bands[b][0] / bands[b][1]
+            commonest[name] = (most, rate(most), longest, rate(longest), result)
+    step = weight_pass_step()
+    for name, (most, dense, longest, sparse, result) in commonest.items():
+        if most == longest or not step or not is_model(result) or is_gpt2(result):
+            continue
+        extra = (dense - sparse) * step[0]
+        print(f"  {name}: the commonest band, {most * BAND // 1_000_000} to {(most + 1) * BAND // 1_000_000} million, "
+              f"holds {dense:.1f} elements per cycle, the band of its longest shards {sparse:.1f}: {dense - sparse:.1f} "
+              f"more per cycle")
+        print(f"    one step of the pass over a weight matrix is {step[0]:.2f} cycles ({step[1]:,d} cycles of the regions "
+              f"`weight-pass-*` over {step[2]:,d} weights, the record of milestone M10): {extra:,.0f} more elements a "
+              f"step")
+        print(f"    SP1 charges {SP1_COST_FIRST_TOUCH} elements for a word of memory first touched in a shard (one row of "
+              f"MemoryLocal at {SP1_COST_MEMORY_LOCAL}, two of Global at {SP1_COST_GLOBAL}; asserted from its source, "
+              f"sp1-findings.md, H16): that is {extra / SP1_COST_FIRST_TOUCH:.2f} such words a step")
+
+
 current_tables = []
 
 
@@ -1149,7 +1257,7 @@ def report(paths, shown, bases=(), bases_shown="", against=(), beside=(), other_
 
 USAGE = ("usage: python3 -I model/m5_proof.py [file...] [--bases file] [--against file...] [--beside file...], or "
          "python3 -I model/m5_proof.py --m6, --m8, --m9 or --m10, or python3 -I model/m5_proof.py --permits "
-         "FILE.prove.txt...")
+         "FILE.prove.txt..., or python3 -I model/m5_proof.py --chunks FILE.prove.txt...")
 
 
 def main():
@@ -1171,6 +1279,11 @@ def main():
         if len(args) < 2 or any(a.startswith("--") for a in args[1:]):
             sys.exit(USAGE)
         print_permits(args[1:])
+        return
+    if args and args[0] == "--chunks":
+        if len(args) < 2 or any(a.startswith("--") for a in args[1:]):
+            sys.exit(USAGE)
+        print_chunks(args[1:])
         return
     lists = {}
     for option in ("--against", "--beside"):

@@ -1,0 +1,4 @@
+MADE UP FOR A TEST. Not a measurement: lines in the form of the output of a proof whose run raised the log of SP1's core prover to level debug (milestone M10), written by hand for tests/m5/test_m5_proof.py; no number in it may be quoted.
+2026-01-03T00:00:00.000000Z DEBUG ProveShard{proof_id=p task_id=t0}:into_record: sp1_prover::worker::prover::core: tracing chunk at clk range: 1..10000001
+2026-01-03T00:00:01.000000Z DEBUG ProveShard{proof_id=p task_id=t1}:into_record: sp1_prover::worker::prover::core: tracing chunk at clk range: 12000001..43000001
+RESULT prove prover=cuda kind=compressed mode=checked prompt=16 reply=16 weights_bytes=128057104 hints_bytes=1 cycles=not-counted gas=not-counted client_s=1.000 setup_s=10.000 prove_s=500.000 sp1_verify_s=0.100 peak_rss_bytes=1 gpu_server_peak_rss_bytes=1 proof_bytes=1 public_values_bytes=218 vkey=0x007b46b32debee84d48e2642f29d452132462ef8f89b5af7241da51cacc873b5

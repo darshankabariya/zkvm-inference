@@ -2,8 +2,8 @@
 """Tests of model/m5_proof.py on made-up lines. Run: python3 -I tests/m5/test_m5_proof.py
 
 The files beside this one, made-up-gpu-run.txt, made-up-gpu-run-m8.txt, made-up-gpu-run-m9.txt,
-made-up-gpu-run-m10.txt, made-up-gpu-run-m10-gpt2.txt and made-up-cpu-run.txt, were written by hand and say so
-in their first lines. No number in them is a measurement, and none may be quoted.
+made-up-gpu-run-m10.txt, made-up-gpu-run-m10-gpt2.txt and made-up-cpu-run.txt, and those of the folders
+made-up-m9-permits and made-up-m10-chunks, were written by hand and say so in their first lines. No number in them is a measurement, and none may be quoted.
 """
 
 import importlib.util
@@ -210,6 +210,52 @@ class SecondModel(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn("cycles and PGU of GPT-2 124M: ", out.stdout.splitlines()[0])
         self.assertIn("== every proof of GPT-2 124M with the configuration of its run", out.stdout)
+
+
+class Chunks(unittest.TestCase):
+    """--chunks, on the two files of made-up-m10-chunks, which say that they are made up."""
+
+    FOLDER = os.path.join(HERE, "made-up-m10-chunks")
+    PLAIN = os.path.join(FOLDER, "gpu-16x16-20260103T000000Z.prove.txt")
+    WITH_RESULT = os.path.join(FOLDER, "gpu-16x16-20260104T000000Z.prove.txt")
+
+    def test_the_files_say_that_they_are_made_up(self):
+        for path in (self.PLAIN, self.WITH_RESULT):
+            with open(path, encoding="ascii") as f:
+                self.assertTrue(f.readline().startswith("MADE UP FOR A TEST. Not a measurement"), path)
+
+    def test_shards_are_counted_and_put_in_bands_of_their_length(self):
+        out = run("--chunks", self.PLAIN)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("  gpu-16x16-20260103T000000Z: 5 shards over 92,000,000 units of the clock, one after the other "
+                      "without a gap; the shortest 10,000,000, the longest 31,000,000", out.stdout)
+        self.assertIn("     10 to 12  million:     3 shards,  32.6 % of the clock, mean length 10,000,000", out.stdout)
+        self.assertIn("     30 to 32  million:     2 shards,  67.4 % of the clock, mean length 31,000,000", out.stdout)
+        # No RESULT line, so no cycles: nothing per cycle, and nothing about the pass over a matrix.
+        self.assertNotIn("per cycle", out.stdout)
+        self.assertNotIn("the commonest band", out.stdout)
+
+    def test_with_the_cycles_of_the_proofs_program_a_shard_gets_its_cycles_and_area(self):
+        # The key of the program of milestone M7 and the request of 16 + 16 tokens: 3,188,878,237 cycles in the
+        # record of M7. 41,000,000 units of the clock over them; SP1's area threshold is 2^28 + 2^27 elements.
+        out = run("--chunks", self.WITH_RESULT)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("GPT-2 124M, 16 + 16 tokens: 2 shards over 41,000,000 units of the clock, 1 gaps between them",
+                      out.stdout)
+        per_cycle = 41_000_000 / 3_188_878_237
+        self.assertIn(f"3,188,878,237 cycles (the record of milestone M7, step 3e): {per_cycle:.3f} units of the clock "
+                      f"per cycle", out.stdout)
+        area = ((1 << 28) + (1 << 27)) * per_cycle / 31_000_000
+        self.assertIn(f"{31_000_000 / per_cycle:,.0f} cycles a shard, {area:6.1f} elements of trace per cycle if cut "
+                      f"for its area", out.stdout)
+        # The comparison with the pass over a weight matrix is for the second model only.
+        self.assertNotIn("the commonest band", out.stdout)
+
+    def test_a_file_without_such_lines_and_a_missing_argument(self):
+        out = run("--chunks", os.path.join(HERE, "made-up-gpu-run.txt"))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("no line `tracing chunk at clk range`", out.stdout)
+        self.assertNotEqual(run("--chunks").returncode, 0)
 
 
 class Milestone9(unittest.TestCase):
