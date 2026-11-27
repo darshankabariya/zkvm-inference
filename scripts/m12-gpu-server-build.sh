@@ -14,8 +14,9 @@
 #                      link of the same crates, a few minutes more
 #
 # What it does, in order, stopping at the first thing that is not as it should be:
-#   1. installs with apt-get, if it runs as root, cmake, Go, clang with libclang, pkg-config and the
-#      headers of OpenSSL; then requires nvcc (the CUDA compiler: the machine's image must have the
+#   1. installs with apt-get, if it runs as root and M12_NO_APT is not 1 (scripts/m12-gpu-all.sh sets
+#      it, having installed them itself), cmake, Go, clang with libclang, pkg-config and the headers
+#      of OpenSSL; then requires nvcc (the CUDA compiler: the machine's image must have the
 #      CUDA toolkit, 12.8 or newer, which this script does not install), cmake, a C++ compiler, git,
 #      cargo (scripts/m5-gpu-setup.sh installs Rust) and Go;
 #   2. clones SP1 at tag v6.10.0, shallow, from https://github.com/succinctlabs/sp1 , and requires the
@@ -67,7 +68,7 @@ not_built() { echo "SERVER NOT BUILT: $* ($((SECONDS - START)) s)"; exit 1; }
 # What SP1's build needs beside what scripts/m5-gpu-setup.sh installed: cmake for the CUDA code
 # (sp1-gpu/crates/sys/build.rs), libclang for the bindings, and Go for the gnark library that the
 # server links (crates/recursion/gnark-ffi/build.rs; the release workflow installs Go too).
-if command -v apt-get >/dev/null 2>&1 && [ "$(id -u)" = 0 ]; then
+if command -v apt-get >/dev/null 2>&1 && [ "$(id -u)" = 0 ] && [ "${M12_NO_APT:-0}" != 1 ]; then
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -q >/dev/null 2>&1 || true
   apt-get install -y -q --no-install-recommends cmake golang-go clang libclang-dev pkg-config libssl-dev \

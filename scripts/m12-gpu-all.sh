@@ -120,7 +120,11 @@ pack() {
   mv -f "$tmp" "$BUNDLE/m12-results.tar"
   sha "$BUNDLE/m12-results.tar" > "$BUNDLE/m12-results.tar.sha256"
 }
-stop() { echo "M12 ALL STOPPED: $* ($(now), $SECONDS s)"; pack; echo "M12 ALL STOPPED: $* ($(now), $SECONDS s)"; exit 1; }
+ENDED=0
+stop() { ENDED=1; echo "M12 ALL STOPPED: $* ($(now), $SECONDS s)"; pack; echo "M12 ALL STOPPED: $* ($(now), $SECONDS s)"; exit 1; }
+# The last line of the log is always one of the two that a watcher waits for, also when a command
+# fails where nothing catches it.
+trap 'code=$?; if [ "$ENDED" = 0 ]; then ENDED=1; pack || true; echo "M12 ALL STOPPED: the script ended with exit code $code ($(now), $SECONDS s)"; fi' EXIT
 
 echo "M12 part B, $(now); the cap: $CAP_S s"
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader || stop "no nvidia-smi"
@@ -150,7 +154,13 @@ done_line setup-new
 pack
 
 echo "== $(now) set-up: the baseline checkout and the patched GPU server, side by side"
-( cd "$NEW" && scripts/m12-gpu-server-build.sh --out "$BUNDLE/server" ) > "$RES/server-build.log" 2>&1 &
+# What the server's build needs, installed here and not by its script, which runs beside another
+# script that uses apt-get: cmake, Go, clang with libclang, pkg-config, the headers of OpenSSL; and xz
+# for the archive of the results.
+export DEBIAN_FRONTEND=noninteractive
+apt-get install -y -q --no-install-recommends cmake golang-go clang libclang-dev pkg-config libssl-dev xz-utils \
+  > "$RES/apt-server.log" 2>&1 || echo "NOTE: apt-get could not install every package the server's build needs"
+( cd "$NEW" && M12_NO_APT=1 scripts/m12-gpu-server-build.sh --out "$BUNDLE/server" ) > "$RES/server-build.log" 2>&1 &
 BUILD=$!
 # The baseline's own set-up, with the guest programs of M7 and M10 and the same weights files.
 mkdir -p baseline-bundle
@@ -212,7 +222,7 @@ grep -E '^(nvcc|cmake|go|rustc|SP1 at|patch applied|sp1 |patch sha256|server |se
 cp "$BUNDLE/server/build.txt" "$RES/server-build.txt" 2>/dev/null || true
 if [ "$PATCHED" = 1 ]; then done_line server-built; else echo "the patched GPU server was not built: item 1's runs are left out"; done_line server-not-built; fi
 pack
-if [ "$ONLY_SETUP" = 1 ]; then echo "M12 ALL DONE: the set-up only ($(now), $SECONDS s)"; pack; exit 0; fi
+if [ "$ONLY_SETUP" = 1 ]; then ENDED=1; echo "M12 ALL DONE: the set-up only ($(now), $SECONDS s)"; exit 0; fi
 
 # ---------------------------------------------------------------------------------------------
 # The runs
@@ -427,4 +437,5 @@ fi
 echo "== $(now) what was done"
 cat "$RES/DONE.txt"
 pack
+ENDED=1
 echo "M12 ALL DONE: $(grep -c ' run ' "$RES/DONE.txt") runs ended with a verified proof ($(now), $SECONDS s)"
