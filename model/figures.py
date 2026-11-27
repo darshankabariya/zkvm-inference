@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """The four figures of README.md, as SVG files under docs/figures/ (milestone M11).
 
-Run: python3 -I model/m11_figures.py            writes the four files
-     python3 -I model/m11_figures.py --check    writes nothing; fails unless the tracked files are what this
+Run: python3 -I model/figures.py            writes the four files
+     python3 -I model/figures.py --check    writes nothing; fails unless the tracked files are what this
                                                script writes, are well-formed, and hold nothing a figure in a
                                                README must not hold
 
 The figures are drawn by a script so that the numbers in them cannot drift from the records: every number
-comes from `model/m11_public.py`, which reads it from `research/runs/`. Three of the four hold numbers (the
+comes from `model/public.py`, which reads it from `research/runs/`. Three of the four hold numbers (the
 size of a proof; the two parameters of the check, which are a design and not a result; the multiples of
 serving cost), and README.md states each with its grade.
 
@@ -28,9 +28,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "docs", "figures")
 
 sys.path.insert(0, HERE)
-import m11_public  # noqa: E402
+import public  # noqa: E402
 
-sci = m11_public.serving.sci
+sci = public.serving.sci
 
 FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif"
 
@@ -403,7 +403,7 @@ def stages(numbers):
 
 
 def figures():
-    numbers = m11_public.figure_numbers()
+    numbers = public.figure_numbers()
     return {"one-prover.svg": one_prover(), "how-a-reply-is-proved.svg": how_a_reply_is_proved(numbers),
             "the-check.svg": the_check(), "stages.svg": stages(numbers)}
 
@@ -430,7 +430,7 @@ def problems(name, body):
 def main():
     args = sys.argv[1:]
     if args not in ([], ["--check"]):
-        sys.exit("usage: python3 -I model/m11_figures.py [--check]")
+        sys.exit("usage: python3 -I model/figures.py [--check]")
     made = figures()
     if len(made) > 4:
         sys.exit("more than four figures")
@@ -455,7 +455,7 @@ def main():
                     wrong.append(f"docs/figures/{name} is not what this script writes: run it without --check")
     if wrong:
         sys.exit("\n".join(wrong))
-    print(f"docs/figures: {len(made)} figures, each what model/m11_figures.py writes; no script, no link, no "
+    print(f"docs/figures: {len(made)} figures, each what model/figures.py writes; no script, no link, no "
           "external font; light and dark; still under reduced motion")
 
 

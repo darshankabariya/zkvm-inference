@@ -28,7 +28,8 @@ today's best published rate would put designs 2 and 3 near it (projection). → 
 **Which design needs no change to the zkVM?**
 Design 2. The technique is a library inside the guest program. A new model is new guest code and nothing
 else. → `02-designs.md`; the check itself is in `../specs/SPEC-0002-checked-matmul.md`. Tried once, at milestone
-M10, with a second architecture (Gemma 3 270M): nothing changed in the zkVM, the claim or the verifier, and the
+M10, with a second architecture (Gemma 3 270M, Google's model, released under the Gemma Terms of Use,
+https://ai.google.dev/gemma/terms): nothing changed in the zkVM, the claim or the verifier, and the
 library of the check gained two functions that take the sizes of the products from the model
 (`../research/runs/M10-exit-test.md`).
 

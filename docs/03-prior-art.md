@@ -66,6 +66,17 @@ These aim at "any model built from supported operations" without a VM: EZKL, Dee
 JSTprove, LuminAIR, Remainder. They are the established route to generality. An unsupported operation needs
 new prover code.
 
+DeepProve's README (https://github.com/Lagrange-Labs/deep-prove, branch `master`, README last changed in
+commit `9d1a53e`, 26 May 2026; read 27 Nov 2026) says that it proves full LLM inference with sumchecks and
+logup GKR, and lists as "Confirmed working models: **GPT-2**, **Gemma 3**, **Llama 2**". Its table of headline
+numbers, on "a 24-core / 504 GB CPU server", gives for GPT-2 at a sequence of 512 tokens a proving time of
+7.6 minutes and a proof of 10.7 MiB, and for Gemma 3 at 512 tokens 19 minutes and 27 MiB (asserted by that
+README; not reproduced here; which sizes of the two models it means was not read). So the two models that this
+repository proved in a zkVM have also been proved by a purpose-built prover, in far less time by its own
+account. The two are not a comparison of like with like: another prover design, other hardware, another
+request shape (this repository's full request is 512 prompt and 512 reply tokens), and one side's figures are
+self-reported. What this repository tests is a different thing, how far a general-purpose zkVM can be taken.
+
 ## Integer-only inference
 
 Every proof of inference runs an integer or quantised version of the model, so this project needs one too.

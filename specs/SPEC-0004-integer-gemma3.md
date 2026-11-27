@@ -16,6 +16,12 @@ Sections 3 to 7 are the definition. Sections 8 to 13 explain and are not needed 
 
 ## 1. Scope
 
+The model that this specification is run on, Gemma 3 270M, is Google's, released under the Gemma Terms of Use
+(https://ai.google.dev/gemma/terms) with the Gemma Prohibited Use Policy
+(https://ai.google.dev/gemma/prohibited_use_policy). `scripts/m10-setup.sh` downloads it, and whoever runs
+that script is bound by both. Nothing of the model is part of this specification or of this repository
+(`research/evidence/gemma3-findings.md`, section G6). This paragraph is informative.
+
 - **In:** the forward pass from token ids to logits, the arg-max rule, the weights file byte for byte, the
   model commitment, the semantics identifier, the list of matrix products with their bounds, and the order
   and number of the hints of a request.

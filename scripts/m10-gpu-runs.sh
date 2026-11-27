@@ -3,7 +3,8 @@
 # scripts/m5-gpu-setup.sh, from a bundle of `scripts/m5-bundle.sh --model gemma3 16x16 512x512`: the guest
 # of the integer Gemma 3 proved on the request of 16 + 16 tokens, then on the full request of 512 + 512,
 # each once, with the configuration R5 of milestone M9. Each run is one of
-# `scripts/m5-gpu-run.sh --model gemma3` with --log.
+# `scripts/m5-gpu-run.sh --model gemma3` with --log. Gemma 3 270M is Google's model, released under the Gemma
+# Terms of Use (https://ai.google.dev/gemma/terms), which bind whoever runs this.
 #
 #   scripts/m10-gpu-runs.sh [--cap-hours H] [--only-short] [--foreground]
 #

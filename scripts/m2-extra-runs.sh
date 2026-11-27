@@ -8,7 +8,7 @@
 # pass still stops it with a non-zero exit code. Nothing is proved and no GPU is used.
 #
 # Run from anywhere:   scripts/m2-extra-runs.sh
-# Prerequisites:       README.md, "Set up", and scripts/m1-setup.sh. Builds crates/host and
+# Prerequisites:       BUILDING.md, "Set up", and scripts/m1-setup.sh. Builds crates/host and
 #                      crates/sp1 if that has not been done.
 # Run time and memory: the script prints its own wall time at the end and the peak memory of each
 #                      run beside it; the recorded figures are in research/runs/M2-exit-test.md,

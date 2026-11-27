@@ -15,7 +15,7 @@
 # of milestone M8, of the program of M7, in research/runs/M8-exit-test.md, section 1. The
 # request of 64 + 64 tokens is not tracked; section B9 of the first has the command that makes it.
 #
-# Prerequisites: README.md, "Set up": Rust and Python 3. Not the SP1 toolchain, not protoc, and nothing
+# Prerequisites: BUILDING.md, "Set up": Rust and Python 3. Not the SP1 toolchain, not protoc, and nothing
 #                that scripts/m1-setup.sh makes (making the request of 64 + 64 tokens needs that).
 # Run time:      the build of crates/verifier, then seconds (research/runs/M5-exit-test.md, part B).
 #

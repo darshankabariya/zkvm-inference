@@ -3,7 +3,7 @@
 # Rust forward pass agree bit for bit on the 20 prompts; the fidelity report is produced.
 #
 # Run from anywhere:   scripts/m1-exit-test.sh
-# Prerequisites:       README.md, "Set up", and scripts/m1-setup.sh (environment, download, conversion).
+# Prerequisites:       BUILDING.md, "Set up", and scripts/m1-setup.sh (environment, download, conversion).
 # Run time:            the script prints its own wall time at the end; the recorded run is in
 #                      research/runs/M1-exit-test.md.
 #

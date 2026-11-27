@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The figures that the public documents state (milestone M11).
 
-Run: python3 -I model/m11_public.py            prints them
-     python3 -I model/m11_public.py --check    prints them, then requires each one, written as printed, to
+Run: python3 -I model/public.py            prints them
+     python3 -I model/public.py --check    prints them, then requires each one, written as printed, to
                                                stand in the documents that state it
 
 `README.md`, `INTEGRATION.md`, `ADDING-A-MODEL.md` and the four figures under `docs/figures/` state a small
@@ -125,6 +125,21 @@ def verify_times():
     return out
 
 
+def cpu_proofs():
+    """The proving time of the first compressed proof that SP1's CPU prover made of the checked guest on a
+    synthetic model of each architecture, on the laptop (measured; the records of part A of milestones M5 and
+    M10). It says nothing about the real models and predicts no GPU."""
+    out = []
+    for model, name in (("GPT-2 124M", "M5-exit-test.md"), ("Gemma 3 270M", "M10-exit-test.md")):
+        proofs, _ = m5.parse([os.path.join(RUNS, name)])
+        mine = [p for p in proofs if p["command"] == "prove" and p["prover"] == "cpu" and p["kind"] == "compressed"
+                and p.get("mode") == "checked" and not m5.is_model(p)]
+        if not mine:
+            sys.exit(f"{name}: no compressed proof of a synthetic model made on a CPU")
+        out.append((model, f"research/runs/{name}", float(mine[0]["prove_s"])))
+    return out
+
+
 def stage1():
     """Stage 1, the whole model as ordinary code: the cycles of its measured run on 16 + 16 tokens, the
     share of them in the matrix products, and the projected full request with its multiple."""
@@ -178,7 +193,14 @@ def lines():
                 f"proving time (derived; two proofs, two machines, two programs)", [], []))
     two = headline(rows)
     out.append((f"  the two models on the full request, in round figures: about 10^{round_log(two[0]['multiple'])} "
-                f"times serving", [], []))
+                f"times serving; a reply served in {two[0]['b']:.2f} to {two[1]['b']:.2f} GPU-seconds at full load "
+                f"took {two[0]['prove_s'] / 60:.0f} to {two[1]['prove_s'] / 60:.0f} minutes to prove (derived)",
+                [f"{two[0]['b']:.2f} to {two[1]['b']:.2f} GPU-seconds",
+                 f"{two[0]['prove_s'] / 60:.0f} to {two[1]['prove_s'] / 60:.0f} minutes"], ["README.md"]))
+    cpu = cpu_proofs()
+    out.append(("  on the laptop's CPU, a small synthetic model of each architecture (measured; says nothing about "
+                "the real models): " + "; ".join(f"{m}'s architecture {s:.3f} s of proving ({w})" for m, w, s in cpu),
+                [f"{s:.3f} s" for _, _, s in cpu], ["README.md"]))
 
     s1 = stage1()
     plain, checked = check_of_products()
@@ -214,7 +236,7 @@ def round_log(x):
 
 
 def figure_numbers():
-    """What model/m11_figures.py draws: the multiples of the four proofs of the full request, the range of
+    """What model/figures.py draws: the multiples of the four proofs of the full request, the range of
     stage 1, the target, and the size of the newest proof of GPT-2 124M."""
     rows = full_proofs()
     return {"rows": rows, "stage1": stage1(), "target": TARGET, "headline": headline(rows)}
@@ -223,7 +245,7 @@ def figure_numbers():
 def main():
     args = sys.argv[1:]
     if args not in ([], ["--check"]):
-        sys.exit("usage: python3 -I model/m11_public.py [--check]")
+        sys.exit("usage: python3 -I model/public.py [--check]")
     print("measured inputs: research/runs/M2-exit-test.md, M3-exit-test.md, M6-exit-test.md, M8-exit-test.md, "
           "M9-exit-test.md, M10-exit-test.md, serving-time.md" +
           (", M11-exit-test.md" if os.path.exists(M11_RECORD) else ""))

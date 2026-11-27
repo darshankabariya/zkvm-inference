@@ -1,8 +1,10 @@
 # Results in full
 
 Every measured table of this project, milestone by milestone, with its grade and the record it comes from. The
-short overview is [`README.md`](README.md); set-up, tests and how to reproduce each number are in
-[`BUILDING.md`](BUILDING.md). Until 24 Nov 2026 these sections were part of `README.md`; they were moved here
+short overview is [`README.md`](README.md), which presents the same work as four stages; set-up, tests and how
+to reproduce each number are in [`BUILDING.md`](BUILDING.md). The work was done in numbered milestones, M0 to
+M11; the table at the end of this file lists them with their dates and records, and says which stage each
+belongs to. Until 24 Nov 2026 these sections were part of `README.md`; they were moved here
 unchanged, so records written before that date that cite `README.md`, "What has been run", mean the section of
 that name below.
 
@@ -49,7 +51,10 @@ on the full request and 0.852 times on 16 + 16 tokens (derived; "Milestone M8" b
 machine with more CPUs for its container and with eight of SP1's core workers, the same program proved the full request
 in 0.532 times the proving time of M8 (derived, one proof each; "Milestone M9" below). Milestone M10 has passed: a
 second architecture, Gemma 3 270M, was proved as a second program by the same SP1 and the same verifier code, its full
-request in 5254.337 s on one L40S, 1.20 x 10^5 times its serving cost (measured; derived; "Milestone M10" below). Every number carries a grade (see [`README.md`](README.md), "How numbers are graded").
+request in 5254.337 s on one L40S, 1.20 x 10^5 times its serving cost (measured; derived; "Milestone M10" below).
+Milestone M11, 27 Nov 2026, made the repository ready to be public and measured one thing: verifying the two
+proofs of the full request in a fresh clone ("Milestone M11" below). Every number carries a grade (see
+[`README.md`](README.md), "How numbers are graded, and how to report an error").
 
 ## What is known so far
 
@@ -382,7 +387,9 @@ machine than M8's and with other settings. The multiple is of one L40S over one 
 - One proof of each configuration: every ratio above is of two runs. No security claim.
 
 Milestone M10, 26 Nov 2026 (UTC): **a second architecture.** The claim under test was this repository's first line, a
-new model is a new program and not a new prover. Gemma 3 270M (Google; released under the Gemma Terms of Use) was
+new model is a new program and not a new prover. Gemma 3 270M (Google's model, released under the Gemma Terms of
+Use, https://ai.google.dev/gemma/terms, with the Gemma Prohibited Use Policy; `scripts/m10-setup.sh` downloads it, and
+whoever runs that script is bound by both) was
 written as an integer model ([`specs/SPEC-0004-integer-gemma3.md`](specs/SPEC-0004-integer-gemma3.md), Draft) and run
 by a second guest program with its own key, and proved with the same SP1 6.10.0, the same `crates/check` and the same
 verifier code as GPT-2 124M, whose program is unchanged: 16 + 16 tokens and the full request of 512 + 512 tokens, once
@@ -417,3 +424,44 @@ each, on one rented NVIDIA L40S, both verified on the laptop with the ten change
   not changed.
 - Two models, two programs, other machines, one proof and one serving run each: no ratio above is of one thing
   changed. The float model is served and the integer model proved. No security claim.
+
+Milestone M11, 27 Nov 2026: **going public.** Nothing was rented and nothing was proved. The two proofs of the
+full request, GPT-2 124M's of milestone M9 and Gemma 3 270M's of milestone M10, were prepared as assets of the
+release `v0.1.0` (`plan/DECISIONS.md`, D-016) and verified in a fresh clone on the laptop with
+`scripts/verify-release.sh`. Commands and output: [`research/runs/M11-exit-test.md`](research/runs/M11-exit-test.md).
+Derived figures: `python3 -I model/public.py`.
+
+| In a fresh clone, on an Apple M4 Pro laptop | GPT-2 124M | Gemma 3 270M | Grade |
+|---|---|---|---|
+| The proof file | 1,276,755 bytes, SHA-256 `bbc4fb70...9b35` | 1,276,757 bytes, SHA-256 `47e5e4e0...54c8` | measured |
+| Building the verifier, the Rust crates already downloaded | 24.72 s | 18.43 s | measured, one run |
+| Verifying the proof, the first run of the newly built command | 0.38 s | 0.73 s | measured, one run |
+| Changed copies of the proof and of the request | 10 of 10 refused, each for its reason | 10 of 10 refused, each for its reason | measured; nothing about changes that were not tried |
+| The whole script, both models | 46.14 s | | measured, one run |
+| Proving, in GPU-hours of one L40S | 0.69 | 1.46 | derived from the one proof of each |
+
+No security claim: `VERIFIED` means that SP1's verifier accepts the proof for the recorded program and that the
+public values are the claim.
+
+## The milestones, and the stage each belongs to
+
+`README.md` presents the work as four stages. The milestones are how it was done.
+
+| Milestone | Stage | Date | What it showed | Record |
+|---|---|---|---|---|
+| M0 | before stage 1 | 21 Nov 2026 | SP1 installs and runs; its licence read (MIT or Apache-2.0); a guest reads 100 MB of input | [M0](research/runs/M0-exit-test.md) |
+| M1 | 2 | 22 Nov 2026 | an integer GPT-2 124M; NumPy and Rust give the same integers bit for bit | [M1](research/runs/M1-exit-test.md) |
+| M2 | 1 | 22 Nov 2026 | the whole model as plain code in the zkVM (design 1): 24,147,804,228 cycles for 16 + 16 tokens | [M2](research/runs/M2-exit-test.md) |
+| M3 | 2 | 22 Nov 2026 | check, do not compute (design 2): 3,260,186,740 cycles for 16 + 16 tokens; the full request runs | [M3](research/runs/M3-exit-test.md) |
+| M4 | 2 | 22 Nov 2026 | tamper tests: each change tried is refused, for its reason | [M4](research/runs/M4-exit-test.md) |
+| M5 | 2 | 22 and 23 Nov 2026 | a prover command and a verifier; the first proofs of GPT-2, of 16 + 16 and 64 + 64 tokens | [M5](research/runs/M5-exit-test.md) |
+| M6 | 2 | 23 Nov 2026 | the full request proved, in 6,358.076 s | [M6](research/runs/M6-exit-test.md) |
+| Serving | 2 | 23 Nov 2026 | the time to serve GPT-2 124M on the same model of card, so the multiple can be stated | [serving](research/runs/serving-time.md) |
+| M7 | 2 | 24 Nov 2026 | a cheaper program: the digests by SP1's Poseidon2, the code outside the products tuned | [M7](research/runs/M7-exit-test.md) |
+| M8 | 2 | 24 Nov 2026 | the cheaper program proved: the full request in 4,673.533 s | [M8](research/runs/M8-exit-test.md) |
+| After M8 | 2 | 24 Nov 2026 | the cheaper program on 64 + 64 tokens: 1,204.220 s, 0.835 times the proof of the program of M3 | [64 + 64](research/runs/M8-64x64.md) |
+| M9 | 2 | 25 Nov 2026 | feeding the GPU: SP1's GPU server read in its source; the full request in 2,484.701 s on a better machine with SP1's settings, 0.532 times M8 (one proof each) | [M9](research/runs/M9-exit-test.md) |
+| M10 | 2 | 26 Nov 2026 | a second architecture, Gemma 3 270M, as a second program for the same prover: its full request proved in 5,254.337 s, 1.20 x 10^5 times its serving cost; the check gained two functions; nothing in SP1, the claim or the verifier's code changed | [M10](research/runs/M10-exit-test.md) |
+| M11 | all | 27 Nov 2026 | going public: the README by stages, the guides, the licence, the two proofs of the full request verified in a fresh clone | [M11](research/runs/M11-exit-test.md) |
+
+Stages 3 and 4 have no milestone yet ([`plan/ROADMAP.md`](plan/ROADMAP.md)).

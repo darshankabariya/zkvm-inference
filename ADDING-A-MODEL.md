@@ -1,0 +1,166 @@
+# Adding a model
+
+For someone who wants a third model proved by this prover. The short answer: a new model is a new guest
+program, with an integer specification and a converter behind it; SP1, the claim format and the verifier's code
+stay as they are. This file is written from the one time it was done, when Gemma 3 270M was added beside
+GPT-2 124M, so it says what that took and what it found, not what any model takes. A third model has not been
+added. **No security claim is made** for the check or for anything built on it.
+
+The record of that work is [`research/runs/M10-exit-test.md`](research/runs/M10-exit-test.md); the code is
+described in [`crates/README.md`](crates/README.md), "A second architecture".
+
+Gemma 3 270M is Google's model, released under the [Gemma Terms of Use](https://ai.google.dev/gemma/terms) with the
+[Gemma Prohibited Use Policy](https://ai.google.dev/gemma/prohibited_use_policy). `scripts/m10-setup.sh` downloads it, and
+whoever runs that script is bound by both. GPT-2 124M was released by OpenAI under its Modified MIT License.
+Nothing of either model is tracked here.
+
+## Does your model fit?
+
+The check knows three kinds of product, and a model must be made of them
+([`specs/SPEC-0002-checked-matmul.md`](specs/SPEC-0002-checked-matmul.md), section 4):
+
+| Kind | What it is | In both models so far |
+|---|---|---|
+| a product with a weight matrix | activations times an int8 matrix | the attention projections, the MLP's matrices, the output head |
+| the scores of a head | a query against the keys of the positions up to it | one per query head |
+| the mix of a head | attention weights times the values of the positions up to it | one per query head |
+
+What both models share beyond that: decoder-only, greedy decoding, int8 weight matrices, activations of at most
+14 bits and a sign, every true result of a product within 32 bits, at most 1,024 positions. A model inside
+those lines needs no new check. Outside them it is open:
+
+- **Another kind of product** (a convolution, attention over another sequence) needs a new check: a new section
+  of SPEC-0002, new code in `crates/check`, and bounds for its sums. Not tried.
+- **Wider operands** need the bounds of the check's sums shown again (`python3 -I model/m3_bounds.py`;
+  SPEC-0002, section 7).
+- **A much larger model** does not fit one proof as built. The cost is the question the research is about
+  ([`docs/02-designs.md`](docs/02-designs.md)).
+
+Everything that is not a matrix product (norms, activations, rotations, tables, the arg-max) is ordinary
+integer code in the guest, so a new kind of norm or activation is new model code, not a change to the check.
+Gemma 3 brought RMSNorm, rotary positions, a sliding window, and one key-value head shared by four query heads;
+none of them touched the check's arithmetic.
+
+## What it took, by area
+
+What git counts for the second model (`python3 -I model/m10_touched.py`; derived from `git diff --numstat`):
+
+| Area | New files | Changed | Lines added | Lines removed |
+|---|---|---|---|---|
+| The specification | 1 | 0 | 565 | 0 |
+| Converter and Python references | 13 | 7 | 1,693 | 24 |
+| The new model's crate | 6 | 0 | 916 | 0 |
+| The new guest program (its lockfile included) | 7 | 0 | 1,424 | 0 |
+| The new build of the verifier (its lockfile and links) | 13 | 0 | 2,327 | 0 |
+| Tests and their data | 42 | 7 | 3,944 | 5 |
+| The host side of the prover | 1 | 12 | 632 | 140 |
+| Scripts | 5 | 7 | 1,029 | 88 |
+| **The check** | 0 | 3 | **154** | **0** |
+| **The first model's crate** | 1 | 1 | **53** | **0** |
+| The first guest program, the claim, the verifier's code, SP1's versions | 0 | 0 | 0 | 0 |
+
+The two rows in bold are the finding. The check had counted its hints and sized its checks from GPT-2's
+configuration, which a model with one key-value head for four query heads does not fit. It gained two generic
+functions that take the sizes from the model instead, and the first model's crate gained the struct that
+states them. No existing line changed, and GPT-2's guest program is the same file as before. So "a new model
+is a new program, not a new prover" held for SP1, the claim format and the verifier's code, and not in its
+strict form for the check. A third model of the three kinds above should need neither change again; that has
+not been shown.
+
+## The steps
+
+Each step names the files that the second model added. Read them as the template.
+
+**1. The model's files and terms.** Pin a revision. Write down what the files themselves say (shapes,
+configuration, tokenizer) and what the licence asks of this repository, with where each fact was read:
+`research/evidence/gemma3-findings.md`. Assert nothing from memory. No weights, tokenizer or configuration
+file is ever tracked; a set-up script downloads them and holds each to a pinned hash (`scripts/m10-setup.sh`).
+
+**2. The integer specification, first.** `specs/SPEC-0004-integer-gemma3.md` is the template: a semantics
+identifier and a magic for the weights file; the forward pass in integers, primitive by primitive; the layout
+of the weights file and its validity rules; the table of the matrix products with a bound for every result;
+the order and the number of the hints. It must be exact enough to implement twice with the same integers. A
+change to any integer later needs a new semantics identifier.
+
+**3. The Python side** (`convert/intgpt2/gemma3/`): the converter, which is the only place where floating
+point is allowed; the NumPy reference of the forward pass, with no floating point; a second reference in plain
+Python integers for small models; generators of synthetic models and test vectors; the float reference; the
+fidelity report. Fidelity is measured here, before any zkVM: Gemma 3 270M's integer model picks the float
+model's top token at 1,015 of 1,059 positions, 95.85 % (counts measured, percentage derived). The plan's stop
+rule was 80 %.
+
+**4. The model in Rust, as a crate of its own** (`crates/gemma3`): `no_std` with `alloc`, no floating point,
+the forward pass with the same `start` and `extend` as the first model's, every matrix product through the
+trait `Products` of `crates/model`. It must be a crate of its own: model code added inside `crates/model`
+changed the file of GPT-2's guest program, although no instruction of that program differed.
+
+**5. Tell the check the sizes.** State the model's `Shape` (`crates/model/src/shape.rs`): how many results
+each of the seven products has per position. `hint_len_of` and `checked_with_shape` of `crates/check` take it
+from there. The order of the hints is the order of the calls of the forward pass, which is fixed in one place
+(`intgpt2_check::calls`). If the model does something the first two do not, decide it in the specification so
+that the order stays one order: in Gemma 3's blocks with a window, the scores before the window are still
+hinted and checked, and then not used.
+
+**6. The host side** (`crates/host/src/arch.rs`): the commands tell the architecture from the first bytes of the
+weights file. For the tamper tests, write the order of the hints out a second time from the specification
+alone (`Layout` in `crates/host/src/tamper.rs`); a test compares it with the forward pass.
+
+**7. The guest program** (`crates/guest-gemma3`): the steps of `crates/guest/src/main.rs` with the new model:
+hash the weights file, require the commitment, hash all the hints, derive the seed, run the forward pass with
+every product checked, require each reply token to be the top token, commit the claim. A Cargo workspace of its
+own, which reaches the other crates through symbolic links in its folder so that the program is the same file
+in every checkout. `crates/sp1/build.rs` compiles it.
+
+**8. A build of the verifier for the new program** (`crates/verifier-gemma3`): the verifier's sources by
+symbolic links, with a `program.txt` of its own, which `intgpt2-sp1 vkey --arch gemma3` prints. A verifier
+accepts proofs of one program, so each model has its build. The code is the same.
+
+**9. Tests, each with the case it covers.**
+
+- The implementations give the same integers: NumPy, Rust, plain Python integers on small models, and the
+  guest. On the real model: every logit of the 20 prompts, the greedy replies, one sequence of 1,024 tokens.
+- The guest in both modes equals the native forward pass on synthetic models; every claim and every hint it
+  must refuse is refused, for its reason; each guest refuses the other's claims.
+- The tamper cases on the real model: 29 of 29 ended as expected for Gemma 3 270M, 27 of them refusals
+  (measured). That shows that these changes were refused, nothing about changes that were not tried.
+- **The programs that were there before must still be the same files**: `crates/sp1/tests/program.rs` and
+  `tests/gemma3.rs`. Run them after every change under `crates/model`, `crates/check`, `crates/claim` or a
+  guest. A function in `crates/check` that is not generic, or a second `impl` block there, changed GPT-2's
+  file.
+
+**10. Measure in the executor, then prove.** Cycles and prover gas of 16 + 16 tokens and of the full request in
+SP1's executor (`scripts/m10-exit-test.sh`); a proof of a synthetic model on the CPU, accepted by the new
+verifier and refused by the others; then, on a GPU machine, the two real proofs (`scripts/m5-bundle.sh`,
+`m5-gpu-setup.sh` and `m5-gpu-run.sh` with `--model`), each verified on a laptop; and the model's serving time
+on the same kind of card, for the multiple (`scripts/serve-gemma3-gpu.sh`). Renting a machine is in none of
+the scripts.
+
+**11. Record it.** One transcript under `research/runs/`, the derived figures from a script under `model/`,
+the table of what the model touched, and every document that a result contradicts.
+
+## What the second model found about cost
+
+| The full request, 512 + 512 tokens | Gemma 3 270M | GPT-2 124M | The first over the second | Grade |
+|---|---|---|---|---|
+| Cycles in SP1's executor | 30,433,454,400 | 18,836,985,890 | 1.616 | measured; ratio derived |
+| Prover gas | 38,556,036,711 | 21,618,071,690 | 1.784 | measured; ratio derived |
+| Proving, one L40S each, other machines | 5,254.337 s | 2,484.701 s | 2.115 | measured, one proof each; ratio derived |
+| Shards of the execution | 6,858 | 3,548 | 1.933 | measured; ratio derived |
+
+**A large vocabulary cost more proving time than its prover gas predicted.** The proof took 1.186 times
+GPT-2's proving time scaled by the ratio of gas, and the proof of 16 + 16 tokens 1.498 times (derived). What
+grew was the number of shards. As far as it was read in SP1's source, a shard ends when its trace reaches a
+size, and every word of memory that a shard touches for the first time adds to that trace; the check's one
+pass over a weight matrix goes column by column, and for a head matrix of 262,144 rows every step of that
+pass touches words that are new to the shard (`research/evidence/sp1-findings.md`, section H16). The pass is
+paid once per request, so it weighs most on a short one. Reworking it would change both programs and their
+keys; it is on the roadmap and not done. The two models were proved on different machines, so how much of the
+ratio is the machine is not established.
+
+If your model has a large vocabulary, expect this. If it has a small one, this case says nothing about it.
+
+## What you would hand in
+
+A pull request with the specification, the code and tests above, the record of the runs, and the table of what
+the model touched from `git diff --numstat`. Say which model it is, under which licence or terms it is
+released, and that none of its files is tracked. See [`CONTRIBUTING.md`](CONTRIBUTING.md).

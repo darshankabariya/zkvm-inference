@@ -14,7 +14,7 @@
 # here and no GPU is used. No security claim: specs/SPEC-0002-checked-matmul.md is a draft.
 #
 # Run from anywhere:   scripts/m7-exit-test.sh
-# Prerequisites:       README.md, "Set up" (Rust, the SP1 toolchain 6.10.0, protoc, uv), and
+# Prerequisites:       BUILDING.md, "Set up" (Rust, the SP1 toolchain 6.10.0, protoc, uv), and
 #                      scripts/m1-setup.sh (GPT-2 124M and the integer weights file).
 # Run time and memory: about 10 minutes once built, most of it the request of 512 + 512 tokens and
 #                      mode plain; that request took a peak memory footprint of about 12.4 GB in the

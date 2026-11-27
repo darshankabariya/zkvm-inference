@@ -238,7 +238,7 @@ The commands `check`, `tamper` and `sweep` of this program until milestone M7 ne
 hints, SP1's Poseidon2 since then, and moved to `intgpt2-sp1` (next block); asked for them, `intgpt2` says
 so.
 
-The second block needs the SP1 toolchain and `protoc` (root `README.md`, "Set up"):
+The second block needs the SP1 toolchain and `protoc` (`BUILDING.md`, "Set up"):
 
 ```
 (cd crates/sp1 && cargo test --release)     # the guest against native on the synthetic models, both modes; a few seconds once built
@@ -275,7 +275,7 @@ the same hints. Add `--no-gas` for the bare executor, which needs far less memor
 count and no exit code: the command then says so, and what tells that the guest ran to its end is the
 comparison of its public values. Run times and memory of the runs on GPT-2 124M, measured on the development machine, are in
 `research/runs/M2-exit-test.md` (mode plain: sections 2 and 4) and `research/runs/M3-exit-test.md` (mode
-checked: sections 2 and 4); the root `README.md` has the table.
+checked: sections 2 and 4); `RESULTS.md` has the tables.
 
 The tests of `model`, `claim`, `check` and `host` read the vectors and synthetic models under `tests/`;
 they need no download. So do the tests of `sp1`, which run the guest on the three synthetic models. In
@@ -466,7 +466,7 @@ A proof differs from run to run: the same command writes another file of the sam
 
 `scripts/m5-guard.sh SECONDS GIB command...` stops a command past a time or a size of resident memory; every
 proof in the exit test runs under it. `scripts/m5-bundle.sh`, `m5-gpu-setup.sh` and `m5-gpu-run.sh` are for the
-rented GPU machine: what each does, what it needs and what was not tried is in the root `README.md`, "Set
+rented GPU machine: what each does, what it needs and what was not tried is in `BUILDING.md`, "Set
 up, M5". They ran there on 22 Nov 2026 (part B): the set-up once, and two runs, each of the smallest proof and
 one request, 16 + 16 and 64 + 64 tokens; and on 23 Nov 2026 (milestone M6) the set-up and one run, of the
 smallest proof and the request of 512 + 512 tokens. `m5-gpu-verify.sh` verifies a proof that was copied off
@@ -486,7 +486,10 @@ another architecture family should need new model code and nothing in SP1, in th
 verifier. The second architecture is that of Gemma 3's text models, defined as integers in
 `specs/SPEC-0004-integer-gemma3.md` (Draft) and run on Gemma 3 270M. The record is
 `research/runs/M10-exit-test.md`; what the model's files say and the terms it is released under are in
-`research/evidence/gemma3-findings.md`. **No security claim**, as everywhere in this file.
+`research/evidence/gemma3-findings.md`. Gemma 3 270M is Google's model, released under the Gemma Terms of Use
+(https://ai.google.dev/gemma/terms) with the Gemma Prohibited Use Policy
+(https://ai.google.dev/gemma/prohibited_use_policy); `scripts/m10-setup.sh` downloads it, and whoever runs that
+script is bound by both. **No security claim**, as everywhere in this file.
 
 **What was proved.** The checked guest of the second model on GPT-2's two requests' sizes, once each, with SP1's
 CUDA prover on one rented NVIDIA L40S on 26 Nov 2026: 16 + 16 tokens in 1,387.265 s of proving and the full request

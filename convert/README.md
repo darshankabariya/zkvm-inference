@@ -3,7 +3,7 @@
 Python side of the integer GPT-2: the converter, the NumPy reference of the forward pass, the float
 reference and the fidelity report. The definition is `specs/SPEC-0003-integer-gpt2.md`.
 
-Set-up: `scripts/m1-setup.sh` from the repository root (README.md, "Set up"). The environment is
+Set-up: `scripts/m1-setup.sh` from the repository root (BUILDING.md, "Set up"). The environment is
 `convert/.venv`, built by `uv` from `pyproject.toml` and `uv.lock`; the package `intgpt2` is installed
 into it in editable form. Commands are run from the repository root as
 `convert/.venv/bin/python -I -m intgpt2.<module>`; each module's first lines say what it does and how to
@@ -39,6 +39,9 @@ safetensors). Everything else needs NumPy only.
 The same roles for the integer Gemma 3 of `specs/SPEC-0004-integer-gemma3.md`, in a sub-package. Set-up:
 `scripts/m10-setup.sh` (`BUILDING.md`, "Set up"), which adds the optional group `gemma3` (SentencePiece,
 for the model's own tokenizer file) and downloads Gemma 3 270M into the ignored `attachments/raw/gemma3/`.
+The model is Google's, released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms) with the
+Gemma Prohibited Use Policy (https://ai.google.dev/gemma/prohibited_use_policy); whoever runs that script is
+bound by both.
 
 | Module | What it is |
 |---|---|

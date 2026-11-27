@@ -48,7 +48,9 @@ No weights, tokenizer or configuration file of Gemma 3 is here, and no integer w
 made from them. As for GPT-2, three kinds of data were made with the model: token ids of this
 repository's own texts, which are what the model's tokenizer gives for them with its
 beginning-of-sequence token first; SHA-256 digests; and greedy replies that the converted model wrote.
-The model is released under the Gemma Terms of Use (`research/evidence/gemma3-findings.md`, section G6).
+The model is Google's Gemma 3 270M, released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms) with
+the Gemma Prohibited Use Policy; `scripts/m10-setup.sh` downloads it, and whoever runs that script is bound by
+both (`research/evidence/gemma3-findings.md`, section G6).
 
 | File | What | Made by |
 |---|---|---|

@@ -8,7 +8,7 @@
 # refusal below shows that this change was refused, and nothing about changes that were not tried.
 #
 # Run from anywhere:   scripts/m5-exit-test.sh
-# Prerequisites:       README.md, "Set up" (Rust, the SP1 toolchain 6.10.0, protoc, uv), and
+# Prerequisites:       BUILDING.md, "Set up" (Rust, the SP1 toolchain 6.10.0, protoc, uv), and
 #                      scripts/m1-setup.sh (the integer weights file, for the bundle). Nothing may be
 #                      uncommitted: the bundle is made from HEAD.
 # Run time and memory: the script prints its own wall time at the end, and the memory of the proofs

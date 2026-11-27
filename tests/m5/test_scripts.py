@@ -16,7 +16,10 @@ Run from anywhere: python3 -I tests/m5/test_scripts.py
 - since milestone M9: the options of scripts/m5-gpu-run.sh for a configuration (--label, --env, --cpus,
   --skip-smallest), its columns of the container and its lines RUN, AFFINITY and SERVER-ENV, on made-up
   /proc, /sys and cgroup files; and scripts/m9-gpu-runs.sh with a stand-in for scripts/m5-gpu-run.sh: the
-  configurations, the choice of the full request's, and its stop rules.
+  configurations, the choice of the full request's, and its stop rules;
+- since milestone M11: scripts/verify-release.sh on made-up files that are no proofs: a file that is not the
+  release's, a missing file, a release without the file. That it verifies the two real proofs is in
+  research/runs/M11-exit-test.md, because the proofs are not tracked.
 
 Everything that stands in for a card or a proof here was written by hand for these tests. Nothing in
 this file is output of a real card or machine, and no number in it is a measurement.
@@ -1100,6 +1103,72 @@ class M10Runs(unittest.TestCase):
         for args in [("--cap-hours", "0"), ("--cap-hours", "x"), ("--machine", "1"), ("more",)]:
             out = self.start(*args)
             self.assertEqual(out.returncode, 2, f"{args}: {out.stdout}{out.stderr}")
+
+
+# ---------------------------------------------------------------------------------------------
+# Milestone M11: the script that verifies the proofs published with a release
+# ---------------------------------------------------------------------------------------------
+
+RELEASE = os.path.join(ROOT, "scripts", "verify-release.sh")
+SUMS = os.path.join(ROOT, "release", "v0.1.0", "SHA256SUMS")
+
+
+class VerifyRelease(unittest.TestCase):
+    """What can be tried without the two proofs, which are not tracked: that a file which is not the
+    release's stops the script before anything is verified, and that a missing file is asked for. The
+    files here are made up and are no proofs."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.folder = os.path.join(self.tmp.name, "proofs")
+        self.served = os.path.join(self.tmp.name, "served")
+        os.makedirs(self.folder)
+        os.makedirs(self.served)
+        with open(SUMS, encoding="ascii") as f:
+            self.sums = [line.split() for line in f.read().splitlines()]
+
+    def start(self, *args):
+        # A folder of this machine stands in for the release page: nothing here uses the network.
+        return run([RELEASE, *args], env=dict(os.environ, RELEASE_URL="file://" + self.served))
+
+    def test_the_sums_name_two_proof_files(self):
+        self.assertEqual([name for _, name in self.sums], ["gpt2-124m-512x512.proof", "gemma3-270m-512x512.proof"])
+        for sha, _ in self.sums:
+            self.assertRegex(sha, r"^[0-9a-f]{64}$")
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
+            readme = f.read()
+        for sha, name in self.sums:
+            self.assertIn(f"{sha}  {name}", readme)
+
+    def test_a_file_that_is_not_the_release_s_is_not_verified(self):
+        for _, name in self.sums:
+            with open(os.path.join(self.folder, name), "w", encoding="ascii") as f:
+                f.write("made up: not a proof\n")
+        out = self.start(self.folder)
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertIn("MISMATCH: ", out.stderr)
+        self.assertNotIn("VERIFIED", out.stdout)
+        self.assertNotIn("downloading", out.stdout)
+
+    def test_a_missing_file_is_asked_for_and_held_to_its_sum(self):
+        with open(os.path.join(self.served, self.sums[0][1]), "w", encoding="ascii") as f:
+            f.write("made up: not a proof\n")
+        out = self.start(self.folder)
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertIn(f"downloading {self.sums[0][1]} from the release v0.1.0", out.stdout)
+        self.assertIn("MISMATCH: ", out.stderr)
+        self.assertNotIn("VERIFIED", out.stdout)
+
+    def test_a_release_without_the_file_stops_the_script(self):
+        out = self.start(self.folder)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertNotIn("VERIFIED", out.stdout)
+        self.assertEqual(os.listdir(self.folder), [])
+
+    def test_arguments(self):
+        out = self.start(self.folder, "more")
+        self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
 
 
 if __name__ == "__main__":

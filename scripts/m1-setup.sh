@@ -53,7 +53,10 @@ if [ "$ENV_ONLY" = 1 ]; then
 fi
 
 step "1/3 Python environment convert/.venv (uv sync)"
-UV_NO_PROGRESS=1 uv sync --project convert --extra float --frozen 2>&1 | scrub
+# --inexact: leave in place what scripts/m10-setup.sh installed (SentencePiece), so that the two set-ups can run
+# in either order; without it this step removed that package and a test of the second architecture failed
+# (found at milestone M11, research/runs/M11-exit-test.md)
+UV_NO_PROGRESS=1 uv sync --project convert --extra float --frozen --inexact 2>&1 | scrub
 "$M1_PYTHON" -I -c 'import sys, numpy, torch, transformers, safetensors, tokenizers
 print("python", sys.version.split()[0], "numpy", numpy.__version__, "torch", torch.__version__,
       "transformers", transformers.__version__, "safetensors", safetensors.__version__,

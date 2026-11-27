@@ -300,6 +300,8 @@ Read on 26 Nov 2026 unless another date stands. What each says and how it was he
 - https://arxiv.org/abs/2606.05433 (June 2026). https://arxiv.org/abs/2602.17452 (19 Feb 2026).
 - https://arxiv.org/abs/2609.10264 (9 Sep 2026). https://arxiv.org/abs/2504.12217 (16 Apr 2025).
   https://eprint.iacr.org/2026/1390 .
+- DeepProve, its README: https://github.com/Lagrange-Labs/deep-prove/blob/9d1a53e2ef49ffa2c902b8689cd3c58057a4e662/README.md
+  (26 May 2026; read 27 Nov 2026). Self-reported.
 - GitHub code search for "freivalds" in `zkonduit/ezkl`, `sg-ai-safety-hub/zk-inference-prover`,
   `ICME-Lab/jolt-atlas`, `ddkang/zkml`, `uiuc-kang-lab/zk-torch`, `risc0/risc0`, `succinctlabs/sp1`,
   `openvm-org/openvm` (counts 9, 68, 1, 0, 0, 0, 0, 0).

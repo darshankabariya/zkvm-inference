@@ -1,0 +1,36 @@
+# Releases
+
+For each release, this folder holds what the repository tracks of it: the SHA-256 of the proof files that are
+published with it (`SHA256SUMS`) and the notes that stand on its page (`NOTES.md`). The proof files themselves
+are assets of the release on GitHub and are never tracked (`plan/DECISIONS.md`, D-016): a proof verifies only
+against the guest program that made it, so a release ties the proofs to the code they verify with.
+`scripts/verify-release.sh` downloads and verifies them.
+
+## How a release is made
+
+By the owner; nothing here is done by a script of the repository. For `v0.1.0`, with the three files in the
+ignored folder `out/release-v0.1.0/` (the two proofs and `NOTICE-gemma.txt`), at the commit of `main` that the
+release is to mark:
+
+```
+(cd out/release-v0.1.0 && shasum -a 256 -c ../../release/v0.1.0/SHA256SUMS)
+scripts/verify-release.sh                      # with the files in place it downloads nothing
+gh release create v0.1.0 --repo darshankabariya/zkvm-inference --target main \
+  --title "v0.1.0" --notes-file release/v0.1.0/NOTES.md \
+  out/release-v0.1.0/gpt2-124m-512x512.proof out/release-v0.1.0/gemma3-270m-512x512.proof \
+  out/release-v0.1.0/NOTICE-gemma.txt
+```
+
+`gh release create` makes the tag `v0.1.0` at that commit. While the repository is private, the assets cannot
+be downloaded without a login, so `scripts/verify-release.sh` in a clone without the files works only once
+the repository is public. After that, in an empty clone: `git checkout v0.1.0 && scripts/verify-release.sh`.
+
+Where the two proofs come from: `out/m9/gpu-m1/gpu-512x512-20261124T214847Z.proof` and
+`out/m10/gpu/gpu-512x512-20261126T102811Z.proof` of the development machine, copied under their release names;
+their SHA-256 are those of `research/runs/M9-exit-test.md` and `research/runs/M10-exit-test.md`.
+
+## A later release
+
+A change to a guest program changes its key, and the proofs of an earlier release are then refused by the
+verifiers of `main` (`REFUSED program`). They still verify at their tag. A release after such a change needs
+new proofs, which need a GPU: a stated cost and the owner's go-ahead first.

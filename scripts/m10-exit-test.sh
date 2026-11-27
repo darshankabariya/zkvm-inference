@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Exit test of milestone M10, part A (plan/BUILD-PLAN.md, "Milestone M10"): a second architecture, the
 # integer Gemma 3 of specs/SPEC-0004-integer-gemma3.md, on the laptop. Nothing here needs a GPU or costs
-# money; part B, the proofs on a rented GPU machine, is scripts/m10-gpu-runs.sh.
+# money; part B, the proofs on a rented GPU machine, is scripts/m10-gpu-runs.sh. Gemma 3 270M is Google's
+# model, released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms), which bind whoever runs
+# scripts/m10-setup.sh and this.
 #
 # Prerequisites: BUILDING.md, "Set up" (Rust, uv, the SP1 toolchain 6.10.0, protoc), and
 #                scripts/m10-setup.sh (the Python environment, the download of Gemma 3 270M, the
