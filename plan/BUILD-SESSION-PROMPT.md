@@ -355,3 +355,79 @@ only I can do (merge, create the release v0.1.0 with the two proofs, switch to p
 issues, the decision on history); and the link to
 the pull request.
 ```
+
+## Prompt for milestone M12 (written 28 Nov 2026)
+
+One session, after M11's pull request and the pull request of M12's plan (branch `plan-m12-stage2-2026-11-28`) are
+both merged. The repository stays private until after M12 (`plan/DECISIONS.md`, D-017).
+
+### M12: Stage 2 complete
+
+```
+One session, unattended where it can be: milestone M12 of plan/BUILD-PLAN.md, "Stage 2 complete". I may be away
+for hours; do not wait for answers you can do without.
+
+Start: `git status` must be clean. `gh pr list --repo darshankabariya/zkvm-inference --state merged --limit 5` must
+show M11's pull request and the one of M12's plan (branch plan-m12-stage2-2026-11-28). If either is missing, stop and
+say so. Then `git checkout main`, `git pull https://github.com/darshankabariya/zkvm-inference.git main`, note the
+commit (it is the baseline whose code verifies the proofs of M9 and M10), and `git checkout -b
+m12-stage2-<today's date>`; all work goes on that branch.
+
+Read first, in this order, and do not start before you have: CLAUDE.md; plan/DECISIONS.md, D-009, D-011, D-016 and
+D-017; plan/BUILD-PLAN.md, the section "Milestone M12" twice, then "Working rules for the build session", "Milestone
+M10" and M8's "Rental safety"; specs/SPEC-0001-claim.md and SPEC-0002-checked-matmul.md; research/evidence/
+sp1-findings.md, H15 and H16; crates/README.md; research/runs/M9-exit-test.md and M10-exit-test.md (how each was
+made); the last three entries of research/log.md. Then run scripts/test-all.sh --quick before changing anything, and
+keep its output.
+
+Do M12 as the plan writes it: part A on the laptop in its order (item 4, the order of the pass over a weight matrix;
+item 3, the commitment by Poseidon2 with a command that prints it; item 2, several requests in one proof, after
+reading the benchmark's adapter documents; Gemma's own code measured; new programs for both models; the GPU server's
+patch made ready; the script of figures; the cost statement), each step ending with the quick suite passing and a
+commit, then part B.
+My go-ahead for the rentals is given now, in advance: at most US$10 for all of M12, at most two rentals. Do not wait
+for a yes to the cost statement: write it into your report, and rent only if the estimate with a 30 % margin fits what
+is left of the cap and part A's stop rules did not fire. The machine does every step by itself: try the route with a
+small file first, run one script there that makes one archive of the results, and give the machine back by a step
+that checks it is gone; never leave a machine to stop itself with the only copy of the results. Use the rental CLI
+that is installed (~/.local/bin/vastai): do not upgrade it, never print its key, and record nothing of the rental
+(provider, account, host, address, price, credit) in a tracked file. Confirm at the end that no instance is left
+running.
+
+Then verify every proof on the laptop, record (research/runs/M12-exit-test.md, research/log.md, RESULTS.md, the
+README's results and figures, plan/ROADMAP.md's Stage 2 items, and the documents a result contradicts), prepare the
+release v0.1.0 with M12's proofs (the files in an ignored folder, their SHA-256, the notes with the Gemma notice, the
+commands; do not create it), re-check plan/PUBLIC-RELEASE-CHECKLIST.md on everything M12 added, have two verifier
+agents that did not build it check it, each in a fresh clone, make the fixes they ask for (at most three rounds), and
+open a pull request from that branch to main.
+
+Rules against wrong knowledge:
+- Every number is measured with its command, derived by a script in model/, or labelled an estimate. The planning
+  session's expectations in the plan are estimates to be replaced, not results.
+- The check's mathematics must not change: item 4 only reorders memory reads, and a test shows that every value the
+  check computes is the same. If it is not, stop that item.
+- SP1 changes only in its GPU server, built from tag v6.10.0 with the tracked patch, on the rented machine. Every
+  proof verifies with the verifier code built from the same pinned SP1 crates.
+- The proofs of M9 and M10 keep verifying with the code of the baseline commit; check it in a fresh clone.
+- If the plan and what you find disagree, or something needs my decision, do not guess: stop that part, leave the
+  work committed on its branch, give back any rented machine, and write the question down.
+
+Other rules: follow CLAUDE.md. Never commit to main and never merge: I merge. Never create the release or change the
+repository's visibility, description, topics or settings: I do those. Commit with `git -c commit.gpgsign=false
+commit`, push with `git push https://github.com/darshankabariya/zkvm-inference.git <branch>`. No contact with anyone
+and no post anywhere but this repository's pull requests. No security claim. Work in this session yourself, with at
+most two agents at once (the verifiers), and no multi-agent workflow.
+
+End with one report of at most thirty lines:
+- each of the five items: done and measured, or stopped and why;
+- for both models: cycles, prover gas, proving times and multiples beside M9's and M10's;
+- the cost per request of a batch of 8;
+- the GPU server's A/B and the control on the same machine;
+- the test that item 4 computes the same values, and the tamper cases;
+- that the old proofs still verify at the baseline commit;
+- the table of what M12 touched;
+- what the benchmark's documents say about proving a session's requests together;
+- the release prepared (files, SHA-256);
+- what was spent against the US$10 cap (in this report only), and that no instance is left running;
+- the link to the pull request.
+```

@@ -713,3 +713,186 @@ fresh clone, and find nothing the checklist rules out (at most three rounds of f
 only the owner can do: merge, create the release `v0.1.0` with the two proofs (D-016), switch to public, set the
 description and topics, enable issues, and the decision on
 history.
+
+## Milestone M12: Stage 2 complete (planned 28 Nov 2026)
+
+Planned by the session that directs the build, on the owner's decision of 28 Nov 2026 in that session
+(`DECISIONS.md`, D-017): Stage 2 is finished before the release `v0.1.0` and before the repository goes public.
+M12 starts after M11's pull request and this plan's pull request are merged, in a new session. It works on both
+architectures. Items 2, 3 and 4 change the guest programs, so both models get new programs, new keys and new proofs;
+the proofs of M9 and M10 stay records of the programs that made them.
+
+**The finish line.** Stage 2 is complete when the five items below are done and measured, or stopped by a stop rule
+with the reason recorded. Anything new that M12 finds goes to the roadmap, not into M12.
+
+| Item | What | Changes the programs | Helps |
+|---|---|---|---|
+| 1 | SP1's GPU server takes the card's permit only when a shard's traces are ready (H15) | no: the proving side only | every model |
+| 2 | Several requests in one proof, with the passes over the weights shared | yes: the claim and the guests | every model; short requests most |
+| 3 | The model commitment by Poseidon2 instead of SHA-256 | yes: the commitment and the guests | every model; larger models more |
+| 4 | The check's pass over a weight matrix in an order that reuses memory within a shard (H16) | yes: the check | every model; large vocabularies most |
+| 5 | A control on the machine of the proofs: the programs of M9 and M10 proved again there | no: a measurement | the comparisons |
+
+### What is known before starting (with sources)
+
+The baselines, one NVIDIA L40S, M9's configuration R5 (measured; multiples derived):
+
+| | GPT-2 124M, 16 + 16 | GPT-2 124M, 512 + 512 | Gemma 3 270M, 16 + 16 | Gemma 3 270M, 512 + 512 |
+|---|---|---|---|---|
+| Cycles | 3,188,878,237 | 18,836,985,890 | 6,886,962,470 | 30,433,454,400 |
+| Prover gas (PGU) | 4,347,023,801 | 21,618,071,690 | 9,429,216,220 | 38,556,036,711 |
+| Proving | 426.886 s (M9) | 2,484.701 s (M9) | 1,387.265 s (M10) | 5,254.337 s (M10) |
+| Serving, GPU-seconds per reply | 4.1684 x 10^-4 | 3.0962 x 10^-2 | 8.2777 x 10^-4 | 4.3907 x 10^-2 |
+| Multiple of serving cost | 1.02 x 10^6 | 8.02 x 10^4 | 1.68 x 10^6 | 1.20 x 10^5 |
+
+Sources: `research/runs/M7-exit-test.md` and `M9-exit-test.md` for GPT-2, `M10-exit-test.md` for Gemma,
+`serving-time.md`. The two models' proofs were made on different machines.
+
+- **Item 1** (`research/evidence/sp1-findings.md`, H15). The GPU server holds one permit, a semaphore of one; a core
+  shard takes it and then waits, holding it, for its host traces, so the card idles and no other shard can use it.
+  The patch written down at M9: wait for the host traces before awaiting the permit in `full_tracegen` and
+  `main_tracegen`, and make the number of pinned buffers a setting. With R5 the GPU was busy 75.7 % of the time on
+  average on the full request (M9), so the gain is at most about a quarter and may be much less; it is not established.
+- **Item 2.** Every proof pays some costs once, however many tokens it covers: the hash of the weights file, the
+  passes of the check over every weight matrix, setup, and the recursion into one proof. A straight line through the
+  measured cycles of 16 + 16 and 512 + 512 gives a part that does not grow with the tokens of at least 2.68 x 10^9
+  cycles for GPT-2 and 6.13 x 10^9 for Gemma: at least 14 % and 20 % of a full request, 84 % and 89 % of a short one
+  (derived by the planning session; a lower bound, because attention grows faster than the tokens; M12 derives it by a
+  script).
+- **Item 3.** SHA-256 costs 3.72 PGU a cycle in SP1, against 1.07 for a plain summing loop (derived at M0). Gemma's
+  guest ends the hash of its weights file after 930,323,555 cycles, 13.51 % of the request of 16 + 16 (M10's tamper
+  case of a changed weight, measured and derived). D-011 kept SHA-256 for the commitment "so that anyone can check it
+  with `sha256sum`"; item 3 replaces that with a command of this repository that prints the commitment (D-017).
+- **Item 4** (H16). A shard pays 502 trace elements for each word of memory it touches the first time. The check's
+  pass over a weight matrix (`crates/check`, `Linear::new`, by `dot_column`) goes column by column, so for Gemma's head
+  matrix of 262,144 rows every step meets three words new to the shard. Gemma's full request was cut into 1.933 times
+  GPT-2's shards for 1.784 times its prover gas, and its proofs took 1.498 times (16 + 16) and 1.186 times (512 + 512)
+  GPT-2's time scaled by the gas ratio (derived).
+- **Item 5.** M10's machine had another CPU than M9's (AMD EPYC 7713 with a quota of 30.60 CPUs, against Intel Xeon
+  Gold 6438M with 40.96), so the 2.115 between the two full requests mixes the model and the machine.
+
+**What the planning session expects, as estimates and not results.** On the full request about 1.1 to 1.5 times
+faster for GPT-2 and 1.2 to 1.9 times for Gemma, with all five items; per request on short requests in batches of
+eight, about 3 to 5 times cheaper. Stage 2 does not change the order of magnitude: the multiple stays near 10^4 to
+10^5 on the full request. Each figure M12 measures replaces these.
+
+### What must not change
+
+- SP1's zkVM, proof system and verifier: SP1 6.10.0 at `d83ed91`, with its dependencies pinned to `=6.10.0`. The only
+  SP1 code that may change is the GPU server's (item 1): built from the source of tag `v6.10.0` with a patch that this
+  repository tracks, on the rented machine only. A proof it makes must verify with the verifier code built from the
+  same SP1 crates as every other proof here.
+- The mathematics of the check (`specs/SPEC-0002-checked-matmul.md`): the field, the derivation of the challenges and
+  the three checks. Item 4 changes only the order in which a pass reads memory; every value the check computes, and
+  whether it accepts, stays the same, which a test shows on synthetic models and on the tracked requests.
+- The integer models (`SPEC-0003`, `SPEC-0004`) and their weights files, so fidelity does not change. Only the hash
+  that commits a weights file changes (item 3).
+- One verifier source for both models. It changes only for the claim's new encoding (item 2) and the commitment
+  (item 3).
+- The records of M9 and M10. Their proofs keep verifying with the code of the last commit of `main` before M12, which
+  M12 names in its record and checks in a fresh clone.
+
+### Part A, on the laptop ($0)
+
+In this order. Each step ends with `scripts/test-all.sh --quick` passing and a commit, so M12 can stop after any step
+with what is done.
+
+1. **Baseline.** The quick suite on the unchanged tree, kept. The commit of `main` that M12 starts from is the one
+   whose code verifies the proofs of M9 and M10.
+2. **Item 4, the order of the pass over a weight matrix.** Read the weights in the order they are stored (row by row,
+   or in blocks of rows), so that a shard meets each word once. A test runs the old order and the new one on synthetic
+   models and on the tracked requests of both architectures and compares every value the check computes; every tamper
+   case keeps its result. Measured in the executor: cycles and prover gas of both models, 16 + 16 and 512 + 512.
+3. **Item 3, the model commitment by Poseidon2.** The commitment becomes the Poseidon2 digest of the weights file,
+   with SP1's precompile over KoalaBear, as `SPEC-0002`, section 6, defines it for the hints. SPEC-0001, SPEC-0003 and
+   SPEC-0004 say so, and the semantics identifiers change. A command of this repository prints the commitment of any
+   weights file, so that anyone can check it in one command as `sha256sum` did; the README and `INTEGRATION.md` say
+   how. Measured as in step 2.
+4. **Item 2, several requests in one proof.**
+   - First read the inference-proofs benchmark's adapter documents (its public RFCs) for whether a session's
+     requests may be proved together or must have one proof each, and record the answer with a short quote. Build so
+     that both work: one request is a batch of one.
+   - SPEC-0001 gains the batched claim: one proof states, for N requests, one model commitment, the semantics
+     identifier, and each request's prompt and reply. `crates/claim` encodes it with a version field; the verifier
+     prints every request it accepts.
+   - The guest hashes the weights once. The check's passes over a weight matrix are shared by all requests (their
+     rows stacked into one product per matrix); the attention checks stay per request. SPEC-0002 gives the order of
+     the hints of a batch.
+   - Tamper cases of a batch, beside those of one request: a token of one request changed, two requests swapped, a
+     request repeated or dropped, and N changed in the encoding.
+   - N is at most 8 for the measurements. Measured in the executor: both models, one request against a batch of 8 of
+     16 + 16 and a batch of 2 of 512 + 512, per request.
+5. **Gemma's own code, a measurement only ($0).** From the `REGION` lines: the share of each model's cycles outside
+   the matrix products. GPT-2's was tuned at M7 and Gemma's was not. Recorded for the roadmap, nothing changed.
+6. **New programs for both models**, each with its program file and key. CPU proofs of synthetic models of both
+   architectures, verified by the new verifier builds; the tamper cases of both in the executor; the proofs of M9 and
+   M10 verified with the code of the baseline commit, in a fresh clone.
+7. **Item 1 made ready.** The patch to SP1's GPU server as a tracked file (SP1's licence noted), and a script that
+   builds the server on the rented machine from the source of tag `v6.10.0` (checked against commit `d83ed91`) with
+   that patch. It cannot be built on the laptop, which has no CUDA.
+8. **A script under `model/`** that derives, from the executor's figures, the part of each proof that does not grow
+   with the tokens, the cost per request of a batch, and the expected proving times.
+9. **A cost statement** against a cap of **US$10 for all of M12**, with a 30 % margin.
+
+### Part B, one rented machine (at most US$10)
+
+One machine of the kind of M9's machine 1 (one NVIDIA L40S, at least 32 effective CPU cores counted by the container's
+quota, at least 64 GB of memory, CUDA 12.8 or newer), with R5's settings. All runs on the same machine, so that every
+comparison in M12 is of one thing changed.
+
+**The machine does every step by itself** (the working rule added after M10):
+- the route is tried with a small file before anything depends on it;
+- one script on the machine runs the whole list and writes one archive of the results;
+- the laptop only starts it and collects the archive;
+- the machine is given back by a step that checks it is gone;
+- it is never left to stop itself while it holds the only copy of the results.
+
+The runs, cheapest information first:
+
+1. The patched GPU server built (item 1). If it does not build within 45 minutes, record why and skip its runs.
+2. **The control (item 5):** the programs of M9 and M10 on 16 + 16 tokens, with the prebuilt server. This relates the
+   machine to M9's and M10's.
+3. The new programs on 16 + 16 tokens, both models, with the prebuilt server. Then the same with the patched one (the
+   A/B of item 1).
+4. A batch of 8 requests of 16 + 16 tokens, both models, with the better server.
+5. The full request of 512 + 512 tokens, both models, new programs, the better server.
+6. Serving both models with vLLM 0.11.0 on the same machine, by the method of `research/runs/serving-time.md`, so the
+   multiples of M12 have their own serving times.
+
+The planning session's estimate (rough, to be redone at step 9 of part A): about 5 to 6 hours on the machine, within
+the cap. Every proof is verified on the laptop with its program's key, the 10 changed cases are refused, and the batch
+tamper cases are refused.
+
+Rental safety: all the rules of M8, M9 and M10, plus the working rule above. At most two rentals. Nothing of the rental
+in a tracked file. Confirm at the end that no instance is left running.
+
+### Exit test
+
+- Each of the five items done and measured, or stopped by a stop rule with its reason.
+- For both models, on new programs:
+  - the full request proved, and verified on the laptop with the new keys;
+  - the proving times and multiples set beside M9's and M10's;
+  - the cost per request of a batch of 8 short requests;
+  - the A/B of the GPU server;
+  - the control on the same machine.
+- The test that the new order of item 4 computes every value the old one did. The tamper cases of both models,
+  batches included.
+- The proofs of M9 and M10 still verify with the code of the baseline commit (a fresh clone).
+- A table of what M12 touched, by area, from `git diff --numstat` (as `model/m10_touched.py` does for M10).
+- The new results carried into `RESULTS.md`, the README's results, stages and figures, and `plan/ROADMAP.md`'s
+  Stage 2 items, with their grades. The release notes of `v0.1.0` and the files for it prepared in an ignored folder,
+  with M12's proofs (D-016 as D-017 amends it). The owner creates the release.
+- `PUBLIC-RELEASE-CHECKLIST.md` re-checked on everything M12 added, since the repository goes public after it.
+- `scripts/test-all.sh --quick` passes in a fresh clone.
+- Two verifier agents that did not build it read it, each in a fresh clone (at most three rounds of fixes).
+- Recorded in `research/runs/M12-exit-test.md`.
+
+**Stop rules.**
+- Item 4 changes any value the check computes: stop that item.
+- A new program costs more cycles or prover gas than the old one on any request: stop and report before renting.
+- Item 2 needs the owner's decision (for example a claim that changes what a verifier checks, or a benchmark rule
+  read two ways): stop that item and write the question. Items 1, 3 and 4 go on.
+- The patched server does not build within 45 minutes, or its proofs do not verify: drop item 1's runs and record why.
+- No change to SP1 other than the GPU server's patch.
+- A proof that fails twice on a machine: give it back and try at most one other offer.
+- If something needs the owner's decision, stop that part, give back any rented machine, and write the question down.
