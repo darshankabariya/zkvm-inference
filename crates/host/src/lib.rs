@@ -720,3 +720,115 @@ pub fn checked_report(run: &CheckedRun) -> String {
         s.attention
     )
 }
+
+// ---------------------------------------------------------------------------------------------
+// The two orders of the pass over a weight matrix (milestone M12)
+// ---------------------------------------------------------------------------------------------
+
+/// What [`pass_orders`] found on the weight matrices of a model.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PassOrders {
+    /// Weight matrices that the check of a request passes over: four per block and the head.
+    pub matrices: usize,
+    /// Values `v[j]` of all of them: one pair per column of each matrix.
+    pub values: usize,
+    /// Of those, the values that the two orders give differently. Must be zero.
+    pub differing: usize,
+    /// SHA-256 of the values of the pass in blocks, each pair as two little-endian `u64`, matrix
+    /// after matrix in the order in which the forward pass first uses them.
+    pub sha256: [u8; 32],
+}
+
+/// Computes every product with `inner`, and at the first product with each weight matrix makes
+/// the pass over it in both orders, with the challenges that the check derives for it.
+struct BothOrders<'a, P> {
+    inner: &'a mut P,
+    seed: Seed,
+    seen: Vec<(u8, usize)>,
+    found: PassOrders,
+    hash: Sha256,
+}
+
+impl<P: Products> Products for BothOrders<'_, P> {
+    fn linear(&mut self, id: ProductId, w: &[u8], rows: usize, n: usize, x: &[i32], y: &mut [i32]) {
+        let label = intgpt2_check::Label::new(id.kind, id.layer, 0);
+        let key = (label.kind, label.block as usize);
+        if !self.seen.contains(&key) {
+            self.seen.push(key);
+            let r = intgpt2_check::challenges(&self.seed, label, rows);
+            let blocks = intgpt2_check::field::pass(w, n, &r);
+            let columns = intgpt2_check::field::pass_by_columns(w, n, &r);
+            self.found.matrices += 1;
+            self.found.values += blocks.len();
+            self.found.differing += blocks.iter().zip(&columns).filter(|(a, b)| a != b).count()
+                + blocks.len().abs_diff(columns.len());
+            for v in &blocks {
+                self.hash.update(v[0].to_le_bytes());
+                self.hash.update(v[1].to_le_bytes());
+            }
+        }
+        self.inner.linear(id, w, rows, n, x, y);
+    }
+
+    fn scores(
+        &mut self,
+        id: ProductId,
+        q: &[i32],
+        k: &[i32],
+        d: usize,
+        first: usize,
+        s: &mut [i32],
+    ) {
+        self.inner.scores(id, q, k, d, first, s);
+    }
+
+    fn mix(&mut self, id: ProductId, p: &[i32], v: &[i32], d: usize, first: usize, o: &mut [i32]) {
+        self.inner.mix(id, p, v, d, first, o);
+    }
+}
+
+/// The pass over every weight matrix of the model in both orders, block after block of rows
+/// (`intgpt2_check::field::pass`, what the check does since milestone M12) and column after
+/// column (`pass_by_columns`, what it did until then), with the challenge vector that the check
+/// of a request with this seed derives for each matrix. The forward pass of the request runs
+/// once, natively, to meet each matrix as the check meets it. This is the comparison that
+/// milestone M12 asks for on the tracked requests of both models: every value `v[j]` that the
+/// check computes from a weight matrix is the same in both orders, or `differing` says how many
+/// are not. The sums of the checks after the pass are the same code for both.
+pub fn pass_orders<P: Products>(
+    weights_file: &[u8],
+    claim: &Claim,
+    seed: [u8; 32],
+    prod: &mut P,
+) -> Result<PassOrders, String> {
+    let model = load(weights_file)?;
+    let mut both = BothOrders {
+        inner: prod,
+        seed: Seed(seed),
+        seen: Vec::new(),
+        found: PassOrders {
+            matrices: 0,
+            values: 0,
+            differing: 0,
+            sha256: [0; 32],
+        },
+        hash: Sha256::new(),
+    };
+    model
+        .run(&claim.prompt, &claim.reply, &mut both)
+        .map_err(|e| format!("{e:?}"))?;
+    let mut found = both.found;
+    found.sha256 = both.hash.finalize().into();
+    Ok(found)
+}
+
+/// The line `intgpt2-sp1 check` prints about [`pass_orders`].
+pub fn pass_orders_line(found: &PassOrders) -> String {
+    format!(
+        "PASS-ORDERS matrices={} values={} differing={} sha256={}",
+        found.matrices,
+        found.values,
+        found.differing,
+        hex(&found.sha256)
+    )
+}

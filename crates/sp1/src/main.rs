@@ -101,7 +101,7 @@ use intgpt2_claim::{split_public_values, MODE_CHECKED, MODE_PLAIN};
 use intgpt2_host::tamper::{self, Base, Expect, SplitMix64, TWISTS};
 use intgpt2_host::{
     check_hints, checked_report, commitment, header, hex, hints_line, parse_request_file,
-    require_semantics, AnyModel, Arch,
+    pass_orders, pass_orders_line, require_semantics, AnyModel, Arch, Threaded,
 };
 use intgpt2_sp1::digest::{self, guest_hints_digest};
 use intgpt2_sp1::prove::{
@@ -548,6 +548,13 @@ fn check_command(args: &[String]) -> Result<(), String> {
         .map_err(|e| format!("REJECTED {e:?}"))?;
     print!("{}", checked_report(&run));
     println!("ACCEPTED: every product of the request was taken from the hints and passed its check, every hint was used, and the reply is the greedy reply");
+    // Milestone M12: the pass over every weight matrix in the order of the check and in the
+    // order it had before, with the challenges of this run.
+    let orders = pass_orders(&data, &claim, run.seed, &mut Threaded::new())?;
+    println!("{}", pass_orders_line(&orders));
+    if orders.differing != 0 {
+        return Err("the two orders of the pass over a weight matrix give different values".to_string());
+    }
     eprintln!(
         "intgpt2-sp1 check: {positions} positions, 1 thread, {:.2} s (weights file read before the clock started; reading {hints_file} included)",
         start.elapsed().as_secs_f64()

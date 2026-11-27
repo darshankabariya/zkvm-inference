@@ -48,7 +48,11 @@ def rows():
     r = P - 1                                               # largest field element
     a, g = shapes(LIMITS, True), shapes(GPT2, False)
     out = [
-        ("pass over a weight matrix: sum_i W[i][j] * r[i]", "field::dot_column",
+        # Since milestone M12 the check adds the terms of this sum block after block of rows
+        # (field::pass, each block's part by field::block_column); every partial sum is a sum of
+        # some of the same terms, so the bound of the whole sum bounds each. field::dot_column
+        # is the order until M12, kept for the tests.
+        ("pass over a weight matrix: sum_i W[i][j] * r[i]", "field::pass, field::dot_column",
          a["rows"] * I8 * r, g["rows"] * I8 * r),
         ("weight product, hinted side: sum_i Y[i] * r[i]", "field::dot in checks::Linear::row",
          a["rows"] * I32 * r, g["rows"] * Y_LINEAR * r),

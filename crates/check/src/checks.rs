@@ -11,7 +11,7 @@
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::field::{agree, dot, dot_column, reduce, reduce_pair, Pair};
+use crate::field::{agree, dot, pass, pass_by_columns, reduce, reduce_pair, Pair};
 
 /// The check of a product with a weight matrix (products 1, 4, 5, 6 and 7): `y[t] = x[t] * W^T`
 /// for every position `t`, with `W` of `rows` rows and `n` entries per row.
@@ -24,10 +24,19 @@ pub struct Linear {
 
 impl Linear {
     /// Makes the pass over the matrix. `w`: `r.len() * n` int8 values as bytes, row after row.
-    /// Costs `rows * n` multiply-accumulates, once for all positions and all calls.
+    /// Costs `rows * n` multiply-accumulates, once for all positions and all calls. Since
+    /// milestone M12 the pass reads the matrix block after block of rows (`crate::field::pass`);
+    /// until then it read it column after column, and [`Linear::by_columns`] still does. Both
+    /// give the same `v`.
     pub fn new(w: &[u8], n: usize, r: Vec<Pair>) -> Self {
-        assert_eq!(w.len(), r.len() * n, "matrix and challenges do not fit");
-        let v = (0..n).map(|j| dot_column(w, n, j, &r)).collect();
+        let v = pass(w, n, &r);
+        Linear { r, v }
+    }
+
+    /// [`Linear::new`] with the pass in the order it had until milestone M12. For the tests that
+    /// compare the two orders; the check does not use it.
+    pub fn by_columns(w: &[u8], n: usize, r: Vec<Pair>) -> Self {
+        let v = pass_by_columns(w, n, &r);
         Linear { r, v }
     }
 

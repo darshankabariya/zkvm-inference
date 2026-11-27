@@ -77,6 +77,13 @@ For the matrix `W` with `m` rows and `n` entries per row, label `(k, l, 0)`:
 2. Once per matrix: `v[j] = sum_i W[i][j] * r[i] mod p` for `j = 0..n-1`. This is the pass over the
    weight matrix: `m * n` multiply-accumulates. It is made when the first product with this matrix is
    checked and never again, whatever the number of positions and of calls of the forward pass.
+   The order in which the terms of these sums are added is not part of this specification: each sum
+   is taken over the integers and reduced once (section 7), so every order gives the same `v[j]`.
+   Until milestone M12 the build added them column after column, each over all rows; since then
+   block after block of 1,024 rows, and inside a block column after column, two rows a step, so
+   that a zkVM that charges a shard for each word of memory it touches the first time meets each
+   word of the matrix about once (`research/evidence/sp1-findings.md`, section H16). A test holds
+   the two orders to the same values (section 13).
 3. For each position `t` with activations `x[0..n-1]` and hinted results `y[0..m-1]`, require
 
    ```
@@ -435,6 +442,7 @@ tokens (derived, `python3 -I model/m3_checked.py`; `docs/02-designs.md`).
 | the Rust witness writes the hints of the NumPy forward pass (number, SHA-256, seed, and since milestone M7 `D`, read from `tests/vectors/digests.txt`) | `tests/fixtures/*.hints.txt`; `crates/check/tests/synthetic.rs`, `crates/host/tests/checked.rs` |
 | mode checked natively on the synthetic models: honest hints pass and give the logits of the plain forward pass; every hint of one request changed by one is rejected; wrong lengths, hints of another request, hints left over | `crates/check/tests/synthetic.rs`; the same in Python, `convert/tests/test_check.py` |
 | the guest in mode checked on the synthetic models gives the digests of mode plain and of the native run; one wrong hinted value in each kind of product makes it stop; the hints it must refuse | `crates/sp1/tests/guest.rs` |
+| the pass over a weight matrix block after block (milestone M12) gives the values of the pass column after column: on matrices of rows around two rows a step and around a block, at the largest terms, on every matrix of the six synthetic models, and, by `intgpt2-sp1 check` (its line `PASS-ORDERS`), on every matrix of GPT-2 124M and of Gemma 3 270M with the challenges of the tracked requests | `crates/check/src/field.rs`, tests; `crates/host/tests/pass_orders.rs`; `scripts/m12-exit-test.sh` |
 | the request of 16 + 16 tokens on GPT-2 124M in mode checked | `scripts/m3-exit-test.sh` |
 | tamper tests, natively, on the synthetic models (milestone M4): the order of section 8, written out again, is the order of the forward pass; every hinted value of one request per model, changed in four ways, is rejected by the check of its own product, block, head and position; every tamper case ends for the expected reason | `crates/host/tests/tamper.rs` |
 | tamper tests in the guest on the synthetic models: every case stops the guest with exit code 1, no public values and the expected message; a seeded sample of changed hints; a stop for another reason does not pass | `crates/sp1/tests/tamper.rs` |
