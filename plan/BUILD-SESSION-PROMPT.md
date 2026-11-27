@@ -380,9 +380,8 @@ sp1-findings.md, H15 and H16; crates/README.md; research/runs/M9-exit-test.md an
 made); the last three entries of research/log.md. Then run scripts/test-all.sh --quick before changing anything, and
 keep its output.
 
-Do M12 as the plan writes it: part A on the laptop in its order (item 4, the order of the pass over a weight matrix;
-item 3, the commitment by Poseidon2 with a command that prints it; item 2, several requests in one proof, after
-reading the benchmark's adapter documents; Gemma's own code measured; new programs for both models; the GPU server's
+Do M12 as the plan writes it: part A on the laptop in its order (item 3, the order of the pass over a weight matrix;
+item 2, several requests in one proof, after reading the benchmark's adapter documents; Gemma's own code measured; new programs for both models; the GPU server's
 patch made ready; the script of figures; the cost statement), each step ending with the quick suite passing and a
 commit, then part B.
 My go-ahead for the rentals is given now, in advance: at most US$10 for all of M12, at most two rentals. Do not wait
@@ -404,7 +403,7 @@ open a pull request from that branch to main.
 Rules against wrong knowledge:
 - Every number is measured with its command, derived by a script in model/, or labelled an estimate. The planning
   session's expectations in the plan are estimates to be replaced, not results.
-- The check's mathematics must not change: item 4 only reorders memory reads, and a test shows that every value the
+- The check's mathematics must not change: item 3 only reorders memory reads, and a test shows that every value the
   check computes is the same. If it is not, stop that item.
 - SP1 changes only in its GPU server, built from tag v6.10.0 with the tracked patch, on the rented machine. Every
   proof verifies with the verifier code built from the same pinned SP1 crates.
@@ -419,11 +418,11 @@ and no post anywhere but this repository's pull requests. No security claim. Wor
 most two agents at once (the verifiers), and no multi-agent workflow.
 
 End with one report of at most thirty lines:
-- each of the five items: done and measured, or stopped and why;
+- each of the four items: done and measured, or stopped and why;
 - for both models: cycles, prover gas, proving times and multiples beside M9's and M10's;
 - the cost per request of a batch of 8;
 - the GPU server's A/B and the control on the same machine;
-- the test that item 4 computes the same values, and the tamper cases;
+- the test that item 3 computes the same values, and the tamper cases;
 - that the old proofs still verify at the baseline commit;
 - the table of what M12 touched;
 - what the benchmark's documents say about proving a session's requests together;
