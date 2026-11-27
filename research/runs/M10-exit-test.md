@@ -5589,3 +5589,135 @@ measured inputs: serving research/runs/M10-exit-test.md; proving research/runs/M
   GPT-2 124M: served as in research/runs/serving-time.md, proved in the run m1-full of research/runs/M9-exit-test.md, with the same settings of SP1 as the proof of Gemma 3 270M (SP1_WORKER_VERIFY_INTERMEDIATES=false, SP1_WORKER_USE_FIXED_PK=true, SP1_WORKER_NUM_CORE_WORKERS=8)
   Each model was served with vLLM in bfloat16 on one L40S and proved, as its integer model, on one L40S: four rented machines of one kind, one run of each. The float model is served and the integer model proved.
 ```
+
+### 11. What the second architecture touched, at the commit of this record
+
+The table of section 2 again, at commit `6f8ead3`: the documents and this record are in it.
+
+```
+$ git rev-parse HEAD
+6f8ead3f0b917462dc4b7362dc5b5c9107d9a09e
+$ python3 -I model/m10_touched.py
+== what milestone M10 touched: git diff --numstat a8e8ad0 6f8ead3 (derived)
+   147 files; 19,853 lines added, 315 lines removed
+   area                               new files  changed  deleted  lines added  lines removed
+   specification                              1        0        0          564              0
+   converter and Python references           13        7        0        1,693             24
+   model: the first one                       1        1        0           53              0
+   model: the second one                      6        0        0          916              0
+   guest: the first program                   0        0        0            0              0
+   guest: the second program                  7        0        0        1,424              0
+   claim                                      0        0        0            0              0
+   check                                      0        3        0          154              0
+   verifier: its code                         0        0        0            0              0
+   verifier: its lockfile                     0        1        0            8              0
+   verifier: the second build                13        0        0        2,327              0
+   tests and their data                      42        7        0        3,909              5   (3 binary)
+   prover, host side                          1       12        0          632            140
+   scripts                                    5        7        0        1,029             88
+   cost model                                 2        2        0          880             27
+   documents and records                      2       14        0        6,264             31
+== the paths that must not change (plan/BUILD-PLAN.md, "What must not change")
+   crates/check/src/                    3 file(s), +154 -0: checked.rs changed +50 -0, lib.rs changed +5 -0, request.rs changed +99 -0
+                                        the check: field, challenges, the three checks, Checked; no line that was there before was changed or removed
+   crates/verifier/src/                 no file touched                      the verifier's code
+   crates/verifier/program.txt          no file touched                      the program of the integer GPT-2 that the verifier accepts
+   crates/guest/                        no file touched                      the guest of the integer GPT-2
+   crates/claim/                        no file touched                      the claim of SPEC-0001 as bytes
+   crates/model/src/                    2 file(s), +53 -0: lib.rs changed +7 -0, shape.rs new +46 -0
+                                        the integer GPT-2; no line that was there before was changed or removed
+   specs/SPEC-0001-claim.md             no file touched                      the claim
+   specs/SPEC-0002-checked-matmul.md    no file touched                      the check's specification
+   specs/SPEC-0003-integer-gpt2.md      no file touched                      the integer GPT-2's specification
+   tests/expected/gpt2-int              no file touched                      the recorded digests of GPT-2 124M
+   tests/requests/gpt2-                 no file touched                      the recorded requests of GPT-2 124M
+== SP1: no file of SP1 is in this repository; what names its release
+   17 dependencies on SP1's crates in crates/*/Cargo.toml at 6f8ead3, pinned to: =6.10.0
+   lines about them changed in the manifests that were there before M10: 0
+```
+
+### 12. Tests
+
+`scripts/test-all.sh --quick`, once, in the clone of section 2 at commit `6f8ead3`, after everything above: the lines
+that name a step, the totals of the test commands, and the time and memory of the whole. The full suite, which runs
+every exit test, was not run; the exit test of part A is section 2.
+
+```
+$ /usr/bin/time -l scripts/test-all.sh --quick
+=== 1/17 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py)
+ok
+=== 2/17 packed kernel equals the plain loop (model/kernels)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 3/17 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field)
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 4/17 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host)
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.74s
+=== 5/17 integer GPT-2 and integer Gemma 3, Python: primitives against the test vectors, synthetic models against plain integers; the check of the matrix products a second time in Python, on the synthetic models (convert/tests)
+Ran 47 tests in 15.847s
+OK
+=== 6/17 integer GPT-2 and integer Gemma 3, Rust: the same vectors and synthetic models, the claim encoding, the native reference of a request, the check of the matrix products and the witness, and the native side of the tamper cases with a sweep over every hint of a request (crates/model, gemma3, claim, check, host), first with overflow checks, then optimised
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.48s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.54s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.45s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.71s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.47s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.89s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.46s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+=== 7/17 crates/model, crates/gemma3 and crates/check have no floating point and compile for SP1's guest target
+no f32 or f64 in crates/model/src, crates/gemma3/src and crates/check/src
+=== 8/17 the guest in SP1's executor, in mode plain and in mode checked, equals the native forward pass on the synthetic models; claims and hints it must refuse; the tamper cases, each refused for its reason; the guest program holds no path of this machine and is the one the verifier accepts proofs of; its inner loops can be read; the command prove with SP1's mock prover (crates/sp1, crates/guest)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.83s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.75s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.42s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.49s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.83s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.94s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.46s
+ok: model/guest_loops.py reads the guest's disassembly
+=== 9/17 the verifier on files that are no proofs and on forged ones, and its comparison of claims; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/serving.py on made-up lines and the serving scripts (crates/verifier, tests/m5, tests/serving)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Ran 83 tests in 135.906s
+OK
+Ran 64 tests in 2.636s
+OK
+Ran 22 tests in 0.434s
+OK
+=== 10/17 full-size M0 exit test: skipped (--quick)
+=== 11/17 M1 exit test on GPT-2 124M: skipped (--quick)
+=== 12/17 M2 exit test, GPT-2 124M in the guest, mode plain: skipped (--quick)
+=== 13/17 M3 exit test, GPT-2 124M in the guest, mode checked: skipped (--quick)
+=== 14/17 M4 exit test, the tamper cases on GPT-2 124M in the guest: skipped (--quick)
+=== 15/17 M5 exit test, part A, real proofs with SP1's CPU prover: skipped (--quick)
+=== 16/17 M7 exit test, GPT-2 124M in the guest with the program of M7: skipped (--quick)
+=== 17/17 M10 exit test, part A, the integer Gemma 3 270M: skipped (--quick)
+wall time of this script: 218 s
+ALL TESTS PASSED
+      218.51 real       156.08 user        18.16 sys
+          2528657408  maximum resident set size
+```
+
