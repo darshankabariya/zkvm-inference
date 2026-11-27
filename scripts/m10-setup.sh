@@ -3,35 +3,50 @@
 #
 #   scripts/m10-setup.sh              everything below
 #   scripts/m10-setup.sh --offline    the same without step 3, which asks Hugging Face a question
+#   M10_SOURCE=google or M10_SOURCE=copy, set before either: take the model's files from that source only
 #
 # 1. Environment. `uv` builds convert/.venv from convert/pyproject.toml and convert/uv.lock, as
 #    scripts/m1-setup.sh does, with one more package: SentencePiece, which reads the model's own
 #    tokenizer file.
 # 2. Download. Gemma 3 270M, into attachments/raw/gemma3/ (ignored by git). The model is Google's,
-#    `google/gemma-3-270m` on Hugging Face, where its files are behind a form. The files are taken from
-#    a copy that is not, `unsloth/gemma-3-270m`, at the revision pinned below, and every file is checked
-#    against the size and SHA-256 pinned here. Anonymous; no token is sent. Two of them are Google's
-#    files byte for byte, the weights (model.safetensors) and the tokenizer (tokenizer.model): the
-#    SHA-256 pinned for them are the ones that Hugging Face publishes for `google/gemma-3-270m` at
-#    revision 9b0cfec892e2bc2afd938c98eabe4e4a7b1e0ca1 (step 3). The other files of the copy are not
-#    Google's bytes and are used as follows (research/evidence/gemma3-findings.md):
-#      - config.json: Google's file is made from it again (step 4);
-#      - tokenizer.json and the three small tokenizer files: read by the float reference only, and
-#        held to the token ids that tokenizer.model gives (step 5).
-#    The model is released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms), which
-#    apply to a copy "regardless of the source that you obtained it from"; neither it nor the integer
-#    weights file made from it is ever tracked.
+#    `google/gemma-3-270m` on Hugging Face, released under the Gemma Terms of Use
+#    (https://ai.google.dev/gemma/terms) with the Gemma Prohibited Use Policy
+#    (https://ai.google.dev/gemma/prohibited_use_policy). Whoever runs this script downloads the model
+#    and is bound by both; the terms apply to a copy "regardless of the source that you obtained it
+#    from". Neither the model nor the integer weights file made from it is ever tracked. There are two
+#    sources, both held to the same pinned revision of Google's repository:
+#      a. Google's repository, where the files are behind a form. The script asks for them with the
+#         `hf` command of convert/.venv, which uses the login of whoever runs it (accept the form on
+#         the model's page, then `convert/.venv/bin/hf auth login`). The script never reads, prints
+#         or stores a token. Every file is held to what Hugging Face publishes for that repository:
+#         the SHA-256 of the three large files and the git blob id of the four small ones.
+#      b. If Google's repository does not hand its files out (no login on this machine, or the form
+#         not accepted for the login), a copy that has no form, `unsloth/gemma-3-270m`, at the
+#         revision pinned below, without a token. This is the fallback that milestone M10 needed, on
+#         the owner's decision of 26 Nov 2026, and the source of every record in this repository.
+#         Two of its files are Google's byte for byte, the weights (model.safetensors) and the
+#         tokenizer (tokenizer.model): the SHA-256 pinned for them are the ones published for
+#         Google's repository. The other files of the copy are not Google's bytes and are used as
+#         follows (research/evidence/gemma3-findings.md):
+#           - config.json: Google's file is made from it again (step 4);
+#           - tokenizer.json and the three small tokenizer files: read by the float reference only,
+#             and held to the token ids that tokenizer.model gives (step 5).
+#    A file SOURCE.txt beside the files says which source they came from, and a later run keeps to it
+#    unless M10_SOURCE names the other. Source a was written at milestone M11 and has not handed out a
+#    file to this project: on 27 Nov 2026 its access was still pending, so what was tried of it is the
+#    refusal, a file that is not the published one, and the fallback (research/runs/M11-exit-test.md).
 # 3. What Hugging Face publishes. One request to its public API, without a token, for the list of files
-#    of `google/gemma-3-270m` at that revision: the SHA-256 of the two files and the git blob id of
-#    config.json must be the ones pinned here.
-# 4. Google's config.json, made again: the copy's file without its line "unsloth_fixed" and with the
-#    `transformers_version` that Google's has. The result must have the git blob id that Hugging Face
-#    publishes for Google's file (a git blob id is the SHA-1 of "blob", the length and the bytes), so
-#    it is Google's file byte for byte. It goes to attachments/raw/gemma3/ref/, a folder with links to
-#    the other files, which is what the float reference loads.
+#    of `google/gemma-3-270m` at that revision: the SHA-256 of the three large files and the git blob
+#    ids of the four small ones must be the ones pinned here.
+# 4. Google's config.json. From source a it is the downloaded file. From source b it is made again:
+#    the copy's file without its line "unsloth_fixed" and with the `transformers_version` that
+#    Google's has. Either way it must have the git blob id that Hugging Face publishes for Google's
+#    file (a git blob id is the SHA-1 of "blob", the length and the bytes), so it is Google's file
+#    byte for byte. It goes to attachments/raw/gemma3/ref/, a folder with links to the other files,
+#    which is what the float reference loads.
 # 5. Token ids. The tracked token ids of the prompts and of the calibration text must be what
 #    tokenizer.model gives for the tracked texts, with the beginning-of-sequence token first, and what
-#    the copy's tokenizer.json gives.
+#    the downloaded tokenizer.json gives.
 # 6. Conversion. convert/intgpt2/gemma3/convert.py writes the integer weights file out/gemma3-int.bin
 #    (ignored by git) and prints its SHA-256, the model commitment.
 #
@@ -50,7 +65,19 @@ GOOGLE_TRANSFORMERS_VERSION=4.55.0.dev0
 COPY_REPO=unsloth/gemma-3-270m
 COPY_REVISION=edcf1fe394ee1168e7c5538afd104cfb1f7947e6
 BASE="https://huggingface.co/$COPY_REPO/resolve/$COPY_REVISION"
-# name, bytes, SHA-256: as served on 26 Nov 2026. The first two are Google's files.
+# Google's own files: name, bytes, and what Hugging Face publishes for each at that revision, a SHA-256
+# for the files it stores as large files and a git blob id for the others (read 26 Nov 2026;
+# research/evidence/gemma3-findings.md, section G1). Step 3 asks for them again.
+GOOGLE_FILES="
+model.safetensors 536223056 sha256 abb58eb73aece5163624090d5383c59cbcdb9e9539ec84cb864f74386c4b21d5
+tokenizer.model 4689074 sha256 1299c11d7cf632ef3b4e11937501358ada021bbdf7c47638d13c0ee982f2e79c
+tokenizer.json 33384570 sha256 7d4046bf0505a327dd5a0abbb427ecd4fc82f99c2ceaa170bc61ecde12809b0c
+config.json 1352 blob 48bf8ed00bfb682ff0d4713914e9934c85caae4f
+tokenizer_config.json 1155375 blob 550423832ceb5344d2910f2a099d79da8e850686
+added_tokens.json 35 blob e17bde03d42feda32d1abfca6d3b598b9a020df7
+special_tokens_map.json 662 blob 1a6193244714d3d78be48666cb02cdbfac62ad86
+"
+# The copy's files: name, bytes, SHA-256, as served on 26 Nov 2026. The first two are Google's files.
 FILES="
 model.safetensors 536223056 abb58eb73aece5163624090d5383c59cbcdb9e9539ec84cb864f74386c4b21d5
 tokenizer.model 4689074 1299c11d7cf632ef3b4e11937501358ada021bbdf7c47638d13c0ee982f2e79c
@@ -63,6 +90,10 @@ special_tokens_map.json 662 2f7b0adf4fb469770bb1490e3e35df87b1dc578246c5e7e6fc76
 
 OFFLINE=0
 [ "${1:-}" = "--offline" ] && OFFLINE=1
+WANT="${M10_SOURCE:-auto}"
+case "$WANT" in auto|google|copy) ;; *) echo "M10_SOURCE: google, copy, or unset" >&2; exit 2 ;; esac
+# The command that asks Google's repository. M10_HF names a stand-in, for trying this script.
+HF="${M10_HF:-convert/.venv/bin/hf}"
 
 step() { printf '\n=== %s\n' "$*"; }
 
@@ -75,26 +106,97 @@ print("python", sys.version.split()[0], "numpy", numpy.__version__, "torch", tor
       "transformers", transformers.__version__, "tokenizers", tokenizers.__version__,
       "sentencepiece", sentencepiece.__version__)'
 
-step "2/6 Gemma 3 270M, from $COPY_REPO at revision $COPY_REVISION, into $GEMMA3_DIR"
+step "2/6 Gemma 3 270M, into $GEMMA3_DIR"
 mkdir -p "$GEMMA3_DIR"
-echo "$FILES" | while read -r name bytes sha; do
-  [ -n "$name" ] || continue
-  dst="$GEMMA3_DIR/$name"
-  if [ -f "$dst" ] && [ "$(sha256_of "$dst")" = "$sha" ]; then
+# The git blob id of a file: the SHA-1 of "blob", the length and the bytes.
+blob_of() {
+  python3 -I -c 'import hashlib, sys
+data = open(sys.argv[1], "rb").read()
+print(hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest())' "$1"
+}
+# What a file of Google's repository must be: its size, and the SHA-256 or the git blob id published.
+google_ok() {
+  [ -f "$1" ] && [ "$(wc -c < "$1" | tr -d ' ')" = "$2" ] || return 1
+  if [ "$3" = sha256 ]; then [ "$(sha256_of "$1")" = "$4" ]; else [ "$(blob_of "$1")" = "$4" ]; fi
+}
+google_complete() {
+  echo "$GOOGLE_FILES" | {
+    while read -r name bytes kind id; do
+      [ -n "$name" ] || continue
+      google_ok "$GEMMA3_DIR/$name" "$bytes" "$kind" "$id" || exit 1
+    done
+  }
+}
+# Which source. A folder that an earlier run filled says so itself. Otherwise Google's repository is
+# asked for its smallest file, and its answer decides.
+SOURCE="$WANT"
+if [ "$SOURCE" = auto ] && [ -f "$GEMMA3_DIR/SOURCE.txt" ]; then
+  SOURCE="$(sed -n '1s/ .*//p' "$GEMMA3_DIR/SOURCE.txt")"
+  case "$SOURCE" in
+    google|copy) echo "the files of an earlier run are from the source \"$SOURCE\" ($GEMMA3_DIR/SOURCE.txt)" ;;
+    *) SOURCE=auto ;;
+  esac
+fi
+if [ "$SOURCE" = auto ] || [ "$SOURCE" = google ]; then
+  if google_complete; then
+    SOURCE=google
+  else
+    PROBE="$(mktemp -d)"
+    if "$HF" download "$GOOGLE_REPO" config.json --revision "$GOOGLE_REVISION" --local-dir "$PROBE" >/dev/null 2>&1; then
+      rm -rf "$PROBE"
+      SOURCE=google
+    else
+      rm -rf "$PROBE"
+      echo "$GOOGLE_REPO did not hand out its files to this machine. For that, its form must be accepted on"
+      echo "the model's page and this machine logged in (convert/.venv/bin/hf auth login)."
+      if [ "$SOURCE" = google ]; then echo "M10_SOURCE=google: stopping here." >&2; exit 1; fi
+      echo "Taking the copy that has no form, $COPY_REPO, held to the same hashes."
+      echo "The Gemma Terms of Use bind whoever runs this all the same."
+      SOURCE=copy
+    fi
+  fi
+fi
+if [ "$SOURCE" = google ]; then
+  echo "source: $GOOGLE_REPO at revision $GOOGLE_REVISION, with the login of whoever runs this"
+  if google_complete; then
     how="already there"
   else
-    curl -fsSL --retry 3 -A "curl" -o "$dst.part" "$BASE/$name"
-    mv "$dst.part" "$dst"
+    # shellcheck disable=SC2046
+    "$HF" download "$GOOGLE_REPO" $(echo "$GOOGLE_FILES" | awk 'NF { print $1 }') \
+      --revision "$GOOGLE_REVISION" --local-dir "$GEMMA3_DIR" >/dev/null
     how="downloaded"
   fi
-  got_sha="$(sha256_of "$dst")"
-  got_bytes="$(wc -c < "$dst" | tr -d ' ')"
-  if [ "$got_sha" != "$sha" ] || [ "$got_bytes" != "$bytes" ]; then
-    echo "MISMATCH: $name has $got_bytes bytes, SHA-256 $got_sha; expected $bytes bytes, $sha" >&2
-    exit 1
-  fi
-  printf '%-24s %10s bytes  sha256 %s  (%s)\n' "$name" "$got_bytes" "$got_sha" "$how"
-done
+  echo "$GOOGLE_FILES" | while read -r name bytes kind id; do
+    [ -n "$name" ] || continue
+    if ! google_ok "$GEMMA3_DIR/$name" "$bytes" "$kind" "$id"; then
+      echo "MISMATCH: $name is not the file that Hugging Face publishes for $GOOGLE_REPO ($bytes bytes, $kind $id)" >&2
+      exit 1
+    fi
+    printf '%-24s %10s bytes  %s %s  (%s)\n' "$name" "$bytes" "$kind" "$id" "$how"
+  done
+  echo "google $GOOGLE_REPO $GOOGLE_REVISION" > "$GEMMA3_DIR/SOURCE.txt"
+else
+  echo "source: the copy $COPY_REPO at revision $COPY_REVISION, without a token"
+  echo "$FILES" | while read -r name bytes sha; do
+    [ -n "$name" ] || continue
+    dst="$GEMMA3_DIR/$name"
+    if [ -f "$dst" ] && [ "$(sha256_of "$dst")" = "$sha" ]; then
+      how="already there"
+    else
+      curl -fsSL --retry 3 -A "curl" -o "$dst.part" "$BASE/$name"
+      mv "$dst.part" "$dst"
+      how="downloaded"
+    fi
+    got_sha="$(sha256_of "$dst")"
+    got_bytes="$(wc -c < "$dst" | tr -d ' ')"
+    if [ "$got_sha" != "$sha" ] || [ "$got_bytes" != "$bytes" ]; then
+      echo "MISMATCH: $name has $got_bytes bytes, SHA-256 $got_sha; expected $bytes bytes, $sha" >&2
+      exit 1
+    fi
+    printf '%-24s %10s bytes  sha256 %s  (%s)\n' "$name" "$got_bytes" "$got_sha" "$how"
+  done
+  echo "copy $COPY_REPO $COPY_REVISION" > "$GEMMA3_DIR/SOURCE.txt"
+fi
 
 step "3/6 what Hugging Face publishes for $GOOGLE_REPO at revision $GOOGLE_REVISION"
 if [ "$OFFLINE" = 1 ]; then
@@ -104,27 +206,31 @@ else
   trap 'rm -rf "$TMP"' EXIT
   curl -fsSL --retry 3 -A "curl" -o "$TMP/published.json" \
     "https://huggingface.co/api/models/$GOOGLE_REPO/revision/$GOOGLE_REVISION?blobs=true"
-  python3 -I - "$TMP/published.json" "$GOOGLE_CONFIG_BLOB" $(echo "$FILES" | head -3 | awk 'NF { print $1 "=" $3 }') <<'PY'
+  # shellcheck disable=SC2046
+  python3 -I - "$TMP/published.json" $(echo "$GOOGLE_FILES" | awk 'NF { print $1 "=" $3 "=" $4 }') <<'PY'
 import json, sys
 
 with open(sys.argv[1], encoding="utf-8") as f:
     published = {s["rfilename"]: s for s in json.load(f)["siblings"]}
-for pair in sys.argv[3:]:
-    name, sha = pair.split("=")
-    got = (published[name].get("lfs") or {}).get("sha256")
-    print(f"{name}: published sha256 {got}; pinned here: " + ("the same" if got == sha else "ANOTHER"))
-    if got != sha:
+for triple in sys.argv[2:]:
+    name, kind, pinned = triple.split("=")
+    if kind == "sha256":
+        got, what = (published[name].get("lfs") or {}).get("sha256"), "sha256"
+    else:
+        got, what = published[name]["blobId"], "git blob id"
+    print(f"{name}: published {what} {got}; pinned here: " + ("the same" if got == pinned else "ANOTHER"))
+    if got != pinned:
         sys.exit(f"MISMATCH: {name} is not the file that Hugging Face publishes for the model")
-blob = published["config.json"]["blobId"]
-print(f"config.json: published git blob id {blob}; pinned here: " + ("the same" if blob == sys.argv[2] else "ANOTHER"))
-if blob != sys.argv[2]:
-    sys.exit("MISMATCH: the published config.json is not the one this script makes again")
 PY
 fi
 
-step "4/6 Google's config.json, made again from the copy's, and the folder the float reference loads"
+step "4/6 Google's config.json, and the folder the float reference loads"
 REF="$GEMMA3_DIR/ref"
 mkdir -p "$REF"
+if [ "$SOURCE" = google ]; then
+  cp "$GEMMA3_DIR/config.json" "$REF/config.json"
+  echo "config.json: the downloaded file, git blob id $(blob_of "$REF/config.json"), sha256 $(sha256_of "$REF/config.json")"
+else
 python3 -I - "$GEMMA3_DIR/config.json" "$REF/config.json" "$GOOGLE_TRANSFORMERS_VERSION" "$GOOGLE_CONFIG_BLOB" <<'PY'
 import hashlib, re, sys
 
@@ -145,6 +251,7 @@ print("IDENTICAL: it has the git blob id that Hugging Face publishes for Google'
 with open(dst, "wb") as f:
     f.write(data)
 PY
+fi
 [ "$(sha256_of "$REF/config.json")" = "$GOOGLE_CONFIG_SHA256" ] || { echo "MISMATCH: $REF/config.json" >&2; exit 1; }
 for name in model.safetensors tokenizer.model tokenizer.json tokenizer_config.json added_tokens.json special_tokens_map.json; do
   ln -sf "../$name" "$REF/$name"

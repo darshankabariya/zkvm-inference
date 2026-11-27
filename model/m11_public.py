@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+"""The figures that the public documents state (milestone M11).
+
+Run: python3 -I model/m11_public.py            prints them
+     python3 -I model/m11_public.py --check    prints them, then requires each one, written as printed, to
+                                               stand in the documents that state it
+
+`README.md`, `INTEGRATION.md`, `ADDING-A-MODEL.md` and the four figures under `docs/figures/` state a small
+set of numbers about the two models. This script derives that set in one place, so that a number in a
+public document can be held to a record. It measures nothing and types no figure of a run: every proving
+time, proof size, serving time, cycle count and verifying time is read from a record under
+`research/runs/` through the scripts that already parse them (`serving.py`, `m5_proof.py`, `m2_guest.py`,
+`m3_checked.py`, `m10_gemma3.py`), and the rest is arithmetic on those.
+
+Grades, as in README.md: a time or a size of a run is measured; a multiple, a ratio or GPU-hours is
+derived; the figures of stage 1 on the full request are projected. One proof of each row, each on one
+rented machine with one NVIDIA L40S; the two models were proved on different machines by different
+programs, so no line here compares one thing changed. No security claim follows from any of it.
+
+Not here: an estimate of stage 3 or of stage 4. No script re-bases them on the measured proofs, so the
+public documents say "not estimated yet" (plan/BUILD-PLAN.md, "Milestone M11").
+"""
+
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, "..")
+RUNS = os.path.join(ROOT, "research", "runs")
+M11_RECORD = os.path.join(RUNS, "M11-exit-test.md")
+
+# The target of the question, as a multiple of serving cost (docs/00-question.md: "about 1,000 to 10,000
+# times plain serving"). The only figures typed here; they are a goal, not a result.
+TARGET = (1e3, 1e4)
+
+# The proofs of the full request that the public documents name: (model, record, what the documents call
+# it). The model is the name model/m5_proof.py gives it.
+FULL_PROOFS = [
+    ("GPT-2 124M", "M6-exit-test.md", "first proof of the full request"),
+    ("GPT-2 124M", "M8-exit-test.md", "cheaper digests and tuned code"),
+    ("GPT-2 124M", "M9-exit-test.md", "more CPUs and eight of SP1's core workers"),
+    ("Gemma 3 270M", "M10-exit-test.md", "the second architecture"),
+]
+
+RE_PROOF_FILE = re.compile(r"^proof file: (\d+) bytes, sha256 ([0-9a-f]{64})")
+
+
+def load(name):
+    sys.path.insert(0, HERE)
+    try:
+        return __import__(name)
+    finally:
+        sys.path.pop(0)
+
+
+serving = load("serving")
+m5 = serving.load("m5_proof")
+
+
+def sha256_of_proof(record, size):
+    """The SHA-256 that the record prints for its proof file of that size (the verifier's line)."""
+    found = set()
+    with open(record, encoding="utf-8") as f:
+        for line in f:
+            m = RE_PROOF_FILE.match(line)
+            if m and int(m.group(1)) == size:
+                found.add(m.group(2))
+    if len(found) != 1:
+        sys.exit(f"{record}: {len(found)} proof files of {size} bytes, expected one")
+    return found.pop()
+
+
+def serving_b(model):
+    """b, the GPU-seconds per served reply of the full request at full load, of a model (derived from its
+    recorded serving run)."""
+    record = serving.DEFAULT_RECORD if model == "GPT-2 124M" else serving.M10_RECORD
+    runs, _, _ = serving.parse(record)
+    serving.check_runs(runs)
+    return serving.serving_b(runs)[serving.FULL[0]][0]
+
+
+def full_proofs():
+    """One row per proof of FULL_PROOFS: the RESULT line of the compressed proof of the full request made on
+    a GPU in that record, with the model's b and what follows from the two."""
+    rows = []
+    for model, name, what in FULL_PROOFS:
+        record = os.path.join(RUNS, name)
+        proofs, _ = m5.parse([record])
+        mine = [p for p in proofs if p["command"] == "prove" and p["prover"] == "cuda"
+                and p["kind"] == "compressed" and m5.is_model(p) and m5.model_name(p) == model
+                and m5.request_of(p) == m5.FULL]
+        if len(mine) != 1:
+            sys.exit(f"{name}: {len(mine)} proofs of the full request of {model}, expected one")
+        p = mine[0]
+        b = serving_b(model)
+        prove = float(p["prove_s"])
+        size = int(p["proof_bytes"])
+        rows.append({"model": model, "record": f"research/runs/{name}", "what": what, "prove_s": prove,
+                     "setup_s": float(p["setup_s"]), "proof_bytes": size,
+                     "sha256": sha256_of_proof(record, size), "b": b, "multiple": prove / b,
+                     "gpu_hours": prove / 3600})
+    return rows
+
+
+def headline(rows):
+    """The newest proof of the full request of each model: the rows of the README's first table."""
+    out = {}
+    for r in rows:
+        out[r["model"]] = r
+    return list(out.values())
+
+
+def verify_times():
+    """{model: (seconds, bytes of resident memory)} of the first run of each verifier on its proof of the
+    full request in the record of M11, which was made in a fresh clone; {} before that record exists."""
+    if not os.path.exists(M11_RECORD):
+        return {}
+    out = {}
+    for t in m5.timed_commands(M11_RECORD):
+        if "intgpt2-verify --proof" not in t["command"] or "real" not in t:
+            continue
+        model = "Gemma 3 270M" if "crates/verifier-gemma3/" in t["command"] else "GPT-2 124M"
+        out.setdefault(model, (t["real"], t.get("rss")))
+    return out
+
+
+def stage1():
+    """Stage 1, the whole model as ordinary code: the cycles of its measured run on 16 + 16 tokens, the
+    share of them in the matrix products, and the projected full request with its multiple."""
+    m2, cycles, gas, rows = serving.design1()
+    times = [t for _, _, by_cycles, by_gas, _, _ in rows for t in (by_cycles, by_gas)]
+    b = serving_b("GPT-2 124M")
+    return {"short_cycles": m2["cycles"], "short": (int(m2["prompt"]), int(m2["reply"])),
+            "full_cycles": cycles, "lo_s": min(times), "hi_s": max(times),
+            "lo_multiple": min(times) / b, "hi_multiple": max(times) / b}
+
+
+def check_of_products():
+    """What checking the products instead of computing them saved on 16 + 16 tokens, one program in its two
+    modes (derived from the measured runs of milestone M3), as (cycles plain, cycles checked)."""
+    runs, _ = load("m2_guest").parse(os.path.join(RUNS, "M3-exit-test.md"))
+    plain = [int(r["cycles"]) for r in runs if r.get("mode") == "plain" and (r["prompt"], r["reply"]) == ("16", "16")
+             and "cycles" in r]
+    checked = [int(r["cycles"]) for r in runs if r.get("mode") == "checked"
+               and (r["prompt"], r["reply"]) == ("16", "16") and "cycles" in r]
+    if not plain or not checked:
+        sys.exit("research/runs/M3-exit-test.md: no run of 16 + 16 tokens in both modes")
+    return plain[-1], checked[0]
+
+
+def lines():
+    """(text printed, the strings that the documents must hold, the documents) for every figure."""
+    out = []
+    rows = full_proofs()
+    verified = verify_times()
+    sci = serving.sci
+    out.append(("== the full request, 512 prompt + 512 reply tokens, proved once on one rented NVIDIA L40S "
+                "(times and sizes measured; multiples and GPU-hours derived)", [], []))
+    for r in rows:
+        newest = r in headline(rows)
+        docs = ["README.md"] + (["INTEGRATION.md"] if newest else [])
+        must = [f"{r['prove_s']:,.3f} s", sci(r["multiple"])]
+        text = (f"  {r['model']}, {r['what']} ({r['record']}): {r['prove_s']:,.3f} s of proving, "
+                f"{r['gpu_hours']:.2f} GPU-hours; proof {r['proof_bytes']:,d} bytes, sha256 {r['sha256']}; "
+                f"b = {r['b']:.4e} GPU-s per served reply; multiple of serving cost {sci(r['multiple'])}")
+        if newest:
+            must += [f"{r['proof_bytes']:,d} bytes", f"{r['gpu_hours']:.2f} GPU-hours", r["sha256"]]
+            v = verified.get(r["model"])
+            if v:
+                text += f"; verified on the laptop in {v[0]:.2f} s (measured, research/runs/M11-exit-test.md)"
+                must.append(f"{v[0]:.2f} s")
+            else:
+                text += "; verifying time on the laptop: not recorded yet (research/runs/M11-exit-test.md)"
+        out.append((text, must, docs))
+    first, last = [r for r in rows if r["model"] == "GPT-2 124M"][0], headline(rows)[0]
+    out.append((f"  GPT-2 124M, the newest proof over the first: {last['prove_s'] / first['prove_s']:.3f} times the "
+                f"proving time (derived; two proofs, two machines, two programs)", [], []))
+    two = headline(rows)
+    out.append((f"  the two models on the full request, in round figures: about 10^{round_log(two[0]['multiple'])} "
+                f"times serving", [], []))
+
+    s1 = stage1()
+    plain, checked = check_of_products()
+    out.append(("== the stages (stage 1 projected on the full request; stage 2 measured; stages 3 and 4 not "
+                "estimated yet)", [], []))
+    out.append((f"  stage 1, the whole model as ordinary code, GPT-2 124M: {s1['short_cycles']:,d} cycles for "
+                f"{s1['short'][0]} + {s1['short'][1]} tokens in SP1's executor (measured); the full request "
+                f"{s1['lo_s']:,.0f} to {s1['hi_s']:,.0f} s of proving, {s1['lo_s'] / 3600:.0f} to "
+                f"{s1['hi_s'] / 3600:.0f} hours, multiple {sci(s1['lo_multiple'])} to {sci(s1['hi_multiple'])} "
+                f"(projected: never run on that request, never proved)",
+                [f"{s1['short_cycles']:,d}", sci(s1["lo_multiple"]), sci(s1["hi_multiple"]),
+                 f"{s1['lo_s'] / 3600:.0f} to {s1['hi_s'] / 3600:.0f} hours"], ["README.md"]))
+    out.append((f"  stage 2, the products checked, on 16 + 16 tokens: {checked:,d} cycles against {plain:,d} for the "
+                f"same program computing them, {plain / checked:.2f} times fewer (derived from measured runs)",
+                [f"{plain / checked:.2f} times fewer"], ["README.md"]))
+    for r in rows:
+        out.append((f"  stage 2, {r['model']}, {r['what']}: multiple {sci(r['multiple'])}", [sci(r["multiple"])],
+                    ["README.md"]))
+    out.append((f"  the target of the question: {TARGET[0]:,.0f} to {TARGET[1]:,.0f} times serving "
+                f"(docs/00-question.md); the newest proof of GPT-2 124M is {last['multiple'] / TARGET[1]:.1f} times "
+                f"above its upper end, that of Gemma 3 270M {two[1]['multiple'] / TARGET[1]:.1f} times (derived)",
+                [f"{last['multiple'] / TARGET[1]:.1f} times", f"{two[1]['multiple'] / TARGET[1]:.1f} times"],
+                ["README.md"]))
+    out.append(("  stage 3 (an inner-product precompile) and stage 4 (a tensor unit): not estimated yet",
+                ["not estimated yet"], ["README.md"]))
+    return out
+
+
+def round_log(x):
+    """The exponent of the power of ten nearest to x on a logarithmic scale."""
+    import math
+    return round(math.log10(x))
+
+
+def figure_numbers():
+    """What model/m11_figures.py draws: the multiples of the four proofs of the full request, the range of
+    stage 1, the target, and the size of the newest proof of GPT-2 124M."""
+    rows = full_proofs()
+    return {"rows": rows, "stage1": stage1(), "target": TARGET, "headline": headline(rows)}
+
+
+def main():
+    args = sys.argv[1:]
+    if args not in ([], ["--check"]):
+        sys.exit("usage: python3 -I model/m11_public.py [--check]")
+    print("measured inputs: research/runs/M2-exit-test.md, M3-exit-test.md, M6-exit-test.md, M8-exit-test.md, "
+          "M9-exit-test.md, M10-exit-test.md, serving-time.md" +
+          (", M11-exit-test.md" if os.path.exists(M11_RECORD) else ""))
+    every = lines()
+    for text, _, _ in every:
+        print(text)
+    if not args:
+        return
+    missing = []
+    for _, must, docs in every:
+        for doc in docs:
+            with open(os.path.join(ROOT, doc), encoding="utf-8") as f:
+                body = f.read()
+            missing += [(doc, s) for s in must if s not in body]
+    print("== check: every figure above, as printed, in the documents that state it")
+    for doc, s in missing:
+        print(f"  MISSING in {doc}: {s}")
+    if missing:
+        sys.exit(1)
+    print("  all there")
+
+
+if __name__ == "__main__":
+    main()

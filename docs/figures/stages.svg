@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 392" width="980" height="392" role="img" aria-labelledby="t d">
+<title id="t">The stages on one logarithmic scale of the multiple of serving cost</title>
+<desc id="d">A logarithmic axis from 10^3 to 10^7 of the GPU time to prove one reply of 512 + 512 tokens over the GPU time to serve it. The question's target is the band from 10^3 to 10^4. Stage 1, the whole model as ordinary code, GPT-2 124M, projected: 5.38 x 10^6 to 7.99 x 10^6. Stage 2, check the matrix products, GPT-2 124M, derived from measured proofs: 2.05 x 10^5, then 1.51 x 10^5, then 8.02 x 10^4. Stage 2, the same prover on a second architecture, Gemma 3 270M, derived: 1.20 x 10^5. Stage 3, an inner-product precompile, planned, and stage 4, a tensor unit with the weights outside the VM, research: not estimated yet, so they have no mark on the axis.</desc>
+<style>
+  svg { --bg: #ffffff; --panel: #f6f8fa; --ink: #1f2328; --muted: #59636e; --line: #6e7781;
+        --accent: #0969da; --accentfill: #ddf4ff; --ok: #1a7f37; --okfill: #dafbe1;
+        --swap: #8250df; --swapfill: #fbefff; }
+  @media (prefers-color-scheme: dark) {
+    svg { --bg: #0d1117; --panel: #161b22; --ink: #e6edf3; --muted: #9198a1; --line: #8b949e;
+          --accent: #4493f8; --accentfill: #121d2f; --ok: #3fb950; --okfill: #12261e;
+          --swap: #ab7df8; --swapfill: #231a36; }
+  }
+  text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif; fill: var(--ink); font-size: 14px; }
+  .bg { fill: var(--bg); stroke: var(--line); stroke-opacity: 0.35; }
+  .title { font-size: 18px; font-weight: 600; }
+  .b { font-weight: 600; }
+  .small { font-size: 12.5px; }
+  .muted { fill: var(--muted); }
+  .mid { text-anchor: middle; }
+  .end { text-anchor: end; }
+  .fixed { fill: var(--panel); stroke: var(--ink); stroke-width: 2; }
+  .inner { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; }
+  .check { fill: var(--accentfill); stroke: var(--accent); stroke-width: 2; }
+  .zone { fill: none; stroke: var(--line); stroke-width: 1.5; }
+  .arrow { fill: none; stroke: var(--ink); stroke-width: 2; }
+  .head { fill: var(--ink); }
+  .swapped { fill: var(--panel); stroke: var(--swap); stroke-width: 1.5; stroke-dasharray: 7 5; }
+  .link { fill: none; stroke: var(--swap); stroke-width: 1.5; stroke-dasharray: 5 5; }
+  .swaptext { fill: var(--swap); }
+  .ok { fill: var(--okfill); stroke: var(--ok); stroke-width: 2; }
+  .tick { fill: none; stroke: var(--ok); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .oktext { fill: var(--ok); }
+  .accenttext { fill: var(--accent); }
+  .flow { fill: none; stroke: var(--accent); stroke-width: 3; stroke-dasharray: 3 21; stroke-linecap: round;
+           animation: flow 1.6s linear infinite; }
+  @keyframes flow { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; }
+    .flow { display: none; }
+  }
+
+  .axis { stroke: var(--line); stroke-width: 1.5; fill: none; }
+  .gridline { stroke: var(--line); stroke-width: 1; stroke-opacity: 0.3; }
+  .target { fill: var(--okfill); stroke: var(--ok); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  .projected { fill: var(--panel); stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .past { fill: var(--bg); stroke: var(--accent); stroke-width: 2; }
+  .now { fill: var(--accent); stroke: var(--accent); stroke-width: 2; }
+  .step { stroke: var(--accent); stroke-width: 2; fill: none; }
+  .ring { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0; transform-box: fill-box;
+          transform-origin: center; animation: ring 3s ease-out infinite; }
+  @keyframes ring { 0% { opacity: 0; transform: scale(1); } 15% { opacity: 0.8; }
+                    70%, 100% { opacity: 0; transform: scale(3.2); } }
+</style>
+<rect class="bg" x="0.5" y="0.5" width="979" height="391" rx="12"/>
+<text x="24" y="36" class="title">The stages on one scale: GPU time to prove one reply over GPU time to serve it</text>
+<rect class="target" x="130.0" y="56" width="200.0" height="274" rx="6"/>
+<text x="230.0" y="318" class="mid small b oktext">the question's target</text>
+<path class="gridline" d="M130.0 56 L130.0 330"/>
+<path class="axis" d="M130.0 330 L130.0 336"/>
+<text x="130.0" y="354" class="mid small">10^3</text>
+<path class="gridline" d="M330.0 56 L330.0 330"/>
+<path class="axis" d="M330.0 330 L330.0 336"/>
+<text x="330.0" y="354" class="mid small">10^4</text>
+<path class="gridline" d="M530.0 56 L530.0 330"/>
+<path class="axis" d="M530.0 330 L530.0 336"/>
+<text x="530.0" y="354" class="mid small">10^5</text>
+<path class="gridline" d="M730.0 56 L730.0 330"/>
+<path class="axis" d="M730.0 330 L730.0 336"/>
+<text x="730.0" y="354" class="mid small">10^6</text>
+<path class="gridline" d="M930.0 56 L930.0 330"/>
+<path class="axis" d="M930.0 330 L930.0 336"/>
+<text x="930.0" y="354" class="mid small">10^7</text>
+<path class="axis" d="M130 330 L930 330"/>
+<text x="930" y="376" class="end small muted">multiple of serving cost, 512 + 512 tokens, logarithmic; lower is better</text>
+<text x="350" y="78" class="small b">Stage 1 · the whole model as ordinary code · GPT-2 124M</text>
+<rect class="projected" x="876.2" y="88" width="34.3" height="16" rx="3"/>
+<text x="866.2" y="101" class="small end">projected: 5.38 x 10^6 to 7.99 x 10^6</text>
+<text x="350" y="138" class="small b">Stage 2 · check the matrix products · GPT-2 124M</text>
+<text x="608.5" y="163" class="small">2.05 x 10^5, then 1.51 x 10^5, then 8.02 x 10^4 (derived)</text>
+<path class="step" d="M592.5 158 L510.9 158"/>
+<circle class="past" cx="592.5" cy="158" r="6"/>
+<circle class="past" cx="565.8" cy="158" r="6"/>
+<circle class="ring" cx="510.9" cy="158" r="7"/>
+<circle class="now" cx="510.9" cy="158" r="7"/>
+<text x="350" y="198" class="small b">Stage 2 · the same prover, a second architecture · Gemma 3 270M</text>
+<text x="561.6" y="223" class="small">1.20 x 10^5 (derived)</text>
+<circle class="ring" style="animation-delay: 1.5s" cx="545.6" cy="218" r="7"/>
+<circle class="now" cx="545.6" cy="218" r="7"/>
+<text x="350" y="262" class="small muted">Stage 3 · an inner-product precompile in the zkVM · planned · not estimated yet</text>
+<text x="350" y="294" class="small muted">Stage 4 · a tensor unit, weights outside the VM · research · not estimated yet</text>
+</svg>

@@ -141,7 +141,7 @@ else
   exit 1
 fi
 run "$SP1 vkey > $OUT/vkey-gpt2.txt && cmp $OUT/vkey-gpt2.txt crates/verifier/program.txt && echo 'IDENTICAL: its verifying key is the one the first verifier has'"
-run "git diff --stat $(python3 -I -c 'import re; print(re.search(r"^BASE = \"([0-9a-f]+)\"", open("model/m10_touched.py").read(), re.M).group(1))') HEAD -- crates/guest crates/claim crates/verifier/src crates/verifier/program.txt | tail -1; echo \"(no line above: nothing under crates/guest, crates/claim, crates/verifier/src or its program.txt changed since milestone M10 started)\""
+run "git diff --stat $(python3 -I -c 'import re; print(re.search(r"^BASE = \"([0-9a-f]+)\"", open("model/m10_touched.py").read(), re.M).group(1))') HEAD -- crates/guest crates/claim crates/verifier/src crates/verifier/program.txt ':(exclude)crates/guest/Cargo.toml' ':(exclude)crates/claim/Cargo.toml' | tail -1; echo \"(no line above: nothing under crates/guest, crates/claim, crates/verifier/src or its program.txt changed since milestone M10 started, but for the licence field that milestone M11 added to the two manifests left out here; the lines above show that the program is the same file)\""
 say "The second, of the integer Gemma 3"
 run "$SP1 program --arch gemma3 | tee $OUT/program-gemma3.txt"
 bytes="$(sed -n 's/^elf_bytes //p' crates/verifier-gemma3/program.txt)"

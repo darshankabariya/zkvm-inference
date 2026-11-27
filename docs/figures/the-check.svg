@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 388" width="980" height="388" role="img" aria-labelledby="t d">
+<title id="t">Checking one matrix product instead of computing it</title>
+<desc id="d">Left: computed inside the VM, y equals W times x is redone for every token position, m times n multiply-adds each time, each one a step the zkVM has to prove. Right: checked inside the VM, the host hands over y and the guest never multiplies W by x. Once per matrix it computes v equals r times W, one pass of m times n; then for each position it asks whether r times y equals v times x, which is m plus n multiply-accumulates. r is random, derived from a hash of all the hints. As built, every check is made twice, with two challenge vectors, in the integers modulo 2 to the 61 minus 1. Honest hints pass and every changed hint the tests tried was refused; the specification is a draft and no security claim is made.</desc>
+<style>
+  svg { --bg: #ffffff; --panel: #f6f8fa; --ink: #1f2328; --muted: #59636e; --line: #6e7781;
+        --accent: #0969da; --accentfill: #ddf4ff; --ok: #1a7f37; --okfill: #dafbe1;
+        --swap: #8250df; --swapfill: #fbefff; }
+  @media (prefers-color-scheme: dark) {
+    svg { --bg: #0d1117; --panel: #161b22; --ink: #e6edf3; --muted: #9198a1; --line: #8b949e;
+          --accent: #4493f8; --accentfill: #121d2f; --ok: #3fb950; --okfill: #12261e;
+          --swap: #ab7df8; --swapfill: #231a36; }
+  }
+  text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif; fill: var(--ink); font-size: 14px; }
+  .bg { fill: var(--bg); stroke: var(--line); stroke-opacity: 0.35; }
+  .title { font-size: 18px; font-weight: 600; }
+  .b { font-weight: 600; }
+  .small { font-size: 12.5px; }
+  .muted { fill: var(--muted); }
+  .mid { text-anchor: middle; }
+  .end { text-anchor: end; }
+  .fixed { fill: var(--panel); stroke: var(--ink); stroke-width: 2; }
+  .inner { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; }
+  .check { fill: var(--accentfill); stroke: var(--accent); stroke-width: 2; }
+  .zone { fill: none; stroke: var(--line); stroke-width: 1.5; }
+  .arrow { fill: none; stroke: var(--ink); stroke-width: 2; }
+  .head { fill: var(--ink); }
+  .swapped { fill: var(--panel); stroke: var(--swap); stroke-width: 1.5; stroke-dasharray: 7 5; }
+  .link { fill: none; stroke: var(--swap); stroke-width: 1.5; stroke-dasharray: 5 5; }
+  .swaptext { fill: var(--swap); }
+  .ok { fill: var(--okfill); stroke: var(--ok); stroke-width: 2; }
+  .tick { fill: none; stroke: var(--ok); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .oktext { fill: var(--ok); }
+  .accenttext { fill: var(--accent); }
+  .flow { fill: none; stroke: var(--accent); stroke-width: 3; stroke-dasharray: 3 21; stroke-linecap: round;
+           animation: flow 1.6s linear infinite; }
+  @keyframes flow { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; }
+    .flow { display: none; }
+  }
+
+  .cell { fill: var(--panel); stroke: var(--line); stroke-width: 1; }
+  .xcell { fill: var(--accentfill); stroke: var(--accent); stroke-width: 1; }
+  .ycell { fill: var(--okfill); stroke: var(--ok); stroke-width: 1; }
+  .rcell { fill: var(--swapfill); stroke: var(--swap); stroke-width: 1; }
+  .sweep { fill: var(--accent); opacity: 0; }
+  .again { animation: sweep 1.8s linear infinite; }
+  .once { animation: once 9s linear infinite; }
+  @keyframes sweep { 0%, 100% { opacity: 0; } 4%, 12% { opacity: 0.45; } 17% { opacity: 0; } }
+  @keyframes once { 0%, 100% { opacity: 0; } 1%, 3% { opacity: 0.45; } 4.5% { opacity: 0; } }
+  .pulse { animation: pulse 9s ease-in-out infinite; }
+  @keyframes pulse { 0%, 30%, 55%, 100% { stroke-width: 2; } 40%, 45% { stroke-width: 5; } }
+</style>
+<rect class="bg" x="0.5" y="0.5" width="979" height="387" rx="12"/>
+<text x="24" y="36" class="title">Checking one matrix product instead of computing it</text>
+<rect class="zone" x="24" y="56" width="452" height="268" rx="10"/>
+<text x="40" y="82" class="b">Computed inside the VM</text>
+<text x="40" y="101" class="small muted">y = W x, redone for every token position</text>
+<text x="120.0" y="120" class="mid small muted">W: m rows, n columns</text>
+<rect class="cell" x="60" y="128" width="17" height="17" rx="2"/>
+<rect class="cell" x="80" y="128" width="17" height="17" rx="2"/>
+<rect class="cell" x="100" y="128" width="17" height="17" rx="2"/>
+<rect class="cell" x="120" y="128" width="17" height="17" rx="2"/>
+<rect class="cell" x="140" y="128" width="17" height="17" rx="2"/>
+<rect class="cell" x="160" y="128" width="17" height="17" rx="2"/>
+<rect class="cell" x="60" y="148" width="17" height="17" rx="2"/>
+<rect class="cell" x="80" y="148" width="17" height="17" rx="2"/>
+<rect class="cell" x="100" y="148" width="17" height="17" rx="2"/>
+<rect class="cell" x="120" y="148" width="17" height="17" rx="2"/>
+<rect class="cell" x="140" y="148" width="17" height="17" rx="2"/>
+<rect class="cell" x="160" y="148" width="17" height="17" rx="2"/>
+<rect class="cell" x="60" y="168" width="17" height="17" rx="2"/>
+<rect class="cell" x="80" y="168" width="17" height="17" rx="2"/>
+<rect class="cell" x="100" y="168" width="17" height="17" rx="2"/>
+<rect class="cell" x="120" y="168" width="17" height="17" rx="2"/>
+<rect class="cell" x="140" y="168" width="17" height="17" rx="2"/>
+<rect class="cell" x="160" y="168" width="17" height="17" rx="2"/>
+<rect class="cell" x="60" y="188" width="17" height="17" rx="2"/>
+<rect class="cell" x="80" y="188" width="17" height="17" rx="2"/>
+<rect class="cell" x="100" y="188" width="17" height="17" rx="2"/>
+<rect class="cell" x="120" y="188" width="17" height="17" rx="2"/>
+<rect class="cell" x="140" y="188" width="17" height="17" rx="2"/>
+<rect class="cell" x="160" y="188" width="17" height="17" rx="2"/>
+<rect class="cell" x="60" y="208" width="17" height="17" rx="2"/>
+<rect class="cell" x="80" y="208" width="17" height="17" rx="2"/>
+<rect class="cell" x="100" y="208" width="17" height="17" rx="2"/>
+<rect class="cell" x="120" y="208" width="17" height="17" rx="2"/>
+<rect class="cell" x="140" y="208" width="17" height="17" rx="2"/>
+<rect class="cell" x="160" y="208" width="17" height="17" rx="2"/>
+<rect class="cell" x="60" y="228" width="17" height="17" rx="2"/>
+<rect class="cell" x="80" y="228" width="17" height="17" rx="2"/>
+<rect class="cell" x="100" y="228" width="17" height="17" rx="2"/>
+<rect class="cell" x="120" y="228" width="17" height="17" rx="2"/>
+<rect class="cell" x="140" y="228" width="17" height="17" rx="2"/>
+<rect class="cell" x="160" y="228" width="17" height="17" rx="2"/>
+<rect class="sweep again" style="animation-delay: 0.0s" x="60" y="128" width="117" height="17" rx="2"/>
+<rect class="sweep again" style="animation-delay: 0.3s" x="60" y="148" width="117" height="17" rx="2"/>
+<rect class="sweep again" style="animation-delay: 0.6s" x="60" y="168" width="117" height="17" rx="2"/>
+<rect class="sweep again" style="animation-delay: 0.9s" x="60" y="188" width="117" height="17" rx="2"/>
+<rect class="sweep again" style="animation-delay: 1.2s" x="60" y="208" width="117" height="17" rx="2"/>
+<rect class="sweep again" style="animation-delay: 1.5s" x="60" y="228" width="117" height="17" rx="2"/>
+<text x="194" y="194" class="b">×</text>
+<rect class="xcell" x="216" y="128" width="17" height="17" rx="2"/>
+<rect class="xcell" x="216" y="148" width="17" height="17" rx="2"/>
+<rect class="xcell" x="216" y="168" width="17" height="17" rx="2"/>
+<rect class="xcell" x="216" y="188" width="17" height="17" rx="2"/>
+<rect class="xcell" x="216" y="208" width="17" height="17" rx="2"/>
+<rect class="xcell" x="216" y="228" width="17" height="17" rx="2"/>
+<text x="225" y="120" class="mid small b accenttext">x</text>
+<text x="252" y="194" class="b">=</text>
+<rect class="ycell" x="276" y="128" width="17" height="17" rx="2"/>
+<rect class="ycell" x="276" y="148" width="17" height="17" rx="2"/>
+<rect class="ycell" x="276" y="168" width="17" height="17" rx="2"/>
+<rect class="ycell" x="276" y="188" width="17" height="17" rx="2"/>
+<rect class="ycell" x="276" y="208" width="17" height="17" rx="2"/>
+<rect class="ycell" x="276" y="228" width="17" height="17" rx="2"/>
+<text x="285" y="120" class="mid small b oktext">y</text>
+<text x="40" y="288" class="small">m × n multiply-adds per position,</text>
+<text x="40" y="306" class="small">each one a step the zkVM has to prove</text>
+<rect class="fixed" x="504" y="56" width="452" height="268" rx="10"/>
+<text x="520" y="82" class="b">Checked inside the VM</text>
+<text x="520" y="101" class="small muted">the host hands over y; the guest never multiplies W by x</text>
+<text x="546" y="120" class="mid small b swaptext">r</text>
+<rect class="rcell" x="537" y="128" width="17" height="17" rx="2"/>
+<rect class="rcell" x="537" y="148" width="17" height="17" rx="2"/>
+<rect class="rcell" x="537" y="168" width="17" height="17" rx="2"/>
+<rect class="rcell" x="537" y="188" width="17" height="17" rx="2"/>
+<rect class="rcell" x="537" y="208" width="17" height="17" rx="2"/>
+<rect class="rcell" x="537" y="228" width="17" height="17" rx="2"/>
+<text x="628.0" y="120" class="mid small muted">W</text>
+<rect class="cell" x="568" y="128" width="17" height="17" rx="2"/>
+<rect class="cell" x="588" y="128" width="17" height="17" rx="2"/>
+<rect class="cell" x="608" y="128" width="17" height="17" rx="2"/>
+<rect class="cell" x="628" y="128" width="17" height="17" rx="2"/>
+<rect class="cell" x="648" y="128" width="17" height="17" rx="2"/>
+<rect class="cell" x="668" y="128" width="17" height="17" rx="2"/>
+<rect class="cell" x="568" y="148" width="17" height="17" rx="2"/>
+<rect class="cell" x="588" y="148" width="17" height="17" rx="2"/>
+<rect class="cell" x="608" y="148" width="17" height="17" rx="2"/>
+<rect class="cell" x="628" y="148" width="17" height="17" rx="2"/>
+<rect class="cell" x="648" y="148" width="17" height="17" rx="2"/>
+<rect class="cell" x="668" y="148" width="17" height="17" rx="2"/>
+<rect class="cell" x="568" y="168" width="17" height="17" rx="2"/>
+<rect class="cell" x="588" y="168" width="17" height="17" rx="2"/>
+<rect class="cell" x="608" y="168" width="17" height="17" rx="2"/>
+<rect class="cell" x="628" y="168" width="17" height="17" rx="2"/>
+<rect class="cell" x="648" y="168" width="17" height="17" rx="2"/>
+<rect class="cell" x="668" y="168" width="17" height="17" rx="2"/>
+<rect class="cell" x="568" y="188" width="17" height="17" rx="2"/>
+<rect class="cell" x="588" y="188" width="17" height="17" rx="2"/>
+<rect class="cell" x="608" y="188" width="17" height="17" rx="2"/>
+<rect class="cell" x="628" y="188" width="17" height="17" rx="2"/>
+<rect class="cell" x="648" y="188" width="17" height="17" rx="2"/>
+<rect class="cell" x="668" y="188" width="17" height="17" rx="2"/>
+<rect class="cell" x="568" y="208" width="17" height="17" rx="2"/>
+<rect class="cell" x="588" y="208" width="17" height="17" rx="2"/>
+<rect class="cell" x="608" y="208" width="17" height="17" rx="2"/>
+<rect class="cell" x="628" y="208" width="17" height="17" rx="2"/>
+<rect class="cell" x="648" y="208" width="17" height="17" rx="2"/>
+<rect class="cell" x="668" y="208" width="17" height="17" rx="2"/>
+<rect class="cell" x="568" y="228" width="17" height="17" rx="2"/>
+<rect class="cell" x="588" y="228" width="17" height="17" rx="2"/>
+<rect class="cell" x="608" y="228" width="17" height="17" rx="2"/>
+<rect class="cell" x="628" y="228" width="17" height="17" rx="2"/>
+<rect class="cell" x="648" y="228" width="17" height="17" rx="2"/>
+<rect class="cell" x="668" y="228" width="17" height="17" rx="2"/>
+<rect class="sweep once" style="animation-delay: 0.0s" x="568" y="128" width="117" height="17" rx="2"/>
+<rect class="sweep once" style="animation-delay: 0.3s" x="568" y="148" width="117" height="17" rx="2"/>
+<rect class="sweep once" style="animation-delay: 0.6s" x="568" y="168" width="117" height="17" rx="2"/>
+<rect class="sweep once" style="animation-delay: 0.9s" x="568" y="188" width="117" height="17" rx="2"/>
+<rect class="sweep once" style="animation-delay: 1.2s" x="568" y="208" width="117" height="17" rx="2"/>
+<rect class="sweep once" style="animation-delay: 1.5s" x="568" y="228" width="117" height="17" rx="2"/>
+<text x="710" y="142" class="small b">once per matrix</text>
+<text x="710" y="162" class="accenttext b">v = r · W</text>
+<text x="710" y="180" class="small muted">one pass: m × n</text>
+<text x="710" y="212" class="small b">then, per position</text>
+<rect class="check pulse" x="702" y="220" width="148" height="30" rx="6"/>
+<text x="776" y="240" class="mid b">r · y  =  v · x ?</text>
+<text x="520" y="288" class="small">m + n multiply-accumulates per position instead of m × n.</text>
+<text x="520" y="306" class="small">r is random: derived from a hash of all the hints.</text>
+<text x="24" y="350" class="small">As built: every check is made twice, with two challenge vectors, in the integers modulo 2^61 − 1.</text>
+<text x="24" y="370" class="small muted">Honest hints pass, and every changed hint the tests tried was refused. The specification is a draft: no security claim.</text>
+</svg>
