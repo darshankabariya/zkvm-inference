@@ -159,18 +159,19 @@ per cycle, 13 times faster than the best self-reported rate today. Nothing like 
 ## A small first target: GPT-2 124M
 
 Same request shape (512 + 512 tokens). Design 2 was run for it: the cycles are measured, the GPU times
-and prices of the table are projections from published prover rates. It was also proved once, on one
+of the table are projections from published prover rates. It was also proved once, on one
 NVIDIA L40S, at milestone M6; that measurement is in "Design 2, proved on a GPU" below and replaces no row,
-because no row is for that card. Rental price US$0.602074 per RTX 5090-hour
-(ethproofs index, week of 16 Nov 2026, asserted). The dollar figures assume that an RTX 5090 can be used
-as rented. That is open: NVIDIA's driver licence limits GeForce drivers to hardware the user owns, outside
-data centres (`05-open-questions.md`, Q18). No rental price of another card is recorded in this repository.
+because no row is for that card. The table gives GPU time and no money: until 27 Nov 2026 it also gave
+dollars at a rental index per RTX 5090-hour, which were taken out (`../plan/DECISIONS.md`, D-014). The
+published rates were reported on RTX 5090 cards. Whether such a card can be used as rented is open: NVIDIA's
+driver licence limits GeForce drivers to hardware the user owns, outside data centres
+(`05-open-questions.md`, Q18). No rental price of any card is recorded in this repository.
 
 | Rate used | Design 1, estimate | Design 1, projected from its run on 16 + 16 tokens | Design 2, from its measured cycles |
 |---|---|---|---|
-| Airbender, 35.1 M | 4.5 GPU-hours ($2.70) | 6.8 GPU-hours ($4.10) | 10 GPU-minutes ($0.11) |
-| OpenVM, 19.4 M | 8.1 GPU-hours ($4.89) | 12.3 GPU-hours ($7.41) | 19 GPU-minutes ($0.19) |
-| SP1, 7.83 M | 20.1 GPU-hours ($12.12) | 30.5 GPU-hours ($18.37) | 47 GPU-minutes ($0.47) |
+| Airbender, 35.1 M | 4.5 GPU-hours | 6.8 GPU-hours | 10 GPU-minutes |
+| OpenVM, 19.4 M | 8.1 GPU-hours | 12.3 GPU-hours | 19 GPU-minutes |
+| SP1, 7.83 M | 20.1 GPU-hours | 30.5 GPU-hours | 47 GPU-minutes |
 
 This table is not a benchmark of Airbender, OpenVM or SP1, and none of them was run to produce it. It
 applies the rate each project reports for its own prover, on Ethereum blocks, to cycle counts of a
@@ -373,16 +374,16 @@ kernel of `01-baseline.md`, and nothing else: 5.67 x 10^11 cycles (estimate). Mi
 design 1 for the integer GPT-2 124M in SP1's executor on a request of 16 + 16 tokens, on 22 Nov 2026:
 24,147,804,228 cycles (measured), 7.021 per multiply-accumulate inside the matrix products and 7.219 over
 the whole run (derived). Projected to 512 + 512 tokens that is 8.60 x 10^11 cycles, 1.52 times the estimate,
-or 30.5 GPU-hours ($18.37) at the SP1 rate of the table (projected, `python3 -I model/m2_guest.py`; the run
+or 30.5 GPU-hours at the SP1 rate of the table (projected, `python3 -I model/m2_guest.py`; the run
 is `../research/runs/M2-exit-test.md`). The difference is the kernel: the guest runs the loop as the
 compiler left it, 7 instructions, with activations of up to 14 bits in 32-bit words; the unrolled kernel
 was not built (`01-baseline.md`, section 5). The request of 512 + 512 tokens was not run in design 1: at
 the measured executor speed it would take over two hours.
 
 For Llama 3.1 8B, design 2 at 10 cycles per nonlinear value and Airbender's rate is a multiple of
-2.24 x 10^5, about 2.7 GPU-hours per reply ($1.61); at the 19.08 cycles per nonlinear value derived from
+2.24 x 10^5, about 2.7 GPU-hours per reply; at the 19.08 cycles per nonlinear value derived from
 the run of GPT-2, 2.57 x 10^5
-and 3.1 GPU-hours ($1.85) (projected). That is with one layer per proof, because most of these zkVMs cannot
+and 3.1 GPU-hours (projected). That is with one layer per proof, because most of these zkVMs cannot
 hold the whole model.
 
 Compute is therefore not the obstacle. Engineering is: an integer version of the model with a fidelity

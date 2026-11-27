@@ -102,8 +102,8 @@ What would settle it: before any GPU is rented at M5, the choice of card is chec
 and the rental provider's terms are read. Either a card outside the GeForce line is chosen (SP1's
 documentation names the A100 and the H100 among its examples of supported cards, and section 2.8 names
 only GeForce and Titan), or someone qualified confirms that the planned set-up is licensed. In the first
-case the rental price and the published SP1 rate behind the GPT-2 figures of `02-designs.md` no longer
-apply as they stand. No rental price of another card is recorded in this repository, and the measured SP1
+case the published SP1 rate behind the GPT-2 figures of `02-designs.md` no longer applies as it stands (nor
+did the rental price that those figures used until 27 Nov 2026). No rental price of another card is recorded in this repository, and the measured SP1
 rates on one were then for the previous generation, SP1 5.2.3 on an L40S (`01-baseline.md`, section 3.4).
 Part B of M5 added two for SP1 6.10.0 and this project's guest (Q4).
 
@@ -111,9 +111,9 @@ Since then (22 Nov 2026): the first way was taken. The card chosen for part B of
 it was checked against section 2.8, and the rental provider's terms were read, before anything was rented:
 `../research/evidence/sp1-findings.md`, section H13, with what was not established. Still no rental price of
 such a card is recorded here, for another reason: the provider's terms restrict what may be published of its
-prices. The same section says where the rental index of the RTX 5090, which the estimates use, comes from:
-from offers of that provider, through ethproofs. Whether the clause on prices reaches it was not
-established and is for the owner to decide.
+prices. The same section says where the rental index of the RTX 5090 came from, which the estimates used
+until 27 Nov 2026. Whether the clause on prices reaches it was not established; the owner decided to take
+the index and every figure computed from it out (`../plan/DECISIONS.md`, D-014).
 
 Since part B (22 Nov 2026): on the machine that was rented, the driver reported "NVIDIA L40S" and the driver
 version 570.211.01, and the set-up script read that and went on (`../research/runs/M5-exit-test.md`, part

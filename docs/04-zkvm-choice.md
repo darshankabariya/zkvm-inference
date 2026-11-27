@@ -257,7 +257,7 @@ whether the GPU provers of the other five can run without that driver was not ch
   reaches the driver on a rented Linux host was not established. For part B of M5 the card is therefore one
   outside that line, an NVIDIA L40S, and the check of it was recorded on 22 Nov 2026, with what it did not
   establish (`../research/evidence/sp1-findings.md`, section H13). On a card outside the GeForce line the
-  rental price and the published rate used in the estimates would both change. No rental price of such a
+  published rate used in the estimates would change. No rental price of such a
   card is recorded in this repository. The SP1 rates on one are for another release or another workload than
   the published rate: 2.37 M cycles per second for SP1 5.2.3 on one L40S, measured by a third party
   (`01-baseline.md`, section 3.4), and 3,110,497 and 3,147,125 for this project's guest with SP1 6.10.0 on one

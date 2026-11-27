@@ -46,7 +46,7 @@ to 40 instructions per other value. Before the measurement the answer here was "
 **What did design 2 cost on the model it was built for?**
 For GPT-2 124M and a request of 512 + 512 tokens: 22,108,731,834 cycles in SP1's executor (measured, 22 Nov
 2026), where design 1 projects to 8.60 x 10^11, 38.9 times more. At SP1's published rate that would be 47
-GPU-minutes and $0.47 of rental per reply (projected). Two shorter requests were proved on a rented L40S on
+GPU-minutes per reply (projected). Two shorter requests were proved on a rented L40S on
 22 Nov 2026: 16 + 16 tokens in 1048.124 s and 64 + 64 in 1441.584 s (measured), whose rates put 512 + 512
 tokens at 7,108 s and at 7,025 s by cycles (projected). Then, on 23 Nov 2026, the full request itself was
 proved on the same kind of machine: 6358.076 s of proving (measured), 0.895 and 0.905 times those two

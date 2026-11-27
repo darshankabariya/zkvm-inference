@@ -287,8 +287,9 @@ Read on 26 Nov 2026 unless another date stands. What each says and how it was he
 
 - ethproofs: https://ethproofs.org/api/blocks (public endpoint; blocks 26453679 to 26454875 and 26455107 to
   26455406, both 20 Nov 2026), https://ethproofs.org/clusters . Proving times and cycle counts there are
-  reported by the prover teams themselves. Rental price index: US$0.602074 per RTX 5090-hour, week of
-  16 Nov 2026.
+  reported by the prover teams themselves. ethproofs also publishes a rental price index and a cost per
+  proof computed from it; the estimates here used the index until 27 Nov 2026 and use neither since
+  (`../plan/DECISIONS.md`, D-014).
 - Ethereum Foundation zkEVM benchmark runs: https://github.com/eth-act/zkevm-benchmark-runs/tree/7c1256a7293c39310863912834a4a6ffae75920e/data
   (30 Dec 2025): `proving/1xL40s/10M-gas-limit`, `proving/8x5090/10M-gas-limit`,
   `executions/1xL40s/10M-gas-limit`.

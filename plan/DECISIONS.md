@@ -37,7 +37,7 @@ wherever a figure could be read as a ranking. Why: fairness, and accuracy.
 
 The first prover uses design 2 (the guest checks each matmul by random projection) on GPT-2 124M. Why: no
 prover change, so it matches the thesis; the model is small and released under OpenAI's Modified MIT License; estimated compute is
-under a dollar per reply. Architecture in `plan/ARCHITECTURE.md`, milestones in `plan/BUILD-PLAN.md`.
+under an hour of one GPU per reply (stated in dollars at a rental index until 27 Nov 2026; D-014). Architecture in `plan/ARCHITECTURE.md`, milestones in `plan/BUILD-PLAN.md`.
 Reopen if: a stop rule in the build plan fires. This settles P-3 and P-5.
 
 ### D-007. First zkVM: SP1 (21 Nov 2026)

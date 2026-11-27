@@ -766,7 +766,7 @@ preview line's prover-side speedups.
   with a different GPU, so not a like-for-like comparison.
 - EthProofs listing (https://ethproofs.org/clusters/5fa7e737-534f-4dae-b8ce-aa47dc1ad968, fetched 20 Nov 2026; dashboard "by
   the Ethereum Foundation", times are submitted by the prover operator): "Axiom 16x5090 OpenVM 2.1 Preview by Axiom | 1:1
-  multi-gpu cloud | revm | prover | reproducible | 3.2s | $0.0097" (avg time, avg cost per proof).
+  multi-gpu cloud | revm | prover | reproducible | 3.2s" (avg time; the listing gives an average cost per proof beside it, which ethproofs computes from a rental price index and which was taken out here on 27 Nov 2026, `plan/DECISIONS.md`, D-014).
 
 ---
 

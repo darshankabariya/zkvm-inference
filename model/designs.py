@@ -53,7 +53,8 @@ CEILING_RATE = 1 / ((5 * 134.7 + 5 * 297.0) * 1e-12)
 # Until milestone M3 this was also the assumption for GPT-2 124M, which is why model/m2_guest.py,
 # reporting what was estimated before the checked guest existed, reads it. ----
 INSTR_PER_VALUE = (5, 10, 40)
-RTX5090_USD_PER_HOUR = 0.602074         # ethproofs rental index, week of 16 Nov 2026 (asserted)
+# No price per GPU-hour is used: until 27 Nov 2026 a rental index stood here and the lines below printed
+# dollars beside the GPU time. Both were taken out at milestone M11 (plan/DECISIONS.md, D-014).
 
 # ---- THE GUESSES BEFORE MILESTONE M3, replaced by measured rates (see `measured` below). They are
 # kept for one purpose: model/m2_guest.py and model/m3_checked.py print what the estimate was
@@ -242,7 +243,6 @@ def main():
     g = gpt2()
     print("== GPT-2 124M at 512 + 512 tokens (parameters %.4e, MACs %.3e, nonlinear values %.3e)"
           % (g["params"], g["macs"], g["values"]))
-    usd = RTX5090_USD_PER_HOUR / 3600
     d1 = 4.875 * g["macs"]
     d1_run = r["design1_projected"]
     d2 = design2(g, r, r["per_value"], r["weights_cycles"])
@@ -261,12 +261,11 @@ def main():
               f"estimate of design 1: {d1 / d2_cycles:.1f} (derived)")
     else:
         d2_cycles, d2_grade = d2["total"], "projected cycles: the request of 512 + 512 tokens is not in the run file"
-    print(f"  GPU time and rental cost at each published rate, at ${RTX5090_USD_PER_HOUR} per RTX 5090-hour "
-          f"(projected; design 2 from the {d2_grade})")
+    print(f"  GPU time at each published rate (projected; design 2 from the {d2_grade})")
     for name, rate in RATES.items():
-        print(f"  {name}: design 1 {d1:.2e} cycles = {d1 / rate / 3600:.1f} GPU-h (${d1 / rate * usd:.2f}); "
-              f"from the M2 run {d1_run:.2e} cycles = {d1_run / rate / 3600:.1f} GPU-h (${d1_run / rate * usd:.2f})")
-        print(f"      design 2: {d2_cycles:.2e} cycles = {d2_cycles / rate / 60:.0f} GPU-min (${d2_cycles / rate * usd:.2f})")
+        print(f"  {name}: design 1 {d1:.2e} cycles = {d1 / rate / 3600:.1f} GPU-h; "
+              f"from the M2 run {d1_run:.2e} cycles = {d1_run / rate / 3600:.1f} GPU-h")
+        print(f"      design 2: {d2_cycles:.2e} cycles = {d2_cycles / rate / 60:.0f} GPU-min")
     print("== hints: how many values the host hands to the guest (derived), and what they cost in the guest")
     for name, n, guess, grade in (("GPT-2 124M", g["hinted"], GUESS_HINT_CYCLES_GPT2, "derived from the measured rates"),
                                   ("Llama 3.1 8B", m["hinted"], GUESS_HINT_CYCLES_LLAMA, "projected")):
@@ -277,7 +276,7 @@ def main():
         rate = RATES["Airbender, 35.1 M/s (asserted, self-reported)"]
         t = one / rate
         print(f"== Llama 3.1 8B, design 2 at {ipv:.4g} cycles per nonlinear value and 35.1 M cycles per second: "
-              f"{one / rate / B:.2e} x = {t:,.0f} GPU-s = {t / 3600:.1f} GPU-h (${t * usd:.2f}) (projected)")
+              f"{one / rate / B:.2e} x = {t:,.0f} GPU-s = {t / 3600:.1f} GPU-h (projected)")
 
 
 if __name__ == "__main__":

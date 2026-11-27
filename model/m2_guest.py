@@ -464,11 +464,9 @@ def report(path):
           f"{designs.INSTR_PER_VALUE[1]} and {cases[1]:.2e} at {designs.INSTR_PER_VALUE[2]} instructions per value "
           f"(projected at milestone M2; milestone M3 measured the checked guest: model/m3_checked.py)")
     sp1_rate = designs.RATES["SP1, 7.83 M/s (asserted, self-reported)"]
-    usd = designs.RTX5090_USD_PER_HOUR
     print(f"   at SP1's published 7.83 M cycles per second per GPU (asserted; Ethereum blocks, not this "
-          f"workload): {p_total / sp1_rate / 3600:.1f} GPU-hours, ${p_total / sp1_rate / 3600 * usd:.2f} at "
-          f"${usd} per RTX 5090-hour (projected), beside {estimate_d1 / sp1_rate / 3600:.1f} GPU-hours and "
-          f"${estimate_d1 / sp1_rate / 3600 * usd:.2f} for the estimate")
+          f"workload): {p_total / sp1_rate / 3600:.1f} GPU-hours (projected), beside "
+          f"{estimate_d1 / sp1_rate / 3600:.1f} GPU-hours for the estimate")
 
     # ---- wall time and memory ----
     wall = float(run["wall_s"])

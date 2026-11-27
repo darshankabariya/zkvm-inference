@@ -48,8 +48,9 @@ What was done and found, newest last. Figures carry the grades defined in the RE
     training verification (June 2026), a tensor-instruction system built on Jolt (February 2026), and the
     random-projection check inside EZKL and the SASH prover. No built and measured implementation of design 2
     or 3 on a general-purpose GPU zkVM was found (`docs/03-prior-art.md`).
-11. For GPT-2 124M, design 2 is estimated at 6 to 55 GPU-minutes per reply depending on the zkVM, under a
-    dollar at current rental prices. Compute is not the obstacle; engineering is.
+11. For GPT-2 124M, design 2 is estimated at 6 to 55 GPU-minutes per reply depending on the zkVM. (A
+    figure in dollars at a rental index stood here until 27 Nov 2026: `plan/DECISIONS.md`, D-014.) Compute is
+    not the obstacle; engineering is.
 
 ### Contradictions between sources, left open
 
@@ -931,7 +932,7 @@ takes 24,116,716,849 cycles for the request of 16 + 16 tokens where the guest of
   (`docs/04-zkvm-choice.md`, `plan/ARCHITECTURE.md`); the 9,854,525,072 bytes of the M0 case inside the
   M2 suite are beside the other figures for that case (`docs/04-zkvm-choice.md`); the rows of the cost
   table that assume rented RTX 5090 cards are named correctly (`plan/ARCHITECTURE.md`); `docs/README.md`
-  describes `docs/04` by all it holds; the scripts print the rental price as used, 0.602074; the link to
+  describes `docs/04` by all it holds; the scripts print the rental price as used (its value stood here until 27 Nov 2026; D-014); the link to
   GPT-2's licence is to the pinned commit (`docs/06-sources.md`); the comment in `crates/model/Cargo.toml`
   is current; `README.md` says that a shell that does not read the profile needs `scripts/env.sh`.
 
@@ -2371,8 +2372,8 @@ of the full request at M8) and its average utilisation (46.4 %). The bounds, der
 1.32 times faster if only the fully idle time went, at most 2.16 times if the GPU were busy all the time. M9 first
 reads SP1's GPU server in its source, which is in SP1's repository under `sp1-gpu/` and not, as `CLAUDE.md` says,
 nowhere to be read; then proves 16 + 16 tokens under several configurations of machine, CPU count and settings,
-and the full request once with the best. It changes no program. The rental stays with the provider of M5 to M8
-through a second account of the owner's; at most US$10 for all of M9. Plan: `plan/BUILD-PLAN.md`, "Milestone
+and the full request once with the best. It changes no program. The rental stays with the provider of M5 to M8;
+at most US$10 for all of M9. Plan: `plan/BUILD-PLAN.md`, "Milestone
 M9"; prompt: `plan/BUILD-SESSION-PROMPT.md`, "Prompt for milestone M9".
 
 ## 25 Nov 2026: milestone M9, feed the GPU

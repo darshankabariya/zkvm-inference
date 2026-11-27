@@ -4,6 +4,10 @@ Date: 22 Nov 2026. Milestone M3 of `plan/BUILD-PLAN.md` (the checked guest, desi
 passed.** The stop rule of M3 did not fire: checked mode took 22,108,731,834 cycles for the request of
 512 + 512 tokens (measured, section 4), against a limit of 2.6 x 10^11.
 
+Changed on 27 Nov 2026, at milestone M11, on decision D-014 (`plan/DECISIONS.md`): in section 6, the nine lines of
+`model/designs.py` that gave a rental cost in dollars beside a GPU time are shown as the script prints them now,
+without it. Nothing else of this record was changed; the commits before that one hold the lines as they were.
+
 Everything below ran in SP1's local executor on a laptop. Nothing was proved and no GPU was used. These
 figures are measurements of this project's guest program; they are not a benchmark of SP1. **No security
 claim is made for the check** that mode checked applies to its hints: `specs/SPEC-0002-checked-matmul.md`
@@ -1474,18 +1478,18 @@ $ python3 -I model/designs.py
   design 2 at the measured rates, in cycles: weight pass 2.350e+09 | per-token sums 3.191e+09 | attention checks 3.752e+09 | challenges 1.129e+08 | hints 2.960e+09 | weights hash 4.525e+08 | nonlinear values 8.418e+09 | total 2.124e+10 (derived)
   design 2, the run itself: 22,108,731,834 cycles and 31,330,818,140 PGU for 512 + 512 tokens in SP1's executor (measured), of which 872,001,056 cycles hash the logits, a test aid that a prover would drop: 21,236,730,778 without it (derived). The formula gives 1.0000 times that
   design 1 projected over design 2 measured: 38.9 times the cycles; over the estimate of design 1: 25.7 (derived)
-  GPU time and rental cost at each published rate, at $0.602074 per RTX 5090-hour (projected; design 2 from the measured cycles)
-  Airbender, 35.1 M/s (asserted, self-reported): design 1 5.67e+11 cycles = 4.5 GPU-h ($2.70); from the M2 run 8.60e+11 cycles = 6.8 GPU-h ($4.10)
-      design 2: 2.21e+10 cycles = 10 GPU-min ($0.11)
-  OpenVM, 19.4 M/s (asserted, vendor post): design 1 5.67e+11 cycles = 8.1 GPU-h ($4.89); from the M2 run 8.60e+11 cycles = 12.3 GPU-h ($7.41)
-      design 2: 2.21e+10 cycles = 19 GPU-min ($0.19)
-  SP1, 7.83 M/s (asserted, self-reported): design 1 5.67e+11 cycles = 20.1 GPU-h ($12.12); from the M2 run 8.60e+11 cycles = 30.5 GPU-h ($18.37)
-      design 2: 2.21e+10 cycles = 47 GPU-min ($0.47)
+  GPU time at each published rate (projected; design 2 from the measured cycles)
+  Airbender, 35.1 M/s (asserted, self-reported): design 1 5.67e+11 cycles = 4.5 GPU-h; from the M2 run 8.60e+11 cycles = 6.8 GPU-h
+      design 2: 2.21e+10 cycles = 10 GPU-min
+  OpenVM, 19.4 M/s (asserted, vendor post): design 1 5.67e+11 cycles = 8.1 GPU-h; from the M2 run 8.60e+11 cycles = 12.3 GPU-h
+      design 2: 2.21e+10 cycles = 19 GPU-min
+  SP1, 7.83 M/s (asserted, self-reported): design 1 5.67e+11 cycles = 20.1 GPU-h; from the M2 run 8.60e+11 cycles = 30.5 GPU-h
+      design 2: 2.21e+10 cycles = 47 GPU-min
 == hints: how many values the host hands to the guest (derived), and what they cost in the guest
   GPT-2 124M: 1.96e+08 hinted values = 0.78 GB as int32; at 15.13 cycles per value 2.96e+09 cycles (derived from the measured rates); the guess before milestone M3 was 1.0e+09
   Llama 3.1 8B: 2.15e+09 hinted values = 8.59 GB as int32; at 15.13 cycles per value 3.25e+10 cycles (projected); the guess before milestone M3 was 1.5e+10
-== Llama 3.1 8B, design 2 at 10 cycles per nonlinear value and 35.1 M cycles per second: 2.24e+05 x = 9,643 GPU-s = 2.7 GPU-h ($1.61) (projected)
-== Llama 3.1 8B, design 2 at 19.08 cycles per nonlinear value and 35.1 M cycles per second: 2.57e+05 x = 11,067 GPU-s = 3.1 GPU-h ($1.85) (projected)
+== Llama 3.1 8B, design 2 at 10 cycles per nonlinear value and 35.1 M cycles per second: 2.24e+05 x = 9,643 GPU-s = 2.7 GPU-h (projected)
+== Llama 3.1 8B, design 2 at 19.08 cycles per nonlinear value and 35.1 M cycles per second: 2.57e+05 x = 11,067 GPU-s = 3.1 GPU-h (projected)
 ```
 
 - The second block of this output is clause 3 of the exit test in its final form: the rates of the run

@@ -190,7 +190,7 @@ statement), then part B. My go-ahead for the rentals is given now, in advance: a
 every machine together, and at most three rentals. You may register the laptop's existing SSH public key
 (~/.ssh/id_ed25519.pub) with the rental account. Do not wait for a yes to the cost statement: write it into
 your report, and rent only if the estimate with a 30 % margin fits what is left of the cap. Use the rental
-CLI that is installed (~/.local/bin/vastai, version 1.8.3): do not upgrade it, never print its key, and
+CLI that is installed (its path and version stood here until 27 Nov 2026; D-014): do not upgrade it, never print its key, and
 record nothing of the rental (provider, account, host, address, price, credit) in a tracked file. Give each
 machine back as soon as its files are copied off and checked, and confirm at the end that no instance is
 left running.
@@ -264,7 +264,7 @@ The model is Gemma 3 270M, my choice for its name: do not switch to another mode
 stop and report.
 Do not wait for a yes to the cost statement: write it into your report, and rent only if the estimate with a 30 %
 margin fits what is left of the cap and part A's stop rules did not fire. Use the rental CLI that is installed
-(~/.local/bin/vastai): do not upgrade it, never print its key, and record nothing of the rental (provider,
+(its path stood here until 27 Nov 2026; D-014): do not upgrade it, never print its key, and record nothing of the rental (provider,
 account, host, address, price, credit) in a tracked file. Give each machine back as soon as its files are copied
 off and checked, and confirm at the end that no instance is left running.
 

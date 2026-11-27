@@ -264,7 +264,7 @@ Planned by the session that directs the build, on the owner's decisions of 24 an
 the three things to try, in this order, are a better machine, the GPU's fully idle time, and its average
 utilisation. M9 tries the first with rented machines and the other two with SP1's own settings. It changes no
 program: the guest of M7, its key in `crates/verifier/program.txt` and every recorded figure stay as they are.
-GPU work stays with the provider of M5 to M8, through a second account of the owner's; its terms were read for
+GPU work stays with the provider of M5 to M8; its terms were read for
 M5 (`research/evidence/sp1-findings.md`, section H13), so no new reading is needed.
 
 ### What is known before starting (with sources)
