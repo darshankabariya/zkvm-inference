@@ -51,6 +51,36 @@ fn reduce_equals_python() {
 }
 
 #[test]
+fn the_seed_of_a_batch_equals_python() {
+    // Milestone M12: the seed of a batch of requests. `batchseed C S D N P1 R1 ... PN RN seed`.
+    let all = cases("batchseed", 0);
+    assert!(all.len() >= 6);
+    let ids = |text: &str| -> Vec<u32> { text.split(',').map(|t| t.parse().unwrap()).collect() };
+    let mut seeds = Vec::new();
+    for case in &all {
+        let w = &case[0];
+        let n: usize = w[4].parse().unwrap();
+        assert_eq!(w.len(), 6 + 2 * n, "{w:?}");
+        let tokens: Vec<(Vec<u32>, Vec<u32>)> = (0..n)
+            .map(|i| (ids(&w[5 + 2 * i]), ids(&w[6 + 2 * i])))
+            .collect();
+        let requests: Vec<(&[u32], &[u32])> =
+            tokens.iter().map(|(p, r)| (&p[..], &r[..])).collect();
+        let seed = Seed::of_batch(&digest32(&w[1]), &unhex(&w[2]), &requests, &digest32(&w[3]));
+        assert_eq!(seed.0, digest32(&w[5 + 2 * n]), "{w:?}");
+        // A batch of one is the request alone.
+        if n == 1 {
+            let alone = Seed::new(&digest32(&w[1]), &unhex(&w[2]), &tokens[0].0, &tokens[0].1, &digest32(&w[3]));
+            assert_eq!(alone, seed);
+        }
+        seeds.push(seed);
+    }
+    // The first three lines hold the same five tokens: as one request, as two, and as the same
+    // two in the other order. Where a request ends and which comes first are part of the seed.
+    assert!(seeds[0] != seeds[1] && seeds[1] != seeds[2] && seeds[0] != seeds[2]);
+}
+
+#[test]
 fn seed_equals_python() {
     let all = cases("seed", 0);
     assert!(all.len() >= 6);

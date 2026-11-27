@@ -100,7 +100,7 @@ fn the_command_writes_a_proof_file_and_one_result_line() {
         " peak_rss_bytes=",
         " gpu_server_peak_rss_bytes=",
         " proof_bytes=",
-        " public_values_bytes=126 ",
+        " public_values_bytes=134 ",
         &format!(" vkey={}", recorded.vkey_bytes32),
     ] {
         assert!(results[0].contains(field), "{field:?} in {}", results[0]);

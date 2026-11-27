@@ -24,6 +24,14 @@
 //! `intgpt2_check::digest` of the logits, the sponge over SP1's Poseidon2 precompile that also
 //! gives the digest of the hints; until then it was the SHA-256 of their bytes.
 //!
+//! Since milestone M12 the claim is a batch of one or more requests on one model
+//! (`intgpt2_claim::Batch`), and one run, so one proof, is about all of them. The guest hashes
+//! and loads the weights file once, runs the requests one after the other, each from an empty
+//! state, and commits the batch followed by one digest of logits for each request, in their
+//! order. In mode checked the hints of all requests are one buffer with one digest and one seed,
+//! and the pass over a weight matrix is made once, at the first product with that matrix
+//! (`specs/SPEC-0002-checked-matmul.md`, section 10). One request is a batch of one.
+//!
 //! Two modes behind one field of the claim. The mode decides which implementation of
 //! `intgpt2_model::Products` the forward pass gets, and what the guest reads for it; the forward
 //! pass itself is the same code in both.
@@ -55,8 +63,8 @@
 sp1_zkvm::entrypoint!(main);
 
 use intgemma3_model::{Model, SEMANTICS_ID};
-use intgpt2_check::{calls, checked_with_shape, Marks, Part, Seed, Sponge, RATE};
-use intgpt2_claim::{Claim, MODE_CHECKED, MODE_PLAIN};
+use intgpt2_check::{calls, Checked, Marks, Part, Seed, Sponge, RATE};
+use intgpt2_claim::{Batch, Request, MODE_CHECKED, MODE_PLAIN};
 use intgpt2_model::{prim, Direct, Kind, NoObserver, ProductId, Products};
 use sha2::{Digest, Sha256};
 use sp1_zkvm::io;
@@ -237,14 +245,13 @@ impl<P: Products> Products for Tracked<P> {
     }
 }
 
-/// Steps 5 and 6: the forward pass over the prompt followed by the reply, and the arg-max rule
-/// at every reply position. Returns the digest of the logits it compared, and `prod` as the
-/// forward pass left it.
-fn run<P: Products>(model: &Model, claim: &Claim, prod: P) -> ([u8; 32], P) {
-    let (p, r) = (claim.prompt.len(), claim.reply.len());
-    let tokens: Vec<u32> = claim.prompt.iter().chain(&claim.reply).copied().collect();
+/// Steps 5 and 6 for one request: the forward pass over its prompt followed by its reply, and the
+/// arg-max rule at every reply position. Returns the digest of the logits it compared. `prod`
+/// goes on from one request of a batch to the next.
+fn run<P: Products>(model: &Model, request: &Request, prod: &mut Tracked<P>) -> [u8; 32] {
+    let (p, r) = (request.prompt.len(), request.reply.len());
+    let tokens: Vec<u32> = request.prompt.iter().chain(&request.reply).copied().collect();
     let vocab = model.w.cfg.vocab;
-    let mut prod = Tracked::new(prod);
     let mut st = model.start();
 
     // One pass over the p + r positions, in the calls of `intgpt2_check::calls`: three, because
@@ -263,7 +270,7 @@ fn run<P: Products>(model: &Model, claim: &Claim, prod: P) -> ([u8; 32], P) {
                 &mut st,
                 &tokens[call.first..call.end],
                 call.logits(),
-                &mut prod,
+                prod,
                 &mut NoObserver,
             )
             .expect("a token id or the number of positions is outside what the model accepts");
@@ -276,7 +283,7 @@ fn run<P: Products>(model: &Model, claim: &Claim, prod: P) -> ([u8; 32], P) {
 
     start(&ARGMAX);
     assert!(logits.len() == r * vocab);
-    for (row, &token) in logits.chunks_exact(vocab).zip(&claim.reply) {
+    for (row, &token) in logits.chunks_exact(vocab).zip(&request.reply) {
         assert!(
             prim::argmax(row) as u32 == token,
             "a reply token is not the top token of the logits before it"
@@ -289,7 +296,7 @@ fn run<P: Products>(model: &Model, claim: &Claim, prod: P) -> ([u8; 32], P) {
     start(&LOGITS_DIGEST);
     let digest = intgpt2_check::digest(Precompile(Poseidon2State::default()), &logits);
     end(&LOGITS_DIGEST);
-    (digest, prod.inner)
+    digest
 }
 
 /// SP1's Poseidon2 precompile as the permutation of `intgpt2_check::digest`: SP1's own sponge
@@ -342,12 +349,13 @@ pub fn main() {
     start(&EMPTY);
     end(&EMPTY);
 
-    // Step 1: the public inputs. They come from the input stream, which whoever runs the prover
-    // controls; step 7 commits the same bytes, so the public values say what this run was about.
+    // Step 1: the public inputs: a batch of one or more requests on one model (`intgpt2_claim`).
+    // They come from the input stream, which whoever runs the prover controls; step 7 commits
+    // the same bytes, so the public values say what this run was about.
     let claim_bytes = io::read_vec();
-    let claim = Claim::decode(&claim_bytes).expect("the first input is not a claim");
+    let batch = Batch::decode(&claim_bytes).expect("the first input is not a claim");
     assert!(
-        claim.semantics == SEMANTICS_ID.as_bytes(),
+        batch.semantics == SEMANTICS_ID.as_bytes(),
         "the claim names a semantics identifier this program does not implement"
     );
 
@@ -357,7 +365,7 @@ pub fn main() {
     let digest: [u8; 32] = Sha256::digest(&weights).into();
     end(&HASH_WEIGHTS);
     assert!(
-        digest == claim.commitment,
+        digest == batch.commitment,
         "the SHA-256 of the weights file is not the model commitment"
     );
     start(&LOAD_WEIGHTS);
@@ -365,54 +373,70 @@ pub fn main() {
     end(&LOAD_WEIGHTS);
 
     // The mode chooses the implementation of the matrix products, and nothing else of the
-    // forward pass.
-    let logits_digest = match claim.mode {
-        MODE_PLAIN => run(&model, &claim, Direct).0,
+    // forward pass. Either way the requests of the batch are run one after the other, each from
+    // an empty state, and one digest of logits is kept for each.
+    let logits_digests: Vec<[u8; 32]> = match batch.mode {
+        MODE_PLAIN => {
+            let mut prod = Tracked::new(Direct);
+            batch
+                .requests
+                .iter()
+                .map(|request| run(&model, request, &mut prod))
+                .collect()
+        }
         MODE_CHECKED => {
-            // Step 3: all hints, read as one buffer, looked at as 32-bit values where they lie,
-            // and hashed into one digest before any challenge exists.
+            // Step 3: all hints of all requests, read as one buffer, looked at as 32-bit values
+            // where they lie, and hashed into one digest before any challenge exists.
             let hint_bytes = io::read_vec();
             let hints = as_i32s(&hint_bytes);
             start(&HASH_HINTS);
             let digest = intgpt2_check::digest(Precompile(Poseidon2State::default()), hints);
             end(&HASH_HINTS);
             report_hints_digest(&digest);
-            // Step 4: the seed of every challenge, from the claim and that digest. The challenge
+            // Step 4: the seed of every challenge, from the batch and that digest. The challenge
             // vectors themselves are expanded from the seed when a check first needs them; each
-            // is a function of the seed and of the label of its check alone.
+            // is a function of the seed and of the label of its check alone, and the requests of
+            // a batch share them.
             start(&DERIVE_SEED);
-            let seed = Seed::new(
-                &claim.commitment,
-                &claim.semantics,
-                &claim.prompt,
-                &claim.reply,
-                &digest,
-            );
+            let requests: Vec<(&[u32], &[u32])> = batch
+                .requests
+                .iter()
+                .map(|request| (&request.prompt[..], &request.reply[..]))
+                .collect();
+            let seed = Seed::of_batch(&batch.commitment, &batch.semantics, &requests, &digest);
             end(&DERIVE_SEED);
-            // Step 5, with every product taken from the hints and checked. `checked_with_shape`
-            // requires the hints to have exactly the length the request implies for the sizes of
-            // this model's products; a failed check panics.
-            let checked = checked_with_shape(
+            // Step 5, with every product taken from the hints and checked. `Checked::batch`
+            // requires the hints to have exactly the length the requests imply for the sizes of
+            // this model's products; a failed check panics. The pass over a weight matrix is made
+            // once, at the first product with that matrix, whichever request that is in.
+            let checked = Checked::batch(
                 seed,
                 hints,
                 &model.w.cfg.shape(),
-                claim.prompt.len(),
-                claim.reply.len(),
+                &batch.sizes(),
                 PartRegions,
             )
             .expect("the hints do not have the length the request implies")
             .panic_on_failure();
-            let (logits_digest, checked) = run(&model, &claim, checked);
+            let mut prod = Tracked::new(checked);
+            let mut digests = Vec::with_capacity(batch.requests.len());
+            for (i, request) in batch.requests.iter().enumerate() {
+                prod.inner
+                    .begin(i, request.prompt.len(), request.reply.len());
+                digests.push(run(&model, request, &mut prod));
+            }
             // Every hint must have been used.
-            checked.finish().expect("hints are left over");
-            logits_digest
+            prod.inner.finish().expect("hints are left over");
+            digests
         }
-        _ => unreachable!("Claim::decode accepts no other mode"),
+        _ => unreachable!("Batch::decode accepts no other mode"),
     };
 
     // Step 7: the public values.
     start(&COMMIT);
     io::commit_slice(&claim_bytes);
-    io::commit_slice(&logits_digest);
+    for digest in &logits_digests {
+        io::commit_slice(digest);
+    }
     end(&COMMIT);
 }

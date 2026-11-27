@@ -158,7 +158,7 @@ fn every_changed_hint_is_rejected() {
             let mut wrong = hints.clone();
             wrong[at] = wrong[at].wrapping_add(if at % 2 == 0 { 1 } else { -1 });
             match checked(&model, &data, req, &wrong) {
-                Err(Failure::Check { kind, .. }) => {
+                Err(Failure::Check { request: 0, kind, .. }) => {
                     seen.insert(format!("{kind:?}"));
                 }
                 other => panic!(
@@ -190,6 +190,7 @@ fn the_failure_names_the_product_and_the_position() {
     assert_eq!(
         checked(&model, &data, req, &wrong).unwrap_err(),
         Failure::Check {
+            request: 0,
             kind: Kind::Attn,
             block: 0,
             head: 0,
@@ -202,6 +203,7 @@ fn the_failure_names_the_product_and_the_position() {
     assert_eq!(
         checked(&model, &data, req, &wrong).unwrap_err(),
         Failure::Check {
+            request: 0,
             kind: Kind::Attn,
             block: 0,
             head: 0,
@@ -214,6 +216,7 @@ fn the_failure_names_the_product_and_the_position() {
     assert_eq!(
         checked(&model, &data, req, &wrong).unwrap_err(),
         Failure::Check {
+            request: 0,
             kind: Kind::Scores,
             block: 0,
             head: 0,
@@ -227,6 +230,7 @@ fn the_failure_names_the_product_and_the_position() {
     assert_eq!(
         checked(&model, &data, req, &wrong).unwrap_err(),
         Failure::Check {
+            request: 0,
             kind: Kind::MlpProj,
             block: cfg.n_layer - 1,
             head: 0,

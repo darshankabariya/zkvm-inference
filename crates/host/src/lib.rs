@@ -14,7 +14,7 @@ pub mod tamper;
 use std::fmt::Write as _;
 
 use intgpt2_check::{Failure, NoMarks, Recording, Seed, Stats, ValuesDigest};
-use intgpt2_claim::{Claim, MODE_PLAIN};
+use intgpt2_claim::{Batch, Claim, MODE_PLAIN};
 use intgpt2_model::product::{self, ProductId, Products};
 use intgpt2_model::{prim, Logits, NoObserver, Observer, Stage};
 use sha2::{Digest, Sha256};
@@ -614,7 +614,9 @@ pub enum Rejected {
     Input(String),
     /// The hints have another length than the request implies, a check failed, or hints are left.
     Check(Failure),
-    /// Every check passed, and the reply token at this index is not the top token.
+    /// Every check passed, and the reply token at this index is not the top token. In a batch
+    /// the index is that of the token in its own request, and [`BatchRejected::request`] names
+    /// the request.
     Reply(usize),
 }
 
@@ -634,63 +636,151 @@ pub struct CheckedRun {
     pub stats: Stats,
 }
 
-/// Mode checked, natively, step for step as the guest does it: the commitment, the digest of the
-/// hints, the seed, the forward pass with every product taken from the hints and checked, the
-/// arg-max rule. Single-threaded. The guest stops at the first failure; this reports it.
+/// What the native run of mode checked found on a batch of requests (milestone M12).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BatchRun {
+    /// The digest of the hints of all requests, one after the other.
+    pub hints_digest: [u8; 32],
+    /// The seed of the challenges of the batch.
+    pub seed: [u8; 32],
+    /// For each request in order, the logits at its reply positions, computed with the hinted
+    /// products, and their SHA-256.
+    pub logits: Vec<Vec<i32>>,
+    pub logits_digests: Vec<[u8; 32]>,
+    /// Hints taken, challenges derived, multiply-accumulates made, over the whole batch.
+    pub stats: Stats,
+}
+
+/// Why the native run of a batch does not accept, and in which request, where the reason is one
+/// of a request: a token out of range, or a reply token that is not the top token. A failed check
+/// names its request itself (`Failure::Check`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BatchRejected {
+    pub request: Option<usize>,
+    pub why: Rejected,
+}
+
+/// Mode checked on a batch, natively, step for step as the guest does it: the commitment, the
+/// digest of the hints of all requests, the seed, then for each request in order the forward
+/// pass with every product taken from the hints and checked and the arg-max rule; last, that
+/// every hint was used. Single-threaded. The guest stops at the first failure; this reports it.
 ///
 /// `digest` gives the digest of the hints. The guest's is SP1's Poseidon2, which this crate cannot
 /// compute: it needs nothing of SP1. `crates/sp1` passes SP1's permutation natively
 /// (`intgpt2_sp1::digest`), so a run made there derives the guest's seed and challenges; a test
 /// here may pass a stand-in, which gives other challenges and the same verdict for honest hints.
-pub fn check_hints(
+pub fn check_batch(
     weights_file: &[u8],
-    claim: &Claim,
+    batch: &Batch,
     hints: &[i32],
     digest: &dyn ValuesDigest,
-) -> Result<CheckedRun, Rejected> {
-    let input = |text: String| Rejected::Input(text);
-    if claim.commitment != commitment(weights_file) {
+) -> Result<BatchRun, BatchRejected> {
+    let whole = |why: Rejected| BatchRejected { request: None, why };
+    let input = |text: String| whole(Rejected::Input(text));
+    if batch.commitment != commitment(weights_file) {
         return Err(input("the commitments differ".to_string()));
     }
     let model = AnyModel::new(weights_file).map_err(|e| input(format!("weights file: {e:?}")))?;
-    if claim.semantics != model.semantics_id().as_bytes() {
+    if batch.semantics != model.semantics_id().as_bytes() {
         return Err(input(format!(
             "the semantics identifier is not {}",
             model.semantics_id()
         )));
     }
     let hints_digest = digest.digest(hints);
-    let seed = Seed::new(
-        &claim.commitment,
-        &claim.semantics,
-        &claim.prompt,
-        &claim.reply,
-        &hints_digest,
-    );
-    let (p, r) = (claim.prompt.len(), claim.reply.len());
+    let requests: Vec<(&[u32], &[u32])> = batch
+        .requests
+        .iter()
+        .map(|r| (&r.prompt[..], &r.reply[..]))
+        .collect();
+    let seed = Seed::of_batch(&batch.commitment, &batch.semantics, &requests, &hints_digest);
     let mut checked = model
-        .checked(seed, hints, p, r, NoMarks)
-        .map_err(Rejected::Check)?;
-    let logits = model
-        .run(&claim.prompt, &claim.reply, &mut checked)
-        .map_err(|e| input(format!("{e:?}")))?;
-    let stats = checked.finish().map_err(Rejected::Check)?;
-    for (i, (row, &token)) in logits
-        .chunks_exact(model.vocab())
-        .zip(&claim.reply)
-        .enumerate()
-    {
-        if prim::argmax(row) as u32 != token {
-            return Err(Rejected::Reply(i));
+        .checked_batch(seed, hints, &batch.sizes(), NoMarks)
+        .map_err(|f| whole(Rejected::Check(f)))?;
+    let (mut all, mut digests) = (Vec::new(), Vec::new());
+    for (n, request) in batch.requests.iter().enumerate() {
+        let of = |why: Rejected| BatchRejected {
+            request: Some(n),
+            why,
+        };
+        checked.begin(n, request.prompt.len(), request.reply.len());
+        let logits = model
+            .run(&request.prompt, &request.reply, &mut checked)
+            .map_err(|e| of(Rejected::Input(format!("{e:?}"))))?;
+        // The guest panics at the first check that fails, inside the forward pass: before the
+        // arg-max rule of this request and before anything of the next one.
+        if let Some(failure) = checked.failed() {
+            return Err(whole(Rejected::Check(failure)));
         }
+        for (i, (row, &token)) in logits
+            .chunks_exact(model.vocab())
+            .zip(&request.reply)
+            .enumerate()
+        {
+            if prim::argmax(row) as u32 != token {
+                return Err(of(Rejected::Reply(i)));
+            }
+        }
+        digests.push(sha256_i32(&logits));
+        all.push(logits);
     }
-    Ok(CheckedRun {
+    let stats = checked.finish().map_err(|f| whole(Rejected::Check(f)))?;
+    Ok(BatchRun {
         hints_digest,
         seed: seed.0,
-        logits_digest: sha256_i32(&logits),
-        logits,
+        logits: all,
+        logits_digests: digests,
         stats,
     })
+}
+
+/// Mode checked on one request, natively: [`check_batch`] on the batch of that request.
+pub fn check_hints(
+    weights_file: &[u8],
+    claim: &Claim,
+    hints: &[i32],
+    digest: &dyn ValuesDigest,
+) -> Result<CheckedRun, Rejected> {
+    let mut run =
+        check_batch(weights_file, &Batch::of(claim), hints, digest).map_err(|e| e.why)?;
+    Ok(CheckedRun {
+        hints_digest: run.hints_digest,
+        seed: run.seed,
+        logits_digest: run.logits_digests[0],
+        logits: run.logits.swap_remove(0),
+        stats: run.stats,
+    })
+}
+
+/// The hints of a batch: those of its requests, one after the other, each from the native forward
+/// pass of [`witness`]. Also, for each request, what [`witness`] says of it, with its hints moved
+/// into the hints of the batch and their number in their place.
+pub fn witness_batch<P: Products>(
+    weights_file: &[u8],
+    batch: &Batch,
+    prod: &mut P,
+) -> Result<(Vec<i32>, Vec<RequestWitness>), String> {
+    let mut hints = Vec::new();
+    let mut each = Vec::with_capacity(batch.requests.len());
+    for request in &batch.requests {
+        let mut w = witness(weights_file, &request.prompt, &request.reply, prod)?;
+        each.push(RequestWitness {
+            hints: w.hints.len(),
+            logits_digest: w.logits_digest,
+            top: w.top,
+        });
+        hints.append(&mut w.hints);
+    }
+    Ok((hints, each))
+}
+
+/// One request of [`witness_batch`]: how many of the hints of the batch are its own, the SHA-256
+/// of its logits at the positions that predict a reply token, and its top tokens there.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RequestWitness {
+    pub hints: usize,
+    pub logits_digest: [u8; 32],
+    pub top: Vec<u32>,
 }
 
 /// The line both `intgpt2 witness` and `intgpt2-sp1 check` print about a set of hints. The SHA-256

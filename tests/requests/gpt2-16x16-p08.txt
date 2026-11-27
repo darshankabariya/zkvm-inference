@@ -1,0 +1,7 @@
+# A request: the first 16 tokens of sequence p08 of tests/prompts/prompts.tokens.txt as the prompt,
+# and the greedy reply of 16 tokens that the integer model with this commitment
+# writes to them. Made by: intgpt2 make-request (crates/host).
+commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+semantics intgpt2-v1
+prompt 20266 7361 393 4627 321 11 314 716 3597 284 1265 1771 262 5888 714 9117
+reply 262 640 329 262 9207 286 262 1492 284 262 1306 614 13 314 716 407

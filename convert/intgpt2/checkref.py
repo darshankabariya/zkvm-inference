@@ -36,7 +36,7 @@ import numpy as np
 from . import forward as F
 
 P = (1 << 61) - 1                 # the field (section 3)
-TAG = b"intgpt2-check-v2"         # first bytes of the message that gives the seed (section 6)
+TAG = b"intgpt2-check-v3"         # first bytes of the message that gives the seed (section 6); v3 since M12
 DIGESTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tests", "vectors", "digests.txt")
 ATTN, SCORES, MIX, PROJ, FC, MLP_PROJ, HEAD = 1, 2, 3, 4, 5, 6, 7   # the kinds of product, SPEC-0003 section 7
 
@@ -91,14 +91,21 @@ def u32(v):
     return struct.pack("<I", v)
 
 
-def seed(commitment, semantics, prompt, reply, digest):
-    """Section 6: SHA-256 of the tag, the model commitment, the semantics identifier, the prompt, the
-    reply and the digest of the hints. Lengths are little-endian uint32, as are token ids."""
+def seed_batch(commitment, semantics, requests, digest):
+    """Section 6: SHA-256 of the tag, the model commitment, the semantics identifier, the number of
+    requests, the prompt and the reply of each request in order, and the digest of the hints of all
+    of them. Lengths are little-endian uint32, as are token ids. `requests`: (prompt, reply) pairs."""
     assert len(commitment) == 32 and len(digest) == 32
-    msg = TAG + commitment + u32(len(semantics)) + semantics
-    for tokens in (prompt, reply):
-        msg += u32(len(tokens)) + b"".join(u32(t) for t in tokens)
+    msg = TAG + commitment + u32(len(semantics)) + semantics + u32(len(requests))
+    for prompt, reply in requests:
+        for tokens in (prompt, reply):
+            msg += u32(len(tokens)) + b"".join(u32(t) for t in tokens)
     return hashlib.sha256(msg + digest).digest()
+
+
+def seed(commitment, semantics, prompt, reply, digest):
+    """The seed of a run on one request: that of the batch of this one request."""
+    return seed_batch(commitment, semantics, [(prompt, reply)], digest)
 
 
 def challenge(seed_, kind, block, head, copy, e):
@@ -180,6 +187,12 @@ class _Products:
     def begin(self, first):
         self.step, self.first = 0, first
 
+    def begin_request(self, positions=None):
+        """The next request of a batch (milestone M12): the checks of the products with a weight
+        matrix keep their challenges and their pass; the attention checks keep their challenge
+        vectors, `self.r`, and start their sums again."""
+        self.u, self.z = {}, {}
+
     def where(self):
         """(kind, block) of the next call of a product function."""
         block, slot = divmod(self.step, 6)
@@ -225,7 +238,7 @@ class _Products:
             key = (block, h)
             if key not in self.r:
                 self.r[key] = challenges(self.seed, SCORES, block, h, self.positions)
-                self.u[key] = [(0, 0)] * dh
+            self.u.setdefault(key, [(0, 0)] * dh)
             r, at = self.r[key], 0
             for row in range(new):
                 i = self.first + row
@@ -302,23 +315,40 @@ def witness(model, prompt, reply):
     return rec.hints, logits
 
 
-def check(model, commitment, semantics, prompt, reply, hints, digest=None):
-    """Mode checked: every product taken from the hints and checked, then the arg-max rule. Returns
-    the logits at the reply positions; raises Rejected otherwise.
+def check_batch(model, commitment, semantics, requests, hints, digest=None):
+    """Mode checked on a batch (milestone M12; SPEC-0002, section 10): the hints are those of the
+    requests one after the other, one seed gives every challenge, the pass over a weight matrix is
+    made once, and for each request in order every product is taken from the hints and checked,
+    then the arg-max rule. `requests`: (prompt, reply) pairs. Returns the logits at the reply
+    positions of each request; raises Rejected otherwise.
 
-    `digest` is the digest of the hints; by default the one recorded for them
-    (`hints_digest`). A test that changes hints passes the digest of the honest hints instead,
-    because the digest of the changed ones is not recorded: the check then runs with the challenges
-    of the honest request, which a changed hint must fail all the same."""
-    if len(hints) != hint_len(model.cfg, len(prompt), len(reply)):
+    `digest` is the digest of the hints; by default the one recorded for them (`hints_digest`). A
+    test that changes hints, or whose hints are those of a batch that no file records, passes
+    another digest: the check then runs with other challenges, which honest hints pass and a
+    changed hint must fail all the same."""
+    if not requests or len(hints) != sum(hint_len(model.cfg, len(p), len(r)) for p, r in requests):
         raise Rejected("the hints do not have the length the request implies")
     if digest is None:
         digest = hints_digest(hints)
-    s = seed(commitment, semantics, prompt, reply, digest)
-    chk = _Products(model.cfg, "check", hints, s, len(prompt) + len(reply), module=_module(model))
-    logits = _run(model, prompt, reply, chk)
+    s = seed_batch(commitment, semantics, requests, digest)
+    positions = max(len(p) + len(r) for p, r in requests)
+    chk = _Products(model.cfg, "check", hints, s, positions, module=_module(model))
+    out = []
+    for n, (prompt, reply) in enumerate(requests):
+        chk.begin_request()
+        try:
+            logits = _run(model, prompt, reply, chk)
+        except Rejected as e:
+            raise Rejected(f"request {n}, {e}") from None
+        if [int(t) for t in F.argmax_lowest(logits)] != list(reply):
+            raise Rejected("a reply token is not the top token of the logits before it")
+        out.append(logits)
     if chk.at != len(hints):
         raise Rejected("hints left over")
-    if [int(t) for t in F.argmax_lowest(logits)] != list(reply):
-        raise Rejected("a reply token is not the top token of the logits before it")
-    return logits
+    return out
+
+
+def check(model, commitment, semantics, prompt, reply, hints, digest=None):
+    """Mode checked on one request: `check_batch` on the batch of that request. Returns the logits
+    at the reply positions; raises Rejected otherwise."""
+    return check_batch(model, commitment, semantics, [(prompt, reply)], hints, digest)[0]

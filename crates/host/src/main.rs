@@ -7,7 +7,7 @@
 //!   intgpt2 commit  --weights W
 //!   intgpt2 make-request --weights W --tokens F --id ID --prompt P [--new 16] [--threads N]
 //!   intgpt2 request --weights W --request R [--threads N]
-//!   intgpt2 witness --weights W --request R --out H [--threads N]
+//!   intgpt2 witness --weights W --request R [--request R]... --out H [--threads N]
 //!
 //! `digests` and `greedy` print what `python -I -m intgpt2.run` prints for the same arguments, so
 //! the two outputs can be compared with diff. `make-request` prints a request file: the first P
@@ -39,7 +39,7 @@ const USAGE: &str = "usage:
   intgpt2 commit  --weights FILE
   intgpt2 make-request --weights FILE --tokens FILE --id ID --prompt N [--new N] [--threads N]
   intgpt2 request --weights FILE --request FILE [--threads N]
-  intgpt2 witness --weights FILE --request FILE --out FILE [--threads N]";
+  intgpt2 witness --weights FILE --request FILE [--request FILE]... --out FILE [--threads N]";
 
 fn run() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -53,6 +53,8 @@ fn run() -> Result<(), String> {
     let (mut weights, mut tokens, mut layers, mut n_new, mut threads) =
         (None, None, false, 16usize, None);
     let (mut request, mut ident, mut n_prompt) = (None, None, None);
+    // Milestone M12: `witness` takes --request several times, for the hints of a batch.
+    let mut more_requests: Vec<String> = Vec::new();
     let mut out_file = None;
     let mut it = args[1..].iter();
     while let Some(arg) = it.next() {
@@ -66,7 +68,14 @@ fn run() -> Result<(), String> {
         match arg.as_str() {
             "--weights" => weights = Some(value("--weights")?),
             "--tokens" => tokens = Some(value("--tokens")?),
-            "--request" => request = Some(value("--request")?),
+            "--request" => {
+                let path = value("--request")?;
+                if request.is_some() {
+                    more_requests.push(path);
+                } else {
+                    request = Some(path);
+                }
+            }
             "--id" => ident = Some(value("--id")?),
             "--out" => out_file = Some(value("--out")?),
             "--layers" => layers = true,
@@ -106,36 +115,48 @@ fn run() -> Result<(), String> {
         }
         return Ok(());
     }
+    if mode != "witness" && !more_requests.is_empty() {
+        return Err(format!("only witness takes --request more than once\n{USAGE}"));
+    }
     if mode == "witness" {
-        let request = request.ok_or(USAGE)?;
-        let text = std::fs::read_to_string(&request).map_err(|e| format!("{request}: {e}"))?;
-        let claim = parse_request_file(&text)?;
-        if claim.commitment != commitment(&data) {
-            return Err(
-                "the request names another weights file: the commitments differ".to_string(),
-            );
-        }
+        let mut requests = vec![request.ok_or(USAGE)?];
+        requests.append(&mut more_requests);
         let model = AnyModel::new(&data).map_err(|e| format!("weights file: {e:?}"))?;
-        require_semantics(&model, &claim)?;
         print!("{}", header(&data, &model));
-        let positions = claim.prompt.len() + claim.reply.len();
         let out_file = out_file.ok_or(USAGE)?;
-        let w = witness(&data, &claim.prompt, &claim.reply, &mut prod)?;
-        let bytes = intgpt2_check::hints_to_bytes(&w.hints);
+        // The hints of a batch are those of its requests, one after the other, in the order of
+        // the options (SPEC-0002, section 10).
+        let (mut hints, mut positions, mut greedy) = (Vec::new(), 0, true);
+        for request in &requests {
+            let text = std::fs::read_to_string(request).map_err(|e| format!("{request}: {e}"))?;
+            let claim = parse_request_file(&text)?;
+            if claim.commitment != commitment(&data) {
+                return Err(format!(
+                    "{request}: the request names another weights file: the commitments differ"
+                ));
+            }
+            require_semantics(&model, &claim)?;
+            positions += claim.prompt.len() + claim.reply.len();
+            let mut w = witness(&data, &claim.prompt, &claim.reply, &mut prod)?;
+            println!(
+                "request prompt {} reply {} logits {} values {}",
+                claim.prompt.len(),
+                claim.reply.len(),
+                hex(&w.logits_digest),
+                claim.reply.len() * model.vocab()
+            );
+            greedy &= w.top == claim.reply;
+            hints.append(&mut w.hints);
+        }
+        let bytes = intgpt2_check::hints_to_bytes(&hints);
         std::fs::write(&out_file, &bytes).map_err(|e| format!("{out_file}: {e}"))?;
-        println!(
-            "request prompt {} reply {} logits {} values {}",
-            claim.prompt.len(),
-            claim.reply.len(),
-            hex(&w.logits_digest),
-            claim.reply.len() * model.vocab()
-        );
-        println!("{}", hints_line(&w.hints));
-        let greedy = w.top == claim.reply;
-        println!(
-            "reply is the greedy reply: {}",
-            if greedy { "yes" } else { "NO" }
-        );
+        println!("{}", hints_line(&hints));
+        let which = if requests.len() == 1 {
+            "reply is the greedy reply".to_string()
+        } else {
+            format!("every reply of the {} requests is the greedy reply", requests.len())
+        };
+        println!("{which}: {}", if greedy { "yes" } else { "NO" });
         eprintln!(
                 "intgpt2 witness: {positions} positions, {} threads, {:.2} s (weights file read before the clock started; writing {out_file} included)",
                 prod.threads,
@@ -143,7 +164,7 @@ fn run() -> Result<(), String> {
             );
         if !greedy {
             return Err(
-                "the reply is not the greedy reply of this model to the prompt".to_string(),
+                "a reply is not the greedy reply of this model to its prompt".to_string(),
             );
         }
         return Ok(());

@@ -23,11 +23,14 @@ use std::borrow::Cow;
 use std::fmt;
 
 use intgpt2_check::{hints_from_bytes, hints_to_bytes, Failure, ValuesDigest};
-use intgpt2_claim::{Claim, MODE_CHECKED};
+use intgpt2_claim::{Batch, Claim, MODE_CHECKED};
 use intgpt2_model::{Config, Kind, Logits, Observer, ProductId, Products, Stage};
 use sha2::{Digest, Sha256};
 
-use crate::{check_hints, commitment, witness, AnyModel, CheckedRun, Rejected, Threaded};
+use crate::{
+    check_batch, check_hints, commitment, witness, witness_batch, AnyModel, BatchRun, CheckedRun,
+    Rejected, Threaded,
+};
 
 // ---------------------------------------------------------------------------------------------
 // Where a hinted value lies
@@ -91,6 +94,7 @@ impl Place {
     /// The check that fails when this value is wrong and every value before it is right.
     pub fn failure(&self) -> Failure {
         Failure::Check {
+            request: 0,
             kind: self.kind,
             block: self.block,
             head: self.head,
@@ -319,6 +323,10 @@ impl Layout {
 /// them (`crates/guest/src/main.rs`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reason {
+    /// The first input is not a claim: the bytes are not the encoding of a batch of requests
+    /// (`intgpt2_claim`), and the value says why. The guest stops here, before it reads the
+    /// weights file. Milestone M12: the cases that change the number of requests in the bytes.
+    Claim(intgpt2_claim::Error),
     /// The SHA-256 of the weights file is not the model commitment of the claim. The guest stops
     /// here, before it loads the file, reads a hint or makes a check.
     Commitment,
@@ -353,6 +361,7 @@ impl Reason {
     /// printed by the `Debug` of `intgpt2_check::Failure`, which guest and host share.
     pub fn guest_message(&self) -> Option<String> {
         Some(match self {
+            Reason::Claim(why) => format!("the first input is not a claim: {why:?}"),
             Reason::Commitment => {
                 "the SHA-256 of the weights file is not the model commitment".to_string()
             }
@@ -374,6 +383,7 @@ impl Reason {
 impl fmt::Display for Reason {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Reason::Claim(why) => write!(f, "claim: the first input is not a claim: {why:?}"),
             Reason::Commitment => write!(
                 f,
                 "commitment: the SHA-256 of the weights file is not the commitment of the claim"
@@ -387,13 +397,14 @@ impl fmt::Display for Reason {
                 None => write!(f, "length of the hints: {found} values, none expected"),
             },
             Reason::Hints(Failure::Check {
+                request,
                 kind,
                 block,
                 head,
                 position,
             }) => write!(
                 f,
-                "check: {}, block {block}, head {head}, position {position}",
+                "check: request {request}, {}, block {block}, head {head}, position {position}",
                 kind_name(*kind)
             ),
             Reason::Hints(Failure::Order { kind, block, head }) => write!(
@@ -1416,4 +1427,270 @@ pub fn sweep_report(s: &Sweep) -> String {
     )
     .unwrap();
     out
+}
+
+// ---------------------------------------------------------------------------------------------
+// The tamper cases of a batch (milestone M12)
+// ---------------------------------------------------------------------------------------------
+
+/// What the guest's steps give natively for these inputs, the claim as the bytes the guest would
+/// read: [`native`] for a batch of requests. `Ok` if every requirement is met; otherwise the first
+/// one that is not, in the guest's order.
+pub fn native_batch(
+    weights_file: &[u8],
+    claim_bytes: &[u8],
+    hint_bytes: &[u8],
+    digest: &dyn ValuesDigest,
+) -> Result<BatchRun, Reason> {
+    let batch = Batch::decode(claim_bytes).map_err(Reason::Claim)?;
+    let rejected = |r: Rejected| match r {
+        Rejected::Input(text) if text == "the commitments differ" => Reason::Commitment,
+        Rejected::Input(text) => Reason::Input(text),
+        Rejected::Check(failure) => Reason::Hints(failure),
+        Rejected::Reply(i) => Reason::Reply(i),
+    };
+    let run = |hints: &[i32]| check_batch(weights_file, &batch, hints, digest).map_err(|e| rejected(e.why));
+    match hints_from_bytes(hint_bytes) {
+        Some(hints) => run(&hints),
+        None => match run(&[]) {
+            Err(Reason::Hints(_)) | Err(Reason::Reply(_)) | Ok(_) => Err(Reason::HintBytes),
+            Err(other) => Err(other),
+        },
+    }
+}
+
+/// One tamper case of a batch: the inputs of the guest after one change, and what must happen.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BatchCase {
+    /// A short name that does not depend on the batch.
+    pub name: &'static str,
+    /// The change in words, with the places of this batch.
+    pub what: String,
+    /// What the guest reads as its claim.
+    pub claim_bytes: Vec<u8>,
+    /// What it reads as its hints.
+    pub hint_bytes: Vec<u8>,
+    pub expect: Expect,
+}
+
+/// A batch of requests that the guest accepts, with what its cases are made from.
+pub struct BatchBase<'a> {
+    pub weights: &'a [u8],
+    pub digest: &'a dyn ValuesDigest,
+    /// The batch, in mode checked.
+    pub batch: Batch,
+    /// The hints the witness wrote for it: those of its requests, one after the other.
+    pub hints: Vec<i32>,
+    /// The number of hints of each request.
+    pub lens: Vec<usize>,
+    vocab: u32,
+}
+
+impl<'a> BatchBase<'a> {
+    /// Fails unless there are at least two requests, all of this weights file and its semantics,
+    /// every reply is the greedy reply, and the native check accepts the hints of the witness.
+    pub fn new(
+        weights: &'a [u8],
+        claims: &[Claim],
+        digest: &'a dyn ValuesDigest,
+    ) -> Result<BatchBase<'a>, String> {
+        let claims: Vec<Claim> = claims
+            .iter()
+            .map(|c| Claim {
+                mode: MODE_CHECKED,
+                ..c.clone()
+            })
+            .collect();
+        let batch = Batch::from_claims(&claims)
+            .ok_or("the requests do not make a batch: none, too many, or not of one model")?;
+        if batch.requests.len() < 2 {
+            return Err("the cases of a batch need at least two requests".into());
+        }
+        if batch.commitment != commitment(weights) {
+            return Err("the requests name another weights file: the commitments differ".into());
+        }
+        let model = AnyModel::new(weights).map_err(|e| format!("weights file: {e:?}"))?;
+        crate::require_semantics(&model, &claims[0])?;
+        let (hints, each) = witness_batch(weights, &batch, &mut Threaded::new())?;
+        for (n, (w, request)) in each.iter().zip(&batch.requests).enumerate() {
+            if w.top != request.reply {
+                return Err(format!(
+                    "the reply of request {n} is not the greedy reply of this model to its prompt"
+                ));
+            }
+        }
+        let shape = model.shape();
+        let lens: Vec<usize> = batch
+            .sizes()
+            .iter()
+            .map(|&(p, r)| intgpt2_check::hint_len_of(shape, p, r).unwrap_or(0))
+            .collect();
+        if lens.iter().sum::<usize>() != hints.len() {
+            return Err("the witness wrote another number of hints than the requests imply".into());
+        }
+        check_batch(weights, &batch, &hints, digest)
+            .map_err(|e| format!("the native check rejects the honest batch: {e:?}"))?;
+        Ok(BatchBase {
+            weights,
+            digest,
+            batch,
+            hints,
+            lens,
+            vocab: model.vocab() as u32,
+        })
+    }
+
+    /// The tamper cases of this batch, beside those of one request ([`Base::cases`]), cheapest
+    /// first for the guest: the number of requests changed in the bytes of the claim, one more
+    /// and one fewer; a request repeated and a request dropped, with the hints as they were; two
+    /// requests exchanged in the claim, with the hints as they were; a token of one request
+    /// changed, a reply token of the first request and a prompt token of the last, with the hints
+    /// as they were; and the control, the batch as it is. A case that passes shows that this
+    /// change was refused, and nothing about changes that were not tried.
+    pub fn cases(&self) -> Vec<BatchCase> {
+        let batch = &self.batch;
+        let n = batch.requests.len();
+        let last = n - 1;
+        let total = self.hints.len();
+        let hint_bytes = hints_to_bytes(&self.hints);
+        let honest = batch.encode();
+        let case = |name, what: String, claim_bytes: Vec<u8>, expect| BatchCase {
+            name,
+            what,
+            claim_bytes,
+            hint_bytes: hint_bytes.clone(),
+            expect,
+        };
+        let stop = |reason| Expect::Stop(reason);
+        let attn = |request, position| {
+            stop(Reason::Hints(Failure::Check {
+                request,
+                kind: Kind::Attn,
+                block: 0,
+                head: 0,
+                position,
+            }))
+        };
+        let other = |token: u32| (token + 1) % self.vocab;
+        let mut cases = Vec::new();
+
+        // --- The number of requests, changed in the bytes alone. The field lies after the
+        // version, the mode, the commitment and the semantics identifier. ---
+        let at = 4 + 4 + 32 + 4 + batch.semantics.len();
+        for (name, count, which) in [
+            ("batch-count-one-more", n as u32 + 1, "one more than there are"),
+            ("batch-count-one-fewer", n as u32 - 1, "one fewer than there are"),
+        ] {
+            let mut bytes = honest.clone();
+            bytes[at..at + 4].copy_from_slice(&count.to_le_bytes());
+            let why = match Batch::decode(&bytes) {
+                Err(why) => stop(Reason::Claim(why)),
+                Ok(_) => Expect::Accept,
+            };
+            cases.push(case(
+                name,
+                format!("the number of requests in the bytes of the claim set to {count}, {which}; the requests and the hints as they were"),
+                bytes,
+                why,
+            ));
+        }
+
+        // --- A request repeated, a request dropped: well-formed claims of other batches, whose
+        // hints would have another length. ---
+        let mut repeated = batch.clone();
+        repeated.requests.push(batch.requests[0].clone());
+        cases.push(case(
+            "batch-request-repeated",
+            format!("request 0 a second time, after request {last}: {} requests; the hints as they were", n + 1),
+            repeated.encode(),
+            stop(Reason::Hints(Failure::Length {
+                expected: Some(total + self.lens[0]),
+                found: total,
+            })),
+        ));
+        let mut dropped = batch.clone();
+        dropped.requests.pop();
+        cases.push(case(
+            "batch-request-dropped",
+            format!("request {last}, the last, left out: {last} requests; the hints as they were"),
+            dropped.encode(),
+            stop(Reason::Hints(Failure::Length {
+                expected: Some(total - self.lens[last]),
+                found: total,
+            })),
+        ));
+
+        // --- Two requests exchanged in the claim, the hints as they were: the hints of request 0
+        // are then those of what the claim calls request 1. The hints of a request begin with the
+        // results of product 1 of block 0 for the positions of its first call, in order (SPEC-0002,
+        // section 8), so the first position at which the two requests have another token is where
+        // the first check fails, if both first calls reach it; with requests of the same sizes
+        // that holds for every position, because everything before it is the same in both. Two
+        // equal requests exchanged are the same batch. A pair for which neither holds is not
+        // tried: the case is then left out. ---
+        let (a, b) = (&batch.requests[0], &batch.requests[1]);
+        let first_call = |r: &intgpt2_claim::Request| {
+            if r.prompt.len() > 1 {
+                r.prompt.len() - 1
+            } else {
+                r.reply.len()
+            }
+        };
+        let same_sizes = (a.prompt.len(), a.reply.len()) == (b.prompt.len(), b.reply.len());
+        let differ = a
+            .prompt
+            .iter()
+            .chain(&a.reply)
+            .zip(b.prompt.iter().chain(&b.reply))
+            .position(|(x, y)| x != y);
+        let expect = match differ {
+            Some(position) if same_sizes || position < first_call(a).min(first_call(b)) => {
+                Some(attn(0, position))
+            }
+            None if same_sizes => Some(Expect::Accept),
+            _ => None,
+        };
+        if let Some(expect) = expect {
+            let mut swapped = batch.clone();
+            swapped.requests.swap(0, 1);
+            cases.push(case(
+                "batch-requests-swapped",
+                "requests 0 and 1 exchanged in the claim; the hints as they were".to_string(),
+                swapped.encode(),
+                expect,
+            ));
+        }
+
+        // --- A token of one request changed, the hints as they were. ---
+        let mut changed = batch.clone();
+        let r0 = changed.requests[0].reply.len();
+        let index = r0 / 2;
+        let old = changed.requests[0].reply[index];
+        changed.requests[0].reply[index] = other(old);
+        let position = changed.requests[0].prompt.len() + index;
+        cases.push(case(
+            "batch-first-request-reply-token",
+            format!("reply token {index} of request 0 (the input of its position {position}) changed from {old} to {}; the hints as they were", other(old)),
+            changed.encode(),
+            attn(0, position),
+        ));
+        let mut changed = batch.clone();
+        let old = changed.requests[last].prompt[0];
+        changed.requests[last].prompt[0] = other(old);
+        cases.push(case(
+            "batch-last-request-prompt-token",
+            format!("prompt token 0 of request {last}, the last, changed from {old} to {}; the hints as they were", other(old)),
+            changed.encode(),
+            attn(last, 0),
+        ));
+
+        // --- The control. ---
+        cases.push(case(
+            "batch-control",
+            format!("nothing: the batch of {n} requests as it is"),
+            honest,
+            Expect::Accept,
+        ));
+        cases
+    }
 }

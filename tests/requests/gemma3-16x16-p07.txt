@@ -1,0 +1,7 @@
+# A request: the first 16 tokens of sequence p07 of tests/prompts/gemma3.prompts.tokens.txt as the prompt,
+# and the greedy reply of 16 tokens that the integer model with this commitment
+# writes to them. Made by: intgpt2 make-request (crates/host).
+commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df
+semantics intgemma3-v1
+prompt 2 54085 531 3294 573 506 27695 7946 236787 496 8336 236764 2390 20537 16226 236764
+reply 496 20537 5693 49093 236764 496 20537 5693 49093 236764 496 20537 5693 49093 236764 496

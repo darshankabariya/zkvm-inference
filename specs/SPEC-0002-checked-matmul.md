@@ -2,7 +2,8 @@
 
 Status: **Draft**, 22 Nov 2026 (first written 20 Nov 2026; status words of sections 1, 6, 9, 11 and 14
 updated 23 Nov 2026; the digest of the hints of section 6 changed at milestone M7, 24 Nov 2026,
-decision D-011). Not reviewed. It makes no security claim.
+decision D-011; at milestone M12, 28 Nov 2026, the order of the pass of section 4.1 and the batch of
+requests of sections 6, 8 and 10). Not reviewed. It makes no security claim.
 Sections 2 to 8 write down what milestone M3 built for the integer GPT-2 of `SPEC-0003`, exactly enough
 for a second implementation. Section 9 is a sketch, not a proof, and no security level may be claimed
 from it or from anything else in this document. Milestone M4 added tamper tests (section 13). They
@@ -44,7 +45,9 @@ section 7, shows that every true result is at most 2^31 - 1 in magnitude. A hint
 word and nothing else is required of it.
 
 A request has a prompt of `P >= 1` tokens and a reply of `R >= 1` tokens. The forward pass runs over the
-`T = P + R` positions of the prompt followed by the reply. The first draft of this document spoke of int8
+`T = P + R` positions of the prompt followed by the reply. Since milestone M12 one run of the guest may
+check a batch of `N >= 1` requests, each with its own `P`, `R` and `T`; sections 3 to 5 describe one
+request, and section 10 says what a batch shares and what it does not. The first draft of this document spoke of int8
 activations; the integer GPT-2 does not have them, and the operand widths above are the ones of the
 build.
 
@@ -138,9 +141,10 @@ does a number of hints other than the one the request implies, before any check 
 unused after the forward pass (section 8). In the guest the check that fails first stops the run; the
 native implementation reports the first failure with its product, block, head and position.
 
-The guest names the failure too, in the message of its panic: `mode checked rejects: Check { kind: K,
-block: B, head: H, position: T }`, with the kind of product, the block (the number of blocks, `L`, for
-product 7), the head and the position of the first check that failed; for a wrong number of hints,
+The guest names the failure too, in the message of its panic: `mode checked rejects: Check { request: N,
+kind: K, block: B, head: H, position: T }`, with the request of the batch, counted from 0 (always 0 for
+one request; the field is there since milestone M12), the kind of product, the block (the number of
+blocks, `L`, for product 7), the head and the position of the first check that failed; for a wrong number of hints,
 `the hints do not have the length the request implies: Length { expected: Some(N), found: M }`. The
 message reaches the host on the guest's standard error. The tamper tests of milestone M4 require the
 exit code, the empty public values and this message together (`crates/README.md`, "Tamper tests").
@@ -215,16 +219,20 @@ length and every token id is a little-endian unsigned 32-bit integer.
 
 | Part of `M` | Bytes |
 |---|---|
-| the ASCII string `intgpt2-check-v2` | 16 |
+| the ASCII string `intgpt2-check-v3` | 16 |
 | the model commitment (`SPEC-0003`, section 6) | 32 |
 | the length of the semantics identifier | 4 |
 | the semantics identifier | that many |
-| `P`, then the `P` prompt token ids | 4 + 4 P |
-| `R`, then the `R` reply token ids | 4 + 4 R |
-| the digest of the hints, `D` above | 32 |
+| the number of requests, `N` | 4 |
+| for each request, in order: `P`, then the `P` prompt token ids | 4 + 4 P |
+| and `R`, then the `R` reply token ids | 4 + 4 R |
+| the digest of the hints of all requests, `D` above | 32 |
 
-The ASCII string is `intgpt2-check-v2` since milestone M7: it names this derivation, and the digest of
-the hints changed.
+The ASCII string names this derivation. It was `intgpt2-check-v2` from milestone M7, when the digest of
+the hints changed, and is `intgpt2-check-v3` since milestone M12, when the message came to hold the
+requests of a batch with their number first. For one request `N` is 1. The same tokens cut into other
+requests, or the same requests in another order, are another message (tested:
+`tests/vectors/check.txt`, the lines `batchseed`).
 
 **Challenge vectors.** Entry `e` (counted from 0) of copy `c` (0 or 1) of the challenge vector with the
 label `(k, l, h)` is made of
@@ -245,8 +253,8 @@ A challenge vector is a function of the seed and the label alone. The implementa
 when its check is first needed, which is after every hint was hashed; deriving them all at the start
 would give the same values.
 
-Lengths: a product with a matrix of `m` rows needs `m` pairs; a scores check `T` pairs; a mix check
-`d_head` pairs. For GPT-2 124M that is 147,025 pairs for a request of 16 + 16 tokens and 289,873 for
+Lengths: a product with a matrix of `m` rows needs `m` pairs; a scores check `T` pairs, for a batch the
+`T` of its longest request; a mix check `d_head` pairs. For GPT-2 124M that is 147,025 pairs for a request of 16 + 16 tokens and 289,873 for
 512 + 512 (the `CHECKED` lines of the runs; for 16 + 16 also derived, `python3 -I model/m3_checked.py`).
 
 ## 7. Why no sum overflows
@@ -312,6 +320,9 @@ So the scores of head `h` are followed by the mix of head `h`, then come the sco
 those values one after the other, with no header, no padding and nothing after the last. The digest of
 the hints is `D` of section 6 over these bytes (until milestone M7 it was their SHA-256).
 
+**A batch** (milestone M12; section 10): the hints of its requests in this order, request after
+request.
+
 **The number.** A request has exactly
 
 ```
@@ -372,12 +383,41 @@ What stands between this and a statement about the build:
 Until this is written and read by a second person, no document of this repository says that the check is
 sound, and no security level is stated.
 
-## 10. Sharing across tokens and requests
+## 10. Sharing across tokens and requests: a batch
 
 One challenge vector serves all positions of a matrix (section 4.1), so the pass over the matrix is paid
-once per run of the guest. The same would hold across the requests of a batch, if every request's hints
-entered the digest before the challenge is derived: the pass would then be paid once per proof, not once
-per request. A batch was not built.
+once per run of the guest. Since milestone M12 a run may hold a batch of `N` requests on one model, and
+the pass is then paid once per batch, which is once per proof. What was built:
+
+- **The hints of a batch** are the hints of its requests, one request after the other in the order of
+  the claim, each in the order of section 8, with nothing between them. Their number must be the sum of
+  the numbers of section 8 over the requests.
+- **One digest, one seed.** The guest hashes all hints of all requests into one digest `D` before it
+  derives anything, and the seed is taken of the whole batch (section 6). So every challenge depends on
+  every hinted value of every request.
+- **A product with a weight matrix** (products 1, 4, 5, 6, 7) keeps its challenge vector `r` and its `v`
+  from one request to the next. A position of any request is checked against the same `r` and `v`: the
+  positions of all requests are, for this check, the rows of one product with the matrix. The pass is
+  made at the first product with the matrix, in whichever request that is.
+- **The two attention checks stay per request.** Their challenge vectors, which depend on the seed and
+  the label alone, are derived once and shared: a scores check has as many pairs as the longest request
+  has positions, and a request uses the first `T` of them. The running sum `u` and the count of
+  positions of a scores check, and the list `z` of a mix check, start again at zero with each request,
+  because keys and values are a request's own.
+- **The requests are run one after the other**, each from an empty state and in its own calls
+  (section 8). A failed check names its request (section 4.4). The rule that each reply token is the
+  top token is applied after the forward pass of each request.
+
+One request is a batch of one: the same program, the same order of hints, and, apart from the tag and
+the count in the message of the seed, the derivation as before M12.
+
+What a batch saves is measured in `research/runs/M12-exit-test.md`: the hash of the weights file, the
+passes over the weight matrices and the challenge vectors are paid once. Section 9 has nothing on
+batches: that the sketch there carries over to challenges shared by several requests has not been
+argued, and like everything else in this document the batch makes no security claim. The tamper tests of
+a batch (`crates/README.md`, "Several requests in one proof") show that the changes they try are
+refused: a token of one request changed, two requests exchanged, a request repeated or left out, and the
+number of requests changed in the bytes of the claim.
 
 ## 11. What it costs
 

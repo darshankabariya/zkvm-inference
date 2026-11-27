@@ -37,7 +37,7 @@ use std::fmt;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use bincode::Options;
-use intgpt2_claim::{split_public_values, Claim, DIGEST_BYTES};
+use intgpt2_claim::{split_batch_public_values, Batch, Claim, DIGEST_BYTES};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use slop_algebra::{AbstractField, PrimeField32};
@@ -84,6 +84,14 @@ pub enum Refusal {
     NotAClaim(String),
     /// The public values are a claim, and it differs from the expected one in this.
     Claim(Difference),
+    /// The public values are a batch of the expected number of requests on the expected model,
+    /// and request `request` of it, counted from 0, is another one than expected: its prompt or
+    /// its reply differs (milestone M12). For a batch of one request the difference is reported
+    /// as [`Refusal::Claim`], as before.
+    Request {
+        request: usize,
+        difference: Difference,
+    },
 }
 
 /// The first thing in which two claims differ, in the order of the encoding.
@@ -114,6 +122,11 @@ pub enum Difference {
         found: u32,
         expected: u32,
     },
+    /// Another number of requests (milestone M12).
+    Requests {
+        found: usize,
+        expected: usize,
+    },
 }
 
 impl Refusal {
@@ -138,6 +151,11 @@ impl Refusal {
             Refusal::Claim(Difference::ReplyLength { .. } | Difference::ReplyToken { .. }) => {
                 "claim-reply"
             }
+            Refusal::Claim(Difference::Requests { .. }) => "claim-requests",
+            Refusal::Request { difference, .. } => match difference {
+                Difference::ReplyLength { .. } | Difference::ReplyToken { .. } => "claim-reply",
+                _ => "claim-prompt",
+            },
         }
     }
 }
@@ -175,6 +193,13 @@ impl fmt::Display for Refusal {
                 write!(f, "the public values are not a claim and a digest: {why}")
             }
             Refusal::Claim(d) => write!(f, "the proof is about another claim: {d}"),
+            Refusal::Request {
+                request,
+                difference,
+            } => write!(
+                f,
+                "the proof is about another claim: in request {request}, {difference}"
+            ),
         }
     }
 }
@@ -210,6 +235,9 @@ impl fmt::Display for Difference {
             } => {
                 write!(f, "reply token {at} is {found}, expected {expected}")
             }
+            Difference::Requests { found, expected } => {
+                write!(f, "a batch of {found} requests, expected {expected}")
+            }
         }
     }
 }
@@ -227,6 +255,15 @@ pub struct Verified {
     pub public_values: Vec<u8>,
     /// SHA-256 of the logits the guest computed. A test aid, reported and not required.
     pub logits_digest: [u8; DIGEST_BYTES],
+}
+
+/// What [`verify_batch`] found: the public values, and for each request of the batch, in order,
+/// the digest of its logits that follows the claim. The digests are the guest's test aid;
+/// nothing is required of them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VerifiedBatch {
+    pub public_values: Vec<u8>,
+    pub logits_digests: Vec<[u8; DIGEST_BYTES]>,
 }
 
 fn kind(proof: &SP1Proof) -> &'static str {
@@ -380,28 +417,84 @@ pub fn difference(found: &Claim, expected: &Claim) -> Option<Difference> {
     None
 }
 
-/// Step 2: the public values must be exactly the bytes of the expected claim followed by a digest
-/// of 32 bytes, which is returned.
-pub fn compare(public_values: &[u8], expected: &Claim) -> Result<[u8; DIGEST_BYTES], Refusal> {
-    let (found, digest) =
-        split_public_values(public_values).map_err(|e| Refusal::NotAClaim(format!("{e:?}")))?;
-    if let Some(d) = difference(&found, expected) {
+/// Step two for a batch (milestone M12): are these public values exactly the expected batch,
+/// the same requests in the same order, followed by one digest of 32 bytes for each request?
+/// Returns the digests. One request is a batch of one.
+///
+/// The comparison that counts is the one of the bytes: the public values without the digests
+/// must be the encoding of the expected batch. The differences named before it only say where
+/// two batches part: the mode, the commitment, the semantics identifier, the number of requests,
+/// then request after request its prompt and its reply. So a batch with two requests exchanged,
+/// one repeated, one left out or one token changed is refused, each for its reason.
+pub fn compare_batch(
+    public_values: &[u8],
+    expected: &Batch,
+) -> Result<Vec<[u8; DIGEST_BYTES]>, Refusal> {
+    let (found, digests) = split_batch_public_values(public_values)
+        .map_err(|e| Refusal::NotAClaim(format!("{e:?}")))?;
+    let single = expected.requests.len() == 1 && found.requests.len() == 1;
+    // What a batch states once: compared without the requests, which are looked at below.
+    let head = |b: &Batch| Claim {
+        prompt: Vec::new(),
+        reply: Vec::new(),
+        ..b.claim(0)
+    };
+    if let Some(d) = difference(&head(&found), &head(expected)) {
         return Err(Refusal::Claim(d));
     }
-    // The decoded claims are equal. The comparison that counts is the one of the bytes.
-    if public_values[..public_values.len() - DIGEST_BYTES] != expected.encode()[..] {
+    if found.requests.len() != expected.requests.len() {
+        return Err(Refusal::Claim(Difference::Requests {
+            found: found.requests.len(),
+            expected: expected.requests.len(),
+        }));
+    }
+    for request in 0..expected.requests.len() {
+        if let Some(difference) = difference(&found.claim(request), &expected.claim(request)) {
+            return Err(if single {
+                Refusal::Claim(difference)
+            } else {
+                Refusal::Request {
+                    request,
+                    difference,
+                }
+            });
+        }
+    }
+    // The decoded batches are equal. The comparison that counts is the one of the bytes.
+    let claim_len = public_values.len() - DIGEST_BYTES * digests.len();
+    if public_values[..claim_len] != expected.encode()[..] {
         return Err(Refusal::NotAClaim("not the bytes of the claim".to_string()));
     }
-    Ok(digest)
+    Ok(digests)
 }
 
-/// Both steps.
+/// Step two for one request: [`compare_batch`] with the batch of that request. Returns the digest
+/// of the logits that follows the claim.
+pub fn compare(public_values: &[u8], expected: &Claim) -> Result<[u8; DIGEST_BYTES], Refusal> {
+    compare_batch(public_values, &Batch::of(expected)).map(|digests| digests[0])
+}
+
+/// Both steps for one request.
 pub fn verify(bytes: &[u8], program: &Program, expected: &Claim) -> Result<Verified, Refusal> {
     let Opened { public_values } = open(bytes, program)?;
     let logits_digest = compare(&public_values, expected)?;
     Ok(Verified {
         public_values,
         logits_digest,
+    })
+}
+
+/// Both steps for a batch of requests.
+pub fn verify_batch(
+    bytes: &[u8],
+    program: &Program,
+    expected: &Batch,
+) -> Result<VerifiedBatch, Refusal> {
+    let Opened { public_values } = open(bytes, program)?;
+    let logits_digests = compare_batch(&public_values, expected)?;
+    Ok(VerifiedBatch {
+        public_values,
+        logits_digests,
     })
 }
 
