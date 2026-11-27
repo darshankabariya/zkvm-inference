@@ -294,6 +294,26 @@ terms is not established (`research/evidence/gemma3-findings.md`, G6), so the re
 beside it. Nothing else of Gemma is published. The owner creates the release; M11 prepares the files, their SHA-256,
 the notes and the commands.
 
+### D-017. Stage 2 complete before the release and going public (28 Nov 2026)
+
+By the owner, in the session that directs the build. The order is now: M11 is merged and the repository stays
+private; milestone M12 completes Stage 2 (`BUILD-PLAN.md`, "Milestone M12"); then the release `v0.1.0` is made and the
+repository goes public. The owner's reasons: a public launch with Stage 2 finished, and time to know the code well
+enough to answer questions about it.
+
+- **The finish line of Stage 2** is the four items of M12: the GPU server's permit (H15), several requests in one
+  proof, the order of the check's pass over a weight matrix (H16), and a control on the machine of the proofs.
+  Anything new goes to the roadmap.
+- **This amends D-016.** The release `v0.1.0` is made after M12, at the commit where M12 is merged, and carries M12's
+  proofs of the full request for both models, not those of M9 and M10. The proofs of M9 and M10 stay records, with the
+  commit whose code verifies them. The rest of D-016 holds: release assets, never tracked; the Gemma notice beside the
+  Gemma proof; the owner creates the release.
+- **The model commitment stays SHA-256; D-011 holds.** Poseidon2 for the commitment was considered on 28 Nov 2026
+  and left out of M12, on the planning session's recommendation, which the owner accepted. Once requests are batched
+  (item 2), the hash of the weights is paid once per batch, so Poseidon2 would save about one or two percent of a full
+  request (estimate). `sha256sum` keeps the commitment checkable with a standard tool that is not this repository's.
+  It stays on the roadmap, for later, if M12's figures show that the hash still matters.
+
 ## Pending
 
 | Id | Decision | Options | Needed by |

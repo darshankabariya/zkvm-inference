@@ -2655,3 +2655,21 @@ had left out. Fixed in the commit after it (`7d09432`). Round 3, at that commit:
 small findings (a search of the record that counted its own line, one more sentence of this log, a sentence of
 the record that went beyond a verifier's question, and a line of `docs/04-zkvm-choice.md` on Jolt), corrected in
 the last commit of the branch. Three rounds of fixes, as many as the plan allows.
+
+## 28 Nov 2026: milestone M12 planned, Stage 2 complete before going public
+
+The owner decided that Stage 2 is finished before the release and before the repository goes public (`plan/
+DECISIONS.md`, D-017). The session that directs the build wrote milestone M12 (`plan/BUILD-PLAN.md`) and its prompt
+(`plan/BUILD-SESSION-PROMPT.md`). M12 has four items: the GPU server's permit (H15), several requests in one proof,
+the order of the check's pass over a weight matrix (H16), and a control on the machine of the proofs. They are done on both architectures, with part A on the laptop ($0) and part B on one rented
+machine (at most US$10). D-017 amends D-016: the release `v0.1.0` comes after M12 and carries M12's proofs. Poseidon2 for the model
+commitment was considered and left out: once requests are batched it would save about one or two percent of a full
+request (estimate), and `sha256sum` keeps the commitment checkable with a standard tool, so D-011 holds.
+
+The planning session's estimates, to be replaced by M12's measurements:
+- on the full request, about 1.1 to 1.5 times faster for GPT-2 and 1.2 to 1.8 times for Gemma;
+- on short requests in batches of eight, about 3 to 5 times cheaper per request;
+- the multiple stays near 10^4 to 10^5 on the full request.
+
+The plan was written on its own branch, beside M11's pull request, and is rebased onto `main` after M11 is merged.
+The milestone tables and `plan/ROADMAP.md` gain M12 at that point, because M11 rewrites them.
