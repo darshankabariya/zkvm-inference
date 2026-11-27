@@ -311,14 +311,17 @@ plan-m11-after-m10-2026-11-27). If either is missing, stop and say so. Then `git
 m11-go-public-<today's date>`; all work goes on that branch.
 
 Read first, in this order: CLAUDE.md; plan/DECISIONS.md, D-012 to D-015; plan/BUILD-PLAN.md, the section
-"Milestone M11" twice, with its subsection "What M10 changed for M11"; plan/PUBLIC-RELEASE-CHECKLIST.md; README.md,
+"Milestone M11" twice, with its subsections "What M10 changed for M11" and "The README's look and voice";
+plan/PUBLIC-RELEASE-CHECKLIST.md; README.md,
 RESULTS.md, BUILDING.md; docs/README.md; research/runs/M9-exit-test.md and M10-exit-test.md;
 research/evidence/gemma3-findings.md. Then run scripts/test-all.sh --quick before changing anything,
 and keep its output.
 
 Do M11 as the plan writes it: the owner's ten requirements and every box of the checklist, each with how it was
-checked. The README shows the idea and the four stages with their results and the internal milestone numbers
-nowhere; at most four animated SVG figures (CSS only, no script, light and dark, still under reduced motion), every
+checked. The README follows "The README's look and voice": the hero figure "one prover, swappable ends", the
+headline table, "Works with", a real GPT-2 proof to verify on a laptop, and "Why you might not want this yet". It
+shows the idea and the four stages with their results and the internal milestone numbers nowhere; at most four
+animated SVG figures (CSS only, no script, light and dark, still under reduced motion), every
 number in them stated in the README with its grade; two architectures and what adding a third takes, never "any
 model works today"; a roadmap by stage; INTEGRATION.md, BUILDING.md and ADDING-A-MODEL.md; the licence files;
 no rental provider named in any tracked file and no dollar figure computed from a provider's prices. History:

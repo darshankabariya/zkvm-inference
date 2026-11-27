@@ -574,6 +574,74 @@ Added by the session that directs the build, after reading M10's report and its 
   (H16; it changes both programs and their keys; its gain is not measured; for the owner, not before going public),
   and one proof of GPT-2 on the machine of Gemma's proofs, to separate the machine from the model.
 
+### The README's look and voice (the owner's request of 27 Nov 2026)
+
+The owner asked for a design that shows the prover is general purpose, with a diagram (not tied to one model, not
+tied to a GPU), warmer wording, and something new, chosen after studying other projects' READMEs. The session that
+directs the build had the READMEs of fifteen projects read (SP1, RISC Zero, Jolt, OpenVM, EZKL, DeepProve, Plonky3,
+nanoGPT, llm.c, llama.cpp, tinygrad, uv, ripgrep, Tokio, Zed) and chose what follows. M11 reads at least DeepProve's,
+tinygrad's, ripgrep's, uv's and nanoGPT's itself before writing, and keeps to this unless a record contradicts it.
+
+- **The first screen**, in this order: the name and one plain sentence; one status line ("Research code: two models
+  proved end to end; no security claim yet"); the hero figure; one table of headline results. Each row of the
+  table gives the model, the request, the proving time, the hardware, the proof size, where the proof was verified,
+  the multiple of serving cost, its grade in words and the record it comes from (DeepProve's table; ripgrep's command
+  beside each timing).
+- **The hero figure, "one prover, swappable ends"**, the first of the four animated SVGs:
+  - **Drawn solid, the fixed spine:** the request, then the guest program in SP1's RISC-V zkVM, the check of every
+    matrix product, one proof, and the verifier on a laptop with no GPU.
+  - **Drawn dashed, the cards that change:**
+    - Models on the left: GPT-2 124M, Gemma 3 270M, and an empty "your model" card that points to
+      ADDING-A-MODEL.md.
+    - The proving hardware under the spine: the CPU (small models proved) and an NVIDIA GPU (both models' full
+      requests, on one L40S).
+  - **The animation** swaps the model card and the hardware card in turn while the verifier's tick stays the same.
+    Still, the figure shows both cards of each kind.
+  - **A legend** names fixed and swapped. There are no numbers in this figure.
+  - **Two lines under it bound the claim:** the check gained two generic functions for Gemma; GPU proving is
+    NVIDIA-only (SP1's CUDA prover) and was measured on one card. The full requests were not proved on a CPU.
+- **"Works with"**, a table in the manner of tinygrad's list of accelerators and Plonky3's checkboxes: rows for
+  models, proving hardware, verifying hardware and zkVM. Each entry is marked done, shown on small models only, or
+  not yet (a second zkVM: not yet). Under the table, one sentence says what a new model must supply: an integer
+  specification, a converter, and a guest that hands every matrix product to the check.
+- **The four stages as a checklist**, Plonky3's way: Stages 1 and 2 ticked, Stage 3 (planned) and Stage 4
+  (research) not, each with what it proves, its result and its grade. The fourth figure draws them on one
+  logarithmic scale of the multiple.
+- **"Run it", by the reader's situation** (nanoGPT, llm.c):
+  - "I only have a laptop": verify a real proof, run the executor, prove a small model on the CPU.
+  - "I have an NVIDIA GPU": prove a full request.
+  - "I want to add a model".
+- **New here: check a real proof yourself.** One GPT-2 proof of the full request is published with the repository,
+  with the commands that verify it on a laptop and the time they took. It is about 1.3 MB, tracked or attached to a
+  release: the owner decides in the pull request, and M11 first checks that the file holds nothing the checklist
+  rules out. No file or proof of Gemma is published.
+- **"Why you might not want this yet"**, in the manner of ripgrep's "Why shouldn't I use ripgrep?":
+  - no security claim, and the specifications are drafts;
+  - no zero knowledge;
+  - slow: proving costs about 10^5 times serving;
+  - GPU proving on NVIDIA only;
+  - two models so far.
+- **Voice.**
+  - Plain words, the reader's situation named, and a number with its grade next to every claim.
+  - No superlatives, no "first", no emoji in headings, no wall of badges (at most the licence and the tests), and
+    grades written as words.
+  - One short paragraph, "Why this exists", is drafted in the owner's first person, for the owner to rewrite in
+    their own words. The pull request says so.
+- **Related work**, by name and without ranking, saying what each does differently: DeepProve, which its README
+  says has proved GPT-2 and Gemma 3 with a purpose-built prover (M11 checks this in that README), EZKL, and the zkVMs.
+  This repository's difference, a general-purpose zkVM, is stated as a design choice with its cost, not as better.
+- **Length and figures.** The README stays at about 300 lines at most, with the rest in linked files. None of the
+  fifteen uses Mermaid; here it is only for a figure that need not move. The owner checks each figure on GitHub in
+  both themes.
+
+Three opening lines, for M11 to choose from or improve, with no claim beyond the records:
+1. "A laptop can check that a language model's answer was computed as claimed: this repository proves the inference
+   inside a general-purpose zkVM, and the same prover has done it for two different models."
+2. "Proofs of LLM inference, made in a general-purpose zkVM by spot-checking every matrix product instead of redoing
+   it, and verified on a laptop with no GPU."
+3. "When a service says it ran a model on your prompt, you take its word for it. This is research toward a receipt
+   you can check."
+
 **Exit test.** Every box of the checklist ticked in one pull request, each with how it was checked; the suite passes
 in a fresh clone; every number in the README, `RESULTS.md`, `INTEGRATION.md` and the figures matches the output of
 its script; two verifier agents that did not write the changes read the repository as strangers would, each in a
