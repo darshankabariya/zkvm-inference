@@ -305,13 +305,15 @@ One session: milestone M11 of plan/BUILD-PLAN.md, "going public". You did not bu
 stranger would, and make it ready for strangers. Nothing is rented and nothing is proved.
 
 Start: `git status` must be clean. Check that M10 is merged: `gh pr list --repo darshankabariya/zkvm-inference
---state merged --limit 5` must show M10's pull request. If it does not, stop and say so. Then `git checkout main`,
+--state merged --limit 5` must show M10's pull request (#21) and the update of M11's plan after it (branch
+plan-m11-after-m10-2026-11-27). If either is missing, stop and say so. Then `git checkout main`,
 `git pull https://github.com/darshankabariya/zkvm-inference.git main`, and `git checkout -b
 m11-go-public-<today's date>`; all work goes on that branch.
 
 Read first, in this order: CLAUDE.md; plan/DECISIONS.md, D-012 to D-015; plan/BUILD-PLAN.md, the section
-"Milestone M11" twice; plan/PUBLIC-RELEASE-CHECKLIST.md; README.md, RESULTS.md, BUILDING.md; docs/README.md;
-research/runs/M9-exit-test.md and M10-exit-test.md. Then run scripts/test-all.sh --quick before changing anything,
+"Milestone M11" twice, with its subsection "What M10 changed for M11"; plan/PUBLIC-RELEASE-CHECKLIST.md; README.md,
+RESULTS.md, BUILDING.md; docs/README.md; research/runs/M9-exit-test.md and M10-exit-test.md;
+research/evidence/gemma3-findings.md. Then run scripts/test-all.sh --quick before changing anything,
 and keep its output.
 
 Do M11 as the plan writes it: the owner's ten requirements and every box of the checklist, each with how it was

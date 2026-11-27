@@ -42,7 +42,7 @@ neither does M7.
 | M8 | passed, 24 Nov 2026; no stop rule fired. The session that built M7 rented the machine on the owner's go-ahead given in advance; the rule on funds allowed both proofs. On a rented GPU machine with one NVIDIA L40S and the same hardware as at M5 and M6, SP1's CUDA prover made one compressed proof each of the checked guest of M7 on GPT-2 124M: 16 + 16 tokens in 893.255 s of proving and the full request of 512 + 512 tokens in 4673.533 s (measured), 0.852 and 0.735 times the proofs of the program of M3; the program of M7 has 0.954 and 0.690 times the gas of the program of M3 on these requests, and 0.978 and 0.852 times its cycles (derived). Both verified on the laptop against the key of M7, with 10 changed cases refused for each. The multiples of serving cost became 2.14 x 10^6 and 1.51 x 10^5 (derived). In the full request the GPU was at 0 % in 24.3 % of the samples, before which SP1's GPU server had been working on the CPUs, and over the readings of its counters during the proof the container reached its CPU quota in 11.2 % of its periods (derived); what the GPU waited for is not established. After M8, on the owner's go-ahead the same day, the request of 64 + 64 tokens was proved with the program of M7 too, on a machine of the same kind: 1204.220 s of proving (measured), 0.835 times the proof of the program of M3 at M5, with 0.935 times its cycles and 0.863 times its gas (derived) | `research/runs/M8-exit-test.md`; `research/runs/M8-64x64.md`; `research/log.md`, entries of 24 Nov 2026 on M8 and on the proof of 64 + 64 tokens |
 | M9 | passed, 25 Nov 2026; no stop rule fired. SP1's GPU server was read in its source at `d83ed91` (`research/evidence/sp1-findings.md`, section H15). On a rented machine with one L40S and a container of 40.96 CPUs (machine 1), 16 + 16 tokens with SP1's defaults in 510.109 s, with 20 and 10 CPUs in 544.724 s and 680.151 s, with `SP1_WORKER_VERIFY_INTERMEDIATES=false` and `SP1_WORKER_USE_FIXED_PK=true` in 498.207 s, and with those and `SP1_WORKER_NUM_CORE_WORKERS=8` in 426.886 s; on the kind of machine of M8 (machine 2) with the defaults in 960.820 s (measured, one proof each). The full request with the configuration of the fastest, as the rule picks it: 2484.701 s (measured), 0.532 times M8's 4673.533 s, and a multiple of serving cost of 8.02 x 10^4 (derived). Every proof was verified on the laptop against the key of M7, with the ten changed cases refused for each proof of GPT-2 124M. With SP1's defaults the GPU was idle mostly while the server's one permit was free, every core worker being on a step on the CPU; eight core workers kept the permit held 98.8 % of the proving of 16 + 16 tokens and 99.5 % of the full request (derived from the server's lines at level debug). The machines differ in more than their CPUs; which difference made machine 1 faster is not established. No security claim | `research/runs/M9-exit-test.md`; `research/log.md`, entry of 25 Nov 2026 on M9; `research/evidence/sp1-findings.md`, section H15 |
 | M10 | passed, 26 Nov 2026; no stop rule fired. Gemma 3 270M as an integer model (`specs/SPEC-0004-integer-gemma3.md`), NumPy and Rust bit for bit; fidelity 1,015 of 1,059 positions, 95.85 %; the second guest in SP1's executor: 6,886,962,470 cycles for 16 + 16 tokens and 30,433,454,400 for 512 + 512, 2.160 and 1.616 times GPT-2's program of M7; 29 of 29 tamper cases as expected; a CPU proof of a synthetic model accepted by the second build of the verifier; GPT-2's program unchanged. On one rented L40S with the settings of M9's run R5, one proof each: 16 + 16 tokens in 1,387.265 s and the full request in 5,254.337 s of proving (measured), 3.250 and 2.115 times GPT-2's at M9 on another machine; both verified on the laptop, the ten changed cases refused. Served with vLLM on the same machine at 4.3907 x 10^-2 GPU-seconds a reply: 1.20 x 10^5 times serving cost, beside GPT-2's 8.02 x 10^4 (derived). Against the claim under test: `crates/check` gained two functions that take the sizes of the products from the model, and no line it had changed; nothing in SP1, the claim or the verifier's code changed. Found beside: prover gas did not predict the proving time across the two programs (`research/evidence/sp1-findings.md`, section H16) | `research/runs/M10-exit-test.md`; `research/log.md`, entry of 26 Nov 2026 on milestone M10; `research/evidence/gemma3-findings.md` |
-| M11 | planned, 26 Nov 2026: "Milestone M11" below; starts after M10 is merged | |
+| M11 | planned, 26 Nov 2026, and updated on 27 Nov 2026 with what M10 found: "Milestone M11" below; M10 was merged on 27 Nov 2026 (pull request #21) | |
 
 `scripts/test-all.sh` runs every test in the repository; each milestone adds its tests to it.
 
@@ -83,6 +83,12 @@ neither does M7.
 - No security claim. `SPEC-0002` stays "Draft" until a person has reviewed it.
 - Small agents, at most two at a time.
 - Questions of direction go back to the research session; they are not decided in the build.
+- A run of hours on a rented machine does not depend on the laptop: the machine does every step by itself, the
+  laptop only starts it and collects the results, and the machine is given back by a step that checks it is gone.
+  A machine is never left to stop itself while it holds the only copy of the results. The route to a machine is
+  tried with a small file before anything depends on it. (Added on 27 Nov 2026, after M10, where about four
+  fifths of the money went on machines that waited for a laptop that had slept or lost its network:
+  `research/log.md`, M10, "Incidents and lessons".)
 
 ## What is deliberately out of scope
 
@@ -532,6 +538,41 @@ to public, and its description and topics on GitHub, stay the owner's actions.
    rules out, list them in the pull request, and rewrite nothing. Whether to rewrite history is the owner's decision:
    a rewrite changes every commit hash that the records cite.
 10. A note on how to report an error in the numbers.
+
+### What M10 changed for M11 (27 Nov 2026)
+
+Added by the session that directs the build, after reading M10's report and its record
+(`research/runs/M10-exit-test.md`, merged in pull request #21). Each point sharpens one of the requirements above.
+
+- **The claim, with its finding (requirement 4).** The README states "a new model is a new program, not a new
+  prover" only together with what M10 found: SP1, `crates/claim`, the verifier's code and GPT-2's program were not
+  touched, while `crates/check`, which sized its hints and checks from GPT-2's configuration, gained two generic
+  functions (`hint_len_of`, `checked_with_shape`; 154 lines added, none changed or removed), and `crates/model`
+  gained `Shape`. The table of what the second architecture touched comes from `model/m10_touched.py`.
+- **Stage 2's results (requirement 2).** Both architectures, each over its own serving time on the full request:
+  GPT-2 124M 8.02 x 10^4 and Gemma 3 270M 1.20 x 10^5 (derived). They were proved on different machines, one proof
+  each, with different programs: never shown as a comparison of one thing changed. The figure "one prover under
+  two architectures" uses these two rows.
+- **The model's terms (requirement 7)**, as M10 recorded them (`research/evidence/gemma3-findings.md`, G6): the
+  README and the guides name Gemma 3 270M as Google's model under the Gemma Terms of Use and the Gemma Prohibited Use
+  Policy, with links; say that `scripts/m10-setup.sh` downloads it and that the terms bind whoever runs it; use no
+  logo and suggest no endorsement. No file of the model, its integer weights, hints or proofs is tracked; if the
+  integer weights file were ever distributed, the conditions of section 3.1 of the terms apply.
+- **Where a stranger gets the model.** `scripts/m10-setup.sh` takes the files from `google/gemma-3-270m` when the
+  person running it has accepted Google's form on Hugging Face, and from the copy that M10 used
+  (`unsloth/gemma-3-270m`) only as the fallback that M10 needed, holding both to the same pinned hashes. Its
+  downloads are then run once more in an empty clone, from the fallback if this laptop's access is still pending.
+  BUILDING.md says which source was used for the records.
+- **Windows (requirement 6).** `crates/guest-gemma3` and `crates/verifier-gemma3` hold symbolic links. BUILDING.md
+  says that a Windows checkout needs symbolic links enabled in git (`core.symlinks`, with Developer Mode) or WSL, and
+  that the build is tested on macOS and Linux only.
+- **ADDING-A-MODEL.md (requirement 6)** is written from what M10 did, step by step: the integer specification, the
+  converter, `Shape` and the two functions of `crates/check`, the second guest and the second verifier package, the
+  tests against the float model, and the finding on cost (H16 in `research/evidence/sp1-findings.md`): a large
+  vocabulary's head matrix cost more proving time than its prover gas predicted.
+- **The roadmap (requirement 5)** gains two items from M10's record: reworking the check's pass over the head matrix
+  (H16; it changes both programs and their keys; its gain is not measured; for the owner, not before going public),
+  and one proof of GPT-2 on the machine of Gemma's proofs, to separate the machine from the model.
 
 **Exit test.** Every box of the checklist ticked in one pull request, each with how it was checked; the suite passes
 in a fresh clone; every number in the README, `RESULTS.md`, `INTEGRATION.md` and the figures matches the output of

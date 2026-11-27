@@ -33,7 +33,7 @@ done and were made on rented GPUs; what they cost is not recorded here.
 - [x] M10: a second architecture, Gemma 3 270M (the owner's choice), proved with the same prover (`BUILD-PLAN.md`).
       Passed, 26 Nov 2026: the full request in 5,254.337 s on one L40S, 1.20 x 10^5 times its serving cost
       (`../research/runs/M10-exit-test.md`).
-- [ ] M11: going public, after M10 (`BUILD-PLAN.md`).
+- [ ] M11: going public, after M10 (`BUILD-PLAN.md`; updated on 27 Nov 2026 with what M10 found).
 - [ ] Write out the soundness argument for the in-guest challenge (Q8, Q9) and have it read by someone else.
 
 ### Next
@@ -118,6 +118,12 @@ done and were made on rented GPUs; what they cost is not recorded here.
       of serving cost of 8.02 x 10^4, on another machine with eight core workers (measured and derived; one proof
       each; `../research/runs/M9-exit-test.md`); with SP1's defaults the GPU was idle mostly while the server's one
       permit was free.
+- [ ] Decide whether to rework the check's pass over the head matrix: for Gemma 3 270M's 262,144 rows it touches
+      new memory words in every shard, and the proofs took 1.498 and 1.186 times GPT-2's time scaled by prover gas
+      (derived; `../research/evidence/sp1-findings.md`, H16). It changes both programs and their keys, and its gain
+      is not measured. For the owner, after going public.
+- [ ] One proof of GPT-2 124M on the kind of machine of M10's proofs, to separate the machine from the model in the
+      2.115 between the two full requests (M10's record, "Open, for the owner"). Needs a GPU.
 - [ ] Paper costing of one inner-product precompile through a zkVM's memory model (design 3). Set aside on
       24 Nov 2026 by the owner, after M7 and M8.
 - [ ] Design note on where tensors live for a tensor extension (design 4, Q20).
