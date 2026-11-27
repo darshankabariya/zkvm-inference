@@ -1285,3 +1285,47 @@ proving command were those of the server and of its child `sp1-native-runn`, the
 lines). With `RUST_LOG` raised for the targets above, the server printed the lines named in the table, with the span
 names that it gives; in each of the six proofs of 16 + 16 tokens no two permits overlapped. What those lines show is in
 section 9 of that record.
+
+### H16. What ends a shard, and what a word of memory costs the first time a shard touches it (milestone M10)
+
+Read on 26 Nov 2026 for milestone M10, after the first proof of the second model was cut into more shards than its
+prover gas suggested (`research/runs/M10-exit-test.md`). Read in the crate `sp1-core-executor` 6.10.0 as cargo's
+registry holds it, the version that `crates/sp1/Cargo.lock` pins; nothing was built or run for this reading. SHA-256
+of the three files read: `src/vm/shapes.rs` `4cce6298...f8c8`, `src/opts.rs` `863e58da...f6fb`,
+`src/artifacts/rv64im_costs.json` `145b352b...d4e7`.
+
+| What | Where | Value |
+|---|---|---|
+| A shard ends when its trace area reaches a threshold, or a table reaches a largest height | `src/vm/shapes.rs`, `check_shard_limit`, 240 to 244; called after every instruction in `src/splicing.rs`, 52 to 63 | "`self.trace_area >= self.sharding_threshold.element_threshold \|\| self.max_height >= self.sharding_threshold.height_threshold`" (quoted) |
+| The two thresholds | `src/opts.rs`, 12 and 14 | `ELEMENT_THRESHOLD` = 2^28 + 2^27 = 402,653,184 elements; `HEIGHT_THRESHOLD` = 2^22 rows. Both can be set by environment variables of those names (129 to 135); not tried |
+| A word of memory counts once in a shard, the first time an instruction reads or writes it there | `src/vm/shapes.rs`, `handle_mem_event`, 98 to 108: the address rounded down to 8 bytes, "`is_first_read_this_shard = self.shard_start_clk > clk`" (quoted), where `clk` is when the word was last touched |
+| What that costs | `update_heights_and_area`, 175 to 188 | one row of the table `MemoryLocal` and two rows of the table `Global` for each such word |
+| Elements per row | `src/artifacts/rv64im_costs.json` | `MemoryLocal` 20, `Global` 241, so 502 elements for a word; for scale `Add` 33, `Mul` 82, `LoadByte` 47 |
+| Prover gas counts these rows on another cadence than the shards | `src/opts.rs`, 23 to 35, the comment on `GAS_TRACE_CHUNK_THRESHOLD` = 2^27 memory entries | "smaller chunks => more boundaries => more re-counted \"first read this shard\" rows => higher gas" (quoted): the gas estimate treats a chunk of that size as a shard for this purpose, whatever the real shards are |
+
+**What follows for this repository's guests, as a reading.** Code that walks over more memory than a shard can hold
+pays 502 elements for every word it meets, again in every shard, on top of its instructions; a shard of such code
+holds fewer cycles, so the same cycles and the same prover gas become more shards. The pass over a weight matrix in
+`crates/check` (`Linear::new`, by `dot_column`) goes column by column: one step reads one weight, a byte in a word
+of its own because the next row is `n` bytes further, and one pair of challenges, two words. For a matrix with few
+rows a shard covers many columns and meets the same words again. For the head matrix of Gemma 3 270M, 262,144 rows,
+a shard does not cover one column, so every step meets three words new to the shard.
+
+**What the proofs of M10 show of it** (`python3 -I model/m5_proof.py --chunks` on each proof's output; lengths
+measured, the rest derived; the output is in `research/runs/M10-exit-test.md`, section 7). The proof of 16 + 16
+tokens: 990 of its 1,873 shards, its commonest band, hold about 3.03 million cycles each where its longest hold 7.66
+million; if both were cut for their area, the short ones carry 80.2 more elements per cycle, 1,524 per step of the
+pass, which is 3.04 times 502. The proof of the full request: the same commonest band, 2.93 million cycles a shard
+against 7.40 million, and 3.15 such words a step; 6,858 shards against the 3,548 of GPT-2's, 1.933 times, for 1.784
+times the prover gas. GPT-2's proofs of the same two requests at milestone M9 have no band of 24 to 26 million units
+with 1 % of their shards or more.
+
+**Not established.** That the prebuilt GPU server, which makes the shards on the rented machine, runs this code
+(section H15: its build was not compared with the source); the lengths fit the rule, which is evidence and not
+proof. Why the shards at the start of both proofs of 16 + 16 tokens are short (the bands of 18 to 20 and of 22 to
+24 million units: 112 and 325 shards of the second model's proof, 52 and 154 of GPT-2's, about twice as many for a
+weights file about twice as large): the guest hashes its weights file there, and what a SHA-256 precompile row
+costs was not read. Whether a pass row by row would be cheaper in all: it would meet fewer new words, and would
+need the sums in memory instead of in registers; nothing was measured, and the pass is code of `crates/check`,
+which milestone M10 does not change.
+

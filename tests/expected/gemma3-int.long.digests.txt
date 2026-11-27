@@ -1,0 +1,5 @@
+commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df
+semantics intgemma3-v1
+config n_layer=18 n_head=4 n_kv_head=1 d_head=256 n_embd=640 n_ctx=1024 vocab=262144 d_mlp=2048 window=512
+prompt long1024 tokens 1024 logits 572b9c850303c6ece436703990bc486683519d57f1cd737db13d9787d8638364 top 36f362e1b06f4daf1d931d433e7765e1a9fdb673d7513b4cb4f81716b24098f7
+total sequences 1 positions 1024 logits 268435456

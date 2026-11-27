@@ -124,7 +124,12 @@ fn values_of(name: &str) -> (Vec<u8>, Claim, Vec<i32>) {
     let claim = Claim {
         mode: MODE_CHECKED,
         commitment: commitment(&data),
-        semantics: SEMANTICS_ID.as_bytes().to_vec(),
+        // The identifier of the model's specification: since milestone M10 the file also holds the
+        // hints of the requests of the synthetic models of the integer Gemma 3, which its guest runs.
+        semantics: intgpt2_host::Arch::of_file(&data)
+            .map_or(SEMANTICS_ID, |arch| arch.semantics_id())
+            .as_bytes()
+            .to_vec(),
         prompt,
         reply,
     };
@@ -178,7 +183,8 @@ async fn the_guest_computes_every_recorded_digest_with_the_precompile() {
         }
         seen += 1;
     }
-    assert_eq!(seen, 31);
+    // 31 lines until milestone M10, and the 12 requests of the synthetic models of the integer Gemma 3.
+    assert_eq!(seen, 43);
 }
 
 #[test]

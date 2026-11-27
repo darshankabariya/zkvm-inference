@@ -6,7 +6,9 @@ Run: python3 -I model/m5_proof.py [file...] [--bases file] [--against file...] [
      python3 -I model/m5_proof.py --m6
      python3 -I model/m5_proof.py --m8
      python3 -I model/m5_proof.py --m9
+     python3 -I model/m5_proof.py --m10
      python3 -I model/m5_proof.py --permits FILE.prove.txt...
+     python3 -I model/m5_proof.py --chunks FILE.prove.txt...
 
 Nothing measured is typed in here. The measured inputs are read from a file, by default the
 recorded transcript research/runs/M5-exit-test.md; the file may also be the output of
@@ -70,6 +72,21 @@ the first proof of the same request on the same machine; the machine is the part
 GPT-2 124M on a GPU in the file stands beside the proof of the same request by the same program in these files.
 --m9 reads the record of milestone M9, research/runs/M9-exit-test.md, beside the record of milestone M8.
 
+Since milestone M10 (plan/BUILD-PLAN.md, "Milestone M10") a proof may be of a second model, Gemma 3 270M as the
+integer model of SPEC-0004, by a second program with its own key. A proof is told by the size of its weights file,
+which model/m10_gemma3.py derives from that specification; its cycles and prover gas are those of the recorded run
+of its program in research/runs/M10-exit-test.md, which the same script parses. --m10 reads that record: every
+proof with its configuration, the full request beside what the proof of 16 + 16 tokens projects for it, and each
+proof beside the proof of the request of the same size of GPT-2 124M with the same settings in the record of
+milestone M9, another model on another machine of the same kind, so no ratio there is of one thing changed.
+
+--chunks FILE.prove.txt... (milestone M10): the same kind of file. From the lines `tracing chunk at clk range` that
+SP1's core prover prints at level debug, one for each shard of the program's execution: how many shards, how long
+each is on SP1's clock, by band of length; and, with the cycles of the proof's program from the records, what a
+shard of each band holds per cycle if it was cut for its trace area, which is what cuts a shard unless a table
+reaches its largest height (research/evidence/sp1-findings.md, section H16). The three constants of SP1 that this
+needs are written here with where they were read; they are asserted from its source, not measured.
+
 --permits FILE.prove.txt...: the output of a proof whose run raised the GPU server's log to level debug for the
 targets of research/evidence/sp1-findings.md, section H15, with the table of samples of the same name beside it
 (FILE.samples.csv). From the server's lines: the time between `Proving with mode` and `Destroying key`; every
@@ -97,8 +114,10 @@ M8_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M8-exit-test.md")
 M9_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M9-exit-test.md")
 # The proof of 64 + 64 tokens made after milestone M8; its record has the run of that request in SP1's executor.
 M8_64_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M8-64x64.md")
+M10_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M10-exit-test.md")
 # The records that print the text of crates/verifier/program.txt, which pairs a key with a guest file.
-KEY_RECORDS = [os.path.join(HERE, "..", "research", "runs", n) for n in ("M5-exit-test.md", "M7-exit-test.md")]
+KEY_RECORDS = [os.path.join(HERE, "..", "research", "runs", n)
+               for n in ("M5-exit-test.md", "M7-exit-test.md", "M10-exit-test.md")]
 GB = 1e9
 GPT2_WEIGHTS_BYTES = "128057104"        # the integer weights file of GPT-2 124M (measured at M1)
 TARGETS = [(64, 64), (512, 512)]        # the larger requests: 64 + 64 (M5, part B), 512 + 512 (M6)
@@ -250,11 +269,43 @@ def recorded_counts():
             for r in runs:
                 out.setdefault((r["program"], r["size"]),
                                (r["cycles"], r["gas"], f"research/runs/M8-64x64.md, step {name}"))
+    if os.path.exists(M10_TRANSCRIPT):
+        # The second model, by the second program: the runs of the exit test of part A of milestone M10.
+        for size, r in load("m10_gemma3").parse_runs(M10_TRANSCRIPT).items():
+            if r["program"]:
+                out.setdefault((r["program"], size), (r["cycles"], r["gas"], "the record of milestone M10"))
     return out
 
 
 def is_gpt2(p):
     return p.get("weights_bytes") == GPT2_WEIGHTS_BYTES
+
+
+_models = {}
+
+
+def models():
+    """{size of the integer weights file, as the RESULT lines print it: name of the model}. The size of the
+    second model's file is derived from its specification by model/m10_gemma3.py, not typed here."""
+    if not _models:
+        _models[GPT2_WEIGHTS_BYTES] = "GPT-2 124M"
+        _models[str(sum(load("m10_gemma3").weights_file_bytes()))] = "Gemma 3 270M"
+    return _models
+
+
+def is_model(p):
+    """A proof of one of the models that have recorded runs, not of a synthetic model."""
+    return p.get("weights_bytes") in models()
+
+
+def model_name(p):
+    return models()[p["weights_bytes"]]
+
+
+def names_of(proofs):
+    """The models of these proofs, for a heading: "GPT-2 124M" if there is none of another."""
+    names = sorted({model_name(p) for p in proofs if is_model(p)}, key=list(models().values()).index)
+    return " and ".join(names) if names else "GPT-2 124M"
 
 
 def is_mock(p):
@@ -272,7 +323,7 @@ def counts_of(p, recorded, keys=None):
         return int(p["cycles"]), int(p["gas"]), "SP1's executor in the same command"
     keys = program_keys() if keys is None else keys
     program = keys.get(p.get("vkey"))
-    if is_gpt2(p) and program and (program, request_of(p)) in recorded:
+    if is_model(p) and program and (program, request_of(p)) in recorded:
         return recorded[(program, request_of(p))]
     return None
 
@@ -280,7 +331,7 @@ def counts_of(p, recorded, keys=None):
 def title(p):
     if p["command"] == "prove-elf":
         return f"another program, prover {p['prover']}, {p['kind']}"
-    model = "GPT-2 124M" if is_gpt2(p) else f"a synthetic model ({int(p['weights_bytes']):,d} bytes of weights)"
+    model = model_name(p) if is_model(p) else f"a synthetic model ({int(p['weights_bytes']):,d} bytes of weights)"
     stopped = ", a run that stopped (no public values)" if p["public_values_bytes"] == "0" else ""
     return (f"{model}, {p['prompt']} + {p['reply']} tokens, mode {p['mode']}, prover {p['prover']}, "
             f"{p['kind']}{stopped}")
@@ -331,7 +382,7 @@ def projection_bases(proofs, recorded):
     base = {}
     keys = program_keys()
     for p in proofs:
-        if (is_gpt2(p) and p["prover"] == "cuda" and p["kind"] == "compressed" and p["public_values_bytes"] != "0"
+        if (is_model(p) and p["prover"] == "cuda" and p["kind"] == "compressed" and p["public_values_bytes"] != "0"
                 and counts_of(p, recorded, keys)):
             base.setdefault((program_of(p, keys), request_of(p)), p)
     return base
@@ -343,10 +394,10 @@ def print_projections(proofs, recorded, bases=()):
     base = projection_bases(list(bases) + proofs, recorded)
     if not base:
         print("== projections")
-        uncounted = [p for p in proofs if is_gpt2(p) and p["prover"] == "cuda" and p["kind"] == "compressed"]
+        uncounted = [p for p in proofs if is_model(p) and p["prover"] == "cuda" and p["kind"] == "compressed"]
         if uncounted:
-            print("  none: no compressed proof of GPT-2 124M made with SP1's CUDA prover in the file has the cycles of "
-                  "its program on record (the hash of its key is paired with no guest file by a record)")
+            print(f"  none: no compressed proof of {names_of(uncounted)} made with SP1's CUDA prover in the file has the "
+                  f"cycles of its program on record (the hash of its key is paired with no guest file by a record)")
         else:
             print("  none: the file has no compressed proof of GPT-2 124M made with SP1's CUDA prover")
         return
@@ -374,7 +425,7 @@ def print_projection(b, targets, proofs, recorded):
               f"{by_cycles:,.0f} s by cycles, {by_gas:,.0f} s by PGU, that is {by_cycles / 60:,.1f} and "
               f"{by_gas / 60:,.1f} minutes (projected)")
         for p in proofs:
-            if (is_gpt2(p) and request_of(p) == target and p["prover"] == "cuda" and p["kind"] == "compressed"
+            if (is_model(p) and request_of(p) == target and p["prover"] == "cuda" and p["kind"] == "compressed"
                     and program_of(p) == program):
                 t = float(p["prove_s"])
                 print(f"    proved in {t:,.3f} s (measured): {t / by_cycles:.3f} times the projection by cycles, "
@@ -384,7 +435,7 @@ def print_projection(b, targets, proofs, recorded):
 def print_full_request(proofs, recorded, bases=()):
     """The proof of the full request beside what each proof of a smaller request projects for it: the same
     arithmetic as print_projection, gathered in one place for the request that the yardstick is about."""
-    full = [p for p in proofs if is_gpt2(p) and request_of(p) == FULL and p["prover"] == "cuda" and p["kind"] == "compressed"]
+    full = [p for p in proofs if is_model(p) and request_of(p) == FULL and p["prover"] == "cuda" and p["kind"] == "compressed"]
     for p in full:
         program = program_of(p)
         if (program, FULL) not in recorded:
@@ -720,17 +771,18 @@ def describe_run(run):
 
 
 def print_configurations(paths, tables):
-    configs = [c for c in configurations(paths) if c["result"] and is_gpt2(c["result"])
+    configs = [c for c in configurations(paths) if c["result"] and is_model(c["result"])
                and c["result"].get("prover") == "cuda"]
     if not configs:
         return
+    of = names_of([c["result"] for c in configs])
     spans = [(c["name"], c["start"], c["end"]) for c in configs if c["end"] is not None]
     stats = {}
     for name, rows in tables:
         span = window_of(name, spans)
         if span is not None:
             stats.setdefault(span, table_stats(rows))
-    print("== every proof of GPT-2 124M with the configuration of its run (its RUN line; proving times, samples and "
+    print(f"== every proof of {of} with the configuration of its run (its RUN line; proving times, samples and "
           "counters measured; averages, shares and ratios derived). One proof of each configuration: a ratio between "
           "two of them is of two runs, not of two configurations")
     first = {}
@@ -866,6 +918,11 @@ def print_permits(paths):
         name = os.path.basename(path).replace(".prove.txt", "")
         tasks = {}
         (start, end), intervals, shards = permit_intervals(path, tasks)
+        if start is not None and end is None and intervals:
+            # Seen once, in the output of a proof that ended as it should (milestone M10, the full request): the
+            # server's last line is missing. The window then ends where the last permit was released.
+            end = max(b for _, b, _ in intervals)
+            print(f"  {name}: no line `Destroying key` in this output; the end is taken as the release of the last permit")
         if start is None or end is None:
             print(f"  {name}: no `Proving with mode` and `Destroying key` lines")
             continue
@@ -977,10 +1034,10 @@ def print_beside(proofs, beside):
     print("== each proof beside the proof of the same request by the same program in the other record (proving times "
           "measured, ratios derived; one proof each, so a ratio is of two runs)")
     for p in proofs:
-        if not (is_gpt2(p) and p["prover"] == "cuda" and p["kind"] == "compressed"):
+        if not (is_model(p) and p["prover"] == "cuda" and p["kind"] == "compressed"):
             continue
         for b in others:
-            if (is_gpt2(b) and b["prover"] == "cuda" and b["kind"] == "compressed" and request_of(b) == request_of(p)
+            if (is_model(b) and b["prover"] == "cuda" and b["kind"] == "compressed" and request_of(b) == request_of(p)
                     and program_of(b, keys) == program_of(p, keys)):
                 t, u = float(p["prove_s"]), float(b["prove_s"])
                 print(f"  {p['prompt']} + {p['reply']} tokens: {t:,.3f} s of proving here, {u:,.3f} s there: {t / u:.3f} times")
@@ -1028,10 +1085,155 @@ def print_against(proofs, against):
             print(f"    samples: {idle(p, current_tables)} for the first, {idle(b, list(tables.items()))} for the second")
 
 
+def print_other_model(paths, others, others_shown):
+    """Each proof of a model on a GPU beside the proof of the request of the same size of another model, made
+    with the same settings, in the records `others`: the two proving times, the cycles and the prover gas of the
+    two programs, and what a second of proving did of each."""
+    if not others:
+        return
+    recorded, keys = recorded_counts(), program_keys()
+    mine = [c for c in configurations(paths) if c["result"] and is_model(c["result"])
+            and c["result"].get("prover") == "cuda" and c["result"].get("kind") == "compressed"]
+    theirs = [c for c in configurations(others) if c["result"] and is_model(c["result"])
+              and c["result"].get("prover") == "cuda" and c["result"].get("kind") == "compressed"]
+    print(f"== each proof beside the proof of the request of the same size of the other model, with the same settings, "
+          f"in {others_shown} (proving times, cycles and PGU measured; ratios and rates derived). Two models, two "
+          f"programs, two machines and one proof each: no ratio here is of one thing changed")
+    for c in mine:
+        p = c["result"]
+        settings = describe_run(c["run"])[1]
+        match = [o for o in theirs if request_of(o["result"]) == request_of(p)
+                 and model_name(o["result"]) != model_name(p) and describe_run(o["run"])[1] == settings]
+        if not match:
+            print(f"  {p['prompt']} + {p['reply']} tokens ({settings}): no proof of another model with these settings there")
+            continue
+        o = match[-1]
+        q = o["result"]
+        t, u = float(p["prove_s"]), float(q["prove_s"])
+        print(f"  {p['prompt']} + {p['reply']} tokens, {settings}:")
+        print(f"     {model_name(p)}, run {c['run'].get('label', '-')}: {t:,.3f} s of proving; {model_name(q)}, run "
+              f"{o['run'].get('label', '-')}: {u:,.3f} s; the first over the second {t / u:.3f}")
+        a, b = counts_of(p, recorded, keys), counts_of(q, recorded, keys)
+        if a and b:
+            print(f"     cycles {a[0]:,d} against {b[0]:,d}, {a[0] / b[0]:.3f} times; PGU {a[1]:,d} against {b[1]:,d}, "
+                  f"{a[1] / b[1]:.3f} times ({a[2]}; {b[2]})")
+            print(f"     per second of proving: {a[0] / t:,.0f} cycles and {a[1] / t:,.0f} PGU against {b[0] / u:,.0f} "
+                  f"and {b[1] / u:,.0f}: {(a[0] / t) / (b[0] / u):.3f} and {(a[1] / t) / (b[1] / u):.3f} times")
+            print(f"     the proving time of {model_name(q)} times the ratio of PGU would be {u * a[1] / b[1]:,.0f} s; "
+                  f"the proof took {t / (u * a[1] / b[1]):.3f} times that")
+
+
+# What cuts a shard, read in SP1's source at release 6.10.0 (research/evidence/sp1-findings.md, section H16): a
+# shard ends when its trace area reaches ELEMENT_THRESHOLD or a table reaches 2^22 rows
+# (sp1-core-executor, src/opts.rs and src/vm/shapes.rs, `check_shard_limit`). A word of memory that an instruction
+# touches for the first time in a shard adds one row of the table MemoryLocal and two of the table Global
+# (`update_heights_and_area`), whose costs per row are in src/artifacts/rv64im_costs.json. Asserted from that source.
+SP1_ELEMENT_THRESHOLD = (1 << 28) + (1 << 27)
+SP1_COST_MEMORY_LOCAL, SP1_COST_GLOBAL = 20, 241
+SP1_COST_FIRST_TOUCH = SP1_COST_MEMORY_LOCAL + 2 * SP1_COST_GLOBAL
+RE_CHUNK = re.compile(r"tracing chunk at clk range: (\d+)\.\.(\d+)")
+BAND = 2_000_000                # the width of a band of shard lengths, in units of SP1's clock
+
+
+def chunk_spans(path):
+    """[(first, end)] of the shards of a proof's execution, sorted, and the fields of its RESULT line if the
+    file has one."""
+    spans, result = [], None
+    for line in run_lines(path):
+        m = RE_CHUNK.search(line)
+        if m:
+            spans.append((int(m.group(1)), int(m.group(2))))
+            continue
+        m = RE_PROVE.match(line)
+        if m:
+            result = dict(fields(m.group(2)), command=m.group(1))
+    return sorted(spans), result
+
+
+def weight_pass_step():
+    """Cycles of one step of the pass over a weight matrix in the checked guest of the second model: the cycles
+    of its regions `weight-pass-*` over the weights of the file, from the record of milestone M10. None without
+    that record."""
+    if not os.path.exists(M10_TRANSCRIPT):
+        return None
+    m10 = load("m10_gemma3")
+    run = m10.parse_runs(M10_TRANSCRIPT).get((16, 16))
+    if not run:
+        return None
+    cycles = sum(c for name, (c, _) in run["regions"].items() if name.startswith("weight-pass-"))
+    weights = m10.weights_file_bytes()[2]
+    return cycles / weights, cycles, weights
+
+
+def print_chunks(paths):
+    print("== the shards of each proof's execution, from the lines `tracing chunk at clk range` of its output (ranges "
+          "measured; counts, means and shares derived). A band is 2 million units of SP1's clock wide; bands with "
+          "fewer than 1 % of the shards are left out")
+    recorded, keys = recorded_counts(), program_keys()
+    commonest = {}
+    for path in paths:
+        name = os.path.basename(path).replace(".prove.txt", "")
+        spans, result = chunk_spans(path)
+        if not spans:
+            print(f"  {name}: no line `tracing chunk at clk range`")
+            continue
+        lengths = [b - a for a, b in spans]
+        total = sum(lengths)
+        gaps = sum(1 for (_, b), (c, _) in zip(spans, spans[1:]) if b != c)
+        counts = counts_of(result, recorded, keys) if result and "prompt" in result else None
+        per_cycle = total / counts[0] if counts else None
+        what = f"{model_name(result)}, {result['prompt']} + {result['reply']} tokens: " if result and is_model(result) else ""
+        print(f"  {name}: {what}{len(spans):,d} shards over {total:,d} units of the clock, "
+              f"{'one after the other without a gap' if not gaps else f'{gaps} gaps between them'}; the shortest "
+              f"{min(lengths):,d}, the longest {max(lengths):,d}")
+        if per_cycle:
+            print(f"    {counts[0]:,d} cycles ({counts[2]}): {per_cycle:.3f} units of the clock per cycle")
+        bands = {}
+        for length in lengths:
+            n, c = bands.get(length // BAND, (0, 0))
+            bands[length // BAND] = (n + 1, c + length)
+        for band in sorted(bands):
+            n, c = bands[band]
+            if 100 * n < len(spans):
+                continue
+            line = (f"    {band * BAND // 1_000_000:>3} to {(band + 1) * BAND // 1_000_000:<3} million: {n:>5,d} shards, "
+                    f"{100 * c / total:5.1f} % of the clock, mean length {c / n:,.0f}")
+            if per_cycle:
+                line += (f"; {c / n / per_cycle:,.0f} cycles a shard, {SP1_ELEMENT_THRESHOLD * per_cycle * n / c:6.1f} "
+                         f"elements of trace per cycle if cut for its area")
+            print(line)
+        if per_cycle:
+            most = max(bands, key=lambda b: bands[b][0])
+            longest = max(b for b in bands if 100 * bands[b][0] >= len(spans))
+            rate = lambda b: SP1_ELEMENT_THRESHOLD * per_cycle * bands[b][0] / bands[b][1]
+            commonest[name] = (most, rate(most), longest, rate(longest), result)
+    counted = [(name, len(chunk_spans(path)[0]), counts_of(chunk_spans(path)[1], recorded, keys))
+               for path in paths for name in [os.path.basename(path).replace(".prove.txt", "")]
+               if chunk_spans(path)[1] and "prompt" in chunk_spans(path)[1]
+               and counts_of(chunk_spans(path)[1], recorded, keys)]
+    for (a, na, ca), (b, nb, cb) in zip(counted, counted[1:]):
+        print(f"  {a} against {b}: {na:,d} shards against {nb:,d}, {na / nb:.3f} times, for {ca[0] / cb[0]:.3f} times the "
+              f"cycles and {ca[1] / cb[1]:.3f} times the PGU")
+    step = weight_pass_step()
+    for name, (most, dense, longest, sparse, result) in commonest.items():
+        if most == longest or not step or not is_model(result) or is_gpt2(result):
+            continue
+        extra = (dense - sparse) * step[0]
+        print(f"  {name}: the commonest band, {most * BAND // 1_000_000} to {(most + 1) * BAND // 1_000_000} million, "
+              f"holds {dense:.1f} elements per cycle, the band of its longest shards {sparse:.1f}: {dense - sparse:.1f} "
+              f"more per cycle")
+        print(f"    one step of the pass over a weight matrix is {step[0]:.2f} cycles ({step[1]:,d} cycles of the regions "
+              f"`weight-pass-*` over {step[2]:,d} weights, the record of milestone M10): {extra:,.0f} more elements a "
+              f"step")
+        print(f"    SP1 charges {SP1_COST_FIRST_TOUCH} elements for a word of memory first touched in a shard (one row of "
+              f"MemoryLocal at {SP1_COST_MEMORY_LOCAL}, two of Global at {SP1_COST_GLOBAL}; asserted from its source, "
+              f"sp1-findings.md, H16): that is {extra / SP1_COST_FIRST_TOUCH:.2f} such words a step")
+
+
 current_tables = []
 
 
-def report(paths, shown, bases=(), bases_shown="", against=(), beside=()):
+def report(paths, shown, bases=(), bases_shown="", against=(), beside=(), other_model=(), other_shown=""):
     proofs, samples = parse(paths)
     if not proofs:
         sys.exit(f"{shown}: no RESULT prove line")
@@ -1042,11 +1244,15 @@ def report(paths, shown, bases=(), bases_shown="", against=(), beside=()):
     # record of that proof; each proof's line names it.
     sources = [c[2] for c in (counts_of(p, recorded) for p in proofs) if c]
     more = [record for record, mark in (("research/runs/M7-exit-test.md", "milestone M7"),
-                                        ("research/runs/M8-64x64.md", "M8-64x64.md"))
+                                        ("research/runs/M8-64x64.md", "M8-64x64.md"),
+                                        ("research/runs/M10-exit-test.md", "milestone M10"))
             if any(mark in s for s in sources)]
     counts_from = "research/runs/M3-exit-test.md" + (" and " + " and ".join(more) + ", as the line of each proof says"
                                                      if more else "")
-    print(f"measured inputs: {shown}; {starts}cycles and PGU of GPT-2 124M: {counts_from}")
+    if more and not any(is_gpt2(p) for p in proofs):
+        # A file with no proof of GPT-2 124M takes nothing from the record of milestone M3.
+        counts_from = " and ".join(more) + ", as the line of each proof says"
+    print(f"measured inputs: {shown}; {starts}cycles and PGU of {names_of(proofs)}: {counts_from}")
     print_proofs(proofs, recorded)
     print_cpu_note(proofs)
     print_projections(proofs, recorded, base_proofs)
@@ -1058,13 +1264,15 @@ def report(paths, shown, bases=(), bases_shown="", against=(), beside=()):
     print_configurations(paths, tables)
     print_against(proofs, against)
     print_beside(proofs, beside)
+    print_other_model(paths, other_model, other_shown)
     print_stages(paths)
     print_throttling(paths, tables)
     print_timed(paths)
 
 
 USAGE = ("usage: python3 -I model/m5_proof.py [file...] [--bases file] [--against file...] [--beside file...], or "
-         "python3 -I model/m5_proof.py --m6, --m8 or --m9, or python3 -I model/m5_proof.py --permits FILE.prove.txt...")
+         "python3 -I model/m5_proof.py --m6, --m8, --m9 or --m10, or python3 -I model/m5_proof.py --permits "
+         "FILE.prove.txt..., or python3 -I model/m5_proof.py --chunks FILE.prove.txt...")
 
 
 def main():
@@ -1078,10 +1286,19 @@ def main():
     if args == ["--m9"]:
         report([M9_TRANSCRIPT], "research/runs/M9-exit-test.md", beside=[M8_TRANSCRIPT])
         return
+    if args == ["--m10"]:
+        report([M10_TRANSCRIPT], "research/runs/M10-exit-test.md", other_model=[M9_TRANSCRIPT],
+               other_shown="research/runs/M9-exit-test.md")
+        return
     if args and args[0] == "--permits":
         if len(args) < 2 or any(a.startswith("--") for a in args[1:]):
             sys.exit(USAGE)
         print_permits(args[1:])
+        return
+    if args and args[0] == "--chunks":
+        if len(args) < 2 or any(a.startswith("--") for a in args[1:]):
+            sys.exit(USAGE)
+        print_chunks(args[1:])
         return
     lists = {}
     for option in ("--against", "--beside"):

@@ -60,6 +60,20 @@ require_m1_setup() {
   fi
 }
 
+# ---- milestone M10: the integer Gemma 3 ----
+# The same environment of convert/ with one more package (scripts/m10-setup.sh), the model's files
+# in the ignored attachments/raw/gemma3, and the converted weights file under the ignored out/.
+GEMMA3_DIR="attachments/raw/gemma3"
+M10_WEIGHTS="out/gemma3-int.bin"
+
+require_m10_setup() {
+  require_m1_env || return 1
+  if [ ! -f "$ROOT/$GEMMA3_DIR/model.safetensors" ] || [ ! -f "$ROOT/$M10_WEIGHTS" ]; then
+    echo "missing: the Gemma 3 270M download or the converted weights file (run scripts/m10-setup.sh)" >&2
+    return 1
+  fi
+}
+
 # SHA-256 of a file, with whichever tool the system has.
 sha256_of() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi

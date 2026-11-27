@@ -1,0 +1,9 @@
+MADE UP FOR A TEST. Not a measurement: lines in the form of a run of scripts/m5-gpu-run.sh --model gemma3 with the RUN lines of milestone M9, two proofs of the second model of milestone M10 (told by the size of its weights file) under a made-up key, written by hand for tests/m5/test_m5_proof.py; no number in it may be quoted.
+RUN proof=16x16 label=m10-16x16 cpus=all cpu_list=all cpus_allowed=64 cpu_quota=32.00 env=RUST_LOG=info,a=debug env=SP1_WORKER_VERIFY_INTERMEDIATES=false env=SP1_WORKER_USE_FIXED_PK=true env=SP1_WORKER_NUM_CORE_WORKERS=8
+start 2026-01-01T00:00:00Z: proof 16x16, prover cuda, compressed
+end   2026-01-01T00:20:00Z: proof 16x16, exit code 0, 1200 s by the clock of this script
+RESULT prove prover=cuda kind=compressed mode=checked prompt=16 reply=16 weights_bytes=273120524 hints_bytes=1 cycles=not-counted gas=not-counted client_s=1.000 setup_s=10.000 prove_s=900.000 sp1_verify_s=0.100 peak_rss_bytes=1 gpu_server_peak_rss_bytes=1 proof_bytes=1 public_values_bytes=218 vkey=0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd
+RUN proof=512x512 label=m10-512x512 cpus=all cpu_list=all cpus_allowed=64 cpu_quota=32.00 env=RUST_LOG=info,a=debug env=SP1_WORKER_VERIFY_INTERMEDIATES=false env=SP1_WORKER_USE_FIXED_PK=true env=SP1_WORKER_NUM_CORE_WORKERS=8
+start 2026-01-01T01:00:00Z: proof 512x512, prover cuda, compressed
+end   2026-01-01T02:10:00Z: proof 512x512, exit code 0, 4200 s by the clock of this script
+RESULT prove prover=cuda kind=compressed mode=checked prompt=512 reply=512 weights_bytes=273120524 hints_bytes=1 cycles=not-counted gas=not-counted client_s=1.000 setup_s=10.000 prove_s=4000.000 sp1_verify_s=0.100 peak_rss_bytes=1 gpu_server_peak_rss_bytes=1 proof_bytes=1 public_values_bytes=218 vkey=0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd

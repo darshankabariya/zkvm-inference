@@ -10,15 +10,22 @@
 //!                     [--any-program] [--unchecked]
 //! intgpt2-sp1 prove-elf --elf FILE --proof OUT [--u32 N]... [--prover cpu|cuda|mock]
 //!                     [--kind compressed|core] [--log]
-//! intgpt2-sp1 program
-//! intgpt2-sp1 vkey
+//! intgpt2-sp1 program [--arch gpt2|gemma3]
+//! intgpt2-sp1 vkey    [--arch gpt2|gemma3]
 //! intgpt2-sp1 digests [--fixtures DIR]
 //! ```
 //!
-//! `program` runs nothing. It prints one line about the guest program this command was built
+//! Since milestone M10 this command holds two guest programs, that of the integer GPT-2
+//! (`crates/guest`) and that of the integer Gemma 3 (`crates/guest-gemma3`). Every command that
+//! takes a weights file runs the program of that file's architecture, which the magic of the file
+//! names (`intgpt2_sp1::arch_of`); no option chooses it. `program` and `vkey` take no weights
+//! file and name the architecture with `--arch`, the integer GPT-2 if it is not given.
+//!
+//! `program` runs nothing. It prints one line about a guest program this command was built
 //! with: the size and the SHA-256 of its ELF file. Two checkouts that print the same line run the
 //! same program; cycle counts and prover gas are figures of that program. `vkey` makes SP1's
-//! verifying key of that program and prints the text of `crates/verifier/program.txt`.
+//! verifying key of that program and prints the text of `crates/verifier/program.txt`, or with
+//! `--arch gemma3` of `crates/verifier-gemma3/program.txt`.
 //!
 //! `execute` and `tamper` prove nothing.
 //!
@@ -94,23 +101,40 @@ use intgpt2_claim::{split_public_values, MODE_CHECKED, MODE_PLAIN};
 use intgpt2_host::tamper::{self, Base, Expect, SplitMix64, TWISTS};
 use intgpt2_host::{
     check_hints, checked_report, commitment, header, hex, hints_line, parse_request_file,
+    require_semantics, AnyModel, Arch,
 };
-use intgpt2_model::{Model, SEMANTICS_ID};
 use intgpt2_sp1::digest::{self, guest_hints_digest};
 use intgpt2_sp1::prove::{
-    check_program, checked_stdin, kind_of, peak_rss_bytes, program, proof_bytes, prove, Backend,
-    Kind, Proved,
+    check_program_at, checked_stdin, kind_of, peak_rss_bytes, program_file, program_of,
+    proof_bytes, prove, recorded, Backend, Kind, Proved,
 };
 use intgpt2_sp1::tamper::{case_line, run_case};
 use intgpt2_sp1::{
-    check, client, execute, execute_raw_checked, hints, native, program_line, GUEST_ELF,
+    check, client, execute, execute_raw_checked, guest_elf, hints, native, program_line_of,
 };
-use intgpt2_verifier::program::Program;
 use sha2::{Digest, Sha256};
 use sp1_sdk::{Elf, HashableKey, SP1Stdin};
 
 const USAGE: &str =
-    "usage: intgpt2-sp1 execute --weights FILE --request FILE [--mode plain|checked] [--hints FILE] [--no-gas]\n       intgpt2-sp1 check   --weights FILE --request FILE --hints FILE\n       intgpt2-sp1 tamper  --weights FILE --request FILE [--only NAME,NAME...] [--native]\n       intgpt2-sp1 sweep   --weights FILE --request FILE (--all | --sample N | --per-kind N) [--seed S]\n       intgpt2-sp1 prove   --weights FILE --request FILE --hints FILE --proof OUT [--prover cpu|cuda|mock] [--kind compressed|core] [--count] [--log] [--any-program] [--unchecked]\n       intgpt2-sp1 prove-elf --elf FILE --proof OUT [--u32 N]... [--prover cpu|cuda|mock] [--kind compressed|core] [--log]\n       intgpt2-sp1 program\n       intgpt2-sp1 vkey\n       intgpt2-sp1 digests [--fixtures DIR]";
+    "usage: intgpt2-sp1 execute --weights FILE --request FILE [--mode plain|checked] [--hints FILE] [--no-gas]\n       intgpt2-sp1 check   --weights FILE --request FILE --hints FILE\n       intgpt2-sp1 tamper  --weights FILE --request FILE [--only NAME,NAME...] [--native]\n       intgpt2-sp1 sweep   --weights FILE --request FILE (--all | --sample N | --per-kind N) [--seed S]\n       intgpt2-sp1 prove   --weights FILE --request FILE --hints FILE --proof OUT [--prover cpu|cuda|mock] [--kind compressed|core] [--count] [--log] [--any-program] [--unchecked]\n       intgpt2-sp1 prove-elf --elf FILE --proof OUT [--u32 N]... [--prover cpu|cuda|mock] [--kind compressed|core] [--log]\n       intgpt2-sp1 program [--arch gpt2|gemma3]\n       intgpt2-sp1 vkey    [--arch gpt2|gemma3]\n       intgpt2-sp1 digests [--fixtures DIR]";
+
+/// A weights file of either architecture, parsed, or the text of why it is not one.
+fn load(data: &[u8]) -> Result<AnyModel<'_>, String> {
+    AnyModel::new(data).map_err(|e| format!("weights file: {e:?}"))
+}
+
+/// The architecture that `--arch` names after a command without a weights file; the integer GPT-2
+/// if the option is not given.
+fn arch_option(args: &[String]) -> Result<Arch, String> {
+    match args {
+        [] => Ok(Arch::Gpt2),
+        [flag, name] if flag == "--arch" => Arch::ALL
+            .into_iter()
+            .find(|a| a.name() == name)
+            .ok_or(format!("unknown architecture {name}\n{USAGE}")),
+        _ => Err(USAGE.to_string()),
+    }
+}
 
 /// Shows SP1's progress log on this process and, because it inherits the variable, on the GPU
 /// server. Off unless `--log` is given.
@@ -214,12 +238,17 @@ async fn prove_request(args: &[String]) -> Result<(), String> {
     let (weights, request) = (weights.ok_or(USAGE)?, request.ok_or(USAGE)?);
     let (hints_file, out) = (hints_file.ok_or(USAGE)?, out.ok_or(USAGE)?);
 
-    // The program first: a proof of another guest is of no use to the verifier.
-    let recorded = Program::recorded();
-    println!("{}", program_line());
-    println!("{}", check_program(&GUEST_ELF, &recorded, any_program)?);
-
+    // The program first: a proof of another guest is of no use to the verifier. Which program
+    // it is follows from the weights file: the magic of the file names its architecture.
     let data = std::fs::read(&weights).map_err(|e| format!("{weights}: {e}"))?;
+    let arch = Arch::of_file(&data).ok_or("weights file: Magic")?;
+    let recorded = recorded(arch);
+    println!("{}", program_line_of(arch));
+    println!(
+        "{}",
+        check_program_at(&guest_elf(arch), &recorded, any_program, program_file(arch))?
+    );
+
     let text = std::fs::read_to_string(&request).map_err(|e| format!("{request}: {e}"))?;
     let mut claim = parse_request_file(&text)?;
     claim.mode = MODE_CHECKED;
@@ -278,7 +307,7 @@ async fn prove_request(args: &[String]) -> Result<(), String> {
         kind.name()
     );
     let stdin = checked_stdin(&claim.encode(), &data, hint_bytes);
-    let proved = prove(backend, GUEST_ELF, stdin, kind).await?;
+    let proved = prove(backend, guest_elf(arch), stdin, kind).await?;
     let proof_len = write_proof(&proved, backend, &out)?;
     if !any_program && proved.vk.bytes32() != recorded.vkey_bytes32 {
         return Err(format!(
@@ -357,7 +386,7 @@ async fn prove_elf(args: &[String]) -> Result<(), String> {
 /// `intgpt2-sp1 tamper --native`: the tamper cases of a request, natively only, one `NATIVE` line
 /// each. Until milestone M7 this was `intgpt2 tamper`; the lines are the same.
 fn tamper_native(data: &[u8], base: &Base<'_>, start: Instant) -> Result<(), String> {
-    print!("{}", header(data, &base.cfg));
+    print!("{}", header(data, &load(data)?));
     println!(
         "request prompt {} reply {}",
         base.claim.prompt.len(),
@@ -436,7 +465,7 @@ fn sweep(args: &[String]) -> Result<(), String> {
     let text = std::fs::read_to_string(&request).map_err(|e| format!("{request}: {e}"))?;
     let start = Instant::now();
     let base = Base::new(&data, &parse_request_file(&text)?, digest::guest())?;
-    print!("{}", header(&data, &base.cfg));
+    print!("{}", header(&data, &load(&data)?));
     println!(
         "request prompt {} reply {}",
         base.claim.prompt.len(),
@@ -503,13 +532,9 @@ fn check_command(args: &[String]) -> Result<(), String> {
     if claim.commitment != commitment(&data) {
         return Err("the request names another weights file: the commitments differ".to_string());
     }
-    if claim.semantics != SEMANTICS_ID.as_bytes() {
-        return Err(format!(
-            "the request names another semantics identifier than {SEMANTICS_ID}"
-        ));
-    }
-    let model = Model::new(&data).map_err(|e| format!("weights file: {e:?}"))?;
-    print!("{}", header(&data, &model.w.cfg));
+    let model = load(&data)?;
+    require_semantics(&model, &claim)?;
+    print!("{}", header(&data, &model));
     let positions = claim.prompt.len() + claim.reply.len();
     drop(model);
     let start = Instant::now();
@@ -599,15 +624,16 @@ async fn tamper(args: &[String]) -> Result<(), String> {
 
 async fn run() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.len() == 1 && args[0] == "program" {
-        println!("{}", program_line());
-        return Ok(());
-    }
-    if args.len() == 1 && args[0] == "vkey" {
-        print!("{}", program(&client().await).await?.format());
-        return Ok(());
-    }
     match args.first().map(String::as_str) {
+        Some("program") => {
+            println!("{}", program_line_of(arch_option(&args[1..])?));
+            return Ok(());
+        }
+        Some("vkey") => {
+            let arch = arch_option(&args[1..])?;
+            print!("{}", program_of(&client().await, arch).await?.format());
+            return Ok(());
+        }
         Some("tamper") => return tamper(&args[1..]).await,
         Some("check") => return check_command(&args[1..]),
         Some("digests") => {

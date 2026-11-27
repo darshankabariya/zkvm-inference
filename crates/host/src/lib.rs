@@ -1,4 +1,6 @@
-//! Native host side of the integer GPT-2 (SPEC-0003): the model commitment, digests of logits in
+//! Native host side of the integer GPT-2 (SPEC-0003) and, since milestone M10, of the integer
+//! Gemma 3 (SPEC-0004), which the functions below tell apart by the magic of the weights file
+//! ([`arch`]): the model commitment, digests of logits in
 //! the format the NumPy reference prints, token files, a threaded implementation of the matrix
 //! products, (since milestone M2) the native reference for one claim: what the guest of
 //! `crates/guest` must compute for a prompt and a reply, and (since milestone M3) the witness of
@@ -6,17 +8,18 @@
 //! milestone M4 the module [`tamper`] holds the tamper cases: changed inputs and the reason the
 //! guest must give for refusing each.
 
+pub mod arch;
 pub mod tamper;
 
 use std::fmt::Write as _;
 
-use intgpt2_check::{Checked, Failure, NoMarks, Recording, Seed, Stats, ValuesDigest};
+use intgpt2_check::{Failure, NoMarks, Recording, Seed, Stats, ValuesDigest};
 use intgpt2_claim::{Claim, MODE_PLAIN};
 use intgpt2_model::product::{self, ProductId, Products};
-use intgpt2_model::{
-    greedy, prim, Config, Logits, Model, NoObserver, Observer, Stage, SEMANTICS_ID,
-};
+use intgpt2_model::{prim, Logits, NoObserver, Observer, Stage};
 use sha2::{Digest, Sha256};
+
+pub use arch::{AnyModel, AnyState, Arch};
 
 /// The model commitment: SHA-256 of the weights file (SPEC-0003, section 6).
 ///
@@ -208,12 +211,18 @@ impl Observer for StageDigests {
 }
 
 /// The three header lines both commands print.
-pub fn header(weights_file: &[u8], cfg: &Config) -> String {
+pub fn header(weights_file: &[u8], model: &AnyModel) -> String {
     format!(
-        "commitment {}\nsemantics {}\nconfig n_layer={} n_head={} n_embd={} n_ctx={} vocab={} d_mlp={}\n",
-        hex(&commitment(weights_file)), SEMANTICS_ID, cfg.n_layer, cfg.n_head, cfg.n_embd, cfg.n_ctx, cfg.vocab,
-        cfg.d_mlp
+        "commitment {}\nsemantics {}\n{}\n",
+        hex(&commitment(weights_file)),
+        model.semantics_id(),
+        model.config_line()
     )
+}
+
+/// A weights file of either architecture ready to run, or the text of why it is not one.
+fn load(weights_file: &[u8]) -> Result<AnyModel<'_>, String> {
+    AnyModel::new(weights_file).map_err(|e| format!("weights file: {e:?}"))
 }
 
 /// The output of `intgpt2 digests`: for every sequence the digest of all its logits and of its top
@@ -225,9 +234,9 @@ pub fn digests<P: Products>(
     layers: bool,
     prod: &mut P,
 ) -> Result<String, String> {
-    let model = Model::new(weights_file).map_err(|e| format!("weights file: {e:?}"))?;
-    let vocab = model.w.cfg.vocab;
-    let mut out = header(weights_file, &model.w.cfg);
+    let model = load(weights_file)?;
+    let vocab = model.vocab();
+    let mut out = header(weights_file, &model);
     let (mut positions, mut count) = (0, 0);
     for (ident, ids) in sequences {
         let mut st = model.start();
@@ -271,10 +280,12 @@ pub fn greedy_replies<P: Products>(
     n_new: usize,
     prod: &mut P,
 ) -> Result<String, String> {
-    let model = Model::new(weights_file).map_err(|e| format!("weights file: {e:?}"))?;
-    let mut out = header(weights_file, &model.w.cfg);
+    let model = load(weights_file)?;
+    let mut out = header(weights_file, &model);
     for (ident, ids) in sequences {
-        let reply = greedy(&model, ids, n_new, prod).map_err(|e| format!("{ident}: {e:?}"))?;
+        let reply = model
+            .greedy(ids, n_new, prod)
+            .map_err(|e| format!("{ident}: {e:?}"))?;
         let words: Vec<String> = reply.iter().map(u32::to_string).collect();
         writeln!(out, "greedy {ident} {}", words.join(" ")).unwrap();
     }
@@ -386,13 +397,15 @@ pub fn make_request<P: Products>(
             sequence.len()
         ));
     }
-    let model = Model::new(weights_file).map_err(|e| format!("weights file: {e:?}"))?;
+    let model = load(weights_file)?;
     let prompt = sequence[..n_prompt].to_vec();
-    let reply = greedy(&model, &prompt, n_new, prod).map_err(|e| format!("{e:?}"))?;
+    let reply = model
+        .greedy(&prompt, n_new, prod)
+        .map_err(|e| format!("{e:?}"))?;
     Ok(Claim {
         mode: MODE_PLAIN,
         commitment: commitment(weights_file),
-        semantics: SEMANTICS_ID.as_bytes().to_vec(),
+        semantics: model.semantics_id().as_bytes().to_vec(),
         prompt,
         reply,
     })
@@ -468,8 +481,8 @@ pub fn reference<P: Products>(
     if prompt.is_empty() || reply.is_empty() {
         return Err("the prompt and the reply need at least one token each".to_string());
     }
-    let model = Model::new(weights_file).map_err(|e| format!("weights file: {e:?}"))?;
-    let vocab = model.w.cfg.vocab;
+    let model = load(weights_file)?;
+    let vocab = model.vocab();
     let tokens: Vec<u32> = prompt.iter().chain(reply).copied().collect();
     let mut counting = CountMix {
         inner: prod,
@@ -500,6 +513,17 @@ pub fn reference<P: Products>(
     })
 }
 
+/// An error unless the claim names the semantics identifier of the model's specification.
+pub fn require_semantics(model: &AnyModel, claim: &Claim) -> Result<(), String> {
+    if claim.semantics != model.semantics_id().as_bytes() {
+        return Err(format!(
+            "the request names another semantics identifier than {}",
+            model.semantics_id()
+        ));
+    }
+    Ok(())
+}
+
 /// The output of `intgpt2 request`: the three header lines, then what [`reference`] found for the
 /// claim. An error if the claim names another weights file or another semantics identifier.
 pub fn request_report<P: Products>(
@@ -510,21 +534,17 @@ pub fn request_report<P: Products>(
     if claim.commitment != commitment(weights_file) {
         return Err("the request names another weights file: the commitments differ".to_string());
     }
-    if claim.semantics != SEMANTICS_ID.as_bytes() {
-        return Err(format!(
-            "the request names another semantics identifier than {SEMANTICS_ID}"
-        ));
-    }
-    let model = Model::new(weights_file).map_err(|e| format!("weights file: {e:?}"))?;
+    let model = load(weights_file)?;
+    require_semantics(&model, claim)?;
     let reference = reference(weights_file, &claim.prompt, &claim.reply, prod)?;
-    let mut out = header(weights_file, &model.w.cfg);
+    let mut out = header(weights_file, &model);
     writeln!(
         out,
         "request prompt {} reply {} logits {} values {}",
         claim.prompt.len(),
         claim.reply.len(),
         hex(&reference.logits_digest),
-        claim.reply.len() * model.w.cfg.vocab
+        claim.reply.len() * model.vocab()
     )
     .unwrap();
     writeln!(
@@ -570,11 +590,12 @@ pub fn witness<P: Products>(
     reply: &[u32],
     prod: &mut P,
 ) -> Result<Witness, String> {
-    let model = Model::new(weights_file).map_err(|e| format!("weights file: {e:?}"))?;
-    let vocab = model.w.cfg.vocab;
+    let model = load(weights_file)?;
+    let vocab = model.vocab();
     let mut recording = Recording::new(prod);
-    let logits =
-        intgpt2_check::run(&model, prompt, reply, &mut recording).map_err(|e| format!("{e:?}"))?;
+    let logits = model
+        .run(prompt, reply, &mut recording)
+        .map_err(|e| format!("{e:?}"))?;
     Ok(Witness {
         hints: recording.hints,
         logits_digest: sha256_i32(&logits),
@@ -631,12 +652,13 @@ pub fn check_hints(
     if claim.commitment != commitment(weights_file) {
         return Err(input("the commitments differ".to_string()));
     }
-    if claim.semantics != SEMANTICS_ID.as_bytes() {
+    let model = AnyModel::new(weights_file).map_err(|e| input(format!("weights file: {e:?}")))?;
+    if claim.semantics != model.semantics_id().as_bytes() {
         return Err(input(format!(
-            "the semantics identifier is not {SEMANTICS_ID}"
+            "the semantics identifier is not {}",
+            model.semantics_id()
         )));
     }
-    let model = Model::new(weights_file).map_err(|e| input(format!("weights file: {e:?}")))?;
     let hints_digest = digest.digest(hints);
     let seed = Seed::new(
         &claim.commitment,
@@ -646,13 +668,15 @@ pub fn check_hints(
         &hints_digest,
     );
     let (p, r) = (claim.prompt.len(), claim.reply.len());
-    let mut checked =
-        Checked::new(seed, hints, &model.w.cfg, p, r, NoMarks).map_err(Rejected::Check)?;
-    let logits = intgpt2_check::run(&model, &claim.prompt, &claim.reply, &mut checked)
+    let mut checked = model
+        .checked(seed, hints, p, r, NoMarks)
+        .map_err(Rejected::Check)?;
+    let logits = model
+        .run(&claim.prompt, &claim.reply, &mut checked)
         .map_err(|e| input(format!("{e:?}")))?;
     let stats = checked.finish().map_err(Rejected::Check)?;
     for (i, (row, &token)) in logits
-        .chunks_exact(model.w.cfg.vocab)
+        .chunks_exact(model.vocab())
         .zip(&claim.reply)
         .enumerate()
     {

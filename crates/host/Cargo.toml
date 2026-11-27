@@ -18,6 +18,9 @@ path = "src/main.rs"
 
 [dependencies]
 intgpt2-model = { path = "../model" }
+# The integer Gemma 3 of SPEC-0004 (milestone M10): the commands take a weights file of either
+# architecture and tell them apart by its magic (src/arch.rs).
+intgemma3-model = { path = "../gemma3" }
 intgpt2-claim = { path = "../claim" }
 intgpt2-check = { path = "../check" }
 sha2 = "=0.10.9"

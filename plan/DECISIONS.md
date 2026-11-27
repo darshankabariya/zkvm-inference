@@ -250,6 +250,38 @@ planning session's first proposal), Qwen2.5-0.5B and Llama 3.2 1B (pull request 
 gated on Hugging Face; the owner accepts them and logs in on the laptop, and the session never prints, tracks or
 copies the token. A switch to another model is the owner's decision.
 
+**During milestone M10, 26 Nov 2026.** The session that built M10 stopped three times with findings, and the owner
+answered in that session:
+
+- *The model's files.* The access form of `google/gemma-3-270m` had not been approved when the session ran. The
+  owner: do not wait; take `model.safetensors` and `tokenizer.model` from the copy `unsloth/gemma-3-270m`, which has
+  no form, check each one's SHA-256 against the one Hugging Face publishes for Google's repository
+  (`abb58eb7...21d5` and `1299c11d...e79c`, in full in `scripts/m10-setup.sh`), and stop if either differs; check
+  every value of the copy's `config.json` that is used, and build the tokenizer from `tokenizer.model` or test
+  that `tokenizer.json` gives the same ids. "The Gemma terms are unchanged." Not Ollama's `gemma3:270m`, which is
+  a quantised file of the instruction-tuned model. What the session did with that is in
+  `research/evidence/gemma3-findings.md`, sections G1 and G4.
+- *The check.* `crates/check` computed the number of hints and the sizes of the products from the first model's
+  configuration, which a model with one key-value head for four query heads does not fit. The owner: no made-up
+  configuration; `crates/check` may gain a constructor or a count that takes the sizes of the products from the
+  model, "without changing any existing function", as long as `crates/sp1/tests/program.rs` shows GPT-2's program
+  unchanged, and the addition goes into the table of what the new architecture touched. It did
+  (`crates/README.md`, "A second architecture"). This is the finding that D-015 names under "Reopen if", decided in
+  this way.
+- *Symbolic links* for the second guest and the second build of the verifier, and *the second model in a crate of
+  its own* (`crates/gemma3`) instead of in `crates/model` as the plan wrote: accepted, with a note for milestone
+  M11 that the links need a git that makes symbolic links (`plan/PUBLIC-RELEASE-CHECKLIST.md`).
+- *The rentals stopped.* Part B lost touch with its machine while the full request was being proved, and the
+  machine was stopped by its own timer with the files on its disk; a second machine could not be reached at a
+  usable speed. Asked how to go on, the owner chose to stop renting for now: the second machine given back, the first
+  left stopped with its disk, part B stopped where it was and written up, and the owner decides later how the full
+  request and the serving run are finished (`research/runs/M10-exit-test.md`, "Open, for the owner"). Milestone M10
+  was recorded as unfinished at that point. Later the same night the owner said that M10 is to be completed and
+  allowed another machine for it; a third machine was reached over the same kind of route and given back. The
+  owner then had the first machine tried again for up to eight hours, with no new machine rented without asking: it
+  started after 35 minutes, the proof of the full request was on its disk and was copied off and verified, and the
+  serving run was made there. M10's exit test is met (`research/runs/M10-exit-test.md`).
+
 ## Pending
 
 | Id | Decision | Options | Needed by |

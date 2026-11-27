@@ -18,6 +18,13 @@
 #                            one per core before a second CPU of the same core, with taskset; the GPU
 #                            server and the executor it starts inherit that (H15). Default: every CPU
 #            --skip-smallest no smallest proof first: for a run after one that made it on this machine
+#   since milestone M10 (plan/BUILD-PLAN.md, "Milestone M10"):
+#            --model NAME    gpt2 (the default) or gemma3: which model the bundle is of. It names the
+#                            weights file (out/gemma3-int.bin), the verifier (the one built from
+#                            crates/verifier-gemma3, which accepts the second guest program), the
+#                            semantics identifier the verifier is told, the recorded commitment
+#                            (tests/expected/gemma3-int.digests.txt) and the synthetic model of the
+#                            smallest proof (gemma3-synth-c). Nothing else of a run differs
 #
 # Without --foreground the script starts itself again in the background with nohup, so that it
 # survives the end of the shell, and prints the name of its log file, which `tail -f` follows.
@@ -90,6 +97,7 @@ MORE=()
 LABEL=-
 CPUS=all
 SKIP_SMALLEST=0
+MODEL=gpt2
 SETTINGS=()
 ARGS=("$@")
 while [ "$#" -gt 0 ]; do
@@ -101,6 +109,7 @@ while [ "$#" -gt 0 ]; do
     --env) SETTINGS+=("${2:-}"); shift ;;
     --cpus) CPUS="${2:-}"; shift ;;
     --skip-smallest) SKIP_SMALLEST=1 ;;
+    --model) MODEL="${2:-}"; shift ;;
     smallest|16x16|64x64|512x512) REQUEST="$1" ;;
     *) echo "unknown argument $1 (see the top of this script)" >&2; exit 2 ;;
   esac
@@ -118,11 +127,21 @@ if [ "$SKIP_SMALLEST" = 1 ] && [ "$REQUEST" = smallest ]; then
   echo "--skip-smallest: then there is no proof to make" >&2; exit 2
 fi
 
+# What the model names: its verifier, its weights file, the semantics identifier the verifier is told
+# (none for the integer GPT-2, whose identifier is the verifier's default), the file with the recorded
+# commitment, and the synthetic model of the smallest proof.
+case "$MODEL" in
+  gpt2) MODEL_VERIFY=crates/verifier/target/release/intgpt2-verify; MODEL_WEIGHTS=out/gpt2-int.bin
+        SEMANTICS=(); RECORDED=tests/expected/gpt2-int.digests.txt; SMALL=synth-c ;;
+  gemma3) MODEL_VERIFY=crates/verifier-gemma3/target/release/intgpt2-verify; MODEL_WEIGHTS=out/gemma3-int.bin
+        SEMANTICS=(--semantics intgemma3-v1); RECORDED=tests/expected/gemma3-int.digests.txt; SMALL=gemma3-synth-c ;;
+  *) echo "--model: gpt2 or gemma3" >&2; exit 2 ;;
+esac
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 SP1="${M5_SP1:-crates/sp1/target/release/intgpt2-sp1}"
-VERIFY="${M5_VERIFY:-crates/verifier/target/release/intgpt2-verify}"
+VERIFY="${M5_VERIFY:-$MODEL_VERIFY}"
 OUT="${M5_OUT:-out/m5}"
-WEIGHTS="${M5_WEIGHTS:-out/gpt2-int.bin}"
+WEIGHTS="${M5_WEIGHTS:-$MODEL_WEIGHTS}"
 SERVER="${M5_SERVER:-$HOME/.sp1/bin/sp1-gpu-server}"
 SOCKET="${M5_SOCKET:-/tmp/sp1-cuda-0.sock}"          # crates/cuda/src/client.rs at SP1 6.10.0, for card 0
 PROC="${M5_PROC:-/proc}"
@@ -402,8 +421,8 @@ attempts() {  # name, weights, request, hints
 # request file, which came with the bundle.
 recorded_commitment() {  # name
   case "$1" in
-    smallest) sed -n 's/^commitment //p' tests/fixtures/synth-c.greedy.txt ;;
-    *) sed -n 's/^commitment //p' tests/expected/gpt2-int.digests.txt ;;
+    smallest) sed -n 's/^commitment //p' "tests/fixtures/$SMALL.greedy.txt" ;;
+    *) sed -n 's/^commitment //p' "$RECORDED" ;;
   esac
 }
 
@@ -412,8 +431,8 @@ verify() {  # name, request
   local name="$1" commitment
   commitment="$(recorded_commitment "$name")"
   echo "verifying the proof $name"
-  "$VERIFY" --proof "$OUT/gpu-$name-$STAMP.proof" --request "$2" --commitment "$commitment" |
-    tee "$OUT/gpu-$name-$STAMP.verify.txt"
+  "$VERIFY" --proof "$OUT/gpu-$name-$STAMP.proof" --request "$2" --commitment "$commitment" \
+    ${SEMANTICS[@]+"${SEMANTICS[@]}"} | tee "$OUT/gpu-$name-$STAMP.verify.txt"
   [ "$(tail -1 "$OUT/gpu-$name-$STAMP.verify.txt")" = VERIFIED ]
 }
 
@@ -439,11 +458,11 @@ if command -v nvidia-smi >/dev/null 2>&1; then
   nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader
 fi
 uname -srm
-"$SP1" program
+if [ "$MODEL" = gpt2 ]; then "$SP1" program; else echo "model $MODEL"; "$SP1" program --arch "$MODEL"; fi
 
 DONE=()
 if [ "$SKIP_SMALLEST" = 0 ]; then
-  attempts smallest tests/fixtures/synth-c.bin "$REQUESTS/smallest.txt" "$REQUESTS/smallest.hints.bin" || {
+  attempts smallest "tests/fixtures/$SMALL.bin" "$REQUESTS/smallest.txt" "$REQUESTS/smallest.hints.bin" || {
     echo "FAILED: the smallest proof could not be made"
     exit 1
   }

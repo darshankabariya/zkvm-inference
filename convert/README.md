@@ -33,3 +33,27 @@ repository, as text and as token ids. `tests/` are the unit tests that need no d
 Only `floatref.py`, `tokens.py` (its `encode` and `check` commands), the loading of the published weights
 and `tests_download/` need the packages of the optional group `float` (PyTorch, transformers,
 safetensors). Everything else needs NumPy only.
+
+## The second architecture: `intgpt2/gemma3/` (milestone M10)
+
+The same roles for the integer Gemma 3 of `specs/SPEC-0004-integer-gemma3.md`, in a sub-package. Set-up:
+`scripts/m10-setup.sh` (`BUILDING.md`, "Set up"), which adds the optional group `gemma3` (SentencePiece,
+for the model's own tokenizer file) and downloads Gemma 3 270M into the ignored `attachments/raw/gemma3/`.
+
+| Module | What it is |
+|---|---|
+| `gemma3/forward.py` | the forward pass of SPEC-0004 in NumPy: integers only. The reference implementation |
+| `gemma3/weights.py` | the weights file of the second architecture: layout, reading, writing, validity rules |
+| `gemma3/convert.py` | converter: the published weights (bfloat16) to the integer weights file |
+| `gemma3/tables.py` | the rotation tables of both bases, in decimal arithmetic |
+| `gemma3/floatmodel.py` | a float64 copy of the model that the converter calibrates with, written from the code of transformers that `research/evidence/gemma3-findings.md`, section G3, names |
+| `gemma3/floatref.py` | the float reference of the fidelity report: the published model in transformers, in float32 |
+| `gemma3/tokens.py` | token files from the model's `tokenizer.model`, with the beginning-of-sequence token first, and the check that a `tokenizer.json` gives the same ids |
+| `gemma3/refint.py` | the forward pass a second time in plain Python integers, as a test oracle |
+| `gemma3/synth.py`, `gemma3/vectors.py` | generators of the fixtures and vectors of the second architecture |
+| `arch.py` | which architecture a weights file is, by its magic; `run.py`, `fidelity.py`, `checkref.py` and `checkvec.py` serve both through it |
+
+`tests/test_gemma3.py` needs no download; `tests_download/test_gemma3.py` needs the model's files and holds
+the token ids, the configuration, the two bases of the rotation, the float copy and the window of the local
+blocks to transformers. The token ids of the prompts and of the calibration text for this model are
+`tests/prompts/gemma3.prompts.tokens.txt` and `calibration/gemma3.calibration.tokens.txt`.

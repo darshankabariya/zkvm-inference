@@ -914,5 +914,193 @@ class GpuVerify(unittest.TestCase):
             self.assertEqual(out.returncode, 2, f"{args}: {out.stdout}{out.stderr}")
 
 
+# ---------------------------------------------------------------------------------------------
+# Milestone M10: the option that names the model, and the driver of its runs
+# ---------------------------------------------------------------------------------------------
+
+M10 = os.path.join(ROOT, "scripts", "m10-gpu-runs.sh")
+REQUEST_GEMMA3_16 = os.path.join(ROOT, "tests", "requests", "gemma3-16x16.txt")
+
+
+class GpuRunOfAModel(GpuRun):
+    """scripts/m5-gpu-run.sh --model gemma3: what the name of the model changes, and nothing else."""
+
+    def test_the_smallest_proof_alone(self):
+        out = self.start("smallest", "--foreground", "--model", "gemma3")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertEqual(len(self.calls()), 1)
+        self.assertIn("tests/fixtures/gemma3-synth-c.bin", self.calls()[0])
+        self.assertIn("model gemma3", out.stdout)
+
+    def test_the_verifier_is_given_the_commitment_the_repository_records(self):
+        with open(os.path.join(self.folder, "intgpt2-verify"), "w", encoding="ascii") as f:
+            f.write('#!/bin/sh\necho "$*" >> "$STAND_IN/verify.txt"\necho VERIFIED\n')
+        out = self.start("--foreground", "--model", "gemma3")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        with open(os.path.join(self.folder, "verify.txt"), encoding="ascii") as f:
+            first, second = f.read().splitlines()
+        self.assertIn("--commitment " + recorded("tests/fixtures/gemma3-synth-c.greedy.txt"), first)
+        self.assertIn("--commitment " + recorded("tests/expected/gemma3-int.digests.txt"), second)
+        # The verifier is told the identifier of the model's specification; for the integer GPT-2 it
+        # is told none, as before.
+        for call in (first, second):
+            self.assertTrue(call.endswith(" --semantics intgemma3-v1"), call)
+
+    def test_without_the_option_nothing_names_another_model(self):
+        with open(os.path.join(self.folder, "intgpt2-verify"), "w", encoding="ascii") as f:
+            f.write('#!/bin/sh\necho "$*" >> "$STAND_IN/verify.txt"\necho VERIFIED\n')
+        out = self.start("--foreground")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        with open(os.path.join(self.folder, "verify.txt"), encoding="ascii") as f:
+            calls = f.read()
+        self.assertNotIn("--semantics", calls)
+        self.assertNotIn("gemma3", "\n".join(self.calls()) + out.stdout)
+
+    def test_the_defaults_of_the_model(self):
+        # Without the variables of the tests, the weights file and the verifier are the model's: the
+        # script stops at the first that is missing, and names it.
+        everything = dict(os.environ, M5_OUT=self.out, M5_SP1=os.path.join(self.folder, "intgpt2-sp1"))
+        for model, verifier in [("gemma3", "crates/verifier-gemma3"), ("gpt2", "crates/verifier/")]:
+            out = run([RUN, "--foreground", "--model", model], env=dict(
+                everything, M5_WEIGHTS=os.path.join(self.folder, "missing")))
+            text = out.stdout + out.stderr
+            if "missing: " + verifier not in text:      # the verifier is built here: then the weights
+                self.assertIn("missing: " + os.path.join(self.folder, "missing"), text)
+        out = self.start("--foreground", "--model", "llama")
+        self.assertEqual(out.returncode, 2)
+
+
+class GpuVerifyOfAModel(GpuVerify):
+    """scripts/m5-gpu-verify.sh --model gemma3 on a made-up proof of the tracked request."""
+
+    def setUp(self):
+        super().setUp()
+        self.proof = os.path.join(self.folder, "gpu-16x16-made-up-gemma3.proof")
+        with open(self.proof, "wb") as f:
+            f.write(made_up_proof(REQUEST_GEMMA3_16))
+
+    def start(self, *args, **env):
+        return super().start("--model", "gemma3", *args, **env)
+
+    def test_every_case_as_expected(self):
+        out = self.start(self.proof)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("VERIFIER cases=11 faults=0", out.stdout)
+        self.assertTrue(out.stdout.rstrip().endswith("M5 GPU PROOF VERIFIED, 10 CHANGED CASES REFUSED"), out.stdout)
+        with open(os.path.join(self.folder, "verify.txt"), encoding="ascii") as f:
+            calls = f.read().splitlines()
+        self.assertEqual(len(calls), 12)
+        commitment = recorded("tests/expected/gemma3-int.digests.txt")
+        self.assertEqual(sum("--commitment " + commitment in call for call in calls), 10)
+        # Every call names the identifier of SPEC-0004, but the one about another identifier.
+        self.assertEqual(sum("--semantics intgemma3-v1" in call for call in calls), 11)
+        self.assertEqual(sum("--semantics intgpt2-v2" in call for call in calls), 1)
+        self.assertEqual(sum("tests/requests/gemma3-16x16.txt" in call for call in calls), 7)
+
+    def test_arguments(self):
+        for args in [(), (os.path.join(self.folder, "missing.proof"),), (self.proof, "missing.txt"),
+                     (self.proof, REQUEST_GEMMA3_16, "more")]:
+            out = self.start(*args)
+            self.assertEqual(out.returncode, 2, f"{args}: {out.stdout}{out.stderr}")
+        out = GpuVerify.start(self, "--model", "llama", self.proof)
+        self.assertEqual(out.returncode, 2)
+
+
+class M10Runs(unittest.TestCase):
+    """scripts/m10-gpu-runs.sh with the stand-ins of the tests of scripts/m9-gpu-runs.sh: the two runs, their
+    options, the hints of the full request, and the stop rules."""
+
+    LINE = f"hints values 3 bytes 3 sha256 {ABC_SHA256}"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.folder = self.tmp.name
+        for name, text in [("run", M9_RUN_STAND_IN), ("witness", WITNESS_STAND_IN)]:
+            path = os.path.join(self.folder, name)
+            with open(path, "w", encoding="ascii") as f:
+                f.write(text)
+            os.chmod(path, 0o755)
+        requests = os.path.join(self.folder, "out", "requests")
+        os.makedirs(requests)
+        with open(os.path.join(requests, "512x512.txt"), "w", encoding="ascii") as f:
+            f.write("made up for a test\n")
+        with open(os.path.join(requests, "512x512.hints.line"), "w", encoding="ascii") as f:
+            f.write(self.LINE + "\n")
+
+    def start(self, *args, **env):
+        everything = dict(os.environ)
+        everything.update({"STAND_IN": self.folder, "M10_RUN": os.path.join(self.folder, "run"),
+                           "M10_OUT": os.path.join(self.folder, "out"),
+                           "M10_WITNESS": os.path.join(self.folder, "witness"),
+                           "M10_WEIGHTS": os.path.join(self.folder, "run"), "M9T_SHA": ABC_SHA256})
+        everything.update(env)
+        return run([M10, "--foreground", *args], env=everything)
+
+    def runs(self):
+        with open(os.path.join(self.folder, "runs.txt"), encoding="ascii") as f:
+            return f.read().splitlines()
+
+    def test_both_requests_with_the_configuration_of_r5(self):
+        out = self.start(M9T_TIMES="m10-16x16=900 m10-full=3700")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        short, full = self.runs()
+        settings = (" --env SP1_WORKER_VERIFY_INTERMEDIATES=false --env SP1_WORKER_USE_FIXED_PK=true"
+                    " --env SP1_WORKER_NUM_CORE_WORKERS=8")
+        self.assertTrue(short.startswith("16x16 --model gemma3 --foreground --log --cap-hours 1 --label m10-16x16 "
+                                         "--env RUST_LOG=info,sp1_hypercube::prover::permits=debug,"), short)
+        self.assertTrue(short.endswith(settings), short)
+        self.assertTrue(full.startswith("512x512 --model gemma3 --foreground --log --cap-hours 4 --label m10-full "), full)
+        self.assertTrue(full.endswith(settings + " --skip-smallest"), full)
+        self.assertIn("IDENTICAL: the hints of 512 + 512 tokens made here are those of the bundle's line", out.stdout)
+        self.assertIn("the full request: 3680 s projected (900 s times 4.089)", out.stdout)
+        last = out.stdout.rstrip().splitlines()[-1]
+        self.assertTrue(last.startswith("M10 RUNS DONE: 16 + 16 tokens in 900 s and 512 + 512 tokens in 3700 s"), last)
+
+    def test_the_short_request_alone(self):
+        out = self.start("--only-short")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertEqual(len(self.runs()), 1)
+        self.assertTrue(out.stdout.rstrip().splitlines()[-1].startswith("M10 RUNS DONE: 16 + 16 tokens in "))
+
+    def test_a_failed_run_is_made_once_more_and_two_failures_end_the_runs(self):
+        out = self.start(M9T_FAIL="m10-16x16")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertEqual([line.split(" --label ")[1].split()[0] for line in self.runs()],
+                         ["m10-16x16", "m10-16x16-again", "m10-full"])
+        os.remove(os.path.join(self.folder, "runs.txt"))
+        out = self.start(M9T_FAIL="m10-16x16 m10-16x16")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertEqual(len(self.runs()), 2)
+        self.assertTrue(out.stdout.rstrip().splitlines()[-1].startswith("M10 RUNS STOPPED: run m10-16x16 failed twice"))
+
+    def test_a_refused_proof_ends_the_runs(self):
+        out = self.start(M9T_REFUSE="m10-16x16")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertEqual(len(self.runs()), 1)
+        self.assertIn("M10 RUNS STOPPED: the verifier refused the proof of run m10-16x16", out.stdout)
+
+    def test_the_hints_must_be_those_of_the_bundle(self):
+        out = self.start(M9T_SHA="0" * 64)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertEqual(len(self.runs()), 1)                      # nothing is proved with other hints
+        self.assertIn("M10 RUNS STOPPED: the hints are not those the laptop made", out.stdout)
+        os.remove(os.path.join(self.folder, "out", "requests", "512x512.hints.line"))
+        out = self.start()
+        self.assertIn("M10 RUNS STOPPED: the bundle has no requests/512x512.hints.line", out.stdout)
+
+    def test_too_little_time_left_for_the_full_request(self):
+        out = self.start(M10_CAP_SECONDS="3000", M9T_TIMES="m10-16x16=900")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertEqual(len(self.runs()), 1)
+        self.assertRegex(out.stdout.rstrip().splitlines()[-1],
+                         r"^M10 RUNS STOPPED: \d+ s left, less than the 5084 s the full request needs")
+
+    def test_arguments(self):
+        for args in [("--cap-hours", "0"), ("--cap-hours", "x"), ("--machine", "1"), ("more",)]:
+            out = self.start(*args)
+            self.assertEqual(out.returncode, 2, f"{args}: {out.stdout}{out.stderr}")
+
+
 if __name__ == "__main__":
     unittest.main()

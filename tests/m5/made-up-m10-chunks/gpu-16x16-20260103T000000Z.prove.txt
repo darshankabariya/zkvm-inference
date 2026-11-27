@@ -1,0 +1,6 @@
+MADE UP FOR A TEST. Not a measurement: lines in the form of the output of a proof whose run raised the log of SP1's core prover to level debug (milestone M10), written by hand for tests/m5/test_m5_proof.py; no number in it may be quoted.
+2026-01-03T00:00:00.000000Z DEBUG ProveShard{proof_id=p task_id=t0}:into_record: sp1_prover::worker::prover::core: tracing chunk at clk range: 1..10000001
+2026-01-03T00:00:01.000000Z DEBUG ProveShard{proof_id=p task_id=t1}:into_record: sp1_prover::worker::prover::core: tracing chunk at clk range: 10000001..20000001
+2026-01-03T00:00:02.000000Z DEBUG ProveShard{proof_id=p task_id=t2}:into_record: sp1_prover::worker::prover::core: tracing chunk at clk range: 51000001..82000001
+2026-01-03T00:00:03.000000Z DEBUG ProveShard{proof_id=p task_id=t3}:into_record: sp1_prover::worker::prover::core: tracing chunk at clk range: 20000001..51000001
+2026-01-03T00:00:04.000000Z DEBUG ProveShard{proof_id=p task_id=t4}:into_record: sp1_prover::worker::prover::core: tracing chunk at clk range: 82000001..92000001

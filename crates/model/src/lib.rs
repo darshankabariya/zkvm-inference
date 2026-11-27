@@ -28,3 +28,10 @@ pub use weights::{Config, Error, Weights};
 
 /// Which integer forward pass this crate implements (SPEC-0003, section 2).
 pub const SEMANTICS_ID: &str = "intgpt2-v1";
+
+// Milestone M10, a second architecture: the sizes of a model's products, from which
+// `intgpt2_check` counts the hints of a request. Added below everything else, so that no line of
+// the integer GPT-2 moved. The integer Gemma 3 of SPEC-0004 is a crate of its own, ../gemma3.
+pub mod shape;
+
+pub use shape::Shape;

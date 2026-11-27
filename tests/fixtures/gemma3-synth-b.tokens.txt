@@ -1,0 +1,5 @@
+# Token sequences for the synthetic model gemma3-synth-b. Made by convert/intgpt2/gemma3/synth.py.
+s0 22 32 15 1 17 28 42 35 15 44 27 1 11 1 33 37 39 14 16 5
+s1 32
+s2 35 34 18 21 35 6 14 11
+s3 23 38 46 22 40 5 10 19 19 23 26 44 11 19 43 45 11 24

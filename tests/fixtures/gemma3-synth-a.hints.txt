@@ -1,0 +1,10 @@
+# The hints of the requests of gemma3-synth-a: for every sequence the request made of its first
+# four tokens and its recorded greedy reply (SPEC-0002, section 8). Made by
+# convert/intgpt2/checkvec.py with the NumPy forward pass.
+# hints ID values N sha256 H seed S digest D: N hinted values; H the SHA-256 of them as little-endian
+#   int32, a name for them; S the seed of the challenges for this request; D the digest of the hints
+#   (section 6), as tests/vectors/digests.txt records it, which S is derived from
+hints s0 values 4046 sha256 d38f711d431ed6ce81becbe81fc18d511321a5e3ea102d7cccc663932c052fa0 seed c981dd3956a5958974a39772dd957e4616269b9be9c880231a77a1181be8ab88 digest 2f4a91306a541076a30d142b5174bf17fc09d4395c113a76a6dbe90088586a38
+hints s1 values 2750 sha256 10768154b40c0b4dc1a3055eb57455dd8c8409b13b4301224dbf11ca5ed29416 seed b45d9efb70114f660a34b5444d44d7c96173f3de0b8ee288a7acc868e15b4871 digest bb180d282d2323199575713de9bae6744b0cce23681f8e1339bdd06412d1d94e
+hints s2 values 4046 sha256 959fc9bb4c2f129646b75718cbfb2df4fa12690a06ee1ddb2df249985ebe2287 seed eab061ee6f67fb514fc611f1119da9590c9285ef0c935e709f122655c33108a1 digest 842126226c8f280c4bda152bec79f05ec53974025fefbd65edfe441930b7975b
+hints s3 values 4046 sha256 a8e6cc83f3cf346c8005a9feb30f4b1c198cd01a62f646f8563182ad085035f1 seed cf4aab3fa965194f4723fc9086b7566611e4dec14b663ecd2486a2e8f47dd4b8 digest 48462946cb7a832e2f448064517df763cfdbe80eb6cbfe46e5c3a121088d4123

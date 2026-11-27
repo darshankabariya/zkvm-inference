@@ -43,3 +43,8 @@ pub use checked::{Checked, Failure, Marks, NoMarks, Part, Stats};
 pub use field::{Pair, P};
 pub use record::{hints_from_bytes, hints_to_bytes, Recording};
 pub use request::{calls, hint_len, run, Call};
+
+// Milestone M10: the count of the hints from the sizes that a model states (`request.rs`), beside
+// `hint_len`, and the constructor of `Checked` that uses it (`checked.rs`), beside `Checked::new`.
+pub use checked::with_shape as checked_with_shape;
+pub use request::hint_len_of;

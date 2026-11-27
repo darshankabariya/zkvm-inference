@@ -3,6 +3,10 @@
 # shows that the verifier refuses changed copies of it. No GPU, no weights, no hints, no prover.
 #
 #   scripts/m5-gpu-verify.sh PROOF [REQUEST]
+#   scripts/m5-gpu-verify.sh --model gemma3 PROOF [REQUEST]     since milestone M10: a proof of the
+#       guest of the integer Gemma 3, verified by the verifier built from crates/verifier-gemma3 (the
+#       verifier's sources with that guest's program file), against the commitment of
+#       tests/expected/gemma3-int.digests.txt; REQUEST is tests/requests/gemma3-16x16.txt by default
 #
 # PROOF is a proof file of scripts/m5-gpu-run.sh (out/m5/gpu-16x16-TIME.proof there), REQUEST the
 # request it is of, by default the tracked tests/requests/gpt2-16x16.txt. A proof is not tracked; the
@@ -30,13 +34,27 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 cd "$ROOT"
 
+MODEL=gpt2
+if [ "${1:-}" = "--model" ]; then
+  MODEL="${2:-}"
+  shift 2 || true
+fi
+# What the model names: the folder of its verifier, the file with its recorded commitment, its
+# semantics identifier, and the request of 16 + 16 tokens. For the integer GPT-2 the verifier is told no
+# identifier where it was told none before milestone M10: its own is the verifier's default.
+case "$MODEL" in
+  gpt2) VERIFIER=crates/verifier; RECORDED=tests/expected/gpt2-int.digests.txt; SEMANTICS_ID=intgpt2-v1; SEM=() ;;
+  gemma3) VERIFIER=crates/verifier-gemma3; RECORDED=tests/expected/gemma3-int.digests.txt
+          SEMANTICS_ID=intgemma3-v1; SEM=(--semantics intgemma3-v1) ;;
+  *) echo "--model: gpt2 or gemma3" >&2; exit 2 ;;
+esac
 PROOF="${1:-}"
-REQUEST="${2:-tests/requests/gpt2-16x16.txt}"
+REQUEST="${2:-tests/requests/$MODEL-16x16.txt}"
 if [ "$#" -lt 1 ] || [ "$#" -gt 2 ] || [ ! -f "$PROOF" ] || [ ! -f "$REQUEST" ]; then
-  echo "usage: scripts/m5-gpu-verify.sh PROOF [REQUEST]   (two files that exist)" >&2
+  echo "usage: scripts/m5-gpu-verify.sh [--model gemma3] PROOF [REQUEST]   (two files that exist)" >&2
   exit 2
 fi
-VERIFY="${M5_VERIFY:-crates/verifier/target/release/intgpt2-verify}"
+VERIFY="${M5_VERIFY:-$VERIFIER/target/release/intgpt2-verify}"
 C="${M5_CHANGED:-out/m5/gpu-changed}"
 mkdir -p "$C"
 # On macOS, /usr/bin/time -l also prints the memory of the command.
@@ -62,13 +80,14 @@ run "python3 --version"
 
 if [ -z "${M5_VERIFY:-}" ]; then
   say "Build of the verifier, which needs neither the SP1 SDK nor protoc nor the Succinct toolchain"
-  run "${TIME}env -u PROTOC cargo build --release --locked --manifest-path crates/verifier/Cargo.toml 2>&1 | grep -E '^(warning|error|    Finished)| real |maximum resident'"
+  run "${TIME}env -u PROTOC cargo build --release --locked --manifest-path $VERIFIER/Cargo.toml 2>&1 | grep -E '^(warning|error|    Finished)| real |maximum resident'"
 fi
 
 # The commitment the caller trusts is the one the repository records, not the one of the request file.
-COMMITMENT="$(sed -n 's/^commitment //p' tests/expected/gpt2-int.digests.txt)"
+COMMITMENT="$(sed -n 's/^commitment //p' "$RECORDED")"
+S="${SEM[*]+${SEM[*]} }"
 say "The proof made on the GPU machine, verified here against the recorded model commitment"
-run "${TIME}$VERIFY --proof $PROOF --request $REQUEST --commitment $COMMITMENT 2>&1 && echo 'exit code 0'"
+run "${TIME}$VERIFY --proof $PROOF --request $REQUEST --commitment $COMMITMENT ${S}2>&1 && echo 'exit code 0'"
 
 say "The changed copies, each with one thing changed"
 run "python3 -I tests/m5/change.py $PROOF $REQUEST $C"
@@ -92,17 +111,18 @@ case_() {  # expected last line starts with this, arguments of intgpt2-verify
 }
 OTHER_COMMITMENT="$(sed -n 's/^commitment //p' "$C/commitment.txt")"
 say "The verifier on the proof, on changed claims, changed public values, a changed and two truncated proofs, and a caller who contradicts the request"
-case_ "VERIFIED" --proof "$PROOF" --request "$REQUEST" --commitment "$COMMITMENT" --semantics intgpt2-v1 --mode checked
-case_ "REFUSED claim-mode:" --proof "$PROOF" --request "$REQUEST" --commitment "$COMMITMENT" --mode plain
-case_ "REFUSED claim-commitment:" --proof "$PROOF" --request "$C/commitment.txt" --commitment "$OTHER_COMMITMENT"
+E=(${SEM[@]+"${SEM[@]}"})
+case_ "VERIFIED" --proof "$PROOF" --request "$REQUEST" --commitment "$COMMITMENT" --semantics "$SEMANTICS_ID" --mode checked
+case_ "REFUSED claim-mode:" --proof "$PROOF" --request "$REQUEST" --commitment "$COMMITMENT" ${E[@]+"${E[@]}"} --mode plain
+case_ "REFUSED claim-commitment:" --proof "$PROOF" --request "$C/commitment.txt" --commitment "$OTHER_COMMITMENT" ${E[@]+"${E[@]}"}
 case_ "REFUSED claim-semantics:" --proof "$PROOF" --request "$C/semantics.txt" --commitment "$COMMITMENT" --semantics intgpt2-v2
-case_ "REFUSED claim-prompt:" --proof "$PROOF" --request "$C/prompt.txt" --commitment "$COMMITMENT"
-case_ "REFUSED claim-reply:" --proof "$PROOF" --request "$C/reply.txt" --commitment "$COMMITMENT"
-case_ "REFUSED public-values:" --proof "$C/public-values.proof" --request "$C/reply.txt" --commitment "$COMMITMENT"
-case_ "REFUSED proof:" --proof "$C/flipped.proof" --request "$REQUEST" --commitment "$COMMITMENT"
-case_ "REFUSED file:" --proof "$C/half.proof" --request "$REQUEST" --commitment "$COMMITMENT"
-case_ "REFUSED file:" --proof "$C/short.proof" --request "$REQUEST" --commitment "$COMMITMENT"
-case_ "REFUSED request:" --proof "$PROOF" --request "$REQUEST" --commitment "$OTHER_COMMITMENT"
+case_ "REFUSED claim-prompt:" --proof "$PROOF" --request "$C/prompt.txt" --commitment "$COMMITMENT" ${E[@]+"${E[@]}"}
+case_ "REFUSED claim-reply:" --proof "$PROOF" --request "$C/reply.txt" --commitment "$COMMITMENT" ${E[@]+"${E[@]}"}
+case_ "REFUSED public-values:" --proof "$C/public-values.proof" --request "$C/reply.txt" --commitment "$COMMITMENT" ${E[@]+"${E[@]}"}
+case_ "REFUSED proof:" --proof "$C/flipped.proof" --request "$REQUEST" --commitment "$COMMITMENT" ${E[@]+"${E[@]}"}
+case_ "REFUSED file:" --proof "$C/half.proof" --request "$REQUEST" --commitment "$COMMITMENT" ${E[@]+"${E[@]}"}
+case_ "REFUSED file:" --proof "$C/short.proof" --request "$REQUEST" --commitment "$COMMITMENT" ${E[@]+"${E[@]}"}
+case_ "REFUSED request:" --proof "$PROOF" --request "$REQUEST" --commitment "$OTHER_COMMITMENT" ${E[@]+"${E[@]}"}
 echo "VERIFIER cases=$CASES faults=$FAULTS"
 [ "$FAULTS" = 0 ] && [ "$CASES" = 11 ] || { echo "MISMATCH: a case did not end as expected"; exit 1; }
 printf '\nM5 GPU PROOF VERIFIED, %d CHANGED CASES REFUSED\n' "$((CASES - 1))"

@@ -11,6 +11,13 @@ The Rust code of the prover, as far as it exists. The plan for the whole is `pla
 | `guest` (`intgpt2-guest`) | the SP1 program, with `model` as its only model code. Mode plain (design 1): it computes every matrix product itself. Mode checked (design 2): it computes none; it takes each product from the hints and checks it with `check` | milestone M2; mode checked since M3 |
 | `sp1` (`intgpt2-sp1`, command `intgpt2-sp1`) | the SP1 side of the host: compiles the guest, runs it in SP1's local executor in either mode and compares what it commits with the native reference; since M4 it also runs the tamper cases through the guest and reads the reason out of the guest's panic (`src/tamper.rs`); since M5 it proves the guest in mode checked (`src/prove.rs`); since M7 it computes the digest of the hints natively with SP1's Poseidon2 (`src/digest.rs`), and the native runs of the check that need it are its commands `check`, `tamper --native` and `sweep` | milestone M2 |
 | `verifier` (`intgpt2-verifier`, command `intgpt2-verify`) | verifies one proof file against public inputs only: the request, the model commitment, the semantics identifier, the mode and the identity of the guest program (`program.txt`). No weights, no hints, no SP1 SDK | milestone M5, part A |
+| `gemma3` (`intgemma3-model`) | the integer forward pass of a second architecture, `specs/SPEC-0004-integer-gemma3.md` (Gemma 3 text models): `no_std` with `alloc`, no floating point, one dependency, `model`, whose trait `Products`, rounding, tables and arg-max rule it uses. Every matrix product goes through that trait | milestone M10 |
+| `guest-gemma3` (`intgemma3-guest`) | the second SP1 program: the guest's steps with `gemma3` as its model code. Its own file and its own verifying key | milestone M10 |
+| `verifier-gemma3` (`intgemma3-verifier`, command `intgpt2-verify`) | the verifier a second time: the sources of `verifier`, by symbolic links, built with the second program's `program.txt` | milestone M10 |
+
+Milestone M10 added the second architecture; "A second architecture" at the end of this file says what it
+added and what it left alone. Everything between here and there describes the first program, the integer
+GPT-2, and holds for the second unless that section says otherwise.
 
 What has been proved: at part A of milestone M5, the checked guest on a synthetic model with random
 weights, with SP1's CPU prover; at part B the same guest on GPT-2 124M, a request of 16 + 16 tokens and
@@ -31,6 +38,9 @@ were not tried.
 | `guest/` | `guest`; and `model`, `claim` and `check` a second time, through links (see the next section) | compiled for `riscv64im-succinct-zkvm-elf` by the Succinct toolchain, and patches `sha2` so that SHA-256 goes through SP1's precompiles, in the guest's own code and in `check`. The patch must not reach the host, whose unpatched `sha2` computes the native values |
 | `sp1/` | `sp1` | needs the SP1 SDK, a large build that needs `protoc`, and the Succinct toolchain: its build script compiles `guest/` with `sp1-build`, using the versions of `guest/Cargo.lock` (`--locked`) and writing the paths of this machine under fixed names (see the next section) |
 | `verifier/` | `verifier` | needs SP1's crate `sp1-verifier` and the crates below it, which build with plain Rust: no SDK, no `protoc`, no Succinct toolchain. Kept out of the top-level workspace so that `cargo test` there stays free of SP1, and out of `sp1/` so that whoever verifies does not build a prover |
+
+Since milestone M10 there are two more of the same kinds: `guest-gemma3/`, built like `guest/`, and
+`verifier-gemma3/`, built like `verifier/` ("A second architecture" below).
 
 SP1 crates are pinned with `=6.10.0` (`sp1-zkvm` in the guest, `sp1-sdk` and `sp1-build` in `sp1/`,
 `sp1-verifier`, `sp1-hypercube`, `sp1-primitives` and `sp1-recursion-executor` in `verifier/`), the
@@ -468,3 +478,101 @@ samples the container's CPU time and throttling (`research/evidence/sp1-findings
 server reads). `m9-gpu-runs.sh` ran the configurations of M9 one after another on each machine
 (`research/runs/M9-exit-test.md`).
 On this laptop the CUDA prover compiles and cannot run.
+
+## A second architecture (milestone M10)
+
+The claim under test at milestone M10 was "a new model is a new program, not a new prover": a model of
+another architecture family should need new model code and nothing in SP1, in the check or in the
+verifier. The second architecture is that of Gemma 3's text models, defined as integers in
+`specs/SPEC-0004-integer-gemma3.md` (Draft) and run on Gemma 3 270M. The record is
+`research/runs/M10-exit-test.md`; what the model's files say and the terms it is released under are in
+`research/evidence/gemma3-findings.md`. **No security claim**, as everywhere in this file.
+
+**What was proved.** The checked guest of the second model on GPT-2's two requests' sizes, once each, with SP1's
+CUDA prover on one rented NVIDIA L40S on 26 Nov 2026: 16 + 16 tokens in 1,387.265 s of proving and the full request
+of 512 + 512 tokens in 5,254.337 s (measured). Both proofs verify on the laptop with the second build of the
+verifier, which refuses the ten changed proofs and claims tried for each; the first verifier refuses both for their
+program (the record, section 8).
+
+### What was added
+
+| Where | What |
+|---|---|
+| `gemma3/` | the forward pass of SPEC-0004: `weights.rs` (the layout of the weights file, magic `INTGEM3`, and its validity rules), `prim.rs` (RMSNorm and the rotation of queries and keys), `forward.rs` (`Model`, with the same `start` and `extend` as the first model's), `consts.rs`. The semantics identifier is `intgemma3-v1` |
+| `guest-gemma3/` | `src/main.rs`, the steps of `guest/src/main.rs` with the second model: hash the weights file, require the commitment, hash the hints, derive the seed, run the forward pass with `Checked`, require the top-token rule, commit the claim. The same messages when it stops. No Keccak variant. It reaches `model`, `gemma3`, `claim` and `check` through four symbolic links, as `guest/` reaches its three |
+| `verifier-gemma3/` | `Cargo.toml`, `Cargo.lock` and `program.txt` of its own; `src/` and `tests/` are symbolic links to the files of `verifier/` |
+| `host/src/arch.rs` | `Arch`, told from the first eight bytes of a weights file, and `AnyModel`, either model behind the calls the commands make |
+| `host/src/tamper.rs` | `Layout::gemma3`, the order of the hints written out from SPEC-0004, section 7.3, and `Sizes`, the sizes a layout needs |
+| `sp1/` | `build.rs` compiles both guests; `guest_elf(arch)`, `arch_of`, and in `prove.rs` the second `program.txt` |
+
+The commands take a weights file of either architecture and choose by its magic: `intgpt2 digests`,
+`greedy`, `commit`, `make-request`, `request`, `witness`; `intgpt2-sp1 execute`, `check`, `tamper`,
+`sweep`, `prove`. `intgpt2-sp1 program` and `vkey` take `--arch gpt2|gemma3` and print the first
+program's lines without it. A claim names its semantics identifier, and each guest refuses the other's
+(`sp1/tests/gemma3.rs`).
+
+### What was not changed, and the two exceptions
+
+Nothing under `guest/`, `claim/`, `verifier/src/` or `verifier/program.txt`, and no version of an SP1
+crate. The first program is the same file as before M10, 202,456 bytes with the SHA-256 and the key of
+`verifier/program.txt`; `sp1/tests/program.rs` and `sp1/tests/gemma3.rs` hold the build to that, and
+`python3 -I model/m10_touched.py` prints what git counts for every area and for each of these paths.
+
+Two crates that the plan wanted untouched did gain lines, and no line they had was changed:
+
+- **`check/`** gained two generic functions, `request::hint_len_of` and `checked::with_shape` (exported
+  as `checked_with_shape`), which take the sizes of the seven products from a `Shape` instead of from the
+  first model's `Config`. Before M10 the number of hints and the sizes that `Checked` expects were
+  computed from the fields of that `Config` alone (three results of width `n_embd` in product 1, heads of
+  `n_embd / n_head`), which a model with one key-value head for four query heads does not fit. The field
+  arithmetic, the seed, the challenges, the three checks and every existing function are as they were.
+  This is a finding against the claim in its strict form: the check's *code* did not change, but its
+  *interface* had the first model's sizes built in.
+- **`model/`** gained `shape.rs`, the struct `Shape` and `Config::shape()`, for the same reason.
+
+The two functions in `check/` had to be generic to leave the first program the same file: there, a function
+that is not generic, or a second `impl` block, changed the order of the compiler's symbols and with it the
+file's SHA-256, although no instruction of the program's own code differed. What `model/` gained is a plain
+struct and a plain method in a file of its own, which left the program as it was. The second model's code could not
+live in `model/` for the same reason, which is why it is a crate of its own.
+
+`verifier/Cargo.lock` gained the lines of one package, `intgemma3-model`, which the verifier's *tests*
+reach through `host`; the verifier itself does not depend on it.
+
+### The second verifier
+
+A verifier accepts proofs of one program, the one its `program.txt` names, and that file is compiled
+in. A second program therefore needs a second build of the verifier, not a second verifier: the four
+source files and the tests of `verifier-gemma3/` are links to those of `verifier/`, and a test
+(`sp1/tests/gemma3.rs`) requires that they are links to those files and that the second manifest pins
+`sp1-verifier` at `=6.10.0` with no feature. Each refuses the proofs of the other's program, for their
+key (measured: `research/runs/M10-exit-test.md`).
+
+On Windows a checkout has these links only if git is set to make symbolic links
+(`core.symlinks`); without them the two folders with links do not build. `guest/` has had such
+links since milestone M2.
+
+### What differs in the hints
+
+The seven kinds of product are those of the first architecture, and the same three checks check them.
+Their sizes differ (SPEC-0004, section 7): product 1 gives the queries of `H` heads and the keys and
+values of `G` key-value heads; product 5 gives the two first matrices of the MLP side by side. In a
+block with a window, the scores of the positions before the window are still hinted and checked, and
+then not used (7,879,680 of the 318,279,680 hinted values of the full request, derived:
+`python3 -I model/m10_gemma3.py`). That keeps the calls of the forward pass, and with them the order of
+the hints, the same for both kinds of block.
+
+### Tests, scripts, figures
+
+- `cargo test -p intgemma3-model` (vectors and synthetic models of the NumPy reference, the validity
+  rules, the window on a model whose window is small); `cargo test -p intgpt2-host --test gemma3`
+  (commands, witness, `Layout::gemma3` against the forward pass, a sweep over every hint, the tamper
+  cases natively); `(cd crates/sp1 && cargo test --release --test gemma3)` (both programs, both modes
+  against the native forward pass, refusals, the tamper cases in the guest);
+  `(cd crates/verifier-gemma3 && cargo test --release)`.
+- `scripts/m10-setup.sh` downloads and converts the model; `scripts/m10-exit-test.sh` is the exit test of
+  part A. The scripts of milestone M5 take `--model gemma3`; `scripts/m10-gpu-runs.sh` made the runs on the
+  rented machine, and `scripts/serve-gemma3.py` with `scripts/serve-gemma3-gpu.sh` the serving run.
+- Figures: `model/m10_gemma3.py` (from the specification, and with `--runs` and `--tamper` from the
+  record), `model/m10_touched.py`, and `model/m5_proof.py` and `model/serving.py` for the proofs and the
+  serving time.

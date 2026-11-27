@@ -1,6 +1,9 @@
 // Compiles ../guest for riscv64im-succinct-zkvm-elf with the Succinct Rust toolchain and exports
 // SP1_ELF_intgpt2-guest, which `include_elf!` reads. `locked`: the guest is built with exactly
-// the dependency versions of its tracked Cargo.lock.
+// the dependency versions of its tracked Cargo.lock. Since milestone M10 it compiles a second
+// guest the same way, ../guest-gemma3 (SP1_ELF_intgemma3-guest), the program of the integer
+// Gemma 3; nothing below differs between the two but the feature of milestone M7, which only the
+// first guest has.
 //
 // `rustflags`: the compiler writes the names of source files into the program, for the messages
 // of its panics, and where it is given an absolute path it writes that. The program then differs
@@ -75,7 +78,7 @@ fn main() {
     println!("cargo:rustc-env=INTGPT2_GUEST_FEATURES={features}");
     let args = sp1_build::BuildArgs {
         locked: true,
-        rustflags,
+        rustflags: rustflags.clone(),
         features: features
             .split(',')
             .filter(|f| !f.is_empty())
@@ -84,4 +87,11 @@ fn main() {
         ..Default::default()
     };
     sp1_build::build_program_with_args("../guest", args);
+    // The guest of the integer Gemma 3: the same flags, no features.
+    let args = sp1_build::BuildArgs {
+        locked: true,
+        rustflags,
+        ..Default::default()
+    };
+    sp1_build::build_program_with_args("../guest-gemma3", args);
 }

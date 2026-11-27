@@ -1,6 +1,7 @@
 # The prover's Rust code that needs nothing of SP1 (milestone M1 onwards): crates/model is the
-# integer forward pass of SPEC-0003, crates/claim the encoding of what a run is about, crates/check
-# the check of the matrix products of SPEC-0002, crates/host the native command. See CLAUDE.md,
+# integer forward pass of SPEC-0003, crates/gemma3 (milestone M10) that of SPEC-0004, crates/claim
+# the encoding of what a run is about, crates/check the check of the matrix products of SPEC-0002,
+# crates/host the native command. See CLAUDE.md,
 # "convert/, crates/, tests/ (milestone M1)", "crates/claim, crates/guest, crates/sp1 (milestone
 # M2)", "crates/check and mode checked (milestone M3)", "Tamper tests (milestone M4)" and "Proving
 # and crates/verifier (milestone M5)".
@@ -10,7 +11,7 @@
 # SDK and protoc), crates/verifier (verifies a proof; needs SP1's verifier crate and nothing else of
 # SP1), spike/m0 and model/kernels.
 [workspace]
-members = ["crates/model", "crates/claim", "crates/check", "crates/host"]
+members = ["crates/model", "crates/gemma3", "crates/claim", "crates/check", "crates/host"]
 exclude = ["crates/guest", "crates/sp1", "crates/verifier", "spike", "model/kernels"]
 resolver = "2"
 

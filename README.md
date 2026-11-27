@@ -3,11 +3,13 @@
 **Proofs of language-model inference from a general-purpose zkVM: a new model is a new program, not a new
 prover.**
 
-> **Status, 25 Nov 2026.** This is a research prototype, and all ten build milestones (M0 to M9) have passed.
+> **Status, 27 Nov 2026.** This is a research prototype, and all eleven build milestones (M0 to M10) have passed.
 > There is a command that makes a proof and a verifier for it. An integer version of GPT-2 124M was proved
-> with SP1's CUDA prover on one rented NVIDIA L40S, on requests of up to the full 512 prompt + 512 reply tokens.
-> Every proof was verified on a laptop with no weights and no GPU. Proving the full request costs 8.02 x 10^4
-> times the GPU time of serving it (derived; one L40S against one L40S, serving not tuned, the float model
+> with SP1's CUDA prover on one rented NVIDIA L40S, on requests of up to the full 512 prompt + 512 reply tokens,
+> and then a second architecture, Gemma 3 270M, as a second program for the same prover (its full request costs
+> 1.20 x 10^5 times its serving cost, derived).
+> Every proof was verified on a laptop with no weights and no GPU. Proving the full request of GPT-2 124M costs
+> 8.02 x 10^4 times the GPU time of serving it (derived; one L40S against one L40S, serving not tuned, the float model
 > served and the integer model proved). **No security claim is made:** the
 > specification of the check is a draft nobody else has reviewed, and the code is unaudited.
 
@@ -78,6 +80,7 @@ real language model ([`docs/03-prior-art.md`](docs/03-prior-art.md)).
 | Cost against serving, the yardstick | **8.02 x 10^4**, from 1.51 x 10^5 at M8 and 2.05 x 10^5 at M6. One L40S proving against one L40S serving with vLLM; the serving setup was not tuned; the float model was served and the integer model proved | derived |
 | A cheaper program (M7) | 31.00 % less prover gas and 14.80 % fewer cycles on the full request, with the same replies bit for bit | derived from measured runs |
 | Fidelity of the integer model | it picks the float model's top token at 1,050 of 1,070 positions, 98.13 %, on 20 prompts written for this repository | counts measured, percentage derived |
+| A second architecture (M10) | Gemma 3 270M (Google; 18 blocks, a window of 512 positions in 15 of them, one key-value head for four query heads, a vocabulary of 262,144) proved by the same SP1 and the same verifier code as a second program: the full request in **5,254.337 s**, **1.20 x 10^5** times its serving cost. The check gained two functions that take the sizes of the products from the model; no existing line of it changed, and GPT-2's program is the same file | measured, one proof; multiple derived. Another model, program and machine than the rows above |
 | Tampering | each of 27 changed inputs (a weight, a prompt token, a reply token or a hint) was refused with the reason named; the verifier refused 10 changed proofs and claims for each proof | measured. This shows nothing about changes that were not tried |
 
 **From the first idea to today**, the full request on one L40S:
@@ -111,6 +114,7 @@ record, is in [`RESULTS.md`](RESULTS.md).
 | M8 | 24 Nov 2026 | the cheaper program proved: the full request in 4,673.533 s | [M8](research/runs/M8-exit-test.md) |
 | After M8 | 24 Nov 2026 | the cheaper program on 64 + 64 tokens: 1,204.220 s, 0.835 times the proof of the program of M3 | [64 + 64](research/runs/M8-64x64.md) |
 | M9 | 25 Nov 2026 | feeding the GPU: SP1's GPU server read in its source; the full request in 2,484.701 s on a better machine with SP1's settings, 0.532 times M8 (one proof each) | [M9](research/runs/M9-exit-test.md) |
+| M10 | 26 Nov 2026 | a second architecture, Gemma 3 270M, as a second program for the same prover: its full request proved in 5,254.337 s, 1.20 x 10^5 times its serving cost; the check gained two functions; nothing in SP1, the claim or the verifier's code changed | [M10](research/runs/M10-exit-test.md) |
 
 ## How it would work in a data centre
 
@@ -146,8 +150,8 @@ flowchart LR
    commitment. It either accepts or names the reason it refuses: another program, another model, another
    prompt or reply, a changed proof.
 
-**What a provider could do with it today.** Proving a full request costs about 8.02 x 10^4 times the GPU time
-of serving it (derived, above). That is research cost, not production cost. The realistic uses are proving a
+**What a provider could do with it today.** Proving a full request of GPT-2 124M costs about 8.02 x 10^4 times
+the GPU time of serving it, and of Gemma 3 270M about 1.20 x 10^5 times (derived, above). That is research cost, not production cost. The realistic uses are proving a
 sample of replies chosen after they were served, or proving a reply only when someone disputes it. Neither
 pattern is built or measured here, and neither is a security claim.
 
@@ -155,7 +159,7 @@ pattern is built or measured here, and neither is a security claim.
 
 - sampling with a temperature (only greedy replies are proved);
 - batches of requests that share the binding of the weights (today it is one proof per request);
-- larger models (only GPT-2 124M was run; Llama 3.1 8B is projected);
+- larger models (only GPT-2 124M and Gemma 3 270M were run; Llama 3.1 8B is projected);
 - zero knowledge, that is hiding the weights, which the first version does not attempt (an open decision,
   [`plan/DECISIONS.md`](plan/DECISIONS.md), P-6);
 - a reviewed soundness argument for the check.
@@ -177,7 +181,7 @@ the cost of serving. The order of the work is in [`plan/ROADMAP.md`](plan/ROADMA
 | The designs, how each works and what it costs | [`docs/02-designs.md`](docs/02-designs.md) |
 | Prior art | [`docs/03-prior-art.md`](docs/03-prior-art.md) |
 | Why SP1 was chosen | [`docs/04-zkvm-choice.md`](docs/04-zkvm-choice.md) |
-| What a proof states; the check; the integer GPT-2 | [`specs/SPEC-0001-claim.md`](specs/SPEC-0001-claim.md), [`specs/SPEC-0002-checked-matmul.md`](specs/SPEC-0002-checked-matmul.md), [`specs/SPEC-0003-integer-gpt2.md`](specs/SPEC-0003-integer-gpt2.md) (all drafts) |
+| What a proof states; the check; the integer GPT-2; the integer Gemma 3 | [`specs/SPEC-0001-claim.md`](specs/SPEC-0001-claim.md), [`specs/SPEC-0002-checked-matmul.md`](specs/SPEC-0002-checked-matmul.md), [`specs/SPEC-0003-integer-gpt2.md`](specs/SPEC-0003-integer-gpt2.md), [`specs/SPEC-0004-integer-gemma3.md`](specs/SPEC-0004-integer-gemma3.md) (all drafts) |
 | Every measured table | [`RESULTS.md`](RESULTS.md) |
 | Layout, set-up, tests and how to reproduce each number | [`BUILDING.md`](BUILDING.md) |
 | The code | [`crates/README.md`](crates/README.md) |

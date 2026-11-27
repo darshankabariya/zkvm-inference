@@ -31,6 +31,10 @@
 #      SHA-256, and builds crates/sp1 with the feature cuda and SP1_SKIP_PROGRAM_BUILD=true, so
 #      that neither the Succinct toolchain nor a build of the guest is needed; and crates/verifier;
 #   7. requires the program line and the verifying key, computed here, to be the recorded ones.
+# Since milestone M10 the command that proves holds two guest programs, so steps 6 and 7 do the same
+# for the second, the guest of the integer Gemma 3 (intgemma3-guest in the bundle,
+# crates/verifier-gemma3/program.txt, and the verifier built from crates/verifier-gemma3), and the
+# weights file of the bundle is that of the model it was made for (scripts/m5-bundle.sh --model).
 #
 #   scripts/m5-gpu-setup.sh --decide QUERY SMI  only the decision about the card, on saved text:
 #                                               QUERY is the output of the nvidia-smi query below,
@@ -143,8 +147,8 @@ fetch() {  # url, sha256, destination
 }
 
 BUNDLE="${1:-}"
-if [ -z "$BUNDLE" ] || [ ! -f "$BUNDLE/intgpt2-guest" ]; then
-  echo "usage: scripts/m5-gpu-setup.sh FOLDER   (the unpacked m5-bundle, which holds intgpt2-guest)" >&2
+if [ -z "$BUNDLE" ] || [ ! -f "$BUNDLE/intgpt2-guest" ] || [ ! -f "$BUNDLE/intgemma3-guest" ]; then
+  echo "usage: scripts/m5-gpu-setup.sh FOLDER   (the unpacked m5-bundle, which holds intgpt2-guest and intgemma3-guest)" >&2
   exit 2
 fi
 BUNDLE="$(cd "$BUNDLE" && pwd)"
@@ -225,9 +229,20 @@ if [ "$GOT" != "$WANT" ]; then
 fi
 mkdir -p "$(dirname "$GUEST")"
 cp "$BUNDLE/intgpt2-guest" "$GUEST"
+# The second guest program, of the integer Gemma 3 (milestone M10), in the same way.
+GUEST2=crates/guest-gemma3/target/elf-compilation/riscv64im-succinct-zkvm-elf/release/intgemma3-guest
+WANT2="$(sed -n 's/^elf_sha256 //p' crates/verifier-gemma3/program.txt)"
+GOT="$(sha256_of "$BUNDLE/intgemma3-guest")"
+if [ "$GOT" != "$WANT2" ]; then
+  echo "refused: the second guest program file of the bundle has sha256 $GOT, recorded is $WANT2" >&2
+  exit 1
+fi
+mkdir -p "$(dirname "$GUEST2")"
+cp "$BUNDLE/intgemma3-guest" "$GUEST2"
 export SP1_SKIP_PROGRAM_BUILD=true
 (cd crates/sp1 && cargo build --release --locked --features cuda 2>&1 | grep -E '^(warning: intgpt2|error|    Finished)')
 (cd crates/verifier && cargo build --release --locked 2>&1 | grep -E '^(warning|error|    Finished)')
+(cd crates/verifier-gemma3 && cargo build --release --locked 2>&1 | grep -E '^(warning|error|    Finished)')
 
 step "7/7 the program of this build, and its verifying key as computed here"
 SP1=crates/sp1/target/release/intgpt2-sp1
@@ -236,7 +251,15 @@ SP1=crates/sp1/target/release/intgpt2-sp1
 "$SP1" vkey > "$TMP/program.txt"
 cmp "$TMP/program.txt" crates/verifier/program.txt
 echo "IDENTICAL: the program and its verifying key, computed on this machine, are the recorded ones"
+"$SP1" program --arch gemma3
+"$SP1" program --arch gemma3 | grep -q " sha256=$WANT2\$" || { echo "MISMATCH: not the recorded second program" >&2; exit 1; }
+"$SP1" vkey --arch gemma3 > "$TMP/program2.txt"
+cmp "$TMP/program2.txt" crates/verifier-gemma3/program.txt
+echo "IDENTICAL: the second program and its verifying key, computed on this machine, are the recorded ones"
 mkdir -p out/m5
 cp -r "$BUNDLE/requests" out/m5/
-cp "$BUNDLE/gpt2-int.bin" out/gpt2-int.bin
+# The weights file of the model the bundle was made for.
+for name in gpt2-int.bin gemma3-int.bin; do
+  if [ -f "$BUNDLE/$name" ]; then cp "$BUNDLE/$name" "out/$name"; echo "weights file: out/$name"; fi
+done
 printf '\nSET UP. Next: scripts/m5-gpu-run.sh\n'

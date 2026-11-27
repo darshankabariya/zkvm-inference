@@ -1,0 +1,7 @@
+commitment d3a0a610d8094e3d46b7c0414f99ee51cd7056b25e072c20a88ab1bcedb60ddb
+semantics intgemma3-v1
+config n_layer=3 n_head=4 n_kv_head=2 d_head=6 n_embd=20 n_ctx=20 vocab=48 d_mlp=28 window=4
+greedy s0 0 1 0 1 0
+greedy s1 0 1 0 1 0
+greedy s2 1 0 1 0 1
+greedy s3 0 1 0 1 0

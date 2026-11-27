@@ -20,6 +20,13 @@ The thesis under test is generality: when a new model or architecture appears, t
 or should change once and minimally. Cost is the obstacle. This project asks how much of the cost is
 unavoidable.
 
+Milestone M10 (26 Nov 2026) put the thesis to one test. A second architecture, Gemma 3 270M, was proved as a second
+guest program by the same SP1, the same verifier code and the same checks as GPT-2 124M. No line of the zkVM, the
+claim, the verifier or the checks changed; the code of the checks gained two functions, because it had taken the
+sizes of the matrix products from the first model's configuration. Its full request costs 1.20 x 10^5 times its
+serving cost on one L40S, beside GPT-2's 8.02 x 10^4 (derived; one proof and one serving run each, on other machines:
+`../research/runs/M10-exit-test.md`). Two models are two models, not "any model".
+
 ## The yardstick
 
 The "cost vs serving" multiple of the inference-proofs benchmark, as defined at

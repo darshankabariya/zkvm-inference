@@ -6,6 +6,7 @@ what is still a guess. It contains no build planning; that lives in `../plan/`.
 ## The research in ten lines
 
 1. A zkVM proves any program, so a model could be "just a program" and a new model would need no new prover.
+   (Tried on a second architecture at milestone M10, 26 Nov 2026: `../research/runs/M10-exit-test.md`.)
 2. The yardstick is GPU time to prove one reply over GPU time to serve it (`00-question.md`).
 3. Run as ordinary code, Llama 3.1 8B would cost 2 x 10^7 to 10^9 times serving (`01-baseline.md`).
 4. The usual "million-fold" figure compares proving with running the same program natively. Running the

@@ -3,8 +3,9 @@
 measured at milestones M5 and M6, over the GPU-seconds to serve one reply, measured with vLLM on the same
 model of card (research/runs/serving-time.md).
 
-Run: python3 -I model/serving.py [file] [--proofs record]
+Run: python3 -I model/serving.py [file] [--proofs record] [--model gpt2|gemma3]
      python3 -I model/serving.py --design1
+     python3 -I model/serving.py --m10
 
 Nothing measured is typed in here. The serving side is read from a file, by default the record
 research/runs/serving-time.md; the file may also be a log of scripts/serve-gpt2.py, or what
@@ -20,6 +21,14 @@ those of its proofs, and the serving side, the same model of card, stays. A reco
 request, as that of milestone M9 (research/runs/M9-exit-test.md), gets a multiple for each of them, in the
 order of the record; the time of one request served alone and the ratios between requests are then left out
 for that request.
+
+--model gemma3 (milestone M10): the serving lines are those of scripts/serve-gemma3.py, which prints the same
+kinds of line, and the proving side the proofs of the second model, Gemma 3 270M as the integer model of SPEC-0004,
+which model/m5_proof.py tells by the size of its weights file. --m10 reads both from the record of milestone M10,
+research/runs/M10-exit-test.md, and then sets the multiple of the full request beside that of GPT-2 124M: its
+serving time from research/runs/serving-time.md and its proof with the same settings from the record of milestone
+M9. Two models, each served and proved once on its own rented machines of one kind: the two multiples are not a
+comparison of one thing changed.
 
 Grades (README.md): "measured" for a value copied from a file, "derived" for arithmetic done here.
 
@@ -59,6 +68,9 @@ PROOF_RECORDS = [os.path.join(HERE, "..", "research", "runs", name)
 # The proofs of the full request whose rates the projection of design 1 uses: the programs of M3 and M7.
 DESIGN1_RECORDS = [os.path.join(HERE, "..", "research", "runs", name)
                    for name in ["M6-exit-test.md", "M8-exit-test.md"]]
+M9_RECORD = os.path.join(HERE, "..", "research", "runs", "M9-exit-test.md")
+M10_RECORD = os.path.join(HERE, "..", "research", "runs", "M10-exit-test.md")
+MODELS = {"gpt2": "GPT-2 124M", "gemma3": "Gemma 3 270M"}        # the names model/m5_proof.py gives them
 
 FULL = (512, 512)        # the request of the yardstick (docs/00-question.md)
 
@@ -109,17 +121,18 @@ def parse(path):
     return runs, singles, samples
 
 
-def proving_times(records=None):
+def proving_times(records=None, model="GPT-2 124M"):
     """{n: [(prove_s, record), ...]} of the compressed proofs of GPT-2 124M made on a GPU, request n + n, in the
     records of milestones M5 and M6, or in the records given, in their order; a proof that a record prints
-    twice, to the last digit, is one proof."""
+    twice, to the last digit, is one proof. `model` names another model that model/m5_proof.py knows."""
     m5 = load("m5_proof")
     out = {}
     for path in records or PROOF_RECORDS:
         proofs, _ = m5.parse([path])
         for p in proofs:
             if (p["command"] == "prove" and p["prover"] == "cuda" and p["kind"] == "compressed"
-                    and m5.is_gpt2(p) and p["public_values_bytes"] != "0" and p["prompt"] == p["reply"]):
+                    and m5.is_model(p) and m5.model_name(p) == model
+                    and p["public_values_bytes"] != "0" and p["prompt"] == p["reply"]):
                 n = int(p["prompt"])
                 entry = (float(p["prove_s"]), os.path.relpath(path, os.path.join(HERE, "..")))
                 if entry not in out.setdefault(n, []):
@@ -144,8 +157,8 @@ def check_runs(runs):
                 sys.exit(f"n={n} max_num_seqs={level}: {r['reply_tokens']} reply tokens is not {n} per request")
 
 
-def print_runs(runs):
-    print("== serving GPT-2 124M at full load on one GPU (wall times, requests and tokens measured; the rest "
+def print_runs(runs, model="GPT-2 124M"):
+    print(f"== serving {model} at full load on one GPU (wall times, requests and tokens measured; the rest "
           "derived)")
     for (n, level), rs in sorted(runs.items()):
         walls = [float(r["wall_s"]) for r in rs]
@@ -306,7 +319,40 @@ def print_design1(b):
           "model/m2_guest.py, with its own assumptions")
 
 
-USAGE = "usage: python3 -I model/serving.py [file] [--proofs record] | --design1"
+def print_beside_gpt2(b, every):
+    """The multiple of the full request of the second model beside that of GPT-2 124M: served as in
+    research/runs/serving-time.md, proved with the same settings in the record of milestone M9."""
+    n = FULL[0]
+    if n not in b or n not in every:
+        return
+    m5 = load("m5_proof")
+    gpt2_runs, _, _ = parse(DEFAULT_RECORD)
+    gpt2_b = serving_b(gpt2_runs)[n][0]
+    # The proof of GPT-2's full request in the record of M9, and the settings of its run.
+    theirs = [c for c in m5.configurations([M9_RECORD]) if c["result"] and m5.is_gpt2(c["result"])
+              and m5.request_of(c["result"]) == FULL and c["result"].get("prover") == "cuda"]
+    mine = [c for c in m5.configurations([M10_RECORD]) if c["result"] and m5.is_model(c["result"])
+            and not m5.is_gpt2(c["result"]) and m5.request_of(c["result"]) == FULL
+            and c["result"].get("prover") == "cuda"]
+    if not theirs or not mine:
+        return
+    g, x = theirs[-1], mine[-1]
+    same = m5.describe_run(g["run"])[1] == m5.describe_run(x["run"])[1]
+    gt, xt = float(g["result"]["prove_s"]), float(x["result"]["prove_s"])
+    best = b[n][0]
+    print(f"== the full request of {n} + {n} tokens, beside GPT-2 124M (times measured; multiples and ratios derived)")
+    print(f"  {'':<16} {'served, b':>14} {'proved':>14} {'multiple':>14}")
+    print(f"  {'Gemma 3 270M':<16} {best:>12.4e} s {xt:>12,.3f} s {sci(xt / best):>14}")
+    print(f"  {'GPT-2 124M':<16} {gpt2_b:>12.4e} s {gt:>12,.3f} s {sci(gt / gpt2_b):>14}")
+    print(f"  {'the first over':<16} {best / gpt2_b:>14.3f} {xt / gt:>14.3f} {(xt / best) / (gt / gpt2_b):>14.3f}")
+    print(f"  GPT-2 124M: served as in research/runs/serving-time.md, proved in the run {g['run'].get('label', '-')} of "
+          f"research/runs/M9-exit-test.md, with {'the same' if same else 'OTHER'} settings of SP1 as the proof of "
+          f"Gemma 3 270M ({m5.describe_run(x['run'])[1]})")
+    print("  Each model was served with vLLM in bfloat16 on one L40S and proved, as its integer model, on one L40S: four "
+          "rented machines of one kind, one run of each. The float model is served and the integer model proved.")
+
+
+USAGE = ("usage: python3 -I model/serving.py [file] [--proofs record] [--model gpt2|gemma3] | --design1 | --m10")
 
 
 def main():
@@ -319,6 +365,15 @@ def main():
               "research/runs/M2-exit-test.md")
         print_design1(serving_b(runs))
         return
+    model, beside = "GPT-2 124M", False
+    if args == ["--m10"]:
+        args, beside = [M10_RECORD, "--proofs", M10_RECORD, "--model", "gemma3"], True
+    if "--model" in args:
+        at = args.index("--model")
+        if at + 1 >= len(args) or args[at + 1] not in MODELS:
+            sys.exit(USAGE)
+        model = MODELS[args[at + 1]]
+        del args[at:at + 2]
     records = None
     if "--proofs" in args:
         at = args.index("--proofs")
@@ -330,22 +385,26 @@ def main():
         sys.exit(USAGE)
     path = args[0] if args else DEFAULT_RECORD
     shown = args[0] if args else "research/runs/serving-time.md"
+    if beside:
+        shown = "research/runs/M10-exit-test.md"
     runs, singles, samples = parse(path)
     if not runs:
         sys.exit(f"{shown}: no RESULT full-load line")
     check_runs(runs)
-    every = proving_times(records)
+    every = proving_times(records, model)
     if records and not every:
-        sys.exit(f"{records[0]}: no compressed proof of GPT-2 124M made on a GPU")
+        sys.exit(f"{records[0]}: no compressed proof of {model} made on a GPU")
     # The single proof of each request that has one; the others are shown in the multiples only.
     proofs = {n: v[0] for n, v in every.items() if len(v) == 1}
     print(f"measured inputs: serving {shown}; proving {', '.join(sorted({w for v in every.values() for _, w in v}))}")
-    print_runs(runs)
+    print_runs(runs, model)
     b = serving_b(runs)
     print_multiples(b, every, records)
     print_singles(singles, proofs)
     print_ratios(runs, b, singles, proofs)
     print_samples(samples)
+    if beside:
+        print_beside_gpt2(b, every)
 
 
 if __name__ == "__main__":

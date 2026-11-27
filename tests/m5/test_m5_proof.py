@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Tests of model/m5_proof.py on made-up lines. Run: python3 -I tests/m5/test_m5_proof.py
 
-The four files beside this one, made-up-gpu-run.txt, made-up-gpu-run-m8.txt, made-up-gpu-run-m9.txt and
-made-up-cpu-run.txt, were written by hand and say so in their first lines. No number in them is a measurement, and none may be quoted.
+The files beside this one, made-up-gpu-run.txt, made-up-gpu-run-m8.txt, made-up-gpu-run-m9.txt,
+made-up-gpu-run-m10.txt, made-up-gpu-run-m10-gpt2.txt and made-up-cpu-run.txt, and those of the folders
+made-up-m9-permits and made-up-m10-chunks, were written by hand and say so in their first lines. No number in them is a measurement, and none may be quoted.
 """
 
 import importlib.util
@@ -130,6 +131,139 @@ class Milestone8(unittest.TestCase):
         out = run(os.path.join(HERE, "made-up-gpu-run-m8.txt"))
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertNotIn("== each proof beside the proof of the same request", out.stdout)
+
+
+class SecondModel(unittest.TestCase):
+    """Proofs of the second model (milestone M10), on made-up-gpu-run-m10.txt, which says that it is made up."""
+
+    SECOND = os.path.join(HERE, "made-up-gpu-run-m10.txt")
+    FIRST = os.path.join(HERE, "made-up-gpu-run-m10-gpt2.txt")
+
+    def setUp(self):
+        out = run(self.SECOND)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.text = out.stdout
+
+    def module(self):
+        spec = importlib.util.spec_from_file_location("m5_proof", SCRIPT)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def other_model(self, others):
+        import contextlib
+        import io
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.module().print_other_model([self.SECOND], others, "a made-up file")
+        return out.getvalue()
+
+    def test_the_files_say_that_they_are_made_up(self):
+        for path in (self.SECOND, self.FIRST):
+            with open(path, encoding="ascii") as f:
+                self.assertTrue(f.readline().startswith("MADE UP FOR A TEST. Not a measurement"), path)
+
+    def test_the_model_is_told_by_the_size_of_its_weights_file(self):
+        # 273,120,524 bytes: specs/SPEC-0004-integer-gemma3.md, section 5.2, written here a second time so that
+        # the script's derivation of it is tested too.
+        self.assertEqual(self.module().models(), {"128057104": "GPT-2 124M", "273120524": "Gemma 3 270M"})
+        self.assertIn("  1. Gemma 3 270M, 16 + 16 tokens, mode checked, prover cuda, compressed", self.text)
+        self.assertIn("  2. Gemma 3 270M, 512 + 512 tokens, mode checked, prover cuda, compressed", self.text)
+        self.assertNotIn("GPT-2 124M, 16 + 16", self.text)
+        self.assertIn("cycles and PGU of Gemma 3 270M: ", self.text.splitlines()[0])
+
+    def test_a_proof_whose_key_no_record_names_is_not_counted(self):
+        self.assertEqual(self.text.count("cycles not counted"), 2)
+        self.assertIn("none: no compressed proof of Gemma 3 270M made with SP1's CUDA prover in the file has the cycles "
+                      "of its program on record", self.text)
+
+    def test_its_proofs_with_their_configurations(self):
+        self.assertIn("== every proof of Gemma 3 270M with the configuration of its run", self.text)
+        self.assertIn("  m10-16x16, 16 + 16 tokens: every CPU; the container's quota 32.00 CPUs; "
+                      "SP1_WORKER_VERIFY_INTERMEDIATES=false, SP1_WORKER_USE_FIXED_PK=true, "
+                      "SP1_WORKER_NUM_CORE_WORKERS=8; SP1's log raised by RUST_LOG", self.text)
+        self.assertIn("     proving 4,000.000 s, 1.000 times the first proof of this request on machine m10", self.text)
+
+    def test_each_proof_beside_the_other_model_with_the_same_settings(self):
+        text = self.other_model([self.FIRST])
+        self.assertIn("Two models, two programs, two machines and one proof each: no ratio here is of one thing changed",
+                      text)
+        self.assertIn("     Gemma 3 270M, run m10-16x16: 900.000 s of proving; GPT-2 124M, run m1-R5: 450.000 s; the "
+                      "first over the second 2.000", text)
+        self.assertIn("     Gemma 3 270M, run m10-512x512: 4,000.000 s of proving; GPT-2 124M, run m1-full: 2,000.000 s; "
+                      "the first over the second 2.000", text)
+        # The made-up keys are paired with no guest file, so no cycles stand beside the times.
+        self.assertNotIn("per second of proving", text)
+
+    def test_a_proof_with_other_settings_or_of_the_same_model_is_not_set_beside(self):
+        # The made-up record of milestone M9 has proofs of GPT-2 124M of 16 + 16 tokens, none with these settings.
+        text = self.other_model([os.path.join(HERE, "made-up-gpu-run-m9.txt")])
+        self.assertIn("  16 + 16 tokens (SP1_WORKER_VERIFY_INTERMEDIATES=false, SP1_WORKER_USE_FIXED_PK=true, "
+                      "SP1_WORKER_NUM_CORE_WORKERS=8): no proof of another model with these settings there", text)
+        self.assertNotIn("the first over the second", text)
+        self.assertNotIn("the first over the second", self.other_model([self.SECOND]))
+        self.assertEqual(self.other_model([]), "")
+
+    def test_gpt2_is_named_as_before(self):
+        out = run(self.FIRST)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("cycles and PGU of GPT-2 124M: ", out.stdout.splitlines()[0])
+        self.assertIn("== every proof of GPT-2 124M with the configuration of its run", out.stdout)
+
+
+class Chunks(unittest.TestCase):
+    """--chunks, on the two files of made-up-m10-chunks, which say that they are made up."""
+
+    FOLDER = os.path.join(HERE, "made-up-m10-chunks")
+    PLAIN = os.path.join(FOLDER, "gpu-16x16-20260103T000000Z.prove.txt")
+    WITH_RESULT = os.path.join(FOLDER, "gpu-16x16-20260104T000000Z.prove.txt")
+
+    def test_the_files_say_that_they_are_made_up(self):
+        for path in (self.PLAIN, self.WITH_RESULT):
+            with open(path, encoding="ascii") as f:
+                self.assertTrue(f.readline().startswith("MADE UP FOR A TEST. Not a measurement"), path)
+
+    def test_shards_are_counted_and_put_in_bands_of_their_length(self):
+        out = run("--chunks", self.PLAIN)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("  gpu-16x16-20260103T000000Z: 5 shards over 92,000,000 units of the clock, one after the other "
+                      "without a gap; the shortest 10,000,000, the longest 31,000,000", out.stdout)
+        self.assertIn("     10 to 12  million:     3 shards,  32.6 % of the clock, mean length 10,000,000", out.stdout)
+        self.assertIn("     30 to 32  million:     2 shards,  67.4 % of the clock, mean length 31,000,000", out.stdout)
+        # No RESULT line, so no cycles: nothing per cycle, and nothing about the pass over a matrix.
+        self.assertNotIn("per cycle", out.stdout)
+        self.assertNotIn("the commonest band", out.stdout)
+
+    def test_with_the_cycles_of_the_proofs_program_a_shard_gets_its_cycles_and_area(self):
+        # The key of the program of milestone M7 and the request of 16 + 16 tokens: 3,188,878,237 cycles in the
+        # record of M7. 41,000,000 units of the clock over them; SP1's area threshold is 2^28 + 2^27 elements.
+        out = run("--chunks", self.WITH_RESULT)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("GPT-2 124M, 16 + 16 tokens: 2 shards over 41,000,000 units of the clock, 1 gaps between them",
+                      out.stdout)
+        per_cycle = 41_000_000 / 3_188_878_237
+        self.assertIn(f"3,188,878,237 cycles (the record of milestone M7, step 3e): {per_cycle:.3f} units of the clock "
+                      f"per cycle", out.stdout)
+        area = ((1 << 28) + (1 << 27)) * per_cycle / 31_000_000
+        self.assertIn(f"{31_000_000 / per_cycle:,.0f} cycles a shard, {area:6.1f} elements of trace per cycle if cut "
+                      f"for its area", out.stdout)
+        # The comparison with the pass over a weight matrix is for the second model only.
+        self.assertNotIn("the commonest band", out.stdout)
+
+    def test_two_proofs_with_cycles_are_set_side_by_side(self):
+        out = run("--chunks", self.WITH_RESULT, self.WITH_RESULT)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("gpu-16x16-20260104T000000Z against gpu-16x16-20260104T000000Z: 2 shards against 2, 1.000 times, "
+                      "for 1.000 times the cycles and 1.000 times the PGU", out.stdout)
+        # A file without a RESULT line has no cycles, and is not set beside another.
+        self.assertNotIn(" against ", run("--chunks", self.PLAIN, self.WITH_RESULT).stdout)
+
+    def test_a_file_without_such_lines_and_a_missing_argument(self):
+        out = run("--chunks", os.path.join(HERE, "made-up-gpu-run.txt"))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("no line `tracing chunk at clk range`", out.stdout)
+        self.assertNotEqual(run("--chunks").returncode, 0)
 
 
 class Milestone9(unittest.TestCase):
