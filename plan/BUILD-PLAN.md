@@ -501,8 +501,8 @@ to public, and its description and topics on GitHub, stay the owner's actions.
    |---|---|---|---|
    | Stage 1 | the whole model as ordinary code in the zkVM | design 1, M2 | measured on 16 + 16 tokens; the full request projected |
    | Stage 2 | check the matrix products instead of computing them (Freivalds' check), and feed the GPU | design 2, M3 to M10 | measured: GPT-2 124M and the M10 model, full request |
-   | Stage 3 | an inner-product precompile in the zkVM | design 3 | planned |
-   | Stage 4 | a tensor unit with the weights in memory outside the VM, committed | design 4 | research |
+   | Stage 3 | an inner-product precompile in the zkVM, and better compatibility with different models | design 3; a third architecture | planned |
+   | Stage 4 | a tensor unit: matrix multiplication over weights in committed memory outside the VM, and more | design 4 | research |
 
    Each stage gets its result with its grade. A result of Stage 3 or 4 is an estimate from a script under `model/`,
    re-based on M9's measured rate, or the row says "not estimated yet"; no figure from outside the repository's
@@ -653,6 +653,58 @@ Three opening lines, for M11 to choose from or improve, with no claim beyond the
    it, and verified on a laptop with no GPU."
 3. "When a service says it ran a model on your prompt, you take its word for it. This is research toward a receipt
    you can check."
+
+### The roadmap by stage, made to be updated (the owner's request of 27 Nov 2026)
+
+This sharpens requirement 5 and the Stage 3 and Stage 4 rows of requirement 2. `plan/ROADMAP.md` is rewritten by
+stage. The README carries a short copy of it with a link and the date of the last review. Internal milestone numbers
+appear only inside `plan/` and the records.
+
+**What each stage holds.** Each item gets its state and the record or reason behind it.
+
+- **Stage 1: the original idea, the whole model as ordinary code in the zkVM.** Done, and kept as the baseline.
+  Measured on 16 + 16 tokens; the full request is projected.
+- **Stage 2: check the matrix products, keep the GPU busy, and more.**
+  - Done: the Freivalds check of every product; the hints hashed with Poseidon2; the GPU fed (SP1's settings, eight
+    core workers); two architectures.
+  - Next:
+    - the patch of SP1's GPU server (H15);
+    - several requests per proof;
+    - the weights hashed with Poseidon2;
+    - the pass over the head matrix (H16, the owner decides);
+    - a GPT-2 proof on the machine of Gemma's proofs.
+- **Stage 3: an inner-product precompile, and better compatibility with different models.**
+  - The precompile: its paper costing first, then building it.
+  - Compatibility: a third architecture of another family; fewer steps and less code to add a model (a model
+    described once, from which the integer specification's sizes, the converter and the guest's shapes follow);
+    `ADDING-A-MODEL.md` kept current with each model added.
+- **Stage 4: a tensor unit, with matrix multiplication over weights kept in committed memory outside the VM, and
+  more.**
+  - The design note on where tensors live (Q20).
+  - Larger models, such as Llama 3.1 8B one layer per proof.
+  - Further items as research finds them.
+- **Across the stages:**
+  - the soundness argument for the in-guest challenge, read by someone else (Q8, Q9);
+  - the fidelity measure (Q22);
+  - a listing on the inference-proofs benchmark, through its public inclusion issue;
+  - a second zkVM, to show the guest library is portable.
+
+**How it stays updatable and adaptable.** The rules are written at the top of `plan/ROADMAP.md`:
+
+- One source. `plan/ROADMAP.md` is the roadmap. The README's copy is a summary of it with a link, and the two are
+  changed in the same pull request.
+- Each stage has the same parts: one line of goal; a state (done, in progress, planned or research); its items as
+  checkboxes. Each item says, in one line each, what it is, why (the measured result or the question behind it), and
+  what would move it up or down. Each item is marked now, next or later, so re-ordering is a one-word edit.
+- It is reviewed after every measured result. Each milestone's pull request updates the roadmap, and the date at the
+  top says when it was last reviewed.
+- Items move. A result may move an item to another stage, or turn a planned item into research; the item keeps its
+  line, and the move is noted.
+- Nothing is deleted. Finished items stay ticked in their stage. Dropped items go to a closing section, "Dropped, and
+  why", with the date.
+- Once the repository is public, anyone can propose an item through an issue labelled `roadmap`. The owner decides
+  whether it enters. The issue is linked from the item.
+- An estimate on the roadmap has a script under `model/` behind it, or it says "not estimated yet".
 
 **Exit test.** Every box of the checklist ticked in one pull request, each with how it was checked; the suite passes
 in a fresh clone; every number in the README, `RESULTS.md`, `INTEGRATION.md` and the figures matches the output of

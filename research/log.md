@@ -2567,3 +2567,10 @@ source of the model's files with the copy as the fallback, a note on symbolic li
 ADDING-A-MODEL.md is written from, and two items of the roadmap. The working rules gain one for runs of hours on a
 rented machine, from M10's incidents. `plan/ROADMAP.md` gains the two items; the M11 prompt in
 `plan/BUILD-SESSION-PROMPT.md` checks for this update and reads the Gemma findings.
+
+The same day, the owner's further requests went into M11's plan (`plan/BUILD-PLAN.md`): the README's look and voice,
+chosen after the READMEs of fifteen projects were read (subsection "The README's look and voice"); both models'
+proofs published as assets of a release (`plan/DECISIONS.md`, D-016); and the roadmap by stage, with rules that keep
+it updatable (subsection "The roadmap by stage, made to be updated"). In that roadmap, Stage 3 is the inner-product
+precompile and better compatibility with different models, and Stage 4 is a tensor unit with matrix multiplication
+over weights in committed memory outside the VM.
