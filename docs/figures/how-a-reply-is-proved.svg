@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 394" width="980" height="394" role="img" aria-labelledby="t d">
 <title id="t">How one reply is proved</title>
-<desc id="d">The host, which the verifier does not trust, runs the integer model natively on the prompt and writes down every matrix product as a hint. The guest program in SP1's zkVM, every step of which is proved, requires the weights file to hash to the published model commitment, hashes all the hints and derives random challenges from that, checks every hinted product by a random projection, and computes the rest, requiring each reply token to be the model's top token. The result is one proof of about 1.3 MB. The verifier, on a laptop with no GPU and no weights, takes the proof, the prompt and reply and the published model commitment, and answers VERIFIED, or REFUSED with the reason.</desc>
+<desc id="d">The host, which the verifier does not trust, runs the integer model natively on the prompt and writes down every matrix product as a hint. The guest program in SP1's zkVM, every step of which is proved, requires the weights file to hash to the published model commitment, hashes all the hints and derives its challenges from that hash, checks every hinted product by a projection onto the challenges, and computes the rest, requiring each reply token to be the model's top token. The result is one proof of about 1.3 MB. The verifier, on a laptop with no GPU and no weights, takes the proof, the prompt and reply and the published model commitment, and answers VERIFIED, or REFUSED with the reason.</desc>
 <style>
   svg { --bg: #ffffff; --panel: #f6f8fa; --ink: #1f2328; --muted: #59636e; --line: #6e7781;
         --accent: #0969da; --accentfill: #ddf4ff; --ok: #1a7f37; --okfill: #dafbe1;
@@ -68,11 +68,11 @@
 <rect class="inner" x="356" y="177" width="308" height="52" rx="6"/>
 <text x="372" y="199" class="b accenttext">2</text>
 <text x="392" y="199" class="small">hash all the hints, then derive</text>
-<text x="392" y="217" class="small">the random challenges from that</text>
+<text x="392" y="217" class="small">the challenges from that hash</text>
 <rect class="check" x="356" y="240" width="308" height="52" rx="6"/>
 <text x="372" y="262" class="b accenttext">3</text>
 <text x="392" y="262" class="small">check every hinted product</text>
-<text x="392" y="280" class="small">by a random projection</text>
+<text x="392" y="280" class="small">by a projection onto the challenges</text>
 <rect class="inner" x="356" y="303" width="308" height="52" rx="6"/>
 <text x="372" y="325" class="b accenttext">4</text>
 <text x="392" y="325" class="small">compute the rest; each reply token</text>

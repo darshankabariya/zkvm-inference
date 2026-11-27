@@ -212,8 +212,8 @@ def how_a_reply_is_proved(numbers):
     b += text(356, 82, "Guest program in SP1's zkVM", "b")
     b += text(356, 101, "every step below is proved", "small muted")
     steps = [("inner", "the weights file must hash to the", "published model commitment"),
-             ("inner", "hash all the hints, then derive", "the random challenges from that"),
-             ("check", "check every hinted product", "by a random projection"),
+             ("inner", "hash all the hints, then derive", "the challenges from that hash"),
+             ("check", "check every hinted product", "by a projection onto the challenges"),
              ("inner", "compute the rest; each reply token", "must be the model's top token")]
     for k, (cls, one, two) in enumerate(steps):
         y = 114 + k * 63
@@ -240,8 +240,8 @@ def how_a_reply_is_proved(numbers):
                "The host, which the verifier does not trust, runs the integer model natively on the prompt and "
                "writes down every matrix product as a hint. The guest program in SP1's zkVM, every step of which "
                "is proved, requires the weights file to hash to the published model commitment, hashes all the "
-               "hints and derives random challenges from that, checks every hinted product by a random "
-               "projection, and computes the rest, requiring each reply token to be the model's top token. The "
+               "hints and derives its challenges from that hash, checks every hinted product by a projection "
+               "onto the challenges, and computes the rest, requiring each reply token to be the model's top token. The "
                f"result is one proof of {proof_size}. The verifier, on a laptop with no GPU and no "
                "weights, takes the proof, the prompt and reply and the published model commitment, and answers "
                "VERIFIED, or REFUSED with the reason.", "", b)
@@ -312,7 +312,7 @@ def the_check():
     b += f'<rect class="check pulse" x="{tx - 8}" y="{gy + 92}" width="148" height="30" rx="6"/>\n'
     b += text(tx + 66, gy + 112, "r · y  =  v · x ?", "mid b")
     b += text(520, 288, "m + n multiply-accumulates per position instead of m × n.", "small")
-    b += text(520, 306, "r is not chosen: the guest derives it from a hash of all the hints.", "small")
+    b += text(520, 306, "r is not picked by a verifier: the guest derives it from a hash of the hints.", "small")
     # --- footer
     b += text(24, 350, "As built: every check is made twice, with two challenge vectors, in the integers "
               "modulo 2^61 − 1.", "small")
@@ -323,8 +323,8 @@ def the_check():
                "multiply-adds each time, each one a step the zkVM has to prove. Right: checked inside the VM, "
                "the host hands over y and the guest never multiplies W by x. Once per matrix it computes v "
                "equals r times W, one pass of m times n; then for each position it asks whether r times y "
-               "equals v times x, which is m plus n multiply-accumulates. r is not chosen by anyone: the guest "
-               "derives it from a hash of all the hints. As built, every check is made twice, with two challenge vectors, in the "
+               "equals v times x, which is m plus n multiply-accumulates. r is not picked by a verifier: the "
+               "guest derives it from a hash of all the hints. As built, every check is made twice, with two challenge vectors, in the "
                "integers modulo 2 to the 61 minus 1. Honest hints pass and every changed hint the tests tried "
                "was refused; the specification is a draft and no security claim is made.", style, b)
 

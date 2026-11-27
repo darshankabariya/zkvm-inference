@@ -343,9 +343,7 @@ their records. The README is `crates/README.md`, "Proving and verifying".
 - Scripts for the GPU machine: nothing in them contacts the provider, and none of them names a provider, a
   host, a key, an account or a price. Milestone M5 adds no host, key, account, price or offer to any
   document. Since milestone M11 no tracked file names the rental provider, and none holds a dollar figure
-  computed from a provider's prices (`plan/DECISIONS.md`, D-014): until then the name stood in
-  `research/evidence/sp1-findings.md`, section H13, and with a rental index in
-  `research/evidence/crosscut-findings.md`, section 1.0. The commits before M11 still hold them. What only the
+  computed from rental prices (`plan/DECISIONS.md`, D-014). The commits before M11 still hold both. What only the
   GPU machine can try and was not tried there is marked as not tried. Made-up
   lines for tests lie in `tests/m5/` and say in their first line that they are made up.
 - Decisions D-009 (SHA-256) and D-010 (a panic, exit code 1), which settled P-8 and P-9 on 23 Nov 2026,

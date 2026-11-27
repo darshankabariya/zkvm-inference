@@ -48,8 +48,9 @@ Jolt Atlas (ICME Labs), arXiv 2602.17452, 19 Feb 2026, https://arxiv.org/abs/260
 proving system "by replacing the RISC-V instruction set architecture with ONNX computational graphs". Its
 paper reports, on a MacBook Pro M3: a 0.25M-parameter nanoGPT proved in about 14 s, and GPT-2 (125M) with
 stage times of about 7.5 s witness, 3.5 s commitment and 16 s sumcheck (asserted; the input length was not
-checked here). It is the nearest built relative of design 4. It gives up ordinary code as a fallback: an
-operation it does not support cannot be proved.
+checked here). It is the nearest built relative of design 4. It gives up ordinary code as a fallback, so an
+operation it does not support cannot be proved (inferred here from the abstract's description; not verified in
+its code).
 
 ## The random-projection check inside machine-learning proofs
 
@@ -57,14 +58,18 @@ The check (Freivalds, 1977) is standard inside circuits for machine learning:
 
 - EZKL references it in its einsum code (GitHub code search for "freivalds" in `zkonduit/ezkl`: 9 files).
 - The open-source SASH zk-inference-prover references it throughout (68 files in the same search).
-- Inference Labs' zkml-blueprints lists a write-up of a Freivalds-based matmul.
+- Inference Labs' zkml-blueprints lists a write-up of a Freivalds-based matmul (seen in the search of
+  20 Nov 2026; no link or commit was kept, so this line has no source to check).
 - The same search finds no mention in `risc0/risc0`, `succinctlabs/sp1` or `openvm-org/openvm`.
 
 ## Operation-library provers
 
 These aim at "any model built from supported operations" without a VM: EZKL, DeepProve, ZKTorch, zkPyTorch,
 JSTprove, LuminAIR, Remainder. They are the established route to generality. An unsupported operation needs
-new prover code.
+new prover code: that is how a library of operations works in general, and is not a finding about each of the
+seven. They are named from the search of 20 Nov 2026. Of the seven, EZKL's code was searched (above) and
+DeepProve's README was read (below); the documents of the other five were not read, and no source is given for
+them here.
 
 DeepProve's README (https://github.com/Lagrange-Labs/deep-prove, branch `master`, README last changed in
 commit `9d1a53e`, 26 May 2026; read 27 Nov 2026) says that it proves full LLM inference with sumchecks and
@@ -94,6 +99,9 @@ what was not: `../research/evidence/integer-schemes.md`.
 - Maverick, arXiv 2609.10264 (9 Sep 2026): delegation of matrix-vector products for private inference, with
   checking by the client. A two-party protocol, not a proof for third parties.
 - zkVC, arXiv 2504.12217 (16 Apr 2025): fewer constraints for matmul at circuit level.
+
+  These three lines say what each paper is about as its abstract has it; this file does not record that more
+  than the abstracts was read. The links are in `06-sources.md`, "Prior art".
 - "A Separation Principle for Lookup-Based zkML", ePrint 2026/1390: per-lookup proving cost in one-hot lookup
   arguments depends on the access pattern, not on the function looked up.
 

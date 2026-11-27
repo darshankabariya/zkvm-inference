@@ -1556,7 +1556,7 @@ the RTX 5090 was more than the repository can say of work outside it: `docs/02-d
 `docs/04-zkvm-choice.md`, `docs/05-open-questions.md` (Q18), `plan/ARCHITECTURE.md` and section H1 of the SP1
 findings now say that none is recorded here. The earlier entries of this log stay as they were written.
 
-**3. The provider's name, and a price made from rental offers.** Section H13, `plan/ARCHITECTURE.md`
+**3. The provider's name, and a rental index.** Section H13, `plan/ARCHITECTURE.md`
 (risk 5) and `plan/PUBLIC-RELEASE-CHECKLIST.md` said that no price of the provider is in this repository.
 A rental index stood behind the money figures since the first research session: ethproofs makes it from the
 RTX 5090 offers of a rental marketplace, as `research/evidence/crosscut-findings.md`, section 1.0, says.
@@ -1573,8 +1573,8 @@ every figure computed from it are unchanged.
    It was not changed in this round, because the rules file is the owner's to change. Proposed in place of its
    first sentence: "Scripts for the GPU machine: nothing in them contacts the provider, and none of them names
    a provider, a host, a key, an account or a price. Milestone M5 adds no price and no offer of the provider,
-   and its name once, in `research/evidence/sp1-findings.md`, section H13; the name and a rental index made
-   from its offers were in `research/evidence/crosscut-findings.md`, section 1.0, before."
+   and its name once, in `research/evidence/sp1-findings.md`, section H13 [...]." (The end of the proposed
+   sentence, on a rental index, was taken out here on 27 Nov 2026: `plan/DECISIONS.md`, D-014.)
 2. **How the copy of the terms was made**, if the repository should say it.
 3. **The rental index**: whether it stays, is replaced or is taken out before the repository goes public.
 
@@ -1626,8 +1626,7 @@ the GPU machine have it:
 ```
 $ name="$(sed -n 's/^\*\*The rental provider: \([^,]*\),.*/\1/p' research/evidence/sp1-findings.md)"
 $ git grep -ciF "$name"
-research/evidence/crosscut-findings.md:2
-research/evidence/sp1-findings.md:1
+(two lines, one for each file that had it; taken out here on 27 Nov 2026: `plan/DECISIONS.md`, D-014)
 $ git diff 354f6fa..HEAD -U0 | grep '^+' | grep -ciF "$name"
 1
 $ cat scripts/m5-bundle.sh scripts/m5-gpu-setup.sh scripts/m5-gpu-run.sh | grep -ciF "$name"
@@ -2634,3 +2633,16 @@ first clone, lost to a restart of the laptop, the session had read 46.14 s, 0.38
 - A download from Google's repository that succeeds.
 - The figures looked at on GitHub's own pages, in both themes: for the owner.
 - Anything on the repository itself: its visibility, description, topics, the release and its tag are the owner's.
+
+### The verifiers, and the rounds of fixes
+
+Two verifier agents that had not written the changes read the branch as strangers, each in a clone of its own,
+in rounds (the record, section 10). Round 1, at `fdf1777`: one found no wrong number and 12 other things, two of
+them serious (the first figure drew the guest program as fixed, and the README's first sentence claimed more than
+a proof gives); the other found 14, three serious (the history, sentences that still described the rental
+provider too closely, and `scripts/m10-setup.sh`, whose one command to Google's repository ran under the offline
+setting of every script and could never have succeeded). Fixed in commit `b6036af`. Round 2, at `20558fb`: 4 and
+10 findings, one serious (more sentences of the same kind, two of them written by the fix); among them five
+places in `docs/03-prior-art.md`, `docs/04-zkvm-choice.md` and `docs/01-baseline.md` where a statement about
+another project lacked a source or a grade, found by a reading of about 145 such statements that the first round
+had left out. Fixed in the commit after it.

@@ -25,7 +25,8 @@ CPU.
 "Cost against serving" is the GPU time to prove one reply over the GPU time to serve it: one L40S proving against
 one L40S serving with vLLM (GPT-2 124M was served on another machine than the one that proved it), serving not
 tuned, the float model served and the integer model proved. What is proved is an integer version of each model,
-which agrees with the float model's top token at 98.13 % and 95.85 % of the positions tried. The two rows
+which agrees with the float model's top token at 98.13 % and 95.85 % of the positions of 20 short prompts
+(counts measured, percentages derived). The two rows
 differ in the model, the program and the machine, so they are not a comparison of one thing changed. These are
 measurements of this repository's own programs, not a benchmark of SP1 or of the card. Every table, with its
 record: [`RESULTS.md`](RESULTS.md).
@@ -76,7 +77,7 @@ zkVM slow at this. So the program inside the zkVM does not compute them.
 
 <p align="center">
   <img src="docs/figures/how-a-reply-is-proved.svg" width="100%"
-       alt="How one reply is proved. The untrusted host runs the integer model natively and writes down every matrix product as a hint. The guest program in SP1's zkVM requires the weights file to hash to the published commitment, hashes all hints and derives random challenges, checks every hinted product by a random projection, and computes the rest. One proof of about 1.3 MB goes to a verifier on a laptop, which answers VERIFIED or REFUSED with the reason.">
+       alt="How one reply is proved. The untrusted host runs the integer model natively and writes down every matrix product as a hint. The guest program in SP1's zkVM requires the weights file to hash to the published commitment, hashes all hints and derives its challenges from that hash, checks every hinted product by a projection onto the challenges, and computes the rest. One proof of about 1.3 MB goes to a verifier on a laptop, which answers VERIFIED or REFUSED with the reason.">
 </p>
 
 <p align="center">
@@ -86,7 +87,7 @@ zkVM slow at this. So the program inside the zkVM does not compute them.
 
 The check is a variant of Freivalds' check, from 1977. In Freivalds' check a verifier picks the random vector;
 here the guest derives it from a hash of all the hints, and whether that keeps what the original guarantees is
-the open question behind "no security claim". As built, every check is made twice, with two challenge vectors,
+an open question behind "no security claim". As built, every check is made twice, with two challenge vectors,
 in the integers modulo 2^61 - 1 ([`specs/SPEC-0002-checked-matmul.md`](specs/SPEC-0002-checked-matmul.md), a
 draft). The zkVM itself, SP1, is not changed: the check is a library inside the guest program. On a request of
 16 + 16 tokens the program that checks took 7.40 times fewer cycles than the same program computing the products
@@ -210,8 +211,9 @@ Named without ranking; each was built for a different trade.
 - **[DeepProve](https://github.com/Lagrange-Labs/deep-prove)** is a purpose-built prover for neural networks
   (sumcheck and GKR). Its README lists GPT-2, Gemma 3 and Llama 2 as proved end to end, in minutes on a CPU
   server (asserted by that README, read 27 Nov 2026; not reproduced here, and on another request shape).
-- **[EZKL](https://github.com/zkonduit/ezkl)** and the other operation libraries prove any model built from the
-  operations they support; an unsupported operation needs new prover code.
+- **[EZKL](https://github.com/zkonduit/ezkl)** and other operation libraries prove models built from the
+  operations they support; an operation that a library lacks needs new prover code (how such libraries work in
+  general; of EZKL, only its use of the same check was looked at here).
 - **The zkVMs** (SP1, OpenVM, RISC Zero, ZisK, ZKsync Airbender, Jolt) prove any program. This repository runs
   on SP1 and changes nothing in it.
 

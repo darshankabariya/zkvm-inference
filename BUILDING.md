@@ -283,8 +283,8 @@ The last two commands need the files of a run on a GPU machine, which are not tr
 16 + 16 tokens has 1,272,787 bytes and the SHA-256 `f344aeb4...d8bf`, the one of 64 + 64 tokens 1,273,171
 bytes and `deb1b758...296c` (both in full in `research/runs/M5-exit-test.md`, part B), the one of 512 + 512
 tokens of milestone M6 1,276,755 bytes and `00c8c139...8aa6` (in full, with the other nine files of that run,
-in `research/runs/M6-exit-test.md`), and they are kept outside git. To verify the second, its request has to be made first and given as second argument; section B9
-there has the commands. The logs and the tables of samples of the two runs are in the transcript, so
+in `research/runs/M6-exit-test.md`), and they are kept outside git. To verify the second, its request, `tests/requests/gpt2-64x64.txt` (tracked since the proof made after
+milestone M8), is given as second argument; section B9 there has the command that made it. The logs and the tables of samples of the two runs are in the transcript, so
 `python3 -I model/m5_proof.py` without arguments derives the same figures.
 
 ## Run the tests

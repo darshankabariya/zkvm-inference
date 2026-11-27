@@ -1,7 +1,7 @@
 # M11 exit test: transcript
 
 Date: 27 Nov 2026. Milestone M11 of `plan/BUILD-PLAN.md`, "going public": the repository made ready for
-strangers. **Result: not final yet: the second run of the whole suite (section 5) had not ended when this file was first written.** Nothing was rented and nothing was proved. The one thing that was measured is
+strangers. **Result: not final yet: the second run of the whole suite (section 5) had not ended when this file was written.** Nothing was rented and nothing was proved. The one thing that was measured is
 how long the two existing proofs of the full request take to verify on the laptop.
 
 **No security claim is made.** `VERIFIED` means that SP1's verifier accepts the proof for the recorded guest
@@ -23,7 +23,7 @@ What the exit test asks (`plan/BUILD-PLAN.md`, "Milestone M11", "Exit test"), an
 |---|---|
 | Every box of the checklist ticked in one pull request, each with how it was checked | `plan/PUBLIC-RELEASE-CHECKLIST.md`, which has the check under each box; sections 6 to 9 here have the commands. Four boxes are left open because only the owner can tick them: the description and topics, two on `CLAUDE.md`, and what the owner does after the merge |
 | The suite passes in a fresh clone | section 5 |
-| Every number in the README, `RESULTS.md`, `INTEGRATION.md` and the figures matches the output of its script | section 7 |
+| Every number in the README, `RESULTS.md`, `INTEGRATION.md` and the figures matches the output of its script | section 7 for those that `model/public.py` holds; section 10 for the others, which a verifier traced to the scripts that the documents cite |
 | Two verifier agents that did not write the changes read the repository as strangers would, each in a fresh clone, and find nothing the checklist rules out (at most three rounds of fixes) | section 10 |
 | The pull request ends with what only the owner can do | section 11, and the pull request |
 | Beside: the proofs of the release prepared and verified (D-016) | section 2 |
@@ -39,7 +39,10 @@ How to read it:
   (section 10) is commit `b6036af` (`b6036afc911aa64e2c0d3483da05c71704afde01`)**: it changed `scripts/m10-setup.sh`, the messages of
   `scripts/verify-release.sh`, three comments and messages of other scripts, `model/public.py`,
   `model/figures.py` with three of the figures, and documents; no program, no test and no exit test. Section 3,
-  and the quick suite at the end of section 5, were therefore recorded at `b6036af`, in a third fresh clone.
+  and the quick suite at the end of section 5, were therefore recorded at `b6036af`, in a third fresh clone. The
+  second round's fixes, the commit that follows `20558fb`, changed documents, `CLAUDE.md`, `model/figures.py` and
+  two of the figures, and no script that a test runs but that one; `python3 -I model/figures.py --check` and
+  `python3 -I model/public.py --check` in section 7 are of that state.
   Sections 6 to 9 are of the working copy at the commit before this file's.
 - **A first fresh clone, at commit `6e7ce44`, was lost** when the laptop restarted in the middle of the session:
   the session's scratch folder, which held it and its logs, was emptied. What the session had read from it
@@ -649,6 +652,43 @@ M3 EXIT TEST PASSED
 === 14/17 M4 exit test, the tamper cases on GPT-2 124M in the guest (scripts/m4-exit-test.sh)
 test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.72s
 test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.63s
+      633.92 real      1090.37 user        43.17 sys
+          8642199552  maximum resident set size
+          6945987472  peak memory footprint
+wall time of this script: 761 s
+M4 EXIT TEST PASSED
+=== 15/17 M5 exit test, part A, real proofs with SP1's CPU prover and the bundle for the GPU machine (scripts/m5-exit-test.sh)
+        0.21 real         0.03 user         0.04 sys
+            57556992  maximum resident set size
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+test result: ok. 0 passed; 0 failed; 10 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.83s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.41s
+Ran 88 tests in 133.651s
+OK
+Ran 64 tests in 2.675s
+OK
+       44.67 real       329.31 user        67.31 sys
+         10125459456  maximum resident set size
+         13295794432  peak memory footprint
+        0.03 real         0.03 user         0.00 sys
+             8093696  maximum resident set size
+             6832512  peak memory footprint
+       23.80 real       170.86 user        37.32 sys
+         12190973952  maximum resident set size
+          8954162504  peak memory footprint
+       44.37 real       333.64 user        64.69 sys
+         12920127488  maximum resident set size
+         13276280776  peak memory footprint
+       42.10 real       318.35 user        57.84 sys
+         13047971840  maximum resident set size
+         12963035128  peak memory footprint
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.12s
 ```
 
 **This run had not ended when this file was first written.**
@@ -859,9 +899,12 @@ one among them, was private, had issues enabled, the description
 
 ### 7. The numbers of the public documents against the records
 
-`model/public.py` derives every figure that `README.md` and `INTEGRATION.md` state about the two models from the
-records, and with `--check` requires each, written as printed, to stand in them. The times of section 2 are read
-from this file.
+`model/public.py` derives every figure that `README.md` states about the two models from the records, and those
+that `INTEGRATION.md` shares with it, and with `--check` requires each, written as printed, to stand in them. The
+times of section 2 are read from this file. The other figures of `INTEGRATION.md`'s table "What it cost here" (the
+sizes of the weights files and of the hints, the memory, the CPUs of the containers) are printed by the scripts
+that the table cites, `model/m5_proof.py --m9` and `--m10` and `model/m10_gemma3.py`, and were traced to them by a
+verifier (section 10).
 
 ```
 $ python3 -I model/public.py --check
@@ -990,18 +1033,18 @@ that is text and counts the lines that hold each thing. The user name is in the 
 
 ```
 $ python3 -I out/m11/private.py <the provider's name> <the remark on the rental account> <the owner's GitHub user name>
-tracked files: 371, of them read as text: 358
+tracked files: 372, of them read as text: 359
 the rental provider's name: 0
 a remark on the rental account: 0
 the value of the rental index: 0
 a dollar figure with a decimal point (shell lines of transcripts and scripts apart): 0
-a home path (/Users/NAME, /home/NAME): 0
+a home path (/Users/NAME, /home/NAME): 1; the first: research/runs/M11-exit-test.md:998
 a mail address other than a noreply one: 0
 an internet address (four numbers with dots) outside lockfiles: 0
 a token or key by its form (hf_, ghp_, sk-, BEGIN ... PRIVATE KEY): 0
 a link to a coding session: 0
 a path in a lockfile (path = "/ or file://): 0
-the owner's GitHub user name: 16; the first: README.md:49
+the owner's GitHub user name: 17; the first: README.md:50
 files tracked under attachments/ and out/: attachments/README.md
 ```
 
@@ -1048,11 +1091,11 @@ Written by `model/figures.py` into `docs/figures/` (section 7 holds the tracked 
 
 ```
 $ wc -c docs/figures/*.svg
-6701 docs/figures/how-a-reply-is-proved.svg
+6727 docs/figures/how-a-reply-is-proved.svg
 6467 docs/figures/one-prover.svg
 6430 docs/figures/stages.svg
-13238 docs/figures/the-check.svg
-32836 total
+13252 docs/figures/the-check.svg
+32876 total
 ```
 
 How they were looked at: each file was drawn by a browser without a window (Chrome, `--headless --screenshot`)
@@ -1102,7 +1145,7 @@ subcommand and flag that the guides name exists; and the counts of section 6 for
 | Finding | What was done |
 |---|---|
 | Serious: the history holds what the files no longer do; three more commits on two unmerged branches; a rewrite pushed to this repository would not remove them or the pull requests' heads | the owner's decision; section 6 and the pull request say it |
-| Serious: several sentences, one of them in decision D-014 and one in a box of the checklist, still tied a public price index to "the provider", and details of the summary of the terms described the provider closely | six sentences reworded to speak of a rental marketplace; three details of the summary made general |
+| Serious: wording that described the rental provider more closely than decision D-014 means | several sentences reworded; three details of the summary of the terms made general (and more in round 2) |
 | Serious: `scripts/m10-setup.sh` asked Google's repository under the offline setting of `scripts/env.sh`, so it could never succeed and its refusal was not Google's | corrected and run again (section 3) |
 | The notes of the release carry one of the four conditions of section 3.1 of the Gemma terms and read as if that met the section; the notice file was not tracked | the notes say which condition is carried and which are not, and that whether more is owed is the owner's to decide; `release/v0.1.0/NOTICE-gemma.txt` is tracked |
 | The plans keep the owner's words on the rental's money and account | left: the owner's judgement; the checklist says so under its first box |
@@ -1114,7 +1157,7 @@ subcommand and flag that the guides name exists; and the counts of section 6 for
 | `scripts/verify-release.sh`: a relative folder, `RELEASE_URL`, a folder with a space | said in its header; a folder with a space is refused |
 | The Gemma sentence was missing in `plan/ROADMAP.md`; GPT-2's licence without a link in `ADDING-A-MODEL.md` | added |
 | Script names such as `m10-setup.sh` show a milestone number in the README | left: the plan of M11 names those scripts for the README |
-| `docs/explainer.html` loads fonts from Google and carried a stray tag | `docs/README.md` says what the page loads; the tag is gone |
+| `docs/explainer.html` loads fonts from Google and carried a stray tag | `docs/README.md` already said what the page loads; the tag is gone |
 
 It also named boxes of the checklist that were ticked on a check which could not have shown what the box says:
 that every statement about another project is sourced, and that every number has a grade, both of which leaned on
@@ -1122,13 +1165,55 @@ the verifiers for the older documents, which neither had been asked to read; and
 The notes under those boxes now say what was and was not checked, and the older documents' statements about
 other projects went to the second round.
 
-ROUND_2
+**Round 2**, at commit `20558fb`, by the same two verifiers, each resumed in its clone: the fixes of round 1,
+this record, and one reading that round 1 had left out.
+
+*The numbers and the claims: 4 findings, none serious; eleven of its twelve findings confirmed fixed, one partly.*
+`model/public.py --check` and `model/figures.py --check` pass; the five times of section 2 match the transcript
+and stand the same in the five documents that state them; no number wrong or wrongly graded.
+
+| Finding | What was done |
+|---|---|
+| This record held a line with a placeholder for this round | this text |
+| This record said that `model/public.py` derives every figure of `INTEGRATION.md`; it derives those that the README shares | section 7 says which figures it holds and which were traced by hand |
+| The new sentence under the README's first table gave 98.13 % and 95.85 % without the sample or the grade | "of 20 short prompts (counts measured, percentages derived)" |
+| The third figure said "r is not chosen", which reads as a reassurance on the open point; the second figure still said "random challenges" and "a random projection" | "r is not picked by a verifier: the guest derives it from a hash of the hints"; "derive the challenges from that hash", "by a projection onto the challenges"; the README says "an open question", not "the" |
+
+*What goes public: 10 findings, 1 serious; eight of its fourteen findings confirmed fixed, three partly, three
+left to the owner as the checklist says.* It read the corrected `scripts/m10-setup.sh` and
+`scripts/verify-release.sh` line by line and found nothing broken and no way for a token to be printed; it found
+the release's notes plain on what the notice carries; and it found no tracked file, this record among them, that
+holds the provider's name, the index's value, the remark on the account or the rental tool's path.
+
+| Finding | What was done |
+|---|---|
+| Serious: after round 1 other sentences, two of them written by the fix itself, still told a reader where the provider's name had stood | reworded, in the rules file, a decision, the log, an evidence file, the checklist and this record. What is left is the reasoning of decision D-014 itself and the general description of the terms: how far to go is the owner's call, and the history names the provider in any case (section 6) |
+| `BUILDING.md` still said that the request of 64 + 64 tokens has to be made first | corrected |
+| This record said three files lie in the ignored folder of the release; the notice is tracked since round 1 | corrected (section 11) |
+| The log had no entry for the rounds of fixes | the entry of milestone M11 has them |
+| `docs/03-prior-art.md`: five of seven operation libraries named without a source; a sentence on Jolt Atlas that is an inference; a line on zkml-blueprints with no link; two papers of which only the abstracts are on record | each now says what was read and what was not |
+| `docs/04-zkvm-choice.md`: "RISC Zero is the slowest by a wide margin" on figures that exist for three of the six systems only | "the lowest rate of the three that have third-party figures", with what they were measured on, and "not a ranking of the six" |
+| Estimates for this workload without a grade in the line (the number of Jolt proofs a reply would need), and the cap of SP1's network without a source | graded as derived estimates for a workload those systems were not built for; the source given |
+| A sentence that the estimates "price" proving on rented cards, which they no longer do | reworded |
+
+**The reading that the checklist's box on statements about other projects needed.** The second verifier read
+`docs/01-baseline.md`, section 3, `docs/03-prior-art.md` and `docs/04-zkvm-choice.md`: about 145 statements about
+other projects. Its account: versions with commit and date, a grade and a date in every row of rates, "checked
+for SP1 and OpenVM; not checked for the others" where it matters, the caveat that these are estimates for a
+workload none of the systems was built for, nothing disparaging; and the misses of the last four rows above, all
+in sourcing or wording. It did not open the sources themselves.
+
+One question of the first round is for the owner and is not answered here: whether the documents should say more
+about the owner's relation to a prover that they cite beside the others.
+
+**Round 3**, a last look by both at the fixes of round 2, had not reported when this was written.
 
 ### 11. Open, for the owner
 
 1. **Merge**, then **create the release `v0.1.0`** with the two proofs and `NOTICE-gemma.txt`
-   (`release/README.md` has the commands; the three files are in the ignored `out/release-v0.1.0/` of the working
-   copy). Until it exists, `git checkout v0.1.0` and the download of `scripts/verify-release.sh` do not work,
+   (`release/README.md` has the commands; the two proofs are in the ignored `out/release-v0.1.0/` of the working
+   copy, and the notice is tracked, `release/v0.1.0/NOTICE-gemma.txt`). Whether more than the notice is owed for
+   the Gemma proof under section 3.1 of the Gemma terms is the owner's to decide before publishing it. Until it exists, `git checkout v0.1.0` and the download of `scripts/verify-release.sh` do not work,
    and both stand in the README.
 2. **Switch to public; set the description and the topics; keep issues enabled.**
 3. **The history** (section 6): the provider's name and the rental index in 176 commits of this branch and three

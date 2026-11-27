@@ -48,7 +48,9 @@ and what only the owner does after the merge, the decision on the history among 
     are each from the project's own README at a named commit, marked asserted and not reproduced, with the
     difference in request shape and hardware said. The statements of the older documents (`docs/01-baseline.md`,
     section 3, `docs/03-prior-art.md`, `docs/04-zkvm-choice.md`) were read again by a verifier of M11 in its
-    second round (record, section 10).
+    second round, about 145 of them: nothing disparaging, the body sourced and graded, and five places with a
+    source or a grade missing, which were then given one or made to say what was not read (record, section
+    10). The sources themselves were not opened again for this.
 
 ## Numbers
 
@@ -207,8 +209,8 @@ and what only the owner does after the merge, the decision on the history among 
     `crates/sp1/tests/gemma3.rs`).
 - [x] No tracked file names the rental provider; no dollar figure is computed from a provider's prices (D-014).
   - *Checked:* searched after the change: no line of a tracked file holds the name. The reading of the terms
-    with its quotations is kept outside git. Six sentences that said where ethproofs' index comes from, one of
-    them in D-014 and one in a box above, now speak of "a rental marketplace".
+    with its quotations is kept outside git. The verifiers' rounds reworded further sentences for the same
+    decision (record, section 10).
 - [x] The commits that name the provider, or hold anything ruled out above, are listed in the pull request; history
       is not rewritten without the owner's decision.
 - [x] What the Gemma Terms of Use ask of this repository (recorded at milestone M10) is met where it applies; the

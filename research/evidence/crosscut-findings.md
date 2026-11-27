@@ -4,9 +4,10 @@
 > Quotes are verbatim from the cited source at the cited commit or date. `<scratch>` stands for a local
 > working folder that is not part of this repository. Which figures were re-checked by hand is listed in
 > `docs/06-sources.md`. This file is partial: items 3 and 4 (machine learning inside zkVMs, overhead statements) were not written.
-> Changed on 27 Nov 2026, at milestone M11, on decision D-014 (`plan/DECISIONS.md`): the name of the rental
-> marketplace behind ethproofs' price index, the value of that index and every cost per proof computed from it
-> (the columns and figures in dollars of sections 1.0 to 1.3) were taken out. Proving times, cycle counts and
+> Changed on 27 Nov 2026, at milestone M11: this repository no longer holds a dollar figure computed from rental
+> prices (`plan/DECISIONS.md`, D-014). The value of ethproofs' price index, every cost per proof computed from it
+> (the columns and figures in dollars of sections 1.0 to 1.3) and the name of the marketplace whose offers the
+> index is made from were taken out. Proving times, cycle counts and
 > GPU counts are as they were; a cost follows from them as GPUs times seconds.
 
 All facts below were fetched in this session (20 Nov 2026, about 07:35-10:00 UTC). Nothing is filled from memory.
