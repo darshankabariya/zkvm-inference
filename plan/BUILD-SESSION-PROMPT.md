@@ -311,7 +311,8 @@ plan-m11-after-m10-2026-11-27). If either is missing, stop and say so. Then `git
 m11-go-public-<today's date>`; all work goes on that branch.
 
 Read first, in this order: CLAUDE.md; plan/DECISIONS.md, D-012 to D-015; plan/BUILD-PLAN.md, the section
-"Milestone M11" twice, with its subsections "What M10 changed for M11" and "The README's look and voice";
+"Milestone M11" twice, with its subsections "What M10 changed for M11", "The README's look and voice" and "The roadmap by
+stage, made to be updated";
 plan/PUBLIC-RELEASE-CHECKLIST.md; README.md,
 RESULTS.md, BUILDING.md; docs/README.md; research/runs/M9-exit-test.md and M10-exit-test.md;
 research/evidence/gemma3-findings.md. Then run scripts/test-all.sh --quick before changing anything,
