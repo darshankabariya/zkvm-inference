@@ -476,7 +476,7 @@ the float model, not what the forward pass computes for the file it wrote.
 - **Rotation tables.** `ROT_COS[c][t][i]` is the integer nearest to `2^20 * cos(t * theta_c^(-2i /
   d_head))` and `ROT_SIN` the same with the sine, with `theta_0` the float model's base for its blocks
   with full attention and `theta_1` its base for its blocks with a sliding window. Computed with decimal
-  arithmetic at 50 digits (`tables.py`), so every machine writes the same tables. The float model computes
+  arithmetic at 60 digits (`tables.py`), so every machine writes the same tables. The float model computes
   its angles in float32; the tables here are those of the formula.
 - **GeGLU.** The first factor goes through the GELU table of `SPEC-0003`, section 8: the float model's
   activation `gelu_pytorch_tanh` is the formula of that table. The second factor is in units of 2^-12.
@@ -537,7 +537,8 @@ the scores, the activation, that nothing caps the logits, the first token) is a 
 the revision, the SHA-256 of the files and how the files were obtained. What the float model computes
 with them was read in `transformers` 5.24.0 (`models/gemma3/modeling_gemma3.py`, `masking_utils.py`), and
 the integer model is held to that model, not to a description: bit for bit between its three
-implementations, and by top token against the float model, on a sequence longer than the window as well.
+implementations, and by top token against the float model, on a sequence longer than the window as well
+(`convert/tests_download/test_gemma3.py`).
 
 ## 12. Tests (informative)
 
@@ -546,7 +547,7 @@ implementations, and by top token against the float model, on a sequence longer 
 | Test vectors for the primitives that are new here: RMSNorm, the rotation, the windowed attention weights, the product of two values, table entries and digests | `tests/vectors/gemma3-*.txt`, written with plain Python integers by `convert/intgpt2/gemma3/vectors.py` |
 | Three small synthetic models with every logit and the residual stream after each half block: one in the scheme's normal range, one that hits every clamp, one with every array random over its valid range. Their window is smaller than their context, so local blocks cut positions off | `tests/fixtures/gemma3-synth-*`, written by `convert/intgpt2/gemma3/synth.py` |
 | The three implementations against vectors and fixtures; a sequence in one piece and in several; invalid files | `convert/tests/test_gemma3.py`, `crates/gemma3/tests/model.rs`, `crates/host/tests/` |
-| The real model: digests of all logits and of every half block, 20 prompts and one sequence of 1,024 tokens, NumPy against Rust; the float copy and the window against `transformers` | `scripts/m10-exit-test.sh`, `convert/tests_download/test_gemma3.py` |
+| The real model: digests of all logits and of every half block, 20 prompts and one sequence of 1,024 tokens, NumPy against Rust; the float copy and its window against `transformers`, and the integer model against it by top token past the window | `scripts/m10-exit-test.sh`, `convert/tests_download/test_gemma3.py` |
 | The Rust implementation compiled for RISC-V and run in SP1's executor, in both modes on the synthetic models and in mode checked on the real model | `crates/sp1/tests/`, `scripts/m10-exit-test.sh` |
 
 ## 13. Open points

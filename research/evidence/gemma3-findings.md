@@ -133,10 +133,11 @@ arithmetic from there (`convert/intgpt2/gemma3/floatref.py`). A comment in `tran
 bfloat16 model rounds the embedding's factor; in float32 it is the float32 nearest to the square root of 640.
 
 The converter calibrates with its own float64 copy of the model (`convert/intgpt2/gemma3/floatmodel.py`),
-written from the code named in G3. On the calibration texts its logits differ from the float reference's
-by at most 7.1 x 10^-5 and give the same top token at every position (measured on four texts while the copy
-was written; the test of record is `convert/tests_download/test_gemma3.py`, which also feeds a sequence
-longer than the window).
+written from the code named in G3. `convert/tests_download/test_gemma3.py` holds it to the float reference: on
+three calibration texts, and on 600 tokens, longer than the window, its logits must be within 0.005 of the
+reference's and give the same top token wherever the reference's lead is clear (the test's bounds; it passes,
+`research/runs/M10-exit-test.md`, section 2). The same file compares the integer model itself with the float
+reference by top token past the window.
 
 ## G6. Licence and terms
 

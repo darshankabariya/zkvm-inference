@@ -6,8 +6,9 @@ Run from the repository root:
 What they hold to the model's own files and to transformers, the float reference
 (research/evidence/gemma3-findings.md): the tracked token ids and their first token; the float64 copy of
 the model that the converter calibrates with; and the window of the local blocks, on a sequence longer
-than the window, with the window one position shorter and one longer as controls. Floats are compared
-by the size of the difference and by the top token; nothing here compares integers.
+than the window, with the window one position shorter and one longer as controls, for the float copy, and
+by top token for the integer model itself. Floats are compared by the size of the difference and by the
+top token; nothing here compares integers.
 """
 
 import json
@@ -183,6 +184,40 @@ class Window(unittest.TestCase):
             # Before any window is cut the three are the same model; where it is cut they are not.
             self.assertLess(early_other, 0.005, other)
             self.assertGreater(late_other, 20 * late, other)
+
+    def test_the_integer_model_follows_the_window_too(self):
+        """The integer model itself, the weights file that scripts/m10-setup.sh wrote, against transformers by
+        top token on 768 tokens: past position 512 it agrees as it does before, and with the window taken out
+        of its configuration it does not. Skipped where the weights file is not there. The counts go to
+        standard error, one line that starts with WINDOW."""
+        path = os.path.join(ROOT, "out", "gemma3-int.bin")
+        if not os.path.exists(path):
+            self.skipTest("out/gemma3-int.bin is not there; scripts/m10-setup.sh writes it")
+        import sys
+
+        from intgpt2 import arch
+
+        _, cfg, arrays, model = arch.load(path)
+        ids = read_token_file(os.path.join(PROMPTS, "gemma3.long.tokens.txt"))[0][1][:768]
+        window = cfg["window"]
+        self.assertGreater(len(ids), window)
+        ref = reference_logits(ids).argmax(axis=-1)
+
+        def tops(config):
+            return np.asarray(type(model)(config, arrays).extend(ids, logits="all")).argmax(axis=-1)
+
+        got = tops(cfg)
+        no_window = tops(dict(cfg, window=cfg["n_ctx"]))
+        before, past = slice(window // 2, window), slice(window, len(ids))
+        same = lambda tokens, part: int((tokens[part] == ref[part]).sum())
+        n_before, n_past = window - window // 2, len(ids) - window
+        sys.stderr.write(f"WINDOW integer model against transformers, same top token: positions {window // 2} to "
+                         f"{window - 1}: {same(got, before)} of {n_before}; positions {window} to {len(ids) - 1}: "
+                         f"{same(got, past)} of {n_past}; the same positions with no window: "
+                         f"{same(no_window, past)} of {n_past}\n")
+        self.assertGreaterEqual(same(got, before), 0.85 * n_before)
+        self.assertGreaterEqual(same(got, past), 0.85 * n_past)
+        self.assertLess(same(no_window, past), 0.70 * n_past)
 
 
 if __name__ == "__main__":

@@ -104,7 +104,7 @@ the conversation that produced a file must be able to follow it.
   `verifier` and `verifier-gemma3` each a workspace of its own. `tests/` data shared by their tests, and in
   `tests/m5/` the tests of the scripts of M5. See the sections below.
 - `out/` what the converter and the exit tests write. Ignored by git, like `attachments/raw/`, where the
-  downloaded GPT-2 files go.
+  downloaded files of GPT-2 and of Gemma 3 go.
 - Since milestone M10 there are two guest programs, one per architecture, each with its own file, key and
   verifier build ("A second architecture" below). What follows in this item is about the first, the integer GPT-2.
 - There is a guest program with two modes: plain (milestone M2) and checked (milestone M3), in which
@@ -448,8 +448,9 @@ program, proved by the same SP1, the same `crates/check` and the same verifier c
 - **GPT-2's program must stay the same file.** `crates/sp1/tests/program.rs` and `tests/gemma3.rs` hold it to
   `crates/verifier/program.txt`. The compiler's output for the first guest depends on more than its own code:
   Gemma code inside `crates/model`, a function in `crates/check` that is not generic, or a second `impl` block
-  there, each changed the file's SHA-256. So the second model is a crate of its own, and what M10 added to
-  `crates/check` (`hint_len_of`, `checked_with_shape`) and to `crates/model` (`Shape`) is generic and appended.
+  there, each changed the file's SHA-256. So the second model is a crate of its own; what M10 added to
+  `crates/check` (`hint_len_of`, `checked_with_shape`) is generic and appended, and what it added to
+  `crates/model` (the struct `Shape` and the method `Config::shape`) is in a file of its own.
   Change nothing under `crates/model`, `crates/check`, `crates/claim` or `crates/guest` for the second
   architecture without running those two tests.
 - Those additions to `crates/check` and `crates/model` are a finding against the claim under test in its strict

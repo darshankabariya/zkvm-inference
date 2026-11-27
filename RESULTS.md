@@ -410,8 +410,8 @@ each, on one rented NVIDIA L40S, both verified on the laptop with the ten change
   first model's configuration, so it gained two functions that take them from the model: the claim holds for SP1,
   the claim format and the verifier's code, and not in its strict form for the check.
 - **Prover gas did not predict the proving time across the two programs**: the proofs took 1.498 and 1.186 times
-  GPT-2's proving time scaled by the ratio of gas (derived), with nearly the same time per shard on the card and more
-  shards. SP1 charges every word of memory a shard touches for the first time, and the check's pass over the head matrix
+  GPT-2's proving time scaled by the ratio of gas (derived), with more shards and a time per shard on the card
+  close to GPT-2's (the medians are in the record's table). SP1 charges every word of memory a shard touches for the first time, and the check's pass over the head matrix
   of 262,144 rows, column by column, touches three new words at every step (`research/evidence/sp1-findings.md`,
   section H16; 3.04 and 3.15 words a step derived from the shards' lengths). Not established beyond that; the pass was
   not changed.

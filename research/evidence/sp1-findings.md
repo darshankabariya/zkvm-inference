@@ -1312,18 +1312,20 @@ rows a shard covers many columns and meets the same words again. For the head ma
 a shard does not cover one column, so every step meets three words new to the shard.
 
 **What the proofs of M10 show of it** (`python3 -I model/m5_proof.py --chunks` on each proof's output; lengths
-measured, the rest derived). The proof of 16 + 16 tokens: 990 of its 1,873 shards hold about 3.03 million cycles each
-where its longest hold 7.66 million; if both were cut for their area, the short ones carry 80.2 more elements per
-cycle, 1,524 per step of the pass, which is 3.04 times 502. The proof of the full request: the same commonest band,
-and 3.15 such words a step; 6,858 shards against the 3,548 of GPT-2's, 1.933 times, for 1.784 times the prover gas. The proof of GPT-2 124M of the same request at milestone M9 has no such band: above
-the two bands that both proofs begin with, where the guest hashes its weights file, its shortest band with 1 % of
-the shards or more is 0.70 times as long as its longest.
+measured, the rest derived; the output is in `research/runs/M10-exit-test.md`, section 7). The proof of 16 + 16
+tokens: 990 of its 1,873 shards, its commonest band, hold about 3.03 million cycles each where its longest hold 7.66
+million; if both were cut for their area, the short ones carry 80.2 more elements per cycle, 1,524 per step of the
+pass, which is 3.04 times 502. The proof of the full request: the same commonest band, 2.93 million cycles a shard
+against 7.40 million, and 3.15 such words a step; 6,858 shards against the 3,548 of GPT-2's, 1.933 times, for 1.784
+times the prover gas. GPT-2's proofs of the same two requests at milestone M9 have no band of 24 to 26 million units
+with 1 % of their shards or more.
 
 **Not established.** That the prebuilt GPU server, which makes the shards on the rented machine, runs this code
 (section H15: its build was not compared with the source); the lengths fit the rule, which is evidence and not
-proof. Why the shards at the start of both proofs are short, 437 of the second model's and 206 of GPT-2's, in the
-ratio of the two weights files: the guest hashes its weights file there, and what a SHA-256 precompile row costs
-was not read. Whether a pass row by row would be cheaper in all: it would meet fewer new words, and would
+proof. Why the shards at the start of both proofs of 16 + 16 tokens are short (the bands of 18 to 20 and of 22 to
+24 million units: 112 and 325 shards of the second model's proof, 52 and 154 of GPT-2's, about twice as many for a
+weights file about twice as large): the guest hashes its weights file there, and what a SHA-256 precompile row
+costs was not read. Whether a pass row by row would be cheaper in all: it would meet fewer new words, and would
 need the sums in memory instead of in registers; nothing was measured, and the pass is code of `crates/check`,
 which milestone M10 does not change.
 

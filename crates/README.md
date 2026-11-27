@@ -530,9 +530,10 @@ Two crates that the plan wanted untouched did gain lines, and no line they had w
   *interface* had the first model's sizes built in.
 - **`model/`** gained `shape.rs`, the struct `Shape` and `Config::shape()`, for the same reason.
 
-Both additions had to be generic to leave the first program the same file: a function that is not
-generic, or a second `impl` block, changed the order of the compiler's symbols and with it the file's
-SHA-256, although no instruction of the program's own code differed. The second model's code could not
+The two functions in `check/` had to be generic to leave the first program the same file: there, a function
+that is not generic, or a second `impl` block, changed the order of the compiler's symbols and with it the
+file's SHA-256, although no instruction of the program's own code differed. What `model/` gained is a plain
+struct and a plain method in a file of its own, which left the program as it was. The second model's code could not
 live in `model/` for the same reason, which is why it is a crate of its own.
 
 `verifier/Cargo.lock` gained the lines of one package, `intgemma3-model`, which the verifier's *tests*

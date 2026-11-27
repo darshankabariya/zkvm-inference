@@ -55,6 +55,8 @@ the start of M10; section 2 has it whole for the recorded commit, section 11 for
 | SP1 | 17 dependencies pinned to `=6.10.0`, no line about them changed |
 | `crates/check/src/` | **3 files, 154 lines added, none changed or removed** |
 | `crates/model/src/` | 2 files, 53 lines added, none changed or removed |
+| The scripts that prove and verify (`scripts/m5-bundle.sh`, `m5-gpu-setup.sh`, `m5-gpu-run.sh`, `m5-gpu-verify.sh`), which the plan lets change "for arguments that name a model" | changed: they take the model's name, and the bundle and the set-up carry and check both guest files. Their tests in `tests/m5` pass; the exit test of M5 was not run again |
+| Not on the plan's list, the host side of the prover (`crates/host`, `crates/sp1`) | 1 new file and 12 changed, 632 lines added and 140 removed: the commands take a weights file of either architecture and choose the program by it |
 
 So the claim under test, "a new model is a new program, not a new prover", holds for SP1, the claim, the verifier's
 code and every existing line of the check, **and does not hold in its strict form for the check**: `crates/check`
@@ -66,15 +68,18 @@ second program's file.
 ## Part B, on a rented machine
 
 One rented machine with one NVIDIA L40S (49,140 MiB, ECC disabled; driver 615.71.09, CUDA 13.4), two AMD EPYC 7713, 256
-logical CPUs, a container limited to **30.60 CPUs** (`cpu.max` `3060000 100000`) and 367,220,752,384 bytes of memory,
+logical CPUs as `lscpu` counts them (255 of them for the container's processes), a container limited to **30.60 CPUs** (`cpu.max` `3060000 100000`) and 367,220,752,384 bytes of memory,
 kernel 6.8.0-147 (section 4). The plan asked for at least 32 effective CPU cores: the machine was offered with 32, and
 its container's limit is 30.60. It is another machine than any of M5 to M9. SP1 6.10.0, its prebuilt GPU server, and the
 settings of M9's run R5 (`SP1_WORKER_VERIFY_INTERMEDIATES=false`, `SP1_WORKER_USE_FIXED_PK=true`,
-`SP1_WORKER_NUM_CORE_WORKERS=8`). Both proofs were made at the first try.
+`SP1_WORKER_NUM_CORE_WORKERS=8`). Both proofs were made at the first try. For the proof of 16 + 16 tokens the line
+`SERVER-ENV`, which reads those settings out of the server's own environment, is empty (section 5): the settings were
+given to its proving command (its `RUN` line), and the server's lines show them at work, 1,931 core shards proved
+"with the fixed key" and 7.43 tasks in flight on average (section 7).
 
 | | 16 + 16 tokens | 512 + 512 tokens | Grade |
 |---|---|---|---|
-| Proving | **1,387.265 s** | **5,254.337 s**, 87.6 minutes | measured, one proof each |
+| Proving | **1,387.265 s** | **5,254.337 s**, 87.6 minutes | measured, one proof each; the minutes derived |
 | Beside GPT-2 124M at M9 with the same settings (426.886 s; 2,484.701 s) | 3.250 times | 2.115 times | derived |
 | Cycles and prover gas beside GPT-2's | 2.160 and 2.169 times | 1.616 and 1.784 times | derived |
 | Over GPT-2's proving time times the ratio of prover gas | 1.498 | 1.186 | derived |
@@ -100,14 +105,15 @@ machine. Requests of N + N tokens, greedy, at full load, three timed runs at eac
 What the two proofs show beside GPT-2's, with the warning that the model, the program and the machine all differ:
 
 - **Prover gas did not predict the proving time across the two programs.** The proofs took 1.498 and 1.186 times what
-  GPT-2's proving time and the ratio of gas give, while the time per shard on the card was nearly the same on the two
-  machines. What grew was the number of shards.
+  GPT-2's proving time and the ratio of gas give, while the time per shard on the card was close on the two machines
+  (the medians in the table: 0.445 s and 0.450 s against 0.438 s and 0.432 s for a core shard's permit, 0.221 s and
+  0.226 s against 0.202 s and 0.195 s for a normalize proof's). What grew was the number of shards.
 - **Why, as far as it was read** (`research/evidence/sp1-findings.md`, section H16; section 7 here): SP1 ends a shard
-  when its trace area reaches a threshold, and charges 502 elements of trace for every word of memory that a shard
-  touches for the first time. The check's one pass over a weight matrix goes column by column; for the head matrix of
-  this model, 262,144 rows, each step of that pass touches three words that are new to the shard. In both proofs the
-  commonest shards hold about 3.0 million cycles where the longest hold about 7.7 million, and the difference in trace
-  per cycle is 3.04 and 3.15 such words a step (derived). The pass is paid once per request, so it weighs most on the
+  when its trace area reaches a threshold, and charges 502 elements of trace (asserted from SP1's source, H16) for
+  every word of memory that a shard touches for the first time. The check's one pass over a weight matrix goes column by column; for the head matrix of
+  this model, 262,144 rows, each step of that pass touches three words that are new to the shard. The commonest shards hold
+  3.03 million cycles in the proof of 16 + 16 tokens and 2.93 million in that of the full request, where the longest
+  hold 7.66 and 7.40 million, and the difference in trace per cycle is 3.04 and 3.15 such words a step (derived). The pass is paid once per request, so it weighs most on the
   short request. SP1's prover gas counts these rows on another cadence. That the prebuilt server runs the code that
   was read is not established; the lengths fit. The pass is existing code of `crates/check`, which M10 does not
   change: it is a lead for a later milestone.
@@ -144,7 +150,7 @@ model's.
 | The proving times, the serving time and the multiple, beside GPT-2's | the tables above; sections 5, 9 and 10 |
 | The tamper cases | section 2 |
 | The table of what it touched | sections 2 and 11 |
-| GPT-2's program and key unchanged; `scripts/test-all.sh --quick` passes in a fresh clone | sections 2 and 12 |
+| GPT-2's program and key unchanged; `scripts/test-all.sh --quick` passes in a fresh clone | sections 2 and 12 (the clone of section 2, after its builds), and section 13 (a verifier's clone) |
 | Every proof verified on the laptop with the new program's key, the 10 changed cases refused | section 8 |
 | Beside: two verifiers, and the rounds of fixes their reports asked for | section 13 |
 
@@ -173,8 +179,9 @@ machines beyond the two rentals the plan allowed, none of which made a proof.
   `m10-second-architecture-2026-11-26`**, in fresh clones: section 1 in one with nothing downloaded, section 2 in
   another, as it says. After that commit only `model/m5_proof.py` changed among the scripts: one more line in `--chunks`,
   no record of GPT-2 named for a file without a proof of GPT-2 (commit `002e3d9`), and a proof's output without the
-  server's last line (commit `c516f4e`); sections 3 to 10 were run at `c516f4e`. No program, specification or test of
-  the models changed after `f6b2edd`.
+  server's last line (commit `c516f4e`); sections 3 to 10 were run at `c516f4e`. No program of the models changed
+  after `f6b2edd`. After the verifiers (section 13), one test was added to `convert/tests_download/test_gemma3.py`
+  and words were changed in SPEC-0004 and in documents.
 - **The files of the machine** are in the ignored `out/m10/gpu` and `out/m10/serve-gpu`; sections 3 and 9 list them with
   their SHA-256. The proofs and the outputs of the proving commands are not tracked. Nothing of the rental is recorded:
   no provider, no host, no address, no price.
@@ -5590,9 +5597,10 @@ measured inputs: serving research/runs/M10-exit-test.md; proving research/runs/M
   Each model was served with vLLM in bfloat16 on one L40S and proved, as its integer model, on one L40S: four rented machines of one kind, one run of each. The float model is served and the integer model proved.
 ```
 
-### 11. What the second architecture touched, at the commit of this record
+### 11. What the second architecture touched, with the documents and the record
 
-The table of section 2 again, at commit `6f8ead3`: the documents and this record are in it.
+The table of section 2 again, at commit `6f8ead3`, the last before this section was added: the documents and this
+record are in it.
 
 ```
 $ git rev-parse HEAD
@@ -5719,5 +5727,59 @@ wall time of this script: 218 s
 ALL TESTS PASSED
       218.51 real       156.08 user        18.16 sys
           2528657408  maximum resident set size
+```
+
+### 13. The verifiers, and the round of fixes
+
+Two verifier agents that had not built the milestone read it at commit `149f1fd`, each in a clone of its own, and
+changed nothing: one checked the numbers and the proofs, the other what is said of the model and of what the milestone
+changed, and the repository's rules. One round, on the owner's word.
+
+**What they found to hold.** The first: both guest programs build to their recorded files, and nothing under
+`crates/guest`, `crates/claim`, `crates/verifier/src` or its `program.txt` differs from `main`; both proofs verify in
+its clone, the ten changed cases refused for each, and the first verifier refuses the proof of the full request for
+its program; every file of the machine has the SHA-256 of its list; the output of every figures script is the one
+this record quotes, and every figure of the summary, of `RESULTS.md`, `README.md`, `CLAUDE.md`, the plan's status, the
+log, `docs/00-question.md` and H16 is in a script's output or a measured line, but for the points below;
+`scripts/test-all.sh --quick` passes in its clone in 346 s; nothing of the rental is in the added lines. The second:
+the tensors, parameters, configuration values and hashes of the model's files are as `gemma3-findings.md` and SPEC-0004
+state them; the sections of SPEC-0004 on RMSNorm, the rotation, the window and the first token say what the code does;
+no existing line of `crates/check/src` or `crates/model/src` changed and no SP1 version; the second guest does the
+first one's steps in the same order with the same messages; `Layout::gemma3` is written from SPEC-0004 and the formula
+of its section 7.3 gives 8,803,456 and 318,279,680; no security claim, credential, rental detail or file of the model
+is tracked; the twelve quotations of the Gemma terms are word for word in the saved pages.
+
+**What they asked for, and what was done** (commit after this section):
+
+| Asked | Done |
+|---|---|
+| The integer model itself is nowhere compared with the float model past the window, though SPEC-0004, section 11, says so | a test added to `convert/tests_download/test_gemma3.py`, and run (below): 243 of 256 positions past the window agree by top token, 114 of 256 with the window taken out (measured) |
+| The summary's shard sizes, given once for both proofs | both pairs given |
+| The settings of the proof of 16 + 16 tokens: its `SERVER-ENV` line is empty | said in the summary, with what shows the settings at work |
+| "Nearly the same time per shard" fits a core shard's permit better than a normalize proof's | the medians are named where it is said (here, `RESULTS.md`, the log) |
+| Rows for the proving scripts and the host side in the table of what was touched | added |
+| 502 elements without a grade; 87.6 minutes graded measured; 256 against 255 CPUs; which clone ran the quick suite; the heading of section 11; the row that named this section before it existed | corrected |
+| H16: a ratio no script prints, counts added up in prose | the ratio taken out, the counts given as the script prints them |
+| `README.md`: "nothing else in the prover changed"; "only GPT-2 124M was run"; 8.02 x 10^4 without its model; SPEC-0004 missing from "Read more" | corrected |
+| `crates/README.md`, `CLAUDE.md`: what `crates/model` gained is not generic | said as it is |
+| `gemma3-findings.md`: a difference of 7.1 x 10^-5 that no test prints | replaced by the test's bound |
+| `docs/06-sources.md` has nothing of M10 | a section added |
+| SPEC-0004, section 8: 50 digits where `tables.py` has 60; `CLAUDE.md`: the downloaded files are GPT-2's and Gemma's | corrected |
+
+Not done: a doc comment in `crates/model/src/shape.rs` names `Checked::with_shape`, which is the free function
+`with_shape` (a change under `crates/model` needs the program tests run, and the comment misleads nobody who reads the
+next line); the header comments of `crates/verifier-gemma3/program.txt`, which the command `vkey` writes, name the
+first program's command. Both are left for a later change of those files.
+
+The added test, run in the working copy:
+
+```
+$ convert/.venv/bin/python -I -m unittest discover -s convert/tests_download -p 'test_gemma3.py' 2>&1 | grep -v 'Redirects are currently' | tail -6
+.......WINDOW integer model against transformers, same top token: positions 256 to 511: 238 of 256; positions 512 to 767: 243 of 256; the same positions with no window: 114 of 256
+..
+----------------------------------------------------------------------
+Ran 9 tests in 57.897s
+
+OK
 ```
 

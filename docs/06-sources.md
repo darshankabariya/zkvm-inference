@@ -226,6 +226,27 @@ again at that commit has the recorded size and SHA-256 (`research/runs/M6-exit-t
 
 Measured on the rented GPU machine on 23 Nov 2026 and recorded the same day: `research/runs/M6-exit-test.md`.
 
+## Milestone M10: a second architecture
+
+Read on 26 Nov 2026 unless another date stands. What each says and how it was held is in
+`research/evidence/gemma3-findings.md`, and for SP1 in `research/evidence/sp1-findings.md`, section H16.
+
+- Gemma 3 270M, Google: https://huggingface.co/google/gemma-3-270m at revision
+  `9b0cfec892e2bc2afd938c98eabe4e4a7b1e0ca1`. Its files are behind a form; the list of its files with their sizes,
+  SHA-256 and git blob ids is public through the hub's API, and is what this repository's copies are held to.
+- The copy the files were downloaded from: https://huggingface.co/unsloth/gemma-3-270m at revision
+  `edcf1fe394ee1168e7c5538afd104cfb1f7947e6` (`scripts/m10-setup.sh`).
+- Gemma Terms of Use, https://ai.google.dev/gemma/terms ("Last modified: April 1, 2026"), and Gemma Prohibited Use
+  Policy, https://ai.google.dev/gemma/prohibited_use_policy ("Last modified: February 21, 2024").
+- `transformers` 5.24.0, from PyPI through `uv` (`convert/uv.lock`): `models/gemma3/modeling_gemma3.py` and
+  `masking_utils.py`, the code the float reference runs; `sentencepiece` 0.2.3, which reads the model's own
+  tokenizer file.
+- vLLM 0.11.0 with torch 2.8.0 and transformers 4.57.6, from PyPI, on the rented machine, for the serving run
+  (`scripts/serve-gemma3-gpu.sh`; `research/runs/M10-exit-test.md`, section 9).
+- SP1's crate `sp1-core-executor` 6.10.0 as cargo's registry holds it: `src/opts.rs`, `src/vm/shapes.rs`,
+  `src/splicing.rs`, `src/artifacts/rv64im_costs.json`: what ends a shard and what a word of memory costs the first
+  time a shard touches it.
+
 ## OpenVM
 
 - https://github.com/openvm-org/openvm/blob/df4e8c5cce33b31e103be78856a6cc66ed08e410/docs/vocs/docs/pages/specs/reference/rust-frontend.mdx

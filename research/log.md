@@ -2499,7 +2499,8 @@ night and the next morning, in three parts.
    the full request (measured, one proof each), 3.250 and 2.115 times GPT-2's at M9 on another machine (derived). The
    proof of 16 + 16 tokens projected the full request at 5,673 s by prover gas; it took 0.926 times that (derived).
 6. **Prover gas did not predict the proving time across the two programs.** For 2.169 and 1.784 times the gas the
-   proofs took 3.250 and 2.115 times as long, with 3.153 and 1.933 times the shards and nearly the same time per shard.
+   proofs took 3.250 and 2.115 times as long, with 3.153 and 1.933 times the shards and a time per shard close to
+   GPT-2's (the medians are in the record's table).
    SP1 ends a shard by its trace area and charges 502 elements for each word of memory a shard touches for the first
    time (`research/evidence/sp1-findings.md`, section H16, asserted from its source). The check's pass over a weight
    matrix goes column by column; over the head matrix of 262,144 rows every step touches three words new to the shard,
