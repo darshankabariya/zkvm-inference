@@ -2552,3 +2552,25 @@ of M5; `model/m10_gemma3.py`, `model/m10_touched.py`, and in `model/m5_proof.py`
   shard in the server's lines.
 - The pass over the head matrix was not changed or measured in another order.
 - The whole suite was not run for the record; the quick suite was (the record, section 12).
+
+## 27 Nov 2026: M11 updated with what M10 found
+
+The session that directs the build read M10's report and its record after pull request #21 was merged, and checked
+the merged change: GPT-2's program, `crates/verifier/src`, `crates/guest`, `crates/claim` and SPEC-0001 to SPEC-0003
+are unchanged; `crates/check` and `crates/model` gained 207 lines and lost none; no tracked file names the rental
+provider, a host or a price; no file of the model is tracked (the largest new files are the synthetic fixtures, at
+most 170,760 bytes).
+
+`plan/BUILD-PLAN.md` gains the subsection "What M10 changed for M11": the claim stated with M10's finding on the
+check, both architectures in Stage 2's results, the notice of the Gemma terms, Google's repository as the first
+source of the model's files with the copy as the fallback, a note on symbolic links for Windows, what
+ADDING-A-MODEL.md is written from, and two items of the roadmap. The working rules gain one for runs of hours on a
+rented machine, from M10's incidents. `plan/ROADMAP.md` gains the two items; the M11 prompt in
+`plan/BUILD-SESSION-PROMPT.md` checks for this update and reads the Gemma findings.
+
+The same day, the owner's further requests went into M11's plan (`plan/BUILD-PLAN.md`): the README's look and voice,
+chosen after the READMEs of fifteen projects were read (subsection "The README's look and voice"); both models'
+proofs published as assets of a release (`plan/DECISIONS.md`, D-016); and the roadmap by stage, with rules that keep
+it updatable (subsection "The roadmap by stage, made to be updated"). In that roadmap, Stage 3 is the inner-product
+precompile and better compatibility with different models, and Stage 4 is a tensor unit with matrix multiplication
+over weights in committed memory outside the VM.

@@ -282,6 +282,19 @@ answered in that session:
   started after 35 minutes, the proof of the full request was on its disk and was copied off and verified, and the
   serving run was made there. M10's exit test is met (`research/runs/M10-exit-test.md`).
 
+### D-016. Both models' proofs published, as assets of a release (27 Nov 2026)
+
+By the owner, in the session that directs the build. The README's "check a real proof yourself" offers two proofs of
+the full request of 512 + 512 tokens, GPT-2 124M's from M9 and Gemma 3 270M's from M10, so that a stranger can verify
+the claim of one prover under two architectures on a laptop with no GPU. They are published as assets of a GitHub
+release, `v0.1.0`, at the commit where M11 is merged, and are not tracked in git: a proof verifies only against the
+program that made it, and later work changes both programs, so the release ties the proofs to the code they verify
+with, keeps the clone small, and needs no new GPU run each time a program changes. The Gemma proof carries no weight
+(it holds the model's commitment, the request and the reply); whether a proof is a Model Derivative under the Gemma
+terms is not established (`research/evidence/gemma3-findings.md`, G6), so the release notes carry the Gemma notice
+beside it. Nothing else of Gemma is published. The owner creates the release; M11 prepares the files, their SHA-256,
+the notes and the commands.
+
 ## Pending
 
 | Id | Decision | Options | Needed by |

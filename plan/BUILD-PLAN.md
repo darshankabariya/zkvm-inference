@@ -42,7 +42,7 @@ neither does M7.
 | M8 | passed, 24 Nov 2026; no stop rule fired. The session that built M7 rented the machine on the owner's go-ahead given in advance; the rule on funds allowed both proofs. On a rented GPU machine with one NVIDIA L40S and the same hardware as at M5 and M6, SP1's CUDA prover made one compressed proof each of the checked guest of M7 on GPT-2 124M: 16 + 16 tokens in 893.255 s of proving and the full request of 512 + 512 tokens in 4673.533 s (measured), 0.852 and 0.735 times the proofs of the program of M3; the program of M7 has 0.954 and 0.690 times the gas of the program of M3 on these requests, and 0.978 and 0.852 times its cycles (derived). Both verified on the laptop against the key of M7, with 10 changed cases refused for each. The multiples of serving cost became 2.14 x 10^6 and 1.51 x 10^5 (derived). In the full request the GPU was at 0 % in 24.3 % of the samples, before which SP1's GPU server had been working on the CPUs, and over the readings of its counters during the proof the container reached its CPU quota in 11.2 % of its periods (derived); what the GPU waited for is not established. After M8, on the owner's go-ahead the same day, the request of 64 + 64 tokens was proved with the program of M7 too, on a machine of the same kind: 1204.220 s of proving (measured), 0.835 times the proof of the program of M3 at M5, with 0.935 times its cycles and 0.863 times its gas (derived) | `research/runs/M8-exit-test.md`; `research/runs/M8-64x64.md`; `research/log.md`, entries of 24 Nov 2026 on M8 and on the proof of 64 + 64 tokens |
 | M9 | passed, 25 Nov 2026; no stop rule fired. SP1's GPU server was read in its source at `d83ed91` (`research/evidence/sp1-findings.md`, section H15). On a rented machine with one L40S and a container of 40.96 CPUs (machine 1), 16 + 16 tokens with SP1's defaults in 510.109 s, with 20 and 10 CPUs in 544.724 s and 680.151 s, with `SP1_WORKER_VERIFY_INTERMEDIATES=false` and `SP1_WORKER_USE_FIXED_PK=true` in 498.207 s, and with those and `SP1_WORKER_NUM_CORE_WORKERS=8` in 426.886 s; on the kind of machine of M8 (machine 2) with the defaults in 960.820 s (measured, one proof each). The full request with the configuration of the fastest, as the rule picks it: 2484.701 s (measured), 0.532 times M8's 4673.533 s, and a multiple of serving cost of 8.02 x 10^4 (derived). Every proof was verified on the laptop against the key of M7, with the ten changed cases refused for each proof of GPT-2 124M. With SP1's defaults the GPU was idle mostly while the server's one permit was free, every core worker being on a step on the CPU; eight core workers kept the permit held 98.8 % of the proving of 16 + 16 tokens and 99.5 % of the full request (derived from the server's lines at level debug). The machines differ in more than their CPUs; which difference made machine 1 faster is not established. No security claim | `research/runs/M9-exit-test.md`; `research/log.md`, entry of 25 Nov 2026 on M9; `research/evidence/sp1-findings.md`, section H15 |
 | M10 | passed, 26 Nov 2026; no stop rule fired. Gemma 3 270M as an integer model (`specs/SPEC-0004-integer-gemma3.md`), NumPy and Rust bit for bit; fidelity 1,015 of 1,059 positions, 95.85 %; the second guest in SP1's executor: 6,886,962,470 cycles for 16 + 16 tokens and 30,433,454,400 for 512 + 512, 2.160 and 1.616 times GPT-2's program of M7; 29 of 29 tamper cases as expected; a CPU proof of a synthetic model accepted by the second build of the verifier; GPT-2's program unchanged. On one rented L40S with the settings of M9's run R5, one proof each: 16 + 16 tokens in 1,387.265 s and the full request in 5,254.337 s of proving (measured), 3.250 and 2.115 times GPT-2's at M9 on another machine; both verified on the laptop, the ten changed cases refused. Served with vLLM on the same machine at 4.3907 x 10^-2 GPU-seconds a reply: 1.20 x 10^5 times serving cost, beside GPT-2's 8.02 x 10^4 (derived). Against the claim under test: `crates/check` gained two functions that take the sizes of the products from the model, and no line it had changed; nothing in SP1, the claim or the verifier's code changed. Found beside: prover gas did not predict the proving time across the two programs (`research/evidence/sp1-findings.md`, section H16) | `research/runs/M10-exit-test.md`; `research/log.md`, entry of 26 Nov 2026 on milestone M10; `research/evidence/gemma3-findings.md` |
-| M11 | planned, 26 Nov 2026: "Milestone M11" below; starts after M10 is merged | |
+| M11 | planned, 26 Nov 2026, and updated on 27 Nov 2026 with what M10 found: "Milestone M11" below; M10 was merged on 27 Nov 2026 (pull request #21) | |
 
 `scripts/test-all.sh` runs every test in the repository; each milestone adds its tests to it.
 
@@ -83,6 +83,12 @@ neither does M7.
 - No security claim. `SPEC-0002` stays "Draft" until a person has reviewed it.
 - Small agents, at most two at a time.
 - Questions of direction go back to the research session; they are not decided in the build.
+- A run of hours on a rented machine does not depend on the laptop: the machine does every step by itself, the
+  laptop only starts it and collects the results, and the machine is given back by a step that checks it is gone.
+  A machine is never left to stop itself while it holds the only copy of the results. The route to a machine is
+  tried with a small file before anything depends on it. (Added on 27 Nov 2026, after M10, where about four
+  fifths of the money went on machines that waited for a laptop that had slept or lost its network:
+  `research/log.md`, M10, "Incidents and lessons".)
 
 ## What is deliberately out of scope
 
@@ -495,8 +501,8 @@ to public, and its description and topics on GitHub, stay the owner's actions.
    |---|---|---|---|
    | Stage 1 | the whole model as ordinary code in the zkVM | design 1, M2 | measured on 16 + 16 tokens; the full request projected |
    | Stage 2 | check the matrix products instead of computing them (Freivalds' check), and feed the GPU | design 2, M3 to M10 | measured: GPT-2 124M and the M10 model, full request |
-   | Stage 3 | an inner-product precompile in the zkVM | design 3 | planned |
-   | Stage 4 | a tensor unit with the weights in memory outside the VM, committed | design 4 | research |
+   | Stage 3 | an inner-product precompile in the zkVM, and better compatibility with different models | design 3; a third architecture | planned |
+   | Stage 4 | a tensor unit: matrix multiplication over weights in committed memory outside the VM, and more | design 4 | research |
 
    Each stage gets its result with its grade. A result of Stage 3 or 4 is an estimate from a script under `model/`,
    re-based on M9's measured rate, or the row says "not estimated yet"; no figure from outside the repository's
@@ -533,9 +539,177 @@ to public, and its description and topics on GitHub, stay the owner's actions.
    a rewrite changes every commit hash that the records cite.
 10. A note on how to report an error in the numbers.
 
+### What M10 changed for M11 (27 Nov 2026)
+
+Added by the session that directs the build, after reading M10's report and its record
+(`research/runs/M10-exit-test.md`, merged in pull request #21). Each point sharpens one of the requirements above.
+
+- **The claim, with its finding (requirement 4).** The README states "a new model is a new program, not a new
+  prover" only together with what M10 found: SP1, `crates/claim`, the verifier's code and GPT-2's program were not
+  touched, while `crates/check`, which sized its hints and checks from GPT-2's configuration, gained two generic
+  functions (`hint_len_of`, `checked_with_shape`; 154 lines added, none changed or removed), and `crates/model`
+  gained `Shape`. The table of what the second architecture touched comes from `model/m10_touched.py`.
+- **Stage 2's results (requirement 2).** Both architectures, each over its own serving time on the full request:
+  GPT-2 124M 8.02 x 10^4 and Gemma 3 270M 1.20 x 10^5 (derived). They were proved on different machines, one proof
+  each, with different programs: never shown as a comparison of one thing changed. The figure "one prover under
+  two architectures" uses these two rows.
+- **The model's terms (requirement 7)**, as M10 recorded them (`research/evidence/gemma3-findings.md`, G6): the
+  README and the guides name Gemma 3 270M as Google's model under the Gemma Terms of Use and the Gemma Prohibited Use
+  Policy, with links; say that `scripts/m10-setup.sh` downloads it and that the terms bind whoever runs it; use no
+  logo and suggest no endorsement. No file of the model, its integer weights, hints or proofs is tracked; if the
+  integer weights file were ever distributed, the conditions of section 3.1 of the terms apply.
+- **Where a stranger gets the model.** `scripts/m10-setup.sh` takes the files from `google/gemma-3-270m` when the
+  person running it has accepted Google's form on Hugging Face, and from the copy that M10 used
+  (`unsloth/gemma-3-270m`) only as the fallback that M10 needed, holding both to the same pinned hashes. Its
+  downloads are then run once more in an empty clone, from the fallback if this laptop's access is still pending.
+  BUILDING.md says which source was used for the records.
+- **Windows (requirement 6).** `crates/guest-gemma3` and `crates/verifier-gemma3` hold symbolic links. BUILDING.md
+  says that a Windows checkout needs symbolic links enabled in git (`core.symlinks`, with Developer Mode) or WSL, and
+  that the build is tested on macOS and Linux only.
+- **ADDING-A-MODEL.md (requirement 6)** is written from what M10 did, step by step: the integer specification, the
+  converter, `Shape` and the two functions of `crates/check`, the second guest and the second verifier package, the
+  tests against the float model, and the finding on cost (H16 in `research/evidence/sp1-findings.md`): a large
+  vocabulary's head matrix cost more proving time than its prover gas predicted.
+- **The roadmap (requirement 5)** gains two items from M10's record: reworking the check's pass over the head matrix
+  (H16; it changes both programs and their keys; its gain is not measured; for the owner, not before going public),
+  and one proof of GPT-2 on the machine of Gemma's proofs, to separate the machine from the model.
+
+### The README's look and voice (the owner's request of 27 Nov 2026)
+
+The owner asked for a design that shows the prover is general purpose, with a diagram (not tied to one model, not
+tied to a GPU), warmer wording, and something new, chosen after studying other projects' READMEs. The session that
+directs the build had the READMEs of fifteen projects read (SP1, RISC Zero, Jolt, OpenVM, EZKL, DeepProve, Plonky3,
+nanoGPT, llm.c, llama.cpp, tinygrad, uv, ripgrep, Tokio, Zed) and chose what follows. M11 reads at least DeepProve's,
+tinygrad's, ripgrep's, uv's and nanoGPT's itself before writing, and keeps to this unless a record contradicts it.
+
+- **The first screen**, in this order: the name and one plain sentence; one status line ("Research code: two models
+  proved end to end; no security claim yet"); the hero figure; one table of headline results. Each row of the
+  table gives the model, the request, the proving time, the hardware, the proof size, where the proof was verified,
+  the multiple of serving cost, its grade in words and the record it comes from (DeepProve's table; ripgrep's command
+  beside each timing).
+- **The hero figure, "one prover, swappable ends"**, the first of the four animated SVGs:
+  - **Drawn solid, the fixed spine:** the request, then the guest program in SP1's RISC-V zkVM, the check of every
+    matrix product, one proof, and the verifier on a laptop with no GPU.
+  - **Drawn dashed, the cards that change:**
+    - Models on the left: GPT-2 124M, Gemma 3 270M, and an empty "your model" card that points to
+      ADDING-A-MODEL.md.
+    - The proving hardware under the spine: the CPU (small models proved) and an NVIDIA GPU (both models' full
+      requests, on one L40S).
+  - **The animation** swaps the model card and the hardware card in turn while the verifier's tick stays the same.
+    Still, the figure shows both cards of each kind.
+  - **A legend** names fixed and swapped. There are no numbers in this figure.
+  - **Two lines under it bound the claim:** the check gained two generic functions for Gemma; GPU proving is
+    NVIDIA-only (SP1's CUDA prover) and was measured on one card. The full requests were not proved on a CPU.
+- **"Works with"**, a table in the manner of tinygrad's list of accelerators and Plonky3's checkboxes: rows for
+  models, proving hardware, verifying hardware and zkVM. Each entry is marked done, shown on small models only, or
+  not yet (a second zkVM: not yet). Under the table, one sentence says what a new model must supply: an integer
+  specification, a converter, and a guest that hands every matrix product to the check.
+- **The four stages as a checklist**, Plonky3's way: Stages 1 and 2 ticked, Stage 3 (planned) and Stage 4
+  (research) not, each with what it proves, its result and its grade. The fourth figure draws them on one
+  logarithmic scale of the multiple.
+- **"Run it", by the reader's situation** (nanoGPT, llm.c):
+  - "I only have a laptop": verify a real proof, run the executor, prove a small model on the CPU.
+  - "I have an NVIDIA GPU": prove a full request.
+  - "I want to add a model".
+- **New here: check a real proof yourself** (`DECISIONS.md`, D-016). Two proofs of the full request are published:
+  GPT-2 124M's from M9 (SHA-256 `bbc4fb70...9b35`, in `research/runs/M9-exit-test.md`) and Gemma 3 270M's from M10
+  (`47e5e4e0...54c8`, in `research/runs/M10-exit-test.md`). They are about 1.3 MB each.
+  - **Where they go.** They are assets of a GitHub release, `v0.1.0`, at the commit where M11 is merged, never
+    tracked in git. A proof verifies only against the program that made it, and the roadmap's next steps change
+    both programs; a release keeps "these proofs verify with the code at `v0.1.0`" true.
+  - **Where the files are now.** Only in the ignored `out/m9/` and `out/m10/` of the owner's laptop. M11 copies
+    them into an ignored folder for the release, with their SHA-256, and checks that nothing in them, or in the
+    release notes, is ruled out by the checklist.
+  - **The README's commands.** The README gives the commands that a stranger runs on a laptop with no GPU: download
+    both files from the release, check their SHA-256, then verify each with its own verifier (`intgpt2-verify` for
+    GPT-2, the Gemma build for Gemma), and `git checkout v0.1.0` first if `main` has moved on. It also gives the time
+    those commands took on this laptop, measured by M11 in a fresh clone.
+  - **What M11 writes.** The release notes, with the Gemma notice beside the Gemma proof, as section 3.1 of the
+    Gemma terms words it, and the commands that create the release. The owner creates it.
+  - **Nothing else of Gemma is published:** no weights, integer weights file, hints or tokenizer.
+- **"Why you might not want this yet"**, in the manner of ripgrep's "Why shouldn't I use ripgrep?":
+  - no security claim, and the specifications are drafts;
+  - no zero knowledge;
+  - slow: proving costs about 10^5 times serving;
+  - GPU proving on NVIDIA only;
+  - two models so far.
+- **Voice.**
+  - Plain words, the reader's situation named, and a number with its grade next to every claim.
+  - No superlatives, no "first", no emoji in headings, no wall of badges (at most the licence and the tests), and
+    grades written as words.
+  - One short paragraph, "Why this exists", is drafted in the owner's first person, for the owner to rewrite in
+    their own words. The pull request says so.
+- **Related work**, by name and without ranking, saying what each does differently: DeepProve, which its README
+  says has proved GPT-2 and Gemma 3 with a purpose-built prover (M11 checks this in that README), EZKL, and the zkVMs.
+  This repository's difference, a general-purpose zkVM, is stated as a design choice with its cost, not as better.
+- **Length and figures.** The README stays at about 300 lines at most, with the rest in linked files. None of the
+  fifteen uses Mermaid; here it is only for a figure that need not move. The owner checks each figure on GitHub in
+  both themes.
+
+Three opening lines, for M11 to choose from or improve, with no claim beyond the records:
+1. "A laptop can check that a language model's answer was computed as claimed: this repository proves the inference
+   inside a general-purpose zkVM, and the same prover has done it for two different models."
+2. "Proofs of LLM inference, made in a general-purpose zkVM by spot-checking every matrix product instead of redoing
+   it, and verified on a laptop with no GPU."
+3. "When a service says it ran a model on your prompt, you take its word for it. This is research toward a receipt
+   you can check."
+
+### The roadmap by stage, made to be updated (the owner's request of 27 Nov 2026)
+
+This sharpens requirement 5 and the Stage 3 and Stage 4 rows of requirement 2. `plan/ROADMAP.md` is rewritten by
+stage. The README carries a short copy of it with a link and the date of the last review. Internal milestone numbers
+appear only inside `plan/` and the records.
+
+**What each stage holds.** Each item gets its state and the record or reason behind it.
+
+- **Stage 1: the original idea, the whole model as ordinary code in the zkVM.** Done, and kept as the baseline.
+  Measured on 16 + 16 tokens; the full request is projected.
+- **Stage 2: check the matrix products, keep the GPU busy, and more.**
+  - Done: the Freivalds check of every product; the hints hashed with Poseidon2; the GPU fed (SP1's settings, eight
+    core workers); two architectures.
+  - Next:
+    - the patch of SP1's GPU server (H15);
+    - several requests per proof;
+    - the weights hashed with Poseidon2;
+    - the pass over the head matrix (H16, the owner decides);
+    - a GPT-2 proof on the machine of Gemma's proofs.
+- **Stage 3: an inner-product precompile, and better compatibility with different models.**
+  - The precompile: its paper costing first, then building it.
+  - Compatibility: a third architecture of another family; fewer steps and less code to add a model (a model
+    described once, from which the integer specification's sizes, the converter and the guest's shapes follow);
+    `ADDING-A-MODEL.md` kept current with each model added.
+- **Stage 4: a tensor unit, with matrix multiplication over weights kept in committed memory outside the VM, and
+  more.**
+  - The design note on where tensors live (Q20).
+  - Larger models, such as Llama 3.1 8B one layer per proof.
+  - Further items as research finds them.
+- **Across the stages:**
+  - the soundness argument for the in-guest challenge, read by someone else (Q8, Q9);
+  - the fidelity measure (Q22);
+  - a listing on the inference-proofs benchmark, through its public inclusion issue;
+  - a second zkVM, to show the guest library is portable.
+
+**How it stays updatable and adaptable.** The rules are written at the top of `plan/ROADMAP.md`:
+
+- One source. `plan/ROADMAP.md` is the roadmap. The README's copy is a summary of it with a link, and the two are
+  changed in the same pull request.
+- Each stage has the same parts: one line of goal; a state (done, in progress, planned or research); its items as
+  checkboxes. Each item says, in one line each, what it is, why (the measured result or the question behind it), and
+  what would move it up or down. Each item is marked now, next or later, so re-ordering is a one-word edit.
+- It is reviewed after every measured result. Each milestone's pull request updates the roadmap, and the date at the
+  top says when it was last reviewed.
+- Items move. A result may move an item to another stage, or turn a planned item into research; the item keeps its
+  line, and the move is noted.
+- Nothing is deleted. Finished items stay ticked in their stage. Dropped items go to a closing section, "Dropped, and
+  why", with the date.
+- Once the repository is public, anyone can propose an item through an issue labelled `roadmap`. The owner decides
+  whether it enters. The issue is linked from the item.
+- An estimate on the roadmap has a script under `model/` behind it, or it says "not estimated yet".
+
 **Exit test.** Every box of the checklist ticked in one pull request, each with how it was checked; the suite passes
 in a fresh clone; every number in the README, `RESULTS.md`, `INTEGRATION.md` and the figures matches the output of
 its script; two verifier agents that did not write the changes read the repository as strangers would, each in a
 fresh clone, and find nothing the checklist rules out (at most three rounds of fixes). The pull request ends with what
-only the owner can do: merge, switch to public, set the description and topics, enable issues, and the decision on
+only the owner can do: merge, create the release `v0.1.0` with the two proofs (D-016), switch to public, set the
+description and topics, enable issues, and the decision on
 history.
