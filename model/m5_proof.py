@@ -918,6 +918,11 @@ def print_permits(paths):
         name = os.path.basename(path).replace(".prove.txt", "")
         tasks = {}
         (start, end), intervals, shards = permit_intervals(path, tasks)
+        if start is not None and end is None and intervals:
+            # Seen once, in the output of a proof that ended as it should (milestone M10, the full request): the
+            # server's last line is missing. The window then ends where the last permit was released.
+            end = max(b for _, b, _ in intervals)
+            print(f"  {name}: no line `Destroying key` in this output; the end is taken as the release of the last permit")
         if start is None or end is None:
             print(f"  {name}: no `Proving with mode` and `Destroying key` lines")
             continue
