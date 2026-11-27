@@ -1,6 +1,7 @@
 # Roadmap
 
-**Last reviewed: 27 Nov 2026**, at milestone M11 (going public), after the second architecture was proved. This
+**Last reviewed: 28 Nov 2026**, when milestone M12 (Stage 2 complete) was planned: by the owner's decision, the
+release and going public follow it (`DECISIONS.md`, D-017). This
 is a research project: an item is here because of a measured result or an open question, and the order changes
 when a result changes what matters. `README.md` carries a summary of this file; this file is the roadmap.
 
@@ -26,7 +27,7 @@ when a result changes what matters. `README.md` carries a summary of this file; 
   `specs/`, and logged in `research/log.md`. A result that contradicts a document changes the document in the
   same pull request. Anything that spends money states the cost first and needs the owner's go-ahead.
 
-The stages are those of `README.md`. The numbered milestones (M0 to M11) are how the work was done; they are
+The stages are those of `README.md`. The numbered milestones (M0 to M12) are how the work was done; they are
 named here and in the records, with the plan of each in `BUILD-PLAN.md`. Of the two models named below, GPT-2 124M
 was released by OpenAI under its Modified MIT License, and Gemma 3 270M is Google's model, released under the
 Gemma Terms of Use (https://ai.google.dev/gemma/terms) with the Gemma Prohibited Use Policy;
@@ -54,7 +55,8 @@ and kept as the baseline. **Result:** measured on 16 + 16 tokens; the full reque
 ## Stage 2: check the matrix products, keep the GPU busy, and more
 
 **Goal:** the largest cut that changes nothing in the zkVM: the guest checks every matrix product by a random
-projection instead of computing it. **State: done for two models; more speed is open.** **Result:** the full
+projection instead of computing it. **State: done for two models; its last items are milestone M12, planned on
+28 Nov 2026, before the release (`DECISIONS.md`, D-017).** **Result:** the full
 request of GPT-2 124M at 8.02 x 10^4 times serving and of Gemma 3 270M at 1.20 x 10^5 (derived; one proof each,
 on different machines).
 
@@ -88,7 +90,7 @@ Done:
 
 Open:
 
-- [ ] **next.** The patch of SP1's GPU server that its source suggests: wait for a shard's host traces before
+- [ ] **now, M12 (item 1).** The patch of SP1's GPU server that its source suggests: wait for a shard's host traces before
       taking the card's permit, so that another proof can use the card meanwhile
       (`../research/evidence/sp1-findings.md`, section H15). *Why:* with eight core workers the permit is held
       98.8 to 99.5 % of the proving time, but the GPU's mean utilisation was 74 to 76 % in the samples; how much
@@ -96,20 +98,24 @@ Open:
       server's timings shows the permit held while the card waits. *Moves down if:* it needs a build of SP1
       from source that cannot be kept in step with releases. It changes SP1, so it changes what "unmodified
       zkVM" means for the rows that use it; say so there.
-- [ ] **next.** Several requests in one proof. *Why:* the pass over the weight matrices, hashing the weights
+- [ ] **now, M12 (item 2).** Several requests in one proof. *Why:* the pass over the weight matrices, hashing the weights
       file and the fixed cost of a proof are paid once per proof, and from 16 + 16 to 512 + 512 tokens proving
       grew 6.07 times where serving grew 74.3 times (derived, GPT-2 124M). SPEC-0002, section 10, says how the
       challenges would be shared; it was not built. *Moves up if:* a use needs many short requests. *Needs:*
       a change to the claim (SPEC-0001) and so to both programs.
-- [ ] **next.** The weights file hashed with Poseidon2 instead of SHA-256. *Why:* hashing the weights is
+- [ ] **later** (moved from next on 28 Nov 2026, D-017: left out of M12, because once requests are batched the
+      hash is paid once per batch and would save about one or two percent of a full request, estimate). The
+      weights file hashed with Poseidon2 instead of SHA-256. *Why:* hashing the weights is
       2.32 % of the cycles of GPT-2's full request (derived, M7) and more of its prover gas, and it grows with
       the model: Gemma 3 270M's file is 2.133 times as large. *Against it:* the commitment would no longer be
       what `shasum -a 256` prints (D-009, D-011). The owner's decision; it changes both programs.
-- [ ] **later, the owner decides.** Rework the check's pass over the head matrix. *Why:* for Gemma 3 270M's
+- [ ] **now, M12 (item 3)** (moved from later on 28 Nov 2026, the owner's decision, D-017). Rework the check's
+      pass over the head matrix, in an order that reuses memory within a shard. *Why:* for Gemma 3 270M's
       262,144 rows it touches new memory words in every shard, and the proofs took 1.498 and 1.186 times
       GPT-2's time scaled by prover gas (derived; `../research/evidence/sp1-findings.md`, section H16). It
-      changes both programs and their keys, and its gain is not measured. Not before going public.
-- [ ] **next.** One proof of GPT-2 124M on the kind of machine of Gemma's proofs. *Why:* the two models were
+      changes both programs and their keys, and its gain is not measured.
+- [ ] **now, M12 (item 4)**, as the programs of M9 and M10 proved again on M12's machine. One proof of GPT-2
+      124M on the kind of machine of Gemma's proofs. *Why:* the two models were
       proved on different machines, so how much of the 2.115 between the two full requests is the machine is
       not known. Needs a rented GPU: a stated cost and a go-ahead first.
 - [ ] **later.** Serve the models with a tuned set-up, or find out what serving waited for. *Why:* the GPU was
@@ -168,8 +174,9 @@ certain of all.
       and the multiples here are of one L40S over one L40S, not its figure.
 - [ ] **later.** A second zkVM, to show that the guest library is portable.
 - [ ] **later.** Zero knowledge: whether hiding the weights is in scope (`DECISIONS.md`, P-6).
-- [ ] **now.** Going public (M11): every box of `PUBLIC-RELEASE-CHECKLIST.md`, the README by stages, the
-      guides, the licence. What only the owner does: merge, the release `v0.1.0` with the two proofs, the
+- [ ] **after M12** (moved from now on 28 Nov 2026, D-017; M11 is done up to what only the owner does). Going
+      public (M11): every box of `PUBLIC-RELEASE-CHECKLIST.md`, the README by stages, the guides, the licence.
+      The release `v0.1.0` carries M12's proofs. What only the owner does: merge, the release `v0.1.0` with the two proofs, the
       switch to public, the description and topics, issues, and the decision on history.
 - [x] The repository's name and licence (`DECISIONS.md`, D-012 and D-013, 26 Nov 2026).
 - [x] Whether times measured on a rented machine may be published, and whether a rental index may stay
