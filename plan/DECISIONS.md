@@ -223,8 +223,7 @@ measured on a rented machine, and another restricts values derived from its pric
 - Proving and serving times stay published, as measured on "one rented NVIDIA L40S", with no provider named. They are
   measurements of this repository's own programs, not an index or a comparison of the provider's market.
 - No tracked file names the rental provider. Milestone M11 rewords H13 so that the terms are summarised as "the
-  rental provider's terms", and the evidence files so that they name no rental marketplace; the full reading is
-  kept outside the repository.
+  rental provider's terms"; the full reading is kept outside the repository.
 - No dollar figure computed from a provider's prices. The RTX 5090 rental index (from ethproofs, made from the
   offers of a rental marketplace) and the figures computed from it are replaced by GPU-hours, or by the inference-proofs
   benchmark's own reference price per H200-hour where a dollar figure is needed, cited with its release.

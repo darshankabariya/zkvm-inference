@@ -1633,7 +1633,7 @@ $ cat scripts/m5-bundle.sh scripts/m5-gpu-setup.sh scripts/m5-gpu-run.sh | grep 
 0
 ```
 
-`354f6fa` is the last commit before M5. The two lines of `crosscut-findings.md` are in its section 1.0. The lines
+`354f6fa` is the last commit before M5. (A sentence on where the lines of the second file stood was taken out here on 27 Nov 2026: `plan/DECISIONS.md`, D-014.) The lines
 that M5 adds to documents were also searched in this session, with patterns for amounts of money, addresses, keys,
 accounts and offers, and every line found was read: each speaks of a price, an offer or an account, and none gives
 one. That search is not a script of the repository. So the sentence holds as far as it was looked at. Two things
@@ -2628,6 +2628,12 @@ first clone, lost to a restart of the laptop, the session had read 46.14 s, 0.38
 - **The history holds what the files no longer do**: the provider's name and the rental index in the tree of 176
   commits. Listed in the record and in the pull request; nothing rewritten.
 
+### The owner's word at the end of the session
+
+The release `v0.1.0` and the switch to public wait until the open items of stage 2 are done
+(`plan/ROADMAP.md`); the pull request of M11 makes neither. The README's section on checking a real proof stays
+as it is until then. Three of those items change both guest programs, so the release will need new proofs.
+
 ### Not done
 
 - A download from Google's repository that succeeds.
@@ -2645,4 +2651,7 @@ setting of every script and could never have succeeded). Fixed in commit `b6036a
 10 findings, one serious (more sentences of the same kind, two of them written by the fix); among them five
 places in `docs/03-prior-art.md`, `docs/04-zkvm-choice.md` and `docs/01-baseline.md` where a statement about
 another project lacked a source or a grade, found by a reading of about 145 such statements that the first round
-had left out. Fixed in the commit after it.
+had left out. Fixed in the commit after it (`7d09432`). Round 3, at that commit: the fixes confirmed, and four
+small findings (a search of the record that counted its own line, one more sentence of this log, a sentence of
+the record that went beyond a verifier's question, and a line of `docs/04-zkvm-choice.md` on Jolt), corrected in
+the last commit of the branch. Three rounds of fixes, as many as the plan allows.

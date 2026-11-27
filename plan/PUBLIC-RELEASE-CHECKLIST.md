@@ -65,7 +65,9 @@ and what only the owner does after the merge, the decision on the history among 
 - [x] `scripts/test-all.sh` passes, and `python3 -I model/m0_sp1.py` reproduces the derived block at the end
       of section 4 of `research/runs/M0-exit-test.md` down to the heading `== wall time and peak memory`,
       and section 8 of that file from that heading on.
-  - *Checked:* the whole suite in a fresh clone (record, section 5). Of the 148 lines that `m0_sp1.py` prints,
+  - *Checked:* the whole suite in a fresh clone, every exit test with it: `ALL TESTS PASSED` in 4,388.88 s, in
+    its second run; the first went across a sleep of the laptop, which failed one test that measures time by
+    the clock (record, section 5). Of the 148 lines that `m0_sp1.py` prints,
     141 stand in the record word for word and 7 with the same numbers in other words: the script says "assumed
     at this milestone" since milestone M3 where the record says "assumes" (record, section 7).
 - [x] `python3 -I model/m1_products.py` and `python3 -I model/m1_runs.py` reproduce the blocks they are
@@ -189,7 +191,7 @@ and what only the owner does after the merge, the decision on the history among 
       check of the products and a fed GPU; Stage 3: an inner-product precompile; Stage 4: a tensor unit with the
       weights outside the VM), and no internal milestone number; the details are linked, not repeated.
   - *Checked:* by reading, and by a search of the README for `M0` to `M11` outside the addresses of its
-    links: none (the records' file names carry them). Stages 3 and 4 say "not estimated yet". 267 lines.
+    links: none (the records' file names carry them). Stages 3 and 4 say "not estimated yet". 269 lines.
 - [x] At most four animated SVG figures in the README: CSS only, no script, no external font, readable in light and
       dark, meaningful still and under reduced motion; every number in them stated in the README with its grade.
   - *Checked:* four, written by `model/figures.py`, whose `--check` holds the tracked files to what it writes
@@ -263,4 +265,6 @@ and what only the owner does after the merge, the decision on the history among 
 - [ ] **For the owner, after the merge:** create the release `v0.1.0` with the two proofs and the notice
       (`../release/README.md` has the commands); switch the repository to public; set the description and the
       topics; decide what to do about the history. Until the release exists, `git checkout v0.1.0` and the
-      download in `scripts/verify-release.sh` do not work.
+      download in `scripts/verify-release.sh` do not work. The owner said at the end of the session of M11 that
+      both wait until the open items of stage 2 are done; three of those change both guest programs, after
+      which the release needs new proofs and this checklist another pass.

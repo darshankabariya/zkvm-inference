@@ -55,7 +55,7 @@ a machine of the same kind, and did not either.
   produces its published rate is also unclear (`05-open-questions.md`, Q13).
 - **RISC Zero has the lowest rate of the three that have third-party figures** (SP1, ZisK and RISC Zero;
   measured in 2025 on Ethereum blocks, on versions older than the row's: `01-baseline.md`, section 3.4), and is
-  32-bit. The other three have self-reported rates only, so this is not a ranking of the six.
+  32-bit. Airbender and OpenVM have self-reported rates only, and Jolt none, so this is not a ranking of the six.
 - **OpenVM is the best home for design 3**, because an extension can be added without forking it. For
   design 2 its 32-bit registers make the check dearer, and 512 MB is enough for GPT-2 but not for a large
   model. Its 64-bit line would change this when released.

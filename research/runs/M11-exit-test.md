@@ -1,7 +1,7 @@
 # M11 exit test: transcript
 
 Date: 27 Nov 2026. Milestone M11 of `plan/BUILD-PLAN.md`, "going public": the repository made ready for
-strangers. **Result: not final yet: the second run of the whole suite (section 5) had not ended when this file was written.** Nothing was rented and nothing was proved. The one thing that was measured is
+strangers. **Result: the exit test of M11 in `plan/BUILD-PLAN.md` is met, up to what only the owner can do (section 11).** Nothing was rented and nothing was proved. The one thing that was measured is
 how long the two existing proofs of the full request take to verify on the laptop.
 
 **No security claim is made.** `VERIFIED` means that SP1's verifier accepts the proof for the recorded guest
@@ -689,9 +689,74 @@ OK
          13047971840  maximum resident set size
          12963035128  peak memory footprint
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.12s
+wall time of this script: 467 s
+M5 EXIT TEST, PART A, PASSED
+=== 16/17 M7 exit test, GPT-2 124M in the guest with the program of M7, both requests, and mode plain (scripts/m7-exit-test.sh)
+       30.25 real        58.26 user         1.58 sys
+          7327563776  maximum resident set size
+          7038097240  peak memory footprint
+      169.72 real       362.77 user        12.37 sys
+         11919491072  maximum resident set size
+         15327129144  peak memory footprint
+      131.87 real       369.30 user         7.87 sys
+         11629019136  maximum resident set size
+         11341964192  peak memory footprint
+wall time of this script: 339 s
+M7 EXIT TEST PASSED
+=== 17/17 M10 exit test, part A: the integer Gemma 3 270M natively and in the guest, its tamper cases, a CPU proof of a synthetic model with the second verifier (scripts/m10-exit-test.sh)
+ok: tests/prompts/gemma3.prompts.tokens.txt holds the token ids of tests/prompts/prompts.json: 20 texts, 1059 tokens, shortest 47, longest 58. The same ids from the tokenizer.json given.
+ok: convert/calibration/gemma3.calibration.tokens.txt holds the token ids of convert/calibration/calibration.json: 12 texts, 743 tokens, shortest 48, longest 74. The same ids from the tokenizer.json given.
+ok: tests/prompts/gemma3.long.tokens.txt is the first 1024 tokens of the texts of tests/prompts/gemma3.prompts.tokens.txt
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.05s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Ran 21 tests in 12.971s
+OK
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.56s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.81s
+Ran 9 tests in 56.680s
+OK
+       69.53 real       139.44 user         3.37 sys
+          9500475392  maximum resident set size
+          9394511264  peak memory footprint
+        6.07 real        15.39 user         0.55 sys
+          3082878976  maximum resident set size
+          2837203560  peak memory footprint
+      317.44 real       648.40 user        21.66 sys
+         12114149376  maximum resident set size
+         19678984832  peak memory footprint
+     1073.74 real      2062.24 user        64.32 sys
+         10634412032  maximum resident set size
+          9155436632  peak memory footprint
+       45.58 real       337.69 user        69.80 sys
+         11662016512  maximum resident set size
+         13494941592  peak memory footprint
+        0.03 real         0.03 user         0.00 sys
+             8208384  maximum resident set size
+             7012760  peak memory footprint
+       45.79 real       355.21 user        66.18 sys
+         14214594560  maximum resident set size
+         12653082784  peak memory footprint
+       40.76 real       321.36 user        56.04 sys
+         14215380992  maximum resident set size
+         12947388528  peak memory footprint
+       24.49 real       181.47 user        38.79 sys
+         12361170944  maximum resident set size
+          9331551752  peak memory footprint
+       44.67 real       331.17 user        66.16 sys
+         13348667392  maximum resident set size
+         12761249688  peak memory footprint
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.46s
+wall time of this script: 2154 s
+M10 EXIT TEST, PART A, PASSED
+wall time of this script: 4388 s
+ALL TESTS PASSED
+     4388.88 real     10452.04 user       908.52 sys
+         14215380992  maximum resident set size
+             3916112  peak memory footprint
 ```
 
-**This run had not ended when this file was first written.**
+It ended with `ALL TESTS PASSED`.
 
 **The quick suite at the commit of the fixes, `b6036af`**, in the third fresh clone, after the set-up of section 3
 and `scripts/m1-setup.sh --env-only`: the first round of fixes changed two scripts and the two scripts of the
@@ -1038,7 +1103,7 @@ the rental provider's name: 0
 a remark on the rental account: 0
 the value of the rental index: 0
 a dollar figure with a decimal point (shell lines of transcripts and scripts apart): 0
-a home path (/Users/NAME, /home/NAME): 1; the first: research/runs/M11-exit-test.md:998
+a home path (the folder of users on macOS or on Linux, then a name): 0
 a mail address other than a noreply one: 0
 an internet address (four numbers with dots) outside lockfiles: 0
 a token or key by its form (hf_, ghp_, sk-, BEGIN ... PRIVATE KEY): 0
@@ -1203,14 +1268,27 @@ for SP1 and OpenVM; not checked for the others" where it matters, the caveat tha
 workload none of the systems was built for, nothing disparaging; and the misses of the last four rows above, all
 in sourcing or wording. It did not open the sources themselves.
 
-One question of the first round is for the owner and is not answered here: whether the documents should say more
-about the owner's relation to a prover that they cite beside the others.
-
-**Round 3**, a last look by both at the fixes of round 2, had not reported when this was written.
+**Round 3**, at commit `7d09432`, a last look by both at the fixes of round 2. *The numbers and the claims:* the
+four fixes confirmed, both checks pass, and one new finding, not serious: the search of section 8 counted this
+record's own copy of its line on home paths, whose label spelt the pattern out, and so reported one home path
+where none is tracked. The script's label no longer spells the pattern, and section 8 shows its output as it is
+now. *What goes public:* the fixes confirmed, a last search of every tracked file for the provider's name, the
+index's value, the remark on the account and the rental tool's path found none, and three findings, none
+serious: one more sentence of the log that said where lines with the name had stood; a sentence of this record
+that went beyond the verifier's own question; and "the other three have self-reported rates only" in
+`docs/04-zkvm-choice.md`, where Jolt has none. All three corrected in the commit after `7d09432`, which changed
+documents and nothing else. That was the third round of fixes, the last that the plan allows; what the verifiers
+left to the owner is in section 11.
 
 ### 11. Open, for the owner
 
-1. **Merge**, then **create the release `v0.1.0`** with the two proofs and `NOTICE-gemma.txt`
+0. **The owner's word in the session, at its end (27 Nov 2026, UTC):** the release and the switch to public
+   wait until the open items of stage 2 are done (`plan/ROADMAP.md`); this pull request makes neither, and the
+   README's section "Check a real proof yourself" stays as written until then. Three of those items change both
+   guest programs (several requests per proof, the weights hashed with Poseidon2, the pass over the head
+   matrix): after any of them the two proofs prepared here no longer verify against `main`, and the release
+   needs new proofs, with their SHA-256 and times in the documents.
+1. **Merge**, then, when the time comes, **create the release `v0.1.0`** with the two proofs and `NOTICE-gemma.txt`
    (`release/README.md` has the commands; the two proofs are in the ignored `out/release-v0.1.0/` of the working
    copy, and the notice is tracked, `release/v0.1.0/NOTICE-gemma.txt`). Whether more than the notice is owed for
    the Gemma proof under section 3.1 of the Gemma terms is the owner's to decide before publishing it. Until it exists, `git checkout v0.1.0` and the download of `scripts/verify-release.sh` do not work,
