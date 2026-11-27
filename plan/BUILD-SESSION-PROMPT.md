@@ -319,7 +319,8 @@ and keep its output.
 
 Do M11 as the plan writes it: the owner's ten requirements and every box of the checklist, each with how it was
 checked. The README follows "The README's look and voice": the hero figure "one prover, swappable ends", the
-headline table, "Works with", a real GPT-2 proof to verify on a laptop, and "Why you might not want this yet". It
+headline table, "Works with", the two real proofs (GPT-2 and Gemma) to verify on a laptop, prepared as assets of
+the release v0.1.0 and never tracked (D-016), and "Why you might not want this yet". It
 shows the idea and the four stages with their results and the internal milestone numbers nowhere; at most four
 animated SVG figures (CSS only, no script, light and dark, still under reduced motion), every
 number in them stated in the README with its grade; two architectures and what adding a third takes, never "any
@@ -347,6 +348,7 @@ verifiers), and no multi-agent workflow.
 
 End with one report of at most thirty lines: the checklist, box by box (ticked, or why not); the README's stages
 with their results; the figures; the commits in history that name the provider or hold anything ruled out; what
-only I can do (merge, switch to public, description and topics, issues, the decision on history); and the link to
+only I can do (merge, create the release v0.1.0 with the two proofs, switch to public, description and topics,
+issues, the decision on history); and the link to
 the pull request.
 ```

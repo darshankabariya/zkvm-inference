@@ -611,10 +611,22 @@ tinygrad's, ripgrep's, uv's and nanoGPT's itself before writing, and keeps to th
   - "I only have a laptop": verify a real proof, run the executor, prove a small model on the CPU.
   - "I have an NVIDIA GPU": prove a full request.
   - "I want to add a model".
-- **New here: check a real proof yourself.** One GPT-2 proof of the full request is published with the repository,
-  with the commands that verify it on a laptop and the time they took. It is about 1.3 MB, tracked or attached to a
-  release: the owner decides in the pull request, and M11 first checks that the file holds nothing the checklist
-  rules out. No file or proof of Gemma is published.
+- **New here: check a real proof yourself** (`DECISIONS.md`, D-016). Two proofs of the full request are published:
+  GPT-2 124M's from M9 (SHA-256 `bbc4fb70...9b35`, in `research/runs/M9-exit-test.md`) and Gemma 3 270M's from M10
+  (`47e5e4e0...54c8`, in `research/runs/M10-exit-test.md`). They are about 1.3 MB each.
+  - **Where they go.** They are assets of a GitHub release, `v0.1.0`, at the commit where M11 is merged, never
+    tracked in git. A proof verifies only against the program that made it, and the roadmap's next steps change
+    both programs; a release keeps "these proofs verify with the code at `v0.1.0`" true.
+  - **Where the files are now.** Only in the ignored `out/m9/` and `out/m10/` of the owner's laptop. M11 copies
+    them into an ignored folder for the release, with their SHA-256, and checks that nothing in them, or in the
+    release notes, is ruled out by the checklist.
+  - **The README's commands.** The README gives the commands that a stranger runs on a laptop with no GPU: download
+    both files from the release, check their SHA-256, then verify each with its own verifier (`intgpt2-verify` for
+    GPT-2, the Gemma build for Gemma), and `git checkout v0.1.0` first if `main` has moved on. It also gives the time
+    those commands took on this laptop, measured by M11 in a fresh clone.
+  - **What M11 writes.** The release notes, with the Gemma notice beside the Gemma proof, as section 3.1 of the
+    Gemma terms words it, and the commands that create the release. The owner creates it.
+  - **Nothing else of Gemma is published:** no weights, integer weights file, hints or tokenizer.
 - **"Why you might not want this yet"**, in the manner of ripgrep's "Why shouldn't I use ripgrep?":
   - no security claim, and the specifications are drafts;
   - no zero knowledge;
@@ -646,5 +658,6 @@ Three opening lines, for M11 to choose from or improve, with no claim beyond the
 in a fresh clone; every number in the README, `RESULTS.md`, `INTEGRATION.md` and the figures matches the output of
 its script; two verifier agents that did not write the changes read the repository as strangers would, each in a
 fresh clone, and find nothing the checklist rules out (at most three rounds of fixes). The pull request ends with what
-only the owner can do: merge, switch to public, set the description and topics, enable issues, and the decision on
+only the owner can do: merge, create the release `v0.1.0` with the two proofs (D-016), switch to public, set the
+description and topics, enable issues, and the decision on
 history.
