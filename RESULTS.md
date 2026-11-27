@@ -3,7 +3,7 @@
 Every measured table of this project, milestone by milestone, with its grade and the record it comes from. The
 short overview is [`README.md`](README.md), which presents the same work as four stages; set-up, tests and how
 to reproduce each number are in [`BUILDING.md`](BUILDING.md). The work was done in numbered milestones, M0 to
-M11; the table at the end of this file lists them with their dates and records, and says which stage each
+M12; the table at the end of this file lists them with their dates and records, and says which stage each
 belongs to. Until 24 Nov 2026 these sections were part of `README.md`; they were moved here
 unchanged, so records written before that date that cite `README.md`, "What has been run", mean the section of
 that name below.
@@ -443,6 +443,56 @@ Derived figures: `python3 -I model/public.py`.
 No security claim: `VERIFIED` means that SP1's verifier accepts the proof for the recorded program and that the
 public values are the claim.
 
+Milestone M12, 28 Nov 2026: **Stage 2 complete, part A.** Two changes to both guest programs, measured in SP1's
+executor on the laptop; nothing was proved on a GPU. The check's one pass over a weight matrix reads it block after
+block of rows instead of column after column (the plan's item 3), and one run of a guest, so one proof, may hold
+several requests on one model (item 2). Both programs are new files with new keys; the proofs of M9 and M10
+verify with the code of the commit before M12 (`69d6616`), which a fresh clone showed. Part B, the proofs on a
+rented machine (items 1 and 4, and the proofs of the new programs), is not done: see the record. Commands and
+output: [`research/runs/M12-exit-test.md`](research/runs/M12-exit-test.md). Derived figures:
+`python3 -I model/m12_stage2.py`.
+
+| One request, SP1's executor | GPT-2 124M, 16 + 16 | GPT-2 124M, 512 + 512 | Gemma 3 270M, 16 + 16 | Gemma 3 270M, 512 + 512 | Grade |
+|---|---|---|---|---|---|
+| Cycles, programs of M12 | 3,008,618,984 | 18,647,821,305 | 6,493,188,096 | 29,966,891,601 | measured, one run each |
+| Cycles, programs before (M7, M10) | 3,188,878,237 | 18,836,985,890 | 6,886,962,470 | 30,433,454,400 | measured |
+| Change | -5.65 % | -1.00 % | -5.72 % | -1.53 % | derived |
+| Prover gas, programs of M12 (PGU) | 4,223,989,121 | 21,435,735,219 | 9,133,693,194 | 38,160,813,209 | measured, one run each |
+| Prover gas, programs before | 4,347,023,801 | 21,618,071,690 | 9,429,216,220 | 38,556,036,711 | measured |
+| Change | -2.83 % | -0.84 % | -3.13 % | -1.03 % | derived |
+
+The new pass gives the values of the old one on every weight matrix of both models, 49 of GPT-2 124M and 73 of
+Gemma 3 270M, with the challenges of each recorded run (measured: the lines `PASS-ORDERS`, none differing). Its
+inner loop has 35 instructions for two steps where the old one had 19 for one (read in the guest's disassembly).
+What the new order does to the number of shards of a proof, which is what it was made for
+(`research/evidence/sp1-findings.md`, section H16), the executor does not report: that is for part B.
+
+| Several requests in one run, SP1's executor | GPT-2 124M | Gemma 3 270M | Grade |
+|---|---|---|---|
+| Eight requests of 16 + 16 tokens: cycles; prover gas | 5,304,891,025; 6,593,252,486 PGU | 11,226,390,825; 14,308,624,935 PGU | measured, one run each |
+| The same, per request | 663,111,378 cycles; 824,156,561 PGU | 1,403,298,853 cycles; 1,788,578,117 PGU | derived |
+| Against one such request alone | 4.537 times fewer cycles, 5.125 times less gas | 4.627 times fewer cycles, 5.107 times less gas | derived |
+| Two requests of 512 + 512 tokens: cycles; prover gas | 34,558,620,423; 38,746,818,382 PGU | not run on the laptop: more memory than it has | measured, one run |
+| The same, per request, against one alone | 1.079 times fewer cycles, 1.106 times less gas | | derived |
+| The part of a run that does not grow with its requests, 16 + 16 tokens | 2,680,580,121 cycles, 89.1 % of one request alone | 5,817,016,278 cycles, 89.6 % | derived from the two runs of that size |
+| The same, 512 + 512 tokens | 2,737,022,187 cycles, 14.7 % | | derived |
+
+- That part is the hash and the loading of the weights file, the one pass over every weight matrix and the
+  challenge vectors: the regions of the cycle tracker that a run enters once add up to the same figure within
+  0.02 % (2,680,064,912 and 5,816,744,796 cycles, measured regions, summed).
+- A batch of eight short requests is 5.1 times cheaper per request in prover gas for both models; by the same
+  split a batch without end would be 12.5 and 12.4 times cheaper (derived, an extrapolation of two measured runs).
+  On the full request the gain is small, because there the part paid once is a seventh of the run.
+- Where the cycles of one full request go (measured regions): the models' own code between the products is
+  36.95 % of GPT-2 124M's cycles and 31.72 % of Gemma 3 270M's, the sums of the checks 37.24 % and 31.74 %, the
+  pass over the weight matrices 11.64 % and 15.70 %. GPT-2's code between the products was tuned at M7 and
+  Gemma's was not; per position Gemma's takes 1.38 times as many cycles, for a model of other sizes, which is
+  not a comparison of one thing changed. Nothing was changed for this.
+- These are cycles and prover gas in SP1's executor, not proving times; M10 found that prover gas does not
+  predict the proving time across programs. No multiple of serving cost follows from them. No security claim:
+  SPEC-0002 is a draft, and that its sketch carries over to challenges shared by several requests has not been
+  argued.
+
 ## The milestones, and the stage each belongs to
 
 `README.md` presents the work as four stages. The milestones are how it was done.
@@ -463,5 +513,6 @@ public values are the claim.
 | M9 | 2 | 24 Nov 2026 (UTC) | feeding the GPU: SP1's GPU server read in its source; the full request in 2,484.701 s on a better machine with SP1's settings, 0.532 times M8 (one proof each) | [M9](research/runs/M9-exit-test.md) |
 | M10 | 2 | 26 Nov 2026 | a second architecture, Gemma 3 270M, as a second program for the same prover: its full request proved in 5,254.337 s, 1.20 x 10^5 times its serving cost; the check gained two functions; nothing in SP1, the claim or the verifier's code changed | [M10](research/runs/M10-exit-test.md) |
 | M11 | all | 27 Nov 2026 | going public: the README by stages, the guides, the licence, the two proofs of the full request verified in a fresh clone | [M11](research/runs/M11-exit-test.md) |
+| M12, part A | 2 | 28 Nov 2026 | both programs changed: the check's pass over a weight matrix block after block, and several requests in one proof; measured in the executor, a batch of eight short requests 5.1 times cheaper per request in prover gas; not yet proved on a GPU | [M12](research/runs/M12-exit-test.md) |
 
 Stages 3 and 4 have no milestone yet ([`plan/ROADMAP.md`](plan/ROADMAP.md)).

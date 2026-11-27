@@ -361,6 +361,10 @@ the pull request.
 One session, after M11's pull request and the pull request of M12's plan (branch `plan-m12-stage2-2026-11-28`) are
 both merged. The repository stays private until after M12 (`plan/DECISIONS.md`, D-017).
 
+(On 28 Nov 2026 the build session of M12 took the name of the rental provider's command line out of the prompt
+below, where the planning session had written its path: no tracked file names the provider, `plan/DECISIONS.md`,
+D-014. Nothing else of the prompt was changed.)
+
 ### M12: Stage 2 complete
 
 ```
@@ -389,7 +393,7 @@ for a yes to the cost statement: write it into your report, and rent only if the
 is left of the cap and part A's stop rules did not fire. The machine does every step by itself: try the route with a
 small file first, run one script there that makes one archive of the results, and give the machine back by a step
 that checks it is gone; never leave a machine to stop itself with the only copy of the results. Use the rental CLI
-that is installed (~/.local/bin/vastai): do not upgrade it, never print its key, and record nothing of the rental
+that is installed: do not upgrade it, never print its key, and record nothing of the rental
 (provider, account, host, address, price, credit) in a tracked file. Confirm at the end that no instance is left
 running.
 

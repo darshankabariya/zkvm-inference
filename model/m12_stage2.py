@@ -38,7 +38,9 @@ marks which rows were measured. F is "the part of a proof that does not grow wit
 requests of that size. The regions give the same part a second way, as the sum of the regions that
 a batch enters once; the two are printed side by side.
 
-No security claim follows from any figure here.
+No security claim follows from any figure here. Gemma 3 270M is Google's model, released under the
+Gemma Terms of Use (https://ai.google.dev/gemma/terms); scripts/m10-setup.sh downloads it, and whoever
+runs that script is bound by them.
 """
 import os
 import re

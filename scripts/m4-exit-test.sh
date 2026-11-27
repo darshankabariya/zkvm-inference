@@ -88,15 +88,15 @@ run "cargo build --release 2>&1 | tail -1"
 run "(cd crates/sp1 && cargo build --release 2>&1 | grep -E '^(warning: intgpt2-sp1|error|    Finished)')"
 # Milestone M4 changed the host side only, and ran the program of milestone M3. Since milestone M7
 # the test runs the recorded program, the one crates/verifier/program.txt names, whose runs are in
-# research/runs/M7-exit-test.md.
+# research/runs/M12-exit-test.md.
 run "$SP1 program | tee $OUT/program.txt"
 bytes="$(sed -n 's/^elf_bytes //p' crates/verifier/program.txt)"
 sha="$(sed -n 's/^elf_sha256 //p' crates/verifier/program.txt)"
 if [ "$(cat "$OUT/program.txt")" = "PROGRAM bytes=$bytes sha256=$sha" ] \
-   && grep -qxF "$(cat "$OUT/program.txt")" research/runs/M7-exit-test.md; then
-  echo "IDENTICAL: the guest program is the recorded one (crates/verifier/program.txt), and its runs are in research/runs/M7-exit-test.md" | out
+   && grep -qxF "$(cat "$OUT/program.txt")" research/runs/M12-exit-test.md; then
+  echo "IDENTICAL: the guest program is the recorded one (crates/verifier/program.txt), and its runs are in research/runs/M12-exit-test.md" | out
 else
-  echo "MISMATCH: the guest program is not the one of crates/verifier/program.txt, or the record of milestone M7 has no run of it" | out
+  echo "MISMATCH: the guest program is not the one of crates/verifier/program.txt, or the record of milestone M12 has no run of it" | out
   exit 1
 fi
 

@@ -268,3 +268,50 @@ and what only the owner does after the merge, the decision on the history among 
       download in `scripts/verify-release.sh` do not work. The owner said at the end of the session of M11 that
       both wait until the open items of stage 2 are done; three of those change both guest programs, after
       which the release needs new proofs and this checklist another pass.
+
+## Re-checked at milestone M12, part A (28 Nov 2026)
+
+Milestone M12 comes before the repository goes public (`DECISIONS.md`, D-017), so everything it adds is held to
+this checklist. This pass covers part A, by the session that built it; part B, the proofs on a rented machine,
+was not started, and what it adds needs a pass of its own. The files gone through are those that
+`git diff --name-only 69d6616` lists, read by a script that was first shown to match a made-up line.
+
+- [x] **Nothing private in what M12 added.** No home path, no name of a person, no e-mail address, no internet
+      address, no key or token in any file M12 added or changed. The transcripts of the record are scrubbed of
+      this machine's paths by the scripts that wrote them, and the record was searched once more after it was
+      put together.
+- [x] **No rental provider named, no price.** No tracked file names the provider, and no line that M12 added
+      holds a dollar figure; the cost statement of part B is in machine-hours. Found and corrected: the prompt of
+      M12 in `BUILD-SESSION-PROMPT.md`, written by the planning session, named the provider's command line by
+      its path; the path is out, and a note there says so. The scripts of part B name no provider, host,
+      account, key or price, and contact none.
+- [x] **No third-party file copied.** The benchmark's page and three of its RFCs were fetched into
+      `attachments/raw/m12-benchmark/`, which git ignores; `research/evidence/benchmark-batching.md` quotes
+      seven sentences of them, each short, in quotation marks, with its place and the commit read. The patch to
+      SP1's GPU server holds, as every patch does, the lines of SP1's source around what it changes: 30 lines of
+      context and one removed line of two files, beside the 55 it adds, named as SP1's, with SP1's licence (MIT or Apache-2.0), its
+      repository and its commit at the top of the file. Whether that is the right way to carry a patch to a
+      public repository is for the owner; the alternative is a script that edits the files.
+- [x] **Every number has a grade and a source.** The figures of part A are cycles and prover gas of single runs
+      in SP1's executor (measured) and what `model/m12_stage2.py` computes from them (derived); the proving
+      times in that script's last two tables are projected and say so; the batch figures that `INTEGRATION.md`
+      states are held to the record by `model/public.py --check`.
+- [x] **No security claim.** SPEC-0001, section 9, and SPEC-0002, section 10, say what a batch states and what it
+      does not, that the sketch of section 9 does not cover challenges shared by several requests, and that the
+      tamper cases of a batch show only that the changes they try are refused. The patch's header says that it
+      is not SP1's code, that Succinct Labs has not reviewed it, and that no claim is made for it.
+- [x] **About another project.** What the record and the roadmap say of the inference-proofs benchmark is what
+      its documents say, quoted, with what was not read and with the sentence that can be read two ways; nothing
+      is said about how its authors would rule. What is said of SP1's GPU server cites its source by file and
+      line (H15), and the patch is called this repository's, not SP1's.
+- [x] **Gemma 3 270M.** Each reader-facing file that M12 added and that names the model says that it is
+      Google's, released under the Gemma Terms of Use, with the link (`scripts/m12-*.sh`, `model/m12_stage2.py`,
+      the record). No weight of it is tracked: the new tracked files of the second model are token ids of this
+      repository's own texts and the integer model's greedy replies to them (`tests/requests/gemma3-16x16-p0*.txt`,
+      `tests/requests/gemma3-512x512-b.txt`, `tests/prompts/gemma3.long.second.tokens.txt`).
+- [ ] **The README's "Check a real proof yourself"** offers the proofs of M9 and M10, which the verifiers of this
+      branch refuse for their program. Left open on purpose: D-017 puts M12's proofs into the release, and they
+      do not exist until part B. Not to be merged to a public `main` in this state.
+- [ ] **Part B's additions**: the results of the proofs, the release's files and notes, and the documents they
+      change. Not done.
+

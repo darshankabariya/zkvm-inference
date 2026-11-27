@@ -2,7 +2,8 @@
 # Runs every test in the repository. Exits non-zero if any step fails.
 #
 #   scripts/test-all.sh           everything, including the full-size M0 runs and the exit tests of
-#                                 M1, M2, M3 and M4, of part A of M5, of M7, and of part A of M10.
+#                                 M1, M2, M3 and M4, of part A of M5, of M7, and of part A of M10 and
+#                                 of M12.
 #                                 Nothing may be uncommitted: the exit test of M5 makes its bundle
 #                                 from HEAD, and that of M10 its table of what was touched
 #   scripts/test-all.sh --quick   skip what is large or needs downloaded files: the full-size M0 runs
@@ -17,6 +18,9 @@
 #                                 tamper cases, a CPU proof of a synthetic model). The tamper cases on
 #                                 the synthetic models are part of --quick: steps 6 and 8; and so are
 #                                 the tests of the verifier that need no proof: step 9. The second
+#                                 Milestone M12 (the pass over a weight matrix block after block,
+#                                 several requests in one proof) is part of steps 5, 6, 8 and 9 on the
+#                                 synthetic models, and its exit test of part A is skipped. The second
 #                                 architecture (milestone M10) is part of steps 1 and 5 to 9 on its
 #                                 synthetic models
 #
@@ -46,7 +50,7 @@ QUICK=0
 
 step() { printf '\n=== %s\n' "$*"; }
 
-step "1/17 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py); the figures of README.md and INTEGRATION.md are those of the records (model/public.py --check), and the four figures of README.md are what model/figures.py draws from them"
+step "1/18 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py, m12_stage2.py); the figures of README.md and INTEGRATION.md are those of the records (model/public.py --check), and the four figures of README.md are what model/figures.py draws from them"
 python3 -I model/model.py >/dev/null
 python3 -I model/designs.py >/dev/null
 python3 -I model/m0_sp1.py >/dev/null
@@ -66,11 +70,13 @@ python3 -I model/m10_gemma3.py >/dev/null
 python3 -I model/m10_gemma3.py --runs >/dev/null
 python3 -I model/m10_gemma3.py --tamper >/dev/null
 python3 -I model/m10_touched.py >/dev/null
+python3 -I model/m12_stage2.py >/dev/null
+python3 -I model/m12_stage2.py --touched >/dev/null
 python3 -I model/public.py --check >/dev/null
 python3 -I model/figures.py --check >/dev/null
 echo "ok"
 
-step "2/17 packed kernel equals the plain loop (model/kernels)"
+step "2/18 packed kernel equals the plain loop (model/kernels)"
 (cd model/kernels && cargo test --release)
 
 require_sp1_tools
@@ -78,20 +84,20 @@ require_m1_env
 [ "$QUICK" = 1 ] || require_m1_setup
 [ "$QUICK" = 1 ] || require_m10_setup
 
-step "3/17 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field)"
+step "3/18 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field)"
 (cd spike/m0 && cargo test --release -p m0-field)
 
-step "4/17 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host)"
+step "4/18 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host)"
 (cd spike/m0 && cargo test --release -p m0-host)
 
-step "5/17 integer GPT-2 and integer Gemma 3, Python: primitives against the test vectors, synthetic models against plain integers; the check of the matrix products a second time in Python, on the synthetic models (convert/tests)"
+step "5/18 integer GPT-2 and integer Gemma 3, Python: primitives against the test vectors, synthetic models against plain integers; the check of the matrix products a second time in Python, on the synthetic models (convert/tests)"
 "$M1_PYTHON" -I -m unittest discover -s convert/tests
 
-step "6/17 integer GPT-2 and integer Gemma 3, Rust: the same vectors and synthetic models, the claim encoding, the native reference of a request, the check of the matrix products and the witness, and the native side of the tamper cases with a sweep over every hint of a request (crates/model, gemma3, claim, check, host), first with overflow checks, then optimised"
+step "6/18 integer GPT-2 and integer Gemma 3, Rust: the same vectors and synthetic models, the claim encoding, the native reference of a request, the check of the matrix products and the witness, and the native side of the tamper cases with a sweep over every hint of a request (crates/model, gemma3, claim, check, host), first with overflow checks, then optimised"
 cargo test
 cargo test --release
 
-step "7/17 crates/model, crates/gemma3 and crates/check have no floating point and compile for SP1's guest target"
+step "7/18 crates/model, crates/gemma3 and crates/check have no floating point and compile for SP1's guest target"
 if grep -rnE '\bf(32|64)\b' crates/model/src crates/gemma3/src crates/check/src; then
   echo "floating-point type in crates/model/src, crates/gemma3/src or crates/check/src" >&2
   exit 1
@@ -107,12 +113,12 @@ ls target/guest-check/riscv64im-succinct-zkvm-elf/release/libintgpt2_model.rlib 
    target/guest-check/riscv64im-succinct-zkvm-elf/release/libintgemma3_model.rlib \
    target/guest-check/riscv64im-succinct-zkvm-elf/release/libintgpt2_check.rlib
 
-step "8/17 the guest in SP1's executor, in mode plain and in mode checked, equals the native forward pass on the synthetic models; claims and hints it must refuse; the tamper cases, each refused for its reason; the guest program holds no path of this machine and is the one the verifier accepts proofs of; its inner loops can be read; the command prove with SP1's mock prover (crates/sp1, crates/guest)"
+step "8/18 the guest in SP1's executor, in mode plain and in mode checked, equals the native forward pass on the synthetic models; claims and hints it must refuse; the tamper cases, each refused for its reason; the guest program holds no path of this machine and is the one the verifier accepts proofs of; its inner loops can be read; the command prove with SP1's mock prover (crates/sp1, crates/guest)"
 (cd crates/sp1 && cargo test --release)
 python3 -I model/guest_loops.py >/dev/null
 echo "ok: model/guest_loops.py reads the guest's disassembly"
 
-step "9/17 the verifier on files that are no proofs and on forged ones, and its comparison of claims; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/serving.py on made-up lines and the serving scripts (crates/verifier, tests/m5, tests/serving)"
+step "9/18 the verifier on files that are no proofs and on forged ones, and its comparison of claims; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/serving.py on made-up lines and the serving scripts (crates/verifier, tests/m5, tests/serving)"
 (cd crates/verifier && cargo test --release)
 # The second verifier (milestone M10) is the same sources, by symbolic links, built with the program
 # file of the second guest: the same tests must pass in it.
@@ -122,31 +128,34 @@ python3 -I tests/m5/test_m5_proof.py
 python3 -I tests/serving/test_serving.py
 
 if [ "$QUICK" = 1 ]; then
-  step "10/17 full-size M0 exit test: skipped (--quick)"
-  step "11/17 M1 exit test on GPT-2 124M: skipped (--quick)"
-  step "12/17 M2 exit test, GPT-2 124M in the guest, mode plain: skipped (--quick)"
-  step "13/17 M3 exit test, GPT-2 124M in the guest, mode checked: skipped (--quick)"
-  step "14/17 M4 exit test, the tamper cases on GPT-2 124M in the guest: skipped (--quick)"
-  step "15/17 M5 exit test, part A, real proofs with SP1's CPU prover: skipped (--quick)"
-  step "16/17 M7 exit test, GPT-2 124M in the guest with the program of M7: skipped (--quick)"
-  step "17/17 M10 exit test, part A, the integer Gemma 3 270M: skipped (--quick)"
+  step "10/18 full-size M0 exit test: skipped (--quick)"
+  step "11/18 M1 exit test on GPT-2 124M: skipped (--quick)"
+  step "12/18 M2 exit test, GPT-2 124M in the guest, mode plain: skipped (--quick)"
+  step "13/18 M3 exit test, GPT-2 124M in the guest, mode checked: skipped (--quick)"
+  step "14/18 M4 exit test, the tamper cases on GPT-2 124M in the guest: skipped (--quick)"
+  step "15/18 M5 exit test, part A, real proofs with SP1's CPU prover: skipped (--quick)"
+  step "16/18 M7 exit test, GPT-2 124M in the guest with the program of M7: skipped (--quick)"
+  step "17/18 M10 exit test, part A, the integer Gemma 3 270M: skipped (--quick)"
+  step "18/18 M12 exit test, part A, the new pass and several requests in one proof: skipped (--quick)"
 else
-  step "10/17 full-size M0 exit test (scripts/m0-exit-test.sh)"
+  step "10/18 full-size M0 exit test (scripts/m0-exit-test.sh)"
   scripts/m0-exit-test.sh
-  step "11/17 M1 exit test on GPT-2 124M (scripts/m1-exit-test.sh)"
+  step "11/18 M1 exit test on GPT-2 124M (scripts/m1-exit-test.sh)"
   scripts/m1-exit-test.sh
-  step "12/17 M2 exit test, GPT-2 124M in the guest, mode plain (scripts/m2-exit-test.sh)"
+  step "12/18 M2 exit test, GPT-2 124M in the guest, mode plain (scripts/m2-exit-test.sh)"
   scripts/m2-exit-test.sh
-  step "13/17 M3 exit test, GPT-2 124M in the guest, mode checked (scripts/m3-exit-test.sh)"
+  step "13/18 M3 exit test, GPT-2 124M in the guest, mode checked (scripts/m3-exit-test.sh)"
   scripts/m3-exit-test.sh
-  step "14/17 M4 exit test, the tamper cases on GPT-2 124M in the guest (scripts/m4-exit-test.sh)"
+  step "14/18 M4 exit test, the tamper cases on GPT-2 124M in the guest (scripts/m4-exit-test.sh)"
   scripts/m4-exit-test.sh
-  step "15/17 M5 exit test, part A, real proofs with SP1's CPU prover and the bundle for the GPU machine (scripts/m5-exit-test.sh)"
+  step "15/18 M5 exit test, part A, real proofs with SP1's CPU prover and the bundle for the GPU machine (scripts/m5-exit-test.sh)"
   scripts/m5-exit-test.sh
-  step "16/17 M7 exit test, GPT-2 124M in the guest with the program of M7, both requests, and mode plain (scripts/m7-exit-test.sh)"
+  step "16/18 M7 exit test, GPT-2 124M in the guest with the program of M7, both requests, and mode plain (scripts/m7-exit-test.sh)"
   scripts/m7-exit-test.sh
-  step "17/17 M10 exit test, part A: the integer Gemma 3 270M natively and in the guest, its tamper cases, a CPU proof of a synthetic model with the second verifier (scripts/m10-exit-test.sh)"
+  step "17/18 M10 exit test, part A: the integer Gemma 3 270M natively and in the guest, its tamper cases, a CPU proof of a synthetic model with the second verifier (scripts/m10-exit-test.sh)"
   scripts/m10-exit-test.sh
+  step "18/18 M12 exit test, part A: the pass over a weight matrix in both orders, several requests in one proof on both models, their tamper cases, CPU proofs of a batch with both verifiers (scripts/m12-exit-test.sh)"
+  scripts/m12-exit-test.sh
 fi
 
 printf '\nwall time of this script: %d s\n' "$SECONDS"

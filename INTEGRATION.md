@@ -48,7 +48,7 @@ flowchart LR
 | The verifier, which needs no weights, no hints, no GPU and no SP1 toolchain | built |
 | Scripts that pack the code and data, set a GPU machine up and run a proof | built; they rent nothing and contact no provider |
 | A queue, delivery of proofs, retries | not built |
-| Several requests in one proof | not built: one proof per request |
+| Several requests in one proof | built: a batch of 1 to 256 requests on one model in one proof, measured in SP1's executor; not yet proved on a GPU (`research/runs/M12-exit-test.md`) |
 | Serving the integer model on GPUs at speed | not built: the serving times here are of the float model |
 | Sampling with a temperature | not built: greedy replies only |
 | Zero knowledge | not built ([`plan/DECISIONS.md`](plan/DECISIONS.md), P-6, open) |
@@ -93,6 +93,23 @@ The commands choose the architecture by the weights file. `prove` first runs the
 start if the guest it was built with is not the recorded program. The weights and the hints never leave the
 prover's machine; the proof and the request are what a verifier gets.
 
+**Several requests in one proof.** `witness`, `prove` and the verifier take `--request` once or several times.
+Given several, they make, prove and verify one batch: the requests in the order given, on one model, in one
+proof. The hints of the batch go into one file.
+
+```
+target/release/intgpt2 witness --weights out/gpt2-int.bin --request a.txt --request b.txt --out hints.bin
+crates/sp1/target/release/intgpt2-sp1 prove --prover cuda --weights out/gpt2-int.bin --request a.txt --request b.txt --hints hints.bin --proof batch.proof
+```
+
+A proof pays some costs once however many requests it covers: the hash of the weights file and the check's one
+pass over every weight matrix. In SP1's executor a batch of eight requests of 16 + 16 tokens costs 5.13 times
+less prover gas per request than one such request alone for GPT-2 124M and 5.11 times less for Gemma 3 270M, and
+two full requests in one proof 1.11 times less each for GPT-2 124M (derived from measured runs:
+`python3 -I model/m12_stage2.py`). These are figures of the executor, not proving times. What a batch states and
+does not state is in `specs/SPEC-0001-claim.md`, section 9: each request's reply is the model's greedy reply to
+its prompt, in the order listed, and nothing about requests that are not in it.
+
 `crates/sp1` is built with the CUDA prover on x86-64 Linux by
 `(cd crates/sp1 && cargo build --release --locked --features cuda)`, with the SP1 toolchain and `protoc` of
 `BUILDING.md`, "Set up"; SP1's GPU server and NVIDIA's runtime library must be there too, which
@@ -125,6 +142,11 @@ build of the same verifier code, because a verifier accepts proofs of one guest 
 `VERIFIED`, or `REFUSED` with a word and the reason: another program, another model commitment, another prompt
 or reply, a changed proof, a run that did not end with exit code 0 (the table of words is in
 `crates/README.md`, "The verifier"). Pass the commitment that you trust; it is not taken from the request file.
+
+For a proof of a batch, give the verifier every request file, in the order of the batch:
+`--request a.txt --request b.txt`. It prints one line `accepted:` for each request. It refuses another number of
+requests (`claim-requests`) and a request that is not the expected one at its place, which covers two requests
+exchanged, one repeated, one left out and one token changed.
 
 Two real proofs to try it on are published with the release `v0.1.0`: `scripts/verify-release.sh`
 (`README.md`, "Check a real proof yourself").
@@ -169,7 +191,7 @@ measured here, and neither is a security claim.**
 A real service would still need:
 
 - sampling with a temperature (only greedy replies are proved);
-- batches of requests that share the binding of the weights (today it is one proof per request);
+- a decision on which requests go into one proof: batches are built (above), a policy for forming them is not;
 - larger models (only GPT-2 124M and Gemma 3 270M were run; Llama 3.1 8B is projected in `docs/02-designs.md`);
 - zero knowledge, if the weights must stay hidden from whoever holds the proof;
 - a reviewed soundness argument for the check;

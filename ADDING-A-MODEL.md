@@ -100,8 +100,9 @@ trait `Products` of `crates/model`. It must be a crate of its own: model code ad
 changed the file of GPT-2's guest program, although no instruction of that program differed.
 
 **5. Tell the check the sizes.** State the model's `Shape` (`crates/model/src/shape.rs`): how many results
-each of the seven products has per position. `hint_len_of` and `checked_with_shape` of `crates/check` take it
-from there. The order of the hints is the order of the calls of the forward pass, which is fixed in one place
+each of the seven products has per position. `hint_len_of` and `Checked::batch` of `crates/check` take it
+from there (the guest of each model calls `Checked::batch` with its model's `Shape` and the sizes of the
+requests; one request is a batch of one). The order of the hints is the order of the calls of the forward pass, which is fixed in one place
 (`intgpt2_check::calls`). If the model does something the first two do not, decide it in the specification so
 that the order stays one order: in Gemma 3's blocks with a window, the scores before the window are still
 hinted and checked, and then not used.

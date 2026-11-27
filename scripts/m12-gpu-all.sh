@@ -18,7 +18,8 @@
 # its log, m12-all.log in the bundle's folder. The last line of that log is `M12 ALL DONE: ...` or
 # `M12 ALL STOPPED: ...`; a watcher ends on either. After every step it writes m12-results.tar
 # beside the log (first under another name, then moved into place): the logs, the proofs, what the
-# verifier said, the samples, the server's lines at level debug compressed with xz, the file
+# verifier said, the samples, the server's lines at level debug compressed with xz (with gzip where
+# there is no xz), the file
 # DONE.txt with one line for each step that ended, and proofs.txt, which names the proof file of
 # each run with its size and SHA-256. The laptop copies that file while the machine
 # goes on, and gives the machine back when the last line is there; the machine never stops itself.
@@ -107,11 +108,11 @@ pack() {
     [ -d "$dir" ] || continue
     # The server's lines at level debug are large: compressed once, the original kept for the tables.
     find "$dir" -maxdepth 1 -name 'gpu-*.prove.txt' -size +1M 2>/dev/null | while read -r f; do
-      [ -f "$f.xz" ] || xz -T0 -3 -k "$f" 2>/dev/null || true
+      [ -f "$f.xz" ] || [ -f "$f.gz" ] || xz -T0 -3 -k "$f" 2>/dev/null || gzip -k "$f" 2>/dev/null || true
     done
   done
   ( cd "$BUNDLE" && find results work/zkvm-inference/out/m12 work/baseline/zkvm-inference/out/m12 \
-      -type f \( -name '*.proof' -o -name '*.log' -o -name '*.txt' -o -name '*.csv' -o -name '*.xz' \
+      -type f \( -name '*.proof' -o -name '*.log' -o -name '*.txt' -o -name '*.csv' -o -name '*.xz' -o -name '*.gz' \
                  -o -name '*.line' -o -name '*.lines' \) ! -size +200M 2>/dev/null \
       | grep -v -e '/requests/' -e '/sp1-src/' -e '\.prove\.txt$' | sort > "$RES/files.txt" || true
     # The small outputs of proofs go in as they are; the large ones only as .xz.

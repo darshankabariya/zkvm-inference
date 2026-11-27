@@ -2673,3 +2673,103 @@ The planning session's estimates, to be replaced by M12's measurements:
 
 The plan was written on its own branch, beside M11's pull request, and is rebased onto `main` after M11 is merged.
 The milestone tables and `plan/ROADMAP.md` gain M12 at that point, because M11 rewrites them.
+
+## 28 Nov 2026: milestone M12, part A: the pass in blocks, several requests in one proof; part B not started
+
+One build session, on the prompt of `plan/BUILD-SESSION-PROMPT.md`, "M12: Stage 2 complete", on the branch
+`m12-stage2-2026-11-28` from commit `69d6616`, the last of `main` before M12. The record is
+`research/runs/M12-exit-test.md`. Part A, on the laptop, is done. Part B, on a rented machine, was not started:
+the session's command to rent was refused by the permission layer of the tool the session runs in, which the
+session did not work around. Nothing was rented and nothing was spent. Everything part B needs is written and
+committed; what is open is at the end of this entry.
+
+### What was done
+
+- **Item 3, the order of the pass over a weight matrix.** `crates/check/src/field.rs`, `pass`: block after block
+  of 1,024 rows, inside a block column after column, two rows a step, each sum kept over the integers and reduced
+  once. The old order stays as `pass_by_columns`. Every value is the same in both orders: on matrices around a
+  step and a block and at the largest terms, on every matrix of the six synthetic models, and on the 49 weight
+  matrices of GPT-2 124M and the 73 of Gemma 3 270M with the challenges of each recorded run (the lines
+  `PASS-ORDERS`, none differing).
+- **Item 2, several requests in one proof.** The claim is a batch of 1 to 256 requests with a version field
+  (`crates/claim`); the hints of a batch are those of its requests in order, with one digest and one seed (tag
+  `intgpt2-check-v3`); a product with a weight matrix keeps its challenges and its pass from one request to the
+  next; the attention checks share their challenge vectors and start their sums again with each request
+  (`Checked::batch`, `Checked::begin`); both guests run the requests in turn and commit one digest of logits for
+  each; the verifier takes one request file per request and prints each request it accepts. SPEC-0001, section
+  9, and SPEC-0002, section 10. The Python oracle and the tracked vectors were made again with the new seed.
+- **The benchmark's documents**, read before item 2 was built (`research/evidence/benchmark-batching.md`): they
+  do not require one proof per request, they hand a session's requests to the prover in one call, and they count
+  a proof that covers several replies once; they do not say outright that one proof may cover several requests.
+  Both forms were built: one request is a batch of one.
+- **Item 1 made ready.** `patches/sp1-gpu-server-v6.10.0-permit.patch` and `scripts/m12-gpu-server-build.sh`. The
+  patch applies to SP1 at `d83ed91`; its two added functions compile and behave on their own; it was not built,
+  because the laptop has no CUDA.
+- **The scripts of part B**: `scripts/m12-bundle.sh`, and `scripts/m12-gpu-all.sh`, the one script the machine
+  runs, which packs one archive of results after every step and never stops the machine.
+- **`model/m12_stage2.py`**, and the cost statement of part B in machine-hours.
+
+### What was measured (SP1's executor, one run each; derived figures by `python3 -I model/m12_stage2.py`)
+
+| | GPT-2 124M | Gemma 3 270M |
+|---|---|---|
+| One request of 16 + 16 tokens: cycles; prover gas | 3,008,618,984; 4,223,989,121 PGU | 6,493,188,096; 9,133,693,194 PGU |
+| Against the program before (M7, M10) | -5.65 %; -2.83 % | -5.72 %; -3.13 % |
+| One request of 512 + 512 tokens | 18,647,821,305; 21,435,735,219 PGU | 29,966,891,601; 38,160,813,209 PGU |
+| Against the program before | -1.00 %; -0.84 % | -1.53 %; -1.03 % |
+| Eight requests of 16 + 16 tokens in one run, per request | 663,111,378; 824,156,561 PGU | 1,403,298,853; 1,788,578,117 PGU |
+| The same against one request alone | 4.537 and 5.125 times less | 4.627 and 5.107 times less |
+| Two requests of 512 + 512 tokens in one run, per request | 17,279,310,212; 19,373,409,191 PGU: 1.079 and 1.106 times less | not run: more memory than the laptop has |
+| The part of a run paid once, 16 + 16 tokens | 2,680,580,121 cycles, 89.1 % | 5,817,016,278 cycles, 89.6 % |
+
+The plan's stop rule (a new program costs more cycles or prover gas than the old one on any request) did not
+fire. The planning session's lower bounds for the part paid once, 2.68 x 10^9 and 6.13 x 10^9 cycles, were of
+the programs before M12; with the new pass that part is 2.68 x 10^9 and 5.82 x 10^9. Its estimate of 3 to 5
+times per request for a batch of eight is, in the executor's prover gas, 5.1 times for both models. Its
+estimates of proving times are not replaced: nothing was proved.
+
+### What was found
+
+- **The executor cannot show what item 3 was made for.** The new order is meant to cut the number of shards of a
+  proof of Gemma 3 270M, and SP1's executor reports cycles and prover gas, which count a first touch of memory on
+  another cadence than the shards (H16). The cycles fell because the loop has 35 instructions for two steps
+  where it had 19 for one; whether the shards fall is for part B.
+- **A pure reordering would have cost cycles.** Adding a block's part into the sums costs a few instructions per
+  block and column, so with the old loop the new order would have taken slightly more cycles than the old one
+  and fired the plan's stop rule. The loop was therefore also written two rows a step. The values are the same
+  integers; this goes beyond "only reorders memory reads", and is said here for that reason.
+- **The requests of a batch share the challenge vectors of the attention checks**, not only those of the weight
+  matrices: a vector is a function of the seed and the label, as before, and each request starts its own running
+  sums. This kept the derivation of SPEC-0002, section 6, as it was, apart from the seed's message. That the
+  sketch of section 9 carries over is not argued; no security claim is made.
+- **The claim's version field keeps the two encodings apart**: the old one began with the mode, 0 or 1, and
+  the new one begins with 2, so both guests refuse every claim of the old encoding at its first field (tested in
+  SP1's executor, `crates/sp1/tests/batch.rs`).
+- **Three scripts held the first program to the record of M7** (`m4-`, `m5-` and `m10-exit-test.sh`), and
+  `model/m10_gemma3.py` held that record to `program.txt`. They now name the record of M12, and the model script
+  the record of M10.
+- **`plan/BUILD-SESSION-PROMPT.md` named the rental provider's command line**, in the prompt of M12, against
+  D-014. Reworded in this branch.
+
+### Open, for the owner
+
+- **Part B was not started.** The prompt gave the go-ahead for the rentals in advance; the tool the session
+  runs in refused the command that rents, and the session stopped there, as the prompt's rule for a decision
+  that is the owner's says. What is ready: the bundle is made by `scripts/m12-bundle.sh --baseline FOLDER`, and
+  the machine runs `m12-gpu-all.sh`. The list is estimated at 6.3 machine-hours, 8.2 with a margin of 30 %
+  (`python3 -I model/m12_stage2.py`, projected and estimated). Items 1 and 4, the proofs of the new programs,
+  the batch proved, the serving runs, the release's files and the two verifier agents all wait for it.
+- **The benchmark and batches.** Whether one proof file may be released for several requests of a session is
+  not said in the documents read (`research/evidence/benchmark-batching.md`, rows 4 and 7). It matters only to an
+  adapter, which this repository does not have.
+- **The README's "Check a real proof yourself"** still names the proofs of M9 and M10, which the verifiers of
+  this branch refuse for their program; they verify at commit `69d6616`. It is rewritten with part B, when M12's
+  proofs exist.
+
+### Not done
+
+- Everything of part B: the patched server built and measured, the control, the proofs of the new programs, the
+  batch of eight proved, two full requests of Gemma 3 270M in the executor, the serving runs.
+- The release `v0.1.0` prepared with M12's proofs; the two verifier agents; the pull request.
+- The whole suite (`scripts/test-all.sh` without `--quick`): the quick suite was run.
+

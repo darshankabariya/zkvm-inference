@@ -199,7 +199,7 @@ and what would move it.
 | Stage | State | Next |
 |---|---|---|
 | 1. The whole model as code | done, kept as the baseline | nothing |
-| 2. Check the products, keep the GPU busy | done for two models; its last items come before the first release | the patch of SP1's GPU server that its source suggests; several requests per proof; the check's pass over a large head matrix in an order that reuses memory; both models proved on one machine; later, the weights hashed with Poseidon2 |
+| 2. Check the products, keep the GPU busy | done for two models; its last items come before the first release, and two of them are built and measured in the zkVM's executor, not yet proved | the proofs of the two built items on a GPU: several requests per proof, and the check's pass over a weight matrix in an order that reuses memory; the patch of SP1's GPU server that its source suggests, written and not yet run; both models proved on one machine; later, the weights hashed with Poseidon2 |
 | 3. An inner-product precompile; easier models | planned | cost the precompile on paper, then build it; a third architecture of another family; fewer steps to add a model |
 | 4. A tensor unit, weights outside the VM | research | the design note on where tensors live; larger models, one layer per proof |
 | Across the stages | open | the soundness argument read by someone else; the fidelity measure; a listing on the inference-proofs benchmark; a second zkVM |

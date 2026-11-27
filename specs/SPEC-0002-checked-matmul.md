@@ -460,6 +460,21 @@ the products tuned without changing an integer. Measured in SP1's executor, noth
 The figures per multiply-accumulate above are those of the program of M3; M7 changed no loop of the
 checks.
 
+**After milestone M12** (`research/runs/M12-exit-test.md`; derived figures `python3 -I model/m12_stage2.py`),
+with the pass over a weight matrix block after block (section 4.1) and one or several requests in a run
+(section 10). Measured in SP1's executor, one run each, nothing proved:
+
+| GPT-2 124M | One request of 16 + 16 tokens | Eight such requests in one run | One request of 512 + 512 tokens | Two such requests in one run | Grade |
+|---|---|---|---|---|---|
+| cycles of the whole run | 3,008,618,984 | 5,304,891,025 | 18,647,821,305 | 34,558,620,423 | measured |
+| prover gas reported | 4,223,989,121 PGU | 6,593,252,486 PGU | 21,435,735,219 PGU | 38,746,818,382 PGU | measured |
+| per request, against one request alone | | 4.537 times fewer cycles, 5.125 times less gas | | 1.079 times fewer cycles, 1.106 times less gas | derived |
+| one request against the program of M7 above | 5.65 % fewer cycles, 2.83 % less gas | | 1.00 % fewer cycles, 0.84 % less gas | | derived |
+
+The pass over a weight matrix has 35 instructions for two multiply-accumulates where it had 19 for one
+(`python3 -I model/guest_loops.py`); the other loops of the checks are as they were. The second model's
+figures, and the part of a run that does not grow with its requests, are in the record and in `RESULTS.md`.
+
 ## 12. What stays ordinary code
 
 Everything that is not a product: quantisation, normalisation, table lookups for the activation and for
@@ -482,7 +497,7 @@ tokens (derived, `python3 -I model/m3_checked.py`; `docs/02-designs.md`).
 | the Rust witness writes the hints of the NumPy forward pass (number, SHA-256, seed, and since milestone M7 `D`, read from `tests/vectors/digests.txt`) | `tests/fixtures/*.hints.txt`; `crates/check/tests/synthetic.rs`, `crates/host/tests/checked.rs` |
 | mode checked natively on the synthetic models: honest hints pass and give the logits of the plain forward pass; every hint of one request changed by one is rejected; wrong lengths, hints of another request, hints left over | `crates/check/tests/synthetic.rs`; the same in Python, `convert/tests/test_check.py` |
 | the guest in mode checked on the synthetic models gives the digests of mode plain and of the native run; one wrong hinted value in each kind of product makes it stop; the hints it must refuse | `crates/sp1/tests/guest.rs` |
-| the pass over a weight matrix block after block (milestone M12) gives the values of the pass column after column: on matrices of rows around two rows a step and around a block, at the largest terms, on every matrix of the six synthetic models, and, by `intgpt2-sp1 check` (its line `PASS-ORDERS`), on every matrix of GPT-2 124M and of Gemma 3 270M with the challenges of the tracked requests | `crates/check/src/field.rs`, tests; `crates/host/tests/pass_orders.rs`; `scripts/m12-exit-test.sh` |
+| the pass over a weight matrix block after block (milestone M12) gives the values of the pass column after column: on matrices of rows around two rows a step and around a block, at the largest terms, on every matrix of the six synthetic models, and, by `intgpt2-sp1 check` (its line `PASS-ORDERS`), on every weight matrix of the two real models with the challenges of the tracked requests | `crates/check/src/field.rs`, tests; `crates/host/tests/pass_orders.rs`; `scripts/m12-exit-test.sh` |
 | the request of 16 + 16 tokens on GPT-2 124M in mode checked | `scripts/m3-exit-test.sh` |
 | tamper tests, natively, on the synthetic models (milestone M4): the order of section 8, written out again, is the order of the forward pass; every hinted value of one request per model, changed in four ways, is rejected by the check of its own product, block, head and position; every tamper case ends for the expected reason | `crates/host/tests/tamper.rs` |
 | tamper tests in the guest on the synthetic models: every case stops the guest with exit code 1, no public values and the expected message; a seeded sample of changed hints; a stop for another reason does not pass | `crates/sp1/tests/tamper.rs` |
@@ -530,7 +545,8 @@ without checking them would compute the same reply. The check of that product re
   of this guest stays a panic, exit code 1**: the owner decided so on 23 Nov 2026 (`plan/DECISIONS.md`,
   D-010, which settled P-9). Code 3 would change the guest program, so the runs of milestone M3 would
   have to be recorded again. The milestone that read this did not change the guest.
-- **The loops are not tuned.** The compiler did not unroll them; the running sum of the scores check is
+- **The loops are not tuned**, but for one: since milestone M12 the pass over a weight matrix takes two rows
+  a step (section 4.1). The compiler did not unroll the others; the running sum of the scores check is
   reduced at every step (50 instructions per key entry for the pair, `model/guest_loops.py`).
 - **The cut into calls** (section 8) is a property of this build. A prover that splits a request
   differently needs another order of hints, and a model split across several proofs needs a digest

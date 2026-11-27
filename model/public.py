@@ -275,6 +275,7 @@ def lines():
                 f"above its upper end, that of Gemma 3 270M {two[1]['multiple'] / TARGET[1]:.1f} times (derived)",
                 [f"{last['multiple'] / TARGET[1]:.1f} times", f"{two[1]['multiple'] / TARGET[1]:.1f} times"],
                 ["README.md"]))
+    out += batches()
     out.append(("  stage 3 (an inner-product precompile) and stage 4 (a tensor unit): not estimated yet",
                 ["not estimated yet"], ["README.md"]))
     out.append(("== the integer models beside their float models, and what the second model touched", [], []))
@@ -286,6 +287,29 @@ def lines():
         out.append((f"  {path}: {files} files, {added} lines added, {removed} changed or removed, for the second "
                     f"architecture (derived, model/m10_touched.py)",
                     [f"{added} lines added"] if added else [], ["README.md"]))
+    return out
+
+
+def batches():
+    """Milestone M12: what one request costs in a batch against one request alone, in the prover gas of
+    SP1's executor, for the runs that the record of M12 holds (derived by model/m12_stage2.py from measured
+    runs). Nothing before that record exists."""
+    m12 = load("m12_stage2")
+    if not os.path.exists(m12.DEFAULT_RECORD):
+        return []
+    runs, _ = m12.parse(m12.DEFAULT_RECORD)
+    out = []
+    for model, name in m12.MODELS.items():
+        for what, size, words in (("batch8", "16x16", "eight requests of 16 + 16 tokens"),
+                                  ("batch2", "512x512", "two requests of 512 + 512 tokens")):
+            one, batch = runs.get((model, "one", size)), runs.get((model, what, size))
+            if one is None or batch is None:
+                continue
+            ratio = one["gas"] / (batch["gas"] / batch["requests"])
+            out.append((f"  stage 2, several requests in one run, {name}, {words}: {ratio:.2f} times less prover "
+                        f"gas per request than one such request alone, in SP1's executor (derived from measured "
+                        f"runs, research/runs/M12-exit-test.md; not a proving time)",
+                        [f"{ratio:.2f} times"], ["INTEGRATION.md"]))
     return out
 
 
