@@ -1556,11 +1556,12 @@ the RTX 5090 was more than the repository can say of work outside it: `docs/02-d
 `docs/04-zkvm-choice.md`, `docs/05-open-questions.md` (Q18), `plan/ARCHITECTURE.md` and section H1 of the SP1
 findings now say that none is recorded here. The earlier entries of this log stay as they were written.
 
-**3. The provider's name, and a price that goes back to its offers.** Section H13, `plan/ARCHITECTURE.md`
+**3. The provider's name, and a price made from rental offers.** Section H13, `plan/ARCHITECTURE.md`
 (risk 5) and `plan/PUBLIC-RELEASE-CHECKLIST.md` said that no price of the provider is in this repository.
-The rental index behind the money figures is, since the first research session: ethproofs makes it from that
-provider's RTX 5090 offers, and `research/evidence/crosscut-findings.md`, section 1.0, says so and names the
-provider. The three places now say what M5 adds and does not add. H13 has a paragraph on the index: where it
+A rental index stood behind the money figures since the first research session: ethproofs makes it from the
+RTX 5090 offers of a rental marketplace, as `research/evidence/crosscut-findings.md`, section 1.0, says.
+(This sentence was reworded on 27 Nov 2026, at milestone M11: `plan/DECISIONS.md`, D-014.) The three places now
+say what M5 adds and does not add. H13 has a paragraph on the index: where it
 and figures computed from it stand, that the clause on prices covers derived values, and what was not
 established. The checklist and `plan/ROADMAP.md` have a line for the owner's decision. The index itself and
 every figure computed from it are unchanged.

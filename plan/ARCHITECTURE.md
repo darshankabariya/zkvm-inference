@@ -454,9 +454,8 @@ Consequences for the build:
    established: what "GeForce or Titan SOFTWARE" covers, and which driver package a rented host runs under
    which terms. Second, the terms of the rental provider were read in full: they restrict automated access
    to the provider's data and what may be published of its prices, so part A of M5 adds no price and no
-   offer of the provider to this repository. A rental index stood in the cost table before; whether the
-   clause on prices reaches it was left to the owner, who had it taken out (`DECISIONS.md`, D-014, 26 Nov 2026;
-   done at milestone M11). One clause on benchmarks is ambiguous for publishing a proving time measured on a rented machine,
+   offer of the provider to this repository. A rental index, read from ethproofs, stood in the cost table
+   before; the owner had it taken out (`DECISIONS.md`, D-014, 26 Nov 2026; done at milestone M11). One clause on benchmarks is ambiguous for publishing a proving time measured on a rented machine,
    which is left to the owner too. Consequence for the cost table: its rate is for
    another card than part B's, so part B's cost is stated outside this repository before a go-ahead. Part
    B's two rates, derived from its proofs, stand below the table beside the published one and do not replace

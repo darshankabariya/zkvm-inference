@@ -27,7 +27,10 @@ when a result changes what matters. `README.md` carries a summary of this file; 
   same pull request. Anything that spends money states the cost first and needs the owner's go-ahead.
 
 The stages are those of `README.md`. The numbered milestones (M0 to M11) are how the work was done; they are
-named here and in the records, with the plan of each in `BUILD-PLAN.md`.
+named here and in the records, with the plan of each in `BUILD-PLAN.md`. Of the two models named below, GPT-2 124M
+was released by OpenAI under its Modified MIT License, and Gemma 3 270M is Google's model, released under the
+Gemma Terms of Use (https://ai.google.dev/gemma/terms) with the Gemma Prohibited Use Policy;
+`scripts/m10-setup.sh` downloads it, and whoever runs that script is bound by both.
 
 ## Stage 1: the whole model as ordinary code in the zkVM
 
@@ -77,7 +80,7 @@ Done:
       tuned: 31.00 % less prover gas on the full request (M7, 24 Nov 2026), proved in 4,673.533 s,
       1.51 x 10^5 (M8, 24 Nov 2026). `../research/runs/M7-exit-test.md`, `../research/runs/M8-exit-test.md`.
 - [x] The GPU fed: SP1's GPU server read in its source, a machine with more CPUs, SP1's own settings and eight
-      core workers: the full request in 2,484.701 s, 8.02 x 10^4 (M9, 25 Nov 2026). With SP1's defaults the GPU
+      core workers: the full request in 2,484.701 s, 8.02 x 10^4 (M9, 24 Nov 2026 UTC). With SP1's defaults the GPU
       was idle mostly while the server's one permit was free. `../research/runs/M9-exit-test.md`.
 - [x] A second architecture, Gemma 3 270M, by the same SP1 and the same verifier code: the full request in
       5,254.337 s, 1.20 x 10^5 (M10, 26 Nov 2026). The check gained two generic functions; no existing line of

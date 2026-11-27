@@ -20,13 +20,19 @@ and what only the owner does after the merge, the decision on the history among 
     it must. The paths `/root/...` in two serving scripts and their records are those of a rented container.
   - *Found and changed:* a remark on the rental account beside the rental (three places), taken out; the
     name of the rental tool in two session prompts, taken out.
+  - *For the owner's judgement, left as written:* `BUILD-PLAN.md` (the plan of M8) and
+    `BUILD-SESSION-PROMPT.md` keep the owner's planning words on the rental: that an account had credit left
+    and would not be topped up, that later work was to move to another provider, and the default path of an
+    SSH public key. No amount, no name, no key.
 - [x] `git log -p` was skimmed for the same. History is published too.
   - *Checked:* every commit's tree and diff searched for the same patterns (record, section 6). No home path
     in any commit. *Found, and not changed, because history is not rewritten without the owner's decision:*
     the rental provider's name in the tree of 176 commits, the rental index and the dollar figures computed
     from it in the same 176, the remark on the rental account in 60 and in one commit message; the owner's own
     address as author of every commit that was not a merge made on GitHub; a link to the coding session in
-    most commit messages. The lists and the counts are in the record and in the pull request.
+    most commit messages. Three more commits with the provider's name are on two branches that were never
+    merged; GitHub holds 23 branches and the head of every pull request. The lists and the counts are in the
+    record and in the pull request.
 - [x] No third-party page, paper, data dump or source file is tracked. `attachments/raw/` is ignored and
       `git ls-files attachments` shows only `attachments/README.md`.
   - *Checked:* `git ls-files attachments out` prints `attachments/README.md` alone. The one third-party text
@@ -40,8 +46,9 @@ and what only the owner does after the merge, the decision on the history among 
       Estimates for workloads a system was not built for are labelled as such.
   - *Checked:* the statements that M11 wrote (`README.md`, "Related work"; `docs/03-prior-art.md`, DeepProve)
     are each from the project's own README at a named commit, marked asserted and not reproduced, with the
-    difference in request shape and hardware said. The older documents were not read again line by line for
-    this; the two verifiers of M11 read them as strangers.
+    difference in request shape and hardware said. The statements of the older documents (`docs/01-baseline.md`,
+    section 3, `docs/03-prior-art.md`, `docs/04-zkvm-choice.md`) were read again by a verifier of M11 in its
+    second round (record, section 10).
 
 ## Numbers
 
@@ -50,8 +57,9 @@ and what only the owner does after the merge, the decision on the history among 
   - *Checked:* both run in the first step of `scripts/test-all.sh`. `README.md` no longer quotes a figure of
     either: its figures are those of `python3 -I model/public.py --check`, which passes. For `docs/`: the two
     scripts print what they printed on `main` except the lines that lost a dollar figure (D-014), and the
-    documents that quoted those lines were changed with them; one of the two verifiers compared the tables of
-    `docs/01-baseline.md` and `docs/02-designs.md` with the output.
+    documents that quoted those lines were changed with them; one of the two verifiers compared 20 figures of
+    `docs/01-baseline.md` and 14 of `docs/02-designs.md` with the output: all match. A comparison of every
+    figure of `docs/` was not made.
 - [x] `scripts/test-all.sh` passes, and `python3 -I model/m0_sp1.py` reproduces the derived block at the end
       of section 4 of `research/runs/M0-exit-test.md` down to the heading `== wall time and peak memory`,
       and section 8 of that file from that heading on.
@@ -70,8 +78,10 @@ and what only the owner does after the merge, the decision on the history among 
       paths, user names or host names.
   - *Checked:* searched (record, section 8): none. Lockfiles hold no `path = "/` and no `file://`.
 - [x] Every number has a grade and a source. Rough estimates are called rough estimates.
-  - *Checked:* for the documents that M11 wrote, by reading, and for their figures by `model/public.py --check`.
-    The stages with no script behind an estimate say "not estimated yet". The older documents by the verifiers.
+  - *Checked:* for the documents that M11 wrote: a verifier traced about 45 numbers of `README.md`, 24 of
+    `INTEGRATION.md` and 54 of `ADDING-A-MODEL.md` to a script or a record, each with its grade, and found none
+    wrong; `model/public.py --check` holds the README's to the records. The stages with no script behind an
+    estimate say "not estimated yet". The older documents were not gone through number by number again.
 - [x] The sources in `docs/06-sources.md` still resolve; the dates and commits are stated.
   - *Checked:* every link of the file was asked for once on 27 Nov 2026 (record, section 8, with the answers
     that were not a success). Two entries are a base address followed by page names; the pages were asked for.
@@ -108,7 +118,7 @@ and what only the owner does after the merge, the decision on the history among 
     this repository's programs on "one rented NVIDIA L40S", with no provider named. No price and no offer is
     in a tracked file (searched).
 - [x] The provider's clause on prices was decided on for the rental index that the money figures use,
-      which ethproofs makes from that provider's RTX 5090 offers (section H13 says which files have it or
+      which ethproofs makes from the RTX 5090 offers of a rental marketplace (section H13 says which files have it or
       figures computed from it): it stays, is replaced or is taken out.
   - *Checked:* decided by D-014: taken out, with every figure computed from it; GPU-hours stand in their
     place. Done at M11 in the files that H13 lists, and searched for afterwards: no line of a tracked file
@@ -177,7 +187,7 @@ and what only the owner does after the merge, the decision on the history among 
       check of the products and a fed GPU; Stage 3: an inner-product precompile; Stage 4: a tensor unit with the
       weights outside the VM), and no internal milestone number; the details are linked, not repeated.
   - *Checked:* by reading, and by a search of the README for `M0` to `M11` outside the addresses of its
-    links: none (the records' file names carry them). Stages 3 and 4 say "not estimated yet". 258 lines.
+    links: none (the records' file names carry them). Stages 3 and 4 say "not estimated yet". 267 lines.
 - [x] At most four animated SVG figures in the README: CSS only, no script, no external font, readable in light and
       dark, meaningful still and under reduced motion; every number in them stated in the README with its grade.
   - *Checked:* four, written by `model/figures.py`, whose `--check` holds the tracked files to what it writes
@@ -197,17 +207,18 @@ and what only the owner does after the merge, the decision on the history among 
     `crates/sp1/tests/gemma3.rs`).
 - [x] No tracked file names the rental provider; no dollar figure is computed from a provider's prices (D-014).
   - *Checked:* searched after the change: no line of a tracked file holds the name. The reading of the terms
-    with its quotations is kept outside git. *For the owner:* D-014's own words, and two boxes above, say that
-    ethproofs' index was made from the provider's offers, and ethproofs names that marketplace in public; a
-    reader can put the two together. Those words are the owner's and were left.
+    with its quotations is kept outside git. Six sentences that said where ethproofs' index comes from, one of
+    them in D-014 and one in a box above, now speak of "a rental marketplace".
 - [x] The commits that name the provider, or hold anything ruled out above, are listed in the pull request; history
       is not rewritten without the owner's decision.
 - [x] What the Gemma Terms of Use ask of this repository (recorded at milestone M10) is met where it applies; the
       model is named factually, with no logo and no suggestion of endorsement; no weights of the model and no integer
       weights file are tracked.
   - *Checked:* nothing of the model is tracked. The README and the guides say whose model it is, under which
-    terms, and that naming it suggests no endorsement. The release's notes carry the notice of section 3.1
-    beside the Gemma proof, and a file `NOTICE-gemma.txt` is prepared as a third asset.
+    terms, and that naming it suggests no endorsement. The release's notes carry the notice that section 3.1
+    words, beside the Gemma proof, with `release/v0.1.0/NOTICE-gemma.txt` as a third asset, and say that the
+    other three conditions of that section are not carried: whether a proof is a Model Derivative is not
+    established, and whether more is owed is the owner's to decide before the release.
 
 ## Found at milestone M10 (26 Nov 2026), for milestone M11
 
@@ -229,7 +240,10 @@ and what only the owner does after the merge, the decision on the history among 
       set-up section of `BUILDING.md` must say it as plainly as the script does.
   - *Checked:* `BUILDING.md` says it in bold: every record was made from the copy. Since M11 the script asks
     Google's repository first and falls back to the copy; of the first source only the refusal, a wrong file
-    and the fallback could be tried, because the project's access was still pending (record, section 3).
+    and the fallback could be tried, because the project's access was still pending (record, section 3). A
+    verifier found that the first version of this never reached the hub: the scripts' common settings keep
+    the Hugging Face tools offline, so its "refusal" was not Google's. Corrected; the refusal recorded now is
+    the hub's own answer.
 - [x] The claim "a new model is a new program, not a new prover" is quoted with what milestone M10 found: no
       line of the check, the claim, the verifier's code or SP1 changed, and `crates/check` gained two functions
       that take the sizes of the products from the model (`crates/README.md`, "A second architecture";
@@ -242,6 +256,8 @@ and what only the owner does after the merge, the decision on the history among 
 - [x] The two set-up scripts can run in either order. Run after `scripts/m10-setup.sh`, `scripts/m1-setup.sh`
       removed the package that reads Gemma's tokenizer, and a test of the second architecture failed in the
       whole suite. Found in a fresh clone; `scripts/m1-setup.sh` now leaves that package in place.
+- [x] The one command of `scripts/m10-setup.sh` that asks Google's repository runs without the offline
+      setting that every script inherits (found by a verifier, above).
 - [ ] **For the owner, after the merge:** create the release `v0.1.0` with the two proofs and the notice
       (`../release/README.md` has the commands); switch the repository to public; set the description and the
       topics; decide what to do about the history. Until the release exists, `git checkout v0.1.0` and the

@@ -96,7 +96,7 @@ if [ "$(sha256_of "$M1_WEIGHTS")" = "$recorded" ]; then
   echo "the commitment equals the one recorded in tests/expected/gpt2-int.digests.txt"
 else
   echo "NOTE: the commitment differs from the one recorded in tests/expected/gpt2-int.digests.txt ($recorded)."
-  echo "      The converter uses floating point (README.md, 'Set up'); the tests then compare the two"
+  echo "      The converter uses floating point (BUILDING.md, 'Set up'); the tests then compare the two"
   echo "      implementations on this file, and skip the comparison with the recorded digests."
 fi
 

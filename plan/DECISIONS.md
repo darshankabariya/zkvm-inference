@@ -226,7 +226,7 @@ measured on a rented machine, and another restricts values derived from its pric
   section 1.0, so that the terms are summarised as "the rental provider's terms"; the full reading is kept outside
   the repository.
 - No dollar figure computed from a provider's prices. The RTX 5090 rental index (from ethproofs, made from the
-  provider's offers) and the figures computed from it are replaced by GPU-hours, or by the inference-proofs
+  offers of a rental marketplace) and the figures computed from it are replaced by GPU-hours, or by the inference-proofs
   benchmark's own reference price per H200-hour where a dollar figure is needed, cited with its release.
 - History is not rewritten by this decision: M11 lists the commits that name the provider, and the owner decides.
 

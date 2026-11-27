@@ -13,7 +13,8 @@
 # sizes and SHA-256 of the recorded ones are in research/runs/M5-exit-test.md, part B, and for the
 # request of 512 + 512 tokens (tests/requests/gpt2-512x512.txt) in research/runs/M6-exit-test.md; those
 # of milestone M8, of the program of M7, in research/runs/M8-exit-test.md, section 1. The
-# request of 64 + 64 tokens is not tracked; section B9 of the first has the command that makes it.
+# request of 64 + 64 tokens is tracked since the proof made after milestone M8
+# (tests/requests/gpt2-64x64.txt); section B9 of the first has the command that makes it.
 #
 # Prerequisites: BUILDING.md, "Set up": Rust and Python 3. Not the SP1 toolchain, not protoc, and nothing
 #                that scripts/m1-setup.sh makes (making the request of 64 + 64 tokens needs that).

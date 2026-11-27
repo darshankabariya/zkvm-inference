@@ -44,6 +44,7 @@ FULL_PROOFS = [
 ]
 
 RE_PROOF_FILE = re.compile(r"^proof file: (\d+) bytes, sha256 ([0-9a-f]{64})")
+RE_FIDELITY = re.compile(r"^FIDELITY top-token agreement, teacher-forced, every position: (\d+) of (\d+) = ([0-9.]+) %")
 
 
 def load(name):
@@ -146,6 +147,41 @@ def cpu_proofs():
     return out
 
 
+def fidelity():
+    """[(model, positions at which the integer model has the float model's top token, positions, record)]:
+    the first line FIDELITY of the exit test of each model (counts measured; the percentage is derived
+    here). Each model has its own tokenizer, so the positions of the two are not the same."""
+    out = []
+    for model, name in (("GPT-2 124M", "M1-exit-test.md"), ("Gemma 3 270M", "M10-exit-test.md")):
+        with open(os.path.join(RUNS, name), encoding="utf-8") as f:
+            found = [RE_FIDELITY.match(line) for line in f]
+        found = [m for m in found if m]
+        if not found:
+            sys.exit(f"{name}: no line FIDELITY")
+        out.append((model, int(found[0].group(1)), int(found[0].group(2)), f"research/runs/{name}"))
+    return out
+
+
+def touched():
+    """What the second architecture added to the check and to the first model's crate, as git counts it
+    between the two commits that model/m10_touched.py names: {path: (files, lines added, lines removed)}."""
+    m10 = load("m10_touched")
+    out = {}
+    for prefix in ("crates/check/src/", "crates/model/src/", "crates/guest/", "crates/claim/", "crates/verifier/src/"):
+        rows = [line.split("\t") for line in m10.git("diff", "--numstat", "--no-renames", m10.BASE, m10.HEAD,
+                                                     "--", prefix).splitlines()]
+        out[prefix] = (len(rows), sum(int(r[0]) for r in rows), sum(int(r[1]) for r in rows))
+    return out
+
+
+def products_share():
+    """The share of the cycles of the plain guest's recorded run that lie in the matrix products, with the
+    request of that run: the regions that SP1's cycle tracker gives it (measured), divided (derived)."""
+    m2 = load("m2_guest").recorded()
+    inside = sum(cycles for name, (cycles, _) in m2["regions"].items() if name.startswith("product-"))
+    return inside / m2["cycles"], (int(m2["prompt"]), int(m2["reply"]))
+
+
 def stage1():
     """Stage 1, the whole model as ordinary code: the cycles of its measured run on 16 + 16 tokens, the
     share of them in the matrix products, and the projected full request with its multiple."""
@@ -215,6 +251,10 @@ def lines():
 
     s1 = stage1()
     plain, checked = check_of_products()
+    share, of = products_share()
+    out.append((f"  the matrix products in the whole model run as ordinary code, GPT-2 124M on {of[0]} + {of[1]} "
+                f"tokens: {100 * share:.2f} % of the cycles (cycles measured, share derived)",
+                [f"{100 * share:.2f} %"], ["README.md"]))
     out.append(("== the stages (stage 1 projected on the full request; stage 2 measured; stages 3 and 4 not "
                 "estimated yet)", [], []))
     out.append((f"  stage 1, the whole model as ordinary code, GPT-2 124M: {s1['short_cycles']:,d} cycles for "
@@ -237,6 +277,15 @@ def lines():
                 ["README.md"]))
     out.append(("  stage 3 (an inner-product precompile) and stage 4 (a tensor unit): not estimated yet",
                 ["not estimated yet"], ["README.md"]))
+    out.append(("== the integer models beside their float models, and what the second model touched", [], []))
+    for model, agree, positions, where in fidelity():
+        out.append((f"  {model}: the float model's top token at {agree:,d} of {positions:,d} positions of the 20 "
+                    f"prompts, {100 * agree / positions:.2f} % (counts measured, {where}; percentage derived)",
+                    [f"{100 * agree / positions:.2f} %"], ["README.md", "INTEGRATION.md"]))
+    for path, (files, added, removed) in touched().items():
+        out.append((f"  {path}: {files} files, {added} lines added, {removed} changed or removed, for the second "
+                    f"architecture (derived, model/m10_touched.py)",
+                    [f"{added} lines added"] if added else [], ["README.md"]))
     return out
 
 

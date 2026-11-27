@@ -69,9 +69,9 @@ neither does M7.
   measured on a rented machine. The check is a reading of texts and not legal advice, and it is not an
   approval: whether to rent, what card and at what cost is the owner's decision. The money figures above
   still assume RTX 5090 cards; no rental price of another card is recorded in this repository, because the
-  provider's terms restrict what may be published of its prices. The rental index of the RTX 5090 that the
-  estimates use is itself made from that provider's offers, by ethproofs; whether the terms reach it is for
-  the owner to decide (section H13).
+  provider's terms restrict what may be published of its prices. The estimates used a rental index of the RTX 5090
+  that ethproofs makes from the offers of a rental marketplace; whether a dollar figure made from rental prices
+  may stay was for the owner to decide, and it was taken out (`DECISIONS.md`, D-014).
 
 ## Working rules for the build session
 

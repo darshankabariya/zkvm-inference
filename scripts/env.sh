@@ -26,7 +26,7 @@ require_sp1_tools() {
   local missing=0
   command -v cargo >/dev/null 2>&1 || { echo "missing: cargo (install Rust with rustup)" >&2; missing=1; }
   cargo prove --version >/dev/null 2>&1 || {
-    echo "missing: cargo prove (see README.md, 'Set up': sp1up --version v6.10.0)" >&2; missing=1; }
+    echo "missing: cargo prove (see BUILDING.md, 'Set up': sp1up --version v6.10.0)" >&2; missing=1; }
   rustup toolchain list 2>/dev/null | grep -q '^succinct' || {
     echo "missing: the 'succinct' Rust toolchain (installed by sp1up)" >&2; missing=1; }
   if [ -z "${PROTOC:-}" ] && ! command -v protoc >/dev/null 2>&1; then

@@ -11,7 +11,8 @@ described in [`crates/README.md`](crates/README.md), "A second architecture".
 
 Gemma 3 270M is Google's model, released under the [Gemma Terms of Use](https://ai.google.dev/gemma/terms) with the
 [Gemma Prohibited Use Policy](https://ai.google.dev/gemma/prohibited_use_policy). `scripts/m10-setup.sh` downloads it, and
-whoever runs that script is bound by both. GPT-2 124M was released by OpenAI under its Modified MIT License.
+whoever runs that script is bound by both. GPT-2 124M was released by OpenAI under its
+[Modified MIT License](https://github.com/openai/gpt-2/blob/9b63575ef42771a015060c964af2c3da4cf7c8ab/LICENSE).
 Nothing of either model is tracked here.
 
 ## Does your model fit?
@@ -43,7 +44,8 @@ none of them touched the check's arithmetic.
 
 ## What it took, by area
 
-What git counts for the second model (`python3 -I model/m10_touched.py`; derived from `git diff --numstat`):
+What git counts for the second model (`python3 -I model/m10_touched.py`; derived from `git diff --numstat`),
+every area of its 148 files:
 
 | Area | New files | Changed | Lines added | Lines removed |
 |---|---|---|---|---|
@@ -55,6 +57,9 @@ What git counts for the second model (`python3 -I model/m10_touched.py`; derived
 | Tests and their data | 42 | 7 | 3,944 | 5 |
 | The host side of the prover | 1 | 12 | 632 | 140 |
 | Scripts | 5 | 7 | 1,029 | 88 |
+| The cost model | 2 | 2 | 880 | 27 |
+| Documents and records | 2 | 15 | 6,492 | 38 |
+| The first verifier's lockfile (one package, which only its tests reach) | 0 | 1 | 8 | 0 |
 | **The check** | 0 | 3 | **154** | **0** |
 | **The first model's crate** | 1 | 1 | **53** | **0** |
 | The first guest program, the claim, the verifier's code, SP1's versions | 0 | 0 | 0 | 0 |

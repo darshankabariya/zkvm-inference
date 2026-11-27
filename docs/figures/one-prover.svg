@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 420" width="980" height="420" role="img" aria-labelledby="t d">
 <title id="t">One prover, swappable ends</title>
-<desc id="d">Drawn solid, the parts that stay the same: the request, the guest program in SP1's RISC-V zkVM, which runs the model's integer forward pass and checks every matrix product, one proof, and the verifier on a laptop with no GPU, with a tick. Drawn dashed, the parts that are swapped: the model (GPT-2 124M, Gemma 3 270M, or your model) and the proving hardware (a CPU, on which small models were proved, or an NVIDIA GPU, on which both models' full requests were proved, on one L40S).</desc>
+<desc id="d">Drawn solid, the parts that were the same for both models: the request, SP1's RISC-V zkVM, unmodified, the check of every matrix product inside it, one proof, and the verifier on a laptop with no GPU, with a tick. Drawn dashed, the parts that are swapped: the model (GPT-2 124M, Gemma 3 270M, or your model), which brings its own guest program into the zkVM, and the proving hardware (a CPU, on which small models were proved, or an NVIDIA GPU, on which both models' full requests were proved, on one L40S).</desc>
 <style>
   svg { --bg: #ffffff; --panel: #f6f8fa; --ink: #1f2328; --muted: #59636e; --line: #6e7781;
         --accent: #0969da; --accentfill: #ddf4ff; --ok: #1a7f37; --okfill: #dafbe1;
@@ -59,11 +59,11 @@
 <path class="arrow" d="M440.0 100.0 L440.0 121.0"/>
 <path class="head" d="M440.0 130.0 L435.5 120.0 L444.5 120.0 Z"/>
 <rect class="fixed" x="300" y="130" width="280" height="152" rx="10"/>
-<text x="440" y="155" class="mid b">guest program in SP1's RISC-V zkVM</text>
-<rect class="inner" x="322" y="170" width="236" height="44" rx="6"/>
-<text x="440" y="197" class="mid small">runs the model's integer forward pass</text>
+<text x="440" y="155" class="mid b">SP1's RISC-V zkVM, unmodified</text>
+<rect class="swapped" x="322" y="170" width="236" height="44" rx="6"/>
+<text x="440" y="197" class="mid small">the model's own guest program</text>
 <rect class="check" x="322" y="224" width="236" height="44" rx="6"/>
-<text x="440" y="251" class="mid small b">checks every matrix product</text>
+<text x="440" y="251" class="mid small b">the check of every matrix product</text>
 <path class="arrow" d="M580.0 206.0 L633.0 206.0"/>
 <path class="head" d="M642.0 206.0 L632.0 210.5 L632.0 201.5 Z"/>
 <text x="611" y="196" class="mid small muted">prove</text>
@@ -81,15 +81,15 @@
 <rect class="swapped m1" x="24" y="130" width="200" height="52" rx="8"/>
 <text x="40" y="152" class="b">GPT-2 124M</text>
 <text x="40" y="171" class="small muted">full request proved</text>
-<path class="link" d="M224 156 L300 180"/>
+<path class="link" d="M224 156 L322 182"/>
 <rect class="swapped m2" x="24" y="194" width="200" height="52" rx="8"/>
 <text x="40" y="216" class="b">Gemma 3 270M</text>
 <text x="40" y="235" class="small muted">full request proved</text>
-<path class="link" d="M224 220 L300 206"/>
+<path class="link" d="M224 220 L322 192"/>
 <rect class="swapped m3" x="24" y="258" width="200" height="52" rx="8"/>
 <text x="40" y="280" class="b">your model</text>
 <text x="40" y="299" class="small muted">see ADDING-A-MODEL.md</text>
-<path class="link" d="M224 284 L300 232"/>
+<path class="link" d="M224 284 L322 202"/>
 <text x="386" y="362" class="small b swaptext end">THE PROVING</text>
 <text x="386" y="379" class="small b swaptext end">HARDWARE</text>
 <rect class="swapped h1" x="396" y="340" width="184" height="56" rx="8"/>
@@ -101,7 +101,7 @@
 <text x="616" y="383" class="small muted">both full requests, on one L40S</text>
 <path class="link" d="M716 340 L615 216"/>
 <path class="arrow" d="M24 330 L64 330"/>
-<text x="74" y="334" class="small">fixed: the same for every model</text>
+<text x="74" y="334" class="small">fixed: the same for both models</text>
 <path class="link" d="M24 354 L64 354"/>
-<text x="74" y="358" class="small">swapped: one card at a time</text>
+<text x="74" y="358" class="small">swapped: per model, per machine</text>
 </svg>

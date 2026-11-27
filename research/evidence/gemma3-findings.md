@@ -180,7 +180,10 @@ Short quotations, each from the Gemma Terms of Use:
 
 **Not established.** Whether copying the model's files and the integer weights file to a rented machine for
 the owner's own run is a "Distribution" under section 1.1(b); the session treated it as the owner's own
-use, on one machine that was destroyed after the run. Whether a model commitment or a proof is a Model
+use. (Corrected on 27 Nov 2026: this said "on one machine that was destroyed after the run". The machine that
+held the files stood stopped with its disk for some hours, twice, before it was given back, and two other
+machines were rented in between and given back with nothing run on them: `research/runs/M10-exit-test.md`,
+"How part B went".) Whether a model commitment or a proof is a Model
 Derivative; neither carries a weight. Whether the terms changed between the model's release and the
 version read here.
 

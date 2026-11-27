@@ -291,7 +291,7 @@ there has the commands. The logs and the tables of samples of the two runs are i
 
 ```
 scripts/test-all.sh            # every test in the repository
-scripts/test-all.sh --quick    # the same without the full-size M0 runs and without the M1, M2, M3, M4, M5 and M7 exit tests
+scripts/test-all.sh --quick    # the same without the full-size M0 runs and without the M1, M2, M3, M4, M5, M7 and M10 exit tests
 scripts/m0-exit-test.sh        # the exit test of milestone M0 on its own
 scripts/m1-exit-test.sh        # the exit test of milestone M1 on its own
 scripts/m2-exit-test.sh        # the exit test of milestone M2 on its own
@@ -336,14 +336,22 @@ files that are no proofs and on forged ones, and the scripts and the model scrip
 then the M0 exit test at full size (100 MB of input, one million field products), the M1 exit test on
 GPT-2 124M, the M2 exit test, which runs GPT-2 124M inside the guest in mode plain, the M3 exit test,
 which runs it in mode checked, the M4 exit test, which runs the tamper cases on it, and the exit test of
-part A of M5, which makes real proofs of a synthetic model and the bundle for the GPU machine. A passing
+part A of M5, which makes real proofs of a synthetic model and the bundle for the GPU machine; and, since
+milestones M7 and M10, the exit test of M7, which runs both requests of GPT-2 124M in the guest, and that of
+part A of M10, which runs the integer Gemma 3 270M natively and in the guest, its tamper cases, and a CPU proof
+of a synthetic model of its architecture. Since M11 the first step also holds the figures of `README.md` and
+`INTEGRATION.md` to the records and the four figures to their script. A passing
 run ends with `ALL TESTS PASSED`; the exit tests alone end with `M0 EXIT TEST PASSED`, `M1 EXIT TEST
-PASSED`, `M2 EXIT TEST PASSED`, `M3 EXIT TEST PASSED`, `M4 EXIT TEST PASSED` and `M5 EXIT TEST, PART A,
-PASSED`.
+PASSED`, `M2 EXIT TEST PASSED`, `M3 EXIT TEST PASSED`, `M4 EXIT TEST PASSED`, `M5 EXIT TEST, PART A,
+PASSED`, `M7 EXIT TEST PASSED` and `M10 EXIT TEST, PART A, PASSED`.
 
 `--quick` needs `scripts/m1-setup.sh --env-only` first; the full run, `m1-exit-test.sh`,
-`m2-exit-test.sh`, `m3-exit-test.sh`, `m4-exit-test.sh` and `m5-exit-test.sh` need `scripts/m1-setup.sh`.
-The full run and `m5-exit-test.sh` also need a tree without uncommitted changes. The M1 exit test compares
+`m2-exit-test.sh`, `m3-exit-test.sh`, `m4-exit-test.sh`, `m5-exit-test.sh` and `m7-exit-test.sh` need
+`scripts/m1-setup.sh`. **The full run and `m10-exit-test.sh` also need `scripts/m10-setup.sh`**, which downloads
+Gemma 3 270M: whoever runs it is bound by the Gemma Terms of Use ("Set up" above). The two set-ups can be run
+in either order. The full run, `m5-exit-test.sh` and `m10-exit-test.sh` also need a tree without uncommitted
+changes. The tests that wait for a stand-in on purpose measure time by the clock: a laptop that goes to sleep in
+the middle of the suite fails one of them (seen at milestone M11; `research/runs/M11-exit-test.md`, section 5). The M1 exit test compares
 the two implementations on the 20 prompts, on greedy replies and on a sequence of 1,024 tokens, makes the
 float reference in PyTorch, prints the fidelity report, and measures the first attempt of the milestone
 again. The M2 exit test runs the
@@ -406,8 +414,8 @@ part A:
 | `scripts/test-all.sh`, at milestone M6, in a fresh clone in which the set-up and the builds of `research/runs/M6-exit-test.md`, sections 5 and 6, had run first; inside it the M0 exit test printed 36 s, the M1 exit test 118 s, the M2 exit test 267 s, the M3 exit test 66 s, the M4 exit test 757 s and the exit test of part A of M5 374 s | 1838.18 s | 10.73 GB |
 | `scripts/m3-extra-runs.sh`, once built, as recorded at milestone M3 (`research/runs/M3-exit-test.md`, section 4); its largest run is the request of 512 + 512 tokens in mode checked | 653 s | 8.43 GB, with a peak memory footprint of 11.98 GB |
 
-`--quick` skips the last six steps of the suite: the full-size M0 runs and the M1, M2, M3, M4 and M5 exit
-tests. It takes 90.52 s once built where it took 45.43 s at milestone M4 and 16.06 s at milestone M3 (all
+`--quick` skips the last eight steps of the suite: the full-size M0 runs and the M1, M2, M3, M4, M5, M7 and M10
+exit tests (six steps when these figures were measured, at part A of M5). It takes 90.52 s once built where it took 45.43 s at milestone M4 and 16.06 s at milestone M3 (all
 measured): the tests of the scripts of M5 wait for stand-ins of a proof on purpose, and one of them takes more
 than 1 GiB of memory on purpose, to see it stopped. The first runs had the crates and Python packages already
 downloaded. In the full run the largest process by resident memory is a command of the M5 exit test that

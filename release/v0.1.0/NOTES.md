@@ -56,16 +56,21 @@ tests use. It holds no weight of a model, no hint and no tokenizer.
 a run of an integer version of it.
 
 **Gemma 3 270M** is Google's model. The second proof is of a run of an integer version of it. The asset
-`NOTICE-gemma.txt` goes with that proof, and says:
+`NOTICE-gemma.txt` (`release/v0.1.0/NOTICE-gemma.txt` in the repository) goes with that proof, and says:
 
 > Gemma is provided under and subject to the Gemma Terms of Use found at gemma.ai/resources/terms
 
 The terms are at https://ai.google.dev/gemma/terms, and use of Gemma is subject to the restrictions of their
-section 3.2 and of the Gemma Prohibited Use Policy, https://ai.google.dev/gemma/prohibited_use_policy. Whether a
-proof of a run is a "Model Derivative" under those terms is not established
-(`research/evidence/gemma3-findings.md`, section G6); the notice is carried beside the proof all the same.
-Nothing else of Gemma is published here: no weights, no integer weights file, no hints, no tokenizer. This is a
-reading of the terms, not legal advice.
+section 3.2 and of the Gemma Prohibited Use Policy, https://ai.google.dev/gemma/prohibited_use_policy.
+
+What this does and does not do. Section 3.1 of the terms sets four conditions for distributing Gemma or a
+"Model Derivative": the use restrictions passed on as a binding provision, with notice of them; a copy of the
+terms; a prominent notice on modified files; and the "Notice" file. Whether a proof of a run is a Model
+Derivative is not established (`research/evidence/gemma3-findings.md`, section G6): a proof holds no weight.
+This release carries the fourth, the notice, and points to the terms and to the use restrictions. It does not
+carry a copy of the terms, a notice of modification or the restrictions as a provision of its own licence: so it
+does not claim to meet section 3.1 for a Model Derivative. Nothing else of Gemma is published here: no weights,
+no integer weights file, no hints, no tokenizer. This is a reading of the terms, not legal advice.
 
 Naming a model here says which model was run. It suggests no endorsement by its maker.
 

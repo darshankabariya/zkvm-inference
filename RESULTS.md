@@ -386,7 +386,7 @@ machine than M8's and with other settings. The multiple is of one L40S over one 
   did it is not established; per shard, machine 2 was slower both on the CPU and holding the permit.
 - One proof of each configuration: every ratio above is of two runs. No security claim.
 
-Milestone M10, 26 Nov 2026 (UTC): **a second architecture.** The claim under test was this repository's first line, a
+Milestone M10, 26 Nov 2026 (UTC): **a second architecture.** The claim under test was the README's first line at the time, a
 new model is a new program and not a new prover. Gemma 3 270M (Google's model, released under the Gemma Terms of
 Use, https://ai.google.dev/gemma/terms, with the Gemma Prohibited Use Policy; `scripts/m10-setup.sh` downloads it, and
 whoever runs that script is bound by both) was
@@ -460,7 +460,7 @@ public values are the claim.
 | M7 | 2 | 24 Nov 2026 | a cheaper program: the digests by SP1's Poseidon2, the code outside the products tuned | [M7](research/runs/M7-exit-test.md) |
 | M8 | 2 | 24 Nov 2026 | the cheaper program proved: the full request in 4,673.533 s | [M8](research/runs/M8-exit-test.md) |
 | After M8 | 2 | 24 Nov 2026 | the cheaper program on 64 + 64 tokens: 1,204.220 s, 0.835 times the proof of the program of M3 | [64 + 64](research/runs/M8-64x64.md) |
-| M9 | 2 | 25 Nov 2026 | feeding the GPU: SP1's GPU server read in its source; the full request in 2,484.701 s on a better machine with SP1's settings, 0.532 times M8 (one proof each) | [M9](research/runs/M9-exit-test.md) |
+| M9 | 2 | 24 Nov 2026 (UTC) | feeding the GPU: SP1's GPU server read in its source; the full request in 2,484.701 s on a better machine with SP1's settings, 0.532 times M8 (one proof each) | [M9](research/runs/M9-exit-test.md) |
 | M10 | 2 | 26 Nov 2026 | a second architecture, Gemma 3 270M, as a second program for the same prover: its full request proved in 5,254.337 s, 1.20 x 10^5 times its serving cost; the check gained two functions; nothing in SP1, the claim or the verifier's code changed | [M10](research/runs/M10-exit-test.md) |
 | M11 | all | 27 Nov 2026 | going public: the README by stages, the guides, the licence, the two proofs of the full request verified in a fresh clone | [M11](research/runs/M11-exit-test.md) |
 

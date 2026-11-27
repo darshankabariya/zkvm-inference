@@ -93,6 +93,11 @@ The commands choose the architecture by the weights file. `prove` first runs the
 start if the guest it was built with is not the recorded program. The weights and the hints never leave the
 prover's machine; the proof and the request are what a verifier gets.
 
+`crates/sp1` is built with the CUDA prover on x86-64 Linux by
+`(cd crates/sp1 && cargo build --release --locked --features cuda)`, with the SP1 toolchain and `protoc` of
+`BUILDING.md`, "Set up"; SP1's GPU server and NVIDIA's runtime library must be there too, which
+`scripts/m5-gpu-setup.sh` fetches and checks. That script is the way this was done here, and the only one tried.
+
 For a rented or remote GPU machine there are three scripts, described in `BUILDING.md`, "Set up, M5":
 `scripts/m5-bundle.sh` packs the code, the weights file and the requests here; `scripts/m5-gpu-setup.sh`
 installs what is needed there and refuses a card or a driver it cannot use; `scripts/m5-gpu-run.sh` makes the
@@ -150,7 +155,7 @@ comparison of one thing changed.
   ([`plan/DECISIONS.md`](plan/DECISIONS.md), D-014).
 - The CPUs matter. With SP1's defaults the GPU was idle while its server's one permit was free, that is while
   the prover's workers were busy on the CPUs; with eight core workers the permit was held almost all the time
-  (`RESULTS.md`, "Milestone M9").
+  (`RESULTS.md`, the paragraph that begins "Milestone M9").
 - The records: `research/runs/M9-exit-test.md` and `research/runs/M10-exit-test.md`; the serving runs:
   `research/runs/serving-time.md` and section 9 of the second. The figures: `python3 -I model/public.py`,
   `python3 -I model/m5_proof.py --m9`, `python3 -I model/m5_proof.py --m10`, `python3 -I model/m10_gemma3.py`.

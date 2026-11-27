@@ -1,19 +1,21 @@
 # zkvm-inference
 
-A laptop can check that a language model's answer was computed as claimed. This repository proves the inference
-inside a general-purpose zkVM, and the same prover has done it for two different models.
+A laptop can verify a proof that a language model gave this reply to this prompt. This repository makes such
+proofs inside a general-purpose zkVM, for an integer version of the model, and the same prover has done it for
+two different models.
 
 **Research code: two models proved end to end; no security claim yet.**
 
 <p align="center">
   <img src="docs/figures/one-prover.svg" width="100%"
-       alt="One prover, swappable ends. Fixed: the request, the guest program in SP1's RISC-V zkVM that checks every matrix product, one proof, and the verifier on a laptop with no GPU. Swapped: the model (GPT-2 124M, Gemma 3 270M, or your model) and the proving hardware (a CPU for small models, an NVIDIA GPU for both full requests).">
+       alt="One prover, swappable ends. Fixed, the same for both models: the request, SP1's RISC-V zkVM, unmodified, the check of every matrix product inside it, one proof, and the verifier on a laptop with no GPU. Swapped: the model (GPT-2 124M, Gemma 3 270M, or your model), which brings its own guest program, and the proving hardware (a CPU for small models, an NVIDIA GPU for both full requests).">
 </p>
 
-The fixed part was the same for both models, with one exception: the check had taken the sizes of the matrix
-products from GPT-2's configuration, so it gained two generic functions for Gemma 3 (no existing line changed).
-GPU proving is NVIDIA-only (SP1's CUDA prover) and was measured on one card, an L40S; the full requests were
-not proved on a CPU.
+Each model is its own guest program, with its own key and its own build of the verifier. What is drawn solid
+was the same for both, with one exception: the check had taken the sizes of the matrix products from GPT-2's
+configuration, so it gained two generic functions for Gemma 3 (no existing line changed). GPU proving is
+NVIDIA-only (SP1's CUDA prover) and was measured on one card, an L40S; the full requests were not proved on a
+CPU.
 
 | Model | Request | Proving time | Proved on | Proof size | Verified on | Cost against serving | Grade | Record |
 |---|---|---|---|---|---|---|---|---|
@@ -21,7 +23,9 @@ not proved on a CPU.
 | Gemma 3 270M (Google) | 512 prompt + 512 reply tokens | **5,254.337 s** | one rented NVIDIA L40S, another machine | 1,276,757 bytes | a laptop, no GPU, in 0.38 s | **1.20 x 10^5** times | time and size measured, one proof; multiple derived | [Gemma 3](research/runs/M10-exit-test.md) |
 
 "Cost against serving" is the GPU time to prove one reply over the GPU time to serve it: one L40S proving against
-one L40S serving with vLLM, serving not tuned, the float model served and the integer model proved. The two rows
+one L40S serving with vLLM (GPT-2 124M was served on another machine than the one that proved it), serving not
+tuned, the float model served and the integer model proved. What is proved is an integer version of each model,
+which agrees with the float model's top token at 98.13 % and 95.85 % of the positions tried. The two rows
 differ in the model, the program and the machine, so they are not a comparison of one thing changed. These are
 measurements of this repository's own programs, not a benchmark of SP1 or of the card. Every table, with its
 record: [`RESULTS.md`](RESULTS.md).
@@ -30,8 +34,9 @@ record: [`RESULTS.md`](RESULTS.md).
 
 When I call a model through an API, I get an answer and no evidence of which model produced it, or that it ran
 on my prompt at all. A proof of inference is that evidence: a small file that anyone can check in under a
-second, without the weights and without a GPU. Today's fast proofs of inference are built for one family of
-models at a time. I wanted to know what it costs to go the other way: treat the model as an ordinary program,
+second once the verifier is built, without the weights and without a GPU. Today's fast proofs of inference
+come from provers built for the operations of neural networks ([prior art](docs/03-prior-art.md)). I wanted to
+know what it costs to go the other way: treat the model as an ordinary program,
 prove it in a zkVM that proves any program, and find the smallest change that makes the cost bearable. This
 repository is that measurement, with every number graded and every run recorded.
 
@@ -66,12 +71,12 @@ with it is in [`release/v0.1.0/NOTES.md`](release/v0.1.0/NOTES.md).
 ## The idea: check the matrix products, do not compute them
 
 Almost all the work of a transformer is matrix products: 97.26 % of the cycles when GPT-2 124M ran as plain
-code inside the zkVM (cycles measured, share derived). Proving every multiply-add one by one is what makes a
+code inside the zkVM on 16 + 16 tokens (cycles measured, share derived). Proving every multiply-add one by one is what makes a
 zkVM slow at this. So the program inside the zkVM does not compute them.
 
 <p align="center">
   <img src="docs/figures/how-a-reply-is-proved.svg" width="100%"
-       alt="How one reply is proved. The untrusted host runs the integer model natively and writes down every matrix product as a hint. The guest program in SP1's zkVM requires the weights file to hash to the published commitment, hashes all hints and derives random challenges, checks every hinted product by a random projection, and computes the rest. One proof of 1,276,755 bytes goes to a verifier on a laptop, which answers VERIFIED or REFUSED with the reason.">
+       alt="How one reply is proved. The untrusted host runs the integer model natively and writes down every matrix product as a hint. The guest program in SP1's zkVM requires the weights file to hash to the published commitment, hashes all hints and derives random challenges, checks every hinted product by a random projection, and computes the rest. One proof of about 1.3 MB goes to a verifier on a laptop, which answers VERIFIED or REFUSED with the reason.">
 </p>
 
 <p align="center">
@@ -79,7 +84,9 @@ zkVM slow at this. So the program inside the zkVM does not compute them.
        alt="Checking one matrix product instead of computing it. Computed: m times n multiply-adds for every token position. Checked: once per matrix v = r W, then per position r y = v x, which is m plus n multiply-accumulates. Every check is made twice, in the integers modulo 2^61 - 1. No security claim.">
 </p>
 
-The check is Freivalds' check, from 1977. As built here, every check is made twice, with two challenge vectors,
+The check is a variant of Freivalds' check, from 1977. In Freivalds' check a verifier picks the random vector;
+here the guest derives it from a hash of all the hints, and whether that keeps what the original guarantees is
+the open question behind "no security claim". As built, every check is made twice, with two challenge vectors,
 in the integers modulo 2^61 - 1 ([`specs/SPEC-0002-checked-matmul.md`](specs/SPEC-0002-checked-matmul.md), a
 draft). The zkVM itself, SP1, is not changed: the check is a library inside the guest program. On a request of
 16 + 16 tokens the program that checks took 7.40 times fewer cycles than the same program computing the products
@@ -106,7 +113,9 @@ end of that range, and that of Gemma 3 270M 12.0 times (derived).
 - [ ] **Stage 3: an inner-product precompile in the zkVM, and better compatibility with different models.**
   Planned. Not estimated yet: no script re-bases the earlier rough estimate on the measured proofs.
 - [ ] **Stage 4: a tensor unit, with matrix multiplication over weights kept in committed memory outside the
-  VM.** Research. Not estimated yet.
+  VM.** Research. Not estimated yet, for the same reason: the early figures of
+  [`docs/02-designs.md`](docs/02-designs.md) for stages 3 and 4 are for Llama 3.1 8B at published prover rates
+  and were made before anything was proved.
 
 <p align="center">
   <img src="docs/figures/stages.svg" width="100%"
@@ -144,7 +153,7 @@ What git counts for it (`python3 -I model/m10_touched.py`):
 
 | Part | Changed for Gemma 3 270M |
 |---|---|
-| SP1, the claim format, the verifier's code, GPT-2's guest program | nothing |
+| SP1, the claim format, the verifier's code, GPT-2's guest program | nothing (the verifier's lockfile gained one package, which only its tests reach) |
 | The check (`crates/check`) | 154 lines added in three files, none changed or removed |
 | The first model's crate (`crates/model`) | 53 lines added in two files, none changed or removed |
 | New: a specification, a model crate, a guest program, a build of the verifier with the new program's key | yes |
@@ -232,7 +241,7 @@ itself, on other hardware and another request shape.
 - **asserted**: a project reporting on its own system, including self-reported leaderboard entries.
 
 A derived number is never presented as measured. `python3 -I model/public.py --check` derives the figures of
-this page from the records and requires each to stand here as printed. If a number is wrong, or does not
+this page about the two models from the records and requires each to stand here as printed. If a number is wrong, or does not
 match its record, please open an issue with the file, the number and what you got instead:
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

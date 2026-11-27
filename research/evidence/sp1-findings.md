@@ -1111,19 +1111,18 @@ withdrawn.)
 |---|---|---|
 | NVIDIA and its driver | Nothing: the terms do not speak of GeForce, of Titan or of drivers, so they add nothing to section 2.8. Two clauses touch licences in general: hardware and software are to be used as their makers specify, and the renter states that it holds the licences for what it runs on the provider's hardware | the renter answers for what it runs: SP1 (MIT or Apache-2.0), this repository, the integer form of GPT-2 (OpenAI's Modified MIT License). The machine's driver is the provider's side |
 | Automated access | Automated access to the provider's website and services is prohibited unless a separate written agreement allows it | no script of this repository contacts the provider. The provider offers a command-line tool and an API; the clause does not say how it stands to them. Renting is in none of the scripts; whether and how is the owner's decision |
-| Prices and availability | Prices and availability may be used to evaluate and buy the provider's services for one's own use. Neither they nor any value derived from them may be used as an input to an index, a benchmark, a price comparison or a like product that measures or tracks prices, availability or market conditions | no price and no offer of the provider is recorded in this repository. One figure that was here before went back to the provider's offers: see below the table |
+| Prices and availability | Prices and availability may be used to evaluate and buy the provider's services for one's own use. Neither they nor any value derived from them may be used as an input to an index, a benchmark, a price comparison or a like product that measures or tracks prices, availability or market conditions | no price and no offer of the provider is recorded in this repository |
 | Benchmarks | A clause prohibits using the services, or data made available through them, to construct, publish or maintain an index, a benchmark, a price comparison or a market-data product | ambiguous for this project. Read with its neighbours it is about market data. Read word for word, using the services to publish a benchmark is in it, and a proving time measured on a rented machine might be called one. Decided by the owner on 26 Nov 2026 (D-014): the proving and serving times stay published as measurements of this repository's own programs on "one rented NVIDIA L40S", with no provider named |
-| Cryptocurrency mining | Not allowed with credits bought by credit card; it is defined by validating and recording the transactions of a cryptocurrency network | proving an inference is neither: no network, token or transaction is involved. SP1 is also used for blockchains, so the purpose is worth being able to show |
-| Money | Payments for credits are final; prices may change at any time; charges to the payment method may recur without a new approval | stated for the owner |
-| The machine | The hosts are independent of the company, which disclaims the fitness, quality and capacity of the hardware and any loss of data | nothing secret goes to the machine (`scripts/m5-bundle.sh`), and the proof and the log are copied off it before it is destroyed |
+| Cryptocurrency mining | Restricted; it is defined by validating and recording the transactions of a cryptocurrency network | proving an inference is neither: no network, token or transaction is involved. SP1 is also used for blockchains, so the purpose is worth being able to show |
+| Money | Payments are final; prices may change at any time; charges to the payment method may recur without a new approval | stated for the owner |
+| The machine | The provider disclaims the fitness, quality and capacity of the hardware and any loss of data | nothing secret goes to the machine (`scripts/m5-bundle.sh`), and the proof and the log are copied off it before it is destroyed |
 
 **A figure that was here before, and was taken out.** The money figures of the estimates used a rental
-index per RTX 5090-hour (week of 16 Nov 2026, asserted), which was read from ethproofs and not from the
-provider. By ethproofs' own description and source code the index is the median of the hourly prices of the
-RTX 5090 offers of one rental marketplace (`crosscut-findings.md`, section 1.0). The clause on prices covers
-values derived from a provider's data. Not established: whether it reaches a figure that a third party
-computes and publishes and that this project quoted and multiplied, and on what terms ethproofs uses the
-offers. The owner decided on 26 Nov 2026 (D-014): no dollar figure computed from a provider's prices.
+index per RTX 5090-hour (week of 16 Nov 2026, asserted), which was read from ethproofs. By ethproofs' own
+description and source code the index is the median of the hourly prices of the RTX 5090 offers of a rental
+marketplace (`crosscut-findings.md`, section 1.0). Terms of this kind cover values derived from prices, and
+on what terms ethproofs uses the offers was not established. The owner decided on 26 Nov 2026 (D-014): no
+dollar figure computed from a rental provider's prices, whoever the provider.
 Milestone M11 (27 Nov 2026) took the index, and every figure computed from it, out of the tracked files and
 left GPU-hours in their place: `crosscut-findings.md` and `openvm-findings.md` (costs per proof as ethproofs
 shows them), `model/designs.py`, `model/m2_guest.py`, `docs/02-designs.md`, `docs/06-sources.md`,
@@ -1138,7 +1137,7 @@ also when the balance is negative, and only destroying the machine ends it; and 
 charged automatically to cover a negative balance. So a machine is destroyed after the run, not stopped.
 
 Not read: the supplemental terms and other documents that the agreement incorporates by reference, the
-privacy policy and the data-processing agreement, and what the company agrees with its hosts. The terms
+privacy policy and the data-processing agreement, and the provider's agreements with others. The terms
 change by being posted, so the version has to be looked at again when a machine is rented.
 
 ### H14. Poseidon2 and Keccak in a guest, the gas formula, and a guest's standard error, as used in milestone M7

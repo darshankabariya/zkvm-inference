@@ -135,11 +135,11 @@ def one_prover():
     b += text(440, 83, "the request: prompt + reply", "mid")
     b += arrow(440, 100, 440, 130)
     b += box("fixed", 300, 130, 280, 152, 10)
-    b += text(440, 155, "guest program in SP1's RISC-V zkVM", "mid b")
-    b += box("inner", 322, 170, 236, 44, 6)
-    b += text(440, 197, "runs the model's integer forward pass", "mid small")
+    b += text(440, 155, "SP1's RISC-V zkVM, unmodified", "mid b")
+    b += box("swapped", 322, 170, 236, 44, 6)
+    b += text(440, 197, "the model's own guest program", "mid small")
     b += box("check", 322, 224, 236, 44, 6)
-    b += text(440, 251, "checks every matrix product", "mid small b")
+    b += text(440, 251, "the check of every matrix product", "mid small b")
     b += arrow(580, 206, 642, 206)
     b += text(611, 196, "prove", "mid small muted")
     b += box("fixed", 642, 178, 108, 56)
@@ -158,7 +158,7 @@ def one_prover():
         b += box(f"swapped m{k}", 24, y, 200, 52)
         b += text(40, y + 22, name, "b")
         b += text(40, y + 41, sub, "small muted")
-        b += f'<path class="link" d="M224 {y + 26} L300 {180 + (k - 1) * 26}"/>\n'
+        b += f'<path class="link" d="M224 {y + 26} L322 {182 + (k - 1) * 10}"/>\n'
     # --- the proving hardware, swapped
     b += text(386, 362, "THE PROVING", "small b swaptext end")
     b += text(386, 379, "HARDWARE", "small b swaptext end")
@@ -172,22 +172,25 @@ def one_prover():
     b += '<path class="link" d="M716 340 L615 216"/>\n'
     # --- legend
     b += '<path class="arrow" d="M24 330 L64 330"/>\n'
-    b += text(74, 334, "fixed: the same for every model", "small")
+    b += text(74, 334, "fixed: the same for both models", "small")
     b += '<path class="link" d="M24 354 L64 354"/>\n'
-    b += text(74, 358, "swapped: one card at a time", "small")
+    b += text(74, 358, "swapped: per model, per machine", "small")
     return svg(980, 420, "One prover, swappable ends",
-               "Drawn solid, the parts that stay the same: the request, the guest program in SP1's RISC-V zkVM, "
-               "which runs the model's integer forward pass and checks every matrix product, one proof, and the "
-               "verifier on a laptop with no GPU, with a tick. Drawn dashed, the parts that are swapped: the "
-               "model (GPT-2 124M, Gemma 3 270M, or your model) and the proving hardware (a CPU, on which small "
-               "models were proved, or an NVIDIA GPU, on which both models' full requests were proved, on one "
-               "L40S).", style, b)
+               "Drawn solid, the parts that were the same for both models: the request, SP1's RISC-V zkVM, "
+               "unmodified, the check of every matrix product inside it, one proof, and the verifier on a laptop "
+               "with no GPU, with a tick. Drawn dashed, the parts that are swapped: the model (GPT-2 124M, Gemma "
+               "3 270M, or your model), which brings its own guest program into the zkVM, and the proving "
+               "hardware (a CPU, on which small models were proved, or an NVIDIA GPU, on which both models' full "
+               "requests were proved, on one L40S).", style, b)
 
 
 # ---------------------------------------------------------------- figure 2: how one reply is proved
 
 def how_a_reply_is_proved(numbers):
-    proof_bytes = numbers["headline"][0]["proof_bytes"]
+    sizes = {f"{r['proof_bytes'] / 1e6:.1f}" for r in numbers["headline"]}
+    if len(sizes) != 1:
+        sys.exit("the two proofs no longer have the same size in MB to one decimal: say which is drawn")
+    proof_size = f"about {sizes.pop()} MB"
     b = text(24, 36, "How one reply is proved", "title")
     # --- the host
     b += box("zone", 24, 56, 262, 318, 10, ' stroke-dasharray="2 5"')
@@ -222,7 +225,7 @@ def how_a_reply_is_proved(numbers):
     b += arrow(680, 110, 724, 110, True)
     b += box("fixed", 724, 78, 232, 64)
     b += text(840, 105, "one proof", "mid b")
-    b += text(840, 126, f"{proof_bytes:,d} bytes", "mid small")
+    b += text(840, 126, proof_size, "mid small")
     b += arrow(840, 142, 840, 186, True)
     b += box("fixed", 724, 186, 232, 188)
     b += text(740, 212, "Verifier", "b")
@@ -239,7 +242,7 @@ def how_a_reply_is_proved(numbers):
                "is proved, requires the weights file to hash to the published model commitment, hashes all the "
                "hints and derives random challenges from that, checks every hinted product by a random "
                "projection, and computes the rest, requiring each reply token to be the model's top token. The "
-               f"result is one proof of {proof_bytes:,d} bytes. The verifier, on a laptop with no GPU and no "
+               f"result is one proof of {proof_size}. The verifier, on a laptop with no GPU and no "
                "weights, takes the proof, the prompt and reply and the published model commitment, and answers "
                "VERIFIED, or REFUSED with the reason.", "", b)
 
@@ -309,7 +312,7 @@ def the_check():
     b += f'<rect class="check pulse" x="{tx - 8}" y="{gy + 92}" width="148" height="30" rx="6"/>\n'
     b += text(tx + 66, gy + 112, "r · y  =  v · x ?", "mid b")
     b += text(520, 288, "m + n multiply-accumulates per position instead of m × n.", "small")
-    b += text(520, 306, "r is random: derived from a hash of all the hints.", "small")
+    b += text(520, 306, "r is not chosen: the guest derives it from a hash of all the hints.", "small")
     # --- footer
     b += text(24, 350, "As built: every check is made twice, with two challenge vectors, in the integers "
               "modulo 2^61 − 1.", "small")
@@ -320,8 +323,8 @@ def the_check():
                "multiply-adds each time, each one a step the zkVM has to prove. Right: checked inside the VM, "
                "the host hands over y and the guest never multiplies W by x. Once per matrix it computes v "
                "equals r times W, one pass of m times n; then for each position it asks whether r times y "
-               "equals v times x, which is m plus n multiply-accumulates. r is random, derived from a hash of "
-               "all the hints. As built, every check is made twice, with two challenge vectors, in the "
+               "equals v times x, which is m plus n multiply-accumulates. r is not chosen by anyone: the guest "
+               "derives it from a hash of all the hints. As built, every check is made twice, with two challenge vectors, in the "
                "integers modulo 2 to the 61 minus 1. Honest hints pass and every changed hint the tests tried "
                "was refused; the specification is a draft and no security claim is made.", style, b)
 

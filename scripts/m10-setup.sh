@@ -92,8 +92,11 @@ OFFLINE=0
 [ "${1:-}" = "--offline" ] && OFFLINE=1
 WANT="${M10_SOURCE:-auto}"
 case "$WANT" in auto|google|copy) ;; *) echo "M10_SOURCE: google, copy, or unset" >&2; exit 2 ;; esac
-# The command that asks Google's repository. M10_HF names a stand-in, for trying this script.
+# The command that asks Google's repository. M10_HF names a stand-in, for trying this script. scripts/env.sh
+# tells the Hugging Face libraries to stay offline, for the tests; this one command must reach the hub, so
+# it runs without those two variables.
 HF="${M10_HF:-convert/.venv/bin/hf}"
+hf_online() { env -u HF_HUB_OFFLINE -u TRANSFORMERS_OFFLINE "$HF" "$@"; }
 
 step() { printf '\n=== %s\n' "$*"; }
 
@@ -142,13 +145,15 @@ if [ "$SOURCE" = auto ] || [ "$SOURCE" = google ]; then
     SOURCE=google
   else
     PROBE="$(mktemp -d)"
-    if "$HF" download "$GOOGLE_REPO" config.json --revision "$GOOGLE_REVISION" --local-dir "$PROBE" >/dev/null 2>&1; then
-      rm -rf "$PROBE"
+    if hf_online download "$GOOGLE_REPO" config.json --revision "$GOOGLE_REVISION" --local-dir "$PROBE" > "$PROBE.txt" 2>&1; then
+      rm -rf "$PROBE" "$PROBE.txt"
       SOURCE=google
     else
-      rm -rf "$PROBE"
-      echo "$GOOGLE_REPO did not hand out its files to this machine. For that, its form must be accepted on"
-      echo "the model's page and this machine logged in (convert/.venv/bin/hf auth login)."
+      echo "$GOOGLE_REPO did not hand out its files to this machine. What the hf command said:"
+      { grep -m1 -i '^error' "$PROBE.txt" || tail -1 "$PROBE.txt"; } | sed 's/^/    /'
+      rm -rf "$PROBE" "$PROBE.txt"
+      echo "For Google's repository, its form must be accepted on the model's page and this machine logged in"
+      echo "(convert/.venv/bin/hf auth login)."
       if [ "$SOURCE" = google ]; then echo "M10_SOURCE=google: stopping here." >&2; exit 1; fi
       echo "Taking the copy that has no form, $COPY_REPO, held to the same hashes."
       echo "The Gemma Terms of Use bind whoever runs this all the same."
@@ -162,7 +167,7 @@ if [ "$SOURCE" = google ]; then
     how="already there"
   else
     # shellcheck disable=SC2046
-    "$HF" download "$GOOGLE_REPO" $(echo "$GOOGLE_FILES" | awk 'NF { print $1 }') \
+    hf_online download "$GOOGLE_REPO" $(echo "$GOOGLE_FILES" | awk 'NF { print $1 }') \
       --revision "$GOOGLE_REVISION" --local-dir "$GEMMA3_DIR" >/dev/null
     how="downloaded"
   fi

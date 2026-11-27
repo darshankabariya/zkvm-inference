@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 394" width="980" height="394" role="img" aria-labelledby="t d">
 <title id="t">How one reply is proved</title>
-<desc id="d">The host, which the verifier does not trust, runs the integer model natively on the prompt and writes down every matrix product as a hint. The guest program in SP1's zkVM, every step of which is proved, requires the weights file to hash to the published model commitment, hashes all the hints and derives random challenges from that, checks every hinted product by a random projection, and computes the rest, requiring each reply token to be the model's top token. The result is one proof of 1,276,755 bytes. The verifier, on a laptop with no GPU and no weights, takes the proof, the prompt and reply and the published model commitment, and answers VERIFIED, or REFUSED with the reason.</desc>
+<desc id="d">The host, which the verifier does not trust, runs the integer model natively on the prompt and writes down every matrix product as a hint. The guest program in SP1's zkVM, every step of which is proved, requires the weights file to hash to the published model commitment, hashes all the hints and derives random challenges from that, checks every hinted product by a random projection, and computes the rest, requiring each reply token to be the model's top token. The result is one proof of about 1.3 MB. The verifier, on a laptop with no GPU and no weights, takes the proof, the prompt and reply and the published model commitment, and answers VERIFIED, or REFUSED with the reason.</desc>
 <style>
   svg { --bg: #ffffff; --panel: #f6f8fa; --ink: #1f2328; --muted: #59636e; --line: #6e7781;
         --accent: #0969da; --accentfill: #ddf4ff; --ok: #1a7f37; --okfill: #dafbe1;
@@ -82,7 +82,7 @@
 <path class="flow" d="M680.0 110.0 L715.0 110.0"/>
 <rect class="fixed" x="724" y="78" width="232" height="64" rx="8"/>
 <text x="840" y="105" class="mid b">one proof</text>
-<text x="840" y="126" class="mid small">1,276,755 bytes</text>
+<text x="840" y="126" class="mid small">about 1.3 MB</text>
 <path class="arrow" d="M840.0 142.0 L840.0 177.0"/>
 <path class="head" d="M840.0 186.0 L835.5 176.0 L844.5 176.0 Z"/>
 <path class="flow" d="M840.0 142.0 L840.0 177.0"/>

@@ -8,9 +8,11 @@ against the guest program that made it, so a release ties the proofs to the code
 
 ## How a release is made
 
-By the owner; nothing here is done by a script of the repository. For `v0.1.0`, with the three files in the
-ignored folder `out/release-v0.1.0/` (the two proofs and `NOTICE-gemma.txt`), at the commit of `main` that the
-release is to mark:
+By the owner; nothing here is done by a script of the repository. For `v0.1.0`, with the two proofs in the
+ignored folder `out/release-v0.1.0/`, at the commit of `main` that the release is to mark. The third asset is
+tracked: `release/v0.1.0/NOTICE-gemma.txt`, one sentence, the notice that the Gemma Terms of Use word (their
+section 3.1). `NOTES.md` says what that notice does and does not do; whether more is owed for a proof is the
+owner's to decide before publishing.
 
 ```
 (cd out/release-v0.1.0 && shasum -a 256 -c ../../release/v0.1.0/SHA256SUMS)
@@ -18,12 +20,13 @@ scripts/verify-release.sh                      # with the files in place it down
 gh release create v0.1.0 --repo darshankabariya/zkvm-inference --target main \
   --title "v0.1.0" --notes-file release/v0.1.0/NOTES.md \
   out/release-v0.1.0/gpt2-124m-512x512.proof out/release-v0.1.0/gemma3-270m-512x512.proof \
-  out/release-v0.1.0/NOTICE-gemma.txt
+  release/v0.1.0/NOTICE-gemma.txt
 ```
 
 `gh release create` makes the tag `v0.1.0` at that commit. While the repository is private, the assets cannot
 be downloaded without a login, so `scripts/verify-release.sh` in a clone without the files works only once
-the repository is public. After that, in an empty clone: `git checkout v0.1.0 && scripts/verify-release.sh`.
+the repository is public. Create the release in the same step as the switch to public: until both are done,
+the commands of `README.md`, "Check a real proof yourself", fail at `git checkout v0.1.0`. After that, in an empty clone: `git checkout v0.1.0 && scripts/verify-release.sh`.
 
 Where the two proofs come from: `out/m9/gpu-m1/gpu-512x512-20261124T214847Z.proof` and
 `out/m10/gpu/gpu-512x512-20261126T102811Z.proof` of the development machine, copied under their release names;
