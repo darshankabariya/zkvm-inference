@@ -549,7 +549,7 @@ of NVIDIA or of a lawyer.
   architectures the GPU prover can be compiled for (`sp1-gpu/README.md:13-14 @d83ed91`). For such a
   card the text read has no limit of this kind: section 2.8 names only GeForce and Titan, and section
   1.1 allows leased infrastructure. The rental price and the rate in the plan's cost table would both
-  have to be replaced.
+  have to be replaced. (The cost table held a rental price until 27 Nov 2026: `plan/DECISIONS.md`, D-014.)
   No rental price of such a card is recorded in this repository. No rate that names SP1 6.x on one had been
   collected at that time (part B of M5 made two since, H12): this repository has a third-party measurement of the previous generation, SP1 5.2.3, on one
   L40S (2.37 M cycles per second; `docs/01-baseline.md`, section 3.4), and an undated remark in SP1's
@@ -1095,48 +1095,50 @@ What was not established:
 - That a rented machine has the card it is offered with. `scripts/m5-gpu-setup.sh` reads the name that
   the driver reports and refuses one that contains GeForce or Titan.
 
-**The rental provider: Vast.ai, Terms of Use Agreement, "Version Date: September 1, 2026".** Read in full
-from a copy made on 22 Nov 2026. The M5 build session fetched nothing from the provider and used none of
-its tools, because the terms restrict automated access (below). That is said of that session and of no
-other. It did not make the copy: the copy was made outside it, earlier on the same day, and how is not
-recorded in this repository. What was read is the text that `research/evidence/scripts/htmltext.py` makes
-of the page's HTML (`research/runs/M5-exit-test.md`, part A, section 8); neither file is tracked. The quotes
-are short and verbatim; the rest is a summary. (Corrected on 22 Nov 2026: the transcript first said that
-the copy was saved by hand, which nothing supported. The words are withdrawn.)
+**The rental provider's terms.** Reworded on 27 Nov 2026, at milestone M11, on decision D-014
+(`plan/DECISIONS.md`): no tracked file names the rental provider, and the reading of its terms as it stood
+here until then, with its quotations, is kept outside the repository. What follows is its summary. The
+provider's terms of use were read in full on 22 Nov 2026, in the version then in force, from a copy made
+that day. The M5 build session fetched nothing from the provider and used none of its tools, because the
+terms restrict automated access (below). That is said of that session and of no other. It did not make the
+copy: the copy was made outside it, earlier on the same day, and how is not recorded in this repository.
+What was read is the text that `research/evidence/scripts/htmltext.py` makes of the page's HTML
+(`research/runs/M5-exit-test.md`, part A, section 8); neither file is tracked. (Corrected on 22 Nov 2026:
+the transcript first said that the copy was saved by hand, which nothing supported. The words are
+withdrawn.)
 
-| Point | What the terms say | What follows here |
+| Point | What the terms say, in summary | What follows here |
 |---|---|---|
-| NVIDIA and its driver | The words "GeForce", "Titan" and "driver" do not occur; "NVIDIA" occurs once, in the banner of the website above the agreement. So the terms add nothing to section 2.8. Two clauses touch licences in general: hardware and software are to be used "in accordance with all applicable manufacturer, developers and/or vendor specifications", and the user represents that it "has all necessary license rights to all software, materials and content to run on Provider's hardware" | the renter answers for what it runs: SP1 (MIT or Apache-2.0), this repository, the integer form of GPT-2 (OpenAI's Modified MIT License). The machine's driver is the provider's side |
-| Automated access | prohibited: "Using any robot, spider, crawler, scraper, script, browser automation ... or any other automated method to access, query, copy, download, monitor, collect, cache, store or extract data from the Website or Services, except as expressly authorized in a separate written agreement" | no script of this repository contacts the provider. The website's menu offers a command-line tool and an API of the provider; the clause does not say how it stands to them. Renting is in none of the scripts; whether and how is the owner's decision |
-| Prices and availability | "Authorized Data", which may include "individual prices, availability counts and other factual information", may be used "to evaluate, configure and purchase Company Services for your own use" and to set the prices of one's own products. It may not be used, "(or any value derived therefrom)", as an input to an index, a benchmark, a price comparison or "other product or service that measures, compares, tracks, summarizes or reflects pricing, availability, capacity or market conditions" | part A of M5 adds no price and no offer of the provider, and no rental price of part B's card is recorded in this repository. One figure that was here before goes back to the provider's offers: see below the table |
-| Benchmarks | prohibited: "Using the Company Services or any data or information made available through the Website or Services ... (ii) to construct, publish, or maintain any index, benchmark, pricing-comparison service, market-data product, or similar product or service" | ambiguous for this project. Read with its neighbours it is about market data. Read word for word, using the services to publish a benchmark is in it, and a proving time measured on a rented machine might be called one. Left to the owner to decide before part B's figures are published |
-| Cryptocurrency mining | with credits bought by credit card "you may not engage in any cryptocurrency mining", defined as validating and recording transactions of a cryptocurrency network, with any operation on problems "associated with the generation or transaction of cryptocurrencies" | proving an inference is neither: no network, token or transaction is involved. SP1 is also used for blockchains, so the purpose is worth being able to show |
-| Money | "All payments for credits spent on or through the Website are final"; prices may change at any time; charges to the payment method may recur without a new approval | stated for the owner |
-| The machine | providers are independent of the company; the company disclaims fitness, quality and capacity of the hardware and any loss of data | nothing secret goes to the machine (`scripts/m5-bundle.sh`), and the proof and the log are copied off it before it is destroyed |
+| NVIDIA and its driver | Nothing: the terms do not speak of GeForce, of Titan or of drivers, so they add nothing to section 2.8. Two clauses touch licences in general: hardware and software are to be used as their makers specify, and the renter states that it holds the licences for what it runs on the provider's hardware | the renter answers for what it runs: SP1 (MIT or Apache-2.0), this repository, the integer form of GPT-2 (OpenAI's Modified MIT License). The machine's driver is the provider's side |
+| Automated access | Automated access to the provider's website and services is prohibited unless a separate written agreement allows it | no script of this repository contacts the provider. The provider offers a command-line tool and an API; the clause does not say how it stands to them. Renting is in none of the scripts; whether and how is the owner's decision |
+| Prices and availability | Prices and availability may be used to evaluate and buy the provider's services for one's own use. Neither they nor any value derived from them may be used as an input to an index, a benchmark, a price comparison or a like product that measures or tracks prices, availability or market conditions | no price and no offer of the provider is recorded in this repository |
+| Benchmarks | A clause prohibits using the services, or data made available through them, to construct, publish or maintain an index, a benchmark, a price comparison or a market-data product | ambiguous for this project. Read with its neighbours it is about market data. Read word for word, using the services to publish a benchmark is in it, and a proving time measured on a rented machine might be called one. Decided by the owner on 26 Nov 2026 (D-014): the proving and serving times stay published as measurements of this repository's own programs on "one rented NVIDIA L40S", with no provider named |
+| Cryptocurrency mining | Restricted; it is defined by validating and recording the transactions of a cryptocurrency network | proving an inference is neither: no network, token or transaction is involved. SP1 is also used for blockchains, so the purpose is worth being able to show |
+| Money | Payments are final; prices may change at any time; charges to the payment method may recur without a new approval | stated for the owner |
+| The machine | The provider disclaims the fitness, quality and capacity of the hardware and any loss of data | nothing secret goes to the machine (`scripts/m5-bundle.sh`), and the proof and the log are copied off it before it is destroyed |
 
-**A figure that was here before, for the owner to decide on.** The money figures of the estimates use a
-rental index per RTX 5090-hour (week of 16 Nov 2026, asserted), which was read from ethproofs and not from
-the provider. By ethproofs' own description and source code the index is the median of hourly prices of
-this provider's RTX 5090 offers; `crosscut-findings.md`, section 1.0, has its value, records that and names
-the provider for it. The index, or figures computed from it, stand in `crosscut-findings.md`,
-`openvm-findings.md` (costs per proof as ethproofs shows them), `model/designs.py`, `model/m2_guest.py`,
-`docs/02-designs.md`, `docs/06-sources.md`, `docs/FAQ.md`, `plan/ARCHITECTURE.md`, `research/log.md` and
-the transcripts of milestones M2 and M3 (found by searching the tracked files for the value and for
-amounts in dollars; the list may not be complete). The clause on prices covers values derived from the
-provider's data. Not established: whether it reaches a figure that a third party computes and publishes and
-that this project quotes and multiplies, and on what terms ethproofs uses the offers. Nothing was taken out
-or changed for this. Whether the index stays, is replaced or is taken out before the repository goes public
-is the owner's decision (`plan/PUBLIC-RELEASE-CHECKLIST.md`).
+**A figure that was here before, and was taken out.** The money figures of the estimates used a rental
+index per RTX 5090-hour (week of 16 Nov 2026, asserted), which was read from ethproofs. By ethproofs' own
+description and source code the index is the median of the hourly prices of the RTX 5090 offers of a rental
+marketplace (`crosscut-findings.md`, section 1.0). Terms of this kind cover values derived from prices, and
+on what terms ethproofs uses the offers was not established. The owner decided on 26 Nov 2026 (D-014): no
+dollar figure computed from a rental provider's prices, whoever the provider.
+Milestone M11 (27 Nov 2026) took the index, and every figure computed from it, out of the tracked files and
+left GPU-hours in their place: `crosscut-findings.md` and `openvm-findings.md` (costs per proof as ethproofs
+shows them), `model/designs.py`, `model/m2_guest.py`, `docs/02-designs.md`, `docs/06-sources.md`,
+`docs/FAQ.md`, `plan/ARCHITECTURE.md`, `research/log.md` and the transcripts of milestones M2 and M3, where
+the lines that the two scripts print were replaced by what they print now. The list was found by searching
+the tracked files for the value and for amounts in dollars. The commits before that one still hold the
+figures: history was not rewritten (`plan/PUBLIC-RELEASE-CHECKLIST.md`).
 
 Two points on billing that the owner should know are not in the terms but in the provider's documentation
-pages "Billing" and "Storage Types" (copies made outside the build session on 22 Nov 2026): storage is
-charged while a machine is stopped, "even if your balance is negative", and only destroying the machine
-ends it; and with a credit card saved, "Your credit card will be periodically and automatically charged to
-cover any negative balance." So a machine is destroyed after the run, not stopped.
+(copies made outside the build session on 22 Nov 2026): storage is charged while a machine is stopped,
+also when the balance is negative, and only destroying the machine ends it; and a saved credit card is
+charged automatically to cover a negative balance. So a machine is destroyed after the run, not stopped.
 
 Not read: the supplemental terms and other documents that the agreement incorporates by reference, the
-privacy policy and the data-processing agreement, and what the company agrees with the providers. The
-terms change by being posted, so the version has to be looked at again when a machine is rented.
+privacy policy and the data-processing agreement, and the provider's agreements with others. The terms
+change by being posted, so the version has to be looked at again when a machine is rented.
 
 ### H14. Poseidon2 and Keccak in a guest, the gas formula, and a guest's standard error, as used in milestone M7
 

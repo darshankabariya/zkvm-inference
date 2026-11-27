@@ -15,7 +15,7 @@
 #                                                    with the program of M3; run after milestone M8 for the
 #                                                    proof of that request with the program of M7
 #                                                    (research/runs/M8-64x64.md)
-# Prerequisites:       README.md, "Set up", and scripts/m1-setup.sh. Builds crates/host and
+# Prerequisites:       BUILDING.md, "Set up", and scripts/m1-setup.sh. Builds crates/host and
 #                      crates/sp1 if that has not been done.
 # Run time and memory: about 5 minutes once built; the request of 512 + 512 tokens took 222.6 s
 #                      and a peak memory footprint of 11.98 GB at milestone M3

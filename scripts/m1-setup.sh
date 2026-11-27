@@ -53,7 +53,10 @@ if [ "$ENV_ONLY" = 1 ]; then
 fi
 
 step "1/3 Python environment convert/.venv (uv sync)"
-UV_NO_PROGRESS=1 uv sync --project convert --extra float --frozen 2>&1 | scrub
+# --inexact: leave in place what scripts/m10-setup.sh installed (SentencePiece), so that the two set-ups can run
+# in either order; without it this step removed that package and a test of the second architecture failed
+# (found at milestone M11, research/runs/M11-exit-test.md)
+UV_NO_PROGRESS=1 uv sync --project convert --extra float --frozen --inexact 2>&1 | scrub
 "$M1_PYTHON" -I -c 'import sys, numpy, torch, transformers, safetensors, tokenizers
 print("python", sys.version.split()[0], "numpy", numpy.__version__, "torch", torch.__version__,
       "transformers", transformers.__version__, "safetensors", safetensors.__version__,
@@ -93,7 +96,7 @@ if [ "$(sha256_of "$M1_WEIGHTS")" = "$recorded" ]; then
   echo "the commitment equals the one recorded in tests/expected/gpt2-int.digests.txt"
 else
   echo "NOTE: the commitment differs from the one recorded in tests/expected/gpt2-int.digests.txt ($recorded)."
-  echo "      The converter uses floating point (README.md, 'Set up'); the tests then compare the two"
+  echo "      The converter uses floating point (BUILDING.md, 'Set up'); the tests then compare the two"
   echo "      implementations on this file, and skip the comparison with the recorded digests."
 fi
 

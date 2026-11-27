@@ -6,9 +6,13 @@
 #   scripts/m5-bundle.sh 16x16 64x64     more than one request: 16x16, 64x64 or 512x512
 #   scripts/m5-bundle.sh --model gemma3 16x16 512x512
 #                                        since milestone M10: the same for the integer Gemma 3
-#                                        (scripts/m10-setup.sh first). --model gpt2 is the default
+#                                        (scripts/m10-setup.sh first). --model gpt2 is the default.
+#                                        Gemma 3 270M is Google's model, released under the Gemma Terms
+#                                        of Use (https://ai.google.dev/gemma/terms): the bundle then holds
+#                                        its integer weights file, a modification of the model's weights,
+#                                        for the machine that the one who runs this uses, and for no one else
 #
-# Prerequisites: README.md, "Set up", and scripts/m1-setup.sh (the integer weights file). Nothing may
+# Prerequisites: BUILDING.md, "Set up", and scripts/m1-setup.sh (the integer weights file). Nothing may
 # be uncommitted: the code in the bundle is what `git archive HEAD` gives.
 # Run time: seconds once built; the request of 512 + 512 tokens takes longer (its hints are 782,698,496
 # bytes, measured at milestone M3).

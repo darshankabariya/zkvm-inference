@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 394" width="980" height="394" role="img" aria-labelledby="t d">
+<title id="t">How one reply is proved</title>
+<desc id="d">The host, which the verifier does not trust, runs the integer model natively on the prompt and writes down every matrix product as a hint. The guest program in SP1's zkVM, every step of which is proved, requires the weights file to hash to the published model commitment, hashes all the hints and derives its challenges from that hash, checks every hinted product by a projection onto the challenges, and computes the rest, requiring each reply token to be the model's top token. The result is one proof of about 1.3 MB. The verifier, on a laptop with no GPU and no weights, takes the proof, the prompt and reply and the published model commitment, and answers VERIFIED, or REFUSED with the reason.</desc>
+<style>
+  svg { --bg: #ffffff; --panel: #f6f8fa; --ink: #1f2328; --muted: #59636e; --line: #6e7781;
+        --accent: #0969da; --accentfill: #ddf4ff; --ok: #1a7f37; --okfill: #dafbe1;
+        --swap: #8250df; --swapfill: #fbefff; }
+  @media (prefers-color-scheme: dark) {
+    svg { --bg: #0d1117; --panel: #161b22; --ink: #e6edf3; --muted: #9198a1; --line: #8b949e;
+          --accent: #4493f8; --accentfill: #121d2f; --ok: #3fb950; --okfill: #12261e;
+          --swap: #ab7df8; --swapfill: #231a36; }
+  }
+  text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif; fill: var(--ink); font-size: 14px; }
+  .bg { fill: var(--bg); stroke: var(--line); stroke-opacity: 0.35; }
+  .title { font-size: 18px; font-weight: 600; }
+  .b { font-weight: 600; }
+  .small { font-size: 12.5px; }
+  .muted { fill: var(--muted); }
+  .mid { text-anchor: middle; }
+  .end { text-anchor: end; }
+  .fixed { fill: var(--panel); stroke: var(--ink); stroke-width: 2; }
+  .inner { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; }
+  .check { fill: var(--accentfill); stroke: var(--accent); stroke-width: 2; }
+  .zone { fill: none; stroke: var(--line); stroke-width: 1.5; }
+  .arrow { fill: none; stroke: var(--ink); stroke-width: 2; }
+  .head { fill: var(--ink); }
+  .swapped { fill: var(--panel); stroke: var(--swap); stroke-width: 1.5; stroke-dasharray: 7 5; }
+  .link { fill: none; stroke: var(--swap); stroke-width: 1.5; stroke-dasharray: 5 5; }
+  .swaptext { fill: var(--swap); }
+  .ok { fill: var(--okfill); stroke: var(--ok); stroke-width: 2; }
+  .tick { fill: none; stroke: var(--ok); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .oktext { fill: var(--ok); }
+  .accenttext { fill: var(--accent); }
+  .flow { fill: none; stroke: var(--accent); stroke-width: 3; stroke-dasharray: 3 21; stroke-linecap: round;
+           animation: flow 1.6s linear infinite; }
+  @keyframes flow { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; }
+    .flow { display: none; }
+  }
+</style>
+<rect class="bg" x="0.5" y="0.5" width="979" height="393" rx="12"/>
+<text x="24" y="36" class="title">How one reply is proved</text>
+<rect class="zone" x="24" y="56" width="262" height="318" rx="10" stroke-dasharray="2 5"/>
+<text x="40" y="82" class="b">Host, the provider's machine</text>
+<text x="40" y="101" class="small muted">not trusted by the verifier</text>
+<rect class="fixed" x="40" y="118" width="230" height="62" rx="8"/>
+<text x="155" y="144" class="mid">runs the integer model</text>
+<text x="155" y="164" class="mid">natively, on the prompt</text>
+<path class="arrow" d="M155.0 180.0 L155.0 201.0"/>
+<path class="head" d="M155.0 210.0 L150.5 200.0 L159.5 200.0 Z"/>
+<rect class="fixed" x="40" y="210" width="230" height="62" rx="8"/>
+<text x="155" y="236" class="mid">writes down every matrix</text>
+<text x="155" y="256" class="mid">product: the hints</text>
+<text x="40" y="306" class="small muted">The weights and the hints stay</text>
+<text x="40" y="324" class="small muted">here. Only the proof leaves.</text>
+<path class="arrow" d="M270.0 241.0 L331.0 241.0"/>
+<path class="head" d="M340.0 241.0 L330.0 245.5 L330.0 236.5 Z"/>
+<path class="flow" d="M270.0 241.0 L331.0 241.0"/>
+<text x="305" y="230" class="mid small muted">hints</text>
+<rect class="fixed" x="340" y="56" width="340" height="318" rx="10"/>
+<text x="356" y="82" class="b">Guest program in SP1's zkVM</text>
+<text x="356" y="101" class="small muted">every step below is proved</text>
+<rect class="inner" x="356" y="114" width="308" height="52" rx="6"/>
+<text x="372" y="136" class="b accenttext">1</text>
+<text x="392" y="136" class="small">the weights file must hash to the</text>
+<text x="392" y="154" class="small">published model commitment</text>
+<rect class="inner" x="356" y="177" width="308" height="52" rx="6"/>
+<text x="372" y="199" class="b accenttext">2</text>
+<text x="392" y="199" class="small">hash all the hints, then derive</text>
+<text x="392" y="217" class="small">the challenges from that hash</text>
+<rect class="check" x="356" y="240" width="308" height="52" rx="6"/>
+<text x="372" y="262" class="b accenttext">3</text>
+<text x="392" y="262" class="small">check every hinted product</text>
+<text x="392" y="280" class="small">by a projection onto the challenges</text>
+<rect class="inner" x="356" y="303" width="308" height="52" rx="6"/>
+<text x="372" y="325" class="b accenttext">4</text>
+<text x="392" y="325" class="small">compute the rest; each reply token</text>
+<text x="392" y="343" class="small">must be the model's top token</text>
+<path class="arrow" d="M680.0 110.0 L715.0 110.0"/>
+<path class="head" d="M724.0 110.0 L714.0 114.5 L714.0 105.5 Z"/>
+<path class="flow" d="M680.0 110.0 L715.0 110.0"/>
+<rect class="fixed" x="724" y="78" width="232" height="64" rx="8"/>
+<text x="840" y="105" class="mid b">one proof</text>
+<text x="840" y="126" class="mid small">about 1.3 MB</text>
+<path class="arrow" d="M840.0 142.0 L840.0 177.0"/>
+<path class="head" d="M840.0 186.0 L835.5 176.0 L844.5 176.0 Z"/>
+<path class="flow" d="M840.0 142.0 L840.0 177.0"/>
+<rect class="fixed" x="724" y="186" width="232" height="188" rx="8"/>
+<text x="740" y="212" class="b">Verifier</text>
+<text x="740" y="232" class="small muted">a laptop, no GPU, no weights</text>
+<text x="740" y="262" class="small">takes the proof, the prompt</text>
+<text x="740" y="280" class="small">and reply, and the published</text>
+<text x="740" y="298" class="small">model commitment</text>
+<circle class="ok" cx="752" cy="334" r="11"/>
+<path class="tick" d="M746 334 L750.5 339 L758.5 329"/>
+<text x="772" y="339" class="small b oktext">VERIFIED,</text>
+<text x="740" y="362" class="small">or REFUSED, with the reason</text>
+</svg>

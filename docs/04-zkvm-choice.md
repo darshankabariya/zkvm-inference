@@ -38,7 +38,7 @@ a machine of the same kind, and did not either.
 
 | | Registers | Guest memory | Length of one execution | Cost model published | GPU prover | Published speed, cycles/s per GPU |
 |---|---|---|---|---|---|---|
-| **SP1 6.x** | 64-bit | 48-bit addresses; holds 8 GB by address space | shards chain; no cap found (its hosted network caps a request at 10^12 gas) | yes: columns and constraints per instruction, "prover gas" | yes, CUDA | 7.8 M (self-reported) |
+| **SP1 6.x** | 64-bit | 48-bit addresses; holds 8 GB by address space | shards chain; no cap found (its hosted network caps a request at 10^12 gas: its FAQ, fetched 20 Nov 2026, `../research/evidence/sp1-findings.md`, E1) | yes: columns and constraints per instruction, "prover gas" | yes, CUDA | 7.8 M (self-reported) |
 | ZisK 1.4 | 64-bit | RAM 512 MB, input under 2 GB | 2^36 steps (6.9 x 10^10) | yes: cost units per operation | yes | 6.7 M (self-reported); 3.6 M measured by a third party on an older version |
 | OpenVM 2.1 | 32-bit (a 64-bit line is unreleased) | 512 MB | segments chain | cell counts in benchmark output | yes | 19.4 M (vendor post, older beta) |
 | RISC Zero 3.1 | 32-bit | about 3 GB | segments chain | cycles only; every row costs the same | yes | about 1.1 M (measured by a third party, 2025) |
@@ -47,12 +47,15 @@ a machine of the same kind, and did not either.
 
 ## Reading the table
 
-- **Jolt is out for now**: no CUDA prover, and one reply would need 6 to 12 separate proofs with nothing to
-  join them.
+- **Jolt is out for now**: no CUDA prover, and one reply of GPT-2 would need 6 to 12 separate proofs with
+  nothing to join them (derived here from its limit of 2^31 cycles and this project's cycle counts; an estimate
+  for a workload it was not built for, not a measurement of Jolt).
 - **Airbender is the fastest on its own figures but the hardest fit**: 32-bit, one run holds about a tenth of
   what one GPT-2 reply needs under design 2, and it does not load initialised program data. Which code
   produces its published rate is also unclear (`05-open-questions.md`, Q13).
-- **RISC Zero is the slowest by a wide margin** on third-party figures, and 32-bit.
+- **RISC Zero has the lowest rate of the three that have third-party figures** (SP1, ZisK and RISC Zero;
+  measured in 2025 on Ethereum blocks, on versions older than the row's: `01-baseline.md`, section 3.4), and is
+  32-bit. Airbender and OpenVM have self-reported rates only, and Jolt none, so this is not a ranking of the six.
 - **OpenVM is the best home for design 3**, because an extension can be added without forking it. For
   design 2 its 32-bit registers make the check dearer, and 512 MB is enough for GPT-2 but not for a large
   model. Its 64-bit line would change this when released.
@@ -253,11 +256,12 @@ whether the GPU provers of the other five can run without that driver was not ch
   needs NVIDIA's driver, and section 2.8 of the driver's licence (text marked "v. February 25, 2025",
   fetched 21 Nov 2026) says: "You agree that GeForce or Titan SOFTWARE: (i) is licensed for use only on
   GeForce or Titan hardware products you own, and (ii) is not licensed for datacenter deployment." The
-  estimates price proving on rented RTX 5090 cards, which are GeForce products. Whether section 2.8
+  estimates take a prover rate that was reported on RTX 5090 cards, which are GeForce products, and until
+  27 Nov 2026 also a rental price for that card. Whether section 2.8
   reaches the driver on a rented Linux host was not established. For part B of M5 the card is therefore one
   outside that line, an NVIDIA L40S, and the check of it was recorded on 22 Nov 2026, with what it did not
   establish (`../research/evidence/sp1-findings.md`, section H13). On a card outside the GeForce line the
-  rental price and the published rate used in the estimates would both change. No rental price of such a
+  published rate used in the estimates would change. No rental price of such a
   card is recorded in this repository. The SP1 rates on one are for another release or another workload than
   the published rate: 2.37 M cycles per second for SP1 5.2.3 on one L40S, measured by a third party
   (`01-baseline.md`, section 3.4), and 3,110,497 and 3,147,125 for this project's guest with SP1 6.10.0 on one

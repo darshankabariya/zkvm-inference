@@ -3,6 +3,7 @@ name = "m0-host"
 version = "0.1.0"
 edition = "2021"
 publish = false
+license = "MIT OR Apache-2.0"
 description = "M0 spike: runs the guest programs in SP1's local executor and checks their results natively."
 
 [[bin]]

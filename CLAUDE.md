@@ -41,18 +41,27 @@ the conversation that produced a file must be able to follow it.
 
 ## Layout
 
-- `README.md` is the short overview: why, what was achieved, how it would be used, what is next, and the
-  grades. `RESULTS.md` holds every measured table, milestone by milestone, and `BUILDING.md` the repository
-  map, set-up, tests and how to reproduce each number (both moved out of `README.md` on 24 Nov 2026). A
-  figure that changes is changed in all three where it appears.
+- `README.md` is the short overview, written for strangers since milestone M11: the idea, the two models
+  proved, four stages with their results, what it works with, a roadmap by stage, and the grades. It names no
+  internal milestone number; those stay in `plan/`, `research/`, `RESULTS.md` and `BUILDING.md`. `RESULTS.md`
+  holds every measured table, milestone by milestone, and `BUILDING.md` the repository map, set-up, tests and
+  how to reproduce each number (both moved out of `README.md` on 24 Nov 2026). `INTEGRATION.md` is for an
+  operator, `ADDING-A-MODEL.md` for a model author, `CONTRIBUTING.md` says how to report an error in a number.
+  A figure that changes is changed in every one of these where it appears. See "Going public" below.
 - `docs/` is research only: the research map (`docs/README.md`), question, baseline, designs, prior art,
-  choice of zkVM, open questions, sources, FAQ. No build planning goes here.
+  choice of zkVM, open questions, sources, FAQ. No build planning goes here. `docs/figures/` holds the four
+  figures of `README.md`, which `model/figures.py` writes: change the script, not the files.
 - `specs/` specifications. A spec that has not been reviewed says "Draft" at the top and makes no security
   claim. `SPEC-0003` defines the integer GPT-2; a change to any integer it produces needs a new semantics
   identifier. `SPEC-0004` (Draft) defines the integer Gemma 3 of milestone M10 in the same way, with its own
   identifier.
 - `plan/` is planning only: roadmap, decision log, architecture and build plan of the first prover, the
-  checklist before going public, and the prompts that start the two kinds of session.
+  checklist before going public, and the prompts that start the two kinds of session. `plan/ROADMAP.md` is kept
+  by stage, by the rules at its top; the README's roadmap is a summary of it, changed in the same pull request.
+- `release/` holds, for each release, the SHA-256 of the proof files published with it and its notes. The
+  proofs themselves are assets of the release and are never tracked (`plan/DECISIONS.md`, D-016).
+- `LICENSE-MIT` and `LICENSE-APACHE`: the code is under either, at the user's option (D-013), and every
+  manifest says so.
 - Two kinds of session, kept apart. A research session explains and steers the research and starts from
   `plan/MASTER-SESSION-PROMPT.md`. A build session implements one milestone and starts from
   `plan/BUILD-SESSION-PROMPT.md`. If a session of one kind is asked for the other kind of work, say so.
@@ -75,7 +84,10 @@ the conversation that produced a file must be able to follow it.
   and prover gas of every step of milestone M7 from its recorded runs; `m10_gemma3.py` derives the products,
   hints, weights file and bounds of the integer Gemma 3 from SPEC-0004, and with `--runs` and `--tamper` the
   figures of its recorded runs beside GPT-2's; `m10_touched.py` derives the table of what milestone M10 touched
-  from `git diff --numstat`. A count or a rate that one script has is imported by the others, not copied.
+  from `git diff --numstat`, by default up to the commit that merged M10; `public.py` derives the figures that
+  `README.md` and `INTEGRATION.md` state, each from a record, and with `--check` requires them to stand there
+  as printed; `figures.py` draws the four figures of `README.md` from those. A count or a rate that one script
+  has is imported by the others, not copied.
 - `research/log.md` what was done and found, newest last. `research/evidence/` quotes from primary sources.
   `research/runs/` one transcript per milestone exit test, `serving-time.md` for the serving run of
   GPT-2 124M, and `M8-64x64.md` for the proof of 64 + 64 tokens made after milestone M8: date, machine,
@@ -91,7 +103,8 @@ the conversation that produced a file must be able to follow it.
   GPU machine, and since M9 `m5-gpu-run.sh` takes the settings of a run (`--env`, `--cpus`); `m9-gpu-runs.sh`
   made the runs of M9 there, one configuration after another; `m5-gpu-verify.sh` verifies here a proof that
   was copied off it. Since M10 these scripts take `--model gemma3`; `m10-gpu-runs.sh` made the runs of M10
-  there, and `serve-gemma3.py` with `serve-gemma3-gpu.sh` its serving run.
+  there, and `serve-gemma3.py` with `serve-gemma3-gpu.sh` its serving run. `verify-release.sh` verifies the two
+  proofs published with a release.
   `m0-extra-runs.sh`, `m2-extra-runs.sh` and `m3-extra-runs.sh` make further runs beside an exit test.
   `env.sh` finds the tools and scrubs machine paths from output. A script that pipes a command into
   `tail` or `grep` sets `pipefail`.
@@ -329,9 +342,9 @@ their records. The README is `crates/README.md`, "Proving and verifying".
   are in `scripts/m5-exit-test.sh`).
 - Scripts for the GPU machine: nothing in them contacts the provider, and none of them names a provider, a
   host, a key, an account or a price. Milestone M5 adds no host, key, account, price or offer to any
-  document, and the provider's name once, in `research/evidence/sp1-findings.md`, section H13. The name and
-  a rental index made from its offers stood in `research/evidence/crosscut-findings.md`, section 1.0,
-  before M5. What only the GPU machine can try and was not tried there is marked as not tried. Made-up
+  document. Since milestone M11 no tracked file names the rental provider, and none holds a dollar figure
+  computed from rental prices (`plan/DECISIONS.md`, D-014). The commits before M11 still hold both. What only the
+  GPU machine can try and was not tried there is marked as not tried. Made-up
   lines for tests lie in `tests/m5/` and say in their first line that they are made up.
 - Decisions D-009 (SHA-256) and D-010 (a panic, exit code 1), which settled P-8 and P-9 on 23 Nov 2026,
   keep the choices that parts A and B of M5 and milestone M6 were made with. Changing either changes the
@@ -491,6 +504,38 @@ program, proved by the same SP1, the same `crates/check` and the same verifier c
   `convert/.venv/bin/python -I -m unittest discover -s convert/tests_download -p 'test_gemma3.py'`.
 - Figures: measured values are recorded in `research/runs/M10-exit-test.md`; `model/m10_gemma3.py`,
   `model/m10_touched.py`, `model/m5_proof.py` and `model/serving.py` derive the rest.
+
+## Going public (milestone M11)
+
+The repository made ready for strangers: the README by stages, three guides, the licence, the rental
+provider's name and the rental index taken out, and two proofs prepared for a release. Nothing was rented and
+nothing was proved. The record is `research/runs/M11-exit-test.md`; the plan is `plan/BUILD-PLAN.md`, "Milestone
+M11"; the checklist is `plan/PUBLIC-RELEASE-CHECKLIST.md`.
+
+- **The README names no milestone number** (M0 to M11), and presents the work as four stages. A result of
+  stage 3 or stage 4 is an estimate from a script under `model/`, or the README says "not estimated yet". Never
+  "any model works today": two are built, and `ADDING-A-MODEL.md` says what a third takes.
+- **The claim "a new model is a new program, not a new prover" is quoted only with what M10 found**: the check
+  and the first model's crate gained lines, none changed (`python3 -I model/m10_touched.py`).
+- **The README's numbers come from `model/public.py`**, and `python3 -I model/public.py --check` fails when one
+  of them no longer stands in `README.md` or `INTEGRATION.md` as printed. Change the record or the script, then
+  the documents.
+- **The four figures are written by `model/figures.py`** (`--check` holds the tracked files to it): CSS
+  animation only, no script, no external font or link, their own background for a light and a dark scheme,
+  still under reduced motion. At most four. A number in a figure is one that the README states with its grade.
+- **No rental provider is named in any tracked file, and no dollar figure is computed from a provider's
+  prices** (D-014). Costs are GPU-hours. This covers quotations: summarise instead. History is not rewritten
+  without the owner's decision; the pull request of M11 lists the commits that hold the name.
+- **The proofs of a release are never tracked** (D-016). `release/v0.1.0/SHA256SUMS` and `NOTES.md` are; the
+  owner creates the release. A change to a guest program makes `main`'s verifiers refuse an earlier release's
+  proofs, which still verify at their tag.
+- **Wherever a reader-facing document names Gemma 3 270M**, it says once that the model is Google's, released
+  under the Gemma Terms of Use, with the link, and that whoever runs `scripts/m10-setup.sh` is bound by them. No
+  logo, no wording that suggests endorsement. `scripts/m10-setup.sh` asks Google's repository first, with the
+  login of whoever runs it, and falls back to the copy of M10; it never reads or prints a token.
+- Never change the repository's visibility, description, topics or settings, and never create a release or a
+  tag: those are the owner's.
+- Tests: `scripts/test-all.sh` runs `model/public.py --check` and `model/figures.py --check` in its first step.
 
 ## When a figure in `docs/` changes
 

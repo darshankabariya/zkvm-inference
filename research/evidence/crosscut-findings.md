@@ -4,6 +4,11 @@
 > Quotes are verbatim from the cited source at the cited commit or date. `<scratch>` stands for a local
 > working folder that is not part of this repository. Which figures were re-checked by hand is listed in
 > `docs/06-sources.md`. This file is partial: items 3 and 4 (machine learning inside zkVMs, overhead statements) were not written.
+> Changed on 27 Nov 2026, at milestone M11: this repository no longer holds a dollar figure computed from rental
+> prices (`plan/DECISIONS.md`, D-014). The value of ethproofs' price index, every cost per proof computed from it
+> (the columns and figures in dollars of sections 1.0 to 1.3) and the name of the marketplace whose offers the
+> index is made from were taken out. Proving times, cycle counts and
+> GPU counts are as they were; a cost follows from them as GPUs times seconds.
 
 All facts below were fetched in this session (20 Nov 2026, about 07:35-10:00 UTC). Nothing is filled from memory.
 Grades: **asserted** = a vendor/team reporting on its own system; **3rd-party** = measured by an independent party with a public method (named); **derived** = computed here from quoted inputs (arithmetic shown).
@@ -23,31 +28,31 @@ Raw downloads are under `<scratch>/crosscut-data/`; helper scripts under `resear
   - `proving_cycles` (optional): "Number of cycles taken to generate the proof."
   - Ethproofs verifies the proofs themselves (verifier packages per zkVM) but there is no code path that measures time or cycles independently: `app/api/v0/proofs/proved/route.ts` @ a8f6020 stores `...restProofPayload` as sent.
 - **Cost per proof is NOT what the operator paid.** It is computed by Ethproofs from the self-reported time, the cluster's declared GPU count, and a market price index:
-  - Blog, "The Ethproofs Prover Personas & GPU Price Indices", Fara Woolf, December 16, 2025, https://ethproofs.org/blog/the-ethproofs-prover-personas-gpu-price-indices : "cost_per_proof = ( num_gpus × selected_gpu_index ) × ( proving_time_ms / 3,600,000 )". Index method: "Query Vast.ai / Filter to RTX 5090 / Filter to host reliability ≥ 99.9% / Include all regions / Collect hourly prices / Use the median". "These indices do not attempt to model: capex amortization / cooling and other facilities / opex costs / geographic electricity pricing / operator-specific margins".
+  - Blog, "The Ethproofs Prover Personas & GPU Price Indices", Fara Woolf, December 16, 2025, https://ethproofs.org/blog/the-ethproofs-prover-personas-gpu-price-indices : "cost_per_proof = ( num_gpus × selected_gpu_index ) × ( proving_time_ms / 3,600,000 )". Index method, as the post describes it (summarised, not quoted): the hourly prices of the RTX 5090 offers of one GPU rental marketplace, which the post names, on hosts of at least 99.9 % reliability in all regions, and of these the median. "These indices do not attempt to model: capex amortization / cooling and other facilities / opex costs / geographic electricity pricing / operator-specific margins".
   - Same formula in SQL, `supabase/migrations/0074_cluster-summary-mv.sql` @ a8f6020: `sum(c.num_gpus::double precision * gpi.hourly_price * (p.proving_time::numeric / (1000.0 * 60::numeric * 60::numeric))) / count(p.proof_id) AS avg_cost_per_proof, avg(p.proving_time) AS avg_proving_time`, joined to `proofs_excluding_downtime` with `proof_status = 'proved'`. There is **no time window**: the "avg time" and "avg cost" columns on https://ethproofs.org/clusters are averages over **every proved proof the cluster has ever submitted** (minus blocks inside declared downtime incidents), refreshed every 5 minutes.
-  - Price index refresh (`supabase/migrations/0055_fix-gpu-price-index-cron.sql`): weekly cron `'0 0 * * 1'`, `gpu_model TEXT := 'RTX 5090'`, Vast.ai on-demand verified offers, `percentile_cont(0.5)` of `dph_total`.
-  - Index value attached to every proof read today: `"gpu_price_index":{"id":45,"gpu_name":"RTX 5090","hourly_price":0.602074,"created_at":"2026-11-16T00:02:00.016926+00:00"}` i.e. **US$0.602074 per RTX 5090 GPU-hour** (week of 16 Nov 2026). Also https://ethproofs.org/api/metrics/gpu-price : `[{"week":"2026-11-16 00:00:00+00","avgGpuPrice":0.602074,"avgProofCost":0.00282949978032279}]`. (The Dec 2025 blog post said "Observed range to date: ~$0.37–$0.47 per GPU-hour".)
+  - Price index refresh (`supabase/migrations/0055_fix-gpu-price-index-cron.sql`): weekly cron `'0 0 * * 1'`, `gpu_model TEXT := 'RTX 5090'`, that marketplace's on-demand verified offers, `percentile_cont(0.5)` of the hourly price.
+  - The value of the index for the week of 16 Nov 2026, which every proof read that day carried, and the range the December 2025 post gives, stood here until 27 Nov 2026 and were taken out (D-014).
 - Hardware descriptions (`hardware_description`, `num_gpus`) are free-text / integers entered by the team (`lib/api/clusters.ts` `updateClusterMetadata`), i.e. self-declared.
 
 ### 1.1 Cluster table as published (https://ethproofs.org/clusters, fetched 2026-11-20 07:35 UTC)
 
-Exact values from the page's embedded data (`"avg_time"` in ms, `"avg_cost"` in US$; all-time averages as explained above). All 11 active clusters are listed; every one declares NVIDIA RTX 5090s.
+Exact values from the page's embedded data (`"avg_time"` in ms; all-time averages as explained above). The page's `"avg_cost"` column was taken out on 27 Nov 2026 (D-014). All 11 active clusters are listed; every one declares NVIDIA RTX 5090s.
 
-| Cluster name (as published) | Team | zkVM + version | ISA | `num_gpus` | `hardware_description` (exact) | Prover type label | Guest | `avg_time` ms (all-time) | `avg_cost` US$ (all-time) | Cluster `created_at` (start of the all-time range) |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Airbender v3 4x5090 | MatterLabs | ZKsync Airbender v3 0.1.0 | rv32im | 4 | "4x5090" | 1:1 Multi-GPU Cloud | ZKsync OS | 2573.8695866358544 | 0.00175766132244376 | 2026-10-04 |
-| Axiom 16x5090 | Axiom | OpenVM 2.1 Preview 2.1.0-preview | rv64im_zicclsm | 16 | "16x NVIDIA 5090s" | 1:1 Multi-GPU Cloud | revm | 3230.162336020341 | 0.00970930375382335 | 2026-04-07 |
-| Zilkworm Airbender v3 2x5090 on-prem | MatterLabs | ZKsync Airbender v3 0.1.0 | rv32im | 2 | "2x NVIDIA RTX 5090, AMD Ryzen Threadripper 9960X 24-core, 128GB RAM, on-prem single node" | 1:1 Multi-GPU On-Prem | zilkworm | 3425.753573149189 | 0.00122163279833486 | 2026-10-14 |
-| zkDTVM 4x5090 | AntChain OpenLabs | zkDTVM 0.8.0 | rv32im | 4 | "5090" | 1:1 Multi-GPU Cloud | evmone | 4708.366411234655 | 0.00321382694689551 | 2026-08-13 |
-| ZisK 2x5090 | ZisK | ZisK 1.4.0-alpha | rv64ima | 2 | "2x NVIDIA 5090 32GB GPUs, AMD Ryzen Threadripper PRO 9965WX 24-Cores" | 1:10 Multi-GPU On-Prem | ziskethone | 5434.767047255783 | 0.00187184676332516 | 2026-07-22 |
-| Pico 3.1 4x5090 | Brevis | Pico 3.1.2 | rv64im | 4 | "4x NVIDIA GeForce RTX 5090 32GB GPUs, AMD EPYC 9575F" | 1:1 Multi-GPU Cloud | revm | 5869.483136708049 | 0.00413182993807208 | 2026-10-20 |
-| **Airbender v3 1x5090** | MatterLabs | ZKsync Airbender v3 0.1.0 | rv32im | **1** | "1x5090" | 1:1 Multi-GPU Cloud (label; it is one GPU) | ZKsync OS | 6045.515760242804 | 0.0010475230470575 | 2026-10-12 |
-| Zisk 4x5090 | ZisK | ZisK 1.4.0-alpha | rv64ima | 4 | null | 1:1 Multi-GPU Cloud | ziskethone | 7220.429375442703 | 0.00627402629151877 | 2025-11-17 |
-| Pico 3.1 2x5090 | Brevis | Pico 3.1.2 | rv64im | 2 | "2x NVIDIA GeForce RTX 5090 32GB GPUs" | 1:1 Multi-GPU On-Prem (label) | revm | 8636.325654450262 | 0.00296013868783418 | 2026-11-12 |
-| Ziren 4X5090 | ZKM | Ziren 2.0.0 | MIPS | 4 | "Ziren V2 Preview by ZKM" | 1:1 Multi-GPU On-Prem | (none) | 8724.171091287039 | 0.00631130236433739 | 2026-10-18 |
-| Succinct Twin Peaks 2x5090 | Succinct | SP1 6.3.1 | rv64im | 2 | "2 x NVIDIA GeForce RTX 5090" | 1:10 Multi-GPU On-Prem | revm | 29066.253194275858 | 0.00949247099435436 | 2026-08-03 |
+| Cluster name (as published) | Team | zkVM + version | ISA | `num_gpus` | `hardware_description` (exact) | Prover type label | Guest | `avg_time` ms (all-time) | Cluster `created_at` (start of the all-time range) |
+|---|---|---|---|---|---|---|---|---|---|
+| Airbender v3 4x5090 | MatterLabs | ZKsync Airbender v3 0.1.0 | rv32im | 4 | "4x5090" | 1:1 Multi-GPU Cloud | ZKsync OS | 2573.8695866358544 | 2026-10-04 |
+| Axiom 16x5090 | Axiom | OpenVM 2.1 Preview 2.1.0-preview | rv64im_zicclsm | 16 | "16x NVIDIA 5090s" | 1:1 Multi-GPU Cloud | revm | 3230.162336020341 | 2026-04-07 |
+| Zilkworm Airbender v3 2x5090 on-prem | MatterLabs | ZKsync Airbender v3 0.1.0 | rv32im | 2 | "2x NVIDIA RTX 5090, AMD Ryzen Threadripper 9960X 24-core, 128GB RAM, on-prem single node" | 1:1 Multi-GPU On-Prem | zilkworm | 3425.753573149189 | 2026-10-14 |
+| zkDTVM 4x5090 | AntChain OpenLabs | zkDTVM 0.8.0 | rv32im | 4 | "5090" | 1:1 Multi-GPU Cloud | evmone | 4708.366411234655 | 2026-08-13 |
+| ZisK 2x5090 | ZisK | ZisK 1.4.0-alpha | rv64ima | 2 | "2x NVIDIA 5090 32GB GPUs, AMD Ryzen Threadripper PRO 9965WX 24-Cores" | 1:10 Multi-GPU On-Prem | ziskethone | 5434.767047255783 | 2026-07-22 |
+| Pico 3.1 4x5090 | Brevis | Pico 3.1.2 | rv64im | 4 | "4x NVIDIA GeForce RTX 5090 32GB GPUs, AMD EPYC 9575F" | 1:1 Multi-GPU Cloud | revm | 5869.483136708049 | 2026-10-20 |
+| **Airbender v3 1x5090** | MatterLabs | ZKsync Airbender v3 0.1.0 | rv32im | **1** | "1x5090" | 1:1 Multi-GPU Cloud (label; it is one GPU) | ZKsync OS | 6045.515760242804 | 2026-10-12 |
+| Zisk 4x5090 | ZisK | ZisK 1.4.0-alpha | rv64ima | 4 | null | 1:1 Multi-GPU Cloud | ziskethone | 7220.429375442703 | 2025-11-17 |
+| Pico 3.1 2x5090 | Brevis | Pico 3.1.2 | rv64im | 2 | "2x NVIDIA GeForce RTX 5090 32GB GPUs" | 1:1 Multi-GPU On-Prem (label) | revm | 8636.325654450262 | 2026-11-12 |
+| Ziren 4X5090 | ZKM | Ziren 2.0.0 | MIPS | 4 | "Ziren V2 Preview by ZKM" | 1:1 Multi-GPU On-Prem | (none) | 8724.171091287039 | 2026-10-18 |
+| Succinct Twin Peaks 2x5090 | Succinct | SP1 6.3.1 | rv64im | 2 | "2 x NVIDIA GeForce RTX 5090" | 1:10 Multi-GPU On-Prem | revm | 29066.253194275858 | 2026-08-03 |
 
-Grade for every cell: **asserted** (time/cycles/hardware self-reported by each team; cost = Ethproofs formula applied to the self-reported time).
+Grade for every cell: **asserted** (time/cycles/hardware self-reported by each team).
 Caveat on "all-time": the Zisk 4x5090 and Axiom rows span many zkVM versions (cluster created Nov 2025 / Apr 2026), so their all-time averages are well above their current figures (see 1.2).
 
 **RISC Zero / Boundless: not found as a live prover.** https://ethproofs.org/teams/risc-zero (fetched 2026-11-20) shows "multi-GPU performance proofs - avg cost - avg time -", "single-GPU performance proofs - ...", "active clusters ... no results". https://ethproofs.org/zkvms lists "R0VM RISC Zero 0 / 12 provers ... 3.0.3 rv32im" under "zkVMs, inactive"; embedded data: `"name":"R0VM" ... "versions":[{"id":16,"zkvm_id":6,"version":"3.0.3","created_at":"2025-09-03T12:54:13.273389+00:00"} ... "activeClusters":0`. No proving time or cost is published for RISC Zero today.
@@ -60,23 +65,23 @@ Data: `GET https://ethproofs.org/api/blocks?page_index=0..11&page_size=100` fetc
 
 **Gas per block in this window (site-stated `gas_used`):** mean 30,355,017; median 28,826,917; p10 12,610,274; p90 50,706,121; max 59,999,724; min 0. Transactions per block: mean 244.2, median 236. (Sample block row: `{"block_number":26454870,"timestamp":"2026-11-20 07:39:47+00","gas_used":39386121,"transaction_count":290,...}`.)
 
-Per cluster, same window (all **derived** from self-reported per-proof values; "Mcyc/s" = sum of `proving_cycles` / sum of `proving_time`; per-GPU = that / `num_gpus`; cost = `num_gpus × 0.602074 × ms / 3,600,000`):
+Per cluster, same window (all **derived** from self-reported per-proof values; "Mcyc/s" = sum of `proving_cycles` / sum of `proving_time`; per-GPU = that / `num_gpus`; the two cost columns, computed from the price index, were taken out on 27 Nov 2026, D-014):
 
-| Cluster | GPUs (RTX 5090) | n proofs | mean ms | median ms | p90 ms | max ms | mean cycles/block | median cycles/block | cluster Mcyc/s | per-GPU Mcyc/s | cycles per gas | Mgas/s (cluster) | mean cost $ | median cost $ |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Axiom 16x5090 (OpenVM 2.1.0-preview) | 16 | 1196 | 2375 | 2228 | 3110 | 4199 | 203.8M | 194.6M | 85.82 | 5.36 | 6.71 | 12.78 | 0.006355 | 0.005962 |
-| Airbender v3 4x5090 | 4 | 1196 | 2787 | 2765 | 3726 | 5209 | 209.0M | 200.5M | 75.00 | 18.75 | 6.89 | 10.89 | 0.001865 | 0.001850 |
-| Zisk 4x5090 (ZisK 1.4.0-alpha) | 4 | 1196 | 3204 | 3112 | 4104 | 5740 | 62.28M | 59.17M | 19.44 | 4.86 | 2.05 | 9.47 | 0.002144 | 0.002082 |
-| Zilkworm Airbender v3 2x5090 | 2 | 1196 | 3368 | 3354 | 4447 | 8100 | 151.7M | 143.2M | 45.04 | 22.52 | 5.00 | 9.01 | 0.001127 | 0.001122 |
-| ZisK 2x5090 (ZisK 1.4.0-alpha) | 2 | 1195 | 4608 | 4461 | 5893 | 8260 | 62.28M | 59.11M | 13.52 | 6.76 | 2.05 | 6.59 | 0.001541 | 0.001492 |
-| zkDTVM 4x5090 | 4 | 1196 | 4751 | 4628 | 6880 | 13054 | 251.7M | 241.0M | 52.99 | 13.25 | 8.29 | 6.39 | 0.003178 | 0.003096 |
-| Pico 3.1 4x5090 (Pico 3.1.2) | 4 | 1196 | 5113 | 4917 | 7085 | 13009 | 160.7M | 154.5M | 31.43 | 7.86 | 5.29 | 5.94 | 0.003420 | 0.003289 |
-| **Airbender v3 1x5090** | **1** | 1196 | 5960 | 5828 | 8167 | 11913 | 209.0M | 200.5M | 35.08 | **35.08** | 6.89 | 5.09 | 0.000997 | 0.000975 |
-| Ziren 4X5090 (MIPS) | 4 | 1192 | 7105 | 6816 | 9810 | 18588 | 223.4M | 211.6M | 31.44 | 7.86 | 7.36 | 4.27 | 0.004753 | 0.004560 |
-| Pico 3.1 2x5090 | 2 | 120 (blocks ≡ 0 mod 10 only) | 8295 | 7978 | 12136 | 20461 | 159.6M | 150.8M | 19.24 | 9.62 | 5.34 | 3.60 | 0.002774 | 0.002669 |
-| Succinct Twin Peaks 2x5090 (SP1 6.3.1) | 2 | 120 (blocks ≡ 0 mod 10 only) | 29295 | 27060 | 44394 | 112061 | 472.1M | 400.5M | 16.12 | 8.06 | 15.80 | 1.02 | 0.009799 | 0.009051 |
+| Cluster | GPUs (RTX 5090) | n proofs | mean ms | median ms | p90 ms | max ms | mean cycles/block | median cycles/block | cluster Mcyc/s | per-GPU Mcyc/s | cycles per gas | Mgas/s (cluster) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Axiom 16x5090 (OpenVM 2.1.0-preview) | 16 | 1196 | 2375 | 2228 | 3110 | 4199 | 203.8M | 194.6M | 85.82 | 5.36 | 6.71 | 12.78 |
+| Airbender v3 4x5090 | 4 | 1196 | 2787 | 2765 | 3726 | 5209 | 209.0M | 200.5M | 75.00 | 18.75 | 6.89 | 10.89 |
+| Zisk 4x5090 (ZisK 1.4.0-alpha) | 4 | 1196 | 3204 | 3112 | 4104 | 5740 | 62.28M | 59.17M | 19.44 | 4.86 | 2.05 | 9.47 |
+| Zilkworm Airbender v3 2x5090 | 2 | 1196 | 3368 | 3354 | 4447 | 8100 | 151.7M | 143.2M | 45.04 | 22.52 | 5.00 | 9.01 |
+| ZisK 2x5090 (ZisK 1.4.0-alpha) | 2 | 1195 | 4608 | 4461 | 5893 | 8260 | 62.28M | 59.11M | 13.52 | 6.76 | 2.05 | 6.59 |
+| zkDTVM 4x5090 | 4 | 1196 | 4751 | 4628 | 6880 | 13054 | 251.7M | 241.0M | 52.99 | 13.25 | 8.29 | 6.39 |
+| Pico 3.1 4x5090 (Pico 3.1.2) | 4 | 1196 | 5113 | 4917 | 7085 | 13009 | 160.7M | 154.5M | 31.43 | 7.86 | 5.29 | 5.94 |
+| **Airbender v3 1x5090** | **1** | 1196 | 5960 | 5828 | 8167 | 11913 | 209.0M | 200.5M | 35.08 | **35.08** | 6.89 | 5.09 |
+| Ziren 4X5090 (MIPS) | 4 | 1192 | 7105 | 6816 | 9810 | 18588 | 223.4M | 211.6M | 31.44 | 7.86 | 7.36 | 4.27 |
+| Pico 3.1 2x5090 | 2 | 120 (blocks ≡ 0 mod 10 only) | 8295 | 7978 | 12136 | 20461 | 159.6M | 150.8M | 19.24 | 9.62 | 5.34 | 3.60 |
+| Succinct Twin Peaks 2x5090 (SP1 6.3.1) | 2 | 120 (blocks ≡ 0 mod 10 only) | 29295 | 27060 | 44394 | 112061 | 472.1M | 400.5M | 16.12 | 8.06 | 15.80 | 1.02 |
 
-Arithmetic example (Airbender v3 1x5090): sum of cycles / sum of seconds over 1,196 proofs = 35.08 M cycles/s; equivalently mean 209.0M cycles / mean 5.960 s = 35.07 M/s. Cost: 1 × 0.602074 × 5960 / 3,600,000 = US$0.000997.
+Arithmetic example (Airbender v3 1x5090): sum of cycles / sum of seconds over 1,196 proofs = 35.08 M cycles/s; equivalently mean 209.0M cycles / mean 5.960 s = 35.07 M/s.
 Sample raw row (Airbender 1x5090): `{"proof_id":31583493,"block_number":26454866,"proof_status":"proved","proving_cycles":282421537,"proving_time":7171,"size_bytes":992764,...}` → 282.4M cycles in 7.171 s = 39.4 M cycles/s on one RTX 5090.
 Sample raw row (SP1 6.3.1, 2x5090): `{"proof_id":31583314,"block_number":26454860,"proving_cycles":107959452,"proving_time":9752,"size_bytes":1272546,...}` → 11.07 M cycles/s on two 5090s.
 
@@ -100,10 +105,10 @@ Second, independent read (per-cluster endpoint `GET /api/clusters/{id}/proofs?pa
 
 ### 1.3 Site-wide aggregates (all provers pooled)
 
-- https://ethproofs.org/api/stats/proofs/daily?days=90 (fetched 2026-11-20): 91 daily rows, 2026-08-22 .. 2026-11-20, 3,343,295 proofs. First row `{"date":"2026-08-22 00:00:00+00","avg_cost":0.00539262717938938,"median_cost":0.00487103096888889,"avg_latency":8992,"median_latency":3554,"total_proofs":17632}`; 19 Nov 2026 row `{"date":"2026-11-19 00:00:00+00","avg_cost":0.00291200209725154,"median_cost":0.00216495775833333,"avg_latency":4723,"median_latency":4073,"total_proofs":64024}`. Derived: last 7 full days (13-19 Nov) proof-weighted mean latency 4,637 ms, median of daily medians 3,852 ms, proof-weighted mean cost US$0.00292; last 30 full days 4,963 ms / $0.00338; 90 days 5,620 ms / $0.00379.
-- https://ethproofs.org/api/metrics/summary: `"multiGpu":{"avgLatency":4797.683744245214,"avgCost":0.00296587314826299,...},"singleGpu":{"avgLatency":0,"avgCost":0,...},"multiGpuProverCount":11,"singleGpuProverCount":0` — the site has **no prover registered under its "single-GPU (1:100)" persona**; the one-GPU Airbender cluster is filed under the multi-GPU 1:1 persona.
+- https://ethproofs.org/api/stats/proofs/daily?days=90 (fetched 2026-11-20): 91 daily rows, 2026-08-22 .. 2026-11-20, 3,343,295 proofs. First row: `"date":"2026-08-22 00:00:00+00"`, `"avg_latency":8992,"median_latency":3554,"total_proofs":17632`; 19 Nov 2026 row: `"avg_latency":4723,"median_latency":4073,"total_proofs":64024` (each row also carries an average and a median cost, taken out on 27 Nov 2026, D-014). Derived: last 7 full days (13-19 Nov) proof-weighted mean latency 4,637 ms, median of daily medians 3,852 ms; last 30 full days 4,963 ms; 90 days 5,620 ms.
+- https://ethproofs.org/api/metrics/summary: `"multiGpu":{"avgLatency":4797.683744245214,...},"singleGpu":{"avgLatency":0,...},"multiGpuProverCount":11,"singleGpuProverCount":0` — the site has **no prover registered under its "single-GPU (1:100)" persona**; the one-GPU Airbender cluster is filed under the multi-GPU 1:1 persona.
 - Weekly average proving time per zkVM (embedded in https://ethproofs.org/zkvms, "performance trajectory"), ms: OpenVM 2.1 Preview 2,497 (wk of 2026-07-27) → 2,426 (wk of 2026-11-16), 17 weeks; SP1 28,926 (2026-08-03) → 30,019 (2026-11-16), 15 weeks, range 27,832-30,551; ZKsync Airbender v3 2,351 (2026-09-28) → 4,170 (2026-11-16) (the rise coincides with the 1x5090 and 2x5090 clusters joining on 12-14 Oct; this series pools clusters); ZisK 3,913 (2026-10-26) → 4,009; Pico 5,487 (2026-11-09) → 5,541; zkDTVM 5,375 (2026-08-31) → 4,856; Ziren 9,173 (2026-11-02) → 7,427.
-- Ethproofs blog, "Ethproofs 2025 Review & 2026 Roadmap", Fara Woolf and Will Corcoran, December 16, 2025, https://ethproofs.org/blog/ethproofs-2025-review-2026-roadmap : "Site-wide metrics (Jan 28 → Dec 17, 2025): Average latency: 16m 44s → ~60s / Average cost: $1.69 → $0.0376"; "Single-GPU proving crossed the one-minute mark / Down from ~16 minutes at launch"; north-star targets "≤10s P99 latency, ≤10kW power, ≤$100k CAPEX, ≤300KiB proofs, and fully open stacks"; "With L1 gas limits expected to rise ~3× in 2026".
+- Ethproofs blog, "Ethproofs 2025 Review & 2026 Roadmap", Fara Woolf and Will Corcoran, December 16, 2025, https://ethproofs.org/blog/ethproofs-2025-review-2026-roadmap : "Site-wide metrics (Jan 28 → Dec 17, 2025): Average latency: 16m 44s → ~60s" (the post gives the average cost beside it; taken out on 27 Nov 2026, D-014); "Single-GPU proving crossed the one-minute mark / Down from ~16 minutes at launch"; north-star targets "≤10s P99 latency, ≤10kW power, ≤$100k CAPEX, ≤300KiB proofs, and fully open stacks"; "With L1 gas limits expected to rise ~3× in 2026".
 
 ### 1.4 Caveats specific to ethproofs
 

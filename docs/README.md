@@ -76,8 +76,9 @@ path B from one operation to a small set.
 `../model/model.py` and `../model/designs.py` print every derived figure of the estimates; the scripts
 `m0_sp1.py`, `m1_products.py`, `m1_runs.py`, `m2_guest.py`, `m3_checked.py`, `m4_tamper.py` and `m5_proof.py`
 beside them print the figures derived from the runs of the milestones, and `m3_bounds.py` the bounds of the
-sums inside the check. `explainer.html` is a self-contained page with an analogy and an interactive
-demo for each design; open it in a browser.
+sums inside the check. `explainer.html` is a single page with an analogy and an interactive
+demo for each design; open it in a browser. It asks Google Fonts for its typefaces and works without them; it
+loads nothing else. Its figures are estimates for Llama 3.1 8B, dated on the page.
 
 ## Solid, borrowed, guessed
 

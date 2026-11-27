@@ -5,7 +5,7 @@
 # local executor; nothing is proved and no GPU is used.
 #
 # Run from anywhere:   scripts/m0-exit-test.sh
-# Prerequisites:       README.md, "Set up".
+# Prerequisites:       BUILDING.md, "Set up".
 # Run time and memory: the script prints its own wall time at the end, and the peak memory of each
 #                      100 MB run beside it. The figures of the recorded run, and of a first run
 #                      that also compiles the SP1 SDK, are in research/runs/M0-exit-test.md.

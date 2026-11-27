@@ -285,24 +285,33 @@ def full_request_rates(records=None):
     return out
 
 
+def design1():
+    """Design 1 on the full request, proved on the card of the proofs (projected): the run of milestone M2
+    that it starts from, its projected cycles and prover gas, and for each proof of the full request whose
+    rate is used (record, seconds of proving, seconds of design 1 at that proof's cycles per second, and at its
+    prover gas per second)."""
+    m2 = load("m2_guest").recorded()
+    cycles = m2["full_request_projected"]
+    gas = cycles * m2["gas"] / m2["cycles"]
+    rows = [(where, prove, cycles / (c / prove), gas / (g / prove), c, g) for where, prove, c, g in full_request_rates()]
+    return m2, cycles, gas, rows
+
+
 def print_design1(b):
     """Design 1 on the full request, proved on the card of the proofs: projected."""
     n = FULL[0]
     if n not in b:
         sys.exit(f"no serving time of {n} + {n} tokens")
     best = b[n][0]
-    m2 = load("m2_guest").recorded()
-    cycles = m2["full_request_projected"]
+    m2, cycles, gas, rows = design1()
     per_cycle = m2["gas"] / m2["cycles"]
-    gas = cycles * per_cycle
     print(f"== design 1, the forward pass as ordinary code, on the request of {n} + {n} tokens, proved on the card "
           f"of the proofs (projected: design 1 was neither run on this request nor proved)")
     print(f"  cycles {cycles:.3e} (projected by model/m2_guest.py from the run of milestone M2, "
           f"{m2['prompt']} + {m2['reply']} tokens); prover gas {gas:.3e} PGU, at the {per_cycle:.4f} PGU per cycle "
           f"of that run ({m2['gas']:,d} PGU over {m2['cycles']:,d} cycles, measured)")
     times, ours = [], []
-    for where, prove, c, g in full_request_rates():
-        by_cycles, by_gas = cycles / (c / prove), gas / (g / prove)
+    for where, prove, by_cycles, by_gas, c, g in rows:
         times += [by_cycles, by_gas]
         ours.append((where, prove, by_cycles, by_gas))
         print(f"  at the rate of the proof in {where}, {prove:.3f} s of proving of {c:,d} cycles and {g:,d} PGU "

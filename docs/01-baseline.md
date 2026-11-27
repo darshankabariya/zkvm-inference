@@ -112,8 +112,10 @@ What this means for the workload:
 - The 8 GB model fits in one guest only in SP1 and Jolt, and there only by address space. Everywhere else the
   proof must be cut at least per layer (218 MB of weights), with the activations hashed across the cut.
 - One layer is 3.8 x 10^11 to 1.1 x 10^12 cycles. That is 6 to 17 ZisK executions (2^36 steps each), about
-  1,000 Airbender runs (2^30), and 176 or more Jolt proofs (2^31) with nothing to join them.
-- SP1's prover network caps a request at 10^12 prover gas; the request is 1.1 x 10^13 to 3.5 x 10^13 (derived).
+  1,000 Airbender runs (2^30), and 176 or more Jolt proofs (2^31) with nothing to join them (all three counts
+  derived from each system's own limit; estimates for a workload none of them was built for).
+- SP1's prover network caps a request at 10^12 prover gas (its FAQ, fetched 20 Nov 2026;
+  `../research/evidence/sp1-findings.md`, E1); the request is 1.1 x 10^13 to 3.5 x 10^13 (derived).
 
 ### 3.2 Trace cells per cycle for this instruction mix
 

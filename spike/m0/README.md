@@ -23,7 +23,7 @@ Versions: SP1 crates `sp1-sdk`, `sp1-build` and `sp1-zkvm` 6.10.0 from crates.io
 
 ## Run
 
-Prerequisites are in the root `README.md`, "Set up". From the repository root:
+Prerequisites are in `BUILDING.md`, "Set up". From the repository root:
 
 ```
 scripts/m0-exit-test.sh                       # every measurement below; 36 s in the recorded run

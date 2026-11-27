@@ -2,7 +2,9 @@
 
 **Status, 21 Nov 2026:** decided. Direction B (design 2) on GPT-2 124M is the first build (`DECISIONS.md`,
 D-006). Directions A, E and G became its early milestones (`BUILD-PLAN.md`), and G's comparison is
-`docs/04-zkvm-choice.md`. C, D and F remain open for later. The text below is kept as written.
+`docs/04-zkvm-choice.md`. C, D and F remain open for later. The text below is kept as written, but for two
+costs that were stated in dollars at a rental index and are stated in GPU time since 27 Nov 2026 (`DECISIONS.md`,
+D-014).
 
 Candidate directions after the collection phase. The plan is to choose **one** and take it to a result
 (`ROADMAP.md`). Each entry says what it tests, the first step, what it costs, when it is done, and what
@@ -15,7 +17,7 @@ could sink it. Costs are estimates.
 - **First step:** a small integer forward pass (one transformer layer, then GPT-2 124M) as a guest program;
   read the cycle counter of one zkVM's executor. No GPU needed.
 - **Then:** prove one slice on a rented GPU and compare cycles per second with the published rate.
-- **Cost:** days of work; cycle counts cost nothing; a GPU slice is a few dollars
+- **Cost:** days of work; cycle counts cost nothing; a GPU slice is minutes to hours of one GPU
   (`docs/02-designs.md`, GPT-2 table).
 - **Done when:** instructions per multiply-accumulate and cycles per second for this workload are measured on
   at least one zkVM, and `docs/01-baseline.md` is updated with the grade "measured".
@@ -28,7 +30,7 @@ could sink it. Costs are estimates.
 - **First step:** implement the check of `specs/SPEC-0002-checked-matmul.md` for one weight matrix as guest
   code; count cycles per field multiply-accumulate; compare with the assumed 15.
 - **Then:** one full layer with hints; then GPT-2 end to end.
-- **Cost:** one to three weeks to a first end-to-end proof of a small model; under a dollar of GPU time per
+- **Cost:** one to three weeks to a first end-to-end proof of a small model; under an hour of GPU time per
   GPT-2 reply.
 - **Done when:** a verifier accepts a proof for a real small model and rejects a tampered weight, prompt and
   reply; the cost per reply is measured.

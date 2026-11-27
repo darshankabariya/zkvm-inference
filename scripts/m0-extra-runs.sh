@@ -7,7 +7,7 @@
 # Nothing is proved and no GPU is used.
 #
 # Run from anywhere:   scripts/m0-extra-runs.sh
-# Prerequisites:       README.md, "Set up". Builds spike/m0 if that has not been done.
+# Prerequisites:       BUILDING.md, "Set up". Builds spike/m0 if that has not been done.
 # Run time and memory: the script prints its own wall time at the end and the peak memory of each
 #                      run beside it; the recorded figures are in research/runs/M0-exit-test.md,
 #                      section 7.

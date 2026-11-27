@@ -4,6 +4,9 @@
 # root from a folder that holds this script, scripts/serve-gemma3.py and a folder `gemma3` with the
 # model's files and a file SHA256SUMS over them:
 #
+# Gemma 3 270M is Google's model, released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms)
+# with the Gemma Prohibited Use Policy; whoever copies its files to a machine and runs this is bound by both.
+#
 #   bash serve-gemma3-gpu.sh
 #
 # The method and the commands are those of scripts/serve-gpt2-gpu.sh, which measured GPT-2 124M

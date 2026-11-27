@@ -37,7 +37,7 @@ wherever a figure could be read as a ranking. Why: fairness, and accuracy.
 
 The first prover uses design 2 (the guest checks each matmul by random projection) on GPT-2 124M. Why: no
 prover change, so it matches the thesis; the model is small and released under OpenAI's Modified MIT License; estimated compute is
-under a dollar per reply. Architecture in `plan/ARCHITECTURE.md`, milestones in `plan/BUILD-PLAN.md`.
+under an hour of one GPU per reply (stated in dollars at a rental index until 27 Nov 2026; D-014). Architecture in `plan/ARCHITECTURE.md`, milestones in `plan/BUILD-PLAN.md`.
 Reopen if: a stop rule in the build plan fires. This settles P-3 and P-5.
 
 ### D-007. First zkVM: SP1 (21 Nov 2026)
@@ -222,11 +222,10 @@ measured on a rented machine, and another restricts values derived from its pric
 
 - Proving and serving times stay published, as measured on "one rented NVIDIA L40S", with no provider named. They are
   measurements of this repository's own programs, not an index or a comparison of the provider's market.
-- No tracked file names the rental provider. Milestone M11 rewords H13 and `research/evidence/crosscut-findings.md`,
-  section 1.0, so that the terms are summarised as "the rental provider's terms"; the full reading is kept outside
-  the repository.
+- No tracked file names the rental provider. Milestone M11 rewords H13 so that the terms are summarised as "the
+  rental provider's terms"; the full reading is kept outside the repository.
 - No dollar figure computed from a provider's prices. The RTX 5090 rental index (from ethproofs, made from the
-  provider's offers) and the figures computed from it are replaced by GPU-hours, or by the inference-proofs
+  offers of a rental marketplace) and the figures computed from it are replaced by GPU-hours, or by the inference-proofs
   benchmark's own reference price per H200-hour where a dollar figure is needed, cited with its release.
 - History is not rewritten by this decision: M11 lists the commits that name the provider, and the owner decides.
 

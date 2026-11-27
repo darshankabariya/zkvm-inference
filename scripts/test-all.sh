@@ -24,9 +24,11 @@
 # not the one they were recorded with: their records stay as history.
 #
 # Not run by it: scripts/m5-gpu-verify.sh on a proof made on the GPU machine (part B of M5), because no
-# proof is tracked. Step 9 runs that script with a stand-in for the verifier.
+# proof is tracked. Step 9 runs that script with a stand-in for the verifier. Nor scripts/verify-release.sh,
+# which verifies the two proofs published with a release and downloads them: BUILDING.md, "Verify the
+# published proofs".
 #
-# Prerequisites: README.md, "Set up" (Rust, Python 3, the SP1 toolchain 6.10.0, protoc, uv), then
+# Prerequisites: BUILDING.md, "Set up" (Rust, Python 3, the SP1 toolchain 6.10.0, protoc, uv), then
 #   scripts/m1-setup.sh --env-only   for --quick (the Python environment of convert/), or
 #   scripts/m1-setup.sh              for everything (also downloads GPT-2 124M and converts it), and
 #   scripts/m10-setup.sh             for everything (Gemma 3 270M, under its own terms: BUILDING.md).
@@ -44,7 +46,7 @@ QUICK=0
 
 step() { printf '\n=== %s\n' "$*"; }
 
-step "1/17 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py)"
+step "1/17 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py); the figures of README.md and INTEGRATION.md are those of the records (model/public.py --check), and the four figures of README.md are what model/figures.py draws from them"
 python3 -I model/model.py >/dev/null
 python3 -I model/designs.py >/dev/null
 python3 -I model/m0_sp1.py >/dev/null
@@ -64,6 +66,8 @@ python3 -I model/m10_gemma3.py >/dev/null
 python3 -I model/m10_gemma3.py --runs >/dev/null
 python3 -I model/m10_gemma3.py --tamper >/dev/null
 python3 -I model/m10_touched.py >/dev/null
+python3 -I model/public.py --check >/dev/null
+python3 -I model/figures.py --check >/dev/null
 echo "ok"
 
 step "2/17 packed kernel equals the plain loop (model/kernels)"

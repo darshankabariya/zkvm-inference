@@ -2,7 +2,7 @@
 attachments/*
 !attachments/README.md
 
-# Build tools downloaded for this checkout only (protoc; see README, "Set up")
+# Build tools downloaded for this checkout only (protoc; see BUILDING.md, "Set up")
 .tools/
 
 # Python environment of convert/ (made by uv from convert/pyproject.toml and convert/uv.lock),
@@ -13,7 +13,7 @@ convert/dist/
 *.egg-info/
 
 # Output of the converter and of the tests: the integer weights file, float reference logits, reports.
-# Never tracked: the weights file is a derivative of the GPT-2 weights (see README, "Set up").
+# Never tracked: the weights file is a derivative of the GPT-2 weights (see BUILDING.md, "Set up").
 out/
 
 # Build output and caches

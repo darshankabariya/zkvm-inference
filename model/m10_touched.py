@@ -5,8 +5,10 @@ Run: python3 -I model/m10_touched.py [BASE [HEAD]]
 
 Everything it prints is derived from `git diff --numstat BASE HEAD`: for each file the lines added and the
 lines removed, as git counts them. BASE is the commit of `main` that milestone M10 started from, the merge
-of pull request #20; HEAD is the commit to compare, the checked-out one by default. A file that git counts
-as binary (a weights file of a synthetic model) has no lines and is counted as a file only; a symbolic
+of pull request #20; HEAD is the commit to compare. Since milestone M11 that is by default the commit that
+merged milestone M10 into `main`, so that later work is not counted as the second architecture's; until
+then it was the checked-out commit, which `python3 -I model/m10_touched.py a8e8ad0 HEAD` still gives. A file
+that git counts as binary (a weights file of a synthetic model) has no lines and is counted as a file only; a symbolic
 link is one line, its target.
 
 The table is the evidence for the claim under test at M10, "a new model is a new program, not a new
@@ -21,6 +23,7 @@ import subprocess
 import sys
 
 BASE = "a8e8ad0"        # main at the start of milestone M10: the merge of pull request #20
+HEAD = "4101e01"        # main with milestone M10 in it: the merge of pull request #21
 
 # An area for every tracked path, first match first.
 AREAS = [
@@ -74,7 +77,7 @@ def area_of(path):
 
 def main():
     base = sys.argv[1] if len(sys.argv) > 1 else BASE
-    head = sys.argv[2] if len(sys.argv) > 2 else "HEAD"
+    head = sys.argv[2] if len(sys.argv) > 2 else HEAD
     base_id, head_id = git("rev-parse", "--short", base).strip(), git("rev-parse", "--short", head).strip()
     status = {}
     for line in git("diff", "--name-status", "--no-renames", base, head).splitlines():

@@ -1,20 +1,33 @@
 # Building, testing and reproducing
 
 How the repository is laid out, what to install, how to run every test, and how to reproduce every number. The
-short overview is [`README.md`](README.md); every measured table is in [`RESULTS.md`](RESULTS.md). Until
-24 Nov 2026 these sections were part of `README.md`; they were moved here unchanged, so records written before
-that date that cite `README.md`, "Set up" or "Set up, M5", mean the sections of those names below.
+short overview is [`README.md`](README.md); every measured table is in [`RESULTS.md`](RESULTS.md); what an
+operator would run is in [`INTEGRATION.md`](INTEGRATION.md), and how a model is added in
+[`ADDING-A-MODEL.md`](ADDING-A-MODEL.md). Until 24 Nov 2026 these sections were part of `README.md`; they were
+moved here unchanged, so records written before that date that cite `README.md`, "Set up" or "Set up, M5", mean
+the sections of those names below. The work was done in numbered milestones, M0 to M11, and this file and the
+records name them; the table of milestones is at the end of `RESULTS.md`.
+
+The fastest thing to try needs none of the set-up below: `scripts/verify-release.sh` verifies two real proofs
+with Rust, Python 3 and curl ("Verify the published proofs" below).
 
 ## Repository map
 
 ```
-README.md        the overview: why, what was found, how it would be used, what is next
+README.md        the overview: the idea, the two models proved, the four stages, the roadmap
 RESULTS.md       every measured table, milestone by milestone
 BUILDING.md      this file: layout, set-up, tests, reproducing the numbers
+INTEGRATION.md   for an operator: what a proof says, the commands that prove and verify, what it cost
+ADDING-A-MODEL.md  for a model author: the steps, written from what the second model took
+CONTRIBUTING.md  how to report an error in a number, and what a change must come with
+LICENSE-MIT, LICENSE-APACHE   the licence: either, at your option
 CLAUDE.md        rules for AI coding sessions in this repository
+release/         for each release, the SHA-256 of the proof files published with it and its notes; the
+                 proofs themselves are not tracked
 docs/            00 question and yardstick, 01 baseline, 02 designs, 03 prior art,
                  04 choice of zkVM, 05 open questions, 06 sources, FAQ, explainer.html;
-                 docs/README.md is the research map: start there
+                 docs/README.md is the research map: start there; figures/ holds the four figures of
+                 README.md, which model/figures.py writes
 specs/           draft specifications (what a proof states; the checked matmul; the integer GPT-2; since
                  milestone M10 the integer Gemma 3, a second architecture)
 plan/            roadmap, decisions, architecture and build plan of the first prover, earlier candidate
@@ -31,7 +44,9 @@ model/           the cost model: model.py (baseline), designs.py (design estimat
                  (the time to serve GPT-2 124M, and the multiple of serving cost of each proof), m7_guest.py
                  (cycles and prover gas of every step of M7), m10_gemma3.py (products, hints, weights file
                  and largest values of the integer Gemma 3, and the figures of its recorded runs beside
-                 GPT-2's), m10_touched.py (what the second architecture touched, from git)
+                 GPT-2's), m10_touched.py (what the second architecture touched, from git), public.py
+                 (the figures that README.md and INTEGRATION.md state, each from a record) and figures.py
+                 (the four figures of README.md, drawn from those)
 convert/         milestone M1, Python: converter from the published GPT-2 weights to the integer weights
                  file, NumPy reference of the integer forward pass, float reference, fidelity report;
                  since M3 also the check of the matrix products a second time in Python, as a test oracle;
@@ -72,7 +87,8 @@ scripts/         test-all.sh runs every test; m0-exit-test.sh, m1-exit-test.sh, 
                  runs of milestone M9 there, one configuration after another, and m10-gpu-runs.sh those of
                  milestone M10 (the scripts of M5 take --model gemma3); serve-gpt2.py and
                  serve-gpt2-gpu.sh measure the time to serve GPT-2 124M on a GPU machine, serve-gemma3.py
-                 and serve-gemma3-gpu.sh that of Gemma 3 270M; install-protoc.sh
+                 and serve-gemma3-gpu.sh that of Gemma 3 270M; install-protoc.sh; verify-release.sh
+                 verifies the two proofs published with a release
 research/        log of what was done, evidence files with quotes from primary sources, and runs/,
                  the transcripts of milestone exit tests and of the serving run
 attachments/     local copies of fetched pages and the downloaded files of GPT-2 and of Gemma 3; not
@@ -96,7 +112,16 @@ without `sudo`.
 | `uv` | the Python environment of `convert/` | https://docs.astral.sh/uv/getting-started/installation/ |
 | Python environment, GPT-2 124M, the integer weights file | the integer GPT-2 | `scripts/m1-setup.sh`; with `--env-only` it makes the environment with NumPy alone, which is enough for `scripts/test-all.sh --quick` |
 | Gemma 3 270M, its integer weights file | the second architecture (milestone M10); not needed for `scripts/test-all.sh --quick` | `scripts/m10-setup.sh`, after reading the paragraph on it below: the model has its own terms |
-| A git that keeps symbolic links | `crates/guest`, `crates/guest-gemma3`, `crates/verifier-gemma3` | the default on macOS and Linux. Not tried on Windows, where git makes links only if `core.symlinks` is set |
+| A git that keeps symbolic links | `crates/guest`, `crates/guest-gemma3`, `crates/verifier-gemma3` | the default on macOS and Linux; on Windows see below |
+
+**Symbolic links, and Windows.** `crates/guest`, `crates/guest-gemma3` and `crates/verifier-gemma3` reach other
+crates and source files through symbolic links, which git stores as links. They keep each guest program the
+same file in every checkout (`crates/README.md`, "The guest program and the folder of the checkout"). On macOS
+and Linux a clone has them. On Windows git makes them only if `core.symlinks` is true and the user may create
+links (Developer Mode, or an elevated shell): `git clone -c core.symlinks=true ...`. Without them those three
+folders do not build, and that includes both verifiers' second build and the script that verifies the published
+proofs. WSL is the other way. Nothing here was built or run on Windows: the code is tested on macOS (arm64)
+and, for proving on a GPU, on Linux (x86-64) only.
 
 What the SP1 installer does, as read before running it (details in `research/evidence/sp1-findings.md`,
 section H2): the first command puts the `sp1up` script in `~/.sp1/bin` and adds that folder to your shell
@@ -137,21 +162,37 @@ recorded one in a few integers; the tests then still compare the two implementat
 
 **Gemma 3 270M (milestone M10).** What `scripts/m10-setup.sh` does (it says so at its top; read it first).
 It adds SentencePiece to `convert/.venv`. It downloads the model's files into the ignored
-`attachments/raw/gemma3/`, anonymously, each checked against a size and a SHA-256 written in the script:
+`attachments/raw/gemma3/`, each checked against a size and a hash written in the script:
 `model.safetensors`, 536,223,056 bytes, `tokenizer.model`, and the configuration and tokenizer files that
 the float reference reads. Then it converts the weights into `out/gemma3-int.bin`, 273,120,524 bytes, also
 ignored, and prints its SHA-256, the model commitment.
 
 The model is Google's, released under the **Gemma Terms of Use** (https://ai.google.dev/gemma/terms), with
-the Gemma Prohibited Use Policy (https://ai.google.dev/gemma/prohibited_use_policy). Whoever runs the script
-downloads the model and is bound by those terms. Google's repository on Hugging Face,
-`google/gemma-3-270m`, hands its files out behind a form. The script takes them from a copy that has no
-form, `unsloth/gemma-3-270m`, at a pinned revision, and holds them to Google's: the SHA-256 of the weights
-and of `tokenizer.model` are the ones that Hugging Face publishes for Google's repository, which the script
-asks for without a token, and Google's `config.json` is made again from the copy's and has the git blob id
-published for it. The terms cover the model "regardless of the source that you obtained it from" (section
-1.1(c), quoted). What the model's files say, and what the terms ask of this repository, with short
-quotations: `research/evidence/gemma3-findings.md`.
+the Gemma Prohibited Use Policy (https://ai.google.dev/gemma/prohibited_use_policy). **Whoever runs the script
+downloads the model and is bound by those terms**, whichever source the files come from: the terms cover the
+model "regardless of the source that you obtained it from" (section 1.1(c), quoted). The script has two
+sources and says which one it used:
+
+1. **Google's repository on Hugging Face, `google/gemma-3-270m`**, which hands its files out behind a form.
+   If you have accepted the form on the model's page and logged in on this machine
+   (`convert/.venv/bin/hf auth login`, after a first run of the script has made the environment), the script
+   takes all seven files from there, with your login. It never reads, prints or stores a token. Each file is
+   held to what Hugging Face publishes for that repository at the pinned revision.
+2. **A copy that has no form, `unsloth/gemma-3-270m`**, at a pinned revision, without a token, when Google's
+   repository does not hand the files out. Its weights and its `tokenizer.model` are Google's files byte for
+   byte: their SHA-256 are the ones that Hugging Face publishes for Google's repository, which the script asks
+   for without a token. Google's `config.json` is made again from the copy's and has the git blob id published
+   for it. The copy's other tokenizer files are not Google's bytes; the float reference alone reads them, and
+   they are held to the token ids that `tokenizer.model` gives.
+
+**Every record in this repository was made from the second source**, the copy: the project's access to
+Google's repository was pending when the model was added (the owner's decision of 26 Nov 2026,
+`plan/DECISIONS.md`, D-015) and still pending on 27 Nov 2026. The first source was written at milestone M11.
+What was tried of it is that the script falls back when Google's repository refuses, that it stops when told
+to use that source alone, and that it stops on a file that is not the published one; a download from Google's
+repository that succeeds was not tried (`research/runs/M11-exit-test.md`). `M10_SOURCE=google` or
+`M10_SOURCE=copy` in front of the command takes one source only. What the model's files say, and what the
+terms ask of this repository, with short quotations: `research/evidence/gemma3-findings.md`.
 
 What is tracked of Gemma 3 270M and what is not follows the table above for GPT-2: no weights, no
 tokenizer or configuration file, no integer weights file, no hints and no proof; tracked are SHA-256
@@ -159,8 +200,34 @@ digests, token ids of this repository's own texts as the model's tokenizer gives
 that the converted model wrote (`tests/expected/gemma3-int.greedy.txt`, `tests/requests/gemma3-*.txt`), and
 counts in the transcripts.
 
-No GPU, Docker or account is needed. Tested on arm64 macOS only; on Linux the PyTorch package is much
-larger, which was not tried.
+No GPU, Docker or account is needed. The set-up above was tested on arm64 macOS only; on Linux the PyTorch
+package is much larger, which was not tried. The builds that prove on a GPU ran on x86-64 Linux ("Set up, M5").
+
+## Verify the published proofs
+
+Two proofs of the full request of 512 + 512 tokens are published with the release `v0.1.0`, one of GPT-2 124M
+and one of Gemma 3 270M, as assets of the release and not in git (`plan/DECISIONS.md`, D-016). A proof verifies
+only against the guest program that made it, so check out the tag first if `main` has moved on.
+
+```
+git checkout v0.1.0
+scripts/verify-release.sh            # needs Rust, Python 3 and curl; no GPU, no weights, no SP1 toolchain
+```
+
+It downloads the two files into the ignored `out/release-v0.1.0/` (or takes them from there), holds each to
+`release/v0.1.0/SHA256SUMS`, builds the two verifiers, verifies each proof against the request and the model
+commitment that the repository records, and requires ten changed copies of each to be refused. Its last line
+is `BOTH PROOFS VERIFIED, 10 CHANGED CASES REFUSED FOR EACH`. Measured in a fresh clone on an Apple M4 Pro
+laptop, one run, with the Rust crates already downloaded (`research/runs/M11-exit-test.md`, section 2):
+
+| | GPT-2 124M | Gemma 3 270M |
+|---|---|---|
+| Building the verifier | 22.19 s | 17.94 s |
+| Verifying the proof, the first run of the newly built command | 0.55 s | 0.38 s |
+| The whole script, both models | 42.50 s | |
+
+`VERIFIED` means that SP1's verifier accepts the proof for the recorded program and that the public values are
+the claim. No security claim follows.
 
 ### Set up, M5
 
@@ -216,15 +283,15 @@ The last two commands need the files of a run on a GPU machine, which are not tr
 16 + 16 tokens has 1,272,787 bytes and the SHA-256 `f344aeb4...d8bf`, the one of 64 + 64 tokens 1,273,171
 bytes and `deb1b758...296c` (both in full in `research/runs/M5-exit-test.md`, part B), the one of 512 + 512
 tokens of milestone M6 1,276,755 bytes and `00c8c139...8aa6` (in full, with the other nine files of that run,
-in `research/runs/M6-exit-test.md`), and they are kept outside git. To verify the second, its request has to be made first and given as second argument; section B9
-there has the commands. The logs and the tables of samples of the two runs are in the transcript, so
+in `research/runs/M6-exit-test.md`), and they are kept outside git. To verify the second, its request, `tests/requests/gpt2-64x64.txt` (tracked since the proof made after
+milestone M8), is given as second argument; section B9 there has the command that made it. The logs and the tables of samples of the two runs are in the transcript, so
 `python3 -I model/m5_proof.py` without arguments derives the same figures.
 
 ## Run the tests
 
 ```
 scripts/test-all.sh            # every test in the repository
-scripts/test-all.sh --quick    # the same without the full-size M0 runs and without the M1, M2, M3, M4, M5 and M7 exit tests
+scripts/test-all.sh --quick    # the same without the full-size M0 runs and without the M1, M2, M3, M4, M5, M7 and M10 exit tests
 scripts/m0-exit-test.sh        # the exit test of milestone M0 on its own
 scripts/m1-exit-test.sh        # the exit test of milestone M1 on its own
 scripts/m2-exit-test.sh        # the exit test of milestone M2 on its own
@@ -232,6 +299,8 @@ scripts/m3-exit-test.sh        # the exit test of milestone M3 on its own
 scripts/m4-exit-test.sh        # the exit test of milestone M4 on its own
 scripts/m5-exit-test.sh        # the exit test of part A of milestone M5 on its own; nothing may be uncommitted
 scripts/m7-exit-test.sh        # the exit test of milestone M7 on its own: both requests with the program of M7, and mode plain
+scripts/m10-exit-test.sh       # the exit test of part A of milestone M10 on its own: the integer Gemma 3 270M; needs scripts/m10-setup.sh
+scripts/verify-release.sh      # the two proofs published with the release v0.1.0 ("Verify the published proofs")
 scripts/m5-gpu-verify.sh PROOF # part B of milestone M5: verifies a proof made on a GPU machine, and refuses changed copies
 M5_CHANGED=out/m6/gpu-changed scripts/m5-gpu-verify.sh out/m6/gpu/gpu-512x512-20261123T111732Z.proof tests/requests/gpt2-512x512.txt
                                # the exit test of milestone M6, on this machine: the proof of 512 + 512 tokens
@@ -267,14 +336,22 @@ files that are no proofs and on forged ones, and the scripts and the model scrip
 then the M0 exit test at full size (100 MB of input, one million field products), the M1 exit test on
 GPT-2 124M, the M2 exit test, which runs GPT-2 124M inside the guest in mode plain, the M3 exit test,
 which runs it in mode checked, the M4 exit test, which runs the tamper cases on it, and the exit test of
-part A of M5, which makes real proofs of a synthetic model and the bundle for the GPU machine. A passing
+part A of M5, which makes real proofs of a synthetic model and the bundle for the GPU machine; and, since
+milestones M7 and M10, the exit test of M7, which runs both requests of GPT-2 124M in the guest, and that of
+part A of M10, which runs the integer Gemma 3 270M natively and in the guest, its tamper cases, and a CPU proof
+of a synthetic model of its architecture. Since M11 the first step also holds the figures of `README.md` and
+`INTEGRATION.md` to the records and the four figures to their script. A passing
 run ends with `ALL TESTS PASSED`; the exit tests alone end with `M0 EXIT TEST PASSED`, `M1 EXIT TEST
-PASSED`, `M2 EXIT TEST PASSED`, `M3 EXIT TEST PASSED`, `M4 EXIT TEST PASSED` and `M5 EXIT TEST, PART A,
-PASSED`.
+PASSED`, `M2 EXIT TEST PASSED`, `M3 EXIT TEST PASSED`, `M4 EXIT TEST PASSED`, `M5 EXIT TEST, PART A,
+PASSED`, `M7 EXIT TEST PASSED` and `M10 EXIT TEST, PART A, PASSED`.
 
 `--quick` needs `scripts/m1-setup.sh --env-only` first; the full run, `m1-exit-test.sh`,
-`m2-exit-test.sh`, `m3-exit-test.sh`, `m4-exit-test.sh` and `m5-exit-test.sh` need `scripts/m1-setup.sh`.
-The full run and `m5-exit-test.sh` also need a tree without uncommitted changes. The M1 exit test compares
+`m2-exit-test.sh`, `m3-exit-test.sh`, `m4-exit-test.sh`, `m5-exit-test.sh` and `m7-exit-test.sh` need
+`scripts/m1-setup.sh`. **The full run and `m10-exit-test.sh` also need `scripts/m10-setup.sh`**, which downloads
+Gemma 3 270M: whoever runs it is bound by the Gemma Terms of Use ("Set up" above). The two set-ups can be run
+in either order. The full run, `m5-exit-test.sh` and `m10-exit-test.sh` also need a tree without uncommitted
+changes. The tests that wait for a stand-in on purpose measure time by the clock: a laptop that goes to sleep in
+the middle of the suite fails one of them (seen at milestone M11; `research/runs/M11-exit-test.md`, section 5). The M1 exit test compares
 the two implementations on the 20 prompts, on greedy replies and on a sequence of 1,024 tokens, makes the
 float reference in PyTorch, prints the fidelity report, and measures the first attempt of the milestone
 again. The M2 exit test runs the
@@ -337,8 +414,8 @@ part A:
 | `scripts/test-all.sh`, at milestone M6, in a fresh clone in which the set-up and the builds of `research/runs/M6-exit-test.md`, sections 5 and 6, had run first; inside it the M0 exit test printed 36 s, the M1 exit test 118 s, the M2 exit test 267 s, the M3 exit test 66 s, the M4 exit test 757 s and the exit test of part A of M5 374 s | 1838.18 s | 10.73 GB |
 | `scripts/m3-extra-runs.sh`, once built, as recorded at milestone M3 (`research/runs/M3-exit-test.md`, section 4); its largest run is the request of 512 + 512 tokens in mode checked | 653 s | 8.43 GB, with a peak memory footprint of 11.98 GB |
 
-`--quick` skips the last six steps of the suite: the full-size M0 runs and the M1, M2, M3, M4 and M5 exit
-tests. It takes 90.52 s once built where it took 45.43 s at milestone M4 and 16.06 s at milestone M3 (all
+`--quick` skips the last eight steps of the suite: the full-size M0 runs and the M1, M2, M3, M4, M5, M7 and M10
+exit tests (six steps when these figures were measured, at part A of M5). It takes 90.52 s once built where it took 45.43 s at milestone M4 and 16.06 s at milestone M3 (all
 measured): the tests of the scripts of M5 wait for stand-ins of a proof on purpose, and one of them takes more
 than 1 GiB of memory on purpose, to see it stopped. The first runs had the crates and Python packages already
 downloaded. In the full run the largest process by resident memory is a command of the M5 exit test that
@@ -376,6 +453,15 @@ python3 -I model/serving.py    # the time to serve GPT-2 124M, and proving over 
 python3 -I model/serving.py --proofs research/runs/M8-exit-test.md  # the same for the proofs of M8 (docs/01, docs/02, docs/05)
 python3 -I model/serving.py --design1  # design 1 on the full request at the rates of the proofs of M6 and M8, projected (docs/02)
 python3 -I model/guest_loops.py  # the inner loops of the guest, read from its disassembly; needs the guest built
+python3 -I model/m7_guest.py   # cycles and prover gas of every step of milestone M7 (RESULTS.md)
+python3 -I model/m5_proof.py --m9   # the proofs of milestone M9, configuration by configuration (RESULTS.md)
+python3 -I model/serving.py --proofs research/runs/M9-exit-test.md  # their multiples of serving cost
+python3 -I model/m10_gemma3.py # the integer Gemma 3: products, hints, weights file, bounds; --runs, --tamper for its recorded runs
+python3 -I model/m5_proof.py --m10  # the proofs of Gemma 3 270M beside GPT-2's (RESULTS.md)
+python3 -I model/serving.py --m10   # the time to serve Gemma 3 270M and its multiples beside GPT-2's
+python3 -I model/m10_touched.py     # what the second architecture touched, from git diff --numstat
+python3 -I model/public.py --check  # the figures of README.md and INTEGRATION.md, each from a record, and that they stand there
+python3 -I model/figures.py --check # the four figures of README.md are what the script draws from those figures
 ```
 
 `m1_runs.py` takes its inputs from the recorded run, `research/runs/M1-exit-test.md`; the M1 exit test also

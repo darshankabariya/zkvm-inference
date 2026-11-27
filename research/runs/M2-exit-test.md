@@ -5,6 +5,10 @@ passed.** No stop rule of the build plan is specific to M2. Its general rule, th
 over two hours without a go-ahead, is why the request of 512 + 512 tokens was not run in this guest: the
 run projects to 2.4 hours (section 3).
 
+Changed on 27 Nov 2026, at milestone M11, on decision D-014 (`plan/DECISIONS.md`): the one line of
+`model/m2_guest.py` that gave a rental cost in dollars beside a GPU time is shown as the script prints it now,
+without it, and the note on that line in the last section says so. Nothing else of this record was changed.
+
 Everything below ran in SP1's local executor on a laptop. Nothing was proved and no GPU was used. These
 figures are measurements of this project's guest program; they are not a benchmark of SP1.
 
@@ -491,7 +495,7 @@ $ python3 -I model/m2_guest.py <log of this run>
    model/designs.py estimates 5.67e+11 cycles for design 1 on this request: 4.875 instructions per multiply-add (the unrolled int8 kernel) and nothing else. The projection is 1.52 times that estimate; 98.9% of it is the products
    assumptions: the cycles per multiply-add of a kind do not depend on the length of the request; the share of attention weights that are zero stays what it was here; the softmax stretch grows with the attention pairs alone
    for design 2, where the products are checked and this part stays as it is: the forward pass outside the products and the arg-max project to 8.89e+09 cycles, 20.1 per nonlinear value of that request (441,115,136). In the design 2 estimate of model/designs.py that would give 1.72e+10 cycles, between its 1.28e+10 at 10 and 2.60e+10 at 40 instructions per value (projected; model/designs.py is unchanged, milestone M3 measures the checked guest)
-   at SP1's published 7.83 M cycles per second per GPU (asserted; Ethereum blocks, not this workload): 30.5 GPU-hours, $18.37 at $0.60 per RTX 5090-hour (projected), beside 20.1 GPU-hours and $12.12 for the estimate
+   at SP1's published 7.83 M cycles per second per GPU (asserted; Ethereum blocks, not this workload): 30.5 GPU-hours (projected), beside 20.1 GPU-hours for the estimate
 == wall time, executor rate and memory (measured, one run; rates and GB derived; 1 GB = 10^9 bytes)
    the execute call: 245.1 s for 24,147,804,228 cycles = 9.851e+07 cycles per second with gas estimation; the M0 runs had 6.10e+07 to 1.02e+08
    the projected 8.60e+11 cycles at this rate: 2.4 hours in the executor (projected); the limit for a local run is two hours, so the request of 512 + 512 tokens was not run
@@ -952,9 +956,9 @@ does or says now.
   - the line `for design 2, where the products are checked ...` now says `In the design 2 estimate that
     model/designs.py held at milestone M2` and ends with `(projected at milestone M2; milestone M3
     measured the checked guest: model/m3_checked.py)`;
-  - the line with the rental cost printed the price rounded, `$0.60 per RTX 5090-hour`. The price used
-    in the arithmetic was and is 0.602074, and the script now prints `$0.602074 per RTX 5090-hour`. The
-    dollar figures beside it did not change.
+  - the line with the rental cost printed the price rounded. (Since 27 Nov 2026 the script prints no price
+    and no dollar figure, and the line above is shown as it prints it now: milestone M11, decision D-014 of
+    `plan/DECISIONS.md`.)
 - **The inner loop was read without a recorded command.** Sections 2 and 3 quote the loop
   `lb, lw, mul, add, addi, addi, bne` "as read in the disassembly of the guest"; no command in this file
   prints it. Since milestone M3, `python3 -I model/guest_loops.py` prints the inner loops of the built

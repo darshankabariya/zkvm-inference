@@ -267,8 +267,9 @@ three things:
 ## Size and cost
 
 For the request of 512 + 512 tokens on GPT-2 124M. Cycles of design 2 are measured in SP1's executor
-(milestone M3); the GPU time and the money of the two last rows are projections from a published prover
-rate. That request was proved once at milestone M6, on another card than the rate's; the requests of 16 + 16
+(milestone M3); the GPU time of the last row is a projection from a published prover
+rate (a row with the rental cost at a rental index stood below it until 27 Nov 2026 and was taken out,
+`DECISIONS.md`, D-014). That request was proved once at milestone M6, on another card than the rate's; the requests of 16 + 16
 and 64 + 64 tokens were at part B of M5. The rates derived from those proofs, the projections made from the
 short ones and the measured time of the full one are below the table.
 
@@ -277,7 +278,6 @@ short ones and the measured time of the full one are below the table.
 | Cycles, estimate before the builds | 5.7 x 10^11 | 1.3 x 10^10 to 2.6 x 10^10 |
 | Cycles, from the builds | 8.60 x 10^11, projected from the run of 16 + 16 tokens at M2 | 22,108,731,834, measured at M3 |
 | GPU time on SP1's published rate | 20.1 hours for the estimate, 30.5 hours from the build | 47 minutes from the build |
-| Rental cost per reply at $0.602074 per RTX 5090-hour | $12.12 for the estimate, $18.37 from the build | $0.47 from the build |
 
 The estimate for design 1 takes the hand-unrolled int8 kernel of `docs/01-baseline.md`, 4.875 instructions
 per multiply-add. The guest of M2 runs the loop as the compiler left it, 7 instructions, on activations of
@@ -292,10 +292,9 @@ weights and derives its challenges, which the estimate had no term for, and the 
 cycles each, inside the assumed 5 to 40 (derived). Design 1 projected over design 2 measured is 38.9
 times the cycles (derived from a projection and a measurement).
 
-The two rows on GPU time and cost assume RTX 5090 cards, rented: the rate was reported on that card and
-the price is a rental index for it. Whether such a card may be used as rented is open, because NVIDIA's
+The row on GPU time assumes RTX 5090 cards, rented: the rate was reported on that card. Whether such a card may be used as rented is open, because NVIDIA's
 driver licence limits GeForce drivers to hardware the user owns and excludes data-centre deployment (risk 5
-below). On another card these rows change. No rental price of one is recorded in this repository; on an L40S
+below). On another card this row changes. No rental price of any card is recorded in this repository; on an L40S
 a third party measured SP1 5.2.3, the previous generation (`docs/01-baseline.md`, section 3.4), part B of
 M5 two proofs of this project's guest, and M6 a third (the paragraphs below).
 SP1's published rate is for Ethereum blocks; a cycle of design 2 costs 1.417 units of SP1's prover gas
@@ -311,8 +310,7 @@ published rate in the table is 7.83 M cycles per second per RTX 5090, for Ethere
 self-reported to ethproofs (asserted). Card, workload and release differ, so the two rates do not say by how
 much each of them matters. The GPU was not busy all the time: in 75 of 205 samples of the first proof and 99
 of 281 of the second `nvidia-smi` gave 0 % (measured), so the rates are of that machine as a whole, and what
-limited them was not measured. No price of that machine is recorded here (risk 5), so the row on rental cost
-has no counterpart.
+limited them was not measured. No price of that machine is recorded here (risk 5).
 
 **Measured at M6**, on a machine of the same kind: the full request of 512 + 512 tokens took 6358.076 s of
 proving (measured), 3,477,268 cycles and 4,927,720 PGU per second (derived), which is 0.895 and 0.882 times
@@ -456,14 +454,12 @@ Consequences for the build:
    established: what "GeForce or Titan SOFTWARE" covers, and which driver package a rented host runs under
    which terms. Second, the terms of the rental provider were read in full: they restrict automated access
    to the provider's data and what may be published of its prices, so part A of M5 adds no price and no
-   offer of the provider to this repository. The rental index in the cost table was here before; ethproofs
-   makes it from that provider's RTX 5090 offers, and whether the clause on prices reaches it is left to the
-   owner. One clause on benchmarks is ambiguous for publishing a proving time measured on a rented machine,
-   which is left to the owner too. Consequence for the cost table: its rate and its rental price are for
+   offer of the provider to this repository. A rental index, read from ethproofs, stood in the cost table
+   before; the owner had it taken out (`DECISIONS.md`, D-014, 26 Nov 2026; done at milestone M11). One clause on benchmarks is ambiguous for publishing a proving time measured on a rented machine,
+   which is left to the owner too. Consequence for the cost table: its rate is for
    another card than part B's, so part B's cost is stated outside this repository before a go-ahead. Part
    B's two rates, derived from its proofs, stand below the table beside the published one and do not replace
-   it: they are of another card and of short requests, and the table's money row is for the published rate's
-   card. Part B's figures, and since milestone M6 the proving time of the full request, are in this
+   it: they are of another card and of short requests. Part B's figures, and since milestone M6 the proving time of the full request, are in this
    repository since 23 Nov 2026, so the question of the clause on benchmarks has to be answered before it
    goes public (`PUBLIC-RELEASE-CHECKLIST.md`). Mitigation in the
    scripts: `scripts/m5-gpu-setup.sh` refuses a card whose name contains GeForce or Titan; on the machine of

@@ -6,6 +6,7 @@ name = "intgpt2-model"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [lib]
 name = "intgpt2_model"

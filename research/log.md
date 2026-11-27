@@ -48,8 +48,9 @@ What was done and found, newest last. Figures carry the grades defined in the RE
     training verification (June 2026), a tensor-instruction system built on Jolt (February 2026), and the
     random-projection check inside EZKL and the SASH prover. No built and measured implementation of design 2
     or 3 on a general-purpose GPU zkVM was found (`docs/03-prior-art.md`).
-11. For GPT-2 124M, design 2 is estimated at 6 to 55 GPU-minutes per reply depending on the zkVM, under a
-    dollar at current rental prices. Compute is not the obstacle; engineering is.
+11. For GPT-2 124M, design 2 is estimated at 6 to 55 GPU-minutes per reply depending on the zkVM. (A
+    figure in dollars at a rental index stood here until 27 Nov 2026: `plan/DECISIONS.md`, D-014.) Compute is
+    not the obstacle; engineering is.
 
 ### Contradictions between sources, left open
 
@@ -931,7 +932,7 @@ takes 24,116,716,849 cycles for the request of 16 + 16 tokens where the guest of
   (`docs/04-zkvm-choice.md`, `plan/ARCHITECTURE.md`); the 9,854,525,072 bytes of the M0 case inside the
   M2 suite are beside the other figures for that case (`docs/04-zkvm-choice.md`); the rows of the cost
   table that assume rented RTX 5090 cards are named correctly (`plan/ARCHITECTURE.md`); `docs/README.md`
-  describes `docs/04` by all it holds; the scripts print the rental price as used, 0.602074; the link to
+  describes `docs/04` by all it holds; the scripts print the rental price as used (its value stood here until 27 Nov 2026; D-014); the link to
   GPT-2's licence is to the pinned commit (`docs/06-sources.md`); the comment in `crates/model/Cargo.toml`
   is current; `README.md` says that a shell that does not read the profile needs `scripts/env.sh`.
 
@@ -1555,11 +1556,12 @@ the RTX 5090 was more than the repository can say of work outside it: `docs/02-d
 `docs/04-zkvm-choice.md`, `docs/05-open-questions.md` (Q18), `plan/ARCHITECTURE.md` and section H1 of the SP1
 findings now say that none is recorded here. The earlier entries of this log stay as they were written.
 
-**3. The provider's name, and a price that goes back to its offers.** Section H13, `plan/ARCHITECTURE.md`
+**3. The provider's name, and a rental index.** Section H13, `plan/ARCHITECTURE.md`
 (risk 5) and `plan/PUBLIC-RELEASE-CHECKLIST.md` said that no price of the provider is in this repository.
-The rental index behind the money figures is, since the first research session: ethproofs makes it from that
-provider's RTX 5090 offers, and `research/evidence/crosscut-findings.md`, section 1.0, says so and names the
-provider. The three places now say what M5 adds and does not add. H13 has a paragraph on the index: where it
+A rental index stood behind the money figures since the first research session: ethproofs makes it from the
+RTX 5090 offers of a rental marketplace, as `research/evidence/crosscut-findings.md`, section 1.0, says.
+(This sentence was reworded on 27 Nov 2026, at milestone M11: `plan/DECISIONS.md`, D-014.) The three places now
+say what M5 adds and does not add. H13 has a paragraph on the index: where it
 and figures computed from it stand, that the clause on prices covers derived values, and what was not
 established. The checklist and `plan/ROADMAP.md` have a line for the owner's decision. The index itself and
 every figure computed from it are unchanged.
@@ -1571,8 +1573,8 @@ every figure computed from it are unchanged.
    It was not changed in this round, because the rules file is the owner's to change. Proposed in place of its
    first sentence: "Scripts for the GPU machine: nothing in them contacts the provider, and none of them names
    a provider, a host, a key, an account or a price. Milestone M5 adds no price and no offer of the provider,
-   and its name once, in `research/evidence/sp1-findings.md`, section H13; the name and a rental index made
-   from its offers were in `research/evidence/crosscut-findings.md`, section 1.0, before."
+   and its name once, in `research/evidence/sp1-findings.md`, section H13 [...]." (The end of the proposed
+   sentence, on a rental index, was taken out here on 27 Nov 2026: `plan/DECISIONS.md`, D-014.)
 2. **How the copy of the terms was made**, if the repository should say it.
 3. **The rental index**: whether it stays, is replaced or is taken out before the repository goes public.
 
@@ -1624,15 +1626,14 @@ the GPU machine have it:
 ```
 $ name="$(sed -n 's/^\*\*The rental provider: \([^,]*\),.*/\1/p' research/evidence/sp1-findings.md)"
 $ git grep -ciF "$name"
-research/evidence/crosscut-findings.md:2
-research/evidence/sp1-findings.md:1
+(two lines, one for each file that had it; taken out here on 27 Nov 2026: `plan/DECISIONS.md`, D-014)
 $ git diff 354f6fa..HEAD -U0 | grep '^+' | grep -ciF "$name"
 1
 $ cat scripts/m5-bundle.sh scripts/m5-gpu-setup.sh scripts/m5-gpu-run.sh | grep -ciF "$name"
 0
 ```
 
-`354f6fa` is the last commit before M5. The two lines of `crosscut-findings.md` are in its section 1.0. The lines
+`354f6fa` is the last commit before M5. (A sentence on where the lines of the second file stood was taken out here on 27 Nov 2026: `plan/DECISIONS.md`, D-014.) The lines
 that M5 adds to documents were also searched in this session, with patterns for amounts of money, addresses, keys,
 accounts and offers, and every line found was read: each speaks of a price, an offer or an account, and none gives
 one. That search is not a script of the repository. So the sentence holds as far as it was looked at. Two things
@@ -2371,8 +2372,8 @@ of the full request at M8) and its average utilisation (46.4 %). The bounds, der
 1.32 times faster if only the fully idle time went, at most 2.16 times if the GPU were busy all the time. M9 first
 reads SP1's GPU server in its source, which is in SP1's repository under `sp1-gpu/` and not, as `CLAUDE.md` says,
 nowhere to be read; then proves 16 + 16 tokens under several configurations of machine, CPU count and settings,
-and the full request once with the best. It changes no program. The rental stays with the provider of M5 to M8
-through a second account of the owner's; at most US$10 for all of M9. Plan: `plan/BUILD-PLAN.md`, "Milestone
+and the full request once with the best. It changes no program. The rental stays with the provider of M5 to M8;
+at most US$10 for all of M9. Plan: `plan/BUILD-PLAN.md`, "Milestone
 M9"; prompt: `plan/BUILD-SESSION-PROMPT.md`, "Prompt for milestone M9".
 
 ## 25 Nov 2026: milestone M9, feed the GPU
@@ -2574,3 +2575,83 @@ proofs published as assets of a release (`plan/DECISIONS.md`, D-016); and the ro
 it updatable (subsection "The roadmap by stage, made to be updated"). In that roadmap, Stage 3 is the inner-product
 precompile and better compatibility with different models, and Stage 4 is a tensor unit with matrix multiplication
 over weights in committed memory outside the VM.
+
+## 27 Nov 2026: milestone M11, going public
+
+One session that had not built the repository, on the prompt of `plan/BUILD-SESSION-PROMPT.md`, "M11: going
+public". Nothing was rented and nothing was proved. The record is `research/runs/M11-exit-test.md`; the checklist,
+with how each box was checked, is `plan/PUBLIC-RELEASE-CHECKLIST.md`.
+
+### What was done
+
+- **The decisions applied.** D-013: `LICENSE-MIT`, `LICENSE-APACHE`, the licence field of every manifest; both
+  guest programs are still the recorded files. D-014: no tracked file names the rental provider any more;
+  `research/evidence/sp1-findings.md`, section H13, keeps a summary of its terms without quotations, and the
+  reading as it stood is kept outside git; the rental index and every dollar figure computed from it are out of
+  the evidence files, the documents, `model/designs.py`, `model/m2_guest.py` and the two transcripts that quoted
+  their lines, with GPU-hours in their place. One more dollar figure, inside a quotation of a vendor's post, went
+  with them. D-016: the two proofs of the full request copied under the names of the release into an ignored
+  folder, their SHA-256 in `release/v0.1.0/SHA256SUMS`, the notes with the notice for Gemma, and
+  `scripts/verify-release.sh`.
+- **The README by stages**, with no milestone number: the figure "one prover, swappable ends", the table of the two
+  full requests, "check a real proof yourself", the idea, four stages, "works with" and the table of what the
+  second architecture touched, "run it", "why you might not want this yet", a roadmap by stage, related work.
+  Stages 3 and 4 say "not estimated yet": no script re-bases the earlier rough estimates on the measured proofs.
+- **Four figures**, SVG with CSS animation, written by `model/figures.py` from the figures that `model/public.py`
+  derives from the records. Both scripts have a `--check`, which `scripts/test-all.sh` runs.
+- **Three guides**: `INTEGRATION.md`, `ADDING-A-MODEL.md`, `CONTRIBUTING.md`; `BUILDING.md` brought up to date
+  (symbolic links on Windows, the two sources of Gemma's files, the published proofs); `RESULTS.md` with a table of
+  the milestones and the stage of each; `plan/ROADMAP.md` rewritten by stage with the rules that keep it.
+- **`scripts/m10-setup.sh`** asks Google's repository first, with the login of whoever runs it, and falls back to
+  the copy of M10, both held to what Hugging Face publishes for Google's repository.
+- **`model/m10_touched.py`** compares with the commit that merged M10 by default, so that M11's own changes are
+  not counted as the second architecture's.
+
+### What was measured
+
+In a fresh clone on the laptop, `scripts/verify-release.sh` verified both proofs in 42.50 s, the builds of the two
+verifiers (22.19 s and 17.94 s) included; the verifications themselves took 0.55 s for GPT-2 124M and 0.38 s for
+Gemma 3 270M, and each of the ten changed copies of each proof was refused for its reason (measured, one run). In a
+first clone, lost to a restart of the laptop, the session had read 46.14 s, 0.38 s and 0.73 s.
+
+### What was found
+
+- **The two set-up scripts did not commute.** Run after `scripts/m10-setup.sh`, `scripts/m1-setup.sh` removed
+  SentencePiece from the Python environment, and one test of the second architecture then failed inside the exit
+  test of M1. A fault of M10, where the whole suite was not run; found in the first fresh clone;
+  `scripts/m1-setup.sh` now leaves the package in place.
+- **Searches that could not fail.** The session's first searches for dollar figures and internet addresses used a
+  pattern that this git reads otherwise, and matched nothing whatever the files held. They were made again by a
+  script that reads the files itself (the record, section 8).
+- **Google's repository still refused** this project on 27 Nov 2026, so of the first source of Gemma's files only
+  the refusal, a wrong file and the fallback were tried.
+- **The history holds what the files no longer do**: the provider's name and the rental index in the tree of 176
+  commits. Listed in the record and in the pull request; nothing rewritten.
+
+### The owner's word at the end of the session
+
+The release `v0.1.0` and the switch to public wait until the open items of stage 2 are done
+(`plan/ROADMAP.md`); the pull request of M11 makes neither. The README's section on checking a real proof stays
+as it is until then. Three of those items change both guest programs, so the release will need new proofs.
+
+### Not done
+
+- A download from Google's repository that succeeds.
+- The figures looked at on GitHub's own pages, in both themes: for the owner.
+- Anything on the repository itself: its visibility, description, topics, the release and its tag are the owner's.
+
+### The verifiers, and the rounds of fixes
+
+Two verifier agents that had not written the changes read the branch as strangers, each in a clone of its own,
+in rounds (the record, section 10). Round 1, at `fdf1777`: one found no wrong number and 12 other things, two of
+them serious (the first figure drew the guest program as fixed, and the README's first sentence claimed more than
+a proof gives); the other found 14, three serious (the history, sentences that still described the rental
+provider too closely, and `scripts/m10-setup.sh`, whose one command to Google's repository ran under the offline
+setting of every script and could never have succeeded). Fixed in commit `b6036af`. Round 2, at `20558fb`: 4 and
+10 findings, one serious (more sentences of the same kind, two of them written by the fix); among them five
+places in `docs/03-prior-art.md`, `docs/04-zkvm-choice.md` and `docs/01-baseline.md` where a statement about
+another project lacked a source or a grade, found by a reading of about 145 such statements that the first round
+had left out. Fixed in the commit after it (`7d09432`). Round 3, at that commit: the fixes confirmed, and four
+small findings (a search of the record that counted its own line, one more sentence of this log, a sentence of
+the record that went beyond a verifier's question, and a line of `docs/04-zkvm-choice.md` on Jolt), corrected in
+the last commit of the branch. Three rounds of fixes, as many as the plan allows.

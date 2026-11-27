@@ -589,8 +589,8 @@ peak GPU memory 14.89 GB.
   24,000,000, OpenVM 2.0 Beta achieves a p99 proving time of 7.9s, an average of 4.7s, and a max of 10.3s on 16 5090 GPUs" /
   "we measured end-to-end proving time of STARK proofs" / "OpenVM 2.0 Beta is also able to prove SHA2 hashes at 42MB/s on a
   cluster of 16 5090 GPUs" / table (axiom post): 8 GPUs avg 6.5s p99 12.5s; 10 GPUs avg 5.5s p99 10.0s; 16 GPUs avg 4.7s p99 7.9s /
-  "Block 24001988 [10.3s proving time]: Four batch mints for the XEN token take 51.9M gas" / "average cost of $0.01 per block on
-  our cluster of 16 5090 GPUs" / "a Halo2-based wrapper which can be verified on-chain for 316K gas".
+  "Block 24001988 [10.3s proving time]: Four batch mints for the XEN token take 51.9M gas" / a sentence that gives an average cost per block in dollars "on
+  our cluster of 16 5090 GPUs" (the figure was taken out here on 27 Nov 2026: `plan/DECISIONS.md`, D-014) / "a Halo2-based wrapper which can be verified on-chain for 316K gas".
 - blog.openvm.dev/2.0-production and axiom.xyz/blog/openvm-2-production (Jul 10, 2026, v2.0.0): "On a stretch of 7200 Ethereum
   mainnet blocks starting from block 24,000,000, OpenVM 2.0 achieves a p99 proving time of 6.3s, an average of 3.9s, and a max of
   7.4s on 16 5090 GPUs" / "On a smaller cluster of only 8 5090 GPUs ... an average proving time of 5.4s and a p99 time of 9.8s" /
@@ -766,7 +766,7 @@ preview line's prover-side speedups.
   with a different GPU, so not a like-for-like comparison.
 - EthProofs listing (https://ethproofs.org/clusters/5fa7e737-534f-4dae-b8ce-aa47dc1ad968, fetched 20 Nov 2026; dashboard "by
   the Ethereum Foundation", times are submitted by the prover operator): "Axiom 16x5090 OpenVM 2.1 Preview by Axiom | 1:1
-  multi-gpu cloud | revm | prover | reproducible | 3.2s | $0.0097" (avg time, avg cost per proof).
+  multi-gpu cloud | revm | prover | reproducible | 3.2s" (avg time; the listing gives an average cost per proof beside it, which ethproofs computes from a rental price index and which was taken out here on 27 Nov 2026, `plan/DECISIONS.md`, D-014).
 
 ---
 
