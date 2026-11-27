@@ -27,7 +27,10 @@ today's best published rate would put designs 2 and 3 near it (projection). → 
 
 **Which design needs no change to the zkVM?**
 Design 2. The technique is a library inside the guest program. A new model is new guest code and nothing
-else. → `02-designs.md`; the check itself is in `../specs/SPEC-0002-checked-matmul.md`.
+else. → `02-designs.md`; the check itself is in `../specs/SPEC-0002-checked-matmul.md`. Tried once, at milestone
+M10, with a second architecture (Gemma 3 270M): nothing changed in the zkVM, the claim or the verifier, and the
+library of the check gained two functions that take the sizes of the products from the model
+(`../research/runs/M10-exit-test.md`).
 
 **What does design 2 cost, and how is that known?**
 For Llama 3.1 8B: 2.05 x 10^5 to 3.33 x 10^5 at the fastest published zkVM rate, 9.21 x 10^5 to

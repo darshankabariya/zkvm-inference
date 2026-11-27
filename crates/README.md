@@ -488,10 +488,11 @@ verifier. The second architecture is that of Gemma 3's text models, defined as i
 `research/runs/M10-exit-test.md`; what the model's files say and the terms it is released under are in
 `research/evidence/gemma3-findings.md`. **No security claim**, as everywhere in this file.
 
-**State, 26 Nov 2026: unfinished.** Part A of the milestone passed: the model, the second guest in SP1's executor
-on both requests, the tamper cases, a CPU proof of a synthetic model. Of part B there is one proof on a GPU, of the
-request of 16 + 16 tokens, verified on the laptop by the second verifier. The full request of 512 + 512 tokens has
-no proof that this repository can show, and the time to serve the model was not measured (the record's summary).
+**What was proved.** The checked guest of the second model on GPT-2's two requests' sizes, once each, with SP1's
+CUDA prover on one rented NVIDIA L40S on 26 Nov 2026: 16 + 16 tokens in 1,387.265 s of proving and the full request
+of 512 + 512 tokens in 5,254.337 s (measured). Both proofs verify on the laptop with the second build of the
+verifier, which refuses the ten changed proofs and claims tried for each; the first verifier refuses both for their
+program (the record, section 8).
 
 ### What was added
 
@@ -569,9 +570,8 @@ the hints, the same for both kinds of block.
   against the native forward pass, refusals, the tamper cases in the guest);
   `(cd crates/verifier-gemma3 && cargo test --release)`.
 - `scripts/m10-setup.sh` downloads and converts the model; `scripts/m10-exit-test.sh` is the exit test of
-  part A. The scripts of milestone M5 take `--model gemma3`; `scripts/m10-gpu-runs.sh` is the driver of the runs
-  on the rented machine, and `scripts/serve-gemma3.py` with `scripts/serve-gemma3-gpu.sh` are for the serving run,
-  which has not been made.
+  part A. The scripts of milestone M5 take `--model gemma3`; `scripts/m10-gpu-runs.sh` made the runs on the
+  rented machine, and `scripts/serve-gemma3.py` with `scripts/serve-gemma3-gpu.sh` the serving run.
 - Figures: `model/m10_gemma3.py` (from the specification, and with `--runs` and `--tamper` from the
   record), `model/m10_touched.py`, and `model/m5_proof.py` and `model/serving.py` for the proofs and the
   serving time.

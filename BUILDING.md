@@ -71,9 +71,8 @@ scripts/         test-all.sh runs every test; m0-exit-test.sh, m1-exit-test.sh, 
                  verifies here a proof that was made there (part B of M5 and M6); m9-gpu-runs.sh makes the
                  runs of milestone M9 there, one configuration after another, and m10-gpu-runs.sh those of
                  milestone M10 (the scripts of M5 take --model gemma3); serve-gpt2.py and
-                 serve-gpt2-gpu.sh measure the time to serve GPT-2 124M on a GPU machine; serve-gemma3.py
-                 and serve-gemma3-gpu.sh were written to do the same for Gemma 3 270M and have not run
-                 on a GPU; install-protoc.sh
+                 serve-gpt2-gpu.sh measure the time to serve GPT-2 124M on a GPU machine, serve-gemma3.py
+                 and serve-gemma3-gpu.sh that of Gemma 3 270M; install-protoc.sh
 research/        log of what was done, evidence files with quotes from primary sources, and runs/,
                  the transcripts of milestone exit tests and of the serving run
 attachments/     local copies of fetched pages and the downloaded files of GPT-2 and of Gemma 3; not

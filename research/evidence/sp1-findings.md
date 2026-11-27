@@ -1311,10 +1311,11 @@ of its own because the next row is `n` bytes further, and one pair of challenges
 rows a shard covers many columns and meets the same words again. For the head matrix of Gemma 3 270M, 262,144 rows,
 a shard does not cover one column, so every step meets three words new to the shard.
 
-**What the first proof of M10 shows of it** (`python3 -I model/m5_proof.py --chunks` on the proof's output; lengths
-measured, the rest derived): 990 of its 1,873 shards hold about 3.03 million cycles each where its longest hold 7.66
-million; if both were cut for their area, the short ones carry 80.2 more elements per cycle, 1,524 per step of the
-pass, which is 3.04 times 502. The proof of GPT-2 124M of the same request at milestone M9 has no such band: above
+**What the proofs of M10 show of it** (`python3 -I model/m5_proof.py --chunks` on each proof's output; lengths
+measured, the rest derived). The proof of 16 + 16 tokens: 990 of its 1,873 shards hold about 3.03 million cycles each
+where its longest hold 7.66 million; if both were cut for their area, the short ones carry 80.2 more elements per
+cycle, 1,524 per step of the pass, which is 3.04 times 502. The proof of the full request: the same commonest band,
+and 3.15 such words a step; 6,858 shards against the 3,548 of GPT-2's, 1.933 times, for 1.784 times the prover gas. The proof of GPT-2 124M of the same request at milestone M9 has no such band: above
 the two bands that both proofs begin with, where the guest hashes its weights file, its shortest band with 1 % of
 the shards or more is 0.70 times as long as its longest.
 

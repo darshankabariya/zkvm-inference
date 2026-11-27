@@ -57,7 +57,7 @@ The model is released under the Gemma Terms of Use (`research/evidence/gemma3-fi
 | `fixtures/gemma3-synth-{a,b,c}.*` | Three small synthetic models of the second architecture (seeded random numbers; the top of `convert/intgpt2/gemma3/synth.py` says what each is for: more query heads than key-value heads, a window of a few positions, every clamp reached), with the same kinds of file as GPT-2's fixtures, `.hints.txt` included | `python -I -m intgpt2.gemma3.synth --out tests/fixtures`, and `intgpt2.checkvec` for the hints |
 | `vectors/digests.txt` | gained the lines of the requests on those three models | `intgpt2-sp1 digests` |
 | `expected/gemma3-int.*` | What the Rust command printed for the converted Gemma 3 270M on the development machine: digests of the logits of the 20 prompts and of the 1,024-token sequence, and the greedy replies | `intgpt2 digests` and `greedy`; compared by `scripts/m10-exit-test.sh` |
-| `requests/gemma3-16x16.txt`, `requests/gemma3-512x512.txt` | The two requests of milestone M10: 16 token ids of prompt `p01` and 512 of the long sequence, each with the greedy reply of the converted model | `intgpt2 make-request`. The first was proved at part B of M10; the second has no proof on record |
+| `requests/gemma3-16x16.txt`, `requests/gemma3-512x512.txt` | The two requests of milestone M10: 16 token ids of prompt `p01` and 512 of the long sequence, each with the greedy reply of the converted model | `intgpt2 make-request`; both proved at part B of M10 |
 
 Token files are text: one sequence per line, an identifier and then the token ids, separated by single
 spaces; lines starting with `#` are comments. A request file is text as well: a line `commitment` with 64

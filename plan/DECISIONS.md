@@ -276,9 +276,11 @@ answered in that session:
   usable speed. Asked how to go on, the owner chose to stop renting for now: the second machine given back, the first
   left stopped with its disk, part B stopped where it was and written up, and the owner decides later how the full
   request and the serving run are finished (`research/runs/M10-exit-test.md`, "Open, for the owner"). Milestone M10
-  is therefore unfinished, and M11, which starts after M10 is merged, waits for that decision. Later the same night
-  the owner said that M10 is to be completed and allowed another machine for it; a third machine was reached over
-  the same kind of route, and the owner dropped the attempt for the day, to take it up the next day.
+  was recorded as unfinished at that point. Later the same night the owner said that M10 is to be completed and
+  allowed another machine for it; a third machine was reached over the same kind of route and given back. The
+  owner then had the first machine tried again for up to eight hours, with no new machine rented without asking: it
+  started after 35 minutes, the proof of the full request was on its disk and was copied off and verified, and the
+  serving run was made there. M10's exit test is met (`research/runs/M10-exit-test.md`).
 
 ## Pending
 

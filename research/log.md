@@ -2468,11 +2468,13 @@ files at part A). Its terms of use are gated on Hugging Face: the owner accepts 
 the session. The stop rule on cycles is now four times GPT-2's program of M7; the cap stays US$10
 (`plan/BUILD-PLAN.md`, "Milestone M10"; `plan/DECISIONS.md`, D-015).
 
-## 26 Nov 2026: milestone M10, a second architecture: part A passed, part B unfinished
+## 26 Nov 2026: milestone M10, a second architecture: Gemma 3 270M proved by the same prover
 
-Record: `research/runs/M10-exit-test.md`. One session did part A on the laptop and started part B on a rented machine.
-The exit test of M10 is not met: the second model is proved on 16 + 16 tokens only, and its serving time was not
-measured. The owner stopped the rentals and decides how part B is finished.
+Record: `research/runs/M10-exit-test.md`. The exit test of M10 is met: Gemma 3 270M, as an integer model run by a second
+guest program, was proved on 16 + 16 tokens and on the full request of 512 + 512 tokens with the same SP1, the same
+`crates/check` and the same verifier code as GPT-2 124M, each proof verified on the laptop; its serving time was
+measured on the machine of the proofs. The proofs were made on 26 Nov 2026 (UTC); their files reached the laptop that
+night and the next morning, in three parts.
 
 ### What was found
 
@@ -2493,37 +2495,46 @@ measured. The owner stopped the rentals and decides how part B is finished.
 4. **Cycles.** The checked guest takes 2.160 times GPT-2's cycles on 16 + 16 tokens and 1.616 times on 512 + 512
    (measured; derived). On the short request 87.8 % of the cycles are paid once whatever the request's length (hashing
    and loading the weights, the passes over the matrices), and the output head with 262,144 logits is 50.9 % (derived).
-5. **Prover gas did not predict the proving time across the two programs.** The proof of 16 + 16 tokens took 1,387.265 s
-   on one L40S (measured), 3.250 times GPT-2's 426.886 s of M9 with the same settings on another machine, for 2.169
-   times the gas (derived): 1,873 shards against 594, with nearly the same time per shard. SP1 ends a shard by its trace
-   area and charges 502 elements for each word of memory a shard touches for the first time
-   (`research/evidence/sp1-findings.md`, section H16, asserted from its source). The check's pass over a weight matrix
-   goes column by column; over the head matrix of 262,144 rows every step touches three words new to the shard, and
-   the lengths of the shards give 3.04 such words a step (derived). Not established: that the prebuilt server runs the
-   code that was read; what a pass row by row would cost.
-6. **The model's files.** Google's repository hands them out behind a form that was not approved in time. On the
+5. **Proving.** On one rented L40S with the settings of M9's run R5: 1,387.265 s for 16 + 16 tokens and 5,254.337 s for
+   the full request (measured, one proof each), 3.250 and 2.115 times GPT-2's at M9 on another machine (derived). The
+   proof of 16 + 16 tokens projected the full request at 5,673 s by prover gas; it took 0.926 times that (derived).
+6. **Prover gas did not predict the proving time across the two programs.** For 2.169 and 1.784 times the gas the
+   proofs took 3.250 and 2.115 times as long, with 3.153 and 1.933 times the shards and nearly the same time per shard.
+   SP1 ends a shard by its trace area and charges 502 elements for each word of memory a shard touches for the first
+   time (`research/evidence/sp1-findings.md`, section H16, asserted from its source). The check's pass over a weight
+   matrix goes column by column; over the head matrix of 262,144 rows every step touches three words new to the shard,
+   and the lengths of the shards give 3.04 and 3.15 such words a step (derived). Not established: that the prebuilt
+   server runs the code that was read; what a pass row by row would cost.
+7. **Serving and the multiple.** vLLM 0.11.0 serves the full request at 4.3907 x 10^-2 GPU-seconds a reply on the
+   machine of the proofs, 1.418 times GPT-2's on its machine; proving costs **1.20 x 10^5** times that, beside GPT-2's
+   8.02 x 10^4 (derived). Another model, another program, other machines: not a comparison of one thing changed.
+8. **The model's files.** Google's repository hands them out behind a form that was not approved in time. On the
    owner's decision they came from a copy without a form and were held to the hashes that Hugging Face publishes for
    Google's repository (`research/evidence/gemma3-findings.md`). `scripts/m10-setup.sh` does that anonymously.
 
-### What happened to part B
+### How part B went
 
-The machine proved 16 + 16 tokens and began the full request. The laptop then went to sleep for about eight hours.
-The machine went on alone and was stopped by the timer the session had set on it, with its disk kept; when the
-laptop woke, the machine could not be started again, its card being in use. A second machine, the last the owner had
-allowed, was reached over a route that lost 10 to 25 % of the packets, and the bundle did not arrive; the owner had it
-given back. A third, allowed later that night, had the same kind of route (one stream carried 25 kB/s, 64 streams at
-once about 1 MB/s, which would have done); the owner dropped the attempt for the day. The first machine is stopped
-with its disk. Whether it holds a proof of the full request is not known.
+The machine proved both requests by itself in under two hours. Getting the files off it took until the next morning.
+The laptop went to sleep for eight hours while the full request was being proved; the machine finished, stood idle and
+was stopped by the timer the session had set on it, with its disk kept, and could not be started again while its card
+was in use. Two other machines were rented and given back unused: the route to both lost 10 to 25 % of the packets.
+The first machine started again that night; the proof of the full request was on its disk, was copied off and verified,
+and the serving run was made. Then the laptop lost its network, a script of the session reported the machine given
+back when it was not, and the machine stood idle until its timer stopped it once more; the serving run's files were
+copied off the next morning in two minutes, and the machine given back.
 
 ### Incidents and lessons
 
-- A run of hours must not depend on the laptop staying awake: either it stays awake by arrangement, or the machine
-  does every step by itself and its results stay reachable. A machine that stops itself keeps its disk and may not
-  start again for a long time.
+- A run of hours must not depend on the laptop staying awake and connected: either the machine does every step by
+  itself and its results stay reachable, or the laptop is kept awake by arrangement. A machine that stops itself keeps
+  its disk and may not start again for a long time.
+- A script that gives a machine back must check that it is gone, and must not take a failed query for a yes.
 - The route to a machine should be tried with a small file before anything depends on it.
 - The first run of the exit test printed two paths of the laptop; corrected, and run again (the record, section 2).
 - The session's first download of the model was not made by `scripts/m10-setup.sh`; the script's own download was
   then run in an empty clone (the record, section 1).
+- The output of the proof of the full request lacks the GPU server's last line, `Destroying key`; the proof ended as
+  it should. `model/m5_proof.py --permits` then ends the window with the last permit, and says so.
 
 ### What was built here
 
@@ -2536,10 +2547,7 @@ of M5; `model/m10_gemma3.py`, `model/m10_touched.py`, and in `model/m5_proof.py`
 
 ### Not done
 
-- The full request is not proved on record; the serving time is not measured; `model/serving.py --m10` has nothing
-  to read yet.
 - No proof of GPT-2 was made on the machine of part B, so the two machines are compared only through the time per
   shard in the server's lines.
-- The two verifier agents of the plan did not run: the milestone is unfinished, and they should read it when it is.
+- The pass over the head matrix was not changed or measured in another order.
 - The whole suite was not run for the record; the quick suite was (the record, section 12).
-
