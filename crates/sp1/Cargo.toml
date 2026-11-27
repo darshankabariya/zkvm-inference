@@ -13,6 +13,7 @@ name = "intgpt2-sp1"
 version = "0.1.0"
 edition = "2021"
 publish = false
+license = "MIT OR Apache-2.0"
 description = "Runs the integer GPT-2 guest in SP1's local executor, checks it against the native forward pass, and proves it."
 
 [lib]

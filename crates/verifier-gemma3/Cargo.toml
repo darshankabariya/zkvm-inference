@@ -23,6 +23,7 @@ name = "intgemma3-verifier"
 version = "0.1.0"
 edition = "2021"
 publish = false
+license = "MIT OR Apache-2.0"
 description = "Verifies a proof of the integer Gemma 3 guest against public inputs only: the code of ../verifier with another program file."
 
 [lib]

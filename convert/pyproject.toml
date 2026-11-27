@@ -3,6 +3,7 @@ name = "intgpt2"
 version = "0.1.0"
 description = "Integer GPT-2 for the zkvm-inference project: converter, NumPy reference forward pass, fidelity report (SPEC-0003)"
 requires-python = ">=3.11"
+license = "MIT OR Apache-2.0"
 dependencies = [
     "numpy>=2.0",
 ]
