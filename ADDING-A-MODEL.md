@@ -124,7 +124,7 @@ accepts proofs of one program, so each model has its build. The code is the same
 - The tamper cases on the real model: 29 of 29 ended as expected for Gemma 3 270M, 27 of them refusals
   (measured). That shows that these changes were refused, nothing about changes that were not tried.
 - **The programs that were there before must still be the same files**: `crates/sp1/tests/program.rs` and
-  `tests/gemma3.rs`. Run them after every change under `crates/model`, `crates/check`, `crates/claim` or a
+  `crates/sp1/tests/gemma3.rs`. Run them after every change under `crates/model`, `crates/check`, `crates/claim` or a
   guest. A function in `crates/check` that is not generic, or a second `impl` block there, changed GPT-2's
   file.
 

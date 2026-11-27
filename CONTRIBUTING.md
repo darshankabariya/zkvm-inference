@@ -33,7 +33,7 @@ disclose privately: open an issue. A failing test is the best report. The tamper
 - `scripts/test-all.sh --quick` must pass. It needs no download.
 - A change under `crates/model`, `crates/check`, `crates/claim` or a guest changes a guest program, even a
   moved line, and with it the program's key and every recorded figure of that program. The tests in
-  `crates/sp1/tests/program.rs` and `tests/gemma3.rs` fail on purpose when that happens. Say in the pull
+  `crates/sp1/tests/program.rs` and `crates/sp1/tests/gemma3.rs` fail on purpose when that happens. Say in the pull
   request that the change is meant.
 - A new number comes with its grade and its source. A derived number comes out of a script under `model/`.
 - No weights, tokenizer files, hints or proofs of a model are tracked, and no text or data of a third party.

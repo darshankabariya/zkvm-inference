@@ -135,7 +135,8 @@ comparison of one thing changed.
 | Proving | 2,484.701 s, 0.69 GPU-hours | 5,254.337 s, 1.46 GPU-hours | time measured; GPU-hours derived |
 | Proving over serving one reply at full load | 8.02 x 10^4 | 1.20 x 10^5 | derived |
 | The proof | 1,276,755 bytes | 1,276,757 bytes | measured |
-| Verifying it on a laptop | 0.38 s | 0.73 s | measured, the first run of a newly built verifier |
+| Verifying it on a laptop | 0.55 s | 0.38 s | measured, one run each, the first of a newly built verifier |
+| Building that verifier on the laptop, the Rust crates already downloaded | 22.19 s | 17.94 s | measured, one run |
 | Integer weights file | 128,057,104 bytes | 273,120,524 bytes | measured |
 | Hints | 782,698,496 bytes | 1,273,118,720 bytes | derived from the specifications |
 | GPU memory in use, at most | 27,315 MiB | 27,319 MiB | measured, sampled every 5 s |

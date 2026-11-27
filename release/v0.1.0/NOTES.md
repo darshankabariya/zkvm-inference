@@ -35,7 +35,7 @@ verifies each proof against the request and the model commitment that the reposi
 (`tests/requests/gpt2-512x512.txt`, `tests/requests/gemma3-512x512.txt`). Then it changes one thing at a time
 in ten copies of each proof and request and requires the verifier to refuse each. Its last line is
 `BOTH PROOFS VERIFIED, 10 CHANGED CASES REFUSED FOR EACH`. In a fresh clone on an Apple M4 Pro laptop that took
-46.14 s, of which 0.38 s and 0.73 s verified the two proofs (measured, one run;
+42.50 s, of which 0.55 s and 0.38 s verified the two proofs (measured, one run;
 `research/runs/M11-exit-test.md`).
 
 `VERIFIED` means that SP1's verifier accepts the proof for the recorded guest program and that the public values

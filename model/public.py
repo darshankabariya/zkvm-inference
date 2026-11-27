@@ -112,17 +112,23 @@ def headline(rows):
 
 
 def verify_times():
-    """{model: (seconds, bytes of resident memory)} of the first run of each verifier on its proof of the
-    full request in the record of M11, which was made in a fresh clone; {} before that record exists."""
+    """What scripts/verify-release.sh took in the record of M11, which was made in a fresh clone: {model:
+    (seconds of the first run of its verifier on its proof of the full request, seconds of building that
+    verifier)}, and under "script" the seconds of the whole script; {} before that record exists."""
     if not os.path.exists(M11_RECORD):
         return {}
-    out = {}
+    out, builds = {}, {}
     for t in m5.timed_commands(M11_RECORD):
-        if "intgpt2-verify --proof" not in t["command"] or "real" not in t:
+        if "real" not in t:
             continue
         model = "Gemma 3 270M" if "crates/verifier-gemma3/" in t["command"] else "GPT-2 124M"
-        out.setdefault(model, (t["real"], t.get("rss")))
-    return out
+        if "intgpt2-verify --proof" in t["command"]:
+            out.setdefault(model, t["real"])
+        elif "cargo build" in t["command"] and "crates/verifier" in t["command"]:
+            builds.setdefault(model, t["real"])
+        elif t["command"].endswith("scripts/verify-release.sh"):
+            out.setdefault("script", t["real"])
+    return {k: (v, builds.get(k)) if k != "script" else v for k, v in out.items()}
 
 
 def cpu_proofs():
@@ -183,11 +189,16 @@ def lines():
             must += [f"{r['proof_bytes']:,d} bytes", f"{r['gpu_hours']:.2f} GPU-hours", r["sha256"]]
             v = verified.get(r["model"])
             if v:
-                text += f"; verified on the laptop in {v[0]:.2f} s (measured, research/runs/M11-exit-test.md)"
-                must.append(f"{v[0]:.2f} s")
+                text += (f"; on the laptop, in a fresh clone, its verifier built in {v[1]:.2f} s and verified it in "
+                         f"{v[0]:.2f} s (measured, one run, research/runs/M11-exit-test.md)")
+                must += [f"{v[0]:.2f} s", f"{v[1]:.2f} s"]
             else:
                 text += "; verifying time on the laptop: not recorded yet (research/runs/M11-exit-test.md)"
         out.append((text, must, docs))
+    if "script" in verified:
+        out.append((f"  scripts/verify-release.sh, both proofs, the builds of the two verifiers included: "
+                    f"{verified['script']:.2f} s (measured, one run, research/runs/M11-exit-test.md)",
+                    [f"{verified['script']:.2f} s"], ["README.md"]))
     first, last = [r for r in rows if r["model"] == "GPT-2 124M"][0], headline(rows)[0]
     out.append((f"  GPT-2 124M, the newest proof over the first: {last['prove_s'] / first['prove_s']:.3f} times the "
                 f"proving time (derived; two proofs, two machines, two programs)", [], []))

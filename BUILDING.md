@@ -222,9 +222,9 @@ laptop, one run, with the Rust crates already downloaded (`research/runs/M11-exi
 
 | | GPT-2 124M | Gemma 3 270M |
 |---|---|---|
-| Building the verifier | 24.72 s | 18.43 s |
-| Verifying the proof, the first run of the newly built command | 0.38 s | 0.73 s |
-| The whole script, both models | 46.14 s | |
+| Building the verifier | 22.19 s | 17.94 s |
+| Verifying the proof, the first run of the newly built command | 0.55 s | 0.38 s |
+| The whole script, both models | 42.50 s | |
 
 `VERIFIED` means that SP1's verifier accepts the proof for the recorded program and that the public values are
 the claim. No security claim follows.

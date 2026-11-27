@@ -2,38 +2,88 @@
 
 Tick every box in one pull request. The switch from private to public is the owner's action.
 
+**Gone through on 27 Nov 2026, at milestone M11**, by a session that had not built the repository. Under each
+box: how it was checked, and what was found. The commands and their output are in
+`../research/runs/M11-exit-test.md`. A box is ticked when its check was made and came out; a box that only the
+owner can tick is left open and says so. Four are left open: the description and topics, two on `CLAUDE.md`,
+and what only the owner does after the merge, the decision on the history among it.
+
 ## Content
 
-- [ ] Every tracked file was read once more for private material: names of people who did not publish
+- [x] Every tracked file was read once more for private material: names of people who did not publish
       under them, correspondence, applications, internal notes of other projects, credentials, local paths.
-- [ ] `git log -p` was skimmed for the same. History is published too.
-- [ ] No third-party page, paper, data dump or source file is tracked. `attachments/raw/` is ignored and
+  - *Checked:* the documents, scripts and source files were read, the transcripts and lockfiles searched:
+    for home paths, host names, mail addresses, internet addresses, key and token formats, the owner's name,
+    and the names of the owner's other projects (record, section 8). No home path, no host name, no mail
+    address, no key, no token, no correspondence. The owner's GitHub user name stands in the URLs of this
+    repository (`README.md`, `release/`, `scripts/verify-release.sh`, `plan/BUILD-SESSION-PROMPT.md`), where
+    it must. The paths `/root/...` in two serving scripts and their records are those of a rented container.
+  - *Found and changed:* a remark on the rental account beside the rental (three places), taken out; the
+    name of the rental tool in two session prompts, taken out.
+- [x] `git log -p` was skimmed for the same. History is published too.
+  - *Checked:* every commit's tree and diff searched for the same patterns (record, section 6). No home path
+    in any commit. *Found, and not changed, because history is not rewritten without the owner's decision:*
+    the rental provider's name in the tree of 176 commits, the rental index and the dollar figures computed
+    from it in the same 176, the remark on the rental account in 60 and in one commit message; the owner's own
+    address as author of every commit that was not a merge made on GitHub; a link to the coding session in
+    most commit messages. The lists and the counts are in the record and in the pull request.
+- [x] No third-party page, paper, data dump or source file is tracked. `attachments/raw/` is ignored and
       `git ls-files attachments` shows only `attachments/README.md`.
-- [ ] Every quotation is short, marked as a quotation, and attributed.
-- [ ] Every statement about another project is factual, sourced, and says what was not verified.
+  - *Checked:* `git ls-files attachments out` prints `attachments/README.md` alone. The one third-party text
+    that is tracked whole is the Apache License in `LICENSE-APACHE`, which is there to be the licence.
+- [x] Every quotation is short, marked as a quotation, and attributed.
+  - *Checked:* the quoted passages of 40 characters or more in the 46 documents outside `research/runs/` were
+    listed by length (693 of them), and the longest read: the longest verbatim quotation is about 600
+    characters, a comment of a source file, with its file and lines. A sample, not every passage. The reading
+    of the rental provider's terms, which held several quotations, is now a summary (D-014).
+- [x] Every statement about another project is factual, sourced, and says what was not verified.
       Estimates for workloads a system was not built for are labelled as such.
+  - *Checked:* the statements that M11 wrote (`README.md`, "Related work"; `docs/03-prior-art.md`, DeepProve)
+    are each from the project's own README at a named commit, marked asserted and not reproduced, with the
+    difference in request shape and hardware said. The older documents were not read again line by line for
+    this; the two verifiers of M11 read them as strangers.
 
 ## Numbers
 
-- [ ] `python3 -I model/model.py` and `python3 -I model/designs.py` run, and every figure in `README.md` and
+- [x] `python3 -I model/model.py` and `python3 -I model/designs.py` run, and every figure in `README.md` and
       `docs/` matches their output.
-- [ ] `scripts/test-all.sh` passes, and `python3 -I model/m0_sp1.py` reproduces the derived block at the end
+  - *Checked:* both run in the first step of `scripts/test-all.sh`. `README.md` no longer quotes a figure of
+    either: its figures are those of `python3 -I model/public.py --check`, which passes. For `docs/`: the two
+    scripts print what they printed on `main` except the lines that lost a dollar figure (D-014), and the
+    documents that quoted those lines were changed with them; one of the two verifiers compared the tables of
+    `docs/01-baseline.md` and `docs/02-designs.md` with the output.
+- [x] `scripts/test-all.sh` passes, and `python3 -I model/m0_sp1.py` reproduces the derived block at the end
       of section 4 of `research/runs/M0-exit-test.md` down to the heading `== wall time and peak memory`,
       and section 8 of that file from that heading on.
-- [ ] `python3 -I model/m1_products.py` and `python3 -I model/m1_runs.py` reproduce the blocks they are
+  - *Checked:* the whole suite in a fresh clone (record, section 5). Of the 148 lines that `m0_sp1.py` prints,
+    141 stand in the record word for word and 7 with the same numbers in other words: the script says "assumed
+    at this milestone" since milestone M3 where the record says "assumes" (record, section 7).
+- [x] `python3 -I model/m1_products.py` and `python3 -I model/m1_runs.py` reproduce the blocks they are
       quoted with in sections 7 and 8 of `research/runs/M1-exit-test.md`.
-- [ ] `python3 -I model/m2_guest.py` reproduces the block it is quoted with in section 6 of
+  - *Checked:* all 43 and all 19 lines stand in the record word for word.
+- [x] `python3 -I model/m2_guest.py` reproduces the block it is quoted with in section 6 of
       `research/runs/M2-exit-test.md`.
-- [ ] The transcripts in `research/runs/` and the lockfiles under `spike/` and `crates/` contain no home
+  - *Checked:* 99 of 101 lines word for word. The two others are lines that the record itself lists as
+    reworded since ("Three lines ... are worded differently now"), with the same figures; the third of those
+    three is the line that lost its dollar figure at M11 and stands in the record as the script prints it now.
+- [x] The transcripts in `research/runs/` and the lockfiles under `spike/` and `crates/` contain no home
       paths, user names or host names.
-- [ ] Every number has a grade and a source. Rough estimates are called rough estimates.
-- [ ] The sources in `docs/06-sources.md` still resolve; the dates and commits are stated.
-- [ ] Figures that have gone stale since 20 Nov 2026 (leaderboard rates, release versions) are either
+  - *Checked:* searched (record, section 8): none. Lockfiles hold no `path = "/` and no `file://`.
+- [x] Every number has a grade and a source. Rough estimates are called rough estimates.
+  - *Checked:* for the documents that M11 wrote, by reading, and for their figures by `model/public.py --check`.
+    The stages with no script behind an estimate say "not estimated yet". The older documents by the verifiers.
+- [x] The sources in `docs/06-sources.md` still resolve; the dates and commits are stated.
+  - *Checked:* every link of the file was asked for once on 27 Nov 2026 (record, section 8, with the answers
+    that were not a success). Two entries are a base address followed by page names; the pages were asked for.
+- [x] Figures that have gone stale since 20 Nov 2026 (leaderboard rates, release versions) are either
       refreshed or marked with their date.
+  - *Checked:* SP1's newest release on 27 Nov 2026 is `v6.10.0`, the one pinned here. The leaderboard rates in
+    `docs/01-baseline.md` and the evidence files carry their dates (20 Nov 2026 and the week they are of) and
+    were not refreshed. ethproofs' price index and costs are gone (D-014).
 
 ## Claims
 
-- [ ] The README says in its first lines what exists: since milestone M5 a command that proves and a
+- [x] The README says in its first lines what exists: since milestone M5 a command that proves and a
       verifier, and of GPT-2 one proof of each of three requests, of 16 + 16 and 64 + 64 tokens (M5) and of
       the full request of 512 + 512 tokens (M6), and of the cheaper program of M7 one proof each of 16 + 16 and
       512 + 512 tokens (M8), and of that program at M9 six of 16 + 16 tokens, five on one machine and one on a
@@ -42,82 +92,157 @@ Tick every box in one pull request. The switch from private to public is the own
       over one L40S, serving untuned, float served and integer proved), if that is still true. Since milestone M2 there is a
       guest program, and since milestone M3 it checks its matrix products instead of computing them; the README
       must not present the check as sound or secure.
-- [ ] The rental provider's clause on benchmarks was decided on before any proving time measured on a
+  - *Checked:* since M11 the README's first lines say it by stage and not by milestone: two models proved end
+    to end, no security claim; the table under the figure has each full request with its proving time, where
+    it was verified and its multiple, and the lines under it say what the multiple is not. The count of proofs
+    of each request is in `RESULTS.md`. Nowhere does the README call the check sound or secure: it says "No
+    security claim" under "Why you might not want this yet" and beside the check.
+- [x] The rental provider's clause on benchmarks was decided on before any proving time measured on a
       rented machine is published (`research/evidence/sp1-findings.md`, section H13); no rental price and no
       offer of the card of part B of M5 is tracked. Part B's proving time is tracked since 23 Nov 2026
       (`research/runs/M5-exit-test.md`, and the documents that quote it), and so is the proving time of M6
       (`research/runs/M6-exit-test.md`), so this comes before the repository goes public. The serving times
       of GPT-2 124M were measured on a rented machine too, from the same provider, and are tracked since
       24 Nov 2026 (`research/runs/serving-time.md`): the same decision covers them.
-- [ ] The provider's clause on prices was decided on for the rental index that the money figures use,
+  - *Checked:* decided by the owner on 26 Nov 2026 (`DECISIONS.md`, D-014): the times stay, as measurements of
+    this repository's programs on "one rented NVIDIA L40S", with no provider named. No price and no offer is
+    in a tracked file (searched).
+- [x] The provider's clause on prices was decided on for the rental index that the money figures use,
       which ethproofs makes from that provider's RTX 5090 offers (section H13 says which files have it or
       figures computed from it): it stays, is replaced or is taken out.
-- [ ] Nothing presents the ideas as new. `docs/03-prior-art.md` is linked from the README.
-- [ ] No security level is claimed. Draft specifications say "Draft".
+  - *Checked:* decided by D-014: taken out, with every figure computed from it; GPU-hours stand in their
+    place. Done at M11 in the files that H13 lists, and searched for afterwards: no line of a tracked file
+    holds the index's value or a dollar figure of the estimates.
+- [x] Nothing presents the ideas as new. `docs/03-prior-art.md` is linked from the README.
+  - *Checked:* the README says "None of these ideas is new" with the link, and names Freivalds' check with its
+    year. It says what the repository adds: a built and measured version on a general-purpose zkVM.
+- [x] No security level is claimed. Draft specifications say "Draft".
+  - *Checked:* the four files under `specs/` each begin with "Status: **Draft**". No document gives a
+    security level; the new ones say "No security claim" where a proof, the check or a refusal is spoken of.
 
 ## Housekeeping
 
-- [ ] Licence chosen and added (decision P-2).
+- [x] Licence chosen and added (decision P-2).
+  - *Checked:* D-013. `LICENSE-MIT`, `LICENSE-APACHE` (the text as the Apache Software Foundation publishes
+    it), `license = "MIT OR Apache-2.0"` in every Cargo manifest and in `convert/pyproject.toml`, a section in
+    the README. *For the owner:* the copyright line of `LICENSE-MIT` says "The zkvm-inference authors".
 - [ ] Repository name final (decision P-1); description and topics set.
+  - The name is final (D-012). **Left open: the description and the topics are the owner's to set.** On
+    27 Nov 2026 the description read "Research: proving llm inference in a general-purpose zkVM" and there
+    were no topics. The pull request of M11 proposes both.
 - [ ] `CLAUDE.md` contains nothing the owner would not want public.
+  - **Left open: the owner's judgement.** What a reader finds in it: the rules of this repository, the layout,
+    one section per milestone; that machines were rented and that the owner gives the go-ahead for a cost; no
+    name, path, key, price or provider.
 - [ ] The owner has approved the section of `CLAUDE.md` on milestone M5. A session replaced a false sentence in
       it, in the bullet on the scripts for the GPU machine, on 23 Nov 2026; no approval of that is recorded
       (`research/log.md`, the entries of that day). The edits of `CLAUDE.md` for milestone M6 (commit `43714f5`)
       were made by the session that directs the build on the owner's word in that session ("yes, you can edit
       CLAUDE.md for M6"), as the commit message and the log say.
+  - **Left open: the owner's.** M11 changed that bullet again, because D-014 made its sentence on the
+    provider's name false, and added a section on M11 and the new files to the layout: one commit of its own,
+    for the owner to approve or revert.
 - [x] `CLAUDE.md` no longer says that no proof of GPT-2 124M exists and that part B of M5 is to make one. Both
       were wrong since 22 Nov 2026 (UTC), and four more places of it were incomplete; what was changed is in
       `research/log.md`.
-- [ ] A short note on how to report an error in the numbers (issues enabled, or a contact line).
-- [ ] Model licences checked for anything redistributed. Nothing is redistributed today: no weights and no
+- [x] A short note on how to report an error in the numbers (issues enabled, or a contact line).
+  - *Checked:* `CONTRIBUTING.md`, linked from the README's section on grades. Issues were enabled on the
+    repository on 27 Nov 2026 (read from its settings, not changed).
+- [x] Model licences checked for anything redistributed. Nothing is redistributed today: no weights and no
       vocabulary files of GPT-2 are tracked, and `git ls-files` shows no file under `out/` or
       `attachments/raw/`. The integer weights file that `scripts/m1-setup.sh` writes is made from GPT-2's
       weights. GPT-2's licence says its notices "shall be included in all copies or substantial portions
       of the Software"; before that file is ever published, check what this asks of it.
-- [ ] The prompts and the calibration text under `tests/prompts/` and `convert/calibration/` were written
+  - *Checked:* nothing under `out/` or `attachments/raw/` is tracked. The same holds for Gemma 3 270M. What
+    D-016 publishes is two proof files, as assets of a release: each holds a model commitment, token ids and
+    a proof, and no weight. The integer weights files are published nowhere.
+- [x] The prompts and the calibration text under `tests/prompts/` and `convert/calibration/` were written
       for this repository; no third-party text was added to them since.
-- [ ] Token ids that GPT-2 wrote are tracked: `tests/expected/gpt2-int.greedy.txt` and
+  - *Checked:* `git log` of the two folders: the texts (`prompts.json`, `calibration.json`) were added in one
+    commit at milestone M1 and never changed; milestone M10 added three files of token ids of the same texts.
+- [x] Token ids that GPT-2 wrote are tracked: `tests/expected/gpt2-int.greedy.txt` and
       `tests/requests/gpt2-16x16.txt` (greedy replies of 16 tokens to this repository's own prompts),
       `tests/requests/gpt2-512x512.txt` (512 tokens), and the transcripts, as the table of what is tracked in
       `BUILDING.md`, "Set up", says; the one of M5 has the replies of 16 and of 64 tokens in hexadecimal, the one of M6 the
       reply of 512 tokens.
       GPT-2's licence says its notices "need not be included with content created by the Software";
       confirm that reading before going public.
+  - *Checked:* the licence at the pinned commit was fetched again on 27 Nov 2026 and has both sentences as
+    quoted. Replies of the model are content created with it. This is a reading of the text, not legal
+    advice. The proof of GPT-2 124M in the release holds such a reply too.
 
 ## The owner's requirements of 26 Nov 2026 (milestone M11)
 
-- [ ] The README presents the idea and four stages with their results (Stage 1: the whole model as code; Stage 2: the
+- [x] The README presents the idea and four stages with their results (Stage 1: the whole model as code; Stage 2: the
       check of the products and a fed GPU; Stage 3: an inner-product precompile; Stage 4: a tensor unit with the
       weights outside the VM), and no internal milestone number; the details are linked, not repeated.
-- [ ] At most four animated SVG figures in the README: CSS only, no script, no external font, readable in light and
+  - *Checked:* by reading, and by a search of the README for `M0` to `M11` outside the addresses of its
+    links: none (the records' file names carry them). Stages 3 and 4 say "not estimated yet". 258 lines.
+- [x] At most four animated SVG figures in the README: CSS only, no script, no external font, readable in light and
       dark, meaningful still and under reduced motion; every number in them stated in the README with its grade.
-- [ ] Two architectures proved by one prover (milestone M10), with the table of what the second touched; no sentence
+  - *Checked:* four, written by `model/figures.py`, whose `--check` holds the tracked files to what it writes
+    and refuses a script, a link, an external font or image and an animation that is not CSS. Each was looked
+    at as a picture in both colour schemes, still and in the middle of its animation (record, section 9).
+    **How they render on GitHub in both themes is for the owner to look at.**
+- [x] Two architectures proved by one prover (milestone M10), with the table of what the second touched; no sentence
       says that any model works today.
-- [ ] A roadmap by stage in the README, and `plan/ROADMAP.md` to match.
-- [ ] `INTEGRATION.md` (operators), `BUILDING.md` (builders, up to date) and `ADDING-A-MODEL.md` (model authors).
-- [ ] `LICENSE-MIT` and `LICENSE-APACHE` added, the manifests' `license` fields set (D-013).
-- [ ] No tracked file names the rental provider; no dollar figure is computed from a provider's prices (D-014).
-- [ ] The commits that name the provider, or hold anything ruled out above, are listed in the pull request; history
+  - *Checked:* README, "Works with": the table from `python3 -I model/m10_touched.py`, and the sentence "It
+    does not work for any model today; two are built."
+- [x] A roadmap by stage in the README, and `plan/ROADMAP.md` to match.
+  - *Checked:* `ROADMAP.md` rewritten by stage, with the rules that keep it; every item of the backlog it
+    replaced is in a stage. The README's table is its summary, with the date of the review.
+- [x] `INTEGRATION.md` (operators), `BUILDING.md` (builders, up to date) and `ADDING-A-MODEL.md` (model authors).
+- [x] `LICENSE-MIT` and `LICENSE-APACHE` added, the manifests' `license` fields set (D-013).
+  - *Checked:* and both guest programs are still the recorded files after it (`crates/sp1/tests/program.rs`,
+    `crates/sp1/tests/gemma3.rs`).
+- [x] No tracked file names the rental provider; no dollar figure is computed from a provider's prices (D-014).
+  - *Checked:* searched after the change: no line of a tracked file holds the name. The reading of the terms
+    with its quotations is kept outside git. *For the owner:* D-014's own words, and two boxes above, say that
+    ethproofs' index was made from the provider's offers, and ethproofs names that marketplace in public; a
+    reader can put the two together. Those words are the owner's and were left.
+- [x] The commits that name the provider, or hold anything ruled out above, are listed in the pull request; history
       is not rewritten without the owner's decision.
-- [ ] What the Gemma Terms of Use ask of this repository (recorded at milestone M10) is met where it applies; the
+- [x] What the Gemma Terms of Use ask of this repository (recorded at milestone M10) is met where it applies; the
       model is named factually, with no logo and no suggestion of endorsement; no weights of the model and no integer
       weights file are tracked.
+  - *Checked:* nothing of the model is tracked. The README and the guides say whose model it is, under which
+    terms, and that naming it suggests no endorsement. The release's notes carry the notice of section 3.1
+    beside the Gemma proof, and a file `NOTICE-gemma.txt` is prepared as a third asset.
 
 ## Found at milestone M10 (26 Nov 2026), for milestone M11
 
-- [ ] `BUILDING.md` says that the checkout needs symbolic links: `crates/guest`, `crates/guest-gemma3` and
+- [x] `BUILDING.md` says that the checkout needs symbolic links: `crates/guest`, `crates/guest-gemma3` and
       `crates/verifier-gemma3` reach other crates and source files through links that git stores as links. On
       Windows git makes them only with `core.symlinks` set (and the right to create links); without them
       those three do not build. Not tried on Windows.
-- [ ] Wherever Gemma 3 270M is named: that it is Google's model, released under the Gemma Terms of Use, with the
+  - *Checked:* `BUILDING.md`, "Symbolic links, and Windows".
+- [x] Wherever Gemma 3 270M is named: that it is Google's model, released under the Gemma Terms of Use, with the
       link; that `scripts/m10-setup.sh` downloads it, from which repository, and that whoever runs it is bound by
       those terms and by the Gemma Prohibited Use Policy. What the terms ask, with short quotations:
       `research/evidence/gemma3-findings.md`, section G6.
-- [ ] The files of Gemma 3 270M come from a copy without an access form (`scripts/m10-setup.sh`), held to the
+  - *Checked:* every document and script that names the model was listed with whether it names the terms
+    (record, section 8). The sentence is now in each document a reader starts from and in each script that
+    handles the model's files. Source files that only carry `gemma3` as the name of an architecture, the
+    plans and the records were left.
+- [x] The files of Gemma 3 270M come from a copy without an access form (`scripts/m10-setup.sh`), held to the
       hashes that Hugging Face publishes for Google's repository. The owner's decision of 26 Nov 2026; the
       set-up section of `BUILDING.md` must say it as plainly as the script does.
-- [ ] The claim "a new model is a new program, not a new prover" is quoted with what milestone M10 found: no
+  - *Checked:* `BUILDING.md` says it in bold: every record was made from the copy. Since M11 the script asks
+    Google's repository first and falls back to the copy; of the first source only the refusal, a wrong file
+    and the fallback could be tried, because the project's access was still pending (record, section 3).
+- [x] The claim "a new model is a new program, not a new prover" is quoted with what milestone M10 found: no
       line of the check, the claim, the verifier's code or SP1 changed, and `crates/check` gained two functions
       that take the sizes of the products from the model (`crates/README.md`, "A second architecture";
       `python3 -I model/m10_touched.py`).
+  - *Checked:* the README quotes it once, above the table of what changed, and ends: "not in its strict form
+    for the check". `ADDING-A-MODEL.md` says the same.
 
+## Found at milestone M11 (27 Nov 2026)
+
+- [x] The two set-up scripts can run in either order. Run after `scripts/m10-setup.sh`, `scripts/m1-setup.sh`
+      removed the package that reads Gemma's tokenizer, and a test of the second architecture failed in the
+      whole suite. Found in a fresh clone; `scripts/m1-setup.sh` now leaves that package in place.
+- [ ] **For the owner, after the merge:** create the release `v0.1.0` with the two proofs and the notice
+      (`../release/README.md` has the commands); switch the repository to public; set the description and the
+      topics; decide what to do about the history. Until the release exists, `git checkout v0.1.0` and the
+      download in `scripts/verify-release.sh` do not work.

@@ -17,8 +17,8 @@ not proved on a CPU.
 
 | Model | Request | Proving time | Proved on | Proof size | Verified on | Cost against serving | Grade | Record |
 |---|---|---|---|---|---|---|---|---|
-| GPT-2 124M (OpenAI) | 512 prompt + 512 reply tokens | **2,484.701 s** | one rented NVIDIA L40S | 1,276,755 bytes | a laptop, no GPU, in 0.38 s | **8.02 x 10^4** times | time and size measured, one proof; multiple derived | [GPT-2](research/runs/M9-exit-test.md) |
-| Gemma 3 270M (Google) | 512 prompt + 512 reply tokens | **5,254.337 s** | one rented NVIDIA L40S, another machine | 1,276,757 bytes | a laptop, no GPU, in 0.73 s | **1.20 x 10^5** times | time and size measured, one proof; multiple derived | [Gemma 3](research/runs/M10-exit-test.md) |
+| GPT-2 124M (OpenAI) | 512 prompt + 512 reply tokens | **2,484.701 s** | one rented NVIDIA L40S | 1,276,755 bytes | a laptop, no GPU, in 0.55 s | **8.02 x 10^4** times | time and size measured, one proof; multiple derived | [GPT-2](research/runs/M9-exit-test.md) |
+| Gemma 3 270M (Google) | 512 prompt + 512 reply tokens | **5,254.337 s** | one rented NVIDIA L40S, another machine | 1,276,757 bytes | a laptop, no GPU, in 0.38 s | **1.20 x 10^5** times | time and size measured, one proof; multiple derived | [Gemma 3](research/runs/M10-exit-test.md) |
 
 "Cost against serving" is the GPU time to prove one reply over the GPU time to serve it: one L40S proving against
 one L40S serving with vLLM, serving not tuned, the float model served and the integer model proved. The two rows
@@ -50,7 +50,7 @@ scripts/verify-release.sh    # downloads both proofs, checks their SHA-256, buil
 The script ends with `BOTH PROOFS VERIFIED, 10 CHANGED CASES REFUSED FOR EACH`: after each proof is accepted, it
 changes one thing at a time (a prompt token, a reply token, the model commitment, one bit of the proof) and
 requires the verifier to refuse each copy for its reason. In a fresh clone on an Apple M4 Pro laptop it took
-46.14 s, of which 24.72 s and 18.43 s built the two verifiers and 0.38 s and 0.73 s verified the two proofs
+42.50 s, of which 22.19 s and 17.94 s built the two verifiers and 0.55 s and 0.38 s verified the two proofs
 (measured, one run, with the Rust crates already downloaded; [record](research/runs/M11-exit-test.md)).
 
 ```

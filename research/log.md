@@ -2575,3 +2575,61 @@ proofs published as assets of a release (`plan/DECISIONS.md`, D-016); and the ro
 it updatable (subsection "The roadmap by stage, made to be updated"). In that roadmap, Stage 3 is the inner-product
 precompile and better compatibility with different models, and Stage 4 is a tensor unit with matrix multiplication
 over weights in committed memory outside the VM.
+
+## 27 Nov 2026: milestone M11, going public
+
+One session that had not built the repository, on the prompt of `plan/BUILD-SESSION-PROMPT.md`, "M11: going
+public". Nothing was rented and nothing was proved. The record is `research/runs/M11-exit-test.md`; the checklist,
+with how each box was checked, is `plan/PUBLIC-RELEASE-CHECKLIST.md`.
+
+### What was done
+
+- **The decisions applied.** D-013: `LICENSE-MIT`, `LICENSE-APACHE`, the licence field of every manifest; both
+  guest programs are still the recorded files. D-014: no tracked file names the rental provider any more;
+  `research/evidence/sp1-findings.md`, section H13, keeps a summary of its terms without quotations, and the
+  reading as it stood is kept outside git; the rental index and every dollar figure computed from it are out of
+  the evidence files, the documents, `model/designs.py`, `model/m2_guest.py` and the two transcripts that quoted
+  their lines, with GPU-hours in their place. One more dollar figure, inside a quotation of a vendor's post, went
+  with them. D-016: the two proofs of the full request copied under the names of the release into an ignored
+  folder, their SHA-256 in `release/v0.1.0/SHA256SUMS`, the notes with the notice for Gemma, and
+  `scripts/verify-release.sh`.
+- **The README by stages**, with no milestone number: the figure "one prover, swappable ends", the table of the two
+  full requests, "check a real proof yourself", the idea, four stages, "works with" and the table of what the
+  second architecture touched, "run it", "why you might not want this yet", a roadmap by stage, related work.
+  Stages 3 and 4 say "not estimated yet": no script re-bases the earlier rough estimates on the measured proofs.
+- **Four figures**, SVG with CSS animation, written by `model/figures.py` from the figures that `model/public.py`
+  derives from the records. Both scripts have a `--check`, which `scripts/test-all.sh` runs.
+- **Three guides**: `INTEGRATION.md`, `ADDING-A-MODEL.md`, `CONTRIBUTING.md`; `BUILDING.md` brought up to date
+  (symbolic links on Windows, the two sources of Gemma's files, the published proofs); `RESULTS.md` with a table of
+  the milestones and the stage of each; `plan/ROADMAP.md` rewritten by stage with the rules that keep it.
+- **`scripts/m10-setup.sh`** asks Google's repository first, with the login of whoever runs it, and falls back to
+  the copy of M10, both held to what Hugging Face publishes for Google's repository.
+- **`model/m10_touched.py`** compares with the commit that merged M10 by default, so that M11's own changes are
+  not counted as the second architecture's.
+
+### What was measured
+
+In a fresh clone on the laptop, `scripts/verify-release.sh` verified both proofs in 42.50 s, the builds of the two
+verifiers (22.19 s and 17.94 s) included; the verifications themselves took 0.55 s for GPT-2 124M and 0.38 s for
+Gemma 3 270M, and each of the ten changed copies of each proof was refused for its reason (measured, one run). In a
+first clone, lost to a restart of the laptop, the session had read 46.14 s, 0.38 s and 0.73 s.
+
+### What was found
+
+- **The two set-up scripts did not commute.** Run after `scripts/m10-setup.sh`, `scripts/m1-setup.sh` removed
+  SentencePiece from the Python environment, and one test of the second architecture then failed inside the exit
+  test of M1. A fault of M10, where the whole suite was not run; found in the first fresh clone;
+  `scripts/m1-setup.sh` now leaves the package in place.
+- **Searches that could not fail.** The session's first searches for dollar figures and internet addresses used a
+  pattern that this git reads otherwise, and matched nothing whatever the files held. They were made again by a
+  script that reads the files itself (the record, section 8).
+- **Google's repository still refused** this project on 27 Nov 2026, so of the first source of Gemma's files only
+  the refusal, a wrong file and the fallback were tried.
+- **The history holds what the files no longer do**: the provider's name and the rental index in the tree of 176
+  commits. Listed in the record and in the pull request; nothing rewritten.
+
+### Not done
+
+- A download from Google's repository that succeeds.
+- The figures looked at on GitHub's own pages, in both themes: for the owner.
+- Anything on the repository itself: its visibility, description, topics, the release and its tag are the owner's.

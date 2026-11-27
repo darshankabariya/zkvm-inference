@@ -434,10 +434,10 @@ Derived figures: `python3 -I model/public.py`.
 | In a fresh clone, on an Apple M4 Pro laptop | GPT-2 124M | Gemma 3 270M | Grade |
 |---|---|---|---|
 | The proof file | 1,276,755 bytes, SHA-256 `bbc4fb70...9b35` | 1,276,757 bytes, SHA-256 `47e5e4e0...54c8` | measured |
-| Building the verifier, the Rust crates already downloaded | 24.72 s | 18.43 s | measured, one run |
-| Verifying the proof, the first run of the newly built command | 0.38 s | 0.73 s | measured, one run |
+| Building the verifier, the Rust crates already downloaded | 22.19 s | 17.94 s | measured, one run |
+| Verifying the proof, the first run of the newly built command | 0.55 s | 0.38 s | measured, one run |
 | Changed copies of the proof and of the request | 10 of 10 refused, each for its reason | 10 of 10 refused, each for its reason | measured; nothing about changes that were not tried |
-| The whole script, both models | 46.14 s | | measured, one run |
+| The whole script, both models | 42.50 s | | measured, one run |
 | Proving, in GPU-hours of one L40S | 0.69 | 1.46 | derived from the one proof of each |
 
 No security claim: `VERIFIED` means that SP1's verifier accepts the proof for the recorded program and that the

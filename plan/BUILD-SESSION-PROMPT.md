@@ -37,7 +37,9 @@ proof of GPT-2 124M on 16 + 16 tokens, and a second one on 64 + 64, made on a re
 full request of 512 + 512 tokens, proved once on a rented GPU machine of the same kind). It was the last
 milestone of the first build plan; what follows is a decision of phase 4 of `plan/ROADMAP.md`, and anything
 that rents a GPU needs the owner's go-ahead with a stated cost. M7 passed on 24 Nov 2026:
-`research/runs/M7-exit-test.md` (a cheaper guest, measured in the executor; a new program and key).
+`research/runs/M7-exit-test.md` (a cheaper guest, measured in the executor; a new program and key). M8 to M10
+passed on 24, 25 and 26 Nov 2026 (`research/runs/M8-exit-test.md`, `M9-exit-test.md`, `M10-exit-test.md`), and M11,
+going public, was done on 27 Nov 2026 up to what only the owner can do (`research/runs/M11-exit-test.md`).
 A session for a milestone after M6 should also read
 `specs/SPEC-0003-integer-gpt2.md`, `specs/SPEC-0002-checked-matmul.md` (the check as built, the order and
 encoding of the hints, and in section 14 the reading on exit codes), `crates/README.md` (what the
