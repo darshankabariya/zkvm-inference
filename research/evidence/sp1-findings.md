@@ -1355,3 +1355,104 @@ programs before M12, on 16 + 16 tokens, 97.454 s and 135.562 s (derived, one pro
 `research/runs/M12-full-requests.md`, section 17). The reading above is evidence still, not proof: the
 server's build was not compared with the source.
 
+
+### H17. The 256-bit multiply-add, what a new table takes, the map of recursion keys, the GPU prover's fallback (milestone M13)
+
+Read on 29 Nov 2026 for milestone M13 (`plan/BUILD-PLAN.md`, "Milestone M13"), which costs an inner-product
+operation for SP1 without building one. Read in the crates of release 6.10.0 as cargo's registry holds them, the
+versions that `crates/sp1/Cargo.lock` pins, and for `sp1-gpu/` and SP1's scripts in the copy of tag `v6.10.0`
+(commit `d83ed91`) under the ignored `attachments/raw/sp1-src/`, whose files of the same names are byte for byte
+those of the registry (ten compared: `research/runs/M13-exit-test.md`, section 2, where the SHA-256 of every file
+read is listed too). Nothing of SP1 was built or run for this reading. Paths are relative to each crate (`R/` for
+the registry's `sp1-*-6.10.0/`, `clone/` for the copy).
+
+**The 256-bit multiply-add.**
+
+| What | Where | Value |
+|---|---|---|
+| The guest's system call | `sp1-zkvm-6.10.0/src/syscalls/uint256_ops.rs`, 40 to 74 (the function at 52); `src/syscalls/mod.rs`, 177 to 178 | `syscall_uint256_mul_with_carry(a, b, c, d, e)`: five pointers to `[u64; 4]`, aligned on 8 bytes; one `ecall` with `UINT256_MUL_CARRY = 0x00_01_01_31` in `t0` and the pointers in `a0` to `a4`; "Computes (a * b + c)", `d` the low 256 bits and `e` the high 256 bits (quoted). A `pub extern "C" fn`, so a safe call from Rust |
+| The code's bytes | `sp1-core-executor-6.10.0/src/syscall_code.rs`, 12 to 25 | byte 0 the identifier, byte 1 "whether the handler of the system call has its own table" (here 1), byte 2 unused, "each syscall instruction increments the clock by 256 additionally" (quoted). The cycles this repository reports are instructions executed (`src/report.rs`, 45 to 47; `crates/sp1/src/lib.rs`, 151 to 154), so the `ecall` counts as one |
+| What the executor does | `sp1-core-executor-6.10.0/src/vm/syscall/uint256_ops.rs`, 71 to 126 | `a` and `b` from the call's two arguments, the pointers to `c`, `d` and `e` read from registers x12, x13 and x14 (81 to 89); four words read from each of `a`, `b` and `c`, four written to each of `d` and `e`, each slice at a clock of its own (107 to 125): 20 words of memory and 3 registers a call. `touched_addresses` gives 20 for it (`src/syscall_code.rs`, 473) |
+| Its table | `src/air.rs`, 471 to 480; `src/artifacts/rv64im_costs.json`, line 43; `src/artifacts/rv64im_complexity.json`, line 41 | `Uint256Ops`: one row a call (every table but three hashes has one row an event), **477 columns, 297 constraints** |
+| The table's columns | `sp1-core-machine-6.10.0/src/syscall/precompiles/uint256_ops/air.rs`, 58 to 113 | the clock; five pointers with four address additions each; three register reads; the 12 words read with their bytes (`MemoryAccessColsU8`); the 8 words written; the arithmetic (`FieldOpCols<U256Field>`); three selectors |
+| The arithmetic | same file, 350 to 374 | `a * b + c` over the limbs of the three, with the "modulus" 2^256: `eval_add_mul_and_carry`, whose result is `d` and whose carry is `e` (376 to 394) |
+| `c` and `d` may be one place | same file, 328 to 394; the executor, 105 to 125 | `c` is read at the call's clock plus 2 and `d` written at plus 3; nothing requires the two pointers to differ, so `d` may overwrite `c` (an accumulator in place). Read, not proved |
+| Retained in the shard that made it | `src/opts.rs`, 142 to 147; `src/retain.rs`, 17 to 18 and 36 | `SP1CoreOpts::default` keeps the events of `UINT256_ADD_CARRY` and `UINT256_MUL_CARRY` in their shard, as those of SHA-256 and Poseidon2 |
+| How the gas model and the sharding count a retained call | `src/vm/gas.rs`, 265 to 272 and 338 to 348; `src/vm/shapes.rs`, 153 to 173 and 175 to 211; `src/estimating.rs`, 469 to 474; `src/splicing.rs`, 480 to 486 | the table's rows are added; the flag `syscall_sent` is not set, so the call adds **no row of `Global` and none of `SyscallCore`**, which a deferred call adds |
+| The words a retained call touches | `src/estimating.rs`, 546 to 562; `src/vm/gas.rs`, 206 to 219 | each of the 20 goes through `handle_mem_event`, as an instruction's access does, with the flag unset: a word that the shard meets for the first time adds one row of `MemoryLocal` and two of `Global` (502 elements, H16), and **an instruction that touches the word afterwards adds nothing**. The extra count when an instruction touches a word that a call touched holds for deferred calls |
+| The `ecall` itself | `rv64im_costs.json`, line 3; `rv64im_complexity.json`, line 3 | one row of `SyscallInstrs`: 65 columns, 93 constraints |
+| What one call costs in prover gas | the formula of C5 and H14 (`src/vm/gas.rs`, 95 to 98; `src/report.rs`, 17 and 74 to 80) | the rows above, (3 x 477 + 297) + (3 x 65 + 93) = 2,016 units of the internal figure, 10.555 PGU, before the instructions that prepare the operands and the words the call meets first in the shard (derived: `python3 -I model/m13_precompile.py`) |
+| Aside: deferred calls | `src/splicing.rs`, 484 and 492; `src/estimating.rs`, 455 and 473 | the sharding sets the flag before a deferred call runs, the gas model after it. Read, not run; nothing in M13 uses a deferred call |
+
+**What a new table takes in v6.10.0.** SP1's guide (`R/sp1-core-machine-6.10.0/src/syscall/precompiles/README.md`) is
+not the code of this release: `impl Syscall for`, `default_syscall_map` and `estimate_area` are in no `.rs` file of
+`sp1-core-executor`, `sp1-core-machine`, `sp1-zkvm` or `sp1-prover` 6.10.0, and `num_extra_cycles` only in code that is
+commented out (`sp1-core-machine-6.10.0/src/syscall/instructions/mod.rs`, 131 and 143). The places that name the
+256-bit table and its call are the guide that holds for this release:
+
+| Part | Where (6.10.0) |
+|---|---|
+| The guest's call and its code | `sp1-zkvm`: `src/syscalls/uint256_ops.rs`; `src/syscalls/mod.rs`, 177 to 178 |
+| The code, its table, its counts | `sp1-core-executor`: `src/syscall_code.rs` (the variant 167 to 168; `from_u32` 239; `uint256_op_map` 300 to 307; `as_air_id` 352 to 353 and its user form 410 to 411; `touched_addresses` 473; `touched_pages` 521) |
+| Running it, in both executors | `src/vm/syscall.rs`, 373 to 374, and `src/vm/syscall/uint256_ops.rs`; `src/minimal/ecall.rs`, 163 to 164, and `src/minimal/precompiles/uint256_ops.rs` |
+| Its event | `src/events/precompiles/uint256_ops.rs`; `src/events/precompiles/mod.rs`, 87, 147 and 200 |
+| Its identifier, its rows | `src/air.rs`, 103 to 105, 440 to 469 (`is_precompile`), 471 to 480 |
+| Its cost and complexity, for the gas model | `src/artifacts/rv64im_costs.json`, `rv64im_complexity.json`, `rv64im_complexity_mprotect.json`, `src/vm/chip_complexity.json`; held to the machine by the tests `core_air_cost_consistency` and `core_air_complexity_consistency` (`sp1-core-machine-6.10.0/src/riscv/mod.rs`, 1762 to 1785) |
+| Kept in its shard | `src/retain.rs`; `src/opts.rs`, 142 to 147 |
+| The table | `sp1-core-machine`: `src/syscall/precompiles/uint256_ops/` (`mod.rs`: trace; `air.rs`: columns and constraints) |
+| The machine | `src/riscv/mod.rs`: the enum `RiscvAir`, 97 to 342 (the two variants 307 to 309); the list of `machine()`, 349 to 806 (440 to 441); the clusters of tables a shard may have, 569 to 594 (a cluster of its own, for deferred events) and 717 to 759 (the extensions of the core cluster, among them `Uint256Ops` and `Poseidon2`, in groups of none, one and all); `get_chips_and_costs`, 827 to 1460 (1057 to 1064) |
+
+A table has a user twin for SP1's mode of untrusted programs (feature `mprotect`) in 50 of the 72 tables of
+`RiscvAir`; the other 22 have none, among them `Sha256Extend`, `Sha256Compress` and `KeccakP` (counted from
+`src/riscv/mod.rs`, 97 to 342). So a new table can do without one, as those three do.
+
+**The map of recursion keys.**
+
+| What | Where | Value |
+|---|---|---|
+| The shapes a recursion program can have | `R/sp1-prover-6.10.0/src/shapes.rs`, 702 to 740 | one "normalize" shape for every combination of four parameters (742 to 755; 697 to 700) and every cluster of tables of the core machine, then the compose shapes of arity 1 to 4 (`DEFAULT_ARITY`, 71), the deferred and the shrink shape |
+| Their number | the constants: `MAX_PROGRAM_SIZE` = 2^22 (`sp1-core-executor-6.10.0/src/program.rs`, 28), `CORE_LOG_STACKING_HEIGHT` = 21 and `CORE_MAX_LOG_ROW_COUNT` = 22 (`sp1-prover-6.10.0/src/components.rs`, 16 to 17), `PADDED_ELEMENT_THRESHOLD` = 2^28 + 2^27 + 2^21 (`shapes.rs`, 95 to 96), 16, 2 and 7 preprocessed columns of the program, range and byte tables | 5,808 combinations for each of 32 clusters (8 of the core cluster, 1 special, 1 of the memory boundary, 22 of precompiles), and 6 more: **185,862 shapes** (derived: `python3 -I model/m13_precompile.py`) |
+| The map the release ships | `R/sp1-prover-6.10.0/src/vk_map.bin`, 7,434,488 bytes | a count of 8 bytes, then 40 bytes a key (8 field elements of 4 bytes, an index of 8): **185,862 keys**, their indices a permutation of 0 to 185,861; `vk_map_dummy.bin`, 400,008 bytes, the same layout with 10,000 (counted from the files: `python3 -I model/m13_precompile.py --sp1 DIR`). The planning session's reading of the count was right |
+| How the prover takes it | `src/recursion.rs`, 47 to 111 | the file is compiled in (57); `from_map` fills the map up with dummy keys to the number of shapes the machine has, "This allows us to build partial vk maps for development purposes" (64 to 78, quoted), and commits a Merkle tree over the keys (83 to 86) |
+| How it is built | `src/shapes.rs`, `build_vk_map`, 471 to 520 and on; `clone/crates/prover/scripts/build_recursion_vks.rs`, 1 to 44 | every shape's recursion program compiled and set up, by workers whose numbers are parameters; the script takes a range of shapes, `--start` and `--end`. **The source gives no time** for one key or for the map, and nothing was run |
+| A map of the shapes one proof uses | `src/shapes.rs`, `test_build_vk_map`, 1031 to 1133 (feature `experimental`); `clone/sp1-gpu/crates/perf/src/bin/vk_gen.rs`, 1 to 16 and 63 to 116 | prove once, keep the shapes the proof used and the last 12 of the list, build only their keys, prove again with the keys checked. SP1's own development path, on the CPU and on a GPU |
+| The root a verifier holds | `R/sp1-verifier-6.10.0/src/recursion_vks.rs`, 7 and 16 to 20; `src/compressed/internal.rs`, 35 to 64 | the verifier of compressed proofs, which `crates/verifier` uses, takes the root and the number of keys from `vk-artifacts/verifier_vks.bin`, 41 bytes: the root (8 field elements), the flag of key checks (1) and **185,862** (decoded). Its fields are private and its only constructor takes that file's values |
+| What it requires of a proof | `src/compressed/internal.rs`, 123 to 143 | a Merkle path of the length the count implies, a leaf index below the count, the path from the proof's compress key to the root, and that root in the proof's public values |
+| `VK_ROOT_BYTES` | `src/lib.rs`, 21 to 28; `src/tests.rs`, 17 to 23 | the same root as 32 bytes of BN254, for the Groth16 and PLONK verifiers; the planning session cited these lines for the compressed verifier, which reads the file above instead |
+
+**SP1's GPU prover and a table without CUDA code** (`clone/sp1-gpu/`):
+
+| What | Where | Value |
+|---|---|---|
+| Traces | `crates/tracegen/src/lib.rs`, 65 to 91, 94 to 137 and 141 to 175 | a shard's tables are split into those with a trace generator on the card and the rest; the rest are traced on the CPU, in parallel, and copied to the card |
+| Which core tables have one | `crates/tracegen/src/riscv/mod.rs`, 9 to 16 | `Global` alone ("Other chips don't have `CudaTracegenAir` implemented yet", quoted): every other table of the core machine, the 256-bit one among them, is traced on the CPU |
+| Constraints | `crates/zerocheck/src/prover.rs`, 1 to 7, 107 (`compile_chips`) and 497 (`upload_machine_bytecode`) | each table's constraints are compiled to bytecode that generic CUDA kernels interpret |
+
+The planning session's reading holds: a new table needs no CUDA code. Its trace is CPU work, and milestone M9 found
+the card waiting while the CPUs worked (H15); how much a new table would add was not measured.
+
+**What follows for M13, as a reading.** Of SP1 6.10.0's operations, the 256-bit multiply-add is the one the plan
+names for the check's sums: a product and a sum with no modulus, in one row. A call costs its table's row and the
+`ecall`'s, 10.555 PGU, plus whatever
+instructions write its operands and the words it meets first in a shard; it adds no `Global` row, unlike a deferred
+call. One call can hold both challenges of a term of the check, in two lanes of 128 bits (step 3 of M13 measures
+it). A dedicated table would change the machine (`RiscvAir`, its clusters), so the shapes, so the map of recursion
+keys and its root, which `sp1-verifier` reads from a file compiled into it: a fork of `sp1-prover`'s map and of
+`sp1-verifier`'s file, as the plan expected. A new table that is retained and its own deferred cluster, as the 256-bit
+one is, would make 34 clusters (9 of the core cluster with 7 extensions, 23 of precompiles), 197,478 shapes (derived
+by the same script). Whether the 185,862 keys of the clusters that do not hold the new table stay as they are was not
+established.
+
+**Where this differs from the plan's reading** (`plan/BUILD-PLAN.md`, "Milestone M13", "What is known"):
+- The extra rows for "a word that a system call touched" when an instruction touches it next apply to deferred calls;
+  the 256-bit call is retained, and adds neither those nor a `Global` row a call.
+- `sp1-verifier`'s verifier of compressed proofs takes its root from `vk-artifacts/verifier_vks.bin`, not from
+  `src/lib.rs`, 21 to 28, which hold the same root for Groth16 and PLONK.
+- Not every table of the core machine has a user twin: 22 of 72 have none.
+- SP1's guide to adding a precompile is not the code of 6.10.0; the list above, from the 256-bit table's own files,
+  replaces it for this release.
+
+**Not established.** How long building a map of 185,862 keys takes, or one key; whether a partial map of the shapes
+the proofs use is enough for a fork's verifier beside the padding of `from_map` (read, not tried); whether the keys
+of the clusters without a new table would stay valid; the GPU's time for a table traced on the CPU. That
+`c` and `d` may be the same place is read in the constraints and the executor, not proved by running a proof.

@@ -71,7 +71,7 @@ $ crates/sp1/target/release/intgpt2-sp1 program
 PROGRAM bytes=206464 sha256=7a0edb4884947c4f130abf306d0d6824838587b7113274ca730d7afe5b2b08ae
 $ crates/sp1/target/release/intgpt2-sp1 program --arch gemma3
 PROGRAM bytes=223344 sha256=452ebb60747c0d6c26af8822b7df122c86e9073560834ae8d6f6898621e420db
-$ grep -E 'elf_sha256|vkey_bytes32' crates/verifier/program.txt crates/verifier-gemma3/program.txt
+$ grep -E '^(elf_sha256|vkey_bytes32)' crates/verifier/program.txt crates/verifier-gemma3/program.txt
 crates/verifier/program.txt:elf_sha256 7a0edb4884947c4f130abf306d0d6824838587b7113274ca730d7afe5b2b08ae
 crates/verifier/program.txt:vkey_bytes32 0x00367bc866312a25d0d138a577695815130880f4ba811b03f1c12ae7b6dada82
 crates/verifier-gemma3/program.txt:elf_sha256 452ebb60747c0d6c26af8822b7df122c86e9073560834ae8d6f6898621e420db
@@ -88,3 +88,85 @@ M5 GPU PROOF VERIFIED, 10 CHANGED CASES REFUSED
 BOTH PROOFS VERIFIED, 10 CHANGED CASES REFUSED FOR EACH
 EXIT 0
 ```
+
+### 2. Section H17: SP1's source read, with the files and their SHA-256
+
+What was read is written up in `research/evidence/sp1-findings.md`, section H17, each fact with its file and
+lines. Nothing of SP1 was built or run for it. The files read, by the first 16 hexadecimal digits of their SHA-256
+(the whole list is `out/m13/h17-sha256.txt`); `R/` is cargo's registry folder of the crates of 6.10.0, `clone:` the
+copy of tag `v6.10.0` under the ignored `attachments/raw/sp1-src/`, which was read and not built:
+
+```
+43e531b6cf057185  sp1-zkvm-6.10.0/src/syscalls/uint256_ops.rs
+4a771988b6f28c18  sp1-core-executor-6.10.0/src/vm/syscall/uint256_ops.rs
+2adfb2e35f3737ba  sp1-core-executor-6.10.0/src/vm/gas.rs
+87020eee5296b9a4  sp1-core-executor-6.10.0/src/estimating.rs
+2a43d83326742f7c  sp1-core-executor-6.10.0/src/splicing.rs
+4cce629864a588f8  sp1-core-executor-6.10.0/src/vm/shapes.rs
+2dd94ae5d24f17bf  sp1-core-executor-6.10.0/src/syscall_code.rs
+863e58daac35efeb  sp1-core-executor-6.10.0/src/opts.rs
+04e97b5e65fbd2ed  sp1-core-executor-6.10.0/src/air.rs
+c936ecba7b31aa05  sp1-core-machine-6.10.0/src/syscall/precompiles/uint256_ops/air.rs
+b6b3cc360bd3817f  sp1-core-machine-6.10.0/src/riscv/mod.rs
+6f3337f9ed95238d  sp1-core-machine-6.10.0/src/syscall/precompiles/README.md
+ebdf368f975ce3d5  sp1-prover-6.10.0/src/shapes.rs
+eb6c5c833f95a94f  sp1-prover-6.10.0/src/recursion.rs
+24cd296179e34905  sp1-prover-6.10.0/src/vk_map.bin
+e6a0ac1e5a757d3c  sp1-verifier-6.10.0/src/lib.rs
+6cde858fd4678b4f  sp1-verifier-6.10.0/src/recursion_vks.rs
+fd37c2c263319f80  sp1-verifier-6.10.0/src/compressed/internal.rs
+5842a30c4ac86a63  sp1-verifier-6.10.0/vk-artifacts/verifier_vks.bin
+83c0bea67b6028e4  clone: sp1-gpu/crates/tracegen/src/lib.rs
+e5dc6c9deebb28ac  clone: sp1-gpu/crates/tracegen/src/riscv/mod.rs
+b790db8b02755186  clone: sp1-gpu/crates/zerocheck/src/prover.rs
+72906d9bb1ee6b4b  clone: sp1-gpu/crates/perf/src/bin/vk_gen.rs
+2b4f3a758a545faa  clone: crates/prover/scripts/build_recursion_vks.rs
+```
+
+The copy and the registry hold the same files (compared byte for byte with `cmp`; `out/m13/h17-clone-vs-registry.txt`):
+
+```
+same: clone crates/core/executor/src/vm/gas.rs = registry sp1-core-executor-6.10.0/src/vm/gas.rs
+same: clone crates/core/executor/src/estimating.rs = registry sp1-core-executor-6.10.0/src/estimating.rs
+same: clone crates/core/executor/src/vm/syscall/uint256_ops.rs = registry sp1-core-executor-6.10.0/src/vm/syscall/uint256_ops.rs
+same: clone crates/core/machine/src/riscv/mod.rs = registry sp1-core-machine-6.10.0/src/riscv/mod.rs
+same: clone crates/core/machine/src/syscall/precompiles/uint256_ops/air.rs = registry sp1-core-machine-6.10.0/src/syscall/precompiles/uint256_ops/air.rs
+same: clone crates/prover/src/shapes.rs = registry sp1-prover-6.10.0/src/shapes.rs
+same: clone crates/prover/src/vk_map.bin = registry sp1-prover-6.10.0/src/vk_map.bin
+same: clone crates/verifier/src/compressed/internal.rs = registry sp1-verifier-6.10.0/src/compressed/internal.rs
+same: clone crates/verifier/vk-artifacts/verifier_vks.bin = registry sp1-verifier-6.10.0/vk-artifacts/verifier_vks.bin
+same: clone crates/zkvm/entrypoint/src/syscalls/uint256_ops.rs = registry sp1-zkvm-6.10.0/src/syscalls/uint256_ops.rs
+```
+
+SP1's guide to adding a precompile against the code of 6.10.0 (`out/m13/h17-guide-names.txt`): the names the guide
+uses, counted in the `.rs` files of `sp1-core-executor`, `sp1-core-machine`, `sp1-zkvm` and `sp1-prover` 6.10.0 (the
+one file for `num_extra_cycles` holds it in code that is commented out, `src/syscall/instructions/mod.rs`, 131 and 143):
+
+```
+default_syscall_map: in the guide 3 times; in a .rs file of sp1-core-executor, sp1-core-machine, sp1-zkvm, sp1-prover 6.10.0: 0 files
+num_extra_cycles: in the guide 1 times; in a .rs file of sp1-core-executor, sp1-core-machine, sp1-zkvm, sp1-prover 6.10.0: 1 files
+estimate_area: in the guide 3 times; in a .rs file of sp1-core-executor, sp1-core-machine, sp1-zkvm, sp1-prover 6.10.0: 0 files
+impl Syscall for: in the guide 1 times; in a .rs file of sp1-core-executor, sp1-core-machine, sp1-zkvm, sp1-prover 6.10.0: 0 files
+```
+
+The figures that follow from the reading, by `model/m13_precompile.py` (`R` stands for cargo's registry folder):
+
+```
+$ python3 -I model/m13_precompile.py --sp1 R
+== SP1 6.10.0, as read in its source (research/evidence/sp1-findings.md, section H17); derived
+   one call of the 256-bit multiply-add: a row of Uint256Ops (477 columns, 297 constraints) and the ecall's row of SyscallInstrs (65, 93): 10.555 PGU, before the instructions that write its operands
+   a word of memory a shard meets for the first time: one row of MemoryLocal and two of Global, 502 elements, 10.168 PGU
+   recursion shapes: 5,808 combinations of the normalize parameters (33 preprocessed multiples) for each of 32 clusters of tables, and 6 more: 185,862
+   with one table more, retained in its shard and a precompile cluster of its own as the 256-bit one is: 34 clusters, 197,478 shapes, 11,616 more
+   counted: sp1-prover-6.10.0/src/vk_map.bin, 7,434,488 bytes, 185,862 keys, their indices 0 to 185,861, each once
+   counted: sp1-prover-6.10.0/src/vk_map_dummy.bin, 400,008 bytes, 10,000 keys, their indices 0 to 9,999, each once
+   counted: sp1-verifier-6.10.0/vk-artifacts/verifier_vks.bin, the root 17c28774 6625d35b 1801ca19 50814b09 4602dfd6 7919b4a1 2e6481a0 57f25352, key checks 1, 185,862 keys
+   the release's map, the verifier's count and the shapes of the clusters agree: 185,862
+```
+
+The count of tables with and without a user twin (22 of the 72 of `RiscvAir` have none) was made by reading the
+variants of the enum (`sp1-core-machine-6.10.0/src/riscv/mod.rs`, 97 to 342) with a one-off command of the session,
+not a script of the repository: 122 variants, 72 without the suffix `User`, and these 22 with no twin: `Program`,
+`InstructionDecode`, `InstructionFetch`, `TrapExec`, `TrapMem`, `ByteLookup`, `RangeLookup`, `MemoryGlobalInit`,
+`MemoryGlobalFinal`, `PageProtGlobalInit`, `PageProtGlobalFinal`, `MemoryLocal`, `MemoryBump`, `PageProt`,
+`PageProtLocal`, `StateBump`, `Global`, `Sha256Extend`, `Sha256Compress`, `KeccakP`, `Mprotect`, `SigReturn`.
