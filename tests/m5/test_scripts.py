@@ -832,6 +832,7 @@ named="$(sed -n 's/^commitment //p' "$request")"
 case "$(basename "$proof")" in
   public-values.proof) word=public-values ;;
   flipped.proof) word=proof ;;
+  flipped-more.proof) word=proof; more=1 ;;
   half.proof|short.proof) word=file ;;
 esac
 if [ -z "$word" ]; then
@@ -905,11 +906,27 @@ class GpuVerify(unittest.TestCase):
             judge = f.read()
         with open(self.judge, "w", encoding="ascii") as f:
             f.write(judge.replace('echo "REFUSED ${REASON:-$word}: a stand-in"',
-                                  'if [ "$word" = proof ]; then echo "REFUSED ${FLIPPED}"; exit 1; fi\n'
+                                  'if [ "$word" = proof ] && [ -z "${more:-}" ]; then echo "REFUSED ${FLIPPED}"; exit 1; fi\n'
+                                  'if [ "$word" = proof ] && [ -n "${MORE:-}" ]; then echo "REFUSED ${MORE}"; exit 1; fi\n'
                                   '  echo "REFUSED ${REASON:-$word}: a stand-in"'))
         out = self.start(self.proof, FLIPPED="file: not a proof file: the bytes are not the encoding of what they say")
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         self.assertIn("VERIFIER cases=11 faults=0", out.stdout)
+        # Then no changed proof has reached SP1's verifier, and the script makes a further copy, with a bit of
+        # a later byte changed, which must decode and be rejected as a proof.
+        self.assertIn("a further copy, with one bit of the byte 1 after the middle changed, decodes, and SP1's "
+                      "verifier rejects it:\nREFUSED proof: a stand-in", out.stdout)
+        with open(os.path.join(self.folder, "changed", "flipped-more.proof"), "rb") as f:
+            more = f.read()
+        with open(self.proof, "rb") as f:
+            whole = f.read()
+        self.assertEqual([i for i in range(len(whole)) if whole[i] != more[i]], [len(whole) // 2 + 1])
+        # If no further copy decodes, the case fails: a changed proof must reach SP1's verifier.
+        out = self.start(self.proof, FLIPPED="file: not a proof file: the bytes are not the encoding of what they say",
+                         MORE="file: not a proof file: the bytes are not the encoding of what they say")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("FAIL: no changed copy of the proof reached SP1's verifier", out.stdout)
+        self.assertIn("VERIFIER cases=11 faults=1", out.stdout)
         out = self.start(self.proof, FLIPPED="file: not a proof file: io error: unexpected end of file")
         self.assertNotEqual(out.returncode, 0)
         self.assertIn("VERIFIER cases=11 faults=1", out.stdout)

@@ -59,7 +59,8 @@ and kept as the baseline. **Result:** measured on 16 + 16 tokens; the full reque
 projection instead of computing it. **State: done for two models; its last items were milestone M12, done on
 28 Nov 2026, before the release (`DECISIONS.md`, D-017).** **Result:** the full request of GPT-2 124M at
 9.93 x 10^4 times serving and of Gemma 3 270M at 1.27 x 10^5, both proved and served on one machine with the
-programs of M12 (derived; one proof each). Before M12, on two other machines: 8.02 x 10^4 and 1.20 x 10^5. The
+programs of M12 and a patched build of SP1's GPU server, which is not SP1's code and showed no gain (derived;
+one proof each). Before M12, on two other machines: 8.02 x 10^4 and 1.20 x 10^5. The
 machine of M12 proved the programs before M12 1.328 and 1.191 times as slowly as those machines had, so the
 newest multiples are higher although the programs are cheaper (`../research/runs/M12-exit-test.md`).
 
@@ -122,7 +123,8 @@ Done:
       (`../research/evidence/benchmark-batching.md`). `../research/runs/M12-exit-test.md`.
       *Result, 28 Nov 2026 (M12, part B):* proved for both models: eight requests of 16 + 16 tokens in one proof
       took 109.928 s per request for GPT-2 124M and 246.809 s for Gemma 3 270M, 4.883 and 4.708 times cheaper
-      than one such request proved alone on the same machine (derived, each of two proofs). Two full requests
+      than one such request proved alone on the same machine (derived, each of two proofs, all four made with
+      the patched GPU server of item 1). Two full requests
       of Gemma 3 270M in one run take 1.12 times less prover gas each in the executor; no batch of full requests
       was proved. Not built: anything that decides which requests go into a proof.
 - [x] **M12 (item 3), done 28 Nov 2026** (moved from later on 28 Nov 2026, the owner's decision, D-017). Rework the check's
@@ -135,9 +137,10 @@ Done:
       matrix of both models (measured). In the executor one request costs 1.0 to 5.7 % fewer cycles and 0.8 to
       3.1 % less prover gas than before (derived). What it was made for, fewer shards in a proof of Gemma 3 270M,
       the executor does not report: part B measures it. `../research/runs/M12-exit-test.md`.
-      *Result, 28 Nov 2026 (M12, part B):* on one machine, 16 + 16 tokens, against the program before: Gemma 3
-      270M's proof was cut into 1,230 shards where it had 1,873 and took 0.705 times the time; GPT-2 124M's
-      into 559 where it had 594, 0.953 times the time (derived, each of two proofs). With the programs of M12
+      *Result, 28 Nov 2026 (M12, part B):* on one machine, 16 + 16 tokens, the program of M12, which holds
+      items 2 and 3 together, against the program before: Gemma 3 270M's proof was cut into 1,230 shards where
+      it had 1,873 and took 0.705 times the time; GPT-2 124M's into 559 where it had 594, 0.953 times the time
+      (derived, each of two proofs; no program with item 3 alone was proved). With the programs of M12
       the two models take the same seconds per unit of prover gas on that machine.
 - [x] **M12 (item 4), done 28 Nov 2026**, as the programs of M9 and M10 proved again on M12's machine. One proof of GPT-2
       124M on the kind of machine of Gemma's proofs. *Why:* the two models were
@@ -159,10 +162,13 @@ Open:
       2.32 % of the cycles of GPT-2's full request (derived, M7) and more of its prover gas, and it grows with
       the model: Gemma 3 270M's file is 2.133 times as large. *Against it:* the commitment would no longer be
       what `shasum -a 256` prints (D-009, D-011). The owner's decision; it changes both programs.
-- [ ] **later.** The same proofs on a machine with more CPUs for its container. *Why:* the control of M12
-      showed its machine, with a quota of 30.72 CPUs, proving the same program 1.328 times as slowly as M9's,
-      which had 40.96; M9 itself found the CPUs to be what the card waited for. *Moves up if:* the headline
-      multiple matters more than the next stage. Needs a rented GPU: a stated cost and a go-ahead first.
+- [ ] **later.** Find out which property of a rented machine sets the proving time, and prove on one that has
+      it. *Why:* the control of M12 showed its machine proving the same programs 1.328 and 1.191 times as slowly
+      as those of M9 and M10. Its container had a quota of 30.72 CPUs, M9's 40.96 and M10's 30.60, so the quota
+      alone does not explain it; the container was held back by its quota in 708 of 5,813 periods of the
+      control of GPT-2 124M, against 31 of 4,367 at M9 (measured). Not established: the cause. *Moves up if:*
+      the headline multiple matters more than the next stage. Needs a rented GPU: a stated cost and a go-ahead
+      first.
 - [ ] **later.** Serve the models with a tuned set-up, or find out what serving waited for. *Why:* the GPU was
       at 90 % utilisation or more in 4 of 1,335 samples of GPT-2's serving run (measured, count derived), so the
       serving side of the multiple may be slow, which makes the multiple look better than it is. Needs a GPU.

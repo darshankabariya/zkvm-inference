@@ -158,17 +158,27 @@ def verify_times():
 
 
 def cpu_proofs():
-    """The proving time of the first compressed proof that SP1's CPU prover made of the checked guest on a
-    synthetic model of each architecture, on the laptop (measured; the records of part A of milestones M5 and
-    M10). It says nothing about the real models and predicts no GPU."""
+    """The proving time of a compressed proof that SP1's CPU prover made of the checked guest on a synthetic
+    model of each architecture, one request, on the laptop (measured). The newest program's: the proof of one
+    request in the record of milestone M12, of the synthetic model (by the size of its weights file) that the
+    first such proof of the records of part A of milestones M5 and M10 was of; before that record holds one,
+    those first proofs. It says nothing about the real models and predicts no GPU."""
+    def synthetic(record):
+        proofs, _ = m5.parse([record])
+        return [p for p in proofs if p["command"] == "prove" and p["prover"] == "cpu" and p["kind"] == "compressed"
+                and p.get("mode") == "checked" and not m5.is_model(p)]
+
+    newest = synthetic(M12_RECORD) if os.path.exists(M12_RECORD) else []
     out = []
     for model, name in (("GPT-2 124M", "M5-exit-test.md"), ("Gemma 3 270M", "M10-exit-test.md")):
-        proofs, _ = m5.parse([os.path.join(RUNS, name)])
-        mine = [p for p in proofs if p["command"] == "prove" and p["prover"] == "cpu" and p["kind"] == "compressed"
-                and p.get("mode") == "checked" and not m5.is_model(p)]
+        mine = synthetic(os.path.join(RUNS, name))
         if not mine:
             sys.exit(f"{name}: no compressed proof of a synthetic model made on a CPU")
-        out.append((model, f"research/runs/{name}", float(mine[0]["prove_s"])))
+        same = [p for p in newest if p["weights_bytes"] == mine[0]["weights_bytes"] and p.get("requests") == "1"]
+        if same:
+            out.append((model, "research/runs/M12-exit-test.md", float(same[0]["prove_s"])))
+        else:
+            out.append((model, f"research/runs/{name}", float(mine[0]["prove_s"])))
     return out
 
 

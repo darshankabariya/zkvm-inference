@@ -2806,7 +2806,8 @@ claim. Gemma 3 270M is Google's model, released under the Gemma Terms of Use (ht
   numbers of shards (derived, one proof on each). Its container had a quota of 30.72 CPUs. Without the control
   the full requests of M12, 3,185.269 s and 5,627.036 s, would have read as a loss against 2,484.701 s and
   5,254.337 s.
-- **Item 3 did what H16 suggested.** On that one machine, 16 + 16 tokens: Gemma 3 270M 0.705 times the time
+- **The programs of M12 did what H16 suggested of item 3** (they hold items 2 and 3; none with item 3 alone was
+  proved). On that one machine, 16 + 16 tokens: Gemma 3 270M 0.705 times the time
   with 1,230 shards against 1,873; GPT-2 124M 0.953 times with 559 against 594. The two models now take the
   same seconds per unit of prover gas there, and Gemma 3 270M's full request took 1.767 times GPT-2 124M's time
   for 1.780 times the gas, where the proofs of M10 and M9, on two machines, stood at 2.115 times.
@@ -2817,7 +2818,8 @@ claim. Gemma 3 270M is Google's model, released under the Gemma Terms of Use (ht
   than one alone, a little under the 5.125 and 5.107 times of the prover gas.
 - **The multiples went up, not down**: 9.93 x 10^4 and 1.27 x 10^5 with the serving runs of the same machine,
   against 8.02 x 10^4 and 1.20 x 10^5. The machine proved 1.328 and 1.191 times as slowly and served only 1.036
-  and 1.010 times as slowly: serving is the card's work, and the card is the same model. Against the earlier
+  and 1.010 times as slowly as the machines of the earlier serving runs (a likely reason, not measured:
+  serving is mostly the card's work, and the card is the same model). Against the earlier
   proofs at the control's ratio the programs of M12 took 0.965 and 0.899 times the time (a projection from one
   pair of runs).
 - **The machine's rule for "the better server" chose the patched one on a difference of 0.4 %.** So the batches,
@@ -2847,9 +2849,16 @@ claim. Gemma 3 270M is Google's model, released under the Gemma Terms of Use (ht
   The README now leads with the newest and names the fastest beside them.
 - **The release's proofs are patched-server proofs.** If the release should hold proofs made with SP1's
   released server, both full requests must be proved again: a stated cost and a go-ahead first.
-- **A machine with more CPUs** is what the control points at; it is on the roadmap as "later".
+- **Why the machine proved more slowly is not established.** Its quota of 30.72 CPUs was under the 32 the plan
+  asked for (the offer listed 32; the script read 30.72 once it ran), and lies between M9's 40.96 and M10's
+  30.60; the quota held its processes back in far more periods than on those machines. On the roadmap as
+  "later": find out which property of a machine matters before the next rental.
 - The points of part A stand: item 3 is two rows a step, more than a reordering; a batch's requests share the
   attention checks' challenge vectors; whether the benchmark counts a proof of several requests.
+- Found by the two verifier agents and listed in the record: the seed's tag and message changed for every
+  request, a single one too, although the plan lists the derivation of the challenges under what must not
+  change; whoever verifies one request of a batch needs every request of it; seven commits hold the rental
+  tool's name in the prompt of M12.
 
 ### Not done
 

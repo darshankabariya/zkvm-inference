@@ -319,7 +319,9 @@ was not started, and what it adds needs a pass of its own. The files gone throug
 Part B rented one machine, proved both models there and changed the documents with what it found. This pass
 covers what `git diff --name-only 6a1b4f7` lists, the commit the machine ran, by the session that did it. Two
 verifier agents that did not build M12 read it afterwards, each in a fresh clone; what they found is in the
-record of M12, "The verifiers".
+record of M12, "The verifiers", and the boxes below are as they stand after their first round: before it the
+note on the patched server was missing in eleven places and `release/README.md` named Gemma 3 270M without
+its terms.
 
 - [x] **Nothing of the rental in a tracked file.** No provider, account, host, address, price or credit: the
       files part B changed were searched for provider names, internet addresses, dollar figures, home paths,
@@ -353,6 +355,10 @@ record of M12, "The verifiers".
 - [x] **The release is prepared, not created.** `release/v0.1.0/SHA256SUMS` and `NOTES.md` are tracked; the two
       proof files are in the ignored `out/release-v0.1.0/`. Creating the release, the tag and the switch to
       public are the owner's (`release/README.md`).
+- [ ] **For the owner: git history holds the rental tool's name.** The prompt of M12 named it by the path of
+      its command. The tree does not any more; the commits `0fbeea5`, `c313d83`, `d6db6e1` and `69d6616` (on
+      `main`) and `bd2bc58`, `7f58990` and `ef7ba9b` (this branch) do. As at M11, history is not rewritten
+      without the owner's decision (D-014).
 - [ ] **For the owner before the release**: the proofs of the release were made with the patched GPU server
       (the record of M12, "Open, for the owner", 2). Either keep them, as the notes describe them, or have both
       proved again with SP1's released server.

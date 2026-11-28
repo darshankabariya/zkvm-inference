@@ -170,8 +170,8 @@ def ratio(a, b):
 
 
 def print_all(runs, part_a, old):
-    print("== every run of the machine that ended with a proof verified there (times, shards and permits measured; "
-          "per request and per PGU derived). One proof each.")
+    print("== every run of the machine that ended with a proof verified there (times measured; shards counted and "
+          "the permit's share derived from SP1's lines; per request and per PGU derived). One proof each.")
     print(f"   {'run':<24} {'model':<13} {'request':<9} {'server':<9} {'prove s':>10} {'per request':>12} {'shards':>7} "
           f"{'permit held':>12} {'gas (PGU)':>15} {'s per 10^9 PGU':>15}")
     for r in runs:
@@ -206,7 +206,7 @@ def print_whole(path):
 
 def print_control(runs, part_a, old, old_proofs):
     print("== item 4, the control, and items 2 and 3: the program before M12 and the program of M12 on the request "
-          "of 16 + 16 tokens, the same machine, the released GPU server (times and shards measured; ratios derived, "
+          "of 16 + 16 tokens, the same machine, the released GPU server (times measured, shards counted from SP1's lines; ratios derived, "
           "each of two runs)")
     for model in MODELS:
         c, n = find(runs, "control", model), find(runs, "new", model)
@@ -233,7 +233,7 @@ def print_control(runs, part_a, old, old_proofs):
 
 def print_server(runs):
     print("== item 1: the released GPU server and the patched one, the programs of M12 on 16 + 16 tokens, the same "
-          "machine (times and permits measured; ratios derived, each of two runs). The patched server is not SP1's "
+          "machine (times measured, the permit's share derived from SP1's lines; ratios derived, each of two runs). The patched server is not SP1's "
           "code and Succinct Labs has not reviewed it; the zkVM, its proof system and its verifier are SP1's own.")
     sums = [0.0, 0.0]
     both = True

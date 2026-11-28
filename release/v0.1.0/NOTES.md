@@ -31,7 +31,10 @@ record, part B).
 
 Earlier proofs of the same request, by earlier programs (2,484.701 s for GPT-2 124M and 5,254.337 s for Gemma
 3 270M, each on another machine), are not part of this release: the verifiers of this tag refuse them for their
-program, and they verify with the code of commit `69d6616`.
+program, and they verify with the code of commit `69d6616`. Those times are not set against the table's as they
+stand: the machine of this release proved those earlier programs 1.328 and 1.191 times as slowly as their
+machines had, on a short request with the same settings (derived, one proof on each), and the programs of this
+release took 0.953 and 0.705 times the earlier programs' time on that request on this machine.
 
 ## Verify them
 
@@ -59,9 +62,10 @@ shows that one change was refused, and nothing about changes that were not tried
 
 ## What a proof file holds
 
-The proof, and its public values: the mode, the model commitment (the SHA-256 of the integer weights file),
-the semantics identifier, the token ids of the prompt and of the reply, and a digest of the logits that the
-tests use. It holds no weight of a model, no hint and no tokenizer.
+The proof, and its public values: a version number of the claim's encoding, the mode, the model commitment
+(the SHA-256 of the integer weights file), the semantics identifier, the number of requests (one, in each of
+these two proofs), the token ids of the prompt and of the reply, and a digest of the logits that the tests use.
+It holds no weight of a model, no hint and no tokenizer.
 
 ## The models, and a notice for Gemma
 

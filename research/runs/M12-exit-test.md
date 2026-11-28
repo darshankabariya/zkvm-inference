@@ -1,6 +1,7 @@
 # Record of milestone M12: Stage 2 complete
 
-**State, 28 Nov 2026: parts A and B are done, and every proof of part B is verified on the laptop.** Milestone
+**State, 28 Nov 2026: parts A and B are done, and every proof of a real model of part B is verified on the
+laptop.** Milestone
 M12 of `plan/BUILD-PLAN.md` has four items on both architectures. Part A, on the development machine and at no
 cost, built and measured two of them in SP1's executor and made a third ready. Part B, on one rented machine
 with one NVIDIA L40S, proved the programs before M12 again (item 4, the control), the programs of M12 with
@@ -27,7 +28,7 @@ crate as published.
 |---|---|---|---|
 | 1 | SP1's GPU server takes the card's permit only when a shard's traces are ready | **done and measured: no difference that one run of each can show.** The patched server built on the machine in 354 s; on 16 + 16 tokens its two proofs took 0.996 times the time of the released server's two (1,698.868 s against 1,705.780 s), with the permit held 98 % to 99 % of the time by either | sections 4, 8, 9, 12 |
 | 2 | Several requests in one proof | **done and measured:** eight requests of 16 + 16 tokens in one proof cost 109.928 s (GPT-2 124M) and 246.809 s (Gemma 3 270M) per request, 4.883 and 4.708 times less than one such request proved alone on the same machine | sections 2, 9, 13 |
-| 3 | The check's pass over a weight matrix in an order that reuses memory | **done and measured:** every value the same as in the old order; on 16 + 16 tokens the proof of GPT-2 124M was cut into 559 shards where the program before had 594 and took 0.953 times the time, and that of Gemma 3 270M into 1,230 where it had 1,873 and took 0.705 times the time | sections 2, 9, 11 |
+| 3 | The check's pass over a weight matrix in an order that reuses memory | **done and measured, together with item 2:** every value the same as in the old order; on 16 + 16 tokens the proof of GPT-2 124M by the program of M12, which holds items 2 and 3, was cut into 559 shards where the program before had 594 and took 0.953 times the time, and that of Gemma 3 270M into 1,230 where it had 1,873 and took 0.705 times the time. No program with item 3 alone was proved | sections 2, 9, 11 |
 | 4 | A control on the machine of the proofs | **done:** the programs of M9 and M10, built again on the machine byte for byte, proved 16 + 16 tokens in 567.112 s and 1,652.159 s, 1.328 and 1.191 times the times of M9 and M10 on their machines | sections 3, 9 |
 
 ## Part A, on the laptop: passed
@@ -119,14 +120,16 @@ of 30 %). The machine was given back once the last archive was on the laptop, an
 listing then showed no instance. Nothing of the rental is in this file.
 
 **The machine** (section 8): one NVIDIA L40S (46,068 MiB, driver 615.71.09), Intel Xeon Gold 6430, 128 CPUs
-visible with a quota of 30.72 for the container, Linux 5.15.0-176. SP1 6.10.0, M9's configuration R5 for every
+visible with a quota of 30.72 for the container, Linux 5.15.0-176. **The plan asked for at least 32 effective
+CPU cores counted by the container's quota; the machine's quota, read by the script once it ran, was 30.72.**
+The offer had listed 32, and the session went on with it: M10's machine had 30.60. SP1 6.10.0, M9's configuration R5 for every
 proof (`SP1_WORKER_NUM_CORE_WORKERS=8`, `SP1_WORKER_USE_FIXED_PK=true`,
 `SP1_WORKER_VERIFY_INTERMEDIATES=false`). Both checkouts' guest programs were built again there and are the
-recorded files; the hints made there are those of the laptop. In every proof the container's quota held the
-processes back in some periods (the lines `CONTAINER`, `throttled_periods`), with 15.63 to 17.97 CPUs in use
-on average over a proof.
+recorded files; the hints made there are those of the laptop. In every proof of a real model the container's
+quota held the processes back in some periods (the lines `CONTAINER`, `throttled_periods`), with 15.63 to
+17.97 CPUs in use on average over a proof.
 
-**Every proof of the machine** (measured: times, sizes, shards, the permit; one proof each):
+**Every proof of the machine** (times and sizes measured; shards counted from SP1's lines; one proof each):
 
 | Run | Program | Request | GPU server | GPT-2 124M | Gemma 3 270M |
 |---|---|---|---|---|---|
@@ -143,8 +146,13 @@ request of 16 + 16 tokens, with the same settings and the released server, took 
 567.112 s against 426.886 s at M9) and 1.191 times (Gemma 3 270M: 1,652.159 s against 1,387.265 s at M10) as
 long on this machine as on the machines of those milestones. They were cut into the same numbers of shards as
 there, 594 and 1,873. So a time of M12 beside a time of M9 or M10 is of another program **and** a slower
-machine; why this machine is slower is not established (its container has a quota of 30.72 CPUs; M9's machine
-had 40.96 and M10's 30.60).
+machine. **Why this machine is slower is not established.** Its container has a quota of 30.72 CPUs; M9's
+machine had 40.96 and M10's 30.60, less than this one, and M10's was the faster by 1.191 times: the quota alone
+does not explain it. What the samples show is that the quota held the processes back more often here: in 708
+of 5,813 periods of the control of GPT-2 124M, against 31 of 4,367 of the same proof at M9; in 1,029 of 16,703
+of the control of Gemma 3 270M, against 234 of 14,086 at M10 (measured, the lines `CONTAINER` of the three
+records), with more CPUs in use on average here (17.80 and 15.63 against 15.14 and 12.46). The machines also
+differ in their CPU model, kernel and driver.
 
 **Items 2 and 3, the programs of M12 against the programs before, one machine, the released server**
 (derived, each of two proofs):
@@ -156,12 +164,14 @@ had 40.96 and M10's 30.60).
 | Prover gas, from part A | 0.972 times | 0.969 times |
 | Seconds per 10^9 PGU, before and with M12 | 130.460 and 127.930 | 175.217 and 127.594 |
 
-The pass over a weight matrix block after block (item 3) is what cut the shards: Gemma 3 270M's head matrix
-has 262,144 rows, and the pass column after column met new words of memory at every step
-(`research/evidence/sp1-findings.md`, section H16). With the programs of M12 the two models take the same
-seconds per unit of prover gas on this machine within 0.3 %, 127.930 and 127.594 for 10^9 PGU, where the
-programs before took 130.460 and 175.217. M10's finding that prover gas did not predict the proving time
-across the two programs was that pass.
+The programs of M12 hold items 2 and 3 together, and no program with one of them alone was proved, so these
+ratios are of both. The pass over a weight matrix block after block (item 3) is the change that was made to
+cut the shards: Gemma 3 270M's head matrix has 262,144 rows, and the pass column after column met new words of
+memory at every step (`research/evidence/sp1-findings.md`, section H16); item 2 changes the claim and, for one
+request, not the order in which memory is read. With the programs of M12 the two models take nearly the same
+seconds per unit of prover gas on this machine, 127.930 and 127.594 for 10^9 PGU, where the programs before
+took 130.460 and 175.217. That fits M10's finding, that prover gas did not predict the proving time across the
+two programs, having been that pass; one pair of proofs of each model suggests it and does not establish it.
 
 **Item 1, the patched GPU server** (derived, of four proofs, one of each). Over both models the patched
 server's proofs of 16 + 16 tokens took 0.996 times the time of the released server's (GPT-2 124M 0.993 times,
@@ -208,9 +218,11 @@ measured; the rest derived):
 | The multiple at M9 and M10, with the serving runs of their records | 8.02 x 10^4 | 1.20 x 10^5 |
 
 - **The multiples of M12 are higher than those of M9 and M10**, 1.238 and 1.060 times, although the programs
-  are cheaper. The machine proved 1.328 and 1.191 times as slowly as the earlier ones by the control, and
-  served only 1.036 and 1.010 times as slowly: serving runs on the card, which is the same model of card,
-  and proving also needs the machine's CPUs. Against the earlier proofs at the control's ratio the programs of
+  are cheaper. By the control this machine proved 1.328 and 1.191 times as slowly as the machines of the
+  earlier proofs, and it served only 1.036 and 1.010 times as slowly as the machines of the earlier serving
+  runs (for GPT-2 124M that was a third machine, the one of `research/runs/serving-time.md`, not M9's). A
+  likely reason, not a measurement: serving is mostly the card's work, and the card is the same model, while
+  proving also needs the machine's CPUs. Against the earlier proofs at the control's ratio the programs of
   M12 took 0.965 and 0.899 times the time (a projection, from one pair of runs on the short request).
 - **The two models on one machine**: Gemma 3 270M's full request took 1.767 times GPT-2 124M's time for 1.780
   times the prover gas and 1.769 times the shards. At M9 and M10 it was 2.115 times the time for 1.784 times
@@ -226,7 +238,11 @@ measured; the rest derived):
 **Verified on the laptop** (section 13): `scripts/m12-verify.sh` on the machine's last archive ended with
 `M12 PROOFS VERIFIED: 12 proofs of the machine, 114 changed cases refused; 1 smallest proofs of a synthetic
 model not verified here`. Each proof of one request of a program of M12: `VERIFIED` against the commitment
-that the repository records, and ten changed copies refused, each for its reason. Each batch: `VERIFIED` with
+that the repository records, and ten changed copies refused, each for its reason. One of the ten is the proof
+file with one bit of its middle byte changed, which SP1's verifier must reject; for one proof (the run
+`patched-8-gpt2`) that copy no longer decoded and was refused as no proof file, so the script made a further
+copy with a bit of the next byte changed, which decoded and which SP1's verifier rejected. So for each of
+these proofs a changed proof reached SP1's verifier. Each batch: `VERIFIED` with
 its eight requests in order, and six changed cases refused. Each proof of the control: the same ten cases with
 the code of the baseline commit, and refused for its program by the verifier of this checkout. No GPU, no
 weights, no hints, no prover.
@@ -239,14 +255,17 @@ fresh clone `scripts/verify-release.sh` took 39.69 s, of which 20.34 s and 16.78
 creates the release.
 
 **What part B did not do.** The full request was not proved with the released server or with the programs
-before M12 on this machine; no batch of full requests was proved; each proof was made once. What the card did
+before M12 on this machine; no batch of full requests was proved; each proof was made once. The smallest proof,
+of a synthetic model, was verified on the machine and not on the laptop. The whole suite, `scripts/test-all.sh`
+without `--quick`, was not run with the programs of M12: the quick suite and the exit test of part A were.
+`scripts/m12-verify.sh` has no test of its own under `tests/m5`. What the card did
 inside the time the permit was held is not established, as at M9.
 
 ## What the exit test asks, and where it is shown
 
 | The exit test of `plan/BUILD-PLAN.md`, "Milestone M12" | State | Where |
 |---|---|---|
-| Each of the four items done and measured, or stopped by a stop rule with its reason | done; no stop rule fired | the table of the four items |
+| Each of the four items done and measured, or stopped by a stop rule with its reason | done; no stop rule was applied. The rule for item 2 names "a benchmark rule read two ways" as a case to stop and write the question: one sentence of the benchmark's documents can be read two ways, the question is written (below, 6), and the session did not stop item 2 for it, because the plan also says to build so that both readings work, one request being a batch of one, which was done. Whether that was the right reading of the rule is the owner's to say | the table of the four items; "Open, for the owner", 6 |
 | Both models on new programs: the full request proved and verified with the new keys | done: 3,185.269 s and 5,627.036 s, each verified on the laptop with ten changed cases refused | sections 9 and 13 |
 | The proving times and multiples beside M9's and M10's | done | "Part B" above; section 18 |
 | The cost per request of a batch of 8 short requests | done: 109.928 s and 246.809 s, 4.883 and 4.708 times cheaper than one alone | sections 9 and 18 |
@@ -264,8 +283,38 @@ inside the time the permit was held is not established, as at M9.
 
 ## The verifiers
 
-Two verifier agents that did not build M12 read it, each in a fresh clone: not yet run when this text was
-written; their findings and what was changed for them are added here.
+Two verifier agents that did not build M12 read it at commit `6d4eb08`, each in a fresh clone of its own. One
+recomputed the figures from the raw lines of the transcript and read the documents against the record; the
+other ran `scripts/m12-verify.sh` on the machine's archive with a baseline clone of its own,
+`scripts/verify-release.sh` with the two proofs, and `scripts/test-all.sh --quick`, and read the scripts and
+the rules. **Neither found a wrong number or a proof that does not verify**: the recomputed ratios, multiples
+and projections are the record's, the 12 proofs verified again with 114 changed cases refused, the release
+check and the quick suite passed there. What they found, and what was changed for it (the first round):
+
+| Found | Changed |
+|---|---|
+| "A machine with more CPUs is what the control points at" was not supported: M10's machine had a smaller quota than this one and was faster | reworded everywhere: the cause is not established; the quotas of the three machines and the counts of throttled periods stand beside it |
+| The machine's quota of 30.72 CPUs was under the 32 that the plan asks for, and nothing said so | said under "How it was run" and in "Open, for the owner", 9 |
+| The seed's tag and message changed for every request, although the plan lists the derivation of the challenges under what must not change; the record did not say so | "Open, for the owner", 3 |
+| "No stop rule fired", although the rule for item 2 names "a benchmark rule read two ways" | the table of the exit test says what the session did and why, and leaves the reading to the owner |
+| For one proof the changed-bit copy did not decode, so no changed proof reached SP1's verifier for it | `scripts/m5-gpu-verify.sh` makes a further copy until one decodes and requires SP1's verifier to reject it; section 13 is the run with that script |
+| `scripts/m12-verify.sh` matched the refusal of two exchanged requests loosely, did not hold the batch to one accepted line per request, and could have lost a line of the list unnoticed | tightened: `claim-prompt`, the count of accepted requests, every line of the list gone through, no command reads the list |
+| The gains on the short request were given to item 3 alone; the programs of M12 hold items 2 and 3 | reworded in the record and in six documents: both changes, no program with one alone was proved |
+| Figures made with the patched GPU server without the note beside them, in eleven places | the note added at each; the figure of the stages says it in the picture |
+| The release's notes set the times of M12 beside those of M9 and M10 without the control's ratio, and their "What a proof file holds" was that of M11 | both corrected |
+| A verifier of one request of a batch needs every request of it, which no document said | `INTEGRATION.md`; "Open, for the owner", 7 |
+| Seven commits hold the rental tool's name in the prompt of M12 | "Open, for the owner", 8; the pull request names them |
+| The test of the parser's gate did not test it: without the gate it still passed | the made-up record has a run with a proof and no line `DONE`, and a serving run of each model; without the gate three tests fail |
+| Grades: shards and the permit's share called measured; arithmetic left in prose in three places; the README's CPU proofs were of the programs before M12; "every proof verified on the laptop" counted the smallest proof; two sentences on batches still said "in the executor" only | corrected; the CPU proofs are those of this record |
+
+Not changed: `scripts/m12-gpu-all.sh` does not hold the quota to the plan's 32 (the script is left as the
+machine ran it; "Open", 9); `scripts/m12-verify.sh` has no test under `tests/m5`; a step name of
+`scripts/test-all.sh` still says "with the program of M7" of the exit test of M7.
+
+Seen while the fixes were tested, and not changed: one of four runs of the quick suite on the development
+machine failed in a test of milestone M8 that samples made-up CPU counters while another process writes them
+(`tests/m5/test_scripts.py`, `test_the_samples_of_the_cpus`: a share of 55.6 where 50.0 is expected). It reads
+two files that are not written in one step, so it depends on timing; it passed in the runs before and after.
 
 ## Open, for the owner
 
@@ -279,21 +328,42 @@ written; their findings and what was changed for them are added here.
    with SP1's released server would need both proved again, 0.88 and 1.56 GPU-hours at this machine's times
    and its set-up beside them: a stated cost and the owner's go-ahead first. Item 1 itself could be dropped from the roadmap as measured without gain under
    configuration R5.
-3. **Item 3 is more than a reordering.** The plan says that item 3 only reorders memory reads. With the loop as
+3. **The seed of the check changed for every request, a single one too.** "What must not change" in the plan
+   names the derivation of the challenges. Item 2 changed the message that is hashed into the seed: its tag is
+   `intgpt2-check-v3` where it was `v2`, and it holds the number of requests and each request's prompt and reply
+   (`crates/check/src/challenge.rs`; SPEC-0002, section 6). So the challenge vectors of one request alone are
+   other numbers than with the programs of M9 and M10; how they are derived from the seed, the field and the
+   three checks are as they were. The session took this as part of "the claim's new encoding" of item 2 and
+   did not stop for it; `research/log.md` and SPEC-0002 say it, and it is listed here for the owner.
+4. **Item 3 is more than a reordering.** The plan says that item 3 only reorders memory reads. With the loop as
    it was, the new order adds a few instructions for each block and column and would have cost slightly more
    cycles than the old one, which the plan's stop rule forbids. The pass was therefore also written two rows a
    step: 35 instructions for two steps where there were 19 for one. Every value is the same integer, and the
    test compares them; the mathematics of the check did not change. If the owner wants the pure reordering, it
    is one function (`block_column` in `crates/check/src/field.rs`), and both programs change again.
-4. **The attention checks of a batch share their challenge vectors.** The plan says that the attention checks
+5. **The attention checks of a batch share their challenge vectors.** The plan says that the attention checks
    stay per request. They do, in their sums; the challenge vector of a check is, as before, a function of the
    seed and the label alone, so the requests of a batch use the same vector, as the positions of one request
    always did. Giving each request its own vectors would change the derivation of SPEC-0002, section 6. No
    security claim is made either way; the sketch of section 9 does not cover batches.
-5. **Whether the benchmark counts a proof of several requests** is not settled by its documents
+6. **Whether the benchmark counts a proof of several requests** is not settled by its documents
    (`research/evidence/benchmark-batching.md`). It matters to an adapter, which this repository does not have.
-6. **A machine with more CPUs for its container** is what the control points at: this machine proved the same
-   program 1.328 times as slowly as M9's. Proving both models again on such a machine is not part of M12.
+7. **Whoever verifies one request of a batch needs every request of the batch.** The public values of a proof
+   hold all prompts and replies, and the verifier is given one request file for each. So one user cannot check
+   a reply out of a batch without the other requests of it, and a batch across users would show each user's
+   prompt and reply to the others. That is a property of the claim as built (SPEC-0001, section 9), stated now
+   in `INTEGRATION.md`; a claim that commits to each request by a hash would change what a verifier checks,
+   which the plan makes the owner's decision.
+8. **Git history holds the rental tool's name.** The prompt of M12 in `plan/BUILD-SESSION-PROMPT.md` named it by
+   the path of its command; the tree no longer does, but seven commits do: `0fbeea5`, `c313d83`, `d6db6e1` and
+   `69d6616`, which are on `main` since the plan's pull request, and `bd2bc58`, `7f58990` and `ef7ba9b` of this
+   branch. Whether history is rewritten is the owner's decision, as at M11 (D-014).
+9. **Why the machine of part B proved more slowly is not established**, and its quota of 30.72 CPUs was under
+   the 32 that the plan asked for. It proved the same programs 1.328 and 1.191 times as slowly as the machines
+   of M9 and M10; M10's machine had a smaller quota still, so the quota alone is not the reason; the container
+   was held back by its quota in far more periods here (the section on the control). Finding out which
+   property of a machine matters, before the next rental, is on the roadmap as "later". The machine's script
+   printed the quota and did not hold it to the plan's 32: a later run should stop there.
 
 ## How to read it
 
@@ -2882,13 +2952,13 @@ Darwin 24.6.0 arm64
 $ rustc --version
 rustc 1.100.0 (0ef1bc386 2026-11-09)
 $ git rev-parse HEAD
-dfe787113b4aca434f68747650073fcd34a56138
+6d4eb08620e1593bca73c9e918ac69974faf2692
 $ git -C <repo>/out/m12/baseline-clone rev-parse HEAD
 69d6616ee1dc97ba6e3f56a92dd45eb7362d6438
 $ env -u PROTOC cargo build --release --locked --manifest-path crates/verifier/Cargo.toml 2>&1 | grep -E '^(warning|error|    Finished)'
-    Finished `release` profile [optimized] target(s) in 0.26s
+    Finished `release` profile [optimized] target(s) in 0.05s
 $ env -u PROTOC cargo build --release --locked --manifest-path crates/verifier-gemma3/Cargo.toml 2>&1 | grep -E '^(warning|error|    Finished)'
-    Finished `release` profile [optimized] target(s) in 0.13s
+    Finished `release` profile [optimized] target(s) in 0.04s
 $ grep -v '^#' crates/verifier/program.txt crates/verifier-gemma3/program.txt
 crates/verifier/program.txt:sp1 6.10.0
 crates/verifier/program.txt:circuit v6.1.0
@@ -3070,6 +3140,8 @@ REFUSED claim-prompt: the proof is about another claim: prompt token 0 is 464, e
 REFUSED claim-reply: the proof is about another claim: reply token 15 is 553, expected 554
 REFUSED public-values: the public values in the file are not those the proof commits to
 REFUSED file: not a proof file: the bytes are not the encoding of what they say
+a further copy, with one bit of the byte 1 after the middle changed, decodes, and SP1's verifier rejects it:
+REFUSED proof: SP1's verifier rejects the proof: failed to verify proof: invalid shard proof: invalid pcs opening proof: dense pcs verification failed: PCS error: Query failed to verify: root mismatch
 REFUSED file: not a proof file: io error: unexpected end of file
 REFUSED file: not a proof file: io error: unexpected end of file
 REFUSED request: the request file names another model commitment than --commitment
@@ -3687,7 +3759,7 @@ $ python3 -I model/m12_stage2.py
 ```
 $ python3 -I model/m12_stage2.py --proofs
 measured inputs: research/runs/M12-exit-test.md (part B: the machine's log, proofs.txt, the shards and the permits of each proof, the serving runs; part A: the executor runs), and the records of M7, M9 and M10
-== every run of the machine that ended with a proof verified there (times, shards and permits measured; per request and per PGU derived). One proof each.
+== every run of the machine that ended with a proof verified there (times measured; shards counted and the permit's share derived from SP1's lines; per request and per PGU derived). One proof each.
    run                      model         request   server       prove s  per request  shards  permit held       gas (PGU)  s per 10^9 PGU
    control-gpt2             GPT-2 124M    16x16     released     567.112      567.112     594       98.2 %   4,347,023,801         130.460
    control-gemma3           Gemma 3 270M  16x16     released   1,652.159    1,652.159   1,873       99.2 %   9,429,216,220         175.217
@@ -3705,7 +3777,7 @@ measured inputs: research/runs/M12-exit-test.md (part B: the machine's log, proo
    full-gemma3              Gemma 3 270M  512x512   patched    5,627.036    5,627.036   6,205       99.2 %  38,160,813,209         147.456
    the machine's container: 128 CPUs allowed, a quota of 30.72
    the machine's script, from its start to its last line: 24,438 s, 6.79 hours, 13 runs with a verified proof, the smallest proof among them (measured; hours derived)
-== item 4, the control, and items 2 and 3: the program before M12 and the program of M12 on the request of 16 + 16 tokens, the same machine, the released GPU server (times and shards measured; ratios derived, each of two runs)
+== item 4, the control, and items 2 and 3: the program before M12 and the program of M12 on the request of 16 + 16 tokens, the same machine, the released GPU server (times measured, shards counted from SP1's lines; ratios derived, each of two runs)
    GPT-2 124M: before M12 567.112 s, M12 540.375 s: 0.953 times the time (-4.71 %)
       prover gas 4,347,023,801 and 4,223,989,121 PGU: 0.972 times (-2.83 %); cycles 3,188,878,237 and 3,008,618,984: 0.943 times
       shards 594 and 559: 0.941 times (-5.89 %)
@@ -3716,7 +3788,7 @@ measured inputs: research/runs/M12-exit-test.md (part B: the machine's log, proo
       shards 1,873 and 1,230: 0.657 times (-34.33 %)
       seconds per 10^9 PGU: 175.217 before, 127.594 with M12
       this machine beside that of M10, by the control: 1,652.159 s here, 1,387.265 s there, 1.191 times: the same program, request and settings, another machine
-== item 1: the released GPU server and the patched one, the programs of M12 on 16 + 16 tokens, the same machine (times and permits measured; ratios derived, each of two runs). The patched server is not SP1's code and Succinct Labs has not reviewed it; the zkVM, its proof system and its verifier are SP1's own.
+== item 1: the released GPU server and the patched one, the programs of M12 on 16 + 16 tokens, the same machine (times measured, the permit's share derived from SP1's lines; ratios derived, each of two runs). The patched server is not SP1's code and Succinct Labs has not reviewed it; the zkVM, its proof system and its verifier are SP1's own.
    GPT-2 124M: released 540.375 s, patched 536.780 s: 0.993 times (-0.67 %); the permit held 98.6 % and 98.2 % of the time, free 7.7 s and 9.7 s
    Gemma 3 270M: released 1,165.405 s, patched 1,162.088 s: 0.997 times (-0.28 %); the permit held 99.0 % and 98.9 % of the time, free 11.2 s and 12.6 s
    both models: released 1,705.780 s, patched 1,698.868 s: 0.996 times (-0.41 %). The rule of the machine's script for going on: the patched server if its sum is smaller, so the patched one

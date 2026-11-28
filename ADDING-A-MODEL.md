@@ -167,7 +167,7 @@ machine (`research/runs/M12-exit-test.md`; `python3 -I model/m12_stage2.py --pro
 
 | On one machine, the reworked pass | Gemma 3 270M | GPT-2 124M | The first over the second | Grade |
 |---|---|---|---|---|
-| 16 + 16 tokens, against the same model's program before | 0.705 times the time; 1,230 shards against 1,873 | 0.953 times the time; 559 shards against 594 | | measured, one proof each; ratios derived |
+| 16 + 16 tokens, the new program (the reworked pass and a claim of several requests) against the same model's program before | 0.705 times the time; 1,230 shards against 1,873 | 0.953 times the time; 559 shards against 594 | | measured, one proof each; ratios derived |
 | Proving the full request | 5,627.036 s | 3,185.269 s | 1.767 | measured, one proof each; ratio derived |
 | Prover gas of the full request | 38,160,813,209 | 21,435,735,219 | 1.780 | measured; ratio derived |
 | Shards of the full request | 6,205 | 3,507 | 1.769 | measured; ratio derived |

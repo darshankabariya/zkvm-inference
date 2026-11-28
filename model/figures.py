@@ -384,6 +384,9 @@ def stages(numbers):
     b += f'<path class="axis" d="M{x0} {base} L{x1} {base}"/>\n'
     b += text(x1, base + 46, "multiple of serving cost, 512 + 512 tokens, logarithmic; lower is better",
               "end small muted")
+    # What the newest mark of each model is: said in the picture, not only in its description.
+    b += text(30, base + 46, "newest mark of each model: another, slower machine; SP1&#39;s GPU server patched",
+              "small muted")
     # --- stage 1
     b += text(350, 78, "Stage 1 · the whole model as ordinary code · GPT-2 124M", "small b")
     b += (f'<rect class="projected" x="{x(s1["lo_multiple"]):.1f}" y="88" '
@@ -407,7 +410,7 @@ def stages(numbers):
                f"{sci(s1['hi_multiple'])}. Stage 2, check the matrix products, GPT-2 124M, derived from measured "
                f"proofs: {', then '.join(sci(r['multiple']) for r in gpt2)}. Stage 2, the same prover on a "
                f"second architecture, Gemma 3 270M, derived: {', then '.join(sci(r['multiple']) for r in gemma)}. "
-               "The last of each model was proved on the machine of both. Stage 3, an "
+               "The last of each model was proved on the machine of both, a slower one than the earlier ones, with a patched build of SP1's GPU server. Stage 3, an "
                "inner-product precompile, planned, and stage 4, a tensor unit with the weights outside the VM, "
                "research: not estimated yet, so they have no mark on the axis.", style, b)
 

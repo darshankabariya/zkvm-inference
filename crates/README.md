@@ -688,7 +688,8 @@ laptop copied the machine's archive after every step and verified every proof ag
 
 What these show, and what they do not:
 
-- **Item 3** cut Gemma's proof of 16 + 16 tokens into 0.657 times the shards and it took 0.705 times the
+- **Items 2 and 3 together** (the programs of M12 hold both; none with item 3 alone was proved) cut Gemma's
+  proof of 16 + 16 tokens into 0.657 times the shards and it took 0.705 times the
   time, for 0.969 times the prover gas: the pass over the head matrix of 262,144 rows no longer meets new
   words of memory at every step (H16). For GPT-2 124M, whose largest matrix has 50,257 rows, 0.941 times the
   shards and 0.953 times the time. Each ratio is of two runs.
@@ -701,7 +702,9 @@ What these show, and what they do not:
   proving time than one such request alone, a little under the 5.125 and 5.107 times of the prover gas.
 - **The machine** took 1.328 (GPT-2 124M) and 1.191 (Gemma 3 270M) times as long on the programs before M12
   as the machines of M9 and M10 had on the same request with the same settings; its container had a quota
-  of 30.72 CPUs. A time of M12 beside a time of M9 or M10 is of another program and another machine.
+  of 30.72 CPUs, between M9's 40.96 and M10's 30.60, and was held back by it in far more periods. Why it was
+  slower is not established. A time of M12 beside a time of M9 or M10 is of another program and another
+  machine.
 
 `scripts/m12-verify.sh RESULTS --baseline FOLDER` requires, for a proof of one request, `VERIFIED` and ten
 changed copies refused (`scripts/m5-gpu-verify.sh`); for a proof of eight requests, `VERIFIED` with every

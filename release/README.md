@@ -30,7 +30,8 @@ the commands of `README.md`, "Check a real proof yourself", fail at `git checkou
 
 Where the two proofs come from: the rented machine of milestone M12, part B, where the run of the full request
 of each model wrote `gpu-512x512-20261128T075644Z.proof` (GPT-2 124M) and `gpu-512x512-20261128T085054Z.proof`
-(Gemma 3 270M); they were copied to the development machine in the machine's archive and then under their
+(Gemma 3 270M, Google's model, released under the Gemma Terms of Use, https://ai.google.dev/gemma/terms); they
+were copied to the development machine in the machine's archive and then under their
 release names. Their SHA-256 are those of `research/runs/M12-exit-test.md`, sections 9 and 13. They were made
 with a patched build of SP1's GPU server, which `NOTES.md` says beside them. Until milestone M12 this folder
 named the proofs of M9 and M10, of the programs before M12: the verifiers of `main` refuse those for their

@@ -568,6 +568,11 @@ may hold several requests (item 2). The record is `research/runs/M12-exit-test.m
   with each request (`Checked::begin`). The hints of a batch are those of its requests in order. Three
   implementations must agree, as for one request: `crates/check` in the guest, natively, and
   `convert/intgpt2/checkref.py` (`check_batch`, `seed_batch`).
+- **The seed changed for every request at M12**, a single one too: its tag is `intgpt2-check-v3` and its message
+  holds the number of requests. The plan of M12 listed the derivation of the challenges under what must not
+  change; the record of M12 lists this for the owner. Do not write that M12 left the challenges as they were.
+- **Whoever verifies one request of a batch needs every request of it**: the public values hold all prompts and
+  replies. Say so wherever a batch across users is discussed.
 - **A failed check names its request**: `Check { request: N, ... }`. `Reason::guest_message` repeats the guest's
   words, as before; the tamper cases of a batch are `BatchBase::cases` in `crates/host/src/tamper.rs`.
 - **No security claim for either change.** That the sketch of SPEC-0002, section 9, carries over to challenges
@@ -587,7 +592,7 @@ may hold several requests (item 2). The record is `research/runs/M12-exit-test.m
   the same request (0.953 and 0.705 times the control), a batch of eight (4.883 and 4.708 times cheaper per
   request than one alone), and the full requests: 3,185.269 s for GPT-2 124M and 5,627.036 s for Gemma 3 270M,
   9.93 x 10^4 and 1.27 x 10^5 times the serving cost of the same machine (measured; derived). **That machine
-  was slower than those of M9 and M10**: never set a time of M12 beside one of M9 or M10 without the control's
+  was slower than those of M9 and M10, and why is not established** (its quota of CPUs lies between theirs): never set a time of M12 beside one of M9 or M10 without the control's
   ratio, and never call the multiples of M12 an improvement on 8.02 x 10^4 and 1.20 x 10^5; what improved is
   shown on the one machine.
 - **The patched server showed no gain** (0.996 times the released one's time, of four proofs), and the machine's

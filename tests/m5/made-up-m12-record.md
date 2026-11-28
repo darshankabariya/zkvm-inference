@@ -45,6 +45,12 @@ RESULT prove prover=cuda kind=compressed mode=checked prompt=16 reply=16 weights
 RUN proof=16x16 label=patched-gpt2 cpus=all cpu_list=all cpus_allowed=64 cpu_quota=32.00 env=X=1
 VERIFIED
 DONE run patched-gpt2
+== 2099-01-01T00:00:00Z run patched-gemma3: gemma3 16x16, the patched GPU server (sha256 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) --skip-smallest
+CONTAINER proof=16x16 samples=10 mean_cpus=20.00 periods=100 throttled_periods=10 throttled_s=5.000
+CPU proof=16x16 samples=10 mean_cpu_busy_percent=15.0 mean_gpu_server_cpu_percent=1500.0 mean_prove_cpu_percent=0.5
+RESULT prove prover=cuda kind=compressed mode=checked prompt=16 reply=16 weights_bytes=1 hints_bytes=1 cycles=not-counted gas=not-counted client_s=1.000 setup_s=15.000 prove_s=77.000 sp1_verify_s=0.100 peak_rss_bytes=1 gpu_server_peak_rss_bytes=2 proof_bytes=1000 public_values_bytes=100 vkey=0x00 requests=1
+RUN proof=16x16 label=patched-gemma3 cpus=all cpu_list=all cpus_allowed=64 cpu_quota=32.00 env=X=1
+STOPPED run patched-gemma3: the proof was made and not verified
 == 2099-01-01T00:00:00Z run patched-8-gpt2: gpt2 16x16, the patched GPU server (sha256 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb) --skip-smallest --env SP1_GPU_CORE_PINNED_BUFFERS=8
 CONTAINER proof=16x16 samples=10 mean_cpus=20.00 periods=100 throttled_periods=10 throttled_s=5.000
 CPU proof=16x16 samples=10 mean_cpu_busy_percent=15.0 mean_gpu_server_cpu_percent=1500.0 mean_prove_cpu_percent=0.5
@@ -79,6 +85,7 @@ The list of the proofs:
 control-gpt2 gpt2 16x16 released work/zkvm-inference/out/m12/gpt2/gpu-16x16-20990101T000100Z.proof 1000 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 new-gpt2 gpt2 16x16 released work/zkvm-inference/out/m12/gpt2/gpu-16x16-20990101T000200Z.proof 1000 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 patched-gpt2 gpt2 16x16 patched work/zkvm-inference/out/m12/gpt2/gpu-16x16-20990101T000400Z.proof 1000 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+patched-gemma3 gemma3 16x16 patched work/zkvm-inference/out/m12/gemma3/gpu-16x16-20990101T000450Z.proof 1000 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 patched-8-gpt2 gpt2 16x16 patched work/zkvm-inference/out/m12/gpt2/gpu-16x16-20990101T000500Z.proof 1000 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 batch8-gpt2 gpt2 8x16x16 patched work/zkvm-inference/out/m12/gpt2/gpu-8x16x16-20990101T000600Z.proof 1000 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 full-gpt2-again gpt2 512x512 patched work/zkvm-inference/out/m12/gpt2/gpu-512x512-20990101T000800Z.proof 1000 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
@@ -116,6 +123,15 @@ RESULT full-load n=512 max_num_seqs=256 run=3 requests=2048 reply_tokens=1048576
 RESULT full-load n=512 max_num_seqs=1024 run=1 requests=2048 reply_tokens=1048576 wall_s=40.960 reply_tokens_per_s=25600.0 gpu_s_per_reply=2.0000e-02
 RESULT full-load n=512 max_num_seqs=1024 run=2 requests=2048 reply_tokens=1048576 wall_s=40.960 reply_tokens_per_s=25600.0 gpu_s_per_reply=2.0000e-02
 RESULT full-load n=512 max_num_seqs=1024 run=3 requests=2048 reply_tokens=1048576 wall_s=40.960 reply_tokens_per_s=25600.0 gpu_s_per_reply=2.0000e-02
+```
+
+### The serving run of Gemma 3 270M on the same machine
+
+```
+VERSIONS python=3 vllm=0 torch=0 cuda=0
+RESULT full-load n=512 max_num_seqs=256 run=1 requests=2048 reply_tokens=1048576 wall_s=81.920 reply_tokens_per_s=12800.0 gpu_s_per_reply=4.0000e-02
+RESULT full-load n=512 max_num_seqs=256 run=2 requests=2048 reply_tokens=1048576 wall_s=81.920 reply_tokens_per_s=12800.0 gpu_s_per_reply=4.0000e-02
+RESULT full-load n=512 max_num_seqs=256 run=3 requests=2048 reply_tokens=1048576 wall_s=81.920 reply_tokens_per_s=12800.0 gpu_s_per_reply=4.0000e-02
 ```
 
 ### After the serving run

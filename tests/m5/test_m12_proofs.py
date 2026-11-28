@@ -39,10 +39,26 @@ class MadeUp(unittest.TestCase):
             self.assertTrue(f.readline().startswith("MADE UP FOR A TEST."))
 
     def test_only_a_run_with_a_proof_verified_on_the_machine_counts(self):
-        # new-gemma3 and the first full-gpt2 have a header and no line DONE.
+        # new-gemma3 and the first full-gpt2 have a header and neither a proof nor a line DONE. patched-gemma3
+        # has a line RESULT prove and a line in the list of the proofs, and no line DONE: its proof was made
+        # and not verified on the machine, and it must not count either.
         self.assertEqual([r["label"] for r in self.runs],
                          ["control-gpt2", "new-gpt2", "patched-gpt2", "patched-8-gpt2", "batch8-gpt2", "full-gpt2-again"])
         self.assertNotIn("new-gemma3", self.out)
+        self.assertNotIn("patched-gemma3", self.out)
+        self.assertNotIn("77.000", self.out)
+        with open(MADE_UP, encoding="ascii") as f:
+            text = f.read()
+        self.assertIn("label=patched-gemma3", text)
+        self.assertIn("prove_s=77.000", text)
+        self.assertNotIn("DONE run patched-gemma3", text)
+
+    def test_the_serving_run_of_one_model_is_not_read_for_the_other(self):
+        # The made-up record has a serving run of each model and a proof of the full request of GPT-2 124M only.
+        self.assertEqual(sorted(self.serving), ["GPT-2 124M", "Gemma 3 270M"])
+        self.assertEqual(m12_proofs.serving_of(self.serving["GPT-2 124M"])[0], 0.01)
+        self.assertEqual(m12_proofs.serving_of(self.serving["Gemma 3 270M"])[0], 0.04)
+        self.assertNotIn("4.0000e-02", self.out)
 
     def test_the_role_of_a_run_is_in_its_label(self):
         self.assertEqual([m12_proofs.role(r) for r in self.runs],

@@ -10,7 +10,7 @@ that name below.
 
 ## Status
 
-Status, 25 Nov 2026: research notes, a cost model, draft specifications, a build plan, and the seven
+Status, 28 Nov 2026: research notes, a cost model, draft specifications, a build plan, and the seven
 milestones of the build plan, M0 to M6, all passed, and after them milestones M7, M8 and M9. There is a command that makes a proof and a verifier for
 it. What they have proved of GPT-2 is three requests on the integer GPT-2 124M, one proof of each with each program,
 machine and configuration, with SP1's CUDA prover on rented NVIDIA L40S cards, verified on a laptop: 16 prompt and 16
@@ -55,9 +55,10 @@ request in 5254.337 s on one L40S, 1.20 x 10^5 times its serving cost (measured;
 Milestone M11, 27 Nov 2026, made the repository ready to be public and measured one thing: verifying the two
 proofs of the full request in a fresh clone ("Milestone M11" below). Milestone M12, 28 Nov 2026, changed both
 programs (the check's pass over a weight matrix in blocks of rows, and several requests in one proof) and proved
-them on one rented machine: the full request in 3185.269 s for GPT-2 124M and 5627.036 s for Gemma 3 270M, 9.93 x
-10^4 and 1.27 x 10^5 times their serving cost on that machine, which proved the programs before M12 1.328 and
-1.191 times as slowly as the machines of M9 and M10 had (measured; derived; "Milestone M12" below). Every number carries a grade (see
+them on one rented machine, with a patched build of SP1's GPU server: the full request in 3185.269 s for GPT-2
+124M and 5627.036 s for Gemma 3 270M, 9.93 x 10^4 and 1.27 x 10^5 times their serving cost on that machine, which
+proved the programs before M12 1.328 and 1.191 times as slowly as the machines of M9 and M10 had (measured;
+derived; "Milestone M12" below). Every number carries a grade (see
 [`README.md`](README.md), "How numbers are graded, and how to report an error").
 
 ## What is known so far
@@ -484,11 +485,12 @@ What the new order does to the number of shards of a proof, which is what it was
 | The same, 512 + 512 tokens | 2,737,022,187 cycles, 14.7 % | 5,846,549,292 cycles, 19.5 % | derived |
 
 - That part is the hash and the loading of the weights file, the one pass over every weight matrix and the
-  challenge vectors: the regions of the cycle tracker that a run enters once add up to the same figure within
-  0.02 % (2,680,064,912 and 5,816,744,796 cycles, measured regions, summed).
+  challenge vectors: the regions of the cycle tracker that a run enters once add up to nearly the same figures
+  (2,680,064,912 and 5,816,744,796 cycles, measured regions, summed).
 - A batch of eight short requests is 5.1 times cheaper per request in prover gas for both models; by the same
   split a batch without end would be 12.5 and 12.4 times cheaper (derived, an extrapolation of two measured runs).
-  On the full request the gain is small, because there the part paid once is a seventh of the run.
+  On the full request the gain is small, because there the part paid once is 14.7 % of GPT-2 124M's cycles and
+  19.5 % of Gemma 3 270M's.
 - Where the cycles of one full request go (measured regions): the models' own code between the products is
   36.95 % of GPT-2 124M's cycles and 31.72 % of Gemma 3 270M's, the sums of the checks 37.24 % and 31.74 %, the
   pass over the weight matrices 11.64 % and 15.70 %. GPT-2's code between the products was tuned at M7 and
@@ -508,7 +510,7 @@ reviewed; the zkVM, its proof system and its verifier are SP1's own.
 
 | On one machine | Program | GPU server | GPT-2 124M | Gemma 3 270M | Grade |
 |---|---|---|---|---|---|
-| 16 + 16 tokens, the control | before M12 | released | 567.112 s, 594 shards | 1,652.159 s, 1,873 shards | measured |
+| 16 + 16 tokens, the control | before M12 | released | 567.112 s, 594 shards | 1,652.159 s, 1,873 shards | times measured; shards counted from SP1's lines, here and below |
 | That machine over the machines of M9 and M10, same program, request and settings | | | 1.328 times as long | 1.191 times as long | derived, one proof on each |
 | 16 + 16 tokens | M12 | released | 540.375 s, 559 shards | 1,165.405 s, 1,230 shards | measured |
 | Against the control | | | 0.953 times the time, 0.941 times the shards | 0.705 times the time, 0.657 times the shards | derived |
@@ -524,7 +526,8 @@ reviewed; the zkVM, its proof system and its verifier are SP1's own.
 | That earlier proof at the control's machine ratio | | | 3,301 s | 6,258 s | projected, from one pair of runs |
 | The proof of M12 over that projection | | | 0.965 times | 0.899 times | derived from a projection |
 
-- **Item 3, the pass in blocks, did what H16 suggested**: Gemma 3 270M's proof of the short request was cut into
+- **The programs of M12, which hold items 2 and 3 together, did what H16 suggested of item 3** (no program
+  with item 3 alone was proved): Gemma 3 270M's proof of the short request was cut into
   0.657 times the shards and took 0.705 times the time, for 0.969 times the prover gas. With the programs of
   M12 the two models take the same seconds per 10^9 PGU on this machine, 127.930 and 127.594, where the programs
   before took 130.460 and 175.217. On the full request Gemma 3 270M took 1.767 times GPT-2 124M's time for
@@ -536,8 +539,10 @@ reviewed; the zkVM, its proof system and its verifier are SP1's own.
 - **Item 2, the batch**: per request 4.883 and 4.708 times cheaper than one alone, a little under the 5.125 and
   5.107 times of the prover gas.
 - **The multiples are higher than at M9 and M10** (1.238 and 1.060 times) although the programs are cheaper:
-  by the control the machine proved 1.328 and 1.191 times as slowly as the earlier ones, and it served only
-  1.036 and 1.010 times as slowly. The full request was not proved on this machine with the programs before, so
+  by the control the machine proved 1.328 and 1.191 times as slowly as the machines of the earlier proofs, and
+  it served only 1.036 and 1.010 times as slowly as the machines of the earlier serving runs. Why it proved
+  more slowly is not established: its container's quota of 30.72 CPUs lies between M9's 40.96 and M10's 30.60,
+  and the quota held its processes back in far more periods (the record, "Item 4"). The full request was not proved on this machine with the programs before, so
   the gain of M12 on the full request is known only as the projection of the table.
 - **The release's files**: `scripts/verify-release.sh` in a fresh clone on an Apple M4 Pro laptop took 39.69 s,
   of which 20.34 s and 16.78 s built the two verifiers and 0.34 s and 0.43 s verified the two proofs (measured,

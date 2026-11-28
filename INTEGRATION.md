@@ -3,7 +3,8 @@
 For someone who serves a model and wants to hand out proofs of its replies. The short answer: the prover, the
 verifier and the scripts for one GPU machine exist and were run; a service around them does not. Proving one
 reply of 512 + 512 tokens took 0.88 GPU-hours for GPT-2 124M and 1.56 GPU-hours for Gemma 3 270M, about 10^5
-times the GPU time of serving it (derived, the newest proof of each). **No security claim is made**: the specifications
+times the GPU time of serving it (derived, the newest proof of each, made with a patched build of SP1's GPU
+server: "What it cost here"). **No security claim is made**: the specifications
 are drafts that nobody else has reviewed, and the code is unaudited.
 
 The overview is [`README.md`](README.md); set-up and tests are in [`BUILDING.md`](BUILDING.md); the commands in
@@ -113,7 +114,10 @@ prover gas per request for GPT-2 124M and 5.11 times less for Gemma 3 270M, and 
 `python3 -I model/m12_stage2.py`; figures of the executor, not proving times: no batch of full requests was
 proved). So a batch pays for short requests and hardly for long ones. What a batch states and does not state
 is in `specs/SPEC-0001-claim.md`, section 9: each request's reply is the model's greedy reply to its prompt,
-in the order listed, and nothing about requests that are not in it.
+in the order listed, and nothing about requests that are not in it. **Whoever verifies one request of a batch
+needs every request of it**: the proof's public values hold all prompts and replies, and the verifier takes one
+request file for each. A batch across users would show each user's prompt and reply to the others; nothing
+here commits to a request by a hash instead.
 
 `crates/sp1` is built with the CUDA prover on x86-64 Linux by
 `(cd crates/sp1 && cargo build --release --locked --features cuda)`, with the SP1 toolchain and `protoc` of

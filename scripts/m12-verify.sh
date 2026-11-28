@@ -15,16 +15,17 @@
 # Prerequisites: BUILDING.md, "Set up": Rust and Python 3. Not the SP1 toolchain and not protoc.
 # Run time:      the builds of the verifiers, then seconds for each proof.
 #
-# For each line of proofs.txt (the smallest proof, of a synthetic model, which only tries the prover
-# on the machine, is held to its size and SHA-256 and not verified here):
+# For each line of proofs.txt, and every line must be gone through (the smallest proof, of a synthetic
+# model, which only tries the prover on the machine, is held to its size and SHA-256 and not verified here):
 #   1. the file has the size and the SHA-256 of its line;
 #   2. a proof of one request of a program of M12: scripts/m5-gpu-verify.sh, which requires VERIFIED
 #      against the commitment that the repository records and REFUSED for ten changed copies;
 #   3. a proof of several requests (NxPxR, the tracked requests MODEL-PxR.txt and MODEL-PxR-p02.txt
 #      and so on, in that order): VERIFIED with every request named in order, and REFUSED with the
-#      first two exchanged, with the last left out, with the first named once more at the end, with
-#      the last reply token of the last request changed, with one bit of the proof file changed, and
-#      by the other model's build of the verifier;
+#      first two exchanged (refused at a prompt token), with the last left out, with the first named
+#      once more at the end, with the last reply token of the last request changed, with one bit of
+#      the proof file changed, and by the other model's build of the verifier; the verifier must
+#      print one line `accepted` for each request;
 #   4. a proof of the control: scripts/m5-gpu-verify.sh of the baseline checkout, with its verifier,
 #      and REFUSED for its program by the verifier of this checkout.
 # A refusal shows that this change was refused, and nothing about changes that were not tried. No
@@ -56,7 +57,7 @@ refused() {  # expected word after REFUSED, then the command
   local want="$1" code=0
   shift
   printf '$ %s\n' "$*" | scrub2
-  bash -c "$*" > "$OUT/case.txt" 2>&1 || code=$?
+  bash -c "$*" > "$OUT/case.txt" 2>&1 < /dev/null || code=$?
   tail -1 "$OUT/case.txt" | scrub2
   CASES=$((CASES + 1))
   if [ "$code" != 1 ] || ! tail -1 "$OUT/case.txt" | grep -q "^REFUSED $want"; then
@@ -110,9 +111,9 @@ while read -r label model request server path size sha; do
       # Item 4, the control: a program of milestone M9 or M10, verified with the code of the baseline commit.
       [ -f "tests/requests/$model-$request.txt" ] || { echo "MISMATCH: no tracked request $model-$request"; exit 1; }
       printf '$ (cd BASELINE && scripts/m5-gpu-verify.sh %s%s)\n' "$flag" "RESULTS/$path"
-      ( cd "$OLD" && M5_CHANGED="out/m12-verify-$label" scripts/m5-gpu-verify.sh ${flag:+--model gemma3} "$proof" ) > "$OUT/$label.txt" 2>&1 \
+      ( cd "$OLD" && M5_CHANGED="out/m12-verify-$label" scripts/m5-gpu-verify.sh ${flag:+--model gemma3} "$proof" ) > "$OUT/$label.txt" 2>&1 < /dev/null \
         || { scrub2 < "$OUT/$label.txt" | tail -30; echo "MISMATCH: the baseline checkout does not verify $label"; exit 1; }
-      grep -E '^(VERIFIED|REFUSED|VERIFIER|M5 GPU PROOF|accepted)' "$OUT/$label.txt" | scrub2
+      grep -E '^(VERIFIED|REFUSED|VERIFIER|M5 GPU PROOF|accepted|a further copy)' "$OUT/$label.txt" | scrub2
       grep -q '^M5 GPU PROOF VERIFIED, 10 CHANGED CASES REFUSED$' "$OUT/$label.txt" || { echo "MISMATCH: not the last line expected"; exit 1; }
       CASES=$((CASES + 10))
       refused "program" "$verify --proof $proof --request tests/requests/$model-$request.txt --commitment $commitment $sem"
@@ -125,10 +126,11 @@ while read -r label model request server path size sha; do
         for f in "${files[@]}"; do [ -f "$f" ] || { echo "MISMATCH: no tracked request $f"; exit 1; }; done
         all=""; for f in "${files[@]}"; do all="$all --request $f"; done
         printf '$ %s --proof %s%s --commitment %s %s\n' "$verify" "RESULTS/$path" "$all" "$commitment" "$sem" | scrub
-        "$verify" --proof "$proof" $all --commitment "$commitment" $sem > "$OUT/$label.txt" 2>&1 \
+        "$verify" --proof "$proof" $all --commitment "$commitment" $sem > "$OUT/$label.txt" 2>&1 < /dev/null \
           || { scrub2 < "$OUT/$label.txt" | tail -5; echo "MISMATCH: not VERIFIED"; exit 1; }
         scrub2 < "$OUT/$label.txt"
         [ "$(tail -1 "$OUT/$label.txt")" = VERIFIED ] || { echo "MISMATCH: not VERIFIED"; exit 1; }
+        [ "$(grep -c '^accepted: request ' "$OUT/$label.txt")" = "$n" ] || { echo "MISMATCH: the verifier did not print $n accepted requests"; exit 1; }
         # The changed cases of a batch.
         last="${files[$((n - 1))]}"
         changed="$OUT/$label-last-changed.txt"
@@ -152,7 +154,7 @@ open(sys.argv[2], "wb").write(bytes(data))
 PY
         swapped="--request ${files[1]} --request ${files[0]}"; for f in "${files[@]:2}"; do swapped="$swapped --request $f"; done
         fewer=""; for f in "${files[@]:0:$((n - 1))}"; do fewer="$fewer --request $f"; done
-        refused "claim-" "$verify --proof $proof $swapped --commitment $commitment $sem"
+        refused "claim-prompt" "$verify --proof $proof $swapped --commitment $commitment $sem"
         refused "claim-requests" "$verify --proof $proof$fewer --commitment $commitment $sem"
         refused "claim-requests" "$verify --proof $proof$all --request ${files[0]} --commitment $commitment $sem"
         refused "claim-reply" "$verify --proof $proof$fewer --request $changed --commitment $commitment $sem"
@@ -162,9 +164,9 @@ PY
       else
         [ -f "tests/requests/$model-$request.txt" ] || { echo "MISMATCH: no tracked request $model-$request"; exit 1; }
         printf '$ scripts/m5-gpu-verify.sh %s%s %s\n' "$flag" "RESULTS/$path" "tests/requests/$model-$request.txt"
-        M5_CHANGED="$OUT/changed-$label" scripts/m5-gpu-verify.sh ${flag:+--model gemma3} "$proof" "tests/requests/$model-$request.txt" > "$OUT/$label.txt" 2>&1 \
+        M5_CHANGED="$OUT/changed-$label" scripts/m5-gpu-verify.sh ${flag:+--model gemma3} "$proof" "tests/requests/$model-$request.txt" > "$OUT/$label.txt" 2>&1 < /dev/null \
           || { scrub2 < "$OUT/$label.txt" | tail -30; echo "MISMATCH: $label does not verify"; exit 1; }
-        grep -E '^(VERIFIED|REFUSED|VERIFIER|M5 GPU PROOF|accepted)' "$OUT/$label.txt" | scrub2
+        grep -E '^(VERIFIED|REFUSED|VERIFIER|M5 GPU PROOF|accepted|a further copy)' "$OUT/$label.txt" | scrub2
         grep -q '^M5 GPU PROOF VERIFIED, 10 CHANGED CASES REFUSED$' "$OUT/$label.txt" || { echo "MISMATCH: not the last line expected"; exit 1; }
         CASES=$((CASES + 10))
         rm -rf "$OUT/changed-$label"
@@ -175,4 +177,6 @@ PY
 done < "$RESULTS/results/proofs.txt"
 
 [ "$PROOFS" -ge 1 ] || { echo "MISMATCH: the machine's list names no proof"; exit 1; }
+LISTED="$(grep -c . "$RESULTS/results/proofs.txt")"
+[ "$((PROOFS + TRIED))" = "$LISTED" ] || { echo "MISMATCH: $LISTED proofs in the machine's list, $((PROOFS + TRIED)) gone through"; exit 1; }
 printf '\nM12 PROOFS VERIFIED: %d proofs of the machine, %d changed cases refused; %d smallest proofs of a synthetic model not verified here\n' "$PROOFS" "$CASES" "$TRIED"

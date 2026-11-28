@@ -134,6 +134,32 @@ case_ "REFUSED public-values:" --proof "$C/public-values.proof" --request "$C/re
 # the file no longer decodes and is refused as no proof file (first seen at milestone M12: one of eight
 # proofs of 16 + 16 tokens).
 case_ "REFUSED proof:|REFUSED file: not a proof file: the bytes are not the encoding" --proof "$C/flipped.proof" --request "$REQUEST" --commitment "$COMMITMENT" ${E[@]+"${E[@]}"}
+# Where that copy did not decode, no changed proof has reached SP1's verifier yet. A further copy is made
+# with one bit of a later byte changed, one byte after the other, until a copy decodes; SP1's verifier must
+# reject it. This belongs to the case above and is not counted as another.
+if tail -1 "$C/case.txt" | grep -q '^REFUSED file: not a proof file: the bytes are not the encoding'; then
+  reached=0
+  for k in $(seq 1 64); do
+    python3 -I - "$PROOF" "$C/flipped-more.proof" "$k" <<'PY'
+import sys
+data = bytearray(open(sys.argv[1], "rb").read())
+data[len(data) // 2 + int(sys.argv[3])] ^= 1
+open(sys.argv[2], "wb").write(bytes(data))
+PY
+    code=0
+    "$VERIFY" --proof "$C/flipped-more.proof" --request "$REQUEST" --commitment "$COMMITMENT" ${E[@]+"${E[@]}"} > "$C/case.txt" 2>&1 || code=$?
+    last="$(tail -1 "$C/case.txt")"
+    case "$code:$last" in
+      1:"REFUSED proof:"*)
+        echo "a further copy, with one bit of the byte $k after the middle changed, decodes, and SP1's verifier rejects it:"
+        echo "$last" | scrub
+        reached=1; break ;;
+      1:"REFUSED file:"*) ;;
+      *) echo "$last" | scrub; break ;;
+    esac
+  done
+  [ "$reached" = 1 ] || { echo "CASE $CASES FAIL: no changed copy of the proof reached SP1's verifier"; FAULTS=$((FAULTS + 1)); }
+fi
 case_ "REFUSED file:" --proof "$C/half.proof" --request "$REQUEST" --commitment "$COMMITMENT" ${E[@]+"${E[@]}"}
 case_ "REFUSED file:" --proof "$C/short.proof" --request "$REQUEST" --commitment "$COMMITMENT" ${E[@]+"${E[@]}"}
 case_ "REFUSED request:" --proof "$PROOF" --request "$REQUEST" --commitment "$OTHER_COMMITMENT" ${E[@]+"${E[@]}"}
