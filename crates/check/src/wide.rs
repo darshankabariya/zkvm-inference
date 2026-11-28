@@ -61,14 +61,15 @@ const OFFSET_WORD: u64 = 1 << 31;
 /// The offset that makes an int8 weight non-negative: x + 2^7 is from 0 to 255.
 const OFFSET_BYTE: u64 = 1 << 7;
 
-/// `acc = a * b + acc`, three 256-bit integers. The callers of this module keep every result below
-/// 2^256, so the 256 bits above it, which SP1's call writes to a fifth place, are zero.
+/// `acc = a * b + acc`, three 256-bit integers, and the 256 bits above the result into `high`. The
+/// callers of this module keep every result below 2^256, so `high` receives zeros; it is a place the
+/// caller keeps for the whole sum, so that no call has to clear one.
 ///
 /// Implemented in the guest with `syscall_uint256_mul_with_carry` of SP1 6.10.0, with `acc` as both
-/// its third operand and its result (H17: SP1 reads the third operand before it writes the result),
-/// and here for [`NoMarks`] with plain integers.
+/// its third operand and its result (H17: SP1 reads the third operand before it writes the result)
+/// and `high` as its fifth, and here for [`NoMarks`] with plain integers.
 pub trait MulAdd {
-    fn mul_add(&mut self, a: &Lanes, b: &Lanes, acc: &mut Lanes);
+    fn mul_add(&mut self, a: &Lanes, b: &Lanes, acc: &mut Lanes, high: &mut Lanes);
 }
 
 /// The operation in plain integers: the low 256 bits of `a * b + acc`. Stops if the result does not
@@ -97,8 +98,9 @@ pub fn mul_add_native(a: &Lanes, b: &Lanes, acc: &mut Lanes) {
 }
 
 impl MulAdd for NoMarks {
-    fn mul_add(&mut self, a: &Lanes, b: &Lanes, acc: &mut Lanes) {
+    fn mul_add(&mut self, a: &Lanes, b: &Lanes, acc: &mut Lanes, high: &mut Lanes) {
         mul_add_native(a, b, acc);
+        *high = [0; 4];
     }
 }
 
@@ -140,9 +142,10 @@ pub fn dot<S: MulAdd>(s: &mut S, x: &[i32], rl: &[Lanes], sum: &[u128; 2]) -> [i
     debug_assert!(x.len() == rl.len());
     let mut acc: Lanes = [0; 4];
     let mut b: Lanes = [0; 4];
+    let mut high: Lanes = [0; 4];
     for (&x, r) in x.iter().zip(rl) {
         b[0] = (x as u32 ^ 0x8000_0000) as u64; // x + 2^31
-        s.mul_add(r, &b, &mut acc);
+        s.mul_add(r, &b, &mut acc, &mut high);
     }
     unlane(&acc, OFFSET_WORD, sum)
 }
@@ -169,11 +172,12 @@ pub fn pass_sums<S: MulAdd>(s: &mut S, w: &[u8], n: usize, rl: &[Lanes], sum: &[
     }
     let mut acc: Vec<Lanes> = vec![[0; 4]; n];
     let mut b: Lanes = [0; 4];
+    let mut high: Lanes = [0; 4];
     for (rows, rl) in w.chunks(PASS_ROWS * n).zip(rl.chunks(PASS_ROWS)) {
         for (j, acc) in acc.iter_mut().enumerate() {
             for (row, r) in rows.chunks_exact(n).zip(rl) {
                 b[0] = (row[j] ^ 0x80) as u64; // the int8 weight + 2^7
-                s.mul_add(r, &b, acc);
+                s.mul_add(r, &b, acc, &mut high);
             }
         }
     }
@@ -289,11 +293,12 @@ impl Scores {
         let rli = self.rl[i];
         let mut usum = [0u128; 2];
         let mut b: Lanes = [0; 4];
+        let mut high: Lanes = [0; 4];
         for (u, &k) in self.u.iter_mut().zip(k) {
             // u[c] + (k + 2^31) * r[i][c] in lane c; less 2^31 * r[i][c] that is u[c] + k * r[i][c],
             // the integer the loop reduces.
             b[0] = (k as u32 ^ 0x8000_0000) as u64;
-            s.mul_add(&rli, &b, u);
+            s.mul_add(&rli, &b, u, &mut high);
             let next = reduce_pair(unlane(u, OFFSET_WORD, &[ri[0] as u128, ri[1] as u128]));
             *u = lanes(next);
             usum[0] += next[0] as u128;

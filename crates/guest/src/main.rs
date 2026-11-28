@@ -480,15 +480,14 @@ mod keccak {
 /// Milestone M13 only, for step 3 of its plan: SP1's 256-bit multiply-add
 /// (`syscall_uint256_mul_with_carry`, `sp1-zkvm` 6.10.0, `src/syscalls/uint256_ops.rs`, line 52) as the
 /// operation of `intgpt2_check::wide`, the accumulator both its third operand and its result
-/// (`research/evidence/sp1-findings.md`, section H17). The 256 bits above the result go to `high`,
-/// and are zero for every sum of the check. Compiled only with the feature `sums-uint256`, which the
-/// recorded program does not have.
+/// (`research/evidence/sp1-findings.md`, section H17). The 256 bits above the result go to `high`, a
+/// place the caller keeps for a whole sum, and are zero for every sum of the check. Compiled only with
+/// the feature `sums-uint256`, which the recorded program does not have.
 #[cfg(feature = "sums-uint256")]
 impl intgpt2_check::wide::MulAdd for PartRegions {
     #[inline(always)]
-    fn mul_add(&mut self, a: &[u64; 4], b: &[u64; 4], acc: &mut [u64; 4]) {
-        let mut high = [0u64; 4];
+    fn mul_add(&mut self, a: &[u64; 4], b: &[u64; 4], acc: &mut [u64; 4], high: &mut [u64; 4]) {
         let acc: *mut [u64; 4] = acc;
-        sp1_zkvm::syscalls::syscall_uint256_mul_with_carry(a, b, acc, acc, &mut high);
+        sp1_zkvm::syscalls::syscall_uint256_mul_with_carry(a, b, acc, acc, high);
     }
 }
