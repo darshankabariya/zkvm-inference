@@ -122,7 +122,7 @@ with random bytes, which do not compress, and the tests pass; nothing of `script
 
 ## The verifiers
 
-Two verifier agents that did not build this read it, each in a fresh clone of commit `8a62463`, and again at `54bf009`: one the numbers and
+Two verifier agents that did not build this read it, each in a fresh clone of commit `8a62463`, again at `54bf009`, and the first once more at `4f9bc48`: one the numbers and
 the method, one the claims, SP1's sources and the rules of `CLAUDE.md`. Neither changed a file. The first recomputed
 every printed figure (the gas of a call, the count of shapes, the twelve ratios, the loops' costs, both projections,
 the times and the multiples) and found them right; the second checked about 35 citations of SP1's source with their
@@ -150,6 +150,7 @@ quotations, found both programs and the release untouched, and no rule broken. W
 | Round 2, at `54bf009`: a read of a word with its bytes is 17 columns (`MemoryAccessColsU8` holds 9 and the 4 low bytes; the high bytes are expressions), not 21 | 17; the lower bound became 2.277 PGU a term, the full requests' ranges 1.17 to 1.46 and 1.15 to 1.38 times less gas, the pessimistic lower bound 1.35 and 1.28, the times 1,689 to 2,103 s and 3,148 to 3,785 s, the multiples 6.38 x 10^4 to 7.95 x 10^4 and 8.05 x 10^4 to 9.68 x 10^4, every document with them |
 | Round 2: the record said the chunk reading was added to H17, where it was not; two names of tables were wrong (`Sha256ExtendControlUser`, `Sha256CompressControlUser`); "every table that receives a call has a twin" is false for `Mprotect` and `SigReturn`, which exist only for mode `mprotect` | a row of H17 cites `src/opts.rs`, 23 to 35, and `sp1-prover`'s `src/worker/prover/execute.rs`, 184 to 190; the names corrected; the sentence narrowed in H17 and here |
 | Round 2: every other figure, grade and correction of round 1 checked by both and found right | none |
+| Round 3, at `4f9bc48`, the numbers verifier alone: every figure of the documents against the script, no superseded value left outside this table, `model/public.py --check` and `model/figures.py --check` | nothing to fix |
 
 ## How to read it
 
