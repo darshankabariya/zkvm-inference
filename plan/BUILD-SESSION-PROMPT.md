@@ -40,6 +40,7 @@ that rents a GPU needs the owner's go-ahead with a stated cost. M7 passed on 24 
 `research/runs/M7-exit-test.md` (a cheaper guest, measured in the executor; a new program and key). M8 to M10
 passed on 24, 25 and 26 Nov 2026 (`research/runs/M8-exit-test.md`, `M9-exit-test.md`, `M10-exit-test.md`), and M11,
 going public, was done on 27 Nov 2026 up to what only the owner can do (`research/runs/M11-exit-test.md`).
+M12, Stage 2 complete, was done on 28 Nov 2026 (`research/runs/M12-exit-test.md`, `M12-full-requests.md`).
 A session for a milestone after M6 should also read
 `specs/SPEC-0003-integer-gpt2.md`, `specs/SPEC-0002-checked-matmul.md` (the check as built, the order and
 encoding of the hints, and in section 14 the reading on exit codes), `crates/README.md` (what the
@@ -432,5 +433,66 @@ End with one report of at most thirty lines:
 - what the benchmark's documents say about proving a session's requests together;
 - the release prepared (files, SHA-256);
 - what was spent against the US$10 cap (in this report only), and that no instance is left running;
+- the link to the pull request.
+```
+
+## Prompt for milestone M13 (written 29 Nov 2026)
+
+One session, after the pull request of M13's plan (branch `plan-m13-stage3-costing-2026-11-29`) is merged. M13 needs no
+GPU and no money, and changes neither guest program (`plan/DECISIONS.md`, D-019).
+
+### M13: cost the inner-product precompile
+
+```
+One session, unattended where it can be: milestone M13 of plan/BUILD-PLAN.md, "cost the inner-product precompile". I
+may be away for hours; do not wait for answers you can do without.
+
+Start: `git status` must be clean. `gh pr list --repo darshankabariya/zkvm-inference --state merged --limit 5` must
+show M12's pull request (#25) and the one of M13's plan (branch plan-m13-stage3-costing-2026-11-29). If either is
+missing, stop and say so. Then `git checkout main`, `git pull https://github.com/darshankabariya/zkvm-inference.git
+main`, note the commit, and `git checkout -b m13-stage3-costing-<today's date>`; all work goes on that branch.
+
+Read first, in this order, and do not start before you have: CLAUDE.md; plan/DECISIONS.md, D-017, D-018 and D-019,
+and P-10; plan/BUILD-PLAN.md, the section "Milestone M13" twice, then "Working rules for the build session" and
+"Milestone M12"; specs/SPEC-0002-checked-matmul.md; research/evidence/sp1-findings.md, C, D, G, H14 and H16;
+docs/02-designs.md, "Design 3" and "From design 2 to design 3"; docs/05-open-questions.md, Q2; crates/README.md;
+research/runs/M12-exit-test.md and M12-full-requests.md (where M12's figures come from); the last three entries of
+research/log.md. Then run scripts/test-all.sh --quick before changing anything, and keep its output.
+
+Do M13 as the plan writes it, in its order: the baseline; section H17 read and recorded; the variant whose sums go
+through SP1's 256-bit multiply-add, measured in SP1's executor on both models and both requests; model/
+m13_precompile.py; what a fork takes, in docs/02-designs.md; the results written into the README's Stage 3, plan/
+ROADMAP.md and RESULTS.md; the question for me. Each step ends with the quick suite passing and a commit. Then have
+two verifier agents that did not build it check it, each in a fresh clone, make the fixes they ask for (at most three
+rounds), and open a pull request from that branch to main.
+
+Rules against wrong knowledge:
+- Every number is measured with its command, derived by a script in model/, or labelled an estimate. The planning
+  session's expectations and its reading of SP1's source in the plan are to be checked, not copied: cite file and
+  line as you read them, and say where you found otherwise.
+- The guest programs of M12 and their keys must not change: any variant is behind a feature and is never the
+  recorded program. Check the programs' tests and, if the release's files are on the machine,
+  scripts/verify-release.sh, at the start and at the end.
+- SP1 stays the pinned crates =6.10.0. Build no fork of SP1, and build or run nothing from attachments/raw/; read its
+  clone only.
+- A variant must give every sum of the check bit for bit; if it does not, stop that step.
+- If the plan and what you find disagree, or something needs my decision (whether to build the precompile, when to
+  release), do not guess: stop that part, leave the work committed on its branch, and write the question down.
+
+Other rules: follow CLAUDE.md. Never commit to main and never merge: I merge. Never create the release or change the
+repository's visibility, description, topics or settings. Commit with `git -c commit.gpgsign=false commit`, push with
+`git push https://github.com/darshankabariya/zkvm-inference.git <branch>`. Nothing is rented in M13. No contact with
+anyone and no post anywhere but this repository's pull requests. No security claim. Work in this session yourself,
+with at most two agents at once (the verifiers), and no multi-agent workflow.
+
+End with one report of at most twenty-five lines:
+- what H17 found, in five lines at most, and where it disagrees with the plan's reading;
+- the 256-bit variant: cycles and prover gas of both models and both requests beside M12's, or why it stopped;
+- the projection for a dedicated table: prover gas and proving time of both full requests, the range and its main
+  assumption;
+- what a fork takes, and the estimate in days for building it;
+- the README's Stage 3 line as it now stands;
+- that both programs and their keys are unchanged and the release's proofs still verify;
+- the question for me, with the figures I need to answer it;
 - the link to the pull request.
 ```

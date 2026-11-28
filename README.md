@@ -248,14 +248,14 @@ Gemma 3 270M (derived from the newest proof of each, on one machine).
 
 ## Roadmap
 
-Reviewed 28 Nov 2026. This is a summary of [`plan/ROADMAP.md`](plan/ROADMAP.md), which has each item's reason
+Reviewed 29 Nov 2026. This is a summary of [`plan/ROADMAP.md`](plan/ROADMAP.md), which has each item's reason
 and what would move it.
 
 | Stage | State | Next |
 |---|---|---|
 | 1. The whole model as code | done, kept as the baseline | nothing |
 | 2. Check the products, keep the GPU busy | done for two models, its last items proved and measured: several requests per proof, the check's pass over a weight matrix in blocks, a patch of SP1's GPU server (no gain measured), both models on one machine, and the full requests again on a faster one | later: find out what makes one rented machine prove faster than another; the weights hashed with Poseidon2 |
-| 3. An inner-product precompile; easier models | planned | cost the precompile on paper, then build it; a third architecture of another family; fewer steps to add a model |
+| 3. An inner-product precompile; easier models | planned | now: cost the precompile on paper, and measure SP1's own 256-bit multiply-add in its place; then decide whether to build it; a third architecture of another family; fewer steps to add a model |
 | 4. A tensor unit, weights outside the VM | research | the design note on where tensors live; larger models, one layer per proof |
 | Across the stages | open | the soundness argument read by someone else; the fidelity measure; a listing on the inference-proofs benchmark; a second zkVM |
 

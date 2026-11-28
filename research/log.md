@@ -2925,3 +2925,24 @@ and M10, and its full requests were made with the patched GPU server. The record
 - The programs of M12 on 16 + 16 tokens, a batch, or the patched server on machine 3; the full request on
   machine 2; a second proof of anything.
 - Why one rented machine proves faster than another: not established; on the roadmap.
+
+## 29 Nov 2026: milestone M13 planned, the costing of Stage 3's precompile
+
+M12 was merged on 28 Nov 2026 (pull request #25). The owner made Stage 3 next, starting with its costing
+(`plan/DECISIONS.md`, D-019). The session that directs the build wrote milestone M13 (`plan/BUILD-PLAN.md`) and its
+prompt (`plan/BUILD-SESSION-PROMPT.md`). M13 reads SP1's precompile path and records it (H17), measures the check's
+sums through SP1's existing 256-bit multiply-add in the executor (a variant behind a feature, never the recorded
+program), projects a dedicated inner-product table with a script, and lists what a fork of SP1 takes. It needs no GPU
+and no money and changes neither guest program, so the release `v0.1.0` is not affected; whether the release and going
+public wait for M13 is pending (P-10).
+
+Read by the planning session in SP1's source on 29 Nov 2026, for M13 to check (file and line in the plan):
+- SP1's GPU prover builds a table that has no GPU trace generator on the CPU, and interprets every table's constraints
+  with generic kernels, so a new table needs no CUDA;
+- a new table changes the map of recursion keys, which is built from the core machine's shape, and the root of that
+  map, which `sp1-verifier` hard-codes, so a fork includes the verifier.
+
+The planning session's estimates, to be replaced by M13's figures:
+- the 256-bit path gains little or nothing;
+- a dedicated table about 1.3 to 1.7 times less on the full request;
+- at most about 2 times fewer cycles if it cost nothing (arithmetic on M12's shares).
