@@ -91,6 +91,22 @@ pub fn digest_fault(run: &Run, base: &Base<'_>, hint_bytes: &[u8]) -> Option<Str
     }
 }
 
+/// The file of the guest in which the panic of a reason is raised, for the guests of this build:
+/// [`Reason::guest_file`], except that the variant of milestone M13 (both guests built with the
+/// feature `sums-uint256`, `build.rs`) raises a failed check in `check/src/wide.rs`, its copy of
+/// the check, where the recorded programs raise it in `check/src/checked.rs`. The message is the
+/// same word for word.
+pub fn check_file(file: &'static str) -> &'static str {
+    let variant = crate::digest::GUEST_FEATURES
+        .split(',')
+        .any(|f| f.starts_with("sums-uint256"));
+    if variant && file == "check/src/checked.rs" {
+        "check/src/wide.rs"
+    } else {
+        file
+    }
+}
+
 /// What must hold of a run of the guest that is to stop for `reason`. Returns what does not.
 pub fn stop_faults(run: &Run, reason: &Reason) -> Vec<String> {
     let mut faults = Vec::new();
@@ -114,11 +130,11 @@ pub fn stop_faults(run: &Run, reason: &Reason) -> Vec<String> {
                     panic.message
                 ));
             }
-            if panic.file != reason.guest_file() {
+            let file = check_file(reason.guest_file());
+            if panic.file != file {
                 faults.push(format!(
-                    "the panic is raised in {}, expected {}",
-                    panic.file,
-                    reason.guest_file()
+                    "the panic is raised in {}, expected {file}",
+                    panic.file
                 ));
             }
         }

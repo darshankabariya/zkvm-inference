@@ -4,6 +4,7 @@ guest program: for each, the instructions of one iteration.
 
 Run: python3 -I model/guest_loops.py [ELF]
      python3 -I model/guest_loops.py --sections [ELF]   where the data and the code of the program lie
+     python3 -I model/guest_loops.py --m13 ELF          the loops of the variant of milestone M13
 
 ELF is the guest built by crates/sp1 (default: crates/guest/target/elf-compilation/
 riscv64im-succinct-zkvm-elf/release/intgpt2-guest; build it with `(cd crates/sp1 && cargo build
@@ -49,6 +50,18 @@ FUNCTIONS = [
     (("checks", "Scores3row"), "mode checked: the scores check (intgpt2_check::checks::Scores::row)"),
     (("checks", "Mix5value"), "mode checked: the mix check, per value (intgpt2_check::checks::Mix::value)"),
     (("checks", "Mix3row"), "mode checked: the mix check, per position (intgpt2_check::checks::Mix::row)"),
+]
+
+
+# Milestone M13: the variant whose sums go through SP1's 256-bit multiply-add (crates/check/src/wide.rs,
+# built with the feature sums-uint256 and never a recorded program). Its loops have an ecall where the
+# loops above multiply; --m13 prints them for an ELF of that build.
+M13_FUNCTIONS = [
+    (("wide", "Products6linear"), "the variant of M13: the check of products 1, 4, 5, 6, 7 (intgpt2_check::wide::Checked::linear)"),
+    (("wide", "pass"), "the variant of M13: the pass over a weight matrix (intgpt2_check::wide::pass)"),
+    (("wide", "Scores3row"), "the variant of M13: the scores check (intgpt2_check::wide::Scores::row)"),
+    (("wide", "Mix5value"), "the variant of M13: the mix check, per value (intgpt2_check::wide::Mix::value)"),
+    (("wide", "Mix3row"), "the variant of M13: the mix check, per position (intgpt2_check::wide::Mix::row)"),
 ]
 
 
@@ -120,6 +133,11 @@ def main():
     want_sections = bool(args) and args[0] == "--sections"
     if want_sections:
         args = args[1:]
+    m13 = bool(args) and args[0] == "--m13"
+    if m13:
+        args = args[1:]
+        if not args:
+            sys.exit("--m13 needs the ELF of the variant (scripts/m13-runs.sh keeps it in out/m13/variant)")
     elf = args[0] if args else DEFAULT_ELF
     if not os.path.exists(elf):
         sys.exit(f"{elf}: not built ((cd crates/sp1 && cargo build --release) builds the guest)")
@@ -127,6 +145,20 @@ def main():
         sections(elf)
         return
     funcs = functions(elf)
+    if m13:
+        print("== innermost loops that call SP1's 256-bit multiply-add or multiply, in the variant of M13 "
+              "(static counts read from its disassembly)")
+        for parts, what in M13_FUNCTIONS:
+            names = [n for n in funcs if all(p in n for p in parts)]
+            if not names:
+                print(f"   {what}: no function of that name in this program (inlined elsewhere, or not built)")
+                continue
+            for name in names:
+                loops = [l for l in inner_loops(funcs[name]) if (MULTIPLIES | {"ecall"}) & set(l[2])]
+                print(f"   {what}: {len(loops)} such loop{'s' if len(loops) != 1 else ''}")
+                for a, b, ops in loops:
+                    print(f"      {len(ops):>2} instructions at {a:x} to {b:x}: {', '.join(ops)}")
+        return
     print("== innermost loops that multiply, in the guest program (static counts read from its disassembly)")
     for parts, what in FUNCTIONS:
         names = [n for n in funcs if all(p in n for p in parts) and (parts[0] != "Direct" or "Checked" not in n)]

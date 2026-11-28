@@ -94,9 +94,13 @@ step "4/18 guest results equal native values at small sizes: hash, sum, hint, fi
 step "5/18 integer GPT-2 and integer Gemma 3, Python: primitives against the test vectors, synthetic models against plain integers; the check of the matrix products a second time in Python, on the synthetic models (convert/tests)"
 "$M1_PYTHON" -I -m unittest discover -s convert/tests
 
-step "6/18 integer GPT-2 and integer Gemma 3, Rust: the same vectors and synthetic models, the claim encoding, the native reference of a request, the check of the matrix products and the witness, and the native side of the tamper cases with a sweep over every hint of a request (crates/model, gemma3, claim, check, host), first with overflow checks, then optimised"
+step "6/18 integer GPT-2 and integer Gemma 3, Rust: the same vectors and synthetic models, the claim encoding, the native reference of a request, the check of the matrix products and the witness, and the native side of the tamper cases with a sweep over every hint of a request (crates/model, gemma3, claim, check, host), first with overflow checks, then optimised; the check again with its sums through a 256-bit multiply-add, the variant of milestone M13"
 cargo test
 cargo test --release
+# Milestone M13: the check with its sums through a 256-bit multiply-add (crates/check/src/wide.rs, never a
+# recorded program), natively: the same tests, and with the self-test every sum compared with the loop's.
+cargo test -p intgpt2-check --features sums-uint256
+cargo test -p intgpt2-check --features sums-uint256-selftest
 
 step "7/18 crates/model, crates/gemma3 and crates/check have no floating point and compile for SP1's guest target"
 if grep -rnE '\bf(32|64)\b' crates/model/src crates/gemma3/src crates/check/src; then
@@ -110,6 +114,9 @@ echo "no f32 or f64 in crates/model/src, crates/gemma3/src and crates/check/src"
 RUSTC="$(rustc +succinct --print sysroot)/bin/rustc" \
   CARGO_ENCODED_RUSTFLAGS="$(printf -- '-C\037passes=lower-atomic\037-C\037panic=abort')" \
   cargo build --release --target riscv64im-succinct-zkvm-elf -p intgpt2-model -p intgemma3-model -p intgpt2-check --target-dir target/guest-check
+RUSTC="$(rustc +succinct --print sysroot)/bin/rustc" \
+  CARGO_ENCODED_RUSTFLAGS="$(printf -- '-C\037passes=lower-atomic\037-C\037panic=abort')" \
+  cargo build --release --target riscv64im-succinct-zkvm-elf -p intgpt2-check --features sums-uint256-selftest --target-dir target/guest-check-m13
 ls target/guest-check/riscv64im-succinct-zkvm-elf/release/libintgpt2_model.rlib \
    target/guest-check/riscv64im-succinct-zkvm-elf/release/libintgemma3_model.rlib \
    target/guest-check/riscv64im-succinct-zkvm-elf/release/libintgpt2_check.rlib
