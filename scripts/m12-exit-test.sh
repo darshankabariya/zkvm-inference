@@ -23,9 +23,11 @@
 #      what each verifier must refuse of it: the requests exchanged, one left out, one repeated, one
 #      token changed, and the proof of the other program; and a proof of one request on the same model,
 #      accepted as a batch of one;
-#   6. the proofs of milestones M9 and M10 (out/release-v0.1.0, if they are there): refused by the
-#      verifiers of this checkout for their program. That they still verify with the code of the
-#      baseline commit is shown in a fresh clone of that commit (the record, "The proofs of M9 and M10");
+#   6. the proofs of milestones M9 and M10 (out/m12/earlier-proofs, under the names
+#      gpt2-124m-512x512.proof and gemma3-270m-512x512.proof, if they are there; until part B they lay in
+#      out/release-v0.1.0, which now holds the proofs of M12): refused by the verifiers of this checkout
+#      for their program. That they still verify with the code of the baseline commit is shown in a
+#      fresh clone of that commit (the record, "The proofs of M9 and M10");
 #   7. the derived figures: model/m12_stage2.py on the runs of step 4, and model/m3_bounds.py.
 #
 # A CPU proof of a synthetic model says nothing about GPT-2 124M or Gemma 3 270M and predicts no GPU.
@@ -164,7 +166,7 @@ for pair in "synth-c|$V1|$V2|intgpt2-v1" "gemma3-synth-c|$V2|$V1|intgemma3-v1"; 
 done
 
 say "6. The proofs of milestones M9 and M10: refused by the verifiers of this checkout, for their program"
-OLD=out/release-v0.1.0
+OLD=out/m12/earlier-proofs
 if [ -f "$OLD/gpt2-124m-512x512.proof" ] && [ -f "$OLD/gemma3-270m-512x512.proof" ]; then
   run "shasum -a 256 $OLD/gpt2-124m-512x512.proof $OLD/gemma3-270m-512x512.proof"
   C1="$(sed -n 's/^commitment //p' tests/requests/gpt2-512x512.txt)"
