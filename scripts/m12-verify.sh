@@ -15,7 +15,8 @@
 # Prerequisites: BUILDING.md, "Set up": Rust and Python 3. Not the SP1 toolchain and not protoc.
 # Run time:      the builds of the verifiers, then seconds for each proof.
 #
-# For each line of proofs.txt:
+# For each line of proofs.txt (the smallest proof, of a synthetic model, which only tries the prover
+# on the machine, is held to its size and SHA-256 and not verified here):
 #   1. the file has the size and the SHA-256 of its line;
 #   2. a proof of one request of a program of M12: scripts/m5-gpu-verify.sh, which requires VERIFIED
 #      against the commitment that the repository records and REFUSED for ten changed copies;
@@ -80,6 +81,7 @@ run "grep -v '^#' crates/verifier/program.txt crates/verifier-gemma3/program.txt
 say "The proofs of the machine's list"
 scrub2 < "$RESULTS/results/proofs.txt"
 PROOFS=0
+TRIED=0
 while read -r label model request server path size sha; do
   [ -n "$label" ] || continue
   proof="$RESULTS/$path"
@@ -88,6 +90,13 @@ while read -r label model request server path size sha; do
   got="$(wc -c < "$proof" | tr -d ' ') $(sha256_of "$proof")"
   [ "$got" = "$size $sha" ] || { echo "MISMATCH: $path is $got, the machine wrote $size $sha"; exit 1; }
   echo "the proof file has the size and the SHA-256 of its line: $size bytes, $sha"
+  if [ "$request" = smallest ]; then
+    # The proof that tries SP1's CUDA prover on the machine: of a synthetic model, with a request that
+    # the machine made. It was verified there; it is no result, and it is not verified here.
+    echo "the smallest proof, of a synthetic model: verified on the machine, not here"
+    TRIED=$((TRIED + 1))
+    continue
+  fi
   case "$model" in
     gpt2) verify=crates/verifier/target/release/intgpt2-verify; other=crates/verifier-gemma3/target/release/intgpt2-verify
           sem="--semantics intgpt2-v1"; flag="" ;;
@@ -166,4 +175,4 @@ PY
 done < "$RESULTS/results/proofs.txt"
 
 [ "$PROOFS" -ge 1 ] || { echo "MISMATCH: the machine's list names no proof"; exit 1; }
-printf '\nM12 PROOFS VERIFIED: %d proofs of the machine, %d changed cases refused\n' "$PROOFS" "$CASES"
+printf '\nM12 PROOFS VERIFIED: %d proofs of the machine, %d changed cases refused; %d smallest proofs of a synthetic model not verified here\n' "$PROOFS" "$CASES" "$TRIED"
