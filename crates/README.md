@@ -715,3 +715,44 @@ named once more, with a reply token of the last changed, with one bit of the pro
 model's build of the verifier; for a proof of the control, the same ten cases with the code of the baseline
 commit, and a refusal for its program by the verifier of this checkout. **No security claim**: a refusal
 shows that this change was refused.
+
+## The variant of milestone M13: the sums through SP1's 256-bit multiply-add
+
+Milestone M13 costs an inner-product operation for SP1 without building one, and measures the one path SP1 6.10.0
+already has: its 256-bit multiply-add, `syscall_uint256_mul_with_carry` (a * b + c of three 256-bit integers; one
+row of SP1's table `Uint256Ops` a call; `research/evidence/sp1-findings.md`, section H17). The record is
+`research/runs/M13-exit-test.md`; `model/m13_precompile.py` derives its figures. **No security claim.**
+
+**Never a recorded program.** The variant is `check/src/wide.rs`, compiled only with the feature `sums-uint256` of
+`check`, which the features of the same name of `guest/` and `guest-gemma3/` turn on. `sp1/build.rs` passes them only
+when `INTGPT2_GUEST_FEATURES` and `INTGEMMA3_GUEST_FEATURES` name them, both or neither. Without them both programs
+are the files of `verifier/program.txt` and `verifier-gemma3/program.txt`, byte for byte: M13 added a module, put two
+re-exports of `check/src/lib.rs` under a condition and added lines at its end, which holds no code, and appended an
+`impl` to each guest's `src/main.rs`; no line of code that the programs hold moved (`sp1/tests/program.rs` and
+`sp1/tests/gemma3.rs` held them to the files after every build of M13).
+
+**What it computes.** A term of a check, an integer times a pair of challenges, is one call: the pair as one
+256-bit integer, copy 0 in its low 128 bits and copy 1 in its high 128, the integer made non-negative by an offset
+(x + 2^31 for a 32-bit word, x + 2^7 for an int8 weight), the accumulator both the third operand and the result.
+Every lane stays below 2^128 (`python3 -I model/m3_bounds.py`, its lines of M13), so the offset times the sum of
+the challenges, taken away at the end, gives the integer the loop of `check/src/field.rs` adds: the same sums, so
+the same field elements. The rest of the check, the order of the hints, the challenges, the failures and their
+messages, is the code of `check/src/checked.rs` and `check/src/checks.rs` repeated in `wide.rs`, since changing that
+code would change the recorded programs. A failed check therefore panics in `check/src/wide.rs`, and the tamper
+tests expect that file for a build of the variant (`sp1/src/tamper.rs`, `check_file`).
+
+**The self-test**, the feature `sums-uint256-selftest`: every sum is also made by the recorded loop, and the two
+must be the same integer (the pass over a weight matrix, the same field elements; its integers are compared in the
+native tests); a guest built so panics at the first that differs. Its runs on the real models in SP1's executor are
+how M13 shows, with SP1's own operation, that every sum of the variant is the loop's; and its prover gas less the
+variant's is what the loop's sums add to a run.
+
+| Test | Where |
+|---|---|
+| the operation natively against plain integers; every sum, the pass and the running sum against the loop, at the largest terms too | `check/src/wide.rs`, tests; `cargo test -p intgpt2-check --features sums-uint256` |
+| every test of `check` with the variant in place of the check, and with the self-test | `cargo test -p intgpt2-check --features sums-uint256` and `--features sums-uint256-selftest` (`scripts/test-all.sh`, step 6) |
+| both guests built with each feature, in SP1's executor on the synthetic models: both modes, the refusals, the tamper cases (the file `check/src/wide.rs`), batches | `scripts/m13-runs.sh`, steps 2 and 3 |
+| the self-test and the variant on both real models and both requests, and the recorded programs again | `scripts/m13-runs.sh`, step 5 |
+
+`python3 -I model/guest_loops.py --m13 ELF` prints the variant's inner loops from its disassembly;
+`scripts/m13-runs.sh` keeps a copy of each variant's file in `out/m13/variant/`.

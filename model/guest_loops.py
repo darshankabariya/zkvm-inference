@@ -59,6 +59,10 @@ FUNCTIONS = [
 M13_FUNCTIONS = [
     (("wide", "Products6linear"), "the variant of M13: the check of products 1, 4, 5, 6, 7 (intgpt2_check::wide::Checked::linear)"),
     (("wide", "pass"), "the variant of M13: the pass over a weight matrix (intgpt2_check::wide::pass)"),
+    (("_guest4main",), "the variant of M13: the two attention checks, where the compiler put them for GPT-2 "
+     "(the guest's main)"),
+    (("forward", "6extend", "wide"), "the variant of M13: the two attention checks, where the compiler put them "
+     "for Gemma 3 (the model's Model::extend)"),
     (("wide", "Scores3row"), "the variant of M13: the scores check (intgpt2_check::wide::Scores::row)"),
     (("wide", "Mix5value"), "the variant of M13: the mix check, per value (intgpt2_check::wide::Mix::value)"),
     (("wide", "Mix3row"), "the variant of M13: the mix check, per position (intgpt2_check::wide::Mix::row)"),
@@ -146,7 +150,7 @@ def main():
         return
     funcs = functions(elf)
     if m13:
-        print("== innermost loops that call SP1's 256-bit multiply-add or multiply, in the variant of M13 "
+        print("== innermost loops that call SP1's 256-bit multiply-add, in the variant of M13 "
               "(static counts read from its disassembly)")
         for parts, what in M13_FUNCTIONS:
             names = [n for n in funcs if all(p in n for p in parts)]
@@ -154,7 +158,8 @@ def main():
                 print(f"   {what}: no function of that name in this program (inlined elsewhere, or not built)")
                 continue
             for name in names:
-                loops = [l for l in inner_loops(funcs[name]) if (MULTIPLIES | {"ecall"}) & set(l[2])]
+                # Every sum of the variant calls the operation; a loop without an ecall is not one of them.
+                loops = [l for l in inner_loops(funcs[name]) if "ecall" in l[2]]
                 print(f"   {what}: {len(loops)} such loop{'s' if len(loops) != 1 else ''}")
                 for a, b, ops in loops:
                     print(f"      {len(ops):>2} instructions at {a:x} to {b:x}: {', '.join(ops)}")

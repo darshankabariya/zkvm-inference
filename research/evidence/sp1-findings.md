@@ -1402,6 +1402,14 @@ commented out (`sp1-core-machine-6.10.0/src/syscall/instructions/mod.rs`, 131 an
 | The table | `sp1-core-machine`: `src/syscall/precompiles/uint256_ops/` (`mod.rs`: trace; `air.rs`: columns and constraints) |
 | The machine | `src/riscv/mod.rs`: the enum `RiscvAir`, 97 to 342 (the two variants 307 to 309); the list of `machine()`, 349 to 806 (440 to 441); the clusters of tables a shard may have, 569 to 594 (a cluster of its own, for deferred events) and 717 to 759 (the extensions of the core cluster, among them `Uint256Ops` and `Poseidon2`, in groups of none, one and all); `get_chips_and_costs`, 827 to 1460 (1057 to 1064) |
 
+**A call has a fixed number of rows.** `RiscvAirId::rows_per_event` gives one number for each table
+(`R/sp1-core-executor-6.10.0/src/air.rs`, 471 to 480: 80 for `ShaCompress`, 48 for `ShaExtend`, 24 for
+`KeccakPermute`, 1 for every other), and the gas model, the sharding and the report multiply the calls of a table
+by it (`src/vm/gas.rs`, 83, 90, 268 and 361; `src/vm/shapes.rs`, 161; `src/utils.rs`, 128); a table's own trace counts
+its rows the same way (`sp1-core-machine-6.10.0/src/syscall/precompiles/sha256/compress/trace.rs`, 30 to 36: "Each
+compress syscall takes 80 rows", quoted). So a dedicated inner-product table either takes a fixed number of terms a
+call, and a longer dot is several calls, or SP1's accounting of rows changes with it. Read, not tried.
+
 A table has a user twin for SP1's mode of untrusted programs (feature `mprotect`) in 50 of the 72 tables of
 `RiscvAir`; the other 22 have none, among them `Sha256Extend`, `Sha256Compress` and `KeccakP` (counted from
 `src/riscv/mod.rs`, 97 to 342). So a new table can do without one, as those three do.
