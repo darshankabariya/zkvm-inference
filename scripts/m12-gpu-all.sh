@@ -8,7 +8,8 @@
 # `sha256sum -c SHA256SUMS`):
 #
 #   bash m12-gpu-all.sh [--cap-hours H] [--foreground] [--skip-serving] [--only-setup]
-#                       [--released-only] [--skip-batch] [--skip-executor] [--min-cpus N] [--gate-control S]
+#                       [--released-only] [--skip-batch] [--skip-executor] [--skip-new-short]
+#                       [--min-cpus N] [--gate-control S]
 #
 #   --cap-hours H    start no proof that would not end within H hours of the start (default 6)
 #   --foreground     do not go to the background
@@ -17,11 +18,13 @@
 #   --released-only  do not build the patched GPU server: every proof with SP1's released one
 #   --skip-batch     leave the batches of eight requests out
 #   --skip-executor  leave the executor run of two full requests out
+#   --skip-new-short leave the proofs of the programs of M12 on 16 + 16 tokens out; the estimates for
+#                    the cap are then made from the control's times
 #   --min-cpus N     stop before the set-up if the container's quota is under N CPUs (the plan of M12
 #                    asks for 32; the first machine of part B had 30.72, which this script only printed)
 #   --gate-control S stop after the control of GPT-2 124M if it took more than S seconds: the machine
 #                    is then not the one wanted, and nothing more is made on it
-# The last five were added for the second machine of part B (research/runs/M12-exit-test.md): the
+# The last six were added for the second machine of part B (research/runs/M12-exit-test.md): the
 # full requests proved again on a machine that the control shows to be as fast as that of M9.
 #
 # Without --foreground it starts itself again in the background with nohup and prints the name of
@@ -78,6 +81,7 @@ ONLY_SETUP=0
 RELEASED_ONLY=0
 BATCH=1
 EXECUTOR=1
+NEW_SHORT=1
 MIN_CPUS=0
 GATE=""
 ARGS=("$@")
@@ -90,6 +94,7 @@ while [ "$#" -gt 0 ]; do
     --released-only) RELEASED_ONLY=1 ;;
     --skip-batch) BATCH=0 ;;
     --skip-executor) EXECUTOR=0 ;;
+    --skip-new-short) NEW_SHORT=0 ;;
     --min-cpus) MIN_CPUS="${2:-}"; shift ;;
     --gate-control) GATE="${2:-}"; shift ;;
     *) echo "unknown argument $1 (see the top of this script)" >&2; exit 2 ;;
@@ -349,11 +354,18 @@ C_GEMMA="$(prove_s "$OLD" gemma3 "$DONE_LABEL")"
 echo "CONTROL prove_s gpt2=$C_GPT2 gemma3=$C_GEMMA"
 
 echo "== $(now) the programs of M12 on 16 + 16 tokens, the released server"
-twice new-gpt2 "$NEW" gpt2 16x16 released --skip-smallest
-N_GPT2="$(prove_s "$NEW" gpt2 "$DONE_LABEL")"
-twice new-gemma3 "$NEW" gemma3 16x16 released --skip-smallest
-N_GEMMA="$(prove_s "$NEW" gemma3 "$DONE_LABEL")"
-echo "NEW prove_s gpt2=$N_GPT2 gemma3=$N_GEMMA"
+if [ "$NEW_SHORT" = 1 ]; then
+  twice new-gpt2 "$NEW" gpt2 16x16 released --skip-smallest
+  N_GPT2="$(prove_s "$NEW" gpt2 "$DONE_LABEL")"
+  twice new-gemma3 "$NEW" gemma3 16x16 released --skip-smallest
+  N_GEMMA="$(prove_s "$NEW" gemma3 "$DONE_LABEL")"
+  echo "NEW prove_s gpt2=$N_GPT2 gemma3=$N_GEMMA"
+else
+  # Not proved here: the control's times stand in, for the estimates of the cap only.
+  N_GPT2="$C_GPT2"; N_GEMMA="$C_GEMMA"
+  echo "left out (--skip-new-short); for the estimates: the control's times, gpt2=$N_GPT2 gemma3=$N_GEMMA"
+  done_line "skipped new-gpt2 new-gemma3"
+fi
 
 BETTER=released
 BETTER_OPTS=()
