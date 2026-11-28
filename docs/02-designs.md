@@ -513,8 +513,8 @@ made after; `crates/verifier` verifies only proofs of the fork, and the release 
 them. The README's sentence that the project "changes nothing in" SP1's zkVM, proof system and verifier would no
 longer hold for those proofs, and each figure made with the fork says so beside it.
 
-What a reviewer must read: the table's constraints, which carry the soundness of every sum of the check. SP1's
-audits do not cover them, and SP1's security model asks users for "the official release's circuits, verification
+What a reviewer must read: the table's constraints, which carry the soundness of every sum of the check. No review
+of SP1 can have covered a table that SP1 does not have, and SP1's security model asks users for "the official release's circuits, verification
 keys, and verifier configuration" (`../research/evidence/sp1-findings.md`, G).
 
 ### What building it would take: an estimate
