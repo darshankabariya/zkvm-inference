@@ -246,7 +246,8 @@ the newest proof of each model, by the programs of milestone M12, which the rele
 | The whole script, both models | 39.51 s | |
 
 The two proofs were made with SP1 as released. Two more of the same requests and programs, made with a patched
-build of SP1's GPU server (`patches/`), which is not SP1's code, are accepted by the same verifiers
+build of SP1's GPU server (`patches/`), which is not SP1's code and which Succinct Labs has not reviewed (the
+zkVM, its proof system and its verifier are SP1's own), are accepted by the same verifiers
 (`research/runs/M12-exit-test.md`, section 16: 39.69 s for the whole script). The proofs that this section
 named until milestone M12, those of M9 and
 M10, verify with the code of commit `69d6616` (`research/runs/M11-exit-test.md`, section 2, has their times).

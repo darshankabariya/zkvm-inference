@@ -18,7 +18,8 @@ rented machine with one NVIDIA L40S, with the same settings.
 | `gemma3-270m-512x512.proof` | Gemma 3 270M | 1,276,765 | `e4ef2bc879fbcaf3aca70e2c137fe5aa87ae9e0d83d37d842488f2160ee3c1c5` | 4,340.115 s | `research/runs/M12-full-requests.md` |
 
 Times and sizes are measured, one proof each. The two differ in the model and in the guest program, so the two
-times are not a comparison of one thing changed.
+times are not a comparison of one thing changed. With the serving run of the same machine they cost
+9.32 x 10^4 (GPT-2 124M) and 1.11 x 10^5 (Gemma 3 270M) times the GPU time of serving the reply (derived).
 
 **Other proofs of the same request, not part of this release.** The programs of this release also proved it
 on a slower machine, with a patched build of SP1's GPU server, the process that drives the card: 3,185.269 s
@@ -30,7 +31,9 @@ repository. The verifiers of this tag accept those two proofs as well; they are 
 
 Earlier proofs, by earlier programs (2,484.701 s for GPT-2 124M and 5,254.337 s for Gemma 3 270M, each on
 another machine), are refused by the verifiers of this tag for their program, and verify with the code of
-commit `69d6616`. Those times are not set against the table's as they stand: the machine of this release
+commit `69d6616`. The first table of `README.md` leads with that earlier proof of GPT-2 124M, 8.02 x 10^4
+times serving, because it has the model's lowest multiple; its serving run was made on another machine than
+the proof. The GPT-2 124M file of this release is not that proof. Those times are not set against the table's as they stand: the machine of this release
 proved those earlier programs in 0.992 and 0.921 times the time of their machines, on a short request with the
 same settings (derived, one proof on each).
 

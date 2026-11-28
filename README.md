@@ -31,19 +31,24 @@ percentages derived). The two rows differ in the model, the program and the mach
 comparison of one thing changed. These are measurements of this repository's own programs, not a benchmark of
 SP1 or of the card.
 
-**Each row is the proof with the lowest multiple of its model, not always the newest.** Gemma 3 270M's is the
-newest, by the newest program, and is published with the release. GPT-2 124M's is of the program before the
-last changes of stage 2. Its newest proof, by the newest program and the one published with the release
-(1,276,763 bytes), took 2,466.357 s on the machine of the Gemma row, 9.32 x 10^4 times that machine's serving
-(measured; multiple derived): 0.993 times the proving time of the row above, on a machine that served a reply
-in 0.855 times the GPU-seconds (derived), so its multiple is higher. A multiple is proving over serving on one
-machine: a faster machine moves both.
+**Each row is the proof with the lowest multiple of its model, not always the newest.**
 
-How much of the difference is the machine: the machine of the Gemma row proved the earlier programs on a short
-request, with the same settings, in 423.634 s and 1,278.247 s, 0.992 times as long (GPT-2 124M) and 0.921
-times as long (Gemma 3 270M) as their earlier machines had (derived, one proof on each). Gemma 3 270M's earlier
-proof took 5,254.337 s, 1.20 x 10^5 times serving: the newest is faster by more than the machine explains.
-GPT-2 124M's newest is not.
+- **Gemma 3 270M's row is its newest proof**, by the newest program, and is published with the release. Its
+  earlier proof, by the program before the last changes of stage 2, took 5,254.337 s on another machine,
+  1.20 x 10^5 times serving.
+- **GPT-2 124M's row is an earlier proof**, by the program before the last changes of stage 2. It is not
+  published with the release, and the release's verifier refuses it for its program; it verifies with the
+  code of commit `69d6616`. GPT-2 124M's newest proof, by the newest program, is the one published with the
+  release (1,276,763 bytes): it took 2,466.357 s on the machine of the Gemma row, 9.32 x 10^4 times that
+  machine's serving (measured; multiple derived). That is 0.993 times the proving time of the row above, on a
+  machine that served a reply in 0.855 times the GPU-seconds of the serving run that the row above is derived
+  with (derived). So the row above has the lower multiple because its serving run was slower, not because its
+  proof was faster. Where proving and serving are on one machine, a faster machine moves both.
+- **How much of each newest proof's time is the machine.** The machine of the Gemma row also proved the two
+  earlier programs, on a short request with the same settings: in 423.634 s and 1,278.247 s,
+  0.992 times as long (GPT-2 124M) and 0.921 times as long (Gemma 3 270M) as the machines of the two earlier
+  proofs had (derived, one proof on each). Gemma 3 270M's newest proof is faster than its earlier one by more than that;
+  GPT-2 124M's is not.
 
 The same two requests were also proved on a slower machine with a patched build of SP1's GPU server, the
 process that drives the card: 3,185.269 s and 5,627.036 s, 9.93 x 10^4 and 1.27 x 10^5 times that machine's
@@ -66,7 +71,9 @@ repository is that measurement, with every number graded and every run recorded.
 ## Check a real proof yourself
 
 Two proofs of the full request, one per model, are published with the release `v0.1.0`, about 1.3 MB each: the
-newest proof of each model, both made on one machine with SP1 as released. You need Rust, Python 3 and curl. No GPU, no weights, no SP1 toolchain.
+newest proof of each model, both made on one machine with SP1 as released. Gemma 3 270M's is the proof of the
+first table; GPT-2 124M's is its newest proof, 2,466.357 s, not the earlier one of the first table. You need
+Rust, Python 3 and curl. No GPU, no weights, no SP1 toolchain.
 
 ```sh
 git clone https://github.com/darshankabariya/zkvm-inference.git
@@ -123,7 +130,8 @@ The yardstick is public: the "cost vs serving" multiple of the
 [inference-proofs benchmark](https://inferenceproofs.ai/checks), on a request of 512 prompt and 512 reply
 tokens. The question is how close a general-purpose zkVM can get to 1,000 to 10,000 times serving
 ([`docs/00-question.md`](docs/00-question.md)). The lowest multiple of GPT-2 124M is 8.0 times above the upper
-end of that range, and that of Gemma 3 270M 11.1 times (derived).
+end of that range, and that of Gemma 3 270M 11.1 times (derived; GPT-2 124M's is of an earlier program, with a
+serving run made on another machine than its proof, and its newest is 9.32 x 10^4: under the first table).
 
 - [x] **Stage 1: the whole model as ordinary code in the zkVM.** The baseline. GPT-2 124M ran this way on
   16 + 16 tokens: 24,147,804,228 cycles (measured), with the native integers bit for bit. The full request was
@@ -145,7 +153,7 @@ end of that range, and that of Gemma 3 270M 11.1 times (derived).
 
 <p align="center">
   <img src="docs/figures/stages.svg" width="100%"
-       alt="The stages on one logarithmic scale of the multiple of serving cost. The target is 10^3 to 10^4. Stage 1, GPT-2 124M, projected: 5.38 x 10^6 to 7.99 x 10^6. Stage 2, GPT-2 124M, derived: 2.05 x 10^5, then 1.51 x 10^5, then 8.02 x 10^4, then 9.93 x 10^4, then 9.32 x 10^4. Stage 2, Gemma 3 270M, derived: 1.20 x 10^5, then 1.27 x 10^5, then 1.11 x 10^5. The lowest of each model is filled. The one before the last of each model was proved on a slower machine than the others, with a patched build of SP1's GPU server; the last of each on a faster machine, with SP1's released GPU server. Stages 3 and 4: not estimated yet.">
+       alt="The stages on one logarithmic scale of the multiple of serving cost. The target is 10^3 to 10^4. Stage 1, GPT-2 124M, projected: 5.38 x 10^6 to 7.99 x 10^6. Stage 2, GPT-2 124M, derived: 2.05 x 10^5, then 1.51 x 10^5, then 8.02 x 10^4, then 9.93 x 10^4, then 9.32 x 10^4. Stage 2, Gemma 3 270M, derived: 1.20 x 10^5, then 1.27 x 10^5, then 1.11 x 10^5. The lowest of each model is filled. The one before the last of each model was proved on a machine that proved more slowly than the machines of the proofs just before and after it, with a patched build of SP1's GPU server; the last of each with SP1's released GPU server. Stages 3 and 4: not estimated yet.">
 </p>
 
 | Stage 2, the full request on one L40S | Proving | Times serving | Grade |
@@ -165,7 +173,7 @@ are not set against the rows above them as they stand. By
 the short request proved again with the program before, the last machine took 0.992 and 0.921 times as long
 as the machines of the third and fourth rows. At those ratios GPT-2 124M's newest proof takes 1.000 times the
 time of its earlier one, no gain from the new program, and Gemma 3 270M's 0.896 times (projected, from one
-pair of runs each; `python3 -I model/m12_stage2.py --proofs research/runs/M12-full-requests.md`).
+pair of runs each; [`RESULTS.md`](RESULTS.md) has the table and the command that derives it).
 
 What the last changes of this stage did was measured on the slower of the two machines, on a short request of
 16 + 16 tokens, one proof of each:

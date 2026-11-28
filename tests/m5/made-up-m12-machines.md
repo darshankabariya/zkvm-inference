@@ -17,7 +17,7 @@ GATE: the control of GPT-2 124M took 300.000 s; the gate is 250 s
 ```
 
 ```
-control-gpt2 gpt2 16x16 released work/zkvm-inference/out/m12/gpt2/gpu-16x16-20990102T000100Z.proof 1000 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+control-gpt2 gpt2 16x16 released work/zkvm-inference/out/m12/gpt2/gpu-16x16-20990102T000100Z.proof 1100 2222222222222222222222222222222222222222222222222222222222222222
 ```
 
 ```
@@ -34,6 +34,17 @@ M12 ALL STOPPED: the control of GPT-2 124M took 300.000 s, more than the 250 s o
 
 ```
   gpu-16x16-20990102T000100Z: 300.000 s from `Proving with mode` to `Destroying key`; 20 permits released in it, held 270.0 s in all (90.0 %), free 30.0 s
+```
+
+### The serving run of GPT-2 124M on the same machine
+
+Machine 2 proved no full request. Its serving run must not be read for the proof of machine 3.
+
+```
+VERSIONS python=3 vllm=0 torch=0 cuda=0
+RESULT full-load n=512 max_num_seqs=256 run=1 requests=2048 reply_tokens=1048576 wall_s=81.920 reply_tokens_per_s=12800.0 gpu_s_per_reply=4.0000e-02
+RESULT full-load n=512 max_num_seqs=256 run=2 requests=2048 reply_tokens=1048576 wall_s=81.920 reply_tokens_per_s=12800.0 gpu_s_per_reply=4.0000e-02
+RESULT full-load n=512 max_num_seqs=256 run=3 requests=2048 reply_tokens=1048576 wall_s=81.920 reply_tokens_per_s=12800.0 gpu_s_per_reply=4.0000e-02
 ```
 
 ## Machine 3: made up, the control and the full request
@@ -58,8 +69,8 @@ DONE run full-gpt2
 ```
 
 ```
-control-gpt2 gpt2 16x16 released work/zkvm-inference/out/m12/gpt2/gpu-16x16-20990103T000100Z.proof 1000 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-full-gpt2 gpt2 512x512 released work/zkvm-inference/out/m12/gpt2/gpu-512x512-20990103T000300Z.proof 2000 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+control-gpt2 gpt2 16x16 released work/zkvm-inference/out/m12/gpt2/gpu-16x16-20990103T000100Z.proof 1300 3333333333333333333333333333333333333333333333333333333333333333
+full-gpt2 gpt2 512x512 released work/zkvm-inference/out/m12/gpt2/gpu-512x512-20990103T000300Z.proof 2000 4444444444444444444444444444444444444444444444444444444444444444
 ```
 
 ```

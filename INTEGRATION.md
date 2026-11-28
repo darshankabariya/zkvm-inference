@@ -195,7 +195,8 @@ comparison of one thing changed.
   slower machine in 1.328 and 1.191 times (derived, one proof on each): the machine matters as much as the
   last changes to the programs. Gemma 3 270M's proof of the table is faster than its earlier one by more than
   the machine explains; GPT-2 124M's is not, and its multiple is higher than the earlier one because the
-  machine of the table serves faster too.
+  machine of the table serves faster too: the earlier 8.02 x 10^4 was derived with a serving run made on
+  another machine than its proof, and `README.md` leads with it as the model's lowest multiple.
 - The proving time is SP1's prover alone. Making the reply and the hints (seconds, natively) and setting up the
   key (about 11 s for each model in these runs) are not in it.
 - GPU-hours are of one L40S. No price is given: this repository records none

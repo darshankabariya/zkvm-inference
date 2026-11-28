@@ -365,6 +365,11 @@ its terms.
       its command. The tree does not any more; the commits `0fbeea5`, `c313d83`, `d6db6e1` and `69d6616` (on
       `main`) and `bd2bc58`, `7f58990` and `ef7ba9b` (this branch) do. As at M11, history is not rewritten
       without the owner's decision (D-014).
-- [ ] **For the owner before the release**: the proofs of the release were made with the patched GPU server
-      (the record of M12, "Open, for the owner", 2). Either keep them, as the notes describe them, or have both
-      proved again with SP1's released server.
+- [x] **The proofs of the release were made with the patched GPU server** (the record of M12, "Open, for the
+      owner", 2). Closed on 28 Nov 2026: both were proved again with SP1's released server, and the release's
+      files are those proofs (`research/runs/M12-full-requests.md`).
+- [x] **The record of the two later machines** (`research/runs/M12-full-requests.md`, added after this pass)
+      was searched, with its two machines' logs, for a provider's or a tool's name, a host, an address, an
+      account, a price, a token and an e-mail address: none. It names the card, the CPUs, the kernel, the
+      driver and the container's quota, as the earlier records do. A verifier agent that did not write it made
+      the same search (that record, "The verifiers").

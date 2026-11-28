@@ -389,7 +389,7 @@ def stages(numbers):
     # Which mark is filled, and what the mark before the newest of each model is: said in the picture, not
     # only in its description.
     b += text(30, base + 46, "filled: the lowest multiple of each model", "small muted")
-    b += text(30, base + 64, "the proof before each model&#39;s newest: a slower machine; SP1&#39;s GPU server patched",
+    b += text(30, base + 64, "the proof before each model&#39;s newest: a slower machine than its neighbours&#39;; SP1&#39;s GPU server patched",
               "small muted")
     # --- stage 1
     b += text(350, 78, "Stage 1 · the whole model as ordinary code · GPT-2 124M", "small b")
@@ -414,9 +414,9 @@ def stages(numbers):
                f"{sci(s1['hi_multiple'])}. Stage 2, check the matrix products, GPT-2 124M, derived from measured "
                f"proofs: {', then '.join(sci(r['multiple']) for r in gpt2)}. Stage 2, the same prover on a "
                f"second architecture, Gemma 3 270M, derived: {', then '.join(sci(r['multiple']) for r in gemma)}. "
-               "The lowest of each model is filled. The one before the last of each model was proved on a slower "
-               "machine than the others, with a patched build of SP1's GPU server; the last of each on a faster "
-               "machine, with SP1's released GPU server. Stage 3, an "
+               "The lowest of each model is filled. The one before the last of each model was proved on a machine "
+               "that proved more slowly than the machines of the proofs just before and after it, with a patched "
+               "build of SP1's GPU server; the last of each with SP1's released GPU server. Stage 3, an "
                "inner-product precompile, planned, and stage 4, a tensor unit with the weights outside the VM, "
                "research: not estimated yet, so they have no mark on the axis.", style, b)
 

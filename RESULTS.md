@@ -59,9 +59,11 @@ them on one rented machine, with a patched build of SP1's GPU server: the full r
 124M and 5627.036 s for Gemma 3 270M, 9.93 x 10^4 and 1.27 x 10^5 times their serving cost on that machine, which
 proved the programs before M12 1.328 and 1.191 times as slowly as the machines of M9 and M10 had (measured;
 derived; "Milestone M12" below). After it, on the same day, both full requests were proved again with SP1's
-released GPU server on a faster machine: 2466.357 s and 4340.115 s, 9.32 x 10^4 and 1.11 x 10^5 times their
+released GPU server on a faster machine, which proved the programs before M12 in 0.992 and 0.921 times the
+time of the machines of M9 and M10: 2466.357 s and 4340.115 s, 9.32 x 10^4 and 1.11 x 10^5 times their
 serving cost on that machine (measured; derived). The lowest multiple of GPT-2 124M remains M9's 8.02 x 10^4,
-which `README.md` leads with beside Gemma 3 270M's 1.11 x 10^5 (`plan/DECISIONS.md`, D-018). Every number
+of the program before M12 and with a serving run made on another machine than its proof, which `README.md`
+leads with beside Gemma 3 270M's 1.11 x 10^5 (`plan/DECISIONS.md`, D-018). Every number
 carries a grade (see
 [`README.md`](README.md), "How numbers are graded, and how to report an error").
 
@@ -450,8 +452,8 @@ Derived figures: `python3 -I model/public.py`.
 | Proving, in GPU-hours of one L40S | 0.69 | 1.46 | derived from the one proof of each |
 
 No security claim: `VERIFIED` means that SP1's verifier accepts the proof for the recorded program and that the
-public values are the claim. Since milestone M12 the files prepared for the release are the two proofs of M12
-(below); the table above is of the proofs of M9 and M10, which verify with the code of commit `69d6616`.
+public values are the claim. Since milestone M12 the files prepared for the release are two proofs of the programs of M12
+(below: those made with SP1's released GPU server, after the exit test); the table above is of the proofs of M9 and M10, which verify with the code of commit `69d6616`.
 
 Milestone M12, 28 Nov 2026: **Stage 2 complete.** Two changes to both guest programs, measured in SP1's executor
 on the laptop (part A) and then proved on one rented machine with one NVIDIA L40S (part B). The check's one pass
@@ -547,7 +549,9 @@ reviewed; the zkVM, its proof system and its verifier are SP1's own.
   it served only 1.036 and 1.010 times as slowly as the machines of the earlier serving runs. Why it proved
   more slowly is not established: its container's quota of 30.72 CPUs lies between M9's 40.96 and M10's 30.60,
   and the quota held its processes back in far more periods (the record, "Item 4"). The full request was not proved on this machine with the programs before, so
-  the gain of M12 on the full request is known only as the projection of the table.
+  what M12 did to the full request was known here only as the projection of the table. The proofs made after
+  the exit test, below, did not bear it out for GPT-2 124M: 1.000 times at that machine's control ratio, where
+  this table projects 0.965 times.
 - One proof of each run: every ratio is of two proofs. No security claim.
 
 **After the exit test, the full requests again: SP1's released GPU server, a faster machine**, 28 Nov 2026.
@@ -557,7 +561,8 @@ GPT-2 124M in 448.967 s, 1.052 times the time of M9's machine, and was given bac
 machine's script said. Commands and output:
 [`research/runs/M12-full-requests.md`](research/runs/M12-full-requests.md); derived figures:
 `python3 -I model/m12_stage2.py --proofs research/runs/M12-full-requests.md`. Each proof was verified on the
-machine and again on the laptop (5 proofs of the two machines, 53 changed cases refused).
+machine and again on the laptop (the second machine's one proof with 11 changed cases refused, the third's
+four with 42).
 
 | On the third machine, SP1's released GPU server | GPT-2 124M | Gemma 3 270M | Grade |
 |---|---|---|---|

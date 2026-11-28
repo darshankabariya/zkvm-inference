@@ -36,9 +36,11 @@ than S seconds, so that a slow machine costs minutes. The control took 426.886 s
 | That time over the machine of M9's (derived) | 1.052 times | 0.992 times |
 | What followed | the script stopped, as the gate says; nothing else was made | the control of Gemma 3 270M, both full requests, both serving runs |
 
-Machine 1 is the machine of the exit test. The gate of machine 2 was set by the session at 440 s, and its
-control took 448.967 s. How long the full requests would have taken on it was not measured. Its one proof of
-a real model is verified on the laptop (section 6).
+Machine 1 is the machine of the exit test: the numbers count the machines rented for M12, and are not the
+"machine 1" and "machine 2" of milestone M9's record. The gate of machine 2 was set by the session at 440 s,
+and its control took 448.967 s. How long the full requests would have taken on it was not measured. After it
+the session set the gate at 470 s, so that a machine as fast as machine 2 would be kept; machine 3 would have
+passed either. Machine 2's one proof of a real model is verified on the laptop (section 6).
 
 ## What machine 3 measured
 
@@ -79,7 +81,8 @@ What this shows, and what it does not:
 - **Nothing here compares the patched GPU server with the released one.** These proofs took 0.774 and 0.771
   times the time of the exit test's full requests, which were made with the patched server, and this machine's
   controls took 0.747 and 0.774 times the time of that machine's: the machines differ by as much as the proofs.
-  Item 1 was measured on one machine in the exit test: 0.996 times, no gain.
+  Item 1 of M12, the patched GPU server against the released one, was measured on one machine in the exit
+  test: 0.996 times, no gain.
 - **Not made on machine 3**: the programs of M12 on 16 + 16 tokens, the batches, anything with the patched
   server. Those comparisons are the exit test's, on its one machine.
 - The container of machine 3 was held back by its quota in 24 of 4,318 periods during the control of GPT-2
@@ -108,8 +111,36 @@ two new files in a fresh clone: section 15.
    claim a gain in proving time on GPT-2 124M's full request from M12.
 5. **Open: what makes one rented machine prove faster than another** is still not established
    (`plan/ROADMAP.md`, Stage 2, "later").
-6. **Not reviewed by the verifier agents of M12**, whose two rounds were on the exit test's record, unless the
-   section "The verifiers" below says otherwise.
+
+## The verifiers
+
+Two verifier agents that did not build this read it at commit `04038e7`, each in a fresh clone: the third round
+of M12's verifiers, the two before it being on the exit test's record. One checked the numbers; the other the
+claims and the rules of `CLAUDE.md`. Neither changed a file.
+
+- **Numbers.** No wrong digit in this record's summary or in the documents that carry its figures; every
+  derived figure recomputed; `model/m12_stage2.py --proofs` on this record gave section 17 line for line;
+  `model/public.py --check`, `model/figures.py --check` and the tests passed; `scripts/verify-release.sh` with
+  the two files ended with `BOTH PROOFS VERIFIED, 10 CHANGED CASES REFUSED FOR EACH`.
+- **Rules.** Nothing of a rental, no personal data and no security claim in what was added.
+
+| Found | What was done |
+|---|---|
+| `model/m12_proofs.py` kept the runs apart by machine and not the serving runs: a serving run of another machine in this record would have been read for machine 3's proofs. No figure was wrong, since only machine 3 served | serving runs are kept by machine (`parse_machines`); the made-up record has a serving run on each machine and proof files that differ, and two tests fail without the change |
+| A checklist box still said that the release's proofs were made with the patched server | closed, with the date |
+| GPT-2 124M's row of the README's first table is a proof that is not published and that the release's verifier refuses, and the page did not say so; the release's notes did not say which proof of GPT-2 124M the release holds | both say so now, with commit `69d6616` for the earlier proof |
+| "A multiple is proving over serving on one machine" stood beside a leading multiple that is not | the README says that the row has the lower multiple because its serving run was slower, not because its proof was faster |
+| 8.02 x 10^4 stood in six places without one of: the program before, the serving run on another machine, the newest multiple | added in each |
+| `BUILDING.md` had lost the sentence that the zkVM, its proof system and its verifier are SP1's own, beside the patched proofs | restored |
+| The exit test's projection of 0.965 times for GPT-2 124M's full request stood uncorrected in `RESULTS.md` and in that record | both point here: 1.000 times |
+| A rule of `CLAUDE.md` forbade calling any multiple of M12 an improvement, which Gemma 3 270M's here is | the rule names the machine of the exit test |
+| Counts and names: "two further machines" proved the full requests (one did); "a third time"; "a second machine"; two times set side by side without the control's ratio; sums of proofs and cases in prose | corrected |
+| This record: no section 16, a reference to this section before it existed, the gate cited in the wrong section, "item 1" not explained, the two gates not explained, the script's line `BETTER server` | corrected, or explained under "How to read it" |
+| The README showed a script's name with a milestone number | replaced by a link to `RESULTS.md` |
+| The stages figure called the exit test's machine slower "than the others"; the control compares it with four machines, not with those of the first two proofs | the figure says "than its neighbours'" |
+
+Not done by them: the machines' archives and the `.prove.txt` files, which are not tracked, were taken as
+given; `scripts/test-all.sh` was run by the session, not by them (section 16).
 
 ## How to read it
 
@@ -121,12 +152,15 @@ two new files in a fresh clone: section 15.
 - Lines starting with `$` are commands, typed at the root of the repository; what follows is their output, with
   the laptop's paths replaced (`scrub` in `scripts/env.sh`). In a machine's log, `BUNDLE` and `BASELINE` stand
   for the bundle's folder and the checkout of the baseline commit on the machine.
+- The script's line `BETTER server: released` in a machine's log is its rule of part B for choosing between the
+  two GPU servers. With `--released-only` there was nothing to choose: no patched server was built or run on
+  these machines.
 
 ## Machine 2: stopped after the control
 
 The second machine of M12: one NVIDIA L40S (46,068 MiB), an Intel Xeon w9-3495X with 112 CPUs online, a
 container with a quota of 53.76 CPUs, Linux 6.8.0-151, NVIDIA driver 595.91.07. The script ran with a cap of six
-hours, `--released-only`, `--min-cpus 32` and `--gate-control 440` (its log, section 2, shows each). It made
+hours, `--released-only`, `--min-cpus 32` and `--gate-control 440` (its log, sections 2 and 3, shows each). It made
 the smallest proof and the control of GPT-2 124M, and stopped at the gate.
 
 ### 1. The files of the machine

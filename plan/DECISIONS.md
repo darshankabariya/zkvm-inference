@@ -316,8 +316,8 @@ enough to answer questions about it.
 
 ### D-018. The README leads with the lowest multiple of each model (28 Nov 2026)
 
-By the owner, in the build session of M12, after both full requests had been proved a third time
-(`../research/runs/M12-full-requests.md`). The first table of `README.md` shows, for each model, the proof of the
+By the owner, in the build session of M12, after both full requests had been proved again on the third machine
+rented for M12 (`../research/runs/M12-full-requests.md`). The first table of `README.md` shows, for each model, the proof of the
 full request with the lowest multiple of serving cost: GPT-2 124M's of M9, 8.02 x 10^4, and Gemma 3 270M's of the
 programs of M12 on the third machine of M12, 1.11 x 10^5. `headline` in `model/public.py` picks them.
 

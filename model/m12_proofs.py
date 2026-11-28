@@ -74,8 +74,16 @@ def fields(text):
 def parse(path):
     """(runs, serving): the runs of the machine's log that ended with a verified proof, in its order, each
     with the fields of its `RESULT prove` line, its proof file, its shards and its permit; and the text of
-    each serving run, by model. A run has under "machine" the number of the heading `## Machine N: ` it
-    stands under, or None in a record of one machine; a label counts once per machine."""
+    each serving run, by model, of a record of one machine. A run has under "machine" the number of the
+    heading `## Machine N: ` it stands under, or None in a record of one machine; a label counts once per
+    machine. For a record of several machines the serving runs are those of parse_machines."""
+    runs, serving = parse_machines(path)
+    return runs, serving.get(None, {})
+
+
+def parse_machines(path):
+    """(runs, serving): as parse, with the serving runs kept apart by machine: {machine: {model: text}}. A
+    serving run belongs to the machine under whose heading it stands, like a run."""
     runs, order, current, proofs, shards, permits = {}, [], None, {}, {}, {}
     serving, serving_model, done, machine = {}, None, set(), None
     with open(path, encoding="utf-8") as f:
@@ -90,7 +98,7 @@ def parse(path):
                 current = None
                 continue
             if serving_model:
-                serving.setdefault(serving_model, []).append(line)
+                serving.setdefault(machine, {}).setdefault(serving_model, []).append(line)
             m = RE_RUN.match(line)
             if m:
                 _, label, model, request, server, sha, options = m.groups()
@@ -145,7 +153,7 @@ def parse(path):
             run["shards"] = shards.get(proof["stem"])
             run["permit"] = permits.get(proof["stem"])
         out.append(run)
-    return out, {k: "\n".join(v) + "\n" for k, v in serving.items()}
+    return out, {m: {k: "\n".join(v) + "\n" for k, v in by_model.items()} for m, by_model in serving.items()}
 
 
 def role(run):
@@ -361,14 +369,14 @@ def serving_of(text):
 def full_requests(path):
     """For model/public.py: {name of the model: the run of its full request of 512 + 512 tokens, with "b",
     the GPU-seconds per served reply of the serving run of the same machine}, for the models whose proof
-    and serving run the record holds."""
+    the record holds together with a serving run of the machine that made it."""
     sys.path.insert(0, HERE)
     try:
-        runs, serving_text = parse(path)
+        runs, serving_text = parse_machines(path)
         out = {}
         for model, name in MODELS.items():
             r = find(runs, "full", model)
-            served = serving_of(serving_text.get(name))
+            served = serving_of(serving_text.get(r["machine"], {}).get(name)) if r else "no proof"
             if r and r.get("proof") and not isinstance(served, str):
                 out[name] = dict(r, b=served[0])
         return out
@@ -481,7 +489,8 @@ def main(path, shown, part_a):
     sys.path.insert(0, HERE)
     try:
         stage2 = __import__("m12_stage2")
-        runs, serving_text = parse(path)
+        runs, serving_by_machine = parse_machines(path)
+        serving_text = serving_by_machine.get(None, {})
         if not runs:
             sys.exit(f"{shown}: no run of scripts/m12-gpu-all.sh with a verified proof (part B is not recorded)")
         old = stage2.before()
@@ -507,6 +516,7 @@ def main(path, shown, part_a):
             return
         # A record of further machines: each by its heading, beside the machine of the exit test.
         exit_runs = [] if os.path.samefile(path, stage2.DEFAULT_RECORD) else parse(stage2.DEFAULT_RECORD)[0]
+        exit_runs = [r for r in exit_runs if r["machine"] is None]
         for machine in machines:
             mine = [r for r in runs if r["machine"] == machine]
             print(f"== machine {machine} of this record")
@@ -514,6 +524,7 @@ def main(path, shown, part_a):
             print_whole(path, machine)
             print_machine(mine, old_proofs, exit_runs)
             if any(role(r) == "full" for r in mine):
-                print_full(mine, part_a, old, old_proofs, stage2.old_shards(), serving_text, exit_runs)
+                print_full(mine, part_a, old, old_proofs, stage2.old_shards(), serving_by_machine.get(machine, {}),
+                           exit_runs)
     finally:
         sys.path.remove(HERE)

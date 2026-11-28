@@ -99,8 +99,9 @@ the conversation that produced a file must be able to follow it.
   versions, commands, output. `M9-exit-test.md` holds the runs of milestone M9 on two machines, and `M10-exit-test.md` those of the second
   architecture: part A on the laptop, part B on a rented machine, the serving run of Gemma 3 270M included.
   `M12-exit-test.md` holds milestone M12: part A on the laptop, part B on one rented machine, both serving runs
-  on that machine included. `M12-full-requests.md` holds the full requests of M12 proved again after it, with
-  SP1's released GPU server, on two further machines, each under a heading `## Machine N: `.
+  on that machine included. `M12-full-requests.md` holds what two further machines made after it, each under a
+  heading `## Machine N: `: the second a control only, the third the control and both full requests with SP1's
+  released GPU server.
 - `scripts/` `test-all.sh` runs every test in the repository; each milestone adds its tests to it.
   `m0-exit-test.sh`, `m1-exit-test.sh`, `m2-exit-test.sh`, `m3-exit-test.sh`, `m4-exit-test.sh`,
   `m5-exit-test.sh` (part A of M5), `m7-exit-test.sh` and `m10-exit-test.sh` (part A of M10) are the exit
@@ -595,8 +596,8 @@ may hold several requests (item 2). The record is `research/runs/M12-exit-test.m
   request than one alone), and the full requests: 3,185.269 s for GPT-2 124M and 5,627.036 s for Gemma 3 270M,
   9.93 x 10^4 and 1.27 x 10^5 times the serving cost of the same machine (measured; derived). **That machine
   was slower than those of M9 and M10, and why is not established** (its quota of CPUs lies between theirs): never set a time of M12 beside one of M9 or M10 without the control's
-  ratio, and never call the multiples of M12 an improvement on 8.02 x 10^4 and 1.20 x 10^5; what improved is
-  shown on the one machine.
+  ratio, and never call that machine's multiples an improvement on 8.02 x 10^4 and 1.20 x 10^5; what improved
+  is shown on the one machine.
 - **The patched server showed no gain** (0.996 times the released one's time, of four proofs), and the machine's
   script went on with it: the batches and the full requests of part B are proofs made with the patched server.
   Say so beside each of their figures.

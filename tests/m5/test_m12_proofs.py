@@ -133,6 +133,9 @@ class Machines(unittest.TestCase):
         self.assertEqual([r["proof"]["stem"] for r in self.runs],
                          ["gpu-16x16-20990102T000100Z", "gpu-16x16-20990103T000100Z", "gpu-512x512-20990103T000300Z"])
         self.assertEqual([r["cpu_quota"] for r in self.runs], ["50.00", "40.00", "40.00"])
+        # The two controls have the same label: each has the file of its own machine's list.
+        self.assertEqual([(r["proof"]["bytes"], r["proof"]["sha256"][0]) for r in self.runs],
+                         [(1100, "2"), (1300, "3"), (2000, "4")])
 
     def test_a_record_of_one_machine_has_no_number(self):
         runs, _ = m12_proofs.parse(MADE_UP)
@@ -160,6 +163,34 @@ class Machines(unittest.TestCase):
         r = full["GPT-2 124M"]
         self.assertEqual((r["machine"], r["prove_s"], r["b"], r["server"], r["proof"]["bytes"]),
                          (3, 800.0, 0.02, "released", 2000))
+
+    def test_a_serving_run_is_read_for_the_proofs_of_its_own_machine_only(self):
+        # Both machines have a serving run of GPT-2 124M, of 4.0e-02 (machine 2) and 2.0e-02 (machine 3) GPU-seconds
+        # per reply. The full request was proved on machine 3: its multiple is with machine 3's run alone.
+        _, serving = m12_proofs.parse_machines(MACHINES)
+        self.assertEqual(sorted(serving), [2, 3])
+        self.assertEqual(m12_proofs.serving_of(serving[2]["GPT-2 124M"])[0], 0.04)
+        self.assertEqual(m12_proofs.serving_of(serving[3]["GPT-2 124M"])[0], 0.02)
+        self.assertEqual(m12_proofs.full_requests(MACHINES)["GPT-2 124M"]["b"], 0.02)
+        self.assertNotIn("4.0000e-02", self.out)
+        self.assertNotIn("3.0000e-02", self.out)
+
+    def test_a_full_request_without_a_serving_run_of_its_machine_has_no_multiple(self):
+        import tempfile
+        with open(MACHINES, encoding="ascii") as f:
+            text = f.read()
+        head, _, tail = text.partition("## Machine 3: ")
+        cut = tail.index("### The serving run of GPT-2 124M on the same machine")
+        with tempfile.NamedTemporaryFile("w", suffix=".md", encoding="ascii", delete=False) as f:
+            f.write(head + "## Machine 3: " + tail[:cut])
+        try:
+            self.assertEqual(m12_proofs.full_requests(f.name), {})
+            out = run("--proofs", f.name)
+            self.assertEqual(out.returncode, 0, out.stderr)
+            self.assertIn("no serving run of this model in the record: no multiple", out.stdout)
+            self.assertNotIn("multiple of serving cost", out.stdout.split("== machine 3 of this record")[1])
+        finally:
+            os.unlink(f.name)
 
 
 class Record(unittest.TestCase):

@@ -11,8 +11,10 @@ The table "What the exit test asks" below says where each requirement is shown.
 
 **After this record was closed, on the same day, both full requests were proved again** with SP1's released GPU
 server on a faster machine: `M12-full-requests.md`. Those two proofs are the release's files since then, and
-points 1 and 2 of "Open, for the owner" below are settled there and in `plan/DECISIONS.md`, D-018. Nothing
-below was changed for it but the sentences that say so.
+points 1 and 2 of "Open, for the owner" below are settled there and in `plan/DECISIONS.md`, D-018. This
+record's projection for the full request of GPT-2 124M, 0.965 times the time of M9's proof at the control's
+ratio, was not borne out there: 1.000 times on that machine; Gemma 3 270M's 0.899 times was, at 0.896 times.
+Nothing below was changed for it but the sentences that say so.
 
 No security claim is made for anything in this record. `specs/SPEC-0002-checked-matmul.md` is a draft that
 nobody has reviewed; a tamper case or a refused proof shows that one change was refused, and nothing about

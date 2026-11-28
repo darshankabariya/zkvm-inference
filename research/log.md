@@ -2884,8 +2884,8 @@ and M10, and its full requests were made with the patched GPU server. The record
 - **Machine 3** (a quota of 40.96 CPUs): the control in 423.634 s (GPT-2 124M) and 1,278.247 s (Gemma 3 270M),
   0.992 and 0.921 times the times of M9 and M10; the full requests with the programs of M12 and SP1's released
   GPU server in 2,466.357 s and 4,340.115 s (measured, one proof each); both models served on it.
-- Every proof of a real model of both machines verified on the laptop: 5 proofs, 53 changed cases refused
-  (`scripts/m12-verify.sh`).
+- Every proof of a real model of both machines verified on the laptop: machine 2's one proof with 11 changed
+  cases refused, machine 3's four with 42 (`scripts/m12-verify.sh`).
 - The release's two files are machine 3's proofs of the full request; `scripts/verify-release.sh` in a fresh
   clone took 39.51 s.
 - `model/m12_proofs.py` reads a record of several machines, each under a heading `## Machine N: `;

@@ -44,8 +44,10 @@ what is still a guess. It contains no build planning; that lives in `../plan/`.
     gain; the zkVM, its proof system and its verifier are SP1's own): GPT-2 124M's full request in 3185.269 s, a multiple of 9.93 x 10^4 with
     the serving time of that machine, which proved the program of M9 1.328 times as slowly as M9's machine had
     (measured and derived; `../research/runs/M12-exit-test.md`); and then again on a faster machine with SP1 as
-    released, in 2466.357 s, a multiple of 9.32 x 10^4 with the serving time of that machine, which served faster
-    too (`../research/runs/M12-full-requests.md`). The lowest multiple of GPT-2 124M remains M9's. No security claim is made for the check: a
+    released, in 2466.357 s, a multiple of 9.32 x 10^4 with the serving time of that machine, which proved the
+    program of M9 0.992 times as slowly as M9's machine had and served faster than the machine of the serving
+    run of 23 Nov 2026 (`../research/runs/M12-full-requests.md`). The lowest multiple of GPT-2 124M remains
+    M9's, of the program before M12 and with a serving run made on another machine than its proof. No security claim is made for the check: a
     changed input that was refused says nothing about the ones that were not tried.
 
 ## The three paths
