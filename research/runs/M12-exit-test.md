@@ -304,7 +304,13 @@ written; their findings and what was changed for them are added here.
   of them. `REGION` lines are the totals of SP1's cycle tracker (`crates/README.md`, "Cycle tracking").
   `PASS-ORDERS` lines compare the two orders of the pass over every weight matrix. `CASE` lines are tamper
   cases, and `TAMPER` their count.
-- The sections `## Mode checked, MODEL-WHAT-SIZE` inside section 2 are what `model/m12_stage2.py` reads.
+- The sections `## Mode checked, MODEL-WHAT-SIZE` inside section 2, and the one of section 10, are what
+  `model/m12_stage2.py` reads; with `--proofs` it reads sections 9 and 11 to 15.
+- Sections 1 to 5 are part A as it was recorded, before anything was rented. Step 6 of the exit test in
+  section 2 read the proofs of M9 and M10 from `out/release-v0.1.0`; since part B that folder holds the proofs
+  of M12, and the script reads the earlier ones from `out/m12/earlier-proofs`.
+- In section 11 a batch of eight requests of 16 + 16 tokens is shown as "128 + 128 tokens": the tokens of all
+  its prompts and of all its replies.
 
 ## Transcript
 
@@ -3519,6 +3525,44 @@ BOTH PROOFS VERIFIED, 10 CHANGED CASES REFUSED FOR EACH
              3457432  peak memory footprint
 ```
 
+### 17. `scripts/test-all.sh --quick` after part B, in a fresh clone
+
+A clone outside the working copy, at the commit that holds part B's results. The steps and the end of the
+output (the whole output is kept outside git). Step 1 holds the figures of `README.md` and `INTEGRATION.md` to
+the records, this one among them, and step 9 requires every line of `model/m12_stage2.py --proofs` to stand in
+this record.
+
+```
+$ git clone -q <the working copy of this repository> clone && cd clone && git checkout -q 0388496 && git rev-parse HEAD
+0388496e160e96e6eeae11987035d0584d63a163
+$ git status --short | wc -l
+0
+$ scripts/install-protoc.sh
+$ scripts/m1-setup.sh --env-only
+$ scripts/test-all.sh --quick
+=== 1/18 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py, m12_stage2.py); the figures of README.md and INTEGRATION.md are those of the records (model/public.py --check), and the four figures of README.md are what model/figures.py draws from them
+=== 2/18 packed kernel equals the plain loop (model/kernels)
+=== 3/18 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field)
+=== 4/18 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host)
+=== 5/18 integer GPT-2 and integer Gemma 3, Python: primitives against the test vectors, synthetic models against plain integers; the check of the matrix products a second time in Python, on the synthetic models (convert/tests)
+=== 6/18 integer GPT-2 and integer Gemma 3, Rust: the same vectors and synthetic models, the claim encoding, the native reference of a request, the check of the matrix products and the witness, and the native side of the tamper cases with a sweep over every hint of a request (crates/model, gemma3, claim, check, host), first with overflow checks, then optimised
+=== 7/18 crates/model, crates/gemma3 and crates/check have no floating point and compile for SP1's guest target
+=== 8/18 the guest in SP1's executor, in mode plain and in mode checked, equals the native forward pass on the synthetic models; claims and hints it must refuse; the tamper cases, each refused for its reason; the guest program holds no path of this machine and is the one the verifier accepts proofs of; its inner loops can be read; the command prove with SP1's mock prover (crates/sp1, crates/guest)
+=== 9/18 the verifier on files that are no proofs and on forged ones, and its comparison of claims; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/m12_proofs.py on a made-up record; model/serving.py on made-up lines and the serving scripts (crates/verifier, tests/m5, tests/serving)
+=== 10/18 full-size M0 exit test: skipped (--quick)
+=== 11/18 M1 exit test on GPT-2 124M: skipped (--quick)
+=== 12/18 M2 exit test, GPT-2 124M in the guest, mode plain: skipped (--quick)
+=== 13/18 M3 exit test, GPT-2 124M in the guest, mode checked: skipped (--quick)
+=== 14/18 M4 exit test, the tamper cases on GPT-2 124M in the guest: skipped (--quick)
+=== 15/18 M5 exit test, part A, real proofs with SP1's CPU prover: skipped (--quick)
+=== 16/18 M7 exit test, GPT-2 124M in the guest with the program of M7: skipped (--quick)
+=== 17/18 M10 exit test, part A, the integer Gemma 3 270M: skipped (--quick)
+=== 18/18 M12 exit test, part A, the new pass and several requests in one proof: skipped (--quick)
+wall time of this script: 442 s
+ALL TESTS PASSED
+EXIT 0
+```
+
 ### 18. The figures derived
 
 The first block is derived from sections 2 and 10 of this record (the executor runs); the second from part B
@@ -3700,4 +3744,30 @@ measured inputs: research/runs/M12-exit-test.md (part B: the machine's log, proo
       two such requests in one run, in the executor: 68,027,953,745 PGU, 34,013,976,872 per request, 1.122 times cheaper; at this proof's seconds per PGU 5,016 s per request (projected: no such proof was made)
    the two models on this machine, Gemma 3 270M over GPT-2 124M: 1.767 times the time for 1.780 times the prover gas and 1.769 times the shards (two models, two programs, one machine)
       at M9 and M10: 2.115 times the time for 1.784 times the prover gas and 1.933 times the shards (two machines)
+```
+
+```
+$ python3 -I model/m12_stage2.py --touched 0388496e160e96e6eeae11987035d0584d63a163
+== what milestone M12 touched, by area: git diff --numstat 69d6616..0388496e160e96e6eeae11987035d0584d63a163 (derived)
+   area                                                  files  lines added   removed
+   the check: its code                                       4          292        62
+   the check: its tests                                      2           35         1
+   the claim                                                 1          356        70
+   the two guest programs                                    2          132        83
+   the host side, natively                                   8          914        77
+   the SP1 side: commands and tests                          8          657       141
+   the verifier: its code                                    2          179        39
+   the verifier: its tests and the two program files         3          152        10
+   the Python side                                           3          118        24
+   specifications                                            2          145        22
+   the patch to SP1's GPU server                             1          126         0
+   scripts                                                  14        1,456        48
+   the cost model                                            6        1,028        33
+   tracked test data                                        30          945       555
+   records, evidence and the log                             4        3,969         0
+   planning                                                  4          161        21
+   the release's files                                       3           29        11
+   documents at the top and under docs/                     12          554       117
+   in all                                                  109       11,248     1,314
+   nothing under SP1: its crates are pinned at =6.10.0 as before; the patch to its GPU server is a file of this repository, applied on the rented machine only
 ```
