@@ -845,3 +845,20 @@ What it says, and what it does not:
   25.5 %). Finding what the GPU waits for needs the GPU server's source or a finer log than SP1's level info, and
   is not part of M8. Milestone M9 read the source and raised the log: see the row above.
 - **No security claim.** Nothing about the check or the digests changed at M8; the proofs are of the program of M7.
+
+## What milestone M13 measured (29 Nov 2026)
+
+The cost of an inner-product precompile in SP1, without building one. SP1 6.10.0's source was read
+(`../research/evidence/sp1-findings.md`, section H17), and the check's sums were run through SP1's 256-bit
+multiply-add in a variant of both programs that is never the recorded program, in SP1's executor. Commands and
+output: `../research/runs/M13-exit-test.md`. Derived figures: `python3 -I model/m13_precompile.py`. Nothing was
+proved; no security claim.
+
+| Question | Result | Grade |
+|---|---|---|
+| Q2: what does one multiply-accumulate of the check cost? | In prover gas, as well as in cycles: the loop's 18 instructions (17.5 in the pass) cost 16.267 PGU (15.880 in the pass) by the tables of their rows. Through SP1's 256-bit multiply-add, one call a term with both challenges in two lanes of 128 bits, a term takes 11 instructions and 17.3 to 17.4 PGU: fewer cycles, more gas. A dedicated table would cost from 1.576 PGU a term (the arithmetic in limbs of 16 bits and three accesses to memory, an estimate) to 9.047 (a row as wide as the 256-bit table), and the cost of its call shared by its terms | derived from the programs' disassembly and SP1's tables; the variant's runs measured |
+| Beside Q2: what does SP1 charge for the memory such a loop reads? | A word read the first time in a shard costs 10.168 PGU (one row of `MemoryLocal`, two of `Global`), for an instruction and for a call whose events stay in its shard alike; a deferred call's words are counted again when an instruction next touches them (H17). The variant's arrays of challenges, four words a pair where the loop reads two, are the likely reason it costs 5.3 % and 5.2 % more gas on the full requests than the instructions alone predict (a reading, not measured) | read; derived |
+
+- **Q2 for the 32-bit side** is still open: SP1's guest set is 64-bit, and no 32-bit zkVM was tried.
+- **A new question, for the owner:** whether to build the dedicated table in a fork of SP1 (`../plan/ROADMAP.md`,
+  Stage 3; `../research/runs/M13-exit-test.md`, "The question for the owner").

@@ -1,10 +1,11 @@
 # Record of milestone M13: the cost of an inner-product precompile in SP1
 
-**State, 29 Nov 2026: in progress.** Milestone M13 of `plan/BUILD-PLAN.md` costs one inner-product operation for
-SP1 without building it: SP1's precompile path read in its source (section H17 of
+**State, 29 Nov 2026: done, on the development machine.** Milestone M13 of `plan/BUILD-PLAN.md` costs one
+inner-product operation for SP1 without building it: SP1's precompile path read in its source (section H17 of
 `research/evidence/sp1-findings.md`), the sums of the check run through SP1's existing 256-bit multiply-add in SP1's
-executor, as a variant that is never the recorded program, and a projection by a script. Nothing is rented, nothing
-is proved, SP1 stays the pinned crates `=6.10.0`, and neither guest program of milestone M12 changes.
+executor, as a variant that is never the recorded program, and a projection by a script. Nothing was rented,
+nothing was proved, no fork of SP1 was built, SP1 stays the pinned crates `=6.10.0`, and neither guest program of
+milestone M12 changed.
 
 No security claim is made for anything in this record. `specs/SPEC-0002-checked-matmul.md` is a draft that nobody
 has reviewed. Gemma 3 270M is Google's model, released under the Gemma Terms of Use
@@ -13,6 +14,98 @@ whoever runs that script is bound by both.
 
 Every number below is measured, with its command in the transcript, or derived by a script under `model/`, or
 called an estimate or a projection.
+
+## What was found
+
+**SP1's source (H17).** The 256-bit multiply-add is one row of SP1's table `Uint256Ops` a call, 477 columns and 297
+constraints, beside the `ecall`'s row: 10.555 PGU a call before the instructions around it (derived). Its events stay
+in the shard that made them, so a call pays no `Global` row and its words are not counted again when an instruction
+touches them next. A new table needs a fork of SP1's executor and core machine, a new map of recursion keys (the
+release's holds 185,862, which the release's verifier file also states and the clusters of tables give: counted and
+derived) and the verifier's root; SP1 counts a fixed number of rows for each call of a table; SP1's GPU prover needs no
+CUDA for a new table, since it traces every core table but one on the CPU.
+
+**Where this differs from the plan's reading.** (1) The extra rows for a word that a system call touched apply to
+deferred calls, not to this retained one. (2) `sp1-verifier`'s verifier of compressed proofs reads its root from
+`vk-artifacts/verifier_vks.bin`; `src/lib.rs`, 21 to 28, holds the same root for Groth16 and PLONK. (3) 22 of the 72
+tables of the core machine have no user twin. And beside the plan: SP1's guide to adding a precompile is not the
+code of 6.10.0, and a call has a fixed number of rows. The plan's count of keys was right.
+
+**SP1's 256-bit multiply-add in place of the sums** (section 3; one run each, measured; ratios derived):
+
+| | GPT-2 124M, 16 + 16 | GPT-2 124M, 512 + 512 | Gemma 3 270M, 16 + 16 | Gemma 3 270M, 512 + 512 |
+|---|---|---|---|---|
+| Cycles over the program of M12 | 0.723 times | 0.856 times | 0.721 times | 0.847 times |
+| Prover gas over the program of M12 | 1.059 times | 1.110 times | 1.059 times | 1.087 times |
+| Prover gas of the variant (PGU) | 4,471,917,109 | 23,801,167,813 | 9,670,087,275 | 41,485,868,718 |
+| Calls of the operation, one a multiply-accumulate | 130,398,736 | 489,542,912 | 281,170,176 | 761,274,368 |
+
+Every sum is the loop's: a self-test build, which makes each sum both ways and stops at the first that differs, ran
+to the end on all four requests and accepted them. Fewer cycles, more gas: a term takes 11 instructions where the
+loop takes 18, but the call's two rows cost more than the loop's instructions (derived from the programs'
+disassembly, section 4, and SP1's tables).
+
+**A dedicated inner-product table, projected** (section 5; `python3 -I model/m13_precompile.py`):
+
+| The full request, 512 + 512 tokens | GPT-2 124M | Gemma 3 270M |
+|---|---|---|
+| Prover gas of the program of M12 (measured) | 21,435,735,219 PGU | 38,160,813,209 PGU |
+| With a dedicated table (projected) | 14.33 to 18.28 x 10^9 PGU: 1.17 to 1.50 times less | 27.14 to 33.28 x 10^9 PGU: 1.15 to 1.41 times less |
+| The ceiling: sums that cost nothing (derived) | 1.62 times less gas; 1.96 times fewer cycles | 1.51 times less gas; 1.90 times fewer cycles |
+| Proving time at the rate of M12's third machine (projected) | 1,649 to 2,103 s, against 2,466.357 s measured | 3,087 to 3,785 s, against 4,340.115 s |
+| Multiple of serving cost on that machine (projected) | 6.23 x 10^4 to 7.95 x 10^4, against 9.32 x 10^4 | 7.90 x 10^4 to 9.68 x 10^4, against 1.11 x 10^5 |
+
+The range runs from a row a term as wide as SP1's 256-bit table, with 8 terms a call, to a row of the arithmetic alone
+in limbs of 16 bits with its three accesses to memory, with 64 terms a call. **The main assumption**: the table's rows
+are all that change, every row of memory of the recorded run stays, and proving time follows prover gas at that
+machine's rate; milestone M10 found that gas did not predict time across programs. The same method, given the
+variant's own loops, predicts the variant's measured gas within 1.0 % (short requests) and 5.3 % (full requests).
+
+**What a fork takes**: `docs/02-designs.md`, "From design 2 to design 3": SP1's executor, core machine, map of
+recursion keys and verifier, this repository's workspaces, both programs and keys; about 6.5 to 10.5 days on the
+laptop and 3 to 4 GPU-hours (estimates). Proofs made with it verify only with the fork's verifier.
+
+## The question for the owner
+
+**Build the inner-product table in a fork of SP1, or not?** Written down here and in `plan/DECISIONS.md`, P-11; not
+decided. The figures for it:
+
+- On the full request, 1.17 to 1.50 times less prover gas for GPT-2 124M and 1.15 to 1.41 times for Gemma 3 270M
+  (projected), never more than 1.62 and 1.51 times (derived). The planning session's bar, at least 1.3 times on the
+  full request of one model, is met at the lower bound of the projection for both models and not at its upper bound.
+- In proving time on M12's third machine: 1,649 to 2,103 s and 3,087 to 3,785 s against 2,466.357 s and 4,340.115 s;
+  as multiples of serving cost there, 6.23 x 10^4 to 7.95 x 10^4 and 7.90 x 10^4 to 9.68 x 10^4 against 9.32 x 10^4
+  and 1.11 x 10^5 (projected). The question's target is 10^3 to 10^4: the table alone does not reach it.
+- What it costs: about 6.5 to 10.5 days and 3 to 4 GPU-hours (estimates); a fork of SP1 that this repository keeps,
+  whose verifier alone accepts its proofs; a reviewer for the table's constraints; and the README's sentence that
+  the project changes nothing in SP1's zkVM, proof system and verifier would no longer hold for those proofs.
+- What else could take the same work, for comparison: the models' own code between the products is 36.95 % and
+  31.72 % of the cycles of the full requests and needs no fork (`python3 -I model/m12_stage2.py`); nothing was
+  estimated for it here.
+- SP1's own 256-bit multiply-add is not a substitute: it costs 1.110 and 1.087 times the prover gas (measured).
+
+M13 changes no program, so the release `v0.1.0`, which carries M12's proofs, is as it was; when to make it is
+`plan/DECISIONS.md`, P-10, the owner's.
+
+## What the exit test asks, and where it is shown
+
+| The exit test of M13 (`plan/BUILD-PLAN.md`) | Where |
+|---|---|
+| H17 written, each fact with file and line; where it disagrees with the plan's reading, the disagreement stated | `research/evidence/sp1-findings.md`, H17; section 2; "What was found" above |
+| The 256-bit variant measured on both models and both requests, and the test that it gives every sum of the loop | section 3: the four requests, the self-test on each, the guests' tests on the synthetic models; `cargo test -p intgpt2-check --features sums-uint256-selftest` |
+| `model/m13_precompile.py` prints the projection for both models with its assumptions; its tests in the quick suite | section 5; `tests/m13/test_m13_precompile.py`, step 9 of `scripts/test-all.sh` |
+| The README's Stage 3, `plan/ROADMAP.md`, `docs/02-designs.md` and `RESULTS.md` updated; `public.py --check` and `figures.py --check` pass | those files; step 1 of the quick suite (section 6) |
+| Both programs and their keys unchanged; the release's proofs verify with `main`'s verifiers | sections 1, 3 and 6 |
+| No fork built, nothing rented, SP1 unchanged | this record: every build used the pinned crates; nothing was built or run from `attachments/raw/` |
+| The quick suite in a fresh clone; two verifier agents in fresh clones | section 6; "The verifiers" |
+| Recorded here and in `research/log.md`; a pull request | this file; `research/log.md`, entry of 29 Nov 2026 on M13 |
+
+**Incidents.** (1) A first run of `scripts/m13-runs.sh` measured a variant that cleared a 256-bit buffer before every
+call; it was stopped, the variant changed, and the whole run made again (section 3). (2) Two tests of the memory
+guard of M5 (`tests/m5/test_scripts.py`) failed in the quick suite on this machine: their child process filled
+1,200 MiB with one byte repeated, which macOS's memory compressor kept below the guard's limit of 1 GiB resident, so
+the guard rightly let it run. They passed at the baseline earlier the same night. The child now fills its memory
+with random bytes, which do not compress, and the tests pass; nothing of `scripts/m5-guard.sh` changed.
 
 ## How to read it
 

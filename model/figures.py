@@ -402,10 +402,21 @@ def stages(numbers):
     b += proofs(156, gpt2, 0)
     b += text(350, 214, "Stage 2 · the same prover, a second architecture · Gemma 3 270M", "small b")
     b += proofs(232, gemma, 1.5)
-    # --- stages 3 and 4
-    b += text(350, 296, "Stage 3 · an inner-product precompile in the zkVM · planned · not estimated yet",
-              "small muted")
-    b += text(350, 328, "Stage 4 · a tensor unit, weights outside the VM · research · not estimated yet",
+    # --- stages 3 and 4. Stage 3 since milestone M13: the projected range of a dedicated inner-product table on
+    # the full request of each model (model/m13_precompile.py through model/public.py), as the README states it.
+    s3 = numbers.get("stage3") or []
+    if s3:
+        b += text(350, 284, "Stage 3 · an inner-product precompile in a fork of SP1 · not built · projected", "small b")
+        for i, n in enumerate(s3):
+            y = 294 + 18 * i
+            lo, hi = sorted((n["m_lo"], n["m_hi"]))
+            b += (f'<rect class="projected" x="{x(lo):.1f}" y="{y}" width="{max(x(hi) - x(lo), 3):.1f}" '
+                  f'height="12" rx="3"/>\n')
+            b += text(f"{x(hi) + 10:.1f}", y + 10, f"{n['model']}: {sci(lo)} to {sci(hi)} (projected)", "small")
+    else:
+        b += text(350, 296, "Stage 3 · an inner-product precompile in the zkVM · planned · not estimated yet",
+                  "small muted")
+    b += text(350, 342 if s3 else 328, "Stage 4 · a tensor unit, weights outside the VM · research · not estimated yet",
               "small muted")
     return svg(980, 442, "The stages on one logarithmic scale of the multiple of serving cost",
                "A logarithmic axis from 10^3 to 10^7 of the GPU time to prove one reply of 512 + 512 tokens over "
@@ -416,9 +427,14 @@ def stages(numbers):
                f"second architecture, Gemma 3 270M, derived: {', then '.join(sci(r['multiple']) for r in gemma)}. "
                "The lowest of each model is filled. The one before the last of each model was proved on a machine "
                "that proved more slowly than the machines of the proofs just before and after it, with a patched "
-               "build of SP1's GPU server; the last of each with SP1's released GPU server. Stage 3, an "
-               "inner-product precompile, planned, and stage 4, a tensor unit with the weights outside the VM, "
-               "research: not estimated yet, so they have no mark on the axis.", style, b)
+               "build of SP1's GPU server; the last of each with SP1's released GPU server. " + (
+                   "Stage 3, an inner-product precompile in a fork of SP1, not built, projected on the full request: "
+                   + "; ".join(f"{n['model']} {sci(min(n['m_lo'], n['m_hi']))} to {sci(max(n['m_lo'], n['m_hi']))}"
+                               for n in s3)
+                   + ". Stage 4, a tensor unit with the weights outside the VM, research: not estimated yet, so it "
+                   "has no mark on the axis." if s3 else
+                   "Stage 3, an inner-product precompile, planned, and stage 4, a tensor unit with the weights "
+                   "outside the VM, research: not estimated yet, so they have no mark on the axis."), style, b)
 
 
 def figures():
