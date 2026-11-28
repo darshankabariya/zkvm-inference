@@ -602,7 +602,8 @@ def main(argv):
                   f"{rows['shared']:,.0f}, {ratio(rec['gas'], rows['shared']):.2f} times; the ceiling, sums that cost "
                   f"nothing: {rows['ceiling']:,.0f} PGU, {ratio(rec['gas'], rows['ceiling']):.2f} times")
             print(f"   in cycles, the ceiling: the pass and the sums are {100 * c_sums / rec['cycles']:.2f} % of the "
-                  f"run, {ratio(rec['cycles'], rec['cycles'] - c_sums):.2f} times fewer cycles without them")
+                  f"run, {ratio(rec['cycles'], rec['cycles'] - c_sums):.2f} times fewer cycles without them; their "
+                  f"instructions cost {instr / c_sums:.3f} PGU a cycle, the run {rec['gas'] / rec['cycles']:.3f}")
             results[model, size] = (rec["gas"], rows)
             if size == "512x512" and model in shown:
                 s_per, b, measured = shown[model]

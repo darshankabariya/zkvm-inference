@@ -1318,22 +1318,22 @@ $ python3 -I model/m13_precompile.py --sp1 R
    the recorded run: 4,223,989,121 PGU; the instructions of the pass and the sums 2,082,209,773 PGU, 49.3 %; of them a table would take 2,073,337,709
    the same method for the measured variant: 4,429,051,684 PGU predicted, 4,471,917,109 measured, 1.010 times the prediction
    the dedicated table: 3,417,686,774 PGU at the upper bound, 2,367,061,684 at the lower: 1.24 to 1.78 times less prover gas than the recorded run; with 64 dots against one vector read once, 2,290,448,159, 1.84 times; the ceiling, sums that cost nothing: 2,141,779,348 PGU, 1.97 times
-   in cycles, the ceiling: the pass and the sums are 76.62 % of the run, 4.28 times fewer cycles without them
+   in cycles, the ceiling: the pass and the sums are 76.62 % of the run, 4.28 times fewer cycles without them; their instructions cost 0.903 PGU a cycle, the run 1.404
 -- GPT-2 124M, 512x512
    the recorded run: 21,435,735,219 PGU; the instructions of the pass and the sums 8,199,447,730 PGU, 38.3 %; of them a table would take 7,915,541,661
    the same method for the measured variant: 22,612,089,989 PGU predicted, 23,801,167,813 measured, 1.053 times the prediction
    the dedicated table: 18,276,897,494 PGU at the upper bound, 14,332,640,961 at the lower: 1.17 to 1.50 times less prover gas than the recorded run; with 64 dots against one vector read once, 14,045,018,481, 1.53 times; the ceiling, sums that cost nothing: 13,236,287,489 PGU, 1.62 times
-   in cycles, the ceiling: the pass and the sums are 48.87 % of the run, 1.96 times fewer cycles without them
+   in cycles, the ceiling: the pass and the sums are 48.87 % of the run, 1.96 times fewer cycles without them; their instructions cost 0.900 PGU a cycle, the run 1.150
    proving time at the third machine of M12's 115.058 s per 10^9 PGU (its full request 2,466.357 s, measured): 1,649 to 2,103 s, the ceiling 1,523 s; multiples of serving cost with that machine's serving run, 6.23 x 10^4 to 7.95 x 10^4, the ceiling 5.76 x 10^4, against 9.32 x 10^4 measured (projected; prover gas did not predict time across programs at M10, H16)
 -- Gemma 3 270M, 16x16
    the recorded run: 9,133,693,194 PGU; the instructions of the pass and the sums 4,487,694,973 PGU, 49.1 %; of them a table would take 4,469,950,843
    the same method for the measured variant: 9,569,089,441 PGU predicted, 9,670,087,275 measured, 1.011 times the prediction
    the dedicated table: 7,395,766,960 PGU at the upper bound, 5,130,373,516 at the lower: 1.23 to 1.78 times less prover gas than the recorded run; with 64 dots against one vector read once, 4,965,176,837, 1.84 times; the ceiling, sums that cost nothing: 4,645,998,221 PGU, 1.97 times
-   in cycles, the ceiling: the pass and the sums are 76.41 % of the run, 4.24 times fewer cycles without them
+   in cycles, the ceiling: the pass and the sums are 76.41 % of the run, 4.24 times fewer cycles without them; their instructions cost 0.905 PGU a cycle, the run 1.407
 -- Gemma 3 270M, 512x512
    the recorded run: 38,160,813,209 PGU; the instructions of the pass and the sums 12,847,625,414 PGU, 33.7 %; of them a table would take 12,279,813,275
    the same method for the measured variant: 39,439,801,561 PGU predicted, 41,485,868,718 measured, 1.052 times the prediction
    the dedicated table: 33,278,015,995 PGU at the upper bound, 27,144,413,964 at the lower: 1.15 to 1.41 times less prover gas than the recorded run; with 64 dots against one vector read once, 26,697,140,362, 1.43 times; the ceiling, sums that cost nothing: 25,313,187,795 PGU, 1.51 times
-   in cycles, the ceiling: the pass and the sums are 47.44 % of the run, 1.90 times fewer cycles without them
+   in cycles, the ceiling: the pass and the sums are 47.44 % of the run, 1.90 times fewer cycles without them; their instructions cost 0.904 PGU a cycle, the run 1.273
    proving time at the third machine of M12's 113.732 s per 10^9 PGU (its full request 4,340.115 s, measured): 3,087 to 3,785 s, the ceiling 2,879 s; multiples of serving cost with that machine's serving run, 7.90 x 10^4 to 9.68 x 10^4, the ceiling 7.37 x 10^4, against 1.11 x 10^5 measured (projected; prover gas did not predict time across programs at M10, H16)
 ```
