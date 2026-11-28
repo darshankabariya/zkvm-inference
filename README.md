@@ -122,10 +122,10 @@ end of that range, and that of Gemma 3 270M 11.1 times (derived).
   of the check's sums took fewer cycles and 1.110 times the prover gas of GPT-2 124M's program on the full request,
   and 1.087 times the prover gas of Gemma 3 270M's (measured in SP1's executor; ratios derived). A dedicated
   inner-product table, which takes a fork of SP1 with its keys and its verifier, projects to
-  1.17 to 1.50 times less prover gas for GPT-2 124M and 1.15 to 1.41 times less prover gas for Gemma 3 270M; at the
+  1.17 to 1.45 times less prover gas for GPT-2 124M and 1.15 to 1.37 times less prover gas for Gemma 3 270M; at the
   rates of the machine of the newest proofs, 9.32 x 10^4 and 1.11 x 10^5 times serving there, that is
-  6.23 x 10^4 to 7.95 x 10^4 and
-  7.90 x 10^4 to 9.68 x 10^4 (projected; `python3 -I model/m13_precompile.py` prints the assumptions, chiefly that
+  6.42 x 10^4 to 7.95 x 10^4 and
+  8.10 x 10^4 to 9.68 x 10^4 (projected; `python3 -I model/m13_precompile.py` prints the assumptions, chiefly that
   every row of memory stays and that time follows prover gas, and [`docs/02-designs.md`](docs/02-designs.md),
   "From design 2 to design 3", what a fork takes). Whether to build it is the owner's decision.
 - [ ] **Stage 4: a tensor unit, with matrix multiplication over weights kept in committed memory outside the
@@ -135,7 +135,7 @@ end of that range, and that of Gemma 3 270M 11.1 times (derived).
 
 <p align="center">
   <img src="docs/figures/stages.svg" width="100%"
-       alt="The stages on one logarithmic scale of the multiple of serving cost. The target is 10^3 to 10^4. Stage 1, GPT-2 124M, projected: 5.38 x 10^6 to 7.99 x 10^6. Stage 2, GPT-2 124M, derived: 2.05 x 10^5, then 1.51 x 10^5, then 8.02 x 10^4, then 9.93 x 10^4, then 9.32 x 10^4. Stage 2, Gemma 3 270M, derived: 1.20 x 10^5, then 1.27 x 10^5, then 1.11 x 10^5. The lowest of each model is filled. The one before the last of each model was proved on a machine that proved more slowly than the machines of the proofs just before and after it, with a patched build of SP1's GPU server; the last of each with SP1's released GPU server. Stage 3, an inner-product precompile in a fork of SP1, not built, projected on the full request: GPT-2 124M 6.23 x 10^4 to 7.95 x 10^4, Gemma 3 270M 7.90 x 10^4 to 9.68 x 10^4. Stage 4: not estimated yet.">
+       alt="The stages on one logarithmic scale of the multiple of serving cost. The target is 10^3 to 10^4. Stage 1, GPT-2 124M, projected: 5.38 x 10^6 to 7.99 x 10^6. Stage 2, GPT-2 124M, derived: 2.05 x 10^5, then 1.51 x 10^5, then 8.02 x 10^4, then 9.93 x 10^4, then 9.32 x 10^4. Stage 2, Gemma 3 270M, derived: 1.20 x 10^5, then 1.27 x 10^5, then 1.11 x 10^5. The lowest of each model is filled. The one before the last of each model was proved on a machine that proved more slowly than the machines of the proofs just before and after it, with a patched build of SP1's GPU server; the last of each with SP1's released GPU server. Stage 3, an inner-product precompile in a fork of SP1, not built, projected on the full request: GPT-2 124M 6.42 x 10^4 to 7.95 x 10^4, Gemma 3 270M 8.10 x 10^4 to 9.68 x 10^4. Stage 4: not estimated yet.">
 </p>
 
 | Stage 2, the full request on one L40S | Proving | Times serving | Grade |

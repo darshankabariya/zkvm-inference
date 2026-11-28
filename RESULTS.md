@@ -615,19 +615,23 @@ the recorded program (`crates/check/src/wide.rs`, the feature `sums-uint256`). C
 | Calls of the operation | 130,398,736 | 489,542,912 | 281,170,176 | 761,274,368 | measured: one for each multiply-accumulate of the check |
 
 - **Every sum the same.** A third build, the self-test, makes every sum both ways and stops at the first that
-  differs; it ran to the end on all four requests and accepted them (measured). Natively every test of the check
-  passes with the variant in its place.
+  differs, the sums of the positions and the steps of the running sum compared as integers and the pass over a
+  weight matrix as the field elements it gives; it ran to the end on all four requests and accepted them (measured).
+  Natively every test of the check passes with the variant in its place, and the pass's integers are the loop's.
 - **Fewer cycles, more prover gas.** A call is one row of SP1's 256-bit table, 477 columns and 297 constraints, and
-  the `ecall`'s row: 10.555 PGU before the 10 instructions around it, against 16.267 PGU for the loop's 18
-  instructions of a term (derived from the tables and the programs' disassembly).
+  the `ecall`'s row: 10.555 PGU, and with the 10 instructions around it 17.3 to 17.4 PGU a term in the pass and the
+  sums of the products with a weight matrix, against 16.267 PGU for the loop's 18 instructions of a term (derived
+  from the tables and the programs' disassembly).
 - **A dedicated table, projected** from these runs (every row of memory kept, a row of the table per term between
-  the arithmetic in limbs of 16 bits with its accesses and a row as wide as SP1's 256-bit table, a fixed number of
-  terms a call): on the full request 1.17 to 1.50 times less prover gas for GPT-2 124M and 1.15 to 1.41 times less
-  for Gemma 3 270M; 1,649 to 2,103 s and 3,087 to 3,785 s of proving at the rate of M12's third machine, where
-  those proofs took 2,466.357 s and 4,340.115 s; multiples of serving cost of 6.23 x 10^4 to 7.95 x 10^4 and
-  7.90 x 10^4 to 9.68 x 10^4 with that machine's serving runs (projected). If the sums cost nothing: 1.62 and 1.51
-  times less gas, 1.96 and 1.90 times fewer cycles (derived). The same method predicts the variant's measured gas
-  within 1.0 % to 5.3 %. Prover gas did not predict proving time across programs at M10.
+  the arithmetic in limbs of 8 bits with its reads and a row as wide as SP1's 256-bit table, a fixed number of
+  terms a call): on the full request 1.17 to 1.45 times less prover gas for GPT-2 124M and 1.15 to 1.37 times less
+  for Gemma 3 270M; 1,699 to 2,103 s and 3,164 to 3,785 s of proving at the rate of M12's third machine, where
+  those proofs took 2,466.357 s and 4,340.115 s; multiples of serving cost of 6.42 x 10^4 to 7.95 x 10^4 and
+  8.10 x 10^4 to 9.68 x 10^4 with that machine's serving runs (projected). If the sums cost nothing: 1.62 and 1.51
+  times less gas with every row of memory kept (projected), 1.96 and 1.90 times fewer cycles (derived). The same
+  method predicts the variant's measured gas within 1.0 % to 5.3 %, but explains only 50 % and 38 % of its change on
+  the full requests (83 % and 81 % on the short); if a table paid the rest as well, the lower bound would be 1.34
+  and 1.28 times. Prover gas did not predict proving time across programs at M10.
 - **What building it takes**: a fork of SP1, its executor, its core machine, its map of recursion keys (185,862
   today, counted in the release's file) and its verifier's root; about 6.5 to 10.5 days on the laptop and 3 to 4
   GPU-hours (estimates; `docs/02-designs.md`, "From design 2 to design 3"). Proofs made with it verify only with
@@ -657,6 +661,6 @@ the recorded program (`crates/check/src/wide.rs`, the feature `sums-uint256`). C
 | M12 | 2 | 28 Nov 2026 | both programs changed: the check's pass over a weight matrix block after block, and several requests in one proof; proved on one machine with a control: Gemma 3 270M's short request in 0.705 times the time, a request of a batch of eight 4.7 to 4.9 times cheaper, no gain from a patched GPU server; the full requests in 3,185.269 s and 5,627.036 s on a slower machine, 9.93 x 10^4 and 1.27 x 10^5 times serving | [M12](research/runs/M12-exit-test.md) |
 | After M12 | 2 | 28 Nov 2026 | the full requests of the programs of M12 again, with SP1's released GPU server on a faster machine: 2,466.357 s and 4,340.115 s, 9.32 x 10^4 and 1.11 x 10^5 times serving; the proofs of the release | [full requests](research/runs/M12-full-requests.md) |
 
-| M13 | 3 | 29 Nov 2026 | the cost of an inner-product precompile: SP1's source read; the check's sums through SP1's 256-bit multiply-add, 0.856 and 0.847 times the cycles and 1.110 and 1.087 times the prover gas of the full requests; a dedicated table projected at 1.17 to 1.50 and 1.15 to 1.41 times less gas; not built | [M13](research/runs/M13-exit-test.md) |
+| M13 | 3 | 29 Nov 2026 | the cost of an inner-product precompile: SP1's source read; the check's sums through SP1's 256-bit multiply-add, 0.856 and 0.847 times the cycles and 1.110 and 1.087 times the prover gas of the full requests; a dedicated table projected at 1.17 to 1.45 and 1.15 to 1.37 times less gas; not built | [M13](research/runs/M13-exit-test.md) |
 
 Stage 4 has no milestone yet ([`plan/ROADMAP.md`](plan/ROADMAP.md)).

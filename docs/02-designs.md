@@ -442,43 +442,49 @@ the one path that SP1 as released allows, and projected the rest (`../research/r
 | The pass over the weight matrices and the sums of the checks | 48.87 % of the cycles | 47.44 % | derived from the regions |
 | The instructions of those loops, by the tables of their rows | 38.3 % of the prover gas | 33.7 % | derived from the disassembly |
 | **SP1's 256-bit multiply-add in place of the sums** (the variant, `crates/check/src/wide.rs`) | **0.856 times the cycles, 1.110 times the prover gas** | **0.847 and 1.087 times** | measured in SP1's executor; ratios derived |
-| **A dedicated inner-product table, projected** | **1.17 to 1.50 times less prover gas** | **1.15 to 1.41 times less** | projected |
-| The ceiling: sums that cost nothing | 1.62 times less gas, 1.96 times fewer cycles | 1.51 and 1.90 times | derived |
-| Proving time at the rate of M12's third machine, where the full request took 2,466.357 s and 4,340.115 s | 1,649 to 2,103 s | 3,087 to 3,785 s | projected |
-| Multiple of serving cost with that machine's serving runs, against 9.32 x 10^4 and 1.11 x 10^5 measured | 6.23 x 10^4 to 7.95 x 10^4 | 7.90 x 10^4 to 9.68 x 10^4 | projected |
+| **A dedicated inner-product table, projected** | **1.17 to 1.45 times less prover gas** | **1.15 to 1.37 times less** | projected |
+| The ceiling: sums that cost nothing | 1.62 times less gas if every row of memory stays (projected); 1.96 times fewer cycles (derived) | 1.51 and 1.90 times | as said |
+| The lower bound if a table also paid the gas that the method leaves unexplained in the variant (below) | 1.34 times less | 1.28 times less | projected |
+| Proving time at the rate of M12's third machine, where the full request took 2,466.357 s and 4,340.115 s | 1,699 to 2,103 s | 3,164 to 3,785 s | projected |
+| Multiple of serving cost with that machine's serving runs, against 9.32 x 10^4 and 1.11 x 10^5 measured | 6.42 x 10^4 to 7.95 x 10^4 | 8.10 x 10^4 to 9.68 x 10^4 | projected |
 
 On 16 + 16 tokens the variant takes 0.723 and 0.721 times the cycles and 1.059 times the prover gas of each program
-of M12, and the projection is 1.24 to 1.78 and 1.23 to 1.78 times less gas (measured; projected; the record has
+of M12, and the projection is 1.24 to 1.70 and 1.23 to 1.70 times less gas (measured; projected; the record has
 every figure).
 
 - **Why SP1's own operation costs more prover gas, not less.** It cuts the instructions of a term from 18 to 11
   (17.5 to 11 in the pass), but each call is a row of SP1's table `Uint256Ops`, 477 columns and 297 constraints, and
   the `ecall`'s row: 10.555 PGU before the instructions around it. The loop's 18 instructions cost 16.267 PGU by the
-  tables of their rows; the variant's 11 cost 17.3 to 17.4 in the pass and in the sums of the products with a weight
-  matrix (derived from the disassembly). Its arrays of challenges
-  are also twice as many words, one pair in four words where the loop reads two: the method below misses the
-  measured gas of the full requests by 5.3 % and 5.2 %, against 1.0 % and 1.1 % on the short ones, and those extra
-  words read first in a shard are the likely rest (a reading, not measured). Cycles fall and gas rises: proving time
-  follows gas.
+  tables of their rows; the variant's 11, with the call's two rows, cost 17.3 to 17.4 PGU in the pass and in the sums of
+  the products with a weight matrix (derived from the disassembly). Cycles fall and gas rises: proving time follows
+  gas.
 - **The method.** From the recorded run, take away the rows of the instructions of the pass and of the sums (each
   loop's instructions, read from the program, times the cost of its table's row), keep every row of memory, since a
   table reads the same operands, and add a row of the table for each term and the cost of a call shared by its
-  terms. A row of the table lies between 1.576 PGU, the arithmetic of one term with both challenges in limbs of 16
-  bits (44 columns, 34 constraints) and its three accesses to memory (13 columns and, an estimate, 6 constraints
-  each), and 9.047 PGU, a row as wide as SP1's 256-bit table. SP1 counts a fixed number of rows for each call of a
-  table, so a call takes a fixed number of terms: the range runs from the lower bound with 64 terms a call to the
-  upper with 8. Sixty-four dots against one vector read once lower the lower bound a little more: 1.53 and 1.43
-  times. The same method, given the variant's own loops, predicts the variant's measured gas within the 1.0 % to
-  5.3 % above.
+  terms. A row of the table lies between 2.466 PGU, the arithmetic of one term with both challenges in limbs of 8
+  bits, as SP1's 256-bit table has them (66 columns, 66 constraints; limbs of 16 bits would overflow SP1's field of
+  31 bits), with its three reads of a word and its bytes (21 columns and, an estimate, 6 constraints each), and
+  9.047 PGU, a row as wide as SP1's 256-bit table. SP1 counts a fixed number of rows for each call of a table, so a
+  call takes a fixed number of terms: the range runs from the lower bound with 64 terms a call to the upper with 8.
+  Sixty-four dots against one vector read once lower the lower bound a little more: 1.49 and 1.40 times.
+- **How far the method can be trusted.** Given the variant's own loops, it predicts the variant's measured gas
+  within 1.0 % and 1.1 % on the short requests and 5.3 % and 5.2 % on the full ones, but of the variant's change
+  against the recorded run it explains 83 % and 81 % on the short requests and only 50 % and 38 % on the full ones.
+  The likely rest, a reading and not a measurement: the variant reads its challenges as four words a pair where the
+  loop reads two, and a call reads or writes 20 words where the loop's term reads 3, while SP1's gas model counts a
+  word again in each chunk of 2^27 memory entries it meets it in (`sp1-core-executor`, `src/opts.rs`, 23 to 35:
+  the "shard" of the gas model); both would be the variant's own, not a table's. If a table paid as much again, the
+  lower bound would be 1.34 and 1.28 times.
 - **The main assumption** is that the table's rows are the only thing that changes: the memory rows of the run, the
   shapes of its shards and the time per unit of gas stay. Milestone M10 found that gas did not predict proving time
   across two programs (`../research/evidence/sp1-findings.md`, H16), so the times and multiples are projections and
   nothing more; only a proof made with the table would measure them.
 - **Why the ceiling in gas is lower than in cycles.** The loops of the check cost 0.900 and 0.904 PGU a cycle,
-  below the 1.150 and 1.273 PGU a cycle of the whole run (derived). What stays is dearer per cycle: the hash of the weights by
-  SHA-256, the reads of memory, the models' own code between the products. A precompile for the sums cannot take a
-  full request below 1.62 and 1.51 times less gas than M12's programs; "everything between the products" is 36.95 %
-  and 31.72 % of the cycles and stays as it is (`python3 -I model/m12_stage2.py`).
+  below the 1.150 and 1.273 PGU a cycle of the whole run (derived). What stays is dearer per cycle: the hash of the
+  weights by SHA-256, the reads of memory, the models' own code between the products. With every row of memory kept,
+  a precompile for the sums takes a full request to at most about 1.62 and 1.51 times less gas than M12's programs
+  (projected); "everything between the products" is 36.95 % and 31.72 % of the cycles and stays as it is
+  (`python3 -I model/m12_stage2.py`).
 - The estimate for Llama 3.1 8B under "Design 3" above, at published prover rates, is not re-based; for the two
   models proved here these figures replace it.
 
@@ -493,18 +499,19 @@ the files that name the 256-bit table, the nearest existing operation.
 |---|---|---|
 | The guest's call | a system call and its code | `sp1-zkvm`: `src/syscalls/`, a file like `uint256_ops.rs`, and the code in `mod.rs` |
 | The executor | the code (`SyscallCode`: the variant, `from_u32`, its table, the words and pages it touches), the event, the handler in both executors, the table's identifier and rows per call, the preset that keeps its events in their shard | `sp1-core-executor`: `src/syscall_code.rs`, `src/events/precompiles/`, `src/vm/syscall.rs` and `src/minimal/ecall.rs`, `src/air.rs`, `src/retain.rs`, `src/opts.rs` |
-| The cost model | the table's columns and constraints, which the gas model and the sharding read; SP1's tests hold the files to the machine | `src/artifacts/rv64im_costs.json`, `rv64im_complexity.json` (and the file of mode `mprotect`), `src/vm/chip_complexity.json` |
+| The cost model | the table's columns and constraints, which the gas model and the sharding read; SP1's tests hold the files to the machine | `src/artifacts/rv64im_costs.json`, `rv64im_complexity.json` (and the file of mode `mprotect`) |
 | The table | its columns, its trace, its constraints: the arithmetic of a term in limbs, the memory accesses of its operands, the accumulation from one row to the next, the receipt of the call | `sp1-core-machine`: a folder under `src/syscall/precompiles/` |
 | The machine | the table in `RiscvAir`, in the list of `machine()`, among the extensions of the core cluster and as a cluster of its own, in `get_chips_and_costs` | `src/riscv/mod.rs` |
 | The recursion keys | the map of keys for the shapes the new machine has (185,862 today; 197,478 with one retained table more, derived), at least for the shapes the proofs use, as SP1's `vk_gen` and `test_build_vk_map` build it | `sp1-prover`: `src/vk_map.bin`, `src/shapes.rs`, `src/recursion.rs` |
 | The verifier | the root of that map and its number of keys | `sp1-verifier`: `vk-artifacts/verifier_vks.bin` (and `src/lib.rs`, the same root for Groth16 and PLONK) |
 | The GPU prover | nothing of its own: a table without a trace generator on the card is traced on the CPU and copied, and every table's constraints run in generic kernels; the server is built from the fork's source on the rented machine, as M12 built its patched one | `sp1-gpu/crates/tracegen/src/lib.rs`, `src/riscv/mod.rs`; `sp1-gpu/crates/zerocheck/src/prover.rs` |
 
-Two constraints of SP1's design shape the table. **A call has a fixed number of rows** (`src/air.rs`, 471 to 480,
-read by the gas model and the sharding), so a call takes a fixed number of terms, and a dot longer than that is
-several calls. **A table's events stay in their shard only if it is one of the retained presets**; otherwise each
-call pays a row of SP1's `Global` table and the words it touches are counted again when an instruction touches
-them next (H17), which a table this busy should avoid.
+Two features of SP1 6.10.0 shape the table. **A call has a fixed number of rows** (`src/air.rs`, 471 to 480,
+read by the gas model and the sharding), so a call takes a fixed number of terms and a dot longer than that is
+several calls, unless the fork also changes how SP1 counts the rows of a call; the projection above assumes the
+first, with 8 to 64 terms a call. **A table's events stay in their shard only if it is one of the retained
+presets**; otherwise each call pays a row of SP1's `Global` table, and in the sharding the words it touches are
+counted again when an instruction touches them next (H17), which a table this busy should avoid.
 
 What this repository changes: `crates/check/src/field.rs` (or a module beside it, as `wide.rs` is) calls the
 operation; every workspace that names SP1 points at the fork (`crates/guest`, `crates/guest-gemma3`, `crates/sp1`,
@@ -548,7 +555,7 @@ Maverick, a different and larger model.
 | Design 2 | 2.05 x 10^5 to 3.33 x 10^5 at the fastest published zkVM rate | projected from rates measured on GPT-2 124M, with an assumed cost per nonlinear value; a few times above the benchmark's 62,160 on Llama 3.1 8B |
 | Design 2 on GPT-2 124M, proved and served | 2.05 x 10^5 | the full request, one proof with SP1 on one L40S over serving with vLLM on one L40S (derived from measurements); another model and card than the benchmark's, so not its figure ("The multiple for GPT-2 124M") |
 | Design 3 | 1.8 x 10^4 to 1.5 x 10^5 at the same rate | rough estimate and a lower bound; overlaps the benchmark's 62,160 |
-| Design 3 on GPT-2 124M and Gemma 3 270M, projected from their measured proofs | 6.23 x 10^4 to 7.95 x 10^4, and 7.90 x 10^4 to 9.68 x 10^4 | projected by `python3 -I model/m13_precompile.py` for a table that was not built, at the rates of the machine of the newest proofs ("From design 2 to design 3"); another model and card than the benchmark's, so not its figure |
+| Design 3 on GPT-2 124M and Gemma 3 270M, projected from their measured proofs | 6.42 x 10^4 to 7.95 x 10^4, and 8.10 x 10^4 to 9.68 x 10^4 | projected by `python3 -I model/m13_precompile.py` for a table that was not built, at the rates of the machine of the newest proofs ("From design 2 to design 3"); another model and card than the benchmark's, so not its figure |
 | Design 4 | 10^3 to 10^4 class | least certain |
 
 Neither design 2 nor design 3 is a cheaper way to prove one fixed model. What they offer is one prover for any

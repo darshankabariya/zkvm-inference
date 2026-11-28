@@ -140,7 +140,7 @@ class Guard(unittest.TestCase):
     def test_memory(self):
         # Random bytes, which the memory compressor of macOS cannot shrink: with 1,200 MiB of one byte
         # repeated, the resident size stayed below 1 GiB on the development machine on 29 Nov 2026 and
-        # the guard rightly let the command run (research/runs/M13-exit-test.md, section 3).
+        # the guard rightly let the command run (research/runs/M13-exit-test.md, "Incidents").
         hog = "import os, time; x = os.urandom(1200 << 20); time.sleep(20)"
         out = run([GUARD, "30", "1", "python3", "-I", "-c", hog])
         self.assertEqual(out.returncode, 125, out.stderr)

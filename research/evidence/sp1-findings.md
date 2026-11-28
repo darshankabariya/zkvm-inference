@@ -1379,10 +1379,10 @@ the registry's `sp1-*-6.10.0/`, `clone/` for the copy).
 | `c` and `d` may be one place | same file, 328 to 394; the executor, 105 to 125 | `c` is read at the call's clock plus 2 and `d` written at plus 3; nothing requires the two pointers to differ, so `d` may overwrite `c` (an accumulator in place). Read, not proved |
 | Retained in the shard that made it | `src/opts.rs`, 142 to 147; `src/retain.rs`, 17 to 18 and 36 | `SP1CoreOpts::default` keeps the events of `UINT256_ADD_CARRY` and `UINT256_MUL_CARRY` in their shard, as those of SHA-256 and Poseidon2 |
 | How the gas model and the sharding count a retained call | `src/vm/gas.rs`, 265 to 272 and 338 to 348; `src/vm/shapes.rs`, 153 to 173 and 175 to 211; `src/estimating.rs`, 469 to 474; `src/splicing.rs`, 480 to 486 | the table's rows are added; the flag `syscall_sent` is not set, so the call adds **no row of `Global` and none of `SyscallCore`**, which a deferred call adds |
-| The words a retained call touches | `src/estimating.rs`, 546 to 562; `src/vm/gas.rs`, 206 to 219 | each of the 20 goes through `handle_mem_event`, as an instruction's access does, with the flag unset: a word that the shard meets for the first time adds one row of `MemoryLocal` and two of `Global` (502 elements, H16), and **an instruction that touches the word afterwards adds nothing**. The extra count when an instruction touches a word that a call touched holds for deferred calls |
+| The words a retained call touches | `src/estimating.rs`, 546 to 562; `src/vm/gas.rs`, 206 to 219 | each of the 20 goes through `handle_mem_event`, as an instruction's access does, with the flag unset: a word that the shard meets for the first time adds one row of `MemoryLocal` and two of `Global` (502 elements, H16), and **an instruction that touches the word afterwards adds nothing**. The extra count when an instruction touches a word that a call touched holds for deferred calls, in the sharding (the last row of this table) |
 | The `ecall` itself | `rv64im_costs.json`, line 3; `rv64im_complexity.json`, line 3 | one row of `SyscallInstrs`: 65 columns, 93 constraints |
 | What one call costs in prover gas | the formula of C5 and H14 (`src/vm/gas.rs`, 95 to 98; `src/report.rs`, 17 and 74 to 80) | the rows above, (3 x 477 + 297) + (3 x 65 + 93) = 2,016 units of the internal figure, 10.555 PGU, before the instructions that prepare the operands and the words the call meets first in the shard (derived: `python3 -I model/m13_precompile.py`) |
-| Aside: deferred calls | `src/splicing.rs`, 484 and 492; `src/estimating.rs`, 455 and 473 | the sharding sets the flag before a deferred call runs, the gas model after it. Read, not run; nothing in M13 uses a deferred call |
+| Aside: deferred calls | `src/splicing.rs`, 484 and 492; `src/estimating.rs`, 455 and 473 | the sharding sets the flag before a deferred call runs, the gas model after it: in the sharding a deferred call's words are counted again when an instruction next touches them, and in the gas model they are not. Read, not run; nothing in M13 uses a deferred call |
 
 **What a new table takes in v6.10.0.** SP1's guide (`R/sp1-core-machine-6.10.0/src/syscall/precompiles/README.md`) is
 not the code of this release: `impl Syscall for`, `default_syscall_map` and `estimate_area` are in no `.rs` file of
@@ -1397,7 +1397,7 @@ commented out (`sp1-core-machine-6.10.0/src/syscall/instructions/mod.rs`, 131 an
 | Running it, in both executors | `src/vm/syscall.rs`, 373 to 374, and `src/vm/syscall/uint256_ops.rs`; `src/minimal/ecall.rs`, 163 to 164, and `src/minimal/precompiles/uint256_ops.rs` |
 | Its event | `src/events/precompiles/uint256_ops.rs`; `src/events/precompiles/mod.rs`, 87, 147 and 200 |
 | Its identifier, its rows | `src/air.rs`, 103 to 105, 440 to 469 (`is_precompile`), 471 to 480 |
-| Its cost and complexity, for the gas model | `src/artifacts/rv64im_costs.json`, `rv64im_complexity.json`, `rv64im_complexity_mprotect.json`, `src/vm/chip_complexity.json`; held to the machine by the tests `core_air_cost_consistency` and `core_air_complexity_consistency` (`sp1-core-machine-6.10.0/src/riscv/mod.rs`, 1762 to 1785) |
+| Its cost and complexity, for the gas model | `src/artifacts/rv64im_costs.json` (read by `src/vm/gas.rs`, 41, `src/vm/shapes.rs`, 58, and `src/utils.rs`, 105), `rv64im_complexity.json` and `rv64im_complexity_mprotect.json` (`src/vm/gas.rs`, 373 and 375); held to the machine by the tests `core_air_cost_consistency` and `core_air_complexity_consistency` (`sp1-core-machine-6.10.0/src/riscv/mod.rs`, 1762 to 1785) |
 | Kept in its shard | `src/retain.rs`; `src/opts.rs`, 142 to 147 |
 | The table | `sp1-core-machine`: `src/syscall/precompiles/uint256_ops/` (`mod.rs`: trace; `air.rs`: columns and constraints) |
 | The machine | `src/riscv/mod.rs`: the enum `RiscvAir`, 97 to 342 (the two variants 307 to 309); the list of `machine()`, 349 to 806 (440 to 441); the clusters of tables a shard may have, 569 to 594 (a cluster of its own, for deferred events) and 717 to 759 (the extensions of the core cluster, among them `Uint256Ops` and `Poseidon2`, in groups of none, one and all); `get_chips_and_costs`, 827 to 1460 (1057 to 1064) |
@@ -1411,8 +1411,13 @@ compress syscall takes 80 rows", quoted). So a dedicated inner-product table eit
 call, and a longer dot is several calls, or SP1's accounting of rows changes with it. Read, not tried.
 
 A table has a user twin for SP1's mode of untrusted programs (feature `mprotect`) in 50 of the 72 tables of
-`RiscvAir`; the other 22 have none, among them `Sha256Extend`, `Sha256Compress` and `KeccakP` (counted from
-`src/riscv/mod.rs`, 97 to 342). So a new table can do without one, as those three do.
+`RiscvAir`; the other 22 have none (counted from `src/riscv/mod.rs`, 97 to 342), among them `Sha256Extend`,
+`Sha256Compress` and `KeccakP`, whose calls are received by control tables that do have twins
+(`ShaExtendControlUser`, `ShaCompressControlUser`, `KeccakPControlUser`; the clusters of mode `mprotect`, 596 to 622).
+Every table that receives a call has one. A twin is needed only for mode `mprotect`: the release's map of keys, 32
+clusters (below), is of the machine without it, so a fork that keeps that mode off needs none. The file
+`src/vm/chip_complexity.json` of `sp1-core-executor` is read by no `.rs` file of SP1 6.10.0 and its values differ
+from the files above (427 constraints for `Uint256Ops`); nothing here uses it.
 
 **The map of recursion keys.**
 
@@ -1452,11 +1457,13 @@ by the same script). Whether the 185,862 keys of the clusters that do not hold t
 established.
 
 **Where this differs from the plan's reading** (`plan/BUILD-PLAN.md`, "Milestone M13", "What is known"):
-- The extra rows for "a word that a system call touched" when an instruction touches it next apply to deferred calls;
-  the 256-bit call is retained, and adds neither those nor a `Global` row a call.
+- The extra rows for "a word that a system call touched" when an instruction touches it next apply to deferred calls,
+  and there in the sharding, not in the gas model; the 256-bit call is retained, and adds neither those nor a
+  `Global` row a call.
 - `sp1-verifier`'s verifier of compressed proofs takes its root from `vk-artifacts/verifier_vks.bin`, not from
   `src/lib.rs`, 21 to 28, which hold the same root for Groth16 and PLONK.
-- Not every table of the core machine has a user twin: 22 of 72 have none.
+- Not every table of the core machine has a user twin: 22 of 72 have none. Every table that receives a call has one,
+  and a twin is needed only for mode `mprotect`, which the release's map of keys is built without.
 - SP1's guide to adding a precompile is not the code of 6.10.0; the list above, from the 256-bit table's own files,
   replaces it for this release.
 

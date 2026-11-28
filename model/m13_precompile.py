@@ -32,7 +32,7 @@ RECORD is research/runs/M13-exit-test.md by default. What is derived, in this or
 4. The projection for a dedicated inner-product table, in SP1's cost terms. The run without the
    instructions of the loop's sums: the recorded run's gas less (a), every row of memory kept, since a
    table reads the same operands. Then, per term, a row of the table: from a lower bound, the arithmetic
-   of one term with both challenges in limbs of 16 bits and the operands' memory accesses (ARITH and
+   of one term with both challenges in limbs of 8 bits and the operands' memory accesses (ARITH and
    ACCESS below), to an upper one, a row of SP1's own 256-bit table per term; and per call the ecall's
    row and the instructions that start it. Two shapes of call: one dot of K terms, and T dots against one
    vector that the call reads once (the vector's limbs and accesses shared by T terms). The ceiling: the
@@ -398,15 +398,17 @@ def classify(loops):
 # ---- the dedicated table: a row per term, its columns counted -------------------------------------------
 # A term: x, a 32-bit word (a byte in the pass), times (r0, r1), two field elements below 2^61, each
 # product added to its own sum of at most 128 bits (SPEC-0002, section 7). The lower bound, the arithmetic
-# alone in limbs of 16 bits with the sums carried from row to row: x in 2 limbs, r0 and r1 in 4 each, the
-# two new sums in 8 each, a carry for each limb of the two sums, and two flags (a real row, the first
-# term of a dot); constraints: one for each limb of the two sums, the first-row rule for each, two
-# booleans.
-ARITH = {"x": 2, "r": 8, "sums": 16, "carries": 16, "flags": 2}
-ARITH_CONSTRAINTS = 16 + 16 + 2
-# Reading one word: the columns of a memory access (MemoryAccessCols, 9) and of its address (4, as an
+# alone, in limbs of 8 bits as SP1's 256-bit table has them: a product of two limbs of 16 bits reaches 2^32,
+# past SP1's field KoalaBear (modulus 2^31 - 2^24 + 1), where a product of two of 8 bits, and a sum of a few
+# such, stays inside it. The operands' limbs are the bytes of their reads (below); the two new sums in 16
+# limbs each, a carry for each limb of the two sums, and two flags (a real row, the first term of a dot);
+# constraints: one for each limb of the two sums, the first-row rule for each, two booleans.
+ARITH = {"sums": 32, "carries": 32, "flags": 2}
+ARITH_CONSTRAINTS = 32 + 32 + 2
+# Reading one word with its bytes: the columns of a memory access with the bytes of its value
+# (MemoryAccessColsU8: 9 and 8; sp1-core-machine-6.10.0/src/memory/) and of its address (4, as an
 # instruction's AddressOperation; C3); constraints per access, an estimate: 6.
-ACCESS_COLUMNS, ACCESS_CONSTRAINTS = 13, 6
+ACCESS_COLUMNS, ACCESS_CONSTRAINTS = 21, 6
 # A call: the ecall's row, and the instructions that start it (the code and four pointers into registers,
 # as the 256-bit call takes them) and step to the next (two), each at the cost of an addi: an estimate.
 # SP1 counts a fixed number of rows for each call of a table (sp1-findings.md, H17), so a call takes a
@@ -422,7 +424,7 @@ def table_term(shape, t=1):
     cols = sum(ARITH.values()) + 3 * ACCESS_COLUMNS
     cons = ARITH_CONSTRAINTS + 3 * ACCESS_CONSTRAINTS
     if shape == "shared":
-        shared_cols = ARITH["r"] + 2 * ACCESS_COLUMNS
+        shared_cols = 2 * ACCESS_COLUMNS
         cols -= shared_cols * (1 - 1 / t)
         cons -= 2 * ACCESS_CONSTRAINTS * (1 - 1 / t)
     return gas(cols, cons), row_gas("Uint256Ops")
@@ -533,7 +535,10 @@ def main(argv):
               f"instructions of one iteration and their tables, PGU (instructions) a multiply-accumulate: the pass "
               f"{per['pass']:.3f} ({length['pass']:g}), a sum of a product with a weight matrix {per['linear']:.3f} "
               f"({length['linear']:g}), of an attention check {per['attention']:.3f} ({length['attention']:g}), "
-              f"a step of the running sum {per['running']:.3f} ({length['running']:g})")
+              f"a step of the running sum {per['running']:.3f} ({length['running']:g})"
+              + ("" if program == "recorded" else
+                 f"; of a sum of a product with a weight matrix, the call's two rows {call_gas():.3f} and the other "
+                 f"instructions {per['linear'] - call_gas():.3f}"))
     for model in MODELS:
         for size in SIZES:
             var, test = runs.get((model, "uint256", size)), runs.get((model, "selftest", size))
@@ -548,9 +553,9 @@ def main(argv):
     shown = machine3()
     print("== the projection for a dedicated inner-product table (derived from the measured runs; projected)")
     lo_dot, hi = table_term("dot")
-    print(f"   a row a term, lower bound: the arithmetic of one term with both challenges in limbs of 16 bits "
-          f"({sum(ARITH.values())} columns, {ARITH_CONSTRAINTS} constraints) and three word accesses "
-          f"({ACCESS_COLUMNS} columns, {ACCESS_CONSTRAINTS} constraints each, an estimate): {lo_dot:.3f} PGU")
+    print(f"   a row a term, lower bound: the arithmetic of one term with both challenges in limbs of 8 bits "
+          f"({sum(ARITH.values())} columns, {ARITH_CONSTRAINTS} constraints) and three reads of a word with its "
+          f"bytes ({ACCESS_COLUMNS} columns, {ACCESS_CONSTRAINTS} constraints each, an estimate): {lo_dot:.3f} PGU")
     print(f"   a row a term, upper bound: a row of SP1's 256-bit table, {ROW['Uint256Ops'][0]} columns and "
           f"{ROW['Uint256Ops'][1]} constraints: {hi:.3f} PGU")
     print(f"   a call: the ecall's row and {CALL_INSTRUCTIONS} instructions at the cost of an addi (an estimate): "
@@ -577,7 +582,7 @@ def main(argv):
             instr = sum(k[kind] * per[kind] for kind in k)
             # The table takes the terms; the running sum keeps its reduction at every step as instructions:
             # of its loop, only what a term of a sum costs goes.
-            replaced = k["pass"] * per["pass"] + (k["linear"] + k["attention"]) * per["linear"] \
+            replaced = k["pass"] * per["pass"] + k["linear"] * per["linear"] + k["attention"] * per["attention"] \
                 + k["running"] * per["attention"]
             base = rec["gas"] - replaced
             ceiling = rec["gas"] - instr
@@ -586,21 +591,31 @@ def main(argv):
             print(f"-- {MODELS[model]}, {size}")
             print(f"   the recorded run: {rec['gas']:,d} PGU; the instructions of the pass and the sums "
                   f"{instr:,.0f} PGU, {100 * instr / rec['gas']:.1f} %; of them a table would take {replaced:,.0f}")
+            unexplained = 0.0
             if (model, "uint256") in per_program:
                 pv = per_program[model, "uint256"]
                 predicted = ceiling + sum(k[kind] * pv[kind] for kind in k)
+                unexplained = var["gas"] - predicted
                 print(f"   the same method for the measured variant: {predicted:,.0f} PGU predicted, "
-                      f"{var['gas']:,d} measured, {ratio(var['gas'], predicted):.3f} times the prediction")
+                      f"{var['gas']:,d} measured, {ratio(var['gas'], predicted):.3f} times the prediction; of the "
+                      f"change against the recorded run it explains {predicted - rec['gas']:+,.0f} of "
+                      f"{var['gas'] - rec['gas']:+,d} PGU, "
+                      f"{100 * (predicted - rec['gas']) / (var['gas'] - rec['gas']):.0f} %")
             lo_shared, _ = table_term("shared", 64)
             rows = {"ceiling": ceiling,
                     "lower": base + total * (lo_dot + call_overhead() / k_lo),
+                    "lower, with the variant's unexplained gas": base + total * (lo_dot + call_overhead() / k_lo)
+                    + unexplained,
                     "shared": base + total * (lo_shared + call_overhead() / k_lo),
                     "upper": base + total * (hi + call_overhead() / k_hi)}
             print(f"   the dedicated table: {rows['upper']:,.0f} PGU at the upper bound, {rows['lower']:,.0f} at the "
                   f"lower: {ratio(rec['gas'], rows['upper']):.2f} to {ratio(rec['gas'], rows['lower']):.2f} times less "
                   f"prover gas than the recorded run; with 64 dots against one vector read once, "
-                  f"{rows['shared']:,.0f}, {ratio(rec['gas'], rows['shared']):.2f} times; the ceiling, sums that cost "
-                  f"nothing: {rows['ceiling']:,.0f} PGU, {ratio(rec['gas'], rows['ceiling']):.2f} times")
+                  f"{rows['shared']:,.0f}, {ratio(rec['gas'], rows['shared']):.2f} times; if a table paid as much gas "
+                  f"as the method leaves unexplained in the variant, the lower bound would be "
+                  f"{ratio(rec['gas'], rows['lower, with the variant' + chr(39) + 's unexplained gas']):.2f} times; "
+                  f"the ceiling, sums that cost nothing and every row of memory kept: {rows['ceiling']:,.0f} PGU, "
+                  f"{ratio(rec['gas'], rows['ceiling']):.2f} times")
             print(f"   in cycles, the ceiling: the pass and the sums are {100 * c_sums / rec['cycles']:.2f} % of the "
                   f"run, {ratio(rec['cycles'], rec['cycles'] - c_sums):.2f} times fewer cycles without them; their "
                   f"instructions cost {instr / c_sums:.3f} PGU a cycle, the run {rec['gas'] / rec['cycles']:.3f}")

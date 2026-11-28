@@ -2976,16 +2976,20 @@ No security claim.
 
 - **SP1's own 256-bit multiply-add costs more prover gas than the loop**: 1.059, 1.110, 1.059 and 1.087 times on the
   16 + 16 and 512 + 512 tokens of GPT-2 124M and Gemma 3 270M, for 0.72 to 0.86 times the cycles (measured). A call is a
-  row of 477 columns and the `ecall`'s; a term costs 17.3 to 17.4 PGU through it against 16.267 by the loop's 18
-  instructions (derived). Every sum was the loop's, shown by the self-test on all four requests.
-- **A dedicated table projects to 1.17 to 1.50 and 1.15 to 1.41 times less prover gas** on the two full requests,
-  1,649 to 2,103 s and 3,087 to 3,785 s of proving at the rate of M12's third machine, multiples of 6.23 x 10^4 to
-  7.95 x 10^4 and 7.90 x 10^4 to 9.68 x 10^4 there (projected). The ceiling, sums that cost nothing, is 1.62 and 1.51
-  times in gas, while it is 1.96 and 1.90 times in cycles: the loops cost 0.900 and 0.904 PGU a cycle against the
-  run's 1.150 and 1.273. The planning session's estimate of 1.3 to 1.7 times and a ceiling of about 2 was in cycles.
+  row of 477 columns and the `ecall`'s; a term costs 17.3 to 17.4 PGU through it in the pass and the sums of the
+  products with a weight matrix (17.5 to 19.6 in the attention checks) against 16.267 by the loop's 18 instructions
+  (derived). Every sum was the loop's, shown by the self-test on all four requests.
+- **A dedicated table projects to 1.17 to 1.45 and 1.15 to 1.37 times less prover gas** on the two full requests,
+  1,699 to 2,103 s and 3,164 to 3,785 s of proving at the rate of M12's third machine, multiples of 6.42 x 10^4 to
+  7.95 x 10^4 and 8.10 x 10^4 to 9.68 x 10^4 there (projected). The ceiling, sums that cost nothing, is about 1.62 and 1.51
+  times in gas with every row of memory kept (projected), while it is 1.96 and 1.90 times in cycles (derived): the loops cost 0.900 and 0.904 PGU a cycle against the
+  run's 1.150 and 1.273. The planning session's ceiling of about 2 was in cycles, and its 1.3 to 1.7 gave no unit. Of the
+  variant's change in gas the method explains 50 % and 38 % on the full requests; if a table paid the rest as well,
+  the lower bound would be 1.34 and 1.28 times.
 - **Three points of the plan's reading of SP1 were corrected** (H17): the 256-bit call's events stay in their shard,
   so its words are not counted again when an instruction touches them next; `sp1-verifier`'s verifier of compressed
-  proofs reads its root from `vk-artifacts/verifier_vks.bin`; 22 of the 72 tables have no user twin. Beside them, SP1
+  proofs reads its root from `vk-artifacts/verifier_vks.bin`; not every table has a user twin (22 of the 72 have none;
+  a twin is needed only for mode `mprotect`, which the release's map is built without). Beside them, SP1
   counts a fixed number of rows for each call of a table, so a dedicated table takes a fixed number of terms a call,
   and SP1's guide to adding a precompile is not the code of 6.10.0.
 - **Building it**: about 6.5 to 10.5 days and 3 to 4 GPU-hours (estimates), against the plan's 4 to 8 days.

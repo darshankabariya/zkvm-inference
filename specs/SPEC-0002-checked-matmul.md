@@ -479,7 +479,9 @@ figures, and the part of a run that does not grow with its requests, are in the 
 every sum of sections 4 and 7 through SP1's 256-bit multiply-add in a variant of the guests that is never the
 recorded program (`crates/check/src/wide.rs`): the two copies of a term as two lanes of 128 bits of one call, a
 signed operand made non-negative by an offset that is taken away at the end, so that each sum is the same integer as
-here (a self-test build showed it on both models and both requests). It changes nothing in this specification. In
+here (a self-test build compared the sums of the positions and the steps of the running sum as integers, and the
+pass over a weight matrix as the field elements it gives, on both models and both requests; the pass's integers are
+compared in the native tests). It changes nothing in this specification. In
 SP1's executor it took 0.72 to 0.86 times the cycles and 1.059 to 1.110 times the prover gas (measured; ratios
 derived).
 

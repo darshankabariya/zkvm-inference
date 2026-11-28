@@ -200,9 +200,9 @@ Open:
 instruction; and a shorter path from a model to its guest program. **State: costed, not built (milestone M13,
 29 Nov 2026).** **Result:** SP1's own 256-bit multiply-add in place of the sums took 0.856 and 0.847 times the
 cycles but 1.110 and 1.087 times the prover gas of the full requests of GPT-2 124M and Gemma 3 270M (measured in
-SP1's executor); a dedicated table projects to 1.17 to 1.50 and 1.15 to 1.41 times less prover gas, 6.23 x 10^4 to
-7.95 x 10^4 and 7.90 x 10^4 to 9.68 x 10^4 times serving at the rates of the machine of the newest proofs, and at
-most 1.62 and 1.51 times less gas if the sums cost nothing (projected and derived, `python3 -I
+SP1's executor); a dedicated table projects to 1.17 to 1.45 and 1.15 to 1.37 times less prover gas, 6.42 x 10^4 to
+7.95 x 10^4 and 8.10 x 10^4 to 9.68 x 10^4 times serving at the rates of the machine of the newest proofs, and at
+most about 1.62 and 1.51 times less gas if the sums cost nothing and every row of memory stays (projected, `python3 -I
 ../model/m13_precompile.py`; `../research/runs/M13-exit-test.md`). The rough estimate for Llama 3.1 8B in
 `../docs/02-designs.md` is not re-based.
 
@@ -215,10 +215,13 @@ most 1.62 and 1.51 times less gas if the sums cost nothing (projected and derive
       and 1.273. SP1's source, read for it (`../research/evidence/sp1-findings.md`, H17), corrected three points of
       the plan's reading: the 256-bit call's events stay in their shard, so it pays no extra row when an
       instruction next touches its words; the verifier of compressed proofs reads its root from
-      `vk-artifacts/verifier_vks.bin`; and SP1 counts a fixed number of rows for each call of a table.
+      `vk-artifacts/verifier_vks.bin`; and not every table has a user twin, which only SP1's mode `mprotect`
+      needs. Beside the plan: SP1 counts a fixed number of rows for each call of a table.
 - [ ] **next, if the owner decides to.** Build the table, in a fork of SP1. *Depends on:* the owner (D-019), with M13's
       projection and the planning session's bar of 1.3 times less prover gas on the full request of one model: met
-      at the projection's lower bound for both models (1.50 and 1.41) and not at its upper (1.17 and 1.15). *What it
+      at the projection's lower bound for both models (1.45 and 1.37), still for GPT-2 124M (1.34) and not for Gemma
+      3 270M (1.28) if a table paid the gas that the method leaves unexplained in the variant, and not at the upper
+      bound (1.17 and 1.15). *What it
       takes:* a fork of SP1's executor, core machine, map of recursion keys (185,862 keys in the release, counted)
       and verifier; about 6.5 to 10.5 days on the laptop and 3 to 4 GPU-hours (estimates,
       `../docs/02-designs.md`, "From design 2 to design 3"). Proofs made with it verify only with the fork's

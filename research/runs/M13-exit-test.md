@@ -26,10 +26,12 @@ derived) and the verifier's root; SP1 counts a fixed number of rows for each cal
 CUDA for a new table, since it traces every core table but one on the CPU.
 
 **Where this differs from the plan's reading.** (1) The extra rows for a word that a system call touched apply to
-deferred calls, not to this retained one. (2) `sp1-verifier`'s verifier of compressed proofs reads its root from
-`vk-artifacts/verifier_vks.bin`; `src/lib.rs`, 21 to 28, holds the same root for Groth16 and PLONK. (3) 22 of the 72
-tables of the core machine have no user twin. And beside the plan: SP1's guide to adding a precompile is not the
-code of 6.10.0, and a call has a fixed number of rows. The plan's count of keys was right.
+deferred calls, and there in the sharding and not in the gas model, not to this retained one. (2) `sp1-verifier`'s
+verifier of compressed proofs reads its root from `vk-artifacts/verifier_vks.bin`; `src/lib.rs`, 21 to 28, holds the
+same root for Groth16 and PLONK. (3) Not every table of the core machine has a user twin: 22 of the 72 have none;
+every table that receives a call has one, and a twin is needed only for mode `mprotect`, which the release's map of
+keys is built without. And beside the plan: SP1's guide to adding a precompile is not the code of 6.10.0, and a call
+has a fixed number of rows. The plan's count of keys was right.
 
 **SP1's 256-bit multiply-add in place of the sums** (section 3; one run each, measured; ratios derived):
 
@@ -41,25 +43,33 @@ code of 6.10.0, and a call has a fixed number of rows. The plan's count of keys 
 | Calls of the operation, one a multiply-accumulate | 130,398,736 | 489,542,912 | 281,170,176 | 761,274,368 |
 
 Every sum is the loop's: a self-test build, which makes each sum both ways and stops at the first that differs, ran
-to the end on all four requests and accepted them. Fewer cycles, more gas: a term takes 11 instructions where the
-loop takes 18, but the call's two rows cost more than the loop's instructions (derived from the programs'
-disassembly, section 4, and SP1's tables).
+to the end on all four requests and accepted them. Fewer cycles, more gas: in the pass and the sums of the products
+with a weight matrix a term takes 11 instructions where the loop takes 17.5 to 18 (11.4 to 14.2 in the attention
+checks), and the call's two rows, 10.555 PGU, with the 10 other instructions, 6.764, come to 17.319 PGU a term
+against the loop's 16.267 (derived from the programs' disassembly, section 4, and SP1's tables).
 
 **A dedicated inner-product table, projected** (section 5; `python3 -I model/m13_precompile.py`):
 
 | The full request, 512 + 512 tokens | GPT-2 124M | Gemma 3 270M |
 |---|---|---|
 | Prover gas of the program of M12 (measured) | 21,435,735,219 PGU | 38,160,813,209 PGU |
-| With a dedicated table (projected) | 14.33 to 18.28 x 10^9 PGU: 1.17 to 1.50 times less | 27.14 to 33.28 x 10^9 PGU: 1.15 to 1.41 times less |
-| The ceiling: sums that cost nothing (derived) | 1.62 times less gas; 1.96 times fewer cycles | 1.51 times less gas; 1.90 times fewer cycles |
-| Proving time at the rate of M12's third machine (projected) | 1,649 to 2,103 s, against 2,466.357 s measured | 3,087 to 3,785 s, against 4,340.115 s |
-| Multiple of serving cost on that machine (projected) | 6.23 x 10^4 to 7.95 x 10^4, against 9.32 x 10^4 | 7.90 x 10^4 to 9.68 x 10^4, against 1.11 x 10^5 |
+| With a dedicated table (projected) | 14.77 to 18.28 x 10^9 PGU: 1.17 to 1.45 times less | 27.82 to 33.28 x 10^9 PGU: 1.15 to 1.37 times less |
+| The ceiling: sums that cost nothing | 1.62 times less gas with every row of memory kept (projected); 1.96 times fewer cycles (derived) | 1.51 times less gas (projected); 1.90 times fewer cycles (derived) |
+| The lower bound if a table also paid the gas the method leaves unexplained in the variant (projected) | 1.34 times less | 1.28 times less |
+| Proving time at the rate of M12's third machine (projected) | 1,699 to 2,103 s, against 2,466.357 s measured | 3,164 to 3,785 s, against 4,340.115 s |
+| Multiple of serving cost on that machine (projected) | 6.42 x 10^4 to 7.95 x 10^4, against 9.32 x 10^4 | 8.10 x 10^4 to 9.68 x 10^4, against 1.11 x 10^5 |
 
 The range runs from a row a term as wide as SP1's 256-bit table, with 8 terms a call, to a row of the arithmetic alone
-in limbs of 16 bits with its three accesses to memory, with 64 terms a call. **The main assumption**: the table's rows
-are all that change, every row of memory of the recorded run stays, and proving time follows prover gas at that
-machine's rate; milestone M10 found that gas did not predict time across programs. The same method, given the
-variant's own loops, predicts the variant's measured gas within 1.0 % (short requests) and 5.3 % (full requests).
+in limbs of 8 bits, as SP1's 256-bit table has them, with its three reads of a word, with 64 terms a call. **The main
+assumption**: the table's rows are all that change, every row of memory of the recorded run stays, and proving time
+follows prover gas at that machine's rate; milestone M10 found that gas did not predict time across programs. The same
+method, given the variant's own loops, predicts the variant's measured gas within 1.0 % and 1.1 % on the short
+requests and 5.3 % and 5.2 % on the full ones, but of the variant's change against the recorded run it explains 83 %
+and 81 % on the short requests and only 50 % and 38 % on the full ones. The likely rest, a reading: the variant reads
+four words a pair of challenges where the loop reads two, and a call reads or writes 20 words where the loop's term
+reads 3, while SP1's gas model counts a word again in each chunk of 2^27 memory entries (`sp1-core-executor`,
+`src/opts.rs`, 23 to 35). Both would be the variant's own; if a table paid as much again, the lower bound would be 1.34
+and 1.28 times.
 
 **What a fork takes**: `docs/02-designs.md`, "From design 2 to design 3": SP1's executor, core machine, map of
 recursion keys and verifier, this repository's workspaces, both programs and keys; about 6.5 to 10.5 days on the
@@ -70,11 +80,13 @@ laptop and 3 to 4 GPU-hours (estimates). Proofs made with it verify only with th
 **Build the inner-product table in a fork of SP1, or not?** Written down here and in `plan/DECISIONS.md`, P-11; not
 decided. The figures for it:
 
-- On the full request, 1.17 to 1.50 times less prover gas for GPT-2 124M and 1.15 to 1.41 times for Gemma 3 270M
-  (projected), never more than 1.62 and 1.51 times (derived). The planning session's bar, at least 1.3 times on the
-  full request of one model, is met at the lower bound of the projection for both models and not at its upper bound.
-- In proving time on M12's third machine: 1,649 to 2,103 s and 3,087 to 3,785 s against 2,466.357 s and 4,340.115 s;
-  as multiples of serving cost there, 6.23 x 10^4 to 7.95 x 10^4 and 7.90 x 10^4 to 9.68 x 10^4 against 9.32 x 10^4
+- On the full request, 1.17 to 1.45 times less prover gas for GPT-2 124M and 1.15 to 1.37 times for Gemma 3 270M
+  (projected); at most about 1.62 and 1.51 times with every row of memory kept (projected). The planning session's
+  bar, at least 1.3 times on the full request of one model, is met at the lower bound of the projection for both
+  models, and still for GPT-2 124M (1.34) but not for Gemma 3 270M (1.28) if a table paid the gas the method leaves
+  unexplained in the variant; it is not met at the upper bound.
+- In proving time on M12's third machine: 1,699 to 2,103 s and 3,164 to 3,785 s against 2,466.357 s and 4,340.115 s;
+  as multiples of serving cost there, 6.42 x 10^4 to 7.95 x 10^4 and 8.10 x 10^4 to 9.68 x 10^4 against 9.32 x 10^4
   and 1.11 x 10^5 (projected). The question's target is 10^3 to 10^4: the table alone does not reach it.
 - What it costs: about 6.5 to 10.5 days and 3 to 4 GPU-hours (estimates); a fork of SP1 that this repository keeps,
   whose verifier alone accepts its proofs; a reviewer for the table's constraints; and the README's sentence that
@@ -82,7 +94,8 @@ decided. The figures for it:
 - What else could take the same work, for comparison: the models' own code between the products is 36.95 % and
   31.72 % of the cycles of the full requests and needs no fork (`python3 -I model/m12_stage2.py`); nothing was
   estimated for it here.
-- SP1's own 256-bit multiply-add is not a substitute: it costs 1.110 and 1.087 times the prover gas (measured).
+- SP1's own 256-bit multiply-add is not a substitute: it costs 1.110 and 1.087 times the prover gas (gas measured,
+  ratios derived).
 
 M13 changes no program, so the release `v0.1.0`, which carries M12's proofs, is as it was; when to make it is
 `plan/DECISIONS.md`, P-10, the owner's.
@@ -97,7 +110,7 @@ M13 changes no program, so the release `v0.1.0`, which carries M12's proofs, is 
 | The README's Stage 3, `plan/ROADMAP.md`, `docs/02-designs.md` and `RESULTS.md` updated; `public.py --check` and `figures.py --check` pass | those files; step 1 of the quick suite (section 6) |
 | Both programs and their keys unchanged; the release's proofs verify with `main`'s verifiers | sections 1, 3 and 6 |
 | No fork built, nothing rented, SP1 unchanged | this record: every build used the pinned crates; nothing was built or run from `attachments/raw/` |
-| The quick suite in a fresh clone; two verifier agents in fresh clones | section 6; "The verifiers" |
+| The quick suite in a fresh clone; two verifier agents in fresh clones | section 7; "The verifiers" |
 | Recorded here and in `research/log.md`; a pull request | this file; `research/log.md`, entry of 29 Nov 2026 on M13 |
 
 **Incidents.** (1) A first run of `scripts/m13-runs.sh` measured a variant that cleared a 256-bit buffer before every
@@ -106,6 +119,34 @@ guard of M5 (`tests/m5/test_scripts.py`) failed in the quick suite on this machi
 1,200 MiB with one byte repeated, which macOS's memory compressor kept below the guard's limit of 1 GiB resident, so
 the guard rightly let it run. They passed at the baseline earlier the same night. The child now fills its memory
 with random bytes, which do not compress, and the tests pass; nothing of `scripts/m5-guard.sh` changed.
+
+## The verifiers
+
+Two verifier agents that did not build this read it, each in a fresh clone of commit `8a62463`: one the numbers and
+the method, one the claims, SP1's sources and the rules of `CLAUDE.md`. Neither changed a file. The first recomputed
+every printed figure (the gas of a call, the count of shapes, the twelve ratios, the loops' costs, both projections,
+the times and the multiples) and found them right; the second checked about 35 citations of SP1's source with their
+quotations, found both programs and the release untouched, and no rule broken. What they found, and what was done
+(round 1):
+
+| Found | Done |
+|---|---|
+| The lower bound used limbs of 16 bits; a product of two reaches 2^32, past SP1's field of about 2^31, and SP1's own 256-bit table uses limbs of 8 bits | the lower bound is now in limbs of 8 bits, with the reads of a word and its bytes: 2.466 PGU a term where it was 1.576; the full requests' ranges became 1.17 to 1.45 and 1.15 to 1.37 times less gas (were 1.17 to 1.50 and 1.15 to 1.41), every document with them |
+| "Within 5.3 %" hid that the method explains only 50 % and 38 % of the variant's change in gas on the full requests (83 % and 81 % on the short) | the script prints it, and the pessimistic lower bound, 1.34 and 1.28 times, if a table paid the unexplained part too; the question for the owner says the 1.3 bar then holds for GPT-2 124M only |
+| A likely cause of that rest was missing: SP1's gas model counts a word again in each chunk of 2^27 memory entries, not in a proving shard | added to H17's reading, to `docs/02-designs.md` and to `docs/05-open-questions.md`, as a reading |
+| The ceiling in gas, 1.62 and 1.51, rests on every row of memory staying, and was graded derived | graded projected, with that condition, everywhere; the ceiling in cycles stays derived |
+| A false sentence: "the call's two rows cost more than the loop's instructions" (10.555 against 16.267 PGU) | the two rows and the 10 other instructions, 6.764, come to 17.319 PGU against 16.267; the script prints the split |
+| "11 instructions and 17.3 to 17.4 PGU" held for the pass and the weight-matrix sums only | qualified, with 11.4 to 14.2 instructions and 17.5 to 19.6 PGU in the attention checks |
+| H17 gave the wrong reason why three hash tables have no user twin: their calls are received by control tables that do have twins; a twin is needed only for mode `mprotect`, which the release's map is built without | corrected in H17, the record, the log, the plan and the roadmap |
+| `src/vm/chip_complexity.json` was listed among the cost files; no `.rs` file of SP1 6.10.0 reads it | dropped from the list; H17 says it is unused |
+| The extra count of a deferred call's words holds in the sharding, not in the gas model | qualified in H17, `docs/02-designs.md` and `docs/05-open-questions.md` |
+| The plan files listed "a fixed number of rows a call" as the third correction of the plan's reading; the plan gave no unit for its 1.3 to 1.7 | the plan files list the user twins, the rows beside them; "1.3 to 1.7 gave no unit" |
+| `docs/02-designs.md` stated "a call takes a fixed number of terms" without H17's hedge | "unless the fork also changes how SP1 counts the rows of a call; the projection assumes the first" |
+| The self-test's coverage was overstated in SPEC-0002 and `RESULTS.md`: in the guest the pass is compared as field elements, its integers only natively | said so in both |
+| Grades of "1.110 and 1.087 times the prover gas (measured)"; a line rounded "1.0 %" where Gemma's is 1.1 %; a reference to a section that did not exist yet; a test comment citing the wrong place | gas measured, ratios derived; "1.0 % and 1.1 %"; this section; the comment cites "Incidents" |
+| Noted, no change: the script charged attention terms at the cost of a weight-matrix sum (equal today) | it now charges each kind at its own cost; the figures did not change |
+| Noted, no change: the running sum's steps are charged as terms of a call of 64 (each step is one term, reduced at once); as loop instructions the lower bound would be about 1 % lower, the verifier's estimate | stated here |
+| Noted, no change: the README's Stage 4 line was reworded, which the plan did not ask for (its old text pointed at Stage 3's) | stated in the pull request |
 
 ## How to read it
 
@@ -1392,43 +1433,43 @@ $ python3 -I model/m13_precompile.py --sp1 R
    prover gas: +3,325,055,509 PGU, +4.368 a multiply-accumulate, against the run's 1.273 PGU a cycle on average
 == what the loops of the check cost a multiply-accumulate (derived)
    Gemma 3 270M, the recorded program: from the instructions of one iteration and their tables, PGU (instructions) a multiply-accumulate: the pass 15.880 (17.5), a sum of a product with a weight matrix 16.267 (18), of an attention check 16.267 (18), a step of the running sum 46.351 (50)
-   Gemma 3 270M, the variant: from the instructions of one iteration and their tables, PGU (instructions) a multiply-accumulate: the pass 17.414 (11), a sum of a product with a weight matrix 17.319 (11), of an attention check 17.539 (11.4), a step of the running sum 64.340 (68)
+   Gemma 3 270M, the variant: from the instructions of one iteration and their tables, PGU (instructions) a multiply-accumulate: the pass 17.414 (11), a sum of a product with a weight matrix 17.319 (11), of an attention check 17.539 (11.4), a step of the running sum 64.340 (68); of a sum of a product with a weight matrix, the call's two rows 10.555 and the other instructions 6.764
    GPT-2 124M, the recorded program: from the instructions of one iteration and their tables, PGU (instructions) a multiply-accumulate: the pass 15.880 (17.5), a sum of a product with a weight matrix 16.267 (18), of an attention check 16.267 (18), a step of the running sum 46.351 (50)
-   GPT-2 124M, the variant: from the instructions of one iteration and their tables, PGU (instructions) a multiply-accumulate: the pass 17.414 (11), a sum of a product with a weight matrix 17.319 (11), of an attention check 19.609 (14.2), a step of the running sum 67.613 (72)
+   GPT-2 124M, the variant: from the instructions of one iteration and their tables, PGU (instructions) a multiply-accumulate: the pass 17.414 (11), a sum of a product with a weight matrix 17.319 (11), of an attention check 19.609 (14.2), a step of the running sum 67.613 (72); of a sum of a product with a weight matrix, the call's two rows 10.555 and the other instructions 6.764
    GPT-2 124M, 16x16: the self-test's gas less the variant's, the loop's sums once more with the memory they read first and the comparisons: 16.855 PGU a multiply-accumulate; cycles 17.890
    GPT-2 124M, 512x512: the self-test's gas less the variant's, the loop's sums once more with the memory they read first and the comparisons: 17.909 PGU a multiply-accumulate; cycles 19.640
    Gemma 3 270M, 16x16: the self-test's gas less the variant's, the loop's sums once more with the memory they read first and the comparisons: 17.068 PGU a multiply-accumulate; cycles 17.767
    Gemma 3 270M, 512x512: the self-test's gas less the variant's, the loop's sums once more with the memory they read first and the comparisons: 18.220 PGU a multiply-accumulate; cycles 19.662
 == the projection for a dedicated inner-product table (derived from the measured runs; projected)
-   a row a term, lower bound: the arithmetic of one term with both challenges in limbs of 16 bits (44 columns, 34 constraints) and three word accesses (13 columns, 6 constraints each, an estimate): 1.576 PGU
+   a row a term, lower bound: the arithmetic of one term with both challenges in limbs of 8 bits (66 columns, 66 constraints) and three reads of a word with its bytes (21 columns, 6 constraints each, an estimate): 2.466 PGU
    a row a term, upper bound: a row of SP1's 256-bit table, 477 columns and 297 constraints: 9.047 PGU
    a call: the ecall's row and 7 instructions at the cost of an addi (an estimate): 5.356 PGU; SP1 counts a fixed number of rows a call, so a call takes a fixed number K of terms: 0.670 PGU a term for K = 8, 0.335 PGU a term for K = 16, 0.084 PGU a term for K = 64
-   8 dots against one vector read once: the vector's limbs and accesses shared, lower bound 1.054 PGU a term
-   64 dots against one vector read once: the vector's limbs and accesses shared, lower bound 0.988 PGU a term
+   8 dots against one vector read once: the vector's limbs and accesses shared, lower bound 1.834 PGU a term
+   64 dots against one vector read once: the vector's limbs and accesses shared, lower bound 1.755 PGU a term
    the range below: from the lower bound with K = 64 to the upper bound with K = 8
    assumptions: every row of memory of the recorded run stays (a table reads the same operands); a term is the only work of the table; the shapes of the shards do not change the gas per row
 -- GPT-2 124M, 16x16
    the recorded run: 4,223,989,121 PGU; the instructions of the pass and the sums 2,082,209,773 PGU, 49.3 %; of them a table would take 2,073,337,709
-   the same method for the measured variant: 4,429,051,684 PGU predicted, 4,471,917,109 measured, 1.010 times the prediction
-   the dedicated table: 3,417,686,774 PGU at the upper bound, 2,367,061,684 at the lower: 1.24 to 1.78 times less prover gas than the recorded run; with 64 dots against one vector read once, 2,290,448,159, 1.84 times; the ceiling, sums that cost nothing: 2,141,779,348 PGU, 1.97 times
+   the same method for the measured variant: 4,429,051,684 PGU predicted, 4,471,917,109 measured, 1.010 times the prediction; of the change against the recorded run it explains +205,062,563 of +247,927,988 PGU, 83 %
+   the dedicated table: 3,417,686,774 PGU at the upper bound, 2,483,123,386 at the lower: 1.24 to 1.70 times less prover gas than the recorded run; with 64 dots against one vector read once, 2,390,380,698, 1.77 times; if a table paid as much gas as the method leaves unexplained in the variant, the lower bound would be 1.67 times; the ceiling, sums that cost nothing and every row of memory kept: 2,141,779,348 PGU, 1.97 times
    in cycles, the ceiling: the pass and the sums are 76.62 % of the run, 4.28 times fewer cycles without them; their instructions cost 0.903 PGU a cycle, the run 1.404
 -- GPT-2 124M, 512x512
    the recorded run: 21,435,735,219 PGU; the instructions of the pass and the sums 8,199,447,730 PGU, 38.3 %; of them a table would take 7,915,541,661
-   the same method for the measured variant: 22,612,089,989 PGU predicted, 23,801,167,813 measured, 1.053 times the prediction
-   the dedicated table: 18,276,897,494 PGU at the upper bound, 14,332,640,961 at the lower: 1.17 to 1.50 times less prover gas than the recorded run; with 64 dots against one vector read once, 14,045,018,481, 1.53 times; the ceiling, sums that cost nothing: 13,236,287,489 PGU, 1.62 times
+   the same method for the measured variant: 22,612,089,989 PGU predicted, 23,801,167,813 measured, 1.053 times the prediction; of the change against the recorded run it explains +1,176,354,770 of +2,365,432,594 PGU, 50 %
+   the dedicated table: 18,276,897,494 PGU at the upper bound, 14,768,359,784 at the lower: 1.17 to 1.45 times less prover gas than the recorded run; with 64 dots against one vector read once, 14,420,185,203, 1.49 times; if a table paid as much gas as the method leaves unexplained in the variant, the lower bound would be 1.34 times; the ceiling, sums that cost nothing and every row of memory kept: 13,236,287,489 PGU, 1.62 times
    in cycles, the ceiling: the pass and the sums are 48.87 % of the run, 1.96 times fewer cycles without them; their instructions cost 0.900 PGU a cycle, the run 1.150
-   proving time at the third machine of M12's 115.058 s per 10^9 PGU (its full request 2,466.357 s, measured): 1,649 to 2,103 s, the ceiling 1,523 s; multiples of serving cost with that machine's serving run, 6.23 x 10^4 to 7.95 x 10^4, the ceiling 5.76 x 10^4, against 9.32 x 10^4 measured (projected; prover gas did not predict time across programs at M10, H16)
+   proving time at the third machine of M12's 115.058 s per 10^9 PGU (its full request 2,466.357 s, measured): 1,699 to 2,103 s, the ceiling 1,523 s; multiples of serving cost with that machine's serving run, 6.42 x 10^4 to 7.95 x 10^4, the ceiling 5.76 x 10^4, against 9.32 x 10^4 measured (projected; prover gas did not predict time across programs at M10, H16)
 -- Gemma 3 270M, 16x16
    the recorded run: 9,133,693,194 PGU; the instructions of the pass and the sums 4,487,694,973 PGU, 49.1 %; of them a table would take 4,469,950,843
-   the same method for the measured variant: 9,569,089,441 PGU predicted, 9,670,087,275 measured, 1.011 times the prediction
-   the dedicated table: 7,395,766,960 PGU at the upper bound, 5,130,373,516 at the lower: 1.23 to 1.78 times less prover gas than the recorded run; with 64 dots against one vector read once, 4,965,176,837, 1.84 times; the ceiling, sums that cost nothing: 4,645,998,221 PGU, 1.97 times
+   the same method for the measured variant: 9,569,089,441 PGU predicted, 9,670,087,275 measured, 1.011 times the prediction; of the change against the recorded run it explains +435,396,247 of +536,394,081 PGU, 81 %
+   the dedicated table: 7,395,766,960 PGU at the upper bound, 5,380,629,693 at the lower: 1.23 to 1.70 times less prover gas than the recorded run; with 64 dots against one vector read once, 5,180,654,766, 1.76 times; if a table paid as much gas as the method leaves unexplained in the variant, the lower bound would be 1.67 times; the ceiling, sums that cost nothing and every row of memory kept: 4,645,998,221 PGU, 1.97 times
    in cycles, the ceiling: the pass and the sums are 76.41 % of the run, 4.24 times fewer cycles without them; their instructions cost 0.905 PGU a cycle, the run 1.407
 -- Gemma 3 270M, 512x512
    the recorded run: 38,160,813,209 PGU; the instructions of the pass and the sums 12,847,625,414 PGU, 33.7 %; of them a table would take 12,279,813,275
-   the same method for the measured variant: 39,439,801,561 PGU predicted, 41,485,868,718 measured, 1.052 times the prediction
-   the dedicated table: 33,278,015,995 PGU at the upper bound, 27,144,413,964 at the lower: 1.15 to 1.41 times less prover gas than the recorded run; with 64 dots against one vector read once, 26,697,140,362, 1.43 times; the ceiling, sums that cost nothing: 25,313,187,795 PGU, 1.51 times
+   the same method for the measured variant: 39,439,801,561 PGU predicted, 41,485,868,718 measured, 1.052 times the prediction; of the change against the recorded run it explains +1,278,988,352 of +3,325,055,509 PGU, 38 %
+   the dedicated table: 33,278,015,995 PGU at the upper bound, 27,821,988,008 at the lower: 1.15 to 1.37 times less prover gas than the recorded run; with 64 dots against one vector read once, 27,280,551,543, 1.40 times; if a table paid as much gas as the method leaves unexplained in the variant, the lower bound would be 1.28 times; the ceiling, sums that cost nothing and every row of memory kept: 25,313,187,795 PGU, 1.51 times
    in cycles, the ceiling: the pass and the sums are 47.44 % of the run, 1.90 times fewer cycles without them; their instructions cost 0.904 PGU a cycle, the run 1.273
-   proving time at the third machine of M12's 113.732 s per 10^9 PGU (its full request 4,340.115 s, measured): 3,087 to 3,785 s, the ceiling 2,879 s; multiples of serving cost with that machine's serving run, 7.90 x 10^4 to 9.68 x 10^4, the ceiling 7.37 x 10^4, against 1.11 x 10^5 measured (projected; prover gas did not predict time across programs at M10, H16)
+   proving time at the third machine of M12's 113.732 s per 10^9 PGU (its full request 4,340.115 s, measured): 3,164 to 3,785 s, the ceiling 2,879 s; multiples of serving cost with that machine's serving run, 8.10 x 10^4 to 9.68 x 10^4, the ceiling 7.37 x 10^4, against 1.11 x 10^5 measured (projected; prover gas did not predict time across programs at M10, H16)
 ```
 
 ### 6. At the end: both programs and their keys, and the release's proofs
