@@ -1340,7 +1340,7 @@ costs was not read. Whether a pass row by row would be cheaper in all: it would 
 need the sums in memory instead of in registers; nothing was measured, and the pass is code of `crates/check`,
 which milestone M10 does not change.
 
-**Since, milestone M12 (28 Nov 2026): the pass was changed, and the shards followed.** (The programs of M12 also
+**Since, milestone M12 (28 Nov 2026): the pass was changed, and the new programs have fewer shards.** (The programs of M12 also
 hold another change, a claim of several requests; no program with the new pass alone was proved.) The pass over every weight
 matrix now goes block after block of 1,024 rows, inside a block column after column
 (`crates/check/src/field.rs`, `pass`), with every value the same. On one rented machine with one L40S, with

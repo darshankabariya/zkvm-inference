@@ -122,7 +122,7 @@ listing then showed no instance. Nothing of the rental is in this file.
 **The machine** (section 8): one NVIDIA L40S (46,068 MiB, driver 615.71.09), Intel Xeon Gold 6430, 128 CPUs
 visible with a quota of 30.72 for the container, Linux 5.15.0-176. **The plan asked for at least 32 effective
 CPU cores counted by the container's quota; the machine's quota, read by the script once it ran, was 30.72.**
-The offer had listed 32, and the session went on with it: M10's machine had 30.60. SP1 6.10.0, M9's configuration R5 for every
+The session saw this in the first lines of the machine's log and went on with it: M10's machine had 30.60. SP1 6.10.0, M9's configuration R5 for every
 proof (`SP1_WORKER_NUM_CORE_WORKERS=8`, `SP1_WORKER_USE_FIXED_PK=true`,
 `SP1_WORKER_VERIFY_INTERMEDIATES=false`). Both checkouts' guest programs were built again there and are the
 recorded files; the hints made there are those of the laptop. In every proof of a real model the container's
@@ -294,12 +294,12 @@ check and the quick suite passed there. What they found, and what was changed fo
 | Found | Changed |
 |---|---|
 | "A machine with more CPUs is what the control points at" was not supported: M10's machine had a smaller quota than this one and was faster | reworded everywhere: the cause is not established; the quotas of the three machines and the counts of throttled periods stand beside it |
-| The machine's quota of 30.72 CPUs was under the 32 that the plan asks for, and nothing said so | said under "How it was run" and in "Open, for the owner", 9 |
+| The machine's quota of 30.72 CPUs was under the 32 that the plan asks for, and nothing said so | said under "The machine" and in "Open, for the owner", 9 |
 | The seed's tag and message changed for every request, although the plan lists the derivation of the challenges under what must not change; the record did not say so | "Open, for the owner", 3 |
 | "No stop rule fired", although the rule for item 2 names "a benchmark rule read two ways" | the table of the exit test says what the session did and why, and leaves the reading to the owner |
-| For one proof the changed-bit copy did not decode, so no changed proof reached SP1's verifier for it | `scripts/m5-gpu-verify.sh` makes a further copy until one decodes and requires SP1's verifier to reject it; section 13 is the run with that script |
+| For one proof the changed-bit copy did not decode, so no changed proof reached SP1's verifier for it | `scripts/m5-gpu-verify.sh` makes a further copy until one reaches SP1's verifier and requires it to be rejected; a copy that is accepted fails the script; section 13 is the run with that script |
 | `scripts/m12-verify.sh` matched the refusal of two exchanged requests loosely, did not hold the batch to one accepted line per request, and could have lost a line of the list unnoticed | tightened: `claim-prompt`, the count of accepted requests, every line of the list gone through, no command reads the list |
-| The gains on the short request were given to item 3 alone; the programs of M12 hold items 2 and 3 | reworded in the record and in six documents: both changes, no program with one alone was proved |
+| The gains on the short request were given to item 3 alone; the programs of M12 hold items 2 and 3 | reworded in the record and in seven documents: both changes, no program with one alone was proved |
 | Figures made with the patched GPU server without the note beside them, in eleven places | the note added at each; the figure of the stages says it in the picture |
 | The release's notes set the times of M12 beside those of M9 and M10 without the control's ratio, and their "What a proof file holds" was that of M11 | both corrected |
 | A verifier of one request of a batch needs every request of it, which no document said | `INTEGRATION.md`; "Open, for the owner", 7 |
@@ -307,14 +307,23 @@ check and the quick suite passed there. What they found, and what was changed fo
 | The test of the parser's gate did not test it: without the gate it still passed | the made-up record has a run with a proof and no line `DONE`, and a serving run of each model; without the gate three tests fail |
 | Grades: shards and the permit's share called measured; arithmetic left in prose in three places; the README's CPU proofs were of the programs before M12; "every proof verified on the laptop" counted the smallest proof; two sentences on batches still said "in the executor" only | corrected; the CPU proofs are those of this record |
 
+A second round, by the same two verifiers at commit `1b80b6c`: every finding of the first round fixed, or
+stated as left; again no wrong number, and the proofs verified and the quick suite passed in both clones.
+Changed after it: a detail of the rental's offer taken out of this record and of the log; the README's row of a
+batch placed under the row it is compared with; the further copy of a changed proof goes on to the next byte
+after any refusal that is not SP1's verifier's, and an accepted copy fails the script, with a test; section 13
+taken from a run at a commit that holds its scripts; the sentence on SP1's own zkVM added to the roadmap;
+four wordings.
+
 Not changed: `scripts/m12-gpu-all.sh` does not hold the quota to the plan's 32 (the script is left as the
 machine ran it; "Open", 9); `scripts/m12-verify.sh` has no test under `tests/m5`; a step name of
 `scripts/test-all.sh` still says "with the program of M7" of the exit test of M7.
 
-Seen while the fixes were tested, and not changed: one of four runs of the quick suite on the development
-machine failed in a test of milestone M8 that samples made-up CPU counters while another process writes them
+Seen while the fixes were tested, in the session, with its output not kept in this record, and not changed:
+two of about ten runs of these tests on the development machine, while other work ran on it, failed in a test of milestone M8 that samples made-up CPU counters while another process writes them
 (`tests/m5/test_scripts.py`, `test_the_samples_of_the_cpus`: a share of 55.6 where 50.0 is expected). It reads
-two files that are not written in one step, so it depends on timing; it passed in the runs before and after.
+two files that are not written in one step, so it depends on timing; it passed in the other runs, and in
+both verifiers' clones. A suite that can fail this way is worth a fix before the repository is public.
 
 ## Open, for the owner
 
@@ -330,8 +339,9 @@ two files that are not written in one step, so it depends on timing; it passed i
    configuration R5.
 3. **The seed of the check changed for every request, a single one too.** "What must not change" in the plan
    names the derivation of the challenges. Item 2 changed the message that is hashed into the seed: its tag is
-   `intgpt2-check-v3` where it was `v2`, and it holds the number of requests and each request's prompt and reply
-   (`crates/check/src/challenge.rs`; SPEC-0002, section 6). So the challenge vectors of one request alone are
+   `intgpt2-check-v3` where it was `v2`, and it holds the number of requests, a new field, before the prompt and
+   the reply of each, which it held before for the one request (`crates/check/src/challenge.rs`; SPEC-0002,
+   section 6). So the challenge vectors of one request alone are
    other numbers than with the programs of M9 and M10; how they are derived from the seed, the field and the
    three checks are as they were. The session took this as part of "the claim's new encoding" of item 2 and
    did not stop for it; `research/log.md` and SPEC-0002 say it, and it is listed here for the owner.

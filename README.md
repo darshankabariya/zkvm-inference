@@ -155,8 +155,8 @@ request of 16 + 16 tokens, one proof of each:
 | The program before, proved again (the control) | 567.112 s | 1,652.159 s | measured |
 | That machine beside the machines of the earlier proofs, same program and settings | 1.328 times as long | 1.191 times as long | derived |
 | The new programs: the check's pass over a weight matrix in blocks of rows, and a claim that may hold several requests | 540.375 s, 0.953 times the time; 559 shards against 594 | 1,165.405 s, 0.705 times the time; 1,230 shards against 1,873 | times measured; shards counted; ratios derived |
-| The new programs with the patched GPU server | 536.780 s | 1,162.088 s | measured |
 | SP1's GPU server with this repository's patch, both models together | 0.996 times the time of the released server | | derived from four proofs |
+| The new programs with the patched GPU server | 536.780 s | 1,162.088 s | measured |
 | Eight requests in one proof, the patched GPU server, per request of a batch | 879.427 s, so 109.928 s per request, 4.88 times cheaper than the one of the row above | 1,974.469 s, so 246.809 s per request, 4.71 times cheaper than the one of the row above | times measured; per request and ratios derived |
 
 - **The pass in blocks** was made for the model with the large vocabulary: SP1 cuts a run into shards and

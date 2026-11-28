@@ -153,8 +153,8 @@ the table of what the model touched, and every document that a result contradict
 | Proving, one L40S each, other machines | 5,254.337 s | 2,484.701 s | 2.115 | measured, one proof each; ratio derived |
 | Shards of the execution | 6,858 | 3,548 | 1.933 | measured; ratio derived |
 
-**A large vocabulary cost more proving time than its prover gas predicted, until the check's pass was
-reworked.** The table is of the programs as they were when the second model was added. Its proof took 1.186
+**A large vocabulary cost more proving time than its prover gas predicted, with the programs as they were
+then.** The table is of the programs as they were when the second model was added. Its proof took 1.186
 times GPT-2's proving time scaled by the ratio of gas, and the proof of 16 + 16 tokens 1.498 times (derived).
 What grew was the number of shards. As far as it was read in SP1's source, a shard ends when its trace reaches
 a size, and every word of memory that a shard touches for the first time adds to that trace; the check's one
@@ -162,10 +162,10 @@ pass over a weight matrix went column by column, and for a head matrix of 262,14
 touched words that were new to the shard (`research/evidence/sp1-findings.md`, section H16). The two models
 had also been proved on different machines.
 
-The pass was then reworked for both models, block after block of 1,024 rows, and both were proved on one
-machine (`research/runs/M12-exit-test.md`; `python3 -I model/m12_stage2.py --proofs`):
+The pass was then reworked for both models, block after block of 1,024 rows, in the same new programs that
+let a claim hold several requests, and both were proved on one machine (`research/runs/M12-exit-test.md`; `python3 -I model/m12_stage2.py --proofs`):
 
-| On one machine, the reworked pass | Gemma 3 270M | GPT-2 124M | The first over the second | Grade |
+| On one machine, the new programs | Gemma 3 270M | GPT-2 124M | The first over the second | Grade |
 |---|---|---|---|---|
 | 16 + 16 tokens, the new program (the reworked pass and a claim of several requests) against the same model's program before | 0.705 times the time; 1,230 shards against 1,873 | 0.953 times the time; 559 shards against 594 | | measured, one proof each; ratios derived |
 | Proving the full request | 5,627.036 s | 3,185.269 s | 1.767 | measured, one proof each; ratio derived |

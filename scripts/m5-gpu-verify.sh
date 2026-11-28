@@ -135,8 +135,10 @@ case_ "REFUSED public-values:" --proof "$C/public-values.proof" --request "$C/re
 # proofs of 16 + 16 tokens).
 case_ "REFUSED proof:|REFUSED file: not a proof file: the bytes are not the encoding" --proof "$C/flipped.proof" --request "$REQUEST" --commitment "$COMMITMENT" ${E[@]+"${E[@]}"}
 # Where that copy did not decode, no changed proof has reached SP1's verifier yet. A further copy is made
-# with one bit of a later byte changed, one byte after the other, until a copy decodes; SP1's verifier must
-# reject it. This belongs to the case above and is not counted as another.
+# with one bit of a later byte changed, one byte after the other, until SP1's verifier rejects one (a copy
+# refused before it reaches SP1's verifier, as no proof file or for its public values, leads to the next
+# byte). A copy that is accepted fails the script. This belongs to the case above and is not counted as
+# another.
 if tail -1 "$C/case.txt" | grep -q '^REFUSED file: not a proof file: the bytes are not the encoding'; then
   reached=0
   for k in $(seq 1 64); do
@@ -154,11 +156,14 @@ PY
         echo "a further copy, with one bit of the byte $k after the middle changed, decodes, and SP1's verifier rejects it:"
         echo "$last" | scrub
         reached=1; break ;;
-      1:"REFUSED file:"*) ;;
-      *) echo "$last" | scrub; break ;;
+      1:"REFUSED "*) ;;
+      *) echo "$last" | scrub
+         echo "CASE $CASES FAIL: a copy of the proof with one bit of the byte $k after the middle changed was not refused, exit code $code"
+         reached=2; break ;;
     esac
   done
-  [ "$reached" = 1 ] || { echo "CASE $CASES FAIL: no changed copy of the proof reached SP1's verifier"; FAULTS=$((FAULTS + 1)); }
+  [ "$reached" != 0 ] || echo "CASE $CASES FAIL: no changed copy of the proof reached SP1's verifier"
+  [ "$reached" = 1 ] || FAULTS=$((FAULTS + 1))
 fi
 case_ "REFUSED file:" --proof "$C/half.proof" --request "$REQUEST" --commitment "$COMMITMENT" ${E[@]+"${E[@]}"}
 case_ "REFUSED file:" --proof "$C/short.proof" --request "$REQUEST" --commitment "$COMMITMENT" ${E[@]+"${E[@]}"}

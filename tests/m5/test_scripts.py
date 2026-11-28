@@ -907,6 +907,7 @@ class GpuVerify(unittest.TestCase):
         with open(self.judge, "w", encoding="ascii") as f:
             f.write(judge.replace('echo "REFUSED ${REASON:-$word}: a stand-in"',
                                   'if [ "$word" = proof ] && [ -z "${more:-}" ]; then echo "REFUSED ${FLIPPED}"; exit 1; fi\n'
+                                  'if [ "$word" = proof ] && [ -n "${ACCEPT_MORE:-}" ]; then echo "VERIFIED"; exit 0; fi\n'
                                   'if [ "$word" = proof ] && [ -n "${MORE:-}" ]; then echo "REFUSED ${MORE}"; exit 1; fi\n'
                                   '  echo "REFUSED ${REASON:-$word}: a stand-in"'))
         out = self.start(self.proof, FLIPPED="file: not a proof file: the bytes are not the encoding of what they say")
@@ -927,6 +928,20 @@ class GpuVerify(unittest.TestCase):
         self.assertNotEqual(out.returncode, 0)
         self.assertIn("FAIL: no changed copy of the proof reached SP1's verifier", out.stdout)
         self.assertIn("VERIFIER cases=11 faults=1", out.stdout)
+        # A further copy refused for another reason leads to the next byte, and so to the same end.
+        out = self.start(self.proof, FLIPPED="file: not a proof file: the bytes are not the encoding of what they say",
+                         MORE="public-values: a stand-in")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("FAIL: no changed copy of the proof reached SP1's verifier", out.stdout)
+        # A further copy that the verifier accepts: a changed proof accepted, which must fail the script.
+        out = self.start(self.proof, FLIPPED="file: not a proof file: the bytes are not the encoding of what they say",
+                         ACCEPT_MORE="1")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("FAIL: a copy of the proof with one bit of the byte 1 after the middle changed was not refused, "
+                      "exit code 0", out.stdout)
+        self.assertNotIn("no changed copy of the proof reached", out.stdout)
+        self.assertIn("VERIFIER cases=11 faults=1", out.stdout)
+        self.assertNotIn("M5 GPU PROOF VERIFIED", out.stdout)
         out = self.start(self.proof, FLIPPED="file: not a proof file: io error: unexpected end of file")
         self.assertNotEqual(out.returncode, 0)
         self.assertIn("VERIFIER cases=11 faults=1", out.stdout)

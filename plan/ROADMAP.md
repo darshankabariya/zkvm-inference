@@ -59,8 +59,8 @@ and kept as the baseline. **Result:** measured on 16 + 16 tokens; the full reque
 projection instead of computing it. **State: done for two models; its last items were milestone M12, done on
 28 Nov 2026, before the release (`DECISIONS.md`, D-017).** **Result:** the full request of GPT-2 124M at
 9.93 x 10^4 times serving and of Gemma 3 270M at 1.27 x 10^5, both proved and served on one machine with the
-programs of M12 and a patched build of SP1's GPU server, which is not SP1's code and showed no gain (derived;
-one proof each). Before M12, on two other machines: 8.02 x 10^4 and 1.20 x 10^5. The
+programs of M12 and a patched build of SP1's GPU server, which is not SP1's code and showed no gain; the
+zkVM, its proof system and its verifier are SP1's own (derived; one proof each). Before M12, on two other machines: 8.02 x 10^4 and 1.20 x 10^5. The
 machine of M12 proved the programs before M12 1.328 and 1.191 times as slowly as those machines had, so the
 newest multiples are higher although the programs are cheaper (`../research/runs/M12-exit-test.md`).
 

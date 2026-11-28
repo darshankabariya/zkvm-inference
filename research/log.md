@@ -2850,7 +2850,7 @@ claim. Gemma 3 270M is Google's model, released under the Gemma Terms of Use (ht
 - **The release's proofs are patched-server proofs.** If the release should hold proofs made with SP1's
   released server, both full requests must be proved again: a stated cost and a go-ahead first.
 - **Why the machine proved more slowly is not established.** Its quota of 30.72 CPUs was under the 32 the plan
-  asked for (the offer listed 32; the script read 30.72 once it ran), and lies between M9's 40.96 and M10's
+  asked for (the script read 30.72 once it ran), and lies between M9's 40.96 and M10's
   30.60; the quota held its processes back in far more periods than on those machines. On the roadmap as
   "later": find out which property of a machine matters before the next rental.
 - The points of part A stand: item 3 is two rows a step, more than a reordering; a batch's requests share the
