@@ -104,9 +104,18 @@ case_() {  # expected last line starts with this, arguments of intgpt2-verify
   last="$(tail -1 "$C/case.txt")"
   echo "$last" | scrub
   CASES=$((CASES + 1))
-  case "$want:$code:$last" in
-    VERIFIED:0:VERIFIED) echo "CASE $CASES pass: accepted, exit code 0" ;;
-    REFUSED*:1:"$want"*) echo "CASE $CASES pass: refused for the expected reason, exit code 1" ;;
+  local alt ok=0
+  if [ "$want" = VERIFIED ]; then
+    [ "$code:$last" = "0:VERIFIED" ] && ok=1
+  elif [ "$code" = 1 ]; then
+    # Where two reasons are expected, they stand with `|` between them.
+    while IFS= read -r alt; do
+      case "$last" in "$alt"*) ok=1 ;; esac
+    done <<< "${want//|/$'\n'}"
+  fi
+  case "$ok:$want" in
+    1:VERIFIED) echo "CASE $CASES pass: accepted, exit code 0" ;;
+    1:*) echo "CASE $CASES pass: refused for the expected reason, exit code 1" ;;
     *) echo "CASE $CASES FAIL: expected '$want', exit code $code"; FAULTS=$((FAULTS + 1)) ;;
   esac
 }
@@ -120,7 +129,11 @@ case_ "REFUSED claim-semantics:" --proof "$PROOF" --request "$C/semantics.txt" -
 case_ "REFUSED claim-prompt:" --proof "$PROOF" --request "$C/prompt.txt" --commitment "$COMMITMENT" ${E[@]+"${E[@]}"}
 case_ "REFUSED claim-reply:" --proof "$PROOF" --request "$C/reply.txt" --commitment "$COMMITMENT" ${E[@]+"${E[@]}"}
 case_ "REFUSED public-values:" --proof "$C/public-values.proof" --request "$C/reply.txt" --commitment "$COMMITMENT" ${E[@]+"${E[@]}"}
-case_ "REFUSED proof:" --proof "$C/flipped.proof" --request "$REQUEST" --commitment "$COMMITMENT" ${E[@]+"${E[@]}"}
+# One bit of the middle byte of the file is changed. Mostly that byte is a number inside the proof, and
+# SP1's verifier rejects the proof; where it is part of the encoding, a length or the tag of a variant,
+# the file no longer decodes and is refused as no proof file (first seen at milestone M12: one of eight
+# proofs of 16 + 16 tokens).
+case_ "REFUSED proof:|REFUSED file: not a proof file: the bytes are not the encoding" --proof "$C/flipped.proof" --request "$REQUEST" --commitment "$COMMITMENT" ${E[@]+"${E[@]}"}
 case_ "REFUSED file:" --proof "$C/half.proof" --request "$REQUEST" --commitment "$COMMITMENT" ${E[@]+"${E[@]}"}
 case_ "REFUSED file:" --proof "$C/short.proof" --request "$REQUEST" --commitment "$COMMITMENT" ${E[@]+"${E[@]}"}
 case_ "REFUSED request:" --proof "$PROOF" --request "$REQUEST" --commitment "$OTHER_COMMITMENT" ${E[@]+"${E[@]}"}

@@ -893,9 +893,26 @@ class GpuVerify(unittest.TestCase):
         for word in ["claim-mode", "claim-commitment", "claim-prompt", "claim-reply", "public-values", "proof", "file"]:
             out = self.start(self.proof, WRONG=word)
             self.assertNotEqual(out.returncode, 0, word)
-            self.assertIn("FAIL: expected 'REFUSED " + word + ":'", out.stdout, word)
+            # The copy with one bit changed may be refused for one of two reasons, which the script names.
+            self.assertIn("FAIL: expected 'REFUSED " + word + ":" + ("|" if word == "proof" else "'"), out.stdout, word)
             self.assertNotIn("REFUSED\n", out.stdout)
             self.assertNotIn("M5 GPU PROOF VERIFIED", out.stdout)
+
+    def test_a_changed_bit_that_breaks_the_encoding_is_a_refusal_as_no_proof_file(self):
+        # One bit of the middle byte changed: SP1's verifier rejects the proof, or the file no longer
+        # decodes. Both pass; a third reason for that copy does not.
+        with open(self.judge, encoding="ascii") as f:
+            judge = f.read()
+        with open(self.judge, "w", encoding="ascii") as f:
+            f.write(judge.replace('echo "REFUSED ${REASON:-$word}: a stand-in"',
+                                  'if [ "$word" = proof ]; then echo "REFUSED ${FLIPPED}"; exit 1; fi\n'
+                                  '  echo "REFUSED ${REASON:-$word}: a stand-in"'))
+        out = self.start(self.proof, FLIPPED="file: not a proof file: the bytes are not the encoding of what they say")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("VERIFIER cases=11 faults=0", out.stdout)
+        out = self.start(self.proof, FLIPPED="file: not a proof file: io error: unexpected end of file")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("VERIFIER cases=11 faults=1", out.stdout)
 
     def test_a_refusal_for_another_reason_fails_the_script(self):
         out = self.start(self.proof, REASON="file")
