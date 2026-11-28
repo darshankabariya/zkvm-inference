@@ -332,11 +332,27 @@ programs of M12 on the third machine of M12, 1.11 x 10^5. `headline` in `model/p
   by the verifiers of M12. This amends D-017 in one point: of M12's two pairs of proofs of the full request, the
   release carries the pair made with SP1 as released.
 
+### D-019. Stage 3 next, starting with its costing (29 Nov 2026)
+
+By the owner, in the session that directs the build, after M12 was merged (pull request #25): Stage 3 comes next, and
+it starts with milestone M13 (`BUILD-PLAN.md`, "Milestone M13"), which costs one inner-product precompile in SP1,
+measures the path that SP1 as released allows (its 256-bit multiply-add), changes neither guest program, needs no GPU
+and spends nothing. Whether to build the precompile, in a fork of SP1, is decided on M13's result.
+
+- **The release is not affected.** M13 changes no program, so the release `v0.1.0` carries M12's proofs as D-017 and
+  D-018 have it, whenever it is made. When it is made is P-10.
+- **What building it would change**, as far as the planning session read SP1's source on 29 Nov 2026 (M13 checks
+  it): a new table changes SP1's machine, its map of recursion keys and the root of that map, which `sp1-verifier`
+  hard-codes, so proofs made with it verify only with a fork of SP1's verifier. The README's "changes nothing in its
+  zkVM, its proof system or its verifier" would no longer hold for those proofs, and every figure made with the fork
+  would say so beside it, as the figures of M12's patched GPU server do.
+
 ## Pending
 
 | Id | Decision | Options | Needed by |
 |---|---|---|---|
 | P-6 | Is hiding the weights in scope? | no (first version), later, or required | before any security statement |
+| P-10 | Does the release `v0.1.0` and going public wait for Stage 3? | (a) no: release and go public now, M13 after; (b) after M13's estimate, which needs no GPU and changes no program (1 to 2 days); (c) after the precompile is built and proved (weeks, a fork of SP1) | before the release; the planning session recommends (b) |
 
 P-1 (the name) and P-2 (the licence) were pending here until 26 Nov 2026 and are now D-012 and D-013.
 

@@ -1,9 +1,10 @@
 # Roadmap
 
-**Last reviewed: 28 Nov 2026**, after milestone M12 (Stage 2 complete): its four items are done and measured,
-on the laptop (part A) and on one rented machine (part B), and both full requests were proved again on a
-faster machine with SP1's released GPU server. By the owner's decision the release and going public
-follow M12 (`DECISIONS.md`, D-017). This
+**Last reviewed: 29 Nov 2026**, when milestone M13, the costing of Stage 3's precompile, was planned
+(`DECISIONS.md`, D-019). Before that, on 28 Nov 2026, milestone M12 (Stage 2 complete): its four items are done
+and measured, on the laptop (part A) and on one rented machine (part B), and both full requests were proved
+again on a faster machine with SP1's released GPU server. By the owner's decision the release and going public
+follow M12 (`DECISIONS.md`, D-017); whether they wait for M13 is pending (P-10). This
 is a research project: an item is here because of a measured result or an open question, and the order changes
 when a result changes what matters. `README.md` carries a summary of this file; this file is the roadmap.
 
@@ -195,17 +196,24 @@ Open:
 ## Stage 3: an inner-product precompile, and better compatibility with different models
 
 **Goal:** one operation added to the zkVM, once, for the sums that the check still does instruction by
-instruction; and a shorter path from a model to its guest program. **State: planned.** **Result: not estimated
-yet.** The rough estimate that `../docs/02-designs.md` gives for Llama 3.1 8B (2 x 10^4 to 1.5 x 10^5) was made
+instruction; and a shorter path from a model to its guest program. **State: planned; its first item is milestone
+M13, planned 29 Nov 2026.** **Result: not estimated yet.** The rough estimate that `../docs/02-designs.md` gives for Llama 3.1 8B (2 x 10^4 to 1.5 x 10^5) was made
 before anything was proved, at published prover rates; no script re-bases it on the measured proofs.
 
-- [ ] **next.** Cost one inner-product precompile on paper, through SP1's memory model. *Why:* the precompile's
+- [ ] **now, M13** (moved from next on 29 Nov 2026, the owner's decision, D-019). Cost one inner-product
+      precompile on paper, through SP1's memory model, and measure the path that SP1 as released allows, its
+      256-bit multiply-add, in the executor (`BUILD-PLAN.md`, "Milestone M13"). *Why:* the precompile's
       own cost through the zkVM's memory decides whether it gains anything, and on GPT-2's full request the
       sums it would replace were 10.63 %, 14.43 %, 9.15 % and 7.82 % of the cycles while the other values were
-      38.08 % (derived, M3). Set aside by the owner on 24 Nov 2026 until stage 2 was cheaper. *Result wanted:*
-      a script under `model/` that gives the stage its estimate.
+      38.08 % (derived, M3). Measured again with M12's programs: the sums of the checks are 37.24 % and 31.74 % of
+      the cycles of the full request of GPT-2 124M and Gemma 3 270M, and the passes over the weight matrices
+      11.64 % and 15.70 % (derived, `python3 -I ../model/m12_stage2.py`). Set aside by the owner on 24 Nov 2026
+      until stage 2 was cheaper. *Result wanted:* a script under `model/` that gives the stage its estimate.
 - [ ] **later.** Build the precompile. *Depends on:* the costing, and on a zkVM that takes it (a fork, or its
-      maintainers).
+      maintainers). *Moves up if:* M13's projection meets the owner's bar (D-019). *Read on 29 Nov 2026 by the
+      planning session, for M13 to check:* a new table changes SP1's map of recursion keys and the root that its
+      verifier hard-codes, so a fork includes `sp1-verifier`; SP1's GPU prover builds a table that has no GPU code
+      on the CPU and needs no CUDA for it (`BUILD-PLAN.md`, "Milestone M13", with file and line).
 - [ ] **next.** A third architecture, of another family. *Why:* two models show that the check's interface had
       the first model's sizes built in; a third shows whether the two functions added for the second are
       enough (`../ADDING-A-MODEL.md`).

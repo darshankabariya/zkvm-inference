@@ -1,6 +1,6 @@
 # Build plan: a first prover for GPT-2 124M (design 2)
 
-Written 21 Nov 2026; status updated the same day after milestone M0, on 22 Nov 2026 after milestones M1, M2, M3 and M4 and part A of M5, and on 23 Nov 2026 after part B of M5 and after milestone M6. Milestones M7 and M8 were added on 24 Nov 2026 (section "Milestones M7 and M8"), M9 on 25 Nov 2026 (section "Milestone M9"); status updated after M9 the same day. Milestones M10 (a second architecture) and M11 (going public) were added on 26 Nov 2026 (sections "Milestone M10" and "Milestone M11"). Architecture: `plan/ARCHITECTURE.md`.
+Written 21 Nov 2026; status updated the same day after milestone M0, on 22 Nov 2026 after milestones M1, M2, M3 and M4 and part A of M5, and on 23 Nov 2026 after part B of M5 and after milestone M6. Milestones M7 and M8 were added on 24 Nov 2026 (section "Milestones M7 and M8"), M9 on 25 Nov 2026 (section "Milestone M9"); status updated after M9 the same day. Milestones M10 (a second architecture) and M11 (going public) were added on 26 Nov 2026 (sections "Milestone M10" and "Milestone M11"), M12 (Stage 2 complete) on 28 Nov 2026, and M13 (the costing of Stage 3's precompile) on 29 Nov 2026. Architecture: `plan/ARCHITECTURE.md`.
 Time and cost figures are estimates. The times are guesses for one person working with an AI coding
 assistant; M1 is the least predictable.
 
@@ -24,6 +24,7 @@ until its exit test passes. If a stop rule fires, stop and report.
 | M10 | A second architecture | Gemma 3 270M (Google), of another family than GPT-2, proved with the same SP1, the same check (`crates/check`) and the same verifier code as GPT-2 124M: SPEC-0004 written; NumPy and native Rust agree bit for bit; fidelity report; 16 + 16 and 512 + 512 in mode checked in the executor; tamper cases of each kind refused; both requests proved on a GPU and verified on the laptop; its serving time measured, so its multiple can be stated; what the new architecture touched, file by file, with nothing under SP1, `crates/check` or the verifier's code; GPT-2's program and key unchanged | 2 to 4 days | at most US$10 of rental, after a go-ahead |
 | M11 | Going public | Every box of `PUBLIC-RELEASE-CHECKLIST.md` ticked in one pull request, among them the owner's requirements of 26 Nov 2026: the README presents the idea and four stages with their results, with animated figures; two architectures; a roadmap; guides for integrators, builders and model authors; licence files; no provider named and no dollar figure from a provider's prices | 1 to 2 days | $0 |
 | M12 | Stage 2 complete | Four items on both architectures, each done and measured or stopped by a stop rule: the GPU server takes the card's permit only when a shard's traces are ready (H15); several requests in one proof; the check's pass over a weight matrix in an order that reuses memory (H16); the programs of M9 and M10 proved again on M12's machine as a control. New programs and keys for both models, their full requests proved and verified, the release `v0.1.0` prepared with M12's proofs (D-017) | 1.5 to 2 days | at most US$10 |
+| M13 | Cost the inner-product precompile | SP1's precompile path read and recorded with file and line (H17); the check's sums through SP1's existing 256-bit multiply-add measured in the executor on both models and both requests, as a variant that is never the recorded program, with every sum the same; a script under `model/` that projects a dedicated inner-product table's cost per term and both full requests' prover gas and proving time; what a fork of SP1 must change, listed; the README's Stage 3 states the estimate or why there is none; both programs of M12 and their keys unchanged (D-019) | 1 to 2 days | $0 |
 
 Total for M0 to M6: about 9 to 15 working days and at most US$30 of GPU rental. M0 to M4 need no GPU and no money;
 neither does M7.
@@ -97,7 +98,8 @@ neither does M7.
 Zero knowledge, sampling, models larger than GPT-2, a precompile (design 3), a second zkVM, the benchmark
 adapter, and any public post. Each can follow now that M6 is done; which comes next is phase 4 of
 `ROADMAP.md`, a decision for the owner and the research session. On 24 Nov 2026 the owner chose to cut the
-cost of design 2 first, without a precompile: milestones M7 and M8 below. Design 3 is set aside for now. On 26 Nov 2026 the owner
+cost of design 2 first, without a precompile: milestones M7 and M8 below. Design 3 is set aside for now. On 29 Nov 2026, after M12, the owner made Stage 3
+next, starting with the costing of its precompile: milestone M13 (D-019). On 26 Nov 2026 the owner
 brought one more model into scope, Gemma 3 270M, before the repository goes public (milestone M10,
 D-015, model chosen by the owner the same day); larger models stay out of scope.
 
@@ -896,3 +898,148 @@ in a tracked file. Confirm at the end that no instance is left running.
 - No change to SP1 other than the GPU server's patch.
 - A proof that fails twice on a machine: give it back and try at most one other offer.
 - If something needs the owner's decision, stop that part, give back any rented machine, and write the question down.
+
+## Milestone M13: cost the inner-product precompile (planned 29 Nov 2026)
+
+Planned by the session that directs the build, on the owner's decision of 29 Nov 2026 in that session
+(`DECISIONS.md`, D-019): after M12, Stage 3 comes next, and it starts by costing its precompile. M13 starts after
+this plan's pull request is merged (M12's, #25, was merged on 28 Nov 2026), in a new session. It needs no GPU and no
+money, and it changes neither guest program, so the release `v0.1.0`, which carries M12's proofs, stays valid
+whether it is made before, during or after M13 (`DECISIONS.md`, P-10).
+
+**The question.** Would one inner-product operation added to SP1 make a full request cheaper to prove, by how much,
+and what would adding it take? M13 answers with a measured figure where SP1 as released allows one, a projection
+from a script where it does not, and a list of what a fork must change. Building the precompile is not planned: the
+owner decides on M13's result.
+
+### What is known before starting (with sources)
+
+Where the cycles of a full request go with M12's programs (measured regions; shares derived by
+`python3 -I model/m12_stage2.py`, "where the cycles of one request go"):
+
+| Part of one request of 512 + 512 tokens | GPT-2 124M | Gemma 3 270M | Replaced by an inner-product operation? |
+|---|---|---|---|
+| the sums of the checks | 37.24 % | 31.74 % | yes |
+| the one pass over every weight matrix | 11.64 % | 15.70 % | yes |
+| everything between the products, the models' own code | 36.95 % | 31.72 % | no |
+| the digest of the hints (Poseidon2) | 7.00 % | 7.08 % | no |
+| the other rows of the same table | the rest | the rest | no |
+
+- If the replaced parts cost nothing, about half the cycles remain: about 1.96 and 1.90 times fewer cycles (the
+  planning session's arithmetic on these shares; M13's script derives it). Proving time follows prover gas, not
+  cycles, and gas did not predict time across programs at M10 (`research/evidence/sp1-findings.md`, H16).
+- One multiply-accumulate of the check (one term, both challenges) takes 18.0 to 19.9 cycles in the loops of the
+  full request (M3; `docs/05-open-questions.md`, Q2), and one row of an RV64IM instruction 0.55 to 1.61 PGU
+  (`sp1-findings.md`, C6).
+- **SP1's precompiles** (`sp1-findings.md`, G): a system call plus a table compiled into the machine, so a new one
+  changes the verifying keys and the recursion circuits. SP1 ships none for vectors or inner products. Its 256-bit
+  operations include `syscall_uint256_mul_with_carry`, a x b + c with the high half returned
+  (`sp1-zkvm-6.10.0/src/syscalls/uint256_ops.rs`, line 52), whose events stay in the shard that issued them
+  (`retained_events_presets`); deferred precompile events pay a global row per call and two per address they touch.
+- **Memory** (`sp1-findings.md`, D2, D3 and H14): every access carries 9 columns, 2 memory interactions and 2 byte
+  lookups; each distinct word a shard touches adds 502 trace cells (one local memory row and two global rows), and a
+  word that a system call touched pays them again when an instruction next touches it in the shard.
+- **The GPU prover needs no CUDA for a new table** (read by the planning session on 29 Nov 2026 in the clone of tag
+  `v6.10.0` under the ignored `attachments/raw/sp1-src/`): a table without a GPU trace generator is built on the CPU
+  and copied to the card (`sp1-gpu/crates/tracegen/src/lib.rs`, lines 60 to 110 and 163), and the constraints of
+  every table are compiled to bytecode that generic kernels interpret (`sp1-gpu/crates/zerocheck/src/prover.rs`,
+  lines 1 to 7).
+- **Recursion fixes the set of tables** (read the same day). The map of allowed recursion keys is built from the core
+  machine's shape (`sp1-prover-6.10.0/src/shapes.rs`, `build_vk_map`, lines 471 to 520). The release ships it as
+  `src/vk_map.bin`, 7,434,488 bytes, which the planning session reads as 185,862 keys (8 bytes, then 40 per key: the
+  rule by which the 400,008 bytes of `vk_map_dummy.bin` hold 10,000; M13 checks it). `sp1-verifier` hard-codes the
+  map's root (`sp1-verifier-6.10.0/src/lib.rs`, lines 21 to 28), and its verifier of compressed proofs requires each
+  proof's recursion key to be in it (`src/compressed/internal.rs`, lines 55 and 123 to 141). A new table therefore
+  needs a new map, a fork of `sp1-verifier` with its root, and `crates/verifier` built against that fork. SP1's own
+  test builds a smaller map from the shapes one proof used and proves with it (`shapes.rs`, `test_build_vk_map`,
+  lines 1037 to 1130, behind the feature `experimental`).
+- Every table of the core machine has a supervisor and a user variant (`crates/core/machine/src/riscv/mod.rs`, lines
+  307 to 309 and 440 to 441, in the clone).
+- Licence: SP1 and its GPU prover are under MIT or Apache-2.0 (`sp1-findings.md`, H1). SP1's security model asks
+  users for "the official release's circuits, verification keys, and verifier configuration" (G).
+
+**What the planning session expects, as estimates and not results.** The 256-bit operation gains little or nothing:
+each call reads and writes operands of four words each, against about three loads per term in the loop. A dedicated
+table: about 1.3 to 1.7 times less on the full request, against a ceiling of about 2. The largest part of building
+one would be the recursion key map and the verifier's root, not the table. M13's figures replace each of these.
+
+### What must not change
+
+- Both guest programs of M12 and their keys (`crates/verifier/program.txt`, `crates/verifier-gemma3/program.txt`),
+  held by `crates/sp1/tests/program.rs` and `crates/sp1/tests/gemma3.rs`. Any variant M13 builds is behind a feature, as M7's
+  `hints-keccak` was, and is never the recorded program. The release's two proofs verify with `main`'s verifiers at
+  the end as at the start.
+- SP1: the pinned crates `=6.10.0`. M13 builds no fork of SP1 and builds or runs nothing from `attachments/raw/`
+  (`CLAUDE.md`); the clone there is read only.
+- The check's mathematics (`specs/SPEC-0002-checked-matmul.md`): a variant gives every sum of the check bit for bit,
+  which a test shows.
+- The README's measured results; only its Stage 3 lines and its roadmap may change.
+
+### The work, on the laptop ($0)
+
+In this order. Each step ends with `scripts/test-all.sh --quick` passing and a commit, so M13 can stop after any step
+with what is done.
+
+1. **Baseline.** The quick suite on `main` at the merge of this plan, kept; the programs' tests;
+   `scripts/verify-release.sh` on the release's prepared files, if they are on the machine.
+2. **Read and record** section H17 of `research/evidence/sp1-findings.md`, each fact with file and line at
+   `d83ed91` (cargo's registry for the crates, the clone for `sp1-gpu/`): the table of the 256-bit operations
+   (columns, rows per call, memory accesses, retained or deferred); how the gas model counts a system call and the
+   words it touches (`sp1-core-executor-6.10.0/src/vm/gas.rs`; `get_chips_and_costs` in
+   `sp1-core-machine-6.10.0/src/riscv/mod.rs`); what a new table must implement and where it is registered
+   (the guide in `crates/core/machine/src/syscall/precompiles/README.md`, checked against v6); the recursion key
+   map and the verifier's root, with how long building a map takes as far as the source tells (not run); the GPU
+   prover's CPU fallback.
+3. **Measure the path that needs no fork.** A variant of the check whose sums go through
+   `syscall_uint256_mul_with_carry`, behind a guest feature. Signed values need an offset, and both challenges may
+   share one call where the bounds of `model/m3_bounds.py` allow it; the variant must give the loop's sums. In SP1's
+   executor: cycles and prover gas of both models on 16 + 16 and 512 + 512 tokens beside M12's, with the region
+   lines. Stop this step if any value differs.
+4. **Project a dedicated table**: `model/m13_precompile.py`, which imports M12's figures from `m12_stage2.py` and
+   does not copy them. In SP1's cost terms (columns, constraints, memory accesses, global rows; the gas formula of
+   C5): the prover gas per term of an inner-product table for a few call shapes (one dot of K terms per call; T dots
+   against one vector that the call reads once), with the column count as a range from a lower bound (the arithmetic
+   alone) to an upper one (limbs as in the 256-bit table); the loop's measured gas per term beside it; both full
+   requests' projected prover gas and proving time, from the seconds per PGU of M12's third machine, with H16's
+   caveat; the ceiling. Every assumption printed beside its figure. Tests on made-up input that says so, and on the
+   records.
+5. **What a fork takes**, in `docs/02-designs.md`, "From design 2 to design 3", with design 3's estimate re-based on
+   the measured proofs: the parts of SP1 a fork changes (executor, core machine and its costs, the guest's system
+   call, the prover's key map, the verifier's root); what this repository changes (`crates/check/src/field.rs`, the
+   workspaces' SP1 dependency, both programs and keys, `crates/verifier`); what the GPU prover needs; what a
+   reviewer must read (the table's constraints); an estimate in days for building it, with what it depends on.
+6. **The results written in**: the README's Stage 3 with the script's estimate and its grade, through
+   `model/public.py` (or "not estimated yet" with the reason); `plan/ROADMAP.md`'s Stage 3; `RESULTS.md` for the
+   variant's measured runs; `docs/05-open-questions.md` where a question moves.
+7. **The question for the owner**, written down and not decided: build the precompile or not, with the projection
+   for both models. The planning session's suggested bar: at least 1.3 times less projected prover gas on the full
+   request of one model.
+
+### Exit test
+
+- H17 written, each fact with file and line; where it disagrees with the reading above, the disagreement stated.
+- The 256-bit variant measured on both models and both requests, or stopped with its reason; the test that it gives
+  every sum of the loop.
+- `model/m13_precompile.py` prints the projection for both models with its assumptions; its tests run in
+  `scripts/test-all.sh --quick`.
+- The README's Stage 3, `plan/ROADMAP.md`, `docs/02-designs.md` and `RESULTS.md` updated; `python3 -I
+  model/public.py --check` and `python3 -I model/figures.py --check` pass.
+- Both programs and their keys unchanged; the release's proofs verify with `main`'s verifiers.
+- No fork built, nothing rented, SP1 unchanged.
+- `scripts/test-all.sh --quick` passes in a fresh clone. Two verifier agents that did not build it read it, each in a
+  fresh clone (at most three rounds of fixes).
+- Recorded in `research/runs/M13-exit-test.md` and `research/log.md`; a pull request.
+
+**Stop rules.**
+- A variant changes a value the check computes: stop that step.
+- A change reaches a recorded program or its key: undo it. M13 changes neither.
+- The costing needs a figure that only a fork could measure: give a range with its assumption; do not build the fork.
+- Anything that needs the owner (building the precompile, the timing of the release): write the question down.
+
+### After M13, if the owner decides to build (not planned)
+
+A next milestone would build the table in a fork of SP1 on the laptop: the system call and its cost entry first, so
+that the executor measures the gain before any proof; then the table's constraints and its tests, CPU proofs of the
+synthetic models, the recursion key map and the verifier's root. About 4 to 8 days, longer if the key map resists
+(estimate). The one after would prove both models on one rented L40S, the fork's GPU server built there, in about 6
+to 10 GPU-hours (estimate). Each needs its own plan, and the second a stated cost and a go-ahead.
