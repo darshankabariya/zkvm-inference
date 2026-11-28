@@ -8,11 +8,21 @@
 # `sha256sum -c SHA256SUMS`):
 #
 #   bash m12-gpu-all.sh [--cap-hours H] [--foreground] [--skip-serving] [--only-setup]
+#                       [--released-only] [--skip-batch] [--skip-executor] [--min-cpus N] [--gate-control S]
 #
 #   --cap-hours H    start no proof that would not end within H hours of the start (default 6)
 #   --foreground     do not go to the background
 #   --skip-serving   leave the two serving runs out
 #   --only-setup     stop after the set-up and the build of the patched server
+#   --released-only  do not build the patched GPU server: every proof with SP1's released one
+#   --skip-batch     leave the batches of eight requests out
+#   --skip-executor  leave the executor run of two full requests out
+#   --min-cpus N     stop before the set-up if the container's quota is under N CPUs (the plan of M12
+#                    asks for 32; the first machine of part B had 30.72, which this script only printed)
+#   --gate-control S stop after the control of GPT-2 124M if it took more than S seconds: the machine
+#                    is then not the one wanted, and nothing more is made on it
+# The last five were added for the second machine of part B (research/runs/M12-exit-test.md): the
+# full requests proved again on a machine that the control shows to be as fast as that of M9.
 #
 # Without --foreground it starts itself again in the background with nohup and prints the name of
 # its log, m12-all.log in the bundle's folder. The last line of that log is `M12 ALL DONE: ...` or
@@ -65,6 +75,11 @@ CAP_HOURS=6
 FOREGROUND=0
 SERVING=1
 ONLY_SETUP=0
+RELEASED_ONLY=0
+BATCH=1
+EXECUTOR=1
+MIN_CPUS=0
+GATE=""
 ARGS=("$@")
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -72,11 +87,18 @@ while [ "$#" -gt 0 ]; do
     --foreground) FOREGROUND=1 ;;
     --skip-serving) SERVING=0 ;;
     --only-setup) ONLY_SETUP=1 ;;
+    --released-only) RELEASED_ONLY=1 ;;
+    --skip-batch) BATCH=0 ;;
+    --skip-executor) EXECUTOR=0 ;;
+    --min-cpus) MIN_CPUS="${2:-}"; shift ;;
+    --gate-control) GATE="${2:-}"; shift ;;
     *) echo "unknown argument $1 (see the top of this script)" >&2; exit 2 ;;
   esac
   shift
 done
 case "$CAP_HOURS" in ''|*[!0-9]*|0) echo "--cap-hours: a whole number of hours" >&2; exit 2 ;; esac
+case "$MIN_CPUS" in ''|*[!0-9]*) echo "--min-cpus: a whole number of CPUs" >&2; exit 2 ;; esac
+case "$GATE" in *[!0-9]*) echo "--gate-control: a whole number of seconds" >&2; exit 2 ;; esac
 
 LOG="$BUNDLE/m12-all.log"
 if [ "$FOREGROUND" = 0 ]; then
@@ -136,6 +158,10 @@ echo "memory.max of the container: $(cat /sys/fs/cgroup/memory.max 2>/dev/null |
 df -Pk /dev/shm | tail -1 | awk '{ print "/dev/shm:", $2, "KiB" }'
 uname -srm
 MEM_GB="$(awk '/^MemTotal/ { printf "%d", $2 / 1048576 }' /proc/meminfo)"
+# The CPUs that the container may use: its quota over its period, or every CPU where there is no quota.
+QUOTA_CPUS="$(awk -v n="$(nproc)" '{ if ($1 == "max" || $2 + 0 == 0) printf "%.2f", n; else printf "%.2f", $1 / $2 }' /sys/fs/cgroup/cpu.max 2>/dev/null || nproc)"
+echo "the container may use $QUOTA_CPUS CPUs; asked for: at least $MIN_CPUS"
+awk -v q="$QUOTA_CPUS" -v m="$MIN_CPUS" 'BEGIN { exit !(q + 0 >= m + 0) }' || stop "the container's quota is $QUOTA_CPUS CPUs, under the $MIN_CPUS asked for"
 
 # ---------------------------------------------------------------------------------------------
 # Set-up
@@ -159,9 +185,15 @@ echo "== $(now) set-up: the baseline checkout and the patched GPU server, side b
 # script that uses apt-get: cmake, Go, clang with libclang, pkg-config, the headers of OpenSSL; and xz
 # for the archive of the results.
 export DEBIAN_FRONTEND=noninteractive
-apt-get install -y -q --no-install-recommends cmake golang-go clang libclang-dev pkg-config libssl-dev xz-utils \
-  > "$RES/apt-server.log" 2>&1 || echo "NOTE: apt-get could not install every package the server's build needs"
-( cd "$NEW" && M12_NO_APT=1 scripts/m12-gpu-server-build.sh --out "$BUNDLE/server" ) > "$RES/server-build.log" 2>&1 &
+if [ "$RELEASED_ONLY" = 1 ]; then
+  apt-get install -y -q --no-install-recommends xz-utils > "$RES/apt-server.log" 2>&1 || echo "NOTE: apt-get could not install xz"
+  echo "the patched GPU server is not built: --released-only" > "$RES/server-build.log"
+  false &
+else
+  apt-get install -y -q --no-install-recommends cmake golang-go clang libclang-dev pkg-config libssl-dev xz-utils \
+    > "$RES/apt-server.log" 2>&1 || echo "NOTE: apt-get could not install every package the server's build needs"
+  ( cd "$NEW" && M12_NO_APT=1 scripts/m12-gpu-server-build.sh --out "$BUNDLE/server" ) > "$RES/server-build.log" 2>&1 &
+fi
 BUILD=$!
 # The baseline's own set-up, with the guest programs of M7 and M10 and the same weights files.
 mkdir -p baseline-bundle
@@ -307,6 +339,11 @@ twice m12-smallest "$NEW" gpt2 smallest released
 echo "== $(now) the control (item 4): the programs of M9 and M10, the released server"
 twice control-gpt2 "$OLD" gpt2 16x16 released --skip-smallest
 C_GPT2="$(prove_s "$OLD" gpt2 "$DONE_LABEL")"
+if [ -n "$GATE" ]; then
+  echo "GATE: the control of GPT-2 124M took $C_GPT2 s; the gate is $GATE s"
+  awk -v t="$C_GPT2" -v g="$GATE" 'BEGIN { exit !(t + 0 <= g + 0) }' \
+    || stop "the control of GPT-2 124M took $C_GPT2 s, more than the $GATE s of the gate: nothing more is made on this machine"
+fi
 twice control-gemma3 "$OLD" gemma3 16x16 released --skip-smallest
 C_GEMMA="$(prove_s "$OLD" gemma3 "$DONE_LABEL")"
 echo "CONTROL prove_s gpt2=$C_GPT2 gemma3=$C_GEMMA"
@@ -371,6 +408,7 @@ echo "== $(now) a batch of eight requests of 16 + 16 tokens in one proof (item 2
 gas() { sed -n "s/^$1 //p" "$BUNDLE/gas.lines"; }
 scaled() { awk -v t="$1" -v a="$2" -v b="$3" 'BEGIN { printf "%d", t * a / b + 0.5 }'; }
 for model in gpt2 gemma3; do
+  [ "$BATCH" = 1 ] || { echo "batch of 8, $model: left out (--skip-batch)"; done_line "skipped batch8-$model"; continue; }
   [ "$model" = gpt2 ] && t="$N_GPT2" || t="$N_GEMMA"
   if enough "batch of 8, $model" "$(scaled "$t" "$(gas "$model-8x16x16")" "$(gas "$model-16x16")")"; then
     best "batch8-$model" "$NEW" "$model" 8x16x16 --skip-smallest
@@ -380,7 +418,9 @@ for model in gpt2 gemma3; do
 done
 
 echo "== $(now) the executor: two requests of 512 + 512 tokens of the second model"
-if [ "$(left)" -ge 1800 ]; then
+if [ "$EXECUTOR" = 0 ]; then
+  echo "left out (--skip-executor)"; done_line "skipped executor-gemma3-2x512x512"
+elif [ "$(left)" -ge 1800 ]; then
   ( cd "$NEW"
     cp tests/requests/gemma3-512x512.txt out/m12/gemma3/requests/2x512x512.1.txt
     cp tests/requests/gemma3-512x512-b.txt out/m12/gemma3/requests/2x512x512.2.txt
