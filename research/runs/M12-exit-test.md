@@ -2962,13 +2962,13 @@ Darwin 24.6.0 arm64
 $ rustc --version
 rustc 1.100.0 (0ef1bc386 2026-11-09)
 $ git rev-parse HEAD
-6d4eb08620e1593bca73c9e918ac69974faf2692
+51c0f74cc641c7266e751d3ad2277380ec5b5752
 $ git -C <repo>/out/m12/baseline-clone rev-parse HEAD
 69d6616ee1dc97ba6e3f56a92dd45eb7362d6438
 $ env -u PROTOC cargo build --release --locked --manifest-path crates/verifier/Cargo.toml 2>&1 | grep -E '^(warning|error|    Finished)'
-    Finished `release` profile [optimized] target(s) in 0.05s
+    Finished `release` profile [optimized] target(s) in 0.12s
 $ env -u PROTOC cargo build --release --locked --manifest-path crates/verifier-gemma3/Cargo.toml 2>&1 | grep -E '^(warning|error|    Finished)'
-    Finished `release` profile [optimized] target(s) in 0.04s
+    Finished `release` profile [optimized] target(s) in 0.11s
 $ grep -v '^#' crates/verifier/program.txt crates/verifier-gemma3/program.txt
 crates/verifier/program.txt:sp1 6.10.0
 crates/verifier/program.txt:circuit v6.1.0
@@ -3405,6 +3405,10 @@ files in place under their release names, so that it downloads nothing: the rele
 are the proofs of the runs `full-gpt2` and `full-gemma3` of section 9. Rust's crates were already downloaded.
 `model/public.py` reads the times of this section.
 
+`scripts/m5-gpu-verify.sh`, which this script calls, was hardened after this run (the verifiers' rounds). With
+the scripts of commit `51c0f74`, in the working copy, `scripts/verify-release.sh` ended with the same last line;
+that run's times are not quoted.
+
 ```
 $ /usr/bin/time -l scripts/verify-release.sh
 
@@ -3607,16 +3611,16 @@ BOTH PROOFS VERIFIED, 10 CHANGED CASES REFUSED FOR EACH
              3457432  peak memory footprint
 ```
 
-### 17. `scripts/test-all.sh --quick` after part B, in a fresh clone
+### 17. `scripts/test-all.sh --quick` after part B and the verifiers' rounds, in a fresh clone
 
-A clone outside the working copy, at the commit that holds part B's results. The steps and the end of the
-output (the whole output is kept outside git). Step 1 holds the figures of `README.md` and `INTEGRATION.md` to
-the records, this one among them, and step 9 requires every line of `model/m12_stage2.py --proofs` to stand in
-this record.
+A clone outside the working copy, at the last commit that changed a script or a test. The steps and the end of
+the output (the whole output is kept outside git). Step 1 holds the figures of `README.md` and `INTEGRATION.md`
+to the records, this one among them, and step 9 requires every line of `model/m12_stage2.py --proofs` to stand
+in this record. The same suite had passed in fresh clones at the commits `0388496` and `1b80b6c`.
 
 ```
-$ git clone -q <the working copy of this repository> clone && cd clone && git checkout -q 0388496 && git rev-parse HEAD
-0388496e160e96e6eeae11987035d0584d63a163
+$ git clone -q <the working copy of this repository> clone && cd clone && git checkout -q 51c0f74 && git rev-parse HEAD
+51c0f74cc641c7266e751d3ad2277380ec5b5752
 $ git status --short | wc -l
 0
 $ scripts/install-protoc.sh
@@ -3640,7 +3644,7 @@ $ scripts/test-all.sh --quick
 === 16/18 M7 exit test, GPT-2 124M in the guest with the program of M7: skipped (--quick)
 === 17/18 M10 exit test, part A, the integer Gemma 3 270M: skipped (--quick)
 === 18/18 M12 exit test, part A, the new pass and several requests in one proof: skipped (--quick)
-wall time of this script: 442 s
+wall time of this script: 533 s
 ALL TESTS PASSED
 EXIT 0
 ```
@@ -3829,8 +3833,8 @@ measured inputs: research/runs/M12-exit-test.md (part B: the machine's log, proo
 ```
 
 ```
-$ python3 -I model/m12_stage2.py --touched 0388496e160e96e6eeae11987035d0584d63a163
-== what milestone M12 touched, by area: git diff --numstat 69d6616..0388496e160e96e6eeae11987035d0584d63a163 (derived)
+$ python3 -I model/m12_stage2.py --touched 51c0f74cc641c7266e751d3ad2277380ec5b5752
+== what milestone M12 touched, by area: git diff --numstat 69d6616..51c0f74cc641c7266e751d3ad2277380ec5b5752 (derived)
    area                                                  files  lines added   removed
    the check: its code                                       4          292        62
    the check: its tests                                      2           35         1
@@ -3843,13 +3847,13 @@ $ python3 -I model/m12_stage2.py --touched 0388496e160e96e6eeae11987035d0584d63a
    the Python side                                           3          118        24
    specifications                                            2          145        22
    the patch to SP1's GPU server                             1          126         0
-   scripts                                                  14        1,456        48
-   the cost model                                            6        1,028        33
-   tracked test data                                        30          945       555
-   records, evidence and the log                             4        3,969         0
-   planning                                                  4          161        21
-   the release's files                                       3           29        11
-   documents at the top and under docs/                     12          554       117
-   in all                                                  109       11,248     1,314
+   scripts                                                  14        1,491        48
+   the cost model                                            6        1,048        40
+   tracked test data                                        30        1,009       555
+   records, evidence and the log                             4        4,131         0
+   planning                                                  4          173        21
+   the release's files                                       3           39        16
+   documents at the top and under docs/                     12          579       119
+   in all                                                  109       11,576     1,328
    nothing under SP1: its crates are pinned at =6.10.0 as before; the patch to its GPU server is a file of this repository, applied on the rented machine only
 ```
