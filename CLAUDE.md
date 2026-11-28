@@ -89,7 +89,10 @@ the conversation that produced a file must be able to follow it.
   with its requests, where the cycles go, with `--touched` what M12 touched, and with `--proofs`, through
   `m12_proofs.py`, the proofs of its part B from the machine's log in the record (the control, the two GPU
   servers, the batches, the full requests with their own serving runs), and with `--proofs
-  research/runs/M12-full-requests.md` those of the machines after it, each by its heading; `public.py` derives the figures that
+  research/runs/M12-full-requests.md` those of the machines after it, each by its heading; `m13_precompile.py`
+  derives the figures of milestone M13 from SP1's source as read (with `--sp1 DIR` it also counts SP1's key files)
+  and from its record: the variant with the 256-bit multiply-add beside the programs of M12, what the loops of the
+  check cost, and the projection for a dedicated inner-product table; `public.py` derives the figures that
   `README.md` and `INTEGRATION.md` state, each from a record, and with `--check` requires them to stand there
   as printed; `figures.py` draws the four figures of `README.md` from those. A count or a rate that one script
   has is imported by the others, not copied.
@@ -101,7 +104,8 @@ the conversation that produced a file must be able to follow it.
   `M12-exit-test.md` holds milestone M12: part A on the laptop, part B on one rented machine, both serving runs
   on that machine included. `M12-full-requests.md` holds what two further machines made after it, each under a
   heading `## Machine N: `: the second a control only, the third the control and both full requests with SP1's
-  released GPU server.
+  released GPU server. `M13-exit-test.md` holds milestone M13: the baseline, the reading of SP1's source, the runs
+  of the variant in SP1's executor, the projection.
 - `scripts/` `test-all.sh` runs every test in the repository; each milestone adds its tests to it.
   `m0-exit-test.sh`, `m1-exit-test.sh`, `m2-exit-test.sh`, `m3-exit-test.sh`, `m4-exit-test.sh`,
   `m5-exit-test.sh` (part A of M5), `m7-exit-test.sh` and `m10-exit-test.sh` (part A of M10) are the exit
@@ -116,6 +120,8 @@ the conversation that produced a file must be able to follow it.
   proofs published with a release. For milestone M12: `m12-runs.sh` (the executor runs), `m12-exit-test.sh`
   (part A), and `m12-bundle.sh`, `m12-gpu-server-build.sh` and `m12-gpu-all.sh` (part B: the one script that the
   rented machine runs), and `m12-verify.sh`, which verifies here every proof of that machine's archive.
+  For milestone M13: `m13-runs.sh`, which builds the variant of both guests with the 256-bit multiply-add and its
+  self-test, runs them and the recorded programs in SP1's executor, and builds the recorded programs again.
   `m0-extra-runs.sh`, `m2-extra-runs.sh` and `m3-extra-runs.sh` make further runs beside an exit test.
   `env.sh` finds the tools and scrubs machine paths from output. A script that pipes a command into
   `tail` or `grep` sets `pipefail`.
