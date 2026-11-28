@@ -98,8 +98,9 @@ two new files in a fresh clone: section 15.
 
 1. **Decided, 28 Nov 2026: the README leads with the lowest multiple of each model** (`plan/DECISIONS.md`,
    D-018): GPT-2 124M's of M9, 8.02 x 10^4, and Gemma 3 270M's of this record, 1.11 x 10^5. GPT-2 124M's row is
-   of the program before M12, and its serving run was made on another machine than its proof; the README says
-   so under the table, with this record's 9.32 x 10^4 for the newest proof.
+   of the program before M12, and its serving run was made on another machine than its proof. By the owner's
+   instruction the README's first table carries no note on that; its table of every proof has this record's
+   9.32 x 10^4 as a row, with the notes, and `RESULTS.md` has the full account.
 2. **The release's two files are now these proofs**, the newest of each model, made with SP1's released GPU
    server (`release/v0.1.0/SHA256SUMS`). The two of the exit test, made with the patched server, are kept
    outside git and named in that record. This settles point 2 of "Open, for the owner" in the exit test's
@@ -138,6 +139,10 @@ claims and the rules of `CLAUDE.md`. Neither changed a file.
 | This record: no section 16, a reference to this section before it existed, the gate cited in the wrong section, "item 1" not explained, the two gates not explained, the script's line `BETTER server` | corrected, or explained under "How to read it" |
 | The README showed a script's name with a milestone number | replaced by a link to `RESULTS.md` |
 | The stages figure called the exit test's machine slower "than the others"; the control compares it with four machines, not with those of the first two proofs | the figure says "than its neighbours'" |
+
+After the round, on the owner's instruction, the notes on GPT-2 124M's row were taken from under the README's
+first table: they stand under its table of every proof ("Four stages"), in `RESULTS.md` and in `INTEGRATION.md`.
+The rows above that say what "the README says" are of the state before that.
 
 Not done by them: the machines' archives and the `.prove.txt` files, which are not tracked, were taken as
 given; `scripts/test-all.sh` was run by the session, not by them (section 16).
@@ -1289,6 +1294,47 @@ BOTH PROOFS VERIFIED, 10 CHANGED CASES REFUSED FOR EACH
             76746498  instructions retired
             68631501  cycles elapsed
              3768704  peak memory footprint
+```
+
+### 16. `scripts/test-all.sh --quick` in a fresh clone
+
+A clone outside the working copy, at commit `2cb0aea`, the last that changed a script or a test. The steps and
+the end of the output (the whole output is kept outside git). Step 1 holds the figures of `README.md` and
+`INTEGRATION.md` to the records, this one among them, and step 9 requires every line of
+`model/m12_stage2.py --proofs research/runs/M12-full-requests.md` to stand in this record. The same suite had
+passed in a fresh clone at commit `04038e7`, before the verifiers' round. The commit after `2cb0aea` changed
+documents only; `model/public.py --check`, `model/figures.py --check` and `tests/m5/test_m12_proofs.py` were
+run on it in the working copy and passed.
+
+```
+$ git clone -q <the working copy of this repository> clone && cd clone && git checkout -q 2cb0aea && git rev-parse HEAD
+2cb0aea9f2276ecb26700609c1302864b8a7f956
+$ git status --short | wc -l
+0
+$ scripts/install-protoc.sh
+$ scripts/m1-setup.sh --env-only
+$ scripts/test-all.sh --quick
+=== 1/18 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py, m12_stage2.py); the figures of README.md and INTEGRATION.md are those of the records (model/public.py --check), and the four figures of README.md are what model/figures.py draws from them
+=== 2/18 packed kernel equals the plain loop (model/kernels)
+=== 3/18 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field)
+=== 4/18 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host)
+=== 5/18 integer GPT-2 and integer Gemma 3, Python: primitives against the test vectors, synthetic models against plain integers; the check of the matrix products a second time in Python, on the synthetic models (convert/tests)
+=== 6/18 integer GPT-2 and integer Gemma 3, Rust: the same vectors and synthetic models, the claim encoding, the native reference of a request, the check of the matrix products and the witness, and the native side of the tamper cases with a sweep over every hint of a request (crates/model, gemma3, claim, check, host), first with overflow checks, then optimised
+=== 7/18 crates/model, crates/gemma3 and crates/check have no floating point and compile for SP1's guest target
+=== 8/18 the guest in SP1's executor, in mode plain and in mode checked, equals the native forward pass on the synthetic models; claims and hints it must refuse; the tamper cases, each refused for its reason; the guest program holds no path of this machine and is the one the verifier accepts proofs of; its inner loops can be read; the command prove with SP1's mock prover (crates/sp1, crates/guest)
+=== 9/18 the verifier on files that are no proofs and on forged ones, and its comparison of claims; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/m12_proofs.py on a made-up record; model/serving.py on made-up lines and the serving scripts (crates/verifier, tests/m5, tests/serving)
+=== 10/18 full-size M0 exit test: skipped (--quick)
+=== 11/18 M1 exit test on GPT-2 124M: skipped (--quick)
+=== 12/18 M2 exit test, GPT-2 124M in the guest, mode plain: skipped (--quick)
+=== 13/18 M3 exit test, GPT-2 124M in the guest, mode checked: skipped (--quick)
+=== 14/18 M4 exit test, the tamper cases on GPT-2 124M in the guest: skipped (--quick)
+=== 15/18 M5 exit test, part A, real proofs with SP1's CPU prover: skipped (--quick)
+=== 16/18 M7 exit test, GPT-2 124M in the guest with the program of M7: skipped (--quick)
+=== 17/18 M10 exit test, part A, the integer Gemma 3 270M: skipped (--quick)
+=== 18/18 M12 exit test, part A, the new pass and several requests in one proof: skipped (--quick)
+wall time of this script: 461 s
+ALL TESTS PASSED
+EXIT 0
 ```
 
 ### 17. The figures derived

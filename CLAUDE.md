@@ -612,9 +612,11 @@ may hold several requests (item 2). The record is `research/runs/M12-exit-test.m
 - **The release's files are those two proofs** (`release/v0.1.0/`), the newest of each model, made with SP1 as
   released. **The README's first table shows the proof with the lowest multiple of each model** (the owner's
   decision, `plan/DECISIONS.md`, D-018; `headline` in `model/public.py`): GPT-2 124M's of M9, 8.02 x 10^4, and
-  Gemma 3 270M's 1.11 x 10^5. Wherever GPT-2 124M's 8.02 x 10^4 leads, say that it is of the program before
-  M12, that its serving run was made on another machine than its proof, and what the newest proof's multiple
-  is. The proofs of M9 and M10 are kept in `out/m12/earlier-proofs` for step 6 of `scripts/m12-exit-test.sh`.
+  Gemma 3 270M's 1.11 x 10^5. By the owner's instruction in the same session the README's first table carries
+  no note on GPT-2 124M's row: the table under "Four stages" lists every proof, and its notes say which rows
+  share a serving run made on another machine than their proofs and that the newest proof of GPT-2 124M shows
+  no gain. Keep those notes, and keep the full account in `RESULTS.md`, `INTEGRATION.md` and the records: that
+  the row is of the program before M12, how it was served, and the newest proof's multiple. The proofs of M9 and M10 are kept in `out/m12/earlier-proofs` for step 6 of `scripts/m12-exit-test.sh`.
 - Tests: `scripts/test-all.sh` (`--quick` covers the pass, batches natively and in the guest, the verifier's
   comparison and the Python oracle on the synthetic models, and `model/m12_proofs.py` on two made-up records and
   on the two records); `scripts/m12-exit-test.sh` alone, after both set-ups. Figures: `model/m12_stage2.py`, with

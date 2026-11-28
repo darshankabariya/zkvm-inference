@@ -346,9 +346,11 @@ its terms.
       code and was not reviewed by Succinct Labs. Nothing says that the patch helps: it showed no gain.
 - [x] **No claim that M12 made GPT-2 124M's headline better.** The README leads with the lowest multiple of
       each model (D-018): GPT-2 124M's is M9's, of the program before M12, served on another machine than its
-      proof, and the README says so under its first table, with the newest proof's higher multiple and why it
-      is higher. Gemma 3 270M's is of the program of M12, lower than M10's, on another machine than M10's:
-      the README gives the control's ratio beside it. A multiple is of one request proved alone; the batches
+      proof. By the owner's instruction the first table carries no note on that; the README's table of every
+      proof, under "Four stages", has the newest proof of GPT-2 124M with its higher multiple as a row, and its
+      notes say which rows share a serving run made on another machine, that the newest proof shows no gain,
+      and the control's ratios. `RESULTS.md` and `INTEGRATION.md` have the full account. Gemma 3 270M's is of
+      the program of M12, lower than M10's, on another machine than M10's. A multiple is of one request proved alone; the batches
       are stated per request of a batch.
 - [x] **The release's two files were made with SP1 as released** (`research/runs/M12-full-requests.md`). The
       proofs made with the patched GPU server are named as such wherever their figures stand, and are not the

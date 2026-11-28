@@ -24,39 +24,13 @@ CPU.
 
 "Cost against serving" is the GPU time to prove one reply over the GPU time to serve it: one L40S proving
 against one L40S serving with vLLM, serving not tuned, the float model served and the integer model proved, one
-request proved alone. Gemma 3 270M was served on the machine that proved it; GPT-2 124M's row was served on
-another machine than the one that proved it. What is proved is an integer version of each model, which agrees
-with the float model's top token at 98.13 % and 95.85 % of the positions of 20 short prompts (counts measured,
-percentages derived). The two rows differ in the model, the program and the machine, so they are not a
-comparison of one thing changed. These are measurements of this repository's own programs, not a benchmark of
-SP1 or of the card.
+request proved alone. What is proved is an integer version of each model, which agrees with the float model's
+top token at 98.13 % and 95.85 % of the positions of 20 short prompts (counts measured, percentages derived).
+The two rows differ in the model, the program and the machine, so they are not a comparison of one thing
+changed. These are measurements of this repository's own programs, not a benchmark of SP1 or of the card.
 
-**Each row is the proof with the lowest multiple of its model, not always the newest.**
-
-- **Gemma 3 270M's row is its newest proof**, by the newest program, and is published with the release. Its
-  earlier proof, by the program before the last changes of stage 2, took 5,254.337 s on another machine,
-  1.20 x 10^5 times serving.
-- **GPT-2 124M's row is an earlier proof**, by the program before the last changes of stage 2. It is not
-  published with the release, and the release's verifier refuses it for its program; it verifies with the
-  code of commit `69d6616`. GPT-2 124M's newest proof, by the newest program, is the one published with the
-  release (1,276,763 bytes): it took 2,466.357 s on the machine of the Gemma row, 9.32 x 10^4 times that
-  machine's serving (measured; multiple derived). That is 0.993 times the proving time of the row above, on a
-  machine that served a reply in 0.855 times the GPU-seconds of the serving run that the row above is derived
-  with (derived). So the row above has the lower multiple because its serving run was slower, not because its
-  proof was faster. Where proving and serving are on one machine, a faster machine moves both.
-- **How much of each newest proof's time is the machine.** The machine of the Gemma row also proved the two
-  earlier programs, on a short request with the same settings: in 423.634 s and 1,278.247 s,
-  0.992 times as long (GPT-2 124M) and 0.921 times as long (Gemma 3 270M) as the machines of the two earlier
-  proofs had (derived, one proof on each). Gemma 3 270M's newest proof is faster than its earlier one by more than that;
-  GPT-2 124M's is not.
-
-The same two requests were also proved on a slower machine with a patched build of SP1's GPU server, the
-process that drives the card: 3,185.269 s and 5,627.036 s, 9.93 x 10^4 and 1.27 x 10^5 times that machine's
-serving (measured; multiples derived). [`patches/`](patches/) holds the patch, which changes when a piece of
-the proof asks for the card. It is not SP1's code and Succinct Labs has not reviewed it; it made no difference
-that one run could show (0.996 times the time of the released server, on one machine). The zkVM, its proof
-system and its verifier are SP1's own, unchanged, in every proof. Every table, with its record:
-[`RESULTS.md`](RESULTS.md).
+Each row is the proof with the lowest multiple of its model. Every proof of both models is in the table under
+[Four stages](#four-stages), and every table, with its record, in [`RESULTS.md`](RESULTS.md).
 
 ## Why this exists
 
@@ -70,10 +44,10 @@ repository is that measurement, with every number graded and every run recorded.
 
 ## Check a real proof yourself
 
-Two proofs of the full request, one per model, are published with the release `v0.1.0`, about 1.3 MB each: the
-newest proof of each model, both made on one machine with SP1 as released. Gemma 3 270M's is the proof of the
-first table; GPT-2 124M's is its newest proof, 2,466.357 s, not the earlier one of the first table. You need
-Rust, Python 3 and curl. No GPU, no weights, no SP1 toolchain.
+Two proofs of the full request, one per model, are published with the release `v0.1.0`, 1,276,763 bytes and
+1,276,765 bytes: the newest proof of each model, the last two rows of the table under
+[Four stages](#four-stages), both made on one machine with SP1 as released. You need Rust, Python 3 and curl.
+No GPU, no weights, no SP1 toolchain.
 
 ```sh
 git clone https://github.com/darshankabariya/zkvm-inference.git
@@ -130,8 +104,7 @@ The yardstick is public: the "cost vs serving" multiple of the
 [inference-proofs benchmark](https://inferenceproofs.ai/checks), on a request of 512 prompt and 512 reply
 tokens. The question is how close a general-purpose zkVM can get to 1,000 to 10,000 times serving
 ([`docs/00-question.md`](docs/00-question.md)). The lowest multiple of GPT-2 124M is 8.0 times above the upper
-end of that range, and that of Gemma 3 270M 11.1 times (derived; GPT-2 124M's is of an earlier program, with a
-serving run made on another machine than its proof, and its newest is 9.32 x 10^4: under the first table).
+end of that range, and that of Gemma 3 270M 11.1 times (derived).
 
 - [x] **Stage 1: the whole model as ordinary code in the zkVM.** The baseline. GPT-2 124M ran this way on
   16 + 16 tokens: 24,147,804,228 cycles (measured), with the native integers bit for bit. The full request was
@@ -167,13 +140,25 @@ serving run made on another machine than its proof, and its newest is 9.32 x 10^
 | GPT-2 124M, the program of the two rows above proved again: a faster machine, SP1's released GPU server | 2,466.357 s | 9.32 x 10^4 | the same |
 | Gemma 3 270M, the same, on the machine of the row above | **4,340.115 s** | **1.11 x 10^5** | the same |
 
-In bold, the row with the lowest multiple of each model. The last four rows are of the new programs on two
-machines of different speed, and each multiple of theirs is with the serving run of its own machine, so they
-are not set against the rows above them as they stand. By
-the short request proved again with the program before, the last machine took 0.992 and 0.921 times as long
-as the machines of the third and fourth rows. At those ratios GPT-2 124M's newest proof takes 1.000 times the
-time of its earlier one, no gain from the new program, and Gemma 3 270M's 0.896 times (projected, from one
-pair of runs each; [`RESULTS.md`](RESULTS.md) has the table and the command that derives it).
+In bold, the row with the lowest multiple of each model, the rows of the first table. Notes on the rows:
+
+- **Serving.** The first three rows share one serving run of GPT-2 124M, made on another machine than their
+  proofs. Each of the other rows is with the serving run of its own machine.
+- **Machines.** The last four rows are of the new programs on two machines of different speed, so they are
+  not set against the rows above them as they stand. The machine of the last two rows also proved the two
+  earlier programs, on a short request with the same settings, in 423.634 s and 1,278.247 s:
+  0.992 times as long (GPT-2 124M) and 0.921 times as long (Gemma 3 270M) as the machines of the third and
+  fourth rows had (derived, one proof on each). At those ratios GPT-2 124M's newest proof takes 1.000 times
+  the time of the third row, no gain from the new program, and Gemma 3 270M's 0.896 times the time of the
+  fourth (projected, from one pair of runs each; [`RESULTS.md`](RESULTS.md) has the table and the command
+  that derives it).
+- **The patched GPU server** of the fifth and sixth rows is a build of the process that drives the card, with
+  the patch in [`patches/`](patches/), which changes when a piece of the proof asks for the card. It is not
+  SP1's code and Succinct Labs has not reviewed it; it made no difference that one run could show (0.996 times
+  the time of the released server, on one machine). The zkVM, its proof system and its verifier are SP1's own,
+  unchanged, in every proof.
+- **The earlier programs' proofs** (the first four rows) are refused by the verifiers of this checkout for
+  their program; they verify with the code of commit `69d6616`.
 
 What the last changes of this stage did was measured on the slower of the two machines, on a short request of
 16 + 16 tokens, one proof of each:
@@ -211,7 +196,7 @@ What the last changes of this stage did was measured on the slower of the two ma
 | | other GPUs, several GPUs | not yet |
 | Verifying hardware | a laptop, arm64 macOS | done |
 | | Linux, x86-64 | done: each proof was also verified on the machine that made it |
-| zkVM | SP1 6.10.0, unmodified (its GPU server, outside the zkVM, was patched for some proofs, none of them the release's; see under the first table) | done |
+| zkVM | SP1 6.10.0, unmodified (its GPU server, outside the zkVM, was patched for some proofs, none of them the release's; see under the table of the four stages) | done |
 | | a second zkVM | not yet |
 
 A new model must supply three things: an integer specification, a converter from its published weights, and a

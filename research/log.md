@@ -2914,7 +2914,8 @@ and M10, and its full requests were made with the patched GPU server. The record
 ### Decided by the owner
 
 - The README leads with the lowest multiple of each model: 8.02 x 10^4 (GPT-2 124M, M9) and 1.11 x 10^5
-  (Gemma 3 270M, machine 3). D-018. The release carries the newest proof of each model, made with SP1 as
+  (Gemma 3 270M, machine 3), with no note on GPT-2 124M's row under the first table; the notes are under the
+  table of every proof and in `RESULTS.md`. D-018. The release carries the newest proof of each model, made with SP1 as
   released.
 - Three machines were rented for M12 where the plan allowed two: the second and third on the owner's go-ahead
   in the session.
