@@ -118,7 +118,7 @@ end of that range, and that of Gemma 3 270M 11.1 times (derived).
   server, at 9.32 x 10^4 and 1.11 x 10^5 (proving times measured, one proof each; multiples derived). What
   those last changes did is under the table below.
 - [ ] **Stage 3: an inner-product precompile in the zkVM, and better compatibility with different models.**
-  Costed, not built. The one operation for wide integers that SP1 already has, its 256-bit multiply-add, in place
+  Costed, not built. SP1's existing 256-bit multiply-add, which multiplies and adds with no modulus, in place
   of the check's sums took fewer cycles and 1.110 times the prover gas of GPT-2 124M's program on the full request,
   and 1.087 times the prover gas of Gemma 3 270M's (measured in SP1's executor; ratios derived). A dedicated
   inner-product table, which takes a fork of SP1 with its keys and its verifier, projects to

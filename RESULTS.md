@@ -598,8 +598,8 @@ four with 42).
 
 **Milestone M13, the cost of an inner-product precompile in SP1** (stage 3), 29 Nov 2026, on the development
 machine and at no cost; nothing was proved and nothing was built in SP1. SP1 6.10.0's source was read for what a
-new table takes (`research/evidence/sp1-findings.md`, section H17), and the check's sums were run through the one
-operation SP1 already has for wide integers, its 256-bit multiply-add, in a variant of both programs that is never
+new table takes (`research/evidence/sp1-findings.md`, section H17), and the check's sums were run through SP1's
+existing 256-bit multiply-add, which multiplies and adds with no modulus, in a variant of both programs that is never
 the recorded program (`crates/check/src/wide.rs`, the feature `sums-uint256`). Commands and output:
 [`research/runs/M13-exit-test.md`](research/runs/M13-exit-test.md); derived figures:
 `python3 -I model/m13_precompile.py`.
