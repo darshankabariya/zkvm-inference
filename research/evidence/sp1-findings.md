@@ -1349,6 +1349,9 @@ program before had 1,873 on the same machine, and took 0.705 times the time, for
 that of GPT-2 124M into 559 where it had 594, 0.953 times the time. The full request of Gemma 3 270M: 6,205
 shards where the proof of M10 had 6,858. With the programs of M12 the two models take the same seconds per unit
 of prover gas on that machine (derived, one proof each: `research/runs/M12-exit-test.md`, sections 9 and 11;
-`python3 -I model/m12_stage2.py --proofs`). The reading above is evidence still, not proof: the server's build
-was not compared with the source.
+`python3 -I model/m12_stage2.py --proofs`). On a second machine of that kind, a faster one, with the released
+server: the full requests took 115.058 s (GPT-2 124M) and 113.732 s (Gemma 3 270M) per 10^9 PGU, and the
+programs before M12, on 16 + 16 tokens, 97.454 s and 135.562 s (derived, one proof each:
+`research/runs/M12-full-requests.md`, sections 9 and 10). The reading above is evidence still, not proof: the
+server's build was not compared with the source.
 

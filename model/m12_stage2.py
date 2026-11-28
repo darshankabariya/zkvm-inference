@@ -417,6 +417,9 @@ def main():
     if not os.path.exists(given[0]):
         sys.exit(f"{given[1]}: no such record")
     runs, programs = parse(given[0])
+    if proofs and not runs and not os.path.samefile(given[0], DEFAULT_RECORD):
+        # A record of further machines holds no executor run: those of part A are in the record of the exit test.
+        runs, programs = parse(DEFAULT_RECORD)
     if not runs:
         sys.exit(f"{given[1]}: no run of scripts/m12-runs.sh")
     if proofs:

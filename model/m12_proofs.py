@@ -28,6 +28,10 @@ What it prints:
   machine, and the two models of this machine beside each other;
 - how long the machine's script ran, from its last line where the record quotes it.
 
+A record of further machines (research/runs/M12-full-requests.md) names each in a heading `## Machine N: `.
+Its runs are printed machine by machine: the control beside the machines of M9 and M10 and beside that of
+the exit test, and the full requests, with the serving runs of that record, in the same way.
+
 One proof of each run, all on one machine: a ratio between two of them is of two runs. The patched GPU
 server is not SP1's code and Succinct Labs has not reviewed it; the zkVM, its proof system and its
 verifier are SP1's own in every run. No security claim.
@@ -50,6 +54,9 @@ RE_PERMIT = re.compile(r"^\s+(gpu-\S+): ([\d.,]+) s from `Proving with mode` to 
                        r"released in it, held ([\d.,]+) s in all \(([\d.]+) %\), free ([\d.,]+) s")
 RE_SERVING = re.compile(r"^#+ .*[Ss]erving run of (GPT-2 124M|Gemma 3 270M)")
 RE_HEADING = re.compile(r"^#{2,3} ")
+# A record of more than one machine names each in a heading of this form; what follows, up to the next such
+# heading, is that machine's. The record of the exit test has one machine and no such heading.
+RE_MACHINE = re.compile(r"^## Machine (\d+): ")
 RE_BATCH = re.compile(r"^(\d+)x(\d+)x(\d+)$")
 RE_CPU = re.compile(r"^CPU proof=(\S+) (.*)$")
 RE_CONTAINER = re.compile(r"^CONTAINER proof=(\S+) (.*)$")
@@ -67,13 +74,17 @@ def fields(text):
 def parse(path):
     """(runs, serving): the runs of the machine's log that ended with a verified proof, in its order, each
     with the fields of its `RESULT prove` line, its proof file, its shards and its permit; and the text of
-    each serving run, by model."""
+    each serving run, by model. A run has under "machine" the number of the heading `## Machine N: ` it
+    stands under, or None in a record of one machine; a label counts once per machine."""
     runs, order, current, proofs, shards, permits = {}, [], None, {}, {}, {}
-    serving, serving_model, done = {}, None, set()
+    serving, serving_model, done, machine = {}, None, set(), None
     with open(path, encoding="utf-8") as f:
         for line in f:
             line = line.rstrip("\n")
             if RE_HEADING.match(line):
+                m = RE_MACHINE.match(line)
+                if m:
+                    machine = int(m.group(1))
                 m = RE_SERVING.match(line)
                 serving_model = m.group(1) if m else None
                 current = None
@@ -84,16 +95,16 @@ def parse(path):
             if m:
                 _, label, model, request, server, sha, options = m.groups()
                 current = {"label": label, "model": model, "request": request, "server": server,
-                           "server_sha256": sha, "options": options, "results": []}
-                if label not in runs:
-                    order.append(label)
-                runs[label] = current
+                           "server_sha256": sha, "options": options, "results": [], "machine": machine}
+                if (machine, label) not in runs:
+                    order.append((machine, label))
+                runs[machine, label] = current
                 continue
             if line.startswith("== "):
                 current = None
             m = RE_DONE.match(line)
             if m:
-                done.add(m.group(1))
+                done.add((machine, m.group(1)))
             m = RE_RESULT.match(line)
             if m and current is not None:
                 r = fields(m.group(1))
@@ -109,7 +120,7 @@ def parse(path):
                     current["cpus_allowed"], current["cpu_quota"] = m.groups()
             m = RE_PROOF.match(line)
             if m:
-                proofs[m.group(1)] = {"path": m.group(5), "stem": m.group(6), "bytes": int(m.group(7)), "sha256": m.group(8)}
+                proofs[machine, m.group(1)] = {"path": m.group(5), "stem": m.group(6), "bytes": int(m.group(7)), "sha256": m.group(8)}
             m = RE_SHARDS.match(line)
             if m:
                 shards[m.group(1)] = int(number(m.group(2)))
@@ -194,10 +205,15 @@ def print_all(runs, part_a, old):
 RE_ALL_DONE = re.compile(r"^M12 ALL DONE: (\d+) runs ended with a verified proof \(\S+, (\d+) s\)$", re.M)
 
 
-def print_whole(path):
-    """The last line of the machine's script, where the record quotes it: how long the whole list took."""
+def print_whole(path, machine=None):
+    """The last line of the machine's script, where the record quotes it: how long the whole list took. In a
+    record of several machines, the line under that machine's heading."""
     with open(path, encoding="utf-8") as f:
-        m = RE_ALL_DONE.search(f.read())
+        text = f.read()
+    if machine is not None:
+        parts = re.split(r"^(?=## Machine \d+: )", text, flags=re.M)
+        text = "".join(part for part in parts if part.startswith(f"## Machine {machine}: "))
+    m = RE_ALL_DONE.search(text)
     if m:
         s = int(m.group(2))
         print(f"   the machine's script, from its start to its last line: {s:,d} s, {s / 3600:.2f} hours, {m.group(1)} runs "
@@ -229,6 +245,29 @@ def print_control(runs, part_a, old, old_proofs):
             print(f"      this machine beside that of {'M9' if model == 'gpt2' else 'M10'}, by the control: "
                   f"{c['prove_s']:,.3f} s here, {before:,.3f} s there, {ratio(c['prove_s'], before)} times: the same program, "
                   "request and settings, another machine")
+
+
+def print_machine(runs, old_proofs, exit_runs):
+    """A further machine, by its control: beside the machines of M9 and M10 and beside that of the exit test."""
+    print("   the control, the program before M12 on the request of 16 + 16 tokens with the released GPU server: the "
+          "same program, request and settings on each machine (times measured; ratios derived, each of two runs)")
+    for model in MODELS:
+        c = find(runs, "control", model)
+        if not c:
+            print(f"   {MODELS[model]}: no proof of the control on this machine")
+            continue
+        line = f"   {MODELS[model]}: {c['prove_s']:,.3f} s here"
+        before = old_proofs.get((model, 16))
+        if before:
+            line += (f"; {before:,.3f} s on the machine of {'M9' if model == 'gpt2' else 'M10'}, "
+                     f"{ratio(c['prove_s'], before)} times")
+        there = find(exit_runs, "control", model)
+        if there:
+            line += (f"; {there['prove_s']:,.3f} s on the machine of the exit test of M12, "
+                     f"{ratio(c['prove_s'], there['prove_s'])} times")
+        if c.get("shards"):
+            line += f"; {c['shards']:,d} shards"
+        print(line)
 
 
 def print_server(runs):
@@ -366,7 +405,7 @@ def short_requests(path):
     return out
 
 
-def print_full(runs, part_a, old, old_proofs, old_shards, serving_text):
+def print_full(runs, part_a, old, old_proofs, old_shards, serving_text, exit_runs=()):
     print("== the full request of 512 + 512 tokens, one request proved alone (times measured; ratios and multiples "
           "derived). Beside it the proof of M9 (GPT-2 124M) or M10 (Gemma 3 270M): another program, on another machine")
     serving = __import__("serving")
@@ -397,6 +436,14 @@ def print_full(runs, part_a, old, old_proofs, old_shards, serving_text):
             print(f"      shards: {was:,d} for the earlier proof, {r['shards']:,d} for this one: {ratio(r['shards'], was)} times, "
                   f"for {ratio(c[1], gas)} times the prover gas; the earlier proof took {before / gas * 1e9:.3f} s per 10^9 PGU "
                   "on its machine")
+        there, there_control = find(exit_runs, "full", model), find(exit_runs, "control", model)
+        if there:
+            line = (f"      on the machine of the exit test of M12, with the {there['server']} server: {there['prove_s']:,.3f} s; "
+                    f"this proof took {ratio(r['prove_s'], there['prove_s'])} times that")
+            if control and there_control:
+                line += (f", and the control {ratio(control['prove_s'], there_control['prove_s'])} times its control there "
+                         "(two machines; the full requests with two builds of the GPU server)")
+            print(line)
         served = serving_of(serving_text.get(MODELS[model]))
         if isinstance(served, str):
             print(f"      {served}: no multiple")
@@ -439,13 +486,34 @@ def main(path, shown, part_a):
             sys.exit(f"{shown}: no run of scripts/m12-gpu-all.sh with a verified proof (part B is not recorded)")
         old = stage2.before()
         old_proofs = stage2.old_proofs()
-        print(f"measured inputs: {shown} (part B: the machine's log, proofs.txt, the shards and the permits of each "
-              "proof, the serving runs; part A: the executor runs), and the records of M7, M9 and M10")
-        print_all(runs, part_a, old)
-        print_whole(path)
-        print_control(runs, part_a, old, old_proofs)
-        print_server(runs)
-        print_batch(runs, part_a, old)
-        print_full(runs, part_a, old, old_proofs, stage2.old_shards(), serving_text)
+        machines = []
+        for r in runs:
+            if r["machine"] not in machines:
+                machines.append(r["machine"])
+        if machines == [None]:
+            print(f"measured inputs: {shown} (part B: the machine's log, proofs.txt, the shards and the permits of each "
+                  "proof, the serving runs; part A: the executor runs), and the records of M7, M9 and M10")
+        else:
+            print(f"measured inputs: {shown} (each machine's log, proofs.txt, the shards and the permits of each proof, "
+                  "the serving runs), research/runs/M12-exit-test.md (the executor runs of its part A and the proofs of "
+                  "its machine), and the records of M7, M9 and M10")
+        if machines == [None]:
+            print_all(runs, part_a, old)
+            print_whole(path)
+            print_control(runs, part_a, old, old_proofs)
+            print_server(runs)
+            print_batch(runs, part_a, old)
+            print_full(runs, part_a, old, old_proofs, stage2.old_shards(), serving_text)
+            return
+        # A record of further machines: each by its heading, beside the machine of the exit test.
+        exit_runs = [] if os.path.samefile(path, stage2.DEFAULT_RECORD) else parse(stage2.DEFAULT_RECORD)[0]
+        for machine in machines:
+            mine = [r for r in runs if r["machine"] == machine]
+            print(f"== machine {machine} of this record")
+            print_all(mine, part_a, old)
+            print_whole(path, machine)
+            print_machine(mine, old_proofs, exit_runs)
+            if any(role(r) == "full" for r in mine):
+                print_full(mine, part_a, old, old_proofs, stage2.old_shards(), serving_text, exit_runs)
     finally:
         sys.path.remove(HERE)

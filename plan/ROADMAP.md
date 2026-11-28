@@ -1,7 +1,8 @@
 # Roadmap
 
 **Last reviewed: 28 Nov 2026**, after milestone M12 (Stage 2 complete): its four items are done and measured,
-on the laptop (part A) and on one rented machine (part B). By the owner's decision the release and going public
+on the laptop (part A) and on one rented machine (part B), and both full requests were proved again on a
+faster machine with SP1's released GPU server. By the owner's decision the release and going public
 follow M12 (`DECISIONS.md`, D-017). This
 is a research project: an item is here because of a measured result or an open question, and the order changes
 when a result changes what matters. `README.md` carries a summary of this file; this file is the roadmap.
@@ -57,12 +58,18 @@ and kept as the baseline. **Result:** measured on 16 + 16 tokens; the full reque
 
 **Goal:** the largest cut that changes nothing in the zkVM: the guest checks every matrix product by a random
 projection instead of computing it. **State: done for two models; its last items were milestone M12, done on
-28 Nov 2026, before the release (`DECISIONS.md`, D-017).** **Result:** the full request of GPT-2 124M at
-9.93 x 10^4 times serving and of Gemma 3 270M at 1.27 x 10^5, both proved and served on one machine with the
-programs of M12 and a patched build of SP1's GPU server, which is not SP1's code and showed no gain; the
-zkVM, its proof system and its verifier are SP1's own (derived; one proof each). Before M12, on two other machines: 8.02 x 10^4 and 1.20 x 10^5. The
-machine of M12 proved the programs before M12 1.328 and 1.191 times as slowly as those machines had, so the
-newest multiples are higher although the programs are cheaper (`../research/runs/M12-exit-test.md`).
+28 Nov 2026, before the release (`DECISIONS.md`, D-017).** **Result:** the lowest multiple of each model on the full request is 8.02 x 10^4 times serving for GPT-2 124M
+(M9, the program before M12, served on another machine than its proof) and 1.11 x 10^5 for Gemma 3 270M (the
+program of M12, proved and served on one machine with SP1 as released); `README.md` leads with these
+(`DECISIONS.md`, D-018). The programs of M12 were proved on two machines (derived; one proof each): on the
+machine of the exit test, with a patched build of SP1's GPU server, which is not SP1's code and showed no gain
+(the zkVM, its proof system and its verifier are SP1's own), 9.93 x 10^4 and 1.27 x 10^5; and on a faster
+machine with SP1's released GPU server, 9.32 x 10^4 and 1.11 x 10^5. By the programs before M12 proved again
+on a short request, the first of those machines took 1.328 and 1.191 times as long as the machines of M9 and
+M10, and the second 0.992 and 0.921 times. At that ratio the full request of Gemma 3 270M takes 0.896 times
+the time of M10's and that of GPT-2 124M 1.000 times M9's (projected, one pair of runs each): no gain in
+proving time is shown for GPT-2 124M's full request, and its newest multiple is above M9's because the faster
+machine also serves faster (`../research/runs/M12-exit-test.md`, `../research/runs/M12-full-requests.md`).
 
 Done:
 
@@ -153,6 +160,10 @@ Done:
       machine). With both models on one machine and the programs of M12, Gemma 3 270M's full request took 1.767
       times GPT-2 124M's time for 1.780 times the prover gas: the 2.115 between the proofs of M10 and M9 was the
       machine and the pass that item 3 changed, as far as one pair of proofs shows.
+      *After the exit test, 28 Nov 2026:* the same on a third machine, with SP1's released GPU server: 423.634 s
+      and 1,278.247 s for the programs before M12, 0.992 and 0.921 times their times at M9 and M10, and Gemma
+      3 270M's full request in 1.760 times GPT-2 124M's time for 1.780 times the prover gas
+      (`../research/runs/M12-full-requests.md`).
 
 Open:
 
@@ -162,13 +173,16 @@ Open:
       2.32 % of the cycles of GPT-2's full request (derived, M7) and more of its prover gas, and it grows with
       the model: Gemma 3 270M's file is 2.133 times as large. *Against it:* the commitment would no longer be
       what `shasum -a 256` prints (D-009, D-011). The owner's decision; it changes both programs.
-- [ ] **later.** Find out which property of a rented machine sets the proving time, and prove on one that has
-      it. *Why:* the control of M12 showed its machine proving the same programs 1.328 and 1.191 times as slowly
-      as those of M9 and M10. Its container had a quota of 30.72 CPUs, M9's 40.96 and M10's 30.60, so the quota
-      alone does not explain it; the container was held back by its quota in 708 of 5,813 periods of the
-      control of GPT-2 124M, against 31 of 4,367 at M9 (measured). Not established: the cause. *Moves up if:*
-      the headline multiple matters more than the next stage. Needs a rented GPU: a stated cost and a go-ahead
-      first.
+- [ ] **later.** Find out which property of a rented machine sets the proving time. *Why:* the control of M12
+      showed its machine proving the same programs 1.328 and 1.191 times as slowly as those of M9 and M10, a
+      second machine 1.052 times (GPT-2 124M) and a third 0.992 and 0.921 times. The containers had quotas of
+      30.72, 53.76 and 40.96 CPUs, M9's 40.96 and M10's 30.60, so the quota alone does not explain it; the
+      first machine's container was held back by its quota in 708 of 5,813 periods of the control of GPT-2
+      124M, the third's in 24 of 4,318, M9's in 31 of 4,367 (measured). Not established: the cause. Since
+      28 Nov 2026 the machine's script can prove the control first and stop on a slow machine
+      (`scripts/m12-gpu-all.sh --gate-control`), which is how the third machine was found. A faster machine
+      also serves faster, so it does not lower a multiple by itself. *Moves up if:* a proving time matters more
+      than the next stage. Needs a rented GPU: a stated cost and a go-ahead first.
 - [ ] **later.** Serve the models with a tuned set-up, or find out what serving waited for. *Why:* the GPU was
       at 90 % utilisation or more in 4 of 1,335 samples of GPT-2's serving run (measured, count derived), so the
       serving side of the multiple may be slow, which makes the multiple look better than it is. Needs a GPU.
@@ -230,7 +244,8 @@ certain of all.
 - [ ] **later.** Zero knowledge: whether hiding the weights is in scope (`DECISIONS.md`, P-6).
 - [ ] **after M12** (moved from now on 28 Nov 2026, D-017; M11 is done up to what only the owner does). Going
       public (M11): every box of `PUBLIC-RELEASE-CHECKLIST.md`, the README by stages, the guides, the licence.
-      The release `v0.1.0` carries M12's proofs. What only the owner does: merge, the release `v0.1.0` with the two proofs, the
+      The release `v0.1.0` carries the newest proof of each model, by the programs of M12 with SP1 as released
+      (`../research/runs/M12-full-requests.md`). What only the owner does: merge, the release `v0.1.0` with the two proofs, the
       switch to public, the description and topics, issues, and the decision on history.
 - [x] The repository's name and licence (`DECISIONS.md`, D-012 and D-013, 26 Nov 2026).
 - [x] Whether times measured on a rented machine may be published, and whether a rental index may stay

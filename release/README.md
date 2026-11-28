@@ -28,14 +28,15 @@ be downloaded without a login, so `scripts/verify-release.sh` in a clone without
 the repository is public. Create the release in the same step as the switch to public: until both are done,
 the commands of `README.md`, "Check a real proof yourself", fail at `git checkout v0.1.0`. After that, in an empty clone: `git checkout v0.1.0 && scripts/verify-release.sh`.
 
-Where the two proofs come from: the rented machine of milestone M12, part B, where the run of the full request
-of each model wrote `gpu-512x512-20261128T075644Z.proof` (GPT-2 124M) and `gpu-512x512-20261128T085054Z.proof`
-(Gemma 3 270M, Google's model, released under the Gemma Terms of Use, https://ai.google.dev/gemma/terms); they
-were copied to the development machine in the machine's archive and then under their
-release names. Their SHA-256 are those of `research/runs/M12-exit-test.md`, sections 9 and 13. They were made
-with a patched build of SP1's GPU server, which `NOTES.md` says beside them. Until milestone M12 this folder
-named the proofs of M9 and M10, of the programs before M12: the verifiers of `main` refuse those for their
-program, and they verify with the code of commit `69d6616`.
+Where the two proofs come from: the third rented machine of milestone M12, where the run of the full request
+of each model, with SP1's released GPU server, wrote `gpu-512x512-20261128T150730Z.proof` (GPT-2 124M) and
+`gpu-512x512-20261128T154927Z.proof` (Gemma 3 270M, Google's model, released under the Gemma Terms of Use,
+https://ai.google.dev/gemma/terms); they were copied to the development machine in the machine's archive and
+then under their release names. Their SHA-256 are those of `research/runs/M12-full-requests.md`, sections 9 and
+12. Before them this folder named the two proofs of the exit test of M12, made on a slower machine with a
+patched build of SP1's GPU server (`research/runs/M12-exit-test.md`, sections 9 and 13), which these verifiers
+accept too, and until milestone M12 the proofs of M9 and M10, of the programs before M12: the verifiers of
+`main` refuse those for their program, and they verify with the code of commit `69d6616`.
 
 ## A later release
 

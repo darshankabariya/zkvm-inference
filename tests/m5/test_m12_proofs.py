@@ -2,8 +2,8 @@
 """Tests of model/m12_proofs.py, which reads the proofs of milestone M12, part B, from its record.
 Run: python3 -I tests/m5/test_m12_proofs.py
 
-made-up-m12-record.md, beside this file, was written by hand in the form of the record and says so in its
-first line. No number in it is a measurement, and none may be quoted. The figures of the programs before
+made-up-m12-record.md and made-up-m12-machines.md, beside this file, were written by hand in the form of the
+records and say so in their first line. No number in it is a measurement, and none may be quoted. The figures of the programs before
 M12 that the script sets beside it are the recorded ones, read from their records.
 """
 
@@ -17,13 +17,15 @@ ROOT = os.path.join(HERE, "..", "..")
 SCRIPT = os.path.join(ROOT, "model", "m12_stage2.py")
 MADE_UP = os.path.join(HERE, "made-up-m12-record.md")
 RECORD = os.path.join(ROOT, "research", "runs", "M12-exit-test.md")
+MACHINES = os.path.join(HERE, "made-up-m12-machines.md")
+LATER = os.path.join(ROOT, "research", "runs", "M12-full-requests.md")
 
 sys.path.insert(0, os.path.join(ROOT, "model"))
 import m12_proofs  # noqa: E402
 
 
 def run(*args):
-    return subprocess.run([sys.executable, "-I", SCRIPT, *args], capture_output=True, text=True, timeout=300)
+    return subprocess.run([sys.executable, "-I", SCRIPT, *args], capture_output=True, text=True, timeout=300, cwd=ROOT)
 
 
 class MadeUp(unittest.TestCase):
@@ -111,6 +113,55 @@ class MadeUp(unittest.TestCase):
         self.assertEqual(m12_proofs.serving_of("nothing\n"), "the serving run of this model has no line RESULT full-load")
 
 
+class Machines(unittest.TestCase):
+    """A record of more than one machine: each under a heading `## Machine N: `, the labels the same."""
+
+    @classmethod
+    def setUpClass(cls):
+        out = run("--proofs", MACHINES)
+        assert out.returncode == 0, out.stderr
+        cls.out = out.stdout
+        cls.runs, cls.serving = m12_proofs.parse(MACHINES)
+
+    def test_the_file_says_that_it_is_made_up(self):
+        with open(MACHINES, encoding="ascii") as f:
+            self.assertTrue(f.readline().startswith("MADE UP FOR A TEST."))
+
+    def test_a_label_counts_once_for_each_machine(self):
+        self.assertEqual([(r["machine"], r["label"], r["prove_s"]) for r in self.runs],
+                         [(2, "control-gpt2", 300.0), (3, "control-gpt2", 150.0), (3, "full-gpt2", 800.0)])
+        self.assertEqual([r["proof"]["stem"] for r in self.runs],
+                         ["gpu-16x16-20990102T000100Z", "gpu-16x16-20990103T000100Z", "gpu-512x512-20990103T000300Z"])
+        self.assertEqual([r["cpu_quota"] for r in self.runs], ["50.00", "40.00", "40.00"])
+
+    def test_a_record_of_one_machine_has_no_number(self):
+        runs, _ = m12_proofs.parse(MADE_UP)
+        self.assertEqual({r["machine"] for r in runs}, {None})
+
+    def test_each_machine_is_printed_by_itself(self):
+        lines = self.out.splitlines()
+        two, three = lines.index("== machine 2 of this record"), lines.index("== machine 3 of this record")
+        self.assertLess(two, three)
+        second, third = "\n".join(lines[two:three]), "\n".join(lines[three:])
+        self.assertIn("   GPT-2 124M: 300.000 s here; ", second)
+        self.assertIn("a quota of 50.00", second)
+        self.assertNotIn("512x512", second)
+        self.assertNotIn("the machine's script, from its start", second)
+        self.assertIn("   GPT-2 124M: 150.000 s here; ", third)
+        self.assertIn("   GPT-2 124M: 800.000 s with the released server, 90 shards", third)
+        self.assertIn("the machine's script, from its start to its last line: 3,600 s, 1.00 hours, 3 runs", third)
+        self.assertIn("b = 2.0000e-02 GPU-seconds per reply", third)
+        self.assertIn("multiple of serving cost 4.00 x 10^4", third)
+        self.assertNotIn("300.000", third)
+
+    def test_the_full_request_is_that_of_the_machine_that_proved_it(self):
+        full = m12_proofs.full_requests(MACHINES)
+        self.assertEqual(sorted(full), ["GPT-2 124M"])
+        r = full["GPT-2 124M"]
+        self.assertEqual((r["machine"], r["prove_s"], r["b"], r["server"], r["proof"]["bytes"]),
+                         (3, 800.0, 0.02, "released", 2000))
+
+
 class Record(unittest.TestCase):
     def test_the_record_quotes_what_the_script_prints(self):
         """Once part B is recorded: every line that the script prints from the record stands in the record."""
@@ -120,6 +171,16 @@ class Record(unittest.TestCase):
         out = run("--proofs")
         self.assertEqual(out.returncode, 0, out.stderr)
         with open(RECORD, encoding="utf-8") as f:
+            record = f.read()
+        for line in out.stdout.splitlines():
+            self.assertIn(line, record)
+
+    def test_the_record_of_the_later_machines_quotes_what_the_script_prints(self):
+        if not os.path.exists(LATER):
+            self.skipTest("no record of later machines")
+        out = run("--proofs", "research/runs/M12-full-requests.md")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        with open(LATER, encoding="utf-8") as f:
             record = f.read()
         for line in out.stdout.splitlines():
             self.assertIn(line, record)

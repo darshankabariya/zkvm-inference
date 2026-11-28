@@ -9,6 +9,11 @@ SP1's released GPU server and with a patched build of it (item 1), a batch of ei
 (item 2), and the full request of 512 + 512 tokens of each model, and served both models on the same machine.
 The table "What the exit test asks" below says where each requirement is shown.
 
+**After this record was closed, on the same day, both full requests were proved again** with SP1's released GPU
+server on a faster machine: `M12-full-requests.md`. Those two proofs are the release's files since then, and
+points 1 and 2 of "Open, for the owner" below are settled there and in `plan/DECISIONS.md`, D-018. Nothing
+below was changed for it but the sentences that say so.
+
 No security claim is made for anything in this record. `specs/SPEC-0002-checked-matmul.md` is a draft that
 nobody has reviewed; a tamper case or a refused proof shows that one change was refused, and nothing about
 changes that were not tried. Gemma 3 270M is Google's model, released under the Gemma Terms of Use
@@ -252,7 +257,8 @@ ignored folder `out/release-v0.1.0/` under their release names, their SHA-256 in
 and the notes in `release/v0.1.0/NOTES.md` with the Gemma notice and with what the patched server is. In a
 fresh clone `scripts/verify-release.sh` took 39.69 s, of which 20.34 s and 16.78 s built the two verifiers and
 0.34 s and 0.43 s verified the two proofs (measured, one run, the Rust crates already downloaded). The owner
-creates the release.
+creates the release. Since the proofs of `M12-full-requests.md` these two are no longer the release's
+files: the folder, `SHA256SUMS` and the notes name those, made with SP1's released server.
 
 **What part B did not do.** The full request was not proved with the released server or with the programs
 before M12 on this machine; no batch of full requests was proved; each proof was made once. The smallest proof,
@@ -276,7 +282,7 @@ inside the time the permit was held is not established, as at M9.
 | The proofs of M9 and M10 still verify with the code of the baseline commit, in a fresh clone | done | section 3 |
 | A table of what M12 touched, by area | done | section 18 |
 | The new results in `RESULTS.md`, the README's results, stages and figures, `plan/ROADMAP.md` | done | those files |
-| The release `v0.1.0` prepared with M12's proofs | done; not created | section 16; `release/v0.1.0/` |
+| The release `v0.1.0` prepared with M12's proofs | done; not created | section 16; `release/v0.1.0/`; since then with the two proofs of `M12-full-requests.md`, its section 15 |
 | `PUBLIC-RELEASE-CHECKLIST.md` re-checked on everything M12 added | done | the checklist, "Re-checked at milestone M12" |
 | `scripts/test-all.sh --quick` passes in a fresh clone | done, after part A and again after part B | sections 5 and 17 |
 | Two verifier agents, each in a fresh clone | see "The verifiers" below | |
@@ -326,6 +332,10 @@ two files that are not written in one step, so it depends on timing; it passed i
 both verifiers' clones. A suite that can fail this way is worth a fix before the repository is public.
 
 ## Open, for the owner
+
+Points 1 and 2 were settled on 28 Nov 2026, after this record: the README leads with the lowest multiple of
+each model (D-018), and the release's two files are proofs made with SP1's released GPU server
+(`M12-full-requests.md`). They stand here as they were written.
 
 1. **Which proofs the README leads with.** Its first table now shows M12's two proofs, the ones of the release,
    both made on one machine: 9.93 x 10^4 and 1.27 x 10^5 times serving. The fastest proof of GPT-2 124M
@@ -3403,7 +3413,8 @@ ALL DONE 2026-11-28T11:25:56Z
 that put the SHA-256 of M12's two proofs of the full request into `release/v0.1.0/SHA256SUMS`, with the two
 files in place under their release names, so that it downloads nothing: the release does not exist. The files
 are the proofs of the runs `full-gpt2` and `full-gemma3` of section 9. Rust's crates were already downloaded.
-`model/public.py` reads the times of this section.
+`model/public.py` read the times of this section until the release's files were replaced by the proofs of
+`M12-full-requests.md`, whose section 15 it reads since.
 
 `scripts/m5-gpu-verify.sh`, which this script calls, was hardened after this run (the verifiers' rounds). With
 the scripts of commit `51c0f74`, in the working copy, `scripts/verify-release.sh` ended with the same last line;

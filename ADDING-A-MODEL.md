@@ -176,7 +176,9 @@ On that machine the proving time of the two models followed their prover gas. Th
 the two of the first table (by 1.191 and 1.328 times on the programs before, derived from one proof on each),
 so the times of the two tables are not set against each other as they stand. The two full requests of this
 table were made with a patched build of SP1's GPU server, which is not SP1's code and showed no gain; the
-zkVM, its proof system and its verifier are SP1's own.
+zkVM, its proof system and its verifier are SP1's own. Proved again on a faster machine with SP1 as released,
+they took 4,340.115 s and 2,466.357 s, 1.760 times (measured, one proof each; ratio derived;
+`research/runs/M12-full-requests.md`).
 
 If your model has a large vocabulary, the check's pass is written for it now. A pass of your own over a large
 table, in the model's code, would meet the same cost: read memory in the order it is stored.

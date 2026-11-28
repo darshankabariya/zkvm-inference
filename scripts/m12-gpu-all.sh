@@ -24,8 +24,8 @@
 #                    asks for 32; the first machine of part B had 30.72, which this script only printed)
 #   --gate-control S stop after the control of GPT-2 124M if it took more than S seconds: the machine
 #                    is then not the one wanted, and nothing more is made on it
-# The last six were added for the second machine of part B (research/runs/M12-exit-test.md): the
-# full requests proved again on a machine that the control shows to be as fast as that of M9.
+# The last six were added for the machines after the exit test (research/runs/M12-full-requests.md):
+# the full requests proved again on a machine that the control shows to be as fast as that of M9.
 #
 # Without --foreground it starts itself again in the background with nohup and prints the name of
 # its log, m12-all.log in the bundle's folder. The last line of that log is `M12 ALL DONE: ...` or

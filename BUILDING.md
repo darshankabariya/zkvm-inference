@@ -236,17 +236,19 @@ It downloads the two files into the ignored `out/release-v0.1.0/` (or takes them
 `release/v0.1.0/SHA256SUMS`, builds the two verifiers, verifies each proof against the request and the model
 commitment that the repository records, and requires ten changed copies of each to be refused. Its last line
 is `BOTH PROOFS VERIFIED, 10 CHANGED CASES REFUSED FOR EACH`. Measured in a fresh clone on an Apple M4 Pro
-laptop, one run, with the Rust crates already downloaded (`research/runs/M12-exit-test.md`, section 16; the
-proofs of milestone M12, which the release holds since then):
+laptop, one run, with the Rust crates already downloaded (`research/runs/M12-full-requests.md`, section 15;
+the newest proof of each model, by the programs of milestone M12, which the release holds):
 
 | | GPT-2 124M | Gemma 3 270M |
 |---|---|---|
-| Building the verifier | 20.34 s | 16.78 s |
-| Verifying the proof, the first run of the newly built command | 0.34 s | 0.43 s |
-| The whole script, both models | 39.69 s | |
+| Building the verifier | 19.86 s | 17.23 s |
+| Verifying the proof, the first run of the newly built command | 0.36 s | 0.36 s |
+| The whole script, both models | 39.51 s | |
 
-The two proofs were made with a patched build of SP1's GPU server (`patches/`), which is not SP1's code; the
-verifier that checks them is SP1's own. The proofs that this section named until milestone M12, those of M9 and
+The two proofs were made with SP1 as released. Two more of the same requests and programs, made with a patched
+build of SP1's GPU server (`patches/`), which is not SP1's code, are accepted by the same verifiers
+(`research/runs/M12-exit-test.md`, section 16: 39.69 s for the whole script). The proofs that this section
+named until milestone M12, those of M9 and
 M10, verify with the code of commit `69d6616` (`research/runs/M11-exit-test.md`, section 2, has their times).
 
 `VERIFIED` means that SP1's verifier accepts the proof for the recorded program and that the public values are

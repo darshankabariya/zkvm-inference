@@ -88,7 +88,8 @@ the conversation that produced a file must be able to follow it.
   milestone M12 from its record: one request against several in one run, the part of a run that does not grow
   with its requests, where the cycles go, with `--touched` what M12 touched, and with `--proofs`, through
   `m12_proofs.py`, the proofs of its part B from the machine's log in the record (the control, the two GPU
-  servers, the batches, the full requests with their own serving runs); `public.py` derives the figures that
+  servers, the batches, the full requests with their own serving runs), and with `--proofs
+  research/runs/M12-full-requests.md` those of the machines after it, each by its heading; `public.py` derives the figures that
   `README.md` and `INTEGRATION.md` state, each from a record, and with `--check` requires them to stand there
   as printed; `figures.py` draws the four figures of `README.md` from those. A count or a rate that one script
   has is imported by the others, not copied.
@@ -98,7 +99,8 @@ the conversation that produced a file must be able to follow it.
   versions, commands, output. `M9-exit-test.md` holds the runs of milestone M9 on two machines, and `M10-exit-test.md` those of the second
   architecture: part A on the laptop, part B on a rented machine, the serving run of Gemma 3 270M included.
   `M12-exit-test.md` holds milestone M12: part A on the laptop, part B on one rented machine, both serving runs
-  on that machine included.
+  on that machine included. `M12-full-requests.md` holds the full requests of M12 proved again after it, with
+  SP1's released GPU server, on two further machines, each under a heading `## Machine N: `.
 - `scripts/` `test-all.sh` runs every test in the repository; each milestone adds its tests to it.
   `m0-exit-test.sh`, `m1-exit-test.sh`, `m2-exit-test.sh`, `m3-exit-test.sh`, `m4-exit-test.sh`,
   `m5-exit-test.sh` (part A of M5), `m7-exit-test.sh` and `m10-exit-test.sh` (part A of M10) are the exit
@@ -596,14 +598,25 @@ may hold several requests (item 2). The record is `research/runs/M12-exit-test.m
   ratio, and never call the multiples of M12 an improvement on 8.02 x 10^4 and 1.20 x 10^5; what improved is
   shown on the one machine.
 - **The patched server showed no gain** (0.996 times the released one's time, of four proofs), and the machine's
-  script went on with it: the batches, the full requests and the release's two files are proofs made with the
-  patched server. Say so beside each of their figures.
-- **The release's files are M12's two proofs of the full request** (`release/v0.1.0/`); the README's first
-  table shows them, and `model/public.py` takes the newest proof of each model as the headline. The proofs of
-  M9 and M10 are kept in `out/m12/earlier-proofs` for step 6 of `scripts/m12-exit-test.sh`.
+  script went on with it: the batches and the full requests of part B are proofs made with the patched server.
+  Say so beside each of their figures.
+- **Proved again after the exit test, on 28 Nov 2026, with SP1's released GPU server on a faster machine**
+  (`research/runs/M12-full-requests.md`, machine 3; machine 2 was given back after its control): the control in
+  423.634 s and 1,278.247 s, 0.992 and 0.921 times its times at M9 and M10, and the full requests in 2,466.357 s
+  and 4,340.115 s, 9.32 x 10^4 and 1.11 x 10^5 times the serving cost of that machine (measured; derived). At
+  the control's ratio Gemma 3 270M's full request takes 0.896 times M10's time and GPT-2 124M's 1.000 times
+  M9's (projected): **never write that M12 made GPT-2 124M's full request faster to prove**. That machine also
+  serves faster, which is why GPT-2 124M's multiple there is above M9's: a faster machine does not lower a
+  multiple by itself.
+- **The release's files are those two proofs** (`release/v0.1.0/`), the newest of each model, made with SP1 as
+  released. **The README's first table shows the proof with the lowest multiple of each model** (the owner's
+  decision, `plan/DECISIONS.md`, D-018; `headline` in `model/public.py`): GPT-2 124M's of M9, 8.02 x 10^4, and
+  Gemma 3 270M's 1.11 x 10^5. Wherever GPT-2 124M's 8.02 x 10^4 leads, say that it is of the program before
+  M12, that its serving run was made on another machine than its proof, and what the newest proof's multiple
+  is. The proofs of M9 and M10 are kept in `out/m12/earlier-proofs` for step 6 of `scripts/m12-exit-test.sh`.
 - Tests: `scripts/test-all.sh` (`--quick` covers the pass, batches natively and in the guest, the verifier's
-  comparison and the Python oracle on the synthetic models, and `model/m12_proofs.py` on a made-up record and on
-  the record); `scripts/m12-exit-test.sh` alone, after both set-ups. Figures: `model/m12_stage2.py`, with
+  comparison and the Python oracle on the synthetic models, and `model/m12_proofs.py` on two made-up records and
+  on the two records); `scripts/m12-exit-test.sh` alone, after both set-ups. Figures: `model/m12_stage2.py`, with
   `--proofs` those of part B.
 
 ## When a figure in `docs/` changes

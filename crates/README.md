@@ -685,6 +685,8 @@ laptop copied the machine's archive after every step and verified every proof ag
 | The same with the patched server | 536.780 s | 1,162.088 s |
 | Eight requests of 16 + 16 tokens in one proof, the patched server | 879.427 s, 109.928 s per request | 1,974.469 s, 246.809 s per request |
 | The full request of 512 + 512 tokens, the patched server | 3,185.269 s, 3,507 shards | 5,627.036 s, 6,205 shards |
+| The same full request on a faster machine, the released server (`research/runs/M12-full-requests.md`) | 2,466.357 s, 3,507 shards | 4,340.115 s, 6,205 shards |
+| The program before M12, 16 + 16 tokens, on that faster machine (its control) | 423.634 s | 1,278.247 s |
 
 What these show, and what they do not:
 

@@ -358,18 +358,20 @@ def stages(numbers):
     top, base = 56, 362
 
     def proofs(y, rs, delay):
-        """The proofs of one model, oldest first: a mark for each on the axis, the newest filled, and under
-        them their multiples in that order. The newest is not always the lowest: it may come from another
-        machine."""
+        """The proofs of one model, oldest first: a mark for each on the axis, the one with the lowest
+        multiple filled (the row of the README's first table), and under them their multiples in the order
+        the proofs were made. The lowest is not always the newest: a multiple is of one machine."""
         marks = [x(r["multiple"]) for r in rs]
+        best = min(range(len(rs)), key=lambda i: rs[i]["multiple"])
         out = ""
         if len(rs) > 1:
             out += f'<path class="step" d="M{min(marks):.1f} {y} L{max(marks):.1f} {y}"/>\n'
-        for m in marks[:-1]:
-            out += f'<circle class="past" cx="{m:.1f}" cy="{y}" r="6"/>\n'
+        for i, m in enumerate(marks):
+            if i != best:
+                out += f'<circle class="past" cx="{m:.1f}" cy="{y}" r="6"/>\n'
         style = f' style="animation-delay: {delay}s"' if delay else ""
-        out += f'<circle class="ring"{style} cx="{marks[-1]:.1f}" cy="{y}" r="7"/>\n'
-        out += f'<circle class="now" cx="{marks[-1]:.1f}" cy="{y}" r="7"/>\n'
+        out += f'<circle class="ring"{style} cx="{marks[best]:.1f}" cy="{y}" r="7"/>\n'
+        out += f'<circle class="now" cx="{marks[best]:.1f}" cy="{y}" r="7"/>\n'
         out += text(x1, y + 24, ", then ".join(sci(r["multiple"]) for r in rs) + " (derived)", "small end")
         return out
 
@@ -384,8 +386,10 @@ def stages(numbers):
     b += f'<path class="axis" d="M{x0} {base} L{x1} {base}"/>\n'
     b += text(x1, base + 46, "multiple of serving cost, 512 + 512 tokens, logarithmic; lower is better",
               "end small muted")
-    # What the newest mark of each model is: said in the picture, not only in its description.
-    b += text(30, base + 46, "newest mark of each model: another, slower machine; SP1&#39;s GPU server patched",
+    # Which mark is filled, and what the mark before the newest of each model is: said in the picture, not
+    # only in its description.
+    b += text(30, base + 46, "filled: the lowest multiple of each model", "small muted")
+    b += text(30, base + 64, "the proof before each model&#39;s newest: a slower machine; SP1&#39;s GPU server patched",
               "small muted")
     # --- stage 1
     b += text(350, 78, "Stage 1 · the whole model as ordinary code · GPT-2 124M", "small b")
@@ -403,14 +407,16 @@ def stages(numbers):
               "small muted")
     b += text(350, 328, "Stage 4 · a tensor unit, weights outside the VM · research · not estimated yet",
               "small muted")
-    return svg(980, 424, "The stages on one logarithmic scale of the multiple of serving cost",
+    return svg(980, 442, "The stages on one logarithmic scale of the multiple of serving cost",
                "A logarithmic axis from 10^3 to 10^7 of the GPU time to prove one reply of 512 + 512 tokens over "
                f"the GPU time to serve it. The question's target is the band from 10^3 to 10^4. Stage 1, the "
                f"whole model as ordinary code, GPT-2 124M, projected: {sci(s1['lo_multiple'])} to "
                f"{sci(s1['hi_multiple'])}. Stage 2, check the matrix products, GPT-2 124M, derived from measured "
                f"proofs: {', then '.join(sci(r['multiple']) for r in gpt2)}. Stage 2, the same prover on a "
                f"second architecture, Gemma 3 270M, derived: {', then '.join(sci(r['multiple']) for r in gemma)}. "
-               "The last of each model was proved on the machine of both, a slower one than the earlier ones, with a patched build of SP1's GPU server. Stage 3, an "
+               "The lowest of each model is filled. The one before the last of each model was proved on a slower "
+               "machine than the others, with a patched build of SP1's GPU server; the last of each on a faster "
+               "machine, with SP1's released GPU server. Stage 3, an "
                "inner-product precompile, planned, and stage 4, a tensor unit with the weights outside the VM, "
                "research: not estimated yet, so they have no mark on the axis.", style, b)
 

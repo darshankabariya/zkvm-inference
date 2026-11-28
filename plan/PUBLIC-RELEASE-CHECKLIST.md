@@ -310,8 +310,9 @@ was not started, and what it adds needs a pass of its own. The files gone throug
       repository's own texts and the integer model's greedy replies to them (`tests/requests/gemma3-16x16-p0*.txt`,
       `tests/requests/gemma3-512x512-b.txt`, `tests/prompts/gemma3.long.second.tokens.txt`).
 - [x] **The README's "Check a real proof yourself"** offered the proofs of M9 and M10, which the verifiers of
-      this branch refuse for their program. Closed by part B: it names M12's two proofs, their SHA-256 and the
-      times of `scripts/verify-release.sh` in a fresh clone (the record, section 16).
+      this branch refuse for their program. Closed by part B and the proofs made after it: it names the newest proof of
+      each model, made with SP1 as released, their SHA-256 and the times of `scripts/verify-release.sh` in a
+      fresh clone (`research/runs/M12-full-requests.md`, section 15).
 - [x] **Part B's additions**: see the next section.
 
 ## Re-checked at milestone M12, part B (28 Nov 2026)
@@ -343,10 +344,15 @@ its terms.
       `ADDING-A-MODEL.md`, `BUILDING.md`, `crates/README.md`, the release's notes and the record, each with the
       sentence that the zkVM, its proof system and its verifier are SP1's own, and that the patch is not SP1's
       code and was not reviewed by Succinct Labs. Nothing says that the patch helps: it showed no gain.
-- [x] **No claim that M12 made the headline better.** The multiples of M12's proofs are higher than those of M9
-      and M10, because their machine proved more slowly; the README says so under its first table and shows
-      what improved on the one machine. A multiple is of one request proved alone; the batches are stated per
-      request of a batch.
+- [x] **No claim that M12 made GPT-2 124M's headline better.** The README leads with the lowest multiple of
+      each model (D-018): GPT-2 124M's is M9's, of the program before M12, served on another machine than its
+      proof, and the README says so under its first table, with the newest proof's higher multiple and why it
+      is higher. Gemma 3 270M's is of the program of M12, lower than M10's, on another machine than M10's:
+      the README gives the control's ratio beside it. A multiple is of one request proved alone; the batches
+      are stated per request of a batch.
+- [x] **The release's two files were made with SP1 as released** (`research/runs/M12-full-requests.md`). The
+      proofs made with the patched GPU server are named as such wherever their figures stand, and are not the
+      release's.
 - [x] **No security claim.** `VERIFIED` and `REFUSED` are explained where the release's proofs are offered; the
       refusals of the batch proofs are called changes that were tried.
 - [x] **Gemma 3 270M.** The release's notes keep the notice and say what it does and does not do; each

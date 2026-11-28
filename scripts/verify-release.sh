@@ -19,7 +19,7 @@
 # Prerequisites: Rust (https://rustup.rs), Python 3, curl, and a git that keeps symbolic links. Not the
 #                SP1 toolchain, not protoc, and nothing that scripts/m1-setup.sh or scripts/m10-setup.sh
 #                makes.
-# Run time:      the build of the two verifiers, then seconds (research/runs/M12-exit-test.md).
+# Run time:      the build of the two verifiers, then seconds (research/runs/M12-full-requests.md).
 #
 # What it does:
 #   1. takes or downloads the two files and holds each to the SHA-256 of release/v0.1.0/SHA256SUMS;

@@ -9,32 +9,30 @@ programs; the tag keeps "these proofs verify with this code" true.
 ## The two proofs
 
 Each is one compressed SP1 proof of the full request of the yardstick, 512 prompt tokens and the model's
-greedy reply of 512 tokens, made once with SP1 6.10.0's CUDA prover. Both were made on 28 Nov 2026 on the same
+greedy reply of 512 tokens, made once with SP1 6.10.0's CUDA prover, SP1 as released. Both were made on 28 Nov 2026 on the same
 rented machine with one NVIDIA L40S, with the same settings.
 
 | File | Model | Bytes | SHA-256 | Proving | Record |
 |---|---|---|---|---|---|
-| `gpt2-124m-512x512.proof` | GPT-2 124M | 1,276,763 | `3744e4d86eafa7e5bfe9325c4b2c4260ba943afb60352838819c1f4b9db3bac2` | 3,185.269 s | `research/runs/M12-exit-test.md` |
-| `gemma3-270m-512x512.proof` | Gemma 3 270M | 1,276,765 | `fae2bb09796ea87873b5720d1ca2867dcaa7e3db2405891d114d73a6264c5d50` | 5,627.036 s | `research/runs/M12-exit-test.md` |
+| `gpt2-124m-512x512.proof` | GPT-2 124M | 1,276,763 | `9b636aebcd9208aa7aec76850eccae609689b89a5ed6b8aad7bf29b92b2e7e85` | 2,466.357 s | `research/runs/M12-full-requests.md` |
+| `gemma3-270m-512x512.proof` | Gemma 3 270M | 1,276,765 | `e4ef2bc879fbcaf3aca70e2c137fe5aa87ae9e0d83d37d842488f2160ee3c1c5` | 4,340.115 s | `research/runs/M12-full-requests.md` |
 
 Times and sizes are measured, one proof each. The two differ in the model and in the guest program, so the two
 times are not a comparison of one thing changed.
 
-**Made with a patched build of SP1's GPU server.** The process that drives the card while a proof is made was
-built from SP1's source at tag `v6.10.0` with `patches/sp1-gpu-server-v6.10.0-permit.patch` of this repository.
-The patch changes when a shard asks for the server's one GPU permit (after its traces are ready on the CPU, not
-before) and makes the number of pinned buffers of the core prover a setting. It is not SP1's code and Succinct
-Labs has not reviewed it. The zkVM, its proof system and its verifier are SP1's own, unchanged: these proofs
-are checked by SP1's verifier crate as published, like every other proof of this repository. On the short
-request the patched and the released server took the same time within what one run of each can show (the
-record, part B).
+**Other proofs of the same request, not part of this release.** The programs of this release also proved it
+on a slower machine, with a patched build of SP1's GPU server, the process that drives the card: 3,185.269 s
+and 5,627.036 s (measured; `research/runs/M12-exit-test.md`). That build is SP1's source at tag `v6.10.0` with
+`patches/sp1-gpu-server-v6.10.0-permit.patch` of this repository; it is not SP1's code and Succinct Labs has
+not reviewed it, and on a short request it took the same time as the released server within what one run of
+each can show. The zkVM, its proof system and its verifier are SP1's own, unchanged, in every proof of this
+repository. The verifiers of this tag accept those two proofs as well; they are kept outside the repository.
 
-Earlier proofs of the same request, by earlier programs (2,484.701 s for GPT-2 124M and 5,254.337 s for Gemma
-3 270M, each on another machine), are not part of this release: the verifiers of this tag refuse them for their
-program, and they verify with the code of commit `69d6616`. Those times are not set against the table's as they
-stand: the machine of this release proved those earlier programs 1.328 and 1.191 times as slowly as their
-machines had, on a short request with the same settings (derived, one proof on each), and the programs of this
-release took 0.953 and 0.705 times the earlier programs' time on that request on this machine.
+Earlier proofs, by earlier programs (2,484.701 s for GPT-2 124M and 5,254.337 s for Gemma 3 270M, each on
+another machine), are refused by the verifiers of this tag for their program, and verify with the code of
+commit `69d6616`. Those times are not set against the table's as they stand: the machine of this release
+proved those earlier programs in 0.992 and 0.921 times the time of their machines, on a short request with the
+same settings (derived, one proof on each).
 
 ## Verify them
 
@@ -52,8 +50,8 @@ verifies each proof against the request and the model commitment that the reposi
 (`tests/requests/gpt2-512x512.txt`, `tests/requests/gemma3-512x512.txt`). Then it changes one thing at a time
 in ten copies of each proof and request and requires the verifier to refuse each. Its last line is
 `BOTH PROOFS VERIFIED, 10 CHANGED CASES REFUSED FOR EACH`. In a fresh clone on an Apple M4 Pro laptop that took
-39.69 s, of which 0.34 s and 0.43 s verified the two proofs (measured, one run;
-`research/runs/M12-exit-test.md`).
+39.51 s, of which 0.36 s and 0.36 s verified the two proofs (measured, one run;
+`research/runs/M12-full-requests.md`).
 
 `VERIFIED` means that SP1's verifier accepts the proof for the recorded guest program and that the public values
 are the claim: this model commitment, this prompt, this reply. **No security claim is made.** The specification

@@ -2865,3 +2865,62 @@ claim. Gemma 3 270M is Google's model, released under the Gemma Terms of Use (ht
 - The full request with the released server or with the programs before M12 on this machine; a batch of full
   requests as a proof; a second proof of anything.
 - The whole suite (`scripts/test-all.sh` without `--quick`): the quick suite was run.
+
+## 28 Nov 2026: M12, after the exit test: both full requests again, SP1's released GPU server, a faster machine
+
+Asked for by the owner in the build session, after part B: the machine of part B was slower than those of M9
+and M10, and its full requests were made with the patched GPU server. The record is
+`research/runs/M12-full-requests.md`; the derived figures are
+`python3 -I model/m12_stage2.py --proofs research/runs/M12-full-requests.md`. No security claim.
+
+### Done
+
+- `scripts/m12-gpu-all.sh` got options: `--released-only`, `--skip-batch`, `--skip-executor`,
+  `--skip-new-short`, `--min-cpus N` (stop if the container's quota is smaller) and `--gate-control S` (prove
+  the control of GPT-2 124M first, and stop if it took more than S seconds). Tried in a container on the
+  laptop before a machine was rented.
+- **Machine 2** (a quota of 53.76 CPUs): the control of GPT-2 124M in 448.967 s, 1.052 times M9's 426.886 s,
+  over the gate of 440 s that the session had set; the script stopped and the machine was given back.
+- **Machine 3** (a quota of 40.96 CPUs): the control in 423.634 s (GPT-2 124M) and 1,278.247 s (Gemma 3 270M),
+  0.992 and 0.921 times the times of M9 and M10; the full requests with the programs of M12 and SP1's released
+  GPU server in 2,466.357 s and 4,340.115 s (measured, one proof each); both models served on it.
+- Every proof of a real model of both machines verified on the laptop: 5 proofs, 53 changed cases refused
+  (`scripts/m12-verify.sh`).
+- The release's two files are machine 3's proofs of the full request; `scripts/verify-release.sh` in a fresh
+  clone took 39.51 s.
+- `model/m12_proofs.py` reads a record of several machines, each under a heading `## Machine N: `;
+  `model/public.py` reads the later record, and its `headline` is the lowest multiple of each model
+  (`plan/DECISIONS.md`, D-018, the owner's decision of this day); `model/figures.py` fills that mark.
+
+### Found
+
+- **Gemma 3 270M's full request is proved faster than at M10 by more than the machine explains**: 0.826 times
+  the time, on a machine that took 0.921 times as long on the control; 0.896 times at that ratio (projected,
+  one pair of runs). Its multiple is 1.11 x 10^5, with the serving run of the same machine; M10's was
+  1.20 x 10^5.
+- **GPT-2 124M's full request shows no gain in proving time from the programs of M12**: 0.993 times M9's time
+  on a machine that took 0.992 times as long on the control. The short request had shown 0.953 times on the
+  machine of part B, and part B's record had projected 0.965 times for the full request. One pair of runs on
+  each machine does not say whether the difference is the request or the machines.
+- **A faster machine does not lower a multiple by itself.** Machine 3 served GPT-2 124M in 2.6460 x 10^-2
+  GPU-seconds per reply, 0.855 times that of the serving run of 23 Nov 2026, so the newest multiple of GPT-2
+  124M is 9.32 x 10^4, above M9's 8.02 x 10^4, which was derived with a serving run on another machine than
+  its proof.
+- **The two models prove at nearly one rate per unit of prover gas on one machine**: 115.058 and 113.732 s per
+  10^9 PGU on the full request; Gemma 3 270M 1.760 times GPT-2 124M's time for 1.780 times the gas.
+- Nothing here compares the patched GPU server with the released one: the two machines differ by as much as
+  the proofs.
+
+### Decided by the owner
+
+- The README leads with the lowest multiple of each model: 8.02 x 10^4 (GPT-2 124M, M9) and 1.11 x 10^5
+  (Gemma 3 270M, machine 3). D-018. The release carries the newest proof of each model, made with SP1 as
+  released.
+- Three machines were rented for M12 where the plan allowed two: the second and third on the owner's go-ahead
+  in the session.
+
+### Not done
+
+- The programs of M12 on 16 + 16 tokens, a batch, or the patched server on machine 3; the full request on
+  machine 2; a second proof of anything.
+- Why one rented machine proves faster than another: not established; on the roadmap.

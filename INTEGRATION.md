@@ -2,9 +2,8 @@
 
 For someone who serves a model and wants to hand out proofs of its replies. The short answer: the prover, the
 verifier and the scripts for one GPU machine exist and were run; a service around them does not. Proving one
-reply of 512 + 512 tokens took 0.88 GPU-hours for GPT-2 124M and 1.56 GPU-hours for Gemma 3 270M, about 10^5
-times the GPU time of serving it (derived, the newest proof of each, made with a patched build of SP1's GPU
-server: "What it cost here"). **No security claim is made**: the specifications
+reply of 512 + 512 tokens took 0.69 GPU-hours for GPT-2 124M and 1.21 GPU-hours for Gemma 3 270M, about 10^5
+times the GPU time of serving it (derived, the newest proof of each: "What it cost here"). **No security claim is made**: the specifications
 are drafts that nobody else has reviewed, and the code is unaudited.
 
 The overview is [`README.md`](README.md); set-up and tests are in [`BUILDING.md`](BUILDING.md); the commands in
@@ -168,39 +167,47 @@ comparison of one thing changed.
 
 | The full request, 512 + 512 tokens | GPT-2 124M | Gemma 3 270M | Grade |
 |---|---|---|---|
-| Proving | 3,185.269 s, 0.88 GPU-hours | 5,627.036 s, 1.56 GPU-hours | time measured; GPU-hours derived |
-| Proving over serving one reply at full load, on the same machine | 9.93 x 10^4 | 1.27 x 10^5 | derived |
+| Proving | 2,466.357 s, 0.69 GPU-hours | 4,340.115 s, 1.21 GPU-hours | time measured; GPU-hours derived |
+| Proving over serving one reply at full load, on the same machine | 9.32 x 10^4 | 1.11 x 10^5 | derived |
 | The proof | 1,276,763 bytes | 1,276,765 bytes | measured |
-| Verifying it on a laptop | 0.34 s | 0.43 s | measured, one run each, the first of a newly built verifier |
-| Building that verifier on the laptop, the Rust crates already downloaded | 20.34 s | 16.78 s | measured, one run |
+| Verifying it on a laptop | 0.36 s | 0.36 s | measured, one run each, the first of a newly built verifier |
+| Building that verifier on the laptop, the Rust crates already downloaded | 19.86 s | 17.23 s | measured, one run |
 | Integer weights file | 128,057,104 bytes | 273,120,524 bytes | measured |
 | Hints | 782,698,496 bytes | 1,273,118,720 bytes | derived from the specifications |
-| GPU memory in use, at most | 27,415 MiB | 27,383 MiB | measured, sampled every 5 s |
-| Peak resident memory of SP1's GPU server | 34,987,450,368 bytes | 46,979,203,072 bytes | measured |
-| CPUs the machine's container allowed | 30.72 | 30.72 | measured |
-| SHA-256 of the proof | `3744e4d86eafa7e5bfe9325c4b2c4260ba943afb60352838819c1f4b9db3bac2` | `fae2bb09796ea87873b5720d1ca2867dcaa7e3db2405891d114d73a6264c5d50` | measured |
+| GPU memory in use, at most | 27,347 MiB | 27,347 MiB | measured, sampled every 5 s |
+| Peak resident memory of SP1's GPU server | 32,781,357,056 bytes | 47,461,855,232 bytes | measured |
+| CPUs the machine's container allowed | 40.96 | 40.96 | measured |
+| SHA-256 of the proof | `9b636aebcd9208aa7aec76850eccae609689b89a5ed6b8aad7bf29b92b2e7e85` | `e4ef2bc879fbcaf3aca70e2c137fe5aa87ae9e0d83d37d842488f2160ee3c1c5` | measured |
 
-- **These two proofs were made with a patched build of SP1's GPU server**, the process that drives the card:
-  SP1's source at tag `v6.10.0` with `patches/sp1-gpu-server-v6.10.0-permit.patch`, built by
-  `scripts/m12-gpu-server-build.sh` on the machine. It is not SP1's code and Succinct Labs has not reviewed
-  it; the zkVM, its proof system and its verifier are SP1's own. Against the released server, which
-  `scripts/m5-gpu-setup.sh` fetches, it showed no gain on the short request (0.996 times the time over both
-  models, derived from four proofs), so an operator has no reason to build it.
+- **These two proofs were made with SP1 as released**, its GPU server included, the one that
+  `scripts/m5-gpu-setup.sh` fetches. The same programs were also proved on a slower machine with a patched
+  build of that server, the process that drives the card: 3,185.269 s and 5,627.036 s, 9.93 x 10^4 and
+  1.27 x 10^5 times that machine's serving (measured; multiples derived). The patched build is SP1's source at
+  tag `v6.10.0` with `patches/sp1-gpu-server-v6.10.0-permit.patch`, built by `scripts/m12-gpu-server-build.sh`
+  on the machine. It is not SP1's code and Succinct Labs has not reviewed it; the zkVM, its proof system and
+  its verifier are SP1's own. Against the released server it showed no gain on the short request (0.996 times
+  the time over both models, derived from four proofs on one machine), so an operator has no reason to build
+  it.
 - **Earlier proofs, on other machines, by the programs before**: 2,484.701 s for GPT-2 124M (8.02 x 10^4 times
   serving) on a machine whose container allowed 40.96 CPUs, and 5,254.337 s for Gemma 3 270M (1.20 x 10^5)
   on one that allowed 30.60 (measured; multiples derived; `RESULTS.md`). The machine of the table proved
-  those earlier programs 1.328 and 1.191 times as long as their machines had, on a short request (derived):
-  the machine matters as much as the last changes to the programs.
+  those earlier programs in 0.992 and 0.921 times the time of their machines, on a short request, and the
+  slower machine in 1.328 and 1.191 times (derived, one proof on each): the machine matters as much as the
+  last changes to the programs. Gemma 3 270M's proof of the table is faster than its earlier one by more than
+  the machine explains; GPT-2 124M's is not, and its multiple is higher than the earlier one because the
+  machine of the table serves faster too.
 - The proving time is SP1's prover alone. Making the reply and the hints (seconds, natively) and setting up the
-  key (about 16 s for each model in these runs) are not in it.
+  key (about 11 s for each model in these runs) are not in it.
 - GPU-hours are of one L40S. No price is given: this repository records none
   ([`plan/DECISIONS.md`](plan/DECISIONS.md), D-014).
 - The CPUs matter. With SP1's defaults the GPU was idle while its server's one permit was free, that is while
   the prover's workers were busy on the CPUs; with eight core workers the permit was held almost all the time
   (`RESULTS.md`, the paragraph that begins "Milestone M9").
-- The record: `research/runs/M12-exit-test.md`, with both serving runs in its sections 14 and 15; the earlier
-  proofs: `research/runs/M9-exit-test.md` and `research/runs/M10-exit-test.md`. The figures:
-  `python3 -I model/public.py`, `python3 -I model/m12_stage2.py --proofs`, `python3 -I model/m5_proof.py --m9`,
+- The record: `research/runs/M12-full-requests.md`, with both serving runs in its sections 13 and 14; the
+  proofs on the slower machine: `research/runs/M12-exit-test.md`; the earlier proofs:
+  `research/runs/M9-exit-test.md` and `research/runs/M10-exit-test.md`. The figures:
+  `python3 -I model/public.py`, `python3 -I model/m12_stage2.py --proofs` (with
+  `research/runs/M12-full-requests.md` for the table's machine), `python3 -I model/m5_proof.py --m9`,
   `python3 -I model/m10_gemma3.py`.
 
 ## What one could do with it today
