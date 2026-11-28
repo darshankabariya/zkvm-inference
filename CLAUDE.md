@@ -628,6 +628,35 @@ may hold several requests (item 2). The record is `research/runs/M12-exit-test.m
   on the two records); `scripts/m12-exit-test.sh` alone, after both set-ups. Figures: `model/m12_stage2.py`, with
   `--proofs` those of part B.
 
+## The cost of an inner-product precompile (milestone M13)
+
+SP1's precompile path read in its source, the check's sums through SP1's existing 256-bit multiply-add measured in
+SP1's executor as a variant, and a dedicated inner-product table projected by a script. Nothing rented, nothing
+proved, no fork of SP1 built. The record is `research/runs/M13-exit-test.md`; the plan is `plan/BUILD-PLAN.md`,
+"Milestone M13"; the README is `crates/README.md`, "The variant of milestone M13".
+
+- **The variant is never a recorded program.** `crates/check/src/wide.rs`, compiled only with the feature
+  `sums-uint256` (and `sums-uint256-selftest`), which the guests' features of the same names turn on and
+  `crates/sp1/build.rs` passes only when `INTGPT2_GUEST_FEATURES` and `INTGEMMA3_GUEST_FEATURES` name them, both or
+  neither. It repeats the code of `checked.rs` and `checks.rs` with the sums replaced, because changing that code
+  would change the recorded programs. A change to the check must be made in both, and `cargo test -p intgpt2-check
+  --features sums-uint256-selftest` holds them together; `scripts/m13-runs.sh` builds the recorded programs again
+  at its end and requires their files.
+- **What it showed is of SP1's executor**: cycles and prover gas, one run each, not proving times. SP1's 256-bit
+  multiply-add costs more prover gas than the loop (1.110 and 1.087 times on the full requests). Never write that it
+  makes a proof cheaper.
+- **The projection is a projection**: `model/m13_precompile.py` keeps every row of memory of the recorded run, puts a
+  row of the table per term between a lower bound it counts and a row of SP1's 256-bit table, and takes time to
+  follow gas at the rate of M12's third machine. State that assumption wherever its figures stand, and that
+  milestone M10 found gas did not predict time across programs. The ceiling in gas (1.62 and 1.51 times) is not the
+  ceiling in cycles (1.96 and 1.90 times).
+- **Building the table is the owner's decision** (`plan/DECISIONS.md`, P-11). A fork of SP1 changes its executor, its
+  core machine, its map of recursion keys and its verifier's root; proofs made with it verify only with the fork's
+  verifier, and every figure made with it must say so. Do not start it in a build session without that decision.
+- No security claim, for the variant or for a table that was not built.
+- Tests: `scripts/test-all.sh` (`--quick` runs the variant's native tests and `tests/m13/test_m13_precompile.py`);
+  `scripts/m13-runs.sh` alone for the runs, about an hour, after both set-ups.
+
 ## When a figure in `docs/` changes
 
 Change the script, rerun it, update every document that quotes the figure (search for the old value), and

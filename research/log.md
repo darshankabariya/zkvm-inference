@@ -2946,3 +2946,61 @@ The planning session's estimates, to be replaced by M13's figures:
 - the 256-bit path gains little or nothing;
 - a dedicated table about 1.3 to 1.7 times less on the full request;
 - at most about 2 times fewer cycles if it cost nothing (arithmetic on M12's shares).
+
+## 29 Nov 2026: milestone M13, the cost of an inner-product precompile in SP1
+
+Milestone M13 of `plan/BUILD-PLAN.md`, on the laptop, from `main` at `042ad5b` on the branch
+`m13-stage3-costing-2026-11-29`. Nothing rented, nothing proved, no fork of SP1 built, SP1 the pinned crates
+`=6.10.0`. The record is `research/runs/M13-exit-test.md`; the derived figures are `python3 -I model/m13_precompile.py`.
+No security claim.
+
+### Done
+
+- **The baseline**: the quick suite, both programs of M12 and their keys, the release's two proofs verified.
+- **Section H17** of `research/evidence/sp1-findings.md`: SP1's 256-bit multiply-add, its table and how the gas model
+  and the sharding count it; what a new table takes in 6.10.0; the map of recursion keys (185,862 keys, counted in the
+  release's files and derived from the clusters of tables) and the verifier's root; the GPU prover's fallback for a
+  table without CUDA code.
+- **The variant** `crates/check/src/wide.rs`, behind the feature `sums-uint256`, never a recorded program: every sum of
+  the check through `syscall_uint256_mul_with_carry`, both challenges in two lanes of 128 bits of one call, signed
+  values by an offset. With the feature `sums-uint256-selftest` each sum is also made by the loop and must be equal.
+  `scripts/m13-runs.sh` measures both on both models and both requests in SP1's executor, beside the recorded programs.
+- **`model/m13_precompile.py`** with its tests (`tests/m13/`): the variant beside M12, what the loops cost a term, and
+  the projection for a dedicated table; `model/guest_loops.py --m13`; the variant's bounds in `model/m3_bounds.py`.
+- **The documents**: `docs/02-designs.md` ("From design 2 to design 3": the measured and projected figures, what a fork
+  takes, the estimate in days), the README's Stage 3 through `model/public.py` and the stages figure, `plan/ROADMAP.md`,
+  `RESULTS.md`, `docs/05-open-questions.md`, `crates/README.md`, `BUILDING.md`, `CLAUDE.md`; the question for the owner
+  as `plan/DECISIONS.md`, P-11.
+
+### Found
+
+- **SP1's own 256-bit multiply-add costs more prover gas than the loop**: 1.059, 1.110, 1.059 and 1.087 times on the
+  16 + 16 and 512 + 512 tokens of GPT-2 124M and Gemma 3 270M, for 0.72 to 0.86 times the cycles (measured). A call is a
+  row of 477 columns and the `ecall`'s; a term costs 17.3 to 17.4 PGU through it against 16.267 by the loop's 18
+  instructions (derived). Every sum was the loop's, shown by the self-test on all four requests.
+- **A dedicated table projects to 1.17 to 1.50 and 1.15 to 1.41 times less prover gas** on the two full requests,
+  1,649 to 2,103 s and 3,087 to 3,785 s of proving at the rate of M12's third machine, multiples of 6.23 x 10^4 to
+  7.95 x 10^4 and 7.90 x 10^4 to 9.68 x 10^4 there (projected). The ceiling, sums that cost nothing, is 1.62 and 1.51
+  times in gas, while it is 1.96 and 1.90 times in cycles: the loops cost 0.900 and 0.904 PGU a cycle against the
+  run's 1.150 and 1.273. The planning session's estimate of 1.3 to 1.7 times and a ceiling of about 2 was in cycles.
+- **Three points of the plan's reading of SP1 were corrected** (H17): the 256-bit call's events stay in their shard,
+  so its words are not counted again when an instruction touches them next; `sp1-verifier`'s verifier of compressed
+  proofs reads its root from `vk-artifacts/verifier_vks.bin`; 22 of the 72 tables have no user twin. Beside them, SP1
+  counts a fixed number of rows for each call of a table, so a dedicated table takes a fixed number of terms a call,
+  and SP1's guide to adding a precompile is not the code of 6.10.0.
+- **Building it**: about 6.5 to 10.5 days and 3 to 4 GPU-hours (estimates), against the plan's 4 to 8 days.
+
+### Incidents and lessons
+
+- The first run of `scripts/m13-runs.sh` measured a variant that cleared a 256-bit buffer before every call, 15
+  instructions a term where 11 suffice; the session stopped it and ran everything again. A variant that stands in for
+  an operation must be read in its disassembly before it is measured.
+- `tests/m5/test_scripts.py`: two tests of the memory guard failed on this machine after passing at the baseline the
+  same night, because macOS compressed the test's 1,200 MiB of one repeated byte below the 1 GiB limit. The test's
+  child now writes random bytes.
+- In zsh a variable that holds two words is one argument; loops over such lists were run under `bash -c`.
+
+### Open, for the owner
+
+- **P-11**: build the table in a fork of SP1, or not (the figures are in the record, "The question for the owner").
+- **P-10**: when to make the release; M13 changed no program, so the release's files are as M12 left them.

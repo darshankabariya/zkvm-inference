@@ -1430,3 +1430,68 @@ $ python3 -I model/m13_precompile.py --sp1 R
    in cycles, the ceiling: the pass and the sums are 47.44 % of the run, 1.90 times fewer cycles without them; their instructions cost 0.904 PGU a cycle, the run 1.273
    proving time at the third machine of M12's 113.732 s per 10^9 PGU (its full request 4,340.115 s, measured): 3,087 to 3,785 s, the ceiling 2,879 s; multiples of serving cost with that machine's serving run, 7.90 x 10^4 to 9.68 x 10^4, the ceiling 7.37 x 10^4, against 1.11 x 10^5 measured (projected; prover gas did not predict time across programs at M10, H16)
 ```
+
+### 6. At the end: both programs and their keys, and the release's proofs
+
+After the documents of step 6 were committed (commit `5bda93a`): the two `PROGRAM` lines are those of section 1 and
+of the two `program.txt` files, which M13 did not change, nor any file of `crates/verifier`, `crates/verifier-gemma3`,
+`crates/model`, `crates/gemma3` or `crates/claim`; and `scripts/verify-release.sh` verifies the release's two files
+with the verifiers of this branch, which are `main`'s (the lines the script prints for each proof, without its
+transcript of versions; the whole of it is `out/m13/end-checks.txt`).
+
+```
+$ git rev-parse HEAD
+5bda93ac27c6ffcc67d95ae31cc4bb82f0251e8f
+$ crates/sp1/target/release/intgpt2-sp1 program
+PROGRAM bytes=206464 sha256=7a0edb4884947c4f130abf306d0d6824838587b7113274ca730d7afe5b2b08ae
+$ crates/sp1/target/release/intgpt2-sp1 program --arch gemma3
+PROGRAM bytes=223344 sha256=452ebb60747c0d6c26af8822b7df122c86e9073560834ae8d6f6898621e420db
+$ (cd crates/sp1 && cargo test --release --test program --test gemma3)
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.78s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.83s
+$ git diff --stat 042ad5b -- crates/verifier crates/verifier-gemma3 crates/model crates/claim crates/gemma3 | tail -1
+(no line: none of these changed)
+$ scripts/verify-release.sh
+## The two proof files, in out/release-v0.1.0, against release/v0.1.0/SHA256SUMS
+9b636aebcd9208aa7aec76850eccae609689b89a5ed6b8aad7bf29b92b2e7e85  gpt2-124m-512x512.proof  (1276763 bytes) OK
+e4ef2bc879fbcaf3aca70e2c137fe5aa87ae9e0d83d37d842488f2160ee3c1c5  gemma3-270m-512x512.proof  (1276765 bytes) OK
+# GPT-2 124M, the full request of 512 + 512 tokens
+## Machine and tool versions
+## Build of the verifier, which needs neither the SP1 SDK nor protoc nor the Succinct toolchain
+## The proof made on the GPU machine, verified here against the recorded model commitment
+VERIFIED
+## The changed copies, each with one thing changed
+## The verifier on the proof, on changed claims, changed public values, a changed and two truncated proofs, and a caller who contradicts the request
+VERIFIED
+REFUSED claim-mode: the proof is about another claim: mode checked, expected plain
+REFUSED claim-commitment: the proof is about another claim: another model commitment
+REFUSED claim-semantics: the proof is about another claim: another semantics identifier
+REFUSED claim-prompt: the proof is about another claim: prompt token 0 is 464, expected 465
+REFUSED claim-reply: the proof is about another claim: reply token 511 is 373, expected 374
+REFUSED public-values: the public values in the file are not those the proof commits to
+REFUSED proof: SP1's verifier rejects the proof: failed to verify proof: invalid shard proof: invalid pcs opening proof: dense pcs verification failed: PCS error: Query failed to verify: root mismatch
+REFUSED file: not a proof file: io error: unexpected end of file
+REFUSED file: not a proof file: io error: unexpected end of file
+REFUSED request: the request file names another model commitment than --commitment
+M5 GPU PROOF VERIFIED, 10 CHANGED CASES REFUSED
+# Gemma 3 270M, the full request of 512 + 512 tokens
+## Machine and tool versions
+## Build of the verifier, which needs neither the SP1 SDK nor protoc nor the Succinct toolchain
+## The proof made on the GPU machine, verified here against the recorded model commitment
+VERIFIED
+## The changed copies, each with one thing changed
+## The verifier on the proof, on changed claims, changed public values, a changed and two truncated proofs, and a caller who contradicts the request
+VERIFIED
+REFUSED claim-mode: the proof is about another claim: mode checked, expected plain
+REFUSED claim-commitment: the proof is about another claim: another model commitment
+REFUSED claim-semantics: the proof is about another claim: another semantics identifier
+REFUSED claim-prompt: the proof is about another claim: prompt token 0 is 2, expected 3
+REFUSED claim-reply: the proof is about another claim: reply token 511 is 1699, expected 1700
+REFUSED public-values: the public values in the file are not those the proof commits to
+REFUSED proof: SP1's verifier rejects the proof: failed to verify proof: invalid shard proof: invalid pcs opening proof: dense pcs verification failed: PCS error: Query failed to verify: root mismatch
+REFUSED file: not a proof file: io error: unexpected end of file
+REFUSED file: not a proof file: io error: unexpected end of file
+REFUSED request: the request file names another model commitment than --commitment
+M5 GPU PROOF VERIFIED, 10 CHANGED CASES REFUSED
+BOTH PROOFS VERIFIED, 10 CHANGED CASES REFUSED FOR EACH
+```
