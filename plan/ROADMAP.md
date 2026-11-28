@@ -1,7 +1,9 @@
 # Roadmap
 
-**Last reviewed: 28 Nov 2026**, when milestone M12 (Stage 2 complete) was planned: by the owner's decision, the
-release and going public follow it (`DECISIONS.md`, D-017). This
+**Last reviewed: 28 Nov 2026**, after milestone M12 (Stage 2 complete): its four items are done and measured,
+on the laptop (part A) and on one rented machine (part B), and both full requests were proved again on a
+faster machine with SP1's released GPU server. By the owner's decision the release and going public
+follow M12 (`DECISIONS.md`, D-017). This
 is a research project: an item is here because of a measured result or an open question, and the order changes
 when a result changes what matters. `README.md` carries a summary of this file; this file is the roadmap.
 
@@ -55,10 +57,19 @@ and kept as the baseline. **Result:** measured on 16 + 16 tokens; the full reque
 ## Stage 2: check the matrix products, keep the GPU busy, and more
 
 **Goal:** the largest cut that changes nothing in the zkVM: the guest checks every matrix product by a random
-projection instead of computing it. **State: done for two models; its last items are milestone M12, planned on
-28 Nov 2026, before the release (`DECISIONS.md`, D-017).** **Result:** the full
-request of GPT-2 124M at 8.02 x 10^4 times serving and of Gemma 3 270M at 1.20 x 10^5 (derived; one proof each,
-on different machines).
+projection instead of computing it. **State: done for two models; its last items were milestone M12, done on
+28 Nov 2026, before the release (`DECISIONS.md`, D-017).** **Result:** the lowest multiple of each model on the full request is 8.02 x 10^4 times serving for GPT-2 124M
+(M9, the program before M12, served on another machine than its proof) and 1.11 x 10^5 for Gemma 3 270M (the
+program of M12, proved and served on one machine with SP1 as released); `README.md` leads with these
+(`DECISIONS.md`, D-018). The programs of M12 were proved on two machines (derived; one proof each): on the
+machine of the exit test, with a patched build of SP1's GPU server, which is not SP1's code and showed no gain
+(the zkVM, its proof system and its verifier are SP1's own), 9.93 x 10^4 and 1.27 x 10^5; and on a faster
+machine with SP1's released GPU server, 9.32 x 10^4 and 1.11 x 10^5. By the programs before M12 proved again
+on a short request, the first of those machines took 1.328 and 1.191 times as long as the machines of M9 and
+M10, and the second 0.992 and 0.921 times. At that ratio the full request of Gemma 3 270M takes 0.896 times
+the time of M10's and that of GPT-2 124M 1.000 times M9's (projected, one pair of runs each): no gain in
+proving time is shown for GPT-2 124M's full request, and its newest multiple is above M9's because the faster
+machine also serves faster (`../research/runs/M12-exit-test.md`, `../research/runs/M12-full-requests.md`).
 
 Done:
 
@@ -87,10 +98,7 @@ Done:
 - [x] A second architecture, Gemma 3 270M, by the same SP1 and the same verifier code: the full request in
       5,254.337 s, 1.20 x 10^5 (M10, 26 Nov 2026). The check gained two generic functions; no existing line of
       it changed. `../research/runs/M10-exit-test.md`.
-
-Open:
-
-- [ ] **now, M12 (item 1).** The patch of SP1's GPU server that its source suggests: wait for a shard's host traces before
+- [x] **M12 (item 1), done 28 Nov 2026: no gain measured.** The patch of SP1's GPU server that its source suggests: wait for a shard's host traces before
       taking the card's permit, so that another proof can use the card meanwhile
       (`../research/evidence/sp1-findings.md`, section H15). *Why:* with eight core workers the permit is held
       98.8 to 99.5 % of the proving time, but the GPU's mean utilisation was 74 to 76 % in the samples; how much
@@ -98,31 +106,91 @@ Open:
       server's timings shows the permit held while the card waits. *Moves down if:* it needs a build of SP1
       from source that cannot be kept in step with releases. It changes SP1, so it changes what "unmodified
       zkVM" means for the rows that use it; say so there.
-- [ ] **now, M12 (item 2).** Several requests in one proof. *Why:* the pass over the weight matrices, hashing the weights
+      *State, 28 Nov 2026 (M12, part A):* made ready and not run. The patch is a tracked file,
+      `../patches/sp1-gpu-server-v6.10.0-permit.patch`; it applies to SP1's source at the release commit, and its
+      two added functions compile and behave on their own. It was not built: the laptop has no CUDA, and
+      part B, which builds it on the rented machine and measures it, is not done.
+      *Result, 28 Nov 2026 (M12, part B):* built on the rented machine in 354 s and measured on 16 + 16 tokens,
+      both models: 0.996 times the time of the released server (derived from four proofs, one of each), with
+      the permit held 98.2 to 99.0 % of the time by either. A difference of 0.4 % between one run of each shows
+      nothing. Eight pinned buffers for the core prover took 1.029 times the patched build's own time. The
+      machine's script went on with the patched build, so the batches and the full requests of M12 are proofs
+      made with it, and the documents say so beside them. Whether to keep the patch is the owner's decision.
+- [x] **M12 (item 2), done 28 Nov 2026.** Several requests in one proof. *Why:* the pass over the weight matrices, hashing the weights
       file and the fixed cost of a proof are paid once per proof, and from 16 + 16 to 512 + 512 tokens proving
       grew 6.07 times where serving grew 74.3 times (derived, GPT-2 124M). SPEC-0002, section 10, says how the
       challenges would be shared; it was not built. *Moves up if:* a use needs many short requests. *Needs:*
       a change to the claim (SPEC-0001) and so to both programs.
+      *State, 28 Nov 2026 (M12, part A):* built for both models and measured in SP1's executor, not yet proved on
+      a GPU. A batch of eight requests of 16 + 16 tokens costs 5.13 times less prover gas per request than one
+      alone for GPT-2 124M and 5.11 times less for Gemma 3 270M; two full requests of GPT-2 124M in one run
+      1.11 times less each (derived from measured runs, `python3 -I ../model/m12_stage2.py`). The claim has a
+      version field and the verifier takes one request file for each request. The inference-proofs documents do
+      not require one proof per request and do not say outright that one proof may cover several
+      (`../research/evidence/benchmark-batching.md`). `../research/runs/M12-exit-test.md`.
+      *Result, 28 Nov 2026 (M12, part B):* proved for both models: eight requests of 16 + 16 tokens in one proof
+      took 109.928 s per request for GPT-2 124M and 246.809 s for Gemma 3 270M, 4.883 and 4.708 times cheaper
+      than one such request proved alone on the same machine (derived, each of two proofs, all four made with
+      the patched GPU server of item 1). Two full requests
+      of Gemma 3 270M in one run take 1.12 times less prover gas each in the executor; no batch of full requests
+      was proved. Not built: anything that decides which requests go into a proof.
+- [x] **M12 (item 3), done 28 Nov 2026** (moved from later on 28 Nov 2026, the owner's decision, D-017). Rework the check's
+      pass over the head matrix, in an order that reuses memory within a shard. *Why:* for Gemma 3 270M's
+      262,144 rows it touches new memory words in every shard, and the proofs took 1.498 and 1.186 times
+      GPT-2's time scaled by prover gas (derived; `../research/evidence/sp1-findings.md`, section H16). It
+      changes both programs and their keys, and its gain is not measured.
+      *State, 28 Nov 2026 (M12, part A):* built: the pass over every weight matrix, not the head's alone, goes
+      block after block of 1,024 rows. Every value it computes is the value of the old order, on every weight
+      matrix of both models (measured). In the executor one request costs 1.0 to 5.7 % fewer cycles and 0.8 to
+      3.1 % less prover gas than before (derived). What it was made for, fewer shards in a proof of Gemma 3 270M,
+      the executor does not report: part B measures it. `../research/runs/M12-exit-test.md`.
+      *Result, 28 Nov 2026 (M12, part B):* on one machine, 16 + 16 tokens, the program of M12, which holds
+      items 2 and 3 together, against the program before: Gemma 3 270M's proof was cut into 1,230 shards where
+      it had 1,873 and took 0.705 times the time; GPT-2 124M's into 559 where it had 594, 0.953 times the time
+      (derived, each of two proofs; no program with item 3 alone was proved). With the programs of M12
+      the two models take the same seconds per unit of prover gas on that machine.
+- [x] **M12 (item 4), done 28 Nov 2026**, as the programs of M9 and M10 proved again on M12's machine. One proof of GPT-2
+      124M on the kind of machine of Gemma's proofs. *Why:* the two models were
+      proved on different machines, so how much of the 2.115 between the two full requests is the machine is
+      not known. Needs a rented GPU: a stated cost and a go-ahead first.
+      *State, 28 Nov 2026 (M12, part A):* not done; it is part B. The baseline commit, built in a fresh clone,
+      gives the programs of M9 and M10 byte for byte, and the script that proves them on the machine is written.
+      *Result, 28 Nov 2026 (M12, part B):* the programs of M9 and M10 proved 16 + 16 tokens on M12's machine in
+      567.112 s and 1,652.159 s, 1.328 and 1.191 times their times at M9 and M10 (derived, one proof on each
+      machine). With both models on one machine and the programs of M12, Gemma 3 270M's full request took 1.767
+      times GPT-2 124M's time for 1.780 times the prover gas: the 2.115 between the proofs of M10 and M9 was the
+      machine and the pass that item 3 changed, as far as one pair of proofs shows.
+      *After the exit test, 28 Nov 2026:* the same on a third machine, with SP1's released GPU server: 423.634 s
+      and 1,278.247 s for the programs before M12, 0.992 and 0.921 times their times at M9 and M10, and Gemma
+      3 270M's full request in 1.760 times GPT-2 124M's time for 1.780 times the prover gas
+      (`../research/runs/M12-full-requests.md`).
+
+Open:
+
 - [ ] **later** (moved from next on 28 Nov 2026, D-017: left out of M12, because once requests are batched the
       hash is paid once per batch and would save about one or two percent of a full request, estimate). The
       weights file hashed with Poseidon2 instead of SHA-256. *Why:* hashing the weights is
       2.32 % of the cycles of GPT-2's full request (derived, M7) and more of its prover gas, and it grows with
       the model: Gemma 3 270M's file is 2.133 times as large. *Against it:* the commitment would no longer be
       what `shasum -a 256` prints (D-009, D-011). The owner's decision; it changes both programs.
-- [ ] **now, M12 (item 3)** (moved from later on 28 Nov 2026, the owner's decision, D-017). Rework the check's
-      pass over the head matrix, in an order that reuses memory within a shard. *Why:* for Gemma 3 270M's
-      262,144 rows it touches new memory words in every shard, and the proofs took 1.498 and 1.186 times
-      GPT-2's time scaled by prover gas (derived; `../research/evidence/sp1-findings.md`, section H16). It
-      changes both programs and their keys, and its gain is not measured.
-- [ ] **now, M12 (item 4)**, as the programs of M9 and M10 proved again on M12's machine. One proof of GPT-2
-      124M on the kind of machine of Gemma's proofs. *Why:* the two models were
-      proved on different machines, so how much of the 2.115 between the two full requests is the machine is
-      not known. Needs a rented GPU: a stated cost and a go-ahead first.
+- [ ] **later.** Find out which property of a rented machine sets the proving time. *Why:* the control of M12
+      showed its machine proving the same programs 1.328 and 1.191 times as slowly as those of M9 and M10, a
+      second machine 1.052 times (GPT-2 124M) and a third 0.992 and 0.921 times. The containers had quotas of
+      30.72, 53.76 and 40.96 CPUs, M9's 40.96 and M10's 30.60, so the quota alone does not explain it; the
+      first machine's container was held back by its quota in 708 of 5,813 periods of the control of GPT-2
+      124M, the third's in 24 of 4,318, M9's in 31 of 4,367 (measured). Not established: the cause. Since
+      28 Nov 2026 the machine's script can prove the control first and stop on a slow machine
+      (`scripts/m12-gpu-all.sh --gate-control`), which is how the third machine was found. A faster machine
+      also serves faster, so it does not lower a multiple by itself. *Moves up if:* a proving time matters more
+      than the next stage. Needs a rented GPU: a stated cost and a go-ahead first.
 - [ ] **later.** Serve the models with a tuned set-up, or find out what serving waited for. *Why:* the GPU was
       at 90 % utilisation or more in 4 of 1,335 samples of GPT-2's serving run (measured, count derived), so the
       serving side of the multiple may be slow, which makes the multiple look better than it is. Needs a GPU.
 - [ ] **later.** More of the code outside the products. *Why:* after M7 it is still the largest part of
       GPT-2's full request, 36.63 % of the cycles (derived). *Moves up if:* stage 3 is delayed.
+      Measured again at M12 with the new programs: 36.95 % of the cycles of GPT-2 124M's full request and
+      31.72 % of Gemma 3 270M's, whose code between the products was never tuned and takes 1.38 times as many
+      cycles per position, for a model of other sizes (derived, `python3 -I ../model/m12_stage2.py`).
 
 ## Stage 3: an inner-product precompile, and better compatibility with different models
 
@@ -176,7 +244,8 @@ certain of all.
 - [ ] **later.** Zero knowledge: whether hiding the weights is in scope (`DECISIONS.md`, P-6).
 - [ ] **after M12** (moved from now on 28 Nov 2026, D-017; M11 is done up to what only the owner does). Going
       public (M11): every box of `PUBLIC-RELEASE-CHECKLIST.md`, the README by stages, the guides, the licence.
-      The release `v0.1.0` carries M12's proofs. What only the owner does: merge, the release `v0.1.0` with the two proofs, the
+      The release `v0.1.0` carries the newest proof of each model, by the programs of M12 with SP1 as released
+      (`../research/runs/M12-full-requests.md`). What only the owner does: merge, the release `v0.1.0` with the two proofs, the
       switch to public, the description and topics, issues, and the decision on history.
 - [x] The repository's name and licence (`DECISIONS.md`, D-012 and D-013, 26 Nov 2026).
 - [x] Whether times measured on a rented machine may be published, and whether a rental index may stay

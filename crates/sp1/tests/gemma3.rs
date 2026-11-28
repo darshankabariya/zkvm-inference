@@ -355,7 +355,7 @@ async fn every_tamper_case_ends_as_expected_on_the_synthetic_models() {
         // Among the refused: each kind of product, by the check of its place.
         let mut kinds = std::collections::BTreeSet::new();
         for case in &cases {
-            if let Expect::Stop(Reason::Hints(intgpt2_check::Failure::Check { kind, .. })) = &case.expect {
+            if let Expect::Stop(Reason::Hints(intgpt2_check::Failure::Check { request: 0, kind, .. })) = &case.expect {
                 kinds.insert(format!("{kind:?}"));
             }
         }

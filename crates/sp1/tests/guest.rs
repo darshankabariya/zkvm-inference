@@ -393,6 +393,7 @@ async fn one_wrong_hinted_value_makes_the_guest_fail() {
             check_hints(&data, &claim, &wrong, digest::guest()),
             Err(intgpt2_host::Rejected::Check(
                 intgpt2_check::Failure::Check {
+                    request: 0,
                     kind: intgpt2_model::Kind::Head,
                     block: cfg.n_layer,
                     head: 0,

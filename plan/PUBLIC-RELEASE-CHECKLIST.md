@@ -268,3 +268,110 @@ and what only the owner does after the merge, the decision on the history among 
       download in `scripts/verify-release.sh` do not work. The owner said at the end of the session of M11 that
       both wait until the open items of stage 2 are done; three of those change both guest programs, after
       which the release needs new proofs and this checklist another pass.
+
+## Re-checked at milestone M12, part A (28 Nov 2026)
+
+Milestone M12 comes before the repository goes public (`DECISIONS.md`, D-017), so everything it adds is held to
+this checklist. This pass covers part A, by the session that built it; part B, the proofs on a rented machine,
+was not started, and what it adds needs a pass of its own. The files gone through are those that
+`git diff --name-only 69d6616` lists, read by a script that was first shown to match a made-up line.
+
+- [x] **Nothing private in what M12 added.** No home path, no name of a person, no e-mail address, no internet
+      address, no key or token in any file M12 added or changed. The transcripts of the record are scrubbed of
+      this machine's paths by the scripts that wrote them, and the record was searched once more after it was
+      put together.
+- [x] **No rental provider named, no price.** No tracked file names the provider, and no line that M12 added
+      holds a dollar figure; the cost statement of part B is in machine-hours. Found and corrected: the prompt of
+      M12 in `BUILD-SESSION-PROMPT.md`, written by the planning session, named the provider's command line by
+      its path; the path is out, and a note there says so. The scripts of part B name no provider, host,
+      account, key or price, and contact none.
+- [x] **No third-party file copied.** The benchmark's page and three of its RFCs were fetched into
+      `attachments/raw/m12-benchmark/`, which git ignores; `research/evidence/benchmark-batching.md` quotes
+      seven sentences of them, each short, in quotation marks, with its place and the commit read. The patch to
+      SP1's GPU server holds, as every patch does, the lines of SP1's source around what it changes: 30 lines of
+      context and one removed line of two files, beside the 55 it adds, named as SP1's, with SP1's licence (MIT or Apache-2.0), its
+      repository and its commit at the top of the file. Whether that is the right way to carry a patch to a
+      public repository is for the owner; the alternative is a script that edits the files.
+- [x] **Every number has a grade and a source.** The figures of part A are cycles and prover gas of single runs
+      in SP1's executor (measured) and what `model/m12_stage2.py` computes from them (derived); the proving
+      times in that script's last two tables are projected and say so; the batch figures that `INTEGRATION.md`
+      states are held to the record by `model/public.py --check`.
+- [x] **No security claim.** SPEC-0001, section 9, and SPEC-0002, section 10, say what a batch states and what it
+      does not, that the sketch of section 9 does not cover challenges shared by several requests, and that the
+      tamper cases of a batch show only that the changes they try are refused. The patch's header says that it
+      is not SP1's code, that Succinct Labs has not reviewed it, and that no claim is made for it.
+- [x] **About another project.** What the record and the roadmap say of the inference-proofs benchmark is what
+      its documents say, quoted, with what was not read and with the sentence that can be read two ways; nothing
+      is said about how its authors would rule. What is said of SP1's GPU server cites its source by file and
+      line (H15), and the patch is called this repository's, not SP1's.
+- [x] **Gemma 3 270M.** Each reader-facing file that M12 added and that names the model says that it is
+      Google's, released under the Gemma Terms of Use, with the link (`scripts/m12-*.sh`, `model/m12_stage2.py`,
+      the record). No weight of it is tracked: the new tracked files of the second model are token ids of this
+      repository's own texts and the integer model's greedy replies to them (`tests/requests/gemma3-16x16-p0*.txt`,
+      `tests/requests/gemma3-512x512-b.txt`, `tests/prompts/gemma3.long.second.tokens.txt`).
+- [x] **The README's "Check a real proof yourself"** offered the proofs of M9 and M10, which the verifiers of
+      this branch refuse for their program. Closed by part B and the proofs made after it: it names the newest proof of
+      each model, made with SP1 as released, their SHA-256 and the times of `scripts/verify-release.sh` in a
+      fresh clone (`research/runs/M12-full-requests.md`, section 15).
+- [x] **Part B's additions**: see the next section.
+
+## Re-checked at milestone M12, part B (28 Nov 2026)
+
+Part B rented one machine, proved both models there and changed the documents with what it found. This pass
+covers what `git diff --name-only 6a1b4f7` lists, the commit the machine ran, by the session that did it. Two
+verifier agents that did not build M12 read it afterwards, each in a fresh clone; what they found is in the
+record of M12, "The verifiers", and the boxes below are as they stand after their first round: before it the
+note on the patched server was missing in eleven places and `release/README.md` named Gemma 3 270M without
+its terms.
+
+- [x] **Nothing of the rental in a tracked file.** No provider, account, host, address, price or credit: the
+      files part B changed were searched for provider names, internet addresses, dollar figures, home paths,
+      e-mail addresses and tokens, with a search first shown to find the budget caps that the plan has always
+      held (the owner's limits, not figures computed from a provider's prices). The machine's log in the record
+      names the card, the CPU model, the kernel and the container's limits, as the records of M8 to M10 do, and
+      no host. The time the rental took is given in hours; what it cost is in the session's report only.
+- [x] **Nothing private.** The transcripts of part B were written by the machine's script and by
+      `scripts/m12-verify.sh`, which scrub paths; the folders of the machine's bundle are replaced by `BUNDLE` and
+      `BASELINE`. No token of any kind was on the machine: the files for serving Gemma 3 270M were copied from
+      the laptop, and GPT-2 124M's are public.
+- [x] **Every number has a grade and a source.** The figures of part B are measured (the lines of the machine's
+      log, the laptop's verification, the serving runs) or derived by `python3 -I model/m12_stage2.py --proofs`,
+      whose every line stands in the record (`tests/m5/test_m12_proofs.py`); the two projections say that they
+      are projections from one pair of runs. `model/public.py --check` holds the README's and
+      `INTEGRATION.md`'s figures to the records.
+- [x] **The patched GPU server is named beside every figure made with it**: the README (under its first table,
+      in the stage 2 table, in "Works with" and in "Related work"), `INTEGRATION.md`, `RESULTS.md`,
+      `ADDING-A-MODEL.md`, `BUILDING.md`, `crates/README.md`, the release's notes and the record, each with the
+      sentence that the zkVM, its proof system and its verifier are SP1's own, and that the patch is not SP1's
+      code and was not reviewed by Succinct Labs. Nothing says that the patch helps: it showed no gain.
+- [x] **No claim that M12 made GPT-2 124M's headline better.** The README leads with the lowest multiple of
+      each model (D-018): GPT-2 124M's is M9's, of the program before M12, served on another machine than its
+      proof. By the owner's instruction the first table carries no note on that; the README's table of every
+      proof, under "Four stages", has the newest proof of GPT-2 124M with its higher multiple as a row, and its
+      notes say which rows share a serving run made on another machine, that the newest proof shows no gain,
+      and the control's ratios. `RESULTS.md` and `INTEGRATION.md` have the full account. Gemma 3 270M's is of
+      the program of M12, lower than M10's, on another machine than M10's. A multiple is of one request proved alone; the batches
+      are stated per request of a batch.
+- [x] **The release's two files were made with SP1 as released** (`research/runs/M12-full-requests.md`). The
+      proofs made with the patched GPU server are named as such wherever their figures stand, and are not the
+      release's.
+- [x] **No security claim.** `VERIFIED` and `REFUSED` are explained where the release's proofs are offered; the
+      refusals of the batch proofs are called changes that were tried.
+- [x] **Gemma 3 270M.** The release's notes keep the notice and say what it does and does not do; each
+      reader-facing file that part B changed and that names the model says once that it is Google's, released
+      under the Gemma Terms of Use, with the link, or already did.
+- [x] **The release is prepared, not created.** `release/v0.1.0/SHA256SUMS` and `NOTES.md` are tracked; the two
+      proof files are in the ignored `out/release-v0.1.0/`. Creating the release, the tag and the switch to
+      public are the owner's (`release/README.md`).
+- [ ] **For the owner: git history holds the rental tool's name.** The prompt of M12 named it by the path of
+      its command. The tree does not any more; the commits `0fbeea5`, `c313d83`, `d6db6e1` and `69d6616` (on
+      `main`) and `bd2bc58`, `7f58990` and `ef7ba9b` (this branch) do. As at M11, history is not rewritten
+      without the owner's decision (D-014).
+- [x] **The proofs of the release were made with the patched GPU server** (the record of M12, "Open, for the
+      owner", 2). Closed on 28 Nov 2026: both were proved again with SP1's released server, and the release's
+      files are those proofs (`research/runs/M12-full-requests.md`).
+- [x] **The record of the two later machines** (`research/runs/M12-full-requests.md`, added after this pass)
+      was searched, with its two machines' logs, for a provider's or a tool's name, a host, an address, an
+      account, a price, a token and an e-mail address: none. It names the card, the CPUs, the kernel, the
+      driver and the container's quota, as the earlier records do. A verifier agent that did not write it made
+      the same search (that record, "The verifiers").

@@ -5,7 +5,7 @@ The Rust code of the prover, as far as it exists. The plan for the whole is `pla
 | Crate | What it is | Since |
 |---|---|---|
 | `model` (`intgpt2-model`) | the integer forward pass of `specs/SPEC-0003-integer-gpt2.md`: `no_std` with `alloc`, no floating point, no dependencies, generic over the model configuration read from the weights file. Every matrix product goes through the trait `Products` (`src/product.rs`) | milestone M1 |
-| `claim` (`intgpt2-claim`) | what one run of the guest is about, as bytes: mode, model commitment, semantics identifier, prompt, reply. `no_std`, no dependencies. The encoding is written out at the top of `src/lib.rs` | milestone M2 |
+| `claim` (`intgpt2-claim`) | what one run of the guest is about, as bytes: a version, the mode, the model commitment, the semantics identifier, and since milestone M12 one or more requests, each a prompt and a reply (`Batch`; `Claim` is a batch of one). `no_std`, no dependencies. The encoding is written out at the top of `src/lib.rs` | milestone M2; batches since M12 |
 | `check` (`intgpt2-check`) | the check of the matrix products of `specs/SPEC-0002-checked-matmul.md` (Draft): arithmetic in the field 2^61 - 1, the seed and the challenges, the three checks, the implementation of `Products` that takes every result from the hints and checks it (`Checked`), the calls of the forward pass that fix the order of the hints, and the recorder that writes the hints; since M7 the digest of the hints, a sponge whose permutation, SP1's Poseidon2, comes in through the trait `Sponge`. `no_std` with `alloc`, no unsafe code; one dependency besides `model`, `sha2` | milestone M3 |
 | `host` (`intgpt2-host`, command `intgpt2`) | native command: digests of logits, greedy replies, the model commitment; a threaded implementation of `Products`; since M2 also request files and the native reference for one request; since M3 the witness (the hints of a request) and a native run of the check; since M4 the tamper cases (`src/tamper.rs`): changed inputs, the reason the guest must give for refusing each, and a sweep over changed hints | milestone M1 |
 | `guest` (`intgpt2-guest`) | the SP1 program, with `model` as its only model code. Mode plain (design 1): it computes every matrix product itself. Mode checked (design 2): it computes none; it takes each product from the hints and checks it with `check` | milestone M2; mode checked since M3 |
@@ -15,9 +15,12 @@ The Rust code of the prover, as far as it exists. The plan for the whole is `pla
 | `guest-gemma3` (`intgemma3-guest`) | the second SP1 program: the guest's steps with `gemma3` as its model code. Its own file and its own verifying key | milestone M10 |
 | `verifier-gemma3` (`intgemma3-verifier`, command `intgpt2-verify`) | the verifier a second time: the sources of `verifier`, by symbolic links, built with the second program's `program.txt` | milestone M10 |
 
-Milestone M10 added the second architecture; "A second architecture" at the end of this file says what it
+Milestone M10 added the second architecture; "A second architecture" near the end of this file says what it
 added and what it left alone. Everything between here and there describes the first program, the integer
-GPT-2, and holds for the second unless that section says otherwise.
+GPT-2, and holds for the second unless that section says otherwise. Milestone M12 changed both programs:
+the check passes over a weight matrix in another order, and one run may hold several requests. "Stage 2
+complete" at the end of this file says what changed; the sections before it describe one request, which
+is a batch of one, and name the few places where the texts of M12 differ.
 
 What has been proved: at part A of milestone M5, the checked guest on a synthetic model with random
 weights, with SP1's CPU prover; at part B the same guest on GPT-2 124M, a request of 16 + 16 tokens and
@@ -149,7 +152,7 @@ together (`sp1/src/tamper.rs`; what was read in SP1's source is in
 | the file is a valid weights file | `the weights file is not valid: ` and why | `src/main.rs` |
 | the hints are a whole number of 32-bit values | `the hints are not a whole number of aligned 32-bit values` | `src/main.rs` |
 | the hints have the number of values the request implies | `the hints do not have the length the request implies: Length { expected: Some(N), found: M }` | `src/main.rs` |
-| every hinted product passes its check | `mode checked rejects: Check { kind: K, block: B, head: H, position: T }`: the first check that fails, with its product, block, head and position. The output head reports as block `n_layer` | `check/src/checked.rs` |
+| every hinted product passes its check | `mode checked rejects: Check { request: N, kind: K, block: B, head: H, position: T }`: the first check that fails, with its request (0 for one request; the field is there since milestone M12), its product, block, head and position. The output head reports as block `n_layer` | `check/src/checked.rs` |
 | token ids and the number of positions are ones the model accepts | `a token id or the number of positions is outside what the model accepts: ` and which | `src/main.rs` |
 | every reply token is the top token of the logits before it | `a reply token is not the top token of the logits before it`. The message does not say which token; the native run does | `src/main.rs` |
 
@@ -579,3 +582,136 @@ the hints, the same for both kinds of block.
 - Figures: `model/m10_gemma3.py` (from the specification, and with `--runs` and `--tamper` from the
   record), `model/m10_touched.py`, and `model/m5_proof.py` and `model/serving.py` for the proofs and the
   serving time.
+
+## Stage 2 complete (milestone M12)
+
+Milestone M12 changed both guest programs, so both have new files and new verifying keys
+(`verifier/program.txt`, `verifier-gemma3/program.txt`), and the proofs of milestones M9 and M10 are
+refused by these verifiers for their program; they verify with the code of the last commit before M12,
+`69d6616`. The record is `research/runs/M12-exit-test.md`. **No security claim**, for either change.
+
+### The pass over a weight matrix, block after block (item 3)
+
+`check/src/field.rs`, `pass`. The check of a product with a weight matrix makes one pass over the matrix,
+`v[j] = sum_i W[i][j] * r[i]` for every column `j` (SPEC-0002, section 4.1). Until M12 it took the columns
+one after the other, each over all rows. A zkVM that cuts a run into shards charges a shard for every word
+of memory it touches the first time, and for a matrix with many rows that order meets new words at every
+step (`research/evidence/sp1-findings.md`, section H16). Since M12 the pass goes block after block of
+1,024 rows (`PASS_ROWS`), inside a block column after column, two rows a step. Every sum is kept over the
+integers and reduced once, so each `v[j]` is the same field element in both orders; `pass_by_columns` keeps
+the old order for the tests:
+
+- `check/src/field.rs`, tests: matrices of rows around a step and around a block, and the largest terms;
+- `host/tests/pass_orders.rs`: every weight matrix of the six synthetic models;
+- `intgpt2-sp1 check`, its line `PASS-ORDERS matrices=N values=M differing=0 sha256=...`: every weight
+  matrix of the model of a request, with the challenges that the check derives for that request
+  (`intgpt2_host::pass_orders`). `scripts/m12-runs.sh` prints it for GPT-2 124M and Gemma 3 270M.
+
+Nothing else of the check changed for this: the field, the seed, the challenges and the three checks are as
+they were, and so is every tamper case.
+
+### Several requests in one proof (item 2)
+
+One run of a guest, and so one proof, may be about a batch of `N` requests on one model, from 1 to 256
+(`claim/src/lib.rs`, `Batch`). The statement is `specs/SPEC-0001-claim.md`, sections 3 and 9; what the check
+shares across the requests is `specs/SPEC-0002-checked-matmul.md`, section 10. In short:
+
+- the claim begins with a version field, 2, then the mode, the commitment and the semantics identifier,
+  then the number of requests and each request's prompt and reply. A claim of the encoding before M12 is
+  refused (`the first input is not a claim: Version`);
+- the guest hashes and loads the weights file once and runs the requests one after the other, each from
+  an empty state; it commits the claim and then 32 bytes for each request, a digest of that request's
+  logits (a test aid, as before);
+- in mode checked the hints of the batch are those of its requests one after the other, with one digest
+  and one seed (tag `intgpt2-check-v3`); the pass over a weight matrix is made once per batch, and the two
+  attention checks share their challenge vectors and start their sums again with each request
+  (`Checked::batch`, `Checked::begin` in `check/src/checked.rs`);
+- the verifier is given one request file for each request, in the order of the batch, and prints every
+  request it accepts (`verifier/src/lib.rs`, `compare_batch`).
+
+The commands take `--request` once or several times: `intgpt2 witness` (the hints of the batch, in one
+file), `intgpt2-sp1 execute`, `check`, `prove` and `tamper`, and `intgpt2-verify`. With one `--request`
+their lines are those of before M12, apart from a field `requests=1` at the end of a `RESULT` line. For a
+batch a `RESULT` line gives the tokens of all prompts and of all replies as `prompt=` and `reply=`, and
+`requests=N`.
+
+```
+target/release/intgpt2 witness --weights W --request A.txt --request B.txt --out hints.bin
+crates/sp1/target/release/intgpt2-sp1 execute --weights W --request A.txt --request B.txt --mode checked --hints hints.bin
+crates/sp1/target/release/intgpt2-sp1 prove   --weights W --request A.txt --request B.txt --hints hints.bin --proof batch.proof
+crates/verifier/target/release/intgpt2-verify --proof batch.proof --request A.txt --request B.txt --commitment HEX
+```
+
+**The tamper cases of a batch** (`host/src/tamper.rs`, `BatchBase::cases`; `intgpt2-sp1 tamper` with
+`--request` given several times). Each changes one thing in a batch that the guest accepts, with the
+hints as they were, and the guest must stop for the reason the change implies, with exit code 1, no
+public values and the expected message, as for the cases of one request:
+
+| Case | What is changed | What must refuse |
+|---|---|---|
+| `batch-count-one-more`, `batch-count-one-fewer` | the number of requests in the bytes of the claim, the requests as they were | the claim is not a claim: `Short`, `Trailing` |
+| `batch-request-repeated` | request 0 a second time, at the end | the count of the hints |
+| `batch-request-dropped` | the last request left out | the count of the hints |
+| `batch-requests-swapped` | requests 0 and 1 exchanged in the claim | product 1 of block 0 of request 0, at the first position where the two requests differ |
+| `batch-first-request-reply-token` | a reply token of request 0 | product 1 of block 0 of request 0, at the position that token is the input of |
+| `batch-last-request-prompt-token` | the first prompt token of the last request | product 1 of block 0 of the last request, at position 0 |
+| `batch-control` | nothing | nothing: the guest accepts |
+
+The verifier refuses the same changes when they are made to the claim it is asked to accept, without a
+guest: another number of requests (`claim-requests`), a request that is another one at its place
+(`claim-prompt`, `claim-reply`, with the request named), and bytes whose count does not fit their requests
+(`not-a-claim`); `verifier/tests/compare.rs`. A case that passes shows that this change was refused. It
+shows nothing about changes that were not tried.
+
+**Tests.** `claim/src/lib.rs` (the encoding); `check/tests/vectors.rs` (the seed of a batch against the
+Python oracle); `host/tests/batch.rs` (natively, the six synthetic models); `sp1/tests/batch.rs` (in the
+guest, both modes, the tamper cases, a batch against its requests alone); `verifier/tests/compare.rs`;
+`convert/tests/test_check.py` (the Python oracle on a batch).
+
+### The programs of M12 on a GPU (part B)
+
+On 28 Nov 2026 one rented machine with one NVIDIA L40S ran `scripts/m12-gpu-all.sh` from the bundle of
+`scripts/m12-bundle.sh`: two checkouts (this one and the baseline commit `69d6616`, for the control), the
+patched GPU server built from SP1's source with `patches/sp1-gpu-server-v6.10.0-permit.patch`, and then
+one proof after another with the settings of M9's configuration R5, each verified on the machine. The
+laptop copied the machine's archive after every step and verified every proof again with
+`scripts/m12-verify.sh` (no GPU, no weights, no hints, no prover). Measured, one proof each
+(`research/runs/M12-exit-test.md`, part B; `python3 -I model/m12_stage2.py --proofs` derives the rest):
+
+| Run | GPT-2 124M | Gemma 3 270M |
+|---|---|---|
+| The program before M12, 16 + 16 tokens, the released server (the control) | 567.112 s, 594 shards | 1,652.159 s, 1,873 shards |
+| The program of M12, the same request and server | 540.375 s, 559 shards | 1,165.405 s, 1,230 shards |
+| The same with the patched server | 536.780 s | 1,162.088 s |
+| Eight requests of 16 + 16 tokens in one proof, the patched server | 879.427 s, 109.928 s per request | 1,974.469 s, 246.809 s per request |
+| The full request of 512 + 512 tokens, the patched server | 3,185.269 s, 3,507 shards | 5,627.036 s, 6,205 shards |
+| The same full request on a faster machine, the released server (`research/runs/M12-full-requests.md`) | 2,466.357 s, 3,507 shards | 4,340.115 s, 6,205 shards |
+| The program before M12, 16 + 16 tokens, on that faster machine (its control) | 423.634 s | 1,278.247 s |
+
+What these show, and what they do not:
+
+- **Items 2 and 3 together** (the programs of M12 hold both; none with item 3 alone was proved) cut Gemma's
+  proof of 16 + 16 tokens into 0.657 times the shards and it took 0.705 times the
+  time, for 0.969 times the prover gas: the pass over the head matrix of 262,144 rows no longer meets new
+  words of memory at every step (H16). For GPT-2 124M, whose largest matrix has 50,257 rows, 0.941 times the
+  shards and 0.953 times the time. Each ratio is of two runs.
+- **Item 1**, the patched server, made no difference that one run of each can show: 0.996 times the time
+  over both models, with the permit held 98 % to 99 % of the time by either server. The machine's script
+  went on with the patched one because its sum was the smaller, so the batches and the full requests are
+  proofs made with the patched server. That server is not SP1's code and Succinct Labs has not reviewed
+  it; the zkVM, its proof system and its verifier are SP1's own.
+- **Item 2**: a request of a batch of eight cost 4.883 (GPT-2 124M) and 4.708 (Gemma 3 270M) times less
+  proving time than one such request alone, a little under the 5.125 and 5.107 times of the prover gas.
+- **The machine** took 1.328 (GPT-2 124M) and 1.191 (Gemma 3 270M) times as long on the programs before M12
+  as the machines of M9 and M10 had on the same request with the same settings; its container had a quota
+  of 30.72 CPUs, between M9's 40.96 and M10's 30.60, and was held back by it in far more periods. Why it was
+  slower is not established. A time of M12 beside a time of M9 or M10 is of another program and another
+  machine.
+
+`scripts/m12-verify.sh RESULTS --baseline FOLDER` requires, for a proof of one request, `VERIFIED` and ten
+changed copies refused (`scripts/m5-gpu-verify.sh`); for a proof of eight requests, `VERIFIED` with every
+request named in order, and a refusal with the first two exchanged, with the last left out, with the first
+named once more, with a reply token of the last changed, with one bit of the proof changed, and by the other
+model's build of the verifier; for a proof of the control, the same ten cases with the code of the baseline
+commit, and a refusal for its program by the verifier of this checkout. **No security claim**: a refusal
+shows that this change was refused.

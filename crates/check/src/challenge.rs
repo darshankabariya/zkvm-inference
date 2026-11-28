@@ -23,8 +23,9 @@ use crate::field::{Pair, P};
 
 /// First bytes of the message that is hashed into the seed. It names this derivation and the
 /// layout of the hints (SPEC-0002, sections 6 and 8). `v2` since milestone M7: the digest of the
-/// hints is [`digest`] and no longer SHA-256.
-pub const SEED_TAG: &[u8; 16] = b"intgpt2-check-v2";
+/// hints is [`digest`] and no longer SHA-256. `v3` since milestone M12: the message holds the
+/// requests of a batch, their number first.
+pub const SEED_TAG: &[u8; 16] = b"intgpt2-check-v3";
 
 /// Elements of the state that a block overwrites: the rate of the sponge.
 pub const RATE: usize = 8;
@@ -117,9 +118,7 @@ pub trait ValuesDigest {
 pub struct Seed(pub [u8; 32]);
 
 impl Seed {
-    /// SHA-256 of: the tag, the model commitment, the length of the semantics identifier and the
-    /// identifier, the number of prompt tokens and the prompt, the number of reply tokens and the
-    /// reply, and the digest of the hints. Lengths and token ids are little-endian `u32`.
+    /// The seed of a run on one request: [`Seed::of_batch`] for the batch of that request.
     pub fn new(
         commitment: &[u8; 32],
         semantics: &[u8],
@@ -127,19 +126,36 @@ impl Seed {
         reply: &[u32],
         hints_digest: &[u8; 32],
     ) -> Self {
+        Self::of_batch(commitment, semantics, &[(prompt, reply)], hints_digest)
+    }
+
+    /// SHA-256 of: the tag, the model commitment, the length of the semantics identifier and the
+    /// identifier, the number of requests, then for each request in order the number of its
+    /// prompt tokens and the prompt and the number of its reply tokens and the reply, and last
+    /// the digest of the hints of all requests. Lengths and token ids are little-endian `u32`.
+    /// `requests`: the prompt and the reply of each.
+    pub fn of_batch(
+        commitment: &[u8; 32],
+        semantics: &[u8],
+        requests: &[(&[u32], &[u32])],
+        hints_digest: &[u8; 32],
+    ) -> Self {
         let mut h = Sha256::new();
         h.update(SEED_TAG);
         h.update(commitment);
         h.update((semantics.len() as u32).to_le_bytes());
         h.update(semantics);
-        let mut bytes = Vec::with_capacity(4 * prompt.len().max(reply.len()) + 4);
-        for tokens in [prompt, reply] {
-            bytes.clear();
-            bytes.extend_from_slice(&(tokens.len() as u32).to_le_bytes());
-            for t in tokens {
-                bytes.extend_from_slice(&t.to_le_bytes());
+        h.update((requests.len() as u32).to_le_bytes());
+        let mut bytes = Vec::new();
+        for (prompt, reply) in requests {
+            for tokens in [prompt, reply] {
+                bytes.clear();
+                bytes.extend_from_slice(&(tokens.len() as u32).to_le_bytes());
+                for t in tokens.iter() {
+                    bytes.extend_from_slice(&t.to_le_bytes());
+                }
+                h.update(&bytes);
             }
-            h.update(&bytes);
         }
         h.update(hints_digest);
         Seed(h.finalize().into())

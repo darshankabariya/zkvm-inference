@@ -69,6 +69,25 @@ def seed_lines(cases):
     return out
 
 
+def batch_seed_lines(rng):
+    """The seed of a batch of several requests (milestone M12)."""
+    blob = lambda: bytes(rng.getrandbits(8) for _ in range(32))
+    ids = lambda t: ",".join(str(v) for v in t)
+    tokens = lambda: [rng.randrange(50257) for _ in range(rng.randrange(1, 12))]
+    out = ["# batchseed C S D N P1 R1 ... PN RN seed: the seed of a batch of N requests (SPEC-0002, section 6).",
+           "#   C, S and D as for 'seed'; then N and, for each request in order, its prompt and its reply"]
+    cases = [(bytes(range(32)), b"intgpt2-v1", bytes(range(32, 64)), [([464, 26450, 1364], [50256, 0])]),
+             (bytes(range(32)), b"intgpt2-v1", bytes(range(32, 64)), [([464], [26450]), ([1364], [50256, 0])]),
+             (bytes(range(32)), b"intgpt2-v1", bytes(range(32, 64)), [([1364], [50256, 0]), ([464], [26450])])]
+    for n in (2, 3, 8):
+        cases.append((blob(), b"intgemma3-v1", blob(), [(tokens(), tokens()) for _ in range(n)]))
+    for c, s, d, requests in cases:
+        words = " ".join(f"{ids(p)} {ids(r)}" for p, r in requests)
+        out.append(f"batchseed {c.hex()} {s.hex()} {d.hex()} {len(requests)} {words} "
+                   f"{C.seed_batch(c, s, requests, d).hex()}")
+    return out
+
+
 def challenge_lines(rng, seeds):
     out = ["# challenge seed kind block head copy e value: entry e of copy `copy` of the challenge vector with",
            "#   the label (kind, block, head), SPEC-0002, section 6"]
@@ -166,7 +185,7 @@ def vector_lines():
     head = ["# Test vectors for crates/check, written by convert/intgpt2/checkvec.py with plain Python integers.",
             "# The field is p = 2^61 - 1. A pair is the two entries of the two challenge vectors of one check."]
     return (head + reduce_lines(rng) + seed_lines(cases) + challenge_lines(rng, seeds) + dot_lines(rng)
-            + linear_lines(rng, seeds[1]) + attention_lines(rng, seeds[2]))
+            + linear_lines(rng, seeds[1]) + attention_lines(rng, seeds[2]) + batch_seed_lines(rng))
 
 
 def requests(fixtures, name):

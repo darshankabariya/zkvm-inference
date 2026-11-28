@@ -25,6 +25,12 @@
 #                            semantics identifier the verifier is told, the recorded commitment
 #                            (tests/expected/gemma3-int.digests.txt) and the synthetic model of the
 #                            smallest proof (gemma3-synth-c). Nothing else of a run differs
+#   since milestone M12 (plan/BUILD-PLAN.md, "Milestone M12"):
+#            NxPxR           a batch of N requests of P + R tokens in one proof, for example 8x16x16
+#                            or 2x512x512, in place of the request: its request files are
+#                            out/m5/requests/NxPxR.1.txt to NxPxR.N.txt, in the order of the batch, and
+#                            its hints NxPxR.hints.bin, those of the requests one after the other. The
+#                            proving command and the verifier are given every request file, in order
 #
 # Without --foreground the script starts itself again in the background with nohup, so that it
 # survives the end of the shell, and prints the name of its log file, which `tail -f` follows.
@@ -111,6 +117,9 @@ while [ "$#" -gt 0 ]; do
     --skip-smallest) SKIP_SMALLEST=1 ;;
     --model) MODEL="${2:-}"; shift ;;
     smallest|16x16|64x64|512x512) REQUEST="$1" ;;
+    [1-9]x[1-9]*x[1-9]*)
+      [[ "$1" =~ ^[1-9][0-9]*x[1-9][0-9]*x[1-9][0-9]*$ ]] || { echo "a batch is NxPxR: $1" >&2; exit 2; }
+      REQUEST="$1" ;;
     *) echo "unknown argument $1 (see the top of this script)" >&2; exit 2 ;;
   esac
   shift
@@ -155,8 +164,18 @@ mkdir -p "$OUT"
 for f in "$SP1" "$VERIFY" "$REQUESTS/smallest.txt" "$REQUESTS/smallest.hints.bin"; do
   [ -e "$f" ] || { echo "missing: $f (scripts/m5-gpu-setup.sh makes it)" >&2; exit 1; }
 done
+# The request files of what is proved, each after its --request: one for a request, and for a batch
+# NxPxR its N files in order (milestone M12).
+REQUEST_ARGS=()
+case "$REQUEST" in
+  smallest) ;;
+  *x*x*)
+    for i in $(seq "${REQUEST%%x*}"); do REQUEST_ARGS+=(--request "$REQUESTS/$REQUEST.$i.txt"); done ;;
+  *) REQUEST_ARGS=(--request "$REQUESTS/$REQUEST.txt") ;;
+esac
 if [ "$REQUEST" != smallest ]; then
-  for f in "$WEIGHTS" "$REQUESTS/$REQUEST.txt" "$REQUESTS/$REQUEST.hints.bin"; do
+  for f in "$WEIGHTS" "$REQUESTS/$REQUEST.hints.bin" ${REQUEST_ARGS[@]+"${REQUEST_ARGS[@]}"}; do
+    [ "$f" = --request ] && continue
     [ -e "$f" ] || { echo "missing: $f (it comes with the bundle: scripts/m5-bundle.sh $REQUEST)" >&2; exit 1; }
   done
 fi
@@ -341,6 +360,8 @@ show_output() {  # file
 }
 
 # Makes one proof. Returns the exit code of the proving command, or 124 when the time cap is reached.
+# The request: one file, or for a batch (milestone M12) the word `batch`, which stands for the files
+# of REQUEST_ARGS.
 prove() {  # name, weights, request, hints
   local name="$1" started code=0
   local log="$OUT/gpu-$name-$STAMP.prove.txt" samples="$OUT/gpu-$name-$STAMP.samples.csv"
@@ -354,8 +375,10 @@ prove() {  # name, weights, request, hints
   SHOWN_SERVER=""
   SHOWN_CHILDREN=""
   started=$SECONDS
+  local requests=(--request "$3")
+  [ "$3" = batch ] && requests=("${REQUEST_ARGS[@]}")
   env ${SETTINGS[@]+"${SETTINGS[@]}"} ${PIN[@]+"${PIN[@]}"} \
-    "$SP1" prove --weights "$2" --request "$3" --hints "$4" --proof "$OUT/gpu-$name-$STAMP.proof" \
+    "$SP1" prove --weights "$2" "${requests[@]}" --hints "$4" --proof "$OUT/gpu-$name-$STAMP.proof" \
     --prover "$PROVER" --kind compressed ${MORE[@]+"${MORE[@]}"} > "$log" 2>&1 &
   CHILD=$!
   while kill -0 "$CHILD" 2>/dev/null; do
@@ -431,7 +454,9 @@ verify() {  # name, request
   local name="$1" commitment
   commitment="$(recorded_commitment "$name")"
   echo "verifying the proof $name"
-  "$VERIFY" --proof "$OUT/gpu-$name-$STAMP.proof" --request "$2" --commitment "$commitment" \
+  local requests=(--request "$2")
+  [ "$2" = batch ] && requests=("${REQUEST_ARGS[@]}")
+  "$VERIFY" --proof "$OUT/gpu-$name-$STAMP.proof" "${requests[@]}" --commitment "$commitment" \
     ${SEMANTICS[@]+"${SEMANTICS[@]}"} | tee "$OUT/gpu-$name-$STAMP.verify.txt"
   [ "$(tail -1 "$OUT/gpu-$name-$STAMP.verify.txt")" = VERIFIED ]
 }
@@ -471,11 +496,13 @@ if [ "$SKIP_SMALLEST" = 0 ]; then
 fi
 
 if [ "$REQUEST" != smallest ]; then
-  attempts "$REQUEST" "$WEIGHTS" "$REQUESTS/$REQUEST.txt" "$REQUESTS/$REQUEST.hints.bin" || {
+  ONE="$REQUESTS/$REQUEST.txt"
+  case "$REQUEST" in *x*x*) ONE=batch ;; esac
+  attempts "$REQUEST" "$WEIGHTS" "$ONE" "$REQUESTS/$REQUEST.hints.bin" || {
     echo "FAILED: the proof of the request $REQUEST could not be made"
     exit 1
   }
-  verify "$REQUEST" "$REQUESTS/$REQUEST.txt"
+  verify "$REQUEST" "$ONE"
   DONE+=("$REQUEST")
 fi
 

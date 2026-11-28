@@ -314,6 +314,24 @@ enough to answer questions about it.
   request (estimate). `sha256sum` keeps the commitment checkable with a standard tool that is not this repository's.
   It stays on the roadmap, for later, if M12's figures show that the hash still matters.
 
+### D-018. The README leads with the lowest multiple of each model (28 Nov 2026)
+
+By the owner, in the build session of M12, after both full requests had been proved again on the third machine
+rented for M12 (`../research/runs/M12-full-requests.md`). The first table of `README.md` shows, for each model, the proof of the
+full request with the lowest multiple of serving cost: GPT-2 124M's of M9, 8.02 x 10^4, and Gemma 3 270M's of the
+programs of M12 on the third machine of M12, 1.11 x 10^5. `headline` in `model/public.py` picks them.
+
+- **What stands where.** GPT-2 124M's row is of the program before M12, and its serving run was made on another
+  machine than its proof. Its newest proof, by the program of M12, has the multiple 9.32 x 10^4 on a machine that
+  serves faster. By the owner's instruction in the same session, the README's first table carries no note on this:
+  the README's table of every proof, under "Four stages", has the newest proof as a row and says in its notes which
+  rows share a serving run made on another machine and that the newest proof of GPT-2 124M shows no gain; the full
+  account is in `RESULTS.md`, `INTEGRATION.md` and the records.
+- **The release is not changed by this.** `v0.1.0` carries the newest proof of each model, by the programs of M12,
+  made with SP1's released GPU server: a proof verifies only against the program that made it, and M9's is refused
+  by the verifiers of M12. This amends D-017 in one point: of M12's two pairs of proofs of the full request, the
+  release carries the pair made with SP1 as released.
+
 ## Pending
 
 | Id | Decision | Options | Needed by |

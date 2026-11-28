@@ -9,15 +9,31 @@ programs; the tag keeps "these proofs verify with this code" true.
 ## The two proofs
 
 Each is one compressed SP1 proof of the full request of the yardstick, 512 prompt tokens and the model's
-greedy reply of 512 tokens, made once on one rented NVIDIA L40S with SP1 6.10.0's CUDA prover.
+greedy reply of 512 tokens, made once with SP1 6.10.0's CUDA prover, SP1 as released. Both were made on 28 Nov 2026 on the same
+rented machine with one NVIDIA L40S, with the same settings.
 
 | File | Model | Bytes | SHA-256 | Proving | Record |
 |---|---|---|---|---|---|
-| `gpt2-124m-512x512.proof` | GPT-2 124M | 1,276,755 | `bbc4fb706bdd59bcca8702a4d243aa4f111bc6786826526e4087581e1fac9b35` | 2,484.701 s | `research/runs/M9-exit-test.md` |
-| `gemma3-270m-512x512.proof` | Gemma 3 270M | 1,276,757 | `47e5e4e01c070e2e2271a72d464a335289c452d81c0957b0caaa5b75e52d54c8` | 5,254.337 s | `research/runs/M10-exit-test.md` |
+| `gpt2-124m-512x512.proof` | GPT-2 124M | 1,276,763 | `9b636aebcd9208aa7aec76850eccae609689b89a5ed6b8aad7bf29b92b2e7e85` | 2,466.357 s | `research/runs/M12-full-requests.md` |
+| `gemma3-270m-512x512.proof` | Gemma 3 270M | 1,276,765 | `e4ef2bc879fbcaf3aca70e2c137fe5aa87ae9e0d83d37d842488f2160ee3c1c5` | 4,340.115 s | `research/runs/M12-full-requests.md` |
 
-Times and sizes are measured, one proof each. The two were made on different machines by different programs:
-they are not a comparison of one thing changed.
+Times and sizes are measured, one proof each. The two differ in the model and in the guest program, so the two
+times are not a comparison of one thing changed.
+
+**Other proofs of the same request, not part of this release.** The programs of this release also proved it
+on a slower machine, with a patched build of SP1's GPU server, the process that drives the card: 3,185.269 s
+and 5,627.036 s (measured; `research/runs/M12-exit-test.md`). That build is SP1's source at tag `v6.10.0` with
+`patches/sp1-gpu-server-v6.10.0-permit.patch` of this repository; it is not SP1's code and Succinct Labs has
+not reviewed it, and on a short request it took the same time as the released server within what one run of
+each can show. The zkVM, its proof system and its verifier are SP1's own, unchanged, in every proof of this
+repository. The verifiers of this tag accept those two proofs as well; they are kept outside the repository.
+
+Earlier proofs, by earlier programs (2,484.701 s for GPT-2 124M and 5,254.337 s for Gemma 3 270M, each on
+another machine), are refused by the verifiers of this tag for their program, and verify with the code of
+commit `69d6616`. The first table of `README.md` shows that earlier proof for GPT-2 124M; the GPT-2 124M file
+of this release is the newer one, of the table above. Those times are not set against the table's as they
+stand: the machine of this release proved those earlier programs in 0.992 and 0.921 times the time of their
+machines, on a short request with the same settings (derived, one proof on each).
 
 ## Verify them
 
@@ -35,8 +51,8 @@ verifies each proof against the request and the model commitment that the reposi
 (`tests/requests/gpt2-512x512.txt`, `tests/requests/gemma3-512x512.txt`). Then it changes one thing at a time
 in ten copies of each proof and request and requires the verifier to refuse each. Its last line is
 `BOTH PROOFS VERIFIED, 10 CHANGED CASES REFUSED FOR EACH`. In a fresh clone on an Apple M4 Pro laptop that took
-42.50 s, of which 0.55 s and 0.38 s verified the two proofs (measured, one run;
-`research/runs/M11-exit-test.md`).
+39.51 s, of which 0.36 s and 0.36 s verified the two proofs (measured, one run;
+`research/runs/M12-full-requests.md`).
 
 `VERIFIED` means that SP1's verifier accepts the proof for the recorded guest program and that the public values
 are the claim: this model commitment, this prompt, this reply. **No security claim is made.** The specification
@@ -45,9 +61,10 @@ shows that one change was refused, and nothing about changes that were not tried
 
 ## What a proof file holds
 
-The proof, and its public values: the mode, the model commitment (the SHA-256 of the integer weights file),
-the semantics identifier, the token ids of the prompt and of the reply, and a digest of the logits that the
-tests use. It holds no weight of a model, no hint and no tokenizer.
+The proof, and its public values: a version number of the claim's encoding, the mode, the model commitment
+(the SHA-256 of the integer weights file), the semantics identifier, the number of requests (one, in each of
+these two proofs), the token ids of the prompt and of the reply, and a digest of the logits that the tests use.
+It holds no weight of a model, no hint and no tokenizer.
 
 ## The models, and a notice for Gemma
 

@@ -27,7 +27,7 @@ pub mod tamper;
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
-use intgpt2_claim::{split_public_values, Claim};
+use intgpt2_claim::{split_batch_public_values, Batch, Claim};
 use intgpt2_host::{hex, reference, Arch, Reference, Threaded};
 use sha2::{Digest, Sha256};
 use sp1_sdk::{
@@ -57,9 +57,9 @@ pub fn guest_elf(arch: Arch) -> Elf {
 pub fn arch_of(claim_bytes: &[u8], weights_file: &[u8]) -> Arch {
     Arch::of_file(weights_file)
         .or_else(|| {
-            Claim::decode(claim_bytes)
+            Batch::decode(claim_bytes)
                 .ok()
-                .and_then(|claim| Arch::of_semantics(&claim.semantics))
+                .and_then(|batch| Arch::of_semantics(&batch.semantics))
         })
         .unwrap_or(Arch::Gpt2)
 }
@@ -311,46 +311,74 @@ pub fn hints(claim: &Claim, weights_file: &[u8]) -> Result<Vec<i32>, String> {
     .map(|w| w.hints)
 }
 
-/// Compares an accepted run with the claim it was given and with the native forward pass.
-/// Returns one line per check that passed, or what differs.
-pub fn check(run: &Run, claim: &Claim, native: &Reference) -> Result<Vec<String>, String> {
+/// Compares an accepted run with the batch it was given and with the native forward pass of
+/// each of its requests. Returns one line per check that passed, or what differs. For a batch of
+/// one request the lines are those of [`check`] before there were batches.
+pub fn check_batch(run: &Run, batch: &Batch, natives: &[Reference]) -> Result<Vec<String>, String> {
     // With gas estimation off SP1 reports no exit code. The guest commits its public values as
-    // its last step, so public values that are the claim and a digest say that it got there.
+    // its last step, so public values that are the claim and its digests say that it got there.
     if let Some(code) = run.exit_code().filter(|code| *code != 0) {
         return Err(format!("the guest stopped with exit code {code}"));
     }
-    let (committed, digest) = split_public_values(run.committed())
+    let (committed, digests) = split_batch_public_values(run.committed())
         .map_err(|e| format!("the public values are not a claim and a digest: {e:?}"))?;
-    if &committed != claim {
+    if &committed != batch {
         return Err("the committed claim is not the claim the guest was given".to_string());
     }
-    if !native.accepts(&claim.reply) {
-        return Err("the guest accepted a reply that is not the native greedy reply".to_string());
-    }
-    // The guest commits SP1's Poseidon2 digest of the logits since milestone M7.
-    let want = digest::logits_digest(&native.logits);
-    if digest != want {
-        return Err(format!(
-            "logits: guest {}, native {}",
-            hex(&digest),
-            hex(&want)
+    let n = batch.requests.len();
+    assert_eq!(natives.len(), n, "one native reference for each request");
+    let which = |i: usize| {
+        if n == 1 {
+            String::new()
+        } else {
+            format!("request {i} of {n}: ")
+        }
+    };
+    let mut lines = vec![format!(
+        "public values are the claim as given: {} bytes, then {}",
+        batch.encode().len(),
+        if n == 1 {
+            "a digest of 32 bytes".to_string()
+        } else {
+            format!("{n} digests of 32 bytes, one for each request")
+        }
+    )];
+    for (i, ((request, native), digest)) in batch.requests.iter().zip(natives).zip(&digests).enumerate() {
+        if !native.accepts(&request.reply) {
+            return Err(format!(
+                "{}the guest accepted a reply that is not the native greedy reply",
+                which(i)
+            ));
+        }
+        // The guest commits SP1's Poseidon2 digest of the logits since milestone M7.
+        let want = digest::logits_digest(&native.logits);
+        if *digest != want {
+            return Err(format!(
+                "{}logits: guest {}, native {}",
+                which(i),
+                hex(digest),
+                hex(&want)
+            ));
+        }
+        lines.push(format!(
+            "{}reply accepted by the guest is the native greedy reply: {} tokens",
+            which(i),
+            request.reply.len()
+        ));
+        lines.push(format!(
+            "{}digest of the logits equals native: {}; the native logits have the sha256 {}",
+            which(i),
+            hex(digest),
+            hex(&native.logits_digest)
         ));
     }
-    Ok(vec![
-        format!(
-            "public values are the claim as given: {} bytes, then a digest of 32 bytes",
-            claim.encode().len()
-        ),
-        format!(
-            "reply accepted by the guest is the native greedy reply: {} tokens",
-            claim.reply.len()
-        ),
-        format!(
-            "digest of the logits equals native: {}; the native logits have the sha256 {}",
-            hex(&digest),
-            hex(&native.logits_digest)
-        ),
-    ])
+    Ok(lines)
+}
+
+/// Compares an accepted run with the claim it was given and with the native forward pass.
+/// Returns one line per check that passed, or what differs.
+pub fn check(run: &Run, claim: &Claim, native: &Reference) -> Result<Vec<String>, String> {
+    check_batch(run, &Batch::of(claim), std::slice::from_ref(native))
 }
 
 /// The native reference for a claim, on all cores.

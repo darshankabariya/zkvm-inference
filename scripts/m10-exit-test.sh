@@ -15,7 +15,7 @@
 # What it does, in the order of the plan's part A. It stops at the first thing that is not as it should be.
 #   1. the machine and the tools; SPEC-0004 says Draft; the model's files have the pinned SHA-256;
 #   2. the two guest programs: that of the integer GPT-2 must be the recorded one
-#      (crates/verifier/program.txt) and a program of the record of milestone M7, and the second must be
+#      (crates/verifier/program.txt) and a program of the record of milestone M12, and the second must be
 #      the one of crates/verifier-gemma3/program.txt; the tests of crates/sp1 that hold this;
 #   3. three implementations: the NumPy reference and the Rust command print the same digests for the
 #      20 prompts, for their greedy replies and for one sequence of 1,024 tokens, which is longer than
@@ -136,10 +136,10 @@ run "$SP1 program | tee $OUT/program-gpt2.txt"
 bytes="$(sed -n 's/^elf_bytes //p' crates/verifier/program.txt)"
 sha="$(sed -n 's/^elf_sha256 //p' crates/verifier/program.txt)"
 if [ "$(cat "$OUT/program-gpt2.txt")" = "PROGRAM bytes=$bytes sha256=$sha" ] \
-   && grep -qxF "$(cat "$OUT/program-gpt2.txt")" research/runs/M7-exit-test.md; then
-  echo "IDENTICAL: the guest program of the integer GPT-2 is the recorded one (crates/verifier/program.txt), and its runs are in research/runs/M7-exit-test.md" | out
+   && grep -qxF "$(cat "$OUT/program-gpt2.txt")" research/runs/M12-exit-test.md; then
+  echo "IDENTICAL: the guest program of the integer GPT-2 is the recorded one (crates/verifier/program.txt), and its runs are in research/runs/M12-exit-test.md" | out
 else
-  echo "MISMATCH: the guest program of the integer GPT-2 is not the one of crates/verifier/program.txt, or the record of milestone M7 has no run of it" | out
+  echo "MISMATCH: the guest program of the integer GPT-2 is not the one of crates/verifier/program.txt, or the record of milestone M12 has no run of it" | out
   exit 1
 fi
 run "$SP1 vkey > $OUT/vkey-gpt2.txt && cmp $OUT/vkey-gpt2.txt crates/verifier/program.txt && echo 'IDENTICAL: its verifying key is the one the first verifier has'"

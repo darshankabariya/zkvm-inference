@@ -1,0 +1,126 @@
+A patch to the GPU server of SP1 6.10.0, for milestone M12, item 1, of the zkvm-inference repository
+(plan/BUILD-PLAN.md, "Milestone M12"; research/evidence/sp1-findings.md, section H15).
+
+What it applies to: the source of SP1 at tag v6.10.0, commit d83ed91f96701209613720708f36ffce0e98ed33,
+https://github.com/succinctlabs/sp1 . SP1 is the work of Succinct Labs and its contributors, licensed
+"MIT OR Apache-2.0" (its Cargo.toml; LICENSE-MIT and LICENSE-APACHE in its repository). The lines of
+context below are SP1's, quoted so that the patch applies; the added lines are this repository's, under
+the same two licences, and say so in their comments. This is not SP1's code and Succinct Labs has not
+reviewed it.
+
+What it changes, in the GPU server only (the package sp1-gpu-server and two crates it is built from):
+
+1. sp1-gpu/crates/jagged_tracegen/src/lib.rs. A shard waits until its traces made on the CPU are
+   complete before it asks for the server's one GPU permit, in `main_tracegen` and in `full_tracegen`.
+   In the release a shard takes the permit first and holds it while those traces are still being made,
+   so the card can be reserved and idle. With SP1_GPU_PERMIT_AFTER_HOST_TRACES=0 (or false) in the
+   server's environment the order is the release's again, which lets one build be compared with itself.
+2. sp1-gpu/crates/prover_components/src/builder.rs. The number of pinned host buffers of the core prover,
+   4 in the release, can be set with SP1_GPU_CORE_PINNED_BUFFERS. Each buffer belongs to one core shard
+   from before its traces are made until its proof ends.
+
+What it does not change: the zkVM, the executor, the proof system, the recursion, the verifier and every
+verifying key. A proof made with a server built from this patch is verified by the same verifier code,
+built from the same pinned SP1 crates, as every other proof of this repository. No security claim is
+made for the patch. Whether it makes proving faster is a measurement: research/runs/M12-exit-test.md.
+
+How it is built: scripts/m12-gpu-server-build.sh, on the rented machine only. It is not built or run on
+the development machine, which has no CUDA.
+
+Apply from the root of SP1's repository:  git apply --check FILE && git apply FILE
+
+--- a/sp1-gpu/crates/jagged_tracegen/src/lib.rs
++++ b/sp1-gpu/crates/jagged_tracegen/src/lib.rs
+@@ -49,6 +49,40 @@
+     pub device_airs: Vec<Arc<A>>,
+     /// The real traces generated in the host phase.
+     pub host_traces: futures::channel::mpsc::UnboundedReceiver<(String, usize, usize, usize)>,
++}
++
++/// Not SP1's code: added by the patch of the zkvm-inference repository
++/// (`patches/sp1-gpu-server-v6.10.0-permit.patch` there).
++///
++/// Whether a shard waits for its host traces before it asks for the GPU permit. On unless the
++/// environment variable `SP1_GPU_PERMIT_AFTER_HOST_TRACES` is `0` or `false`, which gives the
++/// order of the release: the permit first, the host traces while it is held.
++fn permit_after_host_traces() -> bool {
++    !matches!(
++        std::env::var("SP1_GPU_PERMIT_AFTER_HOST_TRACES").as_deref(),
++        Ok("0") | Ok("false")
++    )
++}
++
++/// Not SP1's code: added by the same patch.
++///
++/// Waits until every trace of this host phase has been made, and hands the phase on with a
++/// stream that already holds them all. The traces lie in the shard's pinned buffer either way;
++/// only the moment at which the caller goes on to ask for the permit changes.
++async fn wait_for_host_traces<A>(mut phase: HostPhaseTracegen<A>) -> HostPhaseTracegen<A> {
++    if !permit_after_host_traces() {
++        return phase;
++    }
++    let made: Vec<_> = (&mut phase.host_traces)
++        .collect()
++        .instrument(tracing::debug_span!("wait for host traces"))
++        .await;
++    let (tx, rx) = futures::channel::mpsc::unbounded();
++    for trace in made {
++        let _ = tx.unbounded_send(trace);
++    }
++    phase.host_traces = rx;
++    phase
+ }
+ 
+ /// Information about the traces generated in the host phase.
+@@ -894,6 +928,8 @@
+         host_main_tracegen(machine, buffer.as_ptr() as usize, 0, record.clone()).await;
+ 
+     let HostPhaseShapeInfo { traces_by_name: initial_traces, chip_set } = host_phase_shape_info;
++    // zkvm-inference patch: the host traces first, the permit when they are ready.
++    let host_phase_tracegen = wait_for_host_traces(host_phase_tracegen).await;
+     let permit =
+         prover_permit.acquire().instrument(tracing::debug_span!("acquire permit")).await.unwrap();
+     let mut jagged_traces = jagged_traces.lock().await;
+@@ -969,6 +1005,10 @@
+     let (main_host_phase_tracegen, HostPhaseShapeInfo { traces_by_name: initial_traces, chip_set }) =
+         host_main_tracegen(machine, buffer.as_ptr() as usize, start_idx, record.clone()).await;
+ 
++    // zkvm-inference patch: the host traces first, the permit when they are ready.
++    let prep_host_phase_tracegen = wait_for_host_traces(prep_host_phase_tracegen).await;
++    let main_host_phase_tracegen = wait_for_host_traces(main_host_phase_tracegen).await;
++
+     // Wait for a prover to be available.
+     let permit =
+         prover_permits.acquire().instrument(tracing::debug_span!("acquire")).await.unwrap();
+--- a/sp1-gpu/crates/prover_components/src/builder.rs
++++ b/sp1-gpu/crates/prover_components/src/builder.rs
+@@ -59,6 +59,20 @@
+     cuda_worker_builder_with_machine(scope, RiscvAir::machine()).await
+ }
+ 
++/// Not SP1's code: added by the patch of the zkvm-inference repository
++/// (`patches/sp1-gpu-server-v6.10.0-permit.patch` there).
++///
++/// How many pinned host buffers the core prover has, which is how many core shards can be between
++/// the start of their traces and the end of their proof at once. The release has 4; the
++/// environment variable `SP1_GPU_CORE_PINNED_BUFFERS` sets another number, at least 1.
++fn core_pinned_buffers() -> usize {
++    std::env::var("SP1_GPU_CORE_PINNED_BUFFERS")
++        .ok()
++        .and_then(|v| v.parse::<usize>().ok())
++        .filter(|n| *n >= 1)
++        .unwrap_or(4)
++}
++
+ pub async fn core_prover_and_verifier(
+     scope: TaskScope,
+     machine: Machine<SP1Field, RiscvAir<SP1Field>>,
+@@ -74,7 +88,7 @@
+         new_cuda_prover(
+             &core_verifier,
+             num_elts,
+-            4,
++            core_pinned_buffers(),
+             opts.recompute_gkr_trace,
+             opts.drop_ldes,
+             scope,

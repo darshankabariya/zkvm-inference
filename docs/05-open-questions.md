@@ -531,7 +531,10 @@ source, `../research/evidence/sp1-findings.md`, section H9).
 - Design 1 was not run on the full request, so the factor of 38.9 between the designs compares a
   projection with a measurement. On the short request both were run with the same program: 24,116,716,849
   cycles in mode plain and 3,260,186,740 in mode checked (measured).
-- A batch of requests sharing one pass over the weights was not built.
+- A batch of requests sharing one pass over the weights was not built. (Built at milestone M12, 28 Nov 2026:
+  `../specs/SPEC-0002-checked-matmul.md`, section 10; measured in the executor and, for batches of eight short
+  requests, proved on a GPU in `../research/runs/M12-exit-test.md`. The argument for challenges shared by several requests is still not
+  written: Q9.)
 
 ## What milestone M4 showed (22 Nov 2026)
 

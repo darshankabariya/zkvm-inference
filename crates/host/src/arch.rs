@@ -212,9 +212,7 @@ impl<'a> AnyModel<'a> {
     }
 
     /// The implementation of `Products` of mode checked for a request of `p` prompt and `r`
-    /// reply tokens of this model, made as its guest makes it: `Checked::new` with the
-    /// configuration of the integer GPT-2, `checked_with_shape` with the sizes the integer
-    /// Gemma 3 states.
+    /// reply tokens of this model, made as its guest makes it: a batch of that one request.
     pub fn checked<'h, M: Marks>(
         &self,
         seed: Seed,
@@ -223,11 +221,19 @@ impl<'a> AnyModel<'a> {
         r: usize,
         marks: M,
     ) -> Result<Checked<'h, M>, Failure> {
-        match self {
-            AnyModel::Gpt2(m) => Checked::new(seed, hints, &m.w.cfg, p, r, marks),
-            AnyModel::Gemma3(m) => {
-                intgpt2_check::checked_with_shape(seed, hints, &m.w.cfg.shape(), p, r, marks)
-            }
-        }
+        self.checked_batch(seed, hints, &[(p, r)], marks)
+    }
+
+    /// The implementation of `Products` of mode checked for a batch of requests of this model,
+    /// made as its guest makes it (milestone M12): `Checked::batch` with the sizes the model
+    /// states. `requests`: the numbers of prompt and of reply tokens of each.
+    pub fn checked_batch<'h, M: Marks>(
+        &self,
+        seed: Seed,
+        hints: &'h [i32],
+        requests: &[(usize, usize)],
+        marks: M,
+    ) -> Result<Checked<'h, M>, Failure> {
+        Checked::batch(seed, hints, &self.shape(), requests, marks)
     }
 }

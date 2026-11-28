@@ -141,6 +141,7 @@ async fn a_stop_for_another_reason_does_not_pass() {
     // The same run held against other reasons: another position, another product, another
     // block, the commitment, the length of the hints, the top-token rule.
     let Failure::Check {
+        request: 0,
         kind,
         block,
         head,
@@ -151,18 +152,21 @@ async fn a_stop_for_another_reason_does_not_pass() {
     };
     let others = [
         Reason::Hints(Failure::Check {
+            request: 0,
             kind,
             block,
             head,
             position: position + 1,
         }),
         Reason::Hints(Failure::Check {
+            request: 0,
             kind: Kind::Proj,
             block,
             head,
             position,
         }),
         Reason::Hints(Failure::Check {
+            request: 0,
             kind,
             block: block + 1,
             head,

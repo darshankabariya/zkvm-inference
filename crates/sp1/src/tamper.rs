@@ -30,11 +30,14 @@ use std::time::Duration;
 
 use intgpt2_check::hints_from_bytes;
 use intgpt2_host::hex;
-use intgpt2_host::tamper::{native as native_steps, Base, Case, Expect, Reason};
+use intgpt2_claim::Batch;
+use intgpt2_host::tamper::{
+    native as native_steps, native_batch, Base, BatchBase, BatchCase, Case, Expect, Reason,
+};
 use sp1_sdk::LightProver;
 
 use crate::digest::guest_hints_digest;
-use crate::{check, execute_raw_checked, native as native_reference, Run};
+use crate::{check, check_batch, execute_raw_checked, native as native_reference, Run};
 
 /// How one case ended.
 pub struct Outcome {
@@ -204,6 +207,116 @@ pub async fn run_case(client: &LightProver, base: &Base<'_>, case: &Case) -> Out
 /// expected reason, the reason the native run found and what the guest did, pass or FAIL. The
 /// cycles are those the guest executed before it ended; they do not depend on the machine.
 pub fn case_line(number: usize, case: &Case, outcome: &Outcome) -> String {
+    let mut line = format!(
+        "CASE {number:02} {} {} | change: {} | expected: {} | native: {} | guest: {} | cycles={} gas={} wall_s={:.1}",
+        if outcome.pass { "pass" } else { "FAIL" },
+        case.name,
+        case.what,
+        case.expect,
+        outcome.native,
+        outcome.guest,
+        outcome.cycles,
+        outcome.gas,
+        outcome.wall.as_secs_f64()
+    );
+    for fault in &outcome.faults {
+        line.push_str(&format!(" | FAULT: {fault}"));
+    }
+    line
+}
+
+/// Runs one tamper case of a batch (milestone M12) natively and in the guest, with gas
+/// estimation on, as [`run_case`] does for a case of one request.
+pub async fn run_batch_case(client: &LightProver, base: &BatchBase<'_>, case: &BatchCase) -> Outcome {
+    let native = native_batch(base.weights, &case.claim_bytes, &case.hint_bytes, base.digest);
+    let mut faults = Vec::new();
+    let native_words = match (&case.expect, &native) {
+        (Expect::Accept, Ok(_)) => "accepted".to_string(),
+        (Expect::Stop(want), Err(found)) => {
+            if want != found {
+                faults.push("the native run stops for another reason".to_string());
+            }
+            found.to_string()
+        }
+        (Expect::Stop(_), Ok(_)) => {
+            faults.push("the native run accepts".to_string());
+            "accepted".to_string()
+        }
+        (Expect::Accept, Err(found)) => {
+            faults.push("the native run stops".to_string());
+            found.to_string()
+        }
+    };
+    let run = execute_raw_checked(
+        client,
+        &case.claim_bytes,
+        base.weights,
+        case.hint_bytes.clone(),
+        true,
+    )
+    .await;
+    // The guest hashes the hints only after it has read a claim; when it did, its digest of them
+    // must be the native one.
+    if let Some(guest) = guest_hints_digest(&run.stderr) {
+        match hints_from_bytes(&case.hint_bytes).map(|hints| base.digest.digest(&hints)) {
+            Some(native) if native == guest => {}
+            _ => faults.push("the guest's digest of the hints is not the native one".to_string()),
+        }
+    }
+    match &case.expect {
+        Expect::Stop(reason) => faults.extend(stop_faults(&run, reason)),
+        Expect::Accept => {
+            if run.exit_code() != Some(0) {
+                faults.push(format!("exit code {:?}, expected 0", run.exit_code()));
+            }
+            // The committed claim is the batch given, and each digest is the one of the native
+            // forward pass that computes its products itself.
+            match Batch::decode(&case.claim_bytes) {
+                Ok(batch) => {
+                    let natives: Result<Vec<_>, String> = batch
+                        .claims()
+                        .iter()
+                        .map(|claim| native_reference(claim, base.weights))
+                        .collect();
+                    match natives {
+                        Ok(natives) => {
+                            if let Err(e) = check_batch(&run, &batch, &natives) {
+                                faults.push(e);
+                            }
+                            if let Ok(found) = &native {
+                                let same = found
+                                    .logits_digests
+                                    .iter()
+                                    .zip(&natives)
+                                    .all(|(a, b)| *a == b.logits_digest);
+                                if !same {
+                                    faults.push(
+                                        "the native run with hinted products has other logits"
+                                            .to_string(),
+                                    );
+                                }
+                            }
+                        }
+                        Err(e) => faults.push(format!("native reference: {e}")),
+                    }
+                }
+                Err(e) => faults.push(format!("the case's claim is not a batch: {e:?}")),
+            }
+        }
+    }
+    Outcome {
+        pass: faults.is_empty(),
+        native: native_words,
+        guest: describe(&run),
+        faults,
+        cycles: run.cycles(),
+        gas: run.gas().unwrap_or(0),
+        wall: run.wall,
+    }
+}
+
+/// The line `intgpt2-sp1 tamper` prints for a case of a batch: the fields of [`case_line`].
+pub fn batch_case_line(number: usize, case: &BatchCase, outcome: &Outcome) -> String {
     let mut line = format!(
         "CASE {number:02} {} {} | change: {} | expected: {} | native: {} | guest: {} | cycles={} gas={} wall_s={:.1}",
         if outcome.pass { "pass" } else { "FAIL" },

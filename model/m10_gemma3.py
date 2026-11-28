@@ -286,13 +286,16 @@ def from_the_runs(path, shown):
     if not runs:
         sys.exit(f"{path}: no RESULT execute line of the integer Gemma 3 in mode checked")
     m7 = load("m7_guest")
-    # The last step of the record of M7 is its final program, the one of crates/verifier/program.txt.
+    # The last step of the record of M7 is its final program, the first guest program at milestone
+    # M10: the record of M10 prints its PROGRAM line before any other. (Until milestone M12 this
+    # was also the program of crates/verifier/program.txt, and the comparison was made with that
+    # file; M12 changed both programs, and the record of M10 keeps the one it ran beside.)
     name, _, m7_runs = m7.parse(m7.DEFAULT_TRANSCRIPT)[-1]
     last = m7.by_size(m7_runs)
-    with open(os.path.join(HERE, "..", "crates", "verifier", "program.txt"), encoding="ascii") as f:
-        recorded = re.search(r"^elf_sha256 ([0-9a-f]{64})$", f.read(), re.M).group(1)
+    with open(os.path.join(HERE, "..", "research", "runs", "M10-exit-test.md"), encoding="utf-8") as f:
+        recorded = re.search(r"^PROGRAM bytes=\d+ sha256=([0-9a-f]{64})$", f.read(), re.M).group(1)
     if any(run["program"][1] != recorded for run in m7_runs):
-        sys.exit(f"step {name} of the record of M7 is not the program of crates/verifier/program.txt")
+        sys.exit(f"step {name} of the record of M7 is not the first guest program of the record of M10")
     print(f"== the checked guest of the integer Gemma 3 in SP1's executor ({shown}), "
           f"beside GPT-2 124M with the program of milestone M7 (research/runs/M7-exit-test.md)")
     print(f"   {'request':<12} {'':<14} {'Gemma 3 270M':>18} {'GPT-2 124M':>18} {'ratio':>8}")

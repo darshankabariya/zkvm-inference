@@ -14,7 +14,7 @@ pub mod tamper;
 use std::fmt::Write as _;
 
 use intgpt2_check::{Failure, NoMarks, Recording, Seed, Stats, ValuesDigest};
-use intgpt2_claim::{Claim, MODE_PLAIN};
+use intgpt2_claim::{Batch, Claim, MODE_PLAIN};
 use intgpt2_model::product::{self, ProductId, Products};
 use intgpt2_model::{prim, Logits, NoObserver, Observer, Stage};
 use sha2::{Digest, Sha256};
@@ -614,7 +614,9 @@ pub enum Rejected {
     Input(String),
     /// The hints have another length than the request implies, a check failed, or hints are left.
     Check(Failure),
-    /// Every check passed, and the reply token at this index is not the top token.
+    /// Every check passed, and the reply token at this index is not the top token. In a batch
+    /// the index is that of the token in its own request, and [`BatchRejected::request`] names
+    /// the request.
     Reply(usize),
 }
 
@@ -634,63 +636,151 @@ pub struct CheckedRun {
     pub stats: Stats,
 }
 
-/// Mode checked, natively, step for step as the guest does it: the commitment, the digest of the
-/// hints, the seed, the forward pass with every product taken from the hints and checked, the
-/// arg-max rule. Single-threaded. The guest stops at the first failure; this reports it.
+/// What the native run of mode checked found on a batch of requests (milestone M12).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BatchRun {
+    /// The digest of the hints of all requests, one after the other.
+    pub hints_digest: [u8; 32],
+    /// The seed of the challenges of the batch.
+    pub seed: [u8; 32],
+    /// For each request in order, the logits at its reply positions, computed with the hinted
+    /// products, and their SHA-256.
+    pub logits: Vec<Vec<i32>>,
+    pub logits_digests: Vec<[u8; 32]>,
+    /// Hints taken, challenges derived, multiply-accumulates made, over the whole batch.
+    pub stats: Stats,
+}
+
+/// Why the native run of a batch does not accept, and in which request, where the reason is one
+/// of a request: a token out of range, or a reply token that is not the top token. A failed check
+/// names its request itself (`Failure::Check`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BatchRejected {
+    pub request: Option<usize>,
+    pub why: Rejected,
+}
+
+/// Mode checked on a batch, natively, step for step as the guest does it: the commitment, the
+/// digest of the hints of all requests, the seed, then for each request in order the forward
+/// pass with every product taken from the hints and checked and the arg-max rule; last, that
+/// every hint was used. Single-threaded. The guest stops at the first failure; this reports it.
 ///
 /// `digest` gives the digest of the hints. The guest's is SP1's Poseidon2, which this crate cannot
 /// compute: it needs nothing of SP1. `crates/sp1` passes SP1's permutation natively
 /// (`intgpt2_sp1::digest`), so a run made there derives the guest's seed and challenges; a test
 /// here may pass a stand-in, which gives other challenges and the same verdict for honest hints.
-pub fn check_hints(
+pub fn check_batch(
     weights_file: &[u8],
-    claim: &Claim,
+    batch: &Batch,
     hints: &[i32],
     digest: &dyn ValuesDigest,
-) -> Result<CheckedRun, Rejected> {
-    let input = |text: String| Rejected::Input(text);
-    if claim.commitment != commitment(weights_file) {
+) -> Result<BatchRun, BatchRejected> {
+    let whole = |why: Rejected| BatchRejected { request: None, why };
+    let input = |text: String| whole(Rejected::Input(text));
+    if batch.commitment != commitment(weights_file) {
         return Err(input("the commitments differ".to_string()));
     }
     let model = AnyModel::new(weights_file).map_err(|e| input(format!("weights file: {e:?}")))?;
-    if claim.semantics != model.semantics_id().as_bytes() {
+    if batch.semantics != model.semantics_id().as_bytes() {
         return Err(input(format!(
             "the semantics identifier is not {}",
             model.semantics_id()
         )));
     }
     let hints_digest = digest.digest(hints);
-    let seed = Seed::new(
-        &claim.commitment,
-        &claim.semantics,
-        &claim.prompt,
-        &claim.reply,
-        &hints_digest,
-    );
-    let (p, r) = (claim.prompt.len(), claim.reply.len());
+    let requests: Vec<(&[u32], &[u32])> = batch
+        .requests
+        .iter()
+        .map(|r| (&r.prompt[..], &r.reply[..]))
+        .collect();
+    let seed = Seed::of_batch(&batch.commitment, &batch.semantics, &requests, &hints_digest);
     let mut checked = model
-        .checked(seed, hints, p, r, NoMarks)
-        .map_err(Rejected::Check)?;
-    let logits = model
-        .run(&claim.prompt, &claim.reply, &mut checked)
-        .map_err(|e| input(format!("{e:?}")))?;
-    let stats = checked.finish().map_err(Rejected::Check)?;
-    for (i, (row, &token)) in logits
-        .chunks_exact(model.vocab())
-        .zip(&claim.reply)
-        .enumerate()
-    {
-        if prim::argmax(row) as u32 != token {
-            return Err(Rejected::Reply(i));
+        .checked_batch(seed, hints, &batch.sizes(), NoMarks)
+        .map_err(|f| whole(Rejected::Check(f)))?;
+    let (mut all, mut digests) = (Vec::new(), Vec::new());
+    for (n, request) in batch.requests.iter().enumerate() {
+        let of = |why: Rejected| BatchRejected {
+            request: Some(n),
+            why,
+        };
+        checked.begin(n, request.prompt.len(), request.reply.len());
+        let logits = model
+            .run(&request.prompt, &request.reply, &mut checked)
+            .map_err(|e| of(Rejected::Input(format!("{e:?}"))))?;
+        // The guest panics at the first check that fails, inside the forward pass: before the
+        // arg-max rule of this request and before anything of the next one.
+        if let Some(failure) = checked.failed() {
+            return Err(whole(Rejected::Check(failure)));
         }
+        for (i, (row, &token)) in logits
+            .chunks_exact(model.vocab())
+            .zip(&request.reply)
+            .enumerate()
+        {
+            if prim::argmax(row) as u32 != token {
+                return Err(of(Rejected::Reply(i)));
+            }
+        }
+        digests.push(sha256_i32(&logits));
+        all.push(logits);
     }
-    Ok(CheckedRun {
+    let stats = checked.finish().map_err(|f| whole(Rejected::Check(f)))?;
+    Ok(BatchRun {
         hints_digest,
         seed: seed.0,
-        logits_digest: sha256_i32(&logits),
-        logits,
+        logits: all,
+        logits_digests: digests,
         stats,
     })
+}
+
+/// Mode checked on one request, natively: [`check_batch`] on the batch of that request.
+pub fn check_hints(
+    weights_file: &[u8],
+    claim: &Claim,
+    hints: &[i32],
+    digest: &dyn ValuesDigest,
+) -> Result<CheckedRun, Rejected> {
+    let mut run =
+        check_batch(weights_file, &Batch::of(claim), hints, digest).map_err(|e| e.why)?;
+    Ok(CheckedRun {
+        hints_digest: run.hints_digest,
+        seed: run.seed,
+        logits_digest: run.logits_digests[0],
+        logits: run.logits.swap_remove(0),
+        stats: run.stats,
+    })
+}
+
+/// The hints of a batch: those of its requests, one after the other, each from the native forward
+/// pass of [`witness`]. Also, for each request, what [`witness`] says of it, with its hints moved
+/// into the hints of the batch and their number in their place.
+pub fn witness_batch<P: Products>(
+    weights_file: &[u8],
+    batch: &Batch,
+    prod: &mut P,
+) -> Result<(Vec<i32>, Vec<RequestWitness>), String> {
+    let mut hints = Vec::new();
+    let mut each = Vec::with_capacity(batch.requests.len());
+    for request in &batch.requests {
+        let mut w = witness(weights_file, &request.prompt, &request.reply, prod)?;
+        each.push(RequestWitness {
+            hints: w.hints.len(),
+            logits_digest: w.logits_digest,
+            top: w.top,
+        });
+        hints.append(&mut w.hints);
+    }
+    Ok((hints, each))
+}
+
+/// One request of [`witness_batch`]: how many of the hints of the batch are its own, the SHA-256
+/// of its logits at the positions that predict a reply token, and its top tokens there.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RequestWitness {
+    pub hints: usize,
+    pub logits_digest: [u8; 32],
+    pub top: Vec<u32>,
 }
 
 /// The line both `intgpt2 witness` and `intgpt2-sp1 check` print about a set of hints. The SHA-256
@@ -718,5 +808,117 @@ pub fn checked_report(run: &CheckedRun) -> String {
         s.weight_pass,
         s.linear_rows,
         s.attention
+    )
+}
+
+// ---------------------------------------------------------------------------------------------
+// The two orders of the pass over a weight matrix (milestone M12)
+// ---------------------------------------------------------------------------------------------
+
+/// What [`pass_orders`] found on the weight matrices of a model.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PassOrders {
+    /// Weight matrices that the check of a request passes over: four per block and the head.
+    pub matrices: usize,
+    /// Values `v[j]` of all of them: one pair per column of each matrix.
+    pub values: usize,
+    /// Of those, the values that the two orders give differently. Must be zero.
+    pub differing: usize,
+    /// SHA-256 of the values of the pass in blocks, each pair as two little-endian `u64`, matrix
+    /// after matrix in the order in which the forward pass first uses them.
+    pub sha256: [u8; 32],
+}
+
+/// Computes every product with `inner`, and at the first product with each weight matrix makes
+/// the pass over it in both orders, with the challenges that the check derives for it.
+struct BothOrders<'a, P> {
+    inner: &'a mut P,
+    seed: Seed,
+    seen: Vec<(u8, usize)>,
+    found: PassOrders,
+    hash: Sha256,
+}
+
+impl<P: Products> Products for BothOrders<'_, P> {
+    fn linear(&mut self, id: ProductId, w: &[u8], rows: usize, n: usize, x: &[i32], y: &mut [i32]) {
+        let label = intgpt2_check::Label::new(id.kind, id.layer, 0);
+        let key = (label.kind, label.block as usize);
+        if !self.seen.contains(&key) {
+            self.seen.push(key);
+            let r = intgpt2_check::challenges(&self.seed, label, rows);
+            let blocks = intgpt2_check::field::pass(w, n, &r);
+            let columns = intgpt2_check::field::pass_by_columns(w, n, &r);
+            self.found.matrices += 1;
+            self.found.values += blocks.len();
+            self.found.differing += blocks.iter().zip(&columns).filter(|(a, b)| a != b).count()
+                + blocks.len().abs_diff(columns.len());
+            for v in &blocks {
+                self.hash.update(v[0].to_le_bytes());
+                self.hash.update(v[1].to_le_bytes());
+            }
+        }
+        self.inner.linear(id, w, rows, n, x, y);
+    }
+
+    fn scores(
+        &mut self,
+        id: ProductId,
+        q: &[i32],
+        k: &[i32],
+        d: usize,
+        first: usize,
+        s: &mut [i32],
+    ) {
+        self.inner.scores(id, q, k, d, first, s);
+    }
+
+    fn mix(&mut self, id: ProductId, p: &[i32], v: &[i32], d: usize, first: usize, o: &mut [i32]) {
+        self.inner.mix(id, p, v, d, first, o);
+    }
+}
+
+/// The pass over every weight matrix of the model in both orders, block after block of rows
+/// (`intgpt2_check::field::pass`, what the check does since milestone M12) and column after
+/// column (`pass_by_columns`, what it did until then), with the challenge vector that the check
+/// of a request with this seed derives for each matrix. The forward pass of the request runs
+/// once, natively, to meet each matrix as the check meets it. This is the comparison that
+/// milestone M12 asks for on the tracked requests of both models: every value `v[j]` that the
+/// check computes from a weight matrix is the same in both orders, or `differing` says how many
+/// are not. The sums of the checks after the pass are the same code for both.
+pub fn pass_orders<P: Products>(
+    weights_file: &[u8],
+    claim: &Claim,
+    seed: [u8; 32],
+    prod: &mut P,
+) -> Result<PassOrders, String> {
+    let model = load(weights_file)?;
+    let mut both = BothOrders {
+        inner: prod,
+        seed: Seed(seed),
+        seen: Vec::new(),
+        found: PassOrders {
+            matrices: 0,
+            values: 0,
+            differing: 0,
+            sha256: [0; 32],
+        },
+        hash: Sha256::new(),
+    };
+    model
+        .run(&claim.prompt, &claim.reply, &mut both)
+        .map_err(|e| format!("{e:?}"))?;
+    let mut found = both.found;
+    found.sha256 = both.hash.finalize().into();
+    Ok(found)
+}
+
+/// The line `intgpt2-sp1 check` prints about [`pass_orders`].
+pub fn pass_orders_line(found: &PassOrders) -> String {
+    format!(
+        "PASS-ORDERS matrices={} values={} differing={} sha256={}",
+        found.matrices,
+        found.values,
+        found.differing,
+        hex(&found.sha256)
     )
 }

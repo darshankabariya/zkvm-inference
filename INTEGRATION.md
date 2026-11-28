@@ -2,8 +2,8 @@
 
 For someone who serves a model and wants to hand out proofs of its replies. The short answer: the prover, the
 verifier and the scripts for one GPU machine exist and were run; a service around them does not. Proving one
-reply of 512 + 512 tokens took 0.69 GPU-hours for GPT-2 124M and 1.46 GPU-hours for Gemma 3 270M, about 10^5
-times the GPU time of serving it (derived, one proof each). **No security claim is made**: the specifications
+reply of 512 + 512 tokens took 0.69 GPU-hours for GPT-2 124M and 1.21 GPU-hours for Gemma 3 270M, about 10^5
+times the GPU time of serving it (derived, the newest proof of each: "What it cost here"). **No security claim is made**: the specifications
 are drafts that nobody else has reviewed, and the code is unaudited.
 
 The overview is [`README.md`](README.md); set-up and tests are in [`BUILDING.md`](BUILDING.md); the commands in
@@ -48,7 +48,7 @@ flowchart LR
 | The verifier, which needs no weights, no hints, no GPU and no SP1 toolchain | built |
 | Scripts that pack the code and data, set a GPU machine up and run a proof | built; they rent nothing and contact no provider |
 | A queue, delivery of proofs, retries | not built |
-| Several requests in one proof | not built: one proof per request |
+| Several requests in one proof | built: a batch of 1 to 256 requests on one model in one proof; eight requests of 16 + 16 tokens proved on one NVIDIA L40S for each model (`research/runs/M12-exit-test.md`) |
 | Serving the integer model on GPUs at speed | not built: the serving times here are of the float model |
 | Sampling with a temperature | not built: greedy replies only |
 | Zero knowledge | not built ([`plan/DECISIONS.md`](plan/DECISIONS.md), P-6, open) |
@@ -93,6 +93,31 @@ The commands choose the architecture by the weights file. `prove` first runs the
 start if the guest it was built with is not the recorded program. The weights and the hints never leave the
 prover's machine; the proof and the request are what a verifier gets.
 
+**Several requests in one proof.** `witness`, `prove` and the verifier take `--request` once or several times.
+Given several, they make, prove and verify one batch: the requests in the order given, on one model, in one
+proof. The hints of the batch go into one file.
+
+```
+target/release/intgpt2 witness --weights out/gpt2-int.bin --request a.txt --request b.txt --out hints.bin
+crates/sp1/target/release/intgpt2-sp1 prove --prover cuda --weights out/gpt2-int.bin --request a.txt --request b.txt --hints hints.bin --proof batch.proof
+```
+
+A proof pays some costs once however many requests it covers: the hash of the weights file and the check's one
+pass over every weight matrix. Proved on one NVIDIA L40S, a batch of eight requests of 16 + 16 tokens took
+879.427 s for GPT-2 124M, 109.928 s per request, 4.88 times cheaper per request than one such request proved
+alone on the same machine, and 1,974.469 s for Gemma 3 270M, 246.809 s per request, 4.71 times cheaper per
+request (times measured, one proof each, all four with the patched GPU server described below; the rest
+derived: `python3 -I model/m12_stage2.py --proofs`). In SP1's executor the same batch costs 5.13 times less
+prover gas per request for GPT-2 124M and 5.11 times less for Gemma 3 270M, and two full requests in one proof
+1.11 times less each for GPT-2 124M and 1.12 times less for Gemma 3 270M (derived from measured runs:
+`python3 -I model/m12_stage2.py`; figures of the executor, not proving times: no batch of full requests was
+proved). So a batch pays for short requests and hardly for long ones. What a batch states and does not state
+is in `specs/SPEC-0001-claim.md`, section 9: each request's reply is the model's greedy reply to its prompt,
+in the order listed, and nothing about requests that are not in it. **Whoever verifies one request of a batch
+needs every request of it**: the proof's public values hold all prompts and replies, and the verifier takes one
+request file for each. A batch across users would show each user's prompt and reply to the others; nothing
+here commits to a request by a hash instead.
+
 `crates/sp1` is built with the CUDA prover on x86-64 Linux by
 `(cd crates/sp1 && cargo build --release --locked --features cuda)`, with the SP1 toolchain and `protoc` of
 `BUILDING.md`, "Set up"; SP1's GPU server and NVIDIA's runtime library must be there too, which
@@ -126,39 +151,65 @@ build of the same verifier code, because a verifier accepts proofs of one guest 
 or reply, a changed proof, a run that did not end with exit code 0 (the table of words is in
 `crates/README.md`, "The verifier"). Pass the commitment that you trust; it is not taken from the request file.
 
+For a proof of a batch, give the verifier every request file, in the order of the batch:
+`--request a.txt --request b.txt`. It prints one line `accepted:` for each request. It refuses another number of
+requests (`claim-requests`) and a request that is not the expected one at its place, which covers two requests
+exchanged, one repeated, one left out and one token changed.
+
 Two real proofs to try it on are published with the release `v0.1.0`: `scripts/verify-release.sh`
 (`README.md`, "Check a real proof yourself").
 
 ## What it cost here
 
-One proof of each row, each made once on one rented machine with one NVIDIA L40S, with the three
-settings above. The two machines differ, and so do the models and the programs: the columns are not a
+One proof of each column, the newest of each model, both made once on the same rented machine with one NVIDIA
+L40S on 28 Nov 2026, with the three settings above. The models and the programs differ: the columns are not a
 comparison of one thing changed.
 
 | The full request, 512 + 512 tokens | GPT-2 124M | Gemma 3 270M | Grade |
 |---|---|---|---|
-| Proving | 2,484.701 s, 0.69 GPU-hours | 5,254.337 s, 1.46 GPU-hours | time measured; GPU-hours derived |
-| Proving over serving one reply at full load | 8.02 x 10^4 | 1.20 x 10^5 | derived |
-| The proof | 1,276,755 bytes | 1,276,757 bytes | measured |
-| Verifying it on a laptop | 0.55 s | 0.38 s | measured, one run each, the first of a newly built verifier |
-| Building that verifier on the laptop, the Rust crates already downloaded | 22.19 s | 17.94 s | measured, one run |
+| Proving | 2,466.357 s, 0.69 GPU-hours | 4,340.115 s, 1.21 GPU-hours | time measured; GPU-hours derived |
+| Proving over serving one reply at full load, on the same machine | 9.32 x 10^4 | 1.11 x 10^5 | derived |
+| The proof | 1,276,763 bytes | 1,276,765 bytes | measured |
+| Verifying it on a laptop | 0.36 s | 0.36 s | measured, one run each, the first of a newly built verifier |
+| Building that verifier on the laptop, the Rust crates already downloaded | 19.86 s | 17.23 s | measured, one run |
 | Integer weights file | 128,057,104 bytes | 273,120,524 bytes | measured |
 | Hints | 782,698,496 bytes | 1,273,118,720 bytes | derived from the specifications |
-| GPU memory in use, at most | 27,315 MiB | 27,319 MiB | measured, sampled every 5 s |
-| Peak resident memory of SP1's GPU server | 32.65 GB | 46.90 GB | measured; GB derived |
-| CPUs the machine's container allowed | 40.96 | 30.60 | measured |
-| SHA-256 of the proof | `bbc4fb706bdd59bcca8702a4d243aa4f111bc6786826526e4087581e1fac9b35` | `47e5e4e01c070e2e2271a72d464a335289c452d81c0957b0caaa5b75e52d54c8` | measured |
+| GPU memory in use, at most | 27,347 MiB | 27,347 MiB | measured, sampled every 5 s |
+| Peak resident memory of SP1's GPU server | 32,781,357,056 bytes | 47,461,855,232 bytes | measured |
+| CPUs the machine's container allowed | 40.96 | 40.96 | measured |
+| SHA-256 of the proof | `9b636aebcd9208aa7aec76850eccae609689b89a5ed6b8aad7bf29b92b2e7e85` | `e4ef2bc879fbcaf3aca70e2c137fe5aa87ae9e0d83d37d842488f2160ee3c1c5` | measured |
 
+- **These two proofs were made with SP1 as released**, its GPU server included, the one that
+  `scripts/m5-gpu-setup.sh` fetches. The same programs were also proved on a slower machine with a patched
+  build of that server, the process that drives the card: 3,185.269 s and 5,627.036 s, 9.93 x 10^4 and
+  1.27 x 10^5 times that machine's serving (measured; multiples derived). The patched build is SP1's source at
+  tag `v6.10.0` with `patches/sp1-gpu-server-v6.10.0-permit.patch`, built by `scripts/m12-gpu-server-build.sh`
+  on the machine. It is not SP1's code and Succinct Labs has not reviewed it; the zkVM, its proof system and
+  its verifier are SP1's own. Against the released server it showed no gain on the short request (0.996 times
+  the time over both models, derived from four proofs on one machine), so an operator has no reason to build
+  it.
+- **Earlier proofs, on other machines, by the programs before**: 2,484.701 s for GPT-2 124M (8.02 x 10^4 times
+  serving) on a machine whose container allowed 40.96 CPUs, and 5,254.337 s for Gemma 3 270M (1.20 x 10^5)
+  on one that allowed 30.60 (measured; multiples derived; `RESULTS.md`). The machine of the table proved
+  those earlier programs in 0.992 and 0.921 times the time of their machines, on a short request, and the
+  slower machine in 1.328 and 1.191 times (derived, one proof on each): the machine matters as much as the
+  last changes to the programs. Gemma 3 270M's proof of the table is faster than its earlier one by more than
+  the machine explains; GPT-2 124M's is not, and its multiple is higher than the earlier one because the
+  machine of the table serves faster too: the earlier 8.02 x 10^4 was derived with a serving run made on
+  another machine than its proof, and `README.md` leads with it as the model's lowest multiple.
 - The proving time is SP1's prover alone. Making the reply and the hints (seconds, natively) and setting up the
-  key (about 12 s for GPT-2 124M in that run) are not in it.
+  key (about 11 s for each model in these runs) are not in it.
 - GPU-hours are of one L40S. No price is given: this repository records none
   ([`plan/DECISIONS.md`](plan/DECISIONS.md), D-014).
 - The CPUs matter. With SP1's defaults the GPU was idle while its server's one permit was free, that is while
   the prover's workers were busy on the CPUs; with eight core workers the permit was held almost all the time
   (`RESULTS.md`, the paragraph that begins "Milestone M9").
-- The records: `research/runs/M9-exit-test.md` and `research/runs/M10-exit-test.md`; the serving runs:
-  `research/runs/serving-time.md` and section 9 of the second. The figures: `python3 -I model/public.py`,
-  `python3 -I model/m5_proof.py --m9`, `python3 -I model/m5_proof.py --m10`, `python3 -I model/m10_gemma3.py`.
+- The record: `research/runs/M12-full-requests.md`, with both serving runs in its sections 13 and 14; the
+  proofs on the slower machine: `research/runs/M12-exit-test.md`; the earlier proofs:
+  `research/runs/M9-exit-test.md` and `research/runs/M10-exit-test.md`. The figures:
+  `python3 -I model/public.py`, `python3 -I model/m12_stage2.py --proofs` (with
+  `research/runs/M12-full-requests.md` for the table's machine), `python3 -I model/m5_proof.py --m9`,
+  `python3 -I model/m10_gemma3.py`.
 
 ## What one could do with it today
 
@@ -169,7 +220,7 @@ measured here, and neither is a security claim.**
 A real service would still need:
 
 - sampling with a temperature (only greedy replies are proved);
-- batches of requests that share the binding of the weights (today it is one proof per request);
+- a decision on which requests go into one proof: batches are built (above), a policy for forming them is not;
 - larger models (only GPT-2 124M and Gemma 3 270M were run; Llama 3.1 8B is projected in `docs/02-designs.md`);
 - zero knowledge, if the weights must stay hidden from whoever holds the proof;
 - a reviewed soundness argument for the check;

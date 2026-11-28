@@ -1,11 +1,11 @@
 //! `intgpt2-sp1`: runs the guest in SP1's local executor, and proves it.
 //!
 //! ```text
-//! intgpt2-sp1 execute --weights FILE --request FILE [--mode plain|checked] [--hints FILE] [--no-gas]
-//! intgpt2-sp1 check   --weights FILE --request FILE --hints FILE
-//! intgpt2-sp1 tamper  --weights FILE --request FILE [--only NAME,NAME...] [--native]
+//! intgpt2-sp1 execute --weights FILE --request FILE [--request FILE]... [--mode plain|checked] [--hints FILE] [--no-gas]
+//! intgpt2-sp1 check   --weights FILE --request FILE [--request FILE]... --hints FILE
+//! intgpt2-sp1 tamper  --weights FILE --request FILE [--request FILE]... [--only NAME,NAME...] [--native]
 //! intgpt2-sp1 sweep   --weights FILE --request FILE (--all | --sample N | --per-kind N) [--seed S]
-//! intgpt2-sp1 prove   --weights FILE --request FILE --hints FILE --proof OUT
+//! intgpt2-sp1 prove   --weights FILE --request FILE [--request FILE]... --hints FILE --proof OUT
 //!                     [--prover cpu|cuda|mock] [--kind compressed|core] [--count] [--log]
 //!                     [--any-program] [--unchecked]
 //! intgpt2-sp1 prove-elf --elf FILE --proof OUT [--u32 N]... [--prover cpu|cuda|mock]
@@ -97,26 +97,73 @@ use std::process::ExitCode;
 
 use std::time::Instant;
 
-use intgpt2_claim::{split_public_values, MODE_CHECKED, MODE_PLAIN};
-use intgpt2_host::tamper::{self, Base, Expect, SplitMix64, TWISTS};
+use intgpt2_claim::{split_batch_public_values, Batch, MODE_CHECKED, MODE_PLAIN};
+use intgpt2_host::tamper::{self, Base, BatchBase, Expect, SplitMix64, TWISTS};
 use intgpt2_host::{
-    check_hints, checked_report, commitment, header, hex, hints_line, parse_request_file,
-    require_semantics, AnyModel, Arch,
+    check_batch as check_batch_natively, commitment, header, hex, hints_line, parse_request_file,
+    pass_orders, pass_orders_line, witness_batch, AnyModel, Arch, BatchRun, Threaded,
 };
 use intgpt2_sp1::digest::{self, guest_hints_digest};
 use intgpt2_sp1::prove::{
     check_program_at, checked_stdin, kind_of, peak_rss_bytes, program_file, program_of,
     proof_bytes, prove, recorded, Backend, Kind, Proved,
 };
-use intgpt2_sp1::tamper::{case_line, run_case};
+use intgpt2_sp1::tamper::{batch_case_line, case_line, run_batch_case, run_case};
 use intgpt2_sp1::{
-    check, client, execute, execute_raw_checked, guest_elf, hints, native, program_line_of,
+    check_batch, client, execute_raw, execute_raw_checked, guest_elf, native, program_line_of,
 };
 use sha2::{Digest, Sha256};
 use sp1_sdk::{Elf, HashableKey, SP1Stdin};
 
 const USAGE: &str =
-    "usage: intgpt2-sp1 execute --weights FILE --request FILE [--mode plain|checked] [--hints FILE] [--no-gas]\n       intgpt2-sp1 check   --weights FILE --request FILE --hints FILE\n       intgpt2-sp1 tamper  --weights FILE --request FILE [--only NAME,NAME...] [--native]\n       intgpt2-sp1 sweep   --weights FILE --request FILE (--all | --sample N | --per-kind N) [--seed S]\n       intgpt2-sp1 prove   --weights FILE --request FILE --hints FILE --proof OUT [--prover cpu|cuda|mock] [--kind compressed|core] [--count] [--log] [--any-program] [--unchecked]\n       intgpt2-sp1 prove-elf --elf FILE --proof OUT [--u32 N]... [--prover cpu|cuda|mock] [--kind compressed|core] [--log]\n       intgpt2-sp1 program [--arch gpt2|gemma3]\n       intgpt2-sp1 vkey    [--arch gpt2|gemma3]\n       intgpt2-sp1 digests [--fixtures DIR]";
+    "usage: intgpt2-sp1 execute --weights FILE --request FILE [--request FILE]... [--mode plain|checked] [--hints FILE] [--no-gas]\n       intgpt2-sp1 check   --weights FILE --request FILE [--request FILE]... --hints FILE\n       intgpt2-sp1 tamper  --weights FILE --request FILE [--request FILE]... [--only NAME,NAME...] [--native]\n       intgpt2-sp1 sweep   --weights FILE --request FILE (--all | --sample N | --per-kind N) [--seed S]\n       intgpt2-sp1 prove   --weights FILE --request FILE [--request FILE]... --hints FILE --proof OUT [--prover cpu|cuda|mock] [--kind compressed|core] [--count] [--log] [--any-program] [--unchecked]\n       intgpt2-sp1 prove-elf --elf FILE --proof OUT [--u32 N]... [--prover cpu|cuda|mock] [--kind compressed|core] [--log]\n       intgpt2-sp1 program [--arch gpt2|gemma3]\n       intgpt2-sp1 vkey    [--arch gpt2|gemma3]\n       intgpt2-sp1 digests [--fixtures DIR]";
+
+/// The requests of `--request FILE`, given once or several times, as one batch in the mode given
+/// (milestone M12): one file is a batch of one request. An error if a file cannot be read, or if
+/// the files do not all name one model.
+fn read_batch(paths: &[String], mode: u32) -> Result<Batch, String> {
+    if paths.is_empty() {
+        return Err(USAGE.to_string());
+    }
+    let mut claims = Vec::with_capacity(paths.len());
+    for path in paths {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+        let mut claim = parse_request_file(&text)?;
+        claim.mode = mode;
+        claims.push(claim);
+    }
+    Batch::from_claims(&claims).ok_or_else(|| {
+        format!(
+            "the {} request files do not make one batch: they name more than one commitment or semantics identifier, or there are more than {}",
+            paths.len(),
+            intgpt2_claim::MAX_REQUESTS
+        )
+    })
+}
+
+/// The tokens of all prompts and of all replies of a batch: the `prompt=` and `reply=` of a
+/// RESULT line.
+fn tokens_of(batch: &Batch) -> (usize, usize) {
+    batch
+        .sizes()
+        .iter()
+        .fold((0, 0), |(p, r), &(a, b)| (p + a, r + b))
+}
+
+/// The lines about an accepted native run of the check on a batch: those of `checked_report`,
+/// with one line of logits for each request.
+fn batch_report(run: &BatchRun) -> String {
+    let s = &run.stats;
+    let mut out = format!("hints digest {}\nseed {}\n", hex(&run.hints_digest), hex(&run.seed));
+    for digest in &run.logits_digests {
+        out.push_str(&format!("checked logits {}\n", hex(digest)));
+    }
+    out.push_str(&format!(
+        "CHECKED hints={} challenges={} weight_pass={} linear_rows={} attention={}\n",
+        s.hints, s.challenges, s.weight_pass, s.linear_rows, s.attention
+    ));
+    out
+}
 
 /// A weights file of either architecture, parsed, or the text of why it is not one.
 fn load(data: &[u8]) -> Result<AnyModel<'_>, String> {
@@ -164,6 +211,32 @@ fn write_proof(proved: &Proved, backend: Backend, proof_path: &str) -> Result<us
     Ok(bytes.len())
 }
 
+/// The lines `committed:` about public values that are a batch and its digests: for each request
+/// what the guest committed for it. Nothing if the bytes are not that.
+fn committed_lines(values: &[u8]) -> String {
+    let mut out = String::new();
+    if let Ok((committed, digests)) = split_batch_public_values(values) {
+        let n = committed.requests.len();
+        for (i, (request, digest)) in committed.requests.iter().zip(&digests).enumerate() {
+            let which = if n == 1 {
+                String::new()
+            } else {
+                format!("request {i} of {n}: ")
+            };
+            out.push_str(&format!(
+                "committed: {which}mode {} commitment {} semantics {} prompt {} tokens reply {} tokens\n",
+                committed.mode,
+                hex(&committed.commitment),
+                String::from_utf8_lossy(&committed.semantics),
+                request.prompt.len(),
+                request.reply.len()
+            ));
+            out.push_str(&format!("committed: {which}digest of the logits {}\n", hex(digest)));
+        }
+    }
+    out
+}
+
 /// What `prove` and `prove-elf` print about a finished proof: what SP1's client found, the public
 /// values and the memory. Returns the fields of the RESULT line that are the same for both.
 fn finish(proved: &Proved, backend: Backend, proof_len: usize) -> String {
@@ -176,17 +249,7 @@ fn finish(proved: &Proved, backend: Backend, proof_len: usize) -> String {
     }
     let values = proved.proof.public_values.as_slice();
     println!("public values: {} bytes: {}", values.len(), hex(values));
-    if let Ok((committed, digest)) = split_public_values(values) {
-        println!(
-            "committed: mode {} commitment {} semantics {} prompt {} tokens reply {} tokens",
-            committed.mode,
-            hex(&committed.commitment),
-            String::from_utf8_lossy(&committed.semantics),
-            committed.prompt.len(),
-            committed.reply.len()
-        );
-        println!("committed: digest of the logits {}", hex(&digest));
-    }
+    print!("{}", committed_lines(values));
     let rss = peak_rss_bytes();
     println!("memory: peak resident memory of this process {rss} bytes; no other process is in this figure");
     let mut server = "none".to_string();
@@ -216,14 +279,14 @@ fn finish(proved: &Proved, backend: Backend, proof_len: usize) -> String {
 
 /// `intgpt2-sp1 prove`: a proof of the guest in mode checked.
 async fn prove_request(args: &[String]) -> Result<(), String> {
-    let (mut weights, mut request, mut hints_file, mut out) = (None, None, None, None);
+    let (mut weights, mut requests, mut hints_file, mut out) = (None, Vec::new(), None, None);
     let (mut backend, mut kind) = (Backend::Cpu, Kind::Compressed);
     let (mut count, mut log, mut any_program, mut unchecked) = (false, false, false, false);
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "--weights" => weights = it.next().cloned(),
-            "--request" => request = it.next().cloned(),
+            "--request" => requests.push(it.next().cloned().ok_or(USAGE)?),
             "--hints" => hints_file = it.next().cloned(),
             "--proof" => out = it.next().cloned(),
             "--prover" => backend = it.next().and_then(|v| Backend::parse(v)).ok_or(USAGE)?,
@@ -235,7 +298,7 @@ async fn prove_request(args: &[String]) -> Result<(), String> {
             other => return Err(format!("unknown argument {other}\n{USAGE}")),
         }
     }
-    let (weights, request) = (weights.ok_or(USAGE)?, request.ok_or(USAGE)?);
+    let weights = weights.ok_or(USAGE)?;
     let (hints_file, out) = (hints_file.ok_or(USAGE)?, out.ok_or(USAGE)?);
 
     // The program first: a proof of another guest is of no use to the verifier. Which program
@@ -249,16 +312,15 @@ async fn prove_request(args: &[String]) -> Result<(), String> {
         check_program_at(&guest_elf(arch), &recorded, any_program, program_file(arch))?
     );
 
-    let text = std::fs::read_to_string(&request).map_err(|e| format!("{request}: {e}"))?;
-    let mut claim = parse_request_file(&text)?;
-    claim.mode = MODE_CHECKED;
-    let (p, r) = (claim.prompt.len(), claim.reply.len());
+    let batch = read_batch(&requests, MODE_CHECKED)?;
+    let (p, r) = tokens_of(&batch);
+    let n = batch.requests.len();
     let hint_bytes = std::fs::read(&hints_file).map_err(|e| format!("{hints_file}: {e}"))?;
     let hints_len = hint_bytes.len();
 
     // The native check of the hints, as `execute` makes it. Proving takes far longer than this,
     // and a guest that stops proves nothing about the request.
-    let logits_digest = if unchecked {
+    let logits_digests = if unchecked {
         println!(
             "NOTE: --unchecked was given: the hints are not checked natively, and the run may stop"
         );
@@ -268,18 +330,23 @@ async fn prove_request(args: &[String]) -> Result<(), String> {
             "{hints_file}: the length is not a multiple of four bytes"
         ))?;
         println!("{}", hints_line(&values));
-        let run = check_hints(&data, &claim, &values, digest::guest())
+        let run = check_batch_natively(&data, &batch, &values, digest::guest())
             .map_err(|e| format!("REJECTED natively: {e:?}"))?;
         println!("native check of the hints, as the guest makes it:");
-        print!("{}", checked_report(&run));
-        Some(digest::logits_digest(&run.logits))
+        print!("{}", batch_report(&run));
+        Some(
+            run.logits
+                .iter()
+                .map(|logits| digest::logits_digest(logits))
+                .collect::<Vec<_>>(),
+        )
     };
 
     // The executor, for the cycles and the prover gas of the same run.
     let counted = if count {
         let run = execute_raw_checked(
             &client().await,
-            &claim.encode(),
+            &batch.encode(),
             &data,
             hint_bytes.clone(),
             true,
@@ -302,11 +369,12 @@ async fn prove_request(args: &[String]) -> Result<(), String> {
         start_log();
     }
     println!(
-        "proving: prover {}, kind {}, prompt {p} reply {r}",
+        "proving: prover {}, kind {}, {n} request{} in one proof, prompt {p} reply {r}",
         backend.name(),
-        kind.name()
+        kind.name(),
+        if n == 1 { "" } else { "s" }
     );
-    let stdin = checked_stdin(&claim.encode(), &data, hint_bytes);
+    let stdin = checked_stdin(&batch.encode(), &data, hint_bytes);
     let proved = prove(backend, guest_elf(arch), stdin, kind).await?;
     let proof_len = write_proof(&proved, backend, &out)?;
     if !any_program && proved.vk.bytes32() != recorded.vkey_bytes32 {
@@ -320,21 +388,27 @@ async fn prove_request(args: &[String]) -> Result<(), String> {
         if let Err(e) = &proved.verdict {
             return Err(format!("SP1's client refuses the proof it made: {e}"));
         }
-        // The public values are the claim and the digest of the logits that the native run gave.
-        let digest = intgpt2_verifier::compare(proved.proof.public_values.as_slice(), &claim)
-            .map_err(|e| format!("MISMATCH {e}"))?;
-        if Some(digest) != logits_digest {
+        // The public values are the claim and, for each request, the digest of the logits that
+        // the native run gave.
+        let digests =
+            intgpt2_verifier::compare_batch(proved.proof.public_values.as_slice(), &batch)
+                .map_err(|e| format!("MISMATCH {e}"))?;
+        if Some(&digests) != logits_digests.as_ref() {
             return Err(format!(
-                "MISMATCH logits: the proof {}, native with hints {}",
-                hex(&digest),
-                hex(&logits_digest.unwrap_or_default())
+                "MISMATCH logits: the proof {:?}, native with hints {:?}",
+                digests.iter().map(|d| hex(d)).collect::<Vec<_>>(),
+                logits_digests
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|d| hex(d))
+                    .collect::<Vec<_>>()
             ));
         }
-        println!("check: the public values are the claim and the digest of the native logits");
+        println!("check: the public values are the claim and the digest of the native logits of each request");
     }
     let fields = finish(&proved, backend, proof_len);
     println!(
-        "RESULT prove prover={} kind={} mode=checked prompt={p} reply={r} weights_bytes={} hints_bytes={hints_len} {counted} {fields}",
+        "RESULT prove prover={} kind={} mode=checked prompt={p} reply={r} weights_bytes={} hints_bytes={hints_len} {counted} {fields} requests={n}",
         backend.name(),
         kind.name(),
         data.len()
@@ -514,28 +588,33 @@ fn sweep(args: &[String]) -> Result<(), String> {
 /// `intgpt2-sp1 check`: what the guest does with a hints file in mode checked, natively. Until
 /// milestone M7 this was `intgpt2 check`; it now also prints the digest of the hints.
 fn check_command(args: &[String]) -> Result<(), String> {
-    let (mut weights, mut request, mut hints_file) = (None, None, None);
+    let (mut weights, mut requests, mut hints_file) = (None, Vec::new(), None);
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "--weights" => weights = it.next().cloned(),
-            "--request" => request = it.next().cloned(),
+            "--request" => requests.push(it.next().cloned().ok_or(USAGE)?),
             "--hints" => hints_file = it.next().cloned(),
             other => return Err(format!("unknown argument {other}\n{USAGE}")),
         }
     }
-    let (weights, request) = (weights.ok_or(USAGE)?, request.ok_or(USAGE)?);
+    let weights = weights.ok_or(USAGE)?;
     let hints_file = hints_file.ok_or(USAGE)?;
     let data = std::fs::read(&weights).map_err(|e| format!("{weights}: {e}"))?;
-    let text = std::fs::read_to_string(&request).map_err(|e| format!("{request}: {e}"))?;
-    let claim = parse_request_file(&text)?;
-    if claim.commitment != commitment(&data) {
+    let batch = read_batch(&requests, MODE_CHECKED)?;
+    if batch.commitment != commitment(&data) {
         return Err("the request names another weights file: the commitments differ".to_string());
     }
     let model = load(&data)?;
-    require_semantics(&model, &claim)?;
+    if batch.semantics != model.semantics_id().as_bytes() {
+        return Err(format!(
+            "the request names another semantics identifier than {}",
+            model.semantics_id()
+        ));
+    }
     print!("{}", header(&data, &model));
-    let positions = claim.prompt.len() + claim.reply.len();
+    let (p, r) = tokens_of(&batch);
+    let positions = p + r;
     drop(model);
     let start = Instant::now();
     let bytes = std::fs::read(&hints_file).map_err(|e| format!("{hints_file}: {e}"))?;
@@ -544,10 +623,22 @@ fn check_command(args: &[String]) -> Result<(), String> {
     ))?;
     drop(bytes);
     println!("{}", hints_line(&hints));
-    let run = check_hints(&data, &claim, &hints, digest::guest())
+    let run = check_batch_natively(&data, &batch, &hints, digest::guest())
         .map_err(|e| format!("REJECTED {e:?}"))?;
-    print!("{}", checked_report(&run));
-    println!("ACCEPTED: every product of the request was taken from the hints and passed its check, every hint was used, and the reply is the greedy reply");
+    print!("{}", batch_report(&run));
+    if batch.requests.len() == 1 {
+        println!("ACCEPTED: every product of the request was taken from the hints and passed its check, every hint was used, and the reply is the greedy reply");
+    } else {
+        println!("ACCEPTED: every product of each of the {} requests was taken from the hints and passed its check, every hint was used, and every reply is the greedy reply", batch.requests.len());
+    }
+    // Milestone M12: the pass over every weight matrix in the order of the check and in the
+    // order it had before, with the challenges of this run. The matrices are those of the model,
+    // whichever request meets them, so the forward pass of the first request finds them all.
+    let orders = pass_orders(&data, &batch.claim(0), run.seed, &mut Threaded::new())?;
+    println!("{}", pass_orders_line(&orders));
+    if orders.differing != 0 {
+        return Err("the two orders of the pass over a weight matrix give different values".to_string());
+    }
     eprintln!(
         "intgpt2-sp1 check: {positions} positions, 1 thread, {:.2} s (weights file read before the clock started; reading {hints_file} included)",
         start.elapsed().as_secs_f64()
@@ -555,14 +646,102 @@ fn check_command(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// `intgpt2-sp1 tamper` with `--request` given several times (milestone M12): the tamper cases of
+/// a batch (`intgpt2_host::tamper::BatchBase::cases`), natively and through the guest; with
+/// `--native`, natively only. The lines are those of the cases of one request.
+async fn tamper_batch(
+    data: &[u8],
+    paths: &[String],
+    only: Option<String>,
+    native_only: bool,
+) -> Result<(), String> {
+    let batch = read_batch(paths, MODE_CHECKED)?;
+    let base = BatchBase::new(data, &batch.claims(), digest::guest())?;
+    let (p, r) = tokens_of(&base.batch);
+    println!(
+        "batch requests {} prompt {p} reply {r} commitment {}",
+        base.batch.requests.len(),
+        hex(&base.batch.commitment)
+    );
+    println!("{}", hints_line(&base.hints));
+    let mut cases = base.cases();
+    let all = cases.len();
+    if let Some(names) = &only {
+        let wanted: Vec<&str> = names.split(',').collect();
+        if let Some(unknown) = wanted
+            .iter()
+            .find(|name| !cases.iter().any(|c| c.name == **name))
+        {
+            return Err(format!("no tamper case of a batch is called {unknown}"));
+        }
+        cases.retain(|c| wanted.contains(&c.name));
+    }
+    if native_only {
+        let mut passed = 0;
+        for (i, case) in cases.iter().enumerate() {
+            let found =
+                tamper::native_batch(data, &case.claim_bytes, &case.hint_bytes, base.digest);
+            let (ok, found) = match (&case.expect, found) {
+                (Expect::Accept, Ok(_)) => (true, "accepted".to_string()),
+                (Expect::Stop(want), Err(reason)) => (*want == reason, reason.to_string()),
+                (_, Ok(_)) => (false, "accepted".to_string()),
+                (_, Err(reason)) => (false, reason.to_string()),
+            };
+            passed += ok as usize;
+            println!(
+                "NATIVE {:02} {} {} | change: {} | expected: {} | native: {found}",
+                i + 1,
+                if ok { "pass" } else { "FAIL" },
+                case.name,
+                case.what,
+                case.expect
+            );
+        }
+        println!(
+            "NATIVE cases={} passed={passed} failed={}",
+            cases.len(),
+            cases.len() - passed
+        );
+        if passed != cases.len() {
+            return Err("a tamper case of the batch did not end as expected in the native run".to_string());
+        }
+        return Ok(());
+    }
+    println!(
+        "tamper cases of a batch: {} of {all}, each run natively and in the guest in mode checked, with gas estimation on",
+        cases.len()
+    );
+    let client = client().await;
+    let (mut passed, mut wall) = (0, 0.0);
+    for (i, case) in cases.iter().enumerate() {
+        let outcome = run_batch_case(&client, &base, case).await;
+        passed += outcome.pass as usize;
+        wall += outcome.wall.as_secs_f64();
+        println!("{}", batch_case_line(i + 1, case, &outcome));
+    }
+    println!(
+        "TAMPER cases={} passed={passed} failed={} guest_wall_s={wall:.1}",
+        cases.len(),
+        cases.len() - passed
+    );
+    if passed != cases.len() {
+        return Err("a tamper case of the batch did not end as expected".to_string());
+    }
+    Ok(())
+}
+
 /// `intgpt2-sp1 tamper`: every tamper case of the request, natively and through the guest; with
 /// `--native`, natively only.
 async fn tamper(args: &[String]) -> Result<(), String> {
     let (mut weights, mut request, mut only, mut native_only) = (None, None, None, false);
+    let mut more_requests: Vec<String> = Vec::new();
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "--weights" => weights = it.next().cloned(),
+            "--request" if request.is_some() => {
+                more_requests.push(it.next().cloned().ok_or(USAGE)?)
+            }
             "--request" => request = it.next().cloned(),
             "--only" => only = Some(it.next().cloned().ok_or(USAGE)?),
             "--native" => native_only = true,
@@ -571,6 +750,12 @@ async fn tamper(args: &[String]) -> Result<(), String> {
     }
     let (weights, request) = (weights.ok_or(USAGE)?, request.ok_or(USAGE)?);
     let data = std::fs::read(&weights).map_err(|e| format!("{weights}: {e}"))?;
+    if !more_requests.is_empty() {
+        // Milestone M12: several requests, the tamper cases of a batch.
+        let mut paths = vec![request];
+        paths.append(&mut more_requests);
+        return tamper_batch(&data, &paths, only, native_only).await;
+    }
     let text = std::fs::read_to_string(&request).map_err(|e| format!("{request}: {e}"))?;
     let start = Instant::now();
     let base = Base::new(&data, &parse_request_file(&text)?, digest::guest())?;
@@ -656,20 +841,20 @@ async fn run() -> Result<(), String> {
     if args.first().map(String::as_str) != Some("execute") {
         return Err(USAGE.to_string());
     }
-    let (mut weights, mut request, mut gas) = (None, None, true);
+    let (mut weights, mut requests, mut gas) = (None, Vec::new(), true);
     let (mut mode, mut hints_file) = ("plain".to_string(), None);
     let mut it = args[1..].iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "--weights" => weights = it.next().cloned(),
-            "--request" => request = it.next().cloned(),
+            "--request" => requests.push(it.next().cloned().ok_or(USAGE)?),
             "--mode" => mode = it.next().cloned().ok_or(USAGE)?,
             "--hints" => hints_file = Some(it.next().cloned().ok_or(USAGE)?),
             "--no-gas" => gas = false,
             other => return Err(format!("unknown argument {other}\n{USAGE}")),
         }
     }
-    let (weights, request) = (weights.ok_or(USAGE)?, request.ok_or(USAGE)?);
+    let weights = weights.ok_or(USAGE)?;
     let checked = match mode.as_str() {
         "plain" => false,
         "checked" => true,
@@ -679,10 +864,17 @@ async fn run() -> Result<(), String> {
         return Err(format!("--hints belongs to --mode checked\n{USAGE}"));
     }
     let data = std::fs::read(&weights).map_err(|e| format!("{weights}: {e}"))?;
-    let text = std::fs::read_to_string(&request).map_err(|e| format!("{request}: {e}"))?;
-    let mut claim = parse_request_file(&text)?;
-    claim.mode = if checked { MODE_CHECKED } else { MODE_PLAIN };
-    let (p, r) = (claim.prompt.len(), claim.reply.len());
+    // One request file, or several: the requests of one batch, in the order given (milestone M12).
+    let batch = read_batch(&requests, if checked { MODE_CHECKED } else { MODE_PLAIN })?;
+    let (p, r) = tokens_of(&batch);
+    let n = batch.requests.len();
+    let which = |i: usize| {
+        if n == 1 {
+            String::new()
+        } else {
+            format!("request {i} of {n}: ")
+        }
+    };
 
     // Mode checked: the hints, and the check of them run natively first. That run reads the
     // hints as integers; the guest gets them as bytes, and the integers are dropped before it
@@ -695,13 +887,13 @@ async fn run() -> Result<(), String> {
                     "{path}: the length is not a multiple of four bytes"
                 ))?
             }
-            None => hints(&claim, &data)?,
+            None => witness_batch(&data, &batch, &mut Threaded::new())?.0,
         };
         println!("{}", hints_line(&values));
-        let native_check = check_hints(&data, &claim, &values, digest::guest())
+        let native_check = check_batch_natively(&data, &batch, &values, digest::guest())
             .map_err(|e| format!("REJECTED natively: {e:?}"))?;
         println!("native check of the hints, as the guest makes it:");
-        print!("{}", checked_report(&native_check));
+        print!("{}", batch_report(&native_check));
         let bytes = intgpt2_check::hints_to_bytes(&values);
         (Some(bytes), Some(native_check))
     } else {
@@ -711,8 +903,8 @@ async fn run() -> Result<(), String> {
 
     let client = client().await;
     let run = match hint_bytes {
-        Some(bytes) => execute_raw_checked(&client, &claim.encode(), &data, bytes, gas).await,
-        None => execute(&client, &claim, &data, gas).await,
+        Some(bytes) => execute_raw_checked(&client, &batch.encode(), &data, bytes, gas).await,
+        None => execute_raw(&client, &batch.encode(), &data, gas).await,
     };
     match run.exit_code() {
         Some(code) => println!(
@@ -729,32 +921,31 @@ async fn run() -> Result<(), String> {
     for line in run.stderr.lines().filter(|line| !line.trim().is_empty()) {
         println!("guest standard error: {line}");
     }
-    if let Ok((committed, digest)) = split_public_values(run.committed()) {
-        println!(
-            "committed: mode {} commitment {} semantics {} prompt {} tokens reply {} tokens",
-            committed.mode,
-            hex(&committed.commitment),
-            String::from_utf8_lossy(&committed.semantics),
-            committed.prompt.len(),
-            committed.reply.len()
-        );
-        println!("committed: digest of the logits {}", hex(&digest));
-    }
+    print!("{}", committed_lines(run.committed()));
 
-    let reference = native(&claim, &data)?;
-    println!(
-        "native: digest of the logits {}",
-        hex(&digest::logits_digest(&reference.logits))
-    );
-    println!(
-        "native: sha256 of the logits {}",
-        hex(&reference.logits_digest)
-    );
-    println!(
-        "native: attention weights {} zero {}",
-        reference.attention_weights, reference.attention_zeros
-    );
-    let mut checks = check(&run, &claim, &reference).map_err(|e| format!("MISMATCH {e}"))?;
+    let mut references = Vec::with_capacity(n);
+    for (i, claim) in batch.claims().iter().enumerate() {
+        let reference = native(claim, &data)?;
+        println!(
+            "native: {}digest of the logits {}",
+            which(i),
+            hex(&digest::logits_digest(&reference.logits))
+        );
+        println!(
+            "native: {}sha256 of the logits {}",
+            which(i),
+            hex(&reference.logits_digest)
+        );
+        println!(
+            "native: {}attention weights {} zero {}",
+            which(i),
+            reference.attention_weights,
+            reference.attention_zeros
+        );
+        references.push(reference);
+    }
+    let mut checks =
+        check_batch(&run, &batch, &references).map_err(|e| format!("MISMATCH {e}"))?;
     if let Some(native_check) = checked_digest {
         // The digest of the hints: the guest's, made with SP1's precompile, and the native one.
         let hints_digest = native_check.hints_digest;
@@ -780,17 +971,21 @@ async fn run() -> Result<(), String> {
         }
         // Three computations of the same logits: the guest with hinted products, the native code
         // with hinted products, and the native code that computes its products.
-        if native_check.logits != reference.logits {
-            return Err(format!(
-                "MISMATCH logits: native with hints, sha256 {}; native, sha256 {}",
-                hex(&native_check.logits_digest),
-                hex(&reference.logits_digest)
+        for (i, reference) in references.iter().enumerate() {
+            if native_check.logits[i] != reference.logits {
+                return Err(format!(
+                    "MISMATCH {}logits: native with hints, sha256 {}; native, sha256 {}",
+                    which(i),
+                    hex(&native_check.logits_digests[i]),
+                    hex(&reference.logits_digest)
+                ));
+            }
+            checks.push(format!(
+                "{}the logits of the native run with hinted products are those of the native run: sha256 {}",
+                which(i),
+                hex(&native_check.logits_digests[i])
             ));
         }
-        checks.push(format!(
-            "the logits of the native run with hinted products are those of the native run: sha256 {}",
-            hex(&native_check.logits_digest)
-        ));
     }
     for line in &checks {
         println!("check: {line}");
@@ -813,7 +1008,7 @@ async fn run() -> Result<(), String> {
             println!("SYSCALL {name} {count}");
         }
         println!(
-            "RESULT execute mode={mode} prompt={p} reply={r} weights_bytes={}{hints_field} cycles={} gas={} wall_s={wall:.3} checks_passed={}",
+            "RESULT execute mode={mode} prompt={p} reply={r} weights_bytes={}{hints_field} cycles={} gas={} wall_s={wall:.3} checks_passed={} requests={n}",
             data.len(),
             run.cycles(),
             run.gas().unwrap_or(0),
@@ -821,7 +1016,7 @@ async fn run() -> Result<(), String> {
         );
     } else {
         println!(
-            "RESULT execute mode={mode} prompt={p} reply={r} weights_bytes={}{hints_field} gas=off wall_s={wall:.3} checks_passed={}",
+            "RESULT execute mode={mode} prompt={p} reply={r} weights_bytes={}{hints_field} gas=off wall_s={wall:.3} checks_passed={} requests={n}",
             data.len(),
             checks.len()
         );

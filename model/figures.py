@@ -355,7 +355,26 @@ def stages(numbers):
   @keyframes ring { 0% { opacity: 0; transform: scale(1); } 15% { opacity: 0.8; }
                     70%, 100% { opacity: 0; transform: scale(3.2); } }
 """
-    top, base = 56, 330
+    top, base = 56, 362
+
+    def proofs(y, rs, delay):
+        """The proofs of one model, oldest first: a mark for each on the axis, the one with the lowest
+        multiple filled (the row of the README's first table), and under them their multiples in the order
+        the proofs were made. The lowest is not always the newest: a multiple is of one machine."""
+        marks = [x(r["multiple"]) for r in rs]
+        best = min(range(len(rs)), key=lambda i: rs[i]["multiple"])
+        out = ""
+        if len(rs) > 1:
+            out += f'<path class="step" d="M{min(marks):.1f} {y} L{max(marks):.1f} {y}"/>\n'
+        for i, m in enumerate(marks):
+            if i != best:
+                out += f'<circle class="past" cx="{m:.1f}" cy="{y}" r="6"/>\n'
+        style = f' style="animation-delay: {delay}s"' if delay else ""
+        out += f'<circle class="ring"{style} cx="{marks[best]:.1f}" cy="{y}" r="7"/>\n'
+        out += f'<circle class="now" cx="{marks[best]:.1f}" cy="{y}" r="7"/>\n'
+        out += text(x1, y + 24, ", then ".join(sci(r["multiple"]) for r in rs) + " (derived)", "small end")
+        return out
+
     b = text(24, 36, "The stages on one scale: GPU time to prove one reply over GPU time to serve it", "title")
     b += box("target", x(target[0]), top, x(target[1]) - x(target[0]), base - top, 6)
     b += text((x(target[0]) + x(target[1])) / 2, base - 12, "the question's target", "mid small b oktext")
@@ -367,40 +386,37 @@ def stages(numbers):
     b += f'<path class="axis" d="M{x0} {base} L{x1} {base}"/>\n'
     b += text(x1, base + 46, "multiple of serving cost, 512 + 512 tokens, logarithmic; lower is better",
               "end small muted")
+    # Which mark is filled, and what the mark before the newest of each model is: said in the picture, not
+    # only in its description.
+    b += text(30, base + 46, "filled: the lowest multiple of each model", "small muted")
+    b += text(30, base + 64, "the proof before each model&#39;s newest: a slower machine than its neighbours&#39;; SP1&#39;s GPU server patched",
+              "small muted")
     # --- stage 1
     b += text(350, 78, "Stage 1 · the whole model as ordinary code · GPT-2 124M", "small b")
     b += (f'<rect class="projected" x="{x(s1["lo_multiple"]):.1f}" y="88" '
           f'width="{x(s1["hi_multiple"]) - x(s1["lo_multiple"]):.1f}" height="16" rx="3"/>\n')
     b += text(f'{x(s1["lo_multiple"]) - 10:.1f}', 101,
               f"projected: {sci(s1['lo_multiple'])} to {sci(s1['hi_multiple'])}", "small end")
-    # --- stage 2, GPT-2
+    # --- stage 2, each model with its proofs in the order they were made
     b += text(350, 138, "Stage 2 · check the matrix products · GPT-2 124M", "small b")
-    y = 158
-    b += text(f'{x(gpt2[0]["multiple"]) + 16:.1f}', y + 5,
-              ", then ".join(sci(r["multiple"]) for r in gpt2) + " (derived)", "small")
-    b += (f'<path class="step" d="M{x(gpt2[0]["multiple"]):.1f} {y} L{x(gpt2[-1]["multiple"]):.1f} {y}"/>\n')
-    for r in gpt2[:-1]:
-        b += f'<circle class="past" cx="{x(r["multiple"]):.1f}" cy="{y}" r="6"/>\n'
-    b += f'<circle class="ring" cx="{x(gpt2[-1]["multiple"]):.1f}" cy="{y}" r="7"/>\n'
-    b += f'<circle class="now" cx="{x(gpt2[-1]["multiple"]):.1f}" cy="{y}" r="7"/>\n'
-    # --- stage 2, Gemma
-    b += text(350, 198, "Stage 2 · the same prover, a second architecture · Gemma 3 270M", "small b")
-    y = 218
-    b += text(f'{x(gemma[-1]["multiple"]) + 16:.1f}', y + 5, f"{sci(gemma[-1]['multiple'])} (derived)", "small")
-    b += f'<circle class="ring" style="animation-delay: 1.5s" cx="{x(gemma[-1]["multiple"]):.1f}" cy="{y}" r="7"/>\n'
-    b += f'<circle class="now" cx="{x(gemma[-1]["multiple"]):.1f}" cy="{y}" r="7"/>\n'
+    b += proofs(156, gpt2, 0)
+    b += text(350, 214, "Stage 2 · the same prover, a second architecture · Gemma 3 270M", "small b")
+    b += proofs(232, gemma, 1.5)
     # --- stages 3 and 4
-    b += text(350, 262, "Stage 3 · an inner-product precompile in the zkVM · planned · not estimated yet",
+    b += text(350, 296, "Stage 3 · an inner-product precompile in the zkVM · planned · not estimated yet",
               "small muted")
-    b += text(350, 294, "Stage 4 · a tensor unit, weights outside the VM · research · not estimated yet",
+    b += text(350, 328, "Stage 4 · a tensor unit, weights outside the VM · research · not estimated yet",
               "small muted")
-    return svg(980, 392, "The stages on one logarithmic scale of the multiple of serving cost",
+    return svg(980, 442, "The stages on one logarithmic scale of the multiple of serving cost",
                "A logarithmic axis from 10^3 to 10^7 of the GPU time to prove one reply of 512 + 512 tokens over "
                f"the GPU time to serve it. The question's target is the band from 10^3 to 10^4. Stage 1, the "
                f"whole model as ordinary code, GPT-2 124M, projected: {sci(s1['lo_multiple'])} to "
                f"{sci(s1['hi_multiple'])}. Stage 2, check the matrix products, GPT-2 124M, derived from measured "
                f"proofs: {', then '.join(sci(r['multiple']) for r in gpt2)}. Stage 2, the same prover on a "
-               f"second architecture, Gemma 3 270M, derived: {sci(gemma[-1]['multiple'])}. Stage 3, an "
+               f"second architecture, Gemma 3 270M, derived: {', then '.join(sci(r['multiple']) for r in gemma)}. "
+               "The lowest of each model is filled. The one before the last of each model was proved on a machine "
+               "that proved more slowly than the machines of the proofs just before and after it, with a patched "
+               "build of SP1's GPU server; the last of each with SP1's released GPU server. Stage 3, an "
                "inner-product precompile, planned, and stage 4, a tensor unit with the weights outside the VM, "
                "research: not estimated yet, so they have no mark on the axis.", style, b)
 

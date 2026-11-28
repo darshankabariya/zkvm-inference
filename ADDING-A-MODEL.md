@@ -100,8 +100,9 @@ trait `Products` of `crates/model`. It must be a crate of its own: model code ad
 changed the file of GPT-2's guest program, although no instruction of that program differed.
 
 **5. Tell the check the sizes.** State the model's `Shape` (`crates/model/src/shape.rs`): how many results
-each of the seven products has per position. `hint_len_of` and `checked_with_shape` of `crates/check` take it
-from there. The order of the hints is the order of the calls of the forward pass, which is fixed in one place
+each of the seven products has per position. `hint_len_of` and `Checked::batch` of `crates/check` take it
+from there (the guest of each model calls `Checked::batch` with its model's `Shape` and the sizes of the
+requests; one request is a batch of one). The order of the hints is the order of the calls of the forward pass, which is fixed in one place
 (`intgpt2_check::calls`). If the model does something the first two do not, decide it in the specification so
 that the order stays one order: in Gemma 3's blocks with a window, the scores before the window are still
 hinted and checked, and then not used.
@@ -152,17 +153,36 @@ the table of what the model touched, and every document that a result contradict
 | Proving, one L40S each, other machines | 5,254.337 s | 2,484.701 s | 2.115 | measured, one proof each; ratio derived |
 | Shards of the execution | 6,858 | 3,548 | 1.933 | measured; ratio derived |
 
-**A large vocabulary cost more proving time than its prover gas predicted.** The proof took 1.186 times
-GPT-2's proving time scaled by the ratio of gas, and the proof of 16 + 16 tokens 1.498 times (derived). What
-grew was the number of shards. As far as it was read in SP1's source, a shard ends when its trace reaches a
-size, and every word of memory that a shard touches for the first time adds to that trace; the check's one
-pass over a weight matrix goes column by column, and for a head matrix of 262,144 rows every step of that
-pass touches words that are new to the shard (`research/evidence/sp1-findings.md`, section H16). The pass is
-paid once per request, so it weighs most on a short one. Reworking it would change both programs and their
-keys; it is on the roadmap and not done. The two models were proved on different machines, so how much of the
-ratio is the machine is not established.
+**A large vocabulary cost more proving time than its prover gas predicted, with the programs as they were
+then.** The table is of the programs as they were when the second model was added. Its proof took 1.186
+times GPT-2's proving time scaled by the ratio of gas, and the proof of 16 + 16 tokens 1.498 times (derived).
+What grew was the number of shards. As far as it was read in SP1's source, a shard ends when its trace reaches
+a size, and every word of memory that a shard touches for the first time adds to that trace; the check's one
+pass over a weight matrix went column by column, and for a head matrix of 262,144 rows every step of that pass
+touched words that were new to the shard (`research/evidence/sp1-findings.md`, section H16). The two models
+had also been proved on different machines.
 
-If your model has a large vocabulary, expect this. If it has a small one, this case says nothing about it.
+The pass was then reworked for both models, block after block of 1,024 rows, in the same new programs that
+let a claim hold several requests, and both were proved on one machine (`research/runs/M12-exit-test.md`; `python3 -I model/m12_stage2.py --proofs`):
+
+| On one machine, the new programs | Gemma 3 270M | GPT-2 124M | The first over the second | Grade |
+|---|---|---|---|---|
+| 16 + 16 tokens, the new program (the reworked pass and a claim of several requests) against the same model's program before | 0.705 times the time; 1,230 shards against 1,873 | 0.953 times the time; 559 shards against 594 | | measured, one proof each; ratios derived |
+| Proving the full request | 5,627.036 s | 3,185.269 s | 1.767 | measured, one proof each; ratio derived |
+| Prover gas of the full request | 38,160,813,209 | 21,435,735,219 | 1.780 | measured; ratio derived |
+| Shards of the full request | 6,205 | 3,507 | 1.769 | measured; ratio derived |
+
+On that machine the proving time of the two models followed their prover gas. That machine was slower than
+the two of the first table (by 1.191 and 1.328 times on the programs before, derived from one proof on each),
+so the times of the two tables are not set against each other as they stand. The two full requests of this
+table were made with a patched build of SP1's GPU server, which is not SP1's code and showed no gain; the
+zkVM, its proof system and its verifier are SP1's own. Proved again on a faster machine with SP1 as released
+(0.774 and 0.747 times this table's machine on the programs before), they took 4,340.115 s for Gemma 3 270M
+and 2,466.357 s for GPT-2 124M, the first 1.760 times the second (measured, one proof each; ratios derived;
+`research/runs/M12-full-requests.md`).
+
+If your model has a large vocabulary, the check's pass is written for it now. A pass of your own over a large
+table, in the model's code, would meet the same cost: read memory in the order it is stored.
 
 ## What you would hand in
 

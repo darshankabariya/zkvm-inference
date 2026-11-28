@@ -390,7 +390,7 @@ fn every_tamper_case_ends_natively_as_expected() {
         for kind in KINDS {
             assert!(
                 count(
-                    &|r| matches!(r, Reason::Hints(Failure::Check { kind: k, .. }) if *k == kind)
+                    &|r| matches!(r, Reason::Hints(Failure::Check { request: 0, kind: k, .. }) if *k == kind)
                 ) >= 1,
                 "{name}: no case fails a check of {kind:?}"
             );
@@ -525,6 +525,7 @@ fn the_native_run_names_the_first_requirement_that_fails() {
     assert_eq!(
         found(&data, &claim, &bytes),
         Err(Reason::Hints(Failure::Check {
+            request: 0,
             kind: Kind::Attn,
             block: 0,
             head: 0,

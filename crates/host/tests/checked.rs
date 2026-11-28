@@ -122,6 +122,7 @@ fn the_native_check_rejects_what_the_guest_must_reject() {
     assert_eq!(
         check_hints(&data, claim, &wrong, &digest),
         Err(Rejected::Check(Failure::Check {
+            request: 0,
             kind: Kind::Attn,
             block: 0,
             head: 0,

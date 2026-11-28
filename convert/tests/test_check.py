@@ -87,6 +87,51 @@ class Requests(unittest.TestCase):
         # because the check does not depend on which challenges are drawn.
         C.check(model, bytes(32), self.semantics, prompt, reply, hints)
 
+    def test_a_batch_is_accepted_and_gives_each_request_its_plain_logits(self):
+        # Milestone M12: several requests in one run. The hints of the batch are those of the
+        # requests one after the other. Their digest is in no tracked file, so the check runs with
+        # a stand-in: other challenges than the guest derives, which honest hints pass all the same.
+        stand_in = bytes(range(32))
+        for name, (model, commitment, requests) in self.models.items():
+            pairs = [(prompt, reply) for _, prompt, reply in requests]
+            hints, lens = [], []
+            for prompt, reply in pairs:
+                h, _ = C.witness(model, prompt, reply)
+                hints += h
+                lens.append(len(h))
+            got = C.check_batch(model, commitment, self.semantics, pairs, hints, digest=stand_in)
+            self.assertEqual(len(got), len(pairs), name)
+            for (prompt, reply), logits in zip(pairs, got):
+                self.assertTrue(np.array_equal(logits, self.plain_logits(model, prompt, reply)), name)
+            # A batch of one is the request alone, with its recorded digest and its seed.
+            prompt, reply = pairs[0]
+            one = C.check_batch(model, commitment, self.semantics, [pairs[0]], hints[:lens[0]])
+            self.assertTrue(np.array_equal(one[0], got[0]), name)
+            self.assertEqual(C.seed_batch(commitment, self.semantics, [pairs[0]], stand_in),
+                             C.seed(commitment, self.semantics, prompt, reply, stand_in), name)
+            self.assertNotEqual(C.seed_batch(commitment, self.semantics, pairs, stand_in),
+                                C.seed_batch(commitment, self.semantics, pairs[::-1], stand_in), name)
+            # The first and the last hint of every request, changed: refused, in that request.
+            start = 0
+            for n, length in enumerate(lens):
+                for at in (start, start + length - 1):
+                    changed = list(hints)
+                    changed[at] += 1
+                    with self.assertRaises(C.Rejected, msg=f"{name} hint {at}") as caught:
+                        C.check_batch(model, commitment, self.semantics, pairs, changed, digest=stand_in)
+                    self.assertTrue(str(caught.exception).startswith(f"request {n}, "), f"{name}: {caught.exception}")
+                start += length
+            # Another number of hints, no request, and the requests in another order with these hints.
+            for other in (hints[:-1], hints + [0], hints[:lens[0]]):
+                with self.assertRaises(C.Rejected):
+                    C.check_batch(model, commitment, self.semantics, pairs, other, digest=stand_in)
+            with self.assertRaises(C.Rejected):
+                C.check_batch(model, commitment, self.semantics, [], [], digest=stand_in)
+            if pairs[0] != pairs[2] and lens[0] == lens[2]:
+                swapped = [pairs[2], pairs[1], pairs[0]] + pairs[3:]
+                with self.assertRaises(C.Rejected):
+                    C.check_batch(model, commitment, self.semantics, swapped, hints, digest=stand_in)
+
 
 if __name__ == "__main__":
     unittest.main()

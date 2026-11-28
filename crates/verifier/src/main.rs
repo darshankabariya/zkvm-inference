@@ -22,11 +22,12 @@ use std::process::ExitCode;
 
 use intgpt2_verifier::program::{Program, PROGRAM_FILE};
 use intgpt2_verifier::request::{mode_name, parse_digest, parse_mode, parse_request};
-use intgpt2_verifier::{compare, hex, open};
+use intgpt2_claim::Batch;
+use intgpt2_verifier::{compare_batch, hex, open};
 use sha2::{Digest, Sha256};
 
 const USAGE: &str =
-    "usage: intgpt2-verify --proof FILE --request FILE --commitment HEX [--semantics ID] [--mode checked|plain]\n       intgpt2-verify program";
+    "usage: intgpt2-verify --proof FILE --request FILE [--request FILE]... --commitment HEX [--semantics ID] [--mode checked|plain]\n       intgpt2-verify program";
 
 /// `Ok(true)` for verified, `Ok(false)` for refused, `Err` if the command could not start.
 fn run() -> Result<bool, String> {
@@ -35,26 +36,34 @@ fn run() -> Result<bool, String> {
         print!("{PROGRAM_FILE}");
         return Ok(true);
     }
-    let (mut proof, mut request, mut commitment) = (None, None, None);
+    let (mut proof, mut requests, mut commitment) = (None, Vec::new(), None);
     let (mut semantics, mut mode) = ("intgpt2-v1".to_string(), "checked".to_string());
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         let value = it.next().cloned().ok_or(USAGE)?;
         match arg.as_str() {
             "--proof" => proof = Some(value),
-            "--request" => request = Some(value),
+            "--request" => requests.push(value),
             "--commitment" => commitment = Some(value),
             "--semantics" => semantics = value,
             "--mode" => mode = value,
             other => return Err(format!("unknown argument {other}\n{USAGE}")),
         }
     }
-    let (proof, request) = (proof.ok_or(USAGE)?, request.ok_or(USAGE)?);
+    let proof = proof.ok_or(USAGE)?;
+    if requests.is_empty() {
+        return Err(USAGE.to_string());
+    }
     let commitment =
         parse_digest(&commitment.ok_or(USAGE)?).ok_or("--commitment: not 64 hexadecimal digits")?;
     let mode = parse_mode(&mode).ok_or(format!("unknown mode {mode}\n{USAGE}"))?;
-    let text = std::fs::read_to_string(&request).map_err(|e| format!("{request}: {e}"))?;
-    let expected = parse_request(&text, mode)?;
+    // One request file for each request of the batch that the proof must be about, in the order
+    // of the batch (milestone M12). One file: a batch of one request.
+    let mut claims = Vec::with_capacity(requests.len());
+    for request in &requests {
+        let text = std::fs::read_to_string(request).map_err(|e| format!("{request}: {e}"))?;
+        claims.push(parse_request(&text, mode)?);
+    }
     let bytes = std::fs::read(&proof).map_err(|e| format!("{proof}: {e}"))?;
 
     let program = Program::recorded();
@@ -62,14 +71,21 @@ fn run() -> Result<bool, String> {
         "expected program: verifying key hash {}, guest file of {} bytes with sha256 {}, SP1 {}",
         program.vkey_bytes32, program.elf_bytes, program.elf_sha256, program.sp1
     );
-    println!(
-        "expected claim: mode {} commitment {} semantics {} prompt {} tokens reply {} tokens",
-        mode_name(mode),
-        hex(&commitment),
-        semantics,
-        expected.prompt.len(),
-        expected.reply.len()
-    );
+    for (i, claim) in claims.iter().enumerate() {
+        let which = if claims.len() == 1 {
+            String::new()
+        } else {
+            format!("request {i} of {}: ", claims.len())
+        };
+        println!(
+            "expected claim: {which}mode {} commitment {} semantics {} prompt {} tokens reply {} tokens",
+            mode_name(mode),
+            hex(&commitment),
+            semantics,
+            claim.prompt.len(),
+            claim.reply.len()
+        );
+    }
     println!(
         "proof file: {} bytes, sha256 {}",
         bytes.len(),
@@ -78,18 +94,28 @@ fn run() -> Result<bool, String> {
 
     // The request file is the caller's own input. If it contradicts what the caller passed, there
     // is nothing to verify the proof against.
-    if expected.commitment != commitment {
+    if claims.iter().any(|claim| claim.commitment != commitment) {
         println!(
             "REFUSED request: the request file names another model commitment than --commitment"
         );
         return Ok(false);
     }
-    if expected.semantics != semantics.as_bytes() {
+    if claims
+        .iter()
+        .any(|claim| claim.semantics != semantics.as_bytes())
+    {
         println!(
             "REFUSED request: the request file names another semantics identifier than --semantics"
         );
         return Ok(false);
     }
+    let Some(expected) = Batch::from_claims(&claims) else {
+        println!(
+            "REFUSED request: more request files than a batch may hold ({})",
+            intgpt2_claim::MAX_REQUESTS
+        );
+        return Ok(false);
+    };
 
     let opened = match open(&bytes, &program) {
         Ok(opened) => opened,
@@ -109,22 +135,43 @@ fn run() -> Result<bool, String> {
         opened.public_values.len()
     );
     println!("check: SP1's verifier for compressed proofs accepts the proof, for that key and those values");
-    let digest = match compare(&opened.public_values, &expected) {
-        Ok(digest) => digest,
+    let digests = match compare_batch(&opened.public_values, &expected) {
+        Ok(digests) => digests,
         Err(refusal) => {
             println!("REFUSED {}: {refusal}", refusal.word());
             return Ok(false);
         }
     };
-    println!(
-        "check: the public values are the expected claim, {} bytes, followed by a digest of {} bytes",
-        opened.public_values.len() - digest.len(),
-        digest.len()
-    );
-    println!(
-        "reported, not required: the digest of the logits in the public values {} (a test aid)",
-        hex(&digest)
-    );
+    let digest_bytes: usize = digests.iter().map(|d| d.len()).sum();
+    if digests.len() == 1 {
+        println!(
+            "check: the public values are the expected claim, {} bytes, followed by a digest of {} bytes",
+            opened.public_values.len() - digest_bytes,
+            digest_bytes
+        );
+        println!(
+            "reported, not required: the digest of the logits in the public values {} (a test aid)",
+            hex(&digests[0])
+        );
+    } else {
+        println!(
+            "check: the public values are the expected claim, a batch of {} requests in this order, {} bytes, followed by {} digests of {} bytes each",
+            digests.len(),
+            opened.public_values.len() - digest_bytes,
+            digests.len(),
+            digest_bytes / digests.len()
+        );
+    }
+    // Every request the proof is accepted for, in the order of the batch.
+    for (i, (request, digest)) in expected.requests.iter().zip(&digests).enumerate() {
+        println!(
+            "accepted: request {i} of {}: prompt {} tokens, reply {} tokens; reported, not required: the digest of its logits {} (a test aid)",
+            digests.len(),
+            request.prompt.len(),
+            request.reply.len(),
+            hex(digest)
+        );
+    }
     println!("VERIFIED");
     Ok(true)
 }

@@ -44,7 +44,12 @@ model/           the cost model: model.py (baseline), designs.py (design estimat
                  (the time to serve GPT-2 124M, and the multiple of serving cost of each proof), m7_guest.py
                  (cycles and prover gas of every step of M7), m10_gemma3.py (products, hints, weights file
                  and largest values of the integer Gemma 3, and the figures of its recorded runs beside
-                 GPT-2's), m10_touched.py (what the second architecture touched, from git), public.py
+                 GPT-2's), m10_touched.py (what the second architecture touched, from git), m12_stage2.py
+                 (milestone M12: one request against several in one run, the part of a run that does not
+                 grow with its requests, where the cycles go, the list of part B in machine-hours, with
+                 --touched what M12 touched, and with --proofs, through m12_proofs.py, the proofs of its
+                 one machine: the control, the two GPU servers, a batch of eight, the full requests),
+                 public.py
                  (the figures that README.md and INTEGRATION.md state, each from a record) and figures.py
                  (the four figures of README.md, drawn from those)
 convert/         milestone M1, Python: converter from the published GPT-2 weights to the integer weights
@@ -65,6 +70,9 @@ crates/          Rust (see crates/README.md). Milestone M1: model (the integer f
                  Milestone M10, a second architecture: gemma3 (the integer forward pass of Gemma 3),
                  guest-gemma3 (a second SP1 program) and verifier-gemma3 (the verifier's sources built
                  with that program's file); the first program is unchanged.
+                 Milestone M12: both programs changed, with new files and keys. check passes over a
+                 weight matrix block after block of rows; claim, check, both guests, host, sp1 and
+                 verifier take a batch of requests, one or several, in one run and one proof.
                  Cargo.toml and Cargo.lock at the top level are the workspace of model, gemma3, claim,
                  check and host; guest, guest-gemma3, sp1, verifier and verifier-gemma3 are workspaces of
                  their own. guest, guest-gemma3 and verifier-gemma3 hold symbolic links, which the
@@ -74,7 +82,11 @@ tests/           data for the tests of the integer GPT-2 and of the check: the p
                  of the hints that crates/sp1 writes), the requests of the M2, M3 and M4 runs; and
                  m5/, the tests of the scripts of M5, and serving/, those of model/serving.py (see
                  tests/README.md); since M10 the same kinds of data for the second architecture, each
-                 file with gemma3 in its name
+                 file with gemma3 in its name; since M12 seven more requests of 16 + 16 tokens and a
+                 second request of 512 + 512 tokens for each model, for the batches
+patches/         since M12: the patch to SP1's GPU server that the rented machine applies to SP1's source
+                 before it builds the server (the file's first lines say what it changes and under
+                 which licence SP1 is released); nothing here is built from it
 spike/m0/        milestone M0: throwaway SP1 guest and host programs for the toolchain spike
 scripts/         test-all.sh runs every test; m0-exit-test.sh, m1-exit-test.sh, m2-exit-test.sh,
                  m3-exit-test.sh, m4-exit-test.sh, m5-exit-test.sh (part A of M5), m7-exit-test.sh and
@@ -88,7 +100,13 @@ scripts/         test-all.sh runs every test; m0-exit-test.sh, m1-exit-test.sh, 
                  milestone M10 (the scripts of M5 take --model gemma3); serve-gpt2.py and
                  serve-gpt2-gpu.sh measure the time to serve GPT-2 124M on a GPU machine, serve-gemma3.py
                  and serve-gemma3-gpu.sh that of Gemma 3 270M; install-protoc.sh; verify-release.sh
-                 verifies the two proofs published with a release
+                 verifies the two proofs published with a release; for milestone M12, m12-runs.sh (each
+                 model alone and in batches in SP1's executor), m12-exit-test.sh (part A), m12-bundle.sh
+                 (packs both checkouts' programs, both weights files and the machine's script),
+                 m12-gpu-server-build.sh (builds SP1's GPU server with the patch, on the machine),
+                 m12-gpu-all.sh (everything the machine does, by itself, with one archive of results)
+                 and m12-verify.sh (verifies here every proof of that archive, the batches and the
+                 control included, and requires the changed cases of each to be refused)
 research/        log of what was done, evidence files with quotes from primary sources, and runs/,
                  the transcripts of milestone exit tests and of the serving run
 attachments/     local copies of fetched pages and the downloaded files of GPT-2 and of Gemma 3; not
@@ -218,13 +236,21 @@ It downloads the two files into the ignored `out/release-v0.1.0/` (or takes them
 `release/v0.1.0/SHA256SUMS`, builds the two verifiers, verifies each proof against the request and the model
 commitment that the repository records, and requires ten changed copies of each to be refused. Its last line
 is `BOTH PROOFS VERIFIED, 10 CHANGED CASES REFUSED FOR EACH`. Measured in a fresh clone on an Apple M4 Pro
-laptop, one run, with the Rust crates already downloaded (`research/runs/M11-exit-test.md`, section 2):
+laptop, one run, with the Rust crates already downloaded (`research/runs/M12-full-requests.md`, section 15;
+the newest proof of each model, by the programs of milestone M12, which the release holds):
 
 | | GPT-2 124M | Gemma 3 270M |
 |---|---|---|
-| Building the verifier | 22.19 s | 17.94 s |
-| Verifying the proof, the first run of the newly built command | 0.55 s | 0.38 s |
-| The whole script, both models | 42.50 s | |
+| Building the verifier | 19.86 s | 17.23 s |
+| Verifying the proof, the first run of the newly built command | 0.36 s | 0.36 s |
+| The whole script, both models | 39.51 s | |
+
+The two proofs were made with SP1 as released. Two more of the same requests and programs, made with a patched
+build of SP1's GPU server (`patches/`), which is not SP1's code and which Succinct Labs has not reviewed (the
+zkVM, its proof system and its verifier are SP1's own), are accepted by the same verifiers
+(`research/runs/M12-exit-test.md`, section 16: 39.69 s for the whole script). The proofs that this section
+named until milestone M12, those of M9 and
+M10, verify with the code of commit `69d6616` (`research/runs/M11-exit-test.md`, section 2, has their times).
 
 `VERIFIED` means that SP1's verifier accepts the proof for the recorded program and that the public values are
 the claim. No security claim follows.
@@ -300,6 +326,9 @@ scripts/m4-exit-test.sh        # the exit test of milestone M4 on its own
 scripts/m5-exit-test.sh        # the exit test of part A of milestone M5 on its own; nothing may be uncommitted
 scripts/m7-exit-test.sh        # the exit test of milestone M7 on its own: both requests with the program of M7, and mode plain
 scripts/m10-exit-test.sh       # the exit test of part A of milestone M10 on its own: the integer Gemma 3 270M; needs scripts/m10-setup.sh
+scripts/m12-exit-test.sh       # the exit test of part A of milestone M12 on its own: the new pass, batches, their tamper cases, CPU proofs of a batch; needs both set-ups
+scripts/m12-runs.sh            # each model alone and in batches in SP1's executor, with the two orders of the pass compared on every weight matrix
+scripts/m12-verify.sh RESULTS --baseline FOLDER  # part B of milestone M12: every proof of the machine's archive verified here, with a clone of commit 69d6616 for the proofs of the control
 scripts/verify-release.sh      # the two proofs published with the release v0.1.0 ("Verify the published proofs")
 scripts/m5-gpu-verify.sh PROOF # part B of milestone M5: verifies a proof made on a GPU machine, and refuses changed copies
 M5_CHANGED=out/m6/gpu-changed scripts/m5-gpu-verify.sh out/m6/gpu/gpu-512x512-20261123T111732Z.proof tests/requests/gpt2-512x512.txt
@@ -460,6 +489,9 @@ python3 -I model/m10_gemma3.py # the integer Gemma 3: products, hints, weights f
 python3 -I model/m5_proof.py --m10  # the proofs of Gemma 3 270M beside GPT-2's (RESULTS.md)
 python3 -I model/serving.py --m10   # the time to serve Gemma 3 270M and its multiples beside GPT-2's
 python3 -I model/m10_touched.py     # what the second architecture touched, from git diff --numstat
+python3 -I model/m12_stage2.py      # milestone M12: one request against a batch, the part paid once per proof, where the cycles go (RESULTS.md)
+python3 -I model/m12_stage2.py --touched  # what milestone M12 touched, by area, from git diff --numstat
+python3 -I model/m12_stage2.py --proofs   # the proofs of milestone M12 on its one machine: the control, the two GPU servers, a batch of eight, the full requests
 python3 -I model/public.py --check  # the figures of README.md and INTEGRATION.md, each from a record, and that they stand there
 python3 -I model/figures.py --check # the four figures of README.md are what the script draws from those figures
 ```

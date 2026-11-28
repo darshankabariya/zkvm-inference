@@ -84,7 +84,12 @@ the conversation that produced a file must be able to follow it.
   and prover gas of every step of milestone M7 from its recorded runs; `m10_gemma3.py` derives the products,
   hints, weights file and bounds of the integer Gemma 3 from SPEC-0004, and with `--runs` and `--tamper` the
   figures of its recorded runs beside GPT-2's; `m10_touched.py` derives the table of what milestone M10 touched
-  from `git diff --numstat`, by default up to the commit that merged M10; `public.py` derives the figures that
+  from `git diff --numstat`, by default up to the commit that merged M10; `m12_stage2.py` derives the figures of
+  milestone M12 from its record: one request against several in one run, the part of a run that does not grow
+  with its requests, where the cycles go, with `--touched` what M12 touched, and with `--proofs`, through
+  `m12_proofs.py`, the proofs of its part B from the machine's log in the record (the control, the two GPU
+  servers, the batches, the full requests with their own serving runs), and with `--proofs
+  research/runs/M12-full-requests.md` those of the machines after it, each by its heading; `public.py` derives the figures that
   `README.md` and `INTEGRATION.md` state, each from a record, and with `--check` requires them to stand there
   as printed; `figures.py` draws the four figures of `README.md` from those. A count or a rate that one script
   has is imported by the others, not copied.
@@ -93,6 +98,10 @@ the conversation that produced a file must be able to follow it.
   GPT-2 124M, and `M8-64x64.md` for the proof of 64 + 64 tokens made after milestone M8: date, machine,
   versions, commands, output. `M9-exit-test.md` holds the runs of milestone M9 on two machines, and `M10-exit-test.md` those of the second
   architecture: part A on the laptop, part B on a rented machine, the serving run of Gemma 3 270M included.
+  `M12-exit-test.md` holds milestone M12: part A on the laptop, part B on one rented machine, both serving runs
+  on that machine included. `M12-full-requests.md` holds what two further machines made after it, each under a
+  heading `## Machine N: `: the second a control only, the third the control and both full requests with SP1's
+  released GPU server.
 - `scripts/` `test-all.sh` runs every test in the repository; each milestone adds its tests to it.
   `m0-exit-test.sh`, `m1-exit-test.sh`, `m2-exit-test.sh`, `m3-exit-test.sh`, `m4-exit-test.sh`,
   `m5-exit-test.sh` (part A of M5), `m7-exit-test.sh` and `m10-exit-test.sh` (part A of M10) are the exit
@@ -104,10 +113,14 @@ the conversation that produced a file must be able to follow it.
   made the runs of M9 there, one configuration after another; `m5-gpu-verify.sh` verifies here a proof that
   was copied off it. Since M10 these scripts take `--model gemma3`; `m10-gpu-runs.sh` made the runs of M10
   there, and `serve-gemma3.py` with `serve-gemma3-gpu.sh` its serving run. `verify-release.sh` verifies the two
-  proofs published with a release.
+  proofs published with a release. For milestone M12: `m12-runs.sh` (the executor runs), `m12-exit-test.sh`
+  (part A), and `m12-bundle.sh`, `m12-gpu-server-build.sh` and `m12-gpu-all.sh` (part B: the one script that the
+  rented machine runs), and `m12-verify.sh`, which verifies here every proof of that machine's archive.
   `m0-extra-runs.sh`, `m2-extra-runs.sh` and `m3-extra-runs.sh` make further runs beside an exit test.
   `env.sh` finds the tools and scrubs machine paths from output. A script that pipes a command into
   `tail` or `grep` sets `pipefail`.
+- `patches/` holds the patch to SP1's GPU server of milestone M12, item 1. It is applied on a rented machine
+  only; nothing in the repository is built from it. See "Stage 2 complete" below.
 - `spike/m0/` the toolchain spike of milestone M0: SP1 guest and host programs, its own Cargo workspaces.
   Throwaway; later milestones must not depend on it. See the section below.
 - `convert/` Python side of the integer GPT-2 (milestone M1): converter, NumPy reference, float reference,
@@ -536,6 +549,78 @@ M11"; the checklist is `plan/PUBLIC-RELEASE-CHECKLIST.md`.
 - Never change the repository's visibility, description, topics or settings, and never create a release or a
   tag: those are the owner's.
 - Tests: `scripts/test-all.sh` runs `model/public.py --check` and `model/figures.py --check` in its first step.
+
+## Stage 2 complete (milestone M12)
+
+Both guest programs changed at M12: the check passes over a weight matrix in another order (item 3), and one run
+may hold several requests (item 2). The record is `research/runs/M12-exit-test.md`; the plan is
+`plan/BUILD-PLAN.md`, "Milestone M12"; the README is `crates/README.md`, "Stage 2 complete".
+
+- **The programs of M12 are new files with new keys.** The proofs of M9 and M10 are refused by these verifiers
+  for their program and verify with the code of commit `69d6616`, the last of `main` before M12. Say so wherever
+  those proofs are offered.
+- **The pass over a weight matrix** is `intgpt2_check::field::pass`: block after block of 1,024 rows, two rows a
+  step. It must give the values of `pass_by_columns`, the order until M12, which stays for the tests
+  (`crates/check/src/field.rs`, `crates/host/tests/pass_orders.rs`, and the line `PASS-ORDERS` of `intgpt2-sp1
+  check` on the real models). A change to the pass keeps those tests and the bound of `model/m3_bounds.py`.
+- **A claim is a batch** (`crates/claim`, `Batch`): a version field first, then one or more requests. `Claim` is
+  a batch of one, and everything written for one request goes through it. Do not add a second encoding: change
+  the version.
+- **What a batch shares, and what it does not** is SPEC-0002, section 10: one digest of all hints, one seed, the
+  challenges; the pass over each weight matrix; not the running sums of the attention checks, which start again
+  with each request (`Checked::begin`). The hints of a batch are those of its requests in order. Three
+  implementations must agree, as for one request: `crates/check` in the guest, natively, and
+  `convert/intgpt2/checkref.py` (`check_batch`, `seed_batch`).
+- **The seed changed for every request at M12**, a single one too: its tag is `intgpt2-check-v3` and its message
+  holds the number of requests. The plan of M12 listed the derivation of the challenges under what must not
+  change; the record of M12 lists this for the owner. Do not write that M12 left the challenges as they were.
+- **Whoever verifies one request of a batch needs every request of it**: the public values hold all prompts and
+  replies. Say so wherever a batch across users is discussed.
+- **A failed check names its request**: `Check { request: N, ... }`. `Reason::guest_message` repeats the guest's
+  words, as before; the tamper cases of a batch are `BatchBase::cases` in `crates/host/src/tamper.rs`.
+- **No security claim for either change.** That the sketch of SPEC-0002, section 9, carries over to challenges
+  shared by several requests has not been argued. A batch states nothing about requests that are not in it
+  (SPEC-0001, section 9).
+- **A multiple of serving cost is of one request proved alone**, on the request of 512 + 512 tokens, unless the
+  sentence says "per request of a batch". What the benchmark's documents say about proofs of several requests is
+  `research/evidence/benchmark-batching.md`: read it before writing that the benchmark allows or forbids them.
+- **The patch to SP1's GPU server** (`patches/sp1-gpu-server-v6.10.0-permit.patch`) changes when a shard asks for
+  the GPU permit, and makes the number of pinned buffers of the core prover a setting. It is not SP1's code and
+  Succinct Labs has not reviewed it. Any figure made with the patched server says so beside it, and says that the
+  zkVM, its proof system and its verifier are SP1's own. No other change to SP1.
+- **A run on a rented machine is one script there** (`scripts/m12-gpu-all.sh`): the laptop starts it and copies
+  its archive; the machine never stops itself; nothing of the rental is in a tracked file.
+- **Proved on 28 Nov 2026, once each, on one rented L40S** (part B): the control (the programs before M12, 16 + 16
+  tokens: 567.112 s and 1,652.159 s, 1.328 and 1.191 times their times at M9 and M10), the programs of M12 on
+  the same request (0.953 and 0.705 times the control), a batch of eight (4.883 and 4.708 times cheaper per
+  request than one alone), and the full requests: 3,185.269 s for GPT-2 124M and 5,627.036 s for Gemma 3 270M,
+  9.93 x 10^4 and 1.27 x 10^5 times the serving cost of the same machine (measured; derived). **That machine
+  was slower than those of M9 and M10, and why is not established** (its quota of CPUs lies between theirs): never set a time of M12 beside one of M9 or M10 without the control's
+  ratio, and never call that machine's multiples an improvement on 8.02 x 10^4 and 1.20 x 10^5; what improved
+  is shown on the one machine.
+- **The patched server showed no gain** (0.996 times the released one's time, of four proofs), and the machine's
+  script went on with it: the batches and the full requests of part B are proofs made with the patched server.
+  Say so beside each of their figures.
+- **Proved again after the exit test, on 28 Nov 2026, with SP1's released GPU server on a faster machine**
+  (`research/runs/M12-full-requests.md`, machine 3; machine 2 was given back after its control): the control in
+  423.634 s and 1,278.247 s, 0.992 and 0.921 times its times at M9 and M10, and the full requests in 2,466.357 s
+  and 4,340.115 s, 9.32 x 10^4 and 1.11 x 10^5 times the serving cost of that machine (measured; derived). At
+  the control's ratio Gemma 3 270M's full request takes 0.896 times M10's time and GPT-2 124M's 1.000 times
+  M9's (projected): **never write that M12 made GPT-2 124M's full request faster to prove**. That machine also
+  serves faster, which is why GPT-2 124M's multiple there is above M9's: a faster machine does not lower a
+  multiple by itself.
+- **The release's files are those two proofs** (`release/v0.1.0/`), the newest of each model, made with SP1 as
+  released. **The README's first table shows the proof with the lowest multiple of each model** (the owner's
+  decision, `plan/DECISIONS.md`, D-018; `headline` in `model/public.py`): GPT-2 124M's of M9, 8.02 x 10^4, and
+  Gemma 3 270M's 1.11 x 10^5. By the owner's instruction in the same session the README's first table carries
+  no note on GPT-2 124M's row: the table under "Four stages" lists every proof, and its notes say which rows
+  share a serving run made on another machine than their proofs and that the newest proof of GPT-2 124M shows
+  no gain. Keep those notes, and keep the full account in `RESULTS.md`, `INTEGRATION.md` and the records: that
+  the row is of the program before M12, how it was served, and the newest proof's multiple. The proofs of M9 and M10 are kept in `out/m12/earlier-proofs` for step 6 of `scripts/m12-exit-test.sh`.
+- Tests: `scripts/test-all.sh` (`--quick` covers the pass, batches natively and in the guest, the verifier's
+  comparison and the Python oracle on the synthetic models, and `model/m12_proofs.py` on two made-up records and
+  on the two records); `scripts/m12-exit-test.sh` alone, after both set-ups. Figures: `model/m12_stage2.py`, with
+  `--proofs` those of part B.
 
 ## When a figure in `docs/` changes
 

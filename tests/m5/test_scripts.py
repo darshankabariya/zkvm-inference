@@ -735,7 +735,9 @@ def made_up_proof(request):
         tokens = [int(x) for x in text.split()]
         return b"".join(n.to_bytes(4, "little") for n in [len(tokens)] + tokens)
     semantics = fields["semantics"].encode()
-    values = (b"\x01\0\0\0" + bytes.fromhex(fields["commitment"]) + len(semantics).to_bytes(4, "little") + semantics +
+    # The claim since milestone M12: version 2, mode checked, and after the identifier one request.
+    values = (b"\x02\0\0\0" + b"\x01\0\0\0" + bytes.fromhex(fields["commitment"]) +
+              len(semantics).to_bytes(4, "little") + semantics + (1).to_bytes(4, "little") +
               words(fields["prompt"]) + words(fields["reply"]) + bytes(range(32)))
     return (bytes(i * 7 % 251 for i in range(4000)) + len(values).to_bytes(8, "little") + values +
             (6).to_bytes(8, "little") + b"v6.1.0" + b"\0")
@@ -830,6 +832,7 @@ named="$(sed -n 's/^commitment //p' "$request")"
 case "$(basename "$proof")" in
   public-values.proof) word=public-values ;;
   flipped.proof) word=proof ;;
+  flipped-more.proof) word=proof; more=1 ;;
   half.proof|short.proof) word=file ;;
 esac
 if [ -z "$word" ]; then
@@ -891,9 +894,57 @@ class GpuVerify(unittest.TestCase):
         for word in ["claim-mode", "claim-commitment", "claim-prompt", "claim-reply", "public-values", "proof", "file"]:
             out = self.start(self.proof, WRONG=word)
             self.assertNotEqual(out.returncode, 0, word)
-            self.assertIn("FAIL: expected 'REFUSED " + word + ":'", out.stdout, word)
+            # The copy with one bit changed may be refused for one of two reasons, which the script names.
+            self.assertIn("FAIL: expected 'REFUSED " + word + ":" + ("|" if word == "proof" else "'"), out.stdout, word)
             self.assertNotIn("REFUSED\n", out.stdout)
             self.assertNotIn("M5 GPU PROOF VERIFIED", out.stdout)
+
+    def test_a_changed_bit_that_breaks_the_encoding_is_a_refusal_as_no_proof_file(self):
+        # One bit of the middle byte changed: SP1's verifier rejects the proof, or the file no longer
+        # decodes. Both pass; a third reason for that copy does not.
+        with open(self.judge, encoding="ascii") as f:
+            judge = f.read()
+        with open(self.judge, "w", encoding="ascii") as f:
+            f.write(judge.replace('echo "REFUSED ${REASON:-$word}: a stand-in"',
+                                  'if [ "$word" = proof ] && [ -z "${more:-}" ]; then echo "REFUSED ${FLIPPED}"; exit 1; fi\n'
+                                  'if [ "$word" = proof ] && [ -n "${ACCEPT_MORE:-}" ]; then echo "VERIFIED"; exit 0; fi\n'
+                                  'if [ "$word" = proof ] && [ -n "${MORE:-}" ]; then echo "REFUSED ${MORE}"; exit 1; fi\n'
+                                  '  echo "REFUSED ${REASON:-$word}: a stand-in"'))
+        out = self.start(self.proof, FLIPPED="file: not a proof file: the bytes are not the encoding of what they say")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("VERIFIER cases=11 faults=0", out.stdout)
+        # Then no changed proof has reached SP1's verifier, and the script makes a further copy, with a bit of
+        # a later byte changed, which must decode and be rejected as a proof.
+        self.assertIn("a further copy, with one bit of the byte 1 after the middle changed, decodes, and SP1's "
+                      "verifier rejects it:\nREFUSED proof: a stand-in", out.stdout)
+        with open(os.path.join(self.folder, "changed", "flipped-more.proof"), "rb") as f:
+            more = f.read()
+        with open(self.proof, "rb") as f:
+            whole = f.read()
+        self.assertEqual([i for i in range(len(whole)) if whole[i] != more[i]], [len(whole) // 2 + 1])
+        # If no further copy decodes, the case fails: a changed proof must reach SP1's verifier.
+        out = self.start(self.proof, FLIPPED="file: not a proof file: the bytes are not the encoding of what they say",
+                         MORE="file: not a proof file: the bytes are not the encoding of what they say")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("FAIL: no changed copy of the proof reached SP1's verifier", out.stdout)
+        self.assertIn("VERIFIER cases=11 faults=1", out.stdout)
+        # A further copy refused for another reason leads to the next byte, and so to the same end.
+        out = self.start(self.proof, FLIPPED="file: not a proof file: the bytes are not the encoding of what they say",
+                         MORE="public-values: a stand-in")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("FAIL: no changed copy of the proof reached SP1's verifier", out.stdout)
+        # A further copy that the verifier accepts: a changed proof accepted, which must fail the script.
+        out = self.start(self.proof, FLIPPED="file: not a proof file: the bytes are not the encoding of what they say",
+                         ACCEPT_MORE="1")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("FAIL: a copy of the proof with one bit of the byte 1 after the middle changed was not refused, "
+                      "exit code 0", out.stdout)
+        self.assertNotIn("no changed copy of the proof reached", out.stdout)
+        self.assertIn("VERIFIER cases=11 faults=1", out.stdout)
+        self.assertNotIn("M5 GPU PROOF VERIFIED", out.stdout)
+        out = self.start(self.proof, FLIPPED="file: not a proof file: io error: unexpected end of file")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("VERIFIER cases=11 faults=1", out.stdout)
 
     def test_a_refusal_for_another_reason_fails_the_script(self):
         out = self.start(self.proof, REASON="file")
