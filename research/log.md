@@ -2979,13 +2979,13 @@ No security claim.
   row of 477 columns and the `ecall`'s; a term costs 17.3 to 17.4 PGU through it in the pass and the sums of the
   products with a weight matrix (17.5 to 19.6 in the attention checks) against 16.267 by the loop's 18 instructions
   (derived). Every sum was the loop's, shown by the self-test on all four requests.
-- **A dedicated table projects to 1.17 to 1.45 and 1.15 to 1.37 times less prover gas** on the two full requests,
-  1,699 to 2,103 s and 3,164 to 3,785 s of proving at the rate of M12's third machine, multiples of 6.42 x 10^4 to
-  7.95 x 10^4 and 8.10 x 10^4 to 9.68 x 10^4 there (projected). The ceiling, sums that cost nothing, is about 1.62 and 1.51
+- **A dedicated table projects to 1.17 to 1.46 and 1.15 to 1.38 times less prover gas** on the two full requests,
+  1,689 to 2,103 s and 3,148 to 3,785 s of proving at the rate of M12's third machine, multiples of 6.38 x 10^4 to
+  7.95 x 10^4 and 8.05 x 10^4 to 9.68 x 10^4 there (projected). The ceiling, sums that cost nothing, is about 1.62 and 1.51
   times in gas with every row of memory kept (projected), while it is 1.96 and 1.90 times in cycles (derived): the loops cost 0.900 and 0.904 PGU a cycle against the
   run's 1.150 and 1.273. The planning session's ceiling of about 2 was in cycles, and its 1.3 to 1.7 gave no unit. Of the
   variant's change in gas the method explains 50 % and 38 % on the full requests; if a table paid the rest as well,
-  the lower bound would be 1.34 and 1.28 times.
+  the lower bound would be 1.35 and 1.28 times.
 - **Three points of the plan's reading of SP1 were corrected** (H17): the 256-bit call's events stay in their shard,
   so its words are not counted again when an instruction touches them next; `sp1-verifier`'s verifier of compressed
   proofs reads its root from `vk-artifacts/verifier_vks.bin`; not every table has a user twin (22 of the 72 have none;

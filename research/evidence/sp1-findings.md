@@ -1382,6 +1382,7 @@ the registry's `sp1-*-6.10.0/`, `clone/` for the copy).
 | The words a retained call touches | `src/estimating.rs`, 546 to 562; `src/vm/gas.rs`, 206 to 219 | each of the 20 goes through `handle_mem_event`, as an instruction's access does, with the flag unset: a word that the shard meets for the first time adds one row of `MemoryLocal` and two of `Global` (502 elements, H16), and **an instruction that touches the word afterwards adds nothing**. The extra count when an instruction touches a word that a call touched holds for deferred calls, in the sharding (the last row of this table) |
 | The `ecall` itself | `rv64im_costs.json`, line 3; `rv64im_complexity.json`, line 3 | one row of `SyscallInstrs`: 65 columns, 93 constraints |
 | What one call costs in prover gas | the formula of C5 and H14 (`src/vm/gas.rs`, 95 to 98; `src/report.rs`, 17 and 74 to 80) | the rows above, (3 x 477 + 297) + (3 x 65 + 93) = 2,016 units of the internal figure, 10.555 PGU, before the instructions that prepare the operands and the words the call meets first in the shard (derived: `python3 -I model/m13_precompile.py`) |
+| What "the first time in a shard" means for the gas | `src/opts.rs`, 23 to 35; `sp1-prover-6.10.0/src/worker/prover/execute.rs`, 184 to 190 | the gas estimate treats each chunk of `GAS_TRACE_CHUNK_THRESHOLD` = 2^27 memory entries as a shard for this count, whatever the proving shards are ("each chunk is treated as a shard for memory-boundary accounting", quoted; H4 and H16 read it first). So code that makes more memory accesses a term, as a call of the 256-bit operation does (20 words against a loop's 3), meets more chunks and pays more first reads for the same data. Read, not measured |
 | Aside: deferred calls | `src/splicing.rs`, 484 and 492; `src/estimating.rs`, 455 and 473 | the sharding sets the flag before a deferred call runs, the gas model after it: in the sharding a deferred call's words are counted again when an instruction next touches them, and in the gas model they are not. Read, not run; nothing in M13 uses a deferred call |
 
 **What a new table takes in v6.10.0.** SP1's guide (`R/sp1-core-machine-6.10.0/src/syscall/precompiles/README.md`) is
@@ -1413,8 +1414,9 @@ call, and a longer dot is several calls, or SP1's accounting of rows changes wit
 A table has a user twin for SP1's mode of untrusted programs (feature `mprotect`) in 50 of the 72 tables of
 `RiscvAir`; the other 22 have none (counted from `src/riscv/mod.rs`, 97 to 342), among them `Sha256Extend`,
 `Sha256Compress` and `KeccakP`, whose calls are received by control tables that do have twins
-(`ShaExtendControlUser`, `ShaCompressControlUser`, `KeccakPControlUser`; the clusters of mode `mprotect`, 596 to 622).
-Every table that receives a call has one. A twin is needed only for mode `mprotect`: the release's map of keys, 32
+(`Sha256ExtendControlUser`, `Sha256CompressControlUser`, `KeccakPControlUser`; the clusters of mode `mprotect`, 596 to 622).
+Every table that receives a call has one, but for `Mprotect` and `SigReturn`, which exist only for that mode (the
+clusters of mode `mprotect`, 620 to 621). A twin is needed only for mode `mprotect`: the release's map of keys, 32
 clusters (below), is of the machine without it, so a fork that keeps that mode off needs none. The file
 `src/vm/chip_complexity.json` of `sp1-core-executor` is read by no `.rs` file of SP1 6.10.0 and its values differ
 from the files above (427 constraints for `Uint256Ops`); nothing here uses it.
@@ -1463,7 +1465,8 @@ established.
 - `sp1-verifier`'s verifier of compressed proofs takes its root from `vk-artifacts/verifier_vks.bin`, not from
   `src/lib.rs`, 21 to 28, which hold the same root for Groth16 and PLONK.
 - Not every table of the core machine has a user twin: 22 of 72 have none. Every table that receives a call has one,
-  and a twin is needed only for mode `mprotect`, which the release's map of keys is built without.
+  but for the two that exist only for mode `mprotect`, and a twin is needed only for that mode, which the release's
+  map of keys is built without.
 - SP1's guide to adding a precompile is not the code of 6.10.0; the list above, from the 256-bit table's own files,
   replaces it for this release.
 

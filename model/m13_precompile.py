@@ -406,9 +406,11 @@ def classify(loops):
 ARITH = {"sums": 32, "carries": 32, "flags": 2}
 ARITH_CONSTRAINTS = 32 + 32 + 2
 # Reading one word with its bytes: the columns of a memory access with the bytes of its value
-# (MemoryAccessColsU8: 9 and 8; sp1-core-machine-6.10.0/src/memory/) and of its address (4, as an
-# instruction's AddressOperation; C3); constraints per access, an estimate: 6.
-ACCESS_COLUMNS, ACCESS_CONSTRAINTS = 21, 6
+# (MemoryAccessColsU8: MemoryAccessCols, 9, and U16toU8Operation, the 4 low bytes, the high bytes being
+# expressions; sp1-core-machine-6.10.0/src/memory/consistency/columns.rs, 29 to 43, and
+# src/operations/u16_operation.rs, 16 to 18) and of its address (4, as an instruction's AddressOperation;
+# C3); constraints per access, an estimate: 6.
+ACCESS_COLUMNS, ACCESS_CONSTRAINTS = 17, 6
 # A call: the ecall's row, and the instructions that start it (the code and four pointers into registers,
 # as the 256-bit call takes them) and step to the next (two), each at the cost of an addi: an estimate.
 # SP1 counts a fixed number of rows for each call of a table (sp1-findings.md, H17), so a call takes a
