@@ -9,7 +9,7 @@ to FOLDER/changed. Each copy is the honest file with one thing changed, and what
 The proof file is the encoding of SP1's SDK (crates/verifier/src/lib.rs, `ProofFile`): the proof, then
 the public values as a 64-bit length and the bytes, then the version as a length and the bytes, then
 one byte that says that there is no TEE signature. The public values are the claim of the request
-(crates/claim/src/lib.rs) and a digest of 32 bytes.
+(crates/claim/src/lib.rs), a batch of one request since milestone M12, and a digest of 32 bytes.
 """
 
 import os
@@ -38,8 +38,10 @@ def main():
 
     prompt = [int(x) for x in line("prompt").split()[1:]]
     reply = [int(x) for x in line("reply").split()[1:]]
-    # Mode, commitment, then the identifier, the prompt and the reply, each after its length.
-    claim = 4 + 32 + 4 + len(line("semantics").split()[1]) + 4 + 4 * len(prompt) + 4 + 4 * len(reply)
+    # The claim of one request since milestone M12 (crates/claim/src/lib.rs, `Batch`): version, mode,
+    # commitment, the identifier after its length, the number of requests, which is one here, then the
+    # prompt and the reply, each after its length.
+    claim = 4 + 4 + 32 + 4 + len(line("semantics").split()[1]) + 4 + 4 + 4 * len(prompt) + 4 + 4 * len(reply)
     values_length = claim + DIGEST
     tail = 1 + len(VERSION) + 8
     start = len(proof) - tail - values_length

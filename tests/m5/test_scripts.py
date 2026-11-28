@@ -735,7 +735,9 @@ def made_up_proof(request):
         tokens = [int(x) for x in text.split()]
         return b"".join(n.to_bytes(4, "little") for n in [len(tokens)] + tokens)
     semantics = fields["semantics"].encode()
-    values = (b"\x01\0\0\0" + bytes.fromhex(fields["commitment"]) + len(semantics).to_bytes(4, "little") + semantics +
+    # The claim since milestone M12: version 2, mode checked, and after the identifier one request.
+    values = (b"\x02\0\0\0" + b"\x01\0\0\0" + bytes.fromhex(fields["commitment"]) +
+              len(semantics).to_bytes(4, "little") + semantics + (1).to_bytes(4, "little") +
               words(fields["prompt"]) + words(fields["reply"]) + bytes(range(32)))
     return (bytes(i * 7 % 251 for i in range(4000)) + len(values).to_bytes(8, "little") + values +
             (6).to_bytes(8, "little") + b"v6.1.0" + b"\0")
