@@ -355,7 +355,24 @@ def stages(numbers):
   @keyframes ring { 0% { opacity: 0; transform: scale(1); } 15% { opacity: 0.8; }
                     70%, 100% { opacity: 0; transform: scale(3.2); } }
 """
-    top, base = 56, 330
+    top, base = 56, 362
+
+    def proofs(y, rs, delay):
+        """The proofs of one model, oldest first: a mark for each on the axis, the newest filled, and under
+        them their multiples in that order. The newest is not always the lowest: it may come from another
+        machine."""
+        marks = [x(r["multiple"]) for r in rs]
+        out = ""
+        if len(rs) > 1:
+            out += f'<path class="step" d="M{min(marks):.1f} {y} L{max(marks):.1f} {y}"/>\n'
+        for m in marks[:-1]:
+            out += f'<circle class="past" cx="{m:.1f}" cy="{y}" r="6"/>\n'
+        style = f' style="animation-delay: {delay}s"' if delay else ""
+        out += f'<circle class="ring"{style} cx="{marks[-1]:.1f}" cy="{y}" r="7"/>\n'
+        out += f'<circle class="now" cx="{marks[-1]:.1f}" cy="{y}" r="7"/>\n'
+        out += text(x1, y + 24, ", then ".join(sci(r["multiple"]) for r in rs) + " (derived)", "small end")
+        return out
+
     b = text(24, 36, "The stages on one scale: GPU time to prove one reply over GPU time to serve it", "title")
     b += box("target", x(target[0]), top, x(target[1]) - x(target[0]), base - top, 6)
     b += text((x(target[0]) + x(target[1])) / 2, base - 12, "the question's target", "mid small b oktext")
@@ -373,34 +390,24 @@ def stages(numbers):
           f'width="{x(s1["hi_multiple"]) - x(s1["lo_multiple"]):.1f}" height="16" rx="3"/>\n')
     b += text(f'{x(s1["lo_multiple"]) - 10:.1f}', 101,
               f"projected: {sci(s1['lo_multiple'])} to {sci(s1['hi_multiple'])}", "small end")
-    # --- stage 2, GPT-2
+    # --- stage 2, each model with its proofs in the order they were made
     b += text(350, 138, "Stage 2 · check the matrix products · GPT-2 124M", "small b")
-    y = 158
-    b += text(f'{x(gpt2[0]["multiple"]) + 16:.1f}', y + 5,
-              ", then ".join(sci(r["multiple"]) for r in gpt2) + " (derived)", "small")
-    b += (f'<path class="step" d="M{x(gpt2[0]["multiple"]):.1f} {y} L{x(gpt2[-1]["multiple"]):.1f} {y}"/>\n')
-    for r in gpt2[:-1]:
-        b += f'<circle class="past" cx="{x(r["multiple"]):.1f}" cy="{y}" r="6"/>\n'
-    b += f'<circle class="ring" cx="{x(gpt2[-1]["multiple"]):.1f}" cy="{y}" r="7"/>\n'
-    b += f'<circle class="now" cx="{x(gpt2[-1]["multiple"]):.1f}" cy="{y}" r="7"/>\n'
-    # --- stage 2, Gemma
-    b += text(350, 198, "Stage 2 · the same prover, a second architecture · Gemma 3 270M", "small b")
-    y = 218
-    b += text(f'{x(gemma[-1]["multiple"]) + 16:.1f}', y + 5, f"{sci(gemma[-1]['multiple'])} (derived)", "small")
-    b += f'<circle class="ring" style="animation-delay: 1.5s" cx="{x(gemma[-1]["multiple"]):.1f}" cy="{y}" r="7"/>\n'
-    b += f'<circle class="now" cx="{x(gemma[-1]["multiple"]):.1f}" cy="{y}" r="7"/>\n'
+    b += proofs(156, gpt2, 0)
+    b += text(350, 214, "Stage 2 · the same prover, a second architecture · Gemma 3 270M", "small b")
+    b += proofs(232, gemma, 1.5)
     # --- stages 3 and 4
-    b += text(350, 262, "Stage 3 · an inner-product precompile in the zkVM · planned · not estimated yet",
+    b += text(350, 296, "Stage 3 · an inner-product precompile in the zkVM · planned · not estimated yet",
               "small muted")
-    b += text(350, 294, "Stage 4 · a tensor unit, weights outside the VM · research · not estimated yet",
+    b += text(350, 328, "Stage 4 · a tensor unit, weights outside the VM · research · not estimated yet",
               "small muted")
-    return svg(980, 392, "The stages on one logarithmic scale of the multiple of serving cost",
+    return svg(980, 424, "The stages on one logarithmic scale of the multiple of serving cost",
                "A logarithmic axis from 10^3 to 10^7 of the GPU time to prove one reply of 512 + 512 tokens over "
                f"the GPU time to serve it. The question's target is the band from 10^3 to 10^4. Stage 1, the "
                f"whole model as ordinary code, GPT-2 124M, projected: {sci(s1['lo_multiple'])} to "
                f"{sci(s1['hi_multiple'])}. Stage 2, check the matrix products, GPT-2 124M, derived from measured "
                f"proofs: {', then '.join(sci(r['multiple']) for r in gpt2)}. Stage 2, the same prover on a "
-               f"second architecture, Gemma 3 270M, derived: {sci(gemma[-1]['multiple'])}. Stage 3, an "
+               f"second architecture, Gemma 3 270M, derived: {', then '.join(sci(r['multiple']) for r in gemma)}. "
+               "The last of each model was proved on the machine of both. Stage 3, an "
                "inner-product precompile, planned, and stage 4, a tensor unit with the weights outside the VM, "
                "research: not estimated yet, so they have no mark on the axis.", style, b)
 

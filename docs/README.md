@@ -39,7 +39,10 @@ what is still a guess. It contains no build planning; that lives in `../plan/`.
     the cheaper program of milestone M7 was proved the same way, on the same hardware: the full request in
     4673.533 s of proving, a multiple of 1.51 x 10^5 (measured and derived; "What milestone M8 showed"), and on
     24 Nov 2026 (UTC; milestone M9) on a better machine with SP1's settings in 2484.701 s, a multiple of 8.02 x 10^4
-    (`../research/runs/M9-exit-test.md`). No security claim is made for the check: a
+    (`../research/runs/M9-exit-test.md`). On 28 Nov 2026 (milestone M12) both models were proved on one machine
+    with the last changes of the stage: GPT-2 124M's full request in 3185.269 s, a multiple of 9.93 x 10^4 with
+    the serving time of that machine, which proved the program of M9 1.328 times as slowly as M9's machine had
+    (measured and derived; `../research/runs/M12-exit-test.md`). No security claim is made for the check: a
     changed input that was refused says nothing about the ones that were not tried.
 
 ## The three paths

@@ -23,8 +23,10 @@ What it prints:
   and M10, by the control alone;
 - item 1: the released GPU server against the patched one, and the two further runs of the patched one;
 - item 2: a batch of eight requests of 16 + 16 tokens, per request, beside one request proved alone;
-- the full request of 512 + 512 tokens, beside the proofs of M9 and M10, and its multiple of serving
-  cost with the serving run of the same machine.
+- the full request of 512 + 512 tokens, beside the proofs of M9 and M10 (their times, their shards from
+  the record of M10, their serving runs), its multiple of serving cost with the serving run of the same
+  machine, and the two models of this machine beside each other;
+- how long the machine's script ran, from its last line where the record quotes it.
 
 One proof of each run, all on one machine: a ratio between two of them is of two runs. The patched GPU
 server is not SP1's code and Succinct Labs has not reviewed it; the zkVM, its proof system and its
@@ -124,7 +126,7 @@ def parse(path):
         result = max(run["results"], key=lambda r: int(r["prompt"]))
         run.update(prove_s=float(result["prove_s"]), requests=int(result.get("requests", "1")),
                    prompt=int(result["prompt"]), reply=int(result["reply"]), vkey=result["vkey"],
-                   proof_bytes=int(result["proof_bytes"]),
+                   proof_bytes=int(result["proof_bytes"]), setup_s=float(result["setup_s"]),
                    server_rss=int(result["gpu_server_peak_rss_bytes"]))
         proof = proofs.get(label)
         if proof:
@@ -187,6 +189,19 @@ def print_all(runs, part_a, old):
     quota = sorted({(r.get("cpus_allowed"), r.get("cpu_quota")) for r in runs if r.get("cpu_quota")})
     if quota:
         print("   the machine's container: " + "; ".join(f"{a} CPUs allowed, a quota of {q}" for a, q in quota))
+
+
+RE_ALL_DONE = re.compile(r"^M12 ALL DONE: (\d+) runs ended with a verified proof \(\S+, (\d+) s\)$", re.M)
+
+
+def print_whole(path):
+    """The last line of the machine's script, where the record quotes it: how long the whole list took."""
+    with open(path, encoding="utf-8") as f:
+        m = RE_ALL_DONE.search(f.read())
+    if m:
+        s = int(m.group(2))
+        print(f"   the machine's script, from its start to its last line: {s:,d} s, {s / 3600:.2f} hours, {m.group(1)} runs "
+              "with a verified proof, the smallest proof among them (measured; hours derived)")
 
 
 def print_control(runs, part_a, old, old_proofs):
@@ -281,7 +296,77 @@ def print_batch(runs, part_a, old):
             print(f"      shards: {b['shards']:,d} for the batch, {one['shards']:,d} for the one request")
 
 
-def print_full(runs, part_a, old, old_proofs, serving_text):
+def serving_of(text):
+    """(b, the level of max_num_seqs it was measured at, the levels tried) of the full request of 512 + 512
+    tokens, from the text of a serving run in the record; or, as a string, why there is none. b is the
+    GPU-seconds per served reply at full load, as model/serving.py derives it."""
+    serving = __import__("serving")
+    if not text:
+        return "no serving run of this model in the record"
+    with tempfile.NamedTemporaryFile("w", suffix=".txt", encoding="utf-8", delete=False) as f:
+        f.write(text)
+    try:
+        s_runs, _, _ = serving.parse(f.name)
+    finally:
+        os.unlink(f.name)
+    if not s_runs:
+        return "the serving run of this model has no line RESULT full-load"
+    serving.check_runs(s_runs)
+    b = serving.serving_b(s_runs)
+    if 512 not in b:
+        return "the serving run has no request of 512 + 512 tokens"
+    best, level, _, _, levels = b[512]
+    return best, level, levels
+
+
+def full_requests(path):
+    """For model/public.py: {name of the model: the run of its full request of 512 + 512 tokens, with "b",
+    the GPU-seconds per served reply of the serving run of the same machine}, for the models whose proof
+    and serving run the record holds."""
+    sys.path.insert(0, HERE)
+    try:
+        runs, serving_text = parse(path)
+        out = {}
+        for model, name in MODELS.items():
+            r = find(runs, "full", model)
+            served = serving_of(serving_text.get(name))
+            if r and r.get("proof") and not isinstance(served, str):
+                out[name] = dict(r, b=served[0])
+        return out
+    finally:
+        sys.path.remove(HERE)
+
+
+def short_requests(path):
+    """For model/public.py: {name of the model: what the proofs of 16 + 16 tokens of the record show}. Under
+    "control" and "new" the proofs of the program before M12 and of the program of M12 with the released
+    GPU server; under "patched" that of the program of M12 with the patched server; under "batch" the
+    proof of eight requests and under "alone" the proof of one request made with the same server as it.
+    A key is missing where the record has no such proof."""
+    sys.path.insert(0, HERE)
+    try:
+        runs, _ = parse(path)
+    finally:
+        sys.path.remove(HERE)
+    out = {}
+    for model, name in MODELS.items():
+        row = {}
+        for key in ("control", "new", "patched"):
+            r = find(runs, key, model)
+            if r:
+                row[key] = r
+        b = find(runs, "batch8", model)
+        if b:
+            row["batch"] = b
+            one = find(runs, "patched" if b["server"] == "patched" else "new", model) or find(runs, "new", model)
+            if one:
+                row["alone"] = one
+        if row:
+            out[name] = row
+    return out
+
+
+def print_full(runs, part_a, old, old_proofs, old_shards, serving_text):
     print("== the full request of 512 + 512 tokens, one request proved alone (times measured; ratios and multiples "
           "derived). Beside it the proof of M9 (GPT-2 124M) or M10 (Gemma 3 270M): another program, on another machine")
     serving = __import__("serving")
@@ -304,34 +389,45 @@ def print_full(runs, part_a, old, old_proofs, serving_text):
         if control and before and old_proofs.get((model, 16)):
             machine = control["prove_s"] / old_proofs[model, 16]
             print(f"      this machine took {machine:.3f} times as long as that one on the control of 16 + 16 tokens; "
-                  f"the earlier proof at that ratio would be {before * machine:,.0f} s here (projected, from one pair of runs)")
-        text = serving_text.get(MODELS[model])
-        if not text:
-            print("      no serving run of this model in the record: no multiple")
+                  f"the earlier proof at that ratio would be {before * machine:,.0f} s here (projected, from one pair of runs), "
+                  f"and this proof took {r['prove_s'] / (before * machine):.3f} times that")
+        was = old_shards.get((model, 512))
+        if was and r.get("shards") and (model, "512x512") in old and c:
+            gas = old[model, "512x512"][1]
+            print(f"      shards: {was:,d} for the earlier proof, {r['shards']:,d} for this one: {ratio(r['shards'], was)} times, "
+                  f"for {ratio(c[1], gas)} times the prover gas; the earlier proof took {before / gas * 1e9:.3f} s per 10^9 PGU "
+                  "on its machine")
+        served = serving_of(serving_text.get(MODELS[model]))
+        if isinstance(served, str):
+            print(f"      {served}: no multiple")
             continue
-        with tempfile.NamedTemporaryFile("w", suffix=".txt", encoding="utf-8", delete=False) as f:
-            f.write(text)
-        try:
-            s_runs, _, _ = serving.parse(f.name)
-        finally:
-            os.unlink(f.name)
-        if not s_runs:
-            print("      the serving run of this model has no line RESULT full-load: no multiple")
-            continue
-        serving.check_runs(s_runs)
-        b = serving.serving_b(s_runs)
-        if 512 not in b:
-            print("      the serving run has no request of 512 + 512 tokens: no multiple")
-            continue
-        best, level, mean_all, count, levels = b[512]
+        best, level, levels = served
         print(f"      served on the same machine: b = {best:.4e} GPU-seconds per reply at max_num_seqs {level}, the "
               f"faster of {', '.join(str(x) for x in levels)}; multiple of serving cost {serving.sci(r['prove_s'] / best)}")
+        earlier_runs, _, _ = serving.parse(serving.DEFAULT_RECORD if model == "gpt2" else serving.M10_RECORD)
+        earlier = serving.serving_b(earlier_runs)[512][0]
+        if before:
+            print(f"      the earlier proof: b = {earlier:.4e} in its record, multiple {serving.sci(before / earlier)}; this "
+                  f"machine served {best / earlier:.3f} times as slowly as that serving run's, and the multiple is "
+                  f"{r['prove_s'] / best / (before / earlier):.3f} times the earlier one")
         batch2 = part_a.get((model, "batch2", "512x512"))
         if batch2 and c:
             per = batch2["gas"] / batch2["requests"]
             print(f"      two such requests in one run, in the executor: {batch2['gas']:,d} PGU, {per:,.0f} per request, "
                   f"{c[1] / per:.3f} times cheaper; at this proof's seconds per PGU {per * r['prove_s'] / c[1]:,.0f} s per "
                   "request (projected: no such proof was made)")
+    a, b = find(runs, "full", "gpt2"), find(runs, "full", "gemma3")
+    ca, cb = (counts(x, part_a, old) if x else None for x in (a, b))
+    if a and b and ca and cb and a.get("shards") and b.get("shards"):
+        print(f"   the two models on this machine, {MODELS['gemma3']} over {MODELS['gpt2']}: {b['prove_s'] / a['prove_s']:.3f} times "
+              f"the time for {cb[1] / ca[1]:.3f} times the prover gas and {b['shards'] / a['shards']:.3f} times the shards "
+              "(two models, two programs, one machine)")
+        ob, oa = old_proofs.get(("gemma3", 512)), old_proofs.get(("gpt2", 512))
+        sb, sa = old_shards.get(("gemma3", 512)), old_shards.get(("gpt2", 512))
+        if oa and ob and sa and sb:
+            ga, gb = old["gpt2", "512x512"][1], old["gemma3", "512x512"][1]
+            print(f"      at M9 and M10: {ob / oa:.3f} times the time for {gb / ga:.3f} times the prover gas and "
+                  f"{sb / sa:.3f} times the shards (two machines)")
 
 
 def main(path, shown, part_a):
@@ -346,9 +442,10 @@ def main(path, shown, part_a):
         print(f"measured inputs: {shown} (part B: the machine's log, proofs.txt, the shards and the permits of each "
               "proof, the serving runs; part A: the executor runs), and the records of M7, M9 and M10")
         print_all(runs, part_a, old)
+        print_whole(path)
         print_control(runs, part_a, old, old_proofs)
         print_server(runs)
         print_batch(runs, part_a, old)
-        print_full(runs, part_a, old, old_proofs, serving_text)
+        print_full(runs, part_a, old, old_proofs, stage2.old_shards(), serving_text)
     finally:
         sys.path.remove(HERE)

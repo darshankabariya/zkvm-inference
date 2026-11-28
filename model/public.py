@@ -29,6 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 RUNS = os.path.join(ROOT, "research", "runs")
 M11_RECORD = os.path.join(RUNS, "M11-exit-test.md")
+M12_RECORD = os.path.join(RUNS, "M12-exit-test.md")
 
 # The target of the question, as a multiple of serving cost (docs/00-question.md: "about 1,000 to 10,000
 # times plain serving"). The only figures typed here; they are a goal, not a result.
@@ -42,6 +43,9 @@ FULL_PROOFS = [
     ("GPT-2 124M", "M9-exit-test.md", "more CPUs and eight of SP1's core workers"),
     ("Gemma 3 270M", "M10-exit-test.md", "the second architecture"),
 ]
+# The proofs of the full request of the record of milestone M12, both made on one machine, are read through
+# model/m12_proofs.py, with the serving run of that machine: what the documents call them.
+M12_WHAT = "the check's pass in blocks and a claim of several requests, the machine of both models"
 
 RE_PROOF_FILE = re.compile(r"^proof file: (\d+) bytes, sha256 ([0-9a-f]{64})")
 RE_FIDELITY = re.compile(r"^FIDELITY top-token agreement, teacher-forced, every position: (\d+) of (\d+) = ([0-9.]+) %")
@@ -57,6 +61,7 @@ def load(name):
 
 serving = load("serving")
 m5 = serving.load("m5_proof")
+m12p = load("m12_proofs")
 
 
 def sha256_of_proof(record, size):
@@ -101,6 +106,12 @@ def full_proofs():
                      "setup_s": float(p["setup_s"]), "proof_bytes": size,
                      "sha256": sha256_of_proof(record, size), "b": b, "multiple": prove / b,
                      "gpu_hours": prove / 3600})
+    for model, r in (m12p.full_requests(M12_RECORD) if os.path.exists(M12_RECORD) else {}).items():
+        rows.append({"model": model, "record": "research/runs/M12-exit-test.md",
+                     "what": M12_WHAT + (", SP1's GPU server patched" if r["server"] == "patched" else ""),
+                     "prove_s": r["prove_s"], "setup_s": r["setup_s"], "proof_bytes": r["proof"]["bytes"],
+                     "sha256": r["proof"]["sha256"], "b": r["b"], "multiple": r["prove_s"] / r["b"],
+                     "gpu_hours": r["prove_s"] / 3600, "server": r["server"], "own_serving": True})
     return rows
 
 
@@ -112,14 +123,28 @@ def headline(rows):
     return list(out.values())
 
 
+def verify_record():
+    """The newest record that shows `scripts/verify-release.sh` with its time: that of milestone M12 once it
+    holds such a run, of the proofs of M12, and that of M11 before; None before either."""
+    for record in (M12_RECORD, M11_RECORD):
+        if os.path.exists(record) and any(t["command"].endswith("scripts/verify-release.sh")
+                                          for t in m5.timed_commands(record)):
+            return record
+    return None
+
+
 def verify_times():
-    """What scripts/verify-release.sh took in the record of M11, which was made in a fresh clone: {model:
+    """What scripts/verify-release.sh took in that record, where it was run in a fresh clone: {model:
     (seconds of the first run of its verifier on its proof of the full request, seconds of building that
-    verifier)}, and under "script" the seconds of the whole script; {} before that record exists."""
-    if not os.path.exists(M11_RECORD):
+    verifier)}, and under "script" the seconds of the whole script; {} before such a record exists. Only the
+    commands from the script's own line on count: a record may show the verifiers elsewhere too."""
+    record = verify_record()
+    if record is None:
         return {}
+    timed = m5.timed_commands(record)
+    start = next(i for i, t in enumerate(timed) if t["command"].endswith("scripts/verify-release.sh"))
     out, builds = {}, {}
-    for t in m5.timed_commands(M11_RECORD):
+    for t in timed[start:]:
         if "real" not in t:
             continue
         model = "Gemma 3 270M" if "crates/verifier-gemma3/" in t["command"] else "GPT-2 124M"
@@ -211,6 +236,7 @@ def lines():
     out = []
     rows = full_proofs()
     verified = verify_times()
+    where = "research/runs/" + os.path.basename(verify_record() or M11_RECORD)
     sci = serving.sci
     out.append(("== the full request, 512 prompt + 512 reply tokens, proved once on one rented NVIDIA L40S "
                 "(times and sizes measured; multiples and GPU-hours derived)", [], []))
@@ -226,14 +252,14 @@ def lines():
             v = verified.get(r["model"])
             if v:
                 text += (f"; on the laptop, in a fresh clone, its verifier built in {v[1]:.2f} s and verified it in "
-                         f"{v[0]:.2f} s (measured, one run, research/runs/M11-exit-test.md)")
+                         f"{v[0]:.2f} s (measured, one run, {where})")
                 must += [f"{v[0]:.2f} s", f"{v[1]:.2f} s"]
             else:
-                text += "; verifying time on the laptop: not recorded yet (research/runs/M11-exit-test.md)"
+                text += "; verifying time on the laptop: not recorded yet"
         out.append((text, must, docs))
     if "script" in verified:
         out.append((f"  scripts/verify-release.sh, both proofs, the builds of the two verifiers included: "
-                    f"{verified['script']:.2f} s (measured, one run, research/runs/M11-exit-test.md)",
+                    f"{verified['script']:.2f} s (measured, one run, {where})",
                     [f"{verified['script']:.2f} s"], ["README.md"]))
     first, last = [r for r in rows if r["model"] == "GPT-2 124M"][0], headline(rows)[0]
     out.append((f"  GPT-2 124M, the newest proof over the first: {last['prove_s'] / first['prove_s']:.3f} times the "
@@ -276,6 +302,7 @@ def lines():
                 [f"{last['multiple'] / TARGET[1]:.1f} times", f"{two[1]['multiple'] / TARGET[1]:.1f} times"],
                 ["README.md"]))
     out += batches()
+    out += short_proofs()
     out.append(("  stage 3 (an inner-product precompile) and stage 4 (a tensor unit): not estimated yet",
                 ["not estimated yet"], ["README.md"]))
     out.append(("== the integer models beside their float models, and what the second model touched", [], []))
@@ -313,6 +340,52 @@ def batches():
     return out
 
 
+def short_proofs():
+    """Milestone M12, part B: what the proofs of 16 + 16 tokens made on its one machine show (times and
+    shards measured, one proof each; ratios derived by model/m12_proofs.py's reading of the record). Nothing
+    before the record holds those proofs."""
+    if not os.path.exists(M12_RECORD):
+        return []
+    short = m12p.short_requests(M12_RECORD)
+    old = load("m12_stage2").old_proofs()
+    out, src = [], "research/runs/M12-exit-test.md"
+    for key, (model, r) in zip(("gpt2", "gemma3"), short.items()):
+        if "control" in r and "new" in r:
+            c, n = r["control"], r["new"]
+            text = (f"  stage 2, the check's pass over the weights in blocks, {model}, 16 + 16 tokens, one machine, "
+                    f"the released GPU server: {n['prove_s']:,.3f} s against {c['prove_s']:,.3f} s for the program "
+                    f"before, {n['prove_s'] / c['prove_s']:.3f} times the time")
+            must = [f"{n['prove_s'] / c['prove_s']:.3f} times"]
+            if c.get("shards") and n.get("shards"):
+                text += f"; {n['shards']:,d} shards against {c['shards']:,d}"
+                must += [f"{n['shards']:,d} shards against {c['shards']:,d}"]
+            out.append((text + f" (measured, one proof each; ratio derived, {src})", must, ["README.md"]))
+            before = old.get((key, 16))
+            if before:
+                out.append((f"  that machine beside the machine of the earlier proofs, {model}, the same program, request "
+                            f"and settings: {c['prove_s']:,.3f} s against {before:,.3f} s, "
+                            f"{c['prove_s'] / before:.3f} times as long (derived, one proof on each)",
+                            [f"{c['prove_s'] / before:.3f} times as long"], ["README.md"]))
+    if all("new" in r and "patched" in r for r in short.values()) and len(short) == 2:
+        released = sum(r["new"]["prove_s"] for r in short.values())
+        patched = sum(r["patched"]["prove_s"] for r in short.values())
+        out.append((f"  SP1's GPU server with this repository's patch against the released one, both models, 16 + 16 "
+                    f"tokens, one machine: {patched:,.3f} s against {released:,.3f} s, {patched / released:.3f} times "
+                    f"the time (derived from four proofs, one of each; {src}). The patch is not SP1's code",
+                    [f"{patched / released:.3f} times"], ["README.md"]))
+    for model, r in short.items():
+        if "batch" in r and "alone" in r:
+            b, one = r["batch"], r["alone"]
+            per = b["prove_s"] / b["requests"]
+            out.append((f"  stage 2, eight requests of 16 + 16 tokens in one proof, {model}: {b['prove_s']:,.3f} s, "
+                        f"{per:,.3f} s per request, {one['prove_s'] / per:.2f} times cheaper per request than one such "
+                        f"request proved alone in {one['prove_s']:,.3f} s on the same machine, both with the "
+                        f"{b['server']} GPU server (times measured, one proof each; the rest derived, {src})",
+                        [f"{per:,.3f} s per request", f"{one['prove_s'] / per:.2f} times cheaper"],
+                        ["README.md", "INTEGRATION.md"]))
+    return out
+
+
 def round_log(x):
     """The exponent of the power of ten nearest to x on a logarithmic scale."""
     import math
@@ -332,7 +405,8 @@ def main():
         sys.exit("usage: python3 -I model/public.py [--check]")
     print("measured inputs: research/runs/M2-exit-test.md, M3-exit-test.md, M6-exit-test.md, M8-exit-test.md, "
           "M9-exit-test.md, M10-exit-test.md, serving-time.md" +
-          (", M11-exit-test.md" if os.path.exists(M11_RECORD) else ""))
+          (", M11-exit-test.md" if os.path.exists(M11_RECORD) else "") +
+          (", M12-exit-test.md" if os.path.exists(M12_RECORD) else ""))
     every = lines()
     for text, _, _ in every:
         print(text)

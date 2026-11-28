@@ -1275,6 +1275,15 @@ a shard's host traces before awaiting the permit in `full_tracegen` and `main_tr
 use the card meanwhile; and make the number of pinned buffers a setting. Whether either would help is not
 established.
 
+**Since, milestone M12 (28 Nov 2026): made and measured, no gain shown.** The patch is
+`patches/sp1-gpu-server-v6.10.0-permit.patch`; a server built with it from the source of tag `v6.10.0` on a
+rented machine with one L40S proved the request of 16 + 16 tokens of both models in 0.996 times the time of the
+released server's two proofs (derived from four proofs, one of each), with the permit held 98.2 % to 99.0 % of
+the time by either. A difference of 0.4 % between one run of each shows nothing. With eight pinned buffers for
+the core prover (the release has 4) the patched build took 1.029 times its own time with four. The patched
+build is not SP1's code and Succinct Labs has not reviewed it. `research/runs/M12-exit-test.md`, sections 9 and
+12; `python3 -I model/m12_stage2.py --proofs`.
+
 Not done: nothing in the clone was built or run; the prebuilt server was not compared with this source; tokio's own
 defaults and the rest of the GPU prover's code were not read.
 
@@ -1330,4 +1339,15 @@ weights file about twice as large): the guest hashes its weights file there, and
 costs was not read. Whether a pass row by row would be cheaper in all: it would meet fewer new words, and would
 need the sums in memory instead of in registers; nothing was measured, and the pass is code of `crates/check`,
 which milestone M10 does not change.
+
+**Since, milestone M12 (28 Nov 2026): the pass was changed, and the shards followed.** The pass over every weight
+matrix now goes block after block of 1,024 rows, inside a block column after column
+(`crates/check/src/field.rs`, `pass`), with every value the same. On one rented machine with one L40S, with
+SP1's released GPU server, the request of 16 + 16 tokens of Gemma 3 270M was cut into 1,230 shards where the
+program before had 1,873 on the same machine, and took 0.705 times the time, for 0.969 times the prover gas;
+that of GPT-2 124M into 559 where it had 594, 0.953 times the time. The full request of Gemma 3 270M: 6,205
+shards where the proof of M10 had 6,858. With the programs of M12 the two models take the same seconds per unit
+of prover gas on that machine (derived, one proof each: `research/runs/M12-exit-test.md`, sections 9 and 11;
+`python3 -I model/m12_stage2.py --proofs`). The reading above is evidence still, not proof: the server's build
+was not compared with the source.
 

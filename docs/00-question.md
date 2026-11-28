@@ -26,7 +26,10 @@ guest program by the same SP1, the same verifier code and the same checks as GPT
 claim, the verifier or the checks changed; the code of the checks gained two functions, because it had taken the
 sizes of the matrix products from the first model's configuration. Its full request costs 1.20 x 10^5 times its
 serving cost on one L40S, beside GPT-2's 8.02 x 10^4 (derived; one proof and one serving run each, on other machines:
-`../research/runs/M10-exit-test.md`). Two models are two models, not "any model".
+`../research/runs/M10-exit-test.md`). Milestone M12 (28 Nov 2026) proved and served both on one machine, with a
+pass of the check reworked and a patched build of SP1's GPU server: 1.27 x 10^5 beside 9.93 x 10^4 (derived; one
+proof each; that machine proved the earlier programs 1.191 and 1.328 times as slowly as theirs had:
+`../research/runs/M12-exit-test.md`). Two models are two models, not "any model".
 
 ## The yardstick
 

@@ -2773,3 +2773,86 @@ estimates of proving times are not replaced: nothing was proved.
 - The release `v0.1.0` prepared with M12's proofs; the two verifier agents; the pull request.
 - The whole suite (`scripts/test-all.sh` without `--quick`): the quick suite was run.
 
+
+## 28 Nov 2026: milestone M12, part B: both models on one rented machine; the release's proofs
+
+Part B of `plan/BUILD-PLAN.md`, "Milestone M12", on the branch of part A. The record is
+`research/runs/M12-exit-test.md`; the derived figures are `python3 -I model/m12_stage2.py --proofs`. No security
+claim. Gemma 3 270M is Google's model, released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms).
+
+### What was done
+
+- **The rental.** The session's first command to rent had been refused by the permission layer of the tool it
+  runs in (the entry above). The owner then gave the go-ahead in the session, and one machine with one NVIDIA
+  L40S was rented, once. The laptop started `scripts/m12-gpu-all.sh` there from the bundle of commit `6a1b4f7`,
+  copied the machine's archive after every step, and gave the machine back when the last archive was here; the
+  rental tool's listing then showed no instance. The script ran 24,438 s, 6.79 hours, against the 6.3
+  machine-hours of the cost statement. Nothing of the rental is in a tracked file.
+- **Thirteen runs, each ending with a proof verified on the machine**: the smallest proof (a synthetic model,
+  to try the prover), the control of both models, the programs of M12 with the released GPU server and with the
+  patched one, the patched one with its change switched off and with eight pinned buffers (GPT-2 124M only), a
+  batch of eight requests of each model, and the full request of each model. Then two requests of 512 + 512
+  tokens of Gemma 3 270M in the executor, which the laptop has not the memory for, and both serving runs.
+- **Every proof verified on the laptop** by `scripts/m12-verify.sh`: 12 proofs, 114 changed cases refused, the
+  proofs of the control with the code of the baseline commit `69d6616`.
+- **The release `v0.1.0` prepared with M12's two proofs of the full request** (not created): the files in the
+  ignored `out/release-v0.1.0/`, their SHA-256 in `release/v0.1.0/SHA256SUMS`, the notes rewritten.
+  `scripts/verify-release.sh` in a fresh clone: 39.69 s.
+
+### What was found
+
+- **The machine was slower than those of M9 and M10**: the programs before M12 took 1.328 (GPT-2 124M) and
+  1.191 (Gemma 3 270M) times as long on 16 + 16 tokens as they had there, with the same settings and the same
+  numbers of shards (derived, one proof on each). Its container had a quota of 30.72 CPUs. Without the control
+  the full requests of M12, 3,185.269 s and 5,627.036 s, would have read as a loss against 2,484.701 s and
+  5,254.337 s.
+- **Item 3 did what H16 suggested.** On that one machine, 16 + 16 tokens: Gemma 3 270M 0.705 times the time
+  with 1,230 shards against 1,873; GPT-2 124M 0.953 times with 559 against 594. The two models now take the
+  same seconds per unit of prover gas there, and Gemma 3 270M's full request took 1.767 times GPT-2 124M's time
+  for 1.780 times the gas, where the proofs of M10 and M9, on two machines, stood at 2.115 times.
+- **Item 1 showed no gain.** The patched GPU server took 0.996 times the released one's time over both models;
+  the permit was held 98.2 % to 99.0 % of the time with either. Eight pinned buffers took 1.029 times the
+  patched build's own time. The estimate "at most about a quarter" is replaced by this.
+- **Item 2 as proofs**: per request of a batch of eight, 109.928 s and 246.809 s, 4.883 and 4.708 times cheaper
+  than one alone, a little under the 5.125 and 5.107 times of the prover gas.
+- **The multiples went up, not down**: 9.93 x 10^4 and 1.27 x 10^5 with the serving runs of the same machine,
+  against 8.02 x 10^4 and 1.20 x 10^5. The machine proved 1.328 and 1.191 times as slowly and served only 1.036
+  and 1.010 times as slowly: serving is the card's work, and the card is the same model. Against the earlier
+  proofs at the control's ratio the programs of M12 took 0.965 and 0.899 times the time (a projection from one
+  pair of runs).
+- **The machine's rule for "the better server" chose the patched one on a difference of 0.4 %.** So the batches,
+  the full requests and the release's two files are proofs made with the patched server. Every document that
+  shows one of their figures says so, and says that the zkVM, its proof system and its verifier are SP1's own.
+
+### What changed in the repository, beside the documents
+
+- `scripts/m12-verify.sh` (new): every proof of the machine's archive verified here. `scripts/m5-gpu-verify.sh`:
+  its changed copies follow the claim of M12, and a proof file with one bit changed may be refused as a file
+  that does not decode.
+- `model/m12_proofs.py` (new; `model/m12_stage2.py --proofs`): the figures of part B from the record, with the
+  shards of the earlier proofs from the record of M10 and the serving runs of the records. Tests:
+  `tests/m5/test_m12_proofs.py` on a made-up record that says so.
+- `model/public.py`: the newest proof of each model is that of M12, with its own serving run; the times of
+  `scripts/verify-release.sh` come from the record of M12; the control, the two servers and the batches are
+  figures the README must state. `model/figures.py`: the stages figure shows every proof of both models.
+- `scripts/m12-exit-test.sh`, step 6, reads the proofs of M9 and M10 from `out/m12/earlier-proofs`, since
+  `out/release-v0.1.0` holds the proofs of M12.
+- Documents a result contradicted: `ADDING-A-MODEL.md` ("it is on the roadmap and not done", of the pass),
+  `research/evidence/sp1-findings.md` (H15: the patch "written down and not made"; H16: "nothing was
+  measured"), the README's "changes nothing in it" about SP1, and the README's roadmap.
+
+### Open, for the owner
+
+- **Which proofs lead the README**: the newest, which are the release's, or the fastest (M9's for GPT-2 124M).
+  The README now leads with the newest and names the fastest beside them.
+- **The release's proofs are patched-server proofs.** If the release should hold proofs made with SP1's
+  released server, both full requests must be proved again: a stated cost and a go-ahead first.
+- **A machine with more CPUs** is what the control points at; it is on the roadmap as "later".
+- The points of part A stand: item 3 is two rows a step, more than a reordering; a batch's requests share the
+  attention checks' challenge vectors; whether the benchmark counts a proof of several requests.
+
+### Not done
+
+- The full request with the released server or with the programs before M12 on this machine; a batch of full
+  requests as a proof; a second proof of anything.
+- The whole suite (`scripts/test-all.sh` without `--quick`): the quick suite was run.

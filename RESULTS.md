@@ -53,7 +53,11 @@ in 0.532 times the proving time of M8 (derived, one proof each; "Milestone M9" b
 second architecture, Gemma 3 270M, was proved as a second program by the same SP1 and the same verifier code, its full
 request in 5254.337 s on one L40S, 1.20 x 10^5 times its serving cost (measured; derived; "Milestone M10" below).
 Milestone M11, 27 Nov 2026, made the repository ready to be public and measured one thing: verifying the two
-proofs of the full request in a fresh clone ("Milestone M11" below). Every number carries a grade (see
+proofs of the full request in a fresh clone ("Milestone M11" below). Milestone M12, 28 Nov 2026, changed both
+programs (the check's pass over a weight matrix in blocks of rows, and several requests in one proof) and proved
+them on one rented machine: the full request in 3185.269 s for GPT-2 124M and 5627.036 s for Gemma 3 270M, 9.93 x
+10^4 and 1.27 x 10^5 times their serving cost on that machine, which proved the programs before M12 1.328 and
+1.191 times as slowly as the machines of M9 and M10 had (measured; derived; "Milestone M12" below). Every number carries a grade (see
 [`README.md`](README.md), "How numbers are graded, and how to report an error").
 
 ## What is known so far
@@ -441,16 +445,18 @@ Derived figures: `python3 -I model/public.py`.
 | Proving, in GPU-hours of one L40S | 0.69 | 1.46 | derived from the one proof of each |
 
 No security claim: `VERIFIED` means that SP1's verifier accepts the proof for the recorded program and that the
-public values are the claim.
+public values are the claim. Since milestone M12 the files prepared for the release are the two proofs of M12
+(below); the table above is of the proofs of M9 and M10, which verify with the code of commit `69d6616`.
 
-Milestone M12, 28 Nov 2026: **Stage 2 complete, part A.** Two changes to both guest programs, measured in SP1's
-executor on the laptop; nothing was proved on a GPU. The check's one pass over a weight matrix reads it block after
-block of rows instead of column after column (the plan's item 3), and one run of a guest, so one proof, may hold
-several requests on one model (item 2). Both programs are new files with new keys; the proofs of M9 and M10
-verify with the code of the commit before M12 (`69d6616`), which a fresh clone showed. Part B, the proofs on a
-rented machine (items 1 and 4, and the proofs of the new programs), is not done: see the record. Commands and
-output: [`research/runs/M12-exit-test.md`](research/runs/M12-exit-test.md). Derived figures:
-`python3 -I model/m12_stage2.py`.
+Milestone M12, 28 Nov 2026: **Stage 2 complete.** Two changes to both guest programs, measured in SP1's executor
+on the laptop (part A) and then proved on one rented machine with one NVIDIA L40S (part B). The check's one pass
+over a weight matrix reads it block after block of rows instead of column after column (the plan's item 3), and
+one run of a guest, so one proof, may hold several requests on one model (item 2). Both programs are new files
+with new keys; the proofs of M9 and M10 verify with the code of the commit before M12 (`69d6616`), which a fresh
+clone showed. Part B also proved the programs before M12 again on its machine (item 4, the control) and tried a
+patched build of SP1's GPU server (item 1). Commands and output:
+[`research/runs/M12-exit-test.md`](research/runs/M12-exit-test.md). Derived figures:
+`python3 -I model/m12_stage2.py`, and with `--proofs` those of part B. The tables of part A come first.
 
 | One request, SP1's executor | GPT-2 124M, 16 + 16 | GPT-2 124M, 512 + 512 | Gemma 3 270M, 16 + 16 | Gemma 3 270M, 512 + 512 | Grade |
 |---|---|---|---|---|---|
@@ -465,17 +471,17 @@ The new pass gives the values of the old one on every weight matrix of both mode
 Gemma 3 270M, with the challenges of each recorded run (measured: the lines `PASS-ORDERS`, none differing). Its
 inner loop has 35 instructions for two steps where the old one had 19 for one (read in the guest's disassembly).
 What the new order does to the number of shards of a proof, which is what it was made for
-(`research/evidence/sp1-findings.md`, section H16), the executor does not report: that is for part B.
+(`research/evidence/sp1-findings.md`, section H16), the executor does not report: part B, below, measured it.
 
 | Several requests in one run, SP1's executor | GPT-2 124M | Gemma 3 270M | Grade |
 |---|---|---|---|
 | Eight requests of 16 + 16 tokens: cycles; prover gas | 5,304,891,025; 6,593,252,486 PGU | 11,226,390,825; 14,308,624,935 PGU | measured, one run each |
 | The same, per request | 663,111,378 cycles; 824,156,561 PGU | 1,403,298,853 cycles; 1,788,578,117 PGU | derived |
 | Against one such request alone | 4.537 times fewer cycles, 5.125 times less gas | 4.627 times fewer cycles, 5.107 times less gas | derived |
-| Two requests of 512 + 512 tokens: cycles; prover gas | 34,558,620,423; 38,746,818,382 PGU | not run on the laptop: more memory than it has | measured, one run |
-| The same, per request, against one alone | 1.079 times fewer cycles, 1.106 times less gas | | derived |
+| Two requests of 512 + 512 tokens: cycles; prover gas | 34,558,620,423; 38,746,818,382 PGU | 54,087,233,910; 68,027,953,745 PGU (run on the rented machine: the laptop has not the memory) | measured, one run each |
+| The same, per request, against one alone | 1.079 times fewer cycles, 1.106 times less gas | 1.108 times fewer cycles, 1.122 times less gas | derived |
 | The part of a run that does not grow with its requests, 16 + 16 tokens | 2,680,580,121 cycles, 89.1 % of one request alone | 5,817,016,278 cycles, 89.6 % | derived from the two runs of that size |
-| The same, 512 + 512 tokens | 2,737,022,187 cycles, 14.7 % | | derived |
+| The same, 512 + 512 tokens | 2,737,022,187 cycles, 14.7 % | 5,846,549,292 cycles, 19.5 % | derived |
 
 - That part is the hash and the loading of the weights file, the one pass over every weight matrix and the
   challenge vectors: the regions of the cycle tracker that a run enters once add up to the same figure within
@@ -492,6 +498,51 @@ What the new order does to the number of shards of a proof, which is what it was
   predict the proving time across programs. No multiple of serving cost follows from them. No security claim:
   SPEC-0002 is a draft, and that its sketch carries over to challenges shared by several requests has not been
   argued.
+
+**Part B, on one rented machine**, 28 Nov 2026: one NVIDIA L40S, Intel Xeon Gold 6430, a quota of 30.72 CPUs for
+the container, SP1 6.10.0 with the settings of M9's configuration R5. One proof of each row, each verified on
+the machine and again on the laptop (12 proofs, 114 changed cases refused; `scripts/m12-verify.sh`). **The
+batches and the full requests were made with a patched build of SP1's GPU server**
+(`patches/sp1-gpu-server-v6.10.0-permit.patch`), which is not SP1's code and which Succinct Labs has not
+reviewed; the zkVM, its proof system and its verifier are SP1's own.
+
+| On one machine | Program | GPU server | GPT-2 124M | Gemma 3 270M | Grade |
+|---|---|---|---|---|---|
+| 16 + 16 tokens, the control | before M12 | released | 567.112 s, 594 shards | 1,652.159 s, 1,873 shards | measured |
+| That machine over the machines of M9 and M10, same program, request and settings | | | 1.328 times as long | 1.191 times as long | derived, one proof on each |
+| 16 + 16 tokens | M12 | released | 540.375 s, 559 shards | 1,165.405 s, 1,230 shards | measured |
+| Against the control | | | 0.953 times the time, 0.941 times the shards | 0.705 times the time, 0.657 times the shards | derived |
+| 16 + 16 tokens | M12 | patched | 536.780 s | 1,162.088 s | measured |
+| The patched server against the released one | | | 0.993 times | 0.997 times; both models together 0.996 times | derived |
+| Eight requests of 16 + 16 tokens in one proof | M12 | patched | 879.427 s, 939 shards | 1,974.469 s, 2,143 shards | measured |
+| Per request of that batch | | | 109.928 s | 246.809 s | derived |
+| Against one such request alone, with the same server | | | 4.883 times cheaper | 4.708 times cheaper | derived |
+| The full request, 512 + 512 tokens | M12 | patched | 3,185.269 s, 3,507 shards, 1,276,763 bytes | 5,627.036 s, 6,205 shards, 1,276,765 bytes | measured |
+| Served on that machine, GPU-seconds per reply at full load | | | 3.2064 x 10^-2 | 4.4360 x 10^-2 | derived from the serving runs |
+| Multiple of serving cost, one request proved alone | | | 9.93 x 10^4 | 1.27 x 10^5 | derived |
+| The same at M9 and M10, other machines, the programs before | | | 2,484.701 s, 3,548 shards, 8.02 x 10^4 | 5,254.337 s, 6,858 shards, 1.20 x 10^5 | measured; multiples derived |
+| That earlier proof at the control's machine ratio | | | 3,301 s | 6,258 s | projected, from one pair of runs |
+| The proof of M12 over that projection | | | 0.965 times | 0.899 times | derived from a projection |
+
+- **Item 3, the pass in blocks, did what H16 suggested**: Gemma 3 270M's proof of the short request was cut into
+  0.657 times the shards and took 0.705 times the time, for 0.969 times the prover gas. With the programs of
+  M12 the two models take the same seconds per 10^9 PGU on this machine, 127.930 and 127.594, where the programs
+  before took 130.460 and 175.217. On the full request Gemma 3 270M took 1.767 times GPT-2 124M's time for
+  1.780 times the prover gas; at M9 and M10, on two machines, it was 2.115 times for 1.784 times.
+- **Item 1, the patched GPU server, showed no gain**: 0.996 times the time over both models, with the permit
+  held 98.2 % to 99.0 % of the time by either server. A difference of 0.4 % between one run of each shows
+  nothing either way. With eight pinned buffers for the core prover the patched build took 1.029 times its own
+  time. The machine's script went on with the patched server because its sum was the smaller.
+- **Item 2, the batch**: per request 4.883 and 4.708 times cheaper than one alone, a little under the 5.125 and
+  5.107 times of the prover gas.
+- **The multiples are higher than at M9 and M10** (1.238 and 1.060 times) although the programs are cheaper:
+  by the control the machine proved 1.328 and 1.191 times as slowly as the earlier ones, and it served only
+  1.036 and 1.010 times as slowly. The full request was not proved on this machine with the programs before, so
+  the gain of M12 on the full request is known only as the projection of the table.
+- **The release's files**: `scripts/verify-release.sh` in a fresh clone on an Apple M4 Pro laptop took 39.69 s,
+  of which 20.34 s and 16.78 s built the two verifiers and 0.34 s and 0.43 s verified the two proofs (measured,
+  one run), with 10 of 10 changed copies refused for each.
+- One proof of each run: every ratio is of two proofs. No security claim.
 
 ## The milestones, and the stage each belongs to
 
@@ -513,6 +564,6 @@ What the new order does to the number of shards of a proof, which is what it was
 | M9 | 2 | 24 Nov 2026 (UTC) | feeding the GPU: SP1's GPU server read in its source; the full request in 2,484.701 s on a better machine with SP1's settings, 0.532 times M8 (one proof each) | [M9](research/runs/M9-exit-test.md) |
 | M10 | 2 | 26 Nov 2026 | a second architecture, Gemma 3 270M, as a second program for the same prover: its full request proved in 5,254.337 s, 1.20 x 10^5 times its serving cost; the check gained two functions; nothing in SP1, the claim or the verifier's code changed | [M10](research/runs/M10-exit-test.md) |
 | M11 | all | 27 Nov 2026 | going public: the README by stages, the guides, the licence, the two proofs of the full request verified in a fresh clone | [M11](research/runs/M11-exit-test.md) |
-| M12, part A | 2 | 28 Nov 2026 | both programs changed: the check's pass over a weight matrix block after block, and several requests in one proof; measured in the executor, a batch of eight short requests 5.1 times cheaper per request in prover gas; not yet proved on a GPU | [M12](research/runs/M12-exit-test.md) |
+| M12 | 2 | 28 Nov 2026 | both programs changed: the check's pass over a weight matrix block after block, and several requests in one proof; proved on one machine with a control: Gemma 3 270M's short request in 0.705 times the time, a request of a batch of eight 4.7 to 4.9 times cheaper, no gain from a patched GPU server; the full requests in 3,185.269 s and 5,627.036 s on a slower machine, 9.93 x 10^4 and 1.27 x 10^5 times serving | [M12](research/runs/M12-exit-test.md) |
 
 Stages 3 and 4 have no milestone yet ([`plan/ROADMAP.md`](plan/ROADMAP.md)).

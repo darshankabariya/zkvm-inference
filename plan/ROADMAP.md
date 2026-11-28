@@ -1,8 +1,8 @@
 # Roadmap
 
-**Last reviewed: 28 Nov 2026**, after part A of milestone M12 (Stage 2 complete): two of its four items are built
-and measured in the executor, and part B, the proofs on a rented machine, is not done. By the owner's decision the
-release and going public follow M12 (`DECISIONS.md`, D-017). This
+**Last reviewed: 28 Nov 2026**, after milestone M12 (Stage 2 complete): its four items are done and measured,
+on the laptop (part A) and on one rented machine (part B). By the owner's decision the release and going public
+follow M12 (`DECISIONS.md`, D-017). This
 is a research project: an item is here because of a measured result or an open question, and the order changes
 when a result changes what matters. `README.md` carries a summary of this file; this file is the roadmap.
 
@@ -56,10 +56,12 @@ and kept as the baseline. **Result:** measured on 16 + 16 tokens; the full reque
 ## Stage 2: check the matrix products, keep the GPU busy, and more
 
 **Goal:** the largest cut that changes nothing in the zkVM: the guest checks every matrix product by a random
-projection instead of computing it. **State: done for two models; its last items are milestone M12, in progress
-(part A done on 28 Nov 2026, part B open), before the release (`DECISIONS.md`, D-017).** **Result:** the full
-request of GPT-2 124M at 8.02 x 10^4 times serving and of Gemma 3 270M at 1.20 x 10^5 (derived; one proof each,
-on different machines).
+projection instead of computing it. **State: done for two models; its last items were milestone M12, done on
+28 Nov 2026, before the release (`DECISIONS.md`, D-017).** **Result:** the full request of GPT-2 124M at
+9.93 x 10^4 times serving and of Gemma 3 270M at 1.27 x 10^5, both proved and served on one machine with the
+programs of M12 (derived; one proof each). Before M12, on two other machines: 8.02 x 10^4 and 1.20 x 10^5. The
+machine of M12 proved the programs before M12 1.328 and 1.191 times as slowly as those machines had, so the
+newest multiples are higher although the programs are cheaper (`../research/runs/M12-exit-test.md`).
 
 Done:
 
@@ -88,10 +90,7 @@ Done:
 - [x] A second architecture, Gemma 3 270M, by the same SP1 and the same verifier code: the full request in
       5,254.337 s, 1.20 x 10^5 (M10, 26 Nov 2026). The check gained two generic functions; no existing line of
       it changed. `../research/runs/M10-exit-test.md`.
-
-Open:
-
-- [ ] **now, M12 (item 1).** The patch of SP1's GPU server that its source suggests: wait for a shard's host traces before
+- [x] **M12 (item 1), done 28 Nov 2026: no gain measured.** The patch of SP1's GPU server that its source suggests: wait for a shard's host traces before
       taking the card's permit, so that another proof can use the card meanwhile
       (`../research/evidence/sp1-findings.md`, section H15). *Why:* with eight core workers the permit is held
       98.8 to 99.5 % of the proving time, but the GPU's mean utilisation was 74 to 76 % in the samples; how much
@@ -103,7 +102,13 @@ Open:
       `../patches/sp1-gpu-server-v6.10.0-permit.patch`; it applies to SP1's source at the release commit, and its
       two added functions compile and behave on their own. It was not built: the laptop has no CUDA, and
       part B, which builds it on the rented machine and measures it, is not done.
-- [ ] **now, M12 (item 2).** Several requests in one proof. *Why:* the pass over the weight matrices, hashing the weights
+      *Result, 28 Nov 2026 (M12, part B):* built on the rented machine in 354 s and measured on 16 + 16 tokens,
+      both models: 0.996 times the time of the released server (derived from four proofs, one of each), with
+      the permit held 98.2 to 99.0 % of the time by either. A difference of 0.4 % between one run of each shows
+      nothing. Eight pinned buffers for the core prover took 1.029 times the patched build's own time. The
+      machine's script went on with the patched build, so the batches and the full requests of M12 are proofs
+      made with it, and the documents say so beside them. Whether to keep the patch is the owner's decision.
+- [x] **M12 (item 2), done 28 Nov 2026.** Several requests in one proof. *Why:* the pass over the weight matrices, hashing the weights
       file and the fixed cost of a proof are paid once per proof, and from 16 + 16 to 512 + 512 tokens proving
       grew 6.07 times where serving grew 74.3 times (derived, GPT-2 124M). SPEC-0002, section 10, says how the
       challenges would be shared; it was not built. *Moves up if:* a use needs many short requests. *Needs:*
@@ -115,13 +120,12 @@ Open:
       version field and the verifier takes one request file for each request. The inference-proofs documents do
       not require one proof per request and do not say outright that one proof may cover several
       (`../research/evidence/benchmark-batching.md`). `../research/runs/M12-exit-test.md`.
-- [ ] **later** (moved from next on 28 Nov 2026, D-017: left out of M12, because once requests are batched the
-      hash is paid once per batch and would save about one or two percent of a full request, estimate). The
-      weights file hashed with Poseidon2 instead of SHA-256. *Why:* hashing the weights is
-      2.32 % of the cycles of GPT-2's full request (derived, M7) and more of its prover gas, and it grows with
-      the model: Gemma 3 270M's file is 2.133 times as large. *Against it:* the commitment would no longer be
-      what `shasum -a 256` prints (D-009, D-011). The owner's decision; it changes both programs.
-- [ ] **now, M12 (item 3)** (moved from later on 28 Nov 2026, the owner's decision, D-017). Rework the check's
+      *Result, 28 Nov 2026 (M12, part B):* proved for both models: eight requests of 16 + 16 tokens in one proof
+      took 109.928 s per request for GPT-2 124M and 246.809 s for Gemma 3 270M, 4.883 and 4.708 times cheaper
+      than one such request proved alone on the same machine (derived, each of two proofs). Two full requests
+      of Gemma 3 270M in one run take 1.12 times less prover gas each in the executor; no batch of full requests
+      was proved. Not built: anything that decides which requests go into a proof.
+- [x] **M12 (item 3), done 28 Nov 2026** (moved from later on 28 Nov 2026, the owner's decision, D-017). Rework the check's
       pass over the head matrix, in an order that reuses memory within a shard. *Why:* for Gemma 3 270M's
       262,144 rows it touches new memory words in every shard, and the proofs took 1.498 and 1.186 times
       GPT-2's time scaled by prover gas (derived; `../research/evidence/sp1-findings.md`, section H16). It
@@ -131,12 +135,34 @@ Open:
       matrix of both models (measured). In the executor one request costs 1.0 to 5.7 % fewer cycles and 0.8 to
       3.1 % less prover gas than before (derived). What it was made for, fewer shards in a proof of Gemma 3 270M,
       the executor does not report: part B measures it. `../research/runs/M12-exit-test.md`.
-- [ ] **now, M12 (item 4)**, as the programs of M9 and M10 proved again on M12's machine. One proof of GPT-2
+      *Result, 28 Nov 2026 (M12, part B):* on one machine, 16 + 16 tokens, against the program before: Gemma 3
+      270M's proof was cut into 1,230 shards where it had 1,873 and took 0.705 times the time; GPT-2 124M's
+      into 559 where it had 594, 0.953 times the time (derived, each of two proofs). With the programs of M12
+      the two models take the same seconds per unit of prover gas on that machine.
+- [x] **M12 (item 4), done 28 Nov 2026**, as the programs of M9 and M10 proved again on M12's machine. One proof of GPT-2
       124M on the kind of machine of Gemma's proofs. *Why:* the two models were
       proved on different machines, so how much of the 2.115 between the two full requests is the machine is
       not known. Needs a rented GPU: a stated cost and a go-ahead first.
       *State, 28 Nov 2026 (M12, part A):* not done; it is part B. The baseline commit, built in a fresh clone,
       gives the programs of M9 and M10 byte for byte, and the script that proves them on the machine is written.
+      *Result, 28 Nov 2026 (M12, part B):* the programs of M9 and M10 proved 16 + 16 tokens on M12's machine in
+      567.112 s and 1,652.159 s, 1.328 and 1.191 times their times at M9 and M10 (derived, one proof on each
+      machine). With both models on one machine and the programs of M12, Gemma 3 270M's full request took 1.767
+      times GPT-2 124M's time for 1.780 times the prover gas: the 2.115 between the proofs of M10 and M9 was the
+      machine and the pass that item 3 changed, as far as one pair of proofs shows.
+
+Open:
+
+- [ ] **later** (moved from next on 28 Nov 2026, D-017: left out of M12, because once requests are batched the
+      hash is paid once per batch and would save about one or two percent of a full request, estimate). The
+      weights file hashed with Poseidon2 instead of SHA-256. *Why:* hashing the weights is
+      2.32 % of the cycles of GPT-2's full request (derived, M7) and more of its prover gas, and it grows with
+      the model: Gemma 3 270M's file is 2.133 times as large. *Against it:* the commitment would no longer be
+      what `shasum -a 256` prints (D-009, D-011). The owner's decision; it changes both programs.
+- [ ] **later.** The same proofs on a machine with more CPUs for its container. *Why:* the control of M12
+      showed its machine, with a quota of 30.72 CPUs, proving the same program 1.328 times as slowly as M9's,
+      which had 40.96; M9 itself found the CPUs to be what the card waited for. *Moves up if:* the headline
+      multiple matters more than the next stage. Needs a rented GPU: a stated cost and a go-ahead first.
 - [ ] **later.** Serve the models with a tuned set-up, or find out what serving waited for. *Why:* the GPU was
       at 90 % utilisation or more in 4 of 1,335 samples of GPT-2's serving run (measured, count derived), so the
       serving side of the multiple may be slow, which makes the multiple look better than it is. Needs a GPU.

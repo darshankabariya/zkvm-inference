@@ -667,3 +667,46 @@ shows nothing about changes that were not tried.
 Python oracle); `host/tests/batch.rs` (natively, the six synthetic models); `sp1/tests/batch.rs` (in the
 guest, both modes, the tamper cases, a batch against its requests alone); `verifier/tests/compare.rs`;
 `convert/tests/test_check.py` (the Python oracle on a batch).
+
+### The programs of M12 on a GPU (part B)
+
+On 28 Nov 2026 one rented machine with one NVIDIA L40S ran `scripts/m12-gpu-all.sh` from the bundle of
+`scripts/m12-bundle.sh`: two checkouts (this one and the baseline commit `69d6616`, for the control), the
+patched GPU server built from SP1's source with `patches/sp1-gpu-server-v6.10.0-permit.patch`, and then
+one proof after another with the settings of M9's configuration R5, each verified on the machine. The
+laptop copied the machine's archive after every step and verified every proof again with
+`scripts/m12-verify.sh` (no GPU, no weights, no hints, no prover). Measured, one proof each
+(`research/runs/M12-exit-test.md`, part B; `python3 -I model/m12_stage2.py --proofs` derives the rest):
+
+| Run | GPT-2 124M | Gemma 3 270M |
+|---|---|---|
+| The program before M12, 16 + 16 tokens, the released server (the control) | 567.112 s, 594 shards | 1,652.159 s, 1,873 shards |
+| The program of M12, the same request and server | 540.375 s, 559 shards | 1,165.405 s, 1,230 shards |
+| The same with the patched server | 536.780 s | 1,162.088 s |
+| Eight requests of 16 + 16 tokens in one proof, the patched server | 879.427 s, 109.928 s per request | 1,974.469 s, 246.809 s per request |
+| The full request of 512 + 512 tokens, the patched server | 3,185.269 s, 3,507 shards | 5,627.036 s, 6,205 shards |
+
+What these show, and what they do not:
+
+- **Item 3** cut Gemma's proof of 16 + 16 tokens into 0.657 times the shards and it took 0.705 times the
+  time, for 0.969 times the prover gas: the pass over the head matrix of 262,144 rows no longer meets new
+  words of memory at every step (H16). For GPT-2 124M, whose largest matrix has 50,257 rows, 0.941 times the
+  shards and 0.953 times the time. Each ratio is of two runs.
+- **Item 1**, the patched server, made no difference that one run of each can show: 0.996 times the time
+  over both models, with the permit held 98 % to 99 % of the time by either server. The machine's script
+  went on with the patched one because its sum was the smaller, so the batches and the full requests are
+  proofs made with the patched server. That server is not SP1's code and Succinct Labs has not reviewed
+  it; the zkVM, its proof system and its verifier are SP1's own.
+- **Item 2**: a request of a batch of eight cost 4.883 (GPT-2 124M) and 4.708 (Gemma 3 270M) times less
+  proving time than one such request alone, a little under the 5.125 and 5.107 times of the prover gas.
+- **The machine** took 1.328 (GPT-2 124M) and 1.191 (Gemma 3 270M) times as long on the programs before M12
+  as the machines of M9 and M10 had on the same request with the same settings; its container had a quota
+  of 30.72 CPUs. A time of M12 beside a time of M9 or M10 is of another program and another machine.
+
+`scripts/m12-verify.sh RESULTS --baseline FOLDER` requires, for a proof of one request, `VERIFIED` and ten
+changed copies refused (`scripts/m5-gpu-verify.sh`); for a proof of eight requests, `VERIFIED` with every
+request named in order, and a refusal with the first two exchanged, with the last left out, with the first
+named once more, with a reply token of the last changed, with one bit of the proof changed, and by the other
+model's build of the verifier; for a proof of the control, the same ten cases with the code of the baseline
+commit, and a refusal for its program by the verifier of this checkout. **No security claim**: a refusal
+shows that this change was refused.

@@ -72,6 +72,7 @@ python3 -I model/m10_gemma3.py --tamper >/dev/null
 python3 -I model/m10_touched.py >/dev/null
 python3 -I model/m12_stage2.py >/dev/null
 python3 -I model/m12_stage2.py --touched >/dev/null
+python3 -I model/m12_stage2.py --proofs >/dev/null
 python3 -I model/public.py --check >/dev/null
 python3 -I model/figures.py --check >/dev/null
 echo "ok"
@@ -118,13 +119,14 @@ step "8/18 the guest in SP1's executor, in mode plain and in mode checked, equal
 python3 -I model/guest_loops.py >/dev/null
 echo "ok: model/guest_loops.py reads the guest's disassembly"
 
-step "9/18 the verifier on files that are no proofs and on forged ones, and its comparison of claims; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/serving.py on made-up lines and the serving scripts (crates/verifier, tests/m5, tests/serving)"
+step "9/18 the verifier on files that are no proofs and on forged ones, and its comparison of claims; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/m12_proofs.py on a made-up record; model/serving.py on made-up lines and the serving scripts (crates/verifier, tests/m5, tests/serving)"
 (cd crates/verifier && cargo test --release)
 # The second verifier (milestone M10) is the same sources, by symbolic links, built with the program
 # file of the second guest: the same tests must pass in it.
 (cd crates/verifier-gemma3 && cargo test --release)
 python3 -I tests/m5/test_scripts.py
 python3 -I tests/m5/test_m5_proof.py
+python3 -I tests/m5/test_m12_proofs.py
 python3 -I tests/serving/test_serving.py
 
 if [ "$QUICK" = 1 ]; then

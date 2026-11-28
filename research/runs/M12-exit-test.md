@@ -1,30 +1,34 @@
 # Record of milestone M12: Stage 2 complete
 
-**State, 28 Nov 2026: part A passed; part B was not started.** Milestone M12 of `plan/BUILD-PLAN.md` has four
-items on both architectures. Part A, on the development machine and at no cost, built and measured two of them
-in SP1's executor and made a third ready. Part B, on a rented machine, makes every proof and measures the other
-two; the session that did part A could not start it, for the reason given under "Part B" below. Nothing was
-rented and nothing was proved on a GPU. Until part B is recorded here, **the exit test of M12 is not met**.
+**State, 28 Nov 2026: parts A and B are done, and every proof of part B is verified on the laptop.** Milestone
+M12 of `plan/BUILD-PLAN.md` has four items on both architectures. Part A, on the development machine and at no
+cost, built and measured two of them in SP1's executor and made a third ready. Part B, on one rented machine
+with one NVIDIA L40S, proved the programs before M12 again (item 4, the control), the programs of M12 with
+SP1's released GPU server and with a patched build of it (item 1), a batch of eight requests of each model
+(item 2), and the full request of 512 + 512 tokens of each model, and served both models on the same machine.
+The table "What the exit test asks" below says where each requirement is shown.
 
 No security claim is made for anything in this record. `specs/SPEC-0002-checked-matmul.md` is a draft that
-nobody has reviewed; a tamper case that passes shows that one change was refused, and nothing about changes
-that were not tried. Gemma 3 270M is Google's model, released under the Gemma Terms of Use
+nobody has reviewed; a tamper case or a refused proof shows that one change was refused, and nothing about
+changes that were not tried. Gemma 3 270M is Google's model, released under the Gemma Terms of Use
 (https://ai.google.dev/gemma/terms) with the Gemma Prohibited Use Policy; `scripts/m10-setup.sh` downloads it,
 and whoever runs that script is bound by both.
 
 Every number below is measured, with its command in the transcript, or derived by `model/m12_stage2.py` from
-the transcript, or called an estimate. The planning session's expectations in the plan were estimates; where
-part A measured the same thing, the measurement stands in their place, and where it did not, they stay
-estimates.
+the transcript (section 18), or called an estimate or a projection. One proof was made of each run: a ratio
+between two runs is of two proofs. **The batches and the full requests of part B were proved with a patched
+build of SP1's GPU server** (item 1); that build is not SP1's code and Succinct Labs has not reviewed it. The
+zkVM, its proof system and its verifier are SP1's own, and every proof here was accepted by SP1's verifier
+crate as published.
 
 ## The four items
 
 | Item | What | State | Where |
 |---|---|---|---|
-| 1 | SP1's GPU server takes the card's permit only when a shard's traces are ready | **made ready, not run**: the patch is written and applies to SP1's source at the release commit; its added functions compile and behave on their own; not built (no CUDA here) | section 4 of the transcript |
-| 2 | Several requests in one proof | **built and measured in the executor, not proved on a GPU**: both models; CPU proofs of a batch on a synthetic model of each architecture | sections 2 and 6 |
-| 3 | The check's pass over a weight matrix in an order that reuses memory | **built and measured in the executor**: every value the same as in the old order; cycles and prover gas of both models; its effect on the shards of a proof not measured | sections 2 and 6 |
-| 4 | A control on the machine of the proofs | **not done**: it is part B. The baseline commit builds the programs of M9 and M10 byte for byte, in a fresh clone | section 3 |
+| 1 | SP1's GPU server takes the card's permit only when a shard's traces are ready | **done and measured: no difference that one run of each can show.** The patched server built on the machine in 354 s; on 16 + 16 tokens its two proofs took 0.996 times the time of the released server's two (1,698.868 s against 1,705.780 s), with the permit held 98 % to 99 % of the time by either | sections 4, 8, 9, 12 |
+| 2 | Several requests in one proof | **done and measured:** eight requests of 16 + 16 tokens in one proof cost 109.928 s (GPT-2 124M) and 246.809 s (Gemma 3 270M) per request, 4.883 and 4.708 times less than one such request proved alone on the same machine | sections 2, 9, 13 |
+| 3 | The check's pass over a weight matrix in an order that reuses memory | **done and measured:** every value the same as in the old order; on 16 + 16 tokens the proof of GPT-2 124M was cut into 559 shards where the program before had 594 and took 0.953 times the time, and that of Gemma 3 270M into 1,230 where it had 1,873 and took 0.705 times the time | sections 2, 9, 11 |
+| 4 | A control on the machine of the proofs | **done:** the programs of M9 and M10, built again on the machine byte for byte, proved 16 + 16 tokens in 567.112 s and 1,652.159 s, 1.328 and 1.191 times the times of M9 and M10 on their machines | sections 3, 9 |
 
 ## Part A, on the laptop: passed
 
@@ -73,10 +77,10 @@ and M10.
 | Eight requests of 16 + 16 tokens: cycles; prover gas | 5,304,891,025; 6,593,252,486 PGU | 11,226,390,825; 14,308,624,935 PGU |
 | Per request | 663,111,378; 824,156,561 PGU | 1,403,298,853; 1,788,578,117 PGU |
 | Against one such request alone | 4.537 times fewer cycles, 5.125 times less gas | 4.627 times fewer cycles, 5.107 times less gas |
-| Two requests of 512 + 512 tokens: cycles; prover gas | 34,558,620,423; 38,746,818,382 PGU | not run here: more memory than the laptop has |
-| Per request, against one alone | 1.079 times fewer cycles, 1.106 times less gas | |
+| Two requests of 512 + 512 tokens: cycles; prover gas | 34,558,620,423; 38,746,818,382 PGU | 54,087,233,910; 68,027,953,745 PGU (on the rented machine, section 10: the laptop has not the memory) |
+| Per request, against one alone | 1.079 times fewer cycles, 1.106 times less gas | 1.108 times fewer cycles, 1.122 times less gas |
 | The part of a run that does not grow with its requests, 16 + 16 tokens | 2,680,580,121 cycles, 89.1 % of one request alone | 5,817,016,278 cycles, 89.6 % |
-| The same, 512 + 512 tokens | 2,737,022,187 cycles, 14.7 % | |
+| The same, 512 + 512 tokens | 2,737,022,187 cycles, 14.7 % | 5,846,549,292 cycles, 19.5 % |
 
 The tamper cases of a batch of eight requests, in the guest: 8 of 8 for GPT-2 124M and
 8 of 8 for Gemma 3 270M ended as expected: the number of requests changed in the bytes
@@ -103,71 +107,193 @@ request the models' own code between the products is 36.95 % of GPT-2 124M's cyc
 270M's. Per position Gemma's takes 1.38 times as many cycles, for a model of other sizes, which is not a
 comparison of one thing changed. Nothing was changed for it.
 
-## Part B, on a rented machine: not started
+## Part B, on a rented machine: done
 
-The prompt of M12 gives the owner's go-ahead for the rentals in advance, within a cap, and tells the session not
-to wait for a yes. The session wrote the cost statement and issued the command that rents a machine. **The tool
-the session runs in refused that command**: its permission layer does not let a session rent on its own. The
-session did not look for a way round it. This is the case the prompt provides for ("something needs my
-decision ... stop that part, leave the work committed on its branch ... write the question down").
+**How it was run.** The session's first command to rent a machine was refused by the permission layer of the
+tool it runs in; the owner then gave the go-ahead in the session, and one machine was rented, once. The laptop
+started one script there, `scripts/m12-gpu-all.sh`, from the bundle of `scripts/m12-bundle.sh` at commit
+`6a1b4f78b3f93c9b0844609a345172750e001175`, copied the machine's archive after every step and held each copy
+to the SHA-256 the machine wrote beside it. The script ended with `M12 ALL DONE: 13 runs ended with a verified
+proof` after 24,438 s, 6.79 hours, against the 6.34 machine-hours of the cost statement (8.24 with its margin
+of 30 %). The machine was given back once the last archive was on the laptop, and the rental tool's own
+listing then showed no instance. Nothing of the rental is in this file.
 
-- **Nothing was rented, and nothing was spent.** No instance existed before or after (checked with the rental
-  tool's own listing).
-- **The cost statement** (part A, step 8), in machine-hours, since no price is recorded in a tracked file
-  (`plan/DECISIONS.md`, D-014): the list of part B is estimated at **6.34 machine-hours, 8.24 with a margin of
-  30 %** (`python3 -I model/m12_stage2.py`, last table; projected from the executor's prover gas at the seconds
-  per unit of gas of the proofs of M9 and M10, with estimates for the set-up, the executor run and the serving
-  runs). At the hourly price of the offers seen that day the estimate with its margin was inside the cap; the
-  figures are in the session's report, not here.
-- **What is ready**: `scripts/m12-bundle.sh` packs both checkouts' programs, both weights files and the
-  machine's script; `scripts/m12-gpu-all.sh` runs on the machine by itself: the set-up of two checkouts, the
-  patched server's build with a limit of 45 minutes, the smallest proof, the control (item 4), the new programs
-  with the released and the patched server (item 1), a batch of eight for both models, two full requests of the
-  second model in the executor, the full requests, and both serving runs, with one archive of results after
-  every step. It was read through and its syntax checked; it has not run.
-- **The question for the owner**: allow the session to rent (and to reach the machine), or rent the machine
-  yourself and hand the session its address; then part B, the verification of every proof on the laptop, the
-  results in `RESULTS.md` and the README, the release's files, the two verifier agents and the pull request
-  follow.
+**The machine** (section 8): one NVIDIA L40S (46,068 MiB, driver 615.71.09), Intel Xeon Gold 6430, 128 CPUs
+visible with a quota of 30.72 for the container, Linux 5.15.0-176. SP1 6.10.0, M9's configuration R5 for every
+proof (`SP1_WORKER_NUM_CORE_WORKERS=8`, `SP1_WORKER_USE_FIXED_PK=true`,
+`SP1_WORKER_VERIFY_INTERMEDIATES=false`). Both checkouts' guest programs were built again there and are the
+recorded files; the hints made there are those of the laptop. In every proof the container's quota held the
+processes back in some periods (the lines `CONTAINER`, `throttled_periods`), with 15.63 to 17.97 CPUs in use
+on average over a proof.
+
+**Every proof of the machine** (measured: times, sizes, shards, the permit; one proof each):
+
+| Run | Program | Request | GPU server | GPT-2 124M | Gemma 3 270M |
+|---|---|---|---|---|---|
+| Control (item 4) | before M12 (M7, M10) | 16 + 16 | released | 567.112 s, 594 shards | 1,652.159 s, 1,873 shards |
+| Items 2 and 3 | M12 | 16 + 16 | released | 540.375 s, 559 shards | 1,165.405 s, 1,230 shards |
+| Item 1 | M12 | 16 + 16 | patched | 536.780 s, 559 shards | 1,162.088 s, 1,230 shards |
+| Item 1, the patch's change switched off | M12 | 16 + 16 | patched, `SP1_GPU_PERMIT_AFTER_HOST_TRACES=0` | 537.863 s | not run |
+| Item 1, eight pinned buffers | M12 | 16 + 16 | patched, `SP1_GPU_CORE_PINNED_BUFFERS=8` | 552.497 s | not run |
+| Item 2 | M12 | eight of 16 + 16 in one proof | patched | 879.427 s, 939 shards | 1,974.469 s, 2,143 shards |
+| The full request | M12 | 512 + 512 | patched | **3,185.269 s**, 3,507 shards, 1,276,763 bytes | **5,627.036 s**, 6,205 shards, 1,276,765 bytes |
+
+**Item 4, the control** (derived, each ratio of one proof on each machine). The programs of M9 and M10 on the
+request of 16 + 16 tokens, with the same settings and the released server, took 1.328 times (GPT-2 124M:
+567.112 s against 426.886 s at M9) and 1.191 times (Gemma 3 270M: 1,652.159 s against 1,387.265 s at M10) as
+long on this machine as on the machines of those milestones. They were cut into the same numbers of shards as
+there, 594 and 1,873. So a time of M12 beside a time of M9 or M10 is of another program **and** a slower
+machine; why this machine is slower is not established (its container has a quota of 30.72 CPUs; M9's machine
+had 40.96 and M10's 30.60).
+
+**Items 2 and 3, the programs of M12 against the programs before, one machine, the released server**
+(derived, each of two proofs):
+
+| 16 + 16 tokens | GPT-2 124M | Gemma 3 270M |
+|---|---|---|
+| Proving time | 0.953 times (-4.71 %) | 0.705 times (-29.46 %) |
+| Shards | 559 against 594: 0.941 times | 1,230 against 1,873: 0.657 times |
+| Prover gas, from part A | 0.972 times | 0.969 times |
+| Seconds per 10^9 PGU, before and with M12 | 130.460 and 127.930 | 175.217 and 127.594 |
+
+The pass over a weight matrix block after block (item 3) is what cut the shards: Gemma 3 270M's head matrix
+has 262,144 rows, and the pass column after column met new words of memory at every step
+(`research/evidence/sp1-findings.md`, section H16). With the programs of M12 the two models take the same
+seconds per unit of prover gas on this machine within 0.3 %, 127.930 and 127.594 for 10^9 PGU, where the
+programs before took 130.460 and 175.217. M10's finding that prover gas did not predict the proving time
+across the two programs was that pass.
+
+**Item 1, the patched GPU server** (derived, of four proofs, one of each). Over both models the patched
+server's proofs of 16 + 16 tokens took 0.996 times the time of the released server's (GPT-2 124M 0.993 times,
+Gemma 3 270M 0.997 times). The permit was held 98.2 % to 99.0 % of the proving time with either server
+(section 12), so under configuration R5 there was little idle time for the patch to remove; the estimate of
+the plan, "at most about a quarter and may be much less", is replaced by this. The patched build told to take
+the permit first, as the release does, took 537.863 s, and with eight pinned buffers 552.497 s, 1.029 times
+the patched build's own time: more pinned buffers did not help. A difference of 0.4 % between one run of each
+shows nothing either way. **The machine's script went on with the
+patched server**, by its rule "the patched server if its sum is smaller", so the batches and the full requests
+are proofs made with the patched build. Their proofs verify like every other proof.
+
+**Item 2, a batch of eight requests of 16 + 16 tokens in one proof** (derived, each ratio of two proofs, both
+with the patched server):
+
+| | GPT-2 124M | Gemma 3 270M |
+|---|---|---|
+| The batch | 879.427 s | 1,974.469 s |
+| Per request of the batch | 109.928 s | 246.809 s |
+| One such request proved alone | 536.780 s | 1,162.088 s |
+| Per request of the batch against one alone | 4.883 times cheaper | 4.708 times cheaper |
+| The same by the prover gas of part A | 5.125 times | 5.107 times |
+
+The verifier of each model accepted its batch with the eight requests named in order and refused the six
+changed cases that `scripts/m12-verify.sh` tries (section 13). On the full request a batch gains little: two
+requests of 512 + 512 tokens in one run take 1.106 (GPT-2 124M) and 1.122 (Gemma 3 270M) times less prover
+gas per request in the executor; no such proof was made.
+
+**The full request of 512 + 512 tokens, one request proved alone, both models on one machine** (times
+measured; the rest derived):
+
+| | GPT-2 124M | Gemma 3 270M |
+|---|---|---|
+| Proving, the program of M12, this machine, the patched server | 3,185.269 s | 5,627.036 s |
+| The proof | 1,276,763 bytes, SHA-256 `3744e4d86eafa7e5bfe9325c4b2c4260ba943afb60352838819c1f4b9db3bac2` | 1,276,765 bytes, SHA-256 `fae2bb09796ea87873b5720d1ca2867dcaa7e3db2405891d114d73a6264c5d50` |
+| Shards; at M9 and M10 | 3,507; 3,548 | 6,205; 6,858 |
+| Seconds per 10^9 PGU | 148.596 | 147.456 |
+| Proving at M9 and M10, the programs before, other machines | 2,484.701 s | 5,254.337 s |
+| This proof over that one | 1.282 times | 1.071 times |
+| That proof at the control's machine ratio (projected, from one pair of runs) | 3,301 s | 6,258 s |
+| This proof over that projection | 0.965 times | 0.899 times |
+| Served on this machine with vLLM 0.11.0, GPU-seconds per reply at full load | 3.2064 x 10^-2 | 4.4360 x 10^-2 |
+| **Multiple of serving cost, one request proved alone** | **9.93 x 10^4** | **1.27 x 10^5** |
+| The multiple at M9 and M10, with the serving runs of their records | 8.02 x 10^4 | 1.20 x 10^5 |
+
+- **The multiples of M12 are higher than those of M9 and M10**, 1.238 and 1.060 times, although the programs
+  are cheaper. The machine proved 1.328 and 1.191 times as slowly as the earlier ones by the control, and
+  served only 1.036 and 1.010 times as slowly: serving runs on the card, which is the same model of card,
+  and proving also needs the machine's CPUs. Against the earlier proofs at the control's ratio the programs of
+  M12 took 0.965 and 0.899 times the time (a projection, from one pair of runs on the short request).
+- **The two models on one machine**: Gemma 3 270M's full request took 1.767 times GPT-2 124M's time for 1.780
+  times the prover gas and 1.769 times the shards. At M9 and M10 it was 2.115 times the time for 1.784 times
+  the gas and 1.933 times the shards, on two machines; that comparison mixed the model, the machine and the
+  pass that item 3 changed. Two models and two programs: still not a comparison of one thing changed.
+- The plan expected, as estimates, "about 1.1 to 1.5 times faster for GPT-2 and 1.2 to 1.8 times for Gemma"
+  on the full request with all four items. The full request was not proved on this machine with the programs
+  before, so the nearest figures are the projection above, 0.965 and 0.899 times the time, and the measured
+  short request, 0.953 and 0.705 times: less than the plan expected on the full request. The plan's "per
+  request on short requests in batches of eight, about 3 to 5 times cheaper" is replaced by 4.883 and 4.708
+  times. As the plan said, Stage 2 does not change the order of magnitude.
+
+**Verified on the laptop** (section 13): `scripts/m12-verify.sh` on the machine's last archive ended with
+`M12 PROOFS VERIFIED: 12 proofs of the machine, 114 changed cases refused; 1 smallest proofs of a synthetic
+model not verified here`. Each proof of one request of a program of M12: `VERIFIED` against the commitment
+that the repository records, and ten changed copies refused, each for its reason. Each batch: `VERIFIED` with
+its eight requests in order, and six changed cases refused. Each proof of the control: the same ten cases with
+the code of the baseline commit, and refused for its program by the verifier of this checkout. No GPU, no
+weights, no hints, no prover.
+
+**The release `v0.1.0`, prepared and not created** (section 16): the two proofs of the full request are in the
+ignored folder `out/release-v0.1.0/` under their release names, their SHA-256 in `release/v0.1.0/SHA256SUMS`,
+and the notes in `release/v0.1.0/NOTES.md` with the Gemma notice and with what the patched server is. In a
+fresh clone `scripts/verify-release.sh` took 39.69 s, of which 20.34 s and 16.78 s built the two verifiers and
+0.34 s and 0.43 s verified the two proofs (measured, one run, the Rust crates already downloaded). The owner
+creates the release.
+
+**What part B did not do.** The full request was not proved with the released server or with the programs
+before M12 on this machine; no batch of full requests was proved; each proof was made once. What the card did
+inside the time the permit was held is not established, as at M9.
 
 ## What the exit test asks, and where it is shown
 
 | The exit test of `plan/BUILD-PLAN.md`, "Milestone M12" | State | Where |
 |---|---|---|
-| Each of the four items done and measured, or stopped by a stop rule with its reason | items 2 and 3 built and measured in the executor; item 1 made ready; item 4 not done. No stop rule of the plan fired; part B stopped on the permission above | this page |
-| Both models on new programs: the full request proved and verified with the new keys | **not done** (part B) | |
-| The proving times and multiples beside M9's and M10's | **not done** (part B) | |
-| The cost per request of a batch of 8 short requests | in the executor: section 6. As a proof: **not done** (part B) | section 6 |
-| The A/B of the GPU server | **not done** (part B) | |
-| The control on the same machine | **not done** (part B) | |
+| Each of the four items done and measured, or stopped by a stop rule with its reason | done; no stop rule fired | the table of the four items |
+| Both models on new programs: the full request proved and verified with the new keys | done: 3,185.269 s and 5,627.036 s, each verified on the laptop with ten changed cases refused | sections 9 and 13 |
+| The proving times and multiples beside M9's and M10's | done | "Part B" above; section 18 |
+| The cost per request of a batch of 8 short requests | done: 109.928 s and 246.809 s, 4.883 and 4.708 times cheaper than one alone | sections 9 and 18 |
+| The A/B of the GPU server | done: 0.996 times, no difference one run of each can show | sections 9, 12 and 18 |
+| The control on the same machine | done: 1.328 and 1.191 times the times of M9 and M10 | sections 9 and 18 |
+| The README says which figures were made with the patched server, what the patch changes, and that the zkVM, its proof system and its verifier are SP1's own | done | `README.md`, under its first table and in "Related work" |
 | The test that the new order of item 3 computes every value the old one did; the tamper cases of both models, batches included | done | section 2 |
 | The proofs of M9 and M10 still verify with the code of the baseline commit, in a fresh clone | done | section 3 |
-| A table of what M12 touched, by area | done, for part A | section 6 |
-| The new results in `RESULTS.md`, the README, `plan/ROADMAP.md` | part A's, in `RESULTS.md` and `plan/ROADMAP.md`; the README's results and figures wait for the proofs | |
-| The release `v0.1.0` prepared with M12's proofs | **not done** (part B) | |
-| `PUBLIC-RELEASE-CHECKLIST.md` re-checked on everything M12 added | done for part A | the checklist, "Re-checked at milestone M12" |
-| `scripts/test-all.sh --quick` passes in a fresh clone | done | section 5 |
-| Two verifier agents, each in a fresh clone | **not done**: they read the whole of M12, after part B | |
+| A table of what M12 touched, by area | done | section 18 |
+| The new results in `RESULTS.md`, the README's results, stages and figures, `plan/ROADMAP.md` | done | those files |
+| The release `v0.1.0` prepared with M12's proofs | done; not created | section 16; `release/v0.1.0/` |
+| `PUBLIC-RELEASE-CHECKLIST.md` re-checked on everything M12 added | done | the checklist, "Re-checked at milestone M12" |
+| `scripts/test-all.sh --quick` passes in a fresh clone | done, after part A and again after part B | sections 5 and 17 |
+| Two verifier agents, each in a fresh clone | see "The verifiers" below | |
+
+## The verifiers
+
+Two verifier agents that did not build M12 read it, each in a fresh clone: not yet run when this text was
+written; their findings and what was changed for them are added here.
 
 ## Open, for the owner
 
-1. **Part B**, above.
-2. **Item 3 is more than a reordering.** The plan says that item 3 only reorders memory reads. With the loop as
+1. **Which proofs the README leads with.** Its first table now shows M12's two proofs, the ones of the release,
+   both made on one machine: 9.93 x 10^4 and 1.27 x 10^5 times serving. The fastest proof of GPT-2 124M
+   remains M9's, 2,484.701 s on another machine, 8.02 x 10^4 times; the README says so beside the table. If
+   the owner wants the best figure in the first table and the release's proofs below it, that is a change of
+   `headline` in `model/public.py` and of the table.
+2. **The release's proofs were made with the patched GPU server**, because the machine's rule chose it on a
+   difference of 0.4 %, which shows nothing. The notes and the README say so. Proofs of the full request made
+   with SP1's released server would need both proved again, 0.88 and 1.56 GPU-hours at this machine's times
+   and its set-up beside them: a stated cost and the owner's go-ahead first. Item 1 itself could be dropped from the roadmap as measured without gain under
+   configuration R5.
+3. **Item 3 is more than a reordering.** The plan says that item 3 only reorders memory reads. With the loop as
    it was, the new order adds a few instructions for each block and column and would have cost slightly more
    cycles than the old one, which the plan's stop rule forbids. The pass was therefore also written two rows a
    step: 35 instructions for two steps where there were 19 for one. Every value is the same integer, and the
    test compares them; the mathematics of the check did not change. If the owner wants the pure reordering, it
    is one function (`block_column` in `crates/check/src/field.rs`), and both programs change again.
-3. **The attention checks of a batch share their challenge vectors.** The plan says that the attention checks
+4. **The attention checks of a batch share their challenge vectors.** The plan says that the attention checks
    stay per request. They do, in their sums; the challenge vector of a check is, as before, a function of the
    seed and the label alone, so the requests of a batch use the same vector, as the positions of one request
    always did. Giving each request its own vectors would change the derivation of SPEC-0002, section 6. No
    security claim is made either way; the sketch of section 9 does not cover batches.
-4. **Whether the benchmark counts a proof of several requests** is not settled by its documents
+5. **Whether the benchmark counts a proof of several requests** is not settled by its documents
    (`research/evidence/benchmark-batching.md`). It matters to an adapter, which this repository does not have.
-5. **The README's "Check a real proof yourself"** names the proofs of M9 and M10, which the verifiers of this
-   branch refuse for their program (section 2, step 6); they verify at commit `69d6616`. It is rewritten when
-   M12's proofs exist.
+6. **A machine with more CPUs for its container** is what the control points at: this machine proved the same
+   program 1.328 times as slowly as M9's. Proving both models again on such a machine is not part of M12.
 
 ## How to read it
 
@@ -1863,11 +1989,1541 @@ ALL TESTS PASSED
 EXIT 0
 ```
 
-### 6. The figures derived
+### 6. The figures derived: moved to section 18
 
-The first block is derived from section 2 of this record. The second counts what M12 touched up to the commit
-named in its command, the last one before this record's final edit; the record itself is in it as it stood
-then.
+When part A was recorded, this section held the figures derived from it. They are derived again from the whole
+record, part B included, in section 18.
+
+
+### 7. Part B: the files of the rented machine
+
+The machine ran one script, `scripts/m12-gpu-all.sh`, from the bundle that `scripts/m12-bundle.sh` made at
+commit `6a1b4f78b3f93c9b0844609a345172750e001175`, and packed its results into one archive after every step,
+which the laptop copied each time and held to the SHA-256 that the machine wrote beside it. The commits after
+that one changed no guest program, no crate and no script that the machine ran: they are scripts of the laptop,
+`model/` and documents. The sections below are from the last archive. What is not tracked, with its SHA-256:
+the proof files (the list of section 9) and the output of each proving command, compressed with `xz`, which
+holds SP1's lines at level debug that sections 11 and 12 are derived from.
+
+```
+16559fbe55a18e1cf00055efeff158e0e3aef2c7146142ea68d5341845be0503      413860  work/baseline/zkvm-inference/out/m12/gpt2/gpu-16x16-20261128T044910Z.prove.txt.xz
+d3d71930f9c159557aff5f12007796b4a46d4f6ef82ac0417defb8472d4aeb4c     1195168  work/baseline/zkvm-inference/out/m12/gemma3/gpu-16x16-20261128T045900Z.prove.txt.xz
+18f6b612a26437b81c8cc2480155e58a3a6263a36fc8ae758ceff2a1585baed0      395580  work/zkvm-inference/out/m12/gpt2/gpu-16x16-20261128T052658Z.prove.txt.xz
+131fff69052e82ab74ff1042cd78a1382071fdfbaf471b417be43b1f67241ff3      831680  work/zkvm-inference/out/m12/gemma3/gpu-16x16-20261128T053621Z.prove.txt.xz
+f41658aa993a05addf1bc6a9ea353ef6d0be7ff611bce1d80de578ba57fac0a3      397016  work/zkvm-inference/out/m12/gpt2/gpu-16x16-20261128T055611Z.prove.txt.xz
+8d5c9864711bdcb416cb805a75b0092696c40ee950c607cf275ecd51028125cf      834080  work/zkvm-inference/out/m12/gemma3/gpu-16x16-20261128T060530Z.prove.txt.xz
+c9b37866912c166bc10858bd1a8cdda9e7f513ca776461cc071f0108729e625a      395320  work/zkvm-inference/out/m12/gpt2/gpu-16x16-20261128T062520Z.prove.txt.xz
+23a22fa6eff39742d82e5c4842ce90ea9a1756ee7d1436c9230a4dc208bcd9d3      398032  work/zkvm-inference/out/m12/gpt2/gpu-16x16-20261128T063442Z.prove.txt.xz
+681470a839aea4f29b88cb74890e73dfe0e1573a95f0d11f0c4018d273df5c92      705760  work/zkvm-inference/out/m12/gpt2/gpu-8x16x16-20261128T064424Z.prove.txt.xz
+29f0439b2c6175edda95309b01b5325d338081de04b3ee7080a8f89324498a85     1502868  work/zkvm-inference/out/m12/gemma3/gpu-8x16x16-20261128T065936Z.prove.txt.xz
+21a58e97333a51c9b2196afa2fd5ba39d3c212600b0aa19b108310a509ffa327     2638396  work/zkvm-inference/out/m12/gpt2/gpu-512x512-20261128T075644Z.prove.txt.xz
+4dea874203adb972320af7244315d1ca9fac2b5d5edc009f46895d40dadd1f13     4343604  work/zkvm-inference/out/m12/gemma3/gpu-512x512-20261128T085054Z.prove.txt.xz
+```
+
+The bundle's files, held on the machine to the SHA-256 they left the laptop with (`results/bundle-sums.txt`):
+
+```
+baseline-commit.txt: OK
+baseline-guests/intgemma3-guest: OK
+baseline-guests/intgpt2-guest: OK
+baseline.tar: OK
+commit.txt: OK
+gas.lines: OK
+gemma3-int.bin: OK
+gpt2-int.bin: OK
+hints.lines: OK
+intgemma3-guest: OK
+intgpt2-guest: OK
+m12-gpu-all.sh: OK
+repo.tar: OK
+requests/smallest.hints.bin: OK
+requests/smallest.txt: OK
+```
+
+
+### 8. The machine and its set-up
+
+The first lines of the machine's log, `results/m12-all.log`: the card, the CPUs and the container's quota (its
+two numbers are microseconds of CPU time per period and the period: 30.72 CPUs), the two checkouts with their
+programs built again and held to the recorded files, the hints, and the build of the patched GPU server (item 1)
+from SP1's source at tag `v6.10.0` with `patches/sp1-gpu-server-v6.10.0-permit.patch`.
+
+```
+M12 part B, 2026-11-28T04:38:39Z; the cap: 28800 s
+NVIDIA L40S, 46068 MiB, 615.71.09
+machine: 128 CPUs online; the quota of the container: 3071999 100000
+CPU(s):                                  128
+Model name:                              Intel(R) Xeon(R) Gold 6430
+Thread(s) per core:                      2
+Core(s) per socket:                      32
+Socket(s):                               2
+CPU(s) scaling MHz:                      43%
+NUMA node(s):                            2
+MemTotal:       528028708 kB
+MemAvailable:   489205924 kB
+memory.max of the container: 259536191488
+/dev/shm: 65011712 KiB
+Linux 5.15.0-176-generic x86_64
+== 2026-11-28T04:38:42Z set-up: the checkout of milestone M12
+the bundle's files have their SHA-256 (15 files)
+commit of M12: 6a1b4f78b3f93c9b0844609a345172750e001175; baseline commit: 69d6616ee1dc97ba6e3f56a92dd45eb7362d6438
+rustc 1.99.0 (b940084d7 2026-09-28)
+sp1-gpu-server --version: 6.10.0
+PROGRAM bytes=206464 sha256=7a0edb4884947c4f130abf306d0d6824838587b7113274ca730d7afe5b2b08ae
+IDENTICAL: the program and its verifying key, computed on this machine, are the recorded ones
+PROGRAM bytes=223344 sha256=452ebb60747c0d6c26af8822b7df122c86e9073560834ae8d6f6898621e420db
+IDENTICAL: the second program and its verifying key, computed on this machine, are the recorded ones
+SET UP. Next: scripts/m5-gpu-run.sh
+the released GPU server: 263979648 bytes, sha256 4043fe250c471515e144f4ae722b7ea3afd9bdc257609d3bcd9fea6247f74537
+DONE setup-new
+== 2026-11-28T04:42:20Z set-up: the baseline checkout and the patched GPU server, side by side
+PROGRAM bytes=202456 sha256=c64603471a2f996f8e8e6346e4a3ed94b9b4cde67b4e90ee42d1547705494a5c
+IDENTICAL: the program and its verifying key, computed on this machine, are the recorded ones
+PROGRAM bytes=218040 sha256=186a2761088478185817a846cc39c687b6b23c17bfcc4ddb66506af92a96ff63
+IDENTICAL: the second program and its verifying key, computed on this machine, are the recorded ones
+SET UP. Next: scripts/m5-gpu-run.sh
+DONE setup-old
+    Finished `release` profile [optimized] target(s) in 9.20s
+    Finished `release` profile [optimized] target(s) in 8.30s
+intgpt2 witness: 9 positions, 30 threads, 0.00 s (weights file read before the clock started; writing BASELINE/out/m12/gpt2/requests/smallest.hints.bin included)
+intgpt2 witness: 9 positions, 30 threads, 0.00 s (weights file read before the clock started; writing out/m12/gpt2/requests/smallest.hints.bin included)
+intgpt2 witness: 9 positions, 30 threads, 0.00 s (weights file read before the clock started; writing BASELINE/out/m12/gemma3/requests/smallest.hints.bin included)
+intgpt2 witness: 9 positions, 30 threads, 0.00 s (weights file read before the clock started; writing out/m12/gemma3/requests/smallest.hints.bin included)
+IDENTICAL: the hints made here are those of the laptop's lines, for every run
+DONE hints
+nvcc: Build cuda_12.8.r12.8/compiler.35583870_0
+cmake: cmake version 3.28.3
+go: go version go1.22.2 linux/amd64
+rustc before SP1's toolchain file is read: rustc 1.99.0 (b940084d7 2026-09-28)
+SP1 at v6.10.0, commit d83ed91f96701209613720708f36ffce0e98ed33
+patch applied:  2 files changed, 55 insertions(+), 1 deletion(-)
+sp1 v6.10.0 d83ed91f96701209613720708f36ffce0e98ed33
+patch sha256 6d03359efa4e95ac6ca6b9780f1863d5b7be48b2da5900f91bbac2c25bd145d4
+rustc rustc 1.100.1 (20ddd0171 2026-11-25)
+nvcc Build cuda_12.8.r12.8/compiler.35583870_0
+cmake cmake version 3.28.3
+server bytes 262997088 sha256 e553bfd52d7c7896becc2e17e2b8a773c8f9f080d8dfdb522d3b9c380b366b3a
+server --version: 6.10.0
+seconds 354
+SERVER BUILT: BUNDLE/server/sp1-gpu-server.patched (354 s)
+DONE server-built
+```
+
+
+### 9. The runs
+
+The rest of the machine's log. Each run starts with a line `== TIME run LABEL: MODEL REQUEST, the SERVER GPU
+server (sha256 ...)` and ends with `DONE run LABEL` once its proof was made and verified on the machine;
+`RESULT prove` has the proving time (`prove_s`). `CONTAINER` and `CPU` are the samples of
+`scripts/m5-gpu-run.sh` (the CPUs in use, and the periods in which the container's quota held the processes
+back); `RUN` has the settings. `model/m12_proofs.py` reads this section.
+
+```
+== 2026-11-28T04:48:46Z the smallest proof
+== 2026-11-28T04:48:46Z run m12-smallest: gpt2 smallest, the released GPU server (sha256 4043fe250c471515e144f4ae722b7ea3afd9bdc257609d3bcd9fea6247f74537)
+AFFINITY proof=smallest prove=0-127 gpu_server=0-127
+CONTAINER proof=smallest samples=3 mean_cpus=1.15 periods=154 throttled_periods=0 throttled_s=0.000
+CPU proof=smallest samples=3 mean_cpu_busy_percent=1.3 mean_gpu_server_cpu_percent=80.1 mean_prove_cpu_percent=4.4
+GPU RUN DONE: 1 proof(s) made and verified, 21 s
+RESULT prove prover=cuda kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 hints_bytes=8144 cycles=not-counted gas=not-counted client_s=1.216 setup_s=14.973 prove_s=2.784 sp1_verify_s=0.131 peak_rss_bytes=41418752 gpu_server_peak_rss_bytes=12567068672 proof_bytes=1272703 public_values_bytes=134 vkey=0x00367bc866312a25d0d138a577695815130880f4ba811b03f1c12ae7b6dada82 requests=1
+RUN proof=smallest label=m12-smallest cpus=all cpu_list=all cpus_allowed=128 cpu_quota=30.72 env=RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug env=SP1_WORKER_VERIFY_INTERMEDIATES=false env=SP1_WORKER_USE_FIXED_PK=true env=SP1_WORKER_NUM_CORE_WORKERS=8
+SAMPLES proof=smallest prover=cuda samples=4 gpu_mem_mib=6265 gpu_util_percent=2 gpu_server_rss_kib=11685916 prove_rss_kib=38808
+SERVER-ENV proof=smallest RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug SP1_WORKER_NUM_CORE_WORKERS=8 SP1_WORKER_USE_FIXED_PK=true SP1_WORKER_VERIFY_INTERMEDIATES=false
+VERIFIED
+DONE run m12-smallest
+== 2026-11-28T04:49:07Z the control (item 4): the programs of M9 and M10, the released server
+== 2026-11-28T04:49:09Z run control-gpt2: gpt2 16x16, the released GPU server (sha256 4043fe250c471515e144f4ae722b7ea3afd9bdc257609d3bcd9fea6247f74537) --skip-smallest
+AFFINITY proof=16x16 gpu_server_children: sp1-native-runn=0-127
+AFFINITY proof=16x16 prove=0-127 gpu_server=0-127
+CONTAINER proof=16x16 samples=113 mean_cpus=17.80 periods=5813 throttled_periods=708 throttled_s=161.547
+CPU proof=16x16 samples=113 mean_cpu_busy_percent=14.5 mean_gpu_server_cpu_percent=1775.6 mean_prove_cpu_percent=0.6
+GPU RUN DONE: 1 proof(s) made and verified, 587 s
+RESULT prove prover=cuda kind=compressed mode=checked prompt=16 reply=16 weights_bytes=128057104 hints_bytes=15317056 cycles=not-counted gas=not-counted client_s=0.901 setup_s=14.823 prove_s=567.112 sp1_verify_s=0.127 peak_rss_bytes=455290880 gpu_server_peak_rss_bytes=30237507584 proof_bytes=1272787 public_values_bytes=218 vkey=0x007b46b32debee84d48e2642f29d452132462ef8f89b5af7241da51cacc873b5
+RUN proof=16x16 label=control-gpt2 cpus=all cpu_list=all cpus_allowed=128 cpu_quota=30.72 env=RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug env=SP1_WORKER_VERIFY_INTERMEDIATES=false env=SP1_WORKER_USE_FIXED_PK=true env=SP1_WORKER_NUM_CORE_WORKERS=8
+SAMPLES proof=16x16 prover=cuda samples=114 gpu_mem_mib=27351 gpu_util_percent=100 gpu_server_rss_kib=28406892 prove_rss_kib=304080
+SERVER-ENV proof=16x16 RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug SP1_WORKER_NUM_CORE_WORKERS=8 SP1_WORKER_USE_FIXED_PK=true SP1_WORKER_VERIFY_INTERMEDIATES=false
+VERIFIED
+DONE run control-gpt2
+== 2026-11-28T04:58:59Z run control-gemma3: gemma3 16x16, the released GPU server (sha256 4043fe250c471515e144f4ae722b7ea3afd9bdc257609d3bcd9fea6247f74537) --skip-smallest
+AFFINITY proof=16x16 gpu_server_children: sp1-native-runn=0-127
+AFFINITY proof=16x16 prove=0-127 gpu_server=0-127
+CONTAINER proof=16x16 samples=325 mean_cpus=15.63 periods=16703 throttled_periods=1029 throttled_s=198.981
+CPU proof=16x16 samples=325 mean_cpu_busy_percent=12.8 mean_gpu_server_cpu_percent=1558.6 mean_prove_cpu_percent=0.4
+GPU RUN DONE: 1 proof(s) made and verified, 1676 s
+RESULT prove prover=cuda kind=compressed mode=checked prompt=16 reply=16 weights_bytes=273120524 hints_bytes=35213824 cycles=not-counted gas=not-counted client_s=1.161 setup_s=14.577 prove_s=1652.159 sp1_verify_s=0.132 peak_rss_bytes=930193408 gpu_server_peak_rss_bytes=30613258240 proof_bytes=1272789 public_values_bytes=220 vkey=0x00274bdb53a146a89d80dcc919c30db7d61fc5cc01f50b2004c9f147b03ef181
+RUN proof=16x16 label=control-gemma3 cpus=all cpu_list=all cpus_allowed=128 cpu_quota=30.72 env=RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug env=SP1_WORKER_VERIFY_INTERMEDIATES=false env=SP1_WORKER_USE_FIXED_PK=true env=SP1_WORKER_NUM_CORE_WORKERS=8
+SAMPLES proof=16x16 prover=cuda samples=326 gpu_mem_mib=27351 gpu_util_percent=100 gpu_server_rss_kib=28571396 prove_rss_kib=606816
+SERVER-ENV proof=16x16 RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug SP1_WORKER_NUM_CORE_WORKERS=8 SP1_WORKER_USE_FIXED_PK=true SP1_WORKER_VERIFY_INTERMEDIATES=false
+VERIFIED
+DONE run control-gemma3
+CONTROL prove_s gpt2=567.112 gemma3=1652.159
+== 2026-11-28T05:26:57Z the programs of M12 on 16 + 16 tokens, the released server
+== 2026-11-28T05:26:57Z run new-gpt2: gpt2 16x16, the released GPU server (sha256 4043fe250c471515e144f4ae722b7ea3afd9bdc257609d3bcd9fea6247f74537) --skip-smallest
+AFFINITY proof=16x16 gpu_server_children: sp1-native-runn=0-127
+AFFINITY proof=16x16 prove=0-127 gpu_server=0-127
+CONTAINER proof=16x16 samples=108 mean_cpus=17.87 periods=5550 throttled_periods=734 throttled_s=161.601
+CPU proof=16x16 samples=108 mean_cpu_busy_percent=14.6 mean_gpu_server_cpu_percent=1783.7 mean_prove_cpu_percent=0.6
+GPU RUN DONE: 1 proof(s) made and verified, 560 s
+RESULT prove prover=cuda kind=compressed mode=checked prompt=16 reply=16 weights_bytes=128057104 hints_bytes=15317056 cycles=not-counted gas=not-counted client_s=1.361 setup_s=15.086 prove_s=540.375 sp1_verify_s=0.125 peak_rss_bytes=456171520 gpu_server_peak_rss_bytes=29424721920 proof_bytes=1272795 public_values_bytes=226 vkey=0x00367bc866312a25d0d138a577695815130880f4ba811b03f1c12ae7b6dada82 requests=1
+RUN proof=16x16 label=new-gpt2 cpus=all cpu_list=all cpus_allowed=128 cpu_quota=30.72 env=RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug env=SP1_WORKER_VERIFY_INTERMEDIATES=false env=SP1_WORKER_USE_FIXED_PK=true env=SP1_WORKER_NUM_CORE_WORKERS=8
+SAMPLES proof=16x16 prover=cuda samples=109 gpu_mem_mib=27351 gpu_util_percent=100 gpu_server_rss_kib=27481828 prove_rss_kib=304824
+SERVER-ENV proof=16x16 RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug SP1_WORKER_NUM_CORE_WORKERS=8 SP1_WORKER_USE_FIXED_PK=true SP1_WORKER_VERIFY_INTERMEDIATES=false
+VERIFIED
+DONE run new-gpt2
+== 2026-11-28T05:36:21Z run new-gemma3: gemma3 16x16, the released GPU server (sha256 4043fe250c471515e144f4ae722b7ea3afd9bdc257609d3bcd9fea6247f74537) --skip-smallest
+AFFINITY proof=16x16 gpu_server_children: sp1-native-runn=0-127
+AFFINITY proof=16x16 prove=0-127 gpu_server=0-127
+CONTAINER proof=16x16 samples=230 mean_cpus=17.97 periods=11827 throttled_periods=1547 throttled_s=356.494
+CPU proof=16x16 samples=230 mean_cpu_busy_percent=14.6 mean_gpu_server_cpu_percent=1793.5 mean_prove_cpu_percent=0.5
+GPU RUN DONE: 1 proof(s) made and verified, 1189 s
+RESULT prove prover=cuda kind=compressed mode=checked prompt=16 reply=16 weights_bytes=273120524 hints_bytes=35213824 cycles=not-counted gas=not-counted client_s=0.912 setup_s=14.789 prove_s=1165.405 sp1_verify_s=0.129 peak_rss_bytes=931037184 gpu_server_peak_rss_bytes=31288492032 proof_bytes=1272797 public_values_bytes=228 vkey=0x006ff692da2f58b3aa0599fff3a8b2e7a315734b055e694649bb6ab498cf61e3 requests=1
+RUN proof=16x16 label=new-gemma3 cpus=all cpu_list=all cpus_allowed=128 cpu_quota=30.72 env=RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug env=SP1_WORKER_VERIFY_INTERMEDIATES=false env=SP1_WORKER_USE_FIXED_PK=true env=SP1_WORKER_NUM_CORE_WORKERS=8
+SAMPLES proof=16x16 prover=cuda samples=231 gpu_mem_mib=27383 gpu_util_percent=100 gpu_server_rss_kib=28276744 prove_rss_kib=909216
+SERVER-ENV proof=16x16 RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug SP1_WORKER_NUM_CORE_WORKERS=8 SP1_WORKER_USE_FIXED_PK=true SP1_WORKER_VERIFY_INTERMEDIATES=false
+VERIFIED
+DONE run new-gemma3
+NEW prove_s gpt2=540.375 gemma3=1165.405
+== 2026-11-28T05:56:11Z the patched server (item 1): the same two proofs
+== 2026-11-28T05:56:11Z run patched-gpt2: gpt2 16x16, the patched GPU server (sha256 e553bfd52d7c7896becc2e17e2b8a773c8f9f080d8dfdb522d3b9c380b366b3a) --skip-smallest
+AFFINITY proof=16x16 gpu_server_children: sp1-native-runn=0-127
+AFFINITY proof=16x16 prove=0-127 gpu_server=0-127
+CONTAINER proof=16x16 samples=107 mean_cpus=17.84 periods=5501 throttled_periods=761 throttled_s=159.264
+CPU proof=16x16 samples=107 mean_cpu_busy_percent=14.6 mean_gpu_server_cpu_percent=1780.0 mean_prove_cpu_percent=0.6
+GPU RUN DONE: 1 proof(s) made and verified, 556 s
+RESULT prove prover=cuda kind=compressed mode=checked prompt=16 reply=16 weights_bytes=128057104 hints_bytes=15317056 cycles=not-counted gas=not-counted client_s=1.249 setup_s=14.754 prove_s=536.780 sp1_verify_s=0.127 peak_rss_bytes=455700480 gpu_server_peak_rss_bytes=28725383168 proof_bytes=1272795 public_values_bytes=226 vkey=0x00367bc866312a25d0d138a577695815130880f4ba811b03f1c12ae7b6dada82 requests=1
+RUN proof=16x16 label=patched-gpt2 cpus=all cpu_list=all cpus_allowed=128 cpu_quota=30.72 env=RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug env=SP1_WORKER_VERIFY_INTERMEDIATES=false env=SP1_WORKER_USE_FIXED_PK=true env=SP1_WORKER_NUM_CORE_WORKERS=8
+SAMPLES proof=16x16 prover=cuda samples=108 gpu_mem_mib=27351 gpu_util_percent=100 gpu_server_rss_kib=27261464 prove_rss_kib=304236
+SERVER-ENV proof=16x16 RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug SP1_WORKER_NUM_CORE_WORKERS=8 SP1_WORKER_USE_FIXED_PK=true SP1_WORKER_VERIFY_INTERMEDIATES=false
+VERIFIED
+DONE run patched-gpt2
+== 2026-11-28T06:05:29Z run patched-gemma3: gemma3 16x16, the patched GPU server (sha256 e553bfd52d7c7896becc2e17e2b8a773c8f9f080d8dfdb522d3b9c380b366b3a) --skip-smallest
+AFFINITY proof=16x16 gpu_server_children: sp1-native-runn=0-127
+AFFINITY proof=16x16 prove=0-127 gpu_server=0-127
+CONTAINER proof=16x16 samples=230 mean_cpus=17.90 periods=11829 throttled_periods=1502 throttled_s=333.123
+CPU proof=16x16 samples=230 mean_cpu_busy_percent=14.6 mean_gpu_server_cpu_percent=1786.5 mean_prove_cpu_percent=0.4
+GPU RUN DONE: 1 proof(s) made and verified, 1188 s
+RESULT prove prover=cuda kind=compressed mode=checked prompt=16 reply=16 weights_bytes=273120524 hints_bytes=35213824 cycles=not-counted gas=not-counted client_s=1.016 setup_s=15.959 prove_s=1162.088 sp1_verify_s=0.130 peak_rss_bytes=930766848 gpu_server_peak_rss_bytes=30516047872 proof_bytes=1272797 public_values_bytes=228 vkey=0x006ff692da2f58b3aa0599fff3a8b2e7a315734b055e694649bb6ab498cf61e3 requests=1
+RUN proof=16x16 label=patched-gemma3 cpus=all cpu_list=all cpus_allowed=128 cpu_quota=30.72 env=RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug env=SP1_WORKER_VERIFY_INTERMEDIATES=false env=SP1_WORKER_USE_FIXED_PK=true env=SP1_WORKER_NUM_CORE_WORKERS=8
+SAMPLES proof=16x16 prover=cuda samples=231 gpu_mem_mib=27319 gpu_util_percent=100 gpu_server_rss_kib=28185156 prove_rss_kib=607140
+SERVER-ENV proof=16x16 RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug SP1_WORKER_NUM_CORE_WORKERS=8 SP1_WORKER_USE_FIXED_PK=true SP1_WORKER_VERIFY_INTERMEDIATES=false
+VERIFIED
+DONE run patched-gemma3
+PATCHED prove_s gpt2=536.780 gemma3=1162.088
+== 2026-11-28T06:25:19Z run patched-off-gpt2: gpt2 16x16, the patched GPU server (sha256 e553bfd52d7c7896becc2e17e2b8a773c8f9f080d8dfdb522d3b9c380b366b3a) --skip-smallest --env SP1_GPU_PERMIT_AFTER_HOST_TRACES=0
+AFFINITY proof=16x16 gpu_server_children: sp1-native-runn=0-127
+AFFINITY proof=16x16 prove=0-127 gpu_server=0-127
+CONTAINER proof=16x16 samples=108 mean_cpus=17.47 periods=5552 throttled_periods=735 throttled_s=158.169
+CPU proof=16x16 samples=108 mean_cpu_busy_percent=14.3 mean_gpu_server_cpu_percent=1742.9 mean_prove_cpu_percent=0.6
+GPU RUN DONE: 1 proof(s) made and verified, 560 s
+RESULT prove prover=cuda kind=compressed mode=checked prompt=16 reply=16 weights_bytes=128057104 hints_bytes=15317056 cycles=not-counted gas=not-counted client_s=1.355 setup_s=14.790 prove_s=537.863 sp1_verify_s=0.127 peak_rss_bytes=455446528 gpu_server_peak_rss_bytes=30913867776 proof_bytes=1272795 public_values_bytes=226 vkey=0x00367bc866312a25d0d138a577695815130880f4ba811b03f1c12ae7b6dada82 requests=1
+RUN proof=16x16 label=patched-off-gpt2 cpus=all cpu_list=all cpus_allowed=128 cpu_quota=30.72 env=RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug env=SP1_WORKER_VERIFY_INTERMEDIATES=false env=SP1_WORKER_USE_FIXED_PK=true env=SP1_WORKER_NUM_CORE_WORKERS=8 env=SP1_GPU_PERMIT_AFTER_HOST_TRACES=0
+SAMPLES proof=16x16 prover=cuda samples=109 gpu_mem_mib=27383 gpu_util_percent=100 gpu_server_rss_kib=27215312 prove_rss_kib=303988
+SERVER-ENV proof=16x16 RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug SP1_GPU_PERMIT_AFTER_HOST_TRACES=0 SP1_WORKER_NUM_CORE_WORKERS=8 SP1_WORKER_USE_FIXED_PK=true SP1_WORKER_VERIFY_INTERMEDIATES=false
+VERIFIED
+DONE run patched-off-gpt2
+== 2026-11-28T06:34:41Z run patched-8-gpt2: gpt2 16x16, the patched GPU server (sha256 e553bfd52d7c7896becc2e17e2b8a773c8f9f080d8dfdb522d3b9c380b366b3a) --skip-smallest --env SP1_GPU_CORE_PINNED_BUFFERS=8
+AFFINITY proof=16x16 gpu_server_children: sp1-native-runn=0-127
+AFFINITY proof=16x16 prove=0-127 gpu_server=0-127
+CONTAINER proof=16x16 samples=112 mean_cpus=17.67 periods=5757 throttled_periods=818 throttled_s=204.693
+CPU proof=16x16 samples=112 mean_cpu_busy_percent=14.6 mean_gpu_server_cpu_percent=1762.8 mean_prove_cpu_percent=0.6
+GPU RUN DONE: 1 proof(s) made and verified, 581 s
+RESULT prove prover=cuda kind=compressed mode=checked prompt=16 reply=16 weights_bytes=128057104 hints_bytes=15317056 cycles=not-counted gas=not-counted client_s=1.361 setup_s=19.684 prove_s=552.497 sp1_verify_s=0.096 peak_rss_bytes=455397376 gpu_server_peak_rss_bytes=35645128704 proof_bytes=1272795 public_values_bytes=226 vkey=0x00367bc866312a25d0d138a577695815130880f4ba811b03f1c12ae7b6dada82 requests=1
+RUN proof=16x16 label=patched-8-gpt2 cpus=all cpu_list=all cpus_allowed=128 cpu_quota=30.72 env=RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug env=SP1_WORKER_VERIFY_INTERMEDIATES=false env=SP1_WORKER_USE_FIXED_PK=true env=SP1_WORKER_NUM_CORE_WORKERS=8 env=SP1_GPU_CORE_PINNED_BUFFERS=8
+SAMPLES proof=16x16 prover=cuda samples=113 gpu_mem_mib=27363 gpu_util_percent=100 gpu_server_rss_kib=33923224 prove_rss_kib=304196
+SERVER-ENV proof=16x16 RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug SP1_GPU_CORE_PINNED_BUFFERS=8 SP1_WORKER_NUM_CORE_WORKERS=8 SP1_WORKER_USE_FIXED_PK=true SP1_WORKER_VERIFY_INTERMEDIATES=false
+VERIFIED
+DONE run patched-8-gpt2
+BETTER server: patched (16 + 16 tokens, both models: released 540.375 + 1165.405 s, patched 536.780 + 1162.088 s)
+DONE better patched
+== 2026-11-28T06:44:24Z a batch of eight requests of 16 + 16 tokens in one proof (item 2), the patched server
+batch of 8, gpt2: 843 s estimated, 1396 s needed, 21255 s left
+== 2026-11-28T06:44:24Z run batch8-gpt2: gpt2 8x16x16, the patched GPU server (sha256 e553bfd52d7c7896becc2e17e2b8a773c8f9f080d8dfdb522d3b9c380b366b3a) --skip-smallest
+AFFINITY proof=8x16x16 gpu_server_children: sp1-native-runn=0-127
+AFFINITY proof=8x16x16 prove=0-127 gpu_server=0-127
+CONTAINER proof=8x16x16 samples=176 mean_cpus=17.64 periods=9046 throttled_periods=1065 throttled_s=236.366
+CPU proof=8x16x16 samples=176 mean_cpu_busy_percent=14.4 mean_gpu_server_cpu_percent=1758.6 mean_prove_cpu_percent=1.1
+GPU RUN DONE: 1 proof(s) made and verified, 910 s
+RESULT prove prover=cuda kind=compressed mode=checked prompt=128 reply=128 weights_bytes=128057104 hints_bytes=122536448 cycles=not-counted gas=not-counted client_s=0.912 setup_s=15.945 prove_s=879.427 sp1_verify_s=0.128 peak_rss_bytes=670363648 gpu_server_peak_rss_bytes=30506696704 proof_bytes=1273971 public_values_bytes=1402 vkey=0x00367bc866312a25d0d138a577695815130880f4ba811b03f1c12ae7b6dada82 requests=8
+RUN proof=8x16x16 label=batch8-gpt2 cpus=all cpu_list=all cpus_allowed=128 cpu_quota=30.72 env=RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug env=SP1_WORKER_VERIFY_INTERMEDIATES=false env=SP1_WORKER_USE_FIXED_PK=true env=SP1_WORKER_NUM_CORE_WORKERS=8
+SAMPLES proof=8x16x16 prover=cuda samples=177 gpu_mem_mib=27383 gpu_util_percent=100 gpu_server_rss_kib=27550984 prove_rss_kib=577300
+SERVER-ENV proof=8x16x16 RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug SP1_WORKER_NUM_CORE_WORKERS=8 SP1_WORKER_USE_FIXED_PK=true SP1_WORKER_VERIFY_INTERMEDIATES=false
+VERIFIED
+DONE run batch8-gpt2
+batch of 8, gemma3: 1826 s estimated, 2674 s needed, 20344 s left
+== 2026-11-28T06:59:35Z run batch8-gemma3: gemma3 8x16x16, the patched GPU server (sha256 e553bfd52d7c7896becc2e17e2b8a773c8f9f080d8dfdb522d3b9c380b366b3a) --skip-smallest
+AFFINITY proof=8x16x16 gpu_server_children: sp1-native-runn=0-127
+AFFINITY proof=8x16x16 prove=0-127 gpu_server=0-127
+CONTAINER proof=8x16x16 samples=391 mean_cpus=17.38 periods=20100 throttled_periods=2131 throttled_s=449.567
+CPU proof=8x16x16 samples=391 mean_cpu_busy_percent=14.2 mean_gpu_server_cpu_percent=1732.6 mean_prove_cpu_percent=1.1
+GPU RUN DONE: 1 proof(s) made and verified, 2016 s
+RESULT prove prover=cuda kind=compressed mode=checked prompt=128 reply=128 weights_bytes=273120524 hints_bytes=281710592 cycles=not-counted gas=not-counted client_s=1.006 setup_s=14.095 prove_s=1974.469 sp1_verify_s=0.130 peak_rss_bytes=1423720448 gpu_server_peak_rss_bytes=32387727360 proof_bytes=1273973 public_values_bytes=1404 vkey=0x006ff692da2f58b3aa0599fff3a8b2e7a315734b055e694649bb6ab498cf61e3 requests=8
+RUN proof=8x16x16 label=batch8-gemma3 cpus=all cpu_list=all cpus_allowed=128 cpu_quota=30.72 env=RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug env=SP1_WORKER_VERIFY_INTERMEDIATES=false env=SP1_WORKER_USE_FIXED_PK=true env=SP1_WORKER_NUM_CORE_WORKERS=8
+SAMPLES proof=8x16x16 prover=cuda samples=392 gpu_mem_mib=27319 gpu_util_percent=100 gpu_server_rss_kib=31431236 prove_rss_kib=961436
+SERVER-ENV proof=8x16x16 RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug SP1_WORKER_NUM_CORE_WORKERS=8 SP1_WORKER_USE_FIXED_PK=true SP1_WORKER_VERIFY_INTERMEDIATES=false
+VERIFIED
+DONE run batch8-gemma3
+== 2026-11-28T07:33:13Z the executor: two requests of 512 + 512 tokens of the second model
+DONE executor-gemma3-2x512x512
+hints values 636559360 bytes 2546237440 sha256 08fc66bd84f8af2a3190ba6a8cd4f7fdc7d14f0d3d68b6ba7726624a9729dbc1
+hints values 636559360 bytes 2546237440 sha256 08fc66bd84f8af2a3190ba6a8cd4f7fdc7d14f0d3d68b6ba7726624a9729dbc1
+hints digest c07d1f09af166537a671aa69874fa048192f291aec6f355003ca9772eb30fa1a
+CHECKED hints=636559360 challenges=478720 weight_pass=268042240 linear_rows=684326912 attention=302137344
+RESULT execute mode=checked prompt=1024 reply=1024 weights_bytes=273120524 hints_bytes=2546237440 cycles=54087233910 gas=68027953745 wall_s=1142.052 checks_passed=8 requests=2
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 22:59.55
+	Maximum resident set size (kbytes): 21227064
+== 2026-11-28T07:56:43Z the full request of 512 + 512 tokens, the patched server
+full request, gpt2: 2742 s estimated, 3865 s needed, 16916 s left
+== 2026-11-28T07:56:44Z run full-gpt2: gpt2 512x512, the patched GPU server (sha256 e553bfd52d7c7896becc2e17e2b8a773c8f9f080d8dfdb522d3b9c380b366b3a) --skip-smallest
+AFFINITY proof=512x512 gpu_server_children: sp1-native-runn=0-127
+AFFINITY proof=512x512 prove=0-127 gpu_server=0-127
+CONTAINER proof=512x512 samples=631 mean_cpus=16.70 periods=32424 throttled_periods=2734 throttled_s=525.668
+CPU proof=512x512 samples=631 mean_cpu_busy_percent=13.7 mean_gpu_server_cpu_percent=1664.2 mean_prove_cpu_percent=1.4
+GPU RUN DONE: 1 proof(s) made and verified, 3249 s
+RESULT prove prover=cuda kind=compressed mode=checked prompt=512 reply=512 weights_bytes=128057104 hints_bytes=782698496 cycles=not-counted gas=not-counted client_s=0.927 setup_s=16.036 prove_s=3185.269 sp1_verify_s=0.126 peak_rss_bytes=2027495424 gpu_server_peak_rss_bytes=34987450368 proof_bytes=1276763 public_values_bytes=4194 vkey=0x00367bc866312a25d0d138a577695815130880f4ba811b03f1c12ae7b6dada82 requests=1
+RUN proof=512x512 label=full-gpt2 cpus=all cpu_list=all cpus_allowed=128 cpu_quota=30.72 env=RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug env=SP1_WORKER_VERIFY_INTERMEDIATES=false env=SP1_WORKER_USE_FIXED_PK=true env=SP1_WORKER_NUM_CORE_WORKERS=8
+SAMPLES proof=512x512 prover=cuda samples=632 gpu_mem_mib=27415 gpu_util_percent=100 gpu_server_rss_kib=32420172 prove_rss_kib=1917936
+SERVER-ENV proof=512x512 RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug SP1_WORKER_NUM_CORE_WORKERS=8 SP1_WORKER_USE_FIXED_PK=true SP1_WORKER_VERIFY_INTERMEDIATES=false
+VERIFIED
+DONE run full-gpt2
+full request, gemma3: 4869 s estimated, 6630 s needed, 13665 s left
+== 2026-11-28T08:50:54Z run full-gemma3: gemma3 512x512, the patched GPU server (sha256 e553bfd52d7c7896becc2e17e2b8a773c8f9f080d8dfdb522d3b9c380b366b3a) --skip-smallest
+AFFINITY proof=512x512 gpu_server_children: sp1-native-runn=0-127
+AFFINITY proof=512x512 prove=0-127 gpu_server=0-127
+CONTAINER proof=512x512 samples=1114 mean_cpus=16.03 periods=57250 throttled_periods=4405 throttled_s=867.186
+CPU proof=512x512 samples=1114 mean_cpu_busy_percent=13.1 mean_gpu_server_cpu_percent=1596.4 mean_prove_cpu_percent=1.6
+GPU RUN DONE: 1 proof(s) made and verified, 5733 s
+RESULT prove prover=cuda kind=compressed mode=checked prompt=512 reply=512 weights_bytes=273120524 hints_bytes=1273118720 cycles=not-counted gas=not-counted client_s=0.907 setup_s=15.969 prove_s=5627.036 sp1_verify_s=0.126 peak_rss_bytes=3437301760 gpu_server_peak_rss_bytes=46979203072 proof_bytes=1276765 public_values_bytes=4196 vkey=0x006ff692da2f58b3aa0599fff3a8b2e7a315734b055e694649bb6ab498cf61e3 requests=1
+RUN proof=512x512 label=full-gemma3 cpus=all cpu_list=all cpus_allowed=128 cpu_quota=30.72 env=RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug env=SP1_WORKER_VERIFY_INTERMEDIATES=false env=SP1_WORKER_USE_FIXED_PK=true env=SP1_WORKER_NUM_CORE_WORKERS=8
+SAMPLES proof=512x512 prover=cuda samples=1115 gpu_mem_mib=27383 gpu_util_percent=100 gpu_server_rss_kib=45348544 prove_rss_kib=3354692
+SERVER-ENV proof=512x512 RUST_LOG=info,sp1_hypercube::prover::permits=debug,sp1_gpu_jagged_tracegen=debug,sp1_gpu_shard_prover=debug,sp1_prover::worker=debug SP1_WORKER_NUM_CORE_WORKERS=8 SP1_WORKER_USE_FIXED_PK=true SP1_WORKER_VERIFY_INTERMEDIATES=false
+VERIFIED
+DONE run full-gemma3
+== 2026-11-28T10:26:28Z serving both models with vLLM
+SUMMARY single n=16 runs=5 mean_wall_s=0.0200 min_wall_s=0.0191 max_wall_s=0.0229
+RESULT full-load n=64 max_num_seqs=1024 run=1 requests=16384 reply_tokens=1048576 wall_s=28.305 reply_tokens_per_s=37046.1 gpu_s_per_reply=1.7276e-03
+RESULT full-load n=64 max_num_seqs=1024 run=2 requests=16384 reply_tokens=1048576 wall_s=28.359 reply_tokens_per_s=36975.0 gpu_s_per_reply=1.7309e-03
+RESULT full-load n=64 max_num_seqs=1024 run=3 requests=16384 reply_tokens=1048576 wall_s=27.824 reply_tokens_per_s=37686.1 gpu_s_per_reply=1.6982e-03
+SUMMARY full-load n=64 max_num_seqs=1024 runs=3 requests=16384 mean_wall_s=28.163 min_wall_s=27.824 max_wall_s=28.359 mean_gpu_s_per_reply=1.7189e-03
+SUMMARY single n=64 runs=5 mean_wall_s=0.0730 min_wall_s=0.0721 max_wall_s=0.0753
+RESULT full-load n=512 max_num_seqs=1024 run=1 requests=8192 reply_tokens=4194304 wall_s=261.587 reply_tokens_per_s=16034.1 gpu_s_per_reply=3.1932e-02
+RESULT full-load n=512 max_num_seqs=1024 run=2 requests=8192 reply_tokens=4194304 wall_s=263.156 reply_tokens_per_s=15938.5 gpu_s_per_reply=3.2123e-02
+RESULT full-load n=512 max_num_seqs=1024 run=3 requests=8192 reply_tokens=4194304 wall_s=263.267 reply_tokens_per_s=15931.7 gpu_s_per_reply=3.2137e-02
+SUMMARY full-load n=512 max_num_seqs=1024 runs=3 requests=8192 mean_wall_s=262.670 min_wall_s=261.587 max_wall_s=263.267 mean_gpu_s_per_reply=3.2064e-02
+SUMMARY single n=512 runs=5 mean_wall_s=0.6056 min_wall_s=0.6040 max_wall_s=0.6080
+ALL DONE 2026-11-28T10:54:07Z
+DONE serve-gpt2
+SUMMARY single n=512 runs=5 mean_wall_s=1.1277 min_wall_s=1.1263 max_wall_s=1.1291
+RESULT full-load n=16 max_num_seqs=1024 run=1 requests=65536 reply_tokens=1048576 wall_s=49.197 reply_tokens_per_s=21313.6 gpu_s_per_reply=7.5069e-04
+RESULT full-load n=16 max_num_seqs=1024 run=2 requests=65536 reply_tokens=1048576 wall_s=50.887 reply_tokens_per_s=20606.2 gpu_s_per_reply=7.7647e-04
+RESULT full-load n=16 max_num_seqs=1024 run=3 requests=65536 reply_tokens=1048576 wall_s=50.405 reply_tokens_per_s=20803.0 gpu_s_per_reply=7.6912e-04
+SUMMARY full-load n=16 max_num_seqs=1024 runs=3 requests=65536 mean_wall_s=50.163 min_wall_s=49.197 max_wall_s=50.887 mean_gpu_s_per_reply=7.6543e-04
+SUMMARY single n=16 runs=5 mean_wall_s=0.0328 min_wall_s=0.0316 max_wall_s=0.0362
+RESULT full-load n=512 max_num_seqs=1024 run=1 requests=8192 reply_tokens=4194304 wall_s=385.680 reply_tokens_per_s=10875.1 gpu_s_per_reply=4.7080e-02
+RESULT full-load n=512 max_num_seqs=1024 run=2 requests=8192 reply_tokens=4194304 wall_s=388.328 reply_tokens_per_s=10800.9 gpu_s_per_reply=4.7403e-02
+RESULT full-load n=512 max_num_seqs=1024 run=3 requests=8192 reply_tokens=4194304 wall_s=387.528 reply_tokens_per_s=10823.2 gpu_s_per_reply=4.7306e-02
+SUMMARY full-load n=512 max_num_seqs=1024 runs=3 requests=8192 mean_wall_s=387.179 min_wall_s=385.680 max_wall_s=388.328 mean_gpu_s_per_reply=4.7263e-02
+SUMMARY single n=512 runs=5 mean_wall_s=1.1363 min_wall_s=1.1326 max_wall_s=1.1470
+ALL DONE 2026-11-28T11:25:56Z
+DONE serve-gemma3
+== 2026-11-28T11:25:57Z what was done
+2026-11-28T04:42:20Z 221 setup-new
+2026-11-28T04:46:29Z 470 setup-old
+2026-11-28T04:47:27Z 528 hints
+2026-11-28T04:48:46Z 607 server-built
+2026-11-28T04:49:07Z 628 run m12-smallest
+2026-11-28T04:58:57Z 1218 run control-gpt2
+2026-11-28T05:26:56Z 2897 run control-gemma3
+2026-11-28T05:36:18Z 3459 run new-gpt2
+2026-11-28T05:56:10Z 4651 run new-gemma3
+2026-11-28T06:05:27Z 5208 run patched-gpt2
+2026-11-28T06:25:19Z 6400 run patched-gemma3
+2026-11-28T06:34:40Z 6961 run patched-off-gpt2
+2026-11-28T06:44:23Z 7544 run patched-8-gpt2
+2026-11-28T06:44:23Z 7544 better patched
+2026-11-28T06:59:35Z 8456 run batch8-gpt2
+2026-11-28T07:33:12Z 10473 run batch8-gemma3
+2026-11-28T07:56:43Z 11884 executor-gemma3-2x512x512
+2026-11-28T08:50:53Z 15134 run full-gpt2
+2026-11-28T10:26:27Z 20868 run full-gemma3
+2026-11-28T10:54:08Z 22529 serve-gpt2
+2026-11-28T11:25:57Z 24438 serve-gemma3
+```
+
+
+The machine's list of the proofs, `results/proofs.txt`: the label of the run, the model, the request, the GPU server, the proof file, its size and SHA-256.
+
+```
+m12-smallest gpt2 smallest released work/zkvm-inference/out/m12/gpt2/gpu-smallest-20261128T044846Z.proof 1272703 d5725c72fb373f91098e5ff0b4ce6b5c5147ef1e2a6018ac45bf2cc06404f927
+control-gpt2 gpt2 16x16 released work/baseline/zkvm-inference/out/m12/gpt2/gpu-16x16-20261128T044910Z.proof 1272787 015f0ad56d73fa948f9791cf8396879beed7716803ab20b971380c36b470849b
+control-gemma3 gemma3 16x16 released work/baseline/zkvm-inference/out/m12/gemma3/gpu-16x16-20261128T045900Z.proof 1272789 ad6a3346b2138286a3d304760501d8204d8de8c44de5291abd1578601654b47b
+new-gpt2 gpt2 16x16 released work/zkvm-inference/out/m12/gpt2/gpu-16x16-20261128T052658Z.proof 1272795 f34f54ddad24ac25e5092bf2a2adba2d70caf02e8eefd694c2370916b188b5fc
+new-gemma3 gemma3 16x16 released work/zkvm-inference/out/m12/gemma3/gpu-16x16-20261128T053621Z.proof 1272797 831424ae88cf77bf9ca8651c57b308648de0df61ffb9c44a1a6556d47c0721cc
+patched-gpt2 gpt2 16x16 patched work/zkvm-inference/out/m12/gpt2/gpu-16x16-20261128T055611Z.proof 1272795 84408df2e8c66c46c384e14e308370db4dca83473167bfd789586e6e2b50f0fe
+patched-gemma3 gemma3 16x16 patched work/zkvm-inference/out/m12/gemma3/gpu-16x16-20261128T060530Z.proof 1272797 c69044c8dde3664b8006ce52bc6c48540c3d67c709458a74e9f015aae97fd761
+patched-off-gpt2 gpt2 16x16 patched work/zkvm-inference/out/m12/gpt2/gpu-16x16-20261128T062520Z.proof 1272795 bfb3e20c1811035917a9a863ce07a2a78fc8d8e89fba4529b914e6b9e251d91c
+patched-8-gpt2 gpt2 16x16 patched work/zkvm-inference/out/m12/gpt2/gpu-16x16-20261128T063442Z.proof 1272795 e4002618903e67ce728d78597d9e12fc24a4fbe712c718d473e45791bd9e5e0c
+batch8-gpt2 gpt2 8x16x16 patched work/zkvm-inference/out/m12/gpt2/gpu-8x16x16-20261128T064424Z.proof 1273971 de94a6dd6cdbae6ab8804ef92131b096784462ca109bf37099b28381e1e730c9
+batch8-gemma3 gemma3 8x16x16 patched work/zkvm-inference/out/m12/gemma3/gpu-8x16x16-20261128T065936Z.proof 1273973 1cf79dc36c6dba153092b1502b4d11e136cfcb1b3ccc41215cef7e86b26eea12
+full-gpt2 gpt2 512x512 patched work/zkvm-inference/out/m12/gpt2/gpu-512x512-20261128T075644Z.proof 1276763 3744e4d86eafa7e5bfe9325c4b2c4260ba943afb60352838819c1f4b9db3bac2
+full-gemma3 gemma3 512x512 patched work/zkvm-inference/out/m12/gemma3/gpu-512x512-20261128T085054Z.proof 1276765 fae2bb09796ea87873b5720d1ca2867dcaa7e3db2405891d114d73a6264c5d50
+```
+
+
+What ended, in order, with the seconds since the script started (`results/DONE.txt`):
+
+```
+2026-11-28T04:42:20Z 221 setup-new
+2026-11-28T04:46:29Z 470 setup-old
+2026-11-28T04:47:27Z 528 hints
+2026-11-28T04:48:46Z 607 server-built
+2026-11-28T04:49:07Z 628 run m12-smallest
+2026-11-28T04:58:57Z 1218 run control-gpt2
+2026-11-28T05:26:56Z 2897 run control-gemma3
+2026-11-28T05:36:18Z 3459 run new-gpt2
+2026-11-28T05:56:10Z 4651 run new-gemma3
+2026-11-28T06:05:27Z 5208 run patched-gpt2
+2026-11-28T06:25:19Z 6400 run patched-gemma3
+2026-11-28T06:34:40Z 6961 run patched-off-gpt2
+2026-11-28T06:44:23Z 7544 run patched-8-gpt2
+2026-11-28T06:44:23Z 7544 better patched
+2026-11-28T06:59:35Z 8456 run batch8-gpt2
+2026-11-28T07:33:12Z 10473 run batch8-gemma3
+2026-11-28T07:56:43Z 11884 executor-gemma3-2x512x512
+2026-11-28T08:50:53Z 15134 run full-gpt2
+2026-11-28T10:26:27Z 20868 run full-gemma3
+2026-11-28T10:54:08Z 22529 serve-gpt2
+2026-11-28T11:25:57Z 24438 serve-gemma3
+```
+
+
+The script's last line, which it printed after it had packed the last archive, so that it is in the copy of the log that the laptop took afterwards and not in the archive:
+
+```
+M12 ALL DONE: 13 runs ended with a verified proof (2026-11-28T11:25:57Z, 24438 s)
+```
+
+
+### 10. Two requests of 512 + 512 tokens of the second model in SP1's executor, on the rented machine
+
+The run that the laptop has not the memory for (part A, section 2, "NOT RUN HERE"). The same command as
+`scripts/m12-runs.sh` makes, on the machine, with the program of M12 that the machine held to the recorded
+file. The heading below is in the form of part A's, so that `model/m12_stage2.py` reads the run.
+
+## Mode checked, gemma3-batch2-512x512: tests/requests/gemma3-512x512.txt tests/requests/gemma3-512x512-b.txt
+
+```
+commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df
+semantics intgemma3-v1
+config n_layer=18 n_head=4 n_kv_head=1 d_head=256 n_embd=640 n_ctx=1024 vocab=262144 d_mlp=2048 window=512
+request prompt 512 reply 512 logits 775a6e1af9455a2e25c99ca6812ce77ed86c805431071a9353ebb55b541f3e97 values 134217728
+request prompt 512 reply 512 logits 88b9823eb7c9ed98582fd4d270e995b55f203384e8d7ad01c33ad13692d980a8 values 134217728
+hints values 636559360 bytes 2546237440 sha256 08fc66bd84f8af2a3190ba6a8cd4f7fdc7d14f0d3d68b6ba7726624a9729dbc1
+every reply of the 2 requests is the greedy reply: yes
+intgpt2 witness: 2048 positions, 30 threads, 30.21 s (weights file read before the clock started; writing out/m12/gemma3/requests/2x512x512.hints.bin included)
+hints values 636559360 bytes 2546237440 sha256 08fc66bd84f8af2a3190ba6a8cd4f7fdc7d14f0d3d68b6ba7726624a9729dbc1
+native check of the hints, as the guest makes it:
+hints digest c07d1f09af166537a671aa69874fa048192f291aec6f355003ca9772eb30fa1a
+seed 736adfcf6bc984ea7b2ce67806ff04bb14a3e508f1cbd2a1dad3564153159ec8
+checked logits 775a6e1af9455a2e25c99ca6812ce77ed86c805431071a9353ebb55b541f3e97
+checked logits 88b9823eb7c9ed98582fd4d270e995b55f203384e8d7ad01c33ad13692d980a8
+CHECKED hints=636559360 challenges=478720 weight_pass=268042240 linear_rows=684326912 attention=302137344
+guest: exit code 0, 8332 bytes of public values
+guest standard error: hints digest c07d1f09af166537a671aa69874fa048192f291aec6f355003ca9772eb30fa1a
+committed: request 0 of 2: mode 1 commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df semantics intgemma3-v1 prompt 512 tokens reply 512 tokens
+committed: request 0 of 2: digest of the logits 3f0fde64b808ca4f77b41a73ed10786e9799db620eecab5652feb64f3cc97d1a
+committed: request 1 of 2: mode 1 commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df semantics intgemma3-v1 prompt 512 tokens reply 512 tokens
+committed: request 1 of 2: digest of the logits 6e835a01a0bc6749de891c07671d8c51f38ce9027a6bf51faf6096505e0ad96d
+native: request 0 of 2: digest of the logits 3f0fde64b808ca4f77b41a73ed10786e9799db620eecab5652feb64f3cc97d1a
+native: request 0 of 2: sha256 of the logits 775a6e1af9455a2e25c99ca6812ce77ed86c805431071a9353ebb55b541f3e97
+native: request 0 of 2: attention weights 37785600 zero 17593766
+native: request 1 of 2: digest of the logits 6e835a01a0bc6749de891c07671d8c51f38ce9027a6bf51faf6096505e0ad96d
+native: request 1 of 2: sha256 of the logits 88b9823eb7c9ed98582fd4d270e995b55f203384e8d7ad01c33ad13692d980a8
+native: request 1 of 2: attention weights 37785600 zero 17310212
+check: public values are the claim as given: 8268 bytes, then 2 digests of 32 bytes, one for each request
+check: request 0 of 2: reply accepted by the guest is the native greedy reply: 512 tokens
+check: request 0 of 2: digest of the logits equals native: 3f0fde64b808ca4f77b41a73ed10786e9799db620eecab5652feb64f3cc97d1a; the native logits have the sha256 775a6e1af9455a2e25c99ca6812ce77ed86c805431071a9353ebb55b541f3e97
+check: request 1 of 2: reply accepted by the guest is the native greedy reply: 512 tokens
+check: request 1 of 2: digest of the logits equals native: 6e835a01a0bc6749de891c07671d8c51f38ce9027a6bf51faf6096505e0ad96d; the native logits have the sha256 88b9823eb7c9ed98582fd4d270e995b55f203384e8d7ad01c33ad13692d980a8
+check: digest of the hints of the guest (SP1's Poseidon2) equals the native one: c07d1f09af166537a671aa69874fa048192f291aec6f355003ca9772eb30fa1a
+check: request 0 of 2: the logits of the native run with hinted products are those of the native run: sha256 775a6e1af9455a2e25c99ca6812ce77ed86c805431071a9353ebb55b541f3e97
+check: request 1 of 2: the logits of the native run with hinted products are those of the native run: sha256 88b9823eb7c9ed98582fd4d270e995b55f203384e8d7ad01c33ad13692d980a8
+REGION argmax cycles=3221225929 calls=2
+REGION challenges-1-attn cycles=10761324 calls=18
+REGION challenges-2-scores cycles=28705072 calls=72
+REGION challenges-3-mix cycles=7194949 calls=72
+REGION challenges-4-proj cycles=4487546 calls=18
+REGION challenges-5-fc cycles=28686355 calls=18
+REGION challenges-6-mlp-proj cycles=4487565 calls=18
+REGION challenges-7-head cycles=101974364 calls=1
+REGION commit cycles=29331 calls=1
+REGION derive-seed cycles=82859 calls=1
+REGION empty cycles=6 calls=1
+REGION forward cycles=43879143767 calls=2
+REGION hash-hints cycles=4243729303 calls=1
+REGION hash-weights cycles=930317918 calls=1
+REGION load-weights cycles=22823726 calls=1
+REGION logits-digest cycles=1789570162 calls=2
+REGION other-after-1-attn cycles=3200428597 calls=108
+REGION other-after-2-scores cycles=1885477595 calls=432
+REGION other-after-3-mix cycles=1077533697 calls=432
+REGION other-after-4-proj cycles=2371357503 calls=108
+REGION other-after-5-fc cycles=4304714214 calls=108
+REGION other-after-6-mlp-proj cycles=2602474382 calls=108
+REGION other-after-7-head cycles=3489678459 calls=2
+REGION other-embedding cycles=77820805 calls=6
+REGION product-1-attn cycles=1853197864 calls=108
+REGION product-2-scores cycles=4090548988 calls=432
+REGION product-3-mix cycles=2810700007 calls=432
+REGION product-4-proj cycles=1354624650 calls=108
+REGION product-5-fc cycles=4228277400 calls=108
+REGION product-6-mlp-proj cycles=2242162416 calls=108
+REGION product-7-head cycles=8290127900 calls=2
+REGION take-1-attn cycles=84940056 calls=108
+REGION take-2-scores cycles=113381424 calls=432
+REGION take-3-mix cycles=56647296 calls=432
+REGION take-4-proj cycles=35394840 calls=108
+REGION take-5-fc cycles=226497816 calls=108
+REGION take-6-mlp-proj cycles=35394840 calls=108
+REGION take-7-head cycles=402653284 calls=2
+REGION weight-pass-1-attn cycles=311090716 calls=18
+REGION weight-pass-4-proj cycles=208075012 calls=18
+REGION weight-pass-5-fc cycles=827994233 calls=18
+REGION weight-pass-6-mlp-proj cycles=416135511 calls=18
+REGION weight-pass-7-head cycles=2941795736 calls=1
+OPCODE ADD 9926651759
+OPCODE ADDI 9896434963
+OPCODE LW 4022854387
+OPCODE MUL 3752637508
+OPCODE LD 3332210643
+OPCODE SLTU 2599481159
+OPCODE MULHSU 2509012992
+OPCODE SW 1993017010
+OPCODE SRA 1591765248
+OPCODE BNE 1403033579
+OPCODE BLT 1363245294
+OPCODE SD 1293963630
+OPCODE BEQ 1254976691
+OPCODE AND 1125224378
+OPCODE BLTU 1060068653
+OPCODE SLL 944221416
+OPCODE SRLW 943300064
+OPCODE OR 911633404
+OPCODE JAL 681116560
+OPCODE BGE 676198651
+OPCODE SRL 664169425
+OPCODE ADDW 537658206
+OPCODE SUB 432202353
+OPCODE LUI 423107686
+OPCODE LB 269352960
+OPCODE XOR 256052890
+OPCODE ECALL 159855165
+OPCODE LWU 39891016
+OPCODE SB 5283965
+OPCODE BGEU 5174027
+OPCODE LBU 5099739
+OPCODE JALR 4687039
+OPCODE AUIPC 2378438
+OPCODE DIV 480256
+OPCODE DIVU 336425
+OPCODE MULHU 304909
+OPCODE SUBW 148480
+OPCODE SLLW 1101
+OPCODE REMU 973
+OPCODE SH 868
+SYSCALL POSEIDON2 150832474
+SYSCALL SHA_COMPRESS 4507130
+SYSCALL SHA_EXTEND 4507130
+RESULT execute mode=checked prompt=1024 reply=1024 weights_bytes=273120524 hints_bytes=2546237440 cycles=54087233910 gas=68027953745 wall_s=1142.052 checks_passed=8 requests=2
+	Command being timed: "crates/sp1/target/release/intgpt2-sp1 execute --weights out/gemma3-int.bin --request out/m12/gemma3/requests/2x512x512.1.txt --request out/m12/gemma3/requests/2x512x512.2.txt --mode checked --hints out/m12/gemma3/requests/2x512x512.hints.bin"
+	User time (seconds): 2498.93
+	System time (seconds): 119.43
+	Percent of CPU this job got: 189%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 22:59.55
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 21227064
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 95391205
+	Voluntary context switches: 38099
+	Involuntary context switches: 4099
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 48
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+```
+
+
+### 11. The shards of each proof
+
+`model/m5_proof.py --chunks` on the output of each proving command of the machine (SP1's lines at level
+debug): how many shards the proof was cut into.
+
+```
+== the shards of each proof's execution, from the lines `tracing chunk at clk range` of its output (ranges measured; counts, means and shares derived). A band is 2 million units of SP1's clock wide; bands with fewer than 1 % of the shards are left out
+  gpu-16x16-20261128T045900Z: Gemma 3 270M, 16 + 16 tokens: 1,873 shards over 57,940,666,160 units of the clock, one after the other without a gap; the shortest 738,304, the longest 64,518,720
+    6,886,962,470 cycles (the record of milestone M10): 8.413 units of the clock per cycle
+      6 to 8   million:    30 shards,   0.4 % of the clock, mean length 7,713,033; 916,789 cycles a shard,  439.2 elements of trace per cycle if cut for its area
+     18 to 20  million:   112 shards,   3.6 % of the clock, mean length 18,769,801; 2,231,022 cycles a shard,  180.5 elements of trace per cycle if cut for its area
+     22 to 24  million:   325 shards,  13.2 % of the clock, mean length 23,498,395; 2,793,074 cycles a shard,  144.2 elements of trace per cycle if cut for its area
+     24 to 26  million:   990 shards,  43.6 % of the clock, mean length 25,522,795; 3,033,699 cycles a shard,  132.7 elements of trace per cycle if cut for its area
+     26 to 28  million:    22 shards,   1.0 % of the clock, mean length 27,450,639; 3,262,847 cycles a shard,  123.4 elements of trace per cycle if cut for its area
+     44 to 46  million:    19 shards,   1.5 % of the clock, mean length 44,949,266; 5,342,774 cycles a shard,   75.4 elements of trace per cycle if cut for its area
+     56 to 58  million:    24 shards,   2.4 % of the clock, mean length 57,116,641; 6,789,017 cycles a shard,   59.3 elements of trace per cycle if cut for its area
+     58 to 60  million:    77 shards,   7.9 % of the clock, mean length 59,108,789; 7,025,808 cycles a shard,   57.3 elements of trace per cycle if cut for its area
+     60 to 62  million:    22 shards,   2.3 % of the clock, mean length 60,755,210; 7,221,506 cycles a shard,   55.8 elements of trace per cycle if cut for its area
+     62 to 64  million:   116 shards,  12.7 % of the clock, mean length 63,593,321; 7,558,850 cycles a shard,   53.3 elements of trace per cycle if cut for its area
+     64 to 66  million:    69 shards,   7.7 % of the clock, mean length 64,438,056; 7,659,257 cycles a shard,   52.6 elements of trace per cycle if cut for its area
+  gpu-16x16-20261128T053621Z: Gemma 3 270M, 16 + 16 tokens: 1,230 shards over 54,790,471,168 units of the clock, one after the other without a gap; the shortest 1,179,160, the longest 62,849,952
+     18 to 20  million:   110 shards,   3.8 % of the clock, mean length 18,772,708
+     22 to 24  million:   325 shards,  13.9 % of the clock, mean length 23,499,467
+     26 to 28  million:    24 shards,   1.2 % of the clock, mean length 27,457,381
+     30 to 32  million:    33 shards,   1.8 % of the clock, mean length 30,577,534
+     40 to 42  million:    15 shards,   1.1 % of the clock, mean length 41,803,016
+     44 to 46  million:    19 shards,   1.6 % of the clock, mean length 44,995,799
+     52 to 54  million:    14 shards,   1.3 % of the clock, mean length 52,622,098
+     56 to 58  million:    45 shards,   4.7 % of the clock, mean length 57,337,553
+     58 to 60  million:    69 shards,   7.4 % of the clock, mean length 58,811,191
+     60 to 62  million:    21 shards,   2.3 % of the clock, mean length 61,122,289
+     62 to 64  million:   515 shards,  58.9 % of the clock, mean length 62,658,718
+  gpu-16x16-20261128T060530Z: Gemma 3 270M, 16 + 16 tokens: 1,230 shards over 54,790,471,168 units of the clock, one after the other without a gap; the shortest 1,179,160, the longest 62,849,952
+     18 to 20  million:   110 shards,   3.8 % of the clock, mean length 18,772,708
+     22 to 24  million:   325 shards,  13.9 % of the clock, mean length 23,499,467
+     26 to 28  million:    24 shards,   1.2 % of the clock, mean length 27,457,381
+     30 to 32  million:    33 shards,   1.8 % of the clock, mean length 30,577,534
+     40 to 42  million:    15 shards,   1.1 % of the clock, mean length 41,803,016
+     44 to 46  million:    19 shards,   1.6 % of the clock, mean length 44,995,799
+     52 to 54  million:    14 shards,   1.3 % of the clock, mean length 52,622,098
+     56 to 58  million:    45 shards,   4.7 % of the clock, mean length 57,337,553
+     58 to 60  million:    69 shards,   7.4 % of the clock, mean length 58,811,191
+     60 to 62  million:    21 shards,   2.3 % of the clock, mean length 61,122,289
+     62 to 64  million:   515 shards,  58.9 % of the clock, mean length 62,658,718
+  gpu-512x512-20261128T085054Z: Gemma 3 270M, 512 + 512 tokens: 6,205 shards over 261,350,432,392 units of the clock, one after the other without a gap; the shortest 283,352, the longest 62,849,952
+      8 to 10  million:   297 shards,   1.0 % of the clock, mean length 8,593,138
+     14 to 16  million:   161 shards,   1.0 % of the clock, mean length 15,479,084
+     18 to 20  million:   302 shards,   2.2 % of the clock, mean length 18,959,334
+     22 to 24  million:   356 shards,   3.2 % of the clock, mean length 23,456,174
+     26 to 28  million:   731 shards,   7.7 % of the clock, mean length 27,475,626
+     30 to 32  million:    65 shards,   0.8 % of the clock, mean length 30,723,294
+     34 to 36  million:    85 shards,   1.1 % of the clock, mean length 35,071,109
+     36 to 38  million:    79 shards,   1.1 % of the clock, mean length 36,778,403
+     40 to 42  million:   375 shards,   6.0 % of the clock, mean length 41,777,559
+     42 to 44  million:   108 shards,   1.8 % of the clock, mean length 42,607,343
+     44 to 46  million:   118 shards,   2.0 % of the clock, mean length 45,080,887
+     46 to 48  million:    85 shards,   1.5 % of the clock, mean length 46,815,453
+     48 to 50  million:   103 shards,   1.9 % of the clock, mean length 49,036,314
+     50 to 52  million:   115 shards,   2.2 % of the clock, mean length 50,845,352
+     52 to 54  million:   596 shards,  12.0 % of the clock, mean length 52,523,098
+     54 to 56  million:   515 shards,  10.9 % of the clock, mean length 55,485,718
+     56 to 58  million:   360 shards,   7.9 % of the clock, mean length 57,250,832
+     58 to 60  million:   826 shards,  18.6 % of the clock, mean length 58,752,194
+     60 to 62  million:   100 shards,   2.3 % of the clock, mean length 60,226,149
+     62 to 64  million:   517 shards,  12.4 % of the clock, mean length 62,658,790
+  gpu-8x16x16-20261128T065936Z: Gemma 3 270M, 128 + 128 tokens: 2,143 shards over 96,545,111,880 units of the clock, one after the other without a gap; the shortest 526,888, the longest 62,849,952
+      8 to 10  million:    44 shards,   0.4 % of the clock, mean length 8,711,609
+     18 to 20  million:   143 shards,   2.8 % of the clock, mean length 18,848,341
+     22 to 24  million:   328 shards,   8.0 % of the clock, mean length 23,496,190
+     26 to 28  million:   168 shards,   4.8 % of the clock, mean length 27,491,173
+     30 to 32  million:    35 shards,   1.1 % of the clock, mean length 30,551,289
+     40 to 42  million:    88 shards,   3.8 % of the clock, mean length 41,797,586
+     44 to 46  million:    36 shards,   1.7 % of the clock, mean length 45,012,878
+     56 to 58  million:   178 shards,  10.6 % of the clock, mean length 57,397,654
+     58 to 60  million:   402 shards,  24.5 % of the clock, mean length 58,757,558
+     60 to 62  million:    71 shards,   4.4 % of the clock, mean length 60,483,063
+     62 to 64  million:   517 shards,  33.6 % of the clock, mean length 62,659,360
+  gpu-16x16-20261128T044910Z: GPT-2 124M, 16 + 16 tokens: 594 shards over 26,772,578,024 units of the clock, one after the other without a gap; the shortest 2,526,024, the longest 64,533,160
+    3,188,878,237 cycles (the record of milestone M7, step 3e): 8.396 units of the clock per cycle
+     18 to 20  million:    52 shards,   3.6 % of the clock, mean length 18,771,813; 2,235,908 cycles a shard,  180.1 elements of trace per cycle if cut for its area
+     22 to 24  million:   154 shards,  13.5 % of the clock, mean length 23,506,677; 2,799,877 cycles a shard,  143.8 elements of trace per cycle if cut for its area
+     44 to 46  million:     6 shards,   1.0 % of the clock, mean length 45,081,084; 5,369,602 cycles a shard,   75.0 elements of trace per cycle if cut for its area
+     50 to 52  million:    58 shards,  11.2 % of the clock, mean length 51,777,287; 6,167,186 cycles a shard,   65.3 elements of trace per cycle if cut for its area
+     52 to 54  million:    22 shards,   4.4 % of the clock, mean length 53,203,837; 6,337,102 cycles a shard,   63.5 elements of trace per cycle if cut for its area
+     54 to 56  million:    27 shards,   5.6 % of the clock, mean length 55,475,112; 6,607,633 cycles a shard,   60.9 elements of trace per cycle if cut for its area
+     56 to 58  million:    33 shards,   7.0 % of the clock, mean length 56,624,305; 6,744,513 cycles a shard,   59.7 elements of trace per cycle if cut for its area
+     58 to 60  million:    24 shards,   5.3 % of the clock, mean length 58,784,576; 7,001,823 cycles a shard,   57.5 elements of trace per cycle if cut for its area
+     60 to 62  million:    24 shards,   5.5 % of the clock, mean length 60,951,505; 7,259,926 cycles a shard,   55.5 elements of trace per cycle if cut for its area
+     62 to 64  million:    59 shards,  14.1 % of the clock, mean length 63,835,010; 7,603,380 cycles a shard,   53.0 elements of trace per cycle if cut for its area
+     64 to 66  million:   106 shards,  25.5 % of the clock, mean length 64,343,102; 7,663,898 cycles a shard,   52.5 elements of trace per cycle if cut for its area
+  gpu-16x16-20261128T052658Z: GPT-2 124M, 16 + 16 tokens: 559 shards over 25,330,504,000 units of the clock, one after the other without a gap; the shortest 658,528, the longest 62,885,264
+     18 to 20  million:    52 shards,   3.9 % of the clock, mean length 18,783,203
+     22 to 24  million:   152 shards,  14.1 % of the clock, mean length 23,504,688
+     28 to 30  million:     7 shards,   0.8 % of the clock, mean length 29,538,566
+     54 to 56  million:    17 shards,   3.7 % of the clock, mean length 54,745,290
+     56 to 58  million:    21 shards,   4.7 % of the clock, mean length 57,080,430
+     58 to 60  million:    34 shards,   7.9 % of the clock, mean length 59,019,821
+     60 to 62  million:    19 shards,   4.6 % of the clock, mean length 60,873,971
+     62 to 64  million:   223 shards,  55.2 % of the clock, mean length 62,747,575
+  gpu-16x16-20261128T055611Z: GPT-2 124M, 16 + 16 tokens: 559 shards over 25,330,504,000 units of the clock, one after the other without a gap; the shortest 658,528, the longest 62,885,264
+     18 to 20  million:    52 shards,   3.9 % of the clock, mean length 18,783,203
+     22 to 24  million:   152 shards,  14.1 % of the clock, mean length 23,504,688
+     28 to 30  million:     7 shards,   0.8 % of the clock, mean length 29,538,566
+     54 to 56  million:    17 shards,   3.7 % of the clock, mean length 54,745,290
+     56 to 58  million:    21 shards,   4.7 % of the clock, mean length 57,080,430
+     58 to 60  million:    34 shards,   7.9 % of the clock, mean length 59,019,821
+     60 to 62  million:    19 shards,   4.6 % of the clock, mean length 60,873,971
+     62 to 64  million:   223 shards,  55.2 % of the clock, mean length 62,747,575
+  gpu-16x16-20261128T062520Z: GPT-2 124M, 16 + 16 tokens: 559 shards over 25,330,504,000 units of the clock, one after the other without a gap; the shortest 658,528, the longest 62,885,264
+     18 to 20  million:    52 shards,   3.9 % of the clock, mean length 18,783,203
+     22 to 24  million:   152 shards,  14.1 % of the clock, mean length 23,504,688
+     28 to 30  million:     7 shards,   0.8 % of the clock, mean length 29,538,566
+     54 to 56  million:    17 shards,   3.7 % of the clock, mean length 54,745,290
+     56 to 58  million:    21 shards,   4.7 % of the clock, mean length 57,080,430
+     58 to 60  million:    34 shards,   7.9 % of the clock, mean length 59,019,821
+     60 to 62  million:    19 shards,   4.6 % of the clock, mean length 60,873,971
+     62 to 64  million:   223 shards,  55.2 % of the clock, mean length 62,747,575
+  gpu-16x16-20261128T063442Z: GPT-2 124M, 16 + 16 tokens: 559 shards over 25,330,504,000 units of the clock, one after the other without a gap; the shortest 658,528, the longest 62,885,264
+     18 to 20  million:    52 shards,   3.9 % of the clock, mean length 18,783,203
+     22 to 24  million:   152 shards,  14.1 % of the clock, mean length 23,504,688
+     28 to 30  million:     7 shards,   0.8 % of the clock, mean length 29,538,566
+     54 to 56  million:    17 shards,   3.7 % of the clock, mean length 54,745,290
+     56 to 58  million:    21 shards,   4.7 % of the clock, mean length 57,080,430
+     58 to 60  million:    34 shards,   7.9 % of the clock, mean length 59,019,821
+     60 to 62  million:    19 shards,   4.6 % of the clock, mean length 60,873,971
+     62 to 64  million:   223 shards,  55.2 % of the clock, mean length 62,747,575
+  gpu-512x512-20261128T075644Z: GPT-2 124M, 512 + 512 tokens: 3,507 shards over 159,729,729,480 units of the clock, one after the other without a gap; the shortest 491,296, the longest 62,885,256
+      8 to 10  million:   101 shards,   0.6 % of the clock, mean length 8,719,715
+     14 to 16  million:    55 shards,   0.5 % of the clock, mean length 15,461,722
+     18 to 20  million:   156 shards,   1.9 % of the clock, mean length 18,972,513
+     22 to 24  million:   177 shards,   2.6 % of the clock, mean length 23,415,336
+     26 to 28  million:    52 shards,   0.9 % of the clock, mean length 27,063,232
+     28 to 30  million:    39 shards,   0.7 % of the clock, mean length 29,005,058
+     30 to 32  million:    50 shards,   1.0 % of the clock, mean length 30,984,852
+     32 to 34  million:    49 shards,   1.0 % of the clock, mean length 32,887,841
+     34 to 36  million:    39 shards,   0.9 % of the clock, mean length 35,111,134
+     36 to 38  million:    49 shards,   1.1 % of the clock, mean length 36,909,254
+     38 to 40  million:    48 shards,   1.2 % of the clock, mean length 39,023,281
+     40 to 42  million:    68 shards,   1.8 % of the clock, mean length 41,150,339
+     42 to 44  million:    90 shards,   2.4 % of the clock, mean length 42,906,314
+     44 to 46  million:   112 shards,   3.1 % of the clock, mean length 44,814,254
+     46 to 48  million:   199 shards,   5.8 % of the clock, mean length 46,785,259
+     48 to 50  million:   132 shards,   4.0 % of the clock, mean length 48,866,233
+     50 to 52  million:   219 shards,   7.0 % of the clock, mean length 51,180,621
+     52 to 54  million:   679 shards,  22.5 % of the clock, mean length 52,877,800
+     54 to 56  million:    98 shards,   3.4 % of the clock, mean length 54,644,549
+     56 to 58  million:   114 shards,   4.1 % of the clock, mean length 57,307,059
+     58 to 60  million:   355 shards,  13.1 % of the clock, mean length 58,824,339
+     60 to 62  million:   279 shards,  10.7 % of the clock, mean length 60,986,004
+     62 to 64  million:   226 shards,   8.9 % of the clock, mean length 62,753,803
+  gpu-8x16x16-20261128T064424Z: GPT-2 124M, 128 + 128 tokens: 939 shards over 45,095,407,240 units of the clock, one after the other without a gap; the shortest 778,488, the longest 62,885,256
+     18 to 20  million:    61 shards,   2.5 % of the clock, mean length 18,815,469
+     22 to 24  million:   154 shards,   8.0 % of the clock, mean length 23,504,955
+     42 to 44  million:    12 shards,   1.1 % of the clock, mean length 42,899,311
+     44 to 46  million:    13 shards,   1.3 % of the clock, mean length 45,244,860
+     46 to 48  million:    14 shards,   1.4 % of the clock, mean length 46,370,855
+     48 to 50  million:    14 shards,   1.5 % of the clock, mean length 48,655,491
+     54 to 56  million:    60 shards,   7.3 % of the clock, mean length 55,159,056
+     56 to 58  million:    79 shards,  10.0 % of the clock, mean length 57,057,665
+     58 to 60  million:   220 shards,  28.8 % of the clock, mean length 58,950,624
+     60 to 62  million:    16 shards,   2.2 % of the clock, mean length 60,818,012
+     62 to 64  million:   225 shards,  31.3 % of the clock, mean length 62,747,761
+  gpu-16x16-20261128T045900Z against gpu-16x16-20261128T044910Z: 1,873 shards against 594, 3.153 times, for 2.160 times the cycles and 2.169 times the PGU
+  gpu-16x16-20261128T045900Z: the commonest band, 24 to 26 million, holds 132.7 elements per cycle, the band of its longest shards 52.6: 80.2 more per cycle
+    one step of the pass over a weight matrix is 19.01 cycles (5,096,535,862 cycles of the regions `weight-pass-*` over 268,042,240 weights, the record of milestone M10): 1,524 more elements a step
+    SP1 charges 502 elements for a word of memory first touched in a shard (one row of MemoryLocal at 20, two of Global at 241; asserted from its source, sp1-findings.md, H16): that is 3.04 such words a step
+```
+
+
+### 12. The permit of the GPU server while each proof was made
+
+`model/m5_proof.py --permits` on the same files: the time between SP1's lines `Proving with mode` and
+`Destroying key`, and how much of it a shard held the server's one GPU permit.
+
+```
+== the GPU permit of SP1's server while each proof was made, from its lines at level debug (research/evidence/sp1-findings.md, section H15; times measured, sums and shares derived)
+  The server has one permit; a proof holds it from before its shard's traces are on the card until the shard is proved. `Proving shard` is printed once the traces are on the card.
+  gpu-16x16-20261128T045900Z: 1,649.736 s from `Proving with mode` to `Destroying key`; 4,508 permits released in it, held 1,636.3 s in all (99.2 %), free 13.4 s
+    no two permits overlapped; the shortest time from a release to the next taking 0.042 ms
+    a core shard, with the fixed key: 1,931 permits, held 944.7 s; before its `Proving shard` 45.8 s of it (4.9 %, over the 1,931 with such a line)
+    a normalize proof: 1,931 permits, held 579.2 s; before its `Proving shard` 254.7 s of it (44.0 %, over the 1,931 with such a line)
+    a compress proof: 644 permits, held 112.4 s; before its `Proving shard` 13.4 s of it (12.0 %, over the 644 with such a line)
+    the set-up of a key: 2 permits, held 0.0 s; before its `Proving shard` 0.0 s of it (0.0 %, over the 0 with such a line)
+    from taking a permit to its `Proving shard`: 313.9 s in all, median 0.033 s, largest 0.422 s
+    the permit free: 0.9 s before the first permit; 0.7 s of the 2.8 s after the last core shard's permit, when only recursion proofs were left; 11.8 s between
+    the 1,873 tasks of a core shard with both permits, each from its `tracing chunk at clk range`: before the core permit 6,823.5 s in all, median 3.541 s; core permit held 918.2 s in all, median 0.486 s; between the two permits 3,945.6 s in all, median 2.118 s; normalize permit held 562.9 s in all, median 0.287 s; 7.43 tasks in flight on average
+    samples inside that time: 321, with the GPU at 0 % in 5; at those moments the permit was held, before its `Proving shard` in 0; held, after its `Proving shard` in 3; free in 2
+  gpu-16x16-20261128T053621Z: 1,162.962 s from `Proving with mode` to `Destroying key`; 3,007 permits released in it, held 1,151.7 s in all (99.0 %), free 11.2 s
+    no two permits overlapped; the shortest time from a release to the next taking 0.046 ms
+    a core shard, with the fixed key: 1,288 permits, held 657.6 s; before its `Proving shard` 16.1 s of it (2.4 %, over the 1,288 with such a line)
+    a normalize proof: 1,288 permits, held 412.2 s; before its `Proving shard` 176.7 s of it (42.9 %, over the 1,288 with such a line)
+    a compress proof: 429 permits, held 81.8 s; before its `Proving shard` 9.8 s of it (11.9 %, over the 429 with such a line)
+    the set-up of a key: 2 permits, held 0.0 s; before its `Proving shard` 0.0 s of it (0.0 %, over the 0 with such a line)
+    from taking a permit to its `Proving shard`: 202.5 s in all, median 0.026 s, largest 0.809 s
+    the permit free: 1.0 s before the first permit; 0.5 s of the 2.6 s after the last core shard's permit, when only recursion proofs were left; 9.8 s between
+    the 1,230 tasks of a core shard with both permits, each from its `tracing chunk at clk range`: before the core permit 4,959.1 s in all, median 4.100 s; core permit held 630.9 s in all, median 0.502 s; between the two permits 2,365.2 s in all, median 1.939 s; normalize permit held 395.7 s in all, median 0.311 s; 7.18 tasks in flight on average
+    samples inside that time: 226, with the GPU at 0 % in 4; at those moments the permit was held, before its `Proving shard` in 0; held, after its `Proving shard` in 2; free in 2
+  gpu-16x16-20261128T060530Z: 1,160.109 s from `Proving with mode` to `Destroying key`; 3,007 permits released in it, held 1,147.5 s in all (98.9 %), free 12.6 s
+    no two permits overlapped; the shortest time from a release to the next taking 0.049 ms
+    a core shard, with the fixed key: 1,288 permits, held 658.7 s; before its `Proving shard` 14.5 s of it (2.2 %, over the 1,288 with such a line)
+    a normalize proof: 1,288 permits, held 408.8 s; before its `Proving shard` 174.7 s of it (42.8 %, over the 1,288 with such a line)
+    a compress proof: 429 permits, held 80.0 s; before its `Proving shard` 10.0 s of it (12.4 %, over the 429 with such a line)
+    the set-up of a key: 2 permits, held 0.0 s; before its `Proving shard` 0.0 s of it (0.0 %, over the 0 with such a line)
+    from taking a permit to its `Proving shard`: 199.2 s in all, median 0.026 s, largest 0.283 s
+    the permit free: 1.0 s before the first permit; 0.4 s of the 2.0 s after the last core shard's permit, when only recursion proofs were left; 11.2 s between
+    the 1,230 tasks of a core shard with both permits, each from its `tracing chunk at clk range`: before the core permit 5,053.9 s in all, median 4.200 s; core permit held 632.2 s in all, median 0.503 s; between the two permits 2,296.8 s in all, median 1.887 s; normalize permit held 392.8 s in all, median 0.309 s; 7.22 tasks in flight on average
+    samples inside that time: 226, with the GPU at 0 % in 6; at those moments the permit was held, before its `Proving shard` in 0; held, after its `Proving shard` in 4; free in 2
+  gpu-512x512-20261128T085054Z: no line `Destroying key` in this output; the end is taken as the release of the last permit
+  gpu-512x512-20261128T085054Z: 5,614.510 s from `Proving with mode` to `Destroying key`; 15,337 permits released in it, held 5,571.1 s in all (99.2 %), free 43.4 s
+    no two permits overlapped; the shortest time from a release to the next taking 0.039 ms
+    a core shard, with the fixed key: 6,572 permits, held 3,225.5 s; before its `Proving shard` 146.3 s of it (4.5 %, over the 6,572 with such a line)
+    a normalize proof: 6,572 permits, held 1,957.1 s; before its `Proving shard` 851.4 s of it (43.5 %, over the 6,572 with such a line)
+    a compress proof: 2,191 permits, held 388.5 s; before its `Proving shard` 45.8 s of it (11.8 %, over the 2,191 with such a line)
+    the set-up of a key: 2 permits, held 0.0 s; before its `Proving shard` 0.0 s of it (0.0 %, over the 0 with such a line)
+    from taking a permit to its `Proving shard`: 1,043.5 s in all, median 0.036 s, largest 0.240 s
+    the permit free: 4.0 s before the first permit; 0.5 s of the 1.8 s after the last core shard's permit, when only recursion proofs were left; 39.0 s between
+    the 6,205 tasks of a core shard with both permits, each from its `tracing chunk at clk range`: before the core permit 23,884.5 s in all, median 3.818 s; core permit held 3,056.4 s in all, median 0.489 s; between the two permits 11,965.5 s in all, median 1.934 s; normalize permit held 1,854.4 s in all, median 0.284 s; 7.26 tasks in flight on average
+    samples inside that time: 1092, with the GPU at 0 % in 11; at those moments the permit was held, before its `Proving shard` in 1; held, after its `Proving shard` in 4; free in 6
+  gpu-8x16x16-20261128T065936Z: 1,971.060 s from `Proving with mode` to `Destroying key`; 5,243 permits released in it, held 1,955.3 s in all (99.2 %), free 15.8 s
+    no two permits overlapped; the shortest time from a release to the next taking 0.041 ms
+    a core shard, with the fixed key: 2,246 permits, held 1,128.2 s; before its `Proving shard` 34.9 s of it (3.1 %, over the 2,246 with such a line)
+    a normalize proof: 2,246 permits, held 690.2 s; before its `Proving shard` 299.8 s of it (43.4 %, over the 2,246 with such a line)
+    a compress proof: 749 permits, held 136.9 s; before its `Proving shard` 16.0 s of it (11.7 %, over the 749 with such a line)
+    the set-up of a key: 2 permits, held 0.0 s; before its `Proving shard` 0.0 s of it (0.0 %, over the 0 with such a line)
+    from taking a permit to its `Proving shard`: 350.7 s in all, median 0.030 s, largest 0.239 s
+    the permit free: 1.3 s before the first permit; 0.7 s of the 1.6 s after the last core shard's permit, when only recursion proofs were left; 13.8 s between
+    the 2,143 tasks of a core shard with both permits, each from its `tracing chunk at clk range`: before the core permit 8,610.7 s in all, median 4.030 s; core permit held 1,081.0 s in all, median 0.497 s; between the two permits 3,986.0 s in all, median 1.871 s; normalize permit held 661.1 s in all, median 0.293 s; 7.27 tasks in flight on average
+    samples inside that time: 384, with the GPU at 0 % in 7; at those moments the permit was held, before its `Proving shard` in 0; held, after its `Proving shard` in 4; free in 3
+  gpu-16x16-20261128T044910Z: 566.315 s from `Proving with mode` to `Destroying key`; 1,451 permits released in it, held 556.4 s in all (98.2 %), free 9.9 s
+    no two permits overlapped; the shortest time from a release to the next taking 0.051 ms
+    a core shard, with the fixed key: 621 permits, held 319.8 s; before its `Proving shard` 9.5 s of it (3.0 %, over the 621 with such a line)
+    a normalize proof: 621 permits, held 198.5 s; before its `Proving shard` 85.2 s of it (42.9 %, over the 621 with such a line)
+    a compress proof: 207 permits, held 38.0 s; before its `Proving shard` 4.7 s of it (12.4 %, over the 207 with such a line)
+    the set-up of a key: 2 permits, held 0.0 s; before its `Proving shard` 0.0 s of it (0.0 %, over the 0 with such a line)
+    from taking a permit to its `Proving shard`: 99.5 s in all, median 0.024 s, largest 0.367 s
+    the permit free: 0.5 s before the first permit; 0.5 s of the 5.3 s after the last core shard's permit, when only recursion proofs were left; 8.9 s between
+    the 594 tasks of a core shard with both permits, each from its `tracing chunk at clk range`: before the core permit 2,458.7 s in all, median 4.257 s; core permit held 307.1 s in all, median 0.503 s; between the two permits 1,085.4 s in all, median 1.883 s; normalize permit held 190.8 s in all, median 0.311 s; 7.14 tasks in flight on average
+    samples inside that time: 110, with the GPU at 0 % in 2; at those moments the permit was held, before its `Proving shard` in 0; held, after its `Proving shard` in 0; free in 2
+  gpu-16x16-20261128T052658Z: 539.682 s from `Proving with mode` to `Destroying key`; 1,369 permits released in it, held 532.0 s in all (98.6 %), free 7.7 s
+    no two permits overlapped; the shortest time from a release to the next taking 0.067 ms
+    a core shard, with the fixed key: 586 permits, held 306.0 s; before its `Proving shard` 8.5 s of it (2.8 %, over the 586 with such a line)
+    a normalize proof: 586 permits, held 188.9 s; before its `Proving shard` 82.4 s of it (43.6 %, over the 586 with such a line)
+    a compress proof: 195 permits, held 37.1 s; before its `Proving shard` 4.8 s of it (13.0 %, over the 195 with such a line)
+    the set-up of a key: 2 permits, held 0.0 s; before its `Proving shard` 0.0 s of it (0.0 %, over the 0 with such a line)
+    from taking a permit to its `Proving shard`: 95.7 s in all, median 0.027 s, largest 0.640 s
+    the permit free: 0.5 s before the first permit; 0.4 s of the 4.5 s after the last core shard's permit, when only recursion proofs were left; 6.8 s between
+    the 559 tasks of a core shard with both permits, each from its `tracing chunk at clk range`: before the core permit 2,323.8 s in all, median 4.226 s; core permit held 293.3 s in all, median 0.509 s; between the two permits 1,038.3 s in all, median 1.891 s; normalize permit held 181.5 s in all, median 0.314 s; 7.11 tasks in flight on average
+    samples inside that time: 105, with the GPU at 0 % in 3; at those moments the permit was held, before its `Proving shard` in 0; held, after its `Proving shard` in 1; free in 2
+  gpu-16x16-20261128T055611Z: 535.960 s from `Proving with mode` to `Destroying key`; 1,369 permits released in it, held 526.2 s in all (98.2 %), free 9.7 s
+    no two permits overlapped; the shortest time from a release to the next taking 0.036 ms
+    a core shard, with the fixed key: 586 permits, held 300.1 s; before its `Proving shard` 6.3 s of it (2.1 %, over the 586 with such a line)
+    a normalize proof: 586 permits, held 189.1 s; before its `Proving shard` 80.8 s of it (42.7 %, over the 586 with such a line)
+    a compress proof: 195 permits, held 37.0 s; before its `Proving shard` 4.6 s of it (12.5 %, over the 195 with such a line)
+    the set-up of a key: 2 permits, held 0.0 s; before its `Proving shard` 0.0 s of it (0.0 %, over the 0 with such a line)
+    from taking a permit to its `Proving shard`: 91.7 s in all, median 0.023 s, largest 0.268 s
+    the permit free: 0.5 s before the first permit; 0.6 s of the 2.6 s after the last core shard's permit, when only recursion proofs were left; 8.7 s between
+    the 559 tasks of a core shard with both permits, each from its `tracing chunk at clk range`: before the core permit 2,359.2 s in all, median 4.285 s; core permit held 287.9 s in all, median 0.505 s; between the two permits 1,019.0 s in all, median 1.860 s; normalize permit held 181.8 s in all, median 0.311 s; 7.18 tasks in flight on average
+    samples inside that time: 104, with the GPU at 0 % in 6; at those moments the permit was held, before its `Proving shard` in 0; held, after its `Proving shard` in 4; free in 2
+  gpu-16x16-20261128T062520Z: 537.009 s from `Proving with mode` to `Destroying key`; 1,369 permits released in it, held 529.7 s in all (98.6 %), free 7.3 s
+    no two permits overlapped; the shortest time from a release to the next taking 0.061 ms
+    a core shard, with the fixed key: 586 permits, held 304.3 s; before its `Proving shard` 9.6 s of it (3.1 %, over the 586 with such a line)
+    a normalize proof: 586 permits, held 187.9 s; before its `Proving shard` 79.9 s of it (42.5 %, over the 586 with such a line)
+    a compress proof: 195 permits, held 37.5 s; before its `Proving shard` 4.5 s of it (12.0 %, over the 195 with such a line)
+    the set-up of a key: 2 permits, held 0.0 s; before its `Proving shard` 0.0 s of it (0.0 %, over the 0 with such a line)
+    from taking a permit to its `Proving shard`: 94.0 s in all, median 0.027 s, largest 0.686 s
+    the permit free: 0.4 s before the first permit; 0.5 s of the 3.0 s after the last core shard's permit, when only recursion proofs were left; 6.4 s between
+    the 559 tasks of a core shard with both permits, each from its `tracing chunk at clk range`: before the core permit 2,315.0 s in all, median 4.143 s; core permit held 291.5 s in all, median 0.504 s; between the two permits 1,054.4 s in all, median 1.907 s; normalize permit held 180.1 s in all, median 0.310 s; 7.15 tasks in flight on average
+    samples inside that time: 105, with the GPU at 0 % in 3; at those moments the permit was held, before its `Proving shard` in 0; held, after its `Proving shard` in 2; free in 1
+  gpu-16x16-20261128T063442Z: 551.207 s from `Proving with mode` to `Destroying key`; 1,369 permits released in it, held 538.1 s in all (97.6 %), free 13.1 s
+    no two permits overlapped; the shortest time from a release to the next taking 0.049 ms
+    a core shard, with the fixed key: 586 permits, held 303.7 s; before its `Proving shard` 6.5 s of it (2.1 %, over the 586 with such a line)
+    a normalize proof: 586 permits, held 195.6 s; before its `Proving shard` 85.3 s of it (43.6 %, over the 586 with such a line)
+    a compress proof: 195 permits, held 38.8 s; before its `Proving shard` 4.9 s of it (12.5 %, over the 195 with such a line)
+    the set-up of a key: 2 permits, held 0.0 s; before its `Proving shard` 0.0 s of it (0.0 %, over the 0 with such a line)
+    from taking a permit to its `Proving shard`: 96.6 s in all, median 0.027 s, largest 0.257 s
+    the permit free: 0.6 s before the first permit; 0.4 s of the 2.2 s after the last core shard's permit, when only recursion proofs were left; 12.0 s between
+    the 559 tasks of a core shard with both permits, each from its `tracing chunk at clk range`: before the core permit 2,420.0 s in all, median 4.363 s; core permit held 291.2 s in all, median 0.509 s; between the two permits 1,036.3 s in all, median 1.833 s; normalize permit held 187.9 s in all, median 0.329 s; 7.14 tasks in flight on average
+    samples inside that time: 108, with the GPU at 0 % in 3; at those moments the permit was held, before its `Proving shard` in 0; held, after its `Proving shard` in 0; free in 3
+  gpu-512x512-20261128T075644Z: 3,179.367 s from `Proving with mode` to `Destroying key`; 8,628 permits released in it, held 3,158.2 s in all (99.3 %), free 21.2 s
+    no two permits overlapped; the shortest time from a release to the next taking 0.038 ms
+    a core shard, with the fixed key: 3,697 permits, held 1,824.9 s; before its `Proving shard` 74.3 s of it (4.1 %, over the 3,697 with such a line)
+    a normalize proof: 3,697 permits, held 1,114.3 s; before its `Proving shard` 486.9 s of it (43.7 %, over the 3,697 with such a line)
+    a compress proof: 1,232 permits, held 219.1 s; before its `Proving shard` 25.4 s of it (11.6 %, over the 1,232 with such a line)
+    the set-up of a key: 2 permits, held 0.0 s; before its `Proving shard` 0.0 s of it (0.0 %, over the 0 with such a line)
+    from taking a permit to its `Proving shard`: 586.6 s in all, median 0.031 s, largest 0.248 s
+    the permit free: 2.7 s before the first permit; 0.7 s of the 2.5 s after the last core shard's permit, when only recursion proofs were left; 17.8 s between
+    the 3,507 tasks of a core shard with both permits, each from its `tracing chunk at clk range`: before the core permit 13,839.5 s in all, median 3.989 s; core permit held 1,737.5 s in all, median 0.491 s; between the two permits 6,583.0 s in all, median 1.869 s; normalize permit held 1,061.0 s in all, median 0.287 s; 7.30 tasks in flight on average
+    samples inside that time: 619, with the GPU at 0 % in 9; at those moments the permit was held, before its `Proving shard` in 1; held, after its `Proving shard` in 4; free in 4
+  gpu-8x16x16-20261128T064424Z: 877.733 s from `Proving with mode` to `Destroying key`; 2,300 permits released in it, held 866.5 s in all (98.7 %), free 11.2 s
+    no two permits overlapped; the shortest time from a release to the next taking 0.043 ms
+    a core shard, with the fixed key: 985 permits, held 495.7 s; before its `Proving shard` 13.7 s of it (2.8 %, over the 985 with such a line)
+    a normalize proof: 985 permits, held 310.4 s; before its `Proving shard` 134.5 s of it (43.3 %, over the 985 with such a line)
+    a compress proof: 328 permits, held 60.4 s; before its `Proving shard` 7.4 s of it (12.2 %, over the 328 with such a line)
+    the set-up of a key: 2 permits, held 0.0 s; before its `Proving shard` 0.0 s of it (0.0 %, over the 0 with such a line)
+    from taking a permit to its `Proving shard`: 155.5 s in all, median 0.027 s, largest 0.255 s
+    the permit free: 0.8 s before the first permit; 0.7 s of the 3.4 s after the last core shard's permit, when only recursion proofs were left; 9.7 s between
+    the 939 tasks of a core shard with both permits, each from its `tracing chunk at clk range`: before the core permit 3,871.3 s in all, median 4.169 s; core permit held 474.8 s in all, median 0.499 s; between the two permits 1,687.7 s in all, median 1.823 s; normalize permit held 297.7 s in all, median 0.304 s; 7.21 tasks in flight on average
+    samples inside that time: 171, with the GPU at 0 % in 3; at those moments the permit was held, before its `Proving shard` in 0; held, after its `Proving shard` in 1; free in 2
+```
+
+
+### 13. Every proof of the machine verified on the laptop, and what the verifiers refuse
+
+`scripts/m12-verify.sh` on the unpacked archive (`RESULTS`), with a clone at the baseline commit (`BASELINE`)
+for the proofs of the control. No GPU, no weights, no hints, no prover.
+
+```
+
+## Machine, tools, commit; the builds of the two verifiers of this checkout
+$ sysctl -n machdep.cpu.brand_string
+Apple M4 Pro
+$ uname -srm
+Darwin 24.6.0 arm64
+$ rustc --version
+rustc 1.100.0 (0ef1bc386 2026-11-09)
+$ git rev-parse HEAD
+dfe787113b4aca434f68747650073fcd34a56138
+$ git -C <repo>/out/m12/baseline-clone rev-parse HEAD
+69d6616ee1dc97ba6e3f56a92dd45eb7362d6438
+$ env -u PROTOC cargo build --release --locked --manifest-path crates/verifier/Cargo.toml 2>&1 | grep -E '^(warning|error|    Finished)'
+    Finished `release` profile [optimized] target(s) in 0.26s
+$ env -u PROTOC cargo build --release --locked --manifest-path crates/verifier-gemma3/Cargo.toml 2>&1 | grep -E '^(warning|error|    Finished)'
+    Finished `release` profile [optimized] target(s) in 0.13s
+$ grep -v '^#' crates/verifier/program.txt crates/verifier-gemma3/program.txt
+crates/verifier/program.txt:sp1 6.10.0
+crates/verifier/program.txt:circuit v6.1.0
+crates/verifier/program.txt:elf_bytes 206464
+crates/verifier/program.txt:elf_sha256 7a0edb4884947c4f130abf306d0d6824838587b7113274ca730d7afe5b2b08ae
+crates/verifier/program.txt:vkey_hash 1b3de433 0c4a8974 1a2714ae 76958151 184407a5 6a046c0f 638255cf 36dada82
+crates/verifier/program.txt:vkey_bytes32 0x00367bc866312a25d0d138a577695815130880f4ba811b03f1c12ae7b6dada82
+crates/verifier-gemma3/program.txt:sp1 6.10.0
+crates/verifier-gemma3/program.txt:circuit v6.1.0
+crates/verifier-gemma3/program.txt:elf_bytes 223344
+crates/verifier-gemma3/program.txt:elf_sha256 452ebb60747c0d6c26af8822b7df122c86e9073560834ae8d6f6898621e420db
+crates/verifier-gemma3/program.txt:vkey_hash 37fb496d 0bd62cea 40b33ffe 3a8b2e7a 18ab9a58 1579a519 1376d569 18cf61e3
+crates/verifier-gemma3/program.txt:vkey_bytes32 0x006ff692da2f58b3aa0599fff3a8b2e7a315734b055e694649bb6ab498cf61e3
+
+## The proofs of the machine's list
+m12-smallest gpt2 smallest released work/zkvm-inference/out/m12/gpt2/gpu-smallest-20261128T044846Z.proof 1272703 d5725c72fb373f91098e5ff0b4ce6b5c5147ef1e2a6018ac45bf2cc06404f927
+control-gpt2 gpt2 16x16 released work/baseline/zkvm-inference/out/m12/gpt2/gpu-16x16-20261128T044910Z.proof 1272787 015f0ad56d73fa948f9791cf8396879beed7716803ab20b971380c36b470849b
+control-gemma3 gemma3 16x16 released work/baseline/zkvm-inference/out/m12/gemma3/gpu-16x16-20261128T045900Z.proof 1272789 ad6a3346b2138286a3d304760501d8204d8de8c44de5291abd1578601654b47b
+new-gpt2 gpt2 16x16 released work/zkvm-inference/out/m12/gpt2/gpu-16x16-20261128T052658Z.proof 1272795 f34f54ddad24ac25e5092bf2a2adba2d70caf02e8eefd694c2370916b188b5fc
+new-gemma3 gemma3 16x16 released work/zkvm-inference/out/m12/gemma3/gpu-16x16-20261128T053621Z.proof 1272797 831424ae88cf77bf9ca8651c57b308648de0df61ffb9c44a1a6556d47c0721cc
+patched-gpt2 gpt2 16x16 patched work/zkvm-inference/out/m12/gpt2/gpu-16x16-20261128T055611Z.proof 1272795 84408df2e8c66c46c384e14e308370db4dca83473167bfd789586e6e2b50f0fe
+patched-gemma3 gemma3 16x16 patched work/zkvm-inference/out/m12/gemma3/gpu-16x16-20261128T060530Z.proof 1272797 c69044c8dde3664b8006ce52bc6c48540c3d67c709458a74e9f015aae97fd761
+patched-off-gpt2 gpt2 16x16 patched work/zkvm-inference/out/m12/gpt2/gpu-16x16-20261128T062520Z.proof 1272795 bfb3e20c1811035917a9a863ce07a2a78fc8d8e89fba4529b914e6b9e251d91c
+patched-8-gpt2 gpt2 16x16 patched work/zkvm-inference/out/m12/gpt2/gpu-16x16-20261128T063442Z.proof 1272795 e4002618903e67ce728d78597d9e12fc24a4fbe712c718d473e45791bd9e5e0c
+batch8-gpt2 gpt2 8x16x16 patched work/zkvm-inference/out/m12/gpt2/gpu-8x16x16-20261128T064424Z.proof 1273971 de94a6dd6cdbae6ab8804ef92131b096784462ca109bf37099b28381e1e730c9
+batch8-gemma3 gemma3 8x16x16 patched work/zkvm-inference/out/m12/gemma3/gpu-8x16x16-20261128T065936Z.proof 1273973 1cf79dc36c6dba153092b1502b4d11e136cfcb1b3ccc41215cef7e86b26eea12
+full-gpt2 gpt2 512x512 patched work/zkvm-inference/out/m12/gpt2/gpu-512x512-20261128T075644Z.proof 1276763 3744e4d86eafa7e5bfe9325c4b2c4260ba943afb60352838819c1f4b9db3bac2
+full-gemma3 gemma3 512x512 patched work/zkvm-inference/out/m12/gemma3/gpu-512x512-20261128T085054Z.proof 1276765 fae2bb09796ea87873b5720d1ca2867dcaa7e3db2405891d114d73a6264c5d50
+
+## m12-smallest: gpt2, smallest, the released GPU server
+the proof file has the size and the SHA-256 of its line: 1272703 bytes, d5725c72fb373f91098e5ff0b4ce6b5c5147ef1e2a6018ac45bf2cc06404f927
+the smallest proof, of a synthetic model: verified on the machine, not here
+
+## control-gpt2: gpt2, 16x16, the released GPU server
+the proof file has the size and the SHA-256 of its line: 1272787 bytes, 015f0ad56d73fa948f9791cf8396879beed7716803ab20b971380c36b470849b
+$ (cd BASELINE && scripts/m5-gpu-verify.sh RESULTS/work/baseline/zkvm-inference/out/m12/gpt2/gpu-16x16-20261128T044910Z.proof)
+VERIFIED
+VERIFIED
+REFUSED claim-mode: the proof is about another claim: mode checked, expected plain
+REFUSED claim-commitment: the proof is about another claim: another model commitment
+REFUSED claim-semantics: the proof is about another claim: another semantics identifier
+REFUSED claim-prompt: the proof is about another claim: prompt token 0 is 464, expected 465
+REFUSED claim-reply: the proof is about another claim: reply token 15 is 553, expected 554
+REFUSED public-values: the public values in the file are not those the proof commits to
+REFUSED proof: SP1's verifier rejects the proof: failed to verify proof: invalid shard proof: invalid pcs opening proof: dense pcs verification failed: PCS error: Query failed to verify: root mismatch
+REFUSED file: not a proof file: io error: unexpected end of file
+REFUSED file: not a proof file: io error: unexpected end of file
+REFUSED request: the request file names another model commitment than --commitment
+VERIFIER cases=11 faults=0
+M5 GPU PROOF VERIFIED, 10 CHANGED CASES REFUSED
+$ crates/verifier/target/release/intgpt2-verify --proof RESULTS/work/baseline/zkvm-inference/out/m12/gpt2/gpu-16x16-20261128T044910Z.proof --request tests/requests/gpt2-16x16.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a --semantics intgpt2-v1
+REFUSED program: the proof is about another program: verifying key hash 0x007b46b32debee84d48e2642f29d452132462ef8f89b5af7241da51cacc873b5
+
+## control-gemma3: gemma3, 16x16, the released GPU server
+the proof file has the size and the SHA-256 of its line: 1272789 bytes, ad6a3346b2138286a3d304760501d8204d8de8c44de5291abd1578601654b47b
+$ (cd BASELINE && scripts/m5-gpu-verify.sh --model gemma3 RESULTS/work/baseline/zkvm-inference/out/m12/gemma3/gpu-16x16-20261128T045900Z.proof)
+VERIFIED
+VERIFIED
+REFUSED claim-mode: the proof is about another claim: mode checked, expected plain
+REFUSED claim-commitment: the proof is about another claim: another model commitment
+REFUSED claim-semantics: the proof is about another claim: another semantics identifier
+REFUSED claim-prompt: the proof is about another claim: prompt token 0 is 2, expected 3
+REFUSED claim-reply: the proof is about another claim: reply token 15 is 2130, expected 2131
+REFUSED public-values: the public values in the file are not those the proof commits to
+REFUSED proof: SP1's verifier rejects the proof: failed to verify proof: invalid shard proof: invalid pcs opening proof: dense pcs verification failed: PCS error: Query failed to verify: root mismatch
+REFUSED file: not a proof file: io error: unexpected end of file
+REFUSED file: not a proof file: io error: unexpected end of file
+REFUSED request: the request file names another model commitment than --commitment
+VERIFIER cases=11 faults=0
+M5 GPU PROOF VERIFIED, 10 CHANGED CASES REFUSED
+$ crates/verifier-gemma3/target/release/intgpt2-verify --proof RESULTS/work/baseline/zkvm-inference/out/m12/gemma3/gpu-16x16-20261128T045900Z.proof --request tests/requests/gemma3-16x16.txt --commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df --semantics intgemma3-v1
+REFUSED program: the proof is about another program: verifying key hash 0x00274bdb53a146a89d80dcc919c30db7d61fc5cc01f50b2004c9f147b03ef181
+
+## new-gpt2: gpt2, 16x16, the released GPU server
+the proof file has the size and the SHA-256 of its line: 1272795 bytes, f34f54ddad24ac25e5092bf2a2adba2d70caf02e8eefd694c2370916b188b5fc
+$ scripts/m5-gpu-verify.sh RESULTS/work/zkvm-inference/out/m12/gpt2/gpu-16x16-20261128T052658Z.proof tests/requests/gpt2-16x16.txt
+accepted: request 0 of 1: prompt 16 tokens, reply 16 tokens; reported, not required: the digest of its logits 15738d5839a06212819e900f949016143a22be1fbb5ac562bbf6783bf97c0466 (a test aid)
+VERIFIED
+VERIFIED
+REFUSED claim-mode: the proof is about another claim: mode checked, expected plain
+REFUSED claim-commitment: the proof is about another claim: another model commitment
+REFUSED claim-semantics: the proof is about another claim: another semantics identifier
+REFUSED claim-prompt: the proof is about another claim: prompt token 0 is 464, expected 465
+REFUSED claim-reply: the proof is about another claim: reply token 15 is 553, expected 554
+REFUSED public-values: the public values in the file are not those the proof commits to
+REFUSED proof: SP1's verifier rejects the proof: failed to verify proof: invalid shard proof: invalid pcs opening proof: dense pcs verification failed: PCS error: Query failed to verify: root mismatch
+REFUSED file: not a proof file: io error: unexpected end of file
+REFUSED file: not a proof file: io error: unexpected end of file
+REFUSED request: the request file names another model commitment than --commitment
+VERIFIER cases=11 faults=0
+M5 GPU PROOF VERIFIED, 10 CHANGED CASES REFUSED
+
+## new-gemma3: gemma3, 16x16, the released GPU server
+the proof file has the size and the SHA-256 of its line: 1272797 bytes, 831424ae88cf77bf9ca8651c57b308648de0df61ffb9c44a1a6556d47c0721cc
+$ scripts/m5-gpu-verify.sh --model gemma3 RESULTS/work/zkvm-inference/out/m12/gemma3/gpu-16x16-20261128T053621Z.proof tests/requests/gemma3-16x16.txt
+accepted: request 0 of 1: prompt 16 tokens, reply 16 tokens; reported, not required: the digest of its logits e6257d1cb4949b422521616a653315468c33da5a66796e129cf3bc641ed00d1c (a test aid)
+VERIFIED
+VERIFIED
+REFUSED claim-mode: the proof is about another claim: mode checked, expected plain
+REFUSED claim-commitment: the proof is about another claim: another model commitment
+REFUSED claim-semantics: the proof is about another claim: another semantics identifier
+REFUSED claim-prompt: the proof is about another claim: prompt token 0 is 2, expected 3
+REFUSED claim-reply: the proof is about another claim: reply token 15 is 2130, expected 2131
+REFUSED public-values: the public values in the file are not those the proof commits to
+REFUSED proof: SP1's verifier rejects the proof: failed to verify proof: invalid shard proof: invalid pcs opening proof: dense pcs verification failed: PCS error: Query failed to verify: root mismatch
+REFUSED file: not a proof file: io error: unexpected end of file
+REFUSED file: not a proof file: io error: unexpected end of file
+REFUSED request: the request file names another model commitment than --commitment
+VERIFIER cases=11 faults=0
+M5 GPU PROOF VERIFIED, 10 CHANGED CASES REFUSED
+
+## patched-gpt2: gpt2, 16x16, the patched GPU server
+the proof file has the size and the SHA-256 of its line: 1272795 bytes, 84408df2e8c66c46c384e14e308370db4dca83473167bfd789586e6e2b50f0fe
+$ scripts/m5-gpu-verify.sh RESULTS/work/zkvm-inference/out/m12/gpt2/gpu-16x16-20261128T055611Z.proof tests/requests/gpt2-16x16.txt
+accepted: request 0 of 1: prompt 16 tokens, reply 16 tokens; reported, not required: the digest of its logits 15738d5839a06212819e900f949016143a22be1fbb5ac562bbf6783bf97c0466 (a test aid)
+VERIFIED
+VERIFIED
+REFUSED claim-mode: the proof is about another claim: mode checked, expected plain
+REFUSED claim-commitment: the proof is about another claim: another model commitment
+REFUSED claim-semantics: the proof is about another claim: another semantics identifier
+REFUSED claim-prompt: the proof is about another claim: prompt token 0 is 464, expected 465
+REFUSED claim-reply: the proof is about another claim: reply token 15 is 553, expected 554
+REFUSED public-values: the public values in the file are not those the proof commits to
+REFUSED proof: SP1's verifier rejects the proof: failed to verify proof: invalid shard proof: invalid pcs opening proof: dense pcs verification failed: PCS error: Query failed to verify: root mismatch
+REFUSED file: not a proof file: io error: unexpected end of file
+REFUSED file: not a proof file: io error: unexpected end of file
+REFUSED request: the request file names another model commitment than --commitment
+VERIFIER cases=11 faults=0
+M5 GPU PROOF VERIFIED, 10 CHANGED CASES REFUSED
+
+## patched-gemma3: gemma3, 16x16, the patched GPU server
+the proof file has the size and the SHA-256 of its line: 1272797 bytes, c69044c8dde3664b8006ce52bc6c48540c3d67c709458a74e9f015aae97fd761
+$ scripts/m5-gpu-verify.sh --model gemma3 RESULTS/work/zkvm-inference/out/m12/gemma3/gpu-16x16-20261128T060530Z.proof tests/requests/gemma3-16x16.txt
+accepted: request 0 of 1: prompt 16 tokens, reply 16 tokens; reported, not required: the digest of its logits e6257d1cb4949b422521616a653315468c33da5a66796e129cf3bc641ed00d1c (a test aid)
+VERIFIED
+VERIFIED
+REFUSED claim-mode: the proof is about another claim: mode checked, expected plain
+REFUSED claim-commitment: the proof is about another claim: another model commitment
+REFUSED claim-semantics: the proof is about another claim: another semantics identifier
+REFUSED claim-prompt: the proof is about another claim: prompt token 0 is 2, expected 3
+REFUSED claim-reply: the proof is about another claim: reply token 15 is 2130, expected 2131
+REFUSED public-values: the public values in the file are not those the proof commits to
+REFUSED proof: SP1's verifier rejects the proof: failed to verify proof: invalid shard proof: invalid pcs opening proof: dense pcs verification failed: PCS error: Query failed to verify: root mismatch
+REFUSED file: not a proof file: io error: unexpected end of file
+REFUSED file: not a proof file: io error: unexpected end of file
+REFUSED request: the request file names another model commitment than --commitment
+VERIFIER cases=11 faults=0
+M5 GPU PROOF VERIFIED, 10 CHANGED CASES REFUSED
+
+## patched-off-gpt2: gpt2, 16x16, the patched GPU server
+the proof file has the size and the SHA-256 of its line: 1272795 bytes, bfb3e20c1811035917a9a863ce07a2a78fc8d8e89fba4529b914e6b9e251d91c
+$ scripts/m5-gpu-verify.sh RESULTS/work/zkvm-inference/out/m12/gpt2/gpu-16x16-20261128T062520Z.proof tests/requests/gpt2-16x16.txt
+accepted: request 0 of 1: prompt 16 tokens, reply 16 tokens; reported, not required: the digest of its logits 15738d5839a06212819e900f949016143a22be1fbb5ac562bbf6783bf97c0466 (a test aid)
+VERIFIED
+VERIFIED
+REFUSED claim-mode: the proof is about another claim: mode checked, expected plain
+REFUSED claim-commitment: the proof is about another claim: another model commitment
+REFUSED claim-semantics: the proof is about another claim: another semantics identifier
+REFUSED claim-prompt: the proof is about another claim: prompt token 0 is 464, expected 465
+REFUSED claim-reply: the proof is about another claim: reply token 15 is 553, expected 554
+REFUSED public-values: the public values in the file are not those the proof commits to
+REFUSED proof: SP1's verifier rejects the proof: failed to verify proof: invalid shard proof: invalid pcs opening proof: dense pcs verification failed: PCS error: Query failed to verify: root mismatch
+REFUSED file: not a proof file: io error: unexpected end of file
+REFUSED file: not a proof file: io error: unexpected end of file
+REFUSED request: the request file names another model commitment than --commitment
+VERIFIER cases=11 faults=0
+M5 GPU PROOF VERIFIED, 10 CHANGED CASES REFUSED
+
+## patched-8-gpt2: gpt2, 16x16, the patched GPU server
+the proof file has the size and the SHA-256 of its line: 1272795 bytes, e4002618903e67ce728d78597d9e12fc24a4fbe712c718d473e45791bd9e5e0c
+$ scripts/m5-gpu-verify.sh RESULTS/work/zkvm-inference/out/m12/gpt2/gpu-16x16-20261128T063442Z.proof tests/requests/gpt2-16x16.txt
+accepted: request 0 of 1: prompt 16 tokens, reply 16 tokens; reported, not required: the digest of its logits 15738d5839a06212819e900f949016143a22be1fbb5ac562bbf6783bf97c0466 (a test aid)
+VERIFIED
+VERIFIED
+REFUSED claim-mode: the proof is about another claim: mode checked, expected plain
+REFUSED claim-commitment: the proof is about another claim: another model commitment
+REFUSED claim-semantics: the proof is about another claim: another semantics identifier
+REFUSED claim-prompt: the proof is about another claim: prompt token 0 is 464, expected 465
+REFUSED claim-reply: the proof is about another claim: reply token 15 is 553, expected 554
+REFUSED public-values: the public values in the file are not those the proof commits to
+REFUSED file: not a proof file: the bytes are not the encoding of what they say
+REFUSED file: not a proof file: io error: unexpected end of file
+REFUSED file: not a proof file: io error: unexpected end of file
+REFUSED request: the request file names another model commitment than --commitment
+VERIFIER cases=11 faults=0
+M5 GPU PROOF VERIFIED, 10 CHANGED CASES REFUSED
+
+## batch8-gpt2: gpt2, 8x16x16, the patched GPU server
+the proof file has the size and the SHA-256 of its line: 1273971 bytes, de94a6dd6cdbae6ab8804ef92131b096784462ca109bf37099b28381e1e730c9
+$ crates/verifier/target/release/intgpt2-verify --proof RESULTS/work/zkvm-inference/out/m12/gpt2/gpu-8x16x16-20261128T064424Z.proof --request tests/requests/gpt2-16x16.txt --request tests/requests/gpt2-16x16-p02.txt --request tests/requests/gpt2-16x16-p03.txt --request tests/requests/gpt2-16x16-p04.txt --request tests/requests/gpt2-16x16-p05.txt --request tests/requests/gpt2-16x16-p06.txt --request tests/requests/gpt2-16x16-p07.txt --request tests/requests/gpt2-16x16-p08.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a --semantics intgpt2-v1
+expected program: verifying key hash 0x00367bc866312a25d0d138a577695815130880f4ba811b03f1c12ae7b6dada82, guest file of 206464 bytes with sha256 7a0edb4884947c4f130abf306d0d6824838587b7113274ca730d7afe5b2b08ae, SP1 6.10.0
+expected claim: request 0 of 8: mode checked commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a semantics intgpt2-v1 prompt 16 tokens reply 16 tokens
+expected claim: request 1 of 8: mode checked commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a semantics intgpt2-v1 prompt 16 tokens reply 16 tokens
+expected claim: request 2 of 8: mode checked commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a semantics intgpt2-v1 prompt 16 tokens reply 16 tokens
+expected claim: request 3 of 8: mode checked commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a semantics intgpt2-v1 prompt 16 tokens reply 16 tokens
+expected claim: request 4 of 8: mode checked commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a semantics intgpt2-v1 prompt 16 tokens reply 16 tokens
+expected claim: request 5 of 8: mode checked commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a semantics intgpt2-v1 prompt 16 tokens reply 16 tokens
+expected claim: request 6 of 8: mode checked commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a semantics intgpt2-v1 prompt 16 tokens reply 16 tokens
+expected claim: request 7 of 8: mode checked commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a semantics intgpt2-v1 prompt 16 tokens reply 16 tokens
+proof file: 1273971 bytes, sha256 de94a6dd6cdbae6ab8804ef92131b096784462ca109bf37099b28381e1e730c9
+check: a compressed proof for SP1 circuit version v6.1.0
+check: the hash of the verifying key is the one of the expected program
+check: the exit code of the run is 0
+check: the public values in the file, 1402 bytes, have the SHA-256 that the proof commits to
+check: SP1's verifier for compressed proofs accepts the proof, for that key and those values
+check: the public values are the expected claim, a batch of 8 requests in this order, 1146 bytes, followed by 8 digests of 32 bytes each
+accepted: request 0 of 8: prompt 16 tokens, reply 16 tokens; reported, not required: the digest of its logits 15738d5839a06212819e900f949016143a22be1fbb5ac562bbf6783bf97c0466 (a test aid)
+accepted: request 1 of 8: prompt 16 tokens, reply 16 tokens; reported, not required: the digest of its logits 35154f54b4eb9b4327f94f0b04764d5b6f4bbe552ef8b33172b3007438406c23 (a test aid)
+accepted: request 2 of 8: prompt 16 tokens, reply 16 tokens; reported, not required: the digest of its logits 132b2a725f773729fa6cd629c821c22e9be25226a670d8199e6cb020091f3a1a (a test aid)
+accepted: request 3 of 8: prompt 16 tokens, reply 16 tokens; reported, not required: the digest of its logits 07834a53a8bea4698719bb49cb0fb30e2d7dc75d9c40656643c5686dbfdce943 (a test aid)
+accepted: request 4 of 8: prompt 16 tokens, reply 16 tokens; reported, not required: the digest of its logits 5b40b017df07077ebeca132017eee140e9d07736db106e68f564fb3295e76737 (a test aid)
+accepted: request 5 of 8: prompt 16 tokens, reply 16 tokens; reported, not required: the digest of its logits 122dca0e0858f32254ce7f169d4668597001b101a45498287dc40d1bae363e4b (a test aid)
+accepted: request 6 of 8: prompt 16 tokens, reply 16 tokens; reported, not required: the digest of its logits e4c4e515846eb40ec98f5d25512d04517588562d452a1460ea98d7367e5f5447 (a test aid)
+accepted: request 7 of 8: prompt 16 tokens, reply 16 tokens; reported, not required: the digest of its logits 1d77ca14d5061017dbc3ab36e54dd542ef3a914e0d679d57c579105484075164 (a test aid)
+VERIFIED
+$ crates/verifier/target/release/intgpt2-verify --proof RESULTS/work/zkvm-inference/out/m12/gpt2/gpu-8x16x16-20261128T064424Z.proof --request tests/requests/gpt2-16x16-p02.txt --request tests/requests/gpt2-16x16.txt --request tests/requests/gpt2-16x16-p03.txt --request tests/requests/gpt2-16x16-p04.txt --request tests/requests/gpt2-16x16-p05.txt --request tests/requests/gpt2-16x16-p06.txt --request tests/requests/gpt2-16x16-p07.txt --request tests/requests/gpt2-16x16-p08.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a --semantics intgpt2-v1
+REFUSED claim-prompt: the proof is about another claim: in request 0, prompt token 0 is 464, expected 2514
+$ crates/verifier/target/release/intgpt2-verify --proof RESULTS/work/zkvm-inference/out/m12/gpt2/gpu-8x16x16-20261128T064424Z.proof --request tests/requests/gpt2-16x16.txt --request tests/requests/gpt2-16x16-p02.txt --request tests/requests/gpt2-16x16-p03.txt --request tests/requests/gpt2-16x16-p04.txt --request tests/requests/gpt2-16x16-p05.txt --request tests/requests/gpt2-16x16-p06.txt --request tests/requests/gpt2-16x16-p07.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a --semantics intgpt2-v1
+REFUSED claim-requests: the proof is about another claim: a batch of 8 requests, expected 7
+$ crates/verifier/target/release/intgpt2-verify --proof RESULTS/work/zkvm-inference/out/m12/gpt2/gpu-8x16x16-20261128T064424Z.proof --request tests/requests/gpt2-16x16.txt --request tests/requests/gpt2-16x16-p02.txt --request tests/requests/gpt2-16x16-p03.txt --request tests/requests/gpt2-16x16-p04.txt --request tests/requests/gpt2-16x16-p05.txt --request tests/requests/gpt2-16x16-p06.txt --request tests/requests/gpt2-16x16-p07.txt --request tests/requests/gpt2-16x16-p08.txt --request tests/requests/gpt2-16x16.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a --semantics intgpt2-v1
+REFUSED claim-requests: the proof is about another claim: a batch of 8 requests, expected 9
+$ crates/verifier/target/release/intgpt2-verify --proof RESULTS/work/zkvm-inference/out/m12/gpt2/gpu-8x16x16-20261128T064424Z.proof --request tests/requests/gpt2-16x16.txt --request tests/requests/gpt2-16x16-p02.txt --request tests/requests/gpt2-16x16-p03.txt --request tests/requests/gpt2-16x16-p04.txt --request tests/requests/gpt2-16x16-p05.txt --request tests/requests/gpt2-16x16-p06.txt --request tests/requests/gpt2-16x16-p07.txt --request out/m12/verify/batch8-gpt2-last-changed.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a --semantics intgpt2-v1
+REFUSED claim-reply: the proof is about another claim: in request 7, reply token 15 is 407, expected 408
+$ crates/verifier/target/release/intgpt2-verify --proof out/m12/verify/batch8-gpt2-flipped.proof --request tests/requests/gpt2-16x16.txt --request tests/requests/gpt2-16x16-p02.txt --request tests/requests/gpt2-16x16-p03.txt --request tests/requests/gpt2-16x16-p04.txt --request tests/requests/gpt2-16x16-p05.txt --request tests/requests/gpt2-16x16-p06.txt --request tests/requests/gpt2-16x16-p07.txt --request tests/requests/gpt2-16x16-p08.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a --semantics intgpt2-v1
+REFUSED proof: SP1's verifier rejects the proof: failed to verify proof: invalid shard proof: invalid pcs opening proof: dense pcs verification failed: PCS error: Query failed to verify: root mismatch
+$ crates/verifier-gemma3/target/release/intgpt2-verify --proof RESULTS/work/zkvm-inference/out/m12/gpt2/gpu-8x16x16-20261128T064424Z.proof --request tests/requests/gpt2-16x16.txt --request tests/requests/gpt2-16x16-p02.txt --request tests/requests/gpt2-16x16-p03.txt --request tests/requests/gpt2-16x16-p04.txt --request tests/requests/gpt2-16x16-p05.txt --request tests/requests/gpt2-16x16-p06.txt --request tests/requests/gpt2-16x16-p07.txt --request tests/requests/gpt2-16x16-p08.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a --semantics intgpt2-v1
+REFUSED program: the proof is about another program: verifying key hash 0x00367bc866312a25d0d138a577695815130880f4ba811b03f1c12ae7b6dada82
+
+## batch8-gemma3: gemma3, 8x16x16, the patched GPU server
+the proof file has the size and the SHA-256 of its line: 1273973 bytes, 1cf79dc36c6dba153092b1502b4d11e136cfcb1b3ccc41215cef7e86b26eea12
+$ crates/verifier-gemma3/target/release/intgpt2-verify --proof RESULTS/work/zkvm-inference/out/m12/gemma3/gpu-8x16x16-20261128T065936Z.proof --request tests/requests/gemma3-16x16.txt --request tests/requests/gemma3-16x16-p02.txt --request tests/requests/gemma3-16x16-p03.txt --request tests/requests/gemma3-16x16-p04.txt --request tests/requests/gemma3-16x16-p05.txt --request tests/requests/gemma3-16x16-p06.txt --request tests/requests/gemma3-16x16-p07.txt --request tests/requests/gemma3-16x16-p08.txt --commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df --semantics intgemma3-v1
+expected program: verifying key hash 0x006ff692da2f58b3aa0599fff3a8b2e7a315734b055e694649bb6ab498cf61e3, guest file of 223344 bytes with sha256 452ebb60747c0d6c26af8822b7df122c86e9073560834ae8d6f6898621e420db, SP1 6.10.0
+expected claim: request 0 of 8: mode checked commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df semantics intgemma3-v1 prompt 16 tokens reply 16 tokens
+expected claim: request 1 of 8: mode checked commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df semantics intgemma3-v1 prompt 16 tokens reply 16 tokens
+expected claim: request 2 of 8: mode checked commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df semantics intgemma3-v1 prompt 16 tokens reply 16 tokens
+expected claim: request 3 of 8: mode checked commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df semantics intgemma3-v1 prompt 16 tokens reply 16 tokens
+expected claim: request 4 of 8: mode checked commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df semantics intgemma3-v1 prompt 16 tokens reply 16 tokens
+expected claim: request 5 of 8: mode checked commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df semantics intgemma3-v1 prompt 16 tokens reply 16 tokens
+expected claim: request 6 of 8: mode checked commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df semantics intgemma3-v1 prompt 16 tokens reply 16 tokens
+expected claim: request 7 of 8: mode checked commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df semantics intgemma3-v1 prompt 16 tokens reply 16 tokens
+proof file: 1273973 bytes, sha256 1cf79dc36c6dba153092b1502b4d11e136cfcb1b3ccc41215cef7e86b26eea12
+check: a compressed proof for SP1 circuit version v6.1.0
+check: the hash of the verifying key is the one of the expected program
+check: the exit code of the run is 0
+check: the public values in the file, 1404 bytes, have the SHA-256 that the proof commits to
+check: SP1's verifier for compressed proofs accepts the proof, for that key and those values
+check: the public values are the expected claim, a batch of 8 requests in this order, 1148 bytes, followed by 8 digests of 32 bytes each
+accepted: request 0 of 8: prompt 16 tokens, reply 16 tokens; reported, not required: the digest of its logits e6257d1cb4949b422521616a653315468c33da5a66796e129cf3bc641ed00d1c (a test aid)
+accepted: request 1 of 8: prompt 16 tokens, reply 16 tokens; reported, not required: the digest of its logits b4bf4c466578cf3f521eea5f2fcf7d3dbabe724daa92ce225057a263bca41f41 (a test aid)
+accepted: request 2 of 8: prompt 16 tokens, reply 16 tokens; reported, not required: the digest of its logits 70d02272c33bf50e436b164503ddd0152ddc2b026a388a15eb34a11806cb1353 (a test aid)
+accepted: request 3 of 8: prompt 16 tokens, reply 16 tokens; reported, not required: the digest of its logits adb3d81d17064370d718126cf33a7a639168aa5d41bdc37c433a267ba3794944 (a test aid)
+accepted: request 4 of 8: prompt 16 tokens, reply 16 tokens; reported, not required: the digest of its logits 7adc143df3d24c48dabc2733a167590ba3892d2e23f3562fd970883d5a53fb50 (a test aid)
+accepted: request 5 of 8: prompt 16 tokens, reply 16 tokens; reported, not required: the digest of its logits 29ed4921144daf30d98f65123937e310cd18db331a9ff85835f773103fadfd6f (a test aid)
+accepted: request 6 of 8: prompt 16 tokens, reply 16 tokens; reported, not required: the digest of its logits dbd1065dfe74d55b7b1b3d5264f484422db2d5797646c2449eed851517d88c0f (a test aid)
+accepted: request 7 of 8: prompt 16 tokens, reply 16 tokens; reported, not required: the digest of its logits 0e6d462f93102e70fd99507e4bad475c39e7c1097ea7621bb60be859a9d2f114 (a test aid)
+VERIFIED
+$ crates/verifier-gemma3/target/release/intgpt2-verify --proof RESULTS/work/zkvm-inference/out/m12/gemma3/gpu-8x16x16-20261128T065936Z.proof --request tests/requests/gemma3-16x16-p02.txt --request tests/requests/gemma3-16x16.txt --request tests/requests/gemma3-16x16-p03.txt --request tests/requests/gemma3-16x16-p04.txt --request tests/requests/gemma3-16x16-p05.txt --request tests/requests/gemma3-16x16-p06.txt --request tests/requests/gemma3-16x16-p07.txt --request tests/requests/gemma3-16x16-p08.txt --commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df --semantics intgemma3-v1
+REFUSED claim-prompt: the proof is about another claim: in request 0, prompt token 1 is 818, expected 2021
+$ crates/verifier-gemma3/target/release/intgpt2-verify --proof RESULTS/work/zkvm-inference/out/m12/gemma3/gpu-8x16x16-20261128T065936Z.proof --request tests/requests/gemma3-16x16.txt --request tests/requests/gemma3-16x16-p02.txt --request tests/requests/gemma3-16x16-p03.txt --request tests/requests/gemma3-16x16-p04.txt --request tests/requests/gemma3-16x16-p05.txt --request tests/requests/gemma3-16x16-p06.txt --request tests/requests/gemma3-16x16-p07.txt --commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df --semantics intgemma3-v1
+REFUSED claim-requests: the proof is about another claim: a batch of 8 requests, expected 7
+$ crates/verifier-gemma3/target/release/intgpt2-verify --proof RESULTS/work/zkvm-inference/out/m12/gemma3/gpu-8x16x16-20261128T065936Z.proof --request tests/requests/gemma3-16x16.txt --request tests/requests/gemma3-16x16-p02.txt --request tests/requests/gemma3-16x16-p03.txt --request tests/requests/gemma3-16x16-p04.txt --request tests/requests/gemma3-16x16-p05.txt --request tests/requests/gemma3-16x16-p06.txt --request tests/requests/gemma3-16x16-p07.txt --request tests/requests/gemma3-16x16-p08.txt --request tests/requests/gemma3-16x16.txt --commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df --semantics intgemma3-v1
+REFUSED claim-requests: the proof is about another claim: a batch of 8 requests, expected 9
+$ crates/verifier-gemma3/target/release/intgpt2-verify --proof RESULTS/work/zkvm-inference/out/m12/gemma3/gpu-8x16x16-20261128T065936Z.proof --request tests/requests/gemma3-16x16.txt --request tests/requests/gemma3-16x16-p02.txt --request tests/requests/gemma3-16x16-p03.txt --request tests/requests/gemma3-16x16-p04.txt --request tests/requests/gemma3-16x16-p05.txt --request tests/requests/gemma3-16x16-p06.txt --request tests/requests/gemma3-16x16-p07.txt --request out/m12/verify/batch8-gemma3-last-changed.txt --commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df --semantics intgemma3-v1
+REFUSED claim-reply: the proof is about another claim: in request 7, reply token 15 is 531, expected 532
+$ crates/verifier-gemma3/target/release/intgpt2-verify --proof out/m12/verify/batch8-gemma3-flipped.proof --request tests/requests/gemma3-16x16.txt --request tests/requests/gemma3-16x16-p02.txt --request tests/requests/gemma3-16x16-p03.txt --request tests/requests/gemma3-16x16-p04.txt --request tests/requests/gemma3-16x16-p05.txt --request tests/requests/gemma3-16x16-p06.txt --request tests/requests/gemma3-16x16-p07.txt --request tests/requests/gemma3-16x16-p08.txt --commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df --semantics intgemma3-v1
+REFUSED proof: SP1's verifier rejects the proof: failed to verify proof: invalid shard proof: invalid pcs opening proof: dense pcs verification failed: PCS error: Query failed to verify: root mismatch
+$ crates/verifier/target/release/intgpt2-verify --proof RESULTS/work/zkvm-inference/out/m12/gemma3/gpu-8x16x16-20261128T065936Z.proof --request tests/requests/gemma3-16x16.txt --request tests/requests/gemma3-16x16-p02.txt --request tests/requests/gemma3-16x16-p03.txt --request tests/requests/gemma3-16x16-p04.txt --request tests/requests/gemma3-16x16-p05.txt --request tests/requests/gemma3-16x16-p06.txt --request tests/requests/gemma3-16x16-p07.txt --request tests/requests/gemma3-16x16-p08.txt --commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df --semantics intgemma3-v1
+REFUSED program: the proof is about another program: verifying key hash 0x006ff692da2f58b3aa0599fff3a8b2e7a315734b055e694649bb6ab498cf61e3
+
+## full-gpt2: gpt2, 512x512, the patched GPU server
+the proof file has the size and the SHA-256 of its line: 1276763 bytes, 3744e4d86eafa7e5bfe9325c4b2c4260ba943afb60352838819c1f4b9db3bac2
+$ scripts/m5-gpu-verify.sh RESULTS/work/zkvm-inference/out/m12/gpt2/gpu-512x512-20261128T075644Z.proof tests/requests/gpt2-512x512.txt
+accepted: request 0 of 1: prompt 512 tokens, reply 512 tokens; reported, not required: the digest of its logits 6af01b0f725a2c158dba54086178d260a777a0152e2240615d9d86580e2cdd0f (a test aid)
+VERIFIED
+VERIFIED
+REFUSED claim-mode: the proof is about another claim: mode checked, expected plain
+REFUSED claim-commitment: the proof is about another claim: another model commitment
+REFUSED claim-semantics: the proof is about another claim: another semantics identifier
+REFUSED claim-prompt: the proof is about another claim: prompt token 0 is 464, expected 465
+REFUSED claim-reply: the proof is about another claim: reply token 511 is 373, expected 374
+REFUSED public-values: the public values in the file are not those the proof commits to
+REFUSED proof: SP1's verifier rejects the proof: failed to verify proof: invalid shard proof: invalid pcs opening proof: dense pcs verification failed: PCS error: Query failed to verify: root mismatch
+REFUSED file: not a proof file: io error: unexpected end of file
+REFUSED file: not a proof file: io error: unexpected end of file
+REFUSED request: the request file names another model commitment than --commitment
+VERIFIER cases=11 faults=0
+M5 GPU PROOF VERIFIED, 10 CHANGED CASES REFUSED
+
+## full-gemma3: gemma3, 512x512, the patched GPU server
+the proof file has the size and the SHA-256 of its line: 1276765 bytes, fae2bb09796ea87873b5720d1ca2867dcaa7e3db2405891d114d73a6264c5d50
+$ scripts/m5-gpu-verify.sh --model gemma3 RESULTS/work/zkvm-inference/out/m12/gemma3/gpu-512x512-20261128T085054Z.proof tests/requests/gemma3-512x512.txt
+accepted: request 0 of 1: prompt 512 tokens, reply 512 tokens; reported, not required: the digest of its logits 3f0fde64b808ca4f77b41a73ed10786e9799db620eecab5652feb64f3cc97d1a (a test aid)
+VERIFIED
+VERIFIED
+REFUSED claim-mode: the proof is about another claim: mode checked, expected plain
+REFUSED claim-commitment: the proof is about another claim: another model commitment
+REFUSED claim-semantics: the proof is about another claim: another semantics identifier
+REFUSED claim-prompt: the proof is about another claim: prompt token 0 is 2, expected 3
+REFUSED claim-reply: the proof is about another claim: reply token 511 is 1699, expected 1700
+REFUSED public-values: the public values in the file are not those the proof commits to
+REFUSED proof: SP1's verifier rejects the proof: failed to verify proof: invalid shard proof: invalid pcs opening proof: dense pcs verification failed: PCS error: Query failed to verify: root mismatch
+REFUSED file: not a proof file: io error: unexpected end of file
+REFUSED file: not a proof file: io error: unexpected end of file
+REFUSED request: the request file names another model commitment than --commitment
+VERIFIER cases=11 faults=0
+M5 GPU PROOF VERIFIED, 10 CHANGED CASES REFUSED
+
+M12 PROOFS VERIFIED: 12 proofs of the machine, 114 changed cases refused; 1 smallest proofs of a synthetic model not verified here
+```
+
+
+### 14. The serving run of GPT-2 124M on the same machine
+
+vLLM 0.11.0, the method of `research/runs/serving-time.md`, by `scripts/serve-gpt2-gpu.sh`, after the proofs, with SP1's GPU server stopped. `model/serving.py` reads the lines `RESULT`.
+
+```
+start 2026-11-28T10:26:28Z
+NVIDIA L40S, 46068 MiB, 615.71.09
+128
+MemTotal:       528028708 kB
+huggingface_hub                          0.36.2
+tokenizers                               0.22.2
+torch                                    2.8.0
+transformers                             4.57.6
+triton                                   3.4.0
+vllm                                     0.11.0
+248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707  /root/.cache/huggingface/hub/models--openai-community--gpt2/snapshots/607a30d783dfa663caf39e06633721c8d4cfcd7e/model.safetensors
+setup done 2026-11-28T10:29:35Z
+start 2026-11-28T10:29:35Z
+248dfc3911869ec493c76e65bf2fcf7f615828b0254c12b473182f0f81d3a707  /root/.cache/huggingface/hub/models--openai-community--gpt2/snapshots/607a30d783dfa663caf39e06633721c8d4cfcd7e/model.safetensors
+=== max_num_seqs 256, 10:29:36Z
+VERSIONS python=3.12.3 vllm=0.11.0 torch=2.8.0+cu128 cuda=12.8
+RESULT full-load n=16 max_num_seqs=256 run=1 requests=65536 reply_tokens=1048576 wall_s=37.296 reply_tokens_per_s=28115.1 gpu_s_per_reply=5.6909e-04
+RESULT full-load n=16 max_num_seqs=256 run=2 requests=65536 reply_tokens=1048576 wall_s=39.573 reply_tokens_per_s=26497.5 gpu_s_per_reply=6.0383e-04
+RESULT full-load n=16 max_num_seqs=256 run=3 requests=65536 reply_tokens=1048576 wall_s=35.774 reply_tokens_per_s=29310.8 gpu_s_per_reply=5.4587e-04
+SUMMARY full-load n=16 max_num_seqs=256 runs=3 requests=65536 mean_wall_s=37.548 min_wall_s=35.774 max_wall_s=39.573 mean_gpu_s_per_reply=5.7293e-04
+SUMMARY single n=16 runs=5 mean_wall_s=0.0203 min_wall_s=0.0191 max_wall_s=0.0229
+RESULT full-load n=64 max_num_seqs=256 run=1 requests=16384 reply_tokens=1048576 wall_s=30.410 reply_tokens_per_s=34480.7 gpu_s_per_reply=1.8561e-03
+RESULT full-load n=64 max_num_seqs=256 run=2 requests=16384 reply_tokens=1048576 wall_s=27.406 reply_tokens_per_s=38260.6 gpu_s_per_reply=1.6727e-03
+RESULT full-load n=64 max_num_seqs=256 run=3 requests=16384 reply_tokens=1048576 wall_s=27.363 reply_tokens_per_s=38321.0 gpu_s_per_reply=1.6701e-03
+SUMMARY full-load n=64 max_num_seqs=256 runs=3 requests=16384 mean_wall_s=28.393 min_wall_s=27.363 max_wall_s=30.410 mean_gpu_s_per_reply=1.7330e-03
+SUMMARY single n=64 runs=5 mean_wall_s=0.0709 min_wall_s=0.0702 max_wall_s=0.0731
+RESULT full-load n=512 max_num_seqs=256 run=1 requests=2048 reply_tokens=1048576 wall_s=66.583 reply_tokens_per_s=15748.5 gpu_s_per_reply=3.2511e-02
+RESULT full-load n=512 max_num_seqs=256 run=2 requests=2048 reply_tokens=1048576 wall_s=66.942 reply_tokens_per_s=15664.0 gpu_s_per_reply=3.2686e-02
+RESULT full-load n=512 max_num_seqs=256 run=3 requests=2048 reply_tokens=1048576 wall_s=68.124 reply_tokens_per_s=15392.2 gpu_s_per_reply=3.3264e-02
+SUMMARY full-load n=512 max_num_seqs=256 runs=3 requests=2048 mean_wall_s=67.216 min_wall_s=66.583 max_wall_s=68.124 mean_gpu_s_per_reply=3.2820e-02
+SUMMARY single n=512 runs=5 mean_wall_s=0.5990 min_wall_s=0.5980 max_wall_s=0.6011
+SERVE DONE
+=== max_num_seqs 1024, 10:36:59Z
+VERSIONS python=3.12.3 vllm=0.11.0 torch=2.8.0+cu128 cuda=12.8
+RESULT full-load n=16 max_num_seqs=1024 run=1 requests=65536 reply_tokens=1048576 wall_s=32.071 reply_tokens_per_s=32695.8 gpu_s_per_reply=4.8936e-04
+RESULT full-load n=16 max_num_seqs=1024 run=2 requests=65536 reply_tokens=1048576 wall_s=32.163 reply_tokens_per_s=32601.5 gpu_s_per_reply=4.9077e-04
+RESULT full-load n=16 max_num_seqs=1024 run=3 requests=65536 reply_tokens=1048576 wall_s=32.403 reply_tokens_per_s=32360.3 gpu_s_per_reply=4.9443e-04
+SUMMARY full-load n=16 max_num_seqs=1024 runs=3 requests=65536 mean_wall_s=32.212 min_wall_s=32.071 max_wall_s=32.403 mean_gpu_s_per_reply=4.9152e-04
+SUMMARY single n=16 runs=5 mean_wall_s=0.0200 min_wall_s=0.0191 max_wall_s=0.0229
+RESULT full-load n=64 max_num_seqs=1024 run=1 requests=16384 reply_tokens=1048576 wall_s=28.305 reply_tokens_per_s=37046.1 gpu_s_per_reply=1.7276e-03
+RESULT full-load n=64 max_num_seqs=1024 run=2 requests=16384 reply_tokens=1048576 wall_s=28.359 reply_tokens_per_s=36975.0 gpu_s_per_reply=1.7309e-03
+RESULT full-load n=64 max_num_seqs=1024 run=3 requests=16384 reply_tokens=1048576 wall_s=27.824 reply_tokens_per_s=37686.1 gpu_s_per_reply=1.6982e-03
+SUMMARY full-load n=64 max_num_seqs=1024 runs=3 requests=16384 mean_wall_s=28.163 min_wall_s=27.824 max_wall_s=28.359 mean_gpu_s_per_reply=1.7189e-03
+SUMMARY single n=64 runs=5 mean_wall_s=0.0730 min_wall_s=0.0721 max_wall_s=0.0753
+RESULT full-load n=512 max_num_seqs=1024 run=1 requests=8192 reply_tokens=4194304 wall_s=261.587 reply_tokens_per_s=16034.1 gpu_s_per_reply=3.1932e-02
+RESULT full-load n=512 max_num_seqs=1024 run=2 requests=8192 reply_tokens=4194304 wall_s=263.156 reply_tokens_per_s=15938.5 gpu_s_per_reply=3.2123e-02
+RESULT full-load n=512 max_num_seqs=1024 run=3 requests=8192 reply_tokens=4194304 wall_s=263.267 reply_tokens_per_s=15931.7 gpu_s_per_reply=3.2137e-02
+SUMMARY full-load n=512 max_num_seqs=1024 runs=3 requests=8192 mean_wall_s=262.670 min_wall_s=261.587 max_wall_s=263.267 mean_gpu_s_per_reply=3.2064e-02
+SUMMARY single n=512 runs=5 mean_wall_s=0.6056 min_wall_s=0.6040 max_wall_s=0.6080
+SERVE DONE
+ALL DONE 2026-11-28T10:54:07Z
+```
+
+
+### 15. The serving run of Gemma 3 270M on the same machine
+
+vLLM 0.11.0, the method of `research/runs/serving-time.md`, by `scripts/serve-gemma3-gpu.sh`, with the model's files copied from the laptop, after the proofs, with SP1's GPU server stopped. `model/serving.py` reads the lines `RESULT`.
+
+```
+start 2026-11-28T10:54:08Z
+NVIDIA L40S, 46068 MiB, 615.71.09
+128
+MemTotal:       528028708 kB
+config.json: OK
+model.safetensors: OK
+tokenizer.model: OK
+tokenizer.json: OK
+tokenizer_config.json: OK
+special_tokens_map.json: OK
+added_tokens.json: OK
+huggingface_hub                          0.36.2
+tokenizers                               0.22.2
+torch                                    2.8.0
+transformers                             4.57.6
+triton                                   3.4.0
+vllm                                     0.11.0
+setup done 2026-11-28T10:54:19Z
+start 2026-11-28T10:54:19Z
+abb58eb73aece5163624090d5383c59cbcdb9e9539ec84cb864f74386c4b21d5  BUNDLE/serve-gemma3/gemma3/model.safetensors
+=== max_num_seqs 256, 10:54:20Z
+VERSIONS python=3.12.3 vllm=0.11.0 torch=2.8.0+cu128 cuda=12.8
+CONFIG vocab_size=262144 bos_token_id=2 model_type=gemma3_text
+RESULT full-load n=16 max_num_seqs=256 run=1 requests=65536 reply_tokens=1048576 wall_s=57.316 reply_tokens_per_s=18294.6 gpu_s_per_reply=8.7458e-04
+RESULT full-load n=16 max_num_seqs=256 run=2 requests=65536 reply_tokens=1048576 wall_s=55.577 reply_tokens_per_s=18867.0 gpu_s_per_reply=8.4804e-04
+RESULT full-load n=16 max_num_seqs=256 run=3 requests=65536 reply_tokens=1048576 wall_s=52.771 reply_tokens_per_s=19870.5 gpu_s_per_reply=8.0522e-04
+SUMMARY full-load n=16 max_num_seqs=256 runs=3 requests=65536 mean_wall_s=55.221 min_wall_s=52.771 max_wall_s=57.316 mean_gpu_s_per_reply=8.4261e-04
+SUMMARY single n=16 runs=5 mean_wall_s=0.0332 min_wall_s=0.0320 max_wall_s=0.0354
+RESULT full-load n=512 max_num_seqs=256 run=1 requests=2048 reply_tokens=1048576 wall_s=91.674 reply_tokens_per_s=11438.0 gpu_s_per_reply=4.4763e-02
+RESULT full-load n=512 max_num_seqs=256 run=2 requests=2048 reply_tokens=1048576 wall_s=91.268 reply_tokens_per_s=11489.0 gpu_s_per_reply=4.4564e-02
+RESULT full-load n=512 max_num_seqs=256 run=3 requests=2048 reply_tokens=1048576 wall_s=89.604 reply_tokens_per_s=11702.4 gpu_s_per_reply=4.3752e-02
+SUMMARY full-load n=512 max_num_seqs=256 runs=3 requests=2048 mean_wall_s=90.849 min_wall_s=89.604 max_wall_s=91.674 mean_gpu_s_per_reply=4.4360e-02
+SUMMARY single n=512 runs=5 mean_wall_s=1.1277 min_wall_s=1.1263 max_wall_s=1.1291
+SERVE DONE
+=== max_num_seqs 1024, 11:02:47Z
+VERSIONS python=3.12.3 vllm=0.11.0 torch=2.8.0+cu128 cuda=12.8
+CONFIG vocab_size=262144 bos_token_id=2 model_type=gemma3_text
+RESULT full-load n=16 max_num_seqs=1024 run=1 requests=65536 reply_tokens=1048576 wall_s=49.197 reply_tokens_per_s=21313.6 gpu_s_per_reply=7.5069e-04
+RESULT full-load n=16 max_num_seqs=1024 run=2 requests=65536 reply_tokens=1048576 wall_s=50.887 reply_tokens_per_s=20606.2 gpu_s_per_reply=7.7647e-04
+RESULT full-load n=16 max_num_seqs=1024 run=3 requests=65536 reply_tokens=1048576 wall_s=50.405 reply_tokens_per_s=20803.0 gpu_s_per_reply=7.6912e-04
+SUMMARY full-load n=16 max_num_seqs=1024 runs=3 requests=65536 mean_wall_s=50.163 min_wall_s=49.197 max_wall_s=50.887 mean_gpu_s_per_reply=7.6543e-04
+SUMMARY single n=16 runs=5 mean_wall_s=0.0328 min_wall_s=0.0316 max_wall_s=0.0362
+RESULT full-load n=512 max_num_seqs=1024 run=1 requests=8192 reply_tokens=4194304 wall_s=385.680 reply_tokens_per_s=10875.1 gpu_s_per_reply=4.7080e-02
+RESULT full-load n=512 max_num_seqs=1024 run=2 requests=8192 reply_tokens=4194304 wall_s=388.328 reply_tokens_per_s=10800.9 gpu_s_per_reply=4.7403e-02
+RESULT full-load n=512 max_num_seqs=1024 run=3 requests=8192 reply_tokens=4194304 wall_s=387.528 reply_tokens_per_s=10823.2 gpu_s_per_reply=4.7306e-02
+SUMMARY full-load n=512 max_num_seqs=1024 runs=3 requests=8192 mean_wall_s=387.179 min_wall_s=385.680 max_wall_s=388.328 mean_gpu_s_per_reply=4.7263e-02
+SUMMARY single n=512 runs=5 mean_wall_s=1.1363 min_wall_s=1.1326 max_wall_s=1.1470
+SERVE DONE
+ALL DONE 2026-11-28T11:25:56Z
+```
+
+### 16. The release's two files, the proofs of M12 of the full request, in a fresh clone
+
+`scripts/verify-release.sh` in a fresh clone of commit `dfe787113b4aca434f68747650073fcd34a56138`, the commit
+that put the SHA-256 of M12's two proofs of the full request into `release/v0.1.0/SHA256SUMS`, with the two
+files in place under their release names, so that it downloads nothing: the release does not exist. The files
+are the proofs of the runs `full-gpt2` and `full-gemma3` of section 9. Rust's crates were already downloaded.
+`model/public.py` reads the times of this section.
+
+```
+$ /usr/bin/time -l scripts/verify-release.sh
+
+## The two proof files, in out/release-v0.1.0, against release/v0.1.0/SHA256SUMS
+3744e4d86eafa7e5bfe9325c4b2c4260ba943afb60352838819c1f4b9db3bac2  gpt2-124m-512x512.proof  (1276763 bytes) OK
+fae2bb09796ea87873b5720d1ca2867dcaa7e3db2405891d114d73a6264c5d50  gemma3-270m-512x512.proof  (1276765 bytes) OK
+
+# GPT-2 124M, the full request of 512 + 512 tokens
+
+## Machine and tool versions
+$ sysctl -n machdep.cpu.brand_string
+Apple M4 Pro
+$ uname -srm
+Darwin 24.6.0 arm64
+$ rustc --version
+rustc 1.100.0 (0ef1bc386 2026-11-09)
+$ python3 --version
+Python 3.14.7
+
+## Build of the verifier, which needs neither the SP1 SDK nor protoc nor the Succinct toolchain
+$ /usr/bin/time -l env -u PROTOC cargo build --release --locked --manifest-path crates/verifier/Cargo.toml 2>&1 | grep -E '^(warning|error|    Finished)| real |maximum resident'
+    Finished `release` profile [optimized] target(s) in 20.31s
+       20.34 real        88.17 user         9.03 sys
+           715423744  maximum resident set size
+
+## The proof made on the GPU machine, verified here against the recorded model commitment
+$ /usr/bin/time -l crates/verifier/target/release/intgpt2-verify --proof out/release-v0.1.0/gpt2-124m-512x512.proof --request tests/requests/gpt2-512x512.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a 2>&1 && echo 'exit code 0'
+expected program: verifying key hash 0x00367bc866312a25d0d138a577695815130880f4ba811b03f1c12ae7b6dada82, guest file of 206464 bytes with sha256 7a0edb4884947c4f130abf306d0d6824838587b7113274ca730d7afe5b2b08ae, SP1 6.10.0
+expected claim: mode checked commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a semantics intgpt2-v1 prompt 512 tokens reply 512 tokens
+proof file: 1276763 bytes, sha256 3744e4d86eafa7e5bfe9325c4b2c4260ba943afb60352838819c1f4b9db3bac2
+check: a compressed proof for SP1 circuit version v6.1.0
+check: the hash of the verifying key is the one of the expected program
+check: the exit code of the run is 0
+check: the public values in the file, 4194 bytes, have the SHA-256 that the proof commits to
+check: SP1's verifier for compressed proofs accepts the proof, for that key and those values
+check: the public values are the expected claim, 4162 bytes, followed by a digest of 32 bytes
+reported, not required: the digest of the logits in the public values 6af01b0f725a2c158dba54086178d260a777a0152e2240615d9d86580e2cdd0f (a test aid)
+accepted: request 0 of 1: prompt 512 tokens, reply 512 tokens; reported, not required: the digest of its logits 6af01b0f725a2c158dba54086178d260a777a0152e2240615d9d86580e2cdd0f (a test aid)
+VERIFIED
+        0.34 real         0.06 user         0.01 sys
+             8192000  maximum resident set size
+             6930792  peak memory footprint
+exit code 0
+
+## The changed copies, each with one thing changed
+$ python3 -I tests/m5/change.py out/release-v0.1.0/gpt2-124m-512x512.proof tests/requests/gpt2-512x512.txt out/release-v0.1.0/changed-gpt2
+in out/release-v0.1.0/changed-gpt2:
+  commitment.txt: the request with the first digit of the commitment changed
+  semantics.txt: the request with another semantics identifier
+  prompt.txt: the request with prompt token 0 changed from 464 to 465
+  reply.txt: the request with reply token 511 changed from 373 to 374
+  public-values.proof: the proof file with the last reply token changed in its public values, as in reply.txt
+  flipped.proof: the proof file with one bit of byte 638381 of 1276763 changed
+  half.proof: the first 638381 bytes of the proof file
+  short.proof: the proof file without its last byte
+
+## The verifier on the proof, on changed claims, changed public values, a changed and two truncated proofs, and a caller who contradicts the request
+$ crates/verifier/target/release/intgpt2-verify --proof out/release-v0.1.0/gpt2-124m-512x512.proof --request tests/requests/gpt2-512x512.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a --semantics intgpt2-v1 --mode checked
+VERIFIED
+CASE 1 pass: accepted, exit code 0
+$ crates/verifier/target/release/intgpt2-verify --proof out/release-v0.1.0/gpt2-124m-512x512.proof --request tests/requests/gpt2-512x512.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a --mode plain
+REFUSED claim-mode: the proof is about another claim: mode checked, expected plain
+CASE 2 pass: refused for the expected reason, exit code 1
+$ crates/verifier/target/release/intgpt2-verify --proof out/release-v0.1.0/gpt2-124m-512x512.proof --request out/release-v0.1.0/changed-gpt2/commitment.txt --commitment 0143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+REFUSED claim-commitment: the proof is about another claim: another model commitment
+CASE 3 pass: refused for the expected reason, exit code 1
+$ crates/verifier/target/release/intgpt2-verify --proof out/release-v0.1.0/gpt2-124m-512x512.proof --request out/release-v0.1.0/changed-gpt2/semantics.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a --semantics intgpt2-v2
+REFUSED claim-semantics: the proof is about another claim: another semantics identifier
+CASE 4 pass: refused for the expected reason, exit code 1
+$ crates/verifier/target/release/intgpt2-verify --proof out/release-v0.1.0/gpt2-124m-512x512.proof --request out/release-v0.1.0/changed-gpt2/prompt.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+REFUSED claim-prompt: the proof is about another claim: prompt token 0 is 464, expected 465
+CASE 5 pass: refused for the expected reason, exit code 1
+$ crates/verifier/target/release/intgpt2-verify --proof out/release-v0.1.0/gpt2-124m-512x512.proof --request out/release-v0.1.0/changed-gpt2/reply.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+REFUSED claim-reply: the proof is about another claim: reply token 511 is 373, expected 374
+CASE 6 pass: refused for the expected reason, exit code 1
+$ crates/verifier/target/release/intgpt2-verify --proof out/release-v0.1.0/changed-gpt2/public-values.proof --request out/release-v0.1.0/changed-gpt2/reply.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+REFUSED public-values: the public values in the file are not those the proof commits to
+CASE 7 pass: refused for the expected reason, exit code 1
+$ crates/verifier/target/release/intgpt2-verify --proof out/release-v0.1.0/changed-gpt2/flipped.proof --request tests/requests/gpt2-512x512.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+REFUSED proof: SP1's verifier rejects the proof: failed to verify proof: invalid shard proof: invalid pcs opening proof: dense pcs verification failed: PCS error: Query failed to verify: root mismatch
+CASE 8 pass: refused for the expected reason, exit code 1
+$ crates/verifier/target/release/intgpt2-verify --proof out/release-v0.1.0/changed-gpt2/half.proof --request tests/requests/gpt2-512x512.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+REFUSED file: not a proof file: io error: unexpected end of file
+CASE 9 pass: refused for the expected reason, exit code 1
+$ crates/verifier/target/release/intgpt2-verify --proof out/release-v0.1.0/changed-gpt2/short.proof --request tests/requests/gpt2-512x512.txt --commitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+REFUSED file: not a proof file: io error: unexpected end of file
+CASE 10 pass: refused for the expected reason, exit code 1
+$ crates/verifier/target/release/intgpt2-verify --proof out/release-v0.1.0/gpt2-124m-512x512.proof --request tests/requests/gpt2-512x512.txt --commitment 0143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a
+REFUSED request: the request file names another model commitment than --commitment
+CASE 11 pass: refused for the expected reason, exit code 1
+VERIFIER cases=11 faults=0
+
+M5 GPU PROOF VERIFIED, 10 CHANGED CASES REFUSED
+
+# Gemma 3 270M, the full request of 512 + 512 tokens
+
+## Machine and tool versions
+$ sysctl -n machdep.cpu.brand_string
+Apple M4 Pro
+$ uname -srm
+Darwin 24.6.0 arm64
+$ rustc --version
+rustc 1.100.0 (0ef1bc386 2026-11-09)
+$ python3 --version
+Python 3.14.7
+
+## Build of the verifier, which needs neither the SP1 SDK nor protoc nor the Succinct toolchain
+$ /usr/bin/time -l env -u PROTOC cargo build --release --locked --manifest-path crates/verifier-gemma3/Cargo.toml 2>&1 | grep -E '^(warning|error|    Finished)| real |maximum resident'
+    Finished `release` profile [optimized] target(s) in 16.76s
+       16.78 real        92.92 user         8.42 sys
+           708640768  maximum resident set size
+
+## The proof made on the GPU machine, verified here against the recorded model commitment
+$ /usr/bin/time -l crates/verifier-gemma3/target/release/intgpt2-verify --proof out/release-v0.1.0/gemma3-270m-512x512.proof --request tests/requests/gemma3-512x512.txt --commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df --semantics intgemma3-v1 2>&1 && echo 'exit code 0'
+expected program: verifying key hash 0x006ff692da2f58b3aa0599fff3a8b2e7a315734b055e694649bb6ab498cf61e3, guest file of 223344 bytes with sha256 452ebb60747c0d6c26af8822b7df122c86e9073560834ae8d6f6898621e420db, SP1 6.10.0
+expected claim: mode checked commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df semantics intgemma3-v1 prompt 512 tokens reply 512 tokens
+proof file: 1276765 bytes, sha256 fae2bb09796ea87873b5720d1ca2867dcaa7e3db2405891d114d73a6264c5d50
+check: a compressed proof for SP1 circuit version v6.1.0
+check: the hash of the verifying key is the one of the expected program
+check: the exit code of the run is 0
+check: the public values in the file, 4196 bytes, have the SHA-256 that the proof commits to
+check: SP1's verifier for compressed proofs accepts the proof, for that key and those values
+check: the public values are the expected claim, 4164 bytes, followed by a digest of 32 bytes
+reported, not required: the digest of the logits in the public values 3f0fde64b808ca4f77b41a73ed10786e9799db620eecab5652feb64f3cc97d1a (a test aid)
+accepted: request 0 of 1: prompt 512 tokens, reply 512 tokens; reported, not required: the digest of its logits 3f0fde64b808ca4f77b41a73ed10786e9799db620eecab5652feb64f3cc97d1a (a test aid)
+VERIFIED
+        0.43 real         0.06 user         0.00 sys
+             8142848  maximum resident set size
+             6881688  peak memory footprint
+exit code 0
+
+## The changed copies, each with one thing changed
+$ python3 -I tests/m5/change.py out/release-v0.1.0/gemma3-270m-512x512.proof tests/requests/gemma3-512x512.txt out/release-v0.1.0/changed-gemma3
+in out/release-v0.1.0/changed-gemma3:
+  commitment.txt: the request with the first digit of the commitment changed
+  semantics.txt: the request with another semantics identifier
+  prompt.txt: the request with prompt token 0 changed from 2 to 3
+  reply.txt: the request with reply token 511 changed from 1699 to 1700
+  public-values.proof: the proof file with the last reply token changed in its public values, as in reply.txt
+  flipped.proof: the proof file with one bit of byte 638382 of 1276765 changed
+  half.proof: the first 638382 bytes of the proof file
+  short.proof: the proof file without its last byte
+
+## The verifier on the proof, on changed claims, changed public values, a changed and two truncated proofs, and a caller who contradicts the request
+$ crates/verifier-gemma3/target/release/intgpt2-verify --proof out/release-v0.1.0/gemma3-270m-512x512.proof --request tests/requests/gemma3-512x512.txt --commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df --semantics intgemma3-v1 --mode checked
+VERIFIED
+CASE 1 pass: accepted, exit code 0
+$ crates/verifier-gemma3/target/release/intgpt2-verify --proof out/release-v0.1.0/gemma3-270m-512x512.proof --request tests/requests/gemma3-512x512.txt --commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df --semantics intgemma3-v1 --mode plain
+REFUSED claim-mode: the proof is about another claim: mode checked, expected plain
+CASE 2 pass: refused for the expected reason, exit code 1
+$ crates/verifier-gemma3/target/release/intgpt2-verify --proof out/release-v0.1.0/gemma3-270m-512x512.proof --request out/release-v0.1.0/changed-gemma3/commitment.txt --commitment 017470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df --semantics intgemma3-v1
+REFUSED claim-commitment: the proof is about another claim: another model commitment
+CASE 3 pass: refused for the expected reason, exit code 1
+$ crates/verifier-gemma3/target/release/intgpt2-verify --proof out/release-v0.1.0/gemma3-270m-512x512.proof --request out/release-v0.1.0/changed-gemma3/semantics.txt --commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df --semantics intgpt2-v2
+REFUSED claim-semantics: the proof is about another claim: another semantics identifier
+CASE 4 pass: refused for the expected reason, exit code 1
+$ crates/verifier-gemma3/target/release/intgpt2-verify --proof out/release-v0.1.0/gemma3-270m-512x512.proof --request out/release-v0.1.0/changed-gemma3/prompt.txt --commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df --semantics intgemma3-v1
+REFUSED claim-prompt: the proof is about another claim: prompt token 0 is 2, expected 3
+CASE 5 pass: refused for the expected reason, exit code 1
+$ crates/verifier-gemma3/target/release/intgpt2-verify --proof out/release-v0.1.0/gemma3-270m-512x512.proof --request out/release-v0.1.0/changed-gemma3/reply.txt --commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df --semantics intgemma3-v1
+REFUSED claim-reply: the proof is about another claim: reply token 511 is 1699, expected 1700
+CASE 6 pass: refused for the expected reason, exit code 1
+$ crates/verifier-gemma3/target/release/intgpt2-verify --proof out/release-v0.1.0/changed-gemma3/public-values.proof --request out/release-v0.1.0/changed-gemma3/reply.txt --commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df --semantics intgemma3-v1
+REFUSED public-values: the public values in the file are not those the proof commits to
+CASE 7 pass: refused for the expected reason, exit code 1
+$ crates/verifier-gemma3/target/release/intgpt2-verify --proof out/release-v0.1.0/changed-gemma3/flipped.proof --request tests/requests/gemma3-512x512.txt --commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df --semantics intgemma3-v1
+REFUSED proof: SP1's verifier rejects the proof: failed to verify proof: invalid shard proof: invalid pcs opening proof: dense pcs verification failed: PCS error: Query failed to verify: root mismatch
+CASE 8 pass: refused for the expected reason, exit code 1
+$ crates/verifier-gemma3/target/release/intgpt2-verify --proof out/release-v0.1.0/changed-gemma3/half.proof --request tests/requests/gemma3-512x512.txt --commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df --semantics intgemma3-v1
+REFUSED file: not a proof file: io error: unexpected end of file
+CASE 9 pass: refused for the expected reason, exit code 1
+$ crates/verifier-gemma3/target/release/intgpt2-verify --proof out/release-v0.1.0/changed-gemma3/short.proof --request tests/requests/gemma3-512x512.txt --commitment 917470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df --semantics intgemma3-v1
+REFUSED file: not a proof file: io error: unexpected end of file
+CASE 10 pass: refused for the expected reason, exit code 1
+$ crates/verifier-gemma3/target/release/intgpt2-verify --proof out/release-v0.1.0/gemma3-270m-512x512.proof --request tests/requests/gemma3-512x512.txt --commitment 017470a3187c26a2950eee488ba63b1ed3e03db2c895ceb6a1d276b550dd43df --semantics intgemma3-v1
+REFUSED request: the request file names another model commitment than --commitment
+CASE 11 pass: refused for the expected reason, exit code 1
+VERIFIER cases=11 faults=0
+
+M5 GPU PROOF VERIFIED, 10 CHANGED CASES REFUSED
+
+BOTH PROOFS VERIFIED, 10 CHANGED CASES REFUSED FOR EACH
+       39.69 real       181.86 user        17.95 sys
+           715423744  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+             5900470  page reclaims
+               24669  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                 780  signals received
+               10223  voluntary context switches
+              246080  involuntary context switches
+            66152999  instructions retired
+            88387364  cycles elapsed
+             3457432  peak memory footprint
+```
+
+### 18. The figures derived
+
+The first block is derived from sections 2 and 10 of this record (the executor runs); the second from part B
+(sections 9 to 15) with the records of M7, M9 and M10. The third counts what M12 touched up to the commit named
+in its command, the last one before this record's final edit; the record itself is in it as it stood then.
 
 ```
 $ python3 -I model/m12_stage2.py
@@ -1898,10 +3554,12 @@ $ python3 -I model/m12_stage2.py
    Gemma 3 270M  one 16x16                 1    6,493,188,096    6,493,188,096    9,133,693,194    9,133,693,194
    Gemma 3 270M  batch8 16x16              8   11,226,390,825    1,403,298,853   14,308,624,935    1,788,578,117
    Gemma 3 270M  one 512x512               1   29,966,891,601   29,966,891,601   38,160,813,209   38,160,813,209
+   Gemma 3 270M  batch2 512x512            2   54,087,233,910   27,043,616,955   68,027,953,745   34,013,976,872
 -- one request of a batch against one request alone (derived): how many times cheaper
    GPT-2 124M    8 requests of 16x16: 4.537 times fewer cycles, 5.125 times less prover gas, per request
    GPT-2 124M    2 requests of 512x512: 1.079 times fewer cycles, 1.106 times less prover gas, per request
    Gemma 3 270M  8 requests of 16x16: 4.627 times fewer cycles, 5.107 times less prover gas, per request
+   Gemma 3 270M  2 requests of 512x512: 1.108 times fewer cycles, 1.122 times less prover gas, per request
 -- the part of a run that does not grow with its requests, F, and what one request adds, m (derived from the two runs of each size; see the top of this script)
    GPT-2 124M    16x16: F = 2,680,580,121 cycles, 89.1 % of one request alone; m = 328,038,863 cycles
                         F = 3,885,522,926 PGU, 92.0 % of one request alone; m = 338,466,195 PGU
@@ -1912,6 +3570,9 @@ $ python3 -I model/m12_stage2.py
    Gemma 3 270M  16x16: F = 5,817,016,278 cycles, 89.6 % of one request alone; m = 676,171,818 cycles
                         F = 8,394,417,231 PGU, 91.9 % of one request alone; m = 739,275,963 PGU
                         the regions a run enters once (hash and load of the weights, weight passes, challenges): 5,816,744,796 cycles, 89.6 %
+   Gemma 3 270M  512x512: F = 5,846,549,292 cycles, 19.5 % of one request alone; m = 24,120,342,309 cycles
+                          F = 8,293,672,673 PGU, 21.7 % of one request alone; m = 29,867,140,536 PGU
+                          the regions a run enters once (hash and load of the weights, weight passes, challenges): 5,844,530,028 cycles, 19.5 %
    GPT-2 124M    a straight line through 16 + 16 and 512 + 512 tokens leaves 2,504,128,587 cycles at no tokens: a lower bound of F, because attention grows faster than the tokens
    Gemma 3 270M  a straight line through 16 + 16 and 512 + 512 tokens leaves 5,735,971,854 cycles at no tokens: a lower bound of F, because attention grows faster than the tokens
 -- the cost per request of a batch of N requests of 16 + 16 tokens, F / N + m (derived; N = 1 and 8 measured)
@@ -1964,6 +3625,7 @@ $ python3 -I model/m12_stage2.py
    Gemma 3 270M  one 16x16             9,133,693,194         147.124       1,344        1,344     1,387.265
    Gemma 3 270M  batch8 16x16         14,308,624,935         147.124       2,105          263     1,387.265
    Gemma 3 270M  one 512x512          38,160,813,209         136.278       5,200        5,200     5,254.337
+   Gemma 3 270M  batch2 512x512       68,027,953,745         136.278       9,271        4,635     5,254.337
 == the list of part B in seconds on the machine (projected and estimated; see print_expected)
       2,700 s  set-up of two checkouts and the patched GPU server (an estimate; the build is cut off at 45 minutes)
          60 s  the smallest proof (an estimate)
@@ -1979,26 +3641,63 @@ $ python3 -I model/m12_stage2.py
 ```
 
 ```
-$ python3 -I model/m12_stage2.py --touched 38bdb4b9901c96952f06c9a7b9a278425085bedf
-== what milestone M12 touched, by area: git diff --numstat 69d6616..38bdb4b9901c96952f06c9a7b9a278425085bedf (derived)
-   area                                                  files  lines added   removed
-   the check: its code                                       4          292        62
-   the check: its tests                                      2           35         1
-   the claim                                                 1          356        70
-   the two guest programs                                    2          132        83
-   the host side, natively                                   8          914        77
-   the SP1 side: commands and tests                          8          657       141
-   the verifier: its code                                    2          179        39
-   the verifier: its tests and the two program files         3          152        10
-   the Python side                                           3          118        24
-   specifications                                            2          145        22
-   the patch to SP1's GPU server                             1          126         0
-   scripts                                                  11        1,256        43
-   the cost model                                            4          450         5
-   tracked test data                                        26          680       549
-   records, evidence and the log                             3        2,133         0
-   planning                                                  4           79         6
-   documents at the top and under docs/                      9          246        17
-   in all                                                   93        7,950     1,149
-   nothing under SP1: its crates are pinned at =6.10.0 as before; the patch to its GPU server is a file of this repository, applied on the rented machine only
+$ python3 -I model/m12_stage2.py --proofs
+measured inputs: research/runs/M12-exit-test.md (part B: the machine's log, proofs.txt, the shards and the permits of each proof, the serving runs; part A: the executor runs), and the records of M7, M9 and M10
+== every run of the machine that ended with a proof verified there (times, shards and permits measured; per request and per PGU derived). One proof each.
+   run                      model         request   server       prove s  per request  shards  permit held       gas (PGU)  s per 10^9 PGU
+   control-gpt2             GPT-2 124M    16x16     released     567.112      567.112     594       98.2 %   4,347,023,801         130.460
+   control-gemma3           Gemma 3 270M  16x16     released   1,652.159    1,652.159   1,873       99.2 %   9,429,216,220         175.217
+   new-gpt2                 GPT-2 124M    16x16     released     540.375      540.375     559       98.6 %   4,223,989,121         127.930
+   new-gemma3               Gemma 3 270M  16x16     released   1,165.405    1,165.405   1,230       99.0 %   9,133,693,194         127.594
+   patched-gpt2             GPT-2 124M    16x16     patched      536.780      536.780     559       98.2 %   4,223,989,121         127.079
+   patched-gemma3           Gemma 3 270M  16x16     patched    1,162.088    1,162.088   1,230       98.9 %   9,133,693,194         127.231
+   patched-off-gpt2         GPT-2 124M    16x16     patched      537.863      537.863     559       98.6 %   4,223,989,121         127.335
+                            with --env SP1_GPU_PERMIT_AFTER_HOST_TRACES=0
+   patched-8-gpt2           GPT-2 124M    16x16     patched      552.497      552.497     559       97.6 %   4,223,989,121         130.800
+                            with --env SP1_GPU_CORE_PINNED_BUFFERS=8
+   batch8-gpt2              GPT-2 124M    8x16x16   patched      879.427      109.928     939       98.7 %   6,593,252,486         133.383
+   batch8-gemma3            Gemma 3 270M  8x16x16   patched    1,974.469      246.809   2,143       99.2 %  14,308,624,935         137.992
+   full-gpt2                GPT-2 124M    512x512   patched    3,185.269    3,185.269   3,507       99.3 %  21,435,735,219         148.596
+   full-gemma3              Gemma 3 270M  512x512   patched    5,627.036    5,627.036   6,205       99.2 %  38,160,813,209         147.456
+   the machine's container: 128 CPUs allowed, a quota of 30.72
+   the machine's script, from its start to its last line: 24,438 s, 6.79 hours, 13 runs with a verified proof, the smallest proof among them (measured; hours derived)
+== item 4, the control, and items 2 and 3: the program before M12 and the program of M12 on the request of 16 + 16 tokens, the same machine, the released GPU server (times and shards measured; ratios derived, each of two runs)
+   GPT-2 124M: before M12 567.112 s, M12 540.375 s: 0.953 times the time (-4.71 %)
+      prover gas 4,347,023,801 and 4,223,989,121 PGU: 0.972 times (-2.83 %); cycles 3,188,878,237 and 3,008,618,984: 0.943 times
+      shards 594 and 559: 0.941 times (-5.89 %)
+      seconds per 10^9 PGU: 130.460 before, 127.930 with M12
+      this machine beside that of M9, by the control: 567.112 s here, 426.886 s there, 1.328 times: the same program, request and settings, another machine
+   Gemma 3 270M: before M12 1,652.159 s, M12 1,165.405 s: 0.705 times the time (-29.46 %)
+      prover gas 9,429,216,220 and 9,133,693,194 PGU: 0.969 times (-3.13 %); cycles 6,886,962,470 and 6,493,188,096: 0.943 times
+      shards 1,873 and 1,230: 0.657 times (-34.33 %)
+      seconds per 10^9 PGU: 175.217 before, 127.594 with M12
+      this machine beside that of M10, by the control: 1,652.159 s here, 1,387.265 s there, 1.191 times: the same program, request and settings, another machine
+== item 1: the released GPU server and the patched one, the programs of M12 on 16 + 16 tokens, the same machine (times and permits measured; ratios derived, each of two runs). The patched server is not SP1's code and Succinct Labs has not reviewed it; the zkVM, its proof system and its verifier are SP1's own.
+   GPT-2 124M: released 540.375 s, patched 536.780 s: 0.993 times (-0.67 %); the permit held 98.6 % and 98.2 % of the time, free 7.7 s and 9.7 s
+   Gemma 3 270M: released 1,165.405 s, patched 1,162.088 s: 0.997 times (-0.28 %); the permit held 99.0 % and 98.9 % of the time, free 11.2 s and 12.6 s
+   both models: released 1,705.780 s, patched 1,698.868 s: 0.996 times (-0.41 %). The rule of the machine's script for going on: the patched server if its sum is smaller, so the patched one
+   GPT-2 124M, the patched build told to take the permit first, as the release does (SP1_GPU_PERMIT_AFTER_HOST_TRACES=0): 537.863 s, 0.995 times the released server's, 1.002 times the patched one's
+   GPT-2 124M, the patched build with 8 pinned buffers for the core prover (SP1_GPU_CORE_PINNED_BUFFERS=8; the release has 4): 552.497 s, 1.022 times the released server's, 1.029 times the patched one's
+== item 2: eight requests of 16 + 16 tokens in one proof, per request, beside one request proved alone on the same machine (times measured; the rest derived, each ratio of two runs)
+   GPT-2 124M: 8 requests in 879.427 s, 109.928 s per request; one alone 536.780 s (patched-gpt2, the patched server; the batch with the patched one): 4.883 times cheaper per request
+      by the prover gas of part A: 5.125 times; the batch took 133.383 s per 10^9 PGU, the one request 127.079
+      shards: 939 for the batch, 559 for the one request
+   Gemma 3 270M: 8 requests in 1,974.469 s, 246.809 s per request; one alone 1,162.088 s (patched-gemma3, the patched server; the batch with the patched one): 4.708 times cheaper per request
+      by the prover gas of part A: 5.107 times; the batch took 137.992 s per 10^9 PGU, the one request 127.231
+      shards: 2,143 for the batch, 1,230 for the one request
+== the full request of 512 + 512 tokens, one request proved alone (times measured; ratios and multiples derived). Beside it the proof of M9 (GPT-2 124M) or M10 (Gemma 3 270M): another program, on another machine
+   GPT-2 124M: 3,185.269 s with the patched server, 3,507 shards, 148.596 s per 10^9 PGU; 2,484.701 s at M9: 1.282 times
+      this machine took 1.328 times as long as that one on the control of 16 + 16 tokens; the earlier proof at that ratio would be 3,301 s here (projected, from one pair of runs), and this proof took 0.965 times that
+      shards: 3,548 for the earlier proof, 3,507 for this one: 0.988 times, for 0.992 times the prover gas; the earlier proof took 114.936 s per 10^9 PGU on its machine
+      served on the same machine: b = 3.2064e-02 GPU-seconds per reply at max_num_seqs 1024, the faster of 256, 1024; multiple of serving cost 9.93 x 10^4
+      the earlier proof: b = 3.0962e-02 in its record, multiple 8.02 x 10^4; this machine served 1.036 times as slowly as that serving run's, and the multiple is 1.238 times the earlier one
+      two such requests in one run, in the executor: 38,746,818,382 PGU, 19,373,409,191 per request, 1.106 times cheaper; at this proof's seconds per PGU 2,879 s per request (projected: no such proof was made)
+   Gemma 3 270M: 5,627.036 s with the patched server, 6,205 shards, 147.456 s per 10^9 PGU; 5,254.337 s at M10: 1.071 times
+      this machine took 1.191 times as long as that one on the control of 16 + 16 tokens; the earlier proof at that ratio would be 6,258 s here (projected, from one pair of runs), and this proof took 0.899 times that
+      shards: 6,858 for the earlier proof, 6,205 for this one: 0.905 times, for 0.990 times the prover gas; the earlier proof took 136.278 s per 10^9 PGU on its machine
+      served on the same machine: b = 4.4360e-02 GPU-seconds per reply at max_num_seqs 256, the faster of 256, 1024; multiple of serving cost 1.27 x 10^5
+      the earlier proof: b = 4.3907e-02 in its record, multiple 1.20 x 10^5; this machine served 1.010 times as slowly as that serving run's, and the multiple is 1.060 times the earlier one
+      two such requests in one run, in the executor: 68,027,953,745 PGU, 34,013,976,872 per request, 1.122 times cheaper; at this proof's seconds per PGU 5,016 s per request (projected: no such proof was made)
+   the two models on this machine, Gemma 3 270M over GPT-2 124M: 1.767 times the time for 1.780 times the prover gas and 1.769 times the shards (two models, two programs, one machine)
+      at M9 and M10: 2.115 times the time for 1.784 times the prover gas and 1.933 times the shards (two machines)
 ```

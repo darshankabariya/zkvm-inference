@@ -19,17 +19,28 @@ CPU.
 
 | Model | Request | Proving time | Proved on | Proof size | Verified on | Cost against serving | Grade | Record |
 |---|---|---|---|---|---|---|---|---|
-| GPT-2 124M (OpenAI) | 512 prompt + 512 reply tokens | **2,484.701 s** | one rented NVIDIA L40S | 1,276,755 bytes | a laptop, no GPU, in 0.55 s | **8.02 x 10^4** times | time and size measured, one proof; multiple derived | [GPT-2](research/runs/M9-exit-test.md) |
-| Gemma 3 270M (Google) | 512 prompt + 512 reply tokens | **5,254.337 s** | one rented NVIDIA L40S, another machine | 1,276,757 bytes | a laptop, no GPU, in 0.38 s | **1.20 x 10^5** times | time and size measured, one proof; multiple derived | [Gemma 3](research/runs/M10-exit-test.md) |
+| GPT-2 124M (OpenAI) | 512 prompt + 512 reply tokens | **3,185.269 s** | one rented NVIDIA L40S | 1,276,763 bytes | a laptop, no GPU, in 0.34 s | **9.93 x 10^4** times | time and size measured, one proof; multiple derived | [both](research/runs/M12-exit-test.md) |
+| Gemma 3 270M (Google) | 512 prompt + 512 reply tokens | **5,627.036 s** | the same machine | 1,276,765 bytes | a laptop, no GPU, in 0.43 s | **1.27 x 10^5** times | time and size measured, one proof; multiple derived | [both](research/runs/M12-exit-test.md) |
 
-"Cost against serving" is the GPU time to prove one reply over the GPU time to serve it: one L40S proving against
-one L40S serving with vLLM (GPT-2 124M was served on another machine than the one that proved it), serving not
-tuned, the float model served and the integer model proved. What is proved is an integer version of each model,
-which agrees with the float model's top token at 98.13 % and 95.85 % of the positions of 20 short prompts
-(counts measured, percentages derived). The two rows
-differ in the model, the program and the machine, so they are not a comparison of one thing changed. These are
-measurements of this repository's own programs, not a benchmark of SP1 or of the card. Every table, with its
-record: [`RESULTS.md`](RESULTS.md).
+"Cost against serving" is the GPU time to prove one reply over the GPU time to serve it: one L40S proving
+against the same L40S serving with vLLM, serving not tuned, the float model served and the integer model
+proved, one request proved alone. What is proved is an integer version of each model, which agrees with the
+float model's top token at 98.13 % and 95.85 % of the positions of 20 short prompts (counts measured,
+percentages derived). The two rows differ in the model and the program, so they are not a comparison of one
+thing changed. These are measurements of this repository's own programs, not a benchmark of SP1 or of the card.
+
+These two are the newest proofs, the ones published with the release, and not the fastest. An earlier program
+proved GPT-2 124M's full request in 2,484.701 s on another rented machine, 8.02 x 10^4 times serving, and
+Gemma 3 270M's in 5,254.337 s on a third, 1.20 x 10^5 times (measured; multiples derived). The machine of the
+table proved those earlier programs 1.328 times as long (GPT-2 124M) and 1.191 times as long (Gemma 3 270M)
+as their machines had, on a short request with the same settings (derived, one proof on each), and it served
+at nearly the earlier speed, so its multiples are higher although its programs are cheaper.
+
+**The two proofs of the table were made with a patched build of SP1's GPU server**, the process that drives
+the card: [`patches/`](patches/) holds the patch, which changes when a piece of the proof asks for the card. It
+is not SP1's code and Succinct Labs has not reviewed it; it made no difference that one run could show
+(0.996 times the time of the released server). The zkVM, its proof system and its verifier are SP1's own,
+unchanged. Every table, with its record: [`RESULTS.md`](RESULTS.md).
 
 ## Why this exists
 
@@ -56,12 +67,12 @@ scripts/verify-release.sh    # downloads both proofs, checks their SHA-256, buil
 The script ends with `BOTH PROOFS VERIFIED, 10 CHANGED CASES REFUSED FOR EACH`: after each proof is accepted, it
 changes one thing at a time (a prompt token, a reply token, the model commitment, one bit of the proof) and
 requires the verifier to refuse each copy for its reason. In a fresh clone on an Apple M4 Pro laptop it took
-42.50 s, of which 22.19 s and 17.94 s built the two verifiers and 0.55 s and 0.38 s verified the two proofs
-(measured, one run, with the Rust crates already downloaded; [record](research/runs/M11-exit-test.md)).
+39.69 s, of which 20.34 s and 16.78 s built the two verifiers and 0.34 s and 0.43 s verified the two proofs
+(measured, one run, with the Rust crates already downloaded; [record](research/runs/M12-exit-test.md)).
 
 ```
-bbc4fb706bdd59bcca8702a4d243aa4f111bc6786826526e4087581e1fac9b35  gpt2-124m-512x512.proof
-47e5e4e01c070e2e2271a72d464a335289c452d81c0957b0caaa5b75e52d54c8  gemma3-270m-512x512.proof
+3744e4d86eafa7e5bfe9325c4b2c4260ba943afb60352838819c1f4b9db3bac2  gpt2-124m-512x512.proof
+fae2bb09796ea87873b5720d1ca2867dcaa7e3db2405891d114d73a6264c5d50  gemma3-270m-512x512.proof
 ```
 
 `VERIFIED` means that SP1's verifier accepts the proof for the recorded program, and that the public values are
@@ -100,8 +111,8 @@ general-purpose zkVM, for two real models.
 The yardstick is public: the "cost vs serving" multiple of the
 [inference-proofs benchmark](https://inferenceproofs.ai/checks), on a request of 512 prompt and 512 reply
 tokens. The question is how close a general-purpose zkVM can get to 1,000 to 10,000 times serving
-([`docs/00-question.md`](docs/00-question.md)). The newest proof of GPT-2 124M is 8.0 times above the upper
-end of that range, and that of Gemma 3 270M 12.0 times (derived).
+([`docs/00-question.md`](docs/00-question.md)). The newest proof of GPT-2 124M is 9.9 times above the upper
+end of that range, and that of Gemma 3 270M 12.7 times (derived).
 
 - [x] **Stage 1: the whole model as ordinary code in the zkVM.** The baseline. GPT-2 124M ran this way on
   16 + 16 tokens: 24,147,804,228 cycles (measured), with the native integers bit for bit. The full request was
@@ -109,8 +120,10 @@ end of that range, and that of Gemma 3 270M 12.0 times (derived).
   7.99 x 10^6 times serving (projected; `python3 -I model/serving.py --design1` prints the assumptions).
 - [x] **Stage 2: check the matrix products, and keep the GPU busy.** Both models proved on the full request:
   GPT-2 124M at 2.05 x 10^5 times serving, then 1.51 x 10^5 with cheaper digests and tuned code, then
-  8.02 x 10^4 on a machine with more CPUs and eight of SP1's core workers; Gemma 3 270M at 1.20 x 10^5 (proving
-  times measured, one proof each; multiples derived).
+  8.02 x 10^4 on a machine with more CPUs and eight of SP1's core workers; Gemma 3 270M at 1.20 x 10^5; and
+  then both on one machine, a slower one, with the last changes of this stage, at 9.93 x 10^4 and
+  1.27 x 10^5 (proving times measured, one proof each; multiples derived). What those last changes did is
+  under the table below.
 - [ ] **Stage 3: an inner-product precompile in the zkVM, and better compatibility with different models.**
   Planned. Not estimated yet: no script re-bases the earlier rough estimate on the measured proofs.
 - [ ] **Stage 4: a tensor unit, with matrix multiplication over weights kept in committed memory outside the
@@ -120,15 +133,40 @@ end of that range, and that of Gemma 3 270M 12.0 times (derived).
 
 <p align="center">
   <img src="docs/figures/stages.svg" width="100%"
-       alt="The stages on one logarithmic scale of the multiple of serving cost. The target is 10^3 to 10^4. Stage 1, GPT-2 124M, projected: 5.38 x 10^6 to 7.99 x 10^6. Stage 2, GPT-2 124M, derived: 2.05 x 10^5, then 1.51 x 10^5, then 8.02 x 10^4. Stage 2, Gemma 3 270M, derived: 1.20 x 10^5. Stages 3 and 4: not estimated yet.">
+       alt="The stages on one logarithmic scale of the multiple of serving cost. The target is 10^3 to 10^4. Stage 1, GPT-2 124M, projected: 5.38 x 10^6 to 7.99 x 10^6. Stage 2, GPT-2 124M, derived: 2.05 x 10^5, then 1.51 x 10^5, then 8.02 x 10^4, then 9.93 x 10^4. Stage 2, Gemma 3 270M, derived: 1.20 x 10^5, then 1.27 x 10^5. The last of each model was proved on the machine of both. Stages 3 and 4: not estimated yet.">
 </p>
 
 | Stage 2, the full request on one L40S | Proving | Times serving | Grade |
 |---|---|---|---|
 | GPT-2 124M, the first proof | 6,358.076 s | 2.05 x 10^5 | measured, one proof; multiple derived |
 | GPT-2 124M, the hints hashed with Poseidon2 and the code tuned | 4,673.533 s | 1.51 x 10^5 | the same |
-| GPT-2 124M, a machine with more CPUs and eight of SP1's core workers | **2,484.701 s** | **8.02 x 10^4** | the same |
-| Gemma 3 270M, the settings of the row above, another machine | **5,254.337 s** | **1.20 x 10^5** | the same |
+| GPT-2 124M, a machine with more CPUs and eight of SP1's core workers | 2,484.701 s | 8.02 x 10^4 | the same |
+| Gemma 3 270M, the settings of the row above, another machine | 5,254.337 s | 1.20 x 10^5 | the same |
+| GPT-2 124M, the check's pass over the weights in blocks, another machine, SP1's GPU server patched | **3,185.269 s** | **9.93 x 10^4** | the same |
+| Gemma 3 270M, the same changes, machine and server as the row above | **5,627.036 s** | **1.27 x 10^5** | the same |
+
+The last two rows are of new programs on a slower machine, so their times are not set against the rows above
+them as they stand. What the last changes of this stage did was measured on that one machine, on a short
+request of 16 + 16 tokens, one proof of each:
+
+| On one machine, 16 + 16 tokens | GPT-2 124M | Gemma 3 270M | Grade |
+|---|---|---|---|
+| The program before, proved again (the control) | 567.112 s | 1,652.159 s | measured |
+| That machine beside the machines of the earlier proofs, same program and settings | 1.328 times as long | 1.191 times as long | derived |
+| The check's pass over a weight matrix in blocks of rows | 540.375 s, 0.953 times the time; 559 shards against 594 | 1,165.405 s, 0.705 times the time; 1,230 shards against 1,873 | measured; ratios derived |
+| SP1's GPU server with this repository's patch, both models together | 0.996 times the time of the released server | | derived from four proofs |
+| Eight requests in one proof, per request of a batch | 109.928 s per request, 4.88 times cheaper than one alone | 246.809 s per request, 4.71 times cheaper than one alone | measured; the rest derived |
+
+- **The pass in blocks** is what helped the model with the large vocabulary: SP1 cuts a run into shards and
+  charges a shard for each word of memory it touches the first time, and the old pass, column after column
+  over a matrix of 262,144 rows, met new words at every step.
+- **The patched GPU server** made no difference that one run of each can show: with eight of SP1's core
+  workers the card was already claimed 98 % to 99 % of the time.
+- **Several requests in one proof** share what a proof pays once: the hash of the weights file and the pass
+  over every weight matrix. That is most of a short request and little of a long one: for two full requests
+  in one run the zkVM's executor counts 1.11 (GPT-2 124M) and 1.12 (Gemma 3 270M) times less prover gas per
+  request (derived from measured runs; not proved). A proof of several requests states nothing about requests
+  that are not in it, and the multiples of this page are of one request proved alone.
 
 ## Works with
 
@@ -137,12 +175,12 @@ end of that range, and that of Gemma 3 270M 12.0 times (derived).
 | Models | GPT-2 124M | done: full request proved and verified |
 | | Gemma 3 270M | done: full request proved and verified |
 | | another model | not yet: it is a new guest program, see below |
-| Proving hardware | one NVIDIA GPU, with SP1's CUDA prover | done: both full requests, on one L40S each |
+| Proving hardware | one NVIDIA GPU, with SP1's CUDA prover | done: both full requests, on one L40S |
 | | CPU | shown on small models only: a synthetic model of each architecture, 37.281 s and 36.074 s of proving on the laptop (measured; this says nothing about the real models) |
 | | other GPUs, several GPUs | not yet |
 | Verifying hardware | a laptop, arm64 macOS | done |
 | | Linux, x86-64 | done: each proof was also verified on the machine that made it |
-| zkVM | SP1 6.10.0, unmodified | done |
+| zkVM | SP1 6.10.0, unmodified (its GPU server, outside the zkVM, was patched for the newest proofs; see under the first table) | done |
 | | a second zkVM | not yet |
 
 A new model must supply three things: an integer specification, a converter from its published weights, and a
@@ -171,8 +209,8 @@ programs in SP1's executor included. The same file has the commands that run a r
 every product checked, and that prove a small synthetic model with SP1's CPU prover and verify it.
 
 **I have an NVIDIA GPU.** Prove a full request: [`INTEGRATION.md`](INTEGRATION.md) has what goes in, the
-commands, what the machine needs, and what came out here: 0.69 GPU-hours for GPT-2 124M and 1.46 GPU-hours for
-Gemma 3 270M (derived from the one proof of each).
+commands, what the machine needs, and what came out here: 0.88 GPU-hours for GPT-2 124M and 1.56 GPU-hours for
+Gemma 3 270M (derived from the newest proof of each).
 
 **I want to add a model.** [`ADDING-A-MODEL.md`](ADDING-A-MODEL.md).
 
@@ -184,12 +222,13 @@ Gemma 3 270M (derived from the one proof of each).
   was not built to hide them, and nothing here claims that it reveals nothing about them
   ([`plan/DECISIONS.md`](plan/DECISIONS.md), P-6, open).
 - **Slow.** Proving costs about 10^5 times serving: a reply served in 0.03 to 0.04 GPU-seconds at full load
-  took 41 to 88 minutes to prove (derived).
+  took 53 to 94 minutes to prove (derived).
 - **GPU proving on NVIDIA only**, measured on one card, one proof per row.
 - **Two models so far**, both small, and only greedy replies. What is proved is an integer version of each
   model, which picks the float model's top token at 98.13 % (GPT-2 124M) and 95.85 % (Gemma 3 270M) of the
   positions of 20 short prompts (counts measured, percentages derived).
-- **Not a service.** No queue, no batching, no serving of the integer model at speed.
+- **Not a service.** No queue, nothing that collects requests into a proof, no serving of the integer model
+  at speed.
 
 ## Roadmap
 
@@ -199,7 +238,7 @@ and what would move it.
 | Stage | State | Next |
 |---|---|---|
 | 1. The whole model as code | done, kept as the baseline | nothing |
-| 2. Check the products, keep the GPU busy | done for two models; its last items come before the first release, and two of them are built and measured in the zkVM's executor, not yet proved | the proofs of the two built items on a GPU: several requests per proof, and the check's pass over a weight matrix in an order that reuses memory; the patch of SP1's GPU server that its source suggests, written and not yet run; both models proved on one machine; later, the weights hashed with Poseidon2 |
+| 2. Check the products, keep the GPU busy | done for two models, its last items proved and measured: several requests per proof, the check's pass over a weight matrix in blocks, a patch of SP1's GPU server (no gain measured), both models on one machine | later: a machine with more CPUs for the same proofs; the weights hashed with Poseidon2 |
 | 3. An inner-product precompile; easier models | planned | cost the precompile on paper, then build it; a third architecture of another family; fewer steps to add a model |
 | 4. A tensor unit, weights outside the VM | research | the design note on where tensors live; larger models, one layer per proof |
 | Across the stages | open | the soundness argument read by someone else; the fidelity measure; a listing on the inference-proofs benchmark; a second zkVM |
@@ -215,7 +254,11 @@ Named without ranking; each was built for a different trade.
   operations they support; an operation that a library lacks needs new prover code (how such libraries work in
   general; of EZKL, only its use of the same check was looked at here).
 - **The zkVMs** (SP1, OpenVM, RISC Zero, ZisK, ZKsync Airbender, Jolt) prove any program. This repository runs
-  on SP1 and changes nothing in it.
+  on SP1 and changes nothing in its zkVM, its proof system or its verifier. The one change to SP1's code is a
+  patch to its GPU server, the process that feeds the card while a proof is made: a piece of the proof asks
+  for the card only when its inputs are ready on the CPU. The two newest proofs of the full request and the
+  proofs of eight requests were made with that build; it is not SP1's code, Succinct Labs has not reviewed
+  it, and against the released server it showed no gain.
 
 This repository's choice is a general-purpose zkVM with the model as a program. That is a design choice with a
 cost, stated above: the proofs here take far longer than the times that a purpose-built prover reports for

@@ -277,6 +277,24 @@ def old_proofs():
     return out
 
 
+RE_OLD_SHARDS = re.compile(r"^\s+gpu-(\d+)x\d+-\S+: (GPT-2 124M|Gemma 3 270M), \d+ \+ \d+ tokens: ([\d,]+) shards ")
+
+
+def old_shards():
+    """{(model, n): shards} of the proofs of M9 (GPT-2 124M) and of M10 (Gemma 3 270M), requests of n + n
+    tokens, from the output of `model/m5_proof.py --chunks` that the record of M10 holds for all four
+    (measured there)."""
+    serving = load("serving")
+    names = {v: k for k, v in MODELS.items()}
+    out = {}
+    with open(serving.M10_RECORD, encoding="utf-8") as f:
+        for line in f:
+            m = RE_OLD_SHARDS.match(line)
+            if m:
+                out.setdefault((names[m.group(2)], int(m.group(1))), int(m.group(3).replace(",", "")))
+    return out
+
+
 def print_expected(runs):
     """The proving times that the executor's prover gas projects, at the seconds per PGU of M9 and M10."""
     old, proofs = before(), old_proofs()
