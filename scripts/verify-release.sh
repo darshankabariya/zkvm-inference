@@ -52,8 +52,8 @@ while read -r sha name; do
     echo "downloading $name from the release $RELEASE"
     if ! curl -fsSL --retry 3 -A "curl" -o "$D/$name.part" "$BASE/$name"; then
       echo "could not download $name from $BASE" >&2
-      echo "The release $RELEASE may not exist yet, or the repository may still be private. With the file from" >&2
-      echo "another place, put it into $D and run this again: it is held to the SHA-256 of $SUMS." >&2
+      echo "Check the network, and that the release $RELEASE is on the repository's releases page. With the file" >&2
+      echo "from another place, put it into $D and run this again: it is held to the SHA-256 of $SUMS." >&2
       exit 1
     fi
     mv "$D/$name.part" "$D/$name"
