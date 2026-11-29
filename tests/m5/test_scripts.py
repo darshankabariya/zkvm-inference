@@ -138,14 +138,17 @@ class Guard(unittest.TestCase):
         self.assertIn("stopped for time", out.stderr)
 
     def test_memory(self):
-        hog = "import time; x = bytearray(b'a' * (1200 << 20)); time.sleep(20)"
+        # Random bytes, which the memory compressor of macOS cannot shrink: with 1,200 MiB of one byte
+        # repeated, the resident size stayed below 1 GiB on the development machine on 29 Nov 2026 and
+        # the guard rightly let the command run (research/runs/M13-exit-test.md, "Incidents").
+        hog = "import os, time; x = os.urandom(1200 << 20); time.sleep(20)"
         out = run([GUARD, "30", "1", "python3", "-I", "-c", hog])
         self.assertEqual(out.returncode, 125, out.stderr)
         self.assertIn("stopped for memory", out.stderr)
 
     def test_a_child_of_the_command_counts_and_is_stopped_too(self):
         # As with /usr/bin/time in front: the memory is the child's.
-        hog = "import time; x = bytearray(b'a' * (1200 << 20)); time.sleep(20); print('not stopped')"
+        hog = "import os, time; x = os.urandom(1200 << 20); time.sleep(20); print('not stopped')"
         out = run([GUARD, "30", "1", "sh", "-c", "python3 -I -c \"$0\"; true", hog])
         self.assertEqual(out.returncode, 125, out.stderr)
         self.assertNotIn("not stopped", out.stdout)

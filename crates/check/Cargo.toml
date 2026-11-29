@@ -19,3 +19,11 @@ name = "intgpt2_check"
 [dependencies]
 intgpt2-model = { path = "../model" }
 sha2 = { version = "=0.10.9", default-features = false }
+
+# Milestone M13 only, off in every recorded program: the check with its sums through SP1's 256-bit
+# multiply-add (src/wide.rs), and with `sums-uint256-selftest` each such sum compared with the loop's.
+# The guests turn them on through features of their own (../guest/Cargo.toml), which
+# ../sp1/build.rs passes only when INTGPT2_GUEST_FEATURES or INTGEMMA3_GUEST_FEATURES names them.
+[features]
+sums-uint256 = []
+sums-uint256-selftest = ["sums-uint256"]

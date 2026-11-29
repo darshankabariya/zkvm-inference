@@ -118,15 +118,24 @@ end of that range, and that of Gemma 3 270M 11.1 times (derived).
   server, at 9.32 x 10^4 and 1.11 x 10^5 (proving times measured, one proof each; multiples derived). What
   those last changes did is under the table below.
 - [ ] **Stage 3: an inner-product precompile in the zkVM, and better compatibility with different models.**
-  Planned. Not estimated yet: no script re-bases the earlier rough estimate on the measured proofs.
+  Costed, not built, and not planned for now. SP1's existing 256-bit multiply-add, which multiplies and adds with
+  no modulus, in place of the check's sums took fewer cycles and 1.110 times the prover gas of GPT-2 124M's program
+  on the full request, and 1.087 times the prover gas of Gemma 3 270M's (measured in SP1's executor; ratios
+  derived). A dedicated inner-product table, which takes a fork of SP1 with its keys and its verifier, projects at
+  best to 1.46 times less prover gas for GPT-2 124M and 1.38 times less prover gas for Gemma 3 270M; at the rates
+  of the machine of the newest proofs, 9.32 x 10^4 and 1.11 x 10^5 times serving there, that is 6.38 x 10^4 and
+  8.05 x 10^4 (projected, the best case: the table's row at the lower bound that
+  `python3 -I model/m13_precompile.py` counts, every row of memory kept, and time following prover gas; the whole
+  range is in [`RESULTS.md`](RESULTS.md), and [`docs/02-designs.md`](docs/02-designs.md), "From design 2 to
+  design 3", says what a fork takes). Both stay above the target of 1,000 to 10,000 times serving.
 - [ ] **Stage 4: a tensor unit, with matrix multiplication over weights kept in committed memory outside the
-  VM.** Research. Not estimated yet, for the same reason: the early figures of
-  [`docs/02-designs.md`](docs/02-designs.md) for stages 3 and 4 are for Llama 3.1 8B at published prover rates
-  and were made before anything was proved.
+  VM.** Research. Not estimated yet: no script makes an estimate, and the early figures of
+  [`docs/02-designs.md`](docs/02-designs.md) for this stage are for Llama 3.1 8B at published prover rates and
+  were made before anything was proved.
 
 <p align="center">
   <img src="docs/figures/stages.svg" width="100%"
-       alt="The stages on one logarithmic scale of the multiple of serving cost. The target is 10^3 to 10^4. Stage 1, GPT-2 124M, projected: 5.38 x 10^6 to 7.99 x 10^6. Stage 2, GPT-2 124M, derived: 2.05 x 10^5, then 1.51 x 10^5, then 8.02 x 10^4, then 9.93 x 10^4, then 9.32 x 10^4. Stage 2, Gemma 3 270M, derived: 1.20 x 10^5, then 1.27 x 10^5, then 1.11 x 10^5. The lowest of each model is filled. The one before the last of each model was proved on a machine that proved more slowly than the machines of the proofs just before and after it, with a patched build of SP1's GPU server; the last of each with SP1's released GPU server. Stages 3 and 4: not estimated yet.">
+       alt="The stages on one logarithmic scale of the multiple of serving cost. The target is 10^3 to 10^4. Stage 1, GPT-2 124M, projected: 5.38 x 10^6 to 7.99 x 10^6. Stage 2, GPT-2 124M, derived: 2.05 x 10^5, then 1.51 x 10^5, then 8.02 x 10^4, then 9.93 x 10^4, then 9.32 x 10^4. Stage 2, Gemma 3 270M, derived: 1.20 x 10^5, then 1.27 x 10^5, then 1.11 x 10^5. The lowest of each model is filled. The one before the last of each model was proved on a machine that proved more slowly than the machines of the proofs just before and after it, with a patched build of SP1's GPU server; the last of each with SP1's released GPU server. Stage 3, an inner-product precompile in a fork of SP1, not built, projected on the full request, the best case: GPT-2 124M 6.38 x 10^4; Gemma 3 270M 8.05 x 10^4. Stage 4: not estimated yet.">
 </p>
 
 | Stage 2, the full request on one L40S | Proving | Times serving | Grade |
@@ -255,7 +264,7 @@ and what would move it.
 |---|---|---|
 | 1. The whole model as code | done, kept as the baseline | nothing |
 | 2. Check the products, keep the GPU busy | done for two models, its last items proved and measured: several requests per proof, the check's pass over a weight matrix in blocks, a patch of SP1's GPU server (no gain measured), both models on one machine, and the full requests again on a faster one | later: find out what makes one rented machine prove faster than another; the weights hashed with Poseidon2 |
-| 3. An inner-product precompile; easier models | planned | now: cost the precompile on paper, and measure SP1's own 256-bit multiply-add in its place; then decide whether to build it; a third architecture of another family; fewer steps to add a model |
+| 3. An inner-product precompile; easier models | costed, not built: SP1's 256-bit multiply-add measured in its place, a dedicated table projected | a third architecture of another family; fewer steps to add a model; later, the table in a fork of SP1 (not for now, the owner's decision) |
 | 4. A tensor unit, weights outside the VM | research | the design note on where tensors live; larger models, one layer per proof |
 | Across the stages | open | the soundness argument read by someone else; the fidelity measure; a listing on the inference-proofs benchmark; a second zkVM |
 

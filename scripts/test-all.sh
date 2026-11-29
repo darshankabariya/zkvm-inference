@@ -50,7 +50,7 @@ QUICK=0
 
 step() { printf '\n=== %s\n' "$*"; }
 
-step "1/18 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py, m12_stage2.py); the figures of README.md and INTEGRATION.md are those of the records (model/public.py --check), and the four figures of README.md are what model/figures.py draws from them"
+step "1/18 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py, m12_stage2.py, m13_precompile.py); the figures of README.md and INTEGRATION.md are those of the records (model/public.py --check), and the four figures of README.md are what model/figures.py draws from them"
 python3 -I model/model.py >/dev/null
 python3 -I model/designs.py >/dev/null
 python3 -I model/m0_sp1.py >/dev/null
@@ -73,6 +73,7 @@ python3 -I model/m10_touched.py >/dev/null
 python3 -I model/m12_stage2.py >/dev/null
 python3 -I model/m12_stage2.py --touched >/dev/null
 python3 -I model/m12_stage2.py --proofs >/dev/null
+python3 -I model/m13_precompile.py >/dev/null
 python3 -I model/public.py --check >/dev/null
 python3 -I model/figures.py --check >/dev/null
 echo "ok"
@@ -94,9 +95,13 @@ step "4/18 guest results equal native values at small sizes: hash, sum, hint, fi
 step "5/18 integer GPT-2 and integer Gemma 3, Python: primitives against the test vectors, synthetic models against plain integers; the check of the matrix products a second time in Python, on the synthetic models (convert/tests)"
 "$M1_PYTHON" -I -m unittest discover -s convert/tests
 
-step "6/18 integer GPT-2 and integer Gemma 3, Rust: the same vectors and synthetic models, the claim encoding, the native reference of a request, the check of the matrix products and the witness, and the native side of the tamper cases with a sweep over every hint of a request (crates/model, gemma3, claim, check, host), first with overflow checks, then optimised"
+step "6/18 integer GPT-2 and integer Gemma 3, Rust: the same vectors and synthetic models, the claim encoding, the native reference of a request, the check of the matrix products and the witness, and the native side of the tamper cases with a sweep over every hint of a request (crates/model, gemma3, claim, check, host), first with overflow checks, then optimised; the check again with its sums through a 256-bit multiply-add, the variant of milestone M13"
 cargo test
 cargo test --release
+# Milestone M13: the check with its sums through a 256-bit multiply-add (crates/check/src/wide.rs, never a
+# recorded program), natively: the same tests, and with the self-test every sum compared with the loop's.
+cargo test -p intgpt2-check --features sums-uint256
+cargo test -p intgpt2-check --features sums-uint256-selftest
 
 step "7/18 crates/model, crates/gemma3 and crates/check have no floating point and compile for SP1's guest target"
 if grep -rnE '\bf(32|64)\b' crates/model/src crates/gemma3/src crates/check/src; then
@@ -110,6 +115,9 @@ echo "no f32 or f64 in crates/model/src, crates/gemma3/src and crates/check/src"
 RUSTC="$(rustc +succinct --print sysroot)/bin/rustc" \
   CARGO_ENCODED_RUSTFLAGS="$(printf -- '-C\037passes=lower-atomic\037-C\037panic=abort')" \
   cargo build --release --target riscv64im-succinct-zkvm-elf -p intgpt2-model -p intgemma3-model -p intgpt2-check --target-dir target/guest-check
+RUSTC="$(rustc +succinct --print sysroot)/bin/rustc" \
+  CARGO_ENCODED_RUSTFLAGS="$(printf -- '-C\037passes=lower-atomic\037-C\037panic=abort')" \
+  cargo build --release --target riscv64im-succinct-zkvm-elf -p intgpt2-check --features sums-uint256-selftest --target-dir target/guest-check-m13
 ls target/guest-check/riscv64im-succinct-zkvm-elf/release/libintgpt2_model.rlib \
    target/guest-check/riscv64im-succinct-zkvm-elf/release/libintgemma3_model.rlib \
    target/guest-check/riscv64im-succinct-zkvm-elf/release/libintgpt2_check.rlib
@@ -119,7 +127,7 @@ step "8/18 the guest in SP1's executor, in mode plain and in mode checked, equal
 python3 -I model/guest_loops.py >/dev/null
 echo "ok: model/guest_loops.py reads the guest's disassembly"
 
-step "9/18 the verifier on files that are no proofs and on forged ones, and its comparison of claims; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/m12_proofs.py on a made-up record; model/serving.py on made-up lines and the serving scripts (crates/verifier, tests/m5, tests/serving)"
+step "9/18 the verifier on files that are no proofs and on forged ones, and its comparison of claims; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/m12_proofs.py on a made-up record; model/m13_precompile.py on a made-up record and on its record; model/serving.py on made-up lines and the serving scripts (crates/verifier, tests/m5, tests/m13, tests/serving)"
 (cd crates/verifier && cargo test --release)
 # The second verifier (milestone M10) is the same sources, by symbolic links, built with the program
 # file of the second guest: the same tests must pass in it.
@@ -127,6 +135,7 @@ step "9/18 the verifier on files that are no proofs and on forged ones, and its 
 python3 -I tests/m5/test_scripts.py
 python3 -I tests/m5/test_m5_proof.py
 python3 -I tests/m5/test_m12_proofs.py
+python3 -I tests/m13/test_m13_precompile.py
 python3 -I tests/serving/test_serving.py
 
 if [ "$QUICK" = 1 ]; then

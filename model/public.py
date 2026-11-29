@@ -17,8 +17,11 @@ derived; the figures of stage 1 on the full request are projected. One proof of 
 rented machine with one NVIDIA L40S; the two models were proved on different machines by different
 programs, so no line here compares one thing changed. No security claim follows from any of it.
 
-Not here: an estimate of stage 3 or of stage 4. No script re-bases them on the measured proofs, so the
-public documents say "not estimated yet" (plan/BUILD-PLAN.md, "Milestone M11").
+Stage 3 since milestone M13: the projection of model/m13_precompile.py for a dedicated inner-product table in a
+fork of SP1, on the full request of each model, and what SP1's own 256-bit multiply-add measured in its place
+(research/runs/M13-exit-test.md). Of the projection the README states the best case only, by the owner's decision
+(plan/DECISIONS.md, D-020); its range stays in RESULTS.md and the record. Not here: an estimate of stage 4. No script makes one, so the public documents
+say "not estimated yet" (plan/BUILD-PLAN.md, "Milestone M11").
 """
 
 import os
@@ -357,8 +360,8 @@ def lines():
     out += batches()
     out += short_proofs()
     out += later_machine()
-    out.append(("  stage 3 (an inner-product precompile) and stage 4 (a tensor unit): not estimated yet",
-                ["not estimated yet"], ["README.md"]))
+    out += stage3()
+    out.append(("  stage 4 (a tensor unit): not estimated yet", ["not estimated yet"], ["README.md"]))
     out.append(("== the integer models beside their float models, and what the second model touched", [], []))
     for model, agree, positions, where in fidelity():
         out.append((f"  {model}: the float model's top token at {agree:,d} of {positions:,d} positions of the 20 "
@@ -466,6 +469,56 @@ def later_machine():
     return out
 
 
+def stage3_numbers():
+    """Milestone M13, through model/m13_precompile.py: for the full request of each model, what SP1's 256-bit
+    multiply-add did in SP1's executor in place of the loop of the check (prover gas measured, ratio derived),
+    and the projection for a dedicated inner-product table in a fork of SP1, in prover gas, in proving time at
+    the seconds per unit of gas of the newest proof of the model, and as a multiple of serving cost with that
+    proof's machine (projected). Empty before the record of M13 holds its runs."""
+    import io
+    from contextlib import redirect_stdout
+    m13 = load("m13_precompile")
+    if not os.path.exists(m13.DEFAULT_RECORD) or not m13.parse(m13.DEFAULT_RECORD)[0]:
+        return []
+    with redirect_stdout(io.StringIO()):
+        results = m13.main([])
+    runs, _ = m13.parse(m13.DEFAULT_RECORD)
+    shown = m13.machine3()
+    out = []
+    for key, name in m13.MODELS.items():
+        if (key, "512x512") not in results or key not in shown:
+            continue
+        gas, rows = results[key, "512x512"]
+        s_per, b, _ = shown[key]
+        t_hi, t_lo = rows["upper"] * s_per, rows["lower"] * s_per
+        out.append({"model": name, "variant": runs[key, "uint256", "512x512"]["gas"] / gas,
+                    "hi": gas / rows["upper"], "lo": gas / rows["lower"], "ceiling": gas / rows["ceiling"],
+                    "t_hi": t_hi, "t_lo": t_lo, "m_hi": t_hi / b, "m_lo": t_lo / b})
+    return out
+
+
+def stage3():
+    """The lines of stage 3 (stage3_numbers), or "not estimated yet" before the record of M13 holds its runs."""
+    sci = serving.sci
+    numbers = stage3_numbers()
+    if not numbers:
+        return [("  stage 3 (an inner-product precompile): not estimated yet", ["not estimated yet"], ["README.md"])]
+    out = []
+    for n in numbers:
+        out.append((f"  stage 3, {n['model']}, the full request: SP1's own 256-bit multiply-add in place of the sums of "
+                    f"the check took {n['variant']:.3f} times the prover gas of the program of M12 (measured in SP1's "
+                    f"executor; ratio derived)", [f"{n['variant']:.3f} times the prover gas"], ["README.md"]))
+        out.append((f"  stage 3, {n['model']}, the full request, a dedicated inner-product table in a fork of SP1, the "
+                    f"best case of the projection (the README states this one, D-020): {n['lo']:.2f} times less prover "
+                    f"gas, {n['t_lo']:,.0f} s of proving and {sci(n['m_lo'])} times serving at the rates of the newest "
+                    f"proof's machine (projected, model/m13_precompile.py; the whole range, {n['hi']:.2f} to "
+                    f"{n['lo']:.2f} times, and at most {n['ceiling']:.2f} times if the sums cost nothing, stays in "
+                    f"RESULTS.md)",
+                    [f"{n['lo']:.2f} times less prover gas", f"{sci(n['m_lo'])}"],
+                    ["README.md"]))
+    return out
+
+
 def round_log(x):
     """The exponent of the power of ten nearest to x on a logarithmic scale."""
     import math
@@ -476,7 +529,8 @@ def figure_numbers():
     """What model/figures.py draws: the multiples of the four proofs of the full request, the range of
     stage 1, the target, and the size of the newest proof of GPT-2 124M."""
     rows = full_proofs()
-    return {"rows": rows, "stage1": stage1(), "target": TARGET, "headline": headline(rows), "newest": newest(rows)}
+    return {"rows": rows, "stage1": stage1(), "target": TARGET, "headline": headline(rows), "newest": newest(rows),
+            "stage3": stage3_numbers()}
 
 
 def main():

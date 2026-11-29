@@ -347,6 +347,29 @@ and spends nothing. Whether to build the precompile, in a fork of SP1, is decide
   zkVM, its proof system or its verifier" would no longer hold for those proofs, and every figure made with the fork
   would say so beside it, as the figures of M12's patched GPU server do.
 
+### D-020. No inner-product table for now; the README states the projection's best case (29 Nov 2026)
+
+By the owner, in the build session of M13, after its figures (`../research/runs/M13-exit-test.md`). This settles
+P-11 with its option (b), not now: no fork of SP1 is built for Stage 3's table. The variant of M13
+(`crates/check/src/wide.rs`, feature `sums-uint256`, never a recorded program) and the projection of
+`model/m13_precompile.py` stay as they are.
+
+- **Why.** On the full request a table projects at best to 1.46 and 1.38 times less prover gas, 6.38 x 10^4 and
+  8.05 x 10^4 times serving on the machine of the newest proofs, against 9.32 x 10^4 and 1.11 x 10^5 and a target
+  of 10^3 to 10^4 (projected); for about 6.5 to 10.5 days and 3 to 4 GPU-hours (estimates) and a fork whose
+  verifier alone accepts its proofs. SP1's own 256-bit multiply-add, the path that needs no fork, costs 1.110 and
+  1.087 times the prover gas (gas measured, ratios derived).
+- **What the README states.** Of the projection, the best case only, by the owner's choice: 1.46 and 1.38 times
+  less prover gas and 6.38 x 10^4 and 8.05 x 10^4 times serving, said to be the best case and projected, with what
+  it assumes (the table's row at the lower bound the script counts, every row of memory kept, time following
+  prover gas). The lines of stage 3 in `model/public.py` and the stages figure of `model/figures.py` hold it. The
+  whole range, 1.17 to 1.46 and 1.15 to 1.38 times, with the pessimistic case and the ceiling, stays in
+  `RESULTS.md`, `ROADMAP.md`, `../docs/02-designs.md` and the record.
+- **The release is not affected.** M13 changed no program; when to make the release is P-10.
+- **Reopen if:** the rest of a run shrinks so that the sums are a larger share of it (the table's gain grows as
+  the other parts shrink); SP1 offers a way to add a table without a fork; or a measured result moves the
+  projection.
+
 ## Pending
 
 | Id | Decision | Options | Needed by |
@@ -355,6 +378,9 @@ and spends nothing. Whether to build the precompile, in a fork of SP1, is decide
 | P-10 | Does the release `v0.1.0` and going public wait for Stage 3? | (a) no: release and go public now, M13 after; (b) after M13's estimate, which needs no GPU and changes no program (1 to 2 days); (c) after the precompile is built and proved (weeks, a fork of SP1) | before the release; the planning session recommends (b) |
 
 P-1 (the name) and P-2 (the licence) were pending here until 26 Nov 2026 and are now D-012 and D-013.
+
+P-11 (build the inner-product table of Stage 3 in a fork of SP1?) was pending here on 29 Nov 2026 and is now
+D-020. Its options were: (a) build it: about 6.5 to 10.5 days on the laptop and 3 to 4 GPU-hours (estimates), for 1.17 to 1.46 times less prover gas on GPT-2 124M's full request and 1.15 to 1.38 on Gemma 3 270M's (projected; 1.35 and 1.28 at the lower bound if a table paid the gas the method leaves unexplained in the variant; at most about 1.62 and 1.51 with every row of memory kept), proofs that only the fork's verifier accepts, and a reviewer for the table's constraints; (b) not now: Stage 3's other items, or the models' own code between the products (36.95 % and 31.72 % of the cycles), which needs no fork; (c) not at all. SP1's own 256-bit multiply-add is no substitute: 1.110 and 1.087 times the prover gas (gas measured, ratios derived). Figures: `../research/runs/M13-exit-test.md`, "The question for the owner".
 
 P-8 (how the hints and weights are bound) and P-9 (which exit code a failed check ends with) were pending
 here until 23 Nov 2026 and are now D-009 and D-010. They were: P-8, SHA-256 as drafted, another hash SP1

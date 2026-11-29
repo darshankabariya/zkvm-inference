@@ -1,12 +1,13 @@
 # Roadmap
 
-**Last reviewed: 29 Nov 2026**, when milestone M13, the costing of Stage 3's precompile, was planned
-(`DECISIONS.md`, D-019). Before that, on 28 Nov 2026, milestone M12 (Stage 2 complete): its four items are done
-and measured, on the laptop (part A) and on one rented machine (part B), and both full requests were proved
-again on a faster machine with SP1's released GPU server. By the owner's decision the release and going public
-follow M12 (`DECISIONS.md`, D-017); whether they wait for M13 is pending (P-10). This
-is a research project: an item is here because of a measured result or an open question, and the order changes
-when a result changes what matters. `README.md` carries a summary of this file; this file is the roadmap.
+**Last reviewed: 29 Nov 2026**, after milestone M13, the costing of Stage 3's precompile (`DECISIONS.md`, D-019):
+SP1's own 256-bit multiply-add was measured in place of the check's sums, and a dedicated inner-product table was
+projected; by the owner's decision no table is built for now (`DECISIONS.md`, D-020). Before that, on 28 Nov 2026, milestone M12 (Stage 2
+complete): its four items are done and measured, on the laptop (part A) and on one rented machine (part B), and
+both full requests were proved again on a faster machine with SP1's released GPU server. By the owner's decision
+the release and going public follow M12 (`DECISIONS.md`, D-017); whether they wait for Stage 3 is pending (P-10).
+This is a research project: an item is here because of a measured result or an open question, and the order
+changes when a result changes what matters. `README.md` carries a summary of this file; this file is the roadmap.
 
 ## How this roadmap is kept
 
@@ -30,7 +31,7 @@ when a result changes what matters. `README.md` carries a summary of this file; 
   `specs/`, and logged in `research/log.md`. A result that contradicts a document changes the document in the
   same pull request. Anything that spends money states the cost first and needs the owner's go-ahead.
 
-The stages are those of `README.md`. The numbered milestones (M0 to M12) are how the work was done; they are
+The stages are those of `README.md`. The numbered milestones (M0 to M13) are how the work was done; they are
 named here and in the records, with the plan of each in `BUILD-PLAN.md`. Of the two models named below, GPT-2 124M
 was released by OpenAI under its Modified MIT License, and Gemma 3 270M is Google's model, released under the
 Gemma Terms of Use (https://ai.google.dev/gemma/terms) with the Gemma Prohibited Use Policy;
@@ -196,24 +197,37 @@ Open:
 ## Stage 3: an inner-product precompile, and better compatibility with different models
 
 **Goal:** one operation added to the zkVM, once, for the sums that the check still does instruction by
-instruction; and a shorter path from a model to its guest program. **State: planned; its first item is milestone
-M13, planned 29 Nov 2026.** **Result: not estimated yet.** The rough estimate that `../docs/02-designs.md` gives for Llama 3.1 8B (2 x 10^4 to 1.5 x 10^5) was made
-before anything was proved, at published prover rates; no script re-bases it on the measured proofs.
+instruction; and a shorter path from a model to its guest program. **State: costed, not built (milestone M13,
+29 Nov 2026).** **Result:** SP1's own 256-bit multiply-add in place of the sums took 0.856 and 0.847 times the
+cycles but 1.110 and 1.087 times the prover gas of the full requests of GPT-2 124M and Gemma 3 270M (measured in
+SP1's executor); a dedicated table projects to 1.17 to 1.46 and 1.15 to 1.38 times less prover gas, 6.38 x 10^4 to
+7.95 x 10^4 and 8.05 x 10^4 to 9.68 x 10^4 times serving at the rates of the machine of the newest proofs, and at
+most about 1.62 and 1.51 times less gas if the sums cost nothing and every row of memory stays (projected, `python3 -I
+../model/m13_precompile.py`; `../research/runs/M13-exit-test.md`). The rough estimate for Llama 3.1 8B in
+`../docs/02-designs.md` is not re-based.
 
-- [ ] **now, M13** (moved from next on 29 Nov 2026, the owner's decision, D-019). Cost one inner-product
-      precompile on paper, through SP1's memory model, and measure the path that SP1 as released allows, its
-      256-bit multiply-add, in the executor (`BUILD-PLAN.md`, "Milestone M13"). *Why:* the precompile's
-      own cost through the zkVM's memory decides whether it gains anything, and on GPT-2's full request the
-      sums it would replace were 10.63 %, 14.43 %, 9.15 % and 7.82 % of the cycles while the other values were
-      38.08 % (derived, M3). Measured again with M12's programs: the sums of the checks are 37.24 % and 31.74 % of
-      the cycles of the full request of GPT-2 124M and Gemma 3 270M, and the passes over the weight matrices
-      11.64 % and 15.70 % (derived, `python3 -I ../model/m12_stage2.py`). Set aside by the owner on 24 Nov 2026
-      until stage 2 was cheaper. *Result wanted:* a script under `model/` that gives the stage its estimate.
-- [ ] **later.** Build the precompile. *Depends on:* the costing, and on a zkVM that takes it (a fork, or its
-      maintainers). *Moves up if:* M13's projection meets the owner's bar (D-019). *Read on 29 Nov 2026 by the
-      planning session, for M13 to check:* a new table changes SP1's map of recursion keys and the root that its
-      verifier hard-codes, so a fork includes `sp1-verifier`; SP1's GPU prover builds a table that has no GPU code
-      on the CPU and needs no CUDA for it (`BUILD-PLAN.md`, "Milestone M13", with file and line).
+- [x] **M13, done 29 Nov 2026** (moved from next on 29 Nov 2026, the owner's decision, D-019). Cost one
+      inner-product precompile through SP1's memory model, and measure the path that SP1 as released allows, its
+      256-bit multiply-add, in the executor (`BUILD-PLAN.md`, "Milestone M13"). *Why:* the sums and the pass were
+      37.24 % and 11.64 % of the cycles of GPT-2 124M's full request and 31.74 % and 15.70 % of Gemma 3 270M's
+      (`python3 -I ../model/m12_stage2.py`). *Result:* above. In gas the ceiling is lower than in cycles (1.62
+      against 1.96, 1.51 against 1.90) because the loops cost 0.900 and 0.904 PGU a cycle, below the run's 1.150
+      and 1.273. SP1's source, read for it (`../research/evidence/sp1-findings.md`, H17), corrected three points of
+      the plan's reading: the 256-bit call's events stay in their shard, so it pays no extra row when an
+      instruction next touches its words; the verifier of compressed proofs reads its root from
+      `vk-artifacts/verifier_vks.bin`; and not every table has a user twin, which only SP1's mode `mprotect`
+      needs. Beside the plan: SP1 counts a fixed number of rows for each call of a table.
+- [ ] **later** (was next, if the owner decided to; not now, the owner's decision of 29 Nov 2026, D-020). Build the
+      table, in a fork of SP1. *Moves up if:* the rest of a run shrinks so that the sums are a larger share of it, or
+      SP1 offers a way to add a table without a fork. *Depended on:* the owner (D-019), with M13's
+      projection and the planning session's bar of 1.3 times less prover gas on the full request of one model: met
+      at the projection's lower bound for both models (1.46 and 1.38), still for GPT-2 124M (1.35) and not for Gemma
+      3 270M (1.28) if a table paid the gas that the method leaves unexplained in the variant, and not at the upper
+      bound (1.17 and 1.15). *What it
+      takes:* a fork of SP1's executor, core machine, map of recursion keys (185,862 keys in the release, counted)
+      and verifier; about 6.5 to 10.5 days on the laptop and 3 to 4 GPU-hours (estimates,
+      `../docs/02-designs.md`, "From design 2 to design 3"). Proofs made with it verify only with the fork's
+      verifier, and every figure made with it says so.
 - [ ] **next.** A third architecture, of another family. *Why:* two models show that the check's interface had
       the first model's sizes built in; a third shows whether the two functions added for the second are
       enough (`../ADDING-A-MODEL.md`).

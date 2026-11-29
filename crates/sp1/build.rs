@@ -3,7 +3,7 @@
 // the dependency versions of its tracked Cargo.lock. Since milestone M10 it compiles a second
 // guest the same way, ../guest-gemma3 (SP1_ELF_intgemma3-guest), the program of the integer
 // Gemma 3; nothing below differs between the two but the feature of milestone M7, which only the
-// first guest has.
+// first guest has, and the variable that names the features of each (milestone M13).
 //
 // `rustflags`: the compiler writes the names of source files into the program, for the messages
 // of its panics, and where it is given an absolute path it writes that. The program then differs
@@ -87,10 +87,29 @@ fn main() {
         ..Default::default()
     };
     sp1_build::build_program_with_args("../guest", args);
-    // The guest of the integer Gemma 3: the same flags, no features.
+    // The guest of the integer Gemma 3: the same flags. Features: none for the recorded program;
+    // milestone M13 measures variants of both guests (`sums-uint256`, ../guest-gemma3/Cargo.toml),
+    // which INTGEMMA3_GUEST_FEATURES names as INTGPT2_GUEST_FEATURES names those of the first.
+    println!("cargo:rerun-if-env-changed=INTGEMMA3_GUEST_FEATURES");
+    let gpt2_features = features;
+    let features = std::env::var("INTGEMMA3_GUEST_FEATURES").unwrap_or_default();
+    println!("cargo:rustc-env=INTGEMMA3_GUEST_FEATURES={features}");
+    // The tamper cases of this build expect a failed check to be raised in the file of the check
+    // that both guests run (`intgpt2_sp1::tamper::check_file`), so the two get the variant of M13
+    // together or not at all.
+    let variant = |f: &str| f.split(',').any(|f| f.starts_with("sums-uint256"));
+    assert!(
+        variant(&gpt2_features) == variant(&features),
+        "INTGPT2_GUEST_FEATURES and INTGEMMA3_GUEST_FEATURES must both name sums-uint256 or neither"
+    );
     let args = sp1_build::BuildArgs {
         locked: true,
         rustflags,
+        features: features
+            .split(',')
+            .filter(|f| !f.is_empty())
+            .map(str::to_string)
+            .collect(),
         ..Default::default()
     };
     sp1_build::build_program_with_args("../guest-gemma3", args);

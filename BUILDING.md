@@ -5,7 +5,7 @@ short overview is [`README.md`](README.md); every measured table is in [`RESULTS
 operator would run is in [`INTEGRATION.md`](INTEGRATION.md), and how a model is added in
 [`ADDING-A-MODEL.md`](ADDING-A-MODEL.md). Until 24 Nov 2026 these sections were part of `README.md`; they were
 moved here unchanged, so records written before that date that cite `README.md`, "Set up" or "Set up, M5", mean
-the sections of those names below. The work was done in numbered milestones, M0 to M11, and this file and the
+the sections of those names below. The work was done in numbered milestones, M0 to M13, and this file and the
 records name them; the table of milestones is at the end of `RESULTS.md`.
 
 The fastest thing to try needs none of the set-up below: `scripts/verify-release.sh` verifies two real proofs
@@ -49,7 +49,9 @@ model/           the cost model: model.py (baseline), designs.py (design estimat
                  grow with its requests, where the cycles go, the list of part B in machine-hours, with
                  --touched what M12 touched, and with --proofs, through m12_proofs.py, the proofs of its
                  one machine: the control, the two GPU servers, a batch of eight, the full requests),
-                 public.py
+                 m13_precompile.py (milestone M13: SP1's 256-bit multiply-add in place of the check's sums,
+                 and the projection for a dedicated inner-product table; with --sp1 DIR it counts SP1's key
+                 files), public.py
                  (the figures that README.md and INTEGRATION.md state, each from a record) and figures.py
                  (the four figures of README.md, drawn from those)
 convert/         milestone M1, Python: converter from the published GPT-2 weights to the integer weights
@@ -106,7 +108,9 @@ scripts/         test-all.sh runs every test; m0-exit-test.sh, m1-exit-test.sh, 
                  m12-gpu-server-build.sh (builds SP1's GPU server with the patch, on the machine),
                  m12-gpu-all.sh (everything the machine does, by itself, with one archive of results)
                  and m12-verify.sh (verifies here every proof of that archive, the batches and the
-                 control included, and requires the changed cases of each to be refused)
+                 control included, and requires the changed cases of each to be refused); for milestone
+                 M13, m13-runs.sh (both guests with SP1's 256-bit multiply-add and with its self-test, in
+                 SP1's executor beside the recorded programs)
 research/        log of what was done, evidence files with quotes from primary sources, and runs/,
                  the transcripts of milestone exit tests and of the serving run
 attachments/     local copies of fetched pages and the downloaded files of GPT-2 and of Gemma 3; not
@@ -329,6 +333,7 @@ scripts/m10-exit-test.sh       # the exit test of part A of milestone M10 on its
 scripts/m12-exit-test.sh       # the exit test of part A of milestone M12 on its own: the new pass, batches, their tamper cases, CPU proofs of a batch; needs both set-ups
 scripts/m12-runs.sh            # each model alone and in batches in SP1's executor, with the two orders of the pass compared on every weight matrix
 scripts/m12-verify.sh RESULTS --baseline FOLDER  # part B of milestone M12: every proof of the machine's archive verified here, with a clone of commit 69d6616 for the proofs of the control
+scripts/m13-runs.sh            # milestone M13: both guests built with the 256-bit multiply-add and with its self-test, run in SP1's executor beside the recorded programs, which it builds again (about an hour; needs both set-ups)
 scripts/verify-release.sh      # the two proofs published with the release v0.1.0 ("Verify the published proofs")
 scripts/m5-gpu-verify.sh PROOF # part B of milestone M5: verifies a proof made on a GPU machine, and refuses changed copies
 M5_CHANGED=out/m6/gpu-changed scripts/m5-gpu-verify.sh out/m6/gpu/gpu-512x512-20261123T111732Z.proof tests/requests/gpt2-512x512.txt
@@ -492,6 +497,7 @@ python3 -I model/m10_touched.py     # what the second architecture touched, from
 python3 -I model/m12_stage2.py      # milestone M12: one request against a batch, the part paid once per proof, where the cycles go (RESULTS.md)
 python3 -I model/m12_stage2.py --touched  # what milestone M12 touched, by area, from git diff --numstat
 python3 -I model/m12_stage2.py --proofs   # the proofs of milestone M12 on its one machine: the control, the two GPU servers, a batch of eight, the full requests
+python3 -I model/m13_precompile.py  # milestone M13: SP1's 256-bit multiply-add in place of the check's sums, and the projection for a dedicated table (RESULTS.md)
 python3 -I model/public.py --check  # the figures of README.md and INTEGRATION.md, each from a record, and that they stand there
 python3 -I model/figures.py --check # the four figures of README.md are what the script draws from those figures
 ```

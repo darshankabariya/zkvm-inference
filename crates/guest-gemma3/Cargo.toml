@@ -45,6 +45,14 @@ intgemma3-model = { path = "gemma3" }
 intgpt2-claim = { path = "claim" }
 intgpt2-check = { path = "check" }
 
+# Off in the recorded program. Milestone M13 measures the check with its sums through SP1's 256-bit
+# multiply-add (../check/src/wide.rs); with `sums-uint256-selftest` every such sum is also compared
+# with the loop's, for a test only. ../sp1/build.rs turns them on only when INTGEMMA3_GUEST_FEATURES
+# names them, and neither program is ever the one of ../verifier-gemma3/program.txt.
+[features]
+sums-uint256 = ["intgpt2-check/sums-uint256"]
+sums-uint256-selftest = ["sums-uint256", "intgpt2-check/sums-uint256-selftest"]
+
 # SHA-256 through SP1's precompiles, as in ../guest/Cargo.toml.
 [patch.crates-io]
 sha2 = { git = "https://github.com/sp1-patches/RustCrypto-hashes", package = "sha2", tag = "patch-sha2-0.10.9-sp1-6.10.0" }

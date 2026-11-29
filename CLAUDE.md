@@ -89,7 +89,10 @@ the conversation that produced a file must be able to follow it.
   with its requests, where the cycles go, with `--touched` what M12 touched, and with `--proofs`, through
   `m12_proofs.py`, the proofs of its part B from the machine's log in the record (the control, the two GPU
   servers, the batches, the full requests with their own serving runs), and with `--proofs
-  research/runs/M12-full-requests.md` those of the machines after it, each by its heading; `public.py` derives the figures that
+  research/runs/M12-full-requests.md` those of the machines after it, each by its heading; `m13_precompile.py`
+  derives the figures of milestone M13 from SP1's source as read (with `--sp1 DIR` it also counts SP1's key files)
+  and from its record: the variant with the 256-bit multiply-add beside the programs of M12, what the loops of the
+  check cost, and the projection for a dedicated inner-product table; `public.py` derives the figures that
   `README.md` and `INTEGRATION.md` state, each from a record, and with `--check` requires them to stand there
   as printed; `figures.py` draws the four figures of `README.md` from those. A count or a rate that one script
   has is imported by the others, not copied.
@@ -101,7 +104,8 @@ the conversation that produced a file must be able to follow it.
   `M12-exit-test.md` holds milestone M12: part A on the laptop, part B on one rented machine, both serving runs
   on that machine included. `M12-full-requests.md` holds what two further machines made after it, each under a
   heading `## Machine N: `: the second a control only, the third the control and both full requests with SP1's
-  released GPU server.
+  released GPU server. `M13-exit-test.md` holds milestone M13: the baseline, the reading of SP1's source, the runs
+  of the variant in SP1's executor, the projection.
 - `scripts/` `test-all.sh` runs every test in the repository; each milestone adds its tests to it.
   `m0-exit-test.sh`, `m1-exit-test.sh`, `m2-exit-test.sh`, `m3-exit-test.sh`, `m4-exit-test.sh`,
   `m5-exit-test.sh` (part A of M5), `m7-exit-test.sh` and `m10-exit-test.sh` (part A of M10) are the exit
@@ -116,6 +120,8 @@ the conversation that produced a file must be able to follow it.
   proofs published with a release. For milestone M12: `m12-runs.sh` (the executor runs), `m12-exit-test.sh`
   (part A), and `m12-bundle.sh`, `m12-gpu-server-build.sh` and `m12-gpu-all.sh` (part B: the one script that the
   rented machine runs), and `m12-verify.sh`, which verifies here every proof of that machine's archive.
+  For milestone M13: `m13-runs.sh`, which builds the variant of both guests with the 256-bit multiply-add and its
+  self-test, runs them and the recorded programs in SP1's executor, and builds the recorded programs again.
   `m0-extra-runs.sh`, `m2-extra-runs.sh` and `m3-extra-runs.sh` make further runs beside an exit test.
   `env.sh` finds the tools and scrubs machine paths from output. A script that pipes a command into
   `tail` or `grep` sets `pipefail`.
@@ -621,6 +627,38 @@ may hold several requests (item 2). The record is `research/runs/M12-exit-test.m
   comparison and the Python oracle on the synthetic models, and `model/m12_proofs.py` on two made-up records and
   on the two records); `scripts/m12-exit-test.sh` alone, after both set-ups. Figures: `model/m12_stage2.py`, with
   `--proofs` those of part B.
+
+## The cost of an inner-product precompile (milestone M13)
+
+SP1's precompile path read in its source, the check's sums through SP1's existing 256-bit multiply-add measured in
+SP1's executor as a variant, and a dedicated inner-product table projected by a script. Nothing rented, nothing
+proved, no fork of SP1 built. The record is `research/runs/M13-exit-test.md`; the plan is `plan/BUILD-PLAN.md`,
+"Milestone M13"; the README is `crates/README.md`, "The variant of milestone M13".
+
+- **The variant is never a recorded program.** `crates/check/src/wide.rs`, compiled only with the feature
+  `sums-uint256` (and `sums-uint256-selftest`), which the guests' features of the same names turn on and
+  `crates/sp1/build.rs` passes only when `INTGPT2_GUEST_FEATURES` and `INTGEMMA3_GUEST_FEATURES` name them, both or
+  neither. It repeats the code of `checked.rs` and `checks.rs` with the sums replaced, because changing that code
+  would change the recorded programs. A change to the check must be made in both, and `cargo test -p intgpt2-check
+  --features sums-uint256-selftest` holds them together; `scripts/m13-runs.sh` builds the recorded programs again
+  at its end and requires their files.
+- **What it showed is of SP1's executor**: cycles and prover gas, one run each, not proving times. SP1's 256-bit
+  multiply-add costs more prover gas than the loop (1.110 and 1.087 times on the full requests). Never write that it
+  makes a proof cheaper.
+- **The projection is a projection**: `model/m13_precompile.py` keeps every row of memory of the recorded run, puts a
+  row of the table per term between a lower bound it counts and a row of SP1's 256-bit table, and takes time to
+  follow gas at the rate of M12's third machine. State that assumption wherever its figures stand, and that
+  milestone M10 found gas did not predict time across programs. The ceiling in gas (1.62 and 1.51 times) is not the
+  ceiling in cycles (1.96 and 1.90 times).
+- **No table for now, by the owner's decision** (`plan/DECISIONS.md`, D-020, which settled P-11). The README states the
+  projection's best case only (1.46 and 1.38 times less prover gas, 6.38 x 10^4 and 8.05 x 10^4 times serving), said
+  to be the best case and projected, with its assumptions; the range stays in `RESULTS.md` and the record. A fork of
+  SP1 changes its executor, its
+  core machine, its map of recursion keys and its verifier's root; proofs made with it verify only with the fork's
+  verifier, and every figure made with it must say so. Do not start it in a build session without a new decision of the owner.
+- No security claim, for the variant or for a table that was not built.
+- Tests: `scripts/test-all.sh` (`--quick` runs the variant's native tests and `tests/m13/test_m13_precompile.py`);
+  `scripts/m13-runs.sh` alone for the runs, about an hour, after both set-ups.
 
 ## When a figure in `docs/` changes
 

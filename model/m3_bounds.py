@@ -82,6 +82,30 @@ def bits(v):
     return v.bit_length()
 
 
+def lanes():
+    """Milestone M13, the variant of crates/check/src/wide.rs (never a recorded program): every sum of the
+    check made by SP1's 256-bit multiply-add, both challenges in one call, copy 0 in the low 128 bits and
+    copy 1 in the high 128. A term adds (x + offset) * r_c to lane c, with x + 2^31 from 0 to 2^32 - 1 for a
+    32-bit word and x + 2^7 from 0 to 255 for an int8 weight, so every term is at most (2^32 - 1) * (p - 1)
+    or 255 * (p - 1), never negative. (what, where in wide.rs, largest lane for any file, largest offset sum
+    subtracted afterwards.) A lane below 2^128 carries nothing into the other, and the whole stays below
+    2^256, so the call's high 256 bits are zero."""
+    r = P - 1
+    a = shapes(LIMITS, True)
+    word, byte = (1 << 32) - 1, 255
+    return [
+        ("pass over a weight matrix, lane c", "wide::pass_sums", a["rows"] * byte * r, (1 << 7) * a["rows"] * r),
+        ("weight product, hinted side, lane c", "wide::dot in Linear::row", a["rows"] * word * r, I32 * a["rows"] * r),
+        ("weight product, operand side, lane c", "wide::dot in Linear::row", a["inputs"] * word * r, I32 * a["inputs"] * r),
+        ("scores, running sum: u[c] + (K + 2^31) * r", "wide::Scores::row", r + word * r, I32 * r),
+        ("scores, hinted side, lane c", "wide::dot in Scores::row", a["positions"] * word * r, I32 * a["positions"] * r),
+        ("scores, operand side, lane c", "wide::dot in Scores::row", a["d_head"] * word * r, I32 * a["d_head"] * r),
+        ("mix, per position, lane c", "wide::dot in Mix::value", a["d_head"] * word * r, I32 * a["d_head"] * r),
+        ("mix, hinted side, lane c", "wide::dot in Mix::row", a["d_head"] * word * r, I32 * a["d_head"] * r),
+        ("mix, operand side, lane c", "wide::dot in Mix::row", a["positions"] * word * r, I32 * a["positions"] * r),
+    ]
+
+
 def main():
     print(f"== the field: p = 2^61 - 1 = {P:,d}; a signed 128-bit integer holds magnitudes below 2^127")
     a = shapes(LIMITS, True)
@@ -99,6 +123,17 @@ def main():
           f"{127 - bits(worst)} bits to spare")
     print("   the mix weights of a row are not negative and sum to at most 2^16, so for GPT-2 124M the operand "
           "side of the mix is bounded by that sum, not by the number of positions")
+
+    print("== milestone M13 only, the variant with the sums through SP1's 256-bit multiply-add "
+          "(crates/check/src/wide.rs, never a recorded program): the largest lane of each sum, any file (derived)")
+    print(f"   {'sum':<50} {'lane':>11} {'offset sum':>11}   where")
+    for what, where, lane, offset in lanes():
+        if lane >= 1 << 128 or offset > I128_MAX:
+            raise SystemExit(f"{what}: a lane reaches 2^128, or the offset sum does not fit a signed 128-bit integer")
+        print(f"   {what:<50} {'below 2^' + str(bits(lane)):>11} {'below 2^' + str(bits(offset)):>11}   {where}")
+    widest = max(lane for _, _, lane, _ in lanes())
+    print(f"   every lane is below 2^128, the largest below 2^{bits(widest)}: no lane carries into the other, and "
+          f"the two together stay below 2^{128 + bits(widest)}, under 2^256")
 
     print("== reduction to a field element (field::reduce), for any signed 128-bit integer x")
     lo = mid = P

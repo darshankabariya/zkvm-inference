@@ -3,7 +3,7 @@
 Status: **Draft**, 22 Nov 2026 (first written 20 Nov 2026; status words of sections 1, 6, 9, 11 and 14
 updated 23 Nov 2026; the digest of the hints of section 6 changed at milestone M7, 24 Nov 2026,
 decision D-011; at milestone M12, 28 Nov 2026, the order of the pass of section 4.1 and the batch of
-requests of sections 6, 8 and 10). Not reviewed. It makes no security claim.
+requests of sections 6, 8 and 10; at milestone M13, 29 Nov 2026, a paragraph of section 11). Not reviewed. It makes no security claim.
 Sections 2 to 8 write down what milestone M3 built for the integer GPT-2 of `SPEC-0003`, exactly enough
 for a second implementation. Section 9 is a sketch, not a proof, and no security level may be claimed
 from it or from anything else in this document. Milestone M4 added tamper tests (section 13). They
@@ -474,6 +474,16 @@ with the pass over a weight matrix block after block (section 4.1) and one or se
 The pass over a weight matrix has 35 instructions for two multiply-accumulates where it had 19 for one
 (`python3 -I model/guest_loops.py`); the other loops of the checks are as they were. The second model's
 figures, and the part of a run that does not grow with its requests, are in the record and in `RESULTS.md`.
+
+**Milestone M13** (`research/runs/M13-exit-test.md`; derived figures `python3 -I model/m13_precompile.py`) ran
+every sum of sections 4 and 7 through SP1's 256-bit multiply-add in a variant of the guests that is never the
+recorded program (`crates/check/src/wide.rs`): the two copies of a term as two lanes of 128 bits of one call, a
+signed operand made non-negative by an offset that is taken away at the end, so that each sum is the same integer as
+here (a self-test build compared the sums of the positions and the steps of the running sum as integers, and the
+pass over a weight matrix as the field elements it gives, on both models and both requests; the pass's integers are
+compared in the native tests). It changes nothing in this specification. In
+SP1's executor it took 0.72 to 0.86 times the cycles and 1.059 to 1.110 times the prover gas (measured; ratios
+derived).
 
 ## 12. What stays ordinary code
 

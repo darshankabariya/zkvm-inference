@@ -39,12 +39,25 @@ pub use challenge::{
     challenges, digest, elements, Label, Seed, Sponge, ValuesDigest, RATE, SEED_TAG,
     VALUES_PER_BLOCK,
 };
-pub use checked::{Checked, Failure, Marks, NoMarks, Part, Stats};
+#[cfg(not(feature = "sums-uint256"))]
+pub use checked::Checked;
+pub use checked::{Failure, Marks, NoMarks, Part, Stats};
 pub use field::{Pair, P};
 pub use record::{hints_from_bytes, hints_to_bytes, Recording};
 pub use request::{calls, hint_len, run, Call};
 
 // Milestone M10: the count of the hints from the sizes that a model states (`request.rs`), beside
 // `hint_len`, and the constructor of `Checked` that uses it (`checked.rs`), beside `Checked::new`.
+#[cfg(not(feature = "sums-uint256"))]
 pub use checked::with_shape as checked_with_shape;
 pub use request::hint_len_of;
+
+// Milestone M13 only: with the feature `sums-uint256`, which no recorded program has, `Checked` and
+// `checked_with_shape` are those of `wide`, the check with its sums through a 256-bit multiply-add
+// (SP1's `syscall_uint256_mul_with_carry` in the guest). Everything else is as above.
+#[cfg(feature = "sums-uint256")]
+pub mod wide;
+#[cfg(feature = "sums-uint256")]
+pub use wide::with_shape as checked_with_shape;
+#[cfg(feature = "sums-uint256")]
+pub use wide::Checked;

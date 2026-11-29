@@ -3,7 +3,7 @@
 Every measured table of this project, milestone by milestone, with its grade and the record it comes from. The
 short overview is [`README.md`](README.md), which presents the same work as four stages; set-up, tests and how
 to reproduce each number are in [`BUILDING.md`](BUILDING.md). The work was done in numbered milestones, M0 to
-M12; the table at the end of this file lists them with their dates and records, and says which stage each
+M13; the table at the end of this file lists them with their dates and records, and says which stage each
 belongs to. Until 24 Nov 2026 these sections were part of `README.md`; they were moved here
 unchanged, so records written before that date that cite `README.md`, "What has been run", mean the section of
 that name below.
@@ -596,6 +596,49 @@ four with 42).
   exit test it had taken 39.69 s (`research/runs/M12-exit-test.md`, section 16).
 - One proof of each run: every ratio is of two proofs. No security claim.
 
+**Milestone M13, the cost of an inner-product precompile in SP1** (stage 3), 29 Nov 2026, on the development
+machine and at no cost; nothing was proved and nothing was built in SP1. SP1 6.10.0's source was read for what a
+new table takes (`research/evidence/sp1-findings.md`, section H17), and the check's sums were run through SP1's
+existing 256-bit multiply-add, which multiplies and adds with no modulus, in a variant of both programs that is never
+the recorded program (`crates/check/src/wide.rs`, the feature `sums-uint256`). Commands and output:
+[`research/runs/M13-exit-test.md`](research/runs/M13-exit-test.md); derived figures:
+`python3 -I model/m13_precompile.py`.
+
+| SP1's executor, one run each | GPT-2 124M, 16 + 16 | GPT-2 124M, 512 + 512 | Gemma 3 270M, 16 + 16 | Gemma 3 270M, 512 + 512 | Grade |
+|---|---|---|---|---|---|
+| Cycles, programs of M12 (the same as in M12's record) | 3,008,618,984 | 18,647,821,305 | 6,493,188,096 | 29,966,891,601 | measured |
+| Cycles, the variant with the 256-bit multiply-add | 2,175,143,776 | 15,965,024,688 | 4,681,510,764 | 25,367,561,087 | measured |
+| Over the programs of M12 | 0.723 times | 0.856 times | 0.721 times | 0.847 times | derived |
+| Prover gas, programs of M12 (PGU) | 4,223,989,121 | 21,435,735,219 | 9,133,693,194 | 38,160,813,209 | measured |
+| Prover gas, the variant (PGU) | 4,471,917,109 | 23,801,167,813 | 9,670,087,275 | 41,485,868,718 | measured |
+| Over the programs of M12 | 1.059 times | 1.110 times | 1.059 times | 1.087 times | derived |
+| Calls of the operation | 130,398,736 | 489,542,912 | 281,170,176 | 761,274,368 | measured: one for each multiply-accumulate of the check |
+
+- **Every sum the same.** A third build, the self-test, makes every sum both ways and stops at the first that
+  differs, the sums of the positions and the steps of the running sum compared as integers and the pass over a
+  weight matrix as the field elements it gives; it ran to the end on all four requests and accepted them (measured).
+  Natively every test of the check passes with the variant in its place, and the pass's integers are the loop's.
+- **Fewer cycles, more prover gas.** A call is one row of SP1's 256-bit table, 477 columns and 297 constraints, and
+  the `ecall`'s row: 10.555 PGU, and with the 10 instructions around it 17.3 to 17.4 PGU a term in the pass and the
+  sums of the products with a weight matrix, against 16.267 PGU for the loop's 18 instructions of a term (derived
+  from the tables and the programs' disassembly).
+- **A dedicated table, projected** from these runs (every row of memory kept, a row of the table per term between
+  the arithmetic in limbs of 8 bits with its reads and a row as wide as SP1's 256-bit table, a fixed number of
+  terms a call): on the full request 1.17 to 1.46 times less prover gas for GPT-2 124M and 1.15 to 1.38 times less
+  for Gemma 3 270M; 1,689 to 2,103 s and 3,148 to 3,785 s of proving at the rate of M12's third machine, where
+  those proofs took 2,466.357 s and 4,340.115 s; multiples of serving cost of 6.38 x 10^4 to 7.95 x 10^4 and
+  8.05 x 10^4 to 9.68 x 10^4 with that machine's serving runs (projected). If the sums cost nothing: 1.62 and 1.51
+  times less gas with every row of memory kept (projected), 1.96 and 1.90 times fewer cycles (derived). The same
+  method predicts the variant's measured gas within 1.0 % to 5.3 %, but explains only 50 % and 38 % of its change on
+  the full requests (83 % and 81 % on the short); if a table paid the rest as well, the lower bound would be 1.35
+  and 1.28 times. Prover gas did not predict proving time across programs at M10.
+- **What building it takes**: a fork of SP1, its executor, its core machine, its map of recursion keys (185,862
+  today, counted in the release's file) and its verifier's root; about 6.5 to 10.5 days on the laptop and 3 to 4
+  GPU-hours (estimates; `docs/02-designs.md`, "From design 2 to design 3"). Proofs made with it verify only with
+  the fork's verifier. The owner decided on 29 Nov 2026 not to build it for now (`plan/DECISIONS.md`, D-020); the
+  README states the best case of this projection only.
+- No security claim; the variant's figures are of SP1's executor, not proofs.
+
 ## The milestones, and the stage each belongs to
 
 `README.md` presents the work as four stages. The milestones are how it was done.
@@ -619,4 +662,6 @@ four with 42).
 | M12 | 2 | 28 Nov 2026 | both programs changed: the check's pass over a weight matrix block after block, and several requests in one proof; proved on one machine with a control: Gemma 3 270M's short request in 0.705 times the time, a request of a batch of eight 4.7 to 4.9 times cheaper, no gain from a patched GPU server; the full requests in 3,185.269 s and 5,627.036 s on a slower machine, 9.93 x 10^4 and 1.27 x 10^5 times serving | [M12](research/runs/M12-exit-test.md) |
 | After M12 | 2 | 28 Nov 2026 | the full requests of the programs of M12 again, with SP1's released GPU server on a faster machine: 2,466.357 s and 4,340.115 s, 9.32 x 10^4 and 1.11 x 10^5 times serving; the proofs of the release | [full requests](research/runs/M12-full-requests.md) |
 
-Stages 3 and 4 have no milestone yet ([`plan/ROADMAP.md`](plan/ROADMAP.md)).
+| M13 | 3 | 29 Nov 2026 | the cost of an inner-product precompile: SP1's source read; the check's sums through SP1's 256-bit multiply-add, 0.856 and 0.847 times the cycles and 1.110 and 1.087 times the prover gas of the full requests; a dedicated table projected at 1.17 to 1.46 and 1.15 to 1.38 times less gas; not built | [M13](research/runs/M13-exit-test.md) |
+
+Stage 4 has no milestone yet ([`plan/ROADMAP.md`](plan/ROADMAP.md)).
