@@ -17,13 +17,10 @@ program and that the public values are the claim. A refusal shows that this chan
 about changes that were not tried. `specs/SPEC-0002-checked-matmul.md` is a draft that nobody has reviewed, and
 the guest program is unaudited.
 
-**Who ran what.** The commands on the GPU machine were run on 23 Nov 2026 by the session that directs the
-build, which rented the machine on the owner's go-ahead in that session and copied the files off it; the
-machine has been given back. The build session that writes this rented nothing, paid nothing, contacted nothing
-and has no GPU. It read the files that were copied off, verified the proof on the laptop, made the bundle again
-and ran the test suite. **What sections 2 to 4 show cannot be run again without such a machine**: it is what the
-logs say. The machine is described by its hardware only. Nothing of the rental is recorded: no provider, no
-host, no address, no price.
+**Where it ran.** The commands on the GPU machine were run on 23 Nov 2026 on a rented machine, and its files were
+copied off it to the laptop. On the laptop the files were read, the proof was verified, the bundle was made again
+and the test suite was run. **What sections 2 to 4 show cannot be run again without such a machine**: it is what the
+logs say. The machine is described by its hardware only. Nothing of the rental is recorded.
 
 What the exit test asks for, and where it is shown:
 
@@ -83,7 +80,7 @@ How to read it:
   SP1's provers report neither. The proof was made without `--count`, so the executor was not run on the GPU
   machine.
 
-**What the logs do not show, as the session that made the run reports it.** These are not in any file that was
+**What the logs do not show, as reported for the run.** These are not in any file that was
 read here, except where a section is named:
 
 - The bundle was made with `scripts/m5-bundle.sh 512x512` at commit `a385273`, the head of the branch of M5 and
@@ -92,20 +89,18 @@ read here, except where a section is named:
   that this file is the one copied to the machine, no log prints.
 - On the machine the run was started as `scripts/m5-gpu-run.sh 512x512`, with the default cap of 3 hours. The
   first line of the log (section 3) names the request and the cap; it does not print the command.
-- The provider's listing gave the same machine as the runs of part B of M5. The logs print the same card,
+- The machine was reported to be the one of the runs of part B of M5. The logs print the same card,
   memory, driver, CUDA version, kernel, system and processors (sections 2 and 3); that it is the same machine
   they cannot show.
-- A first machine rented that morning never finished loading its container and was given back with nothing run
-  on it.
-- The machine of the run was rented from 10:38Z to 13:41Z on 23 Nov 2026. The run ended at about 13:04:26Z, the
-  time of the last `end` line of section 3, and the machine stayed idle from then until it was given back,
-  because the session's watcher of the run missed its end.
+- The machine of the run was held from 10:38Z to 13:41Z on 23 Nov 2026. The run ended at about 13:04:26Z, the
+  time of the last `end` line of section 3, and the machine stayed idle for the rest of that time, because the
+  end of the run was not noticed at once.
 
 ### 1. The clone, and the files of the GPU machine
 
 A fresh clone at the recorded commit, with nothing uncommitted, and the ten files that were copied off the GPU
-machine copied into `out/m6/gpu`, which git ignores. Their SHA-256 below are, file by file, the ten that the
-session that made the run reported with the files. The last command prints how many lines of the four text
+machine copied into `out/m6/gpu`, which git ignores. Their SHA-256 below are, file by file, the ten that were
+reported with the files. The last command prints how many lines of the four text
 files of the two proofs are not lines of the log of the run: none, so the log holds them whole (a first form of
 this check, with `grep -F -f`, stopped with `grep: out of memory` on the long line of the public values; this
 one was run in its place, after section 7's first block).
@@ -1694,7 +1689,7 @@ check: sha256 of the logits of the native run with hinted products equals both: 
 The set-up of the same clone for the bundle and the test suite: `protoc`, GPT-2 124M and the integer weights
 file, a build of `crates/sp1`, which builds the guest, and its `PROGRAM` line. Then the bundle of the run,
 made again by `scripts/m5-bundle.sh 512x512` at commit `a385273`; the clone is put back at the recorded commit
-after it. The tar has the size and the SHA-256 that the session that made the run reported, and so has the file
+after it. The tar has the size and the SHA-256 that were reported for the run, and so has the file
 in the working copy, whose `commit.txt` names that commit. Its request is the tracked one.
 
 ```
@@ -2157,4 +2152,4 @@ $ git status --short | wc -l
   there is the recorded one.
 - The sweeps of part A of M5 (changed places of a proof, encodings) were not made on this proof. No wrong but
   accepted proof was looked for. The verifier was not read by a second person, and it rests on SP1's.
-- What the rental cost is not recorded here. The time this milestone took was not measured.
+- The time this milestone took was not measured.

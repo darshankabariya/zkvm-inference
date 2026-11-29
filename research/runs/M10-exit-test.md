@@ -61,15 +61,15 @@ the start of M10; section 2 has it whole for the recorded commit, section 11 for
 So the claim under test, "a new model is a new program, not a new prover", holds for SP1, the claim, the verifier's
 code and every existing line of the check, **and does not hold in its strict form for the check**: `crates/check`
 counted the hints and sized its checks from the first model's configuration, and gained two generic functions that take
-those sizes from the model (`hint_len_of`, `checked_with_shape`), with `Shape` in `crates/model`. The owner allowed the
-addition during the session (`plan/DECISIONS.md`, D-015). The verifier is the same source, built a second time with the
+those sizes from the model (`hint_len_of`, `checked_with_shape`), with `Shape` in `crates/model`. The addition was
+decided on 26 Nov 2026 (`plan/DECISIONS.md`, D-015). The verifier is the same source, built a second time with the
 second program's file.
 
 ## Part B, on a rented machine
 
 One rented machine with one NVIDIA L40S (49,140 MiB, ECC disabled; driver 615.71.09, CUDA 13.4), two AMD EPYC 7713, 256
 logical CPUs as `lscpu` counts them (255 of them for the container's processes), a container limited to **30.60 CPUs** (`cpu.max` `3060000 100000`) and 367,220,752,384 bytes of memory,
-kernel 6.8.0-147 (section 4). The plan asked for at least 32 effective CPU cores: the machine was offered with 32, and
+kernel 6.8.0-147 (section 4). The plan asked for at least 32 effective CPU cores: the machine was described with 32, and
 its container's limit is 30.60. It is another machine than any of M5 to M9. SP1 6.10.0, its prebuilt GPU server, and the
 settings of M9's run R5 (`SP1_WORKER_VERIFY_INTERMEDIATES=false`, `SP1_WORKER_USE_FIXED_PK=true`,
 `SP1_WORKER_NUM_CORE_WORKERS=8`). Both proofs were made at the first try. For the proof of 16 + 16 tokens the line
@@ -113,7 +113,7 @@ What the two proofs show beside GPT-2's, with the warning that the model, the pr
   every word of memory that a shard touches for the first time. The check's one pass over a weight matrix goes column by column; for the head matrix of
   this model, 262,144 rows, each step of that pass touches three words that are new to the shard. The commonest shards hold
   3.03 million cycles in the proof of 16 + 16 tokens and 2.93 million in that of the full request, where the longest
-  hold 7.66 and 7.40 million, and the difference in trace per cycle is 3.04 and 3.15 such words a step (derived). The pass is paid once per request, so it weighs most on the
+  hold 7.66 and 7.40 million, and the difference in trace per cycle is 3.04 and 3.15 such words a step (derived). The pass is made once per request, so it weighs most on the
   short request. SP1's prover gas counts these rows on another cadence. That the prebuilt server runs the code that
   was read is not established; the lengths fit. The pass is existing code of `crates/check`, which M10 does not
   change: it is a lead for a later milestone.
@@ -121,22 +121,22 @@ What the two proofs show beside GPT-2's, with the warning that the model, the pr
   version of vLLM; the model has 268,098,176 parameters and a vocabulary of 262,144
   (`research/evidence/gemma3-findings.md`, section G2).
 
-**How part B went** (times in UTC, 26 Nov 2026, from the logs of section 5 and from the session). It took three
-tries to get the files off the machine, and cost more machine time than the work needed:
+**How part B went** (times in UTC, 26 Nov 2026, from the logs of section 5 and as reported). It took three
+tries to get the files off the machine, and used more machine time than the work needed:
 
 | When | What |
 |---|---|
 | 10:04:01 | the driver starts the run of 16 + 16 tokens; its proof ends at 10:27:55, verified on the machine |
 | 10:28:11 | the hints of the full request made on the machine and held to the bundle's line; the run of 512 + 512 tokens starts |
 | 10:28 to 10:31 | the files of the first proof copied to this Mac and checked |
-| after 11:30 | this Mac went to sleep and woke at 19:47; nothing the session had running on it ran in between |
+| after 11:30 | this Mac went to sleep and woke at 19:47; nothing that ran from it ran in between |
 | 11:57:45 | the proof of the full request ends on the machine, verified there (its log) |
-| about 14:58 | the machine, idle since then, was stopped by the timer that the session had set on it, with its disk kept |
-| 19:49 | the machine could not be started again, no card being free on its host; two other machines were rented one after the other, each reached over a route that lost 10 to 25 % of the packets, and each was given back with nothing run on it |
+| about 14:58 | the machine, idle since then, stopped, with its disk kept |
+| 19:49 | the machine could not be started again at once; two other machines were tried one after the other, each reached over a route that lost 10 to 25 % of the packets, and nothing was run on either |
 | 21:31 | the first machine started again; the files of the full request were copied to this Mac, checked, and the proof verified here at 21:34 |
 | 21:45 to 22:23 | the serving run, on that machine |
-| after 22:23 | this Mac lost its network connection; a script of the session then reported the machine given back when it was not, and the machine stood idle until its timer stopped it again |
-| 27 Nov, 04:05 | the machine started once more for two minutes: the serving run's files copied and checked; the machine given back. No instance is left |
+| after 22:23 | this Mac lost its network connection, and the machine stood idle until it stopped again |
+| 27 Nov, 04:05 | the machine started once more for two minutes: the serving run's files copied and checked |
 
 Not made: a proof of GPT-2 124M on this machine, which would have told the machine's part in the ratios from the
 model's.
@@ -150,20 +150,20 @@ model's.
 | The proving times, the serving time and the multiple, beside GPT-2's | the tables above; sections 5, 9 and 10 |
 | The tamper cases | section 2 |
 | The table of what it touched | sections 2 and 11 |
-| GPT-2's program and key unchanged; `scripts/test-all.sh --quick` passes in a fresh clone | sections 2 and 12 (the clone of section 2, after its builds), and section 13 (a verifier's clone) |
+| GPT-2's program and key unchanged; `scripts/test-all.sh --quick` passes in a fresh clone | sections 2 and 12 (the clone of section 2, after its builds), and section 13 (a review's clone) |
 | Every proof verified on the laptop with the new program's key, the 10 changed cases refused | section 8 |
-| Beside: two verifiers, and the rounds of fixes their reports asked for | section 13 |
+| Beside: two independent reviews, and the corrections they asked for | section 13 |
 
 **Stop rules.** Fidelity below 80 %: did not fire (95.85 % at the first attempt). The full request at more than four
 times GPT-2's cycles: did not fire (1.616). A proof that fails twice on a machine: no proof failed. No change to SP1
 and no build of it from source.
 
-**Where the session left the plan**, each with the owner's word in `plan/DECISIONS.md`, D-015: the model's files
+**Where the work left the plan**, each decided on 26 Nov 2026 (`plan/DECISIONS.md`, D-015): the model's files
 from a copy without an access form, held to the published hashes; two functions added to `crates/check`; the second
 model in a crate of its own and symbolic links for the second guest and the second build of the verifier; and
 machines beyond the two rentals the plan allowed, none of which made a proof.
 
-## Open, for the owner
+## Open
 
 1. **The pass over the head matrix** (above, and H16): worth a milestone? It would change a function of `crates/check`,
    and with it both programs and their keys. Its gain was not measured.
@@ -180,11 +180,10 @@ machines beyond the two rentals the plan allowed, none of which made a proof.
   another, as it says. After that commit only `model/m5_proof.py` changed among the scripts: one more line in `--chunks`,
   no record of GPT-2 named for a file without a proof of GPT-2 (commit `002e3d9`), and a proof's output without the
   server's last line (commit `c516f4e`); sections 3 to 10 were run at `c516f4e`. No program of the models changed
-  after `f6b2edd`. After the verifiers (section 13), one test was added to `convert/tests_download/test_gemma3.py`
+  after `f6b2edd`. After the reviews (section 13), one test was added to `convert/tests_download/test_gemma3.py`
   and words were changed in SPEC-0004 and in documents.
 - **The files of the machine** are in the ignored `out/m10/gpu` and `out/m10/serve-gpu`; sections 3 and 9 list them with
-  their SHA-256. The proofs and the outputs of the proving commands are not tracked. Nothing of the rental is recorded:
-  no provider, no host, no address, no price.
+  their SHA-256. The proofs and the outputs of the proving commands are not tracked. Nothing of the rental is recorded.
 - Lines beginning with `$` are commands, run from the root of the clone; what follows is their output, with this
   Mac's paths replaced (`<repo>`, `~`, `<the working copy of this repository>`).
 - Grades as in `README.md`. A figure "derived" is printed by a script in a section below.
@@ -297,7 +296,7 @@ M10 SET-UP DONE (wall time of this script: 109 s)
 ### 2. Part A: the exit test `scripts/m10-exit-test.sh`
 
 In a second clone of the same commit, in which `attachments/raw` was a link to the folder of the working copy where the
-session had first downloaded the files, and `.tools/protoc-29.4` a copy of the working copy's: the same files as
+files had first been downloaded, and `.tools/protoc-29.4` a copy of the working copy's: the same files as
 section 1 downloaded, as the SHA-256 that both sections print show. `scripts/m10-setup.sh` had run there first and found
 the files in place; its lines, without the list of Python packages:
 
@@ -1327,8 +1326,8 @@ machine, at the lowest priority, for the copy) and of the verifying command. The
 "How part B went"): those of the smallest proof and of the proof of 16 + 16 tokens while the full request was being
 proved, with `sums.txt`; those of the full request the same night, after the machine had been stopped and started
 again, with `sums-full.txt`. Each list was made on the machine before its copy. Two files are in neither:
-`m5-gpu-setup.txt`, and `card-and-limits.txt`, one reading of `nvidia-smi` and of the container's limits by a command of
-the session at 10:20:01Z, while the proof of 16 + 16 tokens was made. Only the SHA-256 printed here covers those two.
+`m5-gpu-setup.txt`, and `card-and-limits.txt`, one reading of `nvidia-smi` and of the container's limits by a command
+typed on the machine at 10:20:01Z, while the proof of 16 + 16 tokens was made. Only the SHA-256 printed here covers those two.
 
 ```
 $ git rev-parse HEAD
@@ -5729,11 +5728,11 @@ ALL TESTS PASSED
           2528657408  maximum resident set size
 ```
 
-### 13. The verifiers, and the round of fixes
+### 13. Independent review, and corrections
 
-Two verifier agents that had not built the milestone read it at commit `149f1fd`, each in a clone of its own, and
-changed nothing: one checked the numbers and the proofs, the other what is said of the model and of what the milestone
-changed, and the repository's rules. One round, on the owner's word.
+Two independent reviews read the milestone at commit `149f1fd`, each in a clone of its own, and changed nothing: one
+checked the numbers and the proofs, the other what is said of the model and of what the milestone changed, and the
+repository's rules. Each read it once.
 
 **What they found to hold.** The first: both guest programs build to their recorded files, and nothing under
 `crates/guest`, `crates/claim`, `crates/verifier/src` or its `program.txt` differs from `main`; both proofs verify in

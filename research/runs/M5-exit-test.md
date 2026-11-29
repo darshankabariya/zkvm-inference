@@ -1,7 +1,7 @@
 # M5 exit test: transcript
 
 Milestone M5 of `plan/BUILD-PLAN.md`: the first real proof. It has two parts. **Part A** is everything
-that can be done before a GPU is rented, on one laptop and at no cost: the command that makes a proof, the
+that can be done before a GPU is rented, on one laptop: the command that makes a proof, the
 verifier, a real proof of a small synthetic model, the scripts for the GPU machine, and the check that the
 stop rule of M5 asks for. It is recorded here, on 22 Nov 2026. **Part B** is a proof of a short request of
 GPT-2 124M on a rented GPU machine, made on 22 Nov 2026 and recorded on 23 Nov 2026, and a second proof, of 64 + 64
@@ -1244,30 +1244,10 @@ $ du -sh ${CARGO_HOME:-$HOME/.cargo}/registry/src/*/sp1-cuda-6.10.0 | cut -f1
 ```
 
 
-The rental provider's terms of use. `terms.txt` is the text that `research/evidence/scripts/htmltext.py`
-makes of the page's HTML (section 8). The copy was made on 22 Nov 2026 outside the build session, which
-fetched nothing from the provider, and was put in the ignored folder before these commands; how it was made
-is not recorded here. It is not tracked, and these commands cannot be repeated from a clone without such a
-copy: the terms restrict automated access, so no script of this repository fetches them. The one occurrence
-of "NVIDIA" is in the banner of the website above the agreement. (Corrected on 22 Nov 2026: this paragraph
-said that the copy was saved by hand, which nothing supported.)
-
-```
-$ shasum -a 256 attachments/raw/m5-sources/terms.txt | cut -d' ' -f1; wc -c < attachments/raw/m5-sources/terms.txt
-27e1d55a8a1945053df89529a13e87daaf276169762224b72e2be9e431858fcb
-   50881
-$ grep -o -E 'Version Date: [A-Za-z]+ [0-9]+, [0-9]+' attachments/raw/m5-sources/terms.txt
-Version Date: September 1, 2026
-$ for w in geforce titan driver nvidia benchmark 'cryptocurrency mining'; do echo "$w: $(grep -o -i "$w" attachments/raw/m5-sources/terms.txt | wc -l | tr -d ' ')"; done
-geforce: 0
-titan: 0
-driver: 0
-nvidia: 1
-benchmark: 3
-cryptocurrency mining: 2
-$ grep -o -E 'NVIDIA.{30}' attachments/raw/m5-sources/terms.txt
-NVIDIA GB200s are now available. Ren
-```
+The rental provider's terms of use were read on 22 Nov 2026 from a copy that is not tracked and that no script of
+this repository fetches. The commands that searched it, and their output, are kept outside the repository with the
+reading (`plan/DECISIONS.md`, D-014). The terms do not mention GeForce, Titan or drivers, so they add nothing to
+section 2.8 of NVIDIA's driver licence (`research/evidence/sp1-findings.md`, section H13).
 
 
 The small corrections carried over, checked by command: the two derived figures that no script printed are
@@ -1393,7 +1373,7 @@ As of 22 Nov 2026; what part B has done since is in its own sections, and its li
 
 ### 8. Added after the first verification: the file of the M0 guest in two folders; the copy of the terms
 
-Independent verifiers, working from clean checkouts, found one digest of section 2 that another checkout does
+Independent reviews, working from clean checkouts, found one digest of section 2 that another checkout does
 not reproduce and a statement on the copy of the provider's terms that nothing supported. This section has
 what was run for the corrections; `research/log.md` has the account. No program and no script was changed
 and no proof was made again.
@@ -1451,17 +1431,7 @@ H10). So on a machine with another home directory the key of the M0 guest may be
 was not tried. Case 11 of the verifier would then print another hash.
 
 
-The copy of the terms. `terms.html` is the page and `terms.txt` the text that was read; both were put in the
-ignored folder before these commands, neither is tracked, and the commands cannot be repeated from a clone
-without them.
-
-```
-$ python3 -I research/evidence/scripts/htmltext.py attachments/raw/m5-sources/terms.html attachments/raw/m5-sources/terms-again.txt && cmp attachments/raw/m5-sources/terms-again.txt attachments/raw/m5-sources/terms.txt && echo 'IDENTICAL: terms.txt is the text that htmltext.py makes of terms.html'
-attachments/raw/m5-sources/terms-again.txt 50703
-IDENTICAL: terms.txt is the text that htmltext.py makes of terms.html
-$ shasum -a 256 attachments/raw/m5-sources/terms.txt | cut -d' ' -f1
-27e1d55a8a1945053df89529a13e87daaf276169762224b72e2be9e431858fcb
-```
+The copy of the provider's terms and the commands that checked it are kept outside the repository (D-014).
 
 ## Part B
 
@@ -1472,7 +1442,7 @@ asked for (the table below) are met. (4) was open in one file, `CLAUDE.md`, unti
 (`research/log.md`).
 
 **A second proof of GPT-2 124M, of the request of 64 + 64 tokens, is recorded in section B9.** It was made after
-the first, by the same session, and is not what the exit test is about. Sections B1 to B6 were written without
+the first, the same day, and is not what the exit test is about. Sections B1 to B6 were written without
 it; where they speak of the proof, they mean the one of 16 + 16 tokens.
 
 **What was proved is the checked guest on GPT-2 124M, request of 16 + 16 tokens**, with SP1's CUDA prover, as
@@ -1485,14 +1455,12 @@ program and that the public values are the claim. A refusal shows that this chan
 nothing about changes that were not tried. `specs/SPEC-0002-checked-matmul.md` is a draft that nobody has
 reviewed, and the guest program is unaudited.
 
-**Who ran what.** The commands of sections B1 to B3 were run on 22 Nov 2026 on the rented GPU machine by the
-session that directs the build, with the scripts of commit
-`2522e5ef93f4120ded5e946359b8afde8cab6798`; the run of section B9 was made by the same session the same day.
-This session has no GPU; it read the logs and the proof files that were copied off that machine, and it
-verified the proofs on the laptop (sections B4 and B9). **The commands of sections B1 to B3, and that of B9,
+**Where it ran.** The commands of sections B1 to B3 were run on 22 Nov 2026 on a rented GPU machine, with the
+scripts of commit `2522e5ef93f4120ded5e946359b8afde8cab6798`; the run of section B9 was made the same day. The
+logs and the proof files were copied off that machine to the laptop, where the proofs were verified (sections B4
+and B9). **The commands of sections B1 to B3, and that of B9,
 cannot be run again without such a machine**: what stands there is what the logs say, not what was run here.
-The machine is described by its hardware only. Nothing of the rental is recorded: no provider, no host, no
-address, no price.
+The machine is described by its hardware only. Nothing of the rental is recorded.
 
 What part B asks for, and where it is shown:
 
@@ -1506,7 +1474,7 @@ What part B asks for, and where it is shown:
 | | |
 |---|---|
 | GPU machine | one NVIDIA L40S, 46,068 MiB, driver 570.211.01, CUDA 12.8; Ubuntu 24.04.5 LTS container, kernel Linux 5.15.0-186, x86-64; two Intel Xeon Platinum 8558, of which 192 logical CPUs are visible. All printed by the set-up script (section B1) |
-| Limits of that container | `/sys/fs/cgroup/cpu.max` was `2304000 100000` (CPU time in microseconds per period in microseconds), `/sys/fs/cgroup/memory.max` was `734532730880`, and `/dev/shm` was 125G as `df -h` prints it. **As the session that made the run reports them**, from `cat /sys/fs/cgroup/cpu.max`, `cat /sys/fs/cgroup/memory.max` and `df -h /dev/shm` on the machine: these outputs are not in the logs that were read, and cannot be made again. The size of `/dev/shm` is also in the log of the set-up, as 131,072,000 KiB (section B1) |
+| Limits of that container | `/sys/fs/cgroup/cpu.max` was `2304000 100000` (CPU time in microseconds per period in microseconds), `/sys/fs/cgroup/memory.max` was `734532730880`, and `/dev/shm` was 125G as `df -h` prints it. **As reported for the run, not logged**, from `cat /sys/fs/cgroup/cpu.max`, `cat /sys/fs/cgroup/memory.max` and `df -h /dev/shm` on the machine: these outputs are not in the logs that were read, and cannot be made again. The size of `/dev/shm` is also in the log of the set-up, as 131,072,000 KiB (section B1) |
 | SP1 | release `v6.10.0`, commit `d83ed91`, as in part A; SP1's GPU server of that release (`sp1-gpu-server --version` in section B1) |
 | Guest program | 204,360 bytes, SHA-256 `8b2b9942...bf06`; verifying-key hash `0x0071c455...87fe`; both printed on the GPU machine too, and the same as in `crates/verifier/program.txt` (section B1) |
 | This Mac | Apple M4 Pro, macOS, arm64, as in part A; rustc 1.99.0, Python 3.14.7 (section B4) |
@@ -1517,7 +1485,7 @@ How to read it:
 - **Recorded at commit `2503ccc` (`2503ccc87a23a8adb758772893188bde2ea3d6a3`) of branch
   `m5-first-proof-2026-11-22`, in one fresh clone**, between 23 Nov 2026 02:12 and 23 Nov 2026 02:28 local time. That
   commit holds every program and script that part B runs on this Mac. Documents were changed after it; no
-  program and no script was, until the fix round that added section B9, which has a commit and a clone of its
+  program and no script was, until the correction that added section B9, which has a commit and a clone of its
   own. The clone had no downloaded files, no Python environment and no build output;
   what a command needed, the commands above it made. From outside the clone came the tools of `README.md`, "Set up", the packages in the caches
   of cargo and uv, and the files copied off the GPU machine, which this section names and which are not
@@ -2129,8 +2097,8 @@ PROGRAM bytes=204360 sha256=8b2b99428b89f5599028aa13aa7d7f61bd6586e0f0099d7485b5
 The bundle that went to the GPU machine was made by `scripts/m5-bundle.sh 16x16 64x64` at commit
 `2522e5ef93f4120ded5e946359b8afde8cab6798`, the last commit before the changes of part B. Made again in this
 clone at that commit, the tar has the SHA-256 of the file in the working copy, whose `commit.txt` names that
-commit (the last two lines below). That this file is what was copied to the GPU machine is the report of the
-session that made the run; no log prints it. The clone is then put back at `2503ccc`. The last command of
+commit (the last two lines below). That this file is what was copied to the GPU machine is as reported for
+the run; no log prints it. The clone is then put back at `2503ccc`. The last command of
 this block needs the working copy.
 
 ```
@@ -2509,7 +2477,6 @@ measured inputs: research/runs/M5-exit-test.md; cycles and PGU of GPT-2 124M: re
   on these.
 - No wrong but accepted proof was looked for. The verifier was not read by a second person, and it rests on
   SP1's.
-- What the rental cost is not recorded here.
 - The time this part took was not measured.
 
 ### B9. A second proof of GPT-2 124M: the request of 64 + 64 tokens
@@ -2521,8 +2488,7 @@ tracked as a file of its own; the command below makes it from the weights file, 
 in the public values, in hexadecimal. **The exit test of M5 does not ask for this proof.** It is recorded because
 it exists and section B5 says of that request only what it projects. No security claim is made for it either.
 
-**Who ran what.** The run was made on 22 Nov 2026 (UTC) by the session that directs the build, on the rented GPU,
-and cannot be run again here. The first line of the log and the name of the file are those of
+**Where it ran.** The run was made on 22 Nov 2026 (UTC) on the rented GPU machine, and cannot be run again here. The first line of the log and the name of the file are those of
 `scripts/m5-gpu-run.sh 64x64 --cap-hours 2` in the background. The log starts at 20:31:34Z; the last proof of
 section B2 had ended at 20:29:52Z. It names the same card, memory, driver and kernel as the log of section B2;
 that it was the same machine no log prints, and there is one set-up log. Nor does it print which commit the scripts

@@ -21,7 +21,7 @@ How to read it:
 - Commands are shown as run from the repository root. `<repo>` stands for the repository root and `~` for
   the home directory. The scripts make that substitution in their own output; in section 6 it was made
   afterwards with `sed`.
-- **What was recorded when.** Section 2 is from the first session of 21 Nov 2026. Sections 4, 6
+- **What was recorded when.** Section 2 is from the first recording of 21 Nov 2026. Sections 4, 6
   and 7 were recorded later the same day, in a fresh clone of this repository at the commit that added
   `scripts/m0-extra-runs.sh` (`e3340b1`), in this order: the first three runs of section 6, then section
   4, then section 7. The fourth run of section 6 was made after those, in a second fresh clone at commit
@@ -31,7 +31,7 @@ How to read it:
   figures from runs it did not show. Every cycle count and PGU figure came out the same as in that
   recording, and the same in every run here. Wall times and memory differ from run to run; section 8
   says by how much. The first block of section 1 was recorded after all of these, in another fresh
-  clone, at commit `f5943a8`. It replaces a recording from the first session that did not show how the
+  clone, at commit `f5943a8`. It replaces a part of the first recording that did not show how the
   files it reads were fetched; section 1 says what differs. The second block of section 1, on NVIDIA's
   terms, was recorded last, in a further fresh clone at commit `02827a6`. It adds to the first block
   and replaces nothing.
@@ -152,8 +152,8 @@ What differs from the first recording of this section, which this block replaces
   typed there three times without `| sort` printed the lines in two different orders. With `| sort`
   both programs print what is shown.
 - The archive and the three pages fetched for this recording are byte for byte the ones fetched in the
-  first session: the SHA-256 of the archive is the one recorded then, and the SHA-256 of each page and
-  of its text was compared with the copy kept from that session. That copy is not tracked, so the
+  first recording: the SHA-256 of the archive is the one recorded then, and the SHA-256 of each page and
+  of its text was compared with the copy kept from that recording. That copy is not tracked, so the
   comparison of the pages cannot be repeated from a clone.
 
 **Second block: NVIDIA's terms for the driver and the CUDA runtime.** The recordings above looked in
@@ -239,7 +239,7 @@ Two lines:
 
 One limit that these two lines do not cover, because it is not in SP1's licence: section 2.8 of NVIDIA's
 driver licence, printed in the second block, licenses "GeForce or Titan SOFTWARE" only for hardware
-"you own" and not "for datacenter deployment". The plan prices the first proofs, milestones M5 and M6,
+"you own" and not "for datacenter deployment". The plan costs the first proofs, milestones M5 and M6,
 on rented RTX 5090 cards, which are GeForce products. Whether section 2.8 reaches that set-up was not
 established, and no GPU was used in M0. The card to rent has to be checked against it before M5
 (`research/evidence/sp1-findings.md`, section H1; `docs/05-open-questions.md`, Q18). The M0 stop rule

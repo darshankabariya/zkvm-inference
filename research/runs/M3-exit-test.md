@@ -1495,10 +1495,10 @@ $ python3 -I model/designs.py
 - The second block of this output is clause 3 of the exit test in its final form: the rates of the run
   of 512 + 512 tokens in place of the guesses.
 - **GPT-2 124M.** The line `design 2 at the measured rates` lays the run out with the formula; its total
-  is the run without the test aid, to four decimals. The GPU times and prices are projections from
-  published prover rates and a rental index; nothing was proved, and no GPU was used.
+  is the run without the test aid, to four decimals. The GPU times are projections from
+  published prover rates; nothing was proved, and no GPU was used.
 - **Llama 3.1 8B.** Every figure is a projection: the rates of the check, of the challenges and of the
-  hints are those of the GPT-2 guest, the weights are priced as one byte each at the rate of the hash,
+  hints are those of the GPT-2 guest, the weights are counted as one byte each at the rate of the hash,
   and the cost per nonlinear value is the assumed 5, 10 or 40 instructions, with one more line at the
   19.08 cycles that GPT-2 measured. No integer version of that model exists here and none of it was run.
 - These are estimates for a workload the zkVMs named in the output were not built for; they are not a

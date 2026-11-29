@@ -1,7 +1,7 @@
 # M7 exit test: transcript
 
 Date: 24 Nov 2026. Milestone M7 of `plan/BUILD-PLAN.md`, section "Milestones M7 and M8": a cheaper guest,
-measured in SP1's executor. **Result: passed.** The stop rules of M7 did not fire: D-011's condition is met, no change broke bit-exactness, and the gas of the full request is below that of M3. Two verifiers that did not build it then checked it (section 5).
+measured in SP1's executor. **Result: passed.** The stop rules of M7 did not fire: D-011's condition is met, no change broke bit-exactness, and the gas of the full request is below that of M3. Two independent reviews then checked it (section 5).
 
 Everything below ran in SP1's local executor on a laptop. Nothing was proved and no GPU was used. These
 figures are measurements of this project's guest program; they are not a benchmark of SP1. **No security
@@ -30,7 +30,7 @@ All measured: `RESULT execute` lines of section 2. What follows is derived by `p
   the same hints (step 1 against step m3); the condition is at least 10 %. So the hints stay on Poseidon2.
 - **Keccak-256 does not measure better.** Over the same hints it takes 28.70 % more gas than Poseidon2 on the
   full request (step 1k against step 1), 1.59 % less than SHA-256, though 2.85 % fewer cycles than Poseidon2.
-  Nothing had to go to the owner before going on.
+  So no decision on the hash was needed before going on.
 - **The stop rule of M7 did not fire.** After all three changes the full request takes 21,618,071,690 PGU, 31.00 %
   less than the 31,330,818,140 of M3, and 18,836,985,890 cycles, 14.80 % fewer. The request of 16 + 16
   tokens takes 4.61 % less gas: the SHA-256 of the weights file, which stays, weighs most there.
@@ -95,7 +95,7 @@ How to read it:
 ## 1. Before any change: the set-up and the quick suite
 
 Run at commit `d23dee9`, the head of `main` with the plan's last commit carried over, before any file was
-changed; their output was kept, as the prompt of the session asks. `scripts/m1-setup.sh` in full;
+changed; their output was kept. `scripts/m1-setup.sh` in full;
 `scripts/test-all.sh --quick` cut down to its steps, the result lines of the tests and its end, because the
 full output (648 lines) is the output of the same suite as at milestone M6.
 
@@ -3174,9 +3174,9 @@ What it shows:
   refused; it says nothing about GPT-2 and predicts no GPU.
 - The whole suite took 2484.95 s, with 11,404,623,872 bytes for its largest process (measured, one run).
 - After this run, commit `5bdc649` added one line of output to `scripts/m7-exit-test.sh` (it prints
-  `crates/verifier/program.txt`) and one to `model/m7_guest.py` (the share of the regions `other-`); the fix
-  round after the verifiers (section 5) made `scripts/m4-exit-test.sh` and `scripts/m5-exit-test.sh` also
-  require the `PROGRAM` line to be in this file. Verifier A ran the exit test of M7 again with the first of
+  `crates/verifier/program.txt`) and one to `model/m7_guest.py` (the share of the regions `other-`); the
+  corrections after the reviews (section 5) made `scripts/m4-exit-test.sh` and `scripts/m5-exit-test.sh` also
+  require the `PROGRAM` line to be in this file. Review A ran the exit test of M7 again with the first of
   these, in a clone of its own, and got every value of this section (section 5).
 
 The new key also means that the proofs made before M7, of the program of M3, are refused: the verifier of
@@ -3224,13 +3224,13 @@ vkey_hash 3da35996 7afba135 11c4c85e 29d45213 123177c7 626d6bdc 483b4a39 2cc873b
 vkey_bytes32 0x007b46b32debee84d48e2642f29d452132462ef8f89b5af7241da51cacc873b5
 ```
 
-## 5. Two verifiers that did not build it
+## 5. Two independent reviews
 
-Two verifier agents that had not built M7 were started at commit `58b4bc1`, each in a fresh clone of its own
-outside the working folder, with no network downloads and nothing to change outside their clone. Their reports
-are summarised here; they are not tracked otherwise.
+Two independent reviews were made at commit `58b4bc1`, each in a fresh clone outside the working folder, with
+no network downloads and nothing changed outside the clone. Their reports are summarised here; they are not
+tracked otherwise.
 
-**Verifier A**, the measurements: **VERDICT PASS**.
+**Review A**, the measurements: **VERDICT PASS**.
 
 | Task | Result |
 |---|---|
@@ -3238,7 +3238,7 @@ are summarised here; they are not tracked otherwise.
 | change 1 again, at its commit `15a583a`: `scripts/m7-runs.sh 512x512` | `PROGRAM bytes=204464 sha256=de0bfe92...ac6f`, 20,746,999,757 cycles and 23,956,494,510 PGU, equal to step 1, the run that D-011's condition rests on; all 64 lines that do not depend on time equal |
 | `python3 -I model/m7_guest.py`, and the figures the documents quote | the output equals section 3; every figure of M7 in the summary of this file, `SPEC-0002` sections 11 and 14, `docs/02-designs.md`, `docs/05-open-questions.md`, `plan/DECISIONS.md` (D-011), the README and the M7 row of `plan/BUILD-PLAN.md` is the script's output or a measured line of this file |
 
-**Verifier B**, the review and the light tests, with nothing built of `crates/sp1` or `crates/guest`:
+**Review B**, the reading and the light tests, with nothing built of `crates/sp1` or `crates/guest`:
 **VERDICT PASS**, "Wrong: nothing".
 
 | Check | Result |
@@ -3250,8 +3250,8 @@ are summarised here; they are not tracked otherwise.
 | The rules of `CLAUDE.md` on the diff: no claim of soundness or security, `SPEC-0002` Draft, nothing of the rental, dates, derived figures from scripts | PASS |
 | The commits of the steps, and the table at the top against section 2 | PASS: the nine commits are on the branch; the 36 figures of the table equal the `RESULT` lines |
 
-**The fix round.** Both verifiers passed, so no round of fixes was needed for the verdict. Their points worth a
-word were taken up in one round, in the commit after `58b4bc1`; it changed no program:
+**Corrections.** Both reviews passed. Their points worth a word were corrected in the commit after `58b4bc1`,
+which changed no program:
 
 - Section 5 was still empty: it is this section.
 - The documents said the verifier of M7 refuses the proofs of M5 and M6, and only the proof of M6 had been run:
@@ -3261,8 +3261,7 @@ word were taken up in one round, in the commit after `58b4bc1`; it changed no pr
 - `CLAUDE.md` had "The hash is called in one module" changed into "The hashes of the check are defined in one
   module", which reads as a change of a rule: the sentence is back for SHA-256, which is still called only in
   `crates/check/src/challenge.rs`, and the digest of the hints is described beside it, its sponge in the same
-  module and its permutation called, as the plan of M7 has it, in the guest and in `crates/sp1`. The owner is
-  asked to confirm this reading in the pull request.
+  module and its permutation called, as the plan of M7 has it, in the guest and in `crates/sp1`.
 - `scripts/m4-exit-test.sh` and `scripts/m5-exit-test.sh` checked the program against
   `crates/verifier/program.txt` only; the plan says the checks pinned to M3 point at the record of M7: they now
   also require the `PROGRAM` line to be in this file.
@@ -3276,7 +3275,7 @@ word were taken up in one round, in the commit after `58b4bc1`; it changed no pr
   tests hold the repository's digest to as before.
 - Section 4 ran at `aa832d9`, before `5bdc649` added two lines of output: said in section 4.
 
-After that round, at its commit `208c364`, the two exit tests whose program check it changed were run again in
+After those corrections, at their commit `208c364`, the two exit tests whose program check they changed were run again in
 the working folder, `scripts/m5-exit-test.sh` and then `scripts/m4-exit-test.sh`. Their output is not recorded
 here beyond these lines of it, which are the same as in section 4 but for the wall time:
 

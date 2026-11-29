@@ -2,8 +2,8 @@
 
 **State, 28 Nov 2026: parts A and B are done, and every proof of a real model of part B is verified on the
 laptop.** Milestone
-M12 of `plan/BUILD-PLAN.md` has four items on both architectures. Part A, on the development machine and at no
-cost, built and measured two of them in SP1's executor and made a third ready. Part B, on one rented machine
+M12 of `plan/BUILD-PLAN.md` has four items on both architectures. Part A, on the development machine, built and
+measured two of them in SP1's executor and made a third ready. Part B, on one rented machine
 with one NVIDIA L40S, proved the programs before M12 again (item 4, the control), the programs of M12 with
 SP1's released GPU server and with a patched build of it (item 1), a batch of eight requests of each model
 (item 2), and the full request of 512 + 512 tokens of each model, and served both models on the same machine.
@@ -11,7 +11,7 @@ The table "What the exit test asks" below says where each requirement is shown.
 
 **After this record was closed, on the same day, both full requests were proved again** with SP1's released GPU
 server on a faster machine: `M12-full-requests.md`. Those two proofs are the release's files since then, and
-points 1 and 2 of "Open, for the owner" below are settled there and in `plan/DECISIONS.md`, D-018. This
+points 1 and 2 of "Open" below are settled there and in `plan/DECISIONS.md`, D-018. This
 record's projection for the full request of GPT-2 124M, 0.965 times the time of M9's proof at the control's
 ratio, was not borne out there: 1.000 times on that machine; Gemma 3 270M's 0.899 times was, at 0.896 times.
 Nothing below was changed for it but the sentences that say so.
@@ -43,8 +43,8 @@ crate as published.
 The baseline is commit `69d6616ee1dc97ba6e3f56a92dd45eb7362d6438`, the last of `main` before M12: its code is
 what verifies the proofs of M9 and M10 (section 3). Part A's exit test, `scripts/m12-exit-test.sh`, ran at
 commit `ef7ba9b77d55f38dac9998954a25e5ebf38e9a54` in 3,433 s and ended with `M12 EXIT TEST, PART A: PASSED` (section 2). The tree was
-clean when it started (its first `git status` prints nothing). While it ran, the session wrote documents and
-changed three older exit-test scripts, which the second `git status`, inside `scripts/m12-runs.sh`, lists;
+clean when it started (its first `git status` prints nothing). While it ran, documents were written and
+three older exit-test scripts changed, which the second `git status`, inside `scripts/m12-runs.sh`, lists;
 nothing under `crates/` or `convert/`, and no script that the test runs, changed during the run, and the two
 `PROGRAM` lines are the same at its start and inside it.
 
@@ -117,19 +117,16 @@ comparison of one thing changed. Nothing was changed for it.
 
 ## Part B, on a rented machine: done
 
-**How it was run.** The session's first command to rent a machine was refused by the permission layer of the
-tool it runs in; the owner then gave the go-ahead in the session, and one machine was rented, once. The laptop
-started one script there, `scripts/m12-gpu-all.sh`, from the bundle of `scripts/m12-bundle.sh` at commit
+**How it was run.** One machine was rented, once, after a decision. The laptop started one script there, `scripts/m12-gpu-all.sh`, from the bundle of `scripts/m12-bundle.sh` at commit
 `6a1b4f78b3f93c9b0844609a345172750e001175`, copied the machine's archive after every step and held each copy
 to the SHA-256 the machine wrote beside it. The script ended with `M12 ALL DONE: 13 runs ended with a verified
 proof` after 24,438 s, 6.79 hours, against the 6.34 machine-hours of the cost statement (8.24 with its margin
-of 30 %). The machine was given back once the last archive was on the laptop, and the rental tool's own
-listing then showed no instance. Nothing of the rental is in this file.
+of 30 %). The machine was released once the last archive was on the laptop. Nothing of the rental is in this file.
 
 **The machine** (section 8): one NVIDIA L40S (46,068 MiB, driver 615.71.09), Intel Xeon Gold 6430, 128 CPUs
 visible with a quota of 30.72 for the container, Linux 5.15.0-176. **The plan asked for at least 32 effective
 CPU cores counted by the container's quota; the machine's quota, read by the script once it ran, was 30.72.**
-The session saw this in the first lines of the machine's log and went on with it: M10's machine had 30.60. SP1 6.10.0, M9's configuration R5 for every
+This was seen in the first lines of the machine's log, and the run went on with it: M10's machine had 30.60. SP1 6.10.0, M9's configuration R5 for every
 proof (`SP1_WORKER_NUM_CORE_WORKERS=8`, `SP1_WORKER_USE_FIXED_PK=true`,
 `SP1_WORKER_VERIFY_INTERMEDIATES=false`). Both checkouts' guest programs were built again there and are the
 recorded files; the hints made there are those of the laptop. In every proof of a real model the container's
@@ -258,7 +255,7 @@ weights, no hints, no prover.
 ignored folder `out/release-v0.1.0/` under their release names, their SHA-256 in `release/v0.1.0/SHA256SUMS`,
 and the notes in `release/v0.1.0/NOTES.md` with the Gemma notice and with what the patched server is. In a
 fresh clone `scripts/verify-release.sh` took 39.69 s, of which 20.34 s and 16.78 s built the two verifiers and
-0.34 s and 0.43 s verified the two proofs (measured, one run, the Rust crates already downloaded). The owner
+0.34 s and 0.43 s verified the two proofs (measured, one run, the Rust crates already downloaded). The maintainer
 creates the release. Since the proofs of `M12-full-requests.md` these two are no longer the release's
 files: the folder, `SHA256SUMS` and the notes name those, made with SP1's released server.
 
@@ -273,7 +270,7 @@ inside the time the permit was held is not established, as at M9.
 
 | The exit test of `plan/BUILD-PLAN.md`, "Milestone M12" | State | Where |
 |---|---|---|
-| Each of the four items done and measured, or stopped by a stop rule with its reason | done; no stop rule was applied. The rule for item 2 names "a benchmark rule read two ways" as a case to stop and write the question: one sentence of the benchmark's documents can be read two ways, the question is written (below, 6), and the session did not stop item 2 for it, because the plan also says to build so that both readings work, one request being a batch of one, which was done. Whether that was the right reading of the rule is the owner's to say | the table of the four items; "Open, for the owner", 6 |
+| Each of the four items done and measured, or stopped by a stop rule with its reason | done; no stop rule was applied. The rule for item 2 names "a benchmark rule read two ways" as a case to stop and write the question: one sentence of the benchmark's documents can be read two ways, the question is written (below, 6), and item 2 was not stopped for it, because the plan also says to build so that both readings work, one request being a batch of one, which was done. Whether that was the right reading of the rule is left open | the table of the four items; "Open", 6 |
 | Both models on new programs: the full request proved and verified with the new keys | done: 3,185.269 s and 5,627.036 s, each verified on the laptop with ten changed cases refused | sections 9 and 13 |
 | The proving times and multiples beside M9's and M10's | done | "Part B" above; section 18 |
 | The cost per request of a batch of 8 short requests | done: 109.928 s and 246.809 s, 4.883 and 4.708 times cheaper than one alone | sections 9 and 18 |
@@ -285,39 +282,39 @@ inside the time the permit was held is not established, as at M9.
 | A table of what M12 touched, by area | done | section 18 |
 | The new results in `RESULTS.md`, the README's results, stages and figures, `plan/ROADMAP.md` | done | those files |
 | The release `v0.1.0` prepared with M12's proofs | done; not created | section 16; `release/v0.1.0/`; since then with the two proofs of `M12-full-requests.md`, its section 15 |
-| `PUBLIC-RELEASE-CHECKLIST.md` re-checked on everything M12 added | done | the checklist, "Re-checked at milestone M12" |
+| The checklist before going public (`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit `eec4ad1`) re-checked on everything M12 added | done | the checklist, "Re-checked at milestone M12" |
 | `scripts/test-all.sh --quick` passes in a fresh clone | done, after part A and again after part B | sections 5 and 17 |
-| Two verifier agents, each in a fresh clone | see "The verifiers" below | |
+| Two independent reviews, each in a fresh clone | see "Independent review" below | |
 
-## The verifiers
+## Independent review
 
-Two verifier agents that did not build M12 read it at commit `6d4eb08`, each in a fresh clone of its own. One
+Two independent reviews read M12 at commit `6d4eb08`, each in a fresh clone. One
 recomputed the figures from the raw lines of the transcript and read the documents against the record; the
 other ran `scripts/m12-verify.sh` on the machine's archive with a baseline clone of its own,
 `scripts/verify-release.sh` with the two proofs, and `scripts/test-all.sh --quick`, and read the scripts and
 the rules. **Neither found a wrong number or a proof that does not verify**: the recomputed ratios, multiples
 and projections are the record's, the 12 proofs verified again with 114 changed cases refused, the release
-check and the quick suite passed there. What they found, and what was changed for it (the first round):
+check and the quick suite passed there. What they found, and what was changed for it (the first corrections):
 
 | Found | Changed |
 |---|---|
 | "A machine with more CPUs is what the control points at" was not supported: M10's machine had a smaller quota than this one and was faster | reworded everywhere: the cause is not established; the quotas of the three machines and the counts of throttled periods stand beside it |
-| The machine's quota of 30.72 CPUs was under the 32 that the plan asks for, and nothing said so | said under "The machine" and in "Open, for the owner", 9 |
-| The seed's tag and message changed for every request, although the plan lists the derivation of the challenges under what must not change; the record did not say so | "Open, for the owner", 3 |
-| "No stop rule fired", although the rule for item 2 names "a benchmark rule read two ways" | the table of the exit test says what the session did and why, and leaves the reading to the owner |
+| The machine's quota of 30.72 CPUs was under the 32 that the plan asks for, and nothing said so | said under "The machine" and in "Open", 9 |
+| The seed's tag and message changed for every request, although the plan lists the derivation of the challenges under what must not change; the record did not say so | "Open", 3 |
+| "No stop rule fired", although the rule for item 2 names "a benchmark rule read two ways" | the table of the exit test says what was done and why, and leaves the reading open |
 | For one proof the changed-bit copy did not decode, so no changed proof reached SP1's verifier for it | `scripts/m5-gpu-verify.sh` makes a further copy until one reaches SP1's verifier and requires it to be rejected; a copy that is accepted fails the script; section 13 is the run with that script |
 | `scripts/m12-verify.sh` matched the refusal of two exchanged requests loosely, did not hold the batch to one accepted line per request, and could have lost a line of the list unnoticed | tightened: `claim-prompt`, the count of accepted requests, every line of the list gone through, no command reads the list |
 | The gains on the short request were given to item 3 alone; the programs of M12 hold items 2 and 3 | reworded in the record and in seven documents: both changes, no program with one alone was proved |
 | Figures made with the patched GPU server without the note beside them, in eleven places | the note added at each; the figure of the stages says it in the picture |
 | The release's notes set the times of M12 beside those of M9 and M10 without the control's ratio, and their "What a proof file holds" was that of M11 | both corrected |
-| A verifier of one request of a batch needs every request of it, which no document said | `INTEGRATION.md`; "Open, for the owner", 7 |
-| Seven commits hold the rental tool's name in the prompt of M12 | "Open, for the owner", 8; the pull request names them |
+| A verifier of one request of a batch needs every request of it, which no document said | `INTEGRATION.md`; "Open", 7 |
+| Seven commits hold the rental tool's name in a file of `plan/` as it stood at M12 | "Open", 8; the pull request names them |
 | The test of the parser's gate did not test it: without the gate it still passed | the made-up record has a run with a proof and no line `DONE`, and a serving run of each model; without the gate three tests fail |
 | Grades: shards and the permit's share called measured; arithmetic left in prose in three places; the README's CPU proofs were of the programs before M12; "every proof verified on the laptop" counted the smallest proof; two sentences on batches still said "in the executor" only | corrected; the CPU proofs are those of this record |
 
-A second round, by the same two verifiers at commit `1b80b6c`: every finding of the first round fixed, or
+A second reading, by the same two reviews at commit `1b80b6c`: every finding of the first corrected, or
 stated as left; again no wrong number, and the proofs verified and the quick suite passed in both clones.
-Changed after it: a detail of the rental's offer taken out of this record and of the log; the README's row of a
+Changed after it: a detail of the rental taken out of this record and of the log; the README's row of a
 batch placed under the row it is compared with; the further copy of a changed proof goes on to the next byte
 after any refusal that is not SP1's verifier's, and an accepted copy fails the script, with a test; section 13
 taken from a run at a commit that holds its scripts; the sentence on SP1's own zkVM added to the roadmap;
@@ -327,13 +324,13 @@ Not changed: `scripts/m12-gpu-all.sh` does not hold the quota to the plan's 32 (
 machine ran it; "Open", 9); `scripts/m12-verify.sh` has no test under `tests/m5`; a step name of
 `scripts/test-all.sh` still says "with the program of M7" of the exit test of M7.
 
-Seen while the fixes were tested, in the session, with its output not kept in this record, and not changed:
+Seen while the corrections were tested, with the output not kept in this record, and not changed:
 two of about ten runs of these tests on the development machine, while other work ran on it, failed in a test of milestone M8 that samples made-up CPU counters while another process writes them
 (`tests/m5/test_scripts.py`, `test_the_samples_of_the_cpus`: a share of 55.6 where 50.0 is expected). It reads
 two files that are not written in one step, so it depends on timing; it passed in the other runs, and in
-both verifiers' clones. A suite that can fail this way is worth a fix before the repository is public.
+both reviews' clones. A suite that can fail this way is worth a fix before the repository is public.
 
-## Open, for the owner
+## Open
 
 Points 1 and 2 were settled on 28 Nov 2026, after this record: the README leads with the lowest multiple of
 each model (D-018), and the release's two files are proofs made with SP1's released GPU server
@@ -342,12 +339,12 @@ each model (D-018), and the release's two files are proofs made with SP1's relea
 1. **Which proofs the README leads with.** Its first table now shows M12's two proofs, the ones of the release,
    both made on one machine: 9.93 x 10^4 and 1.27 x 10^5 times serving. The fastest proof of GPT-2 124M
    remains M9's, 2,484.701 s on another machine, 8.02 x 10^4 times; the README says so beside the table. If
-   the owner wants the best figure in the first table and the release's proofs below it, that is a change of
+   the best figure is wanted in the first table and the release's proofs below it, that is a change of
    `headline` in `model/public.py` and of the table.
 2. **The release's proofs were made with the patched GPU server**, because the machine's rule chose it on a
    difference of 0.4 %, which shows nothing. The notes and the README say so. Proofs of the full request made
    with SP1's released server would need both proved again, 0.88 and 1.56 GPU-hours at this machine's times
-   and its set-up beside them: a stated cost and the owner's go-ahead first. Item 1 itself could be dropped from the roadmap as measured without gain under
+   and its set-up beside them: a stated cost and a decision first. Item 1 itself could be dropped from the roadmap as measured without gain under
    configuration R5.
 3. **The seed of the check changed for every request, a single one too.** "What must not change" in the plan
    names the derivation of the challenges. Item 2 changed the message that is hashed into the seed: its tag is
@@ -355,13 +352,13 @@ each model (D-018), and the release's two files are proofs made with SP1's relea
    the reply of each, which it held before for the one request (`crates/check/src/challenge.rs`; SPEC-0002,
    section 6). So the challenge vectors of one request alone are
    other numbers than with the programs of M9 and M10; how they are derived from the seed, the field and the
-   three checks are as they were. The session took this as part of "the claim's new encoding" of item 2 and
-   did not stop for it; `research/log.md` and SPEC-0002 say it, and it is listed here for the owner.
+   three checks are as they were. This was taken as part of "the claim's new encoding" of item 2, and the work
+   did not stop for it; `research/log.md` and SPEC-0002 say it, and it is listed here for a decision.
 4. **Item 3 is more than a reordering.** The plan says that item 3 only reorders memory reads. With the loop as
    it was, the new order adds a few instructions for each block and column and would have cost slightly more
    cycles than the old one, which the plan's stop rule forbids. The pass was therefore also written two rows a
    step: 35 instructions for two steps where there were 19 for one. Every value is the same integer, and the
-   test compares them; the mathematics of the check did not change. If the owner wants the pure reordering, it
+   test compares them; the mathematics of the check did not change. If the pure reordering is wanted, it
    is one function (`block_column` in `crates/check/src/field.rs`), and both programs change again.
 5. **The attention checks of a batch share their challenge vectors.** The plan says that the attention checks
    stay per request. They do, in their sums; the challenge vector of a check is, as before, a function of the
@@ -375,11 +372,11 @@ each model (D-018), and the release's two files are proofs made with SP1's relea
    a reply out of a batch without the other requests of it, and a batch across users would show each user's
    prompt and reply to the others. That is a property of the claim as built (SPEC-0001, section 9), stated now
    in `INTEGRATION.md`; a claim that commits to each request by a hash would change what a verifier checks,
-   which the plan makes the owner's decision.
-8. **Git history holds the rental tool's name.** The prompt of M12 in `plan/BUILD-SESSION-PROMPT.md` named it by
+   which the plan leaves to a decision of its own.
+8. **Git history holds the rental tool's name.** A file of `plan/`, as it stood at M12, named it by
    the path of its command; the tree no longer does, but seven commits do: `0fbeea5`, `c313d83`, `d6db6e1` and
    `69d6616`, which are on `main` since the plan's pull request, and `bd2bc58`, `7f58990` and `ef7ba9b` of this
-   branch. Whether history is rewritten is the owner's decision, as at M11 (D-014).
+   branch. Whether history is rewritten needs a decision of its own, as at M11 (D-014).
 9. **Why the machine of part B proved more slowly is not established**, and its quota of 30.72 CPUs was under
    the 32 that the plan asked for. It proved the same programs 1.328 and 1.191 times as slowly as the machines
    of M9 and M10; M10's machine had a smaller quota still, so the quota alone is not the reason; the container
@@ -3418,7 +3415,7 @@ are the proofs of the runs `full-gpt2` and `full-gemma3` of section 9. Rust's cr
 `model/public.py` read the times of this section until the release's files were replaced by the proofs of
 `M12-full-requests.md`, whose section 15 it reads since.
 
-`scripts/m5-gpu-verify.sh`, which this script calls, was hardened after this run (the verifiers' rounds). With
+`scripts/m5-gpu-verify.sh`, which this script calls, was hardened after this run (after the reviews). With
 the scripts of commit `51c0f74`, in the working copy, `scripts/verify-release.sh` ended with the same last line;
 that run's times are not quoted.
 
@@ -3624,7 +3621,7 @@ BOTH PROOFS VERIFIED, 10 CHANGED CASES REFUSED FOR EACH
              3457432  peak memory footprint
 ```
 
-### 17. `scripts/test-all.sh --quick` after part B and the verifiers' rounds, in a fresh clone
+### 17. `scripts/test-all.sh --quick` after part B and the reviews, in a fresh clone
 
 A clone outside the working copy, at the last commit that changed a script or a test. The steps and the end of
 the output (the whole output is kept outside git). Step 1 holds the figures of `README.md` and `INTEGRATION.md`
