@@ -2,7 +2,7 @@
 
 **Last reviewed: 29 Nov 2026**, after milestone M13, the costing of Stage 3's precompile (`DECISIONS.md`, D-019):
 SP1's own 256-bit multiply-add was measured in place of the check's sums, and a dedicated inner-product table was
-projected; whether to build it is the owner's decision. Before that, on 28 Nov 2026, milestone M12 (Stage 2
+projected; by the owner's decision no table is built for now (`DECISIONS.md`, D-020). Before that, on 28 Nov 2026, milestone M12 (Stage 2
 complete): its four items are done and measured, on the laptop (part A) and on one rented machine (part B), and
 both full requests were proved again on a faster machine with SP1's released GPU server. By the owner's decision
 the release and going public follow M12 (`DECISIONS.md`, D-017); whether they wait for Stage 3 is pending (P-10).
@@ -217,7 +217,9 @@ most about 1.62 and 1.51 times less gas if the sums cost nothing and every row o
       instruction next touches its words; the verifier of compressed proofs reads its root from
       `vk-artifacts/verifier_vks.bin`; and not every table has a user twin, which only SP1's mode `mprotect`
       needs. Beside the plan: SP1 counts a fixed number of rows for each call of a table.
-- [ ] **next, if the owner decides to.** Build the table, in a fork of SP1. *Depends on:* the owner (D-019), with M13's
+- [ ] **later** (was next, if the owner decided to; not now, the owner's decision of 29 Nov 2026, D-020). Build the
+      table, in a fork of SP1. *Moves up if:* the rest of a run shrinks so that the sums are a larger share of it, or
+      SP1 offers a way to add a table without a fork. *Depended on:* the owner (D-019), with M13's
       projection and the planning session's bar of 1.3 times less prover gas on the full request of one model: met
       at the projection's lower bound for both models (1.46 and 1.38), still for GPT-2 124M (1.35) and not for Gemma
       3 270M (1.28) if a table paid the gas that the method leaves unexplained in the variant, and not at the upper

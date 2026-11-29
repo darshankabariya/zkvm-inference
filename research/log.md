@@ -3007,4 +3007,15 @@ No security claim.
 ### Open, for the owner
 
 - **P-11**: build the table in a fork of SP1, or not (the figures are in the record, "The question for the owner").
+  Settled the same day, below.
 - **P-10**: when to make the release; M13 changed no program, so the release's files are as M12 left them.
+
+## 29 Nov 2026: no inner-product table for now (D-020)
+
+- **The owner settled P-11 with option (b), not now**, after M13's figures: no fork of SP1 is built for Stage 3's
+  table; the variant and the projection stay (`plan/DECISIONS.md`, D-020).
+- **The README states the projection's best case only**, by the owner's choice: 1.46 and 1.38 times less prover gas,
+  6.38 x 10^4 and 8.05 x 10^4 times serving (projected, the best case, with its assumptions). `model/public.py`
+  prints and checks those lines and `model/figures.py` draws a mark at each instead of the range; the range stays in
+  `RESULTS.md`, `plan/ROADMAP.md`, `docs/02-designs.md` and the record. The roadmap moves the table to later.
+- P-10, when to make the release, stays the owner's.

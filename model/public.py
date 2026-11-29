@@ -19,7 +19,8 @@ programs, so no line here compares one thing changed. No security claim follows 
 
 Stage 3 since milestone M13: the projection of model/m13_precompile.py for a dedicated inner-product table in a
 fork of SP1, on the full request of each model, and what SP1's own 256-bit multiply-add measured in its place
-(research/runs/M13-exit-test.md). Not here: an estimate of stage 4. No script makes one, so the public documents
+(research/runs/M13-exit-test.md). Of the projection the README states the best case only, by the owner's decision
+(plan/DECISIONS.md, D-020); its range stays in RESULTS.md and the record. Not here: an estimate of stage 4. No script makes one, so the public documents
 say "not estimated yet" (plan/BUILD-PLAN.md, "Milestone M11").
 """
 
@@ -507,12 +508,13 @@ def stage3():
         out.append((f"  stage 3, {n['model']}, the full request: SP1's own 256-bit multiply-add in place of the sums of "
                     f"the check took {n['variant']:.3f} times the prover gas of the program of M12 (measured in SP1's "
                     f"executor; ratio derived)", [f"{n['variant']:.3f} times the prover gas"], ["README.md"]))
-        out.append((f"  stage 3, {n['model']}, the full request, a dedicated inner-product table in a fork of SP1: "
-                    f"{n['hi']:.2f} to {n['lo']:.2f} times less prover gas, {n['t_lo']:,.0f} to {n['t_hi']:,.0f} s of "
-                    f"proving and {sci(n['m_lo'])} to {sci(n['m_hi'])} times serving at the rates of the newest proof's "
-                    f"machine; at most {n['ceiling']:.2f} times less gas if the sums cost nothing (projected, "
-                    f"model/m13_precompile.py)",
-                    [f"{n['hi']:.2f} to {n['lo']:.2f} times less prover gas", f"{sci(n['m_lo'])} to {sci(n['m_hi'])}"],
+        out.append((f"  stage 3, {n['model']}, the full request, a dedicated inner-product table in a fork of SP1, the "
+                    f"best case of the projection (the README states this one, D-020): {n['lo']:.2f} times less prover "
+                    f"gas, {n['t_lo']:,.0f} s of proving and {sci(n['m_lo'])} times serving at the rates of the newest "
+                    f"proof's machine (projected, model/m13_precompile.py; the whole range, {n['hi']:.2f} to "
+                    f"{n['lo']:.2f} times, and at most {n['ceiling']:.2f} times if the sums cost nothing, stays in "
+                    f"RESULTS.md)",
+                    [f"{n['lo']:.2f} times less prover gas", f"{sci(n['m_lo'])}"],
                     ["README.md"]))
     return out
 

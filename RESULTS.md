@@ -635,7 +635,8 @@ the recorded program (`crates/check/src/wide.rs`, the feature `sums-uint256`). C
 - **What building it takes**: a fork of SP1, its executor, its core machine, its map of recursion keys (185,862
   today, counted in the release's file) and its verifier's root; about 6.5 to 10.5 days on the laptop and 3 to 4
   GPU-hours (estimates; `docs/02-designs.md`, "From design 2 to design 3"). Proofs made with it verify only with
-  the fork's verifier. The decision is the owner's.
+  the fork's verifier. The owner decided on 29 Nov 2026 not to build it for now (`plan/DECISIONS.md`, D-020); the
+  README states the best case of this projection only.
 - No security claim; the variant's figures are of SP1's executor, not proofs.
 
 ## The milestones, and the stage each belongs to

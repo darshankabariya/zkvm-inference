@@ -402,17 +402,17 @@ def stages(numbers):
     b += proofs(156, gpt2, 0)
     b += text(350, 214, "Stage 2 · the same prover, a second architecture · Gemma 3 270M", "small b")
     b += proofs(232, gemma, 1.5)
-    # --- stages 3 and 4. Stage 3 since milestone M13: the projected range of a dedicated inner-product table on
-    # the full request of each model (model/m13_precompile.py through model/public.py), as the README states it.
+    # --- stages 3 and 4. Stage 3 since milestone M13: the best case of the projection for a dedicated
+    # inner-product table on the full request of each model (model/m13_precompile.py through model/public.py), the
+    # one the README states (plan/DECISIONS.md, D-020).
     s3 = numbers.get("stage3") or []
     if s3:
         b += text(350, 284, "Stage 3 · an inner-product precompile in a fork of SP1 · not built · projected", "small b")
         for i, n in enumerate(s3):
             y = 294 + 18 * i
-            lo, hi = sorted((n["m_lo"], n["m_hi"]))
-            b += (f'<rect class="projected" x="{x(lo):.1f}" y="{y}" width="{max(x(hi) - x(lo), 3):.1f}" '
-                  f'height="12" rx="3"/>\n')
-            b += text(f"{x(hi) + 10:.1f}", y + 10, f"{n['model']}: {sci(lo)} to {sci(hi)} (projected)", "small")
+            best = min(n["m_lo"], n["m_hi"])
+            b += (f'<rect class="projected" x="{x(best) - 6:.1f}" y="{y}" width="12" height="12" rx="6"/>\n')
+            b += text(f"{x(best) + 16:.1f}", y + 10, f"{n['model']}: {sci(best)} (projected, best case)", "small")
     else:
         b += text(350, 296, "Stage 3 · an inner-product precompile in the zkVM · planned · not estimated yet",
                   "small muted")
@@ -428,9 +428,9 @@ def stages(numbers):
                "The lowest of each model is filled. The one before the last of each model was proved on a machine "
                "that proved more slowly than the machines of the proofs just before and after it, with a patched "
                "build of SP1's GPU server; the last of each with SP1's released GPU server. " + (
-                   "Stage 3, an inner-product precompile in a fork of SP1, not built, projected on the full request: "
-                   + "; ".join(f"{n['model']} {sci(min(n['m_lo'], n['m_hi']))} to {sci(max(n['m_lo'], n['m_hi']))}"
-                               for n in s3)
+                   "Stage 3, an inner-product precompile in a fork of SP1, not built, projected on the full request, "
+                   "the best case: "
+                   + "; ".join(f"{n['model']} {sci(min(n['m_lo'], n['m_hi']))}" for n in s3)
                    + ". Stage 4, a tensor unit with the weights outside the VM, research: not estimated yet, so it "
                    "has no mark on the axis." if s3 else
                    "Stage 3, an inner-product precompile, planned, and stage 4, a tensor unit with the weights "

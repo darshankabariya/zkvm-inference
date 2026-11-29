@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 442" width="980" height="442" role="img" aria-labelledby="t d">
 <title id="t">The stages on one logarithmic scale of the multiple of serving cost</title>
-<desc id="d">A logarithmic axis from 10^3 to 10^7 of the GPU time to prove one reply of 512 + 512 tokens over the GPU time to serve it. The question's target is the band from 10^3 to 10^4. Stage 1, the whole model as ordinary code, GPT-2 124M, projected: 5.38 x 10^6 to 7.99 x 10^6. Stage 2, check the matrix products, GPT-2 124M, derived from measured proofs: 2.05 x 10^5, then 1.51 x 10^5, then 8.02 x 10^4, then 9.93 x 10^4, then 9.32 x 10^4. Stage 2, the same prover on a second architecture, Gemma 3 270M, derived: 1.20 x 10^5, then 1.27 x 10^5, then 1.11 x 10^5. The lowest of each model is filled. The one before the last of each model was proved on a machine that proved more slowly than the machines of the proofs just before and after it, with a patched build of SP1's GPU server; the last of each with SP1's released GPU server. Stage 3, an inner-product precompile in a fork of SP1, not built, projected on the full request: GPT-2 124M 6.38 x 10^4 to 7.95 x 10^4; Gemma 3 270M 8.05 x 10^4 to 9.68 x 10^4. Stage 4, a tensor unit with the weights outside the VM, research: not estimated yet, so it has no mark on the axis.</desc>
+<desc id="d">A logarithmic axis from 10^3 to 10^7 of the GPU time to prove one reply of 512 + 512 tokens over the GPU time to serve it. The question's target is the band from 10^3 to 10^4. Stage 1, the whole model as ordinary code, GPT-2 124M, projected: 5.38 x 10^6 to 7.99 x 10^6. Stage 2, check the matrix products, GPT-2 124M, derived from measured proofs: 2.05 x 10^5, then 1.51 x 10^5, then 8.02 x 10^4, then 9.93 x 10^4, then 9.32 x 10^4. Stage 2, the same prover on a second architecture, Gemma 3 270M, derived: 1.20 x 10^5, then 1.27 x 10^5, then 1.11 x 10^5. The lowest of each model is filled. The one before the last of each model was proved on a machine that proved more slowly than the machines of the proofs just before and after it, with a patched build of SP1's GPU server; the last of each with SP1's released GPU server. Stage 3, an inner-product precompile in a fork of SP1, not built, projected on the full request, the best case: GPT-2 124M 6.38 x 10^4; Gemma 3 270M 8.05 x 10^4. Stage 4, a tensor unit with the weights outside the VM, research: not estimated yet, so it has no mark on the axis.</desc>
 <style>
   svg { --bg: #ffffff; --panel: #f6f8fa; --ink: #1f2328; --muted: #59636e; --line: #6e7781;
         --accent: #0969da; --accentfill: #ddf4ff; --ok: #1a7f37; --okfill: #dafbe1;
@@ -94,9 +94,9 @@
 <circle class="now" cx="539.1" cy="232" r="7"/>
 <text x="930" y="256" class="small end">1.20 x 10^5, then 1.27 x 10^5, then 1.11 x 10^5 (derived)</text>
 <text x="350" y="284" class="small b">Stage 3 · an inner-product precompile in a fork of SP1 · not built · projected</text>
-<rect class="projected" x="491.0" y="294" width="19.1" height="12" rx="3"/>
-<text x="520.0" y="304" class="small">GPT-2 124M: 6.38 x 10^4 to 7.95 x 10^4 (projected)</text>
-<rect class="projected" x="511.2" y="312" width="16.0" height="12" rx="3"/>
-<text x="537.2" y="322" class="small">Gemma 3 270M: 8.05 x 10^4 to 9.68 x 10^4 (projected)</text>
+<rect class="projected" x="485.0" y="294" width="12" height="12" rx="6"/>
+<text x="507.0" y="304" class="small">GPT-2 124M: 6.38 x 10^4 (projected, best case)</text>
+<rect class="projected" x="505.2" y="312" width="12" height="12" rx="6"/>
+<text x="527.2" y="322" class="small">Gemma 3 270M: 8.05 x 10^4 (projected, best case)</text>
 <text x="350" y="342" class="small muted">Stage 4 · a tensor unit, weights outside the VM · research · not estimated yet</text>
 </svg>

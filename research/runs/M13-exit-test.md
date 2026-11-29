@@ -77,8 +77,9 @@ laptop and 3 to 4 GPU-hours (estimates). Proofs made with it verify only with th
 
 ## The question for the owner
 
-**Build the inner-product table in a fork of SP1, or not?** Written down here and in `plan/DECISIONS.md`, P-11; not
-decided. The figures for it:
+**Build the inner-product table in a fork of SP1, or not?** Written down here and in `plan/DECISIONS.md`, P-11.
+**Decided by the owner on 29 Nov 2026, after this record: not now** (`plan/DECISIONS.md`, D-020, which settled
+P-11; the README states the projection's best case only). The figures it was decided on:
 
 - On the full request, 1.17 to 1.46 times less prover gas for GPT-2 124M and 1.15 to 1.38 times for Gemma 3 270M
   (projected); at most about 1.62 and 1.51 times with every row of memory kept (projected). The planning session's

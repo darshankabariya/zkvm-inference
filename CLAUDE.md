@@ -650,9 +650,12 @@ proved, no fork of SP1 built. The record is `research/runs/M13-exit-test.md`; th
   follow gas at the rate of M12's third machine. State that assumption wherever its figures stand, and that
   milestone M10 found gas did not predict time across programs. The ceiling in gas (1.62 and 1.51 times) is not the
   ceiling in cycles (1.96 and 1.90 times).
-- **Building the table is the owner's decision** (`plan/DECISIONS.md`, P-11). A fork of SP1 changes its executor, its
+- **No table for now, by the owner's decision** (`plan/DECISIONS.md`, D-020, which settled P-11). The README states the
+  projection's best case only (1.46 and 1.38 times less prover gas, 6.38 x 10^4 and 8.05 x 10^4 times serving), said
+  to be the best case and projected, with its assumptions; the range stays in `RESULTS.md` and the record. A fork of
+  SP1 changes its executor, its
   core machine, its map of recursion keys and its verifier's root; proofs made with it verify only with the fork's
-  verifier, and every figure made with it must say so. Do not start it in a build session without that decision.
+  verifier, and every figure made with it must say so. Do not start it in a build session without a new decision of the owner.
 - No security claim, for the variant or for a table that was not built.
 - Tests: `scripts/test-all.sh` (`--quick` runs the variant's native tests and `tests/m13/test_m13_precompile.py`);
   `scripts/m13-runs.sh` alone for the runs, about an hour, after both set-ups.
