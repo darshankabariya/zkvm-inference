@@ -51,7 +51,7 @@ either. Its results are in "What the serving run showed" at the end.
 | Q10 | What exactly does an accepted proof state, and what does it not (fidelity, privacy)? | `specs/SPEC-0001-claim.md` reviewed |
 | Q11 | zkVM proofs are generally not zero-knowledge. Is hiding the weights in scope at all? | a decision in `plan/DECISIONS.md` |
 | Q12 | How are per-layer or per-segment proofs joined into one statement about the whole request? | read each zkVM's aggregation interface |
-| Q24 | Which exit code should a failed check of the guest end with: that of a panic, 1, as built, or the one SP1 uses for a prover's bad input, 3? Does anything a verifier accepts depend on it? | a decision. **Settled** on 23 Nov 2026 by the owner: exit code 1, as built (`../plan/DECISIONS.md`, D-010, which settled P-9). Read at milestone M4: a verifier that accepts only exit code 0, which is what SP1's does unless asked otherwise, accepts the same proofs either way (see "What milestone M4 showed") |
+| Q24 | Which exit code should a failed check of the guest end with: that of a panic, 1, as built, or the one SP1 uses for a prover's bad input, 3? Does anything a verifier accepts depend on it? | a decision. **Settled** on 23 Nov 2026: exit code 1, as built (`../plan/DECISIONS.md`, D-010, which settled P-9). Read at milestone M4: a verifier that accepts only exit code 0, which is what SP1's does unless asked otherwise, accepts the same proofs either way (see "What milestone M4 showed") |
 
 ## Facts about the zkVMs still missing
 
