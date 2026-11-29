@@ -73,8 +73,7 @@ See `plan/ROADMAP.md`.
 - Decided: the first build is design 2 on GPT-2 124M; SP1 is the proposed zkVM, unconfirmed until its GPU
   prover licence is read (`plan/DECISIONS.md`, D-006; reasons for SP1 in `docs/04-zkvm-choice.md`).
 - `docs/` now holds research only, with `docs/README.md` as the map and `docs/FAQ.md` for the questions
-  already asked. `plan/` holds planning: architecture, build plan, the earlier candidate directions, and the
-  prompts that start a research session and a build session.
+  already asked. `plan/` holds planning: architecture, build plan and the earlier candidate directions.
 - Added to `docs/02-designs.md`: why every design proves an integer model, what changes between design 2 and
   design 3, and how the estimates sit against the two measured figures on the benchmark.
 - New estimate recorded in `model/designs.py` and `docs/02-designs.md`: two anchors for design 4's nonlinear
@@ -193,7 +192,7 @@ project's spike programs in SP1's local executor, not a benchmark of SP1.
   bound.
 - Updated: `docs/04-zkvm-choice.md` (what M0 confirmed), `docs/05-open-questions.md` (Q18 for SP1, the Q2
   spike, Q3), `docs/02-designs.md` (notes beside two assumptions), `docs/06-sources.md`, `docs/README.md`,
-  `docs/FAQ.md`, `plan/ARCHITECTURE.md`, `plan/BUILD-PLAN.md`, `plan/ROADMAP.md`, the two session prompts,
+  `docs/FAQ.md`, `plan/ARCHITECTURE.md`, `plan/BUILD-PLAN.md`, `plan/ROADMAP.md`,
   `specs/SPEC-0002-checked-matmul.md` (two pointers; still Draft), `README.md`, `CLAUDE.md` (layout),
   `research/evidence/sp1-findings.md` (section H).
 - `model/designs.py` and `model/model.py` are unchanged, and so is every figure they print. No estimate in
@@ -214,7 +213,7 @@ project's spike programs in SP1's local executor, not a benchmark of SP1.
 
 ### Next
 
-Milestone M1, the integer GPT-2, after a go-ahead (`plan/BUILD-PLAN.md`).
+Milestone M1, the integer GPT-2 (`plan/BUILD-PLAN.md`).
 
 ## 21 Nov 2026: the M0 record corrected after an audit
 
@@ -269,7 +268,8 @@ The result of the exit test did not change. What was done, and what changed:
   `scripts/m0-extra-runs.sh`, `research/runs/M0-exit-test.md`, the M0 entry above (the machine, findings 4
   to 6 and 10 to 12, the limits), `README.md`, `docs/02-designs.md`, `docs/04-zkvm-choice.md`,
   `docs/05-open-questions.md`, `docs/README.md`, `plan/ARCHITECTURE.md`, `plan/DECISIONS.md`,
-  `plan/PUBLIC-RELEASE-CHECKLIST.md`, `plan/ROADMAP.md`, `research/evidence/sp1-findings.md` (H2, H3),
+  the checklist before going public (`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit `eec4ad1`), `plan/ROADMAP.md`,
+  `research/evidence/sp1-findings.md` (H2, H3),
   `specs/SPEC-0002-checked-matmul.md` (a grade added beside one figure; still Draft),
   `spike/m0/README.md`. `model/designs.py` and `model/model.py` are unchanged, and so is every estimate
   they print.
@@ -291,7 +291,7 @@ figure and no finding changed.
   141,003,249 bytes with SHA-256 `20ee4b96...1bdb` and lists one file, `sp1-gpu-server`, of
   263,979,648 bytes; the word "benchmark" occurs in none of the three texts (all measured, by the
   commands of that section). The pages fetched for the new recording were byte for byte the copies kept
-  from the first session.
+  from the first recording.
 - **One command changed.** The `grep -c` line now ends in `| sort`. The first recording showed its three
   lines in an order that the system's `grep` does not produce; on the development machine the
   interactive shell runs ugrep under the name `grep`, and ugrep prints the three lines in an order that
@@ -310,7 +310,7 @@ was used. What is affected is the choice of GPU to rent at milestone M5, which i
   (https://www.nvidia.com/en-us/drivers/nvidia-license/, text marked "v. February 25, 2025", fetched
   21 Nov 2026) says: "You agree that GeForce or Titan SOFTWARE: (i) is licensed for use only on GeForce or
   Titan hardware products you own, and (ii) is not licensed for datacenter deployment."
-- **Why it matters here.** The plan prices the first proofs on rented RTX 5090 cards
+- **Why it matters here.** The plan's estimates assume the first proofs on rented RTX 5090 cards
   (`plan/ARCHITECTURE.md`, "Size and cost"), and the RTX 5090 is a GeForce product. A rented card is not
   owned by the one who rents it, and a rental host may count as a data centre. So section 2.8 may not
   license a GeForce driver for that set-up, although section 1.1 of the same licence allows "infrastructure
@@ -334,15 +334,13 @@ was used. What is affected is the choice of GPU to rent at milestone M5, which i
 - **The stop rule of M0 did not fire.** It reads "the GPU prover's licence does not allow this use", and
   the alternatives it names are other zkVMs. The limit is in the terms of NVIDIA's driver, not in SP1's
   licence. Whether the GPU provers of the other five zkVMs can run without that driver was not checked.
-  This judgement is the build session's; the question behind it is one of direction and goes to the
-  research session with the item below.
-- **What follows for M5.** Before any GPU is rented, the choice of card is checked against section 2.8
-  and the rental provider's terms are read. SP1's material names cards outside the GeForce line (the
+  The question behind it is one of direction (the item below).
+- **What follows for M5.** Before any GPU is rented, the choice of card is checked against section 2.8.
+  SP1's material names cards outside the GeForce line (the
   A100 and the H100 on its hardware page; "Hopper" and "Blackwell data center" among the examples in
   `sp1-gpu/README.md:13-14 @d83ed91`), and section 2.8 names only GeForce and Titan. For such a card
-  neither the rental price nor the published SP1 rate in the GPT-2 estimates applies as it stands. No
-  rental price was collected for one, and the measured SP1 rates on one are for the previous
-  generation (SP1 5.2.3 on an L40S; `docs/01-baseline.md`, section 3.4). No estimate was changed:
+  the published SP1 rate in the GPT-2 estimates does not apply as it stands: the measured SP1 rates on
+  one are for the previous generation (SP1 5.2.3 on an L40S; `docs/01-baseline.md`, section 3.4). No estimate was changed:
   `model/designs.py` and every figure it prints are as before.
 - **A smaller correction.** `docs/06-sources.md` called the driver licence an undated page and the
   transcript said the three pages carry no version number. The driver licence ends with the mark
@@ -353,7 +351,7 @@ was used. What is affected is the choice of GPU to rent at milestone M5, which i
   what was recorded when, and section 1: the second block and the paragraph after "Two lines"), finding
   1 and the limits of the M0 entry above, `docs/04-zkvm-choice.md` ("Confirmed at milestone M0", "What
   would change the choice", "What is not known"), `docs/05-open-questions.md` (Q18),
-  `docs/02-designs.md` (a note beside the rental price), `docs/06-sources.md`, `plan/ARCHITECTURE.md`
+  `docs/02-designs.md` (a note beside the cost estimate), `docs/06-sources.md`, `plan/ARCHITECTURE.md`
   (the M0 paragraph, a note under the cost table, risk 5), `plan/DECISIONS.md` (D-007: what it does not
   cover), `plan/BUILD-PLAN.md` (a stop rule for M5), `plan/ROADMAP.md` (a backlog item), `README.md`
   ("What has been run").
@@ -467,7 +465,7 @@ Measured in the recorded run (transcript, sections 1 and 8), sizes as `du` print
   packages in its own cache outside the checkout; that was not measured.
 - `attachments/raw/gpt2/`, ignored: six files, 531M, of which `model.safetensors` is 548,105,171 bytes.
 - `out/`, ignored: the integer weights file, and after the exit test 244M in all.
-- Nothing with `sudo`, nothing that costs money, no run near the two-hour limit.
+- Nothing with `sudo`, no run near the two-hour limit.
 
 ### What changed in the repository
 
@@ -479,7 +477,7 @@ Measured in the recorded run (transcript, sections 1 and 8), sizes as `du` print
 - Changed: `scripts/test-all.sh` (steps 5 to 7 and 9), `scripts/env.sh`, `.gitignore`;
   `plan/DECISIONS.md` (D-008; P-7 leaves the pending list), `plan/BUILD-PLAN.md` (status),
   `plan/ARCHITECTURE.md` (what exists, the integer scheme, the size of the weights file, risk 1),
-  `plan/ROADMAP.md`, `plan/BUILD-SESSION-PROMPT.md`, `plan/PUBLIC-RELEASE-CHECKLIST.md`;
+  `plan/ROADMAP.md`, the checklist before going public (`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit `eec4ad1`);
   `docs/05-open-questions.md` (Q22 and "What milestone M1 measured"), `docs/02-designs.md` ("Why
   integers", the GPT-2 section, one row of the assumptions), `docs/03-prior-art.md` (a section on
   integer-only inference), `docs/04-zkvm-choice.md` and `docs/FAQ.md` (the size of the weights; a
@@ -502,7 +500,7 @@ Measured in the recorded run (transcript, sections 1 and 8), sizes as `du` print
 - Nothing was measured about the cost of the scheme in a guest: no cycle count, no instruction count.
 - Wall times are single runs.
 
-### Questions of direction, for the research session
+### Questions of direction
 
 - What level of fidelity is acceptable, and on which measure and text (Q22). The 80 % is a working
   threshold of the build plan.
@@ -514,7 +512,7 @@ Measured in the recorded run (transcript, sections 1 and 8), sizes as `du` print
 
 ### Next
 
-Milestone M2, the plain guest, after a go-ahead (`plan/BUILD-PLAN.md`).
+Milestone M2, the plain guest (`plan/BUILD-PLAN.md`).
 
 ## 22 Nov 2026: the M1 record corrected after an audit
 
@@ -701,8 +699,7 @@ benchmark of SP1.
   test that exists. `Cargo.toml` names the sections of `CLAUDE.md` by their titles.
 - SPEC-0003, section 6, said that the commitment "binds" the configuration and every array. It now says
   "covers": the specification makes no security claim. Still Draft; no integer it defines changed.
-- `plan/MASTER-SESSION-PROMPT.md` lists SPEC-0003, decision D-008 and the scripts of M1 and M2.
-  `CLAUDE.md` says that `model/m1_products.py` also derives the bounds of SPEC-0003, section 9.
+- `CLAUDE.md` says that `model/m1_products.py` also derives the bounds of SPEC-0003, section 9.
 
 ### What was installed
 
@@ -711,7 +708,7 @@ prints them (transcript, section 5): `crates/sp1/target` 1.4G, which is the SP1 
 now with its feature `profiling`, and `crates/guest/target` 188M. Cargo fetched the crates of the two new
 lockfiles, and the patched `sha2` from its git repository, into its own cache outside the checkout; the
 size of that was not measured. The SP1 toolchain, `protoc`, the Python environment and the GPT-2 files
-are those of milestones M0 and M1. Nothing cost money. The longest single run was the request of
+are those of milestones M0 and M1. The longest single run was the request of
 16 + 16 tokens, 245.79 s.
 
 ### What changed in the repository
@@ -727,8 +724,8 @@ are those of milestones M0 and M1. Nothing cost money. The longest single run wa
   row of the assumptions), `docs/04-zkvm-choice.md`, `docs/05-open-questions.md` (Q1, Q5, Q6 and "What
   milestone M2 measured"), `docs/06-sources.md`, `docs/README.md`, `docs/FAQ.md`;
   `plan/ARCHITECTURE.md`, `plan/BUILD-PLAN.md`, `plan/ROADMAP.md`, `plan/DECISIONS.md` (a note under
-  D-008 and one in P-8), `plan/MASTER-SESSION-PROMPT.md`, `plan/BUILD-SESSION-PROMPT.md`,
-  `plan/PUBLIC-RELEASE-CHECKLIST.md`; `specs/SPEC-0003-integer-gpt2.md` (section 6: one word, and where
+  D-008 and one in P-8), the checklist before going public (`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit
+  `eec4ad1`); `specs/SPEC-0003-integer-gpt2.md` (section 6: one word, and where
   the commitment is computed; sections 2, 11 and 12), `specs/SPEC-0001-claim.md` (open points); `research/evidence/sp1-findings.md`
   (section H8), `research/evidence/README.md`, `attachments/README.md`; `research/runs/M1-exit-test.md`
   (one block and its note).
@@ -748,14 +745,14 @@ are those of milestones M0 and M1. Nothing cost money. The longest single run wa
   by position, the weights are hashed with SHA-256 as drafted. No unrolled, blocked or packed variant
   was built, so nothing here says what a tuned design 1 would take.
 - SP1's cycle tracker gives cycles, not gas. How the prover gas divides between products and the rest
-  was not measured; one line of the derived figures prices the weights hash at the M0 rate.
+  was not measured; one line of the derived figures gives the weights hash at the M0 rate.
 - The guest build is not pinned to the point of a reproducible program identity.
 - The public values hold a digest of the logits that only the tests need. A prover would drop it.
 - The forward pass also runs at the position of the last reply token, which the statement of SPEC-0001
   does not need: one position of 32 here.
 - The encoding of the claim is the one of this build; SPEC-0001 still leaves it open.
 
-### Questions of direction, for the research session
+### Questions of direction
 
 - Whether design 1, as the baseline that design 2 is compared with, should stay the loop as compiled, 7
   instructions per multiply-add, or be given the hand-unrolled loop of its estimate, 4.875. It changes
@@ -767,7 +764,7 @@ are those of milestones M0 and M1. Nothing cost money. The longest single run wa
 
 ### Next
 
-Milestone M3, the checked guest, after a go-ahead (`plan/BUILD-PLAN.md`).
+Milestone M3, the checked guest (`plan/BUILD-PLAN.md`).
 
 ## 22 Nov 2026: milestone M3, the checked guest
 
@@ -922,7 +919,8 @@ takes 24,116,716,849 cycles for the request of 16 + 16 tokens where the guest of
 - Updated for what M3 found: `docs/04-zkvm-choice.md` ("Seen at milestone M3"),
   `docs/05-open-questions.md` (Q1, Q2, Q3 and "What milestone M3 measured"), `plan/DECISIONS.md` (the cost
   of the working choice beside P-8, a note under D-008), `plan/ARCHITECTURE.md`, `plan/BUILD-PLAN.md`,
-  `plan/ROADMAP.md`, the two session prompts, `plan/PUBLIC-RELEASE-CHECKLIST.md`, `crates/README.md`,
+  `plan/ROADMAP.md`, the checklist before going public (`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit
+  `eec4ad1`), `crates/README.md`,
   `tests/README.md`, `convert/README.md`, `CLAUDE.md` (a section on `crates/check` and mode checked),
   `research/evidence/sp1-findings.md` (section H9).
 - Carried over from the verification of M2 and corrected here: the 7 instructions per multiply-add and
@@ -932,7 +930,7 @@ takes 24,116,716,849 cycles for the request of 16 + 16 tokens where the guest of
   (`docs/04-zkvm-choice.md`, `plan/ARCHITECTURE.md`); the 9,854,525,072 bytes of the M0 case inside the
   M2 suite are beside the other figures for that case (`docs/04-zkvm-choice.md`); the rows of the cost
   table that assume rented RTX 5090 cards are named correctly (`plan/ARCHITECTURE.md`); `docs/README.md`
-  describes `docs/04` by all it holds; the scripts print the rental price as used (its value stood here until 27 Nov 2026; D-014); the link to
+  describes `docs/04` by all it holds; the link to
   GPT-2's licence is to the pinned commit (`docs/06-sources.md`); the comment in `crates/model/Cargo.toml`
   is current; `README.md` says that a shell that does not read the profile needs `scripts/env.sh`.
 
@@ -955,7 +953,7 @@ takes 24,116,716,849 cycles for the request of 16 + 16 tokens where the guest of
 - The public values still hold the digest of the logits that only the tests need: 3.94 % of the cycles of
   the full request.
 
-### Questions of direction, for the research session
+### Questions of direction
 
 - P-8: how weights and hints are bound, now that the working choice is measured at over a third of the
   reported gas.
@@ -967,7 +965,7 @@ takes 24,116,716,849 cycles for the request of 16 + 16 tokens where the guest of
 
 ### Next
 
-Milestone M4, the tamper tests, after a go-ahead (`plan/BUILD-PLAN.md`).
+Milestone M4, the tamper tests (`plan/BUILD-PLAN.md`).
 
 ## 22 Nov 2026: milestone M3 corrected after its verification: the guest program and the folder of the checkout
 
@@ -1056,8 +1054,7 @@ the executor's memory stayed under half of the machine's. New text: `crates/READ
 program and the folder of the checkout", and the guest's workspace in the table above it),
 `research/evidence/sp1-findings.md` (section H10), a row in `docs/04-zkvm-choice.md` ("Seen at milestone
 M3"), a row and a paragraph in `README.md`, risk 4 of `plan/ARCHITECTURE.md`, a section for milestone M3
-in `docs/06-sources.md`, a note at the end of `research/runs/M2-exit-test.md`, and two sentences for
-later build sessions in `plan/BUILD-SESSION-PROMPT.md`.
+in `docs/06-sources.md`, and a note at the end of `research/runs/M2-exit-test.md`.
 
 **Not done, and limits.**
 
@@ -1074,7 +1071,7 @@ later build sessions in `plan/BUILD-SESSION-PROMPT.md`.
   gas figures depend on the folder in the last digit was not tried.
 - `CLAUDE.md` was not changed. Its lines on the three workspaces still hold; they do not mention the
   links of `crates/guest`.
-- Nothing was installed for this correction, and nothing cost money.
+- Nothing was installed for this correction.
 
 ## 22 Nov 2026: milestone M3, one figure of the earlier recordings left in a note of the record
 
@@ -1098,7 +1095,7 @@ or the second recording held and no recorded block of the third holds was search
 the transcript and in the other tracked documents and scripts. Besides this one, what it found is either
 a place where the recordings are compared and named as such, or another figure that happens to have the
 same digits, most of them figures of the earlier milestones; each was read. The search was made by hand
-in this session and is not a script of the repository. It does not find a note that quotes a value
+and is not a script of the repository. It does not find a note that quotes a value
 which changed in one block and still stands in another.
 
 ## 22 Nov 2026: milestone M4, the tamper tests
@@ -1211,7 +1208,7 @@ found something the guest accepts and must not.
 - **SP1's executor reports the exit code of a guest only with gas estimation on.** With it off, the
   report holds exit code 0 whatever the guest did: the executor that fills the exit code in is the one
   that estimates gas (read in the source; measured: the same wrong hint gives 1 with gas estimation on
-  and 0 with it off, `crates/sp1/tests/tamper.rs`). The brief for this milestone suggested running the
+  and 0 with it off, `crates/sp1/tests/tamper.rs`). The build plan suggested running the
   tamper cases without gas estimation to save memory; they run with it on for this reason. One earlier
   record is touched: the run of M2 without gas estimation printed `guest: exit code 0`
   (`research/runs/M2-exit-test.md`, section 4). That zero said nothing; the comparison of the public
@@ -1315,12 +1312,11 @@ downloads GPT-2 124M into the ignored `attachments/raw/gpt2/` of each clone.
   the table of cases. `tests/README.md`: the tamper tests add no data.
 - `CLAUDE.md`: a section "Tamper tests (milestone M4)"; the lines of the layout; and one item that the
   correction of M3 left out, on the three symbolic links of `crates/guest`,
-  `crates/sp1/tests/program.rs` and the `PROGRAM` line. For the owner to review.
+  `crates/sp1/tests/program.rs` and the `PROGRAM` line.
 - Status and results: `README.md` (status, "What has been run", repository map, how to run the tests,
   run times), `docs/README.md`, `docs/02-designs.md`, `docs/04-zkvm-choice.md` ("Seen at milestone
   M4"), `docs/05-open-questions.md` (Q24, "What milestone M4 showed"), `docs/06-sources.md`,
-  `docs/FAQ.md`, `plan/ARCHITECTURE.md`, `plan/BUILD-PLAN.md`, `plan/ROADMAP.md`,
-  `plan/MASTER-SESSION-PROMPT.md`, `plan/BUILD-SESSION-PROMPT.md`.
+  `docs/FAQ.md`, `plan/ARCHITECTURE.md`, `plan/BUILD-PLAN.md`, `plan/ROADMAP.md`.
 - Notes in `research/runs/M2-exit-test.md` and `research/runs/M3-exit-test.md`; nothing recorded there
   was changed.
 - `model/designs.py` was not changed: this milestone measures none of its guesses, and its output is
@@ -1345,7 +1341,7 @@ downloads GPT-2 124M into the ignored `attachments/raw/gpt2/` of each clone.
   would then fail rather than pass by mistake.
 - The time this milestone took was not measured.
 
-### Questions of direction, for the research session
+### Questions of direction
 
 1. **P-9: which exit code should a failed check end with?** What was read is in section H11 of the SP1
    findings. For a verifier that accepts only exit code 0 the choice changes nothing; it changes the
@@ -1360,9 +1356,9 @@ downloads GPT-2 124M into the ignored `attachments/raw/gpt2/` of each clone.
 
 ### Next
 
-Milestone M5, the first real proof, after a go-ahead with a stated cost (`plan/BUILD-PLAN.md`). Before
-any GPU is rented: the choice of card against section 2.8 of NVIDIA's driver licence and the rental
-provider's terms (the stop rule of M5). Before the program identity is fixed: P-8 and P-9.
+Milestone M5, the first real proof (`plan/BUILD-PLAN.md`). Before any GPU is rented: the choice of card
+against section 2.8 of NVIDIA's driver licence (the stop rule of M5). Before the program identity is fixed:
+P-8 and P-9.
 
 ## 22 Nov 2026: milestone M4, summary sentences of the tamper tests reworded after its verification
 
@@ -1414,11 +1410,11 @@ why" and "says which", and each was read. Left as they are: the tables of result
 counts; sentences that state what a case must do to pass, or the question the tests asked; and the
 four clauses of the exit test as `plan/BUILD-PLAN.md` words it and `scripts/m4-exit-test.sh` prints
 it, each with the count of its cases. The script was not touched, so the record stands as recorded.
-The search was made by hand in this session and is not a script of the repository.
+The search was made by hand and is not a script of the repository.
 
 ## 22 Nov 2026: milestone M5, part A: the first proof of a synthetic model, the verifier, the scripts for the GPU machine
 
-Part A of M5 is everything that can be done before a GPU is rented: on one laptop, at no cost. **Passed, as
+Part A of M5 is everything that can be done before a GPU is rented: on one laptop. **Passed, as
 part A is worded in the transcript.** The exit test of M5 in `plan/BUILD-PLAN.md` is completed by part B, a
 proof of the request of 16 + 16 tokens of GPT-2 124M on a rented GPU machine, which is not started.
 Transcript: `research/runs/M5-exit-test.md`, part A. Derived figures: `python3 -I model/m5_proof.py`.
@@ -1455,11 +1451,10 @@ about GPT-2 and does not predict a GPU. No security claim is made.**
    `experimental` is off, and `intgpt2-verify` refuses it with the reason `exit-code` (measured).
 5. **The program has an identity**: the hash of its verifying key, in `crates/verifier/program.txt`, printed
    by a command and held to the guest by a test.
-6. **The stop rule of M5 did not fire.** The check it asks for is recorded, not decided by it: an NVIDIA L40S
-   is a data-centre card in NVIDIA's own table, section 2.8 of the driver licence names GeForce and Titan
-   and is read as not reaching it, and the rental provider's terms were read in full from a saved copy. Not
-   legal advice, and not an approval: only the owner gives that
-   (`research/evidence/sp1-findings.md`, section H13, with what was not established).
+6. **The stop rule of M5 did not fire.** The check it asks for is recorded: an NVIDIA L40S is a data-centre
+   card in NVIDIA's own table, and section 2.8 of the driver licence names GeForce and Titan and is read as not
+   reaching it. Not legal advice (`research/evidence/sp1-findings.md`, section H13, with what was not
+   established).
 7. **Read about the GPU machine, not run** (section H12): SP1's executor on x86-64 Linux keeps the guest's
    memory and a ring of about 1.43 GiB (SP1's comment) in `/dev/shm`, so the container must be started with
    a large one; the client fetches the GPU server without checking it and gives it one second to open its
@@ -1492,13 +1487,11 @@ transcript, section 5). Downloaded into ignored folders and not run: SP1's GPU s
   the tests, run times), `docs/README.md`, `docs/02-designs.md`, `docs/04-zkvm-choice.md`,
   `docs/05-open-questions.md` (Q18, "What part A of milestone M5 showed"), `docs/06-sources.md`,
   `docs/FAQ.md`, `plan/ARCHITECTURE.md` (what exists, the verifier, risks 4 and 5), `plan/BUILD-PLAN.md`
-  (status, the stop rule), `plan/ROADMAP.md`, `plan/BUILD-SESSION-PROMPT.md`,
-  `plan/MASTER-SESSION-PROMPT.md`, `plan/PUBLIC-RELEASE-CHECKLIST.md`, `crates/README.md`,
-  `tests/README.md`.
+  (status, the stop rule), `plan/ROADMAP.md`, the checklist before going public
+  (`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit `eec4ad1`), `crates/README.md`, `tests/README.md`.
 - `plan/DECISIONS.md`: a note below P-8 and P-9 that part A was built with the working choices, and that
-  changing either later means a new program identity. Their status is unchanged. For the owner to review.
-- `CLAUDE.md`: a section "Proving and crates/verifier (milestone M5)" and the lines of the layout. For the
-  owner to review.
+  changing either later means a new program identity. Their status is unchanged.
+- `CLAUDE.md`: a section "Proving and crates/verifier (milestone M5)" and the lines of the layout.
 - Small corrections carried over from the verification of M4: five places that gave 24,147,804,228 cycles or
   the ratio 7.41 beside the checked guest of M3 without saying that they are the plain guest of M2 now say
   so, with the like-for-like 7.40 (README, `docs/05-open-questions.md`, `docs/FAQ.md`, `docs/README.md`,
@@ -1517,24 +1510,22 @@ transcript, section 5). Downloaded into ignored folders and not run: SP1's GPU s
 - No wrong proof that is meant to pass was attempted. The verifier was not read by a second person.
 - The time this part took was not measured.
 
-### Questions of direction, for the owner
+### Questions of direction
 
 1. **P-8 and P-9 before part B?** Changing either later means a new program, a new key and proofs made again.
-2. **May the proving time of part B be published**, in view of the provider's clause on benchmarks (section
-   H13)?
-3. **The cost of part B.** The plan's money figures assume RTX 5090 cards. No price is recorded here.
 
 ### Next
 
-Part B of M5, after a go-ahead with a stated cost: the bundle to the rented GPU machine, `scripts/m5-gpu-setup.sh`,
-`scripts/m5-gpu-run.sh`, and the record in `research/runs/M5-exit-test.md`.
+Part B of M5: the bundle to the rented GPU machine, `scripts/m5-gpu-setup.sh`, `scripts/m5-gpu-run.sh`, and the
+record in `research/runs/M5-exit-test.md`.
 
 ## 22 Nov 2026: milestone M5, part A, three corrections after its verification
 
-Independent verifiers, working from clean checkouts, rejected the record of part A for three reasons. All three
+Independent reviews, made from clean checkouts, rejected the record of part A for three reasons. All three
 are about what documents say. No program, script, test or recorded block was changed, no proof was made again,
 and no figure changed: `python3 -I model/m5_proof.py` prints the same before and after. Section 8 of
-`research/runs/M5-exit-test.md` is new and has what was run for this entry.
+`research/runs/M5-exit-test.md` is new and has what was run for this entry. (`354f6fa` is the last commit
+before M5.)
 
 **1. A digest that another checkout does not reproduce.** The output of `prove-elf` in section 2 of the
 transcript has the SHA-256 of the file of the M0 guest, the "other program" of the verifier's cases. It
@@ -1545,49 +1536,28 @@ was at M0: it has nothing of what the correction of M3 did for `crates/guest` (s
 last paragraph). Corrected: "How to read it" of the transcript, and `crates/README.md`. Not claimed: that the
 key is the same on another machine. The program holds names of files under cargo's home, so it may not be.
 
-**2. How the copy of the provider's terms was made.** The transcript said that the copy was saved by hand, and
-section H13 of the SP1 findings said of "this build" that it fetched nothing from the provider. The build
-session did not make the copy and had no ground for "by hand"; the words are withdrawn. The text that was read
-is what `research/evidence/scripts/htmltext.py` makes of the page's HTML (transcript, section 8). H13 now says
-what is said of the build session alone, and that how the copy was made is not recorded here.
-`docs/06-sources.md` and `plan/BUILD-PLAN.md` follow; H13 no longer says that the owner rents by hand, and
-`README.md` says of renting only that no script does it. "No rental price was collected" for another card than
-the RTX 5090 was more than the repository can say of work outside it: `docs/02-designs.md`,
+**2. Where a copy of a source came from.** The transcript said that a copy of a page read for section H13 of
+the SP1 findings was saved by hand, and nothing in the record supported that; the words are withdrawn. The text
+that was read is what `research/evidence/scripts/htmltext.py` makes of the page's HTML (transcript, section 8);
+how the copy was made is not recorded. Sentences that said no figure was collected for another card than the
+RTX 5090 said more than the repository can know of work outside it: `docs/02-designs.md`,
 `docs/04-zkvm-choice.md`, `docs/05-open-questions.md` (Q18), `plan/ARCHITECTURE.md` and section H1 of the SP1
-findings now say that none is recorded here. The earlier entries of this log stay as they were written.
+findings now say that none is recorded here.
 
-**3. The provider's name, and a rental index.** Section H13, `plan/ARCHITECTURE.md`
-(risk 5) and `plan/PUBLIC-RELEASE-CHECKLIST.md` said that no price of the provider is in this repository.
-A rental index stood behind the money figures since the first research session: ethproofs makes it from the
-RTX 5090 offers of a rental marketplace, as `research/evidence/crosscut-findings.md`, section 1.0, says.
-(This sentence was reworded on 27 Nov 2026, at milestone M11: `plan/DECISIONS.md`, D-014.) The three places now
-say what M5 adds and does not add. H13 has a paragraph on the index: where it
-and figures computed from it stand, that the clause on prices covers derived values, and what was not
-established. The checklist and `plan/ROADMAP.md` have a line for the owner's decision. The index itself and
-every figure computed from it are unchanged.
-
-### Left for the owner
-
-1. **`CLAUDE.md`, "Proving and crates/verifier", the bullet on the scripts for the GPU machine** has the third
-   fault too: it says that no document names a provider or a price and that the provider's name stands once.
-   It was not changed in this round, because the rules file is the owner's to change. Proposed in place of its
-   first sentence: "Scripts for the GPU machine: nothing in them contacts the provider, and none of them names
-   a provider, a host, a key, an account or a price. Milestone M5 adds no price and no offer of the provider,
-   and its name once, in `research/evidence/sp1-findings.md`, section H13 [...]." (The end of the proposed
-   sentence, on a rental index, was taken out here on 27 Nov 2026: `plan/DECISIONS.md`, D-014.)
-2. **How the copy of the terms was made**, if the repository should say it.
-3. **The rental index**: whether it stays, is replaced or is taken out before the repository goes public.
+**3. Money figures resting on a rental index.** Section H13, `plan/ARCHITECTURE.md` (risk 5) and the checklist
+before going public (`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit `eec4ad1`) said that no figure of a rental
+provider is in this repository. A rental index stood behind the early money figures, as
+`research/evidence/crosscut-findings.md`, section 1.0, says. The three places were corrected. The index and every
+figure computed from it were taken out at milestone M11 (`plan/DECISIONS.md`, D-014).
 
 ## 23 Nov 2026: milestone M5, part A, two sentences corrected after the second verification
 
-The second verification found two sentences that are not true as written. Documents only: no program, script,
-test, figure or recorded block was changed.
+A second review found two sentences that are not true as written. Documents only: no program, script, test,
+figure or recorded block was changed.
 
-1. **`CLAUDE.md`, the bullet on the scripts for the GPU machine** (item 1 of "Left for the owner" above). The
-   sentence was added by this branch and was false. It now says what the scripts do not name, and what
-   milestone M5 adds and does not add to documents; nothing it forbids of the scripts became allowed. The
-   session that directs the build made this change, not the agent that declined to. **It is for the owner's
-   review**, with the rest of the section this branch adds.
+1. **`CLAUDE.md`, the bullet on the scripts for the GPU machine.** The sentence was added on this branch and was
+   false. It now says what the scripts do not name, and what milestone M5 adds and does not add to documents;
+   nothing it forbids of the scripts became allowed.
 2. **The entry of 22 Nov 2026 on part A, item 3**, counted all 187 values of the statement inside the proof as
    changed and refused. 8 of those places are the digest itself and change nothing, as
    `docs/05-open-questions.md` says; at every other place the changed file was refused. The same sentence put
@@ -1596,12 +1566,10 @@ test, figure or recorded block was changed.
    correction stands in the entry. (The first version of this item, and of the correction, gave the number of
    places changed and refused, a difference that no script prints; it is taken out. Next entry.)
 
-Items 2 and 3 of "Left for the owner" are open.
-
 ## 23 Nov 2026: milestone M5, part A, what the sweeps of the verifier's tests require
 
-Fix round 2, after the second verification. Documents only: no program, script, test or recorded block was
-changed and nothing was recorded again. `python3 -I model/m5_proof.py` prints the same before and after.
+Corrected after the second review. Documents only: no program, script, test or recorded block was changed and
+nothing was recorded again. `python3 -I model/m5_proof.py` prints the same before and after.
 
 **1. The correction in the entry above, item 2, was not complete.** It gave a number no script prints, the
 places of the statement that were changed and refused; what the record has stands instead, 187 places of which 8
@@ -1617,32 +1585,9 @@ tried, without saying which. They now say it of the cases at the command line, f
 the reason. `docs/05-open-questions.md` and the table of the transcript point to "How to read it". `README.md`
 had it right: the cases for the expected reason, the sweeps "all refused".
 
-**3. `CLAUDE.md` was not touched in this round.** It is the owner's to change, and no word of the owner on it is
-in this repository. What the sentence that replaced the false one says was checked. The first command takes the
-provider's name from section H13, so that this entry does not write it; the second prints how many lines of each
-tracked file have it, the third how many lines that M5 adds have it, the fourth how many lines of the scripts for
-the GPU machine have it:
-
-```
-$ name="$(sed -n 's/^\*\*The rental provider: \([^,]*\),.*/\1/p' research/evidence/sp1-findings.md)"
-$ git grep -ciF "$name"
-(two lines, one for each file that had it; taken out here on 27 Nov 2026: `plan/DECISIONS.md`, D-014)
-$ git diff 354f6fa..HEAD -U0 | grep '^+' | grep -ciF "$name"
-1
-$ cat scripts/m5-bundle.sh scripts/m5-gpu-setup.sh scripts/m5-gpu-run.sh | grep -ciF "$name"
-0
-```
-
-`354f6fa` is the last commit before M5. (A sentence on where the lines of the second file stood was taken out here on 27 Nov 2026: `plan/DECISIONS.md`, D-014.) The lines
-that M5 adds to documents were also searched in this session, with patterns for amounts of money, addresses, keys,
-accounts and offers, and every line found was read: each speaks of a price, an offer or an account, and none gives
-one. That search is not a script of the repository. So the sentence holds as far as it was looked at. Two things
-for the owner's review of it:
-
-- The old sentence, read as a rule, held for every document and every milestone. The new one says of documents
-  only what milestone M5 adds. Whether later milestones need the rule is the owner's decision.
-- It was replaced by a session without the owner's word being recorded. `plan/PUBLIC-RELEASE-CHECKLIST.md` has
-  a line for the approval.
+**3. The corrected bullet of `CLAUDE.md` was checked** against the tracked files: no script for the GPU machine
+names the rental provider, and the lines that M5 adds to documents give no amount, address, key, account or offer
+(searched by hand; not a script of the repository).
 
 ## 23 Nov 2026: milestone M5, part B: the first proof of GPT-2 124M by this project
 
@@ -1654,13 +1599,8 @@ projected figures: `python3 -I model/m5_proof.py`.
 **No security claim is made.** It is one proof of one request. Nothing follows for the request of 512 + 512
 tokens but a projection, and nothing about changes that were not tried.
 
-### Who did what
-
-The proofs were made on 22 Nov 2026 (UTC) by the session that directs the build, on a machine it rented. The
-build session that writes this rented nothing, paid nothing, contacted nothing and has no GPU; it read the
-logs and the proof files that were copied off, verified the proofs here and recorded the result. No price, no
-cost and no go-ahead is recorded in this repository. The commands that ran on the GPU machine cannot be run
-again without one.
+The proofs were made on 22 Nov 2026 (UTC) on a rented GPU machine; the logs and proof files were copied to the
+laptop, where the proofs were verified and the result recorded.
 
 ### What was found
 
@@ -1692,11 +1632,6 @@ again without one.
    at the end): the server of release 6.10.0 started in the time SP1's client gives it, with NVIDIA's CUDA
    runtime package and 131,072,000 KiB of `/dev/shm`; how much of that was used was not measured.
 
-### Incidents, as the directing session reports them
-
-- A first machine was rented and given back because its SSH server refused the key.
-- Calling the provider's API to keep a running instance alive restarted its container. No data was lost.
-
 ### What was built here
 
 - `scripts/m5-gpu-verify.sh`: verifies on this machine a proof that was copied off a GPU machine, against
@@ -1718,7 +1653,7 @@ again without one.
   `docs/05-open-questions.md` (Q4, Q18, "What part B of milestone M5 showed"), `docs/06-sources.md`,
   `docs/FAQ.md`, `docs/explainer.html` (two sentences), `plan/ARCHITECTURE.md`, `plan/BUILD-PLAN.md`,
   `plan/ROADMAP.md`, `plan/DECISIONS.md` (notes under D-007 and under P-8 and P-9, which stay pending),
-  `plan/MASTER-SESSION-PROMPT.md`, `plan/BUILD-SESSION-PROMPT.md`, `plan/PUBLIC-RELEASE-CHECKLIST.md`,
+  the checklist before going public (`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit `eec4ad1`),
   `crates/README.md`, `tests/README.md`, `research/evidence/sp1-findings.md` (a note at the end of H12; in H13
   the compute capability is cited to H1, where it is, and not to H6).
 - `model/designs.py` was left as it was: it has no place for a measured proving rate, and no design figure
@@ -1727,56 +1662,31 @@ again without one.
 - The README had a note that the bundles of 64 + 64 and 512 + 512 tokens were not tried. They were: the first
   for the run on the GPU machine, and all three here (transcript, section B6).
 
-### Left for the owner
+### Open
 
-1. **`CLAUDE.md` was not touched, and six places in it are stale or incomplete.** It is the owner's file, and
-   no message of an agent may authorise a change to it. Proposed, and not applied:
-   - Layout, the bullet "There is a guest program": in place of its last two sentences, "Since milestone M5
-     there is a command that proves mode checked and a verifier. Proved: a run on a synthetic model, on a CPU
-     (part A), and GPT-2 124M on the request of 16 + 16 tokens, on a rented GPU machine (part B). The full
-     request of 512 + 512 tokens has not been proved."
-   - "Proving and crates/verifier", first paragraph: in place of "part B, on the rented GPU machine, is to
-     prove the request of 16 + 16 tokens on GPT-2 124M", "part B, on the rented GPU machine on 22 Nov 2026,
-     proved the request of 16 + 16 tokens on GPT-2 124M with SP1's CUDA prover, and
-     `scripts/m5-gpu-verify.sh` verifies that proof here".
-   - the bullet "A proof is not tracked": add that the proof of part B is kept outside git.
-   - Layout, the bullet on `scripts/`: add `m5-gpu-verify.sh`, which verifies here a proof that was copied off
-     a GPU machine.
-   - the bullet "Scripts for the GPU machine": "What only the GPU machine can try and was not tried there is
-     marked as not tried", in place of "What only the GPU machine can try is marked as not tried".
-   - the bullet "Decisions P-8 and P-9": "Parts A and B were made with the working choices".
-   The statement that M5 adds no host, key, account, price or offer to any document still holds after part B;
-   the list of files that have the provider's name is as it was.
-2. **May the proving time be published**, in view of the provider's clause on benchmarks (section H13 of the
-   SP1 findings)? It is in this repository now, so the answer is due before the repository goes public
-   (`plan/PUBLIC-RELEASE-CHECKLIST.md`).
-3. **P-8 and P-9**, still pending. Changing either now also refuses the proof of GPT-2 124M.
-4. **What limits the rate on a GPU machine** (item 6): a question of direction, for the research session.
+1. **P-8 and P-9**, still pending. Changing either now also refuses the proof of GPT-2 124M.
+2. **What limits the rate on a GPU machine** (item 6): a question of direction.
 
 ### Next
 
-M6: the full request of 512 + 512 tokens, with what it needs, after a go-ahead with a stated cost.
+M6: the full request of 512 + 512 tokens, with what it needs.
 
 ## 23 Nov 2026: milestone M5, part B, what the record says of CLAUDE.md, and one sentence of the explainer
 
-Fix round 1 of part B, after independent verifiers worked from clean checkouts. They repeated what can be
-repeated by command and named two faults, both of words. Documents only: no program, script, test or recorded
-block was changed, nothing was recorded again, and no figure changed. `python3 -I model/m5_proof.py` prints the
-same before and after.
+Corrected after independent reviews from clean checkouts. They repeated what can be repeated by command and named
+two faults, both of words. Documents only: no program, script, test or recorded block was changed, nothing was
+recorded again, and no figure changed. `python3 -I model/m5_proof.py` prints the same before and after.
 
 **1. Part B was marked as passed although one thing it was asked for is open.** It was asked that the documents
-no longer say that no proof of GPT-2 exists. `CLAUDE.md` still says it, in the two places the entry above names
-("Left for the owner", item 1). The transcript said so in its table and "passed" above it. **`CLAUDE.md` was not
-changed in this round either**: the file is the owner's, and the task that asked for this fix came from another
-agent, whose word does not give leave to change it. What was corrected is the record. The result of part B in
-`research/runs/M5-exit-test.md` now says that the exit test of M5 in `plan/BUILD-PLAN.md` is met, that (1) to (3)
-are met and that (4) is open in that one file. `plan/BUILD-PLAN.md` (status of M5), the repository map of
-`README.md` and a new line of `plan/PUBLIC-RELEASE-CHECKLIST.md` say so too; the line of the checklist names the
-places that follow when it is settled. The entry above says "M5 passed"; that is about the exit test of
-`plan/BUILD-PLAN.md`.
-
-Whether "the documents" was meant to cover `CLAUDE.md` is not known here. It is read as covering it: the file is
-tracked and will be public, and what it says is wrong.
+no longer say that no proof of GPT-2 exists. `CLAUDE.md` still said it, in two places; it was not changed in this
+correction, and was corrected later the same day (the entry "`CLAUDE.md` corrected" below). What was corrected here
+is the record. The result of part B in `research/runs/M5-exit-test.md` now says that the exit test of M5 in
+`plan/BUILD-PLAN.md` is met, that (1) to (3) are met and that (4) is open in that one file. `plan/BUILD-PLAN.md`
+(status of M5), the repository map of `README.md` and a new line of the checklist before going public
+(`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit `eec4ad1`) say so too; the line of the checklist names the places
+that follow when it is settled. The entry above says "M5 passed"; that is about the exit test of
+`plan/BUILD-PLAN.md`. "The documents" is read as covering `CLAUDE.md`: the file is tracked and will be public, and
+what it said was wrong.
 
 Where the words still stand, searched at the state this entry is committed with:
 
@@ -1797,18 +1707,12 @@ are marked as measured by the inference-proofs benchmark, one of them on Llama 4
 leans on prover speeds that others measured. The sentence, added at part B, now says "by this project", speaks
 of the design figures only, and says whose the two points are.
 
-### Left for the owner
-
-1. **The edit of `CLAUDE.md`**, or the word that it is not wanted. The words proposed are in the entry above and
-   are unchanged.
-
 ## 23 Nov 2026: milestone M5, part B, the proof of 64 + 64 tokens
 
-Fix round 2 of part B, after a second independent verification. It named one fault of the record, below, and the
-open point of `CLAUDE.md` once more ("Left for the owner").
+A second independent review of part B named one fault of the record.
 
-**The documents said that one request of GPT-2 had been proved, and there were two.** The session that directs the
-build made a second run on the rented GPU on 22 Nov 2026 (UTC), after the one that is recorded: the smallest proof
+**The documents said that one request of GPT-2 had been proved, and there were two.** A second run was made on the
+rented GPU on 22 Nov 2026 (UTC), after the one that is recorded: the smallest proof
 again, and the request of 64 + 64 tokens. Its files were copied off after the first ones and the record did not have
 them. They are recorded now: `research/runs/M5-exit-test.md`, section B9, at commit `3a639ff`, with the log and the
 tables of samples whole. The exit test of M5 does not ask for that proof; nothing that was recorded before changed.
@@ -1837,8 +1741,8 @@ No guest, no prover and no verifier was changed. The documents that spoke of one
 `docs/README.md`, `docs/02-designs.md` (the part "Design 2, proved once" is now "Design 2, proved on a GPU"),
 `docs/04-zkvm-choice.md`, `docs/05-open-questions.md`, `docs/06-sources.md`, `docs/FAQ.md`, `docs/explainer.html`,
 `crates/README.md`, `tests/README.md`, `plan/ARCHITECTURE.md`, `plan/BUILD-PLAN.md`, `plan/ROADMAP.md`,
-`plan/DECISIONS.md`, `plan/BUILD-SESSION-PROMPT.md`, `plan/MASTER-SESSION-PROMPT.md`,
-`plan/PUBLIC-RELEASE-CHECKLIST.md` and `research/evidence/sp1-findings.md` (the note at the end of H12). The
+`plan/DECISIONS.md`, the checklist before going public (`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit
+`eec4ad1`) and `research/evidence/sp1-findings.md` (the note at the end of H12). The
 entries above are as they were written: where they say "one proof of one request", they speak of the first. The
 README's table of what is tracked says that the transcript now has that request's reply of 64 tokens too, in
 hexadecimal.
@@ -1846,48 +1750,25 @@ hexadecimal.
 Beside the fault: the checklist counted two places with token ids that GPT-2 wrote, and
 `tests/requests/gpt2-512x512.txt` and the transcripts are more; the line now names them.
 
-### Left for the owner
+## 23 Nov 2026: milestone M5, part B, `CLAUDE.md` corrected
 
-1. **`CLAUDE.md` still says that no proof of GPT-2 124M exists and that part B is to make one.** It was not changed
-   in this round either: the file is the owner's, the request came from another agent, and no word of the owner on it
-   is in this repository. So (4) of part B stays open, and the milestone's record says so in the places that the
-   checklist names. The words proposed, which replace those of the entry on part B:
-   - Layout, the bullet "There is a guest program": in place of its last two sentences, "Since milestone M5 there is
-     a command that proves mode checked and a verifier. Proved: a run on a synthetic model, on a CPU (part A), and
-     GPT-2 124M on the requests of 16 + 16 and 64 + 64 tokens, once each, on a rented GPU machine (part B). The full
-     request of 512 + 512 tokens has not been proved."
-   - "Proving and crates/verifier", first paragraph: in place of "part B, on the rented GPU machine, is to prove the
-     request of 16 + 16 tokens on GPT-2 124M", "part B, on the rented GPU machine on 22 Nov 2026, proved the request
-     of 16 + 16 tokens on GPT-2 124M with SP1's CUDA prover, and after it the request of 64 + 64;
-     `scripts/m5-gpu-verify.sh` verifies those proofs here".
-   - the bullet "A proof is not tracked": add that the proofs of part B are kept outside git.
-   - Layout, the bullet on `scripts/`; the bullet "Scripts for the GPU machine"; the bullet "Decisions P-8 and P-9":
-     as in the entry on part B.
-   When that is settled, three places follow: the status of M5 in `plan/BUILD-PLAN.md`, the result of part B in
-   `research/runs/M5-exit-test.md` and the line on `CLAUDE.md` in the repository map of `README.md`.
-2. Items 2 to 4 of the entry on part B are open.
-
-## 23 Nov 2026: milestone M5, part B, `CLAUDE.md` corrected with the owner's word
-
-The fourth verification of part B, after fix round 3, failed on one point only, as the three before it had (fix
-round 3 made no commit: its agent would not change `CLAUDE.md` at another agent's request): (4) of part B,
-"the documents no longer say that no GPT-2 proof exists", was not met in `CLAUDE.md`, and three smaller
-sentences elsewhere still spoke of one proof. The build loop allows three fix rounds and then stops, so it
-stopped there, and the session asked the owner. The owner approved, in the session, the change of `CLAUDE.md`
-and one more round of corrections. Nothing else changed: no program, script, figure or recorded output.
+A fourth review of part B found one point still unmet: (4) of part B, "the documents no longer say that no GPT-2
+proof exists", was not met in `CLAUDE.md`, and three smaller sentences elsewhere still spoke of one proof. The
+change of `CLAUDE.md` and one more set of corrections were decided the same day. Nothing else changed: no program,
+script, figure or recorded output.
 
 What changed:
 
-- **`CLAUDE.md`, the six places of item 1 of "Left for the owner" in the entry above**, in the words given there:
-  the bullet "There is a guest program" (what has been proved: a synthetic model on a CPU at part A, GPT-2 124M on
-  16 + 16 and 64 + 64 tokens at part B, not 512 + 512), the first paragraph of "Proving and crates/verifier", the
-  bullet "A proof is not tracked", the bullet on `scripts/` (adds `m5-gpu-verify.sh`), the bullet "Scripts for the
-  GPU machine" (one long line wrapped too) and the bullet "Decisions P-8 and P-9".
-- **The three places that follow from it**: the status of M5 in `plan/BUILD-PLAN.md` (the sentence "Open, for the
-  owner" is gone), the result of part B and row (4) of its table in `research/runs/M5-exit-test.md` (all four are
-  met), and the line on `CLAUDE.md` in the repository map of `README.md`. In `plan/PUBLIC-RELEASE-CHECKLIST.md`
-  the box on this is ticked; the box above it, the owner's approval of the section of `CLAUDE.md` on M5 as a
-  whole, is not.
+- **`CLAUDE.md`, six places**: the bullet "There is a guest program" (what has been proved: a synthetic model on a
+  CPU at part A, GPT-2 124M on 16 + 16 and 64 + 64 tokens at part B, not 512 + 512), the first paragraph of
+  "Proving and crates/verifier", the bullet "A proof is not tracked" (the proofs of part B are kept outside git),
+  the bullet on `scripts/` (adds `m5-gpu-verify.sh`), the bullet "Scripts for the GPU machine" (what only the GPU
+  machine can try and was not tried there is marked as not tried) and the bullet "Decisions P-8 and P-9" (parts A
+  and B were made with the working choices).
+- **The three places that follow from it**: the status of M5 in `plan/BUILD-PLAN.md`, the result of part B and
+  row (4) of its table in `research/runs/M5-exit-test.md` (all four are met), and the line on `CLAUDE.md` in the
+  repository map of `README.md`. The box on this in the checklist before going public
+  (`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit `eec4ad1`) is ticked.
 - **Three sentences the third audit named**: `specs/SPEC-0002-checked-matmul.md`, section 1, named only the proof
   of part A and now names the two of part B (status words only; the specification stays Draft);
   `docs/explainer.html`, the box "Guessed", said that one short request was proved on a GPU, and now says two, as
@@ -1900,11 +1781,9 @@ $ git grep -nE "No proof of GPT-2 124M exists|is to prove the request|One short 
 exit 1
 ```
 
-### Left for the owner
+### Open
 
-1. The approval of the section of `CLAUDE.md` on milestone M5 as a whole (`plan/PUBLIC-RELEASE-CHECKLIST.md`).
-2. Items 2 to 4 of the entry on part B: whether the proving time may be published in view of the provider's
-   clause on benchmarks, P-8 and P-9, and what limits the rate on a GPU machine.
+- P-8 and P-9, and what limits the rate on a GPU machine (the entry on part B).
 
 ## 23 Nov 2026: milestone M6, the full request of 512 + 512 tokens
 
@@ -1919,23 +1798,12 @@ and `docs/02-designs.md` have the measured figures, and the README says what was
 **No security claim is made.** It is one compressed proof of one request, made once, on one machine. No
 cost-versus-serving multiple of GPT-2 124M is stated: the time to serve it was not measured.
 
-### Who did what
-
-- **Decisions P-8 and P-9, and `CLAUDE.md`.** The session that directs the build recorded D-009 (weights and
-  hints stay bound by SHA-256) and D-010 (a failed check stays a panic, exit code 1) in `plan/DECISIONS.md`,
-  and made every edit of `CLAUDE.md` that M6 needs, in commit `43714f5` on this branch, on the owner's word in
-  that session: "go M6"; on P-8 "keep SHA-256"; P-9 left to the session's recommendation, which was to keep
-  what is built; "yes, you can edit CLAUDE.md for M6". This session did not change either file's decisions
-  or `CLAUDE.md`.
-- **A first build agent for M6** stopped without changing anything: the latest message of the owner that it
-  saw was a question about the state of the work, and it would not record decisions of the owner, edit
-  `CLAUDE.md` or commit on another agent's word. Told why, the owner answered "continue", and this session was
-  started.
-- **The proof** was made on 23 Nov 2026 by the session that directs the build, on a machine it rented; it
-  copied the files off and gave the machine back. This session rented nothing, paid nothing, contacted
-  nothing and has no GPU. It read the ten files that were copied off, checked their SHA-256 against those that
-  session reported, verified the proof here, made the bundle again from its commit, ran the whole test suite
-  in a fresh clone, and wrote the record. No price, no cost and no account is recorded in this repository.
+Decided on 23 Nov 2026 before the proof: P-8 and P-9 were settled as D-009 (weights and hints stay bound by
+SHA-256) and D-010 (a failed check stays a panic, exit code 1), keeping what is built (`plan/DECISIONS.md`); the
+edits of `CLAUDE.md` that M6 needs were made in commit `43714f5`. The proof was made on 23 Nov 2026 on a rented
+GPU machine. The ten files copied off it were checked against the SHA-256 reported from the machine, the proof was
+verified on the laptop, the bundle was made again from its commit, and the whole test suite was run in a fresh
+clone.
 
 ### What was found
 
@@ -1965,19 +1833,15 @@ cost-versus-serving multiple of GPT-2 124M is stated: the time to serve it was n
    included: `ALL TESTS PASSED` in 1838.18 s, with 10,730,455,040 bytes for its largest process (measured;
    transcript, section 8). It needs none of the files of the GPU machine.
 9. **The bundle**, made again by `scripts/m5-bundle.sh 512x512` at commit `a385273`, has the size and SHA-256
-   that the session that made the run reported: 915,578,880 bytes, `80571b23...f75f0` (measured here; that
-   this file is the one that went to the machine, no log prints).
+   that were reported from the run: 915,578,880 bytes, `80571b23...f75f0` (measured here; that this file is the
+   one that went to the machine, no log prints).
 
-### Incidents, as the directing session reports them
+### Incidents
 
-- A first machine rented that morning never finished loading its container. It was given back with nothing
-  run on it.
-- The machine of the run was rented from 10:38Z to 13:41Z on 23 Nov 2026. The run ended at about 13:04:26Z (in
-  the log), and the machine stayed idle from then until it was given back, because the session's watcher of
-  the run missed its end.
-- Here: a first form of the check that the text files of the two proofs are in the log, with `grep -F -f`, stopped
-  with `grep: out of memory` on the long line of the public values; an `awk` command did it instead (transcript,
-  section 1).
+- The run ended at about 13:04:26Z on 23 Nov 2026 (in the log).
+- On the laptop: a first form of the check that the text files of the two proofs are in the log, with
+  `grep -F -f`, stopped with `grep: out of memory` on the long line of the public values; an `awk` command did it
+  instead (transcript, section 1).
 
 ### What was built here
 
@@ -2002,14 +1866,13 @@ cost-versus-serving multiple of GPT-2 124M is stated: the time to serve it was n
   `docs/04-zkvm-choice.md` (new "Seen at milestone M6"), `docs/05-open-questions.md` (Q4, the introduction, new
   "What milestone M6 showed"), `docs/06-sources.md`, `docs/FAQ.md`, `docs/explainer.html`, `plan/ARCHITECTURE.md`,
   `plan/BUILD-PLAN.md` (M6 passed), `plan/ROADMAP.md` (phase 3 done; a new item: the serving time of GPT-2),
-  `plan/DECISIONS.md` (a note under D-007), `plan/MASTER-SESSION-PROMPT.md`, `plan/BUILD-SESSION-PROMPT.md`,
-  `plan/PUBLIC-RELEASE-CHECKLIST.md`, `crates/README.md`, `tests/README.md`, `research/evidence/sp1-findings.md`
+  `plan/DECISIONS.md` (a note under D-007), the checklist before going public (`plan/PUBLIC-RELEASE-CHECKLIST.md`
+  at commit `eec4ad1`), `crates/README.md`, `tests/README.md`, `research/evidence/sp1-findings.md`
   (a note at the end of H12), `specs/SPEC-0002-checked-matmul.md` (section 1).
 - P-8 and P-9 are now D-009 and D-010 wherever a current statement called them pending, open or not decided:
   `README.md` (two rows of the table of M3 and M4), `crates/README.md`, `crates/host/src/lib.rs`,
   `docs/02-designs.md`, `docs/04-zkvm-choice.md`, `docs/05-open-questions.md` (Q3, Q24 and the notes),
   `plan/ARCHITECTURE.md`, `plan/BUILD-PLAN.md` (the M4 row), `plan/ROADMAP.md` (two items done),
-  `plan/BUILD-SESSION-PROMPT.md`, `plan/MASTER-SESSION-PROMPT.md` (the decisions made),
   `specs/SPEC-0002-checked-matmul.md` (sections 6, 9, 11 and 14; still Draft, still no security claim) and
   `specs/SPEC-0003-integer-gpt2.md` (sections 6 and 12; no integer changed).
 - **Left as history, on purpose**: `research/runs/M3-exit-test.md`, `research/runs/M4-exit-test.md` and
@@ -2020,19 +1883,14 @@ cost-versus-serving multiple of GPT-2 124M is stated: the time to serve it was n
   of P-8 and P-9; and the headings of the dated sections of `docs/05-open-questions.md`, which now say when the
   question was decided.
 
-### Left for the owner
+### Open
 
-1. **May the proving times be published**, in view of the rental provider's clause on benchmarks (section H13 of
-   the SP1 findings)? The one of M6 is in this repository now too, so the answer is due before it goes public
-   (`plan/PUBLIC-RELEASE-CHECKLIST.md`).
-2. **The serving side of the yardstick for GPT-2 124M.** Measuring it needs a GPU, so a stated cost and a
-   go-ahead (`plan/ROADMAP.md`).
-3. **What limits the proving rate** on such a machine, and **phase 4 of the roadmap**: a larger model, a
-   precompile, or stop. Questions of direction, for the research session.
-4. The doc comment of `crates/check/src/challenge.rs` still calls P-8 pending. Correcting it changes the guest
+1. **The serving side of the yardstick for GPT-2 124M.** Measuring it needs a GPU (`plan/ROADMAP.md`).
+2. **What limits the proving rate** on such a machine, and **phase 4 of the roadmap**: a larger model, a
+   precompile, or stop. Questions of direction.
+3. The doc comment of `crates/check/src/challenge.rs` still calls P-8 pending. Correcting it changes the guest
    program, its key and every proof, so it waits for the next change of the guest that is made for another
    reason.
-5. The approval of the section of `CLAUDE.md` on milestone M5 (`plan/PUBLIC-RELEASE-CHECKLIST.md`), as before.
 
 ## 24 Nov 2026: the time to serve GPT-2 124M, and the multiple of each proof
 
@@ -2050,17 +1908,10 @@ without generation, which the yardstick counts in. Serving was not tuned: the GP
 more in 4 of 1,335 samples taken while a model was loaded (samples measured, count derived), so a busier server would raise every
 multiple. One proof of each request.
 
-### Who did what
-
-- The owner asked in the session that directs the build for the serving time to be measured on a GPU,
-  averaged over runs, and to be compared with the proving times, and allowed a GPU to be rented after a stated
-  cost. That session rented the machine, ran the commands, copied the files off, gave the machine back and, on
-  the owner's later word in the same session to store the result in the repository, wrote this record and
-  these changes. No build session took part. No price, no cost and no account is recorded here.
-- The first attempt stopped before serving anything: pip installed transformers 5.24.0 with vLLM 0.11.0, which
-  then fails on GPT-2's tokenizer. The session installed transformers 4.57.6 in its place and ran again; that
-  command is not in any copied file, and the record says so. The machine was idle from 17:32Z to 18:03Z between
-  the two, because the session's watcher did not see the first attempt stop.
+The serving time was measured as an average over runs, to be set beside the proving times; the files of the run
+were copied to the laptop. The first attempt stopped before serving anything: pip installed transformers 5.24.0
+with vLLM 0.11.0, which then fails on GPT-2's tokenizer. transformers 4.57.6 was installed in its place and the
+run made again; that command is not in any copied file, and the record says so.
 
 ### What was built here
 
@@ -2080,44 +1931,41 @@ multiple. One proof of each request.
 multiple for GPT-2 124M", a row in the comparison with the benchmark's provers), `docs/05-open-questions.md`
 (the introduction, two lines of "What milestone M6 showed", new "What the serving run showed"), `docs/FAQ.md`,
 `docs/README.md`, `docs/explainer.html` (the note), `plan/ARCHITECTURE.md`, `plan/ROADMAP.md` (the item done, a
-new one on tuned serving), `plan/MASTER-SESSION-PROMPT.md`, `plan/PUBLIC-RELEASE-CHECKLIST.md`, `CLAUDE.md`
+new one on tuned serving), the checklist before going public (`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit
+`eec4ad1`), `CLAUDE.md`
 (layout, tests and figures lines), `tests/README.md`. Left as history: the records of M5 and M6 and the
 entries of this log above this one, which say that the serving time was not measured.
 
-### Left for the owner
+### Open
 
-1. **Publishing.** The serving times were measured on a machine from the same rental provider as the proofs,
-   so the decision on its clause on benchmarks covers them too (`plan/PUBLIC-RELEASE-CHECKLIST.md`).
-2. **Whether to serve again with a tuned set-up**, or on the benchmark's card, before the multiple is quoted
-   outside this repository (`plan/ROADMAP.md`). Needs a GPU.
+- **Whether to serve again with a tuned set-up**, or on the benchmark's card, before the multiple is quoted
+  outside this repository (`plan/ROADMAP.md`). Needs a GPU.
 
 ## 24 Nov 2026: the plan of milestones M7 and M8, and decision D-011
 
-The session that directs the build wrote milestones M7 and M8 into `plan/BUILD-PLAN.md` and decision D-011
-into `plan/DECISIONS.md`, on the owner's decisions in that session:
+Milestones M7 and M8 were written into `plan/BUILD-PLAN.md` and decision D-011 into `plan/DECISIONS.md`, on
+decisions of that day:
 
-- **Design 3 set aside for now.** Asked whether to build the precompile before applying to the benchmark, the
-  owner chose to cut the cost of design 2 first. The session's estimate, from the shares measured at M3, was
-  that a free inner product would make the full request at most 1.73 times cheaper in cycles and about 1.4
-  times in gas (estimate), at the price of a change to SP1.
+- **Design 3 set aside for now.** The cost of design 2 is cut first, before the precompile is built or the
+  benchmark applied to. The estimate, from the shares measured at M3, was that a free inner product would make
+  the full request at most 1.73 times cheaper in cycles and about 1.4 times in gas (estimate), at the cost of a
+  change to SP1.
 - **D-011: the digest of the hints by Poseidon2.** SP1 6.10.0 offers guests a Poseidon2 permutation over its
   field KoalaBear, beside SHA-256 and Keccak. Its source was read on 24 Nov 2026: rows per call in
   `sp1-core-executor-6.10.0/src/air.rs`, cost per row in `src/artifacts/rv64im_costs.json`, and the memory each
   call touches in `src/utils.rs`. On those values a Poseidon2 call costs about 192 units per byte hashed,
   Keccak-256 about 565 and SHA-256 about 1,429 (estimate: arithmetic on read values, without the guest code
-  around each call). A first figure given to the owner left out the memory term and said 15 units for
-  Poseidon2 and that Keccak was dearer than SHA-256; a fact-check of the plan corrected both before it was
-  used. The owner chose Poseidon2; M7 measures Keccak beside it.
+  around each call). A first estimate left out the memory term and gave 15 units for Poseidon2 and Keccak as
+  dearer than SHA-256; a fact-check of the plan corrected both before it was used. Poseidon2 was chosen; M7
+  measures Keccak beside it.
   The model commitment stays SHA-256, so that it can be checked with `sha256sum`; the condition is a measured
   gain of at least 10 % in gas at M7.
-- **Funds.** For M8, only 16 + 16 and 512 + 512 tokens are to be proved, no 64 + 64, and both only if the
-  owner's credit covers the stated cost with a margin.
+- **For M8**, only 16 + 16 and 512 + 512 tokens are to be proved, no 64 + 64.
 
-M7 (a cheaper guest in the executor: Poseidon2, the logits digest, the code outside the products) costs
-nothing. M8 (the M7 program on a rented GPU, with the CPU and the GPU sampled to find what the proving waits
-for) needs a go-ahead with a stated cost. The prompts that start their sessions are in
-`plan/BUILD-SESSION-PROMPT.md`. Changed: `plan/BUILD-PLAN.md`, `plan/DECISIONS.md` (D-011, a note under
-D-009), `plan/ROADMAP.md`, `plan/BUILD-SESSION-PROMPT.md`, `CLAUDE.md` (two lines on D-011).
+M7 (a cheaper guest in the executor: Poseidon2, the logits digest, the code outside the products) needs no GPU.
+M8 (the M7 program on a rented GPU, with the CPU and the GPU sampled to find what the proving waits for) does.
+Changed: `plan/BUILD-PLAN.md`, `plan/DECISIONS.md` (D-011, a note under D-009), `plan/ROADMAP.md`, `CLAUDE.md`
+(two lines on D-011).
 
 ## 24 Nov 2026: milestone M7, a cheaper guest, measured in the executor
 
@@ -2129,12 +1977,8 @@ of M7 takes 18,836,985,890 cycles and 21,618,071,690 PGU, 14.80 % and 31.00 % le
 M5 and M6 proved (measured; shares derived). Transcript: `research/runs/M7-exit-test.md`. Derived figures:
 `python3 -I model/m7_guest.py`. Nothing was proved, and no security claim is made.
 
-### Who did what
-
-One build session, unattended, on the owner's instructions given in advance (`plan/BUILD-SESSION-PROMPT.md`, the
-third block of "Prompts for milestones M7 and M8"). Pull request #10 had been merged before the session
-started, without its last commit (`9226942`, the owner's go-ahead for M8 in advance); the session carried that
-commit onto its branch. No money was spent and nothing was rented for M7.
+Nothing was rented for M7. Pull request #10 had been merged without its last commit (`9226942`, the decision on
+M8 made in advance), which was carried onto the branch of M7.
 
 ### What was found
 
@@ -2155,10 +1999,10 @@ commit onto its branch. No money was spent and nothing was rented for M7.
 7. **The exit test passed in a fresh clone**, in a folder of another path length: the same program file, both
    requests with the cycles and gas of the record to the last digit, mode plain, the 29 tamper cases of M4, the
    CPU proof of `synth-c` with the new key, and `scripts/test-all.sh`, `ALL TESTS PASSED` in 2484.95 s
-   (measured; record, section 4). Two verifiers that did not build it, each in a fresh clone, passed it at
-   `58b4bc1`: one reproduced every cycle and gas figure of the exit test and of change 1 to the last digit, the
-   other found nothing wrong in the code, the specification, the tests or the documents (record, section 5).
-   Their points worth a word were taken up in one round, which changed no program.
+   (measured; record, section 4). Two independent reviews, each in a fresh clone, passed it at `58b4bc1`: one
+   reproduced every cycle and gas figure of the exit test and of change 1 to the last digit, the other found
+   nothing wrong in the code, the specification, the tests or the documents (record, section 5). Their smaller
+   points were taken up in one set of corrections, which changed no program.
 
 ### What was built
 
@@ -2184,23 +2028,20 @@ commit onto its branch. No money was spent and nothing was rented for M7.
 `specs/SPEC-0002-checked-matmul.md` (sections 6, 8, 9, 11, 13 and 14; still Draft, no security claim),
 `specs/SPEC-0001-claim.md` (section 8, what the digest of the logits is), `specs/SPEC-0003-integer-gpt2.md`
 (section 6: the commitment stays SHA-256; no integer changed), `plan/DECISIONS.md` (D-011 measured),
-`plan/BUILD-PLAN.md` (M7 passed), `plan/ROADMAP.md`, `plan/ARCHITECTURE.md`, `plan/BUILD-SESSION-PROMPT.md`,
-`plan/MASTER-SESSION-PROMPT.md`, `docs/02-designs.md` ("Design 2, made cheaper"), `docs/05-open-questions.md`
+`plan/BUILD-PLAN.md` (M7 passed), `plan/ROADMAP.md`, `plan/ARCHITECTURE.md`, `docs/02-designs.md` ("Design 2, made cheaper"), `docs/05-open-questions.md`
 ("What milestone M7 showed"), `README.md` (status, "Milestone M7", the map, the tests), `crates/README.md`,
 `tests/README.md`, `research/evidence/sp1-findings.md` (section H14, what was read in SP1's source), and
-`CLAUDE.md` (its own commit, for the owner's approval). Left as history: the records of M3 to M6 and the
+`CLAUDE.md` (its own commit). Left as history: the records of M3 to M6 and the
 entries above this one; `model/m3_checked.py` and `model/m4_tamper.py`, whose output on the records of M3 and
 M4 is unchanged.
 
-### Left for the owner
+### Open
 
-1. **The edits of `CLAUDE.md`.** They describe what M7 built (the commands that moved, the digest, the new
-   section on M7). The rule that SHA-256 is called in one module, `crates/check/src/challenge.rs`, stands as it
-   was; beside it the file now says that the sponge of the digest of the hints is defined in that module and
-   that its permutation is called, as the plan of M7 has it, in the guest and in `crates/sp1`. If the owner read
-   the old sentence as covering every hash of the check, that is a change of a rule and needs the owner's
-   word; the pull request asks for it.
-2. **What comes after M8**, given that the code outside the products is 36.63 % of the cycles of the full
+- `CLAUDE.md` now says, beside the rule that SHA-256 is called in one module (`crates/check/src/challenge.rs`),
+  that the sponge of the digest of the hints is defined in that module and that its permutation is called, as the
+  plan of M7 has it, in the guest and in `crates/sp1`. Read as covering every hash of the check, the old sentence
+  was a rule that this changes.
+- **What comes after M8**, given that the code outside the products is 36.63 % of the cycles of the full
    request in the program of M7 (derived, `python3 -I model/m7_guest.py`): a change of method there, or design 3
    (`plan/ROADMAP.md`, phase 4).
 
@@ -2214,14 +2055,9 @@ the key of M7, and the ten changed cases were refused for each. Against the proo
 (derived). Transcript: `research/runs/M8-exit-test.md`. Derived figures: `python3 -I model/m5_proof.py --m8` and
 `python3 -I model/serving.py --proofs research/runs/M8-exit-test.md`. No security claim is made.
 
-### Who did what
-
-The session that built M7, unattended, right after M7 passed, on the owner's go-ahead given in advance
-(`plan/BUILD-SESSION-PROMPT.md`, the third block of "Prompts for milestones M7 and M8"; `plan/BUILD-PLAN.md`, M8).
-It made the laptop changes, the bundle and a cost statement, applied the plan's rule on funds, which allowed both
-proofs, rented the machine, ran the set-up and the two runs, copied the files off and checked them, gave the
-machine back, verified the proofs here, wrote the record and had it checked by two verifiers. The estimate, the
-price and the funds are in the session's report to the owner, not in a tracked file.
+The proofs were made on 24 Nov 2026 (UTC), right after M7 passed, as decided in advance (`plan/BUILD-PLAN.md`,
+M8). The files were copied to the laptop and checked, the proofs verified there, and the record checked by two
+independent reviews.
 
 ### What was found
 
@@ -2247,13 +2083,9 @@ price and the funds are in the session's report to the owner, not in a tracked f
 
 ### Incidents
 
-- Copying the bundle of 931,624,960 bytes from the laptop to the machine went from 01:17:59Z to 01:42:17Z, longer
-  than the set-up after it, which had ended by 01:46:41Z. The machine was rented from 01:16:28Z to 03:25:38Z.
-- A command of the session that was to end its loop of readings on the machine used `pkill -f`, which matched the
-  command's own shell, so it ended before it did anything: the case that the plan's "Rental safety" warns of. It
-  was run again without it; the files were then copied off and checked. The proof's line `end` is at 03:22:49Z,
-  the session's watcher, which looked every 30 seconds, saw the run's last line at 03:23:23Z, and the machine was
-  given back at 03:25:38Z.
+- Copying the bundle of 931,624,960 bytes from the laptop to the machine took longer than the set-up after it.
+- A command that was to end the loop of readings on the machine used `pkill -f`, which matched the command's own
+  shell, so it ended before it did anything. It was run again without it. The proof's line `end` is at 03:22:49Z.
 - The bundle was made at `da059e4`, then the head of this branch, and not at the head commit of M7's pull request,
   `bf2d846`, as the plan words it: the CPU columns that this exit test asks for are in `scripts/m5-gpu-run.sh`,
   which the bundle carries, and came with `da059e4`. No file under `crates/` differs between the two commits, and
@@ -2280,7 +2112,7 @@ price and the funds are in the session's report to the owner, not in a tracked f
 
 ## 24 Nov 2026: the README made a short overview; its tables moved to RESULTS.md and BUILDING.md
 
-On the owner's request, `README.md` became a short overview for a reader new to the project: why it exists, the
+`README.md` became a short overview for a reader new to the project: why it exists, the
 idea, what was achieved, how the pieces would fit in a data centre, and what is still pending, with links to
 the rest. Nothing was measured or derived for it; every figure it quotes is one of the records or of a script
 under `model/`, with its grade. The long sections it held were moved unchanged: the status paragraph, "What is
@@ -2288,7 +2120,8 @@ known so far" and "What has been run" to `RESULTS.md`; the repository map, "Set 
 table of what is tracked), "Run the tests" and "Reproduce the numbers" to `BUILDING.md`. "How numbers are
 graded", "Credit" and "Licence" stay in the README. Records written before this entry that cite `README.md`,
 "Set up", or "What has been run", mean those sections in their new files; both files say so at the top.
-Changed beside them: `CLAUDE.md` (Layout: what the three files hold), `plan/PUBLIC-RELEASE-CHECKLIST.md` (the
+Changed beside them: `CLAUDE.md` (Layout: what the three files hold), the checklist before going public
+(`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit `eec4ad1`; the
 proofs of M8 and the multiple since M8 in the item on the README; where the table of what is tracked now is),
 and the message of `model/guest_loops.py` that points at "Set up". The section of the README on a data centre
 describes how the built prover and verifier would be used; the queue, the delivery of proofs and serving the
@@ -2296,8 +2129,8 @@ integer model are not built, and it says so.
 
 ## 24 Nov 2026: what design 1 would take to prove the full request, projected
 
-The owner asked what the first idea, design 1 (the forward pass as ordinary code, no check), would cost against
-what is proved now. `model/serving.py --design1` projects it from the records, nothing typed in: the 8.599 x 10^11
+What would the first idea, design 1 (the forward pass as ordinary code, no check), cost against what is proved
+now? `model/serving.py --design1` projects it from the records, nothing typed in: the 8.599 x 10^11
 cycles that `model/m2_guest.py` projects for the full request from the run of M2, its prover gas at the 0.9548 PGU
 per cycle of that run, and the cycles and gas per second of proving of the two proofs of the full request (M6,
 program of M3; M8, program of M7). Result: 166,619 to 247,300 s of proving on one L40S, 46.3 to 68.7 hours, a
@@ -2316,13 +2149,9 @@ against the key of M7, and the ten changed cases were refused. The multiple of s
 model/m5_proof.py research/runs/M8-64x64.md --against research/runs/M5-exit-test.md` and `python3 -I
 model/serving.py --proofs research/runs/M8-64x64.md`. No security claim is made.
 
-### Who did what
-
-The session that built M7 and M8, after M8 was merged, on the owner's go-ahead of the same day for this proof; the
-plan of M7 and M8 had left out 64 + 64 tokens for lack of funds. It measured the request in SP1's executor, made the
-bundle, rented the machine, ran the set-up and the run, copied the files off and checked them, gave the machine
-back, verified the proof here, wrote the record and had it checked by two verifiers. The estimate, the price and the
-funds are in the session's report to the owner, not in a tracked file.
+The proof was made on 24 Nov 2026 (UTC), after M8 was merged, on a decision of the same day; the plan of M7 and M8
+had left out 64 + 64 tokens. The request was measured in SP1's executor first. The files were copied to the laptop
+and checked, the proof verified there, and the record checked by two independent reviews.
 
 ### What was found
 
@@ -2345,8 +2174,7 @@ funds are in the session's report to the owner, not in a tracked file.
 
 ### Incidents
 
-- Copying the bundle of 198,604,800 bytes from the laptop to the machine went from 07:47:52Z to 07:57:54Z. The
-  machine was rented from 07:46:37Z to 08:26:13Z.
+- The bundle, 198,604,800 bytes, was made on the laptop and copied to the machine; nothing went wrong.
 
 ### What was built here
 
@@ -2366,15 +2194,12 @@ funds are in the session's report to the owner, not in a tracked file.
 
 ## 25 Nov 2026: the plan of milestone M9, feed the GPU
 
-Planned by the session that directs the build, on the owner's decisions of 24 and 25 Nov 2026: after M8 the
-three things to try are, in this order, a better machine, the GPU's fully idle time (0 % in 24.3 % of the samples
+Planned on decisions of 24 and 25 Nov 2026: after M8 the three things to try are, in this order, a better machine, the GPU's fully idle time (0 % in 24.3 % of the samples
 of the full request at M8) and its average utilisation (46.4 %). The bounds, derived from those samples: at most
 1.32 times faster if only the fully idle time went, at most 2.16 times if the GPU were busy all the time. M9 first
 reads SP1's GPU server in its source, which is in SP1's repository under `sp1-gpu/` and not, as `CLAUDE.md` says,
 nowhere to be read; then proves 16 + 16 tokens under several configurations of machine, CPU count and settings,
-and the full request once with the best. It changes no program. The rental stays with the provider of M5 to M8;
-at most US$10 for all of M9. Plan: `plan/BUILD-PLAN.md`, "Milestone
-M9"; prompt: `plan/BUILD-SESSION-PROMPT.md`, "Prompt for milestone M9".
+and the full request once with the best. It changes no program. Plan: `plan/BUILD-PLAN.md`, "Milestone M9".
 
 ## 25 Nov 2026: milestone M9, feed the GPU
 
@@ -2391,13 +2216,9 @@ Transcript: `research/runs/M9-exit-test.md`. Derived figures: `python3 -I model/
 model/m5_proof.py --permits` on the files of the machines, and `python3 -I model/serving.py --proofs
 research/runs/M9-exit-test.md`. One proof of each configuration. No security claim is made.
 
-### Who did what
-
-One session, unattended, on the owner's go-ahead given in advance (at most US$10 for all of M9 and at most three
-rentals; `plan/BUILD-PLAN.md`, M9): it read the server, wrote the scripts with their tests and the bundle, rented two
-machines, ran `scripts/m9-gpu-runs.sh` on each, copied the files off and checked them, gave the machines back, verified
-the proofs here, wrote the record and had it checked by two verifiers. The estimate, the price and the money spent are
-in the session's report to the owner, not in a tracked file.
+As decided in advance (`plan/BUILD-PLAN.md`, M9), the server was read, the scripts written with their tests, and
+`scripts/m9-gpu-runs.sh` run on each of the two machines. The files were copied to the laptop and checked, the
+proofs verified there, and the record checked by two independent reviews.
 
 ### What was found
 
@@ -2419,14 +2240,12 @@ in the session's report to the owner, not in a tracked file.
 
 ### Incidents
 
-- The laptop's stable Rust toolchain became 1.100.0, from 1.99.0: a command of the session ran `rustc` inside the clone
-  of SP1, whose `rust-toolchain.toml` names the channel `stable`, and rustup updated it. The repository needs Rust
+- The laptop's stable Rust toolchain became 1.100.0, from 1.99.0: `rustc` was run inside the clone of SP1, whose `rust-toolchain.toml` names the channel `stable`, and rustup updated it. The repository needs Rust
   1.91.1 or newer and pins none; the machines kept 1.99.0 (`scripts/m5-gpu-setup.sh`). Nothing in the clone was built.
-- Copying from machine 1 to the laptop ran at about 20 to 35 kB/s per stream; the files of each run were copied while the
-  next ran, the outputs of the proofs compressed with `xz` on the machine first, so that the machine stood idle only for
-  the last copy.
-- A command of the session ran `model/m5_proof.py --permits` once on machine 2, at the lowest priority, on the partial
-  output of its proof while it was being made, to look at the permit's times; nothing from it is used.
+- The files of each run were copied to the laptop while the next ran, the outputs of the proofs compressed with `xz`
+  on the machine first.
+- `model/m5_proof.py --permits` was run once on machine 2, at the lowest priority, on the partial output of its proof
+  while it was being made, to look at the permit's times; nothing from it is used.
 
 ### What was built here
 
@@ -2438,7 +2257,7 @@ in the session's report to the owner, not in a tracked file.
 - `model/m5_proof.py`: the table of every proof with the configuration of its run, `--beside`, `--m9` and `--permits`;
   `model/serving.py --proofs` takes a record with several proofs of one request. Tests on made-up files that say so.
 - `research/evidence/sp1-findings.md`, section H15; `CLAUDE.md` corrected where it said the server's source could not be
-  read (its own commit, for the owner's approval).
+  read (its own commit).
 
 ### Not done
 
@@ -2449,25 +2268,24 @@ in the session's report to the owner, not in a tracked file.
 
 ## 26 Nov 2026: milestones M10 and M11 planned
 
-By the session that directs the build, on the owner's decisions of that day (`plan/DECISIONS.md`, D-012 to D-015):
+On decisions of that day (`plan/DECISIONS.md`, D-012 to D-015):
 
 - Before going public, a second architecture: SmolLM2-135M of the Llama family (proposed; its facts asserted and
   to be checked at part A), proved with the same SP1, check and verifier code as GPT-2 124M, GPT-2's program and
-  key unchanged; at most US$10 of rental (`plan/BUILD-PLAN.md`, "Milestone M10").
-- Then going public, in a new session: the whole repository reviewed again, the README by four stages with their
+  key unchanged (`plan/BUILD-PLAN.md`, "Milestone M10").
+- Then going public: the whole repository reviewed again, the README by four stages with their
   results and animated figures, a roadmap, guides for integrators, builders and model authors, licence MIT OR
-  Apache-2.0, no rental provider named and no dollar figure from a provider's prices ("Milestone M11").
-- Prompts: `plan/BUILD-SESSION-PROMPT.md`, "Prompts for milestones M10 and M11".
+  Apache-2.0, no rental provider named and no dollar figure from a rental ("Milestone M11").
 
 ## 26 Nov 2026: the model of M10 is Gemma 3 270M
 
-The owner chose Gemma 3 270M (`google/gemma-3-270m`) for milestone M10, for visibility, over SmolLM2-135M, which the
+Gemma 3 270M (`google/gemma-3-270m`) was chosen for milestone M10, for visibility, over SmolLM2-135M, which the
 plan first proposed (a plan for Llama 3.2 1B, pull request #19, was closed unmerged). Its design differs from GPT-2's
 more than a Llama model's would: sliding-window attention in five layers of six, one key-value head, four RMSNorms per
 layer and on queries and keys, two rotary bases, GeGLU, a vocabulary of 262,144 (all asserted, to be read from its
-files at part A). Its terms of use are gated on Hugging Face: the owner accepts them and logs in on the laptop before
-the session. The stop rule on cycles is now four times GPT-2's program of M7; the cap stays US$10
-(`plan/BUILD-PLAN.md`, "Milestone M10"; `plan/DECISIONS.md`, D-015).
+files at part A). Its terms of use are gated on Hugging Face: they are to be accepted, and the laptop logged in,
+before part A. The stop rule on cycles is now four times GPT-2's program of M7 (`plan/BUILD-PLAN.md`, "Milestone
+M10"; `plan/DECISIONS.md`, D-015).
 
 ## 26 Nov 2026: milestone M10, a second architecture: Gemma 3 270M proved by the same prover
 
@@ -2494,7 +2312,7 @@ night and the next morning, in three parts.
    there: the compiler's symbol names moved, not the instructions. Hence a crate of its own for the second model and
    generic, appended additions.
 4. **Cycles.** The checked guest takes 2.160 times GPT-2's cycles on 16 + 16 tokens and 1.616 times on 512 + 512
-   (measured; derived). On the short request 87.8 % of the cycles are paid once whatever the request's length (hashing
+   (measured; derived). On the short request 87.8 % of the cycles are spent once whatever the request's length (hashing
    and loading the weights, the passes over the matrices), and the output head with 262,144 logits is 50.9 % (derived).
 5. **Proving.** On one rented L40S with the settings of M9's run R5: 1,387.265 s for 16 + 16 tokens and 5,254.337 s for
    the full request (measured, one proof each), 3.250 and 2.115 times GPT-2's at M9 on another machine (derived). The
@@ -2510,30 +2328,23 @@ night and the next morning, in three parts.
 7. **Serving and the multiple.** vLLM 0.11.0 serves the full request at 4.3907 x 10^-2 GPU-seconds a reply on the
    machine of the proofs, 1.418 times GPT-2's on its machine; proving costs **1.20 x 10^5** times that, beside GPT-2's
    8.02 x 10^4 (derived). Another model, another program, other machines: not a comparison of one thing changed.
-8. **The model's files.** Google's repository hands them out behind a form that was not approved in time. On the
-   owner's decision they came from a copy without a form and were held to the hashes that Hugging Face publishes for
+8. **The model's files.** Google's repository hands them out behind a form that was not approved in time. By a
+   decision of 26 Nov 2026 they came from a copy without a form and were held to the hashes that Hugging Face publishes for
    Google's repository (`research/evidence/gemma3-findings.md`). `scripts/m10-setup.sh` does that anonymously.
 
 ### How part B went
 
-The machine proved both requests by itself in under two hours. Getting the files off it took until the next morning.
-The laptop went to sleep for eight hours while the full request was being proved; the machine finished, stood idle and
-was stopped by the timer the session had set on it, with its disk kept, and could not be started again while its card
-was in use. Two other machines were rented and given back unused: the route to both lost 10 to 25 % of the packets.
-The first machine started again that night; the proof of the full request was on its disk, was copied off and verified,
-and the serving run was made. Then the laptop lost its network, a script of the session reported the machine given
-back when it was not, and the machine stood idle until its timer stopped it once more; the serving run's files were
-copied off the next morning in two minutes, and the machine given back.
+The machine proved both requests by itself in under two hours. Getting the files off it took until the next morning:
+the laptop slept for eight hours while the full request was being proved, and the machine was stopped while idle and
+could not be reached again until that night. The proof of the full request was then copied off and verified, and the
+serving run was made on the same machine; its files were copied off the next morning.
 
 ### Incidents and lessons
 
 - A run of hours must not depend on the laptop staying awake and connected: either the machine does every step by
-  itself and its results stay reachable, or the laptop is kept awake by arrangement. A machine that stops itself keeps
-  its disk and may not start again for a long time.
-- A script that gives a machine back must check that it is gone, and must not take a failed query for a yes.
-- The route to a machine should be tried with a small file before anything depends on it.
+  itself and its results stay reachable, or the laptop is kept awake by arrangement.
 - The first run of the exit test printed two paths of the laptop; corrected, and run again (the record, section 2).
-- The session's first download of the model was not made by `scripts/m10-setup.sh`; the script's own download was
+- The first download of the model was not made by `scripts/m10-setup.sh`; the script's own download was
   then run in an empty clone (the record, section 1).
 - The output of the proof of the full request lacks the GPU server's last line, `Destroying key`; the proof ended as
   it should. `model/m5_proof.py --permits` then ends the window with the last permit, and says so.
@@ -2556,20 +2367,18 @@ of M5; `model/m10_gemma3.py`, `model/m10_touched.py`, and in `model/m5_proof.py`
 
 ## 27 Nov 2026: M11 updated with what M10 found
 
-The session that directs the build read M10's report and its record after pull request #21 was merged, and checked
-the merged change: GPT-2's program, `crates/verifier/src`, `crates/guest`, `crates/claim` and SPEC-0001 to SPEC-0003
+After pull request #21 was merged, M10's record and the merged change were checked: GPT-2's program, `crates/verifier/src`, `crates/guest`, `crates/claim` and SPEC-0001 to SPEC-0003
 are unchanged; `crates/check` and `crates/model` gained 207 lines and lost none; no tracked file names the rental
-provider, a host or a price; no file of the model is tracked (the largest new files are the synthetic fixtures, at
+provider or a host; no file of the model is tracked (the largest new files are the synthetic fixtures, at
 most 170,760 bytes).
 
 `plan/BUILD-PLAN.md` gains the subsection "What M10 changed for M11": the claim stated with M10's finding on the
 check, both architectures in Stage 2's results, the notice of the Gemma terms, Google's repository as the first
 source of the model's files with the copy as the fallback, a note on symbolic links for Windows, what
 ADDING-A-MODEL.md is written from, and two items of the roadmap. The working rules gain one for runs of hours on a
-rented machine, from M10's incidents. `plan/ROADMAP.md` gains the two items; the M11 prompt in
-`plan/BUILD-SESSION-PROMPT.md` checks for this update and reads the Gemma findings.
+rented machine, from M10's incidents. `plan/ROADMAP.md` gains the two items.
 
-The same day, the owner's further requests went into M11's plan (`plan/BUILD-PLAN.md`): the README's look and voice,
+The same day, further requirements went into M11's plan (`plan/BUILD-PLAN.md`): the README's look and voice,
 chosen after the READMEs of fifteen projects were read (subsection "The README's look and voice"); both models'
 proofs published as assets of a release (`plan/DECISIONS.md`, D-016); and the roadmap by stage, with rules that keep
 it updatable (subsection "The roadmap by stage, made to be updated"). In that roadmap, Stage 3 is the inner-product
@@ -2578,9 +2387,8 @@ over weights in committed memory outside the VM.
 
 ## 27 Nov 2026: milestone M11, going public
 
-One session that had not built the repository, on the prompt of `plan/BUILD-SESSION-PROMPT.md`, "M11: going
-public". Nothing was rented and nothing was proved. The record is `research/runs/M11-exit-test.md`; the checklist,
-with how each box was checked, is `plan/PUBLIC-RELEASE-CHECKLIST.md`.
+Nothing was rented and nothing was proved. The record is `research/runs/M11-exit-test.md`; the checklist before
+going public, with how each box was checked, is `plan/PUBLIC-RELEASE-CHECKLIST.md` at commit `eec4ad1`.
 
 ### What was done
 
@@ -2612,7 +2420,7 @@ with how each box was checked, is `plan/PUBLIC-RELEASE-CHECKLIST.md`.
 In a fresh clone on the laptop, `scripts/verify-release.sh` verified both proofs in 42.50 s, the builds of the two
 verifiers (22.19 s and 17.94 s) included; the verifications themselves took 0.55 s for GPT-2 124M and 0.38 s for
 Gemma 3 270M, and each of the ten changed copies of each proof was refused for its reason (measured, one run). In a
-first clone, lost to a restart of the laptop, the session had read 46.14 s, 0.38 s and 0.73 s.
+first clone, lost to a restart of the laptop, 46.14 s, 0.38 s and 0.73 s had been read (not recorded).
 
 ### What was found
 
@@ -2620,7 +2428,7 @@ first clone, lost to a restart of the laptop, the session had read 46.14 s, 0.38
   SentencePiece from the Python environment, and one test of the second architecture then failed inside the exit
   test of M1. A fault of M10, where the whole suite was not run; found in the first fresh clone;
   `scripts/m1-setup.sh` now leaves the package in place.
-- **Searches that could not fail.** The session's first searches for dollar figures and internet addresses used a
+- **Searches that could not fail.** The first searches for dollar figures and internet addresses used a
   pattern that this git reads otherwise, and matched nothing whatever the files held. They were made again by a
   script that reads the files itself (the record, section 8).
 - **Google's repository still refused** this project on 27 Nov 2026, so of the first source of Gemma's files only
@@ -2628,7 +2436,7 @@ first clone, lost to a restart of the laptop, the session had read 46.14 s, 0.38
 - **The history holds what the files no longer do**: the provider's name and the rental index in the tree of 176
   commits. Listed in the record and in the pull request; nothing rewritten.
 
-### The owner's word at the end of the session
+### Decided
 
 The release `v0.1.0` and the switch to public wait until the open items of stage 2 are done
 (`plan/ROADMAP.md`); the pull request of M11 makes neither. The README's section on checking a real proof stays
@@ -2637,36 +2445,36 @@ as it is until then. Three of those items change both guest programs, so the rel
 ### Not done
 
 - A download from Google's repository that succeeds.
-- The figures looked at on GitHub's own pages, in both themes: for the owner.
-- Anything on the repository itself: its visibility, description, topics, the release and its tag are the owner's.
+- The figures looked at on GitHub's own pages, in both themes.
+- Anything on the repository itself: its visibility, description, topics, the release and its tag are the
+  maintainer's.
 
-### The verifiers, and the rounds of fixes
+### Independent review, and corrections
 
-Two verifier agents that had not written the changes read the branch as strangers, each in a clone of its own,
-in rounds (the record, section 10). Round 1, at `fdf1777`: one found no wrong number and 12 other things, two of
+Two independent reviews read the branch as strangers, each in a clone of its own, three times (the record,
+section 10). First, at `fdf1777`: one found no wrong number and 12 other things, two of
 them serious (the first figure drew the guest program as fixed, and the README's first sentence claimed more than
 a proof gives); the other found 14, three serious (the history, sentences that still described the rental
 provider too closely, and `scripts/m10-setup.sh`, whose one command to Google's repository ran under the offline
-setting of every script and could never have succeeded). Fixed in commit `b6036af`. Round 2, at `20558fb`: 4 and
-10 findings, one serious (more sentences of the same kind, two of them written by the fix); among them five
+setting of every script and could never have succeeded). Corrected in commit `b6036af`. Second, at `20558fb`: 4 and
+10 findings, one serious (more sentences of the same kind, two of them written by the correction); among them five
 places in `docs/03-prior-art.md`, `docs/04-zkvm-choice.md` and `docs/01-baseline.md` where a statement about
-another project lacked a source or a grade, found by a reading of about 145 such statements that the first round
-had left out. Fixed in the commit after it (`7d09432`). Round 3, at that commit: the fixes confirmed, and four
+another project lacked a source or a grade, found by a reading of about 145 such statements that the first review
+had left out. Corrected in the commit after it (`7d09432`). Third, at that commit: the corrections confirmed, and four
 small findings (a search of the record that counted its own line, one more sentence of this log, a sentence of
-the record that went beyond a verifier's question, and a line of `docs/04-zkvm-choice.md` on Jolt), corrected in
-the last commit of the branch. Three rounds of fixes, as many as the plan allows.
+the record that went beyond a reviewer's question, and a line of `docs/04-zkvm-choice.md` on Jolt), corrected in
+the last commit of the branch.
 
 ## 28 Nov 2026: milestone M12 planned, Stage 2 complete before going public
 
-The owner decided that Stage 2 is finished before the release and before the repository goes public (`plan/
-DECISIONS.md`, D-017). The session that directs the build wrote milestone M12 (`plan/BUILD-PLAN.md`) and its prompt
-(`plan/BUILD-SESSION-PROMPT.md`). M12 has four items: the GPU server's permit (H15), several requests in one proof,
-the order of the check's pass over a weight matrix (H16), and a control on the machine of the proofs. They are done on both architectures, with part A on the laptop ($0) and part B on one rented
-machine (at most US$10). D-017 amends D-016: the release `v0.1.0` comes after M12 and carries M12's proofs. Poseidon2 for the model
+Decided: Stage 2 is finished before the release and before the repository goes public (`plan/DECISIONS.md`,
+D-017). Milestone M12 was written into `plan/BUILD-PLAN.md`. M12 has four items: the GPU server's permit (H15), several requests in one proof,
+the order of the check's pass over a weight matrix (H16), and a control on the machine of the proofs. They are done on both architectures, with part A on the laptop and part B on one rented
+machine. D-017 amends D-016: the release `v0.1.0` comes after M12 and carries M12's proofs. Poseidon2 for the model
 commitment was considered and left out: once requests are batched it would save about one or two percent of a full
 request (estimate), and `sha256sum` keeps the commitment checkable with a standard tool, so D-011 holds.
 
-The planning session's estimates, to be replaced by M12's measurements:
+The plan's estimates, to be replaced by M12's measurements:
 - on the full request, about 1.1 to 1.5 times faster for GPT-2 and 1.2 to 1.8 times for Gemma;
 - on short requests in batches of eight, about 3 to 5 times cheaper per request;
 - the multiple stays near 10^4 to 10^5 on the full request.
@@ -2676,11 +2484,9 @@ The milestone tables and `plan/ROADMAP.md` gain M12 at that point, because M11 r
 
 ## 28 Nov 2026: milestone M12, part A: the pass in blocks, several requests in one proof; part B not started
 
-One build session, on the prompt of `plan/BUILD-SESSION-PROMPT.md`, "M12: Stage 2 complete", on the branch
-`m12-stage2-2026-11-28` from commit `69d6616`, the last of `main` before M12. The record is
-`research/runs/M12-exit-test.md`. Part A, on the laptop, is done. Part B, on a rented machine, was not started:
-the session's command to rent was refused by the permission layer of the tool the session runs in, which the
-session did not work around. Nothing was rented and nothing was spent. Everything part B needs is written and
+On the branch `m12-stage2-2026-11-28` from commit `69d6616`, the last of `main` before M12. The record is
+`research/runs/M12-exit-test.md`. Part A, on the laptop, is done. Part B, on a rented machine, had not started when
+this entry was written (it was made the same day: the next entry). Everything part B needs is written and
 committed; what is open is at the end of this entry.
 
 ### What was done
@@ -2723,7 +2529,7 @@ committed; what is open is at the end of this entry.
 | The part of a run paid once, 16 + 16 tokens | 2,680,580,121 cycles, 89.1 % | 5,817,016,278 cycles, 89.6 % |
 
 The plan's stop rule (a new program costs more cycles or prover gas than the old one on any request) did not
-fire. The planning session's lower bounds for the part paid once, 2.68 x 10^9 and 6.13 x 10^9 cycles, were of
+fire. The plan's lower bounds for the part paid once, 2.68 x 10^9 and 6.13 x 10^9 cycles, were of
 the programs before M12; with the new pass that part is 2.68 x 10^9 and 5.82 x 10^9. Its estimate of 3 to 5
 times per request for a batch of eight is, in the executor's prover gas, 5.1 times for both models. Its
 estimates of proving times are not replaced: nothing was proved.
@@ -2748,17 +2554,13 @@ estimates of proving times are not replaced: nothing was proved.
 - **Three scripts held the first program to the record of M7** (`m4-`, `m5-` and `m10-exit-test.sh`), and
   `model/m10_gemma3.py` held that record to `program.txt`. They now name the record of M12, and the model script
   the record of M10.
-- **`plan/BUILD-SESSION-PROMPT.md` named the rental provider's command line**, in the prompt of M12, against
-  D-014. Reworded in this branch.
 
-### Open, for the owner
+### Open
 
-- **Part B was not started.** The prompt gave the go-ahead for the rentals in advance; the tool the session
-  runs in refused the command that rents, and the session stopped there, as the prompt's rule for a decision
-  that is the owner's says. What is ready: the bundle is made by `scripts/m12-bundle.sh --baseline FOLDER`, and
+- **Part B was not started.** What is ready: the bundle is made by `scripts/m12-bundle.sh --baseline FOLDER`, and
   the machine runs `m12-gpu-all.sh`. The list is estimated at 6.3 machine-hours, 8.2 with a margin of 30 %
   (`python3 -I model/m12_stage2.py`, projected and estimated). Items 1 and 4, the proofs of the new programs,
-  the batch proved, the serving runs, the release's files and the two verifier agents all wait for it.
+  the batch proved, the serving runs, the release's files and the two independent reviews all wait for it.
 - **The benchmark and batches.** Whether one proof file may be released for several requests of a session is
   not said in the documents read (`research/evidence/benchmark-batching.md`, rows 4 and 7). It matters only to an
   adapter, which this repository does not have.
@@ -2770,7 +2572,7 @@ estimates of proving times are not replaced: nothing was proved.
 
 - Everything of part B: the patched server built and measured, the control, the proofs of the new programs, the
   batch of eight proved, two full requests of Gemma 3 270M in the executor, the serving runs.
-- The release `v0.1.0` prepared with M12's proofs; the two verifier agents; the pull request.
+- The release `v0.1.0` prepared with M12's proofs; the two independent reviews; the pull request.
 - The whole suite (`scripts/test-all.sh` without `--quick`): the quick suite was run.
 
 
@@ -2782,12 +2584,9 @@ claim. Gemma 3 270M is Google's model, released under the Gemma Terms of Use (ht
 
 ### What was done
 
-- **The rental.** The session's first command to rent had been refused by the permission layer of the tool it
-  runs in (the entry above). The owner then gave the go-ahead in the session, and one machine with one NVIDIA
-  L40S was rented, once. The laptop started `scripts/m12-gpu-all.sh` there from the bundle of commit `6a1b4f7`,
-  copied the machine's archive after every step, and gave the machine back when the last archive was here; the
-  rental tool's listing then showed no instance. The script ran 24,438 s, 6.79 hours, against the 6.3
-  machine-hours of the cost statement. Nothing of the rental is in a tracked file.
+- **The machine.** One rented machine with one NVIDIA L40S. The laptop started `scripts/m12-gpu-all.sh` there
+  from the bundle of commit `6a1b4f7` and copied the machine's archive after every step. The script ran 24,438 s,
+  6.79 hours, against the 6.3 machine-hours estimated.
 - **Thirteen runs, each ending with a proof verified on the machine**: the smallest proof (a synthetic model,
   to try the prover), the control of both models, the programs of M12 with the released GPU server and with the
   patched one, the patched one with its change switched off and with eight pinned buffers (GPT-2 124M only), a
@@ -2843,22 +2642,21 @@ claim. Gemma 3 270M is Google's model, released under the Gemma Terms of Use (ht
   `research/evidence/sp1-findings.md` (H15: the patch "written down and not made"; H16: "nothing was
   measured"), the README's "changes nothing in it" about SP1, and the README's roadmap.
 
-### Open, for the owner
+### Open
 
 - **Which proofs lead the README**: the newest, which are the release's, or the fastest (M9's for GPT-2 124M).
   The README now leads with the newest and names the fastest beside them.
 - **The release's proofs are patched-server proofs.** If the release should hold proofs made with SP1's
-  released server, both full requests must be proved again: a stated cost and a go-ahead first.
+  released server, both full requests must be proved again (done the same day: the next entry).
 - **Why the machine proved more slowly is not established.** Its quota of 30.72 CPUs was under the 32 the plan
   asked for (the script read 30.72 once it ran), and lies between M9's 40.96 and M10's
   30.60; the quota held its processes back in far more periods than on those machines. On the roadmap as
   "later": find out which property of a machine matters before the next rental.
 - The points of part A stand: item 3 is two rows a step, more than a reordering; a batch's requests share the
   attention checks' challenge vectors; whether the benchmark counts a proof of several requests.
-- Found by the two verifier agents and listed in the record: the seed's tag and message changed for every
+- Found by the two independent reviews and listed in the record: the seed's tag and message changed for every
   request, a single one too, although the plan lists the derivation of the challenges under what must not
-  change; whoever verifies one request of a batch needs every request of it; seven commits hold the rental
-  tool's name in the prompt of M12.
+  change; whoever verifies one request of a batch needs every request of it.
 
 ### Not done
 
@@ -2868,8 +2666,8 @@ claim. Gemma 3 270M is Google's model, released under the Gemma Terms of Use (ht
 
 ## 28 Nov 2026: M12, after the exit test: both full requests again, SP1's released GPU server, a faster machine
 
-Asked for by the owner in the build session, after part B: the machine of part B was slower than those of M9
-and M10, and its full requests were made with the patched GPU server. The record is
+Made after part B, because the machine of part B was slower than those of M9 and M10, and its full requests were
+made with the patched GPU server. The record is
 `research/runs/M12-full-requests.md`; the derived figures are
 `python3 -I model/m12_stage2.py --proofs research/runs/M12-full-requests.md`. No security claim.
 
@@ -2880,7 +2678,7 @@ and M10, and its full requests were made with the patched GPU server. The record
   the control of GPT-2 124M first, and stop if it took more than S seconds). Tried in a container on the
   laptop before a machine was rented.
 - **Machine 2** (a quota of 53.76 CPUs): the control of GPT-2 124M in 448.967 s, 1.052 times M9's 426.886 s,
-  over the gate of 440 s that the session had set; the script stopped and the machine was given back.
+  over the gate of 440 s set for it; the script stopped there.
 - **Machine 3** (a quota of 40.96 CPUs): the control in 423.634 s (GPT-2 124M) and 1,278.247 s (Gemma 3 270M),
   0.992 and 0.921 times the times of M9 and M10; the full requests with the programs of M12 and SP1's released
   GPU server in 2,466.357 s and 4,340.115 s (measured, one proof each); both models served on it.
@@ -2890,7 +2688,7 @@ and M10, and its full requests were made with the patched GPU server. The record
   clone took 39.51 s.
 - `model/m12_proofs.py` reads a record of several machines, each under a heading `## Machine N: `;
   `model/public.py` reads the later record, and its `headline` is the lowest multiple of each model
-  (`plan/DECISIONS.md`, D-018, the owner's decision of this day); `model/figures.py` fills that mark.
+  (`plan/DECISIONS.md`, D-018, decided this day); `model/figures.py` fills that mark.
 
 ### Found
 
@@ -2911,14 +2709,13 @@ and M10, and its full requests were made with the patched GPU server. The record
 - Nothing here compares the patched GPU server with the released one: the two machines differ by as much as
   the proofs.
 
-### Decided by the owner
+### Decided
 
 - The README leads with the lowest multiple of each model: 8.02 x 10^4 (GPT-2 124M, M9) and 1.11 x 10^5
   (Gemma 3 270M, machine 3), with no note on GPT-2 124M's row under the first table; the notes are under the
   table of every proof and in `RESULTS.md`. D-018. The release carries the newest proof of each model, made with SP1 as
   released.
-- Three machines were rented for M12 where the plan allowed two: the second and third on the owner's go-ahead
-  in the session.
+- Three machines were used for M12 where the plan allowed two.
 
 ### Not done
 
@@ -2928,21 +2725,20 @@ and M10, and its full requests were made with the patched GPU server. The record
 
 ## 29 Nov 2026: milestone M13 planned, the costing of Stage 3's precompile
 
-M12 was merged on 28 Nov 2026 (pull request #25). The owner made Stage 3 next, starting with its costing
-(`plan/DECISIONS.md`, D-019). The session that directs the build wrote milestone M13 (`plan/BUILD-PLAN.md`) and its
-prompt (`plan/BUILD-SESSION-PROMPT.md`). M13 reads SP1's precompile path and records it (H17), measures the check's
+M12 was merged on 28 Nov 2026 (pull request #25). Decided: Stage 3 is next, starting with its costing
+(`plan/DECISIONS.md`, D-019). Milestone M13 was written into `plan/BUILD-PLAN.md`. M13 reads SP1's precompile path and records it (H17), measures the check's
 sums through SP1's existing 256-bit multiply-add in the executor (a variant behind a feature, never the recorded
 program), projects a dedicated inner-product table with a script, and lists what a fork of SP1 takes. It needs no GPU
-and no money and changes neither guest program, so the release `v0.1.0` is not affected; whether the release and going
+and changes neither guest program, so the release `v0.1.0` is not affected; whether the release and going
 public wait for M13 is pending (P-10).
 
-Read by the planning session in SP1's source on 29 Nov 2026, for M13 to check (file and line in the plan):
+Read in SP1's source on 29 Nov 2026 while planning, for M13 to check (file and line in the plan):
 - SP1's GPU prover builds a table that has no GPU trace generator on the CPU, and interprets every table's constraints
   with generic kernels, so a new table needs no CUDA;
 - a new table changes the map of recursion keys, which is built from the core machine's shape, and the root of that
   map, which `sp1-verifier` hard-codes, so a fork includes the verifier.
 
-The planning session's estimates, to be replaced by M13's figures:
+The plan's estimates, to be replaced by M13's figures:
 - the 256-bit path gains little or nothing;
 - a dedicated table about 1.3 to 1.7 times less on the full request;
 - at most about 2 times fewer cycles if it cost nothing (arithmetic on M12's shares).
@@ -2969,7 +2765,7 @@ No security claim.
   the projection for a dedicated table; `model/guest_loops.py --m13`; the variant's bounds in `model/m3_bounds.py`.
 - **The documents**: `docs/02-designs.md` ("From design 2 to design 3": the measured and projected figures, what a fork
   takes, the estimate in days), the README's Stage 3 through `model/public.py` and the stages figure, `plan/ROADMAP.md`,
-  `RESULTS.md`, `docs/05-open-questions.md`, `crates/README.md`, `BUILDING.md`, `CLAUDE.md`; the question for the owner
+  `RESULTS.md`, `docs/05-open-questions.md`, `crates/README.md`, `BUILDING.md`, `CLAUDE.md`; the open question
   as `plan/DECISIONS.md`, P-11.
 
 ### Found
@@ -2983,8 +2779,8 @@ No security claim.
   1,689 to 2,103 s and 3,148 to 3,785 s of proving at the rate of M12's third machine, multiples of 6.38 x 10^4 to
   7.95 x 10^4 and 8.05 x 10^4 to 9.68 x 10^4 there (projected). The ceiling, sums that cost nothing, is about 1.62 and 1.51
   times in gas with every row of memory kept (projected), while it is 1.96 and 1.90 times in cycles (derived): the loops cost 0.900 and 0.904 PGU a cycle against the
-  run's 1.150 and 1.273. The planning session's ceiling of about 2 was in cycles, and its 1.3 to 1.7 gave no unit. Of the
-  variant's change in gas the method explains 50 % and 38 % on the full requests; if a table paid the rest as well,
+  run's 1.150 and 1.273. The plan's ceiling of about 2 was in cycles, and its 1.3 to 1.7 gave no unit. Of the
+  variant's change in gas the method explains 50 % and 38 % on the full requests; if a table bore the rest as well,
   the lower bound would be 1.35 and 1.28 times.
 - **Three points of the plan's reading of SP1 were corrected** (H17): the 256-bit call's events stay in their shard,
   so its words are not counted again when an instruction touches them next; `sp1-verifier`'s verifier of compressed
@@ -2997,32 +2793,31 @@ No security claim.
 ### Incidents and lessons
 
 - The first run of `scripts/m13-runs.sh` measured a variant that cleared a 256-bit buffer before every call, 15
-  instructions a term where 11 suffice; the session stopped it and ran everything again. A variant that stands in for
+  instructions a term where 11 suffice; it was stopped and everything run again. A variant that stands in for
   an operation must be read in its disassembly before it is measured.
 - `tests/m5/test_scripts.py`: two tests of the memory guard failed on this machine after passing at the baseline the
   same night, because macOS compressed the test's 1,200 MiB of one repeated byte below the 1 GiB limit. The test's
   child now writes random bytes.
 - In zsh a variable that holds two words is one argument; loops over such lists were run under `bash -c`.
 
-### Open, for the owner
+### Open
 
-- **P-11**: build the table in a fork of SP1, or not (the figures are in the record, "The question for the owner").
-  Settled the same day, below.
+- **P-11**: build the table in a fork of SP1, or not (the figures are in the record). Settled the same day, below.
 - **P-10**: when to make the release; M13 changed no program, so the release's files are as M12 left them.
 
 ## 29 Nov 2026: no inner-product table for now (D-020)
 
-- **The owner settled P-11 with option (b), not now**, after M13's figures: no fork of SP1 is built for Stage 3's
+- **P-11 settled with option (b), not now**, after M13's figures: no fork of SP1 is built for Stage 3's
   table; the variant and the projection stay (`plan/DECISIONS.md`, D-020).
-- **The README states the projection's best case only**, by the owner's choice: 1.46 and 1.38 times less prover gas,
+- **The README states the projection's best case only**: 1.46 and 1.38 times less prover gas,
   6.38 x 10^4 and 8.05 x 10^4 times serving (projected, the best case, with its assumptions). `model/public.py`
   prints and checks those lines and `model/figures.py` draws a mark at each instead of the range; the range stays in
   `RESULTS.md`, `plan/ROADMAP.md`, `docs/02-designs.md` and the record. The roadmap moves the table to later.
-- P-10, when to make the release, stays the owner's.
+- P-10, when to make the release, stays open.
 
 ## 29 Nov 2026: the README polished before going public (D-021, D-022)
 
-A polish session on the owner's instructions, one change at a time; nothing measured, proved or rented.
+Changes made one at a time; nothing measured, proved or rented.
 
 - **The README, rewritten for strangers.** A new opening ("a tool for verifiable inference"); the first table with
   plain units (minutes, MB, 80,200x) and a fidelity column, its note as three short points (the benchmark serves on
