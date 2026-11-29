@@ -64,10 +64,6 @@ What was done and found, newest last. Figures carry the grades defined in the RE
 - RISC Zero's optimisation guide gives cycle counts that match no constant in the current circuit; the code
   was taken as authoritative.
 
-### Next
-
-See `plan/ROADMAP.md`.
-
 ## 21 Nov 2026: decision, and the repository split into research and planning
 
 - Decided: the first build is design 2 on GPT-2 124M; SP1 is the proposed zkVM, unconfirmed until its GPU
@@ -97,28 +93,22 @@ project's spike programs in SP1's local executor, not a benchmark of SP1.
 
 - SP1's licence files, installer scripts and the source of everything the spike uses were read at release
   tag `v6.10.0`, commit `d83ed91`, in a shallow clone under the ignored `attachments/raw/` that was never
-  built or run (`research/evidence/sp1-findings.md`, section H). The documentation pages were fetched the
-  same day; where a page and the source disagreed, the source was followed and the difference noted.
+  built or run (`research/evidence/sp1-findings.md`, section H). Where a documentation page and the source
+  disagreed, the source was followed and the difference noted.
 - Spike code in `spike/m0/`: three guests (read, sum and hash an input; check a hint; one field loop), a host
-  command and tests. Tests for the field arithmetic were written first and compare every loop with 128-bit
-  remainders.
-- Every value a guest commits is compared with a native computation: input length, byte sum, SHA-256 digest
-  (the host uses the unpatched `sha2` crate), the verdict on a hint, each field result.
-- Machine: Apple M4 Pro, 14 cores, 24 GB, arm64 macOS (printed at the top of the exit test's output). On
-  this platform SP1 uses its portable executor.
-- Derived and projected figures are printed by `python3 -I model/m0_sp1.py`, which reads its measured
-  inputs from the transcript.
+  command and tests. The field arithmetic was tested first, against 128-bit remainders. Every value a guest
+  commits is compared with a native computation (the host uses the unpatched `sha2` crate).
+- Machine: Apple M4 Pro, 14 cores, 24 GB, arm64 macOS (printed by the exit test); SP1 uses its portable
+  executor there. Derived and projected figures: `python3 -I model/m0_sp1.py`, which reads its measured inputs
+  from the transcript.
 
 ### Findings
 
 1. **Licence (Q18 for SP1, settled).** SP1 and its GPU prover are "MIT OR Apache-2.0": root licence files,
    workspace manifest, all 19 GPU prover crates, and the prebuilt `sp1-gpu-server` binary, which the SDK
-   downloads from the release page and which carries no other terms. Research use is allowed. No clause
-   concerns benchmarks or publishing results. NVIDIA's CUDA and driver licences, which the proving host
-   needs, do not mention benchmarks either. A reading of the texts, not legal advice. (Corrected later
-   the same day: this reading of NVIDIA's driver licence missed its section 2.8, which limits GeForce
-   drivers to hardware the user owns, outside data centres, and so bears on the rented GPU of milestone
-   M5. See the entry "a limit in NVIDIA's driver licence that the M0 reading missed" below.)
+   downloads from the release page and which carries no other terms. Research use is allowed; no clause
+   concerns benchmarks or publishing results, nor do NVIDIA's CUDA and driver licences. A reading of the texts,
+   not legal advice. (Corrected the same day: section 2.8 of NVIDIA's driver licence was missed; entry below.)
 2. **Install.** `sp1up --version v6.10.0` puts 1.3 GB under `~/.sp1` without `sudo` (measured):
    `cargo-prove` 49 MB, a Rust toolchain with the RISC-V target 1.0 GB, and a 313 MB archive it leaves
    behind. `cargo prove --version` prints `cargo-prove sp1 (d83ed91 2026-10-23T15:22:23.918277000Z)`.
@@ -186,46 +176,32 @@ project's spike programs in SP1's local executor, not a benchmark of SP1.
 
 ### Changed in the repository
 
-- New: `spike/m0/`, `scripts/` (`test-all.sh`, `m0-exit-test.sh`, `install-protoc.sh`, `env.sh`),
-  `model/m0_sp1.py`, `research/runs/M0-exit-test.md`.
-- Decision D-007: SP1 is the first zkVM (P-4 settled). New pending decision P-8: how hints and weights are
-  bound.
-- Updated: `docs/04-zkvm-choice.md` (what M0 confirmed), `docs/05-open-questions.md` (Q18 for SP1, the Q2
-  spike, Q3), `docs/02-designs.md` (notes beside two assumptions), `docs/06-sources.md`, `docs/README.md`,
-  `docs/FAQ.md`, `plan/ARCHITECTURE.md`, `plan/BUILD-PLAN.md`, `plan/ROADMAP.md`,
-  `specs/SPEC-0002-checked-matmul.md` (two pointers; still Draft), `README.md`, `CLAUDE.md` (layout),
-  `research/evidence/sp1-findings.md` (section H).
-- `model/designs.py` and `model/model.py` are unchanged, and so is every figure they print. No estimate in
-  `docs/01-baseline.md` or `docs/02-designs.md` was replaced.
+New: `spike/m0/`, `scripts/` (`test-all.sh`, `m0-exit-test.sh`, `install-protoc.sh`, `env.sh`),
+`model/m0_sp1.py`, `research/runs/M0-exit-test.md`. Decision D-007: SP1 is the first zkVM (P-4 settled); new
+pending decision P-8: how hints and weights are bound. The documents were brought up to date. `model/designs.py`
+and `model/model.py` are unchanged, and so is every figure they print.
 
 ### Not done, and limits
 
-- No proof was generated. SP1's prover needs an NVIDIA GPU on x86-64 Linux; that is milestone M5.
-- Timing and memory figures are from one laptop. Each is one run, except for the 100 MB cases that sum
-  or hash, which have nine recorded runs each.
-- The field loops are plain Rust; nothing was tuned, and the 32-bit side of Q2 was not measured.
-- Only SHA-256 was measured as a hash.
+- No proof was generated: SP1's prover needs an NVIDIA GPU on x86-64 Linux (milestone M5). Tested on arm64 macOS
+  only.
+- Timing and memory are from one laptop, one run each, except the 100 MB cases that sum or hash (nine runs each).
+- The field loops are plain Rust and not tuned; the 32-bit side of Q2 was not measured. Only SHA-256 was measured
+  as a hash.
 - The crates published on crates.io at 6.10.0 were not diffed against the tag that was read.
-- The licences of the other five GPU provers, and the terms of a GPU rental provider, were not read.
-- Whether NVIDIA's driver licence allows the rented GeForce cards that the estimates assume is open
-  (added with the last entry of 21 Nov 2026).
-- Tested on arm64 macOS only.
-
-### Next
-
-Milestone M1, the integer GPT-2 (`plan/BUILD-PLAN.md`).
+- The licences of the other five GPU provers, and the terms of a GPU rental, were not read. Whether NVIDIA's
+  driver licence allows the rented GeForce cards that the estimates assume is open (entry below).
 
 ## 21 Nov 2026: the M0 record corrected after an audit
 
-An audit of the M0 branch found figures with no recorded source, and derived figures graded as measured.
-The result of the exit test did not change. What was done, and what changed:
+An audit of the M0 branch found figures with no recorded source, and derived figures graded as measured. The
+result of the exit test did not change.
 
-- **Recorded again.** `research/runs/M0-exit-test.md` was recorded again in fresh clones: the test suite
-  four times (first run, once built, `--quick`, and a first run in a second clone), the exit test on its
-  own, and a new script, `scripts/m0-extra-runs.sh`, which runs each 100 MB case five more times, runs
-  the largest case with one gas worker and tries larger inputs. Every cycle count and PGU figure is the
-  same as in the first recording. Wall times and memory are those of the new runs, so the figures that
-  rest on them moved:
+- **Recorded again** in fresh clones: the test suite four times (first run, once built, `--quick`, and a first
+  run in a second clone), the exit test on its own, and a new script, `scripts/m0-extra-runs.sh`, which runs
+  each 100 MB case five more times, runs the largest case with one gas worker and tries larger inputs. Every
+  cycle count and PGU figure is the same as in the first recording; the figures that rest on wall times and
+  memory moved:
 
   | Figure | First recording | Now |
   |---|---|---|
@@ -234,127 +210,92 @@ The result of the exit test did not change. What was done, and what changed:
   | cycles in a two-hour run at the slowest rate (derived) | 4.2 x 10^11 | 4.4 x 10^11 |
   | design 2, full GPT-2 request, in the executor (projected) | 4 to 7 minutes | 3 to 7 minutes |
   | design 1, full GPT-2 request, in the executor (projected) | 161 minutes | 155 minutes |
-- **Three figures replaced by recorded ranges.** The first text gave a peak footprint of up to 9.5 GB, a
-  wall time of up to 8.7 s for the largest case, and about 10 % between repeated runs. They came from
-  runs whose output was not kept. The nine runs of that case now in the transcript give 8.10 to 9.24 GB
-  and 7.274 to 8.439 s, the slowest 16.0 % above the fastest; for the other cases the slowest is 0.4 to
-  3.9 % above the fastest. The high figures belong to the exit test when it runs inside the test suite:
-  there the case took 7.511 to 8.439 s with 8.27 to 9.24 GB, the largest directly after a build, against
-  7.306 to 7.397 s with 8.10 to 8.21 GB in the five repeats of `scripts/m0-extra-runs.sh`. Why was not
-  examined.
-- **Grades corrected.** The 96 cycles and 76 PGU of reading (a difference between two runs), the per-byte
-  and per-block rates, and the executor rate with gas estimation off are derived, and are now graded so
-  wherever they are quoted. The rule is written at the top of the transcript and of `model/m0_sp1.py`:
-  measured is what a command printed about its own run; derived is what `model/m0_sp1.py` computes from
-  that.
-- **Arithmetic moved into the script.** `model/m0_sp1.py` now prints: the effect of the derived
-  hint-hashing rate on the GPT-2 design 2 estimate (+13 % at 10 instructions per other value, +6 % at 40);
-  the PGU per cycle of the loops of the run (0.87 to 1.07, which the text had rounded to "0.9 to 1.1");
-  2 x 24.00 = 48.00 cycles for a pair of products reduced at every step; the loop's own `addi` and `bne`;
-  the share of first-touch memory rows in the PGU of each field loop (34 to 72 %, which the text had
-  called "about half"); and the wall time and peak memory of every recorded run, with the range over
-  repeated runs. One figure was wrong and is corrected: `plan/ARCHITECTURE.md` said the rate from M0 would
-  add "about 15 %" to the design 2 figures. That percentage belonged to the earlier guess of 2.9 x 10^9
-  cycles; for 2.67 x 10^9 it is 6 to 13 %.
-- **Sizes, times and the machine now have commands.** The exit test prints the processor, the number of
-  cores and the memory; both test scripts print their own wall time; the transcript records the installed
-  sizes in bytes and the download sizes, the first run in a fresh clone (89 s and 104 s in two clones, of
-  which Cargo reports 49.91 s and 1m 02s for compiling the spike with the SP1 SDK, crates already
-  downloaded), the build output (1.6 GB as `du` prints it), a run once built (37 s) and a `--quick` run
-  (2 s), and the largest process of each (7.49 GB, 8.33 GB and 0.82 GB resident). The first text said the
-  first build takes "a few minutes" and that `--quick` needs "under 1 GB"; neither had a recorded run
-  behind it.
-- Changed: `model/m0_sp1.py`, `scripts/m0-exit-test.sh`, `scripts/test-all.sh`, new
-  `scripts/m0-extra-runs.sh`, `research/runs/M0-exit-test.md`, the M0 entry above (the machine, findings 4
-  to 6 and 10 to 12, the limits), `README.md`, `docs/02-designs.md`, `docs/04-zkvm-choice.md`,
-  `docs/05-open-questions.md`, `docs/README.md`, `plan/ARCHITECTURE.md`, `plan/DECISIONS.md`,
-  the checklist before going public (`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit `eec4ad1`), `plan/ROADMAP.md`,
-  `research/evidence/sp1-findings.md` (H2, H3),
-  `specs/SPEC-0002-checked-matmul.md` (a grade added beside one figure; still Draft),
-  `spike/m0/README.md`. `model/designs.py` and `model/model.py` are unchanged, and so is every estimate
-  they print.
+- **Three figures replaced by recorded ranges.** The first text gave a peak footprint of up to 9.5 GB, a wall
+  time of up to 8.7 s for the largest case, and about 10 % between repeated runs, from runs whose output was not
+  kept. The nine runs of that case in the transcript give 8.10 to 9.24 GB and 7.274 to 8.439 s, the slowest
+  16.0 % above the fastest; for the other cases the slowest is 0.4 to 3.9 % above the fastest. The high figures
+  belong to the exit test inside the test suite (7.511 to 8.439 s with 8.27 to 9.24 GB, the largest directly
+  after a build), against 7.306 to 7.397 s with 8.10 to 8.21 GB in the five repeats of `scripts/m0-extra-runs.sh`.
+  Why was not examined.
+- **Grades corrected.** The 96 cycles and 76 PGU of reading (a difference between two runs), the per-byte and
+  per-block rates, and the executor rate with gas estimation off are derived. The rule is written at the top of
+  the transcript and of `model/m0_sp1.py`: measured is what a command printed about its own run; derived is what
+  `model/m0_sp1.py` computes from that.
+- **Arithmetic moved into the script.** `model/m0_sp1.py` now prints: the effect of the derived hint-hashing rate
+  on the GPT-2 design 2 estimate (+13 % at 10 instructions per other value, +6 % at 40); the PGU per cycle of the
+  loops (0.87 to 1.07, which the text had rounded to "0.9 to 1.1"); 2 x 24.00 = 48.00 cycles for a pair of
+  products reduced at every step; the loop's own `addi` and `bne`; the share of first-touch memory rows in the PGU
+  of each field loop (34 to 72 %, which the text had called "about half"); and the wall time and peak memory of
+  every recorded run. Corrected: `plan/ARCHITECTURE.md` said the rate from M0 would add "about 15 %" to the
+  design 2 figures; that belonged to the earlier guess of 2.9 x 10^9 cycles, and for 2.67 x 10^9 it is 6 to 13 %.
+- **Sizes, times and the machine now have commands.** The exit test prints the processor, the cores and the
+  memory; both test scripts print their own wall time. The transcript records the installed sizes in bytes and
+  the download sizes, the first run in a fresh clone (89 s and 104 s in two clones, of which Cargo reports
+  49.91 s and 1m 02s for compiling the spike with the SP1 SDK, crates already downloaded), the build output
+  (1.6 GB as `du` prints it), a run once built (37 s) and a `--quick` run (2 s), and the largest process of each
+  (7.49 GB, 8.33 GB and 0.82 GB resident). The first text's "a few minutes" for the first build and "under 1 GB"
+  for `--quick` had no recorded run behind them.
+- `model/designs.py` and `model/model.py` are unchanged, and so is every estimate they print.
 
 ## 21 Nov 2026: the licence section of the M0 transcript made repeatable
 
-A second check of the M0 branch, made from clean checkouts by following only the written commands, could
-not run four commands in section 1 of `research/runs/M0-exit-test.md`. They read the release archive of
-SP1's GPU server and the text of three licence pages under the ignored `attachments/raw/m0-licence/`,
-and the transcript said in prose where those files came from but had no command that made them. No
-figure and no finding changed.
+A second check of the M0 branch, from clean checkouts by the written commands only, could not run four commands
+in section 1 of `research/runs/M0-exit-test.md`: they read the release archive of SP1's GPU server and three
+licence pages under the ignored `attachments/raw/m0-licence/`, and no command made those files. No figure and no
+finding changed.
 
-- **Section 1 recorded again**, in a fresh clone at commit `f5943a8`, as one block that starts from an
-  empty `attachments/`. New in it: the line of SP1's source that builds the download address
-  (`crates/cuda/src/server.rs:106 @d83ed91`), the `curl` line that fetches the archive from that
-  address, the `curl` lines for the three pages, and the call of `research/evidence/scripts/htmltext.py`
-  that turns each page into text.
-- **Same values as the first recording** for every command the two share: the archive is
-  141,003,249 bytes with SHA-256 `20ee4b96...1bdb` and lists one file, `sp1-gpu-server`, of
-  263,979,648 bytes; the word "benchmark" occurs in none of the three texts (all measured, by the
-  commands of that section). The pages fetched for the new recording were byte for byte the copies kept
-  from the first recording.
-- **One command changed.** The `grep -c` line now ends in `| sort`. The first recording showed its three
-  lines in an order that the system's `grep` does not produce; on the development machine the
-  interactive shell runs ugrep under the name `grep`, and ugrep prints the three lines in an order that
-  changes from run to run. With `| sort` both print the same.
-- Changed: `research/runs/M0-exit-test.md` (the note on what was recorded when, and section 1),
-  `research/evidence/sp1-findings.md` (H1: the address of the archive and a pointer to the commands).
+- **Section 1 recorded again**, in a fresh clone at commit `f5943a8`, as one block that starts from an empty
+  `attachments/`: the line of SP1's source that builds the download address
+  (`crates/cuda/src/server.rs:106 @d83ed91`), the `curl` lines for the archive and the three pages, and
+  `research/evidence/scripts/htmltext.py`, which turns each page into text.
+- **Same values as the first recording**: the archive is 141,003,249 bytes with SHA-256 `20ee4b96...1bdb` and
+  lists one file, `sp1-gpu-server`, of 263,979,648 bytes; the word "benchmark" occurs in none of the three texts
+  (measured). The pages fetched were byte for byte the copies kept from the first recording.
+- **One command changed.** The `grep -c` line now ends in `| sort`: on the development machine the interactive
+  shell runs ugrep under the name `grep`, which prints the three lines in an order that changes from run to run.
 
 ## 21 Nov 2026: a limit in NVIDIA's driver licence that the M0 reading missed
 
-A third check of the M0 branch found that the reading of NVIDIA's driver licence left out a section that
-bears on the plan. The exit test of M0 is not affected: SP1's own licence is as summarised, and no GPU
-was used. What is affected is the choice of GPU to rent at milestone M5, which is now an open item.
+A third check of the M0 branch found that the reading of NVIDIA's driver licence left out a section that bears on
+the plan. The exit test of M0 is not affected: SP1's own licence is as summarised, and no GPU was used. What is
+affected is the choice of GPU to rent at milestone M5.
 
-- **What was missed.** The M0 reading of NVIDIA's two licences looked for what they grant and for the
-  word "benchmark". Section 2.8 of the driver licence
-  (https://www.nvidia.com/en-us/drivers/nvidia-license/, text marked "v. February 25, 2025", fetched
-  21 Nov 2026) says: "You agree that GeForce or Titan SOFTWARE: (i) is licensed for use only on GeForce or
-  Titan hardware products you own, and (ii) is not licensed for datacenter deployment."
+- **What was missed.** The M0 reading looked for what NVIDIA's two licences grant and for the word "benchmark".
+  Section 2.8 of the driver licence (https://www.nvidia.com/en-us/drivers/nvidia-license/, text marked
+  "v. February 25, 2025", fetched 21 Nov 2026) says: "You agree that GeForce or Titan SOFTWARE: (i) is licensed
+  for use only on GeForce or Titan hardware products you own, and (ii) is not licensed for datacenter
+  deployment."
 - **Why it matters here.** The plan's estimates assume the first proofs on rented RTX 5090 cards
-  (`plan/ARCHITECTURE.md`, "Size and cost"), and the RTX 5090 is a GeForce product. A rented card is not
-  owned by the one who rents it, and a rental host may count as a data centre. So section 2.8 may not
-  license a GeForce driver for that set-up, although section 1.1 of the same licence allows "infrastructure
-  you own or lease" in general.
-- **What was done.** Both NVIDIA texts were read again for anything that limits where, or on what
-  hardware, the software may run: the driver licence in full (sections 1 to 20), and the agreement and
-  supplement of the CUDA licence in full; the third-party licences attached to the CUDA licence were only
-  searched. Apart from the condition that the hardware be NVIDIA's (section 2.1 of each licence),
-  nothing else of that kind was found. Section 2.7 of the driver licence forbids renting out the
-  software or offering "commercial hosting services" with it, which concerns whoever offers a host, not
-  this project. The CUDA licence has no clause on data centres, rented hardware or the product line of
-  the card. The clauses are quoted in `research/evidence/sp1-findings.md`, section H1, and printed by a
-  second block of commands in `research/runs/M0-exit-test.md`, section 1, recorded in a fresh clone at
-  commit `02827a6`.
-- **Not established.** Whether section 2.8 reaches the driver on a rented Linux host; who is bound there,
-  the provider who installs the driver or the tenant who uses it; what counts as "datacenter deployment".
-  The licence defines none of these. It may also depend on where the host's driver came from: the CUDA
-  licence, which has no clause like section 2.8, says it applies to "the NVIDIA Display Driver" delivered
-  with the toolkit as well. Nothing was asked of NVIDIA or of a lawyer, and this is a reading of the
-  text, not legal advice.
-- **The stop rule of M0 did not fire.** It reads "the GPU prover's licence does not allow this use", and
-  the alternatives it names are other zkVMs. The limit is in the terms of NVIDIA's driver, not in SP1's
-  licence. Whether the GPU provers of the other five zkVMs can run without that driver was not checked.
-  The question behind it is one of direction (the item below).
-- **What follows for M5.** Before any GPU is rented, the choice of card is checked against section 2.8.
-  SP1's material names cards outside the GeForce line (the
-  A100 and the H100 on its hardware page; "Hopper" and "Blackwell data center" among the examples in
-  `sp1-gpu/README.md:13-14 @d83ed91`), and section 2.8 names only GeForce and Titan. For such a card
-  the published SP1 rate in the GPT-2 estimates does not apply as it stands: the measured SP1 rates on
-  one are for the previous generation (SP1 5.2.3 on an L40S; `docs/01-baseline.md`, section 3.4). No estimate was changed:
-  `model/designs.py` and every figure it prints are as before.
-- **A smaller correction.** `docs/06-sources.md` called the driver licence an undated page and the
-  transcript said the three pages carry no version number. The driver licence ends with the mark
-  "(v. February 25, 2025)", and the CUDA licence is headed "Last updated: January 26, 2026"; both are now
-  printed by the transcript.
-- Changed: `research/evidence/sp1-findings.md` (H1: summary, the two NVIDIA readings, "What section 2.8
-  means for the plan"; H6: a pointer), `research/runs/M0-exit-test.md` (the first paragraph, the note on
-  what was recorded when, and section 1: the second block and the paragraph after "Two lines"), finding
-  1 and the limits of the M0 entry above, `docs/04-zkvm-choice.md` ("Confirmed at milestone M0", "What
-  would change the choice", "What is not known"), `docs/05-open-questions.md` (Q18),
-  `docs/02-designs.md` (a note beside the cost estimate), `docs/06-sources.md`, `plan/ARCHITECTURE.md`
-  (the M0 paragraph, a note under the cost table, risk 5), `plan/DECISIONS.md` (D-007: what it does not
-  cover), `plan/BUILD-PLAN.md` (a stop rule for M5), `plan/ROADMAP.md` (a backlog item), `README.md`
-  ("What has been run").
+  (`plan/ARCHITECTURE.md`, "Size and cost"), a GeForce product. A rented card is not owned by the one who rents
+  it, and a rental host may count as a data centre, although section 1.1 of the same licence allows
+  "infrastructure you own or lease" in general.
+- **What was done.** Both NVIDIA texts were read again for anything that limits where, or on what hardware, the
+  software may run: the driver licence in full (sections 1 to 20), the agreement and supplement of the CUDA
+  licence in full; the third-party licences attached to the CUDA licence were only searched. Apart from the
+  condition that the hardware be NVIDIA's (section 2.1 of each), nothing else of that kind was found. Section 2.7
+  of the driver licence forbids renting out the software or offering "commercial hosting services" with it,
+  which concerns whoever offers a host. The CUDA licence has no clause on data centres, rented hardware or the
+  product line of the card. The clauses are quoted in `research/evidence/sp1-findings.md`, section H1, and
+  printed by a second block of commands in `research/runs/M0-exit-test.md`, section 1, recorded in a fresh clone
+  at commit `02827a6`.
+- **Not established.** Whether section 2.8 reaches the driver on a rented Linux host; who is bound there, the
+  provider who installs the driver or the tenant who uses it; what counts as "datacenter deployment". The licence
+  defines none of these, and it may depend on where the host's driver came from: the CUDA licence, which has no
+  clause like section 2.8, says it applies to "the NVIDIA Display Driver" delivered with the toolkit as well.
+  Nothing was asked of NVIDIA or of a lawyer; this is a reading of the text, not legal advice.
+- **The stop rule of M0 did not fire.** It reads "the GPU prover's licence does not allow this use", and the
+  alternatives it names are other zkVMs; the limit is in NVIDIA's driver terms, not in SP1's licence. Whether the
+  GPU provers of the other five zkVMs can run without that driver was not checked. The question behind it is one
+  of direction.
+- **What follows for M5.** Before any GPU is rented, the choice of card is checked against section 2.8. SP1's
+  material names cards outside the GeForce line (the A100 and the H100 on its hardware page; "Hopper" and
+  "Blackwell data center" among the examples in `sp1-gpu/README.md:13-14 @d83ed91`), and section 2.8 names only
+  GeForce and Titan. For such a card the published SP1 rate in the GPT-2 estimates does not apply as it stands:
+  the measured SP1 rates on one are for the previous generation (SP1 5.2.3 on an L40S; `docs/01-baseline.md`,
+  section 3.4). No estimate was changed: `model/designs.py` and every figure it prints are as before.
+- **A smaller correction.** `docs/06-sources.md` called the driver licence an undated page; it ends with the mark
+  "(v. February 25, 2025)", and the CUDA licence is headed "Last updated: January 26, 2026". Both are now printed
+  by the transcript.
 
 ## 22 Nov 2026: milestone M1, the integer GPT-2
 
@@ -367,31 +308,26 @@ involved; these are measurements of this project's own programs on one laptop.
 
 ### Method
 
-- Set-up first, and the ignore rules before any download: a Python environment under `convert/.venv`
-  made by `uv` from a tracked lock file, GPT-2 124M from Hugging Face at a pinned revision as
-  `model.safetensors` (never a pickle file) into the ignored `attachments/raw/gpt2/`, each file checked
-  against a SHA-256 written in `scripts/m1-setup.sh`. PyTorch has a package for the system's Python 3.14,
-  so no other interpreter was installed.
-- Decision P-7 (reuse a published integer scheme or define one) was taken in two steps: a short look for
-  a published scheme that fits, recorded in `research/evidence/integer-schemes.md`, then a scheme
-  defined here (decision D-008). The look took about half an hour; that is an estimate of the time
-  spent, it was not measured, and no document had set a time for it.
-- The scheme was built in NumPy first, because fidelity is cheap to learn there. An attempt is a complete
-  scheme measured on the prompt set against the published model run unchanged in PyTorch. The prompt set
-  is 20 prompts written for this repository, 1,070 tokens; the calibration text of the converter is 12
-  other passages, also written here, 761 tokens. Choices between attempts were made on the calibration
-  text, not on the prompts.
-- Tests before the Rust code: test vectors for each primitive, written with plain Python integers, and
-  three small synthetic models with every logit from the NumPy reference. A second Python implementation
-  in plain integers checks the NumPy one, since NumPy would not report an overflow.
-- Rust: `crates/model` (`no_std`, no floating point, every matrix product behind one trait) and
-  `crates/host` (the command `intgpt2`). They were written against the vectors and the synthetic models,
-  then run on the real model.
-- The transcript was recorded twice in fresh clones, at commits `5943b2d` and `f5b51f7`, following only
-  the written commands. The second recording is the one in the file: between the two the exit test
-  learnt to print its derived figures (`model/m1_runs.py`). Counts, digests and percentages were the same
-  in both.
-- Machine: Apple M4 Pro, 14 cores, 24 GB, arm64 macOS (printed at the top of the exit test's output).
+- Set-up first, and the ignore rules before any download: a Python environment under `convert/.venv` made by
+  `uv` from a tracked lock file; GPT-2 124M from Hugging Face at a pinned revision as `model.safetensors` (never
+  a pickle file) into the ignored `attachments/raw/gpt2/`, each file checked against a SHA-256 written in
+  `scripts/m1-setup.sh`. PyTorch has a package for the system's Python 3.14, so no other interpreter was
+  installed.
+- Decision P-7 (reuse a published integer scheme or define one) was taken in two steps: a short look for a
+  published scheme that fits (`research/evidence/integer-schemes.md`; about half an hour, an estimate of the time
+  spent, not measured), then a scheme defined here (decision D-008).
+- The scheme was built in NumPy first, because fidelity is cheap to learn there. An attempt is a complete scheme
+  measured on the prompt set against the published model run unchanged in PyTorch. The prompt set is 20 prompts
+  written for this repository, 1,070 tokens; the calibration text of the converter is 12 other passages, also
+  written here, 761 tokens. Choices between attempts were made on the calibration text, not on the prompts.
+- Tests before the Rust code: test vectors for each primitive, written with plain Python integers, and three
+  small synthetic models with every logit from the NumPy reference. A second Python implementation in plain
+  integers checks the NumPy one, since NumPy would not report an overflow.
+- Rust: `crates/model` (`no_std`, no floating point, every matrix product behind one trait) and `crates/host`
+  (the command `intgpt2`), written against the vectors and the synthetic models, then run on the real model.
+- The transcript was recorded twice in fresh clones, at commits `5943b2d` and `f5b51f7`, following only the
+  written commands; the second is the one in the file, with the derived figures of `model/m1_runs.py`. Counts,
+  digests and percentages were the same in both. Machine: Apple M4 Pro, 14 cores, 24 GB, arm64 macOS.
 
 ### Findings
 
@@ -456,49 +392,26 @@ involved; these are measurements of this project's own programs on one laptop.
     scheduling flags for LLVM; they were left out because a library is compiled here and nothing is
     linked. The crate was not run in a guest.
 
-### What was installed
+### What was installed, and what changed
 
-Measured in the recorded run (transcript, sections 1 and 8), sizes as `du` prints them:
-
-- `convert/.venv`, inside the checkout: NumPy alone 24M; with PyTorch, transformers, safetensors and what
-  they pull in, 780M after the set-up and 815M after the tests had run. `uv` also keeps downloaded
-  packages in its own cache outside the checkout; that was not measured.
-- `attachments/raw/gpt2/`, ignored: six files, 531M, of which `model.safetensors` is 548,105,171 bytes.
-- `out/`, ignored: the integer weights file, and after the exit test 244M in all.
-- Nothing with `sudo`, no run near the two-hour limit.
-
-### What changed in the repository
-
-- New: `specs/SPEC-0003-integer-gpt2.md`; `convert/` (converter, NumPy reference, float reference,
-  fidelity report, test generators, tests); `crates/model`, `crates/host` and the workspace files
-  `Cargo.toml` and `Cargo.lock`; `tests/` (prompt set, vectors, synthetic models, recorded digests);
-  `scripts/m1-setup.sh`, `scripts/m1-exit-test.sh`; `model/m1_products.py`, `model/m1_runs.py`;
-  `research/runs/M1-exit-test.md`; `research/evidence/integer-schemes.md`.
-- Changed: `scripts/test-all.sh` (steps 5 to 7 and 9), `scripts/env.sh`, `.gitignore`;
-  `plan/DECISIONS.md` (D-008; P-7 leaves the pending list), `plan/BUILD-PLAN.md` (status),
-  `plan/ARCHITECTURE.md` (what exists, the integer scheme, the size of the weights file, risk 1),
-  `plan/ROADMAP.md`, the checklist before going public (`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit `eec4ad1`);
-  `docs/05-open-questions.md` (Q22 and "What milestone M1 measured"), `docs/02-designs.md` ("Why
-  integers", the GPT-2 section, one row of the assumptions), `docs/03-prior-art.md` (a section on
-  integer-only inference), `docs/04-zkvm-choice.md` and `docs/FAQ.md` (the size of the weights; a
-  question on fidelity), `docs/README.md`, `docs/06-sources.md`; `specs/SPEC-0001-claim.md` (two pointers
-  to the fidelity measure), `specs/SPEC-0002-checked-matmul.md` (a note that the built scheme's operands
-  are wider than its int8 example; still Draft); `README.md`, `CLAUDE.md`, `attachments/README.md`,
-  `research/evidence/README.md`.
-- `README.md` had a table of run times of `scripts/test-all.sh` from milestone M0. The script now does
-  more, so the table gives the times of the M1 recording; M0's own figures stay in its transcript.
+Measured (transcript, sections 1 and 8), sizes as `du` prints them: `convert/.venv` 24M with NumPy alone, 780M
+with PyTorch, transformers, safetensors and their dependencies after the set-up and 815M after the tests (`uv`'s
+cache outside the checkout was not measured); `attachments/raw/gpt2/`, six files, 531M, of which
+`model.safetensors` is 548,105,171 bytes; `out/` 244M after the exit test. Nothing with `sudo`, no run near the
+two-hour limit. New: the specification, `convert/`, `crates/model`, `crates/host`, `tests/`,
+`scripts/m1-setup.sh`, `scripts/m1-exit-test.sh`, `model/m1_products.py`, `model/m1_runs.py`, the transcript and
+`research/evidence/integer-schemes.md`; D-008 recorded (P-7 settled); the documents brought up to date.
 
 ### Not done, and limits
 
-- One machine, arm64 macOS. The converter uses floating point and may write a weights file that differs
-  in a few integers on another machine; this was not tried. The integer forward pass has no such step.
+- One machine, arm64 macOS. The converter uses floating point and may write a weights file that differs in a few
+  integers on another machine; not tried. The integer forward pass has no such step.
 - The fidelity figure is from 20 short English prompts written here. It is not the fidelity figure of the
-  inference-proofs benchmark and must not be compared with figures from it. No confidence interval, no
-  longer text, no measure of the distance between the two probability distributions.
-- The specification has not been read by a second person, and there is no third implementation yet.
-- The search for a published scheme was short, and no paper was read in full.
-- Nothing was measured about the cost of the scheme in a guest: no cycle count, no instruction count.
-- Wall times are single runs.
+  inference-proofs benchmark and must not be compared with figures from it. No confidence interval, no longer
+  text, no measure of the distance between the two probability distributions.
+- The specification has not been read by a second person, and there is no third implementation yet. The search
+  for a published scheme was short, and no paper was read in full.
+- Nothing was measured about the cost of the scheme in a guest. Wall times are single runs.
 
 ### Questions of direction
 
@@ -510,23 +423,17 @@ Measured in the recorded run (transcript, sections 1 and 8), sizes as `du` print
 - Whether the fixed formats of queries, keys and values from a short calibration text are acceptable for
   a statement about arbitrary prompts, since a text outside their range is clamped without notice.
 
-### Next
-
-Milestone M2, the plain guest (`plan/BUILD-PLAN.md`).
-
 ## 22 Nov 2026: the M1 record corrected after an audit
 
-An audit of the M1 branch, made from clean checkouts, found the faults in the record that are listed
-below. None is in the programs, no measured figure changed, and the result of the exit test stands.
-Nothing was recorded again except the output of one script, which takes nothing from the runs of this
-milestone.
+An audit of the M1 branch, from clean checkouts, found the faults below. None is in the programs, no measured
+figure changed, and the result of the exit test stands. Only the output of one script was recorded again.
 
-- **The bounds of SPEC-0003, section 9, now come from a script.** The section stated the largest
-  magnitudes of the intermediate values in a table with no grade and no script, and finding 6 above and
-  section 1 of the specification rest on them. `model/m1_products.py` now computes each bound from the
-  constants of the specification, the limits of the header and the validity rules, prints it, and stops
-  with an error if one does not fit a signed 64-bit integer. Section 9 quotes that output and grades it
-  derived. What differs from the first text (`git show 3d27fd2:specs/SPEC-0003-integer-gpt2.md`):
+- **The bounds of SPEC-0003, section 9, now come from a script.** The section stated the largest magnitudes of
+  the intermediate values in a table with no grade and no script, and finding 6 above and section 1 of the
+  specification rest on them. `model/m1_products.py` now computes each bound from the constants of the
+  specification, the limits of the header and the validity rules, prints it, and stops with an error if one does
+  not fit a signed 64-bit integer. Section 9 quotes that output, graded derived. What differs from the first text
+  (`git show 3d27fd2:specs/SPEC-0003-integer-gpt2.md`):
 
   | | First text | Now (derived, `python3 -I model/m1_products.py`) |
   |---|---|---|
@@ -537,45 +444,27 @@ milestone.
   | Input of `Quantise` plus rounding (4.4) | `o[j]` plus 2^29, no figure | below 2^44 |
   | The other figures | | the same power of two, as "below 2^n" or as the exact power |
 
-  The bounds of the first text hold. The script also evaluates the bounds of the seven matrix products
-  for every header the specification allows, and none is above 2^31 - 1 (derived); section 7 said so
-  from the definitions alone. The rows of the table were listed by hand from section 4; the script
-  checks the arithmetic, not that the list is complete, and section 9 says so.
-- **One block of the transcript recorded again.** The output of `python3 -I model/m1_products.py` in
-  section 7 of `research/runs/M1-exit-test.md`, in a fresh clone at commit `19eb664`. The lines the
-  script printed before are unchanged; the new part follows them. The note at the top of the transcript
-  says what was recorded at which commit. Between `f5b51f7`, where the rest was recorded, and `19eb664`,
-  the only file changed that is not a document is that script (`git diff --stat f5b51f7 19eb664`).
-- **`plan/ROADMAP.md` was stale.** Its phase table still said that M1 was next, while its backlog said
-  that M1 had passed. The table now says that M0 and M1 passed and M2 is next.
-- **Two sentences about GPT-2 were false as written.** `README.md` said the repository tracks nothing
-  derived from the weights, and `tests/README.md` that nothing under `tests/` comes from GPT-2's weights
-  or vocabulary files. Tracked are: SHA-256 digests of the downloaded files, of the integer weights file
-  and of the converted model's logits and top tokens; the converted model's greedy replies to the 20
-  prompts as token ids, which are content created with GPT-2; the token ids that GPT-2's tokenizer gives
-  for this repository's own prompts and calibration text; and the counts of the transcript. Not tracked,
-  as before: the weights, the vocabulary files, the integer weights file, the output of the float
-  reference. Both files now say this. No tracked file was added or removed.
-- **`docs/06-sources.md`: the M1 section stood inside the SP1 list.** The last two entries of the M0
-  sources (the patched `sha2` crate of the spike's guest, `protoc`) and the line that points to the M0
-  transcript came after the M1 heading and read as M1 sources. The M1 section now follows them.
-- **Finding 9 above claimed more than was measured.** It said that 11 activations hit a clamp "by one
-  unit" and graded the sentence measured. The program counts the values a clamp changed and does not
-  record by how much. The finding now gives the count as measured and words the rest as the transcript
-  does.
-- **"About half an hour" had no grade.** The time spent looking for a published integer scheme was not
-  measured. It is now labelled an estimate of the time spent in `docs/05-open-questions.md`,
-  `plan/DECISIONS.md` (D-008), `research/evidence/integer-schemes.md` and the method of the M1 entry
-  above. That entry also said the half hour was what `plan/ARCHITECTURE.md` asked; that document, as it
-  stood before the milestone, asked for a published scheme to be reused if one fits and set no time, so
-  the attribution is gone.
-- Changed: `model/m1_products.py`; `specs/SPEC-0003-integer-gpt2.md` (sections 1, 7 and 9; still Draft,
-  and no integer it defines changed); `research/runs/M1-exit-test.md` (the note on what was recorded
-  when, and the last block of section 7); the M1 entry above (the method, findings 6 and 9);
-  `plan/ROADMAP.md`; `README.md` ("Set up", and two lines that describe the script); `tests/README.md`;
-  `docs/06-sources.md`; `docs/05-open-questions.md`; `plan/DECISIONS.md`;
-  `research/evidence/integer-schemes.md`. `model/designs.py`, `model/model.py`, `model/m0_sp1.py` and
-  `model/m1_runs.py` are unchanged, and so is every figure they print.
+  The bounds of the first text hold. The script also evaluates the bounds of the seven matrix products for every
+  header the specification allows, and none is above 2^31 - 1 (derived). The rows of the table were listed by hand
+  from section 4; the script checks the arithmetic, not that the list is complete, and section 9 says so.
+- **One block of the transcript recorded again**: the output of `python3 -I model/m1_products.py` in section 7,
+  in a fresh clone at commit `19eb664`; the lines it printed before are unchanged. Between `f5b51f7`, where the
+  rest was recorded, and `19eb664`, the only file changed that is not a document is that script
+  (`git diff --stat f5b51f7 19eb664`).
+- **Sentences corrected.** `plan/ROADMAP.md`'s phase table still said that M1 was next. `README.md` said the
+  repository tracks nothing derived from the weights, and `tests/README.md` that nothing under `tests/` comes from
+  GPT-2's weights or vocabulary files. Tracked are: SHA-256 digests of the downloaded files, of the integer
+  weights file and of the converted model's logits and top tokens; the converted model's greedy replies to the 20
+  prompts as token ids, which are content created with GPT-2; the token ids of this repository's own prompts and
+  calibration text; and the counts of the transcript. Not tracked: the weights, the vocabulary files, the integer
+  weights file, the output of the float reference. In `docs/06-sources.md` the M1 section had stood inside the SP1
+  list.
+- **Finding 9 above claimed more than was measured.** It said that 11 activations hit a clamp "by one unit" and
+  graded the sentence measured; the program counts the values a clamp changed, not by how much. Reworded.
+- **"About half an hour" had no grade.** It is now labelled an estimate of the time spent wherever it stands, and
+  no longer attributed to `plan/ARCHITECTURE.md`, which set no time.
+- SPEC-0003 stays Draft, and no integer it defines changed. `model/designs.py`, `model/model.py`,
+  `model/m0_sp1.py` and `model/m1_runs.py` are unchanged, and so is every figure they print.
 
 ## 22 Nov 2026: milestone M2, the plain guest
 
@@ -589,35 +478,27 @@ benchmark of SP1.
 
 ### Method
 
-- Read first, at the installed release (SP1 6.10.0, commit `d83ed91`), in the clone kept under the
-  ignored `attachments/raw/` and never built: the cycle tracker, the guest's input and output calls, its
-  allocator, the execution report, the options of the executor and of `sp1-build`. What was read is in
-  `research/evidence/sp1-findings.md`, section H8.
-- Tests before the guest: the native reference of a request and its request file in `crates/host`,
-  checked against a pass made position by position, and the encoding of a claim in `crates/claim`. Then
-  the guest, against the native reference on the three synthetic models of `tests/fixtures/`, with the
-  claims it must refuse. Then the real model.
-- The guest computes with `crates/model` unchanged: no line of the forward pass was touched. It wraps the
-  trait `Products` to put the markers of SP1's cycle tracker around every matrix product, so each cycle
-  of the forward pass falls into a product or into the stretch after one.
-- The request: the first 16 tokens of prompt `p01` of the tracked prompt set, and the greedy reply of 16
-  tokens that the integer model itself writes to them, natively. Tracked as token ids in
-  `tests/requests/gpt2-16x16.txt`.
-- An estimate was printed before the guest was first run on GPT-2
-  (`python3 -I model/m2_guest.py --estimate 16 16`): 2.39 x 10^10 to 2.42 x 10^10 cycles and 3.9 to 6.6
-  minutes, from the dimensions, the 7 instructions of the inner loop as read in the guest's disassembly,
-  and the rates of the M0 run. Two shorter requests, of 1 + 1 and 4 + 4 tokens, were then run to watch the
-  executor's memory, and then the request of 16 + 16 tokens.
-- The transcript was recorded in fresh clones, following only the written commands: sections 1 to 4
-  (set-up, the exit test, its derived figures, the extra runs) at commit `d17e808`, which holds every
-  program and script; section 5 (the whole test suite) at commit `da453ca`, which differs from it in
-  documents only. The suite could not be recorded at the first commit, because one of its steps runs
-  `model/m2_guest.py` on the transcript. Section 6 is that script's output on the finished file; it was
-  produced when the file was put together, and then compared with what the script prints in a third
-  fresh clone, at commit `f2ea571`, which holds the finished file: the same, line for line. In that clone
-  the derived figures of section 3 are also the start of the script's output, and every script under
-  `model/` runs. Machine: Apple M4 Pro, 14 cores, 24 GB, arm64 macOS (printed at the top of the exit
-  test's output).
+- Read first, at SP1 6.10.0 (commit `d83ed91`), in the clone kept under the ignored `attachments/raw/` and never
+  built: the cycle tracker, the guest's input and output calls, its allocator, the execution report, the options
+  of the executor and of `sp1-build` (`research/evidence/sp1-findings.md`, section H8).
+- Tests before the guest: the native reference of a request and its request file in `crates/host`, checked
+  against a pass made position by position, and the encoding of a claim in `crates/claim`; then the guest, against
+  the native reference on the three synthetic models of `tests/fixtures/`, with the claims it must refuse; then
+  the real model.
+- The guest computes with `crates/model` unchanged. It wraps the trait `Products` to put the markers of SP1's
+  cycle tracker around every matrix product, so each cycle of the forward pass falls into a product or into the
+  stretch after one.
+- The request: the first 16 tokens of prompt `p01` of the tracked prompt set, and the greedy reply of 16 tokens
+  that the integer model writes to them natively (`tests/requests/gpt2-16x16.txt`).
+- An estimate was printed before the guest was first run on GPT-2 (`python3 -I model/m2_guest.py --estimate 16
+  16`): 2.39 x 10^10 to 2.42 x 10^10 cycles and 3.9 to 6.6 minutes, from the dimensions, the 7 instructions of
+  the inner loop as read in the guest's disassembly, and the rates of the M0 run. Requests of 1 + 1 and 4 + 4
+  tokens were run first to watch the executor's memory.
+- The transcript was recorded in fresh clones by the written commands: sections 1 to 4 at commit `d17e808`,
+  which holds every program and script; section 5 (the whole test suite, which runs `model/m2_guest.py` on the
+  transcript) at `da453ca`, which differs in documents only; section 6, the script's output on the finished
+  file, compared line for line with a third fresh clone at `f2ea571`. Machine: Apple M4 Pro, 14 cores, 24 GB,
+  arm64 macOS.
 
 ### Findings
 
@@ -683,74 +564,39 @@ benchmark of SP1.
 
 ### Corrections carried over from the verification of M1
 
-- **A projected figure changed in its third digit.** `model/m1_products.py` printed 1.63e+09 PGU for
-  hashing the weights file in the guest. It had scaled two figures that `model/m0_sp1.py` prints rounded
-  to three digits. It now takes the per-byte rates of the M0 run unrounded and prints 1.62e+09. The
-  figure was quoted in `docs/05-open-questions.md` ("What milestone M1 measured") and in section 7 of
-  `research/runs/M1-exit-test.md`; both now say 1.62 x 10^9. The block of the transcript was recorded
-  again in a fresh clone at commit `d17e808`; every other line of it came out the same, and the note at
-  the top of that file says so. No other figure of M1 changed.
-- `model/m1_products.py` and `model/m0_sp1.py` import the count of hinted values from `model/designs.py`
-  instead of repeating its formula; `model/designs.py` takes the request as parameters. Each of the
-  three prints what it printed before, apart from the figure above.
-- `scripts/m1-exit-test.sh` runs its commands with `pipefail`, and its check that SPEC-0003 says Draft
-  now fails if it does not. `scripts/m1-setup.sh` links GPT-2's licence at the pinned commit.
-  `.gitignore` covers `convert/build/` and `convert/dist/`. `convert/intgpt2/floatmodel.py` names the
-  test that exists. `Cargo.toml` names the sections of `CLAUDE.md` by their titles.
-- SPEC-0003, section 6, said that the commitment "binds" the configuration and every array. It now says
-  "covers": the specification makes no security claim. Still Draft; no integer it defines changed.
-- `CLAUDE.md` says that `model/m1_products.py` also derives the bounds of SPEC-0003, section 9.
+- **A projected figure changed in its third digit.** `model/m1_products.py` printed 1.63e+09 PGU for hashing the
+  weights file in the guest, from two figures that `model/m0_sp1.py` prints rounded to three digits. It now takes
+  the per-byte rates of the M0 run unrounded and prints 1.62e+09; `docs/05-open-questions.md` and section 7 of
+  `research/runs/M1-exit-test.md` now say 1.62 x 10^9 (that block recorded again at `d17e808`; every other line
+  came out the same). No other figure of M1 changed.
+- `model/m1_products.py` and `model/m0_sp1.py` import the count of hinted values from `model/designs.py`, which
+  takes the request as parameters; each prints what it printed before, apart from the figure above.
+  `scripts/m1-exit-test.sh` runs with `pipefail`, and its check that SPEC-0003 says Draft now fails if it does
+  not. SPEC-0003, section 6, says "covers" where it said "binds": the specification makes no security claim.
 
-### What was installed
+### What was installed, and what changed
 
-Nothing outside the checkout, and nothing with `sudo`. In a checkout that has run everything, as `du`
-prints them (transcript, section 5): `crates/sp1/target` 1.4G, which is the SP1 SDK compiled once more,
-now with its feature `profiling`, and `crates/guest/target` 188M. Cargo fetched the crates of the two new
-lockfiles, and the patched `sha2` from its git repository, into its own cache outside the checkout; the
-size of that was not measured. The SP1 toolchain, `protoc`, the Python environment and the GPT-2 files
-are those of milestones M0 and M1. The longest single run was the request of
-16 + 16 tokens, 245.79 s.
-
-### What changed in the repository
-
-- New: `crates/claim`, `crates/guest`, `crates/sp1`; `model/m2_guest.py`; `scripts/m2-exit-test.sh`,
-  `scripts/m2-extra-runs.sh`; `tests/requests/gpt2-16x16.txt`; `research/runs/M2-exit-test.md`.
-- Changed, programs and scripts: `crates/host` (request files, the native reference of a request, two
-  commands); `Cargo.toml`, `Cargo.lock`; `model/designs.py`, `model/m0_sp1.py`, `model/m1_products.py`;
-  `scripts/test-all.sh` (steps 8 and 11), `scripts/m1-exit-test.sh`, `scripts/m1-setup.sh`;
-  `.gitignore`; `convert/intgpt2/floatmodel.py` (a comment).
-- Changed, documents: `README.md`; `CLAUDE.md`; `crates/README.md`, `tests/README.md`;
-  `docs/01-baseline.md` (section 5, the cross-check), `docs/02-designs.md` (the GPT-2 section and one
-  row of the assumptions), `docs/04-zkvm-choice.md`, `docs/05-open-questions.md` (Q1, Q5, Q6 and "What
-  milestone M2 measured"), `docs/06-sources.md`, `docs/README.md`, `docs/FAQ.md`;
-  `plan/ARCHITECTURE.md`, `plan/BUILD-PLAN.md`, `plan/ROADMAP.md`, `plan/DECISIONS.md` (a note under
-  D-008 and one in P-8), the checklist before going public (`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit
-  `eec4ad1`); `specs/SPEC-0003-integer-gpt2.md` (section 6: one word, and where
-  the commitment is computed; sections 2, 11 and 12), `specs/SPEC-0001-claim.md` (open points); `research/evidence/sp1-findings.md`
-  (section H8), `research/evidence/README.md`, `attachments/README.md`; `research/runs/M1-exit-test.md`
-  (one block and its note).
-- `model/designs.py`, `model/model.py`, `model/m0_sp1.py` and `model/m1_runs.py` print what they printed
-  before. No guess in `model/designs.py` was replaced: what M2 measured is another kernel on other
-  operands than its design 1 estimate assumes, and a first figure, from another guest, for its
-  instructions per nonlinear value.
-- `README.md` had a table of run times of `scripts/test-all.sh` from milestone M1. The script now does
-  more, so the table gives the times of the M2 recording; M1's own figures stay in its transcript.
+Nothing outside the checkout, nothing with `sudo`. In a checkout that has run everything (transcript, section 5):
+`crates/sp1/target` 1.4G, the SP1 SDK compiled once more with its feature `profiling`, and `crates/guest/target`
+188M; cargo's own cache was not measured. The longest single run was the request of 16 + 16 tokens, 245.79 s.
+New: `crates/claim`, `crates/guest`, `crates/sp1`, `model/m2_guest.py`, `scripts/m2-exit-test.sh`,
+`scripts/m2-extra-runs.sh`, `tests/requests/gpt2-16x16.txt` and the transcript; the documents brought up to date.
+No guess in `model/designs.py` was replaced: what M2 measured is another kernel on other operands than its design
+1 estimate assumes, and a first figure, from another guest, for its instructions per nonlinear value.
 
 ### Not done, and limits
 
-- Nothing was proved. Cycle counts and prover gas are what SP1's executor reports.
-- One request, 32 positions, one machine. Wall times and memory are single runs.
-- The request of 512 + 512 tokens was not run in mode plain; its figure is a projection.
-- The guest was not tuned: the inner loop is as the compiler left it, the order of the loops is position
-  by position, the weights are hashed with SHA-256 as drafted. No unrolled, blocked or packed variant
-  was built, so nothing here says what a tuned design 1 would take.
-- SP1's cycle tracker gives cycles, not gas. How the prover gas divides between products and the rest
-  was not measured; one line of the derived figures gives the weights hash at the M0 rate.
-- The guest build is not pinned to the point of a reproducible program identity.
-- The public values hold a digest of the logits that only the tests need. A prover would drop it.
-- The forward pass also runs at the position of the last reply token, which the statement of SPEC-0001
-  does not need: one position of 32 here.
-- The encoding of the claim is the one of this build; SPEC-0001 still leaves it open.
+- Nothing was proved; cycle counts and prover gas are what SP1's executor reports. One request, 32 positions,
+  one machine; wall times and memory are single runs. The request of 512 + 512 tokens was not run in mode plain;
+  its figure is a projection.
+- The guest was not tuned (the inner loop as compiled, the loops position by position, the weights hashed with
+  SHA-256). No unrolled, blocked or packed variant was built, so nothing here says what a tuned design 1 would
+  take.
+- SP1's cycle tracker gives cycles, not gas: how the prover gas divides between products and the rest was not
+  measured. The guest build is not pinned to the point of a reproducible program identity.
+- The public values hold a digest of the logits that only the tests need. The forward pass also runs at the
+  position of the last reply token, which the statement of SPEC-0001 does not need: one position of 32 here.
+  The encoding of the claim is the one of this build; SPEC-0001 still leaves it open.
 
 ### Questions of direction
 
@@ -761,10 +607,6 @@ are those of milestones M0 and M1. The longest single run was the request of
   last reply position.
 - P-8 is still open: the guest hashes the weights with SHA-256, 7.0 % of this run's reported gas at the
   M0 rate (projected).
-
-### Next
-
-Milestone M3, the checked guest (`plan/BUILD-PLAN.md`).
 
 ## 22 Nov 2026: milestone M3, the checked guest
 
@@ -784,55 +626,44 @@ sketch. The tests show that honest hints pass and that the changed hints they tr
 
 ### Method
 
-- Read first, at the installed release (SP1 6.10.0, commit `d83ed91`), in the clone kept under the
-  ignored `attachments/raw/` and never built: where an input buffer lands in the guest's memory and how it
-  is aligned, the limits of the input region and of the guest's memory, what happens when a guest reads
-  past its input, how `SP1Stdin` takes a buffer, and the memory limit of the portable executor. What was
-  read is in `research/evidence/sp1-findings.md`, section H9.
+- Read first, at SP1 6.10.0 (`d83ed91`), in the clone that is never built: where an input buffer lands in the
+  guest's memory and how it is aligned, the limits of the input region and of the guest's memory, what happens
+  when a guest reads past its input, how `SP1Stdin` takes a buffer, and the memory limit of the portable executor
+  (`research/evidence/sp1-findings.md`, section H9).
 - Tests before the guest. A second implementation of the check in plain Python integers and hashlib
-  (`convert/intgpt2/checkref.py`) wrote the vectors `tests/vectors/check.txt` and, with the NumPy forward
-  pass, the digests of the hints of every request of the synthetic models
-  (`tests/fixtures/*.hints.txt`); it also runs mode checked as a whole on those models. Then
-  `crates/check` against the vectors, then natively on the synthetic models, then the guest, then the
-  real model.
-- The estimate for the full request was made before it was run, by hand, from the rates of the first run
-  of 16 + 16 tokens: about 2.2 x 10^10 cycles and four minutes in the executor (an estimate; no command
-  recorded it). `python3 -I model/m3_checked.py --project`, written afterwards, prints the same method:
-  2.286 x 10^10 cycles without the test digest (projected). The run then went up in steps, 64 + 64,
-  256 + 256, 384 + 384 during development (not recorded) and 512 + 512, with the memory of the executor
-  read after each.
-- Recorded as at M2: the code was committed first (`2500e3c`), the exit test and the further runs were
-  recorded in a fresh clone of that commit, the transcript and the documents were committed, and the
-  whole suite was recorded in a second fresh clone. No program or script changed after the first commit.
-  (Note added on 22 Nov 2026 with milestone M4: this item describes the first recording only. The
-  build of the guest was corrected afterwards and the record made again twice, from commits `bbdcc00`
-  and `5a35ee1`; the entry on the correction of M3 below has the account.)
+  (`convert/intgpt2/checkref.py`) wrote the vectors `tests/vectors/check.txt` and, with the NumPy forward pass,
+  the digests of the hints of every request of the synthetic models (`tests/fixtures/*.hints.txt`); it also runs
+  mode checked as a whole on those models. Then `crates/check` against the vectors, natively on the synthetic
+  models, then the guest, then the real model.
+- The estimate for the full request was made by hand before it was run, from the rates of the first run of
+  16 + 16 tokens: about 2.2 x 10^10 cycles and four minutes in the executor (no command recorded it).
+  `python3 -I model/m3_checked.py --project`, written afterwards, prints the same method: 2.286 x 10^10 cycles
+  without the test digest (projected). The run then went up in steps (64 + 64, 256 + 256, 384 + 384 during
+  development, not recorded, and 512 + 512), with the memory of the executor read after each.
+- Recorded as at M2: the code committed first (`2500e3c`), the exit test and the further runs recorded in a fresh
+  clone of that commit, the whole suite in a second fresh clone. (This describes the first recording only. The
+  build of the guest was corrected afterwards and the record made again twice, from commits `bbdcc00` and
+  `5a35ee1`: the entry on the correction of M3 below.)
 
 ### What was built
 
-- `crates/check` (new; `no_std`, no unsafe code): arithmetic in the field 2^61 - 1 with lazy reduction in
-  128-bit integers; the seed, a SHA-256 of a tag, the model commitment, the semantics identifier, the
-  prompt, the reply and the digest of all hints; the challenge vectors, two per check, every entry drawn
-  on its own from a hash of the seed and a label of the check; the check of a product with a weight
-  matrix and the two attention checks with their running sums; `Checked`, the implementation of the
-  trait `Products` that copies each result from the hints and checks it; the calls of the forward pass
-  for a request; and `Recording`, which writes the hints. `crates/model/src/forward.rs` did not change
-  and does not know about modes.
-- State across the three calls of the forward pass: the pass over a weight matrix is made at the first
-  product with that matrix and kept, and the running sum of a scores check and the per-position sums of
-  a mix check go on from call to call (the tests count the regions: one pass per matrix).
-- The guest in mode checked, in the order of `plan/ARCHITECTURE.md`: claim, weights and their hash, all
-  hints and their hash, then the seed, then the forward pass with every product checked, the arg-max
-  rule, the public values. It requires the exact number of hints and that all are used.
-- `intgpt2 witness` and `intgpt2 check` (`crates/host`): the native run that writes the hints, in the
-  same three calls as the guest, and the native run of the check. `intgpt2-sp1 execute --mode checked`.
-- `specs/SPEC-0002-checked-matmul.md` rewritten as a description of what was built: the field, the two
-  challenges, each check with the widths of its operands, the seed and the labels, the bounds, the
-  order, encoding and number of the hints. Still Draft.
-- `model/m3_checked.py` (figures of the runs), `model/m3_bounds.py` (the bound of every sum of the
-  check), `model/guest_loops.py` (the inner loops of the built guest, from its disassembly).
-- Nothing was installed for this milestone. `llvm-objdump`, which `model/guest_loops.py` calls, is part
-  of the `succinct` Rust toolchain installed at M0.
+- `crates/check` (new; `no_std`, no unsafe code): arithmetic in the field 2^61 - 1 with lazy reduction in 128-bit
+  integers; the seed, a SHA-256 of a tag, the model commitment, the semantics identifier, the prompt, the reply
+  and the digest of all hints; two challenge vectors per check, every entry drawn on its own from a hash of the
+  seed and a label of the check; the check of a product with a weight matrix and the two attention checks with
+  their running sums; `Checked`, the implementation of `Products` that copies each result from the hints and
+  checks it; the calls of the forward pass for a request; and `Recording`, which writes the hints.
+  `crates/model/src/forward.rs` did not change.
+- State across the three calls of the forward pass: the pass over a weight matrix is made at the first product
+  with that matrix and kept (one pass per matrix, which the tests count), and the running sums of the attention
+  checks go on from call to call.
+- The guest in mode checked, in the order of `plan/ARCHITECTURE.md`: claim, weights and their hash, all hints and
+  their hash, the seed, the forward pass with every product checked, the arg-max rule, the public values. It
+  requires the exact number of hints and that all are used.
+- `intgpt2 witness`, `intgpt2 check` and `intgpt2-sp1 execute --mode checked`; `specs/SPEC-0002-checked-matmul.md`
+  rewritten as a description of what was built (still Draft); `model/m3_checked.py`, `model/m3_bounds.py` (the
+  bound of every sum of the check) and `model/guest_loops.py` (the inner loops, from the disassembly, with the
+  `llvm-objdump` of the `succinct` toolchain installed at M0). Nothing was installed.
 
 ### What was measured
 
@@ -879,79 +710,47 @@ elements.
 
 ### The test suite
 
-`scripts/test-all.sh` has twelve steps now. New in it: the check in Rust against the Python vectors and
-on the synthetic models, the same check a second time in Python, the host's witness and native check, the
-guest in mode checked with the hints it must refuse, a build of `crates/check` for the guest target, the
-scripts `m3_bounds.py`, `m3_checked.py` and `guest_loops.py`, and as step 12 the M3 exit test. Recorded in
-a second fresh clone (`research/runs/M3-exit-test.md`, section 5; measured, one run each): the quick
-tests take 146.43 s as the first run in a fresh clone, which compiles the SP1 SDK twice, and 16.06 s once
-built; the whole suite takes 471.00 s once built, of which the M0 exit test printed 36 s for itself, the
-M1 exit test 118 s, the M2 exit test 251 s and the M3 exit test 49 s. `--quick` skips the last four
-steps: the full-size M0 runs and the M1, M2 and M3 exit tests. `scripts/m3-extra-runs.sh`, the runs up
-to 512 + 512 tokens, is not part of the suite and took 653 s. (These are the times of the third
-recording; the entry below says why there is more than one.)
-
-One thing to know when reading older records: the M2 exit test now runs the guest of M3, whose mode plain
-takes 24,116,716,849 cycles for the request of 16 + 16 tokens where the guest of M2 took 24,147,804,228
-(both measured). A note at the end of the M2 transcript says so.
+`scripts/test-all.sh` has twelve steps now; `--quick` skips the last four (the full-size M0 runs and the M1, M2
+and M3 exit tests). Recorded in a second fresh clone (`research/runs/M3-exit-test.md`, section 5; measured, one
+run each): the quick tests take 146.43 s as the first run in a fresh clone, which compiles the SP1 SDK twice, and
+16.06 s once built; the whole suite 471.00 s once built, of which the M0 exit test printed 36 s for itself, the M1
+exit test 118 s, the M2 exit test 251 s and the M3 exit test 49 s. `scripts/m3-extra-runs.sh`, the runs up to
+512 + 512 tokens, is not part of the suite and took 653 s. (Times of the third recording; the entry below says why
+there is more than one.) The M2 exit test now runs the guest of M3, whose mode plain takes 24,116,716,849 cycles
+for the request of 16 + 16 tokens where the guest of M2 took 24,147,804,228 (both measured).
 
 ### What changed in the documents and scripts
 
-- `model/designs.py` no longer holds guesses for the cost of the check, of the hints and of the other
-  values of GPT-2. It reads the measured rates from the recorded run through `model/m3_checked.py`. Its
-  formula for design 2 gained two terms, because the guest that was built does both: hashing the weights
-  file and deriving the challenges. For GPT-2 it prints the measured run. For Llama 3.1 8B the rates of
-  the check and of the hints are used as a projection (the field arithmetic and the hash are the same
-  code), and the cost per other value stays the assumption of 5 to 40, with the GPT-2 figure shown
-  beside it: Llama's other operations differ and it has no integer scheme. The guesses it replaced
-  (15, 10^9, 1.5 x 10^10) are kept under the names `GUESS_...` for one purpose: `model/m0_sp1.py` and
-  `model/m2_guest.py` report what was estimated at their milestones, and print the same figures as
-  before. Some of their lines changed their wording; notes at the end of the M0 and M2 transcripts say
-  which.
-- Every old value that `model/designs.py` printed was searched for in the tracked files. The design 2
-  figures for Llama 3.1 8B moved from the "1.5 x 10^5 to 2.7 x 10^5" that the documents had at the
-  fastest published rate to 2.05 x 10^5 to 3.33 x 10^5, and the summary "about 10^5" to "2 x 10^5 to
-  3 x 10^5": `README.md`,
-  `docs/README.md`, `docs/02-designs.md`, `docs/FAQ.md`, `docs/explainer.html`. The GPT-2 figures moved
-  from an estimate of 27 to 55 GPU-minutes at SP1's published rate to 47 minutes from the measured
-  cycles: `docs/02-designs.md`, `plan/ARCHITECTURE.md`, `docs/FAQ.md`. Design 3 and design 4 figures did
-  not change; a line with the GPT-2 cost per value was added to design 3.
-- Updated for what M3 found: `docs/04-zkvm-choice.md` ("Seen at milestone M3"),
-  `docs/05-open-questions.md` (Q1, Q2, Q3 and "What milestone M3 measured"), `plan/DECISIONS.md` (the cost
-  of the working choice beside P-8, a note under D-008), `plan/ARCHITECTURE.md`, `plan/BUILD-PLAN.md`,
-  `plan/ROADMAP.md`, the checklist before going public (`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit
-  `eec4ad1`), `crates/README.md`,
-  `tests/README.md`, `convert/README.md`, `CLAUDE.md` (a section on `crates/check` and mode checked),
-  `research/evidence/sp1-findings.md` (section H9).
-- Carried over from the verification of M2 and corrected here: the 7 instructions per multiply-add and
-  the cost per value are graded derived where a sentence called them measured (`plan/ROADMAP.md`,
-  `plan/ARCHITECTURE.md`); the inner loop now has a command that prints it; the executor's memory in
-  the M2 runs is described as single runs that vary, not as "stayed at 5.30 GB" or "does not grow"
-  (`docs/04-zkvm-choice.md`, `plan/ARCHITECTURE.md`); the 9,854,525,072 bytes of the M0 case inside the
-  M2 suite are beside the other figures for that case (`docs/04-zkvm-choice.md`); the rows of the cost
-  table that assume rented RTX 5090 cards are named correctly (`plan/ARCHITECTURE.md`); `docs/README.md`
-  describes `docs/04` by all it holds; the link to
-  GPT-2's licence is to the pinned commit (`docs/06-sources.md`); the comment in `crates/model/Cargo.toml`
-  is current; `README.md` says that a shell that does not read the profile needs `scripts/env.sh`.
+- `model/designs.py` no longer holds guesses for the cost of the check, of the hints and of the other values of
+  GPT-2: it reads the measured rates from the record through `model/m3_checked.py`. Its formula for design 2
+  gained two terms that the built guest does, hashing the weights file and deriving the challenges. For Llama 3.1
+  8B the rates of the check and of the hints are used as a projection (same field arithmetic and hash), and the
+  cost per other value stays the assumption of 5 to 40, with the GPT-2 figure beside it. The guesses it replaced
+  (15, 10^9, 1.5 x 10^10) stay under the names `GUESS_...`, so that `model/m0_sp1.py` and `model/m2_guest.py`
+  print what was estimated at their milestones.
+- Figures moved in every document that quoted them: design 2 for Llama 3.1 8B from 1.5 x 10^5 to 2.7 x 10^5 at the
+  fastest published rate to 2.05 x 10^5 to 3.33 x 10^5, the summary "about 10^5" to "2 x 10^5 to 3 x 10^5"; GPT-2
+  from an estimate of 27 to 55 GPU-minutes at SP1's published rate to 47 minutes from the measured cycles. Design 3
+  and design 4 figures did not change.
+- Carried over from the verification of M2: rates graded derived where a sentence called them measured; the inner
+  loop has a command that prints it; the executor's memory in the M2 runs is described as single runs that vary;
+  the 9,854,525,072 bytes of the M0 case inside the M2 suite stand beside the other figures for that case.
 
 ### Not done, and limits
 
-- Nothing was proved. Cycle counts and prover gas are what SP1's executor reports.
-- No security argument, and no tamper test on GPT-2 124M: the wrong hints tried are on small synthetic
-  models. The full set is milestone M4.
-- One model, one machine. Wall times and memory are single runs.
+- Nothing was proved; cycle counts and prover gas are what SP1's executor reports. One model, one machine; wall
+  times and memory are single runs.
+- No security argument, and no tamper test on GPT-2 124M: the wrong hints tried are on small synthetic models.
+  The full set is milestone M4.
 - Design 1 was not run on the full request: the factor of 38.9 compares a projection with a measurement.
-- Nothing was tuned: the loops are as compiled, the running sum of the scores check is reduced at every
-  step (50 instructions per entry), the code outside the products is that of M1, the hash is SHA-256.
-- SP1's cycle tracker gives cycles, not gas: the gas of the hashes is projected from the M0 rate, and
-  how the rest of the gas divides was not measured.
-- The guest build is not pinned to the point of a build that is the same on every machine. (This entry
-  first said here that the program holds the path of its checkout and that the reported gas had been
-  seen to differ between two checkouts, as an observation without a record. That was the fault the
-  verification of the milestone then found; the entry below has the cause and the correction.)
-- A failed check is a panic, exit code 1. SP1 uses exit code 3 for a prover's bad input. Not looked into.
-- The public values still hold the digest of the logits that only the tests need: 3.94 % of the cycles of
-  the full request.
+- Nothing was tuned: the loops are as compiled, the running sum of the scores check is reduced at every step (50
+  instructions per entry), the code outside the products is that of M1, the hash is SHA-256.
+- SP1's cycle tracker gives cycles, not gas: the gas of the hashes is projected from the M0 rate, and how the rest
+  of the gas divides was not measured.
+- The guest build is not pinned to the point of a build that is the same on every machine (the entry below).
+- A failed check is a panic, exit code 1; SP1 uses exit code 3 for a prover's bad input. Not looked into.
+- The public values still hold the digest of the logits that only the tests need: 3.94 % of the cycles of the
+  full request.
 
 ### Questions of direction
 
@@ -962,10 +761,6 @@ takes 24,116,716,849 cycles for the request of 16 + 16 tokens where the guest of
 - Whether a failed check should halt with SP1's exit code for a prover's bad input, and what the exit
   code is to mean for a proof.
 - Q8 and Q9: the security argument for the check, which the measurements do not touch.
-
-### Next
-
-Milestone M4, the tamper tests (`plan/BUILD-PLAN.md`).
 
 ## 22 Nov 2026: milestone M3 corrected after its verification: the guest program and the folder of the checkout
 
@@ -1010,17 +805,13 @@ before the correction, built in two folders whose paths have 127 and 135 charact
 152 characters, is one file of 204,360 bytes with one SHA-256, and reports 4,557,022,592 PGU in all
 three (measured; sections 2, 5 and 8).
 
-**What was built for it.**
-
-- Tests first: `crates/sp1/tests/program.rs`. Before the first step, a test that the program holds
-  neither the repository root nor the home directory, cargo's home or rustup's home; it failed on the
-  program as it was. Before the second step, tests that the program names the sources of the three
-  crates by their place in the guest's workspace, that the three links are there, and that the package
-  keys of the two workspaces are equal; they failed on the program of the first step.
-- `intgpt2-sp1 program` prints the size and the SHA-256 of the guest's file. `scripts/m3-exit-test.sh`
-  and `scripts/m3-extra-runs.sh` print that line, so a record names the program its figures belong to.
-  After the first step the command also printed a digest of what the executor loads from the file,
-  because the files still differed; the second step made that unnecessary and it was taken out.
+**What was built for it.** Tests first, in `crates/sp1/tests/program.rs`: before the first step, a test that the
+program holds neither the repository root nor the home directory, cargo's home or rustup's home (it failed on the
+program as it was); before the second, tests that the program names the sources of the three crates by their place
+in the guest's workspace, that the three links are there, and that the package keys of the two workspaces are equal
+(they failed on the program of the first step). `intgpt2-sp1 program` prints the size and the SHA-256 of the
+guest's file, and the exit test and the further runs print that line, so a record names the program its figures
+belong to.
 
 **The record.** `research/runs/M3-exit-test.md` is now its third recording: sections 1 to 4 in a fresh
 clone of commit `5a35ee1`, the rest in a second fresh clone in a folder with a longer path. Its head
@@ -1045,58 +836,33 @@ projected to take (`python3 -I model/m3_checked.py`). The table of the entry abo
 the test suite were brought up to the third recording. The suite now also runs the five tests of
 `crates/sp1/tests/program.rs`, in step 8 and in the M2 and M3 exit tests.
 
-**What changed in the documents.** The two gas figures and the wall times and memory of the runs,
-wherever they were quoted: `README.md`, `docs/02-designs.md`, `docs/04-zkvm-choice.md`,
-`docs/05-open-questions.md`, `plan/ARCHITECTURE.md`, `specs/SPEC-0002-checked-matmul.md` (one row of its
-table of measurements; still Draft, nothing else in it changed) and this log; the run times of the suite
-in `README.md`; the status of M3 in `plan/BUILD-PLAN.md`. `docs/05-open-questions.md` no longer says that
-the executor's memory stayed under half of the machine's. New text: `crates/README.md` ("The guest
-program and the folder of the checkout", and the guest's workspace in the table above it),
-`research/evidence/sp1-findings.md` (section H10), a row in `docs/04-zkvm-choice.md` ("Seen at milestone
-M3"), a row and a paragraph in `README.md`, risk 4 of `plan/ARCHITECTURE.md`, a section for milestone M3
-in `docs/06-sources.md`, and a note at the end of `research/runs/M2-exit-test.md`.
+The two gas figures, the wall times and the memory were corrected wherever they were quoted, and the cause is
+written up in `crates/README.md` ("The guest program and the folder of the checkout") and
+`research/evidence/sp1-findings.md`, section H10.
 
 **Not done, and limits.**
 
-- Not SP1's reproducible build, which compiles in Docker. Nothing was tried on another machine, another
-  operating system or another build of the toolchain, and no verification key was computed: whether the
-  program has one identity everywhere is still open (`plan/ARCHITECTURE.md`, risk 4).
-- Why cargo's hash for a package outside the workspace depends on the folder was not read in cargo's
-  source. That it did, and that it does not for the packages now inside, is what the builds show.
-- The links are symbolic links in the repository. A checkout on a system that does not make them, as
-  git on Windows may not, does not build the guest. Not tried.
-- How many `StateBump` rows a run has is not in SP1's report, so the cause is what the source says and
-  what the tests agree with, not a count of rows.
-- The guests of `spike/m0` are built as before, and so was the guest of M2 in its record. Whether their
-  gas figures depend on the folder in the last digit was not tried.
-- `CLAUDE.md` was not changed. Its lines on the three workspaces still hold; they do not mention the
-  links of `crates/guest`.
-- Nothing was installed for this correction.
+- Not SP1's reproducible build, which compiles in Docker. Nothing was tried on another machine, operating system
+  or build of the toolchain, and no verification key was computed: whether the program has one identity
+  everywhere is still open (`plan/ARCHITECTURE.md`, risk 4).
+- Why cargo's hash for a package outside the workspace depends on the folder was not read in cargo's source; the
+  builds show that it did, and that it does not for the packages now inside.
+- The links are symbolic links. A checkout on a system that does not make them, as git on Windows may not, does
+  not build the guest. Not tried.
+- How many `StateBump` rows a run has is not in SP1's report: the cause is what the source says and what the tests
+  agree with, not a count of rows.
+- The guests of `spike/m0`, and the guest of M2 in its record, are built as before; whether their gas figures
+  depend on the folder in the last digit was not tried.
 
 ## 22 Nov 2026: milestone M3, one figure of the earlier recordings left in a note of the record
 
-**What was wrong.** A further check of the record of M3, made from clean checkouts and not recorded in
-this repository, found one figure in `research/runs/M3-exit-test.md` that the output recorded beside it
-does not give. The notes of section 3 said that the request of 512 + 512 tokens is projected at 268 s in
-the executor at the rate of the run of 16 + 16 tokens. That is what the first two recordings printed
-(`git show f545b4f:research/runs/M3-exit-test.md` and `git show 12d8518:research/runs/M3-exit-test.md`,
-the line "executor time at the rate of this run"). Each recording runs that request anew and takes the
-rate from the wall time of its run, and the third recording prints 270 s (projected; the block above
-the note, and `python3 -I model/m3_checked.py --project`). The note was not brought up to the third
-recording with the block.
-
-**Corrected.** The note now says 270 s. Nothing was run again and nothing else changed: no other tracked
-file quoted the figure, and the scripts under `model/` read the lines that a run prints, not the notes.
-`python3 -I model/m3_checked.py`, the same with `--project`, and `python3 -I model/designs.py` print the
-same output before and after the change.
-
-**Looked for more of the kind.** Every value of three or more digits that a recorded block of the first
-or the second recording held and no recorded block of the third holds was searched for in the notes of
-the transcript and in the other tracked documents and scripts. Besides this one, what it found is either
-a place where the recordings are compared and named as such, or another figure that happens to have the
-same digits, most of them figures of the earlier milestones; each was read. The search was made by hand
-and is not a script of the repository. It does not find a note that quotes a value
-which changed in one block and still stands in another.
+Corrected: a note in section 3 of `research/runs/M3-exit-test.md` projected the request of 512 + 512 tokens at
+268 s in the executor, the figure of the first two recordings (`git show f545b4f:research/runs/M3-exit-test.md`
+and `git show 12d8518:research/runs/M3-exit-test.md`, the line "executor time at the rate of this run"). Each
+recording takes the rate from its own run, and the third prints 270 s (projected; `python3 -I model/m3_checked.py
+--project`). The note now says 270 s; nothing else changed, and the scripts under `model/` print the same. A search
+by hand for other values of three or more digits that only the first two recordings held found none in a note:
+the rest were comparisons of the recordings named as such, or other figures with the same digits.
 
 ## 22 Nov 2026: milestone M4, the tamper tests
 
@@ -1119,52 +885,38 @@ found something the guest accepts and must not.
 
 ### Method
 
-- Read first, at the installed release (SP1 6.10.0, commit `d83ed91`), in the clone kept under the
-  ignored `attachments/raw/` and never built: how a panic of the guest ends, what the halt commits, how
-  the executor takes the exit code and the guest's standard error, where the exit code enters the
-  report, the exit code for a prover's bad input and the comment on what should use it, and which exit
-  codes SP1's verifiers accept. File and line for each: `research/evidence/sp1-findings.md`, section
-  H11.
-- The reason is part of every test. A case passes only if the native run of the guest's steps refuses
-  it for the expected reason, the guest ends with exit code 1, it commits no public values, and its
-  panic is raised in the expected source file with the expected message, word for word
-  (`stop_faults` in `crates/sp1/src/tamper.rs`). A test holds the harness to that: the same stopped run
-  is held against other reasons (another position, another product, another block, the commitment, the
-  count of the hints, the top-token rule) and must not pass for any
-  (`a_stop_for_another_reason_does_not_pass`).
-- Which check a changed hint must fail is not asked of the check. The order of the hints was written
-  out a second time from `SPEC-0002`, section 8, and from nothing else (`Layout` in
-  `crates/host/src/tamper.rs`); the index of a hinted value gives its product, block, head and
-  position, and that check must be the first to fail. A test compares the order with the products the
-  forward pass asks for, on every request of the synthetic models.
-- The places were chosen natively before any guest run was spent on them: `intgpt2 tamper` makes the
-  cases of a request and runs the guest's steps natively on each, in seconds. The cases are ordered so
-  that the guest stops early in the cheap ones: a failed commitment stops it after 13.38 % of the
-  cycles of an accepted run, a failed top-token rule after 98.83 % to 99.16 % (derived,
-  `python3 -I model/m4_tamper.py`).
-- Recorded as at M2 and M3: the code was committed first (`fd0884a`), the exit test and the blocks
-  recorded again were recorded in a fresh clone of that commit, the transcript and the documents were
-  committed, and the whole suite was recorded in a second fresh clone.
+- Read first, at SP1 6.10.0 (`d83ed91`), in the clone that is never built: how a panic of the guest ends, what the
+  halt commits, how the executor takes the exit code and the guest's standard error, where the exit code enters
+  the report, the exit code for a prover's bad input and the comment on what should use it, and which exit codes
+  SP1's verifiers accept (`research/evidence/sp1-findings.md`, section H11, with file and line).
+- The reason is part of every test. A case passes only if the native run of the guest's steps refuses it for the
+  expected reason, the guest ends with exit code 1, it commits no public values, and its panic is raised in the
+  expected source file with the expected message, word for word (`stop_faults` in `crates/sp1/src/tamper.rs`).
+  The same stopped run is held against other reasons (another position, product, block, the commitment, the count
+  of the hints, the top-token rule) and must pass for none (`a_stop_for_another_reason_does_not_pass`).
+- Which check a changed hint must fail is not asked of the check: the order of the hints was written out a second
+  time from `SPEC-0002`, section 8, alone (`Layout` in `crates/host/src/tamper.rs`). The index of a hinted value
+  gives its product, block, head and position, and that check must be the first to fail. A test compares the order
+  with the products the forward pass asks for, on every request of the synthetic models.
+- The places were chosen natively first, in seconds (`intgpt2 tamper`). The cases are ordered so that the guest
+  stops early in the cheap ones: a failed commitment stops it after 13.38 % of the cycles of an accepted run, a
+  failed top-token rule after 98.83 % to 99.16 % (derived, `python3 -I model/m4_tamper.py`).
+- Recorded as at M2 and M3: the code committed first (`fd0884a`), the exit test recorded in a fresh clone of that
+  commit, the whole suite in a second fresh clone.
 
 ### What was built
 
-- `crates/host/src/tamper.rs` (new): `Layout`, the order of the hints from the specification; `Reason`,
-  the requirement of the guest that a run does not meet, with the message the guest must give for it;
-  `Base::cases`, 29 cases made from a request the guest accepts; `native`, the guest's steps run
-  natively on changed inputs, which names the first requirement that fails in the guest's order;
-  `downstream`, the forward pass with every product taken from the hints and none checked, as three
-  digests; `sweep`, which changes hinted values one at a time in four ways; a small seeded generator.
-  Commands `intgpt2 tamper` and `intgpt2 sweep`.
-- `crates/sp1/src/lib.rs`: every run captures the guest's standard error (SP1 hands over its last
-  2 KiB through a channel) and `parse_panic` reads the file, the line and the message of a panic out
-  of it. `Run::exit_code` returns nothing for a run without gas estimation (see "What was found").
-- `crates/sp1/src/tamper.rs` (new): runs a case natively and in the guest and says what does not
-  match. Command `intgpt2-sp1 tamper`, one `CASE` line per case with the change, the expected reason,
-  the reason the native run found, what the guest did, and the cycles and prover gas the guest ran
-  before it ended; a `TAMPER` line with the counts.
-- Tests: `crates/host/tests/tamper.rs`, 11 tests, natively on the synthetic models;
-  `crates/sp1/tests/tamper.rs`, 7 tests, in the guest (the counts are in the transcript, section 2).
-- `scripts/m4-exit-test.sh`; step 13 of `scripts/test-all.sh`; `model/m4_tamper.py`.
+- `crates/host/src/tamper.rs`: `Layout`; `Reason`, the requirement of the guest that a run does not meet, with the
+  message the guest must give for it; `Base::cases`, 29 cases made from a request the guest accepts; `native`, the
+  guest's steps run natively on changed inputs, naming the first requirement that fails in the guest's order;
+  `downstream`, the forward pass with every product taken from the hints and none checked, as three digests;
+  `sweep`, which changes hinted values one at a time in four ways. Commands `intgpt2 tamper` and `intgpt2 sweep`.
+- `crates/sp1`: every run captures the guest's standard error (SP1 hands over its last 2 KiB) and `parse_panic`
+  reads the file, line and message of a panic; `Run::exit_code` returns nothing for a run without gas estimation.
+  `intgpt2-sp1 tamper` prints one `CASE` line per case, with the cycles and prover gas the guest ran before it
+  ended, and a `TAMPER` line with the counts.
+- Tests: `crates/host/tests/tamper.rs`, 11, natively; `crates/sp1/tests/tamper.rs`, 7, in the guest.
+  `scripts/m4-exit-test.sh`, step 13 of `scripts/test-all.sh`, `model/m4_tamper.py`.
 
 ### What was found
 
@@ -1228,117 +980,62 @@ found something the guest accepts and must not.
 
 ### The test suite
 
-`scripts/test-all.sh` has thirteen steps now. New in it: the native side of the tamper cases and the
-sweep, in step 6, with overflow checks and optimised; the tamper cases and the sample in the guest, in
-step 8; `model/m4_tamper.py` in step 1; and as step 13 the M4 exit test. `--quick` runs the tamper tests
-on the synthetic models and skips the last five steps. The exit test, as the first run in a fresh clone,
-took 814.34 s, of which the command that runs the 29 cases in the guest is 670.36 s, with a peak memory
-footprint of 5.57 GB (measured, one run; `research/runs/M4-exit-test.md`, section 2; the GB derived). Recorded in a second
-fresh clone (section 4 of that file; measured, one run each): the quick tests take 189.74 s as the first
-run in a fresh clone, which compiles the SP1 SDK twice, and 45.43 s once built, where they took 16.06 s
-at milestone M3; the whole suite takes 1294.56 s once built, of which the M0 exit test printed 37 s for
-itself, the M1 exit test 120 s, the M2 exit test 270 s, the M3 exit test 65 s and the M4 exit test
-755 s. Inside the suite, in the second clone, each of the 29 cases had the outcome, the cycles and the
-prover gas it had in the first (a block of section 4 compares them).
+`scripts/test-all.sh` has thirteen steps now; `--quick` runs the tamper tests on the synthetic models and skips the
+last five steps. The exit test, as the first run in a fresh clone, took 814.34 s, of which the command that runs the
+29 cases in the guest is 670.36 s, with a peak memory footprint of 5.57 GB (measured, one run;
+`research/runs/M4-exit-test.md`, section 2; the GB derived). In a second fresh clone (section 4; measured, one run
+each): the quick tests take 189.74 s as the first run and 45.43 s once built, where they took 16.06 s at M3; the
+whole suite 1294.56 s once built, of which the M0 exit test printed 37 s for itself, the M1 exit test 120 s, the M2
+exit test 270 s, the M3 exit test 65 s and the M4 exit test 755 s. Each of the 29 cases had the same outcome,
+cycles and prover gas in both clones.
 
 ### Corrections carried over from the verification of M3
 
-Ten small items that the verification of M3 found and did not hold the milestone for. No recorded
-output in `research/runs/` was edited; where a correction changed a line that a script prints, the
-block was recorded again (`research/runs/M4-exit-test.md`, section 5) and a note added to the older
-transcript.
+Ten small items. No recorded output was edited; where a correction changed a line that a script prints, the block
+was recorded again (`research/runs/M4-exit-test.md`, section 5) and a note added to the older transcript.
 
-1. `README.md` and `docs/README.md` gave design 2 for Llama 3.1 8B as 2 x 10^5 to 3 x 10^5 without
-   the basis. They now say that this is at the fastest published prover rate, which its vendor reports
-   of its own system (asserted), and give the range at SP1's published rate, 9 x 10^5 to 1.5 x 10^6
-   (projected; both are lines of `python3 -I model/designs.py`).
-2. Sentences that called a rate measured where the tables grade it derived from measured cycles:
-   `docs/02-designs.md` (the introduction, the rows of its assumptions table, and the places that
-   quote the 19.08 cycles per nonlinear value), `docs/explainer.html`, the M3 row of
-   `plan/BUILD-PLAN.md`, two back-references in `docs/05-open-questions.md`, and the grade column of
-   the design 2 row in `README.md`. They say "derived from the cycles measured" now.
-3. `docs/02-designs.md` has, beside its table of GPU time per zkVM and beside its measured table, the
-   sentence the other documents have: this is not a benchmark of those zkVMs, and none of them was run
-   to produce it.
-4. `docs/02-designs.md`, `docs/04-zkvm-choice.md` and the output of `model/m3_checked.py` stated as fact
-   that a cycle of mode checked costs more gas because more of its instructions are multiplications
-   and SHA-256 rows. The split of the gas was never measured: SP1 reports gas for a whole run. They
-   now say what the figures show, 0.983 PGU per cycle for the rest of the short checked run with its
-   three hashes taken out at the rate of the M0 run (projected), and call the cause an explanation
-   that was not measured. The same script printed the line on mode plain with the guest of M3 twice;
-   it prints it once and says two runs gave the same counts. The block is recorded again and
-   `research/runs/M3-exit-test.md` has a note (its section 9).
-5. `docs/04-zkvm-choice.md` gave the estimate of 1.3 x 10^10 to 2.6 x 10^10 cycles for design 2 in the
-   present tense. It is labelled as the estimate before M3 now, with the measured 22,108,731,834
-   beside it.
-6. `plan/ARCHITECTURE.md` said that a false claim passes one check with probability about 2^-122, and
-   that hashing the hints before deriving challenges is necessary for the check to be sound, while its
-   own risk list says the word is not used. Both are worded as working assumptions of a Draft that
-   claims nothing about the build.
-7. This file, the first entry on M3: the item "Recorded as at M2" said the record was made at
-   `2500e3c` and that no program or script changed after the first commit. A note in brackets marks it
-   as describing the first recording.
-8. `research/evidence/sp1-findings.md`, section H10, said that the guest's code crosses one boundary
-   of 2^16 bytes and named `llvm-objdump -h` without recorded output. `python3 -I model/guest_loops.py
-   --sections` now prints the section table and the count; its output is recorded
-   (`research/runs/M4-exit-test.md`, section 5): the read-only data lies before the code, and one
-   multiple of 2^16 lies inside the code (measured from the table; the count derived).
-9. `docs/FAQ.md` said each of three reasons to stop has a stop rule in `plan/BUILD-PLAN.md`. The plan
-   has none for the third, the security argument; the FAQ says so now. No stop rule was added.
-10. `spike/m0/field/src/lib.rs`, line 5, spoke of the library that milestone M3 will build. It is
-    reworded, with the same number of lines, and `scripts/m0-exit-test.sh` prints the cycles and the
-    gas of the record of M0 afterwards: every `RESULT` line of the run, without its times, is a line
-    of `research/runs/M0-exit-test.md` (recorded: section 5 of the M4 transcript).
+1. Design 2 for Llama 3.1 8B, 2 x 10^5 to 3 x 10^5, is now said to be at the fastest published prover rate, which
+   its vendor reports of its own system (asserted), beside the range at SP1's published rate, 9 x 10^5 to
+   1.5 x 10^6 (projected; both lines of `python3 -I model/designs.py`).
+2. Rates graded derived from measured cycles where a sentence called them measured (among them the 19.08 cycles
+   per nonlinear value).
+3. `docs/02-designs.md` says beside its tables of GPU time per zkVM that this is not a benchmark of those zkVMs,
+   none of which was run to produce it.
+4. `docs/02-designs.md`, `docs/04-zkvm-choice.md` and `model/m3_checked.py` stated as fact that a cycle of mode
+   checked costs more gas because more of its instructions are multiplications and SHA-256 rows. The split of the
+   gas was never measured. They now give 0.983 PGU per cycle for the rest of the short checked run with its three
+   hashes taken out at the M0 rate (projected), and call the cause an explanation that was not measured.
+5. The estimate of 1.3 x 10^10 to 2.6 x 10^10 cycles for design 2 is labelled as the estimate before M3, with the
+   measured 22,108,731,834 beside it.
+6. `plan/ARCHITECTURE.md` said that a false claim passes one check with probability about 2^-122, and that hashing
+   the hints before deriving challenges is necessary for soundness; both are now working assumptions of a Draft.
+7. The first entry on M3 in this log has a note that its item "Recorded as at M2" describes the first recording.
+8. Section H10 said that the guest's code crosses one boundary of 2^16 bytes without recorded output.
+   `python3 -I model/guest_loops.py --sections` now prints the section table and the count, recorded: the
+   read-only data lies before the code, and one multiple of 2^16 lies inside the code (measured; count derived).
+9. `docs/FAQ.md` said each of three reasons to stop has a stop rule; the plan has none for the security argument.
+10. A comment in `spike/m0/field/src/lib.rs`, line 5, was reworded with the same number of lines, and every
+    `RESULT` line of the M0 exit test, without its times, is still a line of `research/runs/M0-exit-test.md`.
 
-Decision P-8 in `plan/DECISIONS.md` was not touched.
-
-### What was installed
-
-Nothing new. The record was made with the tools of milestone M0 and the set-up of milestone M1, which
-downloads GPT-2 124M into the ignored `attachments/raw/gpt2/` of each clone.
-
-### What changed in the documents and scripts
-
-- New: `research/runs/M4-exit-test.md`; `crates/host/src/tamper.rs`, `crates/sp1/src/tamper.rs` and
-  their tests; `scripts/m4-exit-test.sh`; `model/m4_tamper.py`.
-- `research/evidence/sp1-findings.md`: section H11, how a guest that stops reaches the host, exit
-  code 3, and what follows for M5 and M6.
-- `specs/SPEC-0002-checked-matmul.md` (still Draft): what the guest says when a check fails
-  (section 4.4); which of its requirements no input can reach (section 8); the tamper tests and what a
-  tamper test cannot show (section 13); the open point on exit codes, with SP1's comment (section 14).
-- `plan/DECISIONS.md`: P-9, pending, which exit code a failed check ends with. A new row; nothing
-  decided.
-- `crates/README.md`: why the guest stops and how the host reads it; the section "Tamper tests" with
-  the table of cases. `tests/README.md`: the tamper tests add no data.
-- `CLAUDE.md`: a section "Tamper tests (milestone M4)"; the lines of the layout; and one item that the
-  correction of M3 left out, on the three symbolic links of `crates/guest`,
-  `crates/sp1/tests/program.rs` and the `PROGRAM` line.
-- Status and results: `README.md` (status, "What has been run", repository map, how to run the tests,
-  run times), `docs/README.md`, `docs/02-designs.md`, `docs/04-zkvm-choice.md` ("Seen at milestone
-  M4"), `docs/05-open-questions.md` (Q24, "What milestone M4 showed"), `docs/06-sources.md`,
-  `docs/FAQ.md`, `plan/ARCHITECTURE.md`, `plan/BUILD-PLAN.md`, `plan/ROADMAP.md`.
-- Notes in `research/runs/M2-exit-test.md` and `research/runs/M3-exit-test.md`; nothing recorded there
-  was changed.
-- `model/designs.py` was not changed: this milestone measures none of its guesses, and its output is
-  the same before and after.
+Nothing was installed. New: `crates/host/src/tamper.rs`, `crates/sp1/src/tamper.rs` and their tests,
+`scripts/m4-exit-test.sh`, `model/m4_tamper.py`, the transcript, section H11 of the SP1 findings, pending decision
+P-9 (which exit code a failed check ends with) and sections 4.4, 8, 13 and 14 of SPEC-0002 (still Draft).
+`model/designs.py` was not changed: this milestone measures none of its guesses.
 
 ### Not done, and limits
 
-- Nothing was proved. Whether a proof of a tampered run can be made, what it would look like, and that
-  a verifier rejects it, is M5. Everything said here about proofs and verifiers was read in SP1's
-  source, not run.
-- No security argument. The changes tried are small steps and values from a seeded generator that
-  knows nothing of the challenges. A tamper test cannot show that no wrong value passes.
-- One request on GPT-2 124M, of 16 + 16 tokens. The request of 512 + 512 tokens was not tampered with.
-- One change per case, apart from the claim about another model.
-- The claims the guest refuses before it reads a hint (another semantics identifier, bytes that are not
-  a claim, a token id outside the vocabulary, too many positions, a weights file that is not valid)
-  are tested with their messages on a synthetic model, not on GPT-2 124M.
-- The guest's message for the top-token rule does not say which reply token failed; the native run
-  does. The guest was not changed for it.
-- One machine, one operating system. The messages of a panic are read as SP1 6.10.0 and the Succinct
-  Rust toolchain of that release write them; another release may write them otherwise, and the tests
-  would then fail rather than pass by mistake.
+- Nothing was proved. Whether a proof of a tampered run can be made, and that a verifier rejects it, is M5; what
+  is said here about proofs and verifiers was read in SP1's source, not run.
+- No security argument. The changes tried are small steps and values from a seeded generator that knows nothing
+  of the challenges. A tamper test cannot show that no wrong value passes.
+- One request on GPT-2 124M, of 16 + 16 tokens; the request of 512 + 512 tokens was not tampered with. One change
+  per case, apart from the claim about another model.
+- The claims the guest refuses before it reads a hint (another semantics identifier, bytes that are not a claim, a
+  token id outside the vocabulary, too many positions, a weights file that is not valid) are tested with their
+  messages on a synthetic model, not on GPT-2 124M.
+- The guest's message for the top-token rule does not say which reply token failed; the native run does.
+- One machine, one operating system. The messages of a panic are read as SP1 6.10.0 and its Rust toolchain write
+  them; another release may write them otherwise, and the tests would then fail rather than pass by mistake.
 - The time this milestone took was not measured.
 
 ### Questions of direction
@@ -1362,55 +1059,26 @@ P-8 and P-9.
 
 ## 22 Nov 2026: milestone M4, summary sentences of the tamper tests reworded after its verification
 
-**What was wrong.** A check of the record of M4, made from clean checkouts and not recorded in this
-repository, found summary sentences that give the result of the tamper tests as a rule about the guest,
-of the form "a changed weight, prompt token, reply token or hint makes it stop, for the reason it
-should". The record holds something narrower: a list of cases, 27 changed inputs on GPT-2 124M, each of
-which the guest refused for the expected reason (measured; `research/runs/M4-exit-test.md`, section 2).
-Each of the sentences had its limit in the same or the next paragraph, and none claimed a security
-level; the form was still that of a rule. One of them, in `plan/ARCHITECTURE.md`, said that each of
-the guest's requirements stops it on GPT-2 124M. The cases there reach the commitment, the two
-requirements on the count of the hints, the check, at the places the cases name, and the top-token
-rule. They do not reach the other requirements of the list in `crates/README.md`, "What the guest
-does": that the first input is a claim, that it names the semantics `intgpt2-v1`, that the file is a
-valid weights file, and that token ids and the number of positions are ones the model accepts. Those
-are tested on a synthetic model, each with its message (`every_refusal_of_a_claim_says_why` in
-`crates/sp1/tests/tamper.rs`).
+**What was wrong.** A check of the record of M4 from clean checkouts found summary sentences that give the result
+of the tamper tests as a rule about the guest ("a changed weight, prompt token, reply token or hint makes it stop,
+for the reason it should"). The record holds something narrower: 27 changed inputs on GPT-2 124M, each refused for
+the expected reason (measured; `research/runs/M4-exit-test.md`, section 2). One sentence, in
+`plan/ARCHITECTURE.md`, said that each of the guest's requirements stops it on GPT-2 124M. The cases there reach the
+commitment, the two requirements on the count of the hints, the check at the places the cases name, and the
+top-token rule; not that the first input is a claim, that it names the semantics `intgpt2-v1`, that the file is a
+valid weights file, or that token ids and the number of positions are ones the model accepts. Those are tested on
+a synthetic model, each with its message (`every_refusal_of_a_claim_says_why` in `crates/sp1/tests/tamper.rs`).
 
-**Corrected.** The sentences now say what was run: in each of the 27 cases tried the guest stopped for
-the reason the change implies, and that shows nothing about changes that were not tried. Where:
-
-- `README.md`, the status paragraph.
-- `docs/README.md`, item 10 of "The research in ten lines".
-- `docs/02-designs.md`, the paragraph on what engineering is left.
-- `docs/05-open-questions.md`, the opening paragraph; and under "What milestone M4 showed", "Not done",
-  the item on what was not run on GPT-2 124M, which now says which requirements the cases reach, adds
-  the weights file that is not valid, and says "a synthetic model" where it said "the synthetic
-  models": the test of the messages reads one of them.
-- `docs/FAQ.md`, "What happens when the guest is given something false?": the answer begins with the
-  cases that were tried and is in the past tense, with the count of cases beside each kind of change.
-- `plan/ARCHITECTURE.md`, the opening paragraph; and after "Data flow" the paragraph that began "Shown
-  at milestone M4", which now names the requirements that were run on GPT-2 124M and those that were
-  not, with its list of steps in the past tense. The list said of a changed hinted value that the
-  check of its place fails "and no other"; the guest stops at the first check that fails, so it now
-  says that the check which failed was the one of that place and that the guest named it.
-
-Nothing was run again. No program, script, test or recorded block was changed, and no figure: the
-count of 27 and the counts by kind of change, 3, 3, 6 and 15, are the ones the documents already
-quoted, as `python3 -I model/m4_tamper.py` prints them from the record ("expected to be refused: 27";
-"weight 3, hint 15, prompt 3, reply 6"). That script, the same with `--control`,
-`python3 -I model/m3_checked.py` and `python3 -I model/designs.py` print the same output before and
-after the change.
-
-**Looked for more of the kind.** The tracked documents were searched for sentences on the tamper tests
-with the words "stops", "makes it stop", "makes the guest fail", "for the reason it should", "says
-why" and "says which", and each was read. Left as they are: the tables of results in `README.md` and
-`docs/05-open-questions.md`, the row of M4 in `plan/BUILD-PLAN.md`, the table of cases in
-`crates/README.md`, the earlier entry of this log and the transcript, which give the cases with their
-counts; sentences that state what a case must do to pass, or the question the tests asked; and the
-four clauses of the exit test as `plan/BUILD-PLAN.md` words it and `scripts/m4-exit-test.sh` prints
-it, each with the count of its cases. The script was not touched, so the record stands as recorded.
-The search was made by hand and is not a script of the repository.
+**Corrected.** The sentences, in `README.md`, `docs/README.md`, `docs/02-designs.md`, `docs/05-open-questions.md`,
+`docs/FAQ.md` and `plan/ARCHITECTURE.md`, now say what was run: in each of the 27 cases tried the guest stopped
+for the reason the change implies, which shows nothing about changes that were not tried. A list in
+`plan/ARCHITECTURE.md` said of a changed hinted value that the check of its place fails "and no other"; the guest
+stops at the first check that fails, so it now says that the check which failed was the one of that place. Nothing
+was run again and no figure changed: the count of 27 and the counts by kind, 3, 3, 6 and 15, are those that
+`python3 -I model/m4_tamper.py` prints from the record ("expected to be refused: 27"; "weight 3, hint 15, prompt 3,
+reply 6"). The tracked documents were searched by hand for "stops", "makes it stop", "makes the guest fail", "for
+the reason it should", "says why" and "says which"; tables of results with their counts, and the clauses of the
+exit test as the plan words them, were left as they are.
 
 ## 22 Nov 2026: milestone M5, part A: the first proof of a synthetic model, the verifier, the scripts for the GPU machine
 
@@ -1464,60 +1132,34 @@ about GPT-2 and does not predict a GPU. No security claim is made.**
 
 ### What was built
 
-- `crates/sp1`: the commands `prove`, `prove-elf` and `vkey` (`src/prove.rs`), the feature `cuda`,
-  `tests/prove.rs`, a test in `tests/program.rs`. `crates/verifier`: the library, the command
-  `intgpt2-verify`, `program.txt`, tests without and with real proofs. The guest program did not change.
-- `scripts/m5-exit-test.sh`, `m5-guard.sh`, `m5-bundle.sh`, `m5-gpu-setup.sh`, `m5-gpu-run.sh`;
-  `scripts/test-all.sh` has two more steps. `model/m5_proof.py`. `tests/m5/`: tests of the scripts and of
-  that script on made-up input that says so.
+- `crates/sp1`: the commands `prove`, `prove-elf` and `vkey` (`src/prove.rs`), the feature `cuda`, their tests.
+  `crates/verifier`: the library, the command `intgpt2-verify`, `program.txt`, tests without and with real proofs.
+  The guest program did not change. `scripts/m5-exit-test.sh`, `m5-guard.sh`, `m5-bundle.sh`, `m5-gpu-setup.sh`,
+  `m5-gpu-run.sh`; `model/m5_proof.py`; `tests/m5/`, on made-up input that says so.
 - The bundle was made, unpacked and built here, the CUDA prover compiled (it cannot run on this machine), the
-  set-up script's decisions were tried on made-up `nvidia-smi` output, and the run script was run in full
-  with the CPU prover and a stand-in for `nvidia-smi`.
-
-### What was installed
-
-Nothing outside the clones beyond one crate in cargo's cache, `sp1-cuda` 6.10.0 (196K as `du` prints it;
-transcript, section 5). Downloaded into ignored folders and not run: SP1's GPU server archive, `rustup-init`
-1.29.0 for Linux, NVIDIA's CUDA runtime package 12.8.90, and the pages named in section H13.
-
-### What changed in the documents and scripts
-
-- New: `research/runs/M5-exit-test.md`; sections H12 and H13 of `research/evidence/sp1-findings.md`.
-- Status and results: `README.md` (status, "What has been run", repository map, "Set up, M5", how to run
-  the tests, run times), `docs/README.md`, `docs/02-designs.md`, `docs/04-zkvm-choice.md`,
-  `docs/05-open-questions.md` (Q18, "What part A of milestone M5 showed"), `docs/06-sources.md`,
-  `docs/FAQ.md`, `plan/ARCHITECTURE.md` (what exists, the verifier, risks 4 and 5), `plan/BUILD-PLAN.md`
-  (status, the stop rule), `plan/ROADMAP.md`, the checklist before going public
-  (`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit `eec4ad1`), `crates/README.md`, `tests/README.md`.
-- `plan/DECISIONS.md`: a note below P-8 and P-9 that part A was built with the working choices, and that
-  changing either later means a new program identity. Their status is unchanged.
-- `CLAUDE.md`: a section "Proving and crates/verifier (milestone M5)" and the lines of the layout.
-- Small corrections carried over from the verification of M4: five places that gave 24,147,804,228 cycles or
-  the ratio 7.41 beside the checked guest of M3 without saying that they are the plain guest of M2 now say
-  so, with the like-for-like 7.40 (README, `docs/05-open-questions.md`, `docs/FAQ.md`, `docs/README.md`,
-  `plan/BUILD-PLAN.md`; a sixth is in this log and stays). `model/designs.py` and `model/model.py` print two
-  derived figures that only prose had, 5.5 x 10^10 cycles and 1.1 x 10^13 to 3.5 x 10^13 gas. The
-  explainer's 143,000 instructions per token are labelled illustrative. `crates/README.md` says the verifier
-  of milestone M5 where it said M6. No figure changed.
+  set-up script's decisions were tried on made-up `nvidia-smi` output, and the run script was run in full with the
+  CPU prover and a stand-in for `nvidia-smi`.
+- Installed: one crate in cargo's cache, `sp1-cuda` 6.10.0 (196K as `du` prints it). Downloaded into ignored
+  folders and not run: SP1's GPU server archive, `rustup-init` 1.29.0 for Linux, NVIDIA's CUDA runtime package
+  12.8.90, and the pages named in section H13.
+- Documents: sections H12 and H13 of `research/evidence/sp1-findings.md`, a note below P-8 and P-9 in
+  `plan/DECISIONS.md` that part A was built with the working choices, a section of `CLAUDE.md`. Carried over from
+  the verification of M4: five places that gave 24,147,804,228 cycles or the ratio 7.41 beside the checked guest of
+  M3 now say that these are the plain guest of M2, with the like-for-like 7.40; `model/designs.py` and
+  `model/model.py` print two derived figures that only prose had, 5.5 x 10^10 cycles and 1.1 x 10^13 to
+  3.5 x 10^13 gas; the explainer's 143,000 instructions per token are labelled illustrative.
 
 ### Not done, and limits
 
-- No proof of GPT-2, nothing on a GPU, nothing on Linux. What the scripts for the GPU machine do after their
-  decisions was not tried.
-- How the time and memory of SP1's CPU prover grow, and its memory with SP1's default numbers of workers,
-  were not recorded.
-- The verifying key was computed on one machine.
-- No wrong proof that is meant to pass was attempted. The verifier was not read by a second person.
-- The time this part took was not measured.
+- No proof of GPT-2, nothing on a GPU, nothing on Linux; what the scripts for the GPU machine do after their
+  decisions was not tried. How the time and memory of SP1's CPU prover grow, and its memory with SP1's default
+  numbers of workers, were not recorded. The verifying key was computed on one machine.
+- No wrong proof that is meant to pass was attempted. The verifier was not read by a second person. The time this
+  part took was not measured.
 
 ### Questions of direction
 
 1. **P-8 and P-9 before part B?** Changing either later means a new program, a new key and proofs made again.
-
-### Next
-
-Part B of M5: the bundle to the rented GPU machine, `scripts/m5-gpu-setup.sh`, `scripts/m5-gpu-run.sh`, and the
-record in `research/runs/M5-exit-test.md`.
 
 ## 22 Nov 2026: milestone M5, part A, three corrections after its verification
 
@@ -1552,42 +1194,25 @@ figure computed from it were taken out at milestone M11 (`plan/DECISIONS.md`, D-
 
 ## 23 Nov 2026: milestone M5, part A, two sentences corrected after the second verification
 
-A second review found two sentences that are not true as written. Documents only: no program, script, test,
-figure or recorded block was changed.
-
-1. **`CLAUDE.md`, the bullet on the scripts for the GPU machine.** The sentence was added on this branch and was
-   false. It now says what the scripts do not name, and what milestone M5 adds and does not add to documents;
-   nothing it forbids of the scripts became allowed.
-2. **The entry of 22 Nov 2026 on part A, item 3**, counted all 187 values of the statement inside the proof as
-   changed and refused. 8 of those places are the digest itself and change nothing, as
-   `docs/05-open-questions.md` says; at every other place the changed file was refused. The same sentence put
-   the 440 places with one bit changed under "for the expected reason"; that test requires a refusal and names
-   no expected reason (measured, as recorded; the line `REFUSALS changed proof: one bit` of the transcript). A
-   correction stands in the entry. (The first version of this item, and of the correction, gave the number of
-   places changed and refused, a difference that no script prints; it is taken out. Next entry.)
+Corrected after a second review, documents only. The bullet of `CLAUDE.md` on the scripts for the GPU machine, added
+on this branch, was false; it now says what the scripts do not name and what milestone M5 adds to documents, and
+nothing it forbids of the scripts became allowed. Item 3 of the entry of 22 Nov 2026 on part A counted all 187
+values of the statement inside the proof as changed and refused, and put the 440 one-bit changes under "for the
+expected reason": 8 of the 187 places are the digest itself and change nothing, and the one-bit test requires a
+refusal and names no reason (measured, as recorded; the line `REFUSALS changed proof: one bit` of the transcript).
+The correction stands in that entry.
 
 ## 23 Nov 2026: milestone M5, part A, what the sweeps of the verifier's tests require
 
-Corrected after the second review. Documents only: no program, script, test or recorded block was changed and
-nothing was recorded again. `python3 -I model/m5_proof.py` prints the same before and after.
-
-**1. The correction in the entry above, item 2, was not complete.** It gave a number no script prints, the
-places of the statement that were changed and refused; what the record has stands instead, 187 places of which 8
-change nothing (measured). And it named only the one-bit changes as refused without an expected reason. The same
-is true of the places of the statement whose reason the test does not require, 138 in the record, all found with
-the reason `proof` (measured), and of the encodings that do not read as the same proof. What each test requires
-is now in "How to read it" of the transcript, as `crates/verifier/tests/real.rs` has it. The correction in the
-entry of 22 Nov 2026 follows.
-
-**2. Three more documents had the fault in a short form.** `plan/BUILD-PLAN.md` (status of M5),
-`plan/ARCHITECTURE.md` and `docs/FAQ.md` said "each for the expected reason" of the changed proofs that were
-tried, without saying which. They now say it of the cases at the command line, for which the exit test requires
-the reason. `docs/05-open-questions.md` and the table of the transcript point to "How to read it". `README.md`
-had it right: the cases for the expected reason, the sweeps "all refused".
-
-**3. The corrected bullet of `CLAUDE.md` was checked** against the tracked files: no script for the GPU machine
-names the rental provider, and the lines that M5 adds to documents give no amount, address, key, account or offer
-(searched by hand; not a script of the repository).
+Corrected after the second review, documents only; `python3 -I model/m5_proof.py` prints the same. The correction
+above first gave a number no script prints; the record has 187 places, of which 8 change nothing (measured).
+Besides the one-bit changes, the test requires no reason for 138 places of the statement, all found with the reason
+`proof` (measured), nor for the encodings that do not read as the same proof; "How to read it" of the transcript now
+says what each test of `crates/verifier/tests/real.rs` requires. `plan/BUILD-PLAN.md`, `plan/ARCHITECTURE.md` and
+`docs/FAQ.md` said "each for the expected reason" of all the changed proofs tried; they now say it of the cases at
+the command line, for which the exit test requires the reason. A search by hand found no script for the GPU machine
+that names the rental provider, and no amount, address, key, account or offer in the lines that M5 adds to
+documents.
 
 ## 23 Nov 2026: milestone M5, part B: the first proof of GPT-2 124M by this project
 
@@ -1634,88 +1259,56 @@ laptop, where the proofs were verified and the result recorded.
 
 ### What was built here
 
-- `scripts/m5-gpu-verify.sh`: verifies on this machine a proof that was copied off a GPU machine, against
-  the recorded commitment, and ten changed cases for their expected reasons. `tests/m5/change.py` takes a
-  proof, a request and a folder as well as the folder of the exit test; with that folder it gives what it
-  gave (compared byte for byte on one proof).
-- `model/m5_proof.py` reads the tables of samples of `scripts/m5-gpu-run.sh` and more than one file; on the
-  transcript of part A it prints what it printed. `tests/m5/`: tests of both, and of a made-up proof file.
-- `intgpt2-sp1 prove` with SP1's mock names the mock in the line about its file (it said "a compressed
-  proof"). Host side only: the guest program is the one of the record of M3, same file, same `PROGRAM` line.
-- Comments of the scripts for the GPU machine say which run of them is recorded; that of `m5-bundle.sh` says
-  what the bundle is for.
-
-### What changed in the documents
-
-- `README.md` (status, what has been run, set up, tests, what is tracked), `docs/README.md`,
-  `docs/02-designs.md` (the new part "Design 2, proved once", the assumption on published rates, "were not
-  reached" for "were not met"), `docs/04-zkvm-choice.md` ("Seen at part B of milestone M5"),
-  `docs/05-open-questions.md` (Q4, Q18, "What part B of milestone M5 showed"), `docs/06-sources.md`,
-  `docs/FAQ.md`, `docs/explainer.html` (two sentences), `plan/ARCHITECTURE.md`, `plan/BUILD-PLAN.md`,
-  `plan/ROADMAP.md`, `plan/DECISIONS.md` (notes under D-007 and under P-8 and P-9, which stay pending),
-  the checklist before going public (`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit `eec4ad1`),
-  `crates/README.md`, `tests/README.md`, `research/evidence/sp1-findings.md` (a note at the end of H12; in H13
-  the compute capability is cited to H1, where it is, and not to H6).
-- `model/designs.py` was left as it was: it has no place for a measured proving rate, and no design figure
-  depends on this one. `docs/01-baseline.md` likewise; what part B measured belongs to milestone M6's update
-  of it.
-- The README had a note that the bundles of 64 + 64 and 512 + 512 tokens were not tried. They were: the first
-  for the run on the GPU machine, and all three here (transcript, section B6).
+- `scripts/m5-gpu-verify.sh`: verifies on this machine a proof that was copied off a GPU machine, against the
+  recorded commitment, and ten changed cases for their expected reasons. `model/m5_proof.py` reads the tables of
+  samples of `scripts/m5-gpu-run.sh` and more than one file; tests of both in `tests/m5/`.
+- `intgpt2-sp1 prove` with SP1's mock names the mock in the line about its file (it said "a compressed proof").
+  Host side only: the guest program is the one of the record of M3, same file, same `PROGRAM` line.
+- The documents were brought up to date. `model/designs.py` was left as it was: it has no place for a measured
+  proving rate, and no design figure depends on this one. The README had a note that the bundles of 64 + 64 and
+  512 + 512 tokens were not tried; they were, the first for the run on the GPU machine and all three here
+  (transcript, section B6).
 
 ### Open
 
 1. **P-8 and P-9**, still pending. Changing either now also refuses the proof of GPT-2 124M.
 2. **What limits the rate on a GPU machine** (item 6): a question of direction.
 
-### Next
-
-M6: the full request of 512 + 512 tokens, with what it needs.
-
 ## 23 Nov 2026: milestone M5, part B, what the record says of CLAUDE.md, and one sentence of the explainer
 
-Corrected after independent reviews from clean checkouts. They repeated what can be repeated by command and named
-two faults, both of words. Documents only: no program, script, test or recorded block was changed, nothing was
-recorded again, and no figure changed. `python3 -I model/m5_proof.py` prints the same before and after.
+Corrected after independent reviews from clean checkouts, which repeated what can be repeated by command and named
+two faults, both of words. Documents only; no figure changed.
 
-**1. Part B was marked as passed although one thing it was asked for is open.** It was asked that the documents
-no longer say that no proof of GPT-2 exists. `CLAUDE.md` still said it, in two places; it was not changed in this
-correction, and was corrected later the same day (the entry "`CLAUDE.md` corrected" below). What was corrected here
-is the record. The result of part B in `research/runs/M5-exit-test.md` now says that the exit test of M5 in
-`plan/BUILD-PLAN.md` is met, that (1) to (3) are met and that (4) is open in that one file. `plan/BUILD-PLAN.md`
-(status of M5), the repository map of `README.md` and a new line of the checklist before going public
-(`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit `eec4ad1`) say so too; the line of the checklist names the places
-that follow when it is settled. The entry above says "M5 passed"; that is about the exit test of
-`plan/BUILD-PLAN.md`. "The documents" is read as covering `CLAUDE.md`: the file is tracked and will be public, and
-what it said was wrong.
+1. **Part B was marked as passed although one thing it was asked for was open**: that the documents no longer say
+   that no proof of GPT-2 exists. `CLAUDE.md` still said it in two places (corrected later the same day: the entry
+   "`CLAUDE.md` corrected" below). The result of part B in `research/runs/M5-exit-test.md` now says that (1) to (3)
+   of its exit test are met and (4) is open in that one file, and so do `plan/BUILD-PLAN.md`, the repository map of
+   `README.md` and a line of the checklist before going public (`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit
+   `eec4ad1`). Where the words stood, at the state this entry was committed with:
 
-Where the words still stand, searched at the state this entry is committed with:
+   ```
+   $ git grep -c -i -E 'no (proof of GPT-2|GPT-2 proof)|is to prove the request' -- ':!research/log.md'
+   CLAUDE.md:2
+   docs/05-open-questions.md:1
+   plan/PUBLIC-RELEASE-CHECKLIST.md:1
+   research/runs/M5-exit-test.md:3
+   ```
 
-```
-$ git grep -c -i -E 'no (proof of GPT-2|GPT-2 proof)|is to prove the request' -- ':!research/log.md'
-CLAUDE.md:2
-docs/05-open-questions.md:1
-plan/PUBLIC-RELEASE-CHECKLIST.md:1
-research/runs/M5-exit-test.md:3
-```
-
-Only the two lines of `CLAUDE.md` are wrong. The line of `docs/05-open-questions.md` is in the list of what
-part A did not do and points to part B. Of the three lines of the transcript one is in the limits of part A, as
-of 22 Nov 2026, and two, like the line of the checklist, speak of this point.
-
-**2. `docs/explainer.html` said that no figure on the page was measured on a GPU.** Two points on its cost ladder
-are marked as measured by the inference-proofs benchmark, one of them on Llama 4 Maverick, and the page also
-leans on prover speeds that others measured. The sentence, added at part B, now says "by this project", speaks
-of the design figures only, and says whose the two points are.
+   Only the two lines of `CLAUDE.md` were wrong; the others speak of part A or of this point.
+2. **`docs/explainer.html` said that no figure on the page was measured on a GPU.** Two points on its cost ladder
+   are marked as measured by the inference-proofs benchmark, one of them on Llama 4 Maverick, and the page also
+   leans on prover speeds that others measured. The sentence now says "by this project", speaks of the design
+   figures only, and says whose the two points are.
 
 ## 23 Nov 2026: milestone M5, part B, the proof of 64 + 64 tokens
 
 A second independent review of part B named one fault of the record.
 
 **The documents said that one request of GPT-2 had been proved, and there were two.** A second run was made on the
-rented GPU on 22 Nov 2026 (UTC), after the one that is recorded: the smallest proof
-again, and the request of 64 + 64 tokens. Its files were copied off after the first ones and the record did not have
-them. They are recorded now: `research/runs/M5-exit-test.md`, section B9, at commit `3a639ff`, with the log and the
-tables of samples whole. The exit test of M5 does not ask for that proof; nothing that was recorded before changed.
+rented GPU on 22 Nov 2026 (UTC), after the one that is recorded: the smallest proof again, and the request of 64 +
+64 tokens. Its files were copied off after the first ones and the record did not have them. They are recorded now:
+`research/runs/M5-exit-test.md`, section B9, at commit `3a639ff`, with the log and the tables of samples whole. The
+exit test of M5 does not ask for that proof; nothing that was recorded before changed.
 
 - **The proof**: compressed, 1,273,171 bytes; 1441.584 s of proving, 20.610 s to set up the key, at the first
   attempt; at most 27,407 MiB of GPU memory in use over 281 samples; peak resident memory 25,245,364,224 bytes for
@@ -1735,44 +1328,23 @@ tables of samples whole. The exit test of M5 does not ask for that proof; nothin
   of 512 + 512 tokens.
 
 Changed beside the record: `model/m5_proof.py` projects from each proved request to the larger ones, where it took
-the first proof of the file only (test first, `tests/m5/test_m5_proof.py`; for a file with one such proof the
-output is the same as before); the comments at the top of `scripts/m5-gpu-run.sh` and `scripts/m5-gpu-verify.sh`.
-No guest, no prover and no verifier was changed. The documents that spoke of one proof or one request: `README.md`,
-`docs/README.md`, `docs/02-designs.md` (the part "Design 2, proved once" is now "Design 2, proved on a GPU"),
-`docs/04-zkvm-choice.md`, `docs/05-open-questions.md`, `docs/06-sources.md`, `docs/FAQ.md`, `docs/explainer.html`,
-`crates/README.md`, `tests/README.md`, `plan/ARCHITECTURE.md`, `plan/BUILD-PLAN.md`, `plan/ROADMAP.md`,
-`plan/DECISIONS.md`, the checklist before going public (`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit
-`eec4ad1`) and `research/evidence/sp1-findings.md` (the note at the end of H12). The
-entries above are as they were written: where they say "one proof of one request", they speak of the first. The
-README's table of what is tracked says that the transcript now has that request's reply of 64 tokens too, in
-hexadecimal.
-
-Beside the fault: the checklist counted two places with token ids that GPT-2 wrote, and
-`tests/requests/gpt2-512x512.txt` and the transcripts are more; the line now names them.
+the first proof of the file only (test first, `tests/m5/test_m5_proof.py`; for a file with one such proof the output
+is the same as before). No guest, prover or verifier was changed. The documents that spoke of one proof or one
+request now speak of two, among them the checklist before going public (`plan/PUBLIC-RELEASE-CHECKLIST.md` at
+commit `eec4ad1`), which had also counted two places with token ids that GPT-2 wrote where
+`tests/requests/gpt2-512x512.txt` and the transcripts are more. The entries above are as they were written: where
+they say "one proof of one request", they speak of the first.
 
 ## 23 Nov 2026: milestone M5, part B, `CLAUDE.md` corrected
 
-A fourth review of part B found one point still unmet: (4) of part B, "the documents no longer say that no GPT-2
-proof exists", was not met in `CLAUDE.md`, and three smaller sentences elsewhere still spoke of one proof. The
-change of `CLAUDE.md` and one more set of corrections were decided the same day. Nothing else changed: no program,
-script, figure or recorded output.
-
-What changed:
-
-- **`CLAUDE.md`, six places**: the bullet "There is a guest program" (what has been proved: a synthetic model on a
-  CPU at part A, GPT-2 124M on 16 + 16 and 64 + 64 tokens at part B, not 512 + 512), the first paragraph of
-  "Proving and crates/verifier", the bullet "A proof is not tracked" (the proofs of part B are kept outside git),
-  the bullet on `scripts/` (adds `m5-gpu-verify.sh`), the bullet "Scripts for the GPU machine" (what only the GPU
-  machine can try and was not tried there is marked as not tried) and the bullet "Decisions P-8 and P-9" (parts A
-  and B were made with the working choices).
-- **The three places that follow from it**: the status of M5 in `plan/BUILD-PLAN.md`, the result of part B and
-  row (4) of its table in `research/runs/M5-exit-test.md` (all four are met), and the line on `CLAUDE.md` in the
-  repository map of `README.md`. The box on this in the checklist before going public
-  (`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit `eec4ad1`) is ticked.
-- **Three sentences the third audit named**: `specs/SPEC-0002-checked-matmul.md`, section 1, named only the proof
-  of part A and now names the two of part B (status words only; the specification stays Draft);
-  `docs/explainer.html`, the box "Guessed", said that one short request was proved on a GPU, and now says two, as
-  the note at the top of the same page does; `docs/FAQ.md`, "Why SP1?", the same.
+A fourth review of part B found (4) of part B, "the documents no longer say that no GPT-2 proof exists", still not
+met in `CLAUDE.md`, and three smaller sentences elsewhere that spoke of one proof. Corrected the same day, documents
+only: `CLAUDE.md` now says what has been proved (a synthetic model on a CPU at part A, GPT-2 124M on 16 + 16 and
+64 + 64 tokens at part B, not 512 + 512), that `scripts/m5-gpu-verify.sh` verifies those proofs here and that they
+are kept outside git, and that parts A and B were made with the working choices of P-8 and P-9. The result of part
+B in `research/runs/M5-exit-test.md` (all four points met), `plan/BUILD-PLAN.md`, `README.md` and the checklist
+before going public (`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit `eec4ad1`) follow. `specs/SPEC-0002-checked-matmul.md`,
+section 1 (still Draft), `docs/explainer.html` and `docs/FAQ.md` now name the two proofs of part B.
 
 The search, run after the change, finds none of the stale sentences outside this log, which quotes them:
 
@@ -1839,49 +1411,26 @@ clone.
 ### Incidents
 
 - The run ended at about 13:04:26Z on 23 Nov 2026 (in the log).
-- On the laptop: a first form of the check that the text files of the two proofs are in the log, with
+- On the laptop, a first form of the check that the text files of the two proofs are in the log, with
   `grep -F -f`, stopped with `grep: out of memory` on the long line of the public values; an `awk` command did it
   instead (transcript, section 1).
 
-### What was built here
+### What was built here, and what changed
 
-- `model/m5_proof.py`: `--m6` reads `research/runs/M6-exit-test.md` with the record of M5 as the starting points
-  of the projections, `--bases FILE` does the same for any file, and a new block sets the proof of the full
-  request beside what each proof of a smaller request projects for it. Without either option the output is byte
-  for byte what section B7 of the M5 record quotes; a new test holds it to that. Tests on made-up input,
-  `tests/m5/test_m5_proof.py`, written to fail with the script as it was.
-- Comments: the headers of `scripts/m5-gpu-setup.sh`, `m5-gpu-run.sh` and `m5-gpu-verify.sh` say which runs
-  of them are recorded; the doc comment of `commitment` in `crates/host/src/lib.rs` says that D-009 settled P-8.
-- No program changed: nothing under `crates/guest`, `crates/model`, `crates/claim` or `crates/check`. The
-  `PROGRAM` line is the recorded one (transcript, section 6).
-- `model/designs.py` was not changed: no measured figure replaces one of its guesses. Its GPU times are
-  published rates of other cards applied to measured cycles; the rate measured here is of an L40S, so it stands
-  beside them in `docs/01-baseline.md` and `docs/02-designs.md` and replaces none.
-
-### What changed in the documents
-
-- The proof of M6: `README.md` (status, what has been run, set up, tests, reproduce, what is tracked),
-  `docs/README.md`, `docs/01-baseline.md` (new section 6), `docs/02-designs.md` ("Design 2, proved on a GPU",
-  with what was and was not measured, and the lines that said the full request is not proved),
-  `docs/04-zkvm-choice.md` (new "Seen at milestone M6"), `docs/05-open-questions.md` (Q4, the introduction, new
-  "What milestone M6 showed"), `docs/06-sources.md`, `docs/FAQ.md`, `docs/explainer.html`, `plan/ARCHITECTURE.md`,
-  `plan/BUILD-PLAN.md` (M6 passed), `plan/ROADMAP.md` (phase 3 done; a new item: the serving time of GPT-2),
-  `plan/DECISIONS.md` (a note under D-007), the checklist before going public (`plan/PUBLIC-RELEASE-CHECKLIST.md`
-  at commit `eec4ad1`), `crates/README.md`, `tests/README.md`, `research/evidence/sp1-findings.md`
-  (a note at the end of H12), `specs/SPEC-0002-checked-matmul.md` (section 1).
-- P-8 and P-9 are now D-009 and D-010 wherever a current statement called them pending, open or not decided:
-  `README.md` (two rows of the table of M3 and M4), `crates/README.md`, `crates/host/src/lib.rs`,
-  `docs/02-designs.md`, `docs/04-zkvm-choice.md`, `docs/05-open-questions.md` (Q3, Q24 and the notes),
-  `plan/ARCHITECTURE.md`, `plan/BUILD-PLAN.md` (the M4 row), `plan/ROADMAP.md` (two items done),
-  `specs/SPEC-0002-checked-matmul.md` (sections 6, 9, 11 and 14; still Draft, still no security claim) and
-  `specs/SPEC-0003-integer-gpt2.md` (sections 6 and 12; no integer changed).
-- **Left as history, on purpose**: `research/runs/M3-exit-test.md`, `research/runs/M4-exit-test.md` and
-  `research/runs/M5-exit-test.md`, records of their day; the entries of this log above this one;
-  `model/m3_checked.py`, whose printed line "decision P-8 is pending" the record of M3 quotes byte for byte;
-  `crates/check/src/challenge.rs`, whose doc comment calls P-8 pending, because it is guest code and a change
-  would change the program; the notes under the pending table of `plan/DECISIONS.md`, kept there as the history
-  of P-8 and P-9; and the headings of the dated sections of `docs/05-open-questions.md`, which now say when the
-  question was decided.
+- `model/m5_proof.py`: `--m6` reads `research/runs/M6-exit-test.md` with the record of M5 as the starting points of
+  the projections, `--bases FILE` does the same for any file, and a new block sets the proof of the full request
+  beside what each proof of a smaller request projects for it. Without either option the output is byte for byte
+  what section B7 of the M5 record quotes; tests on made-up input hold it to that.
+- No program changed: nothing under `crates/guest`, `crates/model`, `crates/claim` or `crates/check`; the `PROGRAM`
+  line is the recorded one (transcript, section 6).
+- `model/designs.py` was not changed: its GPU times are published rates of other cards applied to measured cycles;
+  the rate measured here is of an L40S, so it stands beside them in `docs/01-baseline.md` and `docs/02-designs.md`
+  and replaces none.
+- The documents were brought up to date with the proof, and P-8 and P-9 are now D-009 and D-010 wherever a current
+  statement called them pending (SPEC-0002 still Draft, still no security claim; no integer of SPEC-0003 changed).
+  Left as history: the records of M3 to M5, the entries of this log above this one, the printed line "decision P-8
+  is pending" of `model/m3_checked.py`, which the record of M3 quotes byte for byte, and the doc comment of
+  `crates/check/src/challenge.rs`, which is guest code.
 
 ### Open
 
@@ -1908,33 +1457,20 @@ without generation, which the yardstick counts in. Serving was not tuned: the GP
 more in 4 of 1,335 samples taken while a model was loaded (samples measured, count derived), so a busier server would raise every
 multiple. One proof of each request.
 
-The serving time was measured as an average over runs, to be set beside the proving times; the files of the run
-were copied to the laptop. The first attempt stopped before serving anything: pip installed transformers 5.24.0
-with vLLM 0.11.0, which then fails on GPT-2's tokenizer. transformers 4.57.6 was installed in its place and the
-run made again; that command is not in any copied file, and the record says so.
+The files of the run were copied to the laptop. The first attempt stopped before serving anything: pip installed
+transformers 5.24.0 with vLLM 0.11.0, which then fails on GPT-2's tokenizer. transformers 4.57.6 was installed in
+its place and the run made again; that command is not in any copied file, and the record says so.
 
 ### What was built here
 
-- `scripts/serve-gpt2.py`: the serving script, the same bytes as the `serve.py` that ran. `scripts/serve-gpt2-gpu.sh`:
-  the set-up, the pin of transformers and the run in one file; it was not run as one file, and its header lists
-  what differs from the three steps that ran.
-- `model/serving.py`: reads the serving lines and samples from the record and the proving times from the
-  records of M5 and M6 (through `model/m5_proof.py`), and prints b, the multiples, the requests served alone,
-  the ratios the documents quote and how busy the GPU was. Tests: `tests/serving/test_serving.py`, on a
-  made-up file that says so, on lines it must refuse and on the record; `scripts/test-all.sh` runs both.
-- No program changed, and no figure of a proof.
-
-### What changed in the documents
-
-`README.md` (status, the note under the table of Llama 3.1 8B, the row of M6 on serving, a new "Serving GPT-2
-124M", the map, reproduce), `docs/01-baseline.md` (section 6), `docs/02-designs.md` (the introduction, "The
-multiple for GPT-2 124M", a row in the comparison with the benchmark's provers), `docs/05-open-questions.md`
-(the introduction, two lines of "What milestone M6 showed", new "What the serving run showed"), `docs/FAQ.md`,
-`docs/README.md`, `docs/explainer.html` (the note), `plan/ARCHITECTURE.md`, `plan/ROADMAP.md` (the item done, a
-new one on tuned serving), the checklist before going public (`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit
-`eec4ad1`), `CLAUDE.md`
-(layout, tests and figures lines), `tests/README.md`. Left as history: the records of M5 and M6 and the
-entries of this log above this one, which say that the serving time was not measured.
+- `scripts/serve-gpt2.py`, the same bytes as the `serve.py` that ran, and `scripts/serve-gpt2-gpu.sh`: the set-up,
+  the pin of transformers and the run in one file; it was not run as one file, and its header lists what differs
+  from the three steps that ran.
+- `model/serving.py`: reads the serving lines and samples from the record and the proving times from the records
+  of M5 and M6, and prints b, the multiples, the requests served alone, the ratios the documents quote and how busy
+  the GPU was; tests in `tests/serving/test_serving.py`. No program changed, and no figure of a proof.
+- The documents were brought up to date. Left as history: the records of M5 and M6 and the entries of this log
+  above this one, which say that the serving time was not measured.
 
 ### Open
 
@@ -1962,10 +1498,8 @@ decisions of that day:
   gain of at least 10 % in gas at M7.
 - **For M8**, only 16 + 16 and 512 + 512 tokens are to be proved, no 64 + 64.
 
-M7 (a cheaper guest in the executor: Poseidon2, the logits digest, the code outside the products) needs no GPU.
+M7 (a cheaper guest in the executor: Poseidon2, the logits digest, the code outside the products) needs no GPU;
 M8 (the M7 program on a rented GPU, with the CPU and the GPU sampled to find what the proving waits for) does.
-Changed: `plan/BUILD-PLAN.md`, `plan/DECISIONS.md` (D-011, a note under D-009), `plan/ROADMAP.md`, `CLAUDE.md`
-(two lines on D-011).
 
 ## 24 Nov 2026: milestone M7, a cheaper guest, measured in the executor
 
@@ -2006,34 +1540,20 @@ M8 made in advance), which was carried onto the branch of M7.
 
 ### What was built
 
-- `crates/check/src/challenge.rs`: the sponge of the digest (`digest`, `elements`) and the traits `Sponge` and
-  `ValuesDigest`; tag of the seed `intgpt2-check-v2`. `crates/sp1/src/digest.rs`: SP1's permutation natively
-  (`sp1_primitives::poseidon2_init`), the vector file `tests/vectors/digests.txt` (`intgpt2-sp1 digests`), and
-  Keccak-256 natively for the variant. The guest: the precompile behind `Sponge`, the digest written on its
-  standard error, the variant `hints-keccak` (off in the recorded program).
+- `crates/check/src/challenge.rs`: the sponge of the digest and the traits `Sponge` and `ValuesDigest`; tag of the
+  seed `intgpt2-check-v2`. `crates/sp1/src/digest.rs`: SP1's permutation natively
+  (`sp1_primitives::poseidon2_init`), the vectors `tests/vectors/digests.txt`, and Keccak-256 natively for the
+  variant. The guest: the precompile behind `Sponge`, the digest on its standard error, the variant `hints-keccak`
+  (off in the recorded program).
 - The native commands `check`, `tamper` and `sweep` moved from `intgpt2` to `intgpt2-sp1`, because the top-level
-  workspace cannot compute the digest without SP1; `crates/host` takes it as a `ValuesDigest`.
-- The Python oracle reads the digests from `tests/vectors/digests.txt` instead of computing Poseidon2; the fixtures
-  of the hints carry the digest their seed is derived from.
+  workspace cannot compute the digest without SP1; the Python oracle reads the digests from the vector file.
 - `crates/model`: `prim::attention_row`, `prim::quantise_with_max`, `prim::layer_norm` returning its largest
-  magnitude, the queries, keys and values over slices, the residual add over slices, and the arg-max keeping its
-  largest entry, each with a test that it gives the integers it gave.
-- `scripts/m7-runs.sh`, `scripts/m7-keccak.sh`, `scripts/m7-exit-test.sh` (step 16 of `scripts/test-all.sh`),
-  `model/m7_guest.py`; the exit tests of M4 and M5 and `model/m4_tamper.py --control` point at the recorded
-  program instead of the record of M3.
-- New program: 202,456 bytes, SHA-256 `c6460347...4a5c`; its key is in `crates/verifier/program.txt`.
-
-### What changed in the documents
-
-`specs/SPEC-0002-checked-matmul.md` (sections 6, 8, 9, 11, 13 and 14; still Draft, no security claim),
-`specs/SPEC-0001-claim.md` (section 8, what the digest of the logits is), `specs/SPEC-0003-integer-gpt2.md`
-(section 6: the commitment stays SHA-256; no integer changed), `plan/DECISIONS.md` (D-011 measured),
-`plan/BUILD-PLAN.md` (M7 passed), `plan/ROADMAP.md`, `plan/ARCHITECTURE.md`, `docs/02-designs.md` ("Design 2, made cheaper"), `docs/05-open-questions.md`
-("What milestone M7 showed"), `README.md` (status, "Milestone M7", the map, the tests), `crates/README.md`,
-`tests/README.md`, `research/evidence/sp1-findings.md` (section H14, what was read in SP1's source), and
-`CLAUDE.md` (its own commit). Left as history: the records of M3 to M6 and the
-entries above this one; `model/m3_checked.py` and `model/m4_tamper.py`, whose output on the records of M3 and
-M4 is unchanged.
+  magnitude, the queries, keys, values and residual add over slices, and the arg-max keeping its largest entry,
+  each with a test that it gives the integers it gave.
+- `scripts/m7-runs.sh`, `scripts/m7-keccak.sh`, `scripts/m7-exit-test.sh`, `model/m7_guest.py`. New program:
+  202,456 bytes, SHA-256 `c6460347...4a5c`; its key is in `crates/verifier/program.txt`.
+- The documents and specifications were brought up to date (SPEC-0002 still Draft, no security claim; the
+  commitment of SPEC-0003 stays SHA-256, no integer changed); section H14 of the SP1 findings has what was read.
 
 ### Open
 
@@ -2041,9 +1561,9 @@ M4 is unchanged.
   that the sponge of the digest of the hints is defined in that module and that its permutation is called, as the
   plan of M7 has it, in the guest and in `crates/sp1`. Read as covering every hash of the check, the old sentence
   was a rule that this changes.
-- **What comes after M8**, given that the code outside the products is 36.63 % of the cycles of the full
-   request in the program of M7 (derived, `python3 -I model/m7_guest.py`): a change of method there, or design 3
-   (`plan/ROADMAP.md`, phase 4).
+- **What comes after M8**, given that the code outside the products is 36.63 % of the cycles of the full request
+  in the program of M7 (derived, `python3 -I model/m7_guest.py`): a change of method there, or design 3
+  (`plan/ROADMAP.md`, phase 4).
 
 ## 24 Nov 2026: milestone M8, the program of M7 on a GPU
 
@@ -2093,15 +1613,11 @@ independent reviews.
 
 ### What was built here
 
-- `scripts/m5-gpu-run.sh`: three CPU columns in the samples, of the machine from `/proc/stat` and of SP1's GPU
-  server and the proving command from `/proc/PID/stat`, and a line `CPU` per proof; tests on made-up `/proc`
-  files in `tests/m5/test_scripts.py`.
-- `model/m5_proof.py`: the counts of a proof by the program of its key; `--against` and `--m8`, SP1's lines with
-  the seconds between them, and the container's throttling; tests in `tests/m5/test_m5_proof.py` on
-  `tests/m5/made-up-gpu-run-m8.txt`, which says in its first line that it is made up. The outputs that the records
-  of M5 and M6 quote do not change.
-- `model/serving.py --proofs`: the multiples of the proofs of a given record; tests in
-  `tests/serving/test_serving.py`.
+- `scripts/m5-gpu-run.sh`: three CPU columns in the samples (the machine from `/proc/stat`, SP1's GPU server and the
+  proving command from `/proc/PID/stat`) and a line `CPU` per proof. `model/m5_proof.py`: the counts of a proof by
+  the program of its key, `--against` and `--m8`, SP1's lines with the seconds between them, and the container's
+  throttling. `model/serving.py --proofs`: the multiples of the proofs of a given record. Tests on made-up input
+  that says so; the outputs that the records of M5 and M6 quote do not change.
 
 ### Not done
 
@@ -2112,20 +1628,14 @@ independent reviews.
 
 ## 24 Nov 2026: the README made a short overview; its tables moved to RESULTS.md and BUILDING.md
 
-`README.md` became a short overview for a reader new to the project: why it exists, the
-idea, what was achieved, how the pieces would fit in a data centre, and what is still pending, with links to
-the rest. Nothing was measured or derived for it; every figure it quotes is one of the records or of a script
-under `model/`, with its grade. The long sections it held were moved unchanged: the status paragraph, "What is
-known so far" and "What has been run" to `RESULTS.md`; the repository map, "Set up" (with "Set up, M5" and the
-table of what is tracked), "Run the tests" and "Reproduce the numbers" to `BUILDING.md`. "How numbers are
-graded", "Credit" and "Licence" stay in the README. Records written before this entry that cite `README.md`,
-"Set up", or "What has been run", mean those sections in their new files; both files say so at the top.
-Changed beside them: `CLAUDE.md` (Layout: what the three files hold), the checklist before going public
-(`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit `eec4ad1`; the
-proofs of M8 and the multiple since M8 in the item on the README; where the table of what is tracked now is),
-and the message of `model/guest_loops.py` that points at "Set up". The section of the README on a data centre
-describes how the built prover and verifier would be used; the queue, the delivery of proofs and serving the
-integer model are not built, and it says so.
+`README.md` became a short overview for a reader new to the project: why it exists, the idea, what was achieved,
+how the pieces would fit in a data centre, and what is still pending. Nothing was measured or derived for it; every
+figure it quotes is one of the records or of a script under `model/`, with its grade. Its long sections were moved
+unchanged: the status paragraph, "What is known so far" and "What has been run" to `RESULTS.md`; the repository
+map, "Set up", "Run the tests" and "Reproduce the numbers" to `BUILDING.md`. Records written before this entry that
+cite those sections of `README.md` mean them in their new files. The section on a data centre describes how the
+built prover and verifier would be used; the queue, the delivery of proofs and serving the integer model are not
+built, and it says so.
 
 ## 24 Nov 2026: what design 1 would take to prove the full request, projected
 
@@ -2172,20 +1682,14 @@ and checked, the proof verified there, and the record checked by two independent
 5. **Memory**: the GPU server's peak resident memory was 25,004,797,952 bytes, and the GPU's memory in use at most
    27,279 MiB in the samples (measured).
 
-### Incidents
-
-- The bundle, 198,604,800 bytes, was made on the laptop and copied to the machine; nothing went wrong.
-
 ### What was built here
 
 - `tests/requests/gpt2-64x64.txt`, the request that milestone M5 proved, now tracked; `scripts/m7-runs.sh` accepts
-  `64x64`; the verifier's test of the tracked requests reads it too.
-- `RESULTS.md` has a section on this proof after that of M8, and the table of milestones of `README.md` a row.
-- `model/m5_proof.py` takes the cycles and the gas of the program of M7 on 64 + 64 tokens from the record of this
-  proof (its section 3) and names that record in its first line; tests in `tests/m5/test_m5_proof.py`, among them
-  one that holds section 8 of the record of M8 to what `--m8` prints. The outputs that the records of M5 and M6 quote
-  do not change. That of M8 has one more line, the projection of 64 + 64 tokens from the proof of 16 + 16, which its
-  section 8 now has, with a note.
+  `64x64`. The bundle was 198,604,800 bytes.
+- `model/m5_proof.py` takes the cycles and the gas of the program of M7 on 64 + 64 tokens from section 3 of this
+  record; a test holds section 8 of the record of M8 to what `--m8` prints, which has one more line since, the
+  projection of 64 + 64 tokens from the proof of 16 + 16 (a note there says so). `RESULTS.md` and `README.md` have
+  the proof.
 
 ### Not done
 
@@ -2194,8 +1698,9 @@ and checked, the proof verified there, and the record checked by two independent
 
 ## 25 Nov 2026: the plan of milestone M9, feed the GPU
 
-Planned on decisions of 24 and 25 Nov 2026: after M8 the three things to try are, in this order, a better machine, the GPU's fully idle time (0 % in 24.3 % of the samples
-of the full request at M8) and its average utilisation (46.4 %). The bounds, derived from those samples: at most
+Planned on decisions of 24 and 25 Nov 2026: after M8 the three things to try are, in this order, a better
+machine, the GPU's fully idle time (0 % in 24.3 % of the samples of the full request at M8) and its average
+utilisation (46.4 %). The bounds, derived from those samples: at most
 1.32 times faster if only the fully idle time went, at most 2.16 times if the GPU were busy all the time. M9 first
 reads SP1's GPU server in its source, which is in SP1's repository under `sp1-gpu/` and not, as `CLAUDE.md` says,
 nowhere to be read; then proves 16 + 16 tokens under several configurations of machine, CPU count and settings,
@@ -2240,8 +1745,9 @@ proofs verified there, and the record checked by two independent reviews.
 
 ### Incidents
 
-- The laptop's stable Rust toolchain became 1.100.0, from 1.99.0: `rustc` was run inside the clone of SP1, whose `rust-toolchain.toml` names the channel `stable`, and rustup updated it. The repository needs Rust
-  1.91.1 or newer and pins none; the machines kept 1.99.0 (`scripts/m5-gpu-setup.sh`). Nothing in the clone was built.
+- The laptop's stable Rust toolchain became 1.100.0, from 1.99.0: `rustc` was run inside the clone of SP1, whose
+  `rust-toolchain.toml` names the channel `stable`, and rustup updated it. The repository needs Rust 1.91.1 or newer
+  and pins none; the machines kept 1.99.0 (`scripts/m5-gpu-setup.sh`). Nothing in the clone was built.
 - The files of each run were copied to the laptop while the next ran, the outputs of the proofs compressed with `xz`
   on the machine first.
 - `model/m5_proof.py --permits` was run once on machine 2, at the lowest priority, on the partial output of its proof
@@ -2451,28 +1957,29 @@ as it is until then. Three of those items change both guest programs, so the rel
 
 ### Independent review, and corrections
 
-Two independent reviews read the branch as strangers, each in a clone of its own, three times (the record,
-section 10). First, at `fdf1777`: one found no wrong number and 12 other things, two of
-them serious (the first figure drew the guest program as fixed, and the README's first sentence claimed more than
-a proof gives); the other found 14, three serious (the history, sentences that still described the rental
-provider too closely, and `scripts/m10-setup.sh`, whose one command to Google's repository ran under the offline
-setting of every script and could never have succeeded). Corrected in commit `b6036af`. Second, at `20558fb`: 4 and
-10 findings, one serious (more sentences of the same kind, two of them written by the correction); among them five
-places in `docs/03-prior-art.md`, `docs/04-zkvm-choice.md` and `docs/01-baseline.md` where a statement about
-another project lacked a source or a grade, found by a reading of about 145 such statements that the first review
-had left out. Corrected in the commit after it (`7d09432`). Third, at that commit: the corrections confirmed, and four
-small findings (a search of the record that counted its own line, one more sentence of this log, a sentence of
-the record that went beyond a reviewer's question, and a line of `docs/04-zkvm-choice.md` on Jolt), corrected in
-the last commit of the branch.
+Two independent reviews read the branch as strangers, each in a clone of its own, three times (the record, section
+10). First, at `fdf1777`: one found no wrong number and 12 other things, two of them serious (the first figure drew
+the guest program as fixed, and the README's first sentence claimed more than a proof gives); the other found 14,
+three serious (the history, sentences that still described the rental provider too closely, and
+`scripts/m10-setup.sh`, whose one command to Google's repository ran under the offline setting of every script and
+could never have succeeded). Corrected in commit `b6036af`. Second, at `20558fb`: 4 and 10 findings, one serious
+(more sentences of the same kind, two of them written by the correction); among them five places in
+`docs/03-prior-art.md`, `docs/04-zkvm-choice.md` and `docs/01-baseline.md` where a statement about another project
+lacked a source or a grade, found by a reading of about 145 such statements that the first review had left out.
+Corrected in the commit after it (`7d09432`). Third, at that commit: the corrections confirmed, and four small
+findings (a search of the record that counted its own line, one more sentence of this log, a sentence of the record
+that went beyond a reviewer's question, and a line of `docs/04-zkvm-choice.md` on Jolt), corrected in the last
+commit of the branch.
 
 ## 28 Nov 2026: milestone M12 planned, Stage 2 complete before going public
 
-Decided: Stage 2 is finished before the release and before the repository goes public (`plan/DECISIONS.md`,
-D-017). Milestone M12 was written into `plan/BUILD-PLAN.md`. M12 has four items: the GPU server's permit (H15), several requests in one proof,
-the order of the check's pass over a weight matrix (H16), and a control on the machine of the proofs. They are done on both architectures, with part A on the laptop and part B on one rented
-machine. D-017 amends D-016: the release `v0.1.0` comes after M12 and carries M12's proofs. Poseidon2 for the model
-commitment was considered and left out: once requests are batched it would save about one or two percent of a full
-request (estimate), and `sha256sum` keeps the commitment checkable with a standard tool, so D-011 holds.
+Decided: Stage 2 is finished before the release and before the repository goes public (`plan/DECISIONS.md`, D-017).
+Milestone M12 was written into `plan/BUILD-PLAN.md`. M12 has four items: the GPU server's permit (H15), several
+requests in one proof, the order of the check's pass over a weight matrix (H16), and a control on the machine of
+the proofs. They are done on both architectures, with part A on the laptop and part B on one rented machine. D-017
+amends D-016: the release `v0.1.0` comes after M12 and carries M12's proofs. Poseidon2 for the model commitment was
+considered and left out: once requests are batched it would save about one or two percent of a full request
+(estimate), and `sha256sum` keeps the commitment checkable with a standard tool, so D-011 holds.
 
 The plan's estimates, to be replaced by M12's measurements:
 - on the full request, about 1.1 to 1.5 times faster for GPT-2 and 1.2 to 1.8 times for Gemma;
@@ -2575,7 +2082,6 @@ estimates of proving times are not replaced: nothing was proved.
 - The release `v0.1.0` prepared with M12's proofs; the two independent reviews; the pull request.
 - The whole suite (`scripts/test-all.sh` without `--quick`): the quick suite was run.
 
-
 ## 28 Nov 2026: milestone M12, part B: both models on one rented machine; the release's proofs
 
 Part B of `plan/BUILD-PLAN.md`, "Milestone M12", on the branch of part A. The record is
@@ -2627,20 +2133,14 @@ claim. Gemma 3 270M is Google's model, released under the Gemma Terms of Use (ht
 
 ### What changed in the repository, beside the documents
 
-- `scripts/m12-verify.sh` (new): every proof of the machine's archive verified here. `scripts/m5-gpu-verify.sh`:
-  its changed copies follow the claim of M12, and a proof file with one bit changed may be refused as a file
-  that does not decode.
-- `model/m12_proofs.py` (new; `model/m12_stage2.py --proofs`): the figures of part B from the record, with the
-  shards of the earlier proofs from the record of M10 and the serving runs of the records. Tests:
-  `tests/m5/test_m12_proofs.py` on a made-up record that says so.
-- `model/public.py`: the newest proof of each model is that of M12, with its own serving run; the times of
-  `scripts/verify-release.sh` come from the record of M12; the control, the two servers and the batches are
-  figures the README must state. `model/figures.py`: the stages figure shows every proof of both models.
-- `scripts/m12-exit-test.sh`, step 6, reads the proofs of M9 and M10 from `out/m12/earlier-proofs`, since
-  `out/release-v0.1.0` holds the proofs of M12.
+- New: `scripts/m12-verify.sh` (every proof of the machine's archive verified here) and `model/m12_proofs.py`
+  (`model/m12_stage2.py --proofs`: the figures of part B from the record, with tests on a made-up record that says
+  so). `scripts/m5-gpu-verify.sh`: a proof file with one bit changed may be refused as a file that does not decode.
+- `model/public.py` and `model/figures.py` take the newest proof of each model, with its own serving run, from the
+  record of M12. `scripts/m12-exit-test.sh`, step 6, reads the proofs of M9 and M10 from `out/m12/earlier-proofs`.
 - Documents a result contradicted: `ADDING-A-MODEL.md` ("it is on the roadmap and not done", of the pass),
-  `research/evidence/sp1-findings.md` (H15: the patch "written down and not made"; H16: "nothing was
-  measured"), the README's "changes nothing in it" about SP1, and the README's roadmap.
+  section H15 of the SP1 findings (the patch "written down and not made"), H16 ("nothing was measured"), and the
+  README's "changes nothing in it" about SP1.
 
 ### Open
 
