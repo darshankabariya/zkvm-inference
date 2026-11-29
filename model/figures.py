@@ -115,7 +115,15 @@ def tick(cx, cy, r=13):
 # ---------------------------------------------------------------- figure 1: one prover, swappable ends
 
 def one_prover():
+    # The model is swapped in purple, the proving hardware in amber, so that the two kinds of swap read apart.
     style = """
+  svg { --hw: #9a6700; --hwfill: #fff8c5; }
+  @media (prefers-color-scheme: dark) { svg { --hw: #d29922; --hwfill: #2b2111; } }
+  .hw { fill: var(--panel); stroke: var(--hw); stroke-width: 1.5; stroke-dasharray: 7 5; }
+  .hwlink { fill: none; stroke: var(--hw); stroke-width: 1.5; stroke-dasharray: 5 5; }
+  .hwtext { fill: var(--hw); }
+  .mono { font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+          font-size: 12px; }
   .m1, .m2, .m3 { animation: pick3 9s infinite; }
   .m2 { animation-delay: 3s; } .m3 { animation-delay: 6s; }
   .h1, .h2 { animation: pick2 6s infinite; }
@@ -126,10 +134,17 @@ def one_prover():
   }
   @keyframes pick2 {
     0%, 50%, 100% { fill: var(--panel); stroke-width: 1.5; }
-    5%, 45% { fill: var(--swapfill); stroke-width: 3.5; }
+    5%, 45% { fill: var(--hwfill); stroke-width: 3.5; }
   }
 """
     b = text(24, 36, "One prover, swappable ends", "title")
+    # --- legend, top right, clear of the spine
+    b += '<path class="arrow" d="M612 28 L648 28"/>\n'
+    b += text(658, 32, "shared by both models", "small")
+    b += '<path class="link" d="M612 50 L648 50"/>\n'
+    b += text(658, 54, "swapped: per model", "small")
+    b += '<path class="hwlink" d="M612 72 L648 72"/>\n'
+    b += text(658, 76, "swapped: per machine", "small")
     # --- the fixed spine, solid
     b += box("fixed", 344, 56, 192, 44)
     b += text(440, 83, "the request: prompt + reply", "mid")
@@ -154,34 +169,31 @@ def one_prover():
     b += text(24, 120, "THE MODEL", "small b swaptext")
     for k, (y, name, sub) in enumerate([(130, "GPT-2 124M", "full request proved"),
                                         (194, "Gemma 3 270M", "full request proved"),
-                                        (258, "your model", "see ADDING-A-MODEL.md")], 1):
+                                        (258, "your model", 'see <tspan class="mono">ADDING-A-MODEL.md</tspan>')],
+                                       1):
         b += box(f"swapped m{k}", 24, y, 200, 52)
         b += text(40, y + 22, name, "b")
         b += text(40, y + 41, sub, "small muted")
         b += f'<path class="link" d="M224 {y + 26} L322 {182 + (k - 1) * 10}"/>\n'
-    # --- the proving hardware, swapped
-    b += text(386, 362, "THE PROVING", "small b swaptext end")
-    b += text(386, 379, "HARDWARE", "small b swaptext end")
-    b += box("swapped h1", 396, 340, 184, 56)
-    b += text(412, 363, "CPU", "b")
-    b += text(412, 383, "small models proved", "small muted")
-    b += '<path class="link" d="M488 340 L607 216"/>\n'
-    b += box("swapped h2", 600, 340, 232, 56)
-    b += text(616, 363, "NVIDIA GPU", "b")
-    b += text(616, 383, "both full requests, on one L40S", "small muted")
-    b += '<path class="link" d="M716 340 L615 216"/>\n'
-    # --- legend
-    b += '<path class="arrow" d="M24 330 L64 330"/>\n'
-    b += text(74, 334, "fixed: the same for both models", "small")
-    b += '<path class="link" d="M24 354 L64 354"/>\n'
-    b += text(74, 358, "swapped: per model, per machine", "small")
-    return svg(980, 420, "One prover, swappable ends",
-               "Drawn solid, the parts that were the same for both models: the request, SP1's RISC-V zkVM, "
+    # --- the proving hardware, swapped: one line down from the "prove" arrow, then a branch to each box, so
+    # that no line crosses a box or another line
+    b += '<path class="hwlink" d="M611 212 L611 326 M450 326 L786 326 M450 326 L450 348 M786 326 L786 348"/>\n'
+    b += text(288, 372, "THE PROVING", "small b hwtext end")
+    b += text(288, 389, "HARDWARE", "small b hwtext end")
+    b += box("hw h1", 300, 348, 300, 60)
+    b += text(316, 372, "CPU: for testing", "b")
+    b += text(316, 393, "small synthetic models, proved on a laptop", "small muted")
+    b += box("hw h2", 616, 348, 340, 60)
+    b += text(632, 372, "NVIDIA GPU: for the real models", "b")
+    b += text(632, 393, "both full requests proved, on one L40S", "small muted")
+    return svg(980, 436, "One prover, swappable ends",
+               "Drawn solid, the parts shared by both models: the request, SP1's RISC-V zkVM, "
                "unmodified, the check of every matrix product inside it, one proof, and the verifier on a laptop "
-               "with no GPU, with a tick. Drawn dashed, the parts that are swapped: the model (GPT-2 124M, Gemma "
-               "3 270M, or your model), which brings its own guest program into the zkVM, and the proving "
-               "hardware (a CPU, on which small models were proved, or an NVIDIA GPU, on which both models' full "
-               "requests were proved, on one L40S).", style, b)
+               "with no GPU, with a tick. Drawn dashed, the parts that are swapped: in purple the model (GPT-2 "
+               "124M, Gemma 3 270M, or your model), which brings its own guest program into the zkVM, and in amber "
+               "the proving hardware: a CPU for testing, on which small synthetic models were proved on a laptop, "
+               "or an NVIDIA GPU for the real models, on which both models' full requests were proved, on one "
+               "L40S.", style, b)
 
 
 # ---------------------------------------------------------------- figure 2: how one reply is proved
@@ -332,109 +344,108 @@ def the_check():
 # ---------------------------------------------------------------- figure 4: the stages on one scale
 
 def stages(numbers):
-    lo_exp, hi_exp, x0, x1 = 3, 7, 130, 930
+    """Where it stands: each stage on one logarithmic scale of the multiple of serving cost, with only the numbers
+    of README.md's table of the stages (since 29 Nov 2026, plan/DECISIONS.md, D-021): stage 1's projected range,
+    each model's first proof of the full request and its lowest multiple, stage 3's best case, the target."""
+    lo_exp, hi_exp, x0, x1 = 3, 7, 340, 920
 
     def x(value):
         return x0 + (math.log10(value) - lo_exp) * (x1 - x0) / (hi_exp - lo_exp)
 
+    plain = public.plain
     s1 = numbers["stage1"]
-    rows = numbers["rows"]
-    gpt2 = [r for r in rows if r["model"] == "GPT-2 124M"]
-    gemma = [r for r in rows if r["model"] == "Gemma 3 270M"]
+    ends = public.first_and_lowest(numbers["rows"])
+    s3 = numbers.get("stage3") or []
     target = numbers["target"]
     style = """
   .axis { stroke: var(--line); stroke-width: 1.5; fill: none; }
-  .gridline { stroke: var(--line); stroke-width: 1; stroke-opacity: 0.3; }
+  .gridline { stroke: var(--line); stroke-width: 1; stroke-opacity: 0.25; }
   .target { fill: var(--okfill); stroke: var(--ok); stroke-width: 1.5; stroke-dasharray: 6 4; }
   .projected { fill: var(--panel); stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3; }
-  .past { fill: var(--bg); stroke: var(--accent); stroke-width: 2; }
-  .now { fill: var(--accent); stroke: var(--accent); stroke-width: 2; }
+  .first { fill: var(--bg); stroke: var(--accent); stroke-width: 2; }
+  .best { fill: var(--accent); stroke: var(--accent); stroke-width: 2; }
   .step { stroke: var(--accent); stroke-width: 2; fill: none; }
+  .stephead { fill: var(--accent); }
+  .open { fill: var(--bg); stroke: var(--line); stroke-width: 2; }
   .ring { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0; transform-box: fill-box;
           transform-origin: center; animation: ring 3s ease-out infinite; }
   @keyframes ring { 0% { opacity: 0; transform: scale(1); } 15% { opacity: 0.8; }
                     70%, 100% { opacity: 0; transform: scale(3.2); } }
 """
-    top, base = 56, 362
-
-    def proofs(y, rs, delay):
-        """The proofs of one model, oldest first: a mark for each on the axis, the one with the lowest
-        multiple filled (the row of the README's first table), and under them their multiples in the order
-        the proofs were made. The lowest is not always the newest: a multiple is of one machine."""
-        marks = [x(r["multiple"]) for r in rs]
-        best = min(range(len(rs)), key=lambda i: rs[i]["multiple"])
-        out = ""
-        if len(rs) > 1:
-            out += f'<path class="step" d="M{min(marks):.1f} {y} L{max(marks):.1f} {y}"/>\n'
-        for i, m in enumerate(marks):
-            if i != best:
-                out += f'<circle class="past" cx="{m:.1f}" cy="{y}" r="6"/>\n'
-        style = f' style="animation-delay: {delay}s"' if delay else ""
-        out += f'<circle class="ring"{style} cx="{marks[best]:.1f}" cy="{y}" r="7"/>\n'
-        out += f'<circle class="now" cx="{marks[best]:.1f}" cy="{y}" r="7"/>\n'
-        out += text(x1, y + 24, ", then ".join(sci(r["multiple"]) for r in rs) + " (derived)", "small end")
-        return out
-
-    b = text(24, 36, "The stages on one scale: GPU time to prove one reply over GPU time to serve it", "title")
+    top, base = 78, 318
+    b = text(24, 36, "Where it stands: the cost of a proof, as a multiple of serving cost", "title")
+    b += text(24, 58, "GPU time to prove one reply of 512 + 512 tokens over GPU time to serve it; lower is better",
+              "small muted")
+    # the target, then the scale
     b += box("target", x(target[0]), top, x(target[1]) - x(target[0]), base - top, 6)
-    b += text((x(target[0]) + x(target[1])) / 2, base - 12, "the question's target", "mid small b oktext")
+    b += text((x(target[0]) + x(target[1])) / 2, top + 18, "target", "mid small b oktext")
+    b += text((x(target[0]) + x(target[1])) / 2, top + 34, f"{plain(target[1])} or less", "mid small oktext")
     for e in range(lo_exp, hi_exp + 1):
-        px = x0 + (e - lo_exp) * (x1 - x0) / (hi_exp - lo_exp)
+        px = x(10 ** e)
         b += f'<path class="gridline" d="M{px:.1f} {top} L{px:.1f} {base}"/>\n'
         b += f'<path class="axis" d="M{px:.1f} {base} L{px:.1f} {base + 6}"/>\n'
-        b += text(f"{px:.1f}", base + 24, f"10^{e}", "mid small")
+        b += text(f"{px:.1f}", base + 24, plain(10 ** e), "mid small muted")
     b += f'<path class="axis" d="M{x0} {base} L{x1} {base}"/>\n'
-    b += text(x1, base + 46, "multiple of serving cost, 512 + 512 tokens, logarithmic; lower is better",
-              "end small muted")
-    # Which mark is filled, and what the mark before the newest of each model is: said in the picture, not
-    # only in its description.
-    b += text(30, base + 46, "filled: the lowest multiple of each model", "small muted")
-    b += text(30, base + 64, "the proof before each model&#39;s newest: a slower machine than its neighbours&#39;; SP1&#39;s GPU server patched",
-              "small muted")
-    # --- stage 1
-    b += text(350, 78, "Stage 1 · the whole model as ordinary code · GPT-2 124M", "small b")
-    b += (f'<rect class="projected" x="{x(s1["lo_multiple"]):.1f}" y="88" '
-          f'width="{x(s1["hi_multiple"]) - x(s1["lo_multiple"]):.1f}" height="16" rx="3"/>\n')
-    b += text(f'{x(s1["lo_multiple"]) - 10:.1f}', 101,
-              f"projected: {sci(s1['lo_multiple'])} to {sci(s1['hi_multiple'])}", "small end")
-    # --- stage 2, each model with its proofs in the order they were made
-    b += text(350, 138, "Stage 2 · check the matrix products · GPT-2 124M", "small b")
-    b += proofs(156, gpt2, 0)
-    b += text(350, 214, "Stage 2 · the same prover, a second architecture · Gemma 3 270M", "small b")
-    b += proofs(232, gemma, 1.5)
-    # --- stages 3 and 4. Stage 3 since milestone M13: the best case of the projection for a dedicated
-    # inner-product table on the full request of each model (model/m13_precompile.py through model/public.py), the
-    # one the README states (plan/DECISIONS.md, D-020).
-    s3 = numbers.get("stage3") or []
+
+    def stage(y, n, name, state, done):
+        out = tick(36, y - 5, 11) if done else f'<circle class="open" cx="36" cy="{y - 5}" r="10"/>\n'
+        out += text(56, y, f"{n} · {name}", "b")
+        out += text(56, y + 18, state, "small muted")
+        return out
+
+    # stage 1: projected, never proved
+    y = 118
+    b += stage(y, 1, "The whole model as plain code", "done · the baseline", True)
+    b += (f'<rect class="projected" x="{x(s1["lo_multiple"]):.1f}" y="{y - 12}" '
+          f'width="{x(s1["hi_multiple"]) - x(s1["lo_multiple"]):.1f}" height="14" rx="3"/>\n')
+    b += text(f'{x(s1["lo_multiple"]) - 10:.1f}', y,
+              f"{plain(s1['lo_multiple'])} to {plain(s1['hi_multiple'])}, projected", "small end")
+    # stage 2: each model's first proof and its best so far
+    y = 172
+    b += stage(y, 2, "Check the matrix products", "done · two models", True)
+    for i, (first, best) in enumerate(ends):
+        yy = y - 8 + 30 * i
+        fx, bx = x(first["multiple"]), x(best["multiple"])
+        if fx - bx > 24:
+            b += f'<path class="step" d="M{fx - 7:.1f} {yy} L{bx + 12:.1f} {yy}"/>\n'
+            b += f'<path class="stephead" d="M{bx + 8:.1f} {yy} L{bx + 15:.1f} {yy - 4.5} L{bx + 15:.1f} {yy + 4.5} Z"/>\n'
+        b += f'<circle class="first" cx="{fx:.1f}" cy="{yy}" r="6"/>\n'
+        delay = f' style="animation-delay: {1.5 * i}s"' if i else ""
+        b += f'<circle class="ring"{delay} cx="{bx:.1f}" cy="{yy}" r="7"/>\n'
+        b += f'<circle class="best" cx="{bx:.1f}" cy="{yy}" r="7"/>\n'
+        b += text(f"{max(fx, bx) + 16:.1f}", yy + 4.5,
+                  f"{best['model']}: {plain(first['multiple'])} → {plain(best['multiple'])}", "small")
+    # stage 3: the best case of the projection
+    y = 242
+    b += stage(y, 3, "An inner-product precompile", "costed, not built" if s3 else "planned", False)
     if s3:
-        b += text(350, 284, "Stage 3 · an inner-product precompile in a fork of SP1 · not built · projected", "small b")
-        for i, n in enumerate(s3):
-            y = 294 + 18 * i
-            best = min(n["m_lo"], n["m_hi"])
-            b += (f'<rect class="projected" x="{x(best) - 6:.1f}" y="{y}" width="12" height="12" rx="6"/>\n')
-            b += text(f"{x(best) + 16:.1f}", y + 10, f"{n['model']}: {sci(best)} (projected, best case)", "small")
+        for n in s3:
+            b += f'<circle class="projected" cx="{x(n["m_lo"]):.1f}" cy="{y - 5}" r="6"/>\n'
+        far = max(x(n["m_lo"]) for n in s3)
+        b += text(f"{far + 16:.1f}", y - 0.5, " and ".join(plain(n["m_lo"]) for n in s3) + ", best case, projected",
+                  "small")
     else:
-        b += text(350, 296, "Stage 3 · an inner-product precompile in the zkVM · planned · not estimated yet",
-                  "small muted")
-    b += text(350, 342 if s3 else 328, "Stage 4 · a tensor unit, weights outside the VM · research · not estimated yet",
+        b += text(x0 + 12, y - 0.5, "not estimated yet", "small muted")
+    # stage 4: no estimate, so no mark
+    y = 292
+    b += stage(y, 4, "A tensor unit", "research", False)
+    b += text(f"{x(target[1]) + 12:.1f}", y - 0.5, "not estimated yet", "small muted")
+    # the key
+    b += text(24, base + 52, "hollow: first proof · filled: best so far · dashed: projected, not proved",
               "small muted")
-    return svg(980, 442, "The stages on one logarithmic scale of the multiple of serving cost",
-               "A logarithmic axis from 10^3 to 10^7 of the GPU time to prove one reply of 512 + 512 tokens over "
-               f"the GPU time to serve it. The question's target is the band from 10^3 to 10^4. Stage 1, the "
-               f"whole model as ordinary code, GPT-2 124M, projected: {sci(s1['lo_multiple'])} to "
-               f"{sci(s1['hi_multiple'])}. Stage 2, check the matrix products, GPT-2 124M, derived from measured "
-               f"proofs: {', then '.join(sci(r['multiple']) for r in gpt2)}. Stage 2, the same prover on a "
-               f"second architecture, Gemma 3 270M, derived: {', then '.join(sci(r['multiple']) for r in gemma)}. "
-               "The lowest of each model is filled. The one before the last of each model was proved on a machine "
-               "that proved more slowly than the machines of the proofs just before and after it, with a patched "
-               "build of SP1's GPU server; the last of each with SP1's released GPU server. " + (
-                   "Stage 3, an inner-product precompile in a fork of SP1, not built, projected on the full request, "
-                   "the best case: "
-                   + "; ".join(f"{n['model']} {sci(min(n['m_lo'], n['m_hi']))}" for n in s3)
-                   + ". Stage 4, a tensor unit with the weights outside the VM, research: not estimated yet, so it "
-                   "has no mark on the axis." if s3 else
-                   "Stage 3, an inner-product precompile, planned, and stage 4, a tensor unit with the weights "
-                   "outside the VM, research: not estimated yet, so they have no mark on the axis."), style, b)
+    s3_desc = ("Stage 3, an inner-product precompile, costed, not built: at best "
+               + " and ".join(f"{plain(n['m_lo'])} for {n['model']}" for n in s3) + ", projected. ") if s3 else (
+               "Stage 3, an inner-product precompile, planned: not estimated yet. ")
+    return svg(980, 382, "Where it stands: the cost of a proof, as a multiple of serving cost",
+               "Each stage on one logarithmic scale, from 1,000x to 10,000,000x, of the GPU time to prove one reply "
+               f"of 512 + 512 tokens over the GPU time to serve it; lower is better. The target is "
+               f"{plain(target[1])} or less. Stage 1, the whole model as plain code, done, the baseline: "
+               f"{plain(s1['lo_multiple'])} to {plain(s1['hi_multiple'])} for GPT-2 124M, projected, never proved. "
+               "Stage 2, check the matrix products, done for two models, from the first proof of the full request "
+               "to the best so far, derived: "
+               + "; ".join(f"{b_['model']} {plain(f['multiple'])} to {plain(b_['multiple'])}" for f, b_ in ends)
+               + ". " + s3_desc + "Stage 4, a tensor unit, research: not estimated yet, so it has no mark.",
+               style, b)
 
 
 def figures():

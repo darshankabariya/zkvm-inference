@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 442" width="980" height="442" role="img" aria-labelledby="t d">
-<title id="t">The stages on one logarithmic scale of the multiple of serving cost</title>
-<desc id="d">A logarithmic axis from 10^3 to 10^7 of the GPU time to prove one reply of 512 + 512 tokens over the GPU time to serve it. The question's target is the band from 10^3 to 10^4. Stage 1, the whole model as ordinary code, GPT-2 124M, projected: 5.38 x 10^6 to 7.99 x 10^6. Stage 2, check the matrix products, GPT-2 124M, derived from measured proofs: 2.05 x 10^5, then 1.51 x 10^5, then 8.02 x 10^4, then 9.93 x 10^4, then 9.32 x 10^4. Stage 2, the same prover on a second architecture, Gemma 3 270M, derived: 1.20 x 10^5, then 1.27 x 10^5, then 1.11 x 10^5. The lowest of each model is filled. The one before the last of each model was proved on a machine that proved more slowly than the machines of the proofs just before and after it, with a patched build of SP1's GPU server; the last of each with SP1's released GPU server. Stage 3, an inner-product precompile in a fork of SP1, not built, projected on the full request, the best case: GPT-2 124M 6.38 x 10^4; Gemma 3 270M 8.05 x 10^4. Stage 4, a tensor unit with the weights outside the VM, research: not estimated yet, so it has no mark on the axis.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 382" width="980" height="382" role="img" aria-labelledby="t d">
+<title id="t">Where it stands: the cost of a proof, as a multiple of serving cost</title>
+<desc id="d">Each stage on one logarithmic scale, from 1,000x to 10,000,000x, of the GPU time to prove one reply of 512 + 512 tokens over the GPU time to serve it; lower is better. The target is 10,000x or less. Stage 1, the whole model as plain code, done, the baseline: 5,380,000x to 7,990,000x for GPT-2 124M, projected, never proved. Stage 2, check the matrix products, done for two models, from the first proof of the full request to the best so far, derived: GPT-2 124M 205,000x to 80,200x; Gemma 3 270M 120,000x to 111,000x. Stage 3, an inner-product precompile, costed, not built: at best 63,800x for GPT-2 124M and 80,500x for Gemma 3 270M, projected. Stage 4, a tensor unit, research: not estimated yet, so it has no mark.</desc>
 <style>
   svg { --bg: #ffffff; --panel: #f6f8fa; --ink: #1f2328; --muted: #59636e; --line: #6e7781;
         --accent: #0969da; --accentfill: #ddf4ff; --ok: #1a7f37; --okfill: #dafbe1;
@@ -40,63 +40,70 @@
   }
 
   .axis { stroke: var(--line); stroke-width: 1.5; fill: none; }
-  .gridline { stroke: var(--line); stroke-width: 1; stroke-opacity: 0.3; }
+  .gridline { stroke: var(--line); stroke-width: 1; stroke-opacity: 0.25; }
   .target { fill: var(--okfill); stroke: var(--ok); stroke-width: 1.5; stroke-dasharray: 6 4; }
   .projected { fill: var(--panel); stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3; }
-  .past { fill: var(--bg); stroke: var(--accent); stroke-width: 2; }
-  .now { fill: var(--accent); stroke: var(--accent); stroke-width: 2; }
+  .first { fill: var(--bg); stroke: var(--accent); stroke-width: 2; }
+  .best { fill: var(--accent); stroke: var(--accent); stroke-width: 2; }
   .step { stroke: var(--accent); stroke-width: 2; fill: none; }
+  .stephead { fill: var(--accent); }
+  .open { fill: var(--bg); stroke: var(--line); stroke-width: 2; }
   .ring { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0; transform-box: fill-box;
           transform-origin: center; animation: ring 3s ease-out infinite; }
   @keyframes ring { 0% { opacity: 0; transform: scale(1); } 15% { opacity: 0.8; }
                     70%, 100% { opacity: 0; transform: scale(3.2); } }
 </style>
-<rect class="bg" x="0.5" y="0.5" width="979" height="441" rx="12"/>
-<text x="24" y="36" class="title">The stages on one scale: GPU time to prove one reply over GPU time to serve it</text>
-<rect class="target" x="130.0" y="56" width="200.0" height="306" rx="6"/>
-<text x="230.0" y="350" class="mid small b oktext">the question's target</text>
-<path class="gridline" d="M130.0 56 L130.0 362"/>
-<path class="axis" d="M130.0 362 L130.0 368"/>
-<text x="130.0" y="386" class="mid small">10^3</text>
-<path class="gridline" d="M330.0 56 L330.0 362"/>
-<path class="axis" d="M330.0 362 L330.0 368"/>
-<text x="330.0" y="386" class="mid small">10^4</text>
-<path class="gridline" d="M530.0 56 L530.0 362"/>
-<path class="axis" d="M530.0 362 L530.0 368"/>
-<text x="530.0" y="386" class="mid small">10^5</text>
-<path class="gridline" d="M730.0 56 L730.0 362"/>
-<path class="axis" d="M730.0 362 L730.0 368"/>
-<text x="730.0" y="386" class="mid small">10^6</text>
-<path class="gridline" d="M930.0 56 L930.0 362"/>
-<path class="axis" d="M930.0 362 L930.0 368"/>
-<text x="930.0" y="386" class="mid small">10^7</text>
-<path class="axis" d="M130 362 L930 362"/>
-<text x="930" y="408" class="end small muted">multiple of serving cost, 512 + 512 tokens, logarithmic; lower is better</text>
-<text x="30" y="408" class="small muted">filled: the lowest multiple of each model</text>
-<text x="30" y="426" class="small muted">the proof before each model&#39;s newest: a slower machine than its neighbours&#39;; SP1&#39;s GPU server patched</text>
-<text x="350" y="78" class="small b">Stage 1 · the whole model as ordinary code · GPT-2 124M</text>
-<rect class="projected" x="876.2" y="88" width="34.3" height="16" rx="3"/>
-<text x="866.2" y="101" class="small end">projected: 5.38 x 10^6 to 7.99 x 10^6</text>
-<text x="350" y="138" class="small b">Stage 2 · check the matrix products · GPT-2 124M</text>
-<path class="step" d="M510.9 156 L592.5 156"/>
-<circle class="past" cx="592.5" cy="156" r="6"/>
-<circle class="past" cx="565.8" cy="156" r="6"/>
-<circle class="past" cx="529.4" cy="156" r="6"/>
-<circle class="past" cx="523.9" cy="156" r="6"/>
-<circle class="ring" cx="510.9" cy="156" r="7"/>
-<circle class="now" cx="510.9" cy="156" r="7"/>
-<text x="930" y="180" class="small end">2.05 x 10^5, then 1.51 x 10^5, then 8.02 x 10^4, then 9.93 x 10^4, then 9.32 x 10^4 (derived)</text>
-<text x="350" y="214" class="small b">Stage 2 · the same prover, a second architecture · Gemma 3 270M</text>
-<path class="step" d="M539.1 232 L550.7 232"/>
-<circle class="past" cx="545.6" cy="232" r="6"/>
-<circle class="past" cx="550.7" cy="232" r="6"/>
-<circle class="ring" style="animation-delay: 1.5s" cx="539.1" cy="232" r="7"/>
-<circle class="now" cx="539.1" cy="232" r="7"/>
-<text x="930" y="256" class="small end">1.20 x 10^5, then 1.27 x 10^5, then 1.11 x 10^5 (derived)</text>
-<text x="350" y="284" class="small b">Stage 3 · an inner-product precompile in a fork of SP1 · not built · projected</text>
-<rect class="projected" x="485.0" y="294" width="12" height="12" rx="6"/>
-<text x="507.0" y="304" class="small">GPT-2 124M: 6.38 x 10^4 (projected, best case)</text>
-<rect class="projected" x="505.2" y="312" width="12" height="12" rx="6"/>
-<text x="527.2" y="322" class="small">Gemma 3 270M: 8.05 x 10^4 (projected, best case)</text>
-<text x="350" y="342" class="small muted">Stage 4 · a tensor unit, weights outside the VM · research · not estimated yet</text>
+<rect class="bg" x="0.5" y="0.5" width="979" height="381" rx="12"/>
+<text x="24" y="36" class="title">Where it stands: the cost of a proof, as a multiple of serving cost</text>
+<text x="24" y="58" class="small muted">GPU time to prove one reply of 512 + 512 tokens over GPU time to serve it; lower is better</text>
+<rect class="target" x="340.0" y="78" width="145.0" height="240" rx="6"/>
+<text x="412.5" y="96" class="mid small b oktext">target</text>
+<text x="412.5" y="112" class="mid small oktext">10,000x or less</text>
+<path class="gridline" d="M340.0 78 L340.0 318"/>
+<path class="axis" d="M340.0 318 L340.0 324"/>
+<text x="340.0" y="342" class="mid small muted">1,000x</text>
+<path class="gridline" d="M485.0 78 L485.0 318"/>
+<path class="axis" d="M485.0 318 L485.0 324"/>
+<text x="485.0" y="342" class="mid small muted">10,000x</text>
+<path class="gridline" d="M630.0 78 L630.0 318"/>
+<path class="axis" d="M630.0 318 L630.0 324"/>
+<text x="630.0" y="342" class="mid small muted">100,000x</text>
+<path class="gridline" d="M775.0 78 L775.0 318"/>
+<path class="axis" d="M775.0 318 L775.0 324"/>
+<text x="775.0" y="342" class="mid small muted">1,000,000x</text>
+<path class="gridline" d="M920.0 78 L920.0 318"/>
+<path class="axis" d="M920.0 318 L920.0 324"/>
+<text x="920.0" y="342" class="mid small muted">10,000,000x</text>
+<path class="axis" d="M340 318 L920 318"/>
+<circle class="ok" cx="36" cy="113" r="11"/>
+<path class="tick" d="M30 113 L34.5 118 L42.5 108"/>
+<text x="56" y="118" class="b">1 · The whole model as plain code</text>
+<text x="56" y="136" class="small muted">done · the baseline</text>
+<rect class="projected" x="881.0" y="106" width="24.9" height="14" rx="3"/>
+<text x="871.0" y="118" class="small end">5,380,000x to 7,990,000x, projected</text>
+<circle class="ok" cx="36" cy="167" r="11"/>
+<path class="tick" d="M30 167 L34.5 172 L42.5 162"/>
+<text x="56" y="172" class="b">2 · Check the matrix products</text>
+<text x="56" y="190" class="small muted">done · two models</text>
+<path class="step" d="M668.3 164 L628.1 164"/>
+<path class="stephead" d="M624.1 164 L631.1 159.5 L631.1 168.5 Z"/>
+<circle class="first" cx="675.3" cy="164" r="6"/>
+<circle class="ring" cx="616.1" cy="164" r="7"/>
+<circle class="best" cx="616.1" cy="164" r="7"/>
+<text x="691.3" y="168.5" class="small">GPT-2 124M: 205,000x → 80,200x</text>
+<circle class="first" cx="641.3" cy="194" r="6"/>
+<circle class="ring" style="animation-delay: 1.5s" cx="636.6" cy="194" r="7"/>
+<circle class="best" cx="636.6" cy="194" r="7"/>
+<text x="657.3" y="198.5" class="small">Gemma 3 270M: 120,000x → 111,000x</text>
+<circle class="open" cx="36" cy="237" r="10"/>
+<text x="56" y="242" class="b">3 · An inner-product precompile</text>
+<text x="56" y="260" class="small muted">costed, not built</text>
+<circle class="projected" cx="601.7" cy="237" r="6"/>
+<circle class="projected" cx="616.4" cy="237" r="6"/>
+<text x="632.4" y="241.5" class="small">63,800x and 80,500x, best case, projected</text>
+<circle class="open" cx="36" cy="287" r="10"/>
+<text x="56" y="292" class="b">4 · A tensor unit</text>
+<text x="56" y="310" class="small muted">research</text>
+<text x="497.0" y="291.5" class="small muted">not estimated yet</text>
+<text x="24" y="370" class="small muted">hollow: first proof · filled: best so far · dashed: projected, not proved</text>
 </svg>

@@ -3019,3 +3019,28 @@ No security claim.
   prints and checks those lines and `model/figures.py` draws a mark at each instead of the range; the range stays in
   `RESULTS.md`, `plan/ROADMAP.md`, `docs/02-designs.md` and the record. The roadmap moves the table to later.
 - P-10, when to make the release, stays the owner's.
+
+## 29 Nov 2026: the README polished before going public (D-021, D-022)
+
+A polish session on the owner's instructions, one change at a time; nothing measured, proved or rented.
+
+- **The README, rewritten for strangers.** A new opening ("a tool for verifiable inference"); the first table with
+  plain units (minutes, MB, 80,200x) and a fidelity column, its note as three short points (the benchmark serves on
+  H200s, serving not tuned, set-up time left out, the target 10,000x or less); the story "The problem, and our
+  approach" (the risk of a swapped or downgraded model, FlashProve, SASH and DeepProve named, the general-purpose
+  route, the plan of spot checks with its condition and no security claim); "Check a real proof yourself" around its
+  commands; "How it works".
+- **The stages and the roadmap became one section** (D-021): one table and one figure with each model's first
+  proof and its lowest multiple; the proofs of M12's slower machine and GPT-2 124M's newest proof left the README
+  and stay in `RESULTS.md`, `INTEGRATION.md` and the records. One sentence keeps what D-018's notes said: GPT-2
+  124M's best is of the program before M12, served on another machine, and its newest proof shows no gain.
+- **"Works with", "Run it", "Why you might not want this yet" and "Related work" left the README** (D-022); what
+  it still needs of them is said elsewhere in it, the limits as work not done yet.
+- **Figures.** `docs/figures/one-prover.svg` redrawn (no overlapping lines; the proving hardware as its own swapped
+  end, a CPU for tests and an NVIDIA GPU for the real models) and `docs/figures/stages.svg` redrawn as one row per
+  stage. `model/public.py` derives the plain multiples and checks each figure where the README now states it; the
+  table of what the second model touched is checked in `ADDING-A-MODEL.md`.
+- `docs/06-sources.md` lists FlashProve's and SASH's repositories, named in the README, not read here.
+- **An invitation to contribute.** The README gained "Get involved" (issues as the way in, where help counts most:
+  a review of the check, a third model, a lower multiple, other hardware, a number checked again), and
+  `CONTRIBUTING.md` opens with the same.

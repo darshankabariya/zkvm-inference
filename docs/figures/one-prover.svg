@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 420" width="980" height="420" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 436" width="980" height="436" role="img" aria-labelledby="t d">
 <title id="t">One prover, swappable ends</title>
-<desc id="d">Drawn solid, the parts that were the same for both models: the request, SP1's RISC-V zkVM, unmodified, the check of every matrix product inside it, one proof, and the verifier on a laptop with no GPU, with a tick. Drawn dashed, the parts that are swapped: the model (GPT-2 124M, Gemma 3 270M, or your model), which brings its own guest program into the zkVM, and the proving hardware (a CPU, on which small models were proved, or an NVIDIA GPU, on which both models' full requests were proved, on one L40S).</desc>
+<desc id="d">Drawn solid, the parts shared by both models: the request, SP1's RISC-V zkVM, unmodified, the check of every matrix product inside it, one proof, and the verifier on a laptop with no GPU, with a tick. Drawn dashed, the parts that are swapped: in purple the model (GPT-2 124M, Gemma 3 270M, or your model), which brings its own guest program into the zkVM, and in amber the proving hardware: a CPU for testing, on which small synthetic models were proved on a laptop, or an NVIDIA GPU for the real models, on which both models' full requests were proved, on one L40S.</desc>
 <style>
   svg { --bg: #ffffff; --panel: #f6f8fa; --ink: #1f2328; --muted: #59636e; --line: #6e7781;
         --accent: #0969da; --accentfill: #ddf4ff; --ok: #1a7f37; --okfill: #dafbe1;
@@ -39,6 +39,13 @@
     .flow { display: none; }
   }
 
+  svg { --hw: #9a6700; --hwfill: #fff8c5; }
+  @media (prefers-color-scheme: dark) { svg { --hw: #d29922; --hwfill: #2b2111; } }
+  .hw { fill: var(--panel); stroke: var(--hw); stroke-width: 1.5; stroke-dasharray: 7 5; }
+  .hwlink { fill: none; stroke: var(--hw); stroke-width: 1.5; stroke-dasharray: 5 5; }
+  .hwtext { fill: var(--hw); }
+  .mono { font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+          font-size: 12px; }
   .m1, .m2, .m3 { animation: pick3 9s infinite; }
   .m2 { animation-delay: 3s; } .m3 { animation-delay: 6s; }
   .h1, .h2 { animation: pick2 6s infinite; }
@@ -49,11 +56,17 @@
   }
   @keyframes pick2 {
     0%, 50%, 100% { fill: var(--panel); stroke-width: 1.5; }
-    5%, 45% { fill: var(--swapfill); stroke-width: 3.5; }
+    5%, 45% { fill: var(--hwfill); stroke-width: 3.5; }
   }
 </style>
-<rect class="bg" x="0.5" y="0.5" width="979" height="419" rx="12"/>
+<rect class="bg" x="0.5" y="0.5" width="979" height="435" rx="12"/>
 <text x="24" y="36" class="title">One prover, swappable ends</text>
+<path class="arrow" d="M612 28 L648 28"/>
+<text x="658" y="32" class="small">shared by both models</text>
+<path class="link" d="M612 50 L648 50"/>
+<text x="658" y="54" class="small">swapped: per model</text>
+<path class="hwlink" d="M612 72 L648 72"/>
+<text x="658" y="76" class="small">swapped: per machine</text>
 <rect class="fixed" x="344" y="56" width="192" height="44" rx="8"/>
 <text x="440" y="83" class="mid">the request: prompt + reply</text>
 <path class="arrow" d="M440.0 100.0 L440.0 121.0"/>
@@ -88,20 +101,15 @@
 <path class="link" d="M224 220 L322 192"/>
 <rect class="swapped m3" x="24" y="258" width="200" height="52" rx="8"/>
 <text x="40" y="280" class="b">your model</text>
-<text x="40" y="299" class="small muted">see ADDING-A-MODEL.md</text>
+<text x="40" y="299" class="small muted">see <tspan class="mono">ADDING-A-MODEL.md</tspan></text>
 <path class="link" d="M224 284 L322 202"/>
-<text x="386" y="362" class="small b swaptext end">THE PROVING</text>
-<text x="386" y="379" class="small b swaptext end">HARDWARE</text>
-<rect class="swapped h1" x="396" y="340" width="184" height="56" rx="8"/>
-<text x="412" y="363" class="b">CPU</text>
-<text x="412" y="383" class="small muted">small models proved</text>
-<path class="link" d="M488 340 L607 216"/>
-<rect class="swapped h2" x="600" y="340" width="232" height="56" rx="8"/>
-<text x="616" y="363" class="b">NVIDIA GPU</text>
-<text x="616" y="383" class="small muted">both full requests, on one L40S</text>
-<path class="link" d="M716 340 L615 216"/>
-<path class="arrow" d="M24 330 L64 330"/>
-<text x="74" y="334" class="small">fixed: the same for both models</text>
-<path class="link" d="M24 354 L64 354"/>
-<text x="74" y="358" class="small">swapped: per model, per machine</text>
+<path class="hwlink" d="M611 212 L611 326 M450 326 L786 326 M450 326 L450 348 M786 326 L786 348"/>
+<text x="288" y="372" class="small b hwtext end">THE PROVING</text>
+<text x="288" y="389" class="small b hwtext end">HARDWARE</text>
+<rect class="hw h1" x="300" y="348" width="300" height="60" rx="8"/>
+<text x="316" y="372" class="b">CPU: for testing</text>
+<text x="316" y="393" class="small muted">small synthetic models, proved on a laptop</text>
+<rect class="hw h2" x="616" y="348" width="340" height="60" rx="8"/>
+<text x="632" y="372" class="b">NVIDIA GPU: for the real models</text>
+<text x="632" y="393" class="small muted">both full requests proved, on one L40S</text>
 </svg>

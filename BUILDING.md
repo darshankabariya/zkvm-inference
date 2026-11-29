@@ -14,7 +14,7 @@ with Rust, Python 3 and curl ("Verify the published proofs" below).
 ## Repository map
 
 ```
-README.md        the overview: the idea, the two models proved, the four stages, the roadmap
+README.md        the overview: the idea, the two models proved, where it stands and what is next
 RESULTS.md       every measured table, milestone by milestone
 BUILDING.md      this file: layout, set-up, tests, reproducing the numbers
 INTEGRATION.md   for an operator: what a proof says, the commands that prove and verify, what it cost
