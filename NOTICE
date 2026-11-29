@@ -1,0 +1,35 @@
+zkvm-inference
+Copyright (c) 2026 The zkvm-inference authors
+
+Licensed under either of the Apache License, Version 2.0 (LICENSE-APACHE) or the MIT license (LICENSE-MIT), at your
+option.
+
+Third-party material
+--------------------
+
+SP1 (https://github.com/succinctlabs/sp1), by Succinct Labs and its contributors, licensed MIT OR Apache-2.0. The
+crates of SP1 6.10.0 (commit d83ed91) are dependencies, fetched by cargo and not redistributed here. The file
+patches/sp1-gpu-server-v6.10.0-permit.patch quotes lines of SP1's source as context, under SP1's licence; its added
+lines are this repository's. It is not SP1's code, and Succinct Labs has not reviewed it.
+
+Other Rust and Python dependencies are fetched by cargo and uv from their registries, under their own licences, and
+are not redistributed here (Cargo.lock files; convert/uv.lock).
+
+GPT-2 124M, by OpenAI, released under its Modified MIT License
+(https://github.com/openai/gpt-2/blob/9b63575ef42771a015060c964af2c3da4cf7c8ab/LICENSE). No weights or vocabulary
+files of it are in this repository. Token ids and greedy replies of the integer version of it, for this repository's
+own prompts, are.
+
+Gemma 3 270M, by Google. Gemma is provided under and subject to the Gemma Terms of Use found at
+https://ai.google.dev/gemma/terms, with the Gemma Prohibited Use Policy
+(https://ai.google.dev/gemma/prohibited_use_policy). No weights, tokenizer or configuration files of it are in this
+repository. scripts/m10-setup.sh downloads it, and whoever runs that script is bound by those terms. Token ids and
+greedy replies of the integer version of it, for this repository's own prompts, are tracked. The notice that goes
+with the release's proof of it is release/v0.1.0/NOTICE-gemma.txt.
+
+Names
+-----
+
+Names of projects, companies, models and systems are their owners'. This project is independent: it is not
+affiliated with, sponsored or endorsed by any of them, among them Succinct Labs (SP1), OpenAI (GPT-2), Google
+(Gemma), NVIDIA, Hugging Face, FlashProve, SASH, DeepProve, tessera and the inference-proofs benchmark.

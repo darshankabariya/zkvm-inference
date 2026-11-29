@@ -47,8 +47,8 @@ For Llama 3.1 8B the benchmark measures 11,876 served tokens per second per H200
 0.0431 GPU-seconds per reply (derived). A multiple of 10^5 therefore means about 4,300 GPU-seconds, a little
 over an hour, to prove one reply.
 
-Two hand-built systems are on the benchmark today (measured by the benchmark): 62,160 on Llama 3.1 8B and
-1,317 on Llama 4 Maverick. No zkVM is listed.
+Two hand-built systems are on the benchmark in its release v1.0, with runs to 16 Nov 2026 (measured by the
+benchmark): 62,160 on Llama 3.1 8B and 1,317 on Llama 4 Maverick. No zkVM is listed.
 
 Limits of using this yardstick here: no zkVM has a published rate on an H200, so every multiple in this
 repository names the GPU its rate came from and applies no conversion.

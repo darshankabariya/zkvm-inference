@@ -238,7 +238,7 @@ def main():
             print(f"   region hash-hints: {hk:,d} cycles with Keccak-256 (measured): {hk / k['hints_bytes']:.3f} "
                   f"cycles per byte (derived)")
         better = k["gas"] < p2["gas"]
-        print(f"   Keccak-256 measures better than Poseidon2: {'YES, report to the owner' if better else 'no'}")
+        print(f"   Keccak-256 measures better than Poseidon2: {'YES, decide D-011 again' if better else 'no'}")
 
     last = [n for n in names if n != "1k"][-1]
     final = table[last][(512, 512)]

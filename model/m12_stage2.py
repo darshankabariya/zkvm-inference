@@ -211,7 +211,7 @@ def print_runs(runs, programs, shown):
                   f"m = {mg:,.0f} PGU")
             print(f"   {'':<13} {'':<{len(size)}}  the regions a run enters once (hash and load of the weights, weight "
                   f"passes, challenges): {once:,d} cycles, {100 * once / one['cycles']:.1f} %")
-    # The straight line through the two sizes of one request: the planning session's lower bound.
+    # The straight line through the two sizes of one request: the lower bound of the plan of M12.
     for model in MODELS:
         a, b = runs.get((model, "one", "16x16")), runs.get((model, "one", "512x512"))
         if a and b:
@@ -321,7 +321,7 @@ def print_expected(runs):
 def print_cost(runs):
     """The cost statement of part A, step 8: the list of scripts/m12-gpu-all.sh in machine-hours. No
     price is here (plan/DECISIONS.md, D-014): the hours times the hourly price of the machine that is
-    rented, with a margin of 30 %, is compared with the cap in the session's report."""
+    rented, with a margin of 30 %, is compared with the cap set before the run."""
     old, proofs = before(), old_proofs()
     t = {}
     for model in MODELS:

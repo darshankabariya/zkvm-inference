@@ -55,7 +55,7 @@ against the loop's 16.267 (derived from the programs' disassembly, section 4, an
 | Prover gas of the program of M12 (measured) | 21,435,735,219 PGU | 38,160,813,209 PGU |
 | With a dedicated table (projected) | 14.68 to 18.28 x 10^9 PGU: 1.17 to 1.46 times less | 27.68 to 33.28 x 10^9 PGU: 1.15 to 1.38 times less |
 | The ceiling: sums that cost nothing | 1.62 times less gas with every row of memory kept (projected); 1.96 times fewer cycles (derived) | 1.51 times less gas (projected); 1.90 times fewer cycles (derived) |
-| The lower bound if a table also paid the gas the method leaves unexplained in the variant (projected) | 1.35 times less | 1.28 times less |
+| The lower bound if a table also incurred the gas the method leaves unexplained in the variant (projected) | 1.35 times less | 1.28 times less |
 | Proving time at the rate of M12's third machine (projected) | 1,689 to 2,103 s, against 2,466.357 s measured | 3,148 to 3,785 s, against 4,340.115 s |
 | Multiple of serving cost on that machine (projected) | 6.38 x 10^4 to 7.95 x 10^4, against 9.32 x 10^4 | 8.05 x 10^4 to 9.68 x 10^4, against 1.11 x 10^5 |
 
@@ -68,23 +68,23 @@ requests and 5.3 % and 5.2 % on the full ones, but of the variant's change again
 and 81 % on the short requests and only 50 % and 38 % on the full ones. The likely rest, a reading: the variant reads
 four words a pair of challenges where the loop reads two, and a call reads or writes 20 words where the loop's term
 reads 3, while SP1's gas model counts a word again in each chunk of 2^27 memory entries (`sp1-core-executor`,
-`src/opts.rs`, 23 to 35). Both would be the variant's own; if a table paid as much again, the lower bound would be 1.35
+`src/opts.rs`, 23 to 35). Both would be the variant's own; if a table incurred as much again, the lower bound would be 1.35
 and 1.28 times.
 
 **What a fork takes**: `docs/02-designs.md`, "From design 2 to design 3": SP1's executor, core machine, map of
 recursion keys and verifier, this repository's workspaces, both programs and keys; about 6.5 to 10.5 days on the
 laptop and 3 to 4 GPU-hours (estimates). Proofs made with it verify only with the fork's verifier.
 
-## The question for the owner
+## The question
 
 **Build the inner-product table in a fork of SP1, or not?** Written down here and in `plan/DECISIONS.md`, P-11.
-**Decided by the owner on 29 Nov 2026, after this record: not now** (`plan/DECISIONS.md`, D-020, which settled
+**Decided on 29 Nov 2026, after this record: not now** (`plan/DECISIONS.md`, D-020, which settled
 P-11; the README states the projection's best case only). The figures it was decided on:
 
 - On the full request, 1.17 to 1.46 times less prover gas for GPT-2 124M and 1.15 to 1.38 times for Gemma 3 270M
-  (projected); at most about 1.62 and 1.51 times with every row of memory kept (projected). The planning session's
-  bar, at least 1.3 times on the full request of one model, is met at the lower bound of the projection for both
-  models, and still for GPT-2 124M (1.35) but not for Gemma 3 270M (1.28) if a table paid the gas the method leaves
+  (projected); at most about 1.62 and 1.51 times with every row of memory kept (projected). The bar set when M13
+  was planned, at least 1.3 times on the full request of one model, is met at the lower bound of the projection for both
+  models, and still for GPT-2 124M (1.35) but not for Gemma 3 270M (1.28) if a table incurred the gas the method leaves
   unexplained in the variant; it is not met at the upper bound.
 - In proving time on M12's third machine: 1,689 to 2,103 s and 3,148 to 3,785 s against 2,466.357 s and 4,340.115 s;
   as multiples of serving cost there, 6.38 x 10^4 to 7.95 x 10^4 and 8.05 x 10^4 to 9.68 x 10^4 against 9.32 x 10^4
@@ -99,7 +99,7 @@ P-11; the README states the projection's best case only). The figures it was dec
   ratios derived).
 
 M13 changes no program, so the release `v0.1.0`, which carries M12's proofs, is as it was; when to make it is
-`plan/DECISIONS.md`, P-10, the owner's.
+`plan/DECISIONS.md`, P-10.
 
 ## What the exit test asks, and where it is shown
 
@@ -111,7 +111,7 @@ M13 changes no program, so the release `v0.1.0`, which carries M12's proofs, is 
 | The README's Stage 3, `plan/ROADMAP.md`, `docs/02-designs.md` and `RESULTS.md` updated; `public.py --check` and `figures.py --check` pass | those files; step 1 of the quick suite (section 6) |
 | Both programs and their keys unchanged; the release's proofs verify with `main`'s verifiers | sections 1, 3 and 6 |
 | No fork built, nothing rented, SP1 unchanged | this record: every build used the pinned crates; nothing was built or run from `attachments/raw/` |
-| The quick suite in a fresh clone; two verifier agents in fresh clones | section 7; "The verifiers" |
+| The quick suite in a fresh clone; two independent reviews in fresh clones | section 7; "Independent review" |
 | Recorded here and in `research/log.md`; a pull request | this file; `research/log.md`, entry of 29 Nov 2026 on M13 |
 
 **Incidents.** (1) A first run of `scripts/m13-runs.sh` measured a variant that cleared a 256-bit buffer before every
@@ -121,20 +121,20 @@ guard of M5 (`tests/m5/test_scripts.py`) failed in the quick suite on this machi
 the guard rightly let it run. They passed at the baseline earlier the same night. The child now fills its memory
 with random bytes, which do not compress, and the tests pass; nothing of `scripts/m5-guard.sh` changed.
 
-## The verifiers
+## Independent review
 
-Two verifier agents that did not build this read it, each in a fresh clone of commit `8a62463`, again at `54bf009`, and the first once more at `4f9bc48`: one the numbers and
+Two independent reviews read this, each in a fresh clone, at commit `8a62463`, again at `54bf009`, and the first once more at `4f9bc48`: one the numbers and
 the method, one the claims, SP1's sources and the rules of `CLAUDE.md`. Neither changed a file. The first recomputed
 every printed figure (the gas of a call, the count of shapes, the twelve ratios, the loops' costs, both projections,
 the times and the multiples) and found them right; the second checked about 35 citations of SP1's source with their
 quotations, found both programs and the release untouched, and no rule broken. What they found, and what was done
-(round 1, then round 2):
+(the first reading, then the second):
 
 | Found | Done |
 |---|---|
 | The lower bound used limbs of 16 bits; a product of two reaches 2^32, past SP1's field of about 2^31, and SP1's own 256-bit table uses limbs of 8 bits | the lower bound is now in limbs of 8 bits, with the reads of a word and its bytes: 2.466 PGU a term where it was 1.576; the full requests' ranges became 1.17 to 1.45 and 1.15 to 1.37 times less gas (were 1.17 to 1.50 and 1.15 to 1.41), every document with them |
-| "Within 5.3 %" hid that the method explains only 50 % and 38 % of the variant's change in gas on the full requests (83 % and 81 % on the short) | the script prints it, and the pessimistic lower bound, 1.34 and 1.28 times, if a table paid the unexplained part too; the question for the owner says the 1.3 bar then holds for GPT-2 124M only |
-| A likely cause of that rest was missing: SP1's gas model counts a word again in each chunk of 2^27 memory entries, not in a proving shard | added to `docs/02-designs.md` and `docs/05-open-questions.md`, as a reading; H4 and H16 had the chunk, and H17 has a row on it since round 2 |
+| "Within 5.3 %" hid that the method explains only 50 % and 38 % of the variant's change in gas on the full requests (83 % and 81 % on the short) | the script prints it, and the pessimistic lower bound, 1.34 and 1.28 times, if a table incurred the unexplained part too; "The question" says the 1.3 bar then holds for GPT-2 124M only |
+| A likely cause of that rest was missing: SP1's gas model counts a word again in each chunk of 2^27 memory entries, not in a proving shard | added to `docs/02-designs.md` and `docs/05-open-questions.md`, as a reading; H4 and H16 had the chunk, and H17 has a row on it since the second reading |
 | The ceiling in gas, 1.62 and 1.51, rests on every row of memory staying, and was graded derived | graded projected, with that condition, everywhere; the ceiling in cycles stays derived |
 | A false sentence: "the call's two rows cost more than the loop's instructions" (10.555 against 16.267 PGU) | the two rows and the 10 other instructions, 6.764, come to 17.319 PGU against 16.267; the script prints the split |
 | "11 instructions and 17.3 to 17.4 PGU" held for the pass and the weight-matrix sums only | qualified, with 11.4 to 14.2 instructions and 17.5 to 19.6 PGU in the attention checks |
@@ -146,12 +146,12 @@ quotations, found both programs and the release untouched, and no rule broken. W
 | The self-test's coverage was overstated in SPEC-0002 and `RESULTS.md`: in the guest the pass is compared as field elements, its integers only natively | said so in both |
 | Grades of "1.110 and 1.087 times the prover gas (measured)"; a line rounded "1.0 %" where Gemma's is 1.1 %; a reference to a section that did not exist yet; a test comment citing the wrong place | gas measured, ratios derived; "1.0 % and 1.1 %"; this section; the comment cites "Incidents" |
 | Noted, no change: the script charged attention terms at the cost of a weight-matrix sum (equal today) | it now charges each kind at its own cost; the figures did not change |
-| Noted, no change: the running sum's steps are charged as terms of a call of 64 (each step is one term, reduced at once); as loop instructions the lower bound would be about 1 % lower, the verifier's estimate | stated here |
+| Noted, no change: the running sum's steps are charged as terms of a call of 64 (each step is one term, reduced at once); as loop instructions the lower bound would be about 1 % lower, the review's estimate | stated here |
 | Noted, no change: the README's Stage 4 line was reworded, which the plan did not ask for (its old text pointed at Stage 3's) | stated in the pull request |
-| Round 2, at `54bf009`: a read of a word with its bytes is 17 columns (`MemoryAccessColsU8` holds 9 and the 4 low bytes; the high bytes are expressions), not 21 | 17; the lower bound became 2.277 PGU a term, the full requests' ranges 1.17 to 1.46 and 1.15 to 1.38 times less gas, the pessimistic lower bound 1.35 and 1.28, the times 1,689 to 2,103 s and 3,148 to 3,785 s, the multiples 6.38 x 10^4 to 7.95 x 10^4 and 8.05 x 10^4 to 9.68 x 10^4, every document with them |
-| Round 2: the record said the chunk reading was added to H17, where it was not; two names of tables were wrong (`Sha256ExtendControlUser`, `Sha256CompressControlUser`); "every table that receives a call has a twin" is false for `Mprotect` and `SigReturn`, which exist only for mode `mprotect` | a row of H17 cites `src/opts.rs`, 23 to 35, and `sp1-prover`'s `src/worker/prover/execute.rs`, 184 to 190; the names corrected; the sentence narrowed in H17 and here |
-| Round 2: every other figure, grade and correction of round 1 checked by both and found right | none |
-| Round 3, at `4f9bc48`, the numbers verifier alone: every figure of the documents against the script, no superseded value left outside this table, `model/public.py --check` and `model/figures.py --check` | nothing to fix |
+| Second reading, at `54bf009`: a read of a word with its bytes is 17 columns (`MemoryAccessColsU8` holds 9 and the 4 low bytes; the high bytes are expressions), not 21 | 17; the lower bound became 2.277 PGU a term, the full requests' ranges 1.17 to 1.46 and 1.15 to 1.38 times less gas, the pessimistic lower bound 1.35 and 1.28, the times 1,689 to 2,103 s and 3,148 to 3,785 s, the multiples 6.38 x 10^4 to 7.95 x 10^4 and 8.05 x 10^4 to 9.68 x 10^4, every document with them |
+| Second reading: the record said the chunk reading was added to H17, where it was not; two names of tables were wrong (`Sha256ExtendControlUser`, `Sha256CompressControlUser`); "every table that receives a call has a twin" is false for `Mprotect` and `SigReturn`, which exist only for mode `mprotect` | a row of H17 cites `src/opts.rs`, 23 to 35, and `sp1-prover`'s `src/worker/prover/execute.rs`, 184 to 190; the names corrected; the sentence narrowed in H17 and here |
+| Second reading: every other figure, grade and correction of the first checked by both and found right | none |
+| Third reading, at `4f9bc48`, the review of the numbers alone: every figure of the documents against the script, no superseded value left outside this table, `model/public.py --check` and `model/figures.py --check` | nothing to fix |
 
 ## How to read it
 
@@ -304,7 +304,7 @@ $ python3 -I model/m13_precompile.py --sp1 R
 ```
 
 The count of tables with and without a user twin (22 of the 72 of `RiscvAir` have none) was made by reading the
-variants of the enum (`sp1-core-machine-6.10.0/src/riscv/mod.rs`, 97 to 342) with a one-off command of the session,
+variants of the enum (`sp1-core-machine-6.10.0/src/riscv/mod.rs`, 97 to 342) with a one-off command,
 not a script of the repository: 122 variants, 72 without the suffix `User`, and these 22 with no twin: `Program`,
 `InstructionDecode`, `InstructionFetch`, `TrapExec`, `TrapMem`, `ByteLookup`, `RangeLookup`, `MemoryGlobalInit`,
 `MemoryGlobalFinal`, `PageProtGlobalInit`, `PageProtGlobalFinal`, `MemoryLocal`, `MemoryBump`, `PageProt`,
@@ -320,8 +320,8 @@ for byte (after the transcript).
 
 **A first try was stopped.** The run before this one, from commit `52e30ef` as committed, built a variant whose
 loop cleared a buffer of 256 bits before every call of the operation: 15 instructions a term, four of them stores
-that a call does not need. That measured the code of this repository and not SP1's operation, so the session
-stopped the run after the first request of the recorded program and changed the variant (commit `0b2fc05`, 11
+that a call does not need. That measured the code of this repository and not SP1's operation, so the run
+was stopped after the first request of the recorded program and the variant changed (commit `0b2fc05`, 11
 instructions a term). The first try's output is kept outside git (`out/m13/m13-runs-first-try.txt`); none of its
 figures is used.
 

@@ -3,7 +3,7 @@
 **State, 28 Nov 2026: done. Both proofs are verified on the laptop and are the two files prepared for the
 release `v0.1.0`.** The exit test of milestone M12 (`M12-exit-test.md`) proved the full request of 512 + 512
 tokens of both models on a machine that was slower than those of milestones M9 and M10, with a patched build of
-SP1's GPU server. After it, on the owner's go-ahead in the session, both full requests were proved once more:
+SP1's GPU server. After it, on a decision of the same day, both full requests were proved once more:
 with the programs of M12 unchanged, with SP1's released GPU server, on a faster rented machine with one NVIDIA
 L40S, and both models were served on that machine. This record holds those runs. The plan of M12 had allowed
 two rentals; these were the second and the third.
@@ -37,9 +37,9 @@ than S seconds, so that a slow machine costs minutes. The control took 426.886 s
 | What followed | the script stopped, as the gate says; nothing else was made | the control of Gemma 3 270M, both full requests, both serving runs |
 
 Machine 1 is the machine of the exit test: the numbers count the machines rented for M12, and are not the
-"machine 1" and "machine 2" of milestone M9's record. The gate of machine 2 was set by the session at 440 s,
+"machine 1" and "machine 2" of milestone M9's record. The gate of machine 2 was set at 440 s,
 and its control took 448.967 s. How long the full requests would have taken on it was not measured. After it
-the session set the gate at 470 s, so that a machine as fast as machine 2 would be kept; machine 3 would have
+the gate was set at 470 s, so that a machine as fast as machine 2 would be kept; machine 3 would have
 passed either. Machine 2's one proof of a real model is verified on the laptop (section 6).
 
 ## What machine 3 measured
@@ -94,29 +94,29 @@ Verified on the laptop (`scripts/m12-verify.sh`): machine 2's one proof with 11 
 6), machine 3's four proofs with 42 changed cases refused (section 12). `scripts/verify-release.sh` with the
 two new files in a fresh clone: section 15.
 
-## Decided by the owner, and open
+## Decided, and open
 
 1. **Decided, 28 Nov 2026: the README leads with the lowest multiple of each model** (`plan/DECISIONS.md`,
    D-018): GPT-2 124M's of M9, 8.02 x 10^4, and Gemma 3 270M's of this record, 1.11 x 10^5. GPT-2 124M's row is
-   of the program before M12, and its serving run was made on another machine than its proof. By the owner's
-   instruction the README's first table carries no note on that; its table of every proof has this record's
+   of the program before M12, and its serving run was made on another machine than its proof. As D-018
+   decides, the README's first table carries no note on that; its table of every proof has this record's
    9.32 x 10^4 as a row, with the notes, and `RESULTS.md` has the full account.
 2. **The release's two files are now these proofs**, the newest of each model, made with SP1's released GPU
    server (`release/v0.1.0/SHA256SUMS`). The two of the exit test, made with the patched server, are kept
-   outside git and named in that record. This settles point 2 of "Open, for the owner" in the exit test's
+   outside git and named in that record. This settles point 2 of "Open" in the exit test's
    record.
-3. **Three machines were rented for M12, where the plan allowed two**: the second and the third on the owner's
-   go-ahead in the session. Nothing of any rental is in a tracked file.
+3. **Three machines were rented for M12, where the plan allowed two**: the second and the third after a further
+   decision. Nothing of any rental is in a tracked file.
 4. **Open: the programs of M12 on GPT-2 124M's full request.** The gain on the short request (0.953 times, the
    exit test) is not seen on the full request (1.000 times at the control's ratio, here). No document may
    claim a gain in proving time on GPT-2 124M's full request from M12.
 5. **Open: what makes one rented machine prove faster than another** is still not established
    (`plan/ROADMAP.md`, Stage 2, "later").
 
-## The verifiers
+## Independent review
 
-Two verifier agents that did not build this read it at commit `04038e7`, each in a fresh clone: the third round
-of M12's verifiers, the two before it being on the exit test's record. One checked the numbers; the other the
+Two independent reviews read this at commit `04038e7`, each in a fresh clone: the third reading of M12, the two
+before it being on the exit test's record. One checked the numbers; the other the
 claims and the rules of `CLAUDE.md`. Neither changed a file.
 
 - **Numbers.** No wrong digit in this record's summary or in the documents that carry its figures; every
@@ -140,12 +140,12 @@ claims and the rules of `CLAUDE.md`. Neither changed a file.
 | The README showed a script's name with a milestone number | replaced by a link to `RESULTS.md` |
 | The stages figure called the exit test's machine slower "than the others"; the control compares it with four machines, not with those of the first two proofs | the figure says "than its neighbours'" |
 
-After the round, on the owner's instruction, the notes on GPT-2 124M's row were taken from under the README's
+After this reading, as D-018 decides, the notes on GPT-2 124M's row were taken from under the README's
 first table: they stand under its table of every proof ("Four stages"), in `RESULTS.md` and in `INTEGRATION.md`.
 The rows above that say what "the README says" are of the state before that.
 
-Not done by them: the machines' archives and the `.prove.txt` files, which are not tracked, were taken as
-given; `scripts/test-all.sh` was run by the session, not by them (section 16).
+Not done by the reviews: the machines' archives and the `.prove.txt` files, which are not tracked, were taken as
+given; `scripts/test-all.sh` was run separately, not in their clones (section 16).
 
 ## How to read it
 
@@ -1302,7 +1302,7 @@ A clone outside the working copy, at commit `2cb0aea`, the last that changed a s
 the end of the output (the whole output is kept outside git). Step 1 holds the figures of `README.md` and
 `INTEGRATION.md` to the records, this one among them, and step 9 requires every line of
 `model/m12_stage2.py --proofs research/runs/M12-full-requests.md` to stand in this record. The same suite had
-passed in a fresh clone at commit `04038e7`, before the verifiers' round. The commit after `2cb0aea` changed
+passed in a fresh clone at commit `04038e7`, before the reviews. The commit after `2cb0aea` changed
 documents only; `model/public.py --check`, `model/figures.py --check` and `tests/m5/test_m12_proofs.py` were
 run on it in the working copy and passed.
 

@@ -5,7 +5,7 @@
 > working folder that is not part of this repository. Which figures were re-checked by hand is listed in
 > `docs/06-sources.md`. This file is partial: sections E to G (throughput, recursion, accelerators) were not written.
 
-All facts below were fetched in this session. Nothing is filled from memory.
+All facts below were fetched at the time of writing. Nothing is filled from memory.
 Grades: `counted-from-code` (read in the source at a pinned commit), `asserted` (vendor statement),
 `third-party` (statement by someone other than RISC Zero; who is named), `derived` (my arithmetic, shown).
 

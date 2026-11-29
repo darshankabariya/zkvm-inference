@@ -6,7 +6,7 @@
 > `docs/06-sources.md`. This file is partial: sections E and F (throughput, recursion) were not written.
 
 Scope: ZisK zkVM (`0xPolygonHermez/zisk`) and its prover (`0xPolygonHermez/pil2-proofman`).
-Everything below was fetched in this session. Nothing is filled from memory.
+Everything below was fetched at the time of writing. Nothing is filled from memory.
 
 ## Versions and commits read
 

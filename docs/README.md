@@ -21,34 +21,32 @@ what is still a guess. It contains no build planning; that lives in `../plan/`.
 9. Design 1's figures are derived from measured inputs. The figures for the three paths are rough
    estimates, except that path A was built and run for one small model, GPT-2 124M: there its cycles are
    measured, and its figure for Llama 3.1 8B uses the measured cost of the check as a projection.
-10. One zkVM, SP1, has been run. In its local executor: for a toolchain spike on 21 Nov 2026, and on 22 Nov
-    2026 for the whole integer forward pass of GPT-2 124M, first as ordinary code on a short request and then
-    with every matrix product checked instead of computed, up to a full request (`05-open-questions.md`, "What
-    milestone M0 measured", "What milestone M2 measured" and "What milestone M3 measured"). On a GPU: on 22
-    Nov 2026, for the proofs named below. The same day the checked guest was given changed inputs, a changed
-    weight, prompt token, reply token or hint, in 27 cases, and stopped in each for the reason the change
-    implies (measured; "What milestone M4 showed"). What has been proved of GPT-2 124M is that guest on a
-    request of 16 + 16 tokens, with SP1's CUDA prover on a rented NVIDIA L40S: 1048.124 s of proving, a proof
-    of 1,272,787 bytes, accepted by a verifier without weights that refused the changed proofs and claims that
-    were tried; and on one of 64 + 64 tokens, 1441.584 s and 1,273,171 bytes, verified in the same way
-    (measured; "What part B of milestone M5 showed"; before them a small synthetic model, on a laptop's CPU).
-    On 23 Nov 2026 the full request of 512 + 512 tokens: 6358.076 s of proving on the same kind of machine, a
-    proof of 1,276,755 bytes, verified in the same way (measured; "What milestone M6 showed"). Its serving
-    time was measured afterwards on the same model of card, with vLLM: proving the full request took
-    2.05 x 10^5 times serving it, one L40S over one L40S (derived; `01-baseline.md`, section 6). On 24 Nov 2026
-    the cheaper program of milestone M7 was proved the same way, on the same hardware: the full request in
-    4673.533 s of proving, a multiple of 1.51 x 10^5 (measured and derived; "What milestone M8 showed"), and on
-    24 Nov 2026 (UTC; milestone M9) on a better machine with SP1's settings in 2484.701 s, a multiple of 8.02 x 10^4
-    (`../research/runs/M9-exit-test.md`). On 28 Nov 2026 (milestone M12) both models were proved on one machine
-    with the last changes of the stage and a patched build of SP1's GPU server (not SP1's code, and it showed no
-    gain; the zkVM, its proof system and its verifier are SP1's own): GPT-2 124M's full request in 3185.269 s, a multiple of 9.93 x 10^4 with
-    the serving time of that machine, which proved the program of M9 1.328 times as slowly as M9's machine had
-    (measured and derived; `../research/runs/M12-exit-test.md`); and then again on a faster machine with SP1 as
-    released, in 2466.357 s, a multiple of 9.32 x 10^4 with the serving time of that machine, which proved the
-    program of M9 0.992 times as slowly as M9's machine had and served faster than the machine of the serving
-    run of 23 Nov 2026 (`../research/runs/M12-full-requests.md`). The lowest multiple of GPT-2 124M remains
-    M9's, of the program before M12 and with a serving run made on another machine than its proof. No security claim is made for the check: a
-    changed input that was refused says nothing about the ones that were not tried.
+10. One zkVM, SP1, has been run, and the guest of path A proved on GPT-2 124M on one rented NVIDIA L40S (measured,
+    one proof each; multiples derived over serving with vLLM on the same model of card):
+
+    | Date | Program and request | Proving | Proof | Multiple of serving |
+    |---|---|---|---|---|
+    | 22 Nov 2026 | M5, 16 + 16 tokens | 1048.124 s | 1,272,787 bytes | |
+    | 22 Nov 2026 | M5, 64 + 64 tokens | 1441.584 s | 1,273,171 bytes | |
+    | 23 Nov 2026 | M6, the full request of 512 + 512 tokens | 6358.076 s | 1,276,755 bytes | 2.05 x 10^5 |
+    | 24 Nov 2026 | the cheaper program of M7, full request (M8) | 4673.533 s | | 1.51 x 10^5 |
+    | 24 Nov 2026 (UTC) | the same, a better machine and SP1's settings (M9) | 2484.701 s | | 8.02 x 10^4, the lowest |
+    | 28 Nov 2026 | the program of M12, a patched GPU server | 3185.269 s | | 9.93 x 10^4 |
+    | 28 Nov 2026 | the program of M12, SP1 as released, a faster machine | 2466.357 s | | 9.32 x 10^4 |
+
+    Each proof was accepted by a verifier without weights that refused the changed proofs and claims that were
+    tried. Before them, SP1's executor ran a toolchain spike (21 Nov 2026) and the whole integer forward pass, as
+    ordinary code and then with every matrix product checked, up to a full request (22 Nov 2026); the checked guest
+    stopped for the reason the change implies in each of 27 cases of a changed weight, prompt token, reply token or
+    hint; and a small synthetic model was proved on a laptop's CPU. Machines differ: the first machine of M12 proved
+    the program of M9 1.328 times as slowly as M9's machine had, the second 0.992 times, and the second also served
+    faster. M9's multiple uses a serving run made on another machine than its proof; M12's use their own machine's.
+    The patched server is not SP1's code and showed no gain; the zkVM, its proof system and its verifier are SP1's
+    own. Sources: `05-open-questions.md` ("What milestone M0 measured", "What milestone M2 measured", "What
+    milestone M3 measured", "What milestone M4 showed", "What part B of milestone M5 showed", "What milestone M6
+    showed", "What milestone M8 showed"), `01-baseline.md`, section 6, and `../research/runs/M9-exit-test.md`,
+    `../research/runs/M12-exit-test.md`, `../research/runs/M12-full-requests.md`. No security claim is made for the
+    check: a changed input that was refused says nothing about the ones that were not tried.
 
 ## The three paths
 

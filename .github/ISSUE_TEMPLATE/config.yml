@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a vulnerability privately
+    url: https://github.com/darshankabariya/zkvm-inference/security/advisories/new
+    about: For a flaw that should not be public; see SECURITY.md. Everything else can be an ordinary issue.

@@ -19,7 +19,7 @@ programs, so no line here compares one thing changed. No security claim follows 
 
 Stage 3 since milestone M13: the projection of model/m13_precompile.py for a dedicated inner-product table in a
 fork of SP1, on the full request of each model, and what SP1's own 256-bit multiply-add measured in its place
-(research/runs/M13-exit-test.md). Of the projection the README states the best case only, by the owner's decision
+(research/runs/M13-exit-test.md). Of the projection the README states the best case only
 (plan/DECISIONS.md, D-020); its range stays in RESULTS.md and the record. Not here: an estimate of stage 4. No script makes one, so the public documents
 say "not estimated yet" (plan/BUILD-PLAN.md, "Milestone M11").
 """

@@ -31,8 +31,8 @@ The hub publishes a SHA-256 for the files it stores as large files and a git blo
 blob id is the SHA-1 of the word `blob`, the length of the file and its bytes, so it names the bytes as a
 SHA-256 does.
 
-**The files this repository uses.** When the session of M10 ran, the form of the gated repository had not
-yet given the project access. By the owner's decision of 26 Nov 2026 the files were taken from a copy
+**The files this repository uses.** When milestone M10 ran, the form of the gated repository had not
+yet given the project access. As decided on 26 Nov 2026 (`plan/DECISIONS.md`, D-015), the files were taken from a copy
 that has no form, `unsloth/gemma-3-270m` at revision `edcf1fe394ee1168e7c5538afd104cfb1f7947e6`, and each was
 held to what the hub publishes for Google's repository. `scripts/m10-setup.sh` downloads them, without a
 token, into the ignored `attachments/raw/gemma3/` and stops on any size or hash that is not the one below.
@@ -179,7 +179,7 @@ Short quotations, each from the Gemma Terms of Use:
 | If the repository ever distributed the integer weights file, or offered the model as a service | The four conditions of section 3.1 would apply: the use restrictions passed on as a binding provision with notice, a copy of the terms, a notice that the files were modified, and the "Notice" file with its sentence. The repository's own licence (D-013) cannot stand in for them |
 
 **Not established.** Whether copying the model's files and the integer weights file to a rented machine for
-the owner's own run is a "Distribution" under section 1.1(b); the session treated it as the owner's own
+the project's own run is a "Distribution" under section 1.1(b); it was treated as the project's own
 use. (Corrected on 27 Nov 2026: this said "on one machine that was destroyed after the run". The machine that
 held the files stood stopped with its disk for some hours, twice, before it was given back, and two other
 machines were rented in between and given back with nothing run on them: `research/runs/M10-exit-test.md`,

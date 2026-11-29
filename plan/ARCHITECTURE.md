@@ -1,24 +1,17 @@
 # Architecture of the first prover (design 2, GPT-2 124M)
 
-Written 21 Nov 2026, updated the same day after milestone M0, on 22 Nov 2026 after milestones M1, M2,
-M3 and M4 and part A of M5, and on 23 Nov 2026 after part B of M5 and after milestone M6. This is a plan. Of the prover, the integer model exists since milestone M1: the converter, the
-forward pass in NumPy and in Rust, and a native command. Since milestone M2 there is a guest program in
-its plain mode: it computes the whole forward pass itself (design 1) and gives the native integers in
-SP1's executor. Since milestone M3 the guest has its checked mode, which makes it design 2: it takes
-every matrix product as a hint and checks it, and gives the same integers. Since milestone M4 there are
-tamper tests: in the executor, on GPT-2 124M, the checked guest was given a changed weight, prompt
-token, reply token or hint in 27 cases, and in each of them it stopped for the reason the change
-implies (measured, `research/runs/M4-exit-test.md`). That shows nothing about changes that were not
-tried. Since part A of milestone M5 there is a command that proves the checked guest and a verifier
-without weights; part A proved the checked guest on a small synthetic model with random weights, with SP1's
-CPU prover on a laptop, which says nothing about GPT-2 and predicts no GPU. Since part B there is a proof of
-GPT-2 124M: the request of 16 + 16 tokens, proved with SP1's CUDA prover on one rented NVIDIA L40S on
-22 Nov 2026 and accepted by the verifier on the laptop, and after it one of the request of 64 + 64 tokens
-(measured, `research/runs/M5-exit-test.md`, part B). Since milestone M6 there is a proof of the full request
-of 512 + 512 tokens, made once in the same way on 23 Nov 2026 and accepted by the verifier on the laptop
-(measured, `research/runs/M6-exit-test.md`); M6 changed no part of the prover. No security claim is made for
-the check or for anything else. Milestone M0 installed SP1 and measured a toolchain spike in its executor.
-Where a sentence below rests on one of the milestones, it says so.
+Written 21 Nov 2026 as the plan of the first prover and updated after each milestone up to M6 (23 Nov 2026), so
+it now describes what was built: the integer model (M1); the guest program in its plain mode, which computes the
+whole forward pass itself (M2, design 1), and in its checked mode, which takes every matrix product as a hint and
+checks it (M3, design 2); tamper tests, in which the checked guest was given a changed weight, prompt token, reply
+token or hint in 27 cases on GPT-2 124M and stopped for the reason each change implies (M4, measured,
+`research/runs/M4-exit-test.md`; nothing about changes that were not tried); a command that proves the checked guest
+and a verifier without weights (M5: part A on a small synthetic model with SP1's CPU prover on a laptop, which says
+nothing about GPT-2 and predicts no GPU; part B on GPT-2 124M, 16 + 16 and 64 + 64 tokens, with SP1's CUDA prover on
+one rented NVIDIA L40S on 22 Nov 2026); and a proof of the full request of 512 + 512 tokens, made once in the same
+way on 23 Nov 2026 (M6, measured, `research/runs/M6-exit-test.md`). Each proof was accepted by the verifier on the
+laptop. Later changes to the guest (M7, M10, M12) are described in `crates/README.md`. No security claim is made for
+the check or for anything else. Where a sentence below rests on one of the milestones, it says so.
 Figures marked "estimate" come from `model/designs.py` and rest on the assumptions listed in
 `docs/02-designs.md`.
 
@@ -358,7 +351,7 @@ Consequences for the build:
   from the M0 runs). On the full request of M3, hashing the hints and the weights is 14.03 % of the cycles
   and, at that gas rate, 36.87 % of the prover gas the run reported (measured, derived and projected;
   `docs/05-open-questions.md`, Q3). How the hints and the weights are bound was therefore an open design
-  point; on 23 Nov 2026 the owner kept SHA-256, first a prover that works and optimisation later
+  point; on 23 Nov 2026 SHA-256 was kept (D-009), first a prover that works and optimisation later
   (`DECISIONS.md`, D-009, which settled P-8; the figures are beside P-8).
 - SP1's reported prover gas leaves out the initialise and finalise rows of memory: 542 trace cells for each
   8-byte word of input, weights and hints included (derived; `model/m0_sp1.py`). Costs taken from SP1's gas
@@ -381,9 +374,8 @@ Consequences for the build:
   that of 64 + 64 tokens 27,407 MiB over 281 samples and 25,245,364,224 bytes, and at M6 that of 512 + 512
   tokens 27,249 MiB over 1241 samples and 32,282,886,144 bytes, with 2,487,296,000 bytes for the proving
   process (measured; a peak of GPU memory between two samples is not seen). The server sizes itself by the card (`research/evidence/sp1-findings.md`,
-  section H12), so a card with less memory may take less; that was not tried. The whole build is planned
-  inside a rental budget of US$30 (`BUILD-PLAN.md`), which assumes rented RTX 5090 cards; which card may be
-  rented is open (risk 5).
+  section H12), so a card with less memory may take less; that was not tried. The cost table assumes rented
+  RTX 5090 cards; the card rented was an NVIDIA L40S (risk 5).
 
 ## Risks, in order
 
@@ -431,7 +423,7 @@ Consequences for the build:
    the source and measured; `research/evidence/sp1-findings.md`, section H11), so whatever runs the
    guest before proving at M5 must not take that zero for success; the message of a panic reaches the
    host on the guest's standard error, of which SP1 keeps the last 2 KiB; and whether a failed check
-   should end with exit code 3 became a pending decision with its reading beside it (P-9), which the owner
+   should end with exit code 3 became a pending decision with its reading beside it (P-9), which was
    settled on 23 Nov 2026 by keeping exit code 1 (`DECISIONS.md`, D-010). What part A of M5 added: SP1's CPU prover proves a small synthetic run on a laptop, with one
    worker of each kind to keep the memory down (measured, `research/runs/M5-exit-test.md`); a run that
    stopped can be proved, and the verifier refuses the proof; on x86-64 Linux SP1's executor keeps the
@@ -443,24 +435,16 @@ Consequences for the build:
    those requests is measured (above). What M6 added: the request of 512 + 512 tokens on the same kind of
    machine, at the first attempt, with its time and the memory of the GPU server and the proving process
    measured (above); the memory of the processes the server starts, and so of the machine, is still not.
-5. **Licences around the GPU prover.** SP1's own licence is settled at M0 (`DECISIONS.md`, D-007). Two
-   things were not, and were checked on 22 Nov 2026, before anything was rented, as the stop rule of M5
-   asks (`research/evidence/sp1-findings.md`, section H13; a reading of texts, not legal advice, and not an
-   approval to rent: only the owner gives that). First, NVIDIA's driver licence, which the proving host
-   needs, says in its section 2.8: "You agree that GeForce or Titan SOFTWARE: (i) is licensed for use only
-   on GeForce or Titan hardware products you own, and (ii) is not licensed for datacenter deployment." The
-   cost table above assumes rented RTX 5090 cards, which are GeForce products. For part B the card is an
-   NVIDIA L40S, a data-centre card in NVIDIA's own tables, and the section is read as not reaching it. Not
-   established: what "GeForce or Titan SOFTWARE" covers, and which driver package a rented host runs under
-   which terms. Second, the terms of the rental provider were read in full: they restrict automated access
-   to the provider's data and what may be published of its prices, so part A of M5 adds no price and no
-   offer of the provider to this repository. A rental index, read from ethproofs, stood in the cost table
-   before; the owner had it taken out (`DECISIONS.md`, D-014, 26 Nov 2026; done at milestone M11). One clause on benchmarks is ambiguous for publishing a proving time measured on a rented machine,
-   which is left to the owner too. Consequence for the cost table: its rate is for
-   another card than part B's, so part B's cost is stated outside this repository before a go-ahead. Part
-   B's two rates, derived from its proofs, stand below the table beside the published one and do not replace
-   it: they are of another card and of short requests. Part B's figures, and since milestone M6 the proving time of the full request, are in this
-   repository since 23 Nov 2026, so the question of the clause on benchmarks has to be answered before it
-   goes public (`PUBLIC-RELEASE-CHECKLIST.md`). Mitigation in the
-   scripts: `scripts/m5-gpu-setup.sh` refuses a card whose name contains GeForce or Titan; on the machine of
-   part B it read "NVIDIA L40S" and accepted it (measured).
+5. **Licences around the GPU prover.** SP1's own licence is settled at M0 (`DECISIONS.md`, D-007). NVIDIA's driver
+   licence, which the proving host needs, was read on 22 Nov 2026, before anything was rented
+   (`research/evidence/sp1-findings.md`, section H13; a reading of texts, not legal advice). Its section 2.8 says:
+   "You agree that GeForce or Titan SOFTWARE: (i) is licensed for use only on GeForce or Titan hardware products
+   you own, and (ii) is not licensed for datacenter deployment." The cost table above assumes rented RTX 5090
+   cards, which are GeForce products. The card rented was an NVIDIA L40S, a data-centre card in NVIDIA's own
+   tables, and the section is read as not reaching it. Not established: what "GeForce or Titan SOFTWARE" covers,
+   and which driver package a rented host runs under which terms. The rental provider's terms were read too; on
+   that reading no provider is named and no figure is computed from its prices (`DECISIONS.md`, D-014). The cost
+   table's rate is for another card than the proofs', so the rates derived from the proofs stand below the table
+   beside the published one and do not replace it. Mitigation in the scripts: `scripts/m5-gpu-setup.sh` refuses a
+   card whose name contains GeForce or Titan; on the machine of part B of M5 it read "NVIDIA L40S" and accepted it
+   (measured).

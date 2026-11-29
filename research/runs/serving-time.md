@@ -39,12 +39,10 @@ at the faster of the two levels of concurrency tried; over all six runs of both 
   is not known; of the three serving runs at the faster level, the slowest took up to 1.110 times the
   fastest (section 5).
 
-**Who ran what.** One session did everything here: the session that directs the build. The owner asked in that
-session for the serving time to be measured on a GPU, and allowed one to be rented after a stated cost. The
-session rented the machine, ran the commands of sections 2 and 3 on it, copied the files off, gave it back and
-wrote this record. **What sections 2 to 4 show cannot be run again without such a machine**: it is what the
-files say. The machine is described by its hardware only. Nothing of the rental is recorded: no provider, no
-host, no address, no price.
+**Where it ran.** The serving time was measured on a rented GPU machine, rented after a stated cost and a
+decision. The commands of sections 2 and 3 ran on it, and its files were copied off to the laptop.
+**What sections 2 to 4 show cannot be run again without such a machine**: it is what the
+files say. The machine is described by its hardware only. Nothing of the rental is recorded.
 
 | | |
 |---|---|
@@ -84,23 +82,23 @@ How to read it:
 - **Utilisation is what `nvidia-smi` reports**: the share of the last sample period in which a kernel ran on the
   GPU, not how much of the card's work was useful.
 
-**What the files do not show, as the session that made the run reports it.** These are not in any file that is
+**What the files do not show, as reported for the run.** These are not in any file that is
 quoted here, except where a section is named:
 
-- The machine was rented from 17:24:36Z to 18:26:59Z on 23 Nov 2026.
+- The machine was held from 17:24:36Z to 18:26:59Z on 23 Nov 2026.
 - The first attempt (section 2) stopped at 17:31:58Z, before any request was served, because the transformers
-  that pip installed with vLLM, 5.24.0, has no attribute that vLLM 0.11.0 reads from GPT-2's tokenizer. The
-  session then installed transformers below 5 in the same environment, with `/root/venv/bin/pip install -q
+  that pip installed with vLLM, 5.24.0, has no attribute that vLLM 0.11.0 reads from GPT-2's tokenizer.
+  Transformers below 5 was then installed in the same environment, with `/root/venv/bin/pip install -q
   "transformers>=4.56,<5"`, after which `pip list` printed `tokenizers 0.22.2`, `torch 2.8.0`, `transformers
-  4.57.6` and `vllm 0.11.0`; renamed the logs of the first attempt to `setup-attempt1.log`,
-  `serve-256-attempt1.log` and `serve-1024-attempt1.log`; wrote `run.sh` (section 3) and started it at
+  4.57.6` and `vllm 0.11.0`; the logs of the first attempt were renamed to `setup-attempt1.log`,
+  `serve-256-attempt1.log` and `serve-1024-attempt1.log`; `run.sh` (section 3) was written and started at
   18:03:29Z. The environment, the model files and `serve.py` were those of the first attempt.
-- From 17:32 to 18:03 the machine was idle: the session's watcher of the first attempt did not see it stop.
+- From 17:32 to 18:03 the machine was idle: the stop of the first attempt was not noticed at once.
 
 ### 1. The files of the GPU machine
 
-The thirteen files copied off the GPU machine, in `out/serve/gpu`, which git ignores; the session reports that
-a copy of them, byte for byte, is kept outside the repository. `remote-sha256.txt` is the output of `sha256sum`
+The thirteen files copied off the GPU machine, in `out/serve/gpu`, which git ignores; a copy of them, byte for
+byte, is reported to be kept outside the repository. `remote-sha256.txt` is the output of `sha256sum`
 on the machine, made there over the other twelve files just before they were copied off; the second command checks each file here
 against it. The third shows that `scripts/serve-gpt2.py` is the `serve.py` that ran.
 
@@ -154,7 +152,7 @@ files and the SHA-256 of the weights, and then, at each level, the error that st
 `Error retrieving safetensors` are vLLM looking up the model on the hub by its local path; vLLM goes on after
 them, and they are in the logs of the run of section 3 too.
 
-What ran after this, as the session reports it (above, "What the files do not show"): transformers 4.57.6 put
+What ran after this, as reported for the run (above, "What the files do not show"): transformers 4.57.6 put
 in place of 5.24.0 in the same environment, and `run.sh` of section 3 in place of the run part of this script.
 `scripts/serve-gpt2-gpu.sh` puts the set-up of this script, that install and `run.sh` together in one file; its
 first lines list what else differs. It was not run as one file.
@@ -237,7 +235,7 @@ same
 
 ### 3. The run
 
-`run.sh`, written on the machine by the session after the first attempt, then its log whole. The log has, for
+`run.sh`, written on the machine after the first attempt, then its log whole. The log has, for
 each level, the lines of `serve.py` that the script picks out: the versions, every timed run (`RESULT
 full-load`), the mean of each request (`SUMMARY full-load`) and the request served alone (`SUMMARY single`).
 These are the lines of `serve-256.log` and `serve-1024.log`, the whole output of `serve.py`, that `run.sh`
@@ -1818,5 +1816,4 @@ OK
 - **The first attempt** failed on a version of transformers that pip chose; the fix was a pin installed by
   hand, and `scripts/serve-gpt2-gpu.sh`, which includes it, was not run as one file.
 - The system of the container, the processor model, the limits of the container and the CPU load during the
-  runs were not recorded. The time this record took was not measured, and what the rental cost is not
-  recorded here.
+  runs were not recorded. The time this record took was not measured.

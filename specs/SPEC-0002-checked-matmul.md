@@ -552,7 +552,7 @@ without checking them would compute the same reply. The check of that product re
   verifier must accept exit code 0 and nothing else, which is what SP1's does unless asked otherwise; a
   run that failed commits no public values and says nothing about its claim, whichever code it ends
   with; so for a verifier that accepts only 0 the choice between 1 and 3 changes nothing. **A failed check
-  of this guest stays a panic, exit code 1**: the owner decided so on 23 Nov 2026 (`plan/DECISIONS.md`,
+  of this guest stays a panic, exit code 1**: decided on 23 Nov 2026 (`plan/DECISIONS.md`,
   D-010, which settled P-9). Code 3 would change the guest program, so the runs of milestone M3 would
   have to be recorded again. The milestone that read this did not change the guest.
 - **The loops are not tuned**, but for one: since milestone M12 the pass over a weight matrix takes two rows

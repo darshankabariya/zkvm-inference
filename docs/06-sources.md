@@ -195,9 +195,8 @@ Read on 22 Nov 2026. File-and-line references, quotes and what was not read are 
 - Docker's documentation on the default size of `/dev/shm`, https://docs.docker.com/engine/containers/run/ ,
   and Ubuntu's package list on the glibc of 22.04, https://packages.ubuntu.com/jammy/libc6 ; both looked up
   22 Nov 2026.
-- The terms of use of the rental provider, version of 1 Sep 2026, and two pages of its documentation, from
-  copies made on 22 Nov 2026 outside the build session, which fetched nothing from the provider; how they
-  were made is not recorded here. Not tracked (section H13).
+- The terms of use of the rental provider, read on 22 Nov 2026. Not tracked, and the provider is not named
+  (section H13; `../plan/DECISIONS.md`, D-014).
 - For the GPU machine, checked by SHA-256 and not run on this laptop: `rustup-init` 1.29.0
   (https://static.rust-lang.org/rustup/archive/1.29.0/) and NVIDIA's package `nvidia-cuda-runtime-cu12`
   12.8.90 (https://pypi.org/project/nvidia-cuda-runtime-cu12/12.8.90/).
@@ -221,7 +220,7 @@ part B.
 
 Nothing new was read for it, and nothing new was installed on this laptop. The programs on the GPU machine
 were those of part B of M5, fetched by `scripts/m5-gpu-setup.sh` there, from the bundle of commit `a385273`
-as the session that made the run reports it; no log shows which file was copied there, but the bundle made
+as the record of the run gives it; no log shows which file was copied there, but the bundle made
 again at that commit has the recorded size and SHA-256 (`research/runs/M6-exit-test.md`, section 6).
 
 Measured on the rented GPU machine on 23 Nov 2026 and recorded the same day: `research/runs/M6-exit-test.md`.
@@ -331,7 +330,7 @@ against the source, before being used:
 Not re-checked: OpenVM's per-chip column counts and its boundary-cost derivation; SP1's split of columns by
 class; ZisK's per-instruction sums; the reading that RISC Zero uses one row per instruction.
 
-Re-read on 21 Nov 2026 at SP1's release tag `v6.10.0` (commit `d83ed91`), by the M0 build session: the SP1
+Re-read on 21 Nov 2026 at SP1's release tag `v6.10.0` (commit `d83ed91`), at milestone M0: the SP1
 facts on guest memory, the gas formula, the global initialise and finalise rows and the gap in the gas
 report (sections A2, C5, D4 and D5 of `research/evidence/sp1-findings.md`). All were found unchanged. The
 gap was also confirmed by a run. Not done: a diff of the crates published on crates.io against the tag.

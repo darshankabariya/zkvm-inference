@@ -23,7 +23,7 @@ that were tried; and it made the check of the card and of the rental provider's 
 as a reading of texts. It settled none of the other questions. Its results are in "What part A of milestone
 M5 showed". Part B of milestone M5 (recorded 23 Nov 2026) proved that guest on GPT-2 124M, on two short
 requests, with SP1's GPU prover on a rented card, and gave Q4 two rates; it settled none of the questions
-either. Its results are in "What part B of milestone M5 showed". On 23 Nov 2026 the owner settled Q24 by
+either. Its results are in "What part B of milestone M5 showed". On 23 Nov 2026 Q24 was settled by
 decision D-010, and the binding of Q3 by D-009. Milestone M6 (23 Nov 2026) proved the full request of
 512 + 512 tokens in the same way and gave Q4 a third rate; it settled none of the questions either. Its
 results are in "What milestone M6 showed". On 23 Nov 2026, after M6, the time to serve GPT-2 124M was measured
@@ -51,7 +51,7 @@ either. Its results are in "What the serving run showed" at the end.
 | Q10 | What exactly does an accepted proof state, and what does it not (fidelity, privacy)? | `specs/SPEC-0001-claim.md` reviewed |
 | Q11 | zkVM proofs are generally not zero-knowledge. Is hiding the weights in scope at all? | a decision in `plan/DECISIONS.md` |
 | Q12 | How are per-layer or per-segment proofs joined into one statement about the whole request? | read each zkVM's aggregation interface |
-| Q24 | Which exit code should a failed check of the guest end with: that of a panic, 1, as built, or the one SP1 uses for a prover's bad input, 3? Does anything a verifier accepts depend on it? | a decision. **Settled** on 23 Nov 2026 by the owner: exit code 1, as built (`../plan/DECISIONS.md`, D-010, which settled P-9). Read at milestone M4: a verifier that accepts only exit code 0, which is what SP1's does unless asked otherwise, accepts the same proofs either way (see "What milestone M4 showed") |
+| Q24 | Which exit code should a failed check of the guest end with: that of a panic, 1, as built, or the one SP1 uses for a prover's bad input, 3? Does anything a verifier accepts depend on it? | a decision. **Settled** on 23 Nov 2026: exit code 1, as built (`../plan/DECISIONS.md`, D-010, which settled P-9). Read at milestone M4: a verifier that accepts only exit code 0, which is what SP1's does unless asked otherwise, accepts the same proofs either way (see "What milestone M4 showed") |
 
 ## Facts about the zkVMs still missing
 
@@ -109,10 +109,9 @@ Part B of M5 added two for SP1 6.10.0 and this project's guest (Q4).
 
 Since then (22 Nov 2026): the first way was taken. The card chosen for part B of M5 is an NVIDIA L40S, and
 it was checked against section 2.8, and the rental provider's terms were read, before anything was rented:
-`../research/evidence/sp1-findings.md`, section H13, with what was not established. Still no rental price of
-such a card is recorded here, for another reason: the provider's terms restrict what may be published of its
-prices. The estimates used a rental index of the RTX 5090, read from ethproofs, until 27 Nov 2026; the owner
-decided to take the index and every figure computed from it out (`../plan/DECISIONS.md`, D-014).
+`../research/evidence/sp1-findings.md`, section H13, with what was not established. No rental price of
+such a card is recorded here (`../plan/DECISIONS.md`, D-014). The estimates used a rental index of the RTX 5090,
+read from ethproofs, until 27 Nov 2026, when the index and every figure computed from it were taken out (D-014).
 
 Since part B (22 Nov 2026): on the machine that was rented, the driver reported "NVIDIA L40S" and the driver
 version 570.211.01, and the set-up script read that and went on (`../research/runs/M5-exit-test.md`, part
@@ -581,9 +580,9 @@ to 30, at commit `d83ed91`). What was read around it, in the same source, not ru
 - For a verifier that accepts only 0, the choice between 1 and 3 therefore changes nothing. It would
   matter to someone who gave a meaning to a proof with code 1, and this design has no such reader.
 
-Whether the guest should follow SP1's convention all the same was a decision for the owner
+Whether the guest should follow SP1's convention all the same was a pending decision
 (`../plan/DECISIONS.md`, P-9). It would change the guest program, so the runs of M3 would be recorded
-again. On 23 Nov 2026 the owner kept exit code 1 (D-010).
+again. On 23 Nov 2026 exit code 1 was kept (D-010).
 The full reading is in `../research/evidence/sp1-findings.md`, section H11.
 
 ### What SP1's executor tells the host about a guest that stops
@@ -839,8 +838,8 @@ What it says, and what it does not:
 - **The cheaper guest gave a cheaper proof, in one proof of each.** The program of M7, with 31.00 % less gas,
   proved the full request in 0.735 times the time of the program of M3, on the same hardware, and the multiple of
   serving cost fell with it. How much of a ratio of two single proofs is the program and how much the run is not
-  established; the container of part B of M5 had the same CPU quota as that of M8, as the session that made that run
-  reported it, and that of M6 was not recorded.
+  established; the container of part B of M5 had the same CPU quota as that of M8, as the record of that run
+  gives it, and that of M6 was not recorded.
 - **The GPU still waits about as often.** The share of samples with the GPU idle hardly changed (24.3 % against
   25.5 %). Finding what the GPU waits for needs the GPU server's source or a finer log than SP1's level info, and
   is not part of M8. Milestone M9 read the source and raised the log: see the row above.
@@ -860,5 +859,6 @@ proved; no security claim.
 | Beside Q2: what does SP1 charge for the memory such a loop reads? | A word read the first time in a shard costs 10.168 PGU (one row of `MemoryLocal`, two of `Global`), for an instruction and for a call whose events stay in its shard alike; a deferred call's words are counted again when an instruction next touches them in the sharding, though not in the gas model (H17). For the gas model the "shard" is a chunk of 2^27 memory entries (`sp1-core-executor`, `src/opts.rs`, 23 to 35). The variant's arrays of challenges, four words a pair where the loop reads two, and its 20 memory accesses a call against the loop's 3 a term, are the likely reason it costs 5.3 % and 5.2 % more gas on the full requests than the instructions alone predict, half and more of its change in gas (a reading, not measured) | read; derived |
 
 - **Q2 for the 32-bit side** is still open: SP1's guest set is 64-bit, and no 32-bit zkVM was tried.
-- **A new question, for the owner:** whether to build the dedicated table in a fork of SP1 (`../plan/ROADMAP.md`,
-  Stage 3; `../research/runs/M13-exit-test.md`, "The question for the owner").
+- **A new question:** whether to build the dedicated table in a fork of SP1. Decided on 29 Nov 2026: after the
+  release, in public (`../plan/DECISIONS.md`, D-020 and D-023; `../plan/ROADMAP.md`, "Next";
+  `../research/runs/M13-exit-test.md`).

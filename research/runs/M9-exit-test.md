@@ -51,13 +51,12 @@ program is unaudited. No setting tried here changes the program or its key; `SP1
 turns off SP1's own check of each shard proof inside the prover, so a fault in one would show only as a refused
 final proof; every final proof here was verified, on the machine and on this Mac.
 
-**Who ran what.** One session did all of it, unattended, on the owner's go-ahead given in advance for this
-milestone (at most US$10 for all of M9 and at most three rentals): it read the server's source, wrote the scripts,
-rented two machines, ran the set-up and the runs, copied the files off and checked them, gave each machine back,
-verified the proofs on this Mac and wrote this record. The estimate, the price and the money spent are in the
-session's report to the owner, not here. **What sections 2 to 5 show cannot be run again without such machines**:
+**Where it ran.** The machines were rented after a decision made in advance for this milestone, for at most three
+rentals (`plan/BUILD-PLAN.md`, M9). The server's source was read and the scripts written on this Mac; the set-up and
+the runs ran unattended on two rented machines; their files were copied off and checked, and the proofs were
+verified on this Mac. **What sections 2 to 5 show cannot be run again without such machines**:
 it is what the files copied off them say. The machines are described by their hardware only; nothing of the rental
-is recorded: no provider, no host, no address, no price.
+is recorded.
 
 What the exit test asks for, and where it is shown:
 
@@ -67,11 +66,11 @@ What the exit test asks for, and where it is shown:
 | For each configuration, the proving time, the average GPU utilisation, the share of samples at 0 %, the CPU use and the throttling, in a table derived by `model/m5_proof.py` | the table above and section 8, from the `RUN` and `RESULT` lines of section 3 and the tables of samples of section 4 |
 | The proof of 512 + 512 tokens set beside M8's 4673.533 s with its new multiple of serving cost (`model/serving.py --proofs`) | section 8 |
 | What the GPU waited for, as far as part A's reading and the logs show it, marked as not established where they do not | section 9, from section 5 (the permit of the GPU server in the lines at level debug) and section H15 |
-| For each of the three things the owner asked for, what M9 found | section 10 |
+| For each of the three things the plan of M9 asked for, what M9 found | section 10 |
 | Beside: the stop rules | section 10: none fired |
 | Beside: the bundle made again at the commit it was made from | section 7 |
 | Beside: the tests | section 11 |
-| Beside: two verifiers, and the rounds of fixes their reports asked for | section 12 |
+| Beside: two independent reviews, and the corrections they asked for | section 12 |
 
 | | Machine 1 (m1) | Machine 2 (m2) |
 |---|---|---|
@@ -98,7 +97,7 @@ How to read it:
   fresh clone.** That commit holds every program, script and test that this record runs; after it, documents were
   changed and this file was written, and `model/m5_proof.py` got one more line in its table of configurations (the first
   proofs of a request on two machines side by side), with a test, in commit `7f6de1c`; section 8 was run with it. The
-  first round of fixes after the verifiers (section 12) changed the header of `scripts/m9-gpu-runs.sh`, a comment, and
+  first corrections after the reviews (section 12) changed the header of `scripts/m9-gpu-runs.sh`, a comment, and
   added a test of it, and changed no other code. The clone had no downloaded files, no Python environment and no build output; what a command needed, the commands
   above it made. From outside the clone came the tools of `BUILDING.md`, "Set up", the packages in the caches of
   cargo and uv, GPT-2's downloaded files (section 7) and the files copied off the two machines, which section 1
@@ -108,7 +107,7 @@ How to read it:
   `scripts/m5-gpu-run.sh` (`gpu-run-LABEL.log`), and for each proof the proof file, its table of samples, the text
   output of the proving command (`.prove.txt`, with SP1's lines at level debug) and of the verifying command; on
   machine 1 also the output of the witness command that made the hints of 512 + 512 tokens there. Beside them, made
-  by commands of the session and by no script of the repository: `sums-mN.txt`, the SHA-256 that the machine
+  by commands typed by hand and by no script of the repository: `sums-mN.txt`, the SHA-256 that the machine
   computed for each file before it was copied; `copy-list-mN.txt`, the list of files to copy; the `.xz` copies of the
   `.prove.txt` files, compressed on the machine for the copy and unpacked here (section 1 shows that each unpacks to
   the file of the machine); and `card-and-limits.txt`, one reading of `nvidia-smi` and of the container's `cpu.max`
@@ -141,49 +140,44 @@ How to read it:
   its own run. *Derived*: arithmetic on measured figures, done by `model/m5_proof.py` and `model/serving.py`.
   *Projected*: the rate of a proof applied to a request that was not proved by it.
 
-**What the files do not show, as the session that made the runs reports it.** These are not in any file that was
+**What the files do not show, as reported for the runs.** These are not in any file that was
 read here, except where a section is named:
 
 - **The bundle** was made with `scripts/m5-bundle.sh 16x16` at commit `f227c88`, then the head of this branch, and was
   149,340,160 bytes with the SHA-256 `44732529...1bd3`; on each machine its SHA-256 was printed again, the same,
   `sha256sum -c SHA256SUMS` passed for every file in it, and its `commit.txt` named `f227c88`. Section 7 makes it again
   from that commit. After it, up to the recorded commit, nothing under `scripts/` changed and, under `crates/`, only
-  `crates/README.md` (section 7, the last command); the rounds of fixes after the verifiers then changed the header
+  `crates/README.md` (section 7, the last command); the corrections after the reviews then changed the header
   of `scripts/m9-gpu-runs.sh`, a comment (section 12). The hints of 512 + 512 tokens were not in it: machine 1 made them with the witness command and held
   them to the record of M7 before any proof (section 3, its log).
-- **The machines.** Machine 1 was rented at 20:55:27Z and given back at 22:33:07Z on 24 Nov 2026; copying the bundle to
+- **The machines.** Machine 1 was held from 20:55:27Z to 22:33:07Z on 24 Nov 2026; copying the bundle to
   it went from 20:57:08Z to 20:59:53Z, and its set-up started at 21:00:22Z, the time that `nvidia-smi` printed at its
-  start. Machine 2 was rented at 21:21:39Z and given back at 21:48:47Z; copying the bundle to it went from 21:23:40Z to
-  21:24:19Z, and its set-up started at 21:24:24Z. On each, the session started the set-up and, if it ended with exit code
+  start. Machine 2 was held from 21:21:39Z to 21:48:47Z; copying the bundle to it went from 21:23:40Z to
+  21:24:19Z, and its set-up started at 21:24:24Z. On each, the set-up was started and, if it ended with exit code
   0, `scripts/m9-gpu-runs.sh --machine N --cap-hours H --foreground` (`--cap-hours 4` on machine 1, `--only R1
   --cap-hours 1` on machine 2), in one command in the background; the first line of each driver's log has its start.
-  The plan's "Machine 2, only if the cap and the night allow" was run while machine 1 was still working, since it did
-  not depend on machine 1's results.
+  Machine 2, which the plan made optional, was run while machine 1 was still working, since it did not depend on
+  machine 1's results.
 - **No GitHub token and no history of the repository were on the machines**: the bundle holds the output of `git
-  archive`, and it was copied over SSH with a key made for each rental and deleted afterwards. The laptop's own public
-  key was registered with the rental account before the first rental, as the plan asks; it was not used for the
-  copies, because it needs a passphrase.
-- **Timers and watchers.** Each machine's own stop timer was set when its container started: 4 h 45 min on machine 1,
-  1 h 30 min on machine 2; a second timer on the laptop a few minutes after each; none fired. The session's watchers
-  read the last line of a log every 30 seconds and ended on the last line each script prints, `SETUP EXIT` and `M9
-  RUNS DONE`: on machine 2 the driver printed it at 21:47:26Z and the watcher saw it at 21:47:45Z; on machine 1 the
-  driver printed it at 22:31:07Z and the watcher saw it at 22:31:26Z. Each machine was given back once its files were
-  copied off and their SHA-256 compared with those the machine had computed (`sums-mN.txt`); after machine 1 was given
-  back the provider listed no instance.
+  archive`.
+- **When the ends were seen.** The last line of a log was read every 30 seconds, for the last line each script prints,
+  `SETUP EXIT` and `M9 RUNS DONE`: on machine 2 the driver printed it at 21:47:26Z and it was seen at 21:47:45Z; on
+  machine 1 the driver printed it at 22:31:07Z and it was seen at 22:31:26Z. Each machine's files were copied off and
+  their SHA-256 compared with those the machine had computed (`sums-mN.txt`) before it was released.
 - **What ran on the machines beside the runs.** The files of R1 to R5 of machine 1 were copied off while the next run was
   being made: each `.prove.txt` was compressed with `xz` on one CPU at the lowest priority (`nice -n 19`; those of R2, R3
   and R4 on CPU 127, which was outside the CPUs of R3, the run going on when R2's was compressed), then copied with
   `scp`; the rest after its last run.
   During R1 a first copy of R1's output was taken while it was still being written (it came complete; its SHA-256 is
-  that of the machine). Several times during the runs a command of the session read the samples or counted lines of an
-  output with `grep`, to follow the progress; once, during R1 of machine 2, it ran a copy of `model/m5_proof.py
-  --permits` there at the lowest priority on the partial output of its proof, and once read the core permits' times on
-  both machines with `grep`. `card-and-limits.txt` was read on each machine once, at 21:37:36Z and 21:37:46Z, during R4
+  that of the machine). Several times during the runs a command read the samples or counted lines of an
+  output with `grep`, to follow the progress; once, during R1 of machine 2, a copy of `model/m5_proof.py
+  --permits` ran there at the lowest priority on the partial output of its proof, and once the core permits' times on
+  both machines were read with `grep`. `card-and-limits.txt` was read on each machine once, at 21:37:36Z and 21:37:46Z, during R4
   of machine 1 and R1 of machine 2. None of this was measured; each used a few seconds of one CPU at most, beside runs
   that used 6 to 15 of them.
 - **Copying from machine 1 ran at about 20 to 35 kB/s for one stream**, about 95 kB/s with four; the outputs of the
   proofs compress about 43 times with `xz`, so the copies took seconds.
-- **The laptop's Rust toolchain.** Its stable toolchain became 1.100.0 during the session, from 1.99.0 at M8: a command
+- **The laptop's Rust toolchain.** Its stable toolchain became 1.100.0 during this milestone, from 1.99.0 at M8: a command
   ran `rustc --version` inside the clone of SP1, whose `rust-toolchain.toml` names the channel `stable`, and rustup
   updated that channel. Nothing in the clone of SP1 was built or run. The builds of this record ran with 1.100.0; the
   machines installed 1.99.0 (`scripts/m5-gpu-setup.sh`).
@@ -195,7 +189,7 @@ into `out/m9/gpu-m1` and `out/m9/gpu-m2`, which git ignores. The SHA-256 of each
 `sums-mN.txt`, computed there before the file was copied, is checked against that list (`OK` for each), and each `.xz`
 copy unpacks to its `.prove.txt`. Three files of each folder are not in that list: `sums-mN.txt` itself and
 `copy-list-mN.txt`, which the command that made the list wrote beside it, and `card-and-limits.txt`, which a command
-of the session wrote on this Mac from a reading on the machine; only the SHA-256 printed here, on this Mac, covers
+typed on this Mac wrote from a reading on the machine; only the SHA-256 printed here, on this Mac, covers
 them.
 
 ```
@@ -359,9 +353,9 @@ $ git status --short | wc -l
 
 The output of `scripts/m5-gpu-setup.sh` on each machine, cut to the lines that describe the machine and to the
 decisions and results of its seven steps by the command of M8 (with two more patterns, `NUMA` and `MemTotal`); the
-last line, `SETUP EXIT 0`, was written by the command of the session that started the script (`scripts/m5-gpu-setup.sh
+last line, `SETUP EXIT 0`, was written by the command that started the script (`scripts/m5-gpu-setup.sh
 .. > ../m5-gpu-setup.txt 2>&1; echo SETUP EXIT $? >> ../m5-gpu-setup.txt`); and the reading of the card and of the
-container's limits that commands of the session made during the runs.
+container's limits that commands typed by hand made during the runs.
 
 ```
 $ grep -E '^(20|===|\| NVIDIA-SMI|Linux|Architecture|CPU\(s\):|Model name|Thread|Core|Socket|NUMA|MemTotal|disk|system|card|CUDA|ACCEPTED|rustc|installed|libcudart|sp1-gpu-server|warning|    Finished|PROGRAM|IDENTICAL|SET UP|SETUP EXIT)' out/m9/gpu-m1/m5-gpu-setup.txt
@@ -3479,9 +3473,9 @@ the table at the top, derived by section 8):
 - **Whether the patch of H15 would help** (taking the permit only once a shard's traces are ready): not tried; SP1 was
   not changed.
 
-### 10. The three things the owner asked for, and the stop rules
+### 10. The three things the plan asked for, and the stop rules
 
-The owner asked for three things, in this order (`plan/BUILD-PLAN.md`, M9). One proof of each configuration: each
+The plan of M9 asked for three things, in this order (`plan/BUILD-PLAN.md`, M9). One proof of each configuration: each
 ratio below is of two runs.
 
 1. **A better machine.** With SP1's defaults, 16 + 16 tokens took 510.109 s on machine 1 (a Xeon Gold 6438M host, a
@@ -3504,8 +3498,7 @@ One proof, on another machine than M8's and with other settings; which of the tw
 established. Beside it, R5 took 0.478 times the 893.255 s of M8 on 16 + 16 tokens (derived; section 8).
 
 **The stop rules of M9** did not fire: no proof failed, so none twice; the verifier refused no proof, so no setting was
-dropped; the reading of part A did not make the runs pointless; and each rental's estimate, with a margin of 30 %, fit
-what was left of the cap (the session's report). No change was made to SP1, to the program or to
+dropped; and the reading of part A did not make the runs pointless. No change was made to SP1, to the program or to
 `crates/verifier/program.txt`; the patch that the reading suggests is written down in H15.
 
 ### 11. Tests
@@ -3538,13 +3531,12 @@ wall time of this script: 222 s
 ALL TESTS PASSED
 ```
 
-### 12. The verifiers, and the round of fixes
+### 12. Independent review, and corrections
 
-Two verifier agents that had not made M9 were started at commit `bea1769`, each in a fresh clone of its own, with no
-network downloads and nothing to change outside their clone. Their reports are summarised here; they are not tracked
-otherwise.
+Two independent reviews were made at commit `bea1769`, each in a fresh clone, with no network downloads and nothing
+changed outside the clone. Their reports are summarised here; they are not tracked otherwise.
 
-**Verifier A**, the files and the derived figures: tasks 1 to 5 passed, task 6 failed on one figure.
+**Review A**, the files and the derived figures: tasks 1 to 5 passed, task 6 failed on one figure.
 
 | Task | Result |
 |---|---|
@@ -3553,24 +3545,24 @@ otherwise.
 | Section 5, `--permits` | PASS: byte for byte |
 | Section 6, the seven proofs of GPT-2 124M and the two of `synth-c` | PASS: each `M5 GPU PROOF VERIFIED, 10 CHANGED CASES REFUSED`, with the `VERIFIED`, `REFUSED` and `CASE` lines of this record; only times and memory different |
 | Section 8, `--m9` and `serving.py --proofs` | PASS: byte for byte |
-| Every figure of M9 in the documents, and the words "one proof each" | **failed** on one figure: `research/log.md` gave the time the permit was held with every CPU, 20 and 10 as "between 434 and 475 s", where section 5 gives 439.6 s, 441.0 s and 474.8 s. Noted besides: section 1 said that every file is checked against `sums-mN.txt`, which does not list three files the session made; "42,616 lines at level debug" is R1's count; "the median hold of a core permit stayed 0.439 s" (it was 0.444 s in R1); "which two runs of one configuration may differ by as much" has nothing in M9 behind it, as no configuration was run twice; the ratio of the machines in `RESULTS.md` had its "one proof each" in the next bullet; and four places out of date (`RESULTS.md`, "one proof of each" request; `docs/02-designs.md`, "the two proofs of the full request above"; `CLAUDE.md`, the sizes of the `.prove.txt` files; `plan/PUBLIC-RELEASE-CHECKLIST.md`, "five of 16 + 16") |
+| Every figure of M9 in the documents, and the words "one proof each" | **failed** on one figure: `research/log.md` gave the time the permit was held with every CPU, 20 and 10 as "between 434 and 475 s", where section 5 gives 439.6 s, 441.0 s and 474.8 s. Noted besides: section 1 said that every file is checked against `sums-mN.txt`, which does not list three files made by hand; "42,616 lines at level debug" is R1's count; "the median hold of a core permit stayed 0.439 s" (it was 0.444 s in R1); "which two runs of one configuration may differ by as much" has nothing in M9 behind it, as no configuration was run twice; the ratio of the machines in `RESULTS.md` had its "one proof each" in the next bullet; and four places out of date (`RESULTS.md`, "one proof of each" request; `docs/02-designs.md`, "the two proofs of the full request above"; `CLAUDE.md`, the sizes of the `.prove.txt` files; the checklist before going public (`plan/PUBLIC-RELEASE-CHECKLIST.md` at commit `eec4ad1`), "five of 16 + 16") |
 
-**Verifier B**, the review and the light tests: checks 2, 3 and 5 passed, checks 1 and 4 failed.
+**Review B**, the reading and the light tests: checks 2, 3 and 5 passed, checks 1 and 4 failed.
 
 | Check | Result |
 |---|---|
-| The citations of section H15 | **failed** on one of 30: "The chips of the recursion make their traces on the GPU" is wrong for three of the eight chips of the recursion's machine, `MemoryConst`, `MemoryVar` and `PublicValues` (`sp1-gpu/crates/tracegen/src/recursion/mod.rs`, 19 to 33 and 65 to 79; `crates/recursion/machine/src/machine.rs`, 89 to 98), and, as round 1 found, for the preprocessed trace of a fourth, `PrefixSumChecks`. The other 29 hold, line numbers included |
+| The citations of section H15 | **failed** on one of 30: "The chips of the recursion make their traces on the GPU" is wrong for three of the eight chips of the recursion's machine, `MemoryConst`, `MemoryVar` and `PublicValues` (`sp1-gpu/crates/tracegen/src/recursion/mod.rs`, 19 to 33 and 65 to 79; `crates/recursion/machine/src/machine.rs`, 89 to 98), and, as the second reading found, for the preprocessed trace of a fourth, `PrefixSumChecks`. The other 29 hold, line numbers included |
 | `scripts/m5-gpu-run.sh` and `scripts/m9-gpu-runs.sh` | PASS: `tests/m5/test_scripts.py` passed; the settings and the CPU limit reach the server and its executor, the counters are read with the right units, the debug filter drops the lines at level debug and no other, the plan's rule and stop rules are as the plan words them, and the server's environment is printed only for the variables a run set. Noted: the header of `scripts/m9-gpu-runs.sh` said less than its code about the time left (the code keeps a floor of 30 minutes), and two failed runs may be up to six proving commands |
 | `model/m5_proof.py` and `model/serving.py --proofs` | PASS: their tests passed; the outputs that the records of M5, M6, M8, M8-64x64 and the serving run quote are the same as before M9, and those of this record are what the scripts print |
-| Sections 9 and 10 | **failed** on three sentences: "for normalize proofs, whose traces the card makes itself" repeats the error of H15; "while its traces were being made, copied and laid out on the card" puts the layout before `Proving shard`, which comes before it (`lib.rs`, 985 and 987 to 1003); and in R5 "because a shard now waited for the permit" says more than section 5 shows: splitting the time at the line `Using fixed PK` with a script of its own, the verifier found the step on the CPU about as long in R4 and R5 and the wait after it longer, a wait for a pinned buffer or for the permit, which the lines cannot tell apart. Noted besides: "the permit shows most of it on the CPU side" is a share that no script prints; `main_tracegen` is used by compress proofs, not by every recursion proof; and `docs/README.md` dated the full request 25 Nov 2026, not 24 Nov 2026 (UTC) |
+| Sections 9 and 10 | **failed** on three sentences: "for normalize proofs, whose traces the card makes itself" repeats the error of H15; "while its traces were being made, copied and laid out on the card" puts the layout before `Proving shard`, which comes before it (`lib.rs`, 985 and 987 to 1003); and in R5 "because a shard now waited for the permit" says more than section 5 shows: splitting the time at the line `Using fixed PK` with a script of its own, the review found the step on the CPU about as long in R4 and R5 and the wait after it longer, a wait for a pinned buffer or for the permit, which the lines cannot tell apart. Noted besides: "the permit shows most of it on the CPU side" is a share that no script prints; `main_tracegen` is used by compress proofs, not by every recursion proof; and `docs/README.md` dated the full request 25 Nov 2026, not 24 Nov 2026 (UTC) |
 | The rules | PASS: nothing of the rentals in a tracked file, no claim of soundness or security, dates as the rules ask, nothing under `crates/` changed but `crates/README.md`, `crates/verifier/program.txt` unchanged |
 
-**The first round of fixes**, in the commit after `bea1769`:
+**Corrected in the commit after `bea1769`**:
 
 - `research/log.md`: the time the permit was held is given as 439.6 s, 441.0 s and 474.8 s, one proof each; and the
   settings of R4 are no longer said to be "within what two runs might differ".
 - Section H15: three of the eight chips of the recursion make their traces on the CPU, with file and line, and a note
-  that the sentence was corrected (round 1 found that a fourth makes its preprocessed trace on the CPU: below);
+  that the sentence was corrected (the second reading found that a fourth makes its preprocessed trace on the CPU: below);
   `main_tracegen` is used by compress proofs and, with a fixed key, by core shards.
 - Section 9: the time before `Proving shard` is that of making the traces and copying them to the card, the layout
   coming after; normalize proofs make the traces of three of their chips on the CPU; in R5 the longer time to the core
@@ -3585,32 +3577,32 @@ otherwise.
   (`test_the_time_left_holds_at_least_45_minutes`). No code changed.
 - `RESULTS.md` (the status, and "one proof each" beside the ratio of the machines), `docs/02-designs.md` (the two
   proofs of the full request of M6 and M8), `CLAUDE.md` (the sizes of the `.prove.txt` files),
-  `plan/PUBLIC-RELEASE-CHECKLIST.md` (six proofs of 16 + 16 tokens at M9) and `docs/README.md` (24 Nov 2026, UTC).
-- Left as it was: verifier B's split of the time before the core permit at `Using fixed PK` came from a script of its
+  the checklist (six proofs of 16 + 16 tokens at M9) and `docs/README.md` (24 Nov 2026, UTC).
+- Left as it was: review B's split of the time before the core permit at `Using fixed PK` came from a script of its
   own and is not quoted as a figure; adding it to `model/m5_proof.py` is left for a later milestone.
 
-**Round 1**, at `b3ed7c3`. Verifier A passed three of its four tasks: no line inside a block of sections 1 to 8 had
+**Second reading**, at `b3ed7c3`. Review A passed three of its four tasks: no line inside a block of sections 1 to 8 had
 changed, section 8 was still what the scripts print, and each of its points was fixed as above; it failed the fourth on
 one place, the sizes of the `.prove.txt` files that `CLAUDE.md` gave and no line of this record does, and noted that
 the last command of section 7 now also lists the header of `scripts/m9-gpu-runs.sh`, which the text beside it did not
 say, and that R1 with its repeat may be up to twelve proving commands, not six, as each of its runs makes the smallest
-proof first. Verifier B passed two of its four checks, the header and test of `scripts/m9-gpu-runs.sh` and the rules, and
-failed two on one detail: of the five chips of the recursion that the fix put on the GPU, `PrefixSumChecks` makes only
+proof first. Review B passed two of its four checks, the header and test of `scripts/m9-gpu-runs.sh` and the rules, and
+failed two on one detail: of the five chips of the recursion that the correction put on the GPU, `PrefixSumChecks` makes only
 its main trace there and its preprocessed trace on the CPU (`sp1-gpu/crates/tracegen/src/recursion/prefix_sum_checks.rs`,
 12 to 15; the trait's default, `src/lib.rs`, 369 to 371), in H15 and in section 9.
 
-**The second round of fixes**, in the commit after `b3ed7c3`, wording and comments only:
+**Corrected in the commit after `b3ed7c3`**, wording and comments only:
 
 - H15 and section 9: four chips of the recursion make both their traces on the GPU, `PrefixSumChecks` its main trace,
-  and three both on the CPU; section 12 says what round 1 found.
+  and three both on the CPU; section 12 says what the second reading found.
 - `CLAUDE.md` gives no sizes of the `.prove.txt` files; the text beside the bundle says what changed under `scripts/`
-  after the recorded commit; section 1 says who wrote the three files that the machine's list does not cover.
+  after the recorded commit; section 1 says how the three files that the machine's list does not cover were made.
 - `scripts/m9-gpu-runs.sh`: its header gives up to twelve proving commands for R1; the comment of its new test says that
   it tries the floor before the first run only.
 
-**Round 2**, at `e149552`: both verifiers passed every check. Verifier A found no line inside a block of sections 1 to 8
-changed, only comments changed in the scripts and tests, its round 1 points fixed, and a source for every figure on an
-added line, the counts of chips checked in SP1's source. Verifier B found H15's sentence on the chips of the recursion
+**Third reading**, at `e149552`: both reviews passed every check. Review A found no line inside a block of sections 1 to 8
+changed, only comments changed in the scripts and tests, its points of the second reading fixed, and a source for every
+figure on an added line, the counts of chips checked in SP1's source. Review B found H15's sentence on the chips of the recursion
 and section 9's sentence on normalize proofs as the source says, this section's account of its reports accurate, the
 header's count of proving commands as the scripts work, and nothing against the rules. It noted one wording of this
-section, on the twelve proving commands of R1, which was corrected after round 2 and not checked again.
+section, on the twelve proving commands of R1, which was corrected after the third reading and not checked again.

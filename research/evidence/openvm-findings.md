@@ -5,8 +5,8 @@
 > working folder that is not part of this repository. Which figures were re-checked by hand is listed in
 > `docs/06-sources.md`. 
 
-Method: every item below was fetched in this session. Repos were read from shallow clones made in this
-session (read-only, nothing built or run) at:
+Method: every item below was fetched on 20 Nov 2026. Repos were read from shallow clones made that day
+(read-only, nothing built or run) at:
 
 - `openvm-org/openvm` branch `main`, commit `df4e8c5cce33b31e103be78856a6cc66ed08e410` (committer date 2026-11-13T23:30:04Z,
   "docs: recommend the typed verifier interface (#3205)").
@@ -50,7 +50,7 @@ v2.x (production since July 2026) = SWIRL = sumcheck + GKR LogUp + stacked PCS o
 
 `docs/vocs/docs/pages/specs/openvm/isa.mdx` (main `df4e8c5c`):
 
-- L6: "[RV32IM](#rv32im-extension): An extension supporting the 32-bit RISC-V ISA with multiplication."
+- L6: "RV32IM (a link in the source): An extension supporting the 32-bit RISC-V ISA with multiplication."
 - L287-290: "The RV32IM extension introduces OpenVM opcodes which support 32-bit RISC-V via transpilation from a standard
   RV32IM ELF binary ... These consist of opcodes corresponding 1-1 with RV32IM opcodes, as well as additional user IO
   opcodes and phantom sub-instructions".

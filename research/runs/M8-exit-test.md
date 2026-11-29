@@ -32,18 +32,17 @@ program and that the public values are the claim. A refusal shows that this chan
 changes that were not tried. `specs/SPEC-0002-checked-matmul.md` is a draft that nobody has reviewed, and the guest
 program is unaudited.
 
-**Who ran what.** One session did all of it: it rented the machine on the owner's go-ahead, given in advance for
-this milestone (`plan/BUILD-PLAN.md`, M8), ran the commands on it, copied the files off and checked them, gave the
-machine back, verified the proofs on the laptop and wrote this record. The rule on funds of the plan allowed both
-proofs; the estimate and the funds are not recorded here. **What sections 2 to 5 show cannot be run again without
+**Where it ran.** The machine was rented after a decision made in advance for this milestone (`plan/BUILD-PLAN.md`,
+M8). The commands ran on it, its files were copied off and checked, and the proofs were verified on the laptop.
+**What sections 2 to 5 show cannot be run again without
 such a machine**: it is what the files copied off it say. The machine is described by its hardware only. Nothing of
-the rental is recorded: no provider, no host, no address, no price.
+the rental is recorded.
 
 What the exit test asks for, and where it is shown:
 
 | Asked for | Evidence |
 |---|---|
-| (1) Each proof made: both, since the rule on funds allowed both | section 3: the `RESULT prove` lines of the proofs of 16 + 16 tokens (893.255 s of proving) and of 512 + 512 tokens (4673.533 s), each verified on the machine (`VERIFIED`) and each made at the first try |
+| (1) Each proof made: both were made | section 3: the `RESULT prove` lines of the proofs of 16 + 16 tokens (893.255 s of proving) and of 512 + 512 tokens (4673.533 s), each verified on the machine (`VERIFIED`) and each made at the first try |
 | (2) Verified on the laptop with `scripts/m5-gpu-verify.sh` against the key of M7, and the changed cases refused | section 6: for each proof `VERIFIED`, exit code 0, against `crates/verifier/program.txt`, and `M5 GPU PROOF VERIFIED, 10 CHANGED CASES REFUSED` |
 | (3) Proving times, memory and the new multiples recorded | section 3 (the `RESULT prove` lines, with the peak memory of the GPU server), section 4 (GPU memory in the samples), section 8 (rates, ratios and multiples, derived) |
 | (4) The share of samples with the GPU at 0 % and the CPU use at those times | section 4 (the samples, each with the CPU columns of M8), section 8 (the shares and averages, derived) |
@@ -53,7 +52,7 @@ What the exit test asks for, and where it is shown:
 | Beside: the readings of the container's CPU quota and throttling | section 5 |
 | Beside: the bundle made again at the commit it was made from | section 7: the same 931,624,960 bytes and SHA-256 `904ff62e...b687` |
 | Beside: the tests | section 10 |
-| Beside: two verifiers, and the round of fixes their reports asked for | section 11 |
+| Beside: two independent reviews, and the corrections they asked for | section 11 |
 
 | | |
 |---|---|
@@ -69,7 +68,7 @@ How to read it:
   fresh clone.** That commit holds every program, script and test that this record runs; after it, documents were
   changed, the comments at the top of three scripts were made to name the runs of M8, and this file was written;
   no command, program or test changed, but for the first line that `model/m5_proof.py` prints for proofs of the
-  program of M7, which the first round of fixes after the verifiers corrected and gave a test (section 11):
+  program of M7, which was corrected and given a test after the first review (section 11):
   section 8 was run with it. The clone had no downloaded files, no
   Python environment and no build output; what a command needed, the commands above it made. From outside the
   clone came the tools of `README.md`, "Set up", with `protoc` 29.4 from the working copy's `.tools` (the variable
@@ -83,7 +82,7 @@ How to read it:
   `gpu-run-512x512-20261124T020332Z.log`, each stamped with the time its run started), for each of the four proofs
   (`smallest` twice, `16x16`, `512x512`) the proof file, the table of samples, and the text output of the proving
   command and of the verifying command; and two files of readings of the container, `cgroup-cpu-stat.txt` and
-  `cgroup-limits.txt`, which commands of the session made and no script of the repository (section 5). The set-up
+  `cgroup-limits.txt`, which commands typed on the machine made, not a script of the repository (section 5). The set-up
   log is quoted in part (section 2 has the command that cuts it); the logs of the runs, the tables of samples and
   the readings are quoted whole and hold nothing that had to be taken out. The text files of each proof are not
   quoted: every one of their lines is a line of the log of its run (section 1, the last two commands).
@@ -112,7 +111,7 @@ How to read it:
 - The counts of cycles and of gas of the requests are those of the records of M3 and M7 (step 3e), from SP1's
   executor. SP1's provers report neither, and the proofs were made without `--count`.
 
-**What the files do not show, as the session that made the run reports it.** These are not in any file that was
+**What the files do not show, as reported for the run.** These are not in any file that was
 read here, except where a section is named:
 
 - The bundle was made with `scripts/m5-bundle.sh 16x16 512x512` at commit `da059e4`, then the head of this branch,
@@ -127,18 +126,15 @@ read here, except where a section is named:
 - On the machine the runs were started as `scripts/m5-gpu-run.sh 16x16 --log --cap-hours 1` and, after it ended,
   `scripts/m5-gpu-run.sh 512x512 --log --cap-hours 2`. The first line of each log names the request and the cap; it
   does not print the command.
-- The machine was rented at 01:16:28Z and given back at 03:25:38Z on 24 Nov 2026. Copying the bundle to it went
+- The machine was held from 01:16:28Z to 03:25:38Z on 24 Nov 2026. Copying the bundle to it went
   from 01:17:59Z to 01:42:17Z; the set-up then started at 01:42:34Z, the time that `nvidia-smi` printed at its
-  start (a line of the set-up log that section 2 leaves out), and had ended with `SET UP` when the session's
-  watcher looked at 01:46:41Z. No GitHub token and no history of the repository were on the machine: the bundle
-  holds the output of `git archive`, and it was copied over SSH with a key made for this rental and deleted
-  afterwards. The machine's own stop
-  timer was set to three hours after its container started, and a second timer on the laptop a few minutes after
-  that; neither fired. The session's watchers looked every 30 seconds and ended on the last line each script
-  prints, `SET UP` and `GPU RUN DONE`; the last of them saw `GPU RUN DONE` at 03:23:23Z, after the line `end` of the
-  proof at 03:22:49Z (section 3). The machine was given back at 03:25:38Z, once the files were copied off and their
-  SHA-256 compared on both sides; the provider then listed no instance.
-- The readings of section 5 were made by commands of the session on the machine: from 02:06:53Z, during the proof of
+  start (a line of the set-up log that section 2 leaves out), and had ended with `SET UP` when it was looked at,
+  at 01:46:41Z. No GitHub token and no history of the repository were on the machine: the bundle
+  holds the output of `git archive`. The runs were looked at every 30 seconds for the last line each script
+  prints, `SET UP` and `GPU RUN DONE`; `GPU RUN DONE` was seen at 03:23:23Z, after the line `end` of the
+  proof at 03:22:49Z (section 3). The files were copied off and their SHA-256 compared on both sides before the
+  machine was released.
+- The readings of section 5 were made by commands typed on the machine: from 02:06:53Z, during the proof of
   512 + 512 tokens, which had started at 02:03:53Z, a loop wrote the time and the counters of
   `/sys/fs/cgroup/cpu.stat` to `cgroup-cpu-stat.txt` once a minute; `cgroup-limits.txt` was read once, after the
   run. The proof of 16 + 16 tokens has no such readings. A first command meant to end the loop with `pkill -f`
@@ -149,7 +145,7 @@ read here, except where a section is named:
 
 A fresh clone at the recorded commit, with nothing uncommitted, and the 21 files that were copied off the GPU
 machine copied into `out/m8/gpu`, which git ignores. Their SHA-256 below are, file by file, those that the machine
-printed for them before they were copied; the session compared the two on each file. The last two commands print
+printed for them before they were copied; the two were compared on each file. The last two commands print
 how many lines of the text files of each run's proofs are not lines of the log of that run: none, so the logs hold
 them whole.
 
@@ -216,7 +212,7 @@ $ awk 'NR == FNR { seen[$0]; next } !($0 in seen)' out/m8/gpu/gpu-run-*-20261124
 ### 2. The GPU machine and its set-up
 
 The output of `scripts/m5-gpu-setup.sh`, cut to the lines that describe the machine and to the decisions and
-results of its seven steps. The last line, `SETUP EXIT 0`, was written by the command of the session that started
+results of its seven steps. The last line, `SETUP EXIT 0`, was written by the command that started
 the script in the background (`scripts/m5-gpu-setup.sh .. > ../m5-gpu-setup.txt 2>&1; echo SETUP EXIT $? >>
 ../m5-gpu-setup.txt`); the rest is the script's.
 
@@ -1902,7 +1898,7 @@ $ git checkout -q m8-gpu-2026-11-24
 ### 8. The figures derived
 
 Run on this file once it was written, in the working copy, with the programs and scripts of the recorded commit and
-`model/m5_proof.py` as the round of fixes left it (section 11). The first command reads this file and, against it,
+`model/m5_proof.py` as corrected after the reviews (section 11). The first command reads this file and, against it,
 the records of M5 and M6, whose proofs are of the program of M3; the second reads the serving times of
 `research/runs/serving-time.md` and the proofs of this file.
 
@@ -2099,7 +2095,7 @@ section 8, derived):
   program of M3, with 0.978 times the cycles and 0.954 times the PGU. For 512 + 512 tokens the fall, 0.735 times,
   lies between that of the PGU, 0.690, and that of the cycles, 0.852. One proof of each program and request: how much
   of a ratio is the program and how much the run is not established. The container of part B of M5 had the same
-  `cpu.max` and `memory.max` as this one, as the session that made that run reported them
+  `cpu.max` and `memory.max` as this one, as reported for that run
   (`research/runs/M5-exit-test.md`, part B, the table of the machine); those of M6 were not recorded.
 - Fixing what makes the GPU wait is not part of M8 (`plan/BUILD-PLAN.md`).
 
@@ -2139,22 +2135,21 @@ wall time of this script: 369 s
 M5 EXIT TEST, PART A, PASSED
 ```
 
-### 11. The verifiers, and the round of fixes
+### 11. Independent review, and corrections
 
-Two verifier agents that had not made M8 were started at commit `1db2c96`, each in a fresh clone of its own, with
-no network downloads and nothing to change outside their clone. Their reports are summarised here; they are not
-tracked otherwise.
+Two independent reviews were made at commit `1db2c96`, each in a fresh clone, with no network downloads and
+nothing changed outside the clone. Their reports are summarised here; they are not tracked otherwise.
 
-**Verifier A**, the files and the derived figures: tasks 1 to 3 passed, task 4 failed on one point.
+**Review A**, the files and the derived figures: tasks 1 to 3 passed, task 4 failed on one point.
 
 | Task | Result |
 |---|---|
 | The SHA-256 of the 21 files against section 1 | PASS, file by file |
 | The quoted logs, tables of samples and readings against the output of their commands | PASS, byte for byte, with no terminal codes left after the command of section 3 |
 | `scripts/m5-gpu-verify.sh` on both proofs | PASS: `M5 GPU PROOF VERIFIED, 10 CHANGED CASES REFUSED` for each, against the program of `crates/verifier/program.txt`; every `VERIFIED`, refusal and `CASE` line as in section 6, only times and memory different |
-| Section 8, and every figure of M8 in the documents | the two outputs equal section 8; every figure traces to them or to a measured line; **failed** on one sentence: `research/log.md` gave the machine back "2 minutes 15 seconds after the last line of the run", a time measured from when the session's watcher saw that line, while the files put the line at or before 03:22:49Z. Noted besides: two wordings, of the status row of M8 in `plan/BUILD-PLAN.md` and of the share of throttled periods in `README.md` |
+| Section 8, and every figure of M8 in the documents | the two outputs equal section 8; every figure traces to them or to a measured line; **failed** on one sentence: `research/log.md` put the end of the rental "2 minutes 15 seconds after the last line of the run", a time measured from when that line was seen, while the files put the line at or before 03:22:49Z. Noted besides: two wordings, of the status row of M8 in `plan/BUILD-PLAN.md` and of the share of throttled periods in `README.md` |
 
-**Verifier B**, the review and the light tests: checks 1, 2, 3 and 5 passed, check 4 failed.
+**Review B**, the reading and the light tests: checks 1, 2, 3 and 5 passed, check 4 failed.
 
 | Check | Result |
 |---|---|
@@ -2164,9 +2159,9 @@ tracked otherwise.
 | What the GPU waited for | **failed**: section 9 holds, but five sentences elsewhere claimed more than it shows: `CLAUDE.md` and `plan/ROADMAP.md` said what the GPU waits for was "narrowed" to the GPU server's CPU work, and `docs/05-open-questions.md` "narrowed, not answered", where section 9 says the samples cannot tell; `README.md` and `plan/BUILD-PLAN.md` put the share of throttled periods, a figure of the whole proof, inside "while the GPU was idle". The SP1 citations hold |
 | The rules | PASS: nothing of the rental in a tracked file, no claim of soundness or security, dates as the rules ask, the stop rule checked. Worth a word: durations worked out by hand from clock times, and no sentence saying that no GitHub token was on the machine |
 
-**The first round of fixes**, in the commit after `1db2c96`, `2f8dd83`:
+**Corrected in the commit after `1db2c96`**, `2f8dd83`:
 
-- The time between the run's last line and the return of the machine is now given as clock times, in the record
+- The time between the run's last line and the end of the rental is now given as clock times, in the record
   and in the log, and so are the other durations that were worked out by hand.
 - `CLAUDE.md`, `plan/ROADMAP.md`, `docs/05-open-questions.md`, `README.md`, `plan/BUILD-PLAN.md`, `docs/02-designs.md`
   and the log say that what the GPU waited for is not established, and keep the share of throttled periods apart
@@ -2181,30 +2176,30 @@ tracked otherwise.
 - "What the files do not show" says that no GitHub token and no history of the repository were on the machine.
 - `model/m5_proof.py` names the record of M7 in its first line when the counts of a proof come from it, with a test;
   the outputs that the records of M5 and M6 quote do not change.
-- Left as they were, as the verifier wrote them, worth a word only: after a second try of a proof, the samples could
+- Left as they were, worth a word only: after a second try of a proof, the samples could
   follow the wrong GPU server and `window_of` would take the first try's window; a test of the CPU columns could
   read a made-up file between two of its writes. No proof of M8 was tried twice.
 
-**Round 1**, at `2f8dd83`: verifier B passed every check, with notes worth a word only. Verifier A passed points 1,
+**Second reading**, at `2f8dd83`: review B passed every check, with notes worth a word only. Review A passed points 1,
 2 and 4 (the quoted blocks unchanged, section 8 equal to the scripts' output, every figure traced) and failed point 3
 on one wording: "over the whole proof", in `plan/BUILD-PLAN.md` and `docs/05-open-questions.md`, and "over the whole
 of the full request", in `README.md`, claimed more than the readings of the container, which cover 180 s to 4,681 s after the start of the proof of 512 + 512
-tokens, whose line `end` came at 4,736 s. It found the clock times of the session consistent with the files.
+tokens, whose line `end` came at 4,736 s. It found the recorded clock times consistent with the files.
 
-**The second round of fixes**, in the commit after `2f8dd83`, wording only:
+**Corrected in the commit after `2f8dd83`**, wording only:
 
 - The share of throttled periods is that of the readings during the proof, in the three places.
-- The quota of the container of M5 is quoted as the session that made that run reported it.
+- The quota of the container of M5 is quoted as reported for that run.
 - How the machine's column counts `guest` and `guest_nice` is said without a citation that was not read again here.
 - Section 9's heading and `README.md` say that the GPU server had still been working on the CPUs in the samples with
   the GPU at 0 %, with the figures, instead of "about as much", which fits the full request better than 16 + 16
   tokens.
-- "How to read it" says that the first round also added a test.
+- "How to read it" says that the first corrections also added a test.
 - Left as they were, worth a word only: `print_against` matches a table of samples to a proof by the size of its
   request only, and for a file with proofs of the program of M7 the first line of `model/m5_proof.py` names the
   record of M3 even when no count from it is used. The pull request of M8 says where the bundle was made and why.
 
-**Round 2**, at `d36d742`: both verifiers passed. Verifier A found the three places within the readings, every new
+**Third reading**, at `d36d742`: both reviews passed. Review A found the three places within the readings, every new
 figure in section 8 or a measured line, and the quoted blocks and section 8 unchanged; it noted that the account of
-round 1 above had quoted the words of `README.md` wrongly, which is corrected here. Verifier B found no sentence of
-the round that claims more than the record shows.
+the second reading above had quoted the words of `README.md` wrongly, which is corrected here. Review B found no
+sentence of the corrections that claims more than the record shows.

@@ -2,7 +2,7 @@
 
 Date: 22 Nov 2026. Milestone M2 of `plan/BUILD-PLAN.md` (the plain guest, design 1). **Result:
 passed.** No stop rule of the build plan is specific to M2. Its general rule, that no local run may take
-over two hours without a go-ahead, is why the request of 512 + 512 tokens was not run in this guest: the
+over two hours without a stated cost and a decision to run it, is why the request of 512 + 512 tokens was not run in this guest: the
 run projects to 2.4 hours (section 3).
 
 Changed on 27 Nov 2026, at milestone M11, on decision D-014 (`plan/DECISIONS.md`): the one line of
@@ -956,8 +956,8 @@ does or says now.
   - the line `for design 2, where the products are checked ...` now says `In the design 2 estimate that
     model/designs.py held at milestone M2` and ends with `(projected at milestone M2; milestone M3
     measured the checked guest: model/m3_checked.py)`;
-  - the line with the rental cost printed the price rounded. (Since 27 Nov 2026 the script prints no price
-    and no dollar figure, and the line above is shown as it prints it now: milestone M11, decision D-014 of
+  - the line with the rental cost changed its rounding. (Since 27 Nov 2026 the script prints no cost in
+    money and no dollar figure, and the line above is shown as it prints it now: milestone M11, decision D-014 of
     `plan/DECISIONS.md`.)
 - **The inner loop was read without a recorded command.** Sections 2 and 3 quote the loop
   `lb, lw, mul, add, addi, addi, bne` "as read in the disassembly of the guest"; no command in this file

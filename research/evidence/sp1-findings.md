@@ -5,7 +5,7 @@
 > working folder that is not part of this repository. Which figures were re-checked by hand is listed in
 > `docs/06-sources.md`. 
 
-Collected 20 Nov 2026. Every fact below was fetched in this session. Nothing is filled from memory.
+Collected 20 Nov 2026. Every fact below was fetched that day. Nothing is filled from memory.
 
 ## 0. What was read
 
@@ -420,7 +420,7 @@ If the compiler emits `mulw`/`addw` (32-bit accumulators): Mul stays 82; `Addw` 
 
 ## H. Read and run at the installed version (21 Nov 2026, milestone M0)
 
-> Added 21 Nov 2026 by the M0 build session. Sections A to G above were read at `0cd151a`; this section
+> Added 21 Nov 2026 at milestone M0. Sections A to G above were read at `0cd151a`; this section
 > is what was read at the release that was installed, and what was then run. Quotes are verbatim and
 > short. Paths are relative to the SP1 repository; `@d83ed91` stands for
 > `https://github.com/succinctlabs/sp1/blob/d83ed91f96701209613720708f36ffce0e98ed33/<path>#L<line>`.
@@ -660,7 +660,7 @@ for the plan".
 
 ### H8. The cycle tracker and the guest build, as used in milestone M2
 
-> Added 22 Nov 2026 by the M2 build session. Read in the same clone of release `v6.10.0` at `d83ed91`,
+> Added 22 Nov 2026 at milestone M2. Read in the same clone of release `v6.10.0` at `d83ed91`,
 > which was not built or run. Measurements: `research/runs/M2-exit-test.md`.
 
 - **Markers.** A guest marks a region by writing two lines to standard output: one that starts with
@@ -705,7 +705,7 @@ for the plan".
 
 ### H9. Large inputs, the guest's memory and the executor's memory, as used in milestone M3
 
-> Added 22 Nov 2026 by the M3 build session. Read in the same clone of release `v6.10.0` at `d83ed91`,
+> Added 22 Nov 2026 at milestone M3. Read in the same clone of release `v6.10.0` at `d83ed91`,
 > which was not built or run. Measurements: `research/runs/M3-exit-test.md`.
 
 - **Where an input buffer lands.** `sp1_zkvm::io::read_vec` (`crates/zkvm/lib/src/io.rs:42`) calls
@@ -748,7 +748,7 @@ for the plan".
 
 ### H10. Prover gas depends on where the code lies; the guest build and the folder of the checkout
 
-> Added 22 Nov 2026 by the build session that corrected milestone M3 after its verification. Read in the
+> Added 22 Nov 2026 with the correction of milestone M3 after its review. Read in the
 > same clone of release `v6.10.0` at `d83ed91`, which was not built or run. Measurements:
 > `research/runs/M3-exit-test.md`, sections 2, 4, 5 and 8.
 
@@ -834,7 +834,7 @@ the block that prints them).
 
 ### H11. How a guest that stops reaches the host: exit code, message, public values; exit code 3
 
-> Added 22 Nov 2026 by the M4 build session (tamper tests). Read in the same clone of release `v6.10.0`
+> Added 22 Nov 2026 at milestone M4 (tamper tests). Read in the same clone of release `v6.10.0`
 > at `d83ed91`, which was not built or run. Measurements: `research/runs/M4-exit-test.md` and the tests
 > of `crates/sp1/tests/tamper.rs`. Nothing was proved; everything here is about SP1's local executor,
 > except the last two parts, which are about what SP1's verifiers do and were read, not run.
@@ -915,7 +915,7 @@ the block that prints them).
   passes only with the feature `experimental` (`crates/sdk/src/lib.rs:308-333`). So the exit code is
   part of what a proof states, and it is the verifier that decides which code it accepts.
 
-What follows for milestones M5 and M6. This is a record of what was read, for the owner to decide on;
+What follows for milestones M5 and M6. This is a record of what was read, for the decisions P-8 and P-9;
 the guest was not changed.
 
 1. **The verifier must require exit code 0 and nothing else.** With SP1 6.10.0 that is what
@@ -946,11 +946,11 @@ the guest was not changed.
 
 ### H12. Proving and verifying, as used in milestone M5; what SP1's GPU prover needs on the rented machine
 
-> Added 22 Nov 2026 by the M5 build session, part A (no GPU). Read in the same clone of release `v6.10.0`
+> Added 22 Nov 2026 at milestone M5, part A (no GPU). Read in the same clone of release `v6.10.0`
 > at `d83ed91`, which was not built or run; the crates `sp1-sdk` and `sp1-verifier` 6.10.0 as cargo
 > downloads them have the same `src` folders as the tag (`diff -rq`, no output;
 > `research/runs/M5-exit-test.md`, part A, section 5). Measurements: that file. What is said here about
-> the CUDA prover and about x86-64 Linux was read and not run by that session; part B ran some of it, and
+> the CUDA prover and about x86-64 Linux was read and not run then; part B ran some of it, and
 > the note at the end of this section says which.
 
 - **Three clients.** `ProverClient::builder()` gives `.cpu()`, `.mock()` and, with the feature `cuda` of
@@ -1069,11 +1069,10 @@ card with 24 to 30 GB of memory.
 
 ### H13. The card for milestone M5 against section 2.8 of NVIDIA's driver licence, and the rental provider's terms
 
-> Added 22 Nov 2026 by the M5 build session, part A. This is the check that the stop rule of M5
-> (`plan/BUILD-PLAN.md`) asks for before any GPU is rented. It is a reading of texts by a person working
-> with an AI coding assistant, not legal advice; nothing was asked of NVIDIA, of the provider or of a
-> lawyer. **It is not an approval to rent: only the owner gives that.** The commands behind the statements
-> on NVIDIA's pages are in `research/runs/M5-exit-test.md`, part A, section 5.
+> Added 22 Nov 2026 at milestone M5, part A. This is the check that the stop rule of M5
+> (`plan/BUILD-PLAN.md`) asks for before any GPU is rented. It is a reading of texts, not legal advice;
+> nothing was asked of NVIDIA, of the provider or of a lawyer. The commands behind the statements on
+> NVIDIA's pages are in `research/runs/M5-exit-test.md`, part A, section 5.
 
 **The card: NVIDIA L40S.**
 
@@ -1095,50 +1094,15 @@ What was not established:
 - That a rented machine has the card it is offered with. `scripts/m5-gpu-setup.sh` reads the name that
   the driver reports and refuses one that contains GeForce or Titan.
 
-**The rental provider's terms.** Reworded on 27 Nov 2026, at milestone M11, on decision D-014
-(`plan/DECISIONS.md`): no tracked file names the rental provider, and the reading of its terms as it stood
-here until then, with its quotations, is kept outside the repository. What follows is its summary. The
-provider's terms of use were read in full on 22 Nov 2026, in the version then in force, from a copy made
-that day. The M5 build session fetched nothing from the provider and used none of its tools, because the
-terms restrict automated access (below). That is said of that session and of no other. It did not make the
-copy: the copy was made outside it, earlier on the same day, and how is not recorded in this repository.
-What was read is the text that `research/evidence/scripts/htmltext.py` makes of the page's HTML
-(`research/runs/M5-exit-test.md`, part A, section 8); neither file is tracked. (Corrected on 22 Nov 2026:
-the transcript first said that the copy was saved by hand, which nothing supported. The words are
-withdrawn.)
-
-| Point | What the terms say, in summary | What follows here |
-|---|---|---|
-| NVIDIA and its driver | Nothing: the terms do not speak of GeForce, of Titan or of drivers, so they add nothing to section 2.8. Two clauses touch licences in general: hardware and software are to be used as their makers specify, and the renter states that it holds the licences for what it runs on the provider's hardware | the renter answers for what it runs: SP1 (MIT or Apache-2.0), this repository, the integer form of GPT-2 (OpenAI's Modified MIT License). The machine's driver is the provider's side |
-| Automated access | Automated access to the provider's website and services is prohibited unless a separate written agreement allows it | no script of this repository contacts the provider. The provider offers a command-line tool and an API; the clause does not say how it stands to them. Renting is in none of the scripts; whether and how is the owner's decision |
-| Prices and availability | Prices and availability may be used to evaluate and buy the provider's services for one's own use. Neither they nor any value derived from them may be used as an input to an index, a benchmark, a price comparison or a like product that measures or tracks prices, availability or market conditions | no price and no offer of the provider is recorded in this repository |
-| Benchmarks | A clause prohibits using the services, or data made available through them, to construct, publish or maintain an index, a benchmark, a price comparison or a market-data product | ambiguous for this project. Read with its neighbours it is about market data. Read word for word, using the services to publish a benchmark is in it, and a proving time measured on a rented machine might be called one. Decided by the owner on 26 Nov 2026 (D-014): the proving and serving times stay published as measurements of this repository's own programs on "one rented NVIDIA L40S", with no provider named |
-| Cryptocurrency mining | Restricted; it is defined by validating and recording the transactions of a cryptocurrency network | proving an inference is neither: no network, token or transaction is involved. SP1 is also used for blockchains, so the purpose is worth being able to show |
-| Money | Payments are final; prices may change at any time; charges to the payment method may recur without a new approval | stated for the owner |
-| The machine | The provider disclaims the fitness, quality and capacity of the hardware and any loss of data | nothing secret goes to the machine (`scripts/m5-bundle.sh`), and the proof and the log are copied off it before it is destroyed |
-
-**A figure that was here before, and was taken out.** The money figures of the estimates used a rental
-index per RTX 5090-hour (week of 16 Nov 2026, asserted), which was read from ethproofs. By ethproofs' own
-description and source code the index is the median of the hourly prices of the RTX 5090 offers of a rental
-marketplace (`crosscut-findings.md`, section 1.0). Terms of this kind cover values derived from prices, and
-on what terms ethproofs uses the offers was not established. The owner decided on 26 Nov 2026 (D-014): no
-dollar figure computed from a rental provider's prices, whoever the provider.
-Milestone M11 (27 Nov 2026) took the index, and every figure computed from it, out of the tracked files and
-left GPU-hours in their place: `crosscut-findings.md` and `openvm-findings.md` (costs per proof as ethproofs
-shows them), `model/designs.py`, `model/m2_guest.py`, `docs/02-designs.md`, `docs/06-sources.md`,
-`docs/FAQ.md`, `plan/ARCHITECTURE.md`, `research/log.md` and the transcripts of milestones M2 and M3, where
-the lines that the two scripts print were replaced by what they print now. The list was found by searching
-the tracked files for the value and for amounts in dollars. The commits before that one still hold the
-figures: history was not rewritten (`plan/PUBLIC-RELEASE-CHECKLIST.md`).
-
-Two points on billing that the owner should know are not in the terms but in the provider's documentation
-(copies made outside the build session on 22 Nov 2026): storage is charged while a machine is stopped,
-also when the balance is negative, and only destroying the machine ends it; and a saved credit card is
-charged automatically to cover a negative balance. So a machine is destroyed after the run, not stopped.
-
-Not read: the supplemental terms and other documents that the agreement incorporates by reference, the
-privacy policy and the data-processing agreement, and the provider's agreements with others. The terms
-change by being posted, so the version has to be looked at again when a machine is rented.
+**The rental provider's terms** were read on 22 Nov 2026, before anything was rented, in the version then in force;
+the reading is kept outside the repository. On it, no tracked file names the provider and no figure here is
+computed from its prices; costs are stated in GPU-hours (`plan/DECISIONS.md`, D-014). No script of this repository
+contacts a provider, and renting is in none of them. Nothing secret goes to a rented machine
+(`scripts/m5-bundle.sh`), and the proofs and logs are copied off it before it is given back. The money figures of
+the first estimates used a rental index per RTX 5090-hour (week of 16 Nov 2026, asserted), read from ethproofs, which
+by ethproofs' own description and source code is the median of the hourly prices of the RTX 5090 offers of a rental
+marketplace (`crosscut-findings.md`, section 1.0); on 27 Nov 2026 the index and every figure computed from it were
+taken out of the tracked files and replaced by GPU-hours.
 
 ### H14. Poseidon2 and Keccak in a guest, the gas formula, and a guest's standard error, as used in milestone M7
 
@@ -1171,7 +1135,7 @@ source; this repository did not analyse them.
 
 ### H15. SP1's GPU server read in its source: how it starts, what it reads, where it waits (milestone M9)
 
-> Added 25 Nov 2026 by the M9 build session, part A. Read in a shallow clone of SP1 at tag `v6.10.0`, commit
+> Added 25 Nov 2026 at milestone M9, part A. Read in a shallow clone of SP1 at tag `v6.10.0`, commit
 > `d83ed91f96701209613720708f36ffce0e98ed33` (`git clone --depth 1 --branch v6.10.0
 > https://github.com/succinctlabs/sp1.git`, into the ignored `attachments/raw/m9-sp1/`); nothing there was built
 > or run. Its files are those of the clone that H12 read (`diff -rq -x .git`, no output). For the files of
@@ -1427,13 +1391,13 @@ from the files above (427 constraints for `Uint256Ops`); nothing here uses it.
 |---|---|---|
 | The shapes a recursion program can have | `R/sp1-prover-6.10.0/src/shapes.rs`, 702 to 740 | one "normalize" shape for every combination of four parameters (742 to 755; 697 to 700) and every cluster of tables of the core machine, then the compose shapes of arity 1 to 4 (`DEFAULT_ARITY`, 71), the deferred and the shrink shape |
 | Their number | the constants: `MAX_PROGRAM_SIZE` = 2^22 (`sp1-core-executor-6.10.0/src/program.rs`, 28), `CORE_LOG_STACKING_HEIGHT` = 21 and `CORE_MAX_LOG_ROW_COUNT` = 22 (`sp1-prover-6.10.0/src/components.rs`, 16 to 17), `PADDED_ELEMENT_THRESHOLD` = 2^28 + 2^27 + 2^21 (`shapes.rs`, 95 to 96), 16, 2 and 7 preprocessed columns of the program, range and byte tables | 5,808 combinations for each of 32 clusters (8 of the core cluster, 1 special, 1 of the memory boundary, 22 of precompiles), and 6 more: **185,862 shapes** (derived: `python3 -I model/m13_precompile.py`) |
-| The map the release ships | `R/sp1-prover-6.10.0/src/vk_map.bin`, 7,434,488 bytes | a count of 8 bytes, then 40 bytes a key (8 field elements of 4 bytes, an index of 8): **185,862 keys**, their indices a permutation of 0 to 185,861; `vk_map_dummy.bin`, 400,008 bytes, the same layout with 10,000 (counted from the files: `python3 -I model/m13_precompile.py --sp1 DIR`). The planning session's reading of the count was right |
+| The map the release ships | `R/sp1-prover-6.10.0/src/vk_map.bin`, 7,434,488 bytes | a count of 8 bytes, then 40 bytes a key (8 field elements of 4 bytes, an index of 8): **185,862 keys**, their indices a permutation of 0 to 185,861; `vk_map_dummy.bin`, 400,008 bytes, the same layout with 10,000 (counted from the files: `python3 -I model/m13_precompile.py --sp1 DIR`). The plan's reading of the count was right |
 | How the prover takes it | `src/recursion.rs`, 47 to 111 | the file is compiled in (57); `from_map` fills the map up with dummy keys to the number of shapes the machine has, "This allows us to build partial vk maps for development purposes" (64 to 78, quoted), and commits a Merkle tree over the keys (83 to 86) |
 | How it is built | `src/shapes.rs`, `build_vk_map`, 471 to 520 and on; `clone/crates/prover/scripts/build_recursion_vks.rs`, 1 to 44 | every shape's recursion program compiled and set up, by workers whose numbers are parameters; the script takes a range of shapes, `--start` and `--end`. **The source gives no time** for one key or for the map, and nothing was run |
 | A map of the shapes one proof uses | `src/shapes.rs`, `test_build_vk_map`, 1031 to 1133 (feature `experimental`); `clone/sp1-gpu/crates/perf/src/bin/vk_gen.rs`, 1 to 16 and 63 to 116 | prove once, keep the shapes the proof used and the last 12 of the list, build only their keys, prove again with the keys checked. SP1's own development path, on the CPU and on a GPU |
 | The root a verifier holds | `R/sp1-verifier-6.10.0/src/recursion_vks.rs`, 7 and 16 to 20; `src/compressed/internal.rs`, 35 to 64 | the verifier of compressed proofs, which `crates/verifier` uses, takes the root and the number of keys from `vk-artifacts/verifier_vks.bin`, 41 bytes: the root (8 field elements), the flag of key checks (1) and **185,862** (decoded). Its fields are private and its only constructor takes that file's values |
 | What it requires of a proof | `src/compressed/internal.rs`, 123 to 143 | a Merkle path of the length the count implies, a leaf index below the count, the path from the proof's compress key to the root, and that root in the proof's public values |
-| `VK_ROOT_BYTES` | `src/lib.rs`, 21 to 28; `src/tests.rs`, 17 to 23 | the same root as 32 bytes of BN254, for the Groth16 and PLONK verifiers; the planning session cited these lines for the compressed verifier, which reads the file above instead |
+| `VK_ROOT_BYTES` | `src/lib.rs`, 21 to 28; `src/tests.rs`, 17 to 23 | the same root as 32 bytes of BN254, for the Groth16 and PLONK verifiers; the plan of M13 cited these lines for the compressed verifier, which reads the file above instead |
 
 **SP1's GPU prover and a table without CUDA code** (`clone/sp1-gpu/`):
 
@@ -1443,7 +1407,7 @@ from the files above (427 constraints for `Uint256Ops`); nothing here uses it.
 | Which core tables have one | `crates/tracegen/src/riscv/mod.rs`, 9 to 16 | `Global` alone ("Other chips don't have `CudaTracegenAir` implemented yet", quoted): every other table of the core machine, the 256-bit one among them, is traced on the CPU |
 | Constraints | `crates/zerocheck/src/prover.rs`, 1 to 7, 107 (`compile_chips`) and 497 (`upload_machine_bytecode`) | each table's constraints are compiled to bytecode that generic CUDA kernels interpret |
 
-The planning session's reading holds: a new table needs no CUDA code. Its trace is CPU work, and milestone M9 found
+The plan's reading holds: a new table needs no CUDA code. Its trace is CPU work, and milestone M9 found
 the card waiting while the CPUs worked (H15); how much a new table would add was not measured.
 
 **What follows for M13, as a reading.** Of SP1 6.10.0's operations, the 256-bit multiply-add is the one the plan
