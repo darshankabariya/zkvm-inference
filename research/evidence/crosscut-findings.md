@@ -10,7 +10,7 @@
 > index is made from were taken out. Proving times, cycle counts and
 > GPU counts are as they were; a cost follows from them as GPUs times seconds.
 
-All facts below were fetched in this session (20 Nov 2026, about 07:35-10:00 UTC). Nothing is filled from memory.
+All facts below were fetched at the time of writing (20 Nov 2026, about 07:35-10:00 UTC). Nothing is filled from memory.
 Grades: **asserted** = a vendor/team reporting on its own system; **3rd-party** = measured by an independent party with a public method (named); **derived** = computed here from quoted inputs (arithmetic shown).
 
 Raw downloads are under `<scratch>/crosscut-data/`; helper scripts under `research/evidence/scripts/`.

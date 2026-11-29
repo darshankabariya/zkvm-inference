@@ -22,8 +22,8 @@
 #         the SHA-256 of the three large files and the git blob id of the four small ones.
 #      b. If Google's repository does not hand its files out (no login on this machine, or the form
 #         not accepted for the login), a copy that has no form, `unsloth/gemma-3-270m`, at the
-#         revision pinned below, without a token. This is the fallback that milestone M10 needed, on
-#         the owner's decision of 26 Nov 2026, and the source of every record in this repository.
+#         revision pinned below, without a token. This is the fallback that milestone M10 needed, as
+#         decided on 26 Nov 2026 (D-015), and the source of every record in this repository.
 #         Two of its files are Google's byte for byte, the weights (model.safetensors) and the
 #         tokenizer (tokenizer.model): the SHA-256 pinned for them are the ones published for
 #         Google's repository. The other files of the copy are not Google's bytes and are used as

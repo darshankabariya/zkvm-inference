@@ -21,7 +21,7 @@ INTEGRATION.md   for an operator: what a proof says, the commands that prove and
 ADDING-A-MODEL.md  for a model author: the steps, written from what the second model took
 CONTRIBUTING.md  how to report an error in a number, and what a change must come with
 LICENSE-MIT, LICENSE-APACHE   the licence: either, at your option
-CLAUDE.md        rules for AI coding sessions in this repository
+CLAUDE.md        rules for AI coding assistants in this repository
 release/         for each release, the SHA-256 of the proof files published with it and its notes; the
                  proofs themselves are not tracked
 docs/            00 question and yardstick, 01 baseline, 02 designs, 03 prior art,
@@ -30,9 +30,8 @@ docs/            00 question and yardstick, 01 baseline, 02 designs, 03 prior ar
                  README.md, which model/figures.py writes
 specs/           draft specifications (what a proof states; the checked matmul; the integer GPT-2; since
                  milestone M10 the integer Gemma 3, a second architecture)
-plan/            roadmap, decisions, architecture and build plan of the first prover, earlier candidate
-                 directions, prompts for the research and build sessions,
-                 checklist before going public
+plan/            roadmap (Now, Next, Later), decisions, architecture of the first prover, and a pointer
+                 to the milestone plans in git
 model/           the cost model: model.py (baseline), designs.py (design estimates), kernels/ (RISC-V loops),
                  m0_sp1.py (figures derived from the M0 run), m1_products.py (matrix products, weights
                  file and largest values of the integer GPT-2), m1_runs.py (figures derived from the M1
@@ -208,7 +207,7 @@ sources and says which one it used:
    they are held to the token ids that `tokenizer.model` gives.
 
 **Every record in this repository was made from the second source**, the copy: the project's access to
-Google's repository was pending when the model was added (the owner's decision of 26 Nov 2026,
+Google's repository was pending when the model was added (decided on 26 Nov 2026,
 `plan/DECISIONS.md`, D-015) and still pending on 27 Nov 2026. The first source was written at milestone M11.
 What was tried of it is that the script falls back when Google's repository refuses, that it stops when told
 to use that source alone, and that it stops on a file that is not the published one; a download from Google's
@@ -278,7 +277,7 @@ The variables give SP1 one worker of each kind, as in the recorded run, to keep 
 defaults take was not recorded. `scripts/m5-guard.sh` stops a command past a time (here 1,200 s) or a size of
 resident memory (here 17 GiB).
 
-**For the rented GPU machine** (part B; renting one needs the owner's go-ahead with a stated cost first) there
+**For the rented GPU machine** (part B; renting one needs a stated cost in GPU-hours and a decision first) there
 are three scripts. None of them contacts a provider; renting the machine, copying the files to it and
 destroying it afterwards is not done by them. They ran there on 22 Nov 2026, as
 `research/runs/M5-exit-test.md`, part B, records: the set-up, then a run of the smallest proof and the request
@@ -425,7 +424,7 @@ REFUSED`. From a clean checkout it needs Rust and Python 3, and the ten files of
 `out/m6/gpu-changed`. The build of the verifier took 21.83 s in the recorded run, the rest seconds (measured,
 section 5 there). Then
 `python3 -I model/m5_proof.py --m6` prints the figures derived from the record. The proof itself cannot be
-made again without a rented GPU machine and the owner's go-ahead ("Set up, M5").
+made again without a rented GPU machine ("Set up, M5").
 
 The exit test of milestone M8 on this machine is the same script on each of its two proofs, with the files of
 the GPU machine in `out/m8/gpu` (their names and SHA-256: `research/runs/M8-exit-test.md`, section 1; the

@@ -8,11 +8,11 @@ against the guest program that made it, so a release ties the proofs to the code
 
 ## How a release is made
 
-By the owner; nothing here is done by a script of the repository. For `v0.1.0`, with the two proofs in the
+By the maintainer; nothing here is done by a script of the repository. For `v0.1.0`, with the two proofs in the
 ignored folder `out/release-v0.1.0/`, at the commit of `main` that the release is to mark. The third asset is
 tracked: `release/v0.1.0/NOTICE-gemma.txt`, one sentence, the notice that the Gemma Terms of Use word (their
 section 3.1). `NOTES.md` says what that notice does and does not do; whether more is owed for a proof is the
-owner's to decide before publishing.
+maintainer's to decide before publishing.
 
 ```
 (cd out/release-v0.1.0 && shasum -a 256 -c ../../release/v0.1.0/SHA256SUMS)
@@ -42,4 +42,4 @@ accept too, and until milestone M12 the proofs of M9 and M10, of the programs be
 
 A change to a guest program changes its key, and the proofs of an earlier release are then refused by the
 verifiers of `main` (`REFUSED program`). They still verify at their tag. A release after such a change needs
-new proofs, which need a GPU: a stated cost and the owner's go-ahead first.
+new proofs, which need a GPU: a stated cost in GPU-hours and a decision first.

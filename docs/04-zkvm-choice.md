@@ -160,7 +160,7 @@ What this means for the build is written down as a record, not as a decision
 verifier must accept exit code 0 and nothing else; a run of this guest that stopped names no claim,
 whatever its exit code; and so whether a failed check ends with 1 or with 3 changes nothing for such a
 verifier. Whether the guest should follow SP1's convention all the same was open then; on 23 Nov 2026
-the owner kept exit code 1 (`../plan/DECISIONS.md`, D-010, which settled P-9; `05-open-questions.md`,
+exit code 1 was kept (`../plan/DECISIONS.md`, D-010, which settled P-9; `05-open-questions.md`,
 Q24).
 
 ## Seen at part A of milestone M5
@@ -266,6 +266,5 @@ whether the GPU provers of the other five can run without that driver was not ch
   the published rate: 2.37 M cycles per second for SP1 5.2.3 on one L40S, measured by a third party
   (`01-baseline.md`, section 3.4), and 3,110,497 and 3,147,125 for this project's guest with SP1 6.10.0 on one
   L40S, at part B of M5, and 3,477,268 for the full request at M6 (derived). Quotes of the licence: `../research/evidence/sp1-findings.md`, section H1; Q18.
-- Whether a clause on benchmarks in the terms of the GPU rental provider reaches a proving time measured on
-  a rented machine and published. The terms were read on 22 Nov 2026 (section H13 of the same file); this is
-  left to the owner.
+- The GPU rental provider's terms were read on 22 Nov 2026 (section H13 of the same file); on that reading no
+  provider is named here (`../plan/DECISIONS.md`, D-014).

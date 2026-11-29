@@ -343,7 +343,7 @@ research/runs/M8-exit-test.md`.
   established: SP1 prints nothing during the proof at the level the runs logged.
 - One proof of each request and program, on one machine; no security claim.
 
-After M8, 24 Nov 2026: **the program of M7 on 64 + 64 tokens.** On the owner's go-ahead the same day, the request
+After M8, 24 Nov 2026: **the program of M7 on 64 + 64 tokens.** The same day, the request
 of 64 + 64 tokens that milestone M5 proved with the program of M3 was proved with the program of M7 too, once, on a
 machine of the same kind, and the proof was verified on the laptop against the key of M7, with the same ten changed
 cases refused. Commands and output: [`research/runs/M8-64x64.md`](research/runs/M8-64x64.md). Derived figures:
@@ -635,7 +635,7 @@ the recorded program (`crates/check/src/wide.rs`, the feature `sums-uint256`). C
 - **What building it takes**: a fork of SP1, its executor, its core machine, its map of recursion keys (185,862
   today, counted in the release's file) and its verifier's root; about 6.5 to 10.5 days on the laptop and 3 to 4
   GPU-hours (estimates; `docs/02-designs.md`, "From design 2 to design 3"). Proofs made with it verify only with
-  the fork's verifier. The owner decided on 29 Nov 2026 not to build it for now (`plan/DECISIONS.md`, D-020); the
+  the fork's verifier. It was decided on 29 Nov 2026 not to build it before the release (`plan/DECISIONS.md`, D-020, amended by D-023); the
   README states the best case of this projection only.
 - No security claim; the variant's figures are of SP1's executor, not proofs.
 

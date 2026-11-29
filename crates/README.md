@@ -336,7 +336,7 @@ prover gas the guest ran before it ended. The last line, `TAMPER`, has the count
 milestone M4: `scripts/m4-exit-test.sh`, recorded in `research/runs/M4-exit-test.md`.
 
 What a failed run ends with is a panic, exit code 1, for every requirement of the guest. SP1 has
-another code, 3, for a prover's bad input, and a comment in its source on what should use it. The owner
+another code, 3, for a prover's bad input, and a comment in its source on what should use it. It was
 decided on 23 Nov 2026 that this guest keeps exit code 1 (`plan/DECISIONS.md`, D-010, which settled
 P-9); the reading is in `specs/SPEC-0002-checked-matmul.md`, section 14, and
 `research/evidence/sp1-findings.md`, section H11, which also says what a verifier must require of the

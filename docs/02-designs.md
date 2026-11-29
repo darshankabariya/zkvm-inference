@@ -224,7 +224,7 @@ Before the run the estimate was 1.28 x 10^10 to 2.60 x 10^10 cycles, for 10 and 
 nonlinear value. The run, without the test aid, is 2.12 x 10^10: inside that range, by parts that moved in
 both directions. In prover gas the picture differs: hashing the hints and the weights is 14.03 % of the
 cycles and 36.87 % of the reported gas (the gas of the hashes projected from the M0 run), which is why
-how they are bound was an open decision (`plan/DECISIONS.md`, P-8). On 23 Nov 2026 the owner kept SHA-256,
+how they are bound was an open decision (`plan/DECISIONS.md`, P-8). On 23 Nov 2026 SHA-256 was kept,
 first a prover that works and optimisation later (D-009); these figures are the case for reopening it.
 
 **Design 2, made cheaper (milestone M7, 24 Nov 2026).** The guest of M3 was changed in three steps, each
@@ -537,13 +537,13 @@ says what it depends on. Nothing of it was tried.
 | The machine: the table in `RiscvAir`, its clusters, SP1's tests that hold the cost files to the machine | 0.5 | |
 | The map of recursion keys for the shapes the proofs use; the verifier's file with its root and count; `crates/verifier` against the fork; CPU proofs of a synthetic model of each architecture, verified | 1.5 to 3 | how long a key takes to build, which SP1's source does not say; whether the recursion programs of the new clusters fit SP1's fixed recursion shape (`sp1-prover`, `src/shapes.rs`, 943 tells what to run if not) |
 | This repository: both programs and keys, the tests, the records and the documents | 1 | |
-| **On the laptop, in all** | **6.5 to 10.5** | the planning session's estimate was 4 to 8 days |
+| **On the laptop, in all** | **6.5 to 10.5** | the plan of M13 estimated 4 to 8 days |
 
 Then one rented L40S: SP1's GPU server built from the fork's source there, as M12 built its patched one in 354 s, a
 control, and both full requests proved and served: about 3 to 4 GPU-hours (an estimate, from the projected times
 above and the 3.34 hours that M12's third machine took for a control of each model, both full requests and both
-serving runs, `../research/runs/M12-full-requests.md`). Each run of hours needs a stated cost and the owner's
-go-ahead, as every rental of this project has.
+serving runs, `../research/runs/M12-full-requests.md`). Each run of hours needs a stated cost in GPU-hours and a
+decision first, as every rental of this project has.
 
 ## Against the provers on the benchmark
 

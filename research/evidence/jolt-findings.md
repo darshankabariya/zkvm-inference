@@ -5,7 +5,7 @@
 > working folder that is not part of this repository. Which figures were re-checked by hand is listed in
 > `docs/06-sources.md`. This file is partial: it stops before the throughput section.
 
-Collected 20 Nov 2026. Every fact below was fetched in this session. Nothing is filled from memory.
+Collected 20 Nov 2026. Every fact below was fetched that day. Nothing is filled from memory.
 
 - Repo: https://github.com/a16z/jolt — default branch `main`
 - Commit read: `fe1cc674aa40a6036ff7310ee2344644bb45093a` (committer date 2026-11-19T23:35:05Z, "chore(deps): bump object from 0.40.0 to 0.41.0 (#2519)")
