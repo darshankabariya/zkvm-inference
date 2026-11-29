@@ -131,7 +131,7 @@ above it (derived). The work goes in four stages, two of them done. The last col
 |---|---|---|
 | **1. The whole model as plain code** in the zkVM | Done, kept as the baseline. One full request would take 46 to 69 hours to prove, 5,380,000x to 7,990,000x (GPT-2 124M, projected; never proved) | nothing |
 | **2. Check the matrix products**, and keep the GPU busy | Done, for two models. First proof to best so far: GPT-2 124M 205,000x to 80,200x, Gemma 3 270M 120,000x to 111,000x (derived; one proof each, on different machines) | find out why one machine proves faster than another |
-| **3. An inner-product precompile** in the zkVM | Costed, not built, and on hold: 63,800x and 80,500x at best (projected, if proving time follows prover gas) | a third model architecture, and fewer steps to add a model |
+| **3. An inner-product precompile** in the zkVM | Costed, not built: 63,800x and 80,500x at best (projected, if proving time follows prover gas) | build it in a fork of SP1, in public, and measure it on both full requests |
 | **4. A tensor unit**, the weights outside the zkVM | Research: not estimated yet | where the tensors live; larger models, one layer per proof |
 
 <p align="center">

@@ -3,7 +3,7 @@
 What each release holds. Every figure is from a record of this repository, with its grade; `RESULTS.md` has them
 all, milestone by milestone.
 
-## v0.1.0 (not released yet)
+## v0.1.0 (30 Nov 2026)
 
 The first public state of the repository: a prover of LLM inference built as programs for an unmodified zkVM,
 SP1 6.10.0 (commit `d83ed91`), with no change to the zkVM, its proof system or its verifier.

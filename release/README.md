@@ -11,8 +11,7 @@ against the guest program that made it, so a release ties the proofs to the code
 By the maintainer; nothing here is done by a script of the repository. For `v0.1.0`, with the two proofs in the
 ignored folder `out/release-v0.1.0/`, at the commit of `main` that the release is to mark. The third asset is
 tracked: `release/v0.1.0/NOTICE-gemma.txt`, one sentence, the notice that the Gemma Terms of Use word (their
-section 3.1). `NOTES.md` says what that notice does and does not do; whether more is owed for a proof is the
-maintainer's to decide before publishing.
+section 3.1). `NOTES.md` says what that notice does and does not do.
 
 ```
 (cd out/release-v0.1.0 && shasum -a 256 -c ../../release/v0.1.0/SHA256SUMS)
@@ -23,10 +22,11 @@ gh release create v0.1.0 --repo darshankabariya/zkvm-inference --target main \
   release/v0.1.0/NOTICE-gemma.txt
 ```
 
-`gh release create` makes the tag `v0.1.0` at that commit. While the repository is private, the assets cannot
-be downloaded without a login, so `scripts/verify-release.sh` in a clone without the files works only once
-the repository is public. Create the release in the same step as the switch to public: until both are done,
-the commands of `README.md`, "Check a real proof yourself", fail at `git checkout v0.1.0`. After that, in an empty clone: `git checkout v0.1.0 && scripts/verify-release.sh`.
+`gh release create` makes the tag `v0.1.0` at that commit. Then check the release as a stranger would, in a
+fresh clone with nothing in `out/`: `git checkout v0.1.0 && scripts/verify-release.sh` downloads both proofs
+from the release and must end with `BOTH PROOFS VERIFIED`. The assets of a private repository need a login:
+there, fetch them first with `gh release download v0.1.0 --pattern '*.proof' --dir out/release-v0.1.0`, and the
+script takes them from that folder.
 
 Where the two proofs come from: the third rented machine of milestone M12, where the run of the full request
 of each model, with SP1's released GPU server, wrote `gpu-512x512-20261128T150730Z.proof` (GPT-2 124M) and
