@@ -1,0 +1,89 @@
+# The steps of scripts/test-all.sh that need neither SP1's toolchain nor a downloaded model: 1, 2, 3, 5, 6, the
+# first half of 7, and 9. Steps 4, 7 (the guest target) and 8 need SP1's toolchain (`sp1up`), and steps 10 to 18
+# the downloaded models; run them with scripts/test-all.sh on a machine set up as BUILDING.md says.
+name: CPU tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  cpu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Rust, stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+            model/kernels/target
+            spike/m0/target
+            crates/verifier/target
+            crates/verifier-gemma3/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: "Step 1: the cost model scripts; the README's figures and numbers against the records"
+        run: |
+          set -euo pipefail
+          for c in "model/model.py" "model/designs.py" "model/m0_sp1.py" "model/m1_products.py" "model/m1_runs.py" \
+            "model/m2_guest.py" "model/m2_guest.py --estimate 16 16" "model/m3_bounds.py" "model/m3_checked.py" \
+            "model/m3_checked.py --project" "model/m4_tamper.py" "model/m4_tamper.py --control" "model/m5_proof.py" \
+            "model/serving.py" "model/m7_guest.py" "model/m10_gemma3.py" "model/m10_gemma3.py --runs" \
+            "model/m10_gemma3.py --tamper" "model/m10_touched.py" "model/m12_stage2.py" "model/m12_stage2.py --touched" \
+            "model/m12_stage2.py --proofs" "model/m13_precompile.py" "model/public.py --check" "model/figures.py --check"; do
+            echo "python3 -I $c"
+            python3 -I $c >/dev/null
+          done
+
+      - name: "Step 2: the packed kernel equals the plain loop"
+        run: cd model/kernels && cargo test --release
+
+      - name: "Step 3: field arithmetic modulo 2^61 - 1"
+        run: cd spike/m0 && cargo test --release -p m0-field
+
+      - name: "Step 5: the integer models in Python (NumPy only)"
+        run: |
+          python3 -m pip install uv==0.12.23
+          scripts/m1-setup.sh --env-only
+          convert/.venv/bin/python -I -m unittest discover -s convert/tests
+
+      - name: "Step 6: the top-level workspace (overflow checks on), and the variant of M13 natively"
+        run: |
+          cargo test
+          cargo test --release
+          cargo test -p intgpt2-check --features sums-uint256
+          cargo test -p intgpt2-check --features sums-uint256-selftest
+
+      - name: "Step 7, first half: no floating point in crates/model, crates/gemma3, crates/check"
+        run: |
+          if grep -rnE '\bf(32|64)\b' crates/model/src crates/gemma3/src crates/check/src; then
+            echo "floating-point type found" >&2
+            exit 1
+          fi
+
+      - name: "Step 9: both verifiers; the scripts' tests on made-up input"
+        run: |
+          (cd crates/verifier && cargo test --release)
+          (cd crates/verifier-gemma3 && cargo test --release)
+          python3 -I tests/m5/test_scripts.py
+          python3 -I tests/m5/test_m5_proof.py
+          python3 -I tests/m5/test_m12_proofs.py
+          python3 -I tests/m13/test_m13_precompile.py
+          python3 -I tests/serving/test_serving.py
