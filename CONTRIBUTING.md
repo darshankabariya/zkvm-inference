@@ -2,7 +2,8 @@
 
 This is an open research project with one maintainer, and contributions of every size are welcome: a question,
 an idea, a wrong number, a review of the check, a new model, a pull request. To start a conversation, open an
-issue; nothing needs to be finished first, and no template is required. Working on a proof of inference
+issue; nothing needs to be finished first. Templates for a bug, a model and a roadmap item are offered, and a
+blank issue is fine too. Working on a proof of inference
 yourself, with another prover? Comparing notes is welcome too.
 
 ## Where help counts most
@@ -36,13 +37,14 @@ A pull request that corrects the number is as welcome.
 ## A flaw in the check, the guest or the verifier
 
 No security claim is made for this code: the specification of the check is a draft that nobody else has
-reviewed (`specs/SPEC-0002-checked-matmul.md`), and nothing here is audited or deployed. So there is nothing to
-disclose privately: open an issue. A failing test is the best report. The tamper tests under `crates/host` and
+reviewed (`specs/SPEC-0002-checked-matmul.md`), and nothing here is audited or deployed. So most flaws can be an
+ordinary issue; what you would rather not post goes through GitHub's private vulnerability reporting
+([`SECURITY.md`](SECURITY.md)). A failing test is the best report. The tamper tests under `crates/host` and
 `crates/sp1` show how a case that the guest must refuse is written, with the reason it must name.
 
 ## A change
 
-- Changes reach `main` through a pull request from a dated branch.
+- Changes reach `main` through a pull request from a dated branch; the pull request template lists the checks.
 - `scripts/test-all.sh --quick` must pass. It needs no download.
 - A change under `crates/model`, `crates/check`, `crates/claim` or a guest changes a guest program, even a
   moved line, and with it the program's key and every recorded figure of that program. The tests in
@@ -54,9 +56,9 @@ disclose privately: open an issue. A failing test is the best report. The tamper
 
 ## A model, or an item for the roadmap
 
-A model: [`ADDING-A-MODEL.md`](ADDING-A-MODEL.md). An item for the roadmap: an issue labelled `roadmap`, with
-what it is, why, and what result would move it up or down ([`plan/ROADMAP.md`](plan/ROADMAP.md), "How this
-roadmap is kept"). The maintainer decides whether it enters.
+A model: [`ADDING-A-MODEL.md`](ADDING-A-MODEL.md). An item for the roadmap: an issue from the template "Milestone
+proposal", with its goal, exit test, stop rule and GPU-hours cap ([`plan/ROADMAP.md`](plan/ROADMAP.md), "How it is
+kept"). The maintainer decides whether it enters.
 
 ## Licence of contributions
 

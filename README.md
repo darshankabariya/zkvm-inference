@@ -208,7 +208,9 @@ which model was proved, and suggests no endorsement by its maker.
 This work rests on public material from many projects: the inference-proofs benchmark, the zkVM teams, the
 Ethereum Foundation's zkEVM benchmark runs, ethproofs, the stele and tessera design documents, OpenAI's GPT-2
 and Google's Gemma 3 as hosted on Hugging Face, and the published work on integer-only inference. The full
-list, with links and dates: [`docs/06-sources.md`](docs/06-sources.md).
+list, with links and dates: [`docs/06-sources.md`](docs/06-sources.md). This project is independent and is not
+affiliated with or endorsed by any project, company or system it names, among them Succinct Labs (SP1), OpenAI,
+Google, NVIDIA, FlashProve, SASH, DeepProve, tessera and the inference-proofs benchmark ([`NOTICE`](NOTICE)).
 
 Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT), at your
 option. The models keep their own terms.

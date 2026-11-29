@@ -38,8 +38,9 @@ The budget per multiply-accumulate is fixed by the target (derived):
 | 1,000 | 5.7 ps |
 
 The tessera project measured the unit costs of its own GPU prover on one H100 (decision note of 9 Nov 2026):
-84.6 ps per tree-level element, 134.7 ps per committed element, 297.0 ps per lookup. Taking those as the
-measured unit costs of a purpose-built GPU prover:
+84.6 ps per tree-level element, 134.7 ps per committed element, 297.0 ps per lookup. They are used here only as
+inputs to this repository's estimates, as the measured unit costs of a purpose-built GPU prover; nothing below is a
+benchmark of tessera, which was not built for this workload:
 
 | If the proof does this once per MAC | Multiple (derived) |
 |---|---|
@@ -92,8 +93,8 @@ file, and it derives its challenges. How the weights are bound was decided on 23
 
 The ranges span 5 to 40 instructions per nonlinear value. With the 19.08 cycles per nonlinear value
 derived from the run of GPT-2 124M put in that place, the first row would be 2.57 x 10^5 and 1.45 x 10^5 (projected; a
-figure of another architecture, shown for scale). Summary: 2 x 10^5 to 3 x 10^5 at today's best published
-single-GPU rate, against 2.45 x 10^7 for design 1 at the same rate (`01-baseline.md`), with no change to
+figure of another architecture, shown for scale). Summary: 2 x 10^5 to 3 x 10^5 at the best published
+single-GPU rate read on 20 Nov 2026, against 2.45 x 10^7 for design 1 at the same rate (`01-baseline.md`), with no change to
 any prover.
 
 Design 2 also inherits every zkVM speed-up without further work.
@@ -143,8 +144,8 @@ Two anchors for the nonlinear values alone (derived; the matmul precompile comes
 
 The gap between the two is the design question for this route: whether tensors live in the VM's memory, where
 every element pays the VM's memory check, or in a separate tensor store that the VM only refers to. With the
-weight opening and the matmul argument added, "10^3 to 10^4 class" is the honest summary. For scale, one
-hand-built prover of this proof style is measured at 1,317 on a different model.
+weight opening and the matmul argument added, "10^3 to 10^4 class" is the honest summary. For scale, the
+benchmark measured one hand-built prover of this proof style at 1,317, on a different model (release v1.0).
 
 What design 4 keeps that an operation-library prover does not: an operation with no precompile still works
 as ordinary code. A new architecture is slower until its operation is added, never blocked.
@@ -152,7 +153,7 @@ as ordinary code. A new architecture is slower until its operation is added, nev
 ## What a faster VM would do (projection)
 
 A VM whose cycle costs 5 committed elements and 5 lookups at tessera's measured unit costs would take 2.16 ns
-per cycle, 13 times faster than the best self-reported rate today. Nothing like it exists. At that rate:
+per cycle, 13 times faster than the best self-reported zkVM rate read on 20 Nov 2026 (`01-baseline.md`). Nothing like it exists. At that rate:
 
 | Design | Multiple |
 |---|---|
@@ -547,14 +548,15 @@ decision first, as every rental of this project has.
 
 ## Against the provers on the benchmark
 
-The benchmark lists two hand-built systems, both measured by it: 62,160 on Llama 3.1 8B, and 1,317 on Llama 4
-Maverick, a different and larger model.
+The benchmark's release v1.0 (runs to 16 Nov 2026) lists two hand-built systems, both measured by it: 62,160 on
+Llama 3.1 8B, and 1,317 on Llama 4 Maverick, a different and larger model. The rows below are this repository's
+estimates and measurements, not a comparison with those systems.
 
 | | Multiple | Note |
 |---|---|---|
-| Design 2 | 2.05 x 10^5 to 3.33 x 10^5 at the fastest published zkVM rate | projected from rates measured on GPT-2 124M, with an assumed cost per nonlinear value; a few times above the benchmark's 62,160 on Llama 3.1 8B |
+| Design 2 | 2.05 x 10^5 to 3.33 x 10^5 at the fastest published zkVM rate | projected from rates measured on GPT-2 124M, with an assumed cost per nonlinear value; an estimate for Llama 3.1 8B |
 | Design 2 on GPT-2 124M, proved and served | 2.05 x 10^5 | the full request, one proof with SP1 on one L40S over serving with vLLM on one L40S (derived from measurements); another model and card than the benchmark's, so not its figure ("The multiple for GPT-2 124M") |
-| Design 3 | 1.8 x 10^4 to 1.5 x 10^5 at the same rate | rough estimate and a lower bound; overlaps the benchmark's 62,160 |
+| Design 3 | 1.8 x 10^4 to 1.5 x 10^5 at the same rate | rough estimate and a lower bound, for Llama 3.1 8B |
 | Design 3 on GPT-2 124M and Gemma 3 270M, projected from their measured proofs | 6.38 x 10^4 to 7.95 x 10^4, and 8.05 x 10^4 to 9.68 x 10^4 | projected by `python3 -I model/m13_precompile.py` for a table that was not built, at the rates of the machine of the newest proofs ("From design 2 to design 3"); another model and card than the benchmark's, so not its figure |
 | Design 4 | 10^3 to 10^4 class | least certain |
 

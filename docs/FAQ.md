@@ -20,8 +20,8 @@ them. → `02-designs.md`, "Why design 1 cannot reach 1,000 to 10,000".
 
 **So is 1,000 to 10,000 possible at all for a zkVM?**
 Not a complete no. 1,000 is out for anything that deserves the name general-purpose. The 10,000 end is not
-excluded: design 3 is estimated within 2 to 15 times of it today, and a zkVM about 13 times faster than
-today's best published rate would put designs 2 and 3 near it (projection). → `02-designs.md`.
+excluded: design 3 is estimated within 2 to 15 times of it, and a zkVM about 13 times faster than
+the best published rate read on 20 Nov 2026 would put designs 2 and 3 near it (projection). → `02-designs.md`.
 
 ## The three paths
 
@@ -74,13 +74,13 @@ the security statement then also depends on the new circuit. Design 2 also measu
 are inner products, which says whether design 3 is worth building. → `02-designs.md`, "From design 2 to
 design 3".
 
-**How do these compare with the provers already on the benchmark?**
-The benchmark lists two hand-built systems (measured by the benchmark): 62,160 on Llama 3.1 8B and 1,317 on
-Llama 4 Maverick, a different and larger model. Design 2 is projected a few times above the first figure:
-2.05 x 10^5 to 3.33 x 10^5 at the fastest published zkVM rate.
-Design 3's lower bound overlaps it. Neither design is cost-competitive with the second. What a zkVM-based
-prover offers in exchange is generality: one prover for any model, including models no hand-built system
-covers. No comparison is made here with systems that have no figure on the benchmark.
+**What do the provers already on the benchmark stand at?**
+The benchmark's release v1.0 (runs to 16 Nov 2026) lists two hand-built systems, measured by the benchmark:
+62,160 on Llama 3.1 8B and 1,317 on Llama 4 Maverick, a different and larger model. This repository's figures for
+Llama 3.1 8B are estimates (design 2: 2.05 x 10^5 to 3.33 x 10^5 at the fastest published zkVM rate, projected),
+and its measured figures are of other models on another card, so neither is set against the benchmark's measured
+figures as a comparison. What a zkVM-based prover aims at is generality: one prover for any model, including
+models no hand-built system covers. Systems with no figure on the benchmark are not discussed here.
 
 **Is design 4 still a general-purpose zkVM?**
 That is the open question about it. The zkVM then proves only the order of calls, and dedicated circuits
