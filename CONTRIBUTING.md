@@ -1,7 +1,20 @@
 # Contributing, and reporting an error
 
-This is research code with one maintainer. The most useful thing a reader can do is find a number that is
-wrong.
+This is an open research project with one maintainer, and contributions of every size are welcome: a question,
+an idea, a wrong number, a review of the check, a new model, a pull request. To start a conversation, open an
+issue; nothing needs to be finished first, and no template is required. Working on a proof of inference
+yourself, with another prover? Comparing notes is welcome too.
+
+## Where help counts most
+
+- **A review of the check.** `specs/SPEC-0002-checked-matmul.md` is a draft that nobody else has reviewed, and its
+  section 9 is a sketch. A reviewed soundness argument is the largest missing piece; so is a case the guest
+  accepts and must not, written as a failing test (below).
+- **A third model.** `ADDING-A-MODEL.md` has the steps, written from what the second model needed.
+- **A lower multiple.** Where the cost goes is in `RESULTS.md`, and the stages tried or costed in
+  `plan/ROADMAP.md`. An idea, a measurement or a patch is welcome.
+- **Other hardware.** Another NVIDIA card, several GPUs, or a GPU that is not NVIDIA's.
+- **A number checked again.** The next section says how to report one that does not match.
 
 ## A number is wrong, or does not match its record
 
@@ -18,7 +31,7 @@ record under `research/runs/` or a script under `model/`. An error can be in the
 a document that quotes an old value; say which if you can tell. A correction changes the script first, then
 every document that quotes the figure, and adds a line to `research/log.md`.
 
-If issues are not enabled on the repository yet, a pull request that corrects the number is as welcome.
+A pull request that corrects the number is as welcome.
 
 ## A flaw in the check, the guest or the verifier
 

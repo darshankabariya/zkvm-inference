@@ -3041,3 +3041,6 @@ A polish session on the owner's instructions, one change at a time; nothing meas
   stage. `model/public.py` derives the plain multiples and checks each figure where the README now states it; the
   table of what the second model touched is checked in `ADDING-A-MODEL.md`.
 - `docs/06-sources.md` lists FlashProve's and SASH's repositories, named in the README, not read here.
+- **An invitation to contribute.** The README gained "Get involved" (issues as the way in, where help counts most:
+  a review of the check, a third model, a lower multiple, other hardware, a number checked again), and
+  `CONTRIBUTING.md` opens with the same.

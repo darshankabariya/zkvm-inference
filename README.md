@@ -148,6 +148,24 @@ makes a security claim; zero knowledge, since the proof is not built to hide the
 temperature, since only greedy replies are proved; proving on GPUs other than NVIDIA's; a listing on the
 inference-proofs benchmark; and a second zkVM.
 
+## Get involved
+
+This is an open project, and it is early. Questions, ideas, reviews and pull requests are all welcome, and so is
+a note from anyone working on the same problem with another prover. The way in is an
+[issue](https://github.com/darshankabariya/zkvm-inference/issues): nothing needs to be finished first.
+
+Where help counts most:
+
+- **Review the check.** Its specification is a draft nobody else has read
+  ([`SPEC-0002`](specs/SPEC-0002-checked-matmul.md)); a reviewed soundness argument is the largest missing piece.
+- **Add a model.** A third architecture is the next test of "a new model is a new program"
+  ([`ADDING-A-MODEL.md`](ADDING-A-MODEL.md)).
+- **Make it cheaper.** Any idea that moves the multiple towards 10,000x; the table above says where it stands.
+- **Prove on other hardware.** Another NVIDIA card, several GPUs, or a GPU that is not NVIDIA's.
+- **Check a number.** Rerun a figure; if it does not match its record, say so.
+
+[`CONTRIBUTING.md`](CONTRIBUTING.md) says how a change gets in.
+
 ## Read more
 
 | To find | Read |
