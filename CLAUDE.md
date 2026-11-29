@@ -42,7 +42,8 @@ the conversation that produced a file must be able to follow it.
 ## Layout
 
 - `README.md` is the short overview, written for strangers since milestone M11: the idea, the two models
-  proved, four stages with their results, what it works with, a roadmap by stage, and the grades. It names no
+  proved, how to check a proof, how it works, where each of four stages stands and what is next (one table and
+  one figure, D-021), and the grades; no "Works with", "Run it", limits or related-work sections (D-022). It names no
   internal milestone number; those stay in `plan/`, `research/`, `RESULTS.md` and `BUILDING.md`. `RESULTS.md`
   holds every measured table, milestone by milestone, and `BUILDING.md` the repository map, set-up, tests and
   how to reproduce each number (both moved out of `README.md` on 24 Nov 2026). `INTEGRATION.md` is for an
@@ -57,7 +58,8 @@ the conversation that produced a file must be able to follow it.
   identifier.
 - `plan/` is planning only: roadmap, decision log, architecture and build plan of the first prover, the
   checklist before going public, and the prompts that start the two kinds of session. `plan/ROADMAP.md` is kept
-  by stage, by the rules at its top; the README's roadmap is a summary of it, changed in the same pull request.
+  by stage, by the rules at its top; the "Next" column of the README's table of the stages is a summary of it,
+  changed in the same pull request.
 - `release/` holds, for each release, the SHA-256 of the proof files published with it and its notes. The
   proofs themselves are assets of the release and are never tracked (`plan/DECISIONS.md`, D-016).
 - `LICENSE-MIT` and `LICENSE-APACHE`: the code is under either, at the user's option (D-013), and every
@@ -618,11 +620,12 @@ may hold several requests (item 2). The record is `research/runs/M12-exit-test.m
 - **The release's files are those two proofs** (`release/v0.1.0/`), the newest of each model, made with SP1 as
   released. **The README's first table shows the proof with the lowest multiple of each model** (the owner's
   decision, `plan/DECISIONS.md`, D-018; `headline` in `model/public.py`): GPT-2 124M's of M9, 8.02 x 10^4, and
-  Gemma 3 270M's 1.11 x 10^5. By the owner's instruction in the same session the README's first table carries
-  no note on GPT-2 124M's row: the table under "Four stages" lists every proof, and its notes say which rows
-  share a serving run made on another machine than their proofs and that the newest proof of GPT-2 124M shows
-  no gain. Keep those notes, and keep the full account in `RESULTS.md`, `INTEGRATION.md` and the records: that
-  the row is of the program before M12, how it was served, and the newest proof's multiple. The proofs of M9 and M10 are kept in `out/m12/earlier-proofs` for step 6 of `scripts/m12-exit-test.sh`.
+  Gemma 3 270M's 1.11 x 10^5. By the owner's instruction the README's first table carries no note on GPT-2 124M's
+  row, and since D-021 the README lists no proof beyond each model's first and lowest: one sentence under its table
+  of the stages says, without the number, that GPT-2 124M's best is of the program before M12, served on another
+  machine, and that its newest proof shows no gain. Keep that sentence, and keep the full account in `RESULTS.md`,
+  `INTEGRATION.md` and the records: that the row is of the program before M12, how it was served, and the newest
+  proof's multiple. The proofs of M9 and M10 are kept in `out/m12/earlier-proofs` for step 6 of `scripts/m12-exit-test.sh`.
 - Tests: `scripts/test-all.sh` (`--quick` covers the pass, batches natively and in the guest, the verifier's
   comparison and the Python oracle on the synthetic models, and `model/m12_proofs.py` on two made-up records and
   on the two records); `scripts/m12-exit-test.sh` alone, after both set-ups. Figures: `model/m12_stage2.py`, with
@@ -651,8 +654,9 @@ proved, no fork of SP1 built. The record is `research/runs/M13-exit-test.md`; th
   milestone M10 found gas did not predict time across programs. The ceiling in gas (1.62 and 1.51 times) is not the
   ceiling in cycles (1.96 and 1.90 times).
 - **No table for now, by the owner's decision** (`plan/DECISIONS.md`, D-020, which settled P-11). The README states the
-  projection's best case only (1.46 and 1.38 times less prover gas, 6.38 x 10^4 and 8.05 x 10^4 times serving), said
-  to be the best case and projected, with its assumptions; the range stays in `RESULTS.md` and the record. A fork of
+  projection's best case only, since D-021 as 63,800x and 80,500x (6.38 x 10^4 and 8.05 x 10^4 times serving), said
+  to be the best case and projected, if proving time follows prover gas; the gas ratios (1.46 and 1.38 times) and
+  the range stay in `RESULTS.md` and the record. A fork of
   SP1 changes its executor, its
   core machine, its map of recursion keys and its verifier's root; proofs made with it verify only with the fork's
   verifier, and every figure made with it must say so. Do not start it in a build session without a new decision of the owner.

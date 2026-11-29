@@ -110,7 +110,8 @@ and what only the owner does after the merge, the decision on the history among 
     to end, no security claim; the table under the figure has each full request with its proving time, where
     it was verified and its multiple, and the lines under it say what the multiple is not. The count of proofs
     of each request is in `RESULTS.md`. Nowhere does the README call the check sound or secure: it says "No
-    security claim" under "Why you might not want this yet" and beside the check.
+    security claim" beside the check, beside the plan of spot checks, and in what is not done yet (since
+    D-022, 29 Nov 2026, the section "Why you might not want this yet" is gone).
 - [x] The rental provider's clause on benchmarks was decided on before any proving time measured on a
       rented machine is published (`research/evidence/sp1-findings.md`, section H13); no rental price and no
       offer of the card of part B of M5 is tracked. Part B's proving time is tracked since 23 Nov 2026
@@ -201,7 +202,8 @@ and what only the owner does after the merge, the decision on the history among 
 - [x] Two architectures proved by one prover (milestone M10), with the table of what the second touched; no sentence
       says that any model works today.
   - *Checked:* README, "Works with": the table from `python3 -I model/m10_touched.py`, and the sentence "It
-    does not work for any model today; two are built."
+    does not work for any model today; two are built." Since D-022 (29 Nov 2026) the table is in
+    `ADDING-A-MODEL.md` only, and the README says "Two are proved so far" beside what the second touched.
 - [x] A roadmap by stage in the README, and `plan/ROADMAP.md` to match.
   - *Checked:* `ROADMAP.md` rewritten by stage, with the rules that keep it; every item of the backlog it
     replaced is in a stage. The README's table is its summary, with the date of the review.
@@ -339,17 +341,17 @@ its terms.
       whose every line stands in the record (`tests/m5/test_m12_proofs.py`); the two projections say that they
       are projections from one pair of runs. `model/public.py --check` holds the README's and
       `INTEGRATION.md`'s figures to the records.
-- [x] **The patched GPU server is named beside every figure made with it**: the README (under its first table,
-      in the stage 2 table, in "Works with" and in "Related work"), `INTEGRATION.md`, `RESULTS.md`,
+- [x] **The patched GPU server is named beside every figure made with it**: the README until D-021 and D-022
+      (29 Nov 2026), which took every such figure out of it, `INTEGRATION.md`, `RESULTS.md`,
       `ADDING-A-MODEL.md`, `BUILDING.md`, `crates/README.md`, the release's notes and the record, each with the
       sentence that the zkVM, its proof system and its verifier are SP1's own, and that the patch is not SP1's
       code and was not reviewed by Succinct Labs. Nothing says that the patch helps: it showed no gain.
 - [x] **No claim that M12 made GPT-2 124M's headline better.** The README leads with the lowest multiple of
       each model (D-018): GPT-2 124M's is M9's, of the program before M12, served on another machine than its
-      proof. By the owner's instruction the first table carries no note on that; the README's table of every
-      proof, under "Four stages", has the newest proof of GPT-2 124M with its higher multiple as a row, and its
-      notes say which rows share a serving run made on another machine, that the newest proof shows no gain,
-      and the control's ratios. `RESULTS.md` and `INTEGRATION.md` have the full account. Gemma 3 270M's is of
+      proof. By the owner's instruction the first table carries no note on that, and since D-021 (29 Nov 2026)
+      the README lists no table of every proof: one sentence under its table of the stages says that GPT-2
+      124M's best is of the program before M12, served on another machine, and that its newest proof shows no
+      gain. `RESULTS.md` and `INTEGRATION.md` have the full account, with the newest proof's multiple. Gemma 3 270M's is of
       the program of M12, lower than M10's, on another machine than M10's. A multiple is of one request proved alone; the batches
       are stated per request of a batch.
 - [x] **The release's two files were made with SP1 as released** (`research/runs/M12-full-requests.md`). The

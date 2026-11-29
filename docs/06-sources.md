@@ -302,6 +302,10 @@ Read on 26 Nov 2026 unless another date stands. What each says and how it was he
   https://eprint.iacr.org/2026/1390 .
 - DeepProve, its README: https://github.com/Lagrange-Labs/deep-prove/blob/9d1a53e2ef49ffa2c902b8689cd3c58057a4e662/README.md
   (26 May 2026; read 27 Nov 2026). Self-reported.
+- FlashProve (Anthropic): https://github.com/anthropics/FlashProve, and SASH's prover:
+  https://github.com/sg-ai-safety-hub/zk-inference-prover. Both public on 29 Nov 2026; named in `README.md` as
+  the two systems the inference-proofs benchmark lists (its multiples are under "Benchmark and model"). Their
+  code and documents were not read for this repository.
 - GitHub code search for "freivalds" in `zkonduit/ezkl`, `sg-ai-safety-hub/zk-inference-prover`,
   `ICME-Lab/jolt-atlas`, `ddkang/zkml`, `uiuc-kang-lab/zk-torch`, `risc0/risc0`, `succinctlabs/sp1`,
   `openvm-org/openvm` (counts 9, 68, 1, 0, 0, 0, 0, 0).

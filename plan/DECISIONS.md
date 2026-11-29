@@ -370,6 +370,38 @@ P-11 with its option (b), not now: no fork of SP1 is built for Stage 3's table. 
   the other parts shrink); SP1 offers a way to add a table without a fork; or a measured result moves the
   projection.
 
+### D-021. The README's stages and roadmap become one short section (29 Nov 2026)
+
+By the owner, in the polish session before going public. The README's "Four stages" (a checklist, a table of
+every proof of the full request with its notes, a table of M12's short proofs) and its "Roadmap" become one
+section, "Where it stands, and what is next": one table of the four stages, where each stands and what is next,
+and one figure, both with plain multiples (80,200x for 8.02 x 10^4).
+
+- **What the README states now.** Stage 1's projected range; for each model its first proof of the full request
+  and its lowest multiple (205,000x to 80,200x, 120,000x to 111,000x), with "one proof each, on different
+  machines"; stage 3's best case (63,800x and 80,500x) with "if proving time follows prover gas"; stage 4 "not
+  estimated yet". The target is written "10,000x or less", the upper end of the question's 1,000 to 10,000.
+- **What left the README, by the owner's instruction.** The proofs of M12's slower machine (9.93 x 10^4 and
+  1.27 x 10^5) and GPT-2 124M's newest proof (9.32 x 10^4); the earlier proofs' times; M12's short proofs, the
+  patched server's 0.996 and the batches; stage 3's gas ratios. All stay in `RESULTS.md`, `INTEGRATION.md` and
+  the records; `model/public.py --check` no longer requires them in the README.
+- **What stays, amending D-018.** D-018 left GPT-2 124M's row of the first table without a note because the table
+  of every proof said what it is. That table is gone, so one sentence under the new table says it without the
+  number: GPT-2 124M's best is a proof of the program before the last changes, with its serving time measured on
+  another machine, and its newest proof shows no gain.
+
+### D-022. The README drops "Works with", "Run it", "Why you might not want this yet" and "Related work" (29 Nov 2026)
+
+By the owner, in the same session as D-021: the four sections are not needed in the README, and the limits read
+as reasons not to use the work when each is a thing not done yet. What they held that the README still needs is
+said elsewhere in it: no security claim beside the check and the plan of spot checks; slow, in the story and the
+table of the stages; an integer model and its fidelity, under the first table; and, as work not done yet under
+the table of the stages, an outside review, zero knowledge, sampling with a temperature, GPUs other than
+NVIDIA's, a listing on the benchmark and a second zkVM. The other provers are named in the story. The table of
+what the second model touched stays in `ADDING-A-MODEL.md`, which `model/public.py --check` now holds to it; the
+GPU-hours and "about 10^5 times serving" stay in `INTEGRATION.md`; the CPU proofs of the small synthetic models
+(36.684 s and 36.611 s) in the record of M12, `../research/runs/M12-exit-test.md`.
+
 ## Pending
 
 | Id | Decision | Options | Needed by |

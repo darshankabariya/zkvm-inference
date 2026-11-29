@@ -138,6 +138,16 @@ def headline(rows):
     return list(out.values())
 
 
+def first_and_lowest(rows):
+    """For each model, its first proof of the full request and the one with the lowest multiple: the two ends
+    of stage 2 in README.md's table of the stages and in its figure."""
+    out = []
+    for best in headline(rows):
+        first = next(r for r in rows if r["model"] == best["model"])
+        out.append((first, best))
+    return out
+
+
 def newest(rows):
     """The newest proof of the full request of each model: the files of the release, and the table of
     INTEGRATION.md."""
@@ -145,6 +155,12 @@ def newest(rows):
     for r in rows:
         out[r["model"]] = r
     return list(out.values())
+
+
+def plain(x):
+    """A multiple as README.md writes it in its first table and its table of the stages: three significant
+    figures, written out, with an x (8.02 x 10^4 is 80,200x)."""
+    return f"{float(format(x, '.3g')):,.0f}x"
 
 
 def verify_record():
@@ -278,24 +294,29 @@ def lines():
     out.append(("== the full request, 512 prompt + 512 reply tokens, proved once on one rented NVIDIA L40S "
                 "(times and sizes measured; multiples and GPU-hours derived)", [], []))
     earlier = verify_times(M11_RECORD) if os.path.exists(M11_RECORD) else {}
+    # Since 29 Nov 2026 README.md states, of each proof, only what its first table and its section on the release
+    # show (plan/DECISIONS.md, D-021); every proof, with its proving time and multiple, stands in RESULTS.md and
+    # the records, and the newest of each model in INTEGRATION.md.
     for r in rows:
         new, head = r in newest(rows), r in headline(rows)
-        docs = ["README.md"] + (["INTEGRATION.md"] if new else [])
-        must = [f"{r['prove_s']:,.3f} s", sci(r["multiple"])]
+        docs = ["INTEGRATION.md"] if new else []
+        must, readme = [f"{r['prove_s']:,.3f} s", sci(r["multiple"])], []
         text = (f"  {r['model']}, {r['what']} ({r['record']}): {r['prove_s']:,.3f} s of proving, "
                 f"{r['gpu_hours']:.2f} GPU-hours; proof {r['proof_bytes']:,d} bytes, sha256 {r['sha256']}; "
                 f"b = {r['b']:.4e} GPU-s per served reply; multiple of serving cost {sci(r['multiple'])}")
         if head:
-            text += "; the lowest multiple of this model, the row of the README's first table"
-            must += [f"{r['proof_bytes']:,d} bytes"]
+            text += (f"; the lowest multiple of this model, the row of the README's first table, where its proving "
+                     f"time stands as {r['prove_s'] / 60:.1f} min and its proof as {r['proof_bytes'] / 1e6:.2f} MB")
         if new:
             text += "; the newest proof of this model, the release's file"
             must += [f"{r['proof_bytes']:,d} bytes", f"{r['gpu_hours']:.2f} GPU-hours", r["sha256"]]
+            readme += [f"{r['proof_bytes']:,d} bytes", r["sha256"]]
             v = verified.get(r["model"])
             if v:
                 text += (f"; on the laptop, in a fresh clone, its verifier built in {v[1]:.2f} s and verified it in "
                          f"{v[0]:.2f} s (measured, one run, {where})")
                 must += [f"{v[0]:.2f} s", f"{v[1]:.2f} s"]
+                readme += [f"{v[0]:.2f} s", f"{v[1]:.2f} s"]
             else:
                 text += "; verifying time on the laptop: not recorded yet"
         elif head and r["record"] in ("research/runs/M9-exit-test.md", "research/runs/M10-exit-test.md"):
@@ -304,7 +325,17 @@ def lines():
                 text += (f"; on the laptop, in a fresh clone, the verifier of its program verified it in {v[0]:.2f} s "
                          "(measured, one run, research/runs/M11-exit-test.md)")
                 must += [f"{v[0]:.2f} s"]
+                readme += [f"{v[0]:.2f} s"]
         out.append((text, must, docs))
+        if readme:
+            out.append((f"    of it, in README.md: " + ", ".join(readme), readme, ["README.md"]))
+        if head:
+            minutes, mb = f"{r['prove_s'] / 60:.1f} min", f"{r['proof_bytes'] / 1e6:.2f} MB"
+            out.append((f"  {r['model']}, as the README's first table states them: {minutes} of proving (measured as "
+                        f"{r['prove_s']:,.3f} s, shown in minutes), a proof of {mb} (measured as "
+                        f"{r['proof_bytes']:,d} bytes, shown in units of 10^6 bytes), cost vs serving "
+                        f"{plain(r['multiple'])} ({sci(r['multiple'])} written out, derived)",
+                        [minutes, mb, f"**{plain(r['multiple'])}**"], ["README.md"]))
     if "script" in verified:
         out.append((f"  scripts/verify-release.sh, both proofs, the builds of the two verifiers included: "
                     f"{verified['script']:.2f} s (measured, one run, {where})",
@@ -324,15 +355,14 @@ def lines():
                 f"about 10^{round_log(two[0]['multiple'])} "
                 f"times serving; a reply served in {two[0]['b']:.2f} to {two[1]['b']:.2f} GPU-seconds at full load "
                 f"took {two[0]['prove_s'] / 60:.0f} to {two[1]['prove_s'] / 60:.0f} minutes to prove (derived)",
-                [f"{two[0]['b']:.2f} to {two[1]['b']:.2f} GPU-seconds",
-                 f"{two[0]['prove_s'] / 60:.0f} to {two[1]['prove_s'] / 60:.0f} minutes"], ["README.md"]))
+                [], []))
     cpu = cpu_proofs()
     out.append(("  on the laptop's CPU, a small synthetic model of each architecture (measured; says nothing about "
                 "the real models): " + "; ".join(f"{m}'s architecture {s:.3f} s of proving ({w})" for m, w, s in cpu),
-                [f"{s:.3f} s" for _, _, s in cpu], ["README.md"]))
+                [], []))
 
     s1 = stage1()
-    plain, checked = check_of_products()
+    computed, checked = check_of_products()
     share, of = products_share()
     out.append((f"  the matrix products in the whole model run as ordinary code, GPT-2 124M on {of[0]} + {of[1]} "
                 f"tokens: {100 * share:.2f} % of the cycles (cycles measured, share derived)",
@@ -344,14 +374,21 @@ def lines():
                 f"{s1['lo_s']:,.0f} to {s1['hi_s']:,.0f} s of proving, {s1['lo_s'] / 3600:.0f} to "
                 f"{s1['hi_s'] / 3600:.0f} hours, multiple {sci(s1['lo_multiple'])} to {sci(s1['hi_multiple'])} "
                 f"(projected: never run on that request, never proved)",
-                [f"{s1['short_cycles']:,d}", sci(s1["lo_multiple"]), sci(s1["hi_multiple"]),
+                [], []))
+    out.append((f"    as README.md's table of the stages states it: {plain(s1['lo_multiple'])} to "
+                f"{plain(s1['hi_multiple'])}, {s1['lo_s'] / 3600:.0f} to {s1['hi_s'] / 3600:.0f} hours",
+                [f"{plain(s1['lo_multiple'])} to {plain(s1['hi_multiple'])}",
                  f"{s1['lo_s'] / 3600:.0f} to {s1['hi_s'] / 3600:.0f} hours"], ["README.md"]))
-    out.append((f"  stage 2, the products checked, on 16 + 16 tokens: {checked:,d} cycles against {plain:,d} for the "
-                f"same program computing them, {plain / checked:.2f} times fewer (derived from measured runs)",
-                [f"{plain / checked:.2f} times fewer"], ["README.md"]))
+    out.append((f"  stage 2, the products checked, on 16 + 16 tokens: {checked:,d} cycles against {computed:,d} for the "
+                f"same program computing them, {computed / checked:.2f} times fewer (derived from measured runs)",
+                [f"{computed / checked:.2f} times fewer"], ["README.md"]))
     for r in rows:
-        out.append((f"  stage 2, {r['model']}, {r['what']}: multiple {sci(r['multiple'])}", [sci(r["multiple"])],
-                    ["README.md"]))
+        out.append((f"  stage 2, {r['model']}, {r['what']}: multiple {sci(r['multiple'])}", [], []))
+    for first, best in first_and_lowest(rows):
+        out.append((f"    as README.md's table of the stages states it, {first['model']}: its first proof of the full "
+                    f"request to its lowest multiple, {plain(first['multiple'])} to {plain(best['multiple'])} "
+                    f"(derived; one proof each, on different machines)",
+                    [f"{plain(first['multiple'])} to {plain(best['multiple'])}"], ["README.md"]))
     out.append((f"  the target of the question: {TARGET[0]:,.0f} to {TARGET[1]:,.0f} times serving "
                 f"(docs/00-question.md); the lowest multiple of GPT-2 124M is {last['multiple'] / TARGET[1]:.1f} times "
                 f"above its upper end, that of Gemma 3 270M {two[1]['multiple'] / TARGET[1]:.1f} times (derived)",
@@ -370,7 +407,7 @@ def lines():
     for path, (files, added, removed) in touched().items():
         out.append((f"  {path}: {files} files, {added} lines added, {removed} changed or removed, for the second "
                     f"architecture (derived, model/m10_touched.py)",
-                    [f"{added} lines added"] if added else [], ["README.md"]))
+                    [f"**{added}**"] if added else [], ["ADDING-A-MODEL.md"]))
     return out
 
 
@@ -416,20 +453,20 @@ def short_proofs():
             if c.get("shards") and n.get("shards"):
                 text += f"; {n['shards']:,d} shards against {c['shards']:,d}"
                 must += [f"{n['shards']:,d} shards against {c['shards']:,d}"]
-            out.append((text + f" (measured, one proof each; ratio derived, {src})", must, ["README.md"]))
+            out.append((text + f" (measured, one proof each; ratio derived, {src})", must, []))
             before = old.get((key, 16))
             if before:
                 out.append((f"  that machine beside the machine of the earlier proofs, {model}, the same program, request "
                             f"and settings: {c['prove_s']:,.3f} s against {before:,.3f} s, "
                             f"{c['prove_s'] / before:.3f} times as long (derived, one proof on each)",
-                            [f"{c['prove_s'] / before:.3f} times as long"], ["README.md"]))
+                            [f"{c['prove_s'] / before:.3f} times as long"], []))
     if all("new" in r and "patched" in r for r in short.values()) and len(short) == 2:
         released = sum(r["new"]["prove_s"] for r in short.values())
         patched = sum(r["patched"]["prove_s"] for r in short.values())
         out.append((f"  SP1's GPU server with this repository's patch against the released one, both models, 16 + 16 "
                     f"tokens, one machine: {patched:,.3f} s against {released:,.3f} s, {patched / released:.3f} times "
                     f"the time (derived from four proofs, one of each; {src}). The patch is not SP1's code",
-                    [f"{patched / released:.3f} times"], ["README.md"]))
+                    [f"{patched / released:.3f} times"], []))
     for model, r in short.items():
         if "batch" in r and "alone" in r:
             b, one = r["batch"], r["alone"]
@@ -439,7 +476,7 @@ def short_proofs():
                         f"request proved alone in {one['prove_s']:,.3f} s on the same machine, both with the "
                         f"{b['server']} GPU server (times measured, one proof each; the rest derived, {src})",
                         [f"{per:,.3f} s per request", f"{one['prove_s'] / per:.2f} times cheaper"],
-                        ["README.md", "INTEGRATION.md"]))
+                        ["INTEGRATION.md"]))
     return out
 
 
@@ -465,7 +502,7 @@ def later_machine():
                     f"{c['prove_s']:,.3f} s, {c['prove_s'] / before:.3f} times as long as on the machine of the earlier "
                     f"proof ({before:,.3f} s) and {c['prove_s'] / exit_c['prove_s']:.3f} times as long as on the slower "
                     f"machine ({exit_c['prove_s']:,.3f} s) (derived, one proof on each; research/runs/M12-full-requests.md)",
-                    [f"{c['prove_s']:,.3f} s", f"{c['prove_s'] / before:.3f} times as long"], ["README.md"]))
+                    [f"{c['prove_s']:,.3f} s", f"{c['prove_s'] / before:.3f} times as long"], []))
     return out
 
 
@@ -507,15 +544,18 @@ def stage3():
     for n in numbers:
         out.append((f"  stage 3, {n['model']}, the full request: SP1's own 256-bit multiply-add in place of the sums of "
                     f"the check took {n['variant']:.3f} times the prover gas of the program of M12 (measured in SP1's "
-                    f"executor; ratio derived)", [f"{n['variant']:.3f} times the prover gas"], ["README.md"]))
+                    f"executor; ratio derived)", [], []))
         out.append((f"  stage 3, {n['model']}, the full request, a dedicated inner-product table in a fork of SP1, the "
                     f"best case of the projection (the README states this one, D-020): {n['lo']:.2f} times less prover "
                     f"gas, {n['t_lo']:,.0f} s of proving and {sci(n['m_lo'])} times serving at the rates of the newest "
                     f"proof's machine (projected, model/m13_precompile.py; the whole range, {n['hi']:.2f} to "
                     f"{n['lo']:.2f} times, and at most {n['ceiling']:.2f} times if the sums cost nothing, stays in "
                     f"RESULTS.md)",
-                    [f"{n['lo']:.2f} times less prover gas", f"{sci(n['m_lo'])}"],
-                    ["README.md"]))
+                    [], []))
+    if len(numbers) == 2:
+        best = [plain(n["m_lo"]) for n in numbers]
+        out.append((f"    as README.md's table of the stages states it: {best[0]} and {best[1]} at best (projected)",
+                    [f"{best[0]} and {best[1]}"], ["README.md"]))
     return out
 
 
