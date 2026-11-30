@@ -2339,3 +2339,32 @@ Changes made one at a time; nothing measured, proved or rented.
 - **An invitation to contribute.** The README gained "Get involved" (issues as the way in, where help counts most:
   a review of the check, a third model, a lower multiple, other hardware, a number checked again), and
   `CONTRIBUTING.md` opens with the same.
+
+## 30 Nov 2026: the release `v0.1.0`, and the repository public (D-023)
+
+The roadmap's "Now", item 1. No program changed; nothing proved or rented.
+
+- **The release.** [`v0.1.0`](https://github.com/darshankabariya/zkvm-inference/releases/tag/v0.1.0), made with the
+  commands of `release/README.md`; its tag at `160091d` (`main` after #30). Its assets: the two proofs of
+  `release/v0.1.0/SHA256SUMS` (1,276,763 and 1,276,765 bytes) and `release/v0.1.0/NOTICE-gemma.txt`. Before it,
+  `shasum -a 256 -c` gave OK for both files, and `scripts/verify-release.sh` with them in place printed
+  `BOTH PROOFS VERIFIED`.
+- **Checked while the repository was still private:** a fresh clone at the tag, the proofs fetched with
+  `gh release download` (logged in), `scripts/verify-release.sh`: `BOTH PROOFS VERIFIED, 10 CHANGED CASES REFUSED
+  FOR EACH`.
+- **The exit test, after the switch to public.** Without a token, curl got the README and the three assets (HTTP
+  200, the sizes above). A fresh clone over HTTPS with no credentials (no credential helper, no git configuration),
+  at the tag, with nothing in `out/`: `scripts/verify-release.sh` downloaded both proofs, held each to `SHA256SUMS`,
+  built both verifiers and ended with
+
+  ```
+  M5 GPU PROOF VERIFIED, 10 CHANGED CASES REFUSED
+
+  BOTH PROOFS VERIFIED, 10 CHANGED CASES REFUSED FOR EACH
+  ```
+
+  in 42 s on the Apple M4 Pro laptop, Rust crates already downloaded (measured, one run). A refusal shows that
+  this change was refused, and nothing about changes that were not tried.
+- **Also:** Discussions and private vulnerability reporting (`SECURITY.md`) turned on; five issues opened from the
+  drafts of #29 (#31 to #35: a third model, Stage 3's table, Stage 4's tensors, Q8, Q11); a CI workflow for the CPU
+  steps of `scripts/test-all.sh` (`.github/workflows/cpu-tests.yml`).

@@ -21,7 +21,9 @@ summary of this file and changes in the same pull request.
 
 ## Now
 
-**1. Release `v0.1.0` and go public** (D-023, 29 Nov 2026).
+**1. Release `v0.1.0` and go public** (D-023, 29 Nov 2026). **Done, 30 Nov 2026:** the release
+[`v0.1.0`](https://github.com/darshankabariya/zkvm-inference/releases/tag/v0.1.0), its tag at commit `160091d`; the
+repository is public; the exit test is in [`research/log.md`](../research/log.md), 30 Nov 2026.
 - *Goal:* strangers can read the work and verify its two proofs on their own machine.
 - *Exit test:* the release `v0.1.0` exists with the two proof files of
   [`release/v0.1.0/SHA256SUMS`](../release/v0.1.0/SHA256SUMS) and the notice of
@@ -155,5 +157,5 @@ The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`)
 | M13 | Stage 3 costed: SP1's 256-bit multiply-add measured, a table projected | #26, #27 | [`M13-exit-test.md`](../research/runs/M13-exit-test.md) |
 
 Also: #1 split research from planning; #14 the README made a short overview; #28 the README written for strangers
-(D-021, D-022). Before the milestones: the baseline, designs and prior art were collected (20 Nov 2026) and one
+(D-021, D-022); #29 the clean-up before going public; #30 the last edits before the release. Before the milestones: the baseline, designs and prior art were collected (20 Nov 2026) and one
 direction was chosen, design 2 on GPT-2 124M, on SP1 (21 Nov 2026, D-006 and D-007).
