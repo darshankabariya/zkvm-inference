@@ -204,20 +204,20 @@ noscript p{background:var(--proj-fill);padding:.6rem .8rem;border-radius:6px;fon
 
 <header class="top wrap">
   <h1>Which model answered? A proof you can check on a laptop</h1>
-  <p class="lede">You send a prompt to a language model through an API. A reply comes back. Nothing in the reply says which model wrote it. zkvm-inference is research code that adds the missing evidence: a proof that this model gave this reply to this prompt, in a file of about 1.3 MB that a laptop with no GPU can check in under a second.</p>
+  <p class="lede">You send a prompt to a language model through an API. A reply comes back. Nothing in the reply says which model wrote it. zkvm-inference is research code that adds the missing evidence: a proof that this model gave this reply to this prompt, in a file of about 1.3 MB that a laptop with no GPU can check in under a second, once the verifier is built. Today the model that is proved is an integer version of the real one.</p>
   <p class="byline">Darshan Kabariya, 1 Dec 2026. About a 10-minute read, with five small demos.</p>
-  <div class="status"><strong>Research code: two models proved end to end; no security claim yet.</strong>It is slow: a proof costs about 10^5 times the GPU time of serving the reply. It is unaudited. This page shows how it works, and says what a proof does not show.</div>
+  <div class="status"><strong>Research code: two models proved end to end; no security claim yet.</strong>It is slow: a proof costs about 10^5 times the GPU time of serving the reply (derived). It is unaudited. What is proved is an integer version of each model, for greedy replies only, and the proof is not zero-knowledge. This page shows how it works, and says what a proof does not show.</div>
   <pre class="term" aria-label="The last line of the script that verifies the two published proofs"><span class="dim">$ git checkout v0.1.0 &amp;&amp; scripts/verify-release.sh
   ...</span>
 <span class="ok">BOTH PROOFS VERIFIED, 10 CHANGED CASES REFUSED FOR EACH</span></pre>
-  <p class="term-cap">The last line of the script that checks the two published proofs. You can run it yourself: <a href="#try">Try it</a>.</p>
+  <p class="term-cap">The last line of the script that checks the two published proofs. You can run it yourself: <a href="#try">Try it</a>. A refusal shows only that one change was refused, and nothing about changes that were not tried.</p>
   <noscript><p>The demos on this page need JavaScript. The text and the numbers do not.</p></noscript>
   <nav class="toc" aria-label="On this page">On this page
     <ol>
       <li><a href="#problem">The problem</a></li>
-      <li><a href="#pipeline">A proof travels with the reply</a></li>
+      <li><a href="#pipeline">How one reply is proved</a></li>
       <li><a href="#check">Checking is cheaper than computing</a></li>
-      <li><a href="#tamper">Change one thing</a></li>
+      <li><a href="#tamper">Ten changes tried, ten refused</a></li>
       <li><a href="#cost">What it costs today</a></li>
       <li><a href="#says">What a proof says, and what it does not</a></li>
       <li><a href="#try">Try it yourself</a></li>
@@ -251,8 +251,8 @@ noscript p{background:var(--proj-fill);padding:.6rem .8rem;border-radius:6px;fon
 </section>
 
 <section id="pipeline">
-  <h2>A proof travels with the reply</h2>
-  <p>Here the model runs as an ordinary program inside a zkVM, a virtual machine whose runs can be proved. The zkVM is <a href="https://github.com/succinctlabs/sp1">SP1</a>, unchanged. Whoever ran the model makes the proof; anyone can check it. Step through one request.</p>
+  <h2>How one reply is proved</h2>
+  <p>Here the model runs as an ordinary program inside a zkVM, a virtual machine whose runs can be proved. The zkVM is <a href="https://github.com/succinctlabs/sp1">SP1</a>, unchanged. Whoever ran the model makes the proof, after the reply is known; anyone can check it. Step through one request.</p>
 
   <div class="bench" id="pipe">
     <div class="bench-head"><h3>Follow one request</h3>
@@ -272,21 +272,21 @@ noscript p{background:var(--proj-fill);padding:.6rem .8rem;border-radius:6px;fon
     <div class="pipe-track" aria-hidden="true"><div class="pipe-fill" id="pipe-fill"></div></div>
     <div aria-live="polite">
       <div class="pd"><p><strong>1. Prompt.</strong> The request that this project measures itself on: 512 tokens of prompt, and a reply of 512 tokens. Prompt and reply are public. They are part of what the proof states.</p></div>
-      <div class="pd" hidden><p><strong>2. The host runs the model.</strong> The host is whoever serves the model, and the verifier does not trust it. It runs an integer version of the model at native speed, takes its greedy reply, and writes down the result of every matrix product. Those results are the hints.</p></div>
+      <div class="pd" hidden><p><strong>2. The host runs the model.</strong> The host is whoever ran the model, and the verifier does not trust it. It runs an integer version of the model natively, outside the zkVM, takes its greedy reply, and writes down the result of every matrix product. Those results are the hints.</p></div>
       <div class="pd" hidden><p><strong>3. A program in the zkVM checks.</strong> Every step of this program is proved. It requires the weights file to hash to the published model commitment. It hashes all the hints and derives its random numbers from that hash. It checks every hinted product, computes the rest itself, and requires each reply token to be the model's top token. If a check fails, the program stops.</p></div>
-      <div class="pd" hidden><p><strong>4. One proof.</strong> SP1's prover turns that run into one proof, on a GPU. For the full request this took <span class="fig" data-g="measured">41.4 min</span> for GPT-2 124M and <span class="fig" data-g="measured">72.3 min</span> for Gemma 3 270M, each on one NVIDIA L40S (measured, one proof each). The file is <span class="fig" data-g="measured">1.28 MB</span>.</p></div>
-      <div class="pd" hidden><p><strong>5. A laptop verifies.</strong> The verifier gets the proof, the prompt and reply, and the model commitment that the provider published. It needs no weights and no GPU. It answers VERIFIED, or REFUSED with the reason: <span class="fig" data-g="measured">0.55 s</span> and <span class="fig" data-g="measured">0.36 s</span> for the two proofs (measured).</p></div>
+      <div class="pd" hidden><p><strong>4. One proof.</strong> SP1's prover turns that run into one proof, on a GPU. For the full request this took <span class="fig" data-g="measured">41.4 min</span> for GPT-2 124M and <span class="fig" data-g="measured">72.3 min</span> for Gemma 3 270M, each on one NVIDIA L40S, on different machines (measured, one proof each; not a comparison). The file is <span class="fig" data-g="measured">1.28 MB</span>.</p></div>
+      <div class="pd" hidden><p><strong>5. A laptop verifies.</strong> The verifier gets the proof, the prompt and reply, and the model commitment that the provider published. It needs no weights and no GPU. It answers VERIFIED, or REFUSED with the reason: <span class="fig" data-g="measured">0.55 s</span> and <span class="fig" data-g="measured">0.36 s</span> for the two proofs of the <a href="#cost">table below</a> (measured, once the verifier is built).</p></div>
     </div>
   </div>
 
-  <p>Two things to notice. The host is not trusted: it can hand in anything, and the program checks it. And the verifier never sees the weights: it holds only the commitment, the SHA-256 of the weights file.</p>
+  <p>Two things to notice. The host is not trusted: the program checks every product it hands in. Whether that check is enough is the open question <a href="#check">below</a>. And the verifier never sees the weights: it holds only the commitment, the SHA-256 of the weights file. The proof was not built to hide them, though: there is no zero knowledge.</p>
   <p>Several teams build provers for this, among them Anthropic's <a href="https://github.com/anthropics/FlashProve">FlashProve</a>, <a href="https://github.com/sg-ai-safety-hub/zk-inference-prover">SASH</a> and Lagrange's <a href="https://github.com/Lagrange-Labs/deep-prove">DeepProve</a>. They are built for the operations of neural networks. This one is general purpose instead: the model is just a program, so the aim is one tool for any model rather than one prover per model. Two models are proved end to end so far, GPT-2 124M and Gemma 3 270M, each as an integer version of the model. Adding the second added lines to the shared code and changed no existing line. The price of generality is speed: see <a href="#cost">what it costs</a>.</p>
 </section>
 
 <section id="check">
   <h2>Checking is cheaper than computing</h2>
   <p>Almost all the work of a transformer is matrix products: <span class="fig" data-g="derived">97.26 %</span> of the cycles when GPT-2 124M ran as plain code in the zkVM, on 16 + 16 tokens (cycles measured, share derived). Proving them one multiply-add at a time is what makes a zkVM slow. So the program in the zkVM does not compute them. The host computes every product outside and hands in the results. The program only checks each one.</p>
-  <p>The check is a variant of Freivalds' check (1977). To test whether y = W x, do not redo the product. Mix y with random numbers r, and compare that with the same mix of the inputs: r·y against (rW)·x. The mix rW is made once per matrix. After that, each check costs m + n multiply-adds instead of m × n. Below, W, x and y are small, and the arithmetic is real.</p>
+  <p>The check is a variant of Freivalds' check (1977). To test whether y = W x, do not redo the product. Mix y with random numbers r, and compare that with the same mix of the inputs: r·y against (rW)·x. The mix rW is made once per matrix. After that, each check costs m + n multiply-accumulates, each done for both copies of r, instead of m × n multiply-adds. Below, W, x and y are small, and the arithmetic is real.</p>
 
   <div class="bench" id="toy">
     <div class="bench-head"><h3>Tap an entry of y to change it, and watch the check</h3>
@@ -329,13 +329,13 @@ noscript p{background:var(--proj-fill);padding:.6rem .8rem;border-radius:6px;fon
   </div>
 
   <h3 style="margin:1.6rem 0 .6rem;font-size:1.15rem">How often does a wrong result slip through?</h3>
-  <p>Change an entry of y, switch the toy to tiny numbers, and press "Try 1,000 random r". With only 7 possible values, a wrong y passes one check about 1 time in 7. That is far too often. The real program works modulo p = 2^61 − 1, which is 2,305,843,009,213,693,951, and makes every check twice. If its numbers were truly random, and picked after y was fixed, a wrong y would pass one check with a chance of 1 in p.</p>
-  <p>They are not truly random, and this is the honest gap. In Freivalds' check the verifier picks the numbers. Inside the zkVM there is no verifier, so the program derives them from a hash of all the hints. A cheating prover could try many sets of hints. Whether two checks in this field are then enough is an open question (<a href="https://github.com/darshankabariya/zkvm-inference/issues/34">issue #34</a>). The argument in the <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/specs/SPEC-0002-checked-matmul.md">specification</a> is a sketch that nobody outside the project has reviewed. So no security claim is made.</p>
-  <p>On 16 + 16 tokens, checking took <span class="fig" data-g="derived">7.40 times</span> fewer cycles than computing (derived from measured runs). That is less than the toy's count suggests, because everything that is not a matrix product still runs as ordinary code. None of these ideas is new (<a href="https://github.com/darshankabariya/zkvm-inference/blob/main/docs/03-prior-art.md">prior art</a>). What the repository adds is a built and measured version on a general-purpose zkVM, for two real models.</p>
+  <p>Change an entry of y, switch the toy to tiny numbers, and press "Try 1,000 random r". With only 7 possible values, a wrong y passes one check about 1 time in 7. That is far too often. In Freivalds' check, with numbers drawn at random after y is fixed, a wrong y passes one check with a chance of 1 in p. The real program works modulo p = 2^61 − 1, which is 2,305,843,009,213,693,951, and makes every check twice.</p>
+  <p>But the program does not have such numbers. This is the first of several gaps that the specification lists (its section 9). In Freivalds' check the verifier picks the numbers. Inside the zkVM there is no verifier, so the program derives them from a hash of all the hints. A cheating prover could try many sets of hints. Whether two checks in this field are then enough is an open question (<a href="https://github.com/darshankabariya/zkvm-inference/issues/34">issue #34</a>). The argument in the <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/specs/SPEC-0002-checked-matmul.md">specification</a> is a sketch that nobody outside the project has reviewed. So no security claim is made.</p>
+  <p>On 16 + 16 tokens, checking took <span class="fig" data-g="derived">7.40 times</span> fewer cycles than computing (derived from measured runs). That is less than the count by the formula suggests: on a request this short, the one pass over every weight matrix is most of the checked run (<a href="https://github.com/darshankabariya/zkvm-inference/blob/main/research/runs/M3-exit-test.md">record</a>), and what is not a matrix product still runs as ordinary code. None of these ideas is new (<a href="https://github.com/darshankabariya/zkvm-inference/blob/main/docs/03-prior-art.md">prior art</a>). What the repository adds is a built and measured version on a general-purpose zkVM, for two real models.</p>
 </section>
 
 <section id="tamper">
-  <h2>Change one thing, and the verifier refuses</h2>
+  <h2>Ten changes were tried, and each was refused</h2>
   <p>A proof is about one exact claim: this model commitment, this prompt, this reply. The script that checks the published proofs also tests the other direction. After each proof passes, it changes one thing at a time and requires the verifier to refuse every changed copy, each for its own reason: ten changed cases for each proof. Five of them are below.</p>
 
   <div class="bench" id="tam">
@@ -349,14 +349,14 @@ noscript p{background:var(--proj-fill);padding:.6rem .8rem;border-radius:6px;fon
     <div class="controls" id="tam-btns">
       <button class="btn" type="button" data-case="prompt">Change a prompt token</button>
       <button class="btn" type="button" data-case="reply">Change a reply token</button>
-      <button class="btn" type="button" data-case="weight">Change a weight</button>
+      <button class="btn" type="button" data-case="weight">Change the model commitment</button>
       <button class="btn" type="button" data-case="bit">Flip one bit of the proof</button>
       <button class="btn" type="button" data-case="half">Cut the proof in half</button>
       <button class="btn primary" type="button" data-case="ok">Put it back</button>
     </div>
     <pre class="term" id="tam-out" aria-live="polite"></pre>
     <p class="say" id="tam-say"></p>
-    <p class="note">A replay, not a verifier: nothing is verified in your browser. The token values and the verifier's answers are copied from a run of <code>scripts/verify-release.sh</code> on the published GPT-2 124M proof. The command line is shortened.</p>
+    <p class="note">A replay, not a verifier: nothing is verified in your browser. The token values are those of the repository's request file, and the verifier's answers are copied from a run of <code>scripts/verify-release.sh</code> on the published GPT-2 124M proof. The command line is shortened.</p>
   </div>
 
   <p>A refusal shows that this change was refused. It shows nothing about changes that were not tried.</p>
@@ -365,7 +365,7 @@ noscript p{background:var(--proj-fill);padding:.6rem .8rem;border-radius:6px;fon
 <section id="cost">
   <h2>What it costs today</h2>
   <p>It is slow. The yardstick is the multiple of the <a href="https://inferenceproofs.ai/checks">inference-proofs benchmark</a>: GPU time to prove one reply over GPU time to serve it.</p>
-  <p class="legend">Every number on this page has a grade: <span class="fig" data-g="measured">measured</span> a run, <span class="fig" data-g="derived">derived</span> computed from measured inputs by a script in the repository, <span class="fig" data-g="projected">projected</span> an estimate of something not built.</p>
+  <p class="legend">Every figure of the project on this page has a grade: <span class="fig" data-g="measured">measured</span> a run, <span class="fig" data-g="derived">derived</span> computed from measured inputs by a script in the repository, <span class="fig" data-g="projected">projected</span> an estimate of something not built.</p>
 
   <div class="scroll">
   <table>
@@ -376,11 +376,11 @@ noscript p{background:var(--proj-fill);padding:.6rem .8rem;border-radius:6px;fon
     </tbody>
   </table>
   </div>
-  <p>Times and sizes are measured, one proof each; cost vs serving and fidelity are derived. Each proof was made on one NVIDIA L40S. Read the table with four cautions.</p>
+  <p>Times and sizes are measured, one proof each; cost vs serving and fidelity are derived. Each row is the proof with the lowest multiple of its model, made on one NVIDIA L40S. Read the table with four cautions.</p>
   <ul class="plain">
     <li><strong>The multiple.</strong> Proving and serving both run on one L40S (the benchmark serves on H200s). Serving is vLLM at full load, not tuned, which flatters the multiple. Proving is one request alone, without its set-up, which takes seconds.</li>
-    <li><strong>Fidelity.</strong> What is proved is an integer version of each model, and what is served is the usual float model. Fidelity is how often the integer model picks the float model's top token, over the positions of 20 short prompts.</li>
-    <li><strong>The two rows are not a comparison.</strong> They differ in model, program and machine.</li>
+    <li><strong>Fidelity.</strong> This repository's measure, not the benchmark's. What is proved is an integer version of each model, and what is served is the usual float model. Fidelity is how often the integer model picks the float model's top token, over the positions of 20 short prompts.</li>
+    <li><strong>The two rows are not a comparison.</strong> They differ in model, program and machine. They measure this repository's programs, not SP1 or the card.</li>
     <li><strong>GPT-2 124M's row.</strong> Its best, 80,200x, is a proof of the program before the last changes, with its serving time measured on another machine; its newest proof shows no gain.</li>
   </ul>
 
@@ -390,7 +390,7 @@ noscript p{background:var(--proj-fill);padding:.6rem .8rem;border-radius:6px;fon
       <div class="trow">
         <span class="sname">GPT-2 124M</span>
         <span class="track"><span class="span" data-a="0.030962" data-b="2484.701"></span><span class="mk first" data-v="0.030962"></span><span class="mk" data-v="2484.701"></span><span class="tmid" data-mid="0.030962,2484.701">80,200x</span></span>
-        <span class="tlabels"><span>served: 3.0962 × 10<sup>−2</sup> GPU-seconds (derived)</span><span>proved: 41.4 min, 2,484.701 s (measured)</span></span>
+        <span class="tlabels"><span>served: 3.0962 × 10<sup>−2</sup> GPU-seconds (derived; on another machine than the proof)</span><span>proved: 41.4 min, 2,484.701 s (measured)</span></span>
       </div>
       <div class="trow">
         <span class="sname">Gemma 3 270M</span>
@@ -440,7 +440,6 @@ noscript p{background:var(--proj-fill);padding:.6rem .8rem;border-radius:6px;fon
   </div>
 
   <p>At about 10^5 times the cost of serving, proving every reply is not realistic. The plan is spot checks: the user keeps every reply and each day asks for proofs of a few, picked at random after serving. This is a plan, not a result, and no security claim. It needs the provider to serve the exact integer model that is proved, and serving that model at speed has not been tried.</p>
-  <p>An older page compares the four designs behind these stages, with estimates for a larger model: <a href="../explainer.html">Three ways to prove a language model inside a zkVM</a>.</p>
 </section>
 
 <section id="says">
@@ -463,7 +462,7 @@ noscript p{background:var(--proj-fill);padding:.6rem .8rem;border-radius:6px;fon
 
 <section id="try">
   <h2>Try it yourself</h2>
-  <p>The release <code>v0.1.0</code> carries two real proofs of the full request, one per model. Checking them needs Rust, Python 3 and curl. No GPU, no weights, no SP1 toolchain.</p>
+  <p>The release <code>v0.1.0</code> carries two real proofs of the full request, one per model: the newest of each, made with SP1 as released. For GPT-2 124M that is a newer proof than the one in the table above: <span class="fig" data-g="measured">2,466.357 s</span> of proving (measured), <span class="fig" data-g="derived">9.32 × 10<sup>4</sup></span> times the serving of the reply on its machine (derived). Checking them needs Rust, Python 3 and curl. No GPU, no weights, no SP1 toolchain.</p>
   <div class="cmd">
 <pre class="term" id="cmd-text">git clone https://github.com/darshankabariya/zkvm-inference.git
 cd zkvm-inference
@@ -473,7 +472,7 @@ scripts/verify-release.sh    <span class="dim"># downloads both proofs, checks t
     <button class="btn" type="button" id="cmd-copy">Copy the commands</button>
   </div>
   <p style="margin-top:1.05rem">On an Apple M4 Pro laptop, in a fresh clone, the whole run took <span class="fig" data-g="measured">39.51 s</span>: <span class="fig" data-g="measured">19.86 s</span> and <span class="fig" data-g="measured">17.23 s</span> to build the two verifiers, <span class="fig" data-g="measured">0.36 s</span> and <span class="fig" data-g="measured">0.36 s</span> to verify the proofs (measured, one run, Rust crates already downloaded). The two proof files are <span class="fig" data-g="measured">1,276,763 bytes</span> and <span class="fig" data-g="measured">1,276,765 bytes</span>.</p>
-  <p><code>VERIFIED</code> means SP1's verifier accepts the proof for the recorded program, and its public values are the claim: this model commitment, this prompt, this reply.</p>
+  <p><code>VERIFIED</code> means SP1's verifier accepts the proof for the recorded program, and its public values are the claim: this model commitment, this prompt, this reply. A refusal shows only that one change was refused, and nothing about changes that were not tried.</p>
 </section>
 
 <section id="help">
@@ -481,7 +480,7 @@ scripts/verify-release.sh    <span class="dim"># downloads both proofs, checks t
   <p>This is an open project, and it is early. Questions, reviews and pull requests are welcome, and nothing needs to be finished first.</p>
   <ul class="plain">
     <li><strong>Review the check.</strong> A reviewed soundness argument is the largest missing piece. <a href="https://github.com/darshankabariya/zkvm-inference/issues/34">Issue #34</a>: is the challenge the program derives itself sound? A case the program accepts and must not, written as a failing test, is as welcome as a review.</li>
-    <li><strong>Add a model.</strong> A third architecture is the next test of "a new model is a new program": <a href="https://github.com/darshankabariya/zkvm-inference/issues/31">issue #31</a>, and the guide <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/ADDING-A-MODEL.md">ADDING-A-MODEL.md</a>.</li>
+    <li><strong>Add a model.</strong> A third architecture is the next test of "a new model is a new program" (so far, adding the second added lines to the shared code and changed no existing line): <a href="https://github.com/darshankabariya/zkvm-inference/issues/31">issue #31</a>, and the guide <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/ADDING-A-MODEL.md">ADDING-A-MODEL.md</a>.</li>
     <li><strong>Make it cheaper.</strong> <a href="https://github.com/darshankabariya/zkvm-inference/issues/32">Issue #32</a>: the inner-product table of stage 3, in a fork of SP1. <a href="https://github.com/darshankabariya/zkvm-inference/issues/33">Issue #33</a>: where the tensors of stage 4 live.</li>
     <li><strong>Decide a scope question.</strong> <a href="https://github.com/darshankabariya/zkvm-inference/issues/35">Issue #35</a>: is hiding the weights in scope?</li>
     <li><strong>Check a number.</strong> Rerun a figure. If it does not match its record, open an issue.</li>
@@ -493,8 +492,8 @@ scripts/verify-release.sh    <span class="dim"># downloads both proofs, checks t
 </main>
 
 <footer class="wrap">
-  <p><strong>The numbers.</strong> Every figure on this page is from the repository's <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/README.md">README</a> or <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/RESULTS.md">RESULTS.md</a>, with its grade, and each has a record behind it. The counts inside the toy check are the toy's own arithmetic.</p>
-  <p><strong>The models and their terms.</strong> GPT-2 124M was released by OpenAI under its <a href="https://github.com/openai/gpt-2/blob/9b63575ef42771a015060c964af2c3da4cf7c8ab/LICENSE">Modified MIT License</a>. Gemma 3 270M is Google's model, released under the <a href="https://ai.google.dev/gemma/terms">Gemma Terms of Use</a>; the repository's <code>scripts/m10-setup.sh</code> downloads it, and whoever runs that script is bound by those terms. No weights of either model are in the repository. Naming a model says which model was proved, and suggests no endorsement by its maker.</p>
+  <p><strong>The numbers.</strong> Every figure of the project on this page is from the repository's <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/README.md">README</a>, <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/RESULTS.md">RESULTS.md</a> or <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/INTEGRATION.md">INTEGRATION.md</a>, with its grade, and each has a record behind it. The counts inside the toy check are the toy's own arithmetic.</p>
+  <p><strong>The models and their terms.</strong> GPT-2 124M was released by OpenAI under its <a href="https://github.com/openai/gpt-2/blob/9b63575ef42771a015060c964af2c3da4cf7c8ab/LICENSE">Modified MIT License</a>. Gemma 3 270M is Google's model, released under the <a href="https://ai.google.dev/gemma/terms">Gemma Terms of Use</a> and the <a href="https://ai.google.dev/gemma/prohibited_use_policy">Gemma Prohibited Use Policy</a>; the repository's <code>scripts/m10-setup.sh</code> downloads it, and whoever runs that script is bound by those terms. No weights of either model are in the repository. Naming a model says which model was proved, and suggests no endorsement by its maker.</p>
   <p>This project is independent. It is not affiliated with or endorsed by any project, company or system named on this page.</p>
   <p>The code is licensed under either of Apache-2.0 or MIT. This page sets no cookies and loads no trackers, outside scripts or outside fonts.</p>
 </footer>
@@ -646,7 +645,7 @@ function toyRender(){
     lines.appendChild(d);
   }
   var wrong=toy.bad.some(Boolean),pass=res[0].eq&&res[1].eq,say=$('#toy-say');
-  if(!wrong){say.className='say ok';say.textContent='Both equations hold. The program accepts y without computing it: 3 + 4 = 7 multiply-adds for each copy, instead of 3 × 4 = 12.';}
+  if(!wrong){say.className='say ok';say.textContent='Both equations hold. The program accepts y without computing it. On a matrix this small nothing is saved: the saving comes with size, and with many token positions.';}
   else if(!pass){say.className='say bad';say.textContent='The two sides differ. The check has caught the changed entry, and the program stops here.';}
   else{say.className='say warn';say.textContent='Both equations hold, and y is wrong. With numbers this small that happens. Press "New random r" to draw again.';}
 }
@@ -667,8 +666,8 @@ function toyTry(){
     if(ok[0])one++;
     if(ok[0]&&ok[1])both++;
   }
-  out.className=one?'say warn':'say ok';
-  out.textContent='1,000 tries, each with new random r. The wrong y passed one check '+num(one)+' times, and both checks '+num(both)+' times.'+(toy.tiny?' With 7 possible values, about 1 in 7 is expected for one check.':'');
+  out.className=one?'say warn':'say';
+  out.textContent='1,000 tries, each with new random r. The wrong y passed the first check '+num(one)+' times, and both checks '+num(both)+' times.'+(toy.tiny?' With 7 possible values, about 1 in 7 is expected for one check, and 1 in 49 for both.':'');
 }
 $('#toy-new').addEventListener('click',toyNumbers);
 $('#toy-r').addEventListener('click',function(){$('#toy-tries').hidden=true;toyDraw();});
@@ -680,7 +679,7 @@ function sizeShow(){
   var n=SIZES[+sizeIn.value],cmp=n*n,chk=2*n;
   $('#toy-size-l').textContent=num(n)+' × '+num(n);
   $('#toy-bar').style.width=Math.max(.4,chk/cmp*100)+'%';
-  $('#toy-size-say').textContent='For each token position: computing takes '+num(n)+' × '+num(n)+' = '+num(cmp)+' multiply-adds, checking takes '+num(n)+' + '+num(n)+' = '+num(chk)+', after one pass over the matrix ('+num(cmp)+', made once per proof). A count by the formula, not a measurement.';
+  $('#toy-size-say').textContent='For each token position: computing takes '+num(n)+' × '+num(n)+' = '+num(cmp)+' multiply-adds, checking takes '+num(n)+' + '+num(n)+' = '+num(chk)+' multiply-accumulates, each for both copies of r, after one pass over the matrix ('+num(cmp)+', made once per proof). A count by the formula, not a measurement.';
 }
 sizeIn.addEventListener('input',sizeShow);
 toyNumbers();sizeShow();
@@ -699,11 +698,11 @@ var CASES={
       say:'The request now says that the last reply token is 374. The proof was made for 373.'},
   weight:{proof:'gpt2-124m-512x512.proof',req:'commitment.txt',c:1,
       out:[['bad','REFUSED claim-commitment:'],['',' the proof is about another claim: another model commitment']],
-      say:'The commitment is the SHA-256 of the weights file, so a file with one changed weight has another commitment. The script stands in for that by changing the first digit of the commitment, 9 to 0. The proof is about the original file, and the verifier says so.'},
-  bit:{proof:'flipped.proof',req:'gpt2-512x512.txt',f:'1,276,763 bytes, with one bit of byte 638381 changed',
+      say:'The verifier is asked about a commitment whose first digit is changed, 9 to 0. The proof names the original commitment, so the verifier refuses. No weight was changed in this run. A changed weight was tried one level down: with one bit of the weights file flipped, its SHA-256 is no longer the commitment of the claim, and the program in the zkVM stopped, in 3 cases of 3 on a short request (measured; RESULTS.md).'},
+  bit:{proof:'flipped.proof',req:'gpt2-512x512.txt',f:'1,276,763 bytes, with one bit of byte 638,381 changed',
       out:[['bad','REFUSED proof:'],[''," SP1's verifier rejects the proof: failed to verify proof: invalid shard proof: invalid pcs opening proof: dense pcs verification failed: PCS error: Query failed to verify: root mismatch"]],
       say:"One bit of the proof file is flipped, and nothing else. SP1's own verifier rejects it."},
-  half:{proof:'half.proof',req:'gpt2-512x512.txt',f:'the first 638381 bytes only',
+  half:{proof:'half.proof',req:'gpt2-512x512.txt',f:'the first 638,381 bytes only',
       out:[['bad','REFUSED file:'],['',' not a proof file: io error: unexpected end of file']],
       say:'Half a proof file is not a proof file.'}
 };
