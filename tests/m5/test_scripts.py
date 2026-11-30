@@ -254,8 +254,9 @@ class GpuRun(unittest.TestCase):
         self.assertTrue(tail[-1].startswith("GPU RUN DONE: 2 proof(s)"), tail)
         self.assertEqual([line.split(" ", 1)[0] for line in tail[-7:-1]],
                          ["RUN", "SAMPLES", "RESULT", "RUN", "SAMPLES", "RESULT"])
-        self.assertEqual(tail[-7], "RUN proof=smallest label=- cpus=all cpu_list=all "
-                                   f"cpus_allowed=0 cpu_quota=none")
+        # The count and the quota are this machine's own: 0 and none where there is no /proc (macOS).
+        self.assertRegex(tail[-7], r"^RUN proof=smallest label=- cpus=all cpu_list=all "
+                                   r"cpus_allowed=\d+ cpu_quota=(none|max|\d+\.\d\d)$")
         self.assertEqual(tail[-2], "RESULT prove prover=stand-in request=16x16.txt")
         # The time of the start and of the end of each proof, in UTC.
         self.assertEqual(len([x for x in out.stdout.splitlines() if x.startswith("start 20")]), 2)
