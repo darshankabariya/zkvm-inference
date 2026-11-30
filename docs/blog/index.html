@@ -1,0 +1,766 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which model answered? A proof you can check on a laptop</title>
+<meta name="description" content="zkvm-inference proves that a language model gave this reply to this prompt, and a laptop with no GPU can verify the proof. Research code, slow, no security claim yet. An explanation with small demos you can break.">
+<meta name="color-scheme" content="light dark">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Which model answered? A proof you can check on a laptop">
+<meta property="og:description" content="Research code that proves which model gave a reply, in a general-purpose zkVM. Two models proved end to end; slow; no security claim yet.">
+<meta property="og:url" content="https://darshankabariya.github.io/zkvm-inference/blog/">
+<meta property="og:image" content="https://darshankabariya.github.io/zkvm-inference/blog/pipeline-1200x675.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="675">
+<meta property="og:image:alt" content="How one reply is proved: an untrusted host runs the integer model and writes every matrix product as a hint; a program in SP1's zkVM checks them; one proof of about 1.3 MB goes to a verifier on a laptop.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230b5cad'/%3E%3Cpath d='M4 8.5l2.6 2.6L12 5.5' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#fbfcfd;--ink:#17202b;--muted:#55616e;--rule:#d3dae1;--panel:#f1f4f7;--card:#ffffff;
+  --accent:#0b5cad;--on-accent:#ffffff;--accent-fill:#e2eefa;
+  --ok:#18733a;--ok-fill:#e1f3e6;--bad:#b3261e;--bad-fill:#fbe7e5;--proj:#7a4f00;--proj-fill:#faefd6;
+  --term-bg:#101821;--term-ink:#dfe7ee;--term-ok:#6fdc8c;--term-bad:#ff9189;--term-dim:#8fa0b1;
+  --serif:Charter,'Bitstream Charter','Iowan Old Style','Sitka Text',Cambria,Georgia,serif;
+  --sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+  --mono:ui-monospace,'SF Mono',SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0e151c;--ink:#e3e9ef;--muted:#9aa7b4;--rule:#2c3946;--panel:#151e27;--card:#1b2631;
+    --accent:#77b5ff;--on-accent:#0e151c;--accent-fill:#15283d;
+    --ok:#5fcf80;--ok-fill:#13291c;--bad:#ff8a81;--bad-fill:#341b1b;--proj:#e2b656;--proj-fill:#2d2411;
+    --term-bg:#080d12;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+body{margin:0;background:var(--bg);color:var(--ink);font:1.125rem/1.62 var(--serif)}
+.wrap{max-width:44rem;margin:0 auto;padding:0 1.25rem}
+a{color:var(--accent);text-underline-offset:.15em}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:3px}
+h1{font-size:clamp(2.1rem,6.4vw,3.3rem);line-height:1.08;letter-spacing:-.015em;margin:0 0 1.25rem;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(1.45rem,4vw,1.8rem);line-height:1.2;margin:0 0 .9rem;font-weight:700;text-wrap:balance}
+h3{font:600 1.05rem/1.3 var(--sans);margin:0}
+p{margin:0 0 1.05rem}
+code,pre{font-family:var(--mono);font-size:.86em}
+code{background:var(--panel);padding:.08em .3em;border-radius:3px}
+header.top{padding-top:3.2rem;padding-bottom:1.5rem}
+.lede{font-size:1.24rem;line-height:1.5}
+.byline{font:0.92rem/1.4 var(--sans);color:var(--muted);margin:0 0 1.6rem}
+.status{border-left:4px solid var(--accent);background:var(--accent-fill);padding:.85rem 1rem;margin:0 0 1.4rem;font:1rem/1.5 var(--sans)}
+.status strong{display:block}
+nav.toc{font:0.95rem/1.5 var(--sans);margin:1.6rem 0 0}
+nav.toc ol{margin:.3rem 0 0;padding-left:1.3rem;columns:2;column-gap:2rem}
+nav.toc li{break-inside:avoid;padding:.12rem 0}
+section{padding:2.6rem 0 .6rem;border-top:1px solid var(--rule);margin-top:1.6rem}
+.fig{font-family:var(--sans);font-weight:600;font-size:.93em;padding:.06em .32em;border-radius:3px;white-space:nowrap}
+.fig[data-g=measured]{background:var(--ok-fill)}
+.fig[data-g=derived]{background:var(--accent-fill)}
+.fig[data-g=projected]{background:var(--proj-fill);outline:1px dashed var(--proj);outline-offset:-1px}
+.legend{font:0.9rem/1.7 var(--sans);color:var(--muted);margin:0 0 1.1rem}
+.legend .fig{color:var(--ink);margin-right:.15rem}
+
+/* the bench every demo sits on */
+.bench{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:1.1rem;margin:1.6rem 0 1.7rem;font:0.95rem/1.5 var(--sans)}
+@media (min-width:62rem){.bench{margin-left:-3.5rem;margin-right:-3.5rem;padding:1.5rem 1.6rem}}
+.bench-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem 1rem;margin-bottom:.9rem}
+.controls{display:flex;flex-wrap:wrap;gap:.5rem}
+.btn{font:600 .93rem/1.2 var(--sans);min-height:44px;padding:.55rem .95rem;border-radius:6px;border:1.5px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer;transition:background-color .15s}
+.btn:hover:not(:disabled){background:var(--accent-fill)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.primary:hover:not(:disabled){background:var(--accent);filter:brightness(1.08)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.say{margin:.9rem 0 0;padding:.65rem .8rem;border-radius:6px;background:var(--card);border:1px solid var(--rule);min-height:2.9rem}
+.say.ok{border-color:var(--ok);background:var(--ok-fill)}
+.say.bad{border-color:var(--bad);background:var(--bad-fill)}
+.say.warn{border-color:var(--proj);background:var(--proj-fill)}
+.note{font:0.9rem/1.5 var(--sans);color:var(--muted);margin:.8rem 0 0}
+.cap{font:600 .82rem/1.3 var(--sans);color:var(--muted);display:block;margin-bottom:.3rem}
+
+/* 1. which model answered */
+.swap-io{display:grid;gap:.6rem}
+.msg{background:var(--card);border:1px solid var(--rule);border-radius:6px;padding:.65rem .8rem}
+.msg p{margin:0;font:1.02rem/1.45 var(--serif)}
+.msg.api{border-left:4px solid var(--accent)}
+.bill{display:inline-block;margin-top:.45rem;font:600 .82rem var(--mono);color:var(--muted)}
+#swap .controls{margin-top:.9rem}
+
+/* 2. the pipeline */
+.pipe{list-style:none;margin:0;padding:0;display:grid;gap:.45rem}
+@media (min-width:46rem){.pipe{grid-template-columns:repeat(5,1fr)}}
+.pstep{width:100%;height:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;background:var(--card);border:1.5px solid var(--rule);border-radius:6px;padding:.55rem .65rem;display:grid;grid-template-columns:auto 1fr;gap:.1rem .55rem;align-items:center;min-height:44px;transition:border-color .2s,background-color .2s}
+.pnum{grid-row:span 2;width:1.7rem;height:1.7rem;border-radius:50%;display:grid;place-items:center;font:700 .85rem var(--sans);background:var(--panel);border:1.5px solid var(--rule)}
+.pt{font-weight:600;line-height:1.25}
+.ptag{font-size:.8rem;color:var(--muted);line-height:1.25}
+.pstep.done .pnum{background:var(--ok-fill);border-color:var(--ok);color:var(--ok)}
+.pstep.on{border-color:var(--accent);background:var(--accent-fill)}
+.pstep.on .pnum{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+@media (min-width:46rem){.pstep{grid-template-columns:1fr;align-content:start}.pnum{grid-row:auto}}
+.pipe-track{height:6px;border-radius:3px;background:var(--rule);margin:.7rem 0 .9rem;overflow:hidden}
+.pipe-fill{height:100%;width:calc(var(--p,0)*100%);min-width:6px;background:var(--accent);transition:width .5s ease}
+.pd{background:var(--card);border:1px solid var(--rule);border-radius:6px;padding:.75rem .9rem;min-height:8.2rem}
+.pd p{font:1rem/1.5 var(--serif);margin:0}
+.pd strong{font-family:var(--sans)}
+html:not(.js) .pd[hidden]{display:block;margin-top:.45rem}
+
+/* 3. the toy check */
+.eq{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .7rem}
+.mat{display:grid;gap:4px;justify-content:start}
+#toy-x,#toy-y{grid-template-columns:max-content}
+.cell{min-width:2.25rem;height:2.25rem;padding:0 .3rem;display:grid;place-items:center;background:var(--card);border:1px solid var(--rule);border-radius:4px;font:600 .88rem var(--mono);color:var(--ink)}
+button.cell{cursor:pointer;border:1.5px solid var(--ink);min-width:2.75rem;height:2.75rem}
+button.cell[aria-pressed=true]{background:var(--bad-fill);border-color:var(--bad);color:var(--bad)}
+.op{font:600 1.2rem var(--sans);color:var(--muted)}
+.wide .cell{min-width:4.6rem;font-size:.76rem}
+.tiny .wide .cell{min-width:2.25rem;font-size:.88rem}
+.rows{display:grid;gap:.9rem;margin-top:1rem}
+@media (min-width:46rem){.rows{grid-template-columns:auto 1fr;gap:1rem 1.6rem}}
+.copy-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:.1rem 1.1rem;font:0.84rem/1.5 var(--mono);background:var(--card);border:1px solid var(--rule);border-radius:6px;padding:.5rem .7rem;margin-top:.5rem}
+.copy-line .side{white-space:nowrap}
+.copy-line b{font-family:var(--sans)}
+.copy-line .yes{color:var(--ok);font-weight:700}
+.copy-line .no{color:var(--bad);font-weight:700}
+.seg{display:inline-flex;border:1.5px solid var(--ink);border-radius:6px;overflow:hidden}
+.seg .btn{border:0;border-radius:0}
+.size{margin-top:1.2rem;padding-top:1rem;border-top:1px solid var(--rule)}
+.size input[type=range]{width:100%;accent-color:var(--accent);min-height:32px}
+.bars{display:grid;grid-template-columns:auto 1fr;gap:.35rem .7rem;align-items:center;margin-top:.5rem}
+.bar-t{height:14px;background:var(--card);border:1px solid var(--rule);border-radius:3px;overflow:hidden}
+.bar{height:100%;background:var(--muted);min-width:2px;transition:width .25s}
+.bar.em{background:var(--accent)}
+
+/* 4. the tamper bench */
+.claim{display:grid;grid-template-columns:1fr;gap:.15rem .9rem;margin:0 0 .9rem}
+@media (min-width:34rem){.claim{grid-template-columns:auto 1fr}}
+.claim dt{font-weight:600;color:var(--muted)}
+.claim dd{margin:0 0 .35rem;font:0.9rem/1.5 var(--mono);overflow-wrap:anywhere}
+.claim dd code{background:none;padding:0;font-size:1em}
+.chg{background:var(--bad-fill);color:var(--bad);font-weight:700;padding:0 .2em;border-radius:3px}
+.term{background:var(--term-bg);color:var(--term-ink);font:0.82rem/1.55 var(--mono);padding:.9rem 1rem;border-radius:6px;margin:.9rem 0 0;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--rule)}
+.term .dim{color:var(--term-dim)}
+.term .ok{color:var(--term-ok);font-weight:700}
+.term .bad{color:var(--term-bad);font-weight:700}
+header .term{margin:0 0 .5rem;font-size:.86rem}
+.term-cap{font:0.88rem/1.45 var(--sans);color:var(--muted);margin:0 0 1.4rem}
+
+/* 5. cost */
+.scroll{overflow-x:auto;margin:1.2rem 0}
+table{border-collapse:collapse;width:100%;font:0.9rem/1.4 var(--sans)}
+th,td{text-align:left;padding:.5rem .7rem .5rem 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;color:var(--muted)}
+td .fig{font-size:1em}
+.chart{margin-top:.4rem}
+.axis{position:relative;height:1.5rem;font:0.74rem var(--sans);color:var(--muted)}
+.axis span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.axis span:first-child{transform:none}
+.axis span.end{transform:translateX(-100%)}
+@media (max-width:40rem){.axis span.wide-only{display:none}}
+.srow{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-radius:6px;padding:.4rem .5rem;margin:0 -.5rem;cursor:pointer}
+.srow[aria-pressed=true]{background:var(--card);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.sname{display:block;font-weight:600;margin-bottom:.3rem}
+.sname small{font-weight:400;color:var(--muted);font-size:.88em}
+.track{position:relative;display:block;height:1.5rem;border-radius:3px;background-color:var(--card);background-image:repeating-linear-gradient(to right,var(--rule) 0 1px,transparent 1px 100%);background-size:calc(100% / var(--dec)) 100%;border:1px solid var(--rule);border-left:0}
+.zone{position:absolute;top:0;bottom:0;left:0;background:var(--ok-fill);border-right:2px solid var(--ok)}
+.mk{position:absolute;top:50%;width:.8rem;height:.8rem;margin:-.4rem 0 0 -.4rem;border-radius:50%;background:var(--accent);border:2px solid var(--accent)}
+.mk.first{background:var(--card)}
+.mk.proj{width:0;height:1.15rem;margin:-.575rem 0 0 -1px;border:0;border-left:2px dashed var(--proj);border-radius:0;background:none}
+.span{position:absolute;top:50%;height:3px;margin-top:-1.5px;background:var(--accent)}
+.span.proj{height:.8rem;margin-top:-.4rem;background:var(--proj-fill);border:2px dashed var(--proj);border-radius:3px}
+.none{position:absolute;left:.6rem;top:50%;transform:translateY(-50%);font-size:.82rem;color:var(--muted)}
+.sd{margin-top:.8rem;background:var(--card);border:1px solid var(--rule);border-radius:6px;padding:.75rem .9rem;min-height:6.2rem}
+.sd p{margin:0;font:1rem/1.5 var(--serif)}
+html:not(.js) .sd p[hidden]{display:block;margin-top:.7rem}
+.keys{display:flex;flex-wrap:wrap;gap:.3rem 1.1rem;font-size:.84rem;color:var(--muted);margin:.7rem 0 0}
+.keys i{display:inline-block;width:.75rem;height:.75rem;vertical-align:-.08rem;margin-right:.35rem;border-radius:50%;border:2px solid var(--accent);background:var(--accent)}
+.keys i.first{background:var(--card)}
+.keys i.proj{width:0;height:.9rem;border:0;border-left:2px dashed var(--proj);border-radius:0;background:none;vertical-align:-.15rem}
+.keys i.zone-k{position:static;border-radius:2px;border:0;border-right:2px solid var(--ok);background:var(--ok-fill)}
+.trow{margin-bottom:.9rem}
+.tlabels{display:flex;justify-content:space-between;gap:.8rem;font-size:.84rem;margin-top:.25rem}
+.tlabels span:last-child{text-align:right}
+.tmid{position:absolute;top:50%;transform:translate(-50%,-50%);background:var(--card);padding:0 .4rem;font:700 .84rem var(--sans);color:var(--accent);white-space:nowrap}
+
+/* 6 to 8 */
+blockquote{margin:0 0 1.1rem;padding:.2rem 0 .2rem 1rem;border-left:4px solid var(--rule);font-style:italic}
+blockquote cite{display:block;font:normal .88rem/1.4 var(--sans);color:var(--muted);margin-top:.35rem}
+.cmd{position:relative}
+.cmd .term{padding-right:1rem}
+.cmd .btn{margin-top:.6rem}
+ul.plain{padding-left:1.2rem}
+ul.plain li{margin-bottom:.55rem}
+footer{border-top:1px solid var(--rule);margin-top:2.6rem;padding-top:1.6rem;padding-bottom:3rem;font:0.9rem/1.6 var(--sans);color:var(--muted)}
+footer p{margin:0 0 .8rem}
+noscript p{background:var(--proj-fill);padding:.6rem .8rem;border-radius:6px;font:0.95rem var(--sans)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+@media (max-width:30rem){body{font-size:1.06rem}nav.toc ol{columns:1}.bench{margin-left:-.5rem;margin-right:-.5rem;padding:.9rem .8rem}}
+</style>
+</head>
+<body>
+
+<header class="top wrap">
+  <h1>Which model answered? A proof you can check on a laptop</h1>
+  <p class="lede">You send a prompt to a language model through an API. A reply comes back. Nothing in the reply says which model wrote it. zkvm-inference is research code that adds the missing evidence: a proof that this model gave this reply to this prompt, in a file of about 1.3 MB that a laptop with no GPU can check in under a second.</p>
+  <p class="byline">Darshan Kabariya, 1 Dec 2026. About a 10-minute read, with five small demos.</p>
+  <div class="status"><strong>Research code: two models proved end to end; no security claim yet.</strong>It is slow: a proof costs about 10^5 times the GPU time of serving the reply. It is unaudited. This page shows how it works, and says what a proof does not show.</div>
+  <pre class="term" aria-label="The last line of the script that verifies the two published proofs"><span class="dim">$ git checkout v0.1.0 &amp;&amp; scripts/verify-release.sh
+  ...</span>
+<span class="ok">BOTH PROOFS VERIFIED, 10 CHANGED CASES REFUSED FOR EACH</span></pre>
+  <p class="term-cap">The last line of the script that checks the two published proofs. You can run it yourself: <a href="#try">Try it</a>.</p>
+  <noscript><p>The demos on this page need JavaScript. The text and the numbers do not.</p></noscript>
+  <nav class="toc" aria-label="On this page">On this page
+    <ol>
+      <li><a href="#problem">The problem</a></li>
+      <li><a href="#pipeline">A proof travels with the reply</a></li>
+      <li><a href="#check">Checking is cheaper than computing</a></li>
+      <li><a href="#tamper">Change one thing</a></li>
+      <li><a href="#cost">What it costs today</a></li>
+      <li><a href="#says">What a proof says, and what it does not</a></li>
+      <li><a href="#try">Try it yourself</a></li>
+      <li><a href="#help">How to help</a></li>
+    </ol>
+  </nav>
+</header>
+
+<main class="wrap">
+
+<section id="problem">
+  <h2>You pay for one model. Which one answers?</h2>
+  <p>A provider sells access to a large model. Serving a smaller one costs less. If the provider swaps it in and still bills for the large one, what do you see? A reply, and a bill. Try to tell which model is behind each reply.</p>
+
+  <div class="bench" id="swap">
+    <div class="bench-head"><h3>Who answered this request?</h3><span id="swap-round">Request 1 of 5</span></div>
+    <div class="swap-io">
+      <div class="msg"><span class="cap">You, to "Model A"</span><p id="swap-q">Give a synonym for "quick".</p></div>
+      <div class="msg api"><span class="cap">The API replies</span><p id="swap-a">Fast.</p><span class="bill">billed as: Model A</span></div>
+    </div>
+    <div class="controls">
+      <button class="btn" type="button" data-guess="A">Model A answered</button>
+      <button class="btn" type="button" data-guess="B">A cheaper model answered</button>
+      <button class="btn primary" type="button" id="swap-next" hidden>Next request</button>
+    </div>
+    <p class="say" id="swap-say" aria-live="polite">Pick one. The provider decides in secret, and the bill always says Model A.</p>
+    <p class="note">An illustration, not an experiment: the replies are made up, and both "models" on this page draw from the same list.</p>
+  </div>
+
+  <p>With real models a careful tester may find differences over many requests. But a single reply carries no evidence of where it came from. Verifiable inference answers this with a proof: a file that names the model (by a commitment to its weights), the prompt and the reply.</p>
+</section>
+
+<section id="pipeline">
+  <h2>A proof travels with the reply</h2>
+  <p>Here the model runs as an ordinary program inside a zkVM, a virtual machine whose runs can be proved. The zkVM is <a href="https://github.com/succinctlabs/sp1">SP1</a>, unchanged. Whoever ran the model makes the proof; anyone can check it. Step through one request.</p>
+
+  <div class="bench" id="pipe">
+    <div class="bench-head"><h3>Follow one request</h3>
+      <div class="controls">
+        <button class="btn" type="button" id="pipe-back">Back</button>
+        <button class="btn primary" type="button" id="pipe-next">Next</button>
+        <button class="btn" type="button" id="pipe-play">Play</button>
+      </div>
+    </div>
+    <ol class="pipe" id="pipe-steps">
+      <li><button class="pstep" type="button"><span class="pnum">1</span><span class="pt">Prompt</span><span class="ptag">public</span></button></li>
+      <li><button class="pstep" type="button"><span class="pnum">2</span><span class="pt">The host runs the model</span><span class="ptag">not trusted</span></button></li>
+      <li><button class="pstep" type="button"><span class="pnum">3</span><span class="pt">A program in the zkVM checks</span><span class="ptag">every step proved</span></button></li>
+      <li><button class="pstep" type="button"><span class="pnum">4</span><span class="pt">One proof</span><span class="ptag">about 1.3 MB</span></button></li>
+      <li><button class="pstep" type="button"><span class="pnum">5</span><span class="pt">A laptop verifies</span><span class="ptag">no weights, no GPU</span></button></li>
+    </ol>
+    <div class="pipe-track" aria-hidden="true"><div class="pipe-fill" id="pipe-fill"></div></div>
+    <div aria-live="polite">
+      <div class="pd"><p><strong>1. Prompt.</strong> The request that this project measures itself on: 512 tokens of prompt, and a reply of 512 tokens. Prompt and reply are public. They are part of what the proof states.</p></div>
+      <div class="pd" hidden><p><strong>2. The host runs the model.</strong> The host is whoever serves the model, and the verifier does not trust it. It runs an integer version of the model at native speed, takes its greedy reply, and writes down the result of every matrix product. Those results are the hints.</p></div>
+      <div class="pd" hidden><p><strong>3. A program in the zkVM checks.</strong> Every step of this program is proved. It requires the weights file to hash to the published model commitment. It hashes all the hints and derives its random numbers from that hash. It checks every hinted product, computes the rest itself, and requires each reply token to be the model's top token. If a check fails, the program stops.</p></div>
+      <div class="pd" hidden><p><strong>4. One proof.</strong> SP1's prover turns that run into one proof, on a GPU. For the full request this took <span class="fig" data-g="measured">41.4 min</span> for GPT-2 124M and <span class="fig" data-g="measured">72.3 min</span> for Gemma 3 270M, each on one NVIDIA L40S (measured, one proof each). The file is <span class="fig" data-g="measured">1.28 MB</span>.</p></div>
+      <div class="pd" hidden><p><strong>5. A laptop verifies.</strong> The verifier gets the proof, the prompt and reply, and the model commitment that the provider published. It needs no weights and no GPU. It answers VERIFIED, or REFUSED with the reason: <span class="fig" data-g="measured">0.55 s</span> and <span class="fig" data-g="measured">0.36 s</span> for the two proofs (measured).</p></div>
+    </div>
+  </div>
+
+  <p>Two things to notice. The host is not trusted: it can hand in anything, and the program checks it. And the verifier never sees the weights: it holds only the commitment, the SHA-256 of the weights file.</p>
+  <p>Several teams build provers for this, among them Anthropic's <a href="https://github.com/anthropics/FlashProve">FlashProve</a>, <a href="https://github.com/sg-ai-safety-hub/zk-inference-prover">SASH</a> and Lagrange's <a href="https://github.com/Lagrange-Labs/deep-prove">DeepProve</a>. They are built for the operations of neural networks. This one is general purpose instead: the model is just a program, so the aim is one tool for any model rather than one prover per model. Two models are proved end to end so far, GPT-2 124M and Gemma 3 270M, each as an integer version of the model. Adding the second added lines to the shared code and changed no existing line. The price of generality is speed: see <a href="#cost">what it costs</a>.</p>
+</section>
+
+<section id="check">
+  <h2>Checking is cheaper than computing</h2>
+  <p>Almost all the work of a transformer is matrix products: <span class="fig" data-g="derived">97.26 %</span> of the cycles when GPT-2 124M ran as plain code in the zkVM, on 16 + 16 tokens (cycles measured, share derived). Proving them one multiply-add at a time is what makes a zkVM slow. So the program in the zkVM does not compute them. The host computes every product outside and hands in the results. The program only checks each one.</p>
+  <p>The check is a variant of Freivalds' check (1977). To test whether y = W x, do not redo the product. Mix y with random numbers r, and compare that with the same mix of the inputs: r·y against (rW)·x. The mix rW is made once per matrix. After that, each check costs m + n multiply-adds instead of m × n. Below, W, x and y are small, and the arithmetic is real.</p>
+
+  <div class="bench" id="toy">
+    <div class="bench-head"><h3>Tap an entry of y to change it, and watch the check</h3>
+      <div class="controls">
+        <button class="btn" type="button" id="toy-new">New numbers</button>
+        <button class="btn" type="button" id="toy-r">New random r</button>
+      </div>
+    </div>
+    <div class="eq" aria-label="W times x equals y">
+      <div><span class="cap">Weights W, 3 × 4</span><div class="mat" id="toy-w" style="grid-template-columns:repeat(4,auto)"></div></div>
+      <span class="op" aria-hidden="true">×</span>
+      <div><span class="cap">Inputs x</span><div class="mat" id="toy-x"></div></div>
+      <span class="op" aria-hidden="true">=</span>
+      <div><span class="cap">Hinted y</span><div class="mat" id="toy-y"></div></div>
+    </div>
+    <div class="rows" id="toy-rows">
+      <div class="wide"><span class="cap">Random r, two copies</span><div class="mat" id="toy-rr" style="grid-template-columns:repeat(3,auto);justify-content:start"></div></div>
+      <div class="wide"><span class="cap">rW, one pass over W, made once per matrix</span><div class="mat" id="toy-v" style="grid-template-columns:repeat(4,auto);justify-content:start"></div></div>
+    </div>
+    <div id="toy-lines"></div>
+    <p class="say" id="toy-say" aria-live="polite"></p>
+    <div class="controls" style="margin-top:.9rem;align-items:center">
+      <span class="seg" role="group" aria-label="Size of the numbers">
+        <button class="btn" type="button" id="toy-real" aria-pressed="true">Real: modulo 2^61 − 1</button>
+        <button class="btn" type="button" id="toy-tiny" aria-pressed="false">Tiny: modulo 7</button>
+      </span>
+      <button class="btn" type="button" id="toy-try">Try 1,000 random r</button>
+    </div>
+    <p class="say" id="toy-tries" aria-live="polite" hidden></p>
+
+    <div class="size">
+      <label class="cap" for="toy-size">The same count for a larger matrix: <b id="toy-size-l">64 × 64</b></label>
+      <input type="range" id="toy-size" min="0" max="4" step="1" value="2">
+      <div class="bars">
+        <span>Compute</span><div class="bar-t"><div class="bar" style="width:100%"></div></div>
+        <span>Check</span><div class="bar-t"><div class="bar em" id="toy-bar"></div></div>
+      </div>
+      <p class="note" id="toy-size-say"></p>
+    </div>
+  </div>
+
+  <h3 style="margin:1.6rem 0 .6rem;font-size:1.15rem">How often does a wrong result slip through?</h3>
+  <p>Change an entry of y, switch the toy to tiny numbers, and press "Try 1,000 random r". With only 7 possible values, a wrong y passes one check about 1 time in 7. That is far too often. The real program works modulo p = 2^61 − 1, which is 2,305,843,009,213,693,951, and makes every check twice. If its numbers were truly random, and picked after y was fixed, a wrong y would pass one check with a chance of 1 in p.</p>
+  <p>They are not truly random, and this is the honest gap. In Freivalds' check the verifier picks the numbers. Inside the zkVM there is no verifier, so the program derives them from a hash of all the hints. A cheating prover could try many sets of hints. Whether two checks in this field are then enough is an open question (<a href="https://github.com/darshankabariya/zkvm-inference/issues/34">issue #34</a>). The argument in the <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/specs/SPEC-0002-checked-matmul.md">specification</a> is a sketch that nobody outside the project has reviewed. So no security claim is made.</p>
+  <p>On 16 + 16 tokens, checking took <span class="fig" data-g="derived">7.40 times</span> fewer cycles than computing (derived from measured runs). That is less than the toy's count suggests, because everything that is not a matrix product still runs as ordinary code. None of these ideas is new (<a href="https://github.com/darshankabariya/zkvm-inference/blob/main/docs/03-prior-art.md">prior art</a>). What the repository adds is a built and measured version on a general-purpose zkVM, for two real models.</p>
+</section>
+
+<section id="tamper">
+  <h2>Change one thing, and the verifier refuses</h2>
+  <p>A proof is about one exact claim: this model commitment, this prompt, this reply. The script that checks the published proofs also tests the other direction. After each proof passes, it changes one thing at a time and requires the verifier to refuse every changed copy, each for its own reason: ten changed cases for each proof. Five of them are below.</p>
+
+  <div class="bench" id="tam">
+    <div class="bench-head"><h3>What the verifier is given</h3></div>
+    <dl class="claim">
+      <dt>Model commitment</dt><dd id="tam-c"></dd>
+      <dt>Prompt, 512 tokens</dt><dd id="tam-p"></dd>
+      <dt>Reply, 512 tokens</dt><dd id="tam-r"></dd>
+      <dt>Proof file</dt><dd id="tam-f"></dd>
+    </dl>
+    <div class="controls" id="tam-btns">
+      <button class="btn" type="button" data-case="prompt">Change a prompt token</button>
+      <button class="btn" type="button" data-case="reply">Change a reply token</button>
+      <button class="btn" type="button" data-case="weight">Change a weight</button>
+      <button class="btn" type="button" data-case="bit">Flip one bit of the proof</button>
+      <button class="btn" type="button" data-case="half">Cut the proof in half</button>
+      <button class="btn primary" type="button" data-case="ok">Put it back</button>
+    </div>
+    <pre class="term" id="tam-out" aria-live="polite"></pre>
+    <p class="say" id="tam-say"></p>
+    <p class="note">A replay, not a verifier: nothing is verified in your browser. The token values and the verifier's answers are copied from a run of <code>scripts/verify-release.sh</code> on the published GPT-2 124M proof. The command line is shortened.</p>
+  </div>
+
+  <p>A refusal shows that this change was refused. It shows nothing about changes that were not tried.</p>
+</section>
+
+<section id="cost">
+  <h2>What it costs today</h2>
+  <p>It is slow. The yardstick is the multiple of the <a href="https://inferenceproofs.ai/checks">inference-proofs benchmark</a>: GPU time to prove one reply over GPU time to serve it.</p>
+  <p class="legend">Every number on this page has a grade: <span class="fig" data-g="measured">measured</span> a run, <span class="fig" data-g="derived">derived</span> computed from measured inputs by a script in the repository, <span class="fig" data-g="projected">projected</span> an estimate of something not built.</p>
+
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Model</th><th>Tokens (prompt + reply)</th><th>Proving time</th><th>Proof size</th><th>Verify time (laptop, no GPU)</th><th>Cost vs serving</th><th>Fidelity</th></tr></thead>
+    <tbody>
+      <tr><td>GPT-2 124M (OpenAI)</td><td>512 + 512</td><td><span class="fig" data-g="measured">41.4 min</span></td><td><span class="fig" data-g="measured">1.28 MB</span></td><td><span class="fig" data-g="measured">0.55 s</span></td><td><span class="fig" data-g="derived">80,200x</span></td><td><span class="fig" data-g="derived">98.13 %</span></td></tr>
+      <tr><td>Gemma 3 270M (Google)</td><td>512 + 512</td><td><span class="fig" data-g="measured">72.3 min</span></td><td><span class="fig" data-g="measured">1.28 MB</span></td><td><span class="fig" data-g="measured">0.36 s</span></td><td><span class="fig" data-g="derived">111,000x</span></td><td><span class="fig" data-g="derived">95.85 %</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Times and sizes are measured, one proof each; cost vs serving and fidelity are derived. Each proof was made on one NVIDIA L40S. Read the table with four cautions.</p>
+  <ul class="plain">
+    <li><strong>The multiple.</strong> Proving and serving both run on one L40S (the benchmark serves on H200s). Serving is vLLM at full load, not tuned, which flatters the multiple. Proving is one request alone, without its set-up, which takes seconds.</li>
+    <li><strong>Fidelity.</strong> What is proved is an integer version of each model, and what is served is the usual float model. Fidelity is how often the integer model picks the float model's top token, over the positions of 20 short prompts.</li>
+    <li><strong>The two rows are not a comparison.</strong> They differ in model, program and machine.</li>
+    <li><strong>GPT-2 124M's row.</strong> Its best, 80,200x, is a proof of the program before the last changes, with its serving time measured on another machine; its newest proof shows no gain.</li>
+  </ul>
+
+  <div class="bench" id="times">
+    <div class="bench-head"><h3>Serving one reply against proving it, on a log scale</h3></div>
+    <div class="chart" style="--dec:6">
+      <div class="trow">
+        <span class="sname">GPT-2 124M</span>
+        <span class="track"><span class="span" data-a="0.030962" data-b="2484.701"></span><span class="mk first" data-v="0.030962"></span><span class="mk" data-v="2484.701"></span><span class="tmid" data-mid="0.030962,2484.701">80,200x</span></span>
+        <span class="tlabels"><span>served: 3.0962 × 10<sup>−2</sup> GPU-seconds (derived)</span><span>proved: 41.4 min, 2,484.701 s (measured)</span></span>
+      </div>
+      <div class="trow">
+        <span class="sname">Gemma 3 270M</span>
+        <span class="track"><span class="span" data-a="0.039085" data-b="4340.115"></span><span class="mk first" data-v="0.039085"></span><span class="mk" data-v="4340.115"></span><span class="tmid" data-mid="0.039085,4340.115">111,000x</span></span>
+        <span class="tlabels"><span>served: 3.9085 × 10<sup>−2</sup> GPU-seconds (derived)</span><span>proved: 72.3 min, 4,340.115 s (measured)</span></span>
+      </div>
+      <div class="axis" id="times-axis" aria-hidden="true"></div>
+    </div>
+    <p class="note">Each step to the right is ten times longer. Serving is GPU-seconds per reply at full load, when many replies share the card.</p>
+  </div>
+
+  <p>The target is 10,000x or less. The best proofs so far are <span class="fig" data-g="derived">8.0 times</span> (GPT-2 124M) and <span class="fig" data-g="derived">11.1 times</span> (Gemma 3 270M) above it (derived). The work goes in four stages, two of them done. Tap a stage.</p>
+
+  <div class="bench" id="stages">
+    <div class="bench-head"><h3>Where it stands: the multiple of serving cost, lower is better</h3></div>
+    <div class="chart" style="--dec:7">
+      <button class="srow" type="button" data-key="s1" aria-pressed="false">
+        <span class="sname">Stage 1. The whole model as plain code <small>(done, the baseline)</small></span>
+        <span class="track"><span class="zone"></span><span class="span proj" data-a="5380000" data-b="7990000"></span></span>
+      </button>
+      <button class="srow" type="button" data-key="s2a" aria-pressed="true">
+        <span class="sname">Stage 2. Check the matrix products: GPT-2 124M <small>(done)</small></span>
+        <span class="track"><span class="zone"></span><span class="span" data-a="80200" data-b="205000"></span><span class="mk first" data-v="205000"></span><span class="mk" data-v="80200"></span></span>
+      </button>
+      <button class="srow" type="button" data-key="s2b" aria-pressed="false">
+        <span class="sname">Stage 2. Check the matrix products: Gemma 3 270M <small>(done)</small></span>
+        <span class="track"><span class="zone"></span><span class="span" data-a="111000" data-b="120000"></span><span class="mk first" data-v="120000"></span><span class="mk" data-v="111000"></span></span>
+      </button>
+      <button class="srow" type="button" data-key="s3" aria-pressed="false">
+        <span class="sname">Stage 3. An inner-product precompile <small>(costed, not built)</small></span>
+        <span class="track"><span class="zone"></span><span class="mk proj" data-v="63800"></span><span class="mk proj" data-v="80500"></span></span>
+      </button>
+      <button class="srow" type="button" data-key="s4" aria-pressed="false">
+        <span class="sname">Stage 4. A tensor unit, the weights outside the zkVM <small>(research)</small></span>
+        <span class="track"><span class="zone"></span><span class="none">not estimated yet</span></span>
+      </button>
+      <div class="axis" id="stages-axis" aria-hidden="true"></div>
+    </div>
+    <div class="keys"><span><i class="zone-k"></i>the target, 10,000x or less</span><span><i class="first"></i>first proof</span><span><i></i>best so far</span><span><i class="proj"></i>projected</span></div>
+    <div class="sd" aria-live="polite">
+      <p data-key="s1" hidden><strong>Stage 1, the whole model as plain code in the zkVM.</strong> Done, kept as the baseline. One full request would take 46 to 69 hours to prove, <span class="fig" data-g="projected">5,380,000x to 7,990,000x</span> (GPT-2 124M, projected; never proved).</p>
+      <p data-key="s2a"><strong>Stage 2, check the matrix products, and keep the GPU busy.</strong> GPT-2 124M went from <span class="fig" data-g="derived">205,000x</span> at its first proof to <span class="fig" data-g="derived">80,200x</span> at its best so far (derived; one proof each, on different machines).</p>
+      <p data-key="s2b" hidden><strong>Stage 2, the second model.</strong> Gemma 3 270M went from <span class="fig" data-g="derived">120,000x</span> at its first proof to <span class="fig" data-g="derived">111,000x</span> at its best so far (derived; one proof each, on different machines).</p>
+      <p data-key="s3" hidden><strong>Stage 3, an inner-product precompile in the zkVM.</strong> Costed, not built: <span class="fig" data-g="projected">63,800x and 80,500x</span> at best (projected, if proving time follows prover gas). Next: build it in a fork of SP1, in public, and measure it on both full requests.</p>
+      <p data-key="s4" hidden><strong>Stage 4, a tensor unit, the weights outside the zkVM.</strong> Research: not estimated yet. The open questions are where the tensors live, and larger models, one layer per proof.</p>
+    </div>
+  </div>
+
+  <p>At about 10^5 times the cost of serving, proving every reply is not realistic. The plan is spot checks: the user keeps every reply and each day asks for proofs of a few, picked at random after serving. This is a plan, not a result, and no security claim. It needs the provider to serve the exact integer model that is proved, and serving that model at speed has not been tried.</p>
+  <p>An older page compares the four designs behind these stages, with estimates for a larger model: <a href="../explainer.html">Three ways to prove a language model inside a zkVM</a>.</p>
+</section>
+
+<section id="says">
+  <h2>What a proof says, and what it does not</h2>
+  <blockquote>The reply is what the committed integer model returns for the prompt under greedy decoding.<cite><a href="https://github.com/darshankabariya/zkvm-inference/blob/main/specs/SPEC-0001-claim.md">SPEC-0001</a>, section 3. A draft, not reviewed.</cite></blockquote>
+  <div class="scroll">
+  <table>
+    <thead><tr><th style="width:42%">It says</th><th>It does not say</th></tr></thead>
+    <tbody>
+      <tr><td>which weights file, by its SHA-256, the model commitment</td><td>which model that file is. The verifier compares the commitment with one the provider published</td></tr>
+      <tr><td>the prompt and the reply, token by token</td><td>that the float model being served would give the same reply. The integer model picks the float model's top token at 98.13 % (GPT-2 124M) and 95.85 % (Gemma 3 270M) of the positions of 20 short prompts, not at all of them</td></tr>
+      <tr><td>that the reply is the greedy one</td><td>anything about sampling with a temperature, which is not built</td></tr>
+      <tr><td>that SP1's verifier accepts it for the recorded program</td><td>that the check inside that program is sound. Its specification is a draft with a sketch of an argument</td></tr>
+      <tr><td></td><td>anything hidden: there is no zero knowledge. The verifier never sees the weights, but the proof was not built to hide them</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Also not stated: side channels, timing, and which hardware ran the model. And the plain limits: the specifications are drafts that nobody else has reviewed, the code is unaudited, and no security claim is made for anything here.</p>
+</section>
+
+<section id="try">
+  <h2>Try it yourself</h2>
+  <p>The release <code>v0.1.0</code> carries two real proofs of the full request, one per model. Checking them needs Rust, Python 3 and curl. No GPU, no weights, no SP1 toolchain.</p>
+  <div class="cmd">
+<pre class="term" id="cmd-text">git clone https://github.com/darshankabariya/zkvm-inference.git
+cd zkvm-inference
+git checkout v0.1.0          <span class="dim"># a proof verifies only against the program that made it</span>
+scripts/verify-release.sh    <span class="dim"># downloads both proofs, checks their SHA-256, builds both verifiers, verifies</span>
+<span class="dim"># last line:</span> <span class="ok">BOTH PROOFS VERIFIED, 10 CHANGED CASES REFUSED FOR EACH</span></pre>
+    <button class="btn" type="button" id="cmd-copy">Copy the commands</button>
+  </div>
+  <p style="margin-top:1.05rem">On an Apple M4 Pro laptop, in a fresh clone, the whole run took <span class="fig" data-g="measured">39.51 s</span>: <span class="fig" data-g="measured">19.86 s</span> and <span class="fig" data-g="measured">17.23 s</span> to build the two verifiers, <span class="fig" data-g="measured">0.36 s</span> and <span class="fig" data-g="measured">0.36 s</span> to verify the proofs (measured, one run, Rust crates already downloaded). The two proof files are <span class="fig" data-g="measured">1,276,763 bytes</span> and <span class="fig" data-g="measured">1,276,765 bytes</span>.</p>
+  <p><code>VERIFIED</code> means SP1's verifier accepts the proof for the recorded program, and its public values are the claim: this model commitment, this prompt, this reply.</p>
+</section>
+
+<section id="help">
+  <h2>How to help</h2>
+  <p>This is an open project, and it is early. Questions, reviews and pull requests are welcome, and nothing needs to be finished first.</p>
+  <ul class="plain">
+    <li><strong>Review the check.</strong> A reviewed soundness argument is the largest missing piece. <a href="https://github.com/darshankabariya/zkvm-inference/issues/34">Issue #34</a>: is the challenge the program derives itself sound? A case the program accepts and must not, written as a failing test, is as welcome as a review.</li>
+    <li><strong>Add a model.</strong> A third architecture is the next test of "a new model is a new program": <a href="https://github.com/darshankabariya/zkvm-inference/issues/31">issue #31</a>, and the guide <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/ADDING-A-MODEL.md">ADDING-A-MODEL.md</a>.</li>
+    <li><strong>Make it cheaper.</strong> <a href="https://github.com/darshankabariya/zkvm-inference/issues/32">Issue #32</a>: the inner-product table of stage 3, in a fork of SP1. <a href="https://github.com/darshankabariya/zkvm-inference/issues/33">Issue #33</a>: where the tensors of stage 4 live.</li>
+    <li><strong>Decide a scope question.</strong> <a href="https://github.com/darshankabariya/zkvm-inference/issues/35">Issue #35</a>: is hiding the weights in scope?</li>
+    <li><strong>Check a number.</strong> Rerun a figure. If it does not match its record, open an issue.</li>
+    <li><strong>Ask anything.</strong> <a href="https://github.com/darshankabariya/zkvm-inference/discussions">Discussions</a> are open.</li>
+  </ul>
+  <p>The repository: <a href="https://github.com/darshankabariya/zkvm-inference">github.com/darshankabariya/zkvm-inference</a>.</p>
+</section>
+
+</main>
+
+<footer class="wrap">
+  <p><strong>The numbers.</strong> Every figure on this page is from the repository's <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/README.md">README</a> or <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/RESULTS.md">RESULTS.md</a>, with its grade, and each has a record behind it. The counts inside the toy check are the toy's own arithmetic.</p>
+  <p><strong>The models and their terms.</strong> GPT-2 124M was released by OpenAI under its <a href="https://github.com/openai/gpt-2/blob/9b63575ef42771a015060c964af2c3da4cf7c8ab/LICENSE">Modified MIT License</a>. Gemma 3 270M is Google's model, released under the <a href="https://ai.google.dev/gemma/terms">Gemma Terms of Use</a>; the repository's <code>scripts/m10-setup.sh</code> downloads it, and whoever runs that script is bound by those terms. No weights of either model are in the repository. Naming a model says which model was proved, and suggests no endorsement by its maker.</p>
+  <p>This project is independent. It is not affiliated with or endorsed by any project, company or system named on this page.</p>
+  <p>The code is licensed under either of Apache-2.0 or MIT. This page sets no cookies and loads no trackers, outside scripts or outside fonts.</p>
+</footer>
+
+<script>
+(function(){
+'use strict';
+document.documentElement.classList.add('js');
+function $(s,r){return (r||document).querySelector(s);}
+function $$(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));}
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e;}
+function rint(n){var a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n;}
+function num(n){return n.toLocaleString('en-US');}
+
+/* 1. Which model answered: an illustration with made-up replies. */
+var QA=[
+  ['Give a synonym for "quick".','Fast.'],
+  ['What is 17 + 26?','43.'],
+  ['Translate "good morning" into French.','Bonjour.'],
+  ['Which is longer, a metre or a kilometre?','A kilometre.'],
+  ['Put these in order: third, first, second.','First, second, third.']
+];
+var swap={round:0,score:0,secret:'A',order:[],done:false};
+var swapSay=$('#swap-say'),swapNextBtn=$('#swap-next'),swapGuessBtns=$$('#swap [data-guess]');
+function swapShow(){
+  var i=swap.order[swap.round];
+  $('#swap-q').textContent=QA[i][0];$('#swap-a').textContent=QA[i][1];
+  swap.secret=rint(2)?'A':'B';
+  $('#swap-round').textContent='Request '+(swap.round+1)+' of 5';
+  swapSay.className='say';swapSay.textContent='Pick one. The provider decides in secret, and the bill always says Model A.';
+  swapGuessBtns.forEach(function(b){b.hidden=false;b.disabled=false;});
+  swapNextBtn.hidden=true;
+}
+function swapStart(){
+  swap.round=0;swap.score=0;swap.done=false;swap.order=[0,1,2,3,4];
+  for(var i=4;i>0;i--){var j=rint(i+1),t=swap.order[i];swap.order[i]=swap.order[j];swap.order[j]=t;}
+  swapShow();
+}
+swapGuessBtns.forEach(function(b){b.addEventListener('click',function(){
+  var right=b.getAttribute('data-guess')===swap.secret;
+  if(right)swap.score++;
+  swapSay.textContent=(right?'Right, by luck. ':'No. ')+(swap.secret==='A'?'This time Model A answered.':'This time the cheaper model answered. The bill still says Model A.');
+  swapGuessBtns.forEach(function(x){x.disabled=true;});
+  swapNextBtn.textContent=swap.round<4?'Next request':'See the result';
+  swapNextBtn.hidden=false;swapNextBtn.focus();
+});});
+swapNextBtn.addEventListener('click',function(){
+  if(swap.done){swapStart();return;}
+  if(swap.round<4){swap.round++;swapShow();return;}
+  swap.done=true;
+  swapGuessBtns.forEach(function(x){x.hidden=true;});
+  swapSay.className='say warn';
+  swapSay.textContent='You got '+swap.score+' of 5. Guessing blind gets half right on average. Nothing on your side of the API tells the two apart.';
+  swapNextBtn.textContent='Play again';
+});
+swapStart();
+
+/* 2. The pipeline, step by step. */
+var psteps=$$('#pipe-steps .pstep'),pds=$$('#pipe .pd'),pipeI=0,pipeTimer=null;
+var pBack=$('#pipe-back'),pNext=$('#pipe-next'),pPlay=$('#pipe-play'),pLast=psteps.length-1;
+function pipeGo(i){
+  pipeI=Math.max(0,Math.min(pLast,i));
+  psteps.forEach(function(b,k){
+    b.classList.toggle('on',k===pipeI);b.classList.toggle('done',k<pipeI);
+    if(k===pipeI)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');
+  });
+  pds.forEach(function(d,k){d.hidden=k!==pipeI;});
+  $('#pipe-fill').style.setProperty('--p',String(pipeI/pLast));
+  pBack.disabled=pipeI===0;pNext.disabled=pipeI===pLast;
+}
+function pipeStop(){if(pipeTimer){clearInterval(pipeTimer);pipeTimer=null;}pPlay.textContent='Play';}
+pBack.addEventListener('click',function(){pipeStop();pipeGo(pipeI-1);});
+pNext.addEventListener('click',function(){pipeStop();pipeGo(pipeI+1);});
+psteps.forEach(function(b,k){b.addEventListener('click',function(){pipeStop();pipeGo(k);});});
+pPlay.addEventListener('click',function(){
+  if(pipeTimer){pipeStop();return;}
+  if(pipeI===pLast)pipeGo(0);
+  pPlay.textContent='Pause';
+  pipeTimer=setInterval(function(){pipeGo(pipeI+1);if(pipeI>=pLast)pipeStop();},2600);
+});
+pipeGo(0);
+
+/* 3. The toy check: Freivalds' check on a 3 x 4 matrix, twice, in real arithmetic. */
+var P_REAL=(1n<<61n)-1n,P_TINY=7n;
+var toy={m:3,n:4,W:[],x:[],y:[],bad:[],r:[[],[]],tiny:false};
+function P(){return toy.tiny?P_TINY:P_REAL;}
+function mod(a){var p=P();a%=p;return a<0n?a+p:a;}
+function rnd(){
+  if(toy.tiny)return BigInt(rint(7));
+  var a=new Uint32Array(2);crypto.getRandomValues(a);
+  return ((BigInt(a[0])<<32n)|BigInt(a[1]))%P_REAL;
+}
+function small(){return rint(19)-9;}
+function short(b){var s=b.toString();return s.length>9?s.slice(0,4)+'…'+s.slice(-4):s;}
+function yShown(i){return toy.y[i]+(toy.bad[i]?1:0);}
+function toyDraw(){
+  for(var c=0;c<2;c++){toy.r[c]=[];for(var i=0;i<toy.m;i++)toy.r[c].push(rnd());}
+  toyRender();
+}
+function toyNumbers(){
+  toy.W=[];toy.x=[];toy.y=[];toy.bad=[];
+  var i,j;
+  for(j=0;j<toy.n;j++)toy.x.push(small());
+  for(i=0;i<toy.m;i++){
+    var row=[],s=0;
+    for(j=0;j<toy.n;j++){var w=small();row.push(w);s+=w*toy.x[j];}
+    toy.W.push(row);toy.y.push(s);toy.bad.push(false);
+  }
+  $('#toy-tries').hidden=true;
+  toyDraw();
+}
+function toyCalc(){
+  var out=[];
+  for(var c=0;c<2;c++){
+    var v=[],i,j,l=0n,rh=0n;
+    for(j=0;j<toy.n;j++){var s=0n;for(i=0;i<toy.m;i++)s+=BigInt(toy.W[i][j])*toy.r[c][i];v.push(mod(s));}
+    for(i=0;i<toy.m;i++)l+=BigInt(yShown(i))*toy.r[c][i];
+    for(j=0;j<toy.n;j++)rh+=BigInt(toy.x[j])*v[j];
+    l=mod(l);rh=mod(rh);
+    out.push({v:v,l:l,r:rh,eq:l===rh});
+  }
+  return out;
+}
+function fill(box,vals,cls){box.textContent='';vals.forEach(function(t){box.appendChild(el('span',cls||'cell',String(t)));});}
+function toyRender(){
+  var i,c,res=toyCalc(),flat=[];
+  $('#toy').classList.toggle('tiny',toy.tiny);
+  toy.W.forEach(function(r){r.forEach(function(w){flat.push(w);});});
+  fill($('#toy-w'),flat);fill($('#toy-x'),toy.x);
+  var yb=$('#toy-y');yb.textContent='';
+  for(i=0;i<toy.m;i++){(function(i){
+    var b=el('button','cell',String(yShown(i)));b.type='button';
+    b.setAttribute('aria-pressed',toy.bad[i]?'true':'false');
+    b.setAttribute('aria-label','y '+(i+1)+' is '+yShown(i)+(toy.bad[i]?', changed, the true value is '+toy.y[i]:'')+'. Tap to change it.');
+    b.addEventListener('click',function(){toy.bad[i]=!toy.bad[i];$('#toy-tries').hidden=true;toyRender();$$('#toy-y button')[i].focus();});
+    yb.appendChild(b);
+  })(i);}
+  flat=[];for(c=0;c<2;c++)toy.r[c].forEach(function(v){flat.push(short(v));});
+  fill($('#toy-rr'),flat);
+  flat=[];for(c=0;c<2;c++)res[c].v.forEach(function(v){flat.push(short(v));});
+  fill($('#toy-v'),flat);
+  var lines=$('#toy-lines');lines.textContent='';
+  for(c=0;c<2;c++){
+    var d=el('div','copy-line');
+    d.appendChild(el('b','','Copy '+(c+1)));
+    d.appendChild(el('span','side','r·y = '+res[c].l.toString()));
+    d.appendChild(el('span','side','(rW)·x = '+res[c].r.toString()));
+    d.appendChild(el('span',res[c].eq?'yes':'no',res[c].eq?'equal':'different'));
+    lines.appendChild(d);
+  }
+  var wrong=toy.bad.some(Boolean),pass=res[0].eq&&res[1].eq,say=$('#toy-say');
+  if(!wrong){say.className='say ok';say.textContent='Both equations hold. The program accepts y without computing it: 3 + 4 = 7 multiply-adds for each copy, instead of 3 × 4 = 12.';}
+  else if(!pass){say.className='say bad';say.textContent='The two sides differ. The check has caught the changed entry, and the program stops here.';}
+  else{say.className='say warn';say.textContent='Both equations hold, and y is wrong. With numbers this small that happens. Press "New random r" to draw again.';}
+}
+function toyMode(tiny){
+  toy.tiny=tiny;
+  $('#toy-real').setAttribute('aria-pressed',tiny?'false':'true');
+  $('#toy-tiny').setAttribute('aria-pressed',tiny?'true':'false');
+  $('#toy-tries').hidden=true;
+  toyDraw();
+}
+function toyTry(){
+  var out=$('#toy-tries');out.hidden=false;
+  if(!toy.bad.some(Boolean)){out.className='say';out.textContent='Change an entry of y first. With a correct y, every check passes every time.';return;}
+  var one=0,both=0;
+  for(var k=0;k<1000;k++){
+    var ok=[];
+    for(var c=0;c<2;c++){var s=0n;for(var i=0;i<toy.m;i++)if(toy.bad[i])s+=rnd();ok.push(mod(s)===0n);}
+    if(ok[0])one++;
+    if(ok[0]&&ok[1])both++;
+  }
+  out.className=one?'say warn':'say ok';
+  out.textContent='1,000 tries, each with new random r. The wrong y passed one check '+num(one)+' times, and both checks '+num(both)+' times.'+(toy.tiny?' With 7 possible values, about 1 in 7 is expected for one check.':'');
+}
+$('#toy-new').addEventListener('click',toyNumbers);
+$('#toy-r').addEventListener('click',function(){$('#toy-tries').hidden=true;toyDraw();});
+$('#toy-real').addEventListener('click',function(){toyMode(false);});
+$('#toy-tiny').addEventListener('click',function(){toyMode(true);});
+$('#toy-try').addEventListener('click',toyTry);
+var SIZES=[4,16,64,256,1024],sizeIn=$('#toy-size');
+function sizeShow(){
+  var n=SIZES[+sizeIn.value],cmp=n*n,chk=2*n;
+  $('#toy-size-l').textContent=num(n)+' × '+num(n);
+  $('#toy-bar').style.width=Math.max(.4,chk/cmp*100)+'%';
+  $('#toy-size-say').textContent='For each token position: computing takes '+num(n)+' × '+num(n)+' = '+num(cmp)+' multiply-adds, checking takes '+num(n)+' + '+num(n)+' = '+num(chk)+', after one pass over the matrix ('+num(cmp)+', made once per proof). A count by the formula, not a measurement.';
+}
+sizeIn.addEventListener('input',sizeShow);
+toyNumbers();sizeShow();
+
+/* 4. The tamper bench: a replay of real answers of the verifier, not a verifier. */
+var C_OK='9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a';
+var CASES={
+  ok:{proof:'gpt2-124m-512x512.proof',req:'gpt2-512x512.txt',
+      out:[['ok','VERIFIED']],
+      say:'Nothing is changed. The proof is of the recorded program, and its public values are exactly this claim.'},
+  prompt:{proof:'gpt2-124m-512x512.proof',req:'prompt.txt',p:1,
+      out:[['bad','REFUSED claim-prompt:'],['',' the proof is about another claim: prompt token 0 is 464, expected 465']],
+      say:'The request now says that prompt token 0 is 465. The proof was made for 464.'},
+  reply:{proof:'gpt2-124m-512x512.proof',req:'reply.txt',r:1,
+      out:[['bad','REFUSED claim-reply:'],['',' the proof is about another claim: reply token 511 is 373, expected 374']],
+      say:'The request now says that the last reply token is 374. The proof was made for 373.'},
+  weight:{proof:'gpt2-124m-512x512.proof',req:'commitment.txt',c:1,
+      out:[['bad','REFUSED claim-commitment:'],['',' the proof is about another claim: another model commitment']],
+      say:'The commitment is the SHA-256 of the weights file, so a file with one changed weight has another commitment. The script stands in for that by changing the first digit of the commitment, 9 to 0. The proof is about the original file, and the verifier says so.'},
+  bit:{proof:'flipped.proof',req:'gpt2-512x512.txt',f:'1,276,763 bytes, with one bit of byte 638381 changed',
+      out:[['bad','REFUSED proof:'],[''," SP1's verifier rejects the proof: failed to verify proof: invalid shard proof: invalid pcs opening proof: dense pcs verification failed: PCS error: Query failed to verify: root mismatch"]],
+      say:"One bit of the proof file is flipped, and nothing else. SP1's own verifier rejects it."},
+  half:{proof:'half.proof',req:'gpt2-512x512.txt',f:'the first 638381 bytes only',
+      out:[['bad','REFUSED file:'],['',' not a proof file: io error: unexpected end of file']],
+      say:'Half a proof file is not a proof file.'}
+};
+function code(parent,txt,chg){var c=el(chg?'span':'code',chg?'chg':'',txt);if(chg){var w=el('code');w.appendChild(c);parent.appendChild(w);}else parent.appendChild(c);}
+function tamShow(key){
+  var k=CASES[key],c=$('#tam-c'),p=$('#tam-p'),r=$('#tam-r'),f=$('#tam-f'),commit=k.c?'0'+C_OK.slice(1):C_OK;
+  c.textContent='';
+  if(k.c){var w=el('code');w.appendChild(el('span','chg','0'));w.appendChild(document.createTextNode(C_OK.slice(1)));c.appendChild(w);}
+  else code(c,C_OK);
+  p.textContent='';var pc=el('code');
+  if(k.p){pc.appendChild(el('span','chg','465'));pc.appendChild(document.createTextNode(' 26450 1364 262 7022 379 ...'));}
+  else pc.textContent='464 26450 1364 262 7022 379 ...';
+  p.appendChild(pc);
+  r.textContent='';var rc=el('code');
+  if(k.r){rc.appendChild(document.createTextNode('5017 262 39720 13 ... 383 8268 '));rc.appendChild(el('span','chg','374'));}
+  else rc.textContent='5017 262 39720 13 ... 383 8268 373';
+  r.appendChild(rc);
+  f.textContent='';
+  if(k.f)f.appendChild(el('span','chg',k.f));else f.textContent='1,276,763 bytes';
+  var out=$('#tam-out');out.textContent='';
+  out.appendChild(el('span','dim','$ intgpt2-verify --proof '+k.proof+' --request '+k.req+' --commitment '+commit.slice(0,8)+'...\n'));
+  k.out.forEach(function(o){out.appendChild(el('span',o[0],o[1]));});
+  $('#tam-say').textContent=k.say;
+  $('#tam-say').className='say '+(key==='ok'?'ok':'bad');
+  $$('#tam-btns .btn').forEach(function(b){if(b.getAttribute('data-case')!=='ok')b.setAttribute('aria-pressed',b.getAttribute('data-case')===key?'true':'false');});
+}
+$$('#tam-btns .btn').forEach(function(b){b.addEventListener('click',function(){tamShow(b.getAttribute('data-case'));});});
+tamShow('ok');
+
+/* 5. The two charts: positions on a log scale. */
+function chart(root,lo,decades,ticks){
+  function pos(v){return (Math.log10(v)-lo)/decades*100;}
+  $$('[data-v]',root).forEach(function(m){m.style.left=pos(+m.getAttribute('data-v'))+'%';});
+  $$('[data-a]',root).forEach(function(s){var a=pos(+s.getAttribute('data-a')),b=pos(+s.getAttribute('data-b'));s.style.left=a+'%';s.style.width=(b-a)+'%';});
+  $$('[data-mid]',root).forEach(function(s){var p=s.getAttribute('data-mid').split(',');s.style.left=(pos(+p[0])+pos(+p[1]))/2+'%';});
+  $$('.zone',root).forEach(function(z){z.style.width=pos(10000)+'%';});
+  var ax=$('.axis',root);
+  ticks.forEach(function(t){var s=el('span',t[2]||'',t[1]);s.style.left=pos(t[0])+'%';ax.appendChild(s);});
+}
+chart($('#times'),-2,6,[[.01,'0.01 s'],[.1,'0.1 s','wide-only'],[1,'1 s'],[10,'10 s','wide-only'],[100,'100 s'],[1000,'1,000 s','wide-only'],[10000,'10,000 s','end']]);
+chart($('#stages'),0,7,[[1,'1x: serving'],[100,'100x'],[10000,'10,000x'],[100000,'100,000x','wide-only'],[1e6,'1,000,000x']]);
+var srows=$$('#stages .srow'),sds=$$('#stages .sd p');
+srows.forEach(function(b){b.addEventListener('click',function(){
+  var key=b.getAttribute('data-key');
+  srows.forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false');});
+  sds.forEach(function(p){p.hidden=p.getAttribute('data-key')!==key;});
+});});
+
+/* 7. Copy the commands. */
+var copyBtn=$('#cmd-copy');
+copyBtn.addEventListener('click',function(){
+  var text='git clone https://github.com/darshankabariya/zkvm-inference.git\ncd zkvm-inference\ngit checkout v0.1.0\nscripts/verify-release.sh\n';
+  function done(ok){copyBtn.textContent=ok?'Copied':'Select the text above to copy it';setTimeout(function(){copyBtn.textContent='Copy the commands';},2400);}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(function(){done(true);},function(){done(false);});
+  else done(false);
+});
+})();
+</script>
+</body>
+</html>
