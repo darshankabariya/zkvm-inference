@@ -90,3 +90,4 @@ jobs:
           python3 -I tests/m5/test_m12_proofs.py
           python3 -I tests/m13/test_m13_precompile.py
           python3 -I tests/serving/test_serving.py
+          python3 -I tests/programs/test_programs.py

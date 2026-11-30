@@ -72,6 +72,7 @@ file was made must be able to follow it.
 | `scripts/` | `test-all.sh`, the exit tests, set-up, the scripts of the GPU machine, `verify-release.sh` |
 | `tests/` | data shared by the tests; tests of the scripts |
 | `release/` | the SHA-256 and notes of each release; the proofs are release assets, never tracked (D-016) |
+| `programs/` | the two guest programs as built, each the file its `program.txt` records (`programs/README.md`) |
 | `patches/` | the patch to SP1's GPU server of M12, item 1: not SP1's code, applied on a rented machine only |
 | `spike/m0/` | the toolchain spike of M0; its own workspaces; nothing else depends on it |
 | `out/` | what converters and exit tests write; ignored, like `attachments/raw/` |
@@ -90,7 +91,8 @@ the guest's file and the hash of its verifying key; a proof verifies only agains
   `crates/check` changes a program, even a moved line** (panic messages carry file and line). A changed guest needs
   its runs recorded again with their scripts, then a new `program.txt`, and the verifiers of `main` then refuse the
   proofs of `v0.1.0`, which still verify at the tag. `crates/sp1/tests/program.rs` and `crates/sp1/tests/gemma3.rs`
-  hold both files to their `program.txt`; run them after any change under those folders. The compiler's output for
+  hold both files to their `program.txt`; run them after any change under those folders. A new `program.txt` comes
+  with its file in `programs/`, in the same pull request (`tests/programs/test_programs.py`). The compiler's output for
   the first guest depends on more than its own code: a non-generic function or a second `impl` block in
   `crates/check` changed it once (M10).
 - The guests reach `model`, `claim` and `check` through symbolic links in their own folders; do not replace them by

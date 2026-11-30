@@ -127,7 +127,7 @@ step "8/18 the guest in SP1's executor, in mode plain and in mode checked, equal
 python3 -I model/guest_loops.py >/dev/null
 echo "ok: model/guest_loops.py reads the guest's disassembly"
 
-step "9/18 the verifier on files that are no proofs and on forged ones, and its comparison of claims; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/m12_proofs.py on a made-up record; model/m13_precompile.py on a made-up record and on its record; model/serving.py on made-up lines and the serving scripts (crates/verifier, tests/m5, tests/m13, tests/serving)"
+step "9/18 the verifier on files that are no proofs and on forged ones, and its comparison of claims; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/m12_proofs.py on a made-up record; model/m13_precompile.py on a made-up record and on its record; model/serving.py on made-up lines and the serving scripts; the tracked guest programs against program.txt (crates/verifier, tests/m5, tests/m13, tests/serving, tests/programs)"
 (cd crates/verifier && cargo test --release)
 # The second verifier (milestone M10) is the same sources, by symbolic links, built with the program
 # file of the second guest: the same tests must pass in it.
@@ -137,6 +137,7 @@ python3 -I tests/m5/test_m5_proof.py
 python3 -I tests/m5/test_m12_proofs.py
 python3 -I tests/m13/test_m13_precompile.py
 python3 -I tests/serving/test_serving.py
+python3 -I tests/programs/test_programs.py
 
 if [ "$QUICK" = 1 ]; then
   step "10/18 full-size M0 exit test: skipped (--quick)"
