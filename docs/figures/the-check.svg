@@ -5,11 +5,6 @@
   svg { --bg: #ffffff; --panel: #f6f8fa; --ink: #1f2328; --muted: #59636e; --line: #6e7781;
         --accent: #0969da; --accentfill: #ddf4ff; --ok: #1a7f37; --okfill: #dafbe1;
         --swap: #8250df; --swapfill: #fbefff; }
-  @media (prefers-color-scheme: dark) {
-    svg { --bg: #0d1117; --panel: #161b22; --ink: #e6edf3; --muted: #9198a1; --line: #8b949e;
-          --accent: #4493f8; --accentfill: #121d2f; --ok: #3fb950; --okfill: #12261e;
-          --swap: #ab7df8; --swapfill: #231a36; }
-  }
   text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif; fill: var(--ink); font-size: 14px; }
   .bg { fill: var(--bg); stroke: var(--line); stroke-opacity: 0.35; }
   .title { font-size: 18px; font-weight: 600; }

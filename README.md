@@ -7,6 +7,8 @@ far, GPT-2 124M and Gemma 3 270M, each as an integer version of the model.
 
 **Research code: two models proved end to end; no security claim yet.**
 
+New to verifiable inference? [Read the introduction](https://darshankabariya.github.io/zkvm-inference/blog/): what a proof states, how provers are built, and how this one works, with small demos.
+
 <p align="center">
   <img src="docs/figures/one-prover.svg" width="100%"
        alt="One prover, swappable ends. Shared by both models: the request, SP1's RISC-V zkVM, unmodified, the check of every matrix product inside it, one proof, and the verifier on a laptop with no GPU. Swapped: the model (GPT-2 124M, Gemma 3 270M, or your model), which brings its own guest program, and the proving hardware (a CPU for testing, on small synthetic models; an NVIDIA GPU for the real models, both full requests on one L40S).">
@@ -170,6 +172,7 @@ Where help counts most:
 
 | To find | Read |
 |---|---|
+| An introduction, with demos | [the blog](https://darshankabariya.github.io/zkvm-inference/blog/) |
 | Every measured table, run by run | [`RESULTS.md`](RESULTS.md) |
 | How an operator would use it; what is and is not proved | [`INTEGRATION.md`](INTEGRATION.md) |
 | Set-up, tests, how to reproduce each number | [`BUILDING.md`](BUILDING.md) |

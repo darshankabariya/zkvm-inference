@@ -13,8 +13,9 @@ serving cost), and README.md states each with its grade.
 
 What each file keeps to (plan/BUILD-PLAN.md, "Milestone M11", requirement 3):
 - animation by CSS inside the file: no script, no external font, image or stylesheet, no link;
-- its own background and its own colours for a light and for a dark colour scheme, so that it reads on
-  either page whatever the reader's system says;
+- its own white background and light colours only, so that it reads the same on a light or a dark page,
+  whatever the reader's system says (until 1 Dec 2026 it also had colours for a dark scheme, which followed
+  the reader's system and not the page around it);
 - the first frame of every animation is the still picture, and with `prefers-reduced-motion` nothing moves:
   the still picture is complete and says everything the moving one does.
 """
@@ -34,16 +35,11 @@ sci = public.serving.sci
 
 FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif"
 
-# Colours for the two schemes. `swap` marks what changes from model to model or machine to machine.
+# The colours, light only. `swap` marks what changes from model to model or machine to machine.
 STYLE = f"""
   svg {{ --bg: #ffffff; --panel: #f6f8fa; --ink: #1f2328; --muted: #59636e; --line: #6e7781;
         --accent: #0969da; --accentfill: #ddf4ff; --ok: #1a7f37; --okfill: #dafbe1;
         --swap: #8250df; --swapfill: #fbefff; }}
-  @media (prefers-color-scheme: dark) {{
-    svg {{ --bg: #0d1117; --panel: #161b22; --ink: #e6edf3; --muted: #9198a1; --line: #8b949e;
-          --accent: #4493f8; --accentfill: #121d2f; --ok: #3fb950; --okfill: #12261e;
-          --swap: #ab7df8; --swapfill: #231a36; }}
-  }}
   text {{ font-family: {FONT}; fill: var(--ink); font-size: 14px; }}
   .bg {{ fill: var(--bg); stroke: var(--line); stroke-opacity: 0.35; }}
   .title {{ font-size: 18px; font-weight: 600; }}
@@ -118,7 +114,6 @@ def one_prover():
     # The model is swapped in purple, the proving hardware in amber, so that the two kinds of swap read apart.
     style = """
   svg { --hw: #9a6700; --hwfill: #fff8c5; }
-  @media (prefers-color-scheme: dark) { svg { --hw: #d29922; --hwfill: #2b2111; } }
   .hw { fill: var(--panel); stroke: var(--hw); stroke-width: 1.5; stroke-dasharray: 7 5; }
   .hwlink { fill: none; stroke: var(--hw); stroke-width: 1.5; stroke-dasharray: 5 5; }
   .hwtext { fill: var(--hw); }
@@ -463,9 +458,11 @@ def problems(name, body):
     out = []
     inner = body.replace('xmlns="http://www.w3.org/2000/svg"', "")
     out += [f"{name}: holds {f!r}" for f in FORBIDDEN if f in inner]
-    for needed in ("prefers-color-scheme: dark", "prefers-reduced-motion: reduce", 'class="bg"', "<title", "<desc"):
+    for needed in ("prefers-reduced-motion: reduce", 'class="bg"', "<title", "<desc"):
         if needed not in body:
             out.append(f"{name}: lacks {needed!r}")
+    if "prefers-color-scheme" in body:
+        out.append(f"{name}: has colours for another colour scheme; the figures are light only")
     try:
         xml.dom.minidom.parseString(body)
     except Exception as e:      # noqa: BLE001
@@ -502,7 +499,7 @@ def main():
     if wrong:
         sys.exit("\n".join(wrong))
     print(f"docs/figures: {len(made)} figures, each what model/figures.py writes; no script, no link, no "
-          "external font; light and dark; still under reduced motion")
+          "external font; light only; still under reduced motion")
 
 
 if __name__ == "__main__":
