@@ -372,14 +372,11 @@ a{color:var(--link)}
 .bench{background:var(--bench)}
 body{font-size:1.125rem}
 :root[data-font="inter"] body,:root[data-font="outfit"] body{font-size:1.06rem}
-/* A plain bar across the top, as on a simple blog: the name, and the three links. */
+/* A slim bar across the top, as on a simple blog: the name only; the links stay in the index. */
 .topbar{border-bottom:1px solid var(--line)}
 .tb-in{max-width:74rem;margin:0 auto;padding:.9rem 1.5rem;display:flex;flex-wrap:wrap;align-items:baseline;gap:.4rem 1.6rem;font-family:var(--head)}
 .tb-name{font-size:1.3rem;font-weight:600;color:var(--ink);text-decoration:none;letter-spacing:-.01em}
-.tb-links{display:flex;flex-wrap:wrap;gap:.3rem 1.2rem;font-size:.95rem}
-.tb-links a{color:var(--ink);text-decoration:none}
-.tb-links a:hover{color:var(--link);text-decoration:underline}
-@media (min-width:58.01rem){.side .brand,.side-links{display:none}.side{padding-top:1.4rem}}
+@media (min-width:58.01rem){.side .brand{display:none}.side{padding-top:1.4rem}}
 @media (max-width:58rem){.topbar{display:none}}
 /* A thin line between sections, so the parts are easy to tell apart. */
 .part>section{border-top:1px solid var(--line);margin-top:2.4rem;padding-top:2rem;max-width:49rem}
@@ -402,7 +399,7 @@ body{font-size:1.125rem}
   </div>
   <button class="btn tool theme" type="button" id="theme" data-mode="light" aria-label="Switch to dark mode"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7"/></g></svg><span class="tl" id="theme-label">Dark mode</span></button>
 </div>
-<header class="topbar"><div class="tb-in"><a class="tb-name" href="#top">zkvm-inference</a><nav class="tb-links" aria-label="The project"><a href="https://github.com/darshankabariya/zkvm-inference">Repository</a><a href="https://github.com/darshankabariya/zkvm-inference/releases/tag/v0.1.0">Release v0.1.0</a><a href="https://github.com/darshankabariya/zkvm-inference/discussions">Discussions</a></nav></div></header>
+<header class="topbar"><div class="tb-in"><a class="tb-name" href="#top">zkvm-inference</a></div></header>
 <div class="shell">
 
 <aside class="side" id="side">
