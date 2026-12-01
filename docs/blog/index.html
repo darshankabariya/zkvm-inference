@@ -16,7 +16,7 @@
 <meta property="og:image:alt" content="Verifiable inference, with a general-purpose zkVM. How one reply is proved: an untrusted host runs the integer model and writes every matrix product as a hint; a program in SP1's zkVM checks them; one proof of about 1.3 MB goes to a verifier on a laptop. Research code, unaudited: no security claim yet.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%233558e0'/%3E%3Cpath d='M4 8.5l2.6 2.6L12 5.5' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E">
-<script>try{var t=localStorage.getItem('zkvm-blog-look-2');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-look',t);var f=localStorage.getItem('zkvm-blog-font-3');if(f==='inter'||f==='outfit')document.documentElement.setAttribute('data-font',f);}catch(e){}</script>
+<script>try{var t=localStorage.getItem('zkvm-blog-look-2');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-look',t);var f=localStorage.getItem('zkvm-blog-font-3');if(f==='inter'||f==='outfit')document.documentElement.setAttribute('data-font',f);var z=+localStorage.getItem('zkvm-blog-size');if(z>=85&&z<=125&&z!==100)document.documentElement.style.fontSize=z+'%';}catch(e){}</script>
 <style>
 /* Layout: a quiet index on the left that follows the reader; one reading column; demos and figures on cards. */
 @font-face{font-family:"Outfit";src:url("fonts/outfit-300-700.woff2") format("woff2");font-weight:300 700;font-style:normal;font-display:swap}
@@ -313,6 +313,20 @@ noscript p{background:var(--proj-soft);padding:.6rem .8rem;border-radius:10px}
 .status-mini strong{color:var(--proj)}
 .lead .status-mini{margin:.7rem 0 0}
 .after-qa{margin:.9rem 0 0;color:var(--muted)}
+/* Text size: a slider at the top of the font menu; the page follows it as it moves. Its own sizes are in px,
+   so it holds still under the finger while the page around it grows or shrinks. */
+.size-pick{padding:8px 10px 6px;border-bottom:1px solid var(--line);margin-bottom:4px;font:500 14px/1.3 var(--head);color:var(--ink)}
+.size-head{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.size-head output{font-variant-numeric:tabular-nums;color:var(--muted)}
+.size-row{display:flex;align-items:center;gap:8px;margin:6px 0 2px}
+.size-row .a-sm{font-size:12px}
+.size-row .a-lg{font-size:19px}
+#size-range{width:150px;min-height:32px;margin:0;accent-color:var(--ink)}
+.font-menu #size-reset{font-size:13px;min-height:32px;padding:4px 0;color:var(--link);background:none;text-decoration:underline;text-underline-offset:.15em}
+.font-menu #size-reset:hover{background:none}
+/* the toy's two rows of long numbers: smaller cells on a narrow screen, and a scroll inside the demo if still too wide */
+.wide{min-width:0;max-width:100%;overflow-x:auto}
+@media (max-width:30rem){.wide .cell{min-width:0;padding:0 .25rem;font-size:.72rem}}
 /* Part 1: a proof shown as a card, the two roles, the ratio, the five questions. */
 .pcard{max-width:42rem;margin:1rem 0 .7rem;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
 .pc-head{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.15rem 1rem;padding:.55rem .95rem;background:var(--soft);border-bottom:1px solid var(--line);font:600 .84rem/1.35 var(--head)}
@@ -392,6 +406,11 @@ body{font-size:1.125rem}
   <div class="font-pick">
     <button class="btn tool" type="button" id="font-btn" aria-haspopup="true" aria-expanded="false" aria-controls="font-menu" aria-label="Choose a font"><span class="aa" aria-hidden="true">Aa</span><span class="tl">Font</span></button>
     <div class="font-menu" id="font-menu" hidden>
+      <div class="size-pick">
+        <div class="size-head"><label for="size-range">Text size</label><output id="size-out" for="size-range">100%</output></div>
+        <div class="size-row"><span class="a-sm" aria-hidden="true">A</span><input type="range" id="size-range" min="85" max="125" step="5" value="100" aria-valuetext="100%"><span class="a-lg" aria-hidden="true">A</span></div>
+        <button type="button" id="size-reset">Reset to 100%</button>
+      </div>
       <button type="button" data-font="default" aria-pressed="true" style="font-family:'Source Serif 4',serif">Source Serif</button>
       <button type="button" data-font="inter" aria-pressed="false" style="font-family:'Inter',sans-serif">Inter</button>
       <button type="button" data-font="outfit" aria-pressed="false" style="font-family:'Outfit',sans-serif">Outfit and Lato</button>
@@ -891,7 +910,7 @@ crates/verifier/target/release/intgpt2-verify --proof reply.proof --request requ
   <p><strong>The numbers.</strong> Every figure of the project on this page is from the repository's <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/README.md">README</a>, <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/RESULTS.md">RESULTS.md</a> or <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/INTEGRATION.md">INTEGRATION.md</a>, with its grade, and each has a record behind it. The counts inside the toy check are the toy's own arithmetic.</p>
   <p><strong>The models and their terms.</strong> GPT-2 124M was released by OpenAI under its <a href="https://github.com/openai/gpt-2/blob/9b63575ef42771a015060c964af2c3da4cf7c8ab/LICENSE">Modified MIT License</a>. Gemma 3 270M is Google's model, released under the <a href="https://ai.google.dev/gemma/terms">Gemma Terms of Use</a> and the <a href="https://ai.google.dev/gemma/prohibited_use_policy">Gemma Prohibited Use Policy</a>; the repository's <code>scripts/m10-setup.sh</code> downloads it, and whoever runs that script is bound by those terms. No weights of either model are in the repository. Naming a model says which model was proved, and suggests no endorsement by its maker.</p>
   <p>This project is independent. It is not affiliated with or endorsed by any project, company or system named on this page.</p>
-  <p>The code is licensed under either of Apache-2.0 or MIT. The typefaces are Outfit, Lato, Inter and Source Serif 4, each under the SIL Open Font License, served from this site (<a href="https://github.com/darshankabariya/zkvm-inference/blob/main/docs/blog/fonts/README.md">their notices</a>). This page sets no cookies and asks no other site for anything. If you switch between light and dark, or choose a typeface, your browser keeps those two choices for this site, and nothing else is kept.</p>
+  <p>The code is licensed under either of Apache-2.0 or MIT. The typefaces are Outfit, Lato, Inter and Source Serif 4, each under the SIL Open Font License, served from this site (<a href="https://github.com/darshankabariya/zkvm-inference/blob/main/docs/blog/fonts/README.md">their notices</a>). This page sets no cookies and asks no other site for anything. If you switch between light and dark, choose a typeface or change the text size, your browser keeps those three choices for this site, and nothing else is kept.</p>
 </footer>
 
 </main>
@@ -932,7 +951,7 @@ if(sysDark){if(sysDark.addEventListener)sysDark.addEventListener('change',themeS
 themeShow();
 
 /* The typeface: three to choose from; the choice is kept in this browser only. */
-var fontBtn=$('#font-btn'),fontMenu=$('#font-menu'),fontItems=$$('#font-menu button');
+var fontBtn=$('#font-btn'),fontMenu=$('#font-menu'),fontItems=$$('#font-menu button[data-font]');
 function fontNow(){return root.getAttribute('data-font')||'default';}
 function fontShow(){fontItems.forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-font')===fontNow()?'true':'false');});}
 function fontOpen(open){fontMenu.hidden=!open;fontBtn.setAttribute('aria-expanded',open?'true':'false');}
@@ -1279,6 +1298,24 @@ names.forEach(function(n){tab[n].addEventListener('keydown',function(ev){
   var other=n==='intro'?'project':'intro';ev.preventDefault();tab[other].focus();location.hash=other;
 });});
 route(!!location.hash);
+})();
+</script>
+<script>
+/* The text size: the page follows the slider as it moves; the browser keeps the choice for this site only. */
+(function(){
+'use strict';
+var K='zkvm-blog-size',root=document.documentElement,range=document.getElementById('size-range'),out=document.getElementById('size-out'),reset=document.getElementById('size-reset');
+if(!range)return;
+function apply(v,keep){
+  v=Math.max(85,Math.min(125,Math.round(v/5)*5));
+  range.value=String(v);out.textContent=v+'%';range.setAttribute('aria-valuetext',v+'%');
+  if(v===100)root.style.removeProperty('font-size');else root.style.fontSize=v+'%';
+  if(keep){try{if(v===100)localStorage.removeItem(K);else localStorage.setItem(K,String(v));}catch(e){}}
+}
+var start=100;try{var z=+localStorage.getItem(K);if(z>=85&&z<=125)start=z;}catch(e){}
+apply(start,false);
+range.addEventListener('input',function(){apply(+range.value,true);});
+reset.addEventListener('click',function(){apply(100,true);range.focus();});
 })();
 </script>
 </body>
