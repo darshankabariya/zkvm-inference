@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Which model answered? Verifiable inference in a general-purpose zkVM</title>
+<title>A general-purpose prover for LLM replies: zkvm-inference</title>
 <meta name="description" content="Why verifiable inference exists, the existing work, and what zkvm-inference built and measured: two language models proved end to end in a general-purpose zkVM, with proofs a laptop can check. Research code, slow, no security claim yet.">
 <meta name="color-scheme" content="light dark">
 <meta property="og:type" content="article">
-<meta property="og:title" content="Which model answered? A proof you can check on a laptop">
+<meta property="og:title" content="A general-purpose prover for LLM replies, with proofs a laptop can check">
 <meta property="og:description" content="Research code that proves which model gave a reply, in a general-purpose zkVM. Two models proved end to end; slow; no security claim yet.">
 <meta property="og:url" content="https://darshankabariya.github.io/zkvm-inference/blog/">
 <meta property="og:image" content="https://darshankabariya.github.io/zkvm-inference/blog/pipeline-1200x675.png">
@@ -16,13 +16,16 @@
 <meta property="og:image:alt" content="How one reply is proved: an untrusted host runs the integer model and writes every matrix product as a hint; a program in SP1's zkVM checks them; one proof of about 1.3 MB goes to a verifier on a laptop.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%233558e0'/%3E%3Cpath d='M4 8.5l2.6 2.6L12 5.5' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E">
-<script>try{var t=localStorage.getItem('zkvm-blog-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<script>try{var t=localStorage.getItem('zkvm-blog-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);var f=localStorage.getItem('zkvm-blog-font');if(f==='inter'||f==='serif')document.documentElement.setAttribute('data-font',f);}catch(e){}</script>
 <style>
 /* Layout: a quiet index on the left that follows the reader; one reading column; demos and figures on cards. */
 @font-face{font-family:"Outfit";src:url("fonts/outfit-300-700.woff2") format("woff2");font-weight:300 700;font-style:normal;font-display:swap}
 @font-face{font-family:"Lato";src:url("fonts/lato-400.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family:"Lato";src:url("fonts/lato-400-italic.woff2") format("woff2");font-weight:400;font-style:italic;font-display:swap}
 @font-face{font-family:"Lato";src:url("fonts/lato-700.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:"Inter";src:url("fonts/inter-400-700.woff2") format("woff2");font-weight:400 700;font-style:normal;font-display:swap}
+@font-face{font-family:"Source Serif 4";src:url("fonts/source-serif-4-400-700.woff2") format("woff2");font-weight:400 700;font-style:normal;font-display:swap}
+@font-face{font-family:"Source Serif 4";src:url("fonts/source-serif-4-400-700-italic.woff2") format("woff2");font-weight:400 700;font-style:italic;font-display:swap}
 :root{
   color-scheme:light;
   --bg:#f6f8fc;--dot:#dfe5ef;--surface:#ffffff;--ink:#1d2536;--muted:#5a6578;--line:#e1e7f0;--soft:#eef2f8;
@@ -49,6 +52,9 @@
     --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.25);
     color-scheme:dark;
 }
+:root[data-font="inter"]{--head:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root[data-font="serif"]{--head:"Source Serif 4",Georgia,"Times New Roman",serif;--body:"Source Serif 4",Georgia,"Times New Roman",serif}
+:root[data-font="serif"] body{font-size:1.08rem}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:1.2rem}
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
@@ -65,8 +71,16 @@ code,pre{font-family:var(--mono);font-size:.84em}
 code{background:var(--soft);padding:.1em .34em;border-radius:4px}
 .progress{position:fixed;inset:0 0 auto 0;height:3px;z-index:30;background:transparent}
 .progress span{display:block;height:100%;width:0;background:var(--accent)}
-.theme{position:fixed;top:.8rem;right:1.1rem;z-index:35;display:inline-flex;align-items:center;gap:.45rem;min-height:40px;padding:.4rem .85rem;border-radius:999px;box-shadow:var(--shadow);font-size:.84rem}
-.theme svg{width:1.05rem;height:1.05rem;flex:none}
+.tools{position:fixed;top:.8rem;right:1.1rem;z-index:35;display:flex;gap:.5rem;align-items:flex-start}
+.tool{display:inline-flex;align-items:center;gap:.45rem;min-height:40px;padding:.4rem .85rem;border-radius:999px;box-shadow:var(--shadow);font-size:.84rem}
+.tool svg{width:1.05rem;height:1.05rem;flex:none}
+.aa{font:600 .95rem/1 var(--head)}
+.font-pick{position:relative}
+.font-menu{position:absolute;right:0;top:calc(100% + .4rem);min-width:12.5rem;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:.35rem;display:grid;gap:.15rem}
+.font-menu[hidden]{display:none}
+.font-menu button{font-size:.95rem;line-height:1.2;text-align:left;padding:.6rem .7rem;min-height:40px;border:0;border-radius:8px;background:none;color:var(--ink);cursor:pointer}
+.font-menu button:hover{background:var(--soft)}
+.font-menu button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);font-weight:600}
 .theme .sun,.theme[data-mode=dark] .moon{display:none}
 .theme[data-mode=dark] .sun{display:block}
 /* the figures are pictures with their own light and dark colours; they follow color-scheme, which the choice sets */
@@ -92,10 +106,8 @@ section>.col>h2{padding-top:.2rem}
 .hero{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:1.7rem 1.7rem 1.3rem;max-width:49rem;position:relative;overflow:hidden}
 .hero::after{content:"";position:absolute;right:-5rem;top:-6rem;width:17rem;height:17rem;border-radius:50%;background:var(--accent-soft);opacity:.75;pointer-events:none}
 .hero>*{position:relative;z-index:1}
-.sub{font-size:1.08rem;color:var(--muted);margin:0 0 1rem;max-width:40rem}
-.chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 1.1rem;padding:0;list-style:none;font:500 .8rem/1.2 var(--head)}
-.chips li{padding:.32rem .65rem;border-radius:999px;background:var(--soft);color:var(--ink)}
-.chips li.warn{background:var(--proj-soft);color:var(--proj)}
+.hero h2.q{font-size:1.02rem;margin:1rem 0 .25rem;color:var(--accent)}
+.sub{font-size:1.02rem;color:var(--ink);margin:0 0 .4rem;max-width:42rem}
 .flow{position:relative;display:grid;grid-template-columns:repeat(5,1fr);gap:.4rem;margin:1.3rem 0 .4rem}
 .flow::before{content:"";position:absolute;left:10%;right:10%;top:1.1rem;height:2px;background:var(--line)}
 .flow-dot{position:absolute;top:calc(1.1rem - 4px);left:10%;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--accent-soft);animation:travel 7s linear infinite}
@@ -104,10 +116,12 @@ section>.col>h2{padding-top:.2rem}
 .flow div i{display:grid;place-items:center;width:2.2rem;height:2.2rem;margin:0 auto .4rem;border-radius:50%;background:var(--surface);border:2px solid var(--line);font-style:normal;color:var(--muted);animation:lit 7s linear infinite;animation-delay:var(--d)}
 @keyframes lit{0%,9%{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}17%,100%{border-color:var(--line);background:var(--surface);color:var(--muted)}}
 .flow div small{display:block;color:var(--muted);font-weight:400;font-size:.74rem}
-.facts{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem;margin:1.2rem 0 0;padding:0;list-style:none}
-.facts li{background:var(--soft);border-radius:10px;padding:.6rem .7rem;font-size:.8rem;line-height:1.35;color:var(--muted)}
+.feats{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin:1.2rem 0 0;padding:0;list-style:none}
+.feats li{background:var(--soft);border-radius:10px;padding:.7rem .8rem;font-size:.84rem;line-height:1.5;color:var(--muted)}
+.feats b{display:block;font:600 .98rem/1.3 var(--head);color:var(--ink);margin-bottom:.25rem}
+.status-line{font-size:.9rem;margin:.8rem 0 0;padding:.55rem .75rem;border-radius:10px;background:var(--proj-soft)}
+.status-line strong{color:var(--proj)}
 .facts-note{font-size:.8rem;line-height:1.45;color:var(--muted);margin:.6rem 0 0}
-.facts b{display:block;font:600 1rem/1.25 var(--head);color:var(--ink)}
 
 /* figures and benches */
 .figure,.bench{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);margin:1.4rem 0 1.6rem;max-width:49rem}
@@ -263,11 +277,14 @@ footer{margin-top:3rem;padding-top:1.3rem;border-top:1px solid var(--line);font-
 footer p{margin:0 0 .75rem}
 noscript p{background:var(--proj-soft);padding:.6rem .8rem;border-radius:10px}
 
+@media (max-width:72rem) and (min-width:58.01rem){.feats{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:58rem){
   .shell{grid-template-columns:1fr}
-  .theme{top:.5rem;right:.7rem;width:40px;padding:0;justify-content:center;box-shadow:none}
-  .theme span{display:none}
-  .side{position:sticky;top:0;z-index:20;height:auto;max-height:100vh;padding:.55rem 3.9rem .55rem 1rem;background:var(--bg);border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 .8rem}
+  .tools{top:.5rem;right:.7rem;gap:.35rem}
+  .tool{width:40px;padding:0;justify-content:center;box-shadow:none}
+  .tool .tl{display:none}
+  #toc-toggle{padding:.45rem .7rem}
+  .side{position:sticky;top:0;z-index:20;height:auto;max-height:100vh;padding:.55rem 6.4rem .55rem 1rem;background:var(--bg);border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 .8rem}
   .brand{margin:0}
   .side-note,.side-links{display:none}
   #toc-toggle{display:inline-flex;align-items:center;min-height:40px}
@@ -276,7 +293,7 @@ noscript p{background:var(--proj-soft);padding:.6rem .8rem;border-radius:10px}
   .side.open .side-links{display:flex;flex-wrap:wrap;gap:.4rem 1rem;grid-column:1/-1;margin:0;padding:.6rem 0 .4rem}
   main{padding:1.2rem 1rem 2.5rem}
   html{scroll-padding-top:4.2rem}
-  .facts{grid-template-columns:repeat(2,1fr)}
+  .feats{grid-template-columns:1fr}
   .kinds,.cards{grid-template-columns:1fr}
   .hero{padding:1.25rem 1.1rem 1.1rem}
   .flow div small{display:none}
@@ -287,7 +304,17 @@ noscript p{background:var(--proj-soft);padding:.6rem .8rem;border-radius:10px}
 </head>
 <body>
 <div class="progress" aria-hidden="true"><span id="progress"></span></div>
-<button class="btn theme" type="button" id="theme" data-mode="light" aria-label="Switch to dark mode"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7"/></g></svg><span id="theme-label">Dark mode</span></button>
+<div class="tools">
+  <div class="font-pick">
+    <button class="btn tool" type="button" id="font-btn" aria-haspopup="true" aria-expanded="false" aria-controls="font-menu" aria-label="Choose a font"><span class="aa" aria-hidden="true">Aa</span><span class="tl">Font</span></button>
+    <div class="font-menu" id="font-menu" hidden>
+      <button type="button" data-font="default" aria-pressed="true" style="font-family:'Outfit',sans-serif">Outfit and Lato</button>
+      <button type="button" data-font="inter" aria-pressed="false" style="font-family:'Inter',sans-serif">Inter</button>
+      <button type="button" data-font="serif" aria-pressed="false" style="font-family:'Source Serif 4',serif">Source Serif</button>
+    </div>
+  </div>
+  <button class="btn tool theme" type="button" id="theme" data-mode="light" aria-label="Switch to dark mode"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7"/></g></svg><span class="tl" id="theme-label">Dark mode</span></button>
+</div>
 <div class="shell">
 
 <aside class="side" id="side">
@@ -296,6 +323,7 @@ noscript p{background:var(--proj-soft);padding:.6rem .8rem;border-radius:10px}
   <p class="side-note">Research code. No security claim yet.</p>
   <nav class="toc" id="toc" aria-label="On this page">
     <ol>
+      <li><a href="#limits">Limits, and the roadmap</a></li>
       <li><a href="#why">Why this idea</a></li>
       <li><a href="#work">The existing work</a></li>
       <li><a href="#idea">Our idea</a></li>
@@ -320,16 +348,12 @@ noscript p{background:var(--proj-soft);padding:.6rem .8rem;border-radius:10px}
 <main id="top">
 
 <header class="hero">
-  <p class="kicker">Verifiable inference in a general-purpose zkVM</p>
-  <h1>Which model answered?<br>A proof you can check on a laptop</h1>
-  <p class="sub">You send a prompt to a language model through an API. A reply comes back. Nothing in the reply says which model wrote it. zkvm-inference is research code that aims to add the missing evidence: a proof that this model gave this reply to this prompt, in a file of about 1.3 MB that a laptop with no GPU can check in under a second, once the verifier is built. Today the model that is proved is an integer version of the real one.</p>
-  <ul class="chips" aria-label="Status">
-    <li class="warn">Research code: no security claim yet</li>
-    <li>Two models proved end to end</li>
-    <li>Unaudited</li>
-    <li>Greedy replies only</li>
-    <li>Not built to hide the weights</li>
-  </ul>
+  <p class="kicker">zkvm-inference</p>
+  <h1>A general-purpose prover for LLM replies, with proofs a laptop can check</h1>
+  <h2 class="q">What is verifiable inference?</h2>
+  <p class="sub">When you call a language model through an API, you get a reply and no evidence behind it. The provider could serve another model, or a smaller and cheaper one, and still charge for the one you asked for. Verifiable inference answers this with a proof: a file that names the model, the prompt and the reply, which anyone can check without the model's weights and without a GPU.</p>
+  <h2 class="q">What is zkvm-inference?</h2>
+  <p class="sub">One way to build it, and its bet is generality. The model runs as an ordinary program in a general-purpose zkVM (SP1, unchanged), so the aim is one tool for any model rather than one prover per model. A proof is a file of about 1.3 MB that a laptop verifies in under a second. Two models are proved end to end so far, GPT-2 124M and Gemma 3 270M, as integer versions, and one proof of each is published for you to check.</p>
   <div class="flow" aria-hidden="true">
     <span class="flow-dot"></span>
     <div><i style="--d:0s">1</i>Prompt<small>public</small></div>
@@ -338,19 +362,46 @@ noscript p{background:var(--proj-soft);padding:.6rem .8rem;border-radius:10px}
     <div><i style="--d:4.2s">4</i>Proof<small>about 1.3 MB</small></div>
     <div><i style="--d:5.6s">5</i>Laptop<small>verifies</small></div>
   </div>
-  <ul class="facts">
-    <li><b>GPT-2 124M, Gemma 3 270M</b>the two models, each as an integer version; fidelity <span class="fig" data-g="derived">98.13 %</span> and <span class="fig" data-g="derived">95.85 %</span> (derived)</li>
-    <li><b><span class="fig" data-g="measured">41.4 min</span> <span class="fig" data-g="measured">72.3 min</span></b>to prove one reply of 512 + 512 tokens, on one NVIDIA L40S each (measured, one proof each)</li>
-    <li><b><span class="fig" data-g="measured">0.55 s</span> <span class="fig" data-g="measured">0.36 s</span></b>to verify each proof on a laptop, no GPU (measured)</li>
-    <li><b><span class="fig" data-g="derived">80,200x</span> <span class="fig" data-g="derived">111,000x</span></b>times the GPU time of serving that reply (derived; one request proved alone)</li>
+  <ul class="feats">
+    <li><b>General purpose</b>The model is just a program, and an unchanged zkVM, SP1, proves it. A new model is a new program, not a new prover: so far, adding the second model added lines to the shared code and changed no existing line.</li>
+    <li><b>Fast to verify</b><span class="fig" data-g="measured">0.36 s</span> for each of the two published proofs, on an Apple M4 Pro laptop (measured, one run each), after a one-time build of each verifier (<span class="fig" data-g="measured">19.86 s</span> and <span class="fig" data-g="measured">17.23 s</span>). No GPU, no weights. Each proof is <span class="fig" data-g="measured">1.28 MB</span>.</li>
+    <li><b>Proofs you can check today</b>Two real proofs are published. One script downloads and verifies them: the whole run took <span class="fig" data-g="measured">39.51 s</span> on an Apple M4 Pro laptop (measured, one run, Rust crates already downloaded). <a href="#use">Try it</a>.</li>
+    <li><b>A clear roadmap</b>Four stages, two of them done. Today a proof costs <span class="fig" data-g="derived">80,200x</span> (GPT-2 124M) and <span class="fig" data-g="derived">111,000x</span> (Gemma 3 270M) the GPU time of serving the reply (derived); the target is 10,000x or less. Each item that is next has a goal, an exit test, a stop rule and a cap in GPU-hours.</li>
+    <li><b>Every number graded</b>Each number is marked measured, derived or projected, and has a record or a script behind it. If one does not match its record, that is a bug to report.</li>
+    <li><b>Open</b>Open source, under MIT or Apache-2.0. The work continues in public: issues and Discussions are open, and a review of the check is the help that counts most.</li>
   </ul>
-  <p class="facts-note">In each pair, GPT-2 124M comes first and Gemma 3 270M second. The two are not a comparison: they differ in model, program and machine. The cautions are with the <a href="#cost">results</a>.</p>
+  <p class="facts-note">The figures of the two models are not a comparison: they differ in model, program and machine. Each multiple is of one request of 512 + 512 tokens, proved alone. GPT-2 124M's 80,200x is of an earlier proof than the published one, which stands at <span class="fig" data-g="derived">9.32 × 10<sup>4</sup></span> on its machine (derived). The cautions are with the <a href="#cost">results</a>.</p>
+  <p class="status-line"><strong>Research code, unaudited: no security claim yet.</strong> <a href="#limits">The limits today, and what the roadmap says of each</a></p>
   <noscript><p>The demos on this page need JavaScript. The text, the figures and the numbers do not.</p></noscript>
 </header>
 
+<section id="limits"><div class="col">
+  <h2>Limits today, and what the roadmap says of each</h2>
+  <p>This is research code, and it says so. Each limit below is stated in the repository, and the roadmap says which of them comes next.</p>
+</div>
+  <div class="bench reveal">
+  <div class="scroll" style="margin:0">
+  <table>
+    <thead><tr><th style="width:48%">Limit today</th><th>What the roadmap does about it</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Slow.</strong> A proof costs <span class="fig" data-g="derived">80,200x</span> (GPT-2 124M) and <span class="fig" data-g="derived">111,000x</span> (Gemma 3 270M) the GPU time of serving the reply (derived). The target is 10,000x or less</td><td>Next: the inner-product precompile of stage 3, in a fork of SP1, in public: <span class="fig" data-g="projected">63,800x and 80,500x</span> at best (projected, if proving time follows prover gas). Later: stage 4, a tensor unit, not estimated yet</td></tr>
+      <tr><td><strong>No security claim.</strong> The check's argument is a sketch that nobody outside the project has reviewed, and the code is unaudited</td><td>Next: a written soundness argument, read by someone outside the project (<a href="https://github.com/darshankabariya/zkvm-inference/issues/34">issue #34</a>). An outside review of the code is not scheduled. No security claim is made anywhere</td></tr>
+      <tr><td><strong>An integer model.</strong> What is proved is an integer version of each model, not the float one. It picks the float model's top token at <span class="fig" data-g="derived">98.13 %</span> (GPT-2 124M) and <span class="fig" data-g="derived">95.85 %</span> (Gemma 3 270M) of the positions of 20 short prompts (derived). A proof covers only the integer model's reply, so a provider must serve that model, and serving it at speed has not been tried</td><td>Next: measure both integer models against the fidelity gate of the inference-proofs benchmark. Later: the time to serve the integer models on a GPU</td></tr>
+      <tr><td><strong>Two small models so far.</strong></td><td>Next: a third architecture (<a href="https://github.com/darshankabariya/zkvm-inference/issues/31">issue #31</a>). Later: larger models, one layer per proof</td></tr>
+      <tr><td><strong>No listing on the inference-proofs benchmark.</strong> The multiples here are this repository's own, with serving on one L40S (the benchmark serves on H200s)</td><td>Later: a benchmark adapter</td></tr>
+      <tr><td><strong>One zkVM, and NVIDIA GPUs only.</strong></td><td>A second zkVM is not scheduled. Proving on other GPUs is not on the roadmap</td></tr>
+      <tr><td><strong>Greedy replies only.</strong> Replies sampled with a temperature are not proved</td><td>Not on the roadmap</td></tr>
+      <tr><td><strong>Not built to hide the weights.</strong> The verifier never sees them, but there is no zero knowledge</td><td>An open decision: is hiding the weights in scope? (<a href="https://github.com/darshankabariya/zkvm-inference/issues/35">issue #35</a>)</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="note">The roadmap, with a goal, an exit test, a stop rule and a cap for each item that is next: <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/plan/ROADMAP.md">plan/ROADMAP.md</a>.</p>
+  </div>
+</section>
+
 <section id="why"><div class="col">
   <h2>Why this idea: you pay for one model, and cannot see which one answers</h2>
-  <p>A provider sells access to a large model. Serving a smaller one costs less. If the provider swaps it in and still bills for the large one, what do you see? A reply, and a bill. Try to tell which model is behind each reply.</p>
+  <p>Serving a smaller model costs a provider less. If it swaps one in and still bills for the large one, what do you see? A reply, and a bill. Try to tell which model is behind each reply.</p>
 </div>
   <div class="bench reveal" id="swap">
     <div class="bench-head"><h3>Who answered this request?</h3><span class="tag" id="swap-round">Request 1 of 5</span></div>
@@ -367,7 +418,7 @@ noscript p{background:var(--proj-soft);padding:.6rem .8rem;border-radius:10px}
     <p class="note">An illustration, not an experiment: the replies are made up, and both "models" on this page draw from the same list.</p>
   </div>
 <div class="col">
-  <p>A user who calls a model through an API gets an answer and no evidence behind it. Verifiable inference answers this with a proof: a file that names the model (by a commitment to its weights), the prompt and the reply. Anyone can check it, without the weights and without a GPU.</p>
+  <p>That is the gap a proof is meant to fill. It names one exact weights file by its hash, which you compare with the commitment the provider published, and it names the prompt and the reply, token by token.</p>
   <p>The future is many models. One organisation may call several, from data centres and resellers alike, and a prover built for one model is one more system to integrate and trust each time. That is the reason for the question this project asks: can the prover stay the same when the model changes, and what does that cost?</p>
 </div></section>
 
@@ -707,7 +758,7 @@ crates/verifier/target/release/intgpt2-verify --proof reply.proof --request requ
   <p><strong>The numbers.</strong> Every figure of the project on this page is from the repository's <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/README.md">README</a>, <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/RESULTS.md">RESULTS.md</a> or <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/INTEGRATION.md">INTEGRATION.md</a>, with its grade, and each has a record behind it. The counts inside the toy check are the toy's own arithmetic.</p>
   <p><strong>The models and their terms.</strong> GPT-2 124M was released by OpenAI under its <a href="https://github.com/openai/gpt-2/blob/9b63575ef42771a015060c964af2c3da4cf7c8ab/LICENSE">Modified MIT License</a>. Gemma 3 270M is Google's model, released under the <a href="https://ai.google.dev/gemma/terms">Gemma Terms of Use</a> and the <a href="https://ai.google.dev/gemma/prohibited_use_policy">Gemma Prohibited Use Policy</a>; the repository's <code>scripts/m10-setup.sh</code> downloads it, and whoever runs that script is bound by those terms. No weights of either model are in the repository. Naming a model says which model was proved, and suggests no endorsement by its maker.</p>
   <p>This project is independent. It is not affiliated with or endorsed by any project, company or system named on this page.</p>
-  <p>The code is licensed under either of Apache-2.0 or MIT. The typefaces are Outfit and Lato, each under the SIL Open Font License, served from this site (<a href="https://github.com/darshankabariya/zkvm-inference/blob/main/docs/blog/fonts/README.md">their notices</a>). This page sets no cookies and asks no other site for anything. If you switch between light and dark, your browser keeps that choice for this page, and nothing else is kept.</p>
+  <p>The code is licensed under either of Apache-2.0 or MIT. The typefaces are Outfit, Lato, Inter and Source Serif 4, each under the SIL Open Font License, served from this site (<a href="https://github.com/darshankabariya/zkvm-inference/blob/main/docs/blog/fonts/README.md">their notices</a>). This page sets no cookies and asks no other site for anything. If you switch between light and dark, or choose a typeface, your browser keeps those two choices for this site, and nothing else is kept.</p>
 </footer>
 
 </main>
@@ -746,6 +797,22 @@ themeBtn.addEventListener('click',function(){
 });
 if(sysDark){if(sysDark.addEventListener)sysDark.addEventListener('change',themeShow);else if(sysDark.addListener)sysDark.addListener(themeShow);}
 themeShow();
+
+/* The typeface: three to choose from; the choice is kept in this browser only. */
+var fontBtn=$('#font-btn'),fontMenu=$('#font-menu'),fontItems=$$('#font-menu button');
+function fontNow(){return root.getAttribute('data-font')||'default';}
+function fontShow(){fontItems.forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-font')===fontNow()?'true':'false');});}
+function fontOpen(open){fontMenu.hidden=!open;fontBtn.setAttribute('aria-expanded',open?'true':'false');}
+fontBtn.addEventListener('click',function(){fontOpen(fontMenu.hidden);});
+fontItems.forEach(function(b){b.addEventListener('click',function(){
+  var f=b.getAttribute('data-font');
+  if(f==='default')root.removeAttribute('data-font');else root.setAttribute('data-font',f);
+  try{localStorage.setItem('zkvm-blog-font',f);}catch(e){}
+  fontShow();fontOpen(false);fontBtn.focus({preventScroll:true});
+});});
+document.addEventListener('click',function(e){if(!fontMenu.hidden&&!e.target.closest('.font-pick'))fontOpen(false);});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!fontMenu.hidden){fontOpen(false);fontBtn.focus({preventScroll:true});}});
+fontShow();
 
 /* The index: which section is being read, the progress line, and the menu on a phone. */
 var side=$('#side'),toggle=$('#toc-toggle'),links=$$('#toc a'),bar=$('#progress');
