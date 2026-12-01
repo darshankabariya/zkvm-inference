@@ -92,6 +92,7 @@ section>.col>h2{padding-top:.2rem}
 .flow div small{display:block;color:var(--muted);font-weight:400;font-size:.74rem}
 .facts{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem;margin:1.2rem 0 0;padding:0;list-style:none}
 .facts li{background:var(--soft);border-radius:10px;padding:.6rem .7rem;font-size:.8rem;line-height:1.35;color:var(--muted)}
+.facts-note{font-size:.8rem;line-height:1.45;color:var(--muted);margin:.6rem 0 0}
 .facts b{display:block;font:600 1rem/1.25 var(--head);color:var(--ink)}
 
 /* figures and benches */
@@ -304,7 +305,7 @@ noscript p{background:var(--proj-soft);padding:.6rem .8rem;border-radius:10px}
 <header class="hero">
   <p class="kicker">Verifiable inference in a general-purpose zkVM</p>
   <h1>Which model answered?<br>A proof you can check on a laptop</h1>
-  <p class="sub">You send a prompt to a language model through an API. A reply comes back. Nothing in the reply says which model wrote it. zkvm-inference is research code that adds the missing evidence: a proof that this model gave this reply to this prompt, in a file of about 1.3 MB that a laptop with no GPU can check in under a second, once the verifier is built. Today the model that is proved is an integer version of the real one.</p>
+  <p class="sub">You send a prompt to a language model through an API. A reply comes back. Nothing in the reply says which model wrote it. zkvm-inference is research code that aims to add the missing evidence: a proof that this model gave this reply to this prompt, in a file of about 1.3 MB that a laptop with no GPU can check in under a second, once the verifier is built. Today the model that is proved is an integer version of the real one.</p>
   <ul class="chips" aria-label="Status">
     <li class="warn">Research code: no security claim yet</li>
     <li>Two models proved end to end</li>
@@ -321,11 +322,12 @@ noscript p{background:var(--proj-soft);padding:.6rem .8rem;border-radius:10px}
     <div><i style="--d:5.6s">5</i>Laptop<small>verifies</small></div>
   </div>
   <ul class="facts">
-    <li><b>GPT-2 124M, Gemma 3 270M</b>the two models, each as an integer version</li>
-    <li><b><span class="fig" data-g="measured">41.4 min</span> <span class="fig" data-g="measured">72.3 min</span></b>to prove one reply of 512 + 512 tokens (measured)</li>
-    <li><b><span class="fig" data-g="measured">0.55 s</span> <span class="fig" data-g="measured">0.36 s</span></b>to verify on a laptop, no GPU (measured)</li>
-    <li><b><span class="fig" data-g="derived">80,200x</span> <span class="fig" data-g="derived">111,000x</span></b>the GPU time of serving the reply (derived)</li>
+    <li><b>GPT-2 124M, Gemma 3 270M</b>the two models, each as an integer version; fidelity <span class="fig" data-g="derived">98.13 %</span> and <span class="fig" data-g="derived">95.85 %</span> (derived)</li>
+    <li><b><span class="fig" data-g="measured">41.4 min</span> <span class="fig" data-g="measured">72.3 min</span></b>to prove one reply of 512 + 512 tokens, on one NVIDIA L40S each (measured, one proof each)</li>
+    <li><b><span class="fig" data-g="measured">0.55 s</span> <span class="fig" data-g="measured">0.36 s</span></b>to verify each proof on a laptop, no GPU (measured)</li>
+    <li><b><span class="fig" data-g="derived">80,200x</span> <span class="fig" data-g="derived">111,000x</span></b>times the GPU time of serving that reply (derived; one request proved alone)</li>
   </ul>
+  <p class="facts-note">In each pair, GPT-2 124M comes first and Gemma 3 270M second. The two are not a comparison: they differ in model, program and machine. The cautions are with the <a href="#cost">results</a>.</p>
   <p class="byline">Darshan Kabariya, 1 Dec 2026. It is slow: a proof costs about 10^5 times the GPU time of serving the reply (derived). This page says how it works, what was measured, and what a proof does not show.</p>
   <noscript><p>The demos on this page need JavaScript. The text, the figures and the numbers do not.</p></noscript>
 </header>
@@ -349,22 +351,22 @@ noscript p{background:var(--proj-soft);padding:.6rem .8rem;border-radius:10px}
     <p class="note">An illustration, not an experiment: the replies are made up, and both "models" on this page draw from the same list.</p>
   </div>
 <div class="col">
-  <p>With real models a careful tester may find differences over many requests. But a single reply carries no evidence of where it came from. Verifiable inference answers this with a proof: a file that names the model (by a commitment to its weights), the prompt and the reply. Anyone can check it, without the weights and without a GPU.</p>
+  <p>A user who calls a model through an API gets an answer and no evidence behind it. Verifiable inference answers this with a proof: a file that names the model (by a commitment to its weights), the prompt and the reply. Anyone can check it, without the weights and without a GPU.</p>
   <p>The future is many models. One organisation may call several, from data centres and resellers alike, and a prover built for one model is one more system to integrate and trust each time. That is the reason for the question this project asks: can the prover stay the same when the model changes, and what does that cost?</p>
 </div></section>
 
 <section id="work"><div class="col">
   <h2>The existing work</h2>
-  <p>Proving a model's output is an active field, and none of the ideas on this page is new. This is what the project read before building; it is not exhaustive, and closed work is invisible. Three kinds of prover exist for model inference.</p>
+  <p>Proving a model's output is an active field, and none of the ideas on this page is new. This is what a search of 20 Nov 2026 and later reading found; it is not exhaustive, and closed work is invisible. Three kinds of prover exist for model inference.</p>
 </div>
   <div class="kinds reveal">
     <div class="kind"><h3>A prover for one model</h3><p>Proves one architecture, built by hand.</p><p>A new model needs a new prover, or a large rewrite.</p></div>
-    <div class="kind"><h3>A library of operations</h3><p>Proves any model built from the operations it supports.</p><p>A new model needs new code for each operation the library lacks.</p></div>
-    <div class="kind here"><h3>A general-purpose zkVM</h3><p>Proves any program.</p><p>A new model needs nothing in the prover: the model is a program. This project is here.</p></div>
+    <div class="kind"><h3>A library of operations</h3><p>Proves any model built from the operations it supports.</p><p>In general, a new model needs new code for each operation the library lacks.</p></div>
+    <div class="kind here"><h3>A general-purpose zkVM</h3><p>Proves any program.</p><p>A new model should need nothing in the prover: the model is a program. That is the thesis under test, and this project is here.</p></div>
   </div>
 <div class="col">
   <h3>Provers built for neural networks</h3>
-  <p>Several teams build them, among them Anthropic's <a href="https://github.com/anthropics/FlashProve">FlashProve</a>, <a href="https://github.com/sg-ai-safety-hub/zk-inference-prover">SASH</a> and Lagrange's <a href="https://github.com/Lagrange-Labs/deep-prove">DeepProve</a>. FlashProve and SASH are the two systems on the <a href="https://inferenceproofs.ai/checks">inference-proofs benchmark</a>. DeepProve's README lists GPT-2 and Gemma 3 among its confirmed working models, so the two models proved here have been proved by a purpose-built prover too. The library route also has EZKL, ZKTorch, zkPyTorch, JSTprove, LuminAIR and Remainder; of these, only EZKL's code was searched and DeepProve's README read here.</p>
+  <p>Several teams build them, among them Anthropic's <a href="https://github.com/anthropics/FlashProve">FlashProve</a>, <a href="https://github.com/sg-ai-safety-hub/zk-inference-prover">SASH</a> and Lagrange's <a href="https://github.com/Lagrange-Labs/deep-prove">DeepProve</a>. FlashProve and SASH are the two systems on the <a href="https://inferenceproofs.ai/checks">inference-proofs benchmark</a>; their code and documents were not read for this repository. DeepProve's README (read 27 Nov 2026) lists GPT-2 and Gemma 3 among its confirmed working models: its own account, not reproduced here, and which sizes of the two models it means was not read. Libraries of operations named in the search: EZKL, DeepProve, ZKTorch, zkPyTorch, JSTprove, LuminAIR and Remainder. EZKL's code was searched and DeepProve's README read; the documents of the other five were not read.</p>
   <h3>Tensor instructions in place of a processor</h3>
   <p><a href="https://arxiv.org/abs/2602.17452">Jolt Atlas</a> (ICME Labs) extends the Jolt proving system "by replacing the RISC-V instruction set architecture with ONNX computational graphs". It is the nearest built relative of this project's fourth stage.</p>
   <h3>Glue and coprocessor</h3>
@@ -372,9 +374,9 @@ noscript p{background:var(--proj-soft);padding:.6rem .8rem;border-radius:10px}
   <h3>The closest paper</h3>
   <p>Peigné-Lefebvre, Nguyen and Wang, <a href="https://arxiv.org/abs/2606.05433">"Zero knowledge verification for frontier AI training is possible"</a> (June 2026), describe a zkVM whose guest "does not re-execute, but verifies hints by calling precompiles". It targets training and floating-point arithmetic, and it is a blueprint with estimates. This project differs in three ways: inference rather than training; integer arithmetic, where the random-projection check applies; and a measured implementation on an existing zkVM.</p>
   <h3>The check, and integer models</h3>
-  <p>The check used here is Freivalds' (1977). It is standard inside circuits for machine learning: EZKL's code refers to it, and the open-source SASH prover refers to it throughout. Integer-only inference is a field of its own (I-BERT, FQ-ViT, I-LLM, on the scheme of Jacob et al.); the integer models here were defined from the same known parts.</p>
+  <p>The check used here is a variant of Freivalds' check (1977): the program derives the random numbers itself, and whether that keeps the guarantee is open. The check itself is standard inside circuits for machine learning: a code search finds it referred to in EZKL's code, and throughout the open-source SASH prover. Integer-only inference is a field of its own (I-BERT, FQ-ViT, I-LLM, on the scheme of Jacob et al.); the integer GPT-2 here was defined from the same known parts, and nothing in it is new.</p>
   <div class="callout">
-    <p><strong>What was not found</strong> (searched 20 Nov 2026): a guest library that checks matrix products by random projection on an unmodified general-purpose zkVM; a measured cost for a language model proved that way on a GPU; a matrix or inner-product precompile in SP1, OpenVM, RISC Zero, ZisK, Airbender or Jolt; any zkVM row on the inference-proofs benchmark. A search that finds nothing is not proof that nothing exists.</p>
+    <p><strong>What was not found</strong> (searched 20 Nov 2026): a guest library that checks matrix products by random projection on an unmodified general-purpose zkVM; a measured cost for a language model proved that way on a GPU; a matrix or inner-product precompile in SP1, OpenVM, RISC Zero, ZisK, Airbender or Jolt (checked for SP1 and OpenVM; not checked in detail for the others); any zkVM row on the inference-proofs benchmark. A search that finds nothing is not proof that nothing exists.</p>
     <p>So the contribution on offer is an implementation and a measurement, not an idea. The sources, with what was and was not read of each: <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/docs/03-prior-art.md">prior art</a>.</p>
   </div>
 </div></section>
@@ -388,7 +390,7 @@ noscript p{background:var(--proj-soft);padding:.6rem .8rem;border-radius:10px}
     <figcaption>What both models share, and the two ends that are swapped: the model, and the hardware that proves. <span class="swipe">Swipe sideways to see all of it.</span> <a href="../figures/one-prover.svg">Open the figure</a></figcaption>
   </figure>
 <div class="col">
-  <p>The thesis under test is generality: when a new model or architecture appears, the prover should not change. Cost is the obstacle, and the price of generality is speed. The rest of this page is how the cost was brought down so far, what it is today, and what a proof does and does not show.</p>
+  <p>The thesis under test is generality: when a new model or architecture appears, the prover should not change, or should change once and minimally. Two models are two models, not any model. Cost is the obstacle, and the price of generality is speed. The rest of this page is how the cost was brought down so far, what it is today, and what a proof does and does not show.</p>
 </div></section>
 
 <section id="pipeline"><div class="col">
@@ -609,7 +611,7 @@ scripts/verify-release.sh    <span class="dim"># downloads both proofs, checks t
   <p><code>VERIFIED</code> means SP1's verifier accepts the proof for the recorded program, and its public values are the claim: this model commitment, this prompt, this reply. A refusal shows only that one change was refused, and nothing about changes that were not tried.</p>
 
   <h3>Prove a reply yourself</h3>
-  <p>The prover, the verifier and the scripts for one GPU machine exist and were run; a service around them does not. The real models need an NVIDIA GPU; small synthetic models prove on a CPU, for testing. Once per model, convert the weights and publish the commitment. Then, for each request:</p>
+  <p>The prover, the verifier and the scripts for one GPU machine exist and were run; a service around them does not. The real models need an NVIDIA GPU; small synthetic models prove on a CPU, for testing. Once per model, convert the weights and publish the commitment. Then, for each request (the example is a short one, 16 + 16 tokens):</p>
 <pre class="term"><span class="dim"># a request: the prompt, and the integer model's own greedy reply</span>
 target/release/intgpt2 make-request --weights out/gpt2-int.bin --tokens tests/prompts/prompts.tokens.txt --id p01 --prompt 16 --new 16 > request.txt
 <span class="dim"># the hints: every matrix product of the forward pass, computed natively</span>
@@ -618,7 +620,7 @@ target/release/intgpt2 witness --weights out/gpt2-int.bin --request request.txt 
 crates/sp1/target/release/intgpt2-sp1 prove --prover cuda --weights out/gpt2-int.bin --request request.txt --hints hints.bin --proof reply.proof
 <span class="dim"># anyone, anywhere: verify against the commitment that was published</span>
 crates/verifier/target/release/intgpt2-verify --proof reply.proof --request request.txt --commitment &lt;the published commitment&gt;</pre>
-  <p style="margin-top:1rem">The weights and the hints never leave the prover's machine; the proof and the request are what a verifier gets. One proof can also cover a batch of 1 to 256 requests on one model. Set-up, and what each command needs: <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/INTEGRATION.md">INTEGRATION.md</a> and <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/BUILDING.md">BUILDING.md</a>.</p>
+  <p style="margin-top:1rem">The weights and the hints never leave the prover's machine; the proof and the request are what a verifier gets. One proof can also cover a batch of 1 to 256 requests on one model; whoever verifies one request of a batch needs every request of it. Set-up, and what each command needs: <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/INTEGRATION.md">INTEGRATION.md</a> and <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/BUILDING.md">BUILDING.md</a>.</p>
   <div class="scroll">
   <table>
     <thead><tr><th style="width:50%">Built</th><th>Not built</th></tr></thead>
@@ -644,7 +646,7 @@ crates/verifier/target/release/intgpt2-verify --proof reply.proof --request requ
       <tr><td>The research: question, baseline, designs, prior art, open questions</td><td><a href="https://github.com/darshankabariya/zkvm-inference/blob/main/docs/README.md">docs/</a></td></tr>
       <tr><td>What a proof states; the check; the two integer models (all drafts)</td><td><a href="https://github.com/darshankabariya/zkvm-inference/tree/main/specs">specs/</a></td></tr>
       <tr><td>The code</td><td><a href="https://github.com/darshankabariya/zkvm-inference/blob/main/crates/README.md">crates/</a></td></tr>
-      <tr><td>The plan, the decisions, what was done day by day</td><td><a href="https://github.com/darshankabariya/zkvm-inference/blob/main/plan/ROADMAP.md">plan/ROADMAP.md</a>, <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/research/log.md">research/log.md</a></td></tr>
+      <tr><td>The plan, the decisions, what was done day by day</td><td><a href="https://github.com/darshankabariya/zkvm-inference/blob/main/plan/ROADMAP.md">plan/ROADMAP.md</a>, <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/plan/DECISIONS.md">plan/DECISIONS.md</a>, <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/research/log.md">research/log.md</a></td></tr>
     </tbody>
   </table>
   </div>
@@ -659,8 +661,8 @@ crates/verifier/target/release/intgpt2-verify --proof reply.proof --request requ
     <li><b>Add a third model</b>The next test of "a new model is a new program" (so far, adding the second added lines to the shared code and changed no existing line). The steps are in <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/ADDING-A-MODEL.md">ADDING-A-MODEL.md</a>. <a href="https://github.com/darshankabariya/zkvm-inference/issues/31">Issue #31</a></li>
     <li><b>Make it cheaper: stage 3</b>The inner-product table, in a fork of SP1, in public. A review of the table's constraints by someone who knows SP1's machine would help most. <a href="https://github.com/darshankabariya/zkvm-inference/issues/32">Issue #32</a></li>
     <li><b>Think ahead: stage 4</b>Where do the tensors live: in the zkVM's memory, or in a committed store outside it? <a href="https://github.com/darshankabariya/zkvm-inference/issues/33">Issue #33</a></li>
-    <li><b>Decide a scope question</b>Is hiding the weights in scope for this prover? <a href="https://github.com/darshankabariya/zkvm-inference/issues/35">Issue #35</a></li>
-    <li><b>Check a number, or ask anything</b>Rerun a figure; if it does not match its record, open an issue. Questions go to <a href="https://github.com/darshankabariya/zkvm-inference/discussions">Discussions</a>.</li>
+    <li><b>Weigh in on a scope question</b>Is hiding the weights in scope for this prover? <a href="https://github.com/darshankabariya/zkvm-inference/issues/35">Issue #35</a></li>
+    <li><b>Check a number, or ask anything</b>Rerun a figure; if it does not match its record, open an issue. For a question, an issue is fine too, and so are <a href="https://github.com/darshankabariya/zkvm-inference/discussions">Discussions</a>.</li>
   </ul>
 <div class="col">
   <h3>How a change gets in</h3>
@@ -677,19 +679,19 @@ crates/verifier/target/release/intgpt2-verify --proof reply.proof --request requ
 <section id="faq"><div class="col">
   <h2>Questions people ask</h2>
 </div>
-  <details><summary>Can I rely on a VERIFIED proof today?</summary><p>For what it states, with its limits. VERIFIED means SP1's verifier accepts the proof for the recorded program, and its public values are the claim. It does not mean the check inside that program is sound: its specification is a draft, its argument a sketch, and the code is unaudited. No security claim is made.</p></details>
-  <details><summary>Why an integer version of the model?</summary><p>Every proof of inference runs an integer or quantised version of the model, so this project needs one too. The integer models here pick the float model's top token at 98.13 % (GPT-2 124M) and 95.85 % (Gemma 3 270M) of the positions of 20 short prompts, not at all of them. A proof is about the integer model's reply.</p></details>
+  <details><summary>Can I rely on a VERIFIED proof today?</summary><p>Not as a guarantee. VERIFIED means only that SP1's verifier accepts the proof for the recorded program, and that its public values are the claim. It does not mean the check inside that program is sound: its specification is a draft, its argument a sketch, and the code is unaudited. No security claim is made.</p></details>
+  <details><summary>Why an integer version of the model?</summary><p>Every proof of inference runs an integer or quantised version of the model, so this project needs one too. The integer models here pick the float model's top token at 98.13 % (GPT-2 124M) and 95.85 % (Gemma 3 270M) of the positions of 20 short prompts (derived), not at all of them. A proof is about the integer model's reply.</p></details>
   <details><summary>Could every reply be proved?</summary><p>Not at this cost. At about 10^5 times the cost of serving, the plan is spot checks: proofs of a few replies a day, picked at random after serving. That plan is not built or measured, and it is no security claim.</p></details>
   <details><summary>Does a proof hide the prompt, the reply or the weights?</summary><p>No. The prompt and the reply are public: they are part of the claim. The verifier never sees the weights, but the proof was not built to hide them. Whether hiding the weights is in scope is an open decision (<a href="https://github.com/darshankabariya/zkvm-inference/issues/35">issue #35</a>).</p></details>
-  <details><summary>What does a third model need?</summary><p>The check knows three kinds of product: a product with a weight matrix, the scores of an attention head, and the mix of a head. A decoder-only model made of those, with greedy decoding, needs no new check. Another kind of product, such as a convolution, needs a new check and has not been tried. <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/ADDING-A-MODEL.md">ADDING-A-MODEL.md</a> has the steps.</p></details>
-  <details><summary>Is any of this new?</summary><p>The ideas are not. Freivalds' check is from 1977, and the architecture has a name, glue and coprocessor. What the repository adds is a built and measured version on a general-purpose zkVM, for two real models.</p></details>
+  <details><summary>What does a third model need?</summary><p>The check knows three kinds of product: a product with a weight matrix, the scores of an attention head, and the mix of a head. A decoder-only model made of those, with greedy decoding, should need no new check, inside the limits of the first two models (int8 weight matrices, at most 1,024 positions). That has not been shown, since no third model was added. Another kind of product, such as a convolution, needs a new check and has not been tried. <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/ADDING-A-MODEL.md">ADDING-A-MODEL.md</a> has the steps.</p></details>
+  <details><summary>Is any of this new?</summary><p>The ideas are not. Freivalds' check is from 1977, and the architecture behind the stages not yet built has a name, glue and coprocessor. What the repository adds is a built and measured version on a general-purpose zkVM, for two real models.</p></details>
 </section>
 
 <footer>
   <p><strong>The numbers.</strong> Every figure of the project on this page is from the repository's <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/README.md">README</a>, <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/RESULTS.md">RESULTS.md</a> or <a href="https://github.com/darshankabariya/zkvm-inference/blob/main/INTEGRATION.md">INTEGRATION.md</a>, with its grade, and each has a record behind it. The counts inside the toy check are the toy's own arithmetic.</p>
   <p><strong>The models and their terms.</strong> GPT-2 124M was released by OpenAI under its <a href="https://github.com/openai/gpt-2/blob/9b63575ef42771a015060c964af2c3da4cf7c8ab/LICENSE">Modified MIT License</a>. Gemma 3 270M is Google's model, released under the <a href="https://ai.google.dev/gemma/terms">Gemma Terms of Use</a> and the <a href="https://ai.google.dev/gemma/prohibited_use_policy">Gemma Prohibited Use Policy</a>; the repository's <code>scripts/m10-setup.sh</code> downloads it, and whoever runs that script is bound by those terms. No weights of either model are in the repository. Naming a model says which model was proved, and suggests no endorsement by its maker.</p>
   <p>This project is independent. It is not affiliated with or endorsed by any project, company or system named on this page.</p>
-  <p>The code is licensed under either of Apache-2.0 or MIT. The typefaces are Outfit and Lato, each under the SIL Open Font License, served from this site (<a href="fonts/README.md">their notices</a>). This page sets no cookies and asks no other site for anything.</p>
+  <p>The code is licensed under either of Apache-2.0 or MIT. The typefaces are Outfit and Lato, each under the SIL Open Font License, served from this site (<a href="https://github.com/darshankabariya/zkvm-inference/blob/main/docs/blog/fonts/README.md">their notices</a>). This page sets no cookies and asks no other site for anything.</p>
 </footer>
 
 </main>
