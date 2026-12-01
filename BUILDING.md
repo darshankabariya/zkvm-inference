@@ -24,6 +24,8 @@ LICENSE-MIT, LICENSE-APACHE   the licence: either, at your option
 CLAUDE.md        rules for AI coding assistants in this repository
 release/         for each release, the SHA-256 of the proof files published with it and its notes; the
                  proofs themselves are not tracked
+programs/        the two guest programs as built, each the file its program.txt records, so that crates/sp1
+                 builds without SP1's toolchain (programs/README.md, scripts/place-programs.sh)
 docs/            00 question and yardstick, 01 baseline, 02 designs, 03 prior art,
                  04 choice of zkVM, 05 open questions, 06 sources, FAQ, explainer.html;
                  docs/README.md is the research map: start there; figures/ holds the four figures of
@@ -128,7 +130,7 @@ without `sudo`.
 |---|---|---|
 | Python 3 | the cost model | any recent version; the scripts use only the standard library |
 | Rust, with `rustup` | all Rust code | https://rustup.rs ; SP1 6.10.0 needs Rust 1.91.1 or newer |
-| SP1 toolchain 6.10.0 | `spike/m0`; the guest of `crates/guest` and `crates/sp1`, which runs and proves it. Not for `crates/verifier` | `curl -L https://sp1up.succinct.xyz \| bash`, then `sp1up --version v6.10.0` |
+| SP1 toolchain 6.10.0 | `spike/m0`; the guest of `crates/guest` and `crates/sp1`, which runs and proves it. Not for `crates/verifier`; not for `crates/sp1` either when it is built with the tracked programs (`programs/README.md`) | `curl -L https://sp1up.succinct.xyz \| bash`, then `sp1up --version v6.10.0` |
 | `protoc` | building SP1's crates, for `spike/m0` and for `crates/sp1` | `scripts/install-protoc.sh`, or any `protoc` on your `PATH` |
 | `uv` | the Python environment of `convert/` | https://docs.astral.sh/uv/getting-started/installation/ |
 | Python environment, GPT-2 124M, the integer weights file | the integer GPT-2 | `scripts/m1-setup.sh`; with `--env-only` it makes the environment with NumPy alone, which is enough for `scripts/test-all.sh --quick` |

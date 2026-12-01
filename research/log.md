@@ -2368,3 +2368,18 @@ The roadmap's "Now", item 1. No program changed; nothing proved or rented.
 - **Also:** Discussions and private vulnerability reporting (`SECURITY.md`) turned on; five issues opened from the
   drafts of #29 (#31 to #35: a third model, Stage 3's table, Stage 4's tensors, Q8, Q11); a CI workflow for the CPU
   steps of `scripts/test-all.sh` (`.github/workflows/cpu-tests.yml`).
+
+## 1 Dec 2026: the two guest programs tracked, to build the prover without SP1's toolchain
+
+- **What:** `programs/intgpt2-guest` (206,464 bytes, SHA-256 `7a0edb48...08ae`) and `programs/intgemma3-guest`
+  (223,344 bytes, `452ebb60...20db`), the files built on the development machine for the programs of
+  `crates/verifier/program.txt` and `crates/verifier-gemma3/program.txt` (sizes and hashes measured; equal to both
+  records). `scripts/place-programs.sh` checks each against its `program.txt` and copies it where `crates/sp1`'s
+  build reads it; with `SP1_SKIP_PROGRAM_BUILD=true` that build then needs no `sp1up`. `scripts/m5-gpu-setup.sh`
+  did the same with the files of its bundle since M5.
+- **Why:** a machine without SP1's toolchain can now build the command that proves from a public commit, for
+  example a container that builds offline after one download stage. Neither file holds a weight, a hint, a proof
+  or a path of the machine that built it (`strings` found none; `crates/sp1/tests/program.rs` requires the last).
+- **Test:** `tests/programs/test_programs.py`, in step 9 of `scripts/test-all.sh` and in the CPU workflow: both
+  files against their records; the script accepts them, places them, and refuses a changed byte, a missing file
+  and an unknown option.
