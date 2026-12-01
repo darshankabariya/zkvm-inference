@@ -96,7 +96,6 @@ section>.col>h2{padding-top:.2rem}
 .chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 1.1rem;padding:0;list-style:none;font:500 .8rem/1.2 var(--head)}
 .chips li{padding:.32rem .65rem;border-radius:999px;background:var(--soft);color:var(--ink)}
 .chips li.warn{background:var(--proj-soft);color:var(--proj)}
-.byline{font-size:.86rem;color:var(--muted);margin:.9rem 0 0}
 .flow{position:relative;display:grid;grid-template-columns:repeat(5,1fr);gap:.4rem;margin:1.3rem 0 .4rem}
 .flow::before{content:"";position:absolute;left:10%;right:10%;top:1.1rem;height:2px;background:var(--line)}
 .flow-dot{position:absolute;top:calc(1.1rem - 4px);left:10%;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--accent-soft);animation:travel 7s linear infinite}
@@ -329,7 +328,7 @@ noscript p{background:var(--proj-soft);padding:.6rem .8rem;border-radius:10px}
     <li>Two models proved end to end</li>
     <li>Unaudited</li>
     <li>Greedy replies only</li>
-    <li>Not zero-knowledge</li>
+    <li>Not built to hide the weights</li>
   </ul>
   <div class="flow" aria-hidden="true">
     <span class="flow-dot"></span>
@@ -346,7 +345,6 @@ noscript p{background:var(--proj-soft);padding:.6rem .8rem;border-radius:10px}
     <li><b><span class="fig" data-g="derived">80,200x</span> <span class="fig" data-g="derived">111,000x</span></b>times the GPU time of serving that reply (derived; one request proved alone)</li>
   </ul>
   <p class="facts-note">In each pair, GPT-2 124M comes first and Gemma 3 270M second. The two are not a comparison: they differ in model, program and machine. The cautions are with the <a href="#cost">results</a>.</p>
-  <p class="byline">Darshan Kabariya, 1 Dec 2026. It is slow: a proof costs about 10^5 times the GPU time of serving the reply (derived). This page says how it works, what was measured, and what a proof does not show.</p>
   <noscript><p>The demos on this page need JavaScript. The text, the figures and the numbers do not.</p></noscript>
 </header>
 
