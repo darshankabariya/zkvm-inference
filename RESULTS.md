@@ -639,6 +639,22 @@ the recorded program (`crates/check/src/wide.rs`, the feature `sums-uint256`). C
   README states the best case of this projection only.
 - No security claim; the variant's figures are of SP1's executor, not proofs.
 
+The benchmark adapter, rehearsed, 2 Dec 2026 (UTC): item 6 of `plan/ROADMAP.md`, not a milestone. The adapter for
+the inference-proofs benchmark, a draft in a fork (https://github.com/darshankabariya/inference-proofs/pull/1,
+commit `25f6e5a7`), ran on one rented NVIDIA H200: the steps of its Dockerfile natively, then its subcommands on
+the full request of GPT-2 124M, with the prover bound to 15 CPUs as the benchmark's hosted jobs bind it. Outside
+the benchmark's harness and image. Record: [`research/runs/adapter-rehearsal.md`](research/runs/adapter-rehearsal.md);
+GPU-hours: `python3 -I model/adapter_rehearsal.py`.
+
+| Question | Result | Grade |
+|---|---|---|
+| Does the full request go through the adapter? | Yes: `setup`, `commit`, `prove`, `verify` (`accept`, with no GPU) and `perturb`, each at the first try | measured, one run |
+| How long did `prove` take? | 2,680.421 s, of which 2,653.367 s in SP1's prover; the proof has 1,276,763 bytes. One machine, set beside no other's | measured, one run |
+| How long did `verify` take? | 0.217 s, on the CPU, opening nothing of the model | measured, one run |
+| Is it what the development laptop gives? | The same reply at all 512 positions, and the same commitments of W and W' | measured, one run each |
+| Would it run in the benchmark's runner as it stands? | No, twice: SP1's executor used up to 3.34 GiB of `/dev/shm`, where the runner leaves Docker's 64 MB; and SP1 runs its native executor from `temp_dir()`, which the runner mounts `noexec` (`research/evidence/sp1-findings.md`, H18) | measured; the mounts read in a container with the runner's flags |
+| GPU-hours | 1.051 for the run; 1.603 for item 6 in all, 40 % of its cap of 4 | billed hours measured; the rest derived |
+
 ## The milestones, and the stage each belongs to
 
 `README.md` presents the work as four stages. The milestones are how it was done.
@@ -661,7 +677,7 @@ the recorded program (`crates/check/src/wide.rs`, the feature `sums-uint256`). C
 | M11 | all | 27 Nov 2026 | going public: the README by stages, the guides, the licence, the two proofs of the full request verified in a fresh clone | [M11](research/runs/M11-exit-test.md) |
 | M12 | 2 | 28 Nov 2026 | both programs changed: the check's pass over a weight matrix block after block, and several requests in one proof; proved on one machine with a control: Gemma 3 270M's short request in 0.705 times the time, a request of a batch of eight 4.7 to 4.9 times cheaper, no gain from a patched GPU server; the full requests in 3,185.269 s and 5,627.036 s on a slower machine, 9.93 x 10^4 and 1.27 x 10^5 times serving | [M12](research/runs/M12-exit-test.md) |
 | After M12 | 2 | 28 Nov 2026 | the full requests of the programs of M12 again, with SP1's released GPU server on a faster machine: 2,466.357 s and 4,340.115 s, 9.32 x 10^4 and 1.11 x 10^5 times serving; the proofs of the release | [full requests](research/runs/M12-full-requests.md) |
-
 | M13 | 3 | 29 Nov 2026 | the cost of an inner-product precompile: SP1's source read; the check's sums through SP1's 256-bit multiply-add, 0.856 and 0.847 times the cycles and 1.110 and 1.087 times the prover gas of the full requests; a dedicated table projected at 1.17 to 1.46 and 1.15 to 1.38 times less gas; not built | [M13](research/runs/M13-exit-test.md) |
+| Adapter rehearsal | 2 | 2 Dec 2026 (UTC) | item 6 rehearsed: the full request of GPT-2 124M through the benchmark's adapter (a draft in a fork) on one rented H200, outside the benchmark's harness: proved in 2,680.421 s with the prover on 15 CPUs, `accept` on a CPU in 0.217 s; two things its runner would stop, `/dev/shm` and a `noexec` `/tmp` | [rehearsal](research/runs/adapter-rehearsal.md) |
 
 Stage 4 has no milestone yet ([`plan/ROADMAP.md`](plan/ROADMAP.md)).

@@ -1438,3 +1438,27 @@ established.
 the proofs use is enough for a fork's verifier beside the padding of `from_map` (read, not tried); whether the keys
 of the clusters without a new table would stay valid; the GPU's time for a table traced on the CPU. That
 `c` and `d` may be the same place is read in the constraints and the executor, not proved by running a proof.
+
+### H18. Where SP1's native executor is written and run from (item 6 of the roadmap, the benchmark adapter)
+
+Read on 3 Dec 2026, after the adapter's rehearsal on one H200 (`research/runs/adapter-rehearsal.md`) found a file of
+SP1 written to `/tmp` and run from there. Read in the crate of release 6.10.0 as cargo's registry holds it, the
+version that `crates/sp1/Cargo.lock` pins: `sp1-core-executor-runner-6.10.0/src/lib.rs` (SHA-256
+`9372789be5f7ed120c8ee4b205c2a5a52688e5b3c66a4b74308850153fea155e`). Nothing of SP1 was built for this reading.
+
+| What | Where | Value |
+|---|---|---|
+| A path given at build time | `src/lib.rs`, 39 to 42 | if the build saw `SP1_CORE_RUNNER_OVERRIDE_BINARY`, the executor is that file, and nothing is written |
+| Otherwise, the file's name and folder | same file, 63 to 67 | `sp1-native-runner-bin-` and a hash of the embedded binary, in `std::env::temp_dir()` |
+| An existing file is trusted | same file, 69 to 72 | if a file of that name exists, it is used as it is |
+| How it is written | same file, 74 to 108 | the embedded bytes are written under a name with the process's id, made `0o755`, then renamed to the name above |
+
+- `std::env::temp_dir()` is `TMPDIR` when it is set, and `/tmp` otherwise, on Unix (asserted: the documentation of
+  Rust's standard library, https://doc.rust-lang.org/std/env/fn.temp_dir.html, read 3 Dec 2026).
+- In the rehearsal the file had 3,021,552 bytes, and a process named after it ran while proving (measured, one run).
+- **Consequence for the benchmark:** its runner mounts `/tmp` without the right to run programs (`noexec`; the
+  record above), so the prover needs `TMPDIR` pointed at a folder that allows it, or a build with
+  `SP1_CORE_RUNNER_OVERRIDE_BINARY`.
+
+**Not established.** Whether pointing `TMPDIR` elsewhere is enough under the benchmark's runner (not tried); what
+else of SP1 or its GPU server writes to `temp_dir()`.

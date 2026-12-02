@@ -50,7 +50,8 @@ jobs:
             "model/m3_checked.py --project" "model/m4_tamper.py" "model/m4_tamper.py --control" "model/m5_proof.py" \
             "model/serving.py" "model/m7_guest.py" "model/m10_gemma3.py" "model/m10_gemma3.py --runs" \
             "model/m10_gemma3.py --tamper" "model/m10_touched.py" "model/m12_stage2.py" "model/m12_stage2.py --touched" \
-            "model/m12_stage2.py --proofs" "model/m13_precompile.py" "model/public.py --check" "model/figures.py --check"; do
+            "model/m12_stage2.py --proofs" "model/m13_precompile.py" "model/adapter_rehearsal.py" "model/public.py --check" \
+            "model/figures.py --check"; do
             echo "python3 -I $c"
             python3 -I $c >/dev/null
           done
