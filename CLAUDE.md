@@ -65,7 +65,7 @@ file was made must be able to follow it.
 | `docs/` | research only: question, baseline, designs, prior art, choice of zkVM, open questions, sources, FAQ; `docs/figures/` from `model/figures.py` |
 | `specs/` | SPEC-0001 (the claim), SPEC-0002 (the check, Draft), SPEC-0003 (integer GPT-2), SPEC-0004 (integer Gemma 3, Draft). A change to any integer needs a new semantics identifier. |
 | `plan/` | `ROADMAP.md` (Now, Next, Later; the README's "Next" column summarises it, changed in the same pull request), `DECISIONS.md`, `ARCHITECTURE.md` (its "Data flow" numbers the guests' comments), `BUILD-PLAN.md` (a pointer to the milestone plans in git) |
-| `research/` | `log.md` (what was done and found, newest last), `evidence/` (readings of primary sources), `runs/` (one record per milestone exit test, plus `serving-time.md`, `M8-64x64.md`, `M12-full-requests.md`) |
+| `research/` | `log.md` (what was done and found, newest last), `evidence/` (readings of primary sources), `runs/` (one record per milestone exit test, plus `serving-time.md`, `M8-64x64.md`, `M12-full-requests.md`, `adapter-rehearsal.md`) |
 | `model/` | the scripts that derive every figure from the records |
 | `convert/` | Python: converters, NumPy and float references, fidelity reports, the Python oracle of the check |
 | `crates/` | the Rust prover; `crates/README.md` describes it |

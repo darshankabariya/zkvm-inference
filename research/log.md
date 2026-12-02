@@ -2383,3 +2383,26 @@ The roadmap's "Now", item 1. No program changed; nothing proved or rented.
 - **Test:** `tests/programs/test_programs.py`, in step 9 of `scripts/test-all.sh` and in the CPU workflow: both
   files against their records; the script accepts them, places them, and refuses a changed byte, a missing file
   and an unknown option.
+
+## 2 Dec 2026: item 6, the benchmark adapter rehearsed on one rented H200
+
+- **What:** the adapter for the inference-proofs benchmark, a draft in a fork
+  (https://github.com/darshankabariya/inference-proofs/pull/1, commit `25f6e5a7`, pinned to this repository's
+  `b428baf`), ran from start to end on one rented NVIDIA H200: the steps of its Dockerfile natively, then
+  `setup`, `commit`, `prove` of the full request of GPT-2 124M with the prover bound to 15 CPUs, `verify` with no
+  GPU, and `perturb`. Record: `research/runs/adapter-rehearsal.md`.
+- **Found:** proved in 2,680.421 s, of which 2,653.367 s in SP1's prover; the proof has 1,276,763 bytes; `verify`
+  gave `accept` in 0.217 s (measured, one run). The reply and the commitments of W and W' are those of the
+  adapter's run on the development laptop. Two things would stop `prove` in the benchmark's runner as it stands:
+  SP1's executor used up to 3.34 GiB of `/dev/shm`, where the runner leaves Docker's 64 MB; and SP1 writes its
+  native executor to `temp_dir()` and runs it, where the runner's `/tmp` is `noexec`
+  (`research/evidence/sp1-findings.md`, H18).
+- **Before it, on the development laptop:** the same steps in an x86-64 container (emulated, no GPU) found that the
+  converter reads the model through `safetensors.numpy` (`convert/intgpt2/floatmodel.py`, line 16), so the
+  adapter's image installs safetensors 0.8.0, the version of `convert/uv.lock`, beside NumPy.
+- **GPU-hours:** 1.051 for this run; 1.603 for item 6 in all, over four starts, 40 % of its cap of 4
+  (`python3 -I model/adapter_rehearsal.py`; derived). Three starts ran nothing: two on 30 Nov, and one on 2 Dec
+  that the machine refused at SSH ("bad ownership or modes for file /root/.ssh/authorized_keys"); a start-up
+  script that keeps that file the owner's and private let the fourth in.
+- **Not:** a session of the benchmark, which item 6's exit test asks for: the run was outside its harness and
+  its image. The time is of one machine and is set beside no other's.

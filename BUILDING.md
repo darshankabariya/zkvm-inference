@@ -52,7 +52,8 @@ model/           the cost model: model.py (baseline), designs.py (design estimat
                  one machine: the control, the two GPU servers, a batch of eight, the full requests),
                  m13_precompile.py (milestone M13: SP1's 256-bit multiply-add in place of the check's sums,
                  and the projection for a dedicated inner-product table; with --sp1 DIR it counts SP1's key
-                 files), public.py
+                 files), adapter_rehearsal.py (the benchmark adapter's rehearsal on one H200, item 6 of
+                 the roadmap: its GPU-hours, from its record), public.py
                  (the figures that README.md and INTEGRATION.md state, each from a record) and figures.py
                  (the four figures of README.md, drawn from those)
 convert/         milestone M1, Python: converter from the published GPT-2 weights to the integer weights
@@ -499,6 +500,7 @@ python3 -I model/m12_stage2.py      # milestone M12: one request against a batch
 python3 -I model/m12_stage2.py --touched  # what milestone M12 touched, by area, from git diff --numstat
 python3 -I model/m12_stage2.py --proofs   # the proofs of milestone M12 on its one machine: the control, the two GPU servers, a batch of eight, the full requests
 python3 -I model/m13_precompile.py  # milestone M13: SP1's 256-bit multiply-add in place of the check's sums, and the projection for a dedicated table (RESULTS.md)
+python3 -I model/adapter_rehearsal.py  # the benchmark adapter's rehearsal on one H200: GPU-hours of the prove and of item 6's starts (research/runs/adapter-rehearsal.md)
 python3 -I model/public.py --check  # the figures of README.md and INTEGRATION.md, each from a record, and that they stand there
 python3 -I model/figures.py --check # the four figures of README.md are what the script draws from those figures
 ```
