@@ -2406,3 +2406,19 @@ The roadmap's "Now", item 1. No program changed; nothing proved or rented.
   script that keeps that file the owner's and private let the fourth in.
 - **Not:** a session of the benchmark, which item 6's exit test asks for: the run was outside its harness and
   its image. The time is of one machine and is set beside no other's.
+
+## 3 Dec 2026: GPT-2 124M on one RTX PRO 6000 Blackwell Server Edition, stopped at the gate
+
+- **What:** does one NVIDIA RTX PRO 6000 Blackwell Server Edition prove GPT-2 124M's full request faster than the L40S
+  of machine 3 of M12? The same script, programs, settings and released GPU server as machine 3, with a new option
+  `--gpt2-only` of `scripts/m12-gpu-all.sh` and `scripts/m12-bundle.sh` (tests in `tests/m5/test_scripts.py`), and a
+  gate set before the rental: the control of 16 + 16 tokens at most 368 s, machine 3's 423.634 s over 1.15. Record:
+  `research/runs/rtx-pro-6000-gpt2.md`.
+- **Found:** SP1 6.10.0's released GPU server runs on compute capability 12.0 (`research/evidence/sp1-findings.md`,
+  H19). The control took 457.089 s, so the run stopped before the full request: machine 3's time over this
+  machine's 0.927 (`python3 -I model/rtx_pro_6000.py`; derived). The card held the GPU permit for the core shards
+  218.8 s against 267.3 s, and for the normalize proofs 190.5 s against 124.7 s; the container's quota of 34.56
+  CPUs held it back in 627 of 4,717 periods, machine 3's of 40.96 in 24 of 4,318 (measured).
+- **GPU-hours:** 0.347 billed (measured).
+- **Not:** the full request, a serving run or a multiple on this card; a figure for the card rather than this
+  machine (machines with one card differed by up to 1.33 times on the control).

@@ -9,7 +9,7 @@
 #
 #   bash m12-gpu-all.sh [--cap-hours H] [--foreground] [--skip-serving] [--only-setup]
 #                       [--released-only] [--skip-batch] [--skip-executor] [--skip-new-short]
-#                       [--min-cpus N] [--gate-control S]
+#                       [--min-cpus N] [--gate-control S] [--gpt2-only]
 #
 #   --cap-hours H    start no proof that would not end within H hours of the start (default 6)
 #   --foreground     do not go to the background
@@ -24,8 +24,12 @@
 #                    asks for 32; the first machine of part B had 30.72, which this script only printed)
 #   --gate-control S stop after the control of GPT-2 124M if it took more than S seconds: the machine
 #                    is then not the one wanted, and nothing more is made on it
-# The last six were added for the machines after the exit test (research/runs/M12-full-requests.md):
+#   --gpt2-only      GPT-2 124M alone: every step of Gemma 3 270M is left out (its control, its proofs,
+#                    the executor run, its serving run), and the bundle need not hold its weights file
+#                    (scripts/m12-bundle.sh --gpt2-only); both guest programs are still built and checked
+# Six of these were added for the machines after the exit test (research/runs/M12-full-requests.md):
 # the full requests proved again on a machine that the control shows to be as fast as that of M9.
+# --gpt2-only was added for one card's run of GPT-2 124M alone (research/runs/rtx-pro-6000-gpt2.md).
 #
 # Without --foreground it starts itself again in the background with nohup and prints the name of
 # its log, m12-all.log in the bundle's folder. The last line of that log is `M12 ALL DONE: ...` or
@@ -84,6 +88,7 @@ EXECUTOR=1
 NEW_SHORT=1
 MIN_CPUS=0
 GATE=""
+GPT2_ONLY=0
 ARGS=("$@")
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -97,6 +102,7 @@ while [ "$#" -gt 0 ]; do
     --skip-new-short) NEW_SHORT=0 ;;
     --min-cpus) MIN_CPUS="${2:-}"; shift ;;
     --gate-control) GATE="${2:-}"; shift ;;
+    --gpt2-only) GPT2_ONLY=1 ;;
     *) echo "unknown argument $1 (see the top of this script)" >&2; exit 2 ;;
   esac
   shift
@@ -104,6 +110,10 @@ done
 case "$CAP_HOURS" in ''|*[!0-9]*|0) echo "--cap-hours: a whole number of hours" >&2; exit 2 ;; esac
 case "$MIN_CPUS" in ''|*[!0-9]*) echo "--min-cpus: a whole number of CPUs" >&2; exit 2 ;; esac
 case "$GATE" in *[!0-9]*) echo "--gate-control: a whole number of seconds" >&2; exit 2 ;; esac
+
+# The models of the list: both, or GPT-2 124M alone.
+MODELS=(gpt2 gemma3)
+[ "$GPT2_ONLY" = 0 ] || MODELS=(gpt2)
 
 LOG="$BUNDLE/m12-all.log"
 if [ "$FOREGROUND" = 0 ]; then
@@ -154,7 +164,7 @@ stop() { ENDED=1; echo "M12 ALL STOPPED: $* ($(now), $SECONDS s)"; pack; echo "M
 # fails where nothing catches it.
 trap 'code=$?; if [ "$ENDED" = 0 ]; then ENDED=1; pack || true; echo "M12 ALL STOPPED: the script ended with exit code $code ($(now), $SECONDS s)"; fi' EXIT
 
-echo "M12 part B, $(now); the cap: $CAP_S s"
+echo "M12 part B, $(now); the cap: $CAP_S s; the models: ${MODELS[*]}"
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader || stop "no nvidia-smi"
 echo "machine: $(nproc) CPUs online; the quota of the container: $(cat /sys/fs/cgroup/cpu.max 2>/dev/null || echo none)"
 lscpu | grep -E '^(Model name|Socket|Core|Thread|CPU\(s\)|NUMA node\(s\))' || true
@@ -162,7 +172,7 @@ grep -E '^(MemTotal|MemAvailable)' /proc/meminfo || true
 echo "memory.max of the container: $(cat /sys/fs/cgroup/memory.max 2>/dev/null || echo none)"
 df -Pk /dev/shm | tail -1 | awk '{ print "/dev/shm:", $2, "KiB" }'
 uname -srm
-MEM_GB="$(awk '/^MemTotal/ { printf "%d", $2 / 1048576 }' /proc/meminfo)"
+MEM_GB="$(awk '/^MemTotal/ { printf "%d", $2 / 1048576 }' /proc/meminfo 2>/dev/null || echo 0)"
 # The CPUs that the container may use: its quota over its period, or every CPU where there is no quota.
 QUOTA_CPUS="$(awk -v n="$(nproc)" '{ if ($1 == "max" || $2 + 0 == 0) printf "%.2f", n; else printf "%.2f", $1 / $2 }' /sys/fs/cgroup/cpu.max 2>/dev/null || nproc)"
 echo "the container may use $QUOTA_CPUS CPUs; asked for: at least $MIN_CPUS"
@@ -174,6 +184,9 @@ awk -v q="$QUOTA_CPUS" -v m="$MIN_CPUS" 'BEGIN { exit !(q + 0 >= m + 0) }' || st
 echo "== $(now) set-up: the checkout of milestone M12"
 sha256sum -c SHA256SUMS > "$RES/bundle-sums.txt" 2>&1 || stop "a file of the bundle has another SHA-256"
 echo "the bundle's files have their SHA-256 ($(grep -c ': OK$' "$RES/bundle-sums.txt") files)"
+for model in "${MODELS[@]}"; do
+  [ -f "$model-int.bin" ] || stop "the bundle has no $model-int.bin (a bundle of GPT-2 124M alone needs --gpt2-only)"
+done
 [ -d "$NEW" ] || tar -xf repo.tar -C "$BUNDLE/work"
 [ -d "$OLD" ] || tar -xf baseline.tar -C "$BUNDLE/work/baseline"
 echo "commit of M12: $(cat commit.txt); baseline commit: $(cat baseline-commit.txt)"
@@ -203,7 +216,7 @@ BUILD=$!
 # The baseline's own set-up, with the guest programs of M7 and M10 and the same weights files.
 mkdir -p baseline-bundle
 cp baseline-guests/intgpt2-guest baseline-guests/intgemma3-guest baseline-bundle/
-ln -sf "$BUNDLE/gpt2-int.bin" "$BUNDLE/gemma3-int.bin" baseline-bundle/
+for model in "${MODELS[@]}"; do ln -sf "$BUNDLE/$model-int.bin" baseline-bundle/; done
 [ -d baseline-bundle/requests ] || cp -r requests baseline-bundle/requests
 ( cd "$OLD" && scripts/m5-gpu-setup.sh "$BUNDLE/baseline-bundle" ) > "$RES/setup-old.log" 2>&1 || {
   tail -5 "$RES/setup-old.log"; stop "the set-up of the baseline checkout failed"; }
@@ -248,7 +261,7 @@ prepare() {  # checkout, model
   hints_line "$model-512x512" "$out/witness-512x512.txt"
   hints_line "$model-8x16x16" "$out/witness-8x16x16.txt"
 }
-for model in gpt2 gemma3; do prepare "$OLD" "$model"; prepare "$NEW" "$model"; done
+for model in "${MODELS[@]}"; do prepare "$OLD" "$model"; prepare "$NEW" "$model"; done
 echo "IDENTICAL: the hints made here are those of the laptop's lines, for every run"
 done_line hints
 
@@ -349,21 +362,28 @@ if [ -n "$GATE" ]; then
   awk -v t="$C_GPT2" -v g="$GATE" 'BEGIN { exit !(t + 0 <= g + 0) }' \
     || stop "the control of GPT-2 124M took $C_GPT2 s, more than the $GATE s of the gate: nothing more is made on this machine"
 fi
-twice control-gemma3 "$OLD" gemma3 16x16 released --skip-smallest
-C_GEMMA="$(prove_s "$OLD" gemma3 "$DONE_LABEL")"
-echo "CONTROL prove_s gpt2=$C_GPT2 gemma3=$C_GEMMA"
+C_GEMMA=""; N_GEMMA=""
+if [ "$GPT2_ONLY" = 0 ]; then
+  twice control-gemma3 "$OLD" gemma3 16x16 released --skip-smallest
+  C_GEMMA="$(prove_s "$OLD" gemma3 "$DONE_LABEL")"
+else
+  echo "the control of Gemma 3 270M: left out (--gpt2-only)"; done_line "skipped control-gemma3"
+fi
+echo "CONTROL prove_s gpt2=$C_GPT2 gemma3=${C_GEMMA:-none}"
 
 echo "== $(now) the programs of M12 on 16 + 16 tokens, the released server"
 if [ "$NEW_SHORT" = 1 ]; then
   twice new-gpt2 "$NEW" gpt2 16x16 released --skip-smallest
   N_GPT2="$(prove_s "$NEW" gpt2 "$DONE_LABEL")"
-  twice new-gemma3 "$NEW" gemma3 16x16 released --skip-smallest
-  N_GEMMA="$(prove_s "$NEW" gemma3 "$DONE_LABEL")"
-  echo "NEW prove_s gpt2=$N_GPT2 gemma3=$N_GEMMA"
+  if [ "$GPT2_ONLY" = 0 ]; then
+    twice new-gemma3 "$NEW" gemma3 16x16 released --skip-smallest
+    N_GEMMA="$(prove_s "$NEW" gemma3 "$DONE_LABEL")"
+  fi
+  echo "NEW prove_s gpt2=$N_GPT2 gemma3=${N_GEMMA:-none}"
 else
   # Not proved here: the control's times stand in, for the estimates of the cap only.
   N_GPT2="$C_GPT2"; N_GEMMA="$C_GEMMA"
-  echo "left out (--skip-new-short); for the estimates: the control's times, gpt2=$N_GPT2 gemma3=$N_GEMMA"
+  echo "left out (--skip-new-short); for the estimates: the control's times, gpt2=$N_GPT2 gemma3=${N_GEMMA:-none}"
   done_line "skipped new-gpt2 new-gemma3"
 fi
 
@@ -374,12 +394,13 @@ if [ "$PATCHED" = 1 ]; then
   echo "== $(now) the patched server (item 1): the same two proofs"
   if twice soft patched-gpt2 "$NEW" gpt2 16x16 patched --skip-smallest; then
     P_GPT2="$(prove_s "$NEW" gpt2 "$DONE_LABEL")"
-    if twice soft patched-gemma3 "$NEW" gemma3 16x16 patched --skip-smallest; then
+    if [ "$GPT2_ONLY" = 0 ] && twice soft patched-gemma3 "$NEW" gemma3 16x16 patched --skip-smallest; then
       P_GEMMA="$(prove_s "$NEW" gemma3 "$DONE_LABEL")"
     fi
   fi
-  if [ -n "$P_GPT2" ] && [ -n "$P_GEMMA" ]; then
-    echo "PATCHED prove_s gpt2=$P_GPT2 gemma3=$P_GEMMA"
+  # With --gpt2-only the choice is made on GPT-2 124M's proof alone (an empty time counts as 0 below).
+  if [ -n "$P_GPT2" ] && { [ "$GPT2_ONLY" = 1 ] || [ -n "$P_GEMMA" ]; }; then
+    echo "PATCHED prove_s gpt2=$P_GPT2 gemma3=${P_GEMMA:-none}"
     # The build without the change, and more pinned buffers: information, on GPT-2 124M only.
     twice soft patched-off-gpt2 "$NEW" gpt2 16x16 patched --skip-smallest \
       --env SP1_GPU_PERMIT_AFTER_HOST_TRACES=0 || echo "the run with the permit first failed: left out"
@@ -397,7 +418,7 @@ if [ "$PATCHED" = 1 ]; then
     done_line patched-dropped
   fi
 fi
-echo "BETTER server: $BETTER (16 + 16 tokens, both models: released $N_GPT2 + $N_GEMMA s, patched ${P_GPT2:-none} + ${P_GEMMA:-none} s)"
+echo "BETTER server: $BETTER (16 + 16 tokens, ${MODELS[*]}: released $N_GPT2 + ${N_GEMMA:-none} s, patched ${P_GPT2:-none} + ${P_GEMMA:-none} s)"
 done_line "better $BETTER"
 pack
 
@@ -419,7 +440,7 @@ echo "== $(now) a batch of eight requests of 16 + 16 tokens in one proof (item 2
 # Estimates, for the cap only: the proof of one request scaled by the laptop's prover gas (gas.lines).
 gas() { sed -n "s/^$1 //p" "$BUNDLE/gas.lines"; }
 scaled() { awk -v t="$1" -v a="$2" -v b="$3" 'BEGIN { printf "%d", t * a / b + 0.5 }'; }
-for model in gpt2 gemma3; do
+for model in "${MODELS[@]}"; do
   [ "$BATCH" = 1 ] || { echo "batch of 8, $model: left out (--skip-batch)"; done_line "skipped batch8-$model"; continue; }
   [ "$model" = gpt2 ] && t="$N_GPT2" || t="$N_GEMMA"
   if enough "batch of 8, $model" "$(scaled "$t" "$(gas "$model-8x16x16")" "$(gas "$model-16x16")")"; then
@@ -430,8 +451,8 @@ for model in gpt2 gemma3; do
 done
 
 echo "== $(now) the executor: two requests of 512 + 512 tokens of the second model"
-if [ "$EXECUTOR" = 0 ]; then
-  echo "left out (--skip-executor)"; done_line "skipped executor-gemma3-2x512x512"
+if [ "$EXECUTOR" = 0 ] || [ "$GPT2_ONLY" = 1 ]; then
+  echo "left out ($( [ "$EXECUTOR" = 0 ] && echo --skip-executor || echo --gpt2-only ))"; done_line "skipped executor-gemma3-2x512x512"
 elif [ "$(left)" -ge 1800 ]; then
   ( cd "$NEW"
     cp tests/requests/gemma3-512x512.txt out/m12/gemma3/requests/2x512x512.1.txt
@@ -451,7 +472,7 @@ fi
 pack
 
 echo "== $(now) the full request of 512 + 512 tokens, the $BETTER server"
-for model in gpt2 gemma3; do
+for model in "${MODELS[@]}"; do
   [ "$model" = gpt2 ] && t="$N_GPT2" || t="$N_GEMMA"
   if enough "full request, $model" "$(scaled "$t" "$(gas "$model-512x512")" "$(gas "$model-16x16")")"; then
     best "full-$model" "$NEW" "$model" 512x512 --skip-smallest
@@ -464,7 +485,7 @@ done
 # Serving
 # ---------------------------------------------------------------------------------------------
 if [ "$SERVING" = 1 ]; then
-  echo "== $(now) serving both models with vLLM"
+  echo "== $(now) serving with vLLM: ${MODELS[*]}"
   pkill -x sp1-gpu-server 2>/dev/null || true
   mkdir -p "$BUNDLE/serve-gpt2" "$BUNDLE/serve-gemma3"
   cp "$NEW/scripts/serve-gpt2-gpu.sh" "$NEW/scripts/serve-gpt2.py" "$BUNDLE/serve-gpt2/"
@@ -475,7 +496,10 @@ if [ "$SERVING" = 1 ]; then
   pack
   # The second model's files are copied here from the laptop while the proofs are made: the folder
   # serve-gemma3/gemma3 with SHA256SUMS. No token of any kind is on this machine.
-  if [ -f "$BUNDLE/serve-gemma3/gemma3/SHA256SUMS" ]; then
+  if [ "$GPT2_ONLY" = 1 ]; then
+    echo "the serving run of Gemma 3 270M: left out (--gpt2-only)"
+    done_line "skipped serve-gemma3"
+  elif [ -f "$BUNDLE/serve-gemma3/gemma3/SHA256SUMS" ]; then
     cp "$NEW/scripts/serve-gemma3-gpu.sh" "$NEW/scripts/serve-gemma3.py" "$BUNDLE/serve-gemma3/"
     ( cd "$BUNDLE/serve-gemma3" && timeout 2400 bash serve-gemma3-gpu.sh ) > "$RES/serve-gemma3.log" 2>&1 || echo "the serving run of Gemma 3 270M ended with an error"
     mkdir -p "$RES/serve-gemma3" && cp "$BUNDLE"/serve-gemma3/*.log "$BUNDLE"/serve-gemma3/*.csv "$RES/serve-gemma3/" 2>/dev/null || true

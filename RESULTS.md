@@ -655,6 +655,24 @@ GPU-hours: `python3 -I model/adapter_rehearsal.py`.
 | Would it run in the benchmark's runner as it stands? | No, twice: SP1's executor used up to 3.34 GiB of `/dev/shm`, where the runner leaves Docker's 64 MB; and SP1 runs its native executor from `temp_dir()`, which the runner mounts `noexec` (`research/evidence/sp1-findings.md`, H18) | measured; the mounts read in a container with the runner's flags |
 | GPU-hours | 1.051 for the run; 1.603 for item 6 in all, 40 % of its cap of 4 | billed hours measured; the rest derived |
 
+GPT-2 124M on one NVIDIA RTX PRO 6000 Blackwell Server Edition, 3 Dec 2026 (UTC): not a milestone. The question was
+whether this card proves GPT-2 124M's full request faster than the L40S of machine 3 of M12, with the same script,
+programs, settings and released GPU server, and a gate set before the rental: the control of 16 + 16 tokens had to
+take at most 368 s, machine 3's 423.634 s over 1.15. It took 457.089 s, and the run stopped there: no full request
+and no serving run, so no multiple of serving cost on this card. Record:
+[`research/runs/rtx-pro-6000-gpt2.md`](research/runs/rtx-pro-6000-gpt2.md); figures: `python3 -I model/rtx_pro_6000.py`.
+
+| Question | Result | Grade |
+|---|---|---|
+| Does SP1 6.10.0's released GPU server run on compute capability 12.0? | Yes: the smallest proof and the control made and verified on the machine; the control verified on the laptop, with its changed copies refused | measured |
+| The control on this machine against machine 3 | 457.089 s against 423.634 s: machine 3's time over this machine's 0.927 | measured, one proof each; ratio derived |
+| Where the time went | the GPU permit for the core shards 218.8 s against 267.3 s (1.222), for the normalize proofs 190.5 s against 124.7 s (0.655); the container held back by its quota of 34.56 CPUs in 627 of 4,717 periods, machine 3's of 40.96 in 24 of 4,318 | measured; ratios derived |
+| What if every part gained what the core shards gained, and none more | the control 347 s, the full request 2,019 s | projected |
+| GPU-hours | 0.347 billed | measured |
+
+One machine of each card: machines with one card differed by up to 1.33 times on the control, and these two differ in
+CPUs, quota, driver and kernel as well. The run places this machine, not the card.
+
 ## The milestones, and the stage each belongs to
 
 `README.md` presents the work as four stages. The milestones are how it was done.
@@ -679,5 +697,6 @@ GPU-hours: `python3 -I model/adapter_rehearsal.py`.
 | After M12 | 2 | 28 Nov 2026 | the full requests of the programs of M12 again, with SP1's released GPU server on a faster machine: 2,466.357 s and 4,340.115 s, 9.32 x 10^4 and 1.11 x 10^5 times serving; the proofs of the release | [full requests](research/runs/M12-full-requests.md) |
 | M13 | 3 | 29 Nov 2026 | the cost of an inner-product precompile: SP1's source read; the check's sums through SP1's 256-bit multiply-add, 0.856 and 0.847 times the cycles and 1.110 and 1.087 times the prover gas of the full requests; a dedicated table projected at 1.17 to 1.46 and 1.15 to 1.38 times less gas; not built | [M13](research/runs/M13-exit-test.md) |
 | Adapter rehearsal | 2 | 2 Dec 2026 (UTC) | item 6 rehearsed: the full request of GPT-2 124M through the benchmark's adapter (a draft in a fork) on one rented H200, outside the benchmark's harness: proved in 2,680.421 s with the prover on 15 CPUs, `accept` on a CPU in 0.217 s; two things its runner would stop, `/dev/shm` and a `noexec` `/tmp` | [rehearsal](research/runs/adapter-rehearsal.md) |
+| RTX PRO 6000 | 2 | 3 Dec 2026 (UTC) | GPT-2 124M's control on one RTX PRO 6000 Blackwell Server Edition: SP1's released GPU server runs on compute capability 12.0; 457.089 s against machine 3's 423.634 s, so the gate stopped the run before the full request | [RTX PRO 6000](research/runs/rtx-pro-6000-gpt2.md) |
 
 Stage 4 has no milestone yet ([`plan/ROADMAP.md`](plan/ROADMAP.md)).

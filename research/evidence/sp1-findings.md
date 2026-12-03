@@ -1462,3 +1462,27 @@ version that `crates/sp1/Cargo.lock` pins: `sp1-core-executor-runner-6.10.0/src/
 
 **Not established.** Whether pointing `TMPDIR` elsewhere is enough under the benchmark's runner (not tried); what
 else of SP1 or its GPU server writes to `temp_dir()`.
+
+### H19. SP1's released GPU server on compute capability 12.0: one RTX PRO 6000 Blackwell Server Edition
+
+Run on 3 Dec 2026 (`research/runs/rtx-pro-6000-gpt2.md`). Before it, the released server had been run here on
+compute capability 8.9 (L40S, milestones M5 to M12) and on one H200 (`research/runs/adapter-rehearsal.md`).
+
+| What | Value | Grade |
+|---|---|---|
+| The card | "NVIDIA RTX PRO 6000 Blackwell Server Edition, 97887 MiB", driver 580.173.02, whose CUDA version `nvidia-smi` gives as 13.0 | measured |
+| Its compute capability, and the card's kind | 12.0, in the column "Data Center" of NVIDIA's table, beside "NVIDIA RTX PRO 4500 Blackwell Server Edition"; the Workstation and Max-Q editions of the RTX PRO 6000 stand at 12.0 in the column "Workstation/Consumer" (https://developer.nvidia.com/cuda/gpus, read 3 Dec 2026, the page has no date) | asserted |
+| The server | SP1 6.10.0's released `sp1-gpu-server`, 263,979,648 bytes, SHA-256 `4043fe250c471515e144f4ae722b7ea3afd9bdc257609d3bcd9fea6247f74537`, the file of every proof since M12; `libcudart.so.12` of the image `nvidia/cuda:12.9.1-devel-ubuntu24.04` | measured |
+| `scripts/m5-gpu-setup.sh` on the card | "ACCEPTED: 1 card(s), none GeForce or Titan, CUDA 13.0" | measured |
+| Proofs | the smallest proof, of a synthetic model, and the control of GPT-2 124M (the program before M12, 16 + 16 tokens), each made and verified on the machine; the control verified on the laptop too, with its ten changed copies refused | measured, one proof each |
+
+- **Consequence:** the released server, unchanged, proves on this card; no build of SP1 was needed for it.
+- The control had the same 594 shards as on an L40S, range for range, and its GPU permit was held 98.0 % of the time
+  (H15). The permit for its core shards was held 218.8 s, against 267.3 s on machine 3 of M12; for its normalize
+  proofs 190.5 s, against 124.7 s. Times of one proof on each of two machines that differ in more than the card.
+
+**Not established.** Whether the released binary holds code compiled for compute capability 12.0 or the driver
+compiles it when the server loads (its strings were not read for `sm_120`, as they were for `sm_89` in H12; SP1's
+README names `CUDA_ARCHS="120"` for "Blackwell GeForce", item 14 of the table above); whether the recursion proofs
+were slower because of the card, its code or the container's CPUs (its quota held it back in 627 of 4,717 periods);
+the Workstation and Max-Q editions; the full request on this card.
