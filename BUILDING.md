@@ -106,7 +106,8 @@ scripts/         test-all.sh runs every test; m0-exit-test.sh, m1-exit-test.sh, 
                  and serve-gemma3-gpu.sh that of Gemma 3 270M; install-protoc.sh; verify-release.sh
                  verifies the two proofs published with a release; for milestone M12, m12-runs.sh (each
                  model alone and in batches in SP1's executor), m12-exit-test.sh (part A), m12-bundle.sh
-                 (packs both checkouts' programs, both weights files and the machine's script),
+                 (packs both checkouts' programs, both weights files and the machine's script; with
+                 --gpt2-only, GPT-2 124M's weights file alone, for m12-gpu-all.sh --gpt2-only),
                  m12-gpu-server-build.sh (builds SP1's GPU server with the patch, on the machine),
                  m12-gpu-all.sh (everything the machine does, by itself, with one archive of results)
                  and m12-verify.sh (verifies here every proof of that archive, the batches and the

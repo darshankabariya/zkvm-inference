@@ -20,6 +20,9 @@ Run from anywhere: python3 -I tests/m5/test_scripts.py
 - since milestone M11: scripts/verify-release.sh on made-up files that are no proofs: a file that is not the
   release's, a missing file, a release without the file. That it verifies the two real proofs is in
   research/runs/M11-exit-test.md, because the proofs are not tracked.
+- since 3 Dec 2026: scripts/m12-gpu-all.sh in a made-up bundle, with stand-ins on PATH for nvidia-smi, apt-get,
+  cargo and df and in each checkout for its set-up, its proving script, its native command and the serving
+  scripts: the runs it makes with --gpt2-only and without, and the gate of the control.
 
 Everything that stands in for a card or a proof here was written by hand for these tests. Nothing in
 this file is output of a real card or machine, and no number in it is a measurement.
@@ -1224,6 +1227,166 @@ class VerifyRelease(unittest.TestCase):
     def test_arguments(self):
         out = self.start(self.folder, "more")
         self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
+
+
+# ---------------------------------------------------------------------------------------------
+# Milestone M12 and after: the script the rented machine runs, with stand-ins
+# ---------------------------------------------------------------------------------------------
+
+M12_ALL = os.path.join(ROOT, "scripts", "m12-gpu-all.sh")
+
+# Stand-ins on PATH for the card, the system's packages, the build and the size of /dev/shm.
+M12_PATH_STAND_INS = {
+    "nvidia-smi": "#!/bin/sh\necho 'Made-up Card, 97000 MiB, 000.00'\n",
+    "apt-get": "#!/bin/sh\nexit 0\n",
+    "cargo": "#!/bin/sh\necho '    Finished `release` profile [optimized] target(s) in 0.01s'\n",
+    "df": "#!/bin/sh\necho 'Filesystem 1024-blocks Used Available Capacity Mounted'\n"
+          "echo 'shm 8388608 0 8388608 0% /dev/shm'\n",
+}
+# Stand-ins in each checkout: its set-up, its proving script, its native command and the serving scripts.
+M12_TREE_STAND_INS = {
+    "scripts/m5-gpu-setup.sh": "#!/bin/sh\necho 'PROGRAM made up'\necho 'IDENTICAL: made up'\necho 'SET UP. made up'\n",
+    # One proof: its time from M12T_TIMES (label=seconds), a failure for a label in M12T_FAIL.
+    "scripts/m5-gpu-run.sh": """#!/bin/bash
+request="$1"; shift
+label=""; model=gpt2; args="$*"
+while [ "$#" -gt 0 ]; do
+  case "$1" in --label) label="$2"; shift ;; --model) model="$2"; shift ;; esac
+  shift
+done
+echo "$label $model $request $args" >> "$STAND_IN/runs.txt"
+case " ${M12T_FAIL:-} " in *" $label "*) echo "FAILED: made up"; exit 1 ;; esac
+t=100
+for pair in ${M12T_TIMES:-}; do [ "${pair%%=*}" = "$label" ] && t="${pair#*=}"; done
+mkdir -p "$M5_OUT"
+printf 'made up' > "$M5_OUT/gpu-$request-$label.proof"
+echo "RESULT prove prover=cuda prompt=16 reply=16 setup_s=1.0 prove_s=$t sp1_verify_s=0.1 requests=1"
+echo "VERIFIED"
+echo "GPU RUN DONE: 1 proof(s) made and verified, $t s"
+""",
+    "target/release/intgpt2": """#!/bin/bash
+out=""
+while [ "$#" -gt 0 ]; do [ "$1" = --out ] && out="$2"; shift; done
+if [ -n "$out" ]; then printf 'made up' > "$out"; echo "hints values made up"; else echo "made up request"; fi
+""",
+    "scripts/serve-gpt2-gpu.sh": "#!/bin/sh\necho 'serve gpt2' >> \"$STAND_IN/runs.txt\"\necho 'RESULT made up'\n",
+    "scripts/serve-gpt2.py": "made up\n",
+    "scripts/serve-gemma3-gpu.sh": "#!/bin/sh\necho 'serve gemma3' >> \"$STAND_IN/runs.txt\"\necho 'RESULT made up'\n",
+    "scripts/serve-gemma3.py": "made up\n",
+}
+# The options of the runs after the exit test of M12 (research/runs/M12-full-requests.md).
+M12_SHORT_LIST = ("--released-only", "--skip-batch", "--skip-executor", "--skip-new-short")
+
+
+class M12GpuAll(unittest.TestCase):
+    """scripts/m12-gpu-all.sh in a made-up bundle, with stand-ins for the card, the set-up, the proofs and the
+    serving runs: which runs it makes, with --gpt2-only and without, and the gate of the control. Nothing here
+    is a measurement; the times are made up."""
+
+    def write(self, path, text, mode=0o644):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="ascii") as f:
+            f.write(text)
+        os.chmod(path, mode)
+
+    def make(self, models):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.folder = self.tmp.name
+        self.bundle = os.path.join(self.folder, "bundle")
+        for name, text in M12_PATH_STAND_INS.items():
+            self.write(os.path.join(self.folder, "bin", name), text, 0o755)
+        self.write(os.path.join(self.folder, "home", ".sp1", "bin", "sp1-gpu-server"), "made up\n", 0o755)
+        with open(M12_ALL, encoding="utf-8") as f:
+            self.write(os.path.join(self.bundle, "m12-gpu-all.sh"), f.read(), 0o755)
+        files = {"commit.txt": "made up\n", "baseline-commit.txt": "made up\n", "requests/smallest.txt": "made up\n",
+                 "baseline-guests/intgpt2-guest": "made up\n", "baseline-guests/intgemma3-guest": "made up\n",
+                 "hints.lines": "".join(f"{m}-{r} hints values made up\n" for m in models
+                                        for r in ("16x16", "512x512", "8x16x16")),
+                 # The full request has five times the prover gas of the short one: 5 times the control's time.
+                 "gas.lines": "".join(f"{m}-16x16 10\n{m}-512x512 50\n{m}-8x16x16 20\n" for m in models)}
+        files.update({f"{m}-int.bin": "made up\n" for m in models})
+        for name, text in files.items():
+            self.write(os.path.join(self.bundle, name), text)
+        with open(os.path.join(self.bundle, "SHA256SUMS"), "w", encoding="ascii") as sums:
+            for name in sorted(files):
+                sums.write(f"{run(['shasum', '-a', '256', os.path.join(self.bundle, name)]).stdout.split()[0]}  {name}\n")
+        # The two checkouts, already unpacked: the script then leaves repo.tar and baseline.tar alone.
+        for tree in ("work/zkvm-inference", "work/baseline/zkvm-inference"):
+            for name, text in M12_TREE_STAND_INS.items():
+                self.write(os.path.join(self.bundle, tree, name), text, 0o755)
+            for m in ("gpt2", "gemma3"):
+                for r in ["16x16", "512x512"] + [f"16x16-p0{i}" for i in range(2, 9)]:
+                    self.write(os.path.join(self.bundle, tree, "tests", "requests", f"{m}-{r}.txt"), "made up\n")
+
+    def start(self, *args, **env):
+        everything = dict(os.environ)
+        everything.update({"STAND_IN": self.folder, "HOME": os.path.join(self.folder, "home"),
+                           "PATH": os.path.join(self.folder, "bin") + os.pathsep + os.environ["PATH"]})
+        everything.update(env)
+        return run(["bash", os.path.join(self.bundle, "m12-gpu-all.sh"), "--foreground", *args], env=everything)
+
+    def runs(self):
+        path = os.path.join(self.folder, "runs.txt")
+        if not os.path.exists(path):
+            return []
+        with open(path, encoding="ascii") as f:
+            return f.read().splitlines()
+
+    def labels(self):
+        return [line.split()[0] if not line.startswith("serve ") else line for line in self.runs()]
+
+    def test_gpt2_alone(self):
+        self.make(["gpt2"])
+        out = self.start("--cap-hours", "2", *M12_SHORT_LIST, "--gpt2-only", "--min-cpus", "1", "--gate-control", "368",
+                         M12_CAP_SECONDS="5400", M12T_TIMES="control-gpt2=300 full-gpt2=1500")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertEqual(self.labels(), ["m12-smallest", "control-gpt2", "full-gpt2", "serve gpt2"])
+        self.assertNotIn("gemma3", "\n".join(self.runs()))
+        self.assertTrue(self.runs()[2].startswith("full-gpt2 gpt2 512x512 --model gpt2 --foreground --log "), self.runs()[2])
+        self.assertIn("the models: gpt2", out.stdout)
+        self.assertIn("GATE: the control of GPT-2 124M took 300 s; the gate is 368 s", out.stdout)
+        self.assertIn("CONTROL prove_s gpt2=300 gemma3=none", out.stdout)
+        self.assertIn("full request, gpt2: 1500 s estimated, 2250 s needed", out.stdout)
+        for left_out in ["the control of Gemma 3 270M: left out (--gpt2-only)",
+                         "the serving run of Gemma 3 270M: left out (--gpt2-only)"]:
+            self.assertIn(left_out, out.stdout)
+        with open(os.path.join(self.bundle, "results", "proofs.txt"), encoding="ascii") as f:
+            self.assertEqual([line.split()[0] for line in f], ["m12-smallest", "control-gpt2", "full-gpt2"])
+        self.assertTrue(os.path.exists(os.path.join(self.bundle, "m12-results.tar")))
+        self.assertTrue(out.stdout.rstrip().splitlines()[-1].startswith("M12 ALL DONE: 3 runs ended with a verified proof"))
+
+    def test_the_gate_stops_before_the_full_request(self):
+        self.make(["gpt2"])
+        out = self.start(*M12_SHORT_LIST, "--gpt2-only", "--gate-control", "368", M12T_TIMES="control-gpt2=400")
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertEqual(self.labels(), ["m12-smallest", "control-gpt2"])
+        self.assertTrue(out.stdout.rstrip().splitlines()[-1].startswith(
+            "M12 ALL STOPPED: the control of GPT-2 124M took 400 s, more than the 368 s of the gate"), out.stdout)
+
+    def test_a_bundle_without_the_second_model_needs_the_option(self):
+        self.make(["gpt2"])
+        out = self.start(*M12_SHORT_LIST)
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertEqual(self.runs(), [])
+        self.assertIn("M12 ALL STOPPED: the bundle has no gemma3-int.bin", out.stdout)
+
+    def test_both_models_without_the_option(self):
+        self.make(["gpt2", "gemma3"])
+        out = self.start(*M12_SHORT_LIST, M12T_TIMES="control-gpt2=300 control-gemma3=900")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        # The serving run of the second model needs its files, which this bundle does not have.
+        self.assertEqual(self.labels(), ["m12-smallest", "control-gpt2", "control-gemma3", "full-gpt2", "full-gemma3",
+                                         "serve gpt2"])
+        self.assertIn("CONTROL prove_s gpt2=300 gemma3=900", out.stdout)
+        self.assertIn("the files of Gemma 3 270M are not here", out.stdout)
+
+    def test_arguments(self):
+        self.make(["gpt2"])
+        for args in [("--gpt2", "only"), ("--cap-hours", "0"), ("--gate-control", "x"), ("--min-cpus", "x")]:
+            out = self.start(*args)
+            self.assertEqual(out.returncode, 2, f"{args}: {out.stdout}{out.stderr}")
+            self.assertEqual(self.runs(), [])
 
 
 if __name__ == "__main__":

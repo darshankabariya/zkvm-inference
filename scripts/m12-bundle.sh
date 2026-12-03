@@ -2,16 +2,20 @@
 # Packs what the rented GPU machine needs for milestone M12, part B, into one file,
 # out/m12/m12-bundle.tar (ignored by git). Runs on the development machine and sends nothing anywhere.
 #
-#   scripts/m12-bundle.sh --baseline FOLDER
+#   scripts/m12-bundle.sh --baseline FOLDER [--gpt2-only]
 #
-#   FOLDER   a checkout of the baseline commit, the last commit of `main` before M12, in which
-#            `(cd crates/sp1 && cargo build --release)` was run: its two guest program files are the
-#            programs of milestones M7 and M10, which the control of M12 proves again (item 4)
+#   FOLDER       a checkout of the baseline commit, the last commit of `main` before M12, in which
+#                `(cd crates/sp1 && cargo build --release)` was run: its two guest program files are the
+#                programs of milestones M7 and M10, which the control of M12 proves again (item 4)
+#   --gpt2-only  a bundle for GPT-2 124M alone (scripts/m12-gpu-all.sh --gpt2-only): no weights file,
+#                hints line or prover gas of Gemma 3 270M, and scripts/m10-setup.sh is not needed. Both
+#                models' guest program files are still in it: the machine's build needs both.
 #
 # Prerequisites: BUILDING.md, "Set up", scripts/m1-setup.sh and scripts/m10-setup.sh (both integer
 # weights files), crates/sp1 built here, and scripts/m12-runs.sh run for both models (its outputs
 # out/m12/runs-gpt2.txt and out/m12/runs-gemma3.txt hold the prover gas the machine's script estimates
-# with). Nothing may be uncommitted: the code in the bundle is what `git archive HEAD` gives.
+# with); with --gpt2-only, those of GPT-2 124M alone. Nothing may be uncommitted: the code in the
+# bundle is what `git archive HEAD` gives.
 #
 # What is in the tar, all under m12-bundle/ and with nothing about this machine or its user (owner,
 # group and times are set to zero):
@@ -25,7 +29,7 @@
 #   baseline-guests/      the two guest program files of the baseline, which must be the ones its own
 #                         program.txt files record
 #   gpt2-int.bin, gemma3-int.bin
-#                         the integer weights files of both models
+#                         the integer weights files of both models (with --gpt2-only, the first alone)
 #   requests/             the request and the hints of the smallest proof (a synthetic model)
 #   hints.lines           for every run of the machine's list, the line that the witness command
 #                         prints about its hints here: the machine makes the hints again and holds
@@ -43,14 +47,22 @@ cd "$ROOT"
 
 BASELINE=69d6616ee1dc97ba6e3f56a92dd45eb7362d6438
 OLD=""
-if [ "${1:-}" = "--baseline" ]; then OLD="${2:-}"; fi
+MODELS=(gpt2 gemma3)
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --baseline) OLD="${2:-}"; shift ;;
+    --gpt2-only) MODELS=(gpt2) ;;
+    *) OLD=""; break ;;
+  esac
+  shift
+done
 if [ -z "$OLD" ] || [ ! -d "$OLD/crates" ]; then
-  echo "usage: scripts/m12-bundle.sh --baseline FOLDER   (a checkout of $BASELINE with crates/sp1 built)" >&2
+  echo "usage: scripts/m12-bundle.sh --baseline FOLDER [--gpt2-only]   (a checkout of $BASELINE with crates/sp1 built)" >&2
   exit 2
 fi
 OLD="$(cd "$OLD" && pwd)"
 require_m1_setup
-require_m10_setup
+[ "${#MODELS[@]}" = 1 ] || require_m10_setup
 
 INT=target/release/intgpt2
 ELF=target/elf-compilation/riscv64im-succinct-zkvm-elf/release
@@ -86,7 +98,7 @@ cp scripts/m12-gpu-all.sh "$DIR/m12-gpu-all.sh"
 cp "crates/guest/$ELF/intgpt2-guest" "crates/guest-gemma3/$ELF/intgemma3-guest" "$DIR/"
 cp "$OLD/crates/guest/$ELF/intgpt2-guest" "$OLD/crates/guest-gemma3/$ELF/intgemma3-guest" "$DIR/baseline-guests/"
 cp "$M1_WEIGHTS" "$DIR/gpt2-int.bin"
-cp "$M10_WEIGHTS" "$DIR/gemma3-int.bin"
+[ "${#MODELS[@]}" = 1 ] || cp "$M10_WEIGHTS" "$DIR/gemma3-int.bin"
 
 "$INT" make-request --weights tests/fixtures/synth-c.bin --tokens tests/fixtures/synth-c.tokens.txt \
   --id s0 --prompt 4 --new 5 > "$DIR/requests/smallest.txt"
@@ -98,7 +110,7 @@ cp "$M10_WEIGHTS" "$DIR/gemma3-int.bin"
 : > "$DIR/hints.lines"
 : > "$DIR/gas.lines"
 TMP="$OUT/bundle-hints.bin"
-for model in gpt2 gemma3; do
+for model in "${MODELS[@]}"; do
   [ "$model" = gpt2 ] && W="$M1_WEIGHTS" || W="$M10_WEIGHTS"
   batch="--request tests/requests/$model-16x16.txt"
   for i in 02 03 04 05 06 07 08; do batch="$batch --request tests/requests/$model-16x16-p$i.txt"; done
@@ -156,4 +168,5 @@ with tarfile.open(out) as tar:
 PY
 echo "commit $(cat "$DIR/commit.txt"), baseline $BASELINE"
 echo "wrote $OUT/m12-bundle.tar: $(wc -c < "$OUT/m12-bundle.tar" | tr -d ' ') bytes, sha256 $(sha256_of "$OUT/m12-bundle.tar")"
-echo "On the rented GPU machine: tar xf m12-bundle.tar && cd m12-bundle && bash m12-gpu-all.sh"
+echo "models: ${MODELS[*]}"
+echo "On the rented GPU machine: tar xf m12-bundle.tar && cd m12-bundle && bash m12-gpu-all.sh$( [ "${#MODELS[@]}" = 1 ] && echo ' --gpt2-only' )"
