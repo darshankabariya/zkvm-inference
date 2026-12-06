@@ -1,0 +1,24 @@
+# The pieces of a verifier that milestone M14 measures, as plain code: three fields and the
+# extensions of two of them, two transcripts, the check of one sumcheck round, Merkle paths, the
+# table of the equality polynomial and inner products. no_std with alloc: the same source runs in the
+# guest (../guest, through the link `verify` in its folder) and natively (../host).
+#
+# One dependency: SHA-256. Inside the guest's workspace the crate `sha2` is patched to SP1's
+# precompiles; natively it is the unpatched crate. Poseidon2 comes in through the trait `Perm16`:
+# the guest gives it SP1's precompile, the host SP1's permutation computed natively.
+#
+# Its keys are written out rather than taken from a workspace, because the guest's workspace
+# reaches this package through a link and counts it as one of its own members.
+[package]
+name = "m14-verify"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "M14 spike: the pieces of a proof verifier, measured in SP1's guest. Not a verifier, and no security claim."
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+sha2 = { version = "=0.10.9", default-features = false }

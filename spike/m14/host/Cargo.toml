@@ -1,0 +1,26 @@
+[package]
+name = "m14-host"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "M14 spike: runs the guest in SP1's executor with gas estimation on and checks what it commits natively."
+
+[[bin]]
+name = "m14"
+path = "src/main.rs"
+
+[dependencies]
+sp1-sdk = "=6.10.0"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+sha2 = "=0.10.9"
+m14-verify = { path = "../verify" }
+# SP1's Poseidon2 permutation with its own constants (`poseidon2_init`), natively, as
+# crates/sp1/src/digest.rs computes it for the check of the repository (milestone M7); the two
+# crates after it give the trait that applies it and the conversions of the field.
+sp1-primitives = "=6.10.0"
+slop-algebra = "=6.10.0"
+slop-symmetric = "=6.10.0"
+
+[build-dependencies]
+sp1-build = "=6.10.0"
