@@ -2451,3 +2451,11 @@ No security claim.
   an empty input once, so the expectation is the difference of the two runs. The WHIR paper's server refused the
   automated fetch; the opening costs were taken from SP1's source, and no figure of the paper is used.
 - **Open**: Q26 and Q27; how the model commitment is bound in build B (a change to SPEC-0001's claim); item 9's note.
+
+## 7 Dec 2026: decision D-025, build B of Stage 4 first
+
+- D-025 (`plan/DECISIONS.md`), after M14: build B of Stage 4 is built first, and Stage 3 and build A wait as the
+  fallback; B's stop rule and its three conditions (batched openings, the model commitment of Q29, a field that holds
+  the integer models' values exactly). `plan/ROADMAP.md`: item 9 into Now, narrowed to B; items 12 to 15, B's steps,
+  into Next; item 2 to Later. The direction for Q29 in `docs/05-open-questions.md`. Documents only, nothing measured;
+  done in a private copy, published later.
