@@ -1,7 +1,8 @@
 # Roadmap
 
-**Last reviewed: 29 Nov 2026**, after milestone M13 and decision D-023: the release `v0.1.0` and going public come
-first, without the precompile of Stage 3; the precompile work follows, in public.
+**Last reviewed: 7 Dec 2026**, with decision D-024: a test on the laptop, item 11, comes first and chooses how Stage 4
+is built; item 9 moves to Next. Before that, 29 Nov 2026, after milestone M13 and decision D-023: the release
+`v0.1.0` and going public come first, without the precompile of Stage 3; the precompile work follows, in public.
 
 This is a research project. An item is here because of a measured result or an open question, and the order changes
 when a result changes what matters. The "Next" column of the table of stages in [`README.md`](../README.md) is a
@@ -33,6 +34,27 @@ repository is public; the exit test is in [`research/log.md`](../research/log.md
   until it does.
 - *GPU-hours cap:* 0. The proofs exist ([`research/runs/M12-full-requests.md`](../research/runs/M12-full-requests.md)).
 
+**11. The prover gas of verifying a tensor proof inside the guest, on the laptop** (D-024, 7 Dec 2026; milestone
+M14).
+- *Goal:* what it costs SP1's guest, in prover gas, to verify a proof of the tensor work made beside the zkVM
+  (Merkle openings, sumcheck rounds, field operations, reading the proof), and from those unit costs the gas of
+  verifying the whole of a full request of each model. It chooses how Stage 4 is built (D-024). It says nothing about
+  the soundness of any scheme.
+- *Exit test:* measured in SP1's executor with gas estimation on, each with its command, cycles and prover gas: a
+  Merkle path of depth 20 and of depth 24, with SHA-256 and with Poseidon2, each through the precompile the
+  repository already uses (D-009, D-011); one sumcheck round of degree 2 and of degree 3 with its transcript hashing,
+  as plain guest code, over the field 2^61 - 1 of the check, over KoalaBear with its degree-4 extension and over
+  Goldilocks with its degree-2 extension; an inner product of length 2^16 and of 2^20 against a vector of
+  challenges, over the same fields; reading a proof of 1 MB and of 16 MB, with and without hashing it. Then, in a
+  script under `model/`: the counts of claims, rounds and openings in the full request of each model, the gas of
+  verifying it for two opening costs, that gas against the gas of the full request and in seconds at the rate of
+  M12's third machine (projected), and the band of D-024 it falls in. The code in `spike/m14/`, a workspace of its
+  own; no existing crate changed; both programs and their keys unchanged. A record in `research/runs/`.
+- *Stop rule:* over 10^9 PGU for GPT-2 124M's full request with both opening costs: record it and stop; Stage 4 is
+  then build A (D-024). The unit costs not measured after 4 working days: record what was measured and stop. A
+  measurement that needs a change to an existing crate or a new precompile: record that as the finding and stop.
+- *GPU-hours cap:* 0.
+
 ## Next
 
 **2. The inner-product precompile of Stage 3, in a fork of SP1, in public** (D-023, which amends D-020).
@@ -46,6 +68,20 @@ repository is public; the exit test is in [`research/log.md`](../research/log.md
   pass its tests after 10.5 working days (the upper end of the estimate in
   [`docs/02-designs.md`](../docs/02-designs.md), "From design 2 to design 3").
 - *GPU-hours cap:* 6 (the estimate is 3 to 4).
+
+**9. Stage 4: how the tensor work is proved** (D-024; [`docs/05-open-questions.md`](../docs/05-open-questions.md),
+Q20 and Q25 to Q27). Moved from Later on 7 Dec 2026, to run beside item 2.
+- *Goal:* a design note that compares three builds of Stage 4 and names the one Stage 4 starts with: A, tensor
+  tables inside SP1's proof; B, a tensor proof beside the zkVM that the guest verifies; C, another zkVM's interface
+  for calling an outside proof, read from its documentation.
+- *Exit test:* the note, with, for each build, a cost per operation per card from a script under `model/`, and what
+  it keeps of a general-purpose zkVM. It applies one rule to B: work that grows with the model runs on the card as
+  8-bit matrix products or as passes bound by memory speed, and the size of a piece follows the card's memory. It
+  says how B handles an operation its proof does not cover. It answers Q20, whether tensors live in the zkVM's memory
+  or in a committed store outside it (the two anchors of [`docs/02-designs.md`](../docs/02-designs.md) differ by
+  about 40 times). Its input is item 11's figure.
+- *Stop rule:* if the cheaper answer leaves no general-purpose part, say so and stop there.
+- *GPU-hours cap:* 0 for the note.
 
 **3. A third model architecture** ([`ADDING-A-MODEL.md`](../ADDING-A-MODEL.md)).
 - *Goal:* show whether the two generic functions added to the check for the second model are enough for a third.
@@ -100,14 +136,6 @@ repository is public; the exit test is in [`research/log.md`](../research/log.md
   three machines, recorded with the control of each.
 - *Stop rule:* after three machines without a property that predicts it, record the data and stop.
 - *GPU-hours cap:* 3.
-
-**9. Stage 4: where the tensors live** ([`docs/05-open-questions.md`](../docs/05-open-questions.md), Q20).
-- *Goal:* a design note that decides whether tensors stay in the zkVM's memory or in a committed store outside it;
-  the two estimates differ by about 40 times ([`docs/02-designs.md`](../docs/02-designs.md)).
-- *Exit test:* the note, with a cost per operation derived by a script under `model/`, and what it keeps of a
-  general-purpose zkVM.
-- *Stop rule:* if the cheaper answer leaves no general-purpose part, say so and stop there.
-- *GPU-hours cap:* 0 for the note.
 
 **10. Stage 4: larger models, one layer per proof** (Q23).
 - *Goal:* a model of the size the question is asked for, such as Llama 3.1 8B, one layer per proof.
