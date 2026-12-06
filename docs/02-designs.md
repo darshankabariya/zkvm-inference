@@ -150,6 +150,34 @@ benchmark measured one hand-built prover of this proof style at 1,317, on a diff
 What design 4 keeps that an operation-library prover does not: an operation with no precompile still works
 as ordinary code. A new architecture is slower until its operation is added, never blocked.
 
+### What M14 measured: verifying a tensor proof in the guest
+
+Milestone M14 (7 Dec 2026, `../research/runs/M14-exit-test.md`) costed the other way to keep tensors outside the VM:
+a proof of the tensor work made beside the zkVM, which the guest only verifies (build B of `../plan/DECISIONS.md`,
+D-024). It measured the pieces of such a verifier in SP1's executor and added them up for a full request
+(`python3 -I model/m14_verifier.py`). Nothing was proved and no tensor prover exists: the counts of claims and
+openings are of a proof not yet built. The two opening costs use SP1's own parameters (asserted); no security level
+is claimed for either.
+
+| Verifying a full request in the guest, 512 + 512 tokens | GPT-2 124M | Gemma 3 270M | Grade |
+|---|---|---|---|
+| Few queries (WHIR, SP1's `big_beautiful_whir_config`) | 8.70 x 10^6 PGU | 1.46 x 10^7 PGU | derived |
+| Many queries (BaseFold, SP1's core parameters) | 1.83 x 10^7 PGU | 2.28 x 10^7 PGU | derived |
+| Against the full request of M12 | 0.041 % and 0.085 % | 0.038 % and 0.060 % | derived |
+
+These figures are under 3 x 10^8 PGU, the band in which D-024 points to build B, on two conditions:
+- **Two openings a request.** The evaluation claims on each commitment are reduced to one opening. With one opening
+  per claim, GPT-2 124M costs 4.92 x 10^9 to 9.80 x 10^9 PGU.
+- **A commitment fixed once per model.** The guest checks a commitment of the weights fixed once per model. Hashing
+  the weights file with SHA-256 for every request, as the check of D-009 does now, costs 1.80 x 10^9 PGU by itself
+  (projected).
+
+So a tensor store outside the VM costs the VM little to check. What the tensor proof costs to make is open
+(`05-open-questions.md`, Q26), and so is how the guest binds the model (Q29).
+
+Gemma 3 270M is Google's model, released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms); whoever
+runs `scripts/m10-setup.sh`, which downloads it, is bound by them.
+
 ## What a faster VM would do (projection)
 
 A VM whose cycle costs 5 committed elements and 5 lookups at tessera's measured unit costs would take 2.16 ns

@@ -246,6 +246,32 @@ Read on 26 Nov 2026 unless another date stands. What each says and how it was he
   `src/splicing.rs`, `src/artifacts/rv64im_costs.json`: what ends a shard and what a word of memory costs the first
   time a shard touches it.
 
+## Milestone M14: a proof verifier's pieces in SP1's guest
+
+Read on 7 Dec 2026. What each file says, with its lines and SHA-256, is in `research/evidence/sp1-findings.md`, section
+H20; how the figures use them is in `research/runs/M14-exit-test.md`.
+
+- SP1's crates of release 6.10.0 as cargo's registry holds them, the versions of `spike/m14/Cargo.lock`:
+  - `slop-whir` (`src/config.rs`, `src/verifier.rs`, `src/prover.rs`);
+  - `slop-basefold` (`src/verifier.rs`);
+  - `slop-merkle-tree` (`src/tcs.rs`);
+  - `slop-koala-bear` (`src/koala_bear_poseidon2.rs`) and `slop-primitives` (`src/lib.rs`);
+  - `sp1-primitives` (`src/fri_params.rs`) and `sp1-prover` (`src/components.rs`);
+  - `sp1-lib` (`src/poseidon2.rs`) and `sp1-zkvm` (`src/syscalls/poseidon2.rs`);
+  - `sp1-core-executor` (`src/minimal/precompiles/poseidon2.rs`, `src/report.rs`);
+  - `sp1-sdk` (`src/client.rs`, `src/prover/execute.rs`);
+  - SP1's fork of Plonky3, `p3-koala-bear` 0.4.3-succinct (`src/extension.rs`).
+
+  The same files are on docs.rs, for example https://docs.rs/crate/slop-whir/6.10.0/source/src/config.rs. They name
+  commit `d83ed91` or `3c3aab8` of https://github.com/succinctlabs/sp1. No new dependency was added: every crate of
+  `spike/m14` was already used by `crates/`.
+- WHIR, the scheme of Arnon, Chiesa, Fenzi and Yogev: https://eprint.iacr.org/2024/1586. Only its abstract page was
+  read: the paper's server refused the automated fetch. No figure of the paper is used; the parameters of the few
+  queries are those of SP1's crate `slop-whir`.
+- J. Thaler, "Time-Optimal Interactive Proofs for Circuit Evaluation", https://arxiv.org/abs/1304.3812 (first version
+  13 Apr 2013, fourth 8 Feb 2017): the abstract page. Its special-purpose protocol for matrix multiplication is how
+  `model/m14_verifier.py` counts the rounds of a matrix-product claim.
+
 ## OpenVM
 
 - https://github.com/openvm-org/openvm/blob/df4e8c5cce33b31e103be78856a6cc66ed08e410/docs/vocs/docs/pages/specs/reference/rust-frontend.mdx

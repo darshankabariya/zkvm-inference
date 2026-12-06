@@ -3,7 +3,7 @@
 Every measured table of this project, milestone by milestone, with its grade and the record it comes from. The
 short overview is [`README.md`](README.md), which presents the same work as four stages; set-up, tests and how
 to reproduce each number are in [`BUILDING.md`](BUILDING.md). The work was done in numbered milestones, M0 to
-M13; the table at the end of this file lists them with their dates and records, and says which stage each
+M14; the table at the end of this file lists them with their dates and records, and says which stage each
 belongs to. Until 24 Nov 2026 these sections were part of `README.md`; they were moved here
 unchanged, so records written before that date that cite `README.md`, "What has been run", mean the section of
 that name below.
@@ -673,6 +673,43 @@ and no serving run, so no multiple of serving cost on this card. Record:
 One machine of each card: machines with one card differed by up to 1.33 times on the control, and these two differ in
 CPUs, quota, driver and kernel as well. The run places this machine, not the card.
 
+**Milestone M14, the prover gas of verifying a tensor-style proof in SP1's guest** (stage 4, roadmap item 11,
+decision D-024), 7 Dec 2026, on the development machine and at no cost; nothing was proved and no tensor prover exists.
+The pieces of a verifier of a proof made beside the zkVM (build B of D-024) were measured in SP1 6.10.0's executor,
+each as two runs with and without it, in a guest of its own (`spike/m14/`); a script adds them up for a full request
+of each model, for two opening costs whose parameters are SP1's own (asserted, from its source). Commands and output:
+[`research/runs/M14-exit-test.md`](research/runs/M14-exit-test.md); derived figures:
+`python3 -I model/m14_verifier.py`.
+
+| Unit costs in SP1's executor | Prover gas | Grade |
+|---|---|---|
+| A Merkle path of Poseidon2, depth 20 and 24; a level | 2,244.9 and 2,634.8 PGU; 97.48 PGU, one call of the precompile | measured runs; difference derived |
+| A Merkle path of SHA-256, depth 20 and 24; a level | 45,485.6 and 54,493.3 PGU; 2,251.92 PGU, two compressions | the same |
+| A sumcheck round with a transcript of Poseidon2, degree 2 and 3: 2^61 - 1; KoalaBear^4; Goldilocks^2 | 276.3 and 368.4; 767.6 and 1,160.9; 624.1 and 944.0 PGU | the same |
+| The same with a transcript of SHA-256 | 2,543.4 and 2,657.4; 2,878.1 and 3,274.6; 2,727.7 and 3,039.5 PGU | the same |
+| An inner product against challenges, its table included, 2^20 elements: the three fields | 58.708, 194.369 and 158.541 PGU an element | the same |
+| A proof read, 16 MB: read; each word touched; hashed with Poseidon2 as words; with SHA-256 | 0.000; 1.628; 2.317; 12.685 PGU a byte; and 1.387 a byte that SP1's report leaves out (M0) | the same; the last derived |
+
+| Verifying the full request in the guest, 512 + 512 tokens | GPT-2 124M | Gemma 3 270M | Grade |
+|---|---|---|---|
+| Few queries (WHIR, SP1's `big_beautiful_whir_config`) | 8.70 x 10^6 PGU, 0.041 % of the full request of M12 | 1.46 x 10^7 PGU, 0.038 % | derived |
+| Many queries (BaseFold, SP1's core parameters) | 1.83 x 10^7 PGU, 0.085 % | 2.28 x 10^7 PGU, 0.060 % | derived |
+| At the rate of M12's full request on its third machine | 1.00 s and 2.10 s | 1.66 s and 2.59 s | projected, if proving time follows prover gas |
+| D-024's band | under 3 x 10^8 PGU with both | under 3 x 10^8 PGU with both | derived |
+
+- **Assumptions.** Every evaluation claim on a commitment is reduced to one opening, so a request has two, one of the
+  weights and one of its tensors; the counts of claims, lookups and rounds are of a proof this project has not built
+  (the record lists them). No security level is claimed for either parameter set.
+- **What decides it.** With one opening per evaluation claim the same verifier costs 4.92 x 10^9 and 9.80 x 10^9 PGU
+  for GPT-2 124M, over 10^9. And the recorded programs check the model commitment of D-009 by hashing the weights
+  file with SHA-256 in the guest: kept as it is, 1.80 x 10^9 PGU a request for GPT-2 124M and 3.84 x 10^9 for
+  Gemma 3 270M (projected), over 10^9 by itself. Build B stays in the lower band only with a commitment fixed once per
+  model; that is not decided (`docs/05-open-questions.md`, Q29).
+- **What does not move it:** trees and transcript of SHA-256 (at most 1.84 x 10^8 PGU), the other two fields, a
+  request's tensors 1 or 16 times its hints, the tables evaluated in the guest.
+- The seconds are of the verifier's gas alone; SP1's compressed proof of the smallest program took 1.606 s on the
+  same machine (Q28). No tensor proof was made or verified. No security claim.
+
 ## The milestones, and the stage each belongs to
 
 `README.md` presents the work as four stages. The milestones are how it was done.
@@ -698,5 +735,7 @@ CPUs, quota, driver and kernel as well. The run places this machine, not the car
 | M13 | 3 | 29 Nov 2026 | the cost of an inner-product precompile: SP1's source read; the check's sums through SP1's 256-bit multiply-add, 0.856 and 0.847 times the cycles and 1.110 and 1.087 times the prover gas of the full requests; a dedicated table projected at 1.17 to 1.46 and 1.15 to 1.38 times less gas; not built | [M13](research/runs/M13-exit-test.md) |
 | Adapter rehearsal | 2 | 2 Dec 2026 (UTC) | item 6 rehearsed: the full request of GPT-2 124M through the benchmark's adapter (a draft in a fork) on one rented H200, outside the benchmark's harness: proved in 2,680.421 s with the prover on 15 CPUs, `accept` on a CPU in 0.217 s; two things its runner would stop, `/dev/shm` and a `noexec` `/tmp` | [rehearsal](research/runs/adapter-rehearsal.md) |
 | RTX PRO 6000 | 2 | 3 Dec 2026 (UTC) | GPT-2 124M's control on one RTX PRO 6000 Blackwell Server Edition: SP1's released GPU server runs on compute capability 12.0; 457.089 s against machine 3's 423.634 s, so the gate stopped the run before the full request | [RTX PRO 6000](research/runs/rtx-pro-6000-gpt2.md) |
+| M14 | 4 | 7 Dec 2026 | the prover gas of verifying a tensor-style proof in SP1's guest: its pieces measured in the executor, the whole verifier derived for a full request at 8.70 x 10^6 to 1.83 x 10^7 PGU for GPT-2 124M and 1.46 x 10^7 to 2.28 x 10^7 for Gemma 3 270M, under 3 x 10^8 (D-024), if its openings are batched and the model commitment is fixed once per model; nothing proved | [M14](research/runs/M14-exit-test.md) |
 
-Stage 4 has no milestone yet ([`plan/ROADMAP.md`](plan/ROADMAP.md)).
+Stage 4 has one milestone, M14, a costing on the laptop made before anything of it is built
+([`plan/ROADMAP.md`](plan/ROADMAP.md)).
