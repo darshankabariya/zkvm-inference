@@ -1,8 +1,9 @@
 # Roadmap
 
 **Last reviewed: 7 Dec 2026**, with decision D-024: a test on the laptop, item 11, comes first and chooses how Stage 4
-is built; item 9 moves to Next. Before that, 29 Nov 2026, after milestone M13 and decision D-023: the release
-`v0.1.0` and going public come first, without the precompile of Stage 3; the precompile work follows, in public.
+is built; item 9 moves to Next. Item 11 was done the same day (milestone M14). Before that, 29 Nov 2026, after
+milestone M13 and decision D-023: the release `v0.1.0` and going public come first, without the precompile of Stage 3;
+the precompile work follows, in public.
 
 This is a research project. An item is here because of a measured result or an open question, and the order changes
 when a result changes what matters. The "Next" column of the table of stages in [`README.md`](../README.md) is a
@@ -35,7 +36,11 @@ repository is public; the exit test is in [`research/log.md`](../research/log.md
 - *GPU-hours cap:* 0. The proofs exist ([`research/runs/M12-full-requests.md`](../research/runs/M12-full-requests.md)).
 
 **11. The prover gas of verifying a tensor proof inside the guest, on the laptop** (D-024, 7 Dec 2026; milestone
-M14).
+M14). **Done, 7 Dec 2026:** under 3 x 10^8 PGU for GPT-2 124M's full request with both opening costs, the band in which
+D-024 points to build B, on two conditions. The claims on each commitment must be reduced to one opening, and the
+guest must check a commitment of the weights fixed once per model, not the SHA-256 of the weights file for every
+request (each of the two alone goes over 10^9; Q29). Item 9's note takes both up. Record:
+[`research/runs/M14-exit-test.md`](../research/runs/M14-exit-test.md).
 - *Goal:* what it costs SP1's guest, in prover gas, to verify a proof of the tensor work made beside the zkVM
   (Merkle openings, sumcheck rounds, field operations, reading the proof), and from those unit costs the gas of
   verifying the whole of a full request of each model. It chooses how Stage 4 is built (D-024). It says nothing about
@@ -70,7 +75,7 @@ M14).
 - *GPU-hours cap:* 6 (the estimate is 3 to 4).
 
 **9. Stage 4: how the tensor work is proved** (D-024; [`docs/05-open-questions.md`](../docs/05-open-questions.md),
-Q20 and Q25 to Q27). Moved from Later on 7 Dec 2026, to run beside item 2.
+Q20, Q25 to Q27 and Q29). Moved from Later on 7 Dec 2026, to run beside item 2.
 - *Goal:* a design note that compares three builds of Stage 4 and names the one Stage 4 starts with: A, tensor
   tables inside SP1's proof; B, a tensor proof beside the zkVM that the guest verifies; C, another zkVM's interface
   for calling an outside proof, read from its documentation.
@@ -161,7 +166,7 @@ Smaller items, not scheduled, each with its reason in the record named:
 
 Nothing yet.
 
-## Done: milestones M0 to M13
+## Done: milestones M0 to M14
 
 The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`); see
 [`BUILD-PLAN.md`](BUILD-PLAN.md). Results are in [`RESULTS.md`](../RESULTS.md).
@@ -183,6 +188,7 @@ The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`)
 | M11 | Ready for strangers: README by stages, guides, licence | #22, #23 | [`M11-exit-test.md`](../research/runs/M11-exit-test.md) |
 | M12 | Stage 2 complete: the pass in blocks, batches, both models on one machine | #24, #25 | [`M12-exit-test.md`](../research/runs/M12-exit-test.md), [`M12-full-requests.md`](../research/runs/M12-full-requests.md) |
 | M13 | Stage 3 costed: SP1's 256-bit multiply-add measured, a table projected | #26, #27 | [`M13-exit-test.md`](../research/runs/M13-exit-test.md) |
+| M14 | Stage 4's laptop test: the prover gas of verifying a tensor proof in the guest (item 11, D-024) | in a private copy (D-024) | [`M14-exit-test.md`](../research/runs/M14-exit-test.md) |
 
 Also: #1 split research from planning; #14 the README made a short overview; #28 the README written for strangers
 (D-021, D-022); #29 the clean-up before going public; #30 the last edits before the release. Before the milestones: the baseline, designs and prior art were collected (20 Nov 2026) and one

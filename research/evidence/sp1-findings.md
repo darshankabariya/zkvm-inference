@@ -1486,3 +1486,39 @@ compiles it when the server loads (its strings were not read for `sm_120`, as th
 README names `CUDA_ARCHS="120"` for "Blackwell GeForce", item 14 of the table above); whether the recursion proofs
 were slower because of the card, its code or the container's CPUs (its quota held it back in 627 of 4,717 periods);
 the Workstation and Max-Q editions; the full request on this card.
+
+### H20. SP1's WHIR and BaseFold verifiers, their parameters and Merkle trees; Poseidon2 in a guest (milestone M14)
+
+Read on 7 Dec 2026 for milestone M14 (`plan/ROADMAP.md`, item 11; `research/runs/M14-exit-test.md`), which counts what
+a verifier of a tensor-style proof hashes and multiplies in SP1's guest. Read in the crates of release 6.10.0 as cargo's
+registry holds them, the versions that `spike/m14/Cargo.lock` pins. Their `.cargo_vcs_info.json` gives commit `d83ed91`
+or `3c3aab8` of https://github.com/succinctlabs/sp1 (`5309d4d` of SP1's fork of Plonky3 for `p3-koala-bear`). For some
+crates it marks the tree as changed when the crate was packaged (`"dirty": true`): `slop-whir`, `slop-merkle-tree`,
+`sp1-prover`, `sp1-core-executor` and `p3-koala-bear`. The lines cited are the crates' own. Nothing of SP1 was changed;
+the parameters were copied into `model/m14_verifier.py` to count, not run as SP1's verifiers.
+
+| File (crate 6.10.0 unless named) | SHA-256 | Lines | What was read |
+|---|---|---|---|
+| `slop-whir`, `src/config.rs` | `e5202fe9515d89293e0c4fc525edd26fb905153c5153ef76672b0c63a54ae32f` | 78 to 121 | `big_beautiful_whir_config`: folding factor 4; a first domain of 2^21 with an interleaved height of 2^20; three rounds of 84, 21 and 12 queries on domains of 2^20, 2^19 and 2^18; 9 final queries; a final polynomial of degree 2^8; 2 out-of-domain samples a round; proof-of-work bits of 16 for the queries |
+| `slop-whir`, `src/prover.rs` | `e547124377be4d6ff97c59a36f3d4caec8d4bf03b67b7a734c04b0c74e678a0f` | 1299 to 1304 | the one use of that configuration: a test of 2^28 elements of KoalaBear, `#[ignore = "test used for benchmarking"]` (quoted) |
+| `slop-whir`, `src/verifier.rs` | `d40d5a1f62fa42f1b3d138916683171ceff8733780e9b4e7aa6c7a5b65b73016` | 276 to 371, 470 to 495 | the queries of each round open the previous round's tree, a leaf the 2^(folding factor) values folded at a query; the final queries open the last tree; the loop over several commitments opened with the same queries |
+| `slop-basefold`, `src/verifier.rs` | `63ff50a71042fe76578e252e63b8d5a4fd63ee4ba0f0ce08e0ea4954ba7e6901` | 228 to 285, 321 to 420 | the commitments of the columns opened at height log_len + log_blowup, a leaf a row of the columns; then one fold by 2 a round, each round a tree one level lower, a leaf a pair of elements of the extension |
+| `slop-merkle-tree`, `src/tcs.rs` | `ba0b2c55f107c0f3992d3f4de9524e9471164522a925c64c89c0f7ac07b3e56c` | 102 to 175 | `verify_tensor_openings`: every path checked alone, the leaf hashed, then one compression a level (139 to 175) |
+| `slop-koala-bear`, `src/koala_bear_poseidon2.rs` | `fd83fef4bee6148db526236180f7437ea149790bc86269ef23b626f1c59c82f7` | 30 to 34 | the extension `BinomialExtensionField<KoalaBear, 4>`; the leaf hasher `PaddingFreeSponge<KoalaPerm, 16, 8, 8>` (rate 8); the compressor `TruncatedPermutation<KoalaPerm, 2, 8, 16>` (one permutation for two digests of 8) |
+| `slop-primitives`, `src/lib.rs` | `508f9712ac7fdd5ab0503db0faf0c4b380466743912e5348b01b318c24cf119f` | the whole file | `FriConfig`, as `core_fri_config` builds it: log_blowup, number of queries, proof-of-work bits |
+| `sp1-primitives`, `src/fri_params.rs` | `4dc24214ff0b5ab8e364b6bed6c35ec20a29b60deec45b11890fb830490d2c95` | 5, 9 to 15, 44 to 59 | `core_fri_config`: `CORE_LOG_BLOWUP` = 2 and `unique_decoding_queries(2)` queries, a formula of two constants of lines 44 and 45, 100 and 16; `model/m14_verifier.py` evaluates it to 124. This repository claims no security level for it |
+| `sp1-prover`, `src/components.rs` | `f65de7167613219ac9e8923d52b1b8da825e953e3fbe14955726183d6654d33b` | 16, 59 to 66 | the verifier of SP1's core proofs built from `core_fri_config()` with `CORE_LOG_STACKING_HEIGHT` = 21 |
+| `p3-koala-bear` 0.4.3-succinct, `src/extension.rs` | `d0627f82d7cd224996f9287145d870ad36a61876471c232c4ab4597ee894a354` | 40 to 45 | the extension of degree 4 is by x^4 = 3; `spike/m14/verify` uses the same, and `model/m14_verifier.py` checks that it is a field |
+| `sp1-lib`, `src/poseidon2.rs` | `5f9e8a34ed944e4b2918a1d2583002805e73f9ac9e6f9588c8900b07f9f09d14` | 1 to 110 | `Poseidon2State` (16 words; `permute` makes one call of the precompile) and `Poseidon2ByteHash::hash`: the length first, as a block of 24 bytes, then the input 24 bytes a block, 3 bytes an element. `sp1-zkvm`, `src/syscalls/poseidon2.rs` (`28df15cf884ddf9fde734d35f3fcab30c00ccd17c9b1b9041743abb2b47f95a3`), line 4, re-exports both |
+| `sp1-core-executor`, `src/minimal/precompiles/poseidon2.rs` | `04af3dffe4da356eae017292bf6ac99ba257fb44efd4770f6f18baeb9686a422` | 1 to 30 | the executor's handler: 8 words of 64 bits at an address aligned on 8 bytes, read and written in place, permuted by SP1's own permutation (`inner_perm`) |
+| `sp1-sdk`, `src/client.rs`; `src/prover/execute.rs` | `99ce57972e7eae1f75ca0730a6d67bccce428650fa5630972e0c5fdd3597f76c`; `a19b97bff9daec40a91ec0eb8d833642c0ba89b1db3fd2b5ecab6c4b07f375c0` | 163 to 165; 149 to 152 | `ProverClient::builder().light()`, a client that executes and verifies but does not prove; `execute(elf, stdin).calculate_gas(true)` |
+| `sp1-core-executor`, `src/report.rs` | `6a1cb6b082855e3dab2e1aac59196ff92510758a8fe4f5011816e1c9004b46fc` | 29, 37 to 47, 77 | `syscall_counts` (the calls of each precompile, which `model/m14_verifier.py` checks against the input), `exit_code`, `total_instruction_count`, `gas()` |
+
+- **Consequence for M14:** both openings were counted from SP1's own parameters: one with few queries (WHIR), one
+  with many (BaseFold as SP1's core proofs use it). Their trees, leaves and hashes are SP1's, so each level of a path
+  is one call of the precompile that `spike/m14` measured. No figure of the WHIR paper is used.
+- **Left out of the count:** the proof-of-work checks (one hash each, a few an opening); the evaluations at the
+  out-of-domain samples. Paths that share nodes are counted whole: an upper bound.
+
+**Not established.** What either verifier costs when run as SP1's code in a guest (not run); whether a tensor proof
+would use either configuration; any security level, which this repository does not give for any parameter set.

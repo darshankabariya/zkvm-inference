@@ -2428,3 +2428,26 @@ The roadmap's "Now", item 1. No program changed; nothing proved or rented.
 - D-024 (`plan/DECISIONS.md`): item 11 now (milestone M14, the prover gas of verifying a tensor proof inside the
   guest, on the laptop), and its figure chooses how Stage 4 is built; item 9 moves to Next, reworded; Q25 to Q28 added
   to `docs/05-open-questions.md`. Documents only, nothing measured; done in a private copy, published later.
+
+## 7 Dec 2026: milestone M14, the prover gas of verifying a tensor-style proof in SP1's guest
+
+Item 11 of `plan/ROADMAP.md` (D-024), on the laptop, on the branch `m14-verifier-gas-2026-12-07` from the commit of
+D-024 (`9ac1bdc`). Nothing rented, nothing proved, no existing crate or program changed, SP1 the pinned crates
+`=6.10.0`. The record is `research/runs/M14-exit-test.md`; the derived figures are `python3 -I model/m14_verifier.py`.
+No security claim.
+
+- **Done**: `spike/m14/`, a workspace of its own (a library shared by a guest and its host, 44 measurements, each two
+  runs in SP1's executor with gas on); `model/m14_verifier.py` with its tests (`tests/m14/`);
+  `scripts/m14-exit-test.sh`; section H20 of `research/evidence/sp1-findings.md` (SP1's WHIR and BaseFold verifiers,
+  their parameters and Merkle trees, read for what a verifier hashes).
+- **Found**: a Merkle level of Poseidon2 costs 97.48 PGU and of SHA-256 2,251.92; a sumcheck round over KoalaBear^4
+  with a transcript of Poseidon2 767.6 and 1,160.9 PGU (degree 2 and 3); an element of an inner product 194.369 PGU;
+  a byte of a proof hashed with Poseidon2 2.317 PGU (measured runs, differences derived). Added up for a full
+  request: 8.70 x 10^6 to 1.83 x 10^7 PGU for GPT-2 124M and 1.46 x 10^7 to 2.28 x 10^7 for Gemma 3 270M, under
+  3 x 10^8, the band of build B in D-024 (derived). Under two conditions, each of which alone goes over 10^9: two
+  openings a request rather than one a claim, and a model commitment fixed once per model rather than the SHA-256 of
+  the weights file hashed in every request (D-009).
+- **Incidents**: the script first refused the record's byte hashes by one call. The run without a proof still hashes
+  an empty input once, so the expectation is the difference of the two runs. The WHIR paper's server refused the
+  automated fetch; the opening costs were taken from SP1's source, and no figure of the paper is used.
+- **Open**: Q26 and Q27; how the model commitment is bound in build B (a change to SPEC-0001's claim); item 9's note.
