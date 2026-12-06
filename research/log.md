@@ -2422,3 +2422,9 @@ The roadmap's "Now", item 1. No program changed; nothing proved or rented.
 - **GPU-hours:** 0.347 billed (measured).
 - **Not:** the full request, a serving run or a multiple on this card; a figure for the card rather than this
   machine (machines with one card differed by up to 1.33 times on the control).
+
+## 7 Dec 2026: decision D-024, a laptop test first
+
+- D-024 (`plan/DECISIONS.md`): item 11 now (milestone M14, the prover gas of verifying a tensor proof inside the
+  guest, on the laptop), and its figure chooses how Stage 4 is built; item 9 moves to Next, reworded; Q25 to Q28 added
+  to `docs/05-open-questions.md`. Documents only, nothing measured; done in a private copy, published later.

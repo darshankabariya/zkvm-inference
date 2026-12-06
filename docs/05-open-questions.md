@@ -64,6 +64,7 @@ either. Its results are in "What the serving run showed" at the end.
 | Q17 | Jolt: cost per cycle, and whether a CUDA prover is planned. |
 | Q18 | The licence of each GPU prover, read from the licence files themselves. **Settled for SP1** (21 Nov 2026): "MIT OR Apache-2.0" for SP1 and its GPU prover; research use and publishing measurements are allowed. Open for the other five. Whether NVIDIA's driver licence allows the rented GeForce cards that the estimates assume (its section 2.8; see "What milestone M0 measured") was not settled and is avoided instead: part B of milestone M5 was made on an NVIDIA L40S, a data-centre card, and the section is read as not reaching it (22 Nov 2026, `../research/evidence/sp1-findings.md`, section H13; a reading, not legal advice). |
 | Q19 | Per-row cost of ZisK and Airbender for this instruction mix against their benchmark workloads. |
+| Q28 | How long does SP1 take to make a compressed proof of the smallest program, on each card? The smallest program here is the checked guest of GPT-2 124M on a synthetic model of 5,944 bytes, 4 + 5 tokens. **Measured**, one proof each, the proving step alone (the set-up of the program's keys is once per program and not in it), with SP1's released GPU server: 1.275 s and 1.606 s on two L40S machines (`../research/runs/M12-full-requests.md`, machines 2 and 3), 2.585 s on one RTX PRO 6000 Blackwell Server Edition (`../research/runs/rtx-pro-6000-gpt2.md`). **Not measured** on an H200. Added on 7 Dec 2026 (`../plan/DECISIONS.md`, D-024). |
 
 ## What milestone M0 measured (21 Nov 2026)
 
@@ -202,6 +203,9 @@ derived from the cycles measured at milestone M3: 3.406 cycles per byte of hints
 | Q21 | What is the smallest set of tensor operations that covers GPT-2, the Llama family and a mixture-of-experts model? |
 | Q22 | Which integer scheme: reuse a published one or define one? **Settled at milestone M1** (22 Nov 2026): one was defined, `../specs/SPEC-0003-integer-gpt2.md`, because no published scheme that was read could be taken whole. What fidelity is acceptable, on which measure and on which text? **Open.** What was measured is in "What milestone M1 measured". |
 | Q23 | For a model too large for one guest, what is the cheapest way to bind the layers together? |
+| Q25 | What prover gas does SP1's guest spend to verify a proof of the tensor work of a full request, its matrix products and lookups, made beside the zkVM? Roadmap item 11 measures the unit costs in SP1's executor and derives the gas of a full request of each model; its figure chooses how Stage 4 is built (`../plan/DECISIONS.md`, D-024). Not estimated yet. |
+| Q26 | How fast does a tensor prover run on the two integer models, on a CPU and on a GPU? Not estimated yet. |
+| Q27 | Which commitment to the weights and the activations suits both the prover on the card and the verifier in the guest? |
 
 ## Cross-checks not done
 

@@ -352,6 +352,42 @@ release, in parallel with other items, in the public repository (`plan/ROADMAP.m
 - **Reopen if:** the release's proofs no longer verify at its tag, or a fork of SP1 turns out to be needed for
   something the release states.
 
+### D-024. A laptop test first, and how Stage 4 is built is chosen by it (7 Dec 2026)
+
+The work after the release goes in the order below, and a test on the laptop, roadmap item 11, chooses between two
+ways to build Stage 4 (`ROADMAP.md`).
+
+- **The order.**
+  1. Item 11, now: the prover gas of verifying a tensor proof inside a guest, measured in SP1's executor on the
+     laptop (milestone M14, 0 GPU-hours).
+  2. Then item 2, Stage 3, as D-023 has it, with item 9's note alongside it.
+  3. Then Stage 4, in steps: one matrix product and one lookup; both models end to end; GPU kernels; measured on the
+     benchmark's card.
+  4. Then larger models, one layer per proof (item 10).
+  5. Then the soundness argument, fidelity and an outside review.
+- **Two ways to build Stage 4.**
+  - *Build A:* design 4 as `../docs/02-designs.md` has it, tensor tables inside SP1's proof, in the fork of SP1 that
+    Stage 3 starts.
+  - *Build B:* a tensor proof made beside the zkVM by a prover of this project, which the guest verifies, with SP1 as
+    released.
+
+  Neither is a new idea: both are the "glue and coprocessor" pattern (`../docs/03-prior-art.md`).
+- **The rule.** Item 11 derives the prover gas of verifying GPT-2 124M's full request, for each of its two opening
+  costs:
+  - over 10^9 PGU with both: build A;
+  - under 3 x 10^8 PGU with both: build B;
+  - otherwise item 9's note decides, with A and B both costed per card.
+- **Why.** Build B rests on one number not measured yet, the prover gas of the verifier in the guest, and a laptop
+  measures it in days. Stage 3 stays first after it: it is decided (D-023), and it is the first piece of build A.
+- **Cards.** The published figures aim at the benchmark's card, one H200 with the prover bound to 15 CPUs. Daily work
+  runs on an L40S bound to 15 CPUs. Other cards appear in costings only.
+- **Not estimated yet:** what either build would cost per request. No security claim is made for either, and item 11
+  says nothing about the soundness of any scheme.
+- **Reopen if:** item 11's figure moves; Stage 4's first step finds a tensor prover too slow; or SP1 offers a way to
+  verify an outside proof in its recursion.
+
+This work was done in a private copy of the repository and published later, on the date of its merge.
+
 ## Pending
 
 | Id | Decision | Options | Needed by |
