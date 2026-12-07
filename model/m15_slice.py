@@ -39,6 +39,9 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 DEFAULT_RECORD = os.path.join(ROOT, "research", "runs", "M15-exit-test.md")
+# The same exit test run again after the two cheaper forms of the slice's verifier (docs/05-open-questions.md,
+# Q34): its units and its guest's gas as the verifier now is. model/stage4_b.py derives section 4 again from it.
+RERUN_RECORD = os.path.join(ROOT, "research", "runs", "M15-q34-rerun.md")
 
 
 def load(name):
@@ -326,7 +329,7 @@ def against_m14(u, m):
         ("a Merkle path of depth 24", u["path", 24], m["path", "poseidon2", 24], "M14's unit"),
         ("a level of a path", u["level"], m["level", "poseidon2"], "M14's unit"),
         ("a multiply-add, an element of the extension by one of the base field", u["multiply_add"], mul,
-         "M14's unit: an inner product that reduces once at its end; this verifier reduces each product"),
+         "M14's unit: an inner product that reduces once at its end"),
         ("a fold of a pair of the extension, its two values read", u["fold"], 2 * mul,
          "the price of a fold in model/stage4_b.py: two of M14's multiply-adds"),
         ("a leaf of a row of one element", u["leaf_row", 1], leaf_m14(1),
