@@ -789,5 +789,7 @@ The command `tensor` (`tensor-host/target/release/tensor`):
 
 `(cd crates/tensor && cargo run --release --features count,stand-in --example counts -- SLICE)` prints the
 prover's own counts by phase and kind of operation (exit test, step 4). `scripts/m15-exit-test.sh` runs all of it,
-and `model/m15_slice.py` reads its record. **No security claim:** a refused tamper case shows that this change was
+and `model/m15_slice.py` reads its record. Since Q34 the verifier sums a row's combination in an opening once, as
+M14's inner product does (`field::inner_base`), and hashes a row with one update of SHA-256; the exit test run again
+is `research/runs/M15-q34-rerun.md`. **No security claim:** a refused tamper case shows that this change was
 refused, and nothing about changes that were not tried.

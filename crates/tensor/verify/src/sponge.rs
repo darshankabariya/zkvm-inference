@@ -182,12 +182,22 @@ pub fn leaf_of_digest<P: Perm16>(p: &mut P, sha: &[u8; 32]) -> Digest {
     absorb_fresh(p, &limbs)
 }
 
-/// The SHA-256 of a row of the commitment: its elements, 8 bytes each, little-endian.
+/// The SHA-256 of a row of the commitment: its elements, 8 bytes each, little-endian. On a little-endian
+/// target the row's memory is those bytes, so it is hashed with one update and no copy (Q34); the digest
+/// is the same either way.
 #[inline(always)]
 pub fn row_sha(row: &[Gl]) -> [u8; 32] {
     crate::field::count!(ShaBytes, 8 * row.len() as u64);
     crate::field::count!(ShaBlocks, (8 * row.len() as u64 + 9).div_ceil(64));
     let mut h = Sha256::new();
+    #[cfg(target_endian = "little")]
+    {
+        // SAFETY: `Gl` is `repr(transparent)` over `u64`, so the row is 8 * len initialised bytes, and on a
+        // little-endian target the bytes of each element are its `to_le_bytes`.
+        let bytes = unsafe { core::slice::from_raw_parts(row.as_ptr() as *const u8, 8 * row.len()) };
+        h.update(bytes);
+    }
+    #[cfg(not(target_endian = "little"))]
     for x in row {
         h.update(x.0.to_le_bytes());
     }

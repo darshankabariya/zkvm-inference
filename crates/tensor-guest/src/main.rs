@@ -17,7 +17,7 @@ extern crate alloc;
 
 use sp1_zkvm::io;
 use sp1_zkvm::syscalls::Poseidon2State;
-use tensor_verify::field::{Gl, Gl2};
+use tensor_verify::field::{inner_base, Gl, Gl2};
 use tensor_verify::reader::Reader;
 use tensor_verify::sponge::{leaf_of_pair, leaf_of_row, root_of_path, Digest, Perm16, Sponge};
 use tensor_verify::sumcheck;
@@ -155,13 +155,12 @@ fn units_mode() {
                 }
             }
         }
-        // Multiply-adds: n elements of the extension, then n of the base field.
+        // Multiply-adds: n elements of the extension, then n of the base field, summed in the form of a
+        // row's combination in an opening: one wide sum, reduced once a component (Q34).
         6 => {
             let n = w.len() / 3;
             let (c, v) = w.split_at(2 * n);
-            for k in 0..n {
-                out = out.add(Gl2([c[2 * k], c[2 * k + 1]]).mul_base(Gl(v[k])));
-            }
+            out = out.add(inner_base((0..n).map(|k| (Gl2([c[2 * k], c[2 * k + 1]]), Gl(v[k])))));
         }
         _ => panic!("unknown unit"),
     }

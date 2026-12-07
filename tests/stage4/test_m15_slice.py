@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Tests of model/m15_slice.py: on the record of milestone M15, its units, the leaf's three parts, the counts
-a unit of work and the commitments' structure; and on copies of the record changed in a temporary file, each
+a unit of work and the commitments' structure; on the record of the same exit test run again after Q34, the
+units its two forms touch lower, the others and the prover's work as they were; and on copies of the record
+changed in a temporary file, each
 change refused: a missing line, a line twice with other figures, a stage's gas that is not the difference of its
 two runs, a unit that is not its runs' difference over its units, a tamper case not refused, a proof for another
 R. The changed copies say in their first line that they are made up; no number of them is a measurement.
@@ -60,6 +62,67 @@ class Record(unittest.TestCase):
             result = s.main([])
         self.assertIn("the stop rule, a unit over twice M14's: met, by", out.getvalue())
         self.assertIn("a multiply-add", " ".join(result["over"]))
+
+
+class Rerun(unittest.TestCase):
+    """The exit test run again after the two cheaper forms of Q34 (research/runs/M15-q34-rerun.md)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rec = s.parse(s.DEFAULT_RECORD)
+        cls.now = s.parse(s.RERUN_RECORD)
+        s.check(cls.now, s.RERUN_RECORD)
+        cls.u, cls.u_now = s.units(cls.rec), s.units(cls.now)
+
+    def test_the_forms_lower_the_units_they_touch(self):
+        # a row's combination as one wide sum (the multiply-add); a row hashed with one update (the leaves)
+        self.assertLess(self.u_now["multiply_add"], 0.75 * self.u["multiply_add"])
+        self.assertLess(self.u_now["leaf_row", 256], 0.75 * self.u["leaf_row", 256])
+        for cols in (1, 4):
+            self.assertLess(self.u_now["leaf_row", cols], self.u["leaf_row", cols])
+
+    def test_the_units_they_do_not_touch_are_as_they_were(self):
+        for key in (("round", 2), ("round", 3), ("round", 5), ("round", 6), ("path", 20), ("path", 24), "fold",
+                    "leaf_pair"):
+            self.assertAlmostEqual(self.u_now[key] / self.u[key], 1, delta=0.01, msg=key)
+
+    def test_the_prover_is_that_of_m15(self):
+        # the same R and sizes; every count equal, but the additions in the extension, which the prover's
+        # parallel sums move by a few millionths from run to run
+        self.assertEqual(self.now["root"][0]["R"], self.rec["root"][0]["R"])
+        for t in s.SIZES:
+            self.assertEqual(self.now["sizes"][t], self.rec["sizes"][t])
+            for phase in s.PHASES:
+                a, b = s.counts(self.now, t)[phase], s.counts(self.rec, t)[phase]
+                for k in s.KINDS:
+                    if k == "ext_add":
+                        self.assertLessEqual(abs(a[k] - b[k]), 1e-5 * max(b[k], 1), msg=(t, phase))
+                    else:
+                        self.assertEqual(a[k], b[k], msg=(t, phase, k))
+
+    def test_the_tamper_cases_are_refused_with_the_same_messages(self):
+        # the same file and message; a line in the verifier's file may move, as the forms changed that file
+        self.assertEqual(self.now["tamper_total"], self.rec["tamper_total"])
+        where = lambda c: (c["case"], c["location"].rsplit(":", 2)[0], c["message"])
+        self.assertEqual([where(c) for c in self.now["tamper"]], [where(c) for c in self.rec["tamper"]])
+        moved = {c["location"].rsplit(":", 2)[0] for c, d in zip(self.now["tamper"], self.rec["tamper"])
+                 if c["location"] != d["location"]}
+        self.assertLessEqual(moved, {"verify/src/verifier.rs"})
+
+    def test_the_multiply_adds_gap_is_its_first_reads(self):
+        # its measured run reads two more words of input an element for the first time than M14's (H16)
+        m14 = s.V.unit_costs(s.V.parse(s.V.DEFAULT_RECORD)[0])
+        gap = self.u_now["multiply_add"] - m14["multiply_add", s.FIELD, s.V.LARGE]
+        extra = (s.FIRST_READ[0] - s.FIRST_READ[1]) * s.first_read_word()
+        self.assertLess(abs(gap - extra), 1.0)
+        self.assertGreater(self.u["multiply_add"] - m14["multiply_add", s.FIELD, s.V.LARGE] - extra, 20)
+
+    def test_the_stop_rule_on_units_is_met_by_the_fold_alone(self):
+        # the fold is held to the note's old price, two multiply-adds, which was wrong (Q34)
+        with redirect_stdout(io.StringIO()):
+            result = s.main([s.RERUN_RECORD])
+        self.assertEqual(len(result["over"]), 1)
+        self.assertTrue(result["over"][0].startswith("a fold"))
 
 
 class Changed(unittest.TestCase):

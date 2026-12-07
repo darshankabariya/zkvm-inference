@@ -5,11 +5,15 @@ plan/DECISIONS.md, D-024 and D-025; docs/07-stage4-build-b.md). Costed first bef
 since milestone M15, the first slice, the prover's work a unit is the CPU prover's own count and the
 verifier's units are those the slice's guest measured.
 
-Run: python3 -I model/stage4_b.py [--check] [RECORD]
+Run: python3 -I model/stage4_b.py [--check] [RECORD [CURRENT]]
 
 RECORD is the record of M15's exit test (research/runs/M15-exit-test.md by default) or the log of
-scripts/m15-exit-test.sh; model/m15_slice.py reads it. --check prints the same, then requires every figure
-listed at the end to stand, written as printed, in docs/07-stage4-build-b.md.
+scripts/m15-exit-test.sh; model/m15_slice.py reads it. It gives the slice as built and the prover's counts.
+CURRENT is a record of the same exit test for the verifier as it now is, which gives the units and the
+stages of the guest that section 4 is derived again from, and so SP1's part of the estimate:
+research/runs/M15-q34-rerun.md by default, after the two cheaper forms of Q34; RECORD itself when RECORD
+is given alone. --check prints the same, then requires every figure listed at the end to stand, written as
+printed, in docs/07-stage4-build-b.md.
 
 What is derived, in this order:
 
@@ -1057,6 +1061,30 @@ def print_counts(counts):
 
 # ---------------------------------------------------------------------------------------------------------
 
+def print_rerun(u, before, units_now, rec, now):
+    """The slice's verifier after the two cheaper forms of Q34 (the same exit test run again), against M15's:
+    the units that changed, the stop rule on units, and the guest's gas by stage (measured)."""
+    print("== 4, the slice's verifier after Q34 (the exit test run again, measured): a row's combination as one "
+          "wide sum reduced once, and a row hashed with one update of SHA-256")
+    over = []
+    for (name, mine, theirs, what), (_, was, _, _) in zip(M15.against_m14(units_now, u), M15.against_m14(before, u)):
+        if round(mine, 1) != round(was, 1):
+            print(f"   {name}: {mine:,.1f} PGU, {was:,.1f} at M15; against {theirs:,.1f} ({what}): "
+                  f"{mine / theirs:.2f} x")
+        if mine / theirs > 2 and name.startswith(M15.NAMED):
+            over.append(f"{name} ({mine / theirs:.2f} x)")
+    print(f"   the stop rule on units, after Q34: {'met, by ' + '; '.join(over) if over else 'not met'}")
+    drift = max(abs(M15.counts(now, t)[ph]["ext_add"] - M15.counts(rec, t)[ph]["ext_add"])
+                / max(M15.counts(rec, t)[ph]["ext_add"], 1) for t in M15.SIZES for ph in M15.PHASES)
+    print(f"   the prover's counts: those of M15's record, but the additions in the extension, which differ by at "
+          f"most {drift:.1e} of themselves (its parallel sums are combined as its threads split the work)")
+    for t in M15.SIZES:
+        was, got = M15.guest_items(rec, t), M15.guest_items(now, t)
+        changed = "; ".join(f"{k} {got[k]:,.0f}, was {was[k]:,.0f}" for k in got if got[k] != was[k])
+        print(f"   {t:,d} positions: the guest {M15.guest_total(now, t):,.0f} PGU = {V.sci(M15.guest_total(now, t))}, "
+              f"{M15.guest_total(now, t) / M15.guest_total(rec, t):.3f} times M15's; {changed}")
+
+
 def print_rederived(u, u15, rec, plans, rate):
     """Section 4 derived again from the slice's units (M15), and its stop rule."""
     ratios = slice_ratios(u15, rec)
@@ -1092,9 +1120,10 @@ def print_rederived(u, u15, rec, plans, rate):
 def main(argv):
     check = argv.count("--check") == 1
     rest = [a for a in argv if a != "--check"]
-    if argv.count("--check") > 1 or len(rest) > 1 or any(a.startswith("-") for a in rest):
-        sys.exit("usage: python3 -I model/stage4_b.py [--check] [RECORD]")
+    if argv.count("--check") > 1 or len(rest) > 2 or any(a.startswith("-") for a in rest):
+        sys.exit("usage: python3 -I model/stage4_b.py [--check] [RECORD [CURRENT]]")
     record = rest[0] if rest else M15.DEFAULT_RECORD
+    current = rest[1] if len(rest) > 1 else (record if rest else M15.RERUN_RECORD)
     runs, programs = V.parse(V.DEFAULT_RECORD)
     V.check(runs, programs, V.DEFAULT_RECORD)
     u = V.unit_costs(runs)
@@ -1103,6 +1132,22 @@ def main(argv):
     m15 = M15.units(rec)
     u15 = m15_units(u, m15)
     counts = M15.per_unit(rec)
+    # the verifier as it now is: its units and its guest's stages, from which section 4 is derived again
+    now = rec if current == record else M15.parse(current)
+    if now is not rec:
+        M15.check(now, current)
+        # The prover's work must be as it was. Every count is equal, except the additions in the extension: the
+        # partial sums of the prover's parallel loops are combined as the threads split the work, so that count
+        # moves a little from run to run (print_rerun says by how much); it may move by 10^-5 of itself.
+        for t in M15.SIZES:
+            for phase in M15.PHASES:
+                a, b = M15.counts(now, t)[phase], M15.counts(rec, t)[phase]
+                if any(a[k] != b[k] for k in M15.KINDS if k != "ext_add") or abs(a["ext_add"] - b["ext_add"]) > \
+                        1e-5 * max(b["ext_add"], 1):
+                    sys.exit(f"{current}: the prover's counts ({phase}, {t:,d} positions) differ from {record}'s; "
+                             "a later run of the verifier must leave the prover's work as it was")
+    m15_now = M15.units(now)
+    u15_now = m15_units(u, m15_now)
     quotes = []
 
     def q(text):
@@ -1130,7 +1175,9 @@ def main(argv):
     print(f"   what stays plain guest code that is not the verifier, GPT-2 124M: "
           + "; ".join(f"{k} {v:,.0f} PGU" for k, v in plain.items())
           + ". Every operation of the forward pass is in the tensor proof")
-    again, ratios = print_rederived(u, u15, rec, plans, machine3)
+    again, ratios = print_rederived(u, u15_now, now, plans, machine3)
+    if now is not rec:
+        print_rerun(u, m15, m15_now, rec, now)
     print_cards()
     counted = print_counts(counts)
     small = smallest_proof()
@@ -1231,6 +1278,12 @@ def main(argv):
     q(f"{small + gas['gpt2']['seconds']:.2f} s")
     for name, mine, theirs, _ in M15.against_m14(m15, u):        # the slice's units against M14's
         q(f"{mine:,.1f}"); q(f"{theirs:,.1f}"); q(f"{mine / theirs:.2f}")
+    if now is not rec:                                            # the units and the guest after Q34
+        for (name, mine, theirs, _), (_, was, _, _) in zip(M15.against_m14(m15_now, u), M15.against_m14(m15, u)):
+            if round(mine, 1) != round(was, 1):
+                q(f"{mine:,.1f}"); q(f"{mine / theirs:.2f}")
+        for t in M15.SIZES:
+            q(V.sci(M15.guest_total(now, t))); q(f"{M15.guest_total(now, t) / M15.guest_total(rec, t):.3f}")
     for what, (b4, now) in counted.items():
         q(f"{now:,.2f}")
     for key in ("witness", "zero", "lookup", "batching", "open_element", "open_column"):

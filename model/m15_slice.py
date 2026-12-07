@@ -39,6 +39,9 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 DEFAULT_RECORD = os.path.join(ROOT, "research", "runs", "M15-exit-test.md")
+# The same exit test run again after the two cheaper forms of the slice's verifier (docs/05-open-questions.md,
+# Q34): its units and its guest's gas as the verifier now is. model/stage4_b.py derives section 4 again from it.
+RERUN_RECORD = os.path.join(ROOT, "research", "runs", "M15-q34-rerun.md")
 
 
 def load(name):
@@ -309,6 +312,20 @@ def m14_round(m, degree):
 # is held to the price section 4 gave it from that unit. The leaves are not named by the rule.
 NAMED = ("a sumcheck round", "a Merkle path", "a level", "a multiply-add", "a fold")
 
+# Words of input that the measured run of the multiply-add reads for the first time, an element, here and in
+# M14's unit: the slice's run without the measured thing reads no input, so its unit holds the coefficient's two
+# words and the value's one; both of M14's runs of its inner product build the table, so only the value is new to
+# its product (spike/m14/guest/src/main.rs, steps 2 and 3).
+FIRST_READ = (3, 1)
+
+
+def first_read_word():
+    """Prover gas of a word of memory that a shard touches for the first time: one row of MemoryLocal and two of
+    Global (research/evidence/sp1-findings.md, H16), each priced as model/m0_sp1.py prices a row (derived)."""
+    M0 = V.M0
+    return M0.pgu(M0.COLS["MemoryLocal"] + 2 * M0.COLS["Global"],
+                  M0.CONSTRAINTS["MemoryLocal"] + 2 * M0.CONSTRAINTS["Global"])
+
 
 def against_m14(u, m):
     """[(unit, M15's PGU, the price M14 gives it, what that price is)]: M14's own unit where it measured one
@@ -326,7 +343,7 @@ def against_m14(u, m):
         ("a Merkle path of depth 24", u["path", 24], m["path", "poseidon2", 24], "M14's unit"),
         ("a level of a path", u["level"], m["level", "poseidon2"], "M14's unit"),
         ("a multiply-add, an element of the extension by one of the base field", u["multiply_add"], mul,
-         "M14's unit: an inner product that reduces once at its end; this verifier reduces each product"),
+         "M14's unit: an inner product that reduces once at its end"),
         ("a fold of a pair of the extension, its two values read", u["fold"], 2 * mul,
          "the price of a fold in model/stage4_b.py: two of M14's multiply-adds"),
         ("a leaf of a row of one element", u["leaf_row", 1], leaf_m14(1),
@@ -479,6 +496,12 @@ def main(argv):
         if ratio > 2:
             (over if name.startswith(NAMED) else others).append(f"{name} ({ratio:.2f} x)")
         print(f"   {name}: {mine:,.1f} PGU against {theirs:,.1f} ({what}): {ratio:.2f} x{flag}")
+    w, (mine, theirs) = first_read_word(), FIRST_READ
+    gap = u["multiply_add"] - m14["multiply_add", FIELD, V.LARGE]
+    print(f"   the multiply-add's gap to M14's unit, {gap:.1f} PGU: its measured run reads {mine} words of input an "
+          f"element for the first time and M14's {theirs}, at {w:.2f} PGU a word (a row of MemoryLocal and two of "
+          f"Global, research/evidence/sp1-findings.md, H16), {(mine - theirs) * w:.1f} PGU; the rest "
+          f"{gap - (mine - theirs) * w:.1f}")
     print(f"   a round of degree 5 (the zero-check): {u['round', 5]:,.1f} PGU; a leaf: {u['leaf_fixed']:,.1f} PGU and "
           f"{u['leaf_byte']:.2f} a byte of its row; the rest of a path: {u['path_fixed']:,.1f} PGU")
     print(f"   the stop rule, a unit over twice M14's: {'met, by ' + '; '.join(over) if over else 'not met'}"

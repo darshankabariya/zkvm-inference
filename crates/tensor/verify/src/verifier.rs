@@ -19,7 +19,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 use sha2::{Digest as _, Sha256};
 
-use crate::field::{root_of_unity, Gl, Gl2};
+use crate::field::{inner_base, root_of_unity, Gl, Gl2};
 use crate::layout::*;
 use crate::reader::Reader;
 use crate::relations::{self, UPoint, RELATIONS, TERMS};
@@ -301,11 +301,9 @@ pub fn open<P: Perm16>(
         let lb = leaf_of_row(hp, gl_slice(row_b));
         let parent = compress(hp, &la, &lb);
         assert!(root_of_path(hp, parent, j, &siblings) == roots[0], "{}", msgs.row_path);
-        let (mut a, mut b) = (Gl2::ZERO, Gl2::ZERO);
-        for c in 0..cols {
-            a = a.add(coeff[c].mul_base(Gl(row_a[c])));
-            b = b.add(coeff[c].mul_base(Gl(row_b[c])));
-        }
+        // Each row's combination as one wide sum, reduced once a component (Q34).
+        let a = inner_base(coeff.iter().copied().zip(gl_slice(row_a).iter().copied()));
+        let b = inner_base(coeff.iter().copied().zip(gl_slice(row_b).iter().copied()));
         let mut y = Gl::ONE;
         for (i, pw) in pows.iter().enumerate() {
             if j >> i & 1 == 1 {
