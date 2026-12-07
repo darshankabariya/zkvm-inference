@@ -2459,3 +2459,41 @@ No security claim.
   the integer models' values exactly). `plan/ROADMAP.md`: item 9 into Now, narrowed to B; items 12 to 15, B's steps,
   into Next; item 2 to Later. The direction for Q29 in `docs/05-open-questions.md`. Documents only, nothing measured;
   done in a private copy, published later.
+
+## 7 Dec 2026: roadmap item 9, how build B of Stage 4 is built
+
+Item 9 of `plan/ROADMAP.md`, narrowed to build B by D-025, on the branch `item9-build-b-2026-12-08`. Documents and
+one script; nothing built, nothing rented, no existing crate or program changed. The note is
+`docs/07-stage4-build-b.md`; its figures are `python3 -I model/stage4_b.py`, whose `--check` holds the note to them.
+No security claim, and no figure of another system's speed.
+
+- **Done**: the note; `model/stage4_b.py` with its tests (`tests/stage4/`), in the first step of
+  `scripts/test-all.sh`; section 10 of `specs/SPEC-0001-claim.md`, "for build B"; the readings in
+  `research/evidence/stage4-b-readings.md` (eight provers, seven of them of model inference; seven papers; NVIDIA's
+  datasheets of the two cards), each idea taken credited by name in the note, each licence read; Q20 and Q25 to Q29
+  updated and Q30 to Q33 added in `docs/05-open-questions.md`.
+- **Decided**: Goldilocks, with challenges from its extension of degree 2. Of the three fields it alone holds every
+  value of both models as one element (24 of 24 and 16 of 16, against 2 and 2 for KoalaBear), and no integer of
+  either specification changes. A signed value is committed as the value plus 2^63 in four cells of 16 bits, each
+  with a range lookup, because a quotient and a remainder alone leave room: the modulus is about 2^24 times 2^40.
+  One commitment a request and one for the weights, Reed-Solomon at rate 1/2 in columns of 2^24 cells, rows hashed
+  with SHA-256 and the tree with Poseidon2, one opening each. Matrix products by Thaler's sumcheck with the results
+  never committed; everything else by zero-checks and one lookup argument a block. The model commitment of a claim
+  becomes `R`, the root of the weights' commitment. The first slice is milestone M15: product 5 of one block of
+  GPT-2 124M to the output of GELU, with fourteen tamper cases.
+- **Found**: 3,168,441,344 cells for GPT-2 124M's full request and 5,242,660,864 for Gemma 3 270M's, about 16 a
+  product result where M14 took 4. The verifier in the guest: 5.45 x 10^7 and 7.12 x 10^7 PGU (derived from M14's
+  unit costs), under 3 x 10^8 with every change tried; the field does not move it. SP1's own part of a request then
+  comes to 7.88 s for GPT-2 124M on M12's third machine, where M14's two figures gave 2.6 to 3.7 s (projected). The
+  tensor prover's time (projected; assumed work a cell, datasheet rates): 3.49 s for GPT-2 124M on an L40S if the
+  card ran at its datasheet rates, which no program does; under 10,000 times serving if the prover reaches about
+  1.4 % of them and over 20,000 times below about 0.7 %, on both cards. Over half of that time is the lookup
+  arguments, and most of it is memory traffic: the tensor cores stay nearly idle.
+- **Incidents**: the script first held a value that is never negative, the sum of squares of Gemma's norm, to the
+  limit of a signed one; and first left out the tables' own cells and the embedding's two sumchecks. The draft of
+  SPEC-0001's section first hashed `H` and `R` into one commitment; it was brought in line with D-025, where the
+  commitment is `R`. ePrint's server refused automated fetches, so its papers were read from Internet Archive
+  captures. The H200's datasheet prints its tensor-core rates with sparsity only; half is taken, an inference from
+  the H100's whitepaper.
+- **Open**: the share of a card's datasheet rates that a prover of this kind reaches (Q26), which the estimate
+  rests on and nothing here measured; Q27's alternatives; Q30 to Q33.

@@ -272,6 +272,33 @@ H20; how the figures use them is in `research/runs/M14-exit-test.md`.
   13 Apr 2013, fourth 8 Feb 2017): the abstract page. Its special-purpose protocol for matrix multiplication is how
   `model/m14_verifier.py` counts the rounds of a matrix-product claim.
 
+## Roadmap item 9: build B of Stage 4
+
+Read on 7 Dec 2026 for `07-stage4-build-b.md`. Links, commits, licences, short quotations and what was not read are
+in `research/evidence/stage4-b-readings.md`. No time, proof size or speed of any proof system is taken from these
+sources.
+
+- Provers of model inference, for their designs only: FlashProve (https://github.com/anthropics/FlashProve, commit
+  `9e2bdd8f`, Apache License 2.0); SASH's zk-inference-prover
+  (https://github.com/sg-ai-safety-hub/zk-inference-prover, `eb95bfa8`, Apache License 2.0); DeepProve
+  (https://github.com/Lagrange-Labs/deep-prove, `cc1e8e5a`, and ePrint 2026/1112; a licence of its own for testing
+  and evaluating only, so only ideas of its paper are used); zkLLM (https://github.com/jvhs0706/zkllm-ccs2024,
+  `993311ea`, and arXiv 2404.16109; MIT); zkGPT (ePrint 2025/1184; MIT); VerInf
+  (https://github.com/JamesPetrie/VerInf, `91ff5acb`, MIT); Sable (arXiv 2611.14083; its repository MIT); TensorZKP
+  (USENIX Security 2026, https://www.usenix.org/system/files/usenixsecurity26-lu-tao.pdf).
+- Papers: J. Thaler, arXiv 1304.3812, now read in full (its section 8.2.2); U. Haböck, ePrint 2022/1530; S. Papini
+  and U. Haböck, ePrint 2023/1284; WHIR, ePrint 2024/1586, now read in its sections 1 to 6.2 from an Internet
+  Archive capture; BaseFold, ePrint 2023/1705; S. Bagad, Y. Domb and J. Thaler, ePrint 2024/1046, and with Q. Dao,
+  ePrint 2025/1117.
+- The field: Plonky3 (`0d803737`) and Plonky2 (`5d9da5a6`), the source files of Goldilocks and its extensions.
+- NVIDIA: the L40S datasheet "3110647. FEB24", the H200 datasheet "3512650. NOV24" (preliminary, by its own
+  footnote) and the H100 whitepaper V1.04, Table 1. Asserted. The H200's datasheet prints its tensor-core rates
+  with sparsity only; `model/stage4_b.py` takes half, as the H100 whitepaper prints for the H100, which is an
+  inference.
+- The serving time of GPT-2 124M on one H200: the inference-proofs benchmark, release v1.0 (data through
+  4 Dec 2026), https://github.com/ai-verification-observatory/inference-proofs at commit `5063f86d`,
+  `web/app/data/view.json`. Asserted by the benchmark; not reproduced.
+
 ## OpenVM
 
 - https://github.com/openvm-org/openvm/blob/df4e8c5cce33b31e103be78856a6cc66ed08e410/docs/vocs/docs/pages/specs/reference/rust-frontend.mdx
@@ -330,7 +357,8 @@ H20; how the figures use them is in `research/runs/M14-exit-test.md`.
 - FlashProve (Anthropic): https://github.com/anthropics/FlashProve, and SASH's prover:
   https://github.com/sg-ai-safety-hub/zk-inference-prover. Both public on 29 Nov 2026; named in `README.md` as
   the two systems the inference-proofs benchmark lists (its multiples are under "Benchmark and model"). Their
-  code and documents were not read for this repository.
+  code and documents were not read for this repository until 7 Dec 2026, when their designs were read for
+  build B of Stage 4 ("Roadmap item 9" above).
 - GitHub code search for "freivalds" in `zkonduit/ezkl`, `sg-ai-safety-hub/zk-inference-prover`,
   `ICME-Lab/jolt-atlas`, `ddkang/zkml`, `uiuc-kang-lab/zk-torch`, `risc0/risc0`, `succinctlabs/sp1`,
   `openvm-org/openvm` (counts 9, 68, 1, 0, 0, 0, 0, 0).
