@@ -139,6 +139,29 @@ class Time(unittest.TestCase):
         self.assertEqual(m.CARDS["H200"]["int8"], 3958e12 / 2)
         self.assertEqual(m.rates("L40S")["tensor"], 733e12 / 2)
 
+    def test_the_integer_lanes_take_nvidias_table(self):
+        for card, c in m.CARDS.items():
+            single = 2 * m.TABLE5["fp32"] * c["sms"] * c["clock"]    # two operations a multiply-add
+            self.assertAlmostEqual(single / c["fp32"], 1, delta=0.005)
+            self.assertEqual(m.rates(card)["lanes"], c["sms"] * c["clock"])
+            self.assertEqual(m.integer_rate(card, "add"), 2 * m.integer_rate(card, "mad"))
+            self.assertEqual(m.integer_rate(card, "mad"), 2 * m.integer_rate(card, "mad_x"))
+        self.assertEqual(m.CARDS["L40S"]["sms"] * 128, 18176)
+        self.assertAlmostEqual(m.CARDS["L40S"]["clock"], 2.52e9, delta=1e6)
+
+    def test_the_mixes(self):
+        self.assertEqual(m.MIX["sha256_block"], {"add": 600, "shift": 672, "logic": 1024})    # FIPS 180-4
+        self.assertEqual(sum(m.MIX["gl_mul"].values()), 24)
+        self.assertEqual(sum(m.EXT_MUL.values()), 100)
+        self.assertEqual(sum(m.EXT_ADD.values()), 8)
+        self.assertEqual(sum(m.BUTTERFLY["gl2"].values()), 32)
+        self.assertEqual(sum(m.BUTTERFLY["kb4"].values()), 12)
+        self.assertAlmostEqual(m.cycles(m.MIX["gl_mul"]), 2 / 64 + 6 / 32 + 16 / 64)
+        for unit in list(m.MIX.values()) + [m.EXT_MUL, m.EXT_ADD]:
+            self.assertTrue(set(unit) <= set(m.TABLE5) - {"fp32"})
+            # no row is faster than an integer addition, so no unit takes less than its instructions at 128
+            self.assertGreaterEqual(m.cycles(unit), sum(unit.values()) / m.TABLE5["add"])
+
 
 class Script(unittest.TestCase):
     def test_main_and_check(self):
