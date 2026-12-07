@@ -1,10 +1,10 @@
 # What was read for build B of Stage 4
 
-Read on 7 Dec 2026 for roadmap item 9, before the design of [`docs/07-stage4-build-b.md`](../../docs/07-stage4-build-b.md)
-was chosen. Three things were read: how existing provers of model inference choose their field, commitment and
-kernels; the papers the design rests on; and NVIDIA's datasheets of the two cards. Section 3 gained, the same day,
-NVIDIA's table of instruction throughput and the multiprocessors and clocks of the two cards, which give the
-integer lanes' rates (branch `card-rates-2026-12-08`).
+Read on 7 Dec 2026 for roadmap item 9, before the design of
+[`docs/07-stage4-build-b.md`](../../docs/07-stage4-build-b.md) was chosen. Three things were read: how existing provers
+of model inference choose their field, commitment and kernels; the papers the design rests on; and NVIDIA's datasheets
+of the two cards. Section 3 gained, the same day, NVIDIA's table of instruction throughput and the multiprocessors and
+clocks of the two cards, which give the integer lanes' rates (branch `card-rates-2026-12-08`).
 
 **How to read this file.**
 

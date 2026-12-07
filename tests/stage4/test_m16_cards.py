@@ -262,8 +262,14 @@ class Projection(unittest.TestCase):
     def test_the_form_of_the_lookup_arguments_is_said_beside_each_multiple(self):
         text = self.printed(self.two_cards())
         self.assertEqual(text.count("with one instance an argument"), 3)
-        self.assertEqual(text.count("with the slice's form, an instance for each lookup column of each domain"), 3)
+        self.assertEqual(text.count("with the slice's form all through, every side padded"), 3)
+        self.assertEqual(text.count("with the slice's verifier on the design's boxes"), 3)
         self.assertGreater(self.base["forms_s"]["gpt2"]["padded"], self.base["gas_s"]["gpt2"])
+        # every side padded is more cells, and the tensor proof is taken as that many times its time
+        more = self.base["forms_cells"]["gpt2"]
+        self.assertEqual(more["boxes"], 1.0)
+        self.assertAlmostEqual(more["padded"], 5_996_412_928 / 3_506_852_864)
+        self.assertEqual(text.count(f"{more['padded']:.2f} times the cells, the tensor proof taken as that many"), 2)
 
     def test_the_record_is_refused_when(self):
         good = gemm_lines(1e14)

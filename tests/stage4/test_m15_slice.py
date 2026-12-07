@@ -5,7 +5,8 @@ units its two forms touch lower, the others and the prover's work as they were; 
 changed in a temporary file, each
 change refused: a missing line, a line twice with other figures, a stage's gas that is not the difference of its
 two runs, a unit that is not its runs' difference over its units, a tamper case not refused, a proof for another
-R, the guest's lines of the two sizes exchanged. The changed copies say in their first line that they are made up; no number of them is a measurement.
+R, the guest's lines of the two sizes exchanged. The changed copies say in their first line that they are made up;
+no number of them is a measurement.
 
 Run: python3 -I tests/stage4/test_m15_slice.py
 """
@@ -72,7 +73,8 @@ class Record(unittest.TestCase):
         self.assertIn("and not units M14 measured", out.getvalue())
 
     def test_the_leaf_of_a_pair_is_priced_by_the_words_of_two_elements(self):
-        # two elements of the extension are 8 words of 31 bits, half a call of Poseidon2 and not a call and a half
+        # two elements of the extension are 12 words of 31 bits: two calls of Poseidon2, where the script had
+        # counted 24 words and three calls
         with redirect_stdout(io.StringIO()) as out:
             s.main([])
         line = next(ln for ln in out.getvalue().splitlines() if "a leaf of a pair" in ln)

@@ -792,8 +792,18 @@ The command `tensor` (`tensor-host/target/release/tensor`):
 prover's own counts by phase and kind of operation (exit test, step 4). `scripts/m15-exit-test.sh` runs all of it,
 and `model/m15_slice.py` reads its record. Since Q34 the verifier sums a row's combination in an opening once, as
 M14's inner product does (`field::inner_base`), and hashes a row with one update of SHA-256; the exit test run again
-is `research/runs/M15-q34-rerun.md`. **No security claim:** a refused tamper case shows that this change was
-refused, and nothing about changes that were not tried.
+is `research/runs/M15-q34-rerun.md`.
+
+Two tests hold the verifier and its reader on synthetic data, with no weights file. `tensor/prove/tests/checks.rs`
+makes every check fire: named changes to a proof, each refused with its message, then single words moved by one,
+none accepted; the two fold checks need a prover that shows one codeword and folds another (`Params::shown`, used by
+that test only). `tensor-host/tests/tamper.rs` runs the 21 tamper cases natively and in the guest, each refused with
+exit code 1, no public values, and its file and message. `tensor-verify` and `tensor-guest` are left as they are
+between records, comments and long lines included: a moved line changes the guest's program and the lines the tamper
+cases record. The prover's parallel sums are joined with no zero to start from, so its counts (feature `count`) do
+not depend on the number of threads; the exit test's third run, `research/runs/M15-review-rerun.md`, has them.
+**No security claim:** a refused tamper case shows that this change was refused, and nothing about changes that
+were not tried.
 
 ## The bench of item 13
 
@@ -802,4 +812,5 @@ refused, and nothing about changes that were not tried.
 rented machine only (`cuda/bench.cu`; `scripts/m16-gpu.sh`). On a laptop clang checks the card's code for syntax
 against `cuda/stub/` (`scripts/m16-local.sh`). For its tests, `tensor-prove` made two of its loops public as
 functions, `gkr_round` and `zero_round`, with the same arithmetic in the same order; the prover's results and the
-guest's program are as they were. `tensor-gpu/README.md` says what the bench times and what it is not.
+guest's program are as they were. `tensor-gpu/README.md` says what the bench times and what it is not. What goes to
+a rented machine is listed in `scripts/m16-paths.sh`: the bench's code, three scripts and the licences.

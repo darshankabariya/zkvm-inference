@@ -264,6 +264,7 @@ def baseline():
         M15.check(rec, M15.DEFAULT_RECORD)
         now = M15.parse(M15.RERUN_RECORD)
         M15.check(now, M15.RERUN_RECORD)
+        last = M15.after_review(M15.COUNTS_RECORD, rec, now)
         plans = {model: B.plan(model) for model in B.MODELS}
         cells = {model: B.print_cells(pl) for model, pl in plans.items()}
         machine3 = M13.machine3()
@@ -274,12 +275,15 @@ def baseline():
     serving = {("L40S", model): (machine3[model][1], "measured, M12's third machine") for model in B.MODELS}
     serving["H200", "gpt2"] = (B.SERVING_H200["gpt2"], "asserted: the inference-proofs benchmark, release v1.0, "
                                                       "4 Dec 2026; not reproduced")
-    return {"plans": plans, "cells": cells, "counts": M15.per_unit(rec), "serving": serving,
+    return {"plans": plans, "cells": cells, "counts": M15.per_unit(last), "serving": serving,
             "share": {model: B.serving_share(plans[model], machine3[model][1]) for model in B.MODELS},
             "gas_s": {model: again[model]["seconds"] for model in B.MODELS}, "small": small,
             # the verifier's gas at M12's rate with the lookup arguments in the forms the slice built
             "forms_s": {model: {form: f["seconds"] for form, f in again[model]["forms"].items()}
                         for model in B.MODELS},
+            # and the cells of each form over the estimate's: more only where every side is padded
+            "forms_cells": {model: {form: cells[model]["padded"] / cells[model]["boxed"] if form == "padded" else 1.0
+                                    for form in again[model]["forms"]} for model in B.MODELS},
             # the slice's points over its cells, at the positions the prover's counts are taken at
             "points_per_cell": s["T"] * (1 << V.log2_ceil(hidden)) / s["request_used"]}
 
@@ -365,7 +369,8 @@ def print_plan(base):
               f"{k['elements_w']:,d} of the weights; {k['rows']:,d} rows of {k['blocks']} blocks of SHA-256; "
               f"{k['leaves']:,d} leaves of lookup arguments; columns of {k['column']:,d} and {k['column_w']:,d}; "
               f"{k['sumcheck_macs']:,d} multiply-accumulates of bytes in the matrix-product sumchecks")
-    print(f"   a cell of the zero-check: {base['points_per_cell']:.6f} points of the slice's (derived from M15's record)")
+    print(f"   a cell of the zero-check: {base['points_per_cell']:.6f} points of the slice's (derived from M15's "
+          "record)")
 
 
 def main(argv):
@@ -414,8 +419,11 @@ def main(argv):
                   f"(projected)")
             for form, what in B.LOOKUP_FORMS[1:]:
                 other = small + base["forms_s"][model][form]
-                print(f"      with {what}: SP1's own part {other:.2f} s, {(tensor + other) / b:,.0f} times serving "
-                      f"(projected)")
+                more = base["forms_cells"][model][form]
+                cells = f"{more:.2f} times the cells, the tensor proof taken as that many times its time; " \
+                    if more != 1 else ""
+                print(f"      with {what}: {cells}SP1's own part {other:.2f} s, "
+                      f"{(tensor * more + other) / b:,.0f} times serving (projected)")
     gpt2 = {word: v for (word, model), v in multiples.items() if model == "gpt2"}
     over = all(v > B.LINE for v in gpt2.values())
     print(f"== B's stop rule (D-025), GPT-2 124M over {B.LINE:,d} times serving on every card timed: "

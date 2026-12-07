@@ -332,9 +332,143 @@ class Script(unittest.TestCase):
             self.assertIn("STAGE4-B-OK", out.getvalue())
 
     def test_usage(self):
-        for argv in (["--other"], ["--check", "--check"], ["a", "b", "c"]):
+        for argv in (["--other"], ["--check", "--check"], ["a", "b", "c", "d"]):
             with self.assertRaises(SystemExit):
                 m.main(argv)
+
+    def test_the_check_names_no_record(self):
+        # --check holds the documents to the repository's three records, not to one named on the command line
+        with redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as stop:
+            m.main(["--check", m.M15.DEFAULT_RECORD])
+        self.assertIn("name no record", str(stop.exception.code))
+
+
+class Check(unittest.TestCase):
+    """`--check` on copies of the documents changed in memory: a deciding figure changed in one of the places
+    that quote it, quoted in a sentence the check does not hold, or left over from before, fails. Before 8 Dec
+    2026 the check asked only that each figure stood somewhere in the note, and passed the first four."""
+
+    @classmethod
+    def setUpClass(cls):
+        with redirect_stdout(io.StringIO()):
+            cls.r = m.main([])
+        # one line a document, as the check reads them: a sentence may run across a line break
+        cls.texts = {name: " ".join(text.split()) for name, text in m.read_documents().items()}
+        cls.note, cls.results, cls.roadmap, cls.decisions, cls.questions = m.DOCUMENTS
+
+    def failures(self, texts):
+        return m.check_documents(texts, self.r["quotes"], self.r["holds"], self.r["deciding"])
+
+    def changed(self, name, old, new, which=0):
+        """The documents with occurrence `which` of `old` in one of them replaced."""
+        text = self.texts[name]
+        at = [g.start() for g in re.finditer(re.escape(old), text)]
+        self.assertGreater(len(at), which, old)
+        return dict(self.texts, **{name: text[:at[which]] + new + text[at[which] + len(old):]})
+
+    def test_the_documents_hold(self):
+        self.assertEqual(self.failures(self.texts), [])
+        self.assertEqual(len(self.r["deciding"]), 22)
+        self.assertGreater(len(self.r["holds"]), 50)
+
+    def test_a_deciding_figure_changed_in_any_one_place_fails(self):
+        a, b, c = (f"{self.r['at_share'][k]:,.0f}" for k in (("L40S", "gpt2"), ("L40S", "gemma3"), ("H200", "gpt2")))
+        triple = f"{a}, {b} and {c}"
+        gas = m.V.sci(self.r["again"]["gpt2"]["total"])
+        need = f"{self.r['estimates']['L40S', 'gpt2']['need'][m.GOAL] * 100:.2f} %"
+        for name in m.DOCUMENTS:
+            text = self.texts[name]
+            for old, new in ((triple, "9,999, 9,999 and 29,999"), (gas, "2.99 x 10^8"), (need, "0.91 %")):
+                for which in range(text.count(old)):
+                    self.assertNotEqual(self.failures(self.changed(name, old, new, which)), [], (name, old, which))
+        self.assertGreaterEqual(self.texts[self.note].count(triple), 2)       # the reading and the stop rule's row
+        for name in m.DOCUMENTS[1:]:
+            self.assertGreaterEqual(self.texts[name].count(gas), 1, name)
+        self.assertGreaterEqual(self.texts[self.note].count(gas), 4)
+        self.assertGreaterEqual(self.texts[self.note].count(need), 3)
+
+    def test_a_units_ratio_changed_fails(self):
+        # the multiply-add's 2.37 stands in four held places of the note
+        for which in range(self.texts[self.note].count("2.37")):
+            self.assertNotEqual(self.failures(self.changed(self.note, "2.37", "1.37", which)), [], which)
+        self.assertGreaterEqual(self.texts[self.note].count("2.37"), 3)
+
+    def test_the_slices_forms_changed_in_another_document_fails(self):
+        for name in (self.results, self.roadmap, self.decisions, self.questions):
+            self.assertIn("0.58 and 1.22 of D-024's line", self.texts[name])
+            self.assertNotEqual(self.failures(self.changed(name, "0.58 and 1.22 of D-024's line",
+                                                           "0.28 and 0.92 of D-024's line")), [], name)
+
+    def test_a_deciding_figure_in_a_sentence_not_held_fails(self):
+        figure = f"{self.r['at_share']['L40S', 'gpt2']:,.0f}"
+        texts = dict(self.texts, **{self.roadmap: self.texts[self.roadmap] + f"\nIt is about {figure} times.\n"})
+        self.assertTrue(any("stands 1 times outside" in f for f in self.failures(texts)))
+
+    def test_a_figure_from_before_fails(self):
+        for old in ("1.20 x 10^8", "8,049", "7.88 s", "1.93 %"):
+            self.assertIn(old, m.SUPERSEDED)
+            texts = dict(self.texts, **{self.results: self.texts[self.results] + f"\nThe figure was {old}.\n"})
+            self.assertTrue(any("no longer gives" in f for f in self.failures(texts)), old)
+
+    def test_the_same_digits_as_another_quantity_are_counted(self):
+        # 7,118 s stands twice in RESULTS.md as seconds of another milestone; a third is refused
+        self.assertEqual(m.OTHER["RESULTS.md", "7,118"], 2)
+        texts = dict(self.texts, **{self.results: self.texts[self.results] + "\nAnd 7,118 s once more.\n"})
+        self.assertTrue(any("7,118" in f and "not 2" in f for f in self.failures(texts)))
+
+    def test_a_figure_of_the_note_that_is_gone_fails(self):
+        self.assertTrue(any("does not hold: 471,060" in f
+                            for f in self.failures(self.changed(self.note, "471,060", "471,061"))))
+
+
+class Third(unittest.TestCase):
+    """The record of the exit test's third run gives the prover's counts, and is held to the two before it."""
+
+    def run_with(self, pattern, repl):
+        with open(m.M15.COUNTS_RECORD, encoding="utf-8") as f:
+            text, n = re.subn(pattern, repl, f.read(), count=1, flags=re.M)
+        self.assertEqual(n, 1, pattern)
+        with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as f:
+            f.write(MADE_UP + text)
+            path = f.name
+        try:
+            with redirect_stdout(io.StringIO()):
+                return m.main([m.M15.DEFAULT_RECORD, m.M15.RERUN_RECORD, path])
+        finally:
+            os.unlink(path)
+
+    def test_the_counts_are_taken_from_it(self):
+        with redirect_stdout(io.StringIO()):
+            default = m.main([])
+            two = m.main([m.M15.DEFAULT_RECORD, m.M15.RERUN_RECORD])
+        third = m.M15.per_unit(m.M15.parse(m.M15.COUNTS_RECORD))
+        first = m.M15.per_unit(m.M15.parse(m.M15.DEFAULT_RECORD))
+        self.assertEqual(default["counts"], third)                 # the script returned another value here once
+        self.assertEqual(two["counts"], first)                     # with two records named, M15's own
+        self.assertLess(third["zero"]["ext_add"], first["zero"]["ext_add"])
+        self.assertEqual(third["zero"]["ext_mul"], first["zero"]["ext_mul"])
+
+    def test_additions_that_are_more_or_far_fewer_are_refused(self):
+        count = r'(^RESULT counts T=1024 phase="zero-check" [^\n]*ext_add=)(\d+)'
+        self.run_with(count, lambda g: g.group(1) + str(int(g.group(2)) - 1000))
+        for change in (lambda n: n + 10 ** 6, lambda n: n - n // 100):
+            with self.assertRaises(SystemExit):
+                self.run_with(count, lambda g: g.group(1) + str(change(int(g.group(2)))))
+
+    def test_another_count_or_another_guest_is_refused(self):
+        with self.assertRaises(SystemExit):
+            self.run_with(r'(^RESULT counts T=1024 phase="zero-check" [^\n]*ext_mul=)(\d+)',
+                          lambda g: g.group(1) + str(int(g.group(2)) + 1))
+        with self.assertRaises(SystemExit):                        # the verifier was not to change
+            self.run_with(r"(^RESULT unit kind=fold [^\n]*gas_n=)(\d+)([^\n]*gas_per_unit=)([\d.]+)",
+                          lambda g: g.group(1) + str(int(g.group(2)) + 1000) + g.group(3)
+                          + f"{float(g.group(4)) + 1:.3f}")
+
+    def test_the_opening_of_r_counts_the_same_at_both_sizes(self):
+        rec = m.M15.parse(m.M15.COUNTS_RECORD)
+        self.assertEqual(len({rec["counts"][t, "opening of R"]["ext_add"] for t in m.M15.SIZES}), 1)
+        first = m.M15.parse(m.M15.DEFAULT_RECORD)
+        self.assertEqual(len({first["counts"][t, "opening of R"]["ext_add"] for t in m.M15.SIZES}), 2)
 
 
 class Current(unittest.TestCase):

@@ -9,6 +9,31 @@ program nor its key changed: the code is in `crates/tensor`, `crates/tensor-gues
 workspaces of their own, and nothing under `crates/guest`, `crates/guest-gemma3`, `crates/model`, `crates/gemma3`,
 `crates/claim` or `crates/check` changed (the last section).
 
+**Note of 8 Dec 2026, after a review of this work** (`research/log.md`, the entry of that date). The headings, the
+tables and the transcript below are as they were made on 7 Dec 2026. Six things in them are read differently now:
+
+- **The full request's gas derived again**, 1.34 x 10^8 and 1.83 x 10^8 PGU, priced a lookup argument by its rounds,
+  times what the slice's stage measured over that price. The slice's verifier pays for each instance of an argument
+  at each layer, so those two figures are replaced. The gas depends on the form of a full request's lookup
+  arguments, and in the two forms the slice's code gives it is over D-024's line for one model or both
+  (`docs/07-stage4-build-b.md`, section 4; `docs/05-open-questions.md`, Q35). SP1's own part, the shares and the
+  multiples of the estimate's table below follow that gas and are replaced with it (the note's section 7).
+- **The multiples** are at the share of a card's peak rates that the serving run reached, which is an assumption
+  (projected), and of one request proved alone, on 512 + 512 tokens.
+- **The stop rule on units** is read on the units M14 measured. The multiply-add met it. M14 measured no fold: the
+  fold's 3.54 is over a price the note had given it, and the rule is not read on it.
+- **The leaf of a pair** was priced at three calls of Poseidon2, 222.4 PGU. Two elements of the extension are 12
+  words, two calls, 148.3 PGU: the measured 122.2 PGU is 0.82 of it.
+- **"Rows 5 and 6, the field's exactness":** those rows test that a relation holds over the integers and not only
+  in the field. The range lookup refuses both, cases 7 and 8, with "lookup argument: the table of ranges does not
+  balance" (transcript, step 5).
+- **"Stop rule (section 8; the session's)":** the first four rules of that table are those of the note's section 8.
+  The last two, a local run expected to take over 30 minutes and 10 working days without the exit test passing, were
+  limits of the working session that built the milestone, not rules of the note.
+
+The prover's count of additions in the extension depended on how its threads split the work. It no longer does: the
+exit test's third run, [`M15-review-rerun.md`](M15-review-rerun.md), has the counts the estimate now takes.
+
 No security claim is made for anything in this record. Nothing here says that the tensor proof, a digest or a check
 is sound or secure, and no parameter is claimed to give any level of security. A refused tamper case shows that this
 change was refused, and nothing about changes that were not tried. The CPU prover's times predict no GPU. Gemma 3

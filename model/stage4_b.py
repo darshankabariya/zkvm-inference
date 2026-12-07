@@ -72,11 +72,29 @@ scripts/m10-setup.sh downloads it, and whoever runs that script is bound by them
 import importlib.util
 import math
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 NOTE = os.path.join(ROOT, "docs", "07-stage4-build-b.md")
+# The documents that quote the figures which decide a stop rule or a condition of D-025. `--check` holds each
+# such figure there to a sentence or a table row this script writes (held(), check_documents()).
+DOCUMENTS = ("docs/07-stage4-build-b.md", "RESULTS.md", "plan/ROADMAP.md", "plan/DECISIONS.md",
+             "docs/05-open-questions.md")
+# Figures this script gave before 8 Dec 2026, when it priced a lookup argument by its rounds: the gas derived
+# again (with M15's units and after Q34), SP1's own part, the shares the goal needs and the multiples. In the
+# documents above they may stand only in a held sentence that says they were replaced.
+SUPERSEDED = ("1.34 x 10^8", "1.83 x 10^8", "1.20 x 10^8", "1.64 x 10^8", "15.44 s", "20.26 s", "7.88 s",
+              "8,107", "7,243", "14,411", "8,049", "7,188", "14,262", "1.93 %", "2.07 %", "3.65 %", "1.94 %",
+              "2.08 %", "3.72 %")
+# Where a document holds the digits of a deciding figure as another quantity: (document, figure) to how many
+# times, and what it is there. More than that many outside the held sentences fails.
+OTHER = {
+    ("RESULTS.md", "7,118"): 2,                   # seconds: 512 + 512 tokens projected from the proof of 64 + 64
+    ("docs/05-open-questions.md", "7,118"): 2,    # the same
+    ("RESULTS.md", "2.05 %"): 1,                  # the share of the full request's cycles on the weights file
+}
 
 
 def load(name):
@@ -205,7 +223,8 @@ COST_BEFORE = (
 SERVING_H200 = {"gpt2": 0.010218473472005208}    # asserted: GPU-seconds a reply, inference-proofs release v1.0
 SCENARIOS = (("three times the share the serving run reached", 3.0), ("the share the serving run reached", 1.0),
              ("a third of it", 1 / 3))
-GOAL, LINE = 10_000, 20_000       # times the serving time: the project's goal, and the line of roadmap item 9's stop rule
+# times the serving time: the project's goal, and the line of roadmap item 9's stop rule
+GOAL, LINE = 10_000, 20_000
 
 # ---- 6. the first slice ----
 SLICE_POSITIONS = (16, 1024)
@@ -528,7 +547,8 @@ def print_cells(pl):
     dense, lookups, identities = totals(pl, "dense")
     boxed, padded = totals(pl, "boxes")[0], totals(pl, "padded")[0]
     print(f"-- {pl['name']}, 512 + 512 tokens: the cells of the request (derived from the shapes and the gadgets)")
-    print(f"   {'operation':<66} {'times':>5} {'elements':>12} {'cells':>6} {'lookups':>8} {'cells in all':>15} {'share':>7}")
+    print(f"   {'operation':<66} {'times':>5} {'elements':>12} {'cells':>6} {'lookups':>8} {'cells in all':>15} "
+          f"{'share':>7}")
     for d in pl["domains"]:
         n = d["count"] * d["elements"] * d["cells"]
         print(f"   {d['name']:<66} {d['count']:>5} {d['elements']:>12,d} {d['cells']:>6} {d['lookups']:>8} "
@@ -592,7 +612,8 @@ def print_commitment(pl, n):
     args = sum(blocks * a for blocks, _, a, _ in pl["pieces"])
     for card in CARDS:
         if out[card]["piece"] + out[card]["trace"] + BYTES["reserve"] > CARDS[card]["memory"]:
-            sys.exit(f"{pl['name']}: a lookup argument of 2^{PIECE_LOG} lookups does not fit the {card} beside the cells")
+            sys.exit(f"{pl['name']}: a lookup argument of 2^{PIECE_LOG} lookups does not fit the {card} beside the "
+                     "cells")
     print(f"   lookup arguments: {args} ("
           + "; ".join(f"{blocks} x {a} of {leaves:,d} leaves" for blocks, _, a, leaves in pl["pieces"]) + ")")
     out["arguments"] = args
@@ -775,8 +796,9 @@ SLICE_INSTANCES = ((14, "t", 12), (2, "t", 10), (1, "t", 0), (5, "e", 0), (1, No
 # it. The slice built the second kind.
 LOOKUP_FORMS = (
     ("one", "one instance an argument, a tree over all its leaves, as section 3 counts the arguments"),
-    ("padded", "the slice's form, an instance for each lookup column of each domain, every side padded"),
-    ("boxes", "the slice's form with boxes, an instance for each lookup column of each box"),
+    ("padded", "the slice's form all through, every side padded and an instance for each lookup column of each "
+               "domain"),
+    ("boxes", "the slice's verifier on the design's boxes, an instance for each lookup column of each box"),
 )
 
 
@@ -853,7 +875,9 @@ def rederive(u15, pl, ratios, line, form=LOOKUP_FORMS[0][0]):
     lookup arguments by their rounds and instance-layers in `form`, at the line of lookup_fit()), each of the
     others times its stage's ratio where above 1 (derived; projected for a full request). Then the items as
     priced, the proof's bytes, and what each item was multiplied by."""
-    items, nbytes, _ = verifier(u15, pl, built=True, lookup=(form, line))
+    # the form with every side padded pads the cells too, as the slice does: the claims and the openings follow
+    items, nbytes, _ = verifier(u15, pl, built=True, packing="padded" if form == "padded" else "boxes",
+                                lookup=(form, line))
     times = {k: 1.0 if k == "lookup arguments" else max(1.0, ratios[STAGE[k]][0]) for k in items}
     return {k: v * times[k] for k, v in items.items()}, items, nbytes, times
 
@@ -989,7 +1013,8 @@ def work(pl, n, counts, cell_factor=1.0, field=CHOICE, rate_log=RATE_LOG):
             "memory": N * BYTES["cell"] + K * BYTES["lookup"]}),
         ("the commitment: encoding", encode),
         ("the commitment: hashing", {
-            "lanes": req["rows"] * (blocks * cycles(MIX["sha256_block"]) + c["poseidon2_row"] * cycles(MIX["poseidon2"])),
+            "lanes": req["rows"] * (blocks * cycles(MIX["sha256_block"])
+                                    + c["poseidon2_row"] * cycles(MIX["poseidon2"])),
             "memory": N * code}),
         ("zero-checks", {"lanes": lanes(c["zero"], N), "memory": N * BYTES["zero_cell"]}),
         ("lookup arguments", {"lanes": lanes(c["lookup"], leaves), "memory": K * BYTES["lookup_argument"]}),
@@ -1060,9 +1085,10 @@ def serving_share(pl, b):
     return 2 * pl["macs"] / b / CARDS["L40S"]["bf16"]
 
 
-def estimate(pl, n, card, b, sp1, share, counts):
-    """The time at the peak rates, the share of them the goal and the line need, and three shares."""
-    _, by_lane, floor = seconds(pl, n, card, counts)
+def estimate(pl, n, card, b, sp1, share, counts, cell_factor=1.0):
+    """The time at the peak rates, the share of them the goal and the line need, and three shares. With
+    `cell_factor`, every count that grows with the cells is that many times the plan's."""
+    _, by_lane, floor = seconds(pl, n, card, counts, cell_factor)
     need = {times: floor / (times * b - sp1) for times in (GOAL, LINE)}
     cases = [(what, k * share, floor / (k * share), (floor / (k * share) + sp1) / b) for what, k in SCENARIOS]
     return {"floor": floor, "by_lane": by_lane, "need": need, "cases": cases, "budget": GOAL * b, "sp1": sp1,
@@ -1194,7 +1220,7 @@ def print_rerun(u, before, units_now, rec, now):
     drift = max(abs(M15.counts(now, t)[ph]["ext_add"] - M15.counts(rec, t)[ph]["ext_add"])
                 / max(M15.counts(rec, t)[ph]["ext_add"], 1) for t in M15.SIZES for ph in M15.PHASES)
     print(f"   the prover's counts: those of M15's record, but the additions in the extension, which differ by at "
-          f"most {drift:.1e} of themselves (its parallel sums are combined as its threads split the work)")
+          f"most {drift:.1e} of themselves (its parallel sums were then combined as its threads split the work)")
     for t in M15.SIZES:
         was, got = M15.guest_items(rec, t), M15.guest_items(now, t)
         changed = "; ".join(f"{k} {got[k]:,.0f}, was {was[k]:,.0f}" for k in got if got[k] != was[k])
@@ -1231,8 +1257,8 @@ def print_rederived(u, u15, rec, plans, rate):
         print(f"-- {pl['name']}, with {LOOKUP_FORMS[0][1]} ({arguments} arguments, {rounds3:,d} rounds, {layers:,d} "
               f"instance-layers): {total:,.0f} PGU = {V.sci(total)}, {total / sum(before.values()):.2f} times "
               f"section 4's {V.sci(sum(before.values()))}; the proof {nbytes / 1e6:.2f} MB; {V.band(total)}, "
-              f"{V.BANDS[0] / total:.1f} times under the line; {total * rate[model][0]:.2f} s at M12's rate "
-              f"(projected, if proving time follows prover gas)")
+              f"{V.BANDS[0] / total:.1f} times under the line, {total / V.BANDS[0]:.2f} of it; "
+              f"{total * rate[model][0]:.2f} s at M12's rate (projected, if proving time follows prover gas)")
         for k in again:
             print(f"      {k:<50} M14's units {before[k]:>12,.0f}; M15's {priced[k]:>12,.0f}; "
                   f"times {times[k]:.2f}: {again[k]:>12,.0f}")
@@ -1241,33 +1267,235 @@ def print_rederived(u, u15, rec, plans, rate):
             other, _, other_bytes, _ = rederive(u15, pl, ratios, line, form)
             rounds3, layers, _ = lookup_work(pl, form)
             forms[form] = {"total": sum(other.values()), "lookup": other["lookup arguments"], "layers": layers,
-                           "seconds": sum(other.values()) * rate[model][0]}
+                           "rounds": rounds3, "bytes": other_bytes, "seconds": sum(other.values()) * rate[model][0]}
             print(f"      with {what} ({rounds3:,d} rounds, {layers:,d} instance-layers): the lookup arguments "
                   f"{other['lookup arguments']:,.0f} PGU, in all {sum(other.values()):,.0f} PGU = "
                   f"{V.sci(sum(other.values()))}, {sum(other.values()) / V.BANDS[0]:.2f} of the line; the proof "
                   f"{other_bytes / 1e6:.2f} MB (projected)")
         out[model] = {"items": again, "total": total, "seconds": total * rate[model][0], "priced": priced,
-                      "bytes": nbytes, "before": sum(before.values()), "forms": forms, "times": times}
+                      "bytes": nbytes, "before": sum(before.values()), "forms": forms, "times": times,
+                      "work": lookup_work(pl, LOOKUP_FORMS[0][0])}
     for model in MODELS:
         if out[model]["total"] >= V.BANDS[0]:
             sys.exit(f"{MODELS[model]}: the verifier's gas derived again from the slice's units is not under "
                      f"3 x 10^8 PGU; the stop rule of docs/07-stage4-build-b.md, section 8")
     print("   the stop rule of section 8 on the verifier's gas derived again (over 3 x 10^8 PGU): not met with "
-          "one instance an argument, which no code has built. In the form the slice built, of the line: "
+          "one instance an argument, which no code has built. In the forms the slice's code gives, of the line: "
           + "; ".join(f"{MODELS[model]} " + " and ".join(f"{out[model]['forms'][form]['total'] / V.BANDS[0]:.2f}"
                                                          for form, _ in LOOKUP_FORMS[1:]) for model in MODELS)
-          + " (padded, with boxes). The outcome rests on how few instances a layer has (Q35)")
+          + " (every side padded, with boxes). The outcome rests on how few instances a layer has (Q35)")
     out["line"] = line
     return out, ratios
+
+
+def held(v):
+    """What `--check` holds beyond a figure standing somewhere in the note: [(document, text, times)], the
+    sentences and table rows that carry a deciding figure with the words beside it, each to stand in its
+    document that many times; and the deciding figures themselves, which may stand in DOCUMENTS only inside
+    such a text. `v` holds main()'s values."""
+    again, est, at_share, in_form = v["again"], v["est"], v["at_share"], v["in_form"]
+    sci, line = V.sci, V.BANDS[0]
+    keys = (("L40S", "gpt2"), ("L40S", "gemma3"), ("H200", "gpt2"))
+    forms = [form for form, _ in LOOKUP_FORMS[1:]]
+    total = {(m, f): again[m]["forms"][f]["total"] for m in MODELS for f in forms}
+    total.update({(m, "one"): again[m]["total"] for m in MODELS})
+    of = {k: x / line for k, x in total.items()}
+    triple = lambda xs: "{:,.0f}, {:,.0f} and {:,.0f} times".format(*xs)             # noqa: E731
+    multiples = {"one": [at_share[k] for k in keys]}
+    multiples.update({f: [in_form[(f,) + k][1] for k in keys] for f in forms})
+    sp1 = {"one": [est[k]["sp1"] for k in keys]}
+    sp1.update({f: [in_form[(f,) + k][0] for k in keys] for f in forms})
+    need = {t: [est[k]["need"][t] * 100 for k in keys] for t in (GOAL, LINE)}
+    case = {k: {what: (s, m) for what, _, s, m in est[k]["cases"]} for k in keys}
+    lo = min(m for k in keys for _, m in case[k].values())
+    hi = max(m for k in keys for _, m in case[k].values())
+    units = {name.split(",")[0]: (mine, theirs) for name, mine, theirs, _ in v["units"]}
+    now = {name.split(",")[0]: (mine, theirs) for name, mine, theirs, _ in v["units_now"]}
+    ratio = lambda d, name: d[name][0] / d[name][1]                                   # noqa: E731
+
+    gas = f"{sci(total['gpt2', 'one'])} PGU for GPT-2 124M and {sci(total['gemma3', 'one'])} for Gemma 3 270M"
+    slices = (f"{of['gpt2', 'padded']:.2f} and {of['gpt2', 'boxes']:.2f} of D-024's line for GPT-2 124M, "
+              f"{of['gemma3', 'padded']:.2f} and {of['gemma3', 'boxes']:.2f} for Gemma 3 270M")
+    share = (f"{need[GOAL][0]:.2f} % of the L40S's peak rates for GPT-2 124M, {need[GOAL][1]:.2f} % for "
+             f"Gemma 3 270M, and {need[GOAL][2]:.2f} % of the H200's")
+    one, padded, boxes = (triple(multiples[f]) for f in ("one", "padded", "boxes"))
+    note, results, roadmap, decisions, questions = DOCUMENTS
+    out = []
+
+    def hold(document, text, times=1):
+        out.append((document, text, times))
+
+    # ---- the note ----
+    hold(note, f"{gas} with one instance an argument, which no code has built; in the two forms the slice's code "
+               f"gives, {slices} (projected; Q35)")
+    hold(note, f"about {min(need[GOAL][:2]):.1f} to {max(need[GOAL][:2]):.1f} % of the L40S's peak rates and "
+               f"{need[GOAL][2]:.2f} % of the H200's, over 20,000 times below about {min(need[LINE][:2]):.1f} to "
+               f"{max(need[LINE][:2]):.1f} % and {need[LINE][2]:.1f} %")
+    hold(note, f"SP1's own part is {sp1['one'][0]:.2f} s for GPT-2 124M and {sp1['one'][1]:.2f} s for Gemma 3 270M")
+    hold(note, f"the multiply-add, {ratio(units, 'a multiply-add'):.2f} times, because M15's verifier reduced each "
+               "product")
+    hold(note, f"A fold is {ratio(units, 'a fold of a pair of the extension'):.2f} times the two multiply-adds this "
+               "section priced it at")
+    hold(note, f"The multiply-add measured {now['a multiply-add'][0]:.1f} PGU, "
+               f"{ratio(now, 'a multiply-add'):.2f} times M14's")
+    rows = (("One instance an argument: a tree over all the argument's leaves, as section 3 counts the arguments. "
+             "No code has built it", "one"),
+            ("The slice's form all through: every side padded, and an instance for each lookup column of each "
+             "domain", "padded"),
+            ("The slice's verifier on this design's boxes: an instance for each lookup column of each box", "boxes"))
+    for what, form in rows:
+        cells = []
+        for m in MODELS:
+            f = again[m]["forms"].get(form) or {"layers": again[m]["work"][1],
+                                                "lookup": again[m]["items"]["lookup arguments"]}
+            cells += [f"{f['layers']:,d}", f"{f['lookup']:,.0f}", sci(total[m, form]), f"{of[m, form]:.2f}"]
+        hold(note, f"| {what} | " + " | ".join(cells) + " |")
+    hold(note, f"| **In all** | **{sci(total['gpt2', 'one'])}**, {total['gpt2', 'one'] / again['gpt2']['before']:.2f} "
+               f"times the figure above | **{sci(total['gemma3', 'one'])}**, "
+               f"{total['gemma3', 'one'] / again['gemma3']['before']:.2f} times |")
+    hold(note, f"In this form the gas is {line / total['gpt2', 'one']:.1f} times under D-024's line for GPT-2 124M "
+               f"and {line / total['gemma3', 'one']:.1f} times for Gemma 3 270M")
+    hold(note, "Before 8 Dec 2026 this section priced a lookup argument by its rounds, times the 3.25 of the slice's "
+               "stage, and gave 1.20 x 10^8 PGU for GPT-2 124M and 1.64 x 10^8 for Gemma 3 270M. Both records of "
+               "M15 quote those figures, and M15's own units had given 1.34 x 10^8 and 1.83 x 10^8")
+    hold(note, f"| SP1's own part (section 4, derived again, one instance a lookup argument) | {sp1['one'][0]:.2f} s "
+               f"| {sp1['one'][1]:.2f} s | {sp1['one'][2]:.2f} s, the L40S's figure: not measured on an H200 |")
+    hold(note, "| Share of the peak rates that meets 10,000 times | "
+               + " | ".join(f"{x:.2f} %" for x in need[GOAL]) + " |")
+    hold(note, "| Share that meets 20,000 times | " + " | ".join(f"{x:.2f} %" for x in need[LINE]) + " |")
+    for label, (what, _) in zip(("At three times the serving run's share", "At the serving run's share",
+                                 "At a third of it"), SCENARIOS):
+        hold(note, f"| {label} | " + " | ".join(f"{case[k][what][0]:.0f} s, {case[k][what][1]:,.0f} times"
+                                                for k in keys) + " |")
+    over = lambda f, i: "; the gas is over D-024's line" if of[keys[i][1], f] >= 1 else ""       # noqa: E731
+    hold(note, "| One instance a lookup argument (the table above) | SP1's part "
+               + " | ".join(f"{s:.2f} s, {m:,.0f} times" for s, m in zip(sp1["one"], multiples["one"])) + " |")
+    for what, f in (("The slice's form all through, every side padded", "padded"),
+                    ("The slice's verifier on this design's boxes", "boxes")):
+        hold(note, f"| {what} | SP1's part "
+                   + " | ".join(f"{s:.2f} s, {m:,.0f} times{over(f, i)}"
+                                for i, (s, m) in enumerate(zip(sp1[f], multiples[f]))) + " |")
+    hold(note, f"the three shares give from {lo:,.0f} to {hi:,.0f} times")
+    hold(note, f"{one} with one instance a lookup argument. In the slice's form with every side padded the H200's "
+               "figure is over 20,000 and the L40S's are not")
+    hold(note, f"reaches {need[GOAL][0]:.2f} % of the peak rates for GPT-2 124M and {need[GOAL][1]:.2f} % for "
+               "Gemma 3 270M")
+    hold(note, f"The prover needs {need[GOAL][2]:.2f} % for the goal and {need[LINE][2]:.2f} % for 20,000 times")
+    third = SCENARIOS[2][0]
+    hold(note, f"gives {multiples['one'][2]:,.0f} times, over the goal; a third of it gives "
+               f"{case[keys[2]][third][1]:,.0f} times")
+    hold(note, f"SP1's own part is {sp1['one'][2]:.2f} s of its budget of {est[keys[2]]['budget']:.1f} s")
+    name = "a multiply-add"
+    hold(note, f"| A multiply-add, an element of the extension by one of the base field | {units[name][0]:.1f} | "
+               f"{units[name][1]:.1f} | **{ratio(units, name):.2f}** |")
+    fold = "a fold of a pair of the extension"
+    hold(note, f"| A fold of a pair of the extension, its two values read | {units[fold][0]:.1f} | "
+               f"{units[fold][1]:.1f}: two multiply-adds, the price section 4 first gave a fold. M14 measured none | "
+               f"**{ratio(units, fold):.2f}** |")
+    hold(note, f"| A multiply-add, an element of the extension by one of the base field | {units[name][0]:.1f} | "
+               f"{now[name][0]:.1f} | {ratio(now, name):.2f} |")
+    hold(note, f"**Met** in M15, by the multiply-add ({ratio(units, name):.2f})")
+    hold(note, f"After Q34 it is not met: the multiply-add is {ratio(now, name):.2f}, and no unit M14 measured is "
+               f"over twice M14's. The fold is {ratio(now, fold):.2f} times the price this note first gave it")
+    hold(note, f"Not met with one instance an argument, which no code has built: {gas}. Met in the forms the "
+               f"slice's code gives: {slices} (every side padded, with boxes)")
+    hold(note, f"{one} with one instance a lookup argument; {padded} with every side padded, where the H200 alone "
+               f"is over; {boxes} with boxes")
+    hold(note, f"At {sp1['one'][0]:.2f} s of the L40S's {est[keys[0]]['budget']:.1f} s for GPT-2 124M")
+    hold(note, f"it is {min(sp1['padded'][0], sp1['boxes'][0]):.2f} to {max(sp1['padded'][0], sp1['boxes'][0]):.2f} "
+               "s (section 7)")
+    hold(note, f"needs {need[GOAL][0]:.2f} % on the L40S for GPT-2 124M and {need[GOAL][2]:.2f} % on the H200")
+    # ---- the other documents: the same sentences ----
+    replaced = ("M15's record gave 1.34 x 10^8 and 1.83 x 10^8 PGU, and the record after Q34 1.20 x 10^8 and 1.64 x "
+                "10^8, with a lookup argument priced by its rounds: those figures are replaced")
+    for document, n_gas, n_slices in ((results, 2, 1), (roadmap, 1, 1), (decisions, 1, 1), (questions, 1, 2)):
+        hold(document, gas, n_gas)
+        hold(document, slices, n_slices)
+    hold(results, replaced)
+    hold(results, f"reaches {share}")
+    hold(results, f"{one} with one instance a lookup argument, under 20,000 on both cards; {padded} with every side "
+                  f"padded, where the H200 alone is over; and {boxes} with boxes")
+    hold(results, f"the multiply-add, at {ratio(units, name):.2f} times")
+    hold(results, f"The fold is {ratio(units, fold):.2f} times the two multiply-adds the note had priced it at")
+    hold(results, f"{units[name][0]:.1f} PGU, {ratio(units, name):.2f} times | {units[name][1]:.1f}")
+    hold(results, f"{units[fold][0]:.1f} PGU, {ratio(units, fold):.2f} times | {units[fold][1]:.1f}, the note's first "
+                  "price")
+    hold(results, f"The multiply-add measured {now[name][0]:.1f} PGU, {ratio(now, name):.2f} times M14's")
+    hold(roadmap, f"{one} with one instance a lookup argument; {padded} with every side padded, where the H200 "
+                  f"alone is over 20,000; and {boxes} with boxes")
+    hold(roadmap, f"was over twice M14's, at {ratio(units, name):.2f} times")
+    hold(roadmap, f"The fold was {ratio(units, fold):.2f} times the two multiply-adds the note had priced it at")
+    hold(roadmap, f"the multiply-add is now {ratio(now, name):.2f} times M14's")
+    hold(questions, f"reaches {share}")
+    hold(questions, f"{sp1['one'][0]:.2f} s with one instance an argument, and "
+                    f"{min(sp1['padded'][0], sp1['boxes'][0]):.2f} to {max(sp1['padded'][0], sp1['boxes'][0]):.2f} s "
+                    "in the forms the slice's code gives")
+    hold(questions, f"the multiples are {one} with one instance a lookup argument (Q25, Q35); {padded} with every "
+                    f"side padded, where the H200 alone is over 20,000; and {boxes} with boxes")
+    # the held sentences say in words which card is over the line in which form; the words follow the figures
+    if not (multiples["padded"][2] > LINE > max(multiples["padded"][:2]) and max(multiples["one"]) < LINE
+            and max(multiples["boxes"]) < LINE):
+        sys.exit("the sentences --check holds say that with every side padded the H200 alone is over 20,000 "
+                 f"times, and no card in the other two forms; the figures no longer say so: {one}; {padded}; {boxes}")
+    deciding = ([sci(x) for x in total.values()] + [f"{m:,.0f}" for ms in multiples.values() for m in ms]
+                + [f"{lo:,.0f}", f"{hi:,.0f}"] + [f"{x:.2f} %" for x in need[GOAL]]
+                + [f"{s:.2f} s" for s in sp1["one"][:2]])
+    return out, list(dict.fromkeys(deciding))
+
+
+def check_documents(texts, quotes, holds, deciding, superseded=SUPERSEDED, other=OTHER):
+    """The failures of `--check`, a list of sentences; empty if the documents hold. `texts` is {document: text}.
+
+    1. Every figure of `quotes` stands in the note (somewhere: this binds a figure to no sentence).
+    2. Every text of `holds` stands in its document the number of times given. A text that is part of a longer
+       held text is counted outside it.
+    3. No figure of `deciding` or of `superseded` stands in a document outside the held texts, but for the
+       places `other` counts, where the same digits are another quantity. So a deciding figure changed in one
+       place, quoted in a new sentence, or left over from before, fails.
+
+    What it does not hold: that a held sentence is true of the code, the figures of the note that occur once
+    and are no deciding figure beyond their presence (1), and any document outside `texts`."""
+    flat = {name: " ".join(text.split()) for name, text in texts.items()}
+    failures = [f"{DOCUMENTS[0]} does not hold: {x}" for x in quotes if " ".join(x.split()) not in flat[DOCUMENTS[0]]]
+    for name, text, times in sorted(holds, key=lambda h: -len(h[1])):
+        text = " ".join(text.split())
+        found = flat[name].count(text)
+        if found != times:
+            failures.append(f"{name} holds {found} times, not {times}: {text}")
+        flat[name] = flat[name].replace(text, " [held] ")
+    for name, rest in flat.items():
+        for figure, why in [(x, "a deciding figure") for x in deciding] + \
+                           [(x, "a figure this script no longer gives") for x in superseded]:
+            found = list(re.finditer(r"(?<![\d,.])" + re.escape(figure) + r"(?![\d,])", rest))
+            if len(found) != other.get((name, figure), 0):
+                failures.append(f"{name}: {figure}, {why}, stands {len(found)} times outside the sentences this "
+                                f"check holds, not {other.get((name, figure), 0)}: "
+                                + " ".join(f"...{rest[max(0, m.start() - 60):m.end() + 40]}..." for m in found))
+    return failures
+
+
+def read_documents():
+    texts = {}
+    for name in DOCUMENTS:
+        try:
+            with open(os.path.join(ROOT, *name.split("/")), encoding="utf-8") as f:
+                texts[name] = f.read()
+        except FileNotFoundError:
+            sys.exit(f"STAGE4-B-CHECK FAILED: {name} is not there")
+    return texts
 
 
 def main(argv):
     check = argv.count("--check") == 1
     rest = [a for a in argv if a != "--check"]
-    if argv.count("--check") > 1 or len(rest) > 2 or any(a.startswith("-") for a in rest):
-        sys.exit("usage: python3 -I model/stage4_b.py [--check] [RECORD [CURRENT]]")
+    if argv.count("--check") > 1 or len(rest) > 3 or any(a.startswith("-") for a in rest):
+        sys.exit("usage: python3 -I model/stage4_b.py [--check] [RECORD [CURRENT [COUNTS]]]")
+    # Three records of one exit test: the slice as M15 built it; its verifier as it now is (after Q34); and the
+    # prover's counts, from the run after its sums stopped depending on the threads. With one record named, as
+    # the exit test names its own log, all three are that one.
     record = rest[0] if rest else M15.DEFAULT_RECORD
     current = rest[1] if len(rest) > 1 else (record if rest else M15.RERUN_RECORD)
+    counted = rest[2] if len(rest) > 2 else (record if rest else M15.COUNTS_RECORD)
     runs, programs = V.parse(V.DEFAULT_RECORD)
     V.check(runs, programs, V.DEFAULT_RECORD)
     u = V.unit_costs(runs)
@@ -1275,7 +1503,6 @@ def main(argv):
     M15.check(rec, record)
     m15 = M15.units(rec)
     u15 = m15_units(u, m15)
-    counts = M15.per_unit(rec)
     # the verifier as it now is: its units and its guest's stages, from which section 4 is derived again
     now = rec if current == record else M15.parse(current)
     if now is not rec:
@@ -1287,9 +1514,12 @@ def main(argv):
             for phase in M15.PHASES:
                 a, b = M15.counts(now, t)[phase], M15.counts(rec, t)[phase]
                 if any(a[k] != b[k] for k in M15.KINDS if k != "ext_add") or abs(a["ext_add"] - b["ext_add"]) > \
-                        1e-5 * max(b["ext_add"], 1):
+                        M15.DRIFT * max(b["ext_add"], 1):
                     sys.exit(f"{current}: the prover's counts ({phase}, {t:,d} positions) differ from {record}'s; "
                              "a later run of the verifier must leave the prover's work as it was")
+    # the prover's counts a unit of work, from the run whose counts no longer depend on the threads
+    last = rec if counted == record else M15.after_review(counted, rec, now)
+    counts = M15.per_unit(last)
     m15_now = M15.units(now)
     u15_now = m15_units(u, m15_now)
     quotes = []
@@ -1322,6 +1552,14 @@ def main(argv):
     again, ratios = print_rederived(u, u15_now, now, plans, machine3)
     if now is not rec:
         print_rerun(u, m15, m15_now, rec, now)
+    if last is not rec:
+        fewer = max((M15.counts(rec, t)[ph]["ext_add"] - M15.counts(last, t)[ph]["ext_add"])
+                    / max(M15.counts(rec, t)[ph]["ext_add"], 1) for t in M15.SIZES for ph in M15.PHASES)
+        print(f"   the prover's counts now (the exit test run a third time, measured): its parallel sums are joined "
+              f"with no zero to start from, so the count no longer depends on the threads. Every count is that of "
+              f"M15's record, but the additions in the extension, fewer by at most {fewer:.1e} of themselves; the "
+              f"guest's gas, its units and the proofs are those of the record after Q34 "
+              f"(model/m15_slice.py, after_review). The counts a unit of work below are taken from this run")
     print_cards()
     counted = print_counts(counts)
     small = smallest_proof()
@@ -1375,20 +1613,29 @@ def main(argv):
           f"{'met' if over else 'not met'} ("
           + "; ".join(f"{MODELS[model]} on the {card} {v:,.0f} times" for (card, model), v in at_share.items())
           + f"), with {LOOKUP_FORMS[0][1]}")
-    # The same with the lookup arguments in the form the slice built: only SP1's part moves, the gas of the
-    # verifier; the card's work on a lookup argument is counted by its leaves in either form.
+    # The same with the lookup arguments in the forms the slice's code gives. SP1's part moves with the verifier's
+    # gas. With boxes the card's work is the estimate's: a lookup argument is counted by its leaves in either
+    # form. With every side padded the cells, lookups and leaves are those of the padded places.
     in_form = {}
     for form, what in LOOKUP_FORMS[1:]:
         for (card, model), e in est.items():
             f = again[model]["forms"][form]
-            other = estimate(plans[model], cells[model], card, e["b"], small + f["seconds"], share[model], counts)
+            more = cells[model]["padded"] / cells[model]["boxed"] if form == "padded" else 1.0
+            other = estimate(plans[model], cells[model], card, e["b"], small + f["seconds"], share[model], counts,
+                             cell_factor=more)
             in_form[form, card, model] = (small + f["seconds"],
                                           next(c[3] for c in other["cases"] if c[0] == SCENARIOS[1][0]),
-                                          f["total"] / V.BANDS[0])
+                                          f["total"] / V.BANDS[0], more, other["floor"])
+        rows = {key[1:]: v for key, v in in_form.items() if key[0] == form}
+        met = all(v[1] > LINE for v in rows.values())
         print(f"   the same with {what} (projected): "
-              + "; ".join(f"{MODELS[model]} on the {card} SP1's part {s:.2f} s, {m:,.0f} times"
+              + "; ".join(f"{MODELS[model]} on the {card} "
+                          + (f"{more:.2f} times the cells, {floor:.2f} s at the peak rates, " if more != 1 else "")
+                          + f"SP1's part {s:.2f} s, {m:,.0f} times"
+                          + (f" (over {LINE:,d})" if m > LINE else "")
                           + (f" (its gas is {of:.2f} of D-024's line: over it)" if of >= 1 else "")
-                          for (f_, card, model), (s, m, of) in in_form.items() if f_ == form))
+                          for (card, model), (s, m, of, more, floor) in rows.items())
+              + f"; over {LINE:,d} times on both cards: {'yes' if met else 'no'}")
     slices = print_slice(u, rec, machine3["gpt2"][0])
 
     # ---- the figures the note quotes ----
@@ -1435,6 +1682,31 @@ def main(argv):
     for stage, (r, _) in ratios.items():
         q(f"{r:.2f}")
     q(f"{small + gas['gpt2']['seconds']:.2f} s")
+    q(f"{small + gas['gpt2']['seconds']:.2f} s for GPT-2 124M and {small + gas['gemma3']['seconds']:.2f} s for "
+      "Gemma 3 270M")
+    # the lookup arguments as the slice's verifier runs them: the rows of the note's table, and the line
+    fit, r3 = again["line"], u15_now["round", CHOICE, 3, "poseidon2"]
+    by_rounds = [got / priced for got, priced in (slice_priced(u15_now, now)[positions]["lookup arguments"]
+                                                  for positions, _, _, _ in fit["sizes"])]
+    q("| The stage, PGU | " + " | ".join(f"{stage:,d}" for _, stage, _, _ in fit["sizes"]) + " |")
+    q("| Its rounds of degree 3 | " + " | ".join(f"{rounds}" for _, _, rounds, _ in fit["sizes"]) + " |")
+    q(f"at the measured {r3:,.1f} PGU a round | "
+      + " | ".join(f"{rounds * r3 / stage * 100:.0f} %" for _, stage, rounds, _ in fit["sizes"]) + " |")
+    q("| Its instance-layers | " + " | ".join(f"{layers}" for _, _, _, layers in fit["sizes"]) + " |")
+    q("| Measured over its price by rounds alone | " + " | ".join(f"{x:.2f}" for x in by_rounds) + " |")
+    q(f"{fit['layer']:,.0f} PGU an instance-layer and {fit['fixed']:,.0f} PGU fixed an argument")
+    q("| The proof read by the guest | " + " | ".join(f"{again[m]['bytes'] / 1e6:.2f} MB" for m in MODELS) + " |")
+    q(f"{in_form['padded', 'L40S', 'gpt2'][3]:.2f} times the cells for GPT-2 124M and "
+      f"{in_form['padded', 'L40S', 'gemma3'][3]:.2f} times for Gemma 3 270M")
+    if last is not rec:                                           # the exit test's third run
+        exponent = math.floor(math.log10(fewer))
+        q(f"{fewer / 10 ** exponent:.1f} x 10^{exponent}")
+    # the one signed value whose offset is the next power of two (section 1)
+    hidden = M1.I32_MAG * M10.UP_MAX + (1 << 11)
+    least = 1 << hidden.bit_length()
+    if offset(hidden) != (2 * least, 4):
+        sys.exit("the hidden unit of Gemma 3 270M's feed-forward layer no longer takes the next power of two")
+    q(f"{least - hidden:,d} under 2^{least.bit_length() - 1}, takes 2^{least.bit_length()} and still four cells")
     for name, mine, theirs, _ in M15.against_m14(m15, u):        # the slice's units against M14's
         q(f"{mine:,.1f}"); q(f"{theirs:,.1f}"); q(f"{mine / theirs:.2f}")
     if now is not rec:                                            # the units and the guest after Q34
@@ -1502,24 +1774,24 @@ def main(argv):
     q(f"{on_card['kb']:.2f} s"); q(f"{on_card['gl'] / on_card['kb']:.2f} times the cells")
     q(f"{on_card['quarter'] / on_card['gl']:.2f} x")
     for model in MODELS:
-        n, counts = fits[model]
-        q(f"{n} values")
+        q(f"{fits[model][0]} values")
     quotes = list(dict.fromkeys(quotes))
     print(f"== the figures docs/07-stage4-build-b.md quotes, {len(quotes)}: " + " | ".join(quotes))
+    holds, deciding = held({"again": again, "est": est, "at_share": at_share, "in_form": in_form,
+                            "units": M15.against_m14(m15, u), "units_now": M15.against_m14(m15_now, u)})
     if check:
-        try:
-            with open(NOTE, encoding="utf-8") as f:
-                text = f.read()
-        except FileNotFoundError:
-            sys.exit("STAGE4-B-CHECK FAILED: docs/07-stage4-build-b.md is not there")
-        flat = " ".join(text.split())                      # a figure may run across a line break of the note
-        missing = [x for x in quotes if " ".join(x.split()) not in flat]
-        if missing:
-            sys.exit("STAGE4-B-CHECK FAILED: docs/07-stage4-build-b.md does not hold: " + " | ".join(missing))
-        print(f"STAGE4-B-OK: the {len(quotes)} figures stand in docs/07-stage4-build-b.md")
+        if rest:
+            sys.exit("STAGE4-B-CHECK FAILED: --check holds the documents to the three records of the repository; "
+                     "name no record with it")
+        failures = check_documents(read_documents(), quotes, holds, deciding)
+        if failures:
+            sys.exit("STAGE4-B-CHECK FAILED:\n   " + "\n   ".join(failures))
+        print(f"STAGE4-B-OK: the {len(quotes)} figures stand in {DOCUMENTS[0]}; the {len(deciding)} deciding "
+              f"figures stand in {len(DOCUMENTS)} documents only in the {len(holds)} sentences and rows held")
     return {"plans": plans, "cells": cells, "commitments": commits, "gas": gas, "estimates": est, "slices": slices,
             "share": share, "fits": fits, "units": u, "on_card": on_card, "again": again, "ratios": ratios,
-            "counts": counts, "at_share": at_share, "units_m15": m15}
+            "counts": counts, "at_share": at_share, "units_m15": m15, "in_form": in_form, "quotes": quotes,
+            "holds": holds, "deciding": deciding}
 
 
 if __name__ == "__main__":

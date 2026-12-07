@@ -110,7 +110,8 @@ fn places(proof: &Proof, log_t: u32, log_e: u32) -> Places {
     }
     assert_eq!(at, proof.at("end"));
     assert_eq!(at, proof.words.len());
-    Places { roots, linear, n_linear, zero, n_u, upoint, n_upoint, product, stars, openings: [openings[0], openings[1]] }
+    let openings = [openings[0], openings[1]];
+    Places { roots, linear, n_linear, zero, n_u, upoint, n_upoint, product, stars, openings }
 }
 
 #[test]

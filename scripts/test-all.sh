@@ -81,6 +81,7 @@ python3 -I model/m13_precompile.py >/dev/null
 python3 -I model/m14_verifier.py >/dev/null
 python3 -I model/m15_slice.py >/dev/null
 python3 -I model/m15_slice.py research/runs/M15-q34-rerun.md >/dev/null
+python3 -I model/m15_slice.py research/runs/M15-review-rerun.md >/dev/null
 python3 -I model/stage4_b.py --check >/dev/null
 python3 -I model/m16_cards.py >/dev/null
 python3 -I model/adapter_rehearsal.py >/dev/null

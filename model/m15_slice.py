@@ -43,6 +43,16 @@ DEFAULT_RECORD = os.path.join(ROOT, "research", "runs", "M15-exit-test.md")
 # The same exit test run again after the two cheaper forms of the slice's verifier (docs/05-open-questions.md,
 # Q34): its units and its guest's gas as the verifier now is. model/stage4_b.py derives section 4 again from it.
 RERUN_RECORD = os.path.join(ROOT, "research", "runs", "M15-q34-rerun.md")
+# The exit test run a third time, after the prover's parallel sums were joined with no zero to start from
+# (research/log.md, 8 Dec 2026): its count of additions in the extension no longer depends on how the threads
+# split the work. The verifier is that of RERUN_RECORD and the prover's other counts those of DEFAULT_RECORD
+# (after_review() holds it to both). model/stage4_b.py and model/m16_cards.py take the prover's counts from it.
+COUNTS_RECORD = os.path.join(ROOT, "research", "runs", "M15-review-rerun.md")
+# By how much of itself a count of additions in the extension may differ between two records made before that
+# change (what the threads' split moved it by), and by how much of itself it may be lower after it (each part
+# of a split sum no longer adds a zero): the three records differ by under a fifth of the second bound.
+DRIFT = 1e-5
+FEWER = 1e-3
 
 
 def load(name):
@@ -145,7 +155,8 @@ def parse(path):
             elif kind == "tamper":
                 rec["tamper_total"] = (int(f_["made"]), int(f_["refused"]))
             elif kind == "unit":
-                label = f"kind={f_['kind']}" + "".join(f" {k}={f_[k]}" for k in ("degree", "depth", "columns") if k in f_)
+                label = f"kind={f_['kind']}" + "".join(f" {k}={f_[k]}" for k in ("degree", "depth", "columns")
+                                                       if k in f_)
                 run = {k: int(f_[k]) for k in ("units", "cycles_0", "gas_0", "cycles_n", "gas_n", "poseidon2_n",
                                                "sha_compress_n")}
                 own = (run["gas_n"] - run["gas_0"]) / run["units"]
@@ -168,6 +179,42 @@ def parse(path):
                            for r in runs[k * len(STAGES):(k + 1) * len(STAGES)]]
         rec["public"][t] = publics[k]["public_values"]
     return rec
+
+
+def after_review(path, rec, now):
+    """The record of the exit test after the review's change to the prover's sums, parsed, checked and held to
+    the two before it. The verifier did not change: the guest program, its stages' gas and cycles, its units,
+    the sizes and the proofs are those of `now` (the record after Q34). The prover's work did not change: every
+    count is that of `rec` (M15's record), except the additions in the extension, which a sum that starts from
+    no zero can only make fewer, and by no more than FEWER of themselves. The opening of R is the same work at
+    every size, and now has the same count."""
+    new = parse(path)
+    check(new, path)
+
+    def differs(what):
+        raise SystemExit(f"{path}: {what} differ from the record after Q34; the verifier was not to change")
+
+    if set(new["program"]) != set(now["program"]):
+        differs("the guest program or its key")
+    if new["units"] != now["units"]:
+        differs("the units of the guest")
+    if new["tamper"] != now["tamper"] or new["tamper_total"] != now["tamper_total"]:
+        differs("the tamper cases")
+    for t in SIZES:
+        if [(g["gas"], g["cycles"], g["poseidon2"]) for g in new["guest"][t]] != \
+                [(g["gas"], g["cycles"], g["poseidon2"]) for g in now["guest"][t]]:
+            differs(f"the guest's stages at {t:,d} positions")
+        if new["sizes"][t] != now["sizes"][t] or new["public"][t] != now["public"][t]:
+            differs(f"the sizes or the public values at {t:,d} positions")
+        for phase in PHASES:
+            a, b = new["counts"][t, phase], rec["counts"][t, phase]
+            if any(a[k] != b[k] for k in KINDS if k != "ext_add") or not 0 <= b["ext_add"] - a["ext_add"] <= \
+                    FEWER * max(b["ext_add"], 1):
+                raise SystemExit(f"{path}: the prover's counts ({phase}, {t:,d} positions) are not those of M15's "
+                                 "record with the additions in the extension equal or a little fewer")
+    if len({new["counts"][t, "opening of R"]["ext_add"] for t in SIZES}) != 1:
+        raise SystemExit(f"{path}: the opening of R has other counts at the two sizes; its work is the same")
+    return new
 
 
 def put(d, key, value, path):
@@ -471,7 +518,8 @@ def main(argv):
     print("== 2. the CPU prover (measured, on the machine above; it predicts no GPU)")
     for t in SIZES:
         p, ru = rec["prove"][t], rec["rusage"][t]
-        print(f"   {t:,d} positions: a request {float(p['request_s']):.2f} s (the witness {float(p['witness_s']):.2f} s,"
+        print(f"   {t:,d} positions: a request {float(p['request_s']):.2f} s (the witness "
+              f"{float(p['witness_s']):.2f} s,"
               f" the proof {float(p['proof_s']):.2f} s); R committed once a model in {float(p['commit_R_s']):.2f} s;"
               f" {p['threads']} threads; the proof {int(p['proof_bytes']):,d} bytes, verified natively in "
               f"{float(p['verify_native_s']):.3f} s")
@@ -535,7 +583,8 @@ def main(argv):
         check_commitment(counts(rec, t)["commitment of the request"], *request, f"the request at {t:,d} positions")
         check_commitment(counts(rec, t)["commitment of the weights"], *weights, "R")
     print(f"   a unit of work, at {SIZES[-1]:,d} positions (derived; what model/stage4_b.py takes):")
-    names = {"witness": "the witness, a cell", "zero": "the zero-check, a cell", "lookup": "the lookup argument, a leaf",
+    names = {"witness": "the witness, a cell", "zero": "the zero-check, a cell",
+             "lookup": "the lookup argument, a leaf",
              "product": "the matrix product, a weight or an activation",
              "batching": "the batching, an element committed (both commitments)",
              "open_element": "an opening, an element committed", "open_column": "an opening, an element of a column"}

@@ -218,9 +218,10 @@ VM), each with its result; the internal milestone numbers stay in planning and r
   `scripts/m10-setup.sh` takes `model.safetensors` and `tokenizer.model` from the copy `unsloth/gemma-3-270m`,
   which has no form, and stops unless each one's SHA-256 is the one Hugging Face publishes for Google's repository
   (`abb58eb7...21d5` and `1299c11d...e79c`, in full in the script); every value of the copy's `config.json` that is
-  used is checked, and the tokenizer is built from `tokenizer.model`. The Gemma Terms of Use apply as they do to
-  Google's repository. Not Ollama's `gemma3:270m`, which is a quantised file of the instruction-tuned model
-  (`research/evidence/gemma3-findings.md`, sections G1 and G4).
+  used is checked, and the tokenizer is built from `tokenizer.model`. The Gemma Terms of Use
+  (https://ai.google.dev/gemma/terms) apply as they do to Google's repository, and whoever runs
+  `scripts/m10-setup.sh` is bound by them. Not Ollama's `gemma3:270m`, which is a quantised file of the
+  instruction-tuned model (`research/evidence/gemma3-findings.md`, sections G1 and G4).
 - **The check.** `crates/check` computed the number of hints and the sizes of the products from the first model's
   configuration, which a model with one key-value head for four query heads does not fit. It may gain a constructor
   or a count that takes the sizes from the model, without changing any existing function, as long as
@@ -440,8 +441,18 @@ before Stage 3.
 - **Reopen if:** B's stop rule fires; item 9's note finds no field or scheme that keeps the verifier under
   3 x 10^8 PGU while staying exact over the integers; or SP1 offers a way to verify an outside proof in its
   recursion, or to add a table without a fork.
+- **Note of 8 Dec 2026, after a review of the slice as built** (`../research/log.md`, 8 Dec 2026). M14 counted a
+  lookup argument by its rounds, and on that count D-024's rule chose build B; the rule and this decision stand.
+  The slice's verifier pays for each instance of a lookup argument at each layer. Derived again from its measured
+  units (projected; `../docs/07-stage4-build-b.md`, section 4), the verifier's gas for a full request is 1.06 x
+  10^8 PGU for GPT-2 124M and 1.40 x 10^8 for Gemma 3 270M with one instance an argument, which no code has built,
+  and in the two forms the slice's code gives it is 0.58 and 1.22 of D-024's line for GPT-2 124M, 1.04 and 1.54
+  for Gemma 3 270M. *Proposed as a fourth condition, for the maintainer to take or to strike:* the verifier
+  combines the instances of a lookup argument, so that its gas for a full request, derived from measured units,
+  stays under 3 x 10^8 PGU (`../docs/05-open-questions.md`, Q35). It is not part of this decision until the
+  maintainer says so.
 
-This work was done in this private copy of the repository and is published later, on the date of its merge.
+This work was done in a private copy of the repository and published later, on the date of its merge.
 
 ## Pending
 

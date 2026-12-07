@@ -13,6 +13,35 @@ The prover did not change. The slice's guest is a new program with a key of its 
 never a recorded one. Nothing was rented and nothing was proved with SP1: 0 GPU-hours. SP1 is still the pinned crates
 `=6.10.0`. Neither recorded program nor its key changed (the last section).
 
+**Note of 8 Dec 2026, after a review of this work** (`research/log.md`, the entry of that date). The headings, the
+tables and the transcript below are as they were made on 7 Dec 2026. Five things in them are read differently now:
+
+- **The full request's gas derived again**, 1.20 x 10^8 and 1.64 x 10^8 PGU, priced a lookup argument by its rounds,
+  times what the slice's stage measured over that price. The slice's verifier pays for each instance of an argument
+  at each layer, so those two figures are replaced. The gas depends on the form of a full request's lookup
+  arguments, and in the two forms the slice's code gives it is over D-024's line for one model or both
+  (`docs/07-stage4-build-b.md`, section 4; `docs/05-open-questions.md`, Q35). SP1's own part, the shares and the
+  multiples of the table below follow that gas and are replaced with it (the note's section 7).
+- **The multiples** are at the share of a card's peak rates that the serving run reached, which is an assumption
+  (projected), and of one request proved alone, on 512 + 512 tokens.
+- **The stop rule on units** is read on the units M14 measured, and after Q34 none of them is over twice M14's.
+  `model/m15_slice.py` no longer prints the rule as met by the fold: M14 measured no fold, and the script prints the
+  fold apart, 3.54 times a price the note had given it.
+- **The multiply-add and M14's differ in one more way** than the paragraph on the gap says. M14's unit checks that
+  each value it reads is below the modulus (`spike/m14/verify/src/field.rs`); the slice's unit reads raw words with
+  no check (`crates/tensor-guest/src/main.rs`, unit 6). In the slice's verifier a row's words are read and checked
+  by the proof's reader, whose work the leaf's unit already holds, so the gas derived with both units counts those
+  first reads twice, on the high side.
+- **The native verification's counts are not all the guest does.** They hold 812 blocks of SHA-256, the rows'
+  leaves, where the guest's whole run makes 818 calls of SHA-256's compression (transcript): by the bytes hashed, 4
+  more for the identifier of the commitment and 2 where SP1 hashes the 64 bytes of public values. The native count
+  also leaves out a third, a half and a negation in the field. The calls of Poseidon2 are equal on both sides.
+
+The prover's count of additions in the extension depended on how its threads split the work, which is why it moved
+between this record and M15's. It no longer does: the exit test's third run,
+[`M15-review-rerun.md`](M15-review-rerun.md), has the counts the estimate now takes, and `model/m15_slice.py` holds
+that record to this one and to M15's.
+
 No security claim is made for anything in this record. Nothing here says that the tensor proof, a digest or a check
 is sound or secure, and no parameter is claimed to give any level of security. A refused tamper case shows that this
 change was refused, and nothing about changes that were not tried. The CPU prover's times predict no GPU. Gemma 3
@@ -70,8 +99,8 @@ units as M15's record derived it with its own, is (projected; `model/stage4_b.py
 | GPT-2 124M | 1.34 x 10^8 PGU | 1.20 x 10^8 PGU, 2.5 times under D-024's line of 3 x 10^8 |
 | Gemma 3 270M | 1.83 x 10^8 PGU | 1.64 x 10^8 PGU, 1.8 times under it |
 
-**The estimate of the note's section 7, run again** with SP1's own part from that gas (projected; the counts are M15's and did
-not change, so the tensor proof's floors are as they were):
+**The estimate of the note's section 7, run again** with SP1's own part from that gas (projected; the counts are
+M15's and did not change, so the tensor proof's floors are as they were):
 
 | | GPT-2 124M, L40S | Gemma 3 270M, L40S | GPT-2 124M, H200 |
 |---|---|---|---|
