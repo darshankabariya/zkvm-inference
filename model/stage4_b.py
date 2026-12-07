@@ -785,11 +785,14 @@ def slice_ratios(u15, rec):
 
 
 # The slice's lookup argument as its verifier runs it (crates/tensor/verify/src/layout.rs, `instances` and
-# `size_log`): 25 instances, each (how many, the size it grows with, layers beyond that). 14 of the hidden
+# `size_log`): 25 segments, each (how many, the size it grows with, layers beyond that). 14 of the hidden
 # units (11 range lookups, the clamp's exception, GELU, the branch's exception), 2 range lookups of the
 # activations, the row's shift, 4 range lookups of the exceptions and their table, then the tables of ranges
-# (2^17 rows), of GELU (2^14) and of shifts (2^5).
+# (2^17 rows), of GELU (2^14) and of shifts (2^5). Until Q35 each segment was an instance of its own, a fraction
+# tree ("instances": the records before research/runs/M15-q35-rerun.md); since Q35 they are the leaves of one tree,
+# laid out longest first and each aligned to its length (`lookup_layout`), in the next power of two ("tree").
 SLICE_INSTANCES = ((14, "t", 12), (2, "t", 10), (1, "t", 0), (5, "e", 0), (1, None, 17), (1, None, 14), (1, None, 5))
+SLICE_FORMS = ("instances", "tree")
 
 # The forms of a full request's lookup arguments that the gas is derived for (docs/05-open-questions.md, Q35).
 # The first is how section 3 counts the arguments, and what the estimate of section 7 takes: no code has built
@@ -802,37 +805,67 @@ LOOKUP_FORMS = (
 )
 
 
-def slice_lookup_work(log_t, log_e):
-    """(rounds of degree 3, instance-layers) of the slice's lookup argument (verifier.rs, `gkr`): layer k has
-    one sumcheck of k rounds, and for each instance of more than k layers four values that the verifier reads,
-    takes into the transcript and combines."""
+def slice_lookup_work(log_t, log_e, form):
+    """(rounds of degree 3, instance-layers) of the slice's lookup argument (verifier.rs, `gkr`) in a form of
+    SLICE_FORMS: layer k has one sumcheck of k rounds, and for each instance of more than k layers four values
+    that the verifier reads, takes into the transcript and combines. One tree has one instance, as deep as its
+    leaves need."""
     sizes = [more + {"t": log_t, "e": log_e, None: 0}[grows] for n, grows, more in SLICE_INSTANCES for _ in range(n)]
-    top = max(sizes)
-    return top * (top - 1) // 2, sum(sizes)
+    top = V.log2_ceil(sum(1 << x for x in sizes)) if form == "tree" else max(sizes)
+    return top * (top - 1) // 2, top if form == "tree" else sum(sizes)
+
+
+def slice_form(rec):
+    """The form of SLICE_FORMS of the verifier that made a record, from its guest's calls of Poseidon2 in the
+    lookup stage: three a round and three an instance-layer, and under 100 more (the roots, the values at the
+    leaves' points, the challenges). Exactly one form must fit at both sizes."""
+    k = M15.STAGES.index("lookup argument")
+    fits = []
+    for form in SLICE_FORMS:
+        fit = True
+        for positions in SLICE_POSITIONS:
+            g = rec["guest"][positions]
+            rounds, layers = slice_lookup_work(V.log2_ceil(positions), rec["sizes"][positions]["log_e"], form)
+            fit = fit and 0 <= g[k]["poseidon2"] - g[k - 1]["poseidon2"] - 3 * (rounds + layers) < 100
+        fits += [form] if fit else []
+    if len(fits) != 1:
+        sys.exit(f"the slice's lookup stage fits {len(fits)} of the forms {SLICE_FORMS}, not one: SLICE_INSTANCES is "
+                 "not the layout of the verifier that made the record")
+    return fits[0]
 
 
 def lookup_fit(u15, rec):
     """The slice's lookup stage as a line in its instance-layers: {"layer": PGU an instance-layer, "fixed": PGU
-    an argument, "sizes": [(positions, the stage's PGU, rounds, instance-layers)]}. The stage's gas at the
-    slice's two sizes, less its rounds at the measured round of degree 3 (derived: two sizes, two unknowns, so
-    nothing holds the line but the stage's calls of Poseidon2, three a round and three an instance-layer)."""
+    an argument, "sizes": [(positions, the stage's PGU, rounds, instance-layers)], "form": the record's form}.
+    The stage's gas at the slice's two sizes, less its rounds at the measured round of degree 3 (derived: two
+    sizes, two unknowns, so nothing holds the line but the stage's calls of Poseidon2, slice_form()). In the form
+    of one tree an instance-layer is a layer, and its price holds what grows with the layers' depth: the
+    equality polynomial of each layer's point, one factor a round."""
     r3, k = u15["round", CHOICE, 3, "poseidon2"], M15.STAGES.index("lookup argument")
+    form = slice_form(rec)
     sizes = []
     for positions in SLICE_POSITIONS:
         g = rec["guest"][positions]
-        rounds, layers = slice_lookup_work(V.log2_ceil(positions), rec["sizes"][positions]["log_e"])
-        calls = g[k]["poseidon2"] - g[k - 1]["poseidon2"]
-        if not 0 <= calls - 3 * (rounds + layers) < 100:
-            sys.exit(f"the slice's lookup stage at {positions:,d} positions made {calls:,d} calls of Poseidon2, "
-                     f"not three for each of its {rounds} rounds and {layers} instance-layers and under 100 "
-                     f"more: SLICE_INSTANCES is not the layout of the verifier that made the record")
+        rounds, layers = slice_lookup_work(V.log2_ceil(positions), rec["sizes"][positions]["log_e"], form)
         sizes.append((positions, g[k]["gas_of_stage"], rounds, layers))
     (_, g1, r1, l1), (_, g2, r2, l2) = sizes
     layer = ((g2 - r2 * r3) - (g1 - r1 * r3)) / (l2 - l1)
     fixed = g1 - r1 * r3 - l1 * layer
     if layer <= 0 or fixed < 0:
         sys.exit("the slice's lookup stage does not grow with its instance-layers")
-    return {"layer": layer, "fixed": fixed, "sizes": sizes}
+    return {"layer": layer, "fixed": fixed, "sizes": sizes, "form": form, "r3": r3}
+
+
+def slice_predicted(line, rec, form="tree"):
+    """{positions: (PGU predicted, measured)} of the slice's lookup stage in `form`, priced by `line`, a line of
+    lookup_fit() (derived), beside what `rec`'s guest measured."""
+    k = M15.STAGES.index("lookup argument")
+    out = {}
+    for positions, _, _, _ in line["sizes"]:
+        rounds, layers = slice_lookup_work(V.log2_ceil(positions), rec["sizes"][positions]["log_e"], form)
+        out[positions] = (rounds * line["r3"] + layers * line["layer"] + line["fixed"],
+                          rec["guest"][positions][k]["gas_of_stage"])
+    return out
 
 
 def box_logs(dims):
@@ -1228,11 +1261,42 @@ def print_rerun(u, before, units_now, rec, now):
               f"{M15.guest_total(now, t) / M15.guest_total(rec, t):.3f} times M15's; {changed}")
 
 
-def print_rederived(u, u15, rec, plans, rate):
-    """Section 4 derived again from the slice's units (M15), and its stop rule."""
+def print_q35(before, now, again):
+    """The slice's verifier after Q35 against the record before it (measured): the guest's gas by stage at both
+    sizes, and the lookup stage against what the line of the 25 instances predicted for one tree."""
+    print("== 4, the slice's verifier after Q35 (the exit test run again, measured): the lookup argument as one "
+          "tree over every lookup and every table, the tables told apart by a tag on the denominators; and the "
+          "batching's products over the high variables of its point shared between segments")
+    for t in M15.SIZES:
+        was, got = M15.guest_items(before, t), M15.guest_items(now, t)
+        print(f"   {t:,d} positions: the guest {M15.guest_total(now, t):,.0f} PGU = {V.sci(M15.guest_total(now, t))}, "
+              f"{M15.guest_total(now, t) / M15.guest_total(before, t):.3f} times after Q34; "
+              + "; ".join(f"{k} {got[k]:,.0f}, was {was[k]:,.0f} ({got[k] / was[k]:.2f})" for k in got
+                          if got[k] != was[k]))
+    for positions, (predicted, got) in slice_predicted(again["inst_line"], now).items():
+        print(f"   the lookup stage at {positions:,d} positions: {got:,d} PGU measured, {predicted:,.0f} predicted for "
+              f"one tree by the line of the 25 instances (derived): {got / predicted:.2f} times")
+
+
+def print_line(line, what):
+    r3 = line["r3"]
+    print(f"   the slice's lookup stage as {what}: "
+          + "; ".join(f"at {positions:,d} positions {gas:,d} PGU, {rounds} rounds of degree 3 "
+                      f"({rounds * r3 / gas * 100:.0f} % of the stage at the measured {r3:,.1f} PGU a round) and "
+                      f"{layers} instance-layers" for positions, gas, rounds, layers in line["sizes"])
+          + f"; as a line in the instance-layers, {line['layer']:,.0f} PGU an instance-layer and "
+          f"{line['fixed']:,.0f} PGU fixed an argument (derived: two sizes, two unknowns)")
+
+
+def print_rederived(u, u15, rec, plans, rate, inst_line):
+    """Section 4 derived again from the slice's units (M15), and its stop rule. The lookup arguments with one
+    instance an argument are priced by the line of `rec`'s slice where its verifier runs one tree (after Q35,
+    measured), else by `inst_line`, the line of the slice's 25 instances (before Q35); the slice's two other
+    forms always by `inst_line`."""
     ratios = slice_ratios(u15, rec)
     line = lookup_fit(u15, rec)
-    r3 = u15["round", CHOICE, 3, "poseidon2"]
+    tree = line["form"] == "tree"
+    lines = {"one": line if tree else inst_line, "padded": inst_line, "boxes": inst_line}
     print("== 4, derived again from the slice's units (M15, measured): the openings as the slice's verifier makes "
           "them, every item priced with M15's units; the lookup arguments by their rounds and their "
           "instance-layers; each other item times what its stage of the slice's guest measured over its price "
@@ -1241,16 +1305,15 @@ def print_rederived(u, u15, rec, plans, rate):
         print(f"   the slice at {positions:,d} positions, by stage of its guest, measured against priced: "
               + "; ".join(f"{stage} {got:,.0f} against {priced:,.0f} ({got / priced:.2f})"
                           for stage, (got, priced) in stages.items()))
-    print("   the slice's lookup stage as its verifier runs it (25 instances): "
-          + "; ".join(f"at {positions:,d} positions {gas:,d} PGU, {rounds} rounds of degree 3 "
-                      f"({rounds * r3 / gas * 100:.0f} % of the stage at the measured {r3:,.1f} PGU a round) and "
-                      f"{layers} instance-layers" for positions, gas, rounds, layers in line["sizes"])
-          + f"; as a line in the instance-layers, {line['layer']:,.0f} PGU an instance-layer and "
-          f"{line['fixed']:,.0f} PGU fixed an argument (derived: two sizes, two unknowns; its price by rounds "
-          f"alone, above, does not grow as the stage does)")
+    print_line(inst_line, "its verifier ran it before Q35 (25 instances, research/runs/M15-q34-rerun.md)")
+    if tree:
+        print_line(line, "its verifier runs it since Q35 (one tree)")
+        for positions, (predicted, got) in slice_predicted(inst_line, rec).items():
+            print(f"   one tree at {positions:,d} positions, predicted by the line of the 25 instances "
+                  f"{predicted:,.0f} PGU (derived), measured {got:,d} PGU: {got / predicted:.2f} times")
     out = {}
     for model, pl in plans.items():
-        again, priced, nbytes, times = rederive(u15, pl, ratios, line)
+        again, priced, nbytes, times = rederive(u15, pl, ratios, lines["one"])
         before = verifier(u, pl)[0]
         total = sum(again.values())
         rounds3, layers, arguments = lookup_work(pl, LOOKUP_FORMS[0][0])
@@ -1264,7 +1327,7 @@ def print_rederived(u, u15, rec, plans, rate):
                   f"times {times[k]:.2f}: {again[k]:>12,.0f}")
         forms = {}
         for form, what in LOOKUP_FORMS[1:]:
-            other, _, other_bytes, _ = rederive(u15, pl, ratios, line, form)
+            other, _, other_bytes, _ = rederive(u15, pl, ratios, lines[form], form)
             rounds3, layers, _ = lookup_work(pl, form)
             forms[form] = {"total": sum(other.values()), "lookup": other["lookup arguments"], "layers": layers,
                            "rounds": rounds3, "bytes": other_bytes, "seconds": sum(other.values()) * rate[model][0]}
@@ -1279,12 +1342,14 @@ def print_rederived(u, u15, rec, plans, rate):
         if out[model]["total"] >= V.BANDS[0]:
             sys.exit(f"{MODELS[model]}: the verifier's gas derived again from the slice's units is not under "
                      f"3 x 10^8 PGU; the stop rule of docs/07-stage4-build-b.md, section 8")
-    print("   the stop rule of section 8 on the verifier's gas derived again (over 3 x 10^8 PGU): not met with "
-          "one instance an argument, which no code has built. In the forms the slice's code gives, of the line: "
+    built = ("which the slice's verifier runs since Q35, its lookup stage measured" if tree
+             else "which no code has built")
+    print(f"   the stop rule of section 8 on the verifier's gas derived again (over 3 x 10^8 PGU): not met with "
+          f"one instance an argument, {built}. In the forms the slice's code gave before Q35, of the line: "
           + "; ".join(f"{MODELS[model]} " + " and ".join(f"{out[model]['forms'][form]['total'] / V.BANDS[0]:.2f}"
                                                          for form, _ in LOOKUP_FORMS[1:]) for model in MODELS)
-          + " (every side padded, with boxes). The outcome rests on how few instances a layer has (Q35)")
-    out["line"] = line
+          + " (every side padded, with boxes)")
+    out["line"], out["inst_line"] = line, inst_line
     return out, ratios
 
 
@@ -1433,14 +1498,16 @@ def held(v):
     hold(questions, f"the multiples are {one} with one instance a lookup argument (Q25, Q35); {padded} with every "
                     f"side padded, where the H200 alone is over 20,000; and {boxes} with boxes")
     # the held sentences say in words which card is over the line in which form; the words follow the figures
+    problems = []
     if not (multiples["padded"][2] > LINE > max(multiples["padded"][:2]) and max(multiples["one"]) < LINE
             and max(multiples["boxes"]) < LINE):
-        sys.exit("the sentences --check holds say that with every side padded the H200 alone is over 20,000 "
-                 f"times, and no card in the other two forms; the figures no longer say so: {one}; {padded}; {boxes}")
+        problems.append("the sentences --check holds say that with every side padded the H200 alone is over 20,000 "
+                        f"times, and no card in the other two forms; the figures no longer say so: {one}; {padded}; "
+                        f"{boxes}")
     deciding = ([sci(x) for x in total.values()] + [f"{m:,.0f}" for ms in multiples.values() for m in ms]
                 + [f"{lo:,.0f}", f"{hi:,.0f}"] + [f"{x:.2f} %" for x in need[GOAL]]
                 + [f"{s:.2f} s" for s in sp1["one"][:2]])
-    return out, list(dict.fromkeys(deciding))
+    return out, list(dict.fromkeys(deciding)), problems
 
 
 def check_documents(texts, quotes, holds, deciding, superseded=SUPERSEDED, other=OTHER):
@@ -1490,11 +1557,13 @@ def main(argv):
     rest = [a for a in argv if a != "--check"]
     if argv.count("--check") > 1 or len(rest) > 3 or any(a.startswith("-") for a in rest):
         sys.exit("usage: python3 -I model/stage4_b.py [--check] [RECORD [CURRENT [COUNTS]]]")
-    # Three records of one exit test: the slice as M15 built it; its verifier as it now is (after Q34); and the
-    # prover's counts, from the run after its sums stopped depending on the threads. With one record named, as
-    # the exit test names its own log, all three are that one.
+    # Four records of one exit test: the slice as M15 built it; its verifier after Q34, with 25 instances in its
+    # lookup argument, whose line prices the slice's forms before Q35; the prover's counts, from the run after its
+    # sums stopped depending on the threads; and the verifier as it now is (after Q35, one tree), from which section
+    # 4 is derived again. With one record named, as the exit test names its own log, it is the first, the third
+    # and the fourth; the second is always the repository's.
     record = rest[0] if rest else M15.DEFAULT_RECORD
-    current = rest[1] if len(rest) > 1 else (record if rest else M15.RERUN_RECORD)
+    current = rest[1] if len(rest) > 1 else (record if rest else M15.Q35_RECORD)
     counted = rest[2] if len(rest) > 2 else (record if rest else M15.COUNTS_RECORD)
     runs, programs = V.parse(V.DEFAULT_RECORD)
     V.check(runs, programs, V.DEFAULT_RECORD)
@@ -1503,23 +1572,19 @@ def main(argv):
     M15.check(rec, record)
     m15 = M15.units(rec)
     u15 = m15_units(u, m15)
-    # the verifier as it now is: its units and its guest's stages, from which section 4 is derived again
-    now = rec if current == record else M15.parse(current)
-    if now is not rec:
-        M15.check(now, current)
-        # The prover's work must be as it was. Every count is equal, except the additions in the extension: the
-        # partial sums of the prover's parallel loops are combined as the threads split the work, so that count
-        # moves a little from run to run (print_rerun says by how much); it may move by 10^-5 of itself.
-        for t in M15.SIZES:
-            for phase in M15.PHASES:
-                a, b = M15.counts(now, t)[phase], M15.counts(rec, t)[phase]
-                if any(a[k] != b[k] for k in M15.KINDS if k != "ext_add") or abs(a["ext_add"] - b["ext_add"]) > \
-                        M15.DRIFT * max(b["ext_add"], 1):
-                    sys.exit(f"{current}: the prover's counts ({phase}, {t:,d} positions) differ from {record}'s; "
-                             "a later run of the verifier must leave the prover's work as it was")
+    # the verifier after Q34 and before Q35: its 25 instances' line, and its units and stages
+    before = M15.parse(M15.RERUN_RECORD)
+    M15.check(before, M15.RERUN_RECORD)
+    m15_before = M15.units(before)
+    u15_before = m15_units(u, m15_before)
+    inst_line = lookup_fit(u15_before, before)
+    if inst_line["form"] != "instances":
+        sys.exit(f"{M15.RERUN_RECORD}: its lookup argument is not that of 25 instances")
     # the prover's counts a unit of work, from the run whose counts no longer depend on the threads
-    last = rec if counted == record else M15.after_review(counted, rec, now)
+    last = rec if counted == record else M15.after_review(counted, rec, before)
     counts = M15.per_unit(last)
+    # the verifier as it now is: its units and its guest's stages, from which section 4 is derived again
+    now = rec if current == record else M15.after_q35(current, last, before)
     m15_now = M15.units(now)
     u15_now = m15_units(u, m15_now)
     quotes = []
@@ -1549,9 +1614,11 @@ def main(argv):
     print(f"   what stays plain guest code that is not the verifier, GPT-2 124M: "
           + "; ".join(f"{k} {v:,.0f} PGU" for k, v in plain.items())
           + ". Every operation of the forward pass is in the tensor proof")
-    again, ratios = print_rederived(u, u15_now, now, plans, machine3)
-    if now is not rec:
-        print_rerun(u, m15, m15_now, rec, now)
+    again, ratios = print_rederived(u, u15_now, now, plans, machine3, inst_line)
+    if not rest:
+        print_rerun(u, m15, m15_before, rec, before)
+    if again["line"]["form"] == "tree":
+        print_q35(before, now, again)
     if last is not rec:
         fewer = max((M15.counts(rec, t)[ph]["ext_add"] - M15.counts(last, t)[ph]["ext_add"])
                     / max(M15.counts(rec, t)[ph]["ext_add"], 1) for t in M15.SIZES for ph in M15.PHASES)
@@ -1684,9 +1751,9 @@ def main(argv):
     q(f"{small + gas['gpt2']['seconds']:.2f} s")
     q(f"{small + gas['gpt2']['seconds']:.2f} s for GPT-2 124M and {small + gas['gemma3']['seconds']:.2f} s for "
       "Gemma 3 270M")
-    # the lookup arguments as the slice's verifier runs them: the rows of the note's table, and the line
-    fit, r3 = again["line"], u15_now["round", CHOICE, 3, "poseidon2"]
-    by_rounds = [got / priced for got, priced in (slice_priced(u15_now, now)[positions]["lookup arguments"]
+    # the lookup arguments as the slice's verifier ran them before Q35: the rows of the note's table, and the line
+    fit, r3 = again["inst_line"], u15_before["round", CHOICE, 3, "poseidon2"]
+    by_rounds = [got / priced for got, priced in (slice_priced(u15_before, before)[positions]["lookup arguments"]
                                                   for positions, _, _, _ in fit["sizes"])]
     q("| The stage, PGU | " + " | ".join(f"{stage:,d}" for _, stage, _, _ in fit["sizes"]) + " |")
     q("| Its rounds of degree 3 | " + " | ".join(f"{rounds}" for _, _, rounds, _ in fit["sizes"]) + " |")
@@ -1709,12 +1776,12 @@ def main(argv):
     q(f"{least - hidden:,d} under 2^{least.bit_length() - 1}, takes 2^{least.bit_length()} and still four cells")
     for name, mine, theirs, _ in M15.against_m14(m15, u):        # the slice's units against M14's
         q(f"{mine:,.1f}"); q(f"{theirs:,.1f}"); q(f"{mine / theirs:.2f}")
-    if now is not rec:                                            # the units and the guest after Q34
-        for (name, mine, theirs, _), (_, was, _, _) in zip(M15.against_m14(m15_now, u), M15.against_m14(m15, u)):
+    if not rest:                                                  # the units and the guest after Q34
+        for (name, mine, theirs, _), (_, was, _, _) in zip(M15.against_m14(m15_before, u), M15.against_m14(m15, u)):
             if round(mine, 1) != round(was, 1):
                 q(f"{mine:,.1f}"); q(f"{mine / theirs:.2f}")
         for t in M15.SIZES:
-            q(V.sci(M15.guest_total(now, t))); q(f"{M15.guest_total(now, t) / M15.guest_total(rec, t):.3f}")
+            q(V.sci(M15.guest_total(before, t))); q(f"{M15.guest_total(before, t) / M15.guest_total(rec, t):.3f}")
     for what, (b4, now) in counted.items():
         q(f"{now:,.2f}")
     for key in ("witness", "zero", "lookup", "batching", "open_element", "open_column"):
@@ -1777,13 +1844,13 @@ def main(argv):
         q(f"{fits[model][0]} values")
     quotes = list(dict.fromkeys(quotes))
     print(f"== the figures docs/07-stage4-build-b.md quotes, {len(quotes)}: " + " | ".join(quotes))
-    holds, deciding = held({"again": again, "est": est, "at_share": at_share, "in_form": in_form,
-                            "units": M15.against_m14(m15, u), "units_now": M15.against_m14(m15_now, u)})
+    holds, deciding, problems = held({"again": again, "est": est, "at_share": at_share, "in_form": in_form,
+                                      "units": M15.against_m14(m15, u), "units_now": M15.against_m14(m15_before, u)})
     if check:
         if rest:
-            sys.exit("STAGE4-B-CHECK FAILED: --check holds the documents to the three records of the repository; "
+            sys.exit("STAGE4-B-CHECK FAILED: --check holds the documents to the four records of the repository; "
                      "name no record with it")
-        failures = check_documents(read_documents(), quotes, holds, deciding)
+        failures = problems + check_documents(read_documents(), quotes, holds, deciding)
         if failures:
             sys.exit("STAGE4-B-CHECK FAILED:\n   " + "\n   ".join(failures))
         print(f"STAGE4-B-OK: the {len(quotes)} figures stand in {DOCUMENTS[0]}; the {len(deciding)} deciding "

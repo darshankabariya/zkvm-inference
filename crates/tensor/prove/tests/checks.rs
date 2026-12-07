@@ -33,7 +33,8 @@ fn refused(r: &[u32; 8], words: &[u64], tail: usize) -> Option<String> {
 
 /// The places of the proof's parts, counted from the layout alone and held to the prover's marks.
 struct Places {
-    roots: usize,
+    root: usize,
+    u_values: usize,
     linear: usize,
     n_linear: usize,
     zero: usize,
@@ -61,15 +62,16 @@ struct Opening {
 }
 
 fn places(proof: &Proof, log_t: u32, log_e: u32) -> Places {
-    let insts = instances();
-    let sizes: Vec<u32> = insts.iter().map(|i| i.size_log(log_t, log_e)).collect();
-    let roots = 9usize;
-    let mut at = roots + 4 * insts.len();
-    for k in 0..*sizes.iter().max().unwrap() {
+    let root = 9usize;
+    let mut at = root + 4;
+    for k in 0..lookup_layout(log_t, log_e).n {
         at += k as usize * 8;
         assert_eq!(at, proof.at(&format!("gkr.layer{k}.values")));
-        at += sizes.iter().filter(|&&s| s > k).count() * 8;
+        at += 8;
     }
+    assert_eq!(at, proof.at("lookup.u.values"));
+    let u_values = at;
+    at += 4 * U_INSTANCES;
     assert_eq!(at, proof.at("linear.values"));
     let linear = at;
     let n_linear = 1 + p::COLUMNS + e::COLUMNS + 4;
@@ -111,7 +113,7 @@ fn places(proof: &Proof, log_t: u32, log_e: u32) -> Places {
     assert_eq!(at, proof.at("end"));
     assert_eq!(at, proof.words.len());
     let openings = [openings[0], openings[1]];
-    Places { roots, linear, n_linear, zero, n_u, upoint, n_upoint, product, stars, openings }
+    Places { root, u_values, linear, n_linear, zero, n_u, upoint, n_upoint, product, stars, openings }
 }
 
 #[test]
@@ -126,7 +128,6 @@ fn every_check_of_the_verifier_fires_and_no_moved_word_is_accepted() {
     let proof: Proof = prove::<TestPerm>(&r, &wc, &w, &wit, &wit, &Params::default());
     let v = verify::<TestPerm>(&r, &proof.words, 0, Stage::Full).expect("a full run");
     let pl = places(&proof, v.log_t, v.log_e);
-    let insts = instances();
 
     // The hundreds of panics below are the verifier's refusals: they are compared, not printed.
     let hook = std::panic::take_hook();
@@ -144,7 +145,8 @@ fn every_check_of_the_verifier_fires_and_no_moved_word_is_accepted() {
     let mut expect = |what: String, got: Option<String>, want: &'static str| named.push((what, got, want));
 
     // The header.
-    expect("the version 2".into(), with(0, 2), verifier::VERSION_MSG);
+    expect("the version 1".into(), with(0, 1), verifier::VERSION_MSG);
+    expect("the version 3".into(), with(0, 3), verifier::VERSION_MSG);
     expect("the version 0".into(), with(0, 0), verifier::VERSION_MSG);
     expect("log_t 11".into(), with(1, 11), verifier::SIZES_MSG);
     expect("log_t 2^32 + 1".into(), with(1, (1 << 32) + 1), verifier::SIZES_MSG);
@@ -155,28 +157,23 @@ fn every_check_of_the_verifier_fires_and_no_moved_word_is_accepted() {
     expect("FC_K 63".into(), with(4, 63), verifier::K_MSG);
     expect("FC_K 2^32 + 40".into(), with(4, (1 << 32) + 40), verifier::K_MSG);
 
-    // The lookup argument's roots: a denominator of zero, then each of the four tables out of balance.
-    let root_of = |want: Inst| pl.roots + 4 * insts.iter().position(|i| *i == want).unwrap();
+    // The lookup argument's root: a denominator of zero, then a numerator that is not zero, in each of its
+    // two words.
     {
         let mut words = proof.words.clone();
-        let q = root_of(Inst::URange(u::LO)) + 2;
-        words[q] = 0;
-        words[q + 1] = 0;
-        expect("a root's denominator 0".into(), refused(&r, &words, 0), verifier::DENOMINATOR_MSG);
+        words[pl.root + 2] = 0;
+        words[pl.root + 3] = 0;
+        expect("the root's denominator 0".into(), refused(&r, &words, 0), verifier::DENOMINATOR_MSG);
     }
-    for (what, inst, table) in [
-        ("a range lookup", Inst::URange(u::LO), 0),
-        ("the lookup in GELU", Inst::UGelu, 1),
-        ("the table GELU", Inst::GeluTable, 1),
-        ("the clamp's exception", Inst::UClampExc, 2),
-        ("the table of exceptions", Inst::ExcTable, 2),
-        ("the lookup of the shift", Inst::PShift, 3),
-        ("the table of shifts", Inst::ShiftTable, 3),
-    ] {
-        expect(format!("a root's numerator, {what}"), moved(root_of(inst)), TABLE_NAMES[table]);
-    }
+    expect("the root's numerator, its first word".into(), moved(pl.root), verifier::BALANCE_MSG);
+    expect("the root's numerator, its second word".into(), moved(pl.root + 1), verifier::BALANCE_MSG);
+    expect("the root's denominator moved".into(), moved(pl.root + 2), verifier::GKR_LAYER_MSG);
 
-    // The leaves of the lookup argument against the committed values; the zero-check; the product.
+    // The leaves of the lookup argument against domain U's values and the committed values; the zero-check;
+    // the product.
+    for i in 0..4 * U_INSTANCES {
+        expect(format!("word {i} of domain U's values"), moved(pl.u_values + i), verifier::LEAF_MSG);
+    }
     for i in 0..2 * pl.n_linear {
         expect(format!("word {i} of the linear values"), moved(pl.linear + i), verifier::LEAF_MSG);
     }
@@ -216,7 +213,7 @@ fn every_check_of_the_verifier_fires_and_no_moved_word_is_accepted() {
         expect(format!("{name}: a sibling's high half q"), high_half(q0 + 2 * o.cols), NOT_CANONICAL);
     }
     expect("the root C's low half q".into(), low_half(5), NOT_CANONICAL);
-    expect("a lookup root g".into(), with(pl.roots, G), NOT_CANONICAL);
+    expect("the lookup root g".into(), with(pl.root, G), NOT_CANONICAL);
     expect("a value of the zero-check g".into(), with(pl.zero + 3, G), NOT_CANONICAL);
 
     // The end of the proof.

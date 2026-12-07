@@ -1,6 +1,13 @@
-//! The prover's own counts (feature `count`, exit test of milestone M15, step 4): every multiplication
-//! and addition of the field and of its extension, every byte given to SHA-256 and every call of
-//! Poseidon2, each under the phase of the protocol the prover was in.
+//! The prover's own counts (feature `count`, exit test of milestone M15, step 4): the multiplications and
+//! additions of the field and of its extension, the bytes and blocks given to SHA-256 for the rows of a
+//! committed codeword, the calls of Poseidon2 and the butterflies of a transform, each under the phase of
+//! the protocol the prover was in. The same counts are taken of the native verification of a proof.
+//!
+//! They are not all the work done (review of 7 Dec 2026, finding 27). Not counted: a negation, a halving
+//! and a division by three (`neg`, `half`, `third` in `field.rs`); the products of an inverse after its
+//! first; and SHA-256 of the transcript's identifier (`verifier::start`). So the native verification counts
+//! fewer blocks of SHA-256 than the guest makes calls of SP1's precompile, which also makes calls of its
+//! own. These are counts of operations, not of instructions or of time.
 //!
 //! Each thread counts into counters of its own, registered once in a global list, so that the threads
 //! of the prover do not share a cache line; [`totals`] adds them up. The phase is one global value that
