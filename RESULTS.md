@@ -635,8 +635,9 @@ the recorded program (`crates/check/src/wide.rs`, the feature `sums-uint256`). C
 - **What building it takes**: a fork of SP1, its executor, its core machine, its map of recursion keys (185,862
   today, counted in the release's file) and its verifier's root; about 6.5 to 10.5 days on the laptop and 3 to 4
   GPU-hours (estimates; `docs/02-designs.md`, "From design 2 to design 3"). Proofs made with it verify only with
-  the fork's verifier. It was decided on 29 Nov 2026 not to build it before the release (`plan/DECISIONS.md`, D-020, amended by D-023); the
-  README states the best case of this projection only.
+  the fork's verifier. It was decided on 29 Nov 2026 not to build it before the release (`plan/DECISIONS.md`, D-020, amended by D-023), and
+  on 7 Dec 2026 that it waits as the fallback behind build B of stage 4 (D-025); the README states the best case of
+  this projection only.
 - No security claim; the variant's figures are of SP1's executor, not proofs.
 
 The benchmark adapter, rehearsed, 2 Dec 2026 (UTC): item 6 of `plan/ROADMAP.md`, not a milestone. The adapter for
