@@ -1,10 +1,11 @@
 # Roadmap
 
-**Last reviewed: 7 Dec 2026**, with decision D-025: build B of Stage 4 comes first. Item 9, the design note, is in Now,
-narrowed to build B; items 12 to 15, new, are B's steps; item 2, Stage 3, moves to Later as the fallback. Earlier the
-same day, decision D-024: a test on the laptop, item 11, comes first and chooses how Stage 4 is built; it was done
-that day (milestone M14). Before that, 29 Nov 2026, after milestone M13 and decision D-023: the release `v0.1.0` and
-going public come first, without the precompile of Stage 3.
+**Last reviewed: 7 Dec 2026**, when item 9, the design note of build B, was done: item 12, B's first slice, can start.
+Earlier the same day, decision D-025: build B of Stage 4 comes first. Item 9 came into Now, narrowed to build B; items
+12 to 15, new, are B's steps; item 2, Stage 3, moved to Later as the fallback. Before that, the same day, decision
+D-024: a test on the laptop, item 11, comes first and chooses how Stage 4 is built; it was done that day (milestone
+M14). Before that, 29 Nov 2026, after milestone M13 and decision D-023: the release `v0.1.0` and going public come
+first, without the precompile of Stage 3.
 
 This is a research project. An item is here because of a measured result or an open question, and the order changes
 when a result changes what matters. The "Next" column of the table of stages in [`README.md`](../README.md) is a
@@ -63,7 +64,15 @@ request (each of the two alone goes over 10^9; Q29). Item 9's note takes both up
 
 **9. Stage 4, build B: how the tensor proof is built** (D-025; [`docs/05-open-questions.md`](../docs/05-open-questions.md),
 Q20, Q25 to Q27 and Q29). Moved from Next on 7 Dec 2026 and narrowed to build B: item 11 chose between builds A and B
-by D-024's rule.
+by D-024's rule. **Done, 7 Dec 2026:** the note is [`docs/07-stage4-build-b.md`](../docs/07-stage4-build-b.md), its
+figures `python3 -I model/stage4_b.py`. Nothing is built. Decided: the field, Goldilocks, with every value of both
+models committed as cells of 16 bits so that each relation holds over the integers; the commitment, Reed-Solomon at
+rate 1/2, one for a request and one for the weights, each with one opening; how each operation of both models is
+proved; the model commitment ([`SPEC-0001`](../specs/SPEC-0001-claim.md), section 10); and the first slice,
+milestone M15, with its exit test, tamper cases and stop rules. The verifier in the guest comes to 5.45 x 10^7 PGU
+for GPT-2 124M and 7.12 x 10^7 for Gemma 3 270M (derived), under D-024's line. The tensor prover's time is
+projected, not measured: under 10,000 times serving if the prover reaches about 1.4 % of a card's datasheet rates,
+over 20,000 times below about 0.7 %. No stop rule fired. Not decided: Q26 and Q30 to Q33.
 - *Goal:* a design note that decides how build B is made, well enough that its first slice, item 12, can start when
   the note is merged; and a first cost per card, to learn early if B cannot fit. Builds A (tensor tables inside
   SP1's proof) and C (another zkVM's interface for calling an outside proof) stay short sections of it.
@@ -94,10 +103,11 @@ by D-024's rule.
 **12. Build B's first slice** (D-025; milestone M15).
 - *Goal:* one matrix product and one lookup at GPT-2 124M's shapes, proved on a CPU by a prover of this project and
   verified in SP1's guest, with SP1 as released.
-- *Exit test:* set exactly by item 9's note. In outline: the proof made on the laptop; the guest verifies it in SP1's
-  executor with gas estimation on; its prover gas beside what M14's unit costs give for the same counts; tamper
-  cases, each refused for its reason; a record under `research/runs/`. No existing program or key changes.
-- *Stop rule:* set by item 9's note.
+- *Exit test:* set exactly by item 9's note ([`docs/07-stage4-build-b.md`](../docs/07-stage4-build-b.md), section
+  8). In outline: the proof made on the laptop; the guest verifies it in SP1's executor with gas estimation on; its
+  prover gas beside what M14's unit costs give for the same counts; tamper cases, each refused for its reason; a
+  record under `research/runs/`. No existing program or key changes.
+- *Stop rule:* set by item 9's note, section 8.
 - *GPU-hours cap:* 0.
 
 **13. Timings on a card for Q26** (D-025).
