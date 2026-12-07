@@ -1,6 +1,8 @@
 # The steps of scripts/test-all.sh that need neither SP1's toolchain nor a downloaded model: 1, 2, 3, 5, 6, the
-# first half of 7, and 9. Steps 4, 7 (the guest target) and 8 need SP1's toolchain (`sp1up`), and steps 10 to 18
-# the downloaded models; run them with scripts/test-all.sh on a machine set up as BUILDING.md says.
+# first half of 7, and 9. Steps 4, 7 (the guest target), 8 and 19 need SP1's toolchain (`sp1up`), and steps 10 to
+# 18 and 20 the downloaded models as well; run them with scripts/test-all.sh on a machine set up as BUILDING.md
+# says. So this workflow runs no guest: of build B's first slice it holds the prover and the verifier natively
+# (crates/tensor), not the tamper cases in the guest (crates/tensor-host, step 4).
 name: CPU tests
 
 on:
@@ -41,6 +43,8 @@ jobs:
             spike/m14/target
             crates/verifier/target
             crates/verifier-gemma3/target
+            crates/tensor/target
+            crates/tensor-gpu/target
           key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
 
       - name: "Step 1: the cost model scripts; the README's figures and numbers against the records"
@@ -51,8 +55,9 @@ jobs:
             "model/m3_checked.py --project" "model/m4_tamper.py" "model/m4_tamper.py --control" "model/m5_proof.py" \
             "model/serving.py" "model/m7_guest.py" "model/m10_gemma3.py" "model/m10_gemma3.py --runs" \
             "model/m10_gemma3.py --tamper" "model/m10_touched.py" "model/m12_stage2.py" "model/m12_stage2.py --touched" \
-            "model/m12_stage2.py --proofs" "model/m13_precompile.py" "model/m14_verifier.py" "model/adapter_rehearsal.py" \
-            "model/public.py --check" \
+            "model/m12_stage2.py --proofs" "model/m13_precompile.py" "model/m14_verifier.py" "model/m15_slice.py" \
+            "model/m15_slice.py research/runs/M15-q34-rerun.md" "model/stage4_b.py --check" "model/m16_cards.py" \
+            "model/adapter_rehearsal.py" "model/rtx_pro_6000.py" "model/public.py --check" \
             "model/figures.py --check"; do
             echo "python3 -I $c"
             python3 -I $c >/dev/null
@@ -65,6 +70,12 @@ jobs:
         run: |
           (cd spike/m0 && cargo test --release -p m0-field)
           (cd spike/m14 && cargo test --release -p m14-verify)
+
+      - name: "Step 3: build B's first slice natively, every check of its verifier (crates/tensor, no SP1)"
+        run: cd crates/tensor && cargo test --release --locked
+
+      - name: "Step 3: the kit of roadmap item 13 (the host's code, clang's syntax check, the rental's scripts)"
+        run: scripts/m16-local.sh
 
       - name: "Step 5: the integer models in Python (NumPy only)"
         run: |
@@ -95,5 +106,7 @@ jobs:
           python3 -I tests/m5/test_m12_proofs.py
           python3 -I tests/m13/test_m13_precompile.py
           python3 -I tests/m14/test_m14_verifier.py
+          python3 -I tests/stage4/test_stage4_b.py
+          python3 -I tests/stage4/test_m15_slice.py
           python3 -I tests/serving/test_serving.py
           python3 -I tests/programs/test_programs.py

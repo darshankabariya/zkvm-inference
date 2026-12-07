@@ -80,7 +80,8 @@ run cargo prove --version
 run rustc +succinct --version
 run python3 --version
 run git rev-parse --short HEAD
-FILES=(crates/tensor crates/tensor-guest crates/tensor-host model/m15_slice.py model/stage4_b.py scripts/m15-exit-test.sh)
+FILES=(crates/tensor crates/tensor-guest crates/tensor-host model/m15_slice.py model/stage4_b.py
+       scripts/m15-exit-test.sh)
 printf '$ git status --porcelain -- %s\n' "${FILES[*]}" | out
 DIRTY="$(git status --porcelain -- "${FILES[@]}")"
 if [ -z "$DIRTY" ]; then
@@ -94,7 +95,8 @@ say "Build crates/tensor: the prover and the verifier, no SP1"
 printf '$ (cd crates/tensor && cargo build --release --locked)\n' | out
 (cd crates/tensor && cargo build --release --locked 2>&1) | grep -E '^(warning|error)|^    Finished' | out
 
-say "Tests of crates/tensor: the field, the transcript, the tables, the layout; a proof of synthetic data accepted and six changes to it refused; the slice file"
+say "Tests of crates/tensor: the field, the transcript, the tables, the layout; a proof of synthetic data" \
+  "accepted and six changes to it refused; the slice file"
 printf '$ (cd crates/tensor && cargo test --release --locked)\n' | out
 (cd crates/tensor && cargo test --release --locked 2>&1) | grep -E '^test |^test result|panicked' | out
 
@@ -102,7 +104,8 @@ say "Build crates/tensor-host, and the guest program crates/tensor-guest through
 printf '$ (cd crates/tensor-host && cargo build --release --locked)\n' | out
 (cd crates/tensor-host && cargo build --release --locked 2>&1) | grep -E '^(warning|error)|^    Finished' | out
 
-say "Tests of crates/tensor-host: the guest on a synthetic proof, accepted and refused; the units against the native computation"
+say "Tests of crates/tensor-host: the guest on a synthetic proof, accepted and refused; the units against the" \
+  "native computation"
 printf '$ (cd crates/tensor-host && cargo test --release --locked)\n' | out
 (cd crates/tensor-host && cargo test --release --locked 2>&1) | grep -E '^test |^test result|panicked' | out
 
@@ -129,8 +132,9 @@ for LOG_T in 4 10; do
   say "Step 4 at $T positions: the prover's own counts for one proof (a run of its own, with the feature count)"
   printf '$ (cd crates/tensor && cargo run --release --locked --features count,stand-in --example counts -- %s)\n' \
     "$OUT/slice-$T.bin" | out
-  (cd crates/tensor && cargo run --release --locked --features count,stand-in --example counts -- "../../$OUT/slice-$T.bin" 2>&1) \
-    | grep -E '^RESULT|^(warning|error)|panicked' | out
+  (cd crates/tensor &&
+    cargo run --release --locked --features count,stand-in --example counts -- "../../$OUT/slice-$T.bin" 2>&1) |
+    grep -E '^RESULT|^(warning|error)|panicked' | out
 done
 
 say "Step 5: the tamper cases at 16 positions, natively and in the guest"
