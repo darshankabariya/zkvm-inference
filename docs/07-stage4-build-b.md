@@ -4,9 +4,12 @@ Written on 7 Dec 2026 for roadmap item 9 ([`../plan/ROADMAP.md`](../plan/ROADMAP
 [`../plan/DECISIONS.md`](../plan/DECISIONS.md)). Build B is a proof of the tensor work of a request, made beside the
 zkVM by a prover of this project, which the program inside SP1 verifies, with SP1 as released.
 
-**Nothing described here is built.** This note decides how build B is made, well enough for its first slice to
-start, and gives a first cost per card. Every figure comes from one script, `python3 -I model/stage4_b.py`, which
-takes its unit costs and counts from milestone M14 (`model/m14_verifier.py`); `--check` holds this note to it. The
+**Only the first slice is built** (milestone M15, 7 Dec 2026, section 8): one matrix product of GPT-2 124M with
+what follows it to GELU, proved on a CPU and verified in SP1's guest. The rest is not. This note decides how build B
+is made and gives a first cost per card. Every figure comes from one script, `python3 -I model/stage4_b.py`, which
+takes its unit costs and counts from milestone M14 (`model/m14_verifier.py`) and, since the slice, the slice's own
+units and the CPU prover's counts from M15's record (`model/m15_slice.py`,
+[`../research/runs/M15-exit-test.md`](../research/runs/M15-exit-test.md)); `--check` holds this note to it. The
 grades are those of [`../README.md`](../README.md): measured, derived, projected, asserted.
 
 **No security claim.** No parameter below is claimed to give any level of security. The number of queries is SP1's
@@ -29,11 +32,11 @@ bound by them.
 | Matrix products | Thaler's sumcheck. A result is never committed | 3 |
 | Everything else | Rounding, clamps, norms, softmax, GELU and the arg-max are relations between cells, checked by zero-checks, and lookups into four tables, checked by one lookup argument a block | 3 |
 | What stays plain guest code | The verifier itself, the tokens, the claim. Every operation of the forward pass is in the tensor proof | 4 |
-| The verifier's gas | 5.45 x 10^7 PGU for GPT-2 124M and 7.12 x 10^7 for Gemma 3 270M (derived), under the 3 x 10^8 of D-024 | 4 |
+| The verifier's gas | 5.45 x 10^7 PGU for GPT-2 124M and 7.12 x 10^7 for Gemma 3 270M from M14's units; derived again from the slice's units, 1.34 x 10^8 and 1.83 x 10^8. Both under the 3 x 10^8 of D-024 | 4 |
 | The model commitment | the claim's model commitment becomes `R`, the root of the weights' commitment; `H`, the SHA-256 of D-009, stays published beside it and is checked outside the proof | 5 |
 | Where tensors live (Q20) | in a committed store outside the zkVM: the two commitments. The guest holds no tensor, only the proof | 2 |
-| The tensor prover's time | Projected, not measured: under 10,000 times serving if the prover reaches about 1.7 to 1.8 % of the L40S's peak rates and 2.6 % of the H200's, over 20,000 times below about 0.8 to 0.9 % and 1.3 %. Not ruled out | 7 |
-| The first slice | Milestone M15: one matrix product of GPT-2 124M with its rounding, clamp and GELU table, proved on a CPU, verified in SP1's guest | 8 |
+| The tensor prover's time | Projected, not measured, with the work a unit the slice's prover counted: under 10,000 times serving if the prover reaches about 1.9 to 2.1 % of the L40S's peak rates and 3.7 % of the H200's, over 20,000 times below about 0.9 to 1.0 % and 1.7 %. Not ruled out | 7 |
+| The first slice | Milestone M15, built: one matrix product of GPT-2 124M with its rounding, clamp and GELU table, proved on a CPU, verified in SP1's guest; its exit test passed, and one stop rule, on the guest's units, was met and its cause found | 8 |
 
 D-025 set three conditions for build B. Each has its section: every claim on a commitment combined before one
 opening (section 2); a commitment of the weights fixed once per model (section 5); a field that holds the model's
@@ -77,7 +80,7 @@ and asks which bounds one element of each field can hold (derived):
     own or committed. The multiplication by `M`, up to 2^31, would be products of limbs with carries, and each carry
     is a cell with a range check. The rounding gadget below has 5 cells; with carries it would have about twice
     that. This is an argument, not a count: no limb design was costed. The script gives the margin: at the
-    peak rates KoalaBear is the cheaper field on the card only if it needs fewer than 1.24 times the cells
+    peak rates KoalaBear is the cheaper field on the card only if it needs fewer than 1.21 times the cells
     (section 7).
   - *Tighter bounds in the models.* Results fit only if every accumulator stays under 2^30, and the multiplier of
     up to 31 bits would have to go. Sable does both, with scales that are powers of two. Here that is another
@@ -126,10 +129,10 @@ FlashProve's verifier checks no-overflow conditions on its parameters (section 1
 - **In the guest.** M14 found that the field does not move the verifier out of its band. With this design's counts
   it still does not: KoalaBear's unit costs on the same counts give 5.29 x 10^7 PGU for GPT-2 124M against
   5.45 x 10^7 (derived). A row of the tree is 8 bytes a column where KoalaBear's would be 4.
-- **On the card.** By the script's counts (assumptions, section 7), KoalaBear with the same cells would take
-  3.48 s at the peak rates of the L40S against 4.30 s: a multiplication is cheaper and a codeword half as
-  large, but the lookup arguments and zero-checks, which are most of the work, run in an extension of the same
-  128 bits either way, and the script costs that extension's arithmetic alike for both fields.
+- **On the card.** With the slice's counts (section 7), KoalaBear with the same cells would take 3.97 s at the
+  peak rates of the L40S against 4.80 s: a multiplication is cheaper and a codeword half as large, but the lookup
+  arguments and zero-checks, which are most of the work, run in an extension of the same 128 bits either way, and
+  the script costs that extension's arithmetic alike for both fields.
 - **The extension.** Challenges come from the extension of degree 2 that M14 measured. FlashProve and the
   implementation of WHIR use degree 3 with the same field. Which degree the soundness argument needs is open
   (Q30); degree 3 would raise the cost of a sumcheck round in the guest and on the card and was not measured.
@@ -140,7 +143,7 @@ FlashProve's verifier checks no-overflow conditions on its parameters (section 1
 
 | Parameter | Value | Why |
 |---|---|---|
-| Code | Reed-Solomon over Goldilocks, rate 1/2, on a domain of 2^25 points | rate 1/4 costs 1.35 x the time on the card at the peak rates (derived, section 7); in the guest it would save a fifth of a gas that is already under the line |
+| Code | Reed-Solomon over Goldilocks, rate 1/2, on a domain of 2^25 points | rate 1/4 costs 1.32 x the time on the card at the peak rates (derived, section 7); in the guest it would save a fifth of a gas that is already under the line |
 | Column | 2^24 cells; the cells of a request are stacked into columns one after another | fewer, taller columns mean less for the verifier to hash; columns of 2^21 cost 9.49 x 10^7 PGU |
 | Tree | one Merkle tree over the 2^25 rows; a leaf is one row: one element from every column | one path serves every column |
 | Leaf hash | SHA-256 of the row's bytes, taken into the tree by two calls of Poseidon2 | every byte of the codeword is hashed once on the card, and by the script's assumptions SHA-256 is several times less work a byte there than Poseidon2 |
@@ -345,7 +348,58 @@ under D-024's line for GPT-2 124M and 4.2 times for Gemma 3 270M.
 **SP1's own part of a request** is then the smallest compressed proof, 1.606 s on M12's third machine (measured),
 plus the verifier's gas at that machine's rate: 7.88 s for GPT-2 124M and 9.71 s for Gemma 3 270M (projected).
 With M14's two figures the same sum was 2.6 to 3.7 s for GPT-2 124M; this design's counts more than double it. On an
-H200 SP1's smallest proof is not measured (Q28).
+H200 SP1's smallest proof is not measured (Q28). Derived again from the slice's units (below), it is 16.97 s and
+22.43 s; section 7 uses these.
+
+### Derived again from the slice's units (M15)
+
+The slice's guest measured the units this section priced from M14, and the ones M14 did not have
+(`model/m15_slice.py`; section 8): rounds of degree 2, 3, 5 and 6, a Merkle path, a multiply-add, a fold, the leaf of
+a row and the leaf of a pair. Two are over twice M14's. The multiply-add is 2.37 times M14's: this verifier reduces
+each product, where M14's inner product reduces once at its end. A fold is 3.54 times the two multiply-adds this
+section priced it at: M14 measured no fold, and a fold in the extension is a product in the extension and a product
+by an element of the base field, about six reduced products. The first is a choice of the build; the second is this
+note's price, which was wrong. These two met the stop rule of section 8 on units; section 8 gives every unit
+measured.
+
+The gas is then derived again (`model/stage4_b.py`, section 4):
+
+- the openings are counted as the slice's verifier makes them (two rows of the codeword a query, a pair for each of
+  the h - 1 folded codewords) and priced with the measured units;
+- the other items are this section's counts priced with M15's rounds and multiply-add;
+- each item is then multiplied by its stage's measured-over-priced figure from the slice's guest, where that is above
+  1, at the larger of the slice's two sizes. This assumes that the work a count leaves out grows as the count does.
+
+| Stage of the slice's guest | Measured over priced |
+|---|---|
+| The claim read and committed | 7.71 |
+| Lookup arguments | 3.25 |
+| Zero-checks | 0.35, so 1 is taken |
+| Matrix-product sumchecks, and the sums of squares | 1.00 |
+| Batching sumchecks and evaluation claims, and the tokens | 2.06 |
+| Openings | 1.10 |
+| The proof's input rows | 1.05 |
+
+| Guest code, derived again | GPT-2 124M, PGU | Gemma 3 270M, PGU |
+|---|---|---|
+| Matrix-product sumchecks | 633,697 | 950,155 |
+| Sums of squares of the normalisations | 838,617 | 2,393,017 |
+| Zero-checks | 7,734,887 | 12,398,493 |
+| Lookup arguments | 21,970,103 | 37,663,033 |
+| Evaluation claims | 19,742,956 | 28,755,557 |
+| Batching sumchecks | 94,277 | 99,070 |
+| The two openings | 49,823,806 | 63,663,631 |
+| The tokens in the embedding and the arg-max | 23,319,014 | 26,062,428 |
+| The claim read and committed | 504,380 | 504,380 |
+| The proof's input rows left out of SP1's report | 8,851,249 | 10,610,946 |
+| **In all** | **1.34 x 10^8**, 2.45 times the figure above | **1.83 x 10^8**, 2.57 times |
+
+This is 2.2 times under D-024's line for GPT-2 124M and 1.6 times for Gemma 3 270M. The stop rule of section 8 on the
+full request's gas is not met.
+
+Of the items, the lookup arguments grow most against this section's count, 3.25 times. For each instance and each
+layer the slice's guest reads four values, takes them into the transcript and combines them; this section counts
+only the rounds. The figure is projected: no verifier of a full request exists.
 
 ## 5. The model commitment (Q29)
 
@@ -357,8 +411,12 @@ direction D-025 gave (its second condition), written out.
 
 - `H` is the SHA-256 of the weights file, as D-009 has it: 32 bytes, checked with `sha256sum`.
 - `R` is the root of the weights' commitment of section 2: 32 bytes. It is a function of the file and of the
-  commitment's parameters, with no secret and no randomness, so anyone with the file recomputes it. A script of
-  this repository will do so; it comes with the first slice.
+  commitment's parameters, with no secret and no randomness, so anyone with the file recomputes it. For the first
+  slice's arrays, `tensor root WEIGHTS` (`crates/tensor-host`) does so: it checks the file with `crates/model`, lays
+  the arrays out as the slice's `id` says and commits them with SP1's own Poseidon2, so that no constant of the
+  permutation is written in this repository. M15's exit test shows that the `R` it computes is the `R` of both
+  proofs and of the guest's public values. The slice's `id` and `R` are a test program's; those of the first
+  recorded program of build B stay open (`SPEC-0001`, section 10).
 - `id` names the commitment and its version: its parameters and the order in which the file's arrays are laid out.
 - For each model the three are published together.
 - The model commitment in a claim of build B is `R`. The guest verifies the tensor proof against it. The guest is
@@ -397,22 +455,62 @@ H200 has fewer multiprocessors at a lower clock than the L40S, so lower integer 
 
 ## 7. A first estimate of the tensor prover's time (Q26)
 
-**Projected. No tensor prover exists and nothing here was measured on one.**
+**Projected.** No tensor prover exists for a card. The work a unit comes from the slice's CPU prover (milestone M15),
+whose counts predict no card's time.
 
 ### How it is built
 
 1. *Counts* (derived): the cells and lookups of section 3.
-2. *Work a unit* (assumptions, `COST` in the script): for example 16 multiplications in the extension a cell over a
-   zero-check; 43 multiplications and 29 additions a lookup, the figure Papini and Haböck give for a term of their
-   sum; 400 bytes moved a lookup; four passes over an encoding. The first slice measures these on a CPU and
-   replaces them.
+2. *Work a unit* (measured): the CPU prover's own counts for one proof of the slice at 1,024 positions (M15's exit
+   test, step 4; `model/m15_slice.py`), by kind of operation:
+   - for the witness and the zero-checks, per cell;
+   - for the lookup arguments, per leaf;
+   - for the batching and the openings, per element committed;
+   - for the openings' folded codewords, per element of a column;
+   - for the commitment, its structure, which the counts follow for the request at both sizes and for `R`: exactly
+     h + 1 butterflies and h/2 additions an element committed, and each row in whole blocks of SHA-256; within a
+     few calls, three calls of Poseidon2 a row.
+
+   The counts at 16 positions follow from these within a few per cent, except the witness's and the zero-check's,
+   which follow the product's results rather than the cells (`model/m15_slice.py` prints each).
+
+   | A unit of work | Goldilocks multiplications | Goldilocks additions | Multiplications in the extension | By an element of Goldilocks | Additions in the extension | Calls of Poseidon2 |
+   |---|---|---|---|---|---|---|
+   | The witness, a cell | | 2.18 | 5.27 | 0.15 | 9.48 | |
+   | A zero-check, a cell | | | 33.26 | 0.45 | 54.71 | |
+   | The lookup argument, a leaf | | 0.01 | 29.87 | 0.08 | 42.21 | |
+   | The batching, an element committed | | 0.50 | 5.45 | 0.50 | 13.45 | |
+   | An opening, an element committed | | | | 3.00 | 3.00 | |
+   | An opening, an element of a column | 2.01 | | 8.00 | 2.00 | 20.00 | 3.00 |
+
+   They replace what the script assumed before the slice (`COST`; the script at commit d5f13a7). A leaf of the
+   lookup argument is a lookup or a row of a table; the assumption was a lookup's.
+
+   | | Assumed before | Counted |
+   |---|---|---|
+   | Multiplications in the extension a cell, over a zero-check | 16 | 33.26 |
+   | Multiplications in the extension a lookup (Papini and Haböck's figure for a term of their sum) | 43 | 29.87 |
+   | Additions in the extension a lookup | 29 | 42.21 |
+   | Calls of Poseidon2 a row of the codeword | 2 | 3.00 |
+   | Additions an element committed, before its encoding (the values turned into coefficients) | 0 | 12.00 |
+   | Multiplications in the extension a cell, in the witness (the prover checks its relations at each element) | 0 | 5.27 |
+   | Multiplications in the extension an element committed, in the batching (five of its rounds were on the tensor cores) | 0 | 5.45 |
+   | Multiplications in the extension an element of a column, in an opening (only a second encoding was counted) | 0 | 8.00 |
+
+   A CPU does not count everything, and what it leaves stays an assumption (`BYTES` and `DIGITS` in the script):
+   - the bytes moved, among them 400 a lookup and four passes over an encoding;
+   - the shifts and masks that cut values into cells;
+   - the products the tensor cores take. The CPU prover's count confirms what they are given for a matrix product:
+     one product by an element of the extension a weight and an activation.
 3. *Instructions a unit of integer work* (assumptions, `MIX` in the script), each kind of instruction at its own
    rate (point 4). A Goldilocks multiplication is 24 instructions: its 64 x 64-bit product is eight 32-bit
    multiplies, two plain and six that carry, then 16 additions and subtractions with carry; at the rates below it
    takes 0.47 cycles of a multiprocessor. A multiplication in the extension is three of those and seven additions,
-   1.84 cycles. SHA-256 is the operations its specification (FIPS 180-4, section 6.2.2) counts: 2,296 operations
-   a block of 64 bytes, 600 additions, 672 rotations and shifts, 1,024 logical operations, 31.2 cycles, a rotation
-   taken as one instruction at the rate of a shift. The other kinds are in the script.
+   1.84 cycles: Karatsuba's form, an assumption for a card (the CPU prover's schoolbook form takes four products and
+   two additions, 104 instructions against 100). SHA-256 is the operations its specification (FIPS 180-4, section
+   6.2.2) counts: 2,296 operations a block of 64 bytes, 600 additions, 672 rotations and shifts, 1,024 logical
+   operations, 31.2 cycles, a rotation taken as one instruction at the rate of a shift. The other kinds are in the
+   script.
 4. *Rates* (asserted; `research/evidence/stage4-b-readings.md`), here called the peak rates. Memory and the tensor
    cores are the datasheets'. The integer lanes' are NVIDIA's table of instruction throughput (CUDA C++ Best
    Practices Guide, section 12.1.1, Table 5: results a clock cycle a multiprocessor, the same for the L40S's
@@ -439,38 +537,60 @@ H200 has fewer multiprocessors at a lower clock than the L40S, so lower integer 
 
 ### The estimate
 
+Run again on 7 Dec 2026 with the slice's counts (point 2), Part 1's integer rates (point 4) and SP1's own part
+derived again from the slice's units (section 4).
+
 | | GPT-2 124M, L40S | Gemma 3 270M, L40S | GPT-2 124M, H200 |
 |---|---|---|---|
 | Serving, GPU-seconds a reply | 0.026460 (measured, M12) | 0.039085 (measured, M12) | 0.010218 (asserted: the inference-proofs benchmark, release v1.0 of 4 Dec 2026; not reproduced) |
 | 10,000 times serving | 264.6 s | 390.8 s | 102.2 s |
-| Tensor proof at the peak rates (a floor) | 4.30 s | 6.92 s | 2.48 s |
-| of which memory, integer lanes, tensor cores | 2.86, 1.43, 0.004 s | 4.61, 2.30, 0.006 s | 0.52, 1.96, 0.001 s |
-| SP1's own part (section 4) | 7.88 s | 9.71 s | 7.88 s, the L40S's figure: not measured on an H200 |
-| Share of the peak rates that meets 10,000 times | 1.68 % | 1.82 % | 2.63 % |
-| Share that meets 20,000 times | 0.83 % | 0.90 % | 1.26 % |
-| At three times the serving run's share | 59 s, 2,528 times | 78 s, 2,256 times | 34 s, 4,101 times |
-| At the serving run's share | 177 s, 6,988 times | 235 s, 6,273 times | 102 s, 10,759 times |
-| At a third of it | 531 s, 20,367 times | 706 s, 18,321 times | 306 s, 30,735 times |
+| Tensor proof at the peak rates (a floor) | 4.80 s | 7.66 s | 3.17 s |
+| of which memory, integer lanes, tensor cores | 2.86, 1.94, 0.001 s | 4.61, 3.05, 0.001 s | 0.52, 2.65, 0.000 s |
+| SP1's own part (section 4, derived again) | 16.97 s | 22.43 s | 16.97 s, the L40S's figure: not measured on an H200 |
+| Share of the peak rates that meets 10,000 times | 1.94 % | 2.08 % | 3.72 % |
+| Share that meets 20,000 times | 0.94 % | 1.01 % | 1.69 % |
+| At three times the serving run's share | 66 s, 3,130 times | 87 s, 2,797 times | 43 s, 5,911 times |
+| At the serving run's share | 198 s, 8,107 times | 261 s, 7,243 times | 130 s, 14,411 times |
+| At a third of it | 593 s, 23,038 times | 782 s, 20,583 times | 391 s, 39,913 times |
 
-In the last three rows the seconds are the tensor proof alone and the multiple includes SP1's part. The H200 column
-uses the L40S's serving share, since no serving run of this project was made on an H200. Gemma 3 270M on an H200 is
-not estimated: no serving time of it on that card is known here.
+In the last three rows the seconds are the tensor proof alone and the multiple includes SP1's part. The shares are
+7.29, 2.43 and 0.81 % for GPT-2 124M and 8.82, 2.94 and 0.98 % for Gemma 3 270M. The H200 column uses the L40S's
+serving share, since no serving run of this project was made on an H200. Gemma 3 270M on an H200 is not estimated:
+no serving time of it on that card is known here.
 
-**Reading it.** The estimate does not rule build B out on either card: it is not over 20,000 times serving on both
-cards even at its best, which is the condition of item 9's stop rule, under which the maintainer decides before the
-first slice. It does not show that build B meets 10,000 times either. On the L40S build B meets the goal if its
-prover reaches 1.68 % of the peak rates for GPT-2 124M and 1.82 % for Gemma 3 270M, and misses 20,000 times below
-0.83 % and 0.90 %: the serving run's share is above the first, and a third of it falls just under the second for
-GPT-2 124M and just over it for Gemma 3 270M. On the H200 the prover needs 2.63 % for the goal and 1.26 % for
-20,000 times: the serving run's share of the L40S, 2.43 %, gives 10,759 times, just over the goal, and a third of it
-30,735 times. The H200 needs the larger share because its integer lanes, slower than the L40S's, are 79 % of its
-floor, against 33 % on the L40S. The three shares are assumptions, not bounds: a first GPU prover can reach
-less.
+Before the slice, with the assumptions of point 2, the same table gave 6,988, 6,273 and 10,759 times at the serving
+run's share (this note at commit d5f13a7). The counts raise every figure. The zero-checks do twice the multiplications
+a cell that were assumed. The batching and the openings do work in the extension that was not counted. SP1's own
+part doubles, because the verifier's gas derived again does (section 4).
 
-Where the time goes at the peak rates, GPT-2 124M on the L40S: the lookup arguments are 52.7 %, the batching
-sumcheck with the rows opened again 16.5 %, encoding 15.5 %, zero-checks 10.5 %, hashing 3.7 %, the forward pass and
-its cells 1.2 %. The tensor cores are nearly idle: the work that grows with the model is mostly passes over
-memory on the L40S, and integer instructions on the H200.
+**Reading it.** The estimate does not rule build B out on either card. It is not over 20,000 times serving on both
+cards even at its best, which was the condition of item 9's stop rule. It is not over 20,000 times on both cards at
+the serving run's share either, which is section 8's: 8,107, 7,243 and 14,411 times. It does not show that build B
+meets 10,000 times.
+
+- **On the L40S.** Build B meets the goal if its prover reaches 1.94 % of the peak rates for GPT-2 124M and 2.08 %
+  for Gemma 3 270M. It misses 20,000 times below 0.94 % and 1.01 %. The serving run's share is above the first; a
+  third of it falls under the second for both models.
+- **On the H200.** The prover needs 3.72 % for the goal and 1.69 % for 20,000 times. The serving run's share of the
+  L40S, 2.43 %, gives 14,411 times, over the goal; a third of it gives 39,913 times. The H200 needs the larger share
+  because its integer lanes, slower than the L40S's, are 84 % of its floor, against 40 % on the L40S. SP1's own part,
+  16.97 s, is a sixth of its budget.
+
+The three shares are assumptions, not bounds: a first GPU prover can reach less.
+
+Where the time goes at the peak rates, GPT-2 124M on the L40S:
+
+| Part | Share of the time |
+|---|---|
+| The lookup arguments | 43.0 % |
+| The batching and the openings | 18.7 % |
+| Zero-checks | 17.4 % |
+| Encoding | 14.0 % |
+| Hashing | 3.5 % |
+| The forward pass and its cells | 3.3 % |
+
+The tensor cores are nearly idle. The work that grows with the model is mostly passes over memory on the L40S, and
+integer instructions on the H200.
 
 **One more reading, from this repository's own record.** SP1 prices its own prover's work as prover gas, three for
 a cell of its tables and one for a constraint, over 191 (`model/m13_precompile.py`). Priced the same way, build B's
@@ -483,12 +603,14 @@ of magnitude from a rate measured on the same card, and it compares no two prove
 
 | If | Then |
 |---|---|
-| the work a cell is twice the script's | every time doubles; the shares needed double |
-| integer work takes other instructions than `MIX` assumes, for example a Goldilocks multiplication with fewer extended-precision multiply-adds | the integer lanes' time follows: 79 % of the H200's floor, 33 % of the L40S's |
+| the work a cell is twice what the slice's prover counted | every time doubles; the shares needed double |
+| integer work takes other instructions than `MIX` assumes, for example a Goldilocks multiplication with fewer extended-precision multiply-adds | the integer lanes' time follows: 84 % of the H200's floor, 40 % of the L40S's |
+| the prover does not check its own relations in the witness, as the CPU prover does | the witness's 5.27 multiplications in the extension a cell go |
+| the full request's zero-checks are of degree 6, as section 4 counts them, where the slice's is of degree 5 | the zero-checks' work a cell grows, by about 7/6 if it follows the points a round is evaluated at; not applied |
 | the cells are cut to the weights file at hand | fewer cells: the counts above allow every valid file, with shifts from 1 to 62; a real file's shifts leave most values far narrower (Q31) |
 | the codeword is kept on the H200, which has the memory | the second encoding goes |
 | lookups are batched so that fewer bytes move a lookup | the largest term falls |
-| rate 1/4 | 1.35 x the time at the peak rates |
+| rate 1/4 | 1.32 x the time at the peak rates |
 
 ## 8. The first slice: milestone M15
 
@@ -508,19 +630,66 @@ sumcheck, the rounding with a shift that differs by position, a wide clamp with 
 with three branches, the table of ranges, a zero-check, a lookup argument, two commitments, the batching sumcheck
 and two openings.
 
-**Sizes** (derived; every side padded, as the slice does):
+**Sizes.** The predictions were derived before the slice was built. They count the places used, as boxes would
+(section 3; at these shapes boxes waste no place), although this section first said they padded every side. The
+"as built" rows are measured from the layout of `crates/tensor` and from the guest.
 
 | | 16 positions | 1,024 positions |
 |---|---|---|
 | Product results | 49,152 | 3,145,728 |
-| Cells | 917,824 | 42,225,664 |
-| Lookups | 717,120 | 45,895,680 |
+| Cells, predicted | 917,824 | 42,225,664 |
+| Cells, as built | 1,016,053 | 55,735,333 |
+| Lookups, predicted | 717,120 | 45,895,680 |
+| Lookups and rows of the tables, as built | 1,097,781 | 60,965,925 |
 | Verifier in the guest, predicted from M14's unit costs | 2.01 x 10^7 PGU | 2.35 x 10^7 PGU |
+| Verifier in the guest, measured, with the proof's input rows SP1's report leaves out (derived) | 2.73 x 10^7 PGU | 3.19 x 10^7 PGU |
+| The proof, as built | 3,466,520 bytes | 4,100,680 bytes |
+
+The guest measured 1.36 times the prediction at both sizes.
+
+As built, the slice pads every side to a power of two: the product's 3,072 rows to 4,096 and the activations' 768
+to 1,024. Every padded place is committed and looked up, so the cells and lookups as built are more than the places
+the prediction counted. For the same reason `R` has 2^23 elements and not the 2^22 counted: its layout pads `FC_W`
+to 4,096 x 1,024, and its `id` says so. The matrix product has 10 rounds and then its two final values, which
+M14's count prices as an eleventh round.
+
+The guest's gas by stage, measured in SP1 6.10.0's executor with gas estimation on, the guest stopped after each
+stage (PGU):
+
+| Stage of the guest | 16 positions | Over predicted | 1,024 positions | Over predicted |
+|---|---|---|---|---|
+| The claim read and committed | 9,681 | 7.71 | 9,681 | 7.71 |
+| Lookup arguments | 831,653 | 3.83 | 1,140,030 | 3.20 |
+| Zero-checks | 56,065 | 0.48 | 70,627 | 0.43 |
+| Matrix-product sumchecks | 8,175 | 1.19 | 8,574 | 1.25 |
+| Batching sumchecks and evaluation claims | 209,427 | 3.62 | 229,860 | 3.57 |
+| Openings | 21,345,588 | 1.46 | 24,726,408 | 1.45 |
+| The proof's input rows left out of SP1's report (derived) | 4,809,570 | 0.96 | 5,689,425 | 0.96 |
+
+Why the stages differ from the prediction:
+
+- **The openings** are most of the gas. They are 1.46 times their prediction because three of their units cost more
+  than they were priced (the units, below): a fold, the multiply-add, and the leaf of a short row.
+- **The lookup arguments.** The prediction counted their rounds. At each layer, for each of the 25 instances that
+  still has one, the build's verifier also reads four values, takes them into the transcript and combines them.
+- **The zero-checks.** The build has one zero-check over all the relations, of log2(T) + 12 rounds of degree 5.
+  The prediction counted one a domain, with more rounds, of degree 6.
+- **The batching and the evaluation claims.** At the build's points an `eq` multiplies two elements of the
+  extension, twice a variable. The prediction priced each variable as one multiply-add by an element of the base
+  field.
+- **The claim.** The transcript's first hash also takes the layout's `id`, which the prediction did not count. The
+  stage is 9,681 PGU at both sizes.
 
 **What is built.** A prover and a verifier in Rust in a workspace of their own, with no dependency on SP1; a guest
 program of its own that runs that verifier, with its own key. `crates/guest`, `crates/guest-gemma3`, `crates/model`,
 `crates/gemma3`, `crates/claim` and `crates/check` are not touched, so both recorded programs and their keys stand.
-The prover runs on the CPU. No GPU is used.
+The prover runs on the CPU. No GPU is used. As built (M15, 7 Dec 2026):
+
+| Path | What |
+|---|---|
+| `crates/tensor` | the prover (`prove`) and the verifier (`verify`), with no dependency on SP1 |
+| `crates/tensor-guest` | the guest program that runs `verify` in SP1, with its own key |
+| `crates/tensor-host` | the slice's data from the integer model, `R`, the runs of the guest, the tamper cases and the units |
 
 **Exit test** (`scripts/m15-exit-test.sh`, 0 GPU-hours, on the laptop):
 
@@ -539,37 +708,90 @@ The prover runs on the CPU. No GPU is used.
 No SP1 proof of the guest's run is part of the exit test: a proof in useful time needs a card, and M12's records
 already give SP1's time for a unit of gas.
 
-**Tamper cases.** A refused case shows that this change was refused, and nothing about changes that were not tried.
+As built, step 3 is by stage of the guest (the table above), each stage the difference of two runs; step 4 counts
+by phase of the prover and by kind of operation, and the bytes of codeword follow from the commitment's structure,
+which the counts hold to exactly (section 7, point 2). The exit test also measures the units of the guest for the
+stop rule below, each from two runs, and computes `R` from the weights file before the proofs are made.
 
-| # | Change | Must be refused by |
+**The CPU prover** (measured, `/usr/bin/time -l`), on Apple M4 Pro, 14 cores, 24 GB of memory (`hw.memsize`
+25,769,803,776 bytes); macOS 15.6.1 (Darwin 24.6.0), arm64. It is a first data point and predicts no GPU.
+
+| | 16 positions | 1,024 positions |
 |---|---|---|
-| 1 | one activation changed after the commitment | the opening of the request |
-| 2 | one weight, one multiplier, one table entry changed | the opening of `R` |
-| 3 | another `R` in the claim than the proof was made for | the opening of `R` |
-| 4 | one output `u` moved by 1 | the lookup in `GELU` |
-| 5 | the cells of `x + 2^63 + p` in place of those of `x + 2^63` | a range lookup: a cell is not below 2^16 |
-| 6 | a quotient and remainder that satisfy the rounding relation in the field and not over the integers | the range lookups |
-| 7 | a part of a split cell outside its width | the range lookup with that width |
-| 8 | a clamp flag set on a value inside the bounds, and not set on one outside | the clamp's relations |
-| 9 | an exception that is negative | the range of the exceptions |
-| 10 | the wrong branch of GELU | the branch's relation or its exception |
-| 11 | a count of uses changed | the lookup argument's final check |
-| 12 | one message of a sumcheck, and one claimed evaluation, changed | the round check that follows |
-| 13 | one opened row, and one node of a Merkle path, changed | the path |
-| 14 | fewer queries than the parameters ask, a truncated proof, bytes after the proof | the reader of the proof |
+| A request: the witness and the proof | 2.56 s | 21.78 s |
+| `R` committed, once a model | 3.69 s | 3.67 s |
+| Peak resident memory of the process | 2.61 GB | 5.89 GB |
 
-**Stop rules.**
+macOS compresses memory, so the resident figure understates what the process held at 1,024 positions; the record
+gives the peak footprint, which counts compressed pages, beside it. The prover ran on 14 threads.
 
-- Any case of rows 5 or 6 accepted: stop. The field's exactness is the first condition of D-025.
-- A unit of the guest (a round, a path, an element folded) measured at more than twice M14's unit cost in the
-  same field: stop and find out why before going on.
-- The verifier's gas for a full request, derived again from the slice's measured units, over 3 x 10^8 PGU: stop;
-  D-024's rule then points away from B.
-- Section 7's estimate, run again with the slice's measured counts, over 20,000 times serving on both cards at the
-  serving run's share: record it and stop; the maintainer decides before any GPU work.
-- A local run expected to take over 30 minutes: ask first.
-- 10 working days without the exit test passing (a proposal; the maintainer sets it): record what works and what
-  does not, and stop.
+**Tamper cases.** A refused case shows that this change was refused, and nothing about changes that were not tried.
+As built, the 14 rows are 21 cases. Each was refused natively and in the guest, with exit code 1, no public values,
+and the panic's file and message word for word (`tensor tamper`, M15's record).
+
+| # | Change | Refused by | The message, as built |
+|---|---|---|---|
+| 1 | one activation changed after the commitment | the opening of the request | `opening of the request: a round of its sumcheck does not sum to its claim` |
+| 2 | one weight, one multiplier, one table entry changed: three cases | the opening of `R` | `opening of R: a round of its sumcheck does not sum to its claim` |
+| 3 | another `R` in the claim than the proof was made for | the first check that uses a challenge, the lookup argument's first round: `R` is in the transcript before any challenge | `lookup argument: a round does not sum to its claim` |
+| 4 | one output `u` moved by 1 | the lookup in `GELU` | `lookup argument: the table GELU does not balance` |
+| 5 | the cells of `x + 2^63 + p` in place of those of `x + 2^63` | a range lookup: a cell is not below 2^16 | `lookup argument: the table of ranges does not balance` |
+| 6 | a quotient and remainder that satisfy the rounding relation in the field and not over the integers | the range lookups | the same |
+| 7 | a part of a split cell outside its width | the range lookup with that width | the same |
+| 8 | a clamp flag set on a value inside the bounds, and not set on one outside: two cases | the range lookups of the clamp's cells. The relations hold in the field; the ranges make them hold over the integers. No real value reaches the clamp, so the second case is made on constructed activations | the same |
+| 9 | an exception that is negative | the range of the exceptions | the same |
+| 10 | the wrong branch of GELU | the range lookup of the cell that shows the branch: a value in the table's range given as an exception | the same |
+| 11 | a count of uses changed | the lookup argument's final check, the balance of the table | the same |
+| 12 | one message of a sumcheck, and one claimed evaluation, changed: two cases | the round check that follows | `zero-check: a round does not sum to its claim`; `lookup argument: a layer does not match its claim` |
+| 13 | one opened row, and one node of a Merkle path, changed: two cases | the path | `opening of the request: a row's path does not lead to the root`; `opening of R: a row's path does not lead to the root` |
+| 14 | fewer queries than the parameters ask, a truncated proof, bytes after the proof: three cases | the reader of the proof | `proof reader: the proof does not have the parameters' number of queries`; `proof reader: the proof ends early`; `proof reader: bytes after the proof` |
+
+Rows 3, 8 and 10 were written before the slice was built, with other checks in the third column; the column now
+says what refuses them (`research/log.md`, 7 Dec 2026).
+
+**The units of the guest against M14's** (measured, each from two runs of the guest; `model/m15_slice.py`):
+
+| Unit | Measured, PGU | M14's unit, or the price section 4 gave it from M14's units | Over |
+|---|---|---|---|
+| A sumcheck round of degree 2 | 776.7 | 624.1 | 1.24 |
+| A sumcheck round of degree 3 | 1,112.7 | 944.0 | 1.18 |
+| A sumcheck round of degree 5, the zero-check's | 2,163.9 | 1,583.8: M14's degrees 2 and 3 continued in a straight line | 1.37 |
+| A sumcheck round of degree 6 | 2,576.6 | 1,903.7: the same | 1.35 |
+| A Merkle path of depth 20 | 2,908.7 | 2,244.9 | 1.30 |
+| A Merkle path of depth 24 | 3,417.3 | 2,634.8 | 1.30 |
+| A level of a path | 127.1 | 97.5 | 1.30 |
+| A multiply-add, an element of the extension by one of the base field | 81.4 | 34.3 | **2.37** |
+| A fold of a pair of the extension, its two values read | 242.6 | 68.6: two multiply-adds | **3.54** |
+| The leaf of a row of one element | 1,347.1 | 249.8: its bytes at M14's cost of SHA-256 a byte, and two calls of Poseidon2 | **5.39** |
+| The leaf of a row of four elements | 1,461.9 | 554.2: the same | **2.64** |
+| The leaf of a row of 256 elements | 42,687.9 | 26,127.5: the same | 1.63 |
+| The leaf of a pair of the extension | 122.2 | 222.4: its words taken in by Poseidon2 | 0.55 |
+
+What the units over twice are:
+
+- **The multiply-add.** M14's unit is an inner product that keeps a wide sum and reduces once at its end. This
+  verifier reduces each product. That is a choice of the build, not of the design.
+- **The fold.** M14 measured no fold, and section 4 priced one at two multiply-adds. A fold of a pair, `(a + b + r
+  y (a - b)) / 2` in the extension, takes about six reduced products. The price was wrong; the opening's figure in
+  section 4 is now derived again with the measured fold.
+- **The leaf of a short row.** SHA-256 works in blocks of 64 bytes, so a row of one or four elements costs a whole
+  block. The slice's verifier also hashes a row 8 bytes at a time. Section 4 priced a leaf by its bytes alone. The
+  stop rule names rounds, paths and folds, not leaves.
+
+Two changes would bring the first and the third down: a wide sum for a row's combination, and one update of SHA-256
+for a whole row. Neither was made in the slice: they are for the first recorded program of build B (Q34). Neither
+decides the line of D-024 (section 4).
+
+**Stop rules,** with what M15 found (7 Dec 2026):
+
+| Rule | Found |
+|---|---|
+| Any case of rows 5 or 6 accepted: stop. The field's exactness is the first condition of D-025 | Not met: both refused |
+| A unit of the guest (a round, a path, an element folded) measured at more than twice M14's unit cost in the same field: stop and find out why before going on. M14's unit of an element folded is its multiply-add | **Met**, by the multiply-add (2.37) and the fold (3.54). Why is above; the gas of a full request was then derived again with the measured units (section 4), which is the next rule |
+| The verifier's gas for a full request, derived again from the slice's measured units, over 3 x 10^8 PGU: stop; D-024's rule then points away from B | Not met: 1.34 x 10^8 for GPT-2 124M and 1.83 x 10^8 for Gemma 3 270M |
+| Section 7's estimate, run again with the slice's measured counts, over 20,000 times serving on both cards at the serving run's share: record it and stop; the maintainer decides before any GPU work | Not met: 8,107 and 7,243 times on the L40S, 14,411 on the H200 |
+| A local run expected to take over 30 minutes: ask first | None was expected to; the exit test's own time is in its record |
+| 10 working days without the exit test passing (a proposal; the maintainer sets it): record what works and what does not, and stop | Not met: the exit test passed on 7 Dec 2026 |
 
 ## 9. Builds A and C
 
@@ -613,14 +835,17 @@ were not found in what was read; they may well exist elsewhere.
 
 | Open | Question |
 |---|---|
-| How fast the prover is on a card | Q26: this note's estimate is projected; the first slice measures the work a cell, and roadmap item 13 the cards |
+| How fast the prover is on a card | Q26: this note's estimate is projected; the first slice counted the work a unit on a CPU, and roadmap item 13 times the cards |
 | Whether WHIR replaces the opening | Q27 |
 | SP1's smallest proof on an H200 | Q28 |
 | The degree of the extension | Q30 |
 | Cells cut to the weights file, and the width of a cell | Q31 |
 | Boxes for the full requests, and their cost in claims | Q32 |
 | The size of the table of exceptions for real requests | Q33 |
+| Two cheaper forms of the guest's verifier: a wide sum for a row, one update of SHA-256 a row | Q34 |
+| Fewer instances of the lookup argument, or instances combined earlier | Q35 |
+| How the zero-checks of a full request are combined, and their degree | Q36 |
 
 The largest risk left is the first: the share of a card's peak rates that a prover of this kind reaches on
-integer lanes and memory passes. The estimate needs about 1.7 % on the L40S and 2.6 % on the H200, and nothing in
-this repository has measured it.
+integer lanes and memory passes. With the slice's counts the estimate needs 1.94 % on the L40S for GPT-2 124M and
+3.72 % on the H200, and nothing in this repository has measured it on a card.
