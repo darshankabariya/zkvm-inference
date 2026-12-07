@@ -21,6 +21,15 @@
 
 #include <__clang_cuda_builtin_vars.h>
 
+// clang's CUDA runtime wrapper, left out here, declares malloc and free for both sides before any other header,
+// and its wrapper of <new> calls them. With GCC 14's library, <algorithm> includes <new> before bench.cu includes
+// <cstdlib> (clang 18 on ubuntu-24.04, 8 Dec 2026), so they are declared here as that wrapper declares them.
+#include <stdlib.h>
+extern "C" {
+__device__ void* malloc(size_t) __attribute__((nothrow)) __attribute__((malloc));
+__device__ void free(void*) __attribute__((nothrow));
+}
+
 struct dim3 {
     unsigned x, y, z;
     __host__ __device__ dim3(unsigned x_ = 1, unsigned y_ = 1, unsigned z_ = 1) : x(x_), y(y_), z(z_) {}
