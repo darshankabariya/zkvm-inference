@@ -1,5 +1,6 @@
 //! The guest of M14 at small sizes: every mode equals the native computation, and a changed input
-//! is refused (exit code 1). `cargo test --release` in spike/m14; a few seconds once built.
+//! ends with exit code 1 (the reason is not compared: the spike's runs keep no message of the guest).
+//! `cargo test --release` in spike/m14; a few seconds once built.
 
 use m14_host::*;
 
@@ -26,7 +27,7 @@ async fn every_mode_equals_the_native_computation() {
 }
 
 #[tokio::test]
-async fn a_changed_path_or_round_is_refused() {
+async fn a_changed_path_or_round_ends_with_exit_code_1() {
     let client = client().await;
     for hash in [Hash::Sha256, Hash::Poseidon2] {
         let mut paths = merkle_paths(hash, 4, 2, 7);
@@ -50,7 +51,7 @@ async fn a_changed_path_or_round_is_refused() {
 }
 
 #[test]
-fn the_plan_is_what_the_exit_test_records() {
+fn the_plan_has_the_44_measurements_of_the_exit_test() {
     // 4 Merkle, 12 sumcheck, 18 inner-product and 10 proof measurements.
     assert_eq!(plan().len(), 4 + 12 + 18 + 10);
 }

@@ -12,7 +12,7 @@ path = "src/main.rs"
 
 [dependencies]
 sp1-sdk = "=6.10.0"
-tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tokio = { version = "=1.54.1", features = ["macros", "rt-multi-thread"] }
 sha2 = "=0.10.9"
 m14-verify = { path = "../verify" }
 # SP1's Poseidon2 permutation with its own constants (`poseidon2_init`), natively, as

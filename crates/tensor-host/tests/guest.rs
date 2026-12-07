@@ -2,14 +2,17 @@
 //! permutation computed natively (two positions; `tensor_prove::synthetic`): accepted, with `R` and `C`
 //! as its public values; a run that stops before the end commits nothing; a changed proof is refused with
 //! exit code 1, no public values and the verifier's message and file; each kind of unit runs, and the
-//! fold and the multiply-add give what they give natively. The real data, the measured runs and the
-//! tamper cases are the exit test's (scripts/m15-exit-test.sh). Run with `--release`.
+//! fold, the multiply-add and the two kinds of leaf give what they give natively (the rounds and the
+//! paths are checked by the guest itself). The tamper cases on synthetic data are in `tests/tamper.rs`;
+//! the real data and the measured runs are the exit test's (scripts/m15-exit-test.sh). Run with
+//! `--release`.
 use tensor_host::{client, digest_bytes, execute, units, units_stdin, verify_stdin, Native};
 use tensor_prove::prover::{prove, Params, WeightsCommitment};
 use tensor_prove::synthetic::{bump, input, weights, Rng};
 use tensor_prove::witness::Witness;
 use tensor_verify::field::{Gl, Gl2, G};
 use tensor_verify::reader::ENDS_EARLY;
+use tensor_verify::sponge::{leaf_of_pair, leaf_of_row};
 use tensor_verify::verifier::{fold, ZERO_ROUND_MSG};
 
 fn bytes(words: &[u64]) -> Vec<u8> {
@@ -84,5 +87,18 @@ async fn the_units_run_and_agree_with_the_native_computation() {
     words.extend(v.iter().map(|x| x.0));
     let want = c.iter().zip(&v).fold(Gl2::ZERO, |acc, (c, v)| acc.add(c.mul_base(*v)));
     let run = execute(&client, units_stdin(6, 0, bytes(&words))).await;
+    assert_eq!(value(&run), want);
+    // Leaves of rows of four elements, and of pairs of the extension: the guest commits the sum of each
+    // leaf's first two limbs.
+    let mut perm = Native::default();
+    let sum = |acc: Gl2, d: [u32; 8]| acc.add(Gl2([d[0] as u64, d[1] as u64]));
+    let rows: Vec<Vec<Gl>> = (0..3).map(|_| (0..4).map(|_| gl()).collect()).collect();
+    let words: Vec<u64> = rows.iter().flatten().map(|x| x.0).collect();
+    let want = rows.iter().fold(Gl2::ZERO, |acc, row| sum(acc, leaf_of_row(&mut perm, row)));
+    let run = execute(&client, units_stdin(3, 4, bytes(&words))).await;
+    assert_eq!(value(&run), want);
+    let words: Vec<u64> = pairs.iter().flat_map(|(a, b)| [a.0[0], a.0[1], b.0[0], b.0[1]]).collect();
+    let want = pairs.iter().fold(Gl2::ZERO, |acc, (a, b)| sum(acc, leaf_of_pair(&mut perm, *a, *b)));
+    let run = execute(&client, units_stdin(4, 0, bytes(&words))).await;
     assert_eq!(value(&run), want);
 }
