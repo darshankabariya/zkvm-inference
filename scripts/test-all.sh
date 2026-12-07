@@ -50,7 +50,7 @@ QUICK=0
 
 step() { printf '\n=== %s\n' "$*"; }
 
-step "1/18 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py, m12_stage2.py, m13_precompile.py, m14_verifier.py, m15_slice.py, stage4_b.py, adapter_rehearsal.py, rtx_pro_6000.py); the figures of README.md and INTEGRATION.md are those of the records (model/public.py --check), the four figures of README.md are what model/figures.py draws from them, and the figures of docs/07-stage4-build-b.md are those of model/stage4_b.py (--check)"
+step "1/18 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py, m12_stage2.py, m13_precompile.py, m14_verifier.py, m15_slice.py, stage4_b.py, m16_cards.py, adapter_rehearsal.py, rtx_pro_6000.py); the figures of README.md and INTEGRATION.md are those of the records (model/public.py --check), the four figures of README.md are what model/figures.py draws from them, and the figures of docs/07-stage4-build-b.md are those of model/stage4_b.py (--check)"
 python3 -I model/model.py >/dev/null
 python3 -I model/designs.py >/dev/null
 python3 -I model/m0_sp1.py >/dev/null
@@ -78,6 +78,7 @@ python3 -I model/m14_verifier.py >/dev/null
 python3 -I model/m15_slice.py >/dev/null
 python3 -I model/m15_slice.py research/runs/M15-q34-rerun.md >/dev/null
 python3 -I model/stage4_b.py --check >/dev/null
+python3 -I model/m16_cards.py >/dev/null
 python3 -I model/adapter_rehearsal.py >/dev/null
 python3 -I model/rtx_pro_6000.py >/dev/null
 python3 -I model/public.py --check >/dev/null
@@ -92,10 +93,11 @@ require_m1_env
 [ "$QUICK" = 1 ] || require_m1_setup
 [ "$QUICK" = 1 ] || require_m10_setup
 
-step "3/18 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field); the fields of milestone M14 against remainders and the schoolbook product, its transcripts and Merkle paths (spike/m14/verify); build B's first slice, milestone M15: its field, transcript, tables and layout, a proof of synthetic data accepted and changes to it refused, the slice file (crates/tensor, no SP1)"
+step "3/18 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field); the fields of milestone M14 against remainders and the schoolbook product, its transcripts and Merkle paths (spike/m14/verify); build B's first slice, milestone M15: its field, transcript, tables and layout, a proof of synthetic data accepted and changes to it refused, the slice file (crates/tensor, no SP1); roadmap item 13's kit: the host's build of the bench's code against that prover, clang's syntax check of the card's code, the projection's tests on made-up records (crates/tensor-gpu, scripts/m16-local.sh)"
 (cd spike/m0 && cargo test --release -p m0-field)
 (cd spike/m14 && cargo test --release -p m14-verify)
 (cd crates/tensor && cargo test --release --locked)
+scripts/m16-local.sh
 
 step "4/18 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host); every mode of the guest of milestone M14, and a changed path or round refused (spike/m14/host); the guest of milestone M15 on a synthetic proof, accepted and refused, and its units against the native computation (crates/tensor-host, crates/tensor-guest)"
 (cd spike/m0 && cargo test --release -p m0-host)

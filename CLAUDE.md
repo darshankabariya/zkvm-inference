@@ -101,7 +101,8 @@ the guest's file and the hash of its verifying key; a proof verifies only agains
 - Workspaces: the top-level one (`model`, `gemma3`, `claim`, `check`, `host`) needs nothing of SP1; `crates/guest`,
   `crates/guest-gemma3`, `crates/sp1`, `crates/verifier` and `crates/verifier-gemma3` are each their own, and so are
   `crates/tensor`, `crates/tensor-guest` and `crates/tensor-host` (milestone M15, build B's first slice: a third SP1
-  program, never a recorded one, with its own key). The
+  program, never a recorded one, with its own key), and `crates/tensor-gpu` (roadmap item 13's bench for an NVIDIA
+  card: no SP1; its card's code is built by nvcc on a rented machine only). The
   verifiers depend on `sp1-verifier` and not on the SP1 SDK, `crates/host` or protoc. SP1 crates are pinned `=6.10.0`
   (commit `d83ed91`); read SP1's source at that tag before using a part of its API, and note what was read in
   `research/evidence/sp1-findings.md`. The feature `experimental` of SP1's crates stays off.
@@ -129,6 +130,9 @@ the guest's file and the hash of its verifying key; a proof verifies only agains
   of it.
 - Tamper cases ask for the reason, not only a failure: exit code 1, no public values, the panic's file and message
   word for word (`Reason::guest_message` repeats the guest's messages, so a reworded message fails on purpose).
+- The bench of roadmap item 13: `crates/tensor-gpu/include/zk/`, compiled for the host and the card, must give what
+  `crates/tensor/prove` gives; `tests/agree.rs` holds the host's build to the prover, and `bench check` holds the card
+  to the host before `bench time` takes any time. A change to the prover's passes is made in both.
 - The variant of M13 (`crates/check/src/wide.rs`, features `sums-uint256` and `sums-uint256-selftest`) is never a
   recorded program. A change to the check is made in both; `cargo test -p intgpt2-check --features
   sums-uint256-selftest` holds them together.
@@ -161,7 +165,8 @@ machine.
 - The exit tests and runs of the milestones are under `scripts/` (`m0-exit-test.sh` to `m5-exit-test.sh`,
   `m7-exit-test.sh`, `m10-exit-test.sh`, `m12-exit-test.sh`, `m13-runs.sh`, `m14-exit-test.sh`, `m15-exit-test.sh`;
   `BUILDING.md` lists them all); run them on a clean tree, after `scripts/m1-setup.sh` and `scripts/m10-setup.sh`
-  (`m14-exit-test.sh` needs neither, `m15-exit-test.sh` the first only).
+  (`m14-exit-test.sh` needs neither, `m15-exit-test.sh` the first only). `scripts/m16-local.sh` checks the kit of
+  roadmap item 13 on the laptop (it needs clang); `scripts/m16-gpu.sh` runs only on a rented card.
 - `cargo test` in the top-level workspace runs with overflow checks; `(cd crates/sp1 && cargo test --release)` runs
   the guests on synthetic models; `(cd crates/verifier && cargo test --release)` and the same for
   `crates/verifier-gemma3`.

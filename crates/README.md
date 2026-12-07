@@ -17,6 +17,7 @@ The Rust code of the prover, as far as it exists. The plan for the whole is `pla
 | `tensor` (`tensor-verify`, `tensor-prove`) | build B's first slice (`docs/07-stage4-build-b.md`, section 8): the verifier of its tensor proof, `no_std` with `alloc`, and its prover on the CPU. No dependency on SP1 | milestone M15 |
 | `tensor-guest` | an SP1 program of its own that runs `tensor-verify`, with its own key. Neither recorded program | milestone M15 |
 | `tensor-host` (command `tensor`) | the slice's data from the integer model, `R` from the weights file, the CPU prover's runs, the guest in SP1's executor, its units and the tamper cases | milestone M15 |
+| `tensor-gpu` (program `bench`) | build B's passes for an NVIDIA card, checked against the host's build of the same code, which its tests hold to `tensor-prove`, and timed (`tensor-gpu/README.md`). No SP1; not run on a card yet | roadmap item 13 |
 
 Milestone M10 added the second architecture; "A second architecture" near the end of this file says what it
 added and what it left alone. Everything between here and there describes the first program, the integer
@@ -48,7 +49,7 @@ were not tried.
 Since milestone M10 there are two more of the same kinds: `guest-gemma3/`, built like `guest/`, and
 `verifier-gemma3/`, built like `verifier/` ("A second architecture" below). Since milestone M15 there are three
 more, for build B's first slice, which no recorded program uses: `tensor/`, `tensor-guest/` and `tensor-host/`
-("Build B's first slice" at the end).
+("Build B's first slice" at the end); and for roadmap item 13, `tensor-gpu/` ("The bench of item 13" at the end).
 
 SP1 crates are pinned with `=6.10.0` (`sp1-zkvm` in the guest, `sp1-sdk` and `sp1-build` in `sp1/`,
 `sp1-verifier`, `sp1-hypercube`, `sp1-primitives` and `sp1-recursion-executor` in `verifier/`), the
@@ -793,3 +794,12 @@ and `model/m15_slice.py` reads its record. Since Q34 the verifier sums a row's c
 M14's inner product does (`field::inner_base`), and hashes a row with one update of SHA-256; the exit test run again
 is `research/runs/M15-q34-rerun.md`. **No security claim:** a refused tamper case shows that this change was
 refused, and nothing about changes that were not tried.
+
+## The bench of item 13
+
+`tensor-gpu/` is its own workspace, without SP1: `include/zk/` is compiled for the host by the crate `cc` (its tests,
+`tests/agree.rs`, hold every function and whole passes to `tensor-prove`, bit for bit) and for a card by nvcc, on a
+rented machine only (`cuda/bench.cu`; `scripts/m16-gpu.sh`). On a laptop clang checks the card's code for syntax
+against `cuda/stub/` (`scripts/m16-local.sh`). For its tests, `tensor-prove` made two of its loops public as
+functions, `gkr_round` and `zero_round`, with the same arithmetic in the same order; the prover's results and the
+guest's program are as they were. `tensor-gpu/README.md` says what the bench times and what it is not.

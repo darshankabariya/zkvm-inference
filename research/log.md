@@ -2631,3 +2631,53 @@ model/m15_slice.py` and `python3 -I model/stage4_b.py`. No security claim, and n
   the larger of the slice's two sizes"; the script takes the larger of the two figures, and the note now says so.
   Where the note described M15's verifier in the present tense, it now uses the past.
 - **Open** (Q34): a fold with fewer reductions, not tried.
+
+## 7 Dec 2026: the kit of roadmap item 13, timings on a card (not run)
+
+What item 13 needs before a card is rented, built and checked on the laptop. Nothing ran on a card, nothing was
+rented, and no time of a card is in this entry.
+
+- **The bench** (`crates/tensor-gpu`, its own workspace, no SP1). `include/zk/` holds the code that both the card and
+  the host compile: the field and its extension, SHA-256 over rows, the stand-in permutation of the prover's tests and
+  one of the shape of SP1's Poseidon2 (`research/evidence/sp1-findings.md`, H21, read for it; its constants are drawn
+  here, none of SP1's), leaves and trees, the encoding, and the rounds and folds of the zero-check, the lookup
+  argument, the batching and the openings. `cuda/bench.cu` has the kernels and three modes: `info`, `check` (each
+  kernel against the host's code at small sizes, and the 8-bit product exact on sampled entries) and `time` (the
+  passes at the sizes of a full request's column, 5 runs after one not counted, and cuBLAS's 8-bit product at both
+  models' layer shapes on 1,024 positions).
+- **Checked here:** `tests/agree.rs`, 9 tests, holds the host's build of `include/zk/` to the CPU prover of
+  `crates/tensor`, bit for bit, for every function the kernels call and for whole passes (a lookup argument of 2^7
+  leaves, the zero-check of 2^15 points, the batching, an opening with its trees). clang's syntax check passes on
+  `cuda/bench.cu` for compute capabilities 8.9 and 9.0, both sides, with warnings as errors, against declarations
+  written here in place of NVIDIA's headers (`cuda/stub/`). Not checked: that nvcc builds it, and that a card gives
+  the host's results; `bench check`, the first step on the card, is that check.
+- **A review of the card's code** by a second agent, given the code alone, which also ran `bench check` and `bench
+  time --quick` in an emulation of the card on the CPU (every block and thread one after another, under the address
+  and undefined-behaviour sanitizers). It found no wrong result, race or overflow, and five things to change, all
+  changed: the 8-bit product now runs in pieces of at most 65,536 columns (NVIDIA's release notes of CUDA 13.0
+  Update 2 list cuBLASLt's 8-bit product as refusing N above that, known issue 5541380, and later notes disagree on
+  its fix; read 7 Dec 2026, not reproduced); its exactness was checked only on sums far below 2^24, where a path
+  through floats would not show, so its operands are now large and of one sign each; the time of the twiddles held
+  allocations, and that of an opening two copies to start again, both now out of the timed region; and the
+  transform's kernel declares its bound of 1,024 threads. The emulation, run again after the changes, passes its 29
+  checks in both orders of the blocks.
+- **The prover:** for those tests `tensor-prove` made two of its loops public functions, `gkr_round` and `zero_round`,
+  with the same arithmetic in the same order. The proofs of the slice made again with it, at 16 and 1,024 positions,
+  are byte for byte those of M15's exit test run again (SHA-256 `37d8cfc8…` and `8700ea53…`). The guest uses only
+  `tensor-verify`; no program changed.
+- **The scripts:** `scripts/m16-local.sh` (the checks above and the projection's tests; run in `scripts/test-all.sh`,
+  step 3), `scripts/m16-bundle.sh` (with `--with-sp1` the bundle of M5 for SP1's smallest proof, Q28) and
+  `scripts/m16-gpu.sh` (on the card: the card refused as M5's set-up refuses one, 15 CPUs chosen as M5's run chooses
+  them, the build, `check`, then `time`; with `--with-sp1` M5's set-up and the smallest proof).
+- **The projection:** `model/m16_cards.py` replaces each part of `model/stage4_b.py`'s time model by the bench's
+  time a unit, measured on the card, times the full request's count of that unit (derived); the forward pass's other
+  operations and the lookups' bytes, which the bench does not time, stay as `model/stage4_b.py` takes them, at the
+  serving run's share. SP1's part is the card's own smallest proof where one is made, plus the verifier's gas at M12's
+  rate. Until there is a record it prints the counts: for GPT-2 124M 3,506,852,864 cells, 3,523,215,360 elements
+  committed, 33,554,432 rows of 27 blocks of SHA-256, 3,279,537,152 leaves of lookup arguments (derived).
+  `tests/stage4/test_m16_cards.py` holds it to made-up records.
+- **The stated cost** (`plan/ROADMAP.md`, item 13): about 0.5 GPU-hours on each card, 1 in all, an estimate from M5's
+  set-up (4 min 44 s, measured) and the run on an RTX PRO 6000 (0.347 GPU-hours billed, measured); a cap of 2 would
+  leave room for one failed start a card. Not set: the maintainer sets the cap before any rental.
+- **Documents:** the roadmap, `BUILDING.md` ("Set up, M16"), `CLAUDE.md`, `crates/README.md`,
+  `crates/tensor-gpu/README.md`, `tests/README.md`.

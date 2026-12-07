@@ -1522,3 +1522,27 @@ the parameters were copied into `model/m14_verifier.py` to count, not run as SP1
 
 **Not established.** What either verifier costs when run as SP1's code in a guest (not run); whether a tensor proof
 would use either configuration; any security level, which this repository does not give for any parameter set.
+
+### H21. The shape of SP1's Poseidon2, for the bench of roadmap item 13
+
+Read on 7 Dec 2026 for roadmap item 13 (`plan/ROADMAP.md`; `crates/tensor-gpu`), whose bench times a permutation of
+the shape of SP1's Poseidon2 on a card: build B hashes its trees with it (`docs/07-stage4-build-b.md`, section 1).
+Read in the crates of release 6.10.0 as cargo's registry holds them, the versions `crates/tensor-host/Cargo.lock` and
+`crates/sp1/Cargo.lock` pin; `.cargo_vcs_info.json` of `sp1-primitives` gives commit `3c3aab8`. Nothing was copied but
+the shape: no constant of the permutation is written in this repository (the bench draws its own, so its output is
+not SP1's).
+
+| File (crate) | SHA-256 | Lines | What was read |
+|---|---|---|---|
+| `sp1-primitives` 6.10.0, `src/lib.rs` | `0ba053582bcc29d99982e9d701464228c012f42d281a565c90ae374c7bbfdb47` | 40 to 45, 1133 to 1145 | the round constants of width 16 and 30 rounds, "created by a RNG" (quoted); `poseidon2_init` calls `slop_koala_bear::my_kb_16_perm`; `SP1Perm` is `Poseidon2<SP1Field, Poseidon2ExternalMatrixGeneral, SP1DiffusionMatrix, 16, 3>`: width 16 and the S-box x^3 |
+| `slop-koala-bear` 6.10.0, `src/koala_bear_poseidon2.rs` | `fd83fef4bee6148db526236180f7437ea149790bc86269ef23b626f1c59c82f7` | 48 to 61 | `my_kb_16_perm`: 8 full rounds (`ROUNDS_F`) and 20 partial (`ROUNDS_P`), the external layer `Poseidon2ExternalMatrixGeneral`, the internal `DiffusionMatrixKoalaBear` |
+| `p3-poseidon2` 0.4.3-succinct, `src/lib.rs` | `c28665ff539ab5bdc8c085e2aba640d912c949ce430d23df32512c778d909520` | 109 to 132, 177 to 200 | the order: the external layer, then 4 full rounds (constants added to all 16 words, the S-box on all, the external layer), 20 partial (a constant added to the first word, the S-box on it, the internal layer), 4 full rounds |
+| `p3-poseidon2` 0.4.3-succinct, `src/matrix.rs` | `6c79f8036c4a44dad2f176a65daf4f75ef64b62c84c3b748f40f95faba999087` | 40 to 56, 92 to 160 | the external layer: the 4 x 4 matrix of rows (2 3 1 1), (1 2 3 1), (1 1 2 3), (3 1 1 2) on each four words, in 8 additions and 2 doublings, then to each word the sum of the words in its place in the four groups |
+| `p3-poseidon2` 0.4.3-succinct, `src/diffusion.rs` | `0972498cd900465012a60ba27910bd1686da969605c2a5593b730df6fec57161` | 20 to 29 | the internal layer: the sum of the 16 words, then each word times its entry of a diagonal, plus that sum |
+
+- **Consequence for the bench:** `include/zk/perm.cuh` (`shape_permute`) has these rounds, layers and S-box over
+  KoalaBear, in Montgomery form, with constants drawn from SplitMix64. Its diagonal is 16 general elements multiplied
+  in full; SP1's `DiffusionMatrixKoalaBear` was not read, and if its entries are small and multiplied by shifts, a
+  call of SP1's costs less than the bench's, never more. `bench check` holds the card's permutation to the host's.
+- **Not established:** that the bench's time a call is SP1's own on that card (SP1's GPU code was not read or run);
+  anything about the permutation's security, which this repository does not assess.

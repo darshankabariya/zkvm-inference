@@ -243,13 +243,95 @@ fn leaves(wit: &Witness, gamma: Gl2, delta: Gl2) -> Vec<(Vec<Gl2>, Vec<Gl2>)> {
 }
 
 /// One layer of a fraction tree from the layer below it: node `y` from `y` and `y + half`.
-fn up(p: &[Gl2], q: &[Gl2]) -> (Vec<Gl2>, Vec<Gl2>) {
+/// The layer above a layer of the lookup argument: entry `y` from entries `y` and `y + half`. Public for
+/// the tests of crates/tensor-gpu, which hold the card's code to it.
+pub fn up(p: &[Gl2], q: &[Gl2]) -> (Vec<Gl2>, Vec<Gl2>) {
     let half = p.len() / 2;
     let f = |y: usize| (p[y].mul(q[y + half]).add(p[y + half].mul(q[y])), q[y].mul(q[y + half]));
     if half >= PAR {
         (0..half).into_par_iter().map(f).unzip()
     } else {
         (0..half).map(f).unzip()
+    }
+}
+
+/// A round of a layer of the lookup argument: at x = 0 to 3, the sum over the pairs of the table `eqt` of
+/// `eq(x) sum_a (lp[2a] (P0 Q1 + P1 Q0)(x) + lp[2a+1] (Q0 Q1)(x))` over the instances `arr`. Public for the
+/// tests of crates/tensor-gpu.
+pub fn gkr_round(eqt: &[Gl2], arr: &[[Vec<Gl2>; 4]], lp: &[Gl2]) -> [Gl2; 4] {
+    let pairs = eqt.len() / 2;
+    let f = |m: usize| -> [Gl2; 4] {
+        let e = line::<4>(eqt[2 * m], eqt[2 * m + 1]);
+        let mut inner = [Gl2::ZERO; 4];
+        for (a, [p0, p1, q0, q1]) in arr.iter().enumerate() {
+            let (p0, p1) = (line::<4>(p0[2 * m], p0[2 * m + 1]), line::<4>(p1[2 * m], p1[2 * m + 1]));
+            let (q0, q1) = (line::<4>(q0[2 * m], q0[2 * m + 1]), line::<4>(q1[2 * m], q1[2 * m + 1]));
+            for x in 0..4 {
+                let num = p0[x].mul(q1[x]).add(p1[x].mul(q0[x]));
+                inner[x] = inner[x].add(lp[2 * a].mul(num)).add(lp[2 * a + 1].mul(q0[x].mul(q1[x])));
+            }
+        }
+        core::array::from_fn(|x| e[x].mul(inner[x]))
+    };
+    let add4 = |a: [Gl2; 4], b: [Gl2; 4]| -> [Gl2; 4] { core::array::from_fn(|x| a[x].add(b[x])) };
+    if pairs * arr.len() >= PAR / 4 {
+        (0..pairs).into_par_iter().with_min_len(64).map(f).reduce(|| [Gl2::ZERO; 4], add4)
+    } else {
+        (0..pairs).map(f).fold([Gl2::ZERO; 4], add4)
+    }
+}
+
+/// A round `j` of the zero-check over domain U: at x = 0 to 5, the sum over the pairs of
+/// `eq(x) combined(x)`. Before round `F_LOG` the vectors `m` and `b` are over the hidden units and `pp`
+/// over the positions; after it `m` and `b` are one value each. Public for the tests of crates/tensor-gpu.
+#[allow(clippy::too_many_arguments)]
+pub fn zero_round(
+    j: usize,
+    uu: &[Vec<Gl2>],
+    y: &[Gl2],
+    eqz: &[Gl2],
+    m: &[Gl2],
+    b: &[Gl2],
+    pp: &[Vec<Gl2>],
+    gamma: Gl2,
+    delta: Gl2,
+    coeff: &[Gl2; TERMS],
+) -> [Gl2; 6] {
+    let fl = F_LOG as usize;
+    let pairs = eqz.len() / 2;
+    let f = |mm: usize| -> [Gl2; 6] {
+        let (i0, i1) = (2 * mm, 2 * mm + 1);
+        let e = line::<6>(eqz[i0], eqz[i1]);
+        let us: [[Gl2; 6]; u::COLUMNS] = core::array::from_fn(|c| line::<6>(uu[c][i0], uu[c][i1]));
+        let ys = line::<6>(y[i0], y[i1]);
+        let (ms, bs, ps): ([Gl2; 6], [Gl2; 6], [[Gl2; 6]; ROW_VALUES]) = if j < fl {
+            let ib = fl - j;
+            let mi = i0 & ((1 << ib) - 1);
+            let pi = i0 >> ib;
+            (
+                line::<6>(m[mi], m[mi + 1]),
+                line::<6>(b[mi], b[mi + 1]),
+                core::array::from_fn(|c| [pp[c][pi]; 6]),
+            )
+        } else {
+            ([m[0]; 6], [b[0]; 6], core::array::from_fn(|c| line::<6>(pp[c][i0], pp[c][i1])))
+        };
+        core::array::from_fn(|x| {
+            let pt = UPoint {
+                u: core::array::from_fn(|c| us[c][x]),
+                y: ys[x],
+                m: ms[x],
+                b: bs[x],
+                p: core::array::from_fn(|c| ps[c][x]),
+            };
+            e[x].mul(relations::combined(&pt, gamma, delta, coeff))
+        })
+    };
+    let add6 = |a: [Gl2; 6], b: [Gl2; 6]| -> [Gl2; 6] { core::array::from_fn(|x| a[x].add(b[x])) };
+    if pairs >= PAR / 8 {
+        (0..pairs).into_par_iter().with_min_len(64).map(f).reduce(|| [Gl2::ZERO; 6], add6)
+    } else {
+        (0..pairs).map(f).fold([Gl2::ZERO; 6], add6)
     }
 }
 
@@ -310,26 +392,7 @@ fn gkr<P: Perm16>(cx: &mut Ctx<P>, inst: Vec<(Vec<Gl2>, Vec<Gl2>)>) -> (Vec<Gl2>
         let mut eqt = eq_table(&r);
         let mut rho = Vec::with_capacity(k as usize);
         for _ in 0..k {
-            let pairs = eqt.len() / 2;
-            let f = |m: usize| -> [Gl2; 4] {
-                let e = line::<4>(eqt[2 * m], eqt[2 * m + 1]);
-                let mut inner = [Gl2::ZERO; 4];
-                for (a, [p0, p1, q0, q1]) in arr.iter().enumerate() {
-                    let (p0, p1) = (line::<4>(p0[2 * m], p0[2 * m + 1]), line::<4>(p1[2 * m], p1[2 * m + 1]));
-                    let (q0, q1) = (line::<4>(q0[2 * m], q0[2 * m + 1]), line::<4>(q1[2 * m], q1[2 * m + 1]));
-                    for x in 0..4 {
-                        let num = p0[x].mul(q1[x]).add(p1[x].mul(q0[x]));
-                        inner[x] = inner[x].add(lp[2 * a].mul(num)).add(lp[2 * a + 1].mul(q0[x].mul(q1[x])));
-                    }
-                }
-                core::array::from_fn(|x| e[x].mul(inner[x]))
-            };
-            let add4 = |a: [Gl2; 4], b: [Gl2; 4]| -> [Gl2; 4] { core::array::from_fn(|x| a[x].add(b[x])) };
-            let s = if pairs * active.len() >= PAR / 4 {
-                (0..pairs).into_par_iter().with_min_len(64).map(f).reduce(|| [Gl2::ZERO; 4], add4)
-            } else {
-                (0..pairs).map(f).fold([Gl2::ZERO; 4], add4)
-            };
+            let s = gkr_round(&eqt, &arr, &lp);
             ensure(s[0].add(s[1]) == claim, "a round of the lookup argument");
             let ch = cx.round(&s);
             claim = interpolate(&s, ch);
@@ -394,42 +457,7 @@ fn zero_check<P: Perm16>(
     let fl = F_LOG as usize;
     let mut rho = Vec::with_capacity(n);
     for j in 0..n {
-        let pairs = eqz.len() / 2;
-        let (uu_, y_, eqz_, m_, b_, pp_) = (&uu, &y, &eqz, &m, &b, &pp);
-        let f = |mm: usize| -> [Gl2; 6] {
-            let (i0, i1) = (2 * mm, 2 * mm + 1);
-            let e = line::<6>(eqz_[i0], eqz_[i1]);
-            let us: [[Gl2; 6]; u::COLUMNS] = core::array::from_fn(|c| line::<6>(uu_[c][i0], uu_[c][i1]));
-            let ys = line::<6>(y_[i0], y_[i1]);
-            let (ms, bs, ps): ([Gl2; 6], [Gl2; 6], [[Gl2; 6]; ROW_VALUES]) = if j < fl {
-                let ib = fl - j;
-                let mi = i0 & ((1 << ib) - 1);
-                let pi = i0 >> ib;
-                (
-                    line::<6>(m_[mi], m_[mi + 1]),
-                    line::<6>(b_[mi], b_[mi + 1]),
-                    core::array::from_fn(|c| [pp_[c][pi]; 6]),
-                )
-            } else {
-                ([m_[0]; 6], [b_[0]; 6], core::array::from_fn(|c| line::<6>(pp_[c][i0], pp_[c][i1])))
-            };
-            core::array::from_fn(|x| {
-                let pt = UPoint {
-                    u: core::array::from_fn(|c| us[c][x]),
-                    y: ys[x],
-                    m: ms[x],
-                    b: bs[x],
-                    p: core::array::from_fn(|c| ps[c][x]),
-                };
-                e[x].mul(relations::combined(&pt, gamma, delta, coeff))
-            })
-        };
-        let add6 = |a: [Gl2; 6], b: [Gl2; 6]| -> [Gl2; 6] { core::array::from_fn(|x| a[x].add(b[x])) };
-        let s = if pairs >= PAR / 8 {
-            (0..pairs).into_par_iter().with_min_len(64).map(f).reduce(|| [Gl2::ZERO; 6], add6)
-        } else {
-            (0..pairs).map(f).fold([Gl2::ZERO; 6], add6)
-        };
+        let s = zero_round(j, &uu, &y, &eqz, &m, &b, &pp, gamma, delta, coeff);
         ensure(s[0].add(s[1]) == claim, "a round of the zero-check");
         cx.w.mark(format!("zero.round{j}"));
         let r = cx.round(&s);
