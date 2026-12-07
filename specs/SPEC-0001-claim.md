@@ -195,4 +195,6 @@ three values. `H` stays published so that a file can be checked against it with 
 **Open.** The exact string of `id`; the script that computes `R`; whether a proof, made once per model, that `H`
 and `R` are of one file is worth making (it is not planned). They are settled with the first program of build B
 that is recorded, not by the first slice (`docs/07-stage4-build-b.md`, section 8), whose guest is a test program
-with a claim of its own.
+with a claim of its own. The slice has its own `id` and a command that computes its `R` from the weights file
+(`tensor root`, `crates/tensor-host`; milestone M15, `research/runs/M15-exit-test.md`); they are a test program's
+and settle neither.

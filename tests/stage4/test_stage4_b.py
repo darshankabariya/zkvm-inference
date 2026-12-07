@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Tests of model/stage4_b.py: the field's bounds, the gadgets and their cells, the pairs of positions and their
 squares, the counts of both models against the models' own scripts, the verifier's gas against D-024's line,
-the time estimate's arithmetic, and the script on the record of M14 with its --check.
+derived from M14's units and again from M15's, the time estimate's arithmetic on the counts of M15's prover,
+and the script on the records of M14 and M15 with its --check.
 
 Run: python3 -I tests/stage4/test_stage4_b.py
 """
@@ -90,11 +91,20 @@ class Shapes(unittest.TestCase):
             self.assertGreater(dense, 4 * pl["hints"])             # more than M14 took
 
 
+def m15_record():
+    rec = m.M15.parse(m.M15.DEFAULT_RECORD)
+    m.M15.check(rec, m.M15.DEFAULT_RECORD)
+    return rec
+
+
 class Gas(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         runs, _ = m.V.parse(m.V.DEFAULT_RECORD)
         cls.u = m.V.unit_costs(runs)
+        cls.rec = m15_record()
+        cls.m15 = m.M15.units(cls.rec)
+        cls.u15 = m.m15_units(cls.u, cls.m15)
 
     def test_queries(self):
         self.assertEqual(m.queries(2), m.V.core_queries())
@@ -120,20 +130,61 @@ class Gas(unittest.TestCase):
         self.assertEqual(q, 203)
         self.assertGreater(large, small)
 
+    def test_m15_units_take_the_measured_degrees(self):
+        for d in (2, 3, 5, 6):
+            self.assertEqual(m.round_cost(self.u15, "gl2", d), self.m15["round", d])
+        self.assertEqual(self.u15["multiply_add", "gl2", m.V.LARGE], self.m15["multiply_add"])
+        # M14's own units are not changed
+        self.assertNotIn(("round", "gl2", 6, "poseidon2"), self.u)
+
+    def test_the_openings_as_built_are_most_of_what_the_slice_measured(self):
+        # The units leave out a little of an opening (the query's point, the comparisons): priced over
+        # measured stays between 0.85 and 1 at both sizes.
+        for positions, stages in m.slice_priced(self.u15, self.rec).items():
+            got, priced = stages["openings"]
+            self.assertLess(priced, got)
+            self.assertGreater(priced / got, 0.85)
+
+    def test_the_rederived_gas_is_no_less_than_its_pricing(self):
+        ratios = m.slice_ratios(self.u15, self.rec)
+        self.assertEqual(set(ratios), set(m.STAGE.values()))
+        for model in m.MODELS:
+            again, priced, _ = m.rederive(self.u15, m.plan(model), ratios)
+            for k in again:
+                self.assertGreaterEqual(again[k], priced[k])
+            self.assertLess(sum(again.values()), m.V.BANDS[0])
+
 
 class Time(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.counts = m.M15.per_unit(m15_record())
+
     def test_estimate(self):
         pl = m.plan("gpt2")
         n = {"boxed": m.totals(pl)[0], "lookups": m.totals(pl)[1], "identities": m.totals(pl)[2]}
-        e = m.estimate(pl, n, "L40S", 0.02, 5.0, 0.02)
+        e = m.estimate(pl, n, "L40S", 0.02, 5.0, 0.02, self.counts)
         self.assertAlmostEqual(e["floor"], sum(e["by_lane"].values()))
         self.assertGreater(e["need"][m.GOAL], e["need"][m.LINE])
         multiples = [case[3] for case in e["cases"]]
         self.assertEqual(multiples, sorted(multiples))            # a smaller share, a larger multiple
-        _, _, twice = m.seconds(pl, n, "L40S", cell_factor=2)
+        _, _, twice = m.seconds(pl, n, "L40S", self.counts, cell_factor=2)
         self.assertGreater(twice, e["floor"])
-        _, _, quarter = m.seconds(pl, n, "L40S", rate_log=2)
+        _, _, quarter = m.seconds(pl, n, "L40S", self.counts, rate_log=2)
         self.assertGreater(quarter, e["floor"])
+
+    def test_the_counts_drive_the_lanes(self):
+        pl = m.plan("gpt2")
+        n = {"boxed": m.totals(pl)[0], "lookups": m.totals(pl)[1], "identities": m.totals(pl)[2]}
+        base = dict(m.work(pl, n, self.counts))
+        more = dict(self.counts, zero={k: 2 * v for k, v in self.counts["zero"].items()})
+        doubled = dict(m.work(pl, n, more))
+        self.assertAlmostEqual(doubled["zero-checks"]["lanes"], 2 * base["zero-checks"]["lanes"])
+        self.assertEqual(doubled["lookup arguments"], base["lookup arguments"])
+        # one multiplication in the extension a cell is one EXT_MUL's cycles a cell
+        one = {k: {} for k in ("witness", "zero", "lookup", "batching", "open_element", "open_column")}
+        one.update(poseidon2_row=0, zero={"ext_mul": 1})
+        self.assertAlmostEqual(dict(m.work(pl, n, one))["zero-checks"]["lanes"], n["boxed"] * m.cycles(m.EXT_MUL))
 
     def test_the_h200_is_taken_without_sparsity(self):
         self.assertEqual(m.CARDS["H200"]["int8"], 3958e12 / 2)
@@ -170,6 +221,8 @@ class Script(unittest.TestCase):
         text = out.getvalue()
         self.assertIn("== 1. the field", text)
         self.assertIn("over 20,000 times serving on both cards even at its best: no", text)
+        self.assertIn("over 20,000 times serving on both cards at the serving run's share: not met", text)
+        self.assertIn("on the verifier's gas derived again (over 3 x 10^8 PGU): not met", text)
         self.assertEqual(set(results["estimates"]), {("L40S", "gpt2"), ("L40S", "gemma3"), ("H200", "gpt2")})
         if os.path.exists(m.NOTE):
             with redirect_stdout(io.StringIO()) as out:
@@ -177,8 +230,9 @@ class Script(unittest.TestCase):
             self.assertIn("STAGE4-B-OK", out.getvalue())
 
     def test_usage(self):
-        with self.assertRaises(SystemExit):
-            m.main(["--other"])
+        for argv in (["--other"], ["--check", "--check"], ["a", "b"]):
+            with self.assertRaises(SystemExit):
+                m.main(argv)
 
 
 if __name__ == "__main__":

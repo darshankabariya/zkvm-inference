@@ -14,6 +14,9 @@ The Rust code of the prover, as far as it exists. The plan for the whole is `pla
 | `gemma3` (`intgemma3-model`) | the integer forward pass of a second architecture, `specs/SPEC-0004-integer-gemma3.md` (Gemma 3 text models): `no_std` with `alloc`, no floating point, one dependency, `model`, whose trait `Products`, rounding, tables and arg-max rule it uses. Every matrix product goes through that trait | milestone M10 |
 | `guest-gemma3` (`intgemma3-guest`) | the second SP1 program: the guest's steps with `gemma3` as its model code. Its own file and its own verifying key | milestone M10 |
 | `verifier-gemma3` (`intgemma3-verifier`, command `intgpt2-verify`) | the verifier a second time: the sources of `verifier`, by symbolic links, built with the second program's `program.txt` | milestone M10 |
+| `tensor` (`tensor-verify`, `tensor-prove`) | build B's first slice (`docs/07-stage4-build-b.md`, section 8): the verifier of its tensor proof, `no_std` with `alloc`, and its prover on the CPU. No dependency on SP1 | milestone M15 |
+| `tensor-guest` | an SP1 program of its own that runs `tensor-verify`, with its own key. Neither recorded program | milestone M15 |
+| `tensor-host` (command `tensor`) | the slice's data from the integer model, `R` from the weights file, the CPU prover's runs, the guest in SP1's executor, its units and the tamper cases | milestone M15 |
 
 Milestone M10 added the second architecture; "A second architecture" near the end of this file says what it
 added and what it left alone. Everything between here and there describes the first program, the integer
@@ -43,7 +46,9 @@ were not tried.
 | `verifier/` | `verifier` | needs SP1's crate `sp1-verifier` and the crates below it, which build with plain Rust: no SDK, no `protoc`, no Succinct toolchain. Kept out of the top-level workspace so that `cargo test` there stays free of SP1, and out of `sp1/` so that whoever verifies does not build a prover |
 
 Since milestone M10 there are two more of the same kinds: `guest-gemma3/`, built like `guest/`, and
-`verifier-gemma3/`, built like `verifier/` ("A second architecture" below).
+`verifier-gemma3/`, built like `verifier/` ("A second architecture" below). Since milestone M15 there are three
+more, for build B's first slice, which no recorded program uses: `tensor/`, `tensor-guest/` and `tensor-host/`
+("Build B's first slice" at the end).
 
 SP1 crates are pinned with `=6.10.0` (`sp1-zkvm` in the guest, `sp1-sdk` and `sp1-build` in `sp1/`,
 `sp1-verifier`, `sp1-hypercube`, `sp1-primitives` and `sp1-recursion-executor` in `verifier/`), the
@@ -756,3 +761,33 @@ variant's is what the loop's sums add to a run.
 
 `python3 -I model/guest_loops.py --m13 ELF` prints the variant's inner loops from its disassembly;
 `scripts/m13-runs.sh` keeps a copy of each variant's file in `out/m13/variant/`.
+
+## Build B's first slice (milestone M15)
+
+Build B proves the tensor work of a request beside the zkVM, and the guest verifies that proof
+(`docs/07-stage4-build-b.md`). Milestone M15 built its first slice: product 5 of block 0 of GPT-2 124M with its
+rounding, clamp and GELU, on 16 and 1,024 positions (the note, section 8). Nothing of the recorded programs uses
+it, and nothing under `guest`, `guest-gemma3`, `model`, `gemma3`, `claim` or `check` changed for it.
+
+| Workspace | Members | Why separate |
+|---|---|---|
+| `tensor/` | `verify` (`tensor-verify`), `prove` (`tensor-prove`) | plain Rust, no SP1. SP1's Poseidon2 comes in through the trait `Perm16`; the tests use a stand-in permutation of their own, so that no constant of SP1's is written here |
+| `tensor-guest/` | `tensor-guest`, and `tensor-verify` through the link `verify` | compiled for SP1's guest target by the build script of `tensor-host`, with `sha2` patched to SP1's precompiles, as `guest/` is |
+| `tensor-host/` | `tensor-host` | needs the SP1 SDK and `protoc`, as `sp1/` does; reads the integer weights file through `model` |
+
+The command `tensor` (`tensor-host/target/release/tensor`):
+
+| Command | What it does |
+|---|---|
+| `tensor root WEIGHTS` | checks the weights file with `model`, lays the slice's arrays out as its `id` says, and prints `R` |
+| `tensor data WEIGHTS TOKENS SEQUENCE LOG_T OUT` | runs the integer forward pass on a prompt of this repository and writes the slice's file: the weights of the slice, the input of product 5 on 2^LOG_T positions, the outputs; checked against `model` |
+| `tensor prove SLICE PROOF` | commits `R`, makes the witness and the proof, verifies it natively, prints the time of each phase |
+| `tensor program` | the guest program's size, SHA-256 and verifying key |
+| `tensor guest R PROOF` | runs the guest in SP1's executor with gas estimation on, stopped after each stage, then to the end |
+| `tensor units` | the units of the guest, each from a run without the measured thing and one with it |
+| `tensor tamper SLICE` | the tamper cases, natively and in the guest, each refused with exit code 1, no public values, and its message and file word for word |
+
+`(cd crates/tensor && cargo run --release --features count,stand-in --example counts -- SLICE)` prints the
+prover's own counts by phase and kind of operation (exit test, step 4). `scripts/m15-exit-test.sh` runs all of it,
+and `model/m15_slice.py` reads its record. **No security claim:** a refused tamper case shows that this change was
+refused, and nothing about changes that were not tried.

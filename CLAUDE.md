@@ -99,7 +99,9 @@ the guest's file and the hash of its verifying key; a proof verifies only agains
 - The guests reach `model`, `claim` and `check` through symbolic links in their own folders; do not replace them by
   `../` paths. `crates/sp1/build.rs` makes the build independent of the checkout's folder.
 - Workspaces: the top-level one (`model`, `gemma3`, `claim`, `check`, `host`) needs nothing of SP1; `crates/guest`,
-  `crates/guest-gemma3`, `crates/sp1`, `crates/verifier` and `crates/verifier-gemma3` are each their own. The
+  `crates/guest-gemma3`, `crates/sp1`, `crates/verifier` and `crates/verifier-gemma3` are each their own, and so are
+  `crates/tensor`, `crates/tensor-guest` and `crates/tensor-host` (milestone M15, build B's first slice: a third SP1
+  program, never a recorded one, with its own key). The
   verifiers depend on `sp1-verifier` and not on the SP1 SDK, `crates/host` or protoc. SP1 crates are pinned `=6.10.0`
   (commit `d83ed91`); read SP1's source at that tag before using a part of its API, and note what was read in
   `research/evidence/sp1-findings.md`. The feature `experimental` of SP1's crates stays off.
@@ -157,9 +159,9 @@ machine.
 - `scripts/test-all.sh` runs every test; `--quick` skips what needs the downloaded models or a proof. Its first step
   runs every script under `model/` and both `--check`s.
 - The exit tests and runs of the milestones are under `scripts/` (`m0-exit-test.sh` to `m5-exit-test.sh`,
-  `m7-exit-test.sh`, `m10-exit-test.sh`, `m12-exit-test.sh`, `m13-runs.sh`, `m14-exit-test.sh`; `BUILDING.md` lists
-  them all); run them on a clean tree, after `scripts/m1-setup.sh` and `scripts/m10-setup.sh` (`m14-exit-test.sh`
-  needs neither).
+  `m7-exit-test.sh`, `m10-exit-test.sh`, `m12-exit-test.sh`, `m13-runs.sh`, `m14-exit-test.sh`, `m15-exit-test.sh`;
+  `BUILDING.md` lists them all); run them on a clean tree, after `scripts/m1-setup.sh` and `scripts/m10-setup.sh`
+  (`m14-exit-test.sh` needs neither, `m15-exit-test.sh` the first only).
 - `cargo test` in the top-level workspace runs with overflow checks; `(cd crates/sp1 && cargo test --release)` runs
   the guests on synthetic models; `(cd crates/verifier && cargo test --release)` and the same for
   `crates/verifier-gemma3`.

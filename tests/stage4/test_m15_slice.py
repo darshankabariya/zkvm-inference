@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Tests of model/m15_slice.py: on the record of milestone M15, its units, the leaf's three parts, the counts
+a unit of work and the commitments' structure; and on copies of the record changed in a temporary file, each
+change refused: a missing line, a line twice with other figures, a stage's gas that is not the difference of its
+two runs, a unit that is not its runs' difference over its units, a tamper case not refused, a proof for another
+R. The changed copies say in their first line that they are made up; no number of them is a measurement.
+
+Run: python3 -I tests/stage4/test_m15_slice.py
+"""
+import io
+import os
+import re
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, "..", "..")
+sys.path.insert(0, os.path.join(ROOT, "model"))
+import m15_slice as s  # noqa: E402
+
+MADE_UP = "MADE UP for tests/stage4/test_m15_slice.py from the record of M15: no number here is a measurement\n"
+
+
+class Record(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rec = s.parse(s.DEFAULT_RECORD)
+        s.check(cls.rec, s.DEFAULT_RECORD)
+        cls.u = s.units(cls.rec)
+
+    def test_the_leaf_parts_give_the_three_widths_back(self):
+        for cols in (1, 4, 256):
+            self.assertAlmostEqual(s.leaf_row(self.u, cols), self.u["leaf_row", cols], places=6)
+        self.assertEqual([s.sha_blocks(c) for c in (1, 4, 6, 7, 256)], [1, 1, 1, 2, 33])
+
+    def test_the_counts_a_unit_give_the_counts_back(self):
+        per = s.per_unit(self.rec)
+        pred = s.predicted_counts(self.rec, 1024, per)
+        got = s.counts(self.rec, 1024)
+        for phase, d in pred.items():
+            for kind, v in d.items():
+                self.assertAlmostEqual(v / got[phase][kind], 1, places=6, msg=(phase, kind))
+
+    def test_the_openings_separate_only_at_1024_positions(self):
+        with self.assertRaises(SystemExit):
+            s.per_unit(self.rec, 16)          # one column at 16 positions, as R's: the two equations are one
+
+    def test_the_guest_items_add_up_to_its_total(self):
+        for t in s.SIZES:
+            items = s.guest_items(self.rec, t)
+            reported = self.rec["guest"][t][-1]["gas"]
+            omitted = items.pop("the proof's input rows left out of SP1's report")
+            self.assertEqual(sum(items.values()), reported)
+            self.assertAlmostEqual(omitted, int(self.rec["prove"][t]["proof_bytes"]) * s.V.omitted_per_byte())
+
+    def test_main_prints_the_stop_rule_on_units(self):
+        with redirect_stdout(io.StringIO()) as out:
+            result = s.main([])
+        self.assertIn("the stop rule, a unit over twice M14's: met, by", out.getvalue())
+        self.assertIn("a multiply-add", " ".join(result["over"]))
+
+
+class Changed(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with open(s.DEFAULT_RECORD, encoding="utf-8") as f:
+            cls.text = f.read()
+
+    def refused(self, text):
+        with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as f:
+            f.write(MADE_UP + text)
+            path = f.name
+        try:
+            with self.assertRaises(SystemExit):
+                s.check(s.parse(path), path)
+        finally:
+            os.unlink(path)
+
+    def change(self, pattern, repl):
+        text, n = re.subn(pattern, repl, self.text, count=1, flags=re.M)
+        self.assertEqual(n, 1, pattern)
+        return text
+
+    def test_a_missing_line(self):
+        self.refused(self.change(r"^RESULT unit kind=fold .*\n", ""))
+        self.refused(self.change(r"^RESULT counts T=16 phase=\"zero-check\" .*\n", ""))
+
+    def test_a_line_twice_with_other_figures(self):
+        line = re.search(r"^RESULT sizes T=16 .*$", self.text, re.M).group(0)
+        self.refused(self.text.replace(line, line + "\n" + line.replace("proof_bytes=", "proof_bytes=1"), 1))
+
+    def test_a_stage_that_is_not_a_difference(self):
+        self.refused(self.change(r"(^RESULT guest stop=3 [^\n]*gas_of_stage=)(\d+)", lambda m: m.group(1) + str(int(m.group(2)) + 1)))
+
+    def test_a_unit_that_is_not_its_runs_difference(self):
+        self.refused(self.change(r"(^RESULT unit kind=fold [^\n]*gas_per_unit=)([\d.]+)", r"\g<1>1.000"))
+
+    def test_a_tamper_case_not_refused(self):
+        self.refused(self.change(r"^(RESULT tamper case=5 row=3 )refused=yes exit=1", r"\1refused=NO exit=0"))
+
+    def test_a_proof_for_another_r(self):
+        self.refused(self.change(r"(^RESULT prove T=1024 [^\n]* R=)([0-9a-f])", lambda m: m.group(1) + ("1" if m.group(2) != "1" else "2")))
+
+
+if __name__ == "__main__":
+    unittest.main()

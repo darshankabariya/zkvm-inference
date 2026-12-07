@@ -1,7 +1,8 @@
 # Roadmap
 
-**Last reviewed: 7 Dec 2026**, when item 9, the design note of build B, was done: item 12, B's first slice, can start.
-Earlier the same day, decision D-025: build B of Stage 4 comes first. Item 9 came into Now, narrowed to build B; items
+**Last reviewed: 7 Dec 2026**, when item 12, build B's first slice, was done (milestone M15): its exit test passed,
+and one of its stop rules, on the units of the guest, was met and its cause found; item 13 comes next. Earlier the
+same day item 9, the design note of build B, was done. Earlier the same day, decision D-025: build B of Stage 4 comes first. Item 9 came into Now, narrowed to build B; items
 12 to 15, new, are B's steps; item 2, Stage 3, moved to Later as the fallback. Before that, the same day, decision
 D-024: a test on the laptop, item 11, comes first and chooses how Stage 4 is built; it was done that day (milestone
 M14). Before that, 29 Nov 2026, after milestone M13 and decision D-023: the release `v0.1.0` and going public come
@@ -74,7 +75,8 @@ for GPT-2 124M and 7.12 x 10^7 for Gemma 3 270M (derived), under D-024's line. T
 projected, not measured: under 10,000 times serving if the prover reaches about 1.7 to 1.8 % of the L40S's peak
 rates and 2.6 % of the H200's, over 20,000 times below about 0.8 to 0.9 % and 1.3 % (the integer lanes' rates taken
 from NVIDIA's table of instruction throughput on 7 Dec 2026, after the item). No stop rule fired. Not decided: Q26
-and Q30 to Q33.
+and Q30 to Q33. Item 12 derived the verifier's gas again from its measured units, 1.34 x 10^8 and 1.83 x 10^8 PGU, and ran the
+estimate again with its prover's counts: 1.94 %, 2.08 % and 3.72 % for 10,000 times serving.
 - *Goal:* a design note that decides how build B is made, well enough that its first slice, item 12, can start when
   the note is merged; and a first cost per card, to learn early if B cannot fit. Builds A (tensor tables inside
   SP1's proof) and C (another zkVM's interface for calling an outside proof) stay short sections of it.
@@ -100,9 +102,19 @@ and Q30 to Q33.
   and stop there. After 5 working days, record what is decided and what is not, and stop.
 - *GPU-hours cap:* 0 for the note.
 
-## Next
-
-**12. Build B's first slice** (D-025; milestone M15).
+**12. Build B's first slice** (D-025; milestone M15). **Done, 7 Dec 2026:** the record is
+[`research/runs/M15-exit-test.md`](../research/runs/M15-exit-test.md), its figures `python3 -I model/m15_slice.py`
+and `python3 -I model/stage4_b.py`. Product 5 of block 0 of GPT-2 124M with its rounding, clamp and GELU, on 16 and
+1,024 positions, proved on the laptop by this project's CPU prover (`crates/tensor`) and verified natively and in
+SP1's executor by a guest of its own (`crates/tensor-guest`); neither recorded program changed. The exit test
+passed: the 14 tamper rows, 21 cases, each refused for its reason. The guest measured 1.36 times what M14's unit
+costs gave for the slice. One stop rule was met: two units of the guest, the multiply-add and the fold, measured over
+twice M14's. Why was found: this verifier reduces every product where M14's inner product reduces once, and the
+note had priced a fold at two multiply-adds where it takes about six. The full request's gas, derived again with
+the measured units, is 1.34 x 10^8 PGU for GPT-2 124M and 1.83 x 10^8 for Gemma 3 270M, under 3 x 10^8. The prover's
+own counts replaced the assumed work a cell, and the estimate run again stays under 20,000 times serving at the
+serving run's share on both cards (8,107, 7,243 and 14,411 times). The note was corrected where the build showed it
+wrong (`research/log.md`, 7 Dec 2026). Not decided: Q26, Q31, Q33 to Q36.
 - *Goal:* one matrix product and one lookup at GPT-2 124M's shapes, proved on a CPU by a prover of this project and
   verified in SP1's guest, with SP1 as released.
 - *Exit test:* set exactly by item 9's note ([`docs/07-stage4-build-b.md`](../docs/07-stage4-build-b.md), section
@@ -111,6 +123,8 @@ and Q30 to Q33.
   record under `research/runs/`. No existing program or key changes.
 - *Stop rule:* set by item 9's note, section 8.
 - *GPU-hours cap:* 0.
+
+## Next
 
 **13. Timings on a card for Q26** (D-025).
 - *Goal:* the time, on a card, of the kernels that the tensor prover's time rests on, so that item 9's estimate is
@@ -231,7 +245,7 @@ Smaller items, not scheduled, each with its reason in the record named:
 
 Nothing yet.
 
-## Done: milestones M0 to M14
+## Done: milestones M0 to M15
 
 The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`); see
 [`BUILD-PLAN.md`](BUILD-PLAN.md). Results are in [`RESULTS.md`](../RESULTS.md).
@@ -254,6 +268,7 @@ The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`)
 | M12 | Stage 2 complete: the pass in blocks, batches, both models on one machine | #24, #25 | [`M12-exit-test.md`](../research/runs/M12-exit-test.md), [`M12-full-requests.md`](../research/runs/M12-full-requests.md) |
 | M13 | Stage 3 costed: SP1's 256-bit multiply-add measured, a table projected | #26, #27 | [`M13-exit-test.md`](../research/runs/M13-exit-test.md) |
 | M14 | Stage 4's laptop test: the prover gas of verifying a tensor proof in the guest (item 11, D-024) | in a private copy (D-024) | [`M14-exit-test.md`](../research/runs/M14-exit-test.md) |
+| M15 | Build B's first slice: one product of GPT-2 124M to GELU, proved on a CPU, verified in SP1's guest (item 12, D-025) | in a private copy | [`M15-exit-test.md`](../research/runs/M15-exit-test.md) |
 
 Also: #1 split research from planning; #14 the README made a short overview; #28 the README written for strangers
 (D-021, D-022); #29 the clean-up before going public; #30 the last edits before the release. Before the milestones: the baseline, designs and prior art were collected (20 Nov 2026) and one

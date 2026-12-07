@@ -3,7 +3,7 @@
 Every measured table of this project, milestone by milestone, with its grade and the record it comes from. The
 short overview is [`README.md`](README.md), which presents the same work as four stages; set-up, tests and how
 to reproduce each number are in [`BUILDING.md`](BUILDING.md). The work was done in numbered milestones, M0 to
-M14; the table at the end of this file lists them with their dates and records, and says which stage each
+M15; the table at the end of this file lists them with their dates and records, and says which stage each
 belongs to. Until 24 Nov 2026 these sections were part of `README.md`; they were moved here
 unchanged, so records written before that date that cite `README.md`, "What has been run", mean the section of
 that name below.
@@ -711,6 +711,50 @@ of each model, for two opening costs whose parameters are SP1's own (asserted, f
 - The seconds are of the verifier's gas alone; SP1's compressed proof of the smallest program took 1.606 s on the
   same machine (Q28). No tensor proof was made or verified. No security claim.
 
+**Milestone M15, build B's first slice** (stage 4, roadmap item 12, decision D-025), 7 Dec 2026, on the development
+machine and at no cost: 0 GPU-hours, nothing proved with SP1. Product 5 of block 0 of GPT-2 124M with its rounding,
+clamp and GELU ([`docs/07-stage4-build-b.md`](docs/07-stage4-build-b.md), section 8), on 16 and 1,024 positions of
+this repository's prompt `long1024`, proved by this project's CPU prover (`crates/tensor`) and verified natively and
+in SP1 6.10.0's executor by a guest program of its own (`crates/tensor-guest`). Neither recorded program changed.
+Commands and output: [`research/runs/M15-exit-test.md`](research/runs/M15-exit-test.md); derived figures:
+`python3 -I model/m15_slice.py` and `python3 -I model/stage4_b.py`. The exit test passed.
+
+| The slice, on an Apple M4 Pro laptop | 16 positions | 1,024 positions | Grade |
+|---|---|---|---|
+| Cells of the request, as built; lookups | 1,016,053; 950,292 | 55,735,333; 60,818,436 | measured |
+| The proof | 3,466,520 bytes | 4,100,680 bytes | measured |
+| The CPU prover, a request (the witness and the proof), 14 threads | 2.56 s | 21.78 s | measured |
+| `R` committed, once a model | 3.69 s | 3.67 s | measured |
+| Peak resident memory; peak footprint, which counts compressed pages | 2.61 GB; 1.73 GB | 5.89 GB; 9.54 GB | measured |
+| The guest's prover gas, with the proof's input rows that SP1's report leaves out | 2.73 x 10^7 PGU | 3.19 x 10^7 PGU | measured; the rows left out derived |
+| Against M14's unit costs for the same counts, 2.01 x 10^7 and 2.35 x 10^7 | 1.36 times | 1.36 times | derived |
+| Tamper cases, 14 rows: refused natively and in the guest, each for its reason | 21 of 21 | | measured |
+
+| Units of the guest | Measured | M14's unit, or the note's price from M14's units | Grade |
+|---|---|---|---|
+| A sumcheck round of degree 2; 3; 5; 6 | 776.7; 1,112.7; 2,163.9; 2,576.6 PGU | 624.1; 944.0; 1,583.8; 1,903.7 | measured runs; difference derived |
+| A Merkle path of Poseidon2, depth 20; 24 | 2,908.7; 3,417.3 PGU | 2,244.9; 2,634.8 | the same |
+| A multiply-add, an element of the extension by one of the base field | 81.4 PGU, 2.37 times | 34.3 | the same |
+| A fold of a pair of the extension | 242.6 PGU, 3.54 times | 68.6 | the same |
+| The leaf of a row of 1; 4; 256 elements | 1,347.1; 1,461.9; 42,687.9 PGU | 249.8; 554.2; 26,127.5 | the same |
+
+- **One stop rule was met:** a unit of the guest over twice M14's, the multiply-add and the fold. Why: this verifier
+  reduces each product where M14's inner product reduces once at its end, and the note had priced a fold at two
+  multiply-adds where it takes about six reduced products. The leaves of short rows cost a whole block of SHA-256.
+  The guest was not changed; two cheaper forms are left for the first recorded program of build B (Q34).
+- **The full request's verifier gas, derived again** from the slice's units (projected): 1.34 x 10^8 PGU for GPT-2
+  124M and 1.83 x 10^8 for Gemma 3 270M, 2.45 and 2.57 times the figures from M14's units, under 3 x 10^8 (D-024).
+- **The prover's own counts replace the assumed work a cell** in the estimate of the note's section 7. For example,
+  a zero-check takes 33.26 multiplications in the extension a cell, where 16 were assumed. Run again (projected;
+  the cards' rates asserted), build B meets 10,000 times serving if its prover reaches 1.94 % of the L40S's peak
+  rates for GPT-2 124M, 2.08 % for Gemma 3 270M, and 3.72 % of the H200's. At the serving run's share of the L40S
+  that is 8,107, 7,243 and 14,411 times serving, under 20,000 on both cards.
+- The CPU prover's times are a first data point and predict no GPU. No SP1 proof of the guest was made. The slice's
+  `id` and `R` are a test program's. Gemma 3 270M is Google's model, under the Gemma Terms of Use
+  (https://ai.google.dev/gemma/terms), which bind whoever runs `scripts/m10-setup.sh`; this milestone used none of
+  its weights. No security claim: a refused tamper case shows that this change was refused, and nothing about
+  changes that were not tried.
+
 ## The milestones, and the stage each belongs to
 
 `README.md` presents the work as four stages. The milestones are how it was done.
@@ -737,6 +781,8 @@ of each model, for two opening costs whose parameters are SP1's own (asserted, f
 | Adapter rehearsal | 2 | 2 Dec 2026 (UTC) | item 6 rehearsed: the full request of GPT-2 124M through the benchmark's adapter (a draft in a fork) on one rented H200, outside the benchmark's harness: proved in 2,680.421 s with the prover on 15 CPUs, `accept` on a CPU in 0.217 s; two things its runner would stop, `/dev/shm` and a `noexec` `/tmp` | [rehearsal](research/runs/adapter-rehearsal.md) |
 | RTX PRO 6000 | 2 | 3 Dec 2026 (UTC) | GPT-2 124M's control on one RTX PRO 6000 Blackwell Server Edition: SP1's released GPU server runs on compute capability 12.0; 457.089 s against machine 3's 423.634 s, so the gate stopped the run before the full request | [RTX PRO 6000](research/runs/rtx-pro-6000-gpt2.md) |
 | M14 | 4 | 7 Dec 2026 | the prover gas of verifying a tensor-style proof in SP1's guest: its pieces measured in the executor, the whole verifier derived for a full request at 8.70 x 10^6 to 1.83 x 10^7 PGU for GPT-2 124M and 1.46 x 10^7 to 2.28 x 10^7 for Gemma 3 270M, under 3 x 10^8 (D-024), if its openings are batched and the model commitment is fixed once per model; nothing proved | [M14](research/runs/M14-exit-test.md) |
+| M15 | 4 | 7 Dec 2026 | build B's first slice: one matrix product of GPT-2 124M to the output of GELU, proved on the laptop by this project's CPU prover in 21.78 s at 1,024 positions, verified in SP1's executor by a guest of its own for 3.19 x 10^7 PGU, 1.36 times M14's prediction; 21 tamper cases refused; the full request's verifier gas derived again at 1.34 x 10^8 and 1.83 x 10^8 PGU, under 3 x 10^8 | [M15](research/runs/M15-exit-test.md) |
 
-Stage 4 has one milestone, M14, a costing on the laptop made before anything of it is built
+Stage 4 has two milestones, both on the laptop: M14, a costing made before anything of it was built, and M15, the
+first slice of build B, built and verified
 ([`plan/ROADMAP.md`](plan/ROADMAP.md)).
