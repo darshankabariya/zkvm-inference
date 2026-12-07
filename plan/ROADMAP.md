@@ -1,13 +1,16 @@
 # Roadmap
 
-**Last reviewed: 7 Dec 2026**, when the two cheaper forms of the slice's verifier (Q34) were made and M15's exit
-test run again: the full request's gas derived again fell to 1.20 x 10^8 and 1.64 x 10^8 PGU. Earlier the same day
-item 12, build B's first slice, was done (milestone M15): its exit test passed, and one of its stop rules, on the
-units of the guest, was met and its cause found; item 13 comes next. Earlier the same day item 9, the design note of build B, was done. Earlier the same day, decision D-025: build B of Stage 4 comes first. Item 9 came into Now, narrowed to build B; items
-12 to 15, new, are B's steps; item 2, Stage 3, moved to Later as the fallback. Before that, the same day, decision
-D-024: a test on the laptop, item 11, comes first and chooses how Stage 4 is built; it was done that day (milestone
-M14). Before that, 29 Nov 2026, after milestone M13 and decision D-023: the release `v0.1.0` and going public come
-first, without the precompile of Stage 3.
+**Last reviewed: 7 Dec 2026**, when the kit of item 13 was built: the bench of build B's passes for a card, checked on
+the laptop against the CPU prover, the scripts that run it on a rented card, and the script that turns its times into
+the projection. Nothing was run on a card; the cap of GPU-hours is the maintainer's. Earlier the same day the two
+cheaper forms of the slice's verifier (Q34) were made and M15's exit test run again: the full request's gas derived
+again fell to 1.20 x 10^8 and 1.64 x 10^8 PGU. Earlier the same day item 12, build B's first slice, was done (milestone
+M15): its exit test passed, and one of its stop rules, on the units of the guest, was met and its cause found; item 13
+comes next. Earlier the same day item 9, the design note of build B, was done. Earlier the same day, decision D-025:
+build B of Stage 4 comes first. Item 9 came into Now, narrowed to build B; items 12 to 15, new, are B's steps; item 2,
+Stage 3, moved to Later as the fallback. Before that, the same day, decision D-024: a test on the laptop, item 11, comes
+first and chooses how Stage 4 is built; it was done that day (milestone M14). Before that, 29 Nov 2026, after milestone
+M13 and decision D-023: the release `v0.1.0` and going public come first, without the precompile of Stage 3.
 
 This is a research project. An item is here because of a measured result or an open question, and the order changes
 when a result changes what matters. The "Next" column of the table of stages in [`README.md`](../README.md) is a
@@ -131,7 +134,13 @@ test run again ([`research/runs/M15-q34-rerun.md`](../research/runs/M15-q34-reru
 
 ## Next
 
-**13. Timings on a card for Q26** (D-025).
+**13. Timings on a card for Q26** (D-025). **Its kit was built on 7 Dec 2026, and nothing of it has run on a
+card:** [`crates/tensor-gpu`](../crates/tensor-gpu/README.md) holds build B's passes for an NVIDIA card, each checked
+bit for bit on the card against the host's code (`bench check`) before it is timed (`bench time`); the host's code is
+held to the CPU prover of `crates/tensor` by `cargo test`, and the card's code passes clang's syntax check
+(`scripts/m16-local.sh`). `scripts/m16-bundle.sh` and `scripts/m16-gpu.sh` make the run on a rented card, with SP1's
+smallest proof through the scripts of M5 (`--with-sp1`); `model/m16_cards.py` makes the projection from the times.
+When it runs it is milestone M16.
 - *Goal:* the time, on a card, of the kernels that the tensor prover's time rests on, so that item 9's estimate is
   replaced by a projection from measurements. It can run beside item 12.
 - *Exit test:* each timing with its command, on one L40S and on one H200, each with the prover bound to 15 CPUs: an
@@ -140,7 +149,13 @@ test run again ([`research/runs/M15-q34-rerun.md`](../research/runs/M15-q34-reru
   124M's full request on each card and its multiple of serving.
 - *Stop rule:* B's stop rule (D-025): if the timings project GPT-2 124M's full request at more than 20,000 times
   serving on every card timed, record it and stop; the work returns to item 2 and build A.
-- *GPU-hours cap:* not set yet. The maintainer sets it, with the stated cost, before any rental.
+- *GPU-hours cap:* not set yet. The maintainer sets it before any rental. The stated cost, an estimate: about 0.5
+  GPU-hours on each card, 1 in all, two machines of one card each with at least 15 CPUs, the H200's with SP1's
+  smallest proof. It rests on the set-up of M5, 4 min 44 s on an L40S (measured,
+  [`research/runs/M5-exit-test.md`](../research/runs/M5-exit-test.md), B1), and on the run of GPT-2 124M on an RTX PRO
+  6000, its set-up, smallest proof, control and full request, billed 0.347 GPU-hours (measured,
+  [`research/runs/rtx-pro-6000-gpt2.md`](../research/runs/rtx-pro-6000-gpt2.md)); the bench's own build, check and
+  times were not measured. A cap of 2 GPU-hours would leave room for one failed start on each card.
 
 **14. Both full requests with build B** (D-025).
 - *Goal:* the full request of 512 + 512 tokens proved with build B: GPT-2 124M first, on a CPU and then with GPU
