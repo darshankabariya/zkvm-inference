@@ -85,11 +85,19 @@ reduced products, and Q34 did not change its form. So the script still prints th
 The leaves of rows of one and four elements stay over twice the price the note's section 4 gave them; that price
 counted bytes alone, and a short row costs a whole block of SHA-256. The rule does not name leaves.
 
-**What is left of the multiply-add's gap to M14's unit was not found.** The form is now M14's, and the cycles of
-the two units are close (`cycles_per_unit=29.001` here, 60.000 in M15's record; 151.001 and 123.001 for M14's runs
-with and without the product, in `M14-exit-test.md`). The units are not measured alike: M14's two runs both hold the
-same input, and the slice's run without the measured thing holds none. Reading input costs almost no prover gas in SP1's report (M14's
-`step=read` runs), but whether the rest of the gap comes from that difference was not measured.
+**What is left of the multiply-add's gap to M14's unit fits the way the two were measured** (derived;
+`python3 -I model/m15_slice.py`, section 4, on each record; not measured apart). The form is now M14's, and the
+cycles of the two units are close (`cycles_per_unit=29.001` here, 60.000 in M15's record; 151.001 and 123.001 for
+M14's runs with and without the product, in `M14-exit-test.md`). The slice's run without the measured thing reads no
+input, so its unit holds three words of input read for the first time an element: the coefficient's two and the
+value's one. Both of M14's runs build the table, so only the value is new to its product. A word that a shard reads
+for the first time costs one row of `MemoryLocal` and two of `Global` (`research/evidence/sp1-findings.md`, H16),
+10.17 PGU as `model/m0_sp1.py` prices rows. The two words more are 20.3 PGU of the gap of 20.9; the rest is 0.6. In
+M15's record the gap was 47.1 PGU: the same 20.3, and 26.8 from the reduction of each product, which the wide sum
+took away. No run measured the first reads alone: the split comes from H16 and from the code of the two guests
+(`crates/tensor-guest/src/main.rs`, unit 6; `spike/m14/guest/src/main.rs`, steps 2 and 3). In an opening a row's
+elements are read for the first time and its coefficients are reused, as in M14's unit, so the slice's unit prices an
+opening's multiply-add about 20.3 PGU high; the full request's gas above is derived with the unit as measured.
 
 **The prover's counts** are those of M15's record, but for the additions in the extension. Those differ by at most
 5.5 x 10^-6 of themselves: the prover's parallel sums are combined as its threads split the work, so that count moves
@@ -99,7 +107,6 @@ additions differ by more than 10^-5.
 ## What was not measured, and what is left open
 
 - **No SP1 proof, no card, no full request**, as in M15's record.
-- **The rest of the multiply-add's gap** to M14's unit (above).
 - **The fold** keeps its form; a cheaper fold, with fewer reductions in the extension's product, was not tried.
 - **No security claim**, as above.
 

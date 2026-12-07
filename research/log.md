@@ -2619,12 +2619,15 @@ model/m15_slice.py` and `python3 -I model/stage4_b.py`. No security claim, and n
     allows that count 10^-5 and refuses any other difference.
   - The first run of the exit test was made before the correction for carries was skipped for a sum that did not
     carry. The program changed after it, so it was not kept; the record is of the second run.
-  - What is left of the multiply-add's gap to M14's unit was not found. The form is the same and the cycles are
-    close (29.001 a unit here; 151.001 and 123.001 for M14's runs with and without the product), but the two units
-    are not measured alike: M14's two runs both hold the same input, and the slice's run without the measured thing
-    holds none.
+  - What is left of the multiply-add's gap to M14's unit fits the way the two were measured (derived, not measured
+    apart). The form is the same and the cycles are close (29.001 a unit here; 151.001 and 123.001 for M14's runs with
+    and without the product). The slice's run without the measured thing reads no input, so its unit holds three words
+    of input read for the first time an element, and M14's one, since both of its runs build the table. At 10.17 PGU a
+    word read for the first time (one row of `MemoryLocal` and two of `Global`, `research/evidence/sp1-findings.md`,
+    H16), the two words more are 20.3 of the gap of 20.9 PGU (`model/m15_slice.py`, section 4, which now prints it).
+    In M15's record the same 20.3 and 26.8 from the reductions made the gap of 47.1.
 - **Documents**: the note's summary and sections 4, 7, 8 and 11; Q25, Q26, Q28 and Q34; `RESULTS.md`; the roadmap;
   `BUILDING.md`, `CLAUDE.md`, `crates/README.md`, `tests/README.md`. The note said each stage's figure was taken "at
   the larger of the slice's two sizes"; the script takes the larger of the two figures, and the note now says so.
   Where the note described M15's verifier in the present tense, it now uses the past.
-- **Open** (Q34): the rest of the multiply-add's gap; a fold with fewer reductions, not tried.
+- **Open** (Q34): a fold with fewer reductions, not tried.

@@ -806,8 +806,10 @@ The proofs, `R` and the 21 tamper cases give what they gave, and the prover did 
 measured 1.001 and 1.000 times what it did at 16 and 1,024 positions (still 2.73 x 10^7 and 3.19 x 10^7 PGU): its
 rows hold one or four elements, and most of an opening's gas is its Merkle paths. A full request's rows hold 210
 elements for GPT-2 124M and 327 for Gemma 3 270M, so the forms count there (section 4). The fold kept its form. What
-is left of the multiply-add's gap to M14's unit was not found: the form is now M14's, but the two units are not
-measured alike (the rerun's record says how). Neither change decides the line of D-024.
+is left of the multiply-add's gap to M14's unit fits the way the two were measured: the slice's unit reads two more
+words of input an element for the first time, 20.3 of its 20.9 PGU (derived, not measured apart;
+`model/m15_slice.py`, section 4; H16 of `../research/evidence/sp1-findings.md`). Neither change decides the line of
+D-024.
 
 **Stop rules,** with what M15 found (7 Dec 2026):
 

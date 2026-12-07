@@ -312,6 +312,20 @@ def m14_round(m, degree):
 # is held to the price section 4 gave it from that unit. The leaves are not named by the rule.
 NAMED = ("a sumcheck round", "a Merkle path", "a level", "a multiply-add", "a fold")
 
+# Words of input that the measured run of the multiply-add reads for the first time, an element, here and in
+# M14's unit: the slice's run without the measured thing reads no input, so its unit holds the coefficient's two
+# words and the value's one; both of M14's runs of its inner product build the table, so only the value is new to
+# its product (spike/m14/guest/src/main.rs, steps 2 and 3).
+FIRST_READ = (3, 1)
+
+
+def first_read_word():
+    """Prover gas of a word of memory that a shard touches for the first time: one row of MemoryLocal and two of
+    Global (research/evidence/sp1-findings.md, H16), each priced as model/m0_sp1.py prices a row (derived)."""
+    M0 = V.M0
+    return M0.pgu(M0.COLS["MemoryLocal"] + 2 * M0.COLS["Global"],
+                  M0.CONSTRAINTS["MemoryLocal"] + 2 * M0.CONSTRAINTS["Global"])
+
 
 def against_m14(u, m):
     """[(unit, M15's PGU, the price M14 gives it, what that price is)]: M14's own unit where it measured one
@@ -482,6 +496,12 @@ def main(argv):
         if ratio > 2:
             (over if name.startswith(NAMED) else others).append(f"{name} ({ratio:.2f} x)")
         print(f"   {name}: {mine:,.1f} PGU against {theirs:,.1f} ({what}): {ratio:.2f} x{flag}")
+    w, (mine, theirs) = first_read_word(), FIRST_READ
+    gap = u["multiply_add"] - m14["multiply_add", FIELD, V.LARGE]
+    print(f"   the multiply-add's gap to M14's unit, {gap:.1f} PGU: its measured run reads {mine} words of input an "
+          f"element for the first time and M14's {theirs}, at {w:.2f} PGU a word (a row of MemoryLocal and two of "
+          f"Global, research/evidence/sp1-findings.md, H16), {(mine - theirs) * w:.1f} PGU; the rest "
+          f"{gap - (mine - theirs) * w:.1f}")
     print(f"   a round of degree 5 (the zero-check): {u['round', 5]:,.1f} PGU; a leaf: {u['leaf_fixed']:,.1f} PGU and "
           f"{u['leaf_byte']:.2f} a byte of its row; the rest of a path: {u['path_fixed']:,.1f} PGU")
     print(f"   the stop rule, a unit over twice M14's: {'met, by ' + '; '.join(over) if over else 'not met'}"

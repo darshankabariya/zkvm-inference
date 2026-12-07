@@ -109,6 +109,14 @@ class Rerun(unittest.TestCase):
                  if c["location"] != d["location"]}
         self.assertLessEqual(moved, {"verify/src/verifier.rs"})
 
+    def test_the_multiply_adds_gap_is_its_first_reads(self):
+        # its measured run reads two more words of input an element for the first time than M14's (H16)
+        m14 = s.V.unit_costs(s.V.parse(s.V.DEFAULT_RECORD)[0])
+        gap = self.u_now["multiply_add"] - m14["multiply_add", s.FIELD, s.V.LARGE]
+        extra = (s.FIRST_READ[0] - s.FIRST_READ[1]) * s.first_read_word()
+        self.assertLess(abs(gap - extra), 1.0)
+        self.assertGreater(self.u["multiply_add"] - m14["multiply_add", s.FIELD, s.V.LARGE] - extra, 20)
+
     def test_the_stop_rule_on_units_is_met_by_the_fold_alone(self):
         # the fold is held to the note's old price, two multiply-adds, which was wrong (Q34)
         with redirect_stdout(io.StringIO()):
