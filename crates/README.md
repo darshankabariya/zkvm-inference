@@ -17,7 +17,7 @@ The Rust code of the prover, as far as it exists. The plan for the whole is `pla
 | `tensor` (`tensor-verify`, `tensor-prove`) | build B's first slice (`docs/07-stage4-build-b.md`, section 8): the verifier of its tensor proof, `no_std` with `alloc`, and its prover on the CPU. No dependency on SP1 | milestone M15 |
 | `tensor-guest` | an SP1 program of its own that runs `tensor-verify`, with its own key. Neither recorded program | milestone M15 |
 | `tensor-host` (command `tensor`) | the slice's data from the integer model, `R` from the weights file, the CPU prover's runs, the guest in SP1's executor, its units and the tamper cases | milestone M15 |
-| `tensor-gpu` (program `bench`) | build B's passes for an NVIDIA card, checked against the host's build of the same code, which its tests hold to `tensor-prove`, and timed (`tensor-gpu/README.md`). No SP1; not run on a card yet | roadmap item 13 |
+| `tensor-gpu` (program `bench`) | build B's passes for an NVIDIA card, checked against the host's build of the same code, which its tests hold to `tensor-prove`, and timed (`tensor-gpu/README.md`). No SP1; run on one L40S and one H200 (milestone M16) | roadmap item 13 |
 
 Milestone M10 added the second architecture; "A second architecture" near the end of this file says what it
 added and what it left alone. Everything between here and there describes the first program, the integer
@@ -809,8 +809,9 @@ were not tried.
 
 `tensor-gpu/` is its own workspace, without SP1: `include/zk/` is compiled for the host by the crate `cc` (its tests,
 `tests/agree.rs`, hold every function and whole passes to `tensor-prove`, bit for bit) and for a card by nvcc, on a
-rented machine only (`cuda/bench.cu`; `scripts/m16-gpu.sh`). On a laptop clang checks the card's code for syntax
-against `cuda/stub/` (`scripts/m16-local.sh`). For its tests, `tensor-prove` made two of its loops public as
-functions, `gkr_round` and `zero_round`, with the same arithmetic in the same order; the prover's results and the
-guest's program are as they were. `tensor-gpu/README.md` says what the bench times and what it is not. What goes to
-a rented machine is listed in `scripts/m16-paths.sh`: the bench's code, three scripts and the licences.
+rented machine only (`cuda/bench.cu`; `scripts/m16-gpu.sh`). On a laptop clang checks the card's code for syntax against
+`cuda/stub/` (`scripts/m16-local.sh`). For its tests, `tensor-prove` made two of its loops public as functions,
+`gkr_round` and `zero_round`, with the same arithmetic in the same order; the prover's results and the guest's program
+are as they were. `tensor-gpu/README.md` says what the bench times and what it is not. What goes to a rented machine is
+listed in `scripts/m16-paths.sh`: the bench's code, three scripts and the licences. It ran on one L40S and one H200
+on 7 Dec 2026 (milestone M16, `research/runs/M16-cards.md`).

@@ -3,7 +3,7 @@
 Every measured table of this project, milestone by milestone, with its grade and the record it comes from. The
 short overview is [`README.md`](README.md), which presents the same work as four stages; set-up, tests and how
 to reproduce each number are in [`BUILDING.md`](BUILDING.md). The work was done in numbered milestones, M0 to
-M15; the table at the end of this file lists them with their dates and records, and says which stage each
+M16; the table at the end of this file lists them with their dates and records, and says which stage each
 belongs to. Until 24 Nov 2026 these sections were part of `README.md`; they were moved here
 unchanged, so records written before that date that cite `README.md`, "What has been run", mean the section of
 that name below.
@@ -777,6 +777,35 @@ Commands and output: [`research/runs/M15-exit-test.md`](research/runs/M15-exit-t
   its weights. No security claim: a refused tamper case shows that this change was refused, and nothing about
   changes that were not tried.
 
+**Milestone M16, build B's passes timed on two cards** (stage 4, roadmap item 13, decision D-025), 7 Dec 2026 (UTC), on
+one rented NVIDIA L40S and one rented NVIDIA H200, each machine with one card and the run bound to 15 CPUs: 0.576
+GPU-hours, with a third machine whose host went offline before its run (derived; the cap was 2). The bench of
+`crates/tensor-gpu` passed its 29 checks on each card before its times were taken, and SP1's smallest compressed proof
+was made and verified on each machine. Commands and output: [`research/runs/M16-cards.md`](research/runs/M16-cards.md);
+derived and projected figures: `python3 -I model/m16_cards.py`. The exit test passed.
+
+| | One L40S | One H200 | Grade |
+|---|---|---|---|
+| `bench check`: each kernel against the host's code, the 8-bit product against integer sums | 29 of 29 passed | 29 of 29 passed | measured |
+| The 8-bit product at GPT-2 124M's layer shapes on 1,024 positions, the lowest rate, exact | 98.30 x 10^12 multiply-accumulates a second | 103.00 x 10^12 | measured |
+| SP1's smallest compressed proof | 1.788 s; 1.113 times M12's third machine (the control) | 2.669 s (Q28); no control | measured; the ratio derived |
+| GPT-2 124M's full request, lookup arguments of one instance each, which no code has built: the tensor proof; in all, with SP1's part | 15.57 s; 29.56 s | 13.33 s; 28.20 s | projected |
+| Its multiple of serving: one instance each; every side padded; with boxes | 1,117; 1,834; 2,248 times | 2,760; 4,461; 5,689 times | projected |
+| Gemma 3 270M's, in the same three forms | 1,047; 1,681; 1,985 times | not projected: no serving time of it | projected |
+
+- **What the projection takes.** Each unit time measured on the card, times the full request's count of that unit
+  (derived by `model/stage4_b.py`). The work the bench does not time, the witness's other operations and the lookups'
+  bytes, is taken at the serving run's share of the card's peak rates, which is an assumption and not a bound: 5.750
+  s of the L40S's 15.57 s and 6.394 s of the H200's 13.33 s for GPT-2 124M. A multiple is of one request proved
+  alone, on 512 + 512 tokens: the L40S's over the serving time of M12's third machine (measured), the H200's over the
+  benchmark's (asserted).
+- **SP1's own part is about half of each total**, most of it the verifier's gas at M12's rate (projected, with one
+  instance a lookup argument). In the two forms the slice's code gives it is 21.90 and 43.92 s on the L40S, beside a
+  tensor proof of 15.57 s, so the form of the lookup arguments (Q35) now weighs on the multiple as much as the passes.
+- **B's stop rule (D-025), over 20,000 times serving on every card timed, is not met.** No full request of build B was
+  proved: the times are of a bench on synthetic input, one run on each card, and predict no other card. The two cards
+  were on two machines, and nothing here sets one beside the other. No security claim.
+
 ## The milestones, and the stage each belongs to
 
 `README.md` presents the work as four stages. The milestones are how it was done.
@@ -804,7 +833,8 @@ Commands and output: [`research/runs/M15-exit-test.md`](research/runs/M15-exit-t
 | RTX PRO 6000 | 2 | 3 Dec 2026 (UTC) | GPT-2 124M's control on one RTX PRO 6000 Blackwell Server Edition: SP1's released GPU server runs on compute capability 12.0; 457.089 s against machine 3's 423.634 s, so the gate stopped the run before the full request | [RTX PRO 6000](research/runs/rtx-pro-6000-gpt2.md) |
 | M14 | 4 | 7 Dec 2026 | the prover gas of verifying a tensor-style proof in SP1's guest: its pieces measured in the executor, the whole verifier derived for a full request at 8.70 x 10^6 to 1.83 x 10^7 PGU for GPT-2 124M and 1.46 x 10^7 to 2.28 x 10^7 for Gemma 3 270M, under 3 x 10^8 (D-024), if its openings are batched and the model commitment is fixed once per model; nothing proved | [M14](research/runs/M14-exit-test.md) |
 | M15 | 4 | 7 Dec 2026 | build B's first slice: one matrix product of GPT-2 124M to the output of GELU, proved on the laptop by this project's CPU prover in 21.78 s at 1,024 positions, verified in SP1's executor by a guest of its own for 3.19 x 10^7 PGU, 1.36 times M14's prediction; 21 tamper cases refused, which shows those changes were refused and nothing about others; the full request's verifier gas derived again at 1.06 x 10^8 PGU for GPT-2 124M and 1.40 x 10^8 for Gemma 3 270M with one instance a lookup argument, which no code has built, and over 3 x 10^8 for one model or both in the forms the slice's code gives (projected; Q35) | [M15](research/runs/M15-exit-test.md), [after Q34](research/runs/M15-q34-rerun.md), [after the review](research/runs/M15-review-rerun.md) |
+| M16 | 4 | 7 Dec 2026 (UTC) | build B's passes timed on one rented L40S and one rented H200, each checked on the card first; from them GPT-2 124M's full request projected at 1,117 and 2,760 times serving with one instance a lookup argument, which no code has built, and up to 2,248 and 5,689 times in the forms the slice's code gives; SP1's smallest proof 1.788 s (the control, 1.113 times M12's third machine) and 2.669 s; no full request proved; 0.576 GPU-hours | [M16](research/runs/M16-cards.md) |
 
-Stage 4 has two milestones, both on the laptop: M14, a costing made before anything of it was built, and M15, the
-first slice of build B, built and verified
+Stage 4 has three milestones: on the laptop M14, a costing made before anything of it was built, and M15, the first
+slice of build B, built and verified; and on two rented cards M16, build B's passes timed
 ([`plan/ROADMAP.md`](plan/ROADMAP.md)).

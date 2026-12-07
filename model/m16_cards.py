@@ -42,13 +42,16 @@ card has a measured serving time.
 
   python3 -I model/m16_cards.py [RECORD]    the projection from RECORD (default research/runs/M16-cards.md)
 
-Until the cards are timed there is no record: the script then prints the counts it will multiply and ends
-with code 0. A record holds a section `## Card N: NAME` for each card, with the lines of `bench info`,
-`bench check` and `bench time` as scripts/m16-gpu.sh saves them (each of the three begins with the same
-`RESULT device` line), and the line `RESULT prove` of SP1's smallest proof.
+The cards were timed on 7 Dec 2026 (milestone M16, research/runs/M16-cards.md). Without a record the script
+prints the counts it multiplies and ends with code 0. A record holds a section `## Card N: NAME` for each card,
+with the lines of `bench info`, `bench check` and `bench time` as scripts/m16-gpu.sh saves them (each of the
+three begins with the same `RESULT device` line), and the line `RESULT prove` of SP1's smallest proof. Its lines
+`MACHINE card="..." created=... released=... run=...`, one for each machine rented, give the GPU-hours: each
+machine from its creation to its release, whether its run was used or not (derived; not a billed figure).
 """
 
 import contextlib
+import datetime
 import importlib.util
 import io
 import math
@@ -341,6 +344,27 @@ def sp1_part(base, model, word, card):
     return small + base["gas_s"][model], small, how
 
 
+# Item 13's cap, set by the maintainer on 8 Dec 2026 (plan/ROADMAP.md, item 13): a limit, not a result.
+CAP_GPU_HOURS = 2
+
+
+def machines(path):
+    """[(card, seconds, run)] from the record's lines `MACHINE card="..." created=... released=... run=...`: each
+    machine rented for the run, from the moment it was created to the moment it was released, as the laptop's
+    clock read them (UTC), whether its run was used or not. Each machine had one card."""
+    out = []
+    with open(path) as f:
+        for line in f:
+            if not line.startswith("MACHINE "):
+                continue
+            kv = dict(x.split("=", 1) for x in shlex.split(line)[1:])
+            t = [datetime.datetime.strptime(kv[k], "%Y-%m-%dT%H:%M:%SZ") for k in ("created", "released")]
+            if t[1] <= t[0]:
+                sys.exit(f"{path}: a MACHINE line released before it was created: {line.strip()}")
+            out.append((kv["card"], (t[1] - t[0]).total_seconds(), kv["run"]))
+    return out
+
+
 def control(base, word, card):
     """What sets this machine beside the machine whose serving time its multiples divide by: for the L40S the
     ratio of SP1's smallest proof here to that of M12's third machine (both measured), or None where none was
@@ -382,7 +406,7 @@ def main(argv):
     if not os.path.exists(path):
         if argv:
             sys.exit(f"no record at {path}")
-        print(f"== no record of the cards yet ({os.path.relpath(path, ROOT)}): roadmap item 13 has not been run")
+        print(f"== no record of the cards ({os.path.relpath(path, ROOT)}): the counts only")
         return 0
     cards = parse(path)
     if not cards:
@@ -429,6 +453,14 @@ def main(argv):
     print(f"== B's stop rule (D-025), GPT-2 124M over {B.LINE:,d} times serving on every card timed: "
           f"{'met' if over else 'not met'} ("
           + "; ".join(f"the {word} {v:,.0f} times" for word, v in gpt2.items()) + ")")
+    rented = machines(path)
+    if rented:
+        hours = [seconds / 3600 for _, seconds, _ in rented]
+        print("== GPU-hours (derived from the record's MACHINE lines: each machine from its creation to its "
+              "release, as the laptop's clock read them; not a billed figure): "
+              + "; ".join(f"{card} {h:.3f}" + (" (no run used)" if run == "none" else f" ({run})")
+                          for (card, _, run), h in zip(rented, hours))
+              + f"; in all {sum(hours):.3f}, of the cap of {CAP_GPU_HOURS}")
     return 0
 
 

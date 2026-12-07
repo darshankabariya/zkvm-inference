@@ -1,9 +1,11 @@
 # crates/tensor-gpu: the bench of roadmap item 13
 
-Build B's prover passes for an NVIDIA card, so that the times its estimate rests on (Q26) can be measured on one
-L40S and one H200 (`plan/ROADMAP.md`, item 13; D-025). It is a bench, not a prover: each pass runs on synthetic
-input, is checked bit for bit against the host's code, and is timed at the size of a full request's column. Nothing
-here was run on a card when it was written; `scripts/m16-local.sh` is what was run.
+Build B's prover passes for an NVIDIA card, so that the times its estimate rests on (Q26) can be measured on one L40S
+and one H200 (`plan/ROADMAP.md`, item 13; D-025). It is a bench, not a prover: each pass runs on synthetic input, is
+checked bit for bit against the host's code, and is timed at the size of a full request's column. It ran once on one
+L40S and once on one H200, on 7 Dec 2026 (milestone M16,
+[`research/runs/M16-cards.md`](../../research/runs/M16-cards.md)): on each card the 29 checks of `bench check` passed
+before `bench time` took its times.
 
 ## What is here
 

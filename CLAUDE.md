@@ -72,7 +72,7 @@ file was made must be able to follow it.
 | `docs/` | research only: question, baseline, designs, prior art, choice of zkVM, open questions, sources, FAQ; `docs/figures/` from `model/figures.py` |
 | `specs/` | SPEC-0001 (the claim), SPEC-0002 (the check, Draft), SPEC-0003 (integer GPT-2), SPEC-0004 (integer Gemma 3, Draft). A change to any integer needs a new semantics identifier. |
 | `plan/` | `ROADMAP.md` (Now, Next, Later; the README's "Next" column summarises it, changed in the same pull request), `DECISIONS.md`, `ARCHITECTURE.md` (its "Data flow" numbers the guests' comments), `BUILD-PLAN.md` (a pointer to the milestone plans in git) |
-| `research/` | `log.md` (what was done and found, newest last), `evidence/` (readings of primary sources), `runs/` (one record per milestone exit test, plus `serving-time.md`, `M8-64x64.md`, `M12-full-requests.md`, `M15-q34-rerun.md`, `M15-review-rerun.md`, `adapter-rehearsal.md`, `rtx-pro-6000-gpt2.md`) |
+| `research/` | `log.md` (what was done and found, newest last), `evidence/` (readings of primary sources), `runs/` (one record per milestone exit test, M16's named `M16-cards.md`, plus `serving-time.md`, `M8-64x64.md`, `M12-full-requests.md`, `M15-q34-rerun.md`, `M15-review-rerun.md`, `adapter-rehearsal.md`, `rtx-pro-6000-gpt2.md`) |
 | `model/` | the scripts that derive every figure from the records |
 | `convert/` | Python: converters, NumPy and float references, fidelity reports, the Python oracle of the check |
 | `crates/` | the Rust prover; `crates/README.md` describes it |
@@ -159,9 +159,11 @@ the guest's file and the hash of its verifying key; a proof verifies only agains
 - M13's figures are of SP1's executor, not proving times; its table is projected, "if proving time follows prover
   gas". SP1's 256-bit multiply-add costs more prover gas than the loop: never write that it makes a proof cheaper.
 - A CPU proof of a synthetic model says nothing about GPT-2 and predicts no GPU.
-- Build B's figures of a full request are projected from one slice: no full request of build B was proved, and
-  nothing of it ran on a card. A multiple of build B is at the serving run's share of a card's peak rates, which is
-  an assumption and not a bound: say so beside each one.
+- Build B's figures of a full request are projected: no full request of build B was proved. Since M16 its passes ran
+  on one L40S and one H200, one at a time, on synthetic input. A multiple of `model/m16_cards.py` rests on their
+  measured unit times and, for the work the bench did not time, on the serving run's share of a card's peak rates; one
+  of `model/stage4_b.py` is at that share throughout. The share is an assumption and not a bound: say so beside each
+  multiple, with the L40S's control or the H200's lack of one.
 - The verifier's gas of build B derived again depends on the form of the lookup arguments (Q35). Quote it with its
   form: the figure for one instance an argument only with "which no code has built", and beside it the two forms
   the slice's code gives. Never write that the gas is under D-024's line without the form.

@@ -2787,6 +2787,44 @@ record, with its key. No security claim is made for anything here.
 - **Open, for the maintainer:** whether Q35 becomes a fourth condition of D-025; whether Q35 is tried before item
   13's rental, since it needs no card; the cap of item 13.
 
+## 8 Dec 2026: milestone M16, build B's passes timed on two cards (roadmap item 13)
+
+The kit of item 13 ran once on one rented L40S and once on one rented H200, on 7 Dec 2026 between 20:38 and 20:59
+UTC, from commit `2cfe47c` (the review's pull request, before it was merged). The record is
+`research/runs/M16-cards.md`; the figures are those of `python3 -I model/m16_cards.py`. The maintainer set the cap at
+2 GPU-hours before the rental; the run used 0.576 (derived from the record). Neither recorded program changed. No
+security claim is made for anything here.
+
+- **On the cards (measured).** On each, nvcc 12.9 built the bench at the first attempt, and its 29 checks passed
+  before any time was taken; `bench time` took 7 s and 8 s. The 8-bit product at GPT-2 124M's layer shapes ran at
+  no less than 98.30 x 10^12 multiply-accumulates a second on the L40S and 103.00 x 10^12 on the H200, exact. SP1's
+  smallest compressed proof took 1.788 s on the L40S, 1.113 times the 1.606 s of M12's third machine (the control),
+  and 2.669 s on the H200 (Q28); both verified, and M5's set-up found both recorded programs and keys identical.
+- **The projection (projected).** GPT-2 124M's full request: the tensor proof 15.57 s on the L40S and 13.33 s on the
+  H200, SP1's own part 13.99 s and 14.87 s, in all 29.56 s and 28.20 s; 1,117 and 2,760 times serving with one
+  instance a lookup argument, which no code has built; 1,834 and 4,461 times with every side padded; 2,248 and 5,689
+  times with boxes. Gemma 3 270M on the L40S: 1,047, 1,681 and 1,985 times. The work the bench does not time, the
+  witness's other operations and the lookups' bytes, stays at the serving run's share, an assumption and not a
+  bound: 5.750 s of the L40S's tensor proof and 6.394 s of the H200's. B's stop rule (D-025) is not met.
+- **What it changes.** For the same counts, item 9's estimate at the serving run's share gave the tensor proof 198 s
+  and 130 s, and 7,987 and 14,102 times serving (`model/stage4_b.py`; projected). SP1's own part is now about half of
+  each total, so Q35 weighs on the multiple as much as the passes. No full request was proved: the passes ran one at
+  a time, on synthetic input, once on each card.
+- **How it went.** The host of the first L40S machine went offline while the bundle was being copied to it, before
+  anything ran; that machine was released and a second L40S rented. The H200 was rented once the L40S's checks had
+  passed; copying the bundle to it took 648 s, during which its card waited. The three machines were held 0.100,
+  0.142 and 0.335 hours (derived from their creation and release on the laptop's clock; the billed figures were not
+  read).
+- **Changed with the record.** `model/m16_cards.py` derives the GPU-hours from the record's `MACHINE` lines, and a
+  test holds it; `scripts/m16-paths.sh` leaves `tests/m16` out of M5's part of the bundle, since no step on a card
+  reads it (the run's bundle held it).
+- **Documents.** The roadmap (item 13 done, M16 in its list, and the README's "Next" column with it), `RESULTS.md`,
+  the note's summary and its sections 4, 7, 9 and 11, Q26, Q28 and Q35, `BUILDING.md`, `CLAUDE.md`,
+  `crates/README.md` and `crates/tensor-gpu/README.md`.
+- **Open, for the maintainer:** item 14's exit test, stop rule and cap; whether Q35 becomes a fourth condition of
+  D-025, and whether it is tried before item 14; what the README's table of stages says of stage 4, which
+  `model/public.py` and `model/figures.py` hold at "not estimated yet".
+
 ## 8 Dec 2026: the syntax check of item 13's kit, on CI's Linux
 
 Since the review's pull request (#10), CI runs `scripts/m16-local.sh`; #10's own runs stayed queued during an outage
