@@ -2824,3 +2824,16 @@ security claim is made for anything here.
 - **Open, for the maintainer:** item 14's exit test, stop rule and cap; whether Q35 becomes a fourth condition of
   D-025, and whether it is tried before item 14; what the README's table of stages says of stage 4, which
   `model/public.py` and `model/figures.py` hold at "not estimated yet".
+
+## 8 Dec 2026: the syntax check of item 13's kit, on CI's Linux
+
+Since the review's pull request (#10), CI runs `scripts/m16-local.sh`; #10's own runs stayed queued during an outage
+of GitHub's CI, so its first runs were those of #11 and of `main` after #10's merge. Both failed at its step 2,
+clang's syntax check of `crates/tensor-gpu/cuda/bench.cu`: with clang 18 and GCC 14's library on ubuntu-24.04,
+`<algorithm>` includes clang's wrapper of `<new>`, which calls `::malloc` and `::free` before `bench.cu` includes
+`<cstdlib>`. clang's CUDA runtime wrapper, which `-nocudainc` leaves out, declares both for both sides before any
+other header; the stub in its place (`crates/tensor-gpu/cuda/stub/zk_cuda_stub.h`) now declares them as that wrapper
+does. On the laptop (Apple clang 17, libc++) the check passed before and passes after, and a test file that includes
+`<new>` first and uses `new` in a kernel fails with the old stub and passes with the new one. Nothing of the bench
+changed: the stub is not in the rental's bundle, and on a card `bench.cu` is built by nvcc with NVIDIA's headers, as
+in M16.
