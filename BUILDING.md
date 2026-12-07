@@ -67,8 +67,8 @@ model/           the cost model: model.py (baseline), designs.py (design estimat
                  RESULTS.md, plan/ROADMAP.md, plan/DECISIONS.md and docs/05-open-questions.md to the
                  sentences it writes), m16_cards.py (roadmap item 13: the projected time of a full
                  request on each card
-                 that the bench of crates/tensor-gpu timed, from the record of its runs; until there is
-                 one, the counts it will multiply), adapter_rehearsal.py (the benchmark adapter's
+                 that the bench of crates/tensor-gpu timed, from the record of its runs, M16, and the
+                 GPU-hours of its rental), adapter_rehearsal.py (the benchmark adapter's
                  rehearsal on one H200, item 6 of the roadmap: its GPU-hours, from its record),
                  rtx_pro_6000.py (GPT-2 124M's control on one RTX PRO 6000 beside machine 3 of M12: times,
                  permits, the gate), public.py (the figures that README.md and INTEGRATION.md state, each
@@ -361,14 +361,15 @@ in `research/runs/M6-exit-test.md`), and they are kept outside git. To verify th
 milestone M8), is given as second argument; section B9 there has the command that made it. The logs and the tables of samples of the two runs are in the transcript, so
 `python3 -I model/m5_proof.py` without arguments derives the same figures.
 
-### Set up, M16 (roadmap item 13; not run yet)
+### Set up, M16 (roadmap item 13; run on 7 Dec 2026)
 
-Nothing of this has run on a card. **On this machine**, `scripts/m16-local.sh` (clang and Rust; no model). Then
-`scripts/m16-bundle.sh --with-sp1` for each card: SP1's smallest proof is Q28 on the H200, and on the L40S the
-control of the projection (`model/m16_cards.py`). It needs what `scripts/m5-bundle.sh` needs: `scripts/m1-setup.sh`,
-and `crates/sp1` built. Without `--with-sp1` the bundle holds the bench alone, and the projection of that card has
-no control. It writes `out/m16/m16-bundle.tar`. The bundle holds the files the run reads
-(`scripts/m16-paths.sh`) and no document, plan, record or log of this repository.
+It ran once on one L40S and once on one H200, on 7 Dec 2026, from commit `2cfe47c`
+([`research/runs/M16-cards.md`](research/runs/M16-cards.md), with the commands as run). **On this machine**,
+`scripts/m16-local.sh` (clang and Rust; no model). Then `scripts/m16-bundle.sh --with-sp1` for each card: SP1's smallest
+proof is Q28 on the H200, and on the L40S the control of the projection (`model/m16_cards.py`). It needs what
+`scripts/m5-bundle.sh` needs: `scripts/m1-setup.sh`, and `crates/sp1` built. Without `--with-sp1` the bundle holds the
+bench alone, and the projection of that card has no control. It writes `out/m16/m16-bundle.tar`. The bundle holds the
+files the run reads (`scripts/m16-paths.sh`) and no document, plan, record or log of this repository.
 
 **On the rented machine:** one card, at least 15 CPUs, NVIDIA's driver and the CUDA toolkit 12.8 or later with nvcc
 and cuBLAS (an image of CUDA made for building has them; the script installs nothing of NVIDIA's); with `--with-sp1`
@@ -380,7 +381,8 @@ tar xf m16-bundle.tar && cd m16-bundle && bash m16-gpu.sh [--with-sp1]
 
 It goes to the background, writes `m16-gpu.log`, and after each step `m16-results.tar`, which the laptop copies.
 It stops before any time is taken if `bench check` fails. The log's last line is `M16 GPU DONE` or
-`M16 GPU STOPPED: ...`, however the run ends. The cap of GPU-hours is the maintainer's (`plan/ROADMAP.md`, item 13).
+`M16 GPU STOPPED: ...`, however the run ends. The cap of GPU-hours is the maintainer's: 2 for item 13, of which M16
+used 0.576 (derived from its record; `plan/ROADMAP.md`, item 13).
 
 ## Run the tests
 
@@ -575,7 +577,7 @@ python3 -I model/m13_precompile.py  # milestone M13: SP1's 256-bit multiply-add 
 python3 -I model/m14_verifier.py   # milestone M14: the unit costs of a proof verifier in SP1's guest, and the gas of verifying a full request of each model (RESULTS.md, docs/02)
 python3 -I model/m15_slice.py      # milestone M15, build B's first slice, from its record: the CPU prover, the guest by stage, its units against M14's, the prover's counts (RESULTS.md, docs/07); with research/runs/M15-q34-rerun.md as argument, the same after Q34, and with research/runs/M15-review-rerun.md the third run
 python3 -I model/stage4_b.py       # roadmap item 9, build B of Stage 4: the field, the cells, the commitment, the verifier's gas, a projected time on each card, the first slice (docs/07); --check holds that note to it, and its deciding figures in four more documents to the sentences the script writes
-python3 -I model/m16_cards.py      # roadmap item 13: the projected time of a full request on each card from the bench's times (research/runs/M16-cards.md, once the cards are timed); until then the counts it will multiply
+python3 -I model/m16_cards.py      # roadmap item 13, milestone M16: the projected time of a full request on each card from the bench's times, and the rental's GPU-hours (research/runs/M16-cards.md)
 python3 -I model/adapter_rehearsal.py  # the benchmark adapter's rehearsal on one H200: GPU-hours of the prove and of item 6's starts (research/runs/adapter-rehearsal.md)
 python3 -I model/rtx_pro_6000.py   # GPT-2 124M on one RTX PRO 6000 beside machine 3 of M12: the control, its GPU permits, the gate (research/runs/rtx-pro-6000-gpt2.md)
 python3 -I model/public.py --check  # the figures of README.md and INTEGRATION.md, each from a record, and that they stand there

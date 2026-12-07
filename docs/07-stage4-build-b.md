@@ -38,6 +38,7 @@ bound by them.
 | The model commitment | the claim's model commitment becomes `R`, the root of the weights' commitment; `H`, the SHA-256 of D-009, stays published beside it and is checked outside the proof | 5 |
 | Where tensors live (Q20) | in a committed store outside the zkVM: the two commitments. The guest holds no tensor, only the proof | 2 |
 | The tensor prover's time | Projected, not measured, with the work a unit the slice's prover counted and one instance a lookup argument: under 10,000 times serving if the prover reaches about 1.9 to 2.1 % of the L40S's peak rates and 3.58 % of the H200's, over 20,000 times below about 0.9 to 1.0 % and 1.7 %. Not ruled out | 7 |
+| The passes timed on two cards | Milestone M16, from unit times measured on one L40S and one H200, with the work the bench does not time at the serving run's share, which is an assumption: GPT-2 124M's full request at 1,117 and 2,760 times serving with one instance a lookup argument, which no code has built, and up to 2,248 and 5,689 times in the slice's two forms (projected). B's stop rule not met; no full request proved | 7 |
 | The first slice | Milestone M15, built: one matrix product of GPT-2 124M with its rounding, clamp and GELU table, proved on a CPU, verified in SP1's guest; its exit test passed, and one stop rule, on the guest's units, was met and its cause found; after Q34 no unit M14 measured is over twice M14's | 8 |
 
 D-025 set three conditions for build B. Each has its section: every claim on a commitment combined before one
@@ -358,12 +359,12 @@ This is 3.0 times M14's larger figure for GPT-2 124M. M14 counted 4 cells a prod
 rate 1/4; this design has 16.2 cells a result, zero-checks M14 did not have, and 203 queries. It is 5.5 times
 under D-024's line for GPT-2 124M and 4.2 times for Gemma 3 270M.
 
-**SP1's own part of a request** is then the smallest compressed proof, 1.606 s on M12's third machine (measured),
-plus the verifier's gas at that machine's rate: 7.85 s for GPT-2 124M and 9.71 s for Gemma 3 270M (projected).
-With M14's two figures the same sum was 2.6 to 3.7 s for GPT-2 124M; this design's counts more than double it. On an
-H200 SP1's smallest proof is not measured (Q28). With the verifier's gas derived again from the slice's units
-(below), with one instance a lookup argument, SP1's own part is 13.81 s for GPT-2 124M and 17.54 s for Gemma 3 270M;
-section 7 uses these.
+**SP1's own part of a request** is then the smallest compressed proof, 1.606 s on M12's third machine (measured), plus
+the verifier's gas at that machine's rate: 7.85 s for GPT-2 124M and 9.71 s for Gemma 3 270M (projected). With M14's two
+figures the same sum was 2.6 to 3.7 s for GPT-2 124M; this design's counts more than double it. On an H200 SP1's
+smallest proof was not measured when this was written (Q28); milestone M16 measured it (section 7). With the verifier's
+gas derived again from the slice's units (below), with one instance a lookup argument, SP1's own part is 13.81 s for
+GPT-2 124M and 17.54 s for Gemma 3 270M; section 7 uses these.
 
 ### Derived again from the slice's units (M15)
 
@@ -691,6 +692,29 @@ of magnitude from a rate measured on the same card, and it compares no two prove
 | lookups are batched so that fewer bytes move a lookup | the largest term falls |
 | rate 1/4 | 1.32 x the time at the peak rates |
 
+### Timed on two cards: milestone M16
+
+Roadmap item 13 timed the passes on one L40S and one H200 on 7 Dec 2026 (UTC)
+([`../research/runs/M16-cards.md`](../research/runs/M16-cards.md)): the bench of `crates/tensor-gpu`, each pass checked
+bit for bit on the card against the host's code before it was timed. `python3 -I model/m16_cards.py` takes each part
+of this section's estimate again from the time the bench measured for its unit, times the same counts. What the bench
+does not time, the witness's other operations and the lookups' bytes, stays at the serving run's share of the card's
+peak rates, which is an assumption and not a bound. SP1's own part takes the smallest proof measured on each machine.
+
+| GPT-2 124M's full request, one instance a lookup argument | The L40S | The H200 | Grade |
+|---|---|---|---|
+| The tensor proof; of it, not timed | 15.57 s; 5.750 s | 13.33 s; 6.394 s | projected |
+| SP1's smallest proof on the machine | 1.788 s; the control, 1.113 times M12's third machine | 2.669 s; no control | measured; the ratio derived |
+| SP1's own part; in all | 13.99 s; 29.56 s | 14.87 s; 28.20 s | projected |
+| The multiple of serving; with every side padded; with boxes | 1,117; 1,834; 2,248 times | 2,760; 4,461; 5,689 times | projected |
+
+The tensor proof is far shorter than this section's estimate at the serving run's share, since the units the bench
+measured take less time than that share gave them. SP1's own part, priced in section 4, is now about half of each
+total, so the form of the lookup arguments (Q35) moves the multiple as much as the passes do. Gemma 3 270M on the L40S:
+1,047, 1,681 and 1,985 times in the same three forms (projected). B's stop rule (D-025), over 20,000 times serving on
+every card timed, is not met. No full request was proved: each pass ran alone, on synthetic input, once on each card;
+a whole request on a card is roadmap item 14.
+
 ## 8. The first slice: milestone M15
 
 **What is proved.** Product 5 of block 0 of GPT-2 124M and what follows it, to the output of GELU, on `T` positions:
@@ -920,7 +944,10 @@ tensor proof would be checked by the zkVM's own aggregation and not by guest cod
 both programs to another zkVM, and build B needs no such interface, since its verifier is ordinary guest code with
 two of SP1's precompiles. C would matter if SP1's own part were what limits a request. At 13.81 s of the L40S's
 264.6 s for GPT-2 124M, with one instance a lookup argument, it is not; of the H200's 102.2 s it is a larger share,
-which Q28 has to measure first, and in the forms the slice's code gives it is 21.72 to 43.74 s (section 7). C
+which Q28 had to measure first, and in the forms the slice's code gives it is 21.72 to 43.74 s (section 7). With
+the passes timed (milestone M16, section 7) the tensor proof is projected at 15.57 s on that L40S, and SP1's own part,
+13.99 s there and 14.87 s on the H200, is about half of each request's total: C, or a verifier that holds fewer lookup
+instances (Q35), matters more than this section found. C
 reopens with D-024's condition: if SP1 offers a way to verify an outside proof in its recursion.
 
 ## 10. What was read, and whose ideas these are
@@ -949,9 +976,9 @@ were not found in what was read; they may well exist elsewhere.
 
 | Open | Question |
 |---|---|
-| How fast the prover is on a card | Q26: this note's estimate is projected; the first slice counted the work a unit on a CPU, and roadmap item 13 times the cards |
+| How fast the prover is on a card | Q26: this note's estimate is projected; the first slice counted the work a unit on a CPU; roadmap item 13 timed the passes on two cards (M16, section 7); a whole request on a card is item 14 |
 | Whether WHIR replaces the opening | Q27 |
-| SP1's smallest proof on an H200 | Q28 |
+| SP1's smallest proof on other cards | Q28: measured once on an H200 in M16, 2.669 s |
 | The degree of the extension | Q30 |
 | Cells cut to the weights file, and the width of a cell | Q31 |
 | Boxes for the full requests, and their cost in claims | Q32 |

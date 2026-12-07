@@ -311,6 +311,21 @@ class Projection(unittest.TestCase):
                 self.assertEqual(sum(ln.startswith("RESULT device") for ln in lines), devices)
                 self.assertIn("-- GPT-2 124M on this L40S", self.printed(self.write(record([("NVIDIA L40S", lines)]))))
 
+    def test_the_gpu_hours_are_the_machines_lifetimes_summed(self):
+        # 6 min 0 s, 8 min 30 s and 20 min 6 s, typed here: 0.100 + 0.1417 + 0.335 = 0.5767 GPU-hours
+        lines = ['MACHINE card="NVIDIA L40S" created=2026-12-07T20:28:00Z released=2026-12-07T20:34:00Z run=none',
+                 'MACHINE card="NVIDIA L40S" created=2026-12-07T20:34:30Z released=2026-12-07T20:43:00Z run=card1',
+                 'MACHINE card="NVIDIA H200" created=2026-12-07T20:39:00Z released=2026-12-07T20:59:06Z run=card2']
+        text = record([("NVIDIA L40S", card_lines("NVIDIA L40S", 1e14, smallest=2.0))])
+        out = self.printed(self.write(text + "## The machines\n\n```\n" + "\n".join(lines) + "\n```\n"))
+        self.assertIn("NVIDIA L40S 0.100 (no run used); NVIDIA L40S 0.142 (card1); NVIDIA H200 0.335 (card2); "
+                      "in all 0.577, of the cap of 2", out)
+        self.assertNotIn("GPU-hours", self.printed(self.write(text)))      # no MACHINE line, no such line
+        backwards = lines[0].replace("released=2026-12-07T20:34:00Z", "released=2026-12-07T20:27:00Z")
+        with self.assertRaises(SystemExit) as stop:
+            m.main([self.write(text + "\n" + backwards + "\n")])
+        self.assertIn("released before it was created", str(stop.exception))
+
     def test_no_record_yet_is_not_an_error(self):
         was = m.DEFAULT_RECORD
         m.DEFAULT_RECORD = os.path.join(self.dir.name, "none.md")
@@ -318,7 +333,7 @@ class Projection(unittest.TestCase):
             out = io.StringIO()
             with redirect_stdout(out):
                 self.assertEqual(m.main([]), 0)
-            self.assertIn("no record of the cards yet", out.getvalue())
+            self.assertIn("no record of the cards (", out.getvalue())
         finally:
             m.DEFAULT_RECORD = was
 

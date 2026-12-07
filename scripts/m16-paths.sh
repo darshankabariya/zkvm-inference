@@ -22,7 +22,7 @@ M16_BENCH_PATHS=(
 M16_M5_LEAVE_OUT=(
   docs plan research specs model spike release attachments .github
   crates/tensor crates/tensor-guest crates/tensor-host crates/tensor-gpu crates/README.md
-  tests/stage4 tests/m14 tests/README.md
+  tests/stage4 tests/m14 tests/m16 tests/README.md
   scripts/m14-exit-test.sh scripts/m15-exit-test.sh scripts/m16-bundle.sh scripts/m16-gpu.sh scripts/m16-local.sh
   scripts/m16-paths.sh scripts/test-all.sh
   README.md RESULTS.md BUILDING.md INTEGRATION.md ADDING-A-MODEL.md CONTRIBUTING.md SECURITY.md CHANGELOG.md
