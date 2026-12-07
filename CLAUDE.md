@@ -72,7 +72,7 @@ file was made must be able to follow it.
 | `docs/` | research only: question, baseline, designs, prior art, choice of zkVM, open questions, sources, FAQ; `docs/figures/` from `model/figures.py` |
 | `specs/` | SPEC-0001 (the claim), SPEC-0002 (the check, Draft), SPEC-0003 (integer GPT-2), SPEC-0004 (integer Gemma 3, Draft). A change to any integer needs a new semantics identifier. |
 | `plan/` | `ROADMAP.md` (Now, Next, Later; the README's "Next" column summarises it, changed in the same pull request), `DECISIONS.md`, `ARCHITECTURE.md` (its "Data flow" numbers the guests' comments), `BUILD-PLAN.md` (a pointer to the milestone plans in git) |
-| `research/` | `log.md` (what was done and found, newest last), `evidence/` (readings of primary sources), `runs/` (one record per milestone exit test, M16's named `M16-cards.md`, plus `serving-time.md`, `M8-64x64.md`, `M12-full-requests.md`, `M15-q34-rerun.md`, `M15-review-rerun.md`, `adapter-rehearsal.md`, `rtx-pro-6000-gpt2.md`) |
+| `research/` | `log.md` (what was done and found, newest last), `evidence/` (readings of primary sources), `runs/` (one record per milestone exit test, M16's named `M16-cards.md`, plus `serving-time.md`, `M8-64x64.md`, `M12-full-requests.md`, `M15-q34-rerun.md`, `M15-review-rerun.md`, `M15-q35-rerun.md`, `adapter-rehearsal.md`, `rtx-pro-6000-gpt2.md`) |
 | `model/` | the scripts that derive every figure from the records |
 | `convert/` | Python: converters, NumPy and float references, fidelity reports, the Python oracle of the check |
 | `crates/` | the Rust prover; `crates/README.md` describes it |
@@ -164,9 +164,10 @@ the guest's file and the hash of its verifying key; a proof verifies only agains
   measured unit times and, for the work the bench did not time, on the serving run's share of a card's peak rates; one
   of `model/stage4_b.py` is at that share throughout. The share is an assumption and not a bound: say so beside each
   multiple, with the L40S's control or the H200's lack of one.
-- The verifier's gas of build B derived again depends on the form of the lookup arguments (Q35). Quote it with its
-  form: the figure for one instance an argument only with "which no code has built", and beside it the two forms
-  the slice's code gives. Never write that the gas is under D-024's line without the form.
+- The verifier's gas of build B derived again depends on the form of the lookup arguments. Quote it with its form:
+  the figure for one instance an argument as the form the slice's verifier runs since Q35 (one tree; a full
+  request's is projected, its segments at the leaves priced by an assumption), and beside it the two forms the
+  slice's code gave before Q35. Never write that the gas is under D-024's line without the form.
 - The stop rule on the guest's units is read on the units M14 measured. The fold's 3.54 is over a price of the note,
   not over a unit of M14.
 

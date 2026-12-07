@@ -61,9 +61,10 @@ model/           the cost model: model.py (baseline), designs.py (design estimat
                  the cells and lookups of a request, the commitment on each card, the verifier's gas
                  from M14's unit costs and again from M15's (since Q34, from the units of M15's exit
                  test run again, research/runs/M15-q34-rerun.md; since 8 Dec 2026 in three forms of
-                 the lookup arguments), a projected time on each card from the counts of M15's prover
-                 (those of the exit test's third run, research/runs/M15-review-rerun.md), and the first
-                 slice; --check holds docs/07-stage4-build-b.md to it, and the deciding figures in
+                 the lookup arguments, and since Q35 from the units and stages of the run after it,
+                 research/runs/M15-q35-rerun.md, whose lookup argument is one tree), a projected time
+                 on each card from the counts of M15's prover (those of the run after Q35, held to the
+                 exit test's third run, research/runs/M15-review-rerun.md), and the first slice; --check holds docs/07-stage4-build-b.md to it, and the deciding figures in
                  RESULTS.md, plan/ROADMAP.md, plan/DECISIONS.md and docs/05-open-questions.md to the
                  sentences it writes), m16_cards.py (roadmap item 13: the projected time of a full
                  request on each card
@@ -575,7 +576,7 @@ python3 -I model/m12_stage2.py --touched  # what milestone M12 touched, by area,
 python3 -I model/m12_stage2.py --proofs   # the proofs of milestone M12 on its one machine: the control, the two GPU servers, a batch of eight, the full requests
 python3 -I model/m13_precompile.py  # milestone M13: SP1's 256-bit multiply-add in place of the check's sums, and the projection for a dedicated table (RESULTS.md)
 python3 -I model/m14_verifier.py   # milestone M14: the unit costs of a proof verifier in SP1's guest, and the gas of verifying a full request of each model (RESULTS.md, docs/02)
-python3 -I model/m15_slice.py      # milestone M15, build B's first slice, from its record: the CPU prover, the guest by stage, its units against M14's, the prover's counts (RESULTS.md, docs/07); with research/runs/M15-q34-rerun.md as argument, the same after Q34, and with research/runs/M15-review-rerun.md the third run
+python3 -I model/m15_slice.py      # milestone M15, build B's first slice, from its record: the CPU prover, the guest by stage, its units against M14's, the prover's counts (RESULTS.md, docs/07); with research/runs/M15-q34-rerun.md as argument, the same after Q34, and with research/runs/M15-review-rerun.md the third run, with research/runs/M15-q35-rerun.md the fourth, after Q35
 python3 -I model/stage4_b.py       # roadmap item 9, build B of Stage 4: the field, the cells, the commitment, the verifier's gas, a projected time on each card, the first slice (docs/07); --check holds that note to it, and its deciding figures in four more documents to the sentences the script writes
 python3 -I model/m16_cards.py      # roadmap item 13, milestone M16: the projected time of a full request on each card from the bench's times, and the rental's GPU-hours (research/runs/M16-cards.md)
 python3 -I model/adapter_rehearsal.py  # the benchmark adapter's rehearsal on one H200: GPU-hours of the prove and of item 6's starts (research/runs/adapter-rehearsal.md)

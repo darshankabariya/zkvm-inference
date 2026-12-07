@@ -28,7 +28,9 @@ bench ran at and multiplied by the full request's count of the same unit (derive
 What the bench does not time is taken as model/stage4_b.py takes it, at the share of the datasheet's rates that
 the serving run reached; SP1's own part is the smallest compressed proof measured on the card (Q28), or where
 none was, the figure model/stage4_b.py uses, plus the verifier's gas at M12's rate, with the lookup arguments
-in the form model/stage4_b.py takes for its estimate (one instance an argument, which no code has built; Q35).
+in the form model/stage4_b.py takes for its estimate (one instance an argument, the form the slice's verifier
+runs since Q35), derived from the slice's units and stages after Q35 (research/runs/M15-q35-rerun.md). M16's
+record gives the figures of its date, from the gas derived before Q35.
 Every unit time is measured; every count is derived; the sum is projected: it assumes each pass's time grows
 with its count of units, that the passes add, and that the bench's kernels, written to be read and not tuned,
 take what the prover's would. A synthetic input is timed, not a request. Nothing here predicts another card.
@@ -265,23 +267,25 @@ def baseline():
         u = V.unit_costs(runs)
         rec = M15.parse(M15.DEFAULT_RECORD)
         M15.check(rec, M15.DEFAULT_RECORD)
-        now = M15.parse(M15.RERUN_RECORD)
-        M15.check(now, M15.RERUN_RECORD)
-        last = M15.after_review(M15.COUNTS_RECORD, rec, now)
+        q34 = M15.parse(M15.RERUN_RECORD)
+        M15.check(q34, M15.RERUN_RECORD)
+        last = M15.after_review(M15.COUNTS_RECORD, rec, q34)
+        now = M15.after_q35(M15.Q35_RECORD, last, q34)
+        inst_line = B.lookup_fit(B.m15_units(u, M15.units(q34)), q34)
         plans = {model: B.plan(model) for model in B.MODELS}
         cells = {model: B.print_cells(pl) for model, pl in plans.items()}
         machine3 = M13.machine3()
-        again, _ = B.print_rederived(u, B.m15_units(u, M15.units(now)), now, plans, machine3)
+        again, _ = B.print_rederived(u, B.m15_units(u, M15.units(now)), now, plans, machine3, inst_line)
         small = B.smallest_proof()
     s = rec["sizes"][M15.SIZES[-1]]
     hidden = s["results"] // s["T"]
     serving = {("L40S", model): (machine3[model][1], "measured, M12's third machine") for model in B.MODELS}
     serving["H200", "gpt2"] = (B.SERVING_H200["gpt2"], "asserted: the inference-proofs benchmark, release v1.0, "
                                                       "4 Dec 2026; not reproduced")
-    return {"plans": plans, "cells": cells, "counts": M15.per_unit(last), "serving": serving,
+    return {"plans": plans, "cells": cells, "counts": M15.per_unit(now), "serving": serving,
             "share": {model: B.serving_share(plans[model], machine3[model][1]) for model in B.MODELS},
             "gas_s": {model: again[model]["seconds"] for model in B.MODELS}, "small": small,
-            # the verifier's gas at M12's rate with the lookup arguments in the forms the slice built
+            # the verifier's gas at M12's rate with the lookup arguments in the forms the slice built before Q35
             "forms_s": {model: {form: f["seconds"] for form, f in again[model]["forms"].items()}
                         for model in B.MODELS},
             # and the cells of each form over the estimate's: more only where every side is padded

@@ -262,8 +262,8 @@ class Projection(unittest.TestCase):
     def test_the_form_of_the_lookup_arguments_is_said_beside_each_multiple(self):
         text = self.printed(self.two_cards())
         self.assertEqual(text.count("with one instance an argument"), 3)
-        self.assertEqual(text.count("with the slice's form all through, every side padded"), 3)
-        self.assertEqual(text.count("with the slice's verifier on the design's boxes"), 3)
+        self.assertEqual(text.count("with the slice's form before Q35, all through: every side padded"), 3)
+        self.assertEqual(text.count("with the slice's verifier before Q35, on the design's boxes"), 3)
         self.assertGreater(self.base["forms_s"]["gpt2"]["padded"], self.base["gas_s"]["gpt2"])
         # every side padded is more cells, and the tensor proof is taken as that many times its time
         more = self.base["forms_cells"]["gpt2"]

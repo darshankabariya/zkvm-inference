@@ -56,6 +56,9 @@ Q35_RECORD = os.path.join(ROOT, "research", "runs", "M15-q35-rerun.md")
 # The phases of the prover that Q35 changed: the lookup argument, and the native verification, which runs the
 # verifier.
 Q35_PHASES = ("lookup argument", "verification, natively")
+# The challenge that tags the tables (crates/tensor/prove/src/prover.rs, `eps`) is drawn after gamma and delta, before
+# the lookup argument's phase begins: one more call of Poseidon2 in the commitment of the request.
+Q35_CHALLENGES = {"commitment of the request": 1}
 UNIT_DRIFT = 5e-3
 # By how much of itself a count of additions in the extension may differ between two records made before that
 # change (what the threads' split moved it by), and by how much of itself it may be lower after it (each part
@@ -236,7 +239,9 @@ def after_q35(path, counted, before):
     check(new, path)
     for t in SIZES:
         for phase in PHASES:
-            if phase not in Q35_PHASES and new["counts"][t, phase] != counted["counts"][t, phase]:
+            want = dict(counted["counts"][t, phase])
+            want["poseidon2"] += Q35_CHALLENGES.get(phase, 0)
+            if phase not in Q35_PHASES and new["counts"][t, phase] != want:
                 raise SystemExit(f"{path}: the prover's counts ({phase}, {t:,d} positions) are not those of the run "
                                  "after the review; Q35 changed only the lookup argument and the verifier")
         if new["public"][t] != before["public"][t] or new["data"][t] != before["data"][t]:

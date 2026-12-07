@@ -2837,3 +2837,69 @@ does. On the laptop (Apple clang 17, libc++) the check passed before and passes 
 `<new>` first and uses `new` in a kernel fails with the old stub and passes with the new one. Nothing of the bench
 changed: the stub is not in the rental's bundle, and on a card `bench.cu` is built by nvcc with NVIDIA's headers, as
 in M16.
+
+## 8 Dec 2026: Q35, the slice's lookup argument as one tree; the maintainer's decisions on items 14 and 15
+
+**The maintainer's decisions**, the same day, before the work. Q35 first, in at most two working days: if it works,
+item 14 builds its form; if not, item 14 builds the better of the slice's two forms (every side padded; boxes) and
+says why. Items 14 and 15 are of GPT-2 124M only: nothing of Gemma 3 270M is built, rented for or measured in them,
+and its program does not change. D-024's line does not stop items 14 and 15: the verifier's gas is recorded with the
+form of its lookup arguments, and the fourth condition proposed under D-025 earlier that day is not taken. Items 14 and
+15 together have a cap of 10 GPU-hours; a local run of up to 4 hours needs no further decision. They are recorded
+under D-025 (`plan/DECISIONS.md`) and in the roadmap: items 14 and 15 move into Now, and the README's "Next" column
+names GPT-2 124M's full request first and Gemma 3 270M's after it.
+
+- **What was built** (commits `ab93b73` and `1bc3644`). The slice's verifier (`crates/tensor/verify`) checks one
+  tree of fractions over its 25 sets of leaves, where it checked 25 trees. `lookup_layout` places them as a
+  commitment's segments are placed, longest first, each at a place that is a multiple of its length, and pads the
+  vector to a power of two with leaves of numerator 0 and denominator 1. A lookup into a table and that table's rows
+  carry its tag, the table's number times a challenge ε drawn after γ and δ, so that a tuple of one table does not
+  stand in for one of another. The root's numerator must be 0 and its denominator other than 0; at the leaves the
+  sum over the segments, each value times the factor of its place, plus the padding's share, must be what the last
+  layer left. Domain `U`'s segments are read without their tags, so the zero-check is unchanged. The batching
+  computes the factors over the high variables of its point once for all its claims (`eq_high`). The prover makes
+  the same tree; the proof's format has version 2. `crates/tensor/prove/tests/checks.rs` makes each new check fire,
+  and `crates/tensor-host/src/tamper.rs` expects the root's message for the nine cases that change a lookup or a
+  count.
+- **The exit test run again** (`research/runs/M15-q35-rerun.md`; 193 s on the laptop; 0 GPU-hours). It passed, and
+  the 21 tamper cases were refused. The guest's lookup stage measured 0.53 times what it did after Q34 at both
+  sizes, its batching 0.82 times, the whole guest 0.983 and 0.981 times; the proofs are 12,928 and 17,856 bytes
+  smaller. The guest is a new program, a test program and never a recorded one; neither recorded program changed.
+- **The prediction against the measurement.** The line of the 25 instances (1,987 PGU an instance-layer, 100,129
+  PGU fixed) predicted the tree at 375,520 and 513,413 PGU; it measured 1.18 times that at both sizes. That line
+  spread over the instances the work each layer does once, its two challenges and the equality polynomial of its
+  point. *Decided:* a full request's lookup arguments in the form of one tree are priced with the tree's own line,
+  6,646 PGU a layer and 69,882 PGU fixed; the slice's two earlier forms keep the line of the 25 instances, which is
+  how their code ran (`model/stage4_b.py`, `print_rederived`).
+- **Decided: a full request's segments.** The slice's tree has 25 segments, and their work at the leaves is in the
+  line's fixed part; a full request's trees have a segment for each lookup column of each box, 6,766 for GPT-2 124M
+  and 8,471 for Gemma 3 270M. Each segment beyond 25 an argument is priced at three of M15's folds
+  (`SEGMENT_FOLDS`): two products at the leaves and its share of the high variables' factors. An assumption: it is
+  4.4 % of GPT-2 124M's gas and 4.1 % of Gemma 3 270M's (`python3 -I model/stage4_b.py`), and item 14's verifier
+  measures it.
+- **Decided: the prover's counts.** Section 7's estimate takes the prover's counts a unit of work from the run after
+  Q35 (`M15.per_unit` of that record), the prover as it now is. Its lookup argument makes 38.78 products and 57.50
+  additions in the extension a leaf, where the 25 instances made 29.87 and 42.21: it computes the leaves left over,
+  and its table of the equality polynomial spans each whole layer. The estimate is the worse for it. A prover that
+  skips the padding is left open under Q35; it changes the prover's work and not the verifier's.
+- **Decided: how the record is held** (`model/m15_slice.py`, `after_q35`). The prover's counts outside the lookup
+  argument and the native verification are exactly those of the run after the review, but for one more call of
+  Poseidon2 in the commitment of the request, for ε (`Q35_CHALLENGES`); the data, the roots and the tamper rows are
+  those of the record after Q34. Each unit may move by 0.5 % of itself (`UNIT_DRIFT`): their code did not change,
+  but the program around it did, and the rounds measured 0.06 to 0.33 % more (a round of degree 2 779.251 PGU,
+  where it was 776.676); the paths, leaves, fold and multiply-add measured what they did. The scripts' tests hold
+  each of these rules (`tests/stage4/test_stage4_b.py`, `Third` and `Current`).
+- **What moved** (projected; `python3 -I model/stage4_b.py`, `python3 -I model/m16_cards.py`). The verifier's gas
+  for a full request with one instance an argument: 1.05 x 10^8 PGU for GPT-2 124M and 1.40 x 10^8 for Gemma 3 270M,
+  where the line of the 25 instances had given 1.06 x 10^8 and 1.40 x 10^8 earlier that day. The slice's two earlier
+  forms: 0.57 and 1.20 of D-024's line for GPT-2 124M, 1.01 and 1.51 for Gemma 3 270M (were 0.58 and 1.22, 1.04 and
+  1.54). Section 7, at the serving run's share: 8,246, 7,359 and 15,021 times (were 7,987, 7,118 and 14,102); the
+  goal needs 1.98 %, 2.13 % and 3.84 % of the peak rates (were 1.91 %, 2.05 % and 3.58 %). M16's projection: 1,114
+  and 2,752 times for GPT-2 124M on the L40S and the H200, where M16's record gives 1,117 and 2,760; the record keeps
+  its figures, and the documents give both.
+- **Documents.** The note (its summary, sections 1, 4, 7, 8, 9 and 11), `RESULTS.md`, Q25, Q26, Q28 and Q35, the
+  roadmap, D-025, the README's "Next" column, `CLAUDE.md` (the rule on quoting the gas, and the list of records),
+  `BUILDING.md` and `crates/README.md`. `scripts/test-all.sh` and CI run `model/m15_slice.py` on the new record.
+- **Open:** a prover that skips the padding; the work of a full request's segments, priced by an assumption; a
+  tamper case of a lookup into one table paid by a row of another, which is what the tags are for and which no case
+  tried. No security claim: nothing here says that the tags or the tree are sound.
