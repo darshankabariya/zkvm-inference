@@ -54,7 +54,11 @@ model/           the cost model: model.py (baseline), designs.py (design estimat
                  and the projection for a dedicated inner-product table; with --sp1 DIR it counts SP1's key
                  files), m14_verifier.py (milestone M14: the unit costs of the pieces of a proof verifier
                  in SP1's guest, from the record of its runs, and the gas of verifying a full request of
-                 each model, for two opening costs), adapter_rehearsal.py (the benchmark adapter's
+                 each model, for two opening costs), stage4_b.py (roadmap item 9: build B of Stage 4,
+                 the bounds of every value against three fields, the cells and lookups of a request,
+                 the commitment on each card, the verifier's gas from M14's unit costs, a projected
+                 time on each card, and the first slice; --check holds docs/07-stage4-build-b.md to
+                 it), adapter_rehearsal.py (the benchmark adapter's
                  rehearsal on one H200, item 6 of the roadmap: its GPU-hours, from its record),
                  rtx_pro_6000.py (GPT-2 124M's control on one RTX PRO 6000 beside machine 3 of M12: times,
                  permits, the gate), public.py (the figures that README.md and INTEGRATION.md state, each
@@ -90,8 +94,9 @@ tests/           data for the tests of the integer GPT-2 and of the check: the p
                  m5/, the tests of the scripts of M5, and serving/, those of model/serving.py (see
                  tests/README.md); since M10 the same kinds of data for the second architecture, each
                  file with gemma3 in its name; since M12 seven more requests of 16 + 16 tokens and a
-                 second request of 512 + 512 tokens for each model, for the batches; m13/ and m14/, the
-                 tests of model/m13_precompile.py and model/m14_verifier.py
+                 second request of 512 + 512 tokens for each model, for the batches; m13/, m14/ and
+                 stage4/, the tests of model/m13_precompile.py, model/m14_verifier.py and
+                 model/stage4_b.py
 patches/         since M12: the patch to SP1's GPU server that the rented machine applies to SP1's source
                  before it builds the server (the file's first lines say what it changes and under
                  which licence SP1 is released); nothing here is built from it
@@ -513,6 +518,7 @@ python3 -I model/m12_stage2.py --touched  # what milestone M12 touched, by area,
 python3 -I model/m12_stage2.py --proofs   # the proofs of milestone M12 on its one machine: the control, the two GPU servers, a batch of eight, the full requests
 python3 -I model/m13_precompile.py  # milestone M13: SP1's 256-bit multiply-add in place of the check's sums, and the projection for a dedicated table (RESULTS.md)
 python3 -I model/m14_verifier.py   # milestone M14: the unit costs of a proof verifier in SP1's guest, and the gas of verifying a full request of each model (RESULTS.md, docs/02)
+python3 -I model/stage4_b.py       # roadmap item 9, build B of Stage 4: the field, the cells, the commitment, the verifier's gas, a projected time on each card, the first slice (docs/07); --check holds that note to it
 python3 -I model/adapter_rehearsal.py  # the benchmark adapter's rehearsal on one H200: GPU-hours of the prove and of item 6's starts (research/runs/adapter-rehearsal.md)
 python3 -I model/rtx_pro_6000.py   # GPT-2 124M on one RTX PRO 6000 beside machine 3 of M12: the control, its GPU permits, the gate (research/runs/rtx-pro-6000-gpt2.md)
 python3 -I model/public.py --check  # the figures of README.md and INTEGRATION.md, each from a record, and that they stand there

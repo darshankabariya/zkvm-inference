@@ -50,7 +50,7 @@ QUICK=0
 
 step() { printf '\n=== %s\n' "$*"; }
 
-step "1/18 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py, m12_stage2.py, m13_precompile.py, m14_verifier.py, adapter_rehearsal.py, rtx_pro_6000.py); the figures of README.md and INTEGRATION.md are those of the records (model/public.py --check), and the four figures of README.md are what model/figures.py draws from them"
+step "1/18 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py, m12_stage2.py, m13_precompile.py, m14_verifier.py, stage4_b.py, adapter_rehearsal.py, rtx_pro_6000.py); the figures of README.md and INTEGRATION.md are those of the records (model/public.py --check), the four figures of README.md are what model/figures.py draws from them, and the figures of docs/07-stage4-build-b.md are those of model/stage4_b.py (--check)"
 python3 -I model/model.py >/dev/null
 python3 -I model/designs.py >/dev/null
 python3 -I model/m0_sp1.py >/dev/null
@@ -75,6 +75,7 @@ python3 -I model/m12_stage2.py --touched >/dev/null
 python3 -I model/m12_stage2.py --proofs >/dev/null
 python3 -I model/m13_precompile.py >/dev/null
 python3 -I model/m14_verifier.py >/dev/null
+python3 -I model/stage4_b.py --check >/dev/null
 python3 -I model/adapter_rehearsal.py >/dev/null
 python3 -I model/rtx_pro_6000.py >/dev/null
 python3 -I model/public.py --check >/dev/null
@@ -132,7 +133,7 @@ step "8/18 the guest in SP1's executor, in mode plain and in mode checked, equal
 python3 -I model/guest_loops.py >/dev/null
 echo "ok: model/guest_loops.py reads the guest's disassembly"
 
-step "9/18 the verifier on files that are no proofs and on forged ones, and its comparison of claims; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/m12_proofs.py on a made-up record; model/m13_precompile.py and model/m14_verifier.py on a made-up record and on their records; model/serving.py on made-up lines and the serving scripts; the tracked guest programs against program.txt (crates/verifier, tests/m5, tests/m13, tests/m14, tests/serving, tests/programs)"
+step "9/18 the verifier on files that are no proofs and on forged ones, and its comparison of claims; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/m12_proofs.py on a made-up record; model/m13_precompile.py and model/m14_verifier.py on a made-up record and on their records; model/stage4_b.py, its bounds, gadgets, counts and estimate; model/serving.py on made-up lines and the serving scripts; the tracked guest programs against program.txt (crates/verifier, tests/m5, tests/m13, tests/m14, tests/stage4, tests/serving, tests/programs)"
 (cd crates/verifier && cargo test --release)
 # The second verifier (milestone M10) is the same sources, by symbolic links, built with the program
 # file of the second guest: the same tests must pass in it.
@@ -142,6 +143,7 @@ python3 -I tests/m5/test_m5_proof.py
 python3 -I tests/m5/test_m12_proofs.py
 python3 -I tests/m13/test_m13_precompile.py
 python3 -I tests/m14/test_m14_verifier.py
+python3 -I tests/stage4/test_stage4_b.py
 python3 -I tests/serving/test_serving.py
 python3 -I tests/programs/test_programs.py
 

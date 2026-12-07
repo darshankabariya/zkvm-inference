@@ -1,7 +1,8 @@
 # SPEC-0001. What an accepted proof states
 
-Status: **Draft**, 20 Nov 2026; the batched claim of sections 2, 3 and 9 added at milestone M12, 28 Nov 2026. Not
-reviewed. It makes no security claim. Its purpose is to pin down what the project is trying to prove so that designs
+Status: **Draft**, 20 Nov 2026; the batched claim of sections 2, 3 and 9 added at milestone M12, 28 Nov 2026;
+section 10, the model commitment for build B, added on 7 Dec 2026 and not built. Not reviewed. It makes no security
+claim. Its purpose is to pin down what the project is trying to prove so that designs
 can be compared against the same statement.
 
 ## 1. Parties
@@ -146,3 +147,52 @@ file, the passes of the check over the weight matrices (`SPEC-0002`, section 10)
 pays per proof. A batch spreads them over its requests. The measured figures are in
 `research/runs/M12-exit-test.md`. Whether a benchmark counts a proof of several requests is that benchmark's
 rule; what the inference-proofs documents say about it is in `research/evidence/benchmark-batching.md`.
+
+## 10. For build B: the model commitment
+
+**Draft of 7 Dec 2026. Not built.** The two recorded programs keep the model commitment of sections 2 and 9, the
+SHA-256 of the weights file (`plan/DECISIONS.md`, D-009), and their claims, until a program of build B is recorded.
+Build B is the tensor proof made beside the zkVM that the guest verifies (`plan/DECISIONS.md`, D-024 and D-025); how
+it is built is in `docs/07-stage4-build-b.md`. This section makes no security claim.
+
+**Why the commitment changes.** A guest of build B does not read the weights: it verifies a proof that opens a
+commitment to them. Hashing the weights file in the guest for every request, as D-009 has it, would by itself cost
+more prover gas than D-024 allows the whole verifier (`research/runs/M14-exit-test.md`).
+
+**What is published for a model: three values.**
+
+| Value | Bytes | What it is | Who can compute it |
+|---|---|---|---|
+| `H` | 32 | SHA-256 of the weights file, the commitment of D-009 | anyone with the file, with `sha256sum` |
+| `R` | 32 | the root of the tensor commitment to the weights: the Merkle root over the encoded arrays of the file, laid out in a fixed order, with the constants the proof takes from them | anyone with the file, with a script of this repository; it uses no secret and no randomness |
+| `id` | a short string | the identifier of the commitment and its version: field, code, rate, hashes and the order of the arrays. Another parameter or another order is another identifier, and another `R` | written down with the program |
+
+`R` is defined only for a valid weights file (`SPEC-0003`, section 5.3, and `SPEC-0004`, section 5.3): whoever
+computes `R` checks the file first, since the proof relies on the ranges a valid file keeps.
+
+**The claim of build B.** The encoding of section 9 with a new version number. There is one encoding at a time:
+the version says which.
+
+| Field | Bytes |
+|---|---|
+| version | 4: the number 3 |
+| mode | 4: a new value for build B; how the guest computed, not what is claimed |
+| model commitment | 32: `R` |
+| the rest | as in section 9 |
+
+The guest reads `R` from the claim and verifies the tensor proof against it. The guest is the verifier of one
+commitment and one layout, so `id` is fixed by the program: another `id` is another program, with another verifying
+key. The verifier of the SP1 proof checks what it checks today: the program, exit code 0, and the public values
+byte for byte against the claim it expects, which now holds the `R` it expects.
+
+**What a proof of build B states about the model.** The statement of section 3, where "the committed integer
+model" is the model whose arrays `R` commits to, under the semantics identifier of the claim.
+
+**What it does not state.** Anything about `H`. That `R` and `H` are of one file is checked outside the proof:
+whoever has the file computes both from it, once per model. Whoever has no file relies on whoever published the
+three values. `H` stays published so that a file can be checked against it with a standard tool, at no prover gas.
+
+**Open.** The exact string of `id`; the script that computes `R`; whether a proof, made once per model, that `H`
+and `R` are of one file is worth making (it is not planned). They are settled with the first program of build B
+that is recorded, not by the first slice (`docs/07-stage4-build-b.md`, section 8), whose guest is a test program
+with a claim of its own.

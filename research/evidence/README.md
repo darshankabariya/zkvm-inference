@@ -13,6 +13,7 @@ are the collector's arithmetic and are labelled as such.
 | `jolt-findings.md` | Jolt at `fe1cc67`: instruction set, memory, trace length | partial: stops before proof system and throughput |
 | `airbender-notes.md` | ZKsync Airbender at `0decdcd`: design, circuit widths, limits, published rates | notes extracted by hand |
 | `crosscut-findings.md` | ethproofs data and the Ethereum Foundation's zkEVM benchmark runs | partial: the sections on machine learning inside zkVMs and on overhead statements were not written |
+| `stage4-b-readings.md` | read on 7 Dec 2026 for roadmap item 9 (build B of Stage 4): how eight provers, seven of them of model inference, choose their field, commitment, lookups and kernels, each with its commit and licence; the papers the design rests on; NVIDIA's datasheets of the L40S and the H200 as printed; the benchmark's serving time of GPT-2 124M on an H200. No speed of any proof system is given | written by hand from two automated readings; it says per source what was read and what was not |
 | `integer-schemes.md` | published integer-only schemes for transformers, looked at on 21 Nov 2026 for decision D-008 (milestone M1) | a short look, written by hand: abstract pages, and the text of two papers; it says per source what was read |
 
 How they were made: automated readers worked from public sources only, with instructions to quote exactly,
