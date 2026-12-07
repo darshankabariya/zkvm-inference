@@ -95,8 +95,9 @@ MODELS = {"gpt2": "GPT-2 124M", "gemma3": "Gemma 3 270M"}
 KOALABEAR, MERSENNE61, GOLDILOCKS = V.PRIMES["kb4"], V.PRIMES["m61"], V.PRIMES["gl2"]
 FIELDS = (("KoalaBear, 2^31 - 2^24 + 1", KOALABEAR), ("2^61 - 1", MERSENNE61),
           ("Goldilocks, 2^64 - 2^32 + 1", GOLDILOCKS))
-OFFSET = 1 << 63                  # added to a signed value before it is cut into cells
+OFFSET = 1 << 63                  # the largest power of two added to a signed value before it is cut into cells
 ROOM = OFFSET - (1 << 32)         # a value with its rounding term stays below this in magnitude
+MARGIN = 1 << 32                  # four cells name one integer only if the offset less the bound is at least this
 # The values of the two specifications that are never negative: they need no offset, only to be below the
 # modulus. Named as the models' scripts name them; any other value is taken as signed.
 NEVER_NEGATIVE = ("sum_j c[j]^2", "sum_j x[j]^2", "var", "ms", "sum_j e[j]", "e[j] * inv", "inv x (the sum")
@@ -269,7 +270,8 @@ def print_field():
     print(f"   why a quotient and a remainder are not enough: Goldilocks' modulus over 2^40 is "
           f"{GOLDILOCKS / (1 << 40):,.2f}, so a quotient moved by about 2^24 = {example:,d} still satisfies "
           f"x = q * 2^40 + rem in the field; a clamp to 2^24 does not see it. The cells below hold the whole "
-          f"of x + 2^63 instead")
+          f"of x + half + a power of two instead: 2^63 for the widest values, and for the others the least "
+          f"power of two above the bound that keeps the cells to one integer (offset())")
     return fits
 
 
@@ -281,13 +283,28 @@ def limbs(bound):
     return max(1, -(-bound.bit_length() // LIMB))
 
 
-def rounding(bound, shift=None):
-    """rshr of a value x with |x + half| <= bound: x + half + offset is cut into cells, the offset the least
-    power of two above the bound; one cell is split where the shift falls, unless the shift is a fixed
-    multiple of 16. (cells, lookups, identities)."""
+def offset(bound):
+    """(the power of two added to a signed value x with |x + half| <= bound, the cells of the sum Z): the least
+    power of two above the bound, and the next one where Z takes four cells and the least one is less than 2^32
+    above the bound. The cells then name Z and no other integer (docs/07-stage4-build-b.md, section 1). With
+    three cells or fewer, Z and the integer the cells name are both below 2^48, under the modulus. With four,
+    the integer is below 2^64 and Z lies from 2^32 to 2^64 - 2^32: Z + p is 2^64 or more, and Z - p is
+    negative."""
     if bound >= ROOM:
         sys.exit(f"a rounded value of magnitude {bound:,d} is not below 2^63 - 2^32")
-    n = limbs((2 << bound.bit_length()) - 1)
+    two = 1 << bound.bit_length()
+    if limbs(2 * two - 1) > 3 and two - bound < MARGIN:
+        two <<= 1
+    n = limbs(2 * two - 1)
+    if n > 4 or (n == 4 and not (two - bound >= MARGIN and two + bound <= (1 << 64) - MARGIN)):
+        sys.exit(f"a rounded value of magnitude {bound:,d}: no offset keeps its cells to one integer")
+    return two, n
+
+
+def rounding(bound, shift=None):
+    """rshr of a value x with |x + half| <= bound: x + half + offset(bound) is cut into cells; one cell is split
+    where the shift falls, unless the shift is a fixed multiple of 16. (cells, lookups, identities)."""
+    n = offset(bound)[1]
     split = 0 if (shift is not None and shift % LIMB == 0) else 1
     return n + split, n + split, 1
 
@@ -446,8 +463,10 @@ def plan(model):
     norms = sum(d["count"] for d in domains if "Norm" in d["name"] or "norms" in d["name"])
     if model == "gemma3":
         norms += 2 * M10.L                                    # the norms of the queries and of the keys
+    # Gemma 3's queries and keys have a norm of their own; GPT-2's have none.
     square_rounds = sum(d["count"] * V.log2_ceil(d["padded"]) for d in domains
-                        if "Norm" in d["name"] or "norms" in d["name"] or d["name"].startswith(("queries", "keys")))
+                        if "Norm" in d["name"] or "norms" in d["name"]
+                        or (model == "gemma3" and d["name"].startswith(("queries", "keys"))))
     per_block, once = WEIGHT_CLAIMS[model]
     exception = limbs(OFFSET - 1)                              # cells of an exception: a number below 2^63
     rows = RANGE_ROWS + s["tables"]["exp"] + s["tables"]["gelu"] + EXCEPTIONS
@@ -633,10 +652,12 @@ def opening_built(m, cells, height=HEIGHT_LOG):
 
 
 def verifier(u, pl, field=CHOICE, leaf="sha256", rate_log=RATE_LOG, height=HEIGHT_LOG, packing="boxes",
-             cell_factor=1, built=False):
+             cell_factor=1, built=False, lookup=None):
     """{item: PGU} of verifying the tensor proof of the plan in SP1's guest, and the proof's bytes. With
     `built`, the openings are counted as the slice's verifier makes them and priced with M15's units, which
-    `u` then holds (m15_units)."""
+    `u` then holds (m15_units). With `lookup`, a form of LOOKUP_FORMS and the line of lookup_fit(), the lookup
+    arguments are counted as the slice's verifier runs one (lookup_work) and priced by that line; without it,
+    by M14's count of their rounds alone."""
     f, mul = FIELD[field], u["multiply_add", field, V.LARGE]
     read = u["byte", "poseidon2-words", V.BIG]
     items, nbytes = {}, 0
@@ -648,9 +669,16 @@ def verifier(u, pl, field=CHOICE, leaf="sha256", rate_log=RATE_LOG, height=HEIGH
     zero = sum(d["count"] * V.log2_ceil(d["padded"]) for d in pl["domains"])
     items["zero-checks"] = zero * round_cost(u, field, ZERO_DEGREE)
     nbytes += zero * (ZERO_DEGREE + 1) * f["ext"]
-    lookup = sum(blocks * a * V.argument_rounds(leaves * cell_factor, 0) for blocks, _, a, leaves in pl["pieces"])
-    items["lookup arguments"] = lookup * round_cost(u, field, 3)
-    nbytes += lookup * 4 * f["ext"]
+    if lookup is None:
+        rounds3, layers = sum(blocks * a * V.argument_rounds(leaves * cell_factor, 0)
+                              for blocks, _, a, leaves in pl["pieces"]), 0
+        items["lookup arguments"] = rounds3 * round_cost(u, field, 3)
+    else:
+        form, line = lookup
+        rounds3, layers, arguments = lookup_work(pl, form, cell_factor)
+        items["lookup arguments"] = (rounds3 * round_cost(u, field, 3) + layers * line["layer"]
+                                     + arguments * line["fixed"])
+    nbytes += (rounds3 + layers) * 4 * f["ext"]            # a round's four values; an instance-layer's four
     boxes = (lambda d: 1) if packing == "padded" else (lambda d: d["boxes"])
     groups = sum(2 * d["count"] * boxes(d) for d in pl["domains"])
     on_request = sum(2 * d["count"] * boxes(d) * d["cells"] * cell_factor for d in pl["domains"])
@@ -673,8 +701,9 @@ def verifier(u, pl, field=CHOICE, leaf="sha256", rate_log=RATE_LOG, height=HEIGH
     items["the claim read and committed"] = pl["claim_bytes"] * (
         u["byte", "touch", V.BIG] + u["omitted"] + u["byte", "sha256", V.BIG])
     items["the proof's input rows left out of SP1's report"] = nbytes * u["omitted"]
-    return items, nbytes, {"zero_rounds": zero, "lookup_rounds": lookup, "claims": claims, "on_request": on_request,
-                           "on_weights": on_weights, "n_r": n_r, "n_w": n_w}
+    return items, nbytes, {"zero_rounds": zero, "lookup_rounds": rounds3, "instance_layers": layers,
+                           "claims": claims, "on_request": on_request, "on_weights": on_weights, "n_r": n_r,
+                           "n_w": n_w}
 
 
 def m15_units(u, m):
@@ -734,11 +763,99 @@ def slice_ratios(u15, rec):
     return out
 
 
-def rederive(u15, pl, ratios):
-    """{item: PGU} of the full request derived again: the items priced with M15's units (openings as built),
-    each times its stage's ratio where above 1 (derived; projected for a full request)."""
-    items, nbytes, _ = verifier(u15, pl, built=True)
-    return {k: v * max(1.0, ratios[STAGE[k]][0]) for k, v in items.items()}, items, nbytes
+# The slice's lookup argument as its verifier runs it (crates/tensor/verify/src/layout.rs, `instances` and
+# `size_log`): 25 instances, each (how many, the size it grows with, layers beyond that). 14 of the hidden
+# units (11 range lookups, the clamp's exception, GELU, the branch's exception), 2 range lookups of the
+# activations, the row's shift, 4 range lookups of the exceptions and their table, then the tables of ranges
+# (2^17 rows), of GELU (2^14) and of shifts (2^5).
+SLICE_INSTANCES = ((14, "t", 12), (2, "t", 10), (1, "t", 0), (5, "e", 0), (1, None, 17), (1, None, 14), (1, None, 5))
+
+# The forms of a full request's lookup arguments that the gas is derived for (docs/05-open-questions.md, Q35).
+# The first is how section 3 counts the arguments, and what the estimate of section 7 takes: no code has built
+# it. The slice built the second kind.
+LOOKUP_FORMS = (
+    ("one", "one instance an argument, a tree over all its leaves, as section 3 counts the arguments"),
+    ("padded", "the slice's form, an instance for each lookup column of each domain, every side padded"),
+    ("boxes", "the slice's form with boxes, an instance for each lookup column of each box"),
+)
+
+
+def slice_lookup_work(log_t, log_e):
+    """(rounds of degree 3, instance-layers) of the slice's lookup argument (verifier.rs, `gkr`): layer k has
+    one sumcheck of k rounds, and for each instance of more than k layers four values that the verifier reads,
+    takes into the transcript and combines."""
+    sizes = [more + {"t": log_t, "e": log_e, None: 0}[grows] for n, grows, more in SLICE_INSTANCES for _ in range(n)]
+    top = max(sizes)
+    return top * (top - 1) // 2, sum(sizes)
+
+
+def lookup_fit(u15, rec):
+    """The slice's lookup stage as a line in its instance-layers: {"layer": PGU an instance-layer, "fixed": PGU
+    an argument, "sizes": [(positions, the stage's PGU, rounds, instance-layers)]}. The stage's gas at the
+    slice's two sizes, less its rounds at the measured round of degree 3 (derived: two sizes, two unknowns, so
+    nothing holds the line but the stage's calls of Poseidon2, three a round and three an instance-layer)."""
+    r3, k = u15["round", CHOICE, 3, "poseidon2"], M15.STAGES.index("lookup argument")
+    sizes = []
+    for positions in SLICE_POSITIONS:
+        g = rec["guest"][positions]
+        rounds, layers = slice_lookup_work(V.log2_ceil(positions), rec["sizes"][positions]["log_e"])
+        calls = g[k]["poseidon2"] - g[k - 1]["poseidon2"]
+        if not 0 <= calls - 3 * (rounds + layers) < 100:
+            sys.exit(f"the slice's lookup stage at {positions:,d} positions made {calls:,d} calls of Poseidon2, "
+                     f"not three for each of its {rounds} rounds and {layers} instance-layers and under 100 "
+                     f"more: SLICE_INSTANCES is not the layout of the verifier that made the record")
+        sizes.append((positions, g[k]["gas_of_stage"], rounds, layers))
+    (_, g1, r1, l1), (_, g2, r2, l2) = sizes
+    layer = ((g2 - r2 * r3) - (g1 - r1 * r3)) / (l2 - l1)
+    fixed = g1 - r1 * r3 - l1 * layer
+    if layer <= 0 or fixed < 0:
+        sys.exit("the slice's lookup stage does not grow with its instance-layers")
+    return {"layer": layer, "fixed": fixed, "sizes": sizes}
+
+
+def box_logs(dims):
+    """log2 of the places of each box of a tensor, cut as sizes() cuts it."""
+    if dims[0] == "pairs":
+        _, t, window, heads = dims
+        side = V.log2_ceil(t // GRID)
+        return [2 * side + k for _ in range(looked_at(t, window)[1]) for k in range(heads.bit_length())
+                if heads >> k & 1]
+    logs = [0]
+    for d in dims:
+        logs = [x + k for x in logs for k in range(d.bit_length()) if d >> k & 1]
+    return logs
+
+
+def lookup_work(pl, form, cell_factor=1):
+    """(rounds of degree 3, instance-layers, arguments) of a full request's lookup arguments in a form of
+    LOOKUP_FORMS, each argument run as the slice's verifier runs its own (slice_lookup_work). In the slice's two
+    forms the instances of a domain are its lookups a place, one more for a table's own side, and one for a
+    row's values, which the slice looks up as one tuple; an argument has the layers of the largest domain. These
+    are readings of a verifier that does not exist (projected)."""
+    arguments = sum(blocks * a for blocks, _, a, _ in pl["pieces"])
+    if form == "one":
+        depths = [(blocks * a, V.log2_ceil(leaves * cell_factor)) for blocks, _, a, leaves in pl["pieces"]]
+        return sum(n * d * (d - 1) // 2 for n, d in depths), sum(n * d for n, d in depths), arguments
+    layers = top = 0
+    for d in pl["domains"]:
+        logs = [V.log2_ceil(d["padded"])] if form == "padded" else box_logs(d["dims"])
+        if form == "boxes" and (len(logs) != d["boxes"] or sum(1 << x for x in logs) != d["boxed"]):
+            sys.exit(f"{d['name']}: box_logs() does not cut it as sizes() does")
+        instances = 1 if d["name"].startswith("values of a row") else (
+            d["lookups"] * cell_factor + (d["kind"] == "tables"))
+        layers += d["count"] * instances * sum(logs)
+        top = max(top, max(logs))
+    return arguments * top * (top - 1) // 2, layers, arguments
+
+
+def rederive(u15, pl, ratios, line, form=LOOKUP_FORMS[0][0]):
+    """{item: PGU} of the full request derived again: the items priced with M15's units (openings as built; the
+    lookup arguments by their rounds and instance-layers in `form`, at the line of lookup_fit()), each of the
+    others times its stage's ratio where above 1 (derived; projected for a full request). Then the items as
+    priced, the proof's bytes, and what each item was multiplied by."""
+    items, nbytes, _ = verifier(u15, pl, built=True, lookup=(form, line))
+    times = {k: 1.0 if k == "lookup arguments" else max(1.0, ratios[STAGE[k]][0]) for k in items}
+    return {k: v * times[k] for k, v in items.items()}, items, nbytes, times
 
 
 def smallest_proof():
@@ -1088,32 +1205,59 @@ def print_rerun(u, before, units_now, rec, now):
 def print_rederived(u, u15, rec, plans, rate):
     """Section 4 derived again from the slice's units (M15), and its stop rule."""
     ratios = slice_ratios(u15, rec)
+    line = lookup_fit(u15, rec)
+    r3 = u15["round", CHOICE, 3, "poseidon2"]
     print("== 4, derived again from the slice's units (M15, measured): the openings as the slice's verifier makes "
-          "them, every item priced with M15's units, then times what its stage of the slice's guest measured over "
-          "that price where above 1 (derived; projected for a full request)")
+          "them, every item priced with M15's units; the lookup arguments by their rounds and their "
+          "instance-layers; each other item times what its stage of the slice's guest measured over its price "
+          "where above 1 (derived; projected for a full request)")
     for positions, stages in slice_priced(u15, rec).items():
         print(f"   the slice at {positions:,d} positions, by stage of its guest, measured against priced: "
               + "; ".join(f"{stage} {got:,.0f} against {priced:,.0f} ({got / priced:.2f})"
                           for stage, (got, priced) in stages.items()))
+    print("   the slice's lookup stage as its verifier runs it (25 instances): "
+          + "; ".join(f"at {positions:,d} positions {gas:,d} PGU, {rounds} rounds of degree 3 "
+                      f"({rounds * r3 / gas * 100:.0f} % of the stage at the measured {r3:,.1f} PGU a round) and "
+                      f"{layers} instance-layers" for positions, gas, rounds, layers in line["sizes"])
+          + f"; as a line in the instance-layers, {line['layer']:,.0f} PGU an instance-layer and "
+          f"{line['fixed']:,.0f} PGU fixed an argument (derived: two sizes, two unknowns; its price by rounds "
+          f"alone, above, does not grow as the stage does)")
     out = {}
     for model, pl in plans.items():
-        again, priced, nbytes = rederive(u15, pl, ratios)
+        again, priced, nbytes, times = rederive(u15, pl, ratios, line)
         before = verifier(u, pl)[0]
         total = sum(again.values())
-        print(f"-- {pl['name']}: {total:,.0f} PGU = {V.sci(total)}, {total / sum(before.values()):.2f} times section "
-              f"4's {V.sci(sum(before.values()))}; the proof {nbytes / 1e6:.2f} MB; {V.band(total)}, "
+        rounds3, layers, arguments = lookup_work(pl, LOOKUP_FORMS[0][0])
+        print(f"-- {pl['name']}, with {LOOKUP_FORMS[0][1]} ({arguments} arguments, {rounds3:,d} rounds, {layers:,d} "
+              f"instance-layers): {total:,.0f} PGU = {V.sci(total)}, {total / sum(before.values()):.2f} times "
+              f"section 4's {V.sci(sum(before.values()))}; the proof {nbytes / 1e6:.2f} MB; {V.band(total)}, "
               f"{V.BANDS[0] / total:.1f} times under the line; {total * rate[model][0]:.2f} s at M12's rate "
               f"(projected, if proving time follows prover gas)")
         for k in again:
             print(f"      {k:<50} M14's units {before[k]:>12,.0f}; M15's {priced[k]:>12,.0f}; "
-                  f"times {max(1.0, ratios[STAGE[k]][0]):.2f}: {again[k]:>12,.0f}")
+                  f"times {times[k]:.2f}: {again[k]:>12,.0f}")
+        forms = {}
+        for form, what in LOOKUP_FORMS[1:]:
+            other, _, other_bytes, _ = rederive(u15, pl, ratios, line, form)
+            rounds3, layers, _ = lookup_work(pl, form)
+            forms[form] = {"total": sum(other.values()), "lookup": other["lookup arguments"], "layers": layers,
+                           "seconds": sum(other.values()) * rate[model][0]}
+            print(f"      with {what} ({rounds3:,d} rounds, {layers:,d} instance-layers): the lookup arguments "
+                  f"{other['lookup arguments']:,.0f} PGU, in all {sum(other.values()):,.0f} PGU = "
+                  f"{V.sci(sum(other.values()))}, {sum(other.values()) / V.BANDS[0]:.2f} of the line; the proof "
+                  f"{other_bytes / 1e6:.2f} MB (projected)")
         out[model] = {"items": again, "total": total, "seconds": total * rate[model][0], "priced": priced,
-                      "bytes": nbytes, "before": sum(before.values())}
+                      "bytes": nbytes, "before": sum(before.values()), "forms": forms, "times": times}
     for model in MODELS:
         if out[model]["total"] >= V.BANDS[0]:
             sys.exit(f"{MODELS[model]}: the verifier's gas derived again from the slice's units is not under "
                      f"3 x 10^8 PGU; the stop rule of docs/07-stage4-build-b.md, section 8")
-    print("   the stop rule of section 8 on the verifier's gas derived again (over 3 x 10^8 PGU): not met")
+    print("   the stop rule of section 8 on the verifier's gas derived again (over 3 x 10^8 PGU): not met with "
+          "one instance an argument, which no code has built. In the form the slice built, of the line: "
+          + "; ".join(f"{MODELS[model]} " + " and ".join(f"{out[model]['forms'][form]['total'] / V.BANDS[0]:.2f}"
+                                                         for form, _ in LOOKUP_FORMS[1:]) for model in MODELS)
+          + " (padded, with boxes). The outcome rests on how few instances a layer has (Q35)")
+    out["line"] = line
     return out, ratios
 
 
@@ -1229,7 +1373,22 @@ def main(argv):
     over = all(v > LINE for v in at_share.values())
     print(f"   the stop rule of section 8, over {LINE:,d} times serving on both cards at the serving run's share: "
           f"{'met' if over else 'not met'} ("
-          + "; ".join(f"{MODELS[model]} on the {card} {v:,.0f} times" for (card, model), v in at_share.items()) + ")")
+          + "; ".join(f"{MODELS[model]} on the {card} {v:,.0f} times" for (card, model), v in at_share.items())
+          + f"), with {LOOKUP_FORMS[0][1]}")
+    # The same with the lookup arguments in the form the slice built: only SP1's part moves, the gas of the
+    # verifier; the card's work on a lookup argument is counted by its leaves in either form.
+    in_form = {}
+    for form, what in LOOKUP_FORMS[1:]:
+        for (card, model), e in est.items():
+            f = again[model]["forms"][form]
+            other = estimate(plans[model], cells[model], card, e["b"], small + f["seconds"], share[model], counts)
+            in_form[form, card, model] = (small + f["seconds"],
+                                          next(c[3] for c in other["cases"] if c[0] == SCENARIOS[1][0]),
+                                          f["total"] / V.BANDS[0])
+        print(f"   the same with {what} (projected): "
+              + "; ".join(f"{MODELS[model]} on the {card} SP1's part {s:.2f} s, {m:,.0f} times"
+                          + (f" (its gas is {of:.2f} of D-024's line: over it)" if of >= 1 else "")
+                          for (f_, card, model), (s, m, of) in in_form.items() if f_ == form))
     slices = print_slice(u, rec, machine3["gpt2"][0])
 
     # ---- the figures the note quotes ----

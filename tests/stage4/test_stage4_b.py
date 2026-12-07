@@ -63,6 +63,26 @@ class Gadgets(unittest.TestCase):
         with self.assertRaises(SystemExit):
             m.rounding(m.ROOM)
 
+    def test_the_offset_keeps_four_cells_to_one_integer(self):
+        # three cells or fewer: the least power of two above the bound
+        self.assertEqual(m.offset(1000), (1024, 1))
+        self.assertEqual(m.offset(2 ** 43 + 5), (2 ** 44, 3))
+        # four cells: the least power of two if it is 2^32 or more above the bound
+        self.assertEqual(m.offset(m.LINEAR), (2 ** 63, 4))
+        self.assertEqual(m.offset(2 ** 51 + 2 ** 20), (2 ** 52, 4))
+        # and the next one if it is not: Gemma 3's hidden unit, 2^31 * 2^24 less 2^31, with its rounding term
+        bound = m.M1.I32_MAG * m.M10.UP_MAX + (1 << 11)
+        self.assertEqual((1 << bound.bit_length()) - bound, 2 ** 31 - 2 ** 11)
+        self.assertEqual(m.offset(bound), (2 ** 56, 4))
+        self.assertEqual(m.offset(2 ** 60 - 1), (2 ** 61, 4))          # one below a power of two: the next
+        for bound in (1000, 2 ** 43 + 5, m.LINEAR, bound, 2 ** 60 - 1, m.ROOM - 1):
+            two, cells = m.offset(bound)
+            if cells == 4:                                  # Z = x + offset lies from 2^32 to 2^64 - 2^32
+                self.assertGreaterEqual(two - bound, 2 ** 32)
+                self.assertLessEqual(two + bound, 2 ** 64 - 2 ** 32)
+            else:                                           # Z and the cells' integer are below 2^48
+                self.assertLessEqual(two + bound, 2 ** 48)
+
     def test_clamp(self):
         self.assertEqual(m.clamp(4095), (2, 3, 3))                 # one cell, the flag; two lookups, an exception
         self.assertEqual(m.clamp(2 ** 24 - 1), (5, 5, 3))          # two cells each way, the flag
@@ -150,14 +170,72 @@ class Gas(unittest.TestCase):
             self.assertLess(priced, got)
             self.assertGreater(priced / got, 0.85)
 
-    def test_the_rederived_gas_is_no_less_than_its_pricing(self):
-        ratios = m.slice_ratios(self.u15, self.rec)
-        self.assertEqual(set(ratios), set(m.STAGE.values()))
+    def test_the_slices_lookup_argument_is_counted_as_its_verifier_runs_it(self):
+        # crates/tensor/verify/src/layout.rs: 14 instances of 2^(log_t + 12), 2 of 2^(log_t + 10), 1 of 2^log_t,
+        # 5 of 2^log_e, and the tables of 2^17, 2^14 and 2^5; layer k has a sumcheck of k rounds
+        self.assertEqual(sum(n for n, _, _ in m.SLICE_INSTANCES), 25)
+        self.assertEqual(m.slice_lookup_work(4, 0), (16 * 17 // 2, 14 * 16 + 2 * 14 + 4 + 17 + 14 + 5))
+        self.assertEqual(m.slice_lookup_work(4, 0), (136, 292))
+        self.assertEqual(m.slice_lookup_work(10, 0), (231, 394))
+        self.assertEqual(m.slice_lookup_work(10, 12), (231, 394 + 5 * 12))
+
+    def test_the_lookup_line_gives_the_stage_back_at_both_sizes(self):
+        line = m.lookup_fit(self.u15, self.rec)
+        r3 = self.u15["round", "gl2", 3, "poseidon2"]
+        self.assertEqual([s[0] for s in line["sizes"]], [16, 1024])
+        for _, gas, rounds, layers in line["sizes"]:
+            self.assertAlmostEqual(rounds * r3 + layers * line["layer"] + line["fixed"], gas, delta=1e-6)
+            self.assertLess(rounds * r3, 0.25 * gas)       # the rounds are under a quarter of the stage
+        self.assertGreater(line["layer"], r3)              # an instance-layer costs more than a round
+        self.assertGreater(line["fixed"], 0)
+
+    def test_a_full_requests_lookup_arguments_in_the_three_forms(self):
+        gpt2 = m.plan("gpt2")
+        # 14 arguments, each under 2^28 leaves: 27 * 28 / 2 rounds and 28 instance-layers
+        self.assertEqual(m.lookup_work(gpt2, "one"), (14 * 378, 14 * 28, 14))
         for model in m.MODELS:
-            again, priced, _ = m.rederive(self.u15, m.plan(model), ratios)
-            for k in again:
-                self.assertGreaterEqual(again[k], priced[k])
-            self.assertLess(sum(again.values()), m.V.BANDS[0])
+            pl = m.plan(model)
+            one, padded, boxes = (m.lookup_work(pl, form) for form, _ in m.LOOKUP_FORMS)
+            self.assertLess(one[1], padded[1])
+            self.assertLess(padded[1], boxes[1])           # a box is an instance of its own
+            self.assertEqual(one[2], padded[2])
+            self.assertGreater(m.lookup_work(pl, "padded", cell_factor=2)[1], padded[1])
+        self.assertEqual(sorted(m.box_logs((1024, 768))), [18, 19])         # 768 = 512 + 256
+        self.assertEqual(sorted(m.box_logs((512, 50257))), sorted(
+            9 + k for k in range(16) if 50257 >> k & 1))
+        self.assertEqual(len(m.box_logs(("pairs", 1024, None, 12))), m.sizes(("pairs", 1024, None, 12))[3])
+
+    def test_the_rederived_gas_and_what_its_form_decides(self):
+        ratios = m.slice_ratios(self.u15, self.rec)
+        line = m.lookup_fit(self.u15, self.rec)
+        self.assertEqual(set(ratios), set(m.STAGE.values()))
+        under = {}
+        for model in m.MODELS:
+            pl = m.plan(model)
+            for form, _ in m.LOOKUP_FORMS:
+                again, priced, _, times = m.rederive(self.u15, pl, ratios, line, form)
+                for k in again:
+                    self.assertGreaterEqual(again[k], priced[k])
+                self.assertEqual(times["lookup arguments"], 1.0)   # priced by its line, not by a ratio
+                rounds, layers, arguments = m.lookup_work(pl, form)
+                self.assertAlmostEqual(again["lookup arguments"],
+                                       rounds * self.u15["round", "gl2", 3, "poseidon2"] + layers * line["layer"]
+                                       + arguments * line["fixed"], delta=1e-3)
+                under[model, form] = sum(again.values()) < m.V.BANDS[0]
+        # Under D-024's line with one instance an argument; in the form the slice built, GPT-2 124M only when
+        # padded, Gemma 3 270M in neither. Projected: no verifier of a full request exists.
+        self.assertEqual(under, {("gpt2", "one"): True, ("gpt2", "padded"): True, ("gpt2", "boxes"): False,
+                                 ("gemma3", "one"): True, ("gemma3", "padded"): False, ("gemma3", "boxes"): False})
+
+    def test_the_sums_of_squares_are_of_the_norms_alone(self):
+        # GPT-2 124M: two LayerNorms a block on 2^20 padded places, and one of 2^19 before the head. Its queries
+        # and keys have no norm; Gemma 3 270M's have one.
+        self.assertEqual(m.plan("gpt2")["square_rounds"], 24 * 20 + 19)
+        gemma = m.plan("gemma3")
+        with_qk = sum(d["count"] * m.V.log2_ceil(d["padded"]) for d in gemma["domains"]
+                      if d["name"].startswith(("queries", "keys")))
+        self.assertGreater(with_qk, 0)
+        self.assertGreater(gemma["square_rounds"], with_qk)
 
 
 class Time(unittest.TestCase):
@@ -171,6 +249,17 @@ class Time(unittest.TestCase):
         e = m.estimate(pl, n, "L40S", 0.02, 5.0, 0.02, self.counts)
         self.assertAlmostEqual(e["floor"], sum(e["by_lane"].values()))
         self.assertGreater(e["need"][m.GOAL], e["need"][m.LINE])
+        # By hand, with a serving time of 0.02 s, SP1's part 5 s and a share of 2 %: the tensor proof takes the
+        # floor over the share; the multiple is that and SP1's part over the serving time; the goal of 10,000
+        # times leaves 200 s less SP1's 5 s, and the line of 20,000 times 400 s less 5 s.
+        floor = e["floor"]
+        self.assertEqual([round(case[1], 12) for case in e["cases"]], [0.06, 0.02, round(0.02 / 3, 12)])
+        for (_, share, seconds, multiple), k in zip(e["cases"], (3, 1, 1 / 3)):
+            self.assertAlmostEqual(seconds, floor / (0.02 * k), delta=seconds * 1e-12)
+            self.assertAlmostEqual(multiple, (floor / (0.02 * k) + 5.0) / 0.02, delta=multiple * 1e-12)
+        self.assertAlmostEqual(e["need"][m.GOAL], floor / 195.0, delta=1e-15)
+        self.assertAlmostEqual(e["need"][m.LINE], floor / 395.0, delta=1e-15)
+        self.assertEqual((e["budget"], e["sp1"], e["b"]), (200.0, 5.0, 0.02))
         multiples = [case[3] for case in e["cases"]]
         self.assertEqual(multiples, sorted(multiples))            # a smaller share, a larger multiple
         _, _, twice = m.seconds(pl, n, "L40S", self.counts, cell_factor=2)
@@ -227,10 +316,15 @@ class Script(unittest.TestCase):
         self.assertIn("== 1. the field", text)
         self.assertIn("over 20,000 times serving on both cards even at its best: no", text)
         self.assertIn("over 20,000 times serving on both cards at the serving run's share: not met", text)
-        self.assertIn("on the verifier's gas derived again (over 3 x 10^8 PGU): not met", text)
-        self.assertIn("the stop rule on units, after Q34: met, by a fold", text)
-        self.assertNotIn("after Q34: met, by a fold of a pair of the extension, its two values read (3.54 x);",
-                         text)
+        self.assertIn("on the verifier's gas derived again (over 3 x 10^8 PGU): not met with one instance an "
+                      "argument, which no code has built", text)
+        self.assertIn("the stop rule on units, after Q34: not met", text)
+        self.assertIn("as a line in the instance-layers", text)
+        for model in m.MODELS:
+            forms = results["again"][model]["forms"]
+            self.assertEqual(set(forms), {"padded", "boxes"})
+            self.assertGreater(forms["boxes"]["total"], forms["padded"]["total"])
+            self.assertGreater(forms["padded"]["total"], results["again"][model]["total"])
         self.assertEqual(set(results["estimates"]), {("L40S", "gpt2"), ("L40S", "gemma3"), ("H200", "gpt2")})
         if os.path.exists(m.NOTE):
             with redirect_stdout(io.StringIO()) as out:
