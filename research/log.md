@@ -2497,3 +2497,31 @@ No security claim, and no figure of another system's speed.
   the H100's whitepaper.
 - **Open**: the share of a card's datasheet rates that a prover of this kind reaches (Q26), which the estimate
   rests on and nothing here measured; Q27's alternatives; Q30 to Q33.
+
+## 7 Dec 2026: the integer lanes' rates of build B's estimate, from NVIDIA's table of instruction throughput
+
+`model/stage4_b.py` and the note it checks, `docs/07-stage4-build-b.md`, on the branch `card-rates-2026-12-08`.
+Nothing built, nothing measured, no crate or program changed.
+
+- **Why**: the estimate of section 7 took an integer instruction as one of the two operations of a single-precision
+  multiply-add, 128 results a clock cycle a multiprocessor for every kind of instruction. NVIDIA's table of
+  instruction throughput (CUDA C++ Best Practices Guide 13.5, section 12.1.1, Table 5) gives 128 only to 32-bit
+  integer additions; 64 to extended-precision additions, multiplies and multiply-adds, shifts and logical
+  operations; 32 to extended-precision multiply-adds; the same for the L40S (compute capability 8.9) and the H200
+  (9.0). Read 7 Dec 2026; the rows are quoted in `research/evidence/stage4-b-readings.md`, section 3.
+- **Done**: each kind of integer work runs at its own rows (`MIX`, assumptions): a Goldilocks multiplication is 24
+  instructions, 2 multiplies, 6 extended-precision multiply-adds and 16 extended-precision additions; SHA-256 is
+  the 2,296 operations a block of 64 bytes that FIPS 180-4 counts, where the script had 36 a byte. Each row's
+  figure is multiplied by the card's multiprocessors and clock: the L40S 142 at 2,520 MHz (an inference from the
+  Ada whitepaper, and a clock derived from the datasheet's single-precision rate, since the datasheet prints none),
+  the H200 132 at 1,980 MHz (the H100 SXM5's, an assumption). The script stops if these miss a datasheet's
+  single-precision rate by more than 0.5 %. All rates stay asserted.
+- **Found** (projected): the time at the peak rates goes from 3.49 to 4.30 s for GPT-2 124M on the L40S, from 5.62
+  to 6.92 s for Gemma 3 270M on the L40S, and from 1.37 to 2.48 s for GPT-2 124M on the H200, where the integer
+  lanes are now 79 % of it. At the serving run's share the multiples go from 5,726, 5,139 and 6,283 to 6,988, 6,273
+  and 10,759 times serving; the share that meets 10,000 times from about 1.4 % to 1.68 %, 1.82 % and 2.63 %. At its
+  best the estimate is 2,256 to 4,101 times serving: not over 20,000 times on both cards, so item 9's stop rule does
+  not fire. KoalaBear with the same cells now takes 3.48 s against 4.30 s, so it would be the cheaper field only
+  with fewer than 1.24 times the cells (1.23 before).
+- **Open**: how many instructions a Goldilocks multiplication and SHA-256 take on a card, which `MIX` assumes (Q26);
+  roadmap item 13 times them.

@@ -32,18 +32,22 @@ What is derived, in this order:
 5. A first estimate of the tensor prover's time on each card (projected). The work is counted in three
    lanes: 8-bit multiply-accumulates on the tensor cores, instructions on the 32-bit integer lanes, bytes
    moved through the card's memory. The counts per cell and per lookup are assumptions of this script, each
-   named in COST. The rates are NVIDIA's datasheet figures (asserted). The time at the datasheet rates is a
-   floor that no program reaches; the estimate is that time divided by the share of the datasheet rates a
-   prover reaches, which is not known. One measured share stands beside it: what the serving run of M12's
-   third machine reached of that card's datasheet rate.
+   named in COST, and so is the mix of instructions of each kind of integer work (MIX). The rates are
+   NVIDIA's (asserted), here called the peak rates: the datasheets for memory and the tensor cores; for the
+   integer lanes, the rate of each kind of instruction in NVIDIA's table of instruction throughput (TABLE5),
+   times the card's multiprocessors and clock. The time at the peak rates is a floor that no program
+   reaches; the estimate is that time divided by the share of the peak rates a prover reaches, which is not
+   known. One measured share stands beside it: what the serving run of M12's third machine reached of that
+   card's datasheet rate.
 
 6. The first slice (milestone M15): its cells and the gas the same counts predict for its verifier.
 
-Grades: M14's unit costs and M12's times are measured; the datasheet figures and the serving time of the
-inference-proofs benchmark are asserted; the counts and the gas are derived; every time of the tensor prover
-is projected. No security claim: no parameter here is claimed to give any level of security, and the number
-of queries is SP1's formula copied to count what a verifier opens and for nothing else. Nothing of build B
-exists; no figure here was measured on a tensor prover. No figure here compares the speed of two provers.
+Grades: M14's unit costs and M12's times are measured; the datasheet figures, NVIDIA's table of instruction
+throughput and the serving time of the inference-proofs benchmark are asserted; the counts and the gas are
+derived; every time of the tensor prover is projected. No security claim: no parameter here is claimed to give
+any level of security, and the number of queries is SP1's formula copied to count what a verifier opens and for
+nothing else. Nothing of build B exists; no figure here was measured on a tensor prover. No figure here compares
+the speed of two provers.
 Gemma 3 270M is Google's model, released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms);
 scripts/m10-setup.sh downloads it, and whoever runs that script is bound by them.
 """
@@ -99,26 +103,65 @@ TOKEN_USES = 4                    # the tokens enter twice in the embedding and 
 CLAIM_BYTES = 4 * 6 + 32 + 16     # the claim of SPEC-0001, section 9, without its tokens
 
 # ---- 5. the cards (asserted: NVIDIA's datasheets, as research/evidence/stage4-b-readings.md quotes them) ----
+# "sms" and "clock" give the integer lanes' rates with TABLE5. The L40S's datasheet prints 18,176 CUDA cores
+# and no clock: 142 multiprocessors of 128 cores (the Ada whitepaper, V2.02, Appendix C, which lists the L40,
+# the same 18,176 cores, as 142 multiprocessors), and the clock derived from its single-precision rate, two
+# operations a core a cycle. The H200's datasheet prints neither: those of the H100 SXM5 in the H100
+# whitepaper, V1.04, Table 3 (132 multiprocessors; 1,980 MHz, the boost clock for single precision) are
+# taken, an assumption that main() checks against the H200's datasheet rate in single precision.
 CARDS = {
     "L40S": {"name": "NVIDIA L40S", "memory": 48e9, "bandwidth": 864e9, "int8": 733e12, "fp32": 91.6e12,
-             "bf16": 362.05e12, "note": "datasheet 3110647, FEB24; the figures without sparsity"},
+             "bf16": 362.05e12, "sms": 142, "clock": 91.6e12 / (2 * 18176),
+             "note": "datasheet 3110647, FEB24; the figures without sparsity",
+             "sm_note": "18,176 CUDA cores on the datasheet, 128 a multiprocessor (the Ada whitepaper, V2.02); "
+                        "the clock derived from the datasheet's single-precision rate; it prints no clock"},
     "H200": {"name": "NVIDIA H200", "memory": 141e9, "bandwidth": 4.8e12, "int8": 3958e12 / 2, "fp32": 67e12,
-             "bf16": 1979e12 / 2,
+             "bf16": 1979e12 / 2, "sms": 132, "clock": 1.98e9,
              "note": "datasheet 3512650, NOV24, preliminary; it prints the tensor rates with sparsity only, "
-                     "and half of each is taken here, as the H100 whitepaper prints for the same figures"},
+                     "and half of each is taken here, as the H100 whitepaper prints for the same figures",
+             "sm_note": "the H100 SXM5's, H100 whitepaper V1.04, Table 3: the H200's datasheet prints neither; "
+                        "an assumption"},
+}
+# NVIDIA, CUDA C++ Best Practices Guide 13.5 (last updated 2 Nov 2026), section 12.1.1, Table 5: results a clock
+# cycle a multiprocessor, the same for compute capabilities 8.9 (the L40S) and 9.0 (the H200). Read 7 Dec 2026;
+# research/evidence/stage4-b-readings.md quotes the rows (asserted).
+TABLE5 = {
+    "fp32": 128,     # 32-bit floating-point add, multiply, multiply-add
+    "add": 128,      # 32-bit integer add, subtract
+    "add_x": 64,     # 32-bit integer extended-precision add, extended-precision subtract, 3-operand addition
+    "mad": 64,       # 32-bit integer multiply, multiply-add
+    "mad_x": 32,     # 32-bit integer extended-precision multiply-add (footnote 6 of the row above)
+    "shift": 64,     # 32-bit integer shift
+    "logic": 64,     # 32-bit bitwise AND, OR, XOR
+}
+# The instructions of one unit of each kind of integer work, by the row of TABLE5 it runs at: assumptions of
+# this script, as COST, except SHA-256's, which are the operations of its specification counted.
+MIX = {
+    # a Goldilocks multiplication: the 64 x 64-bit product from eight 32-bit multiplies, two plain and six
+    # that carry, then sixteen additions and subtractions with carry for the carries and the reduction modulo p
+    "gl_mul": {"mad": 2, "mad_x": 6, "add_x": 16},
+    "gl_add": {"add_x": 4},          # a 64-bit addition with its carry, and p taken off if it overflows
+    # a KoalaBear multiplication: a 32 x 32-bit product, both halves, and a Montgomery reduction; an addition
+    "kb_mul": {"mad": 4, "add": 4},
+    "kb_add": {"add": 2},
+    # SHA-256 on a block of 64 bytes, FIPS 180-4, section 6.2.2: each of 64 rounds 7 additions, 6 rotations
+    # and 13 logical operations; each of 48 words of the message schedule 3 additions, 4 rotations, 2 shifts
+    # and 4 exclusive ors; 8 additions at the end. A rotation is taken as one instruction at the shift rate.
+    "sha256_block": {"add": 64 * 7 + 48 * 3 + 8, "shift": 64 * 6 + 48 * 6, "logic": 64 * 13 + 48 * 4},
+    # one call of SP1's Poseidon2, for the tree's levels: its field is 31 bits, so its products are plain
+    "poseidon2": {"mad": 6000},
+    "cell": {"shift": 8, "logic": 8},    # cutting a value into a cell: shifts and masks
+    "lookup": {"add": 8},                # one addition into the table's count of uses
 }
 # What one unit of each kind of work costs on a card: assumptions of this script, to be replaced by counts
-# measured on the first slice. An instruction is one 32-bit integer operation of one core.
+# measured on the first slice.
 COST = {
-    "cell_instr": 16,             # cutting a value into a cell: shifts and masks
     "cell_bytes": 4,              # a cell is written once and read once, 2 bytes each time
-    "lookup_instr": 8,            # one addition into the table's count of uses
     "lookup_bytes": 8,
     "encode_passes": 4,           # times an encoding reads and writes its 16 bytes a cell
-    "sha256_instr_byte": 36,      # 64 rounds and the message schedule over a block of 64 bytes
-    "poseidon2_instr": 6000,      # one call, for the tree's levels
-    "ext_mul": 100,               # a multiplication in the extension: three in Goldilocks and additions
-    "ext_add": 8,
+    "ext_mul_muls": 3,            # a multiplication in the extension: three in Goldilocks and seven additions
+    "ext_mul_adds": 7,
+    "ext_add_adds": 2,            # an addition in the extension: two in Goldilocks
     "zero_muls_cell": 16,         # multiplications in the extension a cell, over all rounds of a zero-check
     "zero_bytes_cell": 40,
     "lookup_muls": 43,            # asserted: ePrint 2023/1284, section 3.3, a term of the fractional sum
@@ -132,9 +175,6 @@ COST = {
     "state_bytes_row": 96,        # SHA-256's state and buffer, kept for each row while columns are encoded
     "reserve_bytes": 4e9,
 }
-# Instructions of one butterfly of an encoding: a multiplication in the field and two additions. Goldilocks:
-# 24 and 4 each. KoalaBear: 8 and 2 each. (Assumptions, as COST.)
-BUTTERFLY = {"gl2": 32, "kb4": 12}
 SERVING_H200 = {"gpt2": 0.010218473472005208}    # asserted: GPU-seconds a reply, inference-proofs release v1.0
 SCENARIOS = (("three times the share the serving run reached", 3.0), ("the share the serving run reached", 1.0),
              ("a third of it", 1 / 3))
@@ -637,39 +677,67 @@ def print_verifier(u, pl, rate):
 # ---------------------------------------------------------------------------------------------------------
 # 5. the tensor prover on a card
 
+def mix(*terms):
+    """The instructions of a sum of units of integer work, by row of TABLE5: terms are (count, {row: n})."""
+    out = {}
+    for count, unit in terms:
+        for row, k in unit.items():
+            out[row] = out.get(row, 0) + count * k
+    return out
+
+
+def cycles(instructions):
+    """Clock cycles of one multiprocessor that instructions by row of TABLE5 take at the table's rates."""
+    return sum(k / TABLE5[row] for row, k in instructions.items())
+
+
+EXT_MUL = mix((COST["ext_mul_muls"], MIX["gl_mul"]), (COST["ext_mul_adds"], MIX["gl_add"]))
+EXT_ADD = mix((COST["ext_add_adds"], MIX["gl_add"]))
+BUTTERFLY = {"gl2": mix((1, MIX["gl_mul"]), (2, MIX["gl_add"])),        # a multiplication and two additions
+             "kb4": mix((1, MIX["kb_mul"]), (2, MIX["kb_add"]))}
+
+
+def integer_rate(card, row):
+    """Instructions a second of one row of TABLE5 on a card: results a cycle a multiprocessor, times the
+    multiprocessors and the clock (asserted)."""
+    return TABLE5[row] * CARDS[card]["sms"] * CARDS[card]["clock"]
+
+
 def rates(card):
-    """A card's three lanes at its datasheet figures: 8-bit multiply-accumulates a second on the tensor cores
-    (two operations each), instructions a second on the integer lanes (taken as one for each of the two
-    operations of a single-precision multiply-add), bytes a second through its memory."""
+    """A card's three lanes: 8-bit multiply-accumulates a second on the tensor cores (two operations each, the
+    datasheet's), cycles a second of the integer lanes (the multiprocessors times the clock: an instruction
+    takes 1/TABLE5[row] of a cycle of one), bytes a second through its memory (the datasheet's)."""
     c = CARDS[card]
-    return {"tensor": c["int8"] / 2, "lanes": c["fp32"] / 2, "memory": c["bandwidth"]}
+    return {"tensor": c["int8"] / 2, "lanes": c["sms"] * c["clock"], "memory": c["bandwidth"]}
 
 
 def work(pl, n, cell_factor=1.0, field=CHOICE, rate_log=RATE_LOG):
-    """[(part, {lane: amount})] of proving the plan: multiply-accumulates, instructions, bytes."""
+    """[(part, {lane: amount})] of proving the plan: multiply-accumulates, cycles of a multiprocessor, bytes."""
     N, K, c = n["boxed"] * cell_factor, n["lookups"] * cell_factor, COST
     h = committed(n["boxed"])["h"]
     code = FIELD[field]["bytes"] << rate_log                  # bytes of codeword a cell
-    encode = {"lanes": N * (h + rate_log) * (1 << (rate_log - 1)) * BUTTERFLY[field],
+    encode = {"lanes": N * (h + rate_log) * (1 << (rate_log - 1)) * cycles(BUTTERFLY[field]),
               "memory": N * code * 2 * c["encode_passes"]}
     return [
         ("the forward pass and its cells", {
             "tensor": pl["macs"] * c["digits_cell"] * c["digits_weight"],
-            "lanes": N * c["cell_instr"] + K * c["lookup_instr"],
+            "lanes": cycles(mix((N, MIX["cell"]), (K, MIX["lookup"]))),
             "memory": N * c["cell_bytes"] + K * c["lookup_bytes"]}),
         ("the commitment: encoding", encode),
         ("the commitment: hashing", {
-            "lanes": N * code * c["sha256_instr_byte"] + 2 * committed(n["boxed"])["rows"] * c["poseidon2_instr"],
+            "lanes": cycles(mix((N * code / 64, MIX["sha256_block"]),
+                                (2 * committed(n["boxed"])["rows"], MIX["poseidon2"]))),
             "memory": N * code}),
-        ("zero-checks", {"lanes": N * c["zero_muls_cell"] * c["ext_mul"], "memory": N * c["zero_bytes_cell"]}),
+        ("zero-checks", {"lanes": N * c["zero_muls_cell"] * cycles(EXT_MUL), "memory": N * c["zero_bytes_cell"]}),
         ("lookup arguments", {
-            "lanes": K * (c["lookup_muls"] * c["ext_mul"] + c["lookup_adds"] * c["ext_add"]),
+            "lanes": K * cycles(mix((c["lookup_muls"], EXT_MUL), (c["lookup_adds"], EXT_ADD))),
             "memory": K * c["lookup_bytes_argument"]}),
         ("matrix-product sumchecks", {
             "tensor": c["digits_field"] * (pl["weights"] * c["digits_weight"] + pl["hints"] * c["digits_cell"])}),
         ("batching, and the rows the queries open", {
             "tensor": N * c["small_rounds"] * 2 * c["digits_field"] * c["digits_cell"],
-            "lanes": encode["lanes"] + N * 8, "memory": encode["memory"] + N * 2 * c["small_rounds"]}),
+            "lanes": encode["lanes"] + N * cycles(EXT_ADD),
+            "memory": encode["memory"] + N * 2 * c["small_rounds"]}),
     ]
 
 
@@ -681,16 +749,44 @@ def seconds(pl, n, card, cell_factor=1.0, field=CHOICE, rate_log=RATE_LOG):
     return parts, by_lane, sum(by_lane.values())
 
 
+ROW_NAMES = {"add": "additions", "add_x": "extended-precision additions", "mad": "multiplies and multiply-adds",
+             "mad_x": "extended-precision multiply-adds", "shift": "shifts", "logic": "logical operations"}
+
+
 def print_cards():
     print("== 5. the tensor prover on a card: a first estimate of its time (projected)")
+    print("   NVIDIA's table of instruction throughput (asserted: CUDA C++ Best Practices Guide 13.5, section "
+          "12.1.1, Table 5, compute capabilities 8.9 and 9.0), results a cycle a multiprocessor: "
+          + "; ".join(f"{ROW_NAMES.get(row, 'single precision')} {k}" for row, k in TABLE5.items()))
     for card, c in CARDS.items():
         r = rates(card)
+        single = 2 * TABLE5["fp32"] * c["sms"] * c["clock"]
         print(f"   {c['name']} (asserted: {c['note']}): {c['memory'] / 1e9:.0f} GB at "
               f"{c['bandwidth'] / 1e9:,.0f} GB/s; INT8 on the tensor cores {c['int8'] / 1e12:,.1f} x 10^12 "
               f"operations a second; single precision {c['fp32'] / 1e12:.1f} x 10^12")
+        print(f"      {c['sms']} multiprocessors at {c['clock'] / 1e6:,.0f} MHz ({c['sm_note']}); with the "
+              f"table they give {single / 1e12:.1f} x 10^12 single-precision operations a second, "
+              f"{single / c['fp32']:.3f} times the datasheet's")
+        if abs(single / c["fp32"] - 1) > 0.005:
+            sys.exit(f"{c['name']}: its multiprocessors and clock do not give its datasheet's single precision")
+        rows = {}
+        for row in ROW_NAMES:
+            rows.setdefault(integer_rate(card, row), []).append(ROW_NAMES[row])
         print(f"      taken as: {r['tensor'] / 1e12:,.1f} x 10^12 multiply-accumulates of bytes a second; "
-              f"{r['lanes'] / 1e12:.1f} x 10^12 integer instructions a second (an assumption: one for each "
-              f"operation of a single-precision multiply-add); {r['memory'] / 1e9:,.0f} GB a second moved")
+              f"{r['memory'] / 1e9:,.0f} GB a second moved; integer instructions a second: "
+              + "; ".join(f"{', '.join(names)} {v / 1e12:.1f} x 10^12"
+                          for v, names in sorted(rows.items(), reverse=True)))
+    print("   the instructions of a unit of integer work (assumptions of this script, MIX; SHA-256's counted from "
+          "its specification), and the cycles of a multiprocessor it takes at the table's rates: "
+          + "; ".join(f"{name} {sum(m.values()):,d} ({', '.join(f'{k:,d} {row}' for row, k in m.items())}), "
+                      f"{cycles(m):.4g} cycles"
+                      for name, m in (("a Goldilocks multiplication", MIX["gl_mul"]),
+                                      ("addition", MIX["gl_add"]),
+                                      ("a multiplication in its extension", EXT_MUL), ("addition", EXT_ADD),
+                                      ("a KoalaBear multiplication", MIX["kb_mul"]), ("addition", MIX["kb_add"]),
+                                      ("SHA-256 on 64 bytes", MIX["sha256_block"]),
+                                      ("a call of Poseidon2", MIX["poseidon2"]), ("a cell", MIX["cell"]),
+                                      ("a lookup", MIX["lookup"]))))
     print("   the costs of a unit of work (assumptions of this script, COST): "
           + "; ".join(f"{k} {v:,.0f}" for k, v in COST.items()))
 
@@ -702,7 +798,7 @@ def serving_share(pl, b):
 
 
 def estimate(pl, n, card, b, sp1, share):
-    """The time at the datasheet rates, the share of them the goal and the line need, and three shares."""
+    """The time at the peak rates, the share of them the goal and the line need, and three shares."""
     _, by_lane, floor = seconds(pl, n, card)
     need = {times: floor / (times * b - sp1) for times in (GOAL, LINE)}
     cases = [(what, k * share, floor / (k * share), (floor / (k * share) + sp1) / b) for what, k in SCENARIOS]
@@ -715,9 +811,9 @@ def print_estimate(pl, n, card, b, b_source, sp1, share, sp1_note=""):
     e = estimate(pl, n, card, b, sp1, share)
     print(f"-- {pl['name']} on one {CARDS[card]['name']}: serving {b:.6f} GPU-seconds a reply ({b_source}); "
           f"{GOAL:,d} times that is {GOAL * b:.1f} s")
-    print(f"   at the datasheet rates: {floor:.2f} s in all (tensor cores {by_lane['tensor']:.3f} s, integer "
-          f"lanes {by_lane['lanes']:.2f} s, memory {by_lane['memory']:.2f} s). No program reaches these rates: "
-          f"this is a floor")
+    print(f"   at the peak rates: {floor:.2f} s in all (tensor cores {by_lane['tensor']:.3f} s, integer "
+          f"lanes {by_lane['lanes']:.2f} s, memory {by_lane['memory']:.2f} s; the integer lanes "
+          f"{by_lane['lanes'] / floor * 100:.0f} % of it). No program reaches these rates: this is a floor")
     for name, p in parts:
         t = sum(p.values())
         print(f"      {name:<42} {t:>7.3f} s ({t / floor * 100:>4.1f} %)  "
@@ -725,7 +821,7 @@ def print_estimate(pl, n, card, b, b_source, sp1, share, sp1_note=""):
     print(f"   SP1's own part: {sp1:.2f} s (the smallest compressed proof and the verifier's gas at M12's "
           f"rate{sp1_note}; projected)")
     print(f"   the goal of {GOAL:,d} times is met if the prover reaches {e['need'][GOAL] * 100:.2f} % of the "
-          f"datasheet rates; {LINE:,d} times, {e['need'][LINE] * 100:.2f} %")
+          f"peak rates; {LINE:,d} times, {e['need'][LINE] * 100:.2f} %")
     for what, s, t, multiple in e["cases"]:
         print(f"      at {s * 100:.2f} % ({what}): {t:,.0f} s for the tensor proof, {t + sp1:,.0f} s with SP1's "
               f"part, {multiple:,.0f} times serving")
@@ -848,7 +944,7 @@ def main(argv):
     _, _, kb = seconds(plans["gpt2"], cells["gpt2"], "L40S", field="kb4")
     _, _, quarter = seconds(plans["gpt2"], cells["gpt2"], "L40S", rate_log=2)
     on_card = {"kb": kb, "gl": gl, "quarter": quarter}
-    print(f"   the field on the card (GPT-2 124M, the L40S, datasheet rates): KoalaBear with the same cells, "
+    print(f"   the field on the card (GPT-2 124M, the L40S, peak rates): KoalaBear with the same cells, "
           f"{kb:.2f} s against {gl:.2f} s; it is the cheaper field only if it needs fewer than {gl / kb:.2f} "
           f"times the cells; that it needs more is argued in docs/07-stage4-build-b.md, section 1, and not "
           f"counted here")
@@ -930,6 +1026,17 @@ def main(argv):
     for name, part in est["L40S", "gpt2"]["parts"]:
         q(f"{sum(part.values()) / est['L40S', 'gpt2']['floor'] * 100:.1f} %")
     q(f"{CARDS['H200']['bandwidth'] / CARDS['L40S']['bandwidth']:.1f} times faster")
+    # the rates of the integer lanes, and the instructions of a unit of integer work
+    for card, c in CARDS.items():
+        q(f"{c['sms']} at {c['clock'] / 1e6:,.0f} MHz")
+        q(f"{2 * TABLE5['fp32'] * c['sms'] * c['clock'] / 1e12:.1f} x 10^12")
+        for row in ("add", "mad", "mad_x"):
+            q(f"{integer_rate(card, row) / 1e12:.1f} x 10^12")
+    for card, model in (("L40S", "gpt2"), ("H200", "gpt2")):
+        e = est[card, model]
+        q(f"{e['by_lane']['lanes'] / e['floor'] * 100:.0f} %")
+    q(f"{sum(MIX['sha256_block'].values()):,d} operations"); q(f"{cycles(MIX['sha256_block']):.1f} cycles")
+    q(f"{cycles(MIX['gl_mul']):.2f} cycles"); q(f"{cycles(EXT_MUL):.2f} cycles")
     for positions in slices:
         q(f"{positions * M1.F:,d}")
     q(f"{on_card['kb']:.2f} s"); q(f"{on_card['gl'] / on_card['kb']:.2f} times the cells")

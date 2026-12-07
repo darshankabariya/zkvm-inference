@@ -2,7 +2,9 @@
 
 Read on 7 Dec 2026 for roadmap item 9, before the design of [`docs/07-stage4-build-b.md`](../../docs/07-stage4-build-b.md)
 was chosen. Three things were read: how existing provers of model inference choose their field, commitment and
-kernels; the papers the design rests on; and NVIDIA's datasheets of the two cards.
+kernels; the papers the design rests on; and NVIDIA's datasheets of the two cards. Section 3 gained, the same day,
+NVIDIA's table of instruction throughput and the multiprocessors and clocks of the two cards, which give the
+integer lanes' rates (branch `card-rates-2026-12-08`).
 
 **How to read this file.**
 
@@ -12,7 +14,8 @@ kernels; the papers the design rests on; and NVIDIA's datasheets of the two card
 - **No time, speed, proof size or throughput of any proof system is given, and no system is ranked against
   another.** The sources print such figures; they were left out on purpose.
 - Nothing was cloned, built or run. Pages and single files were fetched over HTTPS. The raw copies are in
-  `attachments/raw/2026-12-07-survey/` and `attachments/raw/2026-12-07-papers/`, which git ignores.
+  `attachments/raw/2026-12-07-survey/`, `attachments/raw/2026-12-07-papers/` and
+  `attachments/raw/2026-12-07-cuda-guide/`, which git ignores.
 - No code and no text was copied into this repository beyond the short quotations below, which are marked.
 
 Grades of reading: **source** (source files read), **docs** (the repository's documents), **paper** (the parts
@@ -111,9 +114,57 @@ sparsity, "Peak BF16 Tensor Core" 989.4 TFLOPS and 1978.9 with sparsity, and the
 H100's figures with sparsity. `model/stage4_b.py` therefore takes half of the H200's printed tensor-core figures.
 That is an inference: NVIDIA does not print it for the H200.
 
-No datasheet gives a rate for integer arithmetic outside the tensor cores. The script takes one integer instruction
-as one of the two operations of a single-precision multiply-add. That is an assumption of this repository, not
-NVIDIA's.
+No datasheet gives a rate for integer arithmetic outside the tensor cores. Until 7 Dec 2026 the script took one
+integer instruction as one of the two operations of a single-precision multiply-add, an assumption of this
+repository. It now takes the integer lanes' rates from NVIDIA's table of instruction throughput, below.
+
+### The integer lanes: NVIDIA's table of instruction throughput (read 7 Dec 2026)
+
+| Document | Identifier | Where |
+|---|---|---|
+| "CUDA C++ Best Practices Guide", section 12.1.1, "Throughput of Native Arithmetic Instructions", Table 5 | release 13.5, "Last updated on Nov 02, 2026" | https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html (SHA-256 of the page read `fcacb0b6...41f68`) |
+| "CUDA GPU Compute Capability" | the page as served on 7 Dec 2026 | https://developer.nvidia.com/cuda/gpus (SHA-256 `adba6753...04956`) |
+| "NVIDIA Ada GPU Architecture" whitepaper, 41 pages | V2.02 | https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf (SHA-256 `7cbe859b...05ed1`), Appendix C, Table 4 (pages 36 and 37) |
+| "NVIDIA H100 Tensor Core GPU Architecture" | V1.04 | as above, Table 3 (pages 39 and 40) |
+
+**Table 5**, "Number of Results per Clock Cycle per Multiprocessor", the rows the script uses, as printed. The
+compute-capability page lists the L40S under 8.9 and the H200 under 9.0. In the table, 8.9 shares its column with
+8.6, and every row below has the same figure in both columns:
+
+| Row | 8.6 / 8.9 | 9.0 | In the script |
+|---|---|---|---|
+| "32-bit floating-point add, multiply, multiply-add" | 128 | 128 | checks the multiprocessors and clock against the datasheets |
+| "32-bit integer add, subtract" | 128 | 128 | `add` |
+| "32-bit integer extended-precision add, extended-precision subtract, 3-operand addition" | 64 | 64 | `add_x` |
+| "32-bit integer multiply, multiply-add, extended-precision multiply-add" | 64, footnote 6: "32 for extended-precision" | the same | `mad`, and `mad_x` at 32 |
+| "32-bit integer shift" | 64 | 64 | `shift`, also taken for a rotation |
+| "32-bit bitwise AND, OR, XOR" | 64 | 64 | `logic` |
+
+The guide says that the table "reflects the max theoretical throughput", that "in some cases, these throughputs
+may only be achieved via specific sequences of instructions", and that the figures "must be multiplied by the
+number of multiprocessors in the device". A rotation (a funnel shift) has no row of its own; the script takes it at
+the shift's rate, an assumption.
+
+**Multiprocessors and clocks.**
+
+- *L40S.* The datasheet prints 18,176 CUDA cores, 568 tensor cores and 142 RT cores, and no clock. The Ada
+  whitepaper does not list the L40S; it lists the L40 with the same 18,176 CUDA cores, 568 tensor cores and 142 RT
+  cores, as "SMs 142" and "CUDA Cores / SM 128". The script takes 142 multiprocessors, an inference. It derives the
+  clock from the datasheet's single-precision rate, two operations a core a cycle: 91.6 x 10^12 / (2 x 18,176) =
+  2,520 MHz. NVIDIA's product page notes that its peak rates are "based on GPU boost clock".
+- *H200.* The datasheet prints neither. The H100 whitepaper, Table 3, prints for the H100 SXM5 "SMs 132", "FP32
+  Cores / SM 128" and a "GPU Boost Clock" of 1980 MHz "for FP64 Tensor Core Ops, FP32 and FP64 non-Tensor Core Ops"
+  (its footnote 2: "GPU Peak Clock and GPU Boost Clock are synonymous for NVIDIA Data Center GPUs"). The script
+  takes these for the H200, an assumption: with the table's 128 single-precision results a cycle a multiprocessor
+  they give 66.9 x 10^12 operations a second, the whitepaper's own figure for the H100 SXM5, against the H200
+  datasheet's 67. The script stops if a card's multiprocessors and clock miss its datasheet's single-precision rate
+  by more than 0.5 %.
+
+What follows, as `model/stage4_b.py` prints it (asserted, each a row's figure times the multiprocessors and the
+clock): on the L40S 45.8 x 10^12 integer additions a second, 22.9 x 10^12 of each kind at 64, 11.4 x 10^12
+extended-precision multiply-adds; on the H200 33.5, 16.7 and 8.4 x 10^12. The same whitepaper prints "Peak INT32
+TOPS" 33.5 for the H100 SXM5: 8,448 INT32 cores at 1,980 MHz, two operations each, which is the script's 16.7 x
+10^12 multiply-adds a second.
 
 ## 4. The serving time on an H200
 

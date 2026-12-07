@@ -32,7 +32,7 @@ bound by them.
 | The verifier's gas | 5.45 x 10^7 PGU for GPT-2 124M and 7.12 x 10^7 for Gemma 3 270M (derived), under the 3 x 10^8 of D-024 | 4 |
 | The model commitment | the claim's model commitment becomes `R`, the root of the weights' commitment; `H`, the SHA-256 of D-009, stays published beside it and is checked outside the proof | 5 |
 | Where tensors live (Q20) | in a committed store outside the zkVM: the two commitments. The guest holds no tensor, only the proof | 2 |
-| The tensor prover's time | Projected, not measured: under 10,000 times serving on both cards if the prover reaches about 1.4 % of the cards' datasheet rates, over 20,000 times below about 0.7 %. Not ruled out | 7 |
+| The tensor prover's time | Projected, not measured: under 10,000 times serving if the prover reaches about 1.7 to 1.8 % of the L40S's peak rates and 2.6 % of the H200's, over 20,000 times below about 0.8 to 0.9 % and 1.3 %. Not ruled out | 7 |
 | The first slice | Milestone M15: one matrix product of GPT-2 124M with its rounding, clamp and GELU table, proved on a CPU, verified in SP1's guest | 8 |
 
 D-025 set three conditions for build B. Each has its section: every claim on a commitment combined before one
@@ -77,7 +77,7 @@ and asks which bounds one element of each field can hold (derived):
     own or committed. The multiplication by `M`, up to 2^31, would be products of limbs with carries, and each carry
     is a cell with a range check. The rounding gadget below has 5 cells; with carries it would have about twice
     that. This is an argument, not a count: no limb design was costed. The script gives the margin: at the
-    datasheet rates KoalaBear is the cheaper field on the card only if it needs fewer than 1.23 times the cells
+    peak rates KoalaBear is the cheaper field on the card only if it needs fewer than 1.24 times the cells
     (section 7).
   - *Tighter bounds in the models.* Results fit only if every accumulator stays under 2^30, and the multiplier of
     up to 31 bits would have to go. Sable does both, with scales that are powers of two. Here that is another
@@ -127,9 +127,9 @@ FlashProve's verifier checks no-overflow conditions on its parameters (section 1
   it still does not: KoalaBear's unit costs on the same counts give 5.29 x 10^7 PGU for GPT-2 124M against
   5.45 x 10^7 (derived). A row of the tree is 8 bytes a column where KoalaBear's would be 4.
 - **On the card.** By the script's counts (assumptions, section 7), KoalaBear with the same cells would take
-  2.84 s at the datasheet rates of the L40S against 3.49 s: a multiplication is cheaper and a codeword half as
+  3.48 s at the peak rates of the L40S against 4.30 s: a multiplication is cheaper and a codeword half as
   large, but the lookup arguments and zero-checks, which are most of the work, run in an extension of the same
-  128 bits either way.
+  128 bits either way, and the script costs that extension's arithmetic alike for both fields.
 - **The extension.** Challenges come from the extension of degree 2 that M14 measured. FlashProve and the
   implementation of WHIR use degree 3 with the same field. Which degree the soundness argument needs is open
   (Q30); degree 3 would raise the cost of a sumcheck round in the guest and on the card and was not measured.
@@ -140,7 +140,7 @@ FlashProve's verifier checks no-overflow conditions on its parameters (section 1
 
 | Parameter | Value | Why |
 |---|---|---|
-| Code | Reed-Solomon over Goldilocks, rate 1/2, on a domain of 2^25 points | rate 1/4 costs 1.37 x the time on the card at datasheet rates (derived, section 7); in the guest it would save a fifth of a gas that is already under the line |
+| Code | Reed-Solomon over Goldilocks, rate 1/2, on a domain of 2^25 points | rate 1/4 costs 1.35 x the time on the card at the peak rates (derived, section 7); in the guest it would save a fifth of a gas that is already under the line |
 | Column | 2^24 cells; the cells of a request are stacked into columns one after another | fewer, taller columns mean less for the verifier to hash; columns of 2^21 cost 9.49 x 10^7 PGU |
 | Tree | one Merkle tree over the 2^25 rows; a leaf is one row: one element from every column | one path serves every column |
 | Leaf hash | SHA-256 of the row's bytes, taken into the tree by two calls of Poseidon2 | every byte of the codeword is hashed once on the card, and by the script's assumptions SHA-256 is several times less work a byte there than Poseidon2 |
@@ -392,7 +392,8 @@ passes bound by memory speed; hashing and CPU work stay small; the size of a pie
 Two consequences. First, cells are 16 bits and not bytes: byte cells would double the cells, and so the encoding,
 hashing and lookups, to save a split into two byte digits on tensor cores that this design leaves almost idle.
 Second, the limiting lanes differ by card: on the L40S memory speed, on the H200 the integer lanes, since the
-H200's single-precision rate on its datasheet is lower than the L40S's while its memory is 5.6 times faster.
+H200 has fewer multiprocessors at a lower clock than the L40S, so lower integer rates, while its memory is
+5.6 times faster.
 
 ## 7. A first estimate of the tensor prover's time (Q26)
 
@@ -403,20 +404,34 @@ H200's single-precision rate on its datasheet is lower than the L40S's while its
 1. *Counts* (derived): the cells and lookups of section 3.
 2. *Work a unit* (assumptions, `COST` in the script): for example 16 multiplications in the extension a cell over a
    zero-check; 43 multiplications and 29 additions a lookup, the figure Papini and Haböck give for a term of their
-   sum; 400 bytes moved a lookup; four passes over an encoding; 36 instructions a byte of SHA-256. The first slice
-   measures these on a CPU and replaces them.
-3. *Rates* (asserted, NVIDIA's datasheets; `research/evidence/stage4-b-readings.md`):
+   sum; 400 bytes moved a lookup; four passes over an encoding. The first slice measures these on a CPU and
+   replaces them.
+3. *Instructions a unit of integer work* (assumptions, `MIX` in the script), each kind of instruction at its own
+   rate (point 4). A Goldilocks multiplication is 24 instructions: its 64 x 64-bit product is eight 32-bit
+   multiplies, two plain and six that carry, then 16 additions and subtractions with carry; at the rates below it
+   takes 0.47 cycles of a multiprocessor. A multiplication in the extension is three of those and seven additions,
+   1.84 cycles. SHA-256 is the operations its specification (FIPS 180-4, section 6.2.2) counts: 2,296 operations
+   a block of 64 bytes, 600 additions, 672 rotations and shifts, 1,024 logical operations, 31.2 cycles, a rotation
+   taken as one instruction at the rate of a shift. The other kinds are in the script.
+4. *Rates* (asserted; `research/evidence/stage4-b-readings.md`), here called the peak rates. Memory and the tensor
+   cores are the datasheets'. The integer lanes' are NVIDIA's table of instruction throughput (CUDA C++ Best
+   Practices Guide, section 12.1.1, Table 5: results a clock cycle a multiprocessor, the same for the L40S's
+   compute capability 8.9 and the H200's 9.0), times the card's multiprocessors and clock: 128 for 32-bit integer
+   additions; 64 for extended-precision additions, multiplies and multiply-adds, shifts and logical operations;
+   32 for extended-precision multiply-adds.
 
    | | L40S | H200 |
    |---|---|---|
    | Memory | 48 GB at 864 GB/s | 141 GB at 4.8 TB/s |
    | INT8 on the tensor cores, without sparsity | 733 x 10^12 operations a second | 1,979 x 10^12: the datasheet prints only 3,958 with sparsity; half is taken, as NVIDIA's H100 whitepaper prints for the same figures |
    | Single precision | 91.6 x 10^12 | 67 x 10^12 |
+   | Multiprocessors and clock | 142 at 2,520 MHz: the datasheet's 18,176 CUDA cores at 128 a multiprocessor (NVIDIA's Ada whitepaper); the datasheet prints no clock, so it is derived from the single-precision rate | 132 at 1,980 MHz, the H100 SXM5's (NVIDIA's H100 whitepaper, Table 3): the datasheet prints neither, so this is an assumption; with the table they give 66.9 x 10^12 in single precision against the datasheet's 67 |
+   | 32-bit integer additions | 45.8 x 10^12 a second | 33.5 x 10^12 |
+   | Extended-precision additions, multiplies and multiply-adds, shifts, logical operations | 22.9 x 10^12 | 16.7 x 10^12 |
+   | Extended-precision multiply-adds | 11.4 x 10^12 | 8.4 x 10^12 |
 
-   An integer instruction is taken as one of the two operations of a single-precision multiply-add (an assumption:
-   no datasheet gives an integer rate).
-4. *The time at the datasheet rates* is the work over the rates. No program reaches these rates; it is a floor.
-5. *The estimate* is that floor over the share of the datasheet rates the prover reaches. That share is unknown.
+5. *The time at the peak rates* is the work over the rates. No program reaches these rates; it is a floor.
+6. *The estimate* is that floor over the share of the peak rates the prover reaches. That share is unknown.
    One measured share stands beside it: the serving runs of M12's third machine did the model's multiply-adds at
    2.43 % (GPT-2 124M) and 2.94 % (Gemma 3 270M) of the L40S's datasheet rate in bfloat16 (derived from the
    measured serving time). It is a share of another kind of work, floating-point products on the tensor cores, and
@@ -428,14 +443,14 @@ H200's single-precision rate on its datasheet is lower than the L40S's while its
 |---|---|---|---|
 | Serving, GPU-seconds a reply | 0.026460 (measured, M12) | 0.039085 (measured, M12) | 0.010218 (asserted: the inference-proofs benchmark, release v1.0 of 4 Dec 2026; not reproduced) |
 | 10,000 times serving | 264.6 s | 390.8 s | 102.2 s |
-| Tensor proof at the datasheet rates (a floor) | 3.49 s | 5.62 s | 1.37 s |
-| of which memory, integer lanes, tensor cores | 2.86, 0.62, 0.004 s | 4.61, 1.00, 0.006 s | 0.52, 0.85, 0.001 s |
+| Tensor proof at the peak rates (a floor) | 4.30 s | 6.92 s | 2.48 s |
+| of which memory, integer lanes, tensor cores | 2.86, 1.43, 0.004 s | 4.61, 2.30, 0.006 s | 0.52, 1.96, 0.001 s |
 | SP1's own part (section 4) | 7.88 s | 9.71 s | 7.88 s, the L40S's figure: not measured on an H200 |
-| Share of the datasheet rates that meets 10,000 times | 1.36 % | 1.47 % | 1.45 % |
-| Share that meets 20,000 times | 0.67 % | 0.73 % | 0.70 % |
-| At three times the serving run's share | 48 s, 2,107 times | 64 s, 1,879 times | 19 s, 2,609 times |
-| At the serving run's share | 144 s, 5,726 times | 191 s, 5,139 times | 56 s, 6,283 times |
-| At a third of it | 431 s, 16,583 times | 573 s, 14,921 times | 169 s, 17,307 times |
+| Share of the peak rates that meets 10,000 times | 1.68 % | 1.82 % | 2.63 % |
+| Share that meets 20,000 times | 0.83 % | 0.90 % | 1.26 % |
+| At three times the serving run's share | 59 s, 2,528 times | 78 s, 2,256 times | 34 s, 4,101 times |
+| At the serving run's share | 177 s, 6,988 times | 235 s, 6,273 times | 102 s, 10,759 times |
+| At a third of it | 531 s, 20,367 times | 706 s, 18,321 times | 306 s, 30,735 times |
 
 In the last three rows the seconds are the tensor proof alone and the multiple includes SP1's part. The H200 column
 uses the L40S's serving share, since no serving run of this project was made on an H200. Gemma 3 270M on an H200 is
@@ -443,15 +458,19 @@ not estimated: no serving time of it on that card is known here.
 
 **Reading it.** The estimate does not rule build B out on either card: it is not over 20,000 times serving on both
 cards even at its best, which is the condition of item 9's stop rule, under which the maintainer decides before the
-first slice. It does not show that build B meets 10,000 times either. Build B meets the goal if its prover reaches
-about 1.4 % of the datasheet rates, and misses 20,000 times below about 0.7 %. The serving run's share is above the
-first; a third of it lies between the two. The three shares are assumptions, not bounds: a first GPU prover can
-reach less.
+first slice. It does not show that build B meets 10,000 times either. On the L40S build B meets the goal if its
+prover reaches 1.68 % of the peak rates for GPT-2 124M and 1.82 % for Gemma 3 270M, and misses 20,000 times below
+0.83 % and 0.90 %: the serving run's share is above the first, and a third of it falls just under the second for
+GPT-2 124M and just over it for Gemma 3 270M. On the H200 the prover needs 2.63 % for the goal and 1.26 % for
+20,000 times: the serving run's share of the L40S, 2.43 %, gives 10,759 times, just over the goal, and a third of it
+30,735 times. The H200 needs the larger share because its integer lanes, slower than the L40S's, are 79 % of its
+floor, against 33 % on the L40S. The three shares are assumptions, not bounds: a first GPU prover can reach
+less.
 
-Where the time goes at the datasheet rates, GPT-2 124M on the L40S: the lookup arguments are 52.5 %, the batching
-sumcheck with the rows opened again 17.9 %, encoding 16.6 %, zero-checks 8.2 %, hashing 3.4 %, the forward pass and
-its cells 1.4 %. The tensor cores are nearly idle: the work that grows with the model is mostly passes over
-memory.
+Where the time goes at the peak rates, GPT-2 124M on the L40S: the lookup arguments are 52.7 %, the batching
+sumcheck with the rows opened again 16.5 %, encoding 15.5 %, zero-checks 10.5 %, hashing 3.7 %, the forward pass and
+its cells 1.2 %. The tensor cores are nearly idle: the work that grows with the model is mostly passes over
+memory on the L40S, and integer instructions on the H200.
 
 **One more reading, from this repository's own record.** SP1 prices its own prover's work as prover gas, three for
 a cell of its tables and one for a constraint, over 191 (`model/m13_precompile.py`). Priced the same way, build B's
@@ -465,10 +484,11 @@ of magnitude from a rate measured on the same card, and it compares no two prove
 | If | Then |
 |---|---|
 | the work a cell is twice the script's | every time doubles; the shares needed double |
+| integer work takes other instructions than `MIX` assumes, for example a Goldilocks multiplication with fewer extended-precision multiply-adds | the integer lanes' time follows: 79 % of the H200's floor, 33 % of the L40S's |
 | the cells are cut to the weights file at hand | fewer cells: the counts above allow every valid file, with shifts from 1 to 62; a real file's shifts leave most values far narrower (Q31) |
 | the codeword is kept on the H200, which has the memory | the second encoding goes |
 | lookups are batched so that fewer bytes move a lookup | the largest term falls |
-| rate 1/4 | 1.37 x the time at datasheet rates |
+| rate 1/4 | 1.35 x the time at the peak rates |
 
 ## 8. The first slice: milestone M15
 
@@ -601,5 +621,6 @@ were not found in what was read; they may well exist elsewhere.
 | Boxes for the full requests, and their cost in claims | Q32 |
 | The size of the table of exceptions for real requests | Q33 |
 
-The largest risk left is the first: the share of a card's datasheet rates that a prover of this kind reaches on
-integer lanes and memory passes. The estimate needs about 1.4 %, and nothing in this repository has measured it.
+The largest risk left is the first: the share of a card's peak rates that a prover of this kind reaches on
+integer lanes and memory passes. The estimate needs about 1.7 % on the L40S and 2.6 % on the H200, and nothing in
+this repository has measured it.

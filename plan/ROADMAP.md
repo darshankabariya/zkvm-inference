@@ -71,8 +71,10 @@ rate 1/2, one for a request and one for the weights, each with one opening; how 
 proved; the model commitment ([`SPEC-0001`](../specs/SPEC-0001-claim.md), section 10); and the first slice,
 milestone M15, with its exit test, tamper cases and stop rules. The verifier in the guest comes to 5.45 x 10^7 PGU
 for GPT-2 124M and 7.12 x 10^7 for Gemma 3 270M (derived), under D-024's line. The tensor prover's time is
-projected, not measured: under 10,000 times serving if the prover reaches about 1.4 % of a card's datasheet rates,
-over 20,000 times below about 0.7 %. No stop rule fired. Not decided: Q26 and Q30 to Q33.
+projected, not measured: under 10,000 times serving if the prover reaches about 1.7 to 1.8 % of the L40S's peak
+rates and 2.6 % of the H200's, over 20,000 times below about 0.8 to 0.9 % and 1.3 % (the integer lanes' rates taken
+from NVIDIA's table of instruction throughput on 7 Dec 2026, after the item). No stop rule fired. Not decided: Q26
+and Q30 to Q33.
 - *Goal:* a design note that decides how build B is made, well enough that its first slice, item 12, can start when
   the note is merged; and a first cost per card, to learn early if B cannot fit. Builds A (tensor tables inside
   SP1's proof) and C (another zkVM's interface for calling an outside proof) stay short sections of it.
