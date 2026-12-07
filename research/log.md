@@ -2592,3 +2592,39 @@ model/m15_slice.py` and `python3 -I model/stage4_b.py`. No security claim, and n
   the file at hand (Q31); the exceptions of a full request (Q33); the two cheaper forms of the guest (Q34); fewer
   lookup instances (Q35); the zero-checks of a full request (Q36). Item 13 should time first a layer of the lookup
   argument, 43.0 % of the estimate at the L40S's peak rates and mostly memory traffic.
+
+## 7 Dec 2026: Q34, two cheaper forms of the slice's verifier, and M15's exit test run again
+
+- **What was done**: the slice's verifier (`crates/tensor/verify`) sums a row's combination in an opening as one
+  wide sum a component, reduced once (`field::inner_base`, the form of M14's inner product), and hashes a row's bytes
+  with one update of SHA-256 (`sponge::row_sha`). The guest's unit of a multiply-add uses the same sum. A component
+  that did not carry, as a sum of one term never does, skips the correction for its carries. The prover did not
+  change. Tested: the wide sum against the sum of reduced products, on random terms and on terms that carry at
+  almost every product, from 0 to 70,000 terms; the round trip; the guest's units against the native computation.
+- **The exit test run again** at commit `62b93d0` (`research/runs/M15-q34-rerun.md`; 151 s; passed). The proofs, `R`
+  and the 21 tamper cases are as in M15's record; case 19's line in the verifier's file moved by two. The guest is a
+  new program of 239,264 bytes. The multiply-add measured 55.2 PGU (81.4 in M15), 1.61 times M14's; the leaf of a row
+  of 256 elements 28,980.5 (42,687.9); of rows of one and four elements 1,340.3 and 1,388.3 (1,347.1 and 1,461.9).
+  The fold kept its form and its 242.6. The slice's guest measured 1.001 and 1.000 times M15's at 16 and 1,024
+  positions. At 16 positions, where every row is one element, its openings rose from 21,345,588 to 21,383,895 PGU.
+- **Derived again** (`model/stage4_b.py`, which now reads this record beside M15's): the full request's gas is 1.20 x
+  10^8 PGU for GPT-2 124M and 1.64 x 10^8 for Gemma 3 270M (1.34 x 10^8 and 1.83 x 10^8 before); SP1's own part
+  15.44 s and 20.26 s (16.97 s and 22.43 s); the estimate at the serving run's share 8,049, 7,188 and 14,262 times
+  serving (8,107, 7,243 and 14,411); the shares for 10,000 times 1.93 %, 2.07 % and 3.65 %. The batching stage's
+  measured over priced rose from 2.06 to 2.59: its code kept the reduction of each product while its price fell with
+  the multiply-add.
+- **Found on the way**:
+  - The prover's count of additions in the extension moves from run to run, here by at most 5.5 x 10^-6 of itself:
+    its parallel sums are combined as the threads split the work. Every other count is equal. `model/stage4_b.py`
+    allows that count 10^-5 and refuses any other difference.
+  - The first run of the exit test was made before the correction for carries was skipped for a sum that did not
+    carry. The program changed after it, so it was not kept; the record is of the second run.
+  - What is left of the multiply-add's gap to M14's unit was not found. The form is the same and the cycles are
+    close (29.001 a unit here; 151.001 and 123.001 for M14's runs with and without the product), but the two units
+    are not measured alike: M14's two runs both hold the same input, and the slice's run without the measured thing
+    holds none.
+- **Documents**: the note's summary and sections 4, 7, 8 and 11; Q25, Q26, Q28 and Q34; `RESULTS.md`; the roadmap;
+  `BUILDING.md`, `CLAUDE.md`, `crates/README.md`, `tests/README.md`. The note said each stage's figure was taken "at
+  the larger of the slice's two sizes"; the script takes the larger of the two figures, and the note now says so.
+  Where the note described M15's verifier in the present tense, it now uses the past.
+- **Open** (Q34): the rest of the multiply-add's gap; a fold with fewer reductions, not tried.

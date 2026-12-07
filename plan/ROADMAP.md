@@ -1,8 +1,9 @@
 # Roadmap
 
-**Last reviewed: 7 Dec 2026**, when item 12, build B's first slice, was done (milestone M15): its exit test passed,
-and one of its stop rules, on the units of the guest, was met and its cause found; item 13 comes next. Earlier the
-same day item 9, the design note of build B, was done. Earlier the same day, decision D-025: build B of Stage 4 comes first. Item 9 came into Now, narrowed to build B; items
+**Last reviewed: 7 Dec 2026**, when the two cheaper forms of the slice's verifier (Q34) were made and M15's exit
+test run again: the full request's gas derived again fell to 1.20 x 10^8 and 1.64 x 10^8 PGU. Earlier the same day
+item 12, build B's first slice, was done (milestone M15): its exit test passed, and one of its stop rules, on the
+units of the guest, was met and its cause found; item 13 comes next. Earlier the same day item 9, the design note of build B, was done. Earlier the same day, decision D-025: build B of Stage 4 comes first. Item 9 came into Now, narrowed to build B; items
 12 to 15, new, are B's steps; item 2, Stage 3, moved to Later as the fallback. Before that, the same day, decision
 D-024: a test on the laptop, item 11, comes first and chooses how Stage 4 is built; it was done that day (milestone
 M14). Before that, 29 Nov 2026, after milestone M13 and decision D-023: the release `v0.1.0` and going public come
@@ -76,7 +77,8 @@ projected, not measured: under 10,000 times serving if the prover reaches about 
 rates and 2.6 % of the H200's, over 20,000 times below about 0.8 to 0.9 % and 1.3 % (the integer lanes' rates taken
 from NVIDIA's table of instruction throughput on 7 Dec 2026, after the item). No stop rule fired. Not decided: Q26
 and Q30 to Q33. Item 12 derived the verifier's gas again from its measured units, 1.34 x 10^8 and 1.83 x 10^8 PGU, and ran the
-estimate again with its prover's counts: 1.94 %, 2.08 % and 3.72 % for 10,000 times serving.
+estimate again with its prover's counts: 1.94 %, 2.08 % and 3.72 % for 10,000 times serving. After Q34, 1.20 x 10^8
+and 1.64 x 10^8 PGU, and 1.93 %, 2.07 % and 3.65 %.
 - *Goal:* a design note that decides how build B is made, well enough that its first slice, item 12, can start when
   the note is merged; and a first cost per card, to learn early if B cannot fit. Builds A (tensor tables inside
   SP1's proof) and C (another zkVM's interface for calling an outside proof) stay short sections of it.
@@ -109,12 +111,15 @@ and `python3 -I model/stage4_b.py`. Product 5 of block 0 of GPT-2 124M with its 
 SP1's executor by a guest of its own (`crates/tensor-guest`); neither recorded program changed. The exit test
 passed: the 14 tamper rows, 21 cases, each refused for its reason. The guest measured 1.36 times what M14's unit
 costs gave for the slice. One stop rule was met: two units of the guest, the multiply-add and the fold, measured over
-twice M14's. Why was found: this verifier reduces every product where M14's inner product reduces once, and the
+twice M14's. Why was found: the slice's verifier reduced every product where M14's inner product reduces once, and the
 note had priced a fold at two multiply-adds where it takes about six. The full request's gas, derived again with
 the measured units, is 1.34 x 10^8 PGU for GPT-2 124M and 1.83 x 10^8 for Gemma 3 270M, under 3 x 10^8. The prover's
 own counts replaced the assumed work a cell, and the estimate run again stays under 20,000 times serving at the
 serving run's share on both cards (8,107, 7,243 and 14,411 times). The note was corrected where the build showed it
-wrong (`research/log.md`, 7 Dec 2026). Not decided: Q26, Q31, Q33 to Q36.
+wrong (`research/log.md`, 7 Dec 2026). The same day two cheaper forms of the guest's verifier were made and the exit
+test run again ([`research/runs/M15-q34-rerun.md`](../research/runs/M15-q34-rerun.md); Q34): the multiply-add is now
+1.61 times M14's, the full request's gas derived again 1.20 x 10^8 and 1.64 x 10^8 PGU, and the estimate 8,049,
+7,188 and 14,262 times. Not decided: Q26, Q31, Q33, Q35, Q36, and what is left of Q34.
 - *Goal:* one matrix product and one lookup at GPT-2 124M's shapes, proved on a CPU by a prover of this project and
   verified in SP1's guest, with SP1 as released.
 - *Exit test:* set exactly by item 9's note ([`docs/07-stage4-build-b.md`](../docs/07-stage4-build-b.md), section

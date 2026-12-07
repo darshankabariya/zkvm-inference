@@ -1074,6 +1074,10 @@ def print_rerun(u, before, units_now, rec, now):
         if mine / theirs > 2 and name.startswith(M15.NAMED):
             over.append(f"{name} ({mine / theirs:.2f} x)")
     print(f"   the stop rule on units, after Q34: {'met, by ' + '; '.join(over) if over else 'not met'}")
+    drift = max(abs(M15.counts(now, t)[ph]["ext_add"] - M15.counts(rec, t)[ph]["ext_add"])
+                / max(M15.counts(rec, t)[ph]["ext_add"], 1) for t in M15.SIZES for ph in M15.PHASES)
+    print(f"   the prover's counts: those of M15's record, but the additions in the extension, which differ by at "
+          f"most {drift:.1e} of themselves (its parallel sums are combined as its threads split the work)")
     for t in M15.SIZES:
         was, got = M15.guest_items(rec, t), M15.guest_items(now, t)
         changed = "; ".join(f"{k} {got[k]:,.0f}, was {was[k]:,.0f}" for k in got if got[k] != was[k])
@@ -1134,7 +1138,7 @@ def main(argv):
         M15.check(now, current)
         # The prover's work must be as it was. Every count is equal, except the additions in the extension: the
         # partial sums of the prover's parallel loops are combined as the threads split the work, so that count
-        # moves a little from run to run (measured: by 3.1 x 10^-6 of itself at most); it may move by 10^-5.
+        # moves a little from run to run (print_rerun says by how much); it may move by 10^-5 of itself.
         for t in M15.SIZES:
             for phase in M15.PHASES:
                 a, b = M15.counts(now, t)[phase], M15.counts(rec, t)[phase]

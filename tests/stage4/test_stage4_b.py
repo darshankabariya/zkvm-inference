@@ -2,13 +2,16 @@
 """Tests of model/stage4_b.py: the field's bounds, the gadgets and their cells, the pairs of positions and their
 squares, the counts of both models against the models' own scripts, the verifier's gas against D-024's line,
 derived from M14's units and again from M15's, the time estimate's arithmetic on the counts of M15's prover,
-and the script on the records of M14 and M15 with its --check.
+the script on the records of M14 and M15 with its --check, and its refusal of a second record whose prover counts
+are not M15's (copies changed in a temporary file, which say in their first line that they are made up).
 
 Run: python3 -I tests/stage4/test_stage4_b.py
 """
 import io
 import os
+import re
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 
@@ -16,6 +19,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..")
 sys.path.insert(0, os.path.join(ROOT, "model"))
 import stage4_b as m  # noqa: E402
+
+MADE_UP = "MADE UP for tests/stage4/test_stage4_b.py from the record of M15 run again: no number here is a measurement\n"
 
 
 class Field(unittest.TestCase):
@@ -223,6 +228,9 @@ class Script(unittest.TestCase):
         self.assertIn("over 20,000 times serving on both cards even at its best: no", text)
         self.assertIn("over 20,000 times serving on both cards at the serving run's share: not met", text)
         self.assertIn("on the verifier's gas derived again (over 3 x 10^8 PGU): not met", text)
+        self.assertIn("the stop rule on units, after Q34: met, by a fold", text)
+        self.assertNotIn("after Q34: met, by a fold of a pair of the extension, its two values read (3.54 x);",
+                         text)
         self.assertEqual(set(results["estimates"]), {("L40S", "gpt2"), ("L40S", "gemma3"), ("H200", "gpt2")})
         if os.path.exists(m.NOTE):
             with redirect_stdout(io.StringIO()) as out:
@@ -230,9 +238,38 @@ class Script(unittest.TestCase):
             self.assertIn("STAGE4-B-OK", out.getvalue())
 
     def test_usage(self):
-        for argv in (["--other"], ["--check", "--check"], ["a", "b"]):
+        for argv in (["--other"], ["--check", "--check"], ["a", "b", "c"]):
             with self.assertRaises(SystemExit):
                 m.main(argv)
+
+
+class Current(unittest.TestCase):
+    """A second record, of the verifier as it now is, must leave the prover's work as M15's record has it."""
+
+    def run_with(self, pattern, repl):
+        with open(m.M15.RERUN_RECORD, encoding="utf-8") as f:
+            text, n = re.subn(pattern, repl, f.read(), count=1, flags=re.M)
+        self.assertEqual(n, 1, pattern)
+        with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as f:
+            f.write(MADE_UP + text)
+            path = f.name
+        try:
+            with redirect_stdout(io.StringIO()):
+                return m.main([m.M15.DEFAULT_RECORD, path])
+        finally:
+            os.unlink(path)
+
+    def test_another_count_is_refused(self):
+        with self.assertRaises(SystemExit):
+            self.run_with(r'(^RESULT counts T=1024 phase="zero-check" [^\n]*ext_mul=)(\d+)',
+                          lambda g: g.group(1) + str(int(g.group(2)) + 1))
+
+    def test_the_additions_in_the_extension_may_move_a_little(self):
+        self.run_with(r'(^RESULT counts T=1024 phase="zero-check" [^\n]*ext_add=)(\d+)',
+                      lambda g: g.group(1) + str(int(g.group(2)) + 1000))
+        with self.assertRaises(SystemExit):
+            self.run_with(r'(^RESULT counts T=1024 phase="zero-check" [^\n]*ext_add=)(\d+)',
+                          lambda g: g.group(1) + str(int(g.group(2)) * 2))
 
 
 if __name__ == "__main__":
