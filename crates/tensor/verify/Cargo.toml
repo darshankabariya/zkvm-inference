@@ -1,0 +1,32 @@
+# The verifier of build B's first slice (milestone M15): no_std with alloc, so that the same source
+# runs natively (crates/tensor/prove, crates/tensor-host) and in SP1's guest (crates/tensor-guest,
+# through the link `verify` in its folder).
+#
+# One dependency: SHA-256, for the rows of the commitment. In the guest's workspace `sha2` is patched
+# to SP1's precompiles; here it is the crate as published. Poseidon2 comes in through the trait
+# `Perm16` (src/sponge.rs).
+#
+# The feature `count` (std) counts the prover's arithmetic and hashing (src/count.rs). The guest never
+# enables it.
+#
+# Its keys are written out rather than taken from the workspace, because the guest's workspace reaches
+# this package through a link and counts it as one of its own members.
+[package]
+name = "tensor-verify"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "Build B, milestone M15: the verifier of the first slice's tensor proof. No security claim."
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+sha2 = { version = "=0.10.9", default-features = false }
+
+[features]
+count = []
+# The stand-in permutation of src/sponge.rs (`stand_in::TestPerm`), for the tests of crates/tensor/prove
+# and for the prover's counting runs. Never in the guest.
+stand-in = []

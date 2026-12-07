@@ -1,0 +1,37 @@
+# The SP1 guest program of milestone M15: build B's first slice, the verifier of its tensor proof
+# (crates/tensor/verify) run in SP1's guest. A program of its own, with its own key: it is neither of
+# the two recorded programs (crates/guest, crates/guest-gemma3), and it changes neither.
+#
+# Compiled for riscv64im-succinct-zkvm-elf by the build script of ../tensor-host (sp1-build). A
+# workspace of its own, with its own lockfile: it patches `sha2` to reach SP1's SHA-256 precompiles, and
+# that patch must not reach the host. ../tensor/verify is reached through the link `verify` in this
+# folder, as crates/guest reaches the crates it uses, so that the program does not depend on the folder
+# of the checkout (research/evidence/sp1-findings.md, section H10).
+[workspace]
+
+[package]
+name = "tensor-guest"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[[bin]]
+name = "tensor-guest"
+path = "src/main.rs"
+
+[dependencies]
+sp1-zkvm = "=6.10.0"
+sha2 = { version = "=0.10.9", default-features = false }
+tensor-verify = { path = "verify" }
+
+# SHA-256 through SP1's precompiles, as SP1's documentation describes for version 6.10.0
+# (https://docs.succinct.xyz/docs/sp1/optimizing-programs/precompiles, read 21 Nov 2026), and as
+# crates/guest and spike/m14/guest patch it.
+[patch.crates-io]
+sha2 = { git = "https://github.com/sp1-patches/RustCrypto-hashes", package = "sha2", tag = "patch-sha2-0.10.9-sp1-6.10.0" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1

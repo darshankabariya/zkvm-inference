@@ -1,0 +1,50 @@
+# The command `tensor` of milestone M15 (build B's first slice): the slice's data from the integer model,
+# the script that computes `R` from the weights file, the CPU prover's runs, the verifier natively and
+# as SP1's guest (crates/tensor-guest) in SP1's executor with gas estimation on, the units of the guest,
+# and the tamper cases.
+#
+# A workspace of its own, like crates/sp1: the SP1 SDK is a large build. SP1's crates are pinned to
+# 6.10.0 (commit d83ed91); the feature `experimental` stays off. Every other crate is pinned to the
+# version already locked in crates/sp1/Cargo.lock: tokio (MIT) and libc (MIT OR Apache-2.0), licences
+# read in their Cargo.toml on 7 Dec 2026.
+[workspace]
+
+[package]
+name = "tensor-host"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "Build B, milestone M15: data, proofs, the guest in SP1's executor, units and tamper cases. No security claim."
+
+[lib]
+name = "tensor_host"
+
+[[bin]]
+name = "tensor"
+path = "src/main.rs"
+
+[dependencies]
+sp1-sdk = "=6.10.0"
+# `sync`: the watch channel through which SP1 hands over what the guest wrote to its standard error.
+tokio = { version = "=1.54.1", features = ["macros", "rt-multi-thread", "sync"] }
+# SP1's Poseidon2 permutation with its own constants (`poseidon2_init`), natively, as crates/sp1 and
+# spike/m14/host compute it; the two crates after it give the trait that applies it and the field's
+# conversions.
+sp1-primitives = "=6.10.0"
+slop-algebra = "=6.10.0"
+slop-symmetric = "=6.10.0"
+sha2 = "=0.10.9"
+# `getrusage`: the peak resident memory of the prover's process.
+libc = "=0.2.191"
+tensor-verify = { path = "../tensor/verify" }
+tensor-prove = { path = "../tensor/prove" }
+# The integer forward pass of SPEC-0003, for the slice's activations and the check of its outputs.
+intgpt2-model = { path = "../model" }
+
+[build-dependencies]
+sp1-build = "=6.10.0"
+
+[features]
+# The prover's own counts (exit test of M15, step 4). The prover's time is measured without it.
+count = ["tensor-prove/count"]
