@@ -28,9 +28,14 @@ here was run on a card when it was written; `scripts/m16-local.sh` is what was r
 3. `bench check` on the card, the first step of `scripts/m16-gpu.sh`: each kernel against the host's code at small
    sizes, and the 8-bit product exact against integer sums on sampled entries, with operands that take its sums past
    2^24, where a float of 32 bits would lose low bits, and with a product taken in two pieces. A card on which it
-   fails gives no times. Field arithmetic is exact, so the order in which a card adds its terms does not change a result.
+   fails gives no times. Field arithmetic is exact, so the order in which a card adds its terms does not change a
+   result.
+4. `tests/m16/test_scripts.py`, which `scripts/m16-local.sh` runs: `scripts/m16-gpu.sh` rehearsed in a made-up
+   bundle with stand-ins for nvidia-smi, nvcc, taskset and the bench, to its last line and into
+   `model/m16_cards.py`, and stopped at each step. It shows that the script's steps follow one another, and nothing
+   about a card.
 
-Steps 1 and 2 run on a laptop; step 3 needs a card.
+Steps 1, 2 and 4 run on a laptop; step 3 needs a card.
 
 ## What `bench time` times
 
@@ -42,8 +47,19 @@ points, with the conversion of its committed values and the table of the equalit
 2^24 leaves; the batching over 2^24 elements; the combination of 8 columns and an opening of a codeword of 2^25 with
 its trees; values cut into cells; and the 8-bit product (cuBLAS, 32-bit sums, in pieces of at most 65,536 columns
 because of a known issue in NVIDIA's release notes of CUDA 13.0 Update 2) at the layer shapes of GPT-2 124M and
-Gemma 3 270M on 1,024 positions, its operands large so that the entries it checks pass 2^24 where k allows. Every round's sums are copied back to the host before the next challenge, as a
-prover's transcript needs. `model/m16_cards.py` turns the times into the projected time of a full request.
+Gemma 3 270M on 1,024 positions, its operands large so that the entries it checks pass 2^24 where k allows. Every
+round's sums are copied back to the host before the next challenge, as a prover's transcript needs.
+`model/m16_cards.py` turns the times into the projected time of a full request.
+
+## What goes to a rented machine, and the control
+
+`scripts/m16-bundle.sh` packs the files the run reads and nothing else of this repository (`scripts/m16-paths.sh`):
+`include/`, `cuda/bench.cu`, `scripts/m16-gpu.sh`, the script that decides about the card with the file it sources, and
+the licences. With `--with-sp1` it adds the bundle of milestone M5 for SP1's smallest compressed proof, made without the
+documents, the plan, the records, the scripts under `model/` and the crates of build B. That proof is Q28 on the H200.
+On the L40S it is the control: its time over the 1.606 s of M12's third machine, whose serving time the L40S's multiples
+divide by, is printed beside them. The H200's multiple divides by a serving time that is asserted, and has no control. A
+run ends with `M16 GPU DONE` or `M16 GPU STOPPED: ...` as the last line of its log, with the results packed either way.
 
 ## What it is not
 

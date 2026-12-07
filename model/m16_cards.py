@@ -27,17 +27,25 @@ bench ran at and multiplied by the full request's count of the same unit (derive
 
 What the bench does not time is taken as model/stage4_b.py takes it, at the share of the datasheet's rates that
 the serving run reached; SP1's own part is the smallest compressed proof measured on the card (Q28), or where
-none was, the figure model/stage4_b.py uses, plus the verifier's gas at M12's rate. Every unit time is
-measured; every count is derived; the sum is projected: it assumes each pass's time grows with its count of
-units, that the passes add, and that the bench's kernels, written to be read and not tuned, take what the
-prover's would. A synthetic input is timed, not a request. Nothing here predicts another card.
+none was, the figure model/stage4_b.py uses, plus the verifier's gas at M12's rate, with the lookup arguments
+in the form model/stage4_b.py takes for its estimate (one instance an argument, which no code has built; Q35).
+Every unit time is measured; every count is derived; the sum is projected: it assumes each pass's time grows
+with its count of units, that the passes add, and that the bench's kernels, written to be read and not tuned,
+take what the prover's would. A synthetic input is timed, not a request. Nothing here predicts another card.
+
+The serving time a multiple divides by is not of the machine the bench ran on: for the L40S it is that of
+M12's third machine, another machine of the same card, and for the H200 the benchmark's, asserted. Machines of
+one card differ (M12). The control is SP1's smallest compressed proof, made on each rented machine
+(scripts/m16-gpu.sh --with-sp1): its time over that of M12's third machine is printed beside the L40S's
+multiples, which it does not change. For the H200 there is no control: no machine of this project with that
+card has a measured serving time.
 
   python3 -I model/m16_cards.py [RECORD]    the projection from RECORD (default research/runs/M16-cards.md)
 
 Until the cards are timed there is no record: the script then prints the counts it will multiply and ends
 with code 0. A record holds a section `## Card N: NAME` for each card, with the lines of `bench info`,
-`bench check` and `bench time` (scripts/m16-gpu.sh), and on the H200 the line `RESULT prove` of SP1's smallest
-proof.
+`bench check` and `bench time` as scripts/m16-gpu.sh saves them (each of the three begins with the same
+`RESULT device` line), and the line `RESULT prove` of SP1's smallest proof.
 """
 
 import contextlib
@@ -82,6 +90,8 @@ PASSES = {
 GEMM_SHAPES = {"gpt2": ((1024, 768, 3072), (1024, 3072, 768), (1024, 768, 50257)),
                "gemma3": ((1024, 640, 2048), (1024, 2048, 640), (1024, 640, 262144))}
 MIN_REPS = 5
+# A time below this is not a time: a clock that did not run, or a zero typed in. The bench prints nine decimals.
+MIN_SECONDS = 1e-7
 SMALLEST = {"prompt": "4", "reply": "5", "weights_bytes": "5944"}   # the smallest proof's RESULT prove line
 # The cards a record may hold, by a word of their name, and the serving times this projection divides by.
 CARD_WORDS = ("L40S", "H200")
@@ -134,9 +144,11 @@ def parse(path):
 
 
 def sort_lines(path, word, c):
+    # `bench info`, `bench check` and `bench time` each print the device's line first: one card, so one line,
+    # however often it is repeated.
     devices = [x for x in c["lines"] if x["what"] == "device"]
-    if len(devices) != 1 or word not in devices[0].get("name", ""):
-        sys.exit(f"{path}, the {word}: one `RESULT device` line naming the {word} is needed")
+    if not devices or any(x != devices[0] for x in devices) or word not in devices[0].get("name", ""):
+        sys.exit(f"{path}, the {word}: its `RESULT device` lines must be the same line, naming the {word}")
     passes, gemm, ops, proofs = {}, [], {}, []
     for x in c["lines"]:
         what = x["what"]
@@ -163,9 +175,22 @@ def sort_lines(path, word, c):
             "checks": len(checks), "smallest": proofs[0] if proofs else None}
 
 
+def timed(path, word, name, x):
+    """A line of a timed pass: at least MIN_REPS runs, and a median and a least time that are times."""
+    try:
+        reps, seconds, least = int(x["reps"]), float(x["seconds"]), float(x["min"])
+    except (KeyError, ValueError):
+        sys.exit(f"{path}, the {word}: the line of {name} lacks reps=, seconds= or min=")
+    if reps < MIN_REPS:
+        sys.exit(f"{path}, the {word}: {name} was timed {reps} times, fewer than {MIN_REPS}")
+    if not (MIN_SECONDS <= least <= seconds and math.isfinite(seconds)):
+        sys.exit(f"{path}, the {word}: {name} has seconds={x['seconds']} and min={x['min']}: not a median and a "
+                 f"least time of at least {MIN_SECONDS} s")
+
+
 def require(path, word, card):
-    """Every pass at the full sizes, timed at least MIN_REPS times; every 8-bit product exact; each model's
-    shapes there."""
+    """Every pass at the full sizes, timed at least MIN_REPS times, with a time that is one; the 8-bit products
+    those of the two models' three shapes and no other, each once, exact, its rate its count over its time."""
     for name, (key, size) in PASSES.items():
         x = card["passes"].get(name)
         if x is None:
@@ -173,17 +198,31 @@ def require(path, word, card):
         if int(x.get(key, -1)) != size:
             sys.exit(f"{path}, the {word}: the pass {name} ran at {key}={x.get(key)}, not {size:,d}: "
                      "a run of `bench time --quick` is not a record")
-        if int(x["reps"]) < MIN_REPS:
-            sys.exit(f"{path}, the {word}: the pass {name} was timed {x['reps']} times, fewer than {MIN_REPS}")
+        timed(path, word, f"the pass {name}", x)
     if card["passes"]["combine"].get("cols") != "8":
         sys.exit(f"{path}, the {word}: the combination was not of 8 columns")
+    seen = []
     for x in card["gemm"]:
+        try:
+            shape = (x["model"], int(x["m"]), int(x["k"]), int(x["n"]))
+            macs, rate = float(x["macs"]), float(x["per_second"])
+        except (KeyError, ValueError):
+            sys.exit(f"{path}, the {word}: a line of the 8-bit product lacks its model, shape, count or rate ({x})")
+        if shape[1:] not in GEMM_SHAPES.get(shape[0], ()) or shape in seen:
+            sys.exit(f"{path}, the {word}: the 8-bit product {shape} is not one of the two models' shapes, or is "
+                     "there twice")
+        seen.append(shape)
         if x.get("exact") != "yes":
             sys.exit(f"{path}, the {word}: an 8-bit product was not exact ({x})")
+        timed(path, word, f"the 8-bit product {shape}", x)
+        n_run = (shape[3] + 15) // 16 * 16                 # as the bench rounds the columns up
+        if macs != shape[1] * shape[2] * n_run or abs(rate * float(x["seconds"]) / macs - 1) > 1e-3:
+            sys.exit(f"{path}, the {word}: the 8-bit product {shape} has a count or a rate that is not its shape's "
+                     "count over its time")
     for model, shapes in GEMM_SHAPES.items():
-        have = {(int(x["m"]), int(x["k"]), int(x["n"])) for x in card["gemm"] if x.get("model") == model}
-        if set(shapes) - have:
-            sys.exit(f"{path}, the {word}: no 8-bit product of {B.MODELS[model]} at {sorted(set(shapes) - have)}")
+        missing = [s for s in shapes if (model, *s) not in seen]
+        if missing:
+            sys.exit(f"{path}, the {word}: no 8-bit product of {B.MODELS[model]} at {missing}")
 
 
 def unit_times(card):
@@ -225,6 +264,7 @@ def baseline():
         M15.check(rec, M15.DEFAULT_RECORD)
         now = M15.parse(M15.RERUN_RECORD)
         M15.check(now, M15.RERUN_RECORD)
+        last = M15.after_review(M15.COUNTS_RECORD, rec, now)
         plans = {model: B.plan(model) for model in B.MODELS}
         cells = {model: B.print_cells(pl) for model, pl in plans.items()}
         machine3 = M13.machine3()
@@ -235,9 +275,15 @@ def baseline():
     serving = {("L40S", model): (machine3[model][1], "measured, M12's third machine") for model in B.MODELS}
     serving["H200", "gpt2"] = (B.SERVING_H200["gpt2"], "asserted: the inference-proofs benchmark, release v1.0, "
                                                       "4 Dec 2026; not reproduced")
-    return {"plans": plans, "cells": cells, "counts": M15.per_unit(rec), "serving": serving,
+    return {"plans": plans, "cells": cells, "counts": M15.per_unit(last), "serving": serving,
             "share": {model: B.serving_share(plans[model], machine3[model][1]) for model in B.MODELS},
             "gas_s": {model: again[model]["seconds"] for model in B.MODELS}, "small": small,
+            # the verifier's gas at M12's rate with the lookup arguments in the forms the slice built
+            "forms_s": {model: {form: f["seconds"] for form, f in again[model]["forms"].items()}
+                        for model in B.MODELS},
+            # and the cells of each form over the estimate's: more only where every side is padded
+            "forms_cells": {model: {form: cells[model]["padded"] / cells[model]["boxed"] if form == "padded" else 1.0
+                                    for form in again[model]["forms"]} for model in B.MODELS},
             # the slice's points over its cells, at the positions the prover's counts are taken at
             "points_per_cell": s["T"] * (1 << V.log2_ceil(hidden)) / s["request_used"]}
 
@@ -295,6 +341,22 @@ def sp1_part(base, model, word, card):
     return small + base["gas_s"][model], small, how
 
 
+def control(base, word, card):
+    """What sets this machine beside the machine whose serving time its multiples divide by: for the L40S the
+    ratio of SP1's smallest proof here to that of M12's third machine (both measured), or None where none was
+    made here; for another card, that there is none."""
+    if word != "L40S":
+        return None, (f"no control: the serving time is the benchmark's (asserted), of a machine this project "
+                      f"did not run; nothing sets this {word} beside it")
+    if card["smallest"] is None:
+        return None, ("NO CONTROL: no smallest proof was made on this machine (scripts/m16-gpu.sh --with-sp1), so "
+                      "nothing sets it beside M12's third machine, whose serving time the multiples divide by")
+    ratio = card["smallest"] / base["small"]
+    return ratio, (f"the control: SP1's smallest proof took {card['smallest']:.3f} s on this machine, "
+                   f"{ratio:.3f} times the {base['small']:.3f} s of M12's third machine, whose serving time the "
+                   f"multiples divide by (both measured; the multiples are not changed by it)")
+
+
 # ---------------------------------------------------------------------------------------------------------
 # Printing
 
@@ -307,7 +369,8 @@ def print_plan(base):
               f"{k['elements_w']:,d} of the weights; {k['rows']:,d} rows of {k['blocks']} blocks of SHA-256; "
               f"{k['leaves']:,d} leaves of lookup arguments; columns of {k['column']:,d} and {k['column_w']:,d}; "
               f"{k['sumcheck_macs']:,d} multiply-accumulates of bytes in the matrix-product sumchecks")
-    print(f"   a cell of the zero-check: {base['points_per_cell']:.6f} points of the slice's (derived from M15's record)")
+    print(f"   a cell of the zero-check: {base['points_per_cell']:.6f} points of the slice's (derived from M15's "
+          "record)")
 
 
 def main(argv):
@@ -333,6 +396,7 @@ def main(argv):
               f"{d.get('sms')} multiprocessors; the bench's {card['checks']} checks passed on it")
         print("   unit times (measured, the median of the runs over the size): "
               + "; ".join(f"{k} {v * 1e9:.4g} ns" for k, v in ut.items()))
+        print(f"   {control(base, word, card)[1]}")
         for model in B.MODELS:
             if (word, model) not in base["serving"]:
                 continue
@@ -350,8 +414,16 @@ def main(argv):
                 extra = f" (measured units {m:.3f} s, not timed {n:.3f} s at the serving run's share)" if n else ""
                 print(f"      {name:<42} {m + n:>9.3f} s ({(m + n) / tensor * 100:>4.1f} %){extra}")
             print(f"   the tensor proof {tensor:,.2f} s; SP1's own part {sp1:.2f} s ({how}, {small:.3f} s; the "
-                  f"verifier's gas at M12's rate {base['gas_s'][model]:.2f} s, projected); in all "
-                  f"{tensor + sp1:,.2f} s, {multiple:,.0f} times serving (projected)")
+                  f"verifier's gas at M12's rate {base['gas_s'][model]:.2f} s, projected, with "
+                  f"{B.LOOKUP_FORMS[0][1]}); in all {tensor + sp1:,.2f} s, {multiple:,.0f} times serving "
+                  f"(projected)")
+            for form, what in B.LOOKUP_FORMS[1:]:
+                other = small + base["forms_s"][model][form]
+                more = base["forms_cells"][model][form]
+                cells = f"{more:.2f} times the cells, the tensor proof taken as that many times its time; " \
+                    if more != 1 else ""
+                print(f"      with {what}: {cells}SP1's own part {other:.2f} s, "
+                      f"{(tensor * more + other) / b:,.0f} times serving (projected)")
     gpt2 = {word: v for (word, model), v in multiples.items() if model == "gpt2"}
     over = all(v > B.LINE for v in gpt2.values())
     print(f"== B's stop rule (D-025), GPT-2 124M over {B.LINE:,d} times serving on every card timed: "

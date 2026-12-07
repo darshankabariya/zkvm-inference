@@ -2545,7 +2545,8 @@ model/m15_slice.py` and `python3 -I model/stage4_b.py`. No security claim, and n
   `u` equals `crates/model`'s, and `tensor root` gives the `R` of both proofs. The CPU prover took 2.56 s and 21.78 s
   a request, with 5.89 GB resident and 9.54 GB of footprint at 1,024 positions (measured; it predicts no GPU). The
   guest took 2.73 x 10^7 and 3.19 x 10^7 PGU, 1.36 times the prediction from M14's units. The 14 tamper rows, 21
-  cases, were each refused for their reason, natively and in the guest.
+  cases, were each refused for their reason, natively and in the guest. A refused case shows that this change was
+  refused, and nothing about changes that were not tried.
 - **Stop rule met**: two units of the guest over twice M14's, the multiply-add (2.37 times) and the fold (3.54 times
   the note's price). Why, found before going on: the slice's verifier reduces each product, where M14's inner
   product reduces once at its end; and the note priced a fold at two multiply-adds, where a fold in the extension is
@@ -2584,8 +2585,9 @@ model/m15_slice.py` and `python3 -I model/stage4_b.py`. No security claim, and n
 - **Incidents**: `protoc` was not on the path of a plain shell; the builds go through `scripts/env.sh`. The counting
   run first counted the native verification under the witness; it is now a phase of its own. The first round-trip
   test changed a proof by flipping a bit, which the reader's check of an element's range could refuse before the
-  check the case was for; it now moves an element by one, kept below the modulus (`synthetic::bump`). Adding the units of degree 5 and 6 and of the leaves changed the order of the units' random inputs,
-  and the paths moved by under 0.1 % (2,907.8 to 2,908.7 PGU at depth 20). Between the development run and the
+  check the case was for; it now moves an element by one, kept below the modulus (`synthetic::bump`). Adding the
+  units of degree 5 and 6 and of the leaves changed the order of the units' random inputs, and the paths moved by
+  under 0.1 % (2,907.8 to 2,908.7 PGU at depth 20). Between the development run and the
   recorded run the prover's peak resident memory at 1,024 positions went from 7.39 GB to 5.89 GB while its footprint
   stayed at 9.54 GB: macOS compresses pages, so the record gives both.
 - **Open**: the share of a card's peak rates the prover reaches (Q26), which roadmap item 13 times; the cells cut to
@@ -2602,15 +2604,18 @@ model/m15_slice.py` and `python3 -I model/stage4_b.py`. No security claim, and n
   change. Tested: the wide sum against the sum of reduced products, on random terms and on terms that carry at
   almost every product, from 0 to 70,000 terms; the round trip; the guest's units against the native computation.
 - **The exit test run again** at commit `62b93d0` (`research/runs/M15-q34-rerun.md`; 151 s; passed). The proofs, `R`
-  and the 21 tamper cases are as in M15's record; case 19's line in the verifier's file moved by two. The guest is a
+  and the 21 tamper cases are as in M15's record; case 19's line in the verifier's file moved by two. A refused case
+  shows that this change was refused, and nothing about changes that were not tried. The guest is a
   new program of 239,264 bytes. The multiply-add measured 55.2 PGU (81.4 in M15), 1.61 times M14's; the leaf of a row
   of 256 elements 28,980.5 (42,687.9); of rows of one and four elements 1,340.3 and 1,388.3 (1,347.1 and 1,461.9).
   The fold kept its form and its 242.6. The slice's guest measured 1.001 and 1.000 times M15's at 16 and 1,024
   positions. At 16 positions, where every row is one element, its openings rose from 21,345,588 to 21,383,895 PGU.
 - **Derived again** (`model/stage4_b.py`, which now reads this record beside M15's): the full request's gas is 1.20 x
   10^8 PGU for GPT-2 124M and 1.64 x 10^8 for Gemma 3 270M (1.34 x 10^8 and 1.83 x 10^8 before); SP1's own part
-  15.44 s and 20.26 s (16.97 s and 22.43 s); the estimate at the serving run's share 8,049, 7,188 and 14,262 times
-  serving (8,107, 7,243 and 14,411); the shares for 10,000 times 1.93 %, 2.07 % and 3.65 %. The batching stage's
+  15.44 s and 20.26 s (16.97 s and 22.43 s); the estimate at the serving run's share of the card's peak rates, which
+  is an assumption (projected), 8,049, 7,188 and 14,262 times serving (8,107, 7,243 and 14,411); the shares for
+  10,000 times 1.93 %, 2.07 % and 3.65 %. These figures priced a lookup argument by its rounds and were replaced on
+  8 Dec 2026 (the entry of that date). The batching stage's
   measured over priced rose from 2.06 to 2.59: its code kept the reduction of each product while its price fell with
   the multiply-add.
 - **Found on the way**:
@@ -2681,3 +2686,103 @@ rented, and no time of a card is in this entry.
   leave room for one failed start a card. Not set: the maintainer sets the cap before any rental.
 - **Documents:** the roadmap, `BUILDING.md` ("Set up, M16"), `CLAUDE.md`, `crates/README.md`,
   `crates/tensor-gpu/README.md`, `tests/README.md`.
+
+## 8 Dec 2026: a review of the work of 7 Dec 2026, and its fixes
+
+The work of 7 Dec 2026 was reviewed as a whole: decisions D-024 and D-025, milestone M14, the note of roadmap item 9,
+milestone M15 with Q34, and the kit of item 13. This entry is what the review changed. Nothing was rented and
+nothing was proved with SP1: 0 GPU-hours. Neither recorded program nor its key changed (`crates/sp1`'s tests
+`program` and `gemma3` pass), and the slice's verifier and guest did not change: the guest is the file of Q34's
+record, with its key. No security claim is made for anything here.
+
+- **The lookup arguments were priced by the wrong count.** The gas of a full request "derived again" took a lookup
+  argument's rounds times what the slice's stage had measured over its price, 3.25. The slice's verifier pays for
+  each instance of an argument at each layer (four values read, hashed and combined), and the slice has 25 instances
+  at both sizes, so that ratio says nothing of how the cost grows. `model/stage4_b.py` now fits the stage as a line
+  on the record's two sizes: 1,112.7 PGU a round, 1,987 PGU an instance at a layer, 100,129 PGU an argument (derived;
+  the rounds are 18 % and 23 % of the stage), held to the stage's calls of Poseidon2. A full request is derived in
+  three forms (projected):
+
+  | Form of the lookup arguments | GPT-2 124M | Gemma 3 270M |
+  |---|---|---|
+  | One instance an argument, as the note's section 3 counts them. No code has built it | 1.06 x 10^8 PGU, 0.35 of D-024's line | 1.40 x 10^8, 0.47 |
+  | The slice's form all through, every side padded | 1.75 x 10^8, 0.58 | 3.12 x 10^8, 1.04 |
+  | The slice's verifier on the design's boxes | 3.66 x 10^8, 1.22 | 4.63 x 10^8, 1.54 |
+
+  So the stop rule on the gas is not met in the first form and is met in the other two, for one model or both. D-024's
+  rule and D-025 stand as decided: M14 counted an argument by its rounds, and nothing of M14 changed. Which form a
+  full request has is Q35. A note under D-025 proposes it as a fourth condition, for the maintainer to take or to
+  strike. The estimate takes the first form and prints the other two beside it.
+- **Figures replaced** (`python3 -I model/stage4_b.py`; before, and now):
+
+  | Figure | Before | Now |
+  |---|---|---|
+  | GPT-2 124M's verifier from M14's units (derived) | 5.45 x 10^7 PGU; proof 6.06 MB; SP1's own part 7.88 s | 5.43 x 10^7 PGU; 6.05 MB; 7.85 s. Its sums of squares counted the queries and keys, which have no norm: 751 rounds, now 499 |
+  | The gas derived again, GPT-2 124M and Gemma 3 270M (projected) | 1.20 x 10^8 and 1.64 x 10^8 PGU | 1.06 x 10^8 and 1.40 x 10^8 with one instance an argument; the table above for the other forms |
+  | SP1's own part with it (projected) | 15.44 s and 20.26 s | 13.81 s and 17.54 s; 21.72 s and 37.09 s every side padded; 43.74 s and 54.21 s with boxes |
+  | The share of the peak rates that meets 10,000 times: GPT-2 124M and Gemma 3 270M on the L40S, GPT-2 124M on the H200 | 1.93 %, 2.07 %, 3.65 % | 1.91 %, 2.05 %, 3.58 % |
+  | The share that meets 20,000 times | 0.93 %, 1.01 %, 1.68 % | 0.93 %, 1.00 %, 1.66 % |
+  | The multiples at the serving run's share, which is an assumption (projected; one request proved alone, on 512 + 512 tokens) | 8,049, 7,188 and 14,262 times | 7,987, 7,118 and 14,102 times; 13,510, 9,111 and 23,660 every side padded; 9,119, 8,057 and 17,031 with boxes |
+  | The three shares' range | 2,742 to 39,764 times | 2,672 to 39,604 times |
+  | The price of the leaf of a pair | 222.4 PGU, three calls of Poseidon2; measured 0.55 of it | 148.3 PGU, two calls: two elements of the extension are 12 words; measured 0.82 of it |
+
+  With every side padded the prover commits 1.71 times the cells for GPT-2 124M and 1.23 times for Gemma 3 270M, and
+  the H200's multiple alone is over 20,000 times. In no form are both cards over it. Gemma 3 270M is Google's model,
+  released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms); whoever runs `scripts/m10-setup.sh` is
+  bound by them.
+- **The stop rule on the guest's units** is read on the units M14 measured. The multiply-add met it in M15, at 2.37
+  times, and after Q34 no unit M14 measured is over twice M14's. The fold is 3.54 times a price the note had given
+  it, which was wrong; M14 measured no fold, so `model/m15_slice.py` prints it apart and no longer as the rule met.
+- **The rule for a signed value** in the note's section 1 is now the script's: the offset is the least power of two
+  above the bound, and the next power where four cells would leave less than 2^32 of room. One gadget of Gemma 3
+  270M, of bound 2^55 - 2,147,481,600, moves to 2^56. No count changes.
+- **The slice's tests.** Fifteen checks of the slice's verifier and of its reader could be removed with every test
+  passing, and fifteen of the 21 tamper cases ran only in the exit test. `crates/tensor/prove/tests/checks.rs` makes
+  every check fire on a proof of synthetic data, more than 150 named changes, each refused with its message; each of
+  the fifteen checks removed alone, in a scratch copy, makes it fail. `crates/tensor-host/tests/tamper.rs` runs the
+  21 cases on synthetic data, natively and in the guest, each for its reason. The units' test compares the leaves
+  with native values. These show that those changes were refused, and nothing about changes that were not tried.
+  `scripts/test-all.sh` runs the exit tests of M14 and M15 in its full form (steps 19 and 20, of 20), and CI runs the
+  tests of the slice that need no SP1 toolchain, the note's scripts and the kit's local check.
+- **The prover's counts no longer depend on its threads.** Its parallel sums started each part from a zero, so the
+  count of additions in the extension moved with the way the threads split the work; they are now joined with no
+  zero (`reduce_with`). The proofs are the same bytes. M15's exit test was run a third time at commit `83add04`
+  (`research/runs/M15-review-rerun.md`; 203 s; passed): the verifier's side is Q34's record line for line, every
+  count of the prover is M15's but the additions in the extension, fewer by at most 1.6 x 10^-4 of themselves, and the
+  counts are byte for byte the same at 1, 3 and 14 threads. `model/m15_slice.py` (`after_review`) refuses a third
+  record that says otherwise, and the estimate takes its counts from this one.
+- **The scripts.** `model/m16_cards.py` accepts a record with the device's line three times, as the bench prints it,
+  and refuses 8-bit products of other shapes, times that are not times and rates that are not their counts over
+  them. `model/m15_slice.py` holds the guest's stage lines to their size by their calls of Poseidon2. The tests type
+  the full request's counts by hand, give each pass a unit time of its own, and assert the multiple and both outcomes
+  of the stop rule.
+- **What `model/stage4_b.py --check` holds.** It asked only that each of the note's 345 figures stood somewhere in
+  the note, so a deciding figure changed in one of its places passed. It now also holds 60 sentences and table rows,
+  each written by the script with the words beside its figures, to their places in five documents (the note,
+  `RESULTS.md`, `plan/ROADMAP.md`, `plan/DECISIONS.md`, `docs/05-open-questions.md`), and refuses any of the 22
+  deciding figures, or of the figures replaced above, outside them. It does not hold that a held sentence is true of
+  the code, nor any other document. `tests/stage4/test_stage4_b.py` changes copies of the documents and expects the
+  refusal.
+- **The kit of roadmap item 13** (nothing of it ran on a card). The rental's bundle packed the whole tree; it now
+  packs the files its run reads (`scripts/m16-paths.sh`), and with `--with-sp1` the bundle of M5 without the
+  documents, the plan, the records, the scripts under `model/` and the crates of build B. A run of `scripts/m16-gpu.sh`
+  that fails where no step names the reason now ends with `M16 GPU STOPPED` as its log's last line, with the results
+  packed. `tests/m16/test_scripts.py` rehearses the script with stand-ins for the card's tools, to its last line
+  and into `model/m16_cards.py`, and stopped at each step; that shows the script's steps follow one another, and
+  nothing about a card. The projection had no control: SP1's smallest proof is now made on the rented L40S too, and
+  its time over the 1.606 s of M12's third machine is printed beside the L40S's multiples; the H200's multiple
+  divides by an asserted serving time and has none. The stated cost stays about 0.5 GPU-hours a card, 1 in all, an
+  estimate; no cap is set. No bundle was made.
+- **Documents.** The tamper qualifier where a count of cases is quoted; the Gemma notice in
+  `docs/05-open-questions.md` and `plan/DECISIONS.md`; the share of the peak rates called an assumption where a
+  multiple is quoted; SP1's own part in the note's section 9; the model commitment as decided in direction by D-025
+  (`RESULTS.md`, `docs/02-designs.md`); three rows of the note's tamper table worded as the verifier refuses them;
+  what differs between M14's multiply-add and the slice's; what the native verification's counts leave out (812
+  blocks of SHA-256 against the guest's 818 calls); one closing sentence for D-024 and D-025; long lines wrapped. The
+  two records of M15 keep their headings, tables and transcripts, with a dated note each.
+- **Not changed.** `crates/tensor/verify` and `crates/tensor-guest`, comments and long lines included: a moved line
+  changes the slice's guest program and the lines its tamper cases record. So the comment of
+  `crates/tensor/verify/src/count.rs` still says "every multiplication and addition", where a third, a half and a
+  negation are not counted; the note's section 8 says so.
+- **Open, for the maintainer:** whether Q35 becomes a fourth condition of D-025; whether Q35 is tried before item
+  13's rental, since it needs no card; the cap of item 13.

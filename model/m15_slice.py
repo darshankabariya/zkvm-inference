@@ -20,8 +20,9 @@ What it gives, in this order:
    leaves out the rows that initialise and finalise each word of the input; they are added for every byte of
    the proof as model/m14_verifier.py adds them (derived), so that the total stands beside the prediction.
 4. The units of the guest, each from two runs (measured), against M14's (model/m14_verifier.py): the stop rule
-   of section 8, "a unit of the guest measured at more than twice M14's unit cost in the same field". A fold
-   and a leaf, which M14 did not measure, against the price section 4 of model/stage4_b.py gave them.
+   of section 8, "a unit of the guest measured at more than twice M14's unit cost in the same field", on the
+   units M14 measured. A fold and a leaf, which M14 did not measure, are set beside the price section 4 of
+   model/stage4_b.py gave them, and printed apart from the rule.
 5. The prover's own counts for one proof (measured with the feature `count`, a run of its own with the
    stand-in permutation, whose calls are as many as SP1's), by phase, and per unit of the work each phase
    does (derived). model/stage4_b.py takes them in place of its old assumptions.
@@ -42,6 +43,16 @@ DEFAULT_RECORD = os.path.join(ROOT, "research", "runs", "M15-exit-test.md")
 # The same exit test run again after the two cheaper forms of the slice's verifier (docs/05-open-questions.md,
 # Q34): its units and its guest's gas as the verifier now is. model/stage4_b.py derives section 4 again from it.
 RERUN_RECORD = os.path.join(ROOT, "research", "runs", "M15-q34-rerun.md")
+# The exit test run a third time, after the prover's parallel sums were joined with no zero to start from
+# (research/log.md, 8 Dec 2026): its count of additions in the extension no longer depends on how the threads
+# split the work. The verifier is that of RERUN_RECORD and the prover's other counts those of DEFAULT_RECORD
+# (after_review() holds it to both). model/stage4_b.py and model/m16_cards.py take the prover's counts from it.
+COUNTS_RECORD = os.path.join(ROOT, "research", "runs", "M15-review-rerun.md")
+# By how much of itself a count of additions in the extension may differ between two records made before that
+# change (what the threads' split moved it by), and by how much of itself it may be lower after it (each part
+# of a split sum no longer adds a zero): the three records differ by under a fifth of the second bound.
+DRIFT = 1e-5
+FEWER = 1e-3
 
 
 def load(name):
@@ -144,7 +155,8 @@ def parse(path):
             elif kind == "tamper":
                 rec["tamper_total"] = (int(f_["made"]), int(f_["refused"]))
             elif kind == "unit":
-                label = f"kind={f_['kind']}" + "".join(f" {k}={f_[k]}" for k in ("degree", "depth", "columns") if k in f_)
+                label = f"kind={f_['kind']}" + "".join(f" {k}={f_[k]}" for k in ("degree", "depth", "columns")
+                                                       if k in f_)
                 run = {k: int(f_[k]) for k in ("units", "cycles_0", "gas_0", "cycles_n", "gas_n", "poseidon2_n",
                                                "sha_compress_n")}
                 own = (run["gas_n"] - run["gas_0"]) / run["units"]
@@ -167,6 +179,42 @@ def parse(path):
                            for r in runs[k * len(STAGES):(k + 1) * len(STAGES)]]
         rec["public"][t] = publics[k]["public_values"]
     return rec
+
+
+def after_review(path, rec, now):
+    """The record of the exit test after the review's change to the prover's sums, parsed, checked and held to
+    the two before it. The verifier did not change: the guest program, its stages' gas and cycles, its units,
+    the sizes and the proofs are those of `now` (the record after Q34). The prover's work did not change: every
+    count is that of `rec` (M15's record), except the additions in the extension, which a sum that starts from
+    no zero can only make fewer, and by no more than FEWER of themselves. The opening of R is the same work at
+    every size, and now has the same count."""
+    new = parse(path)
+    check(new, path)
+
+    def differs(what):
+        raise SystemExit(f"{path}: {what} differ from the record after Q34; the verifier was not to change")
+
+    if set(new["program"]) != set(now["program"]):
+        differs("the guest program or its key")
+    if new["units"] != now["units"]:
+        differs("the units of the guest")
+    if new["tamper"] != now["tamper"] or new["tamper_total"] != now["tamper_total"]:
+        differs("the tamper cases")
+    for t in SIZES:
+        if [(g["gas"], g["cycles"], g["poseidon2"]) for g in new["guest"][t]] != \
+                [(g["gas"], g["cycles"], g["poseidon2"]) for g in now["guest"][t]]:
+            differs(f"the guest's stages at {t:,d} positions")
+        if new["sizes"][t] != now["sizes"][t] or new["public"][t] != now["public"][t]:
+            differs(f"the sizes or the public values at {t:,d} positions")
+        for phase in PHASES:
+            a, b = new["counts"][t, phase], rec["counts"][t, phase]
+            if any(a[k] != b[k] for k in KINDS if k != "ext_add") or not 0 <= b["ext_add"] - a["ext_add"] <= \
+                    FEWER * max(b["ext_add"], 1):
+                raise SystemExit(f"{path}: the prover's counts ({phase}, {t:,d} positions) are not those of M15's "
+                                 "record with the additions in the extension equal or a little fewer")
+    if len({new["counts"][t, "opening of R"]["ext_add"] for t in SIZES}) != 1:
+        raise SystemExit(f"{path}: the opening of R has other counts at the two sizes; its work is the same")
+    return new
 
 
 def put(d, key, value, path):
@@ -205,6 +253,13 @@ def check(rec, path="the record"):
         for ph in PHASES:
             if (t, ph) not in rec["counts"]:
                 raise SystemExit(f"{path}: no counts of the phase {ph!r} at {t} positions")
+        # The guest's lines carry no size: they are taken in order. The whole run's calls of Poseidon2 are those
+        # of the native verification of the same proof, which is counted under its size.
+        native = rec["counts"][t, PHASES[-1]]["poseidon2"]
+        if g[-1]["poseidon2"] != native:
+            raise SystemExit(f"{path}: the guest's whole run at {t} positions made {g[-1]['poseidon2']:,d} calls of "
+                             f"Poseidon2 and the native verification {native:,d}: the guest's runs are not of "
+                             f"this size")
         if rec["sizes"][t]["proof_bytes"] != int(p["proof_bytes"]):
             raise SystemExit(f"{path}: the counting run's proof at {t} positions is not the timed run's size")
         if t not in rec["rusage"] or "maximum resident set size" not in rec["rusage"][t]:
@@ -307,10 +362,12 @@ def m14_round(m, degree):
     return r2 + (degree - 2) * (r3 - r2)
 
 
-# The units section 8's stop rule names: "a round, a path, an element folded". M14's unit of an element folded
-# is its multiply-add (model/m14_verifier.py, opening: `fold * mul`); M14 measured no fold of a pair, so a fold
-# is held to the price section 4 gave it from that unit. The leaves are not named by the rule.
-NAMED = ("a sumcheck round", "a Merkle path", "a level", "a multiply-add", "a fold")
+# The units section 8's stop rule names: "a round, a path, an element folded", each against "M14's unit cost in
+# the same field". The rule is evaluated on the units M14 measured: its rounds, its paths, a level, and its
+# multiply-add, which is M14's unit of an element folded (model/m14_verifier.py, opening: `fold * mul`). M14
+# measured no fold of a pair and no leaf: those are set beside the price section 4 first gave them, which for
+# the fold was two of M14's multiply-adds where a fold takes about six reduced products, and are printed apart.
+NAMED = ("a sumcheck round", "a Merkle path", "a level", "a multiply-add")
 
 # Words of input that the measured run of the multiply-add reads for the first time, an element, here and in
 # M14's unit: the slice's run without the measured thing reads no input, so its unit holds the coefficient's two
@@ -332,7 +389,7 @@ def against_m14(u, m):
     (same field, same transcript), else the price model/stage4_b.py's opening gave it from M14's units."""
     mul = m["multiply_add", FIELD, V.LARGE]
     leaf_m14 = lambda columns: columns * ELEMENT_BYTES * m["byte", "sha256", V.BIG] + 2 * m["perm"]
-    pair_words = 2 * 2 * V.LIMBS[FIELD]
+    pair_words = 2 * V.LIMBS[FIELD]                      # two elements of the extension, each LIMBS words
     return [
         ("a sumcheck round of degree 2", u["round", 2], m["round", FIELD, 2, "poseidon2"], "M14's unit"),
         ("a sumcheck round of degree 3", u["round", 3], m["round", FIELD, 3, "poseidon2"], "M14's unit"),
@@ -345,7 +402,7 @@ def against_m14(u, m):
         ("a multiply-add, an element of the extension by one of the base field", u["multiply_add"], mul,
          "M14's unit: an inner product that reduces once at its end"),
         ("a fold of a pair of the extension, its two values read", u["fold"], 2 * mul,
-         "the price of a fold in model/stage4_b.py: two of M14's multiply-adds"),
+         "the price section 4 first gave a fold, two of M14's multiply-adds; M14 measured no fold"),
         ("a leaf of a row of one element", u["leaf_row", 1], leaf_m14(1),
          "the price in model/stage4_b.py: its bytes at M14's SHA-256 a byte, two calls of Poseidon2"),
         ("a leaf of a row of four elements", u["leaf_row", 4], leaf_m14(4), "the same"),
@@ -461,7 +518,8 @@ def main(argv):
     print("== 2. the CPU prover (measured, on the machine above; it predicts no GPU)")
     for t in SIZES:
         p, ru = rec["prove"][t], rec["rusage"][t]
-        print(f"   {t:,d} positions: a request {float(p['request_s']):.2f} s (the witness {float(p['witness_s']):.2f} s,"
+        print(f"   {t:,d} positions: a request {float(p['request_s']):.2f} s (the witness "
+              f"{float(p['witness_s']):.2f} s,"
               f" the proof {float(p['proof_s']):.2f} s); R committed once a model in {float(p['commit_R_s']):.2f} s;"
               f" {p['threads']} threads; the proof {int(p['proof_bytes']):,d} bytes, verified natively in "
               f"{float(p['verify_native_s']):.3f} s")
@@ -505,7 +563,7 @@ def main(argv):
     print(f"   a round of degree 5 (the zero-check): {u['round', 5]:,.1f} PGU; a leaf: {u['leaf_fixed']:,.1f} PGU and "
           f"{u['leaf_byte']:.2f} a byte of its row; the rest of a path: {u['path_fixed']:,.1f} PGU")
     print(f"   the stop rule, a unit over twice M14's: {'met, by ' + '; '.join(over) if over else 'not met'}"
-          + (f". Over twice the price section 4 gave them, and not units the rule names: {'; '.join(others)}"
+          + (f". Over twice the price section 4 gave them, and not units M14 measured: {'; '.join(others)}"
              if others else ""))
 
     print("== 5. the prover's own counts for one proof (measured: the feature count, the stand-in permutation)")
@@ -525,7 +583,8 @@ def main(argv):
         check_commitment(counts(rec, t)["commitment of the request"], *request, f"the request at {t:,d} positions")
         check_commitment(counts(rec, t)["commitment of the weights"], *weights, "R")
     print(f"   a unit of work, at {SIZES[-1]:,d} positions (derived; what model/stage4_b.py takes):")
-    names = {"witness": "the witness, a cell", "zero": "the zero-check, a cell", "lookup": "the lookup argument, a leaf",
+    names = {"witness": "the witness, a cell", "zero": "the zero-check, a cell",
+             "lookup": "the lookup argument, a leaf",
              "product": "the matrix product, a weight or an activation",
              "batching": "the batching, an element committed (both commitments)",
              "open_element": "an opening, an element committed", "open_column": "an opening, an element of a column"}
@@ -548,7 +607,7 @@ def main(argv):
     for c in rec["tamper"]:
         print(f"   {c['case']:>2} (row {c['row']:>2}) {c['change']}: {c['location']}, {c['message']!r}")
     print("   A refused case shows that this change was refused, and nothing about changes that were not tried")
-    return {"rec": rec, "units": u, "over": over}
+    return {"rec": rec, "units": u, "over": over, "apart": others}
 
 
 if __name__ == "__main__":

@@ -1,16 +1,20 @@
 # Roadmap
 
-**Last reviewed: 7 Dec 2026**, when the kit of item 13 was built: the bench of build B's passes for a card, checked on
-the laptop against the CPU prover, the scripts that run it on a rented card, and the script that turns its times into
-the projection. Nothing was run on a card; the cap of GPU-hours is the maintainer's. Earlier the same day the two
-cheaper forms of the slice's verifier (Q34) were made and M15's exit test run again: the full request's gas derived
-again fell to 1.20 x 10^8 and 1.64 x 10^8 PGU. Earlier the same day item 12, build B's first slice, was done (milestone
-M15): its exit test passed, and one of its stop rules, on the units of the guest, was met and its cause found; item 13
-comes next. Earlier the same day item 9, the design note of build B, was done. Earlier the same day, decision D-025:
-build B of Stage 4 comes first. Item 9 came into Now, narrowed to build B; items 12 to 15, new, are B's steps; item 2,
-Stage 3, moved to Later as the fallback. Before that, the same day, decision D-024: a test on the laptop, item 11, comes
-first and chooses how Stage 4 is built; it was done that day (milestone M14). Before that, 29 Nov 2026, after milestone
-M13 and decision D-023: the release `v0.1.0` and going public come first, without the precompile of Stage 3.
+**Last reviewed: 8 Dec 2026**, after a review of items 11 to 13 as built (`research/log.md`, 8 Dec 2026). It found that
+the full request's gas derived again had priced a lookup argument by its rounds, where the slice's verifier pays for
+each instance at each layer: whether that gas stays under D-024's line now rests on Q35 (item 12). It also changed item
+13's kit: the bundle holds only what the run reads, the run has a control, and its script is rehearsed on the laptop.
+Before that, 7 Dec 2026, the kit of item 13 was built: the bench of build B's passes for a card, checked on the laptop
+against the CPU prover, the scripts that run it on a rented card, and the script that turns its times into the
+projection. Nothing was run on a card; the cap of GPU-hours is the maintainer's. Earlier that day the two cheaper forms
+of the slice's verifier (Q34) were made and M15's exit test run again. Earlier the same day item 12, build B's first
+slice, was done (milestone M15): its exit test passed, and one of its stop rules, on the units of the guest, was met and
+its cause found; item 13 comes next. Earlier the same day item 9, the design note of build B, was done. Earlier the same
+day, decision D-025: build B of Stage 4 comes first. Item 9 came into Now, narrowed to build B; items 12 to 15, new, are
+B's steps; item 2, Stage 3, moved to Later as the fallback. Before that, the same day, decision D-024: a test on the
+laptop, item 11, comes first and chooses how Stage 4 is built; it was done that day (milestone M14). Before that, 29 Nov
+2026, after milestone M13 and decision D-023: the release `v0.1.0` and going public come first, without the precompile
+of Stage 3.
 
 This is a research project. An item is here because of a measured result or an open question, and the order changes
 when a result changes what matters. The "Next" column of the table of stages in [`README.md`](../README.md) is a
@@ -67,21 +71,22 @@ request (each of the two alone goes over 10^9; Q29). Item 9's note takes both up
   measurement that needs a change to an existing crate or a new precompile: record that as the finding and stop.
 - *GPU-hours cap:* 0.
 
-**9. Stage 4, build B: how the tensor proof is built** (D-025; [`docs/05-open-questions.md`](../docs/05-open-questions.md),
-Q20, Q25 to Q27 and Q29). Moved from Next on 7 Dec 2026 and narrowed to build B: item 11 chose between builds A and B
-by D-024's rule. **Done, 7 Dec 2026:** the note is [`docs/07-stage4-build-b.md`](../docs/07-stage4-build-b.md), its
-figures `python3 -I model/stage4_b.py`. Nothing is built. Decided: the field, Goldilocks, with every value of both
-models committed as cells of 16 bits so that each relation holds over the integers; the commitment, Reed-Solomon at
-rate 1/2, one for a request and one for the weights, each with one opening; how each operation of both models is
-proved; the model commitment ([`SPEC-0001`](../specs/SPEC-0001-claim.md), section 10); and the first slice,
-milestone M15, with its exit test, tamper cases and stop rules. The verifier in the guest comes to 5.45 x 10^7 PGU
-for GPT-2 124M and 7.12 x 10^7 for Gemma 3 270M (derived), under D-024's line. The tensor prover's time is
-projected, not measured: under 10,000 times serving if the prover reaches about 1.7 to 1.8 % of the L40S's peak
-rates and 2.6 % of the H200's, over 20,000 times below about 0.8 to 0.9 % and 1.3 % (the integer lanes' rates taken
-from NVIDIA's table of instruction throughput on 7 Dec 2026, after the item). No stop rule fired. Not decided: Q26
-and Q30 to Q33. Item 12 derived the verifier's gas again from its measured units, 1.34 x 10^8 and 1.83 x 10^8 PGU, and ran the
-estimate again with its prover's counts: 1.94 %, 2.08 % and 3.72 % for 10,000 times serving. After Q34, 1.20 x 10^8
-and 1.64 x 10^8 PGU, and 1.93 %, 2.07 % and 3.65 %.
+**9. Stage 4, build B: how the tensor proof is built** (D-025;
+[`docs/05-open-questions.md`](../docs/05-open-questions.md), Q20, Q25 to Q27 and Q29). Moved from Next on 7 Dec 2026 and
+narrowed to build B: item 11 chose between builds A and B by D-024's rule. **Done, 7 Dec 2026:** the note is
+[`docs/07-stage4-build-b.md`](../docs/07-stage4-build-b.md), its figures `python3 -I model/stage4_b.py`. Nothing is
+built. Decided: the field, Goldilocks, with every value of both models committed as cells of 16 bits so that each
+relation holds over the integers; the commitment, Reed-Solomon at rate 1/2, one for a request and one for the weights,
+each with one opening; how each operation of both models is proved; the model commitment
+([`SPEC-0001`](../specs/SPEC-0001-claim.md), section 10); and the first slice, milestone M15, with its exit test, tamper
+cases and stop rules. The verifier in the guest comes to 5.43 x 10^7 PGU for GPT-2 124M and 7.12 x 10^7 for Gemma 3 270M
+from M14's units (derived), under D-024's line. Gemma 3 270M is Google's model, released under the Gemma Terms of Use
+(https://ai.google.dev/gemma/terms); whoever runs `scripts/m10-setup.sh` is bound by them. The tensor prover's time is
+projected, not measured: under 10,000 times serving if the prover reaches about 1.7 to 1.8 % of the L40S's peak rates
+and 2.6 % of the H200's, over 20,000 times below about 0.8 to 0.9 % and 1.3 % (the integer lanes' rates taken from
+NVIDIA's table of instruction throughput on 7 Dec 2026, after the item). No stop rule fired. Not decided: Q26 and Q30 to
+Q33. Item 12 derived the verifier's gas again from its measured units and ran the estimate again with its prover's
+counts; the figures as they now stand are under item 12.
 - *Goal:* a design note that decides how build B is made, well enough that its first slice, item 12, can start when
   the note is merged; and a first cost per card, to learn early if B cannot fit. Builds A (tensor tables inside
   SP1's proof) and C (another zkVM's interface for calling an outside proof) stay short sections of it.
@@ -112,17 +117,35 @@ and 1.64 x 10^8 PGU, and 1.93 %, 2.07 % and 3.65 %.
 and `python3 -I model/stage4_b.py`. Product 5 of block 0 of GPT-2 124M with its rounding, clamp and GELU, on 16 and
 1,024 positions, proved on the laptop by this project's CPU prover (`crates/tensor`) and verified natively and in
 SP1's executor by a guest of its own (`crates/tensor-guest`); neither recorded program changed. The exit test
-passed: the 14 tamper rows, 21 cases, each refused for its reason. The guest measured 1.36 times what M14's unit
-costs gave for the slice. One stop rule was met: two units of the guest, the multiply-add and the fold, measured over
-twice M14's. Why was found: the slice's verifier reduced every product where M14's inner product reduces once, and the
-note had priced a fold at two multiply-adds where it takes about six. The full request's gas, derived again with
-the measured units, is 1.34 x 10^8 PGU for GPT-2 124M and 1.83 x 10^8 for Gemma 3 270M, under 3 x 10^8. The prover's
-own counts replaced the assumed work a cell, and the estimate run again stays under 20,000 times serving at the
-serving run's share on both cards (8,107, 7,243 and 14,411 times). The note was corrected where the build showed it
-wrong (`research/log.md`, 7 Dec 2026). The same day two cheaper forms of the guest's verifier were made and the exit
-test run again ([`research/runs/M15-q34-rerun.md`](../research/runs/M15-q34-rerun.md); Q34): the multiply-add is now
-1.61 times M14's, the full request's gas derived again 1.20 x 10^8 and 1.64 x 10^8 PGU, and the estimate 8,049,
-7,188 and 14,262 times. Not decided: Q26, Q31, Q33, Q35, Q36, and what is left of Q34.
+passed: the 14 tamper rows, 21 cases, each refused for its reason. A refused case shows that this change was
+refused, and nothing about changes that were not tried. The guest measured 1.36 times what M14's unit costs gave
+for the slice. One stop rule was met: a unit of the guest that M14 had measured, the multiply-add, was over twice
+M14's, at 2.37 times. Why was found: the slice's verifier reduced every product where M14's inner product reduces
+once. The fold was 3.54 times the two multiply-adds the note had priced it at, where it takes about six; M14
+measured no fold, so the rule is not read on it. The prover's own counts replaced the assumed work a cell. The note
+was corrected where the build showed it wrong (`research/log.md`, 7 Dec 2026). The same day two cheaper forms of the
+guest's verifier were made and the exit test run again
+([`research/runs/M15-q34-rerun.md`](../research/runs/M15-q34-rerun.md); Q34): the multiply-add is now 1.61 times
+M14's, and no unit M14 measured is over twice M14's.
+
+**Reviewed, 8 Dec 2026** (`research/log.md`; the exit test run a third time,
+[`research/runs/M15-review-rerun.md`](../research/runs/M15-review-rerun.md)). The full request's gas derived again
+had priced a lookup argument by its rounds. The slice's verifier pays for each instance of an argument at each
+layer, so the gas depends on how many instances a full request's arguments have (projected;
+[`docs/07-stage4-build-b.md`](../docs/07-stage4-build-b.md), section 4):
+
+| Form of a full request's lookup arguments | The verifier's gas, of D-024's line | The stop rule on the gas |
+|---|---|---|
+| One instance an argument. No code has built it | 1.06 x 10^8 PGU for GPT-2 124M and 1.40 x 10^8 for Gemma 3 270M: 0.35 and 0.47 of the line | not met |
+| The two forms the slice's code gives: every side padded, and with boxes | 0.58 and 1.22 of D-024's line for GPT-2 124M, 1.04 and 1.54 for Gemma 3 270M | met, for one model or both |
+
+Which holds rests on Q35: a verifier that combines its instances before the layers, or has few of them. The
+maintainer decides whether Q35 is tried before item 13's rental; it needs no card. The estimate, at the serving
+run's share of the card's peak rates, which is an assumption (projected), is in no form over 20,000 times serving
+on both cards (GPT-2 124M and Gemma 3 270M on the L40S, GPT-2 124M on the H200): 7,987, 7,118 and 14,102 times with
+one instance a lookup argument; 13,510, 9,111 and 23,660 times with every side padded, where the H200 alone is
+over 20,000; and 9,119, 8,057 and 17,031 times with boxes. Not decided: Q26, Q31, Q33, Q35, Q36, and what is left
+of Q34.
 - *Goal:* one matrix product and one lookup at GPT-2 124M's shapes, proved on a CPU by a prover of this project and
   verified in SP1's guest, with SP1 as released.
 - *Exit test:* set exactly by item 9's note ([`docs/07-stage4-build-b.md`](../docs/07-stage4-build-b.md), section
@@ -140,18 +163,26 @@ bit for bit on the card against the host's code (`bench check`) before it is tim
 held to the CPU prover of `crates/tensor` by `cargo test`, and the card's code passes clang's syntax check
 (`scripts/m16-local.sh`). `scripts/m16-bundle.sh` and `scripts/m16-gpu.sh` make the run on a rented card, with SP1's
 smallest proof through the scripts of M5 (`--with-sp1`); `model/m16_cards.py` makes the projection from the times.
-When it runs it is milestone M16.
+When it runs it is milestone M16. Changed on 8 Dec 2026, after the review: the bundle holds only what the run reads
+(`scripts/m16-paths.sh`: the bench's code and three scripts; with `--with-sp1` also what SP1's smallest proof
+needs), and no document, plan or record of this repository; a run that fails ends with `M16 GPU STOPPED` as its
+log's last line; and `tests/m16/test_scripts.py` rehearses the run on the laptop with stand-ins for the card's
+tools, which shows that the script's steps follow one another and nothing about a card.
 - *Goal:* the time, on a card, of the kernels that the tensor prover's time rests on, so that item 9's estimate is
   replaced by a projection from measurements. It can run beside item 12.
 - *Exit test:* each timing with its command, on one L40S and on one H200, each with the prover bound to 15 CPUs: an
   exact 8-bit integer matrix product at the largest layer shapes of the two models, a commitment pass, a sumcheck
-  pass, and SP1's smallest compressed proof on the H200 (Q28). From them, by a script, the projected time of GPT-2
-  124M's full request on each card and its multiple of serving.
+  pass, and SP1's smallest compressed proof on both cards: on the H200 for Q28, and on the L40S as the control,
+  its time over the 1.606 s of M12's third machine, whose serving time the L40S's multiples divide by. The H200's
+  multiple divides by a serving time that is asserted, and has no control. From them, by a script, the projected
+  time of GPT-2 124M's full request on each card and its multiple of serving, with the control and the form of the
+  lookup arguments it takes beside it.
 - *Stop rule:* B's stop rule (D-025): if the timings project GPT-2 124M's full request at more than 20,000 times
   serving on every card timed, record it and stop; the work returns to item 2 and build A.
 - *GPU-hours cap:* not set yet. The maintainer sets it before any rental. The stated cost, an estimate: about 0.5
-  GPU-hours on each card, 1 in all, two machines of one card each with at least 15 CPUs, the H200's with SP1's
-  smallest proof. It rests on the set-up of M5, 4 min 44 s on an L40S (measured,
+  GPU-hours on each card, 1 in all, two machines of one card each with at least 15 CPUs, each with SP1's smallest
+  proof. The L40S's was added on 8 Dec 2026, as the control: it brings the set-up of M5 to that card too, which the
+  0.5 GPU-hours stated for the H200 already held. The estimate rests on that set-up, 4 min 44 s on an L40S (measured,
   [`research/runs/M5-exit-test.md`](../research/runs/M5-exit-test.md), B1), and on the run of GPT-2 124M on an RTX PRO
   6000, its set-up, smallest proof, control and full request, billed 0.347 GPU-hours (measured,
   [`research/runs/rtx-pro-6000-gpt2.md`](../research/runs/rtx-pro-6000-gpt2.md)); the bench's own build, check and

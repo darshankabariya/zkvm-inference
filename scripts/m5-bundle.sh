@@ -14,6 +14,9 @@
 #
 # Prerequisites: BUILDING.md, "Set up", and scripts/m1-setup.sh (the integer weights file). Nothing may
 # be uncommitted: the code in the bundle is what `git archive HEAD` gives.
+# M5_BUNDLE_LEAVE_OUT, if set, is a list of tracked paths, separated by spaces, that repo.tar leaves out
+# (scripts/m16-bundle.sh sets it, from scripts/m16-paths.sh). Without it the archive is the whole tree, as it
+# was for every recorded run.
 # Run time: seconds once built; the request of 512 + 512 tokens takes longer (its hints are 782,698,496
 # bytes, measured at milestone M3).
 #
@@ -92,7 +95,13 @@ done
 
 rm -rf "$DIR"
 mkdir -p "$DIR/requests"
-git archive --format=tar --prefix=zkvm-inference/ HEAD > "$DIR/repo.tar"
+LEFT_OUT=()
+for path in ${M5_BUNDLE_LEAVE_OUT:-}; do
+  [ -n "$(git ls-files -- "$path")" ] || { echo "M5_BUNDLE_LEAVE_OUT: $path is no tracked path" >&2; exit 1; }
+  LEFT_OUT+=(":(exclude)$path")
+done
+git archive --format=tar --prefix=zkvm-inference/ HEAD -- . ${LEFT_OUT[@]+"${LEFT_OUT[@]}"} > "$DIR/repo.tar"
+[ "${#LEFT_OUT[@]}" -eq 0 ] || echo "repo.tar leaves out: ${M5_BUNDLE_LEAVE_OUT}"
 git rev-parse HEAD > "$DIR/commit.txt"
 cp "$GUEST" "$DIR/intgpt2-guest"
 cp "$GUEST2" "$DIR/intgemma3-guest"

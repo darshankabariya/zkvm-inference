@@ -31,6 +31,13 @@ repository, set-up, tests, and how each number is reproduced).
 - `python3 -I model/public.py --check` fails when a number of `README.md`, `INTEGRATION.md` or `ADDING-A-MODEL.md`
   no longer stands as the records give it; `python3 -I model/figures.py --check` holds the four figures of
   `README.md` (written by that script: change the script, not the files).
+- `python3 -I model/stage4_b.py --check` holds build B's figures in `docs/07-stage4-build-b.md`, `RESULTS.md`,
+  `plan/ROADMAP.md`, `plan/DECISIONS.md` and `docs/05-open-questions.md`. A deciding figure (the verifier's gas
+  derived again, SP1's own part, the shares, the multiples) may stand in those five only inside a sentence or a
+  table row that the script writes (`held()`): to quote one in a new sentence, add the sentence there. A figure the
+  script gave before (`SUPERSEDED`) may stand only in a held sentence that says it was replaced. What it does not
+  hold: that a held sentence is true of the code; the note's other figures beyond their standing somewhere in the
+  note; the records and the log, which keep the figures of their dates; any other document.
 
 ## No security claim
 
@@ -65,7 +72,7 @@ file was made must be able to follow it.
 | `docs/` | research only: question, baseline, designs, prior art, choice of zkVM, open questions, sources, FAQ; `docs/figures/` from `model/figures.py` |
 | `specs/` | SPEC-0001 (the claim), SPEC-0002 (the check, Draft), SPEC-0003 (integer GPT-2), SPEC-0004 (integer Gemma 3, Draft). A change to any integer needs a new semantics identifier. |
 | `plan/` | `ROADMAP.md` (Now, Next, Later; the README's "Next" column summarises it, changed in the same pull request), `DECISIONS.md`, `ARCHITECTURE.md` (its "Data flow" numbers the guests' comments), `BUILD-PLAN.md` (a pointer to the milestone plans in git) |
-| `research/` | `log.md` (what was done and found, newest last), `evidence/` (readings of primary sources), `runs/` (one record per milestone exit test, plus `serving-time.md`, `M8-64x64.md`, `M12-full-requests.md`, `M15-q34-rerun.md`, `adapter-rehearsal.md`, `rtx-pro-6000-gpt2.md`) |
+| `research/` | `log.md` (what was done and found, newest last), `evidence/` (readings of primary sources), `runs/` (one record per milestone exit test, plus `serving-time.md`, `M8-64x64.md`, `M12-full-requests.md`, `M15-q34-rerun.md`, `M15-review-rerun.md`, `adapter-rehearsal.md`, `rtx-pro-6000-gpt2.md`) |
 | `model/` | the scripts that derive every figure from the records |
 | `convert/` | Python: converters, NumPy and float references, fidelity reports, the Python oracle of the check |
 | `crates/` | the Rust prover; `crates/README.md` describes it |
@@ -133,6 +140,9 @@ the guest's file and the hash of its verifying key; a proof verifies only agains
 - The bench of roadmap item 13: `crates/tensor-gpu/include/zk/`, compiled for the host and the card, must give what
   `crates/tensor/prove` gives; `tests/agree.rs` holds the host's build to the prover, and `bench check` holds the card
   to the host before `bench time` takes any time. A change to the prover's passes is made in both.
+- What goes to a rented machine for item 13 is listed in `scripts/m16-paths.sh`, and nothing else of the repository
+  goes: a file the run reads is added there, and `tests/m16/test_scripts.py` holds the list to the run. After a
+  change to the kit (`crates/tensor-gpu`, `scripts/m16-*.sh`, `model/m16_cards.py`) run `scripts/m16-local.sh`.
 - The variant of M13 (`crates/check/src/wide.rs`, features `sums-uint256` and `sums-uint256-selftest`) is never a
   recorded program. A change to the check is made in both; `cargo test -p intgpt2-check --features
   sums-uint256-selftest` holds them together.
@@ -149,6 +159,14 @@ the guest's file and the hash of its verifying key; a proof verifies only agains
 - M13's figures are of SP1's executor, not proving times; its table is projected, "if proving time follows prover
   gas". SP1's 256-bit multiply-add costs more prover gas than the loop: never write that it makes a proof cheaper.
 - A CPU proof of a synthetic model says nothing about GPT-2 and predicts no GPU.
+- Build B's figures of a full request are projected from one slice: no full request of build B was proved, and
+  nothing of it ran on a card. A multiple of build B is at the serving run's share of a card's peak rates, which is
+  an assumption and not a bound: say so beside each one.
+- The verifier's gas of build B derived again depends on the form of the lookup arguments (Q35). Quote it with its
+  form: the figure for one instance an argument only with "which no code has built", and beside it the two forms
+  the slice's code gives. Never write that the gas is under D-024's line without the form.
+- The stop rule on the guest's units is read on the units M14 measured. The fold's 3.54 is over a price of the note,
+  not over a unit of M14.
 
 ## Never tracked
 
@@ -160,13 +178,19 @@ machine.
 
 ## Tests
 
-- `scripts/test-all.sh` runs every test; `--quick` skips what needs the downloaded models or a proof. Its first step
-  runs every script under `model/` and both `--check`s.
+- `scripts/test-all.sh` runs every test, in 20 steps; `--quick` skips what needs the downloaded models or a proof,
+  and with them the exit tests of M14 and M15 (steps 19 and 20). Its first step runs every script under `model/`
+  and the three `--check`s.
 - The exit tests and runs of the milestones are under `scripts/` (`m0-exit-test.sh` to `m5-exit-test.sh`,
   `m7-exit-test.sh`, `m10-exit-test.sh`, `m12-exit-test.sh`, `m13-runs.sh`, `m14-exit-test.sh`, `m15-exit-test.sh`;
   `BUILDING.md` lists them all); run them on a clean tree, after `scripts/m1-setup.sh` and `scripts/m10-setup.sh`
   (`m14-exit-test.sh` needs neither, `m15-exit-test.sh` the first only). `scripts/m16-local.sh` checks the kit of
-  roadmap item 13 on the laptop (it needs clang); `scripts/m16-gpu.sh` runs only on a rented card.
+  roadmap item 13 on the laptop (it needs clang), and rehearses `scripts/m16-gpu.sh` with stand-ins for the card's
+  tools (`tests/m16/test_scripts.py`); `scripts/m16-gpu.sh` itself runs only on a rented card.
+- The slice's verifier and guest (`crates/tensor/verify`, `crates/tensor-guest`) are held by
+  `crates/tensor/prove/tests/checks.rs` (every check made to fire) and `crates/tensor-host/tests/tamper.rs` (the 21
+  cases, each for its reason). A moved line in either crate changes the slice's guest program and the lines its
+  tamper cases record: after one, run `scripts/m15-exit-test.sh` and write a new record.
 - `cargo test` in the top-level workspace runs with overflow checks; `(cd crates/sp1 && cargo test --release)` runs
   the guests on synthetic models; `(cd crates/verifier && cargo test --release)` and the same for
   `crates/verifier-gemma3`.

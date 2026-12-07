@@ -121,11 +121,15 @@ pub struct Params {
     /// Whether the prover checks its own work as it goes. Off for the tamper cases, whose proofs are
     /// made from values that do not hold together on purpose.
     pub strict: bool,
+    /// `Some((k, mask))` only in the tests of the verifier's two fold checks: in the request's opening the
+    /// codeword folded in round `k` is committed and shown with 1 added to each element whose index,
+    /// modulo 64, has its bit set in `mask`, and the prover folds on from the true one.
+    pub shown: Option<(u32, u64)>,
 }
 
 impl Default for Params {
     fn default() -> Self {
-        Params { queries: QUERIES, strict: true }
+        Params { queries: QUERIES, strict: true, shown: None }
     }
 }
 
@@ -273,9 +277,11 @@ pub fn gkr_round(eqt: &[Gl2], arr: &[[Vec<Gl2>; 4]], lp: &[Gl2]) -> [Gl2; 4] {
         }
         core::array::from_fn(|x| e[x].mul(inner[x]))
     };
+    // The parallel sums here and below join their parts with no zero to start from, so that the count of
+    // additions (feature `count`) does not depend on how the threads split the work.
     let add4 = |a: [Gl2; 4], b: [Gl2; 4]| -> [Gl2; 4] { core::array::from_fn(|x| a[x].add(b[x])) };
     if pairs * arr.len() >= PAR / 4 {
-        (0..pairs).into_par_iter().with_min_len(64).map(f).reduce(|| [Gl2::ZERO; 4], add4)
+        (0..pairs).into_par_iter().with_min_len(64).map(f).reduce_with(add4).unwrap_or([Gl2::ZERO; 4])
     } else {
         (0..pairs).map(f).fold([Gl2::ZERO; 4], add4)
     }
@@ -329,7 +335,7 @@ pub fn zero_round(
     };
     let add6 = |a: [Gl2; 6], b: [Gl2; 6]| -> [Gl2; 6] { core::array::from_fn(|x| a[x].add(b[x])) };
     if pairs >= PAR / 8 {
-        (0..pairs).into_par_iter().with_min_len(64).map(f).reduce(|| [Gl2::ZERO; 6], add6)
+        (0..pairs).into_par_iter().with_min_len(64).map(f).reduce_with(add6).unwrap_or([Gl2::ZERO; 6])
     } else {
         (0..pairs).map(f).fold([Gl2::ZERO; 6], add6)
     }
@@ -576,7 +582,8 @@ fn batch<P: Perm16>(cx: &mut Ctx<P>, v: &[Gl], n: u32, claims: &[Claim]) -> (Vec
             let b = line::<3>(wl[2 * mm], wl[2 * mm + 1]);
             core::array::from_fn(|x| a[x].mul(b[x]))
         })
-        .reduce(|| [Gl2::ZERO; 3], add3);
+        .reduce_with(add3)
+        .unwrap_or([Gl2::ZERO; 3]);
     ensure(s[0].add(s[1]) == claim, "a round of the batching");
     let r = cx.round(&s);
     claim = interpolate(&s, r);
@@ -592,7 +599,8 @@ fn batch<P: Perm16>(cx: &mut Ctx<P>, v: &[Gl], n: u32, claims: &[Claim]) -> (Vec
                 let b = line::<3>(wl[2 * mm], wl[2 * mm + 1]);
                 core::array::from_fn(|x| a[x].mul(b[x]))
             })
-            .reduce(|| [Gl2::ZERO; 3], add3);
+            .reduce_with(add3)
+            .unwrap_or([Gl2::ZERO; 3]);
         ensure(s[0].add(s[1]) == claim, "a round of the batching");
         let r = cx.round(&s);
         claim = interpolate(&s, r);
@@ -617,6 +625,7 @@ fn open<P: Perm16 + Default>(
     value: Gl2,
     queries: usize,
     name: &str,
+    shown: Option<(u32, u64)>,
 ) {
     let (h, cols) = (com.h, com.cols);
     let nsz = 1usize << h;
@@ -637,6 +646,7 @@ fn open<P: Perm16 + Default>(
     let mut rs = Vec::with_capacity(h as usize);
     let mut layers: Vec<Vec<Gl2>> = Vec::with_capacity(h as usize);
     let mut trees: Vec<Tree> = Vec::with_capacity(h as usize);
+    let mut changed: Vec<Option<Vec<Gl2>>> = Vec::with_capacity(h as usize);
     let w_inv = root_of_unity(h + 1).inverse();
     let mut wk = w_inv;
     let add3 = |a: [Gl2; 3], b: [Gl2; 3]| -> [Gl2; 3] { core::array::from_fn(|x| a[x].add(b[x])) };
@@ -649,7 +659,8 @@ fn open<P: Perm16 + Default>(
                 let b = line::<3>(eqt[2 * mm], eqt[2 * mm + 1]);
                 core::array::from_fn(|x| a[x].mul(b[x]))
             })
-            .reduce(|| [Gl2::ZERO; 3], add3);
+            .reduce_with(add3)
+            .unwrap_or([Gl2::ZERO; 3]);
         ensure(s[0].add(s[1]) == claim, "a round of an opening");
         let r = cx.round(&s);
         claim = interpolate(&s, r);
@@ -671,11 +682,17 @@ fn open<P: Perm16 + Default>(
         });
         wk = wk.mul(wk);
         if k + 1 < h {
-            let tree = pair_tree::<P>(&next);
+            // `Params::shown`: another codeword than the fold is committed and shown.
+            let other: Option<Vec<Gl2>> = shown.filter(|s| s.0 == k).map(|(_, mask)| {
+                let moved = |(i, v): (usize, &Gl2)| if mask >> (i % 64) & 1 == 1 { v.add(Gl2::ONE) } else { *v };
+                next.iter().enumerate().map(moved).collect()
+            });
+            let tree = pair_tree::<P>(other.as_ref().unwrap_or(&next));
             let root = tree.root();
             cx.w.digest(&root);
             cx.t.words(&root);
             trees.push(tree);
+            changed.push(other);
         }
         layers.push(core::mem::replace(&mut layer, next));
     }
@@ -705,7 +722,7 @@ fn open<P: Perm16 + Default>(
         }
         let mut pos = j;
         for k in 1..h as usize {
-            let lk = &layers[k];
+            let lk = changed[k - 1].as_ref().unwrap_or(&layers[k]);
             let half = lk.len() / 2;
             let jk = if pos >= half { pos - half } else { pos };
             cx.w.gl2(lk[jk]);
@@ -859,10 +876,10 @@ pub fn prove<P: Perm16 + Default + Sync>(
 
     // 6, 7. The openings.
     phase(7);
-    open(&mut cx, &com, &vc, &rho_c, y_c, params.queries, "request");
+    open(&mut cx, &com, &vc, &rho_c, y_c, params.queries, "request", params.shown);
     lap(PHASES[7], &mut times);
     phase(8);
-    open(&mut cx, &wc.com, &wc.vector, &rho_r, y_r, params.queries, "weights");
+    open(&mut cx, &wc.com, &wc.vector, &rho_r, y_r, params.queries, "weights", None);
     lap(PHASES[8], &mut times);
     phase(0);
     cx.w.mark("end");

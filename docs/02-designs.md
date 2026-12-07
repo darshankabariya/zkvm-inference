@@ -173,7 +173,9 @@ These figures are under 3 x 10^8 PGU, the band in which D-024 points to build B,
   (projected).
 
 So a tensor store outside the VM costs the VM little to check. What the tensor proof costs to make is open
-(`05-open-questions.md`, Q26), and so is how the guest binds the model (Q29).
+(`05-open-questions.md`, Q26). How the guest binds the model was decided in direction by D-025 and is written out
+in `07-stage4-build-b.md`, section 5: the proof carries the root of the weights' tensor commitment, fixed once per
+model. Open: the identifier's form and the script that computes the root (Q29).
 
 Gemma 3 270M is Google's model, released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms); whoever
 runs `scripts/m10-setup.sh`, which downloads it, is bound by them.

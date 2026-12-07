@@ -329,7 +329,8 @@ pub fn cases(w: &Weights, wc: &WeightsCommitment, inp: &Input, honest: &Witness,
     }
     // 14. Fewer queries than the parameters ask, a truncated proof, bytes after the proof.
     {
-        let pr = prove::<Native>(&r, wc, w, honest, honest, &Params { queries: tensor_verify::layout::QUERIES - 1, strict: true });
+        let fewer = Params { queries: tensor_verify::layout::QUERIES - 1, ..Params::default() };
+        let pr = prove::<Native>(&r, wc, w, honest, honest, &fewer);
         push("14", "a proof with 202 queries an opening".into(), QUERIES_MSG, VERIFIER, r, pr.bytes(), Vec::new());
         let b = proof.bytes();
         push("14", "the proof without its last 8 bytes".into(), ENDS_EARLY, READER, r, b[..b.len() - 8].to_vec(), Vec::new());

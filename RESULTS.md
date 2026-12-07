@@ -635,9 +635,9 @@ the recorded program (`crates/check/src/wide.rs`, the feature `sums-uint256`). C
 - **What building it takes**: a fork of SP1, its executor, its core machine, its map of recursion keys (185,862
   today, counted in the release's file) and its verifier's root; about 6.5 to 10.5 days on the laptop and 3 to 4
   GPU-hours (estimates; `docs/02-designs.md`, "From design 2 to design 3"). Proofs made with it verify only with
-  the fork's verifier. It was decided on 29 Nov 2026 not to build it before the release (`plan/DECISIONS.md`, D-020, amended by D-023), and
-  on 7 Dec 2026 that it waits as the fallback behind build B of stage 4 (D-025); the README states the best case of
-  this projection only.
+  the fork's verifier. It was decided on 29 Nov 2026 not to build it before the release (`plan/DECISIONS.md`,
+  D-020, amended by D-023), and on 7 Dec 2026 that it waits as the fallback behind build B of stage 4 (D-025); the
+  README states the best case of this projection only.
 - No security claim; the variant's figures are of SP1's executor, not proofs.
 
 The benchmark adapter, rehearsed, 2 Dec 2026 (UTC): item 6 of `plan/ROADMAP.md`, not a milestone. The adapter for
@@ -704,8 +704,9 @@ of each model, for two opening costs whose parameters are SP1's own (asserted, f
 - **What decides it.** With one opening per evaluation claim the same verifier costs 4.92 x 10^9 and 9.80 x 10^9 PGU
   for GPT-2 124M, over 10^9. And the recorded programs check the model commitment of D-009 by hashing the weights
   file with SHA-256 in the guest: kept as it is, 1.80 x 10^9 PGU a request for GPT-2 124M and 3.84 x 10^9 for
-  Gemma 3 270M (projected), over 10^9 by itself. Build B stays in the lower band only with a commitment fixed once per
-  model; that is not decided (`docs/05-open-questions.md`, Q29).
+  Gemma 3 270M (projected), over 10^9 by itself. Build B stays in the lower band only with a commitment fixed once
+  per model. D-025 decided that direction and the note's section 5 writes it out; the identifier and the script
+  are open (`docs/05-open-questions.md`, Q29).
 - **What does not move it:** trees and transcript of SHA-256 (at most 1.84 x 10^8 PGU), the other two fields, a
   request's tensors 1 or 16 times its hints, the tables evaluated in the guest.
 - The seconds are of the verifier's gas alone; SP1's compressed proof of the smallest program took 1.606 s on the
@@ -735,27 +736,41 @@ Commands and output: [`research/runs/M15-exit-test.md`](research/runs/M15-exit-t
 | A sumcheck round of degree 2; 3; 5; 6 | 776.7; 1,112.7; 2,163.9; 2,576.6 PGU | 624.1; 944.0; 1,583.8; 1,903.7 | measured runs; difference derived |
 | A Merkle path of Poseidon2, depth 20; 24 | 2,908.7; 3,417.3 PGU | 2,244.9; 2,634.8 | the same |
 | A multiply-add, an element of the extension by one of the base field | 81.4 PGU, 2.37 times | 34.3 | the same |
-| A fold of a pair of the extension | 242.6 PGU, 3.54 times | 68.6 | the same |
+| A fold of a pair of the extension | 242.6 PGU, 3.54 times | 68.6, the note's first price: M14 measured no fold | the same |
 | The leaf of a row of 1; 4; 256 elements | 1,347.1; 1,461.9; 42,687.9 PGU | 249.8; 554.2; 26,127.5 | the same |
 
-- **One stop rule was met:** a unit of the guest over twice M14's, the multiply-add and the fold. Why: this verifier
-  reduces each product where M14's inner product reduces once at its end, and the note had priced a fold at two
-  multiply-adds where it takes about six reduced products. The leaves of short rows cost a whole block of SHA-256.
-  The guest was not changed in M15; two cheaper forms were made after it (Q34, below).
-- **The full request's verifier gas, derived again** from the slice's units (projected): 1.34 x 10^8 PGU for GPT-2
-  124M and 1.83 x 10^8 for Gemma 3 270M, 2.45 and 2.57 times the figures from M14's units, under 3 x 10^8 (D-024).
-- **The prover's own counts replace the assumed work a cell** in the estimate of the note's section 7. For example,
-  a zero-check takes 33.26 multiplications in the extension a cell, where 16 were assumed. Run again (projected;
-  the cards' rates asserted), build B meets 10,000 times serving if its prover reaches 1.94 % of the L40S's peak
-  rates for GPT-2 124M, 2.08 % for Gemma 3 270M, and 3.72 % of the H200's. At the serving run's share of the L40S
-  that is 8,107, 7,243 and 14,411 times serving, under 20,000 on both cards.
+- **One stop rule was met in M15:** a unit of the guest over twice M14's, the multiply-add, at 2.37 times. Why: this
+  verifier reduced each product where M14's inner product reduces once at its end. The fold is 3.54 times the two
+  multiply-adds the note had priced it at, where it takes about six reduced products; M14 measured no fold, so the
+  rule is not read on it. The leaves of short rows cost a whole block of SHA-256. The guest was not changed in
+  M15; two cheaper forms were made after it (Q34, below), and after them no unit M14 measured is over twice M14's.
 - **After Q34, the same day** ([`research/runs/M15-q34-rerun.md`](research/runs/M15-q34-rerun.md)): the slice's
   verifier sums a row's combination once and hashes a row with one update of SHA-256, and the exit test, run again,
   passed with the same proofs, `R` and tamper cases. The multiply-add measured 55.2 PGU, 1.61 times M14's, and the
   leaf of a row of 256 elements 28,980.5 PGU (measured). The slice's guest measured 1.001 and 1.000 times what it
-  did, since its rows hold one or four elements. A full request's rows hold hundreds: its gas derived again is 1.20 x
-  10^8 PGU for GPT-2 124M and 1.64 x 10^8 for Gemma 3 270M, and the estimate at the serving run's share 8,049, 7,188
-  and 14,262 times serving (projected).
+  did, since its rows hold one or four elements. A full request's rows hold hundreds, and the figures below are
+  derived with these units.
+- **After a review, 8 Dec 2026** ([`research/runs/M15-review-rerun.md`](research/runs/M15-review-rerun.md)): the
+  prover's parallel sums are joined with no zero to start from, so its count of additions in the extension no
+  longer depends on its threads; it fell by at most 1.6 x 10^-4 of itself, and every other count, the guest's gas
+  and the proofs are as they were (measured; the exit test run a third time). Two tests were added: every check
+  of the slice's verifier made to fire on synthetic data, and the 21 tamper cases natively and in the guest.
+- **The full request's verifier gas, derived again** from the slice's units, depends on how the lookup arguments
+  are run (projected; the note's section 4). The slice's verifier pays for each instance of a lookup argument at
+  each layer, 1,987 PGU an instance-layer (derived from the slice's two sizes). With one instance an argument,
+  which no code has built, the gas is 1.06 x 10^8 PGU for GPT-2 124M and 1.40 x 10^8 for Gemma 3 270M, under 3 x
+  10^8 (D-024). In the two forms the slice's code gives, every side padded and with boxes, it is 0.58 and 1.22 of
+  D-024's line for GPT-2 124M, 1.04 and 1.54 for Gemma 3 270M. Whether it stays under the line rests on Q35. M15's
+  record gave 1.34 x 10^8 and 1.83 x 10^8 PGU, and the record after Q34 1.20 x 10^8 and 1.64 x 10^8, with a lookup
+  argument priced by its rounds: those figures are replaced.
+- **The prover's own counts replace the assumed work a cell** in the estimate of the note's section 7. For example,
+  a zero-check takes 33.26 multiplications in the extension a cell, where 16 were assumed. Run again (projected;
+  the cards' rates asserted), build B meets 10,000 times serving if its prover reaches 1.91 % of the L40S's peak
+  rates for GPT-2 124M, 2.05 % for Gemma 3 270M, and 3.58 % of the H200's. At the serving run's share of the L40S's
+  peak rates, which is an assumption and not a bound, the multiples of serving are 7,987, 7,118 and 14,102 times with
+  one instance a lookup argument, under 20,000 on both cards; 13,510, 9,111 and 23,660 times with every side
+  padded, where the H200 alone is over; and 9,119, 8,057 and 17,031 times with boxes (GPT-2 124M and Gemma 3 270M on
+  the L40S, GPT-2 124M on the H200; one request proved alone, on 512 + 512 tokens).
 - The CPU prover's times are a first data point and predict no GPU. No SP1 proof of the guest was made. The slice's
   `id` and `R` are a test program's. Gemma 3 270M is Google's model, under the Gemma Terms of Use
   (https://ai.google.dev/gemma/terms), which bind whoever runs `scripts/m10-setup.sh`; this milestone used none of
@@ -788,7 +803,7 @@ Commands and output: [`research/runs/M15-exit-test.md`](research/runs/M15-exit-t
 | Adapter rehearsal | 2 | 2 Dec 2026 (UTC) | item 6 rehearsed: the full request of GPT-2 124M through the benchmark's adapter (a draft in a fork) on one rented H200, outside the benchmark's harness: proved in 2,680.421 s with the prover on 15 CPUs, `accept` on a CPU in 0.217 s; two things its runner would stop, `/dev/shm` and a `noexec` `/tmp` | [rehearsal](research/runs/adapter-rehearsal.md) |
 | RTX PRO 6000 | 2 | 3 Dec 2026 (UTC) | GPT-2 124M's control on one RTX PRO 6000 Blackwell Server Edition: SP1's released GPU server runs on compute capability 12.0; 457.089 s against machine 3's 423.634 s, so the gate stopped the run before the full request | [RTX PRO 6000](research/runs/rtx-pro-6000-gpt2.md) |
 | M14 | 4 | 7 Dec 2026 | the prover gas of verifying a tensor-style proof in SP1's guest: its pieces measured in the executor, the whole verifier derived for a full request at 8.70 x 10^6 to 1.83 x 10^7 PGU for GPT-2 124M and 1.46 x 10^7 to 2.28 x 10^7 for Gemma 3 270M, under 3 x 10^8 (D-024), if its openings are batched and the model commitment is fixed once per model; nothing proved | [M14](research/runs/M14-exit-test.md) |
-| M15 | 4 | 7 Dec 2026 | build B's first slice: one matrix product of GPT-2 124M to the output of GELU, proved on the laptop by this project's CPU prover in 21.78 s at 1,024 positions, verified in SP1's executor by a guest of its own for 3.19 x 10^7 PGU, 1.36 times M14's prediction; 21 tamper cases refused; the full request's verifier gas derived again at 1.34 x 10^8 and 1.83 x 10^8 PGU, under 3 x 10^8; 1.20 x 10^8 and 1.64 x 10^8 after two cheaper forms of the guest (Q34) | [M15](research/runs/M15-exit-test.md), [after Q34](research/runs/M15-q34-rerun.md) |
+| M15 | 4 | 7 Dec 2026 | build B's first slice: one matrix product of GPT-2 124M to the output of GELU, proved on the laptop by this project's CPU prover in 21.78 s at 1,024 positions, verified in SP1's executor by a guest of its own for 3.19 x 10^7 PGU, 1.36 times M14's prediction; 21 tamper cases refused, which shows those changes were refused and nothing about others; the full request's verifier gas derived again at 1.06 x 10^8 PGU for GPT-2 124M and 1.40 x 10^8 for Gemma 3 270M with one instance a lookup argument, which no code has built, and over 3 x 10^8 for one model or both in the forms the slice's code gives (projected; Q35) | [M15](research/runs/M15-exit-test.md), [after Q34](research/runs/M15-q34-rerun.md), [after the review](research/runs/M15-review-rerun.md) |
 
 Stage 4 has two milestones, both on the laptop: M14, a costing made before anything of it was built, and M15, the
 first slice of build B, built and verified

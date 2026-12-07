@@ -5,7 +5,8 @@ units its two forms touch lower, the others and the prover's work as they were; 
 changed in a temporary file, each
 change refused: a missing line, a line twice with other figures, a stage's gas that is not the difference of its
 two runs, a unit that is not its runs' difference over its units, a tamper case not refused, a proof for another
-R. The changed copies say in their first line that they are made up; no number of them is a measurement.
+R, the guest's lines of the two sizes exchanged. The changed copies say in their first line that they are made up;
+no number of them is a measurement.
 
 Run: python3 -I tests/stage4/test_m15_slice.py
 """
@@ -60,8 +61,25 @@ class Record(unittest.TestCase):
     def test_main_prints_the_stop_rule_on_units(self):
         with redirect_stdout(io.StringIO()) as out:
             result = s.main([])
-        self.assertIn("the stop rule, a unit over twice M14's: met, by", out.getvalue())
-        self.assertIn("a multiply-add", " ".join(result["over"]))
+        # The rule is on the units M14 measured: of those only the multiply-add was over twice. The fold and
+        # the short leaves are over twice a price the note gave them, and are printed apart from the rule.
+        self.assertIn("the stop rule, a unit over twice M14's: met, by a multiply-add", out.getvalue())
+        self.assertEqual(len(result["over"]), 1)
+        self.assertTrue(result["over"][0].startswith("a multiply-add"))
+        self.assertIn("(2.37 x)", result["over"][0])
+        self.assertEqual([x.split(" (")[0] for x in result["apart"]],
+                         ["a fold of a pair of the extension, its two values read", "a leaf of a row of one element",
+                          "a leaf of a row of four elements"])
+        self.assertIn("and not units M14 measured", out.getvalue())
+
+    def test_the_leaf_of_a_pair_is_priced_by_the_words_of_two_elements(self):
+        # two elements of the extension are 12 words of 31 bits: two calls of Poseidon2, where the script had
+        # counted 24 words and three calls
+        with redirect_stdout(io.StringIO()) as out:
+            s.main([])
+        line = next(ln for ln in out.getvalue().splitlines() if "a leaf of a pair" in ln)
+        self.assertIn("122.2 PGU against 148.3", line)
+        self.assertIn("0.82 x", line)
 
 
 class Rerun(unittest.TestCase):
@@ -117,12 +135,16 @@ class Rerun(unittest.TestCase):
         self.assertLess(abs(gap - extra), 1.0)
         self.assertGreater(self.u["multiply_add"] - m14["multiply_add", s.FIELD, s.V.LARGE] - extra, 20)
 
-    def test_the_stop_rule_on_units_is_met_by_the_fold_alone(self):
-        # the fold is held to the note's old price, two multiply-adds, which was wrong (Q34)
-        with redirect_stdout(io.StringIO()):
+    def test_the_stop_rule_on_units_is_not_met_after_q34(self):
+        # No unit M14 measured is over twice it. The fold stays 3.54 times the two multiply-adds the note priced
+        # it at, a price that was wrong; it and the short leaves are printed apart from the rule.
+        with redirect_stdout(io.StringIO()) as out:
             result = s.main([s.RERUN_RECORD])
-        self.assertEqual(len(result["over"]), 1)
-        self.assertTrue(result["over"][0].startswith("a fold"))
+        self.assertEqual(result["over"], [])
+        self.assertIn("the stop rule, a unit over twice M14's: not met", out.getvalue())
+        self.assertTrue(result["apart"][0].startswith("a fold"))
+        self.assertIn("(3.54 x)", result["apart"][0])
+        self.assertEqual(len(result["apart"]), 3)
 
 
 class Changed(unittest.TestCase):
@@ -159,6 +181,17 @@ class Changed(unittest.TestCase):
 
     def test_a_unit_that_is_not_its_runs_difference(self):
         self.refused(self.change(r"(^RESULT unit kind=fold [^\n]*gas_per_unit=)([\d.]+)", r"\g<1>1.000"))
+
+    def test_the_guests_lines_of_the_two_sizes_exchanged(self):
+        # The stage lines carry no size: they are held to their size by the guest's calls of Poseidon2, which
+        # the native run of the same proof counts (check()).
+        lines = self.text.split("\n")
+        at = [i for i, ln in enumerate(lines) if ln.startswith("RESULT guest stop=")]
+        self.assertEqual(len(at) % 2, 0)
+        half = len(at) // 2
+        for i, j in zip(at[:half], at[half:]):
+            lines[i], lines[j] = lines[j], lines[i]
+        self.refused("\n".join(lines))
 
     def test_a_tamper_case_not_refused(self):
         self.refused(self.change(r"^(RESULT tamper case=5 row=3 )refused=yes exit=1", r"\1refused=NO exit=0"))
