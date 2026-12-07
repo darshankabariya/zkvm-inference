@@ -20,6 +20,8 @@ const INV3_GL: u64 = 0xAAAA_AAAA_0000_0001;
 pub const INV2_GL: u64 = 0x7FFF_FFFF_8000_0001;
 /// The extension is by x^2 = W.
 pub const GL_W: u64 = 7;
+/// 2^128 modulo g: (2^32 - 1)^2 = 2^64 - 2^33 + 1 = -2^32 modulo g (tested).
+pub const GL_2_128: u64 = G - (1 << 32);
 /// The largest power of two dividing g - 1 is 2^32.
 pub const TWO_ADICITY: u32 = 32;
 /// A generator of the multiplicative group of Goldilocks; its powers by (g - 1) / 2^32 have order 2^32
@@ -294,6 +296,43 @@ pub fn gl_limbs(v: u64, out: &mut [u32]) {
     out[2] = (v >> 60) as u32;
 }
 
+/// The sum of the products `c * v` of elements of the extension by elements of Goldilocks, as one
+/// reduction a component: each component's 128-bit products are summed in 192 bits, a `u128` and a count
+/// of its carries, and reduced once at the end with 2^128 = [`GL_2_128`] modulo g; a component that did
+/// not carry, as a sum of one term never does, skips that correction. This is the form of
+/// milestone M14's inner product (`spike/m14/verify/src/field.rs`), used for a row's combination in an
+/// opening (`docs/05-open-questions.md`, Q34). It counts as `ExtBaseMul` and `ExtAdd` a term, as the
+/// form with a reduction a product does, so that the counts do not depend on the form.
+#[inline(always)]
+pub fn inner_base<I: IntoIterator<Item = (Gl2, Gl)>>(terms: I) -> Gl2 {
+    let mut lo = [0u128; 2];
+    let mut hi = [0u64; 2];
+    #[cfg(feature = "count")]
+    let mut n = 0u64;
+    for (c, v) in terms {
+        for k in 0..2 {
+            let (sum, carry) = lo[k].overflowing_add(c.0[k] as u128 * v.0 as u128);
+            lo[k] = sum;
+            hi[k] += carry as u64;
+        }
+        #[cfg(feature = "count")]
+        {
+            n += 1;
+        }
+    }
+    count!(ExtBaseMul, n);
+    count!(ExtAdd, n);
+    // `gl_mul` reduces any 128-bit product, so the count of carries needs no reduction of its own.
+    let reduce = |k: usize| {
+        if hi[k] == 0 {
+            reduce_gl(lo[k])
+        } else {
+            gl_add(reduce_gl(lo[k]), gl_mul(hi[k], GL_2_128))
+        }
+    };
+    Gl2([reduce(0), reduce(1)])
+}
+
 #[cfg(test)]
 mod tests {
     extern crate std;
@@ -389,6 +428,34 @@ mod tests {
             let c1 = ((a.0[0] as u128 * b.0[1] as u128) % g + (a.0[1] as u128 * b.0[0] as u128) % g) % g;
             assert_eq!(a.mul(b), Gl2([c0 as u64, c1 as u64]));
             assert_eq!(a.mul_base(Gl(b.0[0])), a.mul(Gl2([b.0[0], 0])));
+        }
+    }
+
+    #[test]
+    fn two_to_the_128_modulo_g() {
+        let two_64 = ((1u128 << 64) % G as u128) as u64;
+        assert_eq!(gl_mul(two_64, two_64), GL_2_128);
+    }
+
+    /// The wide sum equals the sum of products each reduced, on random terms and on terms of g - 1, whose
+    /// products carry out of 128 bits at almost every term; lengths up to 70,000 terms.
+    #[test]
+    fn inner_base_is_the_sum_of_reduced_products() {
+        let mut s = 5;
+        for n in [0usize, 1, 2, 3, 4, 17, 256, 1000, 70_000] {
+            for worst in [false, true] {
+                let terms: Vec<(Gl2, Gl)> = (0..n)
+                    .map(|_| {
+                        if worst {
+                            (Gl2([G - 1; 2]), Gl(G - 1))
+                        } else {
+                            (Gl2([random(&mut s), random(&mut s)]), Gl(random(&mut s)))
+                        }
+                    })
+                    .collect();
+                let slow = terms.iter().fold(Gl2::ZERO, |acc, (c, v)| acc.add(c.mul_base(*v)));
+                assert_eq!(inner_base(terms.iter().copied()), slow, "n = {n}, worst = {worst}");
+            }
         }
     }
 }
