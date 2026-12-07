@@ -1573,18 +1573,18 @@ def main(argv):
     m15 = M15.units(rec)
     u15 = m15_units(u, m15)
     # the verifier after Q34 and before Q35: its 25 instances' line, and its units and stages
-    before = M15.parse(M15.RERUN_RECORD)
-    M15.check(before, M15.RERUN_RECORD)
-    m15_before = M15.units(before)
+    q34 = M15.parse(M15.RERUN_RECORD)
+    M15.check(q34, M15.RERUN_RECORD)
+    m15_before = M15.units(q34)
     u15_before = m15_units(u, m15_before)
-    inst_line = lookup_fit(u15_before, before)
+    inst_line = lookup_fit(u15_before, q34)
     if inst_line["form"] != "instances":
         sys.exit(f"{M15.RERUN_RECORD}: its lookup argument is not that of 25 instances")
     # the prover's counts a unit of work, from the run whose counts no longer depend on the threads
-    last = rec if counted == record else M15.after_review(counted, rec, before)
+    last = rec if counted == record else M15.after_review(counted, rec, q34)
     counts = M15.per_unit(last)
     # the verifier as it now is: its units and its guest's stages, from which section 4 is derived again
-    now = rec if current == record else M15.after_q35(current, last, before)
+    now = rec if current == record else M15.after_q35(current, last, q34)
     m15_now = M15.units(now)
     u15_now = m15_units(u, m15_now)
     quotes = []
@@ -1616,9 +1616,9 @@ def main(argv):
           + ". Every operation of the forward pass is in the tensor proof")
     again, ratios = print_rederived(u, u15_now, now, plans, machine3, inst_line)
     if not rest:
-        print_rerun(u, m15, m15_before, rec, before)
+        print_rerun(u, m15, m15_before, rec, q34)
     if again["line"]["form"] == "tree":
-        print_q35(before, now, again)
+        print_q35(q34, now, again)
     if last is not rec:
         fewer = max((M15.counts(rec, t)[ph]["ext_add"] - M15.counts(last, t)[ph]["ext_add"])
                     / max(M15.counts(rec, t)[ph]["ext_add"], 1) for t in M15.SIZES for ph in M15.PHASES)
@@ -1753,7 +1753,7 @@ def main(argv):
       "Gemma 3 270M")
     # the lookup arguments as the slice's verifier ran them before Q35: the rows of the note's table, and the line
     fit, r3 = again["inst_line"], u15_before["round", CHOICE, 3, "poseidon2"]
-    by_rounds = [got / priced for got, priced in (slice_priced(u15_before, before)[positions]["lookup arguments"]
+    by_rounds = [got / priced for got, priced in (slice_priced(u15_before, q34)[positions]["lookup arguments"]
                                                   for positions, _, _, _ in fit["sizes"])]
     q("| The stage, PGU | " + " | ".join(f"{stage:,d}" for _, stage, _, _ in fit["sizes"]) + " |")
     q("| Its rounds of degree 3 | " + " | ".join(f"{rounds}" for _, _, rounds, _ in fit["sizes"]) + " |")
@@ -1781,7 +1781,7 @@ def main(argv):
             if round(mine, 1) != round(was, 1):
                 q(f"{mine:,.1f}"); q(f"{mine / theirs:.2f}")
         for t in M15.SIZES:
-            q(V.sci(M15.guest_total(before, t))); q(f"{M15.guest_total(before, t) / M15.guest_total(rec, t):.3f}")
+            q(V.sci(M15.guest_total(q34, t))); q(f"{M15.guest_total(q34, t) / M15.guest_total(rec, t):.3f}")
     for what, (b4, now) in counted.items():
         q(f"{now:,.2f}")
     for key in ("witness", "zero", "lookup", "batching", "open_element", "open_column"):
