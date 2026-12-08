@@ -5,7 +5,7 @@ short overview is [`README.md`](README.md); every measured table is in [`RESULTS
 operator would run is in [`INTEGRATION.md`](INTEGRATION.md), and how a model is added in
 [`ADDING-A-MODEL.md`](ADDING-A-MODEL.md). Until 24 Nov 2026 these sections were part of `README.md`; they were
 moved here unchanged, so records written before that date that cite `README.md`, "Set up" or "Set up, M5", mean
-the sections of those names below. The work was done in numbered milestones, M0 to M22, and this file and the
+the sections of those names below. The work was done in numbered milestones, M0 to M23, and this file and the
 records name them; the table of milestones is at the end of `RESULTS.md`.
 
 The fastest thing to try needs none of the set-up below: `scripts/verify-release.sh` verifies two real proofs
@@ -89,7 +89,9 @@ model/           the cost model: model.py (baseline), designs.py (design estimat
                  GPU-hours against the cap), m22_card.py (milestone M22: where the card's time goes,
                  each phase split into the card's work, the moving of data and the host's work, from
                  the timed functions of the card's table; the GPU-hours of items 16 to 19 against
-                 their cap), adapter_rehearsal.py (the benchmark adapter's
+                 their cap), m23_card.py (milestone M23: the exit test with the lookups' inputs read
+                 on the card beside M20's, and part by part beside M20's way on the same machine),
+                 adapter_rehearsal.py (the benchmark adapter's
                  rehearsal on one H200, item 6 of the roadmap: its GPU-hours, from its record),
                  rtx_pro_6000.py (GPT-2 124M's control on one RTX PRO 6000 beside machine 3 of M12: times,
                  permits, the gate), public.py (the figures that README.md and INTEGRATION.md state, each
@@ -491,7 +493,10 @@ machine: the request proved three times more, in M20's way (`tensor card-prove .
 function of the card's table timed (`host profile`), and with the lookups' inputs read on the card and the timers
 (`card profile`), each proof compared with the exit test's byte for byte. The record is
 `research/runs/M22-card.md`, and `python3 -I model/m22_card.py` splits each phase and derives the GPU-hours of items
-16 to 19 against their cap of 4.
+16 to 19 against their cap of 4. The same run is the exit test of milestone M23 (roadmap item 17): since M22
+`tensor card-prove` reads the lookups' inputs on the card unless it is given `host`, and
+`python3 -I model/m23_card.py` sets the exit test beside M20's and, part by part, beside the run `host`
+(`research/runs/M23-card.md`).
 
 ## Run the tests
 
@@ -703,6 +708,7 @@ python3 -I model/m16_cards.py      # roadmap item 13, milestone M16: the project
 python3 -I model/item14_plan.py --check  # roadmap items 14 and 15, the plan: memory, the piece on each machine, the laptop's gas and time, the GPU-hours expected; held to section 12 of docs/07
 python3 -I model/m20_card.py      # roadmap items 14 and 15, milestones M20 and M21: the full request on one card, from the results of its run, beside serving and the control; the GPU-hours against the cap (research/runs/M20-card.md; --next H estimates the next rental)
 python3 -I model/m22_card.py      # roadmap item 16, milestone M22: each phase of the full request on one L40S split into the card's work, the moving and the host's work; the GPU-hours of items 16 to 19 against the cap (research/runs/M22-card.md; --next H estimates the next rental)
+python3 -I model/m23_card.py      # roadmap item 17, milestone M23: the exit test with the lookups' inputs read on the card, beside M20's with the controls, and part by part beside M20's way on the same machine (research/runs/M23-card.md, from the run of M22-card.md)
 python3 -I model/adapter_rehearsal.py  # the benchmark adapter's rehearsal on one H200: GPU-hours of the prove and of item 6's starts (research/runs/adapter-rehearsal.md)
 python3 -I model/rtx_pro_6000.py   # GPT-2 124M on one RTX PRO 6000 beside machine 3 of M12: the control, its GPU permits, the gate (research/runs/rtx-pro-6000-gpt2.md)
 python3 -I model/public.py --check  # the figures of README.md and INTEGRATION.md, each from a record, and that they stand there

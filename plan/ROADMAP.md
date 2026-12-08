@@ -1,6 +1,9 @@
 # Roadmap
 
-**Last reviewed: 8 Dec 2026**, after item 16 was done (milestone M22): on one rented L40S, in M20's way, the card
+**Last reviewed: 8 Dec 2026**, after item 17 was done (milestone M23): with the lookups' inputs read on the card,
+GPT-2 124M's full request took 107.025 s on one rented L40S with SP1's part, 4,045 times serving (derived; the
+control 1.024), within the goal of 10,000 times, where M20's run was at 16,575; the Merkle trees and the witness's
+cells stay on the CPUs. Before that, the same day, item 16 was done (milestone M22): on one rented L40S, in M20's way, the card
 worked for 4.2 % of the request's time and the CPUs for 94.0 %, and the zero-checks' time was the CPUs laying the
 lookups' inputs out; read on the card, the same request took 79.454 s where M20's way took 397.317 s, the proof the
 same bytes. Before that, the same day, the maintainer set items 16 to 19, which moved into Now: build B's proof of GPT-2
@@ -329,7 +332,15 @@ the card's table now takes one caller at a time. 0.875 GPU-hours on two machines
 - *GPU-hours cap:* 4 for items 16 to 19 together.
 
 **17. The work on the CPUs moved onto the card, the largest first** (D-025; set by the maintainer on 8 Dec 2026;
-milestone M23).
+milestone M23). **Done, 8 Dec 2026** ([`research/runs/M23-card.md`](../research/runs/M23-card.md), whose run is the
+one of `M22-card.md`; `python3 -I model/m23_card.py`): M20's exit test passed again on one rented L40S with the
+lookups' inputs read on the card, the tables' rows counted there and the commitment's columns made there. The
+request took 77.656 s and SP1's compressed proof 29.369 s (measured): 107.025 s, 4,045 times the serving time of
+M12's third machine (derived), with the control at 1.024, where M20's run was 438.555 s and 16,575 times with its
+control at 0.999. On the same machine M20's way took 394.475 s. The proof is the CPU prover's word for word, and
+M20's file byte for byte. Not moved: the Merkle trees, the witness's cells, the forward pass and the products'
+sumchecks, 55.647 s of the request's 77.656 s between them (the parts measured; the trees inside the commitment and
+the openings); they are open, and what comes next is the maintainer's to set.
 - *Goal:* the parts of a request that M20 ran on the CPUs, two thirds of its time, made on the card: first the uses
   of the tables' rows and the inputs of the lookup arguments' leaves, then the trees, the columns and the rest of
   the witness. The target is under 10,000 times serving on the L40S.
@@ -461,7 +472,7 @@ Smaller items, not scheduled, each with its reason in the record named:
 
 Nothing yet.
 
-## Done: milestones M0 to M22
+## Done: milestones M0 to M23
 
 The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`); see
 [`BUILD-PLAN.md`](BUILD-PLAN.md). Results are in [`RESULTS.md`](../RESULTS.md).
@@ -492,6 +503,7 @@ The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`)
 | M20 | GPT-2 124M's full request with build B on one L40S, the prover's passes on the card and SP1's proof of the guest's run made on the card (item 14) | in a private copy | [`M20-card.md`](../research/runs/M20-card.md) |
 | M21 | GPT-2 124M's full request with build B on one H200, with M20's code, the prover bound to 15 CPUs (item 15) | in a private copy | [`M21-card.md`](../research/runs/M21-card.md) |
 | M22 | Where the card's time goes: each function of the card's table timed on one L40S, in M20's way and with the lookups' inputs read on the card (item 16) | in a private copy | [`M22-card.md`](../research/runs/M22-card.md) |
+| M23 | The CPUs' work moved onto the card, the largest first: M20's exit test again on one L40S with the lookups' inputs read on the card (item 17) | in a private copy | [`M23-card.md`](../research/runs/M23-card.md) |
 
 Also: #1 split research from planning; #14 the README made a short overview; #28 the README written for strangers
 (D-021, D-022); #29 the clean-up before going public; #30 the last edits before the release. Before the milestones: the baseline, designs and prior art were collected (20 Nov 2026) and one
