@@ -1,11 +1,15 @@
 # Roadmap
 
-**Last reviewed: 8 Dec 2026**, after items 14 and 15 were done (milestones M20 and M21): GPT-2 124M's full request
+**Last reviewed: 8 Dec 2026**, after the maintainer set items 16 to 19, which move into Now: build B's proof of GPT-2
+124M's full request made faster on the card, in four steps, each a milestone from M22 on: where the card's time goes
+(16), the work on the CPUs moved onto the card (17), a smaller step for SP1 (18), and serving measured on an H200
+(19); GPT-2 124M only, a cap of 4 GPU-hours for the four together, a ceiling and not a budget (`DECISIONS.md`,
+D-025). Before that, the same day, items 14 and 15 were done (milestones M20 and M21): GPT-2 124M's full request
 was proved with build B on one rented L40S and on one rented H200, the prover's passes on the card, and SP1's proof
 of the guest's run made on each card was verified on the laptop: 16,575 times serving on the L40S and 47,538 times
 on the H200, whose serving time is asserted (derived), over the goal of 10,000 times on both; B's stop rule is not
-met, the L40S being under its line of 20,000. Two thirds of each request's time was work on the CPUs. What comes
-next in stage 4 is the maintainer's to set. Before that, the same day, Q35 was built in the slice (item 12): its lookup
+met, the L40S being under its line of 20,000. Two thirds of each request's time was work on the CPUs. Before that,
+the same day, Q35 was built in the slice (item 12): its lookup
 argument is one tree where it
 was 25 instances, M15's exit test passed again, and in that form a full request's verifier gas is projected under
 D-024's line for both models. The maintainer then set items 14 and 15, which move into Now: GPT-2 124M only, nothing
@@ -301,6 +305,55 @@ M20's (derived), of the cap of 10.
 - *Exit test:* item 14's, on that card.
 - *Stop rule:* item 14's.
 - *GPU-hours cap:* item 14's: 10 for the two together.
+
+**16. Where the card's time goes** (D-025; set by the maintainer on 8 Dec 2026; milestone M22).
+- *Goal:* each phase of build B's proof of GPT-2 124M's full request split into the card's work, the host's work and
+  the waits, kernel by kernel where it matters, without a change to the proof's bytes; and the cause of the
+  zero-checks' time found, and fixed where it can be. M20 timed each phase as a whole: the zero-checks took 115.810 s
+  on the L40S and longer on the H200 of M21 (measured), so the card's speed likely does not set their time.
+- *Exit test:* a record under `research/runs/` that splits each phase into the card's work, the host's work and the
+  waits, measured on one L40S with the prover bound to 15 CPUs, the card's passes held to the CPU prover's proof word
+  for word before any time is taken; it names the cause of the zero-checks' time. The passes are read and timed on
+  the laptop first, with the host's build of `crates/tensor-card`.
+- *Stop rule:* a timer that changes the proof's bytes is taken out. B's stop rule (D-025) stands.
+- *GPU-hours cap:* 4 for items 16 to 19 together.
+
+**17. The work on the CPUs moved onto the card, the largest first** (D-025; set by the maintainer on 8 Dec 2026;
+milestone M23).
+- *Goal:* the parts of a request that M20 ran on the CPUs, two thirds of its time, made on the card: first the uses
+  of the tables' rows and the inputs of the lookup arguments' leaves, then the trees, the columns and the rest of
+  the witness. The target is under 10,000 times serving on the L40S.
+- *Exit test:* M20's exit test again on one L40S: the reply the request file's, the public values beginning with
+  build B's claim, the tensor proof accepted natively and in SP1's executor, SP1's proof of the guest's run made on
+  the card and verified on the laptop, the control beside the time, and the multiple beside M20's. The proof stays
+  the CPU prover's, word for word: `crates/tensor-card/tests/engine.rs`, `scripts/m20-local.sh`, and step 4 of
+  `scripts/m20-gpu.sh` on the card before any time is taken.
+- *Stop rule:* B's (D-025). A part moved to the card whose proof is not the CPU prover's after one fix there stays
+  on the CPUs, and the record says so.
+- *GPU-hours cap:* 4 for items 16 to 19 together.
+
+**18. A smaller step for SP1** (D-025; set by the maintainer on 8 Dec 2026; milestone M24).
+- *Goal:* less prover gas for the whole request's verifier in the guest, so that SP1's proof of the guest's run
+  takes less of the request: fewer lookup arguments (27 at M20, where item 14's plan had 14), or a lighter verifier.
+- *Exit test:* the gas measured in SP1's executor on the laptop, with the form of the lookup arguments and the
+  piece, beside the 247,129,191 PGU of M20; `scripts/m19-exit-test.sh` run again with the changed verifier and guest
+  program, its record written, the tamper cases each refused for its reason; SP1's proof of the changed guest's run
+  timed on the card, in item 17's run or after it. Neither recorded program changes.
+- *Stop rule:* a change that would need a change under `crates/guest`, `crates/guest-gemma3`, `crates/model`,
+  `crates/gemma3`, `crates/claim` or `crates/check`: stop and ask. A form that does not lower the gas is recorded
+  and not kept.
+- *GPU-hours cap:* 4 for items 16 to 19 together.
+
+**19. Serving measured on an H200** (D-024, "Cards"; set by the maintainer on 8 Dec 2026; milestone M25).
+- *Goal:* the H200's multiple with a serving time measured on the same machine and a control, where M21's divides
+  by the benchmark's serving time, which is asserted.
+- *Exit test:* GPT-2 124M served on one rented H200 as [`research/runs/serving-time.md`](../research/runs/serving-time.md)
+  served it on M12's third machine, its time derived by `model/serving.py`; on the same machine, the full request
+  proved with the build of items 17 and 18, the prover bound to 15 CPUs, with SP1's proof of the guest's run
+  verified on the laptop; the multiple derived from the two.
+- *Stop rule:* B's (D-025). If the serving run cannot be made as the record made it, record why; the H200's
+  multiple then stays over the asserted serving time.
+- *GPU-hours cap:* 4 for items 16 to 19 together.
 
 ## Next
 
