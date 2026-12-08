@@ -1057,6 +1057,30 @@ derived figures: `python3 -I model/m23_card.py`.
   products' outputs (23.263 s), the forward pass (4.846 s), the products' sumchecks (4.615 s). One run of each way;
   no security claim.
 
+**Milestone M24, a lighter verifier of the whole request in SP1's guest** (stage 4, roadmap item 18, decision
+D-025), 8 Dec 2026 (UTC), on the laptop, with SP1's step timed on M22's rented L40S: the whole request's verifier
+does less work in the guest, and neither the proof's bytes nor what is checked changes. `scripts/m19-exit-test.sh`
+passed again with the new guest program. Commands and output:
+[`research/runs/M24-guest.md`](research/runs/M24-guest.md); derived figures: `python3 -I model/m24_guest.py`.
+
+| The whole request's verifier in SP1's guest, on the card's proof (one tree a lookup argument, a piece of 2^28) | M19's guest | M24's guest | Grade |
+|---|---|---|---|
+| The prover gas SP1's executor reports | 238,388,162 PGU | 150,963,988 PGU | measured |
+| With the input rows | 247,129,191 PGU | 159,705,017 PGU, 0.646 of it | derived |
+| Over D-024's line, in this form and at this piece | 0.82 | 0.53 | derived |
+| SP1's compressed proof of the guest's run on one L40S (two machines; the controls 1.604 s and 1.645 s) | 43.179 s | 29.369 s, 0.680 of it | measured |
+| On the laptop's proof at a piece of 2^25, with the input rows | 350,877,066 PGU | 251,418,499 PGU | derived |
+
+- **Four changes, none to what is checked**: SP1's bump allocator; the batching keeps the last 8 points it
+  expanded; the public inputs read from one table of the point; the boxes of columns of one shape made once. With
+  one taken out the reported gas is 190,778,784, 170,022,514, 159,508,291 and 161,386,225 PGU (measured).
+- **The 47 tamper cases** were each refused natively and in the guest for its reason, which shows that these
+  changes were refused, and nothing about changes that were not tried. The whole request's guest program is a new
+  one; the slice's, the block's and both recorded programs are unchanged.
+- **The gas is of SP1's executor**, not a proving time; SP1's step was timed once, on another machine than M20's.
+  The bump allocator never frees: the guest's memory was enough for these requests, and was not measured. No
+  security claim.
+
 ## The milestones, and the stage each belongs to
 
 `README.md` presents the work as four stages. The milestones are how it was done.
@@ -1092,10 +1116,12 @@ derived figures: `python3 -I model/m23_card.py`.
 | M21 | 4 | 8 Dec 2026 (UTC) | GPT-2 124M's full request with build B on one rented H200, as M20 on the L40S: 444.427 s, and SP1's compressed proof made on the card in 41.334 s and verified on the laptop; 47,538 times the benchmark's serving time of a reply on an H200 (asserted, no control), over B's line on this card, while B's stop rule is not met, the L40S being under it; the same tensor proof as the L40S's, byte for byte | [M21](research/runs/M21-card.md) |
 | M22 | 4 | 8 Dec 2026 (UTC) | Where the card's time goes, on one rented L40S: in M20's way the card worked for 16.520 s of 397.317 s (4.2 %) and the CPUs for 94.0 %; the zero-checks' 116.275 s were the CPUs laying the lookups' inputs out (99.952 s); with the inputs read on the card the same request took 79.454 s, the proof the same bytes | [M22](research/runs/M22-card.md) |
 | M23 | 4 | 8 Dec 2026 (UTC) | The CPUs' work moved onto the card, M20's exit test again on one rented L40S: the request in 77.656 s and SP1's compressed proof in 29.369 s, 4,045 times the serving time of M12's third machine (the control 1.024), where M20 was at 16,575 times (0.999); on the one machine 0.197 of M20's way; the proof M20's file byte for byte | [M23](research/runs/M23-card.md) |
+| M24 | 4 | 8 Dec 2026 (UTC) | A lighter verifier of the whole request in SP1's guest: 159,705,017 PGU with the input rows on the card's proof (one tree a lookup argument, a piece of 2^28), where M19's guest took 247,129,191; SP1's compressed proof of its run in 29.369 s on one L40S, where M20's took 43.179 s on another; the exit test of the whole request passed again, its 47 tamper cases each refused for its reason | [M24](research/runs/M24-guest.md) |
 
-Stage 4 has ten milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
+Stage 4 has eleven milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
 slice of build B, built and verified, M17, one block of GPT-2 124M with build B, M18, a whole request of 16 + 16
-tokens with build B, and M19, GPT-2 124M's full request with build B; on two rented cards M16, build B's passes
+tokens with build B, M19, GPT-2 124M's full request with build B, and M24, a lighter verifier of that request in
+SP1's guest; on two rented cards M16, build B's passes
 timed; on one rented L40S M20 and on one rented H200 M21, GPT-2 124M's full request with build B, its prover's
 passes on the card; and on one rented L40S M22, where that request's time goes, and M23, the largest of the CPUs'
 work moved onto the card ([`plan/ROADMAP.md`](plan/ROADMAP.md)).

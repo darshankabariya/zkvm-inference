@@ -999,3 +999,21 @@ the seconds inside it. `tests/engine.rs` holds the three ways (the host's layout
 with its count) and the timed table to the CPU prover's proof, word for word, and the witness the card counted to the
 CPUs'. `scripts/m20-gpu.sh --time` proves the request three times more on the card's machine, each proof compared
 with the exit test's byte for byte. **No security claim.**
+
+## A lighter verifier of the whole request in the guest (milestone M24)
+
+Milestone M24, roadmap item 18, lowers the prover gas of the whole request's verifier in SP1's guest
+(`docs/07-stage4-build-b.md`, section 13; `research/runs/M24-guest.md`). It changes `tensor/model` and
+`tensor-model-guest`, and so the whole request's guest program; the proof's bytes, the prover, `tensor/verify`,
+`tensor/full` and the slice's and the block's guest programs are unchanged.
+
+| Change | Where | What it does |
+|---|---|---|
+| The allocator | `tensor-model-guest/Cargo.toml` | the feature `bump` of `sp1-zkvm`: memory is handed out and never taken back, where SP1's default allocator keeps lists of free blocks. A run that needs more than SP1's memory ends with a panic |
+| The batching with kept points | `tensor/model/src/verify.rs` (`KEPT`) | the batching of `tensor/verify` copied for this verifier, with a list of the last 8 points it expanded: many claims are at one point, and its table was made again for each |
+| The public inputs from tables | `tensor/model/src/pubs.rs` (`eq_all`, `below_all`) | the inputs that are one-hot, a comparison or a shift read from one table of the point, made once, in place of a product an entry |
+| The boxes made once | `tensor/model/src/gpt2.rs` (`ccols`) | the boxes of the first column of a shape copied for the others of that shape, each with its own segment |
+
+The verifier checks what it checked: the tests of `tensor/model-prove` and of `tensor-host` hold it as before, and
+`scripts/m19-exit-test.sh` ran again (its record is `research/runs/M24-guest.md`). **No security claim:** a refused
+tamper case shows that this change was refused, and nothing about changes that were not tried.

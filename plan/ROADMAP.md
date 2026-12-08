@@ -1,6 +1,9 @@
 # Roadmap
 
-**Last reviewed: 8 Dec 2026**, after item 17 was done (milestone M23): with the lookups' inputs read on the card,
+**Last reviewed: 8 Dec 2026**, after item 18 was done (milestone M24): the whole request's verifier takes
+159,705,017 PGU in SP1's guest with the input rows, in the form of one tree a lookup argument at a piece of 2^28,
+where it took 247,129,191 (derived), and SP1's proof of its run 29.369 s on one L40S where M20's took 43.179 s on
+another (measured). Before that, the same day, item 17 was done (milestone M23): with the lookups' inputs read on the card,
 GPT-2 124M's full request took 107.025 s on one rented L40S with SP1's part, 4,045 times serving (derived; the
 control 1.024), within the goal of 10,000 times, where M20's run was at 16,575; the Merkle trees and the witness's
 cells stay on the CPUs. Before that, the same day, item 16 was done (milestone M22): on one rented L40S, in M20's way, the card
@@ -353,7 +356,16 @@ the openings); they are open, and what comes next is the maintainer's to set.
   on the CPUs, and the record says so.
 - *GPU-hours cap:* 4 for items 16 to 19 together.
 
-**18. A smaller step for SP1** (D-025; set by the maintainer on 8 Dec 2026; milestone M24).
+**18. A smaller step for SP1** (D-025; set by the maintainer on 8 Dec 2026; milestone M24). **Done, 8 Dec 2026**
+([`research/runs/M24-guest.md`](../research/runs/M24-guest.md), `python3 -I model/m24_guest.py`): a lighter verifier,
+with the proof's bytes and what is checked unchanged. On the card's proof, in the form of one tree a lookup argument
+at a piece of 2^28, SP1's executor reports 150,963,988 PGU where M19's guest gave 238,388,162 (measured); with the
+input rows 159,705,017 PGU against 247,129,191, 0.646 of it (derived). SP1's compressed proof of the guest's run
+took 29.369 s on the L40S of M22's record, where M20's took 43.179 s on another machine (measured; the controls
+1.645 s and 1.604 s). `scripts/m19-exit-test.sh` passed again with the new guest program; its 47 tamper cases were
+each refused for its reason, which shows that these changes were refused and nothing about changes that were not
+tried. Neither recorded program changed. Fewer lookup arguments, the other way named below, was not taken: it would
+change the statement and the proof, for a stage that is 19,852,327 PGU of the reported gas.
 - *Goal:* less prover gas for the whole request's verifier in the guest, so that SP1's proof of the guest's run
   takes less of the request: fewer lookup arguments (27 at M20, where item 14's plan had 14), or a lighter verifier.
 - *Exit test:* the gas measured in SP1's executor on the laptop, with the form of the lookup arguments and the
@@ -472,7 +484,7 @@ Smaller items, not scheduled, each with its reason in the record named:
 
 Nothing yet.
 
-## Done: milestones M0 to M23
+## Done: milestones M0 to M24
 
 The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`); see
 [`BUILD-PLAN.md`](BUILD-PLAN.md). Results are in [`RESULTS.md`](../RESULTS.md).
@@ -504,6 +516,7 @@ The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`)
 | M21 | GPT-2 124M's full request with build B on one H200, with M20's code, the prover bound to 15 CPUs (item 15) | in a private copy | [`M21-card.md`](../research/runs/M21-card.md) |
 | M22 | Where the card's time goes: each function of the card's table timed on one L40S, in M20's way and with the lookups' inputs read on the card (item 16) | in a private copy | [`M22-card.md`](../research/runs/M22-card.md) |
 | M23 | The CPUs' work moved onto the card, the largest first: M20's exit test again on one L40S with the lookups' inputs read on the card (item 17) | in a private copy | [`M23-card.md`](../research/runs/M23-card.md) |
+| M24 | A lighter verifier of the whole request in SP1's guest, the proof unchanged; the whole request's exit test again with the new guest program (item 18) | in a private copy | [`M24-guest.md`](../research/runs/M24-guest.md) |
 
 Also: #1 split research from planning; #14 the README made a short overview; #28 the README written for strangers
 (D-021, D-022); #29 the clean-up before going public; #30 the last edits before the release. Before the milestones: the baseline, designs and prior art were collected (20 Nov 2026) and one
