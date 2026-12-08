@@ -5,7 +5,8 @@
 # The run (scripts/m20-gpu.sh): the script; the decision about the card (scripts/m5-gpu-setup.sh --decide, with the
 # file it sources); what cargo reads to build the command `tensor` with the card's passes (crates/tensor-host, and
 # crates/tensor-card, whose cuda/card.cu nvcc builds) and to run the card's check (crates/tensor-card's tests, with
-# the synthetic models and the request of 16 + 16 tokens they read): the crates they depend on, with crates/claim,
+# the synthetic models and the request of 16 + 16 tokens they read): the crates they depend on, with the files of
+# the targets their manifests declare, which cargo looks for even when it builds none of them, with crates/claim,
 # which crates/tensor/model-prove's tests use and whose manifest cargo reads with the workspace's, the top-level
 # manifest whose [workspace.package] crates/model and crates/claim inherit, and the folders of the three guest
 # programs, whose manifests SP1's build reads even when it builds no program (SP1_SKIP_PROGRAM_BUILD); the full
@@ -25,6 +26,7 @@ M20_PATHS=(
   crates/tensor/verify/src
   crates/tensor/prove/Cargo.toml
   crates/tensor/prove/src
+  crates/tensor/prove/examples
   crates/tensor/full/Cargo.toml
   crates/tensor/full/src
   crates/tensor/full-prove/Cargo.toml

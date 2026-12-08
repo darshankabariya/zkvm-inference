@@ -35,6 +35,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import tomllib
 import unittest
 from contextlib import redirect_stdout
 
@@ -517,6 +518,26 @@ class Files(unittest.TestCase):
                     if real != target:
                         self.assertIn(target, kept, f"{name}: the link {target} is not in the bundle")
                     self.assertTrue(any(f.startswith(real + "/src/") for f in kept), f"{real}'s code is missing")
+        # every target a kept manifest declares ([[bin]], [[example]], [[test]], [[bench]]): cargo looks for its file
+        # whenever it reads the manifest, even when it builds none of them (the build of M21's first run stopped there)
+        for name in files:
+            if not name.endswith("Cargo.toml"):
+                continue
+            with open(os.path.join(ROOT, name), "rb") as f:
+                manifest = tomllib.load(f)
+            base = os.path.dirname(name)
+            package = manifest.get("package", {}).get("name")
+            for kind, folder in (("bin", "src/bin"), ("example", "examples"), ("test", "tests"), ("bench", "benches")):
+                for target in manifest.get(kind, []):
+                    if "path" in target:
+                        wanted = {target["path"]}
+                    else:
+                        wanted = {f"{folder}/{target['name']}.rs", f"{folder}/{target['name']}/main.rs"}
+                        if kind == "bin" and target["name"] == package:
+                            wanted.add("src/main.rs")
+                    wanted = {os.path.normpath(os.path.join(base, w)) for w in wanted}
+                    self.assertTrue(wanted & kept, f"{name} declares the {kind} {target['name']}, whose file the "
+                                                   f"bundle lacks")
         # the top-level manifest, whose [workspace.package] crates/model inherits
         self.assertIn("Cargo.toml", kept)
         # every file a kept Rust source includes, and the files the card's tests read

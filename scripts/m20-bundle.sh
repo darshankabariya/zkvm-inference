@@ -8,7 +8,8 @@
 # weights file of GPT-2 124M, and crates/sp1 built, for the two recorded guest program files); crates/tensor-host is
 # built here, with its three guest programs. Nothing may be uncommitted: the code in the bundle is what `git archive
 # HEAD` gives, and the guest programs are built from it. Before it packs, it runs scripts/m20-local.sh, the checks
-# this machine can make of the code the card will build and of the files the bundle holds.
+# this machine can make of the code the card will build and of the files the bundle holds; then it rehearses the
+# machine's build from the archive alone, offline, in out/m20/rehearsal/ (a few minutes: nothing is reused).
 #
 # A rented machine is someone else's disk, so the bundle holds what the run reads and nothing else of this
 # repository (scripts/m20-paths.sh): no document, plan, record or log, and no code but what the card's run and SP1's
@@ -61,6 +62,35 @@ for name in tensor-guest tensor-full-guest tensor-model-guest; do
 done
 crates/tensor-host/target/release/tensor model-program | grep '^RESULT model_program ' >> "$DIR/programs.txt"
 cat "$DIR/programs.txt"
+
+# The machine's build (step 3 of scripts/m20-gpu.sh), rehearsed from the archive alone, offline: cargo reads every
+# manifest a build reaches and refuses one that declares a file the archive lacks, which the stand-ins of
+# tests/m20/test_scripts.py cannot show (the build of M21's first run, 8 Dec 2026, stopped there). The host's build of
+# the card's passes (the feature card-host) stands for the card's, which needs NVIDIA's compiler; crates/tensor-card's
+# tests are built, not run (scripts/m20-local.sh runs them); the build must print the bundle's line of the whole
+# request's verifier, as the machine's must. As there, cargo's target folders are the crates' own: SP1's build reads
+# the guest program files from the target folder cargo gives each guest, which CARGO_TARGET_DIR would move.
+REH="$OUT/rehearsal"
+unset CARGO_TARGET_DIR CARGO_BUILD_TARGET_DIR
+rm -rf "$REH"
+mkdir -p "$REH"
+tar -xf "$DIR/repo.tar" -C "$REH"
+for name in tensor-guest tensor-full-guest tensor-model-guest; do
+  dir="$REH/zkvm-inference/crates/$name/target/elf-compilation/riscv64im-succinct-zkvm-elf/release"
+  mkdir -p "$dir"
+  cp "$DIR/programs/$name" "$dir/$name"
+done
+( cd "$REH/zkvm-inference/crates/tensor-host" && SP1_SKIP_PROGRAM_BUILD=true \
+    cargo build --release --locked --offline --features card-host ) > "$REH/build.txt" 2>&1 ||
+  { tail -30 "$REH/build.txt" >&2; echo "refused: crates/tensor-host does not build from the archive alone" >&2; exit 1; }
+( cd "$REH/zkvm-inference/crates/tensor-card" && \
+    cargo test --release --locked --offline --no-run ) >> "$REH/build.txt" 2>&1 ||
+  { tail -30 "$REH/build.txt" >&2; echo "refused: crates/tensor-card's tests do not build from the archive alone" >&2; exit 1; }
+"$REH/zkvm-inference/crates/tensor-host/target/release/tensor" model-program | grep '^RESULT model_program ' > "$REH/model-program.txt"
+grep -qxF "$(cat "$REH/model-program.txt")" "$DIR/programs.txt" ||
+  { echo "refused: the archive's build prints another line of the whole request's verifier than programs.txt" >&2; exit 1; }
+echo "REHEARSED: crates/tensor-host and crates/tensor-card's tests build from the archive alone, offline, and the"
+echo "  build prints the bundle's line of the whole request's verifier"
 
 M5_BUNDLE_LEAVE_OUT="${M20_M5_LEAVE_OUT[*]}" scripts/m5-bundle.sh
 [ "$(tar -xOf out/m5/m5-bundle.tar m5-bundle/commit.txt)" = "$(cat "$DIR/commit.txt")" ] ||
