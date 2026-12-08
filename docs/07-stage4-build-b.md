@@ -1152,6 +1152,16 @@ the serving run's share of the card's peak rates; here that work ran on the CPUs
 assumption. The guest's gas at 2^28, in one tree an argument, measured 247,129,191 PGU with the input rows, 2.35
 times the plan's projection at that piece, which counted 14 arguments (derived).
 
+### What M21 found
+
+Milestone M21 proved the same request on one rented H200 with M20's code
+([`../research/runs/M21-card.md`](../research/runs/M21-card.md); `python3 -I model/m20_card.py`). The tensor proof is
+the L40S's file, byte for byte. The request took 444.427 s with the witness on 15 CPUs, and SP1's compressed proof
+41.334 s on the card: 47,538 times the benchmark's serving time of a reply on an H200, which is asserted and has no
+control here (derived). That is over B's line on this card; B's stop rule needs every card timed over it, and the L40S
+is under it, so it is not met. Of the request's time 68.1 % was work on the CPUs, as on the L40S: the card sets only
+part of a request's time while the witness and the lookups' inputs are laid out on the CPUs.
+
 ### The shift of Quantise
 
 `SPEC-0003` caps the shift of Quantise at 30 (its sections 3 and 4.4). For a valid file of GPT-2 124M's sizes,

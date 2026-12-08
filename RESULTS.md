@@ -977,6 +977,32 @@ on this card's proof.
   arguments where the plan counted 14 (M19 found why). As the maintainer decided on 8 Dec 2026, D-024's line does not
   stop items 14 and 15. One run; the card's times predict no other card. No security claim.
 
+**Milestone M21, GPT-2 124M's full request with build B on one H200** (stage 4, roadmap item 15, decision D-025), 8 Dec
+2026 (UTC), on one rented NVIDIA H200, the run bound to 15 CPUs, with M20's code and bundle: the same request at a piece
+of 2^28, the prover's passes on the card and the witness and the rest on the CPUs; then SP1's compressed proof of the
+whole request's verifier made on the same card and verified on the laptop with SP1 6.10.0's verifier. It ran before
+M20's L40S, which could not be had first. 0.786 GPU-hours on three machines, 1.758 with M20's four (derived; the cap is
+10 for items 14 and 15 together). Commands and output: [`research/runs/M21-card.md`](research/runs/M21-card.md);
+derived figures: `python3 -I model/m20_card.py`. The exit test passed on the card, as on the L40S; the tensor proof
+is the L40S's file, byte for byte.
+
+| | One H200: the full request, 512 + 512 tokens, a piece of 2^28 | Grade |
+|---|---|---|
+| The request: the witness, on the CPUs; the proof, the card's passes with the host's work inside them | 149.642 s and 294.785 s, 444.427 s in all | measured |
+| Of it, work on the CPUs: the witness and the host's work inside the card's passes | 68.1 % | derived |
+| SP1's compressed proof of the guest's run, on the card | 41.334 s | measured |
+| The control: SP1's smallest compressed proof here, and on M16's H200 | 1.653 s and 2.669 s, 0.619 times | measured; derived |
+| The request with SP1's part; over the benchmark's serving time of a reply on an H200, 0.010218 GPU-seconds | 485.761 s; 47,538 times | derived; the serving time asserted |
+| The card's peak memory | 32,883 MB of 150,121 MB | measured |
+| The guest's prover gas with the input rows (one tree a lookup argument, at 2^28) | 247,129,191 PGU, M20's, since the proof is the same | derived |
+
+- **The multiple is of one request proved alone, on 512 + 512 tokens**, over the benchmark's serving time on an H200,
+  which is asserted and has no control here: no serving run of this project was made on an H200. It is over the goal
+  and over B's line on this card. B's stop rule (D-025) reads the line on every card timed, and the L40S of M20 is
+  under it: the rule is not met.
+- **Two thirds of the time on the CPUs**, as on the L40S: the witness and the laying out of the lookups' inputs. Most
+  of the request's time is the CPUs', so the card sets only part of it. One run; no security claim.
+
 ## The milestones, and the stage each belongs to
 
 `README.md` presents the work as four stages. The milestones are how it was done.
@@ -1009,9 +1035,10 @@ on this card's proof.
 | M18 | 4 | 8 Dec 2026 | a whole request of GPT-2 124M with build B, 16 + 16 tokens from the embedding to the arg-max, with boxes, `R` of the whole weights file and build B's claim, proved on the laptop's CPU in 47.45 s at a piece of 2^24 (2.25 times M15's slice proved beside it), verified natively and in SP1's executor by a guest of its own for 1.80 x 10^8 PGU; 45 tamper cases refused | [M18](research/runs/M18-model.md) |
 | M19 | 4 | 8 Dec 2026 | GPT-2 124M's full request of 512 + 512 tokens with build B, from the embedding to the arg-max, proved on the laptop's CPU in 2,099.4 s at a piece of 2^25 (105.2 times M15's slice proved beside it), its cells in files mapped into memory, with no swap-out; verified natively and in SP1's executor by a guest of its own for 3.51 x 10^8 PGU, in one tree a lookup argument at that piece; a domain cut across lookup arguments (Q32); 47 tamper cases refused | [M19](research/runs/M19-full.md) |
 | M20 | 4 | 8 Dec 2026 (UTC) | GPT-2 124M's full request of 512 + 512 tokens with build B on one rented L40S, the prover's passes on the card and the witness on 15 CPUs, in 395.376 s, and SP1's compressed proof of the guest's run made on the card in 43.179 s and verified on the laptop: 16,575 times serving, over the goal of 10,000 and under B's line of 20,000; 66.1 % of the request's time on the CPUs | [M20](research/runs/M20-card.md) |
+| M21 | 4 | 8 Dec 2026 (UTC) | GPT-2 124M's full request with build B on one rented H200, as M20 on the L40S: 444.427 s, and SP1's compressed proof made on the card in 41.334 s and verified on the laptop; 47,538 times the benchmark's serving time of a reply on an H200 (asserted, no control), over B's line on this card, while B's stop rule is not met, the L40S being under it; the same tensor proof as the L40S's, byte for byte | [M21](research/runs/M21-card.md) |
 
-Stage 4 has seven milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
+Stage 4 has eight milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
 slice of build B, built and verified, M17, one block of GPT-2 124M with build B, M18, a whole request of 16 + 16
 tokens with build B, and M19, GPT-2 124M's full request with build B; on two rented cards M16, build B's passes
-timed; and on one rented L40S M20, GPT-2 124M's full request with build B, its prover's passes on the card
-([`plan/ROADMAP.md`](plan/ROADMAP.md)).
+timed; and on one rented L40S M20 and on one rented H200 M21, GPT-2 124M's full request with build B, its prover's
+passes on the card ([`plan/ROADMAP.md`](plan/ROADMAP.md)).

@@ -3290,3 +3290,42 @@ three of which never ran (derived); M21's entry gives the two milestones' togeth
   `docs/05-open-questions.md` (Q26); `BUILDING.md`, `CLAUDE.md`; `research/evidence/sp1-findings.md` (H22). The
   README's row of stage 4 is the maintainer's to change, as the maintainer decided on 8 Dec 2026; it is not changed
   here.
+
+## 8 Dec 2026: milestone M21, GPT-2 124M's full request with build B on one H200 (roadmap item 15)
+
+GPT-2 124M's full request `tests/requests/gpt2-512x512.txt`, 512 + 512 tokens, proved with build B on one rented H200
+with M20's code (commit `d806630`): the passes of `crates/tensor-card` on the card, the witness and the rest of the
+prover on 15 of the machine's CPUs, at a piece of 2^28; then SP1's compressed proof of the whole request's verifier
+(M19's guest program, unchanged) made on the same card and verified on the laptop with SP1 6.10.0's verifier. It ran
+before M20's L40S, as M20's entry says. Record: `research/runs/M21-card.md`; figures: `python3 -I model/m20_card.py`
+(`tests/stage4/test_m20_card.py`). The exit test passed on the card, items 1, 2, 3, 5 and 7 (items 4 and 6 are
+M19's): the request in 444.427 s, 485.761 s with SP1's compressed proof, 47,538 times the benchmark's serving time of a
+reply on an H200 (derived; that serving time asserted, with no control here). 0.786 GPU-hours on three machines,
+1.758 with M20's four, of the cap of 10 for items 14 and 15 (derived).
+
+- **Found: the full request on the H200.** The witness took 149.642 s and the proof 294.785 s, 444.427 s, and SP1's
+  compressed proof of the guest's run 41.334 s on the card: 485.761 s in all, 47,538 times the serving time of a reply
+  on an H200 that the inference-proofs benchmark gives, 0.010218 GPU-seconds (asserted: release v1.0, 4 Dec 2026; no
+  serving run of this project was made on an H200). That is over the goal of 10,000 times and over B's line on this
+  card; B's stop rule, which needs every card timed over the line, is not met, the L40S of M20 being under it at
+  16,575 times. The control, SP1's smallest compressed proof, took 1.653 s, 0.619 times M16's H200's (derived), which
+  has no serving run beside it either. The card's peak memory was 32,883 MB of 150,121 MB.
+- **Found: the same tensor proof on both cards.** The proof is M20's L40S's file byte for byte (SHA-256
+  `ee299cfa...`); SP1's compressed proofs of the guest's run differ between the two machines, and both verify. The
+  guest's gas is therefore M20's: 247,129,191 PGU with the input rows, in one tree a lookup argument at 2^28.
+- **Found: two thirds of the time on the CPUs here too.** 302.792 s, 68.1 % of the witness and the proof, was work on
+  the machine's CPUs: the witness, whose largest part is the uses of the tables' rows (119.476 s), and inside the
+  card's passes the laying out of the lookups' inputs (97.745 s). The rest, 141.635 s, is the card's work, what waits
+  for it, and the CPUs' work that the passes do not time apart. As on the L40S, most of the request's time is the
+  CPUs', so the card sets only part of it.
+- **Found: beside the projections.** M16's projection for an H200, in the same form, put the tensor proof at 13.33 s,
+  SP1's own part at 14.79 s and the multiple at 2,752 times serving (projected): here 33.3, 2.79 and 17.3 times those,
+  on a machine whose control took 0.619 times M16's H200's.
+- **Found: a helper changed while it ran held a machine.** The laptop's helper that fetches the results and releases
+  the machine was changed while it ran the third H200, and stopped on the change after `M20 GPU DONE`, before
+  releasing it. The results were fetched by hand, their SHA-256 compared with the machine's, and the machine released
+  12 minutes after its run ended; those minutes count in the GPU-hours. M20's L40S ran from a copy of the helper that
+  nothing changed.
+- **Documents.** The record; `RESULTS.md` (M21's section and row); the roadmap (item 15 done); the note (section 12);
+  `docs/05-open-questions.md` (Q26); `BUILDING.md`, `CLAUDE.md`. The README's row of stage 4 is the maintainer's to
+  change; it is not changed here.
