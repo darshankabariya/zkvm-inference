@@ -1313,3 +1313,19 @@ cells, the Merkle trees and the products' sumchecks. The first machine of the mi
 before any time was taken: the card's table kept its scratch memory for one caller and the check ran two tests at
 once; the table now takes one caller at a time, and the cause was not isolated on a card (the record says what was
 and was not done).
+
+### What M23 found
+
+Milestone M23 is M20's exit test again on one rented L40S, with the largest of the CPUs' work moved onto the card
+([`../research/runs/M23-card.md`](../research/runs/M23-card.md), whose run is the one of `M22-card.md`;
+`python3 -I model/m23_card.py`). The card keeps the witness's cells, reads each domain's inputs from them, counts the
+uses of the tables' rows, makes the commitment's columns and computes the boxes' values; the proof is the CPU
+prover's word for word, and M20's file byte for byte. The request took 77.656 s (the witness 30.836 s, the proof
+46.820 s) and SP1's compressed proof of the guest's run 29.369 s: 107.025 s, 4,045 times the serving time of M12's
+third machine (derived; the control, SP1's smallest compressed proof, at 1.024 times that machine's), where M20's
+run was 438.555 s and 16,575 times with its control at 0.999. That is within the goal of 10,000 times. On the same
+machine M20's way took 394.475 s, so the card's way is 0.197 of it: the zero-checks lost 111.254 s, the uses of the
+tables' rows 98.608 s, the trees' leaves 91.458 s and the commitment 15.966 s (derived). Not moved: the Merkle trees
+of the commitment and of the openings (22.923 s), the witness's cells and the products' outputs (23.263 s), the
+forward pass (4.846 s) and the products' sumchecks (4.615 s), which stay on the CPUs. The serving time is of another
+machine with an L40S, as for M20; the multiple is of one request proved alone, on 512 + 512 tokens.

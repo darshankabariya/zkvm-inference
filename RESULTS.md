@@ -1032,6 +1032,31 @@ output: [`research/runs/M22-card.md`](research/runs/M22-card.md); derived figure
   caller at a time, and the check's tests take turns on a card. The cause was not isolated on a card. One run of each
   way; no security claim.
 
+**Milestone M23, the CPUs' work moved onto the card** (stage 4, roadmap item 17, decision D-025), 8 Dec 2026 (UTC),
+on one rented NVIDIA L40S, the run bound to 15 CPUs: M20's exit test again, with the lookups' inputs read on the card
+from the cells it holds, the uses of the tables' rows counted there, and the commitment's columns made there; then
+the same request in M20's way on the same machine. The proof is the CPU prover's word for word, and M20's file byte
+for byte. The run is M22's (its GPU-hours are counted there). Commands and output:
+[`research/runs/M23-card.md`](research/runs/M23-card.md) and [`research/runs/M22-card.md`](research/runs/M22-card.md);
+derived figures: `python3 -I model/m23_card.py`.
+
+| | M20, another machine with an L40S | M23 | Grade |
+|---|---|---|---|
+| The request: the witness and the proof | 130.007 s and 265.368 s, 395.376 s in all | 30.836 s and 46.820 s, 77.656 s in all | measured |
+| The same request in M20's way on M23's machine | | 394.475 s; the card's way is 0.197 of it | measured; derived |
+| SP1's compressed proof of the guest's run, on the card (M19's guest there, M24's here) | 43.179 s | 29.369 s | measured |
+| The control: SP1's smallest compressed proof over that of M12's third machine | 0.999 | 1.024 | derived |
+| The request with SP1's part; over the serving time of M12's third machine, 0.026460 GPU-seconds | 438.555 s; 16,575 times | 107.025 s; 4,045 times | derived |
+| The card's peak memory | 32,883 MB of 47,676 MB | 33,417 MB of 47,676 MB | measured |
+
+- **The multiple is of one request proved alone, on 512 + 512 tokens**, over the serving time measured on M12's
+  third machine, another machine with an L40S; the two controls are beside it. It is within the goal of 10,000
+  times; B's stop rule (D-025) is not met.
+- **Four parts lost 316.819 s on the one machine** (derived): the zero-checks, the uses of the tables' rows, the
+  trees' leaves and the commitment. **Still on the CPUs:** the Merkle trees (22.923 s), the witness's cells and the
+  products' outputs (23.263 s), the forward pass (4.846 s), the products' sumchecks (4.615 s). One run of each way;
+  no security claim.
+
 ## The milestones, and the stage each belongs to
 
 `README.md` presents the work as four stages. The milestones are how it was done.
@@ -1066,10 +1091,11 @@ output: [`research/runs/M22-card.md`](research/runs/M22-card.md); derived figure
 | M20 | 4 | 8 Dec 2026 (UTC) | GPT-2 124M's full request of 512 + 512 tokens with build B on one rented L40S, the prover's passes on the card and the witness on 15 CPUs, in 395.376 s, and SP1's compressed proof of the guest's run made on the card in 43.179 s and verified on the laptop: 16,575 times serving, over the goal of 10,000 and under B's line of 20,000; 66.1 % of the request's time on the CPUs | [M20](research/runs/M20-card.md) |
 | M21 | 4 | 8 Dec 2026 (UTC) | GPT-2 124M's full request with build B on one rented H200, as M20 on the L40S: 444.427 s, and SP1's compressed proof made on the card in 41.334 s and verified on the laptop; 47,538 times the benchmark's serving time of a reply on an H200 (asserted, no control), over B's line on this card, while B's stop rule is not met, the L40S being under it; the same tensor proof as the L40S's, byte for byte | [M21](research/runs/M21-card.md) |
 | M22 | 4 | 8 Dec 2026 (UTC) | Where the card's time goes, on one rented L40S: in M20's way the card worked for 16.520 s of 397.317 s (4.2 %) and the CPUs for 94.0 %; the zero-checks' 116.275 s were the CPUs laying the lookups' inputs out (99.952 s); with the inputs read on the card the same request took 79.454 s, the proof the same bytes | [M22](research/runs/M22-card.md) |
+| M23 | 4 | 8 Dec 2026 (UTC) | The CPUs' work moved onto the card, M20's exit test again on one rented L40S: the request in 77.656 s and SP1's compressed proof in 29.369 s, 4,045 times the serving time of M12's third machine (the control 1.024), where M20 was at 16,575 times (0.999); on the one machine 0.197 of M20's way; the proof M20's file byte for byte | [M23](research/runs/M23-card.md) |
 
-Stage 4 has nine milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
+Stage 4 has ten milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
 slice of build B, built and verified, M17, one block of GPT-2 124M with build B, M18, a whole request of 16 + 16
 tokens with build B, and M19, GPT-2 124M's full request with build B; on two rented cards M16, build B's passes
 timed; on one rented L40S M20 and on one rented H200 M21, GPT-2 124M's full request with build B, its prover's
-passes on the card; and on one rented L40S M22, where that request's time goes
-([`plan/ROADMAP.md`](plan/ROADMAP.md)).
+passes on the card; and on one rented L40S M22, where that request's time goes, and M23, the largest of the CPUs'
+work moved onto the card ([`plan/ROADMAP.md`](plan/ROADMAP.md)).
