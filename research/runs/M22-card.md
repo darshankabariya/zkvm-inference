@@ -91,7 +91,7 @@ derived by `model/m22_card.py`):
 - **What is still the CPUs' in the card's way**: 57.250 s of the 79.454 s. The witness's cells and the products'
   outputs (23.102 s) and the forward pass (4.852 s); the Merkle trees of the commitment and of the two openings,
   which the CPUs hash (22.887 s, inside the commitment's and the openings' host's work); the products' sumchecks
-  (4.598 s). These are what a further step would move (roadmap, "Next").
+  (4.598 s). These are what a further step would move; none is set yet.
 - **The exit test** passed on this machine, as M20's exit test reads: the card's check before any time; the reply
   the request file's; the proof accepted natively; SP1's compressed proof of the whole request's verifier made on the
   card and VERIFIED there and on the laptop; the guest's eight stages on the laptop with exit code 0 and the public
