@@ -3,6 +3,17 @@
 // names and signatures and written for this repository. Not NVIDIA's headers, and nothing is linked or run with
 // it: on a card, card.cu is built by nvcc with the toolkit's own headers.
 #pragma once
+
+// On the card's side clang also defines the host's macros, and an x86-64 host says it has __float128
+// (__SIZEOF_FLOAT128__). GCC's library then declares numeric_limits<__float128> in <limits>, which the card's
+// target refuses; card.cu reaches <limits> through <mutex>. clang's CUDA runtime wrapper, left out here, keeps the
+// library from __float128 in its own way; here the host's two macros are taken back on the card's side, before any
+// header of the library is read (clang 18 with GCC 14's library on ubuntu-24.04, 8 Dec 2026).
+#if defined(__CUDA_ARCH__)
+#undef __SIZEOF_FLOAT128__
+#undef __FLOAT128__
+#endif
+
 #include <stddef.h>
 #include <stdint.h>
 

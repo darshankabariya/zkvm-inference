@@ -3387,6 +3387,15 @@ and with the lookups' inputs read on the card, with the proof's bytes unchanged
   lock, and on a card the two tests take turns. The second machine's check passed. No run isolated the two threads
   as the cause on a card: that would have cost a third machine, and the lock closes what the code shows whether or
   not it was the cause. The prover calls the table from one thread, so M20's and M21's runs were not exposed.
+- **Found on CI's Linux: the syntax check of the card's code failed with the lock's header.** `cuda/card.cu`
+  includes `<mutex>` since the lock; with clang 18 and GCC 14's library on ubuntu-24.04 that reaches `<limits>`,
+  which declares `numeric_limits<__float128>` when the compiler says the host has that type, and on the card's side
+  clang defines the host's macros while the card's target refuses the type. The stub that stands in for NVIDIA's
+  header in the check (`crates/tensor-card/cuda/stub/cuda_runtime.h`) now takes the host's two macros back on the
+  card's side, before any header of the library; GCC 14's `bits/c++config` and clang 18's `InitPreprocessor.cpp`
+  and `X86.cpp` were read for it. On the laptop the check passed before and passes after. Nothing of `card.cu`
+  changed: the stub is not in the rental's bundle, and on a card the file is built by nvcc with NVIDIA's headers,
+  as in this record's run.
 - **GPU-hours:** 0.875 on two machines (derived), of the cap of 4.
 - **Documents.** The record; `RESULTS.md` (M22's section and row); the roadmap (item 16 done); the note (section 13,
   new: the plan of items 16 to 19, and what M22 found); `docs/05-open-questions.md` (Q26); `BUILDING.md`,
