@@ -217,20 +217,34 @@ tools, which shows that the script's steps follow one another and nothing about 
 - *Goal:* GPT-2 124M's full request of 512 + 512 tokens proved with build B, on a CPU and then with GPU kernels.
   Gemma 3 270M's follows when the maintainer says: nothing of it is built, rented for or measured in this item, and
   its program does not change.
-- *Form:* the lookup arguments as one tree each, the form the slice's verifier runs since Q35.
-- *Exit test:* set by this item's plan, a pull request of its own (0 GPU-hours). It holds at least: the reply equal to
-  the one today's GPT-2 124M program proves; the claim of `SPEC-0001` as amended for build B (section 10); each proof
-  verified with SP1's released verifier on a laptop; the tamper cases; each proving time beside a control on the same
-  machine.
+- *Form:* the lookup arguments as one tree each, the form the slice's verifier runs since Q35. The proof names the
+  piece of an argument: 2^28 lookups on the cards, as the note has it, and 2^26 on the laptop, which does not hold
+  2^28 (derived).
+- *Plan:* [`docs/07-stage4-build-b.md`](../docs/07-stage4-build-b.md), section 12, written on 8 Dec 2026, with its
+  figures from `python3 -I model/item14_plan.py`: what is built, the memory, the order, the exit test, the stop rules
+  and the GPU-hours.
+- *Milestones:* M17, one block of GPT-2 124M on the laptop; M18, the whole model on the request of 16 + 16 tokens,
+  with boxes, `R` of the whole weights file and the claim of build B; M19, the full request on the laptop's CPU; M20,
+  the full request on one L40S with the prover's passes on the card and SP1's proof of the guest's run. Each has a
+  record, a script, a log entry and a pull request.
+- *Exit test:* the reply equal to the one today's GPT-2 124M program proves (`tests/requests/gpt2-512x512.txt`); the
+  guest's public values beginning with the claim of `SPEC-0001` as amended for build B (section 10), with the `R` that
+  `tensor root` computes; the tensor proof accepted natively and in SP1's executor, and on a card SP1's proof of the
+  guest's run verified on the laptop with SP1's released verifier; the tamper cases, each refused for its reason; each
+  proving time beside a control on the same machine; on the laptop, no swap.
 - *Stop rule:* B's (D-025): if GPT-2 124M's full request is over 20,000 times serving on every card timed, record it
-  and stop; and those the plan sets. D-024's line on the verifier's gas does not stop this item: the gas is recorded
-  with its form.
-- *GPU-hours cap:* 10 for items 14 and 15 together. A local run of up to 4 hours needs no further decision.
+  and stop. And the plan's: a reply that differs from today's (no card until the cause is found); a value the design
+  does not allow; a laptop that cannot prove the full request without swapping even with pieces of 2^20; a card whose
+  passes do not give the CPU prover's proof after one fix there. D-024's line on the verifier's gas does not stop this
+  item: the gas is recorded with its form and piece.
+- *GPU-hours cap:* 10 for items 14 and 15 together; 3.2 expected (projected, three attempts a card). A local run of up
+  to 4 hours needs no further decision; the laptop's full request is projected at 17 minutes.
 
 **15. Build B measured on the benchmark's card** (D-024, "Cards"; set by the maintainer on 8 Dec 2026).
 - *Goal:* GPT-2 124M's full request proved on one H200 with the prover bound to 15 CPUs, and its multiple of the
   serving time on that card. Gemma 3 270M's follows when the maintainer says.
-- *Exit test:* item 14's, on that card; set by item 14's plan.
+- *Milestone:* M21 (item 14's plan, [`docs/07-stage4-build-b.md`](../docs/07-stage4-build-b.md), section 12).
+- *Exit test:* item 14's, on that card.
 - *Stop rule:* item 14's.
 - *GPU-hours cap:* item 14's: 10 for the two together.
 

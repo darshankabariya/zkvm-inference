@@ -69,7 +69,10 @@ model/           the cost model: model.py (baseline), designs.py (design estimat
                  sentences it writes), m16_cards.py (roadmap item 13: the projected time of a full
                  request on each card
                  that the bench of crates/tensor-gpu timed, from the record of its runs, M16, and the
-                 GPU-hours of its rental), adapter_rehearsal.py (the benchmark adapter's
+                 GPU-hours of its rental), item14_plan.py (roadmap items 14 and 15, the plan: what the
+                 prover holds for GPT-2 124M's full request, the piece of a lookup argument on each
+                 machine, the laptop's proof's gas and time, the GPU-hours expected; --check holds
+                 section 12 of docs/07-stage4-build-b.md to it), adapter_rehearsal.py (the benchmark adapter's
                  rehearsal on one H200, item 6 of the roadmap: its GPU-hours, from its record),
                  rtx_pro_6000.py (GPT-2 124M's control on one RTX PRO 6000 beside machine 3 of M12: times,
                  permits, the gate), public.py (the figures that README.md and INTEGRATION.md state, each
@@ -114,7 +117,8 @@ tests/           data for the tests of the integer GPT-2 and of the check: the p
                  file with gemma3 in its name; since M12 seven more requests of 16 + 16 tokens and a
                  second request of 512 + 512 tokens for each model, for the batches; m13/, m14/ and
                  stage4/, the tests of model/m13_precompile.py, model/m14_verifier.py,
-                 model/m15_slice.py, model/stage4_b.py and model/m16_cards.py; m16/, the rental's
+                 model/m15_slice.py, model/stage4_b.py, model/m16_cards.py and model/item14_plan.py;
+                 m16/, the rental's
                  scripts of roadmap item 13 rehearsed with stand-ins for the card's tools
 patches/         since M12: the patch to SP1's GPU server that the rented machine applies to SP1's source
                  before it builds the server (the file's first lines say what it changes and under
@@ -579,6 +583,7 @@ python3 -I model/m14_verifier.py   # milestone M14: the unit costs of a proof ve
 python3 -I model/m15_slice.py      # milestone M15, build B's first slice, from its record: the CPU prover, the guest by stage, its units against M14's, the prover's counts (RESULTS.md, docs/07); with research/runs/M15-q34-rerun.md as argument, the same after Q34, and with research/runs/M15-review-rerun.md the third run, with research/runs/M15-q35-rerun.md the fourth, after Q35
 python3 -I model/stage4_b.py       # roadmap item 9, build B of Stage 4: the field, the cells, the commitment, the verifier's gas, a projected time on each card, the first slice (docs/07); --check holds that note to it, and its deciding figures in four more documents to the sentences the script writes
 python3 -I model/m16_cards.py      # roadmap item 13, milestone M16: the projected time of a full request on each card from the bench's times, and the rental's GPU-hours (research/runs/M16-cards.md)
+python3 -I model/item14_plan.py --check  # roadmap items 14 and 15, the plan: memory, the piece on each machine, the laptop's gas and time, the GPU-hours expected; held to section 12 of docs/07
 python3 -I model/adapter_rehearsal.py  # the benchmark adapter's rehearsal on one H200: GPU-hours of the prove and of item 6's starts (research/runs/adapter-rehearsal.md)
 python3 -I model/rtx_pro_6000.py   # GPT-2 124M on one RTX PRO 6000 beside machine 3 of M12: the control, its GPU permits, the gate (research/runs/rtx-pro-6000-gpt2.md)
 python3 -I model/public.py --check  # the figures of README.md and INTEGRATION.md, each from a record, and that they stand there

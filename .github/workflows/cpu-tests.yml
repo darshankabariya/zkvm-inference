@@ -58,6 +58,7 @@ jobs:
             "model/m12_stage2.py --proofs" "model/m13_precompile.py" "model/m14_verifier.py" "model/m15_slice.py" \
             "model/m15_slice.py research/runs/M15-q34-rerun.md" "model/m15_slice.py research/runs/M15-review-rerun.md" \
             "model/m15_slice.py research/runs/M15-q35-rerun.md" "model/stage4_b.py --check" "model/m16_cards.py" \
+            "model/item14_plan.py --check" \
             "model/adapter_rehearsal.py" "model/rtx_pro_6000.py" "model/public.py --check" \
             "model/figures.py --check"; do
             echo "python3 -I $c"
@@ -109,5 +110,6 @@ jobs:
           python3 -I tests/m14/test_m14_verifier.py
           python3 -I tests/stage4/test_stage4_b.py
           python3 -I tests/stage4/test_m15_slice.py
+          python3 -I tests/stage4/test_item14_plan.py
           python3 -I tests/serving/test_serving.py
           python3 -I tests/programs/test_programs.py

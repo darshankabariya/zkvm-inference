@@ -54,7 +54,7 @@ QUICK=0
 
 step() { printf '\n=== %s\n' "$*"; }
 
-step "1/20 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py, m12_stage2.py, m13_precompile.py, m14_verifier.py, m15_slice.py, stage4_b.py, m16_cards.py, adapter_rehearsal.py, rtx_pro_6000.py); the figures of README.md and INTEGRATION.md are those of the records (model/public.py --check), the four figures of README.md are what model/figures.py draws from them, and the figures of docs/07-stage4-build-b.md are those of model/stage4_b.py (--check)"
+step "1/20 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py, m12_stage2.py, m13_precompile.py, m14_verifier.py, m15_slice.py, stage4_b.py, m16_cards.py, item14_plan.py, adapter_rehearsal.py, rtx_pro_6000.py); the figures of README.md and INTEGRATION.md are those of the records (model/public.py --check), the four figures of README.md are what model/figures.py draws from them, and the figures of docs/07-stage4-build-b.md are those of model/stage4_b.py (--check)"
 python3 -I model/model.py >/dev/null
 python3 -I model/designs.py >/dev/null
 python3 -I model/m0_sp1.py >/dev/null
@@ -84,6 +84,7 @@ python3 -I model/m15_slice.py research/runs/M15-q34-rerun.md >/dev/null
 python3 -I model/m15_slice.py research/runs/M15-review-rerun.md >/dev/null
 python3 -I model/m15_slice.py research/runs/M15-q35-rerun.md >/dev/null
 python3 -I model/stage4_b.py --check >/dev/null
+python3 -I model/item14_plan.py --check >/dev/null
 python3 -I model/m16_cards.py >/dev/null
 python3 -I model/adapter_rehearsal.py >/dev/null
 python3 -I model/rtx_pro_6000.py >/dev/null
@@ -157,6 +158,7 @@ python3 -I tests/m13/test_m13_precompile.py
 python3 -I tests/m14/test_m14_verifier.py
 python3 -I tests/stage4/test_stage4_b.py
 python3 -I tests/stage4/test_m15_slice.py
+python3 -I tests/stage4/test_item14_plan.py
 python3 -I tests/serving/test_serving.py
 python3 -I tests/programs/test_programs.py
 
