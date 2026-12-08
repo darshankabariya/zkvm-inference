@@ -977,3 +977,25 @@ whole request's verifier, with SP1's CUDA prover under the feature `cuda`; and `
 PROOF SP1PROOF`, SP1 6.10.0's verifier on it. `scripts/m20-gpu.sh` runs them on the card, after the card's check,
 `tensor-card`'s tests with the feature `cuda`, which hold the card's table to the CPU prover before any time is taken.
 What goes to a rented machine is listed in `scripts/m20-paths.sh`. **No security claim.**
+
+## Where the card's time goes, and the inputs read on the card (milestones M22 and M23)
+
+Milestones M22 and M23, roadmap items 16 and 17, time each function of the card's table and move the largest of the
+CPUs' work onto the card (`docs/07-stage4-build-b.md`, section 13; `research/runs/M22-card.md`, `M23-card.md`). They
+change `tensor-card`, `tensor/model-prove` and `tensor-host`, and no verifier: the proof is the CPU prover's word for
+word.
+
+| Change | Where | What it does |
+|---|---|---|
+| The timers | `tensor-card/src/profile.rs` (`timed`, `scope`, `report`) | a table whose every function calls the table it wraps, waits for the card's work (a card's functions return once their work is queued), and adds the time to its total under the phase the engine named. The functions and their arguments are the wrapped table's |
+| The two ways to lay inputs out | `tensor-card/src/engine.rs` (`Lay::Host`, `Lay::Card`, `Cells`, `Counter`) | `Host` is M20's way: the CPUs read each domain's inputs out of the cells and send them. `Card` keeps the witness's cells in the table's memory from the moment the witness has them, reads a domain's inputs from them there for the lookup arguments' leaves and for the zero-checks, makes the commitment's columns from them there, and computes the boxes' values there |
+| The rows' uses counted on the card | `tensor-card/include/card/relations.cuh` (`collect_at`, `Collect`), `passes.cuh` (`gather_at`), `src/engine.rs` (`Counter`) | a domain's uses of the tables' rows, as `collect` of `tensor/model-prove` counts them, with the exceptions kept; a domain the card cannot count is counted again on the CPUs, and the run's line says how many were (`recounted`) |
+| The prover's hooks | `tensor/model-prove/src/engine.rs`, `prover.rs`, `witness.rs`, `commit.rs` | the engine is told the cells when the witness has them and may count the rows' uses; a zero-check's inputs come through the engine. `Cpu` does what it did |
+| One caller at a time | `tensor-card/cuda/card.cu` (`ONE_CALLER`), `tests/engine.rs` (`turn`), `ffi/host.cpp` (`cardh_poison`) | the card's build of the table keeps small buffers and the encoders' tables for one caller, so every function of it takes one lock for its whole call, and on a card the tests take turns. The host's table can fill each buffer with a pattern when it is made and when it is freed, as a card's memory holds what was there before |
+
+`tensor card-prove WEIGHTS REQUEST PIECE PROOF CLAIM [host|card] [profile]` takes the way (`card` when none is given)
+and the profile; with `profile` it prints a line `card_func` for each phase and function of the table, its calls and
+the seconds inside it. `tests/engine.rs` holds the three ways (the host's layout, the card's layout, the card's layout
+with its count) and the timed table to the CPU prover's proof, word for word, and the witness the card counted to the
+CPUs'. `scripts/m20-gpu.sh --time` proves the request three times more on the card's machine, each proof compared
+with the exit test's byte for byte. **No security claim.**
