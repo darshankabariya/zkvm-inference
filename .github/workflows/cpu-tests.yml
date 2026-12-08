@@ -60,7 +60,7 @@ jobs:
             "model/m15_slice.py research/runs/M15-q34-rerun.md" "model/m15_slice.py research/runs/M15-review-rerun.md" \
             "model/m15_slice.py research/runs/M15-q35-rerun.md" "model/m17_block.py" "model/m18_model.py" \
             "model/m19_full.py" "model/m19_full.py research/runs/M24-guest.md" "model/m24_guest.py" \
-            "model/m20_card.py" "model/m22_card.py" "model/m23_card.py" \
+            "model/m20_card.py" "model/m22_card.py" "model/m23_card.py" "model/m25_h200.py" \
             "model/stage4_b.py --check" \
             "model/m16_cards.py" \
             "model/item14_plan.py --check" \

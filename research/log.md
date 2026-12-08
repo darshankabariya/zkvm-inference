@@ -3455,3 +3455,35 @@ The whole request's verifier does less work in SP1's guest, with the proof's byt
 - **Documents.** The record; `RESULTS.md` (M24's section and row); the roadmap (item 18 done); the note (section
   13); `docs/05-open-questions.md` (Q25); `research/evidence/sp1-findings.md` (H23); `crates/README.md`;
   `BUILDING.md`, `CLAUDE.md`. The README's row of stage 4 is the maintainer's to change; it is not changed here.
+
+## 8 Dec 2026, night: milestone M25, serving measured on one H200 and the full request proved on the same machine (roadmap item 19)
+
+GPT-2 124M's full request was proved with the build of M22 to M24 on one rented H200, and GPT-2 124M was then served
+on the same card (`research/runs/M25-card.md`; `python3 -I model/m25_h200.py`).
+
+- **Measured: 111.614 s with SP1's part, and 0.013407 GPU-seconds a served reply: 8,325 times serving.** The
+  witness 34.833 s, the proof 48.987 s, SP1's compressed proof 27.793 s, VERIFIED on the machine and on the laptop.
+  Both halves of the multiple are of one machine. M21's run, on another machine with an H200, took 485.761 s; SP1's
+  smallest proof took 0.942 times M21's machine's here.
+- **Beside it: 10,923 times over the benchmark's serving time**, 0.010218 GPU-seconds, which is asserted and was
+  not reproduced. This machine served a reply in 1.312 times that. The serving set-up is the one of
+  `research/runs/serving-time.md`, untuned, and it did not fill the card: 32.9 % utilisation on average while a
+  model was loaded. Both multiples are given wherever the H200's is quoted (`CLAUDE.md`).
+- **The tensor proof is M20's and M21's file, byte for byte**, and the L40S's of M22's record.
+- **Decided here: the H200 after the L40S, with the same bundle.** The bundle went to the H200 only once the L40S
+  had passed its card's check, so that a second failure of the check could not cost an H200's time too; the H200
+  then ran while the L40S made its timing runs. No timing runs on the H200: the split is the L40S's, and the hours
+  were kept for serving.
+- **Decided here: serving by the unchanged script, after the proofs.** `scripts/serve-gpt2-gpu.sh` ran as on M12's
+  third machine, with SP1's GPU server stopped and the card's memory free, not bound to 15 CPUs, as that record ran
+  it. Its two files' SHA-256 were compared on the machine.
+- **B's stop rule (D-025) is not met** with this build: 8,325 times on the H200 and 4,045 times on the L40S.
+- **GPU-hours of items 16 to 19:** 0.276 for the L40S that stopped at the card's check, 0.599 for the L40S of M22
+  and M23, 0.634 for this H200: 1.509 of the cap of 4 (derived from the MACHINE lines; not a billed figure). After
+  each release the count of what was left rented read zero.
+- **Open, and the maintainer's to set:** the Merkle trees and the witness's cells on the card; a serving set-up
+  that fills an H200; Gemma 3 270M's full request with build B; larger models.
+- **Documents.** The record; `RESULTS.md` (M25's section and row); the roadmap (item 19 done, nothing in Now); the
+  note (section 13, with a table of before and after); `plan/DECISIONS.md` (a note under D-025, which decides
+  nothing); `docs/05-open-questions.md` (Q26); `BUILDING.md`, `CLAUDE.md`. The README's row of stage 4 is the
+  maintainer's to change; it is not changed here.

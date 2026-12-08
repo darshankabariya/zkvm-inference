@@ -1,6 +1,13 @@
 # Roadmap
 
-**Last reviewed: 8 Dec 2026**, after item 18 was done (milestone M24): the whole request's verifier takes
+**Last reviewed: 8 Dec 2026**, after item 19 was done (milestone M25), the last of the four items the maintainer
+set that evening: on one rented H200, GPT-2 124M's full request took 111.614 s with SP1's part and a served reply
+0.013407 GPU-seconds on the same machine, 8,325 times serving (derived), both halves measured; over the benchmark's
+serving time, which is asserted, 10,923 times. With M23's 4,045 times on the L40S, B's stop rule is not met. 1.509
+GPU-hours were used for the four items, of the cap of 4. **Nothing is in Now.** Open, and the maintainer's to set:
+the Merkle trees and the witness's cells on the card, which are most of what the request still spends on the CPUs;
+Gemma 3 270M's full request with build B; larger models (item 10). Before that, the same day, item 18 was done
+(milestone M24): the whole request's verifier takes
 159,705,017 PGU in SP1's guest with the input rows, in the form of one tree a lookup argument at a piece of 2^28,
 where it took 247,129,191 (derived), and SP1's proof of its run 29.369 s on one L40S where M20's took 43.179 s on
 another (measured). Before that, the same day, item 17 was done (milestone M23): with the lookups' inputs read on the card,
@@ -377,7 +384,15 @@ change the statement and the proof, for a stage that is 19,852,327 PGU of the re
   and not kept.
 - *GPU-hours cap:* 4 for items 16 to 19 together.
 
-**19. Serving measured on an H200** (D-024, "Cards"; set by the maintainer on 8 Dec 2026; milestone M25).
+**19. Serving measured on an H200** (D-024, "Cards"; set by the maintainer on 8 Dec 2026; milestone M25). **Done,
+8 Dec 2026** ([`research/runs/M25-card.md`](../research/runs/M25-card.md), `python3 -I model/m25_h200.py`): on one
+rented H200, the full request proved with the build of items 17 and 18, the prover bound to 15 CPUs, in 83.821 s,
+and SP1's compressed proof of the guest's run made on the card in 27.793 s and VERIFIED on the laptop (measured);
+then GPT-2 124M served on the same card as `research/runs/serving-time.md` served it, 0.013407 GPU-seconds a reply
+(derived from the timed runs). The multiple is 8,325 times serving, both halves measured on one machine (derived).
+Over the benchmark's serving time, asserted, it is 10,923 times; M21's run was at 47,538. The serving set-up is
+untuned and did not fill the card. The tensor proof is M20's, byte for byte. 0.634 GPU-hours (derived); 1.509 for
+items 16 to 19 together, of the cap of 4.
 - *Goal:* the H200's multiple with a serving time measured on the same machine and a control, where M21's divides
   by the benchmark's serving time, which is asserted.
 - *Exit test:* GPT-2 124M served on one rented H200 as [`research/runs/serving-time.md`](../research/runs/serving-time.md)
@@ -484,7 +499,7 @@ Smaller items, not scheduled, each with its reason in the record named:
 
 Nothing yet.
 
-## Done: milestones M0 to M24
+## Done: milestones M0 to M25
 
 The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`); see
 [`BUILD-PLAN.md`](BUILD-PLAN.md). Results are in [`RESULTS.md`](../RESULTS.md).
@@ -517,6 +532,7 @@ The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`)
 | M22 | Where the card's time goes: each function of the card's table timed on one L40S, in M20's way and with the lookups' inputs read on the card (item 16) | in a private copy | [`M22-card.md`](../research/runs/M22-card.md) |
 | M23 | The CPUs' work moved onto the card, the largest first: M20's exit test again on one L40S with the lookups' inputs read on the card (item 17) | in a private copy | [`M23-card.md`](../research/runs/M23-card.md) |
 | M24 | A lighter verifier of the whole request in SP1's guest, the proof unchanged; the whole request's exit test again with the new guest program (item 18) | in a private copy | [`M24-guest.md`](../research/runs/M24-guest.md) |
+| M25 | Serving measured on one H200, and GPT-2 124M's full request proved on the same machine with the build of M22 to M24 (item 19) | in a private copy | [`M25-card.md`](../research/runs/M25-card.md) |
 
 Also: #1 split research from planning; #14 the README made a short overview; #28 the README written for strangers
 (D-021, D-022); #29 the clean-up before going public; #30 the last edits before the release. Before the milestones: the baseline, designs and prior art were collected (20 Nov 2026) and one

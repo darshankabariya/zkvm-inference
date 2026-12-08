@@ -474,6 +474,16 @@ before Stage 3.
     service. A local run of up to 4 hours needs no further decision.
   - *B's stop rule stands,* and so does D-024's line not stopping the work: the verifier's gas is recorded with the
     form of its lookup arguments and its piece.
+- **Note of 8 Dec 2026, night, after M22 to M25** (`../research/runs/M22-card.md`, `M23-card.md`, `M24-guest.md`,
+  `M25-card.md`; `../research/log.md`, 8 Dec 2026). The four items are done, with 1.509 GPU-hours of the cap of 4
+  (derived). GPT-2 124M's full request with build B is at 4,045 times serving on one L40S (the serving time of M12's
+  third machine, another machine; the control 1.024) and at 8,325 times on one H200, where serving and proving were
+  measured on one machine; over the benchmark's serving time for an H200, which is asserted, the H200's is 10,923
+  times (derived). The tensor proof is the file M20 made, byte for byte. The whole request's verifier takes
+  159,705,017 PGU in SP1's guest with the input rows, in the form of one tree a lookup argument at a piece of 2^28
+  (derived from measured gas). B's stop rule is not met. Nothing is decided by this note: what comes next, among
+  the Merkle trees and the witness's cells on the card, Gemma 3 270M's full request and larger models, is the
+  maintainer's to decide.
 
 This work was done in a private copy of the repository and published later, on the date of its merge.
 

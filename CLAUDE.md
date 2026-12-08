@@ -72,7 +72,7 @@ file was made must be able to follow it.
 | `docs/` | research only: question, baseline, designs, prior art, choice of zkVM, open questions, sources, FAQ; `docs/figures/` from `model/figures.py` |
 | `specs/` | SPEC-0001 (the claim), SPEC-0002 (the check, Draft), SPEC-0003 (integer GPT-2), SPEC-0004 (integer Gemma 3, Draft). A change to any integer needs a new semantics identifier. |
 | `plan/` | `ROADMAP.md` (Now, Next, Later; the README's "Next" column summarises it, changed in the same pull request), `DECISIONS.md`, `ARCHITECTURE.md` (its "Data flow" numbers the guests' comments), `BUILD-PLAN.md` (a pointer to the milestone plans in git) |
-| `research/` | `log.md` (what was done and found, newest last), `evidence/` (readings of primary sources), `runs/` (one record per milestone exit test, M16's named `M16-cards.md`, plus `serving-time.md`, `M8-64x64.md`, `M12-full-requests.md`, `M15-q34-rerun.md`, `M15-review-rerun.md`, `M15-q35-rerun.md`, `M17-block.md`, `M18-model.md`, `M19-full.md`, `M20-card.md`, `M21-card.md`, `M22-card.md`, `M23-card.md`, `M24-guest.md`, `adapter-rehearsal.md`, `rtx-pro-6000-gpt2.md`) |
+| `research/` | `log.md` (what was done and found, newest last), `evidence/` (readings of primary sources), `runs/` (one record per milestone exit test, M16's named `M16-cards.md`, plus `serving-time.md`, `M8-64x64.md`, `M12-full-requests.md`, `M15-q34-rerun.md`, `M15-review-rerun.md`, `M15-q35-rerun.md`, `M17-block.md`, `M18-model.md`, `M19-full.md`, `M20-card.md`, `M21-card.md`, `M22-card.md`, `M23-card.md`, `M24-guest.md`, `M25-card.md`, `adapter-rehearsal.md`, `rtx-pro-6000-gpt2.md`) |
 | `model/` | the scripts that derive every figure from the records |
 | `convert/` | Python: converters, NumPy and float references, fidelity reports, the Python oracle of the check |
 | `crates/` | the Rust prover; `crates/README.md` describes it |
@@ -151,7 +151,7 @@ the guest's file and the hash of its verifying key; a proof verifies only agains
   card's, under the feature `cuda`) to it, and step 4 of `scripts/m20-gpu.sh` holds the card's before any time is
   taken. A change to the prover's passes is made in both. What goes to a rented machine for items 14 and 15 is listed
   in `scripts/m20-paths.sh`, held to the run by `tests/m20/test_scripts.py`. After a change to that kit
-  (`crates/tensor-card`, `scripts/m20-*.sh`, `model/m20_card.py`, `model/m22_card.py`, `model/m23_card.py`) run `scripts/m20-local.sh`.
+  (`crates/tensor-card`, `scripts/m20-*.sh`, `model/m20_card.py`, `model/m22_card.py`, `model/m23_card.py`, `model/m25_h200.py`) run `scripts/m20-local.sh`.
 - The card's table (`crates/tensor-card/cuda/card.cu`) keeps scratch memory for one caller: every function of it
   takes the lock `ONE_CALLER` for its whole call, and on a card the tests of `tests/engine.rs` take turns (`turn`).
   A new function of the table takes the lock too. The timers of `src/profile.rs` wrap the table and change no
@@ -187,6 +187,12 @@ the guest's file and the hash of its verifying key; a proof verifies only agains
   the figure for one instance an argument as the form the slice's verifier runs since Q35 (one tree; a full
   request's is projected, its segments at the leaves priced by an assumption), and beside it the two forms the
   slice's code gave before Q35. Never write that the gas is under D-024's line without the form.
+- Since M23 and M25 the full request is also proved with the lookups' inputs read on the card and the lighter guest
+  (`model/m23_card.py`, `model/m25_h200.py`). M23's multiple on the L40S divides by the serving time of M12's third
+  machine, another machine: quote it with the control. M25's on the H200 has both halves measured on one machine:
+  quote it beside the multiple over the benchmark's serving time, which is asserted, and say that the serving
+  set-up is untuned and did not fill the card. Never write that a card is under the goal without saying which
+  serving time the multiple divides by.
 - The whole request's verifier's gas measured since M24 (159,705,017 PGU with the input rows) is of the card's
   proof of GPT-2 124M's full request, in the form of one tree a lookup argument at a piece of 2^28: quote it with
   the form and the piece. It is SP1's executor's estimate, not a proving time: set it beside SP1's step only where

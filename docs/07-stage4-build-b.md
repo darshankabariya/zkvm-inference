@@ -1346,3 +1346,35 @@ new guest program, and its 47 tamper cases were each refused for its reason: thi
 refused, and nothing about changes that were not tried. Fewer lookup arguments, the other way item 18 named, was not
 taken: that stage is 19,852,327 PGU of the reported gas, and it would change the statement and the proof. The bump
 allocator never frees: a larger statement could run out of the guest's memory, which was not measured.
+
+### What M25 found
+
+Milestone M25 measured both halves of the H200's multiple on one rented machine
+([`../research/runs/M25-card.md`](../research/runs/M25-card.md); `python3 -I model/m25_h200.py`). With the build of
+M22 to M24 the request took 83.821 s (the witness 34.833 s, the proof 48.987 s) and SP1's compressed proof of the
+guest's run 27.793 s: 111.614 s, where M21's run took 485.761 s on another machine with an H200 (measured; the
+control between the two, SP1's smallest compressed proof, 0.942 times). GPT-2 124M was then served on the same card
+by the method of `research/runs/serving-time.md`: 0.013407 GPU-seconds a reply of 512 tokens at full load (derived
+from three timed runs at the faster level of concurrency). The multiple is 8,325 times serving (derived), both halves
+measured on one machine, within the goal of 10,000 times. The benchmark's serving time for an H200, 0.010218
+GPU-seconds, is asserted and was not reproduced: this machine's is 1.312 times it, and over the asserted time the
+same 111.614 s are 10,923 times. The serving set-up is untuned and did not fill the card (32.9 % utilisation on
+average while a model was loaded), so a faster serving set-up would give a larger multiple for the same proof. The
+tensor proof is M20's and M21's file, byte for byte. With this build B's stop rule (D-025) is not met: 8,325 times on
+the H200 and 4,045 times on the L40S.
+
+### After the four items
+
+| GPT-2 124M's full request, 512 + 512 tokens, one request proved alone | Before (M20, M21) | After (M23, M25) | Grade |
+|---|---|---|---|
+| One L40S: the request with SP1's part | 438.555 s | 107.025 s | measured sums |
+| One L40S: over the serving time of M12's third machine (the controls 0.999 and 1.024) | 16,575 times | 4,045 times | derived |
+| One H200: the request with SP1's part | 485.761 s | 111.614 s | measured sums |
+| One H200: over the benchmark's serving time, asserted | 47,538 times | 10,923 times | derived; the serving time asserted |
+| One H200: over the serving time measured on the same machine | not measured | 8,325 times | derived |
+| The whole request's verifier in SP1's guest, with the input rows (one tree a lookup argument, a piece of 2^28) | 247,129,191 PGU | 159,705,017 PGU | derived from measured gas |
+
+The arithmetic of the plan above (projected: 2,220 times on the L40S and 5,350 on the H200) took the tensor proof at
+M16's projection of its passes. Measured, the tensor proof is 77.656 s on the L40S and 83.821 s on the H200: the
+Merkle trees, the witness's cells, the forward pass and the products' sumchecks are still the CPUs', and are what is
+open. 1.509 GPU-hours were used for the four items, of the cap of 4 (derived from the records' `MACHINE` lines).
