@@ -8,20 +8,56 @@
 //! untouched (`lo > j`), the same at both indices of a pair; or varying (`lo <= j < hi`), its vector over the
 //! variables `j..hi`, whose pair is two neighbouring entries. A pair at which `ins` is zero at both indices
 //! adds nothing and is skipped.
+//!
+//! An input keeps its values in the base field, borrowed where it can be, until its first variable is bound,
+//! and is then folded into the extension at half its length (milestone M19: a full request's largest domain
+//! has inputs of 2^25 values, which the extension would hold at twice the bytes).
+use std::borrow::Cow;
+
 use rayon::prelude::*;
 use tensor_full::terms::{eval, Relations, MAX_COMPS};
-use tensor_prove::poly::{eq_table, fold, PAR};
+use tensor_prove::poly::{eq_table, fold, fold_base, PAR};
 use tensor_prove::prover::Ctx;
-use tensor_verify::field::Gl2;
+use tensor_verify::field::{Gl, Gl2};
 use tensor_verify::sponge::Perm16;
 use tensor_verify::sumcheck::interpolate;
 
+/// An input's values: in the base field until its first variable is bound, then in the extension.
+#[derive(Clone)]
+pub enum Data<'a> {
+    Base(Cow<'a, [Gl]>),
+    Ext(Vec<Gl2>),
+}
+
 /// An input of a domain: its variables `lo..hi` and its values over them (bound ones folded away).
 #[derive(Clone)]
-pub struct Input {
+pub struct Input<'a> {
     pub lo: u32,
     pub hi: u32,
-    pub data: Vec<Gl2>,
+    pub data: Data<'a>,
+}
+
+impl Input<'_> {
+    #[inline(always)]
+    fn get(&self, k: usize) -> Gl2 {
+        match &self.data {
+            Data::Base(v) => Gl2::from_base(v[k]),
+            Data::Ext(v) => v[k],
+        }
+    }
+
+    /// Binds its lowest variable to `r`.
+    fn bind(&mut self, r: Gl2) {
+        self.data = match &self.data {
+            Data::Base(v) => Data::Ext(fold_base(v, r)),
+            Data::Ext(v) => Data::Ext(fold(v, r)),
+        };
+    }
+
+    /// Its value once every variable is bound.
+    fn value(&self) -> Gl2 {
+        self.get(0)
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -35,7 +71,7 @@ enum Mode {
 
 fn mode(i: &Input, j: u32) -> Mode {
     if i.hi <= j {
-        Mode::Value(i.data[0])
+        Mode::Value(i.value())
     } else if i.lo > j {
         Mode::Same { shift: i.lo - j - 1, mask: (1 << (i.hi - i.lo)) - 1 }
     } else {
@@ -48,10 +84,10 @@ fn mode(i: &Input, j: u32) -> Mode {
 fn at(i: &Input, mode: Mode, m: usize) -> (Gl2, Option<Gl2>) {
     match mode {
         Mode::Value(v) => (v, None),
-        Mode::Same { shift, mask } => (i.data[(m >> shift) & mask], None),
+        Mode::Same { shift, mask } => (i.get((m >> shift) & mask), None),
         Mode::Varying { mask } => {
             let k = (2 * m) & mask;
-            let (a, b) = (i.data[k], i.data[k + 1]);
+            let (a, b) = (i.get(k), i.get(k + 1));
             (a, Some(b.sub(a)))
         }
     }
@@ -137,13 +173,13 @@ fn round_sums<K: Relations + Sync>(
 /// index is inside). Writes its rounds, and returns its point, every input's value there (the public ones
 /// too, which the proof does not give) and the indicator's.
 #[allow(clippy::too_many_arguments)]
-pub fn zero_check<K: Relations + Sync, P: Perm16>(
+pub fn zero_check<'a, K: Relations + Sync, P: Perm16>(
     cx: &mut Ctx<P>,
     kind: &K,
     degree: usize,
     z: &[Gl2],
-    mut inputs: Vec<Input>,
-    mut ins: Option<Input>,
+    mut inputs: Vec<Input<'a>>,
+    mut ins: Option<Input<'a>>,
     coeff: &[Gl2],
     gamma: Gl2,
     dpow: &[Gl2; MAX_COMPS],
@@ -168,12 +204,12 @@ pub fn zero_check<K: Relations + Sync, P: Perm16>(
         eqz = fold(&eqz, r);
         for inp in inputs.iter_mut().chain(ins.iter_mut()) {
             if inp.lo <= j && j < inp.hi {
-                inp.data = fold(&inp.data, r);
+                inp.bind(r);
             }
         }
     }
-    let vals: Vec<Gl2> = inputs.iter().map(|i| i.data[0]).collect();
-    let w = ins.map_or(Gl2::ONE, |i| i.data[0]);
+    let vals: Vec<Gl2> = inputs.iter().map(|i| i.value()).collect();
+    let w = ins.map_or(Gl2::ONE, |i| i.value());
     if strict {
         assert!(claim == eqz[0].mul(w).mul(eval(kind, &vals, coeff, gamma, dpow)), "prover: the last round of a zero-check");
     }

@@ -243,7 +243,18 @@ tools, which shows that the script's steps follow one another and nothing about 
   and nothing about others; no swap-out; `crates/claim` unchanged. Found for M19: a lookup's leaves cover its domain's
   padded side, so at 512 + 512 tokens the logits' domain alone is over 2^28 leaves; M19 lays the leaves box by box or
   cuts a domain across arguments, and derives the plan's arguments and gas again (the note, section 12). 0 GPU-hours.
-  Next: M19.
+  **M19 done, 8 Dec 2026** ([`research/runs/M19-full.md`](../research/runs/M19-full.md),
+  `python3 -I model/m19_full.py`): GPT-2 124M's full request of 512 + 512 tokens (`tests/requests/gpt2-512x512.txt`),
+  every operation of `SPEC-0003`, proved on the laptop's CPU at a piece of 2^25 in 2,099.4 s (measured; 105.2 times
+  the control, M15's slice at 1,024 positions proved just before) and verified natively and in SP1's executor by the
+  guest, whose public values begin with build B's claim; the reply is the request file's; the request's cells held in
+  files mapped into memory, 7.17 GB of footprint at its peak, no swap-out on the laptop restarted with its other
+  programs closed. A domain whose lookups are more than a piece holds is cut across lookup arguments, one lookup whole
+  in one (Q32): 180 arguments, 105 sumchecks of cut domains. 47 tamper cases refused on M18's request at a piece of
+  2^22, each for its reason, which shows that those changes were refused and nothing about others. The verifier's
+  gas: 3.51 x 10^8 PGU measured with the input rows, in one tree an argument and at 2^25 (D-024's line not applied,
+  the maintainer's decision of 8 Dec 2026). The piece is 2^25, the smallest that holds a lookup of the logits whole,
+  where the plan named 2^26 for the laptop: at 2^26 the machine swapped out 8 pages. 0 GPU-hours. Next: M20.
 - *Exit test:* the reply equal to the one today's GPT-2 124M program proves (`tests/requests/gpt2-512x512.txt`); the
   guest's public values beginning with the claim of `SPEC-0001` as amended for build B (section 10), with the `R` that
   `tensor root` computes; the tensor proof accepted natively and in SP1's executor, and on a card SP1's proof of the
@@ -361,7 +372,7 @@ Smaller items, not scheduled, each with its reason in the record named:
 
 Nothing yet.
 
-## Done: milestones M0 to M18
+## Done: milestones M0 to M19
 
 The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`); see
 [`BUILD-PLAN.md`](BUILD-PLAN.md). Results are in [`RESULTS.md`](../RESULTS.md).
@@ -388,6 +399,7 @@ The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`)
 | M16 | Build B's passes timed on one L40S and one H200, and the full request projected from them (item 13, D-025) | in a private copy | [`M16-cards.md`](../research/runs/M16-cards.md) |
 | M17 | One block of GPT-2 124M with build B, proved on a CPU and verified in SP1's guest; the zero-checks measured (item 14, Q36) | in a private copy | [`M17-block.md`](../research/runs/M17-block.md) |
 | M18 | A whole request of GPT-2 124M with build B, 16 + 16 tokens, with boxes, `R` of the whole file and build B's claim, proved on a CPU and verified in SP1's guest (item 14, Q29, Q32) | in a private copy | [`M18-model.md`](../research/runs/M18-model.md) |
+| M19 | GPT-2 124M's full request of 512 + 512 tokens with build B, proved on a CPU and verified in SP1's guest; a domain cut across lookup arguments, the cells in mapped files (item 14, Q32, Q36) | in a private copy | [`M19-full.md`](../research/runs/M19-full.md) |
 
 Also: #1 split research from planning; #14 the README made a short overview; #28 the README written for strangers
 (D-021, D-022); #29 the clean-up before going public; #30 the last edits before the release. Before the milestones: the baseline, designs and prior art were collected (20 Nov 2026) and one

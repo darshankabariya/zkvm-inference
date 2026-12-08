@@ -10,11 +10,13 @@
 //!
 //! The witness holds only where its integers are crates/model's: [`prepare`] compares the residual stream
 //! after every half of every block and the logits with crates/model's forward pass, and the reply with their
-//! arg-max, and refuses a request whose reply is not the integer model's.
+//! arg-max, and refuses a request whose reply is not the integer model's. That forward pass computes its
+//! products with crates/model's own row functions, the rows in parallel ([`Rows`], milestone M19).
 use intgpt2_model::consts as spec;
 use intgpt2_model::prim::{bitlen, isqrt};
+use intgpt2_model::product::{linear_rows, mix_row, scores_row};
 use intgpt2_model::weights::{Config, Layer};
-use intgpt2_model::{Direct, Logits, Model as IntModel, Observer, Stage};
+use intgpt2_model::{Logits, Model as IntModel, Observer, ProductId, Products, Stage};
 use rayon::prelude::*;
 use tensor_full::block::{self as fb, head, ln, lnrow, mix, mlp, prod, qkv, qrow, resid, scores, srow};
 use tensor_full::circuit::Table;
@@ -27,7 +29,40 @@ use tensor_verify::field::Gl;
 use tensor_verify::layout::{ceil_log2, Layout};
 
 use crate::prover::{collect, distinct, exception_table, Counts, Tables};
-use crate::store::{Laid, Locator, Reader};
+use crate::store::{Laid, Locator, Reader, Store};
+
+/// crates/model's products, each row by crates/model's own row function (`linear_rows`, `scores_row`,
+/// `mix_row`), the rows in parallel: the integers of its `Direct`, which computes the same rows one after the
+/// other (milestone M19: a full request's forward pass took minutes on one thread).
+pub struct Rows;
+
+impl Products for Rows {
+    fn linear(&mut self, _id: ProductId, w: &[u8], rows: usize, n: usize, x: &[i32], y: &mut [i32]) {
+        x.par_chunks_exact(n).zip(y.par_chunks_exact_mut(rows)).for_each(|(xr, yr)| linear_rows(w, rows, n, xr, yr));
+    }
+
+    fn scores(&mut self, _id: ProductId, q: &[i32], k: &[i32], d: usize, first: usize, s: &mut [i32]) {
+        let mut parts: Vec<(&[i32], &mut [i32])> = Vec::with_capacity(q.len() / d);
+        let mut rest = s;
+        for (r, qr) in q.chunks_exact(d).enumerate() {
+            let (row, after) = rest.split_at_mut(first + r + 1);
+            parts.push((qr, row));
+            rest = after;
+        }
+        parts.into_par_iter().for_each(|(qr, row)| scores_row(qr, k, d, row));
+    }
+
+    fn mix(&mut self, _id: ProductId, p: &[i32], v: &[i32], d: usize, first: usize, o: &mut [i32]) {
+        let mut parts: Vec<(&[i32], &mut [i32])> = Vec::with_capacity(o.len() / d);
+        let mut at = 0;
+        for (r, or) in o.chunks_exact_mut(d).enumerate() {
+            let len = first + r + 1;
+            parts.push((&p[at..at + len], or));
+            at += len;
+        }
+        parts.into_par_iter().for_each(|(pr, or)| mix_row(pr, v, d, or));
+    }
+}
 
 /// The sizes of a weights file's model: a head's size and `GELU`'s length must be powers of two.
 pub fn sizes_of(cfg: &Config) -> Result<Sizes, String> {
@@ -177,10 +212,11 @@ impl Observer for Stages {
 /// A request's witness, ready to prove.
 pub struct Prepared {
     pub tm: Model,
-    pub laid: Laid,
+    /// The committed cells, segment by segment (`tm.circuit.segs`), in memory or in a mapped file.
+    pub cells: Store,
     pub locs: Vec<Locator>,
-    /// Each product's output over its domain's places (never committed).
-    pub y: Vec<Vec<Gl>>,
+    /// Each product's output over its domain's places (never committed), in memory or in a mapped file.
+    pub y: Store,
     pub prompt: Vec<u32>,
     pub reply: Vec<u32>,
     /// The logits of the positions before each reply token, `R` rows of `vocab`, as the witness has them.
@@ -203,7 +239,7 @@ const TWO63: i128 = 1 << 63;
 /// The columns as the witness writes them: by domain and by column of the domain's kind, at a place of the
 /// column; a value outside the column's boxes must be zero, and is not written.
 pub struct Wr<'a> {
-    pub segs: &'a mut [Vec<Gl>],
+    pub segs: Vec<&'a mut [Gl]>,
     pub locs: &'a [Locator],
     pub cols: &'a [Vec<usize>],
     pub names: &'a [&'static str],
@@ -425,7 +461,7 @@ fn residual(w: &mut Wr, dd: usize, s: &Sizes, xs: &[i64], y: &[i64], m: &[i32], 
 }
 
 /// The embedding (`SPEC-0003`, 4.2): its columns, its two products' outputs, the residual stream after it.
-fn embedding(w: &mut Wr, tm: &Model, im: &IntModel, tokens: &[u32], ys: &mut [Vec<Gl>]) -> Vec<i64> {
+fn embedding(w: &mut Wr, tm: &Model, im: &IntModel, tokens: &[u32], ys: &mut Store) -> Vec<i64> {
     let s = &tm.sizes;
     let (d, dl) = (s.d, s.d_log());
     let ww = &im.w;
@@ -454,13 +490,13 @@ fn embedding(w: &mut Wr, tm: &Model, im: &IntModel, tokens: &[u32], ys: &mut [Ve
             x[t * d + j] = o;
         }
     }
-    ys[tm.at.y1] = y1;
-    ys[tm.at.y2] = y2;
+    ys.put(tm.at.y1, y1);
+    ys.put(tm.at.y2, y2);
     x
 }
 
 /// Block `l` on its input `xs`: its columns and its products' outputs. Returns its two outputs.
-fn block(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, xs: &[i64], ys: &mut [Vec<Gl>]) -> (Vec<i64>, Vec<i64>) {
+fn block(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, xs: &[i64], ys: &mut Store) -> (Vec<i64>, Vec<i64>) {
     let s = &tm.sizes;
     let layer: &Layer = &im.w.layers[l];
     let dm = &tm.at.blocks[l];
@@ -498,7 +534,7 @@ fn block(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, xs: &[i64], ys: &mut [
                 vals[at] = o;
             }
         }
-        ys[pr[prod::Q + which]] = y_seg(&yv_all, d, dl, tn);
+        ys.put(pr[prod::Q + which], y_seg(&yv_all, d, dl, tn));
         qkv_vals.push(vals);
     }
     let (qv, kv, vv) = (&qkv_vals[0], &qkv_vals[1], &qkv_vals[2]);
@@ -573,7 +609,7 @@ fn block(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, xs: &[i64], ys: &mut [
             w.cells(dsr, srow::R4B, rh, total as i128 - 1 - rr, &srow::R4_W);
         }
     }
-    ys[pr[prod::SCORES]] = sy;
+    ys.put(pr[prod::SCORES], sy);
 
     // 9, 10. Product 3, the attention's output, and Quantise.
     let mut o = vec![0i64; tn << dl];
@@ -588,7 +624,7 @@ fn block(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, xs: &[i64], ys: &mut [
             }
         }
     });
-    ys[pr[prod::MIX]] = o.iter().map(|&v| Gl::from_i64(v)).collect();
+    ys.put(pr[prod::MIX], o.iter().map(|&v| Gl::from_i64(v)).collect());
     let qm = QCols { uq: mix::UQ, cell: mix::CELL, f: mix::F, mark: mix::MARK, mv: mix::MV };
     let mut a_mix = Vec::with_capacity(tn * d);
     let mut s_mix = Vec::with_capacity(tn);
@@ -600,7 +636,7 @@ fn block(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, xs: &[i64], ys: &mut [
 
     // 11. Product 4 and the first addition to the residual.
     let y = linear(layer.proj_w, d, d, &a_mix);
-    ys[pr[prod::PROJ]] = y_seg(&y, d, dl, tn);
+    ys.put(pr[prod::PROJ], y_seg(&y, d, dl, tn));
     let x1 = residual(w, dm[bd::R1], s, xs, &y, &layer.proj_m, &layer.proj_b, layer.proj_k, &s_mix);
 
     // 12, 13. LayerNorm 2 and Quantise.
@@ -608,7 +644,7 @@ fn block(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, xs: &[i64], ys: &mut [
 
     // 14, 15. Product 5, GELU and Quantise.
     let y = linear(layer.fc_w, f, d, &a2);
-    ys[pr[prod::FC]] = y_seg(&y, f, fl, tn);
+    ys.put(pr[prod::FC], y_seg(&y, f, fl, tn));
     let half_gelu = bdims.half_gelu() as i64;
     let gelu = &im.w.gelu;
     let dmlp = dm[bd::MLP];
@@ -644,14 +680,14 @@ fn block(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, xs: &[i64], ys: &mut [
 
     // 16. Product 6 and the second addition to the residual.
     let y = linear(layer.mproj_w, d, f, &a3);
-    ys[pr[prod::MPROJ]] = y_seg(&y, d, dl, tn);
+    ys.put(pr[prod::MPROJ], y_seg(&y, d, dl, tn));
     let x2 = residual(w, dm[bd::R2], s, &x1, &y, &layer.mproj_m, &layer.mproj_b, layer.mproj_k, &s3);
     (x1, x2)
 }
 
 /// The head (`SPEC-0003`, 4.9 and 4.10) at the positions before each reply token: the final LayerNorm, the
 /// logits, their clamp to 32 bits, and the arg-max. Returns the logits, `R` rows of `vocab`.
-fn head_part(w: &mut Wr, tm: &Model, im: &IntModel, x: &[i64], reply: &[u32], ys: &mut [Vec<Gl>]) -> Result<Vec<i32>, String> {
+fn head_part(w: &mut Wr, tm: &Model, im: &IntModel, x: &[i64], reply: &[u32], ys: &mut Store) -> Result<Vec<i32>, String> {
     let s = &tm.sizes;
     let ww = &im.w;
     let (d, dl, v, vl) = (s.d, s.d_log(), s.vocab, s.v_log());
@@ -672,11 +708,11 @@ fn head_part(w: &mut Wr, tm: &Model, im: &IntModel, x: &[i64], reply: &[u32], ys
         }
         ysum[t] = Gl::from_i64(acc);
     }
-    ys[tm.at.ysum] = ysum;
-    ys[tm.at.ysh] = ysh;
+    ys.put(tm.at.ysum, ysum);
+    ys.put(tm.at.ysh, ysh);
     let (act, shifts) = layer_norm(w, tm.at.hrows, tm.at.fln, s, bits_d, &xs, &ww.lnf_g, &ww.lnf_b, ww.cfg.ln_eps, ww.head_k);
     let y = linear(ww.head_w, v, d, &act);
-    ys[tm.at.head] = y_seg(&y, v, vl, rn);
+    ys.put(tm.at.head, y_seg(&y, v, vl, rn));
     let dl_ = tm.at.logits;
     let two31 = 1i64 << 31;
     let mut out = vec![0i32; rn * v];
@@ -715,7 +751,7 @@ fn head_part(w: &mut Wr, tm: &Model, im: &IntModel, x: &[i64], reply: &[u32], ys
             ytop[k + (t << vl)] = Gl::from_i64(tops[t]);
         }
     }
-    ys[tm.at.top] = ytop;
+    ys.put(tm.at.top, ytop);
     Ok(out)
 }
 
@@ -723,6 +759,14 @@ fn head_part(w: &mut Wr, tm: &Model, im: &IntModel, x: &[i64], reply: &[u32], ys
 /// model's; `rd` is `R`'s values, which the witness's own check reads. Compares every stage with
 /// crates/model's forward pass.
 pub fn prepare(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32]) -> Result<Prepared, String> {
+    prepare_in(im, rd, prompt, reply, None)
+}
+
+/// A request's witness: crates/model's forward pass, every committed cell and each product's output, then the
+/// counts of the tables' rows and the exceptions. The cells and the outputs go to two files of `dir`, mapped
+/// into memory, if it is given (milestone M19: a full request's cells are 28 GB, its outputs 3.2 GB; the files
+/// are removed once mapped), and are held in memory otherwise.
+pub fn prepare_in(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir: Option<&std::path::Path>) -> Result<Prepared, String> {
     let s = sizes_of(&im.w.cfg)?;
     let (pn, rn) = (prompt.len(), reply.len());
     let tn = pn + rn;
@@ -733,18 +777,31 @@ pub fn prepare(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32]) -> Resu
     tokens.extend_from_slice(reply);
     let mut st = im.start();
     let mut obs = Stages::default();
-    let all = im.extend(&mut st, &tokens, Logits::All, &mut Direct, &mut obs).map_err(|e| format!("the forward pass: {e:?}"))?;
+    let all = im.extend(&mut st, &tokens, Logits::All, &mut Rows, &mut obs).map_err(|e| format!("the forward pass: {e:?}"))?;
     let dims0 = Dims { log_t: tn.trailing_zeros(), log_r: rn.trailing_zeros(), log_e: 0 };
     let tm0 = model(s, dims0);
     let circ = &tm0.circuit;
-    let mut segs: Vec<Vec<Gl>> = circ.segs.iter().map(|g| vec![Gl::ZERO; 1usize << g.log]).collect();
+    let lens: Vec<usize> = circ.segs.iter().map(|g| 1usize << g.log).collect();
+    let ylens: Vec<usize> = circ.products.iter().map(|p| 1usize << circ.domains[p.dom].n).collect();
+    let (mut cells, mut ys) = match dir {
+        Some(dir) => {
+            let at = |name: &str| dir.join(format!("{name}-{}", std::process::id()));
+            let cells = Store::mapped(&at("cells"), &lens).map_err(|e| format!("the cells' file in {}: {e}", dir.display()))?;
+            let ys = Store::mapped(&at("outputs"), &ylens).map_err(|e| format!("the outputs' file in {}: {e}", dir.display()))?;
+            (cells, ys)
+        }
+        None => (Store::memory(&lens), Store::memory(&ylens)),
+    };
     let locs: Vec<Locator> = circ.ccols.iter().map(Locator::new).collect();
     let names: Vec<&'static str> = circ.ccols.iter().map(|c| c.name).collect();
-    let mut ys: Vec<Vec<Gl>> = vec![Vec::new(); circ.products.len()];
     let logits_w;
     {
-        let mut w = Wr { segs: &mut segs, locs: &locs, cols: &tm0.cols, names: &names };
+        // A mapped store's files are written back, and their pages given back, after each stage (`Flush`).
+        let cells_flush = cells.flusher();
+        let mut w = Wr { segs: cells.all_mut(), locs: &locs, cols: &tm0.cols, names: &names };
         let x0 = embedding(&mut w, &tm0, im, &tokens, &mut ys);
+        cells_flush.run();
+        ys.release();
         let as32 = |v: &[i64]| v.iter().map(|&x| x as i32).collect::<Vec<i32>>();
         if as32(&x0) != obs.emb {
             return Err("the embedding is not crates/model's".into());
@@ -752,12 +809,16 @@ pub fn prepare(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32]) -> Resu
         let mut x = x0;
         for l in 0..s.n_layer {
             let (x1, x2) = block(&mut w, &tm0, im, l, &x, &mut ys);
+            cells_flush.run();
+            ys.release();
             if as32(&x1) != obs.attn[l] || as32(&x2) != obs.mlp[l] {
                 return Err(format!("block {l}'s outputs are not crates/model's"));
             }
             x = x2;
         }
         logits_w = head_part(&mut w, &tm0, im, &x, reply, &mut ys)?;
+        cells_flush.run();
+        ys.release();
         let v = s.vocab;
         for t in 0..rn {
             let row = pn - 1 + t;
@@ -772,36 +833,43 @@ pub fn prepare(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32]) -> Resu
     let tables = Tables { gelu: im.w.gelu.iter().map(|&g| Gl::from_i64(g as i64)).collect(), exp: im.w.exp.iter().map(|&g| Gl::from_i64(g as i64)).collect() };
     let wr = Reader::laid(&rd.laid, &rd.locs);
     let mut counts = Counts::new(s.gelu_log, s.exp_log());
+    assert!(!ys.is_mapped() || ys.held() == 0, "each product's output has its domain's length");
     {
-        let cr = Reader::of(&segs, &locs);
+        let cr = Reader::store(&cells, &locs);
         for d in 0..circ.domains.len() {
             if d != tm0.at.exc {
                 collect(circ, d, &cr, &wr, &ys, &pubs, &tables, &mut counts);
+                // The pages of the values read go back once the domain is done (milestone M19).
+                cells.release();
+                ys.release();
             }
         }
     }
+    cells.release();
+    ys.release();
     if !counts.problems.is_empty() {
         return Err(format!("the witness does not hold: {:?}", counts.problems));
     }
     let exceptions = distinct(&counts.exc);
     let log_e = ceil_log2(exceptions);
     let tm = model(s, Dims { log_e, ..dims0 });
-    // The same columns and segments: only those of the exceptions and their count change their length.
-    assert_eq!(tm.circuit.segs.len(), segs.len());
-    for (g, spec) in segs.iter_mut().zip(&tm.circuit.segs) {
-        if g.len() != 1usize << spec.log {
-            *g = vec![Gl::ZERO; 1usize << spec.log];
+    // The same columns and segments: only those of the exceptions and their count change their length (they
+    // are then held in memory, a few thousand values).
+    assert_eq!(tm.circuit.segs.len(), cells.len());
+    for (k, spec) in tm.circuit.segs.iter().enumerate() {
+        if cells.seg(k).len() != 1usize << spec.log {
+            cells.put(k, vec![Gl::ZERO; 1usize << spec.log]);
         }
     }
     let locs: Vec<Locator> = tm.circuit.ccols.iter().map(Locator::new).collect();
-    let (cells, ccount) = exception_table(&counts.exc, log_e);
+    let (exc_cols, ccount) = exception_table(&counts.exc, log_e);
     let seg_of = |c: usize| tm.circuit.ccols[c].boxes[0].seg;
-    for (k, col) in cells.into_iter().enumerate() {
-        segs[seg_of(tm.cols[tm.at.exc][k])] = col;
+    for (k, col) in exc_cols.into_iter().enumerate() {
+        cells.put(seg_of(tm.cols[tm.at.exc][k]), col);
     }
-    segs[seg_of(tm.counts[Table::Exc as usize])] = ccount;
+    cells.put(seg_of(tm.counts[Table::Exc as usize]), ccount);
     {
-        let cr = Reader::of(&segs, &locs);
+        let cr = Reader::store(&cells, &locs);
         let mut c2 = Counts::new(s.gelu_log, s.exp_log());
         collect(&tm.circuit, tm.at.exc, &cr, &wr, &ys, &pubs, &tables, &mut c2);
         if !c2.problems.is_empty() {
@@ -810,14 +878,14 @@ pub fn prepare(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32]) -> Resu
         counts.range.iter_mut().zip(&c2.range).for_each(|(a, b)| *a += b);
     }
     let as_gl = |v: &[u64]| v.iter().map(|&c| Gl(c)).collect::<Vec<Gl>>();
-    segs[seg_of(tm.counts[Table::Range as usize])] = as_gl(&counts.range);
-    segs[seg_of(tm.counts[Table::Gelu as usize])] = as_gl(&counts.gelu);
-    segs[seg_of(tm.counts[Table::Small as usize])] = as_gl(&counts.small);
-    segs[seg_of(tm.counts[Table::Exp as usize])] = as_gl(&counts.exp);
+    cells.put(seg_of(tm.counts[Table::Range as usize]), as_gl(&counts.range));
+    cells.put(seg_of(tm.counts[Table::Gelu as usize]), as_gl(&counts.gelu));
+    cells.put(seg_of(tm.counts[Table::Small as usize]), as_gl(&counts.small));
+    cells.put(seg_of(tm.counts[Table::Exp as usize]), as_gl(&counts.exp));
     let used = |v: &[u64]| v.iter().filter(|&&c| c > 0).count();
     let used_rows = [used(&counts.range), used(&counts.gelu), exceptions, used(&counts.small), used(&counts.exp)];
-    let laid = Laid::new(&tm.circuit.request_layout(), segs);
-    Ok(Prepared { tm, laid, locs, y: ys, prompt: prompt.to_vec(), reply: reply.to_vec(), logits: logits_w, exceptions, used_rows })
+    cells.release();
+    Ok(Prepared { tm, cells, locs, y: ys, prompt: prompt.to_vec(), reply: reply.to_vec(), logits: logits_w, exceptions, used_rows })
 }
 
 /// The counts of uses of the rows of the table of ranges, `GELU`, the small table and `EXP` made again from
@@ -832,14 +900,14 @@ pub fn recount(p: &mut Prepared, rd: &RData, tables: &Tables) -> Vec<String> {
     let wr = Reader::laid(&rd.laid, &rd.locs);
     let mut counts = Counts::new(tm.sizes.gelu_log, tm.sizes.exp_log());
     {
-        let cr = Reader::laid(&p.laid, &p.locs);
+        let cr = Reader::store(&p.cells, &p.locs);
         for d in 0..circ.domains.len() {
             collect(circ, d, &cr, &wr, &p.y, &pubs, tables, &mut counts);
         }
     }
     let seg_of = |c: usize| circ.ccols[c].boxes[0].seg;
     for (t, v) in [(Table::Range, &counts.range), (Table::Gelu, &counts.gelu), (Table::Small, &counts.small), (Table::Exp, &counts.exp)] {
-        let dst = p.laid.seg_mut(seg_of(tm.counts[t as usize]));
+        let dst = p.cells.seg_mut(seg_of(tm.counts[t as usize]));
         for (d, &c) in dst.iter_mut().zip(v.iter()) {
             *d = Gl(c);
         }
@@ -850,4 +918,51 @@ pub fn recount(p: &mut Prepared, rd: &RData, tables: &Tables) -> Vec<String> {
 /// `GELU`'s and `EXP`'s entries, as the prover's checks take them.
 pub fn tables_of(im: &IntModel) -> Tables {
     Tables { gelu: im.w.gelu.iter().map(|&g| Gl::from_i64(g as i64)).collect(), exp: im.w.exp.iter().map(|&g| Gl::from_i64(g as i64)).collect() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use intgpt2_model::{Direct, Kind};
+
+    /// Values from -2^(bits - 1) to below 2^(bits - 1), from a fixed sequence.
+    fn values(len: usize, bits: u32, seed: u64) -> Vec<i32> {
+        let mut x = seed;
+        (0..len)
+            .map(|_| {
+                x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                ((x >> 33) as i64 % (1i64 << bits) - (1i64 << (bits - 1))) as i32
+            })
+            .collect()
+    }
+
+    /// `Rows` gives `Direct`'s integers for each kind of product, rows of several lengths and a first position
+    /// above zero.
+    #[test]
+    fn rows_are_direct() {
+        let id = ProductId { kind: Kind::Attn, layer: 0, head: 0, first_row: 0 };
+        for (rows, n, new) in [(1, 1, 1), (7, 5, 3), (48, 64, 17)] {
+            let w: Vec<u8> = values(rows * n, 8, 1).iter().map(|&v| v as i8 as u8).collect();
+            let x = values(new * n, 16, 2);
+            let (mut a, mut b) = (vec![0; new * rows], vec![0; new * rows]);
+            Direct.linear(id, &w, rows, n, &x, &mut a);
+            Rows.linear(id, &w, rows, n, &x, &mut b);
+            assert_eq!(a, b, "linear at {rows} x {n}, {new} rows");
+        }
+        for (d, first, new) in [(1, 0, 1), (16, 0, 9), (16, 5, 12)] {
+            let q = values(new * d, 10, 3);
+            let k = values((first + new) * d, 10, 4);
+            let len = intgpt2_model::product::packed_len(first, new);
+            let (mut a, mut b) = (vec![0; len], vec![0; len]);
+            Direct.scores(id, &q, &k, d, first, &mut a);
+            Rows.scores(id, &q, &k, d, first, &mut b);
+            assert_eq!(a, b, "scores at d {d}, first {first}, {new} rows");
+            let p = values(len, 12, 5);
+            let v = values((first + new) * d, 12, 6);
+            let (mut a, mut b) = (vec![0; new * d], vec![0; new * d]);
+            Direct.mix(id, &p, &v, d, first, &mut a);
+            Rows.mix(id, &p, &v, d, first, &mut b);
+            assert_eq!(a, b, "mix at d {d}, first {first}, {new} rows");
+        }
+    }
 }

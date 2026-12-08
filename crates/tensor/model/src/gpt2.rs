@@ -744,20 +744,120 @@ mod tests {
         assert_eq!(m.circuit.weights_layout().n, 27);
     }
 
+    /// Each lookup once, in the order of the domains, no argument over its piece, each domain's zero-check in
+    /// the argument of its first lookup, the sides in one argument; and the domains cut.
+    fn laid(m: &Model, piece: u32) -> Vec<&'static str> {
+        let shapes = m.circuit.shapes();
+        let args = m.circuit.args(&shapes, piece).expect("the piece holds every lookup");
+        let all: Vec<(usize, usize)> = args.iter().flat_map(|a| a.looks.iter().copied()).collect();
+        let want: Vec<(usize, usize)> = shapes.iter().enumerate().flat_map(|(d, s)| (0..s.tables.len()).map(move |l| (d, l))).collect();
+        assert_eq!(all, want);
+        for arg in &args {
+            let leaves: u64 = arg.looks.iter().map(|&(d, _)| 1u64 << m.circuit.domains[d].n).sum::<u64>() + if arg.sides { m.circuit.sides_size() } else { 0 };
+            // The sides alone may be more than a piece below them; nothing else may.
+            let alone = arg.sides && arg.looks.is_empty() && m.circuit.sides_size() > 1u64 << piece;
+            assert!(leaves <= 1u64 << piece || alone, "an argument within its piece");
+        }
+        let home = arg_of(&args, shapes.len());
+        let covered: usize = args.iter().map(|a| a.domains.len()).sum();
+        assert_eq!(covered, m.circuit.domains.len());
+        for (a, arg) in args.iter().enumerate() {
+            for &(d, l) in &arg.looks {
+                if l == 0 {
+                    assert_eq!(home[d], a, "{}: its zero-check where its first lookup is", m.circuit.domains[d].name);
+                }
+            }
+        }
+        assert_eq!(args.iter().filter(|a| a.sides).count(), 1);
+        let held = held_home(&args, &shapes);
+        let more = others(&args, shapes.len());
+        let mut cut = Vec::new();
+        for d in 0..shapes.len() {
+            let mut n = held[d].iter().filter(|&&h| h).count();
+            for (a, ls) in &more[d] {
+                assert!(*a > home[d] && ls.iter().all(|&l| args[*a].looks.contains(&(d, l))));
+                n += ls.len();
+            }
+            assert_eq!(n, shapes[d].tables.len(), "each lookup of a domain in one of its arguments");
+            if !more[d].is_empty() {
+                cut.push(m.circuit.domains[d].name);
+            }
+        }
+        cut
+    }
+
     #[test]
     fn the_whole_model_holds_together() {
-        // At 16 + 16 tokens a piece of 2^26 holds two arguments. At 512 + 512 the logits alone have more than
-        // 2^28 leaves: milestone M19 cuts such a domain in parts.
+        // At 16 + 16 tokens a piece of 2^26 holds two arguments, no domain cut.
         for (s, lt, lr) in [(Sizes::GPT2, 5, 4), (Sizes::GPT2, 1, 0), (Sizes::GPT2, 2, 1), (Sizes::GPT2, 3, 1), (SYNTH_A, 3, 2), (SYNTH_B, 4, 2), (SYNTH_B, 1, 0)] {
             let m = model(s, Dims { log_t: lt, log_r: lr, log_e: 3 });
-            let shapes = m.circuit.shapes();
-            let args = m.circuit.args(&shapes, 26).expect("a piece of 2^26 holds every domain");
-            let covered: usize = args.iter().map(|a| a.domains.len()).sum();
-            assert_eq!(covered, m.circuit.domains.len());
-            assert_eq!(args.iter().filter(|a| a.sides).count(), 1);
+            assert!(laid(&m, 26).is_empty());
         }
+        // At 16 + 16 a piece of 2^22 cuts the logits, 2^20 indices of 10 lookups; none below 2^20 holds one.
+        let m = model(Sizes::GPT2, Dims { log_t: 5, log_r: 4, log_e: 3 });
+        assert_eq!(laid(&m, 22), ["logits"]);
+        assert!(m.circuit.args(&m.circuit.shapes(), 19).is_none());
+        // At 512 + 512 the logits have 2^25 indices: more than 2^28 leaves, cut at every piece; none below
+        // 2^25 holds one of their lookups (milestone M19).
         let m = model(Sizes::GPT2, Dims { log_t: 10, log_r: 9, log_e: 3 });
-        assert!(m.circuit.args(&m.circuit.shapes(), PIECE_MAX).is_none());
+        assert!(m.circuit.args(&m.circuit.shapes(), 24).is_none());
+        assert_eq!(laid(&m, PIECE_MAX), ["logits"]);
+        assert!(laid(&m, 26).contains(&"scores"));
+        // Below the tables' sides, 2^18 leaves and a few more, the sides have an argument of their own; the
+        // synthetic models' smallest piece is there, and cuts their domains (the tests of
+        // crates/tensor/model-prove prove them at it).
+        for (s, lt, lr) in [(SYNTH_A, 3, 2), (SYNTH_B, 4, 3), (SYNTH_B, 1, 0)] {
+            let m = model(s, Dims { log_t: lt, log_r: lr, log_e: 3 });
+            let shapes = m.circuit.shapes();
+            let small = (0..=PIECE_MAX).find(|&k| m.circuit.args(&shapes, k).is_some()).expect("a piece holds the model");
+            assert!(m.circuit.sides_size() > 1u64 << small && m.circuit.sides_size() < 1u64 << 19);
+            let cut = laid(&m, small);
+            assert!(!cut.is_empty(), "{lt}: {cut:?}");
+            assert!(m.circuit.args(&shapes, small - 1).is_none());
+        }
+    }
+
+    #[test]
+    fn no_lookup_reads_a_products_output() {
+        // One more sumcheck of a cut domain takes its lookups alone and gives no product's output
+        // (`Claims::domain_cut`), which holds if no lookup's numerator or denominator changes with a product's
+        // output: each domain's lookups at pseudo-random inputs, then with its products' outputs changed.
+        use tensor_full::terms::{delta_powers, Mode, Relations, Terms};
+        use tensor_verify::field::Gl2;
+        let (gamma, dpow) = (Gl2::small(7), delta_powers(Gl2::small(11)));
+        let mut x = 0x9e37_79b9_7f4a_7c15u64;
+        let mut next = move || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            Gl2::small(x >> 32)
+        };
+        let mut checked = 0;
+        for (s, lt, lr) in [(Sizes::GPT2, 5, 4), (SYNTH_A, 3, 2), (SYNTH_B, 4, 2)] {
+            let m = model(s, Dims { log_t: lt, log_r: lr, log_e: 3 });
+            for dom in &m.circuit.domains {
+                let ys: Vec<usize> = dom.inputs.iter().enumerate().filter(|(_, s)| matches!(s, Src::Y(_))).map(|(i, _)| i).collect();
+                if ys.is_empty() {
+                    continue;
+                }
+                let leaves = |v: &[Gl2]| {
+                    let mut out = Vec::new();
+                    let mut t = Terms::new(Mode::Leaves { gamma, dpow: &dpow, out: &mut out });
+                    dom.kind.terms(v, &mut t);
+                    out
+                };
+                for _ in 0..8 {
+                    let mut v: Vec<Gl2> = (0..dom.inputs.len()).map(|_| next()).collect();
+                    let before = leaves(&v);
+                    for &i in &ys {
+                        v[i] = next();
+                    }
+                    assert_eq!(before, leaves(&v), "{}: a lookup reads a product's output", dom.name);
+                }
+                checked += 1;
+            }
+        }
+        assert!(checked > 0);
     }
 
     #[test]

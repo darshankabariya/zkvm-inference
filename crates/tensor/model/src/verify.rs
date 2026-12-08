@@ -1,11 +1,11 @@
-//! The verifier of build B's proof of a whole request of GPT-2 124M (milestone M18), and of any statement
-//! written as a [`Circuit`].
+//! The verifier of build B's proof of a whole request of GPT-2 124M (milestones M18 and M19), and of any
+//! statement written as a [`Circuit`].
 //!
 //! | Stage | What the verifier does |
 //! |---|---|
 //! | 1, the claim | reads the claim of `SPEC-0001`, section 10 (one request; `P + R` and `R` powers of two; the tokens below the vocabulary's size) and the proof's header (version, `log_e`, the piece, the number of queries, the request's root `C`); the transcript takes SHA-256 of the identifier, the sizes, the piece, the tokens, `R` and `C` |
-//! | 2, the lookup arguments | the domains laid into arguments from the piece; each argument's fractions checked by GKR in one tree (Q35's form), the arguments' roots summed to zero; then each lookup's leaves and the tables' values at its argument's point, which must give the tree's leaves there |
-//! | 3, the zero-checks | one sumcheck a domain, at its argument's point: its relations and its lookups' leaves combined, inside its boxes; then its inputs' values (each box's) at the sumcheck's point |
+//! | 2, the lookup arguments | the domains laid into arguments from the piece, a domain whose lookups are more than a piece cut across arguments, one lookup whole in one (M19); each argument's fractions checked by GKR in one tree (Q35's form), the arguments' roots summed to zero; then each lookup's leaves and the tables' values at its argument's point, which must give the tree's leaves there |
+//! | 3, the zero-checks | one sumcheck a domain, at its argument's point: its relations and the leaves of the lookups that argument holds combined, inside its boxes; then its inputs' values (each box's) at the sumcheck's point. A cut domain has one more sumcheck at the point of each further argument holding lookups of it: those lookups' leaves alone, then the values of the inputs they read (`circuit::reads`), never a product's output |
 //! | 4, the products | Thaler's sumcheck a product: the claimed output becomes a claim on each box of each part of each operand |
 //! | 5, the batching | every claim on a commitment reduced to one point, one sumcheck of degree 2 a commitment |
 //! | 6, 7, the openings | the request's, then `R`'s |
@@ -15,7 +15,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 use sha2::{Digest as _, Sha256};
 use tensor_full::small;
-use tensor_full::terms::{combine, delta_powers, eval, powers, Relations, MAX_COMPS};
+use tensor_full::terms::{combine, delta_powers, eval, Relations, MAX_COMPS};
 use tensor_verify::field::Gl2;
 use tensor_verify::layout::{Layout, QUERIES};
 use tensor_verify::reader::Reader;
@@ -28,14 +28,14 @@ use crate::circuit::*;
 use crate::claim::Claim;
 use crate::gpt2::{model, Dims, Sizes, SEMANTICS};
 
-/// Version of the proof's format: the block's (M17) was 3.
-pub const VERSION: u64 = 4;
+/// Version of the proof's format: the block's (M17) was 3, the whole request's of M18 4.
+pub const VERSION: u64 = 5;
 pub const MAX_LOG_E: u32 = 20;
 
-pub const VERSION_MSG: &str = "proof reader: the proof's version is not 4";
+pub const VERSION_MSG: &str = "proof reader: the proof's version is not 5";
 pub const SIZES_MSG: &str = "proof reader: the proof's sizes are out of range";
 pub const QUERIES_MSG: &str = "proof reader: the proof does not have the parameters' number of queries";
-pub const PIECE_MSG: &str = "proof reader: the piece is above 2^28 or below a domain's lookups";
+pub const PIECE_MSG: &str = "proof reader: the piece is above 2^28 or below a lookup's leaves";
 pub const SEMANTICS_MSG: &str = "the claim: the semantics identifier is not intgpt2-v1";
 pub const ONE_MSG: &str = "the claim: this build proves one request";
 pub const SHAPE_MSG: &str = "the claim: the prompt and the reply are not of this build's sizes";
@@ -47,6 +47,9 @@ pub const GKR_LAYER_MSG: &str = "lookup argument: a layer does not match its cla
 pub const LEAF_MSG: &str = "lookup argument: a leaf does not match the values given at the point";
 pub const ZERO_ROUND_MSG: &str = "zero-check: a round does not sum to its claim";
 pub const ZERO_MSG: &str = "zero-check: the relations do not hold at the point";
+pub const CUT_ROUND_MSG: &str = "lookups of a cut domain: a round does not sum to its claim";
+pub const CUT_MSG: &str = "lookups of a cut domain: the leaves do not hold at the point";
+pub const CUT_Y_MSG: &str = "the statement: a lookup of a cut domain reads a product's output";
 pub const PRODUCT_ROUND_MSG: &str = "matrix product: a round does not sum to its claim";
 pub const PRODUCT_MSG: &str = "matrix product: the last round is not the product of the operands";
 
@@ -216,7 +219,7 @@ pub fn opd_value<K: Relations>(circ: &Circuit<K>, o: &Opd, s: &[Gl2], b: &[Gl2],
 /// Verifies a proof of `circ` from the point where its transcript has taken the claim, to the stage given.
 /// Returns whether it ran to the end.
 #[allow(clippy::too_many_arguments)]
-pub fn verify_circuit<K: Relations, P: Perm16>(
+pub fn verify_circuit<K: Relations + Copy + PartialEq, P: Perm16>(
     circ: &Circuit<K>,
     pubs: &Publics,
     piece: u32,
@@ -251,13 +254,15 @@ pub fn verify_circuit<K: Relations, P: Perm16>(
     let mut looks: Vec<Vec<(Gl2, Gl2)>> = vec![Vec::new(); circ.domains.len()];
     let (ng, ne) = circ.side_len();
     let mut sides: Option<SideValues> = None;
+    for (d, sh) in shapes.iter().enumerate() {
+        looks[d] = vec![(Gl2::ZERO, Gl2::ZERO); sh.tables.len()];
+    }
     for arg in &args {
-        for &d in &arg.domains {
-            looks[d] = (0..shapes[d].tables.len()).map(|_| (rd.gl2(), rd.gl2())).collect();
-            for &(p, q) in &looks[d] {
-                t.gl2(p);
-                t.gl2(q);
-            }
+        for &(d, l) in &arg.looks {
+            let (p, q) = (rd.gl2(), rd.gl2());
+            t.gl2(p);
+            t.gl2(q);
+            looks[d][l] = (p, q);
         }
         if arg.sides {
             let sv: Vec<Gl2> = (0..5 + ng + ne + 4).map(|_| rd.gl2()).collect();
@@ -274,38 +279,72 @@ pub fn verify_circuit<K: Relations, P: Perm16>(
         return false;
     }
 
-    // 3. The zero-checks, one a domain, at its argument's point.
+    // 3. The zero-checks, one a domain, at its argument's point; and one more sumcheck at the point of each
+    // further argument holding lookups of a cut domain.
     let mu = t.challenge();
     let mut claims = Claims::new(circ.products.len());
+    let held = held_home(&args, &shapes);
+    let more = others(&args, circ.domains.len());
+    let mut reads: Reads<K> = Reads::new();
     for (d, dom) in circ.domains.iter().enumerate() {
         let sh = &shapes[d];
-        let z = &points[owner[d]][..dom.n as usize];
-        let coeff = powers(mu, sh.terms);
-        let outside = Gl2::ONE.sub(dom.inside_at(z, pubs));
-        let mut claim = Gl2::ZERO;
-        for (l, &k) in sh.at.iter().enumerate() {
-            let (p, q) = looks[d][l];
-            let q = q.sub(outside.mul(Gl2::ONE.add(tag_of(eps, sh.tables[l]))));
-            claim = claim.add(coeff[k].mul(p)).add(coeff[k + 1].mul(q));
+        let mut sums: Vec<(usize, Vec<bool>, bool)> = vec![(owner[d], held[d].clone(), true)];
+        for (a, ls) in &more[d] {
+            let mut h = vec![false; sh.tables.len()];
+            for &l in ls {
+                h[l] = true;
+            }
+            sums.push((*a, h, false));
         }
-        let (last, rho) = rounds(claim, dom.degree as usize, dom.n as usize, rd, t, ZERO_ROUND_MSG);
-        let given: Vec<Vec<Gl2>> = dom
-            .inputs
-            .iter()
-            .map(|s| {
-                let n = match s {
-                    Src::Y(_) => 1,
-                    _ => circ.input_boxes(s).len(),
-                };
-                let v: Vec<Gl2> = (0..n).map(|_| rd.gl2()).collect();
-                t.gl2s(&v);
-                v
-            })
-            .collect();
-        let vals: Vec<Gl2> = dom.inputs.iter().zip(&given).map(|(s, g)| input_value(circ, s, &rho, g, pubs)).collect();
-        let f = eval(&dom.kind, &vals, &coeff, gamma, &dpow);
-        assert!(last == eq(z, &rho).mul(dom.inside_at(&rho, pubs)).mul(f), "{}", ZERO_MSG);
-        claims.domain(circ, d, &rho, &given);
+        for (a, held, main) in sums {
+            let z = &points[a][..dom.n as usize];
+            let coeff = coefficients(sh, mu, &held, main);
+            let outside = Gl2::ONE.sub(dom.inside_at(z, pubs));
+            let mut claim = Gl2::ZERO;
+            for (l, &k) in sh.at.iter().enumerate() {
+                if held[l] {
+                    let (p, q) = looks[d][l];
+                    let q = q.sub(outside.mul(Gl2::ONE.add(tag_of(eps, sh.tables[l]))));
+                    claim = claim.add(coeff[k].mul(p)).add(coeff[k + 1].mul(q));
+                }
+            }
+            // The inputs whose values the sumcheck gives: all in a zero-check; in one more sumcheck of a cut
+            // domain, those its lookups read, never a product's output.
+            let need = if main { vec![true; dom.inputs.len()] } else { reads.needs(dom, &held) };
+            if !main {
+                assert!(!dom.inputs.iter().zip(&need).any(|(s, &n)| n && matches!(s, Src::Y(_))), "{}", CUT_Y_MSG);
+            }
+            let (last, rho) = rounds(claim, dom.degree as usize, dom.n as usize, rd, t, if main { ZERO_ROUND_MSG } else { CUT_ROUND_MSG });
+            let given: Vec<Vec<Gl2>> = dom
+                .inputs
+                .iter()
+                .zip(&need)
+                .map(|(s, &nd)| {
+                    let n = match s {
+                        _ if !nd => 0,
+                        Src::Y(_) => 1,
+                        _ => circ.input_boxes(s).len(),
+                    };
+                    let v: Vec<Gl2> = (0..n).map(|_| rd.gl2()).collect();
+                    t.gl2s(&v);
+                    v
+                })
+                .collect();
+            let vals: Vec<Gl2> = dom
+                .inputs
+                .iter()
+                .zip(&given)
+                .zip(&need)
+                .map(|((s, g), &nd)| if nd { input_value(circ, s, &rho, g, pubs) } else { Gl2::ZERO })
+                .collect();
+            let f = eval(&dom.kind, &vals, &coeff, gamma, &dpow);
+            assert!(last == eq(z, &rho).mul(dom.inside_at(&rho, pubs)).mul(f), "{}", if main { ZERO_MSG } else { CUT_MSG });
+            if main {
+                claims.domain(circ, d, &rho, &given);
+            } else {
+                claims.domain_cut(circ, d, &rho, &given, &need);
+            }
+        }
     }
     if stop == Stage::ZeroCheck {
         return false;

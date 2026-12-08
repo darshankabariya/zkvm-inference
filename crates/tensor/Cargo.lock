@@ -166,7 +166,9 @@ version = "0.1.0"
 dependencies = [
  "intgpt2-claim",
  "intgpt2-model",
+ "libc",
  "rayon",
+ "sha2",
  "tensor-full",
  "tensor-model",
  "tensor-prove",

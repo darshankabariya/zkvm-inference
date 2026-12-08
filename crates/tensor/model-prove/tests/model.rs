@@ -6,13 +6,13 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use intgpt2_model::{greedy, Direct, Model};
-use tensor_model::circuit::PIECE_MAX;
+use tensor_model::circuit::{others, PIECE_MAX};
 use tensor_model::claim::Claim;
 use tensor_model::gpt2::{Sizes, SEMANTICS};
 use tensor_model::verify::{digest_bytes, verify_sized};
 use tensor_model_prove::prover::{commit_r, prove, Params, Proof};
 use tensor_model_prove::tamper;
-use tensor_model_prove::witness::{prepare, sizes_of, tables_of, Prepared, RData};
+use tensor_model_prove::witness::{prepare, prepare_in, sizes_of, tables_of, Prepared, RData};
 use tensor_verify::reader::words_of;
 use tensor_verify::sponge::stand_in::TestPerm;
 use tensor_verify::verifier::Stage;
@@ -26,11 +26,18 @@ fn tokens(n: usize, vocab: usize) -> Vec<u32> {
     (0..n).map(|k| ((7 * k + 3) % vocab) as u32).collect()
 }
 
-/// The smallest piece that holds every domain: the most lookup arguments.
+/// The smallest piece that holds every lookup: the most lookup arguments. On the synthetic models it is below
+/// the tables' sides, which have an argument of their own, and it cuts domains across arguments (milestone M19).
 fn smallest_piece(p: &Prepared) -> u32 {
     let circ = &p.tm.circuit;
     let shapes = circ.shapes();
     (0..=PIECE_MAX).find(|&k| circ.args(&shapes, k).is_some()).expect("a piece holds the model")
+}
+
+/// The smallest piece that holds the tables' sides: no domain of the synthetic models is cut there.
+fn sides_piece(p: &Prepared) -> u32 {
+    let sides = p.tm.circuit.sides_size();
+    (0..=PIECE_MAX).find(|&k| 1u64 << k >= sides).expect("a piece holds the sides")
 }
 
 struct Run {
@@ -39,23 +46,39 @@ struct Run {
     proof: Proof,
     prepared: Prepared,
     arguments: usize,
+    /// The sumchecks of cut domains' lookups after their own arguments' (tensor-model's `others`).
+    cuts: usize,
 }
 
-fn run(file: &str, p_len: usize, r_len: usize, piece: Option<u32>) -> Run {
+/// Which piece a run takes.
+#[derive(Clone, Copy)]
+enum Piece {
+    Smallest,
+    Sides,
+    Of(u32),
+}
+
+fn run(file: &str, p_len: usize, r_len: usize, piece: Piece) -> Run {
     let bytes = fixture(file);
     let im = Model::new(&bytes).expect("a valid fixture");
     let rd = RData::new(&bytes, &im).expect("R of the fixture");
     let prompt = tokens(p_len, im.w.cfg.vocab);
     let reply = greedy(&im, &prompt, r_len, &mut Direct).expect("the greedy reply");
     let prepared = prepare(&im, &rd, &prompt, &reply).expect("the witness holds");
-    let piece = piece.unwrap_or_else(|| smallest_piece(&prepared));
+    let piece = match piece {
+        Piece::Smallest => smallest_piece(&prepared),
+        Piece::Sides => sides_piece(&prepared),
+        Piece::Of(k) => k,
+    };
     let circ = &prepared.tm.circuit;
-    let arguments = circ.args(&circ.shapes(), piece).expect("the piece holds the model").len();
+    let args = circ.args(&circ.shapes(), piece).expect("the piece holds the model");
+    let arguments = args.len();
+    let cuts = others(&args, circ.domains.len()).iter().map(|o| o.len()).sum();
     let rcom = commit_r::<TestPerm>(&rd);
     let root = rcom.root();
     let proof = prove::<TestPerm>(&prepared, &rd, &rcom, &root, &Params::new(piece));
     let claim = Claim::one(digest_bytes(&root), SEMANTICS, &prompt, &reply).encode();
-    Run { sizes: sizes_of(&im.w.cfg).expect("sizes"), claim, proof, prepared, arguments }
+    Run { sizes: sizes_of(&im.w.cfg).expect("sizes"), claim, proof, prepared, arguments, cuts }
 }
 
 fn verify(r: &Run, claim: &[u8], words: &[u64]) -> Result<(), String> {
@@ -75,24 +98,64 @@ fn verify(r: &Run, claim: &[u8], words: &[u64]) -> Result<(), String> {
 
 #[test]
 fn a_whole_request_of_each_synthetic_model_verifies() {
-    // The smallest piece holds the domains in one lookup argument and the tables' sides in another where they
-    // do not fit together (the tables have more than 2^17 rows; GPT-2's domains fill five arguments of 2^24 at
-    // 16 + 16 tokens, which the exit test of M18 proves).
-    for (file, p, r, args) in [("synth-a.bin", 4, 4, 1), ("synth-b.bin", 8, 8, 2), ("synth-b.bin", 1, 1, 1), ("synth-a.bin", 12, 4, 2)] {
-        let run = run(file, p, r, None);
-        assert_eq!(run.arguments, args, "{file} {p} + {r}: lookup arguments at the smallest piece");
-        verify(&run, &run.claim, &run.proof.words).unwrap_or_else(|e| panic!("{file} {p} + {r}: {e}"));
-        let t = p + r;
-        assert_eq!(run.prepared.logits.len(), r * run.sizes.vocab, "{file}: the logits of the reply's positions");
-        assert_eq!(1usize << run.prepared.tm.dims.log_t, t);
+    // At the smallest piece the tables' sides (more than 2^18 leaves) have an argument of their own, and each
+    // domain whose lookups are more than a piece is cut across arguments, with one more sumcheck at each
+    // argument after its own (milestone M19). At the smallest piece that holds the sides, every domain is whole:
+    // the domains fill one argument, and the sides take another where they do not fit with them (M18's
+    // layouts).
+    let mut got = Vec::new();
+    for (file, p, r) in [("synth-a.bin", 4, 4), ("synth-b.bin", 8, 8), ("synth-b.bin", 1, 1), ("synth-a.bin", 12, 4)] {
+        for piece in [Piece::Smallest, Piece::Sides] {
+            let run = run(file, p, r, piece);
+            verify(&run, &run.claim, &run.proof.words).unwrap_or_else(|e| panic!("{file} {p} + {r}: {e}"));
+            let t = p + r;
+            assert_eq!(run.prepared.logits.len(), r * run.sizes.vocab, "{file}: the logits of the reply's positions");
+            assert_eq!(1usize << run.prepared.tm.dims.log_t, t);
+            got.push((file, p, r, run.arguments, run.cuts));
+        }
     }
+    let want = [
+        ("synth-a.bin", 4, 4, 120, 84),
+        ("synth-a.bin", 4, 4, 1, 0),
+        ("synth-b.bin", 8, 8, 50, 18),
+        ("synth-b.bin", 8, 8, 2, 0),
+        ("synth-b.bin", 1, 1, 41, 15),
+        ("synth-b.bin", 1, 1, 1, 0),
+        ("synth-a.bin", 12, 4, 124, 87),
+        ("synth-a.bin", 12, 4, 2, 0),
+    ];
+    assert_eq!(got, want, "the lookup arguments and the cut domains' sumchecks, at each piece");
 }
 
 #[test]
 fn one_argument_and_the_largest_piece_verify_too() {
-    let run = run("synth-b.bin", 4, 4, Some(PIECE_MAX));
+    let run = run("synth-b.bin", 4, 4, Piece::Of(PIECE_MAX));
     assert_eq!(run.arguments, 1);
     verify(&run, &run.claim, &run.proof.words).expect("verifies");
+}
+
+#[test]
+fn a_mapped_store_and_a_streamed_batching_give_the_same_proof() {
+    // The cells and the products' outputs in files mapped into memory, and the batching taken column by column
+    // from its first round (milestone M19): the proof is word for word the one made in memory.
+    let bytes = fixture("synth-b.bin");
+    let im = Model::new(&bytes).expect("a valid fixture");
+    let rd = RData::new(&bytes, &im).expect("R");
+    let prompt = tokens(8, im.w.cfg.vocab);
+    let reply = greedy(&im, &prompt, 8, &mut Direct).expect("the greedy reply");
+    let held = prepare(&im, &rd, &prompt, &reply).expect("the witness holds");
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"));
+    let mapped = prepare_in(&im, &rd, &prompt, &reply, Some(dir)).expect("the witness holds");
+    assert!(mapped.cells.is_mapped() && mapped.y.is_mapped() && !held.cells.is_mapped());
+    let rcom = commit_r::<TestPerm>(&rd);
+    let root = rcom.root();
+    for piece in [smallest_piece(&held), sides_piece(&held)] {
+        let a = prove::<TestPerm>(&held, &rd, &rcom, &root, &Params::new(piece));
+        let mut params = Params::new(piece);
+        params.hold = 0;
+        let b = prove::<TestPerm>(&mapped, &rd, &rcom, &root, &params);
+        assert!(a.words == b.words, "the same proof at a piece of 2^{piece}");
+    }
 }
 
 #[test]
@@ -110,7 +173,8 @@ fn a_reply_that_is_not_the_models_is_refused_by_the_witness() {
 
 #[test]
 fn a_changed_word_at_each_place_is_refused() {
-    let run = run("synth-b.bin", 4, 4, None);
+    let run = run("synth-b.bin", 4, 4, Piece::Smallest);
+    assert!(run.cuts > 0, "the places of the cut domains' sumchecks too");
     let mut places: Vec<(String, usize)> = run.proof.marks.iter().filter(|m| m.0 != "end").cloned().collect();
     places.push(("header.version".into(), 0));
     places.push(("last word".into(), run.proof.words.len() - 1));
@@ -163,7 +227,7 @@ fn the_claim_is_crates_claims_but_for_the_version_and_the_mode() {
     assert!(![intgpt2_claim::MODE_PLAIN, intgpt2_claim::MODE_CHECKED].contains(&tensor_model::claim::MODE_B));
 }
 
-/// Every tamper case of milestone M18 on synth-b, natively: each refused with its message, word for word; the
+/// Every tamper case of milestones M18 and M19 on synth-b, at its smallest piece, which cuts domains, natively: each refused with its message, word for word; the
 /// witness the same after them as before (its changes undone).
 #[test]
 fn every_tamper_case_is_refused_for_its_reason() {
@@ -180,7 +244,7 @@ fn every_tamper_case_is_refused_for_its_reason() {
     let cases = tamper::cases::<TestPerm>(&mut p, &mut rd, &rcom, &im, &tables, &honest, piece);
     let again = tamper::honest::<TestPerm>(&p, &rd, &rcom, piece);
     assert!(again.words == honest.words, "the witness is the honest one again after the cases");
-    let run = Run { sizes: sizes_of(&im.w.cfg).expect("sizes"), claim: tamper::claim_of(&p, &digest_bytes(&rcom.root())), proof: honest, prepared: p, arguments: 0 };
+    let run = Run { sizes: sizes_of(&im.w.cfg).expect("sizes"), claim: tamper::claim_of(&p, &digest_bytes(&rcom.root())), proof: honest, prepared: p, arguments: 0, cuts: 0 };
     verify(&run, &run.claim, &run.proof.words).expect("the honest proof verifies");
     let hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(|_| {}));
@@ -195,7 +259,7 @@ fn every_tamper_case_is_refused_for_its_reason() {
     }
     assert!(wrong.is_empty(), "not refused for their reason: {wrong:?}");
     let names: Vec<&str> = cases.iter().map(|c| c.name).collect();
-    assert_eq!(names.len(), 45, "every case is made on synth-b: {names:?}");
+    assert_eq!(names.len(), 47, "every case is made on synth-b: {names:?}");
 }
 
 /// GPT-2 124M's request of 16 + 16 tokens (`tests/requests/gpt2-16x16.txt`), with the stand-in permutation:
@@ -230,7 +294,7 @@ fn gpt2_16x16_with_the_stand_in() {
         eprintln!("  {name}: {:.2} s", d.as_secs_f64());
     }
     let claim = Claim::one(digest_bytes(&root_r), SEMANTICS, &prompt, &reply).encode();
-    let run = Run { sizes: Sizes::GPT2, claim, proof, prepared, arguments: 0 };
+    let run = Run { sizes: Sizes::GPT2, claim, proof, prepared, arguments: 0, cuts: 0 };
     let t0 = std::time::Instant::now();
     verify(&run, &run.claim, &run.proof.words).expect("verifies");
     eprintln!("verified natively: {:.1} s", t0.elapsed().as_secs_f64());

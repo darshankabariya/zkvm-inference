@@ -5,7 +5,7 @@ short overview is [`README.md`](README.md); every measured table is in [`RESULTS
 operator would run is in [`INTEGRATION.md`](INTEGRATION.md), and how a model is added in
 [`ADDING-A-MODEL.md`](ADDING-A-MODEL.md). Until 24 Nov 2026 these sections were part of `README.md`; they were
 moved here unchanged, so records written before that date that cite `README.md`, "Set up" or "Set up, M5", mean
-the sections of those names below. The work was done in numbered milestones, M0 to M18, and this file and the
+the sections of those names below. The work was done in numbered milestones, M0 to M19, and this file and the
 records name them; the table of milestones is at the end of `RESULTS.md`.
 
 The fastest thing to try needs none of the set-up below: `scripts/verify-release.sh` verifies two real proofs
@@ -63,7 +63,11 @@ model/           the cost model: model.py (baseline), designs.py (design estimat
                  GPT-2 124M with build B, 16 + 16 tokens, from the record of its exit test: the model laid
                  out at each number of positions, the CPU prover's time beside the control and its
                  memory, the guest's gas by stage, its public values against the claim encoded again,
-                 the tamper cases), stage4_b.py
+                 the tamper cases), m19_full.py (milestone M19: GPT-2 124M's full request with build
+                 B, 512 + 512 tokens, from the record of its exit test: the model laid out, the CPU
+                 prover's time by phase beside the control and the plan's projection, its memory and
+                 the machine's swap-outs, the guest's gas by stage beside its projection, the public
+                 values of both requests against the claim encoded again, the tamper cases), stage4_b.py
                  (roadmap item 9: build B of Stage 4, the bounds of every value against three fields,
                  the cells and lookups of a request, the commitment on each card, the verifier's gas
                  from M14's unit costs and again from M15's (since Q34, from the units of M15's exit
@@ -120,6 +124,10 @@ crates/          Rust (see crates/README.md). Milestone M1: model (the integer f
                  workspace of tensor), tensor-model-guest (an SP1 program of its own that runs that
                  verifier) and six subcommands model-* of tensor; neither recorded program changed, nor
                  the slice's guest or the block's.
+                 Milestone M19, GPT-2 124M's full request with build B: in tensor/model a domain cut
+                 across lookup arguments, in tensor/model-prove the cells in files mapped into memory and
+                 the commitment, the batching and the openings a column at a time; the whole model's
+                 guest program changed, neither recorded program, nor the slice's guest or the block's.
                  Cargo.toml and Cargo.lock at the top level are the workspace of model, gemma3, claim,
                  check and host; guest, guest-gemma3, sp1, verifier, verifier-gemma3, tensor,
                  tensor-guest, tensor-full-guest, tensor-model-guest, tensor-host and tensor-gpu are
@@ -179,8 +187,13 @@ scripts/         test-all.sh runs every test; m0-exit-test.sh, m1-exit-test.sh, 
                  and tests of crates/tensor and crates/tensor-host, the model laid out at each number of
                  positions, R of the whole weights file, the control of M15's slice at 1,024 positions,
                  the proofs at pieces of 2^24 and 2^26 with the machine's swap-outs around each, the
-                 guest in SP1's executor, the tamper cases, and model/m18_model.py on them); for roadmap
-                 item 13,
+                 guest in SP1's executor, the tamper cases, and model/m18_model.py on them; it gives
+                 M18's record at its commit, 6e53dfc); for milestone M19, m19-exit-test.sh (GPT-2 124M's
+                 full request with build B, 512 + 512 tokens: the same builds and tests, the control,
+                 the full request at a piece of 2^25 with its cells in mapped files, what the machine
+                 left free before it, its peak memory and the swap-outs, the guest in SP1's executor,
+                 M18's request at a piece of 2^22 that cuts the logits, the tamper cases there, and
+                 model/m19_full.py on them); for roadmap item 13,
                  m16-local.sh (the kit's checks on this machine: the tests of crates/tensor-gpu, clang's
                  syntax check of the card's code, the projection's tests, the rental's script
                  rehearsed with stand-ins), m16-paths.sh (the files that go to a rented machine, and
@@ -436,7 +449,8 @@ scripts/m13-runs.sh            # milestone M13: both guests built with the 256-b
 scripts/m14-exit-test.sh       # the exit test of milestone M14 on its own: the pieces of a proof verifier in SP1's executor, and the gas of verifying a full request derived from them (19 s once built, research/runs/M14-exit-test.md; needs no model)
 scripts/m15-exit-test.sh       # the exit test of milestone M15 on its own: build B's first slice, proved on the CPU and verified natively and in SP1's executor; its tamper cases and units (132 s once built, research/runs/M15-exit-test.md; run again after Q34 in 151 s, research/runs/M15-q34-rerun.md, and a third time with two more tests in 203 s, research/runs/M15-review-rerun.md; needs scripts/m1-setup.sh)
 scripts/m17-exit-test.sh       # the exit test of milestone M17 on its own: one block of GPT-2 124M with build B at 16 and 128 positions, proved on the CPU and verified natively and in SP1's executor; its tamper cases; the zero-checks' gas beside section 4's price (about 4 min once built, research/runs/M17-block.md; needs scripts/m1-setup.sh)
-scripts/m18-exit-test.sh       # the exit test of milestone M18 on its own: a whole request of GPT-2 124M with build B, 16 + 16 tokens, proved on the CPU at pieces of 2^24 and 2^26 and verified natively and in SP1's executor; its tamper cases; beside the control of M15's slice at 1,024 positions (about 20 min once built, research/runs/M18-model.md; needs scripts/m1-setup.sh)
+scripts/m18-exit-test.sh       # the exit test of milestone M18 on its own: a whole request of GPT-2 124M with build B, 16 + 16 tokens, proved on the CPU at pieces of 2^24 and 2^26 and verified natively and in SP1's executor; its tamper cases; beside the control of M15's slice at 1,024 positions (about 20 min once built, research/runs/M18-model.md; needs scripts/m1-setup.sh). It runs at M18's commit, 6e53dfc: since M19 the tamper cases need a domain cut across arguments, which its piece of 2^24 does not cut
+scripts/m19-exit-test.sh       # the exit test of milestone M19 on its own: GPT-2 124M's full request with build B, 512 + 512 tokens, proved on the CPU at a piece of 2^25 with its cells in mapped files and verified natively and in SP1's executor, its peak memory and the machine's swap-outs; M18's request at a piece of 2^22 and the tamper cases there; beside the control of M15's slice at 1,024 positions (about 55 min once built, the full request about 35 of them, research/runs/M19-full.md; needs scripts/m1-setup.sh, about 32 GB free on disk for the mapped files, and the machine's other programs closed: the exit test fails at a page swapped out)
 scripts/m16-local.sh           # roadmap item 13's kit on this machine: crates/tensor-gpu's host code against the CPU prover, clang's syntax check of cuda/bench.cu, the projection's tests, the rental's script rehearsed with stand-ins for the card's tools (seconds once built; needs clang and no model)
 scripts/verify-release.sh      # the two proofs published with the release v0.1.0 ("Verify the published proofs")
 scripts/m5-gpu-verify.sh PROOF # part B of milestone M5: verifies a proof made on a GPU machine, and refuses changed copies
@@ -466,8 +480,9 @@ of its verifier made to fire, and its 21 tamper cases refused natively and in it
 synthetic models equal to `crates/model`'s, its proof accepted natively and in its guest, a changed word at each
 place refused, and its 28 tamper cases refused natively and in its guest; since M18 a whole request of the
 synthetic models, its witness equal to `crates/model`'s, its proof accepted natively and in its guest with the
-claim, `C` and the sizes as its public values, a changed word at each place refused, and its 45 tamper cases
-refused natively and in its guest), and the checks of roadmap
+claim, `C` and the sizes as its public values, a changed word at each place refused, and its tamper cases
+refused natively and in its guest; since M19 at pieces that cut domains across lookup arguments, with 47 tamper
+cases, and a proof made with the cells in mapped files equal to one made in memory), and the checks of roadmap
 item 13's kit (`scripts/m16-local.sh`); then the
 tests of the integer GPT-2 that need no download: the NumPy reference and the Rust crates against test
 vectors for each primitive and against three small synthetic models, on every logit, the encoding of a
@@ -617,6 +632,7 @@ python3 -I model/m14_verifier.py   # milestone M14: the unit costs of a proof ve
 python3 -I model/m15_slice.py      # milestone M15, build B's first slice, from its record: the CPU prover, the guest by stage, its units against M14's, the prover's counts (RESULTS.md, docs/07); with research/runs/M15-q34-rerun.md as argument, the same after Q34, and with research/runs/M15-review-rerun.md the third run, with research/runs/M15-q35-rerun.md the fourth, after Q35
 python3 -I model/m17_block.py      # milestone M17, one block of GPT-2 124M with build B, from its record: the CPU prover's time and memory, the guest by stage, the zero-checks' gas beside section 4's price, the tamper cases (RESULTS.md, research/runs/M17-block.md)
 python3 -I model/m18_model.py      # milestone M18, a whole request of GPT-2 124M with build B, from its record: the model laid out at each number of positions, the CPU prover's time beside the control and its memory, the guest by stage with its public values, the tamper cases (RESULTS.md, research/runs/M18-model.md)
+python3 -I model/m19_full.py       # milestone M19, GPT-2 124M's full request with build B, from its record: the model laid out, the CPU prover's time by phase beside the control and the plan's projection, its memory and the swap-outs, the guest by stage beside its projection, the tamper cases (RESULTS.md, research/runs/M19-full.md)
 python3 -I model/stage4_b.py       # roadmap item 9, build B of Stage 4: the field, the cells, the commitment, the verifier's gas, a projected time on each card, the first slice (docs/07); --check holds that note to it, and its deciding figures in four more documents to the sentences the script writes
 python3 -I model/m16_cards.py      # roadmap item 13, milestone M16: the projected time of a full request on each card from the bench's times, and the rental's GPU-hours (research/runs/M16-cards.md)
 python3 -I model/item14_plan.py --check  # roadmap items 14 and 15, the plan: memory, the piece on each machine, the laptop's gas and time, the GPU-hours expected; held to section 12 of docs/07

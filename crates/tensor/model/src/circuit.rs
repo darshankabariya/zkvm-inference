@@ -36,7 +36,7 @@
 use alloc::vec;
 use alloc::vec::Vec;
 pub use tensor_full::circuit::{Table, TABLES};
-use tensor_full::terms::{shape, Relations, Shape};
+use tensor_full::terms::{delta_powers, powers, shape, Mode, Relations, Shape, Terms};
 use tensor_verify::field::{Gl, Gl2, INV2_GL};
 use tensor_verify::layout::{Layout, RANGE_LOG};
 use tensor_verify::verifier::Claim;
@@ -334,10 +334,14 @@ pub struct Sides {
     pub exc: [usize; 4],
 }
 
-/// A lookup argument: its domains, and whether it holds the tables' sides.
+/// A lookup argument: the domains whose zero-check runs at its point, the lookups it holds, each `(domain,
+/// lookup)` in order, and whether it holds the tables' sides. A domain's lookups are all in its own argument
+/// unless they are more than a piece holds; then they are cut across arguments of their own (milestone M19),
+/// and the domain has one more sumcheck at the point of each argument after its own ([`others`]).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Arg {
     pub domains: Vec<usize>,
+    pub looks: Vec<(usize, usize)>,
     pub sides: bool,
 }
 
@@ -355,6 +359,109 @@ pub struct Circuit<K> {
     pub sides: Sides,
 }
 
+/// The coefficients of a domain's terms in one of its sumchecks, the powers of `mu`: in its zero-check
+/// (`relations`), its relations' and those of the lookups its own argument holds; in one more sumcheck of a
+/// cut domain, only those of the lookups that argument holds (`held`). The others are zero.
+pub fn coefficients(sh: &Shape, mu: Gl2, held: &[bool], relations: bool) -> Vec<Gl2> {
+    let mut c = powers(mu, sh.terms);
+    let mut look = vec![false; sh.terms];
+    for (l, &k) in sh.at.iter().enumerate() {
+        look[k] = true;
+        look[k + 1] = true;
+        if !held[l] {
+            c[k] = Gl2::ZERO;
+            c[k + 1] = Gl2::ZERO;
+        }
+    }
+    if !relations {
+        for (k, x) in c.iter_mut().enumerate() {
+            if !look[k] {
+                *x = Gl2::ZERO;
+            }
+        }
+    }
+    c
+}
+
+/// Which inputs each lookup of a domain of kind `kind` reads (milestone M19): `out[l][i]` is whether lookup
+/// `l`'s numerator or denominator changes when input `i` alone changes, at fixed values that are not challenges
+/// (a sequence of xorshift's, both coordinates of the extension). One more sumcheck of a cut domain gives the
+/// values of the inputs its lookups read and of no other ([`needs`]): another input's value changes nothing
+/// it checks. A lookup that read an input whose change left its leaf the same at these values would make the
+/// honest proofs of cut domains fail, not pass; the tests of crates/tensor/model-prove prove such domains.
+pub fn reads<K: Relations>(kind: &K, inputs: usize) -> Vec<Vec<bool>> {
+    let mut x = 0x9e37_79b9_7f4a_7c15u64;
+    let mut word = move || {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        Gl::from_u64(x).0
+    };
+    let mut next = move || Gl2([word(), word()]);
+    let gamma = next();
+    let dpow = delta_powers(next());
+    let v: Vec<Gl2> = (0..inputs).map(|_| next()).collect();
+    let leaves = |v: &[Gl2]| {
+        let mut out = Vec::new();
+        let mut t = Terms::new(Mode::Leaves { gamma, dpow: &dpow, out: &mut out });
+        kind.terms(v, &mut t);
+        out
+    };
+    let base = leaves(&v);
+    let mut out = vec![vec![false; inputs]; base.len()];
+    for i in 0..inputs {
+        let mut w = v.clone();
+        w[i] = w[i].add(next());
+        for (l, leaf) in leaves(&w).iter().enumerate() {
+            if *leaf != base[l] {
+                out[l][i] = true;
+            }
+        }
+    }
+    out
+}
+
+/// The inputs that the lookups `held` read, of [`reads`].
+pub fn needs(reads: &[Vec<bool>], held: &[bool], inputs: usize) -> Vec<bool> {
+    let mut out = vec![false; inputs];
+    for (r, _) in reads.iter().zip(held).filter(|(_, &h)| h) {
+        for (o, &x) in out.iter_mut().zip(r) {
+            *o |= x;
+        }
+    }
+    out
+}
+
+/// [`reads`] of each kind met, found once a kind.
+pub struct Reads<K> {
+    seen: Vec<(K, usize, Vec<Vec<bool>>)>,
+}
+
+impl<K: Relations + Copy + PartialEq> Reads<K> {
+    pub fn new() -> Self {
+        Reads { seen: Vec::new() }
+    }
+
+    /// The inputs of domain `dom` that its lookups `held` read.
+    pub fn needs(&mut self, dom: &Domain<K>, held: &[bool]) -> Vec<bool> {
+        let n = dom.inputs.len();
+        let at = match self.seen.iter().position(|s| s.0 == dom.kind && s.1 == n) {
+            Some(at) => at,
+            None => {
+                self.seen.push((dom.kind, n, reads(&dom.kind, n)));
+                self.seen.len() - 1
+            }
+        };
+        needs(&self.seen[at].2, held, n)
+    }
+}
+
+impl<K: Relations + Copy + PartialEq> Default for Reads<K> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Each segment's (log2 of its length, offset) in a layout, by its place.
 pub fn places(lay: &Layout<usize>, n: usize) -> Vec<(u32, usize)> {
     let mut out = vec![(0u32, usize::MAX); n];
@@ -364,12 +471,45 @@ pub fn places(lay: &Layout<usize>, n: usize) -> Vec<(u32, usize)> {
     out
 }
 
-/// The argument each domain is in.
+/// The argument each domain is in: the one at whose point its zero-check runs.
 pub fn arg_of(args: &[Arg], n_domains: usize) -> Vec<usize> {
     let mut out = vec![usize::MAX; n_domains];
     for (a, arg) in args.iter().enumerate() {
         for &d in &arg.domains {
             out[d] = a;
+        }
+    }
+    out
+}
+
+/// For each domain, the arguments after its own that hold lookups of it, each with the lookups it holds:
+/// empty unless the domain was cut.
+pub fn others(args: &[Arg], n_domains: usize) -> Vec<Vec<(usize, Vec<usize>)>> {
+    let home = arg_of(args, n_domains);
+    let mut out: Vec<Vec<(usize, Vec<usize>)>> = vec![Vec::new(); n_domains];
+    for (a, arg) in args.iter().enumerate() {
+        for &(d, l) in &arg.looks {
+            if a == home[d] {
+                continue;
+            }
+            match out[d].last_mut() {
+                Some((b, ls)) if *b == a => ls.push(l),
+                _ => out[d].push((a, vec![l])),
+            }
+        }
+    }
+    out
+}
+
+/// Of each lookup of each domain, whether its own argument holds it.
+pub fn held_home(args: &[Arg], shapes: &[Shape]) -> Vec<Vec<bool>> {
+    let home = arg_of(args, shapes.len());
+    let mut out: Vec<Vec<bool>> = shapes.iter().map(|s| vec![false; s.tables.len()]).collect();
+    for (a, arg) in args.iter().enumerate() {
+        for &(d, l) in &arg.looks {
+            if a == home[d] {
+                out[d][l] = true;
+            }
         }
     }
     out
@@ -405,9 +545,13 @@ impl<K: Relations> Circuit<K> {
     }
 
     /// The lookup arguments for a piece of 2^`piece` leaves: the domains in order, each whole in one argument,
-    /// a new argument begun where the next domain's leaves would take the current one over the piece; the
-    /// tables' sides in the last argument, or in one of their own where they do not fit. `None` if a domain's
-    /// leaves, or the sides', are more than the piece, or the piece is above 2^28.
+    /// a new argument begun where the next domain's leaves would take the current one over the piece; a domain
+    /// whose leaves are more than the piece begins an argument and its lookups fill it and the next ones, one
+    /// lookup at a time (milestone M19); the tables' sides in the last argument, or in one of their own where
+    /// they do not fit. The sides are the same whatever the model and the request ([`Circuit::sides_size`]),
+    /// so the piece does not bound them: an argument of the sides alone may be more than a piece below them
+    /// (milestone M19; until then such a piece was refused). `None` if one lookup's leaves are more than the
+    /// piece, or the piece is above 2^28.
     pub fn args(&self, shapes: &[Shape], piece: u32) -> Option<Vec<Arg>> {
         if piece > PIECE_MAX {
             return None;
@@ -416,36 +560,39 @@ impl<K: Relations> Circuit<K> {
         let mut out: Vec<Arg> = vec![Arg::default()];
         let mut used = 0u64;
         for d in 0..self.domains.len() {
-            let size = self.leaves_of(shapes, d);
-            if size > cap {
+            let one = 1u64 << self.domains[d].n;
+            let lookups = shapes[d].tables.len();
+            if lookups > 0 && one > cap {
                 return None;
             }
-            if used + size > cap {
+            let size = self.leaves_of(shapes, d);
+            if used > 0 && used + size > cap {
                 out.push(Arg::default());
                 used = 0;
             }
-            used += size;
             out.last_mut().expect("an argument").domains.push(d);
+            for l in 0..lookups {
+                if used + one > cap {
+                    out.push(Arg::default());
+                    used = 0;
+                }
+                used += one;
+                out.last_mut().expect("an argument").looks.push((d, l));
+            }
         }
         let sides = self.sides_size();
-        if sides > cap {
-            return None;
-        }
-        if used + sides > cap {
+        if used > 0 && used + sides > cap {
             out.push(Arg::default());
         }
         out.last_mut().expect("an argument").sides = true;
         Some(out)
     }
 
-    /// An argument's tree: every lookup of each of its domains, then the tables' sides if it holds them; at
-    /// least two leaves.
-    pub fn tree_layout(&self, arg: &Arg, shapes: &[Shape]) -> Layout<Leaf> {
+    /// An argument's tree: each of its lookups, then the tables' sides if it holds them; at least two leaves.
+    pub fn tree_layout(&self, arg: &Arg, _shapes: &[Shape]) -> Layout<Leaf> {
         let mut segs = Vec::new();
-        for &d in &arg.domains {
-            for l in 0..shapes[d].tables.len() {
-                segs.push((Leaf::Look(d, l), self.domains[d].n));
-            }
+        for &(d, l) in &arg.looks {
+            segs.push((Leaf::Look(d, l), self.domains[d].n));
         }
         if arg.sides {
             for t in TABLES {
@@ -640,6 +787,20 @@ impl Claims {
                     self.y[*p] = Some((rho.to_vec(), v[0]));
                 }
                 Src::P(..) => {}
+            }
+        }
+    }
+
+    /// The claims of one more sumcheck of a cut domain (milestone M19): the boxes' values at its point of the
+    /// inputs its lookups read (`need`, of [`needs`]). Never a product's output: no lookup reads one (gpt2's
+    /// test `no_lookup_reads_a_products_output`; the verifier refuses a statement where one does), so the
+    /// output keeps its one claim.
+    pub fn domain_cut<K: Relations>(&mut self, circ: &Circuit<K>, d: usize, rho: &[Gl2], vals: &[Vec<Gl2>], need: &[bool]) {
+        for ((s, v), _) in circ.domains[d].inputs.iter().zip(vals).zip(need).filter(|(_, &n)| n) {
+            match s {
+                Src::C(c, map) => self.col(true, &circ.ccols[*c], &live(&circ.ccols[*c], map), &coords(map, rho), v),
+                Src::W(c, map) => self.col(false, &circ.wcols[*c], &live(&circ.wcols[*c], map), &coords(map, rho), v),
+                Src::Y(_) | Src::P(..) => {}
             }
         }
     }

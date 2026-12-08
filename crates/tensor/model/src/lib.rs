@@ -1,11 +1,11 @@
-//! Build B's proof of a whole request (roadmap item 14, milestone M18; docs/07-stage4-build-b.md, sections 3
+//! Build B's proof of a whole request (roadmap item 14, milestones M18 and M19; docs/07-stage4-build-b.md, sections 3
 //! and 12): every operation of `SPEC-0003` on every position of a request, from the embedding to the
 //! arg-max, with the sides that are not powers of two cut into boxes (Q32), the weights committed whole in
 //! `R` (Q29), and the claim of `SPEC-0001`, section 10.
 //!
 //! | Module | What it holds |
 //! |---|---|
-//! | [`circuit`] | the description: committed columns cut into boxes, domains with their boxes and inputs, products with public operands, tables, lookup arguments, and the layouts of the two commitments and of each argument's tree |
+//! | [`circuit`] | the description: committed columns cut into boxes, domains with their boxes and inputs, products with public operands, tables, lookup arguments (since M19 a domain whose lookups are more than a piece holds cut across them), and the layouts of the two commitments and of each argument's tree |
 //! | [`pubs`] | the values the verifier computes itself: the causal mask, the bounds, the tokens' indicators, the shift of positions |
 //! | [`kinds`] | the relations of the domains: a block's (tensor-full's `block::Kind`), the embedding's and the logits' with the arg-max |
 //! | [`gpt2`] | GPT-2 124M as domains and products: `R`'s layout, the embedding, the blocks, the final norm, the head and the arg-max |

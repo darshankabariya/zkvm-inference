@@ -51,9 +51,11 @@ pub fn gkr<P: Perm16>(cx: &mut Ctx<P>, name: &str, p: Vec<Gl2>, q: Vec<Gl2>, wan
         let lp = [Gl2::ONE, lambda];
         let mut claim = pc.add(lambda.mul(qc));
         let half = 1usize << k;
-        let (lp_, lq_) = core::mem::take(&mut layers[k as usize + 1]);
-        let mut arr = vec![[lp_[..half].to_vec(), lp_[half..].to_vec(), lq_[..half].to_vec(), lq_[half..].to_vec()]];
-        drop((lp_, lq_));
+        // The layer's halves, the second copied out of it (at the leaves, 2^26 values of each kind at a piece of
+        // 2^26: copying both halves would hold the layer twice).
+        let (mut lp_, mut lq_) = core::mem::take(&mut layers[k as usize + 1]);
+        let (lp1, lq1) = (lp_.split_off(half), lq_.split_off(half));
+        let mut arr = vec![[lp_, lp1, lq_, lq1]];
         let last = k + 1 == n;
         if last {
             take(&arr[0], 0, &mut out);

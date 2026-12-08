@@ -1052,11 +1052,11 @@ were not found in what was read; they may well exist elsewhere.
 | SP1's smallest proof on other cards | Q28: measured once on an H200 in M16, 2.669 s |
 | The degree of the extension | Q30 |
 | Cells cut to the weights file, and the width of a cell | Q31 |
-| Boxes for the full requests, and their cost in claims: built for a whole request on 8 Dec 2026 (milestone M18); a lookup's leaves still cover its domain's padded side, which M19 decides (section 12) | Q32 |
+| Boxes for the full requests, and their cost in claims: built for a whole request on 8 Dec 2026 (milestone M18); a lookup's leaves still cover its domain's padded side; milestone M19 cut a domain whose lookups are more than a piece holds across lookup arguments, and left laying the leaves box by box open (section 12) | Q32 |
 | The size of the table of exceptions for real requests | Q33 |
 | Two cheaper forms of the guest's verifier: a wide sum for a row, one update of SHA-256 a row | Q34 |
 | Fewer instances of the lookup argument: built in the slice as one tree on 8 Dec 2026 (section 8). Left open: a prover that skips the leaves left over, and the work of a full request's many segments at the leaves, which section 4 prices by an assumption | Q35 |
-| How the zero-checks of a full request are combined, and their degree: built for one block on 8 Dec 2026 (milestone M17), one zero-check a domain; measured above section 4's price, which leaves out the values and relations at each zero-check's point. A full request's is measured by M19 | Q36 |
+| How the zero-checks of a full request are combined, and their degree: built for one block on 8 Dec 2026 (milestone M17), one zero-check a domain; measured above section 4's price, which leaves out the values and relations at each zero-check's point. A full request's measured by M19 on 8 Dec 2026, 4.37 times section 4's price at a piece of 2^25, with the further sumchecks of cut domains in the same stage (section 12) | Q36 |
 
 The largest risk left is the first: the share of a card's peak rates that a prover of this kind reaches on
 integer lanes and memory passes. With the slice's counts the estimate needs 1.98 % on the L40S for GPT-2 124M and
@@ -1112,6 +1112,26 @@ M18's guest reads the model's nine sizes with the claim, builds the statement fr
 claim and `C`. Section 5 has the identifier fixed by the program; in M18 it is fixed by the program and the sizes the
 guest commits, which whoever reads a proof of GPT-2 124M checks to be GPT-2's. A recorded program of build B may fix
 the sizes, one program a model, as section 5 has it.
+
+### What M19 built and found
+
+Milestone M19 proved the full request on the laptop's CPU ([`../research/runs/M19-full.md`](../research/runs/M19-full.md);
+`python3 -I model/m19_full.py`). It cut a domain whose lookups are more than a piece holds across lookup arguments,
+each lookup whole in one argument, rather than lay a lookup's leaves box by box: a domain that fits a piece is not cut,
+so every layout M18 proved holds, and each further argument that holds lookups of a cut domain adds one sumcheck of
+those lookups, which gives the values of the inputs they read. The leaves stay padded: 5,291,232,453 leaves where
+section 3 counts 3,262,477,312 lookups (derived). With them the statement proved has 102 arguments at a piece of 2^26,
+with 52 further sumchecks, and 27 at 2^28, with 1 (derived, `tensor model-sizes`), where the plan above counts 53 and
+14 from section 3's lookups in boxes. The prover holds the request's cells, an element in a word of 8 bytes, and the
+products' outputs in files mapped into memory, 31.4 GB on disk (derived); it encodes and hashes the columns eight at a
+time and streams the batching's first rounds, so no codeword is held whole. On the laptop it ran at a piece of 2^25,
+the smallest that holds a lookup of the logits whole, with 180 arguments and 105 further sumchecks: at 2^26 its first
+run swapped out 8 pages. It took 2,099.4 s (measured), 1.57 times the plan's projection at 2^25 from M15's unit
+times, 1,336.7 s (projected), with a peak footprint of 7.17 GB and no swap-out, on the laptop restarted with its
+other programs closed. Its guest's gas at that piece measured 3.51 x 10^8 PGU with the input rows, in one tree an
+argument, 1.99 times the plan's projection at that piece (`model/m19_full.py`). The arguments and the gas this section
+derives from section 3's counts are for lookups laid box by box, which M19 left open; the guest's gas at the cards'
+piece of 2^28 is M20's to measure.
 
 ### The shift of Quantise
 
