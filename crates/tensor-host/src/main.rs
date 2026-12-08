@@ -1,4 +1,5 @@
-//! `tensor`: the runs of milestone M15 (build B's first slice, docs/07-stage4-build-b.md, section 8).
+//! `tensor`: the runs of milestone M15 (build B's first slice, docs/07-stage4-build-b.md, section 8), and
+//! since milestone M17 those of one block of GPT-2 (roadmap item 14; section 12).
 //!
 //! ```text
 //! tensor root WEIGHTS                              R of a weights file, its SHA-256 H, and the id
@@ -8,6 +9,12 @@
 //! tensor guest R PROOF                             the verifier as SP1's guest, stage after stage, in SP1's executor
 //! tensor units                                     the guest's units, each from two runs
 //! tensor tamper SLICE                              the tamper cases, natively and in the guest
+//! tensor block-root WEIGHTS L                      R of block L (milestone M17)
+//! tensor block-prove WEIGHTS REQUEST L LOG_T PROOF block L on 2^LOG_T tokens of a request: the witness, R, the proof, the verifier natively
+//! tensor block-sizes                               the block laid out at each number of positions, without a witness
+//! tensor block-program                             the block's guest program as built: its size, SHA-256 and verifying key
+//! tensor block-guest WEIGHTS R PROOF               the block's verifier as SP1's guest, stage after stage, in SP1's executor
+//! tensor block-tamper WEIGHTS REQUEST L LOG_T      the block's tamper cases, natively and in the guest
 //! ```
 //!
 //! Each figure is printed on a line that starts `RESULT`, which the exit test copies into its record.
@@ -17,8 +24,8 @@ use std::time::Instant;
 
 use sha2::{Digest as _, Sha256};
 use tensor_host::{
-    client, data, digest_bytes, execute, hex, panic_message, peak_rss_bytes, program, tamper, units, verify_stdin, vkey,
-    words, Native,
+    block, client, data, digest_bytes, execute, hex, panic_message, peak_rss_bytes, program, tamper, unhex, units,
+    verify_stdin, vkey, words, Native,
 };
 use tensor_prove::prover::{prove, Params, WeightsCommitment};
 use tensor_prove::slice;
@@ -32,20 +39,17 @@ const STAGES: [&str; 8] =
 
 fn usage() -> ExitCode {
     eprintln!(
-        "usage: tensor root WEIGHTS | data WEIGHTS TOKENS SEQUENCE LOG_T OUT | prove SLICE PROOF | program | guest R PROOF | units | tamper SLICE"
+        "usage: tensor root WEIGHTS | data WEIGHTS TOKENS SEQUENCE LOG_T OUT | prove SLICE PROOF | program | guest R PROOF | units | tamper SLICE | block-root WEIGHTS L | block-prove WEIGHTS REQUEST L LOG_T PROOF | block-sizes | block-program | block-guest WEIGHTS R PROOF | block-tamper WEIGHTS REQUEST L LOG_T"
     );
     ExitCode::from(2)
 }
 
-fn read(path: &str) -> Result<Vec<u8>, String> {
-    std::fs::read(path).map_err(|e| format!("{path}: {e}"))
+fn number(s: &str) -> Result<usize, String> {
+    s.parse().map_err(|e| format!("{s}: {e}"))
 }
 
-fn unhex(s: &str) -> Result<Vec<u8>, String> {
-    if s.len() % 2 != 0 {
-        return Err("odd length".into());
-    }
-    (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).map_err(|e| e.to_string())).collect()
+fn read(path: &str) -> Result<Vec<u8>, String> {
+    std::fs::read(path).map_err(|e| format!("{path}: {e}"))
 }
 
 fn mb(bytes: u64) -> f64 {
@@ -64,6 +68,18 @@ async fn main() -> ExitCode {
         ["guest", r, proof] => guest(r, proof).await,
         ["units"] => units_cmd().await,
         ["tamper", slice] => tamper_cmd(slice).await,
+        ["block-root", weights, l] => number(l).and_then(|l| block::root(weights, l)),
+        ["block-prove", weights, request, l, log_t, out] => match (number(l), number(log_t)) {
+            (Ok(l), Ok(t)) => block::prove(weights, request, l, t as u32, out),
+            (Err(e), _) | (_, Err(e)) => Err(e),
+        },
+        ["block-program"] => block::program().await,
+        ["block-sizes"] => block::layouts(),
+        ["block-guest", weights, r, proof] => block::guest(weights, r, proof).await,
+        ["block-tamper", weights, request, l, log_t] => match (number(l), number(log_t)) {
+            (Ok(l), Ok(t)) => block::tamper_cmd(weights, request, l, t as u32).await,
+            (Err(e), _) | (_, Err(e)) => Err(e),
+        },
         _ => return usage(),
     };
     match result {

@@ -137,6 +137,13 @@ thread_local! {
     static STRICT: core::cell::Cell<bool> = const { core::cell::Cell::new(true) };
 }
 
+/// Turns the prover's checks of its own work on or off on this thread, as `Params::strict` does: for the
+/// prover of roadmap item 14 (crates/tensor/full-prove), which calls [`batch`] and [`open`] from its own
+/// tamper cases.
+pub fn set_strict(on: bool) {
+    STRICT.with(|s| s.set(on));
+}
+
 /// The prover's check of its own work: a failure is a bug of the prover, unless a tamper case turned
 /// the checks off.
 fn ensure(ok: bool, what: &str) {
@@ -544,8 +551,9 @@ fn product<P: Perm16>(
     (rho, a_star, w_star)
 }
 
-/// The claims on one commitment reduced to one point.
-fn batch<P: Perm16>(cx: &mut Ctx<P>, v: &[Gl], n: u32, claims: &[Claim]) -> (Vec<Gl2>, Gl2) {
+/// The claims on one commitment reduced to one point. Public for the prover of roadmap item 14
+/// (crates/tensor/full-prove), which batches its claims as this one does.
+pub fn batch<P: Perm16>(cx: &mut Ctx<P>, v: &[Gl], n: u32, claims: &[Claim]) -> (Vec<Gl2>, Gl2) {
     let lambda = cx.t.challenge();
     let mut wl = vec![Gl2::ZERO; 1 << n];
     let mut claim = Gl2::ZERO;
@@ -610,9 +618,10 @@ fn batch<P: Perm16>(cx: &mut Ctx<P>, v: &[Gl], n: u32, claims: &[Claim]) -> (Vec
     (rho, y)
 }
 
-/// One opening of the BaseFold kind of the committed vector `v` at `point`, value `value`.
+/// One opening of the BaseFold kind of the committed vector `v` at `point`, value `value`. Public for the
+/// prover of roadmap item 14.
 #[allow(clippy::too_many_arguments)]
-fn open<P: Perm16 + Default>(
+pub fn open<P: Perm16 + Default>(
     cx: &mut Ctx<P>,
     com: &Committed,
     v: &[Gl],
