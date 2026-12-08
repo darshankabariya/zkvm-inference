@@ -143,6 +143,19 @@ impl Mapping {
     pub fn flush(&self) -> Flush {
         Flush { ptr: self.ptr as *mut libc::c_void, bytes: self.len.max(1) * 8 }
     }
+
+    /// The pages that hold elements `from..from + n`, as bytes of the mapping: from the start of the first page
+    /// to the end of the last, pages of `page` bytes.
+    fn pages(&self, from: usize, n: usize, page: usize) -> (usize, usize) {
+        assert!(from + n <= self.len, "a range inside the mapping");
+        (from * 8 / page * page, ((from + n) * 8).div_ceil(page) * page)
+    }
+
+    /// The bytes `a..b` of the mapping, `a` at the start of a page, for [`Flush::run`].
+    fn range(&self, (a, b): (usize, usize)) -> Flush {
+        // SAFETY: `a` lies inside the mapping (`pages`).
+        Flush { ptr: unsafe { (self.ptr as *mut u8).add(a) } as *mut libc::c_void, bytes: b - a }
+    }
 }
 
 /// A mapping's range, to write its changed pages to the file and give its pages back to the kernel, also while
@@ -295,6 +308,30 @@ impl Store {
         }
     }
 
+    /// Gives back the pages that hold parts of segments, each (segment, first entry, entries), once they are
+    /// read ([`Flush`]): a pass over a mapped store's columns reads more than the machine holds, and the pages
+    /// it read would stay until the kernel made room, which it makes by compressing, and swapping out, other
+    /// memory (milestone M19). The parts' pages are merged into runs, one `msync` a run. Nothing for a store
+    /// held in memory or a segment held.
+    pub fn give_back(&self, parts: impl Iterator<Item = (usize, usize, usize)>) {
+        let Some(m) = &self.map else { return };
+        // SAFETY: sysconf reads a constant of the system.
+        let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as usize;
+        let mut runs: Vec<(usize, usize)> =
+            parts.filter(|&(s, _, n)| n > 0 && self.held[s].is_none()).map(|(s, from, n)| m.pages(self.place[s].0 + from, n, page)).collect();
+        runs.sort_unstable();
+        let mut merged: Vec<(usize, usize)> = Vec::with_capacity(runs.len());
+        for (a, b) in runs {
+            match merged.last_mut() {
+                Some(last) if a <= last.1 => last.1 = last.1.max(b),
+                _ => merged.push((a, b)),
+            }
+        }
+        for r in merged {
+            m.range(r).run();
+        }
+    }
+
     /// The file's range, to release it while its segments are borrowed ([`Flush`]).
     pub fn flusher(&self) -> Flush {
         self.map.as_ref().map_or(Flush::none(), |m| m.flush())
@@ -374,4 +411,40 @@ pub fn input(r: &Reader, c: usize, map: &[At]) -> (u32, u32, Vec<Gl>) {
     };
     let vals: Vec<Gl> = if base.len() * sums.len() >= PAR { (0..base.len()).into_par_iter().map(f).collect() } else { (0..base.len()).map(f).collect() };
     (lo, hi, vals)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn value(s: usize, i: usize) -> Gl {
+        Gl::from_u64((s as u64) * 1_000_003 + i as u64)
+    }
+
+    #[test]
+    fn values_whose_pages_go_back_are_read_again_from_the_file() {
+        // Segments of lengths that fill no page, written; their pages given back in parts that share pages, first
+        // before the file is written back and then after, and read again (milestone M19).
+        let lens = [3usize, 5000, 1, 70000, 2048];
+        let path = std::env::temp_dir().join(format!("tensor-model-prove-store-{}", std::process::id()));
+        let mut st = Store::mapped(&path, &lens).expect("a mapped store");
+        assert!(st.is_mapped() && !path.exists(), "the file is removed once mapped");
+        for (s, &l) in lens.iter().enumerate() {
+            st.put(s, (0..l).map(|i| value(s, i)).collect());
+        }
+        let parts = [(1, 7, 100), (3, 0, 70000), (0, 0, 3), (3, 5, 9), (4, 2047, 1), (2, 0, 1), (1, 4999, 1)];
+        st.give_back(parts.into_iter());
+        st.release();
+        st.give_back(parts.into_iter());
+        for (s, &l) in lens.iter().enumerate() {
+            assert_eq!(st.seg(s).len(), l);
+            assert!(st.seg(s).iter().enumerate().all(|(i, &x)| x == value(s, i)), "segment {s}");
+        }
+        assert_eq!(st.held(), 0);
+        // A store held in memory gives nothing back, and keeps its values.
+        let mut mem = Store::memory(&lens);
+        mem.put(3, (0..70000).map(|i| value(3, i)).collect());
+        mem.give_back(parts.into_iter());
+        assert!(mem.seg(3).iter().enumerate().all(|(i, &x)| x == value(3, i)));
+    }
 }

@@ -110,6 +110,9 @@ impl Columns for Segments<'_> {
             // SAFETY: see `Dst`; the range lies inside the column (`Segments::new`).
             unsafe { core::ptr::copy_nonoverlapping(v.as_ptr(), dst.0.add(at), n) };
         });
+        // A pass reads every column, more than the machine holds: the column's pages go back once it is read
+        // (`Store::give_back`; nothing for a store held in memory).
+        self.store.give_back(self.by_col[c].iter().map(|&(s, from, _, n)| (s, from, n)));
         out
     }
     fn release(&self) {
@@ -294,13 +297,10 @@ pub fn batch<P: Perm16>(cx: &mut Ctx<P>, src: &impl Columns, claims: &[Claim], s
     }
     let streamed = n.saturating_sub(hold).clamp(1, h);
     let mut rho: Vec<Gl2> = Vec::with_capacity(n as usize);
-    // The columns are read in turn, in the order reversed at each pass: a pass then starts with the columns the
-    // pass before read last, which a mapped file may still hold in memory (milestone M19). The sums are the
-    // same in any order.
-    let order = |forward: bool| -> Vec<usize> { if forward { (0..cols).collect() } else { (0..cols).rev().collect() } };
+    // The columns are read in turn; the pages of each go back once it is read (`Segments::col`).
     for j in 0..streamed {
         let mut s: Sums = [Gl2::ZERO; 3];
-        for c in order(j % 2 == 0) {
+        for c in 0..cols {
             let segs = &by_col[c];
             if segs.is_empty() {
                 continue;
@@ -324,7 +324,7 @@ pub fn batch<P: Perm16>(cx: &mut Ctx<P>, src: &impl Columns, claims: &[Claim], s
     let per = 1usize << (h - streamed);
     let mut vv = vec![Gl2::ZERO; 1usize << (n - streamed)];
     let mut wl = vec![Gl2::ZERO; 1usize << (n - streamed)];
-    for c in order(streamed % 2 == 0) {
+    for c in 0..cols {
         vv[c * per..(c + 1) * per].copy_from_slice(&folded(src, c, &rho));
         wl[c * per..(c + 1) * per].copy_from_slice(&weights(&by_col[c], c, h, streamed, &rho));
     }
@@ -420,10 +420,9 @@ pub fn open<P: Perm16 + Default>(cx: &mut Ctx<P>, com: &Com, src: &impl Columns,
     cx.t.gl2(constant);
     ensure(claim == constant.mul(eq(low, &rs)), "the opening's last round", strict);
     let indices = cx.t.indices(queries, h);
-    // The rows the queries open, each column encoded again; the columns from the last, which the combination
-    // above read last (see `batch`).
+    // The rows the queries open, each column encoded again.
     let mut rows: Vec<Vec<[Gl; 2]>> = vec![vec![[Gl::ZERO; 2]; cols]; indices.len()];
-    for c in (0..cols).rev() {
+    for c in 0..cols {
         let cw = encode(&src.col(c));
         for (q, &j) in indices.iter().enumerate() {
             rows[q][c] = [cw[j as usize], cw[j as usize + nsz]];

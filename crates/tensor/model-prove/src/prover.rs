@@ -640,9 +640,10 @@ pub fn prove_circuit<P: Perm16 + Default + Sync>(
                 claims.domain_cut(circ, d, &rho, &given, &need);
             }
         }
+        // The pages of the values read go back once the domain is done (milestone M19).
+        csrc.release();
+        y.release();
     }
-    csrc.release();
-    y.release();
     lap(PHASES[3], &mut times);
 
     // 4. The products.

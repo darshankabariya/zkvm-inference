@@ -839,6 +839,9 @@ pub fn prepare_in(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir:
         for d in 0..circ.domains.len() {
             if d != tm0.at.exc {
                 collect(circ, d, &cr, &wr, &ys, &pubs, &tables, &mut counts);
+                // The pages of the values read go back once the domain is done (milestone M19).
+                cells.release();
+                ys.release();
             }
         }
     }
