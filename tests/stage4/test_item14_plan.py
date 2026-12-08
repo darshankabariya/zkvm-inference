@@ -4,8 +4,8 @@
 The bytes each phase holds are worked out here by hand for GPT-2 124M's full request, from the counts typed with where
 they come from; the piece is asserted for the laptop's memory and for made-up memories, larger and smaller; the hours
 of M16's two machines are worked out from the times of its record's MACHINE lines, typed here; the laptop's time is
-held to its phases; and `--check` is shown to refuse a note without one of the figures. Nothing here is a
-measurement.
+held to its phases; the shifts of Quantise are worked out by hand from SPEC-0003's bounds; and `--check` is shown to
+refuse a note without one of the figures. Nothing here is a measurement.
 
 Run: python3 -I tests/stage4/test_item14_plan.py
 """
@@ -114,6 +114,22 @@ class Seconds(unittest.TestCase):
         self.assertAlmostEqual(sec["lookup argument"][1], 53)
         for was, ratio, s, _ in sec.values():
             self.assertAlmostEqual(s, was * ratio)
+
+
+class Shift(unittest.TestCase):
+    def test_the_shifts_of_quantise_worked_out_by_hand(self):
+        # A LayerNorm's output: |n[j]| at most isqrt(768 * 2^28) + 1 = 454,047 (2^14 sqrt(768) is 454,046.1); times
+        # a gain of 2^31, shifted by 8, plus a bias of 2^31: 454,047 * 2^23 + 2^31, of 42 bits, less A(768)'s 14 bits.
+        self.assertEqual(p.math.isqrt(768 << 28) + 1, 454_047)
+        ln = (454_047 * (1 << 31) + (1 << 7)) // (1 << 8) + (1 << 31)
+        self.assertEqual((ln.bit_length(), p.B.M1.act_bound(768).bit_length()), (42, 14))
+        # The mix: 2^16 * (2^14 - 1), of 30 bits, less 14; GELU's output: 2^31, of 32 bits, less A(3072)'s 12 bits.
+        self.assertEqual(p.quantise_shifts(768, 3072), {"LayerNorm": 42 - 14, "mix": 30 - 14, "GELU": 32 - 12})
+
+    def test_the_design_takes_every_shift_and_not_the_cap(self):
+        self.assertEqual(p.design_shift(), 29)
+        top = max(p.quantise_shifts(768, 3072).values())
+        self.assertTrue(top <= p.design_shift() < p.B.M1.SHIFT_CAP)
 
 
 class Check(unittest.TestCase):

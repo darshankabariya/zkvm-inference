@@ -13,8 +13,8 @@ What it checks and derives, in this order:
 3. At each size: the witness's outputs equal to crates/model's, and the proof accepted natively for the R that
    `tensor block-root` computes from the weights file; the prover's time by phase and its peak memory; the
    machine's swap-outs over the run (measured). A run of the exit test with a swap-out fails here. A run outside
-   the exit test, at 256 positions, at which the machine swapped, is read from the record's last section if it is
-   there, and set apart.
+   the exit test, at 256 positions, at which the machine swapped, is read from the record's section after the
+   transcript if it is there, and set apart.
 4. The guest: exit code 0 at every stage; the public values, the eight sizes, R and the request's root C, equal to
    those of the proof; its prover gas by stage, and in all with the input rows SP1's report leaves out (derived,
    as model/m15_slice.py adds them).
@@ -274,7 +274,7 @@ def main(argv):
     print("== 3. the CPU prover (measured, on the machine above; it predicts no GPU)")
     for t in SIZES + ((OVER,) if OVER in rec["prove"] else ()):
         p, ru, s = rec["prove"][t], rec["rusage"].get(t, {}), rec["sizes"][t]
-        apart = " (outside the exit test, the record's last section)" if t not in SIZES else ""
+        apart = " (outside the exit test, the record's section after the transcript)" if t not in SIZES else ""
         print(f"   {t:,d} positions{apart}: the witness {float(p['witness_s']):.2f} s after crates/model's forward pass "
               f"({float(p['forward_s']):.2f} s); the proof {float(p['proof_s']):.2f} s; R committed once a block in "
               f"{float(p['commit_R_s']):.2f} s; {p['threads']} threads; the proof {int(p['proof_bytes']):,d} bytes, "

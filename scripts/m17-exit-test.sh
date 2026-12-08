@@ -9,9 +9,10 @@
 # Prerequisites:       BUILDING.md, "Set up" (SP1's toolchain 6.10.0 and protoc), and scripts/m1-setup.sh, which
 #                      makes the integer weights file out/gpt2-int.bin. The proofs and logs go to out/m17/, which
 #                      git ignores.
-# Run time and memory: about 10 minutes on the laptop of the record (research/runs/M17-block.md); the prover's
-#                      peak at 128 positions is 7.3 GB resident. 128 positions is the largest this prover (which
-#                      holds the whole proof at once) proves on that laptop with no swap-out; the record says why.
+# Run time and memory: about 4 minutes once built, on the laptop of the record (research/runs/M17-block.md); the
+#                      prover's peak at 128 positions is 8.4 GB resident. 128 positions is the largest this prover
+#                      (which holds the whole proof at once) proves on that laptop with no swap-out; the record says
+#                      why.
 #
 # In order: the machine and the tools; the build and the tests of crates/tensor (the slice's and the block's
 # prover and verifier, no SP1); the build of crates/tensor-host, which builds both guest programs through its
