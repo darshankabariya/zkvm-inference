@@ -3342,3 +3342,18 @@ reply on an H200 (derived; that serving time asserted, with no control here). 0.
 - **Documents.** The record; `RESULTS.md` (M21's section and row); the roadmap (item 15 done); the note (section 12);
   `docs/05-open-questions.md` (Q26); `BUILDING.md`, `CLAUDE.md`. The README's row of stage 4 is the maintainer's to
   change; it is not changed here.
+
+## 8 Dec 2026, evening: roadmap items 16 to 19 set (build B's proof faster on the card)
+
+The maintainer set four items after M20 and M21, for one session, end to end (`plan/DECISIONS.md`, D-025, the note of
+this evening; `plan/ROADMAP.md`, items 16 to 19): where the card's time goes (milestone M22), the work on the CPUs
+moved onto the card (M23), a smaller step for SP1 (M24), and serving measured on an H200 (M25). GPT-2 124M only; a cap
+of 4 GPU-hours for the four together, a ceiling and not a budget.
+
+- **Decided here: the README is not changed.** Its row of stage 4 is the maintainer's to change, as the maintainer
+  decided on 8 Dec 2026, and its "Next" column already says that GPT-2 124M's full request on the cards comes before
+  Gemma 3 270M's and larger models; items 16 to 19 are inside that step.
+- **Decided here: the stop rules of the four items.** B's (D-025) for each. Item 16: a timer that changes the proof's
+  bytes is taken out. Item 17: a part moved to the card whose proof is not the CPU prover's after one fix stays on
+  the CPUs. Item 18: a change that would need a recorded program to change stops the item. Item 19: if the serving
+  run cannot be made as `research/runs/serving-time.md` made it, the H200's multiple stays over the asserted time.

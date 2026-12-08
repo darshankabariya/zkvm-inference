@@ -461,6 +461,19 @@ before Stage 3.
     its program does not change; its full request follows when the maintainer says. Step 4 of the order above is
     amended so.
   - *Their cap is 10 GPU-hours, for the two together.* A local run of up to 4 hours needs no further decision.
+- **Note of 8 Dec 2026, evening, after M20 and M21** (`../research/runs/M20-card.md`,
+  `../research/runs/M21-card.md`; `../research/log.md`, 8 Dec 2026). GPT-2 124M's full request was proved with build
+  B at 16,575 times serving on one L40S and 47,538 times on one H200, whose serving time is asserted (derived): over
+  the goal on both, and B's stop rule not met. Two thirds of each request's time was work on the CPUs, and SP1's
+  proof of the guest's run took three times what M16's projection gave it. The maintainer decided, the same evening:
+  - *Roadmap items 16 to 19 come next, in that order:* where the card's time goes; the work on the CPUs moved onto
+    the card; a smaller step for SP1; serving measured on an H200, in the last rental of that card.
+  - *They are of GPT-2 124M only.* Gemma 3 270M's full request and larger models (item 10) follow when the
+    maintainer says.
+  - *Their cap is 4 GPU-hours, for the four together:* a ceiling, not a budget. Card rentals only, and no other paid
+    service. A local run of up to 4 hours needs no further decision.
+  - *B's stop rule stands,* and so does D-024's line not stopping the work: the verifier's gas is recorded with the
+    form of its lookup arguments and its piece.
 
 This work was done in a private copy of the repository and published later, on the date of its merge.
 
