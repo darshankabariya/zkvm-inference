@@ -65,7 +65,8 @@ M17, M15, V, B, P = M18.M17, M18.M15, M18.V, M18.B, M18.P
 M13 = P.M13
 
 FULL_T, SMALL_T = 1024, 32        # positions of the two requests: 512 + 512 and 16 + 16
-FULL_PIECE = 26                   # the full request's piece on the laptop (scripts/m19-exit-test.sh)
+FULL_PIECE = 25                   # the full request's piece on the laptop (scripts/m19-exit-test.sh): the smallest
+                                  # that holds it; at 2^26 the machine swapped (research/log.md, 8 Dec 2026)
 SMALL_PIECE = 22                  # M18's request at a piece that cuts the logits, and the tamper cases there
 LAYOUT_PIECES = (24, 26, 28)      # the pieces `tensor model-sizes` lays the model out at
 PIECE_MAX = 28                    # the most lookups an argument takes (crates/tensor/model/src/circuit.rs, PIECE_MAX)

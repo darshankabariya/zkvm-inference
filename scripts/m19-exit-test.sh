@@ -42,7 +42,10 @@ require_sp1_tools
 WEIGHTS=out/gpt2-int.bin
 FULL=tests/requests/gpt2-512x512.txt
 SMALL=tests/requests/gpt2-16x16.txt
-FULL_PIECE=26
+# The full request's piece: 2^25, the smallest that holds it, since its largest lookup has 2^25 leaves. At the plan's
+# 2^26 the run of 8 Dec 2026 ended with the machine's swap-outs 8 pages above where they began, and the plan's remedy
+# for swapping is a smaller piece (research/log.md, 8 Dec 2026).
+FULL_PIECE=25
 SMALL_PIECE=22
 # The control, as scripts/m15-exit-test.sh makes it.
 TOKENS=tests/prompts/long.tokens.txt
