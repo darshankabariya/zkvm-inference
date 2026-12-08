@@ -93,6 +93,7 @@ case "$1" in
   --version) echo "cargo 1.99.0 (a stand-in)"; exit 0 ;;
   build)
     [ "${FAIL:-}" = build ] && { echo "error: a stand-in's build error"; exit 101; }
+    echo "${RUSTFLAGS:-}" > "$STAND_IN/rustflags.txt"
     [ -f Cargo.toml ] && [ -f ../tensor-card/cuda/card.cu ] && [ -d ../tensor-gpu/include/zk ] ||
       { echo "the code is not here" >&2; exit 1; }
     for n in tensor-guest tensor-full-guest tensor-model-guest; do
@@ -387,6 +388,27 @@ class Rehearsal(unittest.TestCase):
             self.assertIn("RESULT card_prove ", results[f"results/time-{run}.txt"])
             self.assertIn(f"TIMES run={run} same_bytes_as_full=yes", results["results/times.txt"])
         self.assertFalse([n for n in results if n.endswith(".proof") and "time-" in n], "the runs' proofs are not packed")
+
+    def test_with_trees_one_more_run_follows_with_the_trees_a_state_at_a_time(self):
+        code, out = self.run_gpu("--trees")
+        self.assertEqual(code, 0, out)
+        self.assertTrue(self.last(out).startswith("M20 GPU DONE ("), out)
+        with open(os.path.join(self.stand_in, "options.txt")) as f:
+            self.assertEqual(f.read().split("\n")[:-1], ["", "single"])
+        results = self.results()
+        self.assertIn("RESULT card_prove ", results["results/time-single.txt"])
+        self.assertEqual(results["results/times.txt"], "TIMES run=single same_bytes_as_full=yes\n")
+        shutil.rmtree(os.path.join(self.bundle, "results"))
+        code, out = self.run_gpu("--trees", DIFFER="single-")
+        self.assertEqual(code, 1, out)
+        self.stopped(out, "the proof of the run single is not the full request's, byte for byte")
+
+    def test_the_build_is_for_the_machines_own_cpu_and_its_line_says_so(self):
+        code, out = self.run_gpu()
+        self.assertEqual(code, 0, out)
+        with open(os.path.join(self.stand_in, "rustflags.txt")) as f:
+            self.assertEqual(f.read(), "-C target-cpu=native\n")
+        self.assertRegex(self.results()["results/build.txt"], r'BUILD sm_89 build_s=\d+ tensor_sha256=[0-9a-f]{64} rustflags="-C target-cpu=native"\n')
 
     def test_with_time_a_run_that_fails_or_another_proof_stops_it_after_the_exit_test(self):
         code, out = self.run_gpu("--time", FAIL="time-host-profile")

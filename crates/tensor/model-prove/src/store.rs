@@ -8,14 +8,19 @@ use tensor_prove::poly::PAR;
 use tensor_verify::field::Gl;
 use tensor_verify::layout::Layout;
 
+/// The most runs a box's variables make: beside the box itself, so that finding a place reads no second place in
+/// memory (milestone M26: the witness finds a place for every cell it writes). GPT-2's boxes have at most three.
+const MAX_RUNS: usize = 4;
+
 /// A box of a column: the bits its fixed variables must have, its segment, and its variables as runs of
-/// neighbouring ones (from, length, place in the segment's index).
+/// neighbouring ones (from, length, place in the segment's index), the first `n` of `runs`.
 #[derive(Clone, Debug)]
 struct BoxAt {
     mask: usize,
     val: usize,
     seg: usize,
-    runs: Vec<(u32, u32, u32)>,
+    n: usize,
+    runs: [(u32, u32, u32); MAX_RUNS],
 }
 
 /// Finds a column's places in its boxes.
@@ -42,7 +47,10 @@ impl Locator {
                         _ => runs.push((k, 1, p as u32)),
                     }
                 }
-                BoxAt { mask, val, seg: b.seg, runs }
+                assert!(runs.len() <= MAX_RUNS, "a box whose variables make {} runs", runs.len());
+                let mut held = [(0u32, 0u32, 0u32); MAX_RUNS];
+                held[..runs.len()].copy_from_slice(&runs);
+                BoxAt { mask, val, seg: b.seg, n: runs.len(), runs: held }
             })
             .collect();
         Locator { boxes }
@@ -54,7 +62,7 @@ impl Locator {
         for b in &self.boxes {
             if i & b.mask == b.val {
                 let mut at = 0usize;
-                for &(from, len, to) in &b.runs {
+                for &(from, len, to) in &b.runs[..b.n] {
                     at |= ((i >> from) & ((1usize << len) - 1)) << to;
                 }
                 return Some((b.seg, at));

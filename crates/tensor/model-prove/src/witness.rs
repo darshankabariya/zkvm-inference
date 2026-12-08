@@ -14,7 +14,7 @@
 //! products with crates/model's own row functions, the rows in parallel ([`Rows`], milestone M19).
 use intgpt2_model::consts as spec;
 use intgpt2_model::prim::{bitlen, isqrt};
-use intgpt2_model::product::{linear_rows, mix_row, scores_row};
+use intgpt2_model::product::{dot, linear_rows, mix_row, scores_row};
 use intgpt2_model::weights::{Config, Layer};
 use intgpt2_model::{Logits, Model as IntModel, Observer, ProductId, Products, Stage};
 use rayon::prelude::*;
@@ -227,6 +227,10 @@ pub struct Prepared {
     /// The time of each part of [`prepare_in`] (milestone M20): crates/model's forward pass, the cells and the
     /// products' outputs, the uses of the tables' rows, the table of exceptions.
     pub times: Vec<(&'static str, std::time::Duration)>,
+    /// The time of each part of the cells and the products' outputs (milestone M26): the embedding, each block,
+    /// the head. In memory the parts run at once, so each time is that part's from its start to its end beside
+    /// the others, and their sum is more than the time of the whole.
+    pub parts: Vec<(String, std::time::Duration)>,
 }
 
 impl Prepared {
@@ -419,19 +423,43 @@ fn layer_norm(w: &mut Wr, drow: usize, del: usize, s: &Sizes, bits: u32, xs: &[i
     (acts, shifts)
 }
 
+/// The sizes of a row's entries summed, below which crates/model's 32-bit rows give the row's sums as they are: a
+/// weight is at most 128 in size, so no sum of such a row, whole or partial, reaches 2^31.
+const ROW_32: u64 = 1 << 24;
+
 /// `y[t][o] = sum_i w[o][i] a[t][i]`, `w` int8 of `rows` outputs and `n` inputs, as crates/model's
-/// `linear_rows`.
+/// `linear_rows`, and by it where 32 bits hold the row's sums ([`ROW_32`], milestone M26: the compiler makes
+/// vector instructions of its loop and not of the 64-bit one); the 64-bit sums otherwise. The same integers
+/// either way.
 fn linear(w: &[u8], rows: usize, n: usize, a: &[i64]) -> Vec<i64> {
     let tn = a.len() / n;
     let mut y = vec![0i64; tn * rows];
-    y.par_chunks_mut(rows).enumerate().for_each(|(t, yr)| {
-        let ar = &a[t * n..(t + 1) * n];
-        for (o, dst) in yr.iter_mut().enumerate() {
-            let wr = &w[o * n..(o + 1) * n];
-            *dst = wr.iter().zip(ar).map(|(&wv, &av)| wv as i8 as i64 * av).sum();
-        }
-    });
+    y.par_chunks_mut(rows).enumerate().for_each_init(
+        || (vec![0i32; n], vec![0i32; rows]),
+        |(a32, y32), (t, yr)| {
+            let ar = &a[t * n..(t + 1) * n];
+            if ar.iter().map(|v| v.unsigned_abs()).sum::<u64>() < ROW_32 {
+                for (dst, &v) in a32.iter_mut().zip(ar) {
+                    *dst = v as i32;
+                }
+                linear_rows(w, rows, n, a32, y32);
+                for (dst, &v) in yr.iter_mut().zip(y32.iter()) {
+                    *dst = v as i64;
+                }
+            } else {
+                linear_wide(w, n, ar, yr);
+            }
+        },
+    );
     y
+}
+
+/// A row of [`linear`] in 64 bits.
+fn linear_wide(w: &[u8], n: usize, ar: &[i64], yr: &mut [i64]) {
+    for (o, dst) in yr.iter_mut().enumerate() {
+        let wr = &w[o * n..(o + 1) * n];
+        *dst = wr.iter().zip(ar).map(|(&wv, &av)| wv as i8 as i64 * av).sum();
+    }
 }
 
 /// A product's output over its domain's places: entry `(j, t)` at `j + 2^width_log t`, zero beyond `n`.
@@ -561,16 +589,29 @@ fn block(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, xs: &[i64], ys: &mut O
     let sl = 2 * lt + s.h_log();
     let pad = Gl::from_i64((dh as i64) * qkm * qkm);
     let mut sy = vec![Gl::ZERO; 1usize << sl];
+    // crates/model's 32-bit `dot` where 32 bits hold every sum of a head's `dh` products (milestone M26), the 64-bit
+    // sums otherwise: the same integers.
+    let largest = |v: &[i64]| v.iter().map(|x| x.unsigned_abs()).max().unwrap_or(0) as u128;
+    let narrow = largest(qv) * largest(kv) * (dh as u128) < 1 << 31;
+    let as32 = |v: &[i64]| if narrow { v.iter().map(|&x| x as i32).collect::<Vec<i32>>() } else { Vec::new() };
+    let (q32, k32) = (as32(qv), as32(kv));
     sy.par_chunks_mut(tn).enumerate().for_each(|(rh, out)| {
         let (r, h) = (rh % tn, rh / tn);
         if h >= heads {
             out.fill(pad);
             return;
         }
-        let q = &qv[(r << dl) + h * dh..(r << dl) + (h + 1) * dh];
-        for (j, dst) in out.iter_mut().enumerate() {
-            let k = &kv[(j << dl) + h * dh..(j << dl) + (h + 1) * dh];
-            *dst = Gl::from_i64(q.iter().zip(k).map(|(a, b)| a * b).sum());
+        let of = |v: usize| (v << dl) + h * dh..(v << dl) + (h + 1) * dh;
+        if narrow {
+            let q = &q32[of(r)];
+            for (j, dst) in out.iter_mut().enumerate() {
+                *dst = Gl::from_i64(dot(q, &k32[of(j)]) as i64);
+            }
+        } else {
+            let q = &qv[of(r)];
+            for (j, dst) in out.iter_mut().enumerate() {
+                *dst = Gl::from_i64(q.iter().zip(&kv[of(j)]).map(|(a, b)| a * b).sum());
+            }
         }
     });
     let n_exp = s.n_exp as i64;
@@ -624,14 +665,19 @@ fn block(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, xs: &[i64], ys: &mut O
 
     // 9, 10. Product 3, the attention's output, and Quantise.
     let mut o = vec![0i64; tn << dl];
+    // Position after position, each position's values side by side, as crates/model's `mix_row` goes (milestone
+    // M26: the same sums as going value after value over the positions, which reads the values far apart).
     o.par_chunks_mut(1 << dl).enumerate().for_each(|(r, out)| {
         for h in 0..heads {
-            for c in 0..dh {
-                let mut acc = 0i64;
-                for j in 0..=r {
-                    acc += pw[h][r * tn + j] * vv[(j << dl) + h * dh + c];
+            let acc = &mut out[h * dh..(h + 1) * dh];
+            for j in 0..=r {
+                let p = pw[h][r * tn + j];
+                if p != 0 {
+                    let v = &vv[(j << dl) + h * dh..(j << dl) + (h + 1) * dh];
+                    for (dst, &x) in acc.iter_mut().zip(v) {
+                        *dst += p * x;
+                    }
                 }
-                out[h * dh + c] = acc;
             }
         }
     });
@@ -892,6 +938,7 @@ pub fn prepare_with(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], di
     // A mapped store's files are written back, and their pages given back, after each part (`Flush`, milestone
     // M19).
     let cells_flush = cells.flusher();
+    let part_times = std::sync::Mutex::new(vec![std::time::Duration::ZERO; parts]);
     let done: Vec<Done> = {
         let mut held: Vec<Vec<Option<&mut [Gl]>>> = (0..parts).map(|_| (0..owner.len()).map(|_| None).collect()).collect();
         for (k, seg) in cells.all_mut().into_iter().enumerate() {
@@ -900,6 +947,7 @@ pub fn prepare_with(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], di
             }
         }
         let run = |part: usize, segs: Vec<Option<&mut [Gl]>>| -> (Done, Outs) {
+            let began = std::time::Instant::now();
             let mut w = Wr { segs, locs: &locs, cols: &tm0.cols, names: &names };
             let mut out = Outs::new();
             let done = if part == 0 {
@@ -910,6 +958,7 @@ pub fn prepare_with(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], di
             } else {
                 Done::Head(head_part(&mut w, &tm0, im, &ins[s.n_layer], reply, &mut out))
             };
+            part_times.lock().expect("the parts' times")[part] = began.elapsed();
             (done, out)
         };
         if dir.is_none() {
@@ -1031,7 +1080,9 @@ pub fn prepare_with(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], di
     counter.rewritten(&cells, &again);
     cells.release();
     lap("the table of exceptions", &mut times);
-    Ok(Prepared { tm, cells, locs, y: ys, prompt: prompt.to_vec(), reply: reply.to_vec(), logits: logits_w, exceptions, used_rows, times })
+    let name = |part: usize| if part == 0 { "the embedding".to_string() } else if part <= s.n_layer { format!("block {}", part - 1) } else { "the head".to_string() };
+    let parts = part_times.into_inner().expect("the parts' times").into_iter().enumerate().map(|(k, d)| (name(k), d)).collect();
+    Ok(Prepared { tm, cells, locs, y: ys, prompt: prompt.to_vec(), reply: reply.to_vec(), logits: logits_w, exceptions, used_rows, times, parts })
 }
 
 /// The counts of uses of the rows of the table of ranges, `GELU`, the small table and `EXP` made again from

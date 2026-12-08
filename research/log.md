@@ -3496,3 +3496,49 @@ on the same card (`research/runs/M25-card.md`; `python3 -I model/m25_h200.py`).
   note (section 13, with a table of before and after); `plan/DECISIONS.md` (a note under D-025, which decides
   nothing); `docs/05-open-questions.md` (Q26); `BUILDING.md`, `CLAUDE.md`. The README's row of stage 4 is the
   maintainer's to change; it is not changed here.
+
+## 9 Dec 2026: roadmap item 20 set and built (the trees and the witness's products faster on the CPUs)
+
+After M25 the maintainer asked whether the projection of 8 Dec is still in reach, and agreed to go on with the three
+parts that M23 left to the CPUs (the Merkle trees, the witness's cells with the forward pass, the products'
+sumchecks), GPT-2 124M only, with a ceiling of 3 GPU-hours for them. This entry is the work before the card's run;
+the run's entry follows.
+
+- **Found: SP1's permutation takes several states in one call.** Its field has a packed form where the build's CPU
+  has vector instructions, and `Poseidon2` is a permutation of packed states with the same constants
+  (`research/evidence/sp1-findings.md`, H24). `tensor_host::native_many` uses it, and the trees are made with it
+  (`tensor_prove::merkle::Many`, `Tree::new_many`, `pair_tree_many`, `leaves_of_states_many`;
+  `tree_of_states_many`; `CardEngine::trees_with`). On the laptop, where the width is 4, a permutation took 307.2 ns
+  in a call of many and 582.9 ns alone (measured once: `cargo test --release --test many -- --ignored --nocapture`
+  in `crates/tensor-host`, 2^20 states, one thread).
+- **Decided here: the trees stay on the CPUs, with SP1's own permutation.** The other way is the permutation written
+  for the card, its constants read from SP1 at run time. That is new code for the card that only a rented card can
+  check, and it would stand beside SP1's as a second implementation. The packed form is SP1's code and SP1's
+  constants, and the laptop holds it to the plain form. If the trees' time is still large after the card's run, the
+  card's permutation is what is left to try.
+- **Decided here: the rented machine's build is for its own CPU** (`-C target-cpu=native` in `scripts/m20-gpu.sh`,
+  recorded on the BUILD line). Without it an x86-64 build has no packed form. The machine builds no guest, so the
+  flag reaches no guest program. The control, SP1's smallest proof, is built by M5's scripts without the flag, as
+  before.
+- **Found: the witness computed its matrix products in 64-bit loops that the compiler does not turn into vector
+  instructions**, and its mix read each position's values far apart. A sampled profile of the witness on a request
+  of 256 + 256 tokens on the laptop had about four tenths of the samples in them (read once; not a figure of a
+  record). They now go through crates/model's own `linear_rows` and `dot` where 32 bits hold the sums (a row whose
+  entries' sizes sum below 2^24; a head whose largest query, key and width multiply below 2^31), and in 64 bits
+  otherwise; the mix goes position after position. The integers are the same: the witness still compares its
+  residual stream and logits with crates/model's, and the tests hold the proof to the CPU prover's.
+- **Found: a place of a cell was found through a second read of memory** (a box's runs in a vector of their own).
+  The runs are now beside the box (`Locator`, at most four; GPT-2's boxes have at most three).
+- **Decided here: the witness's cells are not moved to the card in this item.** They are the integer model written a
+  third time, for the card, and held to the two others; the products and the place of a cell were cheaper to mend
+  first. What the cells still cost is in the card's record, part by part (`RESULT card_witness_part`).
+- **Not done: the products' sumchecks on the card** (4.6 s in M23's exit test). They read the committed columns at
+  places the card's table has no function for yet.
+- **Checked on the laptop:** `crates/tensor` (the new `tests/trees.rs` holds the trees made many states to a call to
+  the others, digest for digest, with the stand-in), `crates/tensor-card` (both ways of making a tree against the CPU
+  prover's proof, word for word), `crates/tensor-host`'s `tests/many.rs`, and `tensor card-prove` on GPT-2's request
+  of 16 + 16 tokens with the host's table: the proof with the trees many states to a call, the proof with them a
+  state at a time (`single`), and M22's proof of that request are the same bytes.
+- **No guest program changed.** The changes are under `crates/tensor/prove`, `crates/tensor/model-prove`,
+  `crates/tensor-card` and `crates/tensor-host`; the guests reach none of the first three, and the host crate is not
+  a guest. Neither recorded program changed.

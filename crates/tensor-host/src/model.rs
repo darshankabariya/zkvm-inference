@@ -151,6 +151,28 @@ pub fn root(weights: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// `tensor model-witness WEIGHTS REQUEST`: the witness of a request alone, in memory, timed part by part (milestone
+/// M26). It makes no proof, and checks what the witness checks itself: its residual stream and logits against
+/// crates/model's, its reply against the request's.
+pub fn witness_cmd(weights: &str, request_path: &str) -> Result<(), String> {
+    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
+    let bytes = read(weights)?;
+    let q = checked_request(&bytes, request_path)?;
+    let m = int_model(&bytes)?;
+    let rd = RData::new(&bytes, &m)?;
+    let t = q.prompt.len() + q.reply.len();
+    let start = Instant::now();
+    let p = prepare_in(&m, &rd, &q.prompt, &q.reply, None)?;
+    println!("RESULT model_witness_alone T={t} threads={threads} seconds={:.3} peak_rss_MB={:.1}", start.elapsed().as_secs_f64(), mb(peak_rss_bytes()));
+    for (name, d) in &p.times {
+        println!("RESULT model_witness T={t} part=\"{name}\" seconds={:.3}", d.as_secs_f64());
+    }
+    for (name, d) in &p.parts {
+        println!("RESULT model_witness_part T={t} part=\"{name}\" seconds={:.3}", d.as_secs_f64());
+    }
+    Ok(())
+}
+
 /// `tensor model-prove WEIGHTS REQUEST PIECE PROOF CLAIM [STORE]`: the witness, `R`, the proof, the claim's
 /// bytes, and the verifier natively. With `STORE`, a folder, the cells and the products' outputs go to files
 /// there, mapped into memory and removed once mapped (milestone M19).

@@ -20,6 +20,7 @@ use tensor_model_prove::engine::Cpu;
 use tensor_model_prove::prover::{commit_r, prove_with, Params, Proof};
 use tensor_model_prove::witness::{prepare, prepare_with, Prepared, RData};
 use tensor_verify::sponge::stand_in::TestPerm;
+use tensor_verify::sponge::Perm16;
 
 fn root() -> String {
     format!("{}/../..", env!("CARGO_MANIFEST_DIR"))
@@ -73,6 +74,17 @@ fn turn() -> Option<std::sync::MutexGuard<'static, ()>> {
 const WAYS: [(&str, Lay, bool); 3] =
     [("the host's layout", Lay::Host, false), ("the card's layout", Lay::Card, false), ("the card's layout and count", Lay::Card, true)];
 
+/// The stand-in permutation applied to every state of a slice (`tensor_prove::merkle::Many`): with it an engine
+/// makes its trees many states to a call (milestone M26).
+fn many(states: &mut [[u32; 16]]) {
+    for s in states {
+        let mut p = TestPerm::default();
+        *p.state() = *s;
+        p.permute();
+        *s = *p.state();
+    }
+}
+
 /// The witness an engine counted is the CPU's: every cell, every product's output, the exceptions and the rows used.
 fn same_witness(a: &Prepared, b: &Prepared, what: &str) {
     assert_eq!(a.cells.len(), b.cells.len(), "{what}: the segments");
@@ -118,7 +130,9 @@ fn same(bytes: &[u8], prompt: &[u32], r_len: usize, pieces: &[Option<u32>], hold
             for (name, t, way, lay, counts) in runs {
                 // Shown when the test fails: the run that did.
                 println!("the {name}'s table, {way}: {} + {r_len} tokens, piece {piece:?}, hold {hold:?}", prompt.len());
-                let mut eng = CardEngine::with(t, lay);
+                // The card's layout with the trees made many states to a call, the host's a state at a time: both
+                // ways of making a tree are held to the CPU's proof.
+                let mut eng = if lay == Lay::Card { CardEngine::with(t, lay).trees_with(many) } else { CardEngine::with(t, lay) };
                 let own;
                 let witness = if counts {
                     own = prepare_with(&im, &rd, prompt, &reply, None, &mut eng).expect("the witness holds");
