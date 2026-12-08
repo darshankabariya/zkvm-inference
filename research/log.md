@@ -3292,6 +3292,13 @@ three of which never ran (derived); M21's entry gives the two milestones' togeth
   since M16, and M20's list is M16's. M20's bundle had left them out already, so the cards' runs are not touched.
   `scripts/m16-local.sh` had not been run on the laptop, since no file of M16's kit had changed: a new crate changes
   what that kit's test reads.
+- **Found by CI's second run: a race in a test of M5's scripts.** `test_the_samples_of_the_cpus` in
+  `tests/m5/test_scripts.py` read a command's share of 55.6 % where it expects 50.0 %. Its stand-in moved the made-up
+  counters on its own clock, and a step fell between the sampler's read of the machine and its read of the command:
+  10 steps of the command over 9 of the machine. The counters now move inside the stand-in for nvidia-smi, which the
+  sampler calls before it reads them, one step more at each sample, so no step can fall between the two reads. The
+  script (`scripts/m5-gpu-run.sh`) is not changed. The test passed 12 times in 12 on the laptop, with the stand-in run
+  under dash as on CI.
 - **Documents.** The record; `RESULTS.md` (M20's section and row); the roadmap (item 14); the note (section 12);
   `docs/05-open-questions.md` (Q26); `BUILDING.md`, `CLAUDE.md`; `research/evidence/sp1-findings.md` (H22). The
   README's row of stage 4 is the maintainer's to change, as the maintainer decided on 8 Dec 2026; it is not changed
