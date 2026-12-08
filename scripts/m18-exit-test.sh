@@ -10,8 +10,9 @@
 # Prerequisites:       BUILDING.md, "Set up" (SP1's toolchain 6.10.0 and protoc), and scripts/m1-setup.sh, which
 #                      makes the integer weights file out/gpt2-int.bin. The proofs, claims and logs go to out/m18/,
 #                      which git ignores.
-# Run time and memory: about 20 minutes once built, on the laptop of the record (research/runs/M18-model.md), most of
-#                      it the tamper cases' proofs and guest runs; the prover's peak resident memory is in the record.
+# Run time and memory: about 20 minutes once built, on the laptop of the record (research/runs/M18-model.md: 1,202 s),
+#                      most of it the tamper cases' proofs and guest runs (747 s); the prover's peak resident memory
+#                      there was 8.21 GB, at a piece of 2^26.
 #
 # In order: the machine and the tools; the build and the tests of crates/tensor (the slice's, the block's and the
 # whole model's prover and verifier, no SP1); the build of crates/tensor-host, which builds the three guest programs

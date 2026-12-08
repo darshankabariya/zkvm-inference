@@ -1052,7 +1052,7 @@ were not found in what was read; they may well exist elsewhere.
 | SP1's smallest proof on other cards | Q28: measured once on an H200 in M16, 2.669 s |
 | The degree of the extension | Q30 |
 | Cells cut to the weights file, and the width of a cell | Q31 |
-| Boxes for the full requests, and their cost in claims | Q32 |
+| Boxes for the full requests, and their cost in claims: built for a whole request on 8 Dec 2026 (milestone M18); a lookup's leaves still cover its domain's padded side, which M19 decides (section 12) | Q32 |
 | The size of the table of exceptions for real requests | Q33 |
 | Two cheaper forms of the guest's verifier: a wide sum for a row, one update of SHA-256 a row | Q34 |
 | Fewer instances of the lookup argument: built in the slice as one tree on 8 Dec 2026 (section 8). Left open: a prover that skips the leaves left over, and the work of a full request's many segments at the leaves, which section 4 prices by an assumption | Q35 |
@@ -1095,6 +1095,23 @@ One tree an argument, the form the slice's verifier runs since Q35 (section 8), 
 request's gas in. The maintainer decided on 8 Dec 2026 that item 14 builds Q35's form if Q35 worked, and the better of
 the slice's two earlier forms otherwise; it worked (section 8). A full request's arguments have many more segments at
 their leaves than the slice's 25; section 4 prices them by an assumption, and M19 measures them.
+
+### Lookups and boxes, as M18 built them
+
+Milestone M18 built the whole model with boxes, on a request of 16 + 16 tokens
+([`../research/runs/M18-model.md`](../research/runs/M18-model.md)). A committed column holds only its boxes, so the
+request of 512 + 512 tokens is 3,524,378,227 elements in 211 columns of 2^24 (derived, `tensor model-sizes`, from the
+statement as built), against section 2's 3,506,852,864 cells in 210. But a lookup's leaves in its argument's tree
+cover every index of its domain's padded side, with a leaf (0, 1) outside the boxes: at 512 + 512 tokens the statement
+has 5,291,232,453 leaves, where section 3 counts 3,262,477,312 lookups, and the logits' domain alone has 335,544,320,
+more than the 2^28 an argument takes. So the arguments and the gas this section derives from section 3's counts stand
+until M19 derives them again from the statement it proves. M19 lays a lookup's leaves box by box, as section 3 counts
+them, or cuts a domain across arguments; its record says which, and why.
+
+M18's guest reads the model's nine sizes with the claim, builds the statement from them, and commits them after the
+claim and `C`. Section 5 has the identifier fixed by the program; in M18 it is fixed by the program and the sizes the
+guest commits, which whoever reads a proof of GPT-2 124M checks to be GPT-2's. A recorded program of build B may fix
+the sizes, one program a model, as section 5 has it.
 
 ### The shift of Quantise
 

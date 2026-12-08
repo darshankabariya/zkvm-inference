@@ -2996,3 +2996,64 @@ nothing about others). Neither recorded program changed, nor the slice's guest p
 - **Documents.** The record; `RESULTS.md` (M17's section and row); the roadmap (item 14's progress, the list of
   milestones done); Q36; the note (section 11's row of Q36; section 12: the shift of Quantise, and the memory);
   `BUILDING.md`, `crates/README.md`, `CLAUDE.md`, `scripts/test-all.sh` and CI.
+
+## 8 Dec 2026: milestone M18, a whole request of GPT-2 124M with build B (roadmap item 14)
+
+GPT-2 124M's request `tests/requests/gpt2-16x16.txt`, 16 + 16 tokens, with every operation of `SPEC-0003` from the
+embedding to the arg-max, proved with build B on the laptop's CPU at pieces of 2^24 and 2^26, and verified natively and
+in SP1's executor by a guest of its own (`crates/tensor-model-guest`), whose public values begin with the claim of
+`SPEC-0001`, section 10. 0 GPU-hours. Record: `research/runs/M18-model.md`; figures: `python3 -I model/m18_model.py`
+(`tests/stage4/test_m18_model.py`). The exit test passed in 1,202 s, at commit `6e53dfc`: at both pieces the
+witness's residual stream and logits are `crates/model`'s at every position, the reply is the request file's, the
+proof is accepted natively and in the guest for the `R` that `tensor model-root` computes from the weights file, and
+the machine swapped out no page; the 45 tamper cases were refused, each for its reason (which shows that those changes
+were refused, and nothing about others). Neither recorded program changed, nor the slice's or the block's guest
+program, nor `crates/claim`.
+
+- **Built.** `crates/tensor/model` (GPT-2 from a weights file's nine sizes as 198 domains and 102 matrix products, a
+  block's relations `crates/tensor/full`'s unchanged, the embedding's and the logits' with the arg-max new; boxes;
+  `R` of the whole file; the verifier in seven stages on the slice's field, transcript, sumchecks, batching and
+  openings, which did not change; build B's claim), `crates/tensor/model-prove` (the witness from `crates/model`'s
+  primitives, checked against its forward pass; the prover; the tamper cases), `crates/tensor-model-guest`, six
+  commands `tensor model-*`, and `scripts/m18-exit-test.sh`, run by `scripts/test-all.sh` as step 22.
+- **Decided: the statement is built from the weights file's nine sizes**, not from GPT-2 124M's constants. Why: the
+  tests run the same code on the synthetic models of `tests/fixtures/`, and synth-b's `n_embd` of 24, `d_mlp` of 40
+  and vocabulary of 48 are cut into boxes as GPT-2's 768, 3,072 and 50,257 are, so the tests reach the boxes. The
+  guest reads the sizes with the claim and commits them after it and `C`: section 5 of the note has the identifier
+  fixed by the program, and here it is fixed by the program and the sizes in the public values, which whoever reads a
+  proof of GPT-2 124M checks to be GPT-2's. A recorded program of build B may fix them, one program a model. Section
+  12 of the note says so.
+- **Decided: the public values are the claim's bytes, then `C`, then the nine sizes.** Why: the exit test asks that
+  they begin with the claim, byte for byte; `C`, the root of the request's commitment, says which proof was verified,
+  as M17's guest committed it.
+- **Decided: two pieces, 2^24 and 2^26.** Why: 2^26 is the laptop's piece in the plan (the note, section 12), which
+  at 16 + 16 tokens makes two arguments; 2^24 makes five, so the exit test shows the arguments' sums adding up over
+  more than two trees. The tamper cases run at 2^24.
+- **Decided: no codeword is held between the commitments and the openings.** The trees of `R` and of the request are
+  kept without their codewords, each opening encodes its columns again, and the batching runs in two passes. Why: the
+  codewords are twice the columns (rate 1/2), and the plan's section 12 already has the full request's prover hold no
+  codeword whole; doing so in M18 is a first step of M19's prover. The price is time in the two openings (their
+  phases in the record).
+- **Decided: the witness's tamper cases change values where the residual is not clamped.** Why: where a residual is
+  clamped, its exception follows its input, so a changed input there changes an exception the table of exceptions no
+  longer holds, and the lookup argument refuses the change before the check the case aims at. The cases pick an index
+  whose next residual is not clamped. Found while writing them: the first choice of the case "residual" was refused
+  by the lookup argument for that reason.
+- **Found: the guest's stage "claim" is 27 % of its gas** (derived, at both pieces): 48,318,533 PGU (measured) for
+  reading the claim and building GPT-2's statement from the sizes, with the statement's own check (`Circuit::check`);
+  natively the building takes 2.1 to 2.5 ms (measured, the record). The check stays: it holds the statement the guest
+  builds to the rules the verifier relies on (each box of a column over each of its variables once, the indicator of a
+  domain's boxes a product of factors over disjoint variables, each input over its domain's variables, each product an
+  input of its domain once, the operands of the sizes their slots give). A cheaper construction, one block's domains
+  built once for the twelve, is left to M19 if its gas matters there.
+- **Found: what M19 must change** (derived by `tensor model-sizes`, from the statement as built). A lookup's leaves in
+  its argument's tree cover every index of its domain's padded side, a leaf (0, 1) outside the boxes. At 512 + 512
+  tokens that makes 5,291,232,453 leaves, where section 3 of the note counts 3,262,477,312 lookups, and the logits'
+  domain alone has 335,544,320, more than the 2^28 an argument takes, so no piece holds the model. The request is
+  3,524,378,227 elements in 211 columns of 2^24, where section 2 counts 3,506,852,864 cells in 210. So the plan's
+  arguments (53 at 2^26 on the laptop, 14 at 2^28 on the cards) and the gas derived from them stand until M19 derives
+  them again from the statement it proves; M19 lays a lookup's leaves box by box, as section 3 counts them, or cuts a
+  domain across arguments, and holds the request's columns one phase at a time. The note's section 12 says so.
+- **Documents.** The record; `RESULTS.md` (M18's section and row); the roadmap (item 14's progress, the list of
+  milestones done); Q29 and Q32; the note (sections 11 and 12); `BUILDING.md`, `crates/README.md`, `CLAUDE.md`,
+  `scripts/test-all.sh` and CI.
