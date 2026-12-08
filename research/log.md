@@ -2903,3 +2903,44 @@ names GPT-2 124M's full request first and Gemma 3 270M's after it.
 - **Open:** a prover that skips the padding; the work of a full request's segments, priced by an assumption; a
   tamper case of a lookup into one table paid by a row of another, which is what the tags are for and which no case
   tried. No security claim: nothing here says that the tags or the tree are sound.
+
+## 8 Dec 2026: the plan of roadmap items 14 and 15, GPT-2 124M's full request with build B
+
+The plan the maintainer asked for before items 14 and 15 are built (0 GPU-hours): section 12 of
+`docs/07-stage4-build-b.md`, its figures from a new script, `python3 -I model/item14_plan.py` (derived and projected;
+`--check` holds the section to it; `tests/stage4/test_item14_plan.py`), and the roadmap's items 14 and 15.
+
+- **Decided: five milestones.** M17, one block of GPT-2 124M on the laptop; M18, the whole model on the request of
+  16 + 16 tokens, with boxes (Q32), `R` of the whole weights file (Q29) and the claim of build B (`SPEC-0001`, section
+  10); M19, the full request of 512 + 512 tokens on the laptop's CPU; M20, the same on one L40S with the prover's
+  passes on the card and SP1's proof of the guest's run; M21, item 15 on one H200 with the prover bound to 15 CPUs.
+  Why this order: each step adds one kind of risk to a thing already verified. A block has every kind of operation
+  the slice lacks (norms, attention, softmax, the residuals); the rest of the model, the claim and `R` are smaller
+  and need the block; memory is the full request's alone; the cards come last, so that no card waits on a bug the
+  laptop could have found.
+- **Decided: the proof names the piece of a lookup argument.** Section 3 fixed it at 2^28 lookups for one format on
+  both cards. The laptop's 25.8 GB (measured) does not hold an argument of 2^28 beside the cells at the note's
+  allowance of 96 bytes a lookup and its reserve of 4 GB (derived); 2^26 is the largest it holds. Fixing 2^26 on every
+  machine would raise the cards' gas by 1.28 times and move every deciding figure of the note; naming the piece in
+  the proof keeps the cards at 2^28 and the note's figures, and one guest program verifies the proofs of all three
+  machines. The laptop's proof costs the guest 1.35 x 10^8 PGU (projected) and enters no multiple of serving. No
+  recorded decision fixed the piece; section 3 now says that the proof names it.
+- **Decided: the claim of build B is written in the tensor workspace**, not in `crates/claim`, which both recorded
+  programs build from: the maintainer asked for a way that leaves those crates unchanged. It is the encoding of
+  `SPEC-0001`, section 9, with version 3, a new mode and `R`; a test holds its bytes to those `crates/claim` writes,
+  field by field. If that cannot be done, the work stops for the maintainer.
+- **Memory** (derived). The slice's prover holds the whole proof at once: at its bytes a cell (148, from the
+  footprint of the run after Q35), a full request would hold 521 GB. The prover of M19 holds the cells (7.01 GB),
+  SHA-256's state of each row while the columns are hashed one at a time (3.22 GB), the two Merkle trees (2.15 GB
+  each), and one lookup argument at a time; the largest phase, an argument of 2^26 lookups, 17.8 GB of the 21.8 GB
+  the laptop leaves beside the reserve. The allowance a lookup is an assumption, which M19 measures.
+- **Projected:** the laptop's proof of a full request, 17 minutes (each phase of the slice's run at 1,024 positions
+  after Q35 times its count's growth), under the 4 hours a local run may take; the card runs, 1.29 GPU-hours on the
+  L40S and 1.87 on the H200, 3.2 of the cap of 10, each M16's hours on that card plus the laptop's 17 minutes as an
+  allowance for the proof, three attempts each (assumptions).
+- **Stop rules** beside B's: a reply that differs from today's (no card until the cause is found); a value the design
+  does not allow; a laptop that cannot prove the full request without swapping even with pieces of 2^20; a card whose
+  passes do not give the CPU prover's proof after one fix there; and the maintainer's own (the cap, the recorded
+  programs).
+- **Documents.** The note (section 3's last sentence, section 12), the roadmap's items 14 and 15, Q29, Q32 and Q36,
+  `BUILDING.md`; `scripts/test-all.sh` and CI run the script's check and its tests.
