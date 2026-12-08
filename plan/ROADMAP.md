@@ -1,6 +1,9 @@
 # Roadmap
 
-**Last reviewed: 8 Dec 2026**, after the maintainer set items 16 to 19, which move into Now: build B's proof of GPT-2
+**Last reviewed: 8 Dec 2026**, after item 16 was done (milestone M22): on one rented L40S, in M20's way, the card
+worked for 4.2 % of the request's time and the CPUs for 94.0 %, and the zero-checks' time was the CPUs laying the
+lookups' inputs out; read on the card, the same request took 79.454 s where M20's way took 397.317 s, the proof the
+same bytes. Before that, the same day, the maintainer set items 16 to 19, which moved into Now: build B's proof of GPT-2
 124M's full request made faster on the card, in four steps, each a milestone from M22 on: where the card's time goes
 (16), the work on the CPUs moved onto the card (17), a smaller step for SP1 (18), and serving measured on an H200
 (19); GPT-2 124M only, a cap of 4 GPU-hours for the four together, a ceiling and not a budget (`DECISIONS.md`,
@@ -306,7 +309,14 @@ M20's (derived), of the cap of 10.
 - *Stop rule:* item 14's.
 - *GPU-hours cap:* item 14's: 10 for the two together.
 
-**16. Where the card's time goes** (D-025; set by the maintainer on 8 Dec 2026; milestone M22).
+**16. Where the card's time goes** (D-025; set by the maintainer on 8 Dec 2026; milestone M22). **Done, 8 Dec
+2026** ([`research/runs/M22-card.md`](../research/runs/M22-card.md), `python3 -I model/m22_card.py`): on one rented
+L40S, with every function of the card's table timed, M20's way took 397.317 s, of which the card's work 16.520 s
+(4.2 %), the moving of data 7.143 s and the host's work 373.587 s (94.0 %) (measured; the split derived). The
+zero-checks' 116.275 s were the CPUs laying each domain's inputs out from the committed cells (99.952 s) and the
+boxes' values (7.211 s). With the inputs read on the card the same request took 79.454 s, the proof the same bytes,
+which are M20's. No timer changed a byte. The first machine stopped at the card's check before any time was taken;
+the card's table now takes one caller at a time. 0.875 GPU-hours on two machines (derived), of the cap of 4.
 - *Goal:* each phase of build B's proof of GPT-2 124M's full request split into the card's work, the host's work and
   the waits, kernel by kernel where it matters, without a change to the proof's bytes; and the cause of the
   zero-checks' time found, and fixed where it can be. M20 timed each phase as a whole: the zero-checks took 115.810 s
@@ -451,7 +461,7 @@ Smaller items, not scheduled, each with its reason in the record named:
 
 Nothing yet.
 
-## Done: milestones M0 to M21
+## Done: milestones M0 to M22
 
 The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`); see
 [`BUILD-PLAN.md`](BUILD-PLAN.md). Results are in [`RESULTS.md`](../RESULTS.md).
@@ -481,6 +491,7 @@ The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`)
 | M19 | GPT-2 124M's full request of 512 + 512 tokens with build B, proved on a CPU and verified in SP1's guest; a domain cut across lookup arguments, the cells in mapped files (item 14, Q32, Q36) | in a private copy | [`M19-full.md`](../research/runs/M19-full.md) |
 | M20 | GPT-2 124M's full request with build B on one L40S, the prover's passes on the card and SP1's proof of the guest's run made on the card (item 14) | in a private copy | [`M20-card.md`](../research/runs/M20-card.md) |
 | M21 | GPT-2 124M's full request with build B on one H200, with M20's code, the prover bound to 15 CPUs (item 15) | in a private copy | [`M21-card.md`](../research/runs/M21-card.md) |
+| M22 | Where the card's time goes: each function of the card's table timed on one L40S, in M20's way and with the lookups' inputs read on the card (item 16) | in a private copy | [`M22-card.md`](../research/runs/M22-card.md) |
 
 Also: #1 split research from planning; #14 the README made a short overview; #28 the README written for strangers
 (D-021, D-022); #29 the clean-up before going public; #30 the last edits before the release. Before the milestones: the baseline, designs and prior art were collected (20 Nov 2026) and one

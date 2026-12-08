@@ -59,7 +59,7 @@ jobs:
             "model/m12_stage2.py --proofs" "model/m13_precompile.py" "model/m14_verifier.py" "model/m15_slice.py" \
             "model/m15_slice.py research/runs/M15-q34-rerun.md" "model/m15_slice.py research/runs/M15-review-rerun.md" \
             "model/m15_slice.py research/runs/M15-q35-rerun.md" "model/m17_block.py" "model/m18_model.py" \
-            "model/m19_full.py" "model/m20_card.py" \
+            "model/m19_full.py" "model/m20_card.py" "model/m22_card.py" \
             "model/stage4_b.py --check" \
             "model/m16_cards.py" \
             "model/item14_plan.py --check" \
