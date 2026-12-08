@@ -22,6 +22,7 @@ extern "C" {
                        dpow: *const u64, num: *mut u64, den: *mut u64, cap: u32) -> u32;
     fn card_table_size() -> u64;
     fn cardh_table() -> *const Table;
+    fn cardh_poison(on: u32);
 }
 
 #[cfg(feature = "cuda")]
@@ -204,6 +205,13 @@ pub fn host() -> &'static Table {
         assert_eq!(card_table_size() as usize, core::mem::size_of::<Table>(), "the C table is the Rust one");
         &*cardh_table()
     }
+}
+
+/// The host's table fills each buffer with a pattern when it is made and again when it is freed, as a card's memory
+/// holds what was there before: a pass that reads what it never wrote then differs on the host too. For the tests.
+pub fn host_poison(on: bool) {
+    // SAFETY: sets a flag of the host's build.
+    unsafe { cardh_poison(on as u32) }
 }
 
 /// The card's build of the table (NVIDIA's compiler, a card).

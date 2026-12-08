@@ -196,16 +196,21 @@ def print_plan():
     return plan
 
 
-def ledger():
-    out = []
-    for path in LEDGER:
-        if os.path.exists(path):
-            out += [(os.path.relpath(path, ROOT),) + m for m in M20.machines(path)]
+def ledger(paths=()):
+    """[(record, card, seconds, run)] of every machine of the records given and of the records of items 16 to 19
+    there are."""
+    out, seen = [], set()
+    for path in list(paths) + LEDGER:
+        real = os.path.realpath(path)
+        if real in seen or not os.path.exists(path):
+            continue
+        seen.add(real)
+        out += [(os.path.relpath(path, ROOT),) + m for m in M20.machines(path)]
     return out
 
 
-def print_ledger(extra=None):
-    rented = ledger()
+def print_ledger(extra=None, paths=()):
+    rented = ledger(paths)
     used = sum(s for _, _, s, _ in rented) / 3600
     parts = "; ".join(f"{card} {s / 3600:.3f} ({run}, {rec})" for rec, card, s, run in rented) or "none yet"
     print(f"== GPU-hours of items 16 to 19 (derived from the records' MACHINE lines: each machine from its creation "
@@ -237,6 +242,8 @@ def report(path):
     old_path = M20.RECORDS["L40S"]
     old = M20.check(M20.parse(old_path), old_path)
     ox = M20.figures(old)
+    bytes_are = ("the bytes of M20's proof (its SHA-256)" if p["proof_sha256"] == old["prove"]["proof_sha256"]
+                 else "NOT the bytes of M20's proof")
     ratio, sentence = M20.control(word, f["smallest"])
     oratio, _ = M20.control(word, old["smallest"])
     c = rec["card"]
@@ -245,7 +252,8 @@ def report(path):
     print(f"   the exit test (the lookups' inputs laid out on the {p['lay']}, {p['recounted']} domains counted again "
           f"on the CPUs): the witness {float(p['witness_s']):.3f} s, the proof {float(p['proof_s']):.3f} s, SP1's "
           f"compressed proof {x['sp1']:.3f} s: {x['total']:.3f} s (measured); the proof {int(p['proof_bytes']):,d} "
-          f"bytes, accepted natively, SP1's proof VERIFIED on the card's machine and on the laptop; the card's peak "
+          f"bytes, {bytes_are}, "
+          f"accepted natively, SP1's proof VERIFIED on the card's machine and on the laptop; the card's peak "
           f"{float(p['card_peak_MB']):,.0f} MB of {float(p['card_memory_MB']):,.0f} MB, the process's "
           f"{float(p['peak_rss_MB']):,.1f} MB")
     print("   the witness (measured): " + "; ".join(f"{w['part']} {float(w['seconds']):.3f} s" for w in f["witness"]))
@@ -324,7 +332,7 @@ def main(argv):
     else:
         print(f"== no record yet ({os.path.relpath(path, ROOT)})")
     print_plan()
-    print_ledger()
+    print_ledger(paths=[path])
     return 0
 
 

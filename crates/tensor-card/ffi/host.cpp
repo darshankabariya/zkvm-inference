@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <atomic>
+
 #include <vector>
 
 #include "card/api.h"
@@ -71,8 +73,26 @@ u32 card_leaves(u32 id, u32 bits, u64 a, u64 b, const u64* v, u32 n_in, const u6
 
 }  // extern "C"
 
-static void* cardh_alloc(u64 bytes) { return malloc(bytes > 0 ? bytes : 8); }
-static void cardh_free(void* p) { free(p); }
+// A card hands out memory that holds whatever was there, and takes back memory that the next buffer may get at
+// once; a host's large buffers come zeroed, and a freed one often keeps its bytes for a while. After
+// `cardh_poison(1)` (the tests of crates/tensor-card call it) every buffer of the host's table is filled with a
+// pattern when it is made and again when it is freed, so that a pass that reads what it never wrote, or what it
+// gave back, differs on the host as it would on a card. Each buffer keeps its size in two words before it.
+static std::atomic<bool> g_poison{false};
+extern "C" void cardh_poison(uint32_t on) { g_poison.store(on != 0); }
+static void* cardh_alloc(u64 bytes) {
+    u64 n = bytes > 0 ? bytes : 8;
+    u64* p = static_cast<u64*>(malloc(n + 16));
+    p[0] = n;
+    if (g_poison.load()) memset(p + 2, 0xA5, n);
+    return p + 2;
+}
+static void cardh_free(void* p) {
+    if (p == nullptr) return;
+    u64* q = static_cast<u64*>(p) - 2;
+    if (g_poison.load()) memset(p, 0x5A, q[0]);
+    free(q);
+}
 static void cardh_put(void* dev, const void* host, u64 bytes) { memcpy(dev, host, bytes); }
 static void cardh_get(void* host, const void* dev, u64 bytes) { memcpy(host, dev, bytes); }
 static void cardh_copy(void* dst, const void* src, u64 bytes) { memmove(dst, src, bytes); }

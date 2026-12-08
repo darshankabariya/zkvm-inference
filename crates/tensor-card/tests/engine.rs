@@ -60,6 +60,15 @@ fn tables() -> Vec<(&'static str, &'static Table)> {
     t
 }
 
+/// Before a test's first call of a table: the host's table fills its buffers with a pattern, as a card's memory
+/// holds what was there before; and on a card the tests take turns, as the prover is the card's one caller (until
+/// milestone M22 the two ran at once there, and the card's table kept its scratch buffers for one caller).
+fn turn() -> Option<std::sync::MutexGuard<'static, ()>> {
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    tensor_card::host_poison(true);
+    cfg!(feature = "cuda").then(|| TURN.lock().unwrap_or_else(|e| e.into_inner()))
+}
+
 /// The three ways an engine is run: who lays the inputs out, and whether the engine counts for the witness.
 const WAYS: [(&str, Lay, bool); 3] =
     [("the host's layout", Lay::Host, false), ("the card's layout", Lay::Card, false), ("the card's layout and count", Lay::Card, true)];
@@ -107,6 +116,8 @@ fn same(bytes: &[u8], prompt: &[u32], r_len: usize, pieces: &[Option<u32>], hold
                 }
             }
             for (name, t, way, lay, counts) in runs {
+                // Shown when the test fails: the run that did.
+                println!("the {name}'s table, {way}: {} + {r_len} tokens, piece {piece:?}, hold {hold:?}", prompt.len());
                 let mut eng = CardEngine::with(t, lay);
                 let own;
                 let witness = if counts {
@@ -132,6 +143,7 @@ fn same(bytes: &[u8], prompt: &[u32], r_len: usize, pieces: &[Option<u32>], hold
 
 #[test]
 fn the_tables_passes_give_the_cpus_proof_on_the_synthetic_models() {
+    let _turn = turn();
     let mut n = 0;
     for (file, p, r) in [("synth-a.bin", 4, 4), ("synth-b.bin", 8, 8), ("synth-b.bin", 1, 1)] {
         let bytes = fixture(file);
@@ -160,6 +172,7 @@ fn the_tables_passes_give_the_cpus_proof_on_the_synthetic_models() {
 /// weights file exists (`scripts/m1-setup.sh`), as `tests/requests/gpt2-16x16.txt` gives it.
 #[test]
 fn the_tables_passes_give_the_cpus_proof_on_gpt2_at_16_and_16() {
+    let _turn = turn();
     let path = format!("{}/out/gpt2-int.bin", root());
     let Ok(bytes) = std::fs::read(&path) else {
         eprintln!("skipped: no {path}");

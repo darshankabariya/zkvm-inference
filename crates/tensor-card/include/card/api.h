@@ -169,6 +169,8 @@ typedef struct {
 
 // The host's build, and the card's.
 const CardTable* cardh_table(void);
+// The host's table fills each buffer with a pattern when it is made and when it is freed (ffi/host.cpp).
+void cardh_poison(uint32_t on);
 const CardTable* cardd_table(void);
 
 #ifdef __cplusplus
