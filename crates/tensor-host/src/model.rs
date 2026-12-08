@@ -92,19 +92,19 @@ pub fn public_values(claim: &[u8], c: &[u8], s: &Sizes) -> Vec<u8> {
     out
 }
 
-fn read(path: &str) -> Result<Vec<u8>, String> {
+pub(crate) fn read(path: &str) -> Result<Vec<u8>, String> {
     std::fs::read(path).map_err(|e| format!("{path}: {e}"))
 }
 
-fn int_model(bytes: &[u8]) -> Result<IntModel<'_>, String> {
+pub(crate) fn int_model(bytes: &[u8]) -> Result<IntModel<'_>, String> {
     IntModel::new(bytes).map_err(|e| format!("the weights file: {e:?}"))
 }
 
-fn mb(bytes: u64) -> f64 {
+pub(crate) fn mb(bytes: u64) -> f64 {
     bytes as f64 / 1e6
 }
 
-fn piece_of(s: &str) -> Result<u32, String> {
+pub(crate) fn piece_of(s: &str) -> Result<u32, String> {
     let p: u32 = s.parse().map_err(|e| format!("{s}: {e}"))?;
     if p > PIECE_MAX {
         return Err(format!("a piece of 2^{p}: at most 2^{PIECE_MAX}"));
@@ -114,7 +114,7 @@ fn piece_of(s: &str) -> Result<u32, String> {
 
 /// A request file checked against the weights file: its commitment is the file's SHA-256, its semantics
 /// identifier this build's.
-fn checked_request(bytes: &[u8], path: &str) -> Result<Request, String> {
+pub(crate) fn checked_request(bytes: &[u8], path: &str) -> Result<Request, String> {
     let q = request(&String::from_utf8(read(path)?).map_err(|e| e.to_string())?)?;
     let h = hex(&Sha256::digest(bytes));
     if q.commitment != h {
@@ -194,6 +194,9 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
     }
     let (pn, rn) = (q.prompt.len(), q.reply.len());
     let t = pn + rn;
+    for (name, d) in &p.times {
+        println!("RESULT model_witness T={t} piece={piece} part=\"{name}\" seconds={:.3}", d.as_secs_f64());
+    }
     for (name, d) in &proof.times {
         println!("RESULT model_phase T={t} piece={piece} phase=\"{name}\" seconds={:.3}", d.as_secs_f64());
     }

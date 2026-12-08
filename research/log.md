@@ -3210,3 +3210,96 @@ and the six runs before it are below).
   line does not stop items 14 and 15. The gas at the cards' piece of 2^28, 27 arguments, is M20's to measure.
 - **Documents.** The record; `RESULTS.md` (M19's section and row); the roadmap; the note (sections 11 and 12);
   `docs/05-open-questions.md`; `BUILDING.md`, `crates/README.md`, `CLAUDE.md`, `scripts/test-all.sh` and CI.
+
+## 8 Dec 2026: milestone M20, GPT-2 124M's full request with build B on one L40S (roadmap item 14)
+
+GPT-2 124M's full request `tests/requests/gpt2-512x512.txt`, 512 + 512 tokens, proved with build B on one rented
+L40S: the passes of the prover on the card (`crates/tensor-card`), the witness and the rest on 15 of the machine's
+CPUs, at a piece of 2^28; then SP1's compressed proof of the whole request's verifier (M19's guest program, unchanged)
+made on the same card and verified on the laptop with SP1 6.10.0's verifier. The H200 of item 15 ran first with the
+same code (M21, the next entry). Record: `research/runs/M20-card.md`; figures: `python3 -I model/m20_card.py`
+(`tests/stage4/test_m20_card.py`). The exit test passed on the card, items 1, 2, 3, 5 and 7 (items 4 and 6
+are M19's): the request in 395.376 s, 438.555 s with SP1's compressed proof, 16,575 times the serving time of
+M12's third machine (derived), with the control at 0.999 times that machine's. 0.972 GPU-hours on four machines,
+three of which never ran (derived); M21's entry gives the two milestones' together.
+
+- **Built.** `crates/tensor-card`, a workspace of its own without SP1: the passes of the whole request's prover that
+  a card takes, as one table of functions (`include/card/api.h`) given by the host's build (`ffi/host.cpp`, C++
+  through `cc`) and by the card's (`cuda/card.cu`, NVIDIA's compiler, the feature `cuda`, on a rented machine only),
+  from the same source (`include/card/`, on the field of `crates/tensor-gpu/include/zk/`, which it does not change);
+  `CardEngine`, the prover's passes made of the table's functions. In `crates/tensor/model-prove`: the trait `Engine`
+  (`engine.rs`), whose `Cpu` is the prover's own passes, unchanged, and `prove_with`; the witness's parts (the
+  embedding, each block, the head) at once when the store is in memory. In `crates/tensor-host`: `tensor
+  card-prove`, `card-sp1-prove` and `card-sp1-verify` (features `card-host`, `card`, `cuda`). The kit:
+  `scripts/m20-paths.sh`, `m20-bundle.sh`, `m20-gpu.sh`, `m20-local.sh`, `tests/m20/test_scripts.py`,
+  `model/m20_card.py`, `tests/stage4/test_m20_card.py`. Neither recorded program changed, nor any guest program.
+- **Decided: the card's passes behind a trait, the CPU's passes its first engine, unchanged.** Why: the CPU prover's
+  proof is the reference; the card's check holds a proof made with the card's functions to it, word for word
+  (`crates/tensor-card/tests/engine.rs`), on the host's build on the laptop and on the card's on the rented machine
+  before any time is taken.
+- **Decided: one source for the host's build and the card's.** Why: the laptop has no card; the host's build runs the
+  same functions through the same table, so every pass but the card's memory and launches is tested on the laptop.
+- **Decided: on the card's machine the store is in memory and the witness's parts run at once.** Why: the machine's
+  memory holds the request's cells; on the laptop, which does not, the parts run one at a time with M19's mapped
+  store.
+- **Decided: nvcc builds the card's code once before M5's set-up**, apart from cargo's build. Why: the card's code had
+  never been through nvcc before the rental; an error then costs minutes of the machine, not the set-up's. It went
+  through for `sm_89` and `sm_90` at the first try, and nvcc printed nothing. In cargo's build the host's C++
+  compiler warns that it ignores the `#pragma unroll` lines of `crates/tensor-gpu/include/zk/sha256.cuh`, which are
+  for the card.
+- **Decided: item 15 before item 14's card.** No L40S could be had on 8 Dec between 10:06 and 10:52 UTC: one machine
+  never started and was released after 22 minutes, and two more were refused for want of free cards before they were
+  scheduled. An H200 could be had at once. The order changes nothing either milestone measures: the card's check
+  runs first on whichever card comes first. This L40S was rented at 11:57 UTC, once the H200's run had ended.
+- **Found: the bundle lacked a file that a manifest of it declares.** On the second H200 the build stopped at once:
+  `crates/tensor/prove/Cargo.toml` declares the example `counts`, and cargo refuses a manifest whose declared file is
+  missing, even when it builds no example. No cargo runs in the stand-ins of `tests/m20/test_scripts.py`, so they could
+  not show it. Fixed (`d806630`): `scripts/m20-paths.sh` holds `crates/tensor/prove/examples`; the test checks that
+  every target a manifest of the bundle declares has its file there, and it failed on the old list; and
+  `scripts/m20-bundle.sh` rehearses the machine's build from the archive alone, offline, with the host's build of the
+  card's passes, and checks that it prints the bundle's line of the whole request's verifier. The rehearsal's first
+  form set cargo's target folder, and SP1's build then looked for the guest program files there and not where the
+  machine puts them: it builds as the machine does now.
+- **Found: the version a proof of SP1 6.10.0 carries is `v6.1.0`,** SP1's circuit version, which its verifier
+  compares with its own before it reads the proof (`research/evidence/sp1-findings.md`, H22). `model/m20_card.py`
+  had expected the crates' 6.10.0 there; it requires `v6.1.0` now.
+- **Found: the full request on the L40S.** The witness took 130.007 s and the proof 265.368 s, 395.376 s, and SP1's
+  compressed proof of the guest's run 43.179 s on the card: 438.555 s in all, 16,575 times the serving time of a reply
+  on M12's third machine, 0.026460 GPU-seconds (measured there with vLLM); the control, SP1's smallest compressed
+  proof, took 1.604 s here and 1.606 s there, 0.999 times (derived). That is over the goal of 10,000 times and under
+  B's line of 20,000: B's stop rule, which needs every card timed over the line, is not met. The tensor proof, 27
+  lookup arguments at a piece of 2^28 with one sumcheck of a cut domain, 6,295,904 bytes, was accepted natively in
+  0.254 s; SP1's compressed proof, 1,276,835 bytes, was VERIFIED on the machine and on the laptop. The card's peak
+  memory was 32,883 MB of 47,676 MB.
+- **Found: two thirds of the time on the CPUs.** 261.275 s, 66.1 % of the witness and the proof, was work on the
+  machine's CPUs: the witness, whose largest part is the uses of the tables' rows (101.899 s), and the host's work
+  inside the card's passes, whose largest part is laying out the inputs each lookup argument's leaves read (87.907 s).
+  The rest, 134.101 s, is the card's work, what waits for it, and the CPUs' work that the passes do not time apart.
+  How much of the CPUs' part a card would take was not measured.
+- **Found: beside the projections.** M16's projection for an L40S, in the same form, put the tensor proof at 15.57 s,
+  SP1's own part at 13.91 s and the multiple at 1,114 times serving (projected): here 25.4, 3.10 and 14.9 times those,
+  on a machine whose control took 0.897 times M16's L40S's. M16's bench timed the card's passes alone, on synthetic
+  input, and put the witness and what it did not time on the card at the serving run's share of the card's peak
+  rates, which was an assumption; here the witness and part of each pass ran on the CPUs. Item 14's plan at 2^28
+  counted 14 lookup arguments (projected): 27 here, as M19 found.
+- **Found: the verifier's gas at the cards' piece**, in one tree a lookup argument at 2^28: 238,388,162 PGU as SP1
+  reports it, 247,129,191 with the input rows (derived), 0.82 of D-024's line in that form and at that piece, and 2.35
+  times the plan's projection there, 105,341,437 PGU. As the maintainer decided on 8 Dec 2026, D-024's line does not
+  stop items 14 and 15.
+- **Found by CI: M16's kit did not leave out M20's files.** `tests/m16/test_scripts.py` refused M16's bundle of M5's
+  files, which kept `crates/tensor-card`, new in M20, whose manifest depends on `crates/tensor/verify`, which that
+  bundle leaves out. M20's files are now in M16's list (`scripts/m16-paths.sh`), as each milestone's files have been
+  since M16, and M20's list is M16's. M20's bundle had left them out already, so the cards' runs are not touched.
+  `scripts/m16-local.sh` had not been run on the laptop, since no file of M16's kit had changed: a new crate changes
+  what that kit's test reads.
+- **Found by CI's second run: a race in a test of M5's scripts.** `test_the_samples_of_the_cpus` in
+  `tests/m5/test_scripts.py` read a command's share of 55.6 % where it expects 50.0 %. Its stand-in moved the made-up
+  counters on its own clock, and a step fell between the sampler's read of the machine and its read of the command:
+  10 steps of the command over 9 of the machine. The counters now move inside the stand-in for nvidia-smi, which the
+  sampler calls before it reads them, one step more at each sample, so no step can fall between the two reads. The
+  script (`scripts/m5-gpu-run.sh`) is not changed. The test passed 12 times in 12 on the laptop, with the stand-in run
+  under dash as on CI.
+- **Documents.** The record; `RESULTS.md` (M20's section and row); the roadmap (item 14); the note (section 12);
+  `docs/05-open-questions.md` (Q26); `BUILDING.md`, `CLAUDE.md`; `research/evidence/sp1-findings.md` (H22). The
+  README's row of stage 4 is the maintainer's to change, as the maintainer decided on 8 Dec 2026; it is not changed
+  here.

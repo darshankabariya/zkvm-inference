@@ -224,6 +224,9 @@ pub struct Prepared {
     /// The distinct exceptions, and the rows of each table used at least once.
     pub exceptions: usize,
     pub used_rows: [usize; 5],
+    /// The time of each part of [`prepare_in`] (milestone M20): crates/model's forward pass, the cells and the
+    /// products' outputs, the uses of the tables' rows, the table of exceptions.
+    pub times: Vec<(&'static str, std::time::Duration)>,
 }
 
 impl Prepared {
@@ -239,7 +242,9 @@ const TWO63: i128 = 1 << 63;
 /// The columns as the witness writes them: by domain and by column of the domain's kind, at a place of the
 /// column; a value outside the column's boxes must be zero, and is not written.
 pub struct Wr<'a> {
-    pub segs: Vec<&'a mut [Gl]>,
+    /// The segments this writer may write (milestone M20: each part of the witness holds those of the columns it
+    /// writes, and the parts run at once); `None` for the others.
+    pub segs: Vec<Option<&'a mut [Gl]>>,
     pub locs: &'a [Locator],
     pub cols: &'a [Vec<usize>],
     pub names: &'a [&'static str],
@@ -249,7 +254,10 @@ impl Wr<'_> {
     #[inline(always)]
     fn put(&mut self, col: usize, at: usize, v: Gl) {
         match self.locs[col].find(at) {
-            Some((s, k)) => self.segs[s][k] = v,
+            Some((s, k)) => match &mut self.segs[s] {
+                Some(seg) => seg[k] = v,
+                None => panic!("witness: a column of {} written by a part that does not hold it", self.names[col]),
+            },
             None => assert!(v == Gl::ZERO, "witness: a value outside the boxes of a column of {}", self.names[col]),
         }
     }
@@ -460,8 +468,11 @@ fn residual(w: &mut Wr, dd: usize, s: &Sizes, xs: &[i64], y: &[i64], m: &[i32], 
     out
 }
 
+/// The products' outputs a part of the witness makes: each product's index and its output.
+type Outs = Vec<(usize, Vec<Gl>)>;
+
 /// The embedding (`SPEC-0003`, 4.2): its columns, its two products' outputs, the residual stream after it.
-fn embedding(w: &mut Wr, tm: &Model, im: &IntModel, tokens: &[u32], ys: &mut Store) -> Vec<i64> {
+fn embedding(w: &mut Wr, tm: &Model, im: &IntModel, tokens: &[u32], ys: &mut Outs) -> Vec<i64> {
     let s = &tm.sizes;
     let (d, dl) = (s.d, s.d_log());
     let ww = &im.w;
@@ -490,13 +501,13 @@ fn embedding(w: &mut Wr, tm: &Model, im: &IntModel, tokens: &[u32], ys: &mut Sto
             x[t * d + j] = o;
         }
     }
-    ys.put(tm.at.y1, y1);
-    ys.put(tm.at.y2, y2);
+    ys.push((tm.at.y1, y1));
+    ys.push((tm.at.y2, y2));
     x
 }
 
 /// Block `l` on its input `xs`: its columns and its products' outputs. Returns its two outputs.
-fn block(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, xs: &[i64], ys: &mut Store) -> (Vec<i64>, Vec<i64>) {
+fn block(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, xs: &[i64], ys: &mut Outs) -> (Vec<i64>, Vec<i64>) {
     let s = &tm.sizes;
     let layer: &Layer = &im.w.layers[l];
     let dm = &tm.at.blocks[l];
@@ -534,7 +545,7 @@ fn block(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, xs: &[i64], ys: &mut S
                 vals[at] = o;
             }
         }
-        ys.put(pr[prod::Q + which], y_seg(&yv_all, d, dl, tn));
+        ys.push((pr[prod::Q + which], y_seg(&yv_all, d, dl, tn)));
         qkv_vals.push(vals);
     }
     let (qv, kv, vv) = (&qkv_vals[0], &qkv_vals[1], &qkv_vals[2]);
@@ -609,7 +620,7 @@ fn block(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, xs: &[i64], ys: &mut S
             w.cells(dsr, srow::R4B, rh, total as i128 - 1 - rr, &srow::R4_W);
         }
     }
-    ys.put(pr[prod::SCORES], sy);
+    ys.push((pr[prod::SCORES], sy));
 
     // 9, 10. Product 3, the attention's output, and Quantise.
     let mut o = vec![0i64; tn << dl];
@@ -624,7 +635,7 @@ fn block(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, xs: &[i64], ys: &mut S
             }
         }
     });
-    ys.put(pr[prod::MIX], o.iter().map(|&v| Gl::from_i64(v)).collect());
+    ys.push((pr[prod::MIX], o.iter().map(|&v| Gl::from_i64(v)).collect()));
     let qm = QCols { uq: mix::UQ, cell: mix::CELL, f: mix::F, mark: mix::MARK, mv: mix::MV };
     let mut a_mix = Vec::with_capacity(tn * d);
     let mut s_mix = Vec::with_capacity(tn);
@@ -636,7 +647,7 @@ fn block(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, xs: &[i64], ys: &mut S
 
     // 11. Product 4 and the first addition to the residual.
     let y = linear(layer.proj_w, d, d, &a_mix);
-    ys.put(pr[prod::PROJ], y_seg(&y, d, dl, tn));
+    ys.push((pr[prod::PROJ], y_seg(&y, d, dl, tn)));
     let x1 = residual(w, dm[bd::R1], s, xs, &y, &layer.proj_m, &layer.proj_b, layer.proj_k, &s_mix);
 
     // 12, 13. LayerNorm 2 and Quantise.
@@ -644,7 +655,7 @@ fn block(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, xs: &[i64], ys: &mut S
 
     // 14, 15. Product 5, GELU and Quantise.
     let y = linear(layer.fc_w, f, d, &a2);
-    ys.put(pr[prod::FC], y_seg(&y, f, fl, tn));
+    ys.push((pr[prod::FC], y_seg(&y, f, fl, tn)));
     let half_gelu = bdims.half_gelu() as i64;
     let gelu = &im.w.gelu;
     let dmlp = dm[bd::MLP];
@@ -680,14 +691,14 @@ fn block(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, xs: &[i64], ys: &mut S
 
     // 16. Product 6 and the second addition to the residual.
     let y = linear(layer.mproj_w, d, f, &a3);
-    ys.put(pr[prod::MPROJ], y_seg(&y, d, dl, tn));
+    ys.push((pr[prod::MPROJ], y_seg(&y, d, dl, tn)));
     let x2 = residual(w, dm[bd::R2], s, &x1, &y, &layer.mproj_m, &layer.mproj_b, layer.mproj_k, &s3);
     (x1, x2)
 }
 
 /// The head (`SPEC-0003`, 4.9 and 4.10) at the positions before each reply token: the final LayerNorm, the
 /// logits, their clamp to 32 bits, and the arg-max. Returns the logits, `R` rows of `vocab`.
-fn head_part(w: &mut Wr, tm: &Model, im: &IntModel, x: &[i64], reply: &[u32], ys: &mut Store) -> Result<Vec<i32>, String> {
+fn head_part(w: &mut Wr, tm: &Model, im: &IntModel, x: &[i64], reply: &[u32], ys: &mut Outs) -> Result<Vec<i32>, String> {
     let s = &tm.sizes;
     let ww = &im.w;
     let (d, dl, v, vl) = (s.d, s.d_log(), s.vocab, s.v_log());
@@ -708,11 +719,11 @@ fn head_part(w: &mut Wr, tm: &Model, im: &IntModel, x: &[i64], reply: &[u32], ys
         }
         ysum[t] = Gl::from_i64(acc);
     }
-    ys.put(tm.at.ysum, ysum);
-    ys.put(tm.at.ysh, ysh);
+    ys.push((tm.at.ysum, ysum));
+    ys.push((tm.at.ysh, ysh));
     let (act, shifts) = layer_norm(w, tm.at.hrows, tm.at.fln, s, bits_d, &xs, &ww.lnf_g, &ww.lnf_b, ww.cfg.ln_eps, ww.head_k);
     let y = linear(ww.head_w, v, d, &act);
-    ys.put(tm.at.head, y_seg(&y, v, vl, rn));
+    ys.push((tm.at.head, y_seg(&y, v, vl, rn)));
     let dl_ = tm.at.logits;
     let two31 = 1i64 << 31;
     let mut out = vec![0i32; rn * v];
@@ -751,8 +762,50 @@ fn head_part(w: &mut Wr, tm: &Model, im: &IntModel, x: &[i64], reply: &[u32], ys
             ytop[k + (t << vl)] = Gl::from_i64(tops[t]);
         }
     }
-    ys.put(tm.at.top, ytop);
+    ys.push((tm.at.top, ytop));
     Ok(out)
+}
+
+/// What a part of the witness gives: the residual stream after the embedding, after a block's attention and
+/// after the block, or the head's logits.
+enum Done {
+    Emb(Vec<i64>),
+    Block(Vec<i64>, Vec<i64>),
+    Head(Result<Vec<i32>, String>),
+}
+
+/// The part of the witness that writes each segment of the cells (`prepare_in`): the embedding's domains part 0,
+/// block l's domains and its column of the rows' largest scores part 1 + l, every other domain but the
+/// exceptions' the head's (the last part). The exceptions' columns and the counts are written after the parts.
+/// A segment holds one column's box (`tensor_model::gpt2`), so no segment is written by two parts.
+fn owners(tm: &Model, parts: usize) -> Vec<Option<usize>> {
+    let circ = &tm.circuit;
+    let mut owner: Vec<Option<usize>> = vec![None; circ.segs.len()];
+    let mut own = |c: usize, part: usize| {
+        for b in &circ.ccols[c].boxes {
+            assert!(owner[b.seg].is_none() || owner[b.seg] == Some(part), "a segment of the cells written by two parts");
+            owner[b.seg] = Some(part);
+        }
+    };
+    for (d, cols) in tm.cols.iter().enumerate() {
+        if d == tm.at.exc {
+            continue;
+        }
+        let part = if d == tm.at.emb_row || d == tm.at.embed {
+            0
+        } else if let Some(l) = tm.at.blocks.iter().position(|b| b.contains(&d)) {
+            1 + l
+        } else {
+            parts - 1
+        };
+        for &c in cols {
+            own(c, part);
+        }
+    }
+    for (l, &c) in tm.zmax.iter().enumerate() {
+        own(c, 1 + l);
+    }
+    owner
 }
 
 /// The witness of a request: `prompt` and `reply`, `P + R` and `R` powers of two, the reply the integer
@@ -775,9 +828,16 @@ pub fn prepare_in(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir:
     }
     let mut tokens = prompt.to_vec();
     tokens.extend_from_slice(reply);
+    let mut times = Vec::new();
+    let mut clock = std::time::Instant::now();
+    let mut lap = |name: &'static str, times: &mut Vec<(&'static str, std::time::Duration)>| {
+        times.push((name, clock.elapsed()));
+        clock = std::time::Instant::now();
+    };
     let mut st = im.start();
     let mut obs = Stages::default();
     let all = im.extend(&mut st, &tokens, Logits::All, &mut Rows, &mut obs).map_err(|e| format!("the forward pass: {e:?}"))?;
+    lap("the forward pass of crates/model", &mut times);
     let dims0 = Dims { log_t: tn.trailing_zeros(), log_r: rn.trailing_zeros(), log_e: 0 };
     let tm0 = model(s, dims0);
     let circ = &tm0.circuit;
@@ -794,39 +854,89 @@ pub fn prepare_in(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir:
     };
     let locs: Vec<Locator> = circ.ccols.iter().map(Locator::new).collect();
     let names: Vec<&'static str> = circ.ccols.iter().map(|c| c.name).collect();
-    let logits_w;
-    {
-        // A mapped store's files are written back, and their pages given back, after each stage (`Flush`).
-        let cells_flush = cells.flusher();
-        let mut w = Wr { segs: cells.all_mut(), locs: &locs, cols: &tm0.cols, names: &names };
-        let x0 = embedding(&mut w, &tm0, im, &tokens, &mut ys);
-        cells_flush.run();
-        ys.release();
-        let as32 = |v: &[i64]| v.iter().map(|&x| x as i32).collect::<Vec<i32>>();
-        if as32(&x0) != obs.emb {
-            return Err("the embedding is not crates/model's".into());
-        }
-        let mut x = x0;
-        for l in 0..s.n_layer {
-            let (x1, x2) = block(&mut w, &tm0, im, l, &x, &mut ys);
-            cells_flush.run();
-            ys.release();
-            if as32(&x1) != obs.attn[l] || as32(&x2) != obs.mlp[l] {
-                return Err(format!("block {l}'s outputs are not crates/model's"));
+    // The witness's parts: the embedding (0), block l (1 + l), the head (the last). Each starts from crates/model's
+    // residual stream before it and writes the columns of its own domains; its outputs are compared with
+    // crates/model's after, so the input of a part is the output of the part before it once that output is found
+    // equal to crates/model's. In memory the parts run at once (milestone M20); with the mapped store one at a
+    // time, each part's products' outputs put as soon as it ends, the memory of M19's run.
+    let parts = s.n_layer + 2;
+    let owner = owners(&tm0, parts);
+    let as64 = |v: &[i32]| v.iter().map(|&x| x as i64).collect::<Vec<i64>>();
+    let ins: Vec<Vec<i64>> = (0..=s.n_layer).map(|l| if l == 0 { as64(&obs.emb) } else { as64(&obs.mlp[l - 1]) }).collect();
+    // A mapped store's files are written back, and their pages given back, after each part (`Flush`, milestone
+    // M19).
+    let cells_flush = cells.flusher();
+    let done: Vec<Done> = {
+        let mut held: Vec<Vec<Option<&mut [Gl]>>> = (0..parts).map(|_| (0..owner.len()).map(|_| None).collect()).collect();
+        for (k, seg) in cells.all_mut().into_iter().enumerate() {
+            if let Some(p) = owner[k] {
+                held[p][k] = Some(seg);
             }
-            x = x2;
         }
-        logits_w = head_part(&mut w, &tm0, im, &x, reply, &mut ys)?;
-        cells_flush.run();
-        ys.release();
-        let v = s.vocab;
-        for t in 0..rn {
-            let row = pn - 1 + t;
-            if logits_w[t * v..(t + 1) * v] != all[row * v..(row + 1) * v] {
-                return Err(format!("the logits of position {row} are not crates/model's"));
+        let run = |part: usize, segs: Vec<Option<&mut [Gl]>>| -> (Done, Outs) {
+            let mut w = Wr { segs, locs: &locs, cols: &tm0.cols, names: &names };
+            let mut out = Outs::new();
+            let done = if part == 0 {
+                Done::Emb(embedding(&mut w, &tm0, im, &tokens, &mut out))
+            } else if part <= s.n_layer {
+                let (x1, x2) = block(&mut w, &tm0, im, part - 1, &ins[part - 1], &mut out);
+                Done::Block(x1, x2)
+            } else {
+                Done::Head(head_part(&mut w, &tm0, im, &ins[s.n_layer], reply, &mut out))
+            };
+            (done, out)
+        };
+        if dir.is_none() {
+            let all: Vec<(Done, Outs)> = held.into_par_iter().enumerate().map(|(p, segs)| run(p, segs)).collect();
+            all.into_iter()
+                .map(|(d, out)| {
+                    for (q, v) in out {
+                        ys.put(q, v);
+                    }
+                    d
+                })
+                .collect()
+        } else {
+            held.into_iter()
+                .enumerate()
+                .map(|(p, segs)| {
+                    let (d, out) = run(p, segs);
+                    for (q, v) in out {
+                        ys.put(q, v);
+                    }
+                    cells_flush.run();
+                    ys.release();
+                    d
+                })
+                .collect()
+        }
+    };
+    let as32 = |v: &[i64]| v.iter().map(|&x| x as i32).collect::<Vec<i32>>();
+    let mut logits_w = Vec::new();
+    for (part, d) in done.into_iter().enumerate() {
+        match d {
+            Done::Emb(x0) => {
+                if as32(&x0) != obs.emb {
+                    return Err("the embedding is not crates/model's".into());
+                }
             }
+            Done::Block(x1, x2) => {
+                let l = part - 1;
+                if as32(&x1) != obs.attn[l] || as32(&x2) != obs.mlp[l] {
+                    return Err(format!("block {l}'s outputs are not crates/model's"));
+                }
+            }
+            Done::Head(r) => logits_w = r?,
         }
     }
+    let v = s.vocab;
+    for t in 0..rn {
+        let row = pn - 1 + t;
+        if logits_w[t * v..(t + 1) * v] != all[row * v..(row + 1) * v] {
+            return Err(format!("the logits of position {row} are not crates/model's"));
+        }
+    }
+    lap("the cells and the products' outputs", &mut times);
 
     // The uses of each table's rows and the exceptions, from every domain but the exceptions'.
     let pubs = Publics { input: &tokens, reply };
@@ -850,6 +960,7 @@ pub fn prepare_in(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir:
     if !counts.problems.is_empty() {
         return Err(format!("the witness does not hold: {:?}", counts.problems));
     }
+    lap("the uses of the tables' rows", &mut times);
     let exceptions = distinct(&counts.exc);
     let log_e = ceil_log2(exceptions);
     let tm = model(s, Dims { log_e, ..dims0 });
@@ -885,7 +996,8 @@ pub fn prepare_in(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir:
     let used = |v: &[u64]| v.iter().filter(|&&c| c > 0).count();
     let used_rows = [used(&counts.range), used(&counts.gelu), exceptions, used(&counts.small), used(&counts.exp)];
     cells.release();
-    Ok(Prepared { tm, cells, locs, y: ys, prompt: prompt.to_vec(), reply: reply.to_vec(), logits: logits_w, exceptions, used_rows })
+    lap("the table of exceptions", &mut times);
+    Ok(Prepared { tm, cells, locs, y: ys, prompt: prompt.to_vec(), reply: reply.to_vec(), logits: logits_w, exceptions, used_rows, times })
 }
 
 /// The counts of uses of the rows of the table of ranges, `GELU`, the small table and `EXP` made again from

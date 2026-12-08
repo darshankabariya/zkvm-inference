@@ -1086,7 +1086,7 @@ nothing.
 | The claim of build B | `SPEC-0001`, section 10: the encoding of its section 9 with version 3, build B's mode and `R`. It is written in the tensor workspace and not in `crates/claim`, which both recorded programs are built from and which does not change; a test holds its bytes to those `crates/claim` writes, field by field. If that cannot be done without changing `crates/claim`, the work stops for the maintainer | M18 |
 | The tamper cases | for each new gadget and for the claim, a change that the guest refuses for its own reason: exit code 1, no public values, the panic's message word for word | M17, M18, M19 |
 | The prover's memory | the prover held to what each phase needs (below), with the codeword never held whole | M19 |
-| The prover on the card | the passes of item 13's bench (`crates/tensor-gpu`) called by the prover in place of its own; the proof made on the card is the proof the CPU prover makes, byte for byte | M20 |
+| The prover on the card | the prover's passes on the card in place of its own, written by M20 in `crates/tensor-card` on the field of item 13's bench (`crates/tensor-gpu`), not with the bench's passes; the proof made on the card is the proof the CPU prover makes, byte for byte | M20 |
 | SP1's proof of the guest's run | made on the card with SP1's GPU prover as released (6.10.0), compressed, fetched and verified on the laptop with SP1's verifier as released | M20, M21 |
 
 ### The lookup form
@@ -1132,6 +1132,25 @@ other programs closed. Its guest's gas at that piece measured 3.51 x 10^8 PGU wi
 argument, 1.99 times the plan's projection at that piece (`model/m19_full.py`). The arguments and the gas this section
 derives from section 3's counts are for lookups laid box by box, which M19 left open; the guest's gas at the cards'
 piece of 2^28 is M20's to measure.
+
+### What M20 built and found
+
+Milestone M20 proved the full request on one rented L40S ([`../research/runs/M20-card.md`](../research/runs/M20-card.md);
+`python3 -I model/m20_card.py`). The prover's passes are behind a trait, `Engine`, whose first engine is the CPU
+prover's own passes, unchanged; `crates/tensor-card` gives them for a card, from one source compiled for the host and,
+by NVIDIA's compiler, for the card, and its tests hold a proof made with the card's passes to the CPU prover's word for
+word, on the laptop with the host's build and on the card before any time is taken. The commitment's Poseidon2 tree,
+the transcript, the products' sumchecks and the witness stay on the CPUs; on the card's machine the request's cells
+are held in memory. At a piece of 2^28 the statement has 27 lookup arguments and one sumcheck of a cut domain (M19).
+The request took 395.376 s with the witness on 15 CPUs, and SP1's compressed proof of the guest's run 43.179 s on the
+card: 16,575 times the serving time of M12's third machine, with the control, SP1's smallest compressed proof, at
+0.999 times that machine's (derived). That is over the goal of 10,000 times and under B's line of 20,000. Of the
+request's time 66.1 % was work on the CPUs: the witness, whose largest part is the uses of the tables' rows, and inside
+the card's passes the laying out of the inputs each lookup argument's leaves read; the card's own time was not taken
+apart from what waits for it. M16's projection put the witness and the work its bench did not time on the card, at
+the serving run's share of the card's peak rates; here that work ran on the CPUs, so the run does not test that
+assumption. The guest's gas at 2^28, in one tree an argument, measured 247,129,191 PGU with the input rows, 2.35
+times the plan's projection at that piece, which counted 14 arguments (derived).
 
 ### The shift of Quantise
 

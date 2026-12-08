@@ -22,6 +22,7 @@ The Rust code of the prover, as far as it exists. The plan for the whole is `pla
 | `tensor` (`tensor-model`, `tensor-model-prove`) | a whole request of GPT-2 124M with build B (`docs/07-stage4-build-b.md`, section 12): the verifier of its tensor proof and build B's claim (`SPEC-0001`, section 10), `no_std` with `alloc`, which reaches `tensor-full` for a block's relations and `tensor-verify` for the field, the transcript, the sumchecks, the batching and the openings; and its prover on the CPU, with the tamper cases; since M19 the full request, its cells in files mapped into memory. No dependency on SP1 | milestones M18, M19 |
 | `tensor-model-guest` | an SP1 program of its own that runs `tensor-model`, with its own key. Neither recorded program, nor the slice's or the block's | milestones M18, M19 |
 | `tensor-gpu` (program `bench`) | build B's passes for an NVIDIA card, checked against the host's build of the same code, which its tests hold to `tensor-prove`, and timed (`tensor-gpu/README.md`). No SP1; run on one L40S and one H200 (milestone M16) | roadmap item 13 |
+| `tensor-card` | the passes of the whole request's prover on an NVIDIA card (`cuda/card.cu`), taken by `tensor-model-prove` through its trait `Engine`, with a host build of the same code (`include/card/`, `ffi/host.cpp`) that its tests hold to the CPU prover, word for word. No SP1 | milestones M20, M21 |
 
 Milestone M10 added the second architecture; "A second architecture" near the end of this file says what it
 added and what it left alone. Everything between here and there describes the first program, the integer
@@ -56,7 +57,8 @@ more, for build B's first slice, which no recorded program uses: `tensor/`, `ten
 ("Build B's first slice" at the end); for roadmap item 13, `tensor-gpu/` ("The bench of item 13" at the end); and
 since milestone M17 one more, `tensor-full-guest/` ("One block of GPT-2 with build B" at the end), beside two more
 members of `tensor/`; and since milestone M18 one more, `tensor-model-guest/` ("A whole request of GPT-2 with build
-B" at the end), beside two more members of `tensor/`.
+B" at the end), beside two more members of `tensor/`; and since milestone M20 one more, `tensor-card/`
+("The prover on a card" at the end).
 
 SP1 crates are pinned with `=6.10.0` (`sp1-zkvm` in the guest, `sp1-sdk` and `sp1-build` in `sp1/`,
 `sp1-verifier`, `sp1-hypercube`, `sp1-primitives` and `sp1-recursion-executor` in `verifier/`), the
@@ -946,3 +948,32 @@ batching streamed from its first round to the proof made in memory, word for wor
 full request, M18's request at a piece of 2^22 and the tamper cases there, and `model/m19_full.py` reads its record.
 **No security claim:** a refused tamper case shows that this change was refused, and nothing about changes that were
 not tried.
+
+## The prover on a card (milestones M20 and M21)
+
+Milestones M20 and M21, roadmap items 14 and 15, prove GPT-2 124M's full request on one rented card, an L40S and an
+H200 (`docs/07-stage4-build-b.md`, section 12). `tensor/model-prove` takes its passes through the trait `Engine`
+(`src/engine.rs`): the commitment of a vector given a column at a time, a lookup argument's leaves and tree, a
+domain's zero-check, the batching and the opening. `Cpu` is its own passes, and `prove` is `prove_with` with `Cpu`, so
+the CPU prover's proofs are as they were. In the witness, the embedding, each block and the head are parts that start
+from `model`'s residual stream before them; held in memory they run at once, and with the mapped store one at a time,
+as in M19.
+
+`tensor-card/` is its own workspace, without SP1. `include/card/` holds the relations of every kind of domain, written
+again from `tensor/full` and `tensor/model`, and the passes over them, on the field of `tensor-gpu/include/zk/`, which
+it does not change. The crate `cc` compiles it for the host (`ffi/host.cpp`); NVIDIA's compiler compiles
+`cuda/card.cu` for a card, on a rented machine only (the feature `cuda`). Both give one table of functions
+(`include/card/api.h`), from which `src/engine.rs` makes `CardEngine`, the passes of `Engine`. The commitment's
+Poseidon2 tree, the transcript and the products' sumchecks stay on the CPU. `tests/relations.rs` holds every kind's
+relations to the Rust at random points; `tests/engine.rs` holds whole proofs made with the host's table to the CPU
+prover's, word for word, on the synthetic models at pieces that cut domains and, where `out/gpt2-int.bin` exists, on
+GPT-2's request of 16 + 16 tokens at a piece of 2^22. On a laptop clang checks `cuda/card.cu` for syntax against
+`cuda/stub/` (`scripts/m20-local.sh`).
+
+`tensor-host` has three more commands with the feature `card-host` (the host's table, a rehearsal on any machine) or
+`card` (the card's): `tensor card-prove WEIGHTS REQUEST PIECE PROOF CLAIM`, the request proved with the card's
+passes, its store in memory; `tensor card-sp1-prove WEIGHTS CLAIM PROOF OUT cuda|cpu`, SP1's compressed proof of the
+whole request's verifier, with SP1's CUDA prover under the feature `cuda`; and `tensor card-sp1-verify WEIGHTS CLAIM
+PROOF SP1PROOF`, SP1 6.10.0's verifier on it. `scripts/m20-gpu.sh` runs them on the card, after the card's check,
+`tensor-card`'s tests with the feature `cuda`, which hold the card's table to the CPU prover before any time is taken.
+What goes to a rented machine is listed in `scripts/m20-paths.sh`. **No security claim.**

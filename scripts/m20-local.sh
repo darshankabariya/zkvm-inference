@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# The checks of roadmap items 14 and 15's kit (milestones M20 and M21) that run without a card or NVIDIA's compiler:
+#   1. the host's build of the card's passes (crates/tensor-card: include/card/, ffi/host.cpp, and the field of
+#      crates/tensor-gpu/include/zk/) against the CPU prover of crates/tensor/model-prove: every kind of domain's
+#      terms (tests/relations.rs), and whole proofs word for word on the synthetic models and, where
+#      out/gpt2-int.bin exists, on GPT-2's request of 16 + 16 tokens at a piece of 2^22 (tests/engine.rs);
+#   2. the card's code, cuda/card.cu, through clang's syntax check for compute capabilities 8.9 and 9.0, on both its
+#      sides (the card's and the host's), with warnings as errors, against crates/tensor-card/cuda/stub/ and
+#      crates/tensor-gpu/cuda/stub/ in place of NVIDIA's headers: it finds what the language refuses, not what nvcc
+#      or a card would do;
+#   3. the tests of model/m20_card.py on made-up records (tests/stage4/test_m20_card.py);
+#   4. the rental's scripts (tests/m20/test_scripts.py): scripts/m20-gpu.sh rehearsed in a made-up bundle with
+#      stand-ins for nvidia-smi, nvcc, cargo, taskset and the command `tensor`, to its last line and into the
+#      figures, and stopped at each step; and the files of the bundle (scripts/m20-paths.sh) held to what the run
+#      builds and reads.
+# What it cannot check: that nvcc builds card.cu, and that the kernels give the host's results on a card; the card's
+# check, step 4 of scripts/m20-gpu.sh on the card, does that before any time is taken. The rehearsal of step 4
+# shows that the script's steps follow one another, and nothing about a card.
+#
+#   scripts/m20-local.sh
+set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
+cd "$ROOT"
+
+echo "== 1. the host's passes against the CPU prover (crates/tensor-card, cargo test)"
+(cd crates/tensor-card && cargo test --release --locked 2>&1 | grep -E '^(test result|error|warning)')
+
+echo "== 2. the card's code, clang's syntax check"
+command -v clang++ > /dev/null || { echo "no clang++ here: the syntax check needs it" >&2; exit 1; }
+for arch in sm_89 sm_90; do
+  for side in --cuda-device-only --cuda-host-only; do
+    clang++ -x cuda "--cuda-gpu-arch=$arch" -nocudainc -nocudalib "$side" -fsyntax-only -std=c++17 \
+      -Wall -Wextra -Werror -Icrates/tensor-card/cuda/stub -Icrates/tensor-gpu/cuda/stub \
+      -Icrates/tensor-card/include -Icrates/tensor-gpu/include crates/tensor-card/cuda/card.cu
+    echo "SYNTAX ok $arch $side"
+  done
+done
+
+echo "== 3. the figures' tests (tests/stage4/test_m20_card.py)"
+python3 -I tests/stage4/test_m20_card.py 2>&1 | tail -1
+
+echo "== 4. the rental's scripts, rehearsed with stand-ins, and the bundle's files (tests/m20/test_scripts.py)"
+python3 -I tests/m20/test_scripts.py 2>&1 | tail -1
+
+echo "M20 LOCAL PASSED"

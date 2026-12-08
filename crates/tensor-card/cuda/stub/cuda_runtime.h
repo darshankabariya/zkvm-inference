@@ -1,0 +1,82 @@
+// For a syntax check of cuda/card.cu with clang on a machine without NVIDIA's toolkit (scripts/m20-local.sh):
+// the attributes, built-ins and functions of CUDA's runtime that card.cu uses, declared from their documented
+// names and signatures and written for this repository. Not NVIDIA's headers, and nothing is linked or run with
+// it: on a card, card.cu is built by nvcc with the toolkit's own headers.
+#pragma once
+#include <stddef.h>
+#include <stdint.h>
+
+// nvcc defines __CUDACC__ itself; clang's CUDA headers, left out here, would. Without it ZK_HD of
+// crates/tensor-gpu/include/zk/common.cuh marks no function for the card (as crates/tensor-gpu/cuda/stub does).
+#ifndef __CUDACC__
+#define __CUDACC__ 1
+#endif
+
+#define __global__ __attribute__((global))
+#define __device__ __attribute__((device))
+#define __host__ __attribute__((host))
+#define __shared__ __attribute__((shared))
+#define __constant__ __attribute__((constant))
+#define __forceinline__ __inline__ __attribute__((always_inline))
+#define __launch_bounds__(...) __attribute__((launch_bounds(__VA_ARGS__)))
+
+// threadIdx, blockIdx, blockDim, gridDim and warpSize, from clang's own header.
+#include <__clang_cuda_builtin_vars.h>
+
+// clang's CUDA runtime wrapper, left out here, declares malloc and free for both sides before any other header,
+// and its wrapper of <new> calls them; card.cu includes <algorithm>, <map> and <vector> after this header, so they
+// are declared here as that wrapper declares them (as crates/tensor-gpu/cuda/stub does, for GCC 14's library).
+#include <stdlib.h>
+extern "C" {
+__device__ void* malloc(size_t) __attribute__((nothrow)) __attribute__((malloc));
+__device__ void free(void*) __attribute__((nothrow));
+}
+
+struct uint3 { unsigned x, y, z; };
+struct dim3 {
+  unsigned x, y, z;
+  __host__ __device__ constexpr dim3(unsigned a = 1, unsigned b = 1, unsigned c = 1) : x(a), y(b), z(c) {}
+};
+__device__ void __syncthreads();
+__device__ int __clzll(long long);
+__device__ unsigned long long __umul64hi(unsigned long long, unsigned long long);
+__device__ unsigned __umulhi(unsigned, unsigned);
+typedef struct CUstream_st* cudaStream_t;
+typedef struct CUmemPoolHandle_st* cudaMemPool_t;
+enum cudaError_t { cudaSuccess = 0, cudaErrorMemoryAllocation = 2 };
+enum cudaMemcpyKind { cudaMemcpyHostToHost, cudaMemcpyHostToDevice, cudaMemcpyDeviceToHost, cudaMemcpyDeviceToDevice, cudaMemcpyDefault };
+enum cudaMemPoolAttr { cudaMemPoolReuseFollowEventDependencies = 1, cudaMemPoolAttrReleaseThreshold = 4, cudaMemPoolAttrUsedMemHigh = 8 };
+struct cudaDeviceProp { char name[256]; size_t totalGlobalMem; int major, minor, multiProcessorCount; };
+extern "C" {
+cudaError_t cudaMalloc(void** p, size_t n);
+cudaError_t cudaFree(void* p);
+cudaError_t cudaMallocAsync(void** p, size_t n, cudaStream_t s);
+cudaError_t cudaFreeAsync(void* p, cudaStream_t s);
+cudaError_t cudaMemcpy(void* d, const void* s, size_t n, cudaMemcpyKind k);
+cudaError_t cudaMemcpyAsync(void* d, const void* s, size_t n, cudaMemcpyKind k, cudaStream_t st = 0);
+cudaError_t cudaMemsetAsync(void* d, int v, size_t n, cudaStream_t st = 0);
+cudaError_t cudaGetDevice(int* d);
+cudaError_t cudaDeviceSynchronize(void);
+cudaError_t cudaDeviceGetDefaultMemPool(cudaMemPool_t* p, int d);
+cudaError_t cudaMemPoolSetAttribute(cudaMemPool_t p, cudaMemPoolAttr a, void* v);
+cudaError_t cudaMemPoolGetAttribute(cudaMemPool_t p, cudaMemPoolAttr a, void* v);
+cudaError_t cudaGetLastError(void);
+const char* cudaGetErrorString(cudaError_t e);
+cudaError_t cudaGetDeviceProperties(cudaDeviceProp* p, int d);
+unsigned __cudaPushCallConfiguration(dim3 g, dim3 b, size_t sh = 0, cudaStream_t st = 0);
+cudaError_t cudaConfigureCall(dim3 g, dim3 b, size_t sh = 0, cudaStream_t st = 0);
+cudaError_t cudaSetupArgument(const void*, size_t, size_t);
+cudaError_t cudaLaunch(const void*);
+cudaError_t cudaLaunchKernel(const void*, dim3, dim3, void**, size_t, cudaStream_t);
+}
+
+template <class T> cudaError_t cudaMalloc(T** p, size_t n) { return cudaMalloc((void**)p, n); }
+template <class T> cudaError_t cudaMallocAsync(T** p, size_t n, cudaStream_t s) { return cudaMallocAsync((void**)p, n, s); }
+__device__ unsigned long long __brevll(unsigned long long);
+__device__ unsigned __brev(unsigned);
+__device__ int __popcll(unsigned long long);
+__device__ int __ffsll(long long);
+__device__ unsigned __shfl_down_sync(unsigned, unsigned, unsigned, int = 32);
+__device__ unsigned long long __shfl_down_sync(unsigned, unsigned long long, unsigned, int = 32);
+__device__ unsigned long long atomicAdd(unsigned long long*, unsigned long long);
+__device__ unsigned atomicAdd(unsigned*, unsigned);

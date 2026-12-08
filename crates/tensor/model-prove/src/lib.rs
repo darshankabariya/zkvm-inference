@@ -9,11 +9,13 @@
 //! | [`tamper`] | the tamper cases of milestones M18 and M19 |
 //! | [`product`] | a product's sumcheck, its operands' columns read through their slots |
 //! | [`commit`] | the commitments, the batching and the openings, holding no codeword between them; since M19 a column, or eight, at a time |
-//! | [`prover`] | the proof, in the order of tensor-model's verifier |
+//! | [`engine`] | the passes another engine can take: the commitment, a lookup argument, a zero-check, the batching, an opening; the CPU's (M20) |
+//! | [`prover`] | the proof, in the order of tensor-model's verifier, with the CPU's passes or another engine's |
 //!
 //! **No security claim.** This code measures what a prover of this kind costs. Nothing here is claimed to be
 //! sound or secure.
 pub mod commit;
+pub mod engine;
 pub mod gkr;
 pub mod product;
 pub mod prover;

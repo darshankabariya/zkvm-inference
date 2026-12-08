@@ -72,7 +72,7 @@ file was made must be able to follow it.
 | `docs/` | research only: question, baseline, designs, prior art, choice of zkVM, open questions, sources, FAQ; `docs/figures/` from `model/figures.py` |
 | `specs/` | SPEC-0001 (the claim), SPEC-0002 (the check, Draft), SPEC-0003 (integer GPT-2), SPEC-0004 (integer Gemma 3, Draft). A change to any integer needs a new semantics identifier. |
 | `plan/` | `ROADMAP.md` (Now, Next, Later; the README's "Next" column summarises it, changed in the same pull request), `DECISIONS.md`, `ARCHITECTURE.md` (its "Data flow" numbers the guests' comments), `BUILD-PLAN.md` (a pointer to the milestone plans in git) |
-| `research/` | `log.md` (what was done and found, newest last), `evidence/` (readings of primary sources), `runs/` (one record per milestone exit test, M16's named `M16-cards.md`, plus `serving-time.md`, `M8-64x64.md`, `M12-full-requests.md`, `M15-q34-rerun.md`, `M15-review-rerun.md`, `M15-q35-rerun.md`, `M17-block.md`, `M18-model.md`, `M19-full.md`, `adapter-rehearsal.md`, `rtx-pro-6000-gpt2.md`) |
+| `research/` | `log.md` (what was done and found, newest last), `evidence/` (readings of primary sources), `runs/` (one record per milestone exit test, M16's named `M16-cards.md`, plus `serving-time.md`, `M8-64x64.md`, `M12-full-requests.md`, `M15-q34-rerun.md`, `M15-review-rerun.md`, `M15-q35-rerun.md`, `M17-block.md`, `M18-model.md`, `M19-full.md`, `M20-card.md`, `adapter-rehearsal.md`, `rtx-pro-6000-gpt2.md`) |
 | `model/` | the scripts that derive every figure from the records |
 | `convert/` | Python: converters, NumPy and float references, fidelity reports, the Python oracle of the check |
 | `crates/` | the Rust prover; `crates/README.md` describes it |
@@ -112,8 +112,10 @@ the guest's file and the hash of its verifying key; a proof verifies only agains
   verifier and the prover of one block of GPT-2, and `crates/tensor-full-guest` is a fourth SP1 program, the block's
   verifier, never a recorded one, with its own key; since M18 it also holds `model` and `model-prove`, the verifier
   and the prover of a whole request of GPT-2, and `crates/tensor-model-guest` is a fifth SP1 program, the whole
-  request's verifier, never a recorded one, with its own key), and `crates/tensor-gpu` (roadmap item 13's bench for an NVIDIA
-  card: no SP1; its card's code is built by nvcc on a rented machine only). The
+  request's verifier, never a recorded one, with its own key), `crates/tensor-gpu` (roadmap item 13's bench for an NVIDIA
+  card: no SP1; its card's code is built by nvcc on a rented machine only), and `crates/tensor-card` (the passes of
+  the whole request's prover on a card, milestones M20 and M21: its host's build in C++ through `cc`, its card's
+  through nvcc under the feature `cuda` on a rented machine only). The
   verifiers depend on `sp1-verifier` and not on the SP1 SDK, `crates/host` or protoc. SP1 crates are pinned `=6.10.0`
   (commit `d83ed91`); read SP1's source at that tag before using a part of its API, and note what was read in
   `research/evidence/sp1-findings.md`. The feature `experimental` of SP1's crates stays off.
@@ -144,6 +146,12 @@ the guest's file and the hash of its verifying key; a proof verifies only agains
 - The bench of roadmap item 13: `crates/tensor-gpu/include/zk/`, compiled for the host and the card, must give what
   `crates/tensor/prove` gives; `tests/agree.rs` holds the host's build to the prover, and `bench check` holds the card
   to the host before `bench time` takes any time. A change to the prover's passes is made in both.
+- The passes of `crates/tensor-card`, compiled for the host and the card, must give the proof of
+  `crates/tensor/model-prove`'s CPU prover word for word: its `tests/engine.rs` holds the host's build (and the
+  card's, under the feature `cuda`) to it, and step 4 of `scripts/m20-gpu.sh` holds the card's before any time is
+  taken. A change to the prover's passes is made in both. What goes to a rented machine for items 14 and 15 is listed
+  in `scripts/m20-paths.sh`, held to the run by `tests/m20/test_scripts.py`. After a change to that kit
+  (`crates/tensor-card`, `scripts/m20-*.sh`, `model/m20_card.py`) run `scripts/m20-local.sh`.
 - What goes to a rented machine for item 13 is listed in `scripts/m16-paths.sh`, and nothing else of the repository
   goes: a file the run reads is added there, and `tests/m16/test_scripts.py` holds the list to the run. After a
   change to the kit (`crates/tensor-gpu`, `scripts/m16-*.sh`, `model/m16_cards.py`) run `scripts/m16-local.sh`.
@@ -163,11 +171,13 @@ the guest's file and the hash of its verifying key; a proof verifies only agains
 - M13's figures are of SP1's executor, not proving times; its table is projected, "if proving time follows prover
   gas". SP1's 256-bit multiply-add costs more prover gas than the loop: never write that it makes a proof cheaper.
 - A CPU proof of a synthetic model says nothing about GPT-2 and predicts no GPU.
-- Build B's figures of a full request are projected: no full request of build B was proved. Since M16 its passes ran
-  on one L40S and one H200, one at a time, on synthetic input. A multiple of `model/m16_cards.py` rests on their
-  measured unit times and, for the work the bench did not time, on the serving run's share of a card's peak rates; one
-  of `model/stage4_b.py` is at that share throughout. The share is an assumption and not a bound: say so beside each
-  multiple, with the L40S's control or the H200's lack of one.
+- Build B's figures of a full request from `model/m16_cards.py` and `model/stage4_b.py` are projected. The full
+  requests proved since are M19's on the laptop's CPU and M20's on one L40S (`model/m19_full.py`,
+  `model/m20_card.py`): a multiple of M20's is a measured time over serving, beside its control, and never stands
+  as a projection's. Since M16 build B's passes ran on one L40S and one H200, one at a time, on synthetic input. A
+  multiple of `model/m16_cards.py` rests on their measured unit times and, for the work the bench did not time, on
+  the serving run's share of a card's peak rates; one of `model/stage4_b.py` is at that share throughout. The share
+  is an assumption and not a bound: say so beside each multiple, with the L40S's control or the H200's lack of one.
 - The verifier's gas of build B derived again depends on the form of the lookup arguments. Quote it with its form:
   the figure for one instance an argument as the form the slice's verifier runs since Q35 (one tree; a full
   request's is projected, its segments at the leaves priced by an assumption), and beside it the two forms the
@@ -196,7 +206,9 @@ machine.
   commit (`6e53dfc`) only: since M19 the whole request's exit test is `m19-exit-test.sh`, which needs free disk
   space for its mapped files (`research/runs/M19-full.md` gives their size). `scripts/m16-local.sh` checks the kit of
   roadmap item 13 on the laptop (it needs clang), and rehearses `scripts/m16-gpu.sh` with stand-ins for the card's
-  tools (`tests/m16/test_scripts.py`); `scripts/m16-gpu.sh` itself runs only on a rented card.
+  tools (`tests/m16/test_scripts.py`); `scripts/m16-gpu.sh` itself runs only on a rented card. `scripts/m20-local.sh`
+  does the same for the kit of roadmap items 14 and 15, with the host's passes held to the CPU prover
+  (`tests/m20/test_scripts.py`); `scripts/m20-gpu.sh` runs only on a rented card.
 - The slice's verifier and guest (`crates/tensor/verify`, `crates/tensor-guest`) are held by
   `crates/tensor/prove/tests/checks.rs` (every check made to fire) and `crates/tensor-host/tests/tamper.rs` (the 21
   cases, each for its reason). A moved line in either crate changes the slice's guest program and the lines its
