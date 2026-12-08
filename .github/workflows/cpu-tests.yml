@@ -56,7 +56,8 @@ jobs:
             "model/serving.py" "model/m7_guest.py" "model/m10_gemma3.py" "model/m10_gemma3.py --runs" \
             "model/m10_gemma3.py --tamper" "model/m10_touched.py" "model/m12_stage2.py" "model/m12_stage2.py --touched" \
             "model/m12_stage2.py --proofs" "model/m13_precompile.py" "model/m14_verifier.py" "model/m15_slice.py" \
-            "model/m15_slice.py research/runs/M15-q34-rerun.md" "model/stage4_b.py --check" "model/m16_cards.py" \
+            "model/m15_slice.py research/runs/M15-q34-rerun.md" "model/m15_slice.py research/runs/M15-review-rerun.md" \
+            "model/m15_slice.py research/runs/M15-q35-rerun.md" "model/stage4_b.py --check" "model/m16_cards.py" \
             "model/adapter_rehearsal.py" "model/rtx_pro_6000.py" "model/public.py --check" \
             "model/figures.py --check"; do
             echo "python3 -I $c"

@@ -802,6 +802,16 @@ exit code 1, no public values, and its file and message. `tensor-verify` and `te
 between records, comments and long lines included: a moved line changes the guest's program and the lines the tamper
 cases record. The prover's parallel sums are joined with no zero to start from, so its counts (feature `count`) do
 not depend on the number of threads; the exit test's third run, `research/runs/M15-review-rerun.md`, has them.
+
+Since Q35 the lookup argument is one tree of fractions where it was 25 instances. `lookup_layout`
+(`tensor/verify/src/layout.rs`) places the 25 sets of leaves (the lookups of each domain's columns, and the rows of
+the four tables) as segments of one vector, longest first, each at a place that is a multiple of its length, and pads
+the vector to a power of two with leaves of numerator 0 and denominator 1. A lookup into a table, and that table's
+rows, carry the table's tag, its number times a challenge drawn after the two of the lookups. The verifier reads one
+root, requires its numerator to be 0 (`lookup argument: the lookups and the tables do not balance`), runs one sumcheck
+a layer, and at the leaves sums each segment's value times the factor of its place. The batching computes the factors
+over the high variables of its point once for all its claims (`eq_high`). The proof's format has version 2. The exit
+test run again is `research/runs/M15-q35-rerun.md`; its guest program is another than that of the records before it.
 **No security claim:** a refused tamper case shows that this change was refused, and nothing about changes that
 were not tried.
 

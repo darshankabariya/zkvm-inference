@@ -48,6 +48,18 @@ RERUN_RECORD = os.path.join(ROOT, "research", "runs", "M15-q34-rerun.md")
 # split the work. The verifier is that of RERUN_RECORD and the prover's other counts those of DEFAULT_RECORD
 # (after_review() holds it to both). model/stage4_b.py and model/m16_cards.py take the prover's counts from it.
 COUNTS_RECORD = os.path.join(ROOT, "research", "runs", "M15-review-rerun.md")
+# The exit test run a fourth time, after Q35 (docs/05-open-questions.md): the lookup argument as one tree over
+# every lookup and every table, and the batching's products over the high variables shared between segments. Its
+# guest, its lookup stage and its batching are new; the prover's other work is that of COUNTS_RECORD (after_q35()
+# holds it to it). model/stage4_b.py derives section 4 again from it.
+Q35_RECORD = os.path.join(ROOT, "research", "runs", "M15-q35-rerun.md")
+# The phases of the prover that Q35 changed: the lookup argument, and the native verification, which runs the
+# verifier.
+Q35_PHASES = ("lookup argument", "verification, natively")
+# The challenge that tags the tables (crates/tensor/prove/src/prover.rs, `eps`) is drawn after gamma and delta, before
+# the lookup argument's phase begins: one more call of Poseidon2 in the commitment of the request.
+Q35_CHALLENGES = {"commitment of the request": 1}
+UNIT_DRIFT = 5e-3
 # By how much of itself a count of additions in the extension may differ between two records made before that
 # change (what the threads' split moved it by), and by how much of itself it may be lower after it (each part
 # of a split sum no longer adds a zero): the three records differ by under a fifth of the second bound.
@@ -214,6 +226,37 @@ def after_review(path, rec, now):
                                  "record with the additions in the extension equal or a little fewer")
     if len({new["counts"][t, "opening of R"]["ext_add"] for t in SIZES}) != 1:
         raise SystemExit(f"{path}: the opening of R has other counts at the two sizes; its work is the same")
+    return new
+
+
+def after_q35(path, counted, before):
+    """The record of the exit test after Q35, parsed, checked and held to the two before it. The prover's work
+    outside the lookup argument did not change: its counts are those of `counted` (the run after the review) in
+    every phase but Q35_PHASES, exactly, since that run's counts no longer depend on the threads. The data, the
+    commitments (their roots in the public values) and the guest's units are those of `before` (the record after
+    Q34). The tamper cases are the same rows, each made and refused."""
+    new = parse(path)
+    check(new, path)
+    for t in SIZES:
+        for phase in PHASES:
+            want = dict(counted["counts"][t, phase])
+            want["poseidon2"] += Q35_CHALLENGES.get(phase, 0)
+            if phase not in Q35_PHASES and new["counts"][t, phase] != want:
+                raise SystemExit(f"{path}: the prover's counts ({phase}, {t:,d} positions) are not those of the run "
+                                 "after the review; Q35 changed only the lookup argument and the verifier")
+        if new["public"][t] != before["public"][t] or new["data"][t] != before["data"][t]:
+            raise SystemExit(f"{path}: the data or the roots R and C at {t:,d} positions differ from the record after "
+                             "Q34; Q35 changed no committed value")
+    # The units' own code did not change, but the program around it did: the compiler may place it otherwise, and
+    # a round took 2 cycles more in the run after Q35 (measured). Each unit may move by UNIT_DRIFT of itself.
+    for label, run in before["units"].items():
+        was, got = ((r["gas_n"] - r["gas_0"]) / r["units"] for r in (run, new["units"][label]))
+        if abs(got - was) > UNIT_DRIFT * was:
+            raise SystemExit(f"{path}: the unit {label} measured {got:,.1f} PGU against {was:,.1f} after Q34; its "
+                             "code did not change")
+    rows = lambda r: [c["row"] for c in r["tamper"]]                          # noqa: E731
+    if rows(new) != rows(before) or new["tamper_total"] != before["tamper_total"]:
+        raise SystemExit(f"{path}: the tamper cases are not the rows and the count of the record after Q34")
     return new
 
 

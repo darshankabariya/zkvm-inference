@@ -30,6 +30,14 @@
 //!
 //! `FC_W` of block 0 as 4,096 x 1,024 entries (2^22), `GELU` (2^14), `FC_M` and `FC_B` each as 4,096
 //! entries (2^12), `FC_K` (one): 2^23 elements in one column. This is the layout [`ID`] names.
+//!
+//! ## The lookup argument's tree
+//!
+//! One fraction tree over every lookup and every table (docs/05-open-questions.md, Q35): its leaves are
+//! the 25 segments of [`instances`], laid out as a commitment's segments are (longest first, each aligned
+//! to its length; [`lookup_layout`]), and the rest of 2^n leaves are padding, numerator 0 and
+//! denominator 1. A segment's leaves are those of one lookup column of one domain or of one table's own
+//! side; the four tables are told apart by a tag on the denominators (`verifier::tag`).
 use alloc::vec::Vec;
 
 /// The commitment's identifier (section 5, `id`): its parameters and the layout of the weights above.
@@ -63,8 +71,8 @@ pub const QUERIES: usize = 203;
 /// The slice's sizes: at most 1,024 positions, at most 2^20 exceptions.
 pub const MAX_LOG_T: u32 = 10;
 pub const MAX_LOG_E: u32 = 20;
-/// Version of the proof's format.
-pub const VERSION: u64 = 1;
+/// Version of the proof's format: 2 since the lookup argument is one tree (Q35).
+pub const VERSION: u64 = 2;
 
 /// The columns of domain `U`.
 pub mod u {
@@ -213,7 +221,8 @@ pub fn weights_layout() -> Layout<WSeg> {
     ])
 }
 
-/// The four tables of the lookup argument.
+/// The four tables of the lookup argument, each with its tag: a lookup into table `T` and the rows of `T`
+/// have `T` times the tag's challenge taken from their denominators (`verifier::tag`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Table {
     Range = 0,
@@ -223,16 +232,11 @@ pub enum Table {
 }
 
 pub const TABLES: usize = 4;
-pub const TABLE_NAMES: [&str; TABLES] = [
-    "lookup argument: the table of ranges does not balance",
-    "lookup argument: the table GELU does not balance",
-    "lookup argument: the table of exceptions does not balance",
-    "lookup argument: the table of shifts does not balance",
-];
 
-/// The lookup argument's instances, in the order of the proof: each one fraction tree, its leaves a
-/// lookup (numerator minus the condition) or a table (numerator the count of uses).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+/// The segments of the lookup argument's tree, in the order of [`instances`]: each the leaves of one
+/// lookup column of one domain (numerator minus the condition) or of one table's own side (numerator the
+/// count of uses). Until Q35 each was an instance of its own, a fraction tree; the name stays.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, PartialOrd, Ord)]
 pub enum Inst {
     /// Range lookups of domain `U`, by column (`u::LO` .. `u::D1`, `u::O0`, `u::O1`).
     URange(usize),
@@ -282,7 +286,8 @@ impl Inst {
     }
 }
 
-/// Every instance, in the order of the proof.
+/// Every segment of the lookup argument's tree, in the order of [`lookup_layout`]'s sort (which keeps
+/// this order among segments of one length).
 pub fn instances() -> Vec<Inst> {
     let mut v: Vec<Inst> = U_RANGES.iter().map(|&c| Inst::URange(c)).collect();
     v.extend([Inst::UClampExc, Inst::UGelu, Inst::UBranchExc, Inst::ARange(0), Inst::ARange(1), Inst::PShift]);
@@ -291,7 +296,14 @@ pub fn instances() -> Vec<Inst> {
     v
 }
 
-/// The number of instances of domain `U`: their leaves are claims the zero-check takes over.
+/// The lookup argument's tree for 2^`log_t` positions and 2^`log_e` exceptions: its 25 segments, longest
+/// first and each aligned to its length, in 2^n leaves.
+pub fn lookup_layout(log_t: u32, log_e: u32) -> Layout<Inst> {
+    Layout::new(instances().into_iter().map(|i| (i, i.size_log(log_t, log_e))).collect())
+}
+
+/// The number of segments of domain `U`: their leaves are claims the zero-check takes over. They are the
+/// first 14 of [`instances`], and keep that order among themselves in [`lookup_layout`].
 pub const U_INSTANCES: usize = 14;
 
 #[cfg(test)]
@@ -316,5 +328,17 @@ mod tests {
         assert_eq!(w.find(WSeg::W), (22, 0));
         assert_eq!(instances().len(), 25);
         assert_eq!(instances().iter().filter(|i| i.size_log(4, 0) == 16).count(), U_INSTANCES);
+        // The tree: 1,097,781 leaves in 2^21 at 16 positions, 60,965,925 in 2^26 at 1,024, with one row of
+        // exceptions. Domain U's segments keep the order of the instances among themselves; at 16 positions
+        // the table of ranges, 2^17, comes before them.
+        for (log_t, log_e, used, n) in [(4, 0, 1_097_781, 21), (10, 0, 60_965_925, 26)] {
+            let l = lookup_layout(log_t, log_e);
+            assert_eq!((l.used, l.n), (used, n));
+            let u: Vec<Inst> = l.segs.iter().map(|s| s.0).filter(|i| i.size_log(log_t, log_e) == log_t + F_LOG).collect();
+            assert_eq!(u, instances()[..U_INSTANCES].to_vec());
+            for &(_, log, off) in &l.segs {
+                assert_eq!(off % (1 << log), 0);
+            }
+        }
     }
 }

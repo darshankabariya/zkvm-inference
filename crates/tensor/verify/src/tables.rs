@@ -11,6 +11,9 @@
 //!
 //! **The table of shifts**: 32 rows, row `s` the values that the shift `K - s` of a row gives the
 //! rounding gadget ([`shift_row`]); row 31 repeats row 30, so no lookup can name `s` = 31.
+use alloc::vec;
+use alloc::vec::Vec;
+
 use crate::field::{Gl, Gl2};
 use crate::layout::{p, RANGE_LOG, SHIFT_CAP, SHIFT_LOG};
 
@@ -32,6 +35,34 @@ pub fn eq_bits(bits: usize, z: &[Gl2]) -> Gl2 {
         acc = acc.mul(if bits >> i & 1 == 1 { *zi } else { Gl2::ONE.sub(*zi) });
     }
     acc
+}
+
+/// `eq_bits(offset >> log, &z[log..])` of each segment `(log, offset)` of a vector of 2^|z| elements: the
+/// factor of a segment's place over the high variables of `z`. Each product is taken from the top variable
+/// down, and shares with the segment before it the factors of the top bits in which their offsets agree
+/// (docs/05-open-questions.md, Q35's weaker half). Segments in the order of their offsets, as a layout lays
+/// them out, then cost a few multiplications each, where each cost one a high variable before.
+pub fn eq_high(segs: &[(u32, usize)], z: &[Gl2]) -> Vec<Gl2> {
+    let n = z.len();
+    // acc[i]: the product of the factors of variables i .. n for the last segment's offset, valid for i >= low.
+    let mut acc = vec![Gl2::ONE; n + 1];
+    let mut low = n;
+    let mut last = 0usize;
+    let mut out = Vec::with_capacity(segs.len());
+    for &(log, off) in segs {
+        let m = log as usize;
+        assert!(m <= n && off >> m << m == off && off < 1usize << n, "a segment within the vector, aligned");
+        let differ = (last ^ off) >> m;
+        let agree = if differ == 0 { m } else { m + (usize::BITS - differ.leading_zeros()) as usize };
+        let from = agree.max(low);
+        for i in (m..from).rev() {
+            acc[i] = acc[i + 1].mul(if off >> i & 1 == 1 { z[i] } else { Gl2::ONE.sub(z[i]) });
+        }
+        out.push(acc[m]);
+        low = m;
+        last = off;
+    }
+    out
 }
 
 /// `(w~(z), v~(z))` of the table of ranges.
@@ -127,6 +158,22 @@ mod tests {
     /// The sum over all rows, weighted by the equality polynomial: the slow form of the extension.
     fn slow(z: &[Gl2], f: impl Fn(usize) -> u64) -> Gl2 {
         (0..1usize << z.len()).fold(Gl2::ZERO, |acc, y| acc.add(eq_bits(y, z).mul_base(Gl(f(y)))))
+    }
+
+    #[test]
+    fn shared_high_factors_are_each_segments_own() {
+        // The slice's two layouts, and segments in an order with repeats and a jump back.
+        for (log_t, log_e) in [(4u32, 0u32), (10, 3)] {
+            let l = crate::layout::request_layout(log_t, log_e);
+            let z = point(3, l.n as usize);
+            let segs: Vec<(u32, usize)> = l.segs.iter().map(|&(_, log, off)| (log, off)).collect();
+            let want: Vec<Gl2> = segs.iter().map(|&(log, off)| eq_bits(off >> log, &z[log as usize..])).collect();
+            assert_eq!(eq_high(&segs, &z), want);
+        }
+        let z = point(4, 12);
+        let segs = [(10u32, 0usize), (10, 1024), (3, 2048), (3, 2048), (0, 2063), (8, 1792), (12, 0), (2, 4092)];
+        let want: Vec<Gl2> = segs.iter().map(|&(log, off)| eq_bits(off >> log, &z[log as usize..])).collect();
+        assert_eq!(eq_high(&segs, &z), want);
     }
 
     #[test]

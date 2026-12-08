@@ -9,11 +9,11 @@ use tensor_prove::prover::{prove, Params, Proof, WeightsCommitment};
 use tensor_prove::synthetic::bump;
 use tensor_prove::witness::{gelu as gelu_of, rshr, split_z, Input, Weights, Witness};
 use tensor_verify::field::{Gl, G};
-use tensor_verify::layout::{p, u, GELU_IN_MAX, HALF_GELU, TABLE_NAMES};
+use tensor_verify::layout::{p, u, GELU_IN_MAX, HALF_GELU};
 use tensor_verify::reader::{AFTER, ENDS_EARLY};
 use tensor_verify::sponge::{Digest, Q};
 use tensor_verify::tables::shift_row;
-use tensor_verify::verifier::{GKR_LAYER_MSG, GKR_ROUND_MSG, QUERIES_MSG, REQUEST_MSGS, WEIGHTS_MSGS, ZERO_ROUND_MSG};
+use tensor_verify::verifier::{BALANCE_MSG, GKR_LAYER_MSG, GKR_ROUND_MSG, QUERIES_MSG, REQUEST_MSGS, WEIGHTS_MSGS, ZERO_ROUND_MSG};
 
 use crate::Native;
 
@@ -214,7 +214,7 @@ pub fn cases(w: &Weights, wc: &WeightsCommitment, inp: &Input, honest: &Witness,
         after(&mut c, vals.g as i128, vals.f, 0, vals.out as i128 + 1);
         let wit2 = with_cells(inp, w, t, i, &c);
         let pr = proof_of(wc, w, &wit2, &wit2);
-        push("4", format!("u of element (t {t}, i {i}) moved by 1"), TABLE_NAMES[1], VERIFIER, r, pr.bytes(), missing(&wit2));
+        push("4", format!("u of element (t {t}, i {i}) moved by 1"), BALANCE_MSG, VERIFIER, r, pr.bytes(), missing(&wit2));
     }
     // 5. The cells of x + 2^63 + g in place of those of x + 2^63.
     {
@@ -226,7 +226,7 @@ pub fn cases(w: &Weights, wc: &WeightsCommitment, inp: &Input, honest: &Witness,
         from_v(&mut c, v, &w.gelu);
         let wit2 = with_cells(inp, w, t, i, &c);
         let pr = proof_of(wc, w, &wit2, &wit2);
-        push("5", format!("element (t {t}, i {i}): the cells of Y*M + half + 2^63 + g"), TABLE_NAMES[0], VERIFIER, r, pr.bytes(), missing(&wit2));
+        push("5", format!("element (t {t}, i {i}): the cells of Y*M + half + 2^63 + g"), BALANCE_MSG, VERIFIER, r, pr.bytes(), missing(&wit2));
     }
     // 6. A quotient one larger and a remainder that is 2^w0 smaller in the field: the rounding holds in
     // the field and not over the integers.
@@ -240,7 +240,7 @@ pub fn cases(w: &Weights, wc: &WeightsCommitment, inp: &Input, honest: &Witness,
         from_v(&mut c, vals.v as i128 + 1, &w.gelu);
         let wit2 = with_cells(inp, w, t, i, &c);
         let pr = proof_of(wc, w, &wit2, &wit2);
-        push("6", format!("element (t {t}, i {i}): quotient + 1, remainder - 2^{rho} in the field"), TABLE_NAMES[0], VERIFIER, r, pr.bytes(), missing(&wit2));
+        push("6", format!("element (t {t}, i {i}): quotient + 1, remainder - 2^{rho} in the field"), BALANCE_MSG, VERIFIER, r, pr.bytes(), missing(&wit2));
     }
     // 7. A part of a split cell outside its width: 2^w0 moved from the high part to the low part.
     {
@@ -253,7 +253,7 @@ pub fn cases(w: &Weights, wc: &WeightsCommitment, inp: &Input, honest: &Witness,
         from_v(&mut c, vals.v as i128 - 1, &w.gelu);
         let wit2 = with_cells(inp, w, t, i, &c);
         let pr = proof_of(wc, w, &wit2, &wit2);
-        push("7", format!("element (t {t}, i {i}): the low part of the split cell {} with width {rho}", c[u::LO]), TABLE_NAMES[0], VERIFIER, r, pr.bytes(), missing(&wit2));
+        push("7", format!("element (t {t}, i {i}): the low part of the split cell {} with width {rho}", c[u::LO]), BALANCE_MSG, VERIFIER, r, pr.bytes(), missing(&wit2));
     }
     // 8. A clamp flag set on a value inside the bounds ...
     {
@@ -263,7 +263,7 @@ pub fn cases(w: &Weights, wc: &WeightsCommitment, inp: &Input, honest: &Witness,
         after(&mut c, lim, 1, 1, lim << 6);
         let wit2 = with_cells(inp, w, t, i, &c);
         let pr = proof_of(wc, w, &wit2, &wit2);
-        push("8", format!("element (t {t}, i {i}): clamp flag 1 on v = {} inside the bounds, g = 2^24", values(honest, w, inp, t, i).v), TABLE_NAMES[0], VERIFIER, r, pr.bytes(), missing(&wit2));
+        push("8", format!("element (t {t}, i {i}): clamp flag 1 on v = {} inside the bounds, g = 2^24", values(honest, w, inp, t, i).v), BALANCE_MSG, VERIFIER, r, pr.bytes(), missing(&wit2));
     }
     // ... and not set on one outside: activations that pass the clamp (real data do not).
     match saturating(w, inp) {
@@ -276,7 +276,7 @@ pub fn cases(w: &Weights, wc: &WeightsCommitment, inp: &Input, honest: &Witness,
             after(&mut c, g, 0, 1, g << 6);
             let wit2 = with_cells(&sat, w, 0, i, &c);
             let pr = proof_of(wc, w, &wit2, &wit2);
-            push("8", format!("constructed activations, element (t 0, i {i}): v = {} past the clamp, flag 0, g = v", vals.v), TABLE_NAMES[0], VERIFIER, r, pr.bytes(), missing(&wit2));
+            push("8", format!("constructed activations, element (t 0, i {i}): v = {} past the clamp, flag 0, g = v", vals.v), BALANCE_MSG, VERIFIER, r, pr.bytes(), missing(&wit2));
         }
         None => push("8", "no activations within the bounds take a value past the clamp: not made".into(), "", "", r, Vec::new(), Vec::new()),
     }
@@ -286,7 +286,7 @@ pub fn cases(w: &Weights, wc: &WeightsCommitment, inp: &Input, honest: &Witness,
         wit2.extra_exceptions = vec![G - 1];
         wit2.derive();
         let pr = proof_of(wc, w, &wit2, &wit2);
-        push("9", "a row -1 added to the table of exceptions, its count 0".into(), TABLE_NAMES[0], VERIFIER, r, pr.bytes(), missing(&wit2));
+        push("9", "a row -1 added to the table of exceptions, its count 0".into(), BALANCE_MSG, VERIFIER, r, pr.bytes(), missing(&wit2));
     }
     // 10. The wrong branch of GELU: the upper branch (u = 64 g) for a value in the table's range.
     {
@@ -296,7 +296,7 @@ pub fn cases(w: &Weights, wc: &WeightsCommitment, inp: &Input, honest: &Witness,
         after(&mut c, vals.g as i128, vals.f, 1, (vals.g as i128) << 6);
         let wit2 = with_cells(inp, w, t, i, &c);
         let pr = proof_of(wc, w, &wit2, &wit2);
-        push("10", format!("element (t {t}, i {i}): branch 1 and u = 64 g for g = {} in the table's range", vals.g), TABLE_NAMES[0], VERIFIER, r, pr.bytes(), missing(&wit2));
+        push("10", format!("element (t {t}, i {i}): branch 1 and u = 64 g for g = {} in the table's range", vals.g), BALANCE_MSG, VERIFIER, r, pr.bytes(), missing(&wit2));
     }
     // 11. A count of uses changed.
     {
@@ -305,7 +305,7 @@ pub fn cases(w: &Weights, wc: &WeightsCommitment, inp: &Input, honest: &Witness,
         let row = wit2.count_range.iter().position(|c| c.0 != 0).expect("a used row");
         wit2.count_range[row] = wit2.count_range[row].add(Gl::ONE);
         let pr = proof_of(wc, w, &wit2, &wit2);
-        push("11", format!("the count of row {row} of the table of ranges moved by 1"), TABLE_NAMES[0], VERIFIER, r, pr.bytes(), Vec::new());
+        push("11", format!("the count of row {row} of the table of ranges moved by 1"), BALANCE_MSG, VERIFIER, r, pr.bytes(), Vec::new());
     }
     // 12. One message of a sumcheck, and one claimed evaluation.
     {

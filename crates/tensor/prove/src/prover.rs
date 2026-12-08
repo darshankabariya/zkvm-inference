@@ -12,7 +12,7 @@ use tensor_verify::relations::{self, UPoint, ROW_VALUES, TERMS};
 use tensor_verify::sponge::{Digest, Perm16, Sponge};
 use tensor_verify::sumcheck::interpolate;
 use tensor_verify::tables::{compress, eq, eq_bits, shift_row};
-use tensor_verify::verifier::{fold as fold_pair, start, Claim};
+use tensor_verify::verifier::{fold as fold_pair, start, tag, Claim};
 
 use crate::merkle::{pair_tree, row_tree, Tree};
 use crate::ntt::encode;
@@ -165,33 +165,60 @@ impl Proof {
     }
 }
 
-/// The leaves of the 25 instances of the lookup argument, in the order of `layout::instances`.
-fn leaves(wit: &Witness, gamma: Gl2, delta: Gl2) -> Vec<(Vec<Gl2>, Vec<Gl2>)> {
+/// The lookup argument's tree (`layout::lookup_layout`): each segment's leaves in its place, with its
+/// table's tag taken from its denominators (`verifier::tag`), and the padding's numerators 0 and
+/// denominators 1. Returns the numerators and the denominators, 2^n of each.
+fn tree(wit: &Witness, lay: &Layout<Inst>, gamma: Gl2, delta: Gl2, eps: Gl2) -> (Vec<Gl2>, Vec<Gl2>) {
+    let size = 1usize << lay.n;
+    let mut tp = vec![Gl2::ZERO; size];
+    let mut tq = vec![Gl2::ONE; size];
+    let tag_of = |inst: Inst| match inst.table() {
+        Table::Range => None,
+        table => Some(tag(eps, table)),
+    };
     let t = wit.t();
     let n_u = t << F_LOG;
-    let mut out: Vec<(Vec<Gl2>, Vec<Gl2>)> = Vec::with_capacity(25);
     // Domain U: the relations' own expressions, written in place (each element to its own index).
-    let mut u: Vec<(Vec<Gl2>, Vec<Gl2>)> = (0..U_INSTANCES).map(|_| (vec![Gl2::ZERO; n_u], vec![Gl2::ZERO; n_u])).collect();
     {
-        struct Out(Vec<*mut Gl2>);
-        // SAFETY: every element writes only its own index of each vector, and the vectors outlive the
-        // loop; no two threads write the same place.
+        let insts = instances();
+        let offs: Vec<usize> = insts[..U_INSTANCES].iter().map(|&i| lay.find(i).1).collect();
+        let tags: Vec<Option<Gl2>> = insts[..U_INSTANCES].iter().map(|&i| tag_of(i)).collect();
+        struct Out(*mut Gl2, *mut Gl2);
+        // SAFETY: every element writes only its own index of each segment, the segments do not overlap, and
+        // the vectors outlive the loop; no two threads write the same place.
         unsafe impl Sync for Out {}
         unsafe impl Send for Out {}
-        let out = Out(u.iter_mut().flat_map(|(p, q)| [p.as_mut_ptr(), q.as_mut_ptr()]).collect());
-        let out = &out;
+        let out = Out(tp.as_mut_ptr(), tq.as_mut_ptr());
+        let (out, offs, tags) = (&out, &offs, &tags);
         (0..n_u).into_par_iter().with_min_len(PAR).for_each(|x| {
             let mut terms = [Gl2::ZERO; TERMS];
             relations::terms(&wit.upoint(x), gamma, delta, &mut terms);
-            for k in 0..2 * U_INSTANCES {
-                unsafe { *out.0[k].add(x) = terms[relations::RELATIONS + k] };
+            for g in 0..U_INSTANCES {
+                let q = terms[relations::RELATIONS + 2 * g + 1];
+                unsafe {
+                    *out.0.add(offs[g] + x) = terms[relations::RELATIONS + 2 * g];
+                    *out.1.add(offs[g] + x) = match tags[g] {
+                        Some(tg) => q.sub(tg),
+                        None => q,
+                    };
+                }
             }
         });
     }
-    out.extend(u);
     let minus_one = Gl2::ONE.neg();
     let small = |v: u64| Gl2::from_base(Gl(v));
     let tuple = |w: Gl2, v: Gl2| gamma.sub(w.add(delta.mul(v)));
+    // Each other segment: its numerators and its denominators, before the tag.
+    let mut put = |inst: Inst, num: Vec<Gl2>, den: Vec<Gl2>| {
+        let (log, off) = lay.find(inst);
+        assert!(num.len() == 1 << log && den.len() == 1 << log, "segment {inst:?}");
+        tp[off..off + num.len()].copy_from_slice(&num);
+        let dst = &mut tq[off..off + den.len()];
+        match tag_of(inst) {
+            Some(tg) => dst.par_iter_mut().zip(den.par_iter()).with_min_len(PAR).for_each(|(d, v)| *d = v.sub(tg)),
+            None => dst.copy_from_slice(&den),
+        }
+    };
     // Domain A: a + 16383 and 32766 - (a + 16383), width 15.
     for k in 0..2 {
         let q: Vec<Gl2> = wit
@@ -202,7 +229,7 @@ fn leaves(wit: &Witness, gamma: Gl2, delta: Gl2) -> Vec<(Vec<Gl2>, Vec<Gl2>)> {
                 tuple(small(15), if k == 0 { c } else { small(2 * ACT_MAX as u64).sub(c) })
             })
             .collect();
-        out.push((vec![minus_one; q.len()], q));
+        put(Inst::ARange(k), vec![minus_one; q.len()], q);
     }
     // Domain P: each row's values, compressed.
     let q: Vec<Gl2> = (0..t)
@@ -211,12 +238,12 @@ fn leaves(wit: &Witness, gamma: Gl2, delta: Gl2) -> Vec<(Vec<Gl2>, Vec<Gl2>)> {
             gamma.sub(compress(&row, delta))
         })
         .collect();
-    out.push((vec![minus_one; t], q));
+    put(Inst::PShift, vec![minus_one; t], q);
     // Domain E: the four cells' ranges.
     let esz = 1usize << wit.log_e;
     for c in 0..e::CELLS {
         let q: Vec<Gl2> = wit.ecols[c].iter().map(|v| tuple(small(E_WIDTHS[c]), Gl2::from_base(*v))).collect();
-        out.push((vec![minus_one; esz], q));
+        put(Inst::ERange(c), vec![minus_one; esz], q);
     }
     // The tables.
     let ex: Vec<Gl2> = (0..esz)
@@ -228,7 +255,7 @@ fn leaves(wit: &Witness, gamma: Gl2, delta: Gl2) -> Vec<(Vec<Gl2>, Vec<Gl2>)> {
             gamma.sub(Gl2::from_base(v))
         })
         .collect();
-    out.push((wit.ecols[e::COUNT].iter().map(|v| Gl2::from_base(*v)).collect(), ex));
+    put(Inst::ExcTable, wit.ecols[e::COUNT].iter().map(|v| Gl2::from_base(*v)).collect(), ex);
     let rq: Vec<Gl2> = (0..1usize << RANGE_LOG)
         .into_par_iter()
         .map(|y| {
@@ -236,14 +263,14 @@ fn leaves(wit: &Witness, gamma: Gl2, delta: Gl2) -> Vec<(Vec<Gl2>, Vec<Gl2>)> {
             tuple(small(w), small(v))
         })
         .collect();
-    out.push((wit.count_range.iter().map(|v| Gl2::from_base(*v)).collect(), rq));
+    put(Inst::RangeTable, wit.count_range.iter().map(|v| Gl2::from_base(*v)).collect(), rq);
     let gq: Vec<Gl2> = (0..1usize << N_GELU_LOG)
         .map(|k| tuple(small(k as u64), Gl2::from_base(Gl::from_i64(wit.gelu[k] as i64))))
         .collect();
-    out.push((wit.count_gelu.iter().map(|v| Gl2::from_base(*v)).collect(), gq));
+    put(Inst::GeluTable, wit.count_gelu.iter().map(|v| Gl2::from_base(*v)).collect(), gq);
     let sq: Vec<Gl2> = (0..1u32 << SHIFT_LOG).map(|s| gamma.sub(compress(&shift_row(s, wit.k), delta))).collect();
-    out.push((wit.count_shift.iter().map(|v| Gl2::from_base(*v)).collect(), sq));
-    out
+    put(Inst::ShiftTable, wit.count_shift.iter().map(|v| Gl2::from_base(*v)).collect(), sq);
+    (tp, tq)
 }
 
 /// One layer of a fraction tree from the layer below it: node `y` from `y` and `y + half`.
@@ -341,60 +368,35 @@ pub fn zero_round(
     }
 }
 
-/// The lookup argument's sums, proved layer by layer from the roots. Returns each instance's
-/// numerator and denominator at its leaves' point, and the point of each size.
-fn gkr<P: Perm16>(cx: &mut Ctx<P>, inst: Vec<(Vec<Gl2>, Vec<Gl2>)>) -> (Vec<Gl2>, Vec<Gl2>, Vec<Vec<Gl2>>) {
-    let n = inst.len();
-    let sizes: Vec<u32> = inst.iter().map(|(p, _)| p.len().trailing_zeros()).collect();
-    // layers[g][d]: the layer at depth d of instance g; the leaves at depth sizes[g].
-    let mut layers: Vec<Vec<(Vec<Gl2>, Vec<Gl2>)>> = inst
-        .into_iter()
-        .map(|leaf| {
-            let s = leaf.0.len().trailing_zeros() as usize;
-            let mut ls = vec![(Vec::new(), Vec::new()); s + 1];
-            ls[s] = leaf;
-            for d in (0..s).rev() {
-                ls[d] = up(&ls[d + 1].0, &ls[d + 1].1);
-            }
-            ls
-        })
-        .collect();
-    let mut pc: Vec<Gl2> = layers.iter().map(|l| l[0].0[0]).collect();
-    let mut qc: Vec<Gl2> = layers.iter().map(|l| l[0].1[0]).collect();
-    for g in 0..n {
-        cx.w.gl2(pc[g]);
-        cx.w.gl2(qc[g]);
+/// The lookup argument's tree, proved layer by layer from its root. Returns the numerator and the
+/// denominator of the leaves at their point, the point, and every block of 2^`probe` leaves at the point's
+/// low `probe` variables (read off the last layer after its `probe`-th round), which give domain U's
+/// segments.
+fn gkr<P: Perm16>(cx: &mut Ctx<P>, p: Vec<Gl2>, q: Vec<Gl2>, probe: u32) -> (Gl2, Gl2, Vec<Gl2>, Vec<(Gl2, Gl2)>) {
+    let n = p.len().trailing_zeros();
+    assert!(p.len() == 1 << n && q.len() == p.len() && 0 < probe && probe < n, "a tree of 2^n leaves");
+    // layers[d]: the layer at depth d; the leaves at depth n.
+    let mut layers: Vec<(Vec<Gl2>, Vec<Gl2>)> = vec![(Vec::new(), Vec::new()); n as usize + 1];
+    layers[n as usize] = (p, q);
+    for d in (0..n as usize).rev() {
+        layers[d] = up(&layers[d + 1].0, &layers[d + 1].1);
     }
-    for g in 0..n {
-        cx.t.gl2(pc[g]);
-        cx.t.gl2(qc[g]);
-    }
-    let top = sizes.iter().copied().max().unwrap_or(0);
-    let mut points: Vec<Vec<Gl2>> = vec![Vec::new(); top as usize + 1];
+    let (mut pc, mut qc) = (layers[0].0[0], layers[0].1[0]);
+    cx.w.gl2(pc);
+    cx.w.gl2(qc);
+    cx.t.gl2(pc);
+    cx.t.gl2(qc);
     let mut r: Vec<Gl2> = Vec::new();
-    for k in 0..top {
-        let active: Vec<usize> = (0..n).filter(|&g| sizes[g] > k).collect();
+    let mut blocks = Vec::new();
+    for k in 0..n {
         let lambda = cx.t.challenge();
-        let mut lp = Vec::with_capacity(2 * active.len());
-        let mut pw = Gl2::ONE;
-        let mut claim = Gl2::ZERO;
-        for &g in &active {
-            lp.push(pw);
-            claim = claim.add(pw.mul(pc[g]));
-            pw = pw.mul(lambda);
-            lp.push(pw);
-            claim = claim.add(pw.mul(qc[g]));
-            pw = pw.mul(lambda);
-        }
+        // One instance: the rounds of crates/tensor-gpu's bench, which timed this form (M16).
+        let lp = [Gl2::ONE, lambda];
+        let mut claim = pc.add(lambda.mul(qc));
         let half = 1usize << k;
-        // P0, P1, Q0, Q1 of each active instance.
-        let mut arr: Vec<[Vec<Gl2>; 4]> = active
-            .iter()
-            .map(|&g| {
-                let (p, q) = core::mem::take(&mut layers[g][k as usize + 1]);
-                [p[..half].to_vec(), p[half..].to_vec(), q[..half].to_vec(), q[half..].to_vec()]
-            })
-            .collect();
+        let (lp_, lq_) = core::mem::take(&mut layers[k as usize + 1]);
+        let mut arr = vec![[lp_[..half].to_vec(), lp_[half..].to_vec(), lq_[..half].to_vec(), lq_[half..].to_vec()]];
+        drop((lp_, lq_));
         let mut eqt = eq_table(&r);
         let mut rho = Vec::with_capacity(k as usize);
         for _ in 0..k {
@@ -404,40 +406,33 @@ fn gkr<P: Perm16>(cx: &mut Ctx<P>, inst: Vec<(Vec<Gl2>, Vec<Gl2>)>) -> (Vec<Gl2>
             claim = interpolate(&s, ch);
             rho.push(ch);
             eqt = fold(&eqt, ch);
-            for a in arr.iter_mut() {
-                for v in a.iter_mut() {
-                    *v = fold(v, ch);
-                }
+            for v in arr[0].iter_mut() {
+                *v = fold(v, ch);
+            }
+            if k + 1 == n && rho.len() == probe as usize {
+                // Block b of the leaves is entry b of the first half's folded vectors, or of the second's.
+                let [p0, p1, q0, q1] = &arr[0];
+                blocks = p0.iter().chain(p1).copied().zip(q0.iter().chain(q1).copied()).collect();
             }
         }
-        let vals: Vec<[Gl2; 4]> = arr.iter().map(|a| [a[0][0], a[1][0], a[2][0], a[3][0]]).collect();
+        let [p0, p1, q0, q1] = [arr[0][0][0], arr[0][1][0], arr[0][2][0], arr[0][3][0]];
         cx.w.mark(format!("gkr.layer{k}.values"));
-        for v in &vals {
-            for x in v {
-                cx.w.gl2(*x);
-            }
+        for x in [p0, p1, q0, q1] {
+            cx.w.gl2(x);
         }
-        for v in &vals {
-            cx.t.gl2s(v);
-        }
-        let mut expected = Gl2::ZERO;
-        for (a, [p0, p1, q0, q1]) in vals.iter().enumerate() {
-            expected = expected.add(lp[2 * a].mul(p0.mul(*q1).add(p1.mul(*q0)))).add(lp[2 * a + 1].mul(q0.mul(*q1)));
-        }
+        cx.t.gl2s(&[p0, p1, q0, q1]);
+        let mut expected = p0.mul(q1).add(p1.mul(q0)).add(lambda.mul(q0.mul(q1)));
         if k > 0 {
             expected = expected.mul(eq(&r, &rho));
         }
         ensure(claim == expected, "a layer of the lookup argument");
         let beta = cx.t.challenge();
-        for (&g, [p0, p1, q0, q1]) in active.iter().zip(&vals) {
-            pc[g] = p0.add(beta.mul(p1.sub(*p0)));
-            qc[g] = q0.add(beta.mul(q1.sub(*q0)));
-        }
+        pc = p0.add(beta.mul(p1.sub(p0)));
+        qc = q0.add(beta.mul(q1.sub(q0)));
         r = rho;
         r.push(beta);
-        points[k as usize + 1] = r.clone();
     }
-    (pc, qc, points)
+    (pc, qc, r, blocks)
 }
 
 /// The zero-check over domain U at `z`, its claim the combination of U's leaf claims. Returns its
@@ -777,14 +772,33 @@ pub fn prove<P: Perm16 + Default + Sync>(
     start(&mut cx.t, log_t, log_e, k, r, &c_root);
     let gamma = cx.t.challenge();
     let delta = cx.t.challenge();
+    let eps = cx.t.challenge();
 
-    // 2. The lookup argument.
+    // 2. The lookup argument: one tree over every lookup and every table.
     phase(3);
-    let inst = leaves(wit, gamma, delta);
-    let (pc, qc, points) = gkr(&mut cx, inst);
-    let pt = |s: u32| points[s as usize].clone();
-    let (z_u, z_a, z_p, z_e) = (pt(log_t + F_LOG), pt(log_t + D_LOG), pt(log_t), pt(log_e));
-    let (z_r, z_g, z_s) = (pt(RANGE_LOG), pt(N_GELU_LOG), pt(SHIFT_LOG));
+    let ll = lookup_layout(log_t, log_e);
+    let (tp, tq) = tree(wit, &ll, gamma, delta, eps);
+    let m_u = log_t + F_LOG;
+    let (_, _, z, blocks) = gkr(&mut cx, tp, tq, m_u);
+    let pre = |m: u32| z[..m as usize].to_vec();
+    let (z_u, z_a, z_p, z_e) = (pre(m_u), pre(log_t + D_LOG), pre(log_t), pre(log_e));
+    let (z_r, z_g, z_s) = (pre(RANGE_LOG), pre(N_GELU_LOG), pre(SHIFT_LOG));
+    // Domain U's segments at z_u, without their tags: the claims the zero-check takes over.
+    let (pc, qc): (Vec<Gl2>, Vec<Gl2>) = instances()[..U_INSTANCES]
+        .iter()
+        .map(|&inst| {
+            let (p, q) = blocks[ll.find(inst).1 >> m_u];
+            match inst.table() {
+                Table::Range => (p, q),
+                table => (p, q.add(tag(eps, table))),
+            }
+        })
+        .unzip();
+    cx.w.mark("lookup.u.values");
+    for g in 0..U_INSTANCES {
+        cx.w.gl2(pc[g]);
+        cx.w.gl2(qc[g]);
+    }
     let a_z = mle(&wit.acol, &z_a);
     let p_z: Vec<Gl2> = wit.pcols.iter().map(|c| mle(c, &z_p)).collect();
     let e_z: Vec<Gl2> = wit.ecols.iter().map(|c| mle(c, &z_e)).collect();
@@ -795,6 +809,10 @@ pub fn prove<P: Perm16 + Default + Sync>(
     cx.w.mark("linear.values");
     for v in [a_z].iter().chain(&p_z).chain(&e_z).chain(&tail) {
         cx.w.gl2(*v);
+    }
+    for g in 0..U_INSTANCES {
+        cx.t.gl2(pc[g]);
+        cx.t.gl2(qc[g]);
     }
     cx.t.gl2(a_z);
     cx.t.gl2s(&p_z);

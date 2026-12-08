@@ -443,14 +443,24 @@ before Stage 3.
   recursion, or to add a table without a fork.
 - **Note of 8 Dec 2026, after a review of the slice as built** (`../research/log.md`, 8 Dec 2026). M14 counted a
   lookup argument by its rounds, and on that count D-024's rule chose build B; the rule and this decision stand.
-  The slice's verifier pays for each instance of a lookup argument at each layer. Derived again from its measured
-  units (projected; `../docs/07-stage4-build-b.md`, section 4), the verifier's gas for a full request is 1.06 x
-  10^8 PGU for GPT-2 124M and 1.40 x 10^8 for Gemma 3 270M with one instance an argument, which no code has built,
-  and in the two forms the slice's code gives it is 0.58 and 1.22 of D-024's line for GPT-2 124M, 1.04 and 1.54
-  for Gemma 3 270M. *Proposed as a fourth condition, for the maintainer to take or to strike:* the verifier
-  combines the instances of a lookup argument, so that its gas for a full request, derived from measured units,
-  stays under 3 x 10^8 PGU (`../docs/05-open-questions.md`, Q35). It is not part of this decision until the
-  maintainer says so.
+  The slice's verifier pays for each instance of a lookup argument at each layer, so a full request's verifier gas
+  depends on how many instances its arguments have. *Proposed the same day as a fourth condition, for the
+  maintainer to take or to strike:* the verifier combines the instances of a lookup argument, so that its gas for a
+  full request, derived from measured units, stays under 3 x 10^8 PGU (`../docs/05-open-questions.md`, Q35).
+- **Note of 8 Dec 2026, after Q35** (`../research/runs/M15-q35-rerun.md`; `../research/log.md`, 8 Dec 2026). The
+  slice's verifier now runs its lookup argument as one tree, one instance. Derived again from its measured units and
+  stages (projected; `../docs/07-stage4-build-b.md`, section 4), the verifier's gas for a full request is 1.05 x
+  10^8 PGU for GPT-2 124M and 1.40 x 10^8 for Gemma 3 270M in that form; in the two forms the slice's code gave
+  before Q35 it is 0.57 and 1.20 of D-024's line for GPT-2 124M, 1.01 and 1.51 for Gemma 3 270M. The maintainer
+  decided, the same day:
+  - *The proposed fourth condition is not taken.* D-024's line does not stop roadmap items 14 and 15: the
+    verifier's gas is recorded with the form of its lookup arguments.
+  - *Item 14 builds the tree's form,* since Q35 worked in the slice. Had it not, item 14 would have built the better
+    of the slice's two earlier forms, every side padded or boxes, and said why.
+  - *Items 14 and 15 are of GPT-2 124M only.* Nothing of Gemma 3 270M is built, rented for or measured in them, and
+    its program does not change; its full request follows when the maintainer says. Step 4 of the order above is
+    amended so.
+  - *Their cap is 10 GPU-hours, for the two together.* A local run of up to 4 hours needs no further decision.
 
 This work was done in a private copy of the repository and published later, on the date of its merge.
 

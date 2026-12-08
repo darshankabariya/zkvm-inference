@@ -3,7 +3,7 @@
 //! | Stage | What the verifier does |
 //! |---|---|
 //! | 1, the claim | reads the header (version, `log_t`, `log_e`, the number of queries, `FC_K`) and the request's root `C`; the transcript takes SHA-256 of [`ID`], the sizes, `FC_K`, `R` and `C`, in that order, before any challenge |
-//! | 2, the lookup argument | the fractional sums of LogUp (Haböck), checked by GKR (Papini and Haböck): the roots of the 25 instances, the balance of each of the four tables, then a sumcheck of degree 3 a layer for all instances together; then the values of the linear domains at their points, which settle the leaves of their instances |
+//! | 2, the lookup argument | the fractional sums of LogUp (Haböck), checked by GKR (Papini and Haböck), in one tree over every lookup and every table (Q35; `layout::lookup_layout`): its root, which must balance, then a sumcheck of degree 3 a layer; then the 14 segments of domain `U` and the linear domains at their points, which give the tree's leaves at the point the last layer leaves |
 //! | 3, the zero-check | one sumcheck of degree 5 over domain `U` at the point where the lookup argument left `U`'s leaves: the relations C1 to C7 and the 14 leaves of `U`, combined |
 //! | 4, the matrix product | Thaler's sumcheck, 10 rounds of degree 2: the claimed `Y` at the zero-check's point becomes a claim on the activations and one on `FC_W` |
 //! | 5, the batching | every claim on a commitment reduced to one point, one sumcheck of degree 2 a commitment |
@@ -25,7 +25,7 @@ use crate::reader::Reader;
 use crate::relations::{self, UPoint, RELATIONS, TERMS};
 use crate::sponge::{compress, leaf_of_pair, leaf_of_row, root_of_path, Digest, Perm16, Sponge};
 use crate::sumcheck::{round, rounds};
-use crate::tables::{eq, eq_bits, index_at, range_table_at, shift_table_at};
+use crate::tables::{eq, eq_bits, eq_high, index_at, range_table_at, shift_table_at};
 
 /// How far the verifier runs.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -63,11 +63,12 @@ pub struct Verified {
     pub log_e: u32,
 }
 
-pub const VERSION_MSG: &str = "proof reader: the proof's version is not 1";
+pub const VERSION_MSG: &str = "proof reader: the proof's version is not 2";
 pub const SIZES_MSG: &str = "proof reader: the proof's sizes are out of range";
 pub const QUERIES_MSG: &str = "proof reader: the proof does not have the parameters' number of queries";
 pub const K_MSG: &str = "the claim: FC_K is not between 31 and 62";
 pub const DENOMINATOR_MSG: &str = "lookup argument: a denominator is zero";
+pub const BALANCE_MSG: &str = "lookup argument: the lookups and the tables do not balance";
 pub const GKR_ROUND_MSG: &str = "lookup argument: a round does not sum to its claim";
 pub const GKR_LAYER_MSG: &str = "lookup argument: a layer does not match its claim";
 pub const LEAF_MSG: &str = "lookup argument: a leaf does not match the committed values";
@@ -132,81 +133,43 @@ pub fn start<P: Perm16>(t: &mut Sponge<P>, log_t: u32, log_e: u32, k: u32, r: &D
     t.words(c);
 }
 
-/// The leaf claims the lookup argument leaves: for each instance, its numerator and denominator at
-/// `points[its size]`.
-pub struct Leaves {
-    pub p: Vec<Gl2>,
-    pub q: Vec<Gl2>,
-    pub points: Vec<Vec<Gl2>>,
+/// The tag of a table: a lookup into table `T` and the rows of `T` have `T` times `eps` taken from their
+/// denominators, so that the one tree's sum can balance only where each table balances with its own
+/// lookups (Q35). The table of ranges, `T` = 0, has none.
+pub fn tag(eps: Gl2, table: Table) -> Gl2 {
+    eps.mul_base(Gl(table as u64))
 }
 
-/// The lookup argument's sums, checked by GKR. `sizes[g]` and `tables[g]` of each instance.
-pub fn gkr<P: Perm16>(t: &mut Sponge<P>, rd: &mut Reader, sizes: &[u32], tables: &[Table]) -> Leaves {
-    let n = sizes.len();
-    let mut p: Vec<Gl2> = Vec::with_capacity(n);
-    let mut q: Vec<Gl2> = Vec::with_capacity(n);
-    for _ in 0..n {
-        p.push(rd.gl2());
-        q.push(rd.gl2());
-    }
-    for g in 0..n {
-        t.gl2(p[g]);
-        t.gl2(q[g]);
-    }
-    // Each table: sum_g p_g / q_g = 0, as a numerator over the product of the denominators.
-    for table in [Table::Range, Table::Gelu, Table::Exceptions, Table::Shifts] {
-        let (mut num, mut den) = (Gl2::ZERO, Gl2::ONE);
-        for g in (0..n).filter(|&g| tables[g] == table) {
-            num = num.mul(q[g]).add(p[g].mul(den));
-            den = den.mul(q[g]);
-        }
-        assert!(!den.is_zero(), "{}", DENOMINATOR_MSG);
-        assert!(num.is_zero(), "{}", TABLE_NAMES[table as usize]);
-    }
-    let top = sizes.iter().copied().max().unwrap_or(0);
-    let mut points: Vec<Vec<Gl2>> = vec![Vec::new(); top as usize + 1];
+/// The lookup argument's tree of 2^`n` leaves, checked by GKR: its root, whose numerator must be zero, then
+/// a sumcheck of degree 3 a layer. Returns the claimed numerator and denominator of the leaves at the point
+/// it returns.
+pub fn gkr<P: Perm16>(t: &mut Sponge<P>, rd: &mut Reader, n: u32) -> (Gl2, Gl2, Vec<Gl2>) {
+    let (mut p, mut q) = (rd.gl2(), rd.gl2());
+    t.gl2(p);
+    t.gl2(q);
+    // The sum of every leaf's fraction, p / q: zero when every lookup is paid for by a row of its table.
+    assert!(!q.is_zero(), "{}", DENOMINATOR_MSG);
+    assert!(p.is_zero(), "{}", BALANCE_MSG);
     let mut r: Vec<Gl2> = Vec::new();
-    for k in 0..top {
-        let active: Vec<usize> = (0..n).filter(|&g| sizes[g] > k).collect();
+    for k in 0..n {
         let lambda = t.challenge();
-        let mut claim = Gl2::ZERO;
-        let mut pw = Gl2::ONE;
-        for &g in &active {
-            claim = claim.add(pw.mul(p[g]));
-            pw = pw.mul(lambda);
-            claim = claim.add(pw.mul(q[g]));
-            pw = pw.mul(lambda);
-        }
+        let claim = p.add(lambda.mul(q));
         let (last, rho) = rounds(claim, 3, k as usize, rd, t, GKR_ROUND_MSG);
-        let mut vals: Vec<[Gl2; 4]> = Vec::with_capacity(active.len());
-        for _ in &active {
-            vals.push([rd.gl2(), rd.gl2(), rd.gl2(), rd.gl2()]);
-        }
-        for v in &vals {
-            t.gl2s(v);
-        }
-        let mut expected = Gl2::ZERO;
-        let mut pw = Gl2::ONE;
-        for [p0, p1, q0, q1] in &vals {
-            expected = expected.add(pw.mul(p0.mul(*q1).add(p1.mul(*q0))));
-            pw = pw.mul(lambda);
-            expected = expected.add(pw.mul(q0.mul(*q1)));
-            pw = pw.mul(lambda);
-        }
+        let v = [rd.gl2(), rd.gl2(), rd.gl2(), rd.gl2()];
+        t.gl2s(&v);
+        let [p0, p1, q0, q1] = v;
+        let mut expected = p0.mul(q1).add(p1.mul(q0)).add(lambda.mul(q0.mul(q1)));
         if k > 0 {
             expected = expected.mul(eq(&r, &rho));
         }
         assert!(last == expected, "{}", GKR_LAYER_MSG);
         let beta = t.challenge();
-        for (&g, [p0, p1, q0, q1]) in active.iter().zip(&vals) {
-            p[g] = p0.add(beta.mul(p1.sub(*p0)));
-            q[g] = q0.add(beta.mul(q1.sub(*q0)));
-        }
+        p = p0.add(beta.mul(p1.sub(p0)));
+        q = q0.add(beta.mul(q1.sub(q0)));
         r = rho;
         r.push(beta);
-        points[k as usize + 1] = r.clone();
     }
-    Leaves { p, q, points }
+    (p, q, r)
 }
 
 /// One commitment's claims reduced to one point by a sumcheck of degree 2 over its `n` variables.
@@ -228,8 +191,13 @@ pub fn batch<P: Perm16>(
     let (last, rho) = rounds(claim, 2, n as usize, rd, t, msgs.batch_round);
     let y = rd.gl2();
     t.gl2(y);
-    // W(rho) = sum_k lambda^k eq(r_k, rho_low) eq(segment's place, rho_high); claims at one point share
-    // their first factor.
+    // W(rho) = sum_k lambda^k eq(r_k, rho_low) eq(segment's place, rho_high). Claims at one point share
+    // their first factor. The second is one a segment, in the order of their places, each sharing its
+    // product over the high variables with the segment before it (Q35's weaker half).
+    let mut segs: Vec<(u32, usize)> = claims.iter().map(|c| (c.log, c.offset)).collect();
+    segs.sort_unstable_by_key(|s| s.1);
+    segs.dedup();
+    let high = eq_high(&segs, &rho);
     let mut w = Gl2::ZERO;
     let mut pw = Gl2::ONE;
     let mut cached: Option<(usize, Gl2)> = None;
@@ -240,7 +208,8 @@ pub fn batch<P: Perm16>(
             _ => eq(&c.point, &rho[..m]),
         };
         cached = Some((k, low));
-        w = w.add(pw.mul(low).mul(eq_bits(c.offset >> m, &rho[m..])));
+        let at = segs.binary_search_by_key(&c.offset, |s| s.1).expect("a claim's segment");
+        w = w.add(pw.mul(low).mul(high[at]));
         pw = pw.mul(lambda);
     }
     assert!(last == y.mul(w), "{}", msgs.batch);
@@ -393,18 +362,23 @@ pub fn verify<P: Perm16 + Default>(r_claim: &Digest, words: &[u64], tail: usize,
     start(&mut t, log_t, log_e, k, r_claim, &c_root);
     let gamma = t.challenge();
     let delta = t.challenge();
+    let eps = t.challenge();
     if stop == Stage::Claim {
         return None;
     }
 
-    // 2. The lookup argument.
-    let insts = instances();
-    let sizes: Vec<u32> = insts.iter().map(|i| i.size_log(log_t, log_e)).collect();
-    let tables: Vec<Table> = insts.iter().map(|i| i.table()).collect();
-    let leaves = gkr(&mut t, &mut rd, &sizes, &tables);
-    let pt = |s: u32| leaves.points[s as usize].clone();
-    let (z_u, z_a, z_p, z_e) = (pt(log_t + F_LOG), pt(log_t + D_LOG), pt(log_t), pt(log_e));
-    let (z_r, z_g, z_s) = (pt(RANGE_LOG), pt(N_GELU_LOG), pt(SHIFT_LOG));
+    // 2. The lookup argument: one tree over every lookup and every table.
+    let lay = lookup_layout(log_t, log_e);
+    let (tree_p, tree_q, z) = gkr(&mut t, &mut rd, lay.n);
+    // A segment of 2^m leaves is at the low m variables of the tree's point.
+    let pre = |m: u32| z[..m as usize].to_vec();
+    let (z_u, z_a, z_p, z_e) = (pre(log_t + F_LOG), pre(log_t + D_LOG), pre(log_t), pre(log_e));
+    let (z_r, z_g, z_s) = (pre(RANGE_LOG), pre(N_GELU_LOG), pre(SHIFT_LOG));
+    // Domain U's 14 segments at their point, without their tags: the claims the zero-check takes over.
+    let mut u_leaves = [(Gl2::ZERO, Gl2::ZERO); U_INSTANCES];
+    for v in u_leaves.iter_mut() {
+        *v = (rd.gl2(), rd.gl2());
+    }
     // The linear domains' values at their points.
     let a_z = rd.gl2();
     let mut p_z = [Gl2::ZERO; p::COLUMNS];
@@ -416,6 +390,10 @@ pub fn verify<P: Perm16 + Default>(r_claim: &Digest, words: &[u64], tail: usize,
         *v = rd.gl2();
     }
     let (count_range, count_gelu, gelu_z, count_shift) = (rd.gl2(), rd.gl2(), rd.gl2(), rd.gl2());
+    for (pl, ql) in &u_leaves {
+        t.gl2(*pl);
+        t.gl2(*ql);
+    }
     t.gl2(a_z);
     t.gl2s(&p_z);
     t.gl2s(&e_z);
@@ -423,13 +401,18 @@ pub fn verify<P: Perm16 + Default>(r_claim: &Digest, words: &[u64], tail: usize,
     let minus_one = Gl2::ONE.neg();
     let small = |v: u64| Gl2::from_base(Gl(v));
     let tuple = |w: Gl2, v: Gl2| gamma.sub(w.add(delta.mul(v)));
-    let mut u_leaves: Vec<(Gl2, Gl2)> = Vec::with_capacity(U_INSTANCES);
-    for (g, inst) in insts.iter().enumerate() {
-        let (pl, ql) = (leaves.p[g], leaves.q[g]);
-        let want = match *inst {
+    // The tree's leaves at z: each segment's at the low variables of z, times the factor of its place over
+    // the high ones, with its table's tag; the padding's numerators are 0 and its denominators 1.
+    let places: Vec<(u32, usize)> = lay.segs.iter().map(|&(_, log, off)| (log, off)).collect();
+    let high = eq_high(&places, &z);
+    let (mut sum_p, mut sum_q, mut covered) = (Gl2::ZERO, Gl2::ZERO, Gl2::ZERO);
+    let mut next_u = 0;
+    for (g, &(inst, _, _)) in lay.segs.iter().enumerate() {
+        let (pl, ql) = match inst {
+            // Domain U's segments come in the order of the instances (layout.rs, its test).
             Inst::URange(_) | Inst::UClampExc | Inst::UGelu | Inst::UBranchExc => {
-                u_leaves.push((pl, ql));
-                continue;
+                next_u += 1;
+                u_leaves[next_u - 1]
             }
             Inst::ARange(0) => (minus_one, tuple(small(15), a_z)),
             Inst::ARange(_) => (minus_one, tuple(small(15), small(2 * ACT_MAX as u64).sub(a_z))),
@@ -457,8 +440,16 @@ pub fn verify<P: Perm16 + Default>(r_claim: &Digest, words: &[u64], tail: usize,
             Inst::GeluTable => (count_gelu, tuple(index_at(&z_g), gelu_z)),
             Inst::ShiftTable => (count_shift, gamma.sub(shift_table_at(&z_s, k, delta))),
         };
-        assert!(want == (pl, ql), "{}", LEAF_MSG);
+        let ql = match inst.table() {
+            Table::Range => ql,
+            table => ql.sub(tag(eps, table)),
+        };
+        sum_p = sum_p.add(high[g].mul(pl));
+        sum_q = sum_q.add(high[g].mul(ql));
+        covered = covered.add(high[g]);
     }
+    sum_q = sum_q.add(Gl2::ONE.sub(covered));
+    assert!(sum_p == tree_p && sum_q == tree_q, "{}", LEAF_MSG);
     if stop == Stage::Lookups {
         return None;
     }
