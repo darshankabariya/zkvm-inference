@@ -17,6 +17,8 @@ The Rust code of the prover, as far as it exists. The plan for the whole is `pla
 | `tensor` (`tensor-verify`, `tensor-prove`) | build B's first slice (`docs/07-stage4-build-b.md`, section 8): the verifier of its tensor proof, `no_std` with `alloc`, and its prover on the CPU. No dependency on SP1 | milestone M15 |
 | `tensor-guest` | an SP1 program of its own that runs `tensor-verify`, with its own key. Neither recorded program | milestone M15 |
 | `tensor-host` (command `tensor`) | the slice's data from the integer model, `R` from the weights file, the CPU prover's runs, the guest in SP1's executor, its units and the tamper cases | milestone M15 |
+| `tensor` (`tensor-full`, `tensor-full-prove`) | one block of GPT-2 124M with build B (`docs/07-stage4-build-b.md`, section 12): the verifier of its tensor proof, `no_std` with `alloc`, which reaches `tensor-verify` for the field, the transcript, the lookup argument's layers, the batching and the openings; and its prover on the CPU, with the tamper cases. No dependency on SP1 | milestone M17 |
+| `tensor-full-guest` | an SP1 program of its own that runs `tensor-full`, with its own key. Neither recorded program, nor the slice's | milestone M17 |
 | `tensor-gpu` (program `bench`) | build B's passes for an NVIDIA card, checked against the host's build of the same code, which its tests hold to `tensor-prove`, and timed (`tensor-gpu/README.md`). No SP1; run on one L40S and one H200 (milestone M16) | roadmap item 13 |
 
 Milestone M10 added the second architecture; "A second architecture" near the end of this file says what it
@@ -49,7 +51,9 @@ were not tried.
 Since milestone M10 there are two more of the same kinds: `guest-gemma3/`, built like `guest/`, and
 `verifier-gemma3/`, built like `verifier/` ("A second architecture" below). Since milestone M15 there are three
 more, for build B's first slice, which no recorded program uses: `tensor/`, `tensor-guest/` and `tensor-host/`
-("Build B's first slice" at the end); and for roadmap item 13, `tensor-gpu/` ("The bench of item 13" at the end).
+("Build B's first slice" at the end); for roadmap item 13, `tensor-gpu/` ("The bench of item 13" at the end); and
+since milestone M17 one more, `tensor-full-guest/` ("One block of GPT-2 with build B" at the end), beside two more
+members of `tensor/`.
 
 SP1 crates are pinned with `=6.10.0` (`sp1-zkvm` in the guest, `sp1-sdk` and `sp1-build` in `sp1/`,
 `sp1-verifier`, `sp1-hypercube`, `sp1-primitives` and `sp1-recursion-executor` in `verifier/`), the
@@ -825,3 +829,44 @@ rented machine only (`cuda/bench.cu`; `scripts/m16-gpu.sh`). On a laptop clang c
 are as they were. `tensor-gpu/README.md` says what the bench times and what it is not. What goes to a rented machine is
 listed in `scripts/m16-paths.sh`: the bench's code, three scripts and the licences. It ran on one L40S and one H200
 on 7 Dec 2026 (milestone M16, `research/runs/M16-cards.md`).
+
+## One block of GPT-2 with build B (milestone M17)
+
+Milestone M17, the first of roadmap item 14, proves block 0 of GPT-2 124M with build B: every operation of
+`SPEC-0003` that a block has, on the first 16 and the first 128 tokens of `tests/requests/gpt2-512x512.txt`
+(`docs/07-stage4-build-b.md`, section 12; `research/runs/M17-block.md`). Nothing of the recorded programs uses it,
+nothing under `guest`, `guest-gemma3`, `model`, `gemma3`, `claim` or `check` changed for it, and the slice's guest
+program did not change either.
+
+| Workspace | Members | What they hold |
+|---|---|---|
+| `tensor/` | `full` (`tensor-full`), `full-prove` (`tensor-full-prove`) | the block's verifier and its CPU prover, beside the slice's two crates. `full` is the circuit (`circuit.rs`: domains, inputs, products, the tree of the lookup argument and the layouts of the commitments), the relations written once for the prover and the verifier (`terms.rs`), the small table of shifts and powers (`small.rs`), the block (`block.rs`) and the verifier (`verify.rs`). `full-prove` holds the zero-checks (`zero.rs`), the products' sumchecks (`product.rs`), the lookup argument (`gkr.rs`), the prover (`prover.rs`), the witness of GPT-2 from `model` (`gpt2.rs`) and the tamper cases (`tamper.rs`) |
+| `tensor-full-guest/` | `tensor-full-guest`, and `tensor-full` and `tensor-verify` through the links `full` and `verify` | compiled for SP1's guest target by the build script of `tensor-host`, as `tensor-guest/` is |
+
+The block's 18 domains are listed at the top of `tensor/full/src/block.rs`. Each has one zero-check, its relations
+and the two terms of each of its lookups joined by the powers of one challenge (Q36); the lookups of every domain and
+the rows of the five tables (ranges, `GELU`, the small table, `EXP`, the exceptions) are the leaves of one tree, each
+table's tagged as since Q35; the eight matrix products each have a sumcheck. Every side is padded to a power of two,
+with zero weights in the padding; boxes come with the whole model (M18). The proof's format has version 3.
+
+The command `tensor` gained six subcommands:
+
+| Command | What it does |
+|---|---|
+| `tensor block-sizes` | the block laid out at each number of positions, without a witness |
+| `tensor block-root WEIGHTS L` | checks the weights file with `model`, lays out block `L`'s arrays, and prints its `R` |
+| `tensor block-prove WEIGHTS REQUEST L LOG_T PROOF` | runs `model`'s forward pass on the first 2^LOG_T tokens of a request, makes block `L`'s witness, checks its outputs against `model`'s, commits `R`, proves, verifies natively, prints the time of each phase and the peak memory |
+| `tensor block-program` | the block's guest program: its size, SHA-256 and verifying key |
+| `tensor block-guest WEIGHTS R PROOF` | runs the block's guest in SP1's executor with gas estimation on, stopped after each stage, then to the end; its public values are the eight sizes, `R` and `C` |
+| `tensor block-tamper WEIGHTS REQUEST L LOG_T` | the 28 tamper cases, natively and in the guest, each refused with exit code 1, no public values, and its message and file word for word |
+
+`scripts/m17-exit-test.sh` runs all of it, and `model/m17_block.py` reads its record. The tests:
+`tensor/full-prove/tests/block.rs` holds a block of the synthetic models (`tests/fixtures/`; synth-b's heads, `n_embd`
+and `d_mlp` padded) to `model`'s integers, the residual stream and every product's activations, verifies its proof,
+and refuses a changed word at each place the prover marks; `tensor/full-prove/tests/tamper.rs` refuses the tamper cases
+natively; `tensor-host/tests/block.rs` runs the block's guest on synthetic data, accepted with its public values, and
+refuses each tamper case in it for its reason. `tensor-full`, `tensor-verify` and `tensor-full-guest` are left as they
+are between records: a moved line changes the block's guest program and the lines its tamper cases record. The
+prover of M17 holds the whole proof at once; at 128 positions it peaks at 8.3 GB (the record), and a full request
+needs the prover of M19. **No security claim:** a refused tamper case shows that this change was refused, and nothing
+about changes that were not tried.

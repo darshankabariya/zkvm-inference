@@ -28,6 +28,11 @@ What is derived, in this order, from model/stage4_b.py's counts (the request cut
    from M16's record: the set-up, the builds, the bench and SP1's smallest proof), plus the laptop's projected time
    for the full request as an allowance for proving it there (an assumption: a card's machine proves it no slower
    than the laptop's CPU alone), times ATTEMPTS (an assumption); set against the cap of items 14 and 15.
+6. The shift of Quantise (derived from SPEC-0003's bounds, as model/m1_products.py works them out for every
+   header, here for GPT-2 124M's sizes): the largest shift each Quantise of a block can need for any valid file of
+   those sizes, whatever its gains, biases and tables, against the largest the block's design takes
+   (crates/tensor/full/src/block.rs, S_MAX) and SPEC-0003's cap, SHIFT_CAP. If the design's is below what a file
+   can need, or not below the cap, the script fails.
 
 Grades: the laptop's memory and M15's and M16's times are measured; the counts are derived; the gas, the times
 and the GPU-hours are projected. No security claim. Only GPT-2 124M is planned here (the maintainer's decision of
@@ -67,6 +72,7 @@ ATTEMPTS = 3                       # an assumption: a card run may need three st
 CAP_GPU_HOURS = 10                 # items 14 and 15 together (the maintainer, 8 Dec 2026)
 LOCAL_HOURS = 4                    # a local run longer than this needs the maintainer's decision
 T = 1024                           # the slice's size whose phase times scale
+BLOCK_RS = os.path.join(ROOT, "crates", "tensor", "full", "src", "block.rs")
 
 
 def laptop(rec):
@@ -167,6 +173,30 @@ def card_runs(prove_seconds):
         sys.exit(f"{C16.DEFAULT_RECORD}: one used run of each card is expected, got {sorted(held)}")
     run = {card: held[card] + prove_seconds / 3600 for card in held}
     return [(card, held[card], run[card], run[card] * ATTEMPTS) for card in ("L40S", "H200")]
+
+
+def quantise_shifts(d, f):
+    """The largest shift each Quantise of a block can need, for any valid file with `d` and `f` (derived): the bit
+    length of the largest magnitude of its input, less its bits of A(n) (SPEC-0003, sections 3 and 4.4). A
+    LayerNorm's output: |n[j]| at most isqrt(d * 2^28) + 1 (model/m1_products.py says why), times a gain, shifted
+    by 8, plus a bias, both any int32. The mix of product 3: a row's weights sum to at most 2^16, and a value is at
+    most V_MAX. GELU's output: an entry of its table, any int32, or g * 2^6 with g within GELU_IN_MAX."""
+    m = B.M1
+    bits = lambda n: m.act_bound(n).bit_length()
+    ln = m.rshr_mag((math.isqrt(d << 28) + 1) * m.I32_MAG, 8) + m.I32_MAG
+    mix = m.P_ROW_SUM * m.V_MAX
+    gelu = max(m.I32_MAG, m.GELU_IN_MAX << 6)
+    return {"LayerNorm": max(0, ln.bit_length() - bits(d)), "mix": max(0, mix.bit_length() - bits(d)),
+            "GELU": max(0, gelu.bit_length() - bits(f))}
+
+
+def design_shift():
+    """The largest shift of Quantise the block's design takes: S_MAX of crates/tensor/full/src/block.rs."""
+    with open(BLOCK_RS, encoding="utf-8") as f:
+        found = re.findall(r"^pub const S_MAX: u64 = (\d+);$", f.read(), re.M)
+    if len(found) != 1:
+        sys.exit(f"{BLOCK_RS}: no single S_MAX")
+    return int(found[0])
 
 
 def main(argv):
@@ -277,6 +307,17 @@ def main(argv):
     if expected > CAP_GPU_HOURS:
         sys.exit("the card runs expected take more than the cap")
 
+    shifts, design = quantise_shifts(B.M1.D, B.M1.F), design_shift()
+    top = max(shifts.values())
+    print(f"== 6. the shift of Quantise for GPT-2 124M's sizes (derived from SPEC-0003's bounds), for any valid file")
+    print(f"   {q(f'{shifts['LayerNorm']} after a LayerNorm')}, whose gains and biases may be any int32; "
+          f"{q(f'{shifts['mix']} for the mix of product 3')}; {q(f'{shifts['GELU']} for GELU\'s output')}; so "
+          f"{q(f'a row needs at most {top}')}")
+    print(f"   the block's design takes {q(f'shifts up to {design}')} (crates/tensor/full/src/block.rs, S_MAX), below "
+          f"SPEC-0003's cap of {B.M1.SHIFT_CAP}: the cap never acts")
+    if not top <= design < B.M1.SHIFT_CAP:
+        sys.exit("the block's design does not take every shift a valid file of GPT-2 124M can need, or takes the cap")
+
     if check:
         with open(NOTE, encoding="utf-8") as f:
             note = " ".join(f.read().split())
@@ -285,7 +326,7 @@ def main(argv):
             sys.exit("ITEM14-PLAN-CHECK FAILED: not in docs/07-stage4-build-b.md: " + "; ".join(missing))
         print(f"ITEM14-PLAN-OK: the {len(quotes)} figures stand in docs/07-stage4-build-b.md")
     return {"piece": piece, "chosen": chosen, "base": base, "phases": ph, "seconds": total, "gpu_hours": expected,
-            "memory": memory, "quotes": quotes}
+            "memory": memory, "quotes": quotes, "shifts": shifts, "design_shift": design}
 
 
 if __name__ == "__main__":

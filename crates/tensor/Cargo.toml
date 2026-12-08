@@ -13,7 +13,7 @@
 # runs the verifier) and crates/tensor-host (the command `tensor`: the data, the proofs, the runs in
 # SP1's executor).
 [workspace]
-members = ["verify", "prove"]
+members = ["verify", "prove", "full", "full-prove"]
 resolver = "2"
 
 [workspace.package]

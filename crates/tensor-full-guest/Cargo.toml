@@ -1,0 +1,38 @@
+# The SP1 guest program of milestone M17 (roadmap item 14): the verifier of build B's proof of one block of
+# the integer GPT-2 (crates/tensor/full) run in SP1's guest. A program of its own, with its own key: it is
+# none of the recorded programs (crates/guest, crates/guest-gemma3) nor the first slice's
+# (crates/tensor-guest), and it changes none of them.
+#
+# Compiled for riscv64im-succinct-zkvm-elf by the build script of ../tensor-host (sp1-build). A workspace of
+# its own, with its own lockfile, as crates/tensor-guest: it patches `sha2` to reach SP1's SHA-256
+# precompiles. ../tensor/full and ../tensor/verify are reached through the links `full` and `verify` in
+# this folder, so that the program does not depend on the folder of the checkout
+# (research/evidence/sp1-findings.md, section H10); `full`'s own path to `verify` (`../verify`) then
+# lands on this folder's link too.
+[workspace]
+
+[package]
+name = "tensor-full-guest"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[[bin]]
+name = "tensor-full-guest"
+path = "src/main.rs"
+
+[dependencies]
+sp1-zkvm = "=6.10.0"
+sha2 = { version = "=0.10.9", default-features = false }
+tensor-verify = { path = "verify" }
+tensor-full = { path = "full" }
+
+# SHA-256 through SP1's precompiles, as crates/tensor-guest patches it.
+[patch.crates-io]
+sha2 = { git = "https://github.com/sp1-patches/RustCrypto-hashes", package = "sha2", tag = "patch-sha2-0.10.9-sp1-6.10.0" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1

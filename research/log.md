@@ -2944,3 +2944,55 @@ The plan the maintainer asked for before items 14 and 15 are built (0 GPU-hours)
   programs).
 - **Documents.** The note (section 3's last sentence, section 12), the roadmap's items 14 and 15, Q29, Q32 and Q36,
   `BUILDING.md`; `scripts/test-all.sh` and CI run the script's check and its tests.
+
+## 8 Dec 2026: milestone M17, one block of GPT-2 124M with build B (roadmap item 14)
+
+Block 0 of GPT-2 124M, with every operation of `SPEC-0003` that a block has, proved with build B on the laptop's CPU
+at 16 and 128 positions of `tests/requests/gpt2-512x512.txt`, and verified natively and in SP1's executor by a guest of
+its own (`crates/tensor-full-guest`). 0 GPU-hours. Record: `research/runs/M17-block.md`; figures:
+`python3 -I model/m17_block.py` (`tests/stage4/test_m17_block.py`). The exit test passed in 232 s: at both sizes the
+block's outputs are `crates/model`'s, the proof is accepted natively and in the guest, the machine swapped out no
+page, and the 28 tamper cases were refused, each for its reason (which shows that those changes were refused, and
+nothing about others). Neither recorded program changed, nor the slice's guest program.
+
+- **Built.** `crates/tensor/full` (the block as 18 domains, 8 matrix products and 5 tables, its relations written once
+  for the prover and the verifier; the verifier in seven stages, on the slice's field, transcript, sumchecks, tree
+  layout, batching and openings, which did not change), `crates/tensor/full-prove` (the witness from `crates/model`'s
+  primitives, checked against its forward pass; the prover; the tamper cases), `crates/tensor-full-guest`, six
+  commands `tensor block-*`, and `scripts/m17-exit-test.sh`, run by `scripts/test-all.sh` as step 21.
+- **Decided: every side padded** to a power of two, with zero weights in the padding, and boxes (Q32) left to M18.
+  Why: for one block, boxes save the prover cells and cost the verifier claims; what M17 has to show is that the
+  relations of every operation hold, which padding shows as well, with simpler indices.
+- **Decided: a row's values are domains of their own** (the rows of each LayerNorm, of each Quantise, of the scores
+  and of the heads). Why: their relations hold once a row, over sums of the row's elements, and every element of
+  the row reads them. With the block's input and the exceptions, and the queries, keys and values one by one, that
+  makes 18 domains, where section 4 of the note counts 10 a block.
+- **Decided: one zero-check a domain** (Q36), its relations and the two terms of each of its lookups joined by the
+  powers of one challenge, as section 4 counts them. The domains' degrees are 2 to 6.
+- **Decided: shifts of Quantise up to 29.** `SPEC-0003` caps them at 30; a valid file of GPT-2 124M's sizes needs at
+  most 28, after a LayerNorm whose gains and biases may be any int32 (derived: a new section 6 of
+  `model/item14_plan.py`, which fails if the design's cap is below that or not below `SPEC-0003`'s; the note, section
+  12). So the cap never acts, and Quantise's relations need not express it. Gemma 3 270M is not planned here.
+- **Decided: the witness's tamper cases** are made with the prover's own checks off, and the counts of the tables'
+  rows rebuilt from what is committed (`recount`), so that the change is the only thing wrong. The prover reports
+  what its check of the witness found (at most eight findings), which shows that each change was made: case 25, a
+  cell of 2^16 or more with the value unchanged, is found only by its range lookup.
+- **Found (Q36).** The zero-checks measured 3.55 and 3.15 times section 4's price at 16 and 128 positions. Their
+  rounds cost 1.03 times the price; the rest, 71 % and 67 % of the measured gas, is reading each domain's values at
+  the point and evaluating its relations and lookups there, which the price leaves out (derived).
+- **Decided: Q36's ratio is not applied to the note's figures.** Why: it is one block, at two sizes; the ratio fell
+  from 3.55 to 3.15 as the positions grew, since the rest is about the same a domain while the rounds grow; a full
+  request has domains a block does not (the embedding, the head) and boxes; and M19 measures a full request's
+  verifier in the guest. At 3.15 times, the verifier's gas derived again for GPT-2 124M (one tree a lookup argument,
+  pieces of 2^28) would be 1.16 times as much (projected, `model/m17_block.py`, its section 7), and the same amount
+  would be added in the slice's two earlier forms. That changes no decision of the plan: item 14's order, its stop
+  rules and the cap do not depend on it, and D-024's line does not stop items 14 and 15 (the maintainer, 8 Dec 2026).
+- **Found: the laptop's memory.** 128 positions is the largest this prover proves on the laptop with no swap-out: at
+  256 positions, run once outside the exit test, its footprint peaked at 11.48 GB and the machine swapped out
+  1.22 GB. With the other programs the laptop was running, the prover had less than 11.48 GB, where the plan's
+  section 12 takes 21.8 GB (the memory less a reserve of 4 GB). So M19's prover holds only what each phase needs and
+  fits what the laptop leaves free, read before its run; the note's section 12 now says so. The plan's stop rule
+  stands: if the laptop cannot prove the full request without swapping even with pieces of 2^20, the work stops.
+- **Documents.** The record; `RESULTS.md` (M17's section and row); the roadmap (item 14's progress, the list of
+  milestones done); Q36; the note (section 11's row of Q36; section 12: the shift of Quantise, and the memory);
+  `BUILDING.md`, `crates/README.md`, `CLAUDE.md`, `scripts/test-all.sh` and CI.

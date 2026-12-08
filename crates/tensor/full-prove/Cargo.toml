@@ -1,0 +1,30 @@
+# The prover of build B beyond the first slice (roadmap item 14, docs/07-stage4-build-b.md, section 12), on
+# the CPU: for any statement written as tensor-full's `Circuit`, the commitment, the lookup argument, a
+# zero-check a domain, a sumcheck a product, the batching and the openings, in the order in which
+# tensor-full's verifier reads them; and the witness of one block of the integer GPT-2 (milestone M17),
+# from crates/model's weights and primitives.
+#
+# The batching and the openings are the first slice's (tensor-prove), unchanged. Dependencies besides the
+# repository's crates: rayon, as tensor-prove pins it.
+[package]
+name = "tensor-full-prove"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "Build B, roadmap item 14: the CPU prover of GPT-2's operations as a tensor proof. No security claim."
+
+[dependencies]
+tensor-verify = { path = "../verify" }
+tensor-full = { path = "../full" }
+tensor-prove = { path = "../prove" }
+# The integer forward pass of SPEC-0003: the weights file, the primitives, and the block's input and
+# outputs that the witness is checked against.
+intgpt2-model = { path = "../../model" }
+rayon = "=1.12.0"
+
+[dev-dependencies]
+tensor-verify = { path = "../verify", features = ["stand-in"] }
+
+[features]
+stand-in = ["tensor-verify/stand-in"]

@@ -1,5 +1,6 @@
-// Compiles ../tensor-guest for riscv64im-succinct-zkvm-elf with the Succinct Rust toolchain and exports
-// SP1_ELF_tensor-guest, which `include_elf!` reads. As spike/m14/host/build.rs and crates/sp1/build.rs
+// Compiles ../tensor-guest (milestone M15) and ../tensor-full-guest (milestone M17) for
+// riscv64im-succinct-zkvm-elf with the Succinct Rust toolchain and exports SP1_ELF_tensor-guest and
+// SP1_ELF_tensor-full-guest, which `include_elf!` reads. As spike/m14/host/build.rs and crates/sp1/build.rs
 // do: `--remap-path-prefix` has the compiler write the repository root as `zkvm-inference` and cargo's
 // home as `cargo-home`, so that the program does not depend on the folder of the checkout (SP1's prover
 // gas depends on the addresses of the code: research/evidence/sp1-findings.md, section H10); `locked`:
@@ -44,5 +45,6 @@ fn main() {
         rustflags,
         ..Default::default()
     };
-    sp1_build::build_program_with_args("../tensor-guest", args);
+    sp1_build::build_program_with_args("../tensor-guest", args.clone());
+    sp1_build::build_program_with_args("../tensor-full-guest", args);
 }

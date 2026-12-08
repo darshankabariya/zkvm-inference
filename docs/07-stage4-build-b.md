@@ -1056,7 +1056,7 @@ were not found in what was read; they may well exist elsewhere.
 | The size of the table of exceptions for real requests | Q33 |
 | Two cheaper forms of the guest's verifier: a wide sum for a row, one update of SHA-256 a row | Q34 |
 | Fewer instances of the lookup argument: built in the slice as one tree on 8 Dec 2026 (section 8). Left open: a prover that skips the leaves left over, and the work of a full request's many segments at the leaves, which section 4 prices by an assumption | Q35 |
-| How the zero-checks of a full request are combined, and their degree | Q36 |
+| How the zero-checks of a full request are combined, and their degree: built for one block on 8 Dec 2026 (milestone M17), one zero-check a domain; measured above section 4's price, which leaves out the values and relations at each zero-check's point. A full request's is measured by M19 | Q36 |
 
 The largest risk left is the first: the share of a card's peak rates that a prover of this kind reaches on
 integer lanes and memory passes. With the slice's counts the estimate needs 1.98 % on the L40S for GPT-2 124M and
@@ -1096,6 +1096,14 @@ request's gas in. The maintainer decided on 8 Dec 2026 that item 14 builds Q35's
 the slice's two earlier forms otherwise; it worked (section 8). A full request's arguments have many more segments at
 their leaves than the slice's 25; section 4 prices them by an assumption, and M19 measures them.
 
+### The shift of Quantise
+
+`SPEC-0003` caps the shift of Quantise at 30 (its sections 3 and 4.4). For a valid file of GPT-2 124M's sizes,
+whatever its gains, biases and tables, a row needs at most 28 (derived, `model/item14_plan.py`, from the bounds that
+`model/m1_products.py` works out: 28 after a LayerNorm, whose gains and biases may be any int32; 16 for the mix of
+product 3; 20 for GELU's output). The block's design (milestone M17) takes shifts up to 29, so the cap never acts, and
+Quantise's clamp acts only where a rounded value reaches 2^bits in magnitude.
+
 ### The piece of an argument, on each machine
 
 The laptop holds 25.8 GB (25,769,803,776 bytes, measured; `sysctl -n hw.memsize`). With model/stage4_b.py's allowance
@@ -1125,7 +1133,10 @@ So the prover of a full request holds only what each phase needs (derived, `mode
 | A column encoded again | 0.54 GB | in the openings |
 
 The largest phase is a lookup argument: 17.8 GB with pieces of 2^26, of the 21.8 GB the laptop leaves beside the
-reserve. On the cards section 2's sizes hold: an argument of 2^28 takes 25.8 GB, beside the cells' 7.0 GB, of the
+reserve. Milestone M17 found the reserve too small on the laptop as it is used: with the other programs it was
+running, the machine began to swap before one block's prover, which holds its whole proof at once, reached that much
+([`../research/runs/M17-block.md`](../research/runs/M17-block.md), the run at 256 positions). So M19 reads what the
+laptop leaves free before its run, and takes a piece and a way of holding the request that fit in it. On the cards section 2's sizes hold: an argument of 2^28 takes 25.8 GB, beside the cells' 7.0 GB, of the
 L40S's 48 GB and the H200's 141 GB. The laptop must not swap: M19's record reads the swap-outs of `vm_stat` before and
 after the run, and the process's peak footprint. If the laptop cannot hold a full request even so, the prover is
 changed again (column by column, or the cells held on disk), and the record says how.

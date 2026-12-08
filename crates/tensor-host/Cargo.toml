@@ -1,7 +1,8 @@
 # The command `tensor` of milestone M15 (build B's first slice): the slice's data from the integer model,
 # the script that computes `R` from the weights file, the CPU prover's runs, the verifier natively and
 # as SP1's guest (crates/tensor-guest) in SP1's executor with gas estimation on, the units of the guest,
-# and the tamper cases.
+# and the tamper cases. Since milestone M17 the same for one block of GPT-2 (crates/tensor/full,
+# crates/tensor/full-prove, crates/tensor-full-guest).
 #
 # A workspace of its own, like crates/sp1: the SP1 SDK is a large build. SP1's crates are pinned to
 # 6.10.0 (commit d83ed91); the feature `experimental` stays off. Every other crate is pinned to the
@@ -39,6 +40,9 @@ sha2 = "=0.10.9"
 libc = "=0.2.191"
 tensor-verify = { path = "../tensor/verify" }
 tensor-prove = { path = "../tensor/prove" }
+# Milestone M17 (roadmap item 14): the verifier and the prover of one block of GPT-2.
+tensor-full = { path = "../tensor/full" }
+tensor-full-prove = { path = "../tensor/full-prove" }
 # The integer forward pass of SPEC-0003, for the slice's activations and the check of its outputs.
 intgpt2-model = { path = "../model" }
 
