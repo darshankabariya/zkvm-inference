@@ -15,7 +15,6 @@
 //! pass (the prompt, then the reply), and `Reply`, the reply's tokens, which the arg-max picks.
 use alloc::vec::Vec;
 use tensor_verify::field::{Gl, Gl2};
-use tensor_verify::tables::eq_bits;
 
 /// A list of the request's tokens.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,6 +69,32 @@ pub fn below_at(n: u64, z: &[Gl2]) -> Gl2 {
     (0..m).fold(Gl2::ONE, |acc, k| le_step(acc, z[k], Gl2::small(top >> k & 1)))
 }
 
+/// `eq_bits(b, z)` for every `b` below 2^|z|, in one product an entry.
+fn eq_all(z: &[Gl2]) -> Vec<Gl2> {
+    let mut out = Vec::with_capacity(1usize << z.len());
+    out.push(Gl2::ONE);
+    for zi in z {
+        for b in 0..out.len() {
+            let hi = out[b].mul(*zi);
+            out[b] = out[b].sub(hi);
+            out.push(hi);
+        }
+    }
+    out
+}
+
+/// The sums of the entries before each one: `[i < b]` at `z` for every `b` below 2^|z|, from [`eq_all`].
+fn below_all(eq: &[Gl2]) -> Vec<Gl2> {
+    let mut acc = Gl2::ZERO;
+    eq.iter()
+        .map(|e| {
+            let before = acc;
+            acc = acc.add(*e);
+            before
+        })
+        .collect()
+}
+
 impl Pub {
     /// Its value at index `x` of its `m` variables.
     pub fn value(self, m: u32, x: usize, p: &Publics) -> u64 {
@@ -106,31 +131,50 @@ impl Pub {
             }
             Pub::Below(n) => below_at(n, z),
             Pub::Zero => Gl2::ZERO,
+            // The three below take a position's factor from a table of the positions, and a token's from two
+            // tables, of the token's low bits and of its high bits: one product an entry of a table and two a
+            // token, where a product a variable for each token was taken before (milestone M24). A token's bits
+            // above `v_log` are left out, as `eq_bits` leaves them out.
             Pub::OneHot { list, v_log } => {
                 let (zv, zt) = z.split_at(v_log as usize);
+                let (lo, hi) = zv.split_at(zv.len() / 2);
+                let (et, el, eh) = (eq_all(zt), eq_all(lo), eq_all(hi));
                 let toks = p.list(list);
                 let mut acc = Gl2::ZERO;
-                for (t, &tok) in toks.iter().enumerate().take(1usize << zt.len()) {
-                    acc = acc.add(eq_bits(t, zt).mul(eq_bits(tok as usize, zv)));
+                for (t, &tok) in toks.iter().enumerate().take(et.len()) {
+                    let tok = tok as usize;
+                    acc = acc.add(et[t].mul(el[tok & (el.len() - 1)].mul(eh[(tok >> lo.len()) & (eh.len() - 1)])));
                 }
                 acc
             }
             Pub::Less { list, v_log } => {
                 let (zv, zt) = z.split_at(v_log as usize);
+                let (lo, hi) = zv.split_at(zv.len() / 2);
+                let (et, el, eh) = (eq_all(zt), eq_all(lo), eq_all(hi));
+                let (bl, bh) = (below_all(&el), below_all(&eh));
                 let toks = p.list(list);
                 let mut acc = Gl2::ZERO;
-                for (t, &tok) in toks.iter().enumerate().take(1usize << zt.len()) {
-                    acc = acc.add(eq_bits(t, zt).mul(below_at(tok as u64, zv)));
+                for (t, &tok) in toks.iter().enumerate().take(et.len()) {
+                    // [v < tok] = [high bits below tok's] + [high bits tok's] [low bits below tok's]; a token of
+                    // 2^v_log is above every v, and a larger one is refused as before.
+                    let below = if (tok as u64) >> v_log != 0 {
+                        below_at(tok as u64, zv)
+                    } else {
+                        let (l, h) = (tok as usize & (el.len() - 1), tok as usize >> lo.len());
+                        bh[h].add(eh[h].mul(bl[l]))
+                    };
+                    acc = acc.add(et[t].mul(below));
                 }
                 acc
             }
             Pub::Shift { k, t_log } => {
                 let (zt, zu) = z.split_at(t_log as usize);
+                let (et, eu) = (eq_all(zt), eq_all(zu));
                 let mut acc = Gl2::ZERO;
-                for u in 0..1u64 << zu.len() {
-                    let t = u + k;
+                for (u, e) in eu.iter().enumerate() {
+                    let t = u as u64 + k;
                     if t < 1u64 << t_log {
-                        acc = acc.add(eq_bits(u as usize, zu).mul(eq_bits(t as usize, zt)));
+                        acc = acc.add(e.mul(et[t as usize]));
                     }
                 }
                 acc
@@ -149,6 +193,7 @@ mod tests {
     extern crate std;
     use super::*;
     use alloc::vec;
+    use tensor_verify::tables::eq_bits;
 
     fn point(seed: u64, n: usize) -> Vec<Gl2> {
         let mut s = seed;
