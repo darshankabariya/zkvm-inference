@@ -21,18 +21,25 @@ What it checks and derives, for the card of a record:
    the card's passes, the card's peak memory and the process's.
 4. SP1's compressed proof of the whole request's verifier on that proof, made on the card: its public values the claim
    of SPEC-0001, section 10 (encoded again here from the request file and R), then C and the nine sizes; accepted by
-   SP1 6.10.0's verifier on the card's machine and on the laptop, the same file (its SHA-256).
+   SP1 6.10.0's verifier on the card's machine and on the laptop, the same file (its SHA-256). A proof of SP1 6.10.0
+   carries SP1's circuit version, `v6.1.0`, which its verifier compares with its own and refuses if they differ
+   (research/evidence/sp1-findings.md, H22): the lines name that version, not the crates' 6.10.0.
 5. The guest on the laptop, in SP1's executor, on the card's proof: exit code 0 at every stage, the same public
    values; its prover gas in all with the input rows SP1's report leaves out (derived as model/m19_full.py adds
    them), with the form of the lookup arguments (one tree an argument, Q35's) and the piece, which it depends on.
 6. The request's time on the card: the witness and the proof, and SP1's compressed proof; over the serving time of a
    reply: for the L40S that of M12's third machine (measured; another machine of the same card), beside the control,
    SP1's smallest compressed proof on this machine over that of M12's third machine (both measured); for the H200 the
-   benchmark's (asserted), with no control. The goal: at most 10,000 times serving; B's stop rule (D-025): over
+   benchmark's (asserted), with no serving run of this project beside it, and the smallest proof here over M16's H200's. The goal: at most 10,000 times serving; B's stop rule (D-025): over
    20,000 times on every card timed.
-7. The GPU-hours: each machine from its creation to its release (the records' MACHINE lines, as the laptop's clock
+7. Beside the projections (projected): M16's for a card of the same kind (model/m16_cards.py: the tensor proof from
+   the units its bench measured on that card, the work it did not time at the serving run's share, and SP1's own
+   part with that machine's smallest proof), in the form these runs prove (one tree a lookup argument, Q35's); and
+   item 14's plan at the run's piece (model/item14_plan.py): the arguments, the verifier's gas and the proof's
+   bytes. And the CPUs' part of the request: the witness and the host's work inside the card's passes.
+8. The GPU-hours: each machine from its creation to its release (the records' MACHINE lines, as the laptop's clock
    read them; derived, not a billed figure), the two records together, against the cap of 10 (the maintainer, 8 Dec
-   2026).
+   2026), and each record's machines apart when there are two.
 
 Grades: the times, the memory and the gas are measured; the sums, ratios and multiples derived; the H200's serving
 time asserted. No security claim: VERIFIED means that SP1's verifier accepts the proof for the program it names and
@@ -67,6 +74,7 @@ def load(name):
 
 M19 = load("m19_full")
 M18, B, V, M13 = M19.M18, M19.B, M19.V, M19.M13
+M16 = load("m16_cards")
 
 FULL_T = M19.FULL_T               # 512 + 512 positions
 CPUS = 15                         # the CPUs the timed runs are bound to (the exit test of items 14 and 15)
@@ -75,6 +83,7 @@ GOAL, LINE = B.GOAL, B.LINE       # 10,000 and 20,000 times serving
 SMALLEST = {"prompt": "4", "reply": "5", "weights_bytes": "5944"}   # the smallest proof's RESULT prove line
 CARD_WORDS = ("L40S", "H200")
 CAPABILITY = {"L40S": "8.9", "H200": "9.0"}
+CIRCUIT = "v6.1.0"                # SP1_CIRCUIT_VERSION of sp1-prover 6.10.0, which a proof carries (sp1-findings, H22)
 FORM = "one tree an argument (the form the slice's verifier runs since Q35)"
 
 
@@ -222,7 +231,7 @@ def check(rec, path):
     there = lap["verify"][0]
     for who, v in (("the card's machine", here), ("the laptop", there)):
         if (v["verdict"], v["kind"], v["public_values_equal_claim_C_sizes"]) != ("VERIFIED", "compressed", "yes") \
-                or "6.10.0" not in v["sp1_version"]:
+                or v["sp1_version"] != CIRCUIT:
             fail(f"SP1 6.10.0's verifier on {who} did not accept the compressed proof with its public values")
         if v["proof_sha256"] != sp1["proof_sha256"]:
             fail(f"SP1's verifier on {who} read another file than the proof made on the card")
@@ -262,15 +271,22 @@ def serving(word):
 def control(word, small):
     """(ratio or None, sentence): SP1's smallest proof here over that of M12's third machine, for the L40S."""
     if word != "L40S":
-        return None, (f"no control: the serving time is the benchmark's (asserted), of a machine this project did not "
-                      f"run; nothing sets this {word} beside it")
+        if small is None:
+            return None, "NO CONTROL: no smallest proof was made on this machine"
+        m16 = M16.parse(M16.DEFAULT_RECORD)[word]["smallest"]
+        return None, (f"the control: SP1's smallest compressed proof took {small:.3f} s on this machine, "
+                      f"{small / m16:.3f} times the {m16:.3f} s of M16's {word} (both measured), whose units M16's "
+                      f"projection takes; the serving time is the benchmark's (asserted), of a machine this project did "
+                      f"not run, so no serving run of this project is set beside this {word}")
     base = B.smallest_proof()
     if small is None:
         return None, "NO CONTROL: no smallest proof was made on this machine"
     ratio = small / base
+    m16 = M16.parse(M16.DEFAULT_RECORD)[word]["smallest"]
     return ratio, (f"the control: SP1's smallest compressed proof took {small:.3f} s on this machine, {ratio:.3f} "
                    f"times the {base:.3f} s of M12's third machine, whose serving time the multiple divides by (both "
-                   f"measured; the multiple is not changed by it)")
+                   f"measured; the multiple is not changed by it), and {small / m16:.3f} times the {m16:.3f} s of "
+                   f"M16's {word}, whose units M16's projection takes")
 
 
 def figures(f):
@@ -280,6 +296,21 @@ def figures(f):
     b, how = serving(f["word"])
     return {"request": request, "sp1": sp1, "total": request + sp1, "serving": b, "serving_how": how,
             "multiple": (request + sp1) / b}
+
+
+def projected(word, piece):
+    """The projections beside a card's run (projected): M16's for GPT-2 124M on a card of this kind, in the form of
+    one tree a lookup argument (model/m16_cards.py, its record's card of that kind), and item 14's plan at `piece`
+    (model/item14_plan.py, through model/m19_full.py)."""
+    base = M16.baseline()
+    card = M16.parse(M16.DEFAULT_RECORD)[word]
+    M16.require(M16.DEFAULT_RECORD, word, card)
+    parts = M16.project(base, "gpt2", word, M16.unit_times(card), M16.gemm_rate(card, "gpt2"))
+    tensor = sum(m + n for _, m, n in parts)
+    sp1, _, _ = M16.sp1_part(base, "gpt2", word, card)
+    b, _ = base["serving"][word, "gpt2"]
+    plan, _ = M19.projection(piece)
+    return {"tensor": tensor, "sp1": sp1, "multiple": (tensor + sp1) / b, "plan": plan}
 
 
 def ledger(paths=()):
@@ -298,9 +329,13 @@ def print_ledger(extra=None, paths=()):
     rented = ledger(paths)
     used = sum(s for _, _, s, _ in rented) / 3600
     parts = "; ".join(f"{card} {s / 3600:.3f} ({run}, {rec})" for rec, card, s, run in rented) or "none yet"
+    each = {}
+    for rec, _, s, _ in rented:
+        each[rec] = each.get(rec, 0) + s / 3600
+    records = f" ({', '.join(f'{rec} {h:.3f}' for rec, h in each.items())})" if len(each) > 1 else ""
     print(f"== GPU-hours of items 14 and 15 (derived from the records' MACHINE lines: each machine from its creation "
           f"to its release, as the laptop's clock read them; not a billed figure): {parts}; in all {used:.3f} of the "
-          f"cap of {CAP_GPU_HOURS}")
+          f"cap of {CAP_GPU_HOURS}{records}")
     if extra is not None:
         fits = used + extra <= CAP_GPU_HOURS
         print(f"   the next rental, {extra:.2f} GPU-hours expected: {used + extra:.3f} in all, "
@@ -319,7 +354,8 @@ def report(path):
           f"the card's check passed")
     print(f"   the full request, {FULL_T} positions at a piece of 2^{p['piece']}: {p['arguments']} lookup arguments, "
           f"{p['cut_sumchecks']} sumchecks of cut domains; the reply the request file's, accepted natively for R, "
-          f"SP1's compressed proof VERIFIED on the card's machine and on the laptop (SP1 {f['verify']['sp1_version']}), "
+          f"SP1's compressed proof VERIFIED on the card's machine and on the laptop (SP1 6.10.0, its circuit version "
+          f"{f['verify']['sp1_version']}), "
           f"its public values the claim, C and the sizes")
     print("   the witness (measured, on the CPUs): "
           + "; ".join(f"{w['part']} {float(w['seconds']):.3f} s" for w in f["witness"])
@@ -337,7 +373,23 @@ def report(path):
     reported, total = f["gas"]
     print(f"   the verifier's gas in SP1's executor on the laptop (measured): {reported:,d} reported, {total:,.0f} with "
           f"the input rows SP1's report leaves out (derived), with the lookup arguments in {FORM}, at a piece of "
-          f"2^{p['piece']}")
+          f"2^{p['piece']}: {total / V.BANDS[0]:.2f} of D-024's line ({V.sci(V.BANDS[0])} PGU) in this form and at "
+          f"this piece")
+    cpu = float(p["witness_s"]) + sum(float(h["seconds"]) for h in f["host"])
+    print(f"   on the CPUs (measured, their sum derived): the witness and the host's work inside the card's passes, "
+          f"{cpu:.3f} s, {cpu / x['request'] * 100:.1f} % of the witness and the proof; the rest, "
+          f"{x['request'] - cpu:.3f} s, the card's work and what waits for it, with the CPUs' work that the passes "
+          f"do not time apart (the products' sumchecks among it)")
+    pr = projected(f["word"], int(p["piece"]))
+    plan = pr["plan"]
+    print(f"   beside item 14's plan at 2^{p['piece']} (model/item14_plan.py, projected): {plan['arguments']} lookup "
+          f"arguments, {int(p['arguments'])} here; the verifier's gas {plan['gas']:,.0f} PGU, {total / plan['gas']:.2f} "
+          f"times it here with the input rows; the proof {plan['bytes']:,d} bytes, {int(p['proof_bytes']) / plan['bytes']:.2f} "
+          f"times it here")
+    print(f"   beside M16's projection for this card, one tree a lookup argument (model/m16_cards.py, projected): the "
+          f"tensor proof {pr['tensor']:.2f} s, SP1's own part {pr['sp1']:.2f} s, {pr['multiple']:,.0f} times serving; "
+          f"here {x['request'] / pr['tensor']:.1f}, {x['sp1'] / pr['sp1']:.2f} and {x['multiple'] / pr['multiple']:.1f} "
+          f"times those")
     print(f"   SP1's compressed proof of it on the card (measured): {x['sp1']:.3f} s, its key's set-up "
           f"{float(f['sp1']['setup_s']):.3f} s once per program; {x['sp1'] / x['total'] * 100:.1f} % of the request's "
           f"time")

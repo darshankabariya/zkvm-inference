@@ -5,7 +5,7 @@ short overview is [`README.md`](README.md); every measured table is in [`RESULTS
 operator would run is in [`INTEGRATION.md`](INTEGRATION.md), and how a model is added in
 [`ADDING-A-MODEL.md`](ADDING-A-MODEL.md). Until 24 Nov 2026 these sections were part of `README.md`; they were
 moved here unchanged, so records written before that date that cite `README.md`, "Set up" or "Set up, M5", mean
-the sections of those names below. The work was done in numbered milestones, M0 to M19, and this file and the
+the sections of those names below. The work was done in numbered milestones, M0 to M20, and this file and the
 records name them; the table of milestones is at the end of `RESULTS.md`.
 
 The fastest thing to try needs none of the set-up below: `scripts/verify-release.sh` verifies two real proofs
@@ -451,7 +451,9 @@ section 12 of [`docs/07-stage4-build-b.md`](docs/07-stage4-build-b.md)). **On th
 (clang, Rust and Python; where `out/gpt2-int.bin` exists, from `scripts/m1-setup.sh`, it also holds the card's passes
 to the CPU prover on GPT-2's request of 16 + 16 tokens, about 4 minutes). Then `scripts/m20-bundle.sh`: it needs what
 `scripts/m5-bundle.sh` needs (`scripts/m1-setup.sh`, and `crates/sp1` built), builds `crates/tensor-host` with its
-three guest programs, and writes `out/m20/m20-bundle.tar`. The bundle holds the files the run reads
+three guest programs, rehearses the machine's build from the bundle's archive alone, offline (`crates/tensor-host`
+with the host's build of the card's passes and `crates/tensor-card`'s tests, in `out/m20/rehearsal/`, a few
+minutes), and writes `out/m20/m20-bundle.tar`. The bundle holds the files the run reads
 (`scripts/m20-paths.sh`), the three guest program files with the line of the whole request's verifier
 (`programs.txt`), and the bundle of `scripts/m5-bundle.sh` (SP1's set-up, the control and the integer weights file);
 no document, plan, record or log of this repository.

@@ -1,6 +1,10 @@
 # Roadmap
 
-**Last reviewed: 8 Dec 2026**, after Q35 was built in the slice (item 12): its lookup argument is one tree where it
+**Last reviewed: 8 Dec 2026**, after item 14 was done (milestone M20): GPT-2 124M's full request was proved with
+build B on one rented L40S, the prover's passes on the card, and SP1's proof of the guest's run made on the card was
+verified on the laptop: 16,575 times serving (derived), over the goal of 10,000 times and under B's line of 20,000,
+with two thirds of the time on the CPUs. Before that, the same day, Q35 was built in the slice (item 12): its lookup
+argument is one tree where it
 was 25 instances, M15's exit test passed again, and in that form a full request's verifier gas is projected under
 D-024's line for both models. The maintainer then set items 14 and 15, which move into Now: GPT-2 124M only, nothing
 of Gemma 3 270M built, rented for or measured until the maintainer says; item 14 builds the tree's form; D-024's line
@@ -213,7 +217,8 @@ tools, which shows that the script's steps follow one another and nothing about 
   [`research/runs/rtx-pro-6000-gpt2.md`](../research/runs/rtx-pro-6000-gpt2.md)); the bench's own build, check and times
   were not measured. A cap of 2 GPU-hours would leave room for one failed start on each card.
 
-**14. GPT-2 124M's full request with build B** (D-025; set by the maintainer on 8 Dec 2026).
+**14. GPT-2 124M's full request with build B** (D-025; set by the maintainer on 8 Dec 2026). **Done, 8 Dec 2026**,
+with milestone M20 ([`research/runs/M20-card.md`](../research/runs/M20-card.md), `python3 -I model/m20_card.py`).
 - *Goal:* GPT-2 124M's full request of 512 + 512 tokens proved with build B, on a CPU and then with GPU kernels.
   Gemma 3 270M's follows when the maintainer says: nothing of it is built, rented for or measured in this item, and
   its program does not change.
@@ -254,7 +259,19 @@ tools, which shows that the script's steps follow one another and nothing about 
   2^22, each for its reason, which shows that those changes were refused and nothing about others. The verifier's
   gas: 3.51 x 10^8 PGU measured with the input rows, in one tree an argument and at 2^25 (D-024's line not applied,
   the maintainer's decision of 8 Dec 2026). The piece is 2^25, the smallest that holds a lookup of the logits whole,
-  where the plan named 2^26 for the laptop: at 2^26 the machine swapped out 8 pages. 0 GPU-hours. Next: M20.
+  where the plan named 2^26 for the laptop: at 2^26 the machine swapped out 8 pages. 0 GPU-hours.
+  **M20 done, 8 Dec 2026** ([`research/runs/M20-card.md`](../research/runs/M20-card.md),
+  `python3 -I model/m20_card.py`): the same request proved with build B on one rented L40S at a piece of 2^28, the
+  prover's passes on the card (`crates/tensor-card`, held to the CPU prover's proof word for word on the card before
+  any time was taken) and the witness on 15 CPUs, in 395.376 s (measured); SP1's compressed proof of the guest's run,
+  M19's guest program unchanged, made on the card in 43.179 s and VERIFIED on the laptop with SP1 6.10.0's verifier;
+  the reply the request file's, the public values beginning with build B's claim. 16,575 times the serving time of
+  M12's third machine, with the control, SP1's smallest compressed proof, at 0.999 times that machine's (derived):
+  over the goal of 10,000 times and under B's line of 20,000. 66.1 % of the request's time was work on the CPUs, the
+  witness and the laying out of the lookups' inputs among it. The verifier's gas: 247,129,191 PGU with the input
+  rows, in one tree an argument at 2^28, 27 arguments (measured; derived). The tamper cases are M19's, of the same
+  verifier and guest program. 0.972 GPU-hours on four machines, three of which never ran (derived). The H200 of
+  item 15 was proved first, with the same code (milestone M21).
 - *Exit test:* the reply equal to the one today's GPT-2 124M program proves (`tests/requests/gpt2-512x512.txt`); the
   guest's public values beginning with the claim of `SPEC-0001` as amended for build B (section 10), with the `R` that
   `tensor root` computes; the tensor proof accepted natively and in SP1's executor, and on a card SP1's proof of the
@@ -372,7 +389,7 @@ Smaller items, not scheduled, each with its reason in the record named:
 
 Nothing yet.
 
-## Done: milestones M0 to M19
+## Done: milestones M0 to M20
 
 The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`); see
 [`BUILD-PLAN.md`](BUILD-PLAN.md). Results are in [`RESULTS.md`](../RESULTS.md).
@@ -400,6 +417,7 @@ The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`)
 | M17 | One block of GPT-2 124M with build B, proved on a CPU and verified in SP1's guest; the zero-checks measured (item 14, Q36) | in a private copy | [`M17-block.md`](../research/runs/M17-block.md) |
 | M18 | A whole request of GPT-2 124M with build B, 16 + 16 tokens, with boxes, `R` of the whole file and build B's claim, proved on a CPU and verified in SP1's guest (item 14, Q29, Q32) | in a private copy | [`M18-model.md`](../research/runs/M18-model.md) |
 | M19 | GPT-2 124M's full request of 512 + 512 tokens with build B, proved on a CPU and verified in SP1's guest; a domain cut across lookup arguments, the cells in mapped files (item 14, Q32, Q36) | in a private copy | [`M19-full.md`](../research/runs/M19-full.md) |
+| M20 | GPT-2 124M's full request with build B on one L40S, the prover's passes on the card and SP1's proof of the guest's run made on the card (item 14) | in a private copy | [`M20-card.md`](../research/runs/M20-card.md) |
 
 Also: #1 split research from planning; #14 the README made a short overview; #28 the README written for strangers
 (D-021, D-022); #29 the clean-up before going public; #30 the last edits before the release. Before the milestones: the baseline, designs and prior art were collected (20 Nov 2026) and one

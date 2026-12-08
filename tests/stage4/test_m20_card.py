@@ -75,7 +75,7 @@ def card_lines(word="L40S", witness=WITNESS_S, proof=PROOF_S, sp1=SP1_S, small=S
         "RESULT card_sp1_client backend=cuda client_s=1.500",
         f"RESULT card_sp1_prove backend=cuda kind=compressed setup_s=20.000 prove_s={sp1:.3f} proof_bytes=1500000 "
         f"proof_sha256={SP1_SHA} public_values_bytes={values} public_values_equal_claim_C_sizes=yes",
-        f"RESULT card_sp1_verify kind=compressed sp1_version=v6.10.0 vkey={VKEY} proof_bytes=1500000 "
+        f"RESULT card_sp1_verify kind=compressed sp1_version=v6.1.0 vkey={VKEY} proof_bytes=1500000 "
         f"proof_sha256={SP1_SHA} verify_s=0.800 verdict=VERIFIED public_values_equal_claim_C_sizes=yes",
     ]
     return [changed(x, change) for x in lines]
@@ -102,7 +102,7 @@ def laptop_lines(**change):
     lines = [
         f"RESULT model_root R={r_hex()} sha256={full['commitment']} file_bytes=128057104 elements=134217728 "
         f"log_n=27 columns=8 values_s=0.242 commit_s=15.798",
-        f"RESULT card_sp1_verify kind=compressed sp1_version=v6.10.0 vkey={VKEY} proof_bytes=1500000 "
+        f"RESULT card_sp1_verify kind=compressed sp1_version=v6.1.0 vkey={VKEY} proof_bytes=1500000 "
         f"proof_sha256={SP1_SHA} verify_s=0.900 verdict=VERIFIED public_values_equal_claim_C_sizes=yes",
     ]
     gas = 0
@@ -175,12 +175,14 @@ class Figures(unittest.TestCase):
         self.assertIn("not met on the cards timed so far (the L40S", out)
         self.assertIn("NVIDIA L40S 1.500 (M20", out)
 
-    def test_the_h200_has_no_control_and_the_benchmarks_serving_time(self):
+    def test_the_h200_has_the_benchmarks_serving_time_and_its_smallest_proof_beside_m16s_h200(self):
         code, out = self.run_main(self.path(record(word="H200")))
         self.assertEqual(code, 0)
         total = WITNESS_S + PROOF_S + SP1_S
         self.assertIn(f"{total / SERVING_H200:,.0f} times serving (derived), over the goal of 10,000", out)
-        self.assertIn("no control: the serving time is the benchmark's (asserted)", out)
+        self.assertIn("the serving time is the benchmark's (asserted), of a machine this project did not run", out)
+        m16 = m.M16.parse(m.M16.DEFAULT_RECORD)["H200"]["smallest"]
+        self.assertIn(f"{SMALL_S:.3f} s on this machine, {SMALL_S / m16:.3f} times the {m16:.3f} s of M16's H200", out)
 
     def test_the_stop_rule_is_read_on_every_card_timed(self):
         slow = card_lines(proof=PROOF_S * 100)           # the L40S over 20,000 times: about 372,000
@@ -206,6 +208,8 @@ class Figures(unittest.TestCase):
         self.assertEqual([round(s / 3600, 3) for _, _, s, _ in mine], [0.75, 1.5])
         code, out = self.run_main(p)
         self.assertIn("NVIDIA L40S 0.750 (none", out)
+        if len({r[0] for r in rented}) > 1:
+            self.assertRegex(out, r"of the cap of 10 \(.*record\.md 2\.250")
         used = sum(s for _, _, s, _ in rented) / 3600
         for extra, fits in ((10 - used - 0.25, True), (10 - used + 0.25, False)):
             out = io.StringIO()
