@@ -125,8 +125,8 @@ class Changed(unittest.TestCase):
                                       r"\1reply_equal_request=no", t, count=1))
 
     def test_the_cells_held_in_memory(self):
-        self.refused(lambda t: re.sub(rf"(RESULT model_prove {FULL} [^\n]*)store=mapped", r"\1store=memory", t,
-                                      count=1))
+        self.refused(lambda t: re.sub(rf"(RESULT model_prove T={s.FULL_T} P=\d+ R=\d+ piece={s.FULL_PIECE} "
+                                      r"[^\n]*)store=mapped", r"\1store=memory", t, count=1))
 
     def test_no_domain_cut_at_the_small_piece(self):
         self.refused(lambda t: re.sub(rf"(RESULT model_sizes {SMALL} [^\n]*)cut_sumchecks=\d+", r"\1cut_sumchecks=0",

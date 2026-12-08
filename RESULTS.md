@@ -893,6 +893,49 @@ file, and the machine swapped out no page; the 45 tamper cases were refused, eac
   exception and a table's count; a refused case shows that this change was refused, and nothing about changes that
   were not tried. The CPU prover's times predict no GPU. No security claim.
 
+**Milestone M19, GPT-2 124M's full request with build B** (stage 4, roadmap item 14, decision D-025), 8 Dec 2026, on
+the laptop: GPT-2 124M's full request `tests/requests/gpt2-512x512.txt`, a prompt of 512 tokens and the integer model's
+reply of 512, with every operation of `SPEC-0003` from the embedding to the arg-max, proved by this project's CPU prover
+(`crates/tensor/model-prove`) and verified natively and in SP1's executor by the guest of M18 as M19 changed it
+(`crates/tensor-model-guest`), whose public values begin with build B's claim. A domain whose lookups are more than a
+piece holds is cut across lookup arguments (Q32), and the prover holds the request's cells and the products' outputs in
+files mapped into memory. Neither recorded program changed, nor the slice's or the block's guest, nor `crates/claim`.
+0 GPU-hours. Commands and output: [`research/runs/M19-full.md`](research/runs/M19-full.md); derived figures:
+`python3 -I model/m19_full.py`. The exit test passed: the witness's residual stream and logits are the integer
+model's at every position, the reply is the request file's, the proof is accepted natively and in the guest for the
+`R` computed from the weights file, and the machine swapped out no page, on the laptop restarted with its other
+programs closed; M18's request, proved again at a piece of 2^22 where the logits' lookups are cut across arguments, is
+accepted too, and the 47 tamper cases there were refused, each for its reason.
+
+| | The full request, 512 + 512 tokens, a piece of 2^25 | Grade |
+|---|---|---|
+| Lookup arguments, each one tree (Q35's form); sumchecks of cut domains | 180; 105 | derived |
+| The request on the laptop's CPU, 14 threads: the witness and the proof; `R` committed once, apart | 459.5 s and 1,639.9 s, 2,099.4 s in all; 15.66 s | measured |
+| The control, M15's slice at 1,024 positions proved just before: 19.952 s; the request over it | 105.2 | derived |
+| The prover's peak memory: footprint; resident, with the mapped files' pages | 7.17 GB; 11.74 GB | measured |
+| The mapped files on disk while it runs | 31.4 GB | derived |
+| The machine's swap-outs over the run | none | measured |
+| The proof | 9,638,768 bytes | measured |
+| The guest's prover gas, as SP1 reports it | 337,498,032 PGU | measured |
+| The same with the input rows SP1's report leaves out | 3.51 x 10^8 PGU, 1.17 of D-024's line in this form and at this piece | derived |
+| Of it, the stage "claim": reading the claim and building GPT-2's statement | 61,244,369 PGU, 17 % | measured; derived |
+
+- **The guest's gas is of the full request in the form of one tree a lookup argument, at a piece of 2^25**, the
+  smallest that holds a lookup of the logits whole; it is 1.99 times the plan's projection at that piece (derived).
+  The cards prove at 2^28, with 27 arguments. As the maintainer decided on 8 Dec 2026, D-024's line does not stop
+  items 14 and 15: the gas is recorded with its form and its piece.
+- **The phases.** The request took 1.57 times the plan's projection at this piece (derived): the commitment, the
+  lookup arguments and the opening of `R` less than projected, the zero-checks, the batching and the products 5.61
+  to 24.40 times, and the witness 20.65 times. Here the phases read the request's values from the mapped files, more
+  than the laptop's memory; how much of their time is the disk's was not measured.
+- **The leaves stay padded.** A lookup's leaves cover its domain's padded side: 5,291,232,453 leaves where section 3
+  of [`docs/07-stage4-build-b.md`](docs/07-stage4-build-b.md) counts 3,262,477,312 lookups, 1.62 times (derived). The
+  lookup phases took 16 % of the proof; if their time were in proportion to the leaves, which is an assumption, leaves
+  laid box by box would take 6 % of the proof less (derived). Laying them so is left open.
+- **The tamper cases** are M18's 45 and two on a cut domain's further sumcheck, on M18's request at a piece of 2^22; a
+  refused case shows that this change was refused, and nothing about changes that were not tried. The CPU prover's
+  times predict no GPU. No security claim.
+
 ## The milestones, and the stage each belongs to
 
 `README.md` presents the work as four stages. The milestones are how it was done.
@@ -923,8 +966,9 @@ file, and the machine swapped out no page; the 45 tamper cases were refused, eac
 | M16 | 4 | 7 Dec 2026 (UTC) | build B's passes timed on one rented L40S and one rented H200, each checked on the card first; from them GPT-2 124M's full request projected at 1,117 and 2,760 times serving with one instance a lookup argument, and up to 2,248 and 5,689 times in the forms the slice's code gave (since Q35, 1,114 and 2,752 times, and up to 2,219 and 5,613); SP1's smallest proof 1.788 s (the control, 1.113 times M12's third machine) and 2.669 s; no full request proved; 0.576 GPU-hours | [M16](research/runs/M16-cards.md) |
 | M17 | 4 | 8 Dec 2026 | one block of GPT-2 124M with build B, every operation of a block, proved on the laptop's CPU at 16 and 128 positions in 6.52 s and 18.00 s, verified natively and in SP1's executor by a guest of its own for 3.31 x 10^7 and 3.56 x 10^7 PGU; 28 tamper cases refused; the zero-checks 3.55 and 3.15 times section 4's price (Q36) | [M17](research/runs/M17-block.md) |
 | M18 | 4 | 8 Dec 2026 | a whole request of GPT-2 124M with build B, 16 + 16 tokens from the embedding to the arg-max, with boxes, `R` of the whole weights file and build B's claim, proved on the laptop's CPU in 47.45 s at a piece of 2^24 (2.25 times M15's slice proved beside it), verified natively and in SP1's executor by a guest of its own for 1.80 x 10^8 PGU; 45 tamper cases refused | [M18](research/runs/M18-model.md) |
+| M19 | 4 | 8 Dec 2026 | GPT-2 124M's full request of 512 + 512 tokens with build B, from the embedding to the arg-max, proved on the laptop's CPU in 2,099.4 s at a piece of 2^25 (105.2 times M15's slice proved beside it), its cells in files mapped into memory, with no swap-out; verified natively and in SP1's executor by a guest of its own for 3.51 x 10^8 PGU, in one tree a lookup argument at that piece; a domain cut across lookup arguments (Q32); 47 tamper cases refused | [M19](research/runs/M19-full.md) |
 
-Stage 4 has five milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
-slice of build B, built and verified, M17, one block of GPT-2 124M with build B, and M18, a whole request of 16 + 16
-tokens with build B; and on two rented cards M16, build B's passes timed
-([`plan/ROADMAP.md`](plan/ROADMAP.md)).
+Stage 4 has six milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
+slice of build B, built and verified, M17, one block of GPT-2 124M with build B, M18, a whole request of 16 + 16
+tokens with build B, and M19, GPT-2 124M's full request with build B; and on two rented cards M16, build B's passes
+timed ([`plan/ROADMAP.md`](plan/ROADMAP.md)).
