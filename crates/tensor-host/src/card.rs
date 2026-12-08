@@ -1,0 +1,207 @@
+//! Milestone M20 (roadmap item 14, docs/07-stage4-build-b.md, section 12): a whole request of the integer GPT-2
+//! proved with build B's passes on an NVIDIA card (crates/tensor-card, `CardEngine`), the witness and the rest on
+//! the CPU; and SP1's compressed proof of the whole request's verifier (crates/tensor-model-guest) made on the card
+//! with SP1's CUDA prover and checked on another machine with SP1 6.10.0's verifier.
+//!
+//! The feature `card` builds the card's table (NVIDIA's compiler, a rented machine only); `card-host` the host's
+//! table alone, whose passes are the same functions run on the host: a rehearsal of the commands on any machine,
+//! slow at a full request's size. Each figure is printed on a line that starts `RESULT`.
+//!
+//! **No security claim.** `VERIFIED` means that SP1's verifier accepts the proof for the program it names and
+//! that the public values are the claim, `C` and the sizes.
+use std::time::Instant;
+
+use sha2::{Digest as _, Sha256};
+use sp1_sdk::{Elf, HashableKey as _, ProveRequest, Prover, ProverClient, ProvingKey as _, SP1ProofWithPublicValues};
+use tensor_card::engine::CardEngine;
+use tensor_model::circuit::others;
+use tensor_model::claim::Claim;
+use tensor_model::gpt2::SEMANTICS;
+use tensor_model::verify::verify_sized;
+use tensor_model_prove::prover::{commit_r, prove_with, Params, PHASES};
+use tensor_model_prove::witness::{prepare_in, sizes_of, RData};
+use tensor_verify::verifier::Stage;
+
+use crate::model::{c_of, checked_request, int_model, mb, piece_of, public_values, read, sizes, stdin};
+use crate::{client, digest_bytes, hex, peak_rss_bytes, words, Native, MODEL_ELF};
+
+/// The table the passes run with: the card's with the feature `card`, the host's otherwise.
+fn table() -> (&'static tensor_card::Table, &'static str) {
+    #[cfg(feature = "card")]
+    {
+        (tensor_card::card(), "card")
+    }
+    #[cfg(not(feature = "card"))]
+    {
+        (tensor_card::host(), "host")
+    }
+}
+
+/// `tensor card-prove WEIGHTS REQUEST PIECE PROOF CLAIM`: the witness (in memory), `R`, the proof with the card's
+/// passes, the claim's bytes, and the verifier natively.
+pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, claim_out: &str) -> Result<(), String> {
+    let piece = piece_of(piece)?;
+    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
+    let (t, which) = table();
+    let card = tensor_card::info();
+    let bytes = read(weights)?;
+    let q = checked_request(&bytes, request_path)?;
+    let m = int_model(&bytes)?;
+    let start = Instant::now();
+    let rd = RData::new(&bytes, &m)?;
+    let r_values = start.elapsed().as_secs_f64();
+    let start = Instant::now();
+    let p = prepare_in(&m, &rd, &q.prompt, &q.reply, None)?;
+    let witness = start.elapsed().as_secs_f64();
+    let circ = &p.tm.circuit;
+    let shapes = circ.shapes();
+    let args = circ.args(&shapes, piece).ok_or_else(|| format!("a piece of 2^{piece} is below a lookup's leaves"))?;
+    let cuts: usize = others(&args, circ.domains.len()).iter().map(|o| o.len()).sum();
+    let start = Instant::now();
+    let rcom = commit_r::<Native>(&rd);
+    let commit_r_s = start.elapsed().as_secs_f64();
+    let r = rcom.root();
+    let mut eng = CardEngine::new(t);
+    // The card's first call sets up its context, which is not proving: made before the clock starts.
+    tensor_card::warm(t);
+    let start = Instant::now();
+    let proof = prove_with::<Native, CardEngine>(&p, &rd, &rcom, &r, &Params::new(piece), &mut eng);
+    let proving = start.elapsed().as_secs_f64();
+    let rss = peak_rss_bytes();
+    let proof_bytes = proof.bytes();
+    std::fs::write(out, &proof_bytes).map_err(|e| format!("{out}: {e}"))?;
+    let claim = Claim::one(digest_bytes(&r), SEMANTICS, &q.prompt, &q.reply).encode();
+    std::fs::write(claim_out, &claim).map_err(|e| format!("{claim_out}: {e}"))?;
+    let (w, tail) = words(&proof_bytes);
+    let start = Instant::now();
+    let v = verify_sized::<Native>(&p.tm.sizes, &claim, &w, tail, Stage::Full).ok_or("the verifier returned no result")?;
+    let native = start.elapsed().as_secs_f64();
+    if v.claim != claim || v.c != proof.c {
+        return Err("the verifier's claim or C is not the prover's".into());
+    }
+    let (pn, rn) = (q.prompt.len(), q.reply.len());
+    let tt = pn + rn;
+    for (name, d) in &p.times {
+        println!("RESULT card_witness T={tt} piece={piece} part=\"{name}\" seconds={:.3}", d.as_secs_f64());
+    }
+    for (name, d) in &proof.times {
+        println!("RESULT card_phase T={tt} piece={piece} phase=\"{name}\" seconds={:.3}", d.as_secs_f64());
+    }
+    for (name, d) in &eng.host {
+        println!("RESULT card_host T={tt} piece={piece} part=\"{name}\" seconds={:.3}", d.as_secs_f64());
+    }
+    let phases: Vec<&str> = PHASES.to_vec();
+    assert_eq!(proof.times.len(), phases.len(), "a time a phase");
+    println!(
+        "RESULT card_prove T={tt} P={pn} R={rn} piece={piece} table={which} card=\"{}\" card_memory_MB={:.0} card_peak_MB={:.0} threads={threads} arguments={} cut_sumchecks={cuts} R_values_s={r_values:.3} witness_s={witness:.3} commit_R_s={commit_r_s:.3} proof_s={proving:.3} request_s={:.3} verify_native_s={native:.3} proof_bytes={} proof_sha256={} peak_rss_MB={:.1}",
+        card.0,
+        mb(card.1),
+        mb(tensor_card::peak()),
+        args.len(),
+        witness + proving,
+        proof_bytes.len(),
+        hex(&Sha256::digest(&proof_bytes)),
+        mb(rss),
+    );
+    println!(
+        "RESULT card_claim T={tt} piece={piece} accepted=yes reply_equal_request=yes reply_tokens={rn} outputs_equal_crates_model=yes R={} C={} claim_bytes={} claim_sha256={}",
+        hex(&digest_bytes(&r)),
+        hex(&digest_bytes(&proof.c)),
+        claim.len(),
+        hex(&Sha256::digest(&claim))
+    );
+    Ok(())
+}
+
+/// `tensor card-sp1-prove WEIGHTS CLAIM PROOF OUT [cuda|cpu]`: SP1's compressed proof of the whole request's
+/// verifier on its proof, with SP1's CUDA prover (the feature `cuda`, a card) or its CPU prover; the proof file is
+/// SP1's own encoding (`SP1ProofWithPublicValues::save`).
+pub async fn sp1_prove(weights: &str, claim_path: &str, path: &str, out: &str, backend: &str) -> Result<(), String> {
+    let bytes = read(weights)?;
+    let m = int_model(&bytes)?;
+    let s = sizes_of(&m.w.cfg)?;
+    let claim = read(claim_path)?;
+    let proof = read(path)?;
+    let input = stdin(7, sizes(&s), &claim, &proof);
+    let start = Instant::now();
+    let (proved, setup_s, prove_s) = match backend {
+        #[cfg(feature = "cuda")]
+        "cuda" => {
+            let client = ProverClient::builder().cuda().build().await;
+            let built = start.elapsed().as_secs_f64();
+            let (p, a, b) = prove_on(&client, MODEL_ELF, input).await?;
+            println!("RESULT card_sp1_client backend=cuda client_s={built:.3}");
+            (p, a, b)
+        }
+        "cpu" => {
+            let client = ProverClient::builder().cpu().build().await;
+            let built = start.elapsed().as_secs_f64();
+            let (p, a, b) = prove_on(&client, MODEL_ELF, input).await?;
+            println!("RESULT card_sp1_client backend=cpu client_s={built:.3}");
+            (p, a, b)
+        }
+        other => return Err(format!("the prover {other}: this build has cpu{}", if cfg!(feature = "cuda") { " and cuda" } else { "" })),
+    };
+    proved.save(out).map_err(|e| format!("{out}: {e}"))?;
+    let file = read(out)?;
+    let want = public_values(&claim, &c_of(&proof)?, &s);
+    let equal = proved.public_values.to_vec() == want;
+    println!(
+        "RESULT card_sp1_prove backend={backend} kind=compressed setup_s={setup_s:.3} prove_s={prove_s:.3} proof_bytes={} proof_sha256={} public_values_bytes={} public_values_equal_claim_C_sizes={}",
+        file.len(),
+        hex(&Sha256::digest(&file)),
+        want.len(),
+        if equal { "yes" } else { "no" }
+    );
+    if !equal {
+        return Err("the public values are not the claim, C and the sizes".into());
+    }
+    Ok(())
+}
+
+async fn prove_on<P: Prover>(client: &P, elf: Elf, input: sp1_sdk::SP1Stdin) -> Result<(SP1ProofWithPublicValues, f64, f64), String> {
+    let start = Instant::now();
+    let pk = client.setup(elf).await.map_err(|e| format!("setting up the key: {e}"))?;
+    let setup = start.elapsed().as_secs_f64();
+    let start = Instant::now();
+    let proof = client.prove(&pk, input).compressed().await.map_err(|e| format!("proving: {e}"))?;
+    let prove = start.elapsed().as_secs_f64();
+    Ok((proof, setup, prove))
+}
+
+/// `tensor card-sp1-verify WEIGHTS CLAIM PROOF SP1PROOF`: SP1 6.10.0's verifier on SP1's compressed proof, against
+/// the verifying key of this build's guest program, and its public values against the claim, `C` and the sizes.
+pub async fn sp1_verify(weights: &str, claim_path: &str, path: &str, sp1_path: &str) -> Result<(), String> {
+    let bytes = read(weights)?;
+    let m = int_model(&bytes)?;
+    let s = sizes_of(&m.w.cfg)?;
+    let claim = read(claim_path)?;
+    let proof = read(path)?;
+    let file = read(sp1_path)?;
+    let proved = SP1ProofWithPublicValues::load(sp1_path).map_err(|e| format!("{sp1_path}: {e}"))?;
+    let kind = match &proved.proof {
+        sp1_sdk::SP1Proof::Compressed(_) => "compressed",
+        _ => return Err("not a compressed proof".into()),
+    };
+    let client = client().await;
+    let pk = client.setup(MODEL_ELF).await.map_err(|e| format!("setting up the key: {e}"))?;
+    let start = Instant::now();
+    let verdict = client.verify(&proved, pk.verifying_key(), None).map_err(|e| e.to_string());
+    let verify_s = start.elapsed().as_secs_f64();
+    let want = public_values(&claim, &c_of(&proof)?, &s);
+    let equal = proved.public_values.to_vec() == want;
+    println!(
+        "RESULT card_sp1_verify kind={kind} sp1_version={} vkey={} proof_bytes={} proof_sha256={} verify_s={verify_s:.3} verdict={} public_values_equal_claim_C_sizes={}",
+        proved.sp1_version,
+        pk.verifying_key().bytes32(),
+        file.len(),
+        hex(&Sha256::digest(&file)),
+        if verdict.is_ok() { "VERIFIED" } else { "REFUSED" },
+        if equal { "yes" } else { "no" }
+    );
+    verdict?;
+    if !equal {
+        return Err("the public values are not the claim, C and the sizes".into());
+    }
+    Ok(())
+}

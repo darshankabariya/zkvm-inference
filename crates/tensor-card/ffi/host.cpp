@@ -1,0 +1,293 @@
+// The host's build of include/card/: the table of include/card/api.h (`cardh_table`), each function a loop on
+// the host over the functions the card's kernels call (include/card/passes.cuh and crates/tensor-gpu/include/zk/),
+// and two functions for the tests of the relations. An element of Goldilocks is a word below g, one of its
+// extension two words (c0, c1). Nothing here runs on a card.
+#include <stdlib.h>
+#include <string.h>
+
+#include <vector>
+
+#include "card/api.h"
+#include "card/passes.cuh"
+#include "zk/encode.cuh"
+#include "zk/rounds.cuh"
+#include "zk/sha256.cuh"
+
+using namespace card;
+using zk::u8;
+
+static Gl2 at(const u64* w, size_t k) { return Gl2{w[2 * k], w[2 * k + 1]}; }
+
+static void put2(u64* w, size_t k, Gl2 x) {
+    w[2 * k] = x.c0;
+    w[2 * k + 1] = x.c1;
+}
+
+static Gl2* ext(u64* p) { return reinterpret_cast<Gl2*>(p); }
+static const Gl2* ext(const u64* p) { return reinterpret_cast<const Gl2*>(p); }
+
+// Entry i of a column of `es` bytes an entry (include/card/api.h): a signed word of 4 bytes stands for x mod g.
+static u64 ld(const void* v, u32 es, u64 i) {
+    if (es == 8) return (static_cast<const u64*>(v))[i];
+    int32_t x = (static_cast<const int32_t*>(v))[i];
+    return x >= 0 ? (u64)x : zk::G - (u64)(-(int64_t)x);
+}
+
+static_assert(sizeof(CardZIn) == sizeof(ZIn), "CardZIn is card::ZIn");
+static_assert(sizeof(CardLIn) == sizeof(LIn), "CardLIn is card::LIn");
+static_assert(sizeof(CardKind) == sizeof(Kind), "CardKind is card::Kind");
+
+extern "C" {
+
+// The tests of the relations (tests/relations.rs): Eval and Leaves of a kind at one point.
+void card_eval(u32 id, u32 bits, u64 a, u64 b, const u64* v, u32 n_in, const u64* coeff, u32 n_terms,
+               const u64* gamma, const u64* dpow, u64* out) {
+    Gl2 vals[128], co[512], dp[MAX_COMPS];
+    if (n_in > 128 || n_terms > 512) {
+        out[0] = out[1] = ~0ull;
+        return;
+    }
+    for (u32 k = 0; k < n_in; k++) vals[k] = at(v, k);
+    for (u32 k = 0; k < n_terms; k++) co[k] = at(coeff, k);
+    for (u32 k = 0; k < MAX_COMPS; k++) dp[k] = at(dpow, k);
+    Kind kd{id, bits, a, b};
+    put2(out, 0, eval(kd, vals, co, at(gamma, 0), dp));
+}
+
+u32 card_leaves(u32 id, u32 bits, u64 a, u64 b, const u64* v, u32 n_in, const u64* gamma, const u64* dpow,
+                u64* num, u64* den, u32 cap) {
+    Gl2 vals[128], dp[MAX_COMPS], nn[128], dd[128];
+    if (n_in > 128 || cap > 128) return ~0u;
+    for (u32 k = 0; k < n_in; k++) vals[k] = at(v, k);
+    for (u32 k = 0; k < MAX_COMPS; k++) dp[k] = at(dpow, k);
+    Kind kd{id, bits, a, b};
+    u32 n = leaves(kd, vals, at(gamma, 0), dp, nn, dd);
+    for (u32 k = 0; k < n && k < cap; k++) {
+        put2(num, k, nn[k]);
+        put2(den, k, dd[k]);
+    }
+    return n;
+}
+
+}  // extern "C"
+
+static void* cardh_alloc(u64 bytes) { return malloc(bytes > 0 ? bytes : 8); }
+static void cardh_free(void* p) { free(p); }
+static void cardh_put(void* dev, const void* host, u64 bytes) { memcpy(dev, host, bytes); }
+static void cardh_get(void* host, const void* dev, u64 bytes) { memcpy(host, dev, bytes); }
+static void cardh_copy(void* dst, const void* src, u64 bytes) { memmove(dst, src, bytes); }
+
+static void cardh_fill2(u64* dev, u64 n, u64 c0, u64 c1) {
+    for (u64 i = 0; i < n; i++) {
+        dev[2 * i] = c0;
+        dev[2 * i + 1] = c1;
+    }
+}
+
+static void cardh_widen(u64* dst, const void* src, u32 es, u64 n) {
+    for (u64 i = 0; i < n; i++) dst[i] = ld(src, es, i);
+}
+
+static u32 cardh_narrow(u32* dst, const u64* src, u64 n) {
+    for (u64 i = 0; i < n; i++)
+        if (!(src[i] < (1ull << 31) || src[i] >= zk::G - (1ull << 31))) return 0;
+    for (u64 i = 0; i < n; i++) dst[i] = src[i] < (1ull << 31) ? (u32)src[i] : (u32)(-(int64_t)(zk::G - src[i]));
+    return 1;
+}
+
+static void cardh_sha_init(u32* states, u64 n) {
+    for (u64 k = 0; k < n; k++) zk::sha256_init(states + 8 * k);
+}
+
+static void cardh_fold(const u64* v, u64 len, const u64* r, u64* out) {
+    Gl2 rr = at(r, 0);
+    for (u64 m = 0; m < len / 2; m++) ext(out)[m] = zk::fold_at(ext(v), m, rr);
+}
+
+static void cardh_fold_base(const void* v, u32 es, u64 len, const u64* r, u64* out) {
+    Gl2 rr = at(r, 0);
+    for (u64 m = 0; m < len / 2; m++) {
+        u64 a = ld(v, es, 2 * m), b = ld(v, es, 2 * m + 1);
+        ext(out)[m] = zk::e_add(zk::e_base(a), zk::e_mul_base(rr, zk::gsub(b, a)));
+    }
+}
+
+static void cardh_eq_table(const u64* z, u32 k, u64* out) {
+    Gl2* t = ext(out);
+    for (u64 i = 0; i < (1ull << k); i++) t[i] = zero();
+    t[0] = one();
+    for (u32 i = 0; i < k; i++)
+        for (u64 x = 0; x < (1ull << i); x++) zk::eq_step(t, x, 1ull << i, at(z, i));
+}
+
+static void cardh_add_eq(u64* w, const u64* point, u32 k, const u64* scale) {
+    std::vector<u64> t(2ull << k);
+    cardh_eq_table(point, k, t.data());
+    Gl2 s = at(scale, 0);
+    for (u64 i = 0; i < (1ull << k); i++) ext(w)[i] = ext(w)[i] + s * ext(t.data())[i];
+}
+
+static void cardh_add_at(u64* w, u64 i, const u64* x) { ext(w)[i] = ext(w)[i] + at(x, 0); }
+
+static void cardh_up(const u64* p, const u64* q, u64 half, u64* pout, u64* qout) {
+    for (u64 y = 0; y < half; y++) zk::up_at(ext(p), ext(q), half, y, ext(pout), ext(qout));
+}
+
+static void cardh_gkr_round(const u64* eqt, u64 pairs, const u64* p0, const u64* p1, const u64* q0, const u64* q1,
+                     const u64* lp, u64* out) {
+    const Gl2* arrs[4] = {ext(p0), ext(p1), ext(q0), ext(q1)};
+    Gl2 lpv[2] = {at(lp, 0), at(lp, 1)};
+    Gl2 acc[4] = {zero(), zero(), zero(), zero()};
+    for (u64 m = 0; m < pairs; m++) {
+        Gl2 o[4];
+        zk::gkr_pair(ext(eqt), arrs, lpv, 1, m, o);
+        for (int x = 0; x < 4; x++) acc[x] = acc[x] + o[x];
+    }
+    for (int x = 0; x < 4; x++) put2(out, x, acc[x]);
+}
+
+static void cardh_product_round(const u64* a, const u64* b, u64 pairs, u64* out) {
+    Gl2 acc[3] = {zero(), zero(), zero()};
+    for (u64 m = 0; m < pairs; m++) {
+        Gl2 o[3];
+        zk::product_pair(ext(a), ext(b), m, o);
+        for (int x = 0; x < 3; x++) acc[x] = acc[x] + o[x];
+    }
+    for (int x = 0; x < 3; x++) put2(out, x, acc[x]);
+}
+
+static void cardh_product_round_base(const void* a, u32 es, const u64* b, u64 pairs, u64* out) {
+    Gl2 acc[3] = {zero(), zero(), zero()};
+    for (u64 m = 0; m < pairs; m++) {
+        u64 pair[2] = {ld(a, es, 2 * m), ld(a, es, 2 * m + 1)};
+        Gl2 o[3];
+        zk::product_pair_base(pair, ext(b) + 2 * m, 0, o);
+        for (int x = 0; x < 3; x++) acc[x] = acc[x] + o[x];
+    }
+    for (int x = 0; x < 3; x++) put2(out, x, acc[x]);
+}
+
+static void cardh_zero_round(const CardKind* kind, u32 n_in, const CardZIn* ins, const CardZIn* ind, const u64* eqz,
+                      u64 pairs, u32 degree, const u64* coeff, u32 n_terms, const u64* gamma, const u64* dpow,
+                      u64* out) {
+    std::vector<Gl2> co(n_terms);
+    for (u32 k = 0; k < n_terms; k++) co[k] = at(coeff, k);
+    Gl2 dp[MAX_COMPS];
+    for (u32 k = 0; k < MAX_COMPS; k++) dp[k] = at(dpow, k);
+    Gl2 acc[16];
+    for (u32 x = 0; x <= degree; x++) acc[x] = zero();
+    const Kind* kd = reinterpret_cast<const Kind*>(kind);
+    const ZIn* zi = reinterpret_cast<const ZIn*>(ins);
+    const ZIn* zind = reinterpret_cast<const ZIn*>(ind);
+    for (u64 m = 0; m < pairs; m++) zero_pair(*kd, n_in, zi, zind, eqz, m, degree, co.data(), at(gamma, 0), dp, acc);
+    for (u32 x = 0; x <= degree; x++) put2(out, x, acc[x]);
+}
+
+static void cardh_leaves(const CardKind* kind, u32 n_in, const CardLIn* ins, const CardLIn* ind, u64 size, u32 n_look,
+                  const u64* off, const u64* tags, const u64* gamma, const u64* dpow, u64* tp, u64* tq) {
+    Gl2 dp[MAX_COMPS];
+    for (u32 k = 0; k < MAX_COMPS; k++) dp[k] = at(dpow, k);
+    std::vector<Gl2> tg(n_look);
+    for (u32 l = 0; l < n_look; l++) tg[l] = at(tags, l);
+    const Kind* kd = reinterpret_cast<const Kind*>(kind);
+    const LIn* li = reinterpret_cast<const LIn*>(ins);
+    const LIn* lind = reinterpret_cast<const LIn*>(ind);
+    for (u64 x = 0; x < size; x++)
+        leaves_at(*kd, n_in, li, lind, n_look, off, tg.data(), at(gamma, 0), dp, x, ext(tp), ext(tq));
+}
+
+static void cardh_encode(const void* col, u32 es, u32 h, u64* out) {
+    std::vector<u64> c(1ull << h);
+    for (u64 i = 0; i < c.size(); i++) c[i] = ld(col, es, i);
+    zk::encode_host(c.data(), h, out);
+}
+
+static void cardh_encode2(const u64* g, u32 h, u64* out) {
+    u64 n = 1ull << h;
+    std::vector<u64> a(n), b(n), ea(2 * n), eb(2 * n);
+    for (u64 i = 0; i < n; i++) {
+        a[i] = g[2 * i];
+        b[i] = g[2 * i + 1];
+    }
+    zk::encode_host(a.data(), h, ea.data());
+    zk::encode_host(b.data(), h, eb.data());
+    for (u64 i = 0; i < 2 * n; i++) {
+        out[2 * i] = ea[i];
+        out[2 * i + 1] = eb[i];
+    }
+}
+
+static void cardh_sha_rows(u32* states, u32 h, const u64* const* cws, u32 g, u32 last, u64 total_cols) {
+    u64 size = 2ull << h, half = 1ull << h;
+    for (u64 leaf = 0; leaf < size; leaf++) {
+        u32* st = states + 8 * leaf;
+        u64 j = (leaf >> 1) + (leaf & 1) * half;
+        u64 rem[8];
+        for (u32 i = 0; i < g; i++) rem[i] = cws[i][j];
+        if (g == 8) {
+            u32 block[16];
+            for (u32 i = 0; i < 8; i++) zk::sha256_words_of(rem[i], &block[2 * i]);
+            zk::sha256_compress(st, block, zk::SHA256_K);
+            if (last) zk::sha256_row_final(st, rem, 0, total_cols, zk::SHA256_K);
+        } else {
+            zk::sha256_row_final(st, rem, (int)g, total_cols, zk::SHA256_K);
+        }
+    }
+}
+
+static void cardh_axpy_base(u64* g, const void* col, u32 es, u64 n, const u64* k) {
+    Gl2 kk = at(k, 0);
+    for (u64 i = 0; i < n; i++) ext(g)[i] = ext(g)[i] + zk::e_mul_base(kk, ld(col, es, i));
+}
+
+static void cardh_fold_layer(const u64* prev, u64 half, const u64* r, const u64* wk, u64* next) {
+    Gl2 rr = at(r, 0);
+    u64 y = 1;
+    for (u64 j = 0; j < half; j++) {
+        ext(next)[j] = zk::fold_pair(ext(prev)[j], ext(prev)[j + half], rr, y);
+        y = zk::gmul(y, wk[0]);
+    }
+}
+
+static void cardh_gather(const u64* cw, const u64* idx, u32 n, u64* out) {
+    for (u32 q = 0; q < n; q++) out[q] = cw[idx[q]];
+}
+
+static CardTable make_host() {
+    CardTable t;
+    t.alloc = cardh_alloc;
+    t.free = cardh_free;
+    t.put = cardh_put;
+    t.get = cardh_get;
+    t.copy = cardh_copy;
+    t.fill2 = cardh_fill2;
+    t.widen = cardh_widen;
+    t.narrow = cardh_narrow;
+    t.fold = cardh_fold;
+    t.fold_base = cardh_fold_base;
+    t.eq_table = cardh_eq_table;
+    t.add_eq = cardh_add_eq;
+    t.add_at = cardh_add_at;
+    t.up = cardh_up;
+    t.gkr_round = cardh_gkr_round;
+    t.product_round = cardh_product_round;
+    t.product_round_base = cardh_product_round_base;
+    t.zero_round = cardh_zero_round;
+    t.leaves = cardh_leaves;
+    t.encode = cardh_encode;
+    t.encode2 = cardh_encode2;
+    t.sha_init = cardh_sha_init;
+    t.sha_rows = cardh_sha_rows;
+    t.axpy_base = cardh_axpy_base;
+    t.fold_layer = cardh_fold_layer;
+    t.gather = cardh_gather;
+    return t;
+}
+
+extern "C" const CardTable* cardh_table(void) {
+    static const CardTable t = make_host();
+    return &t;
+}
+
+// The size of the table, which the Rust side checks against its own.
+extern "C" u64 card_table_size(void) { return sizeof(CardTable); }

@@ -112,8 +112,10 @@ the guest's file and the hash of its verifying key; a proof verifies only agains
   verifier and the prover of one block of GPT-2, and `crates/tensor-full-guest` is a fourth SP1 program, the block's
   verifier, never a recorded one, with its own key; since M18 it also holds `model` and `model-prove`, the verifier
   and the prover of a whole request of GPT-2, and `crates/tensor-model-guest` is a fifth SP1 program, the whole
-  request's verifier, never a recorded one, with its own key), and `crates/tensor-gpu` (roadmap item 13's bench for an NVIDIA
-  card: no SP1; its card's code is built by nvcc on a rented machine only). The
+  request's verifier, never a recorded one, with its own key), `crates/tensor-gpu` (roadmap item 13's bench for an NVIDIA
+  card: no SP1; its card's code is built by nvcc on a rented machine only), and `crates/tensor-card` (the passes of
+  the whole request's prover on a card, milestones M20 and M21: its host's build in C++ through `cc`, its card's
+  through nvcc under the feature `cuda` on a rented machine only). The
   verifiers depend on `sp1-verifier` and not on the SP1 SDK, `crates/host` or protoc. SP1 crates are pinned `=6.10.0`
   (commit `d83ed91`); read SP1's source at that tag before using a part of its API, and note what was read in
   `research/evidence/sp1-findings.md`. The feature `experimental` of SP1's crates stays off.
@@ -144,6 +146,12 @@ the guest's file and the hash of its verifying key; a proof verifies only agains
 - The bench of roadmap item 13: `crates/tensor-gpu/include/zk/`, compiled for the host and the card, must give what
   `crates/tensor/prove` gives; `tests/agree.rs` holds the host's build to the prover, and `bench check` holds the card
   to the host before `bench time` takes any time. A change to the prover's passes is made in both.
+- The passes of `crates/tensor-card`, compiled for the host and the card, must give the proof of
+  `crates/tensor/model-prove`'s CPU prover word for word: its `tests/engine.rs` holds the host's build (and the
+  card's, under the feature `cuda`) to it, and step 4 of `scripts/m20-gpu.sh` holds the card's before any time is
+  taken. A change to the prover's passes is made in both. What goes to a rented machine for items 14 and 15 is listed
+  in `scripts/m20-paths.sh`, held to the run by `tests/m20/test_scripts.py`. After a change to that kit
+  (`crates/tensor-card`, `scripts/m20-*.sh`, `model/m20_card.py`) run `scripts/m20-local.sh`.
 - What goes to a rented machine for item 13 is listed in `scripts/m16-paths.sh`, and nothing else of the repository
   goes: a file the run reads is added there, and `tests/m16/test_scripts.py` holds the list to the run. After a
   change to the kit (`crates/tensor-gpu`, `scripts/m16-*.sh`, `model/m16_cards.py`) run `scripts/m16-local.sh`.
@@ -196,7 +204,9 @@ machine.
   commit (`6e53dfc`) only: since M19 the whole request's exit test is `m19-exit-test.sh`, which needs free disk
   space for its mapped files (`research/runs/M19-full.md` gives their size). `scripts/m16-local.sh` checks the kit of
   roadmap item 13 on the laptop (it needs clang), and rehearses `scripts/m16-gpu.sh` with stand-ins for the card's
-  tools (`tests/m16/test_scripts.py`); `scripts/m16-gpu.sh` itself runs only on a rented card.
+  tools (`tests/m16/test_scripts.py`); `scripts/m16-gpu.sh` itself runs only on a rented card. `scripts/m20-local.sh`
+  does the same for the kit of roadmap items 14 and 15, with the host's passes held to the CPU prover
+  (`tests/m20/test_scripts.py`); `scripts/m20-gpu.sh` runs only on a rented card.
 - The slice's verifier and guest (`crates/tensor/verify`, `crates/tensor-guest`) are held by
   `crates/tensor/prove/tests/checks.rs` (every check made to fire) and `crates/tensor-host/tests/tamper.rs` (the 21
   cases, each for its reason). A moved line in either crate changes the slice's guest program and the lines its

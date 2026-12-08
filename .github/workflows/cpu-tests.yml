@@ -45,6 +45,7 @@ jobs:
             crates/verifier-gemma3/target
             crates/tensor/target
             crates/tensor-gpu/target
+            crates/tensor-card/target
           key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
 
       - name: "Step 1: the cost model scripts; the README's figures and numbers against the records"
@@ -58,7 +59,7 @@ jobs:
             "model/m12_stage2.py --proofs" "model/m13_precompile.py" "model/m14_verifier.py" "model/m15_slice.py" \
             "model/m15_slice.py research/runs/M15-q34-rerun.md" "model/m15_slice.py research/runs/M15-review-rerun.md" \
             "model/m15_slice.py research/runs/M15-q35-rerun.md" "model/m17_block.py" "model/m18_model.py" \
-            "model/m19_full.py" \
+            "model/m19_full.py" "model/m20_card.py" \
             "model/stage4_b.py --check" \
             "model/m16_cards.py" \
             "model/item14_plan.py --check" \
@@ -81,6 +82,9 @@ jobs:
 
       - name: "Step 3: the kit of roadmap item 13 (the host's code, clang's syntax check, the rental's scripts)"
         run: scripts/m16-local.sh
+
+      - name: "Step 3: the kit of roadmap items 14 and 15 (the host's passes against the CPU prover, clang's syntax check of the card's code, the figures' and the rental's scripts)"
+        run: scripts/m20-local.sh
 
       - name: "Step 5: the integer models in Python (NumPy only)"
         run: |

@@ -1,0 +1,47 @@
+# Roadmap item 14, milestone M20 (docs/07-stage4-build-b.md, section 12): the passes of build B's prover of a whole
+# request of GPT-2 (crates/tensor/model-prove) for an NVIDIA card.
+#
+#   include/card/  C++ that the card and the host both compile: the relations of every kind of domain, written
+#                  again from crates/tensor/full and crates/tensor/model, and the passes over them. It includes the
+#                  field of crates/tensor-gpu/include/zk/ (item 13's bench), which it does not change
+#   ffi/host.cpp   that code on the host, with a C interface: the tests hold it to the Rust, value for value
+#   cuda/card.cu   the same functions as kernels, built by NVIDIA's compiler on a rented machine only (feature `cuda`)
+#   src/           the table of functions in Rust, and the prover's passes made of them (src/engine.rs)
+#
+# Its own workspace. Nothing here depends on SP1. No security claim.
+[package]
+name = "tensor-card"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "Build B, roadmap item 14: the passes of the whole request's prover for a card, with their host build held to the CPU prover. No security claim."
+
+[workspace]
+
+[dependencies]
+tensor-verify = { path = "../tensor/verify" }
+tensor-full = { path = "../tensor/full" }
+tensor-model = { path = "../tensor/model" }
+tensor-prove = { path = "../tensor/prove" }
+tensor-model-prove = { path = "../tensor/model-prove" }
+
+[dev-dependencies]
+tensor-verify = { path = "../tensor/verify", features = ["stand-in"] }
+# The integer model of SPEC-0003, for the requests of the tests and their greedy replies.
+intgpt2-model = { path = "../model" }
+
+[features]
+# The card's build of the table (cuda/card.cu), by NVIDIA's compiler: on a rented machine only.
+cuda = []
+
+# cc builds ffi/host.cpp with the host's C++ compiler: the version crates/tensor-gpu pins.
+[build-dependencies]
+cc = "=1.11.3"
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+
+[profile.test]
+opt-level = 3

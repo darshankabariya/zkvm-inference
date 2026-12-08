@@ -30,12 +30,12 @@ use tensor_verify::layout::{Layout, QUERIES, RANGE_LOG};
 use tensor_verify::sponge::{Digest, Perm16, Sponge};
 use tensor_verify::tables::range_row;
 
-use crate::commit::{batch, commit, open, Columns, Com, Segments, Whole};
-use crate::gkr::gkr;
+use crate::commit::{commit, Columns, Com, Segments, Whole};
+use crate::engine::{ArgIn, Cpu, Engine, Which};
 use crate::product::{box_values, prove_product};
 use crate::store::{input, Reader, Store};
 use crate::witness::{Prepared, RData};
-use crate::zero::{zero_check, Data, Input};
+use crate::zero::{Data, Input};
 
 /// The tables' contents that the prover needs to count and to lay out their sides: `GELU`'s and `EXP`'s
 /// entries, as the file has them.
@@ -378,7 +378,7 @@ unsafe impl Send for Out {}
 /// tables' sides if it holds them, the padding's numerators 0 and denominators 1. A domain cut across
 /// arguments has its leaves made in each, and only the lookups an argument holds written in it.
 #[allow(clippy::too_many_arguments)]
-fn tree_leaves(
+pub(crate) fn tree_leaves(
     circ: &Circuit<Kind>,
     shapes: &[Shape],
     arg: &Arg,
@@ -439,40 +439,46 @@ fn tree_leaves(
     if arg.sides {
         for t in TABLES {
             let off = place(Leaf::Side(t)).expect("a side's segment");
-            let count = cr.seg(circ.ccols[circ.sides.counts[t as usize]].boxes[0].seg);
-            let tg = tag_of(eps, t);
-            let den = |yy: usize| -> Gl2 {
-                match t {
-                    Table::Range => {
-                        let (w, v) = if yy == 0 {
-                            (0, 0)
-                        } else {
-                            let w = usize::BITS - 1 - yy.leading_zeros();
-                            (w as u64, (yy - (1 << w)) as u64)
-                        };
-                        gamma.sub(Gl2::small(w).add(dpow[1].mul(Gl2::small(v))))
-                    }
-                    Table::Gelu => gamma.sub(Gl2::small(yy as u64).add(dpow[1].mul_base(wr.get(circ.sides.gelu, yy)))),
-                    Table::Exp => gamma.sub(Gl2::small(yy as u64).add(dpow[1].mul_base(wr.get(circ.sides.exp, yy)))),
-                    Table::Exc => {
-                        let cells: [Gl2; 4] = core::array::from_fn(|k| Gl2::from_base(cr.get(circ.sides.exc[k], yy)));
-                        gamma.sub(tensor_full::terms::combine(&cells))
-                    }
-                    Table::Small => {
-                        let r = small::rows()[yy];
-                        let comps: [Gl2; small::WIDTH] = core::array::from_fn(|k| Gl2::from_base(Gl(r[k])));
-                        gamma.sub(compress(&comps, dpow))
-                    }
-                }
-            };
-            let rows: Vec<(Gl2, Gl2)> = (0..count.len()).into_par_iter().with_min_len(1024).map(|yy| (Gl2::from_base(count[yy]), den(yy).sub(tg))).collect();
-            for (yy, (p, q)) in rows.into_iter().enumerate() {
+            for (yy, (p, q)) in side_rows(circ, cr, wr, t, gamma, eps, dpow).into_iter().enumerate() {
                 tp[off + yy] = p;
                 tq[off + yy] = q;
             }
         }
     }
     (tp, tq)
+}
+
+/// A table's side in a lookup argument's tree: each row's count and its denominator less the table's tag. Public
+/// for the card's leaves (milestone M20), which put them in the card's tree.
+#[allow(clippy::too_many_arguments)]
+pub fn side_rows(circ: &Circuit<Kind>, cr: &Reader, wr: &Reader, t: Table, gamma: Gl2, eps: Gl2, dpow: &[Gl2; MAX_COMPS]) -> Vec<(Gl2, Gl2)> {
+    let count = cr.seg(circ.ccols[circ.sides.counts[t as usize]].boxes[0].seg);
+    let tg = tag_of(eps, t);
+    let den = |yy: usize| -> Gl2 {
+        match t {
+            Table::Range => {
+                let (w, v) = if yy == 0 {
+                    (0, 0)
+                } else {
+                    let w = usize::BITS - 1 - yy.leading_zeros();
+                    (w as u64, (yy - (1 << w)) as u64)
+                };
+                gamma.sub(Gl2::small(w).add(dpow[1].mul(Gl2::small(v))))
+            }
+            Table::Gelu => gamma.sub(Gl2::small(yy as u64).add(dpow[1].mul_base(wr.get(circ.sides.gelu, yy)))),
+            Table::Exp => gamma.sub(Gl2::small(yy as u64).add(dpow[1].mul_base(wr.get(circ.sides.exp, yy)))),
+            Table::Exc => {
+                let cells: [Gl2; 4] = core::array::from_fn(|k| Gl2::from_base(cr.get(circ.sides.exc[k], yy)));
+                gamma.sub(tensor_full::terms::combine(&cells))
+            }
+            Table::Small => {
+                let r = small::rows()[yy];
+                let comps: [Gl2; small::WIDTH] = core::array::from_fn(|k| Gl2::from_base(Gl(r[k])));
+                gamma.sub(compress(&comps, dpow))
+            }
+        }
+    };
+    (0..count.len()).into_par_iter().with_min_len(1024).map(|yy| (Gl2::from_base(count[yy]), den(yy).sub(tg))).collect()
 }
 
 /// The values the proof gives of the tables' sides at the sides' argument's point `z`.
@@ -510,6 +516,25 @@ pub fn prove_circuit<P: Perm16 + Default + Sync>(
     rcom: &Com,
     params: &Params,
 ) -> Vec<(&'static str, Duration)> {
+    prove_circuit_with(cx, circ, pubs, cr, wr, y, csrc, com, rsrc, rcom, params, &mut Cpu)
+}
+
+/// [`prove_circuit`] with the passes of an engine (milestone M20): the CPU's ([`Cpu`]) or a card's.
+#[allow(clippy::too_many_arguments)]
+pub fn prove_circuit_with<P: Perm16 + Default + Sync, E: Engine>(
+    cx: &mut Ctx<P>,
+    circ: &Circuit<Kind>,
+    pubs: &Publics,
+    cr: &Reader,
+    wr: &Reader,
+    y: &Store,
+    csrc: &impl Columns,
+    com: &Com,
+    rsrc: &impl Columns,
+    rcom: &Com,
+    params: &Params,
+    eng: &mut E,
+) -> Vec<(&'static str, Duration)> {
     let strict = params.strict;
     let mut times = Vec::new();
     let mut clock = Instant::now();
@@ -531,13 +556,14 @@ pub fn prove_circuit<P: Perm16 + Default + Sync>(
     let mut leaves_time = Duration::ZERO;
     for (a, arg) in args.iter().enumerate() {
         let tree = circ.tree_layout(arg, &shapes);
-        let t0 = Instant::now();
-        let (tp, tq) = tree_leaves(circ, &shapes, arg, &tree, cr, wr, y, pubs, gamma, eps, &dpow);
-        leaves_time += t0.elapsed();
         let want: Vec<(u32, usize)> = arg.looks.iter().map(|&(d, l)| tree.find(Leaf::Look(d, l))).collect();
-        csrc.release();
-        y.release();
-        let (z, got) = gkr(cx, &format!("gkr{a}"), tp, tq, &want, strict);
+        let release = || {
+            csrc.release();
+            y.release();
+        };
+        let ai = ArgIn { circ, shapes: &shapes, arg, tree: &tree, cr, wr, y, pubs, gamma, eps, dpow: &dpow, release: &release };
+        let (z, got, took) = eng.argument(cx, &format!("gkr{a}"), &ai, &want, strict);
+        leaves_time += took;
         for (&(d, l), &(p, q)) in arg.looks.iter().zip(&got) {
             looks[d][l] = (p, q.add(tag_of(eps, shapes[d].tables[l])));
         }
@@ -603,7 +629,7 @@ pub fn prove_circuit<P: Perm16 + Default + Sync>(
             let inputs: Vec<Input> = dense_of(circ, d, cr, wr, y, pubs, &need).into_iter().map(based).collect();
             let ins = indicator(dom, pubs).map(based);
             cx.w.mark(if main { format!("zero.{d}") } else { format!("cut.{d}.{a}") });
-            let (rho, vals, w) = zero_check(cx, &dom.kind, dom.degree as usize, z, inputs, ins, &coeff, gamma, &dpow, claim, strict);
+            let (rho, vals, w) = eng.zero_check(cx, &dom.kind, dom.degree as usize, z, inputs, ins, &coeff, gamma, &dpow, claim, strict);
             if strict {
                 assert!(w == dom.inside_at(&rho, pubs), "prover: the indicator of {}'s boxes", dom.name);
             }
@@ -668,18 +694,18 @@ pub fn prove_circuit<P: Perm16 + Default + Sync>(
     drop(claims);
     cx.w.mark("batch");
     assert!(csrc.n() == lay_c.n && rsrc.n() == lay_r.n, "the vectors of the layouts");
-    let (rho_c, y_c) = batch(cx, csrc, &claims_c, strict, params.hold);
+    let (rho_c, y_c) = eng.batch(cx, Which::Request, csrc, &claims_c, strict, params.hold);
     csrc.release();
     cx.w.mark("batch.weights");
-    let (rho_r, y_r) = batch(cx, rsrc, &claims_r, strict, params.hold);
+    let (rho_r, y_r) = eng.batch(cx, Which::Weights, rsrc, &claims_r, strict, params.hold);
     drop((claims_c, claims_r));
     lap(PHASES[5], &mut times);
 
     // 6, 7. The openings.
-    open(cx, com, csrc, &rho_c, y_c, params.queries, "request", strict);
+    eng.open(cx, Which::Request, com, csrc, &rho_c, y_c, params.queries, "request", strict);
     csrc.release();
     lap(PHASES[6], &mut times);
-    open(cx, rcom, rsrc, &rho_r, y_r, params.queries, "weights", strict);
+    eng.open(cx, Which::Weights, rcom, rsrc, &rho_r, y_r, params.queries, "weights", strict);
     lap(PHASES[7], &mut times);
     cx.w.mark("end");
     times
@@ -716,11 +742,16 @@ pub fn commit_r<P: Perm16 + Default>(rd: &RData) -> Com {
 /// transcript as the claim's `R` (`rcom`'s root, but for a tamper case): the header, the transcript's start,
 /// then [`prove_circuit`].
 pub fn prove<P: Perm16 + Default + Sync>(p: &Prepared, rd: &RData, rcom: &Com, r: &Digest, params: &Params) -> Proof {
+    prove_with::<P, Cpu>(p, rd, rcom, r, params, &mut Cpu)
+}
+
+/// [`prove`] with the passes of an engine (milestone M20): the CPU's ([`Cpu`]) or a card's.
+pub fn prove_with<P: Perm16 + Default + Sync, E: Engine>(p: &Prepared, rd: &RData, rcom: &Com, r: &Digest, params: &Params, eng: &mut E) -> Proof {
     let clock = Instant::now();
     let circ = &p.tm.circuit;
     let lay = circ.request_layout();
     let csrc = Segments::new(&p.cells, &lay);
-    let com = commit::<P>(&csrc);
+    let com = eng.commit::<P>(Which::Request, &csrc);
     csrc.release();
     let c = com.root();
     let commit_time = clock.elapsed();
@@ -741,6 +772,6 @@ pub fn prove<P: Perm16 + Default + Sync>(p: &Prepared, rd: &RData, rcom: &Com, r
     let mut times = vec![(PHASES[0], commit_time)];
     let lay_r = circ.weights_layout();
     let rsrc = Whole { v: &rd.laid.vec, h: lay_r.h, cols: lay_r.cols };
-    times.extend(prove_circuit(&mut cx, circ, &pubs, &cr, &wr, &p.y, &csrc, &com, &rsrc, rcom, params));
+    times.extend(prove_circuit_with(&mut cx, circ, &pubs, &cr, &wr, &p.y, &csrc, &com, &rsrc, rcom, params, eng));
     Proof { words: cx.w.words, marks: cx.w.marks, c, piece: params.piece, log_e, times }
 }

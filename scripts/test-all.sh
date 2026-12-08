@@ -28,7 +28,8 @@
 #                                 whole request of the synthetic models proved, verified natively and in
 #                                 the guest, at pieces that cut domains across lookup arguments, and their
 #                                 tamper cases refused) and skips their exit tests, steps 19 to 22;
-#                                 the kit of roadmap item 13 is checked in step 3 (scripts/m16-local.sh)
+#                                 the kit of roadmap item 13 is checked in step 3 (scripts/m16-local.sh),
+#                                 and that of roadmap items 14 and 15 too (scripts/m20-local.sh)
 #
 # Since milestone M7 the exit tests of M2 to M5 run the program of M7 (crates/verifier/program.txt),
 # not the one they were recorded with: their records stay as history. Since milestone M19 the exit test
@@ -59,7 +60,7 @@ QUICK=0
 
 step() { printf '\n=== %s\n' "$*"; }
 
-step "1/22 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py, m12_stage2.py, m13_precompile.py, m14_verifier.py, m15_slice.py, m17_block.py, m18_model.py, m19_full.py, stage4_b.py, m16_cards.py, item14_plan.py, adapter_rehearsal.py, rtx_pro_6000.py); the figures of README.md and INTEGRATION.md are those of the records (model/public.py --check), the four figures of README.md are what model/figures.py draws from them, and the figures of docs/07-stage4-build-b.md are those of model/stage4_b.py (--check)"
+step "1/22 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py, m12_stage2.py, m13_precompile.py, m14_verifier.py, m15_slice.py, m17_block.py, m18_model.py, m19_full.py, m20_card.py, stage4_b.py, m16_cards.py, item14_plan.py, adapter_rehearsal.py, rtx_pro_6000.py); the figures of README.md and INTEGRATION.md are those of the records (model/public.py --check), the four figures of README.md are what model/figures.py draws from them, and the figures of docs/07-stage4-build-b.md are those of model/stage4_b.py (--check)"
 python3 -I model/model.py >/dev/null
 python3 -I model/designs.py >/dev/null
 python3 -I model/m0_sp1.py >/dev/null
@@ -91,6 +92,7 @@ python3 -I model/m15_slice.py research/runs/M15-q35-rerun.md >/dev/null
 python3 -I model/m17_block.py >/dev/null
 python3 -I model/m18_model.py >/dev/null
 python3 -I model/m19_full.py >/dev/null
+python3 -I model/m20_card.py >/dev/null
 python3 -I model/stage4_b.py --check >/dev/null
 python3 -I model/item14_plan.py --check >/dev/null
 python3 -I model/m16_cards.py >/dev/null
@@ -108,11 +110,12 @@ require_m1_env
 [ "$QUICK" = 1 ] || require_m1_setup
 [ "$QUICK" = 1 ] || require_m10_setup
 
-step "3/22 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field); the fields of milestone M14 against remainders and the schoolbook product, its transcripts and Merkle paths (spike/m14/verify); build B's first slice, milestone M15: its field, transcript, tables and layout, a proof of synthetic data accepted and changes to it refused, each check of its verifier made to fire, the slice file (crates/tensor, no SP1); milestone M17: a block of the synthetic models equal to crates/model's, proved and verified, a changed word at each place refused, its tamper cases natively (crates/tensor/full, crates/tensor/full-prove); milestone M18: a whole request of the synthetic models, its witness equal to crates/model's, proved and verified, a changed word at each place refused, its tamper cases natively (crates/tensor/model, crates/tensor/model-prove); milestone M19: the same at pieces that cut domains across lookup arguments, and the cells in mapped files with the batching streamed giving the proof made in memory; roadmap item 13's kit: the host's build of the bench's code against that prover, clang's syntax check of the card's code, the projection's tests on made-up records, the rental's scripts rehearsed with stand-ins (crates/tensor-gpu, scripts/m16-local.sh)"
+step "3/22 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field); the fields of milestone M14 against remainders and the schoolbook product, its transcripts and Merkle paths (spike/m14/verify); build B's first slice, milestone M15: its field, transcript, tables and layout, a proof of synthetic data accepted and changes to it refused, each check of its verifier made to fire, the slice file (crates/tensor, no SP1); milestone M17: a block of the synthetic models equal to crates/model's, proved and verified, a changed word at each place refused, its tamper cases natively (crates/tensor/full, crates/tensor/full-prove); milestone M18: a whole request of the synthetic models, its witness equal to crates/model's, proved and verified, a changed word at each place refused, its tamper cases natively (crates/tensor/model, crates/tensor/model-prove); milestone M19: the same at pieces that cut domains across lookup arguments, and the cells in mapped files with the batching streamed giving the proof made in memory; roadmap item 13's kit: the host's build of the bench's code against that prover, clang's syntax check of the card's code, the projection's tests on made-up records, the rental's scripts rehearsed with stand-ins (crates/tensor-gpu, scripts/m16-local.sh); roadmap items 14 and 15's kit: the host's build of the card's passes against the CPU prover (crates/tensor-card), clang's syntax check of the card's code, the figures' tests on made-up records, the rental's scripts rehearsed with stand-ins (scripts/m20-local.sh)"
 (cd spike/m0 && cargo test --release -p m0-field)
 (cd spike/m14 && cargo test --release -p m14-verify)
 (cd crates/tensor && cargo test --release --locked)
 scripts/m16-local.sh
+scripts/m20-local.sh
 
 step "4/22 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host); every mode of the guest of milestone M14, and a changed path or round refused (spike/m14/host); the guest of milestone M15 on a synthetic proof, accepted and refused, its tamper cases natively and in the guest, each for its reason, and its units against the native computation (crates/tensor-host, crates/tensor-guest); the guest of milestone M17 on a block of a synthetic model, accepted, and its tamper cases refused in it, each for its reason (crates/tensor-host, crates/tensor-full-guest); the guest of milestones M18 and M19 on a whole request of a synthetic model at a piece that cuts domains across lookup arguments, accepted, its public values the claim, C and the sizes, and its tamper cases refused in it, each for its reason (crates/tensor-host, crates/tensor-model-guest)"
 (cd spike/m0 && cargo test --release -p m0-host)

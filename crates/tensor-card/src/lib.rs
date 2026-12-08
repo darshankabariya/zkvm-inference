@@ -1,0 +1,180 @@
+//! The card's library from Rust: the table of functions of `include/card/api.h`, given by the host's build
+//! (`ffi/host.cpp`, [`host`]) and, with the feature `cuda`, by the card's (`cuda/card.cu`, [`card`]); the kinds of
+//! domain as that code numbers them; and the prover's passes made of the table's functions ([`engine`]). An
+//! element of Goldilocks is a `u64` below g; one of its extension two (`c0`, `c1`). The tests hold the relations
+//! of every kind to the Rust of `crates/tensor/full` and `crates/tensor/model` (`tests/relations.rs`), and a
+//! proof made with the host's table to the CPU prover's, word for word (`tests/engine.rs`). No security claim.
+
+#![allow(clippy::missing_safety_doc)]
+
+use core::ffi::c_void;
+
+use tensor_full::block::Kind as B;
+use tensor_model::kinds::Kind;
+
+pub mod engine;
+
+extern "C" {
+    pub fn card_eval(id: u32, bits: u32, a: u64, b: u64, v: *const u64, n_in: u32, coeff: *const u64, n_terms: u32,
+                     gamma: *const u64, dpow: *const u64, out: *mut u64);
+    pub fn card_leaves(id: u32, bits: u32, a: u64, b: u64, v: *const u64, n_in: u32, gamma: *const u64,
+                       dpow: *const u64, num: *mut u64, den: *mut u64, cap: u32) -> u32;
+    fn card_table_size() -> u64;
+    fn cardh_table() -> *const Table;
+}
+
+#[cfg(feature = "cuda")]
+extern "C" {
+    fn cardd_table() -> *const Table;
+    fn cardd_info(name: *mut u8, cap: u64) -> u64;
+    fn cardd_peak() -> u64;
+    fn cardd_sync();
+}
+
+/// A kind of domain as `include/card/relations.cuh` numbers it (`card::Kind`, `CardKind`): its number, its bits
+/// and two parameters.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct CardKind {
+    pub id: u32,
+    pub bits: u32,
+    pub a: u64,
+    pub b: u64,
+}
+
+pub fn card_kind(k: &Kind) -> CardKind {
+    let ck = |id: u32, bits: u32, a: u64, b: u64| CardKind { id, bits, a, b };
+    match *k {
+        Kind::B(B::X) => ck(0, 0, 0, 0),
+        Kind::B(B::LnRow { n, pad, bits }) => ck(1, bits, n, pad),
+        Kind::B(B::Ln { bits }) => ck(2, bits, 0, 0),
+        Kind::B(B::Qkv { bound }) => ck(3, 0, bound, 0),
+        Kind::B(B::Head) => ck(4, 0, 0, 0),
+        Kind::B(B::Scores { n_exp }) => ck(5, 0, n_exp, 0),
+        Kind::B(B::SRow) => ck(6, 0, 0, 0),
+        Kind::B(B::Mix { bits }) => ck(7, bits, 0, 0),
+        Kind::B(B::QRow { bits }) => ck(8, bits, 0, 0),
+        Kind::B(B::Resid) => ck(9, 0, 0, 0),
+        Kind::B(B::Mlp { bits, half_gelu }) => ck(10, bits, half_gelu, 0),
+        Kind::B(B::Exc) => ck(11, 0, 0, 0),
+        Kind::Embed => ck(12, 0, 0, 0),
+        Kind::Logits => ck(13, 0, 0, 0),
+    }
+}
+
+/// An input of a domain over its variables `lo..hi`, in the base field, in the table's memory (`CardLIn`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct CLIn {
+    pub lo: u32,
+    pub hi: u32,
+    pub base: *const u64,
+}
+
+/// An input at a round of a zero-check (`CardZIn`): mode 0 a value (`v0`, `v1`), 1 the same at both indices of a
+/// pair (entry `(m >> shift) & mask`), 2 varying (entries `2m & mask` and the next); its entries in the base field
+/// (`base`) or in the extension (`ext`), in the table's memory.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct CZIn {
+    pub mode: u32,
+    pub shift: u32,
+    pub mask: u64,
+    pub v0: u64,
+    pub v1: u64,
+    pub base: *const u64,
+    pub ext: *const u64,
+}
+
+/// The table of functions of `include/card/api.h`, field for field.
+#[repr(C)]
+pub struct Table {
+    pub alloc: unsafe extern "C" fn(u64) -> *mut c_void,
+    pub free: unsafe extern "C" fn(*mut c_void),
+    pub put: unsafe extern "C" fn(*mut c_void, *const c_void, u64),
+    pub get: unsafe extern "C" fn(*mut c_void, *const c_void, u64),
+    pub copy: unsafe extern "C" fn(*mut c_void, *const c_void, u64),
+    pub fill2: unsafe extern "C" fn(*mut u64, u64, u64, u64),
+    pub widen: unsafe extern "C" fn(*mut u64, *const c_void, u32, u64),
+    pub narrow: unsafe extern "C" fn(*mut u32, *const u64, u64) -> u32,
+    pub fold: unsafe extern "C" fn(*const u64, u64, *const u64, *mut u64),
+    pub fold_base: unsafe extern "C" fn(*const c_void, u32, u64, *const u64, *mut u64),
+    pub eq_table: unsafe extern "C" fn(*const u64, u32, *mut u64),
+    pub add_eq: unsafe extern "C" fn(*mut u64, *const u64, u32, *const u64),
+    pub add_at: unsafe extern "C" fn(*mut u64, u64, *const u64),
+    pub up: unsafe extern "C" fn(*const u64, *const u64, u64, *mut u64, *mut u64),
+    pub gkr_round: unsafe extern "C" fn(*const u64, u64, *const u64, *const u64, *const u64, *const u64, *const u64, *mut u64),
+    pub product_round: unsafe extern "C" fn(*const u64, *const u64, u64, *mut u64),
+    pub product_round_base: unsafe extern "C" fn(*const c_void, u32, *const u64, u64, *mut u64),
+    pub zero_round: unsafe extern "C" fn(*const CardKind, u32, *const CZIn, *const CZIn, *const u64, u64, u32, *const u64, u32,
+                                         *const u64, *const u64, *mut u64),
+    pub leaves: unsafe extern "C" fn(*const CardKind, u32, *const CLIn, *const CLIn, u64, u32, *const u64, *const u64,
+                                     *const u64, *const u64, *mut u64, *mut u64),
+    pub encode: unsafe extern "C" fn(*const c_void, u32, u32, *mut u64),
+    pub encode2: unsafe extern "C" fn(*const u64, u32, *mut u64),
+    pub sha_init: unsafe extern "C" fn(*mut u32, u64),
+    pub sha_rows: unsafe extern "C" fn(*mut u32, u32, *const *const u64, u32, u32, u64),
+    pub axpy_base: unsafe extern "C" fn(*mut u64, *const c_void, u32, u64, *const u64),
+    pub fold_layer: unsafe extern "C" fn(*const u64, u64, *const u64, *const u64, *mut u64),
+    pub gather: unsafe extern "C" fn(*const u64, *const u64, u32, *mut u64),
+}
+
+/// The host's build of the table.
+pub fn host() -> &'static Table {
+    // SAFETY: the C side returns a pointer to a table of static storage, of the size checked here.
+    unsafe {
+        assert_eq!(card_table_size() as usize, core::mem::size_of::<Table>(), "the C table is the Rust one");
+        &*cardh_table()
+    }
+}
+
+/// The card's build of the table (NVIDIA's compiler, a card).
+#[cfg(feature = "cuda")]
+pub fn card() -> &'static Table {
+    // SAFETY: as `host`; the card's build has the same table.
+    unsafe { &*cardd_table() }
+}
+
+/// The card's name and its memory in bytes; with no card, a word saying so and 0.
+pub fn info() -> (String, u64) {
+    #[cfg(feature = "cuda")]
+    {
+        let mut name = [0u8; 256];
+        // SAFETY: the C side writes at most 256 bytes, ending with a zero.
+        let bytes = unsafe { cardd_info(name.as_mut_ptr(), name.len() as u64) };
+        let end = name.iter().position(|&b| b == 0).unwrap_or(name.len());
+        (String::from_utf8_lossy(&name[..end]).into_owned(), bytes)
+    }
+    #[cfg(not(feature = "cuda"))]
+    {
+        ("none".to_string(), 0)
+    }
+}
+
+/// The most memory the card's passes held at once, in bytes (the pool's high mark; the encoder's tables, a few
+/// hundred MB, besides): 0 with no card.
+pub fn peak() -> u64 {
+    #[cfg(feature = "cuda")]
+    {
+        // SAFETY: no arguments.
+        unsafe { cardd_peak() }
+    }
+    #[cfg(not(feature = "cuda"))]
+    {
+        0
+    }
+}
+
+/// Makes the table's first allocation, which on a card sets up its context, and waits for it.
+pub fn warm(t: &'static Table) {
+    // SAFETY: an allocation of 8 bytes, freed at once.
+    unsafe {
+        let p = (t.alloc)(8);
+        (t.free)(p);
+    }
+    #[cfg(feature = "cuda")]
+    // SAFETY: no arguments.
+    unsafe {
+        cardd_sync()
+    };
+}

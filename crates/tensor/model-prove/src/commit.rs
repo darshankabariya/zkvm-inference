@@ -135,7 +135,7 @@ impl Com {
 }
 
 /// SHA-256's initial state.
-const IV: [u32; 8] = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+pub const IV: [u32; 8] = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
 const CHUNK: usize = 1 << 12;
 
 /// The commitment of a vector given a column at a time: the columns encoded eight at a time, each row's
@@ -179,7 +179,14 @@ pub fn commit<P: Perm16 + Default>(src: &impl Columns) -> Com {
         });
         c += g;
     }
-    let mut leaves = vec![[0u32; 8]; size];
+    Com { n, h, cols, tree: tree_of_states::<P>(states) }
+}
+
+/// The tree of a commitment's rows from each row's SHA-256 state, without its leaves: each leaf what
+/// tensor-verify's `leaf_of_digest` gives of the row's digest. Public for the card's commitment (milestone M20),
+/// which takes the states on a card.
+pub fn tree_of_states<P: Perm16 + Default>(states: Vec<[u32; 8]>) -> Tree {
+    let mut leaves = vec![[0u32; 8]; states.len()];
     leaves.par_chunks_mut(CHUNK).zip(states.par_chunks(CHUNK)).for_each(|(out, st)| {
         let mut p = P::default();
         for (o, s) in out.iter_mut().zip(st) {
@@ -193,11 +200,11 @@ pub fn commit<P: Perm16 + Default>(src: &impl Columns) -> Com {
     drop(states);
     let mut tree = Tree::new::<P>(leaves);
     tree.levels[0] = Vec::new();
-    Com { n, h, cols, tree }
+    tree
 }
 
 /// A round of a sumcheck: its values written and taken into the transcript; the challenge.
-fn round<P: Perm16>(cx: &mut Ctx<P>, e: &[Gl2]) -> Gl2 {
+pub fn round<P: Perm16>(cx: &mut Ctx<P>, e: &[Gl2]) -> Gl2 {
     for v in e {
         cx.w.gl2(*v);
     }
@@ -205,7 +212,7 @@ fn round<P: Perm16>(cx: &mut Ctx<P>, e: &[Gl2]) -> Gl2 {
     cx.t.challenge()
 }
 
-fn ensure(ok: bool, what: &str, strict: bool) {
+pub fn ensure(ok: bool, what: &str, strict: bool) {
     if !ok && strict {
         panic!("prover: {what}");
     }
@@ -226,7 +233,7 @@ fn pair_sums(a0: Gl2, a1: Gl2, b0: Gl2, b1: Gl2) -> Sums {
 }
 
 /// The claims of one segment: its offset and log2 of its length, and each claim's weight and point.
-type SegClaims<'a> = ((usize, u32), Vec<(Gl2, &'a Vec<Gl2>)>);
+pub type SegClaims<'a> = ((usize, u32), Vec<(Gl2, &'a Vec<Gl2>)>);
 
 /// The weights of the claims on column `c` (2^`h` places, the segments in `segs`), folded on their lowest `j`
 /// variables with `r`: 2^(h - j) entries. A claim's table folded is `eq(point[..j], r)` times the table of the
@@ -271,15 +278,9 @@ fn folded(src: &impl Columns, c: usize, r: &[Gl2]) -> Vec<Gl2> {
     v
 }
 
-/// The claims on one commitment reduced to one point: what tensor-prove's `batch` writes. While the vector
-/// folded would be more than 2^`hold` entries (and at least for the first round), a round's sums are taken
-/// column by column, each column folded on the fly and its weights made segment by segment; then the vector
-/// and the weights folded that far are held for the rounds left.
-pub fn batch<P: Perm16>(cx: &mut Ctx<P>, src: &impl Columns, claims: &[Claim], strict: bool, hold: u32) -> (Vec<Gl2>, Gl2) {
-    let (n, h, cols) = (src.n(), src.h(), src.cols());
-    assert!(n >= 1 && h >= 1 && cols << h <= 1usize << n, "a vector of 2^n, n at least 1");
-    let lambda = cx.t.challenge();
-    // Each claim's weight, and the claims grouped by segment, in order, then by column.
+/// The batching's claim, the sum of the claims' values weighted by the powers of `lambda`, and the claims grouped
+/// by segment, in order, then by column (2^`h` places a column), each with its weight.
+pub fn by_column(claims: &[Claim], lambda: Gl2, h: u32, cols: usize) -> (Gl2, Vec<Vec<SegClaims<'_>>>) {
     let mut claim = Gl2::ZERO;
     let mut pw = Gl2::ONE;
     let mut by_seg: BTreeMap<(usize, u32), Vec<(Gl2, &Vec<Gl2>)>> = BTreeMap::new();
@@ -295,6 +296,18 @@ pub fn batch<P: Perm16>(cx: &mut Ctx<P>, src: &impl Columns, claims: &[Claim], s
         assert!(c < cols && k.0 + (1usize << k.1) <= (c + 1) << h, "a claim inside one column");
         by_col[c].push((k, list));
     }
+    (claim, by_col)
+}
+
+/// The claims on one commitment reduced to one point: what tensor-prove's `batch` writes. While the vector
+/// folded would be more than 2^`hold` entries (and at least for the first round), a round's sums are taken
+/// column by column, each column folded on the fly and its weights made segment by segment; then the vector
+/// and the weights folded that far are held for the rounds left.
+pub fn batch<P: Perm16>(cx: &mut Ctx<P>, src: &impl Columns, claims: &[Claim], strict: bool, hold: u32) -> (Vec<Gl2>, Gl2) {
+    let (n, h, cols) = (src.n(), src.h(), src.cols());
+    assert!(n >= 1 && h >= 1 && cols << h <= 1usize << n, "a vector of 2^n, n at least 1");
+    let lambda = cx.t.challenge();
+    let (mut claim, by_col) = by_column(claims, lambda, h, cols);
     let streamed = n.saturating_sub(hold).clamp(1, h);
     let mut rho: Vec<Gl2> = Vec::with_capacity(n as usize);
     // The columns are read in turn; the pages of each go back once it is read (`Segments::col`).
