@@ -1367,9 +1367,9 @@ the H200 and 4,045 times on the L40S.
 
 | GPT-2 124M's full request, 512 + 512 tokens, one request proved alone | Before (M20, M21) | After (M23, M25) | Grade |
 |---|---|---|---|
-| One L40S: the request with SP1's part | 438.555 s | 107.025 s | measured sums |
+| One L40S: the request with SP1's part | 438.555 s | 107.025 s | derived: sums of measured times |
 | One L40S: over the serving time of M12's third machine (the controls 0.999 and 1.024) | 16,575 times | 4,045 times | derived |
-| One H200: the request with SP1's part | 485.761 s | 111.614 s | measured sums |
+| One H200: the request with SP1's part | 485.761 s | 111.614 s | derived: sums of measured times |
 | One H200: over the benchmark's serving time, asserted | 47,538 times | 10,923 times | derived; the serving time asserted |
 | One H200: over the serving time measured on the same machine | not measured | 8,325 times | derived |
 | The whole request's verifier in SP1's guest, with the input rows (one tree a lookup argument, a piece of 2^28) | 247,129,191 PGU | 159,705,017 PGU | derived from measured gas |
