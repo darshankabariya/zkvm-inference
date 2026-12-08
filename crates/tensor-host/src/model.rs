@@ -13,13 +13,14 @@ use std::time::Instant;
 use intgpt2_model::Model as IntModel;
 use sha2::{Digest as _, Sha256};
 use sp1_sdk::SP1Stdin;
-use tensor_model::circuit::PIECE_MAX;
+use tensor_model::circuit::{others, Arg, Circuit, Reads, Src, PIECE_MAX};
+use tensor_full::terms::{Relations, Shape};
 use tensor_model::claim::Claim;
 use tensor_model::gpt2::{model, Dims, Sizes, SEMANTICS};
 use tensor_model::verify::verify_sized;
 use tensor_model_prove::prover::{commit_r, prove, Params};
 use tensor_model_prove::tamper;
-use tensor_model_prove::witness::{prepare, sizes_of, tables_of, RData};
+use tensor_model_prove::witness::{prepare, prepare_in, sizes_of, tables_of, RData};
 use tensor_verify::verifier::Stage;
 
 use crate::{client, digest_bytes, execute_elf, hex, panic_message, peak_rss_bytes, program_of, vkey_of, words, Native, MODEL_ELF};
@@ -150,9 +151,10 @@ pub fn root(weights: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// `tensor model-prove WEIGHTS REQUEST PIECE PROOF CLAIM`: the witness, `R`, the proof, the claim's bytes, and
-/// the verifier natively.
-pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, claim_out: &str) -> Result<(), String> {
+/// `tensor model-prove WEIGHTS REQUEST PIECE PROOF CLAIM [STORE]`: the witness, `R`, the proof, the claim's
+/// bytes, and the verifier natively. With `STORE`, a folder, the cells and the products' outputs go to files
+/// there, mapped into memory and removed once mapped (milestone M19).
+pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, claim_out: &str, store: Option<&str>) -> Result<(), String> {
     let piece = piece_of(piece)?;
     let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
     let bytes = read(weights)?;
@@ -162,12 +164,14 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
     let rd = RData::new(&bytes, &m)?;
     let r_values = start.elapsed().as_secs_f64();
     let start = Instant::now();
-    let p = prepare(&m, &rd, &q.prompt, &q.reply)?;
+    let p = prepare_in(&m, &rd, &q.prompt, &q.reply, store.map(std::path::Path::new))?;
     let witness = start.elapsed().as_secs_f64();
     let rss_witness = peak_rss_bytes();
     let circ = &p.tm.circuit;
     let shapes = circ.shapes();
-    let args = circ.args(&shapes, piece).ok_or_else(|| format!("a piece of 2^{piece} does not hold every domain's lookups"))?;
+    let args = circ.args(&shapes, piece).ok_or_else(|| format!("a piece of 2^{piece} is below a lookup's leaves"))?;
+    let cuts: usize = others(&args, circ.domains.len()).iter().map(|o| o.len()).sum();
+    let (zero_values, cut_read, cut_every) = given_values(circ, &args, &shapes);
     let start = Instant::now();
     let rcom = commit_r::<Native>(&rd);
     let commit_r_s = start.elapsed().as_secs_f64();
@@ -196,15 +200,19 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
     for (a, arg) in args.iter().enumerate() {
         let tree = circ.tree_layout(arg, &shapes);
         println!(
-            "RESULT model_argument T={t} piece={piece} index={a} domains={} sides={} leaves_used={} log_n={}",
+            "RESULT model_argument T={t} piece={piece} index={a} domains={} lookups={} sides={} leaves_used={} log_n={}",
             arg.domains.len(),
+            arg.looks.len(),
             if arg.sides { "yes" } else { "no" },
             tree.used,
             tree.n
         );
     }
     println!(
-        "RESULT model_prove T={t} P={pn} R={rn} piece={piece} threads={threads} R_values_s={r_values:.3} witness_s={witness:.3} commit_R_s={commit_r_s:.3} proof_s={proving:.3} request_s={:.3} verify_native_s={native:.3} proof_bytes={} peak_rss_MB={:.1} peak_rss_after_witness_MB={:.1} peak_rss_after_R_MB={:.1}",
+        "RESULT model_prove T={t} P={pn} R={rn} piece={piece} threads={threads} store={} cells_elements={} outputs_elements={} R_values_s={r_values:.3} witness_s={witness:.3} commit_R_s={commit_r_s:.3} proof_s={proving:.3} request_s={:.3} verify_native_s={native:.3} proof_bytes={} peak_rss_MB={:.1} peak_rss_after_witness_MB={:.1} peak_rss_after_R_MB={:.1}",
+        if p.cells.is_mapped() { "mapped" } else { "memory" },
+        p.cells.elements(),
+        p.y.elements(),
         witness + proving,
         proof_bytes.len(),
         mb(rss),
@@ -214,7 +222,7 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
     let (lay_c, lay_r) = (circ.request_layout(), circ.weights_layout());
     let leaves: u64 = circ.domains.iter().enumerate().map(|(d, _)| circ.leaves_of(&shapes, d) as u64).sum();
     println!(
-        "RESULT model_sizes T={t} piece={piece} domains={} products={} arguments={} leaves={leaves} request_used={} request_log_n={} request_columns={} r_used={} r_log_n={} r_columns={} log_e={} exceptions={} rows_used_range={} rows_used_gelu={} rows_used_small={} rows_used_exp={}",
+        "RESULT model_sizes T={t} piece={piece} domains={} products={} arguments={} cut_sumchecks={cuts} zero_values={zero_values} cut_values={cut_read} cut_values_every_input={cut_every} leaves={leaves} request_used={} request_log_n={} request_columns={} r_used={} r_log_n={} r_columns={} log_e={} exceptions={} rows_used_range={} rows_used_gelu={} rows_used_small={} rows_used_exp={}",
         circ.domains.len(),
         circ.products.len(),
         args.len(),
@@ -241,6 +249,35 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
     Ok(())
 }
 
+/// The values of inputs a proof gives at the end of its sumchecks over domains (milestone M19): the zero-checks'
+/// (each input's boxes, a product's output one value, a value the verifier computes none), and the sumchecks of cut
+/// domains', which give those of the inputs their lookups read (`circuit::reads`); beside them, what the cut
+/// sumchecks would give of every input but a product's output.
+fn given_values<K: Relations + Copy + PartialEq>(circ: &Circuit<K>, args: &[Arg], shapes: &[Shape]) -> (usize, usize, usize) {
+    let boxes = |s: &Src| match s {
+        Src::Y(_) => 1,
+        _ => circ.input_boxes(s).len(),
+    };
+    let zero: usize = circ.domains.iter().flat_map(|d| d.inputs.iter()).map(boxes).sum();
+    let mut reads = Reads::new();
+    let (mut read, mut every) = (0, 0);
+    for (d, o) in others(args, circ.domains.len()).iter().enumerate() {
+        let dom = &circ.domains[d];
+        for (_, ls) in o {
+            let mut held = vec![false; shapes[d].tables.len()];
+            for &l in ls {
+                held[l] = true;
+            }
+            for (s, &n) in dom.inputs.iter().zip(&reads.needs(dom, &held)) {
+                let k = if matches!(s, Src::Y(_)) { 0 } else { boxes(s) };
+                every += k;
+                read += if n { k } else { 0 };
+            }
+        }
+    }
+    (zero, read, every)
+}
+
 /// `tensor model-sizes`: GPT-2 124M laid out at each number of positions, half of them the reply, without a
 /// witness (one row of exceptions): what the request, the lookups and `R` hold, and the arguments at each piece.
 pub fn layouts() -> Result<(), String> {
@@ -253,8 +290,9 @@ pub fn layouts() -> Result<(), String> {
         let leaves: Vec<u64> = (0..circ.domains.len()).map(|d| circ.leaves_of(&shapes, d) as u64).collect();
         let largest = leaves.iter().copied().max().unwrap_or(0);
         let args = |k: u32| circ.args(&shapes, k).map_or("none".to_string(), |a| a.len().to_string());
+        let cuts = |k: u32| circ.args(&shapes, k).map_or("none".to_string(), |a| others(&a, circ.domains.len()).iter().map(|o| o.len()).sum::<usize>().to_string());
         println!(
-            "RESULT model_layout T={} domains={} products={} leaves={} largest_domain_leaves={largest} arguments_24={} arguments_26={} arguments_28={} request_used={} request_log_n={} request_columns={} r_used={} r_log_n={} r_columns={}",
+            "RESULT model_layout T={} domains={} products={} leaves={} largest_domain_leaves={largest} arguments_24={} arguments_26={} arguments_28={} cut_sumchecks_24={} cut_sumchecks_26={} cut_sumchecks_28={} request_used={} request_log_n={} request_columns={} r_used={} r_log_n={} r_columns={}",
             1usize << log_t,
             circ.domains.len(),
             circ.products.len(),
@@ -262,6 +300,9 @@ pub fn layouts() -> Result<(), String> {
             args(24),
             args(26),
             args(28),
+            cuts(24),
+            cuts(26),
+            cuts(28),
             c.used,
             c.n,
             c.cols,

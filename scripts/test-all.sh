@@ -3,7 +3,7 @@
 #
 #   scripts/test-all.sh           everything, including the full-size M0 runs and the exit tests of
 #                                 M1, M2, M3 and M4, of part A of M5, of M7, of part A of M10 and
-#                                 of M12, and of M14, M15, M17 and M18.
+#                                 of M12, and of M14, M15, M17 and M19.
 #                                 Nothing may be uncommitted: the exit test of M5 makes its bundle
 #                                 from HEAD, and that of M10 its table of what was touched
 #   scripts/test-all.sh --quick   skip what is large or needs downloaded files: the full-size M0 runs
@@ -22,16 +22,19 @@
 #                                 several requests in one proof) is part of steps 5, 6, 8 and 9 on the
 #                                 synthetic models, and its exit test of part A is skipped. The second
 #                                 architecture (milestone M10) is part of steps 1 and 5 to 9 on its
-#                                 synthetic models. Of milestones M14, M15, M17 and M18, --quick runs
+#                                 synthetic models. Of milestones M14, M15, M17, M18 and M19, --quick runs
 #                                 the tests of their crates (steps 3 and 4: every check of the slice's
 #                                 verifier, its tamper cases natively and in the guest, a block and a
 #                                 whole request of the synthetic models proved, verified natively and in
-#                                 the guest, and their tamper cases refused) and skips their exit tests,
-#                                 steps 19 to 22;
+#                                 the guest, at pieces that cut domains across lookup arguments, and their
+#                                 tamper cases refused) and skips their exit tests, steps 19 to 22;
 #                                 the kit of roadmap item 13 is checked in step 3 (scripts/m16-local.sh)
 #
 # Since milestone M7 the exit tests of M2 to M5 run the program of M7 (crates/verifier/program.txt),
-# not the one they were recorded with: their records stay as history.
+# not the one they were recorded with: their records stay as history. Since milestone M19 the exit test
+# of a whole request of GPT-2 124M with build B is M19's (step 22), which proves M18's request of 16 + 16
+# tokens again at a piece that cuts the logits across lookup arguments, beside the full request:
+# scripts/m18-exit-test.sh gives M18's record at its commit (6e53dfc), and the record stays as history.
 #
 # Not run by it: scripts/m5-gpu-verify.sh on a proof made on the GPU machine (part B of M5), because no
 # proof is tracked. Step 9 runs that script with a stand-in for the verifier. Nor scripts/verify-release.sh,
@@ -56,7 +59,7 @@ QUICK=0
 
 step() { printf '\n=== %s\n' "$*"; }
 
-step "1/22 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py, m12_stage2.py, m13_precompile.py, m14_verifier.py, m15_slice.py, m17_block.py, m18_model.py, stage4_b.py, m16_cards.py, item14_plan.py, adapter_rehearsal.py, rtx_pro_6000.py); the figures of README.md and INTEGRATION.md are those of the records (model/public.py --check), the four figures of README.md are what model/figures.py draws from them, and the figures of docs/07-stage4-build-b.md are those of model/stage4_b.py (--check)"
+step "1/22 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py, m12_stage2.py, m13_precompile.py, m14_verifier.py, m15_slice.py, m17_block.py, m18_model.py, m19_full.py, stage4_b.py, m16_cards.py, item14_plan.py, adapter_rehearsal.py, rtx_pro_6000.py); the figures of README.md and INTEGRATION.md are those of the records (model/public.py --check), the four figures of README.md are what model/figures.py draws from them, and the figures of docs/07-stage4-build-b.md are those of model/stage4_b.py (--check)"
 python3 -I model/model.py >/dev/null
 python3 -I model/designs.py >/dev/null
 python3 -I model/m0_sp1.py >/dev/null
@@ -87,6 +90,7 @@ python3 -I model/m15_slice.py research/runs/M15-review-rerun.md >/dev/null
 python3 -I model/m15_slice.py research/runs/M15-q35-rerun.md >/dev/null
 python3 -I model/m17_block.py >/dev/null
 python3 -I model/m18_model.py >/dev/null
+python3 -I model/m19_full.py >/dev/null
 python3 -I model/stage4_b.py --check >/dev/null
 python3 -I model/item14_plan.py --check >/dev/null
 python3 -I model/m16_cards.py >/dev/null
@@ -104,13 +108,13 @@ require_m1_env
 [ "$QUICK" = 1 ] || require_m1_setup
 [ "$QUICK" = 1 ] || require_m10_setup
 
-step "3/22 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field); the fields of milestone M14 against remainders and the schoolbook product, its transcripts and Merkle paths (spike/m14/verify); build B's first slice, milestone M15: its field, transcript, tables and layout, a proof of synthetic data accepted and changes to it refused, each check of its verifier made to fire, the slice file (crates/tensor, no SP1); milestone M17: a block of the synthetic models equal to crates/model's, proved and verified, a changed word at each place refused, its tamper cases natively (crates/tensor/full, crates/tensor/full-prove); milestone M18: a whole request of the synthetic models, its witness equal to crates/model's, proved and verified, a changed word at each place refused, its tamper cases natively (crates/tensor/model, crates/tensor/model-prove); roadmap item 13's kit: the host's build of the bench's code against that prover, clang's syntax check of the card's code, the projection's tests on made-up records, the rental's scripts rehearsed with stand-ins (crates/tensor-gpu, scripts/m16-local.sh)"
+step "3/22 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field); the fields of milestone M14 against remainders and the schoolbook product, its transcripts and Merkle paths (spike/m14/verify); build B's first slice, milestone M15: its field, transcript, tables and layout, a proof of synthetic data accepted and changes to it refused, each check of its verifier made to fire, the slice file (crates/tensor, no SP1); milestone M17: a block of the synthetic models equal to crates/model's, proved and verified, a changed word at each place refused, its tamper cases natively (crates/tensor/full, crates/tensor/full-prove); milestone M18: a whole request of the synthetic models, its witness equal to crates/model's, proved and verified, a changed word at each place refused, its tamper cases natively (crates/tensor/model, crates/tensor/model-prove); milestone M19: the same at pieces that cut domains across lookup arguments, and the cells in mapped files with the batching streamed giving the proof made in memory; roadmap item 13's kit: the host's build of the bench's code against that prover, clang's syntax check of the card's code, the projection's tests on made-up records, the rental's scripts rehearsed with stand-ins (crates/tensor-gpu, scripts/m16-local.sh)"
 (cd spike/m0 && cargo test --release -p m0-field)
 (cd spike/m14 && cargo test --release -p m14-verify)
 (cd crates/tensor && cargo test --release --locked)
 scripts/m16-local.sh
 
-step "4/22 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host); every mode of the guest of milestone M14, and a changed path or round refused (spike/m14/host); the guest of milestone M15 on a synthetic proof, accepted and refused, its tamper cases natively and in the guest, each for its reason, and its units against the native computation (crates/tensor-host, crates/tensor-guest); the guest of milestone M17 on a block of a synthetic model, accepted, and its tamper cases refused in it, each for its reason (crates/tensor-host, crates/tensor-full-guest); the guest of milestone M18 on a whole request of a synthetic model, accepted, its public values the claim, C and the sizes, and its tamper cases refused in it, each for its reason (crates/tensor-host, crates/tensor-model-guest)"
+step "4/22 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host); every mode of the guest of milestone M14, and a changed path or round refused (spike/m14/host); the guest of milestone M15 on a synthetic proof, accepted and refused, its tamper cases natively and in the guest, each for its reason, and its units against the native computation (crates/tensor-host, crates/tensor-guest); the guest of milestone M17 on a block of a synthetic model, accepted, and its tamper cases refused in it, each for its reason (crates/tensor-host, crates/tensor-full-guest); the guest of milestones M18 and M19 on a whole request of a synthetic model at a piece that cuts domains across lookup arguments, accepted, its public values the claim, C and the sizes, and its tamper cases refused in it, each for its reason (crates/tensor-host, crates/tensor-model-guest)"
 (cd spike/m0 && cargo test --release -p m0-host)
 (cd spike/m14 && cargo test --release -p m14-host)
 (cd crates/tensor-host && cargo test --release --locked)
@@ -164,6 +168,7 @@ python3 -I tests/stage4/test_stage4_b.py
 python3 -I tests/stage4/test_m15_slice.py
 python3 -I tests/stage4/test_m17_block.py
 python3 -I tests/stage4/test_m18_model.py
+python3 -I tests/stage4/test_m19_full.py
 python3 -I tests/stage4/test_item14_plan.py
 python3 -I tests/serving/test_serving.py
 python3 -I tests/programs/test_programs.py
@@ -181,7 +186,7 @@ if [ "$QUICK" = 1 ]; then
   step "19/22 M14 exit test, the unit costs of a verifier in SP1's guest: skipped (--quick)"
   step "20/22 M15 exit test, build B's first slice on GPT-2 124M's product 5: skipped (--quick)"
   step "21/22 M17 exit test, one block of GPT-2 124M with build B: skipped (--quick)"
-  step "22/22 M18 exit test, a whole request of GPT-2 124M with build B: skipped (--quick)"
+  step "22/22 M19 exit test, GPT-2 124M's full request with build B on the CPU: skipped (--quick)"
 else
   step "10/22 full-size M0 exit test (scripts/m0-exit-test.sh)"
   scripts/m0-exit-test.sh
@@ -207,8 +212,8 @@ else
   scripts/m15-exit-test.sh
   step "21/22 M17 exit test: one block of GPT-2 124M with build B, at 16 and 128 positions, proved on the CPU and verified natively and in SP1's guest, its tamper cases, the zero-checks' gas beside section 4's price (scripts/m17-exit-test.sh)"
   scripts/m17-exit-test.sh
-  step "22/22 M18 exit test: a whole request of GPT-2 124M with build B, 16 + 16 tokens, proved on the CPU at two pieces and verified natively and in SP1's guest, its tamper cases, beside the control of M15's slice at 1,024 positions (scripts/m18-exit-test.sh)"
-  scripts/m18-exit-test.sh
+  step "22/22 M19 exit test: GPT-2 124M's full request with build B, 512 + 512 tokens, proved on the CPU with its cells in mapped files and verified natively and in SP1's guest, the peak footprint and the swap-outs; the request of 16 + 16 tokens at a piece that cuts the logits, and its tamper cases; beside the control of M15's slice at 1,024 positions (scripts/m19-exit-test.sh)"
+  scripts/m19-exit-test.sh
 fi
 
 printf '\nwall time of this script: %d s\n' "$SECONDS"

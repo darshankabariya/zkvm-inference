@@ -6,6 +6,10 @@
 # (crates/tensor/model) and as SP1's guest (crates/tensor-model-guest) in SP1's executor with gas estimation on.
 # 0 GPU-hours. No SP1 proof is made.
 #
+# Since milestone M19 this script gives its record only at M18's commit (6e53dfc): M19's tamper cases need a domain
+# cut across lookup arguments, which a piece of 2^24 does not cut at 16 + 16 tokens, and scripts/m19-exit-test.sh
+# proves this request again at a piece of 2^22, beside the full request (research/log.md, 8 Dec 2026).
+#
 # Run from anywhere:   scripts/m18-exit-test.sh
 # Prerequisites:       BUILDING.md, "Set up" (SP1's toolchain 6.10.0 and protoc), and scripts/m1-setup.sh, which
 #                      makes the integer weights file out/gpt2-int.bin. The proofs, claims and logs go to out/m18/,

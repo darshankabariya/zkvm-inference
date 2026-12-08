@@ -17,8 +17,10 @@
 //! tensor block-guest WEIGHTS R PROOF               the block's verifier as SP1's guest, stage after stage, in SP1's executor
 //! tensor block-tamper WEIGHTS REQUEST L LOG_T      the block's tamper cases, natively and in the guest
 //! tensor model-root WEIGHTS                        R of a whole weights file (milestone M18)
-//! tensor model-prove WEIGHTS REQUEST PIECE PROOF CLAIM
-//!                                                  a whole request: the witness, R, the proof, the claim, the verifier natively
+//! tensor model-prove WEIGHTS REQUEST PIECE PROOF CLAIM [STORE]
+//!                                                  a whole request: the witness, R, the proof, the claim, the verifier natively;
+//!                                                  with STORE, a folder, the cells and the products' outputs in files there,
+//!                                                  mapped into memory and removed once mapped (milestone M19)
 //! tensor model-sizes                               GPT-2 laid out at each number of positions, without a witness
 //! tensor model-program                             the whole model's guest program as built: its size, SHA-256 and verifying key
 //! tensor model-guest WEIGHTS CLAIM PROOF           the whole model's verifier as SP1's guest, stage after stage, in SP1's executor
@@ -47,7 +49,7 @@ const STAGES: [&str; 8] =
 
 fn usage() -> ExitCode {
     eprintln!(
-        "usage: tensor root WEIGHTS | data WEIGHTS TOKENS SEQUENCE LOG_T OUT | prove SLICE PROOF | program | guest R PROOF | units | tamper SLICE | block-root WEIGHTS L | block-prove WEIGHTS REQUEST L LOG_T PROOF | block-sizes | block-program | block-guest WEIGHTS R PROOF | block-tamper WEIGHTS REQUEST L LOG_T | model-root WEIGHTS | model-prove WEIGHTS REQUEST PIECE PROOF CLAIM | model-sizes | model-program | model-guest WEIGHTS CLAIM PROOF | model-tamper WEIGHTS REQUEST PIECE"
+        "usage: tensor root WEIGHTS | data WEIGHTS TOKENS SEQUENCE LOG_T OUT | prove SLICE PROOF | program | guest R PROOF | units | tamper SLICE | block-root WEIGHTS L | block-prove WEIGHTS REQUEST L LOG_T PROOF | block-sizes | block-program | block-guest WEIGHTS R PROOF | block-tamper WEIGHTS REQUEST L LOG_T | model-root WEIGHTS | model-prove WEIGHTS REQUEST PIECE PROOF CLAIM [STORE] | model-sizes | model-program | model-guest WEIGHTS CLAIM PROOF | model-tamper WEIGHTS REQUEST PIECE"
     );
     ExitCode::from(2)
 }
@@ -89,7 +91,8 @@ async fn main() -> ExitCode {
             (Err(e), _) | (_, Err(e)) => Err(e),
         },
         ["model-root", weights] => model::root(weights),
-        ["model-prove", weights, request, piece, out, claim] => model::prove_cmd(weights, request, piece, out, claim),
+        ["model-prove", weights, request, piece, out, claim] => model::prove_cmd(weights, request, piece, out, claim, None),
+        ["model-prove", weights, request, piece, out, claim, store] => model::prove_cmd(weights, request, piece, out, claim, Some(store)),
         ["model-sizes"] => model::layouts(),
         ["model-program"] => model::program().await,
         ["model-guest", weights, claim, proof] => model::guest(weights, claim, proof).await,

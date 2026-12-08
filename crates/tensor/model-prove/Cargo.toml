@@ -26,6 +26,10 @@ tensor-model = { path = "../model" }
 # logits that the witness is checked against.
 intgpt2-model = { path = "../../model" }
 rayon = "=1.12.0"
+# A full request's cells in a file mapped into memory (milestone M19), and SHA-256's compression of one block, for
+# the rows of the commitment hashed a column group at a time. Both are already in this workspace's lock file.
+libc = "=0.2.191"
+sha2 = { version = "=0.10.9", default-features = false, features = ["compress"] }
 
 [dev-dependencies]
 tensor-verify = { path = "../verify", features = ["stand-in"] }

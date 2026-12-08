@@ -99,6 +99,177 @@ impl Laid {
     }
 }
 
+/// A file of `Gl`s mapped into memory, shared and writable (milestone M19: a full request's 28 GB of cells is
+/// more than the laptop holds). What is written goes to the file, and the kernel keeps in memory what fits;
+/// pages of a file are written back to it, never to swap. The file is removed once mapped, so that it goes
+/// when the mapping does.
+pub struct Mapping {
+    ptr: *mut Gl,
+    len: usize,
+}
+
+// SAFETY: the mapping is plain memory owned by this value; shared access is read-only, and mutable access
+// goes through `&mut self` or through disjoint slices (`Store::all_mut`).
+unsafe impl Send for Mapping {}
+unsafe impl Sync for Mapping {}
+
+impl Mapping {
+    /// A new file at `path` of `len` elements, zero, mapped.
+    pub fn create(path: &std::path::Path, len: usize) -> std::io::Result<Mapping> {
+        use std::os::unix::io::AsRawFd;
+        let bytes = len.max(1) * 8;
+        let file = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(true).open(path)?;
+        file.set_len(bytes as u64)?;
+        // SAFETY: a new mapping of the whole file, shared, which nothing else maps.
+        let ptr = unsafe { libc::mmap(core::ptr::null_mut(), bytes, libc::PROT_READ | libc::PROT_WRITE, libc::MAP_SHARED, file.as_raw_fd(), 0) };
+        if ptr == libc::MAP_FAILED {
+            return Err(std::io::Error::last_os_error());
+        }
+        std::fs::remove_file(path)?;
+        Ok(Mapping { ptr: ptr as *mut Gl, len })
+    }
+
+    pub fn as_slice(&self) -> &[Gl] {
+        // SAFETY: `len` elements mapped, zero at first, `Gl` a `u64`.
+        unsafe { core::slice::from_raw_parts(self.ptr, self.len) }
+    }
+
+    /// Tells the kernel that the mapping's pages need not stay in memory (they are in the file).
+    pub fn release(&self) {
+        // SAFETY: the mapping's own range.
+        unsafe {
+            libc::madvise(self.ptr as *mut libc::c_void, self.len.max(1) * 8, libc::MADV_DONTNEED);
+        }
+    }
+}
+
+impl Drop for Mapping {
+    fn drop(&mut self) {
+        // SAFETY: the mapping made in `create`, unmapped once.
+        unsafe {
+            libc::munmap(self.ptr as *mut libc::c_void, self.len.max(1) * 8);
+        }
+    }
+}
+
+/// The values of a list of segments (a commitment's, or the products' outputs): each held in memory, or all in
+/// one mapped file, each at its place there. A segment put with another length than its place's is held.
+pub struct Store {
+    map: Option<Mapping>,
+    place: Vec<(usize, usize)>,
+    held: Vec<Option<Vec<Gl>>>,
+}
+
+impl Store {
+    /// Zero segments of the lengths `lens`, held in memory.
+    pub fn memory(lens: &[usize]) -> Store {
+        Store { map: None, place: lens.iter().map(|&l| (0, l)).collect(), held: lens.iter().map(|&l| Some(vec![Gl::ZERO; l])).collect() }
+    }
+
+    /// Zero segments of the lengths `lens`, in a new file at `path`, mapped.
+    pub fn mapped(path: &std::path::Path, lens: &[usize]) -> std::io::Result<Store> {
+        let mut place = Vec::with_capacity(lens.len());
+        let mut at = 0usize;
+        for &l in lens {
+            place.push((at, l));
+            at += l;
+        }
+        let map = Mapping::create(path, at)?;
+        Ok(Store { map: Some(map), place, held: lens.iter().map(|_| None).collect() })
+    }
+
+    pub fn len(&self) -> usize {
+        self.place.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.place.is_empty()
+    }
+
+    /// The elements of all the segments at their places: what a mapped file holds.
+    pub fn elements(&self) -> usize {
+        self.place.iter().map(|&(_, l)| l).sum()
+    }
+
+    #[inline(always)]
+    pub fn seg(&self, s: usize) -> &[Gl] {
+        match &self.held[s] {
+            Some(v) => v,
+            None => {
+                let (at, l) = self.place[s];
+                &self.map.as_ref().expect("a mapped segment").as_slice()[at..at + l]
+            }
+        }
+    }
+
+    pub fn seg_mut(&mut self, s: usize) -> &mut [Gl] {
+        let (at, l) = self.place[s];
+        let base = self.map.as_ref().map(|m| m.ptr);
+        match &mut self.held[s] {
+            Some(v) => v,
+            // SAFETY: the place lies inside the mapping, and the slice borrows `self` mutably.
+            None => unsafe { core::slice::from_raw_parts_mut(base.expect("a mapped segment").add(at), l) },
+        }
+    }
+
+    /// How many segments are held in memory.
+    pub fn held(&self) -> usize {
+        self.held.iter().filter(|h| h.is_some()).count()
+    }
+
+    /// Puts `v` as segment `s`: into its place in the file if it is mapped and `v` has the place's length,
+    /// else held.
+    pub fn put(&mut self, s: usize, v: Vec<Gl>) {
+        if self.held[s].is_none() && v.len() == self.place[s].1 {
+            self.seg_mut(s).copy_from_slice(&v);
+        } else {
+            self.held[s] = Some(v);
+        }
+    }
+
+    /// Every segment, mutable at once.
+    pub fn all_mut(&mut self) -> Vec<&mut [Gl]> {
+        let base = self.map.as_ref().map(|m| m.ptr);
+        self.held
+            .iter_mut()
+            .zip(&self.place)
+            .map(|(h, &(at, l))| match h {
+                Some(v) => &mut v[..],
+                // SAFETY: the places of a mapped store do not overlap and lie inside the mapping, and the
+                // slices borrow `self` mutably, so no other access to them is made while they live.
+                None => unsafe { core::slice::from_raw_parts_mut(base.expect("a mapped segment").add(at), l) },
+            })
+            .collect()
+    }
+
+    /// Whether its segments are in a file.
+    pub fn is_mapped(&self) -> bool {
+        self.map.is_some()
+    }
+
+    /// Tells the kernel that the file's pages need not stay in memory.
+    pub fn release(&self) {
+        if let Some(m) = &self.map {
+            m.release();
+        }
+    }
+
+    /// The vector of the segments laid out by `lay`, held (for a small one: the tests, the tamper cases).
+    pub fn laid(&self, lay: &Layout<usize>) -> Laid {
+        let mut vec = vec![Gl::ZERO; 1usize << lay.n];
+        let mut off = vec![usize::MAX; self.len()];
+        let mut logs = vec![0u32; self.len()];
+        for &(s, log, o) in &lay.segs {
+            let src = self.seg(s);
+            assert_eq!(src.len(), 1usize << log, "segment {s} has its length");
+            vec[o..o + src.len()].copy_from_slice(src);
+            off[s] = o;
+            logs[s] = log;
+        }
+        Laid { vec, off, logs }
+    }
+}
+
 /// Reads columns, the request's or `R`'s: each segment's values and each column's places.
 pub struct Reader<'a> {
     pub segs: Vec<&'a [Gl]>,
@@ -113,6 +284,10 @@ impl<'a> Reader<'a> {
     /// From a vector laid out.
     pub fn laid(laid: &'a Laid, locs: &'a [Locator]) -> Reader<'a> {
         Reader { segs: (0..laid.off.len()).map(|s| laid.seg(s)).collect(), locs }
+    }
+    /// From a store's segments.
+    pub fn store(store: &'a Store, locs: &'a [Locator]) -> Reader<'a> {
+        Reader { segs: (0..store.len()).map(|s| store.seg(s)).collect(), locs }
     }
     /// Column `c` at place `i`.
     #[inline(always)]

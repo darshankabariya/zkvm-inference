@@ -7,16 +7,19 @@
 //! gathers the exceptions. A failure there is a witness that does not hold together: a bug of the witness,
 //! not a refusal.
 //!
-//! **Memory.** The request's vector and `R`'s are held throughout, with their trees without the leaves
-//! ([`crate::commit`]); a domain's inputs are made from the committed vectors when a step needs them and
-//! dropped after it; one lookup argument's tree at a time.
+//! **Memory** (milestone M19). The request's cells and the products' outputs are held in a [`Store`], in
+//! memory or in files mapped into memory, and read through it; the commitment, the batching and the openings
+//! read them a column, or eight, at a time ([`crate::commit`], the trait [`Columns`]), and hold the trees
+//! without their leaves and no codeword whole. `R`'s vector is held throughout. A domain's inputs are made
+//! from the store when a step needs them, in the base field until their first fold, and dropped after it;
+//! one lookup argument's tree at a time.
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use rayon::prelude::*;
 use tensor_full::small;
-use tensor_full::terms::{compress, delta_powers, powers, Look, Mode, Relations, Shape, Terms, MAX_COMPS};
+use tensor_full::terms::{compress, delta_powers, Look, Mode, Relations, Shape, Terms, MAX_COMPS};
 use tensor_model::circuit::*;
 use tensor_model::kinds::Kind;
 use tensor_model::verify::{input_value, start, tag_of, VERSION};
@@ -27,12 +30,12 @@ use tensor_verify::layout::{Layout, QUERIES, RANGE_LOG};
 use tensor_verify::sponge::{Digest, Perm16, Sponge};
 use tensor_verify::tables::range_row;
 
-use crate::commit::{batch, commit, open, Com};
+use crate::commit::{batch, commit, open, Columns, Com, Segments, Whole};
 use crate::gkr::gkr;
 use crate::product::{box_values, prove_product};
-use crate::store::{input, Reader};
+use crate::store::{input, Reader, Store};
 use crate::witness::{Prepared, RData};
-use crate::zero::{zero_check, Input};
+use crate::zero::{zero_check, Data, Input};
 
 /// The tables' contents that the prover needs to count and to lay out their sides: `GELU`'s and `EXP`'s
 /// entries, as the file has them.
@@ -123,11 +126,20 @@ fn pub_places(map: &[At]) -> (u32, u32, Vec<usize>) {
 
 /// Domain `d`'s inputs over their variables: the committed columns read through their maps (summed over the
 /// variables summed over), the products' outputs, the public values.
-pub fn dense<'a>(circ: &Circuit<Kind>, d: usize, cr: &Reader, wr: &Reader, y: &'a [Vec<Gl>], pubs: &Publics) -> Vec<DIn<'a>> {
+pub fn dense<'a>(circ: &Circuit<Kind>, d: usize, cr: &Reader, wr: &Reader, y: &'a Store, pubs: &Publics) -> Vec<DIn<'a>> {
+    dense_of(circ, d, cr, wr, y, pubs, &vec![true; circ.domains[d].inputs.len()])
+}
+
+/// [`dense`] of the inputs `need` names; each other input the constant zero (milestone M19: the lookups of a
+/// cut domain read a few of its inputs, `tensor_model::circuit::reads`).
+pub fn dense_of<'a>(circ: &Circuit<Kind>, d: usize, cr: &Reader, wr: &Reader, y: &'a Store, pubs: &Publics, need: &[bool]) -> Vec<DIn<'a>> {
     let dom = &circ.domains[d];
+    assert_eq!(need.len(), dom.inputs.len(), "a need an input");
     dom.inputs
         .iter()
-        .map(|s| match s {
+        .zip(need)
+        .map(|(s, &nd)| match s {
+            _ if !nd => DIn { lo: 0, hi: 0, data: Cow::Owned(vec![Gl::ZERO]) },
             Src::C(c, map) => {
                 let (lo, hi, v) = input(cr, *c, map);
                 DIn { lo, hi, data: Cow::Owned(v) }
@@ -137,8 +149,8 @@ pub fn dense<'a>(circ: &Circuit<Kind>, d: usize, cr: &Reader, wr: &Reader, y: &'
                 DIn { lo, hi, data: Cow::Owned(v) }
             }
             Src::Y(p) => {
-                assert_eq!(y[*p].len(), 1usize << dom.n, "a product's output over its domain");
-                DIn { lo: 0, hi: dom.n, data: Cow::Borrowed(&y[*p][..]) }
+                assert_eq!(y.seg(*p).len(), 1usize << dom.n, "a product's output over its domain");
+                DIn { lo: 0, hi: dom.n, data: Cow::Borrowed(y.seg(*p)) }
             }
             Src::P(p, map) => {
                 let (lo, hi, idx) = pub_places(map);
@@ -147,6 +159,11 @@ pub fn dense<'a>(circ: &Circuit<Kind>, d: usize, cr: &Reader, wr: &Reader, y: &'
             }
         })
         .collect()
+}
+
+/// A dense input as the zero-check takes it: in the base field until its first fold.
+fn based(i: DIn<'_>) -> Input<'_> {
+    Input { lo: i.lo, hi: i.hi, data: Data::Base(i.data) }
 }
 
 /// The indicator of domain `d`'s boxes over the variables its factors take, or none when every index is
@@ -188,7 +205,7 @@ fn values_at(ins: &[DIn], x: usize, out: &mut [Gl2]) {
 /// name a row of its table. Adds the uses to `counts`, and what does not hold to `counts.problems` (a lookup
 /// that names no row is not counted).
 #[allow(clippy::too_many_arguments)]
-pub fn collect(circ: &Circuit<Kind>, d: usize, cr: &Reader, wr: &Reader, y: &[Vec<Gl>], pubs: &Publics, tables: &Tables, counts: &mut Counts) {
+pub fn collect(circ: &Circuit<Kind>, d: usize, cr: &Reader, wr: &Reader, y: &Store, pubs: &Publics, tables: &Tables, counts: &mut Counts) {
     let dom = &circ.domains[d];
     let inputs = dense(circ, d, cr, wr, y, pubs);
     let ins = indicator(dom, pubs);
@@ -318,18 +335,24 @@ pub fn distinct(found: &[u64]) -> usize {
 }
 
 /// The prover's choices: the piece of its lookup arguments (docs/07-stage4-build-b.md, section 12), the
-/// number of queries of each opening, and whether it checks its own work as it goes (off for the tamper
-/// cases, whose witnesses do not hold together on purpose).
+/// number of queries of each opening, whether it checks its own work as it goes (off for the tamper cases,
+/// whose witnesses do not hold together on purpose), and log2 of the entries of a folded vector the batching
+/// holds (milestone M19: above it, its rounds are taken column by column). None of them but the piece and the
+/// queries changes the proof.
 #[derive(Clone, Copy, Debug)]
 pub struct Params {
     pub piece: u32,
     pub queries: usize,
     pub strict: bool,
+    pub hold: u32,
 }
+
+/// The batching's default: vectors of 2^26 entries of the extension held, 1 GiB each.
+pub const HOLD: u32 = 26;
 
 impl Params {
     pub fn new(piece: u32) -> Self {
-        Params { piece, queries: QUERIES, strict: true }
+        Params { piece, queries: QUERIES, strict: true, hold: HOLD }
     }
 }
 
@@ -351,8 +374,9 @@ struct Out(*mut Gl2, *mut Gl2);
 unsafe impl Sync for Out {}
 unsafe impl Send for Out {}
 
-/// One lookup argument's tree: each of its domains' lookups at their places (inside the boxes; 0 / 1
-/// outside), the tables' sides if it holds them, the padding's numerators 0 and denominators 1.
+/// One lookup argument's tree: each of its lookups at their places (inside the boxes; 0 / 1 outside), the
+/// tables' sides if it holds them, the padding's numerators 0 and denominators 1. A domain cut across
+/// arguments has its leaves made in each, and only the lookups an argument holds written in it.
 #[allow(clippy::too_many_arguments)]
 fn tree_leaves(
     circ: &Circuit<Kind>,
@@ -361,7 +385,7 @@ fn tree_leaves(
     tree: &Layout<Leaf>,
     cr: &Reader,
     wr: &Reader,
-    y: &[Vec<Gl>],
+    y: &Store,
     pubs: &Publics,
     gamma: Gl2,
     eps: Gl2,
@@ -370,13 +394,22 @@ fn tree_leaves(
     let size = 1usize << tree.n;
     let mut tp = vec![Gl2::ZERO; size];
     let mut tq = vec![Gl2::ONE; size];
-    let place = |leaf: Leaf| tree.segs.iter().find(|s| s.0 == leaf).map(|s| s.2).expect("a leaf's segment");
-    for &d in &arg.domains {
+    let place = |leaf: Leaf| tree.segs.iter().find(|s| s.0 == leaf).map(|s| s.2);
+    let mut doms: Vec<usize> = Vec::new();
+    for &(d, _) in &arg.looks {
+        if doms.last() != Some(&d) {
+            doms.push(d);
+        }
+    }
+    let mut reads: Reads<Kind> = Reads::new();
+    for d in doms {
         let dom = &circ.domains[d];
         let sh = &shapes[d];
-        let inputs = dense(circ, d, cr, wr, y, pubs);
+        let offs: Vec<Option<usize>> = (0..sh.tables.len()).map(|l| place(Leaf::Look(d, l))).collect();
+        // The inputs that the lookups this argument holds read; the others are not needed for its leaves.
+        let need = reads.needs(dom, &offs.iter().map(|o| o.is_some()).collect::<Vec<_>>());
+        let inputs = dense_of(circ, d, cr, wr, y, pubs, &need);
         let ins = indicator(dom, pubs);
-        let offs: Vec<usize> = (0..sh.tables.len()).map(|l| place(Leaf::Look(d, l))).collect();
         let tags: Vec<Gl2> = sh.tables.iter().map(|&t| tag_of(eps, t)).collect();
         let out = Out(tp.as_mut_ptr(), tq.as_mut_ptr());
         let (out, offs, tags, inputs, ins) = (&out, &offs, &tags, &inputs, &ins);
@@ -392,10 +425,12 @@ fn tree_leaves(
                 let mut t = Terms::new(Mode::Leaves { gamma, dpow, out: leaves });
                 dom.kind.terms(v, &mut t);
                 for (l, &(num, den)) in leaves.iter().enumerate() {
-                    // SAFETY: see `Out`.
-                    unsafe {
-                        *out.0.add(offs[l] + x) = num;
-                        *out.1.add(offs[l] + x) = den.sub(tags[l]);
+                    if let Some(o) = offs[l] {
+                        // SAFETY: see `Out`.
+                        unsafe {
+                            *out.0.add(o + x) = num;
+                            *out.1.add(o + x) = den.sub(tags[l]);
+                        }
                     }
                 }
             },
@@ -403,7 +438,7 @@ fn tree_leaves(
     }
     if arg.sides {
         for t in TABLES {
-            let off = place(Leaf::Side(t));
+            let off = place(Leaf::Side(t)).expect("a side's segment");
             let count = cr.seg(circ.ccols[circ.sides.counts[t as usize]].boxes[0].seg);
             let tg = tag_of(eps, t);
             let den = |yy: usize| -> Gl2 {
@@ -468,10 +503,10 @@ pub fn prove_circuit<P: Perm16 + Default + Sync>(
     pubs: &Publics,
     cr: &Reader,
     wr: &Reader,
-    y: &[Vec<Gl>],
-    cvec: &[Gl],
+    y: &Store,
+    csrc: &impl Columns,
     com: &Com,
-    rvec: &[Gl],
+    rsrc: &impl Columns,
     rcom: &Com,
     params: &Params,
 ) -> Vec<(&'static str, Duration)> {
@@ -492,31 +527,17 @@ pub fn prove_circuit<P: Perm16 + Default + Sync>(
     let args = circ.args(&shapes, params.piece).expect("the piece holds every domain's lookups");
     let owner = arg_of(&args, circ.domains.len());
     let mut points: Vec<Vec<Gl2>> = Vec::with_capacity(args.len());
-    let mut looks: Vec<Vec<(Gl2, Gl2)>> = vec![Vec::new(); circ.domains.len()];
+    let mut looks: Vec<Vec<(Gl2, Gl2)>> = shapes.iter().map(|s| vec![(Gl2::ZERO, Gl2::ZERO); s.tables.len()]).collect();
     let mut leaves_time = Duration::ZERO;
     for (a, arg) in args.iter().enumerate() {
         let tree = circ.tree_layout(arg, &shapes);
         let t0 = Instant::now();
         let (tp, tq) = tree_leaves(circ, &shapes, arg, &tree, cr, wr, y, pubs, gamma, eps, &dpow);
         leaves_time += t0.elapsed();
-        let mut want = Vec::new();
-        for &d in &arg.domains {
-            for l in 0..shapes[d].tables.len() {
-                want.push(tree.find(Leaf::Look(d, l)));
-            }
-        }
+        let want: Vec<(u32, usize)> = arg.looks.iter().map(|&(d, l)| tree.find(Leaf::Look(d, l))).collect();
         let (z, got) = gkr(cx, &format!("gkr{a}"), tp, tq, &want, strict);
-        let mut at = 0;
-        for &d in &arg.domains {
-            looks[d] = shapes[d]
-                .tables
-                .iter()
-                .map(|&t| {
-                    let (p, q) = got[at];
-                    at += 1;
-                    (p, q.add(tag_of(eps, t)))
-                })
-                .collect();
+        for (&(d, l), &(p, q)) in arg.looks.iter().zip(&got) {
+            looks[d][l] = (p, q.add(tag_of(eps, shapes[d].tables[l])));
         }
         points.push(z);
     }
@@ -525,13 +546,12 @@ pub fn prove_circuit<P: Perm16 + Default + Sync>(
     let sides = side_values(circ, cr, wr, &points[sides_arg]);
     cx.w.mark("lookup.values");
     for arg in &args {
-        for &d in &arg.domains {
-            for &(p, q) in &looks[d] {
-                cx.w.gl2(p);
-                cx.w.gl2(q);
-                cx.t.gl2(p);
-                cx.t.gl2(q);
-            }
+        for &(d, l) in &arg.looks {
+            let (p, q) = looks[d][l];
+            cx.w.gl2(p);
+            cx.w.gl2(q);
+            cx.t.gl2(p);
+            cx.t.gl2(q);
         }
         if arg.sides {
             cx.w.mark("lookup.sides");
@@ -545,52 +565,79 @@ pub fn prove_circuit<P: Perm16 + Default + Sync>(
     lap(PHASES[2], &mut times);
     times.last_mut().expect("a phase").1 -= leaves_time;
 
-    // 3. The zero-checks, one a domain, at its argument's point.
+    // 3. The zero-checks, one a domain, at its argument's point; and one more sumcheck at the point of each
+    // further argument holding lookups of a cut domain, of those lookups alone, with the values of the inputs
+    // they read (tensor-model's `reads` and `Claims::domain_cut`).
     let mu = cx.t.challenge();
     let mut claims = Claims::new(circ.products.len());
+    let held = held_home(&args, &shapes);
+    let more = others(&args, circ.domains.len());
+    let mut reads: Reads<Kind> = Reads::new();
     for (d, dom) in circ.domains.iter().enumerate() {
         let sh = &shapes[d];
-        let z = &points[owner[d]][..dom.n as usize];
-        let coeff = powers(mu, sh.terms);
-        let outside = Gl2::ONE.sub(dom.inside_at(z, pubs));
-        let mut claim = Gl2::ZERO;
-        for (l, &k) in sh.at.iter().enumerate() {
-            let (p, q) = looks[d][l];
-            let q = q.sub(outside.mul(Gl2::ONE.add(tag_of(eps, sh.tables[l]))));
-            claim = claim.add(coeff[k].mul(p)).add(coeff[k + 1].mul(q));
+        let mut sums: Vec<(usize, Vec<bool>, bool)> = vec![(owner[d], held[d].clone(), true)];
+        for (a, ls) in &more[d] {
+            let mut h = vec![false; sh.tables.len()];
+            for &l in ls {
+                h[l] = true;
+            }
+            sums.push((*a, h, false));
         }
-        let ext = |i: &DIn| Input { lo: i.lo, hi: i.hi, data: i.data.par_iter().with_min_len(PAR).map(|&x| Gl2::from_base(x)).collect() };
-        let inputs: Vec<Input> = dense(circ, d, cr, wr, y, pubs).iter().map(ext).collect();
-        let ins = indicator(dom, pubs).as_ref().map(ext);
-        cx.w.mark(format!("zero.{d}"));
-        let (rho, vals, w) = zero_check(cx, &dom.kind, dom.degree as usize, z, inputs, ins, &coeff, gamma, &dpow, claim, strict);
-        if strict {
-            assert!(w == dom.inside_at(&rho, pubs), "prover: the indicator of {}'s boxes", dom.name);
-        }
-        let given: Vec<Vec<Gl2>> = dom
-            .inputs
-            .iter()
-            .zip(&vals)
-            .map(|(s, &v)| match s {
-                Src::C(c, map) => box_values(&circ.ccols[*c], &live(&circ.ccols[*c], map), &coords(map, &rho), cr),
-                Src::W(c, map) => box_values(&circ.wcols[*c], &live(&circ.wcols[*c], map), &coords(map, &rho), wr),
-                Src::Y(_) => vec![v],
-                Src::P(..) => Vec::new(),
-            })
-            .collect();
-        if strict {
-            for ((s, g), &v) in dom.inputs.iter().zip(&given).zip(&vals) {
-                assert!(input_value(circ, s, &rho, g, pubs) == v, "prover: an input of {} is not its boxes' values", dom.name);
+        for (a, held, main) in sums {
+            let z = &points[a][..dom.n as usize];
+            let coeff = coefficients(sh, mu, &held, main);
+            let outside = Gl2::ONE.sub(dom.inside_at(z, pubs));
+            let mut claim = Gl2::ZERO;
+            for (l, &k) in sh.at.iter().enumerate() {
+                if held[l] {
+                    let (p, q) = looks[d][l];
+                    let q = q.sub(outside.mul(Gl2::ONE.add(tag_of(eps, sh.tables[l]))));
+                    claim = claim.add(coeff[k].mul(p)).add(coeff[k + 1].mul(q));
+                }
+            }
+            let need = if main { vec![true; dom.inputs.len()] } else { reads.needs(dom, &held) };
+            assert!(main || !dom.inputs.iter().zip(&need).any(|(s, &n)| n && matches!(s, Src::Y(_))), "prover: a lookup of {} reads a product's output", dom.name);
+            // In the base field, borrowed where they can be, until their first fold (`zero::Data`).
+            let inputs: Vec<Input> = dense_of(circ, d, cr, wr, y, pubs, &need).into_iter().map(based).collect();
+            let ins = indicator(dom, pubs).map(based);
+            cx.w.mark(if main { format!("zero.{d}") } else { format!("cut.{d}.{a}") });
+            let (rho, vals, w) = zero_check(cx, &dom.kind, dom.degree as usize, z, inputs, ins, &coeff, gamma, &dpow, claim, strict);
+            if strict {
+                assert!(w == dom.inside_at(&rho, pubs), "prover: the indicator of {}'s boxes", dom.name);
+            }
+            let given: Vec<Vec<Gl2>> = dom
+                .inputs
+                .iter()
+                .zip(&vals)
+                .zip(&need)
+                .map(|((s, &v), &nd)| match s {
+                    _ if !nd => Vec::new(),
+                    Src::C(c, map) => box_values(&circ.ccols[*c], &live(&circ.ccols[*c], map), &coords(map, &rho), cr),
+                    Src::W(c, map) => box_values(&circ.wcols[*c], &live(&circ.wcols[*c], map), &coords(map, &rho), wr),
+                    Src::Y(_) => vec![v],
+                    Src::P(..) => Vec::new(),
+                })
+                .collect();
+            if strict {
+                for (((s, g), &v), &nd) in dom.inputs.iter().zip(&given).zip(&vals).zip(&need) {
+                    if nd {
+                        assert!(input_value(circ, s, &rho, g, pubs) == v, "prover: an input of {} is not its boxes' values", dom.name);
+                    }
+                }
+            }
+            cx.w.mark(if main { format!("zero.{d}.values") } else { format!("cut.{d}.{a}.values") });
+            for g in &given {
+                for v in g {
+                    cx.w.gl2(*v);
+                }
+                cx.t.gl2s(g);
+            }
+            if main {
+                claims.domain(circ, d, &rho, &given);
+            } else {
+                claims.domain_cut(circ, d, &rho, &given, &need);
             }
         }
-        cx.w.mark(format!("zero.{d}.values"));
-        for g in &given {
-            for v in g {
-                cx.w.gl2(*v);
-            }
-            cx.t.gl2s(g);
-        }
-        claims.domain(circ, d, &rho, &given);
     }
     lap(PHASES[3], &mut times);
 
@@ -614,16 +661,17 @@ pub fn prove_circuit<P: Perm16 + Default + Sync>(
     let (claims_c, claims_r) = claims.placed(&cp, &rp);
     drop(claims);
     cx.w.mark("batch");
-    let (rho_c, y_c) = batch(cx, cvec, lay_c.n, &claims_c, strict);
+    assert!(csrc.n() == lay_c.n && rsrc.n() == lay_r.n, "the vectors of the layouts");
+    let (rho_c, y_c) = batch(cx, csrc, &claims_c, strict, params.hold);
     cx.w.mark("batch.weights");
-    let (rho_r, y_r) = batch(cx, rvec, lay_r.n, &claims_r, strict);
+    let (rho_r, y_r) = batch(cx, rsrc, &claims_r, strict, params.hold);
     drop((claims_c, claims_r));
     lap(PHASES[5], &mut times);
 
     // 6, 7. The openings.
-    open(cx, com, cvec, &rho_c, y_c, params.queries, "request", strict);
+    open(cx, com, csrc, &rho_c, y_c, params.queries, "request", strict);
     lap(PHASES[6], &mut times);
-    open(cx, rcom, rvec, &rho_r, y_r, params.queries, "weights", strict);
+    open(cx, rcom, rsrc, &rho_r, y_r, params.queries, "weights", strict);
     lap(PHASES[7], &mut times);
     cx.w.mark("end");
     times
@@ -653,7 +701,7 @@ impl Proof {
 /// `R` committed: what `tensor root` gives.
 pub fn commit_r<P: Perm16 + Default>(rd: &RData) -> Com {
     let lay = Layout::new(rd.wsegs.iter().enumerate().map(|(i, s)| (i, s.log)).collect());
-    commit::<P>(&rd.laid.vec, &lay)
+    commit::<P>(&Whole { v: &rd.laid.vec, h: lay.h, cols: lay.cols })
 }
 
 /// The proof of the prepared request `p` against `R`'s values `rd`, committed in `rcom`, `r` written into the
@@ -663,7 +711,8 @@ pub fn prove<P: Perm16 + Default + Sync>(p: &Prepared, rd: &RData, rcom: &Com, r
     let clock = Instant::now();
     let circ = &p.tm.circuit;
     let lay = circ.request_layout();
-    let com = commit::<P>(&p.laid.vec, &lay);
+    let csrc = Segments::new(&p.cells, &lay);
+    let com = commit::<P>(&csrc);
     let c = com.root();
     let commit_time = clock.elapsed();
     let mut cx = Ctx { t: Sponge::new(P::default()), w: Writer::default() };
@@ -678,9 +727,11 @@ pub fn prove<P: Perm16 + Default + Sync>(p: &Prepared, rd: &RData, rcom: &Com, r
     start(&mut cx.t, &p.tm.sizes.id(), &p.tm.dims, params.piece, &p.prompt, &p.reply, r, &c);
     let tokens = p.tokens();
     let pubs = Publics { input: &tokens, reply: &p.reply };
-    let cr = Reader::laid(&p.laid, &p.locs);
+    let cr = Reader::store(&p.cells, &p.locs);
     let wr = Reader::laid(&rd.laid, &rd.locs);
     let mut times = vec![(PHASES[0], commit_time)];
-    times.extend(prove_circuit(&mut cx, circ, &pubs, &cr, &wr, &p.y, &p.laid.vec, &com, &rd.laid.vec, rcom, params));
+    let lay_r = circ.weights_layout();
+    let rsrc = Whole { v: &rd.laid.vec, h: lay_r.h, cols: lay_r.cols };
+    times.extend(prove_circuit(&mut cx, circ, &pubs, &cr, &wr, &p.y, &csrc, &com, &rsrc, rcom, params));
     Proof { words: cx.w.words, marks: cx.w.marks, c, piece: params.piece, log_e, times }
 }

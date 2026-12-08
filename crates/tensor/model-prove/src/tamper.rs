@@ -1,4 +1,4 @@
-//! The tamper cases of milestone M18: a proof of a whole request changed in one place, each with the check
+//! The tamper cases of milestones M18 and M19: a proof of a whole request changed in one place, each with the check
 //! that must refuse it and its message, word for word, and the source file of the verifier that raises it (as
 //! the guest's panic names it: crates/tensor-model-guest reaches the verifier through its links `model`,
 //! `full` and `verify`).
@@ -18,8 +18,9 @@ use tensor_model::claim::{Claim, Request};
 use tensor_model::gpt2::bd;
 use tensor_model::kinds::{emb, logits};
 use tensor_model::verify::{
-    digest_bytes, BALANCE_MSG, DENOMINATOR_MSG, GKR_LAYER_MSG, GKR_ROUND_MSG, LEAF_MSG, ONE_MSG, PIECE_MSG, PRODUCT_MSG,
-    PRODUCT_ROUND_MSG, QUERIES_MSG, SEMANTICS_MSG, SHAPE_MSG, SIZES_MSG, TOKEN_MSG, VERSION_MSG, ZERO_MSG, ZERO_ROUND_MSG,
+    digest_bytes, BALANCE_MSG, CUT_MSG, CUT_ROUND_MSG, DENOMINATOR_MSG, GKR_LAYER_MSG, GKR_ROUND_MSG, LEAF_MSG, ONE_MSG,
+    PIECE_MSG, PRODUCT_MSG, PRODUCT_ROUND_MSG, QUERIES_MSG, SEMANTICS_MSG, SHAPE_MSG, SIZES_MSG, TOKEN_MSG, VERSION_MSG,
+    ZERO_MSG, ZERO_ROUND_MSG,
 };
 use tensor_verify::field::{Gl, G};
 use tensor_verify::reader::{AFTER, ENDS_EARLY};
@@ -54,6 +55,35 @@ impl Case {
     }
 }
 
+/// The case of a cut domain's sumcheck: the domain, the argument, and the offset in words, from the start of
+/// the values that sumcheck gives, of the first box's value of the one input that a lookup into the table of
+/// ranges it holds reads.
+fn cut_case(p: &Prepared, piece: u32) -> (usize, usize, usize) {
+    use tensor_model::circuit::{needs, others, reads};
+    let circ = &p.tm.circuit;
+    let shapes = circ.shapes();
+    let args = circ.args(&shapes, piece).expect("the piece holds the model");
+    for (d, more) in others(&args, circ.domains.len()).iter().enumerate() {
+        let dom = &circ.domains[d];
+        let rs = reads(&dom.kind, dom.inputs.len());
+        for (a, ls) in more {
+            let mut held = vec![false; shapes[d].tables.len()];
+            for &l in ls {
+                held[l] = true;
+            }
+            let need = needs(&rs, &held, dom.inputs.len());
+            for &l in ls {
+                if shapes[d].tables[l] == Table::Range && rs[l].iter().filter(|&&x| x).count() == 1 {
+                    let i = rs[l].iter().position(|&x| x).expect("one input");
+                    let before: usize = (0..i).filter(|&j| need[j]).map(|j| circ.input_boxes(&dom.inputs[j]).len()).sum();
+                    return (d, *a, 2 * before);
+                }
+            }
+        }
+    }
+    panic!("the piece 2^{piece} cuts no domain with a lookup of one input into the table of ranges: two cases need one")
+}
+
 /// The claim of the request `p` on `R` as bytes.
 pub fn claim_of(p: &Prepared, r: &[u8; 32]) -> Vec<u8> {
     Claim::one(*r, tensor_model::gpt2::SEMANTICS, &p.prompt, &p.reply).encode()
@@ -79,45 +109,45 @@ fn spot(p: &Prepared, col: usize, place: usize) -> Option<(usize, usize)> {
 }
 
 fn get(p: &Prepared, d: usize, c: usize, place: usize) -> Option<Gl> {
-    spot(p, p.tm.cols[d][c], place).map(|(s, k)| p.laid.seg(s)[k])
+    spot(p, p.tm.cols[d][c], place).map(|(s, k)| p.cells.seg(s)[k])
 }
 
 fn put(p: &mut Prepared, j: &mut Journal, d: usize, c: usize, place: usize, v: Gl) {
     let (s, k) = spot(p, p.tm.cols[d][c], place).expect("a place inside the column's boxes");
-    let cell = &mut p.laid.seg_mut(s)[k];
+    let cell = &mut p.cells.seg_mut(s)[k];
     j.cells.push((s, k, *cell));
     *cell = v;
 }
 
 fn put_col(p: &mut Prepared, j: &mut Journal, col: usize, place: usize, v: Gl) {
     let (s, k) = spot(p, col, place).expect("a place inside the column's boxes");
-    let cell = &mut p.laid.seg_mut(s)[k];
+    let cell = &mut p.cells.seg_mut(s)[k];
     j.cells.push((s, k, *cell));
     *cell = v;
 }
 
 fn put_y(p: &mut Prepared, j: &mut Journal, prod: usize, at: usize, v: Gl) {
-    j.ys.push((prod, at, p.y[prod][at]));
-    p.y[prod][at] = v;
+    j.ys.push((prod, at, p.y.seg(prod)[at]));
+    p.y.seg_mut(prod)[at] = v;
 }
 
 /// The segments of the counts of the tables' rows, saved before [`recount`] changes them.
 fn save_counts(p: &Prepared, j: &mut Journal) {
     for t in [Table::Range, Table::Gelu, Table::Small, Table::Exp] {
         let s = p.tm.circuit.ccols[p.tm.counts[t as usize]].boxes[0].seg;
-        j.counts.push((s, p.laid.seg(s).to_vec()));
+        j.counts.push((s, p.cells.seg(s).to_vec()));
     }
 }
 
 fn undo(p: &mut Prepared, rd: &mut RData, j: Journal) {
     for (s, v) in j.counts.into_iter().rev() {
-        p.laid.seg_mut(s).copy_from_slice(&v);
+        p.cells.seg_mut(s).copy_from_slice(&v);
     }
     for (s, k, v) in j.cells.into_iter().rev() {
-        p.laid.seg_mut(s)[k] = v;
+        p.cells.seg_mut(s)[k] = v;
     }
     for (prod, at, v) in j.ys.into_iter().rev() {
-        p.y[prod][at] = v;
+        p.y.seg_mut(prod)[at] = v;
     }
     for (s, k, v) in j.r.into_iter().rev() {
         rd.laid.seg_mut(s)[k] = v;
@@ -162,10 +192,10 @@ pub fn cases<P: Perm16 + Default + Sync>(
         Case { name, change: change.into(), expect, file, claim: claim.clone(), words, witness: Vec::new() }
     };
     let (logits_d, head_p) = (p.tm.at.logits, p.tm.at.head);
-    out.push(set("version", "the proof's version is 3", &[0], 3, VERSION_MSG, MODEL));
+    out.push(set("version", "the proof's version is 4, M18's", &[0], 4, VERSION_MSG, MODEL));
     out.push(set("sizes", "log2 of the exceptions' rows is 21", &[1], 21, SIZES_MSG, MODEL));
     out.push(set("piece", "the piece is 2^29", &[honest.at("header.piece")], 29, PIECE_MSG, MODEL));
-    out.push(set("small piece", "the piece is 2^1, below a domain's lookups", &[honest.at("header.piece")], 1, PIECE_MSG, MODEL));
+    out.push(set("small piece", "the piece is 2^1, below a lookup's leaves", &[honest.at("header.piece")], 1, PIECE_MSG, MODEL));
     out.push(set("queries", "202 queries", &[honest.at("header.queries")], 202, QUERIES_MSG, MODEL));
     let root = honest.at("gkr0.root");
     out.push(set("denominator", "the first lookup argument's root: its denominator 0", &[root + 2, root + 3], 0, DENOMINATOR_MSG, MODEL));
@@ -176,6 +206,15 @@ pub fn cases<P: Perm16 + Default + Sync>(
     out.push(word("side", "the count of the table of ranges at the sides' point + 1", honest.at("lookup.sides"), LEAF_MSG, MODEL));
     out.push(word("zero round", "a round of the logits' zero-check + 1", honest.at(&format!("zero.{logits_d}")), ZERO_ROUND_MSG, SUMCHECK));
     out.push(word("zero", "an input of the logits at the zero-check's point + 1", honest.at(&format!("zero.{logits_d}.values")), ZERO_MSG, MODEL));
+    // The first domain cut across arguments whose sumcheck at a further argument holds a lookup into the table
+    // of ranges that reads one input (milestone M19): a round of it, and that input's first box's value at its
+    // point, which the lookup's denominator, gamma - (w + delta v), takes with a factor delta whatever the
+    // witness (another input's value may change nothing that sumcheck checks, and is held by its claim).
+    let (cut_d, cut_a, cut_at) = cut_case(p, piece);
+    let cut_name = p.tm.circuit.domains[cut_d].name;
+    let cut = format!("cut.{cut_d}.{cut_a}");
+    out.push(word("cut round", &format!("a round of a cut domain's sumcheck at a further argument's point ({cut_name}) + 1"), honest.at(&cut), CUT_ROUND_MSG, SUMCHECK));
+    out.push(word("cut", &format!("the value a range lookup of a cut domain reads at a further argument's point ({cut_name}) + 1"), honest.at(&format!("{cut}.values")) + cut_at, CUT_MSG, MODEL));
     out.push(word("product round", "a round of the head's product + 1", honest.at(&format!("product{head_p}")), PRODUCT_ROUND_MSG, SUMCHECK));
     out.push(word("product", "an operand of the head's product at its point + 1", honest.at(&format!("product{head_p}.values")), PRODUCT_MSG, MODEL));
     out.push(word("batch round", "a round of the request's batching + 1", honest.at("batch"), REQUEST_MSGS.batch_round, SUMCHECK));
@@ -299,7 +338,7 @@ pub fn cases<P: Perm16 + Default + Sync>(
         if let Some((t, jj, expr)) = found {
             let mut j = Journal::default();
             let at = jj + (t << dl);
-            let v = p.y[y2][at];
+            let v = p.y.seg(y2)[at];
             put_y(p, &mut j, y2, at, v.add(Gl::ONE));
             let z = (expr + half + (1i128 << 63)) as u64;
             for (c, v) in split(z, k).iter().enumerate() {
@@ -355,7 +394,7 @@ pub fn cases<P: Perm16 + Default + Sync>(
             if jj >= s.d {
                 return None;
             }
-            let y = p.y[yq][at].to_i64();
+            let y = p.y.seg(yq)[at].to_i64();
             let m = layer.attn_m[jj] as i64;
             let sn = get(p, dm0[bd::LN1R], qrow::SN, t).expect("inside").0 as u32;
             let rs = |v: i64| -> i64 {
@@ -502,7 +541,7 @@ pub fn cases<P: Perm16 + Default + Sync>(
     {
         let counts = p.tm.counts[Table::Gelu as usize];
         let seg = p.tm.circuit.ccols[counts].boxes[0].seg;
-        if let Some(y) = p.laid.seg(seg).iter().position(|c| c.0 == 0) {
+        if let Some(y) = p.cells.seg(seg).iter().position(|c| c.0 == 0) {
             let (s_, k) = rd.locs[p.tm.w.gelu].find(y).expect("GELU's entry");
             let mut j = Journal::default();
             let cell = &mut rd.laid.seg_mut(s_)[k];
@@ -516,7 +555,7 @@ pub fn cases<P: Perm16 + Default + Sync>(
     if p.exceptions > 0 {
         let col = p.tm.cols[p.tm.at.exc][0];
         let (sg, k) = spot(p, col, 0).expect("the first exception");
-        let v = p.laid.seg(sg)[k];
+        let v = p.cells.seg(sg)[k];
         if v.0 < 0xFFFF {
             let mut j = Journal::default();
             put_col(p, &mut j, col, 0, Gl(v.0 + 1));
@@ -527,8 +566,8 @@ pub fn cases<P: Perm16 + Default + Sync>(
     {
         let col = p.tm.counts[Table::Range as usize];
         let seg = p.tm.circuit.ccols[col].boxes[0].seg;
-        let y = p.laid.seg(seg).iter().position(|v| v.0 > 0).expect("a used row");
-        let v = p.laid.seg(seg)[y];
+        let y = p.cells.seg(seg).iter().position(|v| v.0 > 0).expect("a used row");
+        let v = p.cells.seg(seg)[y];
         let mut j = Journal::default();
         put_col(p, &mut j, col, y, Gl(v.0 + 1));
         witness_case(p, rd, "count", format!("the count of row {y} of the table of ranges + 1"), BALANCE_MSG, MODEL, j, false);

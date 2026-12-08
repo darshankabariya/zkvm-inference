@@ -1,10 +1,11 @@
-//! Milestone M18: the guest of a whole request (crates/tensor-model-guest) on synth-b (`tests/fixtures/`, 3
-//! layers, n_embd 24 of 3 heads of 8, d_mlp 40, a vocabulary of 48) at 8 + 8 tokens, the reply the integer
-//! model's, with SP1's permutation computed natively. The honest proof is accepted in SP1's executor with exit
-//! code 0, and its public values are the claim's bytes, C and the model's sizes; a run that stops before the end
-//! commits nothing; each tamper case of `tensor_model_prove::tamper::cases` is refused natively and in the guest,
-//! with exit code 1, no public values, and the case's message and file word for word. The cases on GPT-2 124M are
-//! the exit test's (scripts/m18-exit-test.sh).
+//! Milestones M18 and M19: the guest of a whole request (crates/tensor-model-guest) on synth-b
+//! (`tests/fixtures/`, 3 layers, n_embd 24 of 3 heads of 8, d_mlp 40, a vocabulary of 48) at 8 + 8 tokens, the
+//! reply the integer model's, with SP1's permutation computed natively, at the smallest piece, where the tables'
+//! sides have an argument of their own and domains are cut across arguments (M19). The honest proof is accepted
+//! in SP1's executor with exit code 0, and its public values are the claim's bytes, C and the model's sizes; a run
+//! that stops before the end commits nothing; each tamper case of `tensor_model_prove::tamper::cases` is refused
+//! natively and in the guest, with exit code 1, no public values, and the case's message and file word for word.
+//! The cases on GPT-2 124M are the exit test's (scripts/m19-exit-test.sh).
 //!
 //! A refused case shows that this change was refused, and nothing about changes that were not tried.
 //! Run with `--release`.
@@ -19,7 +20,7 @@ use tensor_model_prove::witness::{prepare, tables_of, RData};
 use tensor_verify::verifier::Stage;
 
 /// The cases made on synth-b: those of the proof, those of the claim, and those of the witness.
-const CASES: usize = 45;
+const CASES: usize = 47;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_request_is_accepted_and_each_case_refused_for_its_reason() {

@@ -72,7 +72,7 @@ file was made must be able to follow it.
 | `docs/` | research only: question, baseline, designs, prior art, choice of zkVM, open questions, sources, FAQ; `docs/figures/` from `model/figures.py` |
 | `specs/` | SPEC-0001 (the claim), SPEC-0002 (the check, Draft), SPEC-0003 (integer GPT-2), SPEC-0004 (integer Gemma 3, Draft). A change to any integer needs a new semantics identifier. |
 | `plan/` | `ROADMAP.md` (Now, Next, Later; the README's "Next" column summarises it, changed in the same pull request), `DECISIONS.md`, `ARCHITECTURE.md` (its "Data flow" numbers the guests' comments), `BUILD-PLAN.md` (a pointer to the milestone plans in git) |
-| `research/` | `log.md` (what was done and found, newest last), `evidence/` (readings of primary sources), `runs/` (one record per milestone exit test, M16's named `M16-cards.md`, plus `serving-time.md`, `M8-64x64.md`, `M12-full-requests.md`, `M15-q34-rerun.md`, `M15-review-rerun.md`, `M15-q35-rerun.md`, `M17-block.md`, `M18-model.md`, `adapter-rehearsal.md`, `rtx-pro-6000-gpt2.md`) |
+| `research/` | `log.md` (what was done and found, newest last), `evidence/` (readings of primary sources), `runs/` (one record per milestone exit test, M16's named `M16-cards.md`, plus `serving-time.md`, `M8-64x64.md`, `M12-full-requests.md`, `M15-q34-rerun.md`, `M15-review-rerun.md`, `M15-q35-rerun.md`, `M17-block.md`, `M18-model.md`, `M19-full.md`, `adapter-rehearsal.md`, `rtx-pro-6000-gpt2.md`) |
 | `model/` | the scripts that derive every figure from the records |
 | `convert/` | Python: converters, NumPy and float references, fidelity reports, the Python oracle of the check |
 | `crates/` | the Rust prover; `crates/README.md` describes it |
@@ -186,13 +186,15 @@ machine.
 ## Tests
 
 - `scripts/test-all.sh` runs every test, in 22 steps; `--quick` skips what needs the downloaded models or a proof,
-  and with them the exit tests of M14, M15, M17 and M18 (steps 19 to 22). Its first step runs every script under `model/`
+  and with them the exit tests of M14, M15, M17 and M19 (steps 19 to 22). Its first step runs every script under `model/`
   and the three `--check`s.
 - The exit tests and runs of the milestones are under `scripts/` (`m0-exit-test.sh` to `m5-exit-test.sh`,
   `m7-exit-test.sh`, `m10-exit-test.sh`, `m12-exit-test.sh`, `m13-runs.sh`, `m14-exit-test.sh`, `m15-exit-test.sh`,
-  `m17-exit-test.sh`, `m18-exit-test.sh`; `BUILDING.md` lists them all); run them on a clean tree, after
-  `scripts/m1-setup.sh` and `scripts/m10-setup.sh` (`m14-exit-test.sh` needs neither, `m15-exit-test.sh`,
-  `m17-exit-test.sh` and `m18-exit-test.sh` the first only). `scripts/m16-local.sh` checks the kit of
+  `m17-exit-test.sh`, `m18-exit-test.sh`, `m19-exit-test.sh`; `BUILDING.md` lists them all); run them on a clean
+  tree, after `scripts/m1-setup.sh` and `scripts/m10-setup.sh` (`m14-exit-test.sh` needs neither, `m15-exit-test.sh`,
+  `m17-exit-test.sh`, `m18-exit-test.sh` and `m19-exit-test.sh` the first only). `m18-exit-test.sh` runs at M18's
+  commit (`6e53dfc`) only: since M19 the whole request's exit test is `m19-exit-test.sh`, which needs free disk
+  space for its mapped files (`research/runs/M19-full.md` gives their size). `scripts/m16-local.sh` checks the kit of
   roadmap item 13 on the laptop (it needs clang), and rehearses `scripts/m16-gpu.sh` with stand-ins for the card's
   tools (`tests/m16/test_scripts.py`); `scripts/m16-gpu.sh` itself runs only on a rented card.
 - The slice's verifier and guest (`crates/tensor/verify`, `crates/tensor-guest`) are held by
@@ -207,11 +209,12 @@ machine.
   a new record (`research/runs/M17-block.md`, read by `model/m17_block.py`).
 - The whole request's verifier and guest (`crates/tensor/model`, `crates/tensor-model-guest`, and `crates/tensor/full`
   and `crates/tensor/verify`, which it reaches) are held by `crates/tensor/model-prove/tests/` (a whole request of
-  the synthetic models, its witness equal to `crates/model`'s, verified, a changed word at each place refused, the 45
-  tamper cases natively, the claim's bytes against `crates/claim`'s field by field) and
-  `crates/tensor-host/tests/model.rs` (the 45 cases in the guest, each for its reason). A moved line in them changes
-  the whole request's guest program and the lines its tamper cases record: after one, run `scripts/m18-exit-test.sh`
-  and write a new record (`research/runs/M18-model.md`, read by `model/m18_model.py`). A change in
+  the synthetic models at pieces that cut domains across lookup arguments, its witness equal to `crates/model`'s,
+  verified, a changed word at each place refused, the 47 tamper cases natively, the claim's bytes against
+  `crates/claim`'s field by field, the mapped store's proof equal to the one made in memory) and
+  `crates/tensor-host/tests/model.rs` (the 47 cases in the guest, each for its reason). A moved line in them changes
+  the whole request's guest program and the lines its tamper cases record: after one, run `scripts/m19-exit-test.sh`
+  and write a new record (`research/runs/M19-full.md`, read by `model/m19_full.py`). A change in
   `crates/tensor/full` or `crates/tensor/verify` changes this program too.
 - Build B's claim (`SPEC-0001`, section 10) is written in `crates/tensor/model/src/claim.rs`, and `crates/claim` is
   not changed for it: the test of `crates/tensor/model-prove` holds its bytes to `crates/claim`'s, field by field.
