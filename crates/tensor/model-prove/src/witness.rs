@@ -796,8 +796,12 @@ pub fn prepare_in(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir:
     let names: Vec<&'static str> = circ.ccols.iter().map(|c| c.name).collect();
     let logits_w;
     {
+        // A mapped store's files are written back, and their pages given back, after each stage (`Flush`).
+        let cells_flush = cells.flusher();
         let mut w = Wr { segs: cells.all_mut(), locs: &locs, cols: &tm0.cols, names: &names };
         let x0 = embedding(&mut w, &tm0, im, &tokens, &mut ys);
+        cells_flush.run();
+        ys.release();
         let as32 = |v: &[i64]| v.iter().map(|&x| x as i32).collect::<Vec<i32>>();
         if as32(&x0) != obs.emb {
             return Err("the embedding is not crates/model's".into());
@@ -805,12 +809,16 @@ pub fn prepare_in(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir:
         let mut x = x0;
         for l in 0..s.n_layer {
             let (x1, x2) = block(&mut w, &tm0, im, l, &x, &mut ys);
+            cells_flush.run();
+            ys.release();
             if as32(&x1) != obs.attn[l] || as32(&x2) != obs.mlp[l] {
                 return Err(format!("block {l}'s outputs are not crates/model's"));
             }
             x = x2;
         }
         logits_w = head_part(&mut w, &tm0, im, &x, reply, &mut ys)?;
+        cells_flush.run();
+        ys.release();
         let v = s.vocab;
         for t in 0..rn {
             let row = pn - 1 + t;
@@ -834,6 +842,8 @@ pub fn prepare_in(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir:
             }
         }
     }
+    cells.release();
+    ys.release();
     if !counts.problems.is_empty() {
         return Err(format!("the witness does not hold: {:?}", counts.problems));
     }
@@ -871,6 +881,7 @@ pub fn prepare_in(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir:
     cells.put(seg_of(tm.counts[Table::Exp as usize]), as_gl(&counts.exp));
     let used = |v: &[u64]| v.iter().filter(|&&c| c > 0).count();
     let used_rows = [used(&counts.range), used(&counts.gelu), exceptions, used(&counts.small), used(&counts.exp)];
+    cells.release();
     Ok(Prepared { tm, cells, locs, y: ys, prompt: prompt.to_vec(), reply: reply.to_vec(), logits: logits_w, exceptions, used_rows })
 }
 

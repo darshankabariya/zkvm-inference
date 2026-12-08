@@ -134,11 +134,51 @@ impl Mapping {
         unsafe { core::slice::from_raw_parts(self.ptr, self.len) }
     }
 
-    /// Tells the kernel that the mapping's pages need not stay in memory (they are in the file).
+    /// Writes the mapping's changed pages to the file and gives its pages back ([`Flush`]).
     pub fn release(&self) {
-        // SAFETY: the mapping's own range.
-        unsafe {
-            libc::madvise(self.ptr as *mut libc::c_void, self.len.max(1) * 8, libc::MADV_DONTNEED);
+        self.flush().run();
+    }
+
+    /// The mapping's range, for [`Flush::run`].
+    pub fn flush(&self) -> Flush {
+        Flush { ptr: self.ptr as *mut libc::c_void, bytes: self.len.max(1) * 8 }
+    }
+}
+
+/// A mapping's range, to write its changed pages to the file and give its pages back to the kernel, also while
+/// slices of it are borrowed (the witness writes through [`Store::all_mut`]). Milestone M19: the witness writes
+/// a full request's 31 GB faster than the kernel writes changed pages of a file back, and the kernel then makes
+/// room by compressing, and swapping out, other processes' memory; written back as it goes, and its pages
+/// given back, the prover's values leave memory at the disk's pace. `msync` with `MS_INVALIDATE` frees the
+/// range's pages on macOS once they are written; elsewhere it writes them, and the kernel keeps what it
+/// will. The values stay in the file, and a later read of them reads the file.
+#[derive(Clone, Copy)]
+pub struct Flush {
+    ptr: *mut libc::c_void,
+    bytes: usize,
+}
+
+// SAFETY: an address and a length; `run` changes no value in the range.
+unsafe impl Send for Flush {}
+unsafe impl Sync for Flush {}
+
+impl Flush {
+    /// Nothing to write: a store held in memory.
+    pub fn none() -> Flush {
+        Flush { ptr: core::ptr::null_mut(), bytes: 0 }
+    }
+
+    /// Writes the range's changed pages to the file, waits for them, and gives the range's pages back. Called
+    /// where no other thread writes to the range.
+    pub fn run(&self) {
+        if self.bytes == 0 {
+            return;
+        }
+        // SAFETY: a range mapped shared from a file, whole; msync writes its pages and frees them, and
+        // changes no value.
+        let r = unsafe { libc::msync(self.ptr, self.bytes, libc::MS_SYNC | libc::MS_INVALIDATE) };
+        if r != 0 {
+            panic!("writing the mapped file back: {}", std::io::Error::last_os_error());
         }
     }
 }
@@ -247,11 +287,17 @@ impl Store {
         self.map.is_some()
     }
 
-    /// Tells the kernel that the file's pages need not stay in memory.
+    /// Writes the file's changed pages to it and gives its pages back ([`Flush`]); nothing for a store held in
+    /// memory.
     pub fn release(&self) {
         if let Some(m) = &self.map {
             m.release();
         }
+    }
+
+    /// The file's range, to release it while its segments are borrowed ([`Flush`]).
+    pub fn flusher(&self) -> Flush {
+        self.map.as_ref().map_or(Flush::none(), |m| m.flush())
     }
 
     /// The vector of the segments laid out by `lay`, held (for a small one: the tests, the tamper cases).

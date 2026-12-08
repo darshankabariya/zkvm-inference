@@ -535,6 +535,8 @@ pub fn prove_circuit<P: Perm16 + Default + Sync>(
         let (tp, tq) = tree_leaves(circ, &shapes, arg, &tree, cr, wr, y, pubs, gamma, eps, &dpow);
         leaves_time += t0.elapsed();
         let want: Vec<(u32, usize)> = arg.looks.iter().map(|&(d, l)| tree.find(Leaf::Look(d, l))).collect();
+        csrc.release();
+        y.release();
         let (z, got) = gkr(cx, &format!("gkr{a}"), tp, tq, &want, strict);
         for (&(d, l), &(p, q)) in arg.looks.iter().zip(&got) {
             looks[d][l] = (p, q.add(tag_of(eps, shapes[d].tables[l])));
@@ -639,6 +641,8 @@ pub fn prove_circuit<P: Perm16 + Default + Sync>(
             }
         }
     }
+    csrc.release();
+    y.release();
     lap(PHASES[3], &mut times);
 
     // 4. The products.
@@ -652,6 +656,7 @@ pub fn prove_circuit<P: Perm16 + Default + Sync>(
         let (s, b) = sb.split_at(prod.k as usize);
         claims.product(circ, p, s, b, &out, &av, &bv);
     }
+    csrc.release();
     lap(PHASES[4], &mut times);
 
     // 5. The batching: the tables' claims after the domains' and the products'.
@@ -663,6 +668,7 @@ pub fn prove_circuit<P: Perm16 + Default + Sync>(
     cx.w.mark("batch");
     assert!(csrc.n() == lay_c.n && rsrc.n() == lay_r.n, "the vectors of the layouts");
     let (rho_c, y_c) = batch(cx, csrc, &claims_c, strict, params.hold);
+    csrc.release();
     cx.w.mark("batch.weights");
     let (rho_r, y_r) = batch(cx, rsrc, &claims_r, strict, params.hold);
     drop((claims_c, claims_r));
@@ -670,6 +676,7 @@ pub fn prove_circuit<P: Perm16 + Default + Sync>(
 
     // 6, 7. The openings.
     open(cx, com, csrc, &rho_c, y_c, params.queries, "request", strict);
+    csrc.release();
     lap(PHASES[6], &mut times);
     open(cx, rcom, rsrc, &rho_r, y_r, params.queries, "weights", strict);
     lap(PHASES[7], &mut times);
@@ -713,6 +720,7 @@ pub fn prove<P: Perm16 + Default + Sync>(p: &Prepared, rd: &RData, rcom: &Com, r
     let lay = circ.request_layout();
     let csrc = Segments::new(&p.cells, &lay);
     let com = commit::<P>(&csrc);
+    csrc.release();
     let c = com.root();
     let commit_time = clock.elapsed();
     let mut cx = Ctx { t: Sponge::new(P::default()), w: Writer::default() };

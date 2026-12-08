@@ -32,6 +32,8 @@ pub trait Columns: Sync {
     fn cols(&self) -> usize;
     /// Column `c`'s 2^h values.
     fn col(&self, c: usize) -> Vec<Gl>;
+    /// Gives back the pages of a mapped store the columns are read from (`Store::release`), between phases.
+    fn release(&self) {}
 }
 
 /// A vector held whole.
@@ -109,6 +111,9 @@ impl Columns for Segments<'_> {
             unsafe { core::ptr::copy_nonoverlapping(v.as_ptr(), dst.0.add(at), n) };
         });
         out
+    }
+    fn release(&self) {
+        self.store.release();
     }
 }
 
