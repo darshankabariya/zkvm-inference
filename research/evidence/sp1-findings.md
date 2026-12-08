@@ -1566,3 +1566,29 @@ gives commit `d83ed91`.
   circuit version, `v6.1.0` for SP1 6.10.0, and SP1's verifier accepts a proof only if that version is its own. The
   crates' version is the one `Cargo.lock` pins, `=6.10.0`. `model/m20_card.py` requires `v6.1.0` since this
   reading. This is not a security property: the version is a string the proof carries.
+
+### H23. The guest's two allocators, and SP1's profiler of a guest's cycles (milestone M24)
+
+Read on 8 Dec 2026, for roadmap item 18, in the crates of release 6.10.0 as cargo's registry holds them
+(`.cargo_vcs_info.json` of `sp1-zkvm` gives commit `d83ed91`).
+
+| File (crate) | SHA-256 | Lines | What was read |
+|---|---|---|---|
+| `sp1-zkvm` 6.10.0, `Cargo.toml` | `7c37cbb367fd1daa5d37c6590eba5d62913b9ed2d32d83a2d8c388eff9bd433b` | 37 | the feature `bump`, off by default, with no dependency of its own |
+| `sp1-zkvm` 6.10.0, `src/allocators/mod.rs` | `20be62be4ddb6308eb8fdddab6b472f8f094fcc3ca1a32d1e06ae8510da6242c` | all | with `bump` the module `bump` is the allocator; without it, `embedded` |
+| `sp1-zkvm` 6.10.0, `src/allocators/embedded.rs` | `7e01cf449e5c1fb25d4e0960fbb45d1e880e622c3c76d7ead27c1defd7044b1e` | all | the default: `embedded_alloc::TlsfHeap`, which allocates and frees; a region at the top of memory is kept for the inputs |
+| `sp1-zkvm` 6.10.0, `src/allocators/bump.rs` | `e33f20f777e99031a0a08d40b34ce8c8f11a16c861fd05fdcef3b8dfb685855d` | all | `alloc` is `sys_alloc_aligned`; `dealloc` does nothing |
+| `sp1-zkvm` 6.10.0, `src/syscalls/memory.rs` | `95d550307439b621238c8d4f23ec87d30d6b68180b4d3a11f30911e7369339d5` | 15 to 55 | with `bump`, `sys_alloc_aligned` moves one pointer up from the end of the program, and panics with "Memory limit exceeded" past `MAXIMUM_MEMORY_SIZE` |
+| `sp1-zkvm` 6.10.0, `src/lib.rs` | `c3fa0eee3e084d9feb192b9d03dfe77c3b98023c2f28c754a0cb39a7a0f59bb0` | 72 to 142, 181 to 185, 225 to 226 | with `bump` an input is read into memory the allocator gives; without it, into the reserved region. The heap's end is `MAXIMUM_MEMORY_SIZE` with `bump` |
+| `sp1-core-executor` 6.10.0, `src/minimal/arch/portable/mod.rs` | `390d9e04696147ac741f2d1cb8a1d8f77fab4d0f6a29d4768d6fdbb852e5cc0f` | 486 to 505 | with the feature `profiling`, the variable `TRACE_FILE` makes the executor write a trace of sampled cycles by function, one sample every `TRACE_SAMPLE_RATE` cycles |
+
+- **Consequence for M24:** `crates/tensor-model-guest` takes `sp1-zkvm` with the feature `bump`. Nothing the guest
+  allocates is given back, so its memory grows with the statement; a run past SP1's memory panics and gives no proof.
+  The guest's runs on GPT-2 124M's full request ended, at pieces of 2^25 and 2^28; how much memory they took was not
+  measured. The two recorded guests and the slice's and the block's guests keep the default allocator.
+- **The profiler** was used once, in a build of `crates/tensor-host` with `sp1-sdk`'s feature `profiling` turned on
+  in a temporary change that was not committed, on M20's proof, one sample every 2,000 cycles: about three tenths of
+  the samples were inside the default allocator. That is what pointed at the allocator; it is a sampled profile
+  read once and not a figure of a record. The measurement is the trial of `research/runs/M24-guest.md`: 190,778,784
+  PGU reported with the default allocator and 150,963,988 with `bump`, the rest of the guest the same.
+- The feature `experimental` of SP1's crates stays off; `bump` and `profiling` are other features.

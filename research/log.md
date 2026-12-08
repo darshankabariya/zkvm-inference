@@ -3417,3 +3417,41 @@ M20's exit test passed again on one rented L40S with the lookups' inputs read on
 - **Documents.** The record; `RESULTS.md` (M23's section and row); the roadmap (item 17 done); the note (section
   13); `docs/05-open-questions.md` (Q26); `BUILDING.md`, `CLAUDE.md`. The README's row of stage 4 is the
   maintainer's to change; it is not changed here.
+
+## 8 Dec 2026, night: milestone M24, a lighter verifier of the whole request in SP1's guest (roadmap item 18)
+
+The whole request's verifier does less work in SP1's guest, with the proof's bytes and what is checked unchanged
+(`research/runs/M24-guest.md`; `python3 -I model/m24_guest.py`).
+
+- **Measured: 150,963,988 PGU reported on the card's proof, where M19's guest gave 238,388,162.** With the input
+  rows 159,705,017 PGU against 247,129,191 (derived), in the form of one tree a lookup argument at a piece of 2^28.
+  SP1's compressed proof of the guest's run took 29.369 s on the L40S of M22's record; M20's took 43.179 s on
+  another machine with an L40S (the controls 1.645 s and 1.604 s).
+- **Found first: where the guest's cycles went.** SP1's profiler, in a temporary build, showed about three tenths of
+  the sampled cycles in the guest's default allocator (`research/evidence/sp1-findings.md`, H23). The rest of the
+  search read the verifier's own code for work done twice.
+- **Decided here: a lighter verifier, not fewer lookup arguments.** Item 18 named both. Fewer arguments would
+  change the statement, the prover on the card and the proof's bytes, for a stage that is 19,852,327 PGU of the
+  reported gas; the four changes kept took 87,424,174 PGU off it with the proof unchanged (derived), so the card's
+  runs of items 16 and 17 could go on with one proof. The form and the count of the lookup arguments stay as M20
+  measured them: 27 arguments and one sumcheck of a cut domain at a piece of 2^28.
+- **Decided here: the bump allocator, in this guest only.** It never frees, so the guest's memory grows with the
+  statement; the full request's runs ended at both pieces. The slice's and the block's guests keep SP1's default
+  allocator, so their programs are those of M15's and M17's records.
+- **Decided here: the batching is copied, not changed in place.** `crates/tensor/verify` is the slice's and the
+  block's verifier too: a changed line there would change their two guest programs and need M15's and M17's exit
+  tests again. The whole request's verifier has its own copy with the kept points; a change to one is made in both
+  (`CLAUDE.md`).
+- **Tried and kept as trials:** the list of kept points at 4, 16 and 64 in place of 8 gives 156,012,586,
+  151,925,924 and 156,710,380 PGU; 8 is the least of the four. Each change taken out alone: 190,778,784 without the
+  bump allocator, 170,022,514 without the kept points, 159,508,291 without the tables of the public inputs,
+  161,386,225 without the copied boxes.
+- **The exit test** (`scripts/m19-exit-test.sh`, 3,242 s, exit code 0) passed with the new guest program (857,296
+  bytes, SHA-256 `aecc1086…1371`). Its 47 tamper cases were each refused natively and in the guest for its reason,
+  which shows that these changes were refused, and nothing about changes that were not tried. Neither recorded
+  program changed; the tests that hold them to their `program.txt` pass.
+- **Not a stop rule:** no change under `crates/guest`, `crates/guest-gemma3`, `crates/model`, `crates/gemma3`,
+  `crates/claim` or `crates/check` was needed.
+- **Documents.** The record; `RESULTS.md` (M24's section and row); the roadmap (item 18 done); the note (section
+  13); `docs/05-open-questions.md` (Q25); `research/evidence/sp1-findings.md` (H23); `crates/README.md`;
+  `BUILDING.md`, `CLAUDE.md`. The README's row of stage 4 is the maintainer's to change; it is not changed here.

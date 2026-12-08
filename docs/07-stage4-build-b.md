@@ -1329,3 +1329,20 @@ tables' rows 98.608 s, the trees' leaves 91.458 s and the commitment 15.966 s (d
 of the commitment and of the openings (22.923 s), the witness's cells and the products' outputs (23.263 s), the
 forward pass (4.846 s) and the products' sumchecks (4.615 s), which stay on the CPUs. The serving time is of another
 machine with an L40S, as for M20; the multiple is of one request proved alone, on 512 + 512 tokens.
+
+### What M24 found
+
+Milestone M24 makes the whole request's verifier do less work in SP1's guest, with the proof's bytes and what is
+checked unchanged ([`../research/runs/M24-guest.md`](../research/runs/M24-guest.md);
+`python3 -I model/m24_guest.py`). Four changes: SP1's bump allocator in the guest; the batching with a list of the
+last 8 points it expanded; the public inputs that are one-hot, a comparison or a shift read from one table of the
+point; and the boxes of columns of one shape made once. On the card's proof (a piece of 2^28, one tree a lookup
+argument, 27 arguments and one sumcheck of a cut domain) SP1's executor reports 150,963,988 PGU where M19's guest
+gave 238,388,162 (measured); with the input rows that is 159,705,017 PGU against 247,129,191, 0.646 of it, and 0.53 of
+D-024's line in that form and at that piece, where M19's guest was at 0.82 (derived). SP1's compressed proof of the
+guest's run took 29.369 s on the L40S of M22's record, where M20's took 43.179 s on another machine with an L40S
+(measured; the controls 1.645 s and 1.604 s). The exit test of the whole request passed again on the laptop with the
+new guest program, and its 47 tamper cases were each refused for its reason: this shows that these changes were
+refused, and nothing about changes that were not tried. Fewer lookup arguments, the other way item 18 named, was not
+taken: that stage is 19,852,327 PGU of the reported gas, and it would change the statement and the proof. The bump
+allocator never frees: a larger statement could run out of the guest's memory, which was not measured.

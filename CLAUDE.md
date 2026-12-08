@@ -72,7 +72,7 @@ file was made must be able to follow it.
 | `docs/` | research only: question, baseline, designs, prior art, choice of zkVM, open questions, sources, FAQ; `docs/figures/` from `model/figures.py` |
 | `specs/` | SPEC-0001 (the claim), SPEC-0002 (the check, Draft), SPEC-0003 (integer GPT-2), SPEC-0004 (integer Gemma 3, Draft). A change to any integer needs a new semantics identifier. |
 | `plan/` | `ROADMAP.md` (Now, Next, Later; the README's "Next" column summarises it, changed in the same pull request), `DECISIONS.md`, `ARCHITECTURE.md` (its "Data flow" numbers the guests' comments), `BUILD-PLAN.md` (a pointer to the milestone plans in git) |
-| `research/` | `log.md` (what was done and found, newest last), `evidence/` (readings of primary sources), `runs/` (one record per milestone exit test, M16's named `M16-cards.md`, plus `serving-time.md`, `M8-64x64.md`, `M12-full-requests.md`, `M15-q34-rerun.md`, `M15-review-rerun.md`, `M15-q35-rerun.md`, `M17-block.md`, `M18-model.md`, `M19-full.md`, `M20-card.md`, `M21-card.md`, `M22-card.md`, `M23-card.md`, `adapter-rehearsal.md`, `rtx-pro-6000-gpt2.md`) |
+| `research/` | `log.md` (what was done and found, newest last), `evidence/` (readings of primary sources), `runs/` (one record per milestone exit test, M16's named `M16-cards.md`, plus `serving-time.md`, `M8-64x64.md`, `M12-full-requests.md`, `M15-q34-rerun.md`, `M15-review-rerun.md`, `M15-q35-rerun.md`, `M17-block.md`, `M18-model.md`, `M19-full.md`, `M20-card.md`, `M21-card.md`, `M22-card.md`, `M23-card.md`, `M24-guest.md`, `adapter-rehearsal.md`, `rtx-pro-6000-gpt2.md`) |
 | `model/` | the scripts that derive every figure from the records |
 | `convert/` | Python: converters, NumPy and float references, fidelity reports, the Python oracle of the check |
 | `crates/` | the Rust prover; `crates/README.md` describes it |
@@ -187,6 +187,10 @@ the guest's file and the hash of its verifying key; a proof verifies only agains
   the figure for one instance an argument as the form the slice's verifier runs since Q35 (one tree; a full
   request's is projected, its segments at the leaves priced by an assumption), and beside it the two forms the
   slice's code gave before Q35. Never write that the gas is under D-024's line without the form.
+- The whole request's verifier's gas measured since M24 (159,705,017 PGU with the input rows) is of the card's
+  proof of GPT-2 124M's full request, in the form of one tree a lookup argument at a piece of 2^28: quote it with
+  the form and the piece. It is SP1's executor's estimate, not a proving time: set it beside SP1's step only where
+  both were measured, and beside M20's or M21's step with the two machines' controls.
 - The stop rule on the guest's units is read on the units M14 measured. The fold's 3.54 is over a price of the note,
   not over a unit of M14.
 
@@ -231,8 +235,13 @@ machine.
   `crates/claim`'s field by field, the mapped store's proof equal to the one made in memory) and
   `crates/tensor-host/tests/model.rs` (the 47 cases in the guest, each for its reason). A moved line in them changes
   the whole request's guest program and the lines its tamper cases record: after one, run `scripts/m19-exit-test.sh`
-  and write a new record (`research/runs/M19-full.md`, read by `model/m19_full.py`). A change in
+  and write a new record (the last is `research/runs/M24-guest.md`, read by `model/m19_full.py` when given its path
+  and by `model/m24_guest.py`; `research/runs/M19-full.md` keeps M19's program and figures). A change in
   `crates/tensor/full` or `crates/tensor/verify` changes this program too.
+- Since M24 the whole request's guest takes the feature `bump` of `sp1-zkvm` (an allocator that never frees), and
+  its verifier batches with its own copy of the batching (`crates/tensor/model/src/verify.rs`, `KEPT`); the slice's
+  and the block's guests keep SP1's default allocator and `crates/tensor/verify`'s batching, and their programs are
+  those of M15's and M17's records. A change to the batching of `crates/tensor/verify` is made in the copy too.
 - Build B's claim (`SPEC-0001`, section 10) is written in `crates/tensor/model/src/claim.rs`, and `crates/claim` is
   not changed for it: the test of `crates/tensor/model-prove` holds its bytes to `crates/claim`'s, field by field.
 - `cargo test` in the top-level workspace runs with overflow checks; `(cd crates/sp1 && cargo test --release)` runs
