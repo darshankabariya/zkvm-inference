@@ -4,14 +4,21 @@
 //! streamed for one round (the default) and for most of its rounds (a small `hold`), with the host's table always
 //! and the card's too under the feature `cuda`; and on GPT-2 124M's request of 16 + 16 tokens at a piece of 2^22
 //! where `out/gpt2-int.bin` exists, with the host's table, or under the feature `cuda` with the card's alone. The
-//! permutation is the stand-in (`TestPerm`): the passes are generic over it. No security claim.
+//! permutation is the stand-in (`TestPerm`): the passes are generic over it.
+//!
+//! Milestone M22: each table's engine is run three ways, and each gives the CPU prover's proof: the host lays the
+//! domains' inputs out (`Lay::Host`, milestone M20's way); the card reads them from the columns it holds
+//! (`Lay::Card`); and the card also counts the uses of the tables' rows for the witness, from the cells' segments
+//! it is given, and makes the commitment's columns from them. The witness it counts must be the CPU's, cell for
+//! cell. On the synthetic models one table is run once more with every function timed (`profile::timed`), each
+//! waiting for the card: the proof is the same again. No security claim.
 use intgpt2_model::{greedy, Direct, Model};
-use tensor_card::engine::CardEngine;
-use tensor_card::Table;
+use tensor_card::engine::{CardEngine, Lay};
+use tensor_card::{profile, Table};
 use tensor_model::circuit::PIECE_MAX;
 use tensor_model_prove::engine::Cpu;
 use tensor_model_prove::prover::{commit_r, prove_with, Params, Proof};
-use tensor_model_prove::witness::{prepare, Prepared, RData};
+use tensor_model_prove::witness::{prepare, prepare_with, Prepared, RData};
 use tensor_verify::sponge::stand_in::TestPerm;
 
 fn root() -> String {
@@ -53,9 +60,36 @@ fn tables() -> Vec<(&'static str, &'static Table)> {
     t
 }
 
-/// The CPU's proof of the request and each table's, compared word for word.
+/// Before a test's first call of a table: the host's table fills its buffers with a pattern, as a card's memory
+/// holds what was there before; and on a card the tests take turns, as the prover is the card's one caller (until
+/// milestone M22 the two ran at once there, and the card's table kept its scratch buffers for one caller).
+fn turn() -> Option<std::sync::MutexGuard<'static, ()>> {
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    tensor_card::host_poison(true);
+    cfg!(feature = "cuda").then(|| TURN.lock().unwrap_or_else(|e| e.into_inner()))
+}
+
+/// The three ways an engine is run: who lays the inputs out, and whether the engine counts for the witness.
+const WAYS: [(&str, Lay, bool); 3] =
+    [("the host's layout", Lay::Host, false), ("the card's layout", Lay::Card, false), ("the card's layout and count", Lay::Card, true)];
+
+/// The witness an engine counted is the CPU's: every cell, every product's output, the exceptions and the rows used.
+fn same_witness(a: &Prepared, b: &Prepared, what: &str) {
+    assert_eq!(a.cells.len(), b.cells.len(), "{what}: the segments");
+    for s in 0..a.cells.len() {
+        assert!(a.cells.seg(s) == b.cells.seg(s), "{what}: segment {s} of the cells is not the CPU's");
+    }
+    for s in 0..a.y.len() {
+        assert!(a.y.seg(s) == b.y.seg(s), "{what}: a product's output is not the CPU's");
+    }
+    assert_eq!((a.exceptions, a.used_rows, a.tm.dims.log_e), (b.exceptions, b.used_rows, b.tm.dims.log_e), "{what}: the exceptions and the rows used");
+}
+
+/// The CPU's proof of the request and each table's, each of `ways`, compared word for word; `timed` names a table
+/// that is run once more with its functions timed.
+#[allow(clippy::too_many_arguments)]
 fn same(bytes: &[u8], prompt: &[u32], r_len: usize, pieces: &[Option<u32>], holds: &[Option<u32>],
-        tables: &[(&'static str, &'static Table)]) -> usize {
+        tables: &[(&'static str, &'static Table)], ways: &[(&str, Lay, bool)], timed: Option<&'static str>) -> usize {
     let im = Model::new(bytes).expect("a valid model");
     let rd = RData::new(bytes, &im).expect("R");
     let reply = greedy(&im, prompt, r_len, &mut Direct).expect("the greedy reply");
@@ -71,11 +105,32 @@ fn same(bytes: &[u8], prompt: &[u32], r_len: usize, pieces: &[Option<u32>], hold
                 params.hold = *h;
             }
             let cpu = prove_with::<TestPerm, Cpu>(&prepared, &rd, &rcom, &root, &params, &mut Cpu);
+            let mut runs: Vec<(&str, &'static Table, &str, Lay, bool)> = Vec::new();
             for &(name, t) in tables {
-                let mut eng = CardEngine::new(t);
-                let got = prove_with::<TestPerm, CardEngine>(&prepared, &rd, &rcom, &root, &params, &mut eng);
+                for &(way, lay, counts) in ways {
+                    runs.push((name, t, way, lay, counts));
+                }
+                if timed == Some(name) {
+                    profile::wait(true);
+                    runs.push((name, profile::timed(t), "every function timed", Lay::Card, true));
+                }
+            }
+            for (name, t, way, lay, counts) in runs {
+                // Shown when the test fails: the run that did.
+                println!("the {name}'s table, {way}: {} + {r_len} tokens, piece {piece:?}, hold {hold:?}", prompt.len());
+                let mut eng = CardEngine::with(t, lay);
+                let own;
+                let witness = if counts {
+                    own = prepare_with(&im, &rd, prompt, &reply, None, &mut eng).expect("the witness holds");
+                    same_witness(&own, &prepared, &format!("the {name}'s table, {way}"));
+                    assert_eq!(eng.recounted, 0, "the {name}'s table: the card's count holds on every domain");
+                    &own
+                } else {
+                    &prepared
+                };
+                let got = prove_with::<TestPerm, CardEngine>(witness, &rd, &rcom, &root, &params, &mut eng);
                 if let Some((at, mark)) = first_difference(&cpu, &got) {
-                    panic!("the {name}'s table: the proof at a piece of 2^{piece}, hold {hold:?}, differs from the CPU's at word {at}, after mark {mark}");
+                    panic!("the {name}'s table, {way}: the proof at a piece of 2^{piece}, hold {hold:?}, differs from the CPU's at word {at}, after mark {mark}");
                 }
                 assert_eq!(cpu.marks, got.marks, "the marks");
                 assert_eq!(cpu.c, got.c, "the request's root");
@@ -88,6 +143,7 @@ fn same(bytes: &[u8], prompt: &[u32], r_len: usize, pieces: &[Option<u32>], hold
 
 #[test]
 fn the_tables_passes_give_the_cpus_proof_on_the_synthetic_models() {
+    let _turn = turn();
     let mut n = 0;
     for (file, p, r) in [("synth-a.bin", 4, 4), ("synth-b.bin", 8, 8), ("synth-b.bin", 1, 1)] {
         let bytes = fixture(file);
@@ -100,15 +156,23 @@ fn the_tables_passes_give_the_cpus_proof_on_the_synthetic_models() {
             let prepared = prepare(&im, &rd, &prompt, &reply).expect("the witness holds");
             [None, Some(sides_piece(&prepared))]
         };
-        n += same(&bytes, &tokens(p, vocab), r, &pieces, &[None, Some(2)], &tables());
+        // The last table is the one timed: the card's on a card.
+        let timed = tables().last().map(|t| t.0);
+        n += same(&bytes, &tokens(p, vocab), r, &pieces, &[None, Some(2)], &tables(), &WAYS, timed);
     }
-    assert_eq!(n, 12 * tables().len(), "every request, piece, hold and table compared");
+    assert_eq!(n, 12 * (WAYS.len() * tables().len() + 1), "every request, piece, hold, table and way compared");
+    let report = profile::report();
+    for f in ["gather_in", "collect", "zero_round", "leaves", "encode"] {
+        assert!(report.iter().any(|r| r.1 == f && r.2 > 0), "the timed table counted calls of {f}");
+    }
+    assert!(report.iter().all(|r| profile::SCOPES.contains(&r.0)), "each under a scope");
 }
 
 /// GPT-2 124M's request of 16 + 16 tokens at a piece of 2^22, the size of M19's tamper cases: where the integer
 /// weights file exists (`scripts/m1-setup.sh`), as `tests/requests/gpt2-16x16.txt` gives it.
 #[test]
 fn the_tables_passes_give_the_cpus_proof_on_gpt2_at_16_and_16() {
+    let _turn = turn();
     let path = format!("{}/out/gpt2-int.bin", root());
     let Ok(bytes) = std::fs::read(&path) else {
         eprintln!("skipped: no {path}");
@@ -123,8 +187,10 @@ fn the_tables_passes_give_the_cpus_proof_on_gpt2_at_16_and_16() {
     // (scripts/m20-local.sh), and a proof of GPT-2 made with it takes the card's machine minutes of its CPUs.
     let ts: Vec<(&'static str, &'static Table)> =
         tables().into_iter().filter(|&(name, _)| !cfg!(feature = "cuda") || name == "card").collect();
-    let n = same(&bytes, &prompt, reply.len(), &[Some(22)], &[None], &ts);
-    assert_eq!(n, ts.len());
+    // The host's layout as milestone M20 ran it, and the card's with its count: the second holds the first's reads.
+    let ways = [WAYS[0], WAYS[2]];
+    let n = same(&bytes, &prompt, reply.len(), &[Some(22)], &[None], &ts, &ways, None);
+    assert_eq!(n, ways.len() * ts.len());
 }
 
 /// The prompt and the reply of a request file: its lines `prompt` and `reply`, token ids separated by spaces (as

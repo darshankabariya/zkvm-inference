@@ -1,0 +1,316 @@
+//! The time of each of a table's functions, for the record of where a card's time goes (milestone M22). [`timed`]
+//! gives a table whose every function calls the table it wraps, waits for the card's work when asked to (a card's
+//! functions return once their work is queued, so without the wait a function's time is the time of whichever
+//! later call waits for it), and adds the time to the function's total under the scope the engine set
+//! ([`scope`]). The functions and their arguments are the wrapped table's, so the proof is the same word for word
+//! (tests/engine.rs). One table is wrapped in a process. No security claim.
+use core::ffi::c_void;
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::Relaxed};
+use std::sync::OnceLock;
+use std::time::Instant;
+
+use crate::{CBox, CCounts, CGather, CLIn, CZIn, CardKind, Table};
+
+/// The table's functions, in its order.
+pub const FUNCS: [&str; 29] = ["alloc", "free", "put", "get", "copy", "fill2", "widen", "narrow", "fold", "fold_base", "eq_table", "add_eq", "add_at", "up", "gkr_round", "product_round", "product_round_base", "zero_round", "leaves", "encode", "encode2", "sha_init", "sha_rows", "axpy_base", "fold_layer", "gather", "gather_in", "collect", "zero"];
+
+/// The scopes the engine sets: the witness's count, then the prover's phases as `tensor_model_prove::prover::PHASES`
+/// names them, the two openings together.
+pub const SCOPES: [&str; 7] = ["witness", "commitment", "trees' leaves", "lookup arguments", "zero-checks", "batching", "openings"];
+
+static INNER: OnceLock<&'static Table> = OnceLock::new();
+static WAIT: AtomicBool = AtomicBool::new(false);
+static SCOPE: AtomicUsize = AtomicUsize::new(0);
+#[allow(clippy::declare_interior_mutable_const)]
+const ZERO: AtomicU64 = AtomicU64::new(0);
+static NANOS: [AtomicU64; SCOPES.len() * FUNCS.len()] = [ZERO; SCOPES.len() * FUNCS.len()];
+static CALLS: [AtomicU64; SCOPES.len() * FUNCS.len()] = [ZERO; SCOPES.len() * FUNCS.len()];
+
+fn inner() -> &'static Table {
+    INNER.get().expect("a table is wrapped before its functions are called")
+}
+
+#[inline(always)]
+fn done(f: usize, from: Instant) {
+    if WAIT.load(Relaxed) {
+        crate::sync();
+    }
+    let k = SCOPE.load(Relaxed) * FUNCS.len() + f;
+    NANOS[k].fetch_add(from.elapsed().as_nanos() as u64, Relaxed);
+    CALLS[k].fetch_add(1, Relaxed);
+}
+
+/// The scope the next calls are counted under: an index of [`SCOPES`].
+pub fn scope(s: usize) {
+    SCOPE.store(s, Relaxed);
+}
+
+/// Whether each function waits for the card's work before its time is taken.
+pub fn wait(on: bool) {
+    WAIT.store(on, Relaxed);
+}
+
+/// Sets every total to zero.
+pub fn reset() {
+    for k in 0..NANOS.len() {
+        NANOS[k].store(0, Relaxed);
+        CALLS[k].store(0, Relaxed);
+    }
+}
+
+/// Each function's calls and seconds under each scope, those called at least once.
+pub fn report() -> Vec<(&'static str, &'static str, u64, f64)> {
+    let mut out = Vec::new();
+    for (s, scope) in SCOPES.iter().enumerate() {
+        for (f, func) in FUNCS.iter().enumerate() {
+            let k = s * FUNCS.len() + f;
+            let calls = CALLS[k].load(Relaxed);
+            if calls > 0 {
+                out.push((*scope, *func, calls, NANOS[k].load(Relaxed) as f64 / 1e9));
+            }
+        }
+    }
+    out
+}
+
+unsafe extern "C" fn p_alloc(a: u64) -> *mut c_void {
+    let t0 = Instant::now();
+    let out = (inner().alloc)(a);
+    done(0, t0);
+    out
+}
+
+unsafe extern "C" fn p_free(a: *mut c_void) {
+    let t0 = Instant::now();
+    let out = (inner().free)(a);
+    done(1, t0);
+    out
+}
+
+unsafe extern "C" fn p_put(a: *mut c_void, b: *const c_void, c: u64) {
+    let t0 = Instant::now();
+    let out = (inner().put)(a, b, c);
+    done(2, t0);
+    out
+}
+
+unsafe extern "C" fn p_get(a: *mut c_void, b: *const c_void, c: u64) {
+    let t0 = Instant::now();
+    let out = (inner().get)(a, b, c);
+    done(3, t0);
+    out
+}
+
+unsafe extern "C" fn p_copy(a: *mut c_void, b: *const c_void, c: u64) {
+    let t0 = Instant::now();
+    let out = (inner().copy)(a, b, c);
+    done(4, t0);
+    out
+}
+
+unsafe extern "C" fn p_fill2(a: *mut u64, b: u64, c: u64, d: u64) {
+    let t0 = Instant::now();
+    let out = (inner().fill2)(a, b, c, d);
+    done(5, t0);
+    out
+}
+
+unsafe extern "C" fn p_widen(a: *mut u64, b: *const c_void, c: u32, d: u64) {
+    let t0 = Instant::now();
+    let out = (inner().widen)(a, b, c, d);
+    done(6, t0);
+    out
+}
+
+unsafe extern "C" fn p_narrow(a: *mut u32, b: *const u64, c: u64) -> u32 {
+    let t0 = Instant::now();
+    let out = (inner().narrow)(a, b, c);
+    done(7, t0);
+    out
+}
+
+unsafe extern "C" fn p_fold(a: *const u64, b: u64, c: *const u64, d: *mut u64) {
+    let t0 = Instant::now();
+    let out = (inner().fold)(a, b, c, d);
+    done(8, t0);
+    out
+}
+
+unsafe extern "C" fn p_fold_base(a: *const c_void, b: u32, c: u64, d: *const u64, e: *mut u64) {
+    let t0 = Instant::now();
+    let out = (inner().fold_base)(a, b, c, d, e);
+    done(9, t0);
+    out
+}
+
+unsafe extern "C" fn p_eq_table(a: *const u64, b: u32, c: *mut u64) {
+    let t0 = Instant::now();
+    let out = (inner().eq_table)(a, b, c);
+    done(10, t0);
+    out
+}
+
+unsafe extern "C" fn p_add_eq(a: *mut u64, b: *const u64, c: u32, d: *const u64) {
+    let t0 = Instant::now();
+    let out = (inner().add_eq)(a, b, c, d);
+    done(11, t0);
+    out
+}
+
+unsafe extern "C" fn p_add_at(a: *mut u64, b: u64, c: *const u64) {
+    let t0 = Instant::now();
+    let out = (inner().add_at)(a, b, c);
+    done(12, t0);
+    out
+}
+
+unsafe extern "C" fn p_up(a: *const u64, b: *const u64, c: u64, d: *mut u64, e: *mut u64) {
+    let t0 = Instant::now();
+    let out = (inner().up)(a, b, c, d, e);
+    done(13, t0);
+    out
+}
+
+unsafe extern "C" fn p_gkr_round(a: *const u64, b: u64, c: *const u64, d: *const u64, e: *const u64, f: *const u64, g: *const u64, h: *mut u64) {
+    let t0 = Instant::now();
+    let out = (inner().gkr_round)(a, b, c, d, e, f, g, h);
+    done(14, t0);
+    out
+}
+
+unsafe extern "C" fn p_product_round(a: *const u64, b: *const u64, c: u64, d: *mut u64) {
+    let t0 = Instant::now();
+    let out = (inner().product_round)(a, b, c, d);
+    done(15, t0);
+    out
+}
+
+unsafe extern "C" fn p_product_round_base(a: *const c_void, b: u32, c: *const u64, d: u64, e: *mut u64) {
+    let t0 = Instant::now();
+    let out = (inner().product_round_base)(a, b, c, d, e);
+    done(16, t0);
+    out
+}
+
+unsafe extern "C" fn p_zero_round(a: *const CardKind, b: u32, c: *const CZIn, d: *const CZIn, e: *const u64, f: u64, g: u32, h: *const u64, i: u32, j: *const u64, k: *const u64, l: *mut u64) {
+    let t0 = Instant::now();
+    let out = (inner().zero_round)(a, b, c, d, e, f, g, h, i, j, k, l);
+    done(17, t0);
+    out
+}
+
+unsafe extern "C" fn p_leaves(a: *const CardKind, b: u32, c: *const CLIn, d: *const CLIn, e: u64, f: u32, g: *const u64, h: *const u64, i: *const u64, j: *const u64, k: *mut u64, l: *mut u64) {
+    let t0 = Instant::now();
+    let out = (inner().leaves)(a, b, c, d, e, f, g, h, i, j, k, l);
+    done(18, t0);
+    out
+}
+
+unsafe extern "C" fn p_encode(a: *const c_void, b: u32, c: u32, d: *mut u64) {
+    let t0 = Instant::now();
+    let out = (inner().encode)(a, b, c, d);
+    done(19, t0);
+    out
+}
+
+unsafe extern "C" fn p_encode2(a: *const u64, b: u32, c: *mut u64) {
+    let t0 = Instant::now();
+    let out = (inner().encode2)(a, b, c);
+    done(20, t0);
+    out
+}
+
+unsafe extern "C" fn p_sha_init(a: *mut u32, b: u64) {
+    let t0 = Instant::now();
+    let out = (inner().sha_init)(a, b);
+    done(21, t0);
+    out
+}
+
+unsafe extern "C" fn p_sha_rows(a: *mut u32, b: u32, c: *const *const u64, d: u32, e: u32, f: u64) {
+    let t0 = Instant::now();
+    let out = (inner().sha_rows)(a, b, c, d, e, f);
+    done(22, t0);
+    out
+}
+
+unsafe extern "C" fn p_axpy_base(a: *mut u64, b: *const c_void, c: u32, d: u64, e: *const u64) {
+    let t0 = Instant::now();
+    let out = (inner().axpy_base)(a, b, c, d, e);
+    done(23, t0);
+    out
+}
+
+unsafe extern "C" fn p_fold_layer(a: *const u64, b: u64, c: *const u64, d: *const u64, e: *mut u64) {
+    let t0 = Instant::now();
+    let out = (inner().fold_layer)(a, b, c, d, e);
+    done(24, t0);
+    out
+}
+
+unsafe extern "C" fn p_gather(a: *const u64, b: *const u64, c: u32, d: *mut u64) {
+    let t0 = Instant::now();
+    let out = (inner().gather)(a, b, c, d);
+    done(25, t0);
+    out
+}
+
+unsafe extern "C" fn p_gather_in(a: *const CGather, b: *const CBox, c: u64, d: *mut u64) {
+    let t0 = Instant::now();
+    let out = (inner().gather_in)(a, b, c, d);
+    done(26, t0);
+    out
+}
+
+unsafe extern "C" fn p_collect(a: *const CardKind, b: u32, c: *const CLIn, d: *const CLIn, e: u64, f: *const CCounts) -> u32 {
+    let t0 = Instant::now();
+    let out = (inner().collect)(a, b, c, d, e, f);
+    done(27, t0);
+    out
+}
+
+unsafe extern "C" fn p_zero(a: *mut u64, b: u64) {
+    let t0 = Instant::now();
+    let out = (inner().zero)(a, b);
+    done(28, t0);
+    out
+}
+
+static TIMED: Table = Table {
+    alloc: p_alloc,
+    free: p_free,
+    put: p_put,
+    get: p_get,
+    copy: p_copy,
+    fill2: p_fill2,
+    widen: p_widen,
+    narrow: p_narrow,
+    fold: p_fold,
+    fold_base: p_fold_base,
+    eq_table: p_eq_table,
+    add_eq: p_add_eq,
+    add_at: p_add_at,
+    up: p_up,
+    gkr_round: p_gkr_round,
+    product_round: p_product_round,
+    product_round_base: p_product_round_base,
+    zero_round: p_zero_round,
+    leaves: p_leaves,
+    encode: p_encode,
+    encode2: p_encode2,
+    sha_init: p_sha_init,
+    sha_rows: p_sha_rows,
+    axpy_base: p_axpy_base,
+    fold_layer: p_fold_layer,
+    gather: p_gather,
+    gather_in: p_gather_in,
+    collect: p_collect,
+    zero: p_zero,
+};
+
+/// `table` with every function timed. Panics if another table was wrapped before.
+pub fn timed(table: &'static Table) -> &'static Table {
+    let held = INNER.get_or_init(|| table);
+    assert!(core::ptr::eq(*held, table), "one table is wrapped in a process");
+    &TIMED
+}

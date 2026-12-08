@@ -1264,3 +1264,52 @@ take without the maintainer's decision.
 set-up, builds, bench and smallest proof), plus the laptop's time for the full request as an allowance for the proof,
 three attempts each: both are assumptions. The hours used are derived from each record's `MACHINE` lines by the
 milestone's script, and the total is checked against the cap before each rental.
+
+## 13. Roadmap items 16 to 19: build B's proof faster on the card
+
+The maintainer set four items on 8 Dec 2026, after M20 and M21 (D-025, the note of that evening): where the card's
+time goes (item 16, milestone M22), the work on the CPUs moved onto the card (item 17, M23), a smaller step for SP1
+(item 18, M24), and serving measured on an H200 (item 19, M25). They are of GPT-2 124M only, with a cap of 4
+GPU-hours for the four together, a ceiling and not a budget. This section is their plan and, milestone by milestone,
+what each found.
+
+### The plan
+
+- **What M20 and M21 left.** Two thirds of each request's time was work on the machine's CPUs, and the card's own
+  time was not taken apart from what waits for it; SP1's proof of the guest's run took about three times what M16's
+  projection gave it.
+- **What the plan aims at, and what it does not promise.** `python3 -I model/m22_card.py` prints the arithmetic
+  (projected): M16's projection of the tensor proof with SP1's step as M20 and M21 measured it would be 2,220 times
+  serving on the L40S and 5,350 times on the H200, whose serving time is asserted. That projection times the passes
+  alone, on synthetic input, and takes the work its bench did not time at the serving run's share of a card's peak
+  rates, an assumption and not a bound; it is a direction, not a forecast.
+- **The order.** First measure (item 16): each function of the card's table timed, without a change to the proof's
+  bytes. Then move the largest work of the CPUs to the card (item 17), the proof staying the CPU prover's word for
+  word. Then make the guest's run cheaper (item 18), which changes the whole request's guest program and neither
+  recorded program. Last, serve and prove on one H200 (item 19).
+- **The card's runs, as few as can be.** One machine with an L40S runs item 17's exit test with the build of items 17
+  and 18, and after it the timing runs of item 16, on the same machine: the exit test's proof is what each timing run
+  is compared with, and its last step is item 18's step of SP1. One machine with an H200 runs the same build and then
+  the serving run. Each machine has one card and at least 15 CPUs, and the run is bound to 15.
+- **Stop rules.** B's (D-025) throughout. Item 16: a timer that changes the proof's bytes is taken out. Item 17: a
+  part moved to the card whose proof is not the CPU prover's after one fix stays on the CPUs. Item 18: a change that
+  would need a recorded program to change stops the item. Item 19: if the serving run cannot be made as
+  `research/runs/serving-time.md` made it, the H200's multiple stays over the asserted time.
+- **The cap.** 4 GPU-hours for the four items together; the hours used are derived from the records' `MACHINE` lines
+  by `model/m22_card.py`.
+
+### What M22 found
+
+Milestone M22 timed each function of the card's table in a proof of the full request on one rented L40S, in M20's
+way and in the card's way, with the proof's bytes unchanged
+([`../research/runs/M22-card.md`](../research/runs/M22-card.md); `python3 -I model/m22_card.py`). In M20's way, of
+397.317 s the card worked for 16.520 s (4.2 %) and data moved for 7.143 s; the other 373.587 s (94.0 %) were the
+CPUs' (measured; the split derived). The zero-checks' 116.275 s were the CPUs laying each domain's inputs out, entry
+by entry, from the committed cells (99.952 s), with the boxes' values (7.211 s); the card's rounds and folds took
+3.800 s of them. The trees' leaves (92.506 s) and the uses of the tables' rows in the witness (101.224 s) were two
+more passes of the CPUs over the same inputs. With the inputs read on the card from the cells it holds, the same
+request took 79.454 s in a profiled run on the same machine, of which 57.250 s are still the CPUs': the witness's
+cells, the Merkle trees and the products' sumchecks. The first machine of the milestone stopped at the card's check
+before any time was taken: the card's table kept its scratch memory for one caller and the check ran two tests at
+once; the table now takes one caller at a time, and the cause was not isolated on a card (the record says what was
+and was not done).

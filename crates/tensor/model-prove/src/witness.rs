@@ -21,9 +21,9 @@ use rayon::prelude::*;
 use tensor_full::block::{self as fb, head, ln, lnrow, mix, mlp, prod, qkv, qrow, resid, scores, srow};
 use tensor_full::circuit::Table;
 use tensor_full::small::{shift_row, split};
-use tensor_model::circuit::{Col, SegSpec};
+use tensor_model::circuit::{Circuit, Col, SegSpec};
 use tensor_model::gpt2::{bd, model, weights_circuit, Dims, Model, Sizes, WAt};
-use tensor_model::kinds::{emb, logits};
+use tensor_model::kinds::{emb, logits, Kind};
 use tensor_model::pubs::Publics;
 use tensor_verify::field::Gl;
 use tensor_verify::layout::{ceil_log2, Layout};
@@ -808,6 +808,27 @@ fn owners(tm: &Model, parts: usize) -> Vec<Option<usize>> {
     owner
 }
 
+/// The part of the witness an engine can take (milestone M22): the uses of the tables' rows by each domain, which
+/// read every committed cell through the domains' maps. [`CpuCounter`] is this crate's own count ([`collect`]). An
+/// engine that holds the cells is given them once they are written, and again those written after the count (the
+/// exceptions' columns and the tables' counts).
+pub trait Counter {
+    /// The cells, every segment written but the exceptions' and the counts'.
+    fn cells(&mut self, _cells: &Store) {}
+    /// Domain `d`'s uses, added to `counts` (prover.rs, `collect`).
+    #[allow(clippy::too_many_arguments)]
+    fn count(&mut self, circ: &Circuit<Kind>, d: usize, cr: &Reader, wr: &Reader, y: &Store, pubs: &Publics, tables: &Tables, counts: &mut Counts) {
+        collect(circ, d, cr, wr, y, pubs, tables, counts);
+    }
+    /// The segments `segs` of the cells were written again, some with another length.
+    fn rewritten(&mut self, _cells: &Store, _segs: &[usize]) {}
+}
+
+/// This crate's own count.
+pub struct CpuCounter;
+
+impl Counter for CpuCounter {}
+
 /// The witness of a request: `prompt` and `reply`, `P + R` and `R` powers of two, the reply the integer
 /// model's; `rd` is `R`'s values, which the witness's own check reads. Compares every stage with
 /// crates/model's forward pass.
@@ -820,6 +841,11 @@ pub fn prepare(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32]) -> Resu
 /// into memory, if it is given (milestone M19: a full request's cells are 28 GB, its outputs 3.2 GB; the files
 /// are removed once mapped), and are held in memory otherwise.
 pub fn prepare_in(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir: Option<&std::path::Path>) -> Result<Prepared, String> {
+    prepare_with(im, rd, prompt, reply, dir, &mut CpuCounter)
+}
+
+/// [`prepare_in`] with the count of an engine ([`Counter`]).
+pub fn prepare_with(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir: Option<&std::path::Path>, counter: &mut impl Counter) -> Result<Prepared, String> {
     let s = sizes_of(&im.w.cfg)?;
     let (pn, rn) = (prompt.len(), reply.len());
     let tn = pn + rn;
@@ -944,11 +970,12 @@ pub fn prepare_in(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir:
     let wr = Reader::laid(&rd.laid, &rd.locs);
     let mut counts = Counts::new(s.gelu_log, s.exp_log());
     assert!(!ys.is_mapped() || ys.held() == 0, "each product's output has its domain's length");
+    counter.cells(&cells);
     {
         let cr = Reader::store(&cells, &locs);
         for d in 0..circ.domains.len() {
             if d != tm0.at.exc {
-                collect(circ, d, &cr, &wr, &ys, &pubs, &tables, &mut counts);
+                counter.count(circ, d, &cr, &wr, &ys, &pubs, &tables, &mut counts);
                 // The pages of the values read go back once the domain is done (milestone M19).
                 cells.release();
                 ys.release();
@@ -967,9 +994,11 @@ pub fn prepare_in(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir:
     // The same columns and segments: only those of the exceptions and their count change their length (they
     // are then held in memory, a few thousand values).
     assert_eq!(tm.circuit.segs.len(), cells.len());
+    let mut again: Vec<usize> = Vec::new();
     for (k, spec) in tm.circuit.segs.iter().enumerate() {
         if cells.seg(k).len() != 1usize << spec.log {
             cells.put(k, vec![Gl::ZERO; 1usize << spec.log]);
+            again.push(k);
         }
     }
     let locs: Vec<Locator> = tm.circuit.ccols.iter().map(Locator::new).collect();
@@ -977,8 +1006,10 @@ pub fn prepare_in(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir:
     let seg_of = |c: usize| tm.circuit.ccols[c].boxes[0].seg;
     for (k, col) in exc_cols.into_iter().enumerate() {
         cells.put(seg_of(tm.cols[tm.at.exc][k]), col);
+        again.push(seg_of(tm.cols[tm.at.exc][k]));
     }
     cells.put(seg_of(tm.counts[Table::Exc as usize]), ccount);
+    again.extend(tm.counts.iter().map(|&c| seg_of(c)));
     {
         let cr = Reader::store(&cells, &locs);
         let mut c2 = Counts::new(s.gelu_log, s.exp_log());
@@ -995,6 +1026,9 @@ pub fn prepare_in(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir:
     cells.put(seg_of(tm.counts[Table::Exp as usize]), as_gl(&counts.exp));
     let used = |v: &[u64]| v.iter().filter(|&&c| c > 0).count();
     let used_rows = [used(&counts.range), used(&counts.gelu), exceptions, used(&counts.small), used(&counts.exp)];
+    again.sort_unstable();
+    again.dedup();
+    counter.rewritten(&cells, &again);
     cells.release();
     lap("the table of exceptions", &mut times);
     Ok(Prepared { tm, cells, locs, y: ys, prompt: prompt.to_vec(), reply: reply.to_vec(), logits: logits_w, exceptions, used_rows, times })

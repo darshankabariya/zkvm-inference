@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <atomic>
+
 #include <vector>
 
 #include "card/api.h"
@@ -71,8 +73,26 @@ u32 card_leaves(u32 id, u32 bits, u64 a, u64 b, const u64* v, u32 n_in, const u6
 
 }  // extern "C"
 
-static void* cardh_alloc(u64 bytes) { return malloc(bytes > 0 ? bytes : 8); }
-static void cardh_free(void* p) { free(p); }
+// A card hands out memory that holds whatever was there, and takes back memory that the next buffer may get at
+// once; a host's large buffers come zeroed, and a freed one often keeps its bytes for a while. After
+// `cardh_poison(1)` (the tests of crates/tensor-card call it) every buffer of the host's table is filled with a
+// pattern when it is made and again when it is freed, so that a pass that reads what it never wrote, or what it
+// gave back, differs on the host as it would on a card. Each buffer keeps its size in two words before it.
+static std::atomic<bool> g_poison{false};
+extern "C" void cardh_poison(uint32_t on) { g_poison.store(on != 0); }
+static void* cardh_alloc(u64 bytes) {
+    u64 n = bytes > 0 ? bytes : 8;
+    u64* p = static_cast<u64*>(malloc(n + 16));
+    p[0] = n;
+    if (g_poison.load()) memset(p + 2, 0xA5, n);
+    return p + 2;
+}
+static void cardh_free(void* p) {
+    if (p == nullptr) return;
+    u64* q = static_cast<u64*>(p) - 2;
+    if (g_poison.load()) memset(p, 0x5A, q[0]);
+    free(q);
+}
 static void cardh_put(void* dev, const void* host, u64 bytes) { memcpy(dev, host, bytes); }
 static void cardh_get(void* host, const void* dev, u64 bytes) { memcpy(host, dev, bytes); }
 static void cardh_copy(void* dst, const void* src, u64 bytes) { memmove(dst, src, bytes); }
@@ -253,6 +273,30 @@ static void cardh_gather(const u64* cw, const u64* idx, u32 n, u64* out) {
     for (u32 q = 0; q < n; q++) out[q] = cw[idx[q]];
 }
 
+static_assert(sizeof(CardChunk) == sizeof(Chunk) && sizeof(CardSeg) == sizeof(Seg), "CardChunk and CardSeg are card's");
+static_assert(sizeof(CardBox) == sizeof(GBox) && sizeof(CardGather) == sizeof(GatherParams), "CardBox and CardGather are card's");
+static_assert(sizeof(CardCounts) == sizeof(CountTabs), "CardCounts is card::CountTabs");
+
+static void cardh_gather_in(const CardGather* g, const CardBox* boxes, u64 n, u64* out) {
+    const GatherParams* P = reinterpret_cast<const GatherParams*>(g);
+    const GBox* bx = reinterpret_cast<const GBox*>(boxes);
+    for (u64 y = 0; y < n; y++) out[y] = gather_at(*P, bx, y);
+}
+
+static u32 cardh_collect(const CardKind* kind, u32 n_in, const CardLIn* ins, const CardLIn* ind, u64 size,
+                         const CardCounts* c) {
+    const Kind* kd = reinterpret_cast<const Kind*>(kind);
+    const LIn* li = reinterpret_cast<const LIn*>(ins);
+    const LIn* lind = reinterpret_cast<const LIn*>(ind);
+    const CountTabs* T = reinterpret_cast<const CountTabs*>(c);
+    u32 bad = 0;
+    for (u64 x = 0; x < size; x++)
+        if (collect_at(*kd, n_in, li, lind, *T, x)) bad = 1;
+    return bad;
+}
+
+static void cardh_zero(u64* dev, u64 n) { memset(dev, 0, n * sizeof(u64)); }
+
 static CardTable make_host() {
     CardTable t;
     t.alloc = cardh_alloc;
@@ -281,6 +325,9 @@ static CardTable make_host() {
     t.axpy_base = cardh_axpy_base;
     t.fold_layer = cardh_fold_layer;
     t.gather = cardh_gather;
+    t.gather_in = cardh_gather_in;
+    t.collect = cardh_collect;
+    t.zero = cardh_zero;
     return t;
 }
 

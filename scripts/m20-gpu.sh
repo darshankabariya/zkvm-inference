@@ -9,11 +9,12 @@
 #
 # On the machine, in the folder that scripts/m20-bundle.sh packed (m20-bundle, after `tar xf m20-bundle.tar`):
 #
-#   bash m20-gpu.sh [--cpus N] [--piece K] [--foreground]
+#   bash m20-gpu.sh [--cpus N] [--piece K] [--time] [--foreground]
 #
 #   --cpus N      the CPUs the prover and the proofs run on, chosen as scripts/m5-gpu-run.sh chooses them, one of
 #                 each core first (default 15, the number of the exit test); fewer allowed here stops the script
 #   --piece K     lookup arguments of at most 2^K lookups (default 28, the cards' piece: the note's section 12)
+#   --time        after the six steps, step 7: where the card's time goes (roadmap item 16, milestone M22)
 #   --foreground  do not go to the background
 #
 # Without --foreground it starts itself again in the background with nohup and prints the name of its log,
@@ -42,7 +43,12 @@
 #   6. SP1's compressed proof of the whole request's verifier on that proof: `tensor card-sp1-prove ... cuda`, tried
 #      again with a GPU server started beforehand if it fails within two minutes, as scripts/m5-gpu-run.sh does
 #      (research/evidence/sp1-findings.md, section H15); then `tensor card-sp1-verify`, SP1's verifier on this
-#      machine's CPU, which the laptop runs again.
+#      machine's CPU, which the laptop runs again;
+#   7. with --time, the full request proved three times more, each bound and timed as step 5: with the host laying
+#      the domains' inputs out, as milestone M20 ran (`card-prove ... host`); the same with every function of the
+#      card's table waiting for the card and timed (`host profile`); and step 5's own way, the card laying them
+#      out, with every function timed (`card profile`). A run with `profile` is slower than one without: its times
+#      say where the time goes. Each proof must be step 5's, byte for byte, or the script stops.
 #
 # Needs NVIDIA's driver and the CUDA toolkit, 12.8 or later, with nvcc (an image of CUDA made for building has it);
 # nothing of NVIDIA's is installed by this script. It contacts no one itself; the set-up of M5 downloads what its
@@ -66,14 +72,16 @@ TIMER="${M20_TIME:-/usr/bin/time}"
 
 CPUS=15
 PIECE=28
+TIMES=0
 FOREGROUND=0
 ARGS=("$@")
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --cpus) CPUS="${2:-}"; shift ;;
     --piece) PIECE="${2:-}"; shift ;;
+    --time) TIMES=1 ;;
     --foreground) FOREGROUND=1 ;;
-    *) echo "usage: bash m20-gpu.sh [--cpus N] [--piece K] [--foreground]" >&2; exit 2 ;;
+    *) echo "usage: bash m20-gpu.sh [--cpus N] [--piece K] [--time] [--foreground]" >&2; exit 2 ;;
   esac
   shift
 done
@@ -308,6 +316,25 @@ grep -E '^RESULT card_sp1_verify' "$RES/sp1-verify.txt" || true
 pack
 [ "$code" = 0 ] && grep -q '^RESULT card_sp1_verify .*verdict=VERIFIED' "$RES/sp1-verify.txt" ||
   stop "SP1's verifier did not accept the proof here (exit code $code)"
+
+if [ "$TIMES" = 1 ]; then
+  echo "== $(now) where the card's time goes: the host's layout, and each layout with every function timed"
+  for run in host host-profile card-profile; do
+    code=0
+    # The run's name is its options: `host`, `host profile`, `card profile`.
+    # shellcheck disable=SC2086
+    taskset -c "$LIST" "$TIMER" -v "$TENSOR" card-prove out/gpt2-int.bin tests/requests/gpt2-512x512.txt "$PIECE" \
+      "out/m20/time-$run.proof" "out/m20/time-$run.claim" ${run//-/ } > "$RES/time-$run.txt" 2>&1 || code=$?
+    grep -E '^RESULT card_prove|Elapsed|Maximum resident' "$RES/time-$run.txt" || true
+    pack
+    [ "$code" = 0 ] || { tail -20 "$RES/time-$run.txt"; stop "the full request was not proved in the run $run (exit code $code)"; }
+    if cmp -s "out/m20/time-$run.proof" out/m20/full.proof; then same=yes; else same=no; fi
+    echo "TIMES run=$run same_bytes_as_full=$same" | tee -a "$RES/times.txt"
+    rm -f "out/m20/time-$run.proof" "out/m20/time-$run.claim"
+    pack
+    [ "$same" = yes ] || stop "the proof of the run $run is not the full request's, byte for byte"
+  done
+fi
 
 pack
 ENDED=1

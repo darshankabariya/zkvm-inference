@@ -37,6 +37,83 @@ ZK_HD void leaves_at(const Kind& kd, u32 n_in, const LIn* ins, const LIn* ind, u
     }
 }
 
+// A domain's uses of the tables' rows at index `x` (prover.rs, `collect`): nothing outside its boxes. Returns
+// whether something does not hold.
+ZK_HD bool collect_at(const Kind& kd, u32 n_in, const LIn* ins, const LIn* ind, const CountTabs& T, u64 x) {
+    if (ind != nullptr && lin_get(*ind, x) != 1) return false;
+    Gl2 v[MAX_IN];
+    for (u32 i = 0; i < n_in; i++) v[i] = zk::e_base(lin_get(ins[i], x));
+    return collect(kd, v, T);
+}
+
+// Entry i of a vector of `es` bytes an entry (include/card/api.h): 8, the element; 4, a signed integer x of 32
+// bits standing for x mod g.
+ZK_HD u64 cell(const void* v, u32 es, u64 i) {
+    if (es == 8) return (static_cast<const u64*>(v))[i];
+    int32_t x = (static_cast<const int32_t*>(v))[i];
+    return x >= 0 ? (u64)x : zk::G - (u64)(-(int64_t)x);
+}
+
+// The committed cells in the build's memory, and a column of them read through a map
+// (crates/tensor/model-prove/src/store.rs: `Locator::find`, `map_places`, `input`). The layouts are api.h's.
+struct Chunk {
+    const void* p;
+    u32 es, pad;
+};
+struct Seg {
+    u64 off;
+    u32 first, pad;
+};
+struct Run {
+    u32 from, len, to;
+};
+constexpr u32 MAX_BOX_RUNS = 8;
+constexpr u32 MAX_MAP_RUNS = 32;
+struct GBox {
+    u64 mask, val;
+    u32 seg, n_runs;
+    Run runs[MAX_BOX_RUNS];
+};
+struct GatherParams {
+    u64 fixed;
+    u32 n_runs, n_half, n_boxes, h;
+    Run runs[MAX_MAP_RUNS];
+    u32 half[MAX_MAP_RUNS];
+    const Chunk* chunks;
+    const Seg* segs;
+};
+
+ZK_HD u64 runs_of(const Run* runs, u32 n, u64 x) {
+    u64 out = 0;
+    for (u32 r = 0; r < n; r++) out |= ((x >> runs[r].from) & ((1ull << runs[r].len) - 1)) << runs[r].to;
+    return out;
+}
+
+// The column at place i: zero outside its boxes (store.rs, `Reader::get`).
+ZK_HD u64 place_get(const GatherParams& P, const GBox* boxes, u64 i) {
+    for (u32 b = 0; b < P.n_boxes; b++) {
+        const GBox& bx = boxes[b];
+        if ((i & bx.mask) == bx.val) {
+            u64 g = P.segs[bx.seg].off + runs_of(bx.runs, bx.n_runs, i);
+            const Chunk& c = P.chunks[P.segs[bx.seg].first + (g >> P.h)];
+            return cell(c.p, c.es, g & ((1ull << P.h) - 1));
+        }
+    }
+    return 0;
+}
+
+// The input's value at index y of its variables (store.rs, `input`): the sum over the variables summed over.
+ZK_HD u64 gather_at(const GatherParams& P, const GBox* boxes, u64 y) {
+    u64 base = P.fixed | runs_of(P.runs, P.n_runs, y);
+    u64 acc = 0;
+    for (u64 k = 0; k < (1ull << P.n_half); k++) {
+        u64 i = base;
+        for (u32 q = 0; q < P.n_half; q++) i |= ((k >> q) & 1) << P.half[q];
+        acc = zk::gadd(acc, place_get(P, boxes, i));
+    }
+    return acc;
+}
+
 // An input of a domain at round j of its zero-check (zero.rs, `mode`): a value, once every variable is bound;
 // the same at both indices of a pair, entry (m >> shift) & mask, while its variables are above j; or varying,
 // entries 2m & mask and the one after it. Its entries are in the base field until its first fold (`base`), then
