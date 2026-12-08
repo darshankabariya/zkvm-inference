@@ -253,6 +253,30 @@ static void cardh_gather(const u64* cw, const u64* idx, u32 n, u64* out) {
     for (u32 q = 0; q < n; q++) out[q] = cw[idx[q]];
 }
 
+static_assert(sizeof(CardChunk) == sizeof(Chunk) && sizeof(CardSeg) == sizeof(Seg), "CardChunk and CardSeg are card's");
+static_assert(sizeof(CardBox) == sizeof(GBox) && sizeof(CardGather) == sizeof(GatherParams), "CardBox and CardGather are card's");
+static_assert(sizeof(CardCounts) == sizeof(CountTabs), "CardCounts is card::CountTabs");
+
+static void cardh_gather_in(const CardGather* g, const CardBox* boxes, u64 n, u64* out) {
+    const GatherParams* P = reinterpret_cast<const GatherParams*>(g);
+    const GBox* bx = reinterpret_cast<const GBox*>(boxes);
+    for (u64 y = 0; y < n; y++) out[y] = gather_at(*P, bx, y);
+}
+
+static u32 cardh_collect(const CardKind* kind, u32 n_in, const CardLIn* ins, const CardLIn* ind, u64 size,
+                         const CardCounts* c) {
+    const Kind* kd = reinterpret_cast<const Kind*>(kind);
+    const LIn* li = reinterpret_cast<const LIn*>(ins);
+    const LIn* lind = reinterpret_cast<const LIn*>(ind);
+    const CountTabs* T = reinterpret_cast<const CountTabs*>(c);
+    u32 bad = 0;
+    for (u64 x = 0; x < size; x++)
+        if (collect_at(*kd, n_in, li, lind, *T, x)) bad = 1;
+    return bad;
+}
+
+static void cardh_zero(u64* dev, u64 n) { memset(dev, 0, n * sizeof(u64)); }
+
 static CardTable make_host() {
     CardTable t;
     t.alloc = cardh_alloc;
@@ -281,6 +305,9 @@ static CardTable make_host() {
     t.axpy_base = cardh_axpy_base;
     t.fold_layer = cardh_fold_layer;
     t.gather = cardh_gather;
+    t.gather_in = cardh_gather_in;
+    t.collect = cardh_collect;
+    t.zero = cardh_zero;
     return t;
 }
 

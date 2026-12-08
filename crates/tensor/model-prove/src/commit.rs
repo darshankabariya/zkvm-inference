@@ -34,6 +34,12 @@ pub trait Columns: Sync {
     fn col(&self, c: usize) -> Vec<Gl>;
     /// Gives back the pages of a mapped store the columns are read from (`Store::release`), between phases.
     fn release(&self) {}
+    /// Column `c` as the pieces of segments it is made of, if the vector is a store's segments laid out: each
+    /// (segment, first entry of it, place in the column, entries). An engine that holds the segments makes the
+    /// column from them (milestone M22).
+    fn pieces(&self, _c: usize) -> Option<&[(usize, usize, usize, usize)]> {
+        None
+    }
 }
 
 /// A vector held whole.
@@ -117,6 +123,9 @@ impl Columns for Segments<'_> {
     }
     fn release(&self) {
         self.store.release();
+    }
+    fn pieces(&self, c: usize) -> Option<&[(usize, usize, usize, usize)]> {
+        Some(&self.by_col[c])
     }
 }
 

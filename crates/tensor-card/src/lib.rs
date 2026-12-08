@@ -13,6 +13,7 @@ use tensor_full::block::Kind as B;
 use tensor_model::kinds::Kind;
 
 pub mod engine;
+pub mod profile;
 
 extern "C" {
     pub fn card_eval(id: u32, bits: u32, a: u64, b: u64, v: *const u64, n_in: u32, coeff: *const u64, n_terms: u32,
@@ -86,6 +87,80 @@ pub struct CZIn {
     pub ext: *const u64,
 }
 
+/// A piece of the cells in the table's memory (`CardChunk`), and a segment's place in the pieces (`CardSeg`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct CChunk {
+    pub p: *const c_void,
+    pub es: u32,
+    pub pad: u32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct CSeg {
+    pub off: u64,
+    pub first: u32,
+    pub pad: u32,
+}
+
+/// `len` neighbouring bits from bit `from`, put at bit `to` (`CardRun`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CRun {
+    pub from: u32,
+    pub len: u32,
+    pub to: u32,
+}
+
+/// The most runs of a box, and of a map, that `include/card/passes.cuh` holds.
+pub const MAX_BOX_RUNS: usize = 8;
+pub const MAX_MAP_RUNS: usize = 32;
+
+/// A box of a column (`CardBox`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct CBox {
+    pub mask: u64,
+    pub val: u64,
+    pub seg: u32,
+    pub n_runs: u32,
+    pub runs: [CRun; MAX_BOX_RUNS],
+}
+
+/// A column read through a map (`CardGather`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct CGather {
+    pub fixed: u64,
+    pub n_runs: u32,
+    pub n_half: u32,
+    pub n_boxes: u32,
+    pub h: u32,
+    pub runs: [CRun; MAX_MAP_RUNS],
+    pub half: [u32; MAX_MAP_RUNS],
+    pub chunks: *const CChunk,
+    pub segs: *const CSeg,
+}
+
+/// Where a domain's uses of the tables' rows are counted (`CardCounts`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct CCounts {
+    pub range: *mut u64,
+    pub gelu: *mut u64,
+    pub small: *mut u64,
+    pub exp: *mut u64,
+    pub exc: *mut u64,
+    pub n_exc: *mut u64,
+    pub exc_cap: u64,
+    pub gelu_vals: *const u64,
+    pub exp_vals: *const u64,
+    pub small_rows: *const u64,
+    pub gelu_len: u64,
+    pub exp_len: u64,
+}
+
 /// The table of functions of `include/card/api.h`, field for field.
 #[repr(C)]
 pub struct Table {
@@ -117,6 +192,9 @@ pub struct Table {
     pub axpy_base: unsafe extern "C" fn(*mut u64, *const c_void, u32, u64, *const u64),
     pub fold_layer: unsafe extern "C" fn(*const u64, u64, *const u64, *const u64, *mut u64),
     pub gather: unsafe extern "C" fn(*const u64, *const u64, u32, *mut u64),
+    pub gather_in: unsafe extern "C" fn(*const CGather, *const CBox, u64, *mut u64),
+    pub collect: unsafe extern "C" fn(*const CardKind, u32, *const CLIn, *const CLIn, u64, *const CCounts) -> u32,
+    pub zero: unsafe extern "C" fn(*mut u64, u64),
 }
 
 /// The host's build of the table.
@@ -163,6 +241,15 @@ pub fn peak() -> u64 {
     {
         0
     }
+}
+
+/// Waits for the card's work; nothing with no card.
+pub fn sync() {
+    #[cfg(feature = "cuda")]
+    // SAFETY: no arguments.
+    unsafe {
+        cardd_sync()
+    };
 }
 
 /// Makes the table's first allocation, which on a card sets up its context, and waits for it.

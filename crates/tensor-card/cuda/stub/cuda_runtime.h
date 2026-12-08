@@ -72,6 +72,7 @@ cudaError_t cudaLaunchKernel(const void*, dim3, dim3, void**, size_t, cudaStream
 
 template <class T> cudaError_t cudaMalloc(T** p, size_t n) { return cudaMalloc((void**)p, n); }
 template <class T> cudaError_t cudaMallocAsync(T** p, size_t n, cudaStream_t s) { return cudaMallocAsync((void**)p, n, s); }
+__device__ unsigned long long atomicAdd(unsigned long long*, unsigned long long);
 __device__ unsigned long long __brevll(unsigned long long);
 __device__ unsigned __brev(unsigned);
 __device__ int __popcll(unsigned long long);

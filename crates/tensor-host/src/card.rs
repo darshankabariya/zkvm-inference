@@ -7,19 +7,25 @@
 //! table alone, whose passes are the same functions run on the host: a rehearsal of the commands on any machine,
 //! slow at a full request's size. Each figure is printed on a line that starts `RESULT`.
 //!
+//! Milestone M22 (roadmap item 16): `card-prove` takes who lays a domain's inputs out, `host` as M20 ran it or
+//! `card` (the default: the card reads them from the cells it holds, and counts the uses of the tables' rows for
+//! the witness), and the word `profile`, with which every function of the table waits for the card and is timed
+//! (`tensor_card::profile`): the run is then slower than one without, and its times say where the time goes, not
+//! how long a proof takes.
+//!
 //! **No security claim.** `VERIFIED` means that SP1's verifier accepts the proof for the program it names and
 //! that the public values are the claim, `C` and the sizes.
 use std::time::Instant;
 
 use sha2::{Digest as _, Sha256};
 use sp1_sdk::{Elf, HashableKey as _, ProveRequest, Prover, ProverClient, ProvingKey as _, SP1ProofWithPublicValues};
-use tensor_card::engine::CardEngine;
+use tensor_card::engine::{CardEngine, Lay};
 use tensor_model::circuit::others;
 use tensor_model::claim::Claim;
 use tensor_model::gpt2::SEMANTICS;
 use tensor_model::verify::verify_sized;
 use tensor_model_prove::prover::{commit_r, prove_with, Params, PHASES};
-use tensor_model_prove::witness::{prepare_in, sizes_of, RData};
+use tensor_model_prove::witness::{prepare_with, sizes_of, RData};
 use tensor_verify::verifier::Stage;
 
 use crate::model::{c_of, checked_request, int_model, mb, piece_of, public_values, read, sizes, stdin};
@@ -37,12 +43,29 @@ fn table() -> (&'static tensor_card::Table, &'static str) {
     }
 }
 
-/// `tensor card-prove WEIGHTS REQUEST PIECE PROOF CLAIM`: the witness (in memory), `R`, the proof with the card's
-/// passes, the claim's bytes, and the verifier natively.
-pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, claim_out: &str) -> Result<(), String> {
+/// `tensor card-prove WEIGHTS REQUEST PIECE PROOF CLAIM [host|card] [profile]`: the witness (in memory), `R`, the
+/// proof with the card's passes, the claim's bytes, and the verifier natively. `host` or `card` says who lays a
+/// domain's inputs out (`tensor_card::engine::Lay`; `card` if not given); with `profile` every function of the
+/// table waits for the card and is timed.
+pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, claim_out: &str, options: &[&str]) -> Result<(), String> {
     let piece = piece_of(piece)?;
     let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
+    let (mut lay, mut timed) = (Lay::Card, false);
+    for o in options {
+        match *o {
+            "host" => lay = Lay::Host,
+            "card" => lay = Lay::Card,
+            "profile" => timed = true,
+            other => return Err(format!("card-prove: the option {other} is not host, card or profile")),
+        }
+    }
     let (t, which) = table();
+    let t = if timed {
+        tensor_card::profile::wait(true);
+        tensor_card::profile::timed(t)
+    } else {
+        t
+    };
     let card = tensor_card::info();
     let bytes = read(weights)?;
     let q = checked_request(&bytes, request_path)?;
@@ -50,8 +73,13 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
     let start = Instant::now();
     let rd = RData::new(&bytes, &m)?;
     let r_values = start.elapsed().as_secs_f64();
+    let mut eng = CardEngine::with(t, lay);
+    // The card's first call sets up its context, which is neither the witness nor proving: made before the clock
+    // starts.
+    tensor_card::warm(t);
+    tensor_card::profile::reset();
     let start = Instant::now();
-    let p = prepare_in(&m, &rd, &q.prompt, &q.reply, None)?;
+    let p = prepare_with(&m, &rd, &q.prompt, &q.reply, None, &mut eng)?;
     let witness = start.elapsed().as_secs_f64();
     let circ = &p.tm.circuit;
     let shapes = circ.shapes();
@@ -61,9 +89,6 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
     let rcom = commit_r::<Native>(&rd);
     let commit_r_s = start.elapsed().as_secs_f64();
     let r = rcom.root();
-    let mut eng = CardEngine::new(t);
-    // The card's first call sets up its context, which is not proving: made before the clock starts.
-    tensor_card::warm(t);
     let start = Instant::now();
     let proof = prove_with::<Native, CardEngine>(&p, &rd, &rcom, &r, &Params::new(piece), &mut eng);
     let proving = start.elapsed().as_secs_f64();
@@ -87,13 +112,24 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
     for (name, d) in &proof.times {
         println!("RESULT card_phase T={tt} piece={piece} phase=\"{name}\" seconds={:.3}", d.as_secs_f64());
     }
+    for (name, d) in &proof.parts {
+        println!("RESULT card_part T={tt} piece={piece} part=\"{name}\" seconds={:.3}", d.as_secs_f64());
+    }
     for (name, d) in &eng.host {
         println!("RESULT card_host T={tt} piece={piece} part=\"{name}\" seconds={:.3}", d.as_secs_f64());
     }
+    if timed {
+        for (scope, func, calls, seconds) in tensor_card::profile::report() {
+            println!("RESULT card_func T={tt} piece={piece} scope=\"{scope}\" func={func} calls={calls} seconds={seconds:.3}");
+        }
+    }
+    let lay_word = if lay == Lay::Host { "host" } else { "card" };
     let phases: Vec<&str> = PHASES.to_vec();
     assert_eq!(proof.times.len(), phases.len(), "a time a phase");
     println!(
-        "RESULT card_prove T={tt} P={pn} R={rn} piece={piece} table={which} card=\"{}\" card_memory_MB={:.0} card_peak_MB={:.0} threads={threads} arguments={} cut_sumchecks={cuts} R_values_s={r_values:.3} witness_s={witness:.3} commit_R_s={commit_r_s:.3} proof_s={proving:.3} request_s={:.3} verify_native_s={native:.3} proof_bytes={} proof_sha256={} peak_rss_MB={:.1}",
+        "RESULT card_prove T={tt} P={pn} R={rn} piece={piece} table={which} lay={lay_word} profile={} recounted={} card=\"{}\" card_memory_MB={:.0} card_peak_MB={:.0} threads={threads} arguments={} cut_sumchecks={cuts} R_values_s={r_values:.3} witness_s={witness:.3} commit_R_s={commit_r_s:.3} proof_s={proving:.3} request_s={:.3} verify_native_s={native:.3} proof_bytes={} proof_sha256={} peak_rss_MB={:.1}",
+        if timed { "yes" } else { "no" },
+        eng.recounted,
         card.0,
         mb(card.1),
         mb(tensor_card::peak()),

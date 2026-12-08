@@ -4,25 +4,36 @@
 //! host's table ([`crate::host`]) they run on the host, and the tests hold the proof they make to the CPU prover's,
 //! word for word; with the card's ([`crate::card`]) the vectors are in the card's memory and the work is the card's.
 //!
-//! What stays on the host: the transcript, every value it takes (a round's sums, a challenge, a root), the inputs
-//! of a domain laid out from the committed cells (`dense_of`), the tables' sides, the trees of Poseidon2 over the
-//! rows' digests and over the folded codewords, the products' sumchecks and the witness. What the card holds: the
+//! What stays on the host: the transcript, every value it takes (a round's sums, a challenge, a root), the tables'
+//! sides, the trees of Poseidon2 over the rows' digests and over the folded codewords, the products' sumchecks,
+//! the public values and the indicators of the domains' boxes, and the witness's cells. What the card holds: the
 //! committed vectors' columns from their commitment to their opening, as 4-byte words where every element of a
-//! column is a 32-bit integer; a lookup argument's tree; a domain's inputs during its zero-check. No security
-//! claim.
+//! column is a 32-bit integer; a lookup argument's tree; a domain's inputs during its zero-check.
+//!
+//! Since milestone M22 the engine has two ways to lay a domain's inputs out ([`Lay`]). `Host` is milestone M20's:
+//! the host reads each input from the committed cells through its map (`dense_of`) and copies it to the card.
+//! `Card` reads them on the card, from the cells it holds ([`Cells`]: the request's segments from the witness on,
+//! then its columns; `R`'s segments), with the table's `gather_in`; takes the values of a column's boxes at a
+//! point there too ([`Engine::box_values`]); and counts the uses of the tables' rows for the witness
+//! ([`Counter`]). Both give the CPU prover's proof word for word (tests/engine.rs). No security claim.
 use core::ffi::c_void;
 use core::ptr::null;
 use std::time::{Duration, Instant};
 
+use tensor_full::small;
 use tensor_full::terms::{eval, MAX_COMPS};
-use tensor_model::circuit::{Leaf, Reads, TABLES};
+use tensor_model::circuit::{At, Circuit, Col as Column, Leaf, Publics, Reads, Src, TABLES};
 use tensor_model::kinds::Kind;
 use tensor_model::verify::tag_of;
 use tensor_model_prove::commit::{by_column, ensure, round, tree_of_states, Columns, Com, SegClaims};
-use tensor_model_prove::engine::{ArgIn, Engine, Which};
-use tensor_model_prove::prover::{dense_of, indicator, side_rows};
+use tensor_model_prove::engine::{ArgIn, Engine, Which, ZeroIn};
+use tensor_model_prove::product::box_values;
+use tensor_model_prove::prover::{collect, dense_of, indicator, side_rows, Counts, Tables};
+use tensor_model_prove::store::{Reader, Store};
+use tensor_model_prove::witness::Counter;
 use tensor_model_prove::zero::{Data, Input};
 use tensor_prove::merkle::{pair_tree, Tree};
+use tensor_prove::poly::mle;
 use tensor_prove::prover::Ctx;
 use tensor_verify::field::{root_of_unity, Gl, Gl2};
 use tensor_verify::sponge::Perm16;
@@ -30,7 +41,8 @@ use tensor_verify::sumcheck::interpolate;
 use tensor_verify::tables::{eq, eq_bits};
 use tensor_verify::verifier::Claim;
 
-use crate::{card_kind, CLIn, CZIn, Table};
+use crate::profile;
+use crate::{card_kind, CBox, CChunk, CCounts, CGather, CLIn, CRun, CSeg, CZIn, Table, MAX_BOX_RUNS, MAX_MAP_RUNS};
 
 /// The most inputs of a domain, and leaves of an index, that `include/card/passes.cuh` holds.
 const MAX_IN: usize = 96;
@@ -149,6 +161,16 @@ impl ZIn {
         ZIn { lo: i.lo, hi: i.hi, base, ext, value }
     }
 
+    /// From an input laid out in the table's memory.
+    fn dev(i: DevIn) -> ZIn {
+        if i.hi == i.lo {
+            let v = Gl2([i.buf.get(0, 1)[0], 0]);
+            ZIn { lo: i.lo, hi: i.hi, base: None, ext: None, value: Some(v) }
+        } else {
+            ZIn { lo: i.lo, hi: i.hi, base: Some(i.buf), ext: None, value: None }
+        }
+    }
+
     /// Its mode at round `j` (zero.rs, `mode`).
     fn at(&self, j: u32) -> CZIn {
         let (base, ext) = (self.base.as_ref().map_or(null(), |b| b.w()), self.ext.as_ref().map_or(null(), |b| b.w()));
@@ -182,22 +204,210 @@ impl ZIn {
     }
 }
 
+/// Who lays a domain's inputs out: the host, from the store, as milestone M20 did; or the card, from the cells
+/// it holds (milestone M22).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lay {
+    Host,
+    Card,
+}
+
+/// A domain's input over its variables `lo..hi`, laid out in the table's memory: 2^(hi - lo) words of 8 bytes.
+struct DevIn {
+    lo: u32,
+    hi: u32,
+    buf: Buf,
+}
+
+/// The cells of a committed vector in the table's memory, for `gather_in`: pieces of `es` bytes an entry, and
+/// each segment's place in them (`include/card/api.h`, `CardChunk` and `CardSeg`). Either a piece a segment (the
+/// request's from the witness to its commitment, `R`'s), which this owns; or a piece a column of the commitment
+/// (`CardEngine::held`), a segment at its place in the layout.
+struct Cells {
+    own: Vec<Col>,
+    /// Each owned segment's entries.
+    lens: Vec<usize>,
+    chunk: Vec<(*const c_void, u32)>,
+    seg: Vec<(u64, u32)>,
+    h: u32,
+    chunks: Buf,
+    segs: Buf,
+}
+
+impl Cells {
+    fn tables(t: &'static Table, chunk: &[(*const c_void, u32)], seg: &[(u64, u32)]) -> (Buf, Buf) {
+        assert!(core::mem::size_of::<CChunk>() == 16 && core::mem::size_of::<CSeg>() == 16, "two words each");
+        let cw: Vec<u64> = chunk.iter().flat_map(|&(p, es)| [p as u64, es as u64]).collect();
+        let sw: Vec<u64> = seg.iter().flat_map(|&(off, first)| [off, first as u64]).collect();
+        (Buf::of(t, &cw), Buf::of(t, &sw))
+    }
+
+    /// A piece a segment.
+    fn of_segments<'a>(t: &'static Table, segs: impl Iterator<Item = &'a [Gl]>) -> Cells {
+        let (own, lens): (Vec<Col>, Vec<usize>) = segs.map(|v| (CardEngine::hold(t, v), v.len())).unzip();
+        let chunk: Vec<(*const c_void, u32)> = own.iter().map(|c| (c.buf.p as *const c_void, c.es)).collect();
+        let seg: Vec<(u64, u32)> = (0..own.len()).map(|s| (0, s as u32)).collect();
+        let (chunks, segs) = Cells::tables(t, &chunk, &seg);
+        Cells { own, lens, chunk, seg, h: 63, chunks, segs }
+    }
+
+    /// Segment `s` held again, with its new values.
+    fn again(&mut self, t: &'static Table, s: usize, v: &[Gl]) {
+        assert!(!self.own.is_empty(), "the segments are this value's own");
+        self.own[s] = CardEngine::hold(t, v);
+        self.lens[s] = v.len();
+        self.chunk[s] = (self.own[s].buf.p as *const c_void, self.own[s].es);
+    }
+
+    fn refresh(&mut self, t: &'static Table) {
+        let (chunks, segs) = Cells::tables(t, &self.chunk, &self.seg);
+        self.chunks = chunks;
+        self.segs = segs;
+    }
+
+    /// A piece a column of `held`, 2^h entries each; `pieces(c)` column c's pieces of segments.
+    fn of_columns<'a>(t: &'static Table, held: &[Col], h: u32, pieces: impl Fn(usize) -> &'a [(usize, usize, usize, usize)]) -> Cells {
+        let chunk: Vec<(*const c_void, u32)> = held.iter().map(|c| (c.buf.p as *const c_void, c.es)).collect();
+        let mut seg: Vec<(u64, u32)> = Vec::new();
+        for c in 0..held.len() {
+            for &(s, from, at, _) in pieces(c) {
+                if seg.len() <= s {
+                    seg.resize(s + 1, (0, u32::MAX));
+                }
+                if from == 0 {
+                    seg[s] = (at as u64, c as u32);
+                }
+            }
+        }
+        assert!(seg.iter().all(|x| x.1 != u32::MAX), "every segment starts in a column");
+        let (chunks, segs) = Cells::tables(t, &chunk, &seg);
+        Cells { own: Vec::new(), lens: Vec::new(), chunk, seg, h, chunks, segs }
+    }
+
+    /// The pieces that hold entries `from..from + n` of segment `s`: each (address, bytes an entry, entries).
+    fn parts(&self, s: usize, from: usize, n: usize) -> Vec<(*const c_void, u32, usize)> {
+        let (off, first) = self.seg[s];
+        let per = 1u64 << self.h;
+        let mut out = Vec::new();
+        let mut done = 0u64;
+        while done < n as u64 {
+            let g = off + from as u64 + done;
+            let (p, es) = self.chunk[first as usize + (g >> self.h) as usize];
+            let i = g & (per - 1);
+            let take = (n as u64 - done).min(per - i);
+            // SAFETY: entry `i` lies inside the piece.
+            out.push((unsafe { (p as *const u8).add((i * es as u64) as usize) } as *const c_void, es, take as usize));
+            done += take;
+        }
+        out
+    }
+}
+
+/// The buffers of the witness's count in the table's memory (`CCounts`).
+struct CountBufs {
+    range: Buf,
+    gelu: Buf,
+    small: Buf,
+    exp: Buf,
+    exc: Buf,
+    n_exc: Buf,
+    gelu_vals: Buf,
+    exp_vals: Buf,
+    small_rows: Buf,
+}
+
+/// The exceptions one domain's count holds in the table's memory; a domain with more is counted by the CPU.
+const EXC_CAP: usize = 1 << 22;
+/// A segment below this many entries is read by the host where the card would need a call each (a box's value).
+const SMALL_SEG: usize = 1 << 12;
+
 /// The passes of [`Engine`] made of a table's functions.
 pub struct CardEngine {
     pub t: &'static Table,
+    pub lay: Lay,
     /// The request's columns and `R`'s, from their commitment (or first use) to their opening.
     held: [Vec<Col>; 2],
+    /// The request's cells and `R`'s for the card's own reading of a domain's inputs (`Lay::Card`).
+    cells: [Option<Cells>; 2],
+    counts: Option<CountBufs>,
     /// The time of the work the card's passes leave to the host, by name: for the record.
     pub host: Vec<(&'static str, Duration)>,
+    /// The domains the CPU counted for the witness after the card's count found something that does not hold.
+    pub recounted: usize,
+}
+
+/// The scopes of `profile::SCOPES`.
+const S_WITNESS: usize = 0;
+const S_COMMIT: usize = 1;
+const S_LEAVES: usize = 2;
+const S_ARGS: usize = 3;
+const S_ZERO: usize = 4;
+const S_BATCH: usize = 5;
+const S_OPEN: usize = 6;
+
+/// A map's runs for `gather_in` (store.rs, `map_places`): the variables `lo..hi` it takes, the place's fixed bits,
+/// the runs that put an index's bits at their places, and the bits summed over. None if it has more runs than
+/// the table's pass holds.
+fn map_runs(map: &[At]) -> Option<(u32, u32, u64, Vec<CRun>, Vec<u32>)> {
+    let vs: Vec<(usize, u32)> = map.iter().enumerate().filter_map(|(i, a)| if let At::V(k) = *a { Some((i, k)) } else { None }).collect();
+    let lo = vs.first().map_or(0, |v| v.1);
+    let hi = vs.last().map_or(0, |v| v.1 + 1);
+    assert_eq!((hi - lo) as usize, vs.len(), "an input over neighbouring variables");
+    let fixed: u64 = map.iter().enumerate().map(|(i, a)| if *a == At::Bit(true) { 1u64 << i } else { 0 }).sum();
+    let mut runs: Vec<CRun> = Vec::new();
+    for &(i, k) in &vs {
+        let (from, to) = (k - lo, i as u32);
+        match runs.last_mut() {
+            Some(r) if r.from + r.len == from && r.to + r.len == to => r.len += 1,
+            _ => runs.push(CRun { from, len: 1, to }),
+        }
+    }
+    let half: Vec<u32> = map.iter().enumerate().filter(|(_, a)| **a == At::Half).map(|(i, _)| i as u32).collect();
+    if runs.len() > MAX_MAP_RUNS || half.len() > MAX_MAP_RUNS {
+        return None;
+    }
+    Some((lo, hi, fixed, runs, half))
+}
+
+/// A column's boxes for `gather_in` (store.rs, `Locator::new`). None if a box has more runs than the pass holds.
+fn boxes_of(col: &Column) -> Option<Vec<CBox>> {
+    col.boxes
+        .iter()
+        .map(|b| {
+            let (mut mask, mut val) = (0u64, 0u64);
+            for &(k, bit) in &b.fixed {
+                mask |= 1 << k;
+                val |= (bit as u64) << k;
+            }
+            let mut runs: Vec<CRun> = Vec::new();
+            for (p, &k) in b.vars.iter().enumerate() {
+                match runs.last_mut() {
+                    Some(r) if r.from + r.len == k => r.len += 1,
+                    _ => runs.push(CRun { from: k, len: 1, to: p as u32 }),
+                }
+            }
+            if runs.len() > MAX_BOX_RUNS {
+                return None;
+            }
+            let mut out = CBox { mask, val, seg: b.seg as u32, n_runs: runs.len() as u32, runs: [CRun::default(); MAX_BOX_RUNS] };
+            out.runs[..runs.len()].copy_from_slice(&runs);
+            Some(out)
+        })
+        .collect()
 }
 
 impl CardEngine {
+    /// The engine of milestone M20: the host lays the inputs out.
     pub fn new(t: &'static Table) -> Self {
+        Self::with(t, Lay::Host)
+    }
+
+    pub fn with(t: &'static Table, lay: Lay) -> Self {
         let x = Gl2([1, 2]);
         // SAFETY: reads the 16 bytes of a `Gl2`, whose layout this checks: two words, c0 then c1.
         let w: [u64; 2] = unsafe { core::mem::transmute_copy(&x) };
         assert!(w == [1, 2] && core::mem::size_of::<Gl2>() == 16, "Gl2 is two words");
-        CardEngine { t, held: [Vec::new(), Vec::new()], host: Vec::new() }
+        CardEngine { t, lay, held: [Vec::new(), Vec::new()], cells: [None, None], counts: None, host: Vec::new(), recounted: 0 }
     }
 
     fn lap(&mut self, name: &'static str, from: Instant) {
@@ -208,12 +418,119 @@ impl CardEngine {
         }
     }
 
+    /// Column `c` of `which` read through `map`, on the card: its variables and its values. None where the card's
+    /// pass does not hold the map or the column's boxes, or the cells are not held: the host then lays it out.
+    fn gather(&self, which: Which, col: &Column, map: &[At]) -> Option<DevIn> {
+        let t = self.t;
+        let cells = self.cells[which as usize].as_ref()?;
+        let (lo, hi, fixed, runs, half) = map_runs(map)?;
+        let boxes = boxes_of(col)?;
+        let mut g = CGather {
+            fixed,
+            n_runs: runs.len() as u32,
+            n_half: half.len() as u32,
+            n_boxes: boxes.len() as u32,
+            h: cells.h,
+            runs: [CRun::default(); MAX_MAP_RUNS],
+            half: [0; MAX_MAP_RUNS],
+            chunks: cells.chunks.p as *const CChunk,
+            segs: cells.segs.p as *const CSeg,
+        };
+        g.runs[..runs.len()].copy_from_slice(&runs);
+        g.half[..half.len()].copy_from_slice(&half);
+        let n = 1usize << (hi - lo);
+        let mut buf = Buf::new(t, n);
+        // SAFETY: the tables and the pieces they name live in `cells`; `buf` holds n words.
+        unsafe { (t.gather_in)(&g, boxes.as_ptr(), n as u64, buf.wm()) };
+        Some(DevIn { lo, hi, buf })
+    }
+
+    /// `R`'s segments held, if they are not.
+    fn weights_cells(&mut self, wr: &Reader, name: &'static str) {
+        if self.cells[Which::Weights as usize].is_none() {
+            let t0 = Instant::now();
+            self.cells[Which::Weights as usize] = Some(Cells::of_segments(self.t, wr.segs.iter().copied()));
+            self.lap(name, t0);
+        }
+    }
+
+    /// Domain `d`'s inputs that `need` names and its indicator, in the table's memory (prover.rs, `dense_of` and
+    /// `indicator`). With `Lay::Card` the committed columns are read on the card; the products' outputs, the
+    /// public values and the indicator are the host's, copied. `names` the laps: the host's work, then its copies.
+    #[allow(clippy::too_many_arguments)]
+    fn lay_out(&mut self, circ: &Circuit<Kind>, d: usize, cr: &Reader, wr: &Reader, y: &Store, pubs: &Publics, need: &[bool], names: [&'static str; 2])
+        -> (Vec<DevIn>, Option<DevIn>, Duration) {
+        let t = self.t;
+        let dom = &circ.domains[d];
+        let card = self.lay == Lay::Card;
+        if card && dom.inputs.iter().zip(need).any(|(s, &nd)| nd && matches!(s, Src::W(..))) {
+            self.weights_cells(wr, names[1]);
+        }
+        // What the card reads itself; the rest is the host's.
+        let mut got: Vec<Option<DevIn>> = dom
+            .inputs
+            .iter()
+            .zip(need)
+            .map(|(s, &nd)| match s {
+                Src::C(c, map) if card && nd => self.gather(Which::Request, &circ.ccols[*c], map),
+                Src::W(c, map) if card && nd => self.gather(Which::Weights, &circ.wcols[*c], map),
+                _ => None,
+            })
+            .collect();
+        let rest: Vec<bool> = got.iter().zip(need).map(|(g, &nd)| nd && g.is_none()).collect();
+        let t0 = Instant::now();
+        let inputs = dense_of(circ, d, cr, wr, y, pubs, &rest);
+        let ins = indicator(dom, pubs);
+        let laid = t0.elapsed();
+        self.lap(names[0], t0);
+        let t0 = Instant::now();
+        let out: Vec<DevIn> = inputs
+            .iter()
+            .zip(got.iter_mut())
+            .map(|(i, g)| match g.take() {
+                Some(dev) => dev,
+                None => DevIn { lo: i.lo, hi: i.hi, buf: Buf::of(t, words(&i.data)) },
+            })
+            .collect();
+        let ind = ins.as_ref().map(|i| DevIn { lo: i.lo, hi: i.hi, buf: Buf::of(t, words(&i.data)) });
+        self.lap(names[1], t0);
+        (out, ind, laid)
+    }
+
+    /// The multilinear extension of segment `s` of `cells`, 2^|point| entries, at `point`: the sum of its entries
+    /// times the table of the equality polynomial there.
+    fn segment_at(&self, cells: &Cells, s: usize, point: &[Gl2]) -> Gl2 {
+        let t = self.t;
+        let n = 1usize << point.len();
+        let mut eqt = Buf::new(t, 2 * n);
+        let pf = flat(point);
+        // SAFETY: |point| coordinates, 2^|point| entries.
+        unsafe { (t.eq_table)(pf.as_ptr(), point.len() as u32, eqt.wm()) };
+        let mut acc = Gl2::ZERO;
+        let mut done = 0usize;
+        for (p, es, take) in cells.parts(s, 0, n) {
+            assert!(take >= 2 && take.is_power_of_two(), "a piece of a segment of 2 entries or more");
+            let mut sw = [0u64; 6];
+            // SAFETY: the piece holds `take` entries, and so does the table from entry `done`.
+            unsafe { (t.product_round_base)(p, es, eqt.w().add(2 * done), (take / 2) as u64, sw.as_mut_ptr()) };
+            let sm = sums(&sw);
+            acc = acc.add(sm[0]).add(sm[1]);
+            done += take;
+        }
+        acc
+    }
+
     /// A column in the table's memory: as signed words of 4 bytes when every element is a 32-bit integer.
     fn hold(t: &'static Table, col: &[Gl]) -> Col {
-        let wide = Buf::of(t, words(col));
-        let narrow = Buf::new(t, col.len().div_ceil(2));
-        // SAFETY: `narrow` holds col.len() words of 4 bytes.
-        let ok = unsafe { (t.narrow)(narrow.p as *mut u32, wide.w(), col.len() as u64) };
+        Self::narrowed(t, Buf::of(t, words(col)), col.len())
+    }
+
+    /// The vector `wide` of `len` words of 8 bytes, as signed words of 4 bytes when every element is a 32-bit
+    /// integer.
+    fn narrowed(t: &'static Table, wide: Buf, len: usize) -> Col {
+        let narrow = Buf::new(t, len.div_ceil(2));
+        // SAFETY: `narrow` holds `len` words of 4 bytes.
+        let ok = unsafe { (t.narrow)(narrow.p as *mut u32, wide.w(), len as u64) };
         if ok == 1 {
             Col { buf: narrow, es: 4 }
         } else {
@@ -303,20 +620,12 @@ impl CardEngine {
             let sh = &a.shapes[d];
             let offs: Vec<Option<usize>> = (0..sh.tables.len()).map(|l| place(Leaf::Look(d, l))).collect();
             let need = reads.needs(dom, &offs.iter().map(|o| o.is_some()).collect::<Vec<_>>());
-            let t0 = Instant::now();
-            let inputs = dense_of(a.circ, d, a.cr, a.wr, a.y, a.pubs, &need);
-            let ins = indicator(dom, a.pubs);
-            self.lap("inputs laid out", t0);
+            let (inputs, ins, _) = self.lay_out(a.circ, d, a.cr, a.wr, a.y, a.pubs, &need, ["inputs laid out", "inputs to the card"]);
             assert!(inputs.len() <= MAX_IN && offs.len() <= MAX_LEAVES, "a domain the card's passes hold");
             let tags: Vec<u64> = sh.tables.iter().flat_map(|&tb| tag_of(a.eps, tb).0).collect();
             let off: Vec<u64> = offs.iter().map(|o| o.map_or(u64::MAX, |o| o as u64)).collect();
-            let t0 = Instant::now();
-            let bufs: Vec<Buf> = inputs.iter().map(|i| Buf::of(t, words(&i.data))).collect();
-            let cl: Vec<CLIn> = inputs.iter().zip(&bufs).map(|(i, b)| CLIn { lo: i.lo, hi: i.hi, base: b.w() }).collect();
-            let ib = ins.as_ref().map(|i| Buf::of(t, words(&i.data)));
-            let ci: Option<CLIn> = ins.as_ref().zip(ib.as_ref()).map(|(i, b)| CLIn { lo: i.lo, hi: i.hi, base: b.w() });
-            self.lap("inputs to the card", t0);
-            drop(inputs);
+            let cl: Vec<CLIn> = inputs.iter().map(|i| CLIn { lo: i.lo, hi: i.hi, base: i.buf.w() }).collect();
+            let ci: Option<CLIn> = ins.as_ref().map(|i| CLIn { lo: i.lo, hi: i.hi, base: i.buf.w() });
             let ck = card_kind(&dom.kind);
             // SAFETY: the inputs, the indicator and the tree's vectors live through the call; each lookup's place
             // and its 2^n leaves lie inside the tree (`Circuit::tree_layout`).
@@ -492,8 +801,13 @@ impl CardEngine {
 
 impl Engine for CardEngine {
     fn commit<P: Perm16 + Default + Sync>(&mut self, which: Which, src: &impl Columns) -> Com {
+        profile::scope(S_COMMIT);
         let t = self.t;
         let (n, h, cols) = (src.n(), src.h(), src.cols());
+        // The segments the card holds from the witness on: each column is made of them there, and a segment goes
+        // once its last entry is in a column, so that the card never holds the cells twice.
+        let from_segments = self.cells[which as usize].as_ref().is_some_and(|c| !c.own.is_empty()) && (0..cols).all(|c| src.pieces(c).is_some());
+        let mut segments = if from_segments { self.cells[which as usize].take() } else { None };
         assert!(cols >= 1 && cols << h <= 1usize << n, "a vector of its columns' sizes");
         let size = 2usize << h;
         let states = Buf::new(t, 4 * size);
@@ -505,12 +819,32 @@ impl Engine for CardEngine {
         while c < cols {
             let g = (cols - c).min(8);
             for (k, cw) in cws.iter_mut().enumerate().take(g) {
-                let t0 = Instant::now();
-                let col = src.col(c + k);
-                self.lap("columns made", t0);
-                let t0 = Instant::now();
-                let hc = Self::hold(t, &col);
-                self.lap("columns to the card", t0);
+                let hc = if let Some(cells) = segments.as_mut() {
+                    let mut wide = Buf::new(t, 1usize << h);
+                    // SAFETY: the column's 2^h words; each piece lies inside it and inside its segment.
+                    unsafe {
+                        (t.zero)(wide.wm(), 1u64 << h);
+                        for &(s, from, at, len) in src.pieces(c + k).expect("a column's pieces") {
+                            let mut to = at;
+                            for (p, es, take) in cells.parts(s, from, len) {
+                                (t.widen)(wide.wm().add(to), p, es, take as u64);
+                                to += take;
+                            }
+                            if from + len == cells.lens[s] {
+                                cells.own[s] = Col { buf: Buf::new(t, 1), es: 8 };
+                            }
+                        }
+                    }
+                    Self::narrowed(t, wide, 1usize << h)
+                } else {
+                    let t0 = Instant::now();
+                    let col = src.col(c + k);
+                    self.lap("columns made", t0);
+                    let t0 = Instant::now();
+                    let hc = Self::hold(t, &col);
+                    self.lap("columns to the card", t0);
+                    hc
+                };
                 // SAFETY: the column holds 2^h entries, the codeword 2^(h+1).
                 unsafe { (t.encode)(hc.buf.p, hc.es, h, cw.wm()) };
                 held.push(hc);
@@ -521,6 +855,12 @@ impl Engine for CardEngine {
             c += g;
         }
         drop(cws);
+        // The card reads a domain's inputs from the columns from here on.
+        drop(segments);
+        self.cells[which as usize] = None;
+        if self.lay == Lay::Card && (0..cols).all(|c| src.pieces(c).is_some()) {
+            self.cells[which as usize] = Some(Cells::of_columns(t, &held, h, |c| src.pieces(c).expect("a column's pieces")));
+        }
         self.held[which as usize] = held;
         let mut st = vec![[0u32; 8]; size];
         // SAFETY: `st` holds the 32 bytes of each of `size` states.
@@ -534,41 +874,56 @@ impl Engine for CardEngine {
 
     fn argument<P: Perm16>(&mut self, cx: &mut Ctx<P>, name: &str, a: &ArgIn, want: &[(u32, usize)], strict: bool)
         -> (Vec<Gl2>, Vec<(Gl2, Gl2)>, Duration) {
+        profile::scope(S_LEAVES);
         let t0 = Instant::now();
         let (tp, tq) = self.leaves(a);
         let took = t0.elapsed();
         // The CPU's order (crates/tensor/model-prove, `Cpu::argument`): a store held in memory gives nothing back.
         (a.release)();
+        profile::scope(S_ARGS);
         let (z, got) = self.gkr(cx, name, tp, tq, a.tree.n, want, strict);
         (z, got, took)
     }
 
-    fn zero_check<'a, P: Perm16>(
+    fn zero_check<P: Perm16>(
         &mut self,
         cx: &mut Ctx<P>,
-        kind: &Kind,
-        degree: usize,
+        zi: &ZeroIn,
         z: &[Gl2],
-        inputs: Vec<Input<'a>>,
-        ins: Option<Input<'a>>,
         coeff: &[Gl2],
         gamma: Gl2,
         dpow: &[Gl2; MAX_COMPS],
         mut claim: Gl2,
         strict: bool,
-    ) -> (Vec<Gl2>, Vec<Gl2>, Gl2) {
+    ) -> (Vec<Gl2>, Vec<Gl2>, Gl2, Duration) {
+        profile::scope(S_ZERO);
         let t = self.t;
         let n = z.len() as u32;
-        assert!(inputs.len() <= MAX_IN && degree < 16, "a domain the card's passes hold");
+        let dom = zi.dom();
+        let (kind, degree) = (&dom.kind, dom.degree as usize);
+        assert!(dom.inputs.len() <= MAX_IN && degree < 16, "a domain the card's passes hold");
+        let (mut devs, mut dind, laid): (Vec<ZIn>, Option<ZIn>, Duration) = match self.lay {
+            Lay::Host => {
+                let t0 = Instant::now();
+                let (inputs, ins): (Vec<Input>, Option<Input>) = zi.laid();
+                let laid = t0.elapsed();
+                self.lap("zero-checks: inputs laid out", t0);
+                let t0 = Instant::now();
+                let devs = inputs.iter().map(|i| ZIn::of(t, i)).collect();
+                let dind = ins.as_ref().map(|i| ZIn::of(t, i));
+                self.lap("zero-checks: inputs to the card", t0);
+                (devs, dind, laid)
+            }
+            Lay::Card => {
+                let names = ["zero-checks: inputs laid out", "zero-checks: inputs to the card"];
+                let (inputs, ins, laid) = self.lay_out(zi.circ, zi.d, zi.cr, zi.wr, zi.y, zi.pubs, zi.need, names);
+                (inputs.into_iter().map(ZIn::dev).collect(), ins.map(ZIn::dev), laid)
+            }
+        };
         let mut eqz = Buf::new(t, 2usize << n);
         let zf = flat(z);
         // SAFETY: n coordinates, 2^n entries.
         unsafe { (t.eq_table)(zf.as_ptr(), n, eqz.wm()) };
-        let t0 = Instant::now();
-        let mut devs: Vec<ZIn> = inputs.iter().map(|i| ZIn::of(t, i)).collect();
-        let mut dind: Option<ZIn> = ins.as_ref().map(|i| ZIn::of(t, i));
-        self.lap("inputs to the card", t0);
-        drop((inputs, ins));
         let ck = card_kind(kind);
         let (cf, df) = (flat(coeff), flat(dpow));
         let mut rho = Vec::with_capacity(n as usize);
@@ -621,11 +976,31 @@ impl Engine for CardEngine {
         if strict {
             assert!(claim == eqz.at(0).mul(w).mul(eval(kind, &vals, coeff, gamma, dpow)), "prover: the last round of a zero-check");
         }
-        (rho, vals, w)
+        (rho, vals, w, laid)
+    }
+
+    fn box_values(&mut self, which: Which, col: &Column, boxes: &[usize], x: &[Gl2], rd: &Reader) -> Vec<Gl2> {
+        profile::scope(S_ZERO);
+        let Some(cells) = self.cells[which as usize].as_ref().filter(|_| self.lay == Lay::Card) else {
+            return box_values(col, boxes, x, rd);
+        };
+        boxes
+            .iter()
+            .map(|&b| {
+                let s = col.boxes[b].seg;
+                let point = col.box_point(b, x);
+                if 1usize << point.len() < SMALL_SEG {
+                    mle(rd.seg(s), &point)
+                } else {
+                    self.segment_at(cells, s, &point)
+                }
+            })
+            .collect()
     }
 
     fn batch<P: Perm16>(&mut self, cx: &mut Ctx<P>, which: Which, src: &impl Columns, claims: &[Claim], strict: bool, hold: u32)
         -> (Vec<Gl2>, Gl2) {
+        profile::scope(S_BATCH);
         let t = self.t;
         let (n, h, cols) = (src.n(), src.h(), src.cols());
         assert!(n >= 1 && h >= 1 && cols << h <= 1usize << n, "a vector of 2^n, n at least 1");
@@ -713,6 +1088,7 @@ impl Engine for CardEngine {
         name: &str,
         strict: bool,
     ) {
+        profile::scope(S_OPEN);
         let t = self.t;
         self.held_of(which, src);
         let (h, cols) = (com.h, com.cols);
@@ -802,6 +1178,8 @@ impl Engine for CardEngine {
             }
         }
         drop(cw);
+        // The cells' pieces are the columns, which go here.
+        self.cells[which as usize] = None;
         self.held[which as usize] = Vec::new();
         for (qi, &j) in indices.iter().enumerate() {
             let j = j as usize;
@@ -832,6 +1210,116 @@ impl Engine for CardEngine {
                 }
                 pos = jk;
             }
+        }
+    }
+}
+
+impl CardEngine {
+    /// The count's buffers in the table's memory, made once: the tables' contents the uses are held to.
+    fn count_bufs(&mut self, tables: &Tables, counts: &Counts) {
+        if self.counts.is_some() {
+            return;
+        }
+        let t = self.t;
+        let rows: Vec<u64> = small::rows().iter().flat_map(|r| r.iter().copied()).collect();
+        assert_eq!(rows.len(), counts.small.len() * small::WIDTH, "the small table's rows");
+        assert!(tables.gelu.len() <= counts.gelu.len() && tables.exp.len() <= counts.exp.len(), "a count a row");
+        self.counts = Some(CountBufs {
+            range: Buf::new(t, counts.range.len()),
+            gelu: Buf::new(t, counts.gelu.len()),
+            small: Buf::new(t, counts.small.len()),
+            exp: Buf::new(t, counts.exp.len()),
+            exc: Buf::new(t, EXC_CAP),
+            n_exc: Buf::new(t, 1),
+            gelu_vals: Buf::of(t, words(&tables.gelu)),
+            exp_vals: Buf::of(t, words(&tables.exp)),
+            small_rows: Buf::of(t, &rows),
+        });
+    }
+}
+
+/// The witness's count on the card (`Lay::Card`): the cells' segments are copied to the card once written, and each
+/// domain's inputs are read and its uses counted there. A domain where the card finds something that does not hold
+/// is counted by the CPU, whose count says what; with `Lay::Host` the CPU counts every domain.
+impl Counter for CardEngine {
+    fn cells(&mut self, cells: &Store) {
+        if self.lay != Lay::Card {
+            return;
+        }
+        profile::scope(S_WITNESS);
+        let t0 = Instant::now();
+        self.cells[Which::Request as usize] = Some(Cells::of_segments(self.t, (0..cells.len()).map(|s| cells.seg(s))));
+        self.lap("witness: cells to the card", t0);
+    }
+
+    fn count(&mut self, circ: &Circuit<Kind>, d: usize, cr: &Reader, wr: &Reader, y: &Store, pubs: &Publics, tables: &Tables, counts: &mut Counts) {
+        if self.lay != Lay::Card || self.cells[Which::Request as usize].is_none() {
+            return collect(circ, d, cr, wr, y, pubs, tables, counts);
+        }
+        profile::scope(S_WITNESS);
+        let t = self.t;
+        self.count_bufs(tables, counts);
+        let dom = &circ.domains[d];
+        let need = vec![true; dom.inputs.len()];
+        let (inputs, ins, _) = self.lay_out(circ, d, cr, wr, y, pubs, &need, ["witness: inputs laid out", "witness: inputs to the card"]);
+        assert!(inputs.len() <= MAX_IN, "a domain the card's passes hold");
+        let cl: Vec<CLIn> = inputs.iter().map(|i| CLIn { lo: i.lo, hi: i.hi, base: i.buf.w() }).collect();
+        let ci: Option<CLIn> = ins.as_ref().map(|i| CLIn { lo: i.lo, hi: i.hi, base: i.buf.w() });
+        let b = self.counts.as_mut().expect("the count's buffers");
+        let ck = card_kind(&dom.kind);
+        let cc = CCounts {
+            range: b.range.wm(),
+            gelu: b.gelu.wm(),
+            small: b.small.wm(),
+            exp: b.exp.wm(),
+            exc: b.exc.wm(),
+            n_exc: b.n_exc.wm(),
+            exc_cap: EXC_CAP as u64,
+            gelu_vals: b.gelu_vals.w(),
+            exp_vals: b.exp_vals.w(),
+            small_rows: b.small_rows.w(),
+            gelu_len: tables.gelu.len() as u64,
+            exp_len: tables.exp.len() as u64,
+        };
+        // SAFETY: the buffers hold a word a row; the inputs and the indicator live through the call.
+        let bad = unsafe {
+            (t.zero)(cc.range, counts.range.len() as u64);
+            (t.zero)(cc.gelu, counts.gelu.len() as u64);
+            (t.zero)(cc.small, counts.small.len() as u64);
+            (t.zero)(cc.exp, counts.exp.len() as u64);
+            (t.zero)(cc.n_exc, 1);
+            (t.collect)(&ck, cl.len() as u32, cl.as_ptr(), ci.as_ref().map_or(null(), |c| c as *const CLIn), 1u64 << dom.n, &cc)
+        };
+        drop((inputs, ins));
+        if bad != 0 {
+            // Something does not hold, or the exceptions are more than the buffer: the CPU's count, which says what.
+            self.recounted += 1;
+            return collect(circ, d, cr, wr, y, pubs, tables, counts);
+        }
+        let t0 = Instant::now();
+        let b = self.counts.as_ref().expect("the count's buffers");
+        for (into, from) in [(&mut counts.range, &b.range), (&mut counts.gelu, &b.gelu), (&mut counts.small, &b.small), (&mut counts.exp, &b.exp)] {
+            let got = from.get(0, into.len());
+            for (x, y) in into.iter_mut().zip(got) {
+                *x += y;
+            }
+        }
+        let found = b.n_exc.get(0, 1)[0] as usize;
+        assert!(found <= EXC_CAP, "the exceptions fit the buffer when the count holds");
+        counts.exc.extend(b.exc.get(0, found));
+        self.lap("witness: counts merged", t0);
+    }
+
+    fn rewritten(&mut self, cells: &Store, segs: &[usize]) {
+        let t = self.t;
+        profile::scope(S_WITNESS);
+        if let Some(c) = self.cells[Which::Request as usize].as_mut().filter(|c| !c.own.is_empty()) {
+            let t0 = Instant::now();
+            for &s in segs {
+                c.again(t, s, cells.seg(s));
+            }
+            c.refresh(t);
+            self.lap("witness: cells to the card", t0);
         }
     }
 }

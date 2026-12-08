@@ -629,6 +629,71 @@ static void cardd_gather(const u64* cw, const u64* idx, u32 n, u64* out) {
 }
 
 // ---------------------------------------------------------------------------------------------------------
+// The cells read through a map, and the uses of the tables' rows (milestone M22: what the host laid out and
+// counted before)
+
+static_assert(sizeof(CardChunk) == sizeof(Chunk) && sizeof(CardSeg) == sizeof(Seg), "CardChunk and CardSeg are card's");
+static_assert(sizeof(CardBox) == sizeof(GBox) && sizeof(CardGather) == sizeof(GatherParams), "CardBox and CardGather are card's");
+static_assert(sizeof(CardCounts) == sizeof(CountTabs), "CardCounts is card::CountTabs");
+
+__global__ void k_gather_in(const GatherParams* P, const GBox* boxes, u64 n, u64* out) {
+    GRID_STRIDE(y, n) out[y] = gather_at(*P, boxes, y);
+}
+static void cardd_gather_in(const CardGather* g, const CardBox* boxes, u64 n, u64* out) {
+    size_t bytes = sizeof(GatherParams) + (size_t)g->n_boxes * sizeof(GBox);
+    std::vector<u8> buf(bytes);
+    memcpy(buf.data(), g, sizeof(GatherParams));
+    if (g->n_boxes > 0) memcpy(buf.data() + sizeof(GatherParams), boxes, (size_t)g->n_boxes * sizeof(GBox));
+    u8* d = static_cast<u8*>(g_params.get(bytes));
+    CK(cudaMemcpy(d, buf.data(), bytes, cudaMemcpyHostToDevice));
+    k_gather_in<<<grid_for(n, 256), 256>>>(reinterpret_cast<const GatherParams*>(d),
+                                           reinterpret_cast<const GBox*>(d + sizeof(GatherParams)), n, out);
+    CKL();
+}
+
+struct CollectParams {
+    Kind kd;
+    u32 n_in, has_ind;
+    LIn ind;
+    CountTabs T;
+    LIn ins[MAX_IN];
+    u32 bad;
+};
+
+__global__ void __launch_bounds__(128) k_collect(CollectParams* P, u64 size) {
+    bool bad = false;
+    GRID_STRIDE(x, size) {
+        if (collect_at(P->kd, P->n_in, P->ins, P->has_ind ? &P->ind : nullptr, P->T, x)) bad = true;
+    }
+    if (bad) P->bad = 1;
+}
+
+static u32 cardd_collect(const CardKind* kind, u32 n_in, const CardLIn* ins, const CardLIn* ind, u64 size,
+                         const CardCounts* c) {
+    if (n_in > MAX_IN) {
+        fprintf(stderr, "card: a domain of %u inputs is beyond the card's pass\n", n_in);
+        exit(2);
+    }
+    CollectParams P;
+    memset(&P, 0, sizeof P);
+    memcpy(&P.kd, kind, sizeof(Kind));
+    P.n_in = n_in;
+    P.has_ind = ind != nullptr;
+    if (ind) memcpy(&P.ind, ind, sizeof(LIn));
+    memcpy(&P.T, c, sizeof(CountTabs));
+    memcpy(P.ins, ins, n_in * sizeof(LIn));
+    CollectParams* d = static_cast<CollectParams*>(g_params.get(sizeof P));
+    CK(cudaMemcpy(d, &P, sizeof P, cudaMemcpyHostToDevice));
+    k_collect<<<grid_for(size, 128), 128>>>(d, size);
+    CKL();
+    u32 bad = 0;
+    CK(cudaMemcpy(&bad, &d->bad, sizeof bad, cudaMemcpyDeviceToHost));
+    return bad;
+}
+
+static void cardd_zero(u64* dev, u64 n) { CK(cudaMemsetAsync(dev, 0, n * sizeof(u64), 0)); }
+
+// ---------------------------------------------------------------------------------------------------------
 // The table
 
 static CardTable make_card() {
@@ -659,6 +724,9 @@ static CardTable make_card() {
     t.axpy_base = cardd_axpy_base;
     t.fold_layer = cardd_fold_layer;
     t.gather = cardd_gather;
+    t.gather_in = cardd_gather_in;
+    t.collect = cardd_collect;
+    t.zero = cardd_zero;
     return t;
 }
 
