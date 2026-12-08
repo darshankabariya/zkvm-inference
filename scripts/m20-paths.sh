@@ -61,11 +61,9 @@ M20_PATHS=(
 )
 
 # The bundle of scripts/m5-bundle.sh inside this one, for SP1's set-up and the control, is made without these
-# (M5_BUNDLE_LEAVE_OUT): those of scripts/m16-paths.sh and M20's own files. No step of scripts/m5-gpu-setup.sh or of
-# `scripts/m5-gpu-run.sh smallest` reads them.
+# (M5_BUNDLE_LEAVE_OUT): those of scripts/m16-paths.sh, which name M20's own files too, since M16's bundle leaves
+# them out as well. No step of scripts/m5-gpu-setup.sh or of `scripts/m5-gpu-run.sh smallest` reads them.
 source "$(dirname "${BASH_SOURCE[0]}")/m16-paths.sh"
 M20_M5_LEAVE_OUT=(
   "${M16_M5_LEAVE_OUT[@]}"
-  crates/tensor-card tests/m20
-  scripts/m20-bundle.sh scripts/m20-gpu.sh scripts/m20-local.sh scripts/m20-paths.sh
 )

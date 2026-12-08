@@ -3286,6 +3286,12 @@ three of which never ran (derived); M21's entry gives the two milestones' togeth
   reports it, 247,129,191 with the input rows (derived), 0.82 of D-024's line in that form and at that piece, and 2.35
   times the plan's projection there, 105,341,437 PGU. As the maintainer decided on 8 Dec 2026, D-024's line does not
   stop items 14 and 15.
+- **Found by CI: M16's kit did not leave out M20's files.** `tests/m16/test_scripts.py` refused M16's bundle of M5's
+  files, which kept `crates/tensor-card`, new in M20, whose manifest depends on `crates/tensor/verify`, which that
+  bundle leaves out. M20's files are now in M16's list (`scripts/m16-paths.sh`), as each milestone's files have been
+  since M16, and M20's list is M16's. M20's bundle had left them out already, so the cards' runs are not touched.
+  `scripts/m16-local.sh` had not been run on the laptop, since no file of M16's kit had changed: a new crate changes
+  what that kit's test reads.
 - **Documents.** The record; `RESULTS.md` (M20's section and row); the roadmap (item 14); the note (section 12);
   `docs/05-open-questions.md` (Q26); `BUILDING.md`, `CLAUDE.md`; `research/evidence/sp1-findings.md` (H22). The
   README's row of stage 4 is the maintainer's to change, as the maintainer decided on 8 Dec 2026; it is not changed
