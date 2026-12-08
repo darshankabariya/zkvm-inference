@@ -4529,9 +4529,32 @@ dependencies = [
  "sp1-sdk",
  "tensor-full",
  "tensor-full-prove",
+ "tensor-model",
+ "tensor-model-prove",
  "tensor-prove",
  "tensor-verify",
  "tokio",
+]
+
+[[package]]
+name = "tensor-model"
+version = "0.1.0"
+dependencies = [
+ "sha2",
+ "tensor-full",
+ "tensor-verify",
+]
+
+[[package]]
+name = "tensor-model-prove"
+version = "0.1.0"
+dependencies = [
+ "intgpt2-model",
+ "rayon",
+ "tensor-full",
+ "tensor-model",
+ "tensor-prove",
+ "tensor-verify",
 ]
 
 [[package]]

@@ -1,5 +1,7 @@
 //! The host of milestone M15 (build B's first slice): the slice's data from the integer model, the
-//! prover's runs, the guest of `crates/tensor-guest` in SP1's executor, its units, and the tamper cases.
+//! prover's runs, the guest of `crates/tensor-guest` in SP1's executor, its units, and the tamper cases;
+//! since milestone M17 the same for one block of GPT-2 ([`block`]), and since milestone M18 for a whole
+//! request ([`model`]).
 //!
 //! SP1 API as read in the source of version 6.10.0 (commit d83ed91), as `crates/sp1` and
 //! `spike/m14/host` use it: `ProverClient::builder().light()` builds a client that executes and sets up
@@ -12,6 +14,7 @@
 //! what it should; a refused tamper case shows that this change was refused, and nothing more.
 pub mod block;
 pub mod data;
+pub mod model;
 pub mod tamper;
 pub mod units;
 
@@ -29,6 +32,8 @@ use tensor_verify::sponge::{Digest, Perm16};
 pub const GUEST_ELF: Elf = include_elf!("tensor-guest");
 /// The guest of milestone M17: the verifier of one block of GPT-2 (crates/tensor-full-guest).
 pub const FULL_ELF: Elf = include_elf!("tensor-full-guest");
+/// The guest of milestone M18: the verifier of a whole request of GPT-2 (crates/tensor-model-guest).
+pub const MODEL_ELF: Elf = include_elf!("tensor-model-guest");
 
 /// SP1's Poseidon2 permutation computed natively with SP1's own constants, as SP1's executor computes
 /// the precompile (`sp1-core-executor` 6.10.0, `src/minimal/precompiles/poseidon2.rs`) and as

@@ -57,7 +57,8 @@ jobs:
             "model/m10_gemma3.py --tamper" "model/m10_touched.py" "model/m12_stage2.py" "model/m12_stage2.py --touched" \
             "model/m12_stage2.py --proofs" "model/m13_precompile.py" "model/m14_verifier.py" "model/m15_slice.py" \
             "model/m15_slice.py research/runs/M15-q34-rerun.md" "model/m15_slice.py research/runs/M15-review-rerun.md" \
-            "model/m15_slice.py research/runs/M15-q35-rerun.md" "model/m17_block.py" "model/stage4_b.py --check" \
+            "model/m15_slice.py research/runs/M15-q35-rerun.md" "model/m17_block.py" "model/m18_model.py" \
+            "model/stage4_b.py --check" \
             "model/m16_cards.py" \
             "model/item14_plan.py --check" \
             "model/adapter_rehearsal.py" "model/rtx_pro_6000.py" "model/public.py --check" \
@@ -74,7 +75,7 @@ jobs:
           (cd spike/m0 && cargo test --release -p m0-field)
           (cd spike/m14 && cargo test --release -p m14-verify)
 
-      - name: "Step 3: build B's first slice and one block natively, every check of their verifiers (crates/tensor, no SP1)"
+      - name: "Step 3: build B's first slice, one block and a whole request natively, every check of their verifiers (crates/tensor, no SP1)"
         run: cd crates/tensor && cargo test --release --locked
 
       - name: "Step 3: the kit of roadmap item 13 (the host's code, clang's syntax check, the rental's scripts)"
@@ -112,6 +113,7 @@ jobs:
           python3 -I tests/stage4/test_stage4_b.py
           python3 -I tests/stage4/test_m15_slice.py
           python3 -I tests/stage4/test_m17_block.py
+          python3 -I tests/stage4/test_m18_model.py
           python3 -I tests/stage4/test_item14_plan.py
           python3 -I tests/serving/test_serving.py
           python3 -I tests/programs/test_programs.py

@@ -1,10 +1,11 @@
-// Compiles ../tensor-guest (milestone M15) and ../tensor-full-guest (milestone M17) for
-// riscv64im-succinct-zkvm-elf with the Succinct Rust toolchain and exports SP1_ELF_tensor-guest and
-// SP1_ELF_tensor-full-guest, which `include_elf!` reads. As spike/m14/host/build.rs and crates/sp1/build.rs
-// do: `--remap-path-prefix` has the compiler write the repository root as `zkvm-inference` and cargo's
-// home as `cargo-home`, so that the program does not depend on the folder of the checkout (SP1's prover
-// gas depends on the addresses of the code: research/evidence/sp1-findings.md, section H10); `locked`:
-// the guest is built with exactly the versions of its tracked Cargo.lock.
+// Compiles ../tensor-guest (milestone M15), ../tensor-full-guest (milestone M17) and ../tensor-model-guest
+// (milestone M18) for riscv64im-succinct-zkvm-elf with the Succinct Rust toolchain and exports
+// SP1_ELF_tensor-guest, SP1_ELF_tensor-full-guest and SP1_ELF_tensor-model-guest, which `include_elf!`
+// reads. As spike/m14/host/build.rs and crates/sp1/build.rs do: `--remap-path-prefix` has the compiler
+// write the repository root as `zkvm-inference` and cargo's home as `cargo-home`, so that the program
+// does not depend on the folder of the checkout (SP1's prover gas depends on the addresses of the code:
+// research/evidence/sp1-findings.md, section H10); `locked`: the guest is built with exactly the
+// versions of its tracked Cargo.lock.
 use std::path::{Path, PathBuf};
 
 fn cargo_home() -> Option<PathBuf> {
@@ -46,5 +47,6 @@ fn main() {
         ..Default::default()
     };
     sp1_build::build_program_with_args("../tensor-guest", args.clone());
-    sp1_build::build_program_with_args("../tensor-full-guest", args);
+    sp1_build::build_program_with_args("../tensor-full-guest", args.clone());
+    sp1_build::build_program_with_args("../tensor-model-guest", args);
 }
