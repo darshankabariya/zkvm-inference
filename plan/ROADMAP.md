@@ -234,7 +234,16 @@ tools, which shows that the script's steps follow one another and nothing about 
   changes were refused and nothing about others; no swap-out. Q36: the zero-checks, one a domain, measured 3.15 to
   3.55 times section 4's price, 67 to 71 % of it the values and relations at each zero-check's point, which the price
   leaves out. At 256 positions the laptop swapped: M19's prover must fit what the laptop leaves free. 0 GPU-hours.
-  Next: M18.
+  **M18 done, 8 Dec 2026** ([`research/runs/M18-model.md`](../research/runs/M18-model.md),
+  `python3 -I model/m18_model.py`): GPT-2 124M's request of 16 + 16 tokens (`tests/requests/gpt2-16x16.txt`), every
+  operation from the embedding to the arg-max, with boxes (Q32), `R` of the whole weights file (Q29) and build B's
+  claim, proved on the laptop's CPU at pieces of 2^24 and 2^26 and verified natively and in SP1's executor by a guest
+  of its own, whose public values begin with the claim; the residual stream and logits are `crates/model`'s and the
+  reply the request file's; 45 tamper cases refused, each for its reason, which shows that those changes were refused
+  and nothing about others; no swap-out; `crates/claim` unchanged. Found for M19: a lookup's leaves cover its domain's
+  padded side, so at 512 + 512 tokens the logits' domain alone is over 2^28 leaves; M19 lays the leaves box by box or
+  cuts a domain across arguments, and derives the plan's arguments and gas again (the note, section 12). 0 GPU-hours.
+  Next: M19.
 - *Exit test:* the reply equal to the one today's GPT-2 124M program proves (`tests/requests/gpt2-512x512.txt`); the
   guest's public values beginning with the claim of `SPEC-0001` as amended for build B (section 10), with the `R` that
   `tensor root` computes; the tensor proof accepted natively and in SP1's executor, and on a card SP1's proof of the
@@ -352,7 +361,7 @@ Smaller items, not scheduled, each with its reason in the record named:
 
 Nothing yet.
 
-## Done: milestones M0 to M17
+## Done: milestones M0 to M18
 
 The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`); see
 [`BUILD-PLAN.md`](BUILD-PLAN.md). Results are in [`RESULTS.md`](../RESULTS.md).
@@ -378,6 +387,7 @@ The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`)
 | M15 | Build B's first slice: one product of GPT-2 124M to GELU, proved on a CPU, verified in SP1's guest (item 12, D-025) | in a private copy | [`M15-exit-test.md`](../research/runs/M15-exit-test.md) |
 | M16 | Build B's passes timed on one L40S and one H200, and the full request projected from them (item 13, D-025) | in a private copy | [`M16-cards.md`](../research/runs/M16-cards.md) |
 | M17 | One block of GPT-2 124M with build B, proved on a CPU and verified in SP1's guest; the zero-checks measured (item 14, Q36) | in a private copy | [`M17-block.md`](../research/runs/M17-block.md) |
+| M18 | A whole request of GPT-2 124M with build B, 16 + 16 tokens, with boxes, `R` of the whole file and build B's claim, proved on a CPU and verified in SP1's guest (item 14, Q29, Q32) | in a private copy | [`M18-model.md`](../research/runs/M18-model.md) |
 
 Also: #1 split research from planning; #14 the README made a short overview; #28 the README written for strangers
 (D-021, D-022); #29 the clean-up before going public; #30 the last edits before the release. Before the milestones: the baseline, designs and prior art were collected (20 Nov 2026) and one

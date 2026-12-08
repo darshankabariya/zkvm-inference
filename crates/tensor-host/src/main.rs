@@ -1,5 +1,6 @@
-//! `tensor`: the runs of milestone M15 (build B's first slice, docs/07-stage4-build-b.md, section 8), and
-//! since milestone M17 those of one block of GPT-2 (roadmap item 14; section 12).
+//! `tensor`: the runs of milestone M15 (build B's first slice, docs/07-stage4-build-b.md, section 8), since
+//! milestone M17 those of one block of GPT-2 (roadmap item 14; section 12), and since milestone M18 those of
+//! a whole request.
 //!
 //! ```text
 //! tensor root WEIGHTS                              R of a weights file, its SHA-256 H, and the id
@@ -15,6 +16,13 @@
 //! tensor block-program                             the block's guest program as built: its size, SHA-256 and verifying key
 //! tensor block-guest WEIGHTS R PROOF               the block's verifier as SP1's guest, stage after stage, in SP1's executor
 //! tensor block-tamper WEIGHTS REQUEST L LOG_T      the block's tamper cases, natively and in the guest
+//! tensor model-root WEIGHTS                        R of a whole weights file (milestone M18)
+//! tensor model-prove WEIGHTS REQUEST PIECE PROOF CLAIM
+//!                                                  a whole request: the witness, R, the proof, the claim, the verifier natively
+//! tensor model-sizes                               GPT-2 laid out at each number of positions, without a witness
+//! tensor model-program                             the whole model's guest program as built: its size, SHA-256 and verifying key
+//! tensor model-guest WEIGHTS CLAIM PROOF           the whole model's verifier as SP1's guest, stage after stage, in SP1's executor
+//! tensor model-tamper WEIGHTS REQUEST PIECE        the whole model's tamper cases, natively and in the guest
 //! ```
 //!
 //! Each figure is printed on a line that starts `RESULT`, which the exit test copies into its record.
@@ -24,7 +32,7 @@ use std::time::Instant;
 
 use sha2::{Digest as _, Sha256};
 use tensor_host::{
-    block, client, data, digest_bytes, execute, hex, panic_message, peak_rss_bytes, program, tamper, unhex, units,
+    block, client, data, digest_bytes, model, execute, hex, panic_message, peak_rss_bytes, program, tamper, unhex, units,
     verify_stdin, vkey, words, Native,
 };
 use tensor_prove::prover::{prove, Params, WeightsCommitment};
@@ -39,7 +47,7 @@ const STAGES: [&str; 8] =
 
 fn usage() -> ExitCode {
     eprintln!(
-        "usage: tensor root WEIGHTS | data WEIGHTS TOKENS SEQUENCE LOG_T OUT | prove SLICE PROOF | program | guest R PROOF | units | tamper SLICE | block-root WEIGHTS L | block-prove WEIGHTS REQUEST L LOG_T PROOF | block-sizes | block-program | block-guest WEIGHTS R PROOF | block-tamper WEIGHTS REQUEST L LOG_T"
+        "usage: tensor root WEIGHTS | data WEIGHTS TOKENS SEQUENCE LOG_T OUT | prove SLICE PROOF | program | guest R PROOF | units | tamper SLICE | block-root WEIGHTS L | block-prove WEIGHTS REQUEST L LOG_T PROOF | block-sizes | block-program | block-guest WEIGHTS R PROOF | block-tamper WEIGHTS REQUEST L LOG_T | model-root WEIGHTS | model-prove WEIGHTS REQUEST PIECE PROOF CLAIM | model-sizes | model-program | model-guest WEIGHTS CLAIM PROOF | model-tamper WEIGHTS REQUEST PIECE"
     );
     ExitCode::from(2)
 }
@@ -80,6 +88,12 @@ async fn main() -> ExitCode {
             (Ok(l), Ok(t)) => block::tamper_cmd(weights, request, l, t as u32).await,
             (Err(e), _) | (_, Err(e)) => Err(e),
         },
+        ["model-root", weights] => model::root(weights),
+        ["model-prove", weights, request, piece, out, claim] => model::prove_cmd(weights, request, piece, out, claim),
+        ["model-sizes"] => model::layouts(),
+        ["model-program"] => model::program().await,
+        ["model-guest", weights, claim, proof] => model::guest(weights, claim, proof).await,
+        ["model-tamper", weights, request, piece] => model::tamper_cmd(weights, request, piece).await,
         _ => return usage(),
     };
     match result {

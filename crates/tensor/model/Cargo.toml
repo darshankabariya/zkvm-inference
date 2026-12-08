@@ -1,0 +1,28 @@
+# The verifier of build B's proof of a whole request of GPT-2 124M (roadmap item 14, milestone M18;
+# docs/07-stage4-build-b.md, section 12): a statement written as data with boxes (src/circuit.rs), the
+# whole model as domains and products (src/gpt2.rs), the claim of SPEC-0001, section 10 (src/claim.rs), and
+# one verifier for any such statement (src/verify.rs). no_std with alloc, so that the same source runs
+# natively and in SP1's guest.
+#
+# It reuses tensor-full (milestone M17) for the relations of a block's operations and their gadgets, and
+# tensor-verify (milestone M15) for the field, the transcript, the sumcheck, the lookup argument's layers,
+# the batching and the openings, and changes neither: the programs of M15 and M17 stay those their records
+# name.
+#
+# Its keys are written out rather than taken from the workspace, because a guest's workspace reaches this
+# package through a link and counts it as one of its own members.
+[package]
+name = "tensor-model"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "Build B, roadmap item 14: the verifier of a whole request of GPT-2 124M as a tensor proof. No security claim."
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+tensor-verify = { path = "../verify" }
+tensor-full = { path = "../full" }
+sha2 = { version = "=0.10.9", default-features = false }

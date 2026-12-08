@@ -1,0 +1,37 @@
+# The prover of build B's whole request of GPT-2 (roadmap item 14, milestone M18; docs/07-stage4-build-b.md,
+# section 12), on the CPU: the witness of every domain of tensor-model's statement from crates/model's weights
+# file and primitives, `R` of the whole file, and the proof in the order in which tensor-model's verifier reads
+# it, with the lookup arguments laid out from the piece and the columns cut into boxes.
+#
+# It reuses the first slice's prover (tensor-prove, milestone M15) for the encoding, the trees, the
+# polynomials, the layers of a lookup argument and the transcript's writer, and the first block's statement
+# (tensor-full, milestone M17) for a block's relations, and changes neither; the first block's prover
+# (tensor-full-prove) is copied where this prover needs it changed (the indicator of the boxes, the slots of
+# a product, the arguments by piece, the memory held). Dependencies besides the repository's crates: rayon,
+# as tensor-prove pins it.
+[package]
+name = "tensor-model-prove"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "Build B, roadmap item 14: the CPU prover of a whole request of GPT-2 as a tensor proof. No security claim."
+
+[dependencies]
+tensor-verify = { path = "../verify" }
+tensor-full = { path = "../full" }
+tensor-prove = { path = "../prove" }
+tensor-model = { path = "../model" }
+# The integer forward pass of SPEC-0003: the weights file, the primitives, and the residual stream and the
+# logits that the witness is checked against.
+intgpt2-model = { path = "../../model" }
+rayon = "=1.12.0"
+
+[dev-dependencies]
+tensor-verify = { path = "../verify", features = ["stand-in"] }
+# The claim of the recorded programs (SPEC-0001, section 9), which the test of the claim holds build B's to,
+# field by field.
+intgpt2-claim = { path = "../../claim" }
+
+[features]
+stand-in = ["tensor-verify/stand-in"]
