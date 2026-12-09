@@ -329,6 +329,10 @@ class GpuRun(unittest.TestCase):
         # the number of steps between two samples. The counters move there and nowhere else: a step between
         # the sampler's read of the machine and its read of the command would make that sample's shares wrong,
         # as one did on a run of CI on 8 Dec 2026, when the command moved the counters on its own clock.
+        # The stand-in for the proving command ends once the sampler has seen the counters three times, so
+        # that at least two samples have shares however slow the machine is (until 9 Dec 2026 it slept
+        # 3.5 s, which held two samples only on a machine fast enough); it gives up after 60 s, and the
+        # assertions then show the rows.
         proc = os.path.join(self.folder, "proc")
         os.makedirs(proc)
         with open(os.path.join(self.folder, "nvidia-smi"), "w", encoding="ascii") as f:
@@ -350,7 +354,15 @@ esac
         stand_in = os.path.join(self.folder, "intgpt2-sp1")
         with open(stand_in, encoding="ascii") as f:
             text = f.read()
-        text = text.replace('sleep "${SECONDS_PER_PROOF:-1}"', 'mkdir -p "$M5_PROC/$$"\nsleep 3.5')
+        # `calls` may be read while the stand-in for nvidia-smi writes it: an empty read counts as 0.
+        text = text.replace('sleep "${SECONDS_PER_PROOF:-1}"', """mkdir -p "$M5_PROC/$$"
+t=0
+while :; do
+  c=$(cat "$M5_PROC/calls" 2>/dev/null || true)
+  [ "${c:-0}" -lt 3 ] && [ "$t" -lt 600 ] || break
+  sleep 0.1
+  t=$((t + 1))
+done""")
         with open(stand_in, "w", encoding="ascii") as f:
             f.write(text)
         out = self.start("smallest", "--foreground", M5_PROC=proc)
