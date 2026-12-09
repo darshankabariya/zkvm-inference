@@ -1592,3 +1592,30 @@ Read on 8 Dec 2026, for roadmap item 18, in the crates of release 6.10.0 as carg
   read once and not a figure of a record. The measurement is the trial of `research/runs/M24-guest.md`: 190,778,784
   PGU reported with the default allocator and 150,963,988 with `bump`, the rest of the guest the same.
 - The feature `experimental` of SP1's crates stays off; `bump` and `profiling` are other features.
+
+### H24. SP1's permutation over several states at once: the field's packed form (milestone M26)
+
+Read on 9 Dec 2026, for roadmap item 20, in the crates of release 6.10.0 and the two of Plonky3 they pin, as
+cargo's registry holds them (`slop-koala-bear` 6.10.0's `Cargo.toml` asks for `p3-koala-bear` `=0.4.3-succinct`).
+
+| File (crate) | SHA-256 | What was read |
+|---|---|---|
+| `sp1-primitives` 6.10.0, `src/lib.rs` | `0ba053582bcc29d99982e9d701464228c012f42d281a565c90ae374c7bbfdb47` | `poseidon2_init` returns `slop_koala_bear::my_kb_16_perm()`; `SP1Perm` is `Poseidon2<SP1Field, Poseidon2ExternalMatrixGeneral, DiffusionMatrixKoalaBear, 16, 3>` |
+| `slop-koala-bear` 6.10.0, `src/lib.rs` and `src/koala_bear_poseidon2.rs` | `1f638f6db2d5ceefa78ae9a17bef0366310222bf88a35d30b7014520f35ae12e`, `fd83fef4bee6148db526236180f7437ea149790bc86269ef23b626f1c59c82f7` | the crate gives `p3_koala_bear`'s names again; `my_kb_16_perm` makes the permutation from the crate's own constants |
+| `slop-algebra` 6.10.0, `src/lib.rs` | `69fde71039ee5f05351916095ff740a31231935bcd48042c64bc5a2799d3c960` | it gives `p3_field`'s names again (`Field`, `PackedValue`) |
+| `p3-koala-bear` 0.4.3-succinct, `src/koala_bear.rs` and `src/lib.rs` | `50952e7152f768ce2845a9fc7502bdd90d150f66a446162beba138dc1885cfab`, `9e75972daa053a3010412649a386e6dd43765db5ff99508c880227d9f9395be7` | `Field::Packing` of KoalaBear is chosen when the crate is compiled: NEON's form on aarch64, AVX-512's on x86-64 with `avx512f` and rustc 1.89 or later, AVX2's with `avx2`, and the field itself otherwise |
+| `p3-koala-bear` 0.4.3-succinct, `src/x86_64_avx512/poseidon2.rs` | `43ab1bd4f027cda0e89a78a0bc5e73db1c50845997beab93fbe7ecf75de752a0` | `DiffusionMatrixKoalaBear` is a `DiffusionPermutation` of the packed form too, at widths 16 and 24 (the same in the folders of AVX2 and NEON) |
+| `p3-poseidon2` 0.4.3-succinct, `src/lib.rs` | `c28665ff539ab5bdc8c085e2aba640d912c949ce430d23df32512c778d909520` | lines 169 to 203: `Poseidon2` is a `Permutation<[AF; WIDTH]>` for any `AF: AbstractField` over its field, with the same rounds and the same constants |
+| `p3-field` 0.4.3-succinct, `src/packed.rs` | `cb7cfac0872bf9c24744acf40042caf6a90d75546173c86be2b870a094ee68c6` | `PackedValue`: `WIDTH`, `from_fn`, `as_slice` |
+
+- **Consequence for M26:** `tensor_host::native_many` hands SP1's permutation 16 values of `Field::Packing`, each
+  holding one element of `WIDTH` states, and reads the states back. The permutation is the object `poseidon2_init`
+  returns, with SP1's constants; no constant of it is written in this repository. `crates/tensor-host/tests/many.rs`
+  holds it to the permutation of one state, state for state.
+- **The width depends on the build.** On the laptop (aarch64) it is 4. On x86-64 a build without flags has the
+  field itself, a width of 1; `scripts/m20-gpu.sh` builds `crates/tensor-host` with `-C target-cpu=native` since
+  M26, and the record's line `RESULT card_trees` gives the width a run had. The guests are not built with that
+  flag: the machine builds no guest (`SP1_SKIP_PROGRAM_BUILD`).
+- Not read: how the packed forms multiply. They are held to the plain form by the test above on this machine's
+  build, and on a card's machine by the proof's bytes, which are compared with the CPU prover's.
+- The feature `experimental` of SP1's crates stays off.

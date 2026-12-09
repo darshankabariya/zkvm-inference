@@ -484,6 +484,22 @@ before Stage 3.
   (derived from measured gas). B's stop rule is not met. Nothing is decided by this note: what comes next, among
   the Merkle trees and the witness's cells on the card, Gemma 3 270M's full request and larger models, is the
   maintainer's to decide.
+- **Note of 9 Dec 2026, after M26 and M27** (`../research/runs/M26-card.md`, `M26-h200.md`, `M27-card.md`,
+  `M27-h200.md`; `../research/log.md`, 9 Dec 2026). After M25 the maintainer agreed to one more item, as it was
+  put to them:
+  - *Roadmap item 20 comes next:* the parts of the full request that M23 left to the machine's CPUs (the Merkle
+    trees, the witness's cells with the forward pass, the products' sumchecks), GPT-2 124M only.
+  - *Its ceiling is 3 GPU-hours,* a ceiling and not a budget. Card rentals only, and no other paid service.
+  - *B's stop rule stands,* and the item changes neither the proof's bytes nor a guest program nor a recorded
+    program.
+
+  The item is done, with 1.948 GPU-hours of the ceiling (derived). GPT-2 124M's full request with build B is at
+  2,552 times serving on one L40S (the serving time of M12's third machine, another machine; the control between
+  this machine and M23's 0.953) and at 4,817 times on one H200, where serving and proving were measured on one
+  machine; over the benchmark's serving time for an H200, which is asserted, the H200's is 6,501 times (derived).
+  The tensor proof is the file M20 made, byte for byte. B's stop rule is not met. Nothing is decided by this note
+  beyond those three lines: what comes next, among SP1's step, the trees and the cells on the card, Gemma 3
+  270M's full request and larger models, is the maintainer's to decide.
 
 This work was done in a private copy of the repository and published later, on the date of its merge.
 

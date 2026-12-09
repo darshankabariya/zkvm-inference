@@ -8,8 +8,9 @@
 #      sides (the card's and the host's), with warnings as errors, against crates/tensor-card/cuda/stub/ and
 #      crates/tensor-gpu/cuda/stub/ in place of NVIDIA's headers: it finds what the language refuses, not what nvcc
 #      or a card would do;
-#   3. the tests of model/m20_card.py, model/m22_card.py, model/m23_card.py and model/m25_h200.py on made-up
-#      records (tests/stage4/test_m20_card.py, test_m22_card.py, test_m23_card.py, test_m25_h200.py);
+#   3. the tests of model/m20_card.py, model/m22_card.py, model/m23_card.py, model/m25_h200.py,
+#      model/m26_card.py and model/m27_card.py on made-up records (tests/stage4/test_m20_card.py,
+#      test_m22_card.py, test_m23_card.py, test_m25_h200.py, test_m26_card.py, test_m27_card.py);
 #   4. the rental's scripts (tests/m20/test_scripts.py): scripts/m20-gpu.sh rehearsed in a made-up bundle with
 #      stand-ins for nvidia-smi, nvcc, cargo, taskset and the command `tensor`, to its last line and into the
 #      figures, and stopped at each step; and the files of the bundle (scripts/m20-paths.sh) held to what the run
@@ -37,11 +38,13 @@ for arch in sm_89 sm_90; do
   done
 done
 
-echo "== 3. the figures' tests (tests/stage4/test_m20_card.py, test_m22_card.py, test_m23_card.py, test_m25_h200.py)"
+echo "== 3. the figures' tests (tests/stage4/test_m20_card.py, test_m22_card.py, test_m23_card.py, test_m25_h200.py, test_m26_card.py, test_m27_card.py)"
 python3 -I tests/stage4/test_m20_card.py 2>&1 | tail -1
 python3 -I tests/stage4/test_m22_card.py 2>&1 | tail -1
 python3 -I tests/stage4/test_m23_card.py 2>&1 | tail -1
 python3 -I tests/stage4/test_m25_h200.py 2>&1 | tail -1
+python3 -I tests/stage4/test_m26_card.py 2>&1 | tail -1
+python3 -I tests/stage4/test_m27_card.py 2>&1 | tail -1
 
 echo "== 4. the rental's scripts, rehearsed with stand-ins, and the bundle's files (tests/m20/test_scripts.py)"
 python3 -I tests/m20/test_scripts.py 2>&1 | tail -1

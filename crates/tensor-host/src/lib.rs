@@ -23,7 +23,7 @@ pub mod units;
 use std::time::{Duration, Instant};
 
 use sha2::{Digest as _, Sha256};
-use slop_algebra::{AbstractField, PrimeField32};
+use slop_algebra::{AbstractField, Field, PackedValue, PrimeField32};
 use slop_symmetric::Permutation;
 use sp1_primitives::{poseidon2_init, SP1Field, SP1Perm};
 use sp1_sdk::{
@@ -60,6 +60,37 @@ impl Perm16 for Native {
     fn permute(&mut self) {
         self.state = self.perm.permute(self.state.map(SP1Field::from_canonical_u32)).map(|x| x.as_canonical_u32());
     }
+}
+
+/// SP1's field elements side by side, as many as the machine's vector instructions of this build hold (one where
+/// the build has none): `slop-algebra` 6.10.0's `Field::Packing`, which SP1's permutation takes as it takes one.
+type Packed = <SP1Field as Field>::Packing;
+
+/// [`Native`]'s permutation applied to every state of a slice, several states in one call of SP1's permutation
+/// where the build's field has a packed form (milestone M26): `tensor_prove::merkle::Many` for the trees. The same
+/// permutation with the same constants, SP1's own; `tests/many.rs` holds it to [`Native`] state for state.
+pub fn native_many(states: &mut [[u32; 16]]) {
+    static PERM: std::sync::OnceLock<SP1Perm> = std::sync::OnceLock::new();
+    let perm = PERM.get_or_init(poseidon2_init);
+    let width = <Packed as PackedValue>::WIDTH;
+    let mut groups = states.chunks_exact_mut(width);
+    for group in &mut groups {
+        let mut st: [Packed; 16] = core::array::from_fn(|i| Packed::from_fn(|k| SP1Field::from_canonical_u32(group[k][i])));
+        perm.permute_mut(&mut st);
+        for (i, p) in st.iter().enumerate() {
+            for (k, v) in p.as_slice().iter().enumerate() {
+                group[k][i] = v.as_canonical_u32();
+            }
+        }
+    }
+    for s in groups.into_remainder() {
+        *s = perm.permute(s.map(SP1Field::from_canonical_u32)).map(|x| x.as_canonical_u32());
+    }
+}
+
+/// How many states [`native_many`] hands SP1's permutation in one call in this build.
+pub fn native_width() -> usize {
+    <Packed as PackedValue>::WIDTH
 }
 
 /// Bytes from hexadecimal.

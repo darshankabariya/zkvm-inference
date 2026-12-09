@@ -82,7 +82,8 @@ SCOPES = {
 }
 # The phase with no call of the table: the products' sumchecks, on the CPUs.
 HOST_ONLY = ("products",)
-RUN_WORDS = ("host", "card", "profile")
+# `single` since milestone M26: the trees made a state of the permutation at a time, as M20 to M25 made them.
+RUN_WORDS = ("host", "card", "profile", "single")
 
 
 def parse_runs(path):
@@ -119,7 +120,8 @@ def check_run(path, name, lines, same, main):
     fail = lambda why: sys.exit(f"{path}: the run {name}: {why}")       # noqa: E731
     words = name.split("-")
     prove = M20.one(path, lines, "card_prove")
-    lay = "card" if "card" in words else "host"
+    # The card lays a domain's inputs out unless the run's name says the host does (`tensor card-prove`).
+    lay = "host" if "host" in words else "card"
     profile = "yes" if "profile" in words else "no"
     if (prove["table"], prove["lay"], prove["profile"]) != ("card", lay, profile):
         fail(f"its line names another table, layout or profile than the run's name")

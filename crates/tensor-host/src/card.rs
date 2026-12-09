@@ -43,20 +43,21 @@ fn table() -> (&'static tensor_card::Table, &'static str) {
     }
 }
 
-/// `tensor card-prove WEIGHTS REQUEST PIECE PROOF CLAIM [host|card] [profile]`: the witness (in memory), `R`, the
+/// `tensor card-prove WEIGHTS REQUEST PIECE PROOF CLAIM [host|card] [profile] [single]`: the witness (in memory), `R`, the
 /// proof with the card's passes, the claim's bytes, and the verifier natively. `host` or `card` says who lays a
 /// domain's inputs out (`tensor_card::engine::Lay`; `card` if not given); with `profile` every function of the
 /// table waits for the card and is timed.
 pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, claim_out: &str, options: &[&str]) -> Result<(), String> {
     let piece = piece_of(piece)?;
     let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
-    let (mut lay, mut timed) = (Lay::Card, false);
+    let (mut lay, mut timed, mut packed) = (Lay::Card, false, true);
     for o in options {
         match *o {
             "host" => lay = Lay::Host,
             "card" => lay = Lay::Card,
             "profile" => timed = true,
-            other => return Err(format!("card-prove: the option {other} is not host, card or profile")),
+            "single" => packed = false,
+            other => return Err(format!("card-prove: the option {other} is not host, card, profile or single")),
         }
     }
     let (t, which) = table();
@@ -73,7 +74,9 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
     let start = Instant::now();
     let rd = RData::new(&bytes, &m)?;
     let r_values = start.elapsed().as_secs_f64();
-    let mut eng = CardEngine::with(t, lay);
+    // The trees with SP1's permutation applied to several states in one call where the build's field has a packed
+    // form (milestone M26); `single` as an option keeps them a state at a time, as M20 to M25 made them.
+    let mut eng = if packed { CardEngine::with(t, lay).trees_with(crate::native_many) } else { CardEngine::with(t, lay) };
     // The card's first call sets up its context, which is neither the witness nor proving: made before the clock
     // starts.
     tensor_card::warm(t);
@@ -109,6 +112,10 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
     for (name, d) in &p.times {
         println!("RESULT card_witness T={tt} piece={piece} part=\"{name}\" seconds={:.3}", d.as_secs_f64());
     }
+    for (name, d) in &p.parts {
+        println!("RESULT card_witness_part T={tt} piece={piece} part=\"{name}\" seconds={:.3}", d.as_secs_f64());
+    }
+    println!("RESULT card_trees T={tt} piece={piece} states_a_call={}", if packed { crate::native_width() } else { 0 });
     for (name, d) in &proof.times {
         println!("RESULT card_phase T={tt} piece={piece} phase=\"{name}\" seconds={:.3}", d.as_secs_f64());
     }

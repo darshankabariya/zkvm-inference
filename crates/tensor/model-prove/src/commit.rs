@@ -212,6 +212,16 @@ pub fn tree_of_states<P: Perm16 + Default>(states: Vec<[u32; 8]>) -> Tree {
     tree
 }
 
+/// [`tree_of_states`] with the permutation applied to many states together (`tensor_prove::merkle::Many`,
+/// milestone M26): the same tree, digest for digest.
+pub fn tree_of_states_many(many: tensor_prove::merkle::Many, states: Vec<[u32; 8]>) -> Tree {
+    let leaves = tensor_prove::merkle::leaves_of_states_many(many, &states);
+    drop(states);
+    let mut tree = Tree::new_many(many, leaves);
+    tree.levels[0] = Vec::new();
+    tree
+}
+
 /// A round of a sumcheck: its values written and taken into the transcript; the challenge.
 pub fn round<P: Perm16>(cx: &mut Ctx<P>, e: &[Gl2]) -> Gl2 {
     for v in e {

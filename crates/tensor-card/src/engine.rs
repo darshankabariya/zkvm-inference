@@ -25,14 +25,14 @@ use tensor_full::terms::{eval, MAX_COMPS};
 use tensor_model::circuit::{At, Circuit, Col as Column, Leaf, Publics, Reads, Src, TABLES};
 use tensor_model::kinds::Kind;
 use tensor_model::verify::tag_of;
-use tensor_model_prove::commit::{by_column, ensure, round, tree_of_states, Columns, Com, SegClaims};
+use tensor_model_prove::commit::{by_column, ensure, round, tree_of_states, tree_of_states_many, Columns, Com, SegClaims};
 use tensor_model_prove::engine::{ArgIn, Engine, Which, ZeroIn};
 use tensor_model_prove::product::box_values;
 use tensor_model_prove::prover::{collect, dense_of, indicator, side_rows, Counts, Tables};
 use tensor_model_prove::store::{Reader, Store};
 use tensor_model_prove::witness::Counter;
 use tensor_model_prove::zero::{Data, Input};
-use tensor_prove::merkle::{pair_tree, Tree};
+use tensor_prove::merkle::{pair_tree, pair_tree_many, Many, Tree};
 use tensor_prove::poly::mle;
 use tensor_prove::prover::Ctx;
 use tensor_verify::field::{root_of_unity, Gl, Gl2};
@@ -334,6 +334,10 @@ pub struct CardEngine {
     pub host: Vec<(&'static str, Duration)>,
     /// The domains the CPU counted for the witness after the card's count found something that does not hold.
     pub recounted: usize,
+    /// The permutation of the trees applied to many states in one call, if the host has it so (milestone M26):
+    /// the trees are then made with it, the same trees digest for digest. It must be the permutation `P` of the
+    /// calls: [`CardEngine::trees_with`].
+    many: Option<Many>,
 }
 
 /// The scopes of `profile::SCOPES`.
@@ -407,7 +411,14 @@ impl CardEngine {
         // SAFETY: reads the 16 bytes of a `Gl2`, whose layout this checks: two words, c0 then c1.
         let w: [u64; 2] = unsafe { core::mem::transmute_copy(&x) };
         assert!(w == [1, 2] && core::mem::size_of::<Gl2>() == 16, "Gl2 is two words");
-        CardEngine { t, lay, held: [Vec::new(), Vec::new()], cells: [None, None], counts: None, host: Vec::new(), recounted: 0 }
+        CardEngine { t, lay, held: [Vec::new(), Vec::new()], cells: [None, None], counts: None, host: Vec::new(), recounted: 0, many: None }
+    }
+
+    /// Makes the trees with `many`, which applies to every state of a slice the permutation that the engine's
+    /// calls name as `P`. With another permutation the proof is not the CPU prover's, and the verifier refuses it.
+    pub fn trees_with(mut self, many: Many) -> Self {
+        self.many = Some(many);
+        self
     }
 
     fn lap(&mut self, name: &'static str, from: Instant) {
@@ -867,7 +878,10 @@ impl Engine for CardEngine {
         unsafe { (t.get)(st.as_mut_ptr() as *mut c_void, states.p, 32 * size as u64) };
         drop(states);
         let t0 = Instant::now();
-        let tree = tree_of_states::<P>(st);
+        let tree = match self.many {
+            Some(many) => tree_of_states_many(many, st),
+            None => tree_of_states::<P>(st),
+        };
         self.lap("trees", t0);
         Com { n, h, cols, tree }
     }
@@ -1144,7 +1158,10 @@ impl Engine for CardEngine {
             if k + 1 < h {
                 let host = next.exts(half);
                 let t0 = Instant::now();
-                let tree = pair_tree::<P>(&host);
+                let tree = match self.many {
+                    Some(many) => pair_tree_many(many, &host),
+                    None => pair_tree::<P>(&host),
+                };
                 self.lap("trees", t0);
                 let root = tree.root();
                 cx.w.digest(&root);

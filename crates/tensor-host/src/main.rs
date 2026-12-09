@@ -21,11 +21,12 @@
 //!                                                  a whole request: the witness, R, the proof, the claim, the verifier natively;
 //!                                                  with STORE, a folder, the cells and the products' outputs in files there,
 //!                                                  mapped into memory and removed once mapped (milestone M19)
+//! tensor model-witness WEIGHTS REQUEST               the witness alone, in memory, timed part by part (M26)
 //! tensor model-sizes                               GPT-2 laid out at each number of positions, without a witness
 //! tensor model-program                             the whole model's guest program as built: its size, SHA-256 and verifying key
 //! tensor model-guest WEIGHTS CLAIM PROOF           the whole model's verifier as SP1's guest, stage after stage, in SP1's executor
 //! tensor model-tamper WEIGHTS REQUEST PIECE        the whole model's tamper cases, natively and in the guest
-//! tensor card-prove WEIGHTS REQUEST PIECE PROOF CLAIM [host|card] [profile]
+//! tensor card-prove WEIGHTS REQUEST PIECE PROOF CLAIM [host|card] [profile] [single]
 //!                                                  a whole request with build B's passes on a card (milestone M20; the
 //!                                                  feature card, or card-host for the same passes on the host); who
 //!                                                  lays the domains' inputs out (card if not given), and with
@@ -59,7 +60,7 @@ const STAGES: [&str; 8] =
 
 fn usage() -> ExitCode {
     eprintln!(
-        "usage: tensor root WEIGHTS | data WEIGHTS TOKENS SEQUENCE LOG_T OUT | prove SLICE PROOF | program | guest R PROOF | units | tamper SLICE | block-root WEIGHTS L | block-prove WEIGHTS REQUEST L LOG_T PROOF | block-sizes | block-program | block-guest WEIGHTS R PROOF | block-tamper WEIGHTS REQUEST L LOG_T | model-root WEIGHTS | model-prove WEIGHTS REQUEST PIECE PROOF CLAIM [STORE] | model-sizes | model-program | model-guest WEIGHTS CLAIM PROOF | model-tamper WEIGHTS REQUEST PIECE | card-prove WEIGHTS REQUEST PIECE PROOF CLAIM [host|card] [profile] | card-sp1-prove WEIGHTS CLAIM PROOF OUT cuda|cpu | card-sp1-verify WEIGHTS CLAIM PROOF SP1PROOF (the last three with the feature card-host)"
+        "usage: tensor root WEIGHTS | data WEIGHTS TOKENS SEQUENCE LOG_T OUT | prove SLICE PROOF | program | guest R PROOF | units | tamper SLICE | block-root WEIGHTS L | block-prove WEIGHTS REQUEST L LOG_T PROOF | block-sizes | block-program | block-guest WEIGHTS R PROOF | block-tamper WEIGHTS REQUEST L LOG_T | model-root WEIGHTS | model-prove WEIGHTS REQUEST PIECE PROOF CLAIM [STORE] | model-witness WEIGHTS REQUEST | model-sizes | model-program | model-guest WEIGHTS CLAIM PROOF | model-tamper WEIGHTS REQUEST PIECE | card-prove WEIGHTS REQUEST PIECE PROOF CLAIM [host|card] [profile] [single] | card-sp1-prove WEIGHTS CLAIM PROOF OUT cuda|cpu | card-sp1-verify WEIGHTS CLAIM PROOF SP1PROOF (the last three with the feature card-host)"
     );
     ExitCode::from(2)
 }
@@ -103,12 +104,13 @@ async fn main() -> ExitCode {
         ["model-root", weights] => model::root(weights),
         ["model-prove", weights, request, piece, out, claim] => model::prove_cmd(weights, request, piece, out, claim, None),
         ["model-prove", weights, request, piece, out, claim, store] => model::prove_cmd(weights, request, piece, out, claim, Some(store)),
+        ["model-witness", weights, request] => model::witness_cmd(weights, request),
         ["model-sizes"] => model::layouts(),
         ["model-program"] => model::program().await,
         ["model-guest", weights, claim, proof] => model::guest(weights, claim, proof).await,
         ["model-tamper", weights, request, piece] => model::tamper_cmd(weights, request, piece).await,
         #[cfg(feature = "card-host")]
-        ["card-prove", weights, request, piece, out, claim, options @ ..] if options.len() <= 2 => {
+        ["card-prove", weights, request, piece, out, claim, options @ ..] if options.len() <= 3 => {
             tensor_host::card::prove_cmd(weights, request, piece, out, claim, options)
         }
         #[cfg(feature = "card-host")]
