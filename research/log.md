@@ -3642,3 +3642,21 @@ ceiling of 3 (derived from the four records' `MACHINE` lines). Nothing is rented
   the statement and the proof; a serving set-up that fills the card; Gemma 3 270M's full request with build B.
 - **B's stop rule (D-025) is not met** on either card. One proof on each machine, one serving run; no security
   claim.
+
+## 9 Dec 2026: an outside-eyes review of build B's verifier of a whole request
+
+Made read-only at commit `2ae4d37` by a separate agent given the code and sections 1 to 5 of
+`docs/07-stage4-build-b.md`, each finding then checked against the code (`research/review-2026-12-09-verifier.md`).
+Nothing was changed.
+
+- **F1, medium, confirmed:** the guest takes the model's nine sizes as an input and commits them after the claim and
+  `C`; the proof does not bind them to `R`, whose header the circuit reads at one word only (`ln_eps`). 19 changes of
+  one size keep the shape of `R`'s tree. Every verifier of this repository compares the sizes and would refuse such a
+  proof; `SPEC-0001` section 10 says instead that the identifier is fixed by the program. A wrong reply accepted end
+  to end is plausible, not shown. Three ways to settle it, one of which changes no guest program: the maintainer's
+  decision.
+- **F2 to F8, information:** the statement's self-check, a comment on `reads`, a partial run's exit code 0 with
+  empty public values, the weights file's validity assumed, details of the transcript, a panic at a tree of height
+  0, and the host's verify line that prints `VERIFIED` before it compares the public values.
+- Nothing else found in the transcript, the proof reader, the reductions, the openings or the guest, which shows
+  only that nothing was found there. No security claim.
