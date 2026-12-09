@@ -79,7 +79,7 @@ file was made must be able to follow it.
 | `scripts/` | `test-all.sh`, the exit tests, set-up, the scripts of the GPU machine, `verify-release.sh` |
 | `tests/` | data shared by the tests; tests of the scripts |
 | `release/` | the SHA-256 and notes of each release; the proofs are release assets, never tracked (D-016) |
-| `programs/` | the two guest programs as built, each the file its `program.txt` records (`programs/README.md`) |
+| `programs/` | the three recorded guest programs as built, each the file its `program.txt` records (`programs/README.md`) |
 | `patches/` | the patch to SP1's GPU server of M12, item 1: not SP1's code, applied on a rented machine only |
 | `spike/m0/` | the toolchain spike of M0; its own workspaces; nothing else depends on it |
 | `spike/m14/` | the pieces of a proof verifier measured in SP1's guest, for M14 (D-024); its own workspaces; nothing else depends on it |
@@ -112,7 +112,8 @@ the guest's file and the hash of its verifying key; a proof verifies only agains
   verifier and the prover of one block of GPT-2, and `crates/tensor-full-guest` is a fourth SP1 program, the block's
   verifier, never a recorded one, with its own key; since M18 it also holds `model` and `model-prove`, the verifier
   and the prover of a whole request of GPT-2, and `crates/tensor-model-guest` is a fifth SP1 program, the whole
-  request's verifier, never a recorded one, with its own key), `crates/tensor-gpu` (roadmap item 13's bench for an NVIDIA
+  request's verifier, with its own key, recorded since 9 Dec 2026: "Build B's recorded program" below),
+  `crates/tensor-model-verifier` (its verifier), `crates/tensor-gpu` (roadmap item 13's bench for an NVIDIA
   card: no SP1; its card's code is built by nvcc on a rented machine only), and `crates/tensor-card` (the passes of
   the whole request's prover on a card, milestones M20 and M21: its host's build in C++ through `cc`, its card's
   through nvcc under the feature `cuda` on a rented machine only). The
@@ -125,6 +126,27 @@ the guest's file and the hash of its verifying key; a proof verifies only agains
   here. The guest hashes all hints before it derives any challenge.
 - A failed check is a panic, exit code 1 (D-010). Run the guest with gas estimation on when the exit code matters:
   SP1 6.10.0 reports none without it (`research/evidence/sp1-findings.md`, H11).
+
+## Build B's recorded program
+
+Since 9 Dec 2026 build B's guest of a whole request of GPT-2 124M, `crates/tensor-model-guest`, is recorded too: its
+file is `programs/tensor-model-guest`, its record `crates/tensor-model-verifier/program.txt`, and its verifier
+`crates/tensor-model-verifier`, which accepts milestone M27's proof (`scripts/verify-release-b.sh`, for the draft
+release `release/v0.2.0/`).
+
+- **A change under `crates/tensor-model-guest`, `crates/tensor/model`, `crates/tensor/full` or `crates/tensor/verify`
+  changes this program, even a moved line.** `crates/tensor-host/tests/program.rs` then fails until the file and
+  `program.txt` are written again (`tensor model-program` prints the size, the SHA-256 and the key's hash; `bytes32`
+  in the verifier's `src/program.rs` packs the hash's eight words), and the verifier of `main` refuses M27's proof,
+  which still verifies at the commit that recorded it. A new proof needs a GPU: a stated cost in GPU-hours and a
+  decision first.
+- The verifier compares the public values in order: the claim, `C` (reported, nothing required), GPT-2 124M's nine
+  sizes. The sizes are the reader's duty (`SPEC-0001`, section 10; `research/review-2026-12-09-verifier.md`, F1):
+  never drop that comparison, here or in a document that tells a reader how to check a proof of build B.
+- Its `read` and `open`, `src/program.rs` and its `tests/forged.rs` are copies of `crates/verifier`'s: a change to one
+  is made in the other. `tests/claim.rs` holds its claim to `crates/tensor/model/src/claim.rs`, its sizes to
+  `Sizes::GPT2` and the `id` written in `SPEC-0001` to `Sizes::id`; `tests/record.rs` holds the tracked files to
+  M27's record. It depends on `sp1-verifier` and not on the SP1 SDK or protoc.
 
 ## Implementations that must agree
 
@@ -261,7 +283,9 @@ machine.
   not changed for it: the test of `crates/tensor/model-prove` holds its bytes to `crates/claim`'s, field by field.
 - `cargo test` in the top-level workspace runs with overflow checks; `(cd crates/sp1 && cargo test --release)` runs
   the guests on synthetic models; `(cd crates/verifier && cargo test --release)` and the same for
-  `crates/verifier-gemma3`.
-- `scripts/verify-release.sh` verifies the two proofs of `v0.1.0`; run it at the tag.
+  `crates/verifier-gemma3` and `crates/tensor-model-verifier`, whose test of M27's proof runs with `-- --ignored`
+  where the proof is (`tests/real.rs`).
+- `scripts/verify-release.sh` verifies the two proofs of `v0.1.0`; run it at the tag. `scripts/verify-release-b.sh`
+  verifies M27's proof, the asset of the draft release `v0.2.0`.
 - Python runs as `convert/.venv/bin/python -I -m intgpt2.<module>` from the repository root, in the environment that
   `scripts/m1-setup.sh` makes from `convert/uv.lock`. A script that pipes into `tail` or `grep` sets `pipefail`.

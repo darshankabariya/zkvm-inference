@@ -9,7 +9,8 @@ the sections of those names below. The work was done in numbered milestones, M0 
 records name them; the table of milestones is at the end of `RESULTS.md`.
 
 The fastest thing to try needs none of the set-up below: `scripts/verify-release.sh` verifies two real proofs
-with Rust, Python 3 and curl ("Verify the published proofs" below).
+with Rust, Python 3 and curl, and `scripts/verify-release-b.sh` build B's proof of GPT-2 124M, the asset of the draft
+release `v0.2.0` ("Verify the published proofs" below).
 
 ## Repository map
 
@@ -24,8 +25,9 @@ LICENSE-MIT, LICENSE-APACHE   the licence: either, at your option
 CLAUDE.md        rules for AI coding assistants in this repository
 release/         for each release, the SHA-256 of the proof files published with it and its notes; the
                  proofs themselves are not tracked
-programs/        the two guest programs as built, each the file its program.txt records, so that crates/sp1
-                 builds without SP1's toolchain (programs/README.md, scripts/place-programs.sh)
+programs/        the three recorded guest programs as built, each the file its program.txt records, so that
+                 crates/sp1 builds without SP1's toolchain and build B's proofs are tied to a file
+                 (programs/README.md, scripts/place-programs.sh)
 docs/            00 question and yardstick, 01 baseline, 02 designs, 03 prior art,
                  04 choice of zkVM, 05 open questions, 06 sources, FAQ, explainer.html;
                  docs/README.md is the research map: start there; figures/ holds the four figures of
@@ -187,7 +189,7 @@ scripts/         test-all.sh runs every test; m0-exit-test.sh, m1-exit-test.sh, 
                  milestone M10 (the scripts of M5 take --model gemma3); serve-gpt2.py and
                  serve-gpt2-gpu.sh measure the time to serve GPT-2 124M on a GPU machine, serve-gemma3.py
                  and serve-gemma3-gpu.sh that of Gemma 3 270M; install-protoc.sh; verify-release.sh
-                 verifies the two proofs published with a release; for milestone M12, m12-runs.sh (each
+                 verifies the two proofs published with a release, verify-release-b.sh build B's; for milestone M12, m12-runs.sh (each
                  model alone and in batches in SP1's executor), m12-exit-test.sh (part A), m12-bundle.sh
                  (packs both checkouts' programs, both weights files and the machine's script; with
                  --gpt2-only, GPT-2 124M's weights file alone, for m12-gpu-all.sh --gpt2-only),
@@ -378,6 +380,26 @@ M10, verify with the code of commit `69d6616` (`research/runs/M11-exit-test.md`,
 `VERIFIED` means that SP1's verifier accepts the proof for the recorded program and that the public values are
 the claim. No security claim follows.
 
+**Build B's proof, for a draft release.** One more proof is to be an asset of the release `v0.2.0` when the
+maintainer makes it (`release/v0.2.0/NOTES.md` is its draft): SP1's compressed proof that build B's guest verified a
+tensor proof of GPT-2 124M's full request, the same request of 512 + 512 tokens, made on one H200 in milestone M27
+(`research/runs/M27-h200.md`).
+
+```
+git checkout v0.2.0                  # once the release exists
+scripts/verify-release-b.sh          # needs Rust, Python 3 and curl; no GPU, no weights, no SP1 toolchain, no protoc
+```
+
+It takes the file from the ignored `out/release-v0.2.0/` or downloads it, holds it to `release/v0.2.0/SHA256SUMS`,
+builds `crates/tensor-model-verifier`, verifies the proof against the tracked request and the root `R` of the weights
+that the repository records, and requires eight changed copies to be refused, each for its reason. Its last line is
+`BUILD B'S PROOF VERIFIED, 8 CHANGED CASES REFUSED`. The verifier compares the public values in order: the claim,
+then `C`, 32 bytes, which it reports, then GPT-2 124M's nine sizes, which the proof does not tie to `R` and which a
+reader must compare (`SPEC-0001`, section 10). On the development laptop, an Apple M4 Pro, the verifier took 0.36 s
+and 0.48 s on the proof in its first run after a build, and 0.03 s in the runs after (measured; `research/log.md`,
+9 Dec 2026). Until the release exists, the file can be checked only by whoever
+has a copy of M27's: put it into `out/release-v0.2.0/` under the release's name, and the script takes it from there.
+
 ### Set up, M5
 
 **On this machine** nothing more is needed for part A. To make a small proof and verify it by hand, after
@@ -551,6 +573,7 @@ scripts/m19-exit-test.sh       # the exit test of milestone M19 on its own: GPT-
 scripts/m20-local.sh           # roadmap items 14 and 15's kit on this machine: crates/tensor-card's host passes against the CPU prover (with GPT-2's request of 16 + 16 tokens where out/gpt2-int.bin exists, about 4 min), clang's syntax check of cuda/card.cu, the figures' tests, the rental's script rehearsed with stand-ins (needs clang)
 scripts/m16-local.sh           # roadmap item 13's kit on this machine: crates/tensor-gpu's host code against the CPU prover, clang's syntax check of cuda/bench.cu, the projection's tests, the rental's script rehearsed with stand-ins for the card's tools (seconds once built; needs clang and no model)
 scripts/verify-release.sh      # the two proofs published with the release v0.1.0 ("Verify the published proofs")
+scripts/verify-release-b.sh    # build B's proof, the asset of the draft release v0.2.0 ("Verify the published proofs")
 scripts/m5-gpu-verify.sh PROOF # part B of milestone M5: verifies a proof made on a GPU machine, and refuses changed copies
 M5_CHANGED=out/m6/gpu-changed scripts/m5-gpu-verify.sh out/m6/gpu/gpu-512x512-20261123T111732Z.proof tests/requests/gpt2-512x512.txt
                                # the exit test of milestone M6, on this machine: the proof of 512 + 512 tokens

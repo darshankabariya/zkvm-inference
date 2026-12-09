@@ -1,0 +1,108 @@
+//! The tracked files against the record of milestone M27 (`research/runs/M27-h200.md`), whose run made the proof
+//! that this verifier was first run on: the program file of `programs/` is the one `program.txt` records and
+//! the one that run ran, and the claim this verifier expects for the tracked request is the claim of that run.
+//! No proof is needed. The request files are read with the reader of `src/request.rs`.
+
+use std::path::PathBuf;
+
+use sha2::{Digest, Sha256};
+use tensor_model_verifier::program::Program;
+use tensor_model_verifier::request::{parse_digest, parse_request};
+use tensor_model_verifier::{hex, Claim, SEMANTICS};
+
+/// The crate lies two folders below the repository root.
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(2)
+        .unwrap()
+        .to_path_buf()
+}
+
+/// The value of `name=` in the one line of M27's record that starts with `RESULT what `.
+fn recorded(what: &str, name: &str) -> String {
+    let text = std::fs::read_to_string(root().join("research/runs/M27-h200.md")).unwrap();
+    let start = format!("RESULT {what} ");
+    let lines: Vec<&str> = text.lines().filter(|l| l.starts_with(&start)).collect();
+    assert_eq!(lines.len(), 1, "one line {start:?} in the record");
+    lines[0]
+        .split(' ')
+        .find_map(|field| field.strip_prefix(&format!("{name}=")))
+        .unwrap_or_else(|| panic!("{name}= in {start:?}"))
+        .to_string()
+}
+
+#[test]
+fn the_tracked_program_file_is_the_recorded_program() {
+    let program = Program::recorded();
+    let bytes = std::fs::read(root().join("programs/tensor-model-guest")).unwrap();
+    assert_eq!(bytes.len() as u64, program.elf_bytes);
+    assert_eq!(hex(&Sha256::digest(&bytes)), program.elf_sha256);
+}
+
+#[test]
+fn the_recorded_program_is_the_one_m27s_run_ran() {
+    let program = Program::recorded();
+    assert_eq!(recorded("model_program", "bytes"), program.elf_bytes.to_string());
+    assert_eq!(recorded("model_program", "sha256"), program.elf_sha256);
+    assert_eq!(recorded("model_program", "vkey"), program.vkey_bytes32);
+    // The proof that SP1's verifier accepted there, for that key and that version of its circuits.
+    assert_eq!(recorded("card_sp1_prove", "kind"), "compressed");
+    assert_eq!((program.sp1.as_str(), program.circuit.as_str()), ("6.10.0", "v6.1.0"));
+}
+
+#[test]
+fn the_claim_of_m27s_run_is_the_tracked_request_on_r() {
+    let text = std::fs::read_to_string(root().join("tests/requests/gpt2-512x512.txt")).unwrap();
+    let request = parse_request(&text).unwrap();
+    let r = parse_digest(&recorded("card_claim", "R")).unwrap();
+    let claim = Claim::expected(r, &request).encode();
+    assert_eq!(claim.len().to_string(), recorded("card_claim", "claim_bytes"));
+    assert_eq!(hex(&Sha256::digest(&claim)), recorded("card_claim", "claim_sha256"));
+    // The request names the commitment H that M27's laptop computed beside R from the weights file.
+    assert_eq!(hex(&request.commitment), recorded("model_root", "sha256"));
+    assert_eq!(recorded("model_root", "R"), recorded("card_claim", "R"));
+    assert_eq!(recorded("model_root", "sizes"), "12,768,12,6,3072,50257,1024,22528,14");
+}
+
+#[test]
+fn every_tracked_request_of_gpt2_reads() {
+    let mut read = 0;
+    for entry in std::fs::read_dir(root().join("tests/requests")).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        if !name.starts_with("gpt2-") {
+            continue;
+        }
+        let request = parse_request(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(request.semantics, SEMANTICS.as_bytes(), "{name}");
+        assert!(!request.prompt.is_empty() && !request.reply.is_empty(), "{name}");
+        read += 1;
+    }
+    assert!(read >= 3, "{read} request files of GPT-2");
+}
+
+#[test]
+fn a_damaged_request_file_is_refused() {
+    let good = "# a comment\ncommitment 9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a\nsemantics intgpt2-v1\nprompt 1 2 3\nreply 4\n";
+    let request = parse_request(good).unwrap();
+    assert_eq!((request.prompt, request.reply), (vec![1, 2, 3], vec![4]));
+    let line = |name: &str| good.lines().find(|l| l.starts_with(&format!("{name} "))).unwrap();
+    for name in ["commitment", "semantics", "prompt", "reply"] {
+        let without = good.replace(&format!("{}\n", line(name)), "");
+        assert!(parse_request(&without).is_err(), "{name} missing");
+        let twice = format!("{good}{}\n", line(name));
+        assert!(parse_request(&twice).is_err(), "{name} twice");
+    }
+    for bad in [
+        good.replace("reply 4", "reply 4x"),
+        good.replace("prompt 1 2 3", "prompt 1  2 3"),
+        good.replace("reply 4", "reply 4294967296"),
+        good.replace("commitment 9", "commitment "),
+        format!("{good}other 1\n"),
+    ] {
+        assert!(parse_request(&bad).is_err(), "{bad}");
+    }
+    assert!(parse_digest(&"0".repeat(63)).is_none());
+    assert!(parse_digest(&"g".repeat(64)).is_none());
+}

@@ -1,6 +1,7 @@
-"""Tests of programs/ and scripts/place-programs.sh (programs/README.md): both tracked guest programs are the
-ones their program.txt records; the script accepts them, copies them where the build reads them, and refuses a
-changed copy, a missing one, and an unknown option. Needs Python 3 and bash only.
+"""Tests of programs/ and scripts/place-programs.sh (programs/README.md): the three tracked guest programs are the
+ones their program.txt records; the script accepts them, copies the first design's two where the build of
+crates/sp1 reads them and not build B's, and refuses a changed copy, a missing one, and an unknown option. Needs
+Python 3 and bash only.
 
     python3 -I tests/programs/test_programs.py
 """
@@ -17,6 +18,7 @@ SCRIPT = ROOT / "scripts" / "place-programs.sh"
 PROGRAMS = {
     "intgpt2-guest": "crates/verifier/program.txt",
     "intgemma3-guest": "crates/verifier-gemma3/program.txt",
+    "tensor-model-guest": "crates/tensor-model-verifier/program.txt",
 }
 DESTS = {
     "intgpt2-guest": "crates/guest/target/elf-compilation/riscv64im-succinct-zkvm-elf/release/intgpt2-guest",
@@ -35,7 +37,7 @@ def run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
 
 
 def copy_of_checkout(into: Path) -> Path:
-    """The files the script reads: programs/ and the two program.txt."""
+    """The files the script reads: programs/ and the three program.txt."""
     root = into / "checkout"
     shutil.copytree(ROOT / "programs", root / "programs")
     for record in PROGRAMS.values():
@@ -59,15 +61,19 @@ def main() -> int:
                f"programs/{name} is the program of {record}")
 
     p = run(ROOT, "--check")
-    expect(p.returncode == 0 and p.stdout.count("ok: programs/") == 2 and "placed" not in p.stdout,
-           "--check accepts both tracked files and copies nothing")
+    expect(p.returncode == 0 and p.stdout.count("ok: programs/") == 3 and "placed" not in p.stdout,
+           "--check accepts the three tracked files and copies nothing")
 
     with tempfile.TemporaryDirectory() as tmp:
         root = copy_of_checkout(Path(tmp))
         p = run(root)
         placed = all((root / dest).read_bytes() == (ROOT / "programs" / name).read_bytes()
                      for name, dest in DESTS.items())
-        expect(p.returncode == 0 and placed, "without --check both files are copied where the build reads them")
+        expect(p.returncode == 0 and placed and p.stdout.count("placed: ") == 2,
+               "without --check the first design's two files are copied where the build of crates/sp1 reads them")
+        model_dest = root / "crates/tensor-model-guest/target/elf-compilation/riscv64im-succinct-zkvm-elf/release"
+        expect(p.stdout.count("ok: programs/") == 3 and not model_dest.exists(),
+               "build B's file is checked and not copied")
 
         changed = bytearray((root / "programs" / "intgpt2-guest").read_bytes())
         changed[1000] ^= 1

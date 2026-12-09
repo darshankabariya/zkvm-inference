@@ -1,0 +1,12 @@
+# The guest program that an accepted proof must be about: build B's verifier of a whole request of
+# GPT-2 124M, crates/tensor-model-guest (crates/tensor-model-verifier/src/program.rs).
+# elf_bytes, elf_sha256: its ELF file, programs/tensor-model-guest, as `tensor model-program` prints them.
+# vkey_hash: SP1's hash of the program's verifying key, eight field elements in hexadecimal;
+# vkey_bytes32: the same hash as SP1's own tools print it (`tensor model-program`, vkey=).
+# crates/tensor-host/tests/program.rs requires this file to be what that build gives.
+sp1 6.10.0
+circuit v6.1.0
+elf_bytes 857296
+elf_sha256 aecc1086a667e3088b4ff5167c41d982f763d36e299352426662c3e70c391371
+vkey_hash 074644fc 6ca7bd1b 3b585d0a 668dff44 0ac5ef7a 75b1db8e 2637e875 2107d8a6
+vkey_bytes32 0x000e8c89f9b29ef46ddac2e85668dff44158bdef5d6c76e3931bf43aa107d8a6

@@ -167,11 +167,14 @@ step "8/22 the guest in SP1's executor, in mode plain and in mode checked, equal
 python3 -I model/guest_loops.py >/dev/null
 echo "ok: model/guest_loops.py reads the guest's disassembly"
 
-step "9/22 the verifier on files that are no proofs and on forged ones, and its comparison of claims; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/m12_proofs.py on a made-up record; model/m13_precompile.py, model/m14_verifier.py and model/m15_slice.py on a made-up record and on their records; model/stage4_b.py, its bounds, gadgets, counts and estimate; model/serving.py on made-up lines and the serving scripts; model/fidelity_gate.py on rows made up here and on its record; the tracked guest programs against program.txt (crates/verifier, tests/m5, tests/m13, tests/m14, tests/stage4, tests/serving, tests/fidelity, tests/programs)"
+step "9/22 the verifier on files that are no proofs and on forged ones, and its comparison of claims; build B's verifier, the same, with its comparison of the sizes; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/m12_proofs.py on a made-up record; model/m13_precompile.py, model/m14_verifier.py and model/m15_slice.py on a made-up record and on their records; model/stage4_b.py, its bounds, gadgets, counts and estimate; model/serving.py on made-up lines and the serving scripts; model/fidelity_gate.py on rows made up here and on its record; the tracked guest programs against program.txt (crates/verifier, tests/m5, tests/m13, tests/m14, tests/stage4, tests/serving, tests/fidelity, tests/programs)"
 (cd crates/verifier && cargo test --release)
 # The second verifier (milestone M10) is the same sources, by symbolic links, built with the program
 # file of the second guest: the same tests must pass in it.
 (cd crates/verifier-gemma3 && cargo test --release)
+# Build B's verifier (9 Dec 2026): SP1's proof of the whole request's guest, whose public values it compares with the
+# claim, C and GPT-2 124M's nine sizes. Its test of milestone M27's proof runs with -- --ignored where the proof is.
+(cd crates/tensor-model-verifier && cargo test --release)
 python3 -I tests/m5/test_scripts.py
 python3 -I tests/m5/test_m5_proof.py
 python3 -I tests/m5/test_m12_proofs.py
@@ -187,6 +190,7 @@ python3 -I tests/stage4/test_item14_plan.py
 python3 -I tests/serving/test_serving.py
 python3 -I tests/fidelity/test_fidelity_gate.py
 python3 -I tests/programs/test_programs.py
+python3 -I tests/release/test_verify_release_b.py
 
 if [ "$QUICK" = 1 ]; then
   step "10/22 full-size M0 exit test: skipped (--quick)"
