@@ -3642,3 +3642,23 @@ ceiling of 3 (derived from the four records' `MACHINE` lines). Nothing is rented
   the statement and the proof; a serving set-up that fills the card; Gemma 3 270M's full request with build B.
 - **B's stop rule (D-025) is not met** on either card. One proof on each machine, one serving run; no security
   claim.
+
+## 9 Dec 2026: roadmap item 4, the benchmark's fidelity check, on the laptop
+
+Item 4 set and done the same day, at no cost (`research/runs/fidelity-gate.md`; `python3 -I model/fidelity_gate.py`;
+the definition as read, `research/evidence/benchmark-fidelity-gate.md`).
+
+- **Read:** RFC-0018 of the inference-proofs benchmark at its commit `bf33f043` (4 Dec 2026), its section
+  "Fidelity" and its petal "Fidelity" in full, with the level file and the GPT-2 rung's fidelity run at the same
+  commit. The definition is public, and so are the reference's and the controls' replies: item 4's stop rule is not
+  met.
+- **Measured on the laptop:** the integer GPT-2 124M's greedy replies of 512 tokens to the benchmark's 15 prompts,
+  in 51.97 s (`scripts/fidelity-gate.py`). They are the claimed outputs that the benchmark's three sessions proved on
+  its H200 on 4 Dec 2026, token for token, 15 of 15.
+- **Derived:** the mean matched prefix 238.7 of 512, above the bar, the copy with every fourth block dropped (34.4),
+  with p = 1/4096: FIDELITY held. The benchmark's petal is "Mostly met": shown above `T_upper` (37.1, p = 1/2048),
+  not above `T_green` (275.0, p = 0.71). Every figure that the benchmark published for the row is the one derived
+  here (`--check`). The arithmetic is this repository's, from the RFC's text.
+- **Gemma 3 270M not measured:** the benchmark has no rung for it, so no prompts, reference replies, controls or bar.
+- **Found on the way:** the bar is the damaged control with the lowest mean, because the 4-bit copy does not score
+  above the other three damaged copies at alpha 0.05 (p = 0.30, 0.14 and 0.21).

@@ -674,6 +674,21 @@ and no serving run, so no multiple of serving cost on this card. Record:
 One machine of each card: machines with one card differed by up to 1.33 times on the control, and these two differ in
 CPUs, quota, driver and kernel as well. The run places this machine, not the card.
 
+The benchmark's fidelity check, 9 Dec 2026, on the development machine and at no cost: item 4 of `plan/ROADMAP.md`,
+not a milestone. The integer GPT-2 124M's greedy replies to the inference-proofs benchmark's 15 prompts of its GPT-2
+rung, made on the laptop, scored as the benchmark's RFC-0018 scores a row (FI-3 to FI-6, and the petal's FM-1 to
+FM-7), against the benchmark's own reference replies and controls at its commit `bf33f043`. Definition:
+[`research/evidence/benchmark-fidelity-gate.md`](research/evidence/benchmark-fidelity-gate.md); record:
+[`research/runs/fidelity-gate.md`](research/runs/fidelity-gate.md); figures: `python3 -I model/fidelity_gate.py`.
+
+| Question | Result | Grade |
+|---|---|---|
+| Does the integer GPT-2 124M pass the benchmark's fidelity check? | Yes: FIDELITY held. A mean matched prefix of 238.7 of 512 tokens, above the bar (the copy with every fourth block dropped, 34.4) with p = 1/4096 | the counts measured; the rest derived |
+| The benchmark's Fidelity petal for these replies | "Mostly met": shown above `T_upper` (37.1, p = 1/2048), not above `T_green` (275.0, p = 0.71) | derived |
+| Are they the replies the benchmark's sessions proved on its H200 on 4 Dec 2026? | Yes, token for token, 15 of 15; every figure the benchmark published for that row is the one derived here | measured; the benchmark's figures asserted |
+| The time of the 15 replies on the laptop | 51.97 s; 0 GPU-hours | measured, one run |
+| Gemma 3 270M | Not measured: the benchmark has no rung for it, so no prompts, reference or bar | - |
+
 **Milestone M14, the prover gas of verifying a tensor-style proof in SP1's guest** (stage 4, roadmap item 11,
 decision D-024), 7 Dec 2026, on the development machine and at no cost; nothing was proved and no tensor prover exists.
 The pieces of a verifier of a proof made beside the zkVM (build B of D-024) were measured in SP1 6.10.0's executor,
@@ -1209,6 +1224,7 @@ derived figures: `python3 -I model/m27_card.py`, and the same with the H200's re
 | M25 | 4 | 8 Dec 2026 (UTC) | Serving measured on one rented H200 and the full request proved on the same machine with the build of M22 to M24: 111.614 s with SP1's part over 0.013407 GPU-seconds a served reply, 8,325 times, both halves measured on one machine; 10,923 times over the benchmark's serving time, which is asserted; M21's run was at 47,538 times | [M25](research/runs/M25-card.md) |
 | M26 | 4 | 8 and 9 Dec 2026 (UTC) | The Merkle trees made 16 states of SP1's permutation a call and the witness's products by `crates/model`'s rows, the proof M20's file byte for byte: the full request with SP1's part in 81.434 s on one rented L40S, 3,078 times the serving time of M12's third machine, and in 80.449 s on one rented H200, 5,967 times the serving time measured on the same machine and 7,873 times the benchmark's, which is asserted; the trees about a third of their time on each machine | [M26](research/runs/M26-card.md), [the H200](research/runs/M26-h200.md) |
 | M27 | 4 | 9 Dec 2026 (UTC) | The witness's cells copied to their columns a run at a time, the proof M20's file byte for byte: the full request with SP1's part in 67.528 s on one rented L40S, 2,552 times the serving time of M12's third machine, and in 66.433 s on one rented H200, 4,817 times the serving time measured on the same machine and 6,501 times the benchmark's, which is asserted | [M27](research/runs/M27-card.md), [the H200](research/runs/M27-h200.md) |
+| Fidelity check | all | 9 Dec 2026 | item 4: the integer GPT-2 124M passes the benchmark's fidelity check on its 15 prompts, a mean matched prefix of 238.7 of 512 above the bar of 34.4, and the benchmark's petal is "Mostly met"; the laptop's replies are those proved on the benchmark's H200, token for token. Gemma 3 270M has no rung | [fidelity check](research/runs/fidelity-gate.md) |
 
 Stage 4 has fourteen milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
 slice of build B, built and verified, M17, one block of GPT-2 124M with build B, M18, a whole request of 16 + 16
