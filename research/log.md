@@ -3712,3 +3712,31 @@ changed, so M27's proof stays valid. 0 GPU-hours.
 - **`SPEC-0001`, section 10:** what the guest commits; the reader's three comparisons (the claim, `C`, the sizes);
   the string of `id` for GPT-2 124M's sizes, which `tests/claim.rs` holds to `Sizes::id`; and the command that
   computes `R`, `tensor model-root`.
+
+## 9 Dec 2026: build B in the public documents
+
+Part 5 of the plan to publish build B: the documents written as they will read on the public repository. Nothing
+was run but the scripts under `model/` and their tests; 0 GPU-hours.
+
+- **`README.md`:** build B's proof of GPT-2 124M's full request on one H200 leads the first table: 66.4 s, 6,501
+  times the benchmark's serving time for an H200, which is asserted, with 4,817 times the serving time measured on
+  the same machine beside it, the serving set-up untuned (derived). The first design's two rows stay as history.
+  Under the table, a list of what the numbers do not show. The table of the stages gives stage 4 as built for GPT-2
+  124M, from its first proof on an H200 to the newest, 47,538 to 6,501 times the benchmark's serving time
+  (derived), and its column "Next" follows the roadmap. The section on checking a proof names build B's
+  (`scripts/verify-release-b.sh`, the release `v0.2.0`).
+- **The figures:** `model/public.py` derives build B's figures from the records of the H200's runs of milestones M21
+  and M27, through the modules of `model/m27_card.py`, and holds them in `README.md` and `INTEGRATION.md`;
+  `model/figures.py` draws stage 4 from them in `docs/figures/stages.svg`. Both `--check`s pass, and so does
+  `model/stage4_b.py --check`.
+- **`INTEGRATION.md`:** a section on build B: what its proof says and what differs (`R`, `C`, the nine sizes that the
+  reader compares), the commands once per model, per request on a card and to verify, and what it cost on the H200.
+  **`BUILDING.md`:** how to prove a request with build B and check its proof. **`RESULTS.md`:** a status of 9 Dec
+  2026 above that of 28 Nov, and the milestones M0 to M27. **`docs/README.md`:** build B's note is of a build made.
+- **`plan/ROADMAP.md`:** item 21, build B made ready to publish, in Now; Next as before, item 5's goal naming build
+  B's tensor proof too; in Later, the options after item 20, not scheduled.
+- **`docs/FAQ.md`:** the five questions a reader asked on 8 Dec 2026 (the matched prefix against agreement; the
+  challenges' field and what the transcript takes; whether the arg-max is proved; attention without a KV cache;
+  what the verifier's gas grows with), each answered from the code and the records, with no security level. The
+  answer "Why GPT-2 124M first?" now says that the benchmark ran three sessions of the first design on its GPT-2
+  rung on 4 Dec 2026 (`research/runs/fidelity-gate.md`).

@@ -3,12 +3,19 @@
 Every measured table of this project, milestone by milestone, with its grade and the record it comes from. The
 short overview is [`README.md`](README.md), which presents the same work as four stages; set-up, tests and how
 to reproduce each number are in [`BUILDING.md`](BUILDING.md). The work was done in numbered milestones, M0 to
-M18; the table at the end of this file lists them with their dates and records, and says which stage each
+M27; the table at the end of this file lists them with their dates and records, and says which stage each
 belongs to. Until 24 Nov 2026 these sections were part of `README.md`; they were moved here
 unchanged, so records written before that date that cite `README.md`, "What has been run", mean the section of
 that name below.
 
 ## Status
+
+Status, 9 Dec 2026: since milestone M14, build B of Stage 4, a tensor proof made beside the zkVM that a guest program
+in SP1 verifies, built for GPT-2 124M. Its newest proof of the full request, 512 + 512 tokens, took 66.433 s on one
+rented H200 with SP1's part: 4,817 times the serving time measured on the same machine, with vLLM untuned, and 6,501
+times the benchmark's serving time for an H200, which is asserted (derived; milestone M27, the table at the end of
+this file). Its guest program is recorded (`crates/tensor-model-verifier/program.txt`). The status of 28 Nov 2026,
+before build B, follows unchanged.
 
 Status, 28 Nov 2026: research notes, a cost model, draft specifications, a build plan, and the seven
 milestones of the build plan, M0 to M6, all passed, and after them milestones M7, M8 and M9. There is a command that makes a proof and a verifier for

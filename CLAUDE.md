@@ -66,7 +66,7 @@ file was made must be able to follow it.
 
 | Path | What it holds |
 |---|---|
-| `README.md` | the short overview for strangers: the idea, the two models, how to check a proof, the four stages (one table, one figure, D-021, D-022). It names no milestone number. |
+| `README.md` | the short overview for strangers: the idea, the two models and build B, what the numbers do not show, how to check a proof, the four stages (one table, one figure, D-021, D-022). It names no milestone number. |
 | `RESULTS.md`, `BUILDING.md` | every measured table by milestone; the repository map, set-up, tests and reproduction |
 | `INTEGRATION.md`, `ADDING-A-MODEL.md`, `CONTRIBUTING.md`, `SECURITY.md` | for an operator, a model author, a contributor, a security report |
 | `docs/` | research only: question, baseline, designs, prior art, choice of zkVM, open questions, sources, FAQ; `docs/figures/` from `model/figures.py` |

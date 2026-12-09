@@ -3,8 +3,11 @@
 For someone who serves a model and wants to hand out proofs of its replies. The short answer: the prover, the
 verifier and the scripts for one GPU machine exist and were run; a service around them does not. Proving one
 reply of 512 + 512 tokens took 0.69 GPU-hours for GPT-2 124M and 1.21 GPU-hours for Gemma 3 270M, about 10^5
-times the GPU time of serving it (derived, the newest proof of each: "What it cost here"). **No security claim is made**: the specifications
-are drafts that nobody else has reviewed, and the code is unaudited.
+times the GPU time of serving it (derived, the newest proof of each: "What it cost here"). With build B, the second
+design, built for GPT-2 124M only, the same request took 66.433 s on one NVIDIA H200: 6,501 times the benchmark's
+serving time for that card, which is asserted, and 4,817 times serving measured on the same machine, untuned
+(derived: "Build B"). **No security claim is made**: the specifications are drafts that nobody else has reviewed,
+and the code is unaudited.
 
 The overview is [`README.md`](README.md); set-up and tests are in [`BUILDING.md`](BUILDING.md); the commands in
 full, and why the guest stops when it stops, in [`crates/README.md`](crates/README.md).
@@ -211,9 +214,82 @@ comparison of one thing changed.
   `research/runs/M12-full-requests.md` for the table's machine), `python3 -I model/m5_proof.py --m9`,
   `python3 -I model/m10_gemma3.py`.
 
+## Build B: GPT-2 124M with a tensor proof
+
+Build B proves the same integer GPT-2 124M under the same semantics, `intgpt2-v1`, another way: this project's own
+prover makes a proof of the whole forward pass beside the zkVM, the tensor proof; a guest program in SP1 verifies
+it; and SP1 proves that run ([`docs/07-stage4-build-b.md`](docs/07-stage4-build-b.md)). What is handed out is again
+one compressed SP1 proof, about 1.3 MB, which needs no weights to verify. It is built for GPT-2 124M only.
+
+**What its proof says, and what differs** ([`specs/SPEC-0001-claim.md`](specs/SPEC-0001-claim.md), section 10):
+
+- The model is named by `R`, the root of a commitment to the integer weights file, in place of the file's SHA-256.
+  Whoever has the file computes both with `tensor model-root`; that they are of one file is checked there, outside
+  the proof. Publish both.
+- After the claim, the public values hold `C`, 32 bytes of the tensor proof, and the model's nine sizes (layers,
+  width, heads and so on). The proof does not tie the sizes to `R`: a verifier compares them with GPT-2 124M's, and
+  `tensor-model-verify` does (`REFUSED sizes`). A proof with other sizes over the same `R` would be a proof of
+  another computation over the same weights.
+
+**Once per model**, with `crates/tensor-host` built ([`BUILDING.md`](BUILDING.md); it needs SP1's toolchain, or the
+three guest files of a bundle, and protoc):
+
+```
+crates/tensor-host/target/release/tensor model-root out/gpt2-int.bin    # R, the file's SHA-256 and its sizes
+```
+
+**Per request, on a machine with one NVIDIA card**, with `crates/tensor-host` built with the features `card,cuda`
+(nvcc; [`BUILDING.md`](BUILDING.md), "Set up, M20 and M21", where `scripts/m20-gpu.sh` does all of it on a rented
+card):
+
+```
+tensor card-prove out/gpt2-int.bin request.txt 28 full.proof full.claim      # the witness and the tensor proof, at a piece of 2^28
+tensor card-sp1-prove out/gpt2-int.bin full.claim full.proof full.sp1 cuda  # SP1's compressed proof of the guest's run
+```
+
+The tensor proof, 6,295,904 bytes for this request, stays with the prover; `full.sp1` is what a user gets. On CPUs
+alone, `tensor model-prove` makes the same tensor proof at the same piece: the card's passes are held to it word for
+word. The laptop proved GPT-2 124M's full request that way at a piece of 2^25
+([`research/runs/M19-full.md`](research/runs/M19-full.md)); SP1's step on CPUs alone was not measured for it.
+
+**Verify**, with Rust and nothing else: no weights, no tensor proof, no SP1 toolchain, no protoc.
+
+```
+cargo build --release --locked --manifest-path crates/tensor-model-verifier/Cargo.toml
+crates/tensor-model-verifier/target/release/tensor-model-verify --proof full.sp1 --request request.txt --root <the published R>
+```
+
+The last line is `VERIFIED`, or `REFUSED` with a word and the reason, as for the first design's verifier, and
+`sizes` for a model of other sizes (the words: `crates/tensor-model-verifier/src/lib.rs`, `Refusal`). It checks one request: build B's guest takes a batch of
+one. `scripts/verify-release-b.sh` runs it on the proof of the release `v0.2.0`.
+
+**What it cost here.** One proof, made once on one rented NVIDIA H200 on 9 Dec 2026, then GPT-2 124M served on the
+same machine ([`research/runs/M27-h200.md`](research/runs/M27-h200.md);
+`python3 -I model/m27_card.py research/runs/M27-h200.md`):
+
+| GPT-2 124M, the full request, 512 + 512 tokens | Build B, one H200 | Grade |
+|---|---|---|
+| The tensor proof, its witness included | 40.422 s | measured |
+| SP1's compressed proof of the guest's run | 26.011 s | measured |
+| In all | 66.433 s | measured |
+| Serving one reply on the same machine | 0.013791 GPU-seconds: 4,817 times serving | measured; multiple derived |
+| The benchmark's serving time for an H200 | 0.010218 GPU-seconds: 6,501 times serving | asserted; multiple derived |
+| The GPU while serving | 33.1 % in use on average over the samples, loading and warming up included | derived |
+| SP1's proof | 1,276,835 bytes, SHA-256 `09a367789c380aeebeaca5ee5357309960e1cec48f72c6b5493c7b3e690ab394` | measured |
+| Its verify call on the laptop | 0.029 s | measured |
+
+- One run of each kind; the machine's control, SP1's smallest compressed proof, is in the record. Serving is
+  vLLM's defaults, untuned: a tuned set-up could serve faster, which would raise the multiples.
+- The multiples are of one request proved alone, without SP1's set-up of the key (12.538 s here, measured).
+- The tensor proof is the same file, byte for byte, as the one made on an L40S the same day; SP1's proofs of the two
+  runs differ. The times differ by machine, and an L40S's multiple divides by another serving time (`RESULTS.md`).
+- No price is given ([`plan/DECISIONS.md`](plan/DECISIONS.md), D-014). The proof and the request are those of the
+  release `v0.2.0`.
+
 ## What one could do with it today
 
-At about 10^5 times the cost of serving, proving every reply is not realistic. Two patterns are: prove a sample
+At about 10^5 times the cost of serving with the first design, and 6,501 times with build B on one model, proving
+every reply is not realistic. Two patterns are: prove a sample
 of replies chosen after they were served, or prove a reply only when someone disputes it. **Neither is built or
 measured here, and neither is a security claim.**
 

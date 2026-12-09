@@ -111,9 +111,11 @@ fail the check. The June 2026 paper gives the same reason for sampling entries i
 prover on the benchmark also proves an integer or quantised version. → `02-designs.md`, "Why integers".
 
 **Why GPT-2 124M first?**
-It is small (its integer weights file is 128.1 MB), permissively licensed, and projected at 10 to 47
-minutes of GPU time per reply under design 2, from its measured cycles and the published prover rates. The benchmark's GPT-2 rung has no system on it. → `02-designs.md`, the GPT-2
-table.
+It is small (its integer weights file is 128.1 MB), permissively licensed, and projected at 10 to 47 minutes
+of GPU time per reply under design 2, from its measured cycles and the published prover rates. When it was
+chosen, the benchmark's GPT-2 rung had no system on it; on 4 Dec 2026 the benchmark ran three sessions of
+this repository's first design there, on its H200 (`../research/runs/fidelity-gate.md`). → `02-designs.md`,
+the GPT-2 table.
 
 **How close is the integer GPT-2 to the original?**
 On 20 short prompts written for this repository, it has the original's top token at 1,050 of 1,070
@@ -189,6 +191,103 @@ claim. And the guest cannot refuse a claim about another model: change a weight 
 it, and the run passes, with the other commitment in its public values; it is the verifier who must
 compare the commitment with the published one.
 → `05-open-questions.md`, "What milestone M4 showed"; `../crates/README.md`, "Tamper tests".
+
+## Build B: questions from 8 Dec 2026
+
+Questions a reader asked on 8 Dec 2026 about build B, built for GPT-2 124M: a tensor proof made beside the zkVM,
+which a guest program in SP1 checks (`07-stage4-build-b.md`). Each answer is from the code and the records. No
+security claim is made for either design: the soundness argument is not written (roadmap item 5), and `SPEC-0002`,
+the first design's check, is a draft.
+
+**How does this repository's fidelity figure differ from the benchmark's matched prefix?**
+They count different things. This repository's figure is top-token agreement with teacher forcing: the integer
+model and the float one (PyTorch, float32) read the same text, and a position agrees when their top tokens are the
+same. For GPT-2 124M, 1,050 of the 1,070 positions of 20 short prompts written for this repository agree, 98.13 %
+(counts measured on 22 Nov 2026, percentage derived). The benchmark's check has the model write its own greedy
+reply of 512 tokens to each of its 15 prompts and scores a reply by its matched prefix, the leading tokens equal
+to the reference reply, the float model's in `llama.cpp` with 32-bit floats: one differing token ends the score.
+The integer GPT-2 124M scores 238.7 of 512 on average (counts measured on 9 Dec 2026, mean derived). That is read
+against the benchmark's controls: its 8-bit copy of the float model scores 38.1 on the same prompts, and its bar,
+a copy with every fourth block dropped, 34.4 (counts measured, means derived). The row is above the bar (p =
+1/4096, derived), so the check holds; the benchmark grades it "Mostly met", its word. Build B proves the same
+integer model, but the benchmark has run no session of it, and its teacher-forced agreement, outside the check,
+was not measured here. → `../research/runs/fidelity-gate.md`; `../research/evidence/benchmark-fidelity-gate.md`.
+
+**Which field are build B's challenges drawn from, and what does the transcript take before the first one?**
+The extension of degree 2 of Goldilocks (2^64 - 2^32 + 1, by x^2 = 7), not the base field. The transcript is a
+sponge over SP1's Poseidon2 on KoalaBear, its precompile in the guest; each coordinate of a challenge is two words
+of its state, below 2^63, so challenges are not uniform in the field. Before the first challenge it takes, in this
+order: SHA-256 of `id`, a text naming the commitment's parameters, the layout of `R` and the model's sizes; log2
+of the positions, of the reply and of the exceptions; the piece (log2 of the most lookups one argument holds); the
+prompt's length and tokens, then the reply's; `R`, the weights' root, from the claim; `C`, the request's root,
+from the proof. The review of 9 Dec 2026 found that nothing in the proof ties the nine sizes, an input of the
+guest, to `R`: the reader compares them with GPT-2 124M's, as build B's verifier does (F1; `SPEC-0001`, section
+10). It found nothing that follows from the sponge's lack of length or domain separation, from challenges that are
+not uniform or from a slight bias of the query positions; that is a reading, not an argument, and any argument
+about the parameters would have to count them (F6). Whether degree 2 is enough is an open question (Q30 of
+`05-open-questions.md`).
+
+The first design works modulo 2^61 - 1 and makes every check twice, with two challenge vectors. Its guest hashes
+all its hints first, then takes each challenge entry as 61 bits of a SHA-256 of the seed, the vector's label and
+the entry's place; the seed is a SHA-256 of a tag, the model commitment, the semantics identifier, the requests'
+lengths and tokens, and the hints' Poseidon2 digest. → `../crates/tensor/model/src/verify.rs` (`start`);
+`../crates/tensor/verify/src/sponge.rs`, `field.rs`; `../research/review-2026-12-09-verifier.md`;
+`../specs/SPEC-0002-checked-matmul.md`, sections 3 and 6.
+
+**Is the arg-max proved?**
+Yes: in both designs the arg-max is part of what is proved. In build B it is a relation of the tensor proof, at
+every token of the vocabulary and every position before a reply token. Each logit is rounded and clamped to 32
+bits as `SPEC-0003` says; the logit at the reply's token is picked out with the reply tokens' indicator, which the
+verifier computes itself; two cells of 16 bits, each held to its range by a lookup, hold that logit less each
+token's, less 1 more for a token of smaller id. So no logit is above the reply token's and none of a smaller id
+equals it: the reply token is the first of the largest, the tie rule of `SPEC-0003`, section 4.10. A reply token
+changed in the claim and the proof, its logit made the largest of its row, was refused (M24's case 44 of 47, on 16
++ 16 tokens; a refused case shows that this change was refused, and nothing about changes that were not tried). In
+the first design the guest computes the logits, whose products `SPEC-0002` checks, then the arg-max in plain code,
+which also keeps the first of the largest: a reply token that is not the top token stops the guest, and SP1's
+proof covers that run. → `../crates/tensor/model/src/kinds.rs`; `../research/runs/M24-guest.md`;
+`../crates/guest/src/main.rs`.
+
+**Why can the proof check the whole sequence in one pass, without a KV cache?**
+Because the reply is known when the proof is made, and a position's logits depend only on the tokens up to it
+(`SPEC-0003`, section 4.11): one forward pass over the prompt and the claimed reply, with causal attention, gives
+at every position the logits of decoding token by token, and the greedy statement of `SPEC-0001`, section 3, asks
+only that each reply token be the top token of the logits before it. In build B a block's scores are one tensor
+over the position looked at, the position looking and the head; at 1,024 positions the pairs are cut into 16
+squares of 256 by 256, and the 10 on or under the diagonal are committed. Inside a square on the diagonal a public
+mask, `[j <= r]`, which the verifier evaluates itself, keeps a pair's relations where it is 1 and forces the
+pair's exponential and weight to 0 where it is 0; a weight of 1 from position 0 to the later position 1 was
+refused (M24's case 35, which shows only that this change was refused). The first design checks the scores of
+positions `0..t` only (`SPEC-0002`, product 2).
+
+Neither recomputes the prefix for each reply token: each position, and each pair it attends to, is worked once, as
+this repository's cost models count decoding with a cache; build B also commits the masked pairs of its diagonal
+squares, as zeros. The scores are 42.9 % of build B's cells at 512 + 512 tokens (derived, `../model/stage4_b.py`).
+No record sets this attention against serving's: the serving times measured here are of whole requests in vLLM,
+which keeps its own KV cache. → `../specs/SPEC-0001-claim.md`, section 3; `07-stage4-build-b.md`, section 3;
+`../crates/tensor/full/src/block.rs` (`Scores`); `../research/runs/serving-time.md`.
+
+**What does the gas of build B's verifier grow with?**
+On the three proofs measured, more with the proof's shape, its lookup arguments and the request's columns, than
+with the request's length. On the card's proof of 512 + 512 tokens, in the form of one tree a lookup argument at a
+piece of 2^28 (27 arguments), SP1's executor reports 150,963,988 PGU for the recorded guest program (measured),
+159,705,017 with the input rows (derived): SP1's estimate of its prover's work, not a proving time. By stage
+(measured): the zero-checks, one sumcheck a domain, 39,235,457; the batching, every claim on a commitment reduced
+to one point, 28,971,544; the opening of the request, whose 203 queries each hash two rows with SHA-256 and check
+Merkle paths of height 24 and folds with Poseidon2, 23,889,936; the claim and the building of the statement (198
+domains, 102 products), 21,327,772; the lookup arguments, a tree each, layer k a sumcheck of k rounds, 19,852,327;
+the opening of `R`, 13,323,091; the products, 4,359,750. The input rows add 1.387 PGU a byte the guest reads
+(derived). The guest hashes no weights file: it opens `R` at 203 queries, where hashing GPT-2 124M's weights file
+would add 1.80 x 10^9 PGU a request (projected).
+
+The same program on the laptop's proofs, in the same form (totals with the input rows, derived; stages measured):
+16 + 16 tokens at a piece of 2^22, 27 arguments, 123,950,269 PGU; 512 + 512 at 2^25, 180 arguments, 251,418,499,
+its lookup arguments 84,078,218 against 19,852,327 at 2^28. Between those two the request's opening grows with its
+columns, 4 and 211 (12,817,962 and 23,889,613 PGU), while `R`'s stays (13,274,105 and 13,325,098). The tokens
+enter as 4 bytes each of the claim, in the transcript and in the indicators the verifier evaluates, a part not
+measured apart. Open: fewer lookup arguments, and building one block's domains once for all twelve (proposed, not
+estimated). → `../research/runs/M24-guest.md`; `../model/m24_guest.py`;
+`../research/review-2026-12-09-verifier.md`; `../model/m14_verifier.py`.
 
 ## Judgement
 

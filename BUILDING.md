@@ -380,13 +380,12 @@ M10, verify with the code of commit `69d6616` (`research/runs/M11-exit-test.md`,
 `VERIFIED` means that SP1's verifier accepts the proof for the recorded program and that the public values are
 the claim. No security claim follows.
 
-**Build B's proof, for a draft release.** One more proof is to be an asset of the release `v0.2.0` when the
-maintainer makes it (`release/v0.2.0/NOTES.md` is its draft): SP1's compressed proof that build B's guest verified a
-tensor proof of GPT-2 124M's full request, the same request of 512 + 512 tokens, made on one H200 in milestone M27
-(`research/runs/M27-h200.md`).
+**Build B's proof.** The release `v0.2.0` carries one more proof (`release/v0.2.0/NOTES.md`): SP1's compressed proof
+that build B's guest verified a tensor proof of GPT-2 124M's full request, the same request of 512 + 512 tokens, made
+on one H200 in milestone M27 (`research/runs/M27-h200.md`).
 
 ```
-git checkout v0.2.0                  # once the release exists
+git checkout v0.2.0
 scripts/verify-release-b.sh          # needs Rust, Python 3 and curl; no GPU, no weights, no SP1 toolchain, no protoc
 ```
 
@@ -397,8 +396,7 @@ that the repository records, and requires eight changed copies to be refused, ea
 then `C`, 32 bytes, which it reports, then GPT-2 124M's nine sizes, which the proof does not tie to `R` and which a
 reader must compare (`SPEC-0001`, section 10). On the development laptop, an Apple M4 Pro, the verifier took 0.36 s
 and 0.48 s on the proof in its first run after a build, and 0.03 s in the runs after (measured; `research/log.md`,
-9 Dec 2026). Until the release exists, the file can be checked only by whoever
-has a copy of M27's: put it into `out/release-v0.2.0/` under the release's name, and the script takes it from there.
+9 Dec 2026). A copy of the file put into `out/release-v0.2.0/` under the release's name is taken from there.
 
 ### Set up, M5
 
@@ -547,6 +545,34 @@ L40S) and `M26-h200.md` (one H200, with the serving run of M25's kind after the 
 makes the witness alone and prints the time of each part. Milestone M27, the second part of the item, ran
 `bash m20-gpu.sh` without an option on one L40S and one H200 (`research/runs/M27-card.md`, `M27-h200.md`, the H200
 with the serving run); `python3 -I model/m27_card.py [RECORD]` sets each beside M26's.
+
+## Build B: prove a request and check its proof
+
+Build B is built for GPT-2 124M only. Three ways in, from the cheapest; none needs the first design's set-up beyond
+`scripts/m1-setup.sh`.
+
+1. **Check the published proof:** `scripts/verify-release-b.sh` ("Verify the published proofs", above).
+2. **Prove on the laptop's CPU:** `scripts/m19-exit-test.sh`, after `scripts/m1-setup.sh`, with SP1's toolchain and
+   protoc for `crates/tensor-host` (above, "Set up"). It proves GPT-2 124M's full request with the CPU prover at a
+   piece of 2^25 (the card's runs use 2^28, so the proofs differ), verifies the tensor proof natively and in SP1's
+   executor, and runs the tamper cases; it makes no SP1 proof. It needs free disk space for its mapped files, and takes long: `research/runs/M19-full.md` gives both.
+3. **Prove on one NVIDIA card:** `scripts/m20-bundle.sh` on the laptop, then `m20-gpu.sh` on a machine with one L40S
+   or H200 ("Set up, M20 and M21", above). It makes the tensor proof on the card and SP1's compressed proof of the
+   guest's run, `full.sp1`, and checks both there; the laptop then checks them again (the section "The laptop" of
+   `research/runs/M27-h200.md`).
+
+To check a proof of build B as a stranger would, with nothing but the proof, the request and `R`:
+
+```
+cargo build --release --locked --manifest-path crates/tensor-model-verifier/Cargo.toml
+crates/tensor-model-verifier/target/release/tensor-model-verify --proof full.sp1 --request tests/requests/gpt2-512x512.txt --root R
+```
+
+`R` is what `tensor model-root out/gpt2-int.bin` prints, and what the records give in their line
+`RESULT model_root`. The verifier prints `VERIFIED` only after the public values are the claim, `C` and GPT-2 124M's
+nine sizes. `tensor card-sp1-verify` (`crates/tensor-host`), which the records use, needs the weights file, and
+prints SP1's verdict before it compares the public values (`research/review-2026-12-09-verifier.md`, F8): read its
+line `public_values_equal_claim_C_sizes` too, or use `tensor-model-verify`.
 
 ## Run the tests
 
