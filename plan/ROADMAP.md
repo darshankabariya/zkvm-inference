@@ -431,6 +431,21 @@ ceiling of 3.
   guest program or a recorded program to change stops the item.
 - *GPU-hours cap:* 3, a ceiling and not a budget.
 
+**4. The benchmark's fidelity gate** (set by the maintainer on 9 Dec 2026). **Done, 9 Dec 2026**, for GPT-2 124M
+alone: the record is [`research/runs/fidelity-gate.md`](../research/runs/fidelity-gate.md), and the definition as read is in
+[`research/evidence/benchmark-fidelity-gate.md`](../research/evidence/benchmark-fidelity-gate.md). The integer GPT-2
+124M passes the benchmark's fidelity check: its 15 replies match the reference for 238.7 of 512 leading tokens on
+average, above the bar of 34.4 with p = 1/4096, and the benchmark's petal for them is "Mostly met" (derived, each
+figure the one the benchmark published). The laptop's replies are those proved on the benchmark's H200 on 4 Dec
+2026, token for token. Gemma 3 270M has no rung in the benchmark, so nothing to be measured against.
+- *Goal:* know whether the two integer models pass the fidelity check of the inference-proofs benchmark, a gate
+  on the matched prefix of a reply, on its own measure and its own texts. That check has not been read and cited
+  in this repository yet; the fidelity figures here (98.13 % and 95.85 %) are of another measure.
+- *Exit test:* the gate's definition read and cited with commit and date in `research/evidence/`; both integer
+  models measured against it on the laptop; the result, pass or fail, in a record, by a script.
+- *Stop rule:* if the definition is not public, or needs the benchmark's private data, record that and stop.
+- *GPU-hours cap:* 0. Used: 0.
+
 ## Next
 
 **3. A third model architecture** ([`ADDING-A-MODEL.md`](../ADDING-A-MODEL.md)).
@@ -441,15 +456,6 @@ ceiling of 3.
 - *Stop rule:* if the model needs a change to an existing line of `crates/check` or `crates/model`, stop and record
   that as the finding before going on.
 - *GPU-hours cap:* 4.
-
-**4. The benchmark's fidelity gate.**
-- *Goal:* know whether the two integer models pass the fidelity check of the inference-proofs benchmark, a gate
-  on the matched prefix of a reply, on its own measure and its own texts. That check has not been read and cited
-  in this repository yet; the fidelity figures here (98.13 % and 95.85 %) are of another measure.
-- *Exit test:* the gate's definition read and cited with commit and date in `research/evidence/`; both integer
-  models measured against it on the laptop; the result, pass or fail, in a record, by a script.
-- *Stop rule:* if the definition is not public, or needs the benchmark's private data, record that and stop.
-- *GPU-hours cap:* 0.
 
 **5. The soundness argument** ([`docs/05-open-questions.md`](../docs/05-open-questions.md), Q8 and Q9).
 - *Goal:* a written argument for the challenge that the guest derives itself, for one request and for a batch

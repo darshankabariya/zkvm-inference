@@ -743,9 +743,19 @@ python3 -I model/m26_card.py      # roadmap item 20, milestone M26: the full req
 python3 -I model/m27_card.py      # roadmap item 20, milestone M27: the full request with the witness's cells copied a run at a time and its memory asked for as zeros, on one L40S and one H200, beside M26's exit test on a card of the same kind
 python3 -I model/adapter_rehearsal.py  # the benchmark adapter's rehearsal on one H200: GPU-hours of the prove and of item 6's starts (research/runs/adapter-rehearsal.md)
 python3 -I model/rtx_pro_6000.py   # GPT-2 124M on one RTX PRO 6000 beside machine 3 of M12: the control, its GPU permits, the gate (research/runs/rtx-pro-6000-gpt2.md)
+python3 -I model/fidelity_gate.py --check  # roadmap item 4: the benchmark's fidelity check and its petal on GPT-2 124M's replies, from the matched prefixes of research/runs/fidelity-gate.md; --check sets each figure beside the benchmark's
 python3 -I model/public.py --check  # the figures of README.md and INTEGRATION.md, each from a record, and that they stand there
 python3 -I model/figures.py --check # the four figures of README.md are what the script draws from those figures
 ```
+
+`fidelity_gate.py` reads the matched prefixes of `research/runs/fidelity-gate.md`, which
+`scripts/fidelity-gate.py` measures: the integer GPT-2's greedy replies to the inference-proofs benchmark's 15
+prompts of its GPT-2 rung, made on this machine, scored against the benchmark's reference replies beside its
+controls and the claimed outputs of its three sessions. To measure them yourself: `scripts/m1-setup.sh`,
+`cargo build --release`, then `python3 -I scripts/fidelity-gate.py --prompts FILE --fetch`, where FILE is the
+benchmark's prompt file, made in a checkout of the benchmark at commit `bf33f043` by its own command
+`iproofs level prompts gpt-2 --out DIR`; the script downloads the benchmark's other files into `attachments/raw/`
+and stops if any file, the prompts' included, is not the one of the record. No GPU; about a minute on the laptop.
 
 `m1_runs.py` takes its inputs from the recorded run, `research/runs/M1-exit-test.md`; the M1 exit test also
 calls it on its own output, so a run of `scripts/m1-exit-test.sh` ends with the figures derived from that

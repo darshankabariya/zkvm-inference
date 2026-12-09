@@ -66,7 +66,7 @@ jobs:
             "model/stage4_b.py --check" \
             "model/m16_cards.py" \
             "model/item14_plan.py --check" \
-            "model/adapter_rehearsal.py" "model/rtx_pro_6000.py" "model/public.py --check" \
+            "model/adapter_rehearsal.py" "model/rtx_pro_6000.py" "model/fidelity_gate.py --check" "model/public.py --check" \
             "model/figures.py --check"; do
             echo "python3 -I $c"
             python3 -I $c >/dev/null
@@ -126,4 +126,5 @@ jobs:
           python3 -I tests/stage4/test_m24_guest.py
           python3 -I tests/stage4/test_item14_plan.py
           python3 -I tests/serving/test_serving.py
+          python3 -I tests/fidelity/test_fidelity_gate.py
           python3 -I tests/programs/test_programs.py

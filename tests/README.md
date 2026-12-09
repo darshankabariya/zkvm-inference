@@ -4,10 +4,11 @@ Data shared by the tests of the integer GPT-2 (`specs/SPEC-0003-integer-gpt2.md`
 its matrix products (`specs/SPEC-0002-checked-matmul.md`). The tests themselves live with the code:
 `convert/tests/` (Python), `crates/model/tests/`, `crates/check/tests/`, `crates/host/tests/`,
 `crates/sp1/tests/` and `crates/verifier/tests/` (Rust; the unit tests of `crates/claim` are in its source
-file). `scripts/test-all.sh` runs them all. The exceptions are `m5/`, `m13/`, `m14/`, `stage4/`, `m16/` and
-`serving/`: the tests of the scripts of milestone M5, of `model/m13_precompile.py`, `model/m14_verifier.py`,
-`model/m15_slice.py`, `model/stage4_b.py` and `model/m16_cards.py`, of the rental's scripts of roadmap item 13, and
-of `model/serving.py` and the serving scripts, are in those folders themselves.
+file). `scripts/test-all.sh` runs them all. The exceptions are `m5/`, `m13/`, `m14/`, `stage4/`, `m16/`,
+`serving/` and `fidelity/`: the tests of the scripts of milestone M5, of `model/m13_precompile.py`,
+`model/m14_verifier.py`, `model/m15_slice.py`, `model/stage4_b.py` and `model/m16_cards.py`, of the rental's scripts
+of roadmap item 13, of `model/serving.py` and the serving scripts, and of `model/fidelity_gate.py` (roadmap item 4),
+are in those folders themselves.
 
 The tamper tests of milestone M4 (`crates/host/tests/tamper.rs`, `crates/sp1/tests/tamper.rs`,
 `scripts/m4-exit-test.sh`) add no data here. Each starts from a request of this folder, a synthetic
