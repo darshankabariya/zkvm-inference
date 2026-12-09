@@ -3,11 +3,12 @@
 to the machine's CPUs, made faster there. The Merkle trees are made with SP1's permutation applied to several states
 in one call, where the build's field has a packed form (the machine's build is for its own CPU since this
 milestone); the witness's matrix products go through crates/model's 32-bit rows where 32 bits hold their sums; and
-the witness finds a cell's place without a second read of memory. The figures of the record
-research/runs/M26-card.md: one L40S, on which the request was proved this milestone's way (the exit test) and then
-with the trees made a state at a time (the run `single`), so that the two stand on one machine.
+the witness finds a cell's place without a second read of memory. The figures of the records
+research/runs/M26-card.md, one L40S, and research/runs/M26-h200.md, one H200: on each the request was proved this
+milestone's way (the exit test) and then with the trees made a state at a time (the run `single`), so that the two
+stand on one machine; on the H200 GPT-2 124M was then served, as in milestone M25.
 
-Run: python3 -I model/m26_card.py [RECORD]       RECORD: the record of the run (default: research/runs/M26-card.md)
+Run: python3 -I model/m26_card.py [RECORD]       RECORD: the record of a run (default: research/runs/M26-card.md)
 
 What it checks and derives:
 
@@ -19,14 +20,20 @@ What it checks and derives:
    `RESULT card_trees`): none in the run `single`.
 3. The trees on the one machine: the host's part `trees` of the run `single` and of the exit test, and the two
    requests' times. The two runs' proofs are the same bytes.
-4. The witness and the proof part by part, M23's exit test (research/runs/M22-card.md, another machine) and this
-   one, with the two controls beside; and the parts of the witness's cells, each timed beside the others.
+4. The witness and the proof part by part, the exit test before this milestone on a card of the same kind (M23's,
+   research/runs/M22-card.md, for the L40S; M25's, research/runs/M25-card.md, for the H200: another machine each)
+   and this one, with the two machines' controls beside; and the parts of the witness's cells, each timed beside the
+   others.
 5. What is still the CPUs' alone in the exit test.
+6. On the H200, the serving run of the same machine (model/m25_h200.py reads it): the multiple with both halves
+   measured on one machine, beside the multiple over the benchmark's asserted serving time.
+7. The GPU-hours of item 20 against its ceiling of 3 (the records' MACHINE lines).
 
 Grades: the times are measured; the sums, ratios and multiples derived. No security claim. Nothing here compares the
 speed of two provers or of two systems: every run is this prover's. A time of this record stands beside M23's only
-with the two controls. On an H200 the multiple over the serving time measured on the same machine comes from
-model/m25_h200.py, given the record. Only GPT-2 124M.
+with the two controls. What was served on the H200 is the float GPT-2 124M in bfloat16 with vLLM, untuned; what was
+proved is the integer GPT-2 124M of SPEC-0003. A multiple is of one request proved alone, on 512 + 512 tokens. Only
+GPT-2 124M.
 """
 import importlib.util
 import os
@@ -44,12 +51,17 @@ def load(name):
     return module
 
 
-M22 = load("m22_card")
+M25 = load("m25_h200")
+M22 = M25.M22
 M20 = M22.M20
 GOAL, LINE = M22.GOAL, M22.LINE
 RECORD = os.path.join(ROOT, "research", "runs", "M26-card.md")
-# M23's exit test: the run of M22's record, on another machine with an L40S.
-BEFORE = M22.RECORD
+# The two records of this milestone, whose machines are item 20's, and the ceiling the maintainer set for the item
+# (9 Dec 2026): a ceiling, not a result.
+LEDGER = [RECORD, os.path.join(ROOT, "research", "runs", "M26-h200.md")]
+CAP_GPU_HOURS = 3
+# The exit test before this milestone on a card of each kind, each on another machine: the record and its milestone.
+BEFORE = {"L40S": (M22.RECORD, "M23"), "H200": (M25.RECORD, "M25")}
 # The run of the record that makes the trees a state of the permutation at a time, on the exit test's machine.
 OLD_TREES = "single"
 NATIVE = "-C target-cpu=native"
@@ -106,7 +118,6 @@ def report(path):
     m20 = M20.check(M20.parse(old_path), old_path)
     bytes_are = ("the proof is M20's byte for byte (its SHA-256)" if p["proof_sha256"] == m20["prove"]["proof_sha256"]
                  else "the proof is NOT M20's byte for byte")
-    ratio, _ = M20.control(word, f["smallest"])
     print(f"== item 20's exit test ({os.path.relpath(path, ROOT)}, one {word}, {M22.CPUS} CPUs): the witness "
           f"{float(p['witness_s']):.3f} s and the proof {float(p['proof_s']):.3f} s, {x['request']:.3f} s; SP1's "
           f"compressed proof {x['sp1']:.3f} s; in all {x['total']:.3f} s (measured), over {x['serving']:.6f} "
@@ -114,15 +125,17 @@ def report(path):
           f"{'within' if x['multiple'] <= GOAL else 'over'} the goal of {GOAL:,d}; {bytes_are}")
     print(f"   the build is for the machine's own CPU (`{build['rustflags']}`), and a call of the trees' permutation "
           f"took {many} states (measured: the record's lines BUILD and `RESULT card_trees`)")
-    before = None
-    if word == "L40S":
-        b = M20.check(M20.parse(BEFORE), BEFORE)
-        bx = M20.figures(b)
-        bratio, _ = M20.control(word, b["smallest"])
-        before = b
-        print(f"   M23's exit test, on another machine with an L40S: {bx['request']:.3f} s and {bx['sp1']:.3f} s, "
-              f"{bx['total']:.3f} s, {bx['multiple']:,.0f} times; the controls, SP1's smallest proof over that of "
-              f"M12's third machine: {ratio:.3f} here and {bratio:.3f} there (derived)")
+    before_path, before_name = BEFORE[word]
+    before = M20.check(M20.parse(before_path), before_path)
+    bx = M20.figures(before)
+    if f["smallest"] is None or before["smallest"] is None:
+        control = "NO CONTROL between the two machines: no smallest proof on one of them"
+    else:
+        control = (f"the control between the two machines: SP1's smallest compressed proof took {f['smallest']:.3f} s "
+                   f"here and {before['smallest']:.3f} s there, {f['smallest'] / before['smallest']:.3f} times "
+                   f"(measured; derived)")
+    print(f"   {before_name}'s exit test, on another machine with an {word}: {bx['request']:.3f} s and "
+          f"{bx['sp1']:.3f} s, {bx['total']:.3f} s, {bx['multiple']:,.0f} times over the same serving time; {control}")
     old = got[OLD_TREES]
     t_old, t_new = seconds_of(old["host"], "part", "trees"), seconds_of(f["host"], "part", "trees")
     r_old = M22.request_seconds(old)
@@ -132,19 +145,20 @@ def report(path):
           f"state at a time (the run {OLD_TREES}) {t_old:.3f} s of a request of {r_old:.3f} s; {many} states a call "
           f"(the exit test) {t_new:.3f} s of {x['request']:.3f} s: {t_new / t_old:.3f} of the trees' time, and "
           f"{r_old - x['request']:.3f} s less for the request, of which the trees are {t_old - t_new:.3f} s")
-    if before is not None:
-        a = dict(parts_of(before))
-        rows = [(name, a[name], s) for name, s in parts_of(f) if name in a]
-        if len(rows) != len(a):
-            sys.exit(f"{path}: the exit test does not name the parts of M23's")
-        ta, tb = float(before["prove"]["request_s"]), x["request"]
-        print("== part by part, M23's exit test (another machine: the controls above) and this one (measured; the "
-              "last column derived):")
-        print("   | Part | M23 | M26 | M26 over M23 |")
-        print("   |---|---|---|---|")
-        for name, s0, s1 in rows:
-            print(f"   | {name} | {s0:.3f} s | {s1:.3f} s | {s1 / s0:.3f} |")
-        print(f"   | the witness and the proof | {ta:.3f} s | {tb:.3f} s | {tb / ta:.3f} |")
+    a = dict(parts_of(before))
+    rows = [(name, a[name], s) for name, s in parts_of(f) if name in a]
+    if len(rows) != len(a):
+        sys.exit(f"{path}: the exit test does not name the parts of {before_name}'s")
+    ta, tb = float(before["prove"]["request_s"]), x["request"]
+    print(f"== part by part, {before_name}'s exit test (another machine: the control above) and this one (measured; "
+          f"the last column derived):")
+    print(f"   | Part | {before_name} | M26 | M26 over {before_name} |")
+    print("   |---|---|---|---|")
+    for name, s0, s1 in rows:
+        print(f"   | {name} | {s0:.3f} s | {s1:.3f} s | {s1 / s0:.3f} |")
+    print(f"   | the witness and the proof | {ta:.3f} s | {tb:.3f} s | {tb / ta:.3f} |")
+    print(f"   | SP1's compressed proof | {bx['sp1']:.3f} s | {x['sp1']:.3f} s | {x['sp1'] / bx['sp1']:.3f} |")
+    print(f"   | in all | {bx['total']:.3f} s | {x['total']:.3f} s | {x['total'] / bx['total']:.3f} |")
     cells = [x_ for x_ in rec["card"]["lines"] if x_["what"] == "card_witness_part"]
     if cells:
         by = sorted(((float(c["seconds"]), c["part"]) for c in cells), reverse=True)
@@ -162,7 +176,34 @@ def report(path):
     print(f"== SP1's step is {x['sp1'] / x['total'] * 100:.1f} % of the exit test's {x['total']:.3f} s, the witness "
           f"{float(p['witness_s']) / x['total'] * 100:.1f} % and the proof {float(p['proof_s']) / x['total'] * 100:.1f} "
           f"% (derived)")
-    return word, x["multiple"]
+    measured = None
+    if word == "H200":
+        runs, _, _ = M25.S.parse(path)
+        if any(n == M25.N for n, _ in runs):
+            best, level, _, _, levels, spread, _, _ = M25.served(path)
+            measured = x["total"] / best
+            print(f"== served on the same machine after the proofs (model/m25_h200.py reads the lines): a reply of "
+                  f"{M25.N} tokens took {best:.6f} GPU-seconds at max_num_seqs {level}, the faster of "
+                  f"{', '.join(str(v) for v in levels)} (derived: the mean of its timed runs, the slowest "
+                  f"{spread:.3f} times the fastest), {best / x['serving']:.3f} times the benchmark's asserted "
+                  f"{x['serving']:.6f}; the serving set-up is untuned")
+            print(f"-- both halves measured on one machine: {x['total']:.3f} s over {best:.6f} GPU-seconds: "
+                  f"{measured:,.0f} times serving (derived), {'within' if measured <= GOAL else 'over'} the goal of "
+                  f"{GOAL:,d}; over the benchmark's asserted time: {x['multiple']:,.0f} times, "
+                  f"{'within' if x['multiple'] <= GOAL else 'over'} the goal")
+        else:
+            print("== no serving run in this record: the multiple above is over the benchmark's asserted time alone")
+    return word, x["multiple"], measured
+
+
+def print_ledger():
+    """The GPU-hours of item 20: each machine of the two records from its creation to its release."""
+    rented = [(os.path.relpath(p, ROOT),) + mach for p in LEDGER if os.path.exists(p) for mach in M20.machines(p)]
+    used = sum(s for _, _, s, _ in rented) / 3600
+    print("== GPU-hours of item 20 (derived from the records' MACHINE lines: each machine from its creation to its "
+          "release, as the laptop's clock read them; not a billed figure): "
+          + "; ".join(f"{card} {s / 3600:.3f} ({run}, {rec})" for rec, card, s, run in rented)
+          + f": {used:.3f} of the ceiling of {CAP_GPU_HOURS}, {'within' if used <= CAP_GPU_HOURS else 'OVER'} it")
 
 
 def main(argv):
@@ -172,12 +213,14 @@ def main(argv):
     if not os.path.exists(path):
         print(f"== no record yet ({os.path.relpath(path, ROOT)})")
         return 0
-    word, multiple = report(path)
+    word, multiple, measured = report(path)
     which = ("the serving time of M12's third machine, another machine" if word == "L40S"
-             else "the benchmark's serving time, asserted (model/m25_h200.py gives the multiple over the time "
-                  "measured on this machine)")
+             else "the benchmark's serving time, asserted")
+    also = "" if measured is None else f"; {measured:,.0f} times over the serving time measured on this machine"
     print(f"== B's stop rule (D-025), GPT-2 124M over {LINE:,d} times serving on every card timed: "
-          f"{'met' if multiple > LINE else 'not met'} on this {word} ({multiple:,.0f} times, over {which})")
+          f"{'met' if multiple > LINE and (measured is None or measured > LINE) else 'not met'} on this {word} "
+          f"({multiple:,.0f} times, over {which}{also})")
+    print_ledger()
     return 0
 
 

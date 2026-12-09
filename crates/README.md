@@ -1017,3 +1017,27 @@ Milestone M24, roadmap item 18, lowers the prover gas of the whole request's ver
 The verifier checks what it checked: the tests of `tensor/model-prove` and of `tensor-host` hold it as before, and
 `scripts/m19-exit-test.sh` ran again (its record is `research/runs/M24-guest.md`). **No security claim:** a refused
 tamper case shows that this change was refused, and nothing about changes that were not tried.
+
+## The trees and the witness's products faster on the CPUs (milestone M26)
+
+Milestone M26, roadmap item 20, shortens two parts of the request that M23 left to the machine's CPUs
+(`docs/07-stage4-build-b.md`, section 14; `research/runs/M26-card.md`, `M26-h200.md`). It changes `tensor/prove`,
+`tensor/model-prove`, `tensor-card` and `tensor-host`, and no verifier and no guest: the proof is the CPU prover's
+word for word.
+
+| Change | Where | What it does |
+|---|---|---|
+| A permutation of many states | `tensor/prove/src/merkle.rs` (`Many`, `Tree::new_many`, `pair_tree_many`, `leaves_of_states_many`), `tensor/model-prove/src/commit.rs` (`tree_of_states_many`) | the Merkle trees made with a function that applies the permutation to a slice of states in one call. A tree's digests are those of `Tree::new`, `pair_tree` and `tree_of_states`; `tensor/prove/tests/trees.rs` holds them together |
+| SP1's permutation on packed states | `tensor-host/src/lib.rs` (`native_many`, `native_width`) | that function for SP1's Poseidon2: as many states a call as the build's field packs into one vector (4 on aarch64; 8 or 16 on x86-64 when the build is for a CPU with AVX2 or AVX-512; 1 otherwise). It is SP1's permutation and SP1's constants; `tests/many.rs` holds it to the permutation of one state |
+| The engine's trees | `tensor-card/src/engine.rs` (`CardEngine::trees_with`) | the commitment's tree and the openings' trees through such a function when one is given, and as before when none is |
+| The witness's products | `tensor/model-prove/src/witness.rs` (`linear`, `linear_wide`, the scores, the mix) | a product's rows through `model`'s own `linear_rows` and `dot` where 32 bits hold the sums, in 64 bits otherwise; the mix position after position |
+| The place of a cell | `tensor/model-prove/src/store.rs` (`Locator`, `MAX_RUNS`) | a box's runs kept beside the box, so that finding a cell's place reads memory once |
+| The parts of the cells timed | `tensor/model-prove/src/witness.rs` (`Prepared::parts`) | the embedding, each block and the head, each from its start to its end |
+
+`tensor card-prove WEIGHTS REQUEST PIECE PROOF CLAIM [host|card] [profile] [single]` makes the trees through
+`native_many` unless it is given `single`, and prints the states a call took (`RESULT card_trees`) and each part of
+the cells (`RESULT card_witness_part`); `tensor model-witness WEIGHTS REQUEST` makes the witness alone and prints its
+times. `scripts/m20-gpu.sh` builds for the machine's own CPU (`-C target-cpu=native`; the machine builds no guest),
+and with `--trees` proves the request once more with `single`, the proof compared with the exit test's byte for byte.
+`tensor-card/tests/engine.rs` holds both ways of making a tree to the CPU prover's proof, word for word. **No security
+claim.**

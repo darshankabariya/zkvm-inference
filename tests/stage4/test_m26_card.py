@@ -24,6 +24,7 @@ sys.path.insert(0, HERE)
 import m26_card as m  # noqa: E402
 import test_m20_card as base  # noqa: E402
 import test_m22_card as t22  # noqa: E402
+import test_m25_h200 as t25  # noqa: E402
 
 NATIVE = "-C target-cpu=native"
 CELLS = (("the embedding", 0.5), ("block 0", 9.0), ("block 1", 7.0), ("the head", 11.0))
@@ -48,9 +49,12 @@ def single_run(word="L40S", trees=30.0, states=0):
     return lines + [f"RESULT card_trees T=1024 piece=28 states_a_call={states}"]
 
 
-def record(runs=None, card=None, word="L40S"):
+def record(runs=None, card=None, word="L40S", serving=None):
     runs = {"single": single_run(word)} if runs is None else runs
-    text = base.record(card=exit_lines(word) if card is None else card, word=word)
+    text = base.record(card=exit_lines(word) if card is None else card, word=word,
+                       machines=(("2026-12-09T01:00:00Z", "2026-12-09T01:45:00Z", "m26-" + word.lower()),))
+    if serving is not None:
+        text += "\n## The serving run on the same machine\n\n```text\n" + "\n".join(serving) + "\n```\n"
     text = text.replace(base.MADE_UP, "MADE UP for tests/stage4/test_m26_card.py: no number here is a measurement\n")
     for name, lines in runs.items():
         text += f"\n## Time run: {name}\n\n```text\n" + "\n".join(lines) + "\n```\n"
@@ -63,11 +67,15 @@ class Figures(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         # In place of M23's exit test: a made-up one of 80 s of witness and 120 s of proof, with the same parts.
-        self.before = m.BEFORE
-        m.BEFORE = self.path(base.record(card=t22.main_lines(witness=80.0, proof=120.0)), "before.md")
+        self.before, self.ledger = m.BEFORE, m.LEDGER
+        made = {w: self.path(base.record(card=[x.replace("table=card", t22.LAY) if x.startswith("RESULT card_prove")
+                                               else x for x in base.card_lines(w, witness=80.0, proof=120.0)],
+                                         word=w), f"before-{w}.md") for w in ("L40S", "H200")}
+        m.BEFORE = {"L40S": (made["L40S"], "M23"), "H200": (made["H200"], "M25")}
+        m.LEDGER = [os.path.join(self.tmp.name, "record.md"), os.path.join(self.tmp.name, "other.md")]
 
     def tearDown(self):
-        m.BEFORE = self.before
+        m.BEFORE, m.LEDGER = self.before, self.ledger
         self.tmp.cleanup()
 
     def path(self, text, name="record.md"):
@@ -109,15 +117,30 @@ class Figures(unittest.TestCase):
         left = 12.0 + 10.312 + 20.625
         self.assertIn("the Merkle trees 12.000 s; witness: the forward pass of crates/model 10.312 s; witness: the "
                       f"cells and the products' outputs 20.625 s; in all {left:.3f} s of the request's 138.750 s", out)
+        self.assertIn("| SP1's compressed proof | 63.125 s | 63.125 s | 1.000 |", out)
+        self.assertIn(f"| in all | 263.125 s | {total:.3f} s | {total / 263.125:.3f} |", out)
+        self.assertIn("SP1's smallest compressed proof took 2.500 s here and 2.500 s there, 1.000 times", out)
         self.assertIn("not met on this L40S", out)
+        # One machine of 45 minutes in this record, none in the other: 0.750 GPU-hours of the ceiling of 3.
+        self.assertIn("NVIDIA L40S 0.750 (m26-l40s, ", out)
+        self.assertIn(": 0.750 of the ceiling of 3, within it", out)
 
-    def test_on_an_h200_no_other_exit_test_is_set_beside_it(self):
+    def test_on_an_h200_m25s_exit_test_stands_beside_it_and_the_serving_run_gives_the_measured_multiple(self):
         code, out = self.run_main(self.path(record(word="H200")))
         self.assertEqual(code, 0)
-        self.assertNotIn("M23's exit test", out)
+        self.assertIn("M25's exit test, on another machine with an H200", out)
+        self.assertIn("| Part | M25 | M26 | M26 over M25 |", out)
         self.assertIn("16 states a call (the exit test) 12.000 s", out)
-        self.assertIn("on this H200", out)
-        self.assertIn("the benchmark's serving time, asserted", out)
+        self.assertIn("no serving run in this record", out)
+        self.assertIn("over the benchmark's serving time, asserted)", out)
+        code, out = self.run_main(self.path(record(word="H200", serving=t25.serving_lines())))
+        self.assertEqual(code, 0)
+        # test_m25_h200's serving run: the faster level's three runs of 80, 82 and 84 s for 8,192 replies.
+        b = 82.0 / 8192
+        total = base.WITNESS_S + base.PROOF_S + base.SP1_S
+        self.assertIn(f"a reply of 512 tokens took {b:.6f} GPU-seconds at max_num_seqs 1024", out)
+        self.assertIn(f"{total:.3f} s over {b:.6f} GPU-seconds: {total / b:,.0f} times serving (derived)", out)
+        self.assertIn(f"; {total / b:,.0f} times over the serving time measured on this machine)", out)
 
     def test_each_rule_broken_is_refused(self):
         self.refused(record(runs={}), "no run single")
