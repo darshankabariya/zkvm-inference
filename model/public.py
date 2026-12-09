@@ -20,8 +20,15 @@ programs, so no line here compares one thing changed. No security claim follows 
 Stage 3 since milestone M13: the projection of model/m13_precompile.py for a dedicated inner-product table in a
 fork of SP1, on the full request of each model, and what SP1's own 256-bit multiply-add measured in its place
 (research/runs/M13-exit-test.md). Of the projection the README states the best case only
-(plan/DECISIONS.md, D-020); its range stays in RESULTS.md and the record. Not here: an estimate of stage 4. No script makes one, so the public documents
-say "not estimated yet" (plan/BUILD-PLAN.md, "Milestone M11").
+(plan/DECISIONS.md, D-020); its range stays in RESULTS.md and the record.
+
+Stage 4 since 9 Dec 2026: build B, a tensor proof made beside the zkVM that the guest program in SP1 verifies, with
+SP1's compressed proof of that run. Its proofs of GPT-2 124M's full request are read from the records of milestone
+M27 on one H200 (the newest, research/runs/M27-h200.md) and of milestone M21 (the first on that card,
+research/runs/M21-card.md), through the modules of model/m27_card.py, which check each record (model/m20_card.py)
+and read the serving run of the same machine (model/m25_h200.py). The public documents lead with the H200: the
+multiple over the benchmark's serving time for an H200, which is asserted, with the multiple over the serving time
+measured on the same machine beside it. Build B's runs on the L40S stay in RESULTS.md and the records.
 """
 
 import os
@@ -52,6 +59,11 @@ FULL_PROOFS = [
 # model/m12_proofs.py, with the serving run of that machine: what the documents call them.
 M12_WHAT = "the check's pass in blocks and a claim of several requests, the machine of both models"
 M12_LATER_WHAT = "the same programs proved again on a faster machine, SP1's released GPU server"
+
+# Build B's proofs of GPT-2 124M's full request that the public documents name: the newest on an H200, and the
+# first on that card (milestones M27 and M21).
+B_NEWEST = os.path.join(RUNS, "M27-h200.md")
+B_FIRST = os.path.join(RUNS, "M21-card.md")
 
 RE_PROOF_FILE = re.compile(r"^proof file: (\d+) bytes, sha256 ([0-9a-f]{64})")
 RE_FIDELITY = re.compile(r"^FIDELITY top-token agreement, teacher-forced, every position: (\d+) of (\d+) = ([0-9.]+) %")
@@ -367,8 +379,8 @@ def lines():
     out.append((f"  the matrix products in the whole model run as ordinary code, GPT-2 124M on {of[0]} + {of[1]} "
                 f"tokens: {100 * share:.2f} % of the cycles (cycles measured, share derived)",
                 [f"{100 * share:.2f} %"], ["README.md"]))
-    out.append(("== the stages (stage 1 projected on the full request; stage 2 measured; stages 3 and 4 not "
-                "estimated yet)", [], []))
+    out.append(("== the stages (stage 1 projected on the full request; stage 2 measured; stage 3 projected; stage 4, "
+                "build B, measured on GPT-2 124M)", [], []))
     out.append((f"  stage 1, the whole model as ordinary code, GPT-2 124M: {s1['short_cycles']:,d} cycles for "
                 f"{s1['short'][0]} + {s1['short'][1]} tokens in SP1's executor (measured); the full request "
                 f"{s1['lo_s']:,.0f} to {s1['hi_s']:,.0f} s of proving, {s1['lo_s'] / 3600:.0f} to "
@@ -398,7 +410,7 @@ def lines():
     out += short_proofs()
     out += later_machine()
     out += stage3()
-    out.append(("  stage 4 (a tensor unit): not estimated yet", ["not estimated yet"], ["README.md"]))
+    out += build_b_lines()
     out.append(("== the integer models beside their float models, and what the second model touched", [], []))
     for model, agree, positions, where in fidelity():
         out.append((f"  {model}: the float model's top token at {agree:,d} of {positions:,d} positions of the 20 "
@@ -559,6 +571,69 @@ def stage3():
     return out
 
 
+def build_b():
+    """Build B's newest proof of GPT-2 124M's full request on an H200 and its first on that card, each checked as
+    model/m20_card.py checks a card's record: the tensor proof's time, SP1's, their sum, SP1's proof's size, SHA-256
+    and its verify call on the laptop (measured), the benchmark's serving time for an H200 (asserted) and the multiple
+    over it (derived); for the newest, the serving time measured on the same machine (model/m25_h200.py), the
+    multiple over it and the GPU's mean utilisation over the serving run's samples with memory in use, the figure that
+    model/serving.py prints as "all stretches" (derived)."""
+    m27 = load("m27_card")
+    M20, M25 = m27.M26.M20, m27.M26.M25
+    out = {}
+    for key, path in (("newest", B_NEWEST), ("first", B_FIRST)):
+        f = M20.check(M20.parse(path), path)
+        x = M20.figures(f)
+        out[key] = {"record": "research/runs/" + os.path.basename(path), "card": f["word"], "request": x["request"],
+                    "sp1": x["sp1"], "total": x["total"], "b_bench": x["serving"], "multiple": x["multiple"],
+                    "proof_bytes": int(f["sp1"]["proof_bytes"]), "sha256": f["sp1"]["proof_sha256"],
+                    "verify_s": float(f["verify"]["verify_s"]), "tensor_bytes": int(f["prove"]["proof_bytes"]),
+                    "setup_s": float(f["sp1"]["setup_s"])}
+    new = out["newest"]
+    served = M25.served(B_NEWEST)
+    samples = served[7]
+    util = [u for _, u, m in samples if m > 0]
+    new.update({"b_same": served[0], "same_multiple": new["total"] / served[0],
+                "utilisation": sum(util) / len(util)})
+    return out
+
+
+def build_b_lines():
+    """The lines of stage 4: build B's proofs of GPT-2 124M's full request (build_b)."""
+    b = build_b()
+    new, first = b["newest"], b["first"]
+    seconds, mb = f"{new['total']:.1f} s", f"{new['proof_bytes'] / 1e6:.2f} MB"
+    bench, same = f"{new['multiple']:,.0f}x", f"{new['same_multiple']:,.0f}x"
+    out = [(f"  stage 4, build B, GPT-2 124M's full request on one {new['card']} ({new['record']}): the tensor proof "
+            f"{new['request']:.3f} s and SP1's compressed proof {new['sp1']:.3f} s, {new['total']:.3f} s in all; SP1's "
+            f"proof {new['proof_bytes']:,d} bytes, sha256 {new['sha256']}, its verify call on the laptop "
+            f"{new['verify_s']:.3f} s (measured); over the benchmark's serving time for an H200, "
+            f"{new['b_bench']:.6f} GPU-seconds a reply (asserted), {new['multiple']:,.0f} times; over the serving time "
+            f"measured on the same machine, {new['b_same']:.6f} GPU-seconds, {new['same_multiple']:,.0f} times "
+            f"(derived); the GPU {new['utilisation']:.1f} % used on average over the serving run's samples (derived); "
+            f"the tensor proof {new['tensor_bytes']:,d} bytes and SP1's set-up of the key {new['setup_s']:.3f} s "
+            f"(measured)",
+            [f"{new['request']:.3f} s", f"{new['sp1']:.3f} s", f"{new['total']:.3f} s",
+             f"{new['proof_bytes']:,d} bytes", new["sha256"], f"{new['b_bench']:.6f}", f"{new['b_same']:.6f}",
+             f"{new['multiple']:,.0f} times", f"{new['same_multiple']:,.0f} times", f"{new['utilisation']:.1f} %",
+             f"{new['verify_s']:.3f} s", f"{new['tensor_bytes']:,d} bytes", f"{new['setup_s']:.3f} s"],
+            ["INTEGRATION.md"]),
+           (f"    as README.md states it: {seconds} of proving on one NVIDIA {new['card']}, a proof of {mb} "
+            f"({new['proof_bytes']:,d} bytes), {new['verify_s']:.2f} s to verify (the verify call), cost vs serving "
+            f"{bench}, with {same} over serving measured on the same machine beside it, the GPU "
+            f"{new['utilisation']:.1f} % used while serving (derived)",
+            [f"**{seconds}**", mb, f"{new['verify_s']:.2f} s", f"**{bench}**", same, f"{new['b_bench']:.6f}",
+             f"{new['b_same']:.6f}", f"{new['utilisation']:.1f} %", f"{new['proof_bytes']:,d} bytes",
+             new["sha256"]], ["README.md"]),
+           (f"  stage 4, build B, GPT-2 124M on one {first['card']}, the first proof on that card ({first['record']}): "
+            f"{first['total']:.3f} s in all, {first['multiple']:,.0f} times the benchmark's serving time (measured; "
+            f"derived)", [], []),
+           (f"    as README.md's table of the stages states it: the first proof on one {new['card']} to the newest, "
+            f"{first['multiple']:,.0f}x to {bench}, over the benchmark's serving time (derived; one proof each, on "
+            f"different machines)", [f"{first['multiple']:,.0f}x to {bench}"], ["README.md"])]
+    return out
+
+
 def round_log(x):
     """The exponent of the power of ten nearest to x on a logarithmic scale."""
     import math
@@ -570,7 +645,7 @@ def figure_numbers():
     stage 1, the target, and the size of the newest proof of GPT-2 124M."""
     rows = full_proofs()
     return {"rows": rows, "stage1": stage1(), "target": TARGET, "headline": headline(rows), "newest": newest(rows),
-            "stage3": stage3_numbers()}
+            "stage3": stage3_numbers(), "build_b": build_b()}
 
 
 def main():
@@ -578,7 +653,7 @@ def main():
     if args not in ([], ["--check"]):
         sys.exit("usage: python3 -I model/public.py [--check]")
     print("measured inputs: research/runs/M2-exit-test.md, M3-exit-test.md, M6-exit-test.md, M8-exit-test.md, "
-          "M9-exit-test.md, M10-exit-test.md, serving-time.md" +
+          "M9-exit-test.md, M10-exit-test.md, serving-time.md, M21-card.md, M27-h200.md" +
           (", M11-exit-test.md" if os.path.exists(M11_RECORD) else "") +
           (", M12-exit-test.md" if os.path.exists(M12_RECORD) else "") +
           (", M12-full-requests.md" if os.path.exists(M12_LATER) else ""))

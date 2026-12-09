@@ -341,7 +341,9 @@ def the_check():
 def stages(numbers):
     """Where it stands: each stage on one logarithmic scale of the multiple of serving cost, with only the numbers
     of README.md's table of the stages (since 29 Nov 2026, plan/DECISIONS.md, D-021): stage 1's projected range,
-    each model's first proof of the full request and its lowest multiple, stage 3's best case, the target."""
+    each model's first proof of the full request and its lowest multiple, stage 3's best case, the target; since
+    9 Dec 2026 stage 4's build B on one H200, its first proof and its newest over the benchmark's serving time for an
+    H200 (asserted), with the newest over serving measured on the same machine beside it."""
     lo_exp, hi_exp, x0, x1 = 3, 7, 340, 920
 
     def x(value):
@@ -351,6 +353,7 @@ def stages(numbers):
     s1 = numbers["stage1"]
     ends = public.first_and_lowest(numbers["rows"])
     s3 = numbers.get("stage3") or []
+    b4 = numbers.get("build_b")
     target = numbers["target"]
     style = """
   .axis { stroke: var(--line); stroke-width: 1.5; fill: none; }
@@ -421,13 +424,34 @@ def stages(numbers):
                   "small")
     else:
         b += text(x0 + 12, y - 0.5, "not estimated yet", "small muted")
-    # stage 4: no estimate, so no mark
+    # stage 4: build B on one H200, its first proof and its newest, over the benchmark's serving time for an H200
     y = 292
-    b += stage(y, 4, "A tensor unit", "research", False)
-    b += text(f"{x(target[1]) + 12:.1f}", y - 0.5, "not estimated yet", "small muted")
+    if b4:
+        first, new = b4["first"], b4["newest"]
+        b += stage(y, 4, "A tensor unit", f"built for GPT-2 124M · one {new['card']}", False)
+        yy = y - 8
+        fx, bx = x(first["multiple"]), x(new["multiple"])
+        if fx - bx > 24:
+            b += f'<path class="step" d="M{fx - 7:.1f} {yy} L{bx + 12:.1f} {yy}"/>\n'
+            b += f'<path class="stephead" d="M{bx + 8:.1f} {yy} L{bx + 15:.1f} {yy - 4.5} L{bx + 15:.1f} {yy + 4.5} Z"/>\n'
+        b += f'<circle class="first" cx="{fx:.1f}" cy="{yy}" r="6"/>\n'
+        b += f'<circle class="ring" style="animation-delay: 0.75s" cx="{bx:.1f}" cy="{yy}" r="7"/>\n'
+        b += f'<circle class="best" cx="{bx:.1f}" cy="{yy}" r="7"/>\n'
+        b += text(f"{max(fx, bx) + 16:.1f}", yy + 4.5,
+                  f"{first['multiple']:,.0f}x → {new['multiple']:,.0f}x over the benchmark's serving time", "small")
+        b += text(f"{max(fx, bx) + 16:.1f}", yy + 20,
+                  f"{new['same_multiple']:,.0f}x over serving on the same machine, untuned", "small muted")
+    else:
+        b += stage(y, 4, "A tensor unit", "research", False)
+        b += text(f"{x(target[1]) + 12:.1f}", y - 0.5, "not estimated yet", "small muted")
     # the key
     b += text(24, base + 52, "hollow: first proof · filled: best so far · dashed: projected, not proved",
               "small muted")
+    s4_desc = (f"Stage 4, a tensor unit, built for GPT-2 124M, on one {b4['newest']['card']}: from its first proof to "
+               f"the newest, {b4['first']['multiple']:,.0f}x to {b4['newest']['multiple']:,.0f}x over the benchmark's "
+               f"serving time for an H200, which is asserted, and {b4['newest']['same_multiple']:,.0f}x over serving "
+               "measured on the same machine, untuned.") if b4 else (
+               "Stage 4, a tensor unit, research: not estimated yet, so it has no mark.")
     s3_desc = ("Stage 3, an inner-product precompile, costed, not built: at best "
                + " and ".join(f"{plain(n['m_lo'])} for {n['model']}" for n in s3) + ", projected. ") if s3 else (
                "Stage 3, an inner-product precompile, planned: not estimated yet. ")
@@ -439,7 +463,7 @@ def stages(numbers):
                "Stage 2, check the matrix products, done for two models, from the first proof of the full request "
                "to the best so far, derived: "
                + "; ".join(f"{b_['model']} {plain(f['multiple'])} to {plain(b_['multiple'])}" for f, b_ in ends)
-               + ". " + s3_desc + "Stage 4, a tensor unit, research: not estimated yet, so it has no mark.",
+               + ". " + s3_desc + s4_desc,
                style, b)
 
 

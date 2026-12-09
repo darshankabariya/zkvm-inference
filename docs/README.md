@@ -77,7 +77,7 @@ path B from one operation to a small set.
 | `04-zkvm-choice.md` | how the six zkVMs differ, why SP1 was chosen, and what milestones M0, M2, M3 and M4 and both parts of M5 confirmed or showed on SP1 |
 | `05-open-questions.md` | what is assumed or unknown, what milestones M0, M1, M2 and M3 measured, and what the tamper tests of M4 and the first proofs of M5 showed |
 | `01-baseline.md`, section 3 | the per-zkVM facts, when a detail is needed |
-| `07-stage4-build-b.md` | how build B of Stage 4 is made, decided on 7 Dec 2026 and not built: the field, the commitment, how each operation of both models is proved, the model commitment, a projected time on each card, and the first slice. Its figures are `python3 -I ../model/stage4_b.py` |
+| `07-stage4-build-b.md` | how build B of Stage 4 is made, decided on 7 Dec 2026 and built for GPT-2 124M by milestones M15 to M27: the field, the commitment, how each operation of both models is proved, the model commitment, a projected time on each card, and the first slice. Its figures are `python3 -I ../model/stage4_b.py` |
 | `06-sources.md`, `../research/evidence/` | where each figure comes from |
 
 `../model/model.py` and `../model/designs.py` print every derived figure of the estimates; the scripts

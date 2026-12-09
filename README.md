@@ -3,7 +3,8 @@
 zkvm-inference is a tool for verifiable inference: it proves that a language model gave this reply to this
 prompt, and a laptop with no GPU can verify the proof. The model runs as an ordinary program in a general-purpose
 zkVM, so the aim is one tool for any model rather than one prover per model. Two models are proved end to end so
-far, GPT-2 124M and Gemma 3 270M, each as an integer version of the model.
+far, GPT-2 124M and Gemma 3 270M, each as an integer version of the model. A second design, build B, proves the
+model's tensor work beside the zkVM and has a program inside the zkVM verify that proof; it is built for GPT-2 124M.
 
 **Research code: two models proved end to end; no security claim yet.**
 
@@ -16,23 +17,48 @@ New to verifiable inference? [Read the introduction](https://darshankabariya.git
 
 | Model | Tokens (prompt + reply) | Proving time | Proved on | Proof size | Verify time (laptop, no GPU) | Cost vs serving | Fidelity | Record |
 |---|---|---|---|---|---|---|---|---|
-| GPT-2 124M (OpenAI) | 512 + 512 | **41.4 min** | NVIDIA L40S | 1.28 MB | 0.55 s | **80,200x** | 98.13 % | [GPT-2](research/runs/M9-exit-test.md) |
-| Gemma 3 270M (Google) | 512 + 512 | **72.3 min** | NVIDIA L40S | 1.28 MB | 0.36 s | **111,000x** | 95.85 % | [Gemma 3](research/runs/M12-full-requests.md) |
+| GPT-2 124M (OpenAI), build B | 512 + 512 | **66.4 s** | NVIDIA H200 | 1.28 MB | 0.03 s, the verify call alone | **6,501x**; 4,817x over serving on the same machine | 98.13 % | [GPT-2, build B](research/runs/M27-h200.md) |
+| GPT-2 124M (OpenAI), first design | 512 + 512 | **41.4 min** | NVIDIA L40S | 1.28 MB | 0.55 s | **80,200x** | 98.13 % | [GPT-2](research/runs/M9-exit-test.md) |
+| Gemma 3 270M (Google), first design | 512 + 512 | **72.3 min** | NVIDIA L40S | 1.28 MB | 0.36 s | **111,000x** | 95.85 % | [Gemma 3](research/runs/M12-full-requests.md) |
 
 Times and sizes are measured, one proof each; cost vs serving and fidelity are derived.
 
-- **Cost vs serving** is the multiple of the [inference-proofs benchmark](https://inferenceproofs.ai/checks):
-  GPU time to prove one reply over GPU time to serve it. Here both run on one L40S (the benchmark serves on
-  H200s). Serving is vLLM at full load, not tuned, which flatters the multiple; proving is one request alone,
-  without its set-up, which takes seconds. The target is 10,000x or less: see [Where it stands](#where-it-stands-and-what-is-next).
+- **Cost vs serving** is the multiple of the [inference-proofs benchmark](https://inferenceproofs.ai/checks): GPU
+  time to prove one reply over GPU time to serve it. Build B's row is on one H200, the card the benchmark serves on,
+  and divides by the benchmark's serving time for it, 0.010218 GPU-seconds a reply (asserted: the benchmark's
+  figure, not reproduced here); beside it, the multiple over serving measured on the same machine, 0.013791
+  GPU-seconds. The first design's rows were proved on an L40S and divide by serving measured on an L40S. Serving is
+  vLLM at full load, not tuned, which flatters the multiple; proving is one request alone, without its set-up, which
+  takes seconds. The target is 10,000x or less: see [Where it stands](#where-it-stands-and-what-is-next).
+- **Verify time** is SP1's verify call alone for build B's row, and the first run of the newly built verifier for
+  the first design's: both on the same laptop, not one measure.
 - **Fidelity** is this repository's measure, not the benchmark's. What is proved is an integer version of
   each model, and what is served is the usual float model; fidelity is how often the integer model picks the
-  float model's top token, over the positions of 20 short prompts.
-- **The two rows are not a comparison**: they differ in model, program and machine. They measure this
-  repository's programs, not SP1 or the card.
+  float model's top token, over the positions of 20 short prompts. Both designs prove the same integer GPT-2 124M.
+- **The rows are not a comparison**: they differ in design, model, program, machine and serving time. They measure
+  this repository's programs, not SP1 or the card.
 
-Each row is the proof with the lowest multiple of its model; every proof of both models, with its record, is in
+The first row is build B's newest proof. The two others, the first design's proofs with the lowest multiple of
+each model, stay as history; so do build B's runs on an L40S. Every proof, with its record, is in
 [`RESULTS.md`](RESULTS.md).
+
+**What these numbers do not show:**
+
+- **That the proofs are sound.** No security claim is made: the argument for the checks of either design is not
+  written. `VERIFIED` means that SP1's verifier accepts the proof for the recorded program and that its public
+  values are the claim.
+- **A spread.** Each figure is of one run. Rented machines differ; each record has a control run.
+- **Tuned serving.** Serving used vLLM's defaults and did not fill the card: on the H200, 33.1 % of the GPU was in
+  use on average over the serving run's samples (derived). A tuned set-up could serve faster, which would raise the
+  multiple of the same proof.
+- **The served model.** The usual float model is served; its integer version is proved. On the benchmark's own
+  fidelity check, as this repository reads it, GPT-2 124M's integer replies pass and are rated "Mostly met", not
+  the top rating ([record](research/runs/fidelity-gate.md)).
+- **Batches.** Every multiple is of one request proved alone.
+- **Other models.** Build B is built for GPT-2 124M only: Gemma 3 270M has no proof with it, and no larger model
+  has been tried.
+- **A forecast.** The plan of 8 Dec 2026 worked out multiples for this work as a direction (projected,
+  [`plan/ROADMAP.md`](plan/ROADMAP.md)); the measured figures above are not set against them.
 
 ## The problem, and our approach
 
@@ -51,13 +77,16 @@ networks, which makes them fast, but in general a model with an operation they l
 zkvm-inference is general purpose instead. The future is many models: one organisation may call several, from
 data centres and resellers alike, and a prover per model is one more system to integrate and trust each time.
 Here the model is just a program, and an unchanged zkVM, [SP1](https://github.com/succinctlabs/sp1), proves it.
-A new model is a new program, not a new prover. Two are proved so far, GPT-2 124M and Gemma 3 270M; adding the
-second added lines to the shared code and changed no existing line. [`ADDING-A-MODEL.md`](ADDING-A-MODEL.md) says
-what that took, and what a third takes.
+With the first design, a new model is a new program, not a new prover. Two are proved so far, GPT-2 124M and
+Gemma 3 270M; adding the second added lines to the shared code and changed no existing line.
+[`ADDING-A-MODEL.md`](ADDING-A-MODEL.md) says what that took, and what a third takes.
 
-The price of generality is speed. Today a proof costs 80,200x and 111,000x the GPU time of serving the reply;
-the target is 10,000x or less. [Where it stands](#where-it-stands-and-what-is-next) shows how far each stage has come, and what is
-next.
+The price of generality is speed. With the first design a proof costs 80,200x and 111,000x the GPU time of serving
+the reply; the target is 10,000x or less. Build B gives up part of that generality for speed: this project's own
+prover proves the model's tensor work beside the zkVM, and the program in the zkVM only verifies that proof. Its
+prover and that program are written for GPT-2's operations, so a new model needs its own there. With it GPT-2
+124M's proof costs 6,501x on one H200, over the benchmark's serving time for that card.
+[Where it stands](#where-it-stands-and-what-is-next) shows how far each stage has come, and what is next.
 
 Not every reply needs a proof. The plan is spot checks: the user keeps every reply and each day asks for proofs
 of a few, picked at random after serving. A provider that cheats on part of its traffic is then likely to be
@@ -65,7 +94,7 @@ caught, for the cost of a few proofs a day. This is a plan, not a result, and no
 provider to serve the exact integer model that is proved, since a proof covers only that model's reply, and
 serving it at speed has not been tried ([`INTEGRATION.md`](INTEGRATION.md#what-one-could-do-with-it-today)).
 
-The proofs themselves can be checked today: the next section verifies two on a laptop.
+The proofs themselves can be checked today: the next section verifies three on a laptop.
 
 ## Check a real proof yourself
 
@@ -98,6 +127,27 @@ M4 Pro laptop, in a fresh clone, the whole run took 39.51 s: 19.86 s and 17.23 s
 this model commitment, this prompt, this reply. A refusal shows only that one change was refused. The Gemma proof
 holds none of the model's weights; its notice is in [`release/v0.1.0/NOTES.md`](release/v0.1.0/NOTES.md).
 
+Build B's proof of GPT-2 124M, the same request, is published with the release `v0.2.0`. It needs the same tools,
+and no protoc:
+
+```sh
+git checkout v0.2.0          # build B's program
+scripts/verify-release-b.sh  # downloads the proof, checks its SHA-256, builds the verifier, verifies
+# last line: BUILD B'S PROOF VERIFIED, 8 CHANGED CASES REFUSED
+```
+
+The proof, 1,276,835 bytes:
+
+```
+09a367789c380aeebeaca5ee5357309960e1cec48f72c6b5493c7b3e690ab394  gpt2-124m-512x512-build-b.proof
+```
+
+Its public values are the claim, which names the model by `R`, a commitment to the weights file, in place of the
+file's SHA-256; then `C`, 32 bytes of the tensor proof; then GPT-2 124M's nine sizes (layers, width, heads and so
+on). The proof does not tie the sizes to `R`, so the verifier compares them too, and so must anyone who reads the
+public values another way ([`SPEC-0001`](specs/SPEC-0001-claim.md), section 10). Then the script changes one thing
+at a time, eight times, and requires each copy to be refused for its reason.
+
 ## How it works: check the products, do not compute them
 
 Almost all the work of a transformer is matrix products: 97.26 % of the cycles when GPT-2 124M ran as plain code
@@ -123,27 +173,36 @@ itself is unchanged; the check is a library in the program. On 16 + 16 tokens, c
 cycles than computing (derived from measured runs). None of these ideas is new ([prior art](docs/03-prior-art.md));
 what this repository adds is a built and measured version on a general-purpose zkVM, for two real models.
 
+**Build B** moves all of the model's work out of the zkVM. This project's prover, on a GPU machine, commits to
+every value of the forward pass (Merkle trees), proves the matrix products with sumchecks and the rest with lookup
+arguments and zero-checks. A program inside the unchanged zkVM verifies that tensor proof, and SP1 proves that run,
+so the verifier on the laptop still checks one SP1 proof ([`docs/07-stage4-build-b.md`](docs/07-stage4-build-b.md)).
+Whether the tensor proof is sound is part of the argument not yet written.
+
 ## Where it stands, and what is next
 
-The target is 10,000x or less. The best proofs so far are 8.0 times (GPT-2 124M) and 11.1 times (Gemma 3 270M)
-above it (derived). The work goes in four stages, two of them done. The last column summarises
-[`plan/ROADMAP.md`](plan/ROADMAP.md), reviewed 8 Dec 2026, which has the reasons.
+The target is 10,000x or less. With the first design the best proofs are 8.0 times (GPT-2 124M) and 11.1 times
+(Gemma 3 270M) above it (derived). With build B, GPT-2 124M's proof on one H200 is under it over either serving
+time: 6,501x over the benchmark's for an H200, which is asserted, and 4,817x over serving measured on the same
+machine, untuned and not filling the card (derived). The work goes in four stages, two of them done and the fourth
+built for one model. The last column summarises [`plan/ROADMAP.md`](plan/ROADMAP.md), reviewed 9 Dec 2026, which has
+the reasons.
 
 | Stage | Where it stands | Next |
 |---|---|---|
 | **1. The whole model as plain code** in the zkVM | Done, kept as the baseline. One full request would take 46 to 69 hours to prove, 5,380,000x to 7,990,000x (GPT-2 124M, projected; never proved) | nothing |
 | **2. Check the matrix products**, and keep the GPU busy | Done, for two models. First proof to best so far: GPT-2 124M 205,000x to 80,200x, Gemma 3 270M 120,000x to 111,000x (derived; one proof each, on different machines) | find out why one machine proves faster than another |
 | **3. An inner-product precompile** in the zkVM | Costed, not built: 63,800x and 80,500x at best (projected, if proving time follows prover gas) | the fallback: built in a fork of SP1, in public, only if the first build of stage 4 stops |
-| **4. A tensor unit**, the weights outside the zkVM | Research: not estimated yet | first, a proof of the tensor work made beside the zkVM, which the program in the unchanged zkVM verifies: its first slice, one matrix product and one lookup, is built and verified on a laptop, and its kernels are timed on two cards; next, GPT-2 124M's full request, on a CPU and then on two cards; Gemma 3 270M's after it; after that larger models, one layer per proof |
+| **4. A tensor unit**, the weights outside the zkVM | Built for GPT-2 124M as build B: a proof of the tensor work made beside the zkVM, which a program in the unchanged zkVM verifies. On one H200, from its first proof to the best so far: 47,538x to 6,501x over the benchmark's serving time, which is asserted, and 4,817x over serving measured on the same machine, untuned (derived; one proof each, on different machines). Its runs on an L40S are in `RESULTS.md` | publish its proof, with the release `v0.2.0`; then, not yet chosen: a smaller step for SP1, the work left on the CPUs, Gemma 3 270M, larger models, one layer per proof |
 
 <p align="center">
   <img src="docs/figures/stages.svg" width="100%"
-       alt="Where it stands, on one logarithmic scale of the multiple of serving cost; lower is better. The target is 10,000x or less. Stage 1, the whole model as plain code, done: 5,380,000x to 7,990,000x for GPT-2 124M, projected, never proved. Stage 2, check the matrix products, done for two models, from the first proof to the best so far: GPT-2 124M 205,000x to 80,200x, Gemma 3 270M 120,000x to 111,000x. Stage 3, an inner-product precompile, costed, not built: 63,800x and 80,500x at best, projected. Stage 4, a tensor unit, research: not estimated yet.">
+       alt="Where it stands, on one logarithmic scale of the multiple of serving cost; lower is better. The target is 10,000x or less. Stage 1, the whole model as plain code, done: 5,380,000x to 7,990,000x for GPT-2 124M, projected, never proved. Stage 2, check the matrix products, done for two models, from the first proof to the best so far: GPT-2 124M 205,000x to 80,200x, Gemma 3 270M 120,000x to 111,000x. Stage 3, an inner-product precompile, costed, not built: 63,800x and 80,500x at best, projected. Stage 4, a tensor unit, built for GPT-2 124M: on one H200, from its first proof to the best so far, 47,538x to 6,501x over the benchmark's serving time for an H200, which is asserted, and 4,817x over serving measured on the same machine, untuned.">
 </p>
 
-GPT-2 124M's best, 80,200x, is a proof of the program before the last changes, with its serving time measured on
-another machine; its newest proof shows no gain. Every proof, with its machine, settings and record, is in
-[`RESULTS.md`](RESULTS.md).
+With the first design, GPT-2 124M's best, 80,200x, is a proof of the program before the last changes, with its
+serving time measured on another machine; its newest proof shows no gain. Every proof, with its machine, settings
+and record, is in [`RESULTS.md`](RESULTS.md).
 
 Not done yet, across all stages: an outside review of the specifications and the code, which is why nothing here
 makes a security claim; zero knowledge, since the proof is not built to hide the weights; replies sampled with a
@@ -162,7 +221,7 @@ Where help counts most:
   ([`SPEC-0002`](specs/SPEC-0002-checked-matmul.md)); a reviewed soundness argument is the largest missing piece.
 - **Add a model.** A third architecture is the next test of "a new model is a new program"
   ([`ADDING-A-MODEL.md`](ADDING-A-MODEL.md)).
-- **Make it cheaper.** Any idea that moves the multiple towards 10,000x; the table above says where it stands.
+- **Make it cheaper.** Any idea that lowers the multiple; the table above says where each stage stands.
 - **Prove on other hardware.** Another NVIDIA card, several GPUs, or a GPU that is not NVIDIA's.
 - **Check a number.** Rerun a figure; if it does not match its record, say so.
 
@@ -178,6 +237,7 @@ Where help counts most:
 | Set-up, tests, how to reproduce each number | [`BUILDING.md`](BUILDING.md) |
 | How to add a model | [`ADDING-A-MODEL.md`](ADDING-A-MODEL.md) |
 | The research: question, baseline, designs, prior art, open questions | [`docs/README.md`](docs/README.md), [`docs/FAQ.md`](docs/FAQ.md) |
+| How build B is built | [`docs/07-stage4-build-b.md`](docs/07-stage4-build-b.md) |
 | What a proof states; the check; the two integer models (all drafts) | [`specs/`](specs/) |
 | The code | [`crates/README.md`](crates/README.md) |
 | The plan, the decisions, what was done day by day | [`plan/ROADMAP.md`](plan/ROADMAP.md), [`plan/DECISIONS.md`](plan/DECISIONS.md), [`research/log.md`](research/log.md) |
@@ -190,9 +250,9 @@ Where help counts most:
 - **projected**: an estimate of something that does not exist yet.
 - **asserted**: a project reporting on its own system, including self-reported leaderboard entries.
 
-A derived number is never presented as measured. `python3 -I model/public.py --check` derives the figures of
-this page about the two models from the records and requires each to stand here as printed. If a number is wrong, or does not
-match its record, please open an issue with the file, the number and what you got instead:
+A derived number is never presented as measured. `python3 -I model/public.py --check` derives the figures of this
+page about the two models and build B from the records and requires each to stand here as printed. If a number is
+wrong, or does not match its record, please open an issue with the file, the number and what you got instead:
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## The models and their terms
