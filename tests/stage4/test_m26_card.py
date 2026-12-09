@@ -111,6 +111,8 @@ class Figures(unittest.TestCase):
         self.assertIn("| witness: the forward pass of crates/model | 20.000 s | 10.312 s | 0.516 |", out)
         self.assertIn("| witness: the cells and the products' outputs | 40.000 s | 20.625 s | 0.516 |", out)
         self.assertIn("| proof: lookup arguments | 60.000 s | 48.750 s | 0.812 |", out)
+        self.assertIn("| the witness | 80.000 s | 41.250 s | 0.516 |", out)
+        self.assertIn("| the proof | 120.000 s | 97.500 s | 0.812 |", out)
         self.assertIn(f"| the witness and the proof | 200.000 s | 138.750 s | {138.75 / 200:.3f} |", out)
         self.assertIn("the longest the head 11.000 s, the shortest the embedding 0.500 s; their sum 27.500 s "
                       "(derived) on 15 CPUs. The whole took 20.625 s: 9.625 s more than its longest part", out)

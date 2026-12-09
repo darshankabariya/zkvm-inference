@@ -30,7 +30,13 @@ import test_m26_card as t26  # noqa: E402
 class Figures(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.before, self.ledger = m.BEFORE, m.M26.LEDGER
+        self.before, self.ledger, self.start = m.BEFORE, m.M26.LEDGER, m.M26.BEFORE
+        # In place of the exit tests the item started from: 100 s of witness and 200 s of proof; the H200's with
+        # test_m25_h200's serving run.
+        start = {"L40S": self.path(t26.record(card=t26.exit_lines("L40S", witness=100.0, proof=200.0), runs={}), "m23.md"),
+                 "H200": self.path(t26.record(card=t26.exit_lines("H200", witness=100.0, proof=200.0), runs={}, word="H200",
+                                              serving=t25.serving_lines()), "m25.md")}
+        m.M26.BEFORE = {"L40S": (start["L40S"], "M23"), "H200": (start["H200"], "M25")}
         # In place of M26's exit tests: 80 s of witness and 120 s of proof, with the cells' parts of test_m26_card.
         made = {w: self.path(t26.record(card=t26.exit_lines(w, witness=80.0, proof=120.0), word=w), f"m26-{w}.md")
                 for w in ("L40S", "H200")}
@@ -38,7 +44,7 @@ class Figures(unittest.TestCase):
         m.M26.LEDGER = [made["L40S"], os.path.join(self.tmp.name, "record.md")]
 
     def tearDown(self):
-        m.BEFORE, m.M26.LEDGER = self.before, self.ledger
+        m.BEFORE, m.M26.LEDGER, m.M26.BEFORE = self.before, self.ledger, self.start
         self.tmp.cleanup()
 
     def path(self, text, name="record.md"):
@@ -68,6 +74,10 @@ class Figures(unittest.TestCase):
         self.assertIn("The whole took 20.625 s: 9.625 s more than its longest part", out)
         self.assertIn("in M26's exit test: the longest the head 11.000 s, their sum 27.500 s, the whole 40.000 s, "
                       "29.000 s more than its longest part", out)
+        # The item's start: 300 s and 63.125 s, 363.125 s.
+        self.assertIn(f"== item 20 as a whole, on an L40S: M23's exit test, on another machine, 300.000 s and 63.125 s, "
+                      f"363.125 s; this one 138.750 s and 63.125 s, {total:.3f} s, {total / 363.125:.3f} of it", out)
+        self.assertIn(f"{363.125 / base.SERVING_L40S:,.0f} times then and {total / base.SERVING_L40S:,.0f} times now", out)
         self.assertIn("not met on this L40S", out)
         # Two machines of 45 minutes, M26's and this one: 1.500 GPU-hours of the ceiling of 3.
         self.assertIn(": 1.500 of the ceiling of 3, within it", out)
@@ -79,6 +89,8 @@ class Figures(unittest.TestCase):
         total = base.WITNESS_S + base.PROOF_S + base.SP1_S
         self.assertIn("M26's exit test, on another machine with an H200", out)
         self.assertIn(f"{total:.3f} s over {b:.6f} GPU-seconds: {total / b:,.0f} times serving (derived)", out)
+        self.assertIn(f"each over the serving time measured on its own machine: {363.125 / b:,.0f} times then "
+                      f"({b:.6f} GPU-seconds a reply) and {total / b:,.0f} times now ({b:.6f})", out)
 
     def test_a_build_without_the_flag_is_refused_and_no_record_is_said(self):
         with self.assertRaises(SystemExit) as e:

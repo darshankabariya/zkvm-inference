@@ -172,6 +172,9 @@ def report(path, before=None, name="M26", trees=True):
     print("   |---|---|---|---|")
     for part, s0, s1 in rows:
         print(f"   | {part} | {s0:.3f} s | {s1:.3f} s | {s1 / s0:.3f} |")
+    for part, key in (("the witness", "witness_s"), ("the proof", "proof_s")):
+        s0, s1 = float(before["prove"][key]), float(p[key])
+        print(f"   | {part} | {s0:.3f} s | {s1:.3f} s | {s1 / s0:.3f} |")
     print(f"   | the witness and the proof | {ta:.3f} s | {tb:.3f} s | {tb / ta:.3f} |")
     print(f"   | SP1's compressed proof | {bx['sp1']:.3f} s | {x['sp1']:.3f} s | {x['sp1'] / bx['sp1']:.3f} |")
     print(f"   | in all | {bx['total']:.3f} s | {x['total']:.3f} s | {x['total'] / bx['total']:.3f} |")
@@ -200,7 +203,7 @@ def report(path, before=None, name="M26", trees=True):
     if word == "H200":
         runs, _, _ = M25.S.parse(path)
         if any(n == M25.N for n, _ in runs):
-            best, level, _, _, levels, spread, _, _ = M25.served(path)
+            best, level, _, _, levels, spread, _, samples = M25.served(path)
             measured = x["total"] / best
             print(f"== served on the same machine after the proofs (model/m25_h200.py reads the lines): a reply of "
                   f"{M25.N} tokens took {best:.6f} GPU-seconds at max_num_seqs {level}, the faster of "
@@ -211,6 +214,7 @@ def report(path, before=None, name="M26", trees=True):
                   f"{measured:,.0f} times serving (derived), {'within' if measured <= GOAL else 'over'} the goal of "
                   f"{GOAL:,d}; over the benchmark's asserted time: {x['multiple']:,.0f} times, "
                   f"{'within' if x['multiple'] <= GOAL else 'over'} the goal")
+            M25.S.print_samples(samples)
         else:
             print("== no serving run in this record: the multiple above is over the benchmark's asserted time alone")
     return word, x["multiple"], measured

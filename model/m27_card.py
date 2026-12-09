@@ -22,7 +22,9 @@ What it checks and derives, with model/m26_card.py, whose checks of a record it 
 4. What is still the CPUs' alone in the exit test.
 5. On the H200, the serving run of the same machine: the multiple with both halves measured on one machine, beside
    the multiple over the benchmark's asserted serving time.
-6. The GPU-hours of item 20, of M26's records and M27's, against its ceiling of 3.
+6. The item as a whole: this exit test beside the one the item started from on a card of the same kind (M23's for
+   the L40S, M25's for the H200: another machine each, with the control).
+7. The GPU-hours of item 20, of M26's records and M27's, against its ceiling of 3.
 
 Grades: every time is measured; the sums, the ratios and the multiples derived; the benchmark's serving time for an
 H200 asserted. No security claim. Nothing here compares the speed of two provers or of two systems. The time of a
@@ -52,6 +54,32 @@ RECORD = os.path.join(ROOT, "research", "runs", "M27-card.md")
 BEFORE = {"L40S": (M26.RECORD, "M26"), "H200": (M26.H200_RECORD, "M26")}
 
 
+def since_the_start(path):
+    """The record's exit test beside the one item 20 started from on a card of the same kind."""
+    M20, M25 = M26.M20, M26.M25
+    f = M20.check(M20.parse(path), path)
+    x, word = M20.figures(f), f["word"]
+    start_path, start_name = M26.BEFORE[word]
+    g = M20.check(M20.parse(start_path), start_path)
+    gx = M20.figures(g)
+    which = "the serving time of M12's third machine" if word == "L40S" else "the benchmark's serving time, asserted"
+    if f["smallest"] is None or g["smallest"] is None:
+        control = "NO CONTROL between the two machines"
+    else:
+        control = (f"the control, SP1's smallest compressed proof: {f['smallest']:.3f} s here and {g['smallest']:.3f} s "
+                   f"there, {f['smallest'] / g['smallest']:.3f} times")
+    print(f"== item 20 as a whole, on an {word}: {start_name}'s exit test, on another machine, {gx['request']:.3f} s and "
+          f"{gx['sp1']:.3f} s, {gx['total']:.3f} s; this one {x['request']:.3f} s and {x['sp1']:.3f} s, "
+          f"{x['total']:.3f} s, {x['total'] / gx['total']:.3f} of it; over {which}, {gx['multiple']:,.0f} times then "
+          f"and {x['multiple']:,.0f} times now (measured; derived); {control}")
+    if word == "H200":
+        both = [any(n == M25.N for n, _ in M25.S.parse(q)[0]) for q in (start_path, path)]
+        if all(both):
+            b0, b1 = M25.served(start_path)[0], M25.served(path)[0]
+            print(f"   each over the serving time measured on its own machine: {gx['total'] / b0:,.0f} times then "
+                  f"({b0:.6f} GPU-seconds a reply) and {x['total'] / b1:,.0f} times now ({b1:.6f}) (derived)")
+
+
 def main(argv):
     if len(argv) > 1 or any(a.startswith("-") for a in argv):
         sys.exit("usage: python3 -I model/m27_card.py [RECORD]")
@@ -59,7 +87,9 @@ def main(argv):
     if not os.path.exists(path):
         print(f"== no record yet ({os.path.relpath(path, ROOT)})")
         return 0
-    M26.stop_rule(*M26.report(path, before=BEFORE, name="M27", trees=False))
+    result = M26.report(path, before=BEFORE, name="M27", trees=False)
+    since_the_start(path)
+    M26.stop_rule(*result)
     M26.print_ledger()
     return 0
 
