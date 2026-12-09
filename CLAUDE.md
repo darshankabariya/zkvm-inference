@@ -151,7 +151,7 @@ the guest's file and the hash of its verifying key; a proof verifies only agains
   card's, under the feature `cuda`) to it, and step 4 of `scripts/m20-gpu.sh` holds the card's before any time is
   taken. A change to the prover's passes is made in both. What goes to a rented machine for items 14 and 15 is listed
   in `scripts/m20-paths.sh`, held to the run by `tests/m20/test_scripts.py`. After a change to that kit
-  (`crates/tensor-card`, `scripts/m20-*.sh`, `model/m20_card.py`, `model/m22_card.py`, `model/m23_card.py`, `model/m25_h200.py`, `model/m26_card.py`) run
+  (`crates/tensor-card`, `scripts/m20-*.sh`, `model/m20_card.py`, `model/m22_card.py`, `model/m23_card.py`, `model/m25_h200.py`, `model/m26_card.py`, `model/m27_card.py`) run
   `scripts/m20-local.sh`.
 - The card's table (`crates/tensor-card/cuda/card.cu`) keeps scratch memory for one caller: every function of it
   takes the lock `ONE_CALLER` for its whole call, and on a card the tests of `tests/engine.rs` take turns (`turn`).

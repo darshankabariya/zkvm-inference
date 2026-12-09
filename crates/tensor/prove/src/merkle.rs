@@ -165,8 +165,14 @@ pub fn pair_tree_many(many: Many, v: &[Gl2]) -> Tree {
     absorb_two(
         many,
         &mut leaves,
-        |j| core::array::from_fn(|k| limbs(j)[k]),
-        |j| core::array::from_fn(|k| if k < 4 { limbs(j)[8 + k] } else { 0 }),
+        |j| {
+            let l = limbs(j);
+            core::array::from_fn(|k| l[k])
+        },
+        |j| {
+            let l = limbs(j);
+            core::array::from_fn(|k| if k < 4 { l[8 + k] } else { 0 })
+        },
     );
     Tree::new_many(many, leaves)
 }

@@ -99,6 +99,9 @@ python3 -I model/m22_card.py >/dev/null
 python3 -I model/m23_card.py >/dev/null
 python3 -I model/m25_h200.py >/dev/null
 python3 -I model/m26_card.py >/dev/null
+python3 -I model/m26_card.py research/runs/M26-h200.md >/dev/null
+python3 -I model/m27_card.py >/dev/null
+python3 -I model/m27_card.py research/runs/M27-h200.md >/dev/null
 python3 -I model/stage4_b.py --check >/dev/null
 python3 -I model/item14_plan.py --check >/dev/null
 python3 -I model/m16_cards.py >/dev/null

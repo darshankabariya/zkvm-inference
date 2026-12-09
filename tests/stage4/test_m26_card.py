@@ -101,6 +101,7 @@ class Figures(unittest.TestCase):
         total = base.WITNESS_S + base.PROOF_S + base.SP1_S
         self.assertIn(f"in all {total:.3f} s (measured), over {base.SERVING_L40S:.6f} GPU-seconds", out)
         self.assertIn(f"{total / base.SERVING_L40S:,.0f} times serving (derived), within the goal of 10,000", out)
+        self.assertIn("== M26's exit test, roadmap item 20 (", out)
         self.assertIn("a call of the trees' permutation took 16 states", out)
         # The run single: 41.25 s of witness and 118.75 s of proof, 160 s; the exit test 138.75 s; trees 30 s and 12 s.
         self.assertIn("a state at a time (the run single) 30.000 s of a request of 160.000 s; 16 states a call (the "
@@ -112,7 +113,7 @@ class Figures(unittest.TestCase):
         self.assertIn("| proof: lookup arguments | 60.000 s | 48.750 s | 0.812 |", out)
         self.assertIn(f"| the witness and the proof | 200.000 s | 138.750 s | {138.75 / 200:.3f} |", out)
         self.assertIn("the longest the head 11.000 s, the shortest the embedding 0.500 s; their sum 27.500 s "
-                      "(derived) on 15 CPUs, where the whole took 20.625 s", out)
+                      "(derived) on 15 CPUs. The whole took 20.625 s: 9.625 s more than its longest part", out)
         # The sum is of the times as the lines give them, to three places: 12 + 10.312 + 20.625.
         left = 12.0 + 10.312 + 20.625
         self.assertIn("the Merkle trees 12.000 s; witness: the forward pass of crates/model 10.312 s; witness: the "

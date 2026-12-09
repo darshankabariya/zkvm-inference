@@ -3542,3 +3542,32 @@ the run's entry follows.
 - **No guest program changed.** The changes are under `crates/tensor/prove`, `crates/tensor/model-prove`,
   `crates/tensor-card` and `crates/tensor-host`; the guests reach none of the first three, and the host crate is not
   a guest. Neither recorded program changed.
+
+## 9 Dec 2026: the second part of item 20 built (the witness's cells copied a run at a time)
+
+M26's run on the L40S (the entry of its record follows) timed each part of the witness's cells for the first time:
+the longest took 6.257 s and the cells as a whole 20.174 s. The 13.9 s outside the parts, and the parts themselves,
+are what this entry's build changes, before a second run on each card (milestone M27).
+
+- **Found: the cells' memory was written twice, the first time on one thread.** `vec![Gl::ZERO; n]` writes every
+  element, since the compiler knows no zero form of `Gl`; the witness made its segments so, 3,524,378,227 cells of
+  8 bytes for the full request (`tensor model-sizes`, `request_used` at 1,024 positions), before any part started. `zeros` (`crates/tensor/model-prove/src/store.rs`) takes the memory from the system as zeros: a page is
+  given when a part first writes it.
+- **Found: writing the cells, not computing them, is most of a part's time.** On the laptop, on a request of 256 +
+  256 tokens, block 0's scores took 0.475 s and its GELU with Quantise 0.620 s; with the writes left out, 0.062 s
+  and 0.055 s; with each cell's place found but nothing stored, 0.133 s and 0.123 s (temporary timers, each read
+  once beside thirteen other parts; not figures of a record). A row's cells go to about twenty columns in turn, each
+  column its own segment of memory, so each store lands far from the one before it.
+- **Decided here: the writer keeps a column's values and copies them a run at a time** (`Wr`: `held`, `copy`,
+  `end`; `Locator::span`). The 40 places that write cells are unchanged. The other way, each loop rewritten to fill
+  a column at a time, is more code for a gain that the copy already has most of. A column's values reach it in the
+  order they were given; a value outside the column's boxes must still be zero.
+- **Checked on the laptop:** the tests of `crates/tensor` and of `crates/tensor-card`; `tensor card-prove` on
+  GPT-2's request of 16 + 16 tokens with the host's table, whose proof is M22's of that request byte for byte.
+- **Not done: the products' sumchecks.** Timed on the laptop at 256 + 256 tokens, the binds of the 102 products
+  took 0.98 s together and their boxes' values 0.71 s, spread over many products (a temporary harness, read once):
+  no one change would take much of the phase. **Not done: SP1's packed permutation taken apart** from the moving of
+  states into and out of its form; on the laptop, at a width of 4, the permutation alone took what the whole call
+  took, and the rented machines' width of 16 was not timed apart.
+- **No guest program changed**, and neither recorded program: the changes are under `crates/tensor/model-prove` and
+  `crates/tensor/prove`.

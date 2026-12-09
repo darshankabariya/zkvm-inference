@@ -99,7 +99,9 @@ model/           the cost model: model.py (baseline), designs.py (design estimat
                  of SP1's permutation to a call and the witness's products by crates/model's rows,
                  on one L40S and one H200, beside the exit test before it and the same machine's run
                  with the trees a state at a time; the GPU-hours of item 20 against its ceiling),
-                 adapter_rehearsal.py (the benchmark adapter's
+                 m27_card.py (milestone M27: the full request with the witness's cells copied a run
+                 at a time, on one L40S and one H200, beside M26's exit test on a card of the same
+                 kind), adapter_rehearsal.py (the benchmark adapter's
                  rehearsal on one H200, item 6 of the roadmap: its GPU-hours, from its record),
                  rtx_pro_6000.py (GPT-2 124M's control on one RTX PRO 6000 beside machine 3 of M12: times,
                  permits, the gate), public.py (the figures that README.md and INTEGRATION.md state, each
@@ -520,7 +522,9 @@ adds one run to step 7: the request proved once more with the trees a state at a
 single`), its proof compared with the exit test's byte for byte. The records are `research/runs/M26-card.md` (one
 L40S) and `M26-h200.md` (one H200, with the serving run of M25's kind after the proofs);
 `python3 -I model/m26_card.py [RECORD]` derives their figures. On a laptop, `tensor model-witness WEIGHTS REQUEST`
-makes the witness alone and prints the time of each part.
+makes the witness alone and prints the time of each part. Milestone M27, the second part of the item, ran
+`bash m20-gpu.sh` without an option on one L40S and one H200 (`research/runs/M27-card.md`, `M27-h200.md`, the H200
+with the serving run); `python3 -I model/m27_card.py [RECORD]` sets each beside M26's.
 
 ## Run the tests
 
@@ -736,6 +740,7 @@ python3 -I model/m22_card.py      # roadmap item 16, milestone M22: each phase o
 python3 -I model/m23_card.py      # roadmap item 17, milestone M23: the exit test with the lookups' inputs read on the card, beside M20's with the controls, and part by part beside M20's way on the same machine (research/runs/M23-card.md, from the run of M22-card.md)
 python3 -I model/m25_h200.py      # roadmap item 19, milestone M25: the full request proved and GPT-2 124M served on one H200, the multiple from the two measured halves, beside the benchmark's asserted serving time and M21's run; the GPU-hours of items 16 to 19 (research/runs/M25-card.md)
 python3 -I model/m26_card.py      # roadmap item 20, milestone M26: the full request with the trees many states of SP1's permutation to a call and the witness's products by crates/model's rows, on one L40S and one H200, beside the exit test before it; the GPU-hours of item 20 against its ceiling
+python3 -I model/m27_card.py      # roadmap item 20, milestone M27: the full request with the witness's cells copied a run at a time and its memory asked for as zeros, on one L40S and one H200, beside M26's exit test on a card of the same kind
 python3 -I model/adapter_rehearsal.py  # the benchmark adapter's rehearsal on one H200: GPU-hours of the prove and of item 6's starts (research/runs/adapter-rehearsal.md)
 python3 -I model/rtx_pro_6000.py   # GPT-2 124M on one RTX PRO 6000 beside machine 3 of M12: the control, its GPU permits, the gate (research/runs/rtx-pro-6000-gpt2.md)
 python3 -I model/public.py --check  # the figures of README.md and INTEGRATION.md, each from a record, and that they stand there

@@ -70,6 +70,26 @@ impl Locator {
         }
         None
     }
+
+    /// The segment and the entry of place `i`, and how many places from `i` on lie side by side there (at least
+    /// one), if `i` is in a box: where a box's lowest variables are the place's lowest bits, the places up to the
+    /// end of those bits are the entries that follow (milestone M26: a run of a column's cells is copied at once).
+    pub fn span(&self, i: usize) -> Option<(usize, usize, usize)> {
+        for b in &self.boxes {
+            if i & b.mask == b.val {
+                let (mut at, mut side) = (0usize, 1usize);
+                for &(from, len, to) in &b.runs[..b.n] {
+                    let low = (1usize << len) - 1;
+                    at |= ((i >> from) & low) << to;
+                    if from == 0 && to == 0 {
+                        side = low + 1 - (i & low);
+                    }
+                }
+                return Some((b.seg, at, side));
+            }
+        }
+        None
+    }
 }
 
 /// A commitment's vector, each segment at its offset, and the offsets.
@@ -213,6 +233,17 @@ impl Drop for Mapping {
     }
 }
 
+/// A vector of `l` zeros whose memory is asked of the system as zeros (milestone M26). `vec![Gl::ZERO; l]` writes
+/// every element on the calling thread before any part of the witness starts; memory asked for as zeros is given
+/// page by page when it is first written, by the thread that writes it, and a page never written is never given.
+pub fn zeros(l: usize) -> Vec<Gl> {
+    let mut words = std::mem::ManuallyDrop::new(vec![0u64; l]);
+    // SAFETY: `Gl` is `repr(transparent)` over `u64` (the same size and alignment, so the vector's allocation is
+    // one of `Gl` too), the word 0 is `Gl::ZERO`, and the vector of words is not dropped: its pointer, length and
+    // capacity become the new vector's.
+    unsafe { Vec::from_raw_parts(words.as_mut_ptr().cast::<Gl>(), words.len(), words.capacity()) }
+}
+
 /// The values of a list of segments (a commitment's, or the products' outputs): each held in memory, or all in
 /// one mapped file, each at its place there. A segment put with another length than its place's is held.
 pub struct Store {
@@ -224,7 +255,7 @@ pub struct Store {
 impl Store {
     /// Zero segments of the lengths `lens`, held in memory.
     pub fn memory(lens: &[usize]) -> Store {
-        Store { map: None, place: lens.iter().map(|&l| (0, l)).collect(), held: lens.iter().map(|&l| Some(vec![Gl::ZERO; l])).collect() }
+        Store { map: None, place: lens.iter().map(|&l| (0, l)).collect(), held: lens.iter().map(|&l| Some(zeros(l))).collect() }
     }
 
     /// Zero segments of the lengths `lens`, in a new file at `path`, mapped.
@@ -427,6 +458,18 @@ mod tests {
 
     fn value(s: usize, i: usize) -> Gl {
         Gl::from_u64((s as u64) * 1_000_003 + i as u64)
+    }
+
+    #[test]
+    fn zeros_are_the_vector_of_zero_elements_and_can_be_written_and_grown() {
+        for l in [0usize, 1, 5, 4096, (1 << 16) + 3] {
+            let mut v = zeros(l);
+            assert_eq!(v, vec![Gl::ZERO; l]);
+            v.push(Gl::from_u64(7));
+            assert_eq!((v.len(), v[l]), (l + 1, Gl::from_u64(7)));
+            v[l / 2] = Gl::from_u64(9);
+            assert_eq!(v[l / 2], Gl::from_u64(9));
+        }
     }
 
     #[test]

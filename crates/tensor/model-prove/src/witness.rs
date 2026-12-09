@@ -29,7 +29,7 @@ use tensor_verify::field::Gl;
 use tensor_verify::layout::{ceil_log2, Layout};
 
 use crate::prover::{collect, distinct, exception_table, Counts, Tables};
-use crate::store::{Laid, Locator, Reader, Store};
+use crate::store::{zeros, Laid, Locator, Reader, Store};
 
 /// crates/model's products, each row by crates/model's own row function (`linear_rows`, `scores_row`,
 /// `mix_row`), the rows in parallel: the integers of its `Direct`, which computes the same rows one after the
@@ -109,7 +109,7 @@ pub fn r_segs(file: &[u8], m: &IntModel) -> Result<(Vec<SegSpec>, Vec<Col>, WAt,
         return Err("the file is not of its header's size".into());
     }
     let (wsegs, wcols, w) = weights_circuit(&s);
-    let mut segs: Vec<Vec<Gl>> = wsegs.iter().map(|g| vec![Gl::ZERO; 1usize << g.log]).collect();
+    let mut segs: Vec<Vec<Gl>> = wsegs.iter().map(|g| zeros(1usize << g.log)).collect();
     let (dl, fl, d, f) = (s.d_log(), s.f_log(), s.d, s.f);
     let header: Vec<u32> = (0..16).map(|k| u32::from_le_bytes([file[4 * k], file[4 * k + 1], file[4 * k + 2], file[4 * k + 3]])).collect();
     let ints = |v: &[i32]| -> Vec<Gl> { v.iter().map(|&x| Gl::from_i64(x as i64)).collect() };
@@ -248,21 +248,76 @@ const TWO63: i128 = 1 << 63;
 pub struct Wr<'a> {
     /// The segments this writer may write (milestone M20: each part of the witness holds those of the columns it
     /// writes, and the parts run at once); `None` for the others.
-    pub segs: Vec<Option<&'a mut [Gl]>>,
-    pub locs: &'a [Locator],
-    pub cols: &'a [Vec<usize>],
-    pub names: &'a [&'static str],
+    segs: Vec<Option<&'a mut [Gl]>>,
+    locs: &'a [Locator],
+    cols: &'a [Vec<usize>],
+    names: &'a [&'static str],
+    /// A column's values not yet written: those of the places `0..` from the first (milestone M26). A part
+    /// writes a row's cells to many columns in turn, each at the place after its last; written one by one, every
+    /// value goes to another region of memory than the one before it. They are kept here, a column's side by
+    /// side, and copied to the column `HELD` at a time. A column's values reach it in the order they were given.
+    held: Vec<(usize, Vec<Gl>)>,
 }
 
-impl Wr<'_> {
+/// The values of a column that [`Wr`] keeps before it copies them.
+const HELD: usize = 256;
+
+impl<'a> Wr<'a> {
+    pub fn new(segs: Vec<Option<&'a mut [Gl]>>, locs: &'a [Locator], cols: &'a [Vec<usize>], names: &'a [&'static str]) -> Wr<'a> {
+        Wr { segs, locs, cols, names, held: (0..locs.len()).map(|_| (0, Vec::new())).collect() }
+    }
+
     #[inline(always)]
     fn put(&mut self, col: usize, at: usize, v: Gl) {
-        match self.locs[col].find(at) {
-            Some((s, k)) => match &mut self.segs[s] {
-                Some(seg) => seg[k] = v,
-                None => panic!("witness: a column of {} written by a part that does not hold it", self.names[col]),
-            },
-            None => assert!(v == Gl::ZERO, "witness: a value outside the boxes of a column of {}", self.names[col]),
+        let (first, vals) = &mut self.held[col];
+        if at != *first + vals.len() || vals.len() == HELD {
+            self.copy(col);
+            let (first, vals) = &mut self.held[col];
+            if vals.capacity() == 0 {
+                vals.reserve_exact(HELD);
+            }
+            *first = at;
+            vals.push(v);
+        } else {
+            vals.push(v);
+        }
+    }
+
+    /// Copies the values kept of a column to its segments: each run of places that lie side by side in a box at
+    /// once; a value outside the column's boxes must be zero, and is not written.
+    #[inline(never)]
+    fn copy(&mut self, col: usize) {
+        let (mut at, vals) = (self.held[col].0, std::mem::take(&mut self.held[col].1));
+        let mut rest = &vals[..];
+        while !rest.is_empty() {
+            match self.locs[col].span(at) {
+                Some((s, k, side)) => {
+                    let n = side.min(rest.len());
+                    match &mut self.segs[s] {
+                        Some(seg) => seg[k..k + n].copy_from_slice(&rest[..n]),
+                        None => panic!("witness: a column of {} written by a part that does not hold it", self.names[col]),
+                    }
+                    at += n;
+                    rest = &rest[n..];
+                }
+                None => {
+                    assert!(rest[0] == Gl::ZERO, "witness: a value outside the boxes of a column of {}", self.names[col]);
+                    at += 1;
+                    rest = &rest[1..];
+                }
+            }
+        }
+        let mut vals = vals;
+        vals.clear();
+        self.held[col].1 = vals;
+    }
+
+    /// Copies every value still kept: a part calls it once, after its last cell.
+    pub fn end(mut self) {
+        for col in 0..self.held.len() {
+            if !self.held[col].1.is_empty() {
+                self.copy(col);
+            }
         }
     }
     #[inline(always)]
@@ -464,7 +519,7 @@ fn linear_wide(w: &[u8], n: usize, ar: &[i64], yr: &mut [i64]) {
 
 /// A product's output over its domain's places: entry `(j, t)` at `j + 2^width_log t`, zero beyond `n`.
 fn y_seg(y: &[i64], n: usize, width_log: u32, tn: usize) -> Vec<Gl> {
-    let mut out = vec![Gl::ZERO; tn << width_log];
+    let mut out = zeros(tn << width_log);
     for t in 0..tn {
         for j in 0..n {
             out[j + (t << width_log)] = Gl::from_i64(y[t * n + j]);
@@ -510,8 +565,8 @@ fn embedding(w: &mut Wr, tm: &Model, im: &IntModel, tokens: &[u32], ys: &mut Out
     w.row(er, head::G, 0, ww.emb_k);
     let tn = tokens.len();
     let mut x = vec![0i64; tn * d];
-    let mut y1 = vec![Gl::ZERO; tn << dl];
-    let mut y2 = vec![Gl::ZERO; tn << dl];
+    let mut y1 = zeros(tn << dl);
+    let mut y2 = zeros(tn << dl);
     for (t, &tok) in tokens.iter().enumerate() {
         let tok = tok as usize;
         for j in 0..1usize << dl {
@@ -588,7 +643,7 @@ fn block(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, xs: &[i64], ys: &mut O
     // output at a head beyond the last is that of the columns' zeros less their offset: 2^dh_log qk_max^2.
     let sl = 2 * lt + s.h_log();
     let pad = Gl::from_i64((dh as i64) * qkm * qkm);
-    let mut sy = vec![Gl::ZERO; 1usize << sl];
+    let mut sy = zeros(1usize << sl);
     // crates/model's 32-bit `dot` where 32 bits hold every sum of a head's `dh` products (milestone M26), the 64-bit
     // sums otherwise: the same integers.
     let largest = |v: &[i64]| v.iter().map(|x| x.unsigned_abs()).max().unwrap_or(0) as u128;
@@ -754,8 +809,8 @@ fn head_part(w: &mut Wr, tm: &Model, im: &IntModel, x: &[i64], reply: &[u32], ys
     let xs: Vec<i64> = x[(p - 1) * d..(p - 1 + rn) * d].to_vec();
     // The products of the shift of positions: the residual at t' + P - 1 and its sum over the row, each cell
     // pair as the number e0 + 2^16 e1 = x + RES_MAX.
-    let mut ysum = vec![Gl::ZERO; rn];
-    let mut ysh = vec![Gl::ZERO; rn << dl];
+    let mut ysum = zeros(rn);
+    let mut ysh = zeros(rn << dl);
     for t in 0..rn {
         let mut acc = 0i64;
         for j in 0..d {
@@ -802,7 +857,7 @@ fn head_part(w: &mut Wr, tm: &Model, im: &IntModel, x: &[i64], reply: &[u32], ys
             w.cells(dl_, logits::D0, at, (top - e - (k < want) as i64) as i128, &[16, 16]);
         }
     }
-    let mut ytop = vec![Gl::ZERO; rn << vl];
+    let mut ytop = zeros(rn << vl);
     for t in 0..rn {
         for k in 0..1usize << vl {
             ytop[k + (t << vl)] = Gl::from_i64(tops[t]);
@@ -948,7 +1003,7 @@ pub fn prepare_with(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], di
         }
         let run = |part: usize, segs: Vec<Option<&mut [Gl]>>| -> (Done, Outs) {
             let began = std::time::Instant::now();
-            let mut w = Wr { segs, locs: &locs, cols: &tm0.cols, names: &names };
+            let mut w = Wr::new(segs, &locs, &tm0.cols, &names);
             let mut out = Outs::new();
             let done = if part == 0 {
                 Done::Emb(embedding(&mut w, &tm0, im, &tokens, &mut out))
@@ -958,6 +1013,7 @@ pub fn prepare_with(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], di
             } else {
                 Done::Head(head_part(&mut w, &tm0, im, &ins[s.n_layer], reply, &mut out))
             };
+            w.end();
             part_times.lock().expect("the parts' times")[part] = began.elapsed();
             (done, out)
         };
@@ -1046,7 +1102,7 @@ pub fn prepare_with(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], di
     let mut again: Vec<usize> = Vec::new();
     for (k, spec) in tm.circuit.segs.iter().enumerate() {
         if cells.seg(k).len() != 1usize << spec.log {
-            cells.put(k, vec![Gl::ZERO; 1usize << spec.log]);
+            cells.put(k, zeros(1usize << spec.log));
             again.push(k);
         }
     }

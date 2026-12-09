@@ -1041,3 +1041,18 @@ times. `scripts/m20-gpu.sh` builds for the machine's own CPU (`-C target-cpu=nat
 and with `--trees` proves the request once more with `single`, the proof compared with the exit test's byte for byte.
 `tensor-card/tests/engine.rs` holds both ways of making a tree to the CPU prover's proof, word for word. **No security
 claim.**
+
+## The witness's cells copied a run at a time (milestone M27)
+
+Milestone M27, the second part of roadmap item 20, shortens the witness's cells (`docs/07-stage4-build-b.md`, section
+14; `research/runs/M27-card.md`, `M27-h200.md`). It changes `tensor/model-prove` only, and no verifier and no guest:
+the proof is the CPU prover's word for word.
+
+| Change | Where | What it does |
+|---|---|---|
+| A column's values kept, then copied | `tensor/model-prove/src/witness.rs` (`Wr`: `held`, `HELD`, `copy`, `end`), `store.rs` (`Locator::span`) | a part of the witness writes a row's cells to many columns in turn, each column at the place after its last. `Wr` keeps a column's values while their places follow one another, up to 256, and copies them to the column's segment a run at a time; a part ends with `Wr::end`, which copies what is still kept. A column's values reach it in the order they were given, and a value outside the column's boxes must still be zero |
+| Memory asked for as zeros | `tensor/model-prove/src/store.rs` (`zeros`) | the cells' segments, the products' outputs and the witness's other large vectors are taken from the system as zeros, where `vec![Gl::ZERO; n]` wrote every element on one thread before any part started. The system gives each page when it is first written, by the part that writes it |
+
+The witness is held as before: its residual stream and logits are compared with `model`'s, and a proof made from it
+is the CPU prover's (`tensor/model-prove/tests/`, `tensor-card/tests/engine.rs`). `store.rs` has a test of `zeros`.
+**No security claim.**
