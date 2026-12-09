@@ -3680,3 +3680,35 @@ the definition as read, `research/evidence/benchmark-fidelity-gate.md`).
 - **Gemma 3 270M not measured:** the benchmark has no rung for it, so no prompts, reference replies, controls or bar.
 - **Found on the way:** the bar is the damaged control with the lowest mean, because the 4-bit copy does not score
   above the other three damaged copies at alpha 0.05 (p = 0.30, 0.14 and 0.21).
+
+## 9 Dec 2026: build B's guest program recorded, its own verifier, and a draft release
+
+Part 4 of the plan to publish build B. The review's finding F1 is settled the way the maintainer decided on 9 Dec
+2026: no guest changes, and the reader of a proof compares the nine sizes (`SPEC-0001`, section 10). No guest code
+changed, so M27's proof stays valid. 0 GPU-hours.
+
+- **Recorded:** build B's guest of a whole request, the program that milestones M24 to M27 ran (857,296 bytes,
+  SHA-256 `aecc1086…1371`, verifying key hash `0x000e8c89…d8a6`), as `programs/tensor-model-guest` and
+  `crates/tensor-model-verifier/program.txt`. The key's eight words were unpacked from the recorded `bytes32`. SP1's
+  verifier accepted M27's proof against them, and SP1's set-up computed the same key from the file
+  (`crates/tensor-host/tests/program.rs`, run with the three program files of M27's bundle placed and
+  `SP1_SKIP_PROGRAM_BUILD=true`). The file holds no path of the laptop (its strings read).
+- **Built:** `crates/tensor-model-verifier`, the command `tensor-model-verify --proof FILE --request FILE --root HEX`:
+  SP1's `sp1-verifier`, no SDK, no protoc. It builds the claim of section 10 from the request file and `R`, and
+  requires the public values to be that claim, then 32 bytes (`C`, reported), then GPT-2 124M's nine sizes; other
+  sizes are `REFUSED sizes`. Its `read`, `open` and `program.rs` are copies of `crates/verifier`'s.
+- **Measured on the laptop (Apple M4 Pro):** the verifier on M27's SP1 proof
+  (`out/m27/run-h200/files/results/full.sp1`, SHA-256 `09a36778…a394`), with `tests/requests/gpt2-512x512.txt` and
+  `R` = `96361072…7777`, said VERIFIED in 0.36 s and 0.48 s in its first runs after a build, and 0.03 s in two
+  runs after (wall time, `/usr/bin/time -p`). The claim it built is M27's claim file byte for byte (4,162 bytes,
+  SHA-256 `7e53218f…dec4`), and the `C` it reported is M27's (`733e0561…ad2f`).
+  `scripts/verify-release-b.sh`, with that file under the release's name, ended with VERIFIED and 8 changed cases
+  refused, each for its reason: another `R`, another identifier, a prompt token, a reply token, `n_layer` 11 in the
+  file's public values, one bit of the middle byte, the file cut in half and by one byte. The crate's tests pass,
+  and the test of M27's proof with `-- --ignored`. A refusal shows that this change was refused, nothing about
+  changes that were not tried. No security claim.
+- **Drafted, not released:** `release/v0.2.0/` (the notes and the SHA-256 of the one asset), and in
+  `release/README.md` how the maintainer would make the release. No tag, no release.
+- **`SPEC-0001`, section 10:** what the guest commits; the reader's three comparisons (the claim, `C`, the sizes);
+  the string of `id` for GPT-2 124M's sizes, which `tests/claim.rs` holds to `Sizes::id`; and the command that
+  computes `R`, `tensor model-root`.

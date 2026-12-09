@@ -43,6 +43,7 @@ jobs:
             spike/m14/target
             crates/verifier/target
             crates/verifier-gemma3/target
+            crates/tensor-model-verifier/target
             crates/tensor/target
             crates/tensor-gpu/target
             crates/tensor-card/target
@@ -109,10 +110,11 @@ jobs:
             exit 1
           fi
 
-      - name: "Step 9: both verifiers; the scripts' tests on made-up input"
+      - name: "Step 9: the three verifiers; the scripts' tests on made-up input"
         run: |
           (cd crates/verifier && cargo test --release)
           (cd crates/verifier-gemma3 && cargo test --release)
+          (cd crates/tensor-model-verifier && cargo test --release)
           python3 -I tests/m5/test_scripts.py
           python3 -I tests/m5/test_m5_proof.py
           python3 -I tests/m5/test_m12_proofs.py
@@ -128,3 +130,4 @@ jobs:
           python3 -I tests/serving/test_serving.py
           python3 -I tests/fidelity/test_fidelity_gate.py
           python3 -I tests/programs/test_programs.py
+          python3 -I tests/release/test_verify_release_b.py

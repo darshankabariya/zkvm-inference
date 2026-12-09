@@ -1,8 +1,8 @@
 # SPEC-0001. What an accepted proof states
 
 Status: **Draft**, 20 Nov 2026; the batched claim of sections 2, 3 and 9 added at milestone M12, 28 Nov 2026;
-section 10, the model commitment for build B, added on 7 Dec 2026 and not built. Not reviewed. It makes no security
-claim. Its purpose is to pin down what the project is trying to prove so that designs
+section 10, the model commitment for build B, added on 7 Dec 2026, and its first program recorded on 9 Dec 2026. Not
+reviewed. It makes no security claim. Its purpose is to pin down what the project is trying to prove so that designs
 can be compared against the same statement.
 
 ## 1. Parties
@@ -150,8 +150,10 @@ rule; what the inference-proofs documents say about it is in `research/evidence/
 
 ## 10. For build B: the model commitment
 
-**Draft of 7 Dec 2026. Not built.** The two recorded programs keep the model commitment of sections 2 and 9, the
-SHA-256 of the weights file (`plan/DECISIONS.md`, D-009), and their claims, until a program of build B is recorded.
+**Written 7 Dec 2026; built by milestones M18 to M27; its first program recorded on 9 Dec 2026**: build B's guest of
+a whole request of GPT-2 124M, `crates/tensor-model-guest`, recorded in `crates/tensor-model-verifier/program.txt`
+with its file in `programs/tensor-model-guest`. The first design's two programs keep the model commitment of sections
+2 and 9, the SHA-256 of the weights file (`plan/DECISIONS.md`, D-009), and their claims.
 Build B is the tensor proof made beside the zkVM that the guest verifies (`plan/DECISIONS.md`, D-024 and D-025); how
 it is built is in `docs/07-stage4-build-b.md`. This section makes no security claim.
 
@@ -176,25 +178,56 @@ the version says which.
 | Field | Bytes |
 |---|---|
 | version | 4: the number 3 |
-| mode | 4: a new value for build B; how the guest computed, not what is claimed |
+| mode | 4: the number 2 for build B (section 9's are 0 and 1); how the guest computed, not what is claimed |
 | model commitment | 32: `R` |
 | the rest | as in section 9 |
 
-The guest reads `R` from the claim and verifies the tensor proof against it. The guest is the verifier of one
-commitment and one layout, so `id` is fixed by the program: another `id` is another program, with another verifying
-key. The verifier of the SP1 proof checks what it checks today: the program, exit code 0, and the public values
-byte for byte against the claim it expects, which now holds the `R` it expects.
+The guest reads `R` from the claim and verifies the tensor proof against it. It also reads the model's nine sizes,
+as an input of its own: `n_layer`, `n_embd`, `n_head`, log2 of a head's size, `d_mlp`, the vocabulary, `n_ctx`, the
+entries of the table `EXP` and log2 of those of `GELU`. It writes `id` from them (`Sizes::id`,
+`crates/tensor/model/src/gpt2.rs`) and absorbs its SHA-256 into the proof's transcript first; the parameters of the
+commitment and the layout of `R` are fixed by the program, and the sizes are not.
+
+**What the guest commits.** A run that verified a whole proof commits, in this order: the claim's bytes as given;
+`C`, 32 bytes, the root of the tensor proof's commitment to the request; the nine sizes as it read them, eight bytes
+each, little-endian, in the order above. A run that stopped earlier commits nothing.
+
+**What the reader of a proof checks.** SP1's verifier checks the program, exit code 0, and that the public values
+are those the proof commits to. Then the reader compares the public values, in order:
+
+1. the claim, byte for byte, against the claim it expects, which holds the `R` it expects;
+2. `C`: taken as it is. Nothing is required of it, unless the reader has the tensor proof, whose header holds it;
+3. the nine sizes, against the model's. For GPT-2 124M: 12, 768, 12, 6, 3,072, 50,257, 1,024, 22,528 and 14.
+
+The third comparison is the reader's duty: nothing in the proof ties the sizes to `R`. The circuit reads one word of
+the weights file's header, `ln_eps`, and the sizes set the shapes in which it reads the committed arrays, so a proof
+with other sizes over the same `R` is a proof of another computation over the same weights
+(`research/review-2026-12-09-verifier.md`, finding F1). The maintainer decided on 9 Dec 2026 to keep the guest as it
+is and to write this duty here; the verifier of build B, `crates/tensor-model-verifier`, compares all three and
+refuses other sizes (`REFUSED sizes`).
 
 **What a proof of build B states about the model.** The statement of section 3, where "the committed integer
-model" is the model whose arrays `R` commits to, under the semantics identifier of the claim.
+model" is the model whose arrays `R` commits to, read in the shapes of the nine sizes in the public values, under the
+semantics identifier of the claim.
 
 **What it does not state.** Anything about `H`. That `R` and `H` are of one file is checked outside the proof:
 whoever has the file computes both from it, once per model. Whoever has no file relies on whoever published the
 three values. `H` stays published so that a file can be checked against it with a standard tool, at no prover gas.
 
-**Open.** The exact string of `id`; the script that computes `R`; whether a proof, made once per model, that `H`
-and `R` are of one file is worth making (it is not planned). They are settled with the first program of build B
-that is recorded, not by the first slice (`docs/07-stage4-build-b.md`, section 8), whose guest is a test program
-with a claim of its own. The slice has its own `id` and a command that computes its `R` from the weights file
-(`tensor root`, `crates/tensor-host`; milestone M15, `research/runs/M15-exit-test.md`); they are a test program's
-and settle neither.
+**Settled with the first recorded program, 9 Dec 2026.** The string of `id`, which `Sizes::id` writes from the
+sizes; for GPT-2 124M's (`crates/tensor-model-verifier/tests/claim.rs` holds this line to the code):
+
+```text
+zkvm-inference build-b m18-model v1: Goldilocks, rate 1/2, columns of at most 2^24, rows SHA-256, tree and transcript SP1 6.10.0 Poseidon2; R: every array of an intgpt2 v1 weights file with n_layer 12, n_head 12, n_embd 768, n_ctx 1024, vocab 50257, d_mlp 3072, n_exp 22528, n_gelu 16384, each side cut into boxes by its binary digits, in the order of tensor_model::gpt2::weights
+```
+
+The command that computes `R` from a weights file, after checking the file: `tensor model-root WEIGHTS`
+(`crates/tensor-host`), which prints `R`, the file's SHA-256 `H` and its sizes. For the integer GPT-2 124M of
+`SPEC-0003`, `R` is `96361072cd714a5d92d06515d21a634db86b13127fc73b3372464f015e687777` and `H`
+`9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a` (`research/runs/M27-h200.md`, the line
+`RESULT model_root`). The first slice's `id` and its command `tensor root` (milestone M15) are a test program's and
+settle neither.
+
+**Open.** Binding the nine sizes to `R` inside the proof, for example by reading them from the committed header, so
+that the reader's third comparison is no longer needed: not planned; it changes the guest and its key. Whether a
+proof, made once per model, that `H` and `R` are of one file is worth making: not planned.

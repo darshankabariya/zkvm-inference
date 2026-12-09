@@ -20,7 +20,8 @@ The Rust code of the prover, as far as it exists. The plan for the whole is `pla
 | `tensor` (`tensor-full`, `tensor-full-prove`) | one block of GPT-2 124M with build B (`docs/07-stage4-build-b.md`, section 12): the verifier of its tensor proof, `no_std` with `alloc`, which reaches `tensor-verify` for the field, the transcript, the lookup argument's layers, the batching and the openings; and its prover on the CPU, with the tamper cases. No dependency on SP1 | milestone M17 |
 | `tensor-full-guest` | an SP1 program of its own that runs `tensor-full`, with its own key. Neither recorded program, nor the slice's | milestone M17 |
 | `tensor` (`tensor-model`, `tensor-model-prove`) | a whole request of GPT-2 124M with build B (`docs/07-stage4-build-b.md`, section 12): the verifier of its tensor proof and build B's claim (`SPEC-0001`, section 10), `no_std` with `alloc`, which reaches `tensor-full` for a block's relations and `tensor-verify` for the field, the transcript, the sumchecks, the batching and the openings; and its prover on the CPU, with the tamper cases; since M19 the full request, its cells in files mapped into memory. No dependency on SP1 | milestones M18, M19 |
-| `tensor-model-guest` | an SP1 program of its own that runs `tensor-model`, with its own key. Neither recorded program, nor the slice's or the block's | milestones M18, M19 |
+| `tensor-model-guest` | an SP1 program of its own that runs `tensor-model`, with its own key. Not the slice's or the block's; recorded since 9 Dec 2026 (`programs/tensor-model-guest`, `tensor-model-verifier/program.txt`) | milestones M18, M19 |
+| `tensor-model-verifier` (`tensor-model-verifier`, command `tensor-model-verify`) | verifies one SP1 proof of `tensor-model-guest` against public inputs only: the request, the root `R` of the weights, GPT-2 124M's nine sizes and the identity of the guest program (`program.txt`). No weights, no tensor proof, no SP1 SDK | 9 Dec 2026 |
 | `tensor-gpu` (program `bench`) | build B's passes for an NVIDIA card, checked against the host's build of the same code, which its tests hold to `tensor-prove`, and timed (`tensor-gpu/README.md`). No SP1; run on one L40S and one H200 (milestone M16) | roadmap item 13 |
 | `tensor-card` | the passes of the whole request's prover on an NVIDIA card (`cuda/card.cu`), taken by `tensor-model-prove` through its trait `Engine`, with a host build of the same code (`include/card/`, `ffi/host.cpp`) that its tests hold to the CPU prover, word for word. No SP1 | milestones M20, M21 |
 
@@ -58,7 +59,8 @@ more, for build B's first slice, which no recorded program uses: `tensor/`, `ten
 since milestone M17 one more, `tensor-full-guest/` ("One block of GPT-2 with build B" at the end), beside two more
 members of `tensor/`; and since milestone M18 one more, `tensor-model-guest/` ("A whole request of GPT-2 with build
 B" at the end), beside two more members of `tensor/`; and since milestone M20 one more, `tensor-card/`
-("The prover on a card" at the end).
+("The prover on a card" at the end); and since 9 Dec 2026 one more, `tensor-model-verifier/`, built like
+`verifier/` ("Build B's recorded program and its verifier" at the end).
 
 SP1 crates are pinned with `=6.10.0` (`sp1-zkvm` in the guest, `sp1-sdk` and `sp1-build` in `sp1/`,
 `sp1-verifier`, `sp1-hypercube`, `sp1-primitives` and `sp1-recursion-executor` in `verifier/`), the
@@ -1056,3 +1058,23 @@ the proof is the CPU prover's word for word.
 The witness is held as before: its residual stream and logits are compared with `model`'s, and a proof made from it
 is the CPU prover's (`tensor/model-prove/tests/`, `tensor-card/tests/engine.rs`). `store.rs` has a test of `zeros`.
 **No security claim.**
+
+## Build B's recorded program and its verifier (9 Dec 2026)
+
+Build B's guest of a whole request, the program that milestones M24 to M27 ran, is recorded as the first design's
+two are: its file is `programs/tensor-model-guest` and its record `tensor-model-verifier/program.txt` (size, SHA-256,
+the hash of its verifying key). `tensor-host/tests/program.rs` holds the build to both: after a change under
+`tensor-model-guest`, `tensor/model`, `tensor/full` or `tensor/verify` it fails until they are written again from
+`tensor model-program`. No guest code changed for the record.
+
+| Workspace | Members | What they hold |
+|---|---|---|
+| `tensor-model-verifier/` | `tensor-model-verifier`, command `tensor-model-verify` | the verifier of SP1's proof of the guest's run, built like `verifier/`: `sp1-verifier` and the crates whose types it names, no SDK, no `protoc`. `src/lib.rs`: `read` and `open`, copies of `verifier/src/lib.rs`'s, then `compare`: the public values must be the claim of `SPEC-0001`, section 10, that the caller expects (from a request file and `--root`), then 32 bytes, `C` (reported, nothing required), then GPT-2 124M's nine sizes, which the proof does not tie to `R` (the reader's duty of section 10). `src/request.rs` reads request files; `src/program.rs` is a copy of `verifier/src/program.rs` with another header |
+
+Its tests: `tests/forged.rs` (forged proofs, each refused for its reason, a copy of `verifier/tests/forged.rs`),
+`tests/compare.rs` (made-up public values: each size, each field of the claim, each wrong length refused for its
+reason), `tests/claim.rs` (the claim's bytes, the sizes and the specification's `id` against `tensor/model`, a
+dependency of the tests only), `tests/record.rs` (the tracked program, request and `R` against milestone M27's
+record), `tests/command.rs` (exit codes) and `tests/real.rs` (M27's proof, with `-- --ignored` where the proof is).
+`scripts/verify-release-b.sh` verifies that proof as a stranger would, with eight changed cases. **No security
+claim.**
