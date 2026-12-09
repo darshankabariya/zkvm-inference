@@ -1081,6 +1081,33 @@ passed again with the new guest program. Commands and output:
   The bump allocator never frees: the guest's memory was enough for these requests, and was not measured. No
   security claim.
 
+**Milestone M25, serving measured on one H200, and the full request proved on the same machine** (stage 4, roadmap
+item 19, decision D-025), 8 Dec 2026 (UTC), on one rented NVIDIA H200, the proof's run bound to 15 CPUs: GPT-2
+124M's full request proved with the build of M22 to M24, SP1's compressed proof of the guest's run made on the card
+and verified on the laptop, then GPT-2 124M served on the same card with vLLM 0.11.0, untuned, by the method of
+`research/runs/serving-time.md`. 0.634 GPU-hours on one machine, 1.509 for items 16 to 19 together (derived; the cap
+is 4). Commands and output: [`research/runs/M25-card.md`](research/runs/M25-card.md); derived figures:
+`python3 -I model/m25_h200.py`.
+
+| | M21, another machine with an H200 | M25 | Grade |
+|---|---|---|---|
+| The request: the witness and the proof | 149.642 s and 294.785 s, 444.427 s in all | 34.833 s and 48.987 s, 83.821 s in all | measured |
+| SP1's compressed proof of the guest's run, on the card (M19's guest there, M24's here) | 41.334 s | 27.793 s | measured |
+| The request with SP1's part | 485.761 s | 111.614 s | derived |
+| The control between the two machines: SP1's smallest compressed proof | 1.653 s | 1.557 s, 0.942 times | measured; derived |
+| The serving time of a reply of 512 tokens on this machine, at full load | not measured | 0.013407 GPU-seconds | derived from measured runs |
+| The request over the serving time measured on the same machine | no such figure | 8,325 times | derived |
+| The request over the benchmark's serving time of a reply on an H200, 0.010218 GPU-seconds | 47,538 times | 10,923 times | derived; the serving time asserted |
+
+- **The H200's multiple, both halves measured on one machine: 8,325 times**, of one request proved alone, on
+  512 + 512 tokens: within the goal of 10,000 times. Over the benchmark's serving time, which is asserted and was
+  not reproduced, the same time is 10,923 times: this machine served a reply in 1.312 times the benchmark's time.
+- **The serving time is of this set-up, not of the best one can do**: untuned vLLM, with the card at 32.9 %
+  utilisation on average while a model was loaded. A faster serving set-up would give a larger multiple for the same
+  proof.
+- **The tensor proof is M20's and M21's file, byte for byte.** B's stop rule (D-025) is not met: 8,325 times on the
+  H200 and 4,045 times on the L40S with this build. One proof, one serving run; no security claim.
+
 ## The milestones, and the stage each belongs to
 
 `README.md` presents the work as four stages. The milestones are how it was done.
@@ -1117,11 +1144,13 @@ passed again with the new guest program. Commands and output:
 | M22 | 4 | 8 Dec 2026 (UTC) | Where the card's time goes, on one rented L40S: in M20's way the card worked for 16.520 s of 397.317 s (4.2 %) and the CPUs for 94.0 %; the zero-checks' 116.275 s were the CPUs laying the lookups' inputs out (99.952 s); with the inputs read on the card the same request took 79.454 s, the proof the same bytes | [M22](research/runs/M22-card.md) |
 | M23 | 4 | 8 Dec 2026 (UTC) | The CPUs' work moved onto the card, M20's exit test again on one rented L40S: the request in 77.656 s and SP1's compressed proof in 29.369 s, 4,045 times the serving time of M12's third machine (the control 1.024), where M20 was at 16,575 times (0.999); on the one machine 0.197 of M20's way; the proof M20's file byte for byte | [M23](research/runs/M23-card.md) |
 | M24 | 4 | 8 Dec 2026 (UTC) | A lighter verifier of the whole request in SP1's guest: 159,705,017 PGU with the input rows on the card's proof (one tree a lookup argument, a piece of 2^28), where M19's guest took 247,129,191; SP1's compressed proof of its run in 29.369 s on one L40S, where M20's took 43.179 s on another; the exit test of the whole request passed again, its 47 tamper cases each refused for its reason | [M24](research/runs/M24-guest.md) |
+| M25 | 4 | 8 Dec 2026 (UTC) | Serving measured on one rented H200 and the full request proved on the same machine with the build of M22 to M24: 111.614 s with SP1's part over 0.013407 GPU-seconds a served reply, 8,325 times, both halves measured on one machine; 10,923 times over the benchmark's serving time, which is asserted; M21's run was at 47,538 times | [M25](research/runs/M25-card.md) |
 
-Stage 4 has eleven milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
+Stage 4 has twelve milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
 slice of build B, built and verified, M17, one block of GPT-2 124M with build B, M18, a whole request of 16 + 16
 tokens with build B, M19, GPT-2 124M's full request with build B, and M24, a lighter verifier of that request in
 SP1's guest; on two rented cards M16, build B's passes
 timed; on one rented L40S M20 and on one rented H200 M21, GPT-2 124M's full request with build B, its prover's
 passes on the card; and on one rented L40S M22, where that request's time goes, and M23, the largest of the CPUs'
-work moved onto the card ([`plan/ROADMAP.md`](plan/ROADMAP.md)).
+work moved onto the card; and on one rented H200 M25, that request proved and GPT-2 124M served on one machine
+([`plan/ROADMAP.md`](plan/ROADMAP.md)).

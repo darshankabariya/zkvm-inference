@@ -53,7 +53,7 @@ ROOT = os.path.join(HERE, "..")
 RECORD = os.path.join(ROOT, "research", "runs", "M22-card.md")
 # The records of items 16 to 19, whose machines the cap covers.
 LEDGER = [os.path.join(ROOT, "research", "runs", name)
-          for name in ("M22-card.md", "M23-card.md", "M24-card.md", "M25-card.md")]
+          for name in ("M22-card.md", "M23-card.md", "M24-guest.md", "M25-card.md")]
 CAP_GPU_HOURS = 4                 # items 16 to 19 together (the maintainer, 8 Dec 2026): a ceiling, not a result
 
 
