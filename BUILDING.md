@@ -9,7 +9,8 @@ the sections of those names below. The work was done in numbered milestones, M0 
 records name them; the table of milestones is at the end of `RESULTS.md`.
 
 The fastest thing to try needs none of the set-up below: `scripts/verify-release.sh` verifies two real proofs
-with Rust, Python 3 and curl ("Verify the published proofs" below).
+with Rust, Python 3 and curl, and `scripts/verify-release-b.sh` build B's proof of GPT-2 124M, the asset of the release
+`v0.2.0` once it is made; it is not made yet ("Verify the published proofs" below).
 
 ## Repository map
 
@@ -24,8 +25,9 @@ LICENSE-MIT, LICENSE-APACHE   the licence: either, at your option
 CLAUDE.md        rules for AI coding assistants in this repository
 release/         for each release, the SHA-256 of the proof files published with it and its notes; the
                  proofs themselves are not tracked
-programs/        the two guest programs as built, each the file its program.txt records, so that crates/sp1
-                 builds without SP1's toolchain (programs/README.md, scripts/place-programs.sh)
+programs/        the three recorded guest programs as built, each the file its program.txt records, so that
+                 crates/sp1 builds without SP1's toolchain and build B's proofs are tied to a file
+                 (programs/README.md, scripts/place-programs.sh)
 docs/            00 question and yardstick, 01 baseline, 02 designs, 03 prior art,
                  04 choice of zkVM, 05 open questions, 06 sources, FAQ, explainer.html;
                  docs/README.md is the research map: start there; figures/ holds the four figures of
@@ -187,7 +189,7 @@ scripts/         test-all.sh runs every test; m0-exit-test.sh, m1-exit-test.sh, 
                  milestone M10 (the scripts of M5 take --model gemma3); serve-gpt2.py and
                  serve-gpt2-gpu.sh measure the time to serve GPT-2 124M on a GPU machine, serve-gemma3.py
                  and serve-gemma3-gpu.sh that of Gemma 3 270M; install-protoc.sh; verify-release.sh
-                 verifies the two proofs published with a release; for milestone M12, m12-runs.sh (each
+                 verifies the two proofs published with a release, verify-release-b.sh build B's; for milestone M12, m12-runs.sh (each
                  model alone and in batches in SP1's executor), m12-exit-test.sh (part A), m12-bundle.sh
                  (packs both checkouts' programs, both weights files and the machine's script; with
                  --gpt2-only, GPT-2 124M's weights file alone, for m12-gpu-all.sh --gpt2-only),
@@ -378,6 +380,25 @@ M10, verify with the code of commit `69d6616` (`research/runs/M11-exit-test.md`,
 `VERIFIED` means that SP1's verifier accepts the proof for the recorded program and that the public values are
 the claim. No security claim follows.
 
+**Build B's proof.** The release `v0.2.0` is to carry one more proof (`release/v0.2.0/NOTES.md`): SP1's compressed
+proof that build B's guest verified a tensor proof of GPT-2 124M's full request, the same request of 512 + 512 tokens,
+made on one H200 in milestone M27 (`research/runs/M27-h200.md`). That release is not made yet. Until it is, there is
+no tag `v0.2.0` and the proof cannot be downloaded; the commands below are for then.
+
+```
+git checkout v0.2.0
+scripts/verify-release-b.sh          # needs Rust, Python 3 and curl; no GPU, no weights, no SP1 toolchain, no protoc
+```
+
+It takes the file from the ignored `out/release-v0.2.0/` or downloads it, holds it to `release/v0.2.0/SHA256SUMS`,
+builds `crates/tensor-model-verifier`, verifies the proof against the tracked request and the root `R` of the weights
+that the repository records, and requires eight changed copies to be refused, each for its reason. Its last line is
+`BUILD B'S PROOF VERIFIED, 8 CHANGED CASES REFUSED`. The verifier compares the public values in order: the claim,
+then `C`, 32 bytes, which it reports, then GPT-2 124M's nine sizes, which the proof does not tie to `R` and which a
+reader must compare (`SPEC-0001`, section 10). On the development laptop, an Apple M4 Pro, the verifier took 0.36 s
+and 0.48 s on the proof in its first run after a build, and 0.03 s in the runs after (measured; `research/log.md`,
+9 Dec 2026). A copy of the file put into `out/release-v0.2.0/` under the release's name is taken from there.
+
 ### Set up, M5
 
 **On this machine** nothing more is needed for part A. To make a small proof and verify it by hand, after
@@ -526,6 +547,34 @@ makes the witness alone and prints the time of each part. Milestone M27, the sec
 `bash m20-gpu.sh` without an option on one L40S and one H200 (`research/runs/M27-card.md`, `M27-h200.md`, the H200
 with the serving run); `python3 -I model/m27_card.py [RECORD]` sets each beside M26's.
 
+## Build B: prove a request and check its proof
+
+Build B is built for GPT-2 124M only. Three ways in, from the cheapest; none needs the first design's set-up beyond
+`scripts/m1-setup.sh`.
+
+1. **Check the published proof:** `scripts/verify-release-b.sh` ("Verify the published proofs", above).
+2. **Prove on the laptop's CPU:** `scripts/m19-exit-test.sh`, after `scripts/m1-setup.sh`, with SP1's toolchain and
+   protoc for `crates/tensor-host` (above, "Set up"). It proves GPT-2 124M's full request with the CPU prover at a
+   piece of 2^25 (the card's runs use 2^28, so the proofs differ), verifies the tensor proof natively and in SP1's
+   executor, and runs the tamper cases; it makes no SP1 proof. It needs free disk space for its mapped files, and takes long: `research/runs/M19-full.md` gives both.
+3. **Prove on one NVIDIA card:** `scripts/m20-bundle.sh` on the laptop, then `m20-gpu.sh` on a machine with one L40S
+   or H200 ("Set up, M20 and M21", above). It makes the tensor proof on the card and SP1's compressed proof of the
+   guest's run, `full.sp1`, and checks both there; the laptop then checks them again (the section "The laptop" of
+   `research/runs/M27-h200.md`).
+
+To check a proof of build B as a stranger would, with nothing but the proof, the request and `R`:
+
+```
+cargo build --release --locked --manifest-path crates/tensor-model-verifier/Cargo.toml
+crates/tensor-model-verifier/target/release/tensor-model-verify --proof full.sp1 --request tests/requests/gpt2-512x512.txt --root R
+```
+
+`R` is what `tensor model-root out/gpt2-int.bin` prints, and what the records give in their line
+`RESULT model_root`. The verifier prints `VERIFIED` only after the public values are the claim, `C` and GPT-2 124M's
+nine sizes. `tensor card-sp1-verify` (`crates/tensor-host`), which the records use, needs the weights file, and
+prints SP1's verdict before it compares the public values (`research/review-2026-12-09-verifier.md`, F8): read its
+line `public_values_equal_claim_C_sizes` too, or use `tensor-model-verify`.
+
 ## Run the tests
 
 ```
@@ -551,6 +600,7 @@ scripts/m19-exit-test.sh       # the exit test of milestone M19 on its own: GPT-
 scripts/m20-local.sh           # roadmap items 14 and 15's kit on this machine: crates/tensor-card's host passes against the CPU prover (with GPT-2's request of 16 + 16 tokens where out/gpt2-int.bin exists, about 4 min), clang's syntax check of cuda/card.cu, the figures' tests, the rental's script rehearsed with stand-ins (needs clang)
 scripts/m16-local.sh           # roadmap item 13's kit on this machine: crates/tensor-gpu's host code against the CPU prover, clang's syntax check of cuda/bench.cu, the projection's tests, the rental's script rehearsed with stand-ins for the card's tools (seconds once built; needs clang and no model)
 scripts/verify-release.sh      # the two proofs published with the release v0.1.0 ("Verify the published proofs")
+scripts/verify-release-b.sh    # build B's proof, the asset of the release v0.2.0, not made yet ("Verify the published proofs")
 scripts/m5-gpu-verify.sh PROOF # part B of milestone M5: verifies a proof made on a GPU machine, and refuses changed copies
 M5_CHANGED=out/m6/gpu-changed scripts/m5-gpu-verify.sh out/m6/gpu/gpu-512x512-20261123T111732Z.proof tests/requests/gpt2-512x512.txt
                                # the exit test of milestone M6, on this machine: the proof of 512 + 512 tokens
@@ -743,9 +793,19 @@ python3 -I model/m26_card.py      # roadmap item 20, milestone M26: the full req
 python3 -I model/m27_card.py      # roadmap item 20, milestone M27: the full request with the witness's cells copied a run at a time and its memory asked for as zeros, on one L40S and one H200, beside M26's exit test on a card of the same kind
 python3 -I model/adapter_rehearsal.py  # the benchmark adapter's rehearsal on one H200: GPU-hours of the prove and of item 6's starts (research/runs/adapter-rehearsal.md)
 python3 -I model/rtx_pro_6000.py   # GPT-2 124M on one RTX PRO 6000 beside machine 3 of M12: the control, its GPU permits, the gate (research/runs/rtx-pro-6000-gpt2.md)
+python3 -I model/fidelity_gate.py --check  # roadmap item 4: the benchmark's fidelity check and its petal on GPT-2 124M's replies, from the matched prefixes of research/runs/fidelity-gate.md; --check sets each figure beside the benchmark's
 python3 -I model/public.py --check  # the figures of README.md and INTEGRATION.md, each from a record, and that they stand there
 python3 -I model/figures.py --check # the four figures of README.md are what the script draws from those figures
 ```
+
+`fidelity_gate.py` reads the matched prefixes of `research/runs/fidelity-gate.md`, which
+`scripts/fidelity-gate.py` measures: the integer GPT-2's greedy replies to the inference-proofs benchmark's 15
+prompts of its GPT-2 rung, made on this machine, scored against the benchmark's reference replies beside its
+controls and the claimed outputs of its three sessions. To measure them yourself: `scripts/m1-setup.sh`,
+`cargo build --release`, then `python3 -I scripts/fidelity-gate.py --prompts FILE --fetch`, where FILE is the
+benchmark's prompt file, made in a checkout of the benchmark at commit `bf33f043` by its own command
+`iproofs level prompts gpt-2 --out DIR`; the script downloads the benchmark's other files into `attachments/raw/`
+and stops if any file, the prompts' included, is not the one of the record. No GPU; about a minute on the laptop.
 
 `m1_runs.py` takes its inputs from the recorded run, `research/runs/M1-exit-test.md`; the M1 exit test also
 calls it on its own output, so a run of `scripts/m1-exit-test.sh` ends with the figures derived from that

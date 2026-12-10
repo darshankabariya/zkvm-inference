@@ -60,7 +60,7 @@ QUICK=0
 
 step() { printf '\n=== %s\n' "$*"; }
 
-step "1/22 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py, m12_stage2.py, m13_precompile.py, m14_verifier.py, m15_slice.py, m17_block.py, m18_model.py, m19_full.py, m24_guest.py, m20_card.py, m22_card.py, m23_card.py, m25_h200.py, stage4_b.py, m16_cards.py, item14_plan.py, adapter_rehearsal.py, rtx_pro_6000.py); the figures of README.md and INTEGRATION.md are those of the records (model/public.py --check), the four figures of README.md are what model/figures.py draws from them, and the figures of docs/07-stage4-build-b.md are those of model/stage4_b.py (--check)"
+step "1/22 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py, m12_stage2.py, m13_precompile.py, m14_verifier.py, m15_slice.py, m17_block.py, m18_model.py, m19_full.py, m24_guest.py, m20_card.py, m22_card.py, m23_card.py, m25_h200.py, stage4_b.py, m16_cards.py, item14_plan.py, adapter_rehearsal.py, rtx_pro_6000.py, fidelity_gate.py --check); the figures of README.md and INTEGRATION.md are those of the records (model/public.py --check), the four figures of README.md are what model/figures.py draws from them, and the figures of docs/07-stage4-build-b.md are those of model/stage4_b.py (--check)"
 python3 -I model/model.py >/dev/null
 python3 -I model/designs.py >/dev/null
 python3 -I model/m0_sp1.py >/dev/null
@@ -107,6 +107,7 @@ python3 -I model/item14_plan.py --check >/dev/null
 python3 -I model/m16_cards.py >/dev/null
 python3 -I model/adapter_rehearsal.py >/dev/null
 python3 -I model/rtx_pro_6000.py >/dev/null
+python3 -I model/fidelity_gate.py --check >/dev/null
 python3 -I model/public.py --check >/dev/null
 python3 -I model/figures.py --check >/dev/null
 echo "ok"
@@ -166,11 +167,14 @@ step "8/22 the guest in SP1's executor, in mode plain and in mode checked, equal
 python3 -I model/guest_loops.py >/dev/null
 echo "ok: model/guest_loops.py reads the guest's disassembly"
 
-step "9/22 the verifier on files that are no proofs and on forged ones, and its comparison of claims; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/m12_proofs.py on a made-up record; model/m13_precompile.py, model/m14_verifier.py and model/m15_slice.py on a made-up record and on their records; model/stage4_b.py, its bounds, gadgets, counts and estimate; model/serving.py on made-up lines and the serving scripts; the tracked guest programs against program.txt (crates/verifier, tests/m5, tests/m13, tests/m14, tests/stage4, tests/serving, tests/programs)"
+step "9/22 the verifier on files that are no proofs and on forged ones, and its comparison of claims; build B's verifier, the same, with its comparison of the sizes; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/m12_proofs.py on a made-up record; model/m13_precompile.py, model/m14_verifier.py and model/m15_slice.py on a made-up record and on their records; model/stage4_b.py, its bounds, gadgets, counts and estimate; model/serving.py on made-up lines and the serving scripts; model/fidelity_gate.py on rows made up here and on its record; the tracked guest programs against program.txt (crates/verifier, tests/m5, tests/m13, tests/m14, tests/stage4, tests/serving, tests/fidelity, tests/programs)"
 (cd crates/verifier && cargo test --release)
 # The second verifier (milestone M10) is the same sources, by symbolic links, built with the program
 # file of the second guest: the same tests must pass in it.
 (cd crates/verifier-gemma3 && cargo test --release)
+# Build B's verifier (9 Dec 2026): SP1's proof of the whole request's guest, whose public values it compares with the
+# claim, C and GPT-2 124M's nine sizes. Its test of milestone M27's proof runs with -- --ignored where the proof is.
+(cd crates/tensor-model-verifier && cargo test --release)
 python3 -I tests/m5/test_scripts.py
 python3 -I tests/m5/test_m5_proof.py
 python3 -I tests/m5/test_m12_proofs.py
@@ -184,7 +188,9 @@ python3 -I tests/stage4/test_m19_full.py
 python3 -I tests/stage4/test_m24_guest.py
 python3 -I tests/stage4/test_item14_plan.py
 python3 -I tests/serving/test_serving.py
+python3 -I tests/fidelity/test_fidelity_gate.py
 python3 -I tests/programs/test_programs.py
+python3 -I tests/release/test_verify_release_b.py
 
 if [ "$QUICK" = 1 ]; then
   step "10/22 full-size M0 exit test: skipped (--quick)"

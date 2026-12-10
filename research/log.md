@@ -3642,3 +3642,101 @@ ceiling of 3 (derived from the four records' `MACHINE` lines). Nothing is rented
   the statement and the proof; a serving set-up that fills the card; Gemma 3 270M's full request with build B.
 - **B's stop rule (D-025) is not met** on either card. One proof on each machine, one serving run; no security
   claim.
+
+## 9 Dec 2026: an outside-eyes review of build B's verifier of a whole request
+
+Made read-only at commit `2ae4d37` by a separate agent given the code and sections 1 to 5 of
+`docs/07-stage4-build-b.md`, each finding then checked against the code (`research/review-2026-12-09-verifier.md`).
+Nothing was changed.
+
+- **F1, medium, confirmed:** the guest takes the model's nine sizes as an input and commits them after the claim and
+  `C`; the proof does not bind them to `R`, whose header the circuit reads at one word only (`ln_eps`). 19 changes of
+  one size keep the shape of `R`'s tree. Every verifier of this repository compares the sizes and would refuse such a
+  proof; `SPEC-0001` section 10 says instead that the identifier is fixed by the program. A wrong reply accepted end
+  to end is plausible, not shown. Three ways to settle it, one of which changes no guest program: the maintainer's
+  decision.
+- **F2 to F8, information:** the statement's self-check, a comment on `reads`, a partial run's exit code 0 with
+  empty public values, the weights file's validity assumed, details of the transcript, a panic at a tree of height
+  0, and the host's verify line that prints `VERIFIED` before it compares the public values.
+- Nothing else found in the transcript, the proof reader, the reductions, the openings or the guest, which shows
+  only that nothing was found there. No security claim.
+
+## 9 Dec 2026: roadmap item 4, the benchmark's fidelity check, on the laptop
+
+Item 4 set and done the same day, at no cost (`research/runs/fidelity-gate.md`; `python3 -I model/fidelity_gate.py`;
+the definition as read, `research/evidence/benchmark-fidelity-gate.md`).
+
+- **Read:** RFC-0018 of the inference-proofs benchmark at its commit `bf33f043` (4 Dec 2026), its section
+  "Fidelity" and its petal "Fidelity" in full, with the level file and the GPT-2 rung's fidelity run at the same
+  commit. The definition is public, and so are the reference's and the controls' replies: item 4's stop rule is not
+  met.
+- **Measured on the laptop:** the integer GPT-2 124M's greedy replies of 512 tokens to the benchmark's 15 prompts,
+  in 51.97 s (`scripts/fidelity-gate.py`). They are the claimed outputs that the benchmark's three sessions proved on
+  its H200 on 4 Dec 2026, token for token, 15 of 15.
+- **Derived:** the mean matched prefix 238.7 of 512, above the bar, the copy with every fourth block dropped (34.4),
+  with p = 1/4096: FIDELITY held. The benchmark's petal is "Mostly met": shown above `T_upper` (37.1, p = 1/2048),
+  not above `T_green` (275.0, p = 0.71). Every figure that the benchmark published for the row is the one derived
+  here (`--check`). The arithmetic is this repository's, from the RFC's text.
+- **Gemma 3 270M not measured:** the benchmark has no rung for it, so no prompts, reference replies, controls or bar.
+- **Found on the way:** the bar is the damaged control with the lowest mean, because the 4-bit copy does not score
+  above the other three damaged copies at alpha 0.05 (p = 0.30, 0.14 and 0.21).
+
+## 9 Dec 2026: build B's guest program recorded, its own verifier, and a draft release
+
+Part 4 of the plan to publish build B. The review's finding F1 is settled the way the maintainer decided on 9 Dec
+2026: no guest changes, and the reader of a proof compares the nine sizes (`SPEC-0001`, section 10). No guest code
+changed, so M27's proof stays valid. 0 GPU-hours.
+
+- **Recorded:** build B's guest of a whole request, the program that milestones M24 to M27 ran (857,296 bytes,
+  SHA-256 `aecc1086…1371`, verifying key hash `0x000e8c89…d8a6`), as `programs/tensor-model-guest` and
+  `crates/tensor-model-verifier/program.txt`. The key's eight words were unpacked from the recorded `bytes32`. SP1's
+  verifier accepted M27's proof against them, and SP1's set-up computed the same key from the file
+  (`crates/tensor-host/tests/program.rs`, run with the three program files of M27's bundle placed and
+  `SP1_SKIP_PROGRAM_BUILD=true`). The file holds no path of the laptop (its strings read).
+- **Built:** `crates/tensor-model-verifier`, the command `tensor-model-verify --proof FILE --request FILE --root HEX`:
+  SP1's `sp1-verifier`, no SDK, no protoc. It builds the claim of section 10 from the request file and `R`, and
+  requires the public values to be that claim, then 32 bytes (`C`, reported), then GPT-2 124M's nine sizes; other
+  sizes are `REFUSED sizes`. Its `read`, `open` and `program.rs` are copies of `crates/verifier`'s.
+- **Measured on the laptop (Apple M4 Pro):** the verifier on M27's SP1 proof
+  (`out/m27/run-h200/files/results/full.sp1`, SHA-256 `09a36778…a394`), with `tests/requests/gpt2-512x512.txt` and
+  `R` = `96361072…7777`, said VERIFIED in 0.36 s and 0.48 s in its first runs after a build, and 0.03 s in two
+  runs after (wall time, `/usr/bin/time -p`). The claim it built is M27's claim file byte for byte (4,162 bytes,
+  SHA-256 `7e53218f…dec4`), and the `C` it reported is M27's (`733e0561…ad2f`).
+  `scripts/verify-release-b.sh`, with that file under the release's name, ended with VERIFIED and 8 changed cases
+  refused, each for its reason: another `R`, another identifier, a prompt token, a reply token, `n_layer` 11 in the
+  file's public values, one bit of the middle byte, the file cut in half and by one byte. The crate's tests pass,
+  and the test of M27's proof with `-- --ignored`. A refusal shows that this change was refused, nothing about
+  changes that were not tried. No security claim.
+- **Drafted, not released:** `release/v0.2.0/` (the notes and the SHA-256 of the one asset), and in
+  `release/README.md` how the maintainer would make the release. No tag, no release.
+- **`SPEC-0001`, section 10:** what the guest commits; the reader's three comparisons (the claim, `C`, the sizes);
+  the string of `id` for GPT-2 124M's sizes, which `tests/claim.rs` holds to `Sizes::id`; and the command that
+  computes `R`, `tensor model-root`.
+
+## 9 Dec 2026: build B in the public documents
+
+Part 5 of the plan to publish build B: the documents written as they will read on the public repository. Nothing
+was run but the scripts under `model/` and their tests; 0 GPU-hours.
+
+- **`README.md`:** build B's proof of GPT-2 124M's full request on one H200 leads the first table: 66.4 s, 6,501
+  times the benchmark's serving time for an H200, which is asserted, with 4,817 times the serving time measured on
+  the same machine beside it, the serving set-up untuned (derived). The first design's two rows stay as history.
+  Under the table, a list of what the numbers do not show. The table of the stages gives stage 4 as built for GPT-2
+  124M, from its first proof on an H200 to the newest, 47,538 to 6,501 times the benchmark's serving time
+  (derived), and its column "Next" follows the roadmap. The section on checking a proof names build B's
+  (`scripts/verify-release-b.sh`, the release `v0.2.0`).
+- **The figures:** `model/public.py` derives build B's figures from the records of the H200's runs of milestones M21
+  and M27, through the modules of `model/m27_card.py`, and holds them in `README.md` and `INTEGRATION.md`;
+  `model/figures.py` draws stage 4 from them in `docs/figures/stages.svg`. Both `--check`s pass, and so does
+  `model/stage4_b.py --check`.
+- **`INTEGRATION.md`:** a section on build B: what its proof says and what differs (`R`, `C`, the nine sizes that the
+  reader compares), the commands once per model, per request on a card and to verify, and what it cost on the H200.
+  **`BUILDING.md`:** how to prove a request with build B and check its proof. **`RESULTS.md`:** a status of 9 Dec
+  2026 above that of 28 Nov, and the milestones M0 to M27. **`docs/README.md`:** build B's note is of a build made.
+- **`plan/ROADMAP.md`:** item 21, build B made ready to publish, in Now; Next as before, item 5's goal naming build
+  B's tensor proof too; in Later, the options after item 20, not scheduled.
+- **`docs/FAQ.md`:** the five questions a reader asked on 8 Dec 2026 (the matched prefix against agreement; the
+  challenges' field and what the transcript takes; whether the arg-max is proved; attention without a KV cache;
+  what the verifier's gas grows with), each answered from the code and the records, with no security level. The
+  answer "Why GPT-2 124M first?" now says that the benchmark ran three sessions of the first design on its GPT-2
+  rung on 4 Dec 2026 (`research/runs/fidelity-gate.md`).

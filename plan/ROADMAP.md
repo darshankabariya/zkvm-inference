@@ -1,14 +1,17 @@
 # Roadmap
 
-**Last reviewed: 9 Dec 2026**, after item 20 was done (milestones M26 and M27): the CPUs' work on GPT-2 124M's full
-request made shorter, the proof M20's file byte for byte. On one rented L40S the request with SP1's part took
+**Last reviewed: 9 Dec 2026**, after item 20, with item 21 in Now: build B made ready to publish, set by the
+maintainer on 9 Dec 2026. Its parts are in the repository: a review of the whole request's verifier, the benchmark's
+fidelity check (item 4), build B's guest program recorded with a verifier of its own and a draft of the release
+`v0.2.0`, the public documents, and a note on whether the benchmark could run build B. The release and the public
+repository are the maintainer's. Next, as before: items 3 and 5. In Later, not scheduled and the maintainer's to
+choose and order: the options after item 20 (SP1's step, several requests to one SP1 proof, the work left on the
+CPUs, tuned serving, Gemma 3 270M with build B) and larger models (item 10). Before that, the same day, item 20 was
+done (milestones M26 and M27): the CPUs' work on GPT-2 124M's full request made shorter, the proof M20's file byte for byte. On one rented L40S the request with SP1's part took
 67.528 s, 2,552 times the serving time of M12's third machine, another machine (derived; M23's run was at 4,045,
 the control between the two machines 0.953). On one rented H200 it took 66.433 s, 4,817 times the serving time
 measured on the same machine and 6,501 times the benchmark's, which is asserted (derived; M25's run was at 8,325
-and 10,923). B's stop rule is not met. 1.948 GPU-hours were used, of the item's ceiling of 3. **Nothing is in
-Now.** Open, and the maintainer's to set: SP1's step, now the largest single part of each exit test; the Merkle
-trees and the witness's cells on the card; Gemma 3 270M's full request with build B; larger models (item 10).
-Before that, on 8 Dec 2026, item 19 was done (milestone M25), the last of the four items the maintainer
+and 10,923). B's stop rule is not met. 1.948 GPU-hours were used, of the item's ceiling of 3. Before that, on 8 Dec 2026, item 19 was done (milestone M25), the last of the four items the maintainer
 set that evening: on one rented H200, GPT-2 124M's full request took 111.614 s with SP1's part and a served reply
 0.013407 GPU-seconds on the same machine, 8,325 times serving (derived), both halves measured; over the benchmark's
 serving time, which is asserted, 10,923 times. With M23's 4,045 times on the L40S, B's stop rule is not met. 1.509
@@ -431,6 +434,40 @@ ceiling of 3.
   guest program or a recorded program to change stops the item.
 - *GPU-hours cap:* 3, a ceiling and not a budget.
 
+**4. The benchmark's fidelity gate** (set by the maintainer on 9 Dec 2026). **Done, 9 Dec 2026**, for GPT-2 124M
+alone: the record is [`research/runs/fidelity-gate.md`](../research/runs/fidelity-gate.md), and the definition as read is in
+[`research/evidence/benchmark-fidelity-gate.md`](../research/evidence/benchmark-fidelity-gate.md). The integer GPT-2
+124M passes the benchmark's fidelity check: its 15 replies match the reference for 238.7 of 512 leading tokens on
+average, above the bar of 34.4 with p = 1/4096, and the benchmark's petal for them is "Mostly met" (derived, each
+figure the one the benchmark published). The laptop's replies are those proved on the benchmark's H200 on 4 Dec
+2026, token for token. Gemma 3 270M has no rung in the benchmark, so nothing to be measured against.
+- *Goal:* know whether the two integer models pass the fidelity check of the inference-proofs benchmark, a gate
+  on the matched prefix of a reply, on its own measure and its own texts. That check has not been read and cited
+  in this repository yet; the fidelity figures here (98.13 % and 95.85 %) are of another measure.
+- *Exit test:* the gate's definition read and cited with commit and date in `research/evidence/`; both integer
+  models measured against it on the laptop; the result, pass or fail, in a record, by a script.
+- *Stop rule:* if the definition is not public, or needs the benchmark's private data, record that and stop.
+- *GPU-hours cap:* 0. Used: 0.
+
+**21. Build B made ready to publish** (set by the maintainer on 9 Dec 2026). Six parts, each its own pull request,
+done in the repository on 9 Dec 2026 ([`research/log.md`](../research/log.md)): a review of the whole request's
+verifier ([`research/review-2026-12-09-verifier.md`](../research/review-2026-12-09-verifier.md)); the repository's
+hygiene and a flaky test; the benchmark's fidelity check (item 4); build B's guest program recorded
+([`programs/tensor-model-guest`](../programs/tensor-model-guest)) with a verifier of its own,
+`crates/tensor-model-verifier`, which compares the claim, `C` and GPT-2 124M's nine sizes, and a draft of the
+release `v0.2.0` with `scripts/verify-release-b.sh`; the public documents; and a reading of whether the benchmark
+could run build B ([`research/evidence/benchmark-readiness-build-b.md`](../research/evidence/benchmark-readiness-build-b.md)).
+Left, and the maintainer's: the release and the public repository.
+- *Goal:* a stranger can read build B's results and verify its proof of GPT-2 124M's full request on a laptop.
+- *Exit test:* the release `v0.2.0` exists with the file of
+  [`release/v0.2.0/SHA256SUMS`](../release/v0.2.0/SHA256SUMS); `scripts/verify-release-b.sh`, run in a fresh clone
+  at the tag, downloads it and prints `BUILD B'S PROOF VERIFIED, 8 CHANGED CASES REFUSED`; the public repository
+  holds build B's code, records and documents.
+- *Stop rule:* if the proof downloaded from the release does not verify at the tag, nothing of build B goes public
+  until it does. A change to build B's guest program before the release refuses this proof: stop, and ask for the
+  GPU-hours of a new one.
+- *GPU-hours cap:* 0. The proof exists ([`research/runs/M27-h200.md`](../research/runs/M27-h200.md)).
+
 ## Next
 
 **3. A third model architecture** ([`ADDING-A-MODEL.md`](../ADDING-A-MODEL.md)).
@@ -442,18 +479,10 @@ ceiling of 3.
   that as the finding before going on.
 - *GPU-hours cap:* 4.
 
-**4. The benchmark's fidelity gate.**
-- *Goal:* know whether the two integer models pass the fidelity check of the inference-proofs benchmark, a gate
-  on the matched prefix of a reply, on its own measure and its own texts. That check has not been read and cited
-  in this repository yet; the fidelity figures here (98.13 % and 95.85 %) are of another measure.
-- *Exit test:* the gate's definition read and cited with commit and date in `research/evidence/`; both integer
-  models measured against it on the laptop; the result, pass or fail, in a record, by a script.
-- *Stop rule:* if the definition is not public, or needs the benchmark's private data, record that and stop.
-- *GPU-hours cap:* 0.
-
 **5. The soundness argument** ([`docs/05-open-questions.md`](../docs/05-open-questions.md), Q8 and Q9).
 - *Goal:* a written argument for the challenge that the guest derives itself, for one request and for a batch
-  ([`specs/SPEC-0002-checked-matmul.md`](../specs/SPEC-0002-checked-matmul.md), sections 9 and 10).
+  ([`specs/SPEC-0002-checked-matmul.md`](../specs/SPEC-0002-checked-matmul.md), sections 9 and 10); and for build
+  B's tensor proof, which its guest verifies ([`docs/07-stage4-build-b.md`](../docs/07-stage4-build-b.md)).
 - *Exit test:* the argument in SPEC-0002, read by someone outside the project, with their comments recorded. Until
   then no security claim is made anywhere.
 - *Stop rule:* if the argument fails for the field or the number of challenges as built, record it; changing the
@@ -507,6 +536,26 @@ D-025). Moved from Next on 7 Dec 2026.
 - *Goal:* a model of the size the question is asked for, such as Llama 3.1 8B, one layer per proof.
 - *Exit test:* not set yet; it follows from item 9.
 - *Stop rule and cap:* set when item 9 is done.
+
+**After item 20: options, not scheduled** (9 Dec 2026). The maintainer's to choose and order; each gets a goal,
+an exit test, a stop rule and a cap when it is set. The figures are of the H200's exit test of item 20
+([`research/runs/M27-h200.md`](../research/runs/M27-h200.md); `python3 -I model/m27_card.py
+research/runs/M27-h200.md`), one run on one machine.
+- *SP1's step:* 39.2 % of the exit test's 66.433 s (derived), its largest single part. The guest's verifier takes
+  159,705,017 PGU with the input rows (measured since M24, in the form of one tree a lookup argument at a piece of
+  2^28; SP1's executor's estimate, not a proving time). A smaller step changes the guest program and its key: a new
+  `program.txt`, the tamper cases again and a new proof.
+- *Several requests to one SP1 proof:* one SP1 step for a batch. It changes what a multiple means ("per request of
+  a batch"; read [`research/evidence/benchmark-batching.md`](../research/evidence/benchmark-batching.md) first) and
+  the guest program.
+- *The work left on the CPUs:* 19.368 s of the request's 40.422 s are the CPUs' alone: the Merkle trees, the
+  witness's cells, the products' sumchecks and the forward pass (measured; the sum derived). The trees on the card
+  need SP1's permutation written for the card, a second implementation of it.
+- *Tuned serving on the H200:* the serving set-up was vLLM's defaults, and the GPU was 33.1 % in use on average over
+  the serving run's samples (derived). A tuned set-up could serve faster, which would raise the multiple.
+- *Gemma 3 270M with build B:* its operations in build B's prover and in the guest's verifier, a new guest program,
+  and rentals.
+- *Larger models:* item 10.
 
 Smaller items, not scheduled, each with its reason in the record named:
 - Hash the weights file with Poseidon2 instead of SHA-256: 2.32 % of the cycles of GPT-2 124M's full request

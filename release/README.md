@@ -4,7 +4,8 @@ For each release, this folder holds what the repository tracks of it: the SHA-25
 published with it (`SHA256SUMS`) and the notes that stand on its page (`NOTES.md`). The proof files themselves
 are assets of the release on GitHub and are never tracked (`plan/DECISIONS.md`, D-016): a proof verifies only
 against the guest program that made it, so a release ties the proofs to the code they verify with.
-`scripts/verify-release.sh` downloads and verifies them.
+`scripts/verify-release.sh` downloads and verifies the proofs of `v0.1.0`; `scripts/verify-release-b.sh` the proof of
+build B for `v0.2.0`, which is a draft (below).
 
 ## How a release is made
 
@@ -37,6 +38,29 @@ then under their release names. Their SHA-256 are those of `research/runs/M12-fu
 patched build of SP1's GPU server (`research/runs/M12-exit-test.md`, sections 9 and 13), which these verifiers
 accept too, and until milestone M12 the proofs of M9 and M10, of the programs before M12: the verifiers of
 `main` refuse those for their program, and they verify with the code of commit `69d6616`.
+
+## Build B's release (draft, 9 Dec 2026)
+
+`release/v0.2.0/` is a draft: nothing has been released, and whether to release, the version number and the date
+are the maintainer's. It would carry one proof, of GPT-2 124M's full request with build B: SP1's compressed proof of
+build B's guest, made in milestone M27 on one H200 (`research/runs/M27-h200.md`, the line `RESULT card_sp1_prove`),
+`out/m27/run-h200/files/results/full.sp1` on the development machine. Its program is the one recorded on 9 Dec 2026
+(`crates/tensor-model-verifier/program.txt`, `programs/tensor-model-guest`); a commit that changes it cannot carry
+this proof. With the proof in the ignored folder `out/release-v0.2.0/`, at the commit of `main` that the release is
+to mark, the maintainer would run:
+
+```
+cp out/m27/run-h200/files/results/full.sp1 out/release-v0.2.0/gpt2-124m-512x512-build-b.proof
+(cd out/release-v0.2.0 && shasum -a 256 -c ../../release/v0.2.0/SHA256SUMS)
+scripts/verify-release-b.sh                    # with the file in place it downloads nothing
+gh release create v0.2.0 --repo darshankabariya/zkvm-inference --target main \
+  --title "v0.2.0" --notes-file release/v0.2.0/NOTES.md \
+  out/release-v0.2.0/gpt2-124m-512x512-build-b.proof
+```
+
+and then check it as a stranger would, in a fresh clone: `git checkout v0.2.0 && scripts/verify-release-b.sh` must
+end with `BUILD B'S PROOF VERIFIED, 8 CHANGED CASES REFUSED`. The notes name GPT-2 124M only, so no notice of Gemma
+goes with this release. The two proofs of `v0.1.0` stay assets of `v0.1.0`.
 
 ## A later release
 
