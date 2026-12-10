@@ -2903,3 +2903,442 @@ names GPT-2 124M's full request first and Gemma 3 270M's after it.
 - **Open:** a prover that skips the padding; the work of a full request's segments, priced by an assumption; a
   tamper case of a lookup into one table paid by a row of another, which is what the tags are for and which no case
   tried. No security claim: nothing here says that the tags or the tree are sound.
+
+## 8 Dec 2026: the plan of roadmap items 14 and 15, GPT-2 124M's full request with build B
+
+The plan the maintainer asked for before items 14 and 15 are built (0 GPU-hours): section 12 of
+`docs/07-stage4-build-b.md`, its figures from a new script, `python3 -I model/item14_plan.py` (derived and projected;
+`--check` holds the section to it; `tests/stage4/test_item14_plan.py`), and the roadmap's items 14 and 15.
+
+- **Decided: five milestones.** M17, one block of GPT-2 124M on the laptop; M18, the whole model on the request of
+  16 + 16 tokens, with boxes (Q32), `R` of the whole weights file (Q29) and the claim of build B (`SPEC-0001`, section
+  10); M19, the full request of 512 + 512 tokens on the laptop's CPU; M20, the same on one L40S with the prover's
+  passes on the card and SP1's proof of the guest's run; M21, item 15 on one H200 with the prover bound to 15 CPUs.
+  Why this order: each step adds one kind of risk to a thing already verified. A block has every kind of operation
+  the slice lacks (norms, attention, softmax, the residuals); the rest of the model, the claim and `R` are smaller
+  and need the block; memory is the full request's alone; the cards come last, so that no card waits on a bug the
+  laptop could have found.
+- **Decided: the proof names the piece of a lookup argument.** Section 3 fixed it at 2^28 lookups for one format on
+  both cards. The laptop's 25.8 GB (measured) does not hold an argument of 2^28 beside the cells at the note's
+  allowance of 96 bytes a lookup and its reserve of 4 GB (derived); 2^26 is the largest it holds. Fixing 2^26 on every
+  machine would raise the cards' gas by 1.28 times and move every deciding figure of the note; naming the piece in
+  the proof keeps the cards at 2^28 and the note's figures, and one guest program verifies the proofs of all three
+  machines. The laptop's proof costs the guest 1.35 x 10^8 PGU (projected) and enters no multiple of serving. No
+  recorded decision fixed the piece; section 3 now says that the proof names it.
+- **Decided: the claim of build B is written in the tensor workspace**, not in `crates/claim`, which both recorded
+  programs build from: the maintainer asked for a way that leaves those crates unchanged. It is the encoding of
+  `SPEC-0001`, section 9, with version 3, a new mode and `R`; a test holds its bytes to those `crates/claim` writes,
+  field by field. If that cannot be done, the work stops for the maintainer.
+- **Memory** (derived). The slice's prover holds the whole proof at once: at its bytes a cell (148, from the
+  footprint of the run after Q35), a full request would hold 521 GB. The prover of M19 holds the cells (7.01 GB),
+  SHA-256's state of each row while the columns are hashed one at a time (3.22 GB), the two Merkle trees (2.15 GB
+  each), and one lookup argument at a time; the largest phase, an argument of 2^26 lookups, 17.8 GB of the 21.8 GB
+  the laptop leaves beside the reserve. The allowance a lookup is an assumption, which M19 measures.
+- **Projected:** the laptop's proof of a full request, 17 minutes (each phase of the slice's run at 1,024 positions
+  after Q35 times its count's growth), under the 4 hours a local run may take; the card runs, 1.29 GPU-hours on the
+  L40S and 1.87 on the H200, 3.2 of the cap of 10, each M16's hours on that card plus the laptop's 17 minutes as an
+  allowance for the proof, three attempts each (assumptions).
+- **Stop rules** beside B's: a reply that differs from today's (no card until the cause is found); a value the design
+  does not allow; a laptop that cannot prove the full request without swapping even with pieces of 2^20; a card whose
+  passes do not give the CPU prover's proof after one fix there; and the maintainer's own (the cap, the recorded
+  programs).
+- **Documents.** The note (section 3's last sentence, section 12), the roadmap's items 14 and 15, Q29, Q32 and Q36,
+  `BUILDING.md`; `scripts/test-all.sh` and CI run the script's check and its tests.
+
+## 8 Dec 2026: milestone M17, one block of GPT-2 124M with build B (roadmap item 14)
+
+Block 0 of GPT-2 124M, with every operation of `SPEC-0003` that a block has, proved with build B on the laptop's CPU
+at 16 and 128 positions of `tests/requests/gpt2-512x512.txt`, and verified natively and in SP1's executor by a guest of
+its own (`crates/tensor-full-guest`). 0 GPU-hours. Record: `research/runs/M17-block.md`; figures:
+`python3 -I model/m17_block.py` (`tests/stage4/test_m17_block.py`). The exit test passed in 232 s: at both sizes the
+block's outputs are `crates/model`'s, the proof is accepted natively and in the guest, the machine swapped out no
+page, and the 28 tamper cases were refused, each for its reason (which shows that those changes were refused, and
+nothing about others). Neither recorded program changed, nor the slice's guest program.
+
+- **Built.** `crates/tensor/full` (the block as 18 domains, 8 matrix products and 5 tables, its relations written once
+  for the prover and the verifier; the verifier in seven stages, on the slice's field, transcript, sumchecks, tree
+  layout, batching and openings, which did not change), `crates/tensor/full-prove` (the witness from `crates/model`'s
+  primitives, checked against its forward pass; the prover; the tamper cases), `crates/tensor-full-guest`, six
+  commands `tensor block-*`, and `scripts/m17-exit-test.sh`, run by `scripts/test-all.sh` as step 21.
+- **Decided: every side padded** to a power of two, with zero weights in the padding, and boxes (Q32) left to M18.
+  Why: for one block, boxes save the prover cells and cost the verifier claims; what M17 has to show is that the
+  relations of every operation hold, which padding shows as well, with simpler indices.
+- **Decided: a row's values are domains of their own** (the rows of each LayerNorm, of each Quantise, of the scores
+  and of the heads). Why: their relations hold once a row, over sums of the row's elements, and every element of
+  the row reads them. With the block's input and the exceptions, and the queries, keys and values one by one, that
+  makes 18 domains, where section 4 of the note counts 10 a block.
+- **Decided: one zero-check a domain** (Q36), its relations and the two terms of each of its lookups joined by the
+  powers of one challenge, as section 4 counts them. The domains' degrees are 2 to 6.
+- **Decided: shifts of Quantise up to 29.** `SPEC-0003` caps them at 30; a valid file of GPT-2 124M's sizes needs at
+  most 28, after a LayerNorm whose gains and biases may be any int32 (derived: a new section 6 of
+  `model/item14_plan.py`, which fails if the design's cap is below that or not below `SPEC-0003`'s; the note, section
+  12). So the cap never acts, and Quantise's relations need not express it. Gemma 3 270M is not planned here.
+- **Decided: the witness's tamper cases** are made with the prover's own checks off, and the counts of the tables'
+  rows rebuilt from what is committed (`recount`), so that the change is the only thing wrong. The prover reports
+  what its check of the witness found (at most eight findings), which shows that each change was made: case 25, a
+  cell of 2^16 or more with the value unchanged, is found only by its range lookup.
+- **Found (Q36).** The zero-checks measured 3.55 and 3.15 times section 4's price at 16 and 128 positions. Their
+  rounds cost 1.03 times the price; the rest, 71 % and 67 % of the measured gas, is reading each domain's values at
+  the point and evaluating its relations and lookups there, which the price leaves out (derived).
+- **Decided: Q36's ratio is not applied to the note's figures.** Why: it is one block, at two sizes; the ratio fell
+  from 3.55 to 3.15 as the positions grew, since the rest is about the same a domain while the rounds grow; a full
+  request has domains a block does not (the embedding, the head) and boxes; and M19 measures a full request's
+  verifier in the guest. At 3.15 times, the verifier's gas derived again for GPT-2 124M (one tree a lookup argument,
+  pieces of 2^28) would be 1.16 times as much (projected, `model/m17_block.py`, its section 7), and the same amount
+  would be added in the slice's two earlier forms. That changes no decision of the plan: item 14's order, its stop
+  rules and the cap do not depend on it, and D-024's line does not stop items 14 and 15 (the maintainer, 8 Dec 2026).
+- **Found: the laptop's memory.** 128 positions is the largest this prover proves on the laptop with no swap-out: at
+  256 positions, run once outside the exit test, its footprint peaked at 11.48 GB and the machine swapped out
+  1.22 GB. With the other programs the laptop was running, the prover had less than 11.48 GB, where the plan's
+  section 12 takes 21.8 GB (the memory less a reserve of 4 GB). So M19's prover holds only what each phase needs and
+  fits what the laptop leaves free, read before its run; the note's section 12 now says so. The plan's stop rule
+  stands: if the laptop cannot prove the full request without swapping even with pieces of 2^20, the work stops.
+- **Documents.** The record; `RESULTS.md` (M17's section and row); the roadmap (item 14's progress, the list of
+  milestones done); Q36; the note (section 11's row of Q36; section 12: the shift of Quantise, and the memory);
+  `BUILDING.md`, `crates/README.md`, `CLAUDE.md`, `scripts/test-all.sh` and CI.
+
+## 8 Dec 2026: milestone M18, a whole request of GPT-2 124M with build B (roadmap item 14)
+
+GPT-2 124M's request `tests/requests/gpt2-16x16.txt`, 16 + 16 tokens, with every operation of `SPEC-0003` from the
+embedding to the arg-max, proved with build B on the laptop's CPU at pieces of 2^24 and 2^26, and verified natively and
+in SP1's executor by a guest of its own (`crates/tensor-model-guest`), whose public values begin with the claim of
+`SPEC-0001`, section 10. 0 GPU-hours. Record: `research/runs/M18-model.md`; figures: `python3 -I model/m18_model.py`
+(`tests/stage4/test_m18_model.py`). The exit test passed in 1,202 s, at commit `6e53dfc`: at both pieces the
+witness's residual stream and logits are `crates/model`'s at every position, the reply is the request file's, the
+proof is accepted natively and in the guest for the `R` that `tensor model-root` computes from the weights file, and
+the machine swapped out no page; the 45 tamper cases were refused, each for its reason (which shows that those changes
+were refused, and nothing about others). Neither recorded program changed, nor the slice's or the block's guest
+program, nor `crates/claim`.
+
+- **Built.** `crates/tensor/model` (GPT-2 from a weights file's nine sizes as 198 domains and 102 matrix products, a
+  block's relations `crates/tensor/full`'s unchanged, the embedding's and the logits' with the arg-max new; boxes;
+  `R` of the whole file; the verifier in seven stages on the slice's field, transcript, sumchecks, batching and
+  openings, which did not change; build B's claim), `crates/tensor/model-prove` (the witness from `crates/model`'s
+  primitives, checked against its forward pass; the prover; the tamper cases), `crates/tensor-model-guest`, six
+  commands `tensor model-*`, and `scripts/m18-exit-test.sh`, run by `scripts/test-all.sh` as step 22.
+- **Decided: the statement is built from the weights file's nine sizes**, not from GPT-2 124M's constants. Why: the
+  tests run the same code on the synthetic models of `tests/fixtures/`, and synth-b's `n_embd` of 24, `d_mlp` of 40
+  and vocabulary of 48 are cut into boxes as GPT-2's 768, 3,072 and 50,257 are, so the tests reach the boxes. The
+  guest reads the sizes with the claim and commits them after it and `C`: section 5 of the note has the identifier
+  fixed by the program, and here it is fixed by the program and the sizes in the public values, which whoever reads a
+  proof of GPT-2 124M checks to be GPT-2's. A recorded program of build B may fix them, one program a model. Section
+  12 of the note says so.
+- **Decided: the public values are the claim's bytes, then `C`, then the nine sizes.** Why: the exit test asks that
+  they begin with the claim, byte for byte; `C`, the root of the request's commitment, says which proof was verified,
+  as M17's guest committed it.
+- **Decided: two pieces, 2^24 and 2^26.** Why: 2^26 is the laptop's piece in the plan (the note, section 12), which
+  at 16 + 16 tokens makes two arguments; 2^24 makes five, so the exit test shows the arguments' sums adding up over
+  more than two trees. The tamper cases run at 2^24.
+- **Decided: no codeword is held between the commitments and the openings.** The trees of `R` and of the request are
+  kept without their codewords, each opening encodes its columns again, and the batching runs in two passes. Why: the
+  codewords are twice the columns (rate 1/2), and the plan's section 12 already has the full request's prover hold no
+  codeword whole; doing so in M18 is a first step of M19's prover. The price is time in the two openings (their
+  phases in the record).
+- **Decided: the witness's tamper cases change values where the residual is not clamped.** Why: where a residual is
+  clamped, its exception follows its input, so a changed input there changes an exception the table of exceptions no
+  longer holds, and the lookup argument refuses the change before the check the case aims at. The cases pick an index
+  whose next residual is not clamped. Found while writing them: the first choice of the case "residual" was refused
+  by the lookup argument for that reason.
+- **Found: the guest's stage "claim" is 27 % of its gas** (derived, at both pieces): 48,318,533 PGU (measured) for
+  reading the claim and building GPT-2's statement from the sizes, with the statement's own check (`Circuit::check`);
+  natively the building takes 2.1 to 2.5 ms (measured, the record). The check stays: it holds the statement the guest
+  builds to the rules the verifier relies on (each box of a column over each of its variables once, the indicator of a
+  domain's boxes a product of factors over disjoint variables, each input over its domain's variables, each product an
+  input of its domain once, the operands of the sizes their slots give). A cheaper construction, one block's domains
+  built once for the twelve, is left to M19 if its gas matters there.
+- **Found: what M19 must change** (derived by `tensor model-sizes`, from the statement as built). A lookup's leaves in
+  its argument's tree cover every index of its domain's padded side, a leaf (0, 1) outside the boxes. At 512 + 512
+  tokens that makes 5,291,232,453 leaves, where section 3 of the note counts 3,262,477,312 lookups, and the logits'
+  domain alone has 335,544,320, more than the 2^28 an argument takes, so no piece holds the model. The request is
+  3,524,378,227 elements in 211 columns of 2^24, where section 2 counts 3,506,852,864 cells in 210. So the plan's
+  arguments (53 at 2^26 on the laptop, 14 at 2^28 on the cards) and the gas derived from them stand until M19 derives
+  them again from the statement it proves; M19 lays a lookup's leaves box by box, as section 3 counts them, or cuts a
+  domain across arguments, and holds the request's columns one phase at a time. The note's section 12 says so.
+- **Documents.** The record; `RESULTS.md` (M18's section and row); the roadmap (item 14's progress, the list of
+  milestones done); Q29 and Q32; the note (sections 11 and 12); `BUILDING.md`, `crates/README.md`, `CLAUDE.md`,
+  `scripts/test-all.sh` and CI.
+
+## 8 Dec 2026: milestone M19, GPT-2 124M's full request with build B on the laptop's CPU (roadmap item 14)
+
+GPT-2 124M's full request `tests/requests/gpt2-512x512.txt`, 512 + 512 tokens, with every operation of `SPEC-0003`,
+proved with build B on the laptop's CPU at a piece of 2^25, and verified natively and in SP1's executor by the
+guest of M18 as M19 changed it; beside it, M18's request of 16 + 16 tokens at a piece of 2^22, where the logits'
+lookups are cut across arguments, and the tamper cases there. 0 GPU-hours. Record: `research/runs/M19-full.md`;
+figures: `python3 -I model/m19_full.py` (`tests/stage4/test_m19_full.py`). The exit test passed in its seventh
+run, on the laptop restarted with its other programs closed (exit code 0, 3,284 s; the record has its transcript,
+and the six runs before it are below).
+
+- **Built.** In `crates/tensor/model`: a domain whose lookups are more than a piece holds cut across lookup
+  arguments (`Arg::looks`, `others`, `held_home`, `reads`, `Reads`, `Claims::domain_cut`), and the tables' sides in an
+  argument of their own when the piece is below them; the proof's format has version 5. In
+  `crates/tensor/model-prove`: the request's cells and the products' outputs in files mapped into memory
+  (`store.rs`); the commitment and the openings a group of eight columns at a time (`commit.rs`, the trait
+  `Columns`); the batching's first rounds streamed column by column while the vectors are above 2^26 (`HOLD`); the
+  zero-checks' inputs in the base field until their first fold; the last layer of a lookup argument's tree split in
+  place; two tamper cases on a cut domain, 47 in all. `tensor model-prove` takes a folder for the mapped files.
+  `scripts/m19-exit-test.sh` is step 22 of `scripts/test-all.sh` in place of `scripts/m18-exit-test.sh`.
+- **Decided: a domain whose lookups are more than a piece holds is cut across lookup arguments, each lookup whole in
+  one argument.** Why: at 512 + 512 tokens the logits' domain alone has 335,544,320 leaves, more than the 2^28 an
+  argument takes, so no piece held the model (M18's finding). M18's record left two ways open: lay a lookup's
+  leaves box by box, as section 3 of the note counts them, or cut a domain. Laying by boxes changes the leaves of
+  every argument and the code that writes and checks them in the prover and the verifier, and every layout M18
+  proved; cutting changes nothing for a domain that fits a piece, so every layout that held before holds still, and
+  costs one more sumcheck for each further argument a domain's lookups reach. The domain's zero-check runs in the
+  argument that holds its first lookup; each further argument has a sumcheck of the lookups it holds, at its own
+  point. The proof gains those sumchecks: version 5.
+- **Decided: a cut domain's further sumcheck gives the values of the inputs its lookups read, and never a product's
+  output.** Why: at 512 + 512 tokens and a piece of 2^25, 2,963 values against 16,983 if it gave every input
+  but a product's output (counted by the prover on its statement); each value is a claim the batching opens. Which
+  inputs a lookup reads is found from the relations themselves (`circuit::reads`: each input changed in turn at fixed
+  values, and the leaves that move), the same in the prover and the verifier, once a kind of domain. A read missed
+  would make an honest proof fail, the verifier taking the value as zero; the tests prove honest requests of the
+  synthetic models at pieces that cut domains of every kind they have. A product's output is never one: the verifier
+  refuses a statement whose cut lookups read one (`CUT_Y_MSG`), and a test holds GPT-2's statement to it.
+- **Decided: the case "cut" changes the value that a range lookup of a cut domain reads alone.** Why: it must be
+  refused by the check it aims at, the leaves of a further argument at its point. Its first form changed the first
+  value a cut sumcheck gave, of an input its lookups did not read, which the next zero-check refused instead; that
+  led to the read-sets above. Its second changed a value the lookup of the exceptions reads, which need not move the
+  leaves at an honest witness. A range lookup that reads one input moves its leaf with any change of that input.
+- **Decided: the tables' sides take an argument of their own when the piece is below them.** Why: the sides are
+  of a fixed size, more than 2^18 leaves and less than 2^19, and before M19 the smallest piece had to hold them, so
+  the synthetic models' smallest piece cut no domain. Now the smallest piece is the largest lookup's leaves, and the
+  tests at it cut domains, so CI runs the cuts. A layout that was valid before is unchanged.
+- **Decided: the request's cells and the products' outputs are held in files mapped into memory.** Why: the prover
+  holds an element as a word of 8 bytes, so the request's cells, 3,524,378,227 elements, and the products' outputs
+  take 31.4 GB (derived, `model/m19_full.py`), more than the laptop's 25.8 GB; the plan's 7.01 GB held the cells at
+  2 bytes. The pages of a file mapped shared are written back to the file
+  and never to swap, so the machine holds what the phase at hand reads; the file is removed as soon as it is mapped,
+  and nothing is left on disk when the prover ends. The plan's section 12 named this way ("the cells held on disk")
+  if the laptop could not hold the request otherwise. `/usr/bin/time -l`'s footprint does not count these pages; its
+  resident memory does.
+- **Decided: the full request's piece is 2^25, the smallest that holds it, where the plan named 2^26 for the
+  laptop.** Why: the exit test's first run, at 2^26, swapped out 8 pages over the full request (the machine's
+  swap-outs before and after it, measured), and the exit test allows none. A lookup argument's tree is held in
+  memory, and at 2^25 the largest is half as large. A piece must hold a lookup whole, and the logits' lookups have
+  2^25 leaves each, so no smaller piece holds the request.
+- **Decided: the witness writes the mapped files back after the embedding, after each block and after the head,
+  and gives their pages back; the prover gives the request's pages back between its phases** (`Flush` and
+  `Store::release` in `crates/tensor/model-prove/src/store.rs`: `msync` with `MS_SYNC | MS_INVALIDATE`). Why: the
+  exit test's fourth run swapped out 4,045 pages (66 MB) in the first 20 s of the full request, with nothing else of
+  this work running. The machine's free pages ran out in about 15 s, and its compressor grew by 1.2 GB in the next
+  10 s (its swap-outs, free pages and compressor, sampled every 10 s beside the run). The witness, its rows in
+  parallel, wrote the files faster than the kernel wrote changed pages of a file back, and the kernel made room by
+  compressing other processes' memory and swapping some of it out. Written back as it goes, the witness waits for
+  the disk; the pages it gives back are free at once, and a later read of them reads the file. A proof made with the
+  mapped store is still the one made in memory (the test `a_mapped_store_and_a_streamed_batching_give_the_same_proof`).
+  The second and third runs at 2^25 were stopped when the machine swapped while other commands ran beside them (a
+  script of this repository in the second; queries of GitHub and of the rental provider's interface in the third);
+  since then nothing else of this work runs beside an exit test. The criterion counts the whole machine's
+  swap-outs, so another program's use of memory during a run fails it too.
+- **Decided: the commitment hashes each row eight columns at a time**, carrying its SHA-256 state from group to
+  group: eight elements of 8 bytes are one block of SHA-256, so the digest is the one of the whole row (a test
+  checks it at 1 to 32 columns), and no codeword is held whole (56.4 GB at 512 + 512 tokens, the plan's section 12).
+- **Decided: the batching streams its rounds column by column while its vectors are above 2^26 elements**, then
+  holds the folded vectors. Why: a vector of the request's 2^32 elements in the extension would be 69 GB; at 2^26 it
+  is 1.07 GB. A streamed round reads the columns again.
+- **Decided: a zero-check's inputs stay in the base field until their first fold**, borrowed from the store where
+  the layout allows it: half the bytes of the extension, and no copy.
+- **Decided: the prover gives back the pages of each column it reads, in the commitment, the batching and the
+  openings, and, in the zero-checks and the witness's counts, the pages of each domain's values once the domain is
+  done** (`Store::give_back`, called by `Segments::col`; `Store::release`). Why: the exit test's fifth run, with the
+  write-back above, swapped out no page in the witness, but 45,612 pages (747 MB) in the proof: 34,776 at the end of
+  the batching (the 10 s samples of 13:28:50 and 13:29:00), 1,400 more as the batching ended, 5,856 and 3,580 in
+  the opening of the request (measured; the machine's swap-outs, its free pages and the memory its compressor
+  occupied, sampled every 10 s beside the run). Each burst came when the compressor's memory passed about 786,000
+  pages of 16 KB, half the laptop's 24 GiB. It had grown from 290,836 pages when the full request began, and it fell
+  from 778,212 to 440,263 in the 20 s in which the prover ended, so much of what it held was the prover's own. The
+  passes over the columns read the mapped files, 28 GB, once or several times a phase, and the pages they read
+  stayed until the phase ended; the kernel made room by compressing memory rather than dropping those pages. Given
+  back once read, a column's pages are free at once, and a later pass reads the file again, as it mostly did
+  already: the files are more than the machine holds.
+  `msync` takes pages whole, so the parts of a column are merged into runs of pages first; a test reads a mapped
+  store's values again after their pages went back, before and after the file was written back.
+- **Decided, then replaced the same day: the batching and the openings read the columns in the order reversed at
+  each pass.** Why: in a trial of the full request the batching's streamed rounds read the mapped files from the disk
+  at about 450 MB/s with the CPU mostly idle, each pass reading every column; a pass that starts where the last one
+  ended reads first what the machine still holds in memory. **Replaced** by the pages given back once a column is
+  read (above): nothing of a column is held from one pass to the next, and the columns are read in their order. The
+  sums are the same in any order, and the proof does not change.
+- **Found, and decided by the maintainer: the record's run on the laptop restarted, its other programs closed.** The
+  exit test's sixth run, with the pages given back as above, swapped out 79,616 pages (1.3 GB) during the control,
+  M15's slice at 1,024 positions, which this work did not change and which had not swapped in the five runs before;
+  the laptop's other programs then held about 19 GB of their memory compressed and 7.3 GB of swap (`vm_stat`,
+  `sysctl vm.swapusage`). The run was cut short 6.5 minutes into the full request, with no swap-out in it until then,
+  when the session running it ended. On 8 Dec 2026 the maintainer decided to restart the laptop and keep its other
+  programs closed for the next run, the seventh, which is the record's. The criterion stays as the plan set it: the
+  machine swaps out no page during the control and the requests.
+- **Decided: crates/model's forward pass in the witness computes its products with crates/model's own row
+  functions, the rows in parallel** (`Rows`, in `crates/tensor/model-prove`, beside crates/model's `Direct`, which
+  computes the same rows one after the other; crates/model is not changed). Why: in a trial of the full request at a
+  piece of 2^26 before it, the witness took 364.6 s (measured), and that pass computes about as many products as the
+  witness's own, whose products ran in parallel already. A test holds `Rows` to `Direct` for each kind of product.
+  **Found: it did not shorten the witness**: 383.8 s with it in the exit test's first run, at the same piece
+  (measured), and 459.5 s in the run of the record, at 2^25, which writes the mapped files back after each block.
+  What holds the witness is not the forward pass's products. M19's witness does not time its parts; M20's is to time
+  each (the forward pass, the cells and the products' outputs, the uses of the tables' rows, the table of
+  exceptions).
+- **Decided: M19's exit test takes the place of M18's in `scripts/test-all.sh`.** Why: M19's tamper cases need a cut
+  domain, which M18's request at M18's piece of 2^24 does not have, so M18's script no longer runs on this code; M19's
+  exit test proves M18's request again, at 2^22, where the logits are cut, and runs the 47 cases there.
+  `scripts/m18-exit-test.sh` gives M18's record at its commit (6e53dfc), and the record stays as history, as those
+  of M2 to M5 did after M7.
+- **Found: the leaves stay padded.** At 512 + 512 tokens a lookup's leaves still cover its domain's padded side:
+  5,291,232,453 leaves where section 3 counts 3,262,477,312 lookups (1.62 times, derived). Cutting made the model fit
+  every piece from the largest lookup up; it does not lay the leaves by boxes. The lookup phases took 255.7 s of the
+  proof's 1,639.9 s (16 %); if their time were in proportion to the leaves, which is an assumption, leaves laid box
+  by box would take 98.1 s less, 6 % of the proof (derived, `model/m19_full.py`). Laying them so is left open.
+- **Found: the arguments, derived again from the statement proved** (`tensor model-sizes` and `tensor model-prove`).
+  At 512 + 512 tokens the statement has 180 arguments at the run's piece of 2^25, with 105 sumchecks of cut domains;
+  102 at 2^26, with 52, and 27 at 2^28, the cards' piece, with 1; the plan counted 105, 53 and 14 from section 3's
+  lookups in boxes. The further sumchecks give 2,963 values, where every input but a product's output would be
+  16,983, and the zero-checks 12,014 (counted by the prover on its statement).
+- **Found: the full request on the laptop.** It took 2,099.4 s, 35.0 minutes (measured; the witness 459.5 s, the
+  proof 1,639.9 s), 105.2 times the control, M15's slice at 1,024 positions proved just before in 19.952 s, which is
+  0.96 times its time in M15's record after Q35 (derived). That is 1.57 times the plan's projection at 2^25,
+  1,336.7 s (projected from M15's unit times): the commitment, the lookup arguments and the opening of `R` took less
+  than projected; the zero-checks 5.61 times, the batching 10.63 times, the products 24.40 times and the witness
+  20.65 times. Those phases read the request's values from the mapped files, which are more than the laptop's
+  memory; how much of their time is the disk's was not measured. The prover's peak footprint was 7.17 GB and its
+  resident set 11.74 GB with the mapped files' pages; the files took 31.4 GB on disk (derived); the machine left
+  16.80 GB free, inactive or speculative before the request, and swapped out no page (measured). The proof is
+  9,638,768 bytes, verified natively in 0.270 s.
+- **Found: the verifier's gas of the full request**, in one tree a lookup argument at a piece of 2^25: 337,498,032
+  PGU as SP1 reports it, 3.51 x 10^8 with the input rows (derived), 1.17 of D-024's line in that form and at that
+  piece, and 1.99 times the plan's projection there, 1.76 x 10^8 (projected). The stage "claim" is 17 % of it; the
+  zero-checks, with the sumchecks of cut domains, 21.6 %, 4.37 times section 4's price (Q36). SP1's own part at
+  M12's rate would be 41.98 s on M12's third machine (projected). As the maintainer decided on 8 Dec 2026, D-024's
+  line does not stop items 14 and 15. The gas at the cards' piece of 2^28, 27 arguments, is M20's to measure.
+- **Documents.** The record; `RESULTS.md` (M19's section and row); the roadmap; the note (sections 11 and 12);
+  `docs/05-open-questions.md`; `BUILDING.md`, `crates/README.md`, `CLAUDE.md`, `scripts/test-all.sh` and CI.
+
+## 8 Dec 2026: milestone M20, GPT-2 124M's full request with build B on one L40S (roadmap item 14)
+
+GPT-2 124M's full request `tests/requests/gpt2-512x512.txt`, 512 + 512 tokens, proved with build B on one rented
+L40S: the passes of the prover on the card (`crates/tensor-card`), the witness and the rest on 15 of the machine's
+CPUs, at a piece of 2^28; then SP1's compressed proof of the whole request's verifier (M19's guest program, unchanged)
+made on the same card and verified on the laptop with SP1 6.10.0's verifier. The H200 of item 15 ran first with the
+same code (M21, the next entry). Record: `research/runs/M20-card.md`; figures: `python3 -I model/m20_card.py`
+(`tests/stage4/test_m20_card.py`). The exit test passed on the card, items 1, 2, 3, 5 and 7 (items 4 and 6
+are M19's): the request in 395.376 s, 438.555 s with SP1's compressed proof, 16,575 times the serving time of
+M12's third machine (derived), with the control at 0.999 times that machine's. 0.972 GPU-hours on four machines,
+three of which never ran (derived); M21's entry gives the two milestones' together.
+
+- **Built.** `crates/tensor-card`, a workspace of its own without SP1: the passes of the whole request's prover that
+  a card takes, as one table of functions (`include/card/api.h`) given by the host's build (`ffi/host.cpp`, C++
+  through `cc`) and by the card's (`cuda/card.cu`, NVIDIA's compiler, the feature `cuda`, on a rented machine only),
+  from the same source (`include/card/`, on the field of `crates/tensor-gpu/include/zk/`, which it does not change);
+  `CardEngine`, the prover's passes made of the table's functions. In `crates/tensor/model-prove`: the trait `Engine`
+  (`engine.rs`), whose `Cpu` is the prover's own passes, unchanged, and `prove_with`; the witness's parts (the
+  embedding, each block, the head) at once when the store is in memory. In `crates/tensor-host`: `tensor
+  card-prove`, `card-sp1-prove` and `card-sp1-verify` (features `card-host`, `card`, `cuda`). The kit:
+  `scripts/m20-paths.sh`, `m20-bundle.sh`, `m20-gpu.sh`, `m20-local.sh`, `tests/m20/test_scripts.py`,
+  `model/m20_card.py`, `tests/stage4/test_m20_card.py`. Neither recorded program changed, nor any guest program.
+- **Decided: the card's passes behind a trait, the CPU's passes its first engine, unchanged.** Why: the CPU prover's
+  proof is the reference; the card's check holds a proof made with the card's functions to it, word for word
+  (`crates/tensor-card/tests/engine.rs`), on the host's build on the laptop and on the card's on the rented machine
+  before any time is taken.
+- **Decided: one source for the host's build and the card's.** Why: the laptop has no card; the host's build runs the
+  same functions through the same table, so every pass but the card's memory and launches is tested on the laptop.
+- **Decided: on the card's machine the store is in memory and the witness's parts run at once.** Why: the machine's
+  memory holds the request's cells; on the laptop, which does not, the parts run one at a time with M19's mapped
+  store.
+- **Decided: nvcc builds the card's code once before M5's set-up**, apart from cargo's build. Why: the card's code had
+  never been through nvcc before the rental; an error then costs minutes of the machine, not the set-up's. It went
+  through for `sm_89` and `sm_90` at the first try, and nvcc printed nothing. In cargo's build the host's C++
+  compiler warns that it ignores the `#pragma unroll` lines of `crates/tensor-gpu/include/zk/sha256.cuh`, which are
+  for the card.
+- **Decided: item 15 before item 14's card.** No L40S could be had on 8 Dec between 10:06 and 10:52 UTC: one machine
+  never started and was released after 22 minutes, and two more were refused for want of free cards before they were
+  scheduled. An H200 could be had at once. The order changes nothing either milestone measures: the card's check
+  runs first on whichever card comes first. This L40S was rented at 11:57 UTC, once the H200's run had ended.
+- **Found: the bundle lacked a file that a manifest of it declares.** On the second H200 the build stopped at once:
+  `crates/tensor/prove/Cargo.toml` declares the example `counts`, and cargo refuses a manifest whose declared file is
+  missing, even when it builds no example. No cargo runs in the stand-ins of `tests/m20/test_scripts.py`, so they could
+  not show it. Fixed (`d806630`): `scripts/m20-paths.sh` holds `crates/tensor/prove/examples`; the test checks that
+  every target a manifest of the bundle declares has its file there, and it failed on the old list; and
+  `scripts/m20-bundle.sh` rehearses the machine's build from the archive alone, offline, with the host's build of the
+  card's passes, and checks that it prints the bundle's line of the whole request's verifier. The rehearsal's first
+  form set cargo's target folder, and SP1's build then looked for the guest program files there and not where the
+  machine puts them: it builds as the machine does now.
+- **Found: the version a proof of SP1 6.10.0 carries is `v6.1.0`,** SP1's circuit version, which its verifier
+  compares with its own before it reads the proof (`research/evidence/sp1-findings.md`, H22). `model/m20_card.py`
+  had expected the crates' 6.10.0 there; it requires `v6.1.0` now.
+- **Found: the full request on the L40S.** The witness took 130.007 s and the proof 265.368 s, 395.376 s, and SP1's
+  compressed proof of the guest's run 43.179 s on the card: 438.555 s in all, 16,575 times the serving time of a reply
+  on M12's third machine, 0.026460 GPU-seconds (measured there with vLLM); the control, SP1's smallest compressed
+  proof, took 1.604 s here and 1.606 s there, 0.999 times (derived). That is over the goal of 10,000 times and under
+  B's line of 20,000: B's stop rule, which needs every card timed over the line, is not met. The tensor proof, 27
+  lookup arguments at a piece of 2^28 with one sumcheck of a cut domain, 6,295,904 bytes, was accepted natively in
+  0.254 s; SP1's compressed proof, 1,276,835 bytes, was VERIFIED on the machine and on the laptop. The card's peak
+  memory was 32,883 MB of 47,676 MB.
+- **Found: two thirds of the time on the CPUs.** 261.275 s, 66.1 % of the witness and the proof, was work on the
+  machine's CPUs: the witness, whose largest part is the uses of the tables' rows (101.899 s), and the host's work
+  inside the card's passes, whose largest part is laying out the inputs each lookup argument's leaves read (87.907 s).
+  The rest, 134.101 s, is the card's work, what waits for it, and the CPUs' work that the passes do not time apart.
+  How much of the CPUs' part a card would take was not measured.
+- **Found: beside the projections.** M16's projection for an L40S, in the same form, put the tensor proof at 15.57 s,
+  SP1's own part at 13.91 s and the multiple at 1,114 times serving (projected): here 25.4, 3.10 and 14.9 times those,
+  on a machine whose control took 0.897 times M16's L40S's. M16's bench timed the card's passes alone, on synthetic
+  input, and put the witness and what it did not time on the card at the serving run's share of the card's peak
+  rates, which was an assumption; here the witness and part of each pass ran on the CPUs. Item 14's plan at 2^28
+  counted 14 lookup arguments (projected): 27 here, as M19 found.
+- **Found: the verifier's gas at the cards' piece**, in one tree a lookup argument at 2^28: 238,388,162 PGU as SP1
+  reports it, 247,129,191 with the input rows (derived), 0.82 of D-024's line in that form and at that piece, and 2.35
+  times the plan's projection there, 105,341,437 PGU. As the maintainer decided on 8 Dec 2026, D-024's line does not
+  stop items 14 and 15.
+- **Found by CI: M16's kit did not leave out M20's files.** `tests/m16/test_scripts.py` refused M16's bundle of M5's
+  files, which kept `crates/tensor-card`, new in M20, whose manifest depends on `crates/tensor/verify`, which that
+  bundle leaves out. M20's files are now in M16's list (`scripts/m16-paths.sh`), as each milestone's files have been
+  since M16, and M20's list is M16's. M20's bundle had left them out already, so the cards' runs are not touched.
+  `scripts/m16-local.sh` had not been run on the laptop, since no file of M16's kit had changed: a new crate changes
+  what that kit's test reads.
+- **Found by CI's second run: a race in a test of M5's scripts.** `test_the_samples_of_the_cpus` in
+  `tests/m5/test_scripts.py` read a command's share of 55.6 % where it expects 50.0 %. Its stand-in moved the made-up
+  counters on its own clock, and a step fell between the sampler's read of the machine and its read of the command:
+  10 steps of the command over 9 of the machine. The counters now move inside the stand-in for nvidia-smi, which the
+  sampler calls before it reads them, one step more at each sample, so no step can fall between the two reads. The
+  script (`scripts/m5-gpu-run.sh`) is not changed. The test passed 12 times in 12 on the laptop, with the stand-in run
+  under dash as on CI.
+- **Documents.** The record; `RESULTS.md` (M20's section and row); the roadmap (item 14); the note (section 12);
+  `docs/05-open-questions.md` (Q26); `BUILDING.md`, `CLAUDE.md`; `research/evidence/sp1-findings.md` (H22). The
+  README's row of stage 4 is the maintainer's to change, as the maintainer decided on 8 Dec 2026; it is not changed
+  here.
+
+## 8 Dec 2026: milestone M21, GPT-2 124M's full request with build B on one H200 (roadmap item 15)
+
+GPT-2 124M's full request `tests/requests/gpt2-512x512.txt`, 512 + 512 tokens, proved with build B on one rented H200
+with M20's code (commit `d806630`): the passes of `crates/tensor-card` on the card, the witness and the rest of the
+prover on 15 of the machine's CPUs, at a piece of 2^28; then SP1's compressed proof of the whole request's verifier
+(M19's guest program, unchanged) made on the same card and verified on the laptop with SP1 6.10.0's verifier. It ran
+before M20's L40S, as M20's entry says. Record: `research/runs/M21-card.md`; figures: `python3 -I model/m20_card.py`
+(`tests/stage4/test_m20_card.py`). The exit test passed on the card, items 1, 2, 3, 5 and 7 (items 4 and 6 are
+M19's): the request in 444.427 s, 485.761 s with SP1's compressed proof, 47,538 times the benchmark's serving time of a
+reply on an H200 (derived; that serving time asserted, with no control here). 0.786 GPU-hours on three machines,
+1.758 with M20's four, of the cap of 10 for items 14 and 15 (derived).
+
+- **Found: the full request on the H200.** The witness took 149.642 s and the proof 294.785 s, 444.427 s, and SP1's
+  compressed proof of the guest's run 41.334 s on the card: 485.761 s in all, 47,538 times the serving time of a reply
+  on an H200 that the inference-proofs benchmark gives, 0.010218 GPU-seconds (asserted: release v1.0, 4 Dec 2026; no
+  serving run of this project was made on an H200). That is over the goal of 10,000 times and over B's line on this
+  card; B's stop rule, which needs every card timed over the line, is not met, the L40S of M20 being under it at
+  16,575 times. The control, SP1's smallest compressed proof, took 1.653 s, 0.619 times M16's H200's (derived), which
+  has no serving run beside it either. The card's peak memory was 32,883 MB of 150,121 MB.
+- **Found: the same tensor proof on both cards.** The proof is M20's L40S's file byte for byte (SHA-256
+  `ee299cfa...`); SP1's compressed proofs of the guest's run differ between the two machines, and both verify. The
+  guest's gas is therefore M20's: 247,129,191 PGU with the input rows, in one tree a lookup argument at 2^28.
+- **Found: two thirds of the time on the CPUs here too.** 302.792 s, 68.1 % of the witness and the proof, was work on
+  the machine's CPUs: the witness, whose largest part is the uses of the tables' rows (119.476 s), and inside the
+  card's passes the laying out of the lookups' inputs (97.745 s). The rest, 141.635 s, is the card's work, what waits
+  for it, and the CPUs' work that the passes do not time apart. As on the L40S, most of the request's time is the
+  CPUs', so the card sets only part of it.
+- **Found: beside the projections.** M16's projection for an H200, in the same form, put the tensor proof at 13.33 s,
+  SP1's own part at 14.79 s and the multiple at 2,752 times serving (projected): here 33.3, 2.79 and 17.3 times those,
+  on a machine whose control took 0.619 times M16's H200's.
+- **Found: a helper changed while it ran held a machine.** The laptop's helper that fetches the results and releases
+  the machine was changed while it ran the third H200, and stopped on the change after `M20 GPU DONE`, before
+  releasing it. The results were fetched by hand, their SHA-256 compared with the machine's, and the machine released
+  12 minutes after its run ended; those minutes count in the GPU-hours. M20's L40S ran from a copy of the helper that
+  nothing changed.
+- **Documents.** The record; `RESULTS.md` (M21's section and row); the roadmap (item 15 done); the note (section 12);
+  `docs/05-open-questions.md` (Q26); `BUILDING.md`, `CLAUDE.md`. The README's row of stage 4 is the maintainer's to
+  change; it is not changed here.

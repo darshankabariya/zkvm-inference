@@ -1,0 +1,430 @@
+//! Milestone M18 (roadmap item 14, docs/07-stage4-build-b.md, section 12): a whole request of the integer GPT-2
+//! proved with build B on the CPU (crates/tensor/model-prove), its proof verified natively and by the guest of
+//! crates/tensor-model-guest in SP1's executor, and its tamper cases.
+//!
+//! The request is a file of `tests/requests/` (the model's commitment, the semantics identifier, the prompt and
+//! the reply); the witness is computed from the weights file with crates/model's integer operations and compared
+//! with its forward pass, and the reply with the arg-max of its logits. Each figure is printed on a line that
+//! starts `RESULT`.
+//!
+//! **No security claim.** A refused tamper case shows that this change was refused, and nothing more.
+use std::time::Instant;
+
+use intgpt2_model::Model as IntModel;
+use sha2::{Digest as _, Sha256};
+use sp1_sdk::SP1Stdin;
+use tensor_model::circuit::{others, Arg, Circuit, Reads, Src, PIECE_MAX};
+use tensor_full::terms::{Relations, Shape};
+use tensor_model::claim::Claim;
+use tensor_model::gpt2::{model, Dims, Sizes, SEMANTICS};
+use tensor_model::verify::verify_sized;
+use tensor_model_prove::prover::{commit_r, prove, Params};
+use tensor_model_prove::tamper;
+use tensor_model_prove::witness::{prepare, prepare_in, sizes_of, tables_of, RData};
+use tensor_verify::verifier::Stage;
+
+use crate::{client, digest_bytes, execute_elf, hex, panic_message, peak_rss_bytes, program_of, vkey_of, words, Native, MODEL_ELF};
+
+const STAGES: [&str; 8] =
+    ["read", "claim", "lookup arguments", "zero-checks", "products", "batching", "opening of the request", "opening of R"];
+
+/// A request file of `tests/requests/`: the model's commitment, the semantics identifier, the prompt, the reply.
+pub struct Request {
+    pub commitment: String,
+    pub semantics: String,
+    pub prompt: Vec<u32>,
+    pub reply: Vec<u32>,
+}
+
+pub fn request(text: &str) -> Result<Request, String> {
+    let line = |key: &str| -> Result<Vec<&str>, String> {
+        let l = text.lines().find(|l| l.split_whitespace().next() == Some(key)).ok_or_else(|| format!("the request has no line {key}"))?;
+        Ok(l.split_whitespace().skip(1).collect())
+    };
+    let tokens = |key: &str| -> Result<Vec<u32>, String> {
+        line(key)?.iter().map(|t| t.parse::<u32>().map_err(|e| format!("token {t}: {e}"))).collect()
+    };
+    let one = |key: &str| -> Result<String, String> {
+        let v = line(key)?;
+        if v.len() != 1 {
+            return Err(format!("the request's line {key} has {} words", v.len()));
+        }
+        Ok(v[0].to_string())
+    };
+    Ok(Request { commitment: one("commitment")?, semantics: one("semantics")?, prompt: tokens("prompt")?, reply: tokens("reply")? })
+}
+
+/// The nine sizes the guest reads, in its order.
+pub fn sizes(s: &Sizes) -> [u64; 9] {
+    [s.n_layer as u64, s.d as u64, s.heads as u64, s.dh_log as u64, s.f as u64, s.vocab as u64, s.n_ctx as u64, s.n_exp as u64, s.gelu_log as u64]
+}
+
+/// The guest's input: `stop` (0 reads only; 7 verifies all of it), the sizes, the claim's bytes, the proof.
+pub fn stdin(stop: u32, sizes: [u64; 9], claim: &[u8], proof: &[u8]) -> SP1Stdin {
+    let mut stdin = SP1Stdin::new();
+    stdin.write(&stop);
+    stdin.write(&sizes);
+    stdin.write_slice(claim);
+    stdin.write_slice(proof);
+    stdin
+}
+
+/// The request's root `C` from a proof's header: version, `log_e`, the piece, queries, then `C` in four words.
+pub fn c_of(proof: &[u8]) -> Result<[u8; 32], String> {
+    let (w, _) = words(proof);
+    if w.len() < 8 {
+        return Err("the proof is shorter than its header".into());
+    }
+    let mut out = [0u8; 32];
+    for k in 0..4 {
+        out[8 * k..8 * k + 8].copy_from_slice(&w[4 + k].to_le_bytes());
+    }
+    Ok(out)
+}
+
+/// What a verified proof commits: the claim's bytes, `C`, the nine sizes.
+pub fn public_values(claim: &[u8], c: &[u8], s: &Sizes) -> Vec<u8> {
+    let mut out = claim.to_vec();
+    out.extend_from_slice(c);
+    for x in sizes(s) {
+        out.extend_from_slice(&x.to_le_bytes());
+    }
+    out
+}
+
+pub(crate) fn read(path: &str) -> Result<Vec<u8>, String> {
+    std::fs::read(path).map_err(|e| format!("{path}: {e}"))
+}
+
+pub(crate) fn int_model(bytes: &[u8]) -> Result<IntModel<'_>, String> {
+    IntModel::new(bytes).map_err(|e| format!("the weights file: {e:?}"))
+}
+
+pub(crate) fn mb(bytes: u64) -> f64 {
+    bytes as f64 / 1e6
+}
+
+pub(crate) fn piece_of(s: &str) -> Result<u32, String> {
+    let p: u32 = s.parse().map_err(|e| format!("{s}: {e}"))?;
+    if p > PIECE_MAX {
+        return Err(format!("a piece of 2^{p}: at most 2^{PIECE_MAX}"));
+    }
+    Ok(p)
+}
+
+/// A request file checked against the weights file: its commitment is the file's SHA-256, its semantics
+/// identifier this build's.
+pub(crate) fn checked_request(bytes: &[u8], path: &str) -> Result<Request, String> {
+    let q = request(&String::from_utf8(read(path)?).map_err(|e| e.to_string())?)?;
+    let h = hex(&Sha256::digest(bytes));
+    if q.commitment != h {
+        return Err(format!("the request's commitment {} is not the weights file's SHA-256 {h}", q.commitment));
+    }
+    if q.semantics.as_bytes() != SEMANTICS {
+        return Err(format!("the request's semantics identifier {} is not this build's", q.semantics));
+    }
+    Ok(q)
+}
+
+/// `tensor model-root WEIGHTS`: `R` of the whole weights file, once crates/model has read it.
+pub fn root(weights: &str) -> Result<(), String> {
+    let bytes = read(weights)?;
+    let start = Instant::now();
+    let m = int_model(&bytes)?;
+    let s = sizes_of(&m.w.cfg)?;
+    let rd = RData::new(&bytes, &m)?;
+    let values = start.elapsed().as_secs_f64();
+    let start = Instant::now();
+    let com = commit_r::<Native>(&rd);
+    let commit = start.elapsed().as_secs_f64();
+    println!(
+        "RESULT model_root R={} sha256={} file_bytes={} elements={} log_n={} columns={} values_s={values:.3} commit_s={commit:.3} peak_rss_MB={:.1} sizes={}",
+        hex(&digest_bytes(&com.root())),
+        hex(&Sha256::digest(&bytes)),
+        bytes.len(),
+        rd.laid.vec.len(),
+        com.n,
+        com.cols,
+        mb(peak_rss_bytes()),
+        sizes(&s).map(|x| x.to_string()).join(",")
+    );
+    Ok(())
+}
+
+/// `tensor model-prove WEIGHTS REQUEST PIECE PROOF CLAIM [STORE]`: the witness, `R`, the proof, the claim's
+/// bytes, and the verifier natively. With `STORE`, a folder, the cells and the products' outputs go to files
+/// there, mapped into memory and removed once mapped (milestone M19).
+pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, claim_out: &str, store: Option<&str>) -> Result<(), String> {
+    let piece = piece_of(piece)?;
+    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
+    let bytes = read(weights)?;
+    let q = checked_request(&bytes, request_path)?;
+    let m = int_model(&bytes)?;
+    let start = Instant::now();
+    let rd = RData::new(&bytes, &m)?;
+    let r_values = start.elapsed().as_secs_f64();
+    let start = Instant::now();
+    let p = prepare_in(&m, &rd, &q.prompt, &q.reply, store.map(std::path::Path::new))?;
+    let witness = start.elapsed().as_secs_f64();
+    let rss_witness = peak_rss_bytes();
+    let circ = &p.tm.circuit;
+    let shapes = circ.shapes();
+    let args = circ.args(&shapes, piece).ok_or_else(|| format!("a piece of 2^{piece} is below a lookup's leaves"))?;
+    let cuts: usize = others(&args, circ.domains.len()).iter().map(|o| o.len()).sum();
+    let (zero_values, cut_read, cut_every) = given_values(circ, &args, &shapes);
+    let start = Instant::now();
+    let rcom = commit_r::<Native>(&rd);
+    let commit_r_s = start.elapsed().as_secs_f64();
+    let r = rcom.root();
+    let rss_r = peak_rss_bytes();
+    let start = Instant::now();
+    let proof = prove::<Native>(&p, &rd, &rcom, &r, &Params::new(piece));
+    let proving = start.elapsed().as_secs_f64();
+    let rss = peak_rss_bytes();
+    let proof_bytes = proof.bytes();
+    std::fs::write(out, &proof_bytes).map_err(|e| format!("{out}: {e}"))?;
+    let claim = Claim::one(digest_bytes(&r), SEMANTICS, &q.prompt, &q.reply).encode();
+    std::fs::write(claim_out, &claim).map_err(|e| format!("{claim_out}: {e}"))?;
+    let (w, tail) = words(&proof_bytes);
+    let start = Instant::now();
+    let v = verify_sized::<Native>(&p.tm.sizes, &claim, &w, tail, Stage::Full).ok_or("the verifier returned no result")?;
+    let native = start.elapsed().as_secs_f64();
+    if v.claim != claim || v.c != proof.c {
+        return Err("the verifier's claim or C is not the prover's".into());
+    }
+    let (pn, rn) = (q.prompt.len(), q.reply.len());
+    let t = pn + rn;
+    for (name, d) in &p.times {
+        println!("RESULT model_witness T={t} piece={piece} part=\"{name}\" seconds={:.3}", d.as_secs_f64());
+    }
+    for (name, d) in &proof.times {
+        println!("RESULT model_phase T={t} piece={piece} phase=\"{name}\" seconds={:.3}", d.as_secs_f64());
+    }
+    for (a, arg) in args.iter().enumerate() {
+        let tree = circ.tree_layout(arg, &shapes);
+        println!(
+            "RESULT model_argument T={t} piece={piece} index={a} domains={} lookups={} sides={} leaves_used={} log_n={}",
+            arg.domains.len(),
+            arg.looks.len(),
+            if arg.sides { "yes" } else { "no" },
+            tree.used,
+            tree.n
+        );
+    }
+    println!(
+        "RESULT model_prove T={t} P={pn} R={rn} piece={piece} threads={threads} store={} cells_elements={} outputs_elements={} R_values_s={r_values:.3} witness_s={witness:.3} commit_R_s={commit_r_s:.3} proof_s={proving:.3} request_s={:.3} verify_native_s={native:.3} proof_bytes={} peak_rss_MB={:.1} peak_rss_after_witness_MB={:.1} peak_rss_after_R_MB={:.1}",
+        if p.cells.is_mapped() { "mapped" } else { "memory" },
+        p.cells.elements(),
+        p.y.elements(),
+        witness + proving,
+        proof_bytes.len(),
+        mb(rss),
+        mb(rss_witness),
+        mb(rss_r),
+    );
+    let (lay_c, lay_r) = (circ.request_layout(), circ.weights_layout());
+    let leaves: u64 = circ.domains.iter().enumerate().map(|(d, _)| circ.leaves_of(&shapes, d) as u64).sum();
+    println!(
+        "RESULT model_sizes T={t} piece={piece} domains={} products={} arguments={} cut_sumchecks={cuts} zero_values={zero_values} cut_values={cut_read} cut_values_every_input={cut_every} leaves={leaves} request_used={} request_log_n={} request_columns={} r_used={} r_log_n={} r_columns={} log_e={} exceptions={} rows_used_range={} rows_used_gelu={} rows_used_small={} rows_used_exp={}",
+        circ.domains.len(),
+        circ.products.len(),
+        args.len(),
+        lay_c.used,
+        lay_c.n,
+        lay_c.cols,
+        lay_r.used,
+        lay_r.n,
+        lay_r.cols,
+        p.tm.dims.log_e,
+        p.exceptions,
+        p.used_rows[0],
+        p.used_rows[1],
+        p.used_rows[3],
+        p.used_rows[4],
+    );
+    println!(
+        "RESULT model_claim T={t} piece={piece} accepted=yes reply_equal_request=yes reply_tokens={rn} outputs_equal_crates_model=yes R={} C={} claim_bytes={} claim_sha256={}",
+        hex(&digest_bytes(&r)),
+        hex(&digest_bytes(&proof.c)),
+        claim.len(),
+        hex(&Sha256::digest(&claim))
+    );
+    Ok(())
+}
+
+/// The values of inputs a proof gives at the end of its sumchecks over domains (milestone M19): the zero-checks'
+/// (each input's boxes, a product's output one value, a value the verifier computes none), and the sumchecks of cut
+/// domains', which give those of the inputs their lookups read (`circuit::reads`); beside them, what the cut
+/// sumchecks would give of every input but a product's output.
+fn given_values<K: Relations + Copy + PartialEq>(circ: &Circuit<K>, args: &[Arg], shapes: &[Shape]) -> (usize, usize, usize) {
+    let boxes = |s: &Src| match s {
+        Src::Y(_) => 1,
+        _ => circ.input_boxes(s).len(),
+    };
+    let zero: usize = circ.domains.iter().flat_map(|d| d.inputs.iter()).map(boxes).sum();
+    let mut reads = Reads::new();
+    let (mut read, mut every) = (0, 0);
+    for (d, o) in others(args, circ.domains.len()).iter().enumerate() {
+        let dom = &circ.domains[d];
+        for (_, ls) in o {
+            let mut held = vec![false; shapes[d].tables.len()];
+            for &l in ls {
+                held[l] = true;
+            }
+            for (s, &n) in dom.inputs.iter().zip(&reads.needs(dom, &held)) {
+                let k = if matches!(s, Src::Y(_)) { 0 } else { boxes(s) };
+                every += k;
+                read += if n { k } else { 0 };
+            }
+        }
+    }
+    (zero, read, every)
+}
+
+/// `tensor model-sizes`: GPT-2 124M laid out at each number of positions, half of them the reply, without a
+/// witness (one row of exceptions): what the request, the lookups and `R` hold, and the arguments at each piece.
+pub fn layouts() -> Result<(), String> {
+    let s = Sizes::GPT2;
+    for log_t in 1..=s.max_log_t() {
+        let m = model(s, Dims { log_t, log_r: log_t - 1, log_e: 0 });
+        let circ = &m.circuit;
+        let shapes = circ.shapes();
+        let (c, r) = (circ.request_layout(), circ.weights_layout());
+        let leaves: Vec<u64> = (0..circ.domains.len()).map(|d| circ.leaves_of(&shapes, d) as u64).collect();
+        let largest = leaves.iter().copied().max().unwrap_or(0);
+        let args = |k: u32| circ.args(&shapes, k).map_or("none".to_string(), |a| a.len().to_string());
+        let cuts = |k: u32| circ.args(&shapes, k).map_or("none".to_string(), |a| others(&a, circ.domains.len()).iter().map(|o| o.len()).sum::<usize>().to_string());
+        println!(
+            "RESULT model_layout T={} domains={} products={} leaves={} largest_domain_leaves={largest} arguments_24={} arguments_26={} arguments_28={} cut_sumchecks_24={} cut_sumchecks_26={} cut_sumchecks_28={} request_used={} request_log_n={} request_columns={} r_used={} r_log_n={} r_columns={}",
+            1usize << log_t,
+            circ.domains.len(),
+            circ.products.len(),
+            leaves.iter().sum::<u64>(),
+            args(24),
+            args(26),
+            args(28),
+            cuts(24),
+            cuts(26),
+            cuts(28),
+            c.used,
+            c.n,
+            c.cols,
+            r.used,
+            r.n,
+            r.cols
+        );
+    }
+    Ok(())
+}
+
+/// `tensor model-program`: the guest program as built, and its verifying key.
+pub async fn program() -> Result<(), String> {
+    let client = client().await;
+    let (size, sha) = program_of(&MODEL_ELF);
+    println!("RESULT model_program bytes={size} sha256={sha} vkey={}", vkey_of(&client, MODEL_ELF).await?);
+    Ok(())
+}
+
+/// `tensor model-guest WEIGHTS CLAIM PROOF`: the verifier as SP1's guest, stage after stage, in SP1's executor.
+pub async fn guest(weights: &str, claim_path: &str, path: &str) -> Result<(), String> {
+    let bytes = read(weights)?;
+    let m = int_model(&bytes)?;
+    let s = sizes_of(&m.w.cfg)?;
+    let claim = read(claim_path)?;
+    let proof = read(path)?;
+    let c = Claim::decode(&claim).map_err(|e| e.message().to_string())?;
+    let t = c.requests.first().map_or(0, |q| q.prompt.len() + q.reply.len());
+    let client = client().await;
+    let mut previous = 0u64;
+    for stop in 0..=7u32 {
+        let run = execute_elf(&client, MODEL_ELF, stdin(stop, sizes(&s), &claim, &proof)).await;
+        if run.exit_code() != 0 {
+            return Err(format!("stage {stop}: exit code {}: {:?}", run.exit_code(), run.panic()));
+        }
+        let committed = run.committed();
+        println!(
+            "RESULT model_guest T={t} stop={stop} stage=\"{}\" exit={} cycles={} gas={} gas_of_stage={} poseidon2={} sha_compress={} public_values_bytes={} wall_s={:.1}",
+            STAGES[stop as usize],
+            run.exit_code(),
+            run.cycles(),
+            run.gas(),
+            run.gas() as i64 - previous as i64,
+            run.syscall("POSEIDON2"),
+            run.syscall("SHA_COMPRESS"),
+            committed.len(),
+            run.wall.as_secs_f64()
+        );
+        previous = run.gas();
+        if stop == 7 {
+            if committed != public_values(&claim, &c_of(&proof)?, &s) {
+                return Err("the public values are not the claim, C and the sizes".into());
+            }
+            println!(
+                "RESULT model_guest public_values_bytes={} begin_with_claim=yes equal_claim_C_sizes=yes public_values={}",
+                committed.len(),
+                hex(&committed)
+            );
+        } else if !committed.is_empty() {
+            return Err(format!("stage {stop} committed values"));
+        }
+    }
+    Ok(())
+}
+
+/// `tensor model-tamper WEIGHTS REQUEST PIECE`: the tamper cases, natively and in the guest.
+pub async fn tamper_cmd(weights: &str, request_path: &str, piece: &str) -> Result<(), String> {
+    let piece = piece_of(piece)?;
+    let bytes = read(weights)?;
+    let q = checked_request(&bytes, request_path)?;
+    let m = int_model(&bytes)?;
+    let mut rd = RData::new(&bytes, &m)?;
+    let mut p = prepare(&m, &rd, &q.prompt, &q.reply)?;
+    let s = p.tm.sizes;
+    let rcom = commit_r::<Native>(&rd);
+    let honest = tamper::honest::<Native>(&p, &rd, &rcom, piece);
+    let tables = tables_of(&m);
+    let start = Instant::now();
+    let cases = tamper::cases::<Native>(&mut p, &mut rd, &rcom, &m, &tables, &honest, piece);
+    println!("RESULT model_tamper made={} cases_s={:.1}", cases.len(), start.elapsed().as_secs_f64());
+    let client = client().await;
+    let mut refused = 0;
+    let quote = |x: &str| x.replace('"', "'");
+    for (k, case) in cases.iter().enumerate() {
+        let (w, tail) = words(&case.bytes());
+        let hook = std::panic::take_hook();
+        std::panic::set_hook(Box::new(|_| {}));
+        let native = panic_message(|| {
+            verify_sized::<Native>(&s, &case.claim, &w, tail, Stage::Full);
+        });
+        std::panic::set_hook(hook);
+        let run = execute_elf(&client, MODEL_ELF, stdin(7, sizes(&s), &case.claim, &case.bytes())).await;
+        let panic = run.panic();
+        let (file, message) = panic.as_ref().map(|p| (p.file.clone(), p.message.clone())).unwrap_or_default();
+        let ok = run.exit_code() == 1
+            && run.committed().is_empty()
+            && message == case.expect
+            && file == case.file
+            && native.as_deref() == Some(case.expect);
+        refused += ok as usize;
+        println!(
+            "RESULT model_tamper case={} name=\"{}\" refused={} exit={} public_values_bytes={} location=\"{}\" message=\"{}\" expected=\"{}\" native=\"{}\" gas={} witness=\"{}\" change=\"{}\"",
+            k + 1,
+            case.name,
+            if ok { "yes" } else { "NO" },
+            run.exit_code(),
+            run.committed().len(),
+            panic.as_ref().map(|p| p.location.clone()).unwrap_or_default(),
+            quote(&message),
+            quote(case.expect),
+            quote(native.as_deref().unwrap_or("accepted")),
+            run.gas(),
+            quote(&case.witness.join("; ")),
+            quote(&case.change)
+        );
+    }
+    println!("RESULT model_tamper made={} refused={refused}", cases.len());
+    if refused != cases.len() {
+        return Err(format!("{} of {} tamper cases not refused as expected", cases.len() - refused, cases.len()));
+    }
+    Ok(())
+}

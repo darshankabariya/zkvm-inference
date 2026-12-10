@@ -1546,3 +1546,23 @@ not SP1's).
   call of SP1's costs less than the bench's, never more. `bench check` holds the card's permutation to the host's.
 - **Not established:** that the bench's time a call is SP1's own on that card (SP1's GPU code was not read or run);
   anything about the permutation's security, which this repository does not assess.
+
+### H22. The version a proof of SP1 6.10.0 carries, which its verifier compares (milestones M20 and M21)
+
+Read on 8 Dec 2026, when the line of SP1's verifier on the first card's proof named `v6.1.0`, where
+`model/m20_card.py` had expected the crates' version, 6.10.0. Read in the crates of release 6.10.0 as cargo's registry
+holds them, the versions `crates/tensor-host/Cargo.lock` pins; `.cargo_vcs_info.json` of `sp1-sdk` and `sp1-prover`
+gives commit `d83ed91`.
+
+| File (crate) | SHA-256 | Lines | What was read |
+|---|---|---|---|
+| `sp1-prover` 6.10.0, `SP1_CIRCUIT_VERSION` | `6e08f6ed82d942b8178a610de497297e2e4c1a3f7f864b26e0afd0c301f227cd` | all (six bytes, no newline) | `v6.1.0` |
+| `sp1-prover` 6.10.0, `src/lib.rs` | `0ec524121b1398d8585c86700c4401b42d00bb6137ec853c3b5a65c03e1d282e` | 15 to 19 | `SP1_CIRCUIT_VERSION`, that file's text; its comment: "The global version for all components of SP1", to be "updated whenever any step in verifying an SP1 proof changes" |
+| `sp1-prover` 6.10.0, `src/worker/controller/mod.rs` | `47e6b7775e421b5c873a87e04bb40c70b56cf5fe80e0ef13ef16c7354802330c` | 514 to 520 | a proof made is paired with its public values and `sp1_version: SP1_CIRCUIT_VERSION` |
+| `sp1-sdk` 6.10.0, `src/proof.rs` | `965e9e80e556c763aabed44a0f361e0c2af2b7cf55961b82ad2cf07c1fc497ed` | 60 to 80 | `SP1ProofWithPublicValues` keeps that version in its field `sp1_version` |
+| `sp1-sdk` 6.10.0, `src/prover.rs` | `7b31ea979a6ff09067aeb8e05379ac30c2611f869ba7e34e04d6fb5e87276c45` | 53 to 56, 78, 143 to 155 | `Prover::version` is `SP1_CIRCUIT_VERSION`; `verify` passes it to `verify_proof`, which returns `VersionMismatch` when the proof's `sp1_version` differs, before it reads the proof |
+
+- **Consequence for M20 and M21:** the field `sp1_version` of the lines `RESULT card_sp1_verify` is the proof's
+  circuit version, `v6.1.0` for SP1 6.10.0, and SP1's verifier accepts a proof only if that version is its own. The
+  crates' version is the one `Cargo.lock` pins, `=6.10.0`. `model/m20_card.py` requires `v6.1.0` since this
+  reading. This is not a security property: the version is a string the proof carries.

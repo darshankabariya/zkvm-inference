@@ -1,4 +1,6 @@
-//! `tensor`: the runs of milestone M15 (build B's first slice, docs/07-stage4-build-b.md, section 8).
+//! `tensor`: the runs of milestone M15 (build B's first slice, docs/07-stage4-build-b.md, section 8), since
+//! milestone M17 those of one block of GPT-2 (roadmap item 14; section 12), and since milestone M18 those of
+//! a whole request.
 //!
 //! ```text
 //! tensor root WEIGHTS                              R of a weights file, its SHA-256 H, and the id
@@ -8,6 +10,29 @@
 //! tensor guest R PROOF                             the verifier as SP1's guest, stage after stage, in SP1's executor
 //! tensor units                                     the guest's units, each from two runs
 //! tensor tamper SLICE                              the tamper cases, natively and in the guest
+//! tensor block-root WEIGHTS L                      R of block L (milestone M17)
+//! tensor block-prove WEIGHTS REQUEST L LOG_T PROOF block L on 2^LOG_T tokens of a request: the witness, R, the proof, the verifier natively
+//! tensor block-sizes                               the block laid out at each number of positions, without a witness
+//! tensor block-program                             the block's guest program as built: its size, SHA-256 and verifying key
+//! tensor block-guest WEIGHTS R PROOF               the block's verifier as SP1's guest, stage after stage, in SP1's executor
+//! tensor block-tamper WEIGHTS REQUEST L LOG_T      the block's tamper cases, natively and in the guest
+//! tensor model-root WEIGHTS                        R of a whole weights file (milestone M18)
+//! tensor model-prove WEIGHTS REQUEST PIECE PROOF CLAIM [STORE]
+//!                                                  a whole request: the witness, R, the proof, the claim, the verifier natively;
+//!                                                  with STORE, a folder, the cells and the products' outputs in files there,
+//!                                                  mapped into memory and removed once mapped (milestone M19)
+//! tensor model-sizes                               GPT-2 laid out at each number of positions, without a witness
+//! tensor model-program                             the whole model's guest program as built: its size, SHA-256 and verifying key
+//! tensor model-guest WEIGHTS CLAIM PROOF           the whole model's verifier as SP1's guest, stage after stage, in SP1's executor
+//! tensor model-tamper WEIGHTS REQUEST PIECE        the whole model's tamper cases, natively and in the guest
+//! tensor card-prove WEIGHTS REQUEST PIECE PROOF CLAIM
+//!                                                  a whole request with build B's passes on a card (milestone M20; the
+//!                                                  feature card, or card-host for the same passes on the host)
+//! tensor card-sp1-prove WEIGHTS CLAIM PROOF OUT cuda|cpu
+//!                                                  SP1's compressed proof of the whole model's verifier on that proof
+//!                                                  (cuda: the feature cuda, a card)
+//! tensor card-sp1-verify WEIGHTS CLAIM PROOF SP1PROOF
+//!                                                  SP1 6.10.0's verifier on that compressed proof, and its public values
 //! ```
 //!
 //! Each figure is printed on a line that starts `RESULT`, which the exit test copies into its record.
@@ -17,8 +42,8 @@ use std::time::Instant;
 
 use sha2::{Digest as _, Sha256};
 use tensor_host::{
-    client, data, digest_bytes, execute, hex, panic_message, peak_rss_bytes, program, tamper, units, verify_stdin, vkey,
-    words, Native,
+    block, client, data, digest_bytes, model, execute, hex, panic_message, peak_rss_bytes, program, tamper, unhex, units,
+    verify_stdin, vkey, words, Native,
 };
 use tensor_prove::prover::{prove, Params, WeightsCommitment};
 use tensor_prove::slice;
@@ -32,20 +57,17 @@ const STAGES: [&str; 8] =
 
 fn usage() -> ExitCode {
     eprintln!(
-        "usage: tensor root WEIGHTS | data WEIGHTS TOKENS SEQUENCE LOG_T OUT | prove SLICE PROOF | program | guest R PROOF | units | tamper SLICE"
+        "usage: tensor root WEIGHTS | data WEIGHTS TOKENS SEQUENCE LOG_T OUT | prove SLICE PROOF | program | guest R PROOF | units | tamper SLICE | block-root WEIGHTS L | block-prove WEIGHTS REQUEST L LOG_T PROOF | block-sizes | block-program | block-guest WEIGHTS R PROOF | block-tamper WEIGHTS REQUEST L LOG_T | model-root WEIGHTS | model-prove WEIGHTS REQUEST PIECE PROOF CLAIM [STORE] | model-sizes | model-program | model-guest WEIGHTS CLAIM PROOF | model-tamper WEIGHTS REQUEST PIECE | card-prove WEIGHTS REQUEST PIECE PROOF CLAIM | card-sp1-prove WEIGHTS CLAIM PROOF OUT cuda|cpu | card-sp1-verify WEIGHTS CLAIM PROOF SP1PROOF (the last three with the feature card-host)"
     );
     ExitCode::from(2)
 }
 
-fn read(path: &str) -> Result<Vec<u8>, String> {
-    std::fs::read(path).map_err(|e| format!("{path}: {e}"))
+fn number(s: &str) -> Result<usize, String> {
+    s.parse().map_err(|e| format!("{s}: {e}"))
 }
 
-fn unhex(s: &str) -> Result<Vec<u8>, String> {
-    if s.len() % 2 != 0 {
-        return Err("odd length".into());
-    }
-    (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).map_err(|e| e.to_string())).collect()
+fn read(path: &str) -> Result<Vec<u8>, String> {
+    std::fs::read(path).map_err(|e| format!("{path}: {e}"))
 }
 
 fn mb(bytes: u64) -> f64 {
@@ -64,6 +86,31 @@ async fn main() -> ExitCode {
         ["guest", r, proof] => guest(r, proof).await,
         ["units"] => units_cmd().await,
         ["tamper", slice] => tamper_cmd(slice).await,
+        ["block-root", weights, l] => number(l).and_then(|l| block::root(weights, l)),
+        ["block-prove", weights, request, l, log_t, out] => match (number(l), number(log_t)) {
+            (Ok(l), Ok(t)) => block::prove(weights, request, l, t as u32, out),
+            (Err(e), _) | (_, Err(e)) => Err(e),
+        },
+        ["block-program"] => block::program().await,
+        ["block-sizes"] => block::layouts(),
+        ["block-guest", weights, r, proof] => block::guest(weights, r, proof).await,
+        ["block-tamper", weights, request, l, log_t] => match (number(l), number(log_t)) {
+            (Ok(l), Ok(t)) => block::tamper_cmd(weights, request, l, t as u32).await,
+            (Err(e), _) | (_, Err(e)) => Err(e),
+        },
+        ["model-root", weights] => model::root(weights),
+        ["model-prove", weights, request, piece, out, claim] => model::prove_cmd(weights, request, piece, out, claim, None),
+        ["model-prove", weights, request, piece, out, claim, store] => model::prove_cmd(weights, request, piece, out, claim, Some(store)),
+        ["model-sizes"] => model::layouts(),
+        ["model-program"] => model::program().await,
+        ["model-guest", weights, claim, proof] => model::guest(weights, claim, proof).await,
+        ["model-tamper", weights, request, piece] => model::tamper_cmd(weights, request, piece).await,
+        #[cfg(feature = "card-host")]
+        ["card-prove", weights, request, piece, out, claim] => tensor_host::card::prove_cmd(weights, request, piece, out, claim),
+        #[cfg(feature = "card-host")]
+        ["card-sp1-prove", weights, claim, proof, out, backend] => tensor_host::card::sp1_prove(weights, claim, proof, out, backend).await,
+        #[cfg(feature = "card-host")]
+        ["card-sp1-verify", weights, claim, proof, sp1] => tensor_host::card::sp1_verify(weights, claim, proof, sp1).await,
         _ => return usage(),
     };
     match result {

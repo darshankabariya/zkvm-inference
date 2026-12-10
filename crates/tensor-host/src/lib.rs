@@ -1,5 +1,7 @@
 //! The host of milestone M15 (build B's first slice): the slice's data from the integer model, the
-//! prover's runs, the guest of `crates/tensor-guest` in SP1's executor, its units, and the tamper cases.
+//! prover's runs, the guest of `crates/tensor-guest` in SP1's executor, its units, and the tamper cases;
+//! since milestone M17 the same for one block of GPT-2 ([`block`]), and since milestone M18 for a whole
+//! request ([`model`]).
 //!
 //! SP1 API as read in the source of version 6.10.0 (commit d83ed91), as `crates/sp1` and
 //! `spike/m14/host` use it: `ProverClient::builder().light()` builds a client that executes and sets up
@@ -10,7 +12,11 @@
 //!
 //! **No security claim.** The runs here measure cost and check that the verifier accepts and refuses
 //! what it should; a refused tamper case shows that this change was refused, and nothing more.
+pub mod block;
+#[cfg(feature = "card-host")]
+pub mod card;
 pub mod data;
+pub mod model;
 pub mod tamper;
 pub mod units;
 
@@ -26,6 +32,10 @@ use sp1_sdk::{
 use tensor_verify::sponge::{Digest, Perm16};
 
 pub const GUEST_ELF: Elf = include_elf!("tensor-guest");
+/// The guest of milestone M17: the verifier of one block of GPT-2 (crates/tensor-full-guest).
+pub const FULL_ELF: Elf = include_elf!("tensor-full-guest");
+/// The guest of milestone M18: the verifier of a whole request of GPT-2 (crates/tensor-model-guest).
+pub const MODEL_ELF: Elf = include_elf!("tensor-model-guest");
 
 /// SP1's Poseidon2 permutation computed natively with SP1's own constants, as SP1's executor computes
 /// the precompile (`sp1-core-executor` 6.10.0, `src/minimal/precompiles/poseidon2.rs`) and as
@@ -50,6 +60,14 @@ impl Perm16 for Native {
     fn permute(&mut self) {
         self.state = self.perm.permute(self.state.map(SP1Field::from_canonical_u32)).map(|x| x.as_canonical_u32());
     }
+}
+
+/// Bytes from hexadecimal.
+pub fn unhex(s: &str) -> Result<Vec<u8>, String> {
+    if s.len() % 2 != 0 {
+        return Err("odd length".into());
+    }
+    (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).map_err(|e| e.to_string())).collect()
 }
 
 pub fn hex(bytes: &[u8]) -> String {
@@ -90,7 +108,12 @@ pub fn peak_rss_bytes() -> u64 {
 
 /// The guest program as built: its size and SHA-256.
 pub fn program() -> (usize, String) {
-    let bytes: &[u8] = &GUEST_ELF;
+    program_of(&GUEST_ELF)
+}
+
+/// A program as built: its size and SHA-256.
+pub fn program_of(elf: &Elf) -> (usize, String) {
+    let bytes: &[u8] = elf;
     (bytes.len(), hex(&Sha256::digest(bytes)))
 }
 
@@ -101,7 +124,12 @@ pub async fn client() -> LightProver {
 /// The verifying key's hash of the guest program (`bytes32`), as `crates/sp1` computes it for a
 /// recorded program.
 pub async fn vkey(client: &LightProver) -> Result<String, String> {
-    let pk = client.setup(GUEST_ELF).await.map_err(|e| format!("setting up the key: {e}"))?;
+    vkey_of(client, GUEST_ELF).await
+}
+
+/// The verifying key's hash of a program.
+pub async fn vkey_of(client: &LightProver, elf: Elf) -> Result<String, String> {
+    let pk = client.setup(elf).await.map_err(|e| format!("setting up the key: {e}"))?;
     Ok(pk.verifying_key().bytes32())
 }
 
@@ -164,10 +192,15 @@ impl Run {
 }
 
 pub async fn execute(client: &LightProver, stdin: SP1Stdin) -> Run {
+    execute_elf(client, GUEST_ELF, stdin).await
+}
+
+/// One execution of a program in SP1's executor, with gas estimation on.
+pub async fn execute_elf(client: &LightProver, elf: Elf, stdin: SP1Stdin) -> Run {
     let (tx, rx) = tokio::sync::watch::channel(String::new());
     let start = Instant::now();
     let (public_values, report) = client
-        .execute(GUEST_ELF, stdin)
+        .execute(elf, stdin)
         .calculate_gas(true)
         .stderr(tx)
         .await

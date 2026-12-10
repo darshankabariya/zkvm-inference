@@ -1,7 +1,9 @@
 # The command `tensor` of milestone M15 (build B's first slice): the slice's data from the integer model,
 # the script that computes `R` from the weights file, the CPU prover's runs, the verifier natively and
 # as SP1's guest (crates/tensor-guest) in SP1's executor with gas estimation on, the units of the guest,
-# and the tamper cases.
+# and the tamper cases. Since milestone M17 the same for one block of GPT-2 (crates/tensor/full,
+# crates/tensor/full-prove, crates/tensor-full-guest), and since milestone M18 for a whole request
+# (crates/tensor/model, crates/tensor/model-prove, crates/tensor-model-guest).
 #
 # A workspace of its own, like crates/sp1: the SP1 SDK is a large build. SP1's crates are pinned to
 # 6.10.0 (commit d83ed91); the feature `experimental` stays off. Every other crate is pinned to the
@@ -39,8 +41,16 @@ sha2 = "=0.10.9"
 libc = "=0.2.191"
 tensor-verify = { path = "../tensor/verify" }
 tensor-prove = { path = "../tensor/prove" }
+# Milestone M17 (roadmap item 14): the verifier and the prover of one block of GPT-2.
+tensor-full = { path = "../tensor/full" }
+tensor-full-prove = { path = "../tensor/full-prove" }
+# Milestone M18 (roadmap item 14): the verifier and the prover of a whole request of GPT-2.
+tensor-model = { path = "../tensor/model" }
+tensor-model-prove = { path = "../tensor/model-prove" }
 # The integer forward pass of SPEC-0003, for the slice's activations and the check of its outputs.
 intgpt2-model = { path = "../model" }
+# Milestone M20: build B's passes on a card. Optional: the features `card-host` and `card` below.
+tensor-card = { path = "../tensor-card", optional = true }
 
 [build-dependencies]
 sp1-build = "=6.10.0"
@@ -48,3 +58,9 @@ sp1-build = "=6.10.0"
 [features]
 # The prover's own counts (exit test of M15, step 4). The prover's time is measured without it.
 count = ["tensor-prove/count"]
+# Milestone M20: the commands card-prove, card-sp1-prove and card-sp1-verify. `card-host` runs the card's passes
+# with the host's build of their functions (a rehearsal, on any machine); `card` with the card's (NVIDIA's compiler,
+# CARD_ARCH, a rented machine only); `cuda` adds SP1's CUDA prover to card-sp1-prove (x86-64 Linux, a card).
+card-host = ["dep:tensor-card"]
+card = ["card-host", "tensor-card/cuda"]
+cuda = ["sp1-sdk/cuda"]

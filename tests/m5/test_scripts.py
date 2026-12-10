@@ -322,24 +322,35 @@ class GpuRun(unittest.TestCase):
         self.assertIn("--commitment " + recorded("tests/expected/gpt2-int.digests.txt"), second)
 
     def test_the_samples_of_the_cpus(self):
-        # A made-up /proc: the stand-in for the proving command adds, every tenth of a second, 400 ticks
-        # to the machine's 4 CPUs, of which 100 idle, and 50 to its own user time; so the machine is 75 %
-        # busy and the command takes half of one CPU, whatever the number of steps between two samples.
+        # A made-up /proc. Once the proving command has started, the stand-in for nvidia-smi, which the
+        # sampler calls at each sample before it reads the counters, moves them by one step more than at the
+        # sample before. Each step adds 400 ticks to the machine's 4 CPUs, of which 100 idle, and 50 to the
+        # command's own user time; so the machine is 75 % busy and the command takes half of one CPU, whatever
+        # the number of steps between two samples. The counters move there and nowhere else: a step between
+        # the sampler's read of the machine and its read of the command would make that sample's shares wrong,
+        # as one did on a run of CI on 8 Dec 2026, when the command moved the counters on its own clock.
         proc = os.path.join(self.folder, "proc")
         os.makedirs(proc)
+        with open(os.path.join(self.folder, "nvidia-smi"), "w", encoding="ascii") as f:
+            f.write("""#!/bin/sh
+case "$*" in
+  *memory.used*)
+    set -- "$M5_PROC"/[0-9]*
+    if [ -d "$1" ]; then
+      n=$(($(cat "$M5_PROC/calls" 2>/dev/null || echo 0) + 1))
+      echo "$n" > "$M5_PROC/calls"
+      i=$((n * (n + 1) / 2))
+      printf 'cpu  %d 0 %d %d 0 0 0 0 0 0\\ncpu0 0\\ncpu1 0\\ncpu2 0\\ncpu3 0\\n' $((200 * i)) $((100 * i)) $((100 * i)) > "$M5_PROC/stat"
+      echo "${1##*/} (stand in) S 1 1 1 0 0 0 0 0 0 0 $((50 * i)) 0 0 0" > "$1/stat"
+    fi
+    echo "1234, 56" ;;
+  *) echo "Stand-in, 24576 MiB, 0.0" ;;
+esac
+""")
         stand_in = os.path.join(self.folder, "intgpt2-sp1")
         with open(stand_in, encoding="ascii") as f:
             text = f.read()
-        text = text.replace('sleep "${SECONDS_PER_PROOF:-1}"', """mkdir -p "$M5_PROC/$$"
-i=0
-while [ "$i" -lt 25 ]; do
-  printf 'cpu  %d 0 %d %d 0 0 0 0 0 0\\ncpu0 0\\ncpu1 0\\ncpu2 0\\ncpu3 0\\n' $((200 * i)) $((100 * i)) $((100 * i)) > "$M5_PROC/stat.new"
-  mv "$M5_PROC/stat.new" "$M5_PROC/stat"
-  echo "$$ (stand in) S 1 1 1 0 0 0 0 0 0 0 $((50 * i)) 0 0 0" > "$M5_PROC/$$/stat.new"
-  mv "$M5_PROC/$$/stat.new" "$M5_PROC/$$/stat"
-  i=$((i + 1))
-  sleep 0.1
-done""")
+        text = text.replace('sleep "${SECONDS_PER_PROOF:-1}"', 'mkdir -p "$M5_PROC/$$"\nsleep 3.5')
         with open(stand_in, "w", encoding="ascii") as f:
             f.write(text)
         out = self.start("smallest", "--foreground", M5_PROC=proc)

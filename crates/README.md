@@ -17,7 +17,12 @@ The Rust code of the prover, as far as it exists. The plan for the whole is `pla
 | `tensor` (`tensor-verify`, `tensor-prove`) | build B's first slice (`docs/07-stage4-build-b.md`, section 8): the verifier of its tensor proof, `no_std` with `alloc`, and its prover on the CPU. No dependency on SP1 | milestone M15 |
 | `tensor-guest` | an SP1 program of its own that runs `tensor-verify`, with its own key. Neither recorded program | milestone M15 |
 | `tensor-host` (command `tensor`) | the slice's data from the integer model, `R` from the weights file, the CPU prover's runs, the guest in SP1's executor, its units and the tamper cases | milestone M15 |
+| `tensor` (`tensor-full`, `tensor-full-prove`) | one block of GPT-2 124M with build B (`docs/07-stage4-build-b.md`, section 12): the verifier of its tensor proof, `no_std` with `alloc`, which reaches `tensor-verify` for the field, the transcript, the lookup argument's layers, the batching and the openings; and its prover on the CPU, with the tamper cases. No dependency on SP1 | milestone M17 |
+| `tensor-full-guest` | an SP1 program of its own that runs `tensor-full`, with its own key. Neither recorded program, nor the slice's | milestone M17 |
+| `tensor` (`tensor-model`, `tensor-model-prove`) | a whole request of GPT-2 124M with build B (`docs/07-stage4-build-b.md`, section 12): the verifier of its tensor proof and build B's claim (`SPEC-0001`, section 10), `no_std` with `alloc`, which reaches `tensor-full` for a block's relations and `tensor-verify` for the field, the transcript, the sumchecks, the batching and the openings; and its prover on the CPU, with the tamper cases; since M19 the full request, its cells in files mapped into memory. No dependency on SP1 | milestones M18, M19 |
+| `tensor-model-guest` | an SP1 program of its own that runs `tensor-model`, with its own key. Neither recorded program, nor the slice's or the block's | milestones M18, M19 |
 | `tensor-gpu` (program `bench`) | build B's passes for an NVIDIA card, checked against the host's build of the same code, which its tests hold to `tensor-prove`, and timed (`tensor-gpu/README.md`). No SP1; run on one L40S and one H200 (milestone M16) | roadmap item 13 |
+| `tensor-card` | the passes of the whole request's prover on an NVIDIA card (`cuda/card.cu`), taken by `tensor-model-prove` through its trait `Engine`, with a host build of the same code (`include/card/`, `ffi/host.cpp`) that its tests hold to the CPU prover, word for word. No SP1 | milestones M20, M21 |
 
 Milestone M10 added the second architecture; "A second architecture" near the end of this file says what it
 added and what it left alone. Everything between here and there describes the first program, the integer
@@ -49,7 +54,11 @@ were not tried.
 Since milestone M10 there are two more of the same kinds: `guest-gemma3/`, built like `guest/`, and
 `verifier-gemma3/`, built like `verifier/` ("A second architecture" below). Since milestone M15 there are three
 more, for build B's first slice, which no recorded program uses: `tensor/`, `tensor-guest/` and `tensor-host/`
-("Build B's first slice" at the end); and for roadmap item 13, `tensor-gpu/` ("The bench of item 13" at the end).
+("Build B's first slice" at the end); for roadmap item 13, `tensor-gpu/` ("The bench of item 13" at the end); and
+since milestone M17 one more, `tensor-full-guest/` ("One block of GPT-2 with build B" at the end), beside two more
+members of `tensor/`; and since milestone M18 one more, `tensor-model-guest/` ("A whole request of GPT-2 with build
+B" at the end), beside two more members of `tensor/`; and since milestone M20 one more, `tensor-card/`
+("The prover on a card" at the end).
 
 SP1 crates are pinned with `=6.10.0` (`sp1-zkvm` in the guest, `sp1-sdk` and `sp1-build` in `sp1/`,
 `sp1-verifier`, `sp1-hypercube`, `sp1-primitives` and `sp1-recursion-executor` in `verifier/`), the
@@ -825,3 +834,146 @@ rented machine only (`cuda/bench.cu`; `scripts/m16-gpu.sh`). On a laptop clang c
 are as they were. `tensor-gpu/README.md` says what the bench times and what it is not. What goes to a rented machine is
 listed in `scripts/m16-paths.sh`: the bench's code, three scripts and the licences. It ran on one L40S and one H200
 on 7 Dec 2026 (milestone M16, `research/runs/M16-cards.md`).
+
+## One block of GPT-2 with build B (milestone M17)
+
+Milestone M17, the first of roadmap item 14, proves block 0 of GPT-2 124M with build B: every operation of
+`SPEC-0003` that a block has, on the first 16 and the first 128 tokens of `tests/requests/gpt2-512x512.txt`
+(`docs/07-stage4-build-b.md`, section 12; `research/runs/M17-block.md`). Nothing of the recorded programs uses it,
+nothing under `guest`, `guest-gemma3`, `model`, `gemma3`, `claim` or `check` changed for it, and the slice's guest
+program did not change either.
+
+| Workspace | Members | What they hold |
+|---|---|---|
+| `tensor/` | `full` (`tensor-full`), `full-prove` (`tensor-full-prove`) | the block's verifier and its CPU prover, beside the slice's two crates. `full` is the circuit (`circuit.rs`: domains, inputs, products, the tree of the lookup argument and the layouts of the commitments), the relations written once for the prover and the verifier (`terms.rs`), the small table of shifts and powers (`small.rs`), the block (`block.rs`) and the verifier (`verify.rs`). `full-prove` holds the zero-checks (`zero.rs`), the products' sumchecks (`product.rs`), the lookup argument (`gkr.rs`), the prover (`prover.rs`), the witness of GPT-2 from `model` (`gpt2.rs`) and the tamper cases (`tamper.rs`) |
+| `tensor-full-guest/` | `tensor-full-guest`, and `tensor-full` and `tensor-verify` through the links `full` and `verify` | compiled for SP1's guest target by the build script of `tensor-host`, as `tensor-guest/` is |
+
+The block's 18 domains are listed at the top of `tensor/full/src/block.rs`. Each has one zero-check, its relations
+and the two terms of each of its lookups joined by the powers of one challenge (Q36); the lookups of every domain and
+the rows of the five tables (ranges, `GELU`, the small table, `EXP`, the exceptions) are the leaves of one tree, each
+table's tagged as since Q35; the eight matrix products each have a sumcheck. Every side is padded to a power of two,
+with zero weights in the padding; boxes come with the whole model (M18). The proof's format has version 3.
+
+The command `tensor` gained six subcommands:
+
+| Command | What it does |
+|---|---|
+| `tensor block-sizes` | the block laid out at each number of positions, without a witness |
+| `tensor block-root WEIGHTS L` | checks the weights file with `model`, lays out block `L`'s arrays, and prints its `R` |
+| `tensor block-prove WEIGHTS REQUEST L LOG_T PROOF` | runs `model`'s forward pass on the first 2^LOG_T tokens of a request, makes block `L`'s witness, checks its outputs against `model`'s, commits `R`, proves, verifies natively, prints the time of each phase and the peak memory |
+| `tensor block-program` | the block's guest program: its size, SHA-256 and verifying key |
+| `tensor block-guest WEIGHTS R PROOF` | runs the block's guest in SP1's executor with gas estimation on, stopped after each stage, then to the end; its public values are the eight sizes, `R` and `C` |
+| `tensor block-tamper WEIGHTS REQUEST L LOG_T` | the 28 tamper cases, natively and in the guest, each refused with exit code 1, no public values, and its message and file word for word |
+
+`scripts/m17-exit-test.sh` runs all of it, and `model/m17_block.py` reads its record. The tests:
+`tensor/full-prove/tests/block.rs` holds a block of the synthetic models (`tests/fixtures/`; synth-b's heads, `n_embd`
+and `d_mlp` padded) to `model`'s integers, the residual stream and every product's activations, verifies its proof,
+and refuses a changed word at each place the prover marks; `tensor/full-prove/tests/tamper.rs` refuses the tamper cases
+natively; `tensor-host/tests/block.rs` runs the block's guest on synthetic data, accepted with its public values, and
+refuses each tamper case in it for its reason. `tensor-full`, `tensor-verify` and `tensor-full-guest` are left as they
+are between records: a moved line changes the block's guest program and the lines its tamper cases record. The
+prover of M17 holds the whole proof at once; at 128 positions it peaks at 8.3 GB (the record), and a full request
+needs the prover of M19. **No security claim:** a refused tamper case shows that this change was refused, and nothing
+about changes that were not tried.
+
+## A whole request of GPT-2 with build B (milestone M18)
+
+Milestone M18, the second of roadmap item 14, proves a whole request of GPT-2 124M with build B: every operation of
+`SPEC-0003` from the embedding to the arg-max, on the request `tests/requests/gpt2-16x16.txt` (16 + 16 tokens), with
+the claim of `SPEC-0001`, section 10 (`docs/07-stage4-build-b.md`, section 12; `research/runs/M18-model.md`). Nothing
+of the recorded programs uses it, nothing under `guest`, `guest-gemma3`, `model`, `gemma3`, `claim` or `check`
+changed for it, and the slice's and the block's guest programs did not change either.
+
+| Workspace | Members | What they hold |
+|---|---|---|
+| `tensor/` | `model` (`tensor-model`), `model-prove` (`tensor-model-prove`) | the whole request's verifier and its CPU prover, beside the slice's and the block's crates. `model` is the circuit (`circuit.rs`: committed columns cut into boxes, domains with their boxes, products with public operands, tables, the lookup arguments and the layouts of the two commitments and of each argument's tree), the values the verifier computes itself (`pubs.rs`), the relations of the embedding and of the logits with the arg-max beside a block's (`kinds.rs`), GPT-2 as domains and products from a file's nine sizes (`gpt2.rs`), the verifier (`verify.rs`) and build B's claim (`claim.rs`). `model-prove` holds the committed values (`store.rs`), the witness from `model` (`witness.rs`), the zero-checks (`zero.rs`), one lookup argument's tree (`gkr.rs`), the products' sumchecks (`product.rs`), the commitments, the batching and the openings (`commit.rs`), the prover (`prover.rs`) and the tamper cases (`tamper.rs`) |
+| `tensor-model-guest/` | `tensor-model-guest`, and `tensor-model`, `tensor-full` and `tensor-verify` through the links `model`, `full` and `verify` | compiled for SP1's guest target by the build script of `tensor-host`, as `tensor-guest/` is |
+
+GPT-2 124M is 198 domains: the embedding's 2, each block's 16, the head's 3 and the exceptions' 1; and 102 matrix
+products. A side that is not a power of two (`n_embd` 768, `d_mlp` 3,072, the vocabulary of 50,257) is cut into boxes
+by its binary digits, and a column is zero outside its boxes (Q32). `R` commits the whole weights file, each of its
+values once (Q29). The lookups of the domains and the rows of the tables are cut into lookup arguments of at most
+2^piece leaves, each domain whole in one and the tables' rows in the last, each argument one tree (Q35's form);
+their sums are added up and must end at zero (since M19 a domain whose lookups are more than a piece is cut across
+arguments, next section). `crates/tensor/model/examples/statement.rs` times the building of GPT-2's statement
+natively, which the guest does in its stage "claim". The proof's format had version 4 (the block's had 3), and
+names its piece; since M19 it has version 5.
+
+The command `tensor` gained six subcommands:
+
+| Command | What it does |
+|---|---|
+| `tensor model-sizes` | GPT-2 laid out at 2 to 1,024 positions, half of them the reply, without a witness: the domains, the lookups, the arguments at pieces of 2^24, 2^26 and 2^28, the request's and `R`'s elements |
+| `tensor model-root WEIGHTS` | checks the weights file with `model`, lays out every array, and prints `R` |
+| `tensor model-prove WEIGHTS REQUEST PIECE PROOF CLAIM [STORE]` | runs `model`'s forward pass on the request's prompt and reply, makes the witness, checks its residual stream and logits against `model`'s and its reply against the request file's, commits `R`, proves with arguments of at most 2^PIECE lookups, writes the proof and the claim, verifies natively, prints the time of each phase and the peak memory. Since M19, with a folder `STORE`, the request's cells and the products' outputs are held in files there mapped into memory |
+| `tensor model-program` | the whole model's guest program: its size, SHA-256 and verifying key |
+| `tensor model-guest WEIGHTS CLAIM PROOF` | runs the whole model's guest in SP1's executor with gas estimation on, stopped after each stage, then to the end; its public values are the claim, `C` and the nine sizes |
+| `tensor model-tamper WEIGHTS REQUEST PIECE` | the tamper cases, 45 at M18 and 47 since M19, natively and in the guest, each refused with exit code 1, no public values, and its message and file word for word; since M19 the piece must cut a domain across arguments |
+
+`scripts/m18-exit-test.sh` ran all of it at M18's commit, and `model/m18_model.py` reads its record; since M19,
+`scripts/m19-exit-test.sh` does. The tests:
+`tensor/model/src` holds the boxes, the triangle of the causal mask, `R`'s layout of a weights file and the whole
+model's statement; `tensor/model-prove/tests/model.rs` holds a whole request of the synthetic models (`tests/fixtures/`;
+synth-b's `n_embd`, heads and `d_mlp` cut into boxes) to `model`'s integers and reply, verifies its proof at the
+smallest piece and the largest, refuses a reply that is not the model's, refuses a changed word at each place the
+prover marks, holds build B's claim to `claim`'s bytes, field by field, but for the version and the mode, and refuses
+each tamper case natively for its reason; `tensor-host/tests/model.rs` runs the whole model's guest on synth-b,
+accepted with its public values, commits nothing when stopped before the end, and refuses each tamper case in it for
+its reason. `tensor-model`, `tensor-full`, `tensor-verify` and `tensor-model-guest` are left as they are between
+records: a moved line changes the whole model's guest program and the lines its tamper cases record. The prover of
+M18 held the whole request's columns at once; the full request of 512 + 512 tokens needed M19's. **No security
+claim:** a refused tamper case shows that this change was refused, and nothing about changes that were not tried.
+
+## GPT-2's full request with build B (milestone M19)
+
+Milestone M19, the third of roadmap item 14, proves GPT-2 124M's full request, `tests/requests/gpt2-512x512.txt`
+(512 + 512 tokens), on the laptop's CPU (`docs/07-stage4-build-b.md`, section 12; `research/runs/M19-full.md`). It
+changes `tensor-model`, `tensor-model-prove`, `tensor-host` and so the whole model's guest program; nothing under
+`guest`, `guest-gemma3`, `model`, `gemma3`, `claim` or `check`, nor the slice's or the block's crates.
+
+| Change | Where | What it does |
+|---|---|---|
+| A domain cut across arguments | `tensor/model/src/circuit.rs` (`Arg::looks`, `others`, `held_home`, `reads`, `Reads`, `Claims::domain_cut`), `verify.rs` | a domain whose lookups are more than a piece holds is cut across lookup arguments, each lookup whole in one. Its zero-check runs at the point of the argument that holds its first lookup; each further argument has one more sumcheck of the lookups it holds, which gives the values of the inputs those lookups read (`reads`, found from the relations at fixed values) and never a product's output. A domain that fits a piece is not cut, so the layouts of M18 are unchanged. The proof's format has version 5 |
+| The tables' sides | `tensor/model/src/circuit.rs` (`Circuit::args`) | when the piece is below them, in an argument of their own: the smallest piece is then the largest lookup's leaves, and the synthetic models' smallest piece cuts domains |
+| The mapped store | `tensor/model-prove/src/store.rs`, `witness.rs` (`prepare_in`) | the request's cells and the products' outputs in files mapped into memory, shared, each removed as soon as it is mapped: their pages go back to the file, never to swap. The witness writes the files back after the embedding, each block and the head, and gives their pages back (`Flush`, `Store::release`: `msync` with `MS_SYNC` and `MS_INVALIDATE`, which on macOS frees the pages once written), and a domain's once it has counted its lookups; the prover gives back a column's pages once it has read it (`Store::give_back`, from `Segments::col`), a domain's once its zero-check is done, and the request's between its phases, so that the kernel need not make room by compressing memory |
+| The forward pass's products | `tensor/model-prove/src/witness.rs` (`Rows`) | `model`'s forward pass, which the witness is checked against, computes its products with `model`'s own row functions, the rows in parallel; a test holds `Rows` to `model`'s `Direct` for each kind of product. `model` is not changed |
+| The commitment and the openings | `tensor/model-prove/src/commit.rs` (the trait `Columns`) | a column at a time: the commitment encodes eight columns, hashes them into each row's SHA-256 state (eight elements are one block of SHA-256), and drops them; the openings encode the columns again |
+| The batching | `tensor/model-prove/src/commit.rs` (`batch`), `prover.rs` (`HOLD`) | its rounds streamed column by column while its vectors are above 2^26 elements, then the folded vectors held |
+| The zero-checks and the trees | `tensor/model-prove/src/zero.rs`, `gkr.rs` | a zero-check's inputs in the base field until their first fold, borrowed from the store where they can be; a tree's last layer split in place |
+
+The tamper cases gained two (47): a round of a cut domain's further sumcheck, and the value of an input that a range
+lookup of a cut domain reads there. `tensor/model-prove/tests/model.rs` proves the synthetic models at their smallest
+piece, which cuts domains, and at the piece of the tables' sides, and holds a proof made with the mapped store and the
+batching streamed from its first round to the proof made in memory, word for word. `scripts/m19-exit-test.sh` runs the
+full request, M18's request at a piece of 2^22 and the tamper cases there, and `model/m19_full.py` reads its record.
+**No security claim:** a refused tamper case shows that this change was refused, and nothing about changes that were
+not tried.
+
+## The prover on a card (milestones M20 and M21)
+
+Milestones M20 and M21, roadmap items 14 and 15, prove GPT-2 124M's full request on one rented card, an L40S and an
+H200 (`docs/07-stage4-build-b.md`, section 12). `tensor/model-prove` takes its passes through the trait `Engine`
+(`src/engine.rs`): the commitment of a vector given a column at a time, a lookup argument's leaves and tree, a
+domain's zero-check, the batching and the opening. `Cpu` is its own passes, and `prove` is `prove_with` with `Cpu`, so
+the CPU prover's proofs are as they were. In the witness, the embedding, each block and the head are parts that start
+from `model`'s residual stream before them; held in memory they run at once, and with the mapped store one at a time,
+as in M19.
+
+`tensor-card/` is its own workspace, without SP1. `include/card/` holds the relations of every kind of domain, written
+again from `tensor/full` and `tensor/model`, and the passes over them, on the field of `tensor-gpu/include/zk/`, which
+it does not change. The crate `cc` compiles it for the host (`ffi/host.cpp`); NVIDIA's compiler compiles
+`cuda/card.cu` for a card, on a rented machine only (the feature `cuda`). Both give one table of functions
+(`include/card/api.h`), from which `src/engine.rs` makes `CardEngine`, the passes of `Engine`. The commitment's
+Poseidon2 tree, the transcript and the products' sumchecks stay on the CPU. `tests/relations.rs` holds every kind's
+relations to the Rust at random points; `tests/engine.rs` holds whole proofs made with the host's table to the CPU
+prover's, word for word, on the synthetic models at pieces that cut domains and, where `out/gpt2-int.bin` exists, on
+GPT-2's request of 16 + 16 tokens at a piece of 2^22. On a laptop clang checks `cuda/card.cu` for syntax against
+`cuda/stub/` (`scripts/m20-local.sh`).
+
+`tensor-host` has three more commands with the feature `card-host` (the host's table, a rehearsal on any machine) or
+`card` (the card's): `tensor card-prove WEIGHTS REQUEST PIECE PROOF CLAIM`, the request proved with the card's
+passes, its store in memory; `tensor card-sp1-prove WEIGHTS CLAIM PROOF OUT cuda|cpu`, SP1's compressed proof of the
+whole request's verifier, with SP1's CUDA prover under the feature `cuda`; and `tensor card-sp1-verify WEIGHTS CLAIM
+PROOF SP1PROOF`, SP1 6.10.0's verifier on it. `scripts/m20-gpu.sh` runs them on the card, after the card's check,
+`tensor-card`'s tests with the feature `cuda`, which hold the card's table to the CPU prover before any time is taken.
+What goes to a rented machine is listed in `scripts/m20-paths.sh`. **No security claim.**

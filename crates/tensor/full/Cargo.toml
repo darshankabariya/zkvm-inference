@@ -1,0 +1,25 @@
+# The verifier of build B beyond the first slice (roadmap item 14; docs/07-stage4-build-b.md, section 12):
+# a description of a statement as domains, products and tables (src/circuit.rs), the relations of
+# GPT-2 124M's operations (src/block.rs), and one verifier for any such description (src/verify.rs).
+# no_std with alloc, so that the same source runs natively and in SP1's guest.
+#
+# It reuses the first slice's verifier for the field, the transcript and hashes, the sumcheck, the
+# lookup argument's tree and the two openings (tensor-verify), and changes none of it: the slice's
+# guest program stays the one its records name.
+#
+# Its keys are written out rather than taken from the workspace, because a guest's workspace reaches
+# this package through a link and counts it as one of its own members.
+[package]
+name = "tensor-full"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "Build B, roadmap item 14: the verifier of GPT-2 124M's operations as a tensor proof. No security claim."
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+tensor-verify = { path = "../verify" }
+sha2 = { version = "=0.10.9", default-features = false }

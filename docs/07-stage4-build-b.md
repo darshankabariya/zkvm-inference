@@ -330,7 +330,8 @@ the full requests use boxes (Q32).
 One lookup argument covers one block, cut in two where a block has more than 2^28 lookups: 14 arguments for GPT-2
 124M and 24 arguments for Gemma 3 270M, whose head alone takes 6. An argument of 2^28 lookups holds 25.8 GB on the
 card (an assumption of 96 bytes a lookup), which the L40S holds beside the cells. The piece is fixed by the smaller
-card so that the proof has one format on both.
+card so that the proof has one format on both. Since the plan of roadmap items 14 and 15 (section 12) the proof names
+its piece, so that the laptop's CPU proves the same request with smaller ones and one guest program verifies both.
 
 ## 4. What stays plain guest code, and the verifier's gas
 
@@ -1051,14 +1052,215 @@ were not found in what was read; they may well exist elsewhere.
 | SP1's smallest proof on other cards | Q28: measured once on an H200 in M16, 2.669 s |
 | The degree of the extension | Q30 |
 | Cells cut to the weights file, and the width of a cell | Q31 |
-| Boxes for the full requests, and their cost in claims | Q32 |
+| Boxes for the full requests, and their cost in claims: built for a whole request on 8 Dec 2026 (milestone M18); a lookup's leaves still cover its domain's padded side; milestone M19 cut a domain whose lookups are more than a piece holds across lookup arguments, and left laying the leaves box by box open (section 12) | Q32 |
 | The size of the table of exceptions for real requests | Q33 |
 | Two cheaper forms of the guest's verifier: a wide sum for a row, one update of SHA-256 a row | Q34 |
 | Fewer instances of the lookup argument: built in the slice as one tree on 8 Dec 2026 (section 8). Left open: a prover that skips the leaves left over, and the work of a full request's many segments at the leaves, which section 4 prices by an assumption | Q35 |
-| How the zero-checks of a full request are combined, and their degree | Q36 |
+| How the zero-checks of a full request are combined, and their degree: built for one block on 8 Dec 2026 (milestone M17), one zero-check a domain; measured above section 4's price, which leaves out the values and relations at each zero-check's point. A full request's measured by M19 on 8 Dec 2026, 4.37 times section 4's price at a piece of 2^25, with the further sumchecks of cut domains in the same stage (section 12) | Q36 |
 
 The largest risk left is the first: the share of a card's peak rates that a prover of this kind reaches on
 integer lanes and memory passes. With the slice's counts the estimate needs 1.98 % on the L40S for GPT-2 124M and
 3.84 % on the H200, and nothing in this repository has measured it on a card. The second is the verifier of a full
 request: the slice's runs one tree, a full request's is projected from it with its segments priced by an assumption,
 and its gas is measured only when roadmap item 14 builds it.
+
+## 12. Roadmap items 14 and 15: the plan
+
+Written on 8 Dec 2026, before any of it was built. Items 14 and 15 ([`../plan/ROADMAP.md`](../plan/ROADMAP.md)) prove
+GPT-2 124M's full request of 512 + 512 tokens with build B: on the laptop's CPU, then on one L40S with the prover's
+passes on the card, then on one H200 with the prover bound to 15 CPUs. Only GPT-2 124M: nothing of Gemma 3 270M is
+built, rented for or measured in these items, and neither recorded program changes (the maintainer's decisions of
+8 Dec 2026, [`../plan/DECISIONS.md`](../plan/DECISIONS.md), under D-025). The figures of this section come from
+`python3 -I model/item14_plan.py`, which takes its counts from `model/stage4_b.py` and its measured figures from the
+records of M15 and M16; `--check` holds this section to it. They are derived or projected: the plan measures
+nothing.
+
+### What is built
+
+| Part | What it is | Milestone |
+|---|---|---|
+| The operations the slice left out | every operation of `SPEC-0003` that section 3 lists: the embedding; LayerNorm and Quantise; products 1 to 7 with their roundings and clamps; attention's scores, the causal mask by squares, `EXP` and softmax's division; the residual additions and their wide clamp; the values of a row; the norm before the head; the logits and the arg-max at each position that precedes a reply token | M17 (a block), M18 (the rest) |
+| The zero-checks combined (Q36) | one zero-check a domain, of degree 6, its relations joined by the powers of one challenge, as section 4 counts them; its gas measured beside section 4's price | M17 |
+| Boxes (Q32) | the sides that are not powers of two cut into boxes, as section 3 decided for the full requests (the slice padded) | M18 |
+| The weights' layout and `R` (Q29) | every array of the weights file in one fixed order, committed as section 2 says; the string of `id` written down; `tensor root` computing `R` from the whole file after `crates/model` has checked it | M18 |
+| The claim of build B | `SPEC-0001`, section 10: the encoding of its section 9 with version 3, build B's mode and `R`. It is written in the tensor workspace and not in `crates/claim`, which both recorded programs are built from and which does not change; a test holds its bytes to those `crates/claim` writes, field by field. If that cannot be done without changing `crates/claim`, the work stops for the maintainer | M18 |
+| The tamper cases | for each new gadget and for the claim, a change that the guest refuses for its own reason: exit code 1, no public values, the panic's message word for word | M17, M18, M19 |
+| The prover's memory | the prover held to what each phase needs (below), with the codeword never held whole | M19 |
+| The prover on the card | the prover's passes on the card in place of its own, written by M20 in `crates/tensor-card` on the field of item 13's bench (`crates/tensor-gpu`), not with the bench's passes; the proof made on the card is the proof the CPU prover makes, byte for byte | M20 |
+| SP1's proof of the guest's run | made on the card with SP1's GPU prover as released (6.10.0), compressed, fetched and verified on the laptop with SP1's verifier as released | M20, M21 |
+
+### The lookup form
+
+One tree an argument, the form the slice's verifier runs since Q35 (section 8), and the form section 4 derives a full
+request's gas in. The maintainer decided on 8 Dec 2026 that item 14 builds Q35's form if Q35 worked, and the better of
+the slice's two earlier forms otherwise; it worked (section 8). A full request's arguments have many more segments at
+their leaves than the slice's 25; section 4 prices them by an assumption, and M19 measures them.
+
+### Lookups and boxes, as M18 built them
+
+Milestone M18 built the whole model with boxes, on a request of 16 + 16 tokens
+([`../research/runs/M18-model.md`](../research/runs/M18-model.md)). A committed column holds only its boxes, so the
+request of 512 + 512 tokens is 3,524,378,227 elements in 211 columns of 2^24 (derived, `tensor model-sizes`, from the
+statement as built), against section 2's 3,506,852,864 cells in 210. But a lookup's leaves in its argument's tree
+cover every index of its domain's padded side, with a leaf (0, 1) outside the boxes: at 512 + 512 tokens the statement
+has 5,291,232,453 leaves, where section 3 counts 3,262,477,312 lookups, and the logits' domain alone has 335,544,320,
+more than the 2^28 an argument takes. So the arguments and the gas this section derives from section 3's counts stand
+until M19 derives them again from the statement it proves. M19 lays a lookup's leaves box by box, as section 3 counts
+them, or cuts a domain across arguments; its record says which, and why.
+
+M18's guest reads the model's nine sizes with the claim, builds the statement from them, and commits them after the
+claim and `C`. Section 5 has the identifier fixed by the program; in M18 it is fixed by the program and the sizes the
+guest commits, which whoever reads a proof of GPT-2 124M checks to be GPT-2's. A recorded program of build B may fix
+the sizes, one program a model, as section 5 has it.
+
+### What M19 built and found
+
+Milestone M19 proved the full request on the laptop's CPU ([`../research/runs/M19-full.md`](../research/runs/M19-full.md);
+`python3 -I model/m19_full.py`). It cut a domain whose lookups are more than a piece holds across lookup arguments,
+each lookup whole in one argument, rather than lay a lookup's leaves box by box: a domain that fits a piece is not cut,
+so every layout M18 proved holds, and each further argument that holds lookups of a cut domain adds one sumcheck of
+those lookups, which gives the values of the inputs they read. The leaves stay padded: 5,291,232,453 leaves where
+section 3 counts 3,262,477,312 lookups (derived). With them the statement proved has 102 arguments at a piece of 2^26,
+with 52 further sumchecks, and 27 at 2^28, with 1 (derived, `tensor model-sizes`), where the plan above counts 53 and
+14 from section 3's lookups in boxes. The prover holds the request's cells, an element in a word of 8 bytes, and the
+products' outputs in files mapped into memory, 31.4 GB on disk (derived); it encodes and hashes the columns eight at a
+time and streams the batching's first rounds, so no codeword is held whole. On the laptop it ran at a piece of 2^25,
+the smallest that holds a lookup of the logits whole, with 180 arguments and 105 further sumchecks: at 2^26 its first
+run swapped out 8 pages. It took 2,099.4 s (measured), 1.57 times the plan's projection at 2^25 from M15's unit
+times, 1,336.7 s (projected), with a peak footprint of 7.17 GB and no swap-out, on the laptop restarted with its
+other programs closed. Its guest's gas at that piece measured 3.51 x 10^8 PGU with the input rows, in one tree an
+argument, 1.99 times the plan's projection at that piece (`model/m19_full.py`). The arguments and the gas this section
+derives from section 3's counts are for lookups laid box by box, which M19 left open; the guest's gas at the cards'
+piece of 2^28 is M20's to measure.
+
+### What M20 built and found
+
+Milestone M20 proved the full request on one rented L40S ([`../research/runs/M20-card.md`](../research/runs/M20-card.md);
+`python3 -I model/m20_card.py`). The prover's passes are behind a trait, `Engine`, whose first engine is the CPU
+prover's own passes, unchanged; `crates/tensor-card` gives them for a card, from one source compiled for the host and,
+by NVIDIA's compiler, for the card, and its tests hold a proof made with the card's passes to the CPU prover's word for
+word, on the laptop with the host's build and on the card before any time is taken. The commitment's Poseidon2 tree,
+the transcript, the products' sumchecks and the witness stay on the CPUs; on the card's machine the request's cells
+are held in memory. At a piece of 2^28 the statement has 27 lookup arguments and one sumcheck of a cut domain (M19).
+The request took 395.376 s with the witness on 15 CPUs, and SP1's compressed proof of the guest's run 43.179 s on the
+card: 16,575 times the serving time of M12's third machine, with the control, SP1's smallest compressed proof, at
+0.999 times that machine's (derived). That is over the goal of 10,000 times and under B's line of 20,000. Of the
+request's time 66.1 % was work on the CPUs: the witness, whose largest part is the uses of the tables' rows, and inside
+the card's passes the laying out of the inputs each lookup argument's leaves read; the card's own time was not taken
+apart from what waits for it. M16's projection put the witness and the work its bench did not time on the card, at
+the serving run's share of the card's peak rates; here that work ran on the CPUs, so the run does not test that
+assumption. The guest's gas at 2^28, in one tree an argument, measured 247,129,191 PGU with the input rows, 2.35
+times the plan's projection at that piece, which counted 14 arguments (derived).
+
+### What M21 found
+
+Milestone M21 proved the same request on one rented H200 with M20's code
+([`../research/runs/M21-card.md`](../research/runs/M21-card.md); `python3 -I model/m20_card.py`). The tensor proof is
+the L40S's file, byte for byte. The request took 444.427 s with the witness on 15 CPUs, and SP1's compressed proof
+41.334 s on the card: 47,538 times the benchmark's serving time of a reply on an H200, which is asserted and has no
+control here (derived). That is over B's line on this card; B's stop rule needs every card timed over it, and the L40S
+is under it, so it is not met. Of the request's time 68.1 % was work on the CPUs, as on the L40S: the card sets only
+part of a request's time while the witness and the lookups' inputs are laid out on the CPUs.
+
+### The shift of Quantise
+
+`SPEC-0003` caps the shift of Quantise at 30 (its sections 3 and 4.4). For a valid file of GPT-2 124M's sizes,
+whatever its gains, biases and tables, a row needs at most 28 (derived, `model/item14_plan.py`, from the bounds that
+`model/m1_products.py` works out: 28 after a LayerNorm, whose gains and biases may be any int32; 16 for the mix of
+product 3; 20 for GELU's output). The block's design (milestone M17) takes shifts up to 29, so the cap never acts, and
+Quantise's clamp acts only where a rounded value reaches 2^bits in magnitude.
+
+### The piece of an argument, on each machine
+
+The laptop holds 25.8 GB (25,769,803,776 bytes, measured; `sysctl -n hw.memsize`). With model/stage4_b.py's allowance
+of 96 bytes a lookup and its reserve of 4 GB it does not hold an argument of 2^28 lookups beside the cells. So the proof
+names its piece, a power of two up to 2^28, and the verifier lays the arguments out from it: one guest program verifies
+the proofs of every machine. The cards keep section 3's 2^28 and section 4's figures. The laptop proves with
+2^26 lookups an argument, the largest it holds, in 53 arguments where 2^28 makes 14. Its proof costs the guest 1.28 times a
+card's: 1.35 x 10^8 PGU (projected), 0.45 of D-024's line, a proof of 7.10 MB read by the guest. No multiple of serving uses the laptop's
+proof: the multiples are the cards'.
+
+### Memory
+
+| | Figure | Grade |
+|---|---|---|
+| A full request | 3,506,852,864 cells in 210 columns of 2^24; its codeword at rate 1/2 is 56.4 GB | derived (section 2) |
+| The slice at 1,024 positions | 5.89 GB resident at its peak (M15); since Q35, 7.08 GB resident and a footprint of 9.92 GB | measured |
+| The slice's prover | holds the whole proof at once: at its bytes a cell, a full request would hold 521 GB | derived |
+
+So the prover of a full request holds only what each phase needs (derived, `model/item14_plan.py`):
+
+| Held | Bytes | When |
+|---|---|---|
+| The cells, two bytes each | 7.01 GB | throughout |
+| SHA-256's state of each row of the codeword | 3.22 GB | while the columns are encoded and hashed, one at a time; a column is dropped once hashed |
+| The Merkle tree of the request, and that of the weights | 2.15 GB each | from the commitment to the openings |
+| One lookup argument, at 96 bytes a lookup (an assumption) | 6.44 GB at a piece of 2^26 | while it runs; the arguments run one after another |
+| A column encoded again | 0.54 GB | in the openings |
+
+The largest phase is a lookup argument: 17.8 GB with pieces of 2^26, of the 21.8 GB the laptop leaves beside the
+reserve. Milestone M17 found the reserve too small on the laptop as it is used: with the other programs it was
+running, the machine began to swap before one block's prover, which holds its whole proof at once, reached that much
+([`../research/runs/M17-block.md`](../research/runs/M17-block.md), the run at 256 positions). So M19 reads what the
+laptop leaves free before its run, and takes a piece and a way of holding the request that fit in it. On the cards section 2's sizes hold: an argument of 2^28 takes 25.8 GB, beside the cells' 7.0 GB, of the
+L40S's 48 GB and the H200's 141 GB. The laptop must not swap: M19's record reads the swap-outs of `vm_stat` before and
+after the run, and the process's peak footprint. If the laptop cannot hold a full request even so, the prover is
+changed again (column by column, or the cells held on disk), and the record says how.
+
+### The order
+
+| Milestone | What | Where | Exit test |
+|---|---|---|---|
+| M17 | one block of GPT-2 124M: block 0, with its weights and the activations the integer model gives on this repository's request, every operation of section 3 that a block has, at 16 positions and at the largest the slice's prover holds | the laptop | the block's output equal to the integer model's; verified natively and in SP1's executor; the tamper cases of its gadgets; the gas of the combined zero-checks beside section 4's price |
+| M18 | the whole model on the request of 16 + 16 tokens (`tests/requests/gpt2-16x16.txt`): the embedding, twelve blocks, the head and the arg-max; boxes; `R` of the whole file; the claim of build B | the laptop | items 1, 2 and 4 of the exit test below; verified natively and in SP1's executor |
+| M19 | item 14 on the laptop's CPU: the full request of 512 + 512 tokens (`tests/requests/gpt2-512x512.txt`) | the laptop | the exit test below, without SP1's proof |
+| M20 | item 14 on one L40S: the prover with the card's passes, SP1's proof of the guest's run | one rented machine, one L40S, at least 15 CPUs | the exit test below |
+| M21 | item 15 on one H200, the prover bound to 15 CPUs | one rented machine, one H200 | the exit test below |
+
+Each milestone has a record under `research/runs/`, its figures from a script under `model/`, an entry in
+`research/log.md` and a pull request.
+
+### The exit test of items 14 and 15
+
+1. **The reply.** The claim's reply is the 512 tokens of `tests/requests/gpt2-512x512.txt`, the reply today's GPT-2 124M
+   program proved (milestones M6 and M12), and the integer model gives it natively.
+2. **The claim.** The guest's public values begin with the claim of `SPEC-0001`, section 10, byte for byte: version 3,
+   build B's mode, `R` and the request. `R` is the root `tensor root` computes from the weights file.
+3. **Verified.** The tensor proof is accepted by its verifier natively and by the guest in SP1's executor, exit code 0.
+   On a card, SP1's compressed proof of the guest's run is made on the card, fetched, and verified on the laptop with
+   SP1's verifier as released (6.10.0).
+4. **The tamper cases.** Each is refused for its reason. They show that the changes tried were refused, and nothing
+   about changes that were not tried.
+5. **Times beside a control.** Each proving time stands beside a control made on the same machine in the same session:
+   on a card, SP1's smallest compressed proof, as in M16; on the laptop, M15's slice at 1,024 positions, proved again,
+   beside its four records.
+6. **Memory.** On the laptop, the peak footprint of the prover and no swap-out.
+7. **The figures.** From a script: on each card the multiple of serving, with the L40S's control or the H200's lack of
+   one; SP1's own part; the verifier's gas measured beside its projection, with its form (one tree an argument) and
+   its piece.
+
+The laptop's proof of a full request takes 17 minutes (projected: each phase of the slice's run at 1,024 positions after
+Q35, times what the full request has over the slice of the count it grows with), under the 4 hours a local run may
+take without the maintainer's decision.
+
+### Stop rules
+
+- B's (D-025), throughout: if GPT-2 124M's full request is over 20,000 times serving on every card timed, record it
+  and stop.
+- A reply that differs from today's program's: no card is rented until the cause is found and recorded.
+- A value the design does not allow, such as a cell at or over 2^16 or a saturation that the table of exceptions does
+  not hold: record it and stop. It is a finding against this note's design.
+- The laptop cannot prove the full request without swapping, even with pieces of 2^20: prove the largest request it
+  holds, record it, and ask the maintainer before a card is rented.
+- The card's passes do not give the CPU prover's proof after one fix on the machine: release the machine, fix the
+  passes on the laptop, and rent again only within the cap.
+- The next rental could take the total over the cap, or a change is needed in either recorded program (`crates/guest`,
+  `crates/guest-gemma3`, `crates/model`, `crates/gemma3`, `crates/claim`, `crates/check`): stop and ask.
+
+### The cap
+
+10 GPU-hours for items 14 and 15 together (the maintainer, 8 Dec 2026). Expected (projected): 1.29 GPU-hours on the L40S and
+1.87 GPU-hours on the H200, 3.2 GPU-hours in all. A run is taken as the hours M16's machine of that card was held for its run (its
+set-up, builds, bench and smallest proof), plus the laptop's time for the full request as an allowance for the proof,
+three attempts each: both are assumptions. The hours used are derived from each record's `MACHINE` lines by the
+milestone's script, and the total is checked against the cap before each rental.
