@@ -2422,3 +2422,106 @@ The roadmap's "Now", item 1. No program changed; nothing proved or rented.
 - **GPU-hours:** 0.347 billed (measured).
 - **Not:** the full request, a serving run or a multiple on this card; a figure for the card rather than this
   machine (machines with one card differed by up to 1.33 times on the control).
+
+## 7 Dec 2026: decision D-024, a laptop test first
+
+- D-024 (`plan/DECISIONS.md`): item 11 now (milestone M14, the prover gas of verifying a tensor proof inside the
+  guest, on the laptop), and its figure chooses how Stage 4 is built; item 9 moves to Next, reworded; Q25 to Q28 added
+  to `docs/05-open-questions.md`. Documents only, nothing measured; done in a private copy, published later.
+
+## 7 Dec 2026: milestone M14, the prover gas of verifying a tensor-style proof in SP1's guest
+
+Item 11 of `plan/ROADMAP.md` (D-024), on the laptop, on the branch `m14-verifier-gas-2026-12-07` from the commit of
+D-024 (`9ac1bdc`). Nothing rented, nothing proved, no existing crate or program changed, SP1 the pinned crates
+`=6.10.0`. The record is `research/runs/M14-exit-test.md`; the derived figures are `python3 -I model/m14_verifier.py`.
+No security claim.
+
+- **Done**: `spike/m14/`, a workspace of its own (a library shared by a guest and its host, 44 measurements, each two
+  runs in SP1's executor with gas on); `model/m14_verifier.py` with its tests (`tests/m14/`);
+  `scripts/m14-exit-test.sh`; section H20 of `research/evidence/sp1-findings.md` (SP1's WHIR and BaseFold verifiers,
+  their parameters and Merkle trees, read for what a verifier hashes).
+- **Found**: a Merkle level of Poseidon2 costs 97.48 PGU and of SHA-256 2,251.92; a sumcheck round over KoalaBear^4
+  with a transcript of Poseidon2 767.6 and 1,160.9 PGU (degree 2 and 3); an element of an inner product 194.369 PGU;
+  a byte of a proof hashed with Poseidon2 2.317 PGU (measured runs, differences derived). Added up for a full
+  request: 8.70 x 10^6 to 1.83 x 10^7 PGU for GPT-2 124M and 1.46 x 10^7 to 2.28 x 10^7 for Gemma 3 270M, under
+  3 x 10^8, the band of build B in D-024 (derived). Under two conditions, each of which alone goes over 10^9: two
+  openings a request rather than one a claim, and a model commitment fixed once per model rather than the SHA-256 of
+  the weights file hashed in every request (D-009).
+- **Incidents**: the script first refused the record's byte hashes by one call. The run without a proof still hashes
+  an empty input once, so the expectation is the difference of the two runs. The WHIR paper's server refused the
+  automated fetch; the opening costs were taken from SP1's source, and no figure of the paper is used.
+- **Open**: Q26 and Q27; how the model commitment is bound in build B (a change to SPEC-0001's claim); item 9's note.
+
+## 7 Dec 2026: decision D-025, build B of Stage 4 first
+
+- D-025 (`plan/DECISIONS.md`), after M14: build B of Stage 4 is built first, and Stage 3 and build A wait as the
+  fallback; B's stop rule and its three conditions (batched openings, the model commitment of Q29, a field that holds
+  the integer models' values exactly). `plan/ROADMAP.md`: item 9 into Now, narrowed to B; items 12 to 15, B's steps,
+  into Next; item 2 to Later. The direction for Q29 in `docs/05-open-questions.md`. Documents only, nothing measured;
+  done in a private copy, published later.
+
+## 7 Dec 2026: roadmap item 9, how build B of Stage 4 is built
+
+Item 9 of `plan/ROADMAP.md`, narrowed to build B by D-025, on the branch `item9-build-b-2026-12-08`. Documents and
+one script; nothing built, nothing rented, no existing crate or program changed. The note is
+`docs/07-stage4-build-b.md`; its figures are `python3 -I model/stage4_b.py`, whose `--check` holds the note to them.
+No security claim, and no figure of another system's speed.
+
+- **Done**: the note; `model/stage4_b.py` with its tests (`tests/stage4/`), in the first step of
+  `scripts/test-all.sh`; section 10 of `specs/SPEC-0001-claim.md`, "for build B"; the readings in
+  `research/evidence/stage4-b-readings.md` (eight provers, seven of them of model inference; seven papers; NVIDIA's
+  datasheets of the two cards), each idea taken credited by name in the note, each licence read; Q20 and Q25 to Q29
+  updated and Q30 to Q33 added in `docs/05-open-questions.md`.
+- **Decided**: Goldilocks, with challenges from its extension of degree 2. Of the three fields it alone holds every
+  value of both models as one element (24 of 24 and 16 of 16, against 2 and 2 for KoalaBear), and no integer of
+  either specification changes. A signed value is committed as the value plus 2^63 in four cells of 16 bits, each
+  with a range lookup, because a quotient and a remainder alone leave room: the modulus is about 2^24 times 2^40.
+  One commitment a request and one for the weights, Reed-Solomon at rate 1/2 in columns of 2^24 cells, rows hashed
+  with SHA-256 and the tree with Poseidon2, one opening each. Matrix products by Thaler's sumcheck with the results
+  never committed; everything else by zero-checks and one lookup argument a block. The model commitment of a claim
+  becomes `R`, the root of the weights' commitment. The first slice is milestone M15: product 5 of one block of
+  GPT-2 124M to the output of GELU, with fourteen tamper cases.
+- **Found**: 3,168,441,344 cells for GPT-2 124M's full request and 5,242,660,864 for Gemma 3 270M's, about 16 a
+  product result where M14 took 4. The verifier in the guest: 5.45 x 10^7 and 7.12 x 10^7 PGU (derived from M14's
+  unit costs), under 3 x 10^8 with every change tried; the field does not move it. SP1's own part of a request then
+  comes to 7.88 s for GPT-2 124M on M12's third machine, where M14's two figures gave 2.6 to 3.7 s (projected). The
+  tensor prover's time (projected; assumed work a cell, datasheet rates): 3.49 s for GPT-2 124M on an L40S if the
+  card ran at its datasheet rates, which no program does; under 10,000 times serving if the prover reaches about
+  1.4 % of them and over 20,000 times below about 0.7 %, on both cards. Over half of that time is the lookup
+  arguments, and most of it is memory traffic: the tensor cores stay nearly idle.
+- **Incidents**: the script first held a value that is never negative, the sum of squares of Gemma's norm, to the
+  limit of a signed one; and first left out the tables' own cells and the embedding's two sumchecks. The draft of
+  SPEC-0001's section first hashed `H` and `R` into one commitment; it was brought in line with D-025, where the
+  commitment is `R`. ePrint's server refused automated fetches, so its papers were read from Internet Archive
+  captures. The H200's datasheet prints its tensor-core rates with sparsity only; half is taken, an inference from
+  the H100's whitepaper.
+- **Open**: the share of a card's datasheet rates that a prover of this kind reaches (Q26), which the estimate
+  rests on and nothing here measured; Q27's alternatives; Q30 to Q33.
+
+## 7 Dec 2026: the integer lanes' rates of build B's estimate, from NVIDIA's table of instruction throughput
+
+`model/stage4_b.py` and the note it checks, `docs/07-stage4-build-b.md`, on the branch `card-rates-2026-12-08`.
+Nothing built, nothing measured, no crate or program changed.
+
+- **Why**: the estimate of section 7 took an integer instruction as one of the two operations of a single-precision
+  multiply-add, 128 results a clock cycle a multiprocessor for every kind of instruction. NVIDIA's table of
+  instruction throughput (CUDA C++ Best Practices Guide 13.5, section 12.1.1, Table 5) gives 128 only to 32-bit
+  integer additions; 64 to extended-precision additions, multiplies and multiply-adds, shifts and logical
+  operations; 32 to extended-precision multiply-adds; the same for the L40S (compute capability 8.9) and the H200
+  (9.0). Read 7 Dec 2026; the rows are quoted in `research/evidence/stage4-b-readings.md`, section 3.
+- **Done**: each kind of integer work runs at its own rows (`MIX`, assumptions): a Goldilocks multiplication is 24
+  instructions, 2 multiplies, 6 extended-precision multiply-adds and 16 extended-precision additions; SHA-256 is
+  the 2,296 operations a block of 64 bytes that FIPS 180-4 counts, where the script had 36 a byte. Each row's
+  figure is multiplied by the card's multiprocessors and clock: the L40S 142 at 2,520 MHz (an inference from the
+  Ada whitepaper, and a clock derived from the datasheet's single-precision rate, since the datasheet prints none),
+  the H200 132 at 1,980 MHz (the H100 SXM5's, an assumption). The script stops if these miss a datasheet's
+  single-precision rate by more than 0.5 %. All rates stay asserted.
+- **Found** (projected): the time at the peak rates goes from 3.49 to 4.30 s for GPT-2 124M on the L40S, from 5.62
+  to 6.92 s for Gemma 3 270M on the L40S, and from 1.37 to 2.48 s for GPT-2 124M on the H200, where the integer
+  lanes are now 79 % of it. At the serving run's share the multiples go from 5,726, 5,139 and 6,283 to 6,988, 6,273
+  and 10,759 times serving; the share that meets 10,000 times from about 1.4 % to 1.68 %, 1.82 % and 2.63 %. At its
+  best the estimate is 2,256 to 4,101 times serving: not over 20,000 times on both cards, so item 9's stop rule does
+  not fire. KoalaBear with the same cells now takes 3.48 s against 4.30 s, so it would be the cheaper field only
+  with fewer than 1.24 times the cells (1.23 before).
+- **Open**: how many instructions a Goldilocks multiplication and SHA-256 take on a card, which `MIX` assumes (Q26);
+  roadmap item 13 times them.

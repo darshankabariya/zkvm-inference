@@ -1,7 +1,11 @@
 # Roadmap
 
-**Last reviewed: 29 Nov 2026**, after milestone M13 and decision D-023: the release `v0.1.0` and going public come
-first, without the precompile of Stage 3; the precompile work follows, in public.
+**Last reviewed: 7 Dec 2026**, when item 9, the design note of build B, was done: item 12, B's first slice, can start.
+Earlier the same day, decision D-025: build B of Stage 4 comes first. Item 9 came into Now, narrowed to build B; items
+12 to 15, new, are B's steps; item 2, Stage 3, moved to Later as the fallback. Before that, the same day, decision
+D-024: a test on the laptop, item 11, comes first and chooses how Stage 4 is built; it was done that day (milestone
+M14). Before that, 29 Nov 2026, after milestone M13 and decision D-023: the release `v0.1.0` and going public come
+first, without the precompile of Stage 3.
 
 This is a research project. An item is here because of a measured result or an open question, and the order changes
 when a result changes what matters. The "Next" column of the table of stages in [`README.md`](../README.md) is a
@@ -33,19 +37,105 @@ repository is public; the exit test is in [`research/log.md`](../research/log.md
   until it does.
 - *GPU-hours cap:* 0. The proofs exist ([`research/runs/M12-full-requests.md`](../research/runs/M12-full-requests.md)).
 
+**11. The prover gas of verifying a tensor proof inside the guest, on the laptop** (D-024, 7 Dec 2026; milestone
+M14). **Done, 7 Dec 2026:** under 3 x 10^8 PGU for GPT-2 124M's full request with both opening costs, the band in which
+D-024 points to build B, on two conditions. The claims on each commitment must be reduced to one opening, and the
+guest must check a commitment of the weights fixed once per model, not the SHA-256 of the weights file for every
+request (each of the two alone goes over 10^9; Q29). Item 9's note takes both up. Record:
+[`research/runs/M14-exit-test.md`](../research/runs/M14-exit-test.md).
+- *Goal:* what it costs SP1's guest, in prover gas, to verify a proof of the tensor work made beside the zkVM
+  (Merkle openings, sumcheck rounds, field operations, reading the proof), and from those unit costs the gas of
+  verifying the whole of a full request of each model. It chooses how Stage 4 is built (D-024). It says nothing about
+  the soundness of any scheme.
+- *Exit test:* measured in SP1's executor with gas estimation on, each with its command, cycles and prover gas: a
+  Merkle path of depth 20 and of depth 24, with SHA-256 and with Poseidon2, each through the precompile the
+  repository already uses (D-009, D-011); one sumcheck round of degree 2 and of degree 3 with its transcript hashing,
+  as plain guest code, over the field 2^61 - 1 of the check, over KoalaBear with its degree-4 extension and over
+  Goldilocks with its degree-2 extension; an inner product of length 2^16 and of 2^20 against a vector of
+  challenges, over the same fields; reading a proof of 1 MB and of 16 MB, with and without hashing it. Then, in a
+  script under `model/`: the counts of claims, rounds and openings in the full request of each model, the gas of
+  verifying it for two opening costs, that gas against the gas of the full request and in seconds at the rate of
+  M12's third machine (projected), and the band of D-024 it falls in. The code in `spike/m14/`, a workspace of its
+  own; no existing crate changed; both programs and their keys unchanged. A record in `research/runs/`.
+- *Stop rule:* over 10^9 PGU for GPT-2 124M's full request with both opening costs: record it and stop; Stage 4 is
+  then build A (D-024). The unit costs not measured after 4 working days: record what was measured and stop. A
+  measurement that needs a change to an existing crate or a new precompile: record that as the finding and stop.
+- *GPU-hours cap:* 0.
+
+**9. Stage 4, build B: how the tensor proof is built** (D-025; [`docs/05-open-questions.md`](../docs/05-open-questions.md),
+Q20, Q25 to Q27 and Q29). Moved from Next on 7 Dec 2026 and narrowed to build B: item 11 chose between builds A and B
+by D-024's rule. **Done, 7 Dec 2026:** the note is [`docs/07-stage4-build-b.md`](../docs/07-stage4-build-b.md), its
+figures `python3 -I model/stage4_b.py`. Nothing is built. Decided: the field, Goldilocks, with every value of both
+models committed as cells of 16 bits so that each relation holds over the integers; the commitment, Reed-Solomon at
+rate 1/2, one for a request and one for the weights, each with one opening; how each operation of both models is
+proved; the model commitment ([`SPEC-0001`](../specs/SPEC-0001-claim.md), section 10); and the first slice,
+milestone M15, with its exit test, tamper cases and stop rules. The verifier in the guest comes to 5.45 x 10^7 PGU
+for GPT-2 124M and 7.12 x 10^7 for Gemma 3 270M (derived), under D-024's line. The tensor prover's time is
+projected, not measured: under 10,000 times serving if the prover reaches about 1.7 to 1.8 % of the L40S's peak
+rates and 2.6 % of the H200's, over 20,000 times below about 0.8 to 0.9 % and 1.3 % (the integer lanes' rates taken
+from NVIDIA's table of instruction throughput on 7 Dec 2026, after the item). No stop rule fired. Not decided: Q26
+and Q30 to Q33.
+- *Goal:* a design note that decides how build B is made, well enough that its first slice, item 12, can start when
+  the note is merged; and a first cost per card, to learn early if B cannot fit. Builds A (tensor tables inside
+  SP1's proof) and C (another zkVM's interface for calling an outside proof) stay short sections of it.
+- *Exit test:* the note, `docs/07-stage4-build-b.md`, its numbers from a script under `model/` that takes its counts
+  from `model/m14_verifier.py`. It settles:
+  - the field: how every identity the proof claims stays exact over the integers (D-025, condition 3), with the bound
+    of every value of both models derived by the script, and what the choice costs in the guest and on the card;
+  - the commitment scheme and its parameters, how the claims on a commitment are combined before one opening, and how
+    many commitments a request needs on each card;
+  - how every operation of both models is proved, and what stays plain guest code on SP1 as released, with its gas;
+  - the model commitment (Q29), and the claim of `SPEC-0001` as amended for build B;
+  - the card rule: work that grows with the model runs on the card as exact 8-bit integer matrix products or as
+    passes bound by memory speed, and the size of a piece follows the card's memory;
+  - a first estimate of the tensor prover's time on each card (Q26), from datasheet rates and operation counts,
+    projected, against 10,000 times serving;
+  - B's first slice, exactly.
+
+  It answers Q20, whether tensors live in the zkVM's memory or in a committed store outside it. Its input is item
+  11's figure.
+- *Stop rule:* if no field or scheme keeps the verifier under 3 x 10^8 PGU while staying exact over the integers,
+  record it and stop. If the estimate puts build B over 20,000 times serving on both cards even at its best, record
+  it and stop: the maintainer decides before item 12. If the cheaper answer leaves no general-purpose part, say so
+  and stop there. After 5 working days, record what is decided and what is not, and stop.
+- *GPU-hours cap:* 0 for the note.
+
 ## Next
 
-**2. The inner-product precompile of Stage 3, in a fork of SP1, in public** (D-023, which amends D-020).
-- *Goal:* the sums of the check as one table in SP1, and its measured gain on both full requests.
-- *Exit test:* a fork of SP1 with the table; both guest programs built with it, every sum the same as in the
-  programs of M12; the cycles and prover gas of both full requests in the fork's executor; then each full request
-  proved once with the fork and verified with the fork's verifier, beside a control on the same machine. Every
-  figure says it was made with the fork.
-- *Stop rule:* stop before any GPU work if the fork's executor shows less than 1.15 times less prover gas on both
-  full requests (the lower end of M13's projection, `python3 -I model/m13_precompile.py`), or if the fork does not
-  pass its tests after 10.5 working days (the upper end of the estimate in
-  [`docs/02-designs.md`](../docs/02-designs.md), "From design 2 to design 3").
-- *GPU-hours cap:* 6 (the estimate is 3 to 4).
+**12. Build B's first slice** (D-025; milestone M15).
+- *Goal:* one matrix product and one lookup at GPT-2 124M's shapes, proved on a CPU by a prover of this project and
+  verified in SP1's guest, with SP1 as released.
+- *Exit test:* set exactly by item 9's note ([`docs/07-stage4-build-b.md`](../docs/07-stage4-build-b.md), section
+  8). In outline: the proof made on the laptop; the guest verifies it in SP1's executor with gas estimation on; its
+  prover gas beside what M14's unit costs give for the same counts; tamper cases, each refused for its reason; a
+  record under `research/runs/`. No existing program or key changes.
+- *Stop rule:* set by item 9's note, section 8.
+- *GPU-hours cap:* 0.
+
+**13. Timings on a card for Q26** (D-025).
+- *Goal:* the time, on a card, of the kernels that the tensor prover's time rests on, so that item 9's estimate is
+  replaced by a projection from measurements. It can run beside item 12.
+- *Exit test:* each timing with its command, on one L40S and on one H200, each with the prover bound to 15 CPUs: an
+  exact 8-bit integer matrix product at the largest layer shapes of the two models, a commitment pass, a sumcheck
+  pass, and SP1's smallest compressed proof on the H200 (Q28). From them, by a script, the projected time of GPT-2
+  124M's full request on each card and its multiple of serving.
+- *Stop rule:* B's stop rule (D-025): if the timings project GPT-2 124M's full request at more than 20,000 times
+  serving on every card timed, record it and stop; the work returns to item 2 and build A.
+- *GPU-hours cap:* not set yet. The maintainer sets it, with the stated cost, before any rental.
+
+**14. Both full requests with build B** (D-025).
+- *Goal:* the full request of 512 + 512 tokens proved with build B: GPT-2 124M first, on a CPU and then with GPU
+  kernels; then Gemma 3 270M.
+- *Exit test:* not set yet; it follows from items 9, 12 and 13. It will hold at least: the reply of each model equal
+  to the one today's programs prove; the claim of `SPEC-0001` as amended for build B; each proof verified with SP1's
+  released verifier on a laptop; the tamper cases; each proving time beside a control on the same machine.
+- *Stop rule and cap:* set when item 13 is done; B's stop rule (D-025) holds throughout.
+
+**15. Build B measured on the benchmark's card** (D-024, "Cards").
+- *Goal:* both full requests proved on one H200 with the prover bound to 15 CPUs, and their multiples of the serving
+  time on that card.
+- *Exit test:* not set yet; it follows from item 14.
+- *Stop rule and cap:* set when item 14 is done.
 
 **3. A third model architecture** ([`ADDING-A-MODEL.md`](../ADDING-A-MODEL.md)).
 - *Goal:* show whether the two generic functions added to the check for the second model are enough for a third.
@@ -76,6 +166,22 @@ repository is public; the exit test is in [`research/log.md`](../research/log.md
 
 ## Later
 
+**2. The inner-product precompile of Stage 3, in a fork of SP1, in public: the fallback** (D-023, which amends D-020;
+D-025). Moved from Next on 7 Dec 2026.
+- *Goal:* the sums of the check as one table in SP1, and its measured gain on both full requests.
+- *Exit test:* a fork of SP1 with the table; both guest programs built with it, every sum the same as in the
+  programs of M12; the cycles and prover gas of both full requests in the fork's executor; then each full request
+  proved once with the fork and verified with the fork's verifier, beside a control on the same machine. Every
+  figure says it was made with the fork.
+- *Stop rule:* stop before any GPU work if the fork's executor shows less than 1.15 times less prover gas on both
+  full requests (the lower end of M13's projection, `python3 -I model/m13_precompile.py`), or if the fork does not
+  pass its tests after 10.5 working days (the upper end of the estimate in
+  [`docs/02-designs.md`](../docs/02-designs.md), "From design 2 to design 3").
+- *GPU-hours cap:* 6 (the estimate is 3 to 4).
+- *Reopen condition:* it resumes if build B stops: by B's stop rule (D-025), or by a stop rule of items 9 or 12 to
+  15. Build A of Stage 4 (D-024), tensor tables inside SP1's proof, starts from this fork and is the fallback with
+  it. Until then nothing of it is built.
+
 **6. A benchmark adapter.**
 - *Goal:* the inference-proofs benchmark can run this prover.
 - *Exit test:* first a list of what the adapter contract (RFC-0005, read at commit `dae2811`,
@@ -101,14 +207,6 @@ repository is public; the exit test is in [`research/log.md`](../research/log.md
 - *Stop rule:* after three machines without a property that predicts it, record the data and stop.
 - *GPU-hours cap:* 3.
 
-**9. Stage 4: where the tensors live** ([`docs/05-open-questions.md`](../docs/05-open-questions.md), Q20).
-- *Goal:* a design note that decides whether tensors stay in the zkVM's memory or in a committed store outside it;
-  the two estimates differ by about 40 times ([`docs/02-designs.md`](../docs/02-designs.md)).
-- *Exit test:* the note, with a cost per operation derived by a script under `model/`, and what it keeps of a
-  general-purpose zkVM.
-- *Stop rule:* if the cheaper answer leaves no general-purpose part, say so and stop there.
-- *GPU-hours cap:* 0 for the note.
-
 **10. Stage 4: larger models, one layer per proof** (Q23).
 - *Goal:* a model of the size the question is asked for, such as Llama 3.1 8B, one layer per proof.
 - *Exit test:* not set yet; it follows from item 9.
@@ -133,7 +231,7 @@ Smaller items, not scheduled, each with its reason in the record named:
 
 Nothing yet.
 
-## Done: milestones M0 to M13
+## Done: milestones M0 to M14
 
 The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`); see
 [`BUILD-PLAN.md`](BUILD-PLAN.md). Results are in [`RESULTS.md`](../RESULTS.md).
@@ -155,6 +253,7 @@ The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`)
 | M11 | Ready for strangers: README by stages, guides, licence | #22, #23 | [`M11-exit-test.md`](../research/runs/M11-exit-test.md) |
 | M12 | Stage 2 complete: the pass in blocks, batches, both models on one machine | #24, #25 | [`M12-exit-test.md`](../research/runs/M12-exit-test.md), [`M12-full-requests.md`](../research/runs/M12-full-requests.md) |
 | M13 | Stage 3 costed: SP1's 256-bit multiply-add measured, a table projected | #26, #27 | [`M13-exit-test.md`](../research/runs/M13-exit-test.md) |
+| M14 | Stage 4's laptop test: the prover gas of verifying a tensor proof in the guest (item 11, D-024) | in a private copy (D-024) | [`M14-exit-test.md`](../research/runs/M14-exit-test.md) |
 
 Also: #1 split research from planning; #14 the README made a short overview; #28 the README written for strangers
 (D-021, D-022); #29 the clean-up before going public; #30 the last edits before the release. Before the milestones: the baseline, designs and prior art were collected (20 Nov 2026) and one

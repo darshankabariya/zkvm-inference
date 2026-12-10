@@ -75,6 +75,7 @@ file was made must be able to follow it.
 | `programs/` | the two guest programs as built, each the file its `program.txt` records (`programs/README.md`) |
 | `patches/` | the patch to SP1's GPU server of M12, item 1: not SP1's code, applied on a rented machine only |
 | `spike/m0/` | the toolchain spike of M0; its own workspaces; nothing else depends on it |
+| `spike/m14/` | the pieces of a proof verifier measured in SP1's guest, for M14 (D-024); its own workspaces; nothing else depends on it |
 | `out/` | what converters and exit tests write; ignored, like `attachments/raw/` |
 
 The scripts under `model/` and the tests under `tests/` parse the records by their headings and tables (for example
@@ -156,8 +157,9 @@ machine.
 - `scripts/test-all.sh` runs every test; `--quick` skips what needs the downloaded models or a proof. Its first step
   runs every script under `model/` and both `--check`s.
 - The exit tests and runs of the milestones are under `scripts/` (`m0-exit-test.sh` to `m5-exit-test.sh`,
-  `m7-exit-test.sh`, `m10-exit-test.sh`, `m12-exit-test.sh`, `m13-runs.sh`; `BUILDING.md` lists them all); run them
-  on a clean tree, after `scripts/m1-setup.sh` and `scripts/m10-setup.sh`.
+  `m7-exit-test.sh`, `m10-exit-test.sh`, `m12-exit-test.sh`, `m13-runs.sh`, `m14-exit-test.sh`; `BUILDING.md` lists
+  them all); run them on a clean tree, after `scripts/m1-setup.sh` and `scripts/m10-setup.sh` (`m14-exit-test.sh`
+  needs neither).
 - `cargo test` in the top-level workspace runs with overflow checks; `(cd crates/sp1 && cargo test --release)` runs
   the guests on synthetic models; `(cd crates/verifier && cargo test --release)` and the same for
   `crates/verifier-gemma3`.

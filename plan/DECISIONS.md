@@ -352,6 +352,97 @@ release, in parallel with other items, in the public repository (`plan/ROADMAP.m
 - **Reopen if:** the release's proofs no longer verify at its tag, or a fork of SP1 turns out to be needed for
   something the release states.
 
+Amended by D-025: the work on Stage 3's table waits as the fallback.
+
+### D-024. A laptop test first, and how Stage 4 is built is chosen by it (7 Dec 2026)
+
+The work after the release goes in the order below, and a test on the laptop, roadmap item 11, chooses between two
+ways to build Stage 4 (`ROADMAP.md`).
+
+- **The order.**
+  1. Item 11, now: the prover gas of verifying a tensor proof inside a guest, measured in SP1's executor on the
+     laptop (milestone M14, 0 GPU-hours).
+  2. Then item 2, Stage 3, as D-023 has it, with item 9's note alongside it.
+  3. Then Stage 4, in steps: one matrix product and one lookup; both models end to end; GPU kernels; measured on the
+     benchmark's card.
+  4. Then larger models, one layer per proof (item 10).
+  5. Then the soundness argument, fidelity and an outside review.
+- **Two ways to build Stage 4.**
+  - *Build A:* design 4 as `../docs/02-designs.md` has it, tensor tables inside SP1's proof, in the fork of SP1 that
+    Stage 3 starts.
+  - *Build B:* a tensor proof made beside the zkVM by a prover of this project, which the guest verifies, with SP1 as
+    released.
+
+  Neither is a new idea: both are the "glue and coprocessor" pattern (`../docs/03-prior-art.md`).
+- **The rule.** Item 11 derives the prover gas of verifying GPT-2 124M's full request, for each of its two opening
+  costs:
+  - over 10^9 PGU with both: build A;
+  - under 3 x 10^8 PGU with both: build B;
+  - otherwise item 9's note decides, with A and B both costed per card.
+- **Why.** Build B rests on one number not measured yet, the prover gas of the verifier in the guest, and a laptop
+  measures it in days. Stage 3 stays first after it: it is decided (D-023), and it is the first piece of build A.
+- **Cards.** The published figures aim at the benchmark's card, one H200 with the prover bound to 15 CPUs. Daily work
+  runs on an L40S bound to 15 CPUs. Other cards appear in costings only.
+- **Not estimated yet:** what either build would cost per request. No security claim is made for either, and item 11
+  says nothing about the soundness of any scheme.
+- **Reopen if:** item 11's figure moves; Stage 4's first step finds a tensor prover too slow; or SP1 offers a way to
+  verify an outside proof in its recursion.
+
+This work was done in a private copy of the repository and published later, on the date of its merge. Amended by
+D-025.
+
+### D-025. Build B of Stage 4 first; Stage 3 and build A are the fallback (7 Dec 2026)
+
+After milestone M14 (`../research/runs/M14-exit-test.md`). Stage 4 is built as build B of D-024, a tensor proof made
+beside the zkVM by a prover of this project, which SP1's guest verifies, with SP1 as released; and it is built now,
+before Stage 3.
+
+- **This amends D-024 and D-023.** D-024 put Stage 3 second and Stage 4 third; D-023 had the work on Stage 3's table
+  follow the release. Stage 4's build B now comes first, and Stage 3 waits as the fallback. The rest of both stands:
+  the rule that chose between A and B, the cards, and that D-020's reasons are the case Stage 3 would test.
+- **The order** (`ROADMAP.md`).
+  1. Item 9, now: the design note, narrowed to build B (0 GPU-hours).
+  2. B's first slice, on the laptop: one matrix product and one lookup at GPT-2 124M's shapes, proved on a CPU by
+     this project's prover and verified in SP1's guest (milestone M15).
+  3. Timings on a card of the kernels that the tensor prover's time rests on, which can run beside step 2.
+  4. The full request of GPT-2 124M with build B, then of Gemma 3 270M; then both measured on the benchmark's card.
+  5. Then, as in D-024: larger models, one layer per proof; the soundness argument, fidelity and an outside review.
+- **Why.**
+  - *M14 passed B's gate.* Verifying GPT-2 124M's full request in the guest costs 8.70 x 10^6 to 1.83 x 10^7 PGU with
+    the two opening costs, under the 3 x 10^8 of D-024's rule (derived, `python3 -I model/m14_verifier.py`).
+  - *B needs no fork.* SP1 stays as released, and so does its verifier. A table inside SP1's proof changes SP1's
+    machine and the root that `sp1-verifier` hard-codes (D-019), so only a fork's verifier accepts its proofs.
+  - *Stage 3 cannot reach the goal.* Its best case is 1.17 to 1.46 times less prover gas on GPT-2 124M's full
+    request and 1.15 to 1.38 on Gemma 3 270M's, 63,800 and 80,500 times serving at best, against a target of 10,000
+    or less (projected at M13, D-020).
+  - *Stage 3's time goes to B instead:* 6.5 to 10.5 days on the laptop and 3 to 4 GPU-hours (the estimates of D-020).
+- **Stage 3 and build A are the fallback.** Neither is dropped. They resume if B stops: by the stop rule below, or
+  by a stop rule of one of B's items in the roadmap. Stage 3's exit test, stop rule and cap stay as they are
+  (`ROADMAP.md`, item 2).
+- **B's stop rule.** If timings on a card project GPT-2 124M's full request at more than 20,000 times the serving
+  time on every card timed, twice the target, the result is recorded, B stops, and the work returns to Stage 3 and
+  build A.
+- **Three conditions build B must meet.**
+  1. *Batched openings.* Every evaluation claim on a commitment is combined before one opening. With one opening a
+     claim the verifier costs 4.92 x 10^9 to 9.80 x 10^9 PGU for GPT-2 124M (derived, M14).
+  2. *The model commitment of Q29* (`../docs/05-open-questions.md`): a commitment of the weights fixed once per
+     model. Hashing the weights file with SHA-256 in the guest for every request, as D-009's check does, costs
+     1.80 x 10^9 PGU by itself for GPT-2 124M (projected, M14).
+  3. *A field that holds the integer model's values exactly.* `SPEC-0003` bounds every product result only by
+     2^31 - 1 in magnitude. That range is wider than the modulus of KoalaBear, 2^31 - 2^24 + 1, the field of M14's
+     main figure, and other values of the models are larger still. A wrong result that differs from the true one by
+     a multiple of the modulus would pass a check made in that field. The check of Stage 2 avoids this with the
+     field of 2^61 - 1 (`SPEC-0002`, sections 3 and 7). Item 9's note chooses how B keeps every claimed identity
+     exact over the integers.
+- **Not decided here:** the field, the commitment and its parameters, how each operation is proved, and what build
+  B costs per request. They are item 9's note. No security claim is made for build B, and M14 says nothing about the
+  soundness of any scheme.
+- **Reopen if:** B's stop rule fires; item 9's note finds no field or scheme that keeps the verifier under
+  3 x 10^8 PGU while staying exact over the integers; or SP1 offers a way to verify an outside proof in its
+  recursion, or to add a table without a fork.
+
+This work was done in this private copy of the repository and is published later, on the date of its merge.
+
 ## Pending
 
 | Id | Decision | Options | Needed by |

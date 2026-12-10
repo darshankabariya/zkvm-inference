@@ -1,0 +1,14 @@
+# Milestone M14 (roadmap item 11, decision D-024): the prover gas that SP1's guest spends on the pieces
+# of a verifier of a proof made beside the zkVM. Later milestones do not depend on this workspace,
+# and nothing else in the repository does either.
+#
+# The guest (spike/m14/guest) is a separate workspace with its own lockfile, as in SP1's project
+# template and in spike/m0: it is compiled for RISC-V by the Succinct toolchain and patches `sha2`,
+# and that patch must not reach the host, whose unpatched `sha2` is the native reference.
+[workspace]
+members = ["verify", "host"]
+exclude = ["guest"]
+resolver = "2"
+
+[profile.release]
+opt-level = 3

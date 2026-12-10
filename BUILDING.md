@@ -5,7 +5,7 @@ short overview is [`README.md`](README.md); every measured table is in [`RESULTS
 operator would run is in [`INTEGRATION.md`](INTEGRATION.md), and how a model is added in
 [`ADDING-A-MODEL.md`](ADDING-A-MODEL.md). Until 24 Nov 2026 these sections were part of `README.md`; they were
 moved here unchanged, so records written before that date that cite `README.md`, "Set up" or "Set up, M5", mean
-the sections of those names below. The work was done in numbered milestones, M0 to M13, and this file and the
+the sections of those names below. The work was done in numbered milestones, M0 to M14, and this file and the
 records name them; the table of milestones is at the end of `RESULTS.md`.
 
 The fastest thing to try needs none of the set-up below: `scripts/verify-release.sh` verifies two real proofs
@@ -52,11 +52,17 @@ model/           the cost model: model.py (baseline), designs.py (design estimat
                  one machine: the control, the two GPU servers, a batch of eight, the full requests),
                  m13_precompile.py (milestone M13: SP1's 256-bit multiply-add in place of the check's sums,
                  and the projection for a dedicated inner-product table; with --sp1 DIR it counts SP1's key
-                 files), adapter_rehearsal.py (the benchmark adapter's rehearsal on one H200, item 6 of
-                 the roadmap: its GPU-hours, from its record), rtx_pro_6000.py (GPT-2 124M's control on
-                 one RTX PRO 6000 beside machine 3 of M12: times, permits, the gate), public.py
-                 (the figures that README.md and INTEGRATION.md state, each from a record) and figures.py
-                 (the four figures of README.md, drawn from those)
+                 files), m14_verifier.py (milestone M14: the unit costs of the pieces of a proof verifier
+                 in SP1's guest, from the record of its runs, and the gas of verifying a full request of
+                 each model, for two opening costs), stage4_b.py (roadmap item 9: build B of Stage 4,
+                 the bounds of every value against three fields, the cells and lookups of a request,
+                 the commitment on each card, the verifier's gas from M14's unit costs, a projected
+                 time on each card, and the first slice; --check holds docs/07-stage4-build-b.md to
+                 it), adapter_rehearsal.py (the benchmark adapter's
+                 rehearsal on one H200, item 6 of the roadmap: its GPU-hours, from its record),
+                 rtx_pro_6000.py (GPT-2 124M's control on one RTX PRO 6000 beside machine 3 of M12: times,
+                 permits, the gate), public.py (the figures that README.md and INTEGRATION.md state, each
+                 from a record) and figures.py (the four figures of README.md, drawn from those)
 convert/         milestone M1, Python: converter from the published GPT-2 weights to the integer weights
                  file, NumPy reference of the integer forward pass, float reference, fidelity report;
                  since M3 also the check of the matrix products a second time in Python, as a test oracle;
@@ -88,11 +94,16 @@ tests/           data for the tests of the integer GPT-2 and of the check: the p
                  m5/, the tests of the scripts of M5, and serving/, those of model/serving.py (see
                  tests/README.md); since M10 the same kinds of data for the second architecture, each
                  file with gemma3 in its name; since M12 seven more requests of 16 + 16 tokens and a
-                 second request of 512 + 512 tokens for each model, for the batches
+                 second request of 512 + 512 tokens for each model, for the batches; m13/, m14/ and
+                 stage4/, the tests of model/m13_precompile.py, model/m14_verifier.py and
+                 model/stage4_b.py
 patches/         since M12: the patch to SP1's GPU server that the rented machine applies to SP1's source
                  before it builds the server (the file's first lines say what it changes and under
                  which licence SP1 is released); nothing here is built from it
 spike/m0/        milestone M0: throwaway SP1 guest and host programs for the toolchain spike
+spike/m14/       milestone M14: a guest and its host that measure the pieces of a proof verifier (Merkle
+                 paths, sumcheck rounds, inner products, reading a proof) in SP1's executor, and a library
+                 that both share; its own workspaces, like spike/m0; nothing else depends on it
 scripts/         test-all.sh runs every test; m0-exit-test.sh, m1-exit-test.sh, m2-exit-test.sh,
                  m3-exit-test.sh, m4-exit-test.sh, m5-exit-test.sh (part A of M5), m7-exit-test.sh and
                  m10-exit-test.sh (part A of M10) are the exit tests of the milestones; m7-runs.sh and
@@ -114,7 +125,8 @@ scripts/         test-all.sh runs every test; m0-exit-test.sh, m1-exit-test.sh, 
                  and m12-verify.sh (verifies here every proof of that archive, the batches and the
                  control included, and requires the changed cases of each to be refused); for milestone
                  M13, m13-runs.sh (both guests with SP1's 256-bit multiply-add and with its self-test, in
-                 SP1's executor beside the recorded programs)
+                 SP1's executor beside the recorded programs); for milestone M14, m14-exit-test.sh (the
+                 build and tests of spike/m14, its 44 measurements and model/m14_verifier.py on them)
 research/        log of what was done, evidence files with quotes from primary sources, and runs/,
                  the transcripts of milestone exit tests and of the serving run
 attachments/     local copies of fetched pages and the downloaded files of GPT-2 and of Gemma 3; not
@@ -133,8 +145,8 @@ without `sudo`.
 |---|---|---|
 | Python 3 | the cost model | any recent version; the scripts use only the standard library |
 | Rust, with `rustup` | all Rust code | https://rustup.rs ; SP1 6.10.0 needs Rust 1.91.1 or newer |
-| SP1 toolchain 6.10.0 | `spike/m0`; the guest of `crates/guest` and `crates/sp1`, which runs and proves it. Not for `crates/verifier`; not for `crates/sp1` either when it is built with the tracked programs (`programs/README.md`) | `curl -L https://sp1up.succinct.xyz \| bash`, then `sp1up --version v6.10.0` |
-| `protoc` | building SP1's crates, for `spike/m0` and for `crates/sp1` | `scripts/install-protoc.sh`, or any `protoc` on your `PATH` |
+| SP1 toolchain 6.10.0 | `spike/m0` and `spike/m14`; the guest of `crates/guest` and `crates/sp1`, which runs and proves it. Not for `crates/verifier`; not for `crates/sp1` either when it is built with the tracked programs (`programs/README.md`) | `curl -L https://sp1up.succinct.xyz \| bash`, then `sp1up --version v6.10.0` |
+| `protoc` | building SP1's crates, for `spike/m0`, `spike/m14` and `crates/sp1` | `scripts/install-protoc.sh`, or any `protoc` on your `PATH` |
 | `uv` | the Python environment of `convert/` | https://docs.astral.sh/uv/getting-started/installation/ |
 | Python environment, GPT-2 124M, the integer weights file | the integer GPT-2 | `scripts/m1-setup.sh`; with `--env-only` it makes the environment with NumPy alone, which is enough for `scripts/test-all.sh --quick` |
 | Gemma 3 270M, its integer weights file | the second architecture (milestone M10); not needed for `scripts/test-all.sh --quick` | `scripts/m10-setup.sh`, after reading the paragraph on it below: the model has its own terms |
@@ -338,6 +350,7 @@ scripts/m12-exit-test.sh       # the exit test of part A of milestone M12 on its
 scripts/m12-runs.sh            # each model alone and in batches in SP1's executor, with the two orders of the pass compared on every weight matrix
 scripts/m12-verify.sh RESULTS --baseline FOLDER  # part B of milestone M12: every proof of the machine's archive verified here, with a clone of commit 69d6616 for the proofs of the control
 scripts/m13-runs.sh            # milestone M13: both guests built with the 256-bit multiply-add and with its self-test, run in SP1's executor beside the recorded programs, which it builds again (about an hour; needs both set-ups)
+scripts/m14-exit-test.sh       # the exit test of milestone M14 on its own: the pieces of a proof verifier in SP1's executor, and the gas of verifying a full request derived from them (19 s once built, research/runs/M14-exit-test.md; needs no model)
 scripts/verify-release.sh      # the two proofs published with the release v0.1.0 ("Verify the published proofs")
 scripts/m5-gpu-verify.sh PROOF # part B of milestone M5: verifies a proof made on a GPU machine, and refuses changed copies
 M5_CHANGED=out/m6/gpu-changed scripts/m5-gpu-verify.sh out/m6/gpu/gpu-512x512-20261123T111732Z.proof tests/requests/gpt2-512x512.txt
@@ -359,7 +372,8 @@ it is not a test and takes about 11 minutes and 12 GB of memory (measured: 653 s
 footprint of 11.98 GB for its largest run; `research/runs/M3-exit-test.md`, section 4).
 
 `test-all.sh` runs the cost-model scripts, the kernel test in `model/kernels`, the field-arithmetic unit
-tests and the host-side checks of `spike/m0` (guest results against native values at small sizes); then the
+tests and the host-side checks of `spike/m0` (guest results against native values at small sizes) and of
+`spike/m14` (its fields, transcripts and Merkle paths; every mode of its guest at small sizes); then the
 tests of the integer GPT-2 that need no download: the NumPy reference and the Rust crates against test
 vectors for each primitive and against three small synthetic models, on every logit, the encoding of a
 claim and the native reference of a request, the check of the matrix products against vectors made with
@@ -439,8 +453,9 @@ research/runs/M8-exit-test.md` print the figures derived from the record.
 Measured on an Apple M4 Pro with 24 GB of memory, in fresh clones, one run each
 (`research/runs/M5-exit-test.md`, part A, sections 2, 4 and 6; the memory figures in GB are derived,
 `python3 -I model/m5_proof.py`). Part B of M5 added tests to `--quick`; with them it took 196.69 s in a clone
-of which a part had been built before (measured; part B, section B6). The rows of `--quick` below are those of
-part A:
+of which a part had been built before (measured; part B, section B6). Since milestone M14 the suite also builds and
+tests `spike/m14`, which compiles the SP1 SDK once more on a first run; the rows below were measured before. The rows
+of `--quick` below are those of part A:
 
 | Run | Wall time | Largest process, resident memory |
 |---|---|---|
@@ -502,6 +517,8 @@ python3 -I model/m12_stage2.py      # milestone M12: one request against a batch
 python3 -I model/m12_stage2.py --touched  # what milestone M12 touched, by area, from git diff --numstat
 python3 -I model/m12_stage2.py --proofs   # the proofs of milestone M12 on its one machine: the control, the two GPU servers, a batch of eight, the full requests
 python3 -I model/m13_precompile.py  # milestone M13: SP1's 256-bit multiply-add in place of the check's sums, and the projection for a dedicated table (RESULTS.md)
+python3 -I model/m14_verifier.py   # milestone M14: the unit costs of a proof verifier in SP1's guest, and the gas of verifying a full request of each model (RESULTS.md, docs/02)
+python3 -I model/stage4_b.py       # roadmap item 9, build B of Stage 4: the field, the cells, the commitment, the verifier's gas, a projected time on each card, the first slice (docs/07); --check holds that note to it
 python3 -I model/adapter_rehearsal.py  # the benchmark adapter's rehearsal on one H200: GPU-hours of the prove and of item 6's starts (research/runs/adapter-rehearsal.md)
 python3 -I model/rtx_pro_6000.py   # GPT-2 124M on one RTX PRO 6000 beside machine 3 of M12: the control, its GPU permits, the gate (research/runs/rtx-pro-6000-gpt2.md)
 python3 -I model/public.py --check  # the figures of README.md and INTEGRATION.md, each from a record, and that they stand there

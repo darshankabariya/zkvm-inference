@@ -38,6 +38,7 @@ jobs:
             target
             model/kernels/target
             spike/m0/target
+            spike/m14/target
             crates/verifier/target
             crates/verifier-gemma3/target
           key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
@@ -50,7 +51,8 @@ jobs:
             "model/m3_checked.py --project" "model/m4_tamper.py" "model/m4_tamper.py --control" "model/m5_proof.py" \
             "model/serving.py" "model/m7_guest.py" "model/m10_gemma3.py" "model/m10_gemma3.py --runs" \
             "model/m10_gemma3.py --tamper" "model/m10_touched.py" "model/m12_stage2.py" "model/m12_stage2.py --touched" \
-            "model/m12_stage2.py --proofs" "model/m13_precompile.py" "model/adapter_rehearsal.py" "model/public.py --check" \
+            "model/m12_stage2.py --proofs" "model/m13_precompile.py" "model/m14_verifier.py" "model/adapter_rehearsal.py" \
+            "model/public.py --check" \
             "model/figures.py --check"; do
             echo "python3 -I $c"
             python3 -I $c >/dev/null
@@ -59,8 +61,10 @@ jobs:
       - name: "Step 2: the packed kernel equals the plain loop"
         run: cd model/kernels && cargo test --release
 
-      - name: "Step 3: field arithmetic modulo 2^61 - 1"
-        run: cd spike/m0 && cargo test --release -p m0-field
+      - name: "Step 3: field arithmetic modulo 2^61 - 1; the fields, transcripts and Merkle paths of M14"
+        run: |
+          (cd spike/m0 && cargo test --release -p m0-field)
+          (cd spike/m14 && cargo test --release -p m14-verify)
 
       - name: "Step 5: the integer models in Python (NumPy only)"
         run: |
@@ -90,5 +94,6 @@ jobs:
           python3 -I tests/m5/test_m5_proof.py
           python3 -I tests/m5/test_m12_proofs.py
           python3 -I tests/m13/test_m13_precompile.py
+          python3 -I tests/m14/test_m14_verifier.py
           python3 -I tests/serving/test_serving.py
           python3 -I tests/programs/test_programs.py

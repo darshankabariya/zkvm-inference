@@ -1,0 +1,37 @@
+# The SP1 guest program of milestone M14: one program for every measurement, chosen by the first
+# value of its input (src/main.rs). Compiled for riscv64im-succinct-zkvm-elf by the build script of
+# ../host (sp1-build). A workspace of its own, with its own lockfile: it patches `sha2` to reach SP1's
+# SHA-256 precompiles, and that patch must not reach the host (see ../Cargo.toml).
+#
+# ../verify is reached through the link `verify` in this folder, not by the path `../verify`, as
+# crates/guest reaches the crates it uses: a package outside the guest's workspace gets from cargo a
+# hash that depends on the folder of the checkout, the compiler writes it into the program, and SP1's
+# prover gas depends on where the code lies (research/evidence/sp1-findings.md, section H10).
+[workspace]
+
+[package]
+name = "m14-guest"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[[bin]]
+name = "m14-guest"
+path = "src/main.rs"
+
+[dependencies]
+sp1-zkvm = "=6.10.0"
+sha2 = "=0.10.9"
+m14-verify = { path = "verify" }
+
+# SHA-256 through SP1's precompiles, as SP1's documentation describes for version 6.10.0
+# (https://docs.succinct.xyz/docs/sp1/optimizing-programs/precompiles, read 21 Nov 2026):
+# the patched crate issues SHA_EXTEND and SHA_COMPRESS syscalls instead of hashing in software.
+[patch.crates-io]
+sha2 = { git = "https://github.com/sp1-patches/RustCrypto-hashes", package = "sha2", tag = "patch-sha2-0.10.9-sp1-6.10.0" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
