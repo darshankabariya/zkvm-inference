@@ -1,0 +1,150 @@
+//! The linear layer's witness (`tensor_model::ops::linear`): an activation's quantisation, a product with an int8
+//! matrix, its output as the products' outputs, and the queries', keys' and values' requantisation.
+use intgpt2_model::consts as spec;
+use intgpt2_model::prim::bitlen;
+use intgpt2_model::product::linear_rows;
+use intgpt2_model::weights::Layer;
+use intgpt2_model::Model as IntModel;
+use rayon::prelude::*;
+use tensor_full::block::{self as fb, prod, qkv, qrow};
+use tensor_model::gpt2::{bd, Model};
+use tensor_verify::field::Gl;
+use crate::store::zeros;
+
+#[allow(unused_imports)]
+use crate::witness::*;
+
+/// The columns of Quantise in a domain of elements.
+#[derive(Clone, Copy)]
+pub(crate) struct QCols {
+    pub(crate) uq: usize,
+    pub(crate) cell: usize,
+    pub(crate) f: usize,
+    pub(crate) mark: usize,
+    pub(crate) mv: usize,
+}
+
+/// Quantise of row `t` (`SPEC-0003`, 4.4): `vals` the row's `n` values. Writes the elements' cells in domain
+/// `del` (row `t` at places `j + 2^width_log t`) and the row's in domain `drow`, whose next product's shift is
+/// `k`; returns the activations and the shift.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn quantise(w: &mut Wr, drow: usize, del: usize, q: QCols, t: usize, width_log: u32, vals: &[i64], bits: u32, k: u32) -> (Vec<i64>, u32) {
+    let n = vals.len();
+    let mx = vals.iter().map(|v| v.unsigned_abs()).max().unwrap_or(0);
+    let s = bitlen(mx).saturating_sub(bits).min(spec::SHIFT_CAP);
+    assert!(s as u64 <= fb::S_MAX, "witness: a row needs a shift of {s}, above {}", fb::S_MAX);
+    let mark = vals.iter().position(|v| v.unsigned_abs() == mx).expect("a row has a largest value");
+    let sign: i64 = if vals[mark] < 0 { -1 } else { 1 };
+    let amax = (1i64 << bits) - 1;
+    let mut acts = Vec::with_capacity(n);
+    for (j, &v) in vals.iter().enumerate() {
+        let at = j + (t << width_log);
+        let out = w.round(del, q.uq, at, v as i128, s);
+        assert!(out.abs() <= 1 << bits, "witness: Quantise beyond its bound");
+        let (a, fl) = clamp(out, amax);
+        w.set(del, q.cell, at, a + amax);
+        w.set(del, q.f, at, fl);
+        w.set(del, q.mark, at, (j == mark) as i64);
+        w.set(del, q.mv, at, if j == mark { v } else { 0 });
+        acts.push(a);
+    }
+    w.setu(drow, qrow::S, t, s as u64);
+    w.row(drow, qrow::G, t, s);
+    w.setu(drow, qrow::LIM, t, fb::S_MAX - s as u64);
+    w.set(drow, qrow::SG, t, sign);
+    w.cells(drow, qrow::LB, t, sign as i128 * vals[mark] as i128 - ((1i128 << bits) * half_of(s)), &qrow::LB_W);
+    w.setu(drow, qrow::SN, t, (k - s) as u64);
+    w.row(drow, qrow::GN, t, k - s);
+    (acts, s)
+}
+
+/// The sizes of a row's entries summed, below which crates/model's 32-bit rows give the row's sums as they are: a
+/// weight is at most 128 in size, so no sum of such a row, whole or partial, reaches 2^31.
+pub(crate) const ROW_32: u64 = 1 << 24;
+
+/// `y[t][o] = sum_i w[o][i] a[t][i]`, `w` int8 of `rows` outputs and `n` inputs, as crates/model's
+/// `linear_rows`, and by it where 32 bits hold the row's sums ([`ROW_32`], milestone M26: the compiler makes
+/// vector instructions of its loop and not of the 64-bit one); the 64-bit sums otherwise. The same integers
+/// either way.
+pub(crate) fn linear(w: &[u8], rows: usize, n: usize, a: &[i64]) -> Vec<i64> {
+    let tn = a.len() / n;
+    let mut y = vec![0i64; tn * rows];
+    y.par_chunks_mut(rows).enumerate().for_each_init(
+        || (vec![0i32; n], vec![0i32; rows]),
+        |(a32, y32), (t, yr)| {
+            let ar = &a[t * n..(t + 1) * n];
+            if ar.iter().map(|v| v.unsigned_abs()).sum::<u64>() < ROW_32 {
+                for (dst, &v) in a32.iter_mut().zip(ar) {
+                    *dst = v as i32;
+                }
+                linear_rows(w, rows, n, a32, y32);
+                for (dst, &v) in yr.iter_mut().zip(y32.iter()) {
+                    *dst = v as i64;
+                }
+            } else {
+                linear_wide(w, n, ar, yr);
+            }
+        },
+    );
+    y
+}
+
+/// A row of [`linear`] in 64 bits.
+pub(crate) fn linear_wide(w: &[u8], n: usize, ar: &[i64], yr: &mut [i64]) {
+    for (o, dst) in yr.iter_mut().enumerate() {
+        let wr = &w[o * n..(o + 1) * n];
+        *dst = wr.iter().zip(ar).map(|(&wv, &av)| wv as i8 as i64 * av).sum();
+    }
+}
+
+/// A product's output over its domain's places: entry `(j, t)` at `j + 2^width_log t`, zero beyond `n`.
+pub(crate) fn y_seg(y: &[i64], n: usize, width_log: u32, tn: usize) -> Vec<Gl> {
+    let mut out = zeros(tn << width_log);
+    for t in 0..tn {
+        for j in 0..n {
+            out[j + (t << width_log)] = Gl::from_i64(y[t * n + j]);
+        }
+    }
+    out
+}
+
+/// Steps 3, 4 and 5 of block `l` (`SPEC-0003`, 4.4): product 1, the queries, keys and values of the first norm's
+/// output `a1` (its rows' shifts `s1`), requantised, biased and clamped. Returns the three, each over `(j, t)`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn qkv(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, a1: &[i64], s1: &[u32], ys: &mut Outs) -> Vec<Vec<i64>> {
+    let s = &tm.sizes;
+    let layer: &Layer = &im.w.layers[l];
+    let dm = &tm.at.blocks[l];
+    let pr = &tm.at.bprod[l];
+    let lt = tm.dims.log_t;
+    let bdims = s.block(lt, 0);
+    let dl = s.d_log();
+    let (tn, d) = (1usize << lt, s.d);
+    let qkm = bdims.qk_max() as i64;
+    // 3, 4, 5. Product 1: the queries, keys and values, requantised, biased and clamped.
+    let y = linear(layer.attn_w, 3 * d, d, &a1);
+    let mut qkv_vals: Vec<Vec<i64>> = Vec::with_capacity(3);
+    for which in 0..3 {
+        let dd = dm[bd::Q + which];
+        let bound = if which == 2 { spec::V_MAX } else { qkm };
+        let (m, bias) = (&layer.attn_m[which * d..(which + 1) * d], &layer.attn_b[which * d..(which + 1) * d]);
+        let mut yv_all = vec![0i64; tn * d];
+        let mut vals = vec![0i64; tn << dl];
+        for t in 0..tn {
+            let sn = layer.attn_k - s1[t];
+            for j in 0..d {
+                let at = j + (t << dl);
+                let yv = y[t * 3 * d + which * d + j];
+                yv_all[t * d + j] = yv;
+                let r = w.round(dd, qkv::U, at, yv as i128 * m[j] as i128, sn) + bias[j] as i64;
+                let (o, fl) = clamp(r, bound);
+                w.set(dd, qkv::CELL, at, o + bound);
+                w.set(dd, qkv::F, at, fl);
+                vals[at] = o;
+            }
+        }
+        ys.push((pr[prod::Q + which], y_seg(&yv_all, d, dl, tn)));
+        qkv_vals.push(vals);
+    }
+    qkv_vals
+}

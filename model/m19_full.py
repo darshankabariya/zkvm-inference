@@ -24,7 +24,8 @@ What it checks and derives, in this order:
    swap-out fails here.
 6. The guest on the full request: exit code 0 at every stage; the public values, which must be the claim's bytes of
    SPEC-0001, section 10, as this script encodes them again from the request file and R, then C and the model's nine
-   sizes; its prover gas by stage, and in all with the input rows SP1's report leaves out (derived, as
+   sizes (from milestone M28 on, the SHA-256 of GPT-2 124M's description, descriptions/gpt2-124m.txt); its prover
+   gas by stage, and in all with the input rows SP1's report leaves out (derived, as
    model/m15_slice.py adds them), beside the plan's projection at the same piece; the form of the lookup arguments
    (one tree an argument, Q35, a domain whose lookups are more than a piece cut across arguments) and the piece,
    which the gas depends on; SP1's own part at M12's rate (projected: a time of M12's third machine, set beside no
@@ -32,13 +33,14 @@ What it checks and derives, in this order:
    measured it for one block).
 7. M18's request at the piece that cuts the logits: accepted natively and by the guest, with the claim's bytes.
 8. The tamper cases: each refused natively and in the guest with exit code 1, no public values, and its file and
-   message word for word.
+   message word for word: 47, and 50 from milestone M28 on (three of the description).
 
 Grades: the times, the memory, the swap-outs and the gas are measured; the sums, the ratios and the counts are
 derived; the plan's figures and SP1's own part are projected. No security claim: a refused tamper case shows that
 this change was refused, and nothing about changes that were not tried. The CPU prover's times predict no GPU, and
 nothing here compares the speed of two provers. Only GPT-2 124M (the maintainer's decision of 8 Dec 2026).
 """
+import hashlib
 import importlib.util
 import math
 import os
@@ -73,6 +75,7 @@ PIECE_MAX = 28                    # the most lookups an argument takes (crates/t
 CONTROL_T = 1024                  # the control: M15's slice at 1,024 positions
 STAGES = M18.STAGES
 CASES = 47                        # crates/tensor/model-prove/src/tamper.rs, as crates/tensor-host/tests/model.rs holds it
+CASES_DESCRIBED = 50              # the same since milestone M28: three more, of the model's description
 DOMAINS = M18.DOMAINS
 SIZES = M18.SIZES
 MACHINE = M18.MACHINE
@@ -87,6 +90,7 @@ PLAN_PHASES = (("witness", ("witness",)), ("commitment of the request", ("commit
                ("matrix product", ("products",)), ("batching", ("batching",)),
                ("opening of the request", ("opening of the request",)), ("opening of R", ("opening of R",)))
 
+DESCRIPTION = os.path.join(ROOT, "descriptions", "gpt2-124m.txt")   # GPT-2 124M's description (milestone M28)
 RE_PAIR = M18.RE_PAIR
 RE_USAGE = M18.RE_USAGE
 RE_REAL = M18.RE_REAL
@@ -176,6 +180,27 @@ def parse(path):
     return rec
 
 
+def description():
+    """GPT-2 124M's description: (its SHA-256 in hexadecimal, its length in bytes)."""
+    with open(DESCRIPTION, "rb") as f:
+        text = f.read()
+    return hashlib.sha256(text).hexdigest(), len(text)
+
+
+def described(rec):
+    """Whether the record's guest reads the model's description and commits its SHA-256 (milestone M28 on), where
+    the guests of M18 to M27 read and committed the nine sizes."""
+    return any("description_sha256" in p for p in rec["public"].values())
+
+
+def third_value(rec, key):
+    """The guest's third public value: the description's SHA-256 (M28 on) or the nine sizes, as bytes."""
+    pub = rec["public"][key]
+    if "description_sha256" in pub:
+        return bytes.fromhex(pub["description_sha256"])
+    return b"".join(x.to_bytes(8, "little") for x in SIZES)
+
+
 def swapped(rec, run):
     """Bytes the machine swapped out over a run (measured: its swap-outs, times a page)."""
     return M18.swapped(rec, run)
@@ -209,9 +234,12 @@ def check_request(rec, key, r_hex, q, fail):
         fail(f"the guest on {t} positions: not every stage ran with exit code 0")
     if any(int(g["public_values_bytes"]) != 0 for g in stages[:-1]):
         fail(f"the guest on {t} positions committed values before its last stage")
-    want = M18.claim_bytes(r_hex, q) + bytes.fromhex(c["C"]) + b"".join(x.to_bytes(8, "little") for x in SIZES)
+    want = M18.claim_bytes(r_hex, q) + bytes.fromhex(c["C"]) + third_value(rec, key)
     if bytes.fromhex(rec["public"][key]["public_values"]) != want:
-        fail(f"the guest's public values on {t} positions are not the claim, C and the sizes")
+        fail(f"the guest's public values on {t} positions are not the claim, C and the sizes or the description's "
+             f"SHA-256")
+    if "description_sha256" in rec["public"][key] and rec["public"][key]["description_sha256"] != description()[0]:
+        fail(f"the description the guest read on {t} positions is not GPT-2 124M's ({os.path.relpath(DESCRIPTION, ROOT)})")
     if int(c["claim_bytes"]) != len(M18.claim_bytes(r_hex, q)):
         fail("the claim's bytes are not of the length SPEC-0001's section 10 gives")
     args = arguments(rec, key)
@@ -273,8 +301,9 @@ def check(rec, path):
     if not totals or "refused" not in totals[-1]:
         fail("no total of the tamper cases")
     made, refused = int(totals[-1]["made"]), int(totals[-1]["refused"])
-    if (made, refused) != (CASES, CASES) or len(rec["tamper"]) != CASES:
-        fail(f"tamper cases: {made} made, {refused} refused, {len(rec['tamper'])} lines; {CASES} expected")
+    cases = CASES_DESCRIBED if described(rec) else CASES
+    if (made, refused) != (cases, cases) or len(rec["tamper"]) != cases:
+        fail(f"tamper cases: {made} made, {refused} refused, {len(rec['tamper'])} lines; {cases} expected")
     for c in rec["tamper"]:
         if c["refused"] != "yes" or c["exit"] != "1" or c["public_values_bytes"] != "0" \
                 or c["message"] != c["expected"] or c["native"] != c["expected"]:
@@ -283,8 +312,9 @@ def check(rec, path):
 
 
 def input_bytes(rec, key):
-    """The bytes the guest reads: the proof, the claim and the nine sizes."""
-    return int(rec["mprove"][key]["proof_bytes"]) + int(rec["claim"][key]["claim_bytes"]) + 8 * len(SIZES)
+    """The bytes the guest reads: the proof, the claim, and the nine sizes or (milestone M28 on) the description."""
+    third = description()[1] if described(rec) else 8 * len(SIZES)
+    return int(rec["mprove"][key]["proof_bytes"]) + int(rec["claim"][key]["claim_bytes"]) + third
 
 
 def guest_total(rec, key):

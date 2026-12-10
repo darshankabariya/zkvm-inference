@@ -17,7 +17,7 @@ use sp1_recursion_executor::RecursionPublicValues;
 use sp1_verifier::SP1Proof;
 use tensor_model_verifier::program::Program;
 use tensor_model_verifier::request::Request;
-use tensor_model_verifier::{Claim, ProofFile, SIZES};
+use tensor_model_verifier::{gpt2_description, Claim, ProofFile};
 
 /// A request that no model was asked about.
 pub fn request() -> Request {
@@ -39,16 +39,12 @@ pub fn claim() -> Claim {
     Claim::expected(R, &request())
 }
 
-/// The nine sizes as the guest commits them.
-pub fn sizes() -> Vec<u8> {
-    SIZES.iter().flat_map(|(_, v)| v.to_le_bytes()).collect()
-}
-
-/// The public values of a run of build B's guest on a claim: the claim, `C`, GPT-2 124M's sizes.
+/// The public values of a run of build B's guest on a claim: the claim, `C`, the SHA-256 of GPT-2 124M's
+/// description.
 pub fn public_values(claim: &Claim) -> Vec<u8> {
     let mut bytes = claim.encode();
     bytes.extend_from_slice(&C);
-    bytes.extend_from_slice(&sizes());
+    bytes.extend_from_slice(&gpt2_description());
     bytes
 }
 

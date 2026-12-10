@@ -12,22 +12,27 @@
 //! after every half of every block and the logits with crates/model's forward pass, and the reply with their
 //! arg-max, and refuses a request whose reply is not the integer model's. That forward pass computes its
 //! products with crates/model's own row functions, the rows in parallel ([`Rows`], milestone M19).
-use intgpt2_model::consts as spec;
-use intgpt2_model::prim::{bitlen, isqrt};
-use intgpt2_model::product::{dot, linear_rows, mix_row, scores_row};
+use intgpt2_model::product::{linear_rows, mix_row, scores_row};
 use intgpt2_model::weights::{Config, Layer};
 use intgpt2_model::{Logits, Model as IntModel, Observer, ProductId, Products, Stage};
 use rayon::prelude::*;
-use tensor_full::block::{self as fb, head, ln, lnrow, mix, mlp, prod, qkv, qrow, resid, scores, srow};
+use tensor_full::block::prod;
 use tensor_full::circuit::Table;
 use tensor_full::small::{shift_row, split};
-use tensor_model::circuit::{Circuit, Col, SegSpec};
+use tensor_model::circuit::{Bx, Circuit, Col, SegSpec};
+use tensor_model::desc::{digest, Desc};
 use tensor_model::gpt2::{bd, model, weights_circuit, Dims, Model, Sizes, WAt};
-use tensor_model::kinds::{emb, logits, Kind};
+use tensor_model::kinds::Kind;
 use tensor_model::pubs::Publics;
 use tensor_verify::field::Gl;
 use tensor_verify::layout::{ceil_log2, Layout};
 
+use crate::ops::embedding::embedding;
+use crate::ops::head::head_part;
+use crate::ops::layernorm::layer_norm;
+use crate::ops::linear::{linear, y_seg};
+use crate::ops::residual::residual;
+use crate::ops::{activation, attention, linear};
 use crate::prover::{collect, distinct, exception_table, Counts, Tables};
 use crate::store::{zeros, Laid, Locator, Reader, Store};
 
@@ -85,110 +90,135 @@ pub fn sizes_of(cfg: &Config) -> Result<Sizes, String> {
     Ok(s)
 }
 
-/// A column's boxes written from a function of its places.
-fn fill_col(col: &Col, segs: &mut [Vec<Gl>], f: &(dyn Fn(usize) -> Gl + Sync)) {
-    for b in &col.boxes {
-        let fixed: usize = b.fixed.iter().map(|&(k, bit)| (bit as usize) << k).sum();
-        let vars = &b.vars;
-        let seg = &mut segs[b.seg];
-        seg.par_iter_mut().with_min_len(1 << 12).enumerate().for_each(|(at, dst)| {
-            let mut i = fixed;
-            for (p, &k) in vars.iter().enumerate() {
-                i |= ((at >> p) & 1) << k;
-            }
-            *dst = f(i);
-        });
-    }
+/// A box's values, `n` entries of its segment from entry `from` on, into `out`: entry `at` is the column's value
+/// `f` at the index the box's fixed variables and its own give.
+pub fn fill_part(b: &Bx, from: usize, out: &mut [Gl], f: &(dyn Fn(usize) -> Gl + Sync)) {
+    let fixed: usize = b.fixed.iter().map(|&(k, bit)| (bit as usize) << k).sum();
+    let vars = &b.vars;
+    out.par_iter_mut().with_min_len(1 << 12).enumerate().for_each(|(k, dst)| {
+        let at = from + k;
+        let mut i = fixed;
+        for (p, &v) in vars.iter().enumerate() {
+            i |= ((at >> p) & 1) << v;
+        }
+        *dst = f(i);
+    });
 }
 
-/// `R`'s segments: every array of the file at its places (`tensor_model::gpt2::weights`), the header's 16
-/// words as they are.
-pub fn r_segs(file: &[u8], m: &IntModel) -> Result<(Vec<SegSpec>, Vec<Col>, WAt, Vec<Vec<Gl>>), String> {
+/// The values of one of `R`'s columns at its indices.
+pub type Values<'a> = Box<dyn Fn(usize) -> Gl + Sync + 'a>;
+
+/// `R`'s layout and each of its columns' values, read from the weights file `file` (read as `m`): every array of
+/// `SPEC-0003` at its places (`tensor_model::gpt2::weights`), the header's 16 words as they are. Nothing is
+/// written: [`r_segs`] lays the values out in memory, [`crate::rstream`] a column of the commitment at a time.
+pub fn r_columns<'a>(file: &'a [u8], m: &'a IntModel) -> Result<(Vec<SegSpec>, Vec<Col>, WAt, Vec<Values<'a>>), String> {
     let s = sizes_of(&m.w.cfg)?;
     if file.len() != m.w.cfg.file_size() {
         return Err("the file is not of its header's size".into());
     }
     let (wsegs, wcols, w) = weights_circuit(&s);
-    let mut segs: Vec<Vec<Gl>> = wsegs.iter().map(|g| zeros(1usize << g.log)).collect();
+    let mut vals: Vec<Option<Values<'a>>> = (0..wcols.len()).map(|_| None).collect();
     let (dl, fl, d, f) = (s.d_log(), s.f_log(), s.d, s.f);
-    let header: Vec<u32> = (0..16).map(|k| u32::from_le_bytes([file[4 * k], file[4 * k + 1], file[4 * k + 2], file[4 * k + 3]])).collect();
-    let ints = |v: &[i32]| -> Vec<Gl> { v.iter().map(|&x| Gl::from_i64(x as i64)).collect() };
-    let vec_col = |segs: &mut Vec<Vec<Gl>>, c: usize, v: &[i32]| {
-        let g = ints(v);
-        fill_col(&wcols[c], segs, &|i| g[i]);
-    };
-    let scalar = |segs: &mut Vec<Vec<Gl>>, c: usize, v: u32| fill_col(&wcols[c], segs, &|_| Gl(v as u64));
-    let ww = &m.w;
-    fill_col(&wcols[w.header], &mut segs, &|i| Gl(header[i] as u64));
-    vec_col(&mut segs, w.exp, &ww.exp);
-    vec_col(&mut segs, w.gelu, &ww.gelu);
-    let wpe = ints(&ww.wpe);
-    fill_col(&wcols[w.wpe], &mut segs, &|i| wpe[(i >> dl) * d + (i & ((1 << dl) - 1))]);
-    for (l, layer) in ww.layers.iter().enumerate() {
-        let c = &w.layers[l];
-        vec_col(&mut segs, c.ln1_g, &layer.ln1_g);
-        vec_col(&mut segs, c.ln1_b, &layer.ln1_b);
-        scalar(&mut segs, c.attn_k, layer.attn_k);
-        for (col, v) in [(c.attn_m, &layer.attn_m), (c.attn_b, &layer.attn_b)] {
-            let g = ints(v);
-            fill_col(&wcols[col], &mut segs, &|i| g[(i >> dl) * d + (i & ((1 << dl) - 1))]);
-        }
-        vec_col(&mut segs, c.score_m, &layer.score_m);
-        let sk: Vec<i32> = layer.score_k.iter().map(|&k| k as i32).collect();
-        vec_col(&mut segs, c.score_k, &sk);
-        scalar(&mut segs, c.proj_k, layer.proj_k);
-        vec_col(&mut segs, c.proj_m, &layer.proj_m);
-        vec_col(&mut segs, c.proj_b, &layer.proj_b);
-        vec_col(&mut segs, c.ln2_g, &layer.ln2_g);
-        vec_col(&mut segs, c.ln2_b, &layer.ln2_b);
-        scalar(&mut segs, c.fc_k, layer.fc_k);
-        vec_col(&mut segs, c.fc_m, &layer.fc_m);
-        vec_col(&mut segs, c.fc_b, &layer.fc_b);
-        scalar(&mut segs, c.mproj_k, layer.mproj_k);
-        vec_col(&mut segs, c.mproj_m, &layer.mproj_m);
-        vec_col(&mut segs, c.mproj_b, &layer.mproj_b);
-    }
-    vec_col(&mut segs, w.lnf_g, &ww.lnf_g);
-    vec_col(&mut segs, w.lnf_b, &ww.lnf_b);
-    scalar(&mut segs, w.head_k, ww.head_k);
-    vec_col(&mut segs, w.head_m, &ww.head_m);
-    scalar(&mut segs, w.emb_k, ww.emb_k);
-    vec_col(&mut segs, w.emb_m, &ww.emb_m);
-    vec_col(&mut segs, w.emb_c, &ww.emb_c);
-    let i8v = |x: u8| Gl::from_i64(x as i8 as i64);
     let dm = (1usize << dl) - 1;
     let fm = (1usize << fl) - 1;
+    let header: Vec<u32> = (0..16).map(|k| u32::from_le_bytes([file[4 * k], file[4 * k + 1], file[4 * k + 2], file[4 * k + 3]])).collect();
+    let int = |x: i32| Gl::from_i64(x as i64);
+    let i8v = |x: u8| Gl::from_i64(x as i8 as i64);
+    let vector = |v: &'a [i32]| -> Values<'a> { Box::new(move |i| int(v[i])) };
+    let scalar = |v: u32| -> Values<'a> { Box::new(move |_| Gl(v as u64)) };
+    // A matrix of rows of `d` in the file, its column's index (row << dl) + j.
+    let rows_d = |v: &'a [i32]| -> Values<'a> { Box::new(move |i| int(v[(i >> dl) * d + (i & dm)])) };
+    let ww = &m.w;
+    vals[w.header] = Some(Box::new(move |i| Gl(header[i] as u64)));
+    vals[w.exp] = Some(vector(&ww.exp));
+    vals[w.gelu] = Some(vector(&ww.gelu));
+    vals[w.wpe] = Some(rows_d(&ww.wpe));
     for (l, layer) in ww.layers.iter().enumerate() {
         let c = &w.layers[l];
-        let aw = layer.attn_w;
+        vals[c.ln1_g] = Some(vector(&layer.ln1_g));
+        vals[c.ln1_b] = Some(vector(&layer.ln1_b));
+        vals[c.attn_k] = Some(scalar(layer.attn_k));
+        vals[c.attn_m] = Some(rows_d(&layer.attn_m));
+        vals[c.attn_b] = Some(rows_d(&layer.attn_b));
+        vals[c.score_m] = Some(vector(&layer.score_m));
+        let sk = &layer.score_k;
+        vals[c.score_k] = Some(Box::new(move |i| int(sk[i] as i32)));
+        vals[c.proj_k] = Some(scalar(layer.proj_k));
+        vals[c.proj_m] = Some(vector(&layer.proj_m));
+        vals[c.proj_b] = Some(vector(&layer.proj_b));
+        vals[c.ln2_g] = Some(vector(&layer.ln2_g));
+        vals[c.ln2_b] = Some(vector(&layer.ln2_b));
+        vals[c.fc_k] = Some(scalar(layer.fc_k));
+        vals[c.fc_m] = Some(vector(&layer.fc_m));
+        vals[c.fc_b] = Some(vector(&layer.fc_b));
+        vals[c.mproj_k] = Some(scalar(layer.mproj_k));
+        vals[c.mproj_m] = Some(vector(&layer.mproj_m));
+        vals[c.mproj_b] = Some(vector(&layer.mproj_b));
         // (input i, output o, part): row part * d + o of the file's matrix.
-        fill_col(&wcols[c.attn_w], &mut segs, &|i| i8v(aw[((i >> (2 * dl)) * d + ((i >> dl) & dm)) * d + (i & dm)]));
+        let aw = layer.attn_w;
+        vals[c.attn_w] = Some(Box::new(move |i| i8v(aw[((i >> (2 * dl)) * d + ((i >> dl) & dm)) * d + (i & dm)])));
         let pw = layer.proj_w;
-        fill_col(&wcols[c.proj_w], &mut segs, &|i| i8v(pw[(i >> dl) * d + (i & dm)]));
+        vals[c.proj_w] = Some(Box::new(move |i| i8v(pw[(i >> dl) * d + (i & dm)])));
         let fw = layer.fc_w;
-        fill_col(&wcols[c.fc_w], &mut segs, &|i| i8v(fw[(i >> dl) * d + (i & dm)]));
+        vals[c.fc_w] = Some(Box::new(move |i| i8v(fw[(i >> dl) * d + (i & dm)])));
         let mw = layer.mproj_w;
-        fill_col(&wcols[c.mproj_w], &mut segs, &|i| i8v(mw[(i >> fl) * f + (i & fm)]));
+        vals[c.mproj_w] = Some(Box::new(move |i| i8v(mw[(i >> fl) * f + (i & fm)])));
     }
+    vals[w.lnf_g] = Some(vector(&ww.lnf_g));
+    vals[w.lnf_b] = Some(vector(&ww.lnf_b));
+    vals[w.head_k] = Some(scalar(ww.head_k));
+    vals[w.head_m] = Some(vector(&ww.head_m));
+    vals[w.emb_k] = Some(scalar(ww.emb_k));
+    vals[w.emb_m] = Some(vector(&ww.emb_m));
+    vals[w.emb_c] = Some(vector(&ww.emb_c));
     let hw = ww.head_w;
-    fill_col(&wcols[w.head_w], &mut segs, &|i| i8v(hw[(i >> dl) * d + (i & dm)]));
+    vals[w.head_w] = Some(Box::new(move |i| i8v(hw[(i >> dl) * d + (i & dm)])));
+    let vals = vals.into_iter().enumerate().map(|(c, v)| v.ok_or_else(|| format!("R's column {} has no values", wcols[c].name))).collect::<Result<Vec<_>, _>>()?;
+    Ok((wsegs, wcols, w, vals))
+}
+
+/// `R`'s segments in memory: every array of the file at its places ([`r_columns`]).
+pub fn r_segs(file: &[u8], m: &IntModel) -> Result<(Vec<SegSpec>, Vec<Col>, WAt, Vec<Vec<Gl>>), String> {
+    let (wsegs, wcols, w, vals) = r_columns(file, m)?;
+    let mut segs: Vec<Vec<Gl>> = wsegs.iter().map(|g| zeros(1usize << g.log)).collect();
+    for (c, col) in wcols.iter().enumerate() {
+        for b in &col.boxes {
+            fill_part(b, 0, &mut segs[b.seg], &vals[c]);
+        }
+    }
     Ok((wsegs, wcols, w, segs))
 }
 
-/// `R` laid out: its vector and the places of its columns.
+/// `R` laid out: its vector and the places of its columns; and the model's description (M28), its SHA-256,
+/// which the transcript takes beside `R`.
 pub struct RData {
     pub laid: Laid,
     pub locs: Vec<Locator>,
     pub wsegs: Vec<SegSpec>,
+    pub desc: Vec<u8>,
+    pub desc_hash: [u8; 32],
 }
 
 impl RData {
-    pub fn new(file: &[u8], m: &IntModel) -> Result<RData, String> {
+    /// `R` of the weights file `file`, read as `m`, for the model of the description `desc` (its bytes), which
+    /// must be of the file's sizes.
+    pub fn new(file: &[u8], m: &IntModel, desc: &[u8]) -> Result<RData, String> {
+        described(desc, &m.w.cfg)?;
         let (wsegs, wcols, _, segs) = r_segs(file, m)?;
         let lay = Layout::new(wsegs.iter().enumerate().map(|(i, s)| (i, s.log)).collect());
         let locs = wcols.iter().map(Locator::new).collect();
-        Ok(RData { laid: Laid::new(&lay, segs), locs, wsegs })
+        Ok(RData { laid: Laid::new(&lay, segs), locs, wsegs, desc: desc.to_vec(), desc_hash: digest(desc) })
     }
+}
+
+/// The sizes of the description `desc`, a model this build proves, which must be the weights file's.
+pub fn described(desc: &[u8], cfg: &Config) -> Result<Sizes, String> {
+    let s = Desc::parse(desc).and_then(|d| d.gpt2_sizes())?;
+    let f = sizes_of(cfg)?;
+    if s != f {
+        return Err(format!("the description's sizes {s:?} are not the weights file's {f:?}"));
+    }
+    Ok(s)
 }
 
 /// The residual stream of the forward pass at each stage, for every position.
@@ -268,7 +298,7 @@ impl<'a> Wr<'a> {
     }
 
     #[inline(always)]
-    fn put(&mut self, col: usize, at: usize, v: Gl) {
+    pub(crate) fn put(&mut self, col: usize, at: usize, v: Gl) {
         let (first, vals) = &mut self.held[col];
         if at != *first + vals.len() || vals.len() == HELD {
             self.copy(col);
@@ -356,7 +386,7 @@ impl<'a> Wr<'a> {
 }
 
 /// `clamp(r, -b, b)` and its flag.
-fn clamp(r: i64, bound: i64) -> (i64, i64) {
+pub(crate) fn clamp(r: i64, bound: i64) -> (i64, i64) {
     if r > bound {
         (bound, 1)
     } else if r < -bound {
@@ -366,7 +396,7 @@ fn clamp(r: i64, bound: i64) -> (i64, i64) {
     }
 }
 
-fn half_of(s: u32) -> i128 {
+pub(crate) fn half_of(s: u32) -> i128 {
     if s == 0 {
         0
     } else {
@@ -374,222 +404,11 @@ fn half_of(s: u32) -> i128 {
     }
 }
 
-/// The columns of Quantise in a domain of elements.
-#[derive(Clone, Copy)]
-struct QCols {
-    uq: usize,
-    cell: usize,
-    f: usize,
-    mark: usize,
-    mv: usize,
-}
-
-/// Quantise of row `t` (`SPEC-0003`, 4.4): `vals` the row's `n` values. Writes the elements' cells in domain
-/// `del` (row `t` at places `j + 2^width_log t`) and the row's in domain `drow`, whose next product's shift is
-/// `k`; returns the activations and the shift.
-#[allow(clippy::too_many_arguments)]
-fn quantise(w: &mut Wr, drow: usize, del: usize, q: QCols, t: usize, width_log: u32, vals: &[i64], bits: u32, k: u32) -> (Vec<i64>, u32) {
-    let n = vals.len();
-    let mx = vals.iter().map(|v| v.unsigned_abs()).max().unwrap_or(0);
-    let s = bitlen(mx).saturating_sub(bits).min(spec::SHIFT_CAP);
-    assert!(s as u64 <= fb::S_MAX, "witness: a row needs a shift of {s}, above {}", fb::S_MAX);
-    let mark = vals.iter().position(|v| v.unsigned_abs() == mx).expect("a row has a largest value");
-    let sign: i64 = if vals[mark] < 0 { -1 } else { 1 };
-    let amax = (1i64 << bits) - 1;
-    let mut acts = Vec::with_capacity(n);
-    for (j, &v) in vals.iter().enumerate() {
-        let at = j + (t << width_log);
-        let out = w.round(del, q.uq, at, v as i128, s);
-        assert!(out.abs() <= 1 << bits, "witness: Quantise beyond its bound");
-        let (a, fl) = clamp(out, amax);
-        w.set(del, q.cell, at, a + amax);
-        w.set(del, q.f, at, fl);
-        w.set(del, q.mark, at, (j == mark) as i64);
-        w.set(del, q.mv, at, if j == mark { v } else { 0 });
-        acts.push(a);
-    }
-    w.setu(drow, qrow::S, t, s as u64);
-    w.row(drow, qrow::G, t, s);
-    w.setu(drow, qrow::LIM, t, fb::S_MAX - s as u64);
-    w.set(drow, qrow::SG, t, sign);
-    w.cells(drow, qrow::LB, t, sign as i128 * vals[mark] as i128 - ((1i128 << bits) * half_of(s)), &qrow::LB_W);
-    w.setu(drow, qrow::SN, t, (k - s) as u64);
-    w.row(drow, qrow::GN, t, k - s);
-    (acts, s)
-}
-
-/// LayerNorm and Quantise of every row of `xs` (rows of `d`): the rows' columns in `drow`, the elements' in
-/// `del`. Returns the activations and the rows' shifts.
-#[allow(clippy::too_many_arguments)]
-fn layer_norm(w: &mut Wr, drow: usize, del: usize, s: &Sizes, bits: u32, xs: &[i64], g: &[i32], bias: &[i32], eps: i64, k: u32) -> (Vec<i64>, Vec<u32>) {
-    let (d, dl) = (s.d, s.d_log());
-    let tn = xs.len() / d;
-    let n = d as i64;
-    let mut acts = Vec::with_capacity(tn * d);
-    let mut shifts = Vec::with_capacity(tn);
-    let q = QCols { uq: ln::UQ, cell: ln::CELL, f: ln::F, mark: ln::MARK, mv: ln::MV };
-    for t in 0..tn {
-        let row = &xs[t * d..(t + 1) * d];
-        let total: i64 = row.iter().sum();
-        let mean = (total + (n >> 1)).div_euclid(n);
-        let rem1 = total + (n >> 1) - n * mean;
-        let sq: i64 = row.iter().map(|&v| (v - mean) * (v - mean)).sum();
-        let q2 = sq / n;
-        let var = q2 + eps;
-        let h = (62 - bitlen(var as u64)) >> 1;
-        let vh = (var as u64) << (2 * h);
-        let sr = isqrt(vh);
-        let inv = (1u64 << 62) / sr;
-        let shift = 62 - spec::NRM_FRAC - h;
-        w.set(drow, lnrow::MEAN, t, mean);
-        w.set(drow, lnrow::REM1, t, rem1);
-        w.cells(drow, lnrow::MC, t, mean as i128 + (1 << 24), &lnrow::MC_W);
-        w.cells(drow, lnrow::Q2, t, q2 as i128, &lnrow::Q2_W);
-        w.set(drow, lnrow::REM2, t, sq - n * q2);
-        w.setu(drow, lnrow::H, t, h as u64);
-        w.setu(drow, lnrow::P4, t, 1 << (2 * h));
-        w.setu(drow, lnrow::LO, t, 1 << (60 - 2 * h));
-        w.setu(drow, lnrow::HI, t, 1 << (62 - 2 * h));
-        w.cells(drow, lnrow::B1, t, var as i128 - (1i128 << (60 - 2 * h)), &lnrow::B_W);
-        w.cells(drow, lnrow::B2, t, (1i128 << (62 - 2 * h)) - 1 - var as i128, &lnrow::B_W);
-        w.cells(drow, lnrow::SC, t, sr as i128 - (1 << 30), &lnrow::SC_W);
-        let dd = vh as i128 - (sr as i128) * (sr as i128);
-        w.cells(drow, lnrow::D1, t, dd, &lnrow::D_W);
-        w.cells(drow, lnrow::D2, t, 2 * sr as i128 - dd, &lnrow::D_W);
-        w.setu(drow, lnrow::INV, t, inv);
-        w.cells(drow, lnrow::IC, t, inv as i128 - 1, &lnrow::D_W);
-        let rr = (1i128 << 62) - (inv as i128) * (sr as i128);
-        w.cells(drow, lnrow::R3, t, rr, &lnrow::R3_W);
-        w.cells(drow, lnrow::R3B, t, sr as i128 - 1 - rr, &lnrow::R3_W);
-        w.setu(drow, lnrow::SL, t, shift as u64);
-        w.row(drow, lnrow::GL, t, shift);
-        let mut vals = vec![0i64; d];
-        for (j, val) in vals.iter_mut().enumerate() {
-            let at = j + (t << dl);
-            let dx = row[j] - mean;
-            w.set(del, ln::DSQ, at, dx * dx);
-            let nrm = w.round(del, ln::U1, at, dx as i128 * inv as i128, shift);
-            *val = w.round(del, ln::U2, at, nrm as i128 * g[j] as i128, spec::LN_GAIN_SHIFT) + bias[j] as i64;
-        }
-        let (a, s_q) = quantise(w, drow, del, q, t, dl, &vals, bits, k);
-        acts.extend(a);
-        shifts.push(s_q);
-    }
-    (acts, shifts)
-}
-
-/// The sizes of a row's entries summed, below which crates/model's 32-bit rows give the row's sums as they are: a
-/// weight is at most 128 in size, so no sum of such a row, whole or partial, reaches 2^31.
-const ROW_32: u64 = 1 << 24;
-
-/// `y[t][o] = sum_i w[o][i] a[t][i]`, `w` int8 of `rows` outputs and `n` inputs, as crates/model's
-/// `linear_rows`, and by it where 32 bits hold the row's sums ([`ROW_32`], milestone M26: the compiler makes
-/// vector instructions of its loop and not of the 64-bit one); the 64-bit sums otherwise. The same integers
-/// either way.
-fn linear(w: &[u8], rows: usize, n: usize, a: &[i64]) -> Vec<i64> {
-    let tn = a.len() / n;
-    let mut y = vec![0i64; tn * rows];
-    y.par_chunks_mut(rows).enumerate().for_each_init(
-        || (vec![0i32; n], vec![0i32; rows]),
-        |(a32, y32), (t, yr)| {
-            let ar = &a[t * n..(t + 1) * n];
-            if ar.iter().map(|v| v.unsigned_abs()).sum::<u64>() < ROW_32 {
-                for (dst, &v) in a32.iter_mut().zip(ar) {
-                    *dst = v as i32;
-                }
-                linear_rows(w, rows, n, a32, y32);
-                for (dst, &v) in yr.iter_mut().zip(y32.iter()) {
-                    *dst = v as i64;
-                }
-            } else {
-                linear_wide(w, n, ar, yr);
-            }
-        },
-    );
-    y
-}
-
-/// A row of [`linear`] in 64 bits.
-fn linear_wide(w: &[u8], n: usize, ar: &[i64], yr: &mut [i64]) {
-    for (o, dst) in yr.iter_mut().enumerate() {
-        let wr = &w[o * n..(o + 1) * n];
-        *dst = wr.iter().zip(ar).map(|(&wv, &av)| wv as i8 as i64 * av).sum();
-    }
-}
-
-/// A product's output over its domain's places: entry `(j, t)` at `j + 2^width_log t`, zero beyond `n`.
-fn y_seg(y: &[i64], n: usize, width_log: u32, tn: usize) -> Vec<Gl> {
-    let mut out = zeros(tn << width_log);
-    for t in 0..tn {
-        for j in 0..n {
-            out[j + (t << width_log)] = Gl::from_i64(y[t * n + j]);
-        }
-    }
-    out
-}
-
-/// A product's output requantised, with its bias, and added to the residual `xs` (`SPEC-0003`, 4.5): the
-/// columns of domain `dd`. Returns the new residual.
-#[allow(clippy::too_many_arguments)]
-fn residual(w: &mut Wr, dd: usize, s: &Sizes, xs: &[i64], y: &[i64], m: &[i32], bias: &[i32], k: u32, shifts: &[u32]) -> Vec<i64> {
-    let (d, dl) = (s.d, s.d_log());
-    let tn = xs.len() / d;
-    let rm = spec::RES_MAX;
-    let mut out = vec![0i64; tn * d];
-    for t in 0..tn {
-        let sn = k - shifts[t];
-        for j in 0..d {
-            let at = j + (t << dl);
-            let delta = w.round(dd, resid::U, at, y[t * d + j] as i128 * m[j] as i128, sn) + bias[j] as i64;
-            let (o, fl) = clamp(xs[t * d + j] + delta, rm);
-            w.cells(dd, resid::E0, at, (o + rm) as i128, &fb::RES_W);
-            w.cells(dd, resid::D0, at, (rm - o) as i128, &fb::RES_W);
-            w.set(dd, resid::F, at, fl);
-            out[t * d + j] = o;
-        }
-    }
-    out
-}
-
 /// The products' outputs a part of the witness makes: each product's index and its output.
-type Outs = Vec<(usize, Vec<Gl>)>;
+pub(crate) type Outs = Vec<(usize, Vec<Gl>)>;
 
-/// The embedding (`SPEC-0003`, 4.2): its columns, its two products' outputs, the residual stream after it.
-fn embedding(w: &mut Wr, tm: &Model, im: &IntModel, tokens: &[u32], ys: &mut Outs) -> Vec<i64> {
-    let s = &tm.sizes;
-    let (d, dl) = (s.d, s.d_log());
-    let ww = &im.w;
-    let rm = spec::RES_MAX;
-    let (er, de) = (tm.at.emb_row, tm.at.embed);
-    w.setu(er, head::S, 0, ww.emb_k as u64);
-    w.row(er, head::G, 0, ww.emb_k);
-    let tn = tokens.len();
-    let mut x = vec![0i64; tn * d];
-    let mut y1 = zeros(tn << dl);
-    let mut y2 = zeros(tn << dl);
-    for (t, &tok) in tokens.iter().enumerate() {
-        let tok = tok as usize;
-        for j in 0..1usize << dl {
-            y2[j + (t << dl)] = Gl::from_i64(ww.emb_m[tok] as i64);
-        }
-        for j in 0..d {
-            let at = j + (t << dl);
-            let hv = ww.head_w[tok * d + j] as i8 as i128;
-            y1[at] = Gl::from_i64(hv as i64);
-            let e = w.round(de, emb::U, at, hv * ww.emb_m[tok] as i128 * ww.emb_c[j] as i128, ww.emb_k);
-            let (o, fl) = clamp(e + ww.wpe[t * d + j] as i64, rm);
-            w.cells(de, emb::E0, at, (o + rm) as i128, &fb::RES_W);
-            w.cells(de, emb::D0, at, (rm - o) as i128, &fb::RES_W);
-            w.set(de, emb::F, at, fl);
-            x[t * d + j] = o;
-        }
-    }
-    ys.push((tm.at.y1, y1));
-    ys.push((tm.at.y2, y2));
-    x
-}
-
-/// Block `l` on its input `xs`: its columns and its products' outputs. Returns its two outputs.
+/// Block `l` on its input `xs`, the decoder's template on the witness's side: each operation's module ([`crate::ops`])
+/// in the order of the statement's. Writes its columns and its products' outputs; returns its two outputs.
 fn block(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, xs: &[i64], ys: &mut Outs) -> (Vec<i64>, Vec<i64>) {
     let s = &tm.sizes;
     let layer: &Layer = &im.w.layers[l];
@@ -598,153 +417,19 @@ fn block(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, xs: &[i64], ys: &mut O
     let eps = im.w.cfg.ln_eps;
     let lt = tm.dims.log_t;
     let bdims = s.block(lt, 0);
-    let (dl, fl, dhl) = (s.d_log(), s.f_log(), s.dh_log);
-    let (tn, d, f, heads, dh) = (1usize << lt, s.d, s.f, s.heads, 1usize << dhl);
-    let (bits_d, bits_f) = (bdims.bits_d(), bdims.bits_f());
-    let qkm = bdims.qk_max() as i64;
+    let (dl, fl) = (s.d_log(), s.f_log());
+    let (tn, d, f) = (1usize << lt, s.d, s.f);
+    let bits_d = bdims.bits_d();
 
     // 1, 2. LayerNorm 1 and Quantise.
     let (a1, s1) = layer_norm(w, dm[bd::LN1R], dm[bd::LN1], s, bits_d, xs, &layer.ln1_g, &layer.ln1_b, eps, layer.attn_k);
 
     // 3, 4, 5. Product 1: the queries, keys and values, requantised, biased and clamped.
-    let y = linear(layer.attn_w, 3 * d, d, &a1);
-    let mut qkv_vals: Vec<Vec<i64>> = Vec::with_capacity(3);
-    for which in 0..3 {
-        let dd = dm[bd::Q + which];
-        let bound = if which == 2 { spec::V_MAX } else { qkm };
-        let (m, bias) = (&layer.attn_m[which * d..(which + 1) * d], &layer.attn_b[which * d..(which + 1) * d]);
-        let mut yv_all = vec![0i64; tn * d];
-        let mut vals = vec![0i64; tn << dl];
-        for t in 0..tn {
-            let sn = layer.attn_k - s1[t];
-            for j in 0..d {
-                let at = j + (t << dl);
-                let yv = y[t * 3 * d + which * d + j];
-                yv_all[t * d + j] = yv;
-                let r = w.round(dd, qkv::U, at, yv as i128 * m[j] as i128, sn) + bias[j] as i64;
-                let (o, fl) = clamp(r, bound);
-                w.set(dd, qkv::CELL, at, o + bound);
-                w.set(dd, qkv::F, at, fl);
-                vals[at] = o;
-            }
-        }
-        ys.push((pr[prod::Q + which], y_seg(&yv_all, d, dl, tn)));
-        qkv_vals.push(vals);
-    }
+    let qkv_vals = linear::qkv(w, tm, im, l, &a1, &s1, ys);
     let (qv, kv, vv) = (&qkv_vals[0], &qkv_vals[1], &qkv_vals[2]);
 
-    // 6. The heads' shifts.
-    for h in 0..heads {
-        w.setu(dm[bd::HEADS], head::S, h, layer.score_k[h] as u64);
-        w.row(dm[bd::HEADS], head::G, h, layer.score_k[h]);
-    }
-
-    // 7, 8. Product 2, the scores, and the attention weights of each row (`SPEC-0003`, 4.6). The product's
-    // output at a head beyond the last is that of the columns' zeros less their offset: 2^dh_log qk_max^2.
-    let sl = 2 * lt + s.h_log();
-    let pad = Gl::from_i64((dh as i64) * qkm * qkm);
-    let mut sy = zeros(1usize << sl);
-    // crates/model's 32-bit `dot` where 32 bits hold every sum of a head's `dh` products (milestone M26), the 64-bit
-    // sums otherwise: the same integers.
-    let largest = |v: &[i64]| v.iter().map(|x| x.unsigned_abs()).max().unwrap_or(0) as u128;
-    let narrow = largest(qv) * largest(kv) * (dh as u128) < 1 << 31;
-    let as32 = |v: &[i64]| if narrow { v.iter().map(|&x| x as i32).collect::<Vec<i32>>() } else { Vec::new() };
-    let (q32, k32) = (as32(qv), as32(kv));
-    sy.par_chunks_mut(tn).enumerate().for_each(|(rh, out)| {
-        let (r, h) = (rh % tn, rh / tn);
-        if h >= heads {
-            out.fill(pad);
-            return;
-        }
-        let of = |v: usize| (v << dl) + h * dh..(v << dl) + (h + 1) * dh;
-        if narrow {
-            let q = &q32[of(r)];
-            for (j, dst) in out.iter_mut().enumerate() {
-                *dst = Gl::from_i64(dot(q, &k32[of(j)]) as i64);
-            }
-        } else {
-            let q = &qv[of(r)];
-            for (j, dst) in out.iter_mut().enumerate() {
-                *dst = Gl::from_i64(q.iter().zip(&kv[of(j)]).map(|(a, b)| a * b).sum());
-            }
-        }
-    });
-    let n_exp = s.n_exp as i64;
-    let exp = &im.w.exp;
-    let (dsc, dsr, zcol) = (dm[bd::SCORES], dm[bd::SROW], tm.zmax[l]);
-    let mut pw: Vec<Vec<i64>> = vec![vec![0i64; tn * tn]; heads];
-    for h in 0..heads {
-        let (mh, kh) = (layer.score_m[h] as i64, layer.score_k[h]);
-        for r in 0..tn {
-            let rh = r + tn * h;
-            let mut z = vec![0i64; r + 1];
-            for (j, zj) in z.iter_mut().enumerate() {
-                let at = j + tn * r + tn * tn * h;
-                let sv = sy[at].to_i64();
-                *zj = w.round(dsc, scores::U, at, sv as i128 * mh as i128, kh);
-            }
-            let zmax = *z.iter().max().expect("a row has a position");
-            w.put(zcol, rh, Gl::from_i64(zmax));
-            let mark = z.iter().position(|&v| v == zmax).expect("the largest is in the row");
-            let mut es = vec![0i64; r + 1];
-            for (j, e) in es.iter_mut().enumerate() {
-                let at = j + tn * r + tn * tn * h;
-                let dist = zmax - z[j];
-                let o = (dist >= n_exp) as i64;
-                w.set(dsc, scores::O, at, o);
-                w.cells(dsc, scores::DC, at, (dist - o * n_exp) as i128, &scores::DC_W);
-                *e = if o == 1 { 0 } else { exp[dist as usize] as i64 };
-                w.set(dsc, scores::E, at, *e);
-                w.set(dsc, scores::MARK, at, (j == mark) as i64);
-            }
-            let total: i64 = es.iter().sum();
-            let inv = (1i64 << 62) / total;
-            for (j, &e) in es.iter().enumerate() {
-                let at = j + tn * r + tn * tn * h;
-                let p = (e as i128 * inv as i128) >> (62 - spec::P_BITS);
-                w.setu(dsc, scores::P0, at, (p & 0xFFFF) as u64);
-                w.setu(dsc, scores::P1, at, (p >> 16) as u64);
-                w.cells(dsc, scores::REM, at, e as i128 * inv as i128 - (p << (62 - spec::P_BITS)), &scores::REM_W);
-                pw[h][r * tn + j] = p as i64;
-            }
-            w.set(dsr, srow::INV, rh, inv);
-            w.cells(dsr, srow::IC, rh, inv as i128 - 1, &srow::IC_W);
-            let i1 = (inv - 1) >> 16;
-            w.cells(dsr, srow::P1, rh, i1 as i128 * total as i128, &srow::P1_W);
-            let rr = (1i128 << 62) - inv as i128 * total as i128;
-            w.cells(dsr, srow::R4, rh, rr, &srow::R4_W);
-            w.cells(dsr, srow::R4B, rh, total as i128 - 1 - rr, &srow::R4_W);
-        }
-    }
-    ys.push((pr[prod::SCORES], sy));
-
-    // 9, 10. Product 3, the attention's output, and Quantise.
-    let mut o = vec![0i64; tn << dl];
-    // Position after position, each position's values side by side, as crates/model's `mix_row` goes (milestone
-    // M26: the same sums as going value after value over the positions, which reads the values far apart).
-    o.par_chunks_mut(1 << dl).enumerate().for_each(|(r, out)| {
-        for h in 0..heads {
-            let acc = &mut out[h * dh..(h + 1) * dh];
-            for j in 0..=r {
-                let p = pw[h][r * tn + j];
-                if p != 0 {
-                    let v = &vv[(j << dl) + h * dh..(j << dl) + (h + 1) * dh];
-                    for (dst, &x) in acc.iter_mut().zip(v) {
-                        *dst += p * x;
-                    }
-                }
-            }
-        }
-    });
-    ys.push((pr[prod::MIX], o.iter().map(|&v| Gl::from_i64(v)).collect()));
-    let qm = QCols { uq: mix::UQ, cell: mix::CELL, f: mix::F, mark: mix::MARK, mv: mix::MV };
-    let mut a_mix = Vec::with_capacity(tn * d);
-    let mut s_mix = Vec::with_capacity(tn);
-    for t in 0..tn {
-        let (a, sq) = quantise(w, dm[bd::MIXR], dm[bd::MIX], qm, t, dl, &o[t << dl..(t << dl) + d], bits_d, layer.proj_k);
-        a_mix.extend(a);
-        s_mix.push(sq);
-    }
+    // 6 to 10. The heads' shifts, product 2 (the scores), the attention weights, product 3 and Quantise.
+    let (a_mix, s_mix) = attention::attention(w, tm, im, l, qv, kv, vv, ys);
 
     // 11. Product 4 and the first addition to the residual.
     let y = linear(layer.proj_w, d, d, &a_mix);
@@ -757,114 +442,13 @@ fn block(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, xs: &[i64], ys: &mut O
     // 14, 15. Product 5, GELU and Quantise.
     let y = linear(layer.fc_w, f, d, &a2);
     ys.push((pr[prod::FC], y_seg(&y, f, fl, tn)));
-    let half_gelu = bdims.half_gelu() as i64;
-    let gelu = &im.w.gelu;
-    let dmlp = dm[bd::MLP];
-    let qf = QCols { uq: mlp::UQ, cell: mlp::CELL, f: mlp::F, mark: mlp::MARK, mv: mlp::MV };
-    let mut a3 = Vec::with_capacity(tn * f);
-    let mut s3 = Vec::with_capacity(tn);
-    for t in 0..tn {
-        let sn = layer.fc_k - s2[t];
-        let mut vals = vec![0i64; f];
-        for (i, val) in vals.iter_mut().enumerate() {
-            let at = i + (t << fl);
-            let r = w.round(dmlp, mlp::U, at, y[t * f + i] as i128 * layer.fc_m[i] as i128, sn) + layer.fc_b[i] as i64;
-            let (g, gf) = clamp(r, spec::GELU_IN_MAX);
-            w.cells(dmlp, mlp::GC, at, (g + spec::GELU_IN_MAX) as i128, &[16, 10]);
-            w.cells(dmlp, mlp::GC + 2, at, (spec::GELU_IN_MAX - g) as i128, &[16, 10]);
-            w.set(dmlp, mlp::GF, at, gf);
-            let br = if g < -half_gelu {
-                -1
-            } else if g >= half_gelu {
-                1
-            } else {
-                0
-            };
-            w.set(dmlp, mlp::BR, at, br);
-            let gv = if br == 0 { gelu[(g + half_gelu) as usize] as i64 } else { 0 };
-            w.set(dmlp, mlp::GV, at, gv);
-            *val = intgpt2_model::prim::gelu(g, gelu);
-        }
-        let (a, sq) = quantise(w, dm[bd::MLPR], dmlp, qf, t, fl, &vals, bits_f, layer.mproj_k);
-        a3.extend(a);
-        s3.push(sq);
-    }
+    let (a3, s3) = activation::activation(w, tm, im, l, &y, &s2);
 
     // 16. Product 6 and the second addition to the residual.
     let y = linear(layer.mproj_w, d, f, &a3);
     ys.push((pr[prod::MPROJ], y_seg(&y, d, dl, tn)));
     let x2 = residual(w, dm[bd::R2], s, &x1, &y, &layer.mproj_m, &layer.mproj_b, layer.mproj_k, &s3);
     (x1, x2)
-}
-
-/// The head (`SPEC-0003`, 4.9 and 4.10) at the positions before each reply token: the final LayerNorm, the
-/// logits, their clamp to 32 bits, and the arg-max. Returns the logits, `R` rows of `vocab`.
-fn head_part(w: &mut Wr, tm: &Model, im: &IntModel, x: &[i64], reply: &[u32], ys: &mut Outs) -> Result<Vec<i32>, String> {
-    let s = &tm.sizes;
-    let ww = &im.w;
-    let (d, dl, v, vl) = (s.d, s.d_log(), s.vocab, s.v_log());
-    let (rn, p) = (tm.dims.r(), tm.dims.p());
-    let bits_d = s.block(tm.dims.log_t, 0).bits_d();
-    let rm = spec::RES_MAX;
-    let xs: Vec<i64> = x[(p - 1) * d..(p - 1 + rn) * d].to_vec();
-    // The products of the shift of positions: the residual at t' + P - 1 and its sum over the row, each cell
-    // pair as the number e0 + 2^16 e1 = x + RES_MAX.
-    let mut ysum = zeros(rn);
-    let mut ysh = zeros(rn << dl);
-    for t in 0..rn {
-        let mut acc = 0i64;
-        for j in 0..d {
-            let e = xs[t * d + j] + rm;
-            ysh[j + (t << dl)] = Gl::from_i64(e);
-            acc += e;
-        }
-        ysum[t] = Gl::from_i64(acc);
-    }
-    ys.push((tm.at.ysum, ysum));
-    ys.push((tm.at.ysh, ysh));
-    let (act, shifts) = layer_norm(w, tm.at.hrows, tm.at.fln, s, bits_d, &xs, &ww.lnf_g, &ww.lnf_b, ww.cfg.ln_eps, ww.head_k);
-    let y = linear(ww.head_w, v, d, &act);
-    ys.push((tm.at.head, y_seg(&y, v, vl, rn)));
-    let dl_ = tm.at.logits;
-    let two31 = 1i64 << 31;
-    let mut out = vec![0i32; rn * v];
-    let mut tops = vec![0i64; rn];
-    for t in 0..rn {
-        let sh = ww.head_k - shifts[t];
-        for k in 0..v {
-            let at = k + (t << vl);
-            let r = w.round(dl_, logits::U, at, y[t * v + k] as i128 * ww.head_m[k] as i128, sh);
-            let (lg, fl) = if r > i32::MAX as i64 {
-                (i32::MAX as i64, 1)
-            } else if r < i32::MIN as i64 {
-                (i32::MIN as i64, -1)
-            } else {
-                (r, 0)
-            };
-            w.cells(dl_, logits::E0, at, (lg + two31) as i128, &[16, 16]);
-            w.set(dl_, logits::F, at, fl);
-            out[t * v + k] = lg as i32;
-        }
-        let want = intgpt2_model::prim::argmax(&out[t * v..(t + 1) * v]);
-        if want != reply[t] as usize {
-            return Err(format!("reply token {t} is {} where the integer model's arg-max is {want}", reply[t]));
-        }
-        let top = out[t * v + want] as i64 + two31;
-        tops[t] = top;
-        for k in 0..v {
-            let at = k + (t << vl);
-            let e = out[t * v + k] as i64 + two31;
-            w.cells(dl_, logits::D0, at, (top - e - (k < want) as i64) as i128, &[16, 16]);
-        }
-    }
-    let mut ytop = zeros(rn << vl);
-    for t in 0..rn {
-        for k in 0..1usize << vl {
-            ytop[k + (t << vl)] = Gl::from_i64(tops[t]);
-        }
-    }
-    ys.push((tm.at.top, ytop));
-    Ok(out)
 }
 
 /// What a part of the witness gives: the residual stream after the embedding, after a block's attention and

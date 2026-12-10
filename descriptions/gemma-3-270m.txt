@@ -1,0 +1,32 @@
+# A model's description for build B's prover, format 1 (descriptions/README.md).
+# Made by convert/intgpt2/describe.py from config.json of
+# google/gemma-3-270m at commit 9b0cfec892e2bc2afd938c98eabe4e4a7b1e0ca1;
+# what config.json does not say is the architecture's, from Hugging Face Transformers at commit 8a5c7dd.
+# The integer semantics: SPEC-0004, Draft: the tables of SPEC-0003.
+# Gemma 3 is Google's model, released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms). This file holds no weights.
+format 1
+model gemma-3-270m
+semantics intgemma3-v1
+layers 18
+width 640
+heads 4
+kv-heads 1
+head-size 256
+mlp-width 2048
+vocab 262144
+context 32768
+exp-table 22528
+activation-table 16384
+embedding tied scale sqrt-width
+positions none
+norm rmsnorm offset-one
+norm-eps 1e-06
+attention-bias none
+qk-norm yes
+rotation default 1000000.0 local 10000.0
+window 512 layers 0 1 2 3 4 6 7 8 9 10 12 13 14 15 16
+post-norms yes
+mlp gated
+mlp-bias no
+activation gelu-tanh
+softcap none

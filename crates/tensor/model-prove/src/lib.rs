@@ -17,8 +17,10 @@
 pub mod commit;
 pub mod engine;
 pub mod gkr;
+pub mod ops;
 pub mod product;
 pub mod prover;
+pub mod rstream;
 pub mod store;
 pub mod tamper;
 pub mod witness;

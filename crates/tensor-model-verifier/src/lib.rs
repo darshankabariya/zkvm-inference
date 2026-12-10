@@ -14,15 +14,17 @@
 //!    [`open`] are those of `crates/verifier/src/lib.rs`, copied, where what SP1 keeps for each check is set out:
 //!    a change to one is made in the other.
 //! 2. [`compare`]: are the public values, in this order, the claim the caller expects (`SPEC-0001`, section 10),
-//!    then 32 bytes, the request's root `C`, then GPT-2 124M's nine sizes, eight bytes each, little-endian? `C` is
-//!    the root of the tensor proof's commitment to the request; the proof is not published, so `C` is reported
-//!    and nothing is required of it. The sizes are an input of the guest, which commits them as it read them:
-//!    nothing in the proof ties them to `R` (`research/review-2026-12-09-verifier.md`, finding F1). A proof with
-//!    other sizes is a proof of another computation over the same weights, and is refused here: comparing them is
-//!    the reader's duty (`SPEC-0001`, section 10).
+//!    then 32 bytes, the request's root `C`, then 32 bytes, the SHA-256 of the model's description the caller
+//!    expects (M28, `descriptions/`; GPT-2 124M's unless another is given)? `C` is the root of the tensor
+//!    proof's commitment to the request; the proof is not published, so `C` is reported and nothing is required
+//!    of it. The description states the model's sizes and its wiring; it is an input of the guest, which commits
+//!    its SHA-256: nothing in the proof ties it to `R` (`research/review-2026-12-09-verifier.md`, finding F1, of
+//!    the nine sizes the description took the place of on 11 Dec 2026). A proof with another description is a
+//!    proof of another computation over the same weights, and is refused here: comparing it is the reader's duty
+//!    (`SPEC-0001`, section 10).
 //!
 //! No security claim is made. A `VERIFIED` says that SP1's verifier accepts the proof for the recorded guest
-//! program and that the public values are the claim, `C` and GPT-2 124M's sizes. What that is worth rests on SP1,
+//! program and that the public values are the claim, `C` and the expected description's SHA-256. What that is worth rests on SP1,
 //! on the guest program, which nobody has audited, and on build B's checks inside it, whose design is a draft of
 //! this repository (`docs/07-stage4-build-b.md`).
 #![forbid(unsafe_code)]
@@ -57,24 +59,18 @@ pub const SEMANTICS: &str = "intgpt2-v1";
 pub const MAX_SEMANTICS_BYTES: usize = 64;
 pub const MAX_REQUESTS: usize = 256;
 
-/// GPT-2 124M's nine sizes, in the order in which the guest reads and commits them
-/// (`crates/tensor-model-guest/src/main.rs`; `tensor_model::gpt2::Sizes::GPT2`): `n_layer`, `n_embd`, `n_head`,
-/// log2 of a head's size, `d_mlp`, the vocabulary, `n_ctx`, the entries of the table `EXP`, log2 of those of
-/// `GELU`.
-pub const SIZES: [(&str, u64); 9] = [
-    ("n_layer", 12),
-    ("n_embd", 768),
-    ("n_head", 12),
-    ("dh_log", 6),
-    ("d_mlp", 3072),
-    ("vocab", 50257),
-    ("n_ctx", 1024),
-    ("n_exp", 22528),
-    ("gelu_log", 14),
-];
+/// SHA-256 of GPT-2 124M's description, `descriptions/gpt2-124m.txt` (M28): the description this command
+/// expects unless it is given another. The file states GPT-2 124M's nine sizes and its wiring; `tests/claim.rs`
+/// holds this to the tracked file, and the file to `tensor_model::gpt2::Sizes::GPT2`.
+pub const GPT2_DESCRIPTION: &str = "0f71adab7929bf10a3f51a5effdf0f4f54e27629003f5946b3007a0203a0e426";
 
-/// Bytes of the public values after the claim: `C`, then the nine sizes.
-pub const AFTER_CLAIM: usize = DIGEST_BYTES + 8 * SIZES.len();
+/// Bytes of the public values after the claim: `C`, then the SHA-256 of the model's description.
+pub const AFTER_CLAIM: usize = 2 * DIGEST_BYTES;
+
+/// [`GPT2_DESCRIPTION`] as bytes.
+pub fn gpt2_description() -> [u8; DIGEST_BYTES] {
+    request::parse_digest(GPT2_DESCRIPTION).expect("64 hexadecimal digits")
+}
 
 /// A proof file as SP1's SDK writes it: the fields of its `SP1ProofWithPublicValues`
 /// (crates/sdk/src/proof.rs at release 6.10.0), in its order, encoded with bincode 1. The SDK is
@@ -106,17 +102,16 @@ pub enum Refusal {
     PublicValues,
     /// SP1's verifier rejects the proof. The text is SP1's.
     Proof(String),
-    /// The public values do not begin with a claim, or do not hold `C` and the nine sizes after it, and nothing
-    /// else.
+    /// The public values do not begin with a claim, or do not hold `C` and a description's SHA-256 after it, and
+    /// nothing else.
     NotAClaim(String),
     /// The public values begin with a claim, and it differs from the expected one in this.
     Claim(Difference),
-    /// The claim and `C` are in order, and this size is not GPT-2 124M's: the proof is about another
-    /// computation.
-    Size {
-        name: &'static str,
-        found: u64,
-        expected: u64,
+    /// The claim and `C` are in order, and the description's SHA-256 is not the expected one: the proof is about
+    /// another computation.
+    Description {
+        found: [u8; DIGEST_BYTES],
+        expected: [u8; DIGEST_BYTES],
     },
 }
 
@@ -160,7 +155,7 @@ impl Refusal {
             Refusal::Claim(Difference::ReplyLength { .. } | Difference::ReplyToken { .. }) => {
                 "claim-reply"
             }
-            Refusal::Size { .. } => "sizes",
+            Refusal::Description { .. } => "description",
         }
     }
 }
@@ -196,16 +191,14 @@ impl fmt::Display for Refusal {
             Refusal::Proof(why) => write!(f, "SP1's verifier rejects the proof: {why}"),
             Refusal::NotAClaim(why) => write!(
                 f,
-                "the public values are not a claim, C and the nine sizes: {why}"
+                "the public values are not a claim, C and a description's SHA-256: {why}"
             ),
             Refusal::Claim(d) => write!(f, "the proof is about another claim: {d}"),
-            Refusal::Size {
-                name,
-                found,
-                expected,
-            } => write!(
+            Refusal::Description { found, expected } => write!(
                 f,
-                "the proof is about a model of other sizes: {name} is {found}, GPT-2 124M's is {expected}"
+                "the proof is about another model's description: its SHA-256 is {}, expected {}",
+                hex(found),
+                hex(expected)
             ),
         }
     }
@@ -542,9 +535,14 @@ pub fn open(bytes: &[u8], program: &Program) -> Result<Opened, Refusal> {
     }
 }
 
-/// Step 2: are `public_values` the expected claim, then 32 bytes (`C`), then GPT-2 124M's nine sizes, and
-/// nothing else? In that order: the first thing that is not as expected is the reason.
-pub fn compare(public_values: &[u8], expected: &Claim) -> Result<Compared, Refusal> {
+/// Step 2: are `public_values` the expected claim, then 32 bytes (`C`), then the SHA-256 of the expected
+/// description, `description`, and nothing else? In that order: the first thing that is not as expected is the
+/// reason.
+pub fn compare(
+    public_values: &[u8],
+    expected: &Claim,
+    description: &[u8; DIGEST_BYTES],
+) -> Result<Compared, Refusal> {
     let (found, used) = Claim::read(public_values).map_err(Refusal::NotAClaim)?;
     if let Some(d) = difference(&found, expected) {
         return Err(Refusal::Claim(d));
@@ -558,24 +556,19 @@ pub fn compare(public_values: &[u8], expected: &Claim) -> Result<Compared, Refus
     let rest = &public_values[used..];
     if rest.len() != AFTER_CLAIM {
         return Err(Refusal::NotAClaim(format!(
-            "{} bytes follow the claim, expected {AFTER_CLAIM}: C, then the nine sizes",
+            "{} bytes follow the claim, expected {AFTER_CLAIM}: C, then the description's SHA-256",
             rest.len()
         )));
     }
     let mut c = [0u8; DIGEST_BYTES];
     c.copy_from_slice(&rest[..DIGEST_BYTES]);
-    for (k, (name, expected)) in SIZES.iter().enumerate() {
-        let at = DIGEST_BYTES + 8 * k;
-        let mut word = [0u8; 8];
-        word.copy_from_slice(&rest[at..at + 8]);
-        let found = u64::from_le_bytes(word);
-        if found != *expected {
-            return Err(Refusal::Size {
-                name,
-                found,
-                expected: *expected,
-            });
-        }
+    let mut found = [0u8; DIGEST_BYTES];
+    found.copy_from_slice(&rest[DIGEST_BYTES..]);
+    if found != *description {
+        return Err(Refusal::Description {
+            found,
+            expected: *description,
+        });
     }
     Ok(Compared {
         claim_bytes: used,
@@ -584,9 +577,14 @@ pub fn compare(public_values: &[u8], expected: &Claim) -> Result<Compared, Refus
 }
 
 /// Both steps.
-pub fn verify(bytes: &[u8], program: &Program, expected: &Claim) -> Result<Compared, Refusal> {
+pub fn verify(
+    bytes: &[u8],
+    program: &Program,
+    expected: &Claim,
+    description: &[u8; DIGEST_BYTES],
+) -> Result<Compared, Refusal> {
     let opened = open(bytes, program)?;
-    compare(&opened.public_values, expected)
+    compare(&opened.public_values, expected, description)
 }
 
 /// Lower-case hexadecimal.

@@ -223,14 +223,15 @@ def check(rec, path):
     if int(claim["claim_bytes"]) != len(want):
         fail("the claim's bytes are not of the length SPEC-0001's section 10 gives")
     sp1 = one(path, lines, "card_sp1_prove")
-    if (sp1["backend"], sp1["kind"], sp1["public_values_equal_claim_C_sizes"]) != ("cuda", "compressed", "yes"):
-        fail("SP1's proof was not a compressed proof made on the card with the claim, C and the sizes")
+    if (sp1["backend"], sp1["kind"], equal_values(sp1)) != ("cuda", "compressed", "yes"):
+        fail("SP1's proof was not a compressed proof made on the card with the claim, C and the sizes or the "
+             "description's SHA-256")
     here = one(path, lines, "card_sp1_verify")
     if len(lap["verify"]) != 1:
         fail("no line, or more than one, of SP1's verifier on the laptop")
     there = lap["verify"][0]
     for who, v in (("the card's machine", here), ("the laptop", there)):
-        if (v["verdict"], v["kind"], v["public_values_equal_claim_C_sizes"]) != ("VERIFIED", "compressed", "yes") \
+        if (v["verdict"], v["kind"], equal_values(v)) != ("VERIFIED", "compressed", "yes") \
                 or v["sp1_version"] != CIRCUIT:
             fail(f"SP1 6.10.0's verifier on {who} did not accept the compressed proof with its public values")
         if v["proof_sha256"] != sp1["proof_sha256"]:
@@ -243,22 +244,35 @@ def check(rec, path):
         fail("the guest on the card's proof: not every stage ran with exit code 0")
     if any(int(g["public_values_bytes"]) != 0 for g in stages[:-1]):
         fail("the guest committed values before its last stage")
-    values = want + bytes.fromhex(claim["C"]) + b"".join(x.to_bytes(8, "little") for x in M19.SIZES)
-    if lap["public"] is None or bytes.fromhex(lap["public"]["public_values"]) != values:
-        fail("the guest's public values are not the claim, C and the sizes")
+    if lap["public"] is None:
+        fail("no public values of the guest on the laptop")
+    described = "description_sha256" in lap["public"]
+    if described and lap["public"]["description_sha256"] != M19.description()[0]:
+        fail("the description the guest read is not GPT-2 124M's")
+    third = (bytes.fromhex(lap["public"]["description_sha256"]) if described
+             else b"".join(x.to_bytes(8, "little") for x in M19.SIZES))
+    values = want + bytes.fromhex(claim["C"]) + third
+    if bytes.fromhex(lap["public"]["public_values"]) != values:
+        fail("the guest's public values are not the claim, C and the sizes or the description's SHA-256")
     if int(sp1["public_values_bytes"]) != len(values):
-        fail("SP1's public values are not of the claim's, C's and the sizes' length")
+        fail("SP1's public values are not of the length of the claim's, C's and the sizes' or the description's")
     small = [float(x["prove_s"]) for x in lines if x["what"] == "prove" and all(x.get(k) == v for k, v in SMALLEST.items())]
     if len(small) > 1:
         fail("more than one smallest proof")
     reported = int(stages[-1]["gas"])
-    input_bytes = int(prove["proof_bytes"]) + len(want) + 8 * len(M19.SIZES)
+    input_bytes = int(prove["proof_bytes"]) + len(want) + (M19.description()[1] if described else 8 * len(M19.SIZES))
     return {"word": word, "prove": prove, "claim": claim, "sp1": sp1, "verify": there,
             "witness": [x for x in lines if x["what"] == "card_witness"],
             "phases": [x for x in lines if x["what"] == "card_phase"],
             "host": [x for x in lines if x["what"] == "card_host"],
             "smallest": small[0] if small else None,
             "gas": (reported, reported + input_bytes * V.omitted_per_byte()), "stages": stages}
+
+
+def equal_values(line):
+    """Whether SP1's prover or verifier found the public values as expected: the claim, C and the sizes (the key
+    of milestones M20 to M27) or the description's SHA-256 (milestone M28 on)."""
+    return line.get("public_values_equal_claim_C_description", line.get("public_values_equal_claim_C_sizes"))
 
 
 def serving(word):

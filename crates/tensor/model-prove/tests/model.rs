@@ -9,7 +9,8 @@ use intgpt2_model::{greedy, Direct, Model};
 use tensor_model::circuit::{others, PIECE_MAX};
 use tensor_model::claim::Claim;
 use tensor_model::gpt2::{Sizes, SEMANTICS};
-use tensor_model::verify::{digest_bytes, verify_sized};
+use tensor_model::desc::gpt2_text;
+use tensor_model::verify::{digest_bytes, verify_described};
 use tensor_model_prove::prover::{commit_r, prove, Params, Proof};
 use tensor_model_prove::tamper;
 use tensor_model_prove::witness::{prepare, prepare_in, sizes_of, tables_of, Prepared, RData};
@@ -20,6 +21,11 @@ use tensor_verify::verifier::Stage;
 fn fixture(name: &str) -> Vec<u8> {
     let path = format!("{}/../../../tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
     std::fs::read(&path).unwrap_or_else(|e| panic!("{path}: {e}"))
+}
+
+/// The description of a synthetic model: GPT-2's decoder at the file's sizes.
+fn desc_of(im: &Model) -> Vec<u8> {
+    gpt2_text("synthetic", &sizes_of(&im.w.cfg).expect("sizes")).into_bytes()
 }
 
 fn tokens(n: usize, vocab: usize) -> Vec<u32> {
@@ -42,6 +48,7 @@ fn sides_piece(p: &Prepared) -> u32 {
 
 struct Run {
     sizes: Sizes,
+    desc: Vec<u8>,
     claim: Vec<u8>,
     proof: Proof,
     prepared: Prepared,
@@ -61,7 +68,7 @@ enum Piece {
 fn run(file: &str, p_len: usize, r_len: usize, piece: Piece) -> Run {
     let bytes = fixture(file);
     let im = Model::new(&bytes).expect("a valid fixture");
-    let rd = RData::new(&bytes, &im).expect("R of the fixture");
+    let rd = RData::new(&bytes, &im, &desc_of(&im)).expect("R of the fixture");
     let prompt = tokens(p_len, im.w.cfg.vocab);
     let reply = greedy(&im, &prompt, r_len, &mut Direct).expect("the greedy reply");
     let prepared = prepare(&im, &rd, &prompt, &reply).expect("the witness holds");
@@ -78,17 +85,23 @@ fn run(file: &str, p_len: usize, r_len: usize, piece: Piece) -> Run {
     let root = rcom.root();
     let proof = prove::<TestPerm>(&prepared, &rd, &rcom, &root, &Params::new(piece));
     let claim = Claim::one(digest_bytes(&root), SEMANTICS, &prompt, &reply).encode();
-    Run { sizes: sizes_of(&im.w.cfg).expect("sizes"), claim, proof, prepared, arguments, cuts }
+    Run { sizes: sizes_of(&im.w.cfg).expect("sizes"), desc: rd.desc.clone(), claim, proof, prepared, arguments, cuts }
 }
 
 fn verify(r: &Run, claim: &[u8], words: &[u64]) -> Result<(), String> {
+    verify_as(r, &r.desc, claim, words)
+}
+
+/// [`verify`] with the description `desc`.
+fn verify_as(r: &Run, desc: &[u8], claim: &[u8], words: &[u64]) -> Result<(), String> {
     let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
     let (w, tail) = words_of(&bytes);
-    let out = catch_unwind(AssertUnwindSafe(|| verify_sized::<TestPerm>(&r.sizes, claim, &w, tail, Stage::Full)));
+    let out = catch_unwind(AssertUnwindSafe(|| verify_described::<TestPerm>(desc, claim, &w, tail, Stage::Full)));
     match out {
         Ok(Some(v)) => {
             assert_eq!(v.claim, claim, "the verified claim is the claim given");
             assert_eq!(v.c, r.proof.c, "the request's root");
+            assert_eq!(v.desc, tensor_model::desc::digest(desc), "the description's SHA-256");
             Ok(())
         }
         Ok(None) => Err("stopped early".into()),
@@ -140,7 +153,7 @@ fn a_mapped_store_and_a_streamed_batching_give_the_same_proof() {
     // from its first round (milestone M19): the proof is word for word the one made in memory.
     let bytes = fixture("synth-b.bin");
     let im = Model::new(&bytes).expect("a valid fixture");
-    let rd = RData::new(&bytes, &im).expect("R");
+    let rd = RData::new(&bytes, &im, &desc_of(&im)).expect("R");
     let prompt = tokens(8, im.w.cfg.vocab);
     let reply = greedy(&im, &prompt, 8, &mut Direct).expect("the greedy reply");
     let held = prepare(&im, &rd, &prompt, &reply).expect("the witness holds");
@@ -162,7 +175,7 @@ fn a_mapped_store_and_a_streamed_batching_give_the_same_proof() {
 fn a_reply_that_is_not_the_models_is_refused_by_the_witness() {
     let bytes = fixture("synth-a.bin");
     let im = Model::new(&bytes).expect("a valid fixture");
-    let rd = RData::new(&bytes, &im).expect("R");
+    let rd = RData::new(&bytes, &im, &desc_of(&im)).expect("R");
     let prompt = tokens(4, im.w.cfg.vocab);
     let mut reply = greedy(&im, &prompt, 4, &mut Direct).expect("the greedy reply");
     reply[2] = (reply[2] + 1) % im.w.cfg.vocab as u32;
@@ -233,7 +246,7 @@ fn the_claim_is_crates_claims_but_for_the_version_and_the_mode() {
 fn every_tamper_case_is_refused_for_its_reason() {
     let bytes = fixture("synth-b.bin");
     let im = Model::new(&bytes).expect("a valid fixture");
-    let mut rd = RData::new(&bytes, &im).expect("R");
+    let mut rd = RData::new(&bytes, &im, &desc_of(&im)).expect("R");
     let prompt = tokens(8, im.w.cfg.vocab);
     let reply = greedy(&im, &prompt, 8, &mut Direct).expect("the greedy reply");
     let mut p = prepare(&im, &rd, &prompt, &reply).expect("the witness holds");
@@ -244,11 +257,11 @@ fn every_tamper_case_is_refused_for_its_reason() {
     let cases = tamper::cases::<TestPerm>(&mut p, &mut rd, &rcom, &im, &tables, &honest, piece);
     let again = tamper::honest::<TestPerm>(&p, &rd, &rcom, piece);
     assert!(again.words == honest.words, "the witness is the honest one again after the cases");
-    let run = Run { sizes: sizes_of(&im.w.cfg).expect("sizes"), claim: tamper::claim_of(&p, &digest_bytes(&rcom.root())), proof: honest, prepared: p, arguments: 0, cuts: 0 };
+    let run = Run { sizes: sizes_of(&im.w.cfg).expect("sizes"), desc: rd.desc.clone(), claim: tamper::claim_of(&p, &digest_bytes(&rcom.root())), proof: honest, prepared: p, arguments: 0, cuts: 0 };
     verify(&run, &run.claim, &run.proof.words).expect("the honest proof verifies");
     let hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(|_| {}));
-    let got: Vec<(String, Result<(), String>)> = cases.iter().map(|c| (c.name.to_string(), verify(&run, &c.claim, &c.words))).collect();
+    let got: Vec<(String, Result<(), String>)> = cases.iter().map(|c| (c.name.to_string(), verify_as(&run, c.description(&rd), &c.claim, &c.words))).collect();
     std::panic::set_hook(hook);
     let mut wrong = Vec::new();
     for (case, (name, g)) in cases.iter().zip(&got) {
@@ -259,7 +272,17 @@ fn every_tamper_case_is_refused_for_its_reason() {
     }
     assert!(wrong.is_empty(), "not refused for their reason: {wrong:?}");
     let names: Vec<&str> = cases.iter().map(|c| c.name).collect();
-    assert_eq!(names.len(), 47, "every case is made on synth-b: {names:?}");
+    assert_eq!(names.len(), 50, "every case is made on synth-b: {names:?}");
+    for name in tamper::DESCRIPTION_CASES {
+        assert!(names.contains(&name), "{name}: a case of the description");
+    }
+    // Each case of a witness's change is of one module of the operation library, and every module built has one.
+    for (name, _) in tamper::MODULES {
+        assert!(names.contains(&name), "{name}: a case of the modules' list");
+    }
+    for m in ["embedding", "layernorm", "linear", "attention", "activation", "residual", "head"] {
+        assert!(names.iter().any(|n| tamper::module_of(n) == m), "{m}: no case");
+    }
 }
 
 /// GPT-2 124M's request of 16 + 16 tokens (`tests/requests/gpt2-16x16.txt`), with the stand-in permutation:
@@ -278,7 +301,8 @@ fn gpt2_16x16_with_the_stand_in() {
     let piece: u32 = std::env::var("M18_PIECE").ok().and_then(|v| v.parse().ok()).unwrap_or(24);
     let t0 = std::time::Instant::now();
     let im = Model::new(&bytes).expect("the weights file");
-    let rd = RData::new(&bytes, &im).expect("R");
+    let desc = std::fs::read(format!("{root}/descriptions/gpt2-124m.txt")).expect("GPT-2's description");
+    let rd = RData::new(&bytes, &im, &desc).expect("R");
     eprintln!("R's values: {:.1} s", t0.elapsed().as_secs_f64());
     let t0 = std::time::Instant::now();
     let prepared = prepare(&im, &rd, &prompt, &reply).expect("the witness holds");
@@ -294,7 +318,7 @@ fn gpt2_16x16_with_the_stand_in() {
         eprintln!("  {name}: {:.2} s", d.as_secs_f64());
     }
     let claim = Claim::one(digest_bytes(&root_r), SEMANTICS, &prompt, &reply).encode();
-    let run = Run { sizes: Sizes::GPT2, claim, proof, prepared, arguments: 0, cuts: 0 };
+    let run = Run { sizes: Sizes::GPT2, desc: rd.desc.clone(), claim, proof, prepared, arguments: 0, cuts: 0 };
     let t0 = std::time::Instant::now();
     verify(&run, &run.claim, &run.proof.words).expect("verifies");
     eprintln!("verified natively: {:.1} s", t0.elapsed().as_secs_f64());

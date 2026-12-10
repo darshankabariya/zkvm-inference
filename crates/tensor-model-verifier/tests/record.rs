@@ -1,7 +1,9 @@
-//! The tracked files against the record of milestone M27 (`research/runs/M27-h200.md`), whose run made the proof
-//! that this verifier was first run on: the program file of `programs/` is the one `program.txt` records and
-//! the one that run ran, and the claim this verifier expects for the tracked request is the claim of that run.
-//! No proof is needed. The request files are read with the reader of `src/request.rs`.
+//! The tracked files against the records: the program file of `programs/` is the one `program.txt` records and
+//! the one milestone M28's exit test ran (`research/runs/M28-general.md`), one program for every model; that run's
+//! `R` of GPT-2 124M's weights, made by streaming, is the `R` of milestone M27's run
+//! (`research/runs/M27-h200.md`), which made the proof this verifier was first run on; and the claim this
+//! verifier expects for the tracked request is the claim of that run. No proof is needed. The request files are
+//! read with the reader of `src/request.rs`.
 
 use std::path::PathBuf;
 
@@ -21,7 +23,12 @@ fn root() -> PathBuf {
 
 /// The value of `name=` in the one line of M27's record that starts with `RESULT what `.
 fn recorded(what: &str, name: &str) -> String {
-    let text = std::fs::read_to_string(root().join("research/runs/M27-h200.md")).unwrap();
+    recorded_in("research/runs/M27-h200.md", what, name)
+}
+
+/// The value of `name=` in the one line of the record `path` that starts with `RESULT what `.
+fn recorded_in(path: &str, what: &str, name: &str) -> String {
+    let text = std::fs::read_to_string(root().join(path)).unwrap();
     let start = format!("RESULT {what} ");
     let lines: Vec<&str> = text.lines().filter(|l| l.starts_with(&start)).collect();
     assert_eq!(lines.len(), 1, "one line {start:?} in the record");
@@ -41,14 +48,24 @@ fn the_tracked_program_file_is_the_recorded_program() {
 }
 
 #[test]
-fn the_recorded_program_is_the_one_m27s_run_ran() {
+fn the_recorded_program_is_the_one_m28s_exit_test_ran() {
     let program = Program::recorded();
-    assert_eq!(recorded("model_program", "bytes"), program.elf_bytes.to_string());
-    assert_eq!(recorded("model_program", "sha256"), program.elf_sha256);
-    assert_eq!(recorded("model_program", "vkey"), program.vkey_bytes32);
-    // The proof that SP1's verifier accepted there, for that key and that version of its circuits.
-    assert_eq!(recorded("card_sp1_prove", "kind"), "compressed");
+    let m28 = |name: &str| recorded_in("research/runs/M28-general.md", "model_program", name);
+    assert_eq!(m28("bytes"), program.elf_bytes.to_string());
+    assert_eq!(m28("sha256"), program.elf_sha256);
+    assert_eq!(m28("vkey"), program.vkey_bytes32);
     assert_eq!((program.sp1.as_str(), program.circuit.as_str()), ("6.10.0", "v6.1.0"));
+    // M27's run ran another program: the one this file recorded before M28.
+    assert_ne!(recorded("model_program", "vkey"), program.vkey_bytes32);
+    assert_eq!(recorded("card_sp1_prove", "kind"), "compressed");
+}
+
+#[test]
+fn m28s_r_by_streaming_is_m27s_r() {
+    let m28 = |name: &str| recorded_in("research/runs/M28-general.md", "model_root", name);
+    assert_eq!(m28("R"), recorded("model_root", "R"));
+    assert_eq!(m28("sha256"), recorded("model_root", "sha256"));
+    assert_eq!(m28("streamed"), "yes");
 }
 
 #[test]

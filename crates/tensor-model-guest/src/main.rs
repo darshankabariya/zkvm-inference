@@ -1,15 +1,16 @@
-//! The guest of milestone M18: the verifier of build B's proof of a whole request of the integer GPT-2
-//! (`tensor_model::verify::verify_sized`).
+//! The guest of milestone M18 and of milestone M28: the verifier of build B's proof of a whole request
+//! (`tensor_model::verify::verify_described`). One program for every model: the model is named by its
+//! description (`descriptions/`, `tensor_model::desc`), an input, whose SHA-256 the proof's transcript takes beside
+//! `R` and which the program commits; a description of operations its library does not build is refused.
 //!
-//! Input stream: `stop` (u32); the model's nine sizes (`n_layer`, `n_embd`, `n_head`, log2 of a head's size,
-//! `d_mlp`, the vocabulary, `n_ctx`, the entries of `EXP`, log2 of those of `GELU`; u64 each); the claim of
-//! `SPEC-0001`, section 10 (its bytes); the proof.
+//! Input stream: `stop` (u32); the model's description (its bytes); the claim of `SPEC-0001`, section 10 (its
+//! bytes); the proof.
 //!
 //! | `stop` | Work | Committed |
 //! |---|---|---|
 //! | 0 | read the inputs and nothing else | nothing |
 //! | 1 to 6 | verify up to that stage and stop | nothing |
-//! | 7 | verify the whole proof | the claim's bytes as given; the request's root `C` (32 bytes); the nine sizes, u64 each, little-endian |
+//! | 7 | verify the whole proof | the claim's bytes as given; the request's root `C` (32 bytes); the description's SHA-256 (32 bytes) |
 //!
 //! The public values begin with the claim, byte for byte. A run that verifies part of a proof commits
 //! nothing, so that it cannot be read as a verification; its prover gas is measured beside the next stage's
@@ -21,8 +22,7 @@ extern crate alloc;
 
 use sp1_zkvm::io;
 use sp1_zkvm::syscalls::Poseidon2State;
-use tensor_model::gpt2::Sizes;
-use tensor_model::verify::{digest_bytes, verify_sized};
+use tensor_model::verify::{digest_bytes, verify_described};
 use tensor_verify::sponge::Perm16;
 use tensor_verify::verifier::Stage;
 
@@ -61,35 +61,16 @@ fn words(bytes: &[u8]) -> (&[u64], usize) {
 
 pub fn main() {
     let stop = io::read::<u32>();
-    let sizes = io::read::<[u64; 9]>();
+    let description = io::read_vec();
     let claim = io::read_vec();
     let proof = io::read_vec();
     if stop == 0 {
         return;
     }
-    let [n_layer, d, heads, dh_log, f, vocab, n_ctx, n_exp, gelu_log] = sizes;
-    let small = |v: u64, bits: u32| v < 1 << bits;
-    assert!(
-        small(n_layer, 16) && small(d, 17) && small(heads, 17) && dh_log <= 16 && small(f, 20) && small(vocab, 25) && small(n_ctx, 17) && small(n_exp, 17) && gelu_log <= 16,
-        "the claim: the sizes are out of range"
-    );
-    let s = Sizes {
-        n_layer: n_layer as usize,
-        d: d as usize,
-        heads: heads as usize,
-        dh_log: dh_log as u32,
-        f: f as usize,
-        vocab: vocab as usize,
-        n_ctx: n_ctx as usize,
-        n_exp: n_exp as usize,
-        gelu_log: gelu_log as u32,
-    };
     let (w, tail) = words(&proof);
-    if let Some(v) = verify_sized::<Precompile>(&s, &claim, w, tail, Stage::from_u32(stop)) {
+    if let Some(v) = verify_described::<Precompile>(&description, &claim, w, tail, Stage::from_u32(stop)) {
         io::commit_slice(&v.claim);
         io::commit_slice(&digest_bytes(&v.c));
-        for x in sizes {
-            io::commit_slice(&x.to_le_bytes());
-        }
+        io::commit_slice(&v.desc);
     }
 }

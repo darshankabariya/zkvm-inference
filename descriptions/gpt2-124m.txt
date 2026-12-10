@@ -1,0 +1,31 @@
+# A model's description for build B's prover, format 1 (descriptions/README.md).
+# Made by convert/intgpt2/describe.py from config.json of
+# openai-community/gpt2 at commit 607a30d783dfa663caf39e06633721c8d4cfcd7e;
+# what config.json does not say is the architecture's, from Hugging Face Transformers at commit 8a5c7dd.
+# The integer semantics: SPEC-0003.
+format 1
+model gpt2-124m
+semantics intgpt2-v1
+layers 12
+width 768
+heads 12
+kv-heads 12
+head-size 64
+mlp-width 3072
+vocab 50257
+context 1024
+exp-table 22528
+activation-table 16384
+embedding tied
+positions learned
+norm layernorm
+norm-eps 1e-05
+attention-bias all
+qk-norm none
+rotation none
+window none
+post-norms none
+mlp plain
+mlp-bias yes
+activation gelu-tanh
+softcap none

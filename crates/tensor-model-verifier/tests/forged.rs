@@ -10,7 +10,7 @@ mod common;
 
 use common::{bytes, claim, forged, public_values, with_values};
 use tensor_model_verifier::program::{Program, FIELD_MODULUS};
-use tensor_model_verifier::{open, read, verify, ProofFile, Refusal};
+use tensor_model_verifier::{gpt2_description, open, read, verify, ProofFile, Refusal};
 use slop_algebra::AbstractField;
 use sp1_primitives::SP1Field;
 use sp1_verifier::{Groth16Bn254Proof, PlonkBn254Proof, SP1Proof};
@@ -25,7 +25,7 @@ fn good() -> (Program, Vec<u8>, ProofFile) {
 #[test]
 fn a_forged_proof_with_everything_in_order_is_refused_by_sp1s_verifier() {
     let (program, _, file) = good();
-    let refusal = verify(&bytes(&file), &program, &claim()).unwrap_err();
+    let refusal = verify(&bytes(&file), &program, &claim(), &gpt2_description()).unwrap_err();
     assert_eq!(refusal.word(), "proof", "{refusal}");
     // Nothing before SP1's verifier noticed anything: the file reads, and the three values the
     // verifier reads off a proof are the expected ones.

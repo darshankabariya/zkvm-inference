@@ -3,8 +3,9 @@
 //! the guest's panic names it: crates/tensor-model-guest reaches the verifier through its links `model`,
 //! `full` and `verify`).
 //!
-//! Three kinds. The first changes one word of an honest proof. The second changes the claim and leaves the
-//! proof as it is. The third changes the witness and lets the prover, its own checks off, make a proof of it:
+//! Four kinds. The first changes one word of an honest proof. The second changes the claim and leaves the
+//! proof as it is. The third gives the verifier another model's description (M28), the claim and the proof
+//! as they are. The fourth changes the witness and lets the prover, its own checks off, make a proof of it:
 //! the change is made once, and everything an honest prover derives from what is committed (the counts of
 //! uses of the tables' rows, [`crate::witness::recount`]) follows it, so that the change is the only thing
 //! wrong. A witness's change is undone after its proof, so that the cases share one witness.
@@ -37,6 +38,48 @@ pub const VERIFIER: &str = "verify/src/verifier.rs";
 pub const SUMCHECK: &str = "verify/src/sumcheck.rs";
 pub const READER: &str = "verify/src/reader.rs";
 
+/// The module of the operation library (`tensor_model::ops`, and this crate's `ops`) each case of a witness's
+/// change belongs to; the cases of a proof's and of a claim's change are the verifier's own, and those of the
+/// tables' rows and counts the statement's. Every module built has cases.
+pub const MODULES: [(&str, &str); 16] = [
+    ("embedding", "embedding"),
+    ("token's multiplier", "embedding"),
+    ("weight", "attention"),
+    ("later", "attention"),
+    ("residual", "residual"),
+    ("last block", "residual"),
+    ("product output", "linear"),
+    ("range", "linear"),
+    ("LayerNorm", "layernorm"),
+    ("shift", "layernorm"),
+    ("GELU's lookup", "activation"),
+    ("GELU", "activation"),
+    ("logit", "head"),
+    ("reply", "head"),
+    ("exception", "the tables"),
+    ("count", "the tables"),
+];
+
+/// A case's module ([`MODULES`]), or what else it checks: the proof's form, the claim and the description.
+pub fn module_of(name: &str) -> &'static str {
+    match MODULES.iter().find(|(n, _)| *n == name) {
+        Some((_, m)) => m,
+        None if CLAIM_CASES.contains(&name) => "the claim",
+        None if DESCRIPTION_CASES.contains(&name) => "the description",
+        None => "the proof",
+    }
+}
+
+/// The cases of the description's change (M28).
+pub const DESCRIPTION_CASES: [&str; 3] = ["description", "described sizes", "unbuilt operation"];
+
+/// What the verifier says of a description that states RMSNorm, which this program does not build
+/// (`tensor_model::desc::Desc::gpt2_sizes`).
+pub const UNBUILT_MSG: &str = "the description: this program does not prove RMSNorm";
+
+/// The cases of a claim's change.
+pub const CLAIM_CASES: [&str; 9] = ["wrong R", "claim's version", "mode", "trailing", "semantics", "two requests", "shape", "token", "reply in the claim"];
+
 /// One case: what changed, what must refuse it, and the claim and the proof the verifier gets.
 pub struct Case {
     pub name: &'static str,
@@ -47,11 +90,18 @@ pub struct Case {
     pub words: Vec<u64>,
     /// What the witness's own check of its relations and lookups finds (cases that change the witness).
     pub witness: Vec<String>,
+    /// The description the verifier gets, if not the honest one (`RData::desc`).
+    pub desc: Option<Vec<u8>>,
 }
 
 impl Case {
     pub fn bytes(&self) -> Vec<u8> {
         self.words.iter().flat_map(|w| w.to_le_bytes()).collect()
+    }
+
+    /// The description the verifier gets: the case's, or the honest one of `rd`.
+    pub fn description<'a>(&'a self, rd: &'a RData) -> &'a [u8] {
+        self.desc.as_deref().unwrap_or(&rd.desc)
     }
 }
 
@@ -182,17 +232,17 @@ pub fn cases<P: Perm16 + Default + Sync>(
     let word = |name: &'static str, change: &str, at: usize, expect: &'static str, file: &'static str| {
         let mut words = honest.words.clone();
         bump(&mut words, at);
-        Case { name, change: change.into(), expect, file, claim: claim.clone(), words, witness: Vec::new() }
+        Case { name, change: change.into(), expect, file, claim: claim.clone(), words, witness: Vec::new(), desc: None }
     };
     let set = |name: &'static str, change: &str, at: &[usize], v: u64, expect: &'static str, file: &'static str| {
         let mut words = honest.words.clone();
         for &a in at {
             words[a] = v;
         }
-        Case { name, change: change.into(), expect, file, claim: claim.clone(), words, witness: Vec::new() }
+        Case { name, change: change.into(), expect, file, claim: claim.clone(), words, witness: Vec::new(), desc: None }
     };
     let (logits_d, head_p) = (p.tm.at.logits, p.tm.at.head);
-    out.push(set("version", "the proof's version is 4, M18's", &[0], 4, VERSION_MSG, MODEL));
+    out.push(set("version", "the proof's version is 5, that of M19 to M27", &[0], 5, VERSION_MSG, MODEL));
     out.push(set("sizes", "log2 of the exceptions' rows is 21", &[1], 21, SIZES_MSG, MODEL));
     out.push(set("piece", "the piece is 2^29", &[honest.at("header.piece")], 29, PIECE_MSG, MODEL));
     out.push(set("small piece", "the piece is 2^1, below a lookup's leaves", &[honest.at("header.piece")], 1, PIECE_MSG, MODEL));
@@ -222,10 +272,10 @@ pub fn cases<P: Perm16 + Default + Sync>(
     out.push(word("R's path", "a digest of the path of R's first query + 1", honest.at("open.weights.query0.path"), WEIGHTS_MSGS.row_path, VERIFIER));
     let mut words = honest.words.clone();
     words.push(0);
-    out.push(Case { name: "after", change: "a word after the proof".into(), expect: AFTER, file: READER, claim: claim.clone(), words, witness: Vec::new() });
+    out.push(Case { name: "after", change: "a word after the proof".into(), expect: AFTER, file: READER, claim: claim.clone(), words, witness: Vec::new(), desc: None });
     let mut words = honest.words.clone();
     words.pop();
-    out.push(Case { name: "early", change: "the proof's last word removed".into(), expect: ENDS_EARLY, file: READER, claim: claim.clone(), words, witness: Vec::new() });
+    out.push(Case { name: "early", change: "the proof's last word removed".into(), expect: ENDS_EARLY, file: READER, claim: claim.clone(), words, witness: Vec::new(), desc: None });
 
     // 2. Changes of the claim, the proof unchanged.
     let with = |name: &'static str, change: &str, c: Vec<u8>, expect: &'static str, file: &'static str| Case {
@@ -236,6 +286,7 @@ pub fn cases<P: Perm16 + Default + Sync>(
         claim: c,
         words: honest.words.clone(),
         witness: Vec::new(),
+        desc: None,
     };
     let one = |f: &dyn Fn(&mut Claim)| -> Vec<u8> {
         let mut c = Claim::decode(&claim).expect("the honest claim");
@@ -282,7 +333,37 @@ pub fn cases<P: Perm16 + Default + Sync>(
         SUMCHECK,
     ));
 
-    // 3. Changes of the witness.
+    // 3. Changes of the description, the claim and the proof as they are (M28): one key's value in the honest
+    // description replaced.
+    let text = String::from_utf8(rd.desc.clone()).expect("a description is ASCII");
+    let swap = |key: &str, value: &dyn Fn(&str) -> String| -> Vec<u8> {
+        let mut out = String::new();
+        for l in text.lines() {
+            match l.split_once(' ') {
+                Some((k, v)) if k == key => out.push_str(&format!("{k} {}", value(v))),
+                _ => out.push_str(l),
+            }
+            out.push('\n');
+        }
+        out.into_bytes()
+    };
+    let described = |name: &'static str, change: &str, d: Vec<u8>, expect: &'static str, file: &'static str| Case {
+        name,
+        change: change.into(),
+        expect,
+        file,
+        claim: claim.clone(),
+        words: honest.words.clone(),
+        witness: Vec::new(),
+        desc: Some(d),
+    };
+    let layers = p.tm.sizes.n_layer;
+    let fewer = if layers > 1 { layers - 1 } else { 2 };
+    out.push(described("description", "the model's name in the description with a letter more", swap("model", &|v| format!("{v}x")), GKR_ROUND_MSG, SUMCHECK));
+    out.push(described("described sizes", "a layer fewer in the description (one more for a model of one)", swap("layers", &|_| fewer.to_string()), GKR_ROUND_MSG, SUMCHECK));
+    out.push(described("unbuilt operation", "RMSNorm for LayerNorm in the description", swap("norm", &|_| "rmsnorm".into()), UNBUILT_MSG, MODEL));
+
+    // 4. Changes of the witness.
     let loose = Params { strict: false, ..Params::new(piece) };
     let mut witness_case =
         |p: &mut Prepared, rd: &mut RData, name: &'static str, change: String, expect: &'static str, file: &'static str, mut j: Journal, count: bool| {
@@ -295,7 +376,7 @@ pub fn cases<P: Perm16 + Default + Sync>(
             let proof = prove::<P>(p, rd, rcom, &rcom.root(), &loose);
             let c = claim_of(p, &r);
             undo(p, rd, j);
-            out.push(Case { name, change, expect, file, claim: c, words: proof.words, witness });
+            out.push(Case { name, change, expect, file, claim: c, words: proof.words, witness, desc: None });
         };
     let s = p.tm.sizes;
     let lt = p.tm.dims.log_t;
