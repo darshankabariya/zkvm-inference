@@ -5,7 +5,7 @@ short overview is [`README.md`](README.md); every measured table is in [`RESULTS
 operator would run is in [`INTEGRATION.md`](INTEGRATION.md), and how a model is added in
 [`ADDING-A-MODEL.md`](ADDING-A-MODEL.md). Until 24 Nov 2026 these sections were part of `README.md`; they were
 moved here unchanged, so records written before that date that cite `README.md`, "Set up" or "Set up, M5", mean
-the sections of those names below. The work was done in numbered milestones, M0 to M27, and this file and the
+the sections of those names below. The work was done in numbered milestones, M0 to M28, and this file and the
 records name them; the table of milestones is at the end of `RESULTS.md`.
 
 The fastest thing to try needs none of the set-up below: `scripts/verify-release.sh` verifies two real proofs
@@ -103,7 +103,9 @@ model/           the cost model: model.py (baseline), designs.py (design estimat
                  with the trees a state at a time; the GPU-hours of item 20 against its ceiling),
                  m27_card.py (milestone M27: the full request with the witness's cells copied a run
                  at a time, on one L40S and one H200, beside M26's exit test on a card of the same
-                 kind), adapter_rehearsal.py (the benchmark adapter's
+                 kind), m28_general.py (milestone M28: GPT-2 124M through the operation library and its
+                 description against the build before, time and gas, the stop rule of 5 %; R by
+                 streaming at larger sizes), adapter_rehearsal.py (the benchmark adapter's
                  rehearsal on one H200, item 6 of the roadmap: its GPU-hours, from its record),
                  rtx_pro_6000.py (GPT-2 124M's control on one RTX PRO 6000 beside machine 3 of M12: times,
                  permits, the gate), public.py (the figures that README.md and INTEGRATION.md state, each
@@ -218,7 +220,11 @@ scripts/         test-all.sh runs every test; m0-exit-test.sh, m1-exit-test.sh, 
                  the full request at a piece of 2^25 with its cells in mapped files, what the machine
                  left free before it, its peak memory and the swap-outs, the guest in SP1's executor,
                  M18's request at a piece of 2^22 that cuts the logits, the tamper cases there, and
-                 model/m19_full.py on them); for roadmap item 13,
+                 model/m19_full.py on them; since M28 it gives M28's record too); for milestone M28,
+                 m28-compare.sh (the build before the library and this one taking turns on the same
+                 requests: R, the requests of 16 + 16 tokens three times each, the full request once
+                 each after its control, the guest's gas on each) and m28-root-scale.sh (R by streaming
+                 on made-up weights files of 2^31 and 2^33 elements); for roadmap item 13,
                  m16-local.sh (the kit's checks on this machine: the tests of crates/tensor-gpu, clang's
                  syntax check of the card's code, the projection's tests, the rental's script
                  rehearsed with stand-ins), m16-paths.sh (the files that go to a rented machine, and
@@ -395,9 +401,12 @@ builds `crates/tensor-model-verifier`, verifies the proof against the tracked re
 that the repository records, and requires eight changed copies to be refused, each for its reason. Its last line is
 `BUILD B'S PROOF VERIFIED, 8 CHANGED CASES REFUSED`. The verifier compares the public values in order: the claim,
 then `C`, 32 bytes, which it reports, then GPT-2 124M's nine sizes, which the proof does not tie to `R` and which a
-reader must compare (`SPEC-0001`, section 10). On the development laptop, an Apple M4 Pro, the verifier took 0.36 s
-and 0.48 s on the proof in its first run after a build, and 0.03 s in the runs after (measured; `research/log.md`,
-9 Dec 2026). A copy of the file put into `out/release-v0.2.0/` under the release's name is taken from there.
+reader must compare (`SPEC-0001`, section 10). The tag `v0.2.0` belongs at commit `a7ec9be`, where M27's program is
+recorded: since milestone M28 (11 Dec 2026) build B's guest reads the model's description in place of the sizes, and
+the verifier of `main` refuses M27's proof as another program's. On the development laptop, an Apple M4 Pro, the
+verifier took 0.36 s and 0.48 s on the proof in its first run after a build, and 0.03 s in the runs after (measured;
+`research/log.md`, 9 Dec 2026). A copy of the file put into `out/release-v0.2.0/` under the release's name is taken from
+there.
 
 ### Set up, M5
 
@@ -570,10 +579,12 @@ crates/tensor-model-verifier/target/release/tensor-model-verify --proof full.sp1
 ```
 
 `R` is what `tensor model-root out/gpt2-int.bin` prints, and what the records give in their line
-`RESULT model_root`. The verifier prints `VERIFIED` only after the public values are the claim, `C` and GPT-2 124M's
-nine sizes. `tensor card-sp1-verify` (`crates/tensor-host`), which the records use, needs the weights file, and
-prints SP1's verdict before it compares the public values (`research/review-2026-12-09-verifier.md`, F8): read its
-line `public_values_equal_claim_C_sizes` too, or use `tensor-model-verify`.
+`RESULT model_root`. The verifier prints `VERIFIED` only after the public values are the claim, `C` and the SHA-256
+of the model's description (GPT-2 124M's, `descriptions/gpt2-124m.txt`, unless `--description FILE` names another;
+until milestone M28, the nine sizes). `tensor card-sp1-verify` (`crates/tensor-host`), which the records use, needs
+the weights file, and prints SP1's verdict before it compares the public values
+(`research/review-2026-12-09-verifier.md`, F8): read its line `public_values_equal_claim_C_description` (until M28
+`public_values_equal_claim_C_sizes`) too, or use `tensor-model-verify`.
 
 ## Run the tests
 
@@ -600,7 +611,9 @@ scripts/m19-exit-test.sh       # the exit test of milestone M19 on its own: GPT-
 scripts/m20-local.sh           # roadmap items 14 and 15's kit on this machine: crates/tensor-card's host passes against the CPU prover (with GPT-2's request of 16 + 16 tokens where out/gpt2-int.bin exists, about 4 min), clang's syntax check of cuda/card.cu, the figures' tests, the rental's script rehearsed with stand-ins (needs clang)
 scripts/m16-local.sh           # roadmap item 13's kit on this machine: crates/tensor-gpu's host code against the CPU prover, clang's syntax check of cuda/bench.cu, the projection's tests, the rental's script rehearsed with stand-ins for the card's tools (seconds once built; needs clang and no model)
 scripts/verify-release.sh      # the two proofs published with the release v0.1.0 ("Verify the published proofs")
-scripts/verify-release-b.sh    # build B's proof, the asset of the release v0.2.0, not made yet ("Verify the published proofs")
+scripts/m28-compare.sh BEFORE AFTER  # milestone M28's stop rule: two builds of `tensor` taking turns on the same requests, R in memory against R by streaming, the time and the guest's gas of each (4,603 s in research/runs/M28-compare.md, once built; BEFORE is commit a7ec9be's build, the script's comments say how)
+scripts/m28-root-scale.sh      # milestone M28: R by streaming on made-up weights files of GPT-2's decoder of 2^31 and 2^33 elements, their time and peak memory (743 s in research/runs/M28-compare.md; 9.6 GB of files in out/m28/scale/, removed at the end)
+scripts/verify-release-b.sh    # build B's proof, the asset of the release v0.2.0, not made yet ("Verify the published proofs"); run it at commit a7ec9be, where the proof's program is recorded
 scripts/m5-gpu-verify.sh PROOF # part B of milestone M5: verifies a proof made on a GPU machine, and refuses changed copies
 M5_CHANGED=out/m6/gpu-changed scripts/m5-gpu-verify.sh out/m6/gpu/gpu-512x512-20261123T111732Z.proof tests/requests/gpt2-512x512.txt
                                # the exit test of milestone M6, on this machine: the proof of 512 + 512 tokens
@@ -630,7 +643,10 @@ place refused, and its 28 tamper cases refused natively and in its guest; since 
 synthetic models, its witness equal to `crates/model`'s, its proof accepted natively and in its guest with the
 claim, `C` and the sizes as its public values, a changed word at each place refused, and its tamper cases
 refused natively and in its guest; since M19 at pieces that cut domains across lookup arguments, with 47 tamper
-cases, and a proof made with the cells in mapped files equal to one made in memory), and the checks of roadmap
+cases, and a proof made with the cells in mapped files equal to one made in memory; since M28 through the operation
+library, its statement for GPT-2 124M the one before digest for digest, the public values the claim, `C` and the
+description's SHA-256, 50 tamper cases, three of them of the description, and `R` made by streaming equal to `R`
+made in memory), and the checks of roadmap
 item 13's kit (`scripts/m16-local.sh`) and of roadmap items 14 and 15 (`scripts/m20-local.sh`); then the
 tests of the integer GPT-2 that need no download: the NumPy reference and the Rust crates against test
 vectors for each primitive and against three small synthetic models, on every logit, the encoding of a
@@ -791,6 +807,7 @@ python3 -I model/m23_card.py      # roadmap item 17, milestone M23: the exit tes
 python3 -I model/m25_h200.py      # roadmap item 19, milestone M25: the full request proved and GPT-2 124M served on one H200, the multiple from the two measured halves, beside the benchmark's asserted serving time and M21's run; the GPU-hours of items 16 to 19 (research/runs/M25-card.md)
 python3 -I model/m26_card.py      # roadmap item 20, milestone M26: the full request with the trees many states of SP1's permutation to a call and the witness's products by crates/model's rows, on one L40S and one H200, beside the exit test before it; the GPU-hours of item 20 against its ceiling
 python3 -I model/m27_card.py      # roadmap item 20, milestone M27: the full request with the witness's cells copied a run at a time and its memory asked for as zeros, on one L40S and one H200, beside M26's exit test on a card of the same kind
+python3 -I model/m28_general.py   # milestone M28: GPT-2 124M through the operation library and its description against the build before, the stop rule of 5 %; R by streaming at larger sizes (research/runs/M28-compare.md)
 python3 -I model/adapter_rehearsal.py  # the benchmark adapter's rehearsal on one H200: GPU-hours of the prove and of item 6's starts (research/runs/adapter-rehearsal.md)
 python3 -I model/rtx_pro_6000.py   # GPT-2 124M on one RTX PRO 6000 beside machine 3 of M12: the control, its GPU permits, the gate (research/runs/rtx-pro-6000-gpt2.md)
 python3 -I model/fidelity_gate.py --check  # roadmap item 4: the benchmark's fidelity check and its petal on GPT-2 124M's replies, from the matched prefixes of research/runs/fidelity-gate.md; --check sets each figure beside the benchmark's

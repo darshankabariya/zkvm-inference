@@ -226,10 +226,15 @@ one compressed SP1 proof, about 1.3 MB, which needs no weights to verify. It is 
 - The model is named by `R`, the root of a commitment to the integer weights file, in place of the file's SHA-256.
   Whoever has the file computes both with `tensor model-root`; that they are of one file is checked there, outside
   the proof. Publish both.
-- After the claim, the public values hold `C`, 32 bytes of the tensor proof, and the model's nine sizes (layers,
-  width, heads and so on). The proof does not tie the sizes to `R`: a verifier compares them with GPT-2 124M's, and
-  `tensor-model-verify` does (`REFUSED sizes`). A proof with other sizes over the same `R` would be a proof of
-  another computation over the same weights.
+- After the claim, the public values hold `C`, 32 bytes of the tensor proof, and the SHA-256 of the model's
+  description: one text file that gives the model's sizes and, slot by slot, which operation of the prover's library
+  it uses ([`descriptions/README.md`](descriptions/README.md); GPT-2 124M's is `descriptions/gpt2-124m.txt`). Since
+  11 Dec 2026 the guest program is one for every model a description names; the program of the proof of `v0.2.0`,
+  recorded on 9 Dec 2026, read the nine sizes instead, and that proof verifies at commit `a7ec9be`. The proof does not
+  tie the description to `R`: a verifier compares its SHA-256 with that of the model it expects, and
+  `tensor-model-verify` does (`REFUSED description`). A proof with another description over the same `R` would be a
+  proof of another computation over the same weights. This build proves GPT-2's decoder; a description that needs
+  an operation it does not have is refused by the guest, naming that operation.
 
 **Once per model**, with `crates/tensor-host` built ([`BUILDING.md`](BUILDING.md); it needs SP1's toolchain, or the
 three guest files of a bundle, and protoc):
@@ -237,6 +242,10 @@ three guest files of a bundle, and protoc):
 ```
 crates/tensor-host/target/release/tensor model-root out/gpt2-int.bin    # R, the file's SHA-256 and its sizes
 ```
+
+It reads the model's description (the file the variable `DESCRIPTION` names, GPT-2 124M's by default), checks the
+weights file against it, makes `R` by streaming from the file mapped into memory and saves it beside the file
+(`out/gpt2-int.bin.r`, about 1 GiB whatever the model's size), where each request reads it back.
 
 **Per request, on a machine with one NVIDIA card**, with `crates/tensor-host` built with the features `card,cuda`
 (nvcc; [`BUILDING.md`](BUILDING.md), "Set up, M20 and M21", where `scripts/m20-gpu.sh` does all of it on a rented
@@ -259,10 +268,11 @@ cargo build --release --locked --manifest-path crates/tensor-model-verifier/Carg
 crates/tensor-model-verifier/target/release/tensor-model-verify --proof full.sp1 --request request.txt --root <the published R>
 ```
 
-The last line is `VERIFIED`, or `REFUSED` with a word and the reason, as for the first design's verifier, and
-`sizes` for a model of other sizes (the words: `crates/tensor-model-verifier/src/lib.rs`, `Refusal`). It checks one request: build B's guest takes a batch of
-one. `scripts/verify-release-b.sh` runs it on the proof of the release `v0.2.0` once that release is made; it is not
-made yet.
+It expects GPT-2 124M's description; `--description FILE` names another. The last line is `VERIFIED`, or `REFUSED`
+with a word and the reason, as for the first design's verifier, and `description` for a proof of another model's
+description (the words: `crates/tensor-model-verifier/src/lib.rs`, `Refusal`). It checks one request: build B's guest
+takes a batch of one. `scripts/verify-release-b.sh` runs it on the proof of the release `v0.2.0` once that release is
+made; it is not made yet, and its tag belongs at commit `a7ec9be`, whose verifier compares the nine sizes.
 
 **What it cost here.** One proof, made once on one rented NVIDIA H200 on 9 Dec 2026, then GPT-2 124M served on the
 same machine ([`research/runs/M27-h200.md`](research/runs/M27-h200.md);

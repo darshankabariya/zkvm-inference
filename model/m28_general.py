@@ -350,6 +350,8 @@ def report_scale(rows):
               f"bytes: committed in {t:8.2f} s, {t / cols:.2f} s a column ({t / cols / base:.2f} times GPT-2's); peak "
               f"{u.get('maximum resident set size', 0) / 2**30:.2f} GiB resident, "
               f"{u.get('peak memory footprint', 0) / 2**30:.2f} GiB footprint; saved {int(line['saved_bytes']):,d} bytes")
+    print("   resident memory counts the mapped file's pages, which the system takes back without swapping; the "
+          "footprint is the command's own memory")
     print(f"   in a request, the prover still lays R's values out in memory, {ELEMENT_BYTES} bytes each (derived): "
           + ", ".join(f"{(1 << int(line['log_n'])) * ELEMENT_BYTES / 2**30:,.0f} GiB at 2^{int(line['log_n'])}"
                       for _, line, _ in rows))

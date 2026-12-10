@@ -46,14 +46,16 @@ are the maintainer's. It would carry one proof, of GPT-2 124M's full request wit
 build B's guest, made in milestone M27 on one H200 (`research/runs/M27-h200.md`, the line `RESULT card_sp1_prove`),
 `out/m27/run-h200/files/results/full.sp1` on the development machine. Its program is the one recorded on 9 Dec 2026
 (`crates/tensor-model-verifier/program.txt`, `programs/tensor-model-guest`); a commit that changes it cannot carry
-this proof. With the proof in the ignored folder `out/release-v0.2.0/`, at the commit of `main` that the release is
-to mark, the maintainer would run:
+this proof. Milestone M28 changed it on 11 Dec 2026 (one guest program for every model, which reads the model's
+description), so the release is to mark commit `a7ec9be89108ee4592e7779df35803e23151b005`, the last of `main` with
+the program of 9 Dec 2026. With the proof in the ignored folder `out/release-v0.2.0/`, in a checkout of that commit,
+the maintainer would run:
 
 ```
 cp out/m27/run-h200/files/results/full.sp1 out/release-v0.2.0/gpt2-124m-512x512-build-b.proof
 (cd out/release-v0.2.0 && shasum -a 256 -c ../../release/v0.2.0/SHA256SUMS)
 scripts/verify-release-b.sh                    # with the file in place it downloads nothing
-gh release create v0.2.0 --repo darshankabariya/zkvm-inference --target main \
+gh release create v0.2.0 --repo darshankabariya/zkvm-inference --target a7ec9be89108ee4592e7779df35803e23151b005 \
   --title "v0.2.0" --notes-file release/v0.2.0/NOTES.md \
   out/release-v0.2.0/gpt2-124m-512x512-build-b.proof
 ```

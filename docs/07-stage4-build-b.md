@@ -1457,3 +1457,163 @@ machine: the Merkle trees 5.150 s, the cells 4.403 s, the products' sumchecks 4.
 (measured). Not tried: the permutation on the card, the cells computed on the card, the products' sumchecks on the
 card, fewer lookup arguments, which would change the statement and the proof. 1.948 GPU-hours were used for the
 item, of the ceiling of 3 (derived from the records' `MACHINE` lines).
+
+## 15. Roadmap item 22: one prover for many models
+
+On 11 Dec 2026 the maintainer set the first stage of a plan of their own for build B: make its prover adaptable to
+the most-used open-weight models, so that a new model is a description and not new code, with GPT-2 124M exactly as
+good. The operations of Gemma 3 270M, Llama 3.2 1B and Llama 3.1 8B are the next stage's, built on the laptop and then
+proved on one rented H200; nothing of them is built here. It was done as milestone M28, on the laptop, 0 GPU-hours.
+Which models the library is to cover, and why, is [`08-model-coverage.md`](08-model-coverage.md); this section is what
+was built and what was found. Llama 3.2 1B and Llama 3.1 8B are Meta's models, released under Meta's Llama 3.2 and
+Llama 3.1 Community License Agreements; only their configuration files were read, never weights.
+
+### The plan
+
+- **A library of operations.** Each operation of a model is one module, which holds its cells, its relations and its
+  tables, its prover's part, its part in the guest's verifier and its tamper cases. Built: GPT-2 124M's. The boundary
+  is drawn so that library v1's other operations are added as modules.
+- **A model's description.** One text file a model, read by the host, the prover and the guest, made from the model's
+  `config.json` where that file says enough. Its SHA-256 goes into the transcript beside `R`, so that a proof names
+  its model's wiring. Written for GPT-2 124M, Gemma 3 270M, Llama 3.2 1B and Llama 3.1 8B.
+- **One guest program for every model**, reading the description, so that SP1's set-up is paid once whatever the
+  model; recorded with its key.
+- **`R` by streaming.** `R` made without holding the weights or their codeword in memory, within the laptop's
+  24 GiB, and saved with what the prover needs to open it, once per model. GPT-2 124M's the same root as before.
+- **Stop rule.** Every existing check and tamper case passes, and the CPU prover's time and the guest's prover gas
+  stay within 5 % of the build before (commit `a7ec9be`), measured before and after on the same requests on the
+  laptop; otherwise stop and report.
+
+### What M28 built
+
+**The library** (`crates/tensor/model/src/ops/`, the statement's side; `crates/tensor/model-prove/src/ops/`, the
+prover's). GPT-2 124M's eight operations of library v1 are seven modules: the embedding with the learned positions,
+LayerNorm, the linear layer (the quantisation before a product, the products with `R`'s matrices and the
+requantisation), attention, the activation table, the residual and the head. A module gives its columns, its domains
+with their boxes and its products; the kinds of relation it owns are written once (`crates/tensor/model/src/kinds.rs`)
+and evaluated by the verifier, the CPU prover and the card; its witness is the prover's module of the same name; its
+tamper cases are listed under its name. The decoder is a template, `gpt2::model`, which calls the modules slot after
+slot. The statement it builds for GPT-2 124M is the one before the library, digest for digest: a test holds six
+digests of it taken at the code before (`gpt2.rs`). An operation of the next stage is added as a module with its
+kinds of relation, its witness and its tamper cases, its name in `Op::built`, and its slot in the template
+(`crates/tensor/model/src/ops/mod.rs`); the slice's and the block's crates, which their guests of M15 and M17 share,
+are used as they are and did not change.
+
+**The description** ([`../descriptions/README.md`](../descriptions/README.md)). Format 1: 26 fields in a fixed
+order, ASCII, one a line: the sizes (with the keys' and values' heads apart from the queries'), the integer semantics
+and its tables, and a field for each choice of library v1 (the norm and its form, the biases, the rotation and its
+rule, the window and its layers, the norms on queries and keys and after each half block, the MLP plain or gated, the
+activation, soft caps). `convert/intgpt2/describe.py` writes it from `config.json`, and
+`crates/tensor/model/src/desc.rs` reads it, strictly: every field once, in order. GPT-2 124M's names the eight
+operations built; Gemma 3 270M's adds RMSNorm, the query and key norms, rotation, the sliding window and the gated
+MLP, and the two Llamas' RMSNorm, rotation and the gated MLP. The guest takes GPT-2's nine sizes from a description
+of GPT-2's decoder, and refuses any other, naming what it lacks: the operations without a module, then the forms of
+the operations it has that only GPT-2's are built in (grouped keys and values, an untied or scaled embedding, a linear
+layer without a bias, norms after the attention and the MLP, another activation or semantics). The proof's version is
+6: its transcript takes the description's SHA-256 after the tokens and before `R` and `C`. The guest commits the
+claim, `C` and the description's SHA-256, where it committed the nine sizes; comparing it is the reader's duty
+(`SPEC-0001`, section 10, as changed on 11 Dec 2026), and `crates/tensor-model-verifier` compares it with GPT-2 124M's
+or the file `--description` names. Three tamper cases are the description's: another model's name, refused by the
+lookup arguments with "a round does not sum to its claim" since the transcript is another; one layer fewer, refused
+with the same message; and an operation not built, refused by its name. With them, 50 cases.
+
+**One guest for every model.** The program reads the stop, the description, the claim and the proof, in that order;
+a model of GPT-2's decoder needs no new program, and the tests' synthetic models, of other sizes, are verified by it
+with their own descriptions. Its file is `programs/tensor-model-guest`, recorded in
+`crates/tensor-model-verifier/program.txt`: 937,064 bytes, SHA-256
+`88571c9b50184449a2343a86eea24091c418c3a2037c95b14d956814ea051c27`, key
+`0x007f253637661f71c84dd0827bde2c58a41cc76c5ab833c9d40e5b3f4f80b217` (measured, `tensor model-program`). M27's
+program, of 9 Dec 2026, is at commit `a7ec9be`, where M27's proof verifies; the verifier of this commit refuses that
+proof as another program's (`crates/tensor-model-verifier/tests/real.rs`).
+
+**`R` by streaming** (`crates/tensor/model-prove/src/rstream.rs`). The weights file is mapped into memory, read only.
+Each column of `R` (2^24 values) is made from the file when the commitment takes it, box by box of each array, and the
+file's pages are given back after it; the commitment encodes eight columns at a time and carries each row's SHA-256
+one block further. What it holds is the rows' states, 32 bytes for each of the codeword's 2^25 rows, eight encoded
+columns and, at the end, the tree: none of it grows with the model past 2^27 values, since a larger model has more
+columns, not longer ones. `tensor model-root` saves the root, the weights file's and the description's SHA-256 and the
+tree without its leaves beside the weights file; a request reads it back after checking both digests and that the
+tree gives its root. The opening of `R` in a request still lays `R`'s values out from the file in memory: for GPT-2
+124M 2^27 values, for a model of 2^33 64 GiB, which the next stage must read from the mapped file instead (below).
+A test holds the tree made by streaming to the tree made in memory, level for level, on the synthetic models and on
+GPT-2 124M.
+
+### What M28 found
+
+**GPT-2 124M is as good as before: the stop rule is met.** On the laptop, the build of commit `a7ec9be` (before) and
+this milestone's (after) took turns on the same requests in one run, with no swap-out during any request
+(`scripts/m28-compare.sh`; record [`../research/runs/M28-compare.md`](../research/runs/M28-compare.md); figures from
+`python3 -I model/m28_general.py`):
+
+| GPT-2 124M on the laptop's CPU | Before (`a7ec9be`) | After (M28) | After over before | Grade |
+|---|---|---|---|---|
+| A request of 16 + 16 tokens at a piece of 2^22, the witness and the proof, the median of three runs | 46.709 s | 46.505 s | 0.996 | measured; the ratio derived |
+| The full request, 512 + 512 tokens at a piece of 2^25, its cells in mapped files | 2,065.066 s | 2,056.266 s | 0.996 | measured; the ratio derived |
+| The guest's prover gas on the full request's proof, with the input rows (one tree a lookup argument, a piece of 2^25) | 251,418,499 PGU | 251,668,505 PGU | 1.001 | derived |
+| The same on the request of 16 + 16 tokens | 123,950,269 PGU | 124,173,749 PGU | 1.002 | derived |
+| `R` in each request, outside its time | made again, 15.43 to 15.63 s | read from the saved file, 0.37 to 0.45 s | | measured |
+
+- **The machine moved more than the builds differ.** The control, M15's slice, the same code in both builds, took
+  19.013 s before the first full request and 19.490 s before the second, 1.025 times (measured).
+- **The gas grows by 0.1 % to 0.2 %, all of it in the claim's stage**: the guest reads the description, 729 bytes,
+  and hashes it, 12 more blocks of SHA-256, and the transcript takes its SHA-256. The other stages are within a few
+  thousand PGU of before. It is SP1's executor's estimate, not a proving time.
+- **The same `R`, the same `C`.** Both builds made `R` `96361072…7777`, M19's; each request's `C` and its proof's
+  size (5,252,896 and 9,638,768 bytes) are the same in both, and the proofs' bytes differ, since the transcript took
+  the description and the proof's version.
+- **`R` by streaming used less memory, in about the same time:** 15.79 s and a peak of 3.50 GiB resident, against
+  15.46 s and 4.82 GiB in memory, and 0.29 s to save its file of 1,073,742,136 bytes (measured, one run each). A
+  request now reads it back in under half a second where it made it again in fifteen.
+- **The exit test of the whole request passed again** with the one program (`scripts/m19-exit-test.sh`; record
+  [`../research/runs/M28-general.md`](../research/runs/M28-general.md)): every test of `crates/tensor` and
+  `crates/tensor-host`, and the 50 tamper cases, each refused natively and in the guest for its reason, which shows
+  that these changes were refused and nothing about changes that were not tried. Its full request took 2,020.1 s on
+  the laptop's CPU with no swap-out, and its guest's public values end with the description's SHA-256.
+- **`R` by streaming at the larger models' sizes**, on made-up files of GPT-2's decoder (`scripts/m28-root-scale.sh`;
+  record [`../research/runs/M28-compare.md`](../research/runs/M28-compare.md)): 2^31 elements, 79 columns, in 103.47 s,
+  and 2^33, 493 columns, in 631.76 s, with the command's own memory at its peak 3.02 and 3.04 GiB, against GPT-2 124M's
+  3.01 GiB (measured): what the commitment holds does not grow with the model. Its resident memory, which counts the
+  mapped file's pages, peaked at 4.63 and 11.13 GiB. Llama 3.2 1B's 1,235,814,400 parameters and Llama 3.1 8B's
+  8,030,261,248 (derived from their descriptions) need at least 2^31 and 2^33 elements.
+### What the next stage needs
+
+Roadmap item 23 proves Gemma 3 270M, Llama 3.2 1B and Llama 3.1 8B through the library. Their descriptions name what
+is missing, and the guest refuses each of them by that list today. What M28 found the stage needs, in the order it
+would be built:
+
+1. **Integer semantics first.** Gemma 3 270M has one, `intgemma3-v1` (`SPEC-0004`, a draft), which build A proved;
+   the two Llamas have none (`semantics none`). A specification, then the converter and the implementations that must
+   agree (`CLAUDE.md`), and the semantics' tables, before any module.
+2. **Five operations of library v1, each a module**, with its kinds of relation, its witness, its tamper cases, its
+   slot in the template, and the card's evaluation of its kinds (`crates/tensor-card`, held to the CPU prover word
+   for word): RMSNorm (all three; Gemma 3's with its gain plus one); rotation of the queries and keys (the Llamas' by
+   Llama 3's rule, base 500,000, factors 32 and 8; Gemma 3's with two bases, 10,000 in its local layers and 1,000,000
+   in the others); the norms on queries and keys (Gemma 3); the sliding window (Gemma 3: 512 positions in 15 of its
+   18 layers); the gated MLP, with SiLU (the Llamas) and with GELU's tanh form (Gemma 3).
+3. **The forms of GPT-2's operations that only GPT-2's are built in**: grouped keys and values (Gemma 3: 4 heads to
+   1; the Llamas: 32 to 8); a head's size apart from the width over the heads (Gemma 3: 4 heads of 256 at a width of
+   640); no learned positions and no biases (all three); the embedding scaled by the square root of the width
+   (Gemma 3); an untied head (Llama 3.1 8B); the norms after each half block (Gemma 3).
+4. **The weights read through the mapped file in a request.** The opening of `R` lays `R`'s values out in memory, 8
+   bytes each: 1 GiB for GPT-2 124M, 16 GiB at 2^31 and 64 GiB at 2^33 (derived, `model/m28_general.py`), more than
+   the laptop's 24 GiB for Llama 3.1 8B; and the request's commands read the whole weights file into memory, 8.3 GB
+   at 2^33, where `tensor model-root` maps it. Making and saving `R` already streams at those sizes (above).
+5. **The sizes' bounds.** `Sizes::in_range` bounds the context below 2^17, and the Llamas' is 131,072, which is
+   2^17. Without learned positions the context bounds only the positions a request may have and the rotation's
+   tables: the bound is to be set again with them.
+6. **One program, once more.** A module added changes the guest program: the next stage records a new one, and its
+   verifier refuses this program's proofs. SP1's set-up is paid once whatever the model only from the program that
+   has every operation the models use.
+
+### What a run on one H200 should also measure
+
+The next stage's second part proves the three models on one rented H200 (the maintainer's to set, with its
+GPU-hours). Besides each model's request and serving on the same machine, so that both halves of a multiple are of
+one machine:
+
+- SP1's set-up of the one program on the card, once for every model (M27's program took 12.538 s on an H200,
+  [`../research/runs/M27-h200.md`](../research/runs/M27-h200.md));
+- `R` by streaming of each model on that machine's CPUs, its time and peak memory, and reading it back in a request;
+- each request's peak memory, with the cells in mapped files, and its witness and proof on the card;
+- the guest's prover gas on each model's proof, with the form of the lookup arguments and the piece, and SP1's
+  compressed proof of each.

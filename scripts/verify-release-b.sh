@@ -15,7 +15,9 @@
 # A proof verifies only against the guest program that made it. The verifier of this checkout accepts the program
 # that crates/tensor-model-verifier/program.txt names, so run this at the tag of the release if `main` has moved
 # on: after a change to build B's guest the verifier answers REFUSED program, which says that the code changed and
-# nothing about the proof.
+# nothing about the proof. Build B's guest changed on 11 Dec 2026 (milestone M28: one program for every model, which
+# reads the model's description in place of its nine sizes): M27's proof verifies at commit a7ec9be, where its
+# program is recorded and where the tag v0.2.0 belongs.
 #
 # Prerequisites: Rust (https://rustup.rs), Python 3 and curl. Not the SP1 toolchain, not protoc, not GPT-2's
 #                weights, and nothing that scripts/m1-setup.sh makes.

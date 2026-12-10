@@ -1,9 +1,10 @@
 # SPEC-0001. What an accepted proof states
 
 Status: **Draft**, 20 Nov 2026; the batched claim of sections 2, 3 and 9 added at milestone M12, 28 Nov 2026;
-section 10, the model commitment for build B, added on 7 Dec 2026, and its first program recorded on 9 Dec 2026. Not
-reviewed. It makes no security claim. Its purpose is to pin down what the project is trying to prove so that designs
-can be compared against the same statement.
+section 10, the model commitment for build B, added on 7 Dec 2026, its first program recorded on 9 Dec 2026, and the
+model's description in place of its sizes from 11 Dec 2026 (milestone M28). Not reviewed. It makes no security
+claim. Its purpose is to pin down what the project is trying to prove so that designs can be compared against the
+same statement.
 
 ## 1. Parties
 
@@ -228,6 +229,31 @@ The command that computes `R` from a weights file, after checking the file: `ten
 `RESULT model_root`). The first slice's `id` and its command `tensor root` (milestone M15) are a test program's and
 settle neither.
 
-**Open.** Binding the nine sizes to `R` inside the proof, for example by reading them from the committed header, so
-that the reader's third comparison is no longer needed: not planned; it changes the guest and its key. Whether a
-proof, made once per model, that `H` and `R` are of one file is worth making: not planned.
+**Changed with milestone M28, 11 Dec 2026: the model's description in place of its nine sizes.** Build B's guest
+of a whole request is one program for every model a description names (`docs/07-stage4-build-b.md`, section 15). Its
+program is recorded again (`crates/tensor-model-verifier/program.txt`, with its file in `programs/tensor-model-guest`);
+the program of 9 Dec 2026, which reads the nine sizes, is at commit `a7ec9be`, where M27's proof verifies. What
+changed, and nothing else of this section:
+
+- **What the guest reads.** The model's description (`descriptions/README.md`, format 1), as an input of its own in
+  place of the nine sizes: one text file that gives the sizes, the integer semantics and, slot by slot, which
+  operation of the library the decoder uses. The guest takes the nine sizes from it (`Desc::gpt2_sizes`,
+  `crates/tensor/model/src/desc.rs`) and writes `id` from them as before. A description of an operation this program
+  does not prove is refused with that operation's name. The proof's format is version 6: its transcript takes the
+  description's SHA-256 after the tokens and before `R` and `C`.
+- **What the guest commits.** The claim's bytes as given; `C`; then the description's SHA-256, 32 bytes, where the
+  nine sizes were.
+- **What the reader of a proof checks.** The comparisons of this section, the third against the SHA-256 of the
+  description of the model the reader expects. For GPT-2 124M it is
+  `0f71adab7929bf10a3f51a5effdf0f4f54e27629003f5946b3007a0203a0e426`, the SHA-256 of `descriptions/gpt2-124m.txt`,
+  whose nine sizes are those above. The third comparison stays the reader's duty, for the reason given above: a proof
+  with another description over the same `R` is a proof of another computation over the same weights.
+  `crates/tensor-model-verifier` compares the claim, `C` and the description (GPT-2 124M's unless `--description`
+  names another file) and refuses another description (`REFUSED description`).
+- **What a proof states about the model.** The statement of section 3, where "the committed integer model" is the
+  model whose arrays `R` commits to, read in the shapes and the wiring of the description whose SHA-256 is in the
+  public values, under the semantics identifier of the claim.
+
+**Open.** Binding the description to `R` inside the proof, for example by committing its SHA-256 with the weights
+once per model, so that the reader's third comparison is no longer needed: not planned; it changes the guest and its
+key. Whether a proof, made once per model, that `H` and `R` are of one file is worth making: not planned.

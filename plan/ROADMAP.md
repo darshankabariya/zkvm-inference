@@ -1,52 +1,57 @@
 # Roadmap
 
-**Last reviewed: 9 Dec 2026**, after item 20, with item 21 in Now: build B made ready to publish, set by the
-maintainer on 9 Dec 2026. Its parts are in the repository: a review of the whole request's verifier, the benchmark's
-fidelity check (item 4), build B's guest program recorded with a verifier of its own and a draft of the release
-`v0.2.0`, the public documents, and a note on whether the benchmark could run build B. The release and the public
-repository are the maintainer's. Next, as before: items 3 and 5. In Later, not scheduled and the maintainer's to
-choose and order: the options after item 20 (SP1's step, several requests to one SP1 proof, the work left on the
-CPUs, tuned serving, Gemma 3 270M with build B) and larger models (item 10). Before that, the same day, item 20 was
-done (milestones M26 and M27): the CPUs' work on GPT-2 124M's full request made shorter, the proof M20's file byte for byte. On one rented L40S the request with SP1's part took
-67.528 s, 2,552 times the serving time of M12's third machine, another machine (derived; M23's run was at 4,045,
-the control between the two machines 0.953). On one rented H200 it took 66.433 s, 4,817 times the serving time
-measured on the same machine and 6,501 times the benchmark's, which is asserted (derived; M25's run was at 8,325
-and 10,923). B's stop rule is not met. 1.948 GPU-hours were used, of the item's ceiling of 3. Before that, on 8 Dec 2026, item 19 was done (milestone M25), the last of the four items the maintainer
-set that evening: on one rented H200, GPT-2 124M's full request took 111.614 s with SP1's part and a served reply
-0.013407 GPU-seconds on the same machine, 8,325 times serving (derived), both halves measured; over the benchmark's
-serving time, which is asserted, 10,923 times. With M23's 4,045 times on the L40S, B's stop rule is not met. 1.509
-GPU-hours were used for the four items, of the cap of 4. Before that, the same day, item 18 was done
-(milestone M24): the whole request's verifier takes
-159,705,017 PGU in SP1's guest with the input rows, in the form of one tree a lookup argument at a piece of 2^28,
-where it took 247,129,191 (derived), and SP1's proof of its run 29.369 s on one L40S where M20's took 43.179 s on
-another (measured). Before that, the same day, item 17 was done (milestone M23): with the lookups' inputs read on the card,
-GPT-2 124M's full request took 107.025 s on one rented L40S with SP1's part, 4,045 times serving (derived; the
-control 1.024), within the goal of 10,000 times, where M20's run was at 16,575; the Merkle trees and the witness's
-cells stay on the CPUs. Before that, the same day, item 16 was done (milestone M22): on one rented L40S, in M20's way, the card
-worked for 4.2 % of the request's time and the CPUs for 94.0 %, and the zero-checks' time was the CPUs laying the
-lookups' inputs out; read on the card, the same request took 79.454 s where M20's way took 397.317 s, the proof the
-same bytes. Before that, the same day, the maintainer set items 16 to 19, which moved into Now: build B's proof of GPT-2
-124M's full request made faster on the card, in four steps, each a milestone from M22 on: where the card's time goes
-(16), the work on the CPUs moved onto the card (17), a smaller step for SP1 (18), and serving measured on an H200
-(19); GPT-2 124M only, a cap of 4 GPU-hours for the four together, a ceiling and not a budget (`DECISIONS.md`,
-D-025). Before that, the same day, items 14 and 15 were done (milestones M20 and M21): GPT-2 124M's full request
-was proved with build B on one rented L40S and on one rented H200, the prover's passes on the card, and SP1's proof
-of the guest's run made on each card was verified on the laptop: 16,575 times serving on the L40S and 47,538 times
-on the H200, whose serving time is asserted (derived), over the goal of 10,000 times on both; B's stop rule is not
-met, the L40S being under its line of 20,000. Two thirds of each request's time was work on the CPUs. Before that,
-the same day, Q35 was built in the slice (item 12): its lookup
-argument is one tree where it
-was 25 instances, M15's exit test passed again, and in that form a full request's verifier gas is projected under
-D-024's line for both models. The maintainer then set items 14 and 15, which move into Now: GPT-2 124M only, nothing
-of Gemma 3 270M built, rented for or measured until the maintainer says; item 14 builds the tree's form; D-024's line
-does not stop them, and the gas is recorded with its form; a cap of 10 GPU-hours for the two together
-(`DECISIONS.md`, D-025). Before that, the same day, item 13 was run (milestone M16): build B's passes were timed on one
-L40S and one H200, and the projection from those times put GPT-2 124M's full request at 1,117 and 2,760 times serving
-with the lookup arguments of one instance each, a form no code had built then, and at up to 2,248 and 5,689 times in
-the forms the slice's code gave (projected); B's stop rule is not met. It used 0.576 GPU-hours of a cap of 2
-(derived). Before that, the same day, a review of items 11 to 13 as built (`research/log.md`, 8 Dec 2026) found that
-the full request's gas derived again had priced a lookup argument by its rounds, where the slice's verifier pays for
-each instance at each layer: whether that gas stayed under D-024's line then rested on Q35 (item 12). It also changed item 13's kit: the bundle holds only what the run reads, the run has a
+**Last reviewed: 11 Dec 2026**, after item 22 (milestone M28), set by the maintainer that day as the first stage of a
+plan of theirs for build B: its prover goes through a library of operations and reads a model's description, one
+guest program proves every model a description names, and `R` is made by streaming and saved once per model. GPT-2
+124M is within the stop rule, in 0.996 times the build before's CPU time and with 1.001 to 1.002 times its guest's gas
+(derived), and still the only model proved. Next: item 23, the operations of Gemma 3 270M, Llama 3.2 1B and Llama 3.1
+8B, the maintainer's to set; then, as before, items 3 and 5. The tag `v0.2.0` belongs at commit `a7ec9be`, where its
+proof's program is recorded. Before that, on 9 Dec 2026, after item 20, item 21 was put in Now: build B made ready to
+publish, set by the maintainer that day. Its parts are in the repository: a review of the whole request's verifier, the
+benchmark's fidelity check (item 4), build B's guest program recorded with a verifier of its own and a draft of the
+release `v0.2.0`, the public documents, and a note on whether the benchmark could run build B. The release and the
+public repository are the maintainer's. Next, as before: items 3 and 5. In Later, not scheduled and the maintainer's to
+choose and order: the options after item 20 (SP1's step, several requests to one SP1 proof, the work left on the CPUs,
+tuned serving, Gemma 3 270M with build B) and larger models (item 10). Before that, the same day, item 20 was done
+(milestones M26 and M27): the CPUs' work on GPT-2 124M's full request made shorter, the proof M20's file byte for byte.
+On one rented L40S the request with SP1's part took 67.528 s, 2,552 times the serving time of M12's third machine,
+another machine (derived; M23's run was at 4,045, the control between the two machines 0.953). On one rented H200 it
+took 66.433 s, 4,817 times the serving time measured on the same machine and 6,501 times the benchmark's, which is
+asserted (derived; M25's run was at 8,325 and 10,923). B's stop rule is not met. 1.948 GPU-hours were used, of the
+item's ceiling of 3. Before that, on 8 Dec 2026, item 19 was done (milestone M25), the last of the four items the
+maintainer set that evening: on one rented H200, GPT-2 124M's full request took 111.614 s with SP1's part and a served
+reply 0.013407 GPU-seconds on the same machine, 8,325 times serving (derived), both halves measured; over the
+benchmark's serving time, which is asserted, 10,923 times. With M23's 4,045 times on the L40S, B's stop rule is not met.
+1.509 GPU-hours were used for the four items, of the cap of 4. Before that, the same day, item 18 was done (milestone
+M24): the whole request's verifier takes 159,705,017 PGU in SP1's guest with the input rows, in the form of one tree a
+lookup argument at a piece of 2^28, where it took 247,129,191 (derived), and SP1's proof of its run 29.369 s on one L40S
+where M20's took 43.179 s on another (measured). Before that, the same day, item 17 was done (milestone M23): with the
+lookups' inputs read on the card, GPT-2 124M's full request took 107.025 s on one rented L40S with SP1's part, 4,045
+times serving (derived; the control 1.024), within the goal of 10,000 times, where M20's run was at 16,575; the Merkle
+trees and the witness's cells stay on the CPUs. Before that, the same day, item 16 was done (milestone M22): on one
+rented L40S, in M20's way, the card worked for 4.2 % of the request's time and the CPUs for 94.0 %, and the zero-checks'
+time was the CPUs laying the lookups' inputs out; read on the card, the same request took 79.454 s where M20's way took
+397.317 s, the proof the same bytes. Before that, the same day, the maintainer set items 16 to 19, which moved into Now:
+build B's proof of GPT-2 124M's full request made faster on the card, in four steps, each a milestone from M22 on: where
+the card's time goes (16), the work on the CPUs moved onto the card (17), a smaller step for SP1 (18), and serving
+measured on an H200 (19); GPT-2 124M only, a cap of 4 GPU-hours for the four together, a ceiling and not a budget
+(`DECISIONS.md`, D-025). Before that, the same day, items 14 and 15 were done (milestones M20 and M21): GPT-2 124M's
+full request was proved with build B on one rented L40S and on one rented H200, the prover's passes on the card, and
+SP1's proof of the guest's run made on each card was verified on the laptop: 16,575 times serving on the L40S and 47,538
+times on the H200, whose serving time is asserted (derived), over the goal of 10,000 times on both; B's stop rule is not
+met, the L40S being under its line of 20,000. Two thirds of each request's time was work on the CPUs. Before that, the
+same day, Q35 was built in the slice (item 12): its lookup argument is one tree where it was 25 instances, M15's exit
+test passed again, and in that form a full request's verifier gas is projected under D-024's line for both models. The
+maintainer then set items 14 and 15, which move into Now: GPT-2 124M only, nothing of Gemma 3 270M built, rented for or
+measured until the maintainer says; item 14 builds the tree's form; D-024's line does not stop them, and the gas is
+recorded with its form; a cap of 10 GPU-hours for the two together (`DECISIONS.md`, D-025). Before that, the same day,
+item 13 was run (milestone M16): build B's passes were timed on one L40S and one H200, and the projection from those
+times put GPT-2 124M's full request at 1,117 and 2,760 times serving with the lookup arguments of one instance each, a
+form no code had built then, and at up to 2,248 and 5,689 times in the forms the slice's code gave (projected); B's stop
+rule is not met. It used 0.576 GPU-hours of a cap of 2 (derived). Before that, the same day, a review of items 11 to 13
+as built (`research/log.md`, 8 Dec 2026) found that the full request's gas derived again had priced a lookup argument by
+its rounds, where the slice's verifier pays for each instance at each layer: whether that gas stayed under D-024's line
+then rested on Q35 (item 12). It also changed item 13's kit: the bundle holds only what the run reads, the run has a
 control, and its script is rehearsed on the laptop. Before that, 7 Dec 2026, the kit of item 13 was built: the bench of
 build B's passes for a card, checked on the laptop against the CPU prover, the scripts that run it on a rented card, and
 the script that turns its times into the projection. Nothing was run on a card; the cap of GPU-hours is the
@@ -468,7 +473,41 @@ Left, and the maintainer's: the release and the public repository.
   GPU-hours of a new one.
 - *GPU-hours cap:* 0. The proof exists ([`research/runs/M27-h200.md`](../research/runs/M27-h200.md)).
 
+**22. One prover for many models: an operation library and a model's description** (set by the maintainer on 11
+Dec 2026, the first stage of a plan of theirs for build B; milestone M28). **Done, 11 Dec 2026, on the laptop**
+([`research/runs/M28-compare.md`](../research/runs/M28-compare.md),
+[`research/runs/M28-general.md`](../research/runs/M28-general.md)): GPT-2 124M through the library and its description
+took 0.996 times the build before's CPU time on both requests, and its guest 1.001 to 1.002 times the prover gas
+(derived; the stop rule met); every check passed, and the 50 tamper cases, three of them the description's, were each
+refused for its reason. One guest program for every model is recorded (937,064 bytes, SHA-256 `88571c9b…`). `R` by
+streaming gave GPT-2 124M's root, `96361072…7777`, in 15.79 s with a peak of 3.50 GiB resident where in memory it took
+4.82 GiB, and on a made-up file of 2^33 elements, the size Llama 3.1 8B needs at least, 631.76 s with the command's own
+memory at 3.04 GiB at its peak (measured). The descriptions of Gemma 3 270M, Llama 3.2 1B and Llama 3.1 8B are written;
+the guest refuses them by the operations they lack, which are item 23's. Which models the library is to cover was read
+first: of the 200 most-downloaded text-generation repositories of the Hugging Face Hub (30 days to 10 Dec 2026), library
+v1, thirteen operations, covers 82 of the 97 dense ones (84.5 %) and 57.3 % of all the downloads, by their configs
+([`docs/08-model-coverage.md`](../docs/08-model-coverage.md)).
+- *Goal:* build B's prover adaptable to the most-used open-weight models, so that a new model is a description and
+  not new code; GPT-2 124M exactly as good.
+- *Exit test:* the operations GPT-2 124M uses, each a module of the library with its cells, relations and tables, its
+  prover's part, its part in the guest's verifier and its tamper cases; a model's description, one file read by the
+  host, the prover and the guest, made from the model's `config.json`, its SHA-256 in the transcript beside `R`;
+  the descriptions of GPT-2 124M, Gemma 3 270M, Llama 3.2 1B and Llama 3.1 8B; one guest program for every model,
+  recorded with its key; `R` made by streaming and saved once per model, GPT-2 124M's the same root as before; every
+  existing check and tamper case passing; the CPU prover's time and the guest's prover gas within 5 % of the build
+  before, measured before and after on the same requests on the laptop.
+- *Stop rule:* GPT-2 124M slower than that: stop and report.
+- *GPU-hours cap:* 0. Used: 0.
+
 ## Next
+
+**23. The operations of Gemma 3 270M, Llama 3.2 1B and Llama 3.1 8B** (the second stage of the maintainer's plan,
+its first part on the laptop and its second on one rented H200; the maintainer's to set).
+- *Goal:* the three models of `descriptions/` proved through the library, by the program of item 22 unchanged in
+  its interface, each by its description.
+- *Exit test:* not set yet. What item 22 found it needs is in
+  [`docs/07-stage4-build-b.md`](../docs/07-stage4-build-b.md), section 15.
+- *Stop rule and cap:* set with the item.
 
 **3. A third model architecture** ([`ADDING-A-MODEL.md`](../ADDING-A-MODEL.md)).
 - *Goal:* show whether the two generic functions added to the check for the second model are enough for a third.
@@ -576,7 +615,7 @@ Smaller items, not scheduled, each with its reason in the record named:
 
 Nothing yet.
 
-## Done: milestones M0 to M27
+## Done: milestones M0 to M28
 
 The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`); see
 [`BUILD-PLAN.md`](BUILD-PLAN.md). Results are in [`RESULTS.md`](../RESULTS.md).
@@ -611,6 +650,7 @@ The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`)
 | M24 | A lighter verifier of the whole request in SP1's guest, the proof unchanged; the whole request's exit test again with the new guest program (item 18) | in a private copy | [`M24-guest.md`](../research/runs/M24-guest.md) |
 | M25 | Serving measured on one H200, and GPT-2 124M's full request proved on the same machine with the build of M22 to M24 (item 19) | in a private copy | [`M25-card.md`](../research/runs/M25-card.md) |
 | M26 | The Merkle trees made many states of SP1's permutation to a call, and the witness's products by `crates/model`'s rows: the full request proved on one L40S and on one H200, each also with the trees a state at a time (item 20) | in a private copy | [`M26-card.md`](../research/runs/M26-card.md), [`M26-h200.md`](../research/runs/M26-h200.md) |
+| M28 | One prover for many models: an operation library, a model's description, one guest program for every model, `R` made by streaming and saved; GPT-2 124M through them, its time and gas within 5 % of before (item 22) | the pull request of branch `general-prover-2026-12-11` | [`M28-general.md`](../research/runs/M28-general.md), [`M28-compare.md`](../research/runs/M28-compare.md) |
 | M27 | The witness's cells copied to their columns a run at a time, their memory taken as zeros: the full request proved on one L40S and on one H200, with serving measured on the H200's machine (item 20) | in a private copy | [`M27-card.md`](../research/runs/M27-card.md), [`M27-h200.md`](../research/runs/M27-h200.md) |
 
 Also: #1 split research from planning; #14 the README made a short overview; #28 the README written for strangers

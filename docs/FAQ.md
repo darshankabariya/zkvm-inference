@@ -220,12 +220,14 @@ of its state, below 2^63, so challenges are not uniform in the field. Before the
 order: SHA-256 of `id`, a text naming the commitment's parameters, the layout of `R` and the model's sizes; log2
 of the positions, of the reply and of the exceptions; the piece (log2 of the most lookups one argument holds); the
 prompt's length and tokens, then the reply's; `R`, the weights' root, from the claim; `C`, the request's root,
-from the proof. The review of 9 Dec 2026 found that nothing in the proof ties the nine sizes, an input of the
-guest, to `R`: the reader compares them with GPT-2 124M's, as build B's verifier does (F1; `SPEC-0001`, section
-10). It found nothing that follows from the sponge's lack of length or domain separation, from challenges that are
-not uniform or from a slight bias of the query positions; that is a reading, not an argument, and any argument
-about the parameters would have to count them (F6). Whether degree 2 is enough is an open question (Q30 of
-`05-open-questions.md`).
+from the proof. Since 11 Dec 2026 it takes, after the tokens and before `R`, the SHA-256 of the model's description
+(`descriptions/README.md`), from which the guest takes the sizes. The review of 9 Dec 2026 found that nothing in the
+proof ties the nine sizes, then an input of the guest, to `R`: the reader compares them with GPT-2 124M's, as build
+B's verifier did (F1; `SPEC-0001`, section 10). The same holds of the description that replaced them: the reader
+compares its SHA-256, and the verifier does. It found nothing that follows from the sponge's lack of length or domain
+separation, from challenges that are not uniform or from a slight bias of the query positions; that is a reading, not an
+argument, and any argument about the parameters would have to count them (F6). Whether degree 2 is enough is an open
+question (Q30 of `05-open-questions.md`).
 
 The first design works modulo 2^61 - 1 and makes every check twice, with two challenge vectors. Its guest hashes
 all its hints first, then takes each challenge entry as 61 bits of a SHA-256 of the seed, the vector's label and
