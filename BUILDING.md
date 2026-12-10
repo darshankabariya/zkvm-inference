@@ -9,8 +9,8 @@ the sections of those names below. The work was done in numbered milestones, M0 
 records name them; the table of milestones is at the end of `RESULTS.md`.
 
 The fastest thing to try needs none of the set-up below: `scripts/verify-release.sh` verifies two real proofs
-with Rust, Python 3 and curl, and `scripts/verify-release-b.sh` build B's proof of GPT-2 124M, the asset of the draft
-release `v0.2.0` ("Verify the published proofs" below).
+with Rust, Python 3 and curl, and `scripts/verify-release-b.sh` build B's proof of GPT-2 124M, the asset of the release
+`v0.2.0` once it is made; it is not made yet ("Verify the published proofs" below).
 
 ## Repository map
 
@@ -380,9 +380,10 @@ M10, verify with the code of commit `69d6616` (`research/runs/M11-exit-test.md`,
 `VERIFIED` means that SP1's verifier accepts the proof for the recorded program and that the public values are
 the claim. No security claim follows.
 
-**Build B's proof.** The release `v0.2.0` carries one more proof (`release/v0.2.0/NOTES.md`): SP1's compressed proof
-that build B's guest verified a tensor proof of GPT-2 124M's full request, the same request of 512 + 512 tokens, made
-on one H200 in milestone M27 (`research/runs/M27-h200.md`).
+**Build B's proof.** The release `v0.2.0` is to carry one more proof (`release/v0.2.0/NOTES.md`): SP1's compressed
+proof that build B's guest verified a tensor proof of GPT-2 124M's full request, the same request of 512 + 512 tokens,
+made on one H200 in milestone M27 (`research/runs/M27-h200.md`). That release is not made yet. Until it is, there is
+no tag `v0.2.0` and the proof cannot be downloaded; the commands below are for then.
 
 ```
 git checkout v0.2.0
@@ -599,7 +600,7 @@ scripts/m19-exit-test.sh       # the exit test of milestone M19 on its own: GPT-
 scripts/m20-local.sh           # roadmap items 14 and 15's kit on this machine: crates/tensor-card's host passes against the CPU prover (with GPT-2's request of 16 + 16 tokens where out/gpt2-int.bin exists, about 4 min), clang's syntax check of cuda/card.cu, the figures' tests, the rental's script rehearsed with stand-ins (needs clang)
 scripts/m16-local.sh           # roadmap item 13's kit on this machine: crates/tensor-gpu's host code against the CPU prover, clang's syntax check of cuda/bench.cu, the projection's tests, the rental's script rehearsed with stand-ins for the card's tools (seconds once built; needs clang and no model)
 scripts/verify-release.sh      # the two proofs published with the release v0.1.0 ("Verify the published proofs")
-scripts/verify-release-b.sh    # build B's proof, the asset of the draft release v0.2.0 ("Verify the published proofs")
+scripts/verify-release-b.sh    # build B's proof, the asset of the release v0.2.0, not made yet ("Verify the published proofs")
 scripts/m5-gpu-verify.sh PROOF # part B of milestone M5: verifies a proof made on a GPU machine, and refuses changed copies
 M5_CHANGED=out/m6/gpu-changed scripts/m5-gpu-verify.sh out/m6/gpu/gpu-512x512-20261123T111732Z.proof tests/requests/gpt2-512x512.txt
                                # the exit test of milestone M6, on this machine: the proof of 512 + 512 tokens
