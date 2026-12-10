@@ -3740,3 +3740,22 @@ was run but the scripts under `model/` and their tests; 0 GPU-hours.
   what the verifier's gas grows with), each answered from the code and the records, with no security level. The
   answer "Why GPT-2 124M first?" now says that the benchmark ran three sessions of the first design on its GPT-2
   rung on 4 Dec 2026 (`research/runs/fidelity-gate.md`).
+
+## 11 Dec 2026: which models build B could serve (stage 1, part A)
+
+Stage 1 of the roadmap of 10 Dec 2026 starts with a study: which operations would let build B's prover serve the most
+of the most-used open-weight text models. Nothing was run but fetches of public lists and configs; no weights; 0
+GPU-hours.
+
+- **Fetched:** the Hugging Face Hub's 300 most-downloaded text-generation repositories (30-day downloads, 10 Dec 2026
+  18:44 UTC) and each one's `config.json` at its commit (`research/evidence/scripts/coverage_fetch.py`); Meta's
+  configs are gated and the laptop's token gets HTTP 403 on them, so Llama's are read from ungated copies. What
+  configs do not say, from Transformers at commit `8a5c7dd`.
+- **Found** (derived, `python3 -I model/coverage.py`, from the record `research/evidence/model-coverage-2026-12-11.md`):
+  of the first 200 after 5 test fixtures, 97 are dense (48.5 %), 18 mixtures of experts (9.0 %), 85 out of reach
+  (42.5 %: linear attention 61, sparse attention chosen by an indexer 10, state-space 7, short convolution 6,
+  encoder-decoder 1). The 13 operations that GPT-2 124M, Gemma 3 270M, Llama 3.2 1B and Llama 3.1 8B need, 8 of them
+  built for GPT-2, cover 82 of the 97 dense repositories (84.5 %, 57.3 % of all the downloads); no other operation
+  brings in 3 more. Experts and latent attention would add 11 repositories (5.5 %). `docs/08-model-coverage.md`
+  writes it up; `--check` holds its figures and table.
+
