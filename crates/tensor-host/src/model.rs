@@ -21,7 +21,7 @@ use tensor_model::desc::digest as description_digest;
 use tensor_model::verify::verify_described;
 use tensor_model_prove::commit::Com;
 use tensor_model_prove::prover::{commit_r, prove, Params};
-use tensor_model_prove::rstream::{commit_streamed, load, save, saved_path};
+use tensor_model_prove::rstream::{commit_streamed, load, save, saved_path, Mapped};
 use tensor_model_prove::tamper;
 use tensor_model_prove::witness::{described, prepare, prepare_in, tables_of, RData};
 use tensor_verify::verifier::Stage;
@@ -162,8 +162,10 @@ pub fn root(weights: &str) -> Result<(), String> {
     save(&saved, &com, &h, &description_digest(&desc))?;
     let save_s = start.elapsed().as_secs_f64();
     let saved_bytes = std::fs::metadata(&saved).map_err(|e| format!("{}: {e}", saved.display()))?.len();
-    let bytes = read(weights)?;
-    let m = int_model(&bytes)?;
+    // The model's sizes, read through the file's mapping: the weights are never read into memory whole.
+    let map = Mapped::open(std::path::Path::new(weights))?;
+    let bytes = map.bytes();
+    let m = int_model(bytes)?;
     let s = described(&desc, &m.w.cfg)?;
     println!(
         "RESULT model_root R={} sha256={} file_bytes={} log_n={} columns={} streamed=yes commit_s={commit:.3} peak_rss_MB={:.1} save_s={save_s:.3} saved_bytes={saved_bytes} description_sha256={} sizes={}",

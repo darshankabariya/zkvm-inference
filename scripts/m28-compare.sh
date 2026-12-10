@@ -117,7 +117,7 @@ for b in "$BEFORE" "$AFTER"; do
   timed "$b" model-root "$WEIGHTS"
   swapouts "root-$(name "$b")" after
 done
-run ls -l "$WEIGHTS.r"
+run wc -c "$WEIGHTS.r"
 
 say "3. M18's request of 16 + 16 tokens at a piece of 2^$SMALL_PIECE, in memory, three times each, alternating"
 for k in 1 2 3; do

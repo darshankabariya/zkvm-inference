@@ -76,7 +76,7 @@ for spec in "scale31 24 2048 16 8192" "scale33 40 4096 32 16384"; do
   swapouts "$name" before
   timed env DESCRIPTION="$OUT/$name.txt" "$TENSOR" model-root "$OUT/$name.bin"
   swapouts "$name" after
-  run ls -l "$OUT/$name.bin" "$OUT/$name.bin.r"
+  run wc -c "$OUT/$name.bin" "$OUT/$name.bin.r"
   [ "${KEEP:-0}" = 1 ] || rm -f "$OUT/$name.bin" "$OUT/$name.bin.r"
 done
 
