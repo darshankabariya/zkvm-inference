@@ -261,7 +261,8 @@ crates/tensor-model-verifier/target/release/tensor-model-verify --proof full.sp1
 
 The last line is `VERIFIED`, or `REFUSED` with a word and the reason, as for the first design's verifier, and
 `sizes` for a model of other sizes (the words: `crates/tensor-model-verifier/src/lib.rs`, `Refusal`). It checks one request: build B's guest takes a batch of
-one. `scripts/verify-release-b.sh` runs it on the proof of the release `v0.2.0`.
+one. `scripts/verify-release-b.sh` runs it on the proof of the release `v0.2.0` once that release is made; it is not
+made yet.
 
 **What it cost here.** One proof, made once on one rented NVIDIA H200 on 9 Dec 2026, then GPT-2 124M served on the
 same machine ([`research/runs/M27-h200.md`](research/runs/M27-h200.md);
@@ -284,7 +285,7 @@ same machine ([`research/runs/M27-h200.md`](research/runs/M27-h200.md);
 - The tensor proof is the same file, byte for byte, as the one made on an L40S the same day; SP1's proofs of the two
   runs differ. The times differ by machine, and an L40S's multiple divides by another serving time (`RESULTS.md`).
 - No price is given ([`plan/DECISIONS.md`](plan/DECISIONS.md), D-014). The proof and the request are those of the
-  release `v0.2.0`.
+  release `v0.2.0`, which is not made yet.
 
 ## What one could do with it today
 

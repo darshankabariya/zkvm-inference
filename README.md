@@ -127,8 +127,9 @@ M4 Pro laptop, in a fresh clone, the whole run took 39.51 s: 19.86 s and 17.23 s
 this model commitment, this prompt, this reply. A refusal shows only that one change was refused. The Gemma proof
 holds none of the model's weights; its notice is in [`release/v0.1.0/NOTES.md`](release/v0.1.0/NOTES.md).
 
-Build B's proof of GPT-2 124M, the same request, is published with the release `v0.2.0`. It needs the same tools,
-and no protoc:
+Build B's proof of GPT-2 124M, the same request, is to be published with the release `v0.2.0`, which is not made
+yet: until it is, there is no tag `v0.2.0` and the commands below cannot download the proof. They need the same
+tools, and no protoc:
 
 ```sh
 git checkout v0.2.0          # build B's program
