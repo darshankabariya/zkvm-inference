@@ -10,6 +10,9 @@ This release would mark the state of the repository at which build B's guest pro
 proof file as an asset. A proof verifies only against the guest program that made it, and later work will change
 that program; the tag keeps "this proof verifies with this code" true.
 
+Pull-request numbers #1 to #32 in the commit messages and in the entries of `research/log.md` dated 7 to 10 Dec 2026
+refer to the private development copy where this work was done, not to this repository.
+
 ## The proof
 
 One compressed SP1 proof, made with SP1 6.10.0's CUDA prover, SP1 as released, on one rented NVIDIA H200 on 9 Dec
