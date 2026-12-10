@@ -60,7 +60,7 @@ QUICK=0
 
 step() { printf '\n=== %s\n' "$*"; }
 
-step "1/22 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py, m12_stage2.py, m13_precompile.py, m14_verifier.py, m15_slice.py, m17_block.py, m18_model.py, m19_full.py, m20_card.py, stage4_b.py, m16_cards.py, item14_plan.py, adapter_rehearsal.py, rtx_pro_6000.py); the figures of README.md and INTEGRATION.md are those of the records (model/public.py --check), the four figures of README.md are what model/figures.py draws from them, and the figures of docs/07-stage4-build-b.md are those of model/stage4_b.py (--check)"
+step "1/22 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py, m12_stage2.py, m13_precompile.py, m14_verifier.py, m15_slice.py, m17_block.py, m18_model.py, m19_full.py, m24_guest.py, m20_card.py, m22_card.py, m23_card.py, m25_h200.py, stage4_b.py, m16_cards.py, item14_plan.py, adapter_rehearsal.py, rtx_pro_6000.py); the figures of README.md and INTEGRATION.md are those of the records (model/public.py --check), the four figures of README.md are what model/figures.py draws from them, and the figures of docs/07-stage4-build-b.md are those of model/stage4_b.py (--check)"
 python3 -I model/model.py >/dev/null
 python3 -I model/designs.py >/dev/null
 python3 -I model/m0_sp1.py >/dev/null
@@ -92,7 +92,16 @@ python3 -I model/m15_slice.py research/runs/M15-q35-rerun.md >/dev/null
 python3 -I model/m17_block.py >/dev/null
 python3 -I model/m18_model.py >/dev/null
 python3 -I model/m19_full.py >/dev/null
+python3 -I model/m19_full.py research/runs/M24-guest.md >/dev/null
+python3 -I model/m24_guest.py >/dev/null
 python3 -I model/m20_card.py >/dev/null
+python3 -I model/m22_card.py >/dev/null
+python3 -I model/m23_card.py >/dev/null
+python3 -I model/m25_h200.py >/dev/null
+python3 -I model/m26_card.py >/dev/null
+python3 -I model/m26_card.py research/runs/M26-h200.md >/dev/null
+python3 -I model/m27_card.py >/dev/null
+python3 -I model/m27_card.py research/runs/M27-h200.md >/dev/null
 python3 -I model/stage4_b.py --check >/dev/null
 python3 -I model/item14_plan.py --check >/dev/null
 python3 -I model/m16_cards.py >/dev/null
@@ -172,6 +181,7 @@ python3 -I tests/stage4/test_m15_slice.py
 python3 -I tests/stage4/test_m17_block.py
 python3 -I tests/stage4/test_m18_model.py
 python3 -I tests/stage4/test_m19_full.py
+python3 -I tests/stage4/test_m24_guest.py
 python3 -I tests/stage4/test_item14_plan.py
 python3 -I tests/serving/test_serving.py
 python3 -I tests/programs/test_programs.py

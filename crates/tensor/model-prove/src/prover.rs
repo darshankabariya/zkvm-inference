@@ -31,7 +31,7 @@ use tensor_verify::sponge::{Digest, Perm16, Sponge};
 use tensor_verify::tables::range_row;
 
 use crate::commit::{commit, Columns, Com, Segments, Whole};
-use crate::engine::{ArgIn, Cpu, Engine, Which};
+use crate::engine::{ArgIn, Cpu, Engine, Which, ZeroIn};
 use crate::product::{box_values, prove_product};
 use crate::store::{input, Reader, Store};
 use crate::witness::{Prepared, RData};
@@ -113,14 +113,14 @@ fn pub_places(map: &[At]) -> (u32, u32, Vec<usize>) {
     let lo = vs.iter().copied().min().unwrap_or(0);
     let hi = vs.iter().copied().max().map_or(0, |k| k + 1);
     let fixed: usize = map.iter().enumerate().map(|(i, a)| if *a == At::Bit(true) { 1 << i } else { 0 }).sum();
-    let idx = (0..1usize << (hi - lo))
-        .map(|y| {
-            map.iter().enumerate().fold(fixed, |acc, (i, a)| match *a {
-                At::V(k) => acc | ((y >> (k - lo)) & 1) << i,
-                _ => acc,
-            })
+    let place = |y: usize| {
+        map.iter().enumerate().fold(fixed, |acc, (i, a)| match *a {
+            At::V(k) => acc | ((y >> (k - lo)) & 1) << i,
+            _ => acc,
         })
-        .collect();
+    };
+    let size = 1usize << (hi - lo);
+    let idx = if size >= PAR { (0..size).into_par_iter().map(place).collect() } else { (0..size).map(place).collect() };
     (lo, hi, idx)
 }
 
@@ -155,14 +155,16 @@ pub fn dense_of<'a>(circ: &Circuit<Kind>, d: usize, cr: &Reader, wr: &Reader, y:
             Src::P(p, map) => {
                 let (lo, hi, idx) = pub_places(map);
                 let m = map.len() as u32;
-                DIn { lo, hi, data: Cow::Owned(idx.iter().map(|&i| Gl(p.value(m, i, pubs))).collect()) }
+                let value = |&i: &usize| Gl(p.value(m, i, pubs));
+                let data: Vec<Gl> = if idx.len() >= PAR { idx.par_iter().map(value).collect() } else { idx.iter().map(value).collect() };
+                DIn { lo, hi, data: Cow::Owned(data) }
             }
         })
         .collect()
 }
 
 /// A dense input as the zero-check takes it: in the base field until its first fold.
-fn based(i: DIn<'_>) -> Input<'_> {
+pub fn based(i: DIn<'_>) -> Input<'_> {
     Input { lo: i.lo, hi: i.hi, data: Data::Base(i.data) }
 }
 
@@ -175,12 +177,9 @@ pub fn indicator(dom: &Domain<Kind>, pubs: &Publics) -> Option<DIn<'static>> {
     let vs: Vec<u32> = dom.inside.iter().flat_map(|(_, m)| m.iter().filter_map(|a| if let At::V(k) = *a { Some(k) } else { None })).collect();
     let lo = vs.iter().copied().min().expect("an indicator has variables");
     let hi = vs.iter().copied().max().expect("an indicator has variables") + 1;
-    let data: Vec<Gl> = (0..1usize << (hi - lo))
-        .map(|y| {
-            let x = y << lo;
-            Gl(dom.is_inside(x, pubs) as u64)
-        })
-        .collect();
+    let at = |y: usize| Gl(dom.is_inside(y << lo, pubs) as u64);
+    let size = 1usize << (hi - lo);
+    let data: Vec<Gl> = if size >= PAR { (0..size).into_par_iter().map(at).collect() } else { (0..size).map(at).collect() };
     Some(DIn { lo, hi, data: Cow::Owned(data) })
 }
 
@@ -368,6 +367,29 @@ pub const PHASES: [&str; 8] = [
     "opening of R",
 ];
 
+/// The parts of the phases that the prover makes itself on the host, around an engine's passes, as the times
+/// name them (milestone M22): each is inside the phase its name begins with. What is left of a phase is the
+/// engine's pass and the transcript.
+pub const PARTS: [&str; 5] = [
+    "lookup arguments: the sides' values",
+    "zero-checks: the inputs laid out by the host",
+    "zero-checks: the engine's pass",
+    "zero-checks: the boxes' values",
+    "zero-checks: the prover's own checks",
+];
+
+/// The times of [`PARTS`], each added to as the prover goes.
+struct Laps(Vec<(&'static str, Duration)>);
+
+impl Laps {
+    fn new() -> Self {
+        Laps(PARTS.iter().map(|&n| (n, Duration::ZERO)).collect())
+    }
+    fn add(&mut self, part: usize, from: Instant) {
+        self.0[part].1 += from.elapsed();
+    }
+}
+
 struct Out(*mut Gl2, *mut Gl2);
 // SAFETY: every index writes only its own place of each segment, the segments do not overlap, and the
 // vectors outlive the loop; no two threads write the same place.
@@ -516,11 +538,12 @@ pub fn prove_circuit<P: Perm16 + Default + Sync>(
     rcom: &Com,
     params: &Params,
 ) -> Vec<(&'static str, Duration)> {
-    prove_circuit_with(cx, circ, pubs, cr, wr, y, csrc, com, rsrc, rcom, params, &mut Cpu)
+    prove_circuit_with(cx, circ, pubs, cr, wr, y, csrc, com, rsrc, rcom, params, &mut Cpu).0
 }
 
-/// [`prove_circuit`] with the passes of an engine (milestone M20): the CPU's ([`Cpu`]) or a card's.
-#[allow(clippy::too_many_arguments)]
+/// [`prove_circuit`] with the passes of an engine (milestone M20): the CPU's ([`Cpu`]) or a card's. Returns the
+/// wall time of each phase, and of each of [`PARTS`] (milestone M22).
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn prove_circuit_with<P: Perm16 + Default + Sync, E: Engine>(
     cx: &mut Ctx<P>,
     circ: &Circuit<Kind>,
@@ -534,9 +557,10 @@ pub fn prove_circuit_with<P: Perm16 + Default + Sync, E: Engine>(
     rcom: &Com,
     params: &Params,
     eng: &mut E,
-) -> Vec<(&'static str, Duration)> {
+) -> (Vec<(&'static str, Duration)>, Vec<(&'static str, Duration)>) {
     let strict = params.strict;
     let mut times = Vec::new();
+    let mut laps = Laps::new();
     let mut clock = Instant::now();
     let mut lap = |name: &'static str, times: &mut Vec<(&'static str, Duration)>| {
         times.push((name, clock.elapsed()));
@@ -571,7 +595,9 @@ pub fn prove_circuit_with<P: Perm16 + Default + Sync, E: Engine>(
     }
     times.push((PHASES[1], leaves_time));
     let sides_arg = args.iter().position(|a| a.sides).expect("an argument holds the sides");
+    let t0 = Instant::now();
     let sides = side_values(circ, cr, wr, &points[sides_arg]);
+    laps.add(0, t0);
     cx.w.mark("lookup.values");
     for arg in &args {
         for &(d, l) in &arg.looks {
@@ -625,14 +651,17 @@ pub fn prove_circuit_with<P: Perm16 + Default + Sync, E: Engine>(
             }
             let need = if main { vec![true; dom.inputs.len()] } else { reads.needs(dom, &held) };
             assert!(main || !dom.inputs.iter().zip(&need).any(|(s, &n)| n && matches!(s, Src::Y(_))), "prover: a lookup of {} reads a product's output", dom.name);
-            // In the base field, borrowed where they can be, until their first fold (`zero::Data`).
-            let inputs: Vec<Input> = dense_of(circ, d, cr, wr, y, pubs, &need).into_iter().map(based).collect();
-            let ins = indicator(dom, pubs).map(based);
+            // The engine lays the inputs out (`ZeroIn`): the CPU's from the store, a card's from the cells it holds.
+            let zi = ZeroIn { circ, d, cr, wr, y, pubs, need: &need };
             cx.w.mark(if main { format!("zero.{d}") } else { format!("cut.{d}.{a}") });
-            let (rho, vals, w) = eng.zero_check(cx, &dom.kind, dom.degree as usize, z, inputs, ins, &coeff, gamma, &dpow, claim, strict);
+            let t0 = Instant::now();
+            let (rho, vals, w, laid) = eng.zero_check(cx, &zi, z, &coeff, gamma, &dpow, claim, strict);
+            laps.0[1].1 += laid;
+            laps.0[2].1 += t0.elapsed().saturating_sub(laid);
             if strict {
                 assert!(w == dom.inside_at(&rho, pubs), "prover: the indicator of {}'s boxes", dom.name);
             }
+            let t0 = Instant::now();
             let given: Vec<Vec<Gl2>> = dom
                 .inputs
                 .iter()
@@ -640,18 +669,21 @@ pub fn prove_circuit_with<P: Perm16 + Default + Sync, E: Engine>(
                 .zip(&need)
                 .map(|((s, &v), &nd)| match s {
                     _ if !nd => Vec::new(),
-                    Src::C(c, map) => box_values(&circ.ccols[*c], &live(&circ.ccols[*c], map), &coords(map, &rho), cr),
-                    Src::W(c, map) => box_values(&circ.wcols[*c], &live(&circ.wcols[*c], map), &coords(map, &rho), wr),
+                    Src::C(c, map) => eng.box_values(Which::Request, &circ.ccols[*c], &live(&circ.ccols[*c], map), &coords(map, &rho), cr),
+                    Src::W(c, map) => eng.box_values(Which::Weights, &circ.wcols[*c], &live(&circ.wcols[*c], map), &coords(map, &rho), wr),
                     Src::Y(_) => vec![v],
                     Src::P(..) => Vec::new(),
                 })
                 .collect();
+            laps.add(3, t0);
             if strict {
+                let t0 = Instant::now();
                 for (((s, g), &v), &nd) in dom.inputs.iter().zip(&given).zip(&vals).zip(&need) {
                     if nd {
                         assert!(input_value(circ, s, &rho, g, pubs) == v, "prover: an input of {} is not its boxes' values", dom.name);
                     }
                 }
+                laps.add(4, t0);
             }
             cx.w.mark(if main { format!("zero.{d}.values") } else { format!("cut.{d}.{a}.values") });
             for g in &given {
@@ -708,11 +740,11 @@ pub fn prove_circuit_with<P: Perm16 + Default + Sync, E: Engine>(
     eng.open(cx, Which::Weights, rcom, rsrc, &rho_r, y_r, params.queries, "weights", strict);
     lap(PHASES[7], &mut times);
     cx.w.mark("end");
-    times
+    (times, laps.0)
 }
 
-/// A proof: its words, the named places in it (for the tamper cases), the request's root, the piece, and the
-/// wall time of each phase.
+/// A proof: its words, the named places in it (for the tamper cases), the request's root, the piece, the wall
+/// time of each phase, and of each of [`PARTS`] inside them.
 pub struct Proof {
     pub words: Vec<u64>,
     pub marks: Vec<(String, usize)>,
@@ -720,6 +752,7 @@ pub struct Proof {
     pub piece: u32,
     pub log_e: u32,
     pub times: Vec<(&'static str, Duration)>,
+    pub parts: Vec<(&'static str, Duration)>,
 }
 
 impl Proof {
@@ -772,6 +805,7 @@ pub fn prove_with<P: Perm16 + Default + Sync, E: Engine>(p: &Prepared, rd: &RDat
     let mut times = vec![(PHASES[0], commit_time)];
     let lay_r = circ.weights_layout();
     let rsrc = Whole { v: &rd.laid.vec, h: lay_r.h, cols: lay_r.cols };
-    times.extend(prove_circuit_with(&mut cx, circ, &pubs, &cr, &wr, &p.y, &csrc, &com, &rsrc, rcom, params, eng));
-    Proof { words: cx.w.words, marks: cx.w.marks, c, piece: params.piece, log_e, times }
+    let (phases, parts) = prove_circuit_with(&mut cx, circ, &pubs, &cr, &wr, &p.y, &csrc, &com, &rsrc, rcom, params, eng);
+    times.extend(phases);
+    Proof { words: cx.w.words, marks: cx.w.marks, c, piece: params.piece, log_e, times, parts }
 }

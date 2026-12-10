@@ -131,6 +131,134 @@ struct Leaves {
     }
 };
 
+// Where mode `Collect` counts (api.h, CardCounts).
+struct CountTabs {
+    u64* range;
+    u64* gelu;
+    u64* small;
+    u64* exp;
+    u64* exc;
+    u64* n_exc;
+    u64 exc_cap;
+    const u64* gelu_vals;
+    const u64* exp_vals;
+    const u64* small_rows;
+    u64 gelu_len, exp_len;
+};
+
+// The table of ranges and the small table, as crates/tensor/verify/src/layout.rs and
+// crates/tensor/full/src/small.rs have them.
+constexpr u64 RANGE_W_MAX = 16;
+constexpr u32 SMALL_WIDTH = 15;
+constexpr u64 SMALL_SHIFTS = 63;
+constexpr u64 SMALL_H_MAX = 30;
+
+// One more use of a row. On a card many threads count at once.
+ZK_HD void count_add(u64* p) {
+#if defined(__CUDA_ARCH__)
+    atomicAdd(reinterpret_cast<unsigned long long*>(p), 1ull);
+#else
+    *p += 1;
+#endif
+}
+// The counter's value, then one more.
+ZK_HD u64 count_take(u64* p) {
+#if defined(__CUDA_ARCH__)
+    return atomicAdd(reinterpret_cast<unsigned long long*>(p), 1ull);
+#else
+    u64 was = *p;
+    *p += 1;
+    return was;
+#endif
+}
+
+// Mode `Collect` (terms.rs), with what crates/tensor/model-prove/src/prover.rs's `collect` does with each term: a
+// relation must be zero; a lookup that is used (its numerator -1) must name a row of its table, and the row's
+// use is counted, or the exception kept. `bad` once something does not hold; what is counted then is not used.
+struct Collect {
+    const CountTabs* T;
+    bool bad;
+    bool scaled;
+    Gl2 scale;
+
+    ZK_HD explicit Collect(const CountTabs* T_) : T(T_), bad(false), scaled(false), scale(zero()) {}
+    ZK_HD Gl2 sc(Gl2 x) const { return scaled ? scale * x : x; }
+    ZK_HD void rel(Gl2 x) {
+        if (!zk::e_eq(sc(x), zero())) bad = true;
+    }
+    ZK_HD void look(u32 table, Gl2 num, const Gl2* comps, u32 len) {
+        Gl2 used = zero() - sc(num);
+        if (zk::e_eq(used, zero())) return;
+        if (!zk::e_eq(used, one())) {
+            bad = true;
+            return;
+        }
+        for (u32 k = 0; k < len; k++) {
+            if (comps[k].c1 != 0) {
+                bad = true;
+                return;
+            }
+        }
+        switch (table) {
+            case RANGE: {
+                u64 w = comps[0].c0, v = comps[1].c0;
+                if (w > RANGE_W_MAX || (v >> w) != 0) {
+                    bad = true;
+                    return;
+                }
+                count_add(&T->range[(1ull << w) + v]);
+                break;
+            }
+            case GELU:
+            case EXP: {
+                u64 idx = comps[0].c0, val = comps[1].c0;
+                const u64* vals = table == GELU ? T->gelu_vals : T->exp_vals;
+                u64 rows = table == GELU ? T->gelu_len : T->exp_len;
+                if (idx >= rows || vals[idx] != val) {
+                    bad = true;
+                    return;
+                }
+                count_add(table == GELU ? &T->gelu[idx] : &T->exp[idx]);
+                break;
+            }
+            case SMALL: {
+                u64 row;
+                if (comps[0].c0 == KIND_SHIFT && comps[1].c0 < SMALL_SHIFTS) {
+                    row = comps[1].c0;
+                } else if (comps[0].c0 == KIND_POW4 && comps[1].c0 <= SMALL_H_MAX) {
+                    row = SMALL_SHIFTS + comps[1].c0;
+                } else {
+                    bad = true;
+                    return;
+                }
+                for (u32 k = 0; k < SMALL_WIDTH; k++) {
+                    u64 want = k < len ? comps[k].c0 : 0;
+                    if (T->small_rows[row * SMALL_WIDTH + k] != want) {
+                        bad = true;
+                        return;
+                    }
+                }
+                count_add(&T->small[row]);
+                break;
+            }
+            default: {  // EXC
+                u64 val = comps[0].c0;
+                if ((val >> 63) != 0) {
+                    bad = true;
+                    return;
+                }
+                u64 slot = count_take(T->n_exc);
+                if (slot < T->exc_cap) {
+                    T->exc[slot] = val;
+                } else {
+                    bad = true;  // more exceptions than the buffer holds: the CPU counts this domain
+                }
+                break;
+            }
+        }
+    }
+};
+
 // The gadgets of terms.rs.
 template <class T>
 ZK_HD void range(T& t, Gl2 w, Gl2 v) {
@@ -517,6 +645,14 @@ ZK_HD u32 leaves(const Kind& kd, const Gl2* v, Gl2 gamma, const Gl2* dpow, Gl2* 
     Leaves t(gamma, dpow, num, den);
     terms(kd, v, t);
     return t.l;
+}
+
+// A domain's uses of the tables' rows at the inputs `v`, counted in `T` (prover.rs, `collect`): whether something
+// does not hold.
+ZK_HD bool collect(const Kind& kd, const Gl2* v, const CountTabs& T) {
+    Collect t(&T);
+    terms(kd, v, t);
+    return t.bad;
 }
 
 }  // namespace card

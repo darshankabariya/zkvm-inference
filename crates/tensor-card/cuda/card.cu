@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <mutex>
 #include <vector>
 
 #include "card/api.h"
@@ -75,6 +76,15 @@ struct Scratch {
 };
 static Scratch g_params, g_partials, g_tables;
 
+// One caller at a time. The scratch buffers above, the encoders' tables and their working buffers are the build's,
+// not a caller's: two threads in the table at once would read each other's parameters and sums (the flag of
+// `narrow`, a round's sums, an encoder's working buffer). The prover calls the table from one thread; the tests of
+// crates/tensor-card ran two at once on a card until milestone M22, whose longer check met it. Every function of
+// the table takes this lock for its whole call; what a call leaves to the card's queue is read there before the
+// next call's copy, which the default stream orders after it.
+static std::recursive_mutex g_one;
+#define ONE_CALLER std::lock_guard<std::recursive_mutex> one_caller(g_one)
+
 // ---------------------------------------------------------------------------------------------------------
 // Memory. The card's allocations are ordered on the default stream and kept by its pool once freed: the passes
 // free and take buffers at every round.
@@ -92,17 +102,19 @@ static void init_pool() {
 }
 
 static void* cardd_alloc(u64 bytes) {
+    ONE_CALLER;
     init_pool();
     void* p = nullptr;
     CK(cudaMallocAsync(&p, bytes > 0 ? bytes : 8, 0));
     return p;
 }
 static void cardd_free(void* p) {
+    ONE_CALLER;
     if (p) CK(cudaFreeAsync(p, 0));
 }
-static void cardd_put(void* dev, const void* host, u64 bytes) { CK(cudaMemcpy(dev, host, bytes, cudaMemcpyHostToDevice)); }
-static void cardd_get(void* host, const void* dev, u64 bytes) { CK(cudaMemcpy(host, dev, bytes, cudaMemcpyDeviceToHost)); }
-static void cardd_copy(void* dst, const void* src, u64 bytes) { CK(cudaMemcpyAsync(dst, src, bytes, cudaMemcpyDeviceToDevice, 0)); }
+static void cardd_put(void* dev, const void* host, u64 bytes) { ONE_CALLER; CK(cudaMemcpy(dev, host, bytes, cudaMemcpyHostToDevice)); }
+static void cardd_get(void* host, const void* dev, u64 bytes) { ONE_CALLER; CK(cudaMemcpy(host, dev, bytes, cudaMemcpyDeviceToHost)); }
+static void cardd_copy(void* dst, const void* src, u64 bytes) { ONE_CALLER; CK(cudaMemcpyAsync(dst, src, bytes, cudaMemcpyDeviceToDevice, 0)); }
 
 __global__ void k_fill2(u64* d, u64 n, u64 c0, u64 c1) {
     GRID_STRIDE(i, n) {
@@ -111,6 +123,7 @@ __global__ void k_fill2(u64* d, u64 n, u64 c0, u64 c1) {
     }
 }
 static void cardd_fill2(u64* dev, u64 n, u64 c0, u64 c1) {
+    ONE_CALLER;
     k_fill2<<<grid_for(n, 256), 256>>>(dev, n, c0, c1);
     CKL();
 }
@@ -119,6 +132,7 @@ __global__ void k_widen(u64* dst, const void* src, u32 es, u64 n) {
     GRID_STRIDE(i, n) dst[i] = ld(src, es, i);
 }
 static void cardd_widen(u64* dst, const void* src, u32 es, u64 n) {
+    ONE_CALLER;
     k_widen<<<grid_for(n, 256), 256>>>(dst, src, es, n);
     CKL();
 }
@@ -132,6 +146,7 @@ __global__ void k_narrow(u32* dst, const u64* src, u64 n) {
     GRID_STRIDE(i, n) dst[i] = src[i] < (1ull << 31) ? (u32)src[i] : (u32)(-(int64_t)(zk::G - src[i]));
 }
 static u32 cardd_narrow(u32* dst, const u64* src, u64 n) {
+    ONE_CALLER;
     u32* bad = static_cast<u32*>(g_params.get(4));
     CK(cudaMemsetAsync(bad, 0, 4, 0));
     k_narrow_check<<<grid_for(n, 256), 256>>>(src, n, bad);
@@ -151,6 +166,7 @@ __global__ void k_fold(const Gl2* in, Gl2* out, u64 half, Gl2 r) {
     GRID_STRIDE(m, half) out[m] = zk::fold_at(in, m, r);
 }
 static void cardd_fold(const u64* v, u64 len, const u64* r, u64* out) {
+    ONE_CALLER;
     k_fold<<<grid_for(len / 2, 256), 256>>>(ext(v), ext(out), len / 2, at(r, 0));
     CKL();
 }
@@ -162,6 +178,7 @@ __global__ void k_fold_base(const void* in, u32 es, Gl2* out, u64 half, Gl2 r) {
     }
 }
 static void cardd_fold_base(const void* v, u32 es, u64 len, const u64* r, u64* out) {
+    ONE_CALLER;
     k_fold_base<<<grid_for(len / 2, 256), 256>>>(v, es, ext(out), len / 2, at(r, 0));
     CKL();
 }
@@ -192,11 +209,12 @@ static void eq_dev(const u64* z, u32 k, Gl2 scale, u64* out, bool add) {
     k_eq_lohi<<<grid_for(n, 256), 256>>>(ext(out), d, d + lo.size(), m, n, add);
     CKL();
 }
-static void cardd_eq_table(const u64* z, u32 k, u64* out) { eq_dev(z, k, one(), out, false); }
-static void cardd_add_eq(u64* w, const u64* point, u32 k, const u64* scale) { eq_dev(point, k, at(scale, 0), w, true); }
+static void cardd_eq_table(const u64* z, u32 k, u64* out) { ONE_CALLER; eq_dev(z, k, one(), out, false); }
+static void cardd_add_eq(u64* w, const u64* point, u32 k, const u64* scale) { ONE_CALLER; eq_dev(point, k, at(scale, 0), w, true); }
 
 __global__ void k_add_at(Gl2* w, u64 i, Gl2 x) { w[i] = zk::e_add(w[i], x); }
 static void cardd_add_at(u64* w, u64 i, const u64* x) {
+    ONE_CALLER;
     k_add_at<<<1, 1>>>(ext(w), i, at(x, 0));
     CKL();
 }
@@ -250,6 +268,7 @@ __global__ void k_up(const Gl2* p, const Gl2* q, u64 half, Gl2* pout, Gl2* qout)
     GRID_STRIDE(y, half) zk::up_at(p, q, half, y, pout, qout);
 }
 static void cardd_up(const u64* p, const u64* q, u64 half, u64* pout, u64* qout) {
+    ONE_CALLER;
     k_up<<<grid_for(half, 256), 256>>>(ext(p), ext(q), half, ext(pout), ext(qout));
     CKL();
 }
@@ -270,6 +289,7 @@ __global__ void k_gkr_round(const Gl2* eqt, Gkr4 arr, Gl2 lp0, Gl2 lp1, u64 pair
 }
 static void cardd_gkr_round(const u64* eqt, u64 pairs, const u64* p0, const u64* p1, const u64* q0, const u64* q1,
                             const u64* lp, u64* out) {
+    ONE_CALLER;
     Gkr4 arr{{ext(p0), ext(p1), ext(q0), ext(q1)}};
     Gl2 l0 = at(lp, 0), l1 = at(lp, 1);
     round_sums<4>([&](u32 grid, Gl2* part) { k_gkr_round<<<grid, 256>>>(ext(eqt), arr, l0, l1, pairs, part); }, pairs, out);
@@ -285,6 +305,7 @@ __global__ void k_product_round(const Gl2* a, const Gl2* b, u64 pairs, Gl2* part
     block_sum<3>(acc, &partials[3 * blockIdx.x]);
 }
 static void cardd_product_round(const u64* a, const u64* b, u64 pairs, u64* out) {
+    ONE_CALLER;
     round_sums<3>([&](u32 grid, Gl2* part) { k_product_round<<<grid, 256>>>(ext(a), ext(b), pairs, part); }, pairs, out);
 }
 
@@ -300,6 +321,7 @@ __global__ void k_product_round_base(const void* a, u32 es, const Gl2* b, u64 pa
     block_sum<3>(acc, &partials[3 * blockIdx.x]);
 }
 static void cardd_product_round_base(const void* a, u32 es, const u64* b, u64 pairs, u64* out) {
+    ONE_CALLER;
     round_sums<3>([&](u32 grid, Gl2* part) { k_product_round_base<<<grid, 256>>>(a, es, ext(b), pairs, part); }, pairs, out);
 }
 
@@ -333,6 +355,7 @@ __global__ void __launch_bounds__(128) k_zero_round(const ZeroParams* P, const G
 static void cardd_zero_round(const CardKind* kind, u32 n_in, const CardZIn* ins, const CardZIn* ind, const u64* eqz,
                              u64 pairs, u32 degree, const u64* coeff, u32 n_terms, const u64* gamma, const u64* dpow,
                              u64* out) {
+    ONE_CALLER;
     if (n_in > MAX_IN || degree + 1 > (u32)ZD) {
         fprintf(stderr, "card: a domain of %u inputs and degree %u is beyond the card's pass\n", n_in, degree);
         exit(2);
@@ -377,6 +400,7 @@ __global__ void __launch_bounds__(128) k_leaves(const LeafParams* P, u64 size, G
 
 static void cardd_leaves(const CardKind* kind, u32 n_in, const CardLIn* ins, const CardLIn* ind, u64 size, u32 n_look,
                          const u64* off, const u64* tags, const u64* gamma, const u64* dpow, u64* tp, u64* tq) {
+    ONE_CALLER;
     if (n_in > MAX_IN || n_look > 64) {
         fprintf(stderr, "card: a domain of %u inputs and %u lookups is beyond the card's pass\n", n_in, n_look);
         exit(2);
@@ -514,7 +538,7 @@ static Encoder& encoder(u32 h) {
     return *e;
 }
 
-static void cardd_encode(const void* col, u32 es, u32 h, u64* out) { encoder(h).encode(col, es, out); }
+static void cardd_encode(const void* col, u32 es, u32 h, u64* out) { ONE_CALLER; encoder(h).encode(col, es, out); }
 
 __global__ void k_split(const Gl2* g, u64* a, u64* b, u64 n) {
     GRID_STRIDE(i, n) {
@@ -527,6 +551,7 @@ __global__ void k_join(const u64* a, const u64* b, Gl2* out, u64 n) {
 }
 // commit.rs, encode2: each of the two parts encoded.
 static void cardd_encode2(const u64* g, u32 h, u64* out) {
+    ONE_CALLER;
     u64 n = 1ull << h;
     u64 *a, *b, *ea, *eb;
     CK(cudaMallocAsync(&a, n * 8, 0));
@@ -557,6 +582,7 @@ __global__ void k_sha_init(u32* states, u64 n) {
     GRID_STRIDE(j, n) zk::sha256_init(&states[8 * j]);
 }
 static void cardd_sha_init(u32* states, u64 n) {
+    ONE_CALLER;
     k_sha_init<<<grid_for(n, 256), 256>>>(states, n);
     CKL();
 }
@@ -583,6 +609,7 @@ __global__ void k_sha_rows(Cols8 c, u32 g, u32 last, u64 total, u32* states, u64
     }
 }
 static void cardd_sha_rows(u32* states, u32 h, const u64* const* cws, u32 g, u32 last, u64 total_cols) {
+    ONE_CALLER;
     Cols8 c;
     for (u32 i = 0; i < 8; i++) c.p[i] = i < g ? cws[i] : nullptr;
     u64 size = 2ull << h;
@@ -597,6 +624,7 @@ __global__ void k_axpy_base(Gl2* g, const void* col, u32 es, u64 n, Gl2 k) {
     GRID_STRIDE(i, n) g[i] = zk::e_add(g[i], zk::e_mul_base(k, ld(col, es, i)));
 }
 static void cardd_axpy_base(u64* g, const void* col, u32 es, u64 n, const u64* k) {
+    ONE_CALLER;
     k_axpy_base<<<grid_for(n, 256), 256>>>(ext(g), col, es, n, at(k, 0));
     CKL();
 }
@@ -613,6 +641,7 @@ __global__ void k_codeword_fold(const Gl2* prev, Gl2* next, u64 half, Gl2 r, u64
     }
 }
 static void cardd_fold_layer(const u64* prev, u64 half, const u64* r, const u64* wk, u64* next) {
+    ONE_CALLER;
     k_codeword_fold<<<grid_for((half + 15) / 16, 256), 256>>>(ext(prev), ext(next), half, at(r, 0), wk[0]);
     CKL();
 }
@@ -621,12 +650,80 @@ __global__ void k_gather(const u64* cw, const u64* idx, u32 n, u64* out) {
     GRID_STRIDE(q, n) out[q] = cw[idx[q]];
 }
 static void cardd_gather(const u64* cw, const u64* idx, u32 n, u64* out) {
+    ONE_CALLER;
     u64* d = static_cast<u64*>(g_params.get(2 * (size_t)n * sizeof(u64)));
     CK(cudaMemcpy(d, idx, n * sizeof(u64), cudaMemcpyHostToDevice));
     k_gather<<<grid_for(n, 256), 256>>>(cw, d, n, d + n);
     CKL();
     CK(cudaMemcpy(out, d + n, n * sizeof(u64), cudaMemcpyDeviceToHost));
 }
+
+// ---------------------------------------------------------------------------------------------------------
+// The cells read through a map, and the uses of the tables' rows (milestone M22: what the host laid out and
+// counted before)
+
+static_assert(sizeof(CardChunk) == sizeof(Chunk) && sizeof(CardSeg) == sizeof(Seg), "CardChunk and CardSeg are card's");
+static_assert(sizeof(CardBox) == sizeof(GBox) && sizeof(CardGather) == sizeof(GatherParams), "CardBox and CardGather are card's");
+static_assert(sizeof(CardCounts) == sizeof(CountTabs), "CardCounts is card::CountTabs");
+
+__global__ void k_gather_in(const GatherParams* P, const GBox* boxes, u64 n, u64* out) {
+    GRID_STRIDE(y, n) out[y] = gather_at(*P, boxes, y);
+}
+static void cardd_gather_in(const CardGather* g, const CardBox* boxes, u64 n, u64* out) {
+    ONE_CALLER;
+    size_t bytes = sizeof(GatherParams) + (size_t)g->n_boxes * sizeof(GBox);
+    std::vector<u8> buf(bytes);
+    memcpy(buf.data(), g, sizeof(GatherParams));
+    if (g->n_boxes > 0) memcpy(buf.data() + sizeof(GatherParams), boxes, (size_t)g->n_boxes * sizeof(GBox));
+    u8* d = static_cast<u8*>(g_params.get(bytes));
+    CK(cudaMemcpy(d, buf.data(), bytes, cudaMemcpyHostToDevice));
+    k_gather_in<<<grid_for(n, 256), 256>>>(reinterpret_cast<const GatherParams*>(d),
+                                           reinterpret_cast<const GBox*>(d + sizeof(GatherParams)), n, out);
+    CKL();
+}
+
+struct CollectParams {
+    Kind kd;
+    u32 n_in, has_ind;
+    LIn ind;
+    CountTabs T;
+    LIn ins[MAX_IN];
+    u32 bad;
+};
+
+__global__ void __launch_bounds__(128) k_collect(CollectParams* P, u64 size) {
+    bool bad = false;
+    GRID_STRIDE(x, size) {
+        if (collect_at(P->kd, P->n_in, P->ins, P->has_ind ? &P->ind : nullptr, P->T, x)) bad = true;
+    }
+    if (bad) P->bad = 1;
+}
+
+static u32 cardd_collect(const CardKind* kind, u32 n_in, const CardLIn* ins, const CardLIn* ind, u64 size,
+                         const CardCounts* c) {
+    ONE_CALLER;
+    if (n_in > MAX_IN) {
+        fprintf(stderr, "card: a domain of %u inputs is beyond the card's pass\n", n_in);
+        exit(2);
+    }
+    CollectParams P;
+    memset(&P, 0, sizeof P);
+    memcpy(&P.kd, kind, sizeof(Kind));
+    P.n_in = n_in;
+    P.has_ind = ind != nullptr;
+    if (ind) memcpy(&P.ind, ind, sizeof(LIn));
+    memcpy(&P.T, c, sizeof(CountTabs));
+    memcpy(P.ins, ins, n_in * sizeof(LIn));
+    CollectParams* d = static_cast<CollectParams*>(g_params.get(sizeof P));
+    CK(cudaMemcpy(d, &P, sizeof P, cudaMemcpyHostToDevice));
+    k_collect<<<grid_for(size, 128), 128>>>(d, size);
+    CKL();
+    u32 bad = 0;
+    CK(cudaMemcpy(&bad, &d->bad, sizeof bad, cudaMemcpyDeviceToHost));
+    return bad;
+}
+
+static void cardd_zero(u64* dev, u64 n) { ONE_CALLER; CK(cudaMemsetAsync(dev, 0, n * sizeof(u64), 0)); }
 
 // ---------------------------------------------------------------------------------------------------------
 // The table
@@ -659,6 +756,9 @@ static CardTable make_card() {
     t.axpy_base = cardd_axpy_base;
     t.fold_layer = cardd_fold_layer;
     t.gather = cardd_gather;
+    t.gather_in = cardd_gather_in;
+    t.collect = cardd_collect;
+    t.zero = cardd_zero;
     return t;
 }
 

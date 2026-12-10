@@ -276,8 +276,25 @@ impl B {
         self.wcols.push(Col { name, n, boxes });
         self.wcols.len() - 1
     }
+    /// `count` columns of one shape. Their boxes are the same but for their segments: they are made once, and
+    /// each further column takes a copy with its own segments, in the order `ccol` gives them (milestone M24).
     fn ccols(&mut self, name: &'static str, n: u32, sides: &[Side], count: usize) -> Vec<usize> {
-        (0..count).map(|_| self.ccol(name, n, sides)).collect()
+        if count == 0 {
+            return Vec::new();
+        }
+        let first = self.ccol(name, n, sides);
+        let mut out = Vec::with_capacity(count);
+        out.push(first);
+        for _ in 1..count {
+            let mut boxes = self.ccols[first].boxes.clone();
+            for bx in &mut boxes {
+                self.segs.push(SegSpec { name, log: bx.vars.len() as u32 });
+                bx.seg = self.segs.len() - 1;
+            }
+            self.ccols.push(Col { name, n, boxes });
+            out.push(self.ccols.len() - 1);
+        }
+        out
     }
 }
 

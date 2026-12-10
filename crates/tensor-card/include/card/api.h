@@ -38,6 +38,58 @@ typedef struct {
     const card_u64* ext;   // dev, or null
 } CardZIn;
 
+// The committed cells in the build's memory (card::Chunk, card::Seg): a chunk is a vector of `es` bytes an entry;
+// entry `at` of a segment is entry (off + at) mod 2^h of chunk first + ((off + at) >> h), h given with the tables.
+typedef struct {
+    const void* p;  // dev
+    card_u32 es, pad;
+} CardChunk;
+typedef struct {
+    card_u64 off;
+    card_u32 first, pad;
+} CardSeg;
+
+// `len` neighbouring bits from bit `from`, put at bit `to` (card::Run).
+typedef struct {
+    card_u32 from, len, to;
+} CardRun;
+
+// A box of a column (card::GBox; store.rs, BoxAt): the places whose bits under `mask` are `val`, entry
+// sum of the runs of the place in segment `seg`.
+typedef struct {
+    card_u64 mask, val;
+    card_u32 seg, n_runs;
+    CardRun runs[8];
+} CardBox;
+
+// A column read through a map (card::GatherParams; store.rs, map_places): the place of index y is `fixed` and
+// the runs of y; the value is the sum, over the 2^n_half settings of the bits `half`, of the column there.
+typedef struct {
+    card_u64 fixed;
+    card_u32 n_runs, n_half, n_boxes, h;
+    CardRun runs[32];
+    card_u32 half[32];
+    const CardChunk* chunks;  // dev
+    const CardSeg* segs;      // dev
+} CardGather;
+
+// Where a domain's uses of the tables' rows are counted (card::CountTabs; prover.rs, Counts), all dev: the counts
+// of the rows of the table of ranges, GELU, the small table and EXP; the exceptions found (`exc`, `exc_cap`
+// entries, `n_exc` their number so far); and the tables' contents the uses are held to.
+typedef struct {
+    card_u64* range;
+    card_u64* gelu;
+    card_u64* small;
+    card_u64* exp;
+    card_u64* exc;
+    card_u64* n_exc;
+    card_u64 exc_cap;
+    const card_u64* gelu_vals;
+    const card_u64* exp_vals;
+    const card_u64* small_rows;
+    card_u64 gelu_len, exp_len;
+} CardCounts;
+
 typedef struct {
     // Memory.
     void* (*alloc)(card_u64 bytes);
@@ -102,10 +154,23 @@ typedef struct {
                              card_u64* next);
     // Entries idx[q] of a codeword of the base field, to `out` (host).
     void (*gather)(const card_u64* cw, const card_u64* idx, card_u32 n, card_u64* out);
+
+    // A column of the cells read through a map (store.rs, input): out[y], y below n, in words of 8 bytes. `g`
+    // and `boxes` (g->n_boxes of them) are the host's.
+    void (*gather_in)(const CardGather* g, const CardBox* boxes, card_u64 n, card_u64* out);
+    // The uses of the tables' rows by a domain of `size` indices (prover.rs, collect), added to `c`'s counts.
+    // Returns 0 if every relation is zero and every used lookup names a row, and 1 otherwise: the caller then
+    // runs the CPU's own count of the domain, which says what does not hold.
+    card_u32 (*collect)(const CardKind* kind, card_u32 n_in, const CardLIn* ins, const CardLIn* ind, card_u64 size,
+                        const CardCounts* c);
+    // n words of 8 bytes set to zero.
+    void (*zero)(card_u64* dev, card_u64 n);
 } CardTable;
 
 // The host's build, and the card's.
 const CardTable* cardh_table(void);
+// The host's table fills each buffer with a pattern when it is made and when it is freed (ffi/host.cpp).
+void cardh_poison(uint32_t on);
 const CardTable* cardd_table(void);
 
 #ifdef __cplusplus

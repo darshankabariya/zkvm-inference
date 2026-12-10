@@ -34,6 +34,12 @@ pub trait Columns: Sync {
     fn col(&self, c: usize) -> Vec<Gl>;
     /// Gives back the pages of a mapped store the columns are read from (`Store::release`), between phases.
     fn release(&self) {}
+    /// Column `c` as the pieces of segments it is made of, if the vector is a store's segments laid out: each
+    /// (segment, first entry of it, place in the column, entries). An engine that holds the segments makes the
+    /// column from them (milestone M22).
+    fn pieces(&self, _c: usize) -> Option<&[(usize, usize, usize, usize)]> {
+        None
+    }
 }
 
 /// A vector held whole.
@@ -118,6 +124,9 @@ impl Columns for Segments<'_> {
     fn release(&self) {
         self.store.release();
     }
+    fn pieces(&self, c: usize) -> Option<&[(usize, usize, usize, usize)]> {
+        Some(&self.by_col[c])
+    }
 }
 
 /// A committed vector: its sizes and the tree of its codeword's rows, without the leaves.
@@ -199,6 +208,16 @@ pub fn tree_of_states<P: Perm16 + Default>(states: Vec<[u32; 8]>) -> Tree {
     });
     drop(states);
     let mut tree = Tree::new::<P>(leaves);
+    tree.levels[0] = Vec::new();
+    tree
+}
+
+/// [`tree_of_states`] with the permutation applied to many states together (`tensor_prove::merkle::Many`,
+/// milestone M26): the same tree, digest for digest.
+pub fn tree_of_states_many(many: tensor_prove::merkle::Many, states: Vec<[u32; 8]>) -> Tree {
+    let leaves = tensor_prove::merkle::leaves_of_states_many(many, &states);
+    drop(states);
+    let mut tree = Tree::new_many(many, leaves);
     tree.levels[0] = Vec::new();
     tree
 }

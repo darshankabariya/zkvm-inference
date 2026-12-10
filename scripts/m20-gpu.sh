@@ -9,11 +9,14 @@
 #
 # On the machine, in the folder that scripts/m20-bundle.sh packed (m20-bundle, after `tar xf m20-bundle.tar`):
 #
-#   bash m20-gpu.sh [--cpus N] [--piece K] [--foreground]
+#   bash m20-gpu.sh [--cpus N] [--piece K] [--time] [--trees] [--foreground]
 #
 #   --cpus N      the CPUs the prover and the proofs run on, chosen as scripts/m5-gpu-run.sh chooses them, one of
 #                 each core first (default 15, the number of the exit test); fewer allowed here stops the script
 #   --piece K     lookup arguments of at most 2^K lookups (default 28, the cards' piece: the note's section 12)
+#   --time        after the six steps, step 7: where the card's time goes (roadmap item 16, milestone M22)
+#   --trees       after the six steps, step 7 with one run: the Merkle trees made a state of the permutation at a
+#                 time, as milestones M20 to M25 made them (milestone M26)
 #   --foreground  do not go to the background
 #
 # Without --foreground it starts itself again in the background with nohup and prints the name of its log,
@@ -32,7 +35,10 @@
 #      and held to their program.txt), then `scripts/m5-gpu-run.sh smallest`, SP1's smallest compressed proof;
 #   3. the build: the three guest program files of this bundle, held to their SHA-256 in programs.txt, put where SP1's
 #      build reads them; crates/tensor-host with the features card and cuda, which builds crates/tensor-card's
-#      cuda/card.cu with nvcc for this card; and `tensor model-program`, which must print the bundle's line;
+#      cuda/card.cu with nvcc for this card, and since milestone M26 for this machine's own CPU (`-C
+#      target-cpu=native`: SP1's field then has its packed form where the CPU has the vector instructions, and the
+#      trees take several states of the permutation in one call; the BUILD line records the flags); and `tensor
+#      model-program`, which must print the bundle's line;
 #   4. the card's check: crates/tensor-card's tests with the feature cuda, the proof made with the card's passes equal
 #      word for word to the CPU prover's, on the synthetic models and on GPT-2's request of 16 + 16 tokens. If it
 #      fails, no time is taken. A second run of this script on the machine, after a later step stopped, makes the
@@ -42,7 +48,14 @@
 #   6. SP1's compressed proof of the whole request's verifier on that proof: `tensor card-sp1-prove ... cuda`, tried
 #      again with a GPU server started beforehand if it fails within two minutes, as scripts/m5-gpu-run.sh does
 #      (research/evidence/sp1-findings.md, section H15); then `tensor card-sp1-verify`, SP1's verifier on this
-#      machine's CPU, which the laptop runs again.
+#      machine's CPU, which the laptop runs again;
+#   7. with --time, the full request proved three times more, each bound and timed as step 5: with the host laying
+#      the domains' inputs out, as milestone M20 ran (`card-prove ... host`); the same with every function of the
+#      card's table waiting for the card and timed (`host profile`); and step 5's own way, the card laying them
+#      out, with every function timed (`card profile`). A run with `profile` is slower than one without: its times
+#      say where the time goes. Each proof must be step 5's, byte for byte, or the script stops. With --trees,
+#      one more run in place of those three: step 5's way with the trees made a state at a time
+#      (`card-prove ... single`: a single state to a call), its proof held to step 5's in the same way.
 #
 # Needs NVIDIA's driver and the CUDA toolkit, 12.8 or later, with nvcc (an image of CUDA made for building has it);
 # nothing of NVIDIA's is installed by this script. It contacts no one itself; the set-up of M5 downloads what its
@@ -66,14 +79,18 @@ TIMER="${M20_TIME:-/usr/bin/time}"
 
 CPUS=15
 PIECE=28
+# The runs of step 7, each named by its options of `tensor card-prove` joined by dashes; none without --time or --trees.
+RUNS=""
 FOREGROUND=0
 ARGS=("$@")
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --cpus) CPUS="${2:-}"; shift ;;
     --piece) PIECE="${2:-}"; shift ;;
+    --time) RUNS="host host-profile card-profile" ;;
+    --trees) RUNS="single" ;;
     --foreground) FOREGROUND=1 ;;
-    *) echo "usage: bash m20-gpu.sh [--cpus N] [--piece K] [--foreground]" >&2; exit 2 ;;
+    *) echo "usage: bash m20-gpu.sh [--cpus N] [--piece K] [--time] [--trees] [--foreground]" >&2; exit 2 ;;
   esac
   shift
 done
@@ -226,11 +243,14 @@ for name in tensor-guest tensor-full-guest tensor-model-guest; do
 done
 { cargo --version; rustc --version; } | tee "$RES/build.txt"
 SECONDS=0
-( cd crates/tensor-host && SP1_SKIP_PROGRAM_BUILD=true CARD_ARCH="sm_$CAP" \
+# For this machine's own CPU (milestone M26). The guests are not built here (SP1_SKIP_PROGRAM_BUILD): their files
+# are the bundle's, held to programs.txt above and to the line of `tensor model-program` below.
+FLAGS="-C target-cpu=native"
+( cd crates/tensor-host && SP1_SKIP_PROGRAM_BUILD=true CARD_ARCH="sm_$CAP" RUSTFLAGS="$FLAGS" \
     cargo build --release --locked --features card,cuda ) > "$RES/cargo-build.txt" 2>&1 ||
   { tail -30 "$RES/cargo-build.txt"; stop "crates/tensor-host did not build with the card's passes"; }
 TENSOR="$REPO/crates/tensor-host/target/release/tensor"
-echo "BUILD sm_$CAP build_s=$SECONDS tensor_sha256=$(sha "$TENSOR")" | tee -a "$RES/build.txt"
+echo "BUILD sm_$CAP build_s=$SECONDS tensor_sha256=$(sha "$TENSOR") rustflags=\"$FLAGS\"" | tee -a "$RES/build.txt"
 "$TENSOR" model-program | tee "$RES/model-program.txt"
 grep -qxF "$(grep '^RESULT model_program ' "$RES/model-program.txt")" "$BUNDLE/programs.txt" ||
   stop "the whole model's program built here is not the one of programs.txt"
@@ -308,6 +328,25 @@ grep -E '^RESULT card_sp1_verify' "$RES/sp1-verify.txt" || true
 pack
 [ "$code" = 0 ] && grep -q '^RESULT card_sp1_verify .*verdict=VERIFIED' "$RES/sp1-verify.txt" ||
   stop "SP1's verifier did not accept the proof here (exit code $code)"
+
+if [ -n "$RUNS" ]; then
+  echo "== $(now) the full request proved again, each proof held to the exit test's: $RUNS"
+  for run in $RUNS; do
+    code=0
+    # The run's name is its options: `host`, `host profile`, `card profile`, `single`.
+    # shellcheck disable=SC2086
+    taskset -c "$LIST" "$TIMER" -v "$TENSOR" card-prove out/gpt2-int.bin tests/requests/gpt2-512x512.txt "$PIECE" \
+      "out/m20/time-$run.proof" "out/m20/time-$run.claim" ${run//-/ } > "$RES/time-$run.txt" 2>&1 || code=$?
+    grep -E '^RESULT card_prove|Elapsed|Maximum resident' "$RES/time-$run.txt" || true
+    pack
+    [ "$code" = 0 ] || { tail -20 "$RES/time-$run.txt"; stop "the full request was not proved in the run $run (exit code $code)"; }
+    if cmp -s "out/m20/time-$run.proof" out/m20/full.proof; then same=yes; else same=no; fi
+    echo "TIMES run=$run same_bytes_as_full=$same" | tee -a "$RES/times.txt"
+    rm -f "out/m20/time-$run.proof" "out/m20/time-$run.claim"
+    pack
+    [ "$same" = yes ] || stop "the proof of the run $run is not the full request's, byte for byte"
+  done
+fi
 
 pack
 ENDED=1

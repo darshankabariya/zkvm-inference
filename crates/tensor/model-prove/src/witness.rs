@@ -14,22 +14,22 @@
 //! products with crates/model's own row functions, the rows in parallel ([`Rows`], milestone M19).
 use intgpt2_model::consts as spec;
 use intgpt2_model::prim::{bitlen, isqrt};
-use intgpt2_model::product::{linear_rows, mix_row, scores_row};
+use intgpt2_model::product::{dot, linear_rows, mix_row, scores_row};
 use intgpt2_model::weights::{Config, Layer};
 use intgpt2_model::{Logits, Model as IntModel, Observer, ProductId, Products, Stage};
 use rayon::prelude::*;
 use tensor_full::block::{self as fb, head, ln, lnrow, mix, mlp, prod, qkv, qrow, resid, scores, srow};
 use tensor_full::circuit::Table;
 use tensor_full::small::{shift_row, split};
-use tensor_model::circuit::{Col, SegSpec};
+use tensor_model::circuit::{Circuit, Col, SegSpec};
 use tensor_model::gpt2::{bd, model, weights_circuit, Dims, Model, Sizes, WAt};
-use tensor_model::kinds::{emb, logits};
+use tensor_model::kinds::{emb, logits, Kind};
 use tensor_model::pubs::Publics;
 use tensor_verify::field::Gl;
 use tensor_verify::layout::{ceil_log2, Layout};
 
 use crate::prover::{collect, distinct, exception_table, Counts, Tables};
-use crate::store::{Laid, Locator, Reader, Store};
+use crate::store::{zeros, Laid, Locator, Reader, Store};
 
 /// crates/model's products, each row by crates/model's own row function (`linear_rows`, `scores_row`,
 /// `mix_row`), the rows in parallel: the integers of its `Direct`, which computes the same rows one after the
@@ -109,7 +109,7 @@ pub fn r_segs(file: &[u8], m: &IntModel) -> Result<(Vec<SegSpec>, Vec<Col>, WAt,
         return Err("the file is not of its header's size".into());
     }
     let (wsegs, wcols, w) = weights_circuit(&s);
-    let mut segs: Vec<Vec<Gl>> = wsegs.iter().map(|g| vec![Gl::ZERO; 1usize << g.log]).collect();
+    let mut segs: Vec<Vec<Gl>> = wsegs.iter().map(|g| zeros(1usize << g.log)).collect();
     let (dl, fl, d, f) = (s.d_log(), s.f_log(), s.d, s.f);
     let header: Vec<u32> = (0..16).map(|k| u32::from_le_bytes([file[4 * k], file[4 * k + 1], file[4 * k + 2], file[4 * k + 3]])).collect();
     let ints = |v: &[i32]| -> Vec<Gl> { v.iter().map(|&x| Gl::from_i64(x as i64)).collect() };
@@ -227,6 +227,10 @@ pub struct Prepared {
     /// The time of each part of [`prepare_in`] (milestone M20): crates/model's forward pass, the cells and the
     /// products' outputs, the uses of the tables' rows, the table of exceptions.
     pub times: Vec<(&'static str, std::time::Duration)>,
+    /// The time of each part of the cells and the products' outputs (milestone M26): the embedding, each block,
+    /// the head. In memory the parts run at once, so each time is that part's from its start to its end beside
+    /// the others, and their sum is more than the time of the whole.
+    pub parts: Vec<(String, std::time::Duration)>,
 }
 
 impl Prepared {
@@ -244,21 +248,76 @@ const TWO63: i128 = 1 << 63;
 pub struct Wr<'a> {
     /// The segments this writer may write (milestone M20: each part of the witness holds those of the columns it
     /// writes, and the parts run at once); `None` for the others.
-    pub segs: Vec<Option<&'a mut [Gl]>>,
-    pub locs: &'a [Locator],
-    pub cols: &'a [Vec<usize>],
-    pub names: &'a [&'static str],
+    segs: Vec<Option<&'a mut [Gl]>>,
+    locs: &'a [Locator],
+    cols: &'a [Vec<usize>],
+    names: &'a [&'static str],
+    /// A column's values not yet written: those of the places `0..` from the first (milestone M26). A part
+    /// writes a row's cells to many columns in turn, each at the place after its last; written one by one, every
+    /// value goes to another region of memory than the one before it. They are kept here, a column's side by
+    /// side, and copied to the column `HELD` at a time. A column's values reach it in the order they were given.
+    held: Vec<(usize, Vec<Gl>)>,
 }
 
-impl Wr<'_> {
+/// The values of a column that [`Wr`] keeps before it copies them.
+const HELD: usize = 256;
+
+impl<'a> Wr<'a> {
+    pub fn new(segs: Vec<Option<&'a mut [Gl]>>, locs: &'a [Locator], cols: &'a [Vec<usize>], names: &'a [&'static str]) -> Wr<'a> {
+        Wr { segs, locs, cols, names, held: (0..locs.len()).map(|_| (0, Vec::new())).collect() }
+    }
+
     #[inline(always)]
     fn put(&mut self, col: usize, at: usize, v: Gl) {
-        match self.locs[col].find(at) {
-            Some((s, k)) => match &mut self.segs[s] {
-                Some(seg) => seg[k] = v,
-                None => panic!("witness: a column of {} written by a part that does not hold it", self.names[col]),
-            },
-            None => assert!(v == Gl::ZERO, "witness: a value outside the boxes of a column of {}", self.names[col]),
+        let (first, vals) = &mut self.held[col];
+        if at != *first + vals.len() || vals.len() == HELD {
+            self.copy(col);
+            let (first, vals) = &mut self.held[col];
+            if vals.capacity() == 0 {
+                vals.reserve_exact(HELD);
+            }
+            *first = at;
+            vals.push(v);
+        } else {
+            vals.push(v);
+        }
+    }
+
+    /// Copies the values kept of a column to its segments: each run of places that lie side by side in a box at
+    /// once; a value outside the column's boxes must be zero, and is not written.
+    #[inline(never)]
+    fn copy(&mut self, col: usize) {
+        let (mut at, vals) = (self.held[col].0, std::mem::take(&mut self.held[col].1));
+        let mut rest = &vals[..];
+        while !rest.is_empty() {
+            match self.locs[col].span(at) {
+                Some((s, k, side)) => {
+                    let n = side.min(rest.len());
+                    match &mut self.segs[s] {
+                        Some(seg) => seg[k..k + n].copy_from_slice(&rest[..n]),
+                        None => panic!("witness: a column of {} written by a part that does not hold it", self.names[col]),
+                    }
+                    at += n;
+                    rest = &rest[n..];
+                }
+                None => {
+                    assert!(rest[0] == Gl::ZERO, "witness: a value outside the boxes of a column of {}", self.names[col]);
+                    at += 1;
+                    rest = &rest[1..];
+                }
+            }
+        }
+        let mut vals = vals;
+        vals.clear();
+        self.held[col].1 = vals;
+    }
+
+    /// Copies every value still kept: a part calls it once, after its last cell.
+    pub fn end(mut self) {
+        for col in 0..self.held.len() {
+            if !self.held[col].1.is_empty() {
+                self.copy(col);
+            }
         }
     }
     #[inline(always)]
@@ -419,24 +478,48 @@ fn layer_norm(w: &mut Wr, drow: usize, del: usize, s: &Sizes, bits: u32, xs: &[i
     (acts, shifts)
 }
 
+/// The sizes of a row's entries summed, below which crates/model's 32-bit rows give the row's sums as they are: a
+/// weight is at most 128 in size, so no sum of such a row, whole or partial, reaches 2^31.
+const ROW_32: u64 = 1 << 24;
+
 /// `y[t][o] = sum_i w[o][i] a[t][i]`, `w` int8 of `rows` outputs and `n` inputs, as crates/model's
-/// `linear_rows`.
+/// `linear_rows`, and by it where 32 bits hold the row's sums ([`ROW_32`], milestone M26: the compiler makes
+/// vector instructions of its loop and not of the 64-bit one); the 64-bit sums otherwise. The same integers
+/// either way.
 fn linear(w: &[u8], rows: usize, n: usize, a: &[i64]) -> Vec<i64> {
     let tn = a.len() / n;
     let mut y = vec![0i64; tn * rows];
-    y.par_chunks_mut(rows).enumerate().for_each(|(t, yr)| {
-        let ar = &a[t * n..(t + 1) * n];
-        for (o, dst) in yr.iter_mut().enumerate() {
-            let wr = &w[o * n..(o + 1) * n];
-            *dst = wr.iter().zip(ar).map(|(&wv, &av)| wv as i8 as i64 * av).sum();
-        }
-    });
+    y.par_chunks_mut(rows).enumerate().for_each_init(
+        || (vec![0i32; n], vec![0i32; rows]),
+        |(a32, y32), (t, yr)| {
+            let ar = &a[t * n..(t + 1) * n];
+            if ar.iter().map(|v| v.unsigned_abs()).sum::<u64>() < ROW_32 {
+                for (dst, &v) in a32.iter_mut().zip(ar) {
+                    *dst = v as i32;
+                }
+                linear_rows(w, rows, n, a32, y32);
+                for (dst, &v) in yr.iter_mut().zip(y32.iter()) {
+                    *dst = v as i64;
+                }
+            } else {
+                linear_wide(w, n, ar, yr);
+            }
+        },
+    );
     y
+}
+
+/// A row of [`linear`] in 64 bits.
+fn linear_wide(w: &[u8], n: usize, ar: &[i64], yr: &mut [i64]) {
+    for (o, dst) in yr.iter_mut().enumerate() {
+        let wr = &w[o * n..(o + 1) * n];
+        *dst = wr.iter().zip(ar).map(|(&wv, &av)| wv as i8 as i64 * av).sum();
+    }
 }
 
 /// A product's output over its domain's places: entry `(j, t)` at `j + 2^width_log t`, zero beyond `n`.
 fn y_seg(y: &[i64], n: usize, width_log: u32, tn: usize) -> Vec<Gl> {
-    let mut out = vec![Gl::ZERO; tn << width_log];
+    let mut out = zeros(tn << width_log);
     for t in 0..tn {
         for j in 0..n {
             out[j + (t << width_log)] = Gl::from_i64(y[t * n + j]);
@@ -482,8 +565,8 @@ fn embedding(w: &mut Wr, tm: &Model, im: &IntModel, tokens: &[u32], ys: &mut Out
     w.row(er, head::G, 0, ww.emb_k);
     let tn = tokens.len();
     let mut x = vec![0i64; tn * d];
-    let mut y1 = vec![Gl::ZERO; tn << dl];
-    let mut y2 = vec![Gl::ZERO; tn << dl];
+    let mut y1 = zeros(tn << dl);
+    let mut y2 = zeros(tn << dl);
     for (t, &tok) in tokens.iter().enumerate() {
         let tok = tok as usize;
         for j in 0..1usize << dl {
@@ -560,17 +643,30 @@ fn block(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, xs: &[i64], ys: &mut O
     // output at a head beyond the last is that of the columns' zeros less their offset: 2^dh_log qk_max^2.
     let sl = 2 * lt + s.h_log();
     let pad = Gl::from_i64((dh as i64) * qkm * qkm);
-    let mut sy = vec![Gl::ZERO; 1usize << sl];
+    let mut sy = zeros(1usize << sl);
+    // crates/model's 32-bit `dot` where 32 bits hold every sum of a head's `dh` products (milestone M26), the 64-bit
+    // sums otherwise: the same integers.
+    let largest = |v: &[i64]| v.iter().map(|x| x.unsigned_abs()).max().unwrap_or(0) as u128;
+    let narrow = largest(qv) * largest(kv) * (dh as u128) < 1 << 31;
+    let as32 = |v: &[i64]| if narrow { v.iter().map(|&x| x as i32).collect::<Vec<i32>>() } else { Vec::new() };
+    let (q32, k32) = (as32(qv), as32(kv));
     sy.par_chunks_mut(tn).enumerate().for_each(|(rh, out)| {
         let (r, h) = (rh % tn, rh / tn);
         if h >= heads {
             out.fill(pad);
             return;
         }
-        let q = &qv[(r << dl) + h * dh..(r << dl) + (h + 1) * dh];
-        for (j, dst) in out.iter_mut().enumerate() {
-            let k = &kv[(j << dl) + h * dh..(j << dl) + (h + 1) * dh];
-            *dst = Gl::from_i64(q.iter().zip(k).map(|(a, b)| a * b).sum());
+        let of = |v: usize| (v << dl) + h * dh..(v << dl) + (h + 1) * dh;
+        if narrow {
+            let q = &q32[of(r)];
+            for (j, dst) in out.iter_mut().enumerate() {
+                *dst = Gl::from_i64(dot(q, &k32[of(j)]) as i64);
+            }
+        } else {
+            let q = &qv[of(r)];
+            for (j, dst) in out.iter_mut().enumerate() {
+                *dst = Gl::from_i64(q.iter().zip(&kv[of(j)]).map(|(a, b)| a * b).sum());
+            }
         }
     });
     let n_exp = s.n_exp as i64;
@@ -624,14 +720,19 @@ fn block(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, xs: &[i64], ys: &mut O
 
     // 9, 10. Product 3, the attention's output, and Quantise.
     let mut o = vec![0i64; tn << dl];
+    // Position after position, each position's values side by side, as crates/model's `mix_row` goes (milestone
+    // M26: the same sums as going value after value over the positions, which reads the values far apart).
     o.par_chunks_mut(1 << dl).enumerate().for_each(|(r, out)| {
         for h in 0..heads {
-            for c in 0..dh {
-                let mut acc = 0i64;
-                for j in 0..=r {
-                    acc += pw[h][r * tn + j] * vv[(j << dl) + h * dh + c];
+            let acc = &mut out[h * dh..(h + 1) * dh];
+            for j in 0..=r {
+                let p = pw[h][r * tn + j];
+                if p != 0 {
+                    let v = &vv[(j << dl) + h * dh..(j << dl) + (h + 1) * dh];
+                    for (dst, &x) in acc.iter_mut().zip(v) {
+                        *dst += p * x;
+                    }
                 }
-                out[h * dh + c] = acc;
             }
         }
     });
@@ -708,8 +809,8 @@ fn head_part(w: &mut Wr, tm: &Model, im: &IntModel, x: &[i64], reply: &[u32], ys
     let xs: Vec<i64> = x[(p - 1) * d..(p - 1 + rn) * d].to_vec();
     // The products of the shift of positions: the residual at t' + P - 1 and its sum over the row, each cell
     // pair as the number e0 + 2^16 e1 = x + RES_MAX.
-    let mut ysum = vec![Gl::ZERO; rn];
-    let mut ysh = vec![Gl::ZERO; rn << dl];
+    let mut ysum = zeros(rn);
+    let mut ysh = zeros(rn << dl);
     for t in 0..rn {
         let mut acc = 0i64;
         for j in 0..d {
@@ -756,7 +857,7 @@ fn head_part(w: &mut Wr, tm: &Model, im: &IntModel, x: &[i64], reply: &[u32], ys
             w.cells(dl_, logits::D0, at, (top - e - (k < want) as i64) as i128, &[16, 16]);
         }
     }
-    let mut ytop = vec![Gl::ZERO; rn << vl];
+    let mut ytop = zeros(rn << vl);
     for t in 0..rn {
         for k in 0..1usize << vl {
             ytop[k + (t << vl)] = Gl::from_i64(tops[t]);
@@ -808,6 +909,27 @@ fn owners(tm: &Model, parts: usize) -> Vec<Option<usize>> {
     owner
 }
 
+/// The part of the witness an engine can take (milestone M22): the uses of the tables' rows by each domain, which
+/// read every committed cell through the domains' maps. [`CpuCounter`] is this crate's own count ([`collect`]). An
+/// engine that holds the cells is given them once they are written, and again those written after the count (the
+/// exceptions' columns and the tables' counts).
+pub trait Counter {
+    /// The cells, every segment written but the exceptions' and the counts'.
+    fn cells(&mut self, _cells: &Store) {}
+    /// Domain `d`'s uses, added to `counts` (prover.rs, `collect`).
+    #[allow(clippy::too_many_arguments)]
+    fn count(&mut self, circ: &Circuit<Kind>, d: usize, cr: &Reader, wr: &Reader, y: &Store, pubs: &Publics, tables: &Tables, counts: &mut Counts) {
+        collect(circ, d, cr, wr, y, pubs, tables, counts);
+    }
+    /// The segments `segs` of the cells were written again, some with another length.
+    fn rewritten(&mut self, _cells: &Store, _segs: &[usize]) {}
+}
+
+/// This crate's own count.
+pub struct CpuCounter;
+
+impl Counter for CpuCounter {}
+
 /// The witness of a request: `prompt` and `reply`, `P + R` and `R` powers of two, the reply the integer
 /// model's; `rd` is `R`'s values, which the witness's own check reads. Compares every stage with
 /// crates/model's forward pass.
@@ -820,6 +942,11 @@ pub fn prepare(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32]) -> Resu
 /// into memory, if it is given (milestone M19: a full request's cells are 28 GB, its outputs 3.2 GB; the files
 /// are removed once mapped), and are held in memory otherwise.
 pub fn prepare_in(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir: Option<&std::path::Path>) -> Result<Prepared, String> {
+    prepare_with(im, rd, prompt, reply, dir, &mut CpuCounter)
+}
+
+/// [`prepare_in`] with the count of an engine ([`Counter`]).
+pub fn prepare_with(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir: Option<&std::path::Path>, counter: &mut impl Counter) -> Result<Prepared, String> {
     let s = sizes_of(&im.w.cfg)?;
     let (pn, rn) = (prompt.len(), reply.len());
     let tn = pn + rn;
@@ -866,6 +993,7 @@ pub fn prepare_in(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir:
     // A mapped store's files are written back, and their pages given back, after each part (`Flush`, milestone
     // M19).
     let cells_flush = cells.flusher();
+    let part_times = std::sync::Mutex::new(vec![std::time::Duration::ZERO; parts]);
     let done: Vec<Done> = {
         let mut held: Vec<Vec<Option<&mut [Gl]>>> = (0..parts).map(|_| (0..owner.len()).map(|_| None).collect()).collect();
         for (k, seg) in cells.all_mut().into_iter().enumerate() {
@@ -874,7 +1002,8 @@ pub fn prepare_in(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir:
             }
         }
         let run = |part: usize, segs: Vec<Option<&mut [Gl]>>| -> (Done, Outs) {
-            let mut w = Wr { segs, locs: &locs, cols: &tm0.cols, names: &names };
+            let began = std::time::Instant::now();
+            let mut w = Wr::new(segs, &locs, &tm0.cols, &names);
             let mut out = Outs::new();
             let done = if part == 0 {
                 Done::Emb(embedding(&mut w, &tm0, im, &tokens, &mut out))
@@ -884,6 +1013,8 @@ pub fn prepare_in(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir:
             } else {
                 Done::Head(head_part(&mut w, &tm0, im, &ins[s.n_layer], reply, &mut out))
             };
+            w.end();
+            part_times.lock().expect("the parts' times")[part] = began.elapsed();
             (done, out)
         };
         if dir.is_none() {
@@ -944,11 +1075,12 @@ pub fn prepare_in(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir:
     let wr = Reader::laid(&rd.laid, &rd.locs);
     let mut counts = Counts::new(s.gelu_log, s.exp_log());
     assert!(!ys.is_mapped() || ys.held() == 0, "each product's output has its domain's length");
+    counter.cells(&cells);
     {
         let cr = Reader::store(&cells, &locs);
         for d in 0..circ.domains.len() {
             if d != tm0.at.exc {
-                collect(circ, d, &cr, &wr, &ys, &pubs, &tables, &mut counts);
+                counter.count(circ, d, &cr, &wr, &ys, &pubs, &tables, &mut counts);
                 // The pages of the values read go back once the domain is done (milestone M19).
                 cells.release();
                 ys.release();
@@ -967,9 +1099,11 @@ pub fn prepare_in(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir:
     // The same columns and segments: only those of the exceptions and their count change their length (they
     // are then held in memory, a few thousand values).
     assert_eq!(tm.circuit.segs.len(), cells.len());
+    let mut again: Vec<usize> = Vec::new();
     for (k, spec) in tm.circuit.segs.iter().enumerate() {
         if cells.seg(k).len() != 1usize << spec.log {
-            cells.put(k, vec![Gl::ZERO; 1usize << spec.log]);
+            cells.put(k, zeros(1usize << spec.log));
+            again.push(k);
         }
     }
     let locs: Vec<Locator> = tm.circuit.ccols.iter().map(Locator::new).collect();
@@ -977,8 +1111,10 @@ pub fn prepare_in(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir:
     let seg_of = |c: usize| tm.circuit.ccols[c].boxes[0].seg;
     for (k, col) in exc_cols.into_iter().enumerate() {
         cells.put(seg_of(tm.cols[tm.at.exc][k]), col);
+        again.push(seg_of(tm.cols[tm.at.exc][k]));
     }
     cells.put(seg_of(tm.counts[Table::Exc as usize]), ccount);
+    again.extend(tm.counts.iter().map(|&c| seg_of(c)));
     {
         let cr = Reader::store(&cells, &locs);
         let mut c2 = Counts::new(s.gelu_log, s.exp_log());
@@ -995,9 +1131,14 @@ pub fn prepare_in(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir:
     cells.put(seg_of(tm.counts[Table::Exp as usize]), as_gl(&counts.exp));
     let used = |v: &[u64]| v.iter().filter(|&&c| c > 0).count();
     let used_rows = [used(&counts.range), used(&counts.gelu), exceptions, used(&counts.small), used(&counts.exp)];
+    again.sort_unstable();
+    again.dedup();
+    counter.rewritten(&cells, &again);
     cells.release();
     lap("the table of exceptions", &mut times);
-    Ok(Prepared { tm, cells, locs, y: ys, prompt: prompt.to_vec(), reply: reply.to_vec(), logits: logits_w, exceptions, used_rows, times })
+    let name = |part: usize| if part == 0 { "the embedding".to_string() } else if part <= s.n_layer { format!("block {}", part - 1) } else { "the head".to_string() };
+    let parts = part_times.into_inner().expect("the parts' times").into_iter().enumerate().map(|(k, d)| (name(k), d)).collect();
+    Ok(Prepared { tm, cells, locs, y: ys, prompt: prompt.to_vec(), reply: reply.to_vec(), logits: logits_w, exceptions, used_rows, times, parts })
 }
 
 /// The counts of uses of the rows of the table of ranges, `GELU`, the small table and `EXP` made again from

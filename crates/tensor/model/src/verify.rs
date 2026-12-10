@@ -22,7 +22,7 @@ use tensor_verify::reader::Reader;
 use tensor_verify::sponge::{Digest, Perm16, Sponge};
 use tensor_verify::sumcheck::rounds;
 use tensor_verify::tables::{eq, eq_high, index_at, range_table_at};
-use tensor_verify::verifier::{batch, open, Stage, REQUEST_MSGS, WEIGHTS_MSGS};
+use tensor_verify::verifier::{open, CommitmentMsgs, Stage, REQUEST_MSGS, WEIGHTS_MSGS};
 
 use crate::circuit::*;
 use crate::claim::Claim;
@@ -214,6 +214,52 @@ pub fn opd_value<K: Relations>(circ: &Circuit<K>, o: &Opd, s: &[Gl2], b: &[Gl2],
         }
         Opd::Pub { p, .. } => p.at(&x, pubs),
     }
+}
+
+/// How many points the batching keeps the equality polynomial of (milestone M24).
+pub const KEPT: usize = 8;
+
+/// One commitment's claims reduced to one point: `tensor_verify::verifier::batch`, its transcript and its checks,
+/// with the equality polynomial kept for the last [`KEPT`] different points where that one keeps it for the
+/// last. A domain's claims come input after input, one a box, so that the points of a column's boxes come back
+/// in turn, and a column of a size that is no power of two has more than one box. The verifier's work is less;
+/// what it reads, writes into the transcript and checks is the same.
+pub fn batch<P: Perm16>(t: &mut Sponge<P>, rd: &mut Reader, claims: &[tensor_verify::verifier::Claim], n: u32, msgs: &CommitmentMsgs) -> (Vec<Gl2>, Gl2) {
+    let lambda = t.challenge();
+    let mut claim = Gl2::ZERO;
+    let mut pw = Gl2::ONE;
+    for c in claims {
+        claim = claim.add(pw.mul(c.value));
+        pw = pw.mul(lambda);
+    }
+    let (last, rho) = rounds(claim, 2, n as usize, rd, t, msgs.batch_round);
+    let y = rd.gl2();
+    t.gl2(y);
+    let mut segs: Vec<(u32, usize)> = claims.iter().map(|c| (c.log, c.offset)).collect();
+    segs.sort_unstable_by_key(|s| s.1);
+    segs.dedup();
+    let high = eq_high(&segs, &rho);
+    let mut w = Gl2::ZERO;
+    let mut pw = Gl2::ONE;
+    // The claims whose points are kept, and the equality polynomial of each; the oldest gives way.
+    let mut kept: [(usize, Gl2); KEPT] = [(usize::MAX, Gl2::ZERO); KEPT];
+    let mut next = 0;
+    for (k, c) in claims.iter().enumerate() {
+        let low = match kept.iter().find(|&&(j, _)| j != usize::MAX && claims[j].point == c.point) {
+            Some(&(_, v)) => v,
+            None => {
+                let v = eq(&c.point, &rho[..c.log as usize]);
+                kept[next] = (k, v);
+                next = (next + 1) % KEPT;
+                v
+            }
+        };
+        let at = segs.binary_search_by_key(&c.offset, |s| s.1).expect("a claim's segment");
+        w = w.add(pw.mul(low).mul(high[at]));
+        pw = pw.mul(lambda);
+    }
+    assert!(last == y.mul(w), "{}", msgs.batch);
+    (rho, y)
 }
 
 /// Verifies a proof of `circ` from the point where its transcript has taken the claim, to the stage given.

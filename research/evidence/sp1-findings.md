@@ -1566,3 +1566,56 @@ gives commit `d83ed91`.
   circuit version, `v6.1.0` for SP1 6.10.0, and SP1's verifier accepts a proof only if that version is its own. The
   crates' version is the one `Cargo.lock` pins, `=6.10.0`. `model/m20_card.py` requires `v6.1.0` since this
   reading. This is not a security property: the version is a string the proof carries.
+
+### H23. The guest's two allocators, and SP1's profiler of a guest's cycles (milestone M24)
+
+Read on 8 Dec 2026, for roadmap item 18, in the crates of release 6.10.0 as cargo's registry holds them
+(`.cargo_vcs_info.json` of `sp1-zkvm` gives commit `d83ed91`).
+
+| File (crate) | SHA-256 | Lines | What was read |
+|---|---|---|---|
+| `sp1-zkvm` 6.10.0, `Cargo.toml` | `7c37cbb367fd1daa5d37c6590eba5d62913b9ed2d32d83a2d8c388eff9bd433b` | 37 | the feature `bump`, off by default, with no dependency of its own |
+| `sp1-zkvm` 6.10.0, `src/allocators/mod.rs` | `20be62be4ddb6308eb8fdddab6b472f8f094fcc3ca1a32d1e06ae8510da6242c` | all | with `bump` the module `bump` is the allocator; without it, `embedded` |
+| `sp1-zkvm` 6.10.0, `src/allocators/embedded.rs` | `7e01cf449e5c1fb25d4e0960fbb45d1e880e622c3c76d7ead27c1defd7044b1e` | all | the default: `embedded_alloc::TlsfHeap`, which allocates and frees; a region at the top of memory is kept for the inputs |
+| `sp1-zkvm` 6.10.0, `src/allocators/bump.rs` | `e33f20f777e99031a0a08d40b34ce8c8f11a16c861fd05fdcef3b8dfb685855d` | all | `alloc` is `sys_alloc_aligned`; `dealloc` does nothing |
+| `sp1-zkvm` 6.10.0, `src/syscalls/memory.rs` | `95d550307439b621238c8d4f23ec87d30d6b68180b4d3a11f30911e7369339d5` | 15 to 55 | with `bump`, `sys_alloc_aligned` moves one pointer up from the end of the program, and panics with "Memory limit exceeded" past `MAXIMUM_MEMORY_SIZE` |
+| `sp1-zkvm` 6.10.0, `src/lib.rs` | `c3fa0eee3e084d9feb192b9d03dfe77c3b98023c2f28c754a0cb39a7a0f59bb0` | 72 to 142, 181 to 185, 225 to 226 | with `bump` an input is read into memory the allocator gives; without it, into the reserved region. The heap's end is `MAXIMUM_MEMORY_SIZE` with `bump` |
+| `sp1-core-executor` 6.10.0, `src/minimal/arch/portable/mod.rs` | `390d9e04696147ac741f2d1cb8a1d8f77fab4d0f6a29d4768d6fdbb852e5cc0f` | 486 to 505 | with the feature `profiling`, the variable `TRACE_FILE` makes the executor write a trace of sampled cycles by function, one sample every `TRACE_SAMPLE_RATE` cycles |
+
+- **Consequence for M24:** `crates/tensor-model-guest` takes `sp1-zkvm` with the feature `bump`. Nothing the guest
+  allocates is given back, so its memory grows with the statement; a run past SP1's memory panics and gives no proof.
+  The guest's runs on GPT-2 124M's full request ended, at pieces of 2^25 and 2^28; how much memory they took was not
+  measured. The two recorded guests and the slice's and the block's guests keep the default allocator.
+- **The profiler** was used once, in a build of `crates/tensor-host` with `sp1-sdk`'s feature `profiling` turned on
+  in a temporary change that was not committed, on M20's proof, one sample every 2,000 cycles: about three tenths of
+  the samples were inside the default allocator. That is what pointed at the allocator; it is a sampled profile
+  read once and not a figure of a record. The measurement is the trial of `research/runs/M24-guest.md`: 190,778,784
+  PGU reported with the default allocator and 150,963,988 with `bump`, the rest of the guest the same.
+- The feature `experimental` of SP1's crates stays off; `bump` and `profiling` are other features.
+
+### H24. SP1's permutation over several states at once: the field's packed form (milestone M26)
+
+Read on 9 Dec 2026, for roadmap item 20, in the crates of release 6.10.0 and the two of Plonky3 they pin, as
+cargo's registry holds them (`slop-koala-bear` 6.10.0's `Cargo.toml` asks for `p3-koala-bear` `=0.4.3-succinct`).
+
+| File (crate) | SHA-256 | What was read |
+|---|---|---|
+| `sp1-primitives` 6.10.0, `src/lib.rs` | `0ba053582bcc29d99982e9d701464228c012f42d281a565c90ae374c7bbfdb47` | `poseidon2_init` returns `slop_koala_bear::my_kb_16_perm()`; `SP1Perm` is `Poseidon2<SP1Field, Poseidon2ExternalMatrixGeneral, DiffusionMatrixKoalaBear, 16, 3>` |
+| `slop-koala-bear` 6.10.0, `src/lib.rs` and `src/koala_bear_poseidon2.rs` | `1f638f6db2d5ceefa78ae9a17bef0366310222bf88a35d30b7014520f35ae12e`, `fd83fef4bee6148db526236180f7437ea149790bc86269ef23b626f1c59c82f7` | the crate gives `p3_koala_bear`'s names again; `my_kb_16_perm` makes the permutation from the crate's own constants |
+| `slop-algebra` 6.10.0, `src/lib.rs` | `69fde71039ee5f05351916095ff740a31231935bcd48042c64bc5a2799d3c960` | it gives `p3_field`'s names again (`Field`, `PackedValue`) |
+| `p3-koala-bear` 0.4.3-succinct, `src/koala_bear.rs` and `src/lib.rs` | `50952e7152f768ce2845a9fc7502bdd90d150f66a446162beba138dc1885cfab`, `9e75972daa053a3010412649a386e6dd43765db5ff99508c880227d9f9395be7` | `Field::Packing` of KoalaBear is chosen when the crate is compiled: NEON's form on aarch64, AVX-512's on x86-64 with `avx512f` and rustc 1.89 or later, AVX2's with `avx2`, and the field itself otherwise |
+| `p3-koala-bear` 0.4.3-succinct, `src/x86_64_avx512/poseidon2.rs` | `43ab1bd4f027cda0e89a78a0bc5e73db1c50845997beab93fbe7ecf75de752a0` | `DiffusionMatrixKoalaBear` is a `DiffusionPermutation` of the packed form too, at widths 16 and 24 (the same in the folders of AVX2 and NEON) |
+| `p3-poseidon2` 0.4.3-succinct, `src/lib.rs` | `c28665ff539ab5bdc8c085e2aba640d912c949ce430d23df32512c778d909520` | lines 169 to 203: `Poseidon2` is a `Permutation<[AF; WIDTH]>` for any `AF: AbstractField` over its field, with the same rounds and the same constants |
+| `p3-field` 0.4.3-succinct, `src/packed.rs` | `cb7cfac0872bf9c24744acf40042caf6a90d75546173c86be2b870a094ee68c6` | `PackedValue`: `WIDTH`, `from_fn`, `as_slice` |
+
+- **Consequence for M26:** `tensor_host::native_many` hands SP1's permutation 16 values of `Field::Packing`, each
+  holding one element of `WIDTH` states, and reads the states back. The permutation is the object `poseidon2_init`
+  returns, with SP1's constants; no constant of it is written in this repository. `crates/tensor-host/tests/many.rs`
+  holds it to the permutation of one state, state for state.
+- **The width depends on the build.** On the laptop (aarch64) it is 4. On x86-64 a build without flags has the
+  field itself, a width of 1; `scripts/m20-gpu.sh` builds `crates/tensor-host` with `-C target-cpu=native` since
+  M26, and the record's line `RESULT card_trees` gives the width a run had. The guests are not built with that
+  flag: the machine builds no guest (`SP1_SKIP_PROGRAM_BUILD`).
+- Not read: how the packed forms multiply. They are held to the plain form by the test above on this machine's
+  build, and on a card's machine by the proof's bytes, which are compared with the CPU prover's.
+- The feature `experimental` of SP1's crates stays off.

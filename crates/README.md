@@ -977,3 +977,82 @@ whole request's verifier, with SP1's CUDA prover under the feature `cuda`; and `
 PROOF SP1PROOF`, SP1 6.10.0's verifier on it. `scripts/m20-gpu.sh` runs them on the card, after the card's check,
 `tensor-card`'s tests with the feature `cuda`, which hold the card's table to the CPU prover before any time is taken.
 What goes to a rented machine is listed in `scripts/m20-paths.sh`. **No security claim.**
+
+## Where the card's time goes, and the inputs read on the card (milestones M22 and M23)
+
+Milestones M22 and M23, roadmap items 16 and 17, time each function of the card's table and move the largest of the
+CPUs' work onto the card (`docs/07-stage4-build-b.md`, section 13; `research/runs/M22-card.md`, `M23-card.md`). They
+change `tensor-card`, `tensor/model-prove` and `tensor-host`, and no verifier: the proof is the CPU prover's word for
+word.
+
+| Change | Where | What it does |
+|---|---|---|
+| The timers | `tensor-card/src/profile.rs` (`timed`, `scope`, `report`) | a table whose every function calls the table it wraps, waits for the card's work (a card's functions return once their work is queued), and adds the time to its total under the phase the engine named. The functions and their arguments are the wrapped table's |
+| The two ways to lay inputs out | `tensor-card/src/engine.rs` (`Lay::Host`, `Lay::Card`, `Cells`) | `Host` is M20's way: the CPUs read each domain's inputs out of the cells and send them. `Card` keeps the witness's cells in the table's memory from the moment the witness has them, reads a domain's inputs from them there for the lookup arguments' leaves and for the zero-checks, makes the commitment's columns from them there, and computes the boxes' values there |
+| The rows' uses counted on the card | `tensor-card/include/card/relations.cuh` (`Collect`), `passes.cuh` (`gather_at`, `collect_at`), `src/engine.rs` (`CardEngine` as the trait `Counter` of `tensor/model-prove`'s witness) | a domain's uses of the tables' rows, as `collect` of `tensor/model-prove` counts them, with the exceptions kept; a domain the card cannot count is counted again on the CPUs, and the run's line says how many were (`recounted`) |
+| The prover's hooks | `tensor/model-prove/src/engine.rs`, `prover.rs`, `witness.rs`, `commit.rs` | the engine is told the cells when the witness has them and may count the rows' uses; a zero-check's inputs come through the engine. `Cpu` does what it did |
+| One caller at a time | `tensor-card/cuda/card.cu` (`ONE_CALLER`), `tests/engine.rs` (`turn`), `ffi/host.cpp` (`cardh_poison`) | the card's build of the table keeps small buffers and the encoders' tables for one caller, so every function of it takes one lock for its whole call, and on a card the tests take turns. The host's table can fill each buffer with a pattern when it is made and when it is freed, as a card's memory holds what was there before |
+
+`tensor card-prove WEIGHTS REQUEST PIECE PROOF CLAIM [host|card] [profile]` takes the way (`card` when none is given)
+and the profile; with `profile` it prints a line `card_func` for each phase and function of the table, its calls and
+the seconds inside it. `tests/engine.rs` holds the three ways (the host's layout, the card's layout, the card's layout
+with its count) and the timed table to the CPU prover's proof, word for word, and the witness the card counted to the
+CPUs'. `scripts/m20-gpu.sh --time` proves the request three times more on the card's machine, each proof compared
+with the exit test's byte for byte. **No security claim.**
+
+## A lighter verifier of the whole request in the guest (milestone M24)
+
+Milestone M24, roadmap item 18, lowers the prover gas of the whole request's verifier in SP1's guest
+(`docs/07-stage4-build-b.md`, section 13; `research/runs/M24-guest.md`). It changes `tensor/model` and
+`tensor-model-guest`, and so the whole request's guest program; the proof's bytes, the prover, `tensor/verify`,
+`tensor/full` and the slice's and the block's guest programs are unchanged.
+
+| Change | Where | What it does |
+|---|---|---|
+| The allocator | `tensor-model-guest/Cargo.toml` | the feature `bump` of `sp1-zkvm`: memory is handed out and never taken back, where SP1's default allocator keeps lists of free blocks. A run that needs more than SP1's memory ends with a panic |
+| The batching with kept points | `tensor/model/src/verify.rs` (`KEPT`) | the batching of `tensor/verify` copied for this verifier, with a list of the last 8 points it expanded: many claims are at one point, and its table was made again for each |
+| The public inputs from tables | `tensor/model/src/pubs.rs` (`eq_all`, `below_all`) | the inputs that are one-hot, a comparison or a shift read from one table of the point, made once, in place of a product an entry |
+| The boxes made once | `tensor/model/src/gpt2.rs` (`ccols`) | the boxes of the first column of a shape copied for the others of that shape, each with its own segment |
+
+The verifier checks what it checked: the tests of `tensor/model-prove` and of `tensor-host` hold it as before, and
+`scripts/m19-exit-test.sh` ran again (its record is `research/runs/M24-guest.md`). **No security claim:** a refused
+tamper case shows that this change was refused, and nothing about changes that were not tried.
+
+## The trees and the witness's products faster on the CPUs (milestone M26)
+
+Milestone M26, roadmap item 20, shortens two parts of the request that M23 left to the machine's CPUs
+(`docs/07-stage4-build-b.md`, section 14; `research/runs/M26-card.md`, `M26-h200.md`). It changes `tensor/prove`,
+`tensor/model-prove`, `tensor-card` and `tensor-host`, and no verifier and no guest: the proof is the CPU prover's
+word for word.
+
+| Change | Where | What it does |
+|---|---|---|
+| A permutation of many states | `tensor/prove/src/merkle.rs` (`Many`, `Tree::new_many`, `pair_tree_many`, `leaves_of_states_many`), `tensor/model-prove/src/commit.rs` (`tree_of_states_many`) | the Merkle trees made with a function that applies the permutation to a slice of states in one call. A tree's digests are those of `Tree::new`, `pair_tree` and `tree_of_states`; `tensor/prove/tests/trees.rs` holds them together |
+| SP1's permutation on packed states | `tensor-host/src/lib.rs` (`native_many`, `native_width`) | that function for SP1's Poseidon2: as many states a call as the build's field packs into one vector (4 on aarch64; 8 or 16 on x86-64 when the build is for a CPU with AVX2 or AVX-512; 1 otherwise). It is SP1's permutation and SP1's constants; `tests/many.rs` holds it to the permutation of one state |
+| The engine's trees | `tensor-card/src/engine.rs` (`CardEngine::trees_with`) | the commitment's tree and the openings' trees through such a function when one is given, and as before when none is |
+| The witness's products | `tensor/model-prove/src/witness.rs` (`linear`, `linear_wide`, the scores, the mix) | a product's rows through `model`'s own `linear_rows` and `dot` where 32 bits hold the sums, in 64 bits otherwise; the mix position after position |
+| The place of a cell | `tensor/model-prove/src/store.rs` (`Locator`, `MAX_RUNS`) | a box's runs kept beside the box, so that finding a cell's place reads memory once |
+| The parts of the cells timed | `tensor/model-prove/src/witness.rs` (`Prepared::parts`) | the embedding, each block and the head, each from its start to its end |
+
+`tensor card-prove WEIGHTS REQUEST PIECE PROOF CLAIM [host|card] [profile] [single]` makes the trees through
+`native_many` unless it is given `single`, and prints the states a call took (`RESULT card_trees`) and each part of
+the cells (`RESULT card_witness_part`); `tensor model-witness WEIGHTS REQUEST` makes the witness alone and prints its
+times. `scripts/m20-gpu.sh` builds for the machine's own CPU (`-C target-cpu=native`; the machine builds no guest),
+and with `--trees` proves the request once more with `single`, the proof compared with the exit test's byte for byte.
+`tensor-card/tests/engine.rs` holds both ways of making a tree to the CPU prover's proof, word for word. **No security
+claim.**
+
+## The witness's cells copied a run at a time (milestone M27)
+
+Milestone M27, the second part of roadmap item 20, shortens the witness's cells (`docs/07-stage4-build-b.md`, section
+14; `research/runs/M27-card.md`, `M27-h200.md`). It changes `tensor/model-prove` only, and no verifier and no guest:
+the proof is the CPU prover's word for word.
+
+| Change | Where | What it does |
+|---|---|---|
+| A column's values kept, then copied | `tensor/model-prove/src/witness.rs` (`Wr`: `held`, `HELD`, `copy`, `end`), `store.rs` (`Locator::span`) | a part of the witness writes a row's cells to many columns in turn, each column at the place after its last. `Wr` keeps a column's values while their places follow one another, up to 256, and copies them to the column's segment a run at a time; a part ends with `Wr::end`, which copies what is still kept. A column's values reach it in the order they were given, and a value outside the column's boxes must still be zero |
+| Memory asked for as zeros | `tensor/model-prove/src/store.rs` (`zeros`) | the cells' segments, the products' outputs and the witness's other large vectors are taken from the system as zeros, where `vec![Gl::ZERO; n]` wrote every element on one thread before any part started. The system gives each page when it is first written, by the part that writes it |
+
+The witness is held as before: its residual stream and logits are compared with `model`'s, and a proof made from it
+is the CPU prover's (`tensor/model-prove/tests/`, `tensor-card/tests/engine.rs`). `store.rs` has a test of `zeros`.
+**No security claim.**

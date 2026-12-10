@@ -93,6 +93,7 @@ case "$1" in
   --version) echo "cargo 1.99.0 (a stand-in)"; exit 0 ;;
   build)
     [ "${FAIL:-}" = build ] && { echo "error: a stand-in's build error"; exit 101; }
+    echo "${RUSTFLAGS:-}" > "$STAND_IN/rustflags.txt"
     [ -f Cargo.toml ] && [ -f ../tensor-card/cuda/card.cu ] && [ -d ../tensor-gpu/include/zk ] ||
       { echo "the code is not here" >&2; exit 1; }
     for n in tensor-guest tensor-full-guest tensor-model-guest; do
@@ -119,7 +120,10 @@ case "$1" in
     [ "${FAIL:-}" = prove ] && { echo "Error: a stand-in's failure"; exit 1; }
     [ -f "$2" ] && [ -f "$3" ] || { echo "no weights or request" >&2; exit 1; }
     echo "$4" > "$STAND_IN/piece.txt"
+    echo "${*:7}" >> "$STAND_IN/options.txt"
+    [ "${FAIL:-}" = "time-${7:-}-${8:-}" ] && { echo "Error: a stand-in's failure"; exit 1; }
     echo "a stand-in's proof" > "$5"; echo "a stand-in's claim" > "$6"
+    [ "${DIFFER:-}" = "${7:-}-${8:-}" ] && echo "another proof" > "$5"
     grep -E '^RESULT card_(witness|phase|host|prove|claim) ' "$STAND_IN/card.txt" ;;
   card-sp1-prove)
     n=$(( $(cat "$STAND_IN/sp1-attempts" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$STAND_IN/sp1-attempts"
@@ -370,6 +374,54 @@ class Rehearsal(unittest.TestCase):
         total = made_up.WITNESS_S + made_up.PROOF_S + made_up.SP1_S
         self.assertIn(f"{total / made_up.SERVING_L40S:,.0f} times serving (derived)", text)
         self.assertIn("the control: SP1's smallest compressed proof took 2.500 s on this machine", text)
+
+    def test_with_time_three_more_runs_follow_each_bound_and_held_to_the_full_requests_proof(self):
+        code, out = self.run_gpu("--time")
+        self.assertEqual(code, 0, out)
+        self.assertTrue(self.last(out).startswith("M20 GPU DONE ("), out)
+        with open(os.path.join(self.stand_in, "options.txt")) as f:
+            self.assertEqual(f.read().split("\n")[:-1], ["", "host", "host profile", "card profile"])
+        with open(os.path.join(self.stand_in, "taskset.txt")) as f:
+            self.assertEqual(len(f.read().split("\n")[:-1]), 5)
+        results = self.results()
+        for run in ("host", "host-profile", "card-profile"):
+            self.assertIn("RESULT card_prove ", results[f"results/time-{run}.txt"])
+            self.assertIn(f"TIMES run={run} same_bytes_as_full=yes", results["results/times.txt"])
+        self.assertFalse([n for n in results if n.endswith(".proof") and "time-" in n], "the runs' proofs are not packed")
+
+    def test_with_trees_one_more_run_follows_with_the_trees_a_state_at_a_time(self):
+        code, out = self.run_gpu("--trees")
+        self.assertEqual(code, 0, out)
+        self.assertTrue(self.last(out).startswith("M20 GPU DONE ("), out)
+        with open(os.path.join(self.stand_in, "options.txt")) as f:
+            self.assertEqual(f.read().split("\n")[:-1], ["", "single"])
+        results = self.results()
+        self.assertIn("RESULT card_prove ", results["results/time-single.txt"])
+        self.assertEqual(results["results/times.txt"], "TIMES run=single same_bytes_as_full=yes\n")
+        shutil.rmtree(os.path.join(self.bundle, "results"))
+        code, out = self.run_gpu("--trees", DIFFER="single-")
+        self.assertEqual(code, 1, out)
+        self.stopped(out, "the proof of the run single is not the full request's, byte for byte")
+
+    def test_the_build_is_for_the_machines_own_cpu_and_its_line_says_so(self):
+        code, out = self.run_gpu()
+        self.assertEqual(code, 0, out)
+        with open(os.path.join(self.stand_in, "rustflags.txt")) as f:
+            self.assertEqual(f.read(), "-C target-cpu=native\n")
+        self.assertRegex(self.results()["results/build.txt"], r'BUILD sm_89 build_s=\d+ tensor_sha256=[0-9a-f]{64} rustflags="-C target-cpu=native"\n')
+
+    def test_with_time_a_run_that_fails_or_another_proof_stops_it_after_the_exit_test(self):
+        code, out = self.run_gpu("--time", FAIL="time-host-profile")
+        self.assertEqual(code, 1, out)
+        self.stopped(out, "the full request was not proved in the run host-profile")
+        results = self.results()
+        self.assertIn("RESULT card_sp1_verify", results["results/sp1-verify.txt"])
+        self.assertIn("TIMES run=host same_bytes_as_full=yes", results["results/times.txt"])
+        shutil.rmtree(os.path.join(self.bundle, "results"))
+        code, out = self.run_gpu("--time", DIFFER="card-profile")
+        self.assertEqual(code, 1, out)
+        self.stopped(out, "the proof of the run card-profile is not the full request's, byte for byte")
+        self.assertIn("TIMES run=card-profile same_bytes_as_full=no", self.results()["results/times.txt"])
 
     def test_the_cpus_the_memory_or_the_disk_short_stop_it_before_the_set_up(self):
         code, out = self.run_gpu("--cpus", "33")
