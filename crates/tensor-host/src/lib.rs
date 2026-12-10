@@ -1,0 +1,211 @@
+//! The host of milestone M15 (build B's first slice): the slice's data from the integer model, the
+//! prover's runs, the guest of `crates/tensor-guest` in SP1's executor, its units, and the tamper cases.
+//!
+//! SP1 API as read in the source of version 6.10.0 (commit d83ed91), as `crates/sp1` and
+//! `spike/m14/host` use it: `ProverClient::builder().light()` builds a client that executes and sets up
+//! keys but cannot prove; `client.execute(elf, stdin).calculate_gas(true)` returns the public values and
+//! an `ExecutionReport` with the cycles, the calls of each precompile, the prover gas and the exit code
+//! (SP1 6.10.0 reports the exit code only with gas estimation on: `research/evidence/sp1-findings.md`,
+//! H11); `.stderr(tx)` hands over what the guest wrote to its standard error.
+//!
+//! **No security claim.** The runs here measure cost and check that the verifier accepts and refuses
+//! what it should; a refused tamper case shows that this change was refused, and nothing more.
+pub mod data;
+pub mod tamper;
+pub mod units;
+
+use std::time::{Duration, Instant};
+
+use sha2::{Digest as _, Sha256};
+use slop_algebra::{AbstractField, PrimeField32};
+use slop_symmetric::Permutation;
+use sp1_primitives::{poseidon2_init, SP1Field, SP1Perm};
+use sp1_sdk::{
+    include_elf, Elf, ExecutionReport, HashableKey, LightProver, Prover, ProverClient, ProvingKey, SP1PublicValues, SP1Stdin,
+};
+use tensor_verify::sponge::{Digest, Perm16};
+
+pub const GUEST_ELF: Elf = include_elf!("tensor-guest");
+
+/// SP1's Poseidon2 permutation computed natively with SP1's own constants, as SP1's executor computes
+/// the precompile (`sp1-core-executor` 6.10.0, `src/minimal/precompiles/poseidon2.rs`) and as
+/// `crates/sp1/src/digest.rs` and `spike/m14/host` do. No constant of the permutation is written down
+/// here.
+#[derive(Clone)]
+pub struct Native {
+    perm: SP1Perm,
+    state: [u32; 16],
+}
+
+impl Default for Native {
+    fn default() -> Self {
+        Native { perm: poseidon2_init(), state: [0; 16] }
+    }
+}
+
+impl Perm16 for Native {
+    fn state(&mut self) -> &mut [u32; 16] {
+        &mut self.state
+    }
+    fn permute(&mut self) {
+        self.state = self.perm.permute(self.state.map(SP1Field::from_canonical_u32)).map(|x| x.as_canonical_u32());
+    }
+}
+
+pub fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// A digest as the guest commits it: its eight words little-endian.
+pub fn digest_bytes(d: &Digest) -> [u8; 32] {
+    let mut out = [0u8; 32];
+    for (k, v) in d.iter().enumerate() {
+        out[4 * k..4 * k + 4].copy_from_slice(&v.to_le_bytes());
+    }
+    out
+}
+
+pub fn digest_of_bytes(b: &[u8]) -> Result<Digest, String> {
+    if b.len() != 32 {
+        return Err(format!("a root is 32 bytes, not {}", b.len()));
+    }
+    Ok(core::array::from_fn(|k| u32::from_le_bytes([b[4 * k], b[4 * k + 1], b[4 * k + 2], b[4 * k + 3]])))
+}
+
+/// The peak resident memory of this process so far, in bytes.
+pub fn peak_rss_bytes() -> u64 {
+    let mut usage = std::mem::MaybeUninit::<libc::rusage>::zeroed();
+    // SAFETY: getrusage writes a struct rusage to the address it is given, which is one; all its fields
+    // are integers, for which all bytes zero is a value.
+    let maxrss = unsafe {
+        if libc::getrusage(libc::RUSAGE_SELF, usage.as_mut_ptr()) != 0 {
+            return 0;
+        }
+        usage.assume_init().ru_maxrss
+    };
+    // macOS reports bytes, Linux units of 1024 bytes.
+    let unit = if cfg!(target_os = "macos") { 1 } else { 1024 };
+    maxrss as u64 * unit
+}
+
+/// The guest program as built: its size and SHA-256.
+pub fn program() -> (usize, String) {
+    let bytes: &[u8] = &GUEST_ELF;
+    (bytes.len(), hex(&Sha256::digest(bytes)))
+}
+
+pub async fn client() -> LightProver {
+    ProverClient::builder().light().build().await
+}
+
+/// The verifying key's hash of the guest program (`bytes32`), as `crates/sp1` computes it for a
+/// recorded program.
+pub async fn vkey(client: &LightProver) -> Result<String, String> {
+    let pk = client.setup(GUEST_ELF).await.map_err(|e| format!("setting up the key: {e}"))?;
+    Ok(pk.verifying_key().bytes32())
+}
+
+/// A panic of the guest, as its standard error tells it (as `crates/sp1/src/lib.rs` reads it).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuestPanic {
+    pub file: String,
+    pub location: String,
+    pub message: String,
+}
+
+pub fn parse_panic(stderr: &str) -> Option<GuestPanic> {
+    let (_, rest) = stderr.split_once("panicked at ")?;
+    let (location, rest) = rest.split_once('\n')?;
+    let location = location.strip_suffix(':').unwrap_or(location);
+    let message = match rest.split_once("\nstack backtrace:") {
+        Some((message, _)) => message,
+        None => rest.trim_end_matches('\n'),
+    };
+    Some(GuestPanic {
+        file: location.split(':').next().unwrap_or("").to_string(),
+        location: location.to_string(),
+        message: message.to_string(),
+    })
+}
+
+/// One execution of the guest in SP1's executor, with gas estimation on.
+pub struct Run {
+    pub public_values: SP1PublicValues,
+    pub report: ExecutionReport,
+    pub wall: Duration,
+    pub stderr: String,
+}
+
+impl Run {
+    pub fn cycles(&self) -> u64 {
+        self.report.total_instruction_count()
+    }
+    pub fn gas(&self) -> u64 {
+        self.report.gas().expect("gas estimation was on")
+    }
+    pub fn exit_code(&self) -> u64 {
+        self.report.exit_code
+    }
+    pub fn panic(&self) -> Option<GuestPanic> {
+        parse_panic(&self.stderr)
+    }
+    pub fn committed(&self) -> Vec<u8> {
+        self.public_values.as_slice().to_vec()
+    }
+    /// Calls of one precompile, by the name SP1 prints for it (for example `POSEIDON2`).
+    pub fn syscall(&self, name: &str) -> u64 {
+        self.report
+            .syscall_counts
+            .iter()
+            .filter(|(code, _)| format!("{code:?}") == name)
+            .map(|(_, count)| *count)
+            .sum()
+    }
+}
+
+pub async fn execute(client: &LightProver, stdin: SP1Stdin) -> Run {
+    let (tx, rx) = tokio::sync::watch::channel(String::new());
+    let start = Instant::now();
+    let (public_values, report) = client
+        .execute(GUEST_ELF, stdin)
+        .calculate_gas(true)
+        .stderr(tx)
+        .await
+        .expect("SP1 executor returned an error");
+    let stderr = rx.borrow().clone();
+    Run { public_values, report, wall: start.elapsed(), stderr }
+}
+
+/// The guest's input for verifying a proof, up to `stop` (0 reads only; 7 verifies all of it).
+pub fn verify_stdin(stop: u32, r: &[u8], proof: &[u8]) -> SP1Stdin {
+    let mut stdin = SP1Stdin::new();
+    stdin.write(&0u32);
+    stdin.write(&stop);
+    stdin.write_slice(r);
+    stdin.write_slice(proof);
+    stdin
+}
+
+/// The guest's input for one kind of unit.
+pub fn units_stdin(kind: u32, param: u32, buf: Vec<u8>) -> SP1Stdin {
+    let mut stdin = SP1Stdin::new();
+    stdin.write(&1u32);
+    stdin.write(&kind);
+    stdin.write(&param);
+    stdin.write_vec(buf);
+    stdin
+}
+
+/// The words of a proof file.
+pub fn words(bytes: &[u8]) -> (Vec<u64>, usize) {
+    tensor_verify::reader::words_of(bytes)
+}
+
+/// The message of a native panic, if `f` panics.
+pub fn panic_message(f: impl FnOnce()) -> Option<String> {
+    let err = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).err()?;
+    Some(match err.downcast::<String>() {
+        Ok(s) => *s,
+        Err(e) => e.downcast::<&str>().map(|s| s.to_string()).unwrap_or_default(),
+    })
+}

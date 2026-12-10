@@ -1,0 +1,33 @@
+# The prover of build B's first slice (milestone M15), on the CPU: the witness of the slice's statement,
+# the two commitments, the lookup argument, the zero-check, the matrix product's sumcheck, the batching
+# sumchecks and the two openings, in the order in which tensor-verify reads them.
+#
+# One dependency besides the verifier: rayon, for the prover's threads. Pinned to the version in the
+# local registry; licence MIT OR Apache-2.0 (read in its Cargo.toml, 7 Dec 2026), as rayon-core 1.13.0's.
+[package]
+name = "tensor-prove"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "Build B, milestone M15: the CPU prover of the first slice's tensor proof. No security claim."
+
+[dependencies]
+tensor-verify = { path = "../verify" }
+rayon = "=1.12.0"
+
+[dev-dependencies]
+tensor-verify = { path = "../verify", features = ["stand-in"] }
+
+[features]
+# The prover's own counts (src/count.rs of tensor-verify): exit test of M15, step 4.
+count = ["tensor-verify/count"]
+# The stand-in permutation, for a counting run that needs no SP1 (the counts do not depend on the
+# permutation: it is called as often).
+stand-in = ["tensor-verify/stand-in"]
+
+# The prover's own counts for one proof of a slice file (exit test of M15, step 4):
+# cargo run --release --features count,stand-in --example counts -- out/m15/slice-16.bin
+[[example]]
+name = "counts"
+required-features = ["count", "stand-in"]

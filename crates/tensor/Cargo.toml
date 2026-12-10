@@ -1,0 +1,30 @@
+# Build B's tensor proof (docs/07-stage4-build-b.md), as far as milestone M15 builds it: the first slice,
+# product 5 of block 0 of GPT-2 124M with its rounding, clamp and GELU (section 8 of the note).
+#
+#   verify  the verifier: no_std with alloc, the same source natively and in SP1's guest
+#   prove   the prover, on the CPU
+#
+# Nothing here depends on SP1. SP1's Poseidon2 permutation, which the commitment's tree and the
+# transcript use, comes in through the trait `Perm16`: crates/tensor-host gives it SP1's permutation
+# computed natively, crates/tensor-guest SP1's precompile. The tests of this workspace use a stand-in
+# permutation of their own, so that no constant of SP1's permutation is written down here.
+#
+# Not part of this workspace, each a workspace of its own: crates/tensor-guest (the SP1 program that
+# runs the verifier) and crates/tensor-host (the command `tensor`: the data, the proofs, the runs in
+# SP1's executor).
+[workspace]
+members = ["verify", "prove"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+
+[profile.test]
+opt-level = 3

@@ -127,14 +127,14 @@ what this repository adds is a built and measured version on a general-purpose z
 
 The target is 10,000x or less. The best proofs so far are 8.0 times (GPT-2 124M) and 11.1 times (Gemma 3 270M)
 above it (derived). The work goes in four stages, two of them done. The last column summarises
-[`plan/ROADMAP.md`](plan/ROADMAP.md), reviewed 7 Dec 2026, which has the reasons.
+[`plan/ROADMAP.md`](plan/ROADMAP.md), reviewed 8 Dec 2026, which has the reasons.
 
 | Stage | Where it stands | Next |
 |---|---|---|
 | **1. The whole model as plain code** in the zkVM | Done, kept as the baseline. One full request would take 46 to 69 hours to prove, 5,380,000x to 7,990,000x (GPT-2 124M, projected; never proved) | nothing |
 | **2. Check the matrix products**, and keep the GPU busy | Done, for two models. First proof to best so far: GPT-2 124M 205,000x to 80,200x, Gemma 3 270M 120,000x to 111,000x (derived; one proof each, on different machines) | find out why one machine proves faster than another |
 | **3. An inner-product precompile** in the zkVM | Costed, not built: 63,800x and 80,500x at best (projected, if proving time follows prover gas) | the fallback: built in a fork of SP1, in public, only if the first build of stage 4 stops |
-| **4. A tensor unit**, the weights outside the zkVM | Research: not estimated yet | first, a proof of the tensor work made beside the zkVM, which the program in the unchanged zkVM verifies: one matrix product and one lookup, then both full requests; after that larger models, one layer per proof |
+| **4. A tensor unit**, the weights outside the zkVM | Research: not estimated yet | first, a proof of the tensor work made beside the zkVM, which the program in the unchanged zkVM verifies: its first slice, one matrix product and one lookup, is built and verified on a laptop, and its kernels are timed on two cards; next, GPT-2 124M's full request, on a CPU and then on two cards; Gemma 3 270M's after it; after that larger models, one layer per proof |
 
 <p align="center">
   <img src="docs/figures/stages.svg" width="100%"

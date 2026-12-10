@@ -1,0 +1,36 @@
+# Item 13 of plan/ROADMAP.md: the code that times on a card the passes of build B's tensor prover
+# (docs/07-stage4-build-b.md), as far as milestone M15's prover (crates/tensor) has them.
+#
+#   include/zk/   C++ shared by the card and the host: the field, SHA-256, two permutations, the trees, the
+#                 encoding, the rounds of the sumchecks
+#   ffi/host.cpp  that code on the host, with a C interface for the tests
+#   tests/        the host's code held to the CPU prover of crates/tensor, value for value
+#   cuda/         the bench: on a card, each kernel checked against the host's code, then timed
+#
+# Its own workspace. Nothing here depends on SP1 or runs SP1. The bench needs NVIDIA's compiler and a card;
+# the tests need neither (scripts/m16-local.sh). No security claim.
+[package]
+name = "tensor-gpu"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+description = "Item 13: the host's half of the card's kernels of build B's prover, held to the CPU prover. No security claim."
+
+[workspace]
+
+# cc builds ffi/host.cpp with the host's C++ compiler. Pinned to the version in the local registry, as in the
+# lockfiles of crates/sp1 and others; licence MIT OR Apache-2.0 (read in its Cargo.toml, 7 Dec 2026), as
+# those of its two dependencies, find-msvc-tools and shlex.
+[build-dependencies]
+cc = "=1.11.3"
+
+[dev-dependencies]
+tensor-prove = { path = "../tensor/prove" }
+tensor-verify = { path = "../tensor/verify", features = ["stand-in"] }
+
+[profile.release]
+opt-level = 3
+
+[profile.test]
+opt-level = 3

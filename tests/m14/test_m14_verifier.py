@@ -186,9 +186,16 @@ class TheRecord(unittest.TestCase):
             results = m.main([])
         text = out.getvalue()
         self.assertIn("44 pairs of runs", text)
-        for model in ("gpt2", "gemma3"):
-            for scheme in ("few", "many"):
-                self.assertLess(results[model]["totals"][scheme], m.BANDS[0])
+        # the four figures of the record, typed here: "under the line" alone would pass a figure thirty times less
+        totals = {("gpt2", "few"): 8_702_709, ("gpt2", "many"): 18_287_404,
+                  ("gemma3", "few"): 14_592_135, ("gemma3", "many"): 22_763_732}
+        for (model, scheme), pgu in totals.items():
+            self.assertEqual(round(results[model]["totals"][scheme]), pgu, (model, scheme))
+            self.assertLess(results[model]["totals"][scheme], m.BANDS[0])
+        self.assertEqual([m.sci(results["gpt2"]["totals"][s]) for s in ("few", "many")],
+                         ["8.70 x 10^6", "1.83 x 10^7"])
+        self.assertEqual([m.sci(results["gemma3"]["totals"][s]) for s in ("few", "many")],
+                         ["1.46 x 10^7", "2.28 x 10^7"])
 
 
 if __name__ == "__main__":
