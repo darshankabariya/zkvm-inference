@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Milestone M28's stop rule (plan/ROADMAP.md, item 22; docs/07-stage4-build-b.md, section 14): GPT-2 124M proved
+# Milestone M28's stop rule (plan/ROADMAP.md, item 22; docs/07-stage4-build-b.md, section 15): GPT-2 124M proved
 # through the operation library and its description must stay within 5 % of the build before them, on this laptop,
 # measured before and after on the same requests: the CPU prover's time (the witness and the proof, `request_s`)
 # and the gas of SP1's guest that verifies the proof. Beside them, R of the whole weights file, made in memory
@@ -24,7 +24,9 @@
 #      the same code in both builds) and with the machine's swap-outs read around it; then each build's guest on
 #      it.
 # BEFORE commits R for each request, outside the request's time (`commit_R_s`; `request_s` is the witness and the
-# proof, as since M19). 0 GPU-hours; about an hour and a half on the laptop. model/m28_general.py reads the RESULT
+# proof, as since M19). The machine's swap-outs are read around every timed run, and what it leaves free at the start
+# and before each full request: close other programs first, since model/m28_general.py refuses a request during
+# which the machine swapped. 0 GPU-hours; about an hour and a half on the laptop. model/m28_general.py reads the RESULT
 # lines (the record research/runs/M28-compare.md holds them). Output is scrubbed of this machine's paths and kept in
 # out/m28/compare.log.
 #
@@ -72,6 +74,16 @@ swapouts() {
   fi
 }
 sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
+# What the machine leaves free (macOS): pages free, inactive and speculative, and the swap in use.
+free_memory() {
+  if [ "$(uname -s)" = "Darwin" ]; then
+    printf 'RESULT free run=%s pages_free=%s pages_inactive=%s pages_speculative=%s swap_used="%s"\n' "$1" \
+      "$(vm_stat | awk '/^Pages free/ {gsub(/\./, "", $3); print $3}')" \
+      "$(vm_stat | awk '/^Pages inactive/ {gsub(/\./, "", $3); print $3}')" \
+      "$(vm_stat | awk '/^Pages speculative/ {gsub(/\./, "", $3); print $3}')" \
+      "$(sysctl -n vm.swapusage | sed -e 's/.*used = \([0-9.]*M\).*/\1/')" | out
+  fi
+}
 
 say "Machine"
 case "$(uname -s)" in
@@ -89,6 +101,7 @@ esac
 run uname -srm
 run git rev-parse --short HEAD
 run sha "$BEFORE" "$AFTER" "$WEIGHTS" "$FULL" "$SMALL"
+free_memory start
 
 say "1. Each build's guest program of a whole request"
 for b in "$BEFORE" "$AFTER"; do
@@ -100,7 +113,9 @@ say "2. R of the whole weights file: in memory before, by streaming after (saved
 rm -f "$WEIGHTS.r"
 for b in "$BEFORE" "$AFTER"; do
   step "$(name "$b")" root
+  swapouts "root-$(name "$b")" before
   timed "$b" model-root "$WEIGHTS"
+  swapouts "root-$(name "$b")" after
 done
 run ls -l "$WEIGHTS.r"
 
@@ -109,7 +124,9 @@ for k in 1 2 3; do
   for b in "$BEFORE" "$AFTER"; do
     n="$(name "$b")"
     step "$n" "small$k"
+    swapouts "$n-small$k" before
     timed "$b" model-prove "$WEIGHTS" "$SMALL" "$SMALL_PIECE" "$OUT/$n-32-$k.proof" "$OUT/$n-32-$k.claim"
+    swapouts "$n-small$k" after
   done
 done
 run sha "$OUT"/before-32-*.proof "$OUT"/after-32-*.proof
@@ -128,6 +145,7 @@ for b in "$BEFORE" "$AFTER"; do
   timed "$b" prove "$OUT/slice-1024.bin" "$OUT/slice-proof-$n.bin"
   swapouts "control-$n" after
   step "$n" full
+  free_memory "full-$n"
   swapouts "full-$n" before
   timed "$b" model-prove "$WEIGHTS" "$FULL" "$FULL_PIECE" "$OUT/$n-1024.proof" "$OUT/$n-1024.claim" "$STORE"
   swapouts "full-$n" after

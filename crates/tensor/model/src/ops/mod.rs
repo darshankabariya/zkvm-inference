@@ -1,4 +1,4 @@
-//! The operation library (milestone M28, docs/07-stage4-build-b.md, section 14): each operation of a model is one
+//! The operation library (milestone M28, docs/07-stage4-build-b.md, section 15): each operation of a model is one
 //! module, and a model's statement is its decoder's template ([`crate::gpt2::model`]) calling them slot after
 //! slot, as its description ([`crate::desc`]) says.
 //!

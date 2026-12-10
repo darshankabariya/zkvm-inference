@@ -18,14 +18,16 @@
 # In order: the machine and the tools; the build and the tests of crates/tensor (the slice's, the block's and the
 # whole model's prover and verifier, no SP1); the build of crates/tensor-host, which builds the three guest programs
 # through its build.rs, and its tests; the three guest programs, each with its size, SHA-256 and verifying key; the
-# whole model laid out at each number of positions; R of the whole weights file; then:
+# whole model laid out at each number of positions; R of the whole weights file (since milestone M28 made by streaming
+# and saved beside the weights file, where the requests read it); then:
 #   1. the control: M15's slice at 1,024 positions, its data and its proof, as M15's exit test makes them, just
 #      before the full request on the same machine;
 #   2. the full request at lookup arguments of at most 2^FULL_PIECE lookups (the piece): the witness from the integer
 #      model, its residual stream and logits equal to crates/model's and its reply to the request file's; the proof;
 #      the claim; the verifier natively; the swap-outs of the machine before and after, and the prover's peak memory;
 #   3. the full request's verifier as SP1's guest, stage after stage, exit code 0, public values the claim, C and the
-#      model's sizes, and its gas;
+#      model's sizes (since milestone M28, the SHA-256 of the model's description, descriptions/gpt2-124m.txt, which
+#      the guest reads), and its gas;
 #   4. M18's request (tests/requests/gpt2-16x16.txt) at a piece of 2^SMALL_PIECE, where the logits' lookups are cut
 #      across arguments: the proof, the verifier natively and as SP1's guest;
 #   5. the tamper cases at that piece, natively and in the guest, each refused with exit code 1, no public values,
@@ -126,7 +128,7 @@ run rustc +succinct --version
 run python3 --version
 run git rev-parse --short HEAD
 FILES=(crates/tensor crates/tensor-guest crates/tensor-full-guest crates/tensor-model-guest crates/tensor-host
-       model/m19_full.py scripts/m19-exit-test.sh)
+       descriptions/gpt2-124m.txt model/m19_full.py scripts/m19-exit-test.sh)
 printf '$ git status --porcelain -- %s\n' "${FILES[*]}" | out
 DIRTY="$(git status --porcelain -- "${FILES[@]}")"
 if [ -z "$DIRTY" ]; then

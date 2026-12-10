@@ -406,7 +406,10 @@ def main(argv):
     print("== 3. R of the whole weights file (measured)")
     root = rec["root"][-1]
     ru = rec["rusage"].get("root", {})
-    print(f"   R = {r_hex}: {int(root['elements']):,d} elements, committed in {float(root['commit_s']):.2f} s; peak "
+    # Since milestone M28 R is made by streaming (`streamed=yes`), and its line gives the elements as their log.
+    elements = int(root["elements"]) if "elements" in root else 1 << int(root["log_n"])
+    how = ", by streaming from the mapped file, and saved" if root.get("streamed") == "yes" else ""
+    print(f"   R = {r_hex}: {elements:,d} elements, committed in {float(root['commit_s']):.2f} s{how}; peak "
           f"{ru.get('maximum resident set size', 0) / 1e9:.2f} GB resident")
 
     print("== 4. the control: M15's slice at 1,024 positions proved again just before the full request (measured)")
@@ -490,8 +493,10 @@ def main(argv):
           f"2^{FULL_PIECE}, {z['rounds']:,d} rounds of degree {B.ZERO_DEGREE} at M15's unit after Q35 "
           f"(model/stage4_b.py): {z['price']:,.0f} PGU (derived); measured over price {z['measured'] / z['price']:.2f}, "
           f"where M17 measured " + " and ".join(f"{r:.2f} for one block at {t:,d} positions" for t, r in z["block"]))
+    third = ("the SHA-256 of GPT-2 124M's description, descriptions/gpt2-124m.txt" if described(rec)
+             else "the nine sizes")
     print(f"   public values: the claim's {int(rec['claim'][fk]['claim_bytes'])} bytes as this script encodes SPEC-0001's "
-          f"section 10 again from the request file and R, then C and the nine sizes "
+          f"section 10 again from the request file and R, then C and {third} "
           f"({int(rec['public'][fk]['public_values_bytes'])} bytes)")
 
     print(f"== 7. M18's request at a piece of 2^{SMALL_PIECE}, which cuts the logits across arguments (measured)")
