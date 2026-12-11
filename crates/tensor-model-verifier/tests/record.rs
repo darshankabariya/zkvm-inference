@@ -1,7 +1,7 @@
 //! The tracked files against the records: the program file of `programs/` is the one `program.txt` records and
-//! the one milestone M28's exit test ran (`research/runs/M28-general.md`), one program for every model; that run's
-//! `R` of GPT-2 124M's weights, made by streaming, is the `R` of milestone M27's run
-//! (`research/runs/M27-h200.md`), which made the proof this verifier was first run on; and the claim this
+//! the one milestone M29's exit test ran (`research/runs/M29-general.md`), one program for every model of its two
+//! templates; that run's and milestone M28's `R` of GPT-2 124M's weights, made by streaming, are the `R` of milestone
+//! M27's run (`research/runs/M27-h200.md`), which made the proof this verifier was first run on; and the claim this
 //! verifier expects for the tracked request is the claim of that run. No proof is needed. The request files are
 //! read with the reader of `src/request.rs`.
 
@@ -48,24 +48,29 @@ fn the_tracked_program_file_is_the_recorded_program() {
 }
 
 #[test]
-fn the_recorded_program_is_the_one_m28s_exit_test_ran() {
+fn the_recorded_program_is_the_one_m29s_exit_test_ran() {
     let program = Program::recorded();
-    let m28 = |name: &str| recorded_in("research/runs/M28-general.md", "model_program", name);
-    assert_eq!(m28("bytes"), program.elf_bytes.to_string());
-    assert_eq!(m28("sha256"), program.elf_sha256);
-    assert_eq!(m28("vkey"), program.vkey_bytes32);
+    let m29 = |name: &str| recorded_in("research/runs/M29-general.md", "model_program", name);
+    assert_eq!(m29("bytes"), program.elf_bytes.to_string());
+    assert_eq!(m29("sha256"), program.elf_sha256);
+    assert_eq!(m29("vkey"), program.vkey_bytes32);
     assert_eq!((program.sp1.as_str(), program.circuit.as_str()), ("6.10.0", "v6.1.0"));
-    // M27's run ran another program: the one this file recorded before M28.
+    // M28's and M27's runs ran other programs: those this file recorded before M29 and before M28.
+    let m28 = recorded_in("research/runs/M28-general.md", "model_program", "vkey");
+    assert_ne!(m28, program.vkey_bytes32);
     assert_ne!(recorded("model_program", "vkey"), program.vkey_bytes32);
+    assert_ne!(recorded("model_program", "vkey"), m28);
     assert_eq!(recorded("card_sp1_prove", "kind"), "compressed");
 }
 
 #[test]
-fn m28s_r_by_streaming_is_m27s_r() {
-    let m28 = |name: &str| recorded_in("research/runs/M28-general.md", "model_root", name);
-    assert_eq!(m28("R"), recorded("model_root", "R"));
-    assert_eq!(m28("sha256"), recorded("model_root", "sha256"));
-    assert_eq!(m28("streamed"), "yes");
+fn r_by_streaming_is_m27s_r() {
+    for path in ["research/runs/M28-general.md", "research/runs/M29-general.md"] {
+        let run = |name: &str| recorded_in(path, "model_root", name);
+        assert_eq!(run("R"), recorded("model_root", "R"), "{path}");
+        assert_eq!(run("sha256"), recorded("model_root", "sha256"), "{path}");
+        assert_eq!(run("streamed"), "yes", "{path}");
+    }
 }
 
 #[test]
