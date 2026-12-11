@@ -1,0 +1,7 @@
+commitment c686eff22fea1636b5b9e99c9e199ec100a982d0943c9a7f5d1debadee703a0d
+semantics intllama3-v1
+config n_layer=2 n_head=4 n_kv_head=2 d_head=6 n_embd=10 n_ctx=16 vocab=40 d_mlp=14 tied=0
+greedy s0 0 0 0 0 0
+greedy s1 0 0 0 0 0
+greedy s2 0 0 0 0 0
+greedy s3 0 0 0 0 0

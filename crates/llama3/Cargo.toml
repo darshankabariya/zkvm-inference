@@ -1,0 +1,18 @@
+# The integer Llama 3 forward pass of specs/SPEC-0005-integer-llama3.md (roadmap item 23, milestone M30).
+# no_std with alloc, no floating point. It depends on ../model, the integer GPT-2, for the trait of the
+# matrix products and the primitives the three specifications share, and on ../gemma3, the integer
+# Gemma 3, for RMSNorm and the rotation, which SPEC-0005 takes from SPEC-0004. A crate of its own: no
+# recorded guest program of build A reads it, and neither ../model nor ../gemma3 changed for it.
+[package]
+name = "intllama3-model"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+name = "intllama3_model"
+
+[dependencies]
+intgpt2-model = { path = "../model" }
+intgemma3-model = { path = "../gemma3" }

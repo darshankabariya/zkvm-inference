@@ -1,4 +1,5 @@
-"""Which integer model a weights file is: the integer GPT-2 of SPEC-0003 or the integer Gemma 3 of SPEC-0004.
+"""Which integer model a weights file is: the integer GPT-2 of SPEC-0003, the integer Gemma 3 of SPEC-0004 or the
+integer Llama 3 of SPEC-0005.
 
 The first eight bytes of a weights file, its magic, name the specification it follows. The commands that
 run a model on token ids (`run`, `fidelity`) take any weights file and find here the code that reads it
@@ -7,6 +8,7 @@ and the forward pass that goes with it; they need no option that names the model
 
 from . import forward, weights
 from .gemma3 import forward as gemma3_forward, weights as gemma3_weights
+from .llama3 import forward as llama3_forward, weights as llama3_weights
 
 
 class Arch:
@@ -24,7 +26,9 @@ class Arch:
 GPT2 = Arch("gpt2", weights, forward, ("n_layer", "n_head", "n_embd", "n_ctx", "vocab", "d_mlp"))
 GEMMA3 = Arch("gemma3", gemma3_weights, gemma3_forward,
               ("n_layer", "n_head", "n_kv_head", "d_head", "n_embd", "n_ctx", "vocab", "d_mlp", "window"))
-BY_MAGIC = {a.weights.MAGIC: a for a in (GPT2, GEMMA3)}
+LLAMA3 = Arch("llama3", llama3_weights, llama3_forward,
+              ("n_layer", "n_head", "n_kv_head", "d_head", "n_embd", "n_ctx", "vocab", "d_mlp", "tied"))
+BY_MAGIC = {a.weights.MAGIC: a for a in (GPT2, GEMMA3, LLAMA3)}
 
 
 def of_file(path):
