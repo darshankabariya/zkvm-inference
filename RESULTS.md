@@ -3,12 +3,21 @@
 Every measured table of this project, milestone by milestone, with its grade and the record it comes from. The
 short overview is [`README.md`](README.md), which presents the same work as four stages; set-up, tests and how
 to reproduce each number are in [`BUILDING.md`](BUILDING.md). The work was done in numbered milestones, M0 to
-M28; the table at the end of this file lists them with their dates and records, and says which stage each
+M29; the table at the end of this file lists them with their dates and records, and says which stage each
 belongs to. Until 24 Nov 2026 these sections were part of `README.md`; they were moved here
 unchanged, so records written before that date that cite `README.md`, "What has been run", mean the section of
 that name below.
 
 ## Status
+
+Status, 11 Dec 2026, later: build B's general prover also proves Gemma 3 270M, on the laptop's CPU (milestone M29),
+through a second template of its library, for the decoders whose queries and keys are rotated; one guest program
+reads either model's description. Gemma 3 270M is Google's model, released under the Gemma Terms of Use
+(https://ai.google.dev/gemma/terms); `scripts/m10-setup.sh` downloads it, and whoever runs that script is bound by
+them. Its request of 16 + 16 tokens took 95.575 s on the laptop, and GPT-2 124M stayed within 5 % of the build before
+(measured; the ratios derived). Its full request was not run: its peak memory, derived at 15.9 GiB of footprint, did
+not fit beside the laptop's other programs. The operations of Llama 3.2 1B and Llama 3.1 8B come next. The status of
+the same day before M29 follows unchanged.
 
 Status, 11 Dec 2026: build B's prover goes through a library of operations and reads a model's description; one guest
 program proves every model a description names, and `R` is made by streaming and saved once per model (milestone
@@ -1241,6 +1250,45 @@ figures: `python3 -I model/m28_general.py`, and `python3 -I model/m19_full.py re
 - **The verifier of `main` refuses M27's proof** as another program's; it verifies at commit `a7ec9be`, where the
   tag `v0.2.0` belongs. One run of each full request; nothing ran on a card; no security claim.
 
+**Milestone M29, Gemma 3 270M through the library** (stage 4, roadmap item 23, part 1), 11 Dec 2026, on the laptop,
+0 GPU-hours: a second template of build B's library, for the decoders whose queries and keys are rotated, with
+`SPEC-0004`'s integers (`intgemma3-v1`), which the description's semantics chooses; three modules more (RMSNorm with
+its gain plus one, the rotation with two bases, the gated MLP with GELU's tanh form), and in the others the forms only
+GPT-2's were built in (grouped keys and values, a head's size apart from the width, no learned positions, no biases,
+the scaled embedding, the sliding window, the norms after each half block); eight kinds of relation more, evaluated
+by the verifier, the CPU prover and the card's passes. One guest program, recorded again, reads either model's
+description. Gemma 3 270M is Google's model, released under the Gemma Terms of Use
+(https://ai.google.dev/gemma/terms); `scripts/m10-setup.sh` downloads it, and whoever runs that script is bound by
+them. Commands and output: [`research/runs/M29-gemma3.md`](research/runs/M29-gemma3.md) (Gemma 3 270M, and the stop
+rule) and [`research/runs/M29-general.md`](research/runs/M29-general.md) (the exit test of the whole request, again);
+derived figures: `python3 -I model/m29_gemma3.py`, and `python3 -I model/m19_full.py research/runs/M29-general.md`.
+
+| Gemma 3 270M on the laptop's CPU | This run | Grade |
+|---|---|---|
+| `R` by streaming, 2^29 elements in 17 columns, saved beside the weights file | 26.87 s; a peak of 3.64 GiB resident, 3.01 GiB footprint | measured |
+| A request of 16 + 16 tokens at a piece of 2^22: the witness and the proof | 2.605 s and 92.970 s, 95.575 s in all; no swap-out | measured |
+| Its peak memory | 10.15 GiB footprint, 6.38 GiB resident | measured |
+| Its proof; verified natively | 6,173,936 bytes; 0.160 s | measured |
+| The guest on that proof, exit code 0 | 197,613,735 PGU reported; 206,181,308 PGU with the input rows, in the form of one tree a lookup argument at a piece of 2^22 | measured; derived |
+| The tamper cases at 2^22, natively and in the guest | 54 made, 54 refused, each for its reason | measured |
+| The full request, 512 + 512 tokens at a piece of 2^27 | not run: a peak of 15.9 GiB footprint, 23.3 GiB resident with the mapped files' pages, against 12.8 GiB the laptop left free | derived; the free memory measured |
+
+| GPT-2 124M on the laptop's CPU, the two builds taking turns in one run | Before (`72f5df1`) | After | After over before | Grade |
+|---|---|---|---|---|
+| A request of 16 + 16 tokens at a piece of 2^22, the median of three runs | 48.926 s | 47.585 s | 0.973 | measured; the ratio derived |
+| The guest's prover gas on its proof, SP1's report | 116,884,419 PGU | 116,736,285 PGU | 0.9987 | measured; the ratio derived |
+| The guest program; SP1's set-up of its key on the laptop | 937,064 bytes | 1,584,264 bytes; 1.283 s | | measured |
+
+- **GPT-2 124M is unchanged**: the two builds made one proof file, byte for byte, six times; the stop rule, within
+  5 % of the build before in time and in gas, is met.
+- **54 of Gemma's 55 tamper cases are made on 16 + 16 tokens**: the window's case needs a request longer than the
+  window, 512 positions; the synthetic models make and refuse all 55 in the tests. A refused case shows that this
+  change was refused, and nothing about changes that were not tried.
+- **The full request was not run.** It fits the laptop's 24 GiB only with the other programs closed; the request of
+  16 + 16 tokens at its piece, 2^27, measured 15.64 GiB of footprint, and the machine swapped during it.
+- **Fidelity is build A's**, since build B proves the same integers: 95.85 % top-token agreement with the float model
+  ([`research/runs/M10-exit-test.md`](research/runs/M10-exit-test.md)). Nothing ran on a card; no security claim.
+
 ## The milestones, and the stage each belongs to
 
 `README.md` presents the work as four stages. The milestones are how it was done.
@@ -1282,8 +1330,9 @@ figures: `python3 -I model/m28_general.py`, and `python3 -I model/m19_full.py re
 | M27 | 4 | 9 Dec 2026 (UTC) | The witness's cells copied to their columns a run at a time, the proof M20's file byte for byte: the full request with SP1's part in 67.528 s on one rented L40S, 2,552 times the serving time of M12's third machine, and in 66.433 s on one rented H200, 4,817 times the serving time measured on the same machine and 6,501 times the benchmark's, which is asserted | [M27](research/runs/M27-card.md), [the H200](research/runs/M27-h200.md) |
 | Fidelity check | all | 9 Dec 2026 | item 4: the integer GPT-2 124M passes the benchmark's fidelity check on its 15 prompts, a mean matched prefix of 238.7 of 512 above the bar of 34.4, and the benchmark's petal is "Mostly met"; the laptop's replies are those proved on the benchmark's H200, token for token. Gemma 3 270M has no rung | [fidelity check](research/runs/fidelity-gate.md) |
 | M28 | 4 | 11 Dec 2026 | One prover for many models: a library of operations, a model's description, one guest program for every model a description names, `R` made by streaming and saved once per model. GPT-2 124M in 0.996 times the build before's CPU time on both requests and with 1.001 to 1.002 times its guest's gas, on the laptop (derived); `R` of 2^33 elements made by streaming on a made-up file in 631.76 s, with the command's own memory at 3.04 GiB at its peak (measured) | [M28](research/runs/M28-general.md), [the comparison](research/runs/M28-compare.md) |
+| M29 | 4 | 11 Dec 2026 | Gemma 3 270M through the library: a second template, for the decoders whose queries and keys are rotated, its operations as modules, one guest program for both models. Its request of 16 + 16 tokens proved on the laptop's CPU in 95.575 s and verified natively and in SP1's executor for 197,613,735 PGU (measured); 54 tamper cases refused; GPT-2 124M in 0.973 times the build before's time, its proofs the same bytes (derived); the full request not run, its derived peak of 15.9 GiB not fitting beside the laptop's other programs | [M29](research/runs/M29-gemma3.md), [the exit test](research/runs/M29-general.md) |
 
-Stage 4 has fifteen milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
+Stage 4 has sixteen milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
 slice of build B, built and verified, M17, one block of GPT-2 124M with build B, M18, a whole request of 16 + 16
 tokens with build B, M19, GPT-2 124M's full request with build B, and M24, a lighter verifier of that request in
 SP1's guest; on two rented cards M16, build B's passes
@@ -1292,4 +1341,4 @@ passes on the card; and on one rented L40S M22, where that request's time goes, 
 work moved onto the card; on one rented H200 M25, that request proved and GPT-2 124M served on one machine; and on
 one rented L40S and one rented H200 each, M26 and M27, the work that request leaves to the CPUs made shorter; and on
 the laptop M28, one prover for many models: a library of operations, a model's description and one guest program
-for every model ([`plan/ROADMAP.md`](plan/ROADMAP.md)).
+for every model, and M29, Gemma 3 270M through that library ([`plan/ROADMAP.md`](plan/ROADMAP.md)).

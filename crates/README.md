@@ -1106,3 +1106,34 @@ digests); `tensor/model-prove/tests/rstream.rs` (`R` by streaming is the tree ma
 the synthetic models and, with `--include-ignored`, on GPT-2 124M, and reads back); `tensor/model-prove/tests/model.rs`
 and `tensor-host/tests/model.rs` (the 50 cases, natively and in the guest); `convert/tests/test_describe.py` (the four
 descriptions written again byte for byte; what the writer does not describe is refused).
+
+## Gemma 3 270M through the library (milestone M29)
+
+The second template, of the decoders whose queries and keys are rotated, with `SPEC-0004`'s integers
+(`docs/07-stage4-build-b.md`, section 15; the records `research/runs/M29-gemma3.md` and `M29-general.md`). GPT-2's
+template, its statement and its 50 tamper cases did not change; neither did the slice's and the block's crates. Gemma 3
+270M is Google's model, released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms); whoever runs
+`scripts/m10-setup.sh`, which downloads it, is bound by them.
+
+| Where | What M29 added or changed |
+|---|---|
+| `tensor/model/src/rotary.rs` | the template of the rotated decoders: its sizes (`Sizes`, `GEMMA3`), `R`'s layout (`weights`, every array of the file in its order), the decoder (`model`), the places of its domains and products (`Places`) |
+| `tensor/model/src/ops/` | three modules more, `rmsnorm`, `rotation` and `gated`, and in `embedding`, `linear`, `attention`, `residual` and `head` the forms Gemma 3 needs (`r_cols`, `r_domains`, ...); `KINDS` lists the new kinds by module |
+| `tensor/model/src/kinds.rs` | eight kinds of relation: `GEmbed`, `NormRow`, `StatRow`, `NormEl`, `QkPre`, `Rot`, `PostResid`, `Gated`, with their columns' places and `SPEC-0004`'s constants (`g`) |
+| `tensor/model/src/circuit.rs`, `ops/mod.rs` | `boxes_capped`: a box of more than 2^24 entries cut into boxes of 2^24, which the rotated template asks for (`B::cap`) |
+| `tensor/model/src/pubs.rs` | `Pub::Window`, the sliding window's mask, which the verifier evaluates |
+| `tensor/model/src/desc.rs`, `verify.rs` | `Desc::template` chooses the template by the semantics; `rotary_sizes`, `rotary_text`; the verifier builds the statement of either |
+| `tensor/model-prove/src/rotary.rs`, `ops/` | the witness of the rotated template, held to `crates/gemma3`'s forward pass stage by stage; `R`'s columns from the file (`r_columns`) |
+| `tensor/model-prove/src/rstream.rs` | `R` by streaming of either template, by the file's magic |
+| `tensor/model-prove/src/tamper.rs` | the cases of every model (`common`), GPT-2's witness's and the rotated template's (`rotary_cases`, 55 cases in all, `ROTARY_MODULES`) |
+| `tensor-host` | the commands take either integer model (`Int`), by the weights file's magic and the description's template |
+| `tensor-card` | the eight kinds as `card_kind` 14 to 21, their C++ in `include/card/relations.cuh` |
+| `tensor-model-verifier` | `program.txt` records the program of both templates |
+
+Tests: `tensor/model`'s (`rotary.rs`; `desc.rs`: Gemma 3 270M's file is `rotary_text`'s); `tensor/model-prove/tests/gemma3.rs`
+(three synthetic Gemma-shaped models, their witness equal to `crates/gemma3`'s, verified at two pieces, a mapped store
+giving the proof made in memory, a changed word at each place refused, the 55 cases natively, and, with
+`--include-ignored`, Gemma 3 270M's request of 16 + 16 tokens); `tensor/model-prove/tests/rstream.rs` (`R` by streaming
+of the Gemma-shaped models, and of Gemma 3 270M with `--include-ignored`); `tensor-host/tests/gemma3.rs` (a request in
+SP1's executor, and the 55 cases in the guest); `tensor-card/tests/engine.rs` and `relations.rs` (the card's
+passes, the host's build, on the three models).
