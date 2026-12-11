@@ -3798,3 +3798,48 @@ Part B of the first stage of the maintainer's plan for build B, roadmap item 22,
   operations as modules, the forms of GPT-2's operations that only GPT-2's are built in, the weights read through
   the mapped file in a request (`R`'s values laid out take 64 GiB at 2^33, derived, and the request's commands read
   the whole file), the context's bound, and one more program.
+
+## 11 Dec 2026: Gemma 3 270M through the library (milestone M29; item 23, part 1)
+
+Part 1 of the second stage of the maintainer's plan for build B, roadmap item 23, on the laptop, 0 GPU-hours
+(`docs/07-stage4-build-b.md`, section 15). Gemma 3 270M is Google's model, released under the Gemma Terms of Use
+(https://ai.google.dev/gemma/terms); `scripts/m10-setup.sh` downloads it, and whoever runs that script is bound by
+them.
+
+- **Built:** a second template of the library, `crates/tensor/model/src/rotary.rs`, for the decoders whose queries
+  and keys are rotated, with `SPEC-0004`'s integers (`intgemma3-v1`), chosen by the description's semantics;
+  GPT-2's template unchanged. Three modules more, `rmsnorm`, `rotation` and `gated`, and in the others the forms
+  only GPT-2's were built in (grouped keys and values, a head's size apart from the width, no learned positions, no
+  biases, the scaled embedding, the sliding window, the norms after each half block). Eight kinds of relation more,
+  each evaluated by the verifier, the CPU prover and the card's passes (`crates/tensor-card`, kinds 14 to 21), the
+  card's held to the CPU prover word for word by `tests/engine.rs` on the laptop's build. The witness held to
+  `crates/gemma3` stage by stage, on three synthetic Gemma-shaped models and on Gemma 3 270M. 55 tamper cases for the
+  template: the 34 of every model and 21 of the witness. Boxes larger than 2^24 entries are cut, which Gemma's head
+  needs (2^18 by 640). One guest program for both templates, recorded again: 1,584,264 bytes, SHA-256 `820f66f2…`,
+  key `0x00a589eb…`. Where `SPEC-0004` and section 3 of the note leave a layout open, the decisions are in a table of
+  section 15. `crates/tensor/full` and `crates/tensor/verify` did not change.
+- **The stop rule, measured** (`scripts/m29-gemma3.sh`, `research/runs/M29-gemma3.md`; `model/m29_gemma3.py`): the
+  build of `72f5df1` and this one took turns on GPT-2 124M's request of 16 + 16 tokens, three times each: medians
+  48.926 s and 47.585 s, 0.973 times; the guest's gas 116,884,419 and 116,736,285 PGU, 0.9987 times (derived): met.
+  The six proofs are one file, byte for byte.
+- **Gemma 3 270M:** `R` by streaming in 26.87 s, a peak of 3.64 GiB resident, 3.01 GiB footprint; its request of
+  16 + 16 tokens at a piece of 2^22 in 95.575 s (the witness 2.605 s, the proof 92.970 s), 10.15 GiB of footprint,
+  verified natively in 0.160 s; its guest 197,613,735 PGU reported, 206,181,308 with the input rows (one tree a
+  lookup argument, a piece of 2^22); 54 tamper cases made and refused, natively and in the guest, each for its reason
+  (which shows nothing about changes not tried). The 55th, the window's, needs a request longer than the window of
+  512 positions: the synthetic models make it, in the tests.
+- **The run at 2^27 swapped.** The same request at the full request's piece, for the lookups' memory, peaked at
+  15.64 GiB of footprint, and the machine swapped 0.77 GiB during it, with the laptop's other programs open. Its time
+  is not used; its footprint is. `model/m29_gemma3.py` first refused the run for that swap, and was then made to read
+  that run for its memory only, and to expect 54 cases on this request, the window's left out by name.
+- **The full request was not run.** Its peak, derived from GPT-2's full request and Gemma's short requests: 15.9 GiB
+  of footprint and 23.3 GiB resident with the mapped files' pages, against 12.8 GiB the laptop left free with its
+  other programs open. It fits only with them closed.
+- **The exit test of the whole request** (`scripts/m19-exit-test.sh`, `research/runs/M29-general.md`) passed on its
+  third run, at commit `677cdd5`: every test of `crates/tensor` and `crates/tensor-host`; GPT-2's full request in
+  2,004.4 s (the witness 364.5 s, the proof 1,639.9 s), 106.1 times the control's 18.898 s, with no swap-out; its
+  guest 238,090,098 PGU reported, 251,470,044 with the input rows; the request of 16 + 16 tokens in 46.66 s, its guest
+  116,736,285 PGU; the 50 tamper cases refused, natively and in the guest, each for its reason. `model/m19_full.py`
+  refused the first two runs for the machine's swap-outs, 2,212 pages of 16 KiB during the full request and 24,340
+  during the control, with the laptop's other programs open; the third ran after a restart of the laptop.
+- **Fidelity** is build A's, cited, not measured again: 95.85 % top-token agreement (`research/runs/M10-exit-test.md`).

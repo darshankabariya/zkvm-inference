@@ -31,14 +31,17 @@
 //! | `activation` | `gelu-tanh`, `gelu`, `silu` or `relu` |
 //! | `softcap` | `none`, or the soft caps' words |
 //!
-//! What the guest of this build proves is GPT-2's decoder ([`Desc::gpt2_sizes`]); a description that needs an
-//! operation this build does not have is refused with that operation's name.
+//! What the guest of this build proves is a model of one of two templates, by the description's integer
+//! semantics ([`Desc::template`]): GPT-2's decoder (`intgpt2-v1`, [`Desc::gpt2_sizes`]), and since milestone M29
+//! the decoders whose queries and keys are rotated, with Gemma 3's integers (`intgemma3-v1`, [`Desc::rotary_sizes`]).
+//! A description that needs what its template does not have is refused with that operation's or form's name.
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 use sha2::{Digest as _, Sha256};
 
 use crate::gpt2::{Sizes, SEMANTICS};
+use crate::rotary;
 
 /// The fields of format 1, in their order.
 pub const KEYS: [&str; 26] = [
@@ -126,13 +129,34 @@ impl Op {
         }
     }
 
-    /// Whether this build has the operation's module (`crate::ops`): GPT-2's eight.
-    pub fn built(self) -> bool {
+    /// Whether the operation is in GPT-2's template ([`crate::gpt2`]): eight.
+    pub fn in_gpt2(self) -> bool {
         matches!(
             self,
             Op::Embedding | Op::LearnedPositions | Op::LayerNorm | Op::Linear | Op::Attention | Op::ActivationTable | Op::Residual | Op::Head
         )
     }
+
+    /// Whether the operation is in the template of the decoders with rotated queries and keys ([`crate::rotary`],
+    /// milestone M29): all but the learned positions and LayerNorm.
+    pub fn in_rotary(self) -> bool {
+        !matches!(self, Op::LearnedPositions | Op::LayerNorm)
+    }
+
+    /// Whether this build has the operation's module (`crate::ops`): every operation of library v1 since milestone
+    /// M29, in one template or the other.
+    pub fn built(self) -> bool {
+        self.in_gpt2() || self.in_rotary()
+    }
+}
+
+/// The template a description's model is proved by, with its sizes (milestone M29).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Template {
+    /// GPT-2's decoder, `intgpt2-v1` ([`crate::gpt2`]).
+    Gpt2(Sizes),
+    /// The decoders whose queries and keys are rotated, `intgemma3-v1` ([`crate::rotary`]).
+    Rotary(rotary::Sizes),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -417,11 +441,11 @@ impl<'a> Desc<'a> {
         (ops, beyond)
     }
 
-    /// What this build lacks to prove the model: the operations it has no module for, then the forms of the
-    /// operations it has that only GPT-2's are built in. Empty for GPT-2's decoder.
+    /// What GPT-2's template lacks to prove the model: the operations not in it, then the forms of its operations
+    /// that only GPT-2's are built in. Empty for GPT-2's decoder.
     pub fn missing(&self) -> Vec<&'static str> {
         let (ops, beyond) = self.ops();
-        let mut out: Vec<&'static str> = ops.iter().filter(|o| !o.built()).map(|o| o.name()).collect();
+        let mut out: Vec<&'static str> = ops.iter().filter(|o| !o.in_gpt2()).map(|o| o.name()).collect();
         out.extend(beyond);
         let forms = [
             (self.semantics != core::str::from_utf8(SEMANTICS).ok(), "an integer semantics other than intgpt2-v1"),
@@ -466,6 +490,81 @@ impl<'a> Desc<'a> {
         }
         Ok(s)
     }
+
+    /// What the template of the rotated decoders lacks to prove the model (milestone M29): the operations not in
+    /// it, then the forms of its operations that only Gemma 3's are built in. Empty for Gemma 3's decoder.
+    pub fn rotary_missing(&self) -> Vec<&'static str> {
+        let (ops, beyond) = self.ops();
+        let mut out: Vec<&'static str> = ops.iter().filter(|o| !o.in_rotary()).map(|o| o.name()).collect();
+        out.extend(beyond);
+        // Gemma 3's rotation: the rule `default`, a base for the global blocks and one for the local blocks. The
+        // angles are the weights file's tables (`R`); the description names their rule.
+        let two_bases = self.rotation.is_some_and(|(rule, words)| {
+            let w: Vec<&str> = words.split(' ').collect();
+            rule == "default" && w.len() == 3 && w[1] == "local"
+        });
+        let forms = [
+            (self.semantics != core::str::from_utf8(rotary::SEMANTICS).ok(), "an integer semantics other than intgemma3-v1"),
+            (!self.tied, "an untied embedding"),
+            (self.embedding_scale.is_none(), "an embedding not scaled"),
+            (self.attention_bias != Bias::None || self.mlp_bias, "a linear layer with a bias"),
+            (self.norm == Norm::RmsNorm { offset_one: false }, "RMSNorm without the gain's offset one"),
+            (!self.qk_norm, "no norms on the queries and keys"),
+            (!self.post_norms, "no norms after the attention and the MLP"),
+            (!self.gated, "an MLP that is not gated"),
+            (self.activation != Act::GeluTanh, "an activation other than GELU's tanh form"),
+            (self.rotation.is_some() && !two_bases, "a rotation other than Gemma 3's two bases"),
+            (self.rotation.is_none(), "no rotation"),
+            (self.window.is_none(), "no sliding window"),
+        ];
+        out.extend(forms.iter().filter(|(lacks, _)| *lacks).map(|(_, name)| *name));
+        out
+    }
+
+    /// The sizes of a model of the rotated decoders' template (milestone M29); the reason this build cannot prove
+    /// it otherwise.
+    pub fn rotary_sizes(&self) -> Result<rotary::Sizes, String> {
+        let missing = self.rotary_missing();
+        if !missing.is_empty() {
+            return Err(format!("the description: this program does not prove {}", missing.join(", ")));
+        }
+        let (Some(n_exp), Some(n_gelu), Some((window, layers))) = (self.exp_table, self.activation_table, self.window.as_ref()) else {
+            return Err("the description: the tables' sizes are not given".into());
+        };
+        if !n_gelu.is_power_of_two() || layers.iter().any(|&l| l >= 64) {
+            return Err("the description: the activation table's entries are not a power of two, or a window's layer is past 63".into());
+        }
+        let s = rotary::Sizes {
+            n_layer: self.layers,
+            d: self.width,
+            heads: self.heads,
+            kv_heads: self.kv_heads,
+            dh: self.head_size,
+            f: self.mlp_width,
+            vocab: self.vocab,
+            context: self.context,
+            n_exp,
+            gelu_log: n_gelu.trailing_zeros(),
+            window: *window,
+            local: layers.iter().fold(0u64, |a, &l| a | 1 << l),
+        };
+        if !s.in_range() {
+            return Err("the description: the sizes are out of range".into());
+        }
+        Ok(s)
+    }
+
+    /// The template of the model and its sizes, by the description's integer semantics (milestone M29); the reason
+    /// this build cannot prove it otherwise. A description of GPT-2's semantics is refused as [`Desc::gpt2_sizes`]
+    /// refuses it, word for word as before M29.
+    pub fn template(&self) -> Result<Template, String> {
+        match self.semantics {
+            Some(s) if s.as_bytes() == SEMANTICS => self.gpt2_sizes().map(Template::Gpt2),
+            Some(s) if s.as_bytes() == rotary::SEMANTICS => self.rotary_sizes().map(Template::Rotary),
+            Some(s) => Err(format!("the description: this program does not prove the integer semantics {s}")),
+            None => Err("the description: this program does not prove a model without integer semantics".into()),
+        }
+    }
 }
 
 /// The description of a model of GPT-2's decoder of sizes `s`, named `model`, without comments: what
@@ -508,6 +607,47 @@ pub fn gpt2_text(model: &str, s: &Sizes) -> String {
     t
 }
 
+/// The description of a model of the rotated decoders' template with Gemma 3's integers, of sizes `s`, named
+/// `model`, without comments (milestone M29): what `convert/intgpt2/describe.py` writes after its comments for Gemma
+/// 3's `config.json` of these sizes, and the description of the tests' synthetic models.
+pub fn rotary_text(model: &str, s: &rotary::Sizes) -> String {
+    let mut t = String::new();
+    let mut put = |k: &str, v: String| {
+        t.push_str(k);
+        t.push(' ');
+        t.push_str(&v);
+        t.push('\n');
+    };
+    put("format", "1".into());
+    put("model", model.into());
+    put("semantics", String::from_utf8_lossy(rotary::SEMANTICS).into());
+    put("layers", format!("{}", s.n_layer));
+    put("width", format!("{}", s.d));
+    put("heads", format!("{}", s.heads));
+    put("kv-heads", format!("{}", s.kv_heads));
+    put("head-size", format!("{}", s.dh));
+    put("mlp-width", format!("{}", s.f));
+    put("vocab", format!("{}", s.vocab));
+    put("context", format!("{}", s.context));
+    put("exp-table", format!("{}", s.n_exp));
+    put("activation-table", format!("{}", 1usize << s.gelu_log));
+    put("embedding", "tied scale sqrt-width".into());
+    put("positions", "none".into());
+    put("norm", "rmsnorm offset-one".into());
+    put("norm-eps", "1e-06".into());
+    put("attention-bias", "none".into());
+    put("qk-norm", "yes".into());
+    put("rotation", "default 1000000.0 local 10000.0".into());
+    let layers: Vec<String> = (0..s.n_layer).filter(|&l| s.is_local(l)).map(|l| format!("{l}")).collect();
+    put("window", format!("{} layers {}", s.window, layers.join(" ")));
+    put("post-norms", "yes".into());
+    put("mlp", "gated".into());
+    put("mlp-bias", "no".into());
+    put("activation", "gelu-tanh".into());
+    put("softcap", "none".into());
+    t
+}
+
 #[cfg(test)]
 mod tests {
     extern crate std;
@@ -535,7 +675,7 @@ mod tests {
     }
 
     #[test]
-    fn the_three_models_of_stage_2_are_described_and_refused() {
+    fn the_three_models_of_stage_2_are_described() {
         for (file, want) in [
             ("gemma-3-270m.txt", std::vec!["RMSNorm", "query and key norms", "rotation", "sliding window", "gated MLP"]),
             ("llama-3.2-1b.txt", std::vec!["RMSNorm", "rotation", "gated MLP"]),
@@ -544,12 +684,47 @@ mod tests {
             let b = read(file);
             let d = Desc::parse(&b).unwrap_or_else(|e| panic!("{file}: {e}"));
             let (ops, beyond) = d.ops();
-            let unbuilt: std::vec::Vec<&str> = ops.iter().filter(|o| !o.built()).map(|o| o.name()).collect();
-            assert_eq!(unbuilt, want, "{file}");
+            let beyond_gpt2: std::vec::Vec<&str> = ops.iter().filter(|o| !o.in_gpt2()).map(|o| o.name()).collect();
+            assert_eq!(beyond_gpt2, want, "{file}");
+            assert!(ops.iter().all(|o| o.built() && o.in_rotary()), "{file}: every operation in the rotated decoders' template");
             assert!(beyond.is_empty(), "{file}: every operation in library v1");
             let refused = d.gpt2_sizes().expect_err("not GPT-2's decoder");
             assert!(refused.starts_with("the description: this program does not prove RMSNorm"), "{file}: {refused}");
         }
+        // Gemma 3 270M is the rotated decoders' (milestone M29); the Llamas have no integer semantics yet.
+        let d = read("gemma-3-270m.txt");
+        assert_eq!(Desc::parse(&d).and_then(|d| d.template()), Ok(Template::Rotary(rotary::GEMMA3)));
+        assert_eq!(without_comments(&d), rotary_text("gemma-3-270m", &rotary::GEMMA3));
+        for file in ["llama-3.2-1b.txt", "llama-3.1-8b.txt"] {
+            let b = read(file);
+            let refused = Desc::parse(&b).and_then(|d| d.template()).expect_err(file);
+            assert_eq!(refused, "the description: this program does not prove a model without integer semantics", "{file}");
+        }
+    }
+
+    #[test]
+    fn a_changed_gemma3_description_is_refused_by_its_template() {
+        let good = String::from_utf8(read("gemma-3-270m.txt")).unwrap();
+        for (from, to, why) in [
+            ("norm rmsnorm offset-one", "norm layernorm", "LayerNorm"),
+            ("norm rmsnorm offset-one", "norm rmsnorm", "RMSNorm without the gain's offset one"),
+            ("qk-norm yes", "qk-norm none", "no norms on the queries and keys"),
+            ("post-norms yes", "post-norms none", "no norms after the attention and the MLP"),
+            ("mlp gated", "mlp plain", "an MLP that is not gated"),
+            ("activation gelu-tanh", "activation silu", "an activation other than GELU's tanh form"),
+            ("rotation default 1000000.0 local 10000.0", "rotation default 1000000.0", "a rotation other than Gemma 3's two bases"),
+            ("attention-bias none", "attention-bias qkv", "a linear layer with a bias"),
+            ("embedding tied scale sqrt-width", "embedding tied", "an embedding not scaled"),
+            ("positions none", "positions learned", "learned positions"),
+        ] {
+            let b = good.replace(from, to);
+            assert_ne!(b, good, "{from}");
+            let e = Desc::parse(b.as_bytes()).and_then(|d| d.template()).expect_err(to);
+            assert!(e.starts_with("the description: this program does not prove ") && e.contains(why), "{to}: {e}");
+        }
+        let b = good.replace("semantics intgemma3-v1", "semantics intgemma3-v2");
+        let e = Desc::parse(b.as_bytes()).and_then(|d| d.template()).expect_err("v2");
+        assert_eq!(e, "the description: this program does not prove the integer semantics intgemma3-v2");
     }
 
     #[test]

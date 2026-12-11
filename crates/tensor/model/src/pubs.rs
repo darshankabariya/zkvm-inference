@@ -5,6 +5,7 @@
 //! | Value | Variables, lowest first | On the hypercube |
 //! |---|---|---|
 //! | `Causal` | `j` (half of them), `r` | `[j <= r]`: the pairs of positions a position looks at |
+//! | `Window(w)` | `j` (half of them), `r` | `[j <= r < j + w]`: those of a layer with a sliding window of `w` positions (milestone M29) |
 //! | `Below(n)` | `i` | `[i < n]` |
 //! | `Zero` | none | 0 |
 //! | `OneHot { list, v_log }` | `v` (`v_log` of them), `t` | `[v = list[t]]`: the token at position `t`, or 0 beyond the list |
@@ -42,6 +43,7 @@ impl<'a> Publics<'a> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pub {
     Causal,
+    Window(u64),
     Below(u64),
     Zero,
     OneHot { list: List, v_log: u32 },
@@ -56,6 +58,44 @@ fn le_step(acc: Gl2, a: Gl2, b: Gl2) -> Gl2 {
     let lt = b.sub(ab);
     let same = ab.double().sub(a).sub(b).add(Gl2::ONE);
     lt.add(same.mul(acc))
+}
+
+/// `[j + w <= r]` at `(zj, zr)`, `j` and `r` of `zj.len()` bits: the pairs a window of `w` positions leaves out
+/// below the diagonal. From the lowest bit up, over the states (carry of `j + w`, `[j + w <= r]` over the bits
+/// so far), each bit's four pairs of values weighted by their factors of `eq`; the carry out of the top bit puts
+/// `j + w` beyond every `r`.
+fn beyond_window(w: u64, zj: &[Gl2], zr: &[Gl2]) -> Gl2 {
+    let n = zj.len();
+    if n < 64 && w >> n != 0 {
+        return Gl2::ZERO;
+    }
+    // st[carry][le]
+    let mut st = [[Gl2::ZERO; 2]; 2];
+    st[0][1] = Gl2::ONE;
+    for k in 0..n {
+        let wk = (w >> k & 1) as u8;
+        let mut next = [[Gl2::ZERO; 2]; 2];
+        for (jb, fj) in [(0u8, Gl2::ONE.sub(zj[k])), (1, zj[k])] {
+            for (rb, fr) in [(0u8, Gl2::ONE.sub(zr[k])), (1, zr[k])] {
+                let f = fj.mul(fr);
+                for carry in 0..2u8 {
+                    for le in 0..2u8 {
+                        let s = st[carry as usize][le as usize];
+                        if s == Gl2::ZERO {
+                            continue;
+                        }
+                        let sum = jb + wk + carry;
+                        let (a, c2) = (sum & 1, sum >> 1);
+                        let le2 = if a < rb { 1 } else if a > rb { 0 } else { le };
+                        let at = &mut next[c2 as usize][le2 as usize];
+                        *at = at.add(s.mul(f));
+                    }
+                }
+            }
+        }
+        st = next;
+    }
+    st[0][1]
 }
 
 /// `[i < n]` at `z`, `n` from 0 to 2^|z|.
@@ -104,6 +144,11 @@ impl Pub {
                 let (j, r) = (x & ((1 << h) - 1), x >> h);
                 (j <= r) as u64
             }
+            Pub::Window(w) => {
+                let h = m / 2;
+                let (j, r) = ((x & ((1 << h) - 1)) as u64, (x >> h) as u64);
+                (j <= r && r < j + w) as u64
+            }
             Pub::Below(n) => ((x as u64) < n) as u64,
             Pub::Zero => 0,
             Pub::OneHot { list, v_log } => {
@@ -128,6 +173,13 @@ impl Pub {
                 assert!(z.len() % 2 == 0, "a pair of positions");
                 let h = z.len() / 2;
                 (0..h).fold(Gl2::ONE, |acc, k| le_step(acc, z[k], z[h + k]))
+            }
+            // `[j <= r] - [j + w <= r]`: the second is within the first.
+            Pub::Window(w) => {
+                assert!(z.len() % 2 == 0, "a pair of positions");
+                let h = z.len() / 2;
+                let causal = (0..h).fold(Gl2::ONE, |acc, k| le_step(acc, z[k], z[h + k]));
+                causal.sub(beyond_window(w, &z[..h], &z[h..]))
             }
             Pub::Below(n) => below_at(n, z),
             Pub::Zero => Gl2::ZERO,
@@ -212,6 +264,12 @@ mod tests {
         let p = Publics { input: &input, reply: &reply };
         let cases = [
             (Pub::Causal, 6u32),
+            (Pub::Window(1), 6),
+            (Pub::Window(3), 6),
+            (Pub::Window(5), 8),
+            (Pub::Window(8), 6),
+            (Pub::Window(9), 6),
+            (Pub::Window(512), 10),
             (Pub::Below(5), 3),
             (Pub::Below(0), 2),
             (Pub::Zero, 0),

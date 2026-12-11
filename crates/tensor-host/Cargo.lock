@@ -1656,6 +1656,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "intgemma3-model"
+version = "0.1.0"
+dependencies = [
+ "intgpt2-model",
+]
+
+[[package]]
 name = "intgpt2-model"
 version = "0.1.0"
 
@@ -4553,6 +4560,7 @@ dependencies = [
 name = "tensor-host"
 version = "0.1.0"
 dependencies = [
+ "intgemma3-model",
  "intgpt2-model",
  "libc",
  "sha2",
@@ -4584,6 +4592,7 @@ dependencies = [
 name = "tensor-model-prove"
 version = "0.1.0"
 dependencies = [
+ "intgemma3-model",
  "intgpt2-model",
  "libc",
  "rayon",

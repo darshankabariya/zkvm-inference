@@ -26,6 +26,7 @@ use tensor_verify::sponge::{Digest, Perm16};
 
 use crate::commit::{commit, Columns, Com};
 use crate::witness::{described, fill_part, r_columns, Values};
+use intgemma3_model::Model as GModel;
 use intgpt2_model::Model as IntModel;
 
 /// A file mapped into memory, read only.
@@ -89,6 +90,12 @@ impl<'a> FileCols<'a> {
     /// file's pages back).
     pub fn new(file: &'a [u8], m: &'a IntModel, after: Option<&'a (dyn Fn() + Sync)>) -> Result<FileCols<'a>, String> {
         let (wsegs, wcols, _, vals) = r_columns(file, m)?;
+        Ok(FileCols::of(wsegs, wcols, vals, after))
+    }
+
+    /// `R`'s columns of any template from its segments, its arrays and their values (GPT-2's from
+    /// [`crate::witness::r_columns`], the rotated decoders' from [`crate::rotary::r_columns`], milestone M29).
+    pub fn of(wsegs: Vec<SegSpec>, wcols: Vec<Col>, vals: Vec<Values<'a>>, after: Option<&'a (dyn Fn() + Sync)>) -> FileCols<'a> {
         let lay = Layout::new(wsegs.iter().enumerate().map(|(i, s): (usize, &SegSpec)| (i, s.log)).collect());
         let mut of_seg = vec![(usize::MAX, usize::MAX); wsegs.len()];
         for (c, col) in wcols.iter().enumerate() {
@@ -110,7 +117,7 @@ impl<'a> FileCols<'a> {
                 from += n;
             }
         }
-        Ok(FileCols { lay, by_col, of_seg, wcols, vals, after })
+        FileCols { lay, by_col, of_seg, wcols, vals, after }
     }
 }
 
@@ -138,15 +145,22 @@ impl Columns for FileCols<'_> {
 }
 
 /// `R` committed from the weights file at `path`, by streaming, for the model of the description `desc`; also
-/// the file's SHA-256 `H`.
+/// the file's SHA-256 `H`. The file's magic says its integers: GPT-2's, or Gemma 3's (milestone M29).
 pub fn commit_streamed<P: Perm16 + Default>(path: &std::path::Path, desc: &[u8]) -> Result<(Com, [u8; 32]), String> {
     let map = Mapped::open(path)?;
     let bytes = map.bytes();
     let h: [u8; 32] = Sha256::digest(bytes).into();
     map.give_back();
+    let give_back = || map.give_back();
+    if crate::rotary::is_gemma3(bytes) {
+        let gm = GModel::new(bytes).map_err(|e| format!("the weights file: {e:?}"))?;
+        let s = crate::rotary::described(desc, &gm.w)?;
+        let (wsegs, wcols, _, vals) = crate::rotary::r_columns(bytes, &gm, &s)?;
+        let src = FileCols::of(wsegs, wcols, vals, Some(&give_back));
+        return Ok((commit::<P>(&src), h));
+    }
     let m = IntModel::new(bytes).map_err(|e| format!("the weights file: {e:?}"))?;
     described(desc, &m.w.cfg)?;
-    let give_back = || map.give_back();
     let src = FileCols::new(bytes, &m, Some(&give_back))?;
     Ok((commit::<P>(&src), h))
 }

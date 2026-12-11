@@ -34,7 +34,8 @@ extern "C" {
 }
 
 /// A kind of domain as `include/card/relations.cuh` numbers it (`card::Kind`, `CardKind`): its number, its bits
-/// and two parameters.
+/// and two parameters. GPT-2's kinds are 0 to 13; those of the rotated decoders (milestone M29, Gemma 3's
+/// integers) 14 to 21.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct CardKind {
@@ -61,6 +62,16 @@ pub fn card_kind(k: &Kind) -> CardKind {
         Kind::B(B::Exc) => ck(11, 0, 0, 0),
         Kind::Embed => ck(12, 0, 0, 0),
         Kind::Logits => ck(13, 0, 0, 0),
+        Kind::GEmbed => ck(14, 0, 0, 0),
+        Kind::NormRow { n, bits } => ck(15, bits, n, 0),
+        Kind::StatRow { n } => ck(16, 0, n, 0),
+        Kind::NormEl { bits } => ck(17, bits, 0, 0),
+        Kind::QkPre => ck(18, 0, 0, 0),
+        Kind::Rot { bound, local, window } => {
+            ck(19, u32::try_from(local).expect("a block's LOCAL is 0 or 1"), bound, window)
+        }
+        Kind::PostResid => ck(20, 0, 0, 0),
+        Kind::Gated { bits, half_gelu } => ck(21, bits, half_gelu, 0),
     }
 }
 

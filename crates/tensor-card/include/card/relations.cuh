@@ -1,10 +1,12 @@
-// The relations and lookups of every kind of domain of GPT-2's statement, for the card and the host: the
-// functions `terms` of crates/tensor/full/src/block.rs (a block's kinds) and crates/tensor/model/src/kinds.rs
-// (the embedding and the logits), with the gadgets of crates/tensor/full/src/terms.rs and the rows of shifts of
-// crates/tensor/full/src/small.rs, written again in C++. Each makes the same relations and lookups, in the same
-// order, as the Rust it repeats, so that a term's place, and so its coefficient, is the same: tests/relations.rs
-// holds every kind to the Rust at points drawn at random, in the two modes the prover needs, `Eval` and `Leaves`.
-// Field arithmetic is exact, so the order in which a sum is taken does not change it.
+// The relations and lookups of every kind of domain of GPT-2's statement and, since milestone M29, of the rotated
+// decoders' (crates/tensor/model/src/rotary.rs, Gemma 3's integers), for the card and the host: the functions
+// `terms` of crates/tensor/full/src/block.rs (a block's kinds) and crates/tensor/model/src/kinds.rs (the embedding
+// and the logits, and the rotated decoders' eight kinds with RMSNorm's row and element), with the gadgets of
+// crates/tensor/full/src/terms.rs and the rows of shifts of crates/tensor/full/src/small.rs, written again in C++.
+// Each makes the same relations and lookups, in the same order, as the Rust it repeats, so that a term's place, and
+// so its coefficient, is the same: tests/relations.rs holds every kind to the Rust at points drawn at random, in the
+// modes `Eval` and `Leaves`; tests/engine.rs holds the third, `Collect`, by the witness counted with it, which must
+// be the CPU's. Field arithmetic is exact, so the order in which a sum is taken does not change it.
 //
 // A kind is a number and up to two parameters (`Kind`); the Rust's input places (`block::qrow` and the others)
 // are written here as numbers, with the module they come from. No security claim.
@@ -24,7 +26,8 @@ constexpr u32 MAX_COMPS = 16;
 // The tables, numbered as tensor-full's circuit::Table numbers them; a tag is that number times epsilon.
 enum Table : u32 { RANGE = 0, GELU = 1, EXC = 2, SMALL = 3, EXP = 4 };
 
-// The kinds of domain, and their parameters (tensor_model::kinds::Kind, tensor_full::block::Kind).
+// The kinds of domain, and their parameters (tensor_model::kinds::Kind, tensor_full::block::Kind): GPT-2's 0 to 13,
+// the rotated decoders' 14 to 21.
 enum KindId : u32 {
     K_X = 0,
     K_LNROW = 1,   // a = n, b = pad, bits
@@ -40,6 +43,14 @@ enum KindId : u32 {
     K_EXC = 11,
     K_EMBED = 12,
     K_LOGITS = 13,
+    K_GEMBED = 14,
+    K_NORMROW = 15,    // a = n, bits
+    K_STATROW = 16,    // a = n
+    K_NORMEL = 17,     // bits
+    K_QKPRE = 18,
+    K_ROT = 19,        // a = bound, b = window, bits = the block's LOCAL
+    K_POSTRESID = 20,
+    K_GATED = 21,      // bits, a = half_gelu
 };
 
 struct Kind {
@@ -58,6 +69,17 @@ constexpr u32 P_BITS = 16;
 constexpr u64 S_MAX = 29;
 constexpr u64 KIND_SHIFT = 0;
 constexpr u64 KIND_POW4 = 2;
+
+// SPEC-0004's constants, as crates/tensor/model/src/kinds.rs has them (`g`).
+namespace g {
+constexpr u64 RES_MAX = (1ull << 26) - 1;
+constexpr u64 RN_MAX = (1ull << 26) - 1;
+constexpr u64 UP_MAX = (1ull << 24) - 1;
+constexpr u32 NRM_FRAC = 24;
+constexpr u32 GAIN_SHIFT = 20;
+constexpr u32 RES_SHIFT = 12;
+constexpr u32 HID_SHIFT = 12;
+}
 
 ZK_HD Gl2 operator+(Gl2 a, Gl2 b) { return zk::e_add(a, b); }
 ZK_HD Gl2 operator-(Gl2 a, Gl2 b) { return zk::e_sub(a, b); }
@@ -438,6 +460,54 @@ ZK_HD void quantise_row(T& t, const Gl2* v, u32 bits, Gl2 smark, Gl2 smv, Gl2 k)
     shift(t, sn, v + qrow::GN);
 }
 
+// kinds::rms: RMSNorm's row, from the first of its cells.
+namespace rms {
+constexpr u32 SL = 0, GL = 1, Q2 = 14, REM2 = 18, H = 19, P4 = 20, LO = 21, HI = 22, B1 = 23, B2 = 27, SC = 31, D1 = 33,
+              D2 = 35, INV = 37, IC = 38, R3 = 40, R3B = 42;
+}
+
+// RMSNorm's row, its cells from `at` (kinds.rs, `rms_row`): LayerNorm's row (K_LNROW) without the mean, with
+// `floor(ss / n)` in its own cells and the shift 38 - h.
+template <class T>
+ZK_HD void rms_row(T& t, const Gl2* v, u32 at, u64 n, Gl2 sdsq, Gl2 eps) {
+    const u32 Q2_W[4] = {16, 16, 16, 4}, B_W[4] = {16, 16, 16, 14}, SC_W[2] = {16, 14}, D_W[2] = {16, 16},
+              R3_W[2] = {16, 15};
+    const Gl2* r = v + at;
+    Gl2 q2 = combine(r + rms::Q2, 4);
+    ranged(t, r + rms::Q2, Q2_W, 4);
+    t.rel(sdsq - c(n) * q2 - r[rms::REM2]);
+    within(t, r[rms::REM2], n - 1);
+    Gl2 var = q2 + eps;
+    Gl2 h = r[rms::H], p4 = r[rms::P4], lo = r[rms::LO], hi = r[rms::HI];
+    Gl2 pw[5] = {c(KIND_POW4), h, p4, lo, hi};
+    t.look(SMALL, zero() - one(), pw, 5);
+    nonneg(t, var - lo, r + rms::B1, B_W, 4);
+    nonneg(t, hi - one() - var, r + rms::B2, B_W, 4);
+    Gl2 vh = var * p4;
+    Gl2 s = c(1ull << 30) + combine(r + rms::SC, 2);
+    ranged(t, r + rms::SC, SC_W, 2);
+    Gl2 dd = vh - s * s;
+    nonneg(t, dd, r + rms::D1, D_W, 2);
+    nonneg(t, s + s - dd, r + rms::D2, D_W, 2);
+    Gl2 inv = r[rms::INV];
+    nonneg(t, inv - one(), r + rms::IC, D_W, 2);
+    Gl2 rr = c(1ull << 62) - inv * s;
+    nonneg(t, rr, r + rms::R3, R3_W, 2);
+    nonneg(t, s - one() - rr, r + rms::R3B, R3_W, 2);
+    t.rel(r[rms::SL] + h - c(62 - g::NRM_FRAC));
+    shift(t, r[rms::SL], r + rms::GL);
+}
+
+// m = rshr(x inv, 38 - h) and o = rshr(m G, 20) (kinds.rs, `rms_el`): the rounding of the normalisation at `u1`,
+// with the row's shift's values at `gl`, and of the gain at `u2`. Returns o.
+template <class T>
+ZK_HD Gl2 rms_el(T& t, const Gl2* v, Gl2 x, u32 u1, u32 u2, u32 gl, Gl2 inv, Gl2 gain) {
+    Gl2 m = round(t, v + u1, v + gl, x * inv).out;
+    Gl2 fixed[13];
+    shift_row(g::GAIN_SHIFT, fixed);
+    return round(t, v + u2, fixed, m * gain).out;
+}
+
 // The kinds' relations (block.rs, `impl Relations for Kind`; kinds.rs, `impl Relations for Kind`).
 template <class T>
 ZK_HD void terms(const Kind& kd, const Gl2* v, T& t) {
@@ -626,6 +696,92 @@ ZK_HD void terms(const Kind& kd, const Gl2* v, T& t) {
             t.rel(d - v[TOP] + e + v[LESS]);
             range_c(t, 16, v[D0]);
             range_c(t, 16, v[D1]);
+            break;
+        }
+        case K_GEMBED: {  // tensor_model::kinds::emb, with `EMB_B[j]` at BIAS, the place of WPE
+            const u32 U = 0, E0 = 5, F = 9, Y1 = 10, Y2 = 11, C = 12, G = 13, BIAS = 26;
+            Gl2 e = round(t, v + U, v + G, v[Y1] * v[Y2] * v[C]).out;
+            clamp_wide(t, e + v[BIAS], v + E0, v[F], g::RES_MAX);
+            break;
+        }
+        case K_NORMROW: {  // tensor_model::kinds::nrow: Quantise's row (qrow), then RMSNorm's (rms) from RMS
+            const u32 RMS = 33, SDSQ = 77, SMARK = 78, SMV = 79, EPS = 80, K = 81;
+            quantise_row(t, v, kd.bits, v[SMARK], v[SMV], v[K]);
+            rms_row(t, v, RMS, kd.a, v[SDSQ], v[EPS]);
+            break;
+        }
+        case K_STATROW: {  // tensor_model::kinds::strow: RMSNorm's row (rms) alone
+            const u32 RMS = 0, SDSQ = 44, EPS = 45;
+            rms_row(t, v, RMS, kd.a, v[SDSQ], v[EPS]);
+            break;
+        }
+        case K_NORMEL: {  // tensor_model::kinds::nel
+            const u32 DSQ = 0, U1 = 1, U2 = 6, UQ = 11, CELL = 16, F = 17, MARK = 18, MV = 19, X0 = 20, X1 = 21,
+                      INV = 22, GL = 23, GQ = 36, GAIN = 49;
+            Gl2 x = v[X0] + c(1ull << 16) * v[X1] - c(g::RES_MAX);
+            t.rel(v[DSQ] - x * x);
+            Gl2 o = rms_el(t, v, x, U1, U2, GL, v[INV], v[GAIN]);
+            quantise(t, o, v + UQ, v + GQ, v[CELL], v[F], v[MARK], v[MV], kd.bits);
+            break;
+        }
+        case K_QKPRE: {  // tensor_model::kinds::qk
+            const u32 U = 0, E = 5, F = 9, DSQ = 10, U1 = 11, U2 = 16, O = 21, Y = 22, M = 23, GN = 24, INV = 37,
+                      GL = 38, GAIN = 51;
+            Gl2 r = round(t, v + U, v + GN, v[Y] * v[M]).out;
+            Gl2 x = clamp_wide(t, r, v + E, v[F], g::RN_MAX);
+            t.rel(v[DSQ] - x * x);
+            Gl2 o = rms_el(t, v, x, U1, U2, GL, v[INV], v[GAIN]);
+            t.rel(v[O] - o);
+            break;
+        }
+        case K_ROT: {  // tensor_model::kinds::rot
+            const u32 U = 0, QV = 5, F = 6, OLO = 7, OHI = 8, COS = 9, SIN = 10, LO = 11, GS = 12, LOCAL = 25,
+                      WINDOW = 26;
+            u64 bound = kd.a;
+            // The first half o[i] C - o[half + i] S, the second o[half + i] C + o[i] S.
+            Gl2 a = v[OLO], b = v[OHI], cs = v[COS], sn = v[SIN], lo = v[LO];
+            Gl2 first = a * cs - b * sn;
+            Gl2 second = b * cs + a * sn;
+            Gl2 r = round(t, v + U, v + GS, lo * first + (one() - lo) * second).out;
+            clamp_small(t, r, v[QV] + c(bound), v[F], bound);
+            t.rel(v[LOCAL] - c(kd.bits));
+            t.rel(v[WINDOW] - c(kd.b));
+            break;
+        }
+        case K_POSTRESID: {  // tensor_model::kinds::post
+            const u32 U = 0, E = 5, F = 9, DSQ = 10, U1 = 11, U2 = 16, U3 = 21, XE0 = 26, FX = 30, Y = 31, M = 32,
+                      GN = 33, INV = 46, GL = 47, GAIN = 60, X0 = 61, X1 = 62;
+            Gl2 r = round(t, v + U, v + GN, v[Y] * v[M]).out;
+            Gl2 u = clamp_wide(t, r, v + E, v[F], g::RN_MAX);
+            t.rel(v[DSQ] - u * u);
+            Gl2 o = rms_el(t, v, u, U1, U2, GL, v[INV], v[GAIN]);
+            Gl2 fixed[13];
+            shift_row(g::RES_SHIFT, fixed);
+            Gl2 y = round(t, v + U3, fixed, o).out;
+            Gl2 xv = v[X0] + c(1ull << 16) * v[X1] - c(g::RES_MAX);
+            clamp_wide(t, xv + y, v + XE0, v[FX], g::RES_MAX);
+            break;
+        }
+        case K_GATED: {  // tensor_model::kinds::gated
+            const u32 U = 0, GC = 5, GF = 9, BR = 10, GV = 11, UU = 12, UC = 17, UF = 21, UH = 22, UQ = 27, CELL = 32,
+                      F = 33, MARK = 34, MV = 35, YG = 36, YU = 37, MG = 38, MU = 39, GN = 40, GQ = 53;
+            u64 half_gelu = kd.a;
+            Gl2 rg = round(t, v + U, v + GN, v[YG] * v[MG]).out;
+            Gl2 gv = clamp_wide(t, rg, v + GC, v[GF], GELU_IN_MAX);
+            // GELU as K_MLP has it: the branch -1, 0 or 1; on 0 the table, on 1 64 g, on -1 zero.
+            Gl2 br = v[BR];
+            flag(t, br);
+            Gl2 b2 = br * br;
+            Gl2 pair[2] = {gv + c(half_gelu), v[GV]};
+            t.look(GELU, b2 - one(), pair, 2);
+            exception(t, b2, br * gv - c(half_gelu) - (b2 - br) * half());
+            Gl2 gelu = (one() - b2) * v[GV] + (b2 + br) * c(32) * gv;
+            Gl2 ru = round(t, v + UU, v + GN, v[YU] * v[MU]).out;
+            Gl2 up = clamp_wide(t, ru, v + UC, v[UF], g::UP_MAX);
+            Gl2 fixed[13];
+            shift_row(g::HID_SHIFT, fixed);
+            Gl2 hid = round(t, v + UH, fixed, gelu * up).out;
+            quantise(t, hid, v + UQ, v + GQ, v[CELL], v[F], v[MARK], v[MV], kd.bits);
             break;
         }
         default:

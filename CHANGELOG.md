@@ -5,6 +5,17 @@ all, milestone by milestone.
 
 ## Not released: after v0.2.0
 
+- **Gemma 3 270M through the library** (milestone M29, 11 Dec 2026; `docs/07-stage4-build-b.md`, section 15). A second
+  template of build B's library, for the decoders whose queries and keys are rotated, proves Gemma 3 270M with
+  `SPEC-0004`'s integers: RMSNorm with its gain plus one, the rotation with two bases, the sliding window, the gated
+  MLP with GELU's tanh form, and the forms of GPT-2's operations that only GPT-2's were built in, each a module. One
+  guest program reads either model's description; it is recorded again, so the proofs of M28's program verify at
+  commit `72f5df1`. On the laptop's CPU its request of 16 + 16 tokens took 95.575 s and its guest 197,613,735 PGU
+  (measured; `research/runs/M29-gemma3.md`); GPT-2 124M took 0.973 times the build before's time, its proofs the same
+  bytes (derived), and the exit test of the whole request passed again with the program, its full request in
+  2,004.4 s (measured; `research/runs/M29-general.md`). Gemma's full request was not run: its derived peak memory
+  does not fit beside the laptop's other programs. Gemma 3 270M is Google's model, released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms);
+  `scripts/m10-setup.sh` downloads it, and whoever runs that script is bound by them.
 - **One prover for many models** (milestone M28, 11 Dec 2026; `docs/07-stage4-build-b.md`, section 15). Build B's
   prover goes through a library of operations, one module each, and reads the model's description
   (`descriptions/`), made from its `config.json`; its guest is one program for every model a description names, and

@@ -1519,11 +1519,11 @@ with the same message; and an operation not built, refused by its name. With the
 
 **One guest for every model.** The program reads the stop, the description, the claim and the proof, in that order;
 a model of GPT-2's decoder needs no new program, and the tests' synthetic models, of other sizes, are verified by it
-with their own descriptions. Its file is `programs/tensor-model-guest`, recorded in
-`crates/tensor-model-verifier/program.txt`: 937,064 bytes, SHA-256
+with their own descriptions. Its file was `programs/tensor-model-guest`, recorded in
+`crates/tensor-model-verifier/program.txt` until M29 recorded the next (below): 937,064 bytes, SHA-256
 `88571c9b50184449a2343a86eea24091c418c3a2037c95b14d956814ea051c27`, key
 `0x007f253637661f71c84dd0827bde2c58a41cc76c5ab833c9d40e5b3f4f80b217` (measured, `tensor model-program`). M27's
-program, of 9 Dec 2026, is at commit `a7ec9be`, where M27's proof verifies; the verifier of this commit refuses that
+program, of 9 Dec 2026, is at commit `a7ec9be`, where M27's proof verifies; the verifier of M28's commit refuses that
 proof as another program's (`crates/tensor-model-verifier/tests/real.rs`).
 
 **`R` by streaming** (`crates/tensor/model-prove/src/rstream.rs`). The weights file is mapped into memory, read only.
@@ -1575,35 +1575,144 @@ this milestone's (after) took turns on the same requests in one run, with no swa
   3.01 GiB (measured): what the commitment holds does not grow with the model. Its resident memory, which counts the
   mapped file's pages, peaked at 4.63 and 11.13 GiB. Llama 3.2 1B's 1,235,814,400 parameters and Llama 3.1 8B's
   8,030,261,248 (derived from their descriptions) need at least 2^31 and 2^33 elements.
+### What M29 built: Gemma 3 270M through the library (item 23, part 1)
+
+On 11 Dec 2026 the maintainer set item 23 in three parts, each on the laptop: Gemma 3 270M (milestone M29), then
+Llama 3.2 1B (M30), then Llama 3.1 8B (M31), each its description and the operations it needs, built as modules of
+the library, with no prover, guest or verifier of its own, and GPT-2 124M as it is. This is part 1, 0 GPU-hours.
+Gemma 3 270M is Google's model, released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms);
+`scripts/m10-setup.sh` downloads it, and whoever runs that script is bound by them.
+
+**A second template.** `crates/tensor/model/src/rotary.rs` is the template of the decoders whose queries and keys are
+rotated, with `SPEC-0004`'s integers (`intgemma3-v1`), the ones build A proves. GPT-2's template (`gpt2.rs`) is left
+as it was: GPT-2 124M's statement is the one before the library, digest for digest (`gpt2.rs`'s test). A description
+chooses its template by its semantics (`Desc::template`); one whose semantics is neither, as the two Llamas' are
+(`semantics none`), is refused by that.
+
+**Three modules more, and the forms of the others.** `rmsnorm` (RMSNorm with its gain plus one: before each half
+block, on the queries and the keys, after each half block, and before the head), `rotation` (two bases, 1,000,000 in
+the global blocks and 10,000 in the local ones, the tables in `R`) and `gated` (GELU's tanh form of one half times the
+other); and, in the modules GPT-2's operations have, the forms only GPT-2's were built in: the embedding scaled and
+biased, with no learned positions; the queries, keys and values without biases, a head's size apart from the width
+(4 heads of 256 at a width of 640); keys and values shared by a group of query heads (4 to 1); the sliding window of
+512 positions in 15 of the 18 blocks; a norm after each half block; the head after RMSNorm. Eight kinds of relation
+are new (`crates/tensor/model/src/kinds.rs`): the embedding (`GEmbed`), RMSNorm's rows with Quantise and without
+(`NormRow`, `StatRow`) and its elements (`NormEl`), a query or key before its rotation (`QkPre`), the rotation
+(`Rot`), an addition to the residual after a norm (`PostResid`) and the gated MLP (`Gated`). Each is written once and
+evaluated by the verifier, the CPU prover and the card (`crates/tensor-card`, its kinds 14 to 21), whose passes give
+the CPU prover's proof word for word on the three synthetic Gemma-shaped models (`tests/engine.rs`;
+`scripts/m20-local.sh` passed). The relations of tensor-full's block are used as they are (the heads' shifts, the
+scores and their rows, the mix): `crates/tensor/full` and `crates/tensor/verify` did not change, and the slice's and
+the block's guest programs are those of M15's and M17's records.
+
+**The witness** (`crates/tensor/model-prove/src/rotary.rs` and its modules) is held, stage by stage, to
+`crates/gemma3`'s forward pass: the embedding, each block's attention and MLP, the logits and the reply, on the
+synthetic models at small sizes and on Gemma 3 270M. **`R`** is every array of the weights file in the file's order
+(`SPEC-0004`, section 5), made by streaming as GPT-2's is (`rstream.rs` reads the template from the file's magic) and
+saved beside the file.
+
+**Tamper cases.** A model of the rotated decoders has 55: the 34 of every model (the proof's 22, the claim's 9, the
+description's 3) and 21 of the witness, one at each new place, listed in `tamper.rs` under their modules (the
+embedding, the token's multiplier, RMSNorm, the norm's shift, the query norm, the rotation, a weight, a later
+position, the window, a product's output, a range, the residual, the norm after a half block, the gated MLP, the
+gate's lookup, the last block, a logit, the reply, GELU, an exception, a count). Each is refused for its reason,
+natively and in the guest, on the synthetic model `gemma3-synth-b` in the tests and on Gemma 3 270M (below): this
+shows that these changes were refused, and nothing about changes that were not tried. GPT-2 124M's 50 cases are as
+they were, name for name.
+
+**One program for both templates**, recorded again: `programs/tensor-model-guest`, in
+`crates/tensor-model-verifier/program.txt`, 1,584,264 bytes, SHA-256
+`820f66f220b2e8094e8c4c1fec96a0be58e1df81a42a5222ce8206d3893b9a8a`, key
+`0x00a589ebc7a35d5a689d021a7c8a906001c81715f90b419ec859cff818c71b7a` (measured, `tensor model-program`). M28's
+program is at commit `72f5df1`; the verifier of this commit refuses its proofs as another program's.
+
+### What M29 decided where SPEC-0004 and section 3 leave it open
+
+`SPEC-0004` gives the integers; section 3 above, how each operation is proved in outline. Where neither says how a
+relation is laid out, M29 decided:
+
+| Question | Decided | Why |
+|---|---|---|
+| A head's entries | indexed `(i, b)`: entry `c = b d_head/2 + i`, `i` over the variables of `d_head/2` (cut into boxes by its binary digits), `b` the variable above them | the rotation turns the pair `(c, c + d_head/2)`: its partner is at a fixed bit, and a head's size need not be a power of two |
+| The rotation | a domain of its own for the queries and one for the keys in each block, over `(i, t, h, b)`: the rounding, the value (signed) and the clamp's flag; `ROT_COS` and `ROT_SIN` read from `R` at `(t, i)`, both bases' tables in `R` and the block's `LOCAL` choosing between them | the tables are the weights file's, so a model's bases and its scaling are data, not code |
+| The window against the description | `R` holds the header and each block's `LOCAL`; the rotation's relation holds them to the window and the local blocks the description names | a description cannot name a window or blocks the weights file does not have |
+| The sliding window | the causal squares of section 3 kept whole in a local block, and the window a public function the verifier evaluates, `[j <= r] - [j + w <= r]` (`Pub::Window`), where the window is shorter than the request; the causal mask where it is not | one layout of the scores for every block. At 1,024 positions a local block commits one square of 16 more than section 3 counts (the positions before its window, whose weights the mask makes 0) |
+| The queries' and keys' multipliers | `ATTN_M`'s parts read at their domains' indices as products with no summed variable (`ops::linear::view`) | a domain over `(i, b, t, h)` takes the array's variables with a gap, which an input's map cannot read |
+| `ATTN_M`, `ATTN_W`, `FC_M`, `FC_W` | three arrays each for the queries, the keys and the values, two for the MLP's halves, the file's rows in order | each product reads one array whole |
+| A box | at most 2^24 entries, a column of a commitment: a larger one is cut into boxes of 2^24, its highest free variables fixed, in the order of its entries | Gemma 3's vocabulary of 2^18 by its width of 640 makes boxes of 2^27 in `HEAD_W`, and the batching needs every claim inside one column. GPT-2's boxes are at most 2^24 and its template cuts none |
+| The context | below 2^30 in the rotated template; the rotation's tables have `min(context, 2^10)` rows | without learned positions the context bounds only the positions a request may have and the rotation's tables |
+| The tamper cases | those of every model (`tamper::common`) and those of a template's witness (`cases`, `rotary_cases`) | a template's places are its own; the proof's, the claim's and the description's are every model's |
+
+### What M29 found
+
+**Gemma 3 270M is proved through the library on the laptop's CPU**, its witness the integers of build A's
+`crates/gemma3` (`scripts/m29-gemma3.sh`; record [`../research/runs/M29-gemma3.md`](../research/runs/M29-gemma3.md);
+figures from `python3 -I model/m29_gemma3.py`):
+
+| Gemma 3 270M on the laptop's CPU | This run | Grade |
+|---|---|---|
+| `R` by streaming, 2^29 elements in 17 columns, saved beside the weights file | 26.87 s; a peak of 3.64 GiB resident, 3.01 GiB footprint | measured |
+| A request of 16 + 16 tokens at a piece of 2^22: the witness and the proof | 2.605 s and 92.970 s, 95.575 s in all | measured |
+| Its peak memory; the machine's swap-outs during it | 10.15 GiB footprint, 6.38 GiB resident; none | measured |
+| Its proof; verified natively | 6,173,936 bytes; 0.160 s | measured |
+| The guest on that proof, exit code 0, public values the claim, `C` and the description's SHA-256 | 197,613,735 PGU reported; 206,181,308 PGU with the input rows, in the form of one tree a lookup argument at a piece of 2^22 | measured; derived |
+| The tamper cases at 2^22, natively and in the guest | 54 made, 54 refused, each for its reason | measured |
+| The full request, 512 + 512 tokens at a piece of 2^27, its cells in mapped files | not run: a peak of 15.9 GiB footprint and 23.3 GiB resident, against the 12.8 GiB the laptop left free | derived; the free memory measured |
+
+- **GPT-2 124M is unchanged, and the stop rule is met.** The build of commit `72f5df1` (before) and this milestone's
+  (after) took turns on M18's request of 16 + 16 tokens, three times each: the medians 48.926 s and 47.585 s, 0.973
+  times; the guest's prover gas 116,884,419 and 116,736,285 PGU, 0.9987 times, most of the difference in the claim's
+  stage, where the guest reads the description and chooses the template, each other stage within 22,000 PGU of before
+  (measured, stage by stage in the record; the ratios derived). The six proofs are one file, byte for byte: GPT-2's
+  statement, transcript and witness are those of the build before.
+- **The exit test of the whole request passed again** with the program recorded again (`scripts/m19-exit-test.sh`;
+  record [`../research/runs/M29-general.md`](../research/runs/M29-general.md)): every test of `crates/tensor` and
+  `crates/tensor-host`, and GPT-2's 50 tamper cases, each refused natively and in the guest for its reason, which
+  shows that these changes were refused and nothing about changes that were not tried. Its full request took
+  2,004.4 s on the laptop's CPU with no swap-out, the control 18.898 s (M28's run: 2,020.1 s and 19.812 s), and its
+  guest 238,090,098 PGU reported (measured). It passed on its third run: the record's script refused the two before,
+  the machine having swapped, with the laptop's other programs open, during the full request and during the control.
+- **Gemma's request has more cells than GPT-2's**: 151,444,287 at 32 positions, and at 1,024 positions
+  5,617,648,495 against GPT-2's 3,524,378,227, 1.594 times (measured by `tensor model-sizes`; the ratio derived).
+  Section 3's counts, cut into boxes, were 5,482,921,984 and 3,506,852,864 (derived there, before either was built).
+- **54 of the 55 tamper cases are made on 16 + 16 tokens.** The window's case changes an attention weight before a
+  local block's window, and Gemma 3 270M's window, 512 positions, is longer than the request; the synthetic models,
+  whose windows are shorter than their requests, make all 55, refused natively and in the guest in the tests. A
+  refused case shows that this change was refused, and nothing about changes that were not tried.
+- **The full request does not fit beside the laptop's other programs.** Its peak, derived before it is run from
+  GPT-2's full request and Gemma's short requests (`python3 -I model/m29_gemma3.py --derive`): `R`'s values 2.01 GiB,
+  one lookup argument's tree at 2^27 8.00 GiB, the rest 5.88 GiB, 15.9 GiB of footprint. The request of 16 + 16 tokens
+  at 2^27 measured 15.64 GiB, and the machine swapped 0.77 GiB during it. It is left for a run with the other
+  programs closed.
+- **Fidelity is build A's**, since build B proves the same integers: the float model's top token at 1,015 of 1,059
+  positions of the 20 prompts, 95.85 % ([`../research/runs/M10-exit-test.md`](../research/runs/M10-exit-test.md)).
+
 ### What the next stage needs
 
-Roadmap item 23 proves Gemma 3 270M, Llama 3.2 1B and Llama 3.1 8B through the library. Their descriptions name what
-is missing, and the guest refuses each of them by that list today. What M28 found the stage needs, in the order it
-would be built:
+Item 23's part 1 is M29's (above). What M28 found the stage needs, as M29 leaves it, in the order it would be built:
 
-1. **Integer semantics first.** Gemma 3 270M has one, `intgemma3-v1` (`SPEC-0004`, a draft), which build A proved;
-   the two Llamas have none (`semantics none`). A specification, then the converter and the implementations that must
-   agree (`CLAUDE.md`), and the semantics' tables, before any module.
-2. **Five operations of library v1, each a module**, with its kinds of relation, its witness, its tamper cases, its
-   slot in the template, and the card's evaluation of its kinds (`crates/tensor-card`, held to the CPU prover word
-   for word): RMSNorm (all three; Gemma 3's with its gain plus one); rotation of the queries and keys (the Llamas' by
-   Llama 3's rule, base 500,000, factors 32 and 8; Gemma 3's with two bases, 10,000 in its local layers and 1,000,000
-   in the others); the norms on queries and keys (Gemma 3); the sliding window (Gemma 3: 512 positions in 15 of its
-   18 layers); the gated MLP, with SiLU (the Llamas) and with GELU's tanh form (Gemma 3).
-3. **The forms of GPT-2's operations that only GPT-2's are built in**: grouped keys and values (Gemma 3: 4 heads to
-   1; the Llamas: 32 to 8); a head's size apart from the width over the heads (Gemma 3: 4 heads of 256 at a width of
-   640); no learned positions and no biases (all three); the embedding scaled by the square root of the width
-   (Gemma 3); an untied head (Llama 3.1 8B); the norms after each half block (Gemma 3).
+1. **Integer semantics first.** Gemma 3 270M's, `intgemma3-v1` (`SPEC-0004`), is the rotated template's. The two
+   Llamas have none (`semantics none`): a specification, then the converter and the implementations that must agree
+   (`CLAUDE.md`), and the semantics' tables, before any module; and their fidelity measured against the published
+   models, as `SPEC-0004`'s section 10 measures Gemma 3's.
+2. **The operations: built in Gemma 3's forms; the Llamas' forms remain**, each to be chosen by the description:
+   queries and keys rotated with no norm before them (the rotation reads product 1's rounding, clamped to the queries'
+   bound); one table of angles, by Llama 3's rule (base 500,000, factors 32 and 8); no sliding window; no norm after a
+   half block (the residual added as GPT-2's is, without its bias); the gated MLP with SiLU's table.
+3. **The forms of GPT-2's operations: built for Gemma 3**; the Llamas' remain: an untied head (Llama 3.1 8B: the
+   embedding reads a matrix of its own), and the bounds of the residual and of the width (Llama 3.1 8B's width of
+   4,096, where the rotated template takes 2,048 so that a row's sum of squares stays below 2^63 at Gemma 3's
+   residual bound).
 4. **The weights read through the mapped file in a request.** The opening of `R` lays `R`'s values out in memory, 8
-   bytes each: 1 GiB for GPT-2 124M, 16 GiB at 2^31 and 64 GiB at 2^33 (derived, `model/m28_general.py`), more than
-   the laptop's 24 GiB for Llama 3.1 8B; and the request's commands read the whole weights file into memory, 8.3 GB
-   at 2^33, where `tensor model-root` maps it. Making and saving `R` already streams at those sizes (above).
-5. **The sizes' bounds.** `Sizes::in_range` bounds the context below 2^17, and the Llamas' is 131,072, which is
-   2^17. Without learned positions the context bounds only the positions a request may have and the rotation's
-   tables: the bound is to be set again with them.
-6. **One program, once more.** A module added changes the guest program: the next stage records a new one, and its
-   verifier refuses this program's proofs. SP1's set-up is paid once whatever the model only from the program that
-   has every operation the models use.
+   bytes each: 1 GiB for GPT-2 124M, 2.01 GiB for Gemma 3 270M (M29, above), 16 GiB at 2^31 and 64 GiB at 2^33
+   (derived, `model/m28_general.py`), more than the laptop's 24 GiB for Llama 3.1 8B; and the request's commands read
+   the whole weights file into memory, 8.3 GB at 2^33, where `tensor model-root` maps it. Making and saving `R`
+   already streams at those sizes (above).
+5. **The sizes' bounds: the context's set again in the rotated template.** M29 bounds the context there below 2^30
+   (above), so the Llamas' 131,072 is in range; GPT-2's template keeps its bound below 2^17.
+6. **One program, once more.** M29's program has both templates. A module added changes the guest program again: the
+   next stage records a new one, and its verifier refuses M29's proofs. SP1's set-up is paid once whatever the model
+   only from the program that has every operation the models use.
 
 ### What a run on one H200 should also measure
 

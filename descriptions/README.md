@@ -17,15 +17,17 @@ its `R`, which the claim carries, and its description, whose SHA-256 is the thir
 | File | Model | `config.json` read from, at commit | Bytes | SHA-256 | Operations this build has no module for |
 |---|---|---|---|---|---|
 | `gpt2-124m.txt` | GPT-2 124M | `openai-community/gpt2`, `607a30d` | 729 | `0f71adab…e426` | none: this build proves it |
-| `gemma-3-270m.txt` | Gemma 3 270M | `google/gemma-3-270m`, `9b0cfec` | 987 | `fee30044…80c7` | RMSNorm, query and key norms, rotation, sliding window, gated MLP |
+| `gemma-3-270m.txt` | Gemma 3 270M | `google/gemma-3-270m`, `9b0cfec` | 987 | `fee30044…80c7` | none since milestone M29: this build proves it, by the template of the rotated decoders |
 | `llama-3.2-1b.txt` | Llama 3.2 1B | `unsloth/Llama-3.2-1B` (an ungated copy of Meta's), `9535bd9` | 933 | `6d50c01b…c6a5` | RMSNorm, rotation, gated MLP |
 | `llama-3.1-8b.txt` | Llama 3.1 8B | `unsloth/Llama-3.1-8B` (an ungated copy of Meta's), `3f0d51f` | 936 | `b58730f6…3b26` | RMSNorm, rotation, gated MLP |
 
 Each file's comments give the full commit of its source; `shasum -a 256 descriptions/*.txt` gives the full SHA-256.
-The guest of this build refuses the three it does not prove, naming what it lacks: the operations of the table, then
-the forms of the operations it has that only GPT-2's are built in, such as grouped keys and values or an untied
-embedding (`crates/tensor/model/src/desc.rs`, `Desc::missing`). Building them is the next step's work. Only the
-configuration files were read, never weights. Gemma 3 270M is Google's model, released under the Gemma Terms of Use
+The guest of this build refuses the two it does not prove: they have no integer semantics (`semantics none`), and the
+guest says so (`crates/tensor/model/src/desc.rs`, `Desc::template`); `Desc::missing` lists what else they need, the
+operations of the table and the forms of the operations that only GPT-2's are built in. Building them is the next
+step's work (roadmap item 23). Since milestone M29 the guest proves Gemma 3 270M, whose description chooses the template of the decoders with
+rotated queries and keys by its semantics, `intgemma3-v1`. The descriptions were made from the configuration files
+alone, never from weights. Gemma 3 270M is Google's model, released under the Gemma Terms of Use
 (https://ai.google.dev/gemma/terms); whoever runs `scripts/m10-setup.sh` is bound by them. Llama 3.2 1B and Llama 3.1 8B
 are Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community License Agreements. These files hold no
 weights and no text of the models.

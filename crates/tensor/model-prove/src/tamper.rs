@@ -10,18 +10,25 @@
 //! uses of the tables' rows, [`crate::witness::recount`]) follows it, so that the change is the only thing
 //! wrong. A witness's change is undone after its proof, so that the cases share one witness.
 //!
+//! The cases of the proof, the claim and the description are made the same way for every template ([`common`]);
+//! those of a witness's change are each template's own: GPT-2's ([`cases`], [`MODULES`]) and the rotated
+//! decoders' of milestone M29 ([`rotary_cases`], [`ROTARY_MODULES`]), each case of one module of the operation
+//! library.
+//!
 //! A refused case shows that this change was refused, and nothing about changes that were not tried.
+use intgemma3_model::Model as GModel;
 use intgpt2_model::Model as IntModel;
 use tensor_full::block::{ln, mlp, prod, qkv, qrow, resid, scores, S_MAX};
 use tensor_full::circuit::Table;
 use tensor_full::small::{shift_row, split};
 use tensor_model::claim::{Claim, Request};
 use tensor_model::gpt2::bd;
-use tensor_model::kinds::{emb, logits};
+use tensor_model::kinds::{emb, gated as gk, logits, nel, post, qk as qkk, rot as rk};
+use tensor_model::rotary::{rd as rbd, rp as rprod, Model as RModel};
 use tensor_model::verify::{
     digest_bytes, BALANCE_MSG, CUT_MSG, CUT_ROUND_MSG, DENOMINATOR_MSG, GKR_LAYER_MSG, GKR_ROUND_MSG, LEAF_MSG, ONE_MSG,
-    PIECE_MSG, PRODUCT_MSG, PRODUCT_ROUND_MSG, QUERIES_MSG, SEMANTICS_MSG, SHAPE_MSG, SIZES_MSG, TOKEN_MSG, VERSION_MSG,
-    ZERO_MSG, ZERO_ROUND_MSG,
+    PIECE_MSG, PRODUCT_MSG, PRODUCT_ROUND_MSG, QUERIES_MSG, SEMANTICS_MSG, SEMANTICS_ROTARY_MSG, SHAPE_MSG, SIZES_MSG,
+    TOKEN_MSG, VERSION_MSG, ZERO_MSG, ZERO_ROUND_MSG,
 };
 use tensor_verify::field::{Gl, G};
 use tensor_verify::reader::{AFTER, ENDS_EARLY};
@@ -30,7 +37,7 @@ use tensor_verify::verifier::{REQUEST_MSGS, WEIGHTS_MSGS};
 
 use crate::commit::Com;
 use crate::prover::{prove, Params, Proof, Tables};
-use crate::witness::{recount, Prepared, RData};
+use crate::witness::{recount, Prepared, RData, Statement};
 
 /// The verifier of the whole model, as the guest names it.
 pub const MODEL: &str = "model/src/verify.rs";
@@ -60,9 +67,36 @@ pub const MODULES: [(&str, &str); 16] = [
     ("count", "the tables"),
 ];
 
-/// A case's module ([`MODULES`]), or what else it checks: the proof's form, the claim and the description.
+/// The module of each case of a witness's change of the rotated decoders (milestone M29), as [`MODULES`] for
+/// GPT-2's: a name of both lists is of the same module in both.
+pub const ROTARY_MODULES: [(&str, &str); 21] = [
+    ("embedding", "embedding"),
+    ("token's multiplier", "embedding"),
+    ("RMSNorm", "rmsnorm"),
+    ("norm's shift", "rmsnorm"),
+    ("query norm", "rmsnorm"),
+    ("rotation", "rotation"),
+    ("weight", "attention"),
+    ("later", "attention"),
+    ("window", "attention"),
+    ("product output", "linear"),
+    ("range", "linear"),
+    ("residual", "residual"),
+    ("post norm", "residual"),
+    ("gated", "gated"),
+    ("gate's lookup", "gated"),
+    ("last block", "residual"),
+    ("logit", "head"),
+    ("reply", "head"),
+    ("GELU", "the tables"),
+    ("exception", "the tables"),
+    ("count", "the tables"),
+];
+
+/// A case's module ([`MODULES`], [`ROTARY_MODULES`]), or what else it checks: the proof's form, the claim and the
+/// description.
 pub fn module_of(name: &str) -> &'static str {
-    match MODULES.iter().find(|(n, _)| *n == name) {
+    match MODULES.iter().chain(ROTARY_MODULES.iter()).find(|(n, _)| *n == name) {
         Some((_, m)) => m,
         None if CLAIM_CASES.contains(&name) => "the claim",
         None if DESCRIPTION_CASES.contains(&name) => "the description",
@@ -76,6 +110,36 @@ pub const DESCRIPTION_CASES: [&str; 3] = ["description", "described sizes", "unb
 /// What the verifier says of a description that states RMSNorm, which this program does not build
 /// (`tensor_model::desc::Desc::gpt2_sizes`).
 pub const UNBUILT_MSG: &str = "the description: this program does not prove RMSNorm";
+
+/// What the verifier says of a description of the rotated decoders that states LayerNorm, which their template
+/// does not build (`tensor_model::desc::Desc::rotary_sizes`).
+pub const UNBUILT_ROTARY_MSG: &str = "the description: this program does not prove LayerNorm";
+
+/// What the cases of the claim and of the description change of a template's: another semantics identifier
+/// and its message; an operation its template does not build, in the description (its key and value, the
+/// change and the message).
+pub struct Common {
+    pub semantics: &'static [u8],
+    pub semantics_change: &'static str,
+    pub semantics_msg: &'static str,
+    pub unbuilt: (&'static str, &'static str, &'static str, &'static str),
+}
+
+/// GPT-2's ([`cases`]).
+pub const GPT2_COMMON: Common = Common {
+    semantics: b"intgpt2-v2",
+    semantics_change: "the semantics identifier intgpt2-v2",
+    semantics_msg: SEMANTICS_MSG,
+    unbuilt: ("norm", "rmsnorm", "RMSNorm for LayerNorm in the description", UNBUILT_MSG),
+};
+
+/// The rotated decoders' ([`rotary_cases`]).
+pub const ROTARY_COMMON: Common = Common {
+    semantics: b"intgemma3-v2",
+    semantics_change: "the semantics identifier intgemma3-v2",
+    semantics_msg: SEMANTICS_ROTARY_MSG,
+    unbuilt: ("norm", "layernorm", "LayerNorm for RMSNorm in the description", UNBUILT_ROTARY_MSG),
+};
 
 /// The cases of a claim's change.
 pub const CLAIM_CASES: [&str; 9] = ["wrong R", "claim's version", "mode", "trailing", "semantics", "two requests", "shape", "token", "reply in the claim"];
@@ -108,9 +172,9 @@ impl Case {
 /// The case of a cut domain's sumcheck: the domain, the argument, and the offset in words, from the start of
 /// the values that sumcheck gives, of the first box's value of the one input that a lookup into the table of
 /// ranges it holds reads.
-fn cut_case(p: &Prepared, piece: u32) -> (usize, usize, usize) {
+fn cut_case<M: Statement>(p: &Prepared<M>, piece: u32) -> (usize, usize, usize) {
     use tensor_model::circuit::{needs, others, reads};
-    let circ = &p.tm.circuit;
+    let circ = p.tm.circuit();
     let shapes = circ.shapes();
     let args = circ.args(&shapes, piece).expect("the piece holds the model");
     for (d, more) in others(&args, circ.domains.len()).iter().enumerate() {
@@ -135,8 +199,8 @@ fn cut_case(p: &Prepared, piece: u32) -> (usize, usize, usize) {
 }
 
 /// The claim of the request `p` on `R` as bytes.
-pub fn claim_of(p: &Prepared, r: &[u8; 32]) -> Vec<u8> {
-    Claim::one(*r, tensor_model::gpt2::SEMANTICS, &p.prompt, &p.reply).encode()
+pub fn claim_of<M: Statement>(p: &Prepared<M>, r: &[u8; 32]) -> Vec<u8> {
+    Claim::one(*r, p.tm.semantics(), &p.prompt, &p.reply).encode()
 }
 
 fn bump(words: &mut [u64], at: usize) {
@@ -154,42 +218,42 @@ struct Journal {
 }
 
 /// The segment and the entry of column `col` at `place`, if the place is inside one of its boxes.
-fn spot(p: &Prepared, col: usize, place: usize) -> Option<(usize, usize)> {
+fn spot<M>(p: &Prepared<M>, col: usize, place: usize) -> Option<(usize, usize)> {
     p.locs[col].find(place)
 }
 
-fn get(p: &Prepared, d: usize, c: usize, place: usize) -> Option<Gl> {
-    spot(p, p.tm.cols[d][c], place).map(|(s, k)| p.cells.seg(s)[k])
+fn get<M: Statement>(p: &Prepared<M>, d: usize, c: usize, place: usize) -> Option<Gl> {
+    spot(p, p.tm.cols()[d][c], place).map(|(s, k)| p.cells.seg(s)[k])
 }
 
-fn put(p: &mut Prepared, j: &mut Journal, d: usize, c: usize, place: usize, v: Gl) {
-    let (s, k) = spot(p, p.tm.cols[d][c], place).expect("a place inside the column's boxes");
+fn put<M: Statement>(p: &mut Prepared<M>, j: &mut Journal, d: usize, c: usize, place: usize, v: Gl) {
+    let (s, k) = spot(p, p.tm.cols()[d][c], place).expect("a place inside the column's boxes");
     let cell = &mut p.cells.seg_mut(s)[k];
     j.cells.push((s, k, *cell));
     *cell = v;
 }
 
-fn put_col(p: &mut Prepared, j: &mut Journal, col: usize, place: usize, v: Gl) {
+fn put_col<M>(p: &mut Prepared<M>, j: &mut Journal, col: usize, place: usize, v: Gl) {
     let (s, k) = spot(p, col, place).expect("a place inside the column's boxes");
     let cell = &mut p.cells.seg_mut(s)[k];
     j.cells.push((s, k, *cell));
     *cell = v;
 }
 
-fn put_y(p: &mut Prepared, j: &mut Journal, prod: usize, at: usize, v: Gl) {
+fn put_y<M>(p: &mut Prepared<M>, j: &mut Journal, prod: usize, at: usize, v: Gl) {
     j.ys.push((prod, at, p.y.seg(prod)[at]));
     p.y.seg_mut(prod)[at] = v;
 }
 
 /// The segments of the counts of the tables' rows, saved before [`recount`] changes them.
-fn save_counts(p: &Prepared, j: &mut Journal) {
+fn save_counts<M: Statement>(p: &Prepared<M>, j: &mut Journal) {
     for t in [Table::Range, Table::Gelu, Table::Small, Table::Exp] {
-        let s = p.tm.circuit.ccols[p.tm.counts[t as usize]].boxes[0].seg;
+        let s = p.tm.circuit().ccols[p.tm.counts()[t as usize]].boxes[0].seg;
         j.counts.push((s, p.cells.seg(s).to_vec()));
     }
 }
 
-fn undo(p: &mut Prepared, rd: &mut RData, j: Journal) {
+fn undo<M>(p: &mut Prepared<M>, rd: &mut RData, j: Journal) {
     for (s, v) in j.counts.into_iter().rev() {
         p.cells.seg_mut(s).copy_from_slice(&v);
     }
@@ -208,12 +272,55 @@ fn undo(p: &mut Prepared, rd: &mut RData, j: Journal) {
 }
 
 /// The honest proof of `p` (for the cases below).
-pub fn honest<P: Perm16 + Default + Sync>(p: &Prepared, rd: &RData, rcom: &Com, piece: u32) -> Proof {
+pub fn honest<P: Perm16 + Default + Sync>(p: &Prepared<impl Statement>, rd: &RData, rcom: &Com, piece: u32) -> Proof {
     prove::<P>(p, rd, rcom, &rcom.root(), &Params::new(piece))
 }
 
-/// Every case, on the honest proof `honest` of `p`, its `R` committed in `rcom`. `im` is the integer model whose
-/// request `p` is, `tables` its `GELU` and `EXP`. The witness and `R`'s values are changed and restored.
+/// What a case of a witness's change takes, and the cases made: the change is made once, the counts of the uses
+/// of the tables' rows follow it if asked, the prover makes a proof of it with its own checks off, and the change
+/// is undone.
+struct Maker<'a> {
+    rcom: &'a Com,
+    r: [u8; 32],
+    tables: &'a Tables,
+    piece: u32,
+    out: Vec<Case>,
+}
+
+impl<'a> Maker<'a> {
+    fn new(rcom: &'a Com, tables: &'a Tables, piece: u32) -> Self {
+        Maker { rcom, r: digest_bytes(&rcom.root()), tables, piece, out: Vec::new() }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn case<P: Perm16 + Default + Sync, M: Statement>(
+        &mut self,
+        p: &mut Prepared<M>,
+        rd: &mut RData,
+        name: &'static str,
+        change: String,
+        expect: &'static str,
+        file: &'static str,
+        mut j: Journal,
+        count: bool,
+    ) {
+        let witness = if count {
+            save_counts(p, &mut j);
+            recount(p, rd, self.tables)
+        } else {
+            Vec::new()
+        };
+        let loose = Params { strict: false, ..Params::new(self.piece) };
+        let proof = prove::<P>(p, rd, self.rcom, &self.rcom.root(), &loose);
+        let c = claim_of(p, &self.r);
+        undo(p, rd, j);
+        self.out.push(Case { name, change, expect, file, claim: c, words: proof.words, witness, desc: None });
+    }
+}
+
+/// Every case of GPT-2's template, on the honest proof `honest` of `p`, its `R` committed in `rcom`. `im` is the
+/// integer model whose request `p` is, `tables` its `GELU` and `EXP`. The witness and `R`'s values are changed and
+/// restored.
 #[allow(clippy::too_many_arguments)]
 pub fn cases<P: Perm16 + Default + Sync>(
     p: &mut Prepared,
@@ -224,6 +331,17 @@ pub fn cases<P: Perm16 + Default + Sync>(
     honest: &Proof,
     piece: u32,
 ) -> Vec<Case> {
+    let mut out = common(p, rd, rcom, honest, piece, &GPT2_COMMON);
+    let mut mk = Maker::new(rcom, tables, piece);
+    gpt2_witness::<P>(&mut mk, p, rd, im);
+    tail::<P, _>(&mut mk, p, rd);
+    out.extend(mk.out);
+    out
+}
+
+/// The cases of the proof's, the claim's and the description's change, of every template: `c` says what the
+/// claim's and the description's cases change of the template's.
+pub fn common<M: Statement>(p: &Prepared<M>, rd: &RData, rcom: &Com, honest: &Proof, piece: u32, cm: &Common) -> Vec<Case> {
     let r = digest_bytes(&rcom.root());
     let claim = claim_of(p, &r);
     let mut out = Vec::new();
@@ -241,7 +359,7 @@ pub fn cases<P: Perm16 + Default + Sync>(
         }
         Case { name, change: change.into(), expect, file, claim: claim.clone(), words, witness: Vec::new(), desc: None }
     };
-    let (logits_d, head_p) = (p.tm.at.logits, p.tm.at.head);
+    let (logits_d, head_p) = (p.tm.logits(), p.tm.head());
     out.push(set("version", "the proof's version is 5, that of M19 to M27", &[0], 5, VERSION_MSG, MODEL));
     out.push(set("sizes", "log2 of the exceptions' rows is 21", &[1], 21, SIZES_MSG, MODEL));
     out.push(set("piece", "the piece is 2^29", &[honest.at("header.piece")], 29, PIECE_MSG, MODEL));
@@ -250,8 +368,13 @@ pub fn cases<P: Perm16 + Default + Sync>(
     let root = honest.at("gkr0.root");
     out.push(set("denominator", "the first lookup argument's root: its denominator 0", &[root + 2, root + 3], 0, DENOMINATOR_MSG, MODEL));
     out.push(word("root", "the first lookup argument's root: its numerator + 1", root, GKR_LAYER_MSG, MODEL));
-    out.push(word("gkr round", "a round of the first lookup argument's second layer + 1", honest.at("gkr0.layer1"), GKR_ROUND_MSG, SUMCHECK));
-    out.push(word("gkr layer", "the values of the first lookup argument's third layer + 1", honest.at("gkr0.layer2.values"), GKR_LAYER_MSG, MODEL));
+    // The first lookup argument of three layers or more (GPT-2's first; at the smallest piece of a rotated
+    // decoder's request the first may have fewer).
+    let has = |name: &str| honest.marks.iter().any(|m| m.0 == name);
+    let g = (0..).take_while(|a| has(&format!("gkr{a}.root"))).find(|a| has(&format!("gkr{a}.layer2.values"))).expect("an argument of three layers");
+    let which = if g == 0 { "the first lookup argument".to_string() } else { format!("lookup argument {g}") };
+    out.push(word("gkr round", &format!("a round of {which}'s second layer + 1"), honest.at(&format!("gkr{g}.layer1")), GKR_ROUND_MSG, SUMCHECK));
+    out.push(word("gkr layer", &format!("the values of {which}'s third layer + 1"), honest.at(&format!("gkr{g}.layer2.values")), GKR_LAYER_MSG, MODEL));
     out.push(word("leaf", "a lookup's value at its argument's point + 1", honest.at("lookup.values"), LEAF_MSG, MODEL));
     out.push(word("side", "the count of the table of ranges at the sides' point + 1", honest.at("lookup.sides"), LEAF_MSG, MODEL));
     out.push(word("zero round", "a round of the logits' zero-check + 1", honest.at(&format!("zero.{logits_d}")), ZERO_ROUND_MSG, SUMCHECK));
@@ -261,7 +384,7 @@ pub fn cases<P: Perm16 + Default + Sync>(
     // point, which the lookup's denominator, gamma - (w + delta v), takes with a factor delta whatever the
     // witness (another input's value may change nothing that sumcheck checks, and is held by its claim).
     let (cut_d, cut_a, cut_at) = cut_case(p, piece);
-    let cut_name = p.tm.circuit.domains[cut_d].name;
+    let cut_name = p.tm.circuit().domains[cut_d].name;
     let cut = format!("cut.{cut_d}.{cut_a}");
     out.push(word("cut round", &format!("a round of a cut domain's sumcheck at a further argument's point ({cut_name}) + 1"), honest.at(&cut), CUT_ROUND_MSG, SUMCHECK));
     out.push(word("cut", &format!("the value a range lookup of a cut domain reads at a further argument's point ({cut_name}) + 1"), honest.at(&format!("{cut}.values")) + cut_at, CUT_MSG, MODEL));
@@ -293,7 +416,7 @@ pub fn cases<P: Perm16 + Default + Sync>(
         f(&mut c);
         c.encode()
     };
-    let vocab = p.tm.sizes.vocab as u32;
+    let vocab = p.tm.vocab() as u32;
     let mut c = claim.clone();
     c[8] ^= 1;
     out.push(with("wrong R", "the claim's R with one bit changed", c, GKR_ROUND_MSG, SUMCHECK));
@@ -306,7 +429,7 @@ pub fn cases<P: Perm16 + Default + Sync>(
     let mut c = claim.clone();
     c.push(0);
     out.push(with("trailing", "a byte after the claim's last reply token", c, "the claim: bytes follow the last reply token", MODEL));
-    out.push(with("semantics", "the semantics identifier intgpt2-v2", one(&|c| c.semantics = b"intgpt2-v2".to_vec()), SEMANTICS_MSG, MODEL));
+    out.push(with("semantics", cm.semantics_change, one(&|c| c.semantics = cm.semantics.to_vec()), cm.semantics_msg, MODEL));
     out.push(with(
         "two requests",
         "the request twice in one claim",
@@ -357,30 +480,20 @@ pub fn cases<P: Perm16 + Default + Sync>(
         witness: Vec::new(),
         desc: Some(d),
     };
-    let layers = p.tm.sizes.n_layer;
+    let layers = p.tm.n_layer();
     let fewer = if layers > 1 { layers - 1 } else { 2 };
     out.push(described("description", "the model's name in the description with a letter more", swap("model", &|v| format!("{v}x")), GKR_ROUND_MSG, SUMCHECK));
     out.push(described("described sizes", "a layer fewer in the description (one more for a model of one)", swap("layers", &|_| fewer.to_string()), GKR_ROUND_MSG, SUMCHECK));
-    out.push(described("unbuilt operation", "RMSNorm for LayerNorm in the description", swap("norm", &|_| "rmsnorm".into()), UNBUILT_MSG, MODEL));
+    let (key, value, change, msg) = cm.unbuilt;
+    out.push(described("unbuilt operation", change, swap(key, &|_| value.into()), msg, MODEL));
+    out
+}
 
-    // 4. Changes of the witness.
-    let loose = Params { strict: false, ..Params::new(piece) };
-    let mut witness_case =
-        |p: &mut Prepared, rd: &mut RData, name: &'static str, change: String, expect: &'static str, file: &'static str, mut j: Journal, count: bool| {
-            let witness = if count {
-                save_counts(p, &mut j);
-                recount(p, rd, tables)
-            } else {
-                Vec::new()
-            };
-            let proof = prove::<P>(p, rd, rcom, &rcom.root(), &loose);
-            let c = claim_of(p, &r);
-            undo(p, rd, j);
-            out.push(Case { name, change, expect, file, claim: c, words: proof.words, witness, desc: None });
-        };
+/// The cases of a witness's change of GPT-2's template but the last five ([`tail`]), in [`MODULES`]' order.
+fn gpt2_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared, rd: &mut RData, im: &IntModel) {
     let s = p.tm.sizes;
     let lt = p.tm.dims.log_t;
-    let (tn, dl, vl) = (1usize << lt, s.d_log(), s.v_log());
+    let (tn, dl) = (1usize << lt, s.d_log());
     let dm0 = p.tm.at.blocks[0];
     let score_at = |j: usize, r: usize, h: usize| j + tn * r + tn * tn * h;
 
@@ -396,7 +509,7 @@ pub fn cases<P: Perm16 + Default + Sync>(
             let mut j = Journal::default();
             put(p, &mut j, de, emb::E0, at, Gl(v.0 + 1));
             let change = format!("the embedding's output + 1 at index {at}, where the residual after block 0's attention is not clamped");
-            witness_case(p, rd, "embedding", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "embedding", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
         }
     }
     // The embedding's multiplier of an input token one more at one element, the rounding's cells following it
@@ -426,7 +539,7 @@ pub fn cases<P: Perm16 + Default + Sync>(
                 put(p, &mut j, de, emb::U + c, at, Gl(*v));
             }
             let change = format!("the embedding's multiplier of the token at position {t} + 1 at element {jj}, the rounding's cells following it");
-            witness_case(p, rd, "token's multiplier", change, PRODUCT_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "token's multiplier", change, PRODUCT_ROUND_MSG, SUMCHECK, j, true);
         }
     }
     // An attention weight one more than its row gives it.
@@ -438,7 +551,7 @@ pub fn cases<P: Perm16 + Default + Sync>(
                 let mut j = Journal::default();
                 put(p, &mut j, dm0[bd::SCORES], scores::P0, at, Gl(p0.0 + 1));
                 let change = format!("the attention weight of position 0 in row {} of head 0 of block 0 + 1", tn - 1);
-                witness_case(p, rd, "weight", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+                mk.case::<P, _>(p, rd, "weight", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
             }
         }
     }
@@ -449,7 +562,7 @@ pub fn cases<P: Perm16 + Default + Sync>(
             let mut j = Journal::default();
             put(p, &mut j, dm0[bd::SCORES], scores::P0, at, Gl(1));
             let change = "an attention weight of 1 from row 0 to position 1 of head 0 of block 0".to_string();
-            witness_case(p, rd, "later", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "later", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
         }
     }
     // The residual after attention, one more at one element.
@@ -461,7 +574,7 @@ pub fn cases<P: Perm16 + Default + Sync>(
             let mut j = Journal::default();
             put(p, &mut j, dd, resid::E0, at, Gl(v.0 + 1));
             let change = format!("the residual after block 0's attention + 1 at index {at}, where the residual after its MLP is not clamped");
-            witness_case(p, rd, "residual", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "residual", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
         }
     }
     // A query's product one more, its rounding's cells following it where its result does not change: the
@@ -496,7 +609,7 @@ pub fn cases<P: Perm16 + Default + Sync>(
                 put(p, &mut j, dq, qkv::U + k, at, Gl(*v));
             }
             let change = format!("the queries' product of block 0 (SPEC-0003's product 1) + 1 at index {at}, the rounding's cells following it");
-            witness_case(p, rd, "product output", change, PRODUCT_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "product output", change, PRODUCT_ROUND_MSG, SUMCHECK, j, true);
         }
     }
     // LayerNorm's output, the activation of the queries, keys and values, one more at one element (within its
@@ -509,7 +622,7 @@ pub fn cases<P: Perm16 + Default + Sync>(
             let v = get(p, dd, ln::CELL, at).expect("inside");
             let mut j = Journal::default();
             put(p, &mut j, dd, ln::CELL, at, Gl(v.0 + 1));
-            witness_case(p, rd, "LayerNorm", format!("the first LayerNorm's output of block 0 + 1 at index {at}"), ZERO_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "LayerNorm", format!("the first LayerNorm's output of block 0 + 1 at index {at}"), ZERO_ROUND_MSG, SUMCHECK, j, true);
         }
     }
     // The shift of the first row of the first LayerNorm's Quantise one more, with its row of the small table
@@ -525,7 +638,7 @@ pub fn cases<P: Perm16 + Default + Sync>(
             }
             put(p, &mut j, dr, qrow::LIM, 0, Gl(S_MAX - sv - 1));
             let change = format!("the shift of row 0 of block 0's first LayerNorm's Quantise {sv} -> {}, its row of the small table and its limit following it", sv + 1);
-            witness_case(p, rd, "shift", change, BALANCE_MSG, MODEL, j, true);
+            mk.case::<P, _>(p, rd, "shift", change, BALANCE_MSG, MODEL, j, true);
         }
     }
     // A value of GELU one more where it is looked up in GELU's table: the lookup names no row.
@@ -537,7 +650,7 @@ pub fn cases<P: Perm16 + Default + Sync>(
             let mut j = Journal::default();
             put(p, &mut j, dd, mlp::GV, at, v.add(Gl::ONE));
             let change = format!("GELU's value + 1 at index {at} of block 0's MLP, where it is looked up in GELU's table");
-            witness_case(p, rd, "GELU's lookup", change, BALANCE_MSG, MODEL, j, true);
+            mk.case::<P, _>(p, rd, "GELU's lookup", change, BALANCE_MSG, MODEL, j, true);
         }
     }
     // A cell of 2^16 or more, the value it is part of unchanged: in the rounding of the queries' product, a cell
@@ -557,7 +670,7 @@ pub fn cases<P: Perm16 + Default + Sync>(
             put(p, &mut j, dq, qkv::U + l, at, Gl(lo.0 + (1 << 16)));
             put(p, &mut j, dq, qkv::U + l + 1, at, Gl(hi.0 - 1));
             let change = format!("a cell of block 0's queries' rounding + 2^16 at index {at}, the cell above it - 1: the value is unchanged and the cell is 2^16 or more");
-            witness_case(p, rd, "range", change, BALANCE_MSG, MODEL, j, true);
+            mk.case::<P, _>(p, rd, "range", change, BALANCE_MSG, MODEL, j, true);
         }
     }
     // The residual after the last block's MLP, one more at its first element.
@@ -567,14 +680,21 @@ pub fn cases<P: Perm16 + Default + Sync>(
             let mut j = Journal::default();
             put(p, &mut j, dd, resid::E0, 0, Gl(v.0 + 1));
             let change = format!("the residual after block {}'s MLP + 1 at its first element", s.n_layer - 1);
-            witness_case(p, rd, "last block", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "last block", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
         }
     }
+}
+
+/// The last five cases of a witness's change, of every template: a logit, the reply, GELU's entry in the prover's
+/// values of `R`, an exception and a count.
+fn tail<P: Perm16 + Default + Sync, M: Statement>(mk: &mut Maker, p: &mut Prepared<M>, rd: &mut RData) {
+    let vocab = p.tm.vocab();
+    let vl = p.tm.v_log();
     // A logit one more, its difference to the row's largest following it.
     {
-        let dd = p.tm.at.logits;
+        let dd = p.tm.logits();
         let want = p.reply[0] as usize;
-        let found = (0..s.vocab).find(|&k| {
+        let found = (0..vocab).find(|&k| {
             k != want && get(p, dd, logits::E0, k).is_some_and(|v| v.0 < 0xFFFF) && {
                 let d = get(p, dd, logits::D0, k).expect("inside").0 + (get(p, dd, logits::D1, k).expect("inside").0 << 16);
                 d >= 1
@@ -588,70 +708,354 @@ pub fn cases<P: Perm16 + Default + Sync>(
             put(p, &mut j, dd, logits::D0, k, Gl(dv & 0xFFFF));
             put(p, &mut j, dd, logits::D1, k, Gl(dv >> 16));
             let change = format!("the logit of token {k} before the first reply token + 1, its difference to the largest following it");
-            witness_case(p, rd, "logit", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, M>(p, rd, "logit", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
         }
     }
     // Another last reply token, in the claim and the proof: the claimed token's logit as the largest of its row,
     // and each difference to it in its two cells as the field holds it. Where the claimed token's logit is not
     // the largest, a difference is negative, and its high cell is 2^16 or more.
     {
-        let dd = p.tm.at.logits;
+        let dd = p.tm.logits();
         let rn = p.reply.len();
         let t = rn - 1;
         let old = p.reply[t];
-        let c = (old + 1) % vocab;
+        let c = (old + 1) % vocab as u32;
         let two31 = 1i64 << 31;
-        let row: Vec<i64> = p.logits[t * s.vocab..(t + 1) * s.vocab].iter().map(|&x| x as i64 + two31).collect();
+        let row: Vec<i64> = p.logits[t * vocab..(t + 1) * vocab].iter().map(|&x| x as i64 + two31).collect();
         let e = |k: usize| row[k];
         let top = e(c as usize);
         let mut j = Journal { reply: Some(p.reply.clone()), ..Journal::default() };
         p.reply[t] = c;
-        let ytop = p.tm.at.top;
+        let ytop = p.tm.top();
         for k in 0..1usize << vl {
             put_y(p, &mut j, ytop, k + (t << vl), Gl::from_i64(top));
         }
-        for k in 0..s.vocab {
+        for k in 0..vocab {
             let dv = Gl::from_i64(top - e(k) - (k < c as usize) as i64).0;
             put(p, &mut j, dd, logits::D0, k + (t << vl), Gl(dv & 0xFFFF));
             put(p, &mut j, dd, logits::D1, k + (t << vl), Gl(dv >> 16));
         }
         let change = format!("the last reply token {old} -> {c} in the claim and the proof, its logit taken as the largest of its row");
-        witness_case(p, rd, "reply", change, BALANCE_MSG, MODEL, j, true);
+        mk.case::<P, M>(p, rd, "reply", change, BALANCE_MSG, MODEL, j, true);
     }
     // A value of GELU that no lookup uses, changed in the prover's values of R but not in R.
     {
-        let counts = p.tm.counts[Table::Gelu as usize];
-        let seg = p.tm.circuit.ccols[counts].boxes[0].seg;
+        let counts = p.tm.counts()[Table::Gelu as usize];
+        let seg = p.tm.circuit().ccols[counts].boxes[0].seg;
         if let Some(y) = p.cells.seg(seg).iter().position(|c| c.0 == 0) {
-            let (s_, k) = rd.locs[p.tm.w.gelu].find(y).expect("GELU's entry");
+            let (s_, k) = rd.locs[p.tm.gelu_col()].find(y).expect("GELU's entry");
             let mut j = Journal::default();
             let cell = &mut rd.laid.seg_mut(s_)[k];
             j.r.push((s_, k, *cell));
             *cell = cell.add(Gl::ONE);
             let change = format!("GELU's entry {y}, which no lookup uses, + 1 in the prover's values of R, not in R");
-            witness_case(p, rd, "GELU", change, WEIGHTS_MSGS.row_path, VERIFIER, j, false);
+            mk.case::<P, M>(p, rd, "GELU", change, WEIGHTS_MSGS.row_path, VERIFIER, j, false);
         }
     }
     // An exception's value one more in the table of exceptions.
     if p.exceptions > 0 {
-        let col = p.tm.cols[p.tm.at.exc][0];
+        let col = p.tm.cols()[p.tm.exc()][0];
         let (sg, k) = spot(p, col, 0).expect("the first exception");
         let v = p.cells.seg(sg)[k];
         if v.0 < 0xFFFF {
             let mut j = Journal::default();
             put_col(p, &mut j, col, 0, Gl(v.0 + 1));
-            witness_case(p, rd, "exception", "the first exception's value + 1 in the table of exceptions".into(), BALANCE_MSG, MODEL, j, false);
+            mk.case::<P, M>(p, rd, "exception", "the first exception's value + 1 in the table of exceptions".into(), BALANCE_MSG, MODEL, j, false);
         }
     }
     // A use of a row of the table of ranges counted once more.
     {
-        let col = p.tm.counts[Table::Range as usize];
-        let seg = p.tm.circuit.ccols[col].boxes[0].seg;
+        let col = p.tm.counts()[Table::Range as usize];
+        let seg = p.tm.circuit().ccols[col].boxes[0].seg;
         let y = p.cells.seg(seg).iter().position(|v| v.0 > 0).expect("a used row");
         let v = p.cells.seg(seg)[y];
         let mut j = Journal::default();
         put_col(p, &mut j, col, y, Gl(v.0 + 1));
-        witness_case(p, rd, "count", format!("the count of row {y} of the table of ranges + 1"), BALANCE_MSG, MODEL, j, false);
+        mk.case::<P, M>(p, rd, "count", format!("the count of row {y} of the table of ranges + 1"), BALANCE_MSG, MODEL, j, false);
     }
+}
+
+/// Every case of the rotated decoders' template (milestone M29), as [`cases`] for GPT-2's: the cases of the proof,
+/// the claim and the description ([`ROTARY_COMMON`]), then those of a witness's change, each of a module of the
+/// library ([`ROTARY_MODULES`]). `gm` is the integer model whose request `p` is. The case of the window is made
+/// where a local block's window is shorter than the request.
+#[allow(clippy::too_many_arguments)]
+pub fn rotary_cases<P: Perm16 + Default + Sync>(
+    p: &mut Prepared<RModel>,
+    rd: &mut RData,
+    rcom: &Com,
+    gm: &GModel,
+    tables: &Tables,
+    honest: &Proof,
+    piece: u32,
+) -> Vec<Case> {
+    let mut out = common(p, rd, rcom, honest, piece, &ROTARY_COMMON);
+    let mut mk = Maker::new(rcom, tables, piece);
+    rotary_witness::<P>(&mut mk, p, rd, gm);
+    tail::<P, _>(&mut mk, p, rd);
+    out.extend(mk.out);
     out
+}
+
+/// The cases of a witness's change of the rotated decoders' template but the last five ([`tail`]), in
+/// [`ROTARY_MODULES`]' order.
+fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<RModel>, rd: &mut RData, gm: &GModel) {
+    let s = p.tm.sizes;
+    let lt = p.tm.dims.log_t;
+    let (tn, dl, hf) = (1usize << lt, s.d_log(), s.hf_log());
+    let (ci, gl) = (hf + 1, s.g_log());
+    let dm0 = p.tm.at.blocks[0];
+    let score_at = |j: usize, r: usize, h: usize| j + tn * r + tn * tn * h;
+    // The first position of row r's window in block l: 0 in a global block.
+    let lo = |l: usize, r: usize| if s.is_local(l) { (r + 1).saturating_sub(s.window) } else { 0 };
+    // A residual one more where the residual that adds to it is not clamped (as GPT-2's cases).
+    let unclamped = |p: &Prepared<RModel>, dd: usize, at: usize| get(p, dd, post::FX, at).is_some_and(|f| f == Gl::ZERO);
+
+    // The embedding's output one more at one element.
+    {
+        let de = p.tm.at.embed;
+        let n = 1usize << p.tm.circuit.domains[de].n;
+        let free = |p: &Prepared<RModel>, at: usize| get(p, de, emb::F, at).is_some_and(|f| f == Gl::ZERO);
+        if let Some(at) = (0..n).find(|&at| get(p, de, emb::E0, at).is_some_and(|v| v.0 < 0xFFFF) && free(p, at) && unclamped(p, dm0[rbd::R1], at)) {
+            let v = get(p, de, emb::E0, at).expect("inside");
+            let mut j = Journal::default();
+            put(p, &mut j, de, emb::E0, at, Gl(v.0 + 1));
+            let change = format!("the embedding's output + 1 at index {at}, where the residual after block 0's attention is not clamped");
+            mk.case::<P, _>(p, rd, "embedding", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+        }
+    }
+    // The embedding's multiplier of an input token one more at one element, the rounding's cells following it
+    // where its result does not change: the embedding's zero-check holds, and its product must refuse it.
+    {
+        let tokens = p.tokens();
+        let (de, y2) = (p.tm.at.embed, p.tm.at.y2);
+        let k = gm.w.emb_k;
+        let half = if k == 0 { 0 } else { 1i128 << (k - 1) };
+        let rs = |v: i128| (v + half) >> k;
+        let found = (0..tokens.len()).find_map(|t| {
+            let tok = tokens[t] as usize;
+            let m = gm.w.emb_m[tok] as i128;
+            (0..s.d).find_map(|jj| {
+                let hc = (gm.w.head_w[tok * s.d + jj] as i8 as i128) * gm.w.emb_c[jj] as i128;
+                (rs(hc * (m + 1)) == rs(hc * m)).then_some((t, jj, hc * (m + 1)))
+            })
+        });
+        if let Some((t, jj, expr)) = found {
+            let mut j = Journal::default();
+            let at = jj + (t << dl);
+            let v = p.y.seg(y2)[at];
+            put_y(p, &mut j, y2, at, v.add(Gl::ONE));
+            let z = (expr + half + (1i128 << 63)) as u64;
+            for (c, v) in split(z, k).iter().enumerate() {
+                put(p, &mut j, de, emb::U + c, at, Gl(*v));
+            }
+            let change = format!("the embedding's multiplier of the token at position {t} + 1 at element {jj}, the rounding's cells following it");
+            mk.case::<P, _>(p, rd, "token's multiplier", change, PRODUCT_ROUND_MSG, SUMCHECK, j, true);
+        }
+    }
+    // RMSNorm's output, the activation of the queries, keys and values, one more at one element (within its range).
+    {
+        let dd = dm0[rbd::N1];
+        let amax = (1u64 << s.bits_d()) - 1;
+        let n = 1usize << p.tm.circuit.domains[dd].n;
+        if let Some(at) = (0..n).find(|&at| get(p, dd, nel::CELL, at).is_some_and(|v| v.0 > 0 && v.0 + 1 < amax)) {
+            let v = get(p, dd, nel::CELL, at).expect("inside");
+            let mut j = Journal::default();
+            put(p, &mut j, dd, nel::CELL, at, Gl(v.0 + 1));
+            mk.case::<P, _>(p, rd, "RMSNorm", format!("the first RMSNorm's output of block 0 + 1 at index {at}"), ZERO_ROUND_MSG, SUMCHECK, j, true);
+        }
+    }
+    // The shift of the first row of the first RMSNorm's Quantise one more, with its row of the small table and its
+    // limit following it (the rows' first columns are Quantise's, as GPT-2's).
+    {
+        let dr = dm0[rbd::N1R];
+        let sv = get(p, dr, qrow::S, 0).expect("inside").0;
+        if sv < S_MAX {
+            let mut j = Journal::default();
+            put(p, &mut j, dr, qrow::S, 0, Gl(sv + 1));
+            for (k, v) in shift_row(sv as u32 + 1).iter().enumerate() {
+                put(p, &mut j, dr, qrow::G + k, 0, Gl(*v));
+            }
+            put(p, &mut j, dr, qrow::LIM, 0, Gl(S_MAX - sv - 1));
+            let change = format!("the shift of row 0 of block 0's first RMSNorm's Quantise {sv} -> {}, its row of the small table and its limit following it", sv + 1);
+            mk.case::<P, _>(p, rd, "norm's shift", change, BALANCE_MSG, MODEL, j, true);
+        }
+    }
+    // The norm of the first query's first entry one more.
+    {
+        let dd = dm0[rbd::Q];
+        if let Some(v) = get(p, dd, qkk::O, 0) {
+            let mut j = Journal::default();
+            put(p, &mut j, dd, qkk::O, 0, v.add(Gl::ONE));
+            mk.case::<P, _>(p, rd, "query norm", "the norm of block 0's first query + 1 at its first entry".into(), ZERO_ROUND_MSG, SUMCHECK, j, true);
+        }
+    }
+    // A rotated query one more where it is not clamped.
+    {
+        let dd = dm0[rbd::QROT];
+        let bound = s.qk_max() as i64;
+        let n = 1usize << p.tm.circuit.domains[dd].n;
+        let found = (0..n).find(|&at| {
+            get(p, dd, rk::F, at).is_some_and(|f| f == Gl::ZERO) && get(p, dd, rk::QV, at).is_some_and(|v| v.to_i64() + 1 < bound)
+        });
+        if let Some(at) = found {
+            let v = get(p, dd, rk::QV, at).expect("inside");
+            let mut j = Journal::default();
+            put(p, &mut j, dd, rk::QV, at, v.add(Gl::ONE));
+            let change = format!("block 0's rotated query + 1 at index {at}, where it is not clamped");
+            mk.case::<P, _>(p, rd, "rotation", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+        }
+    }
+    // An attention weight one more than its row gives it: the first position of the last row's window.
+    {
+        let at = score_at(lo(0, tn - 1), tn - 1, 0);
+        let (p0, p1) = (get(p, dm0[rbd::SCORES], scores::P0, at), get(p, dm0[rbd::SCORES], scores::P1, at));
+        if let (Some(p0), Some(p1)) = (p0, p1) {
+            if p0.0 < 0xFFFF && p1.0 == 0 {
+                let mut j = Journal::default();
+                put(p, &mut j, dm0[rbd::SCORES], scores::P0, at, Gl(p0.0 + 1));
+                let change = format!("the attention weight of position {} in row {} of head 0 of block 0 + 1", lo(0, tn - 1), tn - 1);
+                mk.case::<P, _>(p, rd, "weight", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+            }
+        }
+    }
+    // A weight for a later position: row 0 attends to position 1.
+    if lt >= 1 {
+        let at = score_at(1, 0, 0);
+        if get(p, dm0[rbd::SCORES], scores::P0, at).is_some() {
+            let mut j = Journal::default();
+            put(p, &mut j, dm0[rbd::SCORES], scores::P0, at, Gl(1));
+            let change = "an attention weight of 1 from row 0 to position 1 of head 0 of block 0".to_string();
+            mk.case::<P, _>(p, rd, "later", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+        }
+    }
+    // A weight for a position before the window: the last row attends to the position just before its window, in
+    // the first local block whose window is shorter than the request.
+    if let Some(l) = (0..s.n_layer).find(|&l| s.is_local(l) && s.window < tn) {
+        let first = lo(l, tn - 1);
+        let at = score_at(first - 1, tn - 1, 0);
+        let dd = p.tm.at.blocks[l][rbd::SCORES];
+        if get(p, dd, scores::P0, at).is_some() {
+            let mut j = Journal::default();
+            put(p, &mut j, dd, scores::P0, at, Gl(1));
+            let change = format!("an attention weight of 1 from row {} to position {}, before its window of {}, of head 0 of block {l}", tn - 1, first - 1, s.window);
+            mk.case::<P, _>(p, rd, "window", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+        }
+    }
+    // A value's product one more, its rounding's cells following it where its result does not change: the
+    // zero-check holds and the product's sumcheck must refuse it.
+    let (half, dh) = (s.half(), s.dh);
+    let v_at = |t: usize, h: usize, c: usize| (c % half) + ((c / half) << hf) + (h << ci) + (t << (ci + gl));
+    let sn_of = |p: &Prepared<RModel>, t: usize| get(p, dm0[rbd::N1R], qrow::SN, t).expect("inside").0 as u32;
+    {
+        let dv = dm0[rbd::V];
+        let yv = p.tm.at.bprod[0][rprod::V];
+        let layer = &gm.w.layers[0];
+        let first = (s.heads + s.kv_heads) * dh;
+        let found = (0..tn).find_map(|t| {
+            let sn = sn_of(p, t);
+            let rs = |v: i64| -> i64 {
+                if sn == 0 {
+                    v
+                } else {
+                    (v + (1i64 << (sn - 1))) >> sn
+                }
+            };
+            (0..s.kv_heads * dh).find_map(|e| {
+                let (h, c) = (e / dh, e % dh);
+                let at = v_at(t, h, c);
+                let y = p.y.seg(yv)[at].to_i64();
+                let m = layer.attn_m[first + e] as i64;
+                (m != 0 && rs((y + 1) * m) == rs(y * m)).then_some((at, y, m, sn))
+            })
+        });
+        if let Some((at, y, m, sn)) = found {
+            let mut j = Journal::default();
+            put_y(p, &mut j, yv, at, Gl::from_i64(y + 1));
+            let half_s = if sn == 0 { 0 } else { 1i128 << (sn - 1) };
+            let z = ((y + 1) as i128 * m as i128 + half_s + (1i128 << 63)) as u64;
+            for (k, v) in split(z, sn).iter().enumerate() {
+                put(p, &mut j, dv, qkv::U + k, at, Gl(*v));
+            }
+            let change = format!("the values' product of block 0 (SPEC-0004's product 1) + 1 at index {at}, the rounding's cells following it");
+            mk.case::<P, _>(p, rd, "product output", change, PRODUCT_ROUND_MSG, SUMCHECK, j, true);
+        }
+    }
+    // A cell of 2^16 or more, the value it is part of unchanged: in the rounding of the values' product, a cell of
+    // 16 bits takes 2^16 from the cell above it (as GPT-2's case).
+    {
+        let dv = dm0[rbd::V];
+        let lower = |p: &Prepared<RModel>, t: usize| if sn_of(p, t) >> 4 <= 1 { 3 } else { 2 };
+        let found = (0..tn).find_map(|t| {
+            (0..s.kv_heads * dh).map(|e| v_at(t, e / dh, e % dh)).find(|&at| get(p, dv, qkv::U + lower(p, t) + 1, at).is_some_and(|v| v.0 > 0))
+        });
+        if let Some(at) = found {
+            let l = lower(p, at >> (ci + gl));
+            let (lo_c, hi_c) = (get(p, dv, qkv::U + l, at).expect("inside"), get(p, dv, qkv::U + l + 1, at).expect("inside"));
+            let mut j = Journal::default();
+            put(p, &mut j, dv, qkv::U + l, at, Gl(lo_c.0 + (1 << 16)));
+            put(p, &mut j, dv, qkv::U + l + 1, at, Gl(hi_c.0 - 1));
+            let change = format!("a cell of block 0's values' rounding + 2^16 at index {at}, the cell above it - 1: the value is unchanged and the cell is 2^16 or more");
+            mk.case::<P, _>(p, rd, "range", change, BALANCE_MSG, MODEL, j, true);
+        }
+    }
+    // The residual after the attention, one more at one element.
+    {
+        let dd = dm0[rbd::R1];
+        let n = 1usize << p.tm.circuit.domains[dd].n;
+        if let Some(at) = (0..n).find(|&at| get(p, dd, post::XE0, at).is_some_and(|v| v.0 < 0xFFFF) && unclamped(p, dd, at) && unclamped(p, dm0[rbd::R2], at)) {
+            let v = get(p, dd, post::XE0, at).expect("inside");
+            let mut j = Journal::default();
+            put(p, &mut j, dd, post::XE0, at, Gl(v.0 + 1));
+            let change = format!("the residual after block 0's attention + 1 at index {at}, where the residual after its MLP is not clamped");
+            mk.case::<P, _>(p, rd, "residual", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+        }
+    }
+    // The square of the norm's input after the attention one more at the first element.
+    {
+        let dd = dm0[rbd::R1];
+        if let Some(v) = get(p, dd, post::DSQ, 0) {
+            let mut j = Journal::default();
+            put(p, &mut j, dd, post::DSQ, 0, v.add(Gl::ONE));
+            mk.case::<P, _>(p, rd, "post norm", "the square of the norm's input after block 0's attention + 1 at its first element".into(), ZERO_ROUND_MSG, SUMCHECK, j, true);
+        }
+    }
+    // The gated MLP's output, the activation of its last product, one more at one element (within its range).
+    {
+        let dd = dm0[rbd::MLP];
+        let amax = (1u64 << s.bits_f()) - 1;
+        let n = 1usize << p.tm.circuit.domains[dd].n;
+        if let Some(at) = (0..n).find(|&at| get(p, dd, gk::CELL, at).is_some_and(|v| v.0 > 0 && v.0 + 1 < amax)) {
+            let v = get(p, dd, gk::CELL, at).expect("inside");
+            let mut j = Journal::default();
+            put(p, &mut j, dd, gk::CELL, at, Gl(v.0 + 1));
+            mk.case::<P, _>(p, rd, "gated", format!("the gated MLP's output of block 0 + 1 at index {at}"), ZERO_ROUND_MSG, SUMCHECK, j, true);
+        }
+    }
+    // A value of GELU one more where it is looked up in GELU's table: the lookup names no row. In the first block
+    // whose gate has a value inside the table.
+    {
+        let found = (0..s.n_layer).find_map(|l| {
+            let dd = p.tm.at.blocks[l][rbd::MLP];
+            let n = 1usize << p.tm.circuit.domains[dd].n;
+            (0..n).find(|&at| get(p, dd, gk::BR, at).is_some_and(|v| v.0 == 0) && get(p, dd, gk::GV, at).is_some()).map(|at| (l, dd, at))
+        });
+        if let Some((l, dd, at)) = found {
+            let v = get(p, dd, gk::GV, at).expect("inside");
+            let mut j = Journal::default();
+            put(p, &mut j, dd, gk::GV, at, v.add(Gl::ONE));
+            let change = format!("GELU's value of the gate + 1 at index {at} of block {l}'s MLP, where it is looked up in GELU's table");
+            mk.case::<P, _>(p, rd, "gate's lookup", change, BALANCE_MSG, MODEL, j, true);
+        }
+    }
+    // The residual after the last block's MLP, one more at its first element.
+    {
+        let dd = p.tm.at.blocks[s.n_layer - 1][rbd::R2];
+        if let Some(v) = get(p, dd, post::XE0, 0).filter(|v| v.0 < 0xFFFF) {
+            let mut j = Journal::default();
+            put(p, &mut j, dd, post::XE0, 0, Gl(v.0 + 1));
+            let change = format!("the residual after block {}'s MLP + 1 at its first element", s.n_layer - 1);
+            mk.case::<P, _>(p, rd, "last block", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+        }
+    }
 }

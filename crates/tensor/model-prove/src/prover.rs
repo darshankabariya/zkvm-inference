@@ -34,7 +34,7 @@ use crate::commit::{commit, Columns, Com, Segments, Whole};
 use crate::engine::{ArgIn, Cpu, Engine, Which, ZeroIn};
 use crate::product::{box_values, prove_product};
 use crate::store::{input, Reader, Store};
-use crate::witness::{Prepared, RData};
+use crate::witness::{Prepared, RData, Statement};
 use crate::zero::{Data, Input};
 
 /// The tables' contents that the prover needs to count and to lay out their sides: `GELU`'s and `EXP`'s
@@ -774,14 +774,14 @@ pub fn commit_r<P: Perm16 + Default>(rd: &RData) -> Com {
 /// The proof of the prepared request `p` against `R`'s values `rd`, committed in `rcom`, `r` written into the
 /// transcript as the claim's `R` (`rcom`'s root, but for a tamper case): the header, the transcript's start,
 /// then [`prove_circuit`].
-pub fn prove<P: Perm16 + Default + Sync>(p: &Prepared, rd: &RData, rcom: &Com, r: &Digest, params: &Params) -> Proof {
+pub fn prove<P: Perm16 + Default + Sync>(p: &Prepared<impl Statement>, rd: &RData, rcom: &Com, r: &Digest, params: &Params) -> Proof {
     prove_with::<P, Cpu>(p, rd, rcom, r, params, &mut Cpu)
 }
 
 /// [`prove`] with the passes of an engine (milestone M20): the CPU's ([`Cpu`]) or a card's.
-pub fn prove_with<P: Perm16 + Default + Sync, E: Engine>(p: &Prepared, rd: &RData, rcom: &Com, r: &Digest, params: &Params, eng: &mut E) -> Proof {
+pub fn prove_with<P: Perm16 + Default + Sync, E: Engine>(p: &Prepared<impl Statement>, rd: &RData, rcom: &Com, r: &Digest, params: &Params, eng: &mut E) -> Proof {
     let clock = Instant::now();
-    let circ = &p.tm.circuit;
+    let circ = p.tm.circuit();
     let lay = circ.request_layout();
     let csrc = Segments::new(&p.cells, &lay);
     let com = eng.commit::<P>(Which::Request, &csrc);
@@ -789,7 +789,8 @@ pub fn prove_with<P: Perm16 + Default + Sync, E: Engine>(p: &Prepared, rd: &RDat
     let c = com.root();
     let commit_time = clock.elapsed();
     let mut cx = Ctx { t: Sponge::new(P::default()), w: Writer::default() };
-    let log_e = p.tm.dims.log_e;
+    let dims = p.tm.dims();
+    let log_e = dims.log_e;
     cx.w.u64(VERSION);
     cx.w.u64(log_e as u64);
     cx.w.mark("header.piece");
@@ -797,7 +798,7 @@ pub fn prove_with<P: Perm16 + Default + Sync, E: Engine>(p: &Prepared, rd: &RDat
     cx.w.mark("header.queries");
     cx.w.u64(params.queries as u64);
     cx.w.digest(&c);
-    start(&mut cx.t, &p.tm.sizes.id(), &p.tm.dims, params.piece, &p.prompt, &p.reply, &rd.desc_hash, r, &c);
+    start(&mut cx.t, &p.tm.id(), &dims, params.piece, &p.prompt, &p.reply, &rd.desc_hash, r, &c);
     let tokens = p.tokens();
     let pubs = Publics { input: &tokens, reply: &p.reply };
     let cr = Reader::store(&p.cells, &p.locs);

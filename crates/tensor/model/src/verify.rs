@@ -26,8 +26,9 @@ use tensor_verify::verifier::{open, CommitmentMsgs, Stage, REQUEST_MSGS, WEIGHTS
 
 use crate::circuit::*;
 use crate::claim::Claim;
-use crate::desc::{self, Desc};
+use crate::desc::{self, Desc, Template};
 use crate::gpt2::{model, Dims, Sizes, SEMANTICS};
+use crate::rotary;
 
 /// Version of the proof's format: the block's (M17) was 3, the whole request's of M18 4, of M19 to M27 5; 6 since
 /// M28, whose transcript takes the description's SHA-256 (the proof's words are laid out as in 5).
@@ -39,6 +40,8 @@ pub const SIZES_MSG: &str = "proof reader: the proof's sizes are out of range";
 pub const QUERIES_MSG: &str = "proof reader: the proof does not have the parameters' number of queries";
 pub const PIECE_MSG: &str = "proof reader: the piece is above 2^28 or below a lookup's leaves";
 pub const SEMANTICS_MSG: &str = "the claim: the semantics identifier is not intgpt2-v1";
+/// The same, for a model of the rotated decoders' template (milestone M29).
+pub const SEMANTICS_ROTARY_MSG: &str = "the claim: the semantics identifier is not intgemma3-v1";
 pub const ONE_MSG: &str = "the claim: this build proves one request";
 pub const SHAPE_MSG: &str = "the claim: the prompt and the reply are not of this build's sizes";
 pub const TOKEN_MSG: &str = "the claim: a token is not below the vocabulary's size";
@@ -453,8 +456,15 @@ pub fn verify_circuit<K: Relations + Copy + PartialEq, P: Perm16>(
 
 /// The sizes a claim gives, or the reason it is not one this build proves.
 pub fn dims_of_claim(claim: &Claim, s: &Sizes, log_e: u32) -> Result<Dims, &'static str> {
-    if claim.semantics != SEMANTICS {
-        return Err(SEMANTICS_MSG);
+    dims_of(claim, SEMANTICS, SEMANTICS_MSG, s.max_log_t(), s.vocab, log_e)
+}
+
+/// The sizes a claim gives for a model of the template whose semantics identifier is `semantics` (refused with
+/// `msg`), of at most 2^`max_log_t` positions and a vocabulary of `vocab`; or the reason it is not one this build
+/// proves.
+pub fn dims_of(claim: &Claim, semantics: &[u8], msg: &'static str, max_log_t: u32, vocab: usize, log_e: u32) -> Result<Dims, &'static str> {
+    if claim.semantics != semantics {
+        return Err(msg);
     }
     if claim.requests.len() != 1 {
         return Err(ONE_MSG);
@@ -462,10 +472,10 @@ pub fn dims_of_claim(claim: &Claim, s: &Sizes, log_e: u32) -> Result<Dims, &'sta
     let q = &claim.requests[0];
     let (p, r) = (q.prompt.len(), q.reply.len());
     let t = p + r;
-    if !t.is_power_of_two() || !r.is_power_of_two() || t > 1 << s.max_log_t() || r >= t {
+    if !t.is_power_of_two() || !r.is_power_of_two() || t > 1 << max_log_t || r >= t {
         return Err(SHAPE_MSG);
     }
-    if q.prompt.iter().chain(&q.reply).any(|&x| x as usize >= s.vocab) {
+    if q.prompt.iter().chain(&q.reply).any(|&x| x as usize >= vocab) {
         return Err(TOKEN_MSG);
     }
     Ok(Dims { log_t: t.trailing_zeros(), log_r: r.trailing_zeros(), log_e })
@@ -473,10 +483,10 @@ pub fn dims_of_claim(claim: &Claim, s: &Sizes, log_e: u32) -> Result<Dims, &'sta
 
 /// Verifies a proof of a whole request against the claim's bytes and the model's description (`description`,
 /// its bytes), to the stage given: what the guest runs. Returns, for a full run, the claim's bytes, the request's
-/// root and the description's SHA-256. The description must be of a model this build proves
-/// ([`Desc::gpt2_sizes`]).
+/// root and the description's SHA-256. The description must be of a model this build proves, of either template
+/// ([`Desc::template`]).
 pub fn verify_described<P: Perm16 + Default>(description: &[u8], claim_bytes: &[u8], words: &[u64], tail: usize, stop: Stage) -> Option<Verified> {
-    let s = Desc::parse(description).and_then(|d| d.gpt2_sizes()).unwrap_or_else(|m| panic!("{}", m));
+    let tpl = Desc::parse(description).and_then(|d| d.template()).unwrap_or_else(|m| panic!("{}", m));
     let h = desc::digest(description);
     let claim = Claim::decode(claim_bytes).unwrap_or_else(|e| panic!("{}", e.message()));
     let mut rd = Reader::new(words, tail);
@@ -489,18 +499,25 @@ pub fn verify_described<P: Perm16 + Default>(description: &[u8], claim_bytes: &[
     assert!(piece <= PIECE_MAX as u64, "{}", PIECE_MSG);
     assert!(rd.u64() == QUERIES as u64, "{}", QUERIES_MSG);
     let c = rd.digest();
-    let dims = dims_of_claim(&claim, &s, log_e as u32).unwrap_or_else(|m| panic!("{}", m));
+    let dims = match tpl {
+        Template::Gpt2(s) => dims_of_claim(&claim, &s, log_e as u32),
+        Template::Rotary(s) => dims_of(&claim, rotary::SEMANTICS, SEMANTICS_ROTARY_MSG, s.max_log_t(), s.vocab, log_e as u32),
+    }
+    .unwrap_or_else(|m| panic!("{}", m));
     let q = &claim.requests[0];
     let r = digest_of(&claim.r);
     let mut input = q.prompt.clone();
     input.extend_from_slice(&q.reply);
     let pubs = Publics { input: &input, reply: &q.reply };
-    let m = model(s, dims);
-    start(&mut t, &s.id(), &dims, piece as u32, &q.prompt, &q.reply, &h, &r, &c);
+    let (circuit, id) = match tpl {
+        Template::Gpt2(s) => (model(s, dims).circuit, s.id()),
+        Template::Rotary(s) => (rotary::model(s, dims).circuit, s.id()),
+    };
+    start(&mut t, &id, &dims, piece as u32, &q.prompt, &q.reply, &h, &r, &c);
     if stop == Stage::Claim {
         return None;
     }
-    if verify_circuit(&m.circuit, &pubs, piece as u32, &mut t, &mut hp, &mut rd, &r, &c, stop) {
+    if verify_circuit(&circuit, &pubs, piece as u32, &mut t, &mut hp, &mut rd, &r, &c, stop) {
         Some(Verified { claim: claim_bytes.to_vec(), c, desc: h })
     } else {
         None

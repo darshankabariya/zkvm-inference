@@ -30,6 +30,8 @@ tensor-model-prove = { path = "../tensor/model-prove" }
 tensor-verify = { path = "../tensor/verify", features = ["stand-in"] }
 # The integer model of SPEC-0003, for the requests of the tests and their greedy replies.
 intgpt2-model = { path = "../model" }
+# The integer Gemma 3 of SPEC-0004 (milestone M29): the synthetic models' sizes and their requests' greedy replies.
+intgemma3-model = { path = "../gemma3" }
 
 [features]
 # The card's build of the table (cuda/card.cu), by NVIDIA's compiler: on a rented machine only.

@@ -55,8 +55,8 @@ each model, stay as history; so do build B's runs on an L40S. Every proof, with 
   fidelity check, as this repository reads it, GPT-2 124M's integer replies pass and are rated "Mostly met", not
   the top rating ([record](research/runs/fidelity-gate.md)).
 - **Batches.** Every multiple is of one request proved alone.
-- **Other models.** Build B is built for GPT-2 124M only: Gemma 3 270M has no proof with it, and no larger model
-  has been tried.
+- **Other models.** Build B's multiples are of GPT-2 124M only. Since 11 Dec 2026 its prover also proves Gemma 3
+  270M, on the laptop's CPU and not yet on a card; no larger model has been proved with it.
 - **A forecast.** The plan of 8 Dec 2026 worked out multiples for this work as a direction (projected,
   [`plan/ROADMAP.md`](plan/ROADMAP.md)); the measured figures above are not set against them.
 
@@ -153,8 +153,10 @@ Since 11 Dec 2026 build B's guest is one program for every model a description n
 reads the model's description, a text file that gives the sizes and which operation of the prover's library each
 part of the model uses ([`descriptions/`](descriptions/README.md)), and commits its SHA-256, which the verifier
 compares. Its program and key are new, so the verifier of `main` refuses the proof above as another program's: the
-tag `v0.2.0` belongs at commit `a7ec9be`, where that proof's program is recorded. GPT-2 124M is still the only model
-it proves; the operations of Gemma 3 270M, Llama 3.2 1B and Llama 3.1 8B come next.
+tag `v0.2.0` belongs at commit `a7ec9be`, where that proof's program is recorded. A newer program, of the same day,
+proves Gemma 3 270M too, the integers of the first design's program for it, through a second template of the library
+for the decoders whose queries and keys are rotated ([record](research/runs/M29-gemma3.md)); the operations of Llama
+3.2 1B and Llama 3.1 8B come next.
 
 ## How it works: check the products, do not compute them
 
@@ -201,7 +203,7 @@ the reasons.
 | **1. The whole model as plain code** in the zkVM | Done, kept as the baseline. One full request would take 46 to 69 hours to prove, 5,380,000x to 7,990,000x (GPT-2 124M, projected; never proved) | nothing |
 | **2. Check the matrix products**, and keep the GPU busy | Done, for two models. First proof to best so far: GPT-2 124M 205,000x to 80,200x, Gemma 3 270M 120,000x to 111,000x (derived; one proof each, on different machines) | find out why one machine proves faster than another |
 | **3. An inner-product precompile** in the zkVM | Costed, not built: 63,800x and 80,500x at best (projected, if proving time follows prover gas) | the fallback: built in a fork of SP1, in public, only if the first build of stage 4 stops |
-| **4. A tensor unit**, the weights outside the zkVM | Built for GPT-2 124M as build B: a proof of the tensor work made beside the zkVM, which a program in the unchanged zkVM verifies. On one H200, from its first proof to the best so far: 47,538x to 6,501x over the benchmark's serving time, which is asserted, and 4,817x over serving measured on the same machine, untuned (derived; one proof each, on different machines). Its runs on an L40S are in `RESULTS.md` | publish its proof, with the release `v0.2.0`. One prover for many models: built for GPT-2 124M, through a library of operations and the model's description; next the operations of Gemma 3 270M, Llama 3.2 1B and Llama 3.1 8B. Not yet chosen: a smaller step for SP1, the work left on the CPUs, one layer per proof |
+| **4. A tensor unit**, the weights outside the zkVM | Built for GPT-2 124M as build B: a proof of the tensor work made beside the zkVM, which a program in the unchanged zkVM verifies. On one H200, from its first proof to the best so far: 47,538x to 6,501x over the benchmark's serving time, which is asserted, and 4,817x over serving measured on the same machine, untuned (derived; one proof each, on different machines). Its runs on an L40S are in `RESULTS.md` | publish its proof, with the release `v0.2.0`. One prover for many models: built for GPT-2 124M and Gemma 3 270M, through a library of operations and the model's description; next the operations of Llama 3.2 1B and Llama 3.1 8B. Not yet chosen: a smaller step for SP1, the work left on the CPUs, one layer per proof |
 
 <p align="center">
   <img src="docs/figures/stages.svg" width="100%"
