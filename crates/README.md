@@ -14,6 +14,7 @@ The Rust code of the prover, as far as it exists. The plan for the whole is `pla
 | `gemma3` (`intgemma3-model`) | the integer forward pass of a second architecture, `specs/SPEC-0004-integer-gemma3.md` (Gemma 3 text models): `no_std` with `alloc`, no floating point, one dependency, `model`, whose trait `Products`, rounding, tables and arg-max rule it uses. Every matrix product goes through that trait | milestone M10 |
 | `guest-gemma3` (`intgemma3-guest`) | the second SP1 program: the guest's steps with `gemma3` as its model code. Its own file and its own verifying key | milestone M10 |
 | `verifier-gemma3` (`intgemma3-verifier`, command `intgpt2-verify`) | the verifier a second time: the sources of `verifier`, by symbolic links, built with the second program's `program.txt` | milestone M10 |
+| `llama3` (`intllama3-model`) | the integer forward pass of `specs/SPEC-0005-integer-llama3.md` (Draft, Llama 3 text models): `no_std` with `alloc`, no floating point, `model`'s trait `Products`, rounding and tables; no guest of build A of its own: build B proves it | milestone M30 |
 | `tensor` (`tensor-verify`, `tensor-prove`) | build B's first slice (`docs/07-stage4-build-b.md`, section 8): the verifier of its tensor proof, `no_std` with `alloc`, and its prover on the CPU. No dependency on SP1 | milestone M15 |
 | `tensor-guest` | an SP1 program of its own that runs `tensor-verify`, with its own key. Neither recorded program | milestone M15 |
 | `tensor-host` (command `tensor`) | the slice's data from the integer model, `R` from the weights file, the CPU prover's runs, the guest in SP1's executor, its units and the tamper cases | milestone M15 |
@@ -1137,3 +1138,35 @@ giving the proof made in memory, a changed word at each place refused, the 55 ca
 of the Gemma-shaped models, and of Gemma 3 270M with `--include-ignored`); `tensor-host/tests/gemma3.rs` (a request in
 SP1's executor, and the 55 cases in the guest); `tensor-card/tests/engine.rs` and `relations.rs` (the card's
 passes, the host's build, on the three models).
+
+## Llama 3.2 1B through the library (milestone M30)
+
+The rotated template in a second form, Llama 3's, with `SPEC-0005`'s integers (`docs/07-stage4-build-b.md`, section
+15; the records `research/runs/M30-llama3.md` and `M30-general.md`). GPT-2's template and Gemma 3's form, their
+statements and their tamper cases did not change; neither did the slice's and the block's crates. Llama 3.2 1B and
+Llama 3.1 8B are Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community License Agreements; whoever
+runs `scripts/m30-setup.sh`, which downloads them, is bound by them.
+
+| Where | What M30 added or changed |
+|---|---|
+| `llama3/` | the forward pass of `SPEC-0005`: `weights.rs` (the layout of the weights file and its validity rules, the head tied or untied), `forward.rs` (the decoder, the greedy reply), held to the NumPy reference on three synthetic models (`tests/model.rs`) |
+| `tensor/model/src/rotary.rs` | `Form::{Gemma3, Llama3 { tied }}` in `Sizes`, chosen by the description's semantics (`intllama3-v1`); `R`'s layout of Llama 3's file (`llama_weights`, `EMB_W` where the embedding is untied); the places Llama 3 does not have, `NONE`; `LLAMA32_1B`, `LLAMA31_8B` |
+| `tensor/model/src/ops/` | in `linear`, the queries and keys before their rotation as tensor-full's `Qkv` (`r_qk_cols`, `r_qk_domain`); in `residual`, the addition as tensor-full's `Resid` without a bias; in `embedding`, `rmsnorm`, `rotation` and `head`, Llama 3's constants and the untied embedding |
+| `tensor/model/src/kinds.rs` | `GEmbed { res }`, `NormEl { bits, res }` and `Rot { .., offset }`: the residual's bound and the rotation's input offset, with Gemma 3's values M29's relations |
+| `tensor/model/src/desc.rs` | the Llamas' descriptions read as the rotated template's, in Llama 3's form |
+| `tensor/model-prove/src/rotary.rs`, `ops/`, `witness.rs` | the witness of Llama 3's form, held to `crates/llama3`'s forward pass stage by stage |
+| `tensor/model-prove/src/store.rs`, `prover.rs`, `rstream.rs` | `R`'s values read from the mapped weights file (`FromFile`; `RData::mapped`, `gemma3_mapped`, `llama3_mapped`), the proof the same bytes as with `R` laid out; `R` by streaming of Llama 3's files |
+| `tensor/model-prove/src/tamper.rs` | Llama 3's cases (`llama_cases`, 53 in all, `LLAMA_MODULES`), and each case's change of a value of `R` kept over the mapped file's values, which are read only, and taken off after (`RData::r_set`) |
+| `tensor-host` | the commands take Llama 3's weights files (`Int::Llama3`); a file above 2^30 bytes is mapped and `R`'s values read from it (`R_VALUES` chooses otherwise); `tensor model-request` writes a request file of any of the three integer models |
+| `tensor-card` | `CardKind` gains `c`, the rotation's offset; the kinds 14, 17 and 19 take the residual's bound and the offset |
+| `tensor-model-verifier` | `program.txt` records the program of both templates and both forms |
+
+Tests: `llama3`'s (`tests/model.rs`); `tensor/model`'s (`desc.rs`: the Llamas' files are `llama_text`'s);
+`tensor/model-prove/tests/llama3.rs` (three synthetic Llama-shaped models, two with an untied embedding, their witness
+equal to `crates/llama3`'s, verified at two pieces, a mapped store giving the proof made in memory, a changed word at
+each place refused, the 53 cases natively, and the same with `R`'s values from the mapped file);
+`tensor/model-prove/tests/mapped.rs` (GPT-2's, Gemma 3's and Llama 3's synthetic models: the proof with `R`'s values
+from the mapped file the one with `R` laid out, word for word); `tensor/model-prove/tests/rstream.rs` (`R` by
+streaming of the Llama-shaped models); `tensor-host/tests/llama3.rs` (a request in SP1's executor, and the 53 cases in
+the guest); `tensor-card/tests/engine.rs` and `relations.rs` (the card's passes and kinds, the host's build, on the
+three models and on the two Llamas' kinds).

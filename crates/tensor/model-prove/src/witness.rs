@@ -192,6 +192,9 @@ pub struct RData {
     pub wsegs: Vec<SegSpec>,
     pub desc: Vec<u8>,
     pub desc_hash: [u8; 32],
+    /// `R`'s values made from the mapped weights file when the proof reads them, where they are not laid out
+    /// (milestone M30): `laid` is then empty.
+    pub file: Option<crate::rstream::FileCols<'static>>,
 }
 
 impl RData {
@@ -207,7 +210,48 @@ impl RData {
     pub fn laid_out(wsegs: Vec<SegSpec>, wcols: &[Col], segs: Vec<Vec<Gl>>, desc: &[u8]) -> RData {
         let lay = Layout::new(wsegs.iter().enumerate().map(|(i, s)| (i, s.log)).collect());
         let locs = wcols.iter().map(Locator::new).collect();
-        RData { laid: Laid::new(&lay, segs), locs, wsegs, desc: desc.to_vec(), desc_hash: digest(desc) }
+        RData { laid: Laid::new(&lay, segs), locs, wsegs, desc: desc.to_vec(), desc_hash: digest(desc), file: None }
+    }
+
+    /// `R` read from its weights file when the proof reads it, never laid out (milestone M30): the segments, the
+    /// arrays and their values of a template's `r_columns` over a file mapped for the life of the process. The
+    /// proof is the one of `R` laid out, word for word (the tests of `tensor-model-prove`).
+    pub fn from_file(wsegs: Vec<SegSpec>, wcols: Vec<Col>, vals: Vec<Values<'static>>, desc: &[u8]) -> RData {
+        let locs = wcols.iter().map(Locator::new).collect();
+        let file = crate::rstream::FileCols::of(wsegs.clone(), wcols, vals, None);
+        let laid = Laid { vec: Vec::new(), off: Vec::new(), logs: Vec::new() };
+        RData { laid, locs, wsegs, desc: desc.to_vec(), desc_hash: digest(desc), file: Some(file) }
+    }
+
+    /// GPT-2's `R` from its weights file `file`, read as `m`, both kept for the life of the process
+    /// ([`RData::from_file`]).
+    pub fn mapped(file: &'static [u8], m: &'static IntModel<'static>, desc: &[u8]) -> Result<RData, String> {
+        described(desc, &m.w.cfg)?;
+        let (wsegs, wcols, _, vals) = r_columns(file, m)?;
+        Ok(RData::from_file(wsegs, wcols, vals, desc))
+    }
+
+    /// A reader of `R`'s values: the laid out ones, or those of the weights file (milestone M30).
+    pub fn reader(&self) -> Reader<'_> {
+        match &self.file {
+            None => Reader::laid(&self.laid, &self.locs),
+            Some(f) => Reader::file(f, &self.locs),
+        }
+    }
+
+    /// Whether `R`'s values are read from the weights file, not laid out.
+    pub fn from_the_file(&self) -> bool {
+        self.file.is_some()
+    }
+
+    /// Sets array `c`'s value at index `i` in the prover's values of `R`, not in `R` (a tamper case): laid out, or
+    /// over the weights file's. Returns the value before.
+    pub fn r_set(&mut self, c: usize, i: usize, v: Gl) -> Gl {
+        let (s, k) = self.locs[c].find(i).expect("a place inside the array's boxes");
+        match &mut self.file {
+            None => std::mem::replace(&mut self.laid.seg_mut(s)[k], v),
+            Some(f) => f.set(c, i, s, k, v),
+        }
     }
 }
 
@@ -749,7 +793,7 @@ pub(crate) fn finish<M: Statement>(
     laps: &mut Laps,
 ) -> Result<Finished<M>, String> {
     let circ = tm0.circuit();
-    let wr = Reader::laid(&rd.laid, &rd.locs);
+    let wr = rd.reader();
     let mut counts = Counts::new(tm0.gelu_log(), tm0.exp_log());
     assert!(!ys.is_mapped() || ys.held() == 0, "each product's output has its domain's length");
     counter.cells(&cells);
@@ -916,7 +960,7 @@ pub fn recount<M: Statement>(p: &mut Prepared<M>, rd: &RData, tables: &Tables) -
     let circ = tm.circuit();
     let tokens = p.tokens();
     let pubs = Publics { input: &tokens, reply: &p.reply };
-    let wr = Reader::laid(&rd.laid, &rd.locs);
+    let wr = rd.reader();
     let mut counts = Counts::new(tm.gelu_log(), tm.exp_log());
     {
         let cr = Reader::store(&p.cells, &p.locs);

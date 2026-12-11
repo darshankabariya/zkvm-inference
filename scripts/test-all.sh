@@ -60,7 +60,7 @@ QUICK=0
 
 step() { printf '\n=== %s\n' "$*"; }
 
-step "1/22 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py, m12_stage2.py, m13_precompile.py, m14_verifier.py, m15_slice.py, m17_block.py, m18_model.py, m19_full.py, m24_guest.py, m28_general.py, m29_gemma3.py, m20_card.py, m22_card.py, m23_card.py, m25_h200.py, stage4_b.py, m16_cards.py, item14_plan.py, adapter_rehearsal.py, rtx_pro_6000.py, fidelity_gate.py --check, coverage.py --check); the figures of README.md and INTEGRATION.md are those of the records (model/public.py --check), the four figures of README.md are what model/figures.py draws from them, and the figures of docs/07-stage4-build-b.md are those of model/stage4_b.py (--check)"
+step "1/22 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py, m12_stage2.py, m13_precompile.py, m14_verifier.py, m15_slice.py, m17_block.py, m18_model.py, m19_full.py, m24_guest.py, m28_general.py, m29_gemma3.py, m30_llama3.py, m20_card.py, m22_card.py, m23_card.py, m25_h200.py, stage4_b.py, m16_cards.py, item14_plan.py, adapter_rehearsal.py, rtx_pro_6000.py, fidelity_gate.py --check, coverage.py --check); the figures of README.md and INTEGRATION.md are those of the records (model/public.py --check), the four figures of README.md are what model/figures.py draws from them, and the figures of docs/07-stage4-build-b.md are those of model/stage4_b.py (--check)"
 python3 -I model/model.py >/dev/null
 python3 -I model/designs.py >/dev/null
 python3 -I model/m0_sp1.py >/dev/null
@@ -98,6 +98,8 @@ python3 -I model/m19_full.py research/runs/M28-general.md >/dev/null
 python3 -I model/m28_general.py >/dev/null
 python3 -I model/m19_full.py research/runs/M29-general.md >/dev/null
 python3 -I model/m29_gemma3.py >/dev/null
+python3 -I model/m19_full.py research/runs/M30-general.md >/dev/null
+python3 -I model/m30_llama3.py >/dev/null
 python3 -I model/m20_card.py >/dev/null
 python3 -I model/m22_card.py >/dev/null
 python3 -I model/m23_card.py >/dev/null
@@ -125,22 +127,22 @@ require_m1_env
 [ "$QUICK" = 1 ] || require_m1_setup
 [ "$QUICK" = 1 ] || require_m10_setup
 
-step "3/22 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field); the fields of milestone M14 against remainders and the schoolbook product, its transcripts and Merkle paths (spike/m14/verify); build B's first slice, milestone M15: its field, transcript, tables and layout, a proof of synthetic data accepted and changes to it refused, each check of its verifier made to fire, the slice file (crates/tensor, no SP1); milestone M17: a block of the synthetic models equal to crates/model's, proved and verified, a changed word at each place refused, its tamper cases natively (crates/tensor/full, crates/tensor/full-prove); milestone M18: a whole request of the synthetic models, its witness equal to crates/model's, proved and verified, a changed word at each place refused, its tamper cases natively (crates/tensor/model, crates/tensor/model-prove); milestone M19: the same at pieces that cut domains across lookup arguments, and the cells in mapped files with the batching streamed giving the proof made in memory; milestone M28: GPT-2's statement through the operation library the one before, digest for digest, the models' descriptions read or refused, R by streaming equal to R made in memory; milestone M29: a whole request of the Gemma-shaped synthetic models through the template of the rotated decoders, its witness equal to crates/gemma3's stage by stage, verified, a changed word at each new place refused, its 55 tamper cases natively; roadmap item 13's kit: the host's build of the bench's code against that prover, clang's syntax check of the card's code, the projection's tests on made-up records, the rental's scripts rehearsed with stand-ins (crates/tensor-gpu, scripts/m16-local.sh); roadmap items 14 and 15's kit: the host's build of the card's passes against the CPU prover (crates/tensor-card), clang's syntax check of the card's code, the figures' tests on made-up records, the rental's scripts rehearsed with stand-ins (scripts/m20-local.sh)"
+step "3/22 field arithmetic modulo 2^61 - 1 equals 128-bit remainders (spike/m0/field); the fields of milestone M14 against remainders and the schoolbook product, its transcripts and Merkle paths (spike/m14/verify); build B's first slice, milestone M15: its field, transcript, tables and layout, a proof of synthetic data accepted and changes to it refused, each check of its verifier made to fire, the slice file (crates/tensor, no SP1); milestone M17: a block of the synthetic models equal to crates/model's, proved and verified, a changed word at each place refused, its tamper cases natively (crates/tensor/full, crates/tensor/full-prove); milestone M18: a whole request of the synthetic models, its witness equal to crates/model's, proved and verified, a changed word at each place refused, its tamper cases natively (crates/tensor/model, crates/tensor/model-prove); milestone M19: the same at pieces that cut domains across lookup arguments, and the cells in mapped files with the batching streamed giving the proof made in memory; milestone M28: GPT-2's statement through the operation library the one before, digest for digest, the models' descriptions read or refused, R by streaming equal to R made in memory; milestone M29: a whole request of the Gemma-shaped synthetic models through the template of the rotated decoders, its witness equal to crates/gemma3's stage by stage, verified, a changed word at each new place refused, its 55 tamper cases natively; milestone M30: the same of the Llama-shaped synthetic models through Llama 3's form of that template, its witness equal to crates/llama3's, its 53 tamper cases natively, and R's values read from a mapped weights file giving the proof made with R laid out; roadmap item 13's kit: the host's build of the bench's code against that prover, clang's syntax check of the card's code, the projection's tests on made-up records, the rental's scripts rehearsed with stand-ins (crates/tensor-gpu, scripts/m16-local.sh); roadmap items 14 and 15's kit: the host's build of the card's passes against the CPU prover (crates/tensor-card), clang's syntax check of the card's code, the figures' tests on made-up records, the rental's scripts rehearsed with stand-ins (scripts/m20-local.sh)"
 (cd spike/m0 && cargo test --release -p m0-field)
 (cd spike/m14 && cargo test --release -p m14-verify)
 (cd crates/tensor && cargo test --release --locked)
 scripts/m16-local.sh
 scripts/m20-local.sh
 
-step "4/22 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host); every mode of the guest of milestone M14, and a changed path or round refused (spike/m14/host); the guest of milestone M15 on a synthetic proof, accepted and refused, its tamper cases natively and in the guest, each for its reason, and its units against the native computation (crates/tensor-host, crates/tensor-guest); the guest of milestone M17 on a block of a synthetic model, accepted, and its tamper cases refused in it, each for its reason (crates/tensor-host, crates/tensor-full-guest); the guest of milestones M18 and M19 on a whole request of a synthetic model at a piece that cuts domains across lookup arguments, accepted, its public values the claim, C and the description's SHA-256 (milestone M28), and its tamper cases refused in it, each for its reason; since milestone M29 the same on the Gemma-shaped synthetic models, with the 55 cases of the rotated template (crates/tensor-host, crates/tensor-model-guest)"
+step "4/22 guest results equal native values at small sizes: hash, sum, hint, field (spike/m0/host); every mode of the guest of milestone M14, and a changed path or round refused (spike/m14/host); the guest of milestone M15 on a synthetic proof, accepted and refused, its tamper cases natively and in the guest, each for its reason, and its units against the native computation (crates/tensor-host, crates/tensor-guest); the guest of milestone M17 on a block of a synthetic model, accepted, and its tamper cases refused in it, each for its reason (crates/tensor-host, crates/tensor-full-guest); the guest of milestones M18 and M19 on a whole request of a synthetic model at a piece that cuts domains across lookup arguments, accepted, its public values the claim, C and the description's SHA-256 (milestone M28), and its tamper cases refused in it, each for its reason; since milestone M29 the same on the Gemma-shaped synthetic models, with the 55 cases of the rotated template, and since milestone M30 on the Llama-shaped ones, with the 53 cases of Llama 3's form (crates/tensor-host, crates/tensor-model-guest)"
 (cd spike/m0 && cargo test --release -p m0-host)
 (cd spike/m14 && cargo test --release -p m14-host)
 (cd crates/tensor-host && cargo test --release --locked)
 
-step "5/22 integer GPT-2 and integer Gemma 3, Python: primitives against the test vectors, synthetic models against plain integers; the check of the matrix products a second time in Python, on the synthetic models; the models' descriptions written again byte for byte, and a made-up file of GPT-2's decoder valid (convert/tests)"
+step "5/22 integer GPT-2, integer Gemma 3 and integer Llama 3, Python: primitives against the test vectors, synthetic models against plain integers; the check of the matrix products a second time in Python, on the synthetic models; the models' descriptions written again byte for byte, and a made-up file of GPT-2's decoder valid (convert/tests)"
 "$M1_PYTHON" -I -m unittest discover -s convert/tests
 
-step "6/22 integer GPT-2 and integer Gemma 3, Rust: the same vectors and synthetic models, the claim encoding, the native reference of a request, the check of the matrix products and the witness, and the native side of the tamper cases with a sweep over every hint of a request (crates/model, gemma3, claim, check, host), first with overflow checks, then optimised; the check again with its sums through a 256-bit multiply-add, the variant of milestone M13"
+step "6/22 integer GPT-2, integer Gemma 3 and integer Llama 3, Rust: the same vectors and synthetic models, the claim encoding, the native reference of a request, the check of the matrix products and the witness, and the native side of the tamper cases with a sweep over every hint of a request (crates/model, gemma3, llama3, claim, check, host), first with overflow checks, then optimised; the check again with its sums through a 256-bit multiply-add, the variant of milestone M13"
 cargo test
 cargo test --release
 # Milestone M13: the check with its sums through a 256-bit multiply-add (crates/check/src/wide.rs, never a
@@ -148,12 +150,12 @@ cargo test --release
 cargo test -p intgpt2-check --features sums-uint256
 cargo test -p intgpt2-check --features sums-uint256-selftest
 
-step "7/22 crates/model, crates/gemma3 and crates/check have no floating point and compile for SP1's guest target"
-if grep -rnE '\bf(32|64)\b' crates/model/src crates/gemma3/src crates/check/src; then
-  echo "floating-point type in crates/model/src, crates/gemma3/src or crates/check/src" >&2
+step "7/22 crates/model, crates/gemma3, crates/llama3 and crates/check have no floating point; all but crates/llama3, which no guest reads, compile for SP1's guest target"
+if grep -rnE '\bf(32|64)\b' crates/model/src crates/gemma3/src crates/llama3/src crates/check/src; then
+  echo "floating-point type in crates/model/src, crates/gemma3/src, crates/llama3/src or crates/check/src" >&2
   exit 1
 fi
-echo "no f32 or f64 in crates/model/src, crates/gemma3/src and crates/check/src"
+echo "no f32 or f64 in crates/model/src, crates/gemma3/src, crates/llama3/src and crates/check/src"
 # As SP1's own build does (sp1-build 6.10.0, crates/build/src/command): the compiler of the
 # 'succinct' toolchain, the target riscv64im-succinct-zkvm-elf, and these two code generation flags.
 # This shows that the three crates compile for the guest on their own. Step 8 runs them there.
@@ -172,7 +174,7 @@ step "8/22 the guest in SP1's executor, in mode plain and in mode checked, equal
 python3 -I model/guest_loops.py >/dev/null
 echo "ok: model/guest_loops.py reads the guest's disassembly"
 
-step "9/22 the verifier on files that are no proofs and on forged ones, and its comparison of claims; build B's verifier, the same, with its comparison of the model's description; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/m12_proofs.py on a made-up record; model/m13_precompile.py, model/m14_verifier.py and model/m15_slice.py on a made-up record and on their records; model/stage4_b.py, its bounds, gadgets, counts and estimate; model/m28_general.py and model/m29_gemma3.py on changed copies of their records; model/serving.py on made-up lines and the serving scripts; model/fidelity_gate.py on rows made up here and on its record; the tracked guest programs against program.txt (crates/verifier, tests/m5, tests/m13, tests/m14, tests/stage4, tests/serving, tests/fidelity, tests/programs)"
+step "9/22 the verifier on files that are no proofs and on forged ones, and its comparison of claims; build B's verifier, the same, with its comparison of the model's description; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/m12_proofs.py on a made-up record; model/m13_precompile.py, model/m14_verifier.py and model/m15_slice.py on a made-up record and on their records; model/stage4_b.py, its bounds, gadgets, counts and estimate; model/m28_general.py, model/m29_gemma3.py and model/m30_llama3.py on changed copies of their records; model/serving.py on made-up lines and the serving scripts; model/fidelity_gate.py on rows made up here and on its record; the tracked guest programs against program.txt (crates/verifier, tests/m5, tests/m13, tests/m14, tests/stage4, tests/serving, tests/fidelity, tests/programs)"
 (cd crates/verifier && cargo test --release)
 # The second verifier (milestone M10) is the same sources, by symbolic links, built with the program
 # file of the second guest: the same tests must pass in it.
@@ -194,6 +196,7 @@ python3 -I tests/stage4/test_m19_full.py
 python3 -I tests/stage4/test_m24_guest.py
 python3 -I tests/stage4/test_m28_general.py
 python3 -I tests/stage4/test_m29_gemma3.py
+python3 -I tests/stage4/test_m30_llama3.py
 python3 -I tests/stage4/test_item14_plan.py
 python3 -I tests/serving/test_serving.py
 python3 -I tests/fidelity/test_fidelity_gate.py

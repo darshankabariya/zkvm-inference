@@ -33,6 +33,9 @@ Defined in `00-question.md`. For Llama 3.1 8B: b = 512 / 11,876 = 0.04311 GPU-se
 
     multiple = (GPU-seconds to prove the whole 1,024-position request) / 0.04311
 
+Llama 3.1 8B is Meta's model, released under Meta's Llama 3.1 Community License Agreement; `scripts/m30-setup.sh`
+downloads it from Meta's repository, and whoever runs that script is bound by it.
+
 ## 2. Operation and cycle model
 
 ### 2.1 Operations

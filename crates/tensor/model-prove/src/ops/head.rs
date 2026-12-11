@@ -2,9 +2,9 @@
 //! logits, their clamp to 32 bits, and the arg-max.
 use intgpt2_model::consts as spec;
 use intgpt2_model::Model as IntModel;
-use intgemma3_model::Model as GModel;
+use crate::rotary::RW;
 use tensor_model::gpt2::Model;
-use tensor_model::kinds::{g, logits};
+use tensor_model::kinds::logits;
 use tensor_model::rotary::Model as RModel;
 use tensor_verify::field::Gl;
 use crate::store::zeros;
@@ -95,15 +95,15 @@ pub(crate) fn logits_rows(w: &mut Wr, dl_: usize, v: usize, vl: u32, rn: usize, 
 
 /// The head of the rotated decoders (milestone M29, `SPEC-0004`, 4.10) at the positions before each reply token: the
 /// final RMSNorm, the logits, their clamp to 32 bits, and the arg-max. Returns the logits, `R` rows of `vocab`.
-pub(crate) fn r_head_part(w: &mut Wr, tm: &RModel, gm: &GModel, x: &[i64], reply: &[u32], ys: &mut Outs) -> Result<Vec<i32>, String> {
+pub(crate) fn r_head_part(w: &mut Wr, tm: &RModel, rw: &RW, x: &[i64], reply: &[u32], ys: &mut Outs) -> Result<Vec<i32>, String> {
     let s = &tm.sizes;
-    let ww = &gm.w;
+    let ww = rw;
     let (d, dl, v, vl) = (s.d, s.d_log(), s.vocab, s.v_log());
     let (rn, p) = (tm.dims.r(), tm.dims.p());
-    let rm = g::RES_MAX as i64;
+    let rm = s.res_max() as i64;
     let xs: Vec<i64> = x[(p - 1) * d..(p - 1 + rn) * d].to_vec();
     // The product of the shift of positions: the residual at t' + P - 1, each cell pair as the number e0 + 2^16 e1
-    // = x + RES_MAX.
+    // = x + the residual's bound.
     let mut ysh = zeros(rn << dl);
     for t in 0..rn {
         for j in 0..d {

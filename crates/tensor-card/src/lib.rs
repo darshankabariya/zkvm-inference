@@ -16,9 +16,9 @@ pub mod engine;
 pub mod profile;
 
 extern "C" {
-    pub fn card_eval(id: u32, bits: u32, a: u64, b: u64, v: *const u64, n_in: u32, coeff: *const u64, n_terms: u32,
-                     gamma: *const u64, dpow: *const u64, out: *mut u64);
-    pub fn card_leaves(id: u32, bits: u32, a: u64, b: u64, v: *const u64, n_in: u32, gamma: *const u64,
+    pub fn card_eval(id: u32, bits: u32, a: u64, b: u64, c: u64, v: *const u64, n_in: u32, coeff: *const u64,
+                     n_terms: u32, gamma: *const u64, dpow: *const u64, out: *mut u64);
+    pub fn card_leaves(id: u32, bits: u32, a: u64, b: u64, c: u64, v: *const u64, n_in: u32, gamma: *const u64,
                        dpow: *const u64, num: *mut u64, den: *mut u64, cap: u32) -> u32;
     fn card_table_size() -> u64;
     fn cardh_table() -> *const Table;
@@ -34,8 +34,9 @@ extern "C" {
 }
 
 /// A kind of domain as `include/card/relations.cuh` numbers it (`card::Kind`, `CardKind`): its number, its bits
-/// and two parameters. GPT-2's kinds are 0 to 13; those of the rotated decoders (milestone M29, Gemma 3's
-/// integers) 14 to 21.
+/// and three parameters. GPT-2's kinds are 0 to 13; those of the rotated decoders (milestone M29, Gemma 3's
+/// integers) 14 to 21, three of which take a parameter since Llama 3's form (milestone M30): the bound of the
+/// residual the embedding and RMSNorm read (`a`), and the offset of the rotation's input (`c`).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct CardKind {
@@ -43,10 +44,11 @@ pub struct CardKind {
     pub bits: u32,
     pub a: u64,
     pub b: u64,
+    pub c: u64,
 }
 
 pub fn card_kind(k: &Kind) -> CardKind {
-    let ck = |id: u32, bits: u32, a: u64, b: u64| CardKind { id, bits, a, b };
+    let ck = |id: u32, bits: u32, a: u64, b: u64| CardKind { id, bits, a, b, c: 0 };
     match *k {
         Kind::B(B::X) => ck(0, 0, 0, 0),
         Kind::B(B::LnRow { n, pad, bits }) => ck(1, bits, n, pad),
@@ -62,13 +64,13 @@ pub fn card_kind(k: &Kind) -> CardKind {
         Kind::B(B::Exc) => ck(11, 0, 0, 0),
         Kind::Embed => ck(12, 0, 0, 0),
         Kind::Logits => ck(13, 0, 0, 0),
-        Kind::GEmbed => ck(14, 0, 0, 0),
+        Kind::GEmbed { res } => ck(14, 0, res, 0),
         Kind::NormRow { n, bits } => ck(15, bits, n, 0),
         Kind::StatRow { n } => ck(16, 0, n, 0),
-        Kind::NormEl { bits } => ck(17, bits, 0, 0),
+        Kind::NormEl { bits, res } => ck(17, bits, res, 0),
         Kind::QkPre => ck(18, 0, 0, 0),
-        Kind::Rot { bound, local, window } => {
-            ck(19, u32::try_from(local).expect("a block's LOCAL is 0 or 1"), bound, window)
+        Kind::Rot { bound, local, window, offset } => {
+            CardKind { c: offset, ..ck(19, u32::try_from(local).expect("a block's LOCAL is 0 or 1"), bound, window) }
         }
         Kind::PostResid => ck(20, 0, 0, 0),
         Kind::Gated { bits, half_gelu } => ck(21, bits, half_gelu, 0),

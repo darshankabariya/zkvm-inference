@@ -13,16 +13,19 @@ Gemma 3 270M is Google's model, released under the [Gemma Terms of Use](https://
 [Gemma Prohibited Use Policy](https://ai.google.dev/gemma/prohibited_use_policy). `scripts/m10-setup.sh` downloads it, and
 whoever runs that script is bound by both. GPT-2 124M was released by OpenAI under its
 [Modified MIT License](https://github.com/openai/gpt-2/blob/9b63575ef42771a015060c964af2c3da4cf7c8ab/LICENSE).
-Nothing of either model is tracked here.
+Llama 3.2 1B and Llama 3.1 8B are Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community License
+Agreements; `scripts/m30-setup.sh` downloads them from Meta's repositories, and whoever runs that script is bound by
+them. Nothing of these models is tracked here.
 
 **With build B** (the second design, `docs/07-stage4-build-b.md`) a model is meant to be a description rather than
 a program: since 11 Dec 2026 its guest is one program for every model a description names
 ([`descriptions/README.md`](descriptions/README.md)), and the prover goes through a library of operations, one module
-each (section 15 of that note). Today the library holds GPT-2 124M's operations only: a description of GPT-2's
-decoder at other sizes is proved by that program as it is, and any other is refused, the guest naming the operations
-it lacks. Which operations library v1 adds, and which models they would cover, is
-[`docs/08-model-coverage.md`](docs/08-model-coverage.md); the descriptions of Gemma 3 270M, Llama 3.2 1B and
-Llama 3.1 8B are written, and their operations are the next step. The rest of this file is about the first design.
+each (section 15 of that note). Today the library holds GPT-2 124M's operations and, since milestones M29 and M30,
+those of the decoders whose queries and keys are rotated, in Gemma 3's form and in Llama 3's: a description of one of
+these at other sizes, within their bounds, is proved by that program as it is, and any other is refused, the guest
+naming the operations it lacks. Which operations library v1 adds, and which models they would cover, is
+[`docs/08-model-coverage.md`](docs/08-model-coverage.md). Gemma 3 270M and Llama 3.2 1B are proved through the
+library on a laptop's CPU; Llama 3.1 8B is the next step. The rest of this file is about the first design.
 
 ## Does your model fit?
 

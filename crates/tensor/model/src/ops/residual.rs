@@ -41,9 +41,15 @@ pub fn stream(cx: &Cx, l: usize, dd: usize) -> Stream {
 // The decoders with rotated queries and keys (milestone M29, `crate::rotary`): the norm after each half block
 // (`SPEC-0004`, sections 4.7 and 4.9, steps 8 and 9 and 6 and 7): a product's output requantised (no bias) and
 // clamped to 2^26 - 1, normalised over its row with its gain, `rshr(., 12)` added to the residual and clamped to
-// 2^26 - 1 (`PostResid`); the norm's rows (`StatRow`, [`super::rmsnorm`]).
+// 2^26 - 1 (`PostResid`); the norm's rows (`StatRow`, [`super::rmsnorm`]). Llama 3's (milestone M30, `SPEC-0005`,
+// 4.7 step 8 and 4.9 step 6) has no norm there: GPT-2's `Resid` without a bias, the residual's bound 2^24 - 1, and
+// no rows.
 
 pub fn r_cols(cx: &mut Rx, d: &mut [usize], de: usize, dr: usize) {
+    if cx.s.llama() {
+        d[de] = cx.dom(rd::NAMES[de], cx.el, &[Side::of(0, cx.s.d)], resid::COLS);
+        return;
+    }
     let rows: [Side; 0] = [];
     d[de] = cx.dom(rd::NAMES[de], cx.el, &[Side::of(0, cx.s.d)], post::COLS);
     d[dr] = cx.dom(rd::NAMES[dr], cx.lt, &rows, strow::COLS);
@@ -55,6 +61,15 @@ pub fn r_cols(cx: &mut Rx, d: &mut [usize], de: usize, dr: usize) {
 pub fn r_domain(cx: &mut Rx, l: usize, de: usize, dr: usize, dq: usize, py: usize, m: usize, gain: usize, eps: usize, x: Stream) {
     let (dl, lt, el) = (cx.dl, cx.lt, cx.el);
     let row_d = span(dl, el);
+    if cx.s.llama() {
+        let mut i = own(cx.c(l, de), el);
+        i.extend([Src::Y(py), Src::W(m, span(0, dl)), Src::P(Pub::Zero, Vec::new())]);
+        i.extend(of(cx.c(l, dq), qrow::GN, ROW, &row_d));
+        i.extend([Src::C(x.0, span(0, el)), Src::C(x.1, span(0, el))]);
+        let inside = cx.below(0, cx.s.d);
+        cx.add(rd::NAMES[de], el, 6, Kind::B(fb::Kind::Resid), i, inside);
+        return;
+    }
     let (ce, cr) = (cx.c(l, de).to_vec(), cx.c(l, dr).to_vec());
     let mut i = own(&ce, el);
     i.extend([Src::Y(py), Src::W(m, span(0, dl))]);
@@ -69,8 +84,12 @@ pub fn r_domain(cx: &mut Rx, l: usize, de: usize, dr: usize, dq: usize, py: usiz
     cx.add(rd::NAMES[dr], lt, 3, Kind::StatRow { n: cx.s.d as u64 }, i, Vec::new());
 }
 
-/// The residual stream after block `l`'s addition `de`.
+/// The residual stream after block `l`'s addition `de`: its value plus the residual's bound, in two cells.
 pub fn r_stream(cx: &Rx, l: usize, de: usize) -> Stream {
     let c = cx.c(l, de);
-    (c[post::XE0], c[post::XE1])
+    if cx.s.llama() {
+        (c[resid::E0], c[resid::E1])
+    } else {
+        (c[post::XE0], c[post::XE1])
+    }
 }

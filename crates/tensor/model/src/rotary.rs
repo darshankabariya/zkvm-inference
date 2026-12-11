@@ -31,6 +31,17 @@
 //! `LOCAL`, and the rotation's relations hold both to the description ([`crate::kinds::rot`]). The rotation's
 //! tables have a row for each position a request may have: `min(context, 2^10)` ([`Sizes::ctx`]); the file must
 //! have that many (`SPEC-0004`'s `n_ctx`).
+//!
+//! **Llama 3 (milestone M30).** The same template proves `SPEC-0005`'s integers (`intllama3-v1`), its form
+//! [`Form::Llama3`]: the residual's bound 2^24 - 1, GPT-2's; no norms on the queries and keys, whose domains `q` and
+//! `k` are then tensor-full's `Qkv` (product 1's values requantised and clamped to their bound, stored plus it), the
+//! rotation's input; one pair of rotation tables for every block and no window; no norm after a half block, the
+//! residual's domains tensor-full's `Resid` without a bias; SiLU in the activation's table, by GELU's rule beyond
+//! it; and, where the embedding is not tied, its own matrix `EMB_W` after `HEAD_W`. `R` is every array of the file
+//! in `SPEC-0005`'s order (section 5.2). The domains `q rows`, `k rows`, `r1 rows` and `r2 rows` are absent
+//! ([`NONE`] in [`Places::blocks`]); `n3 rows` and `n3` are the norm before the MLP, the file's `N2`. The header's
+//! word 11 is the window in Gemma 3's file and `tied` in Llama 3's: the rotation's relations hold it to the
+//! description either way.
 use alloc::format;
 use alloc::vec;
 use alloc::vec::Vec;
@@ -41,12 +52,25 @@ use tensor_verify::layout::{ceil_log2, HEIGHT_LOG, RANGE_LOG};
 use crate::circuit::*;
 use crate::gpt2::{Dims, GRID_LOG, HEADER_LOG};
 use crate::kinds::{emb, gated, logits, nel, nrow, post, qk, rot, strow, Kind};
+use tensor_full::block::resid;
 use crate::ops::{attention, embedding, gated as gated_op, head, linear, own, residual, rmsnorm, rotation, B};
 
 /// The semantics identifier of the claim (`SPEC-0004`).
 pub const SEMANTICS: &[u8] = b"intgemma3-v1";
-/// The header's word of the window (`SPEC-0004`, section 5.1: byte 44).
+/// The semantics identifier of the claim of Llama 3's integers (`SPEC-0005`, milestone M30).
+pub const LLAMA3_SEMANTICS: &[u8] = b"intllama3-v1";
+/// The header's word of the window (`SPEC-0004`, section 5.1: byte 44), which is `tied` in `SPEC-0005`'s.
 pub const WINDOW_WORD: usize = 11;
+/// The place of a domain, a product or an array that a form does not have.
+pub const NONE: usize = usize::MAX;
+
+/// The integers of a model of this template: Gemma 3's (`SPEC-0004`, milestone M29) or Llama 3's (`SPEC-0005`,
+/// milestone M30), whose embedding reads `HEAD_W` where it is tied and its own matrix `EMB_W` where not.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Form {
+    Gemma3,
+    Llama3 { tied: bool },
+}
 
 /// A model's sizes as the statement depends on them: its description's, which the weights file's header and each
 /// block's `LOCAL` must be.
@@ -65,12 +89,45 @@ pub struct Sizes {
     /// The entries of `EXP`; log2 of those of `GELU`.
     pub n_exp: usize,
     pub gelu_log: u32,
-    /// The window of the local blocks, and the local blocks: bit `l` for block `l`.
+    /// The window of the local blocks, and the local blocks: bit `l` for block `l`. Both 0 for Llama 3.
     pub window: usize,
     pub local: u64,
+    /// Gemma 3's integers or Llama 3's.
+    pub form: Form,
 }
 
 impl Sizes {
+    /// Whether the model has Llama 3's integers (milestone M30).
+    pub fn llama(&self) -> bool {
+        matches!(self.form, Form::Llama3 { .. })
+    }
+    /// Whether the embedding reads `HEAD_W`: always for Gemma 3.
+    pub fn tied(&self) -> bool {
+        !matches!(self.form, Form::Llama3 { tied: false })
+    }
+    /// The semantics identifier of a claim of the model.
+    pub fn semantics(&self) -> &'static [u8] {
+        if self.llama() {
+            LLAMA3_SEMANTICS
+        } else {
+            SEMANTICS
+        }
+    }
+    /// The residual's bound: 2^26 - 1 for Gemma 3 (`SPEC-0004`), 2^24 - 1 for Llama 3 (`SPEC-0005`, GPT-2's).
+    pub fn res_max(&self) -> u64 {
+        if self.llama() {
+            fb::RES_MAX
+        } else {
+            crate::kinds::g::RES_MAX
+        }
+    }
+    /// The header's word 11 as the description gives it: Gemma 3's window, Llama 3's `tied`.
+    pub fn word11(&self) -> u64 {
+        match self.form {
+            Form::Gemma3 => self.window as u64,
+            Form::Llama3 { tied } => tied as u64,
+        }
+    }
     /// The rows of the rotation's tables: a row for each position a request may have.
     pub fn ctx(&self) -> usize {
         self.context.min(1 << fb::MAX_LOG_T)
@@ -133,11 +190,16 @@ impl Sizes {
     /// [`Sizes::check`] asserts. crates/gemma3's own bounds (`SPEC-0004`, section 5.1) where they are smaller: a
     /// row's sum of squares of values within 2^26 is then below 2^63, an integer in the field. The context bounds
     /// only the positions a request may have and the rotation's tables, which take `min(context, 2^10)` rows: its
-    /// bound is the description's integers' (nine digits).
+    /// bound is the description's integers' (nine digits). Llama 3's width is bounded by 4,096 (Llama 3.1 8B's): a
+    /// row's sum of squares of values within 2^24 is then below 2^60; it has no window.
     pub fn in_range(&self) -> bool {
         let pow2 = |v: usize| v.is_power_of_two();
+        let form = match self.form {
+            Form::Gemma3 => (1..=2048).contains(&self.d) && (1..=65536).contains(&self.window),
+            Form::Llama3 { .. } => (1..=4096).contains(&self.d) && self.window == 0 && self.local == 0,
+        };
         (1..=64).contains(&self.n_layer)
-            && (1..=2048).contains(&self.d)
+            && form
             && pow2(self.heads)
             && self.heads <= 64
             && pow2(self.kv_heads)
@@ -149,7 +211,6 @@ impl Sizes {
             && (1..=1 << 24).contains(&self.vocab)
             && (2..1 << 30).contains(&self.context)
             && (1..1 << 17).contains(&self.n_exp)
-            && (1..=65536).contains(&self.window)
             && (1..=16).contains(&self.gelu_log)
             && (self.n_layer == 64 || self.local >> self.n_layer == 0)
     }
@@ -158,6 +219,26 @@ impl Sizes {
     }
     /// The commitment's identifier (`SPEC-0001`, section 10, `id`): its parameters and the layout of `R`.
     pub fn id(&self) -> Vec<u8> {
+        if let Form::Llama3 { tied } = self.form {
+            return format!(
+                "zkvm-inference build-b m30-llama3 v1: Goldilocks, rate 1/2, columns of at most 2^24, rows SHA-256, tree \
+and transcript SP1 6.10.0 Poseidon2; R: every array of an intllama3 v1 weights file with n_layer {}, n_head {}, \
+n_kv_head {}, d_head {}, n_embd {}, n_ctx {}, vocab {}, d_mlp {}, tied {}, n_exp {}, n_silu {}, each side cut into \
+boxes by its binary digits, in the order of tensor_model::rotary::weights",
+                self.n_layer,
+                self.heads,
+                self.kv_heads,
+                self.dh,
+                self.d,
+                self.ctx(),
+                self.vocab,
+                self.f,
+                tied as u32,
+                self.n_exp,
+                1u64 << self.gelu_log
+            )
+            .into_bytes();
+        }
         format!(
             "zkvm-inference build-b m29-rotary v1: Goldilocks, rate 1/2, columns of at most 2^24, rows SHA-256, tree and \
 transcript SP1 6.10.0 Poseidon2; R: every array of an intgemma3 v1 weights file with n_layer {}, n_head {}, n_kv_head {}, \
@@ -180,11 +261,17 @@ boxes by its binary digits, in the order of tensor_model::rotary::weights",
     }
 }
 
-/// The size in bytes of the weights file of a model of sizes `s` (`SPEC-0004`, section 5): its header, the int32
-/// arrays, the int8 matrices.
+/// The size in bytes of the weights file of a model of sizes `s` (`SPEC-0004`, section 5; `SPEC-0005`, section 5.2):
+/// its header, the int32 arrays, the int8 matrices.
 pub fn file_bytes(s: &Sizes) -> u64 {
     let (d, dh, f, h, g, v) = (s.d as u64, s.dh as u64, s.f as u64, s.heads as u64, s.kv_heads as u64, s.vocab as u64);
     let r1 = (h + 2 * g) * dh;
+    if s.llama() {
+        let (l, ctx) = (s.n_layer as u64, s.ctx() as u64);
+        let n32 = s.n_exp as u64 + (1u64 << s.gelu_log) + ctx * dh + l * (r1 + 2 * f + 4 * d + 3 * h + g + 6) + 3 * d + 2 * v + 3;
+        let n8 = l * (r1 * d + d * h * dh + 3 * d * f) + (2 - s.tied() as u64) * v * d;
+        return 64 + 4 * n32 + n8;
+    }
     let block = 1 + (1 + d) + 1 + r1 + (1 + dh) + h + (1 + dh) + g + 2 * h + 1 + d + 2 * (1 + d) + 1 + 2 * f + 1 + d + (1 + d);
     let tail = (1 + d) + 1 + v + 1 + v + 2 * d;
     let int32 = s.n_exp as u64 + (1u64 << s.gelu_log) + 4 * s.ctx() as u64 * (dh / 2) + s.n_layer as u64 * block + tail;
@@ -258,6 +345,8 @@ pub struct WAt {
     pub emb_c: usize,
     pub emb_b: usize,
     pub head_w: usize,
+    /// Llama 3's `EMB_W` where the embedding is not tied; [`NONE`] otherwise.
+    pub emb_w: usize,
 }
 
 /// A block's domains, in order.
@@ -346,6 +435,9 @@ pub struct Model {
 
 /// `R`'s arrays, in the file's order.
 pub fn weights(b: &mut B, s: &Sizes) -> WAt {
+    if s.llama() {
+        return llama_weights(b, s);
+    }
     let (dl, fl, hl, gl, vl, cl) = (s.d_log(), s.f_log(), s.h_log(), s.g_log(), s.v_log(), s.ctx_log());
     let hf = s.hf_log();
     let ci = hf + 1;
@@ -410,6 +502,106 @@ pub fn weights(b: &mut B, s: &Sizes) -> WAt {
         l.mproj_w = b.wcol("MPROJ_W", fl + dl, &[side_f(0), side_d(fl)]);
     }
     w.head_w = b.wcol("HEAD_W", dl + vl, &[side_d(0), Side::of(dl, s.vocab)]);
+    w.emb_w = NONE;
+    w.layers = layers;
+    w
+}
+
+/// `R`'s arrays of a model of Llama 3's integers, in the file's order (`SPEC-0005`, section 5.2): no `LOCAL`, no
+/// norms on the queries and keys or after a half block, one pair of rotation tables, `EMB_W` where it is not tied.
+/// The arrays it does not have are [`NONE`].
+fn llama_weights(b: &mut B, s: &Sizes) -> WAt {
+    let (dl, fl, hl, gl, vl, cl) = (s.d_log(), s.f_log(), s.h_log(), s.g_log(), s.v_log(), s.ctx_log());
+    let hf = s.hf_log();
+    let ci = hf + 1;
+    let side_d = |lo: u32| Side::of(lo, s.d);
+    let side_f = |lo: u32| Side::of(lo, s.f);
+    let side_i = |lo: u32| Side::of(lo, s.half());
+    let side_h = |lo: u32| Side::of(lo, s.heads);
+    let side_g = |lo: u32| Side::of(lo, s.kv_heads);
+    let mut w = WAt { header: b.wcol("header", HEADER_LOG, &[]), ..Default::default() };
+    w.exp = b.wcol("EXP", s.exp_log(), &[Side::of(0, s.n_exp)]);
+    w.gelu = b.wcol("SILU", s.gelu_log, &[]);
+    w.rot_cos = [b.wcol("ROT_COS", hf + cl, &[side_i(0), Side::of(hf, s.ctx())]), NONE];
+    w.rot_sin = [b.wcol("ROT_SIN", hf + cl, &[side_i(0), Side::of(hf, s.ctx())]), NONE];
+    let none = WLayer {
+        local: NONE,
+        n1_eps: NONE,
+        n1_g: NONE,
+        attn_k: NONE,
+        attn_m_q: NONE,
+        attn_m_k: NONE,
+        attn_m_v: NONE,
+        qn_eps: NONE,
+        qn_g: NONE,
+        q_shift: NONE,
+        kn_eps: NONE,
+        kn_g: NONE,
+        k_shift: NONE,
+        score_m: NONE,
+        score_k: NONE,
+        proj_k: NONE,
+        proj_m: NONE,
+        n2_eps: NONE,
+        n2_g: NONE,
+        n3_eps: NONE,
+        n3_g: NONE,
+        fc_k: NONE,
+        fc_m_g: NONE,
+        fc_m_u: NONE,
+        mproj_k: NONE,
+        mproj_m: NONE,
+        n4_eps: NONE,
+        n4_g: NONE,
+        attn_w_q: NONE,
+        attn_w_k: NONE,
+        attn_w_v: NONE,
+        proj_w: NONE,
+        fc_w_g: NONE,
+        fc_w_u: NONE,
+        mproj_w: NONE,
+    };
+    let mut layers = vec![none; s.n_layer];
+    for l in layers.iter_mut() {
+        l.n1_eps = b.wcol("N1_EPS", 0, &[]);
+        l.n1_g = b.wcol("N1_G", dl, &[side_d(0)]);
+        l.attn_k = b.wcol("ATTN_K", 0, &[]);
+        l.attn_m_q = b.wcol("ATTN_M", ci + hl, &[side_i(0), side_h(ci)]);
+        l.attn_m_k = b.wcol("ATTN_M", ci + gl, &[side_i(0), side_g(ci)]);
+        l.attn_m_v = b.wcol("ATTN_M", ci + gl, &[side_i(0), side_g(ci)]);
+        l.q_shift = b.wcol("Q_SHIFT", hl, &[side_h(0)]);
+        l.k_shift = b.wcol("K_SHIFT", gl, &[side_g(0)]);
+        l.score_m = b.wcol("SCORE_M", hl, &[side_h(0)]);
+        l.score_k = b.wcol("SCORE_K", hl, &[side_h(0)]);
+        l.proj_k = b.wcol("PROJ_K", 0, &[]);
+        l.proj_m = b.wcol("PROJ_M", dl, &[side_d(0)]);
+        l.n2_eps = b.wcol("N2_EPS", 0, &[]);
+        l.n2_g = b.wcol("N2_G", dl, &[side_d(0)]);
+        l.fc_k = b.wcol("FC_K", 0, &[]);
+        l.fc_m_g = b.wcol("FC_M", fl, &[side_f(0)]);
+        l.fc_m_u = b.wcol("FC_M", fl, &[side_f(0)]);
+        l.mproj_k = b.wcol("MPROJ_K", 0, &[]);
+        l.mproj_m = b.wcol("MPROJ_M", dl, &[side_d(0)]);
+    }
+    w.nf_eps = b.wcol("NF_EPS", 0, &[]);
+    w.nf_g = b.wcol("NF_G", dl, &[side_d(0)]);
+    w.head_k = b.wcol("HEAD_K", 0, &[]);
+    w.head_m = b.wcol("HEAD_M", vl, &[Side::of(0, s.vocab)]);
+    w.emb_k = b.wcol("EMB_K", 0, &[]);
+    w.emb_m = b.wcol("EMB_M", vl, &[Side::of(0, s.vocab)]);
+    w.emb_c = b.wcol("EMB_C", dl, &[side_d(0)]);
+    w.emb_b = b.wcol("EMB_B", dl, &[side_d(0)]);
+    for l in layers.iter_mut() {
+        l.attn_w_q = b.wcol("ATTN_W", dl + ci + hl, &[side_d(0), side_i(dl), side_h(dl + ci)]);
+        l.attn_w_k = b.wcol("ATTN_W", dl + ci + gl, &[side_d(0), side_i(dl), side_g(dl + ci)]);
+        l.attn_w_v = b.wcol("ATTN_W", dl + ci + gl, &[side_d(0), side_i(dl), side_g(dl + ci)]);
+        l.proj_w = b.wcol("PROJ_W", ci + hl + dl, &[side_i(0), side_h(ci), side_d(ci + hl)]);
+        l.fc_w_g = b.wcol("FC_W", dl + fl, &[side_d(0), side_f(dl)]);
+        l.fc_w_u = b.wcol("FC_W", dl + fl, &[side_d(0), side_f(dl)]);
+        l.mproj_w = b.wcol("MPROJ_W", fl + dl, &[side_f(0), side_d(fl)]);
+    }
+    w.head_w = b.wcol("HEAD_W", dl + vl, &[side_d(0), Side::of(dl, s.vocab)]);
+    w.emb_w = if s.tied() { NONE } else { b.wcol("EMB_W", dl + vl, &[side_d(0), Side::of(dl, s.vocab)]) };
     w.layers = layers;
     w
 }
@@ -579,19 +771,25 @@ impl Rx {
 /// The whole model of sizes `s` at the request's sizes `dims`: the template of the decoders with rotated queries
 /// and keys, its operations' modules ([`crate::ops`]) called slot after slot, in GPT-2's template's four passes:
 /// every committed column, domain by domain; the products' places; each domain's relations and inputs; the
-/// products.
+/// products. Llama 3's form (milestone M30) takes the queries and keys before their rotation from [`linear`]
+/// instead of [`rmsnorm`], and its residual's domains have no norm.
 pub fn model(s: Sizes, dims: Dims) -> Model {
     let mut cx = Rx::new(s, dims);
+    let llama = s.llama();
 
     // 1. Every committed column, domain by domain.
     embedding::r_cols(&mut cx);
     for _ in 0..s.n_layer {
-        let mut d = [0usize; rd::COUNT];
+        let mut d = [NONE; rd::COUNT];
         rmsnorm::r_cols(&mut cx, &mut d, rd::N1R, rd::N1);
-        rmsnorm::qk_cols(&mut cx, &mut d, false);
-        rotation::cols(&mut cx, &mut d, false);
-        rmsnorm::qk_cols(&mut cx, &mut d, true);
-        rotation::cols(&mut cx, &mut d, true);
+        for keys in [false, true] {
+            if llama {
+                linear::r_qk_cols(&mut cx, &mut d, keys);
+            } else {
+                rmsnorm::qk_cols(&mut cx, &mut d, keys);
+            }
+            rotation::cols(&mut cx, &mut d, keys);
+        }
         linear::r_v_cols(&mut cx, &mut d);
         attention::r_cols(&mut cx, &mut d);
         linear::r_rows_cols(&mut cx, &mut d, rd::MIXR);
@@ -624,10 +822,14 @@ pub fn model(s: Sizes, dims: Dims) -> Model {
     for l in 0..s.n_layer {
         let wl = cx.w.layers[l];
         rmsnorm::r_block(&mut cx, l, rd::N1R, rd::N1, x, wl.attn_k, wl.n1_g, wl.n1_eps);
-        rmsnorm::qk_domains(&mut cx, l, false);
-        rotation::domains(&mut cx, l, false);
-        rmsnorm::qk_domains(&mut cx, l, true);
-        rotation::domains(&mut cx, l, true);
+        for keys in [false, true] {
+            if llama {
+                linear::r_qk_domain(&mut cx, l, keys);
+            } else {
+                rmsnorm::qk_domains(&mut cx, l, keys);
+            }
+            rotation::domains(&mut cx, l, keys);
+        }
         linear::r_v_domain(&mut cx, l);
         attention::r_domains(&mut cx, l);
         let (al, fl) = (cx.al, cx.fl);
@@ -635,7 +837,9 @@ pub fn model(s: Sizes, dims: Dims) -> Model {
         let p = cx.at.bprod[l];
         residual::r_domain(&mut cx, l, rd::R1, rd::R1R, rd::MIXR, p[rp::PROJ], wl.proj_m, wl.n2_g, wl.n2_eps, x);
         let r1 = residual::r_stream(&cx, l, rd::R1);
-        rmsnorm::r_block(&mut cx, l, rd::N3R, rd::N3, r1, wl.fc_k, wl.n3_g, wl.n3_eps);
+        // The norm before the MLP: Gemma 3's third, Llama 3's second (its file's `N2`).
+        let (g3, e3) = if llama { (wl.n2_g, wl.n2_eps) } else { (wl.n3_g, wl.n3_eps) };
+        rmsnorm::r_block(&mut cx, l, rd::N3R, rd::N3, r1, wl.fc_k, g3, e3);
         gated_op::domain(&mut cx, l);
         linear::r_rows_domain(&mut cx, l, rd::MLPR, rd::MLP, gated::MARK, gated::MV, fl, wl.mproj_k, s.bits_f());
         residual::r_domain(&mut cx, l, rd::R2, rd::R2R, rd::MLPR, p[rp::MPROJ], wl.mproj_m, wl.n4_g, wl.n4_eps, r1);
@@ -671,34 +875,40 @@ pub fn model(s: Sizes, dims: Dims) -> Model {
     let expect = |d: usize, n: usize| assert_eq!(circuit.domains[d].inputs.len(), n, "the inputs of {}", circuit.domains[d].name);
     expect(at.emb_row, head_cols::INPUTS);
     expect(at.embed, emb::INPUTS);
+    // Llama 3's queries and keys are tensor-full's `Qkv`, its residual's domains `Resid`; it has no rows of the norms
+    // on the queries and keys or after a half block.
+    let (qk_in, res_in, rows_in) = if llama { (qkv::INPUTS, resid::INPUTS, None) } else { (qk::INPUTS, post::INPUTS, Some(strow::INPUTS)) };
     for d in &at.blocks {
         for (k, n) in [
-            (rd::N1R, nrow::INPUTS),
-            (rd::N1, nel::INPUTS),
-            (rd::Q, qk::INPUTS),
-            (rd::QR, strow::INPUTS),
-            (rd::QS, head_cols::INPUTS),
-            (rd::QROT, rot::INPUTS),
-            (rd::K, qk::INPUTS),
-            (rd::KR, strow::INPUTS),
-            (rd::KS, head_cols::INPUTS),
-            (rd::KROT, rot::INPUTS),
-            (rd::V, qkv::INPUTS),
-            (rd::HEADS, head_cols::INPUTS),
-            (rd::SCORES, scores::INPUTS),
-            (rd::SROW, srow::INPUTS),
-            (rd::MIX, mix::INPUTS),
-            (rd::MIXR, qrow::INPUTS),
-            (rd::R1, post::INPUTS),
-            (rd::R1R, strow::INPUTS),
-            (rd::N3R, nrow::INPUTS),
-            (rd::N3, nel::INPUTS),
-            (rd::MLP, gated::INPUTS),
-            (rd::MLPR, qrow::INPUTS),
-            (rd::R2, post::INPUTS),
-            (rd::R2R, strow::INPUTS),
+            (rd::N1R, Some(nrow::INPUTS)),
+            (rd::N1, Some(nel::INPUTS)),
+            (rd::Q, Some(qk_in)),
+            (rd::QR, rows_in),
+            (rd::QS, Some(head_cols::INPUTS)),
+            (rd::QROT, Some(rot::INPUTS)),
+            (rd::K, Some(qk_in)),
+            (rd::KR, rows_in),
+            (rd::KS, Some(head_cols::INPUTS)),
+            (rd::KROT, Some(rot::INPUTS)),
+            (rd::V, Some(qkv::INPUTS)),
+            (rd::HEADS, Some(head_cols::INPUTS)),
+            (rd::SCORES, Some(scores::INPUTS)),
+            (rd::SROW, Some(srow::INPUTS)),
+            (rd::MIX, Some(mix::INPUTS)),
+            (rd::MIXR, Some(qrow::INPUTS)),
+            (rd::R1, Some(res_in)),
+            (rd::R1R, rows_in),
+            (rd::N3R, Some(nrow::INPUTS)),
+            (rd::N3, Some(nel::INPUTS)),
+            (rd::MLP, Some(gated::INPUTS)),
+            (rd::MLPR, Some(qrow::INPUTS)),
+            (rd::R2, Some(res_in)),
+            (rd::R2R, rows_in),
         ] {
-            expect(d[k], n);
+            match n {
+                Some(n) => expect(d[k], n),
+                None => assert_eq!(d[k], NONE, "{} is not Llama 3's", rd::NAMES[k]),
+            }
         }
     }
     expect(at.hrows, nrow::INPUTS);
@@ -709,6 +919,7 @@ pub fn model(s: Sizes, dims: Dims) -> Model {
 
 /// Gemma 3 270M's sizes (`descriptions/gemma-3-270m.txt`).
 pub const GEMMA3: Sizes = Sizes {
+    form: Form::Gemma3,
     n_layer: 18,
     d: 640,
     heads: 4,
@@ -723,18 +934,68 @@ pub const GEMMA3: Sizes = Sizes {
     local: ((1 << 18) - 1) & !(1 << 5 | 1 << 11 | 1 << 17),
 };
 
+/// Llama 3.2 1B's sizes (`descriptions/llama-3.2-1b.txt`, milestone M30): `EXP` of 22,528 entries, `SILU` of 32,768.
+pub const LLAMA32_1B: Sizes = Sizes {
+    n_layer: 16,
+    d: 2048,
+    heads: 32,
+    kv_heads: 8,
+    dh: 64,
+    f: 8192,
+    vocab: 128256,
+    context: 131072,
+    n_exp: 22528,
+    gelu_log: 15,
+    window: 0,
+    local: 0,
+    form: Form::Llama3 { tied: true },
+};
+
+/// Llama 3.1 8B's sizes (`descriptions/llama-3.1-8b.txt`, milestone M31): its embedding untied.
+pub const LLAMA31_8B: Sizes = Sizes {
+    n_layer: 32,
+    d: 4096,
+    heads: 32,
+    kv_heads: 8,
+    dh: 128,
+    f: 14336,
+    vocab: 128256,
+    context: 131072,
+    n_exp: 22528,
+    gelu_log: 15,
+    window: 0,
+    local: 0,
+    form: Form::Llama3 { tied: false },
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     /// The synthetic models of `tests/fixtures/gemma3-synth-*.bin` (their headers).
-    pub const SYNTH_A: Sizes = Sizes { n_layer: 3, d: 16, heads: 2, kv_heads: 1, dh: 8, f: 24, vocab: 64, context: 24, n_exp: 22528, gelu_log: 14, window: 6, local: 0b101 };
-    pub const SYNTH_B: Sizes = Sizes { n_layer: 3, d: 20, heads: 4, kv_heads: 2, dh: 6, f: 28, vocab: 48, context: 20, n_exp: 22528, gelu_log: 14, window: 4, local: 0b011 };
-    pub const SYNTH_C: Sizes = Sizes { n_layer: 2, d: 10, heads: 4, kv_heads: 2, dh: 6, f: 14, vocab: 40, context: 16, n_exp: 48, gelu_log: 5, window: 5, local: 0b01 };
+    pub const SYNTH_A: Sizes = Sizes { n_layer: 3, d: 16, heads: 2, kv_heads: 1, dh: 8, f: 24, vocab: 64, context: 24, n_exp: 22528, gelu_log: 14, window: 6, local: 0b101, form: Form::Gemma3 };
+    pub const SYNTH_B: Sizes = Sizes { n_layer: 3, d: 20, heads: 4, kv_heads: 2, dh: 6, f: 28, vocab: 48, context: 20, n_exp: 22528, gelu_log: 14, window: 4, local: 0b011, form: Form::Gemma3 };
+    pub const SYNTH_C: Sizes = Sizes { n_layer: 2, d: 10, heads: 4, kv_heads: 2, dh: 6, f: 14, vocab: 40, context: 16, n_exp: 48, gelu_log: 5, window: 5, local: 0b01, form: Form::Gemma3 };
+    /// The synthetic models of `tests/fixtures/llama3-synth-*.bin` (their headers; milestone M30): `b` and `c` untied.
+    pub const LSYNTH_A: Sizes = Sizes { n_layer: 3, d: 16, heads: 2, kv_heads: 1, dh: 8, f: 24, vocab: 64, context: 24, n_exp: 22528, gelu_log: 15, window: 0, local: 0, form: Form::Llama3 { tied: true } };
+    pub const LSYNTH_B: Sizes = Sizes { n_layer: 3, d: 20, heads: 4, kv_heads: 2, dh: 6, f: 28, vocab: 48, context: 20, n_exp: 22528, gelu_log: 15, window: 0, local: 0, form: Form::Llama3 { tied: false } };
+    pub const LSYNTH_C: Sizes = Sizes { n_layer: 2, d: 10, heads: 4, kv_heads: 2, dh: 6, f: 14, vocab: 40, context: 16, n_exp: 48, gelu_log: 5, window: 0, local: 0, form: Form::Llama3 { tied: false } };
 
     #[test]
     fn the_models_hold_together() {
-        for (s, lt, lr) in [(SYNTH_A, 4, 3), (SYNTH_A, 2, 1), (SYNTH_B, 4, 3), (SYNTH_B, 1, 0), (SYNTH_C, 3, 1), (GEMMA3, 5, 4)] {
+        for (s, lt, lr) in [
+            (SYNTH_A, 4, 3),
+            (SYNTH_A, 2, 1),
+            (SYNTH_B, 4, 3),
+            (SYNTH_B, 1, 0),
+            (SYNTH_C, 3, 1),
+            (GEMMA3, 5, 4),
+            (LSYNTH_A, 4, 3),
+            (LSYNTH_B, 1, 0),
+            (LSYNTH_C, 3, 1),
+            (LLAMA32_1B, 5, 4),
+            (LLAMA31_8B, 5, 4),
+        ] {
             let m = model(s, Dims { log_t: lt, log_r: lr, log_e: 2 });
             assert_eq!(m.at.blocks.len(), s.n_layer);
             assert_eq!(m.circuit.products.len(), 2 + rp::COUNT * s.n_layer + 3);
@@ -743,14 +1004,25 @@ mod tests {
 
     #[test]
     fn r_holds_every_value_of_the_file_once() {
-        // The files' sizes as `wc -c` gives them: Gemma 3 270M's from `scripts/m10-setup.sh`, the synthetic models'
-        // of `tests/fixtures/`.
-        for (s, bytes) in [(GEMMA3, 273_120_524u64), (SYNTH_A, 167_268), (SYNTH_B, 170_760), (SYNTH_C, 5_668)] {
+        // The files' sizes as `wc -c` gives them: Gemma 3 270M's from `scripts/m10-setup.sh`, Llama 3.2 1B's from
+        // `scripts/m30-setup.sh`, the synthetic models' of `tests/fixtures/`; Llama 3.1 8B's as `SPEC-0005`, section
+        // 5.2, derives it.
+        for (s, bytes) in [
+            (GEMMA3, 273_120_524u64),
+            (SYNTH_A, 167_268),
+            (SYNTH_B, 170_760),
+            (SYNTH_C, 5_668),
+            (LLAMA32_1B, 1_239_057_356),
+            (LLAMA31_8B, 8_038_383_436),
+            (LSYNTH_A, 231_400),
+            (LSYNTH_B, 236_092),
+            (LSYNTH_C, 5_388),
+        ] {
             assert_eq!(file_bytes(&s), bytes, "{s:?}");
             let (wsegs, _, _) = weights_circuit(&s);
             let used: u64 = wsegs.iter().map(|g| 1u64 << g.log).sum();
             let (d, dh, f, h, g, v) = (s.d as u64, s.dh as u64, s.f as u64, s.heads as u64, s.kv_heads as u64, s.vocab as u64);
-            let int8 = s.n_layer as u64 * ((h + 2 * g) * dh * d + d * h * dh + 2 * f * d + d * f) + v * d;
+            let int8 = s.n_layer as u64 * ((h + 2 * g) * dh * d + d * h * dh + 2 * f * d + d * f) + (2 - s.tied() as u64) * v * d;
             // 16 words of header, then each value of the file once.
             assert_eq!(16 + (bytes - 64 - int8) / 4 + int8, used, "{s:?}");
         }
@@ -771,7 +1043,7 @@ mod tests {
             Gl2::small(x >> 32)
         };
         let mut checked = 0;
-        for (s, lt, lr) in [(GEMMA3, 5, 4), (SYNTH_A, 3, 2), (SYNTH_B, 4, 2)] {
+        for (s, lt, lr) in [(GEMMA3, 5, 4), (SYNTH_A, 3, 2), (SYNTH_B, 4, 2), (LLAMA32_1B, 5, 4), (LSYNTH_B, 4, 2)] {
             let m = model(s, Dims { log_t: lt, log_r: lr, log_e: 3 });
             for dom in &m.circuit.domains {
                 let ys: Vec<usize> = dom.inputs.iter().enumerate().filter(|(_, s)| matches!(s, Src::Y(_))).map(|(i, _)| i).collect();

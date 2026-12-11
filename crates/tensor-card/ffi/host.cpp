@@ -42,7 +42,7 @@ static_assert(sizeof(CardKind) == sizeof(Kind), "CardKind is card::Kind");
 extern "C" {
 
 // The tests of the relations (tests/relations.rs): Eval and Leaves of a kind at one point.
-void card_eval(u32 id, u32 bits, u64 a, u64 b, const u64* v, u32 n_in, const u64* coeff, u32 n_terms,
+void card_eval(u32 id, u32 bits, u64 a, u64 b, u64 c, const u64* v, u32 n_in, const u64* coeff, u32 n_terms,
                const u64* gamma, const u64* dpow, u64* out) {
     Gl2 vals[128], co[512], dp[MAX_COMPS];
     if (n_in > 128 || n_terms > 512) {
@@ -52,17 +52,17 @@ void card_eval(u32 id, u32 bits, u64 a, u64 b, const u64* v, u32 n_in, const u64
     for (u32 k = 0; k < n_in; k++) vals[k] = at(v, k);
     for (u32 k = 0; k < n_terms; k++) co[k] = at(coeff, k);
     for (u32 k = 0; k < MAX_COMPS; k++) dp[k] = at(dpow, k);
-    Kind kd{id, bits, a, b};
+    Kind kd{id, bits, a, b, c};
     put2(out, 0, eval(kd, vals, co, at(gamma, 0), dp));
 }
 
-u32 card_leaves(u32 id, u32 bits, u64 a, u64 b, const u64* v, u32 n_in, const u64* gamma, const u64* dpow,
+u32 card_leaves(u32 id, u32 bits, u64 a, u64 b, u64 c, const u64* v, u32 n_in, const u64* gamma, const u64* dpow,
                 u64* num, u64* den, u32 cap) {
     Gl2 vals[128], dp[MAX_COMPS], nn[128], dd[128];
     if (n_in > 128 || cap > 128) return ~0u;
     for (u32 k = 0; k < n_in; k++) vals[k] = at(v, k);
     for (u32 k = 0; k < MAX_COMPS; k++) dp[k] = at(dpow, k);
-    Kind kd{id, bits, a, b};
+    Kind kd{id, bits, a, b, c};
     u32 n = leaves(kd, vals, at(gamma, 0), dp, nn, dd);
     for (u32 k = 0; k < n && k < cap; k++) {
         put2(num, k, nn[k]);

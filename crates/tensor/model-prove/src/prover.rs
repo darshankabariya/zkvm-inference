@@ -765,8 +765,11 @@ impl Proof {
     }
 }
 
-/// `R` committed: what `tensor root` gives.
+/// `R` committed: what `tensor root` gives; from the weights file where `R` is read from it (milestone M30).
 pub fn commit_r<P: Perm16 + Default>(rd: &RData) -> Com {
+    if let Some(f) = &rd.file {
+        return commit::<P>(f);
+    }
     let lay = Layout::new(rd.wsegs.iter().enumerate().map(|(i, s)| (i, s.log)).collect());
     commit::<P>(&Whole { v: &rd.laid.vec, h: lay.h, cols: lay.cols })
 }
@@ -802,11 +805,20 @@ pub fn prove_with<P: Perm16 + Default + Sync, E: Engine>(p: &Prepared<impl State
     let tokens = p.tokens();
     let pubs = Publics { input: &tokens, reply: &p.reply };
     let cr = Reader::store(&p.cells, &p.locs);
-    let wr = Reader::laid(&rd.laid, &rd.locs);
+    let wr = rd.reader();
     let mut times = vec![(PHASES[0], commit_time)];
     let lay_r = circ.weights_layout();
-    let rsrc = Whole { v: &rd.laid.vec, h: lay_r.h, cols: lay_r.cols };
-    let (phases, parts) = prove_circuit_with(&mut cx, circ, &pubs, &cr, &wr, &p.y, &csrc, &com, &rsrc, rcom, params, eng);
+    // `R`'s opening reads its columns laid out, or made from the weights file (milestone M30).
+    let (phases, parts) = match &rd.file {
+        None => {
+            let rsrc = Whole { v: &rd.laid.vec, h: lay_r.h, cols: lay_r.cols };
+            prove_circuit_with(&mut cx, circ, &pubs, &cr, &wr, &p.y, &csrc, &com, &rsrc, rcom, params, eng)
+        }
+        Some(f) => {
+            assert_eq!((f.h(), f.cols()), (lay_r.h, lay_r.cols), "R's layout is the statement's");
+            prove_circuit_with(&mut cx, circ, &pubs, &cr, &wr, &p.y, &csrc, &com, f, rcom, params, eng)
+        }
+    };
     times.extend(phases);
     Proof { words: cx.w.words, marks: cx.w.marks, c, piece: params.piece, log_e, times, parts }
 }

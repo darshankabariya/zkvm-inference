@@ -136,8 +136,9 @@ impl Program {
         format!(
             "# The guest program that an accepted proof must be about: build B's verifier of a whole request,\n\
              # crates/tensor-model-guest (crates/tensor-model-verifier/src/program.rs), one program for every model a\n\
-             # description names, of GPT-2's template and, since milestone M29 (11 Dec 2026), of the rotated decoders' with\n\
-             # Gemma 3's operations. M28's program is at commit 72f5df1; M27's, recorded on 9 Dec 2026, at commit a7ec9be.\n\
+             # description names, of GPT-2's template and of the rotated decoders', in Gemma 3's form (milestone M29) and,\n\
+             # since milestone M30 (11 Dec 2026), in Llama 3's. M29's program is at commit 65cc899, M28's at 72f5df1;\n\
+             # M27's, recorded on 9 Dec 2026, at commit a7ec9be.\n\
              # elf_bytes, elf_sha256: its ELF file, programs/tensor-model-guest, as `tensor model-program` prints them.\n\
              # vkey_hash: SP1's hash of the program's verifying key, eight field elements in hexadecimal;\n\
              # vkey_bytes32: the same hash as SP1's own tools print it (`tensor model-program`, vkey=).\n\

@@ -15,14 +15,16 @@
 //!
 //! Milestone M29: the same, each table and each way, on the three synthetic models of Gemma 3's integers
 //! (`tests/fixtures/gemma3-synth-*.bin`, the rotated decoders' template, `tensor_model::rotary`) at the smallest
-//! piece and at the sides'. No security claim.
+//! piece and at the sides'; since milestone M30 also on the three of Llama 3's (`tests/fixtures/llama3-synth-*.bin`,
+//! the same template in Llama 3's form). No security claim.
 use intgemma3_model::{greedy as gemma3_greedy, Model as GModel};
+use intllama3_model::{greedy as llama3_greedy, Model as LModel};
 use intgpt2_model::{greedy, Direct, Model};
 use tensor_card::engine::{CardEngine, Lay};
 use tensor_card::{profile, Table};
 use tensor_model::circuit::PIECE_MAX;
 use tensor_model::desc::{gpt2_text, rotary_text};
-use tensor_model::rotary::Sizes as RSizes;
+use tensor_model::rotary::{Form, Sizes as RSizes};
 use tensor_model_prove::engine::Cpu;
 use tensor_model_prove::prover::{commit_r, prove_with, Params, Proof};
 use tensor_model_prove::witness::{prepare, prepare_with, sizes_of, Prepared, RData, Statement};
@@ -141,7 +143,45 @@ fn gemma3_sizes(gm: &GModel) -> RSizes {
         gelu_log: c.n_gelu.trailing_zeros(),
         window: c.window,
         local,
+        form: Form::Gemma3,
     }
+}
+
+/// The sizes of a synthetic model of Llama 3's integers from its file, as crates/tensor/model-prove's
+/// `tests/llama3.rs` takes them (`sizes_of`): no window, and whether the embedding is the head's.
+fn llama3_sizes(lm: &LModel) -> RSizes {
+    let c = &lm.w.cfg;
+    RSizes {
+        n_layer: c.n_layer,
+        d: c.n_embd,
+        heads: c.n_head,
+        kv_heads: c.n_kv_head,
+        dh: c.d_head,
+        f: c.d_mlp,
+        vocab: c.vocab,
+        context: c.n_ctx,
+        n_exp: c.n_exp,
+        gelu_log: c.n_silu.trailing_zeros(),
+        window: 0,
+        local: 0,
+        form: Form::Llama3 { tied: c.tied },
+    }
+}
+
+/// [`same`] for a model of Llama 3's integers (milestone M30), at the smallest piece and at the sides', with the
+/// description of a model of Llama 3's form at the file's sizes.
+fn same_llama3(bytes: &[u8], prompt: &[u32], r_len: usize, holds: &[Option<u32>], tables: &[(&'static str, &'static Table)],
+               ways: &[(&str, Lay, bool)]) -> usize {
+    let lm = LModel::new(bytes).expect("a valid model");
+    let desc = rotary_text("synthetic", &llama3_sizes(&lm)).into_bytes();
+    let rd = RData::llama3(bytes, &lm, &desc).expect("R");
+    let reply = llama3_greedy(&lm, prompt, r_len, &mut Direct).expect("the greedy reply");
+    let prepared = tensor_model_prove::rotary::prepare_llama(&lm, &rd, prompt, &reply).expect("the witness holds");
+    let recount = |eng: &mut CardEngine| {
+        tensor_model_prove::rotary::prepare_llama_with(&lm, &rd, prompt, &reply, None, eng).expect("the witness holds")
+    };
+    let pieces = [None, Some(sides_piece(&prepared))];
+    compare(&prepared, &rd, &recount, &pieces, holds, tables, ways, None)
 }
 
 /// [`same`] for a model of Gemma 3's integers (milestone M29), at the smallest piece and at the sides', with the
@@ -256,6 +296,23 @@ fn the_tables_passes_give_the_cpus_proof_on_the_synthetic_gemma3_models() {
         let bytes = fixture(file);
         let vocab = GModel::new(&bytes).expect("a valid fixture").w.cfg.vocab;
         n += same_gemma3(&bytes, &tokens(p, vocab), r, &[None, Some(2)], &tables(), &WAYS);
+    }
+    assert_eq!(n, requests.len() * 2 * 2 * WAYS.len() * tables().len(), "every request, piece, hold, table and way compared");
+}
+
+/// Milestone M30: the synthetic models of Llama 3's integers, whose statement takes three kinds of the rotated
+/// decoders with Llama 3's parameters (`card_kind` 14, 17 and 19: the residual's bound, the rotation's offset), the
+/// embedding tied to the head and not: each at the smallest piece and at the sides', the batching streamed for one
+/// round and for most.
+#[test]
+fn the_tables_passes_give_the_cpus_proof_on_the_synthetic_llama3_models() {
+    let _turn = turn();
+    let mut n = 0;
+    let requests = [("llama3-synth-a.bin", 4, 4), ("llama3-synth-b.bin", 8, 8), ("llama3-synth-b.bin", 1, 1), ("llama3-synth-c.bin", 12, 4)];
+    for (file, p, r) in requests {
+        let bytes = fixture(file);
+        let vocab = LModel::new(&bytes).expect("a valid fixture").w.cfg.vocab;
+        n += same_llama3(&bytes, &tokens(p, vocab), r, &[None, Some(2)], &tables(), &WAYS);
     }
     assert_eq!(n, requests.len() * 2 * 2 * WAYS.len() * tables().len(), "every request, piece, hold, table and way compared");
 }

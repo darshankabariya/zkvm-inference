@@ -42,6 +42,8 @@ pub const PIECE_MSG: &str = "proof reader: the piece is above 2^28 or below a lo
 pub const SEMANTICS_MSG: &str = "the claim: the semantics identifier is not intgpt2-v1";
 /// The same, for a model of the rotated decoders' template (milestone M29).
 pub const SEMANTICS_ROTARY_MSG: &str = "the claim: the semantics identifier is not intgemma3-v1";
+/// The same, for a model of the rotated decoders' template in Llama 3's form (milestone M30).
+pub const SEMANTICS_LLAMA_MSG: &str = "the claim: the semantics identifier is not intllama3-v1";
 pub const ONE_MSG: &str = "the claim: this build proves one request";
 pub const SHAPE_MSG: &str = "the claim: the prompt and the reply are not of this build's sizes";
 pub const TOKEN_MSG: &str = "the claim: a token is not below the vocabulary's size";
@@ -501,7 +503,10 @@ pub fn verify_described<P: Perm16 + Default>(description: &[u8], claim_bytes: &[
     let c = rd.digest();
     let dims = match tpl {
         Template::Gpt2(s) => dims_of_claim(&claim, &s, log_e as u32),
-        Template::Rotary(s) => dims_of(&claim, rotary::SEMANTICS, SEMANTICS_ROTARY_MSG, s.max_log_t(), s.vocab, log_e as u32),
+        Template::Rotary(s) => {
+            let msg = if s.llama() { SEMANTICS_LLAMA_MSG } else { SEMANTICS_ROTARY_MSG };
+            dims_of(&claim, s.semantics(), msg, s.max_log_t(), s.vocab, log_e as u32)
+        }
     }
     .unwrap_or_else(|m| panic!("{}", m));
     let q = &claim.requests[0];

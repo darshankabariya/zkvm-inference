@@ -1,6 +1,15 @@
 # Roadmap
 
-**Last reviewed: 11 Dec 2026**, after part 1 of item 23 (milestone M29), set by the maintainer that day in three
+**Last reviewed: 11 Dec 2026**, after part 2 of item 23 (milestone M30): Llama 3.2 1B through build B's general prover
+on the laptop's CPU, with integers of its own (`SPEC-0005`, a draft) whose fidelity was measured first, 96.88 %
+top-token agreement with the float model; the rotated template in Llama 3's form, `R`'s values read from the mapped
+weights file, one guest program for every model. Its request of 16 + 16 tokens was proved in 208.236 s and verified,
+natively and in SP1's executor; GPT-2 124M stayed within the stop rule, in 1.0031 times the build before's time, its
+proofs the same bytes (derived). Its full request, like Gemma 3 270M's, is for a rented card, after the short request
+on the laptop. Next: part 3 of item 23, Llama 3.1 8B; then, as before, items 3 and 5.
+Llama 3.2 1B and Llama 3.1 8B are Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community License
+Agreements; `scripts/m30-setup.sh` downloads them, and whoever runs that script is bound by them. Before that, the same
+day, part 1 of item 23 (milestone M29), set by the maintainer that day in three
 parts as the second stage of their plan for build B: Gemma 3 270M through build B's general prover on the laptop's
 CPU, its operations as modules of the library, one guest program for both models. Its request of 16 + 16 tokens was
 proved and verified, natively and in SP1's executor; GPT-2 124M stayed within the stop rule, in 0.973 times the build
@@ -516,8 +525,16 @@ window's, made only on a request longer than the window; GPT-2 124M within 5 % o
 same bytes. The full request was not run: its derived peak, 15.9 GiB of footprint, fits the laptop only with its
 other programs closed. Gemma 3 270M is Google's model, released under the Gemma Terms of Use
 (https://ai.google.dev/gemma/terms); `scripts/m10-setup.sh` downloads it, and whoever runs that script is bound by
-them. Llama 3.2 1B and Llama 3.1 8B are Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community License
-Agreements.
+them. **Part 2, Llama 3.2 1B (M30): done, 11 Dec 2026, on the laptop**
+([`research/runs/M30-llama3.md`](../research/runs/M30-llama3.md),
+[`research/runs/M30-general.md`](../research/runs/M30-general.md)): `SPEC-0005`'s integers, a draft, with their
+converter and forward passes, the integer model's top token the float model's at 96.88 % of the prompts' positions;
+the rotated template in Llama 3's form; `R`'s values read from the mapped weights file, the proof the same bytes; the
+context's bound the one M29 set, below 2^30, with its reason. Its request of 16 + 16 tokens proved in 208.236 s,
+verified natively and in SP1's executor for 157,719,700 PGU (measured), 53 tamper cases refused; GPT-2 124M within 5 %
+of the build before, its proofs the same bytes. The full request is for a rented card, after the short request on
+the laptop, as GPT-2 124M's was; it was not run on the laptop's CPU. Llama 3.2 1B and Llama 3.1 8B are Meta's models,
+released under Meta's Llama 3.2 and Llama 3.1 Community License Agreements.
 - *Goal:* the three models of `descriptions/` proved through the library, each by its description and the
   operations it needs, built as modules, with no prover, guest or verifier of its own; GPT-2 124M as it is.
 - *Exit test, each part:* the model's operations as modules of the library, each with its kinds of relation
@@ -620,8 +637,8 @@ research/runs/M27-h200.md`), one run on one machine.
   need SP1's permutation written for the card, a second implementation of it.
 - *Tuned serving on the H200:* the serving set-up was vLLM's defaults, and the GPU was 33.1 % in use on average over
   the serving run's samples (derived). A tuned set-up could serve faster, which would raise the multiple.
-- *Gemma 3 270M with build B on a card:* its operations are built and proved on the laptop's CPU (item 23, part 1);
-  its requests on a card, and the rental, are stage 2b's.
+- *Gemma 3 270M and Llama 3.2 1B with build B on a card:* their operations are built and proved on the laptop's CPU
+  (item 23, parts 1 and 2); their requests on a card, and the rental, are stage 2b's.
 - *Larger models:* item 10.
 
 Smaller items, not scheduled, each with its reason in the record named:
@@ -643,7 +660,7 @@ Smaller items, not scheduled, each with its reason in the record named:
 
 Nothing yet.
 
-## Done: milestones M0 to M29
+## Done: milestones M0 to M30
 
 The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`); see
 [`BUILD-PLAN.md`](BUILD-PLAN.md). Results are in [`RESULTS.md`](../RESULTS.md).
@@ -680,6 +697,7 @@ The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`)
 | M26 | The Merkle trees made many states of SP1's permutation to a call, and the witness's products by `crates/model`'s rows: the full request proved on one L40S and on one H200, each also with the trees a state at a time (item 20) | in a private copy | [`M26-card.md`](../research/runs/M26-card.md), [`M26-h200.md`](../research/runs/M26-h200.md) |
 | M28 | One prover for many models: an operation library, a model's description, one guest program for every model, `R` made by streaming and saved; GPT-2 124M through them, its time and gas within 5 % of before (item 22) | the pull request of branch `general-prover-2026-12-11` | [`M28-general.md`](../research/runs/M28-general.md), [`M28-compare.md`](../research/runs/M28-compare.md) |
 | M29 | Gemma 3 270M through the library: its operations as modules of a second template, one guest program for both models; its request of 16 + 16 tokens proved on the laptop's CPU, verified natively and in SP1's executor; GPT-2 124M within 5 % of before (item 23, part 1) | the pull request of branch `gemma3-general-2026-12-11` | [`M29-gemma3.md`](../research/runs/M29-gemma3.md), [`M29-general.md`](../research/runs/M29-general.md) |
+| M30 | Llama 3.2 1B through the library: `SPEC-0005`'s integers and their fidelity; the rotated template in Llama 3's form, `R`'s values read from the mapped weights file, one guest program for every model; its request of 16 + 16 tokens proved on the laptop's CPU, verified natively and in SP1's executor; GPT-2 124M within 5 % of before (item 23, part 2) | the pull request of branch `llama3-1b-2026-12-11` | [`M30-llama3.md`](../research/runs/M30-llama3.md), [`M30-general.md`](../research/runs/M30-general.md) |
 | M27 | The witness's cells copied to their columns a run at a time, their memory taken as zeros: the full request proved on one L40S and on one H200, with serving measured on the H200's machine (item 20) | in a private copy | [`M27-card.md`](../research/runs/M27-card.md), [`M27-h200.md`](../research/runs/M27-h200.md) |
 
 Also: #1 split research from planning; #14 the README made a short overview; #28 the README written for strangers

@@ -9,16 +9,19 @@
 //!
 //! Milestone M29 adds the kinds of the decoders whose queries and keys are rotated ([`crate::rotary`]), with
 //! `SPEC-0004`'s integers (integer Gemma 3): the residual's bound 2^26 - 1, RMSNorm, the norms on the queries and
-//! keys, the rotation, the norms after each half block, the gated MLP.
+//! keys, the rotation, the norms after each half block, the gated MLP. Milestone M30 gives three of them the
+//! constants in which `SPEC-0005`'s integers (integer Llama 3) differ: the embedding's and RMSNorm's residual bound
+//! (2^24 - 1, GPT-2's), and the rotation's input offset (Llama's queries and keys are product 1's values clamped as
+//! GPT-2's, stored plus their bound: tensor-full's `Qkv`). With Gemma's constants each relation is M29's.
 //!
 //! | Domain | Indices | Cells an index | Kind | What it shows |
 //! |---|---|---|---|---|
-//! | `embed` | `(j, t)` | 10 | `GEmbed` | `rshr(HEAD_W[k][j] EMB_M[k] EMB_C[j], EMB_K) + EMB_B[j]` and its clamp to 2^26 - 1 |
+//! | `embed` | `(j, t)` | 10 | `GEmbed` | `rshr(E[k][j] EMB_M[k] EMB_C[j], EMB_K) + EMB_B[j]` and its clamp to the residual's bound (`E` is `HEAD_W`, or Llama's `EMB_W` where it is not tied) |
 //! | `n1 rows`, `n3 rows`, `head rows` | `(t)` | 77 | `NormRow` | Quantise's row ([`qrow`]), then RMSNorm's: `floor(ss / n) + eps`, its scale, square root and reciprocal ([`rms`]) |
-//! | `n1`, `n3`, `fln` | `(j, t)` | 20 | `NormEl` | `x^2`, `m = rshr(x inv, 38 - h)`, `o = rshr(m G, 20)`, Quantise of `o` |
+//! | `n1`, `n3`, `fln` | `(j, t)` | 20 | `NormEl` | `x^2`, `m = rshr(x inv, 38 - h)`, `o = rshr(m G, 20)`, Quantise of `o`; `x` the residual's two cells less its bound |
 //! | `q`, `k` | `(i, b, t, h)` | 22 | `QkPre` | product 1's rounding, the clamp to 2^26 - 1, the head's RMSNorm of it: `o` |
 //! | `q rows`, `k rows`, `r1 rows`, `r2 rows` | `(t, h)`, `(t)` | 44 | `StatRow` | RMSNorm's row alone ([`rms`]) |
-//! | `q rot`, `k rot` | `(i, t, h, b)` | 7 | `Rot` | the rotation of the pair `(o[i], o[half + i])` by the angle of `(t, i)`, the head's shift and the clamp |
+//! | `q rot`, `k rot` | `(i, t, h, b)` | 7 | `Rot` | the rotation of the pair `(o[i], o[half + i])` by the angle of `(t, i)`, the head's shift and the clamp; `o` its input less the offset |
 //! | `r1`, `r2` | `(j, t)` | 31 | `PostResid` | a product's rounding, the clamp to 2^26 - 1, RMSNorm with its gain, `rshr(., 12)` added to the residual, the clamp |
 //! | `mlp` | `(i, t)` | 36 | `Gated` | product 5's two halves: GELU of the first (clamped to 2^24) times the second (clamped to 2^24 - 1), `rshr(., 12)`, Quantise |
 //!
@@ -281,15 +284,17 @@ pub enum Kind {
     Embed,
     Logits,
     /// The decoders with rotated queries and keys (milestone M29, `SPEC-0004`'s integers): the embedding with its
-    /// bias, RMSNorm's rows (with Quantise's, of `n` entries; or alone), its elements with Quantise, a query or key
-    /// before its rotation, the rotation (its clamp's bound, the block's `LOCAL` and the model's window), an
-    /// addition to the residual after a norm, the gated MLP.
-    GEmbed,
+    /// bias (and the residual's bound `res`), RMSNorm's rows (with Quantise's, of `n` entries; or alone), its
+    /// elements with Quantise (of a residual of bound `res`), a query or key before its rotation, the rotation (its
+    /// clamp's bound, the block's `LOCAL`, the header's word that the description fixes, and the offset of its
+    /// input), an addition to the residual after a norm, the gated MLP. Gemma 3's `res` is 2^26 - 1 and its offset
+    /// 0; Llama 3's (milestone M30, `SPEC-0005`) 2^24 - 1 and the queries' and keys' bound.
+    GEmbed { res: u64 },
     NormRow { n: u64, bits: u32 },
     StatRow { n: u64 },
-    NormEl { bits: u32 },
+    NormEl { bits: u32, res: u64 },
     QkPre,
-    Rot { bound: u64, local: u64, window: u64 },
+    Rot { bound: u64, local: u64, window: u64, offset: u64 },
     PostResid,
     Gated { bits: u32, half_gelu: u64 },
 }
@@ -390,10 +395,10 @@ impl Relations for Kind {
                 t.range_c(16, v[D0]);
                 t.range_c(16, v[D1]);
             }
-            Kind::GEmbed => {
+            Kind::GEmbed { res } => {
                 use emb::*;
                 let e = round(t, &v[U..U + 5], &row13(v, G), v[Y1].mul(v[Y2]).mul(v[C])).out;
-                clamp_wide(t, e.add(v[BIAS]), &v[E0..E0 + 4], v[F], g::RES_MAX);
+                clamp_wide(t, e.add(v[BIAS]), &v[E0..E0 + 4], v[F], res);
             }
             Kind::NormRow { n, bits } => {
                 use nrow::*;
@@ -404,9 +409,9 @@ impl Relations for Kind {
                 use strow::*;
                 rms_row(t, v, RMS, n, v[SDSQ], v[EPS]);
             }
-            Kind::NormEl { bits } => {
+            Kind::NormEl { bits, res } => {
                 use nel::*;
-                let x = v[X0].add(c(1 << 16).mul(v[X1])).sub(c(g::RES_MAX));
+                let x = v[X0].add(c(1 << 16).mul(v[X1])).sub(c(res));
                 t.rel(v[DSQ].sub(x.mul(x)));
                 let o = rms_el(t, v, x, U1, U2, GL, v[INV], v[GAIN]);
                 quantise(t, o, &v[UQ..UQ + 5], &row13(v, GQ), v[CELL], v[F], v[MARK], v[MV], bits);
@@ -419,10 +424,11 @@ impl Relations for Kind {
                 let o = rms_el(t, v, x, U1, U2, GL, v[INV], v[GAIN]);
                 t.rel(v[O].sub(o));
             }
-            Kind::Rot { bound, local, window } => {
+            Kind::Rot { bound, local, window, offset } => {
                 use rot::*;
-                // The first half `o[i] C - o[half + i] S`, the second `o[half + i] C + o[i] S` (`SPEC-0004`, 4.6).
-                let (a, b, cs, sn, lo) = (v[OLO], v[OHI], v[COS], v[SIN], v[LO]);
+                // The first half `o[i] C - o[half + i] S`, the second `o[half + i] C + o[i] S` (`SPEC-0004`, 4.6;
+                // `SPEC-0005`, 4.6), `o` the input less its offset.
+                let (a, b, cs, sn, lo) = (v[OLO].sub(c(offset)), v[OHI].sub(c(offset)), v[COS], v[SIN], v[LO]);
                 let first = a.mul(cs).sub(b.mul(sn));
                 let second = b.mul(cs).add(a.mul(sn));
                 let r = round(t, &v[U..U + 5], &row13(v, GS), lo.mul(first).add(Gl2::ONE.sub(lo).mul(second))).out;

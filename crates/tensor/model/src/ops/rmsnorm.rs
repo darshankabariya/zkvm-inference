@@ -13,6 +13,10 @@
 //!
 //! Tables: range, small. The final norm reads the residual at the positions before each reply token through the
 //! head's product of the shift of positions ([`super::head::r_shift_product`]).
+//!
+//! Llama 3 (milestone M30, `SPEC-0005`, section 4.3): RMSNorm without the gain's offset one (the gain is the file's
+//! either way), its input a residual within 2^24 - 1 (`NormEl`'s `res`); no norms on the queries and keys or after a
+//! half block.
 use alloc::vec::Vec;
 use tensor_full::block::{qrow, ROW};
 
@@ -71,7 +75,7 @@ pub fn r_block(cx: &mut Rx, l: usize, dr: usize, de: usize, x: Stream, k: usize,
     i.extend(of(&cr, qrow::G, ROW, &row_d));
     i.push(Src::W(gain, span(0, dl)));
     let inside = cx.below(0, cx.s.d);
-    cx.add(rd::NAMES[de], el, 6, Kind::NormEl { bits: cx.s.bits_d() }, i, inside);
+    cx.add(rd::NAMES[de], el, 6, Kind::NormEl { bits: cx.s.bits_d(), res: cx.s.res_max() }, i, inside);
 }
 
 /// Block `l`'s queries (or keys) before their rotation: product 1's part requantised with `ATTN_M`'s part (a view at
@@ -121,5 +125,5 @@ pub fn final_norm(cx: &mut Rx) {
     i.extend(of(&ch, qrow::G, ROW, &row_h));
     i.push(Src::W(cx.w.nf_g, span(0, dl)));
     let inside = cx.below(0, cx.s.d);
-    cx.add("fln", hrl, 6, Kind::NormEl { bits: cx.s.bits_d() }, i, inside);
+    cx.add("fln", hrl, 6, Kind::NormEl { bits: cx.s.bits_d(), res: cx.s.res_max() }, i, inside);
 }

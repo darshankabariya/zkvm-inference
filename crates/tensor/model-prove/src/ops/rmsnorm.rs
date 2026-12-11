@@ -1,7 +1,7 @@
 //! RMSNorm's witness (`tensor_model::ops::rmsnorm`, milestone M29): a row's `floor(ss / n) + eps`, its scale, square
 //! root and reciprocal, each element normalised and scaled by its gain, with Quantise after it or not; and the norms
 //! on the queries and keys, a head's entries a row. `SPEC-0004`, section 4.3, as crates/gemma3's `rms_norm`.
-use intgemma3_model::Model as GModel;
+use crate::rotary::RW;
 use intgpt2_model::prim::{bitlen, isqrt};
 use tensor_full::block::lnrow;
 use tensor_model::kinds::{g, nel, nrow, qk, rms, strow};
@@ -98,11 +98,12 @@ pub(crate) fn norm(w: &mut Wr, dr: usize, de: usize, d: usize, dl: u32, bits: u3
 /// `y` (rows of `r1`) at the heads' entries, requantised by `ATTN_M` with the rows' shifts `s1`, clamped to
 /// `RN_MAX`, and normalised over each head's entries with `QN_G` (`KN_G`). Returns the norm's outputs, head after
 /// head, each `T` rows of `d_head`.
-pub(crate) fn qk(w: &mut Wr, tm: &RModel, gm: &GModel, l: usize, keys: bool, y: &[i64], s1: &[u32]) -> Vec<i64> {
+pub(crate) fn qk(w: &mut Wr, tm: &RModel, rw: &RW, l: usize, keys: bool, y: &[i64], s1: &[u32]) -> Vec<i64> {
     let s = &tm.sizes;
-    let layer = &gm.w.layers[l];
+    let layer = &rw.layers[l];
     let dm = &tm.at.blocks[l];
-    let (n_h, first, de, dr, nm) = if keys { (s.kv_heads, s.heads, rd::K, rd::KR, &layer.kn) } else { (s.heads, 0, rd::Q, rd::QR, &layer.qn) };
+    let (n_h, first, de, dr, nm) = if keys { (s.kv_heads, s.heads, rd::K, rd::KR, layer.kn) } else { (s.heads, 0, rd::Q, rd::QR, layer.qn) };
+    let nm = nm.expect("Gemma 3's norms on the queries and keys");
     let lt = tm.dims.log_t;
     let (tn, dh, half, hf) = (1usize << lt, s.dh, s.half(), s.hf_log());
     let (ci, r1) = (hf + 1, (s.heads + 2 * s.kv_heads) * dh);

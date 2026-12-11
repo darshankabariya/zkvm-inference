@@ -213,7 +213,9 @@ VM), each with its result; the internal milestone numbers stay in planning and r
 "Milestone M10" and "Milestone M11").
 
 - **The model.** Gemma 3 270M was chosen over SmolLM2-135M, Qwen2.5-0.5B and Llama 3.2 1B (pull request #19,
-  closed). Its terms of use are gated on Hugging Face; no access token is printed, tracked or copied.
+  closed). Its terms of use are gated on Hugging Face; no access token is printed, tracked or copied. Llama 3.2 1B
+  is Meta's model, released under Meta's Llama 3.2 Community License Agreement; `scripts/m30-setup.sh` downloads it
+  from Meta's repository, and whoever runs that script is bound by it.
 - **The model's files.** The access form of `google/gemma-3-270m` had not been approved when M10 ran, so
   `scripts/m10-setup.sh` takes `model.safetensors` and `tokenizer.model` from the copy `unsloth/gemma-3-270m`,
   which has no form, and stops unless each one's SHA-256 is the one Hugging Face publishes for Google's repository

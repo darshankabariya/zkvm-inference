@@ -1,7 +1,9 @@
 # 05. Open questions
 
 What is assumed, unknown or unverified as of 24 Nov 2026. Each item says what would settle it. When one is
-settled, move it to `research/log.md` with the result and update the documents that depended on it.
+settled, move it to `research/log.md` with the result and update the documents that depended on it. The Llama
+request is Llama 3.1 8B's, Meta's model, released under Meta's Llama 3.1 Community License Agreement;
+`scripts/m30-setup.sh` downloads it from Meta's repository, and whoever runs that script is bound by it.
 Milestone M0 (21 Nov 2026) settled Q18 for SP1 and gave first measurements for Q2 and Q3; they are in
 "What milestone M0 measured" below. The reading for Q18 also left one thing open for milestone M5, a limit
 in NVIDIA's driver licence on GeForce cards; it is in the same place. Milestone M1 (22 Nov 2026) settled

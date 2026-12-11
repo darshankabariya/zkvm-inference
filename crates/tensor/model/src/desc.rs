@@ -155,7 +155,8 @@ impl Op {
 pub enum Template {
     /// GPT-2's decoder, `intgpt2-v1` ([`crate::gpt2`]).
     Gpt2(Sizes),
-    /// The decoders whose queries and keys are rotated, `intgemma3-v1` ([`crate::rotary`]).
+    /// The decoders whose queries and keys are rotated, `intgemma3-v1` or, since milestone M30, `intllama3-v1`
+    /// ([`crate::rotary`]; the sizes' form says which).
     Rotary(rotary::Sizes),
 }
 
@@ -547,6 +548,65 @@ impl<'a> Desc<'a> {
             gelu_log: n_gelu.trailing_zeros(),
             window: *window,
             local: layers.iter().fold(0u64, |a, &l| a | 1 << l),
+            form: rotary::Form::Gemma3,
+        };
+        if !s.in_range() {
+            return Err("the description: the sizes are out of range".into());
+        }
+        Ok(s)
+    }
+
+    /// What the template of the rotated decoders lacks to prove a model of Llama 3's integers (milestone M30): the
+    /// operations not in it, then the forms of its operations that only Llama 3's are built in. Empty for Llama 3's
+    /// decoders, tied or not.
+    pub fn llama_missing(&self) -> Vec<&'static str> {
+        let (ops, beyond) = self.ops();
+        let mut out: Vec<&'static str> = ops.iter().filter(|o| !o.in_rotary()).map(|o| o.name()).collect();
+        out.extend(beyond);
+        let forms = [
+            (self.semantics != core::str::from_utf8(rotary::LLAMA3_SEMANTICS).ok(), "an integer semantics other than intllama3-v1"),
+            (self.embedding_scale.is_some(), "a scaled embedding"),
+            (self.attention_bias != Bias::None || self.mlp_bias, "a linear layer with a bias"),
+            (self.norm == Norm::RmsNorm { offset_one: true }, "RMSNorm with the gain's offset one"),
+            (self.qk_norm, "norms on the queries and keys"),
+            (self.post_norms, "norms after the attention and the MLP"),
+            (!self.gated, "an MLP that is not gated"),
+            (self.activation != Act::Silu, "an activation other than SiLU"),
+            (self.rotation.is_some_and(|(rule, _)| rule != "llama3"), "a rotation other than Llama 3's"),
+            (self.rotation.is_none(), "no rotation"),
+            (self.window.is_some(), "a sliding window"),
+        ];
+        out.extend(forms.iter().filter(|(lacks, _)| *lacks).map(|(_, name)| *name));
+        out
+    }
+
+    /// The sizes of a model of Llama 3's integers, in the rotated decoders' template (milestone M30); the reason this
+    /// build cannot prove it otherwise.
+    pub fn llama_sizes(&self) -> Result<rotary::Sizes, String> {
+        let missing = self.llama_missing();
+        if !missing.is_empty() {
+            return Err(format!("the description: this program does not prove {}", missing.join(", ")));
+        }
+        let (Some(n_exp), Some(n_act)) = (self.exp_table, self.activation_table) else {
+            return Err("the description: the tables' sizes are not given".into());
+        };
+        if !n_act.is_power_of_two() {
+            return Err("the description: the activation table's entries are not a power of two".into());
+        }
+        let s = rotary::Sizes {
+            n_layer: self.layers,
+            d: self.width,
+            heads: self.heads,
+            kv_heads: self.kv_heads,
+            dh: self.head_size,
+            f: self.mlp_width,
+            vocab: self.vocab,
+            context: self.context,
+            n_exp,
+            gelu_log: n_act.trailing_zeros(),
+            window: 0,
+            local: 0,
+            form: rotary::Form::Llama3 { tied: self.tied },
         };
         if !s.in_range() {
             return Err("the description: the sizes are out of range".into());
@@ -561,6 +621,7 @@ impl<'a> Desc<'a> {
         match self.semantics {
             Some(s) if s.as_bytes() == SEMANTICS => self.gpt2_sizes().map(Template::Gpt2),
             Some(s) if s.as_bytes() == rotary::SEMANTICS => self.rotary_sizes().map(Template::Rotary),
+            Some(s) if s.as_bytes() == rotary::LLAMA3_SEMANTICS => self.llama_sizes().map(Template::Rotary),
             Some(s) => Err(format!("the description: this program does not prove the integer semantics {s}")),
             None => Err("the description: this program does not prove a model without integer semantics".into()),
         }
@@ -607,10 +668,17 @@ pub fn gpt2_text(model: &str, s: &Sizes) -> String {
     t
 }
 
+/// The rotation line of the descriptions of the tests' synthetic models of Llama 3's integers: Llama 3.2 1B's.
+pub const LLAMA_ROTATION: &str = "llama3 500000.0 factor 32.0 low 1.0 high 4.0 original 8192";
+
 /// The description of a model of the rotated decoders' template with Gemma 3's integers, of sizes `s`, named
 /// `model`, without comments (milestone M29): what `convert/intgpt2/describe.py` writes after its comments for Gemma
-/// 3's `config.json` of these sizes, and the description of the tests' synthetic models.
+/// 3's `config.json` of these sizes, and the description of the tests' synthetic models. For sizes of Llama 3's
+/// form, [`llama_text`] with [`LLAMA_ROTATION`].
 pub fn rotary_text(model: &str, s: &rotary::Sizes) -> String {
+    if s.llama() {
+        return llama_text(model, s, LLAMA_ROTATION);
+    }
     let mut t = String::new();
     let mut put = |k: &str, v: String| {
         t.push_str(k);
@@ -644,6 +712,46 @@ pub fn rotary_text(model: &str, s: &rotary::Sizes) -> String {
     put("mlp", "gated".into());
     put("mlp-bias", "no".into());
     put("activation", "gelu-tanh".into());
+    put("softcap", "none".into());
+    t
+}
+
+/// The description of a model of Llama 3's integers of sizes `s`, named `model`, its rotation's line `rotation`,
+/// without comments (milestone M30): what `convert/intgpt2/describe.py` writes after its comments for a Llama 3
+/// `config.json` of these sizes.
+pub fn llama_text(model: &str, s: &rotary::Sizes, rotation: &str) -> String {
+    let mut t = String::new();
+    let mut put = |k: &str, v: String| {
+        t.push_str(k);
+        t.push(' ');
+        t.push_str(&v);
+        t.push('\n');
+    };
+    put("format", "1".into());
+    put("model", model.into());
+    put("semantics", String::from_utf8_lossy(rotary::LLAMA3_SEMANTICS).into());
+    put("layers", format!("{}", s.n_layer));
+    put("width", format!("{}", s.d));
+    put("heads", format!("{}", s.heads));
+    put("kv-heads", format!("{}", s.kv_heads));
+    put("head-size", format!("{}", s.dh));
+    put("mlp-width", format!("{}", s.f));
+    put("vocab", format!("{}", s.vocab));
+    put("context", format!("{}", s.context));
+    put("exp-table", format!("{}", s.n_exp));
+    put("activation-table", format!("{}", 1usize << s.gelu_log));
+    put("embedding", if s.tied() { "tied" } else { "untied" }.into());
+    put("positions", "none".into());
+    put("norm", "rmsnorm".into());
+    put("norm-eps", "1e-05".into());
+    put("attention-bias", "none".into());
+    put("qk-norm", "none".into());
+    put("rotation", rotation.into());
+    put("window", "none".into());
+    put("post-norms", "none".into());
+    put("mlp", "gated".into());
+    put("mlp-bias", "no".into());
+    put("activation", "silu".into());
     put("softcap", "none".into());
     t
 }
@@ -691,14 +799,18 @@ mod tests {
             let refused = d.gpt2_sizes().expect_err("not GPT-2's decoder");
             assert!(refused.starts_with("the description: this program does not prove RMSNorm"), "{file}: {refused}");
         }
-        // Gemma 3 270M is the rotated decoders' (milestone M29); the Llamas have no integer semantics yet.
+        // Gemma 3 270M is the rotated decoders' (milestone M29); the Llamas the same template in Llama 3's form
+        // (milestone M30), each with its rotation's rule as config.json gives it.
         let d = read("gemma-3-270m.txt");
         assert_eq!(Desc::parse(&d).and_then(|d| d.template()), Ok(Template::Rotary(rotary::GEMMA3)));
         assert_eq!(without_comments(&d), rotary_text("gemma-3-270m", &rotary::GEMMA3));
-        for file in ["llama-3.2-1b.txt", "llama-3.1-8b.txt"] {
+        for (file, name, s, rotation) in [
+            ("llama-3.2-1b.txt", "llama-3.2-1b", rotary::LLAMA32_1B, LLAMA_ROTATION),
+            ("llama-3.1-8b.txt", "llama-3.1-8b", rotary::LLAMA31_8B, "llama3 500000.0 factor 8.0 low 1.0 high 4.0 original 8192"),
+        ] {
             let b = read(file);
-            let refused = Desc::parse(&b).and_then(|d| d.template()).expect_err(file);
-            assert_eq!(refused, "the description: this program does not prove a model without integer semantics", "{file}");
+            assert_eq!(Desc::parse(&b).and_then(|d| d.template()), Ok(Template::Rotary(s)), "{file}");
+            assert_eq!(without_comments(&b), llama_text(name, &s, rotation), "{file}");
         }
     }
 

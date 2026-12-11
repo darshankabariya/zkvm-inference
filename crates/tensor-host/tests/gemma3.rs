@@ -47,6 +47,7 @@ async fn a_gemma3_request_is_accepted_and_each_case_refused_for_its_reason() {
         gelu_log: c.n_gelu.trailing_zeros(),
         window: c.window,
         local,
+        form: tensor_model::rotary::Form::Gemma3,
     };
     let desc = rotary_text("synthetic", &sizes).into_bytes();
     let mut rd = RData::gemma3(&bytes, &model, &desc).expect("R");

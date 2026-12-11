@@ -392,36 +392,63 @@ impl Store {
     }
 }
 
+/// `R`'s values made from the weights file when they are read, never laid out (milestone M30): an array's entry
+/// at its index, and a segment of `R`.
+pub trait FromFile: Sync {
+    /// Array `c` at index `i`, a place inside its boxes.
+    fn value(&self, c: usize, i: usize) -> Gl;
+    /// Segment `s`, as it would be laid out.
+    fn segment(&self, s: usize) -> Vec<Gl>;
+}
+
 /// Reads columns, the request's or `R`'s: each segment's values and each column's places.
 pub struct Reader<'a> {
     pub segs: Vec<&'a [Gl]>,
     pub locs: &'a [Locator],
+    /// `R`'s values from the mapped weights file where they are not laid out (milestone M30): `segs` is then empty.
+    pub file: Option<&'a dyn FromFile>,
 }
 
 impl<'a> Reader<'a> {
     /// From segments held one by one.
     pub fn of(segs: &'a [Vec<Gl>], locs: &'a [Locator]) -> Reader<'a> {
-        Reader { segs: segs.iter().map(|v| &v[..]).collect(), locs }
+        Reader { segs: segs.iter().map(|v| &v[..]).collect(), locs, file: None }
     }
     /// From a vector laid out.
     pub fn laid(laid: &'a Laid, locs: &'a [Locator]) -> Reader<'a> {
-        Reader { segs: (0..laid.off.len()).map(|s| laid.seg(s)).collect(), locs }
+        Reader { segs: (0..laid.off.len()).map(|s| laid.seg(s)).collect(), locs, file: None }
     }
     /// From a store's segments.
     pub fn store(store: &'a Store, locs: &'a [Locator]) -> Reader<'a> {
-        Reader { segs: (0..store.len()).map(|s| store.seg(s)).collect(), locs }
+        Reader { segs: (0..store.len()).map(|s| store.seg(s)).collect(), locs, file: None }
+    }
+    /// From the weights file, `R`'s values made when they are read (milestone M30).
+    pub fn file(file: &'a dyn FromFile, locs: &'a [Locator]) -> Reader<'a> {
+        Reader { segs: Vec::new(), locs, file: Some(file) }
     }
     /// Column `c` at place `i`.
     #[inline(always)]
     pub fn get(&self, c: usize, i: usize) -> Gl {
         match self.locs[c].find(i) {
-            Some((s, at)) => self.segs[s][at],
+            Some((s, at)) => match self.file {
+                None => self.segs[s][at],
+                Some(f) => f.value(c, i),
+            },
             None => Gl::ZERO,
         }
     }
+    /// Segment `s`, laid out: not of a reader of the weights file ([`Reader::seg_values`]).
     #[inline(always)]
     pub fn seg(&self, s: usize) -> &'a [Gl] {
+        assert!(self.file.is_none(), "a segment of R read from the weights file is made, not borrowed");
         self.segs[s]
+    }
+    /// Segment `s`: borrowed where it is laid out, made from the weights file where not.
+    pub fn seg_values(&self, s: usize) -> std::borrow::Cow<'a, [Gl]> {
+        match self.file {
+            None => std::borrow::Cow::Borrowed(self.segs[s]),
+            Some(f) => std::borrow::Cow::Owned(f.segment(s)),
+        }
     }
 }
 

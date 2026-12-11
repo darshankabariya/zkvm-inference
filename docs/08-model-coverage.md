@@ -4,8 +4,9 @@ Stage 1 of the roadmap, 11 Dec 2026. Of the 200 most-downloaded text-generation 
 (30 days to 10 Dec 2026), half are dense transformers. Thirteen operations, eight of which GPT-2 124M already has, cover
 84.5 % of those dense repositories and 57.3 % of all the downloads. Experts and latent attention ("v2") would add 5.5 %
 of the repositories. The 42.5 % left are out of reach: most of them interleave attention with linear attention, a
-state-space layer or a convolution. These are counts of configs, not of proofs. No operation beyond GPT-2's is built
-yet (section 6).
+state-space layer or a convolution. These are counts of configs, not of proofs. No operation beyond GPT-2's was built
+when this study was made (section 6); Gemma 3 270M's and Llama 3.2 1B's were built since, as modules of the library
+(`07-stage4-build-b.md`, section 15).
 
 - **Library v1**, the operations of the prover's next release: embedding, learned positions, LayerNorm, RMSNorm,
   linear layer, rotation, attention, sliding window, query and key norms, activation table, gated MLP, residual, logits
@@ -16,8 +17,10 @@ yet (section 6).
   state-space (Mamba) 7; short convolution 6; encoder-decoder 1 (section 2).
 
 Gemma 3 270M, named here, is Google's model, released under the Gemma Terms of Use
-(https://ai.google.dev/gemma/terms); whoever runs `scripts/m10-setup.sh` is bound by them. Nothing of any model studied
-here is in this repository: only what its public `config.json` says, at a commit.
+(https://ai.google.dev/gemma/terms); whoever runs `scripts/m10-setup.sh` is bound by them. Llama 3.2 1B and Llama 3.1
+8B, named here, are Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community License Agreements;
+whoever runs `scripts/m30-setup.sh` is bound by them. Nothing of any model studied here is in this repository: only
+what its public `config.json` says, at a commit.
 
 ## 1. What was counted
 
@@ -145,7 +148,8 @@ window is a mask of attention. What each needs:
 
 A rule of frequencies changes the table, not the operation: the converter writes the cosines and sines of each
 position, and the prover reads them as weights, as GPT-2's GELU table is read. Gemma 3 270M's integer forward pass is
-specified in `../specs/SPEC-0004-integer-gemma3.md` (a draft); Llama's is not specified yet.
+specified in `../specs/SPEC-0004-integer-gemma3.md` (a draft), and Llama 3's, since this study, in
+`../specs/SPEC-0005-integer-llama3.md` (a draft).
 
 ## 5. v2 and what is out of reach
 
@@ -168,9 +172,9 @@ expert repositories left out by v2, by what they need beyond it: attention sinks
 - **A config is not the code.** Where a trait is in the code and not in the config, it is read in Transformers at one
   commit for the architectures marked so, and assumed the same for every repository of that architecture; a
   repository with code of its own (`auto_map`) may differ. Nothing was run.
-- **Covered is not proved.** "v1 covers" means each of the model's operations is one of v1's. No operation beyond
-  GPT-2's is built, specified for Llama or measured; a model's proving time grows with its size and is not estimated
-  here.
+- **Covered is not proved.** "v1 covers" means each of the model's operations is one of v1's. When this study was
+  made no operation beyond GPT-2's was built, specified for Llama or measured (Gemma 3 270M's and Llama 3.2 1B's were
+  since, `07-stage4-build-b.md`, section 15); a model's proving time grows with its size and is not estimated here.
 - **Integer forward passes differ.** Each model needs its own integer forward pass and converter (as `SPEC-0003` and
   `SPEC-0004` are for GPT-2 124M and Gemma 3 270M) and its own fidelity measure; v1's operations are the arithmetic,
   not that.

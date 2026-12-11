@@ -14,6 +14,8 @@ cycles of one multiply-accumulate of the check, of one hinted value, and of ever
 matrix product.
 For Llama 3.1 8B the first two are used as a projection and the third stays an assumption (the list is
 at the end). Treat the Llama figures as the reason to run an experiment, not as its result.
+Llama 3.1 8B is Meta's model, released under Meta's Llama 3.1 Community License Agreement; `scripts/m30-setup.sh`
+downloads it from Meta's repository, and whoever runs that script is bound by it.
 
 ## The designs
 

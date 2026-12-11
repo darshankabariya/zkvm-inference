@@ -1,12 +1,12 @@
 # A model's description for build B's prover, format 1 (descriptions/README.md).
 # Made by convert/intgpt2/describe.py from config.json of
-# unsloth/Llama-3.1-8B (an ungated copy of meta-llama's) at commit 3f0d51f8e5640f98f1a96ea9044a0e55c0a83814;
+# meta-llama/Llama-3.1-8B at commit d04e592bb4f6aa9cfee91e2e20afa771667e1d4b;
 # what config.json does not say is the architecture's, from Hugging Face Transformers at commit 8a5c7dd.
-# The integer semantics: none yet: stage 2a specifies it.
+# The integer semantics: SPEC-0005, Draft: EXP of SPEC-0003 and its own SILU.
 # Llama is Meta's model, released under its Llama Community License Agreement. This file holds no weights.
 format 1
 model llama-3.1-8b
-semantics none
+semantics intllama3-v1
 layers 32
 width 4096
 heads 32
@@ -15,8 +15,8 @@ head-size 128
 mlp-width 14336
 vocab 128256
 context 131072
-exp-table none
-activation-table none
+exp-table 22528
+activation-table 32768
 embedding untied
 positions none
 norm rmsnorm

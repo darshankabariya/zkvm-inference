@@ -8,8 +8,8 @@ crates/tensor/model/src/desc.rs, in its order. What config.json does not say is 
 code in Hugging Face Transformers at commit 8a5c7dd (the commit docs/08-model-coverage.md read): that GPT-2 has
 learned positions, biases and a LayerNorm; that Gemma 3 scales its embedding by the square root of the width,
 normalises queries and keys, has norms after the attention and the MLP and takes the gain as 1 + w. The integer
-semantics and its tables are the specifications' (SPEC-0003 for GPT-2, SPEC-0004 for Gemma 3); Llama has none
-yet, and its description says so.
+semantics and its tables are the specifications' (SPEC-0003 for GPT-2, SPEC-0004 for Gemma 3, and since milestone
+M30 SPEC-0005 for Llama 3, whose activation's table is its own SILU).
 
 Reads only the config: never weights. A config of an architecture not listed here is refused.
 """
@@ -17,6 +17,7 @@ Reads only the config: never weights. A config of an architecture not listed her
 import json
 import sys
 
+from intgpt2.llama3.tables import SILU_ENTRIES
 from intgpt2.tables import EXP_ENTRIES, GELU_ENTRIES
 
 TRANSFORMERS = "8a5c7dd"
@@ -25,7 +26,7 @@ TRANSFORMERS = "8a5c7dd"
 SEMANTICS = {
     "gpt2": ("intgpt2-v1", EXP_ENTRIES, GELU_ENTRIES, "SPEC-0003"),
     "gemma3_text": ("intgemma3-v1", EXP_ENTRIES, GELU_ENTRIES, "SPEC-0004, Draft: the tables of SPEC-0003"),
-    "llama": (None, None, None, "none yet: stage 2a specifies it"),
+    "llama": ("intllama3-v1", EXP_ENTRIES, SILU_ENTRIES, "SPEC-0005, Draft: EXP of SPEC-0003 and its own SILU"),
 }
 
 ACTIVATIONS = {"gelu_new": "gelu-tanh", "gelu_pytorch_tanh": "gelu-tanh", "gelu": "gelu", "silu": "silu", "relu": "relu"}

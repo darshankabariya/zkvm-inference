@@ -51,6 +51,8 @@ tensor-model-prove = { path = "../tensor/model-prove" }
 intgpt2-model = { path = "../model" }
 # Gemma 3's integers (SPEC-0004), whose requests the rotated decoders' template proves (milestone M29).
 intgemma3-model = { path = "../gemma3" }
+# Llama 3's integers (milestone M30), whose requests the rotated decoders' template proves in its form.
+intllama3-model = { path = "../llama3" }
 # Milestone M20: build B's passes on a card. Optional: the features `card-host` and `card` below.
 tensor-card = { path = "../tensor-card", optional = true }
 

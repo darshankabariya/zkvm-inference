@@ -46,6 +46,8 @@ https://inferenceproofs.ai/checks under Figures (read 20 Nov 2026; release v1.0,
 For Llama 3.1 8B the benchmark measures 11,876 served tokens per second per H200, so b = 512 / 11,876 =
 0.0431 GPU-seconds per reply (derived). A multiple of 10^5 therefore means about 4,300 GPU-seconds, a little
 over an hour, to prove one reply.
+Llama 3.1 8B is Meta's model, released under Meta's Llama 3.1 Community License Agreement; `scripts/m30-setup.sh`
+downloads it from Meta's repository, and whoever runs that script is bound by it.
 
 Two hand-built systems are on the benchmark in its release v1.0, with runs to 16 Nov 2026 (measured by the
 benchmark): 62,160 on Llama 3.1 8B and 1,317 on Llama 4 Maverick. No zkVM is listed.

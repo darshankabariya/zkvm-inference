@@ -3,14 +3,14 @@
 The ELF files of the three guest programs that the verifiers accept proofs of: the first design's `intgpt2-guest`
 (GPT-2 124M) and `intgemma3-guest` (Gemma 3 270M, Google's model, released under the Gemma Terms of Use,
 https://ai.google.dev/gemma/terms; whoever runs `scripts/m10-setup.sh` is bound by them), and, since 9 Dec 2026,
-build B's `tensor-model-guest` (GPT-2 124M's whole request). Each is the file whose size and SHA-256 its verifier's
-`program.txt` records:
+build B's `tensor-model-guest` (a whole request: GPT-2 124M's until 11 Dec 2026, since then of every model a
+description names, `descriptions/`). Each is the file whose size and SHA-256 its verifier's `program.txt` records:
 
 | File | Bytes | SHA-256 | Recorded in |
 |---|---|---|---|
 | `intgpt2-guest` | 206,464 | `7a0edb4884947c4f130abf306d0d6824838587b7113274ca730d7afe5b2b08ae` | `crates/verifier/program.txt` |
 | `intgemma3-guest` | 223,344 | `452ebb60747c0d6c26af8822b7df122c86e9073560834ae8d6f6898621e420db` | `crates/verifier-gemma3/program.txt` |
-| `tensor-model-guest` | 857,296 | `aecc1086a667e3088b4ff5167c41d982f763d36e299352426662c3e70c391371` | `crates/tensor-model-verifier/program.txt` |
+| `tensor-model-guest` | 1,605,136 | `9649134417595960bc97bd7bf4c325bb5b8a55b0fe60ff953bbc9a6d37c53e6c` | `crates/tensor-model-verifier/program.txt` |
 
 **Why they are tracked.** `crates/sp1`, the command that proves, holds both programs: its build reads them with
 SP1's `include_elf!` (`crates/sp1/src/lib.rs`). Building them needs SP1's toolchain (`sp1up`), and the build was
@@ -36,7 +36,10 @@ more programs that are never recorded (the slice's and the block's, milestones M
 toolchain, or with the three files of a bundle of `scripts/m20-bundle.sh`, as the rented machines of milestones M20
 to M27 did (`scripts/m20-gpu.sh`). The file is tracked so that the proofs of build B are tied to a file anyone can
 read and hash: `crates/tensor-model-verifier/tests/record.rs` holds it to `program.txt` and to the program that
-milestone M27's run ran, and `crates/tensor-host/tests/program.rs` holds the build to both.
+the last exit test of the whole request ran (milestone M30's), and `crates/tensor-host/tests/program.rs` holds the
+build to both. The program was recorded again at milestones M28, M29 and M30 (at `72f5df1`, `65cc899` and this
+milestone's commit), and no SP1 proof was made of those three; the one SP1 proof of an earlier program, M27's,
+verifies at the commit that recorded it, `a7ec9be`, and is refused here as another program's.
 
 **Where they come from.** The first two were built by `crates/sp1/build.rs` with SP1's toolchain 6.10.0 on the
 development machine, from the sources of this repository, and copied here on 1 Dec 2026, unchanged. The third was

@@ -3,9 +3,9 @@
 use intgpt2_model::consts as spec;
 use intgpt2_model::Model as IntModel;
 use tensor_full::block::{self as fb, head};
-use intgemma3_model::Model as GModel;
+use crate::rotary::RW;
 use tensor_model::gpt2::Model;
-use tensor_model::kinds::{emb, g};
+use tensor_model::kinds::emb;
 use tensor_model::rotary::Model as RModel;
 
 use super::rmsnorm::clamp_cells;
@@ -50,14 +50,15 @@ pub(crate) fn embedding(w: &mut Wr, tm: &Model, im: &IntModel, tokens: &[u32], y
     x
 }
 
-/// The embedding of the rotated decoders (milestone M29, `SPEC-0004`, 4.2): the token's row of `HEAD_W` times
-/// `EMB_M` and `EMB_C`, rounded by `EMB_K`, plus `EMB_B`, clamped to `RES_MAX`. Its columns, its two products'
-/// outputs, the residual stream after it.
-pub(crate) fn r_embedding(w: &mut Wr, tm: &RModel, gm: &GModel, tokens: &[u32], ys: &mut Outs) -> Vec<i64> {
+/// The embedding of the rotated decoders (milestone M29, `SPEC-0004`, 4.2): the token's row of `HEAD_W` (Llama 3's
+/// `EMB_W` where it is not tied, milestone M30, `SPEC-0005`, 4.2) times `EMB_M` and `EMB_C`, rounded by `EMB_K`,
+/// plus `EMB_B`, clamped to the residual's bound. Its columns, its two products' outputs, the residual stream after
+/// it.
+pub(crate) fn r_embedding(w: &mut Wr, tm: &RModel, rw: &RW, tokens: &[u32], ys: &mut Outs) -> Vec<i64> {
     let s = &tm.sizes;
     let (d, dl) = (s.d, s.d_log());
-    let ww = &gm.w;
-    let rm = g::RES_MAX as i64;
+    let ww = rw;
+    let rm = s.res_max() as i64;
     let (er, de) = (tm.at.emb_row, tm.at.embed);
     w.setu(er, head::S, 0, ww.emb_k as u64);
     w.row(er, head::G, 0, ww.emb_k);
@@ -72,7 +73,7 @@ pub(crate) fn r_embedding(w: &mut Wr, tm: &RModel, gm: &GModel, tokens: &[u32], 
         }
         for j in 0..d {
             let at = j + (t << dl);
-            let hv = ww.head_w[tok * d + j] as i8 as i128;
+            let hv = ww.emb_w[tok * d + j] as i8 as i128;
             y1[at] = Gl::from_i64(hv as i64);
             let e = w.round(de, emb::U, at, hv * ww.emb_m[tok] as i128 * ww.emb_c[j] as i128, ww.emb_k);
             x[t * d + j] = clamp_cells(w, de, emb::E0, emb::F, at, e + ww.emb_b[j] as i64, rm);
