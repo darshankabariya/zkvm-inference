@@ -396,9 +396,9 @@ def report(rec, progs, g, gm, paths, page):
           f"{c0['C'][:8]}…; no swap-out during a request")
     print("   the guest's prover gas on each build's first proof, PGU, stage by stage (measured; with the input rows, "
           "derived):")
-    print(f"     {'':24s} {'before':>13s} {'after':>13s}")
+    print(f"     {'':24s} {'before':>13s} {'after':>13s} {'after - before':>15s}")
     for (name, b, _), (_, a, _) in zip(g["gas"]["before"]["stages"], g["gas"]["after"]["stages"]):
-        print(f"     {name:24s} {b:>13,d} {a:>13,d}")
+        print(f"     {name:24s} {b:>13,d} {a:>13,d} {a - b:>+15,d}")
     print(f"     {'every stage, reported':24s} {g['gas']['before']['reported']:>13,d} {g['gas']['after']['reported']:>13,d}")
     print(f"     {'with the input rows':24s} {g['gas']['before']['with_inputs']:>13,.0f} "
           f"{g['gas']['after']['with_inputs']:>13,.0f}")

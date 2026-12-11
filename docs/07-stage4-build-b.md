@@ -1661,9 +1661,17 @@ figures from `python3 -I model/m29_gemma3.py`):
 
 - **GPT-2 124M is unchanged, and the stop rule is met.** The build of commit `72f5df1` (before) and this milestone's
   (after) took turns on M18's request of 16 + 16 tokens, three times each: the medians 48.926 s and 47.585 s, 0.973
-  times; the guest's prover gas 116,884,419 and 116,736,285 PGU, 0.9987 times, the difference in the claim's stage,
-  where the guest reads the description and chooses the template (measured; the ratios derived). The six proofs are
-  one file, byte for byte: GPT-2's statement, transcript and witness are those of the build before.
+  times; the guest's prover gas 116,884,419 and 116,736,285 PGU, 0.9987 times, most of the difference in the claim's
+  stage, where the guest reads the description and chooses the template, each other stage within 22,000 PGU of before
+  (measured, stage by stage in the record; the ratios derived). The six proofs are one file, byte for byte: GPT-2's
+  statement, transcript and witness are those of the build before.
+- **The exit test of the whole request passed again** with the program recorded again (`scripts/m19-exit-test.sh`;
+  record [`../research/runs/M29-general.md`](../research/runs/M29-general.md)): every test of `crates/tensor` and
+  `crates/tensor-host`, and GPT-2's 50 tamper cases, each refused natively and in the guest for its reason, which
+  shows that these changes were refused and nothing about changes that were not tried. Its full request took
+  2,004.4 s on the laptop's CPU with no swap-out, the control 18.898 s (M28's run: 2,020.1 s and 19.812 s), and its
+  guest 238,090,098 PGU reported (measured). It passed on its third run: the record's script refused the two before,
+  the machine having swapped, with the laptop's other programs open, during the full request and during the control.
 - **Gemma's request has more cells than GPT-2's**: 151,444,287 at 32 positions, and at 1,024 positions
   5,617,648,495 against GPT-2's 3,524,378,227, 1.594 times (measured by `tensor model-sizes`; the ratio derived).
   Section 3's counts, cut into boxes, were 5,482,921,984 and 3,506,852,864 (derived there, before either was built).

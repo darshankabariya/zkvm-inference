@@ -3835,4 +3835,11 @@ them.
 - **The full request was not run.** Its peak, derived from GPT-2's full request and Gemma's short requests: 15.9 GiB
   of footprint and 23.3 GiB resident with the mapped files' pages, against 12.8 GiB the laptop left free with its
   other programs open. It fits only with them closed.
+- **The exit test of the whole request** (`scripts/m19-exit-test.sh`, `research/runs/M29-general.md`) passed on its
+  third run, at commit `677cdd5`: every test of `crates/tensor` and `crates/tensor-host`; GPT-2's full request in
+  2,004.4 s (the witness 364.5 s, the proof 1,639.9 s), 106.1 times the control's 18.898 s, with no swap-out; its
+  guest 238,090,098 PGU reported, 251,470,044 with the input rows; the request of 16 + 16 tokens in 46.66 s, its guest
+  116,736,285 PGU; the 50 tamper cases refused, natively and in the guest, each for its reason. `model/m19_full.py`
+  refused the first two runs for the machine's swap-outs, 2,212 pages of 16 KiB during the full request and 24,340
+  during the control, with the laptop's other programs open; the third ran after a restart of the laptop.
 - **Fidelity** is build A's, cited, not measured again: 95.85 % top-token agreement (`research/runs/M10-exit-test.md`).

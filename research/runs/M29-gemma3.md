@@ -791,15 +791,15 @@ M29: Gemma 3 270M through build B's general prover, and GPT-2 124M against the b
    after : 16 + 16 tokens at 2^22, request_s 48.810, 47.585, 47.296 s; peak footprint 6.01 GiB
    the six proofs: one file, SHA-256 8176da6adc362718…, 5,252,896 bytes; C 8972b75e…; no swap-out during a request
    the guest's prover gas on each build's first proof, PGU, stage by stage (measured; with the input rows, derived):
-                                     before         after
-     read                             3,209         3,210
-     claim                       16,723,110    16,616,276
-     lookup arguments            13,939,624    13,917,733
-     zero-checks                 31,766,299    31,749,048
-     products                     2,813,203     2,813,230
-     batching                    25,550,642    25,548,456
-     opening of the request      12,814,492    12,814,493
-     opening of R                13,273,840    13,273,839
+                                     before         after  after - before
+     read                             3,209         3,210              +1
+     claim                       16,723,110    16,616,276        -106,834
+     lookup arguments            13,939,624    13,917,733         -21,891
+     zero-checks                 31,766,299    31,749,048         -17,251
+     products                     2,813,203     2,813,230             +27
+     batching                    25,550,642    25,548,456          -2,186
+     opening of the request      12,814,492    12,814,493              +1
+     opening of R                13,273,840    13,273,839              -1
      every stage, reported      116,884,419   116,736,285
      with the input rows        124,173,749   124,025,615
    time, 16 + 16 tokens (median of 3): 48.926 s before, 47.585 s after: 0.9726

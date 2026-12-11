@@ -1281,6 +1281,13 @@ derived figures: `python3 -I model/m29_gemma3.py`, and `python3 -I model/m19_ful
 
 - **GPT-2 124M is unchanged**: the two builds made one proof file, byte for byte, six times; the stop rule, within
   5 % of the build before in time and in gas, is met.
+- **The exit test of the whole request passed again** with the program recorded again: every test of
+  `crates/tensor` and `crates/tensor-host`, and GPT-2's 50 tamper cases, each refused natively and in the guest for
+  its reason, which shows that these changes were refused, and nothing about changes that were not tried. Its full
+  request took 2,004.4 s, 106.1 times the control, with no swap-out (measured; the multiple derived), and its guest
+  251,470,044 PGU with the input rows, in the form of one tree a lookup argument at a piece of 2^25 (derived). It
+  passed on its third run: the record's script refused the two before, the machine having swapped while the laptop's
+  other programs were open.
 - **54 of Gemma's 55 tamper cases are made on 16 + 16 tokens**: the window's case needs a request longer than the
   window, 512 positions; the synthetic models make and refuse all 55 in the tests. A refused case shows that this
   change was refused, and nothing about changes that were not tried.
