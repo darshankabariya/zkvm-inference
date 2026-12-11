@@ -7,23 +7,29 @@
 //! with its forward pass, and the reply with the arg-max of its logits. Each figure is printed on a line that
 //! starts `RESULT`.
 //!
+//! Since milestone M29 the weights file's magic says which integers it holds, GPT-2's (`SPEC-0003`) or Gemma 3's
+//! (`SPEC-0004`), and so which template of the operation library proves its requests ([`Int`]).
+//!
 //! **No security claim.** A refused tamper case shows that this change was refused, and nothing more.
 use std::time::Instant;
 
+use intgemma3_model::Model as GModel;
 use intgpt2_model::Model as IntModel;
 use sha2::{Digest as _, Sha256};
 use sp1_sdk::SP1Stdin;
 use tensor_model::circuit::{others, Arg, Circuit, Reads, Src, PIECE_MAX};
 use tensor_full::terms::{Relations, Shape};
 use tensor_model::claim::Claim;
+use tensor_model::desc::Template;
 use tensor_model::gpt2::{model, Dims, Sizes, SEMANTICS};
 use tensor_model::desc::digest as description_digest;
 use tensor_model::verify::verify_described;
 use tensor_model_prove::commit::Com;
 use tensor_model_prove::prover::{commit_r, prove, Params};
+use tensor_model_prove::rotary::{self as rot_w, is_gemma3};
 use tensor_model_prove::rstream::{commit_streamed, load, save, saved_path, Mapped};
-use tensor_model_prove::tamper;
-use tensor_model_prove::witness::{described, prepare, prepare_in, tables_of, RData};
+use tensor_model_prove::tamper::{self, Case};
+use tensor_model_prove::witness::{described, prepare, prepare_in, tables_of, Prepared, RData, Statement};
 use tensor_verify::verifier::Stage;
 
 use crate::{client, digest_bytes, execute_elf, hex, panic_message, peak_rss_bytes, program_of, vkey_of, words, Native, MODEL_ELF};
@@ -122,6 +128,54 @@ pub(crate) fn int_model(bytes: &[u8]) -> Result<IntModel<'_>, String> {
     IntModel::new(bytes).map_err(|e| format!("the weights file: {e:?}"))
 }
 
+/// The integer model of a weights file, by its magic (milestone M29): GPT-2's, or Gemma 3's, which the rotated
+/// decoders' template proves.
+pub(crate) enum Int<'a> {
+    Gpt2(IntModel<'a>),
+    Gemma3(GModel<'a>),
+}
+
+pub(crate) fn int_of(bytes: &[u8]) -> Result<Int<'_>, String> {
+    if is_gemma3(bytes) {
+        GModel::new(bytes).map(Int::Gemma3).map_err(|e| format!("the weights file: {e:?}"))
+    } else {
+        int_model(bytes).map(Int::Gpt2)
+    }
+}
+
+impl Int<'_> {
+    /// `R`'s values for the model of the description `desc`, which must be of the file's sizes.
+    fn r_data(&self, bytes: &[u8], desc: &[u8]) -> Result<RData, String> {
+        match self {
+            Int::Gpt2(m) => RData::new(bytes, m, desc),
+            Int::Gemma3(m) => RData::gemma3(bytes, m, desc),
+        }
+    }
+
+    /// The model's sizes as the description gives them, which must be the file's: GPT-2's nine, which the guest
+    /// read until M28, or the rotated decoders' twelve.
+    fn sizes_of(&self, desc: &[u8]) -> Result<Vec<u64>, String> {
+        match self {
+            Int::Gpt2(m) => Ok(sizes(&described(desc, &m.w.cfg)?).to_vec()),
+            Int::Gemma3(m) => {
+                let s = rot_w::described(desc, &m.w)?;
+                Ok([s.n_layer, s.d, s.heads, s.kv_heads, s.dh, s.f, s.vocab, s.context, s.n_exp, s.gelu_log as usize, s.window, s.local as usize]
+                    .map(|x| x as u64)
+                    .to_vec())
+            }
+        }
+    }
+}
+
+/// The semantics identifier of the weights file's integers.
+fn semantics_of(bytes: &[u8]) -> &'static [u8] {
+    if is_gemma3(bytes) {
+        tensor_model::rotary::SEMANTICS
+    } else {
+        SEMANTICS
+    }
+}
+
 pub(crate) fn mb(bytes: u64) -> f64 {
     bytes as f64 / 1e6
 }
@@ -142,7 +196,7 @@ pub(crate) fn checked_request(bytes: &[u8], path: &str) -> Result<Request, Strin
     if q.commitment != h {
         return Err(format!("the request's commitment {} is not the weights file's SHA-256 {h}", q.commitment));
     }
-    if q.semantics.as_bytes() != SEMANTICS {
+    if q.semantics.as_bytes() != semantics_of(bytes) {
         return Err(format!("the request's semantics identifier {} is not this build's", q.semantics));
     }
     Ok(q)
@@ -165,8 +219,7 @@ pub fn root(weights: &str) -> Result<(), String> {
     // The model's sizes, read through the file's mapping: the weights are never read into memory whole.
     let map = Mapped::open(std::path::Path::new(weights))?;
     let bytes = map.bytes();
-    let m = int_model(bytes)?;
-    let s = described(&desc, &m.w.cfg)?;
+    let s = int_of(bytes)?.sizes_of(&desc)?;
     println!(
         "RESULT model_root R={} sha256={} file_bytes={} log_n={} columns={} streamed=yes commit_s={commit:.3} peak_rss_MB={:.1} save_s={save_s:.3} saved_bytes={saved_bytes} description_sha256={} sizes={}",
         hex(&digest_bytes(&com.root())),
@@ -176,7 +229,7 @@ pub fn root(weights: &str) -> Result<(), String> {
         com.cols,
         mb(rss),
         hex(&description_digest(&desc)),
-        sizes(&s).map(|x| x.to_string()).join(",")
+        s.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",")
     );
     Ok(())
 }
@@ -189,11 +242,18 @@ pub fn witness_cmd(weights: &str, request_path: &str) -> Result<(), String> {
     let desc = description()?;
     let bytes = read(weights)?;
     let q = checked_request(&bytes, request_path)?;
-    let m = int_model(&bytes)?;
-    let rd = RData::new(&bytes, &m, &desc)?;
+    let int = int_of(&bytes)?;
+    let rd = int.r_data(&bytes, &desc)?;
     let t = q.prompt.len() + q.reply.len();
     let start = Instant::now();
-    let p = prepare_in(&m, &rd, &q.prompt, &q.reply, None)?;
+    match &int {
+        Int::Gpt2(m) => witness_lines(&prepare_in(m, &rd, &q.prompt, &q.reply, None)?, t, threads, start),
+        Int::Gemma3(m) => witness_lines(&rot_w::prepare_in(m, &rd, &q.prompt, &q.reply, None)?, t, threads, start),
+    }
+    Ok(())
+}
+
+fn witness_lines<M: Statement>(p: &Prepared<M>, t: usize, threads: usize, start: Instant) {
     println!("RESULT model_witness_alone T={t} threads={threads} seconds={:.3} peak_rss_MB={:.1}", start.elapsed().as_secs_f64(), mb(peak_rss_bytes()));
     for (name, d) in &p.times {
         println!("RESULT model_witness T={t} part=\"{name}\" seconds={:.3}", d.as_secs_f64());
@@ -201,7 +261,6 @@ pub fn witness_cmd(weights: &str, request_path: &str) -> Result<(), String> {
     for (name, d) in &p.parts {
         println!("RESULT model_witness_part T={t} part=\"{name}\" seconds={:.3}", d.as_secs_f64());
     }
-    Ok(())
 }
 
 /// `tensor model-prove WEIGHTS REQUEST PIECE PROOF CLAIM [STORE]`: the witness, `R`, the proof, the claim's
@@ -210,39 +269,63 @@ pub fn witness_cmd(weights: &str, request_path: &str) -> Result<(), String> {
 /// `tensor model-root` saved, if there is one (M28).
 pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, claim_out: &str, store: Option<&str>) -> Result<(), String> {
     let piece = piece_of(piece)?;
-    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
     let desc = description()?;
     let bytes = read(weights)?;
     let q = checked_request(&bytes, request_path)?;
-    let m = int_model(&bytes)?;
+    let int = int_of(&bytes)?;
     let start = Instant::now();
-    let rd = RData::new(&bytes, &m, &desc)?;
+    let rd = int.r_data(&bytes, &desc)?;
     let r_values = start.elapsed().as_secs_f64();
     let start = Instant::now();
-    let p = prepare_in(&m, &rd, &q.prompt, &q.reply, store.map(std::path::Path::new))?;
-    let witness = start.elapsed().as_secs_f64();
+    let store = store.map(std::path::Path::new);
+    let files = Files { weights, bytes: &bytes, out, claim_out };
+    match &int {
+        Int::Gpt2(m) => {
+            let p = prepare_in(m, &rd, &q.prompt, &q.reply, store)?;
+            prove_prepared(&files, &q, &desc, &rd, &p, piece, r_values, start.elapsed().as_secs_f64())
+        }
+        Int::Gemma3(m) => {
+            let p = rot_w::prepare_in(m, &rd, &q.prompt, &q.reply, store)?;
+            prove_prepared(&files, &q, &desc, &rd, &p, piece, r_values, start.elapsed().as_secs_f64())
+        }
+    }
+}
+
+/// The files of a request's proof: the weights file's path and bytes, the proof's and the claim's paths.
+struct Files<'a> {
+    weights: &'a str,
+    bytes: &'a [u8],
+    out: &'a str,
+    claim_out: &'a str,
+}
+
+/// [`prove_cmd`] after the witness, of either template.
+#[allow(clippy::too_many_arguments)]
+fn prove_prepared<M: Statement>(f: &Files, q: &Request, desc: &[u8], rd: &RData, p: &Prepared<M>, piece: u32, r_values: f64, witness: f64) -> Result<(), String> {
+    let (weights, bytes, out, claim_out) = (f.weights, f.bytes, f.out, f.claim_out);
+    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
     let rss_witness = peak_rss_bytes();
-    let circ = &p.tm.circuit;
+    let circ = p.tm.circuit();
     let shapes = circ.shapes();
     let args = circ.args(&shapes, piece).ok_or_else(|| format!("a piece of 2^{piece} is below a lookup's leaves"))?;
     let cuts: usize = others(&args, circ.domains.len()).iter().map(|o| o.len()).sum();
     let (zero_values, cut_read, cut_every) = given_values(circ, &args, &shapes);
     let start = Instant::now();
-    let (rcom, r_from) = r_for(weights, &bytes, &rd)?;
+    let (rcom, r_from) = r_for(weights, bytes, rd)?;
     let commit_r_s = start.elapsed().as_secs_f64();
     let r = rcom.root();
     let rss_r = peak_rss_bytes();
     let start = Instant::now();
-    let proof = prove::<Native>(&p, &rd, &rcom, &r, &Params::new(piece));
+    let proof = prove::<Native>(p, rd, &rcom, &r, &Params::new(piece));
     let proving = start.elapsed().as_secs_f64();
     let rss = peak_rss_bytes();
     let proof_bytes = proof.bytes();
     std::fs::write(out, &proof_bytes).map_err(|e| format!("{out}: {e}"))?;
-    let claim = Claim::one(digest_bytes(&r), SEMANTICS, &q.prompt, &q.reply).encode();
+    let claim = Claim::one(digest_bytes(&r), p.tm.semantics(), &q.prompt, &q.reply).encode();
     std::fs::write(claim_out, &claim).map_err(|e| format!("{claim_out}: {e}"))?;
     let (w, tail) = words(&proof_bytes);
     let start = Instant::now();
-    let v = verify_described::<Native>(&desc, &claim, &w, tail, Stage::Full).ok_or("the verifier returned no result")?;
+    let v = verify_described::<Native>(desc, &claim, &w, tail, Stage::Full).ok_or("the verifier returned no result")?;
     let native = start.elapsed().as_secs_f64();
     if v.claim != claim || v.c != proof.c || v.desc != rd.desc_hash {
         return Err("the verifier's claim, C or description is not the prover's".into());
@@ -291,7 +374,7 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
         lay_r.used,
         lay_r.n,
         lay_r.cols,
-        p.tm.dims.log_e,
+        p.tm.dims().log_e,
         p.exceptions,
         p.used_rows[0],
         p.used_rows[1],
@@ -299,7 +382,9 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
         p.used_rows[4],
     );
     println!(
-        "RESULT model_claim T={t} piece={piece} accepted=yes reply_equal_request=yes reply_tokens={rn} outputs_equal_crates_model=yes R={} C={} claim_bytes={} claim_sha256={}",
+        "RESULT model_claim T={t} piece={piece} accepted=yes reply_equal_request=yes reply_tokens={rn} outputs_equal_{}=yes R={} C={} claim_bytes={} claim_sha256={}",
+        // The integer model the witness's outputs were held to: crates/model for GPT-2, crates/gemma3 for Gemma 3.
+        if p.tm.semantics().starts_with(b"intgemma3") { "crates_gemma3" } else { "crates_model" },
         hex(&digest_bytes(&r)),
         hex(&digest_bytes(&proof.c)),
         claim.len(),
@@ -337,13 +422,23 @@ fn given_values<K: Relations + Copy + PartialEq>(circ: &Circuit<K>, args: &[Arg]
     (zero, read, every)
 }
 
-/// `tensor model-sizes`: GPT-2 124M laid out at each number of positions, half of them the reply, without a
+/// `tensor model-sizes`: the model of the description (GPT-2 124M's unless `DESCRIPTION` names another; since
+/// milestone M29 of either template) laid out at each number of positions, half of them the reply, without a
 /// witness (one row of exceptions): what the request, the lookups and `R` hold, and the arguments at each piece.
 pub fn layouts() -> Result<(), String> {
-    let s = Sizes::GPT2;
-    for log_t in 1..=s.max_log_t() {
-        let m = model(s, Dims { log_t, log_r: log_t - 1, log_e: 0 });
-        let circ = &m.circuit;
+    let desc = description()?;
+    let template = tensor_model::desc::Desc::parse(&desc).and_then(|d| d.template())?;
+    let max_log_t = match &template {
+        Template::Gpt2(s) => s.max_log_t(),
+        Template::Rotary(s) => s.max_log_t(),
+    };
+    for log_t in 1..=max_log_t {
+        let dims = Dims { log_t, log_r: log_t - 1, log_e: 0 };
+        let circuit = match &template {
+            Template::Gpt2(s) => model(*s, dims).circuit,
+            Template::Rotary(s) => tensor_model::rotary::model(*s, dims).circuit,
+        };
+        let circ = &circuit;
         let shapes = circ.shapes();
         let (c, r) = (circ.request_layout(), circ.weights_layout());
         let leaves: Vec<u64> = (0..circ.domains.len()).map(|d| circ.leaves_of(&shapes, d) as u64).collect();
@@ -389,9 +484,7 @@ pub async fn program() -> Result<(), String> {
 pub async fn guest(weights: &str, claim_path: &str, path: &str) -> Result<(), String> {
     let desc = description()?;
     let bytes = read(weights)?;
-    let m = int_model(&bytes)?;
-    described(&desc, &m.w.cfg)?;
-    drop(m);
+    int_of(&bytes)?.sizes_of(&desc)?;
     drop(bytes);
     let claim = read(claim_path)?;
     let proof = read(path)?;
@@ -441,15 +534,30 @@ pub async fn tamper_cmd(weights: &str, request_path: &str, piece: &str) -> Resul
     let desc = description()?;
     let bytes = read(weights)?;
     let q = checked_request(&bytes, request_path)?;
-    let m = int_model(&bytes)?;
-    let mut rd = RData::new(&bytes, &m, &desc)?;
-    let mut p = prepare(&m, &rd, &q.prompt, &q.reply)?;
-    let (rcom, _) = r_for(weights, &bytes, &rd)?;
-    let honest = tamper::honest::<Native>(&p, &rd, &rcom, piece);
-    let tables = tables_of(&m);
-    let start = Instant::now();
-    let cases = tamper::cases::<Native>(&mut p, &mut rd, &rcom, &m, &tables, &honest, piece);
-    println!("RESULT model_tamper made={} cases_s={:.1}", cases.len(), start.elapsed().as_secs_f64());
+    let int = int_of(&bytes)?;
+    let mut rd = int.r_data(&bytes, &desc)?;
+    let cases: Vec<Case> = match &int {
+        Int::Gpt2(m) => {
+            let mut p = prepare(m, &rd, &q.prompt, &q.reply)?;
+            let (rcom, _) = r_for(weights, &bytes, &rd)?;
+            let honest = tamper::honest::<Native>(&p, &rd, &rcom, piece);
+            let tables = tables_of(m);
+            let start = Instant::now();
+            let cases = tamper::cases::<Native>(&mut p, &mut rd, &rcom, m, &tables, &honest, piece);
+            println!("RESULT model_tamper made={} cases_s={:.1}", cases.len(), start.elapsed().as_secs_f64());
+            cases
+        }
+        Int::Gemma3(m) => {
+            let mut p = rot_w::prepare(m, &rd, &q.prompt, &q.reply)?;
+            let (rcom, _) = r_for(weights, &bytes, &rd)?;
+            let honest = tamper::honest::<Native>(&p, &rd, &rcom, piece);
+            let tables = rot_w::tables_of(m);
+            let start = Instant::now();
+            let cases = tamper::rotary_cases::<Native>(&mut p, &mut rd, &rcom, m, &tables, &honest, piece);
+            println!("RESULT model_tamper made={} cases_s={:.1}", cases.len(), start.elapsed().as_secs_f64());
+            cases
+        }
+    };
     let client = client().await;
     let mut refused = 0;
     let quote = |x: &str| x.replace('"', "'");

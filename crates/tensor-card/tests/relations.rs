@@ -1,14 +1,16 @@
 //! The relations of every kind of domain, written again in C++ for the card (`include/card/relations.cuh`), against
 //! the Rust of `crates/tensor/full` and `crates/tensor/model`: at points drawn at random, the sum `Eval` gives and the
 //! numerators and denominators `Leaves` gives are the Rust's, for each domain of GPT-2 124M's statement and of the
-//! two synthetic models'. Field arithmetic is exact, so a single wrong term, place or constant shows at a random
-//! point but with a chance of about the degree over g.
+//! two synthetic models', and (milestone M29) of the rotated decoders' statement of Gemma 3 270M and of the three
+//! synthetic models of `tests/fixtures/gemma3-synth-*.bin`. Field arithmetic is exact, so a single wrong term, place
+//! or constant shows at a random point but with a chance of about the degree over g.
 use std::collections::HashSet;
 
 use tensor_card::*;
 use tensor_full::terms::{delta_powers, shape, Mode, Terms, MAX_COMPS};
 use tensor_model::gpt2::{model, Dims, Sizes};
 use tensor_model::kinds::Kind;
+use tensor_model::rotary;
 use tensor_verify::field::{Gl2, G};
 
 /// SplitMix64: the same draws on every run.
@@ -102,8 +104,60 @@ fn every_kind_of_gpt2_and_of_the_synthetic_models_gives_the_rusts_terms() {
             }
         }
     }
-    // The kinds of the whole model's statement: the fourteen of `card_kind` but the block's input `X` (number 0),
-    // which only the statement of one block has (crates/tensor/full, milestone M17).
+    // The kinds of GPT-2's statement: the fourteen of `card_kind` numbered 0 to 13 but the block's input `X`
+    // (number 0), which only the statement of one block has (crates/tensor/full, milestone M17).
     assert_eq!(ids.len(), 13, "every kind of domain is checked: {ids:?}");
     assert!(!ids.contains(&0), "no domain of the whole model is of the kind X");
+}
+
+/// The sizes of a synthetic model of Gemma 3's integers from its file, as crates/tensor/model-prove's
+/// `tests/gemma3.rs` takes them (`sizes_of`): the local blocks from each block's `LOCAL`.
+fn gemma3_sizes(file: &str) -> rotary::Sizes {
+    let path = format!("{}/../../tests/fixtures/{file}", env!("CARGO_MANIFEST_DIR"));
+    let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
+    let gm = intgemma3_model::Model::new(&bytes).expect("a valid fixture");
+    let c = &gm.w.cfg;
+    let local = gm.w.layers.iter().enumerate().fold(0u64, |a, (l, b)| a | (b.local as u64) << l);
+    rotary::Sizes {
+        n_layer: c.n_layer,
+        d: c.n_embd,
+        heads: c.n_head,
+        kv_heads: c.n_kv_head,
+        dh: c.d_head,
+        f: c.d_mlp,
+        vocab: c.vocab,
+        context: c.n_ctx,
+        n_exp: c.n_exp,
+        gelu_log: c.n_gelu.trailing_zeros(),
+        window: c.window,
+        local,
+    }
+}
+
+#[test]
+fn every_kind_of_gemma3_and_of_its_synthetic_models_gives_the_rusts_terms() {
+    let mut d = Draw(0x6d32_3920_6361_7264);
+    let mut seen: HashSet<(CardKind, usize)> = HashSet::new();
+    let mut ids: HashSet<u32> = HashSet::new();
+    let mut runs = vec![
+        (rotary::GEMMA3, Dims { log_t: 5, log_r: 4, log_e: 8 }),
+        (rotary::GEMMA3, Dims { log_t: 10, log_r: 9, log_e: 12 }),
+    ];
+    for file in ["gemma3-synth-a.bin", "gemma3-synth-b.bin", "gemma3-synth-c.bin"] {
+        runs.push((gemma3_sizes(file), Dims { log_t: 3, log_r: 2, log_e: 2 }));
+    }
+    for (s, dims) in runs {
+        let m = rotary::model(s, dims);
+        for dom in &m.circuit.domains {
+            if seen.insert((card_kind(&dom.kind), dom.inputs.len())) {
+                ids.insert(card_kind(&dom.kind).id);
+                check(&dom.kind, dom.inputs.len(), &mut d, 6);
+            }
+        }
+    }
+    // The eight kinds that only the rotated decoders have, numbered 14 to 21 by `card_kind`: each is checked. The
+    // others of their statement are GPT-2's.
+    for id in 14..=21 {
+        assert!(ids.contains(&id), "the kind numbered {id} is checked: {ids:?}");
+    }
 }

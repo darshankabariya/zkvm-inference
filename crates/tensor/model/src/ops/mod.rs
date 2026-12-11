@@ -13,18 +13,25 @@
 //! | its prover's part | `tensor_model_prove::ops`, a module of the same name: the witness of its cells |
 //! | its tamper cases | `tensor_model_prove::tamper`, each case under its module's name |
 //!
-//! **The modules built**, GPT-2's eight operations of library v1 in seven modules: [`embedding`] (with learned
+//! **The modules built.** GPT-2's eight operations of library v1 in seven modules: [`embedding`] (with learned
 //! positions), [`layernorm`], [`linear`], [`attention`], [`activation`], [`residual`], [`head`]; the tables'
-//! columns and the exceptions' domain are the statement's own ([`Cx::tables_cols`]).
+//! columns and the exceptions' domain are the statement's own ([`Cx::tables_cols`]). Since milestone M29, Gemma 3's
+//! (`SPEC-0004`) in the template of the rotated decoders ([`crate::rotary`]): three modules more, [`rmsnorm`] (the
+//! norms with their gain plus one, the norms on the queries and keys, and the final norm), [`rotation`] (its two
+//! bases, the tables in `R`) and [`gated`] (GELU's tanh form of one half times the other); and, in the modules
+//! GPT-2's operations have, the forms Gemma 3 needs: the embedding scaled by its constants and no learned
+//! positions ([`embedding`]); the queries, keys and values without biases, a head's size apart from the width, and
+//! the multipliers of the queries and keys read as views ([`linear`]); keys and values shared by a group of query
+//! heads and the sliding window ([`attention`]); the norms after each half block ([`residual`]); the head after
+//! RMSNorm ([`head`]). Each template calls the functions of its own; GPT-2's statement is the one before the
+//! library, digest for digest.
 //!
-//! **Adding an operation** (stage 2a: RMSNorm with the query and key norms, rotation, the gated MLP, and the
-//! attention's grouped keys and values and sliding window): a module here with its `cols`, `domains` and
-//! `products`; a kind of [`crate::kinds::Kind`] for each new relation, with its relations written once there and
-//! evaluated by the verifier, the CPU prover (`tensor_model_prove`) and the card (`crates/tensor-card`, whose
-//! `card_kind` numbers the kinds); its row in [`KINDS`]; a module of `tensor_model_prove::ops` for its witness;
-//! its tamper cases; its operation built in [`crate::desc::Op::built`]; and the decoder's template given the
-//! slot the description names. A relation of tensor-full's `block` is used as it is: the block's guest of
-//! milestone M17 shares it.
+//! **Adding an operation**: a module here with its `cols`, `domains` and `products`; a kind of
+//! [`crate::kinds::Kind`] for each new relation, with its relations written once there and evaluated by the
+//! verifier, the CPU prover (`tensor_model_prove`) and the card (`crates/tensor-card`, whose `card_kind` numbers the
+//! kinds); its row in [`KINDS`]; a module of `tensor_model_prove::ops` for its witness; its tamper cases; its
+//! operation built in [`crate::desc::Op::built`]; and the decoder's template given the slot the description names.
+//! A relation of tensor-full's `block` is used as it is: the block's guest of milestone M17 shares it.
 use alloc::vec;
 use alloc::vec::Vec;
 use tensor_full::block::{self as fb};
@@ -38,20 +45,27 @@ use crate::kinds::Kind;
 pub mod activation;
 pub mod attention;
 pub mod embedding;
+pub mod gated;
 pub mod head;
 pub mod layernorm;
 pub mod linear;
 pub mod residual;
+pub mod rmsnorm;
+pub mod rotation;
 
-/// Which module each kind of relation belongs to.
-pub const KINDS: [(&str, &[&str]); 8] = [
-    ("embedding", &["emb row (Head)", "embed (Embed)"]),
+/// Which module each kind of relation belongs to: GPT-2's, then those milestone M29 added for the rotated
+/// decoders ([`crate::rotary`]).
+pub const KINDS: [(&str, &[&str]); 11] = [
+    ("embedding", &["emb row (Head)", "embed (Embed)", "embed of the rotated decoders (GEmbed)"]),
     ("layernorm", &["rows (LnRow)", "elements (Ln)"]),
     ("linear", &["q, k, v (Qkv)", "quantisation rows (QRow)"]),
     ("attention", &["heads (Head)", "scores (Scores)", "score rows (SRow)", "mix (Mix)"]),
     ("activation", &["mlp (Mlp)"]),
-    ("residual", &["r1, r2 (Resid)"]),
+    ("residual", &["r1, r2 (Resid)", "r1, r2 with the norm before the addition (PostResid)"]),
     ("head", &["logits (Logits)"]),
+    ("rmsnorm", &["rows (NormRow)", "elements (NormEl)", "rows of a norm without Quantise (StatRow)", "queries and keys (QkPre)"]),
+    ("rotation", &["the heads' shifts (Head)", "rotated queries and keys (Rot)"]),
+    ("gated", &["mlp (Gated)"]),
     ("the statement's own", &["exceptions (Exc)"]),
 ];
 
@@ -62,12 +76,23 @@ pub struct B {
     pub wsegs: Vec<SegSpec>,
     pub ccols: Vec<Col>,
     pub wcols: Vec<Col>,
+    /// The most variables of a box ([`crate::circuit::boxes_capped`]): none in GPT-2's template, the commitment's
+    /// column (2^24) in the rotated decoders' (milestone M29).
+    pub cap: Option<u32>,
+}
+
+/// The boxes of a column, cut at `cap` variables if there is one ([`crate::circuit::boxes_capped`]).
+fn cut(cap: Option<u32>, n: u32, sides: &[Side], seg: impl FnMut(u32) -> usize) -> Vec<Bx> {
+    match cap {
+        None => boxes_of(n, sides, seg),
+        Some(c) => boxes_capped(n, sides, c, seg),
+    }
 }
 
 impl B {
     pub fn ccol(&mut self, name: &'static str, n: u32, sides: &[Side]) -> usize {
         let segs = &mut self.segs;
-        let boxes = boxes_of(n, sides, |log| {
+        let boxes = cut(self.cap, n, sides, |log| {
             segs.push(SegSpec { name, log });
             segs.len() - 1
         });
@@ -76,7 +101,7 @@ impl B {
     }
     pub fn wcol(&mut self, name: &'static str, n: u32, sides: &[Side]) -> usize {
         let segs = &mut self.wsegs;
-        let boxes = boxes_of(n, sides, |log| {
+        let boxes = cut(self.cap, n, sides, |log| {
             segs.push(SegSpec { name, log });
             segs.len() - 1
         });

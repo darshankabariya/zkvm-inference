@@ -11,15 +11,21 @@
 //! (`Lay::Card`); and the card also counts the uses of the tables' rows for the witness, from the cells' segments
 //! it is given, and makes the commitment's columns from them. The witness it counts must be the CPU's, cell for
 //! cell. On the synthetic models one table is run once more with every function timed (`profile::timed`), each
-//! waiting for the card: the proof is the same again. No security claim.
+//! waiting for the card: the proof is the same again.
+//!
+//! Milestone M29: the same, each table and each way, on the three synthetic models of Gemma 3's integers
+//! (`tests/fixtures/gemma3-synth-*.bin`, the rotated decoders' template, `tensor_model::rotary`) at the smallest
+//! piece and at the sides'. No security claim.
+use intgemma3_model::{greedy as gemma3_greedy, Model as GModel};
 use intgpt2_model::{greedy, Direct, Model};
 use tensor_card::engine::{CardEngine, Lay};
 use tensor_card::{profile, Table};
 use tensor_model::circuit::PIECE_MAX;
-use tensor_model::desc::gpt2_text;
+use tensor_model::desc::{gpt2_text, rotary_text};
+use tensor_model::rotary::Sizes as RSizes;
 use tensor_model_prove::engine::Cpu;
 use tensor_model_prove::prover::{commit_r, prove_with, Params, Proof};
-use tensor_model_prove::witness::{prepare, prepare_with, sizes_of, Prepared, RData};
+use tensor_model_prove::witness::{prepare, prepare_with, sizes_of, Prepared, RData, Statement};
 use tensor_verify::sponge::stand_in::TestPerm;
 use tensor_verify::sponge::Perm16;
 
@@ -36,14 +42,14 @@ fn tokens(n: usize, vocab: usize) -> Vec<u32> {
     (0..n).map(|k| ((7 * k + 3) % vocab) as u32).collect()
 }
 
-fn smallest_piece(p: &Prepared) -> u32 {
-    let circ = &p.tm.circuit;
+fn smallest_piece<M: Statement>(p: &Prepared<M>) -> u32 {
+    let circ = p.tm.circuit();
     let shapes = circ.shapes();
     (0..=PIECE_MAX).find(|&k| circ.args(&shapes, k).is_some()).expect("a piece holds the model")
 }
 
-fn sides_piece(p: &Prepared) -> u32 {
-    let sides = p.tm.circuit.sides_size();
+fn sides_piece<M: Statement>(p: &Prepared<M>) -> u32 {
+    let sides = p.tm.circuit().sides_size();
     (0..=PIECE_MAX).find(|&k| 1u64 << k >= sides).expect("a piece holds the sides")
 }
 
@@ -87,7 +93,7 @@ fn many(states: &mut [[u32; 16]]) {
 }
 
 /// The witness an engine counted is the CPU's: every cell, every product's output, the exceptions and the rows used.
-fn same_witness(a: &Prepared, b: &Prepared, what: &str) {
+fn same_witness<M: Statement>(a: &Prepared<M>, b: &Prepared<M>, what: &str) {
     assert_eq!(a.cells.len(), b.cells.len(), "{what}: the segments");
     for s in 0..a.cells.len() {
         assert!(a.cells.seg(s) == b.cells.seg(s), "{what}: segment {s} of the cells is not the CPU's");
@@ -95,7 +101,7 @@ fn same_witness(a: &Prepared, b: &Prepared, what: &str) {
     for s in 0..a.y.len() {
         assert!(a.y.seg(s) == b.y.seg(s), "{what}: a product's output is not the CPU's");
     }
-    assert_eq!((a.exceptions, a.used_rows, a.tm.dims.log_e), (b.exceptions, b.used_rows, b.tm.dims.log_e), "{what}: the exceptions and the rows used");
+    assert_eq!((a.exceptions, a.used_rows, a.tm.dims().log_e), (b.exceptions, b.used_rows, b.tm.dims().log_e), "{what}: the exceptions and the rows used");
 }
 
 /// The description of a model of GPT-2's decoder at the file's sizes (M28): the proofs compared are made
@@ -113,17 +119,66 @@ fn same(bytes: &[u8], prompt: &[u32], r_len: usize, pieces: &[Option<u32>], hold
     let rd = RData::new(bytes, &im, &desc_of(&im)).expect("R");
     let reply = greedy(&im, prompt, r_len, &mut Direct).expect("the greedy reply");
     let prepared = prepare(&im, &rd, prompt, &reply).expect("the witness holds");
-    let rcom = commit_r::<TestPerm>(&rd);
+    let recount = |eng: &mut CardEngine| prepare_with(&im, &rd, prompt, &reply, None, eng).expect("the witness holds");
+    compare(&prepared, &rd, &recount, pieces, holds, tables, ways, timed)
+}
+
+/// The sizes of a synthetic model of Gemma 3's integers from its file, as crates/tensor/model-prove's
+/// `tests/gemma3.rs` takes them (`sizes_of`): the local blocks from each block's `LOCAL`.
+fn gemma3_sizes(gm: &GModel) -> RSizes {
+    let c = &gm.w.cfg;
+    let local = gm.w.layers.iter().enumerate().fold(0u64, |a, (l, b)| a | (b.local as u64) << l);
+    RSizes {
+        n_layer: c.n_layer,
+        d: c.n_embd,
+        heads: c.n_head,
+        kv_heads: c.n_kv_head,
+        dh: c.d_head,
+        f: c.d_mlp,
+        vocab: c.vocab,
+        context: c.n_ctx,
+        n_exp: c.n_exp,
+        gelu_log: c.n_gelu.trailing_zeros(),
+        window: c.window,
+        local,
+    }
+}
+
+/// [`same`] for a model of Gemma 3's integers (milestone M29), at the smallest piece and at the sides', with the
+/// description of a model of the rotated decoders at the file's sizes.
+fn same_gemma3(bytes: &[u8], prompt: &[u32], r_len: usize, holds: &[Option<u32>], tables: &[(&'static str, &'static Table)],
+               ways: &[(&str, Lay, bool)]) -> usize {
+    let gm = GModel::new(bytes).expect("a valid model");
+    let desc = rotary_text("synthetic", &gemma3_sizes(&gm)).into_bytes();
+    let rd = RData::gemma3(bytes, &gm, &desc).expect("R");
+    let reply = gemma3_greedy(&gm, prompt, r_len, &mut Direct).expect("the greedy reply");
+    let prepared = tensor_model_prove::rotary::prepare(&gm, &rd, prompt, &reply).expect("the witness holds");
+    let recount = |eng: &mut CardEngine| {
+        tensor_model_prove::rotary::prepare_with(&gm, &rd, prompt, &reply, None, eng).expect("the witness holds")
+    };
+    let pieces = [None, Some(sides_piece(&prepared))];
+    compare(&prepared, &rd, &recount, &pieces, holds, tables, ways, None)
+}
+
+/// The CPU's proof of a request's witness and each table's, each of `ways`, compared word for word, at each piece
+/// (`None` the smallest) and each `hold`; a way that counts makes the witness again with the engine (`recount`),
+/// which must be the CPU's. `timed` names a table that is run once more with its functions timed.
+#[allow(clippy::too_many_arguments)]
+fn compare<M: Statement>(prepared: &Prepared<M>, rd: &RData, recount: &dyn Fn(&mut CardEngine) -> Prepared<M>,
+                         pieces: &[Option<u32>], holds: &[Option<u32>], tables: &[(&'static str, &'static Table)],
+                         ways: &[(&str, Lay, bool)], timed: Option<&'static str>) -> usize {
+    let (p_len, r_len) = (prepared.prompt.len(), prepared.reply.len());
+    let rcom = commit_r::<TestPerm>(rd);
     let root = rcom.root();
     let mut compared = 0;
     for piece in pieces {
-        let piece = piece.unwrap_or_else(|| smallest_piece(&prepared));
+        let piece = piece.unwrap_or_else(|| smallest_piece(prepared));
         for hold in holds {
             let mut params = Params::new(piece);
             if let Some(h) = hold {
                 params.hold = *h;
             }
-            let cpu = prove_with::<TestPerm, Cpu>(&prepared, &rd, &rcom, &root, &params, &mut Cpu);
+            let cpu = prove_with::<TestPerm, Cpu>(prepared, rd, &rcom, &root, &params, &mut Cpu);
             let mut runs: Vec<(&str, &'static Table, &str, Lay, bool)> = Vec::new();
             for &(name, t) in tables {
                 for &(way, lay, counts) in ways {
@@ -136,20 +191,20 @@ fn same(bytes: &[u8], prompt: &[u32], r_len: usize, pieces: &[Option<u32>], hold
             }
             for (name, t, way, lay, counts) in runs {
                 // Shown when the test fails: the run that did.
-                println!("the {name}'s table, {way}: {} + {r_len} tokens, piece {piece:?}, hold {hold:?}", prompt.len());
+                println!("the {name}'s table, {way}: {p_len} + {r_len} tokens, piece {piece:?}, hold {hold:?}");
                 // The card's layout with the trees made many states to a call, the host's a state at a time: both
                 // ways of making a tree are held to the CPU's proof.
                 let mut eng = if lay == Lay::Card { CardEngine::with(t, lay).trees_with(many) } else { CardEngine::with(t, lay) };
                 let own;
                 let witness = if counts {
-                    own = prepare_with(&im, &rd, prompt, &reply, None, &mut eng).expect("the witness holds");
-                    same_witness(&own, &prepared, &format!("the {name}'s table, {way}"));
+                    own = recount(&mut eng);
+                    same_witness(&own, prepared, &format!("the {name}'s table, {way}"));
                     assert_eq!(eng.recounted, 0, "the {name}'s table: the card's count holds on every domain");
                     &own
                 } else {
-                    &prepared
+                    prepared
                 };
-                let got = prove_with::<TestPerm, CardEngine>(witness, &rd, &rcom, &root, &params, &mut eng);
+                let got = prove_with::<TestPerm, CardEngine>(witness, rd, &rcom, &root, &params, &mut eng);
                 if let Some((at, mark)) = first_difference(&cpu, &got) {
                     panic!("the {name}'s table, {way}: the proof at a piece of 2^{piece}, hold {hold:?}, differs from the CPU's at word {at}, after mark {mark}");
                 }
@@ -187,6 +242,22 @@ fn the_tables_passes_give_the_cpus_proof_on_the_synthetic_models() {
         assert!(report.iter().any(|r| r.1 == f && r.2 > 0), "the timed table counted calls of {f}");
     }
     assert!(report.iter().all(|r| profile::SCOPES.contains(&r.0)), "each under a scope");
+}
+
+/// Milestone M29: the synthetic models of Gemma 3's integers, whose statement has the rotated decoders' eight kinds
+/// of domain (`card_kind` 14 to 21) beside GPT-2's: requests whose positions the windows leave out, of one token and
+/// one reply too, each at the smallest piece and at the sides', the batching streamed for one round and for most.
+#[test]
+fn the_tables_passes_give_the_cpus_proof_on_the_synthetic_gemma3_models() {
+    let _turn = turn();
+    let mut n = 0;
+    let requests = [("gemma3-synth-a.bin", 4, 4), ("gemma3-synth-b.bin", 8, 8), ("gemma3-synth-b.bin", 1, 1), ("gemma3-synth-c.bin", 12, 4)];
+    for (file, p, r) in requests {
+        let bytes = fixture(file);
+        let vocab = GModel::new(&bytes).expect("a valid fixture").w.cfg.vocab;
+        n += same_gemma3(&bytes, &tokens(p, vocab), r, &[None, Some(2)], &tables(), &WAYS);
+    }
+    assert_eq!(n, requests.len() * 2 * 2 * WAYS.len() * tables().len(), "every request, piece, hold, table and way compared");
 }
 
 /// GPT-2 124M's request of 16 + 16 tokens at a piece of 2^22, the size of M19's tamper cases: where the integer

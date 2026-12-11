@@ -9,7 +9,8 @@ laptop, on the same requests, the two builds taking turns.
 
 What it checks, and fails on otherwise:
 1. Each build's guest program of a whole request: before, M24's (the program M24 to M27 recorded, as M24's record
-   has it); after, the one crates/tensor-model-verifier/program.txt records.
+   has it); after, the one M28's exit test ran (research/runs/M28-general.md), which
+   crates/tensor-model-verifier/program.txt recorded until milestone M29 recorded its own.
 2. R of the whole weights file: the same root from both builds, and M19's; the build after made it by streaming and
    saved it.
 3. Each request accepted with the request file's reply, in both builds, with the same C and proofs of the same size:
@@ -51,6 +52,7 @@ ROOT = os.path.join(HERE, "..")
 DEFAULT_RECORD = os.path.join(ROOT, "research", "runs", "M28-compare.md")
 PROGRAM_TXT = os.path.join(ROOT, "crates", "tensor-model-verifier", "program.txt")
 M24_RECORD = os.path.join(ROOT, "research", "runs", "M24-guest.md")
+M28_EXIT = os.path.join(ROOT, "research", "runs", "M28-general.md")
 
 
 def load(name):
@@ -166,8 +168,8 @@ def check(runs, swap):
     m24 = M19.parse(M24_RECORD)["model_program"][-1]
     if (int(before_prog["bytes"]), before_prog["sha256"], before_prog["vkey"]) != m24:
         fail("the guest before is not the program of M24's record")
-    if (int(after_prog["bytes"]), after_prog["sha256"], after_prog["vkey"]) != recorded_program(PROGRAM_TXT):
-        fail("the guest after is not the program crates/tensor-model-verifier/program.txt records")
+    if (int(after_prog["bytes"]), after_prog["sha256"], after_prog["vkey"]) != M19.parse(M28_EXIT)["model_program"][-1]:
+        fail("the guest after is not the program of M28's exit test")
     out["programs"] = (before_prog, after_prog)
 
     # 2. R.
@@ -243,7 +245,7 @@ def report(out, path):
     print("== 1. the guest programs of a whole request (measured)")
     print(f"   before: {int(bp['bytes']):,d} bytes, SHA-256 {bp['sha256'][:8]}…, key {bp['vkey'][:10]}… (M24 to M27's)")
     print(f"   after:  {int(ap['bytes']):,d} bytes, SHA-256 {ap['sha256'][:8]}…, key {ap['vkey'][:10]}… "
-          f"(program.txt); SP1's set-up of it {float(ap['setup_s']):.3f} s on the laptop")
+          f"(M28's exit test's); SP1's set-up of it {float(ap['setup_s']):.3f} s on the laptop")
     rb, ra, ub, ua = out["root"]
     gb = lambda u, k: u.get(k, 0) / 2**30  # noqa: E731
     print("== 2. R of the whole weights file (measured)")

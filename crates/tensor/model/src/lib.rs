@@ -29,4 +29,5 @@ pub mod gpt2;
 pub mod kinds;
 pub mod ops;
 pub mod pubs;
+pub mod rotary;
 pub mod verify;

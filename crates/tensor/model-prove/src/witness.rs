@@ -180,12 +180,7 @@ pub fn r_columns<'a>(file: &'a [u8], m: &'a IntModel) -> Result<(Vec<SegSpec>, V
 /// `R`'s segments in memory: every array of the file at its places ([`r_columns`]).
 pub fn r_segs(file: &[u8], m: &IntModel) -> Result<(Vec<SegSpec>, Vec<Col>, WAt, Vec<Vec<Gl>>), String> {
     let (wsegs, wcols, w, vals) = r_columns(file, m)?;
-    let mut segs: Vec<Vec<Gl>> = wsegs.iter().map(|g| zeros(1usize << g.log)).collect();
-    for (c, col) in wcols.iter().enumerate() {
-        for b in &col.boxes {
-            fill_part(b, 0, &mut segs[b.seg], &vals[c]);
-        }
-    }
+    let segs = segs_of(&wsegs, &wcols, &vals);
     Ok((wsegs, wcols, w, segs))
 }
 
@@ -205,10 +200,26 @@ impl RData {
     pub fn new(file: &[u8], m: &IntModel, desc: &[u8]) -> Result<RData, String> {
         described(desc, &m.w.cfg)?;
         let (wsegs, wcols, _, segs) = r_segs(file, m)?;
+        Ok(RData::laid_out(wsegs, &wcols, segs, desc))
+    }
+
+    /// `R` from its segments' values, of the model of the description `desc`.
+    pub fn laid_out(wsegs: Vec<SegSpec>, wcols: &[Col], segs: Vec<Vec<Gl>>, desc: &[u8]) -> RData {
         let lay = Layout::new(wsegs.iter().enumerate().map(|(i, s)| (i, s.log)).collect());
         let locs = wcols.iter().map(Locator::new).collect();
-        Ok(RData { laid: Laid::new(&lay, segs), locs, wsegs, desc: desc.to_vec(), desc_hash: digest(desc) })
+        RData { laid: Laid::new(&lay, segs), locs, wsegs, desc: desc.to_vec(), desc_hash: digest(desc) }
     }
+}
+
+/// `R`'s segments in memory from its columns' values (`r_columns` of a template).
+pub fn segs_of(wsegs: &[SegSpec], wcols: &[Col], vals: &[Values]) -> Vec<Vec<Gl>> {
+    let mut segs: Vec<Vec<Gl>> = wsegs.iter().map(|g| zeros(1usize << g.log)).collect();
+    for (c, col) in wcols.iter().enumerate() {
+        for b in &col.boxes {
+            fill_part(b, 0, &mut segs[b.seg], &vals[c]);
+        }
+    }
+    segs
 }
 
 /// The sizes of the description `desc`, a model this build proves, which must be the weights file's.
@@ -239,9 +250,87 @@ impl Observer for Stages {
     }
 }
 
-/// A request's witness, ready to prove.
-pub struct Prepared {
-    pub tm: Model,
+/// What the prover needs of a template's statement (milestone M29): GPT-2's ([`Model`]) or the rotated decoders'
+/// (`tensor_model::rotary::Model`, [`crate::rotary`]).
+pub trait Statement: Sync {
+    fn circuit(&self) -> &Circuit<Kind>;
+    fn dims(&self) -> Dims;
+    /// The commitment's identifier (`SPEC-0001`, section 10, `id`).
+    fn id(&self) -> Vec<u8>;
+    /// The semantics identifier a claim of the model gives.
+    fn semantics(&self) -> &'static [u8];
+    /// Each domain's own columns.
+    fn cols(&self) -> &[Vec<usize>];
+    /// The domains of the exceptions and of the logits, the head's product.
+    fn exc(&self) -> usize;
+    fn logits(&self) -> usize;
+    fn head(&self) -> usize;
+    /// The columns of the tables' counts.
+    fn counts(&self) -> [usize; 5];
+    fn vocab(&self) -> usize;
+    fn n_layer(&self) -> usize;
+    fn gelu_log(&self) -> u32;
+    fn exp_log(&self) -> u32;
+    /// The product of the logits' row's top, `R`'s column of `GELU`, and the bits of the vocabulary.
+    fn top(&self) -> usize;
+    fn gelu_col(&self) -> usize;
+    fn v_log(&self) -> u32;
+}
+
+impl Statement for Model {
+    fn circuit(&self) -> &Circuit<Kind> {
+        &self.circuit
+    }
+    fn dims(&self) -> Dims {
+        self.dims
+    }
+    fn id(&self) -> Vec<u8> {
+        self.sizes.id()
+    }
+    fn semantics(&self) -> &'static [u8] {
+        tensor_model::gpt2::SEMANTICS
+    }
+    fn cols(&self) -> &[Vec<usize>] {
+        &self.cols
+    }
+    fn exc(&self) -> usize {
+        self.at.exc
+    }
+    fn logits(&self) -> usize {
+        self.at.logits
+    }
+    fn head(&self) -> usize {
+        self.at.head
+    }
+    fn counts(&self) -> [usize; 5] {
+        self.counts
+    }
+    fn vocab(&self) -> usize {
+        self.sizes.vocab
+    }
+    fn n_layer(&self) -> usize {
+        self.sizes.n_layer
+    }
+    fn gelu_log(&self) -> u32 {
+        self.sizes.gelu_log
+    }
+    fn exp_log(&self) -> u32 {
+        self.sizes.exp_log()
+    }
+    fn top(&self) -> usize {
+        self.at.top
+    }
+    fn gelu_col(&self) -> usize {
+        self.w.gelu
+    }
+    fn v_log(&self) -> u32 {
+        self.sizes.v_log()
+    }
+}
+
+/// A request's witness, ready to prove: of GPT-2's template unless `M` says another ([`Statement`]).
+pub struct Prepared<M = Model> {
+    pub tm: M,
     /// The committed cells, segment by segment (`tm.circuit.segs`), in memory or in a mapped file.
     pub cells: Store,
     pub locs: Vec<Locator>,
@@ -263,7 +352,7 @@ pub struct Prepared {
     pub parts: Vec<(String, std::time::Duration)>,
 }
 
-impl Prepared {
+impl<M> Prepared<M> {
     pub fn tokens(&self) -> Vec<u32> {
         let mut t = self.prompt.clone();
         t.extend_from_slice(&self.reply);
@@ -453,7 +542,7 @@ fn block(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, xs: &[i64], ys: &mut O
 
 /// What a part of the witness gives: the residual stream after the embedding, after a block's attention and
 /// after the block, or the head's logits.
-enum Done {
+pub(crate) enum Done {
     Emb(Vec<i64>),
     Block(Vec<i64>, Vec<i64>),
     Head(Result<Vec<i32>, String>),
@@ -529,32 +618,37 @@ pub fn prepare_in(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir:
     prepare_with(im, rd, prompt, reply, dir, &mut CpuCounter)
 }
 
-/// [`prepare_in`] with the count of an engine ([`Counter`]).
-pub fn prepare_with(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir: Option<&std::path::Path>, counter: &mut impl Counter) -> Result<Prepared, String> {
-    let s = sizes_of(&im.w.cfg)?;
-    let (pn, rn) = (prompt.len(), reply.len());
+/// The request's sizes, or why this build does not prove it: `P + R` and `R` powers of two, `P` at least 1, `P + R`
+/// at most the model's most positions.
+pub(crate) fn request_shape(pn: usize, rn: usize, max_log_t: u32) -> Result<(), String> {
     let tn = pn + rn;
-    if pn == 0 || !tn.is_power_of_two() || !rn.is_power_of_two() || tn > 1 << s.max_log_t() {
-        return Err(format!("a prompt of {pn} and a reply of {rn} tokens: this build proves P + R and R powers of two, P at least 1, P + R at most {}", 1usize << s.max_log_t()));
+    if pn == 0 || !tn.is_power_of_two() || !rn.is_power_of_two() || tn > 1 << max_log_t {
+        return Err(format!("a prompt of {pn} and a reply of {rn} tokens: this build proves P + R and R powers of two, P at least 1, P + R at most {}", 1usize << max_log_t));
     }
-    let mut tokens = prompt.to_vec();
-    tokens.extend_from_slice(reply);
-    let mut times = Vec::new();
-    let mut clock = std::time::Instant::now();
-    let mut lap = |name: &'static str, times: &mut Vec<(&'static str, std::time::Duration)>| {
-        times.push((name, clock.elapsed()));
-        clock = std::time::Instant::now();
-    };
-    let mut st = im.start();
-    let mut obs = Stages::default();
-    let all = im.extend(&mut st, &tokens, Logits::All, &mut Rows, &mut obs).map_err(|e| format!("the forward pass: {e:?}"))?;
-    lap("the forward pass of crates/model", &mut times);
-    let dims0 = Dims { log_t: tn.trailing_zeros(), log_r: rn.trailing_zeros(), log_e: 0 };
-    let tm0 = model(s, dims0);
-    let circ = &tm0.circuit;
+    Ok(())
+}
+
+/// The times of a witness's parts.
+pub(crate) struct Laps {
+    clock: std::time::Instant,
+    pub(crate) times: Vec<(&'static str, std::time::Duration)>,
+}
+
+impl Laps {
+    pub(crate) fn new() -> Laps {
+        Laps { clock: std::time::Instant::now(), times: Vec::new() }
+    }
+    pub(crate) fn lap(&mut self, name: &'static str) {
+        self.times.push((name, self.clock.elapsed()));
+        self.clock = std::time::Instant::now();
+    }
+}
+
+/// The stores of a request's cells and products' outputs: in memory, or in two files of `dir` mapped into memory.
+pub(crate) fn stores(circ: &Circuit<Kind>, dir: Option<&std::path::Path>) -> Result<(Store, Store), String> {
     let lens: Vec<usize> = circ.segs.iter().map(|g| 1usize << g.log).collect();
     let ylens: Vec<usize> = circ.products.iter().map(|p| 1usize << circ.domains[p.dom].n).collect();
-    let (mut cells, mut ys) = match dir {
+    Ok(match dir {
         Some(dir) => {
             let at = |name: &str| dir.join(format!("{name}-{}", std::process::id()));
             let cells = Store::mapped(&at("cells"), &lens).map_err(|e| format!("the cells' file in {}: {e}", dir.display()))?;
@@ -562,18 +656,24 @@ pub fn prepare_with(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], di
             (cells, ys)
         }
         None => (Store::memory(&lens), Store::memory(&ylens)),
-    };
-    let locs: Vec<Locator> = circ.ccols.iter().map(Locator::new).collect();
-    let names: Vec<&'static str> = circ.ccols.iter().map(|c| c.name).collect();
-    // The witness's parts: the embedding (0), block l (1 + l), the head (the last). Each starts from crates/model's
-    // residual stream before it and writes the columns of its own domains; its outputs are compared with
-    // crates/model's after, so the input of a part is the output of the part before it once that output is found
-    // equal to crates/model's. In memory the parts run at once (milestone M20); with the mapped store one at a
-    // time, each part's products' outputs put as soon as it ends, the memory of M19's run.
-    let parts = s.n_layer + 2;
-    let owner = owners(&tm0, parts);
-    let as64 = |v: &[i32]| v.iter().map(|&x| x as i64).collect::<Vec<i64>>();
-    let ins: Vec<Vec<i64>> = (0..=s.n_layer).map(|l| if l == 0 { as64(&obs.emb) } else { as64(&obs.mlp[l - 1]) }).collect();
+    })
+}
+
+/// The witness's parts, each writing the segments `owner` gives it: in memory at once (milestone M20); with a
+/// mapped store one at a time, each part's products' outputs put as soon as it ends, the memory of M19's run.
+/// Returns what each part gives and its time.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn run_parts(
+    cells: &mut Store,
+    ys: &mut Store,
+    owner: &[Option<usize>],
+    parts: usize,
+    locs: &[Locator],
+    cols: &[Vec<usize>],
+    names: &[&'static str],
+    mapped: bool,
+    run: &(dyn Fn(usize, &mut Wr) -> (Done, Outs) + Sync),
+) -> (Vec<Done>, Vec<std::time::Duration>) {
     // A mapped store's files are written back, and their pages given back, after each part (`Flush`, milestone
     // M19).
     let cells_flush = cells.flusher();
@@ -585,24 +685,16 @@ pub fn prepare_with(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], di
                 held[p][k] = Some(seg);
             }
         }
-        let run = |part: usize, segs: Vec<Option<&mut [Gl]>>| -> (Done, Outs) {
+        let one = |part: usize, segs: Vec<Option<&mut [Gl]>>| -> (Done, Outs) {
             let began = std::time::Instant::now();
-            let mut w = Wr::new(segs, &locs, &tm0.cols, &names);
-            let mut out = Outs::new();
-            let done = if part == 0 {
-                Done::Emb(embedding(&mut w, &tm0, im, &tokens, &mut out))
-            } else if part <= s.n_layer {
-                let (x1, x2) = block(&mut w, &tm0, im, part - 1, &ins[part - 1], &mut out);
-                Done::Block(x1, x2)
-            } else {
-                Done::Head(head_part(&mut w, &tm0, im, &ins[s.n_layer], reply, &mut out))
-            };
+            let mut w = Wr::new(segs, locs, cols, names);
+            let (done, out) = run(part, &mut w);
             w.end();
             part_times.lock().expect("the parts' times")[part] = began.elapsed();
             (done, out)
         };
-        if dir.is_none() {
-            let all: Vec<(Done, Outs)> = held.into_par_iter().enumerate().map(|(p, segs)| run(p, segs)).collect();
+        if !mapped {
+            let all: Vec<(Done, Outs)> = held.into_par_iter().enumerate().map(|(p, segs)| one(p, segs)).collect();
             all.into_iter()
                 .map(|(d, out)| {
                     for (q, v) in out {
@@ -615,7 +707,7 @@ pub fn prepare_with(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], di
             held.into_iter()
                 .enumerate()
                 .map(|(p, segs)| {
-                    let (d, out) = run(p, segs);
+                    let (d, out) = one(p, segs);
                     for (q, v) in out {
                         ys.put(q, v);
                     }
@@ -626,6 +718,146 @@ pub fn prepare_with(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], di
                 .collect()
         }
     };
+    (done, part_times.into_inner().expect("the parts' times"))
+}
+
+/// What [`finish`] gives: the statement with its exceptions' rows, the cells and the outputs, the columns' places,
+/// the distinct exceptions and the rows of each table used.
+pub(crate) struct Finished<M> {
+    pub(crate) tm: M,
+    pub(crate) cells: Store,
+    pub(crate) ys: Store,
+    pub(crate) locs: Vec<Locator>,
+    pub(crate) exceptions: usize,
+    pub(crate) used_rows: [usize; 5],
+}
+
+/// The end of a witness of any template, once every part's cells and outputs are written: the uses of each
+/// table's rows and the exceptions from every domain but the exceptions', the statement again with the
+/// exceptions' rows (`again`, of `log2` of them), the table of exceptions and the tables' counts.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn finish<M: Statement>(
+    tm0: &M,
+    again: &dyn Fn(u32) -> M,
+    mut cells: Store,
+    ys: Store,
+    locs: &[Locator],
+    rd: &RData,
+    pubs: &Publics,
+    tables: &Tables,
+    counter: &mut impl Counter,
+    laps: &mut Laps,
+) -> Result<Finished<M>, String> {
+    let circ = tm0.circuit();
+    let wr = Reader::laid(&rd.laid, &rd.locs);
+    let mut counts = Counts::new(tm0.gelu_log(), tm0.exp_log());
+    assert!(!ys.is_mapped() || ys.held() == 0, "each product's output has its domain's length");
+    counter.cells(&cells);
+    {
+        let cr = Reader::store(&cells, locs);
+        for d in 0..circ.domains.len() {
+            if d != tm0.exc() {
+                counter.count(circ, d, &cr, &wr, &ys, pubs, tables, &mut counts);
+                // The pages of the values read go back once the domain is done (milestone M19).
+                cells.release();
+                ys.release();
+            }
+        }
+    }
+    cells.release();
+    ys.release();
+    if !counts.problems.is_empty() {
+        return Err(format!("the witness does not hold: {:?}", counts.problems));
+    }
+    laps.lap("the uses of the tables' rows");
+    let exceptions = distinct(&counts.exc);
+    let log_e = ceil_log2(exceptions);
+    let tm = again(log_e);
+    // The same columns and segments: only those of the exceptions and their count change their length (they
+    // are then held in memory, a few thousand values).
+    assert_eq!(tm.circuit().segs.len(), cells.len());
+    let mut rewrite: Vec<usize> = Vec::new();
+    for (k, spec) in tm.circuit().segs.iter().enumerate() {
+        if cells.seg(k).len() != 1usize << spec.log {
+            cells.put(k, zeros(1usize << spec.log));
+            rewrite.push(k);
+        }
+    }
+    let locs: Vec<Locator> = tm.circuit().ccols.iter().map(Locator::new).collect();
+    let (exc_cols, ccount) = exception_table(&counts.exc, log_e);
+    let seg_of = |c: usize| tm.circuit().ccols[c].boxes[0].seg;
+    let exc_own = &tm.cols()[tm.exc()];
+    for (k, col) in exc_cols.into_iter().enumerate() {
+        cells.put(seg_of(exc_own[k]), col);
+        rewrite.push(seg_of(exc_own[k]));
+    }
+    let tcounts = tm.counts();
+    cells.put(seg_of(tcounts[Table::Exc as usize]), ccount);
+    rewrite.extend(tcounts.iter().map(|&c| seg_of(c)));
+    {
+        let cr = Reader::store(&cells, &locs);
+        let mut c2 = Counts::new(tm.gelu_log(), tm.exp_log());
+        collect(tm.circuit(), tm.exc(), &cr, &wr, &ys, pubs, tables, &mut c2);
+        if !c2.problems.is_empty() {
+            return Err(format!("the table of exceptions does not hold: {:?}", c2.problems));
+        }
+        counts.range.iter_mut().zip(&c2.range).for_each(|(a, b)| *a += b);
+    }
+    let as_gl = |v: &[u64]| v.iter().map(|&c| Gl(c)).collect::<Vec<Gl>>();
+    cells.put(seg_of(tcounts[Table::Range as usize]), as_gl(&counts.range));
+    cells.put(seg_of(tcounts[Table::Gelu as usize]), as_gl(&counts.gelu));
+    cells.put(seg_of(tcounts[Table::Small as usize]), as_gl(&counts.small));
+    cells.put(seg_of(tcounts[Table::Exp as usize]), as_gl(&counts.exp));
+    let used = |v: &[u64]| v.iter().filter(|&&c| c > 0).count();
+    let used_rows = [used(&counts.range), used(&counts.gelu), exceptions, used(&counts.small), used(&counts.exp)];
+    rewrite.sort_unstable();
+    rewrite.dedup();
+    counter.rewritten(&cells, &rewrite);
+    cells.release();
+    laps.lap("the table of exceptions");
+    Ok(Finished { tm, cells, ys, locs, exceptions, used_rows })
+}
+
+/// [`prepare_in`] with the count of an engine ([`Counter`]).
+pub fn prepare_with(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], dir: Option<&std::path::Path>, counter: &mut impl Counter) -> Result<Prepared, String> {
+    let s = sizes_of(&im.w.cfg)?;
+    let (pn, rn) = (prompt.len(), reply.len());
+    request_shape(pn, rn, s.max_log_t())?;
+    let tn = pn + rn;
+    let mut tokens = prompt.to_vec();
+    tokens.extend_from_slice(reply);
+    let mut laps = Laps::new();
+    let mut st = im.start();
+    let mut obs = Stages::default();
+    let all = im.extend(&mut st, &tokens, Logits::All, &mut Rows, &mut obs).map_err(|e| format!("the forward pass: {e:?}"))?;
+    laps.lap("the forward pass of crates/model");
+    let dims0 = Dims { log_t: tn.trailing_zeros(), log_r: rn.trailing_zeros(), log_e: 0 };
+    let tm0 = model(s, dims0);
+    let circ = &tm0.circuit;
+    let (mut cells, mut ys) = stores(circ, dir)?;
+    let locs: Vec<Locator> = circ.ccols.iter().map(Locator::new).collect();
+    let names: Vec<&'static str> = circ.ccols.iter().map(|c| c.name).collect();
+    // The witness's parts: the embedding (0), block l (1 + l), the head (the last). Each starts from crates/model's
+    // residual stream before it and writes the columns of its own domains; its outputs are compared with
+    // crates/model's after, so the input of a part is the output of the part before it once that output is found
+    // equal to crates/model's.
+    let parts = s.n_layer + 2;
+    let owner = owners(&tm0, parts);
+    let as64 = |v: &[i32]| v.iter().map(|&x| x as i64).collect::<Vec<i64>>();
+    let ins: Vec<Vec<i64>> = (0..=s.n_layer).map(|l| if l == 0 { as64(&obs.emb) } else { as64(&obs.mlp[l - 1]) }).collect();
+    let run = |part: usize, w: &mut Wr| -> (Done, Outs) {
+        let mut out = Outs::new();
+        let done = if part == 0 {
+            Done::Emb(embedding(w, &tm0, im, &tokens, &mut out))
+        } else if part <= s.n_layer {
+            let (x1, x2) = block(w, &tm0, im, part - 1, &ins[part - 1], &mut out);
+            Done::Block(x1, x2)
+        } else {
+            Done::Head(head_part(w, &tm0, im, &ins[s.n_layer], reply, &mut out))
+        };
+        (done, out)
+    };
+    let (done, part_times) = run_parts(&mut cells, &mut ys, &owner, parts, &locs, &tm0.cols, &names, dir.is_some(), &run);
     let as32 = |v: &[i64]| v.iter().map(|&x| x as i32).collect::<Vec<i32>>();
     let mut logits_w = Vec::new();
     for (part, d) in done.into_iter().enumerate() {
@@ -651,91 +883,41 @@ pub fn prepare_with(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], di
             return Err(format!("the logits of position {row} are not crates/model's"));
         }
     }
-    lap("the cells and the products' outputs", &mut times);
+    laps.lap("the cells and the products' outputs");
 
     // The uses of each table's rows and the exceptions, from every domain but the exceptions'.
     let pubs = Publics { input: &tokens, reply };
-    let tables = Tables { gelu: im.w.gelu.iter().map(|&g| Gl::from_i64(g as i64)).collect(), exp: im.w.exp.iter().map(|&g| Gl::from_i64(g as i64)).collect() };
-    let wr = Reader::laid(&rd.laid, &rd.locs);
-    let mut counts = Counts::new(s.gelu_log, s.exp_log());
-    assert!(!ys.is_mapped() || ys.held() == 0, "each product's output has its domain's length");
-    counter.cells(&cells);
-    {
-        let cr = Reader::store(&cells, &locs);
-        for d in 0..circ.domains.len() {
-            if d != tm0.at.exc {
-                counter.count(circ, d, &cr, &wr, &ys, &pubs, &tables, &mut counts);
-                // The pages of the values read go back once the domain is done (milestone M19).
-                cells.release();
-                ys.release();
-            }
-        }
-    }
-    cells.release();
-    ys.release();
-    if !counts.problems.is_empty() {
-        return Err(format!("the witness does not hold: {:?}", counts.problems));
-    }
-    lap("the uses of the tables' rows", &mut times);
-    let exceptions = distinct(&counts.exc);
-    let log_e = ceil_log2(exceptions);
-    let tm = model(s, Dims { log_e, ..dims0 });
-    // The same columns and segments: only those of the exceptions and their count change their length (they
-    // are then held in memory, a few thousand values).
-    assert_eq!(tm.circuit.segs.len(), cells.len());
-    let mut again: Vec<usize> = Vec::new();
-    for (k, spec) in tm.circuit.segs.iter().enumerate() {
-        if cells.seg(k).len() != 1usize << spec.log {
-            cells.put(k, zeros(1usize << spec.log));
-            again.push(k);
-        }
-    }
-    let locs: Vec<Locator> = tm.circuit.ccols.iter().map(Locator::new).collect();
-    let (exc_cols, ccount) = exception_table(&counts.exc, log_e);
-    let seg_of = |c: usize| tm.circuit.ccols[c].boxes[0].seg;
-    for (k, col) in exc_cols.into_iter().enumerate() {
-        cells.put(seg_of(tm.cols[tm.at.exc][k]), col);
-        again.push(seg_of(tm.cols[tm.at.exc][k]));
-    }
-    cells.put(seg_of(tm.counts[Table::Exc as usize]), ccount);
-    again.extend(tm.counts.iter().map(|&c| seg_of(c)));
-    {
-        let cr = Reader::store(&cells, &locs);
-        let mut c2 = Counts::new(s.gelu_log, s.exp_log());
-        collect(&tm.circuit, tm.at.exc, &cr, &wr, &ys, &pubs, &tables, &mut c2);
-        if !c2.problems.is_empty() {
-            return Err(format!("the table of exceptions does not hold: {:?}", c2.problems));
-        }
-        counts.range.iter_mut().zip(&c2.range).for_each(|(a, b)| *a += b);
-    }
-    let as_gl = |v: &[u64]| v.iter().map(|&c| Gl(c)).collect::<Vec<Gl>>();
-    cells.put(seg_of(tm.counts[Table::Range as usize]), as_gl(&counts.range));
-    cells.put(seg_of(tm.counts[Table::Gelu as usize]), as_gl(&counts.gelu));
-    cells.put(seg_of(tm.counts[Table::Small as usize]), as_gl(&counts.small));
-    cells.put(seg_of(tm.counts[Table::Exp as usize]), as_gl(&counts.exp));
-    let used = |v: &[u64]| v.iter().filter(|&&c| c > 0).count();
-    let used_rows = [used(&counts.range), used(&counts.gelu), exceptions, used(&counts.small), used(&counts.exp)];
-    again.sort_unstable();
-    again.dedup();
-    counter.rewritten(&cells, &again);
-    cells.release();
-    lap("the table of exceptions", &mut times);
+    let tables = tables_of(im);
+    let again = |log_e: u32| model(s, Dims { log_e, ..dims0 });
+    let f = finish(&tm0, &again, cells, ys, &locs, rd, &pubs, &tables, counter, &mut laps)?;
     let name = |part: usize| if part == 0 { "the embedding".to_string() } else if part <= s.n_layer { format!("block {}", part - 1) } else { "the head".to_string() };
-    let parts = part_times.into_inner().expect("the parts' times").into_iter().enumerate().map(|(k, d)| (name(k), d)).collect();
-    Ok(Prepared { tm, cells, locs, y: ys, prompt: prompt.to_vec(), reply: reply.to_vec(), logits: logits_w, exceptions, used_rows, times, parts })
+    let parts = part_times.into_iter().enumerate().map(|(k, d)| (name(k), d)).collect();
+    Ok(Prepared {
+        tm: f.tm,
+        cells: f.cells,
+        locs: f.locs,
+        y: f.ys,
+        prompt: prompt.to_vec(),
+        reply: reply.to_vec(),
+        logits: logits_w,
+        exceptions: f.exceptions,
+        used_rows: f.used_rows,
+        times: laps.times,
+        parts,
+    })
 }
 
 /// The counts of uses of the rows of the table of ranges, `GELU`, the small table and `EXP` made again from
 /// the committed values, as an honest prover derives them; the table of exceptions and its counts are left
 /// as they are. For the tamper cases, which change a committed value and leave the rest as an honest prover
 /// would. Returns what does not hold (`Counts::problems`).
-pub fn recount(p: &mut Prepared, rd: &RData, tables: &Tables) -> Vec<String> {
+pub fn recount<M: Statement>(p: &mut Prepared<M>, rd: &RData, tables: &Tables) -> Vec<String> {
     let tm = &p.tm;
-    let circ = &tm.circuit;
+    let circ = tm.circuit();
     let tokens = p.tokens();
     let pubs = Publics { input: &tokens, reply: &p.reply };
     let wr = Reader::laid(&rd.laid, &rd.locs);
-    let mut counts = Counts::new(tm.sizes.gelu_log, tm.sizes.exp_log());
+    let mut counts = Counts::new(tm.gelu_log(), tm.exp_log());
     {
         let cr = Reader::store(&p.cells, &p.locs);
         for d in 0..circ.domains.len() {
@@ -743,8 +925,9 @@ pub fn recount(p: &mut Prepared, rd: &RData, tables: &Tables) -> Vec<String> {
         }
     }
     let seg_of = |c: usize| circ.ccols[c].boxes[0].seg;
+    let tcounts = tm.counts();
     for (t, v) in [(Table::Range, &counts.range), (Table::Gelu, &counts.gelu), (Table::Small, &counts.small), (Table::Exp, &counts.exp)] {
-        let dst = p.cells.seg_mut(seg_of(tm.counts[t as usize]));
+        let dst = p.cells.seg_mut(seg_of(tcounts[t as usize]));
         for (d, &c) in dst.iter_mut().zip(v.iter()) {
             *d = Gl(c);
         }

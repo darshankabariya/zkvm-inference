@@ -947,10 +947,61 @@ pub fn boxes_of(n: u32, sides: &[Side], mut seg: impl FnMut(u32) -> usize) -> Ve
     out
 }
 
+/// [`boxes_of`], each box of more than 2^`cap` entries cut into boxes of 2^`cap`, its highest free variables fixed,
+/// in the order of the box's entries (milestone M29): a box is then at most a column of a commitment (2^24 values,
+/// `tensor_verify::layout::HEIGHT_LOG`), which the batching needs of every claim's segment. GPT-2's boxes are at most
+/// 2^24 as they are, and its template does not cut them.
+pub fn boxes_capped(n: u32, sides: &[Side], cap: u32, mut seg: impl FnMut(u32) -> usize) -> Vec<Bx> {
+    let mut out = Vec::new();
+    for b in boxes_of(n, sides, |_| usize::MAX) {
+        let e = b.vars.len() as u32;
+        if e <= cap {
+            out.push(Bx { seg: seg(e), ..b });
+            continue;
+        }
+        let (low, top) = b.vars.split_at(cap as usize);
+        for k in 0..1usize << (e - cap) {
+            let mut fixed = b.fixed.clone();
+            fixed.extend(top.iter().enumerate().map(|(p, &v)| (v, k >> p & 1 == 1)));
+            fixed.sort_unstable();
+            out.push(Bx { seg: seg(cap), vars: low.to_vec(), fixed });
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     extern crate std;
     use super::*;
+
+    #[test]
+    fn a_box_above_the_cap_is_cut_in_the_order_of_its_entries() {
+        // The places of a box, in the order of its entries: its free variables count, lowest first.
+        let places = |b: &Bx| -> std::vec::Vec<usize> {
+            let base: usize = b.fixed.iter().filter(|f| f.1).map(|f| 1usize << f.0).sum();
+            (0..1usize << b.vars.len()).map(|i| base + b.vars.iter().enumerate().filter(|(k, _)| i >> k & 1 == 1).map(|(_, &v)| 1usize << v).sum::<usize>()).collect()
+        };
+        // 6 by 32 entries: boxes of 2^7 and 2^6, cut at 2^3 into 16 and 8 boxes, their segments in order.
+        let sides = [Side::of(0, 6), Side::of(3, 32)];
+        let whole = boxes_of(8, &sides, |_| 0);
+        let mut k = 0;
+        let cut = boxes_capped(8, &sides, 3, |_| {
+            k += 1;
+            k - 1
+        });
+        assert_eq!(whole.iter().map(|b| b.vars.len()).collect::<std::vec::Vec<_>>(), [7, 6]);
+        assert_eq!(cut.len(), 24);
+        assert!(cut.iter().all(|b| b.vars.len() == 3));
+        assert_eq!(cut.iter().map(|b| b.seg).collect::<std::vec::Vec<_>>(), (0..24).collect::<std::vec::Vec<_>>());
+        let all = |bs: &[Bx]| -> std::vec::Vec<usize> { bs.iter().flat_map(|b| places(b)).collect() };
+        assert_eq!(all(&cut), all(&whole), "the same places in the same order");
+        // Gemma 3's HEAD_W, 2^18 tokens by 640: boxes of 2^27 and 2^25 cut into eight and two of 2^24; a cap at
+        // or above a box's size keeps it.
+        let gemma = [Side::of(0, 640), Side::of(10, 1 << 18)];
+        assert_eq!(boxes_capped(28, &gemma, 24, |_| 0).len(), 10);
+        assert_eq!(boxes_capped(28, &gemma, 27, |_| 0).len(), 2);
+    }
 
     #[test]
     fn sides_are_cut_by_their_binary_digits() {
