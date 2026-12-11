@@ -17,10 +17,13 @@ use tensor_model::circuit::{others, Arg, Circuit, Reads, Src, PIECE_MAX};
 use tensor_full::terms::{Relations, Shape};
 use tensor_model::claim::Claim;
 use tensor_model::gpt2::{model, Dims, Sizes, SEMANTICS};
-use tensor_model::verify::verify_sized;
+use tensor_model::desc::digest as description_digest;
+use tensor_model::verify::verify_described;
+use tensor_model_prove::commit::Com;
 use tensor_model_prove::prover::{commit_r, prove, Params};
+use tensor_model_prove::rstream::{commit_streamed, load, save, saved_path, Mapped};
 use tensor_model_prove::tamper;
-use tensor_model_prove::witness::{prepare, prepare_in, sizes_of, tables_of, RData};
+use tensor_model_prove::witness::{described, prepare, prepare_in, tables_of, RData};
 use tensor_verify::verifier::Stage;
 
 use crate::{client, digest_bytes, execute_elf, hex, panic_message, peak_rss_bytes, program_of, vkey_of, words, Native, MODEL_ELF};
@@ -59,11 +62,20 @@ pub fn sizes(s: &Sizes) -> [u64; 9] {
     [s.n_layer as u64, s.d as u64, s.heads as u64, s.dh_log as u64, s.f as u64, s.vocab as u64, s.n_ctx as u64, s.n_exp as u64, s.gelu_log as u64]
 }
 
-/// The guest's input: `stop` (0 reads only; 7 verifies all of it), the sizes, the claim's bytes, the proof.
-pub fn stdin(stop: u32, sizes: [u64; 9], claim: &[u8], proof: &[u8]) -> SP1Stdin {
+/// GPT-2 124M's description, the one the commands read unless the variable `DESCRIPTION` names another file.
+pub const GPT2_DESCRIPTION: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../descriptions/gpt2-124m.txt");
+
+/// The model's description (M28, `descriptions/`): the file the variable `DESCRIPTION` names, or GPT-2 124M's.
+pub fn description() -> Result<Vec<u8>, String> {
+    read(&std::env::var("DESCRIPTION").unwrap_or_else(|_| GPT2_DESCRIPTION.to_string()))
+}
+
+/// The guest's input: `stop` (0 reads only; 7 verifies all of it), the model's description, the claim's bytes,
+/// the proof.
+pub fn stdin(stop: u32, description: &[u8], claim: &[u8], proof: &[u8]) -> SP1Stdin {
     let mut stdin = SP1Stdin::new();
     stdin.write(&stop);
-    stdin.write(&sizes);
+    stdin.write_slice(description);
     stdin.write_slice(claim);
     stdin.write_slice(proof);
     stdin
@@ -82,14 +94,24 @@ pub fn c_of(proof: &[u8]) -> Result<[u8; 32], String> {
     Ok(out)
 }
 
-/// What a verified proof commits: the claim's bytes, `C`, the nine sizes.
-pub fn public_values(claim: &[u8], c: &[u8], s: &Sizes) -> Vec<u8> {
+/// What a verified proof commits: the claim's bytes, `C`, the description's SHA-256.
+pub fn public_values(claim: &[u8], c: &[u8], description: &[u8]) -> Vec<u8> {
     let mut out = claim.to_vec();
     out.extend_from_slice(c);
-    for x in sizes(s) {
-        out.extend_from_slice(&x.to_le_bytes());
-    }
+    out.extend_from_slice(&description_digest(description));
     out
+}
+
+/// `R`'s commitment for a request: the one `tensor model-root` saved beside the weights file, if there is one (it
+/// must be of this file and this description), else made in memory. Says which.
+pub(crate) fn r_for(weights: &str, bytes: &[u8], rd: &RData) -> Result<(Com, &'static str), String> {
+    let saved = saved_path(std::path::Path::new(weights));
+    if saved.exists() {
+        let h: [u8; 32] = Sha256::digest(bytes).into();
+        Ok((load(&saved, &h, &rd.desc_hash)?, "saved"))
+    } else {
+        Ok((commit_r::<Native>(rd), "made"))
+    }
 }
 
 pub(crate) fn read(path: &str) -> Result<Vec<u8>, String> {
@@ -126,26 +148,34 @@ pub(crate) fn checked_request(bytes: &[u8], path: &str) -> Result<Request, Strin
     Ok(q)
 }
 
-/// `tensor model-root WEIGHTS`: `R` of the whole weights file, once crates/model has read it.
+/// `tensor model-root WEIGHTS`: `R` of the whole weights file by streaming (milestone M28): each column of the
+/// commitment made from the mapped file when it is taken, never the weights' values or their codeword whole; then
+/// saved beside the file (`WEIGHTS.r`, the tree without its leaves), for the requests to read.
 pub fn root(weights: &str) -> Result<(), String> {
-    let bytes = read(weights)?;
+    let desc = description()?;
     let start = Instant::now();
-    let m = int_model(&bytes)?;
-    let s = sizes_of(&m.w.cfg)?;
-    let rd = RData::new(&bytes, &m)?;
-    let values = start.elapsed().as_secs_f64();
-    let start = Instant::now();
-    let com = commit_r::<Native>(&rd);
+    let (com, h) = commit_streamed::<Native>(std::path::Path::new(weights), &desc)?;
     let commit = start.elapsed().as_secs_f64();
+    let rss = peak_rss_bytes();
+    let saved = saved_path(std::path::Path::new(weights));
+    let start = Instant::now();
+    save(&saved, &com, &h, &description_digest(&desc))?;
+    let save_s = start.elapsed().as_secs_f64();
+    let saved_bytes = std::fs::metadata(&saved).map_err(|e| format!("{}: {e}", saved.display()))?.len();
+    // The model's sizes, read through the file's mapping: the weights are never read into memory whole.
+    let map = Mapped::open(std::path::Path::new(weights))?;
+    let bytes = map.bytes();
+    let m = int_model(bytes)?;
+    let s = described(&desc, &m.w.cfg)?;
     println!(
-        "RESULT model_root R={} sha256={} file_bytes={} elements={} log_n={} columns={} values_s={values:.3} commit_s={commit:.3} peak_rss_MB={:.1} sizes={}",
+        "RESULT model_root R={} sha256={} file_bytes={} log_n={} columns={} streamed=yes commit_s={commit:.3} peak_rss_MB={:.1} save_s={save_s:.3} saved_bytes={saved_bytes} description_sha256={} sizes={}",
         hex(&digest_bytes(&com.root())),
-        hex(&Sha256::digest(&bytes)),
+        hex(&h),
         bytes.len(),
-        rd.laid.vec.len(),
         com.n,
         com.cols,
-        mb(peak_rss_bytes()),
+        mb(rss),
+        hex(&description_digest(&desc)),
         sizes(&s).map(|x| x.to_string()).join(",")
     );
     Ok(())
@@ -156,10 +186,11 @@ pub fn root(weights: &str) -> Result<(), String> {
 /// crates/model's, its reply against the request's.
 pub fn witness_cmd(weights: &str, request_path: &str) -> Result<(), String> {
     let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
+    let desc = description()?;
     let bytes = read(weights)?;
     let q = checked_request(&bytes, request_path)?;
     let m = int_model(&bytes)?;
-    let rd = RData::new(&bytes, &m)?;
+    let rd = RData::new(&bytes, &m, &desc)?;
     let t = q.prompt.len() + q.reply.len();
     let start = Instant::now();
     let p = prepare_in(&m, &rd, &q.prompt, &q.reply, None)?;
@@ -175,15 +206,17 @@ pub fn witness_cmd(weights: &str, request_path: &str) -> Result<(), String> {
 
 /// `tensor model-prove WEIGHTS REQUEST PIECE PROOF CLAIM [STORE]`: the witness, `R`, the proof, the claim's
 /// bytes, and the verifier natively. With `STORE`, a folder, the cells and the products' outputs go to files
-/// there, mapped into memory and removed once mapped (milestone M19).
+/// there, mapped into memory and removed once mapped (milestone M19). `R`'s commitment is the one
+/// `tensor model-root` saved, if there is one (M28).
 pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, claim_out: &str, store: Option<&str>) -> Result<(), String> {
     let piece = piece_of(piece)?;
     let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
+    let desc = description()?;
     let bytes = read(weights)?;
     let q = checked_request(&bytes, request_path)?;
     let m = int_model(&bytes)?;
     let start = Instant::now();
-    let rd = RData::new(&bytes, &m)?;
+    let rd = RData::new(&bytes, &m, &desc)?;
     let r_values = start.elapsed().as_secs_f64();
     let start = Instant::now();
     let p = prepare_in(&m, &rd, &q.prompt, &q.reply, store.map(std::path::Path::new))?;
@@ -195,7 +228,7 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
     let cuts: usize = others(&args, circ.domains.len()).iter().map(|o| o.len()).sum();
     let (zero_values, cut_read, cut_every) = given_values(circ, &args, &shapes);
     let start = Instant::now();
-    let rcom = commit_r::<Native>(&rd);
+    let (rcom, r_from) = r_for(weights, &bytes, &rd)?;
     let commit_r_s = start.elapsed().as_secs_f64();
     let r = rcom.root();
     let rss_r = peak_rss_bytes();
@@ -209,10 +242,10 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
     std::fs::write(claim_out, &claim).map_err(|e| format!("{claim_out}: {e}"))?;
     let (w, tail) = words(&proof_bytes);
     let start = Instant::now();
-    let v = verify_sized::<Native>(&p.tm.sizes, &claim, &w, tail, Stage::Full).ok_or("the verifier returned no result")?;
+    let v = verify_described::<Native>(&desc, &claim, &w, tail, Stage::Full).ok_or("the verifier returned no result")?;
     let native = start.elapsed().as_secs_f64();
-    if v.claim != claim || v.c != proof.c {
-        return Err("the verifier's claim or C is not the prover's".into());
+    if v.claim != claim || v.c != proof.c || v.desc != rd.desc_hash {
+        return Err("the verifier's claim, C or description is not the prover's".into());
     }
     let (pn, rn) = (q.prompt.len(), q.reply.len());
     let t = pn + rn;
@@ -234,7 +267,7 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
         );
     }
     println!(
-        "RESULT model_prove T={t} P={pn} R={rn} piece={piece} threads={threads} store={} cells_elements={} outputs_elements={} R_values_s={r_values:.3} witness_s={witness:.3} commit_R_s={commit_r_s:.3} proof_s={proving:.3} request_s={:.3} verify_native_s={native:.3} proof_bytes={} peak_rss_MB={:.1} peak_rss_after_witness_MB={:.1} peak_rss_after_R_MB={:.1}",
+        "RESULT model_prove T={t} P={pn} R={rn} piece={piece} threads={threads} store={} cells_elements={} outputs_elements={} R_values_s={r_values:.3} witness_s={witness:.3} commit_R_s={commit_r_s:.3} proof_s={proving:.3} request_s={:.3} verify_native_s={native:.3} proof_bytes={} peak_rss_MB={:.1} peak_rss_after_witness_MB={:.1} peak_rss_after_R_MB={:.1} R_from={r_from} description_sha256={}",
         if p.cells.is_mapped() { "mapped" } else { "memory" },
         p.cells.elements(),
         p.y.elements(),
@@ -243,6 +276,7 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
         mb(rss),
         mb(rss_witness),
         mb(rss_r),
+        hex(&rd.desc_hash),
     );
     let (lay_c, lay_r) = (circ.request_layout(), circ.weights_layout());
     let leaves: u64 = circ.domains.iter().enumerate().map(|(d, _)| circ.leaves_of(&shapes, d) as u64).sum();
@@ -339,19 +373,26 @@ pub fn layouts() -> Result<(), String> {
     Ok(())
 }
 
-/// `tensor model-program`: the guest program as built, and its verifying key.
+/// `tensor model-program`: the guest program as built, its verifying key, and the seconds SP1's set-up of the
+/// program took here (milestone M28: one program for every model, so the set-up is made once whatever the model).
 pub async fn program() -> Result<(), String> {
     let client = client().await;
     let (size, sha) = program_of(&MODEL_ELF);
-    println!("RESULT model_program bytes={size} sha256={sha} vkey={}", vkey_of(&client, MODEL_ELF).await?);
+    let start = Instant::now();
+    let vkey = vkey_of(&client, MODEL_ELF).await?;
+    let setup_s = start.elapsed().as_secs_f64();
+    println!("RESULT model_program bytes={size} sha256={sha} vkey={vkey} setup_s={setup_s:.3}");
     Ok(())
 }
 
 /// `tensor model-guest WEIGHTS CLAIM PROOF`: the verifier as SP1's guest, stage after stage, in SP1's executor.
 pub async fn guest(weights: &str, claim_path: &str, path: &str) -> Result<(), String> {
+    let desc = description()?;
     let bytes = read(weights)?;
     let m = int_model(&bytes)?;
-    let s = sizes_of(&m.w.cfg)?;
+    described(&desc, &m.w.cfg)?;
+    drop(m);
+    drop(bytes);
     let claim = read(claim_path)?;
     let proof = read(path)?;
     let c = Claim::decode(&claim).map_err(|e| e.message().to_string())?;
@@ -359,7 +400,7 @@ pub async fn guest(weights: &str, claim_path: &str, path: &str) -> Result<(), St
     let client = client().await;
     let mut previous = 0u64;
     for stop in 0..=7u32 {
-        let run = execute_elf(&client, MODEL_ELF, stdin(stop, sizes(&s), &claim, &proof)).await;
+        let run = execute_elf(&client, MODEL_ELF, stdin(stop, &desc, &claim, &proof)).await;
         if run.exit_code() != 0 {
             return Err(format!("stage {stop}: exit code {}: {:?}", run.exit_code(), run.panic()));
         }
@@ -378,12 +419,13 @@ pub async fn guest(weights: &str, claim_path: &str, path: &str) -> Result<(), St
         );
         previous = run.gas();
         if stop == 7 {
-            if committed != public_values(&claim, &c_of(&proof)?, &s) {
-                return Err("the public values are not the claim, C and the sizes".into());
+            if committed != public_values(&claim, &c_of(&proof)?, &desc) {
+                return Err("the public values are not the claim, C and the description's SHA-256".into());
             }
             println!(
-                "RESULT model_guest public_values_bytes={} begin_with_claim=yes equal_claim_C_sizes=yes public_values={}",
+                "RESULT model_guest public_values_bytes={} begin_with_claim=yes equal_claim_C_description=yes description_sha256={} public_values={}",
                 committed.len(),
+                hex(&description_digest(&desc)),
                 hex(&committed)
             );
         } else if !committed.is_empty() {
@@ -396,13 +438,13 @@ pub async fn guest(weights: &str, claim_path: &str, path: &str) -> Result<(), St
 /// `tensor model-tamper WEIGHTS REQUEST PIECE`: the tamper cases, natively and in the guest.
 pub async fn tamper_cmd(weights: &str, request_path: &str, piece: &str) -> Result<(), String> {
     let piece = piece_of(piece)?;
+    let desc = description()?;
     let bytes = read(weights)?;
     let q = checked_request(&bytes, request_path)?;
     let m = int_model(&bytes)?;
-    let mut rd = RData::new(&bytes, &m)?;
+    let mut rd = RData::new(&bytes, &m, &desc)?;
     let mut p = prepare(&m, &rd, &q.prompt, &q.reply)?;
-    let s = p.tm.sizes;
-    let rcom = commit_r::<Native>(&rd);
+    let (rcom, _) = r_for(weights, &bytes, &rd)?;
     let honest = tamper::honest::<Native>(&p, &rd, &rcom, piece);
     let tables = tables_of(&m);
     let start = Instant::now();
@@ -415,11 +457,12 @@ pub async fn tamper_cmd(weights: &str, request_path: &str, piece: &str) -> Resul
         let (w, tail) = words(&case.bytes());
         let hook = std::panic::take_hook();
         std::panic::set_hook(Box::new(|_| {}));
+        let d = case.description(&rd);
         let native = panic_message(|| {
-            verify_sized::<Native>(&s, &case.claim, &w, tail, Stage::Full);
+            verify_described::<Native>(d, &case.claim, &w, tail, Stage::Full);
         });
         std::panic::set_hook(hook);
-        let run = execute_elf(&client, MODEL_ELF, stdin(7, sizes(&s), &case.claim, &case.bytes())).await;
+        let run = execute_elf(&client, MODEL_ELF, stdin(7, d, &case.claim, &case.bytes())).await;
         let panic = run.panic();
         let (file, message) = panic.as_ref().map(|p| (p.file.clone(), p.message.clone())).unwrap_or_default();
         let ok = run.exit_code() == 1

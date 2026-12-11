@@ -797,7 +797,7 @@ pub fn prove_with<P: Perm16 + Default + Sync, E: Engine>(p: &Prepared, rd: &RDat
     cx.w.mark("header.queries");
     cx.w.u64(params.queries as u64);
     cx.w.digest(&c);
-    start(&mut cx.t, &p.tm.sizes.id(), &p.tm.dims, params.piece, &p.prompt, &p.reply, r, &c);
+    start(&mut cx.t, &p.tm.sizes.id(), &p.tm.dims, params.piece, &p.prompt, &p.reply, &rd.desc_hash, r, &c);
     let tokens = p.tokens();
     let pubs = Publics { input: &tokens, reply: &p.reply };
     let cr = Reader::store(&p.cells, &p.locs);

@@ -19,9 +19,9 @@ The Rust code of the prover, as far as it exists. The plan for the whole is `pla
 | `tensor-host` (command `tensor`) | the slice's data from the integer model, `R` from the weights file, the CPU prover's runs, the guest in SP1's executor, its units and the tamper cases | milestone M15 |
 | `tensor` (`tensor-full`, `tensor-full-prove`) | one block of GPT-2 124M with build B (`docs/07-stage4-build-b.md`, section 12): the verifier of its tensor proof, `no_std` with `alloc`, which reaches `tensor-verify` for the field, the transcript, the lookup argument's layers, the batching and the openings; and its prover on the CPU, with the tamper cases. No dependency on SP1 | milestone M17 |
 | `tensor-full-guest` | an SP1 program of its own that runs `tensor-full`, with its own key. Neither recorded program, nor the slice's | milestone M17 |
-| `tensor` (`tensor-model`, `tensor-model-prove`) | a whole request of GPT-2 124M with build B (`docs/07-stage4-build-b.md`, section 12): the verifier of its tensor proof and build B's claim (`SPEC-0001`, section 10), `no_std` with `alloc`, which reaches `tensor-full` for a block's relations and `tensor-verify` for the field, the transcript, the sumchecks, the batching and the openings; and its prover on the CPU, with the tamper cases; since M19 the full request, its cells in files mapped into memory. No dependency on SP1 | milestones M18, M19 |
-| `tensor-model-guest` | an SP1 program of its own that runs `tensor-model`, with its own key. Not the slice's or the block's; recorded since 9 Dec 2026 (`programs/tensor-model-guest`, `tensor-model-verifier/program.txt`) | milestones M18, M19 |
-| `tensor-model-verifier` (`tensor-model-verifier`, command `tensor-model-verify`) | verifies one SP1 proof of `tensor-model-guest` against public inputs only: the request, the root `R` of the weights, GPT-2 124M's nine sizes and the identity of the guest program (`program.txt`). No weights, no tensor proof, no SP1 SDK | 9 Dec 2026 |
+| `tensor` (`tensor-model`, `tensor-model-prove`) | a whole request of GPT-2 124M with build B (`docs/07-stage4-build-b.md`, section 12): the verifier of its tensor proof and build B's claim (`SPEC-0001`, section 10), `no_std` with `alloc`, which reaches `tensor-full` for a block's relations and `tensor-verify` for the field, the transcript, the sumchecks, the batching and the openings; and its prover on the CPU, with the tamper cases; since M19 the full request, its cells in files mapped into memory; since M28 an operation library (`model/src/ops`, `model-prove/src/ops`), a model's description (`model/src/desc.rs`) and `R` made by streaming (`model-prove/src/rstream.rs`). No dependency on SP1 | milestones M18, M19, M28 |
+| `tensor-model-guest` | an SP1 program of its own that runs `tensor-model`, with its own key. Not the slice's or the block's; recorded since 9 Dec 2026 (`programs/tensor-model-guest`, `tensor-model-verifier/program.txt`); since M28 one program for every model a description names | milestones M18, M19, M28 |
+| `tensor-model-verifier` (`tensor-model-verifier`, command `tensor-model-verify`) | verifies one SP1 proof of `tensor-model-guest` against public inputs only: the request, the root `R` of the weights, the model's description (GPT-2 124M's by default; until M28 its nine sizes) and the identity of the guest program (`program.txt`). No weights, no tensor proof, no SP1 SDK | 9 Dec 2026, M28 |
 | `tensor-gpu` (program `bench`) | build B's passes for an NVIDIA card, checked against the host's build of the same code, which its tests hold to `tensor-prove`, and timed (`tensor-gpu/README.md`). No SP1; run on one L40S and one H200 (milestone M16) | roadmap item 13 |
 | `tensor-card` | the passes of the whole request's prover on an NVIDIA card (`cuda/card.cu`), taken by `tensor-model-prove` through its trait `Engine`, with a host build of the same code (`include/card/`, `ffi/host.cpp`) that its tests hold to the CPU prover, word for word. No SP1 | milestones M20, M21 |
 
@@ -906,11 +906,11 @@ The command `tensor` gained six subcommands:
 | Command | What it does |
 |---|---|
 | `tensor model-sizes` | GPT-2 laid out at 2 to 1,024 positions, half of them the reply, without a witness: the domains, the lookups, the arguments at pieces of 2^24, 2^26 and 2^28, the request's and `R`'s elements |
-| `tensor model-root WEIGHTS` | checks the weights file with `model`, lays out every array, and prints `R` |
-| `tensor model-prove WEIGHTS REQUEST PIECE PROOF CLAIM [STORE]` | runs `model`'s forward pass on the request's prompt and reply, makes the witness, checks its residual stream and logits against `model`'s and its reply against the request file's, commits `R`, proves with arguments of at most 2^PIECE lookups, writes the proof and the claim, verifies natively, prints the time of each phase and the peak memory. Since M19, with a folder `STORE`, the request's cells and the products' outputs are held in files there mapped into memory |
+| `tensor model-root WEIGHTS` | checks the weights file with `model` and prints `R`; until M28 it laid every array out in memory. Since M28 it checks the file against the model's description (the file the variable `DESCRIPTION` names, GPT-2 124M's by default), commits `R` by streaming from the file mapped into memory, never holding the weights' values or their codeword whole, and saves it beside the file (`WEIGHTS.r`, the tree without its leaves, about 1 GiB at any size), where the requests read it |
+| `tensor model-prove WEIGHTS REQUEST PIECE PROOF CLAIM [STORE]` | runs `model`'s forward pass on the request's prompt and reply, makes the witness, checks its residual stream and logits against `model`'s and its reply against the request file's, commits `R`, proves with arguments of at most 2^PIECE lookups, writes the proof and the claim, verifies natively, prints the time of each phase and the peak memory. Since M19, with a folder `STORE`, the request's cells and the products' outputs are held in files there mapped into memory; since M28 `R` is read from its saved file where there is one (`R_from=saved`), and made in memory otherwise |
 | `tensor model-program` | the whole model's guest program: its size, SHA-256 and verifying key |
-| `tensor model-guest WEIGHTS CLAIM PROOF` | runs the whole model's guest in SP1's executor with gas estimation on, stopped after each stage, then to the end; its public values are the claim, `C` and the nine sizes |
-| `tensor model-tamper WEIGHTS REQUEST PIECE` | the tamper cases, 45 at M18 and 47 since M19, natively and in the guest, each refused with exit code 1, no public values, and its message and file word for word; since M19 the piece must cut a domain across arguments |
+| `tensor model-guest WEIGHTS CLAIM PROOF` | runs the whole model's guest in SP1's executor with gas estimation on, stopped after each stage, then to the end; its public values are the claim, `C` and the nine sizes, since M28 the description's SHA-256 |
+| `tensor model-tamper WEIGHTS REQUEST PIECE` | the tamper cases, 45 at M18, 47 since M19 and 50 since M28, natively and in the guest, each refused with exit code 1, no public values, and its message and file word for word; since M19 the piece must cut a domain across arguments |
 
 `scripts/m18-exit-test.sh` ran all of it at M18's commit, and `model/m18_model.py` reads its record; since M19,
 `scripts/m19-exit-test.sh` does. The tests:
@@ -1069,12 +1069,40 @@ the hash of its verifying key). `tensor-host/tests/program.rs` holds the build t
 
 | Workspace | Members | What they hold |
 |---|---|---|
-| `tensor-model-verifier/` | `tensor-model-verifier`, command `tensor-model-verify` | the verifier of SP1's proof of the guest's run, built like `verifier/`: `sp1-verifier` and the crates whose types it names, no SDK, no `protoc`. `src/lib.rs`: `read` and `open`, copies of `verifier/src/lib.rs`'s, then `compare`: the public values must be the claim of `SPEC-0001`, section 10, that the caller expects (from a request file and `--root`), then 32 bytes, `C` (reported, nothing required), then GPT-2 124M's nine sizes, which the proof does not tie to `R` (the reader's duty of section 10). `src/request.rs` reads request files; `src/program.rs` is a copy of `verifier/src/program.rs` with another header |
+| `tensor-model-verifier/` | `tensor-model-verifier`, command `tensor-model-verify` | the verifier of SP1's proof of the guest's run, built like `verifier/`: `sp1-verifier` and the crates whose types it names, no SDK, no `protoc`. `src/lib.rs`: `read` and `open`, copies of `verifier/src/lib.rs`'s, then `compare`: the public values must be the claim of `SPEC-0001`, section 10, that the caller expects (from a request file and `--root`), then 32 bytes, `C` (reported, nothing required), then the SHA-256 of the model's description (`--description FILE`, GPT-2 124M's by default; until M28 the nine sizes), which the proof does not tie to `R` (the reader's duty of section 10). `src/request.rs` reads request files; `src/program.rs` is a copy of `verifier/src/program.rs` with another header |
 
 Its tests: `tests/forged.rs` (forged proofs, each refused for its reason, a copy of `verifier/tests/forged.rs`),
-`tests/compare.rs` (made-up public values: each size, each field of the claim, each wrong length refused for its
-reason), `tests/claim.rs` (the claim's bytes, the sizes and the specification's `id` against `tensor/model`, a
-dependency of the tests only), `tests/record.rs` (the tracked program, request and `R` against milestone M27's
-record), `tests/command.rs` (exit codes) and `tests/real.rs` (M27's proof, with `-- --ignored` where the proof is).
-`scripts/verify-release-b.sh` verifies that proof as a stranger would, with eight changed cases. **No security
-claim.**
+`tests/compare.rs` (made-up public values: another description, each field of the claim, each wrong length refused
+for its reason), `tests/claim.rs` (the claim's bytes, GPT-2 124M's description as the guest reads it and the
+specification's `id` against `tensor/model`, a dependency of the tests only), `tests/record.rs` (the tracked program,
+request and `R` against the records), `tests/command.rs` (exit codes) and `tests/real.rs` (with `-- --ignored` where
+M27's proof is: this checkout's program refuses it as another program's, and M27's program, rebuilt from its record,
+opens it). `scripts/verify-release-b.sh` verifies that proof as a stranger would, with eight changed cases, at
+commit `a7ec9be`, where M27's program is recorded. **No security claim.**
+
+## One prover for many models (milestone M28)
+
+Build B's whole request goes through an operation library and reads the model's description
+(`docs/07-stage4-build-b.md`, section 15; `descriptions/README.md`; the records `research/runs/M28-general.md` and
+`M28-compare.md`). The slice's and the block's crates (`tensor/verify`, `tensor/full`, their guests) did not change.
+
+| Where | What M28 added or changed |
+|---|---|
+| `tensor/model/src/ops/` | the statement's side of the library: GPT-2's eight operations in seven modules (`embedding` with the learned positions, `layernorm`, `linear`, `attention`, `activation`, `residual`, `head`), each with its columns, its domains and its products, and `KINDS`, which kinds of relation each module owns; `mod.rs` says what a new module brings |
+| `tensor/model/src/gpt2.rs` | `model()` is the decoder's template, calling the modules slot after slot; its test holds the statement to the one before the library, digest for digest |
+| `tensor/model/src/desc.rs` | the description, format 1: `Desc::parse` (strict: every field once, in order), the operations it names (`ops`), what this build lacks to prove it (`missing`), GPT-2's sizes from it (`gpt2_sizes`), its SHA-256 (`digest`), and `gpt2_text`, the description of a model of GPT-2's decoder |
+| `tensor/model/src/verify.rs` | the proof's version is 6: the transcript takes the description's SHA-256 after the tokens and before `R` and `C`; `verify_described` reads the description, builds the statement from it and returns the claim, `C` and the description's SHA-256 |
+| `tensor/model-prove/src/ops/` | the prover's side: the witness of each module's cells, under the same names |
+| `tensor/model-prove/src/rstream.rs` | `R` by streaming: the weights file mapped read-only, each column of `R` made from it when the commitment takes it (`FileCols`), the file's pages given back after; `save` and `load` of the tree without its leaves, with the weights file's and the description's SHA-256, checked on reading |
+| `tensor/model-prove/src/tamper.rs` | three cases of the description ("description", "described sizes", "unbuilt operation"): 50 cases, each under its module's name (`MODULES`) |
+| `tensor-model-guest` | reads the stop, the description, the claim and the proof; commits the claim, `C` and the description's SHA-256 |
+| `tensor-host` | the commands read the description (`DESCRIPTION`, GPT-2 124M's by default); `model-root` streams and saves `R`, `model-prove` and `card-prove` read it back; `model-program` prints SP1's set-up time (`setup_s`) |
+| `tensor-model-verifier` | compares the description's SHA-256 in place of the nine sizes; `program.txt` records the new program |
+| `convert/intgpt2/describe.py`, `scale.py` | a description from a `config.json`; a made-up weights file of GPT-2's decoder at a chosen size, with its description, for timing `R` at larger sizes (`scripts/m28-root-scale.sh`) |
+
+Tests: `tensor/model`'s (`desc.rs`: GPT-2 124M's file is `Sizes::GPT2` and `gpt2_text`'s, the three others are
+refused for the operations they lack, changed or misordered descriptions are refused; `gpt2.rs`: the statement's
+digests); `tensor/model-prove/tests/rstream.rs` (`R` by streaming is the tree made in memory, level for level, on
+the synthetic models and, with `--include-ignored`, on GPT-2 124M, and reads back); `tensor/model-prove/tests/model.rs`
+and `tensor-host/tests/model.rs` (the 50 cases, natively and in the guest); `convert/tests/test_describe.py` (the four
+descriptions written again byte for byte; what the writer does not describe is refused).

@@ -24,7 +24,9 @@ extern crate alloc;
 
 pub mod circuit;
 pub mod claim;
+pub mod desc;
 pub mod gpt2;
 pub mod kinds;
+pub mod ops;
 pub mod pubs;
 pub mod verify;

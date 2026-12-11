@@ -149,6 +149,13 @@ on). The proof does not tie the sizes to `R`, so the verifier compares them too,
 public values another way ([`SPEC-0001`](specs/SPEC-0001-claim.md), section 10). Then the script changes one thing
 at a time, eight times, and requires each copy to be refused for its reason.
 
+Since 11 Dec 2026 build B's guest is one program for every model a description names: in place of the nine sizes it
+reads the model's description, a text file that gives the sizes and which operation of the prover's library each
+part of the model uses ([`descriptions/`](descriptions/README.md)), and commits its SHA-256, which the verifier
+compares. Its program and key are new, so the verifier of `main` refuses the proof above as another program's: the
+tag `v0.2.0` belongs at commit `a7ec9be`, where that proof's program is recorded. GPT-2 124M is still the only model
+it proves; the operations of Gemma 3 270M, Llama 3.2 1B and Llama 3.1 8B come next.
+
 ## How it works: check the products, do not compute them
 
 Almost all the work of a transformer is matrix products: 97.26 % of the cycles when GPT-2 124M ran as plain code
@@ -194,7 +201,7 @@ the reasons.
 | **1. The whole model as plain code** in the zkVM | Done, kept as the baseline. One full request would take 46 to 69 hours to prove, 5,380,000x to 7,990,000x (GPT-2 124M, projected; never proved) | nothing |
 | **2. Check the matrix products**, and keep the GPU busy | Done, for two models. First proof to best so far: GPT-2 124M 205,000x to 80,200x, Gemma 3 270M 120,000x to 111,000x (derived; one proof each, on different machines) | find out why one machine proves faster than another |
 | **3. An inner-product precompile** in the zkVM | Costed, not built: 63,800x and 80,500x at best (projected, if proving time follows prover gas) | the fallback: built in a fork of SP1, in public, only if the first build of stage 4 stops |
-| **4. A tensor unit**, the weights outside the zkVM | Built for GPT-2 124M as build B: a proof of the tensor work made beside the zkVM, which a program in the unchanged zkVM verifies. On one H200, from its first proof to the best so far: 47,538x to 6,501x over the benchmark's serving time, which is asserted, and 4,817x over serving measured on the same machine, untuned (derived; one proof each, on different machines). Its runs on an L40S are in `RESULTS.md` | publish its proof, with the release `v0.2.0`; then, not yet chosen: a smaller step for SP1, the work left on the CPUs, Gemma 3 270M, larger models, one layer per proof |
+| **4. A tensor unit**, the weights outside the zkVM | Built for GPT-2 124M as build B: a proof of the tensor work made beside the zkVM, which a program in the unchanged zkVM verifies. On one H200, from its first proof to the best so far: 47,538x to 6,501x over the benchmark's serving time, which is asserted, and 4,817x over serving measured on the same machine, untuned (derived; one proof each, on different machines). Its runs on an L40S are in `RESULTS.md` | publish its proof, with the release `v0.2.0`. One prover for many models: built for GPT-2 124M, through a library of operations and the model's description; next the operations of Gemma 3 270M, Llama 3.2 1B and Llama 3.1 8B. Not yet chosen: a smaller step for SP1, the work left on the CPUs, one layer per proof |
 
 <p align="center">
   <img src="docs/figures/stages.svg" width="100%"

@@ -1,11 +1,14 @@
 //! What this verifier expects against the guest's own code (`crates/tensor/model`, a dependency of the tests
 //! only): the claim's encoding is the one of `crates/tensor/model/src/claim.rs`, byte for byte, and its reader
-//! reads it back; the nine sizes are `tensor_model::gpt2::Sizes::GPT2`, in the order the guest commits them; and
-//! the string of `id` that `SPEC-0001`, section 10, writes out is the one the guest writes for those sizes.
+//! reads it back; the description it expects by default is the tracked `descriptions/gpt2-124m.txt`, which the
+//! guest's reader of descriptions reads as `tensor_model::gpt2::Sizes::GPT2`, and whose SHA-256 the guest
+//! commits as the guest's code computes it; and the string of `id` that `SPEC-0001`, section 10, writes out is the
+//! one the guest writes for those sizes.
 
 use tensor_model::claim::{Claim as GuestClaim, Request as GuestRequest};
+use tensor_model::desc::{digest, Desc};
 use tensor_model::gpt2::{Sizes, SEMANTICS as GUEST_SEMANTICS};
-use tensor_model_verifier::{Claim, MAX_REQUESTS, MAX_SEMANTICS_BYTES, MODE_B, SEMANTICS, SIZES, VERSION};
+use tensor_model_verifier::{gpt2_description, Claim, MAX_REQUESTS, MAX_SEMANTICS_BYTES, MODE_B, SEMANTICS, VERSION};
 
 fn ours(guest: &GuestClaim) -> Claim {
     Claim {
@@ -31,21 +34,13 @@ fn the_constants_are_the_guests() {
 }
 
 #[test]
-fn the_sizes_are_gpt2s_in_the_guests_order() {
-    let s = Sizes::GPT2;
-    let guest = [
-        s.n_layer as u64,
-        s.d as u64,
-        s.heads as u64,
-        s.dh_log as u64,
-        s.f as u64,
-        s.vocab as u64,
-        s.n_ctx as u64,
-        s.n_exp as u64,
-        s.gelu_log as u64,
-    ];
-    let here: Vec<u64> = SIZES.iter().map(|(_, v)| *v).collect();
-    assert_eq!(here, guest);
+fn the_expected_description_is_gpt2s_as_the_guest_reads_it() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../descriptions/gpt2-124m.txt");
+    let text = std::fs::read(path).unwrap();
+    assert_eq!(digest(&text), gpt2_description());
+    let d = Desc::parse(&text).unwrap();
+    assert_eq!(d.gpt2_sizes(), Ok(Sizes::GPT2));
+    assert_eq!(d.model, "gpt2-124m");
 }
 
 #[test]

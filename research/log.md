@@ -3740,3 +3740,61 @@ was run but the scripts under `model/` and their tests; 0 GPU-hours.
   what the verifier's gas grows with), each answered from the code and the records, with no security level. The
   answer "Why GPT-2 124M first?" now says that the benchmark ran three sessions of the first design on its GPT-2
   rung on 4 Dec 2026 (`research/runs/fidelity-gate.md`).
+
+## 11 Dec 2026: which models build B could serve (stage 1, part A)
+
+Stage 1 of the roadmap of 10 Dec 2026 starts with a study: which operations would let build B's prover serve the most
+of the most-used open-weight text models. Nothing was run but fetches of public lists and configs; no weights; 0
+GPU-hours.
+
+- **Fetched:** the Hugging Face Hub's 300 most-downloaded text-generation repositories (30-day downloads, 10 Dec 2026
+  18:44 UTC) and each one's `config.json` at its commit (`research/evidence/scripts/coverage_fetch.py`); Meta's
+  configs are gated and the laptop's token gets HTTP 403 on them, so Llama's are read from ungated copies. What
+  configs do not say, from Transformers at commit `8a5c7dd`.
+- **Found** (derived, `python3 -I model/coverage.py`, from the record `research/evidence/model-coverage-2026-12-11.md`):
+  of the first 200 after 5 test fixtures, 97 are dense (48.5 %), 18 mixtures of experts (9.0 %), 85 out of reach
+  (42.5 %: linear attention 61, sparse attention chosen by an indexer 10, state-space 7, short convolution 6,
+  encoder-decoder 1). The 13 operations that GPT-2 124M, Gemma 3 270M, Llama 3.2 1B and Llama 3.1 8B need, 8 of them
+  built for GPT-2, cover 82 of the 97 dense repositories (84.5 %, 57.3 % of all the downloads); no other operation
+  brings in 3 more. Experts and latent attention would add 11 repositories (5.5 %). `docs/08-model-coverage.md`
+  writes it up; `--check` holds its figures and table.
+
+
+## 11 Dec 2026: one prover for many models (milestone M28; stage 1, part B)
+
+Part B of the first stage of the maintainer's plan for build B, roadmap item 22, on the laptop, 0 GPU-hours
+(`docs/07-stage4-build-b.md`, section 15).
+
+- **Built:** the whole request's statement and its prover as a library of operations, one module an operation:
+  GPT-2 124M's eight of library v1 in seven modules, its statement the one before digest for digest (`gpt2.rs`'s
+  test). A model's description, format 1, 26 fields, written from `config.json` by `convert/intgpt2/describe.py` and
+  read by `crates/tensor/model/src/desc.rs`, for GPT-2 124M, Gemma 3 270M, Llama 3.2 1B and Llama 3.1 8B
+  (`descriptions/`); its SHA-256 goes into the transcript after the tokens and before `R` (the proof's version 6) and
+  is the guest's third public value in place of the nine sizes (`SPEC-0001`, section 10, changed). One guest program
+  for every model: 937,064 bytes, SHA-256 `88571c9b…`, key `0x007f2536…`, with three tamper cases of the description
+  (50 in all). `R` made by streaming from the mapped weights file and saved beside it, read back by each request.
+- **The stop rule, measured** (`scripts/m28-compare.sh`, `research/runs/M28-compare.md`; `model/m28_general.py`):
+  the build of `a7ec9be` and this one took turns on the same requests. 16 + 16 tokens: 46.709 s and 46.505 s, the
+  medians of three runs; the full request: 2,065.066 s and 2,056.266 s; the guest's gas with the input rows
+  123,950,269 and 124,173,749 PGU, and 251,418,499 and 251,668,505 PGU on the full request's proof (one tree a lookup
+  argument, a piece of 2^25). Ratios 0.996, 0.996, 1.002 and 1.001 (derived): met. The control moved 1.025 times
+  between the two full requests. The same `R` and the same `C` in both builds.
+- **A first comparison was stopped:** other programs were open, and the machine swapped during the build before's
+  full request. It was run again from the start with them closed, the swap-outs read around every timed run, and
+  none moved during a request.
+- **`R`:** GPT-2 124M's by streaming in 15.79 s with a peak of 3.50 GiB resident, where in memory it took 15.46 s and
+  4.82 GiB; saved in 0.29 s, 1,073,742,136 bytes; a request reads it back in 0.37 to 0.45 s where it made it again in
+  15.4 to 15.6 s. At larger sizes, on made-up files of GPT-2's decoder (`scripts/m28-root-scale.sh`): 2^31 elements
+  in 103.47 s and 2^33 in 631.76 s, the command's own memory at 3.02 and 3.04 GiB at its peak (measured). A first run
+  of that script, at `dd62ee9`, measured 9.27 GB at 2^33: `tensor model-root` then read the whole file into memory
+  after the commitment, to print its sizes. Fixed in `546f04b` (they are read through the mapping) and run again.
+- **The exit test** (`scripts/m19-exit-test.sh`, `research/runs/M28-general.md`) passed again at `dd62ee9`, in
+  3,125 s: every test of `crates/tensor` and `crates/tensor-host`; the 50 tamper cases, each refused natively and in
+  the guest for its reason (which shows nothing about changes not tried); the full request in 2,020.1 s with the
+  control at 19.812 s and no swap-out; its guest 238,288,559 PGU reported, 251,668,505 with the input rows (one tree a
+  lookup argument, a piece of 2^25); the program the one `program.txt` records. Build A's programs and the slice's and
+  the block's crates did not change.
+- **What item 23 needs** is listed in section 15 of the note: integer semantics for the Llamas first, five
+  operations as modules, the forms of GPT-2's operations that only GPT-2's are built in, the weights read through
+  the mapped file in a request (`R`'s values laid out take 64 GiB at 2^33, derived, and the request's commands read
+  the whole file), the context's bound, and one more program.

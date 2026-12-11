@@ -2,7 +2,7 @@
 //! proof, no hints, no GPU.
 //!
 //! ```text
-//! tensor-model-verify --proof FILE --request FILE --root HEX
+//! tensor-model-verify --proof FILE --request FILE --root HEX [--description FILE]
 //! tensor-model-verify program
 //! ```
 //!
@@ -12,6 +12,10 @@
 //! Build B's claim holds `R`, not the commitment `H` that a request file names (the SHA-256 of the weights file):
 //! `H` is printed and not compared. That `R` and `H` are of one weights file is checked outside the proof, by
 //! whoever has the file: `tensor model-root WEIGHTS` (crates/tensor-host) prints both.
+//!
+//! `--description` is the model's description the caller expects (M28, `descriptions/`): the proof's last
+//! public value must be its SHA-256. Without it, GPT-2 124M's is expected (`descriptions/gpt2-124m.txt`, its
+//! SHA-256 built into the command).
 //!
 //! The program is the recorded one (`program.txt`, built into the command); `program` prints it.
 //!
@@ -24,9 +28,9 @@ use std::process::ExitCode;
 use sha2::{Digest, Sha256};
 use tensor_model_verifier::program::{Program, PROGRAM_FILE};
 use tensor_model_verifier::request::{parse_digest, parse_request};
-use tensor_model_verifier::{compare, hex, open, Claim, SEMANTICS, SIZES};
+use tensor_model_verifier::{compare, gpt2_description, hex, open, Claim, SEMANTICS};
 
-const USAGE: &str = "usage: tensor-model-verify --proof FILE --request FILE --root HEX\n       tensor-model-verify program";
+const USAGE: &str = "usage: tensor-model-verify --proof FILE --request FILE --root HEX [--description FILE]\n       tensor-model-verify program";
 
 /// `Ok(true)` for verified, `Ok(false)` for refused, `Err` if the command could not start.
 fn run() -> Result<bool, String> {
@@ -35,7 +39,7 @@ fn run() -> Result<bool, String> {
         print!("{PROGRAM_FILE}");
         return Ok(true);
     }
-    let (mut proof, mut request, mut root) = (None, None, None);
+    let (mut proof, mut request, mut root, mut description) = (None, None, None, None);
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         let value = it.next().cloned().ok_or(USAGE)?;
@@ -43,6 +47,7 @@ fn run() -> Result<bool, String> {
             "--proof" => &mut proof,
             "--request" => &mut request,
             "--root" => &mut root,
+            "--description" => &mut description,
             other => return Err(format!("unknown argument {other}\n{USAGE}")),
         };
         if slot.replace(value).is_some() {
@@ -58,6 +63,17 @@ fn run() -> Result<bool, String> {
     let text = std::fs::read_to_string(&request).map_err(|e| format!("{request}: {e}"))?;
     let request = parse_request(&text)?;
     let bytes = std::fs::read(&proof).map_err(|e| format!("{proof}: {e}"))?;
+    let (desc, desc_said) = match &description {
+        Some(path) => {
+            let text = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+            let h: [u8; 32] = Sha256::digest(&text).into();
+            (h, format!("the file {path}, {} bytes", text.len()))
+        }
+        None => (
+            gpt2_description(),
+            "GPT-2 124M's, descriptions/gpt2-124m.txt (built in)".to_string(),
+        ),
+    };
 
     let program = Program::recorded();
     let expected = Claim::expected(r, &request);
@@ -77,8 +93,7 @@ fn run() -> Result<bool, String> {
         claim.len(),
         hex(&Sha256::digest(&claim))
     );
-    let sizes: Vec<String> = SIZES.iter().map(|(n, v)| format!("{n} {v}")).collect();
-    println!("expected sizes: GPT-2 124M's, {}", sizes.join(", "));
+    println!("expected description: {desc_said}, sha256 {}", hex(&desc));
     println!(
         "not compared: the request file names the commitment H {} (SHA-256 of the weights file), which build B's claim does not hold; that R and H are of one file is checked outside the proof",
         hex(&request.commitment)
@@ -102,7 +117,7 @@ fn run() -> Result<bool, String> {
             return Ok(false);
         }
     };
-    let compared = match compare(&opened.public_values, &expected) {
+    let compared = match compare(&opened.public_values, &expected, &desc) {
         Ok(compared) => compared,
         Err(refusal) => {
             println!("REFUSED {}: {refusal}", refusal.word());
@@ -130,8 +145,8 @@ fn run() -> Result<bool, String> {
         hex(&compared.c)
     );
     println!(
-        "check: then GPT-2 124M's nine sizes, {} bytes, and nothing else",
-        8 * SIZES.len()
+        "check: then 32 bytes, the SHA-256 of the expected description, {}, and nothing else",
+        hex(&desc)
     );
     println!("VERIFIED");
     Ok(true)

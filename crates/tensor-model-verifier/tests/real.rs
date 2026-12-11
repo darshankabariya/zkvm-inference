@@ -1,6 +1,13 @@
 //! The verifier on the real proof of milestone M27: SP1's compressed proof of build B's guest verifying the
 //! tensor proof of the full request of 512 + 512 tokens on GPT-2 124M (`research/runs/M27-h200.md`).
 //!
+//! Since milestone M28 the recorded program is another one (one guest for every model, which reads the model's
+//! description and commits its SHA-256 where M27's committed GPT-2 124M's nine sizes): this checkout's verifier
+//! refuses M27's proof as a proof about another program, which says that the code changed and nothing about the
+//! proof. M27's program, written again here from M27's record, still opens it: SP1's verifier accepts it for that
+//! program's key, and its public values are the claim, `C` and the nine sizes. The command that accepts it whole
+//! is the one of the commit that recorded M27's program, which `scripts/verify-release-b.sh` builds there.
+//!
 //! The proof is not tracked, so a plain `cargo test` skips this test, and says so. Run it with
 //! `cargo test --release -- --ignored` where the proof is: `TENSOR_MODEL_PROOF` names the file, by default
 //! `out/m27/run-h200/files/results/full.sp1` of the repository (1,276,835 bytes, SHA-256 `09a36778…a394`; on the
@@ -12,9 +19,9 @@
 use std::path::PathBuf;
 
 use sha2::{Digest, Sha256};
-use tensor_model_verifier::program::Program;
+use tensor_model_verifier::program::{bytes32, Program};
 use tensor_model_verifier::request::{parse_digest, parse_request};
-use tensor_model_verifier::{hex, open, verify, Claim, Difference, Refusal, AFTER_CLAIM};
+use tensor_model_verifier::{hex, open, Claim, Refusal};
 
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -55,55 +62,80 @@ fn expected() -> Claim {
     Claim::expected(r, &parse_request(&text).unwrap())
 }
 
+/// The eight words of a key's hash from SP1's way of printing it (`bytes32`): 31 bits each, from the top.
+fn words(printed: &str) -> [u32; 8] {
+    let b = parse_digest(printed.strip_prefix("0x").unwrap()).unwrap();
+    let bit = |k: usize| u32::from(b[k / 8] >> (7 - k % 8) & 1);
+    std::array::from_fn(|w| (0..31).fold(0, |acc, j| acc << 1 | bit(8 + 31 * w + j)))
+}
+
+/// M27's program, from the line `RESULT model_program` of M27's record.
+fn m27s_program() -> Program {
+    let printed = recorded("model_program", "vkey");
+    let key = words(&printed);
+    assert_eq!(bytes32(&key), printed, "the words give the key back");
+    let hash: Vec<String> = key.iter().map(|w| format!("{w:08x}")).collect();
+    Program::parse(&format!(
+        "sp1 6.10.0\ncircuit v6.1.0\nelf_bytes {}\nelf_sha256 {}\nvkey_hash {}\nvkey_bytes32 {printed}\n",
+        recorded("model_program", "bytes"),
+        recorded("model_program", "sha256"),
+        hash.join(" ")
+    ))
+    .unwrap()
+}
+
+/// GPT-2 124M's nine sizes as M27's guest committed them.
+const SIZES: [u64; 9] = [12, 768, 12, 6, 3072, 50257, 1024, 22528, 14];
+
+#[test]
+fn m27s_key_is_read_back_from_its_record() {
+    let m27 = m27s_program();
+    assert_ne!(m27.vkey, Program::recorded().vkey, "M28 recorded another program");
+    assert_eq!(m27.elf_sha256, "aecc1086a667e3088b4ff5167c41d982f763d36e299352426662c3e70c391371");
+}
+
 #[test]
 #[ignore = "needs M27's proof, which is not tracked: TENSOR_MODEL_PROOF, or out/m27/run-h200/files/results/full.sp1"]
-fn m27s_proof_is_verified_and_each_changed_copy_refused_for_its_reason() {
+fn m27s_proof_is_another_programs_here_and_opens_for_m27s_program() {
     let bytes = proof();
-    let program = Program::recorded();
-    let expected = expected();
+    let m27 = m27s_program();
 
-    let compared = verify(&bytes, &program, &expected).unwrap();
-    assert_eq!(hex(&compared.c), recorded("card_claim", "C"));
-    assert_eq!(compared.claim_bytes.to_string(), recorded("card_claim", "claim_bytes"));
-
-    // Another R, another prompt token, another reply token, another identifier: another claim.
-    let mut other = expected.clone();
-    other.r[0] ^= 1;
+    // This checkout's program is M28's: M27's proof is about another one.
     assert_eq!(
-        verify(&bytes, &program, &other).unwrap_err(),
-        Refusal::Claim(Difference::Root)
+        open(&bytes, &Program::recorded()).unwrap_err(),
+        Refusal::Program { found: m27.vkey }
     );
-    let mut other = expected.clone();
-    other.requests[0].0[0] += 1;
-    assert_eq!(verify(&bytes, &program, &other).unwrap_err().word(), "claim-prompt");
-    let mut other = expected.clone();
-    other.requests[0].1[511] += 1;
-    assert_eq!(verify(&bytes, &program, &other).unwrap_err().word(), "claim-reply");
-    let mut other = expected.clone();
-    other.semantics = b"intgpt2-v2".to_vec();
-    assert_eq!(verify(&bytes, &program, &other).unwrap_err().word(), "claim-semantics");
 
-    // Another program: the proof names the recorded key, and a verifier of another one refuses it.
-    let mut another = program.clone();
+    // M27's program opens it, and its public values are the claim, C and the nine sizes.
+    let opened = open(&bytes, &m27).unwrap();
+    let mut values = expected().encode();
+    values.extend_from_slice(&parse_digest(&recorded("card_claim", "C")).unwrap());
+    for x in SIZES {
+        values.extend_from_slice(&x.to_le_bytes());
+    }
+    assert_eq!(opened.public_values, values);
+
+    // Another program: the proof names M27's key, and a verifier of another one refuses it.
+    let mut another = m27.clone();
     another.vkey[0] ^= 1;
     assert_eq!(open(&bytes, &another).unwrap_err().word(), "program");
 
     // The public values in the file with n_layer 11: the proof commits to other values. The file ends with the
     // public values after their length, the version after its length, and one byte for no TEE signature.
-    let values = expected.encode().len() + AFTER_CLAIM;
     let end = bytes.len() - 1 - "v6.1.0".len() - 8;
-    let n_layer = end - values + expected.encode().len() + 32;
+    let n_layer = end - values.len() + expected().encode().len() + 32;
     assert_eq!(bytes[n_layer], 12);
     let mut changed = bytes.clone();
     changed[n_layer] = 11;
-    assert_eq!(open(&changed, &program).unwrap_err(), Refusal::PublicValues);
+    assert_eq!(open(&changed, &m27).unwrap_err(), Refusal::PublicValues);
 
     // The file cut short, and one bit of its middle byte changed: refused as no proof file, or by SP1's
     // verifier where the changed byte is a number inside the proof.
-    assert_eq!(open(&bytes[..bytes.len() - 1], &program).unwrap_err().word(), "file");
-    assert_eq!(open(&bytes[..bytes.len() / 2], &program).unwrap_err().word(), "file");
+    assert_eq!(open(&bytes[..bytes.len() - 1], &m27).unwrap_err().word(), "file");
+    assert_eq!(open(&bytes[..bytes.len() / 2], &m27).unwrap_err().word(), "file");
     let mut flipped = bytes.clone();
     flipped[bytes.len() / 2] ^= 1;
-    let word = open(&flipped, &program).unwrap_err().word();
+    let word = open(&flipped, &m27).unwrap_err().word();
     assert!(["proof", "file"].contains(&word), "{word}");
+    let _ = hex(&Sha256::digest(&bytes));
 }

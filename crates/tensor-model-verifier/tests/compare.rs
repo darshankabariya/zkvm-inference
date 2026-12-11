@@ -1,54 +1,76 @@
 //! Step 2 on made-up public values: no proof is needed. Each case changes one thing of what build B's guest
-//! commits (the claim, `C`, the nine sizes) and requires the refusal that names it. A refusal here shows that
+//! commits (the claim, `C`, the SHA-256 of the model's description) and requires the refusal that names it. A refusal here shows that
 //! this change was refused, and nothing about changes that were not tried. No security claim.
 
 mod common;
 
 use common::{claim, public_values, request, C, R};
-use tensor_model_verifier::{compare, Claim, Difference, Refusal, AFTER_CLAIM, SIZES};
+use sha2::{Digest, Sha256};
+use tensor_model_verifier::{compare, gpt2_description, hex, Claim, Difference, Refusal, AFTER_CLAIM};
+
+/// A description of `descriptions/`.
+fn description(name: &str) -> Vec<u8> {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../descriptions").join(name);
+    std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
 
 #[test]
-fn the_claim_then_c_then_gpt2s_sizes_is_accepted() {
+fn the_claim_then_c_then_gpt2s_description_is_accepted() {
     let expected = claim();
     let values = public_values(&expected);
-    let compared = compare(&values, &expected).unwrap();
+    let compared = compare(&values, &expected, &gpt2_description()).unwrap();
     assert_eq!(compared.c, C);
     assert_eq!(compared.claim_bytes, expected.encode().len());
     assert_eq!(values.len(), compared.claim_bytes + AFTER_CLAIM);
     // Nothing is required of C.
     let mut other = values.clone();
     other[compared.claim_bytes..compared.claim_bytes + 32].fill(0);
-    assert_eq!(compare(&other, &expected).unwrap().c, [0; 32]);
+    assert_eq!(compare(&other, &expected, &gpt2_description()).unwrap().c, [0; 32]);
 }
 
-/// The review of 9 Dec 2026, finding F1: the guest commits the sizes it was given, and the proof does not tie
-/// them to `R`. Every size other than GPT-2 124M's is refused, by its name.
 #[test]
-fn a_size_other_than_gpt2s_is_refused_by_its_name() {
+fn gpt2s_description_is_the_tracked_file() {
+    let h: [u8; 32] = Sha256::digest(description("gpt2-124m.txt")).into();
+    assert_eq!(h, gpt2_description());
+}
+
+/// The review of 9 Dec 2026, finding F1, of the nine sizes the description took the place of: the guest commits
+/// the SHA-256 of the description it was given, and the proof does not tie it to `R`. Every other description is
+/// refused: a bit changed anywhere in its SHA-256, the description of another model, and GPT-2 124M's with 11
+/// layers (the review's example).
+#[test]
+fn another_description_is_refused() {
     let expected = claim();
     let start = expected.encode().len() + 32;
-    for (k, &(name, size)) in SIZES.iter().enumerate() {
-        for other in [size - 1, size + 1, 0, 1 << 32, u64::MAX] {
-            let mut values = public_values(&expected);
-            values[start + 8 * k..start + 8 * k + 8].copy_from_slice(&other.to_le_bytes());
-            let refusal = compare(&values, &expected).unwrap_err();
-            assert_eq!(
-                refusal,
-                Refusal::Size {
-                    name,
-                    found: other,
-                    expected: size
-                }
-            );
-            assert_eq!(refusal.word(), "sizes");
-        }
+    let want = gpt2_description();
+    for k in 0..32 {
+        let mut values = public_values(&expected);
+        values[start + k] ^= 1 << (k % 8);
+        let mut found = want;
+        found[k] ^= 1 << (k % 8);
+        let refusal = compare(&values, &expected, &want).unwrap_err();
+        assert_eq!(refusal, Refusal::Description { found, expected: want });
+        assert_eq!(refusal.word(), "description");
     }
-    // The example of the review: GPT-2 124M's sizes with 11 layers.
+    // The proof says GPT-2 124M's description; the caller expects another model's.
+    let values = public_values(&expected);
+    for name in ["llama-3.2-1b.txt", "llama-3.1-8b.txt", "gemma-3-270m.txt"] {
+        let other: [u8; 32] = Sha256::digest(description(name)).into();
+        assert_eq!(compare(&values, &expected, &other).unwrap_err().word(), "description", "{name}");
+    }
+    // GPT-2 124M's description with 11 layers, the proof's; the caller expects GPT-2 124M's.
+    let text = String::from_utf8(description("gpt2-124m.txt")).unwrap();
+    assert!(text.contains("\nlayers 12\n"));
+    let eleven: [u8; 32] = Sha256::digest(text.replace("\nlayers 12\n", "\nlayers 11\n")).into();
     let mut values = public_values(&expected);
-    values[start..start + 8].copy_from_slice(&11u64.to_le_bytes());
+    values[start..].copy_from_slice(&eleven);
     assert_eq!(
-        compare(&values, &expected).unwrap_err().to_string(),
-        "the proof is about a model of other sizes: n_layer is 11, GPT-2 124M's is 12"
+        compare(&values, &expected, &want).unwrap_err().to_string(),
+        format!(
+            "the proof is about another model's description: its SHA-256 is {}, expected {}",
+            hex(&eleven),
+            hex(&want)
+        )
     );
 }
 
@@ -58,7 +80,7 @@ fn a_claim_that_differs_is_refused_for_its_first_difference() {
     let case = |change: &dyn Fn(&mut Claim), want: Difference, word: &str| {
         let mut found = expected.clone();
         change(&mut found);
-        let refusal = compare(&public_values(&found), &expected).unwrap_err();
+        let refusal = compare(&public_values(&found), &expected, &gpt2_description()).unwrap_err();
         assert_eq!(refusal, Refusal::Claim(want));
         assert_eq!(refusal.word(), word);
     };
@@ -131,7 +153,7 @@ fn a_claim_that_differs_is_refused_for_its_first_difference() {
 }
 
 #[test]
-fn public_values_that_are_not_a_claim_c_and_the_sizes_are_refused() {
+fn public_values_that_are_not_a_claim_c_and_a_description_are_refused() {
     let expected = claim();
     let values = public_values(&expected);
     let encoded = expected.encode();
@@ -144,7 +166,7 @@ fn public_values_that_are_not_a_claim_c_and_the_sizes_are_refused() {
     let cases: [(&str, Vec<u8>); 8] = [
         ("one byte short", values[..values.len() - 1].to_vec()),
         ("one byte more", [&values[..], &[0]].concat()),
-        ("without the sizes", values[..values.len() - 72].to_vec()),
+        ("without the description's SHA-256", values[..values.len() - 32].to_vec()),
         ("the claim alone", encoded.clone()),
         ("nothing", Vec::new()),
         ("the first 20 bytes of the claim", encoded[..20].to_vec()),
@@ -152,7 +174,7 @@ fn public_values_that_are_not_a_claim_c_and_the_sizes_are_refused() {
         ("an identifier of 65 bytes", long_identifier),
     ];
     for (what, values) in cases {
-        let refusal = compare(&values, &expected).unwrap_err();
+        let refusal = compare(&values, &expected, &gpt2_description()).unwrap_err();
         assert_eq!(refusal.word(), "not-a-claim", "{what}: {refusal}");
     }
 }

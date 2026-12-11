@@ -16,9 +16,10 @@ use intgpt2_model::{greedy, Direct, Model};
 use tensor_card::engine::{CardEngine, Lay};
 use tensor_card::{profile, Table};
 use tensor_model::circuit::PIECE_MAX;
+use tensor_model::desc::gpt2_text;
 use tensor_model_prove::engine::Cpu;
 use tensor_model_prove::prover::{commit_r, prove_with, Params, Proof};
-use tensor_model_prove::witness::{prepare, prepare_with, Prepared, RData};
+use tensor_model_prove::witness::{prepare, prepare_with, sizes_of, Prepared, RData};
 use tensor_verify::sponge::stand_in::TestPerm;
 use tensor_verify::sponge::Perm16;
 
@@ -97,13 +98,19 @@ fn same_witness(a: &Prepared, b: &Prepared, what: &str) {
     assert_eq!((a.exceptions, a.used_rows, a.tm.dims.log_e), (b.exceptions, b.used_rows, b.tm.dims.log_e), "{what}: the exceptions and the rows used");
 }
 
+/// The description of a model of GPT-2's decoder at the file's sizes (M28): the proofs compared are made
+/// with the same one.
+fn desc_of(im: &Model) -> Vec<u8> {
+    gpt2_text("synthetic", &sizes_of(&im.w.cfg).expect("sizes")).into_bytes()
+}
+
 /// The CPU's proof of the request and each table's, each of `ways`, compared word for word; `timed` names a table
 /// that is run once more with its functions timed.
 #[allow(clippy::too_many_arguments)]
 fn same(bytes: &[u8], prompt: &[u32], r_len: usize, pieces: &[Option<u32>], holds: &[Option<u32>],
         tables: &[(&'static str, &'static Table)], ways: &[(&str, Lay, bool)], timed: Option<&'static str>) -> usize {
     let im = Model::new(bytes).expect("a valid model");
-    let rd = RData::new(bytes, &im).expect("R");
+    let rd = RData::new(bytes, &im, &desc_of(&im)).expect("R");
     let reply = greedy(&im, prompt, r_len, &mut Direct).expect("the greedy reply");
     let prepared = prepare(&im, &rd, prompt, &reply).expect("the witness holds");
     let rcom = commit_r::<TestPerm>(&rd);
@@ -164,7 +171,7 @@ fn the_tables_passes_give_the_cpus_proof_on_the_synthetic_models() {
         let vocab = Model::new(&bytes).expect("a valid fixture").w.cfg.vocab;
         let pieces = {
             let im = Model::new(&bytes).expect("a valid fixture");
-            let rd = RData::new(&bytes, &im).expect("R");
+            let rd = RData::new(&bytes, &im, &desc_of(&im)).expect("R");
             let prompt = tokens(p, vocab);
             let reply = greedy(&im, &prompt, r, &mut Direct).expect("the greedy reply");
             let prepared = prepare(&im, &rd, &prompt, &reply).expect("the witness holds");

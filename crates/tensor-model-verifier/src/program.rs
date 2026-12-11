@@ -1,5 +1,6 @@
 //! The guest program an accepted proof must be about: the tracked file `program.txt`, which records build B's
-//! guest of a whole request, `crates/tensor-model-guest`, as it was built for milestone M27 and is tracked in
+//! guest of a whole request, `crates/tensor-model-guest`, as it was built for milestone M28 (one program for every
+//! model a description names; M27's, recorded on 9 Dec 2026, is at commit `a7ec9be`) and is tracked in
 //! `programs/tensor-model-guest`.
 //!
 //! A copy of crates/verifier/src/program.rs with another header for the file: a change to one is made in the
@@ -10,7 +11,7 @@
 //! requires the tracked file to be what that build gives, so the two cannot drift apart.
 //!
 //! The verifier cannot see the ELF file: a proof does not contain it. The SHA-256 is here so that a reader can
-//! tell which build of the guest the key belongs to (the records of milestones M20 to M27 print it in their
+//! tell which build of the guest the key belongs to (the records of milestones M20 to M28 print it in their
 //! line `RESULT model_program`).
 
 /// The tracked file.
@@ -133,8 +134,9 @@ impl Program {
     pub fn format(&self) -> String {
         let words: Vec<String> = self.vkey.iter().map(|w| format!("{w:08x}")).collect();
         format!(
-            "# The guest program that an accepted proof must be about: build B's verifier of a whole request of\n\
-             # GPT-2 124M, crates/tensor-model-guest (crates/tensor-model-verifier/src/program.rs).\n\
+            "# The guest program that an accepted proof must be about: build B's verifier of a whole request,\n\
+             # crates/tensor-model-guest (crates/tensor-model-verifier/src/program.rs), one program for every model a\n\
+             # description names (milestone M28, 11 Dec 2026; M27's program, recorded on 9 Dec 2026, is at commit a7ec9be).\n\
              # elf_bytes, elf_sha256: its ELF file, programs/tensor-model-guest, as `tensor model-program` prints them.\n\
              # vkey_hash: SP1's hash of the program's verifying key, eight field elements in hexadecimal;\n\
              # vkey_bytes32: the same hash as SP1's own tools print it (`tensor model-program`, vkey=).\n\

@@ -14,7 +14,7 @@
 //! how long a proof takes.
 //!
 //! **No security claim.** `VERIFIED` means that SP1's verifier accepts the proof for the program it names and
-//! that the public values are the claim, `C` and the sizes.
+//! that the public values are the claim, `C` and the SHA-256 of the model's description.
 use std::time::Instant;
 
 use sha2::{Digest as _, Sha256};
@@ -23,12 +23,12 @@ use tensor_card::engine::{CardEngine, Lay};
 use tensor_model::circuit::others;
 use tensor_model::claim::Claim;
 use tensor_model::gpt2::SEMANTICS;
-use tensor_model::verify::verify_sized;
-use tensor_model_prove::prover::{commit_r, prove_with, Params, PHASES};
-use tensor_model_prove::witness::{prepare_with, sizes_of, RData};
+use tensor_model::verify::verify_described;
+use tensor_model_prove::prover::{prove_with, Params, PHASES};
+use tensor_model_prove::witness::{described, prepare_with, RData};
 use tensor_verify::verifier::Stage;
 
-use crate::model::{c_of, checked_request, int_model, mb, piece_of, public_values, read, sizes, stdin};
+use crate::model::{c_of, checked_request, description, int_model, mb, piece_of, public_values, r_for, read, stdin};
 use crate::{client, digest_bytes, hex, peak_rss_bytes, words, Native, MODEL_ELF};
 
 /// The table the passes run with: the card's with the feature `card`, the host's otherwise.
@@ -68,11 +68,12 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
         t
     };
     let card = tensor_card::info();
+    let desc = description()?;
     let bytes = read(weights)?;
     let q = checked_request(&bytes, request_path)?;
     let m = int_model(&bytes)?;
     let start = Instant::now();
-    let rd = RData::new(&bytes, &m)?;
+    let rd = RData::new(&bytes, &m, &desc)?;
     let r_values = start.elapsed().as_secs_f64();
     // The trees with SP1's permutation applied to several states in one call where the build's field has a packed
     // form (milestone M26); `single` as an option keeps them a state at a time, as M20 to M25 made them.
@@ -89,7 +90,7 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
     let args = circ.args(&shapes, piece).ok_or_else(|| format!("a piece of 2^{piece} is below a lookup's leaves"))?;
     let cuts: usize = others(&args, circ.domains.len()).iter().map(|o| o.len()).sum();
     let start = Instant::now();
-    let rcom = commit_r::<Native>(&rd);
+    let (rcom, r_from) = r_for(weights, &bytes, &rd)?;
     let commit_r_s = start.elapsed().as_secs_f64();
     let r = rcom.root();
     let start = Instant::now();
@@ -102,10 +103,10 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
     std::fs::write(claim_out, &claim).map_err(|e| format!("{claim_out}: {e}"))?;
     let (w, tail) = words(&proof_bytes);
     let start = Instant::now();
-    let v = verify_sized::<Native>(&p.tm.sizes, &claim, &w, tail, Stage::Full).ok_or("the verifier returned no result")?;
+    let v = verify_described::<Native>(&desc, &claim, &w, tail, Stage::Full).ok_or("the verifier returned no result")?;
     let native = start.elapsed().as_secs_f64();
-    if v.claim != claim || v.c != proof.c {
-        return Err("the verifier's claim or C is not the prover's".into());
+    if v.claim != claim || v.c != proof.c || v.desc != rd.desc_hash {
+        return Err("the verifier's claim, C or description is not the prover's".into());
     }
     let (pn, rn) = (q.prompt.len(), q.reply.len());
     let tt = pn + rn;
@@ -134,7 +135,7 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
     let phases: Vec<&str> = PHASES.to_vec();
     assert_eq!(proof.times.len(), phases.len(), "a time a phase");
     println!(
-        "RESULT card_prove T={tt} P={pn} R={rn} piece={piece} table={which} lay={lay_word} profile={} recounted={} card=\"{}\" card_memory_MB={:.0} card_peak_MB={:.0} threads={threads} arguments={} cut_sumchecks={cuts} R_values_s={r_values:.3} witness_s={witness:.3} commit_R_s={commit_r_s:.3} proof_s={proving:.3} request_s={:.3} verify_native_s={native:.3} proof_bytes={} proof_sha256={} peak_rss_MB={:.1}",
+        "RESULT card_prove T={tt} P={pn} R={rn} piece={piece} table={which} lay={lay_word} profile={} recounted={} card=\"{}\" card_memory_MB={:.0} card_peak_MB={:.0} threads={threads} arguments={} cut_sumchecks={cuts} R_values_s={r_values:.3} witness_s={witness:.3} commit_R_s={commit_r_s:.3} proof_s={proving:.3} request_s={:.3} verify_native_s={native:.3} proof_bytes={} proof_sha256={} peak_rss_MB={:.1} R_from={r_from} description_sha256={}",
         if timed { "yes" } else { "no" },
         eng.recounted,
         card.0,
@@ -145,6 +146,7 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
         proof_bytes.len(),
         hex(&Sha256::digest(&proof_bytes)),
         mb(rss),
+        hex(&rd.desc_hash),
     );
     println!(
         "RESULT card_claim T={tt} piece={piece} accepted=yes reply_equal_request=yes reply_tokens={rn} outputs_equal_crates_model=yes R={} C={} claim_bytes={} claim_sha256={}",
@@ -160,12 +162,13 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
 /// verifier on its proof, with SP1's CUDA prover (the feature `cuda`, a card) or its CPU prover; the proof file is
 /// SP1's own encoding (`SP1ProofWithPublicValues::save`).
 pub async fn sp1_prove(weights: &str, claim_path: &str, path: &str, out: &str, backend: &str) -> Result<(), String> {
+    let desc = description()?;
     let bytes = read(weights)?;
     let m = int_model(&bytes)?;
-    let s = sizes_of(&m.w.cfg)?;
+    described(&desc, &m.w.cfg)?;
     let claim = read(claim_path)?;
     let proof = read(path)?;
-    let input = stdin(7, sizes(&s), &claim, &proof);
+    let input = stdin(7, &desc, &claim, &proof);
     let start = Instant::now();
     let (proved, setup_s, prove_s) = match backend {
         #[cfg(feature = "cuda")]
@@ -187,17 +190,17 @@ pub async fn sp1_prove(weights: &str, claim_path: &str, path: &str, out: &str, b
     };
     proved.save(out).map_err(|e| format!("{out}: {e}"))?;
     let file = read(out)?;
-    let want = public_values(&claim, &c_of(&proof)?, &s);
+    let want = public_values(&claim, &c_of(&proof)?, &desc);
     let equal = proved.public_values.to_vec() == want;
     println!(
-        "RESULT card_sp1_prove backend={backend} kind=compressed setup_s={setup_s:.3} prove_s={prove_s:.3} proof_bytes={} proof_sha256={} public_values_bytes={} public_values_equal_claim_C_sizes={}",
+        "RESULT card_sp1_prove backend={backend} kind=compressed setup_s={setup_s:.3} prove_s={prove_s:.3} proof_bytes={} proof_sha256={} public_values_bytes={} public_values_equal_claim_C_description={}",
         file.len(),
         hex(&Sha256::digest(&file)),
         want.len(),
         if equal { "yes" } else { "no" }
     );
     if !equal {
-        return Err("the public values are not the claim, C and the sizes".into());
+        return Err("the public values are not the claim, C and the description's SHA-256".into());
     }
     Ok(())
 }
@@ -213,11 +216,13 @@ async fn prove_on<P: Prover>(client: &P, elf: Elf, input: sp1_sdk::SP1Stdin) -> 
 }
 
 /// `tensor card-sp1-verify WEIGHTS CLAIM PROOF SP1PROOF`: SP1 6.10.0's verifier on SP1's compressed proof, against
-/// the verifying key of this build's guest program, and its public values against the claim, `C` and the sizes.
+/// the verifying key of this build's guest program, and its public values against the claim, `C` and the SHA-256
+/// of the model's description.
 pub async fn sp1_verify(weights: &str, claim_path: &str, path: &str, sp1_path: &str) -> Result<(), String> {
+    let desc = description()?;
     let bytes = read(weights)?;
     let m = int_model(&bytes)?;
-    let s = sizes_of(&m.w.cfg)?;
+    described(&desc, &m.w.cfg)?;
     let claim = read(claim_path)?;
     let proof = read(path)?;
     let file = read(sp1_path)?;
@@ -231,10 +236,10 @@ pub async fn sp1_verify(weights: &str, claim_path: &str, path: &str, sp1_path: &
     let start = Instant::now();
     let verdict = client.verify(&proved, pk.verifying_key(), None).map_err(|e| e.to_string());
     let verify_s = start.elapsed().as_secs_f64();
-    let want = public_values(&claim, &c_of(&proof)?, &s);
+    let want = public_values(&claim, &c_of(&proof)?, &desc);
     let equal = proved.public_values.to_vec() == want;
     println!(
-        "RESULT card_sp1_verify kind={kind} sp1_version={} vkey={} proof_bytes={} proof_sha256={} verify_s={verify_s:.3} verdict={} public_values_equal_claim_C_sizes={}",
+        "RESULT card_sp1_verify kind={kind} sp1_version={} vkey={} proof_bytes={} proof_sha256={} verify_s={verify_s:.3} verdict={} public_values_equal_claim_C_description={}",
         proved.sp1_version,
         pk.verifying_key().bytes32(),
         file.len(),
@@ -244,7 +249,7 @@ pub async fn sp1_verify(weights: &str, claim_path: &str, path: &str, sp1_path: &
     );
     verdict?;
     if !equal {
-        return Err("the public values are not the claim, C and the sizes".into());
+        return Err("the public values are not the claim, C and the description's SHA-256".into());
     }
     Ok(())
 }

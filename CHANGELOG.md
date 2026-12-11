@@ -3,6 +3,18 @@
 What each release holds. Every figure is from a record of this repository, with its grade; `RESULTS.md` has them
 all, milestone by milestone.
 
+## Not released: after v0.2.0
+
+- **One prover for many models** (milestone M28, 11 Dec 2026; `docs/07-stage4-build-b.md`, section 15). Build B's
+  prover goes through a library of operations, one module each, and reads the model's description
+  (`descriptions/`), made from its `config.json`; its guest is one program for every model a description names, and
+  commits the description's SHA-256 where it committed the nine sizes. `R` is made by streaming from the weights file
+  and saved once per model. GPT-2 124M is the only model it proves; the descriptions of Gemma 3 270M, Llama 3.2 1B
+  and Llama 3.1 8B are written, and their operations are next. On the laptop GPT-2 124M took 0.996 times the build
+  before's CPU time on both requests and 1.001 to 1.002 times its guest's gas (derived; `research/runs/M28-compare.md`).
+  Which models the library is to cover: `docs/08-model-coverage.md`. The program is new, so the proof of `v0.2.0`
+  verifies at commit `a7ec9be`, where the tag `v0.2.0` belongs.
+
 ## v0.2.0, not released yet (build B, 7 to 9 Dec 2026)
 
 The second design, build B (`plan/DECISIONS.md`, D-024 and D-025; `docs/07-stage4-build-b.md`): this project's own

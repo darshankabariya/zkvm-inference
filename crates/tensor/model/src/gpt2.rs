@@ -28,12 +28,12 @@
 use alloc::format;
 use alloc::vec;
 use alloc::vec::Vec;
-use tensor_full::block::{self as fb, head, ln, lnrow, mix, mlp, prod, qkv, qrow, resid, scores, srow, ROW};
-use tensor_full::small::SMALL_LOG;
-use tensor_verify::layout::{ceil_log2, RANGE_LOG};
+use tensor_full::block::{self as fb, head as head_cols, ln, lnrow, mix, mlp, prod, qkv, qrow, resid, scores, srow};
+use tensor_verify::layout::ceil_log2;
 
 use crate::circuit::*;
 use crate::kinds::{emb, logits, Kind};
+use crate::ops::{activation, attention, embedding, head, layernorm, linear, residual, Cx, B};
 
 /// The semantics identifier of the claim (`SPEC-0003`).
 pub const SEMANTICS: &[u8] = b"intgpt2-v1";
@@ -67,6 +67,20 @@ impl Sizes {
         assert!(self.n_layer >= 1 && self.vocab >= 1 && self.n_ctx >= 2, "the sizes of a model");
         assert!(self.d_log() <= 16 && self.v_log() <= 24 && self.ctx_log() <= 16, "the sizes of a model");
         self.block(0, 0).check();
+    }
+    /// Whether the sizes are within what the statement's arithmetic takes, before [`Sizes::check`] asserts the
+    /// rest: what the guest checks of a description's sizes.
+    pub fn in_range(&self) -> bool {
+        let small = |v: usize, bits: u32| v < 1 << bits;
+        small(self.n_layer, 16)
+            && small(self.d, 17)
+            && small(self.heads, 17)
+            && self.dh_log <= 16
+            && small(self.f, 20)
+            && small(self.vocab, 25)
+            && small(self.n_ctx, 17)
+            && small(self.n_exp, 17)
+            && self.gelu_log <= 16
     }
     pub fn d_log(&self) -> u32 {
         ceil_log2(self.d)
@@ -249,57 +263,8 @@ pub struct Model {
     pub counts: [usize; 5],
 }
 
-#[derive(Default)]
-struct B {
-    segs: Vec<SegSpec>,
-    wsegs: Vec<SegSpec>,
-    ccols: Vec<Col>,
-    wcols: Vec<Col>,
-}
-
-impl B {
-    fn ccol(&mut self, name: &'static str, n: u32, sides: &[Side]) -> usize {
-        let segs = &mut self.segs;
-        let boxes = boxes_of(n, sides, |log| {
-            segs.push(SegSpec { name, log });
-            segs.len() - 1
-        });
-        self.ccols.push(Col { name, n, boxes });
-        self.ccols.len() - 1
-    }
-    fn wcol(&mut self, name: &'static str, n: u32, sides: &[Side]) -> usize {
-        let segs = &mut self.wsegs;
-        let boxes = boxes_of(n, sides, |log| {
-            segs.push(SegSpec { name, log });
-            segs.len() - 1
-        });
-        self.wcols.push(Col { name, n, boxes });
-        self.wcols.len() - 1
-    }
-    /// `count` columns of one shape. Their boxes are the same but for their segments: they are made once, and
-    /// each further column takes a copy with its own segments, in the order `ccol` gives them (milestone M24).
-    fn ccols(&mut self, name: &'static str, n: u32, sides: &[Side], count: usize) -> Vec<usize> {
-        if count == 0 {
-            return Vec::new();
-        }
-        let first = self.ccol(name, n, sides);
-        let mut out = Vec::with_capacity(count);
-        out.push(first);
-        for _ in 1..count {
-            let mut boxes = self.ccols[first].boxes.clone();
-            for bx in &mut boxes {
-                self.segs.push(SegSpec { name, log: bx.vars.len() as u32 });
-                bx.seg = self.segs.len() - 1;
-            }
-            self.ccols.push(Col { name, n, boxes });
-            out.push(self.ccols.len() - 1);
-        }
-        out
-    }
-}
-
 /// `R`'s arrays, in the file's order.
-fn weights(b: &mut B, s: &Sizes) -> WAt {
+pub fn weights(b: &mut B, s: &Sizes) -> WAt {
     let (dl, fl, hl, vl, cl) = (s.d_log(), s.f_log(), s.h_log(), s.v_log(), s.ctx_log());
     let side_d = |lo: u32| Side::of(lo, s.d);
     let side_f = |lo: u32| Side::of(lo, s.f);
@@ -353,364 +318,94 @@ pub fn weights_circuit(s: &Sizes) -> (Vec<SegSpec>, Vec<Col>, WAt) {
     let w = weights(&mut b, s);
     (b.wsegs, b.wcols, w)
 }
-
-fn own(cols: &[usize], n: u32) -> Vec<Src> {
-    cols.iter().map(|&c| Src::C(c, span(0, n))).collect()
-}
-
-/// Columns `at..at + n` of `cols` over the map `m`.
-fn of(cols: &[usize], at: usize, n: usize, m: &[At]) -> Vec<Src> {
-    cols[at..at + n].iter().map(|&c| Src::C(c, m.to_vec())).collect()
-}
-
-fn cat(a: Vec<At>, b: Vec<At>) -> Vec<At> {
-    let mut a = a;
-    a.extend(b);
-    a
-}
-
-fn opd(parts: &[(Ref, i64)], offset: i64, slots: Vec<Slot>) -> Opd {
-    Opd::Cols { parts: parts.to_vec(), offset, slots }
-}
-
-fn cat_s(parts: &[Vec<Slot>]) -> Vec<Slot> {
-    parts.iter().flatten().copied().collect()
-}
-
-/// The whole model of sizes `s` at the request's sizes `dims`.
+/// The whole model of sizes `s` at the request's sizes `dims`: GPT-2's decoder, its operations' modules
+/// ([`crate::ops`]) called slot after slot. Each part of the statement is made in four passes, in this order:
+/// every committed column, domain by domain; the products' places; each domain's relations and inputs; the
+/// products.
 pub fn model(s: Sizes, dims: Dims) -> Model {
-    s.check();
-    dims.check(&s);
-    let (lt, lr, le) = (dims.log_t, dims.log_r, dims.log_e);
-    let (dl, fl, hl, vl) = (s.d_log(), s.f_log(), s.h_log(), s.v_log());
-    let dhl = s.dh_log;
-    let bdims = s.block(lt, le);
-    let (bits_d, bits_f) = (bdims.bits_d(), bdims.bits_f());
-    let (amax_d, amax_f) = (bdims.amax_d() as i64, bdims.amax_f() as i64);
-    let qkm = bdims.qk_max();
-    let mut b = B::default();
-    let w = weights(&mut b, &s);
+    let mut cx = Cx::new(s, dims, weights);
 
-    let el = dl + lt; // (j, t)
-    let ml = fl + lt; // (i, t)
-    let sl = 2 * lt + hl; // (j, r, h)
-    let rl = lt + hl; // (r, h)
-    let hrl = dl + lr; // (j, t')
-    let vrl = vl + lr; // (v, t')
-    let g = lt.min(GRID_LOG);
-    let jt = [Side::of(0, s.d)];
-    let it = [Side::of(0, s.f)];
-    let rows: [Side; 0] = [];
-    let heads_side = |lo: u32| Side::of(lo, s.heads);
-    let j_hi: Vec<u32> = (lt - g..lt).collect();
-    let r_hi: Vec<u32> = (2 * lt - g..2 * lt).collect();
-    let sq = [Side::squares(&j_hi, &r_hi), heads_side(2 * lt)];
-    let in_d = vec![(Pub::Below(s.d as u64), span(0, dl))];
-    let in_f = vec![(Pub::Below(s.f as u64), span(0, fl))];
-    let in_h = |lo: u32| vec![(Pub::Below(s.heads as u64), span(lo, lo + hl))];
-    let mut causal_map = j_hi.iter().map(|&k| At::V(k)).collect::<Vec<_>>();
-    causal_map.extend(r_hi.iter().map(|&k| At::V(k)));
-    let mut in_sq = vec![(Pub::Below(s.heads as u64), span(2 * lt, sl))];
-    if g > 0 {
-        in_sq.insert(0, (Pub::Causal, causal_map));
-    }
-
-    // Every committed column, domain by domain.
-    let mut cols: Vec<Vec<usize>> = Vec::new();
-    let mut at = At2::default();
-    let mut zmax = Vec::new();
-    let new_dom = |cols: &mut Vec<Vec<usize>>, c: Vec<usize>| {
-        cols.push(c);
-        cols.len() - 1
-    };
-    at.emb_row = new_dom(&mut cols, b.ccols("emb row", 0, &rows, head::COLS));
-    at.embed = new_dom(&mut cols, b.ccols("embed", el, &jt, emb::COLS));
+    // 1. Every committed column, domain by domain.
+    embedding::cols(&mut cx);
     for _ in 0..s.n_layer {
         let mut d = [0usize; bd::COUNT];
-        d[bd::LN1R] = new_dom(&mut cols, b.ccols("ln1 rows", lt, &rows, lnrow::COLS));
-        d[bd::LN1] = new_dom(&mut cols, b.ccols("ln1", el, &jt, ln::COLS));
-        d[bd::Q] = new_dom(&mut cols, b.ccols("q", el, &jt, qkv::COLS));
-        d[bd::K] = new_dom(&mut cols, b.ccols("k", el, &jt, qkv::COLS));
-        d[bd::V] = new_dom(&mut cols, b.ccols("v", el, &jt, qkv::COLS));
-        d[bd::HEADS] = new_dom(&mut cols, b.ccols("heads", hl, &[heads_side(0)], head::COLS));
-        d[bd::SCORES] = new_dom(&mut cols, b.ccols("scores", sl, &sq, scores::COLS));
-        d[bd::SROW] = new_dom(&mut cols, b.ccols("score rows", rl, &[heads_side(lt)], srow::COLS));
-        d[bd::MIX] = new_dom(&mut cols, b.ccols("mix", el, &jt, mix::COLS));
-        d[bd::MIXR] = new_dom(&mut cols, b.ccols("mix rows", lt, &rows, qrow::COLS));
-        d[bd::R1] = new_dom(&mut cols, b.ccols("r1", el, &jt, resid::COLS));
-        d[bd::LN2R] = new_dom(&mut cols, b.ccols("ln2 rows", lt, &rows, lnrow::COLS));
-        d[bd::LN2] = new_dom(&mut cols, b.ccols("ln2", el, &jt, ln::COLS));
-        d[bd::MLP] = new_dom(&mut cols, b.ccols("mlp", ml, &it, mlp::COLS));
-        d[bd::MLPR] = new_dom(&mut cols, b.ccols("mlp rows", lt, &rows, qrow::COLS));
-        d[bd::R2] = new_dom(&mut cols, b.ccols("r2", el, &jt, resid::COLS));
-        at.blocks.push(d);
-        zmax.push(b.ccol("score rows' largest", rl, &[heads_side(lt)]));
+        layernorm::cols(&mut cx, &mut d, bd::LN1R, bd::LN1);
+        linear::qkv_cols(&mut cx, &mut d);
+        attention::cols(&mut cx, &mut d);
+        linear::rows_cols(&mut cx, &mut d, bd::MIXR);
+        residual::cols(&mut cx, &mut d, bd::R1);
+        layernorm::cols(&mut cx, &mut d, bd::LN2R, bd::LN2);
+        activation::cols(&mut cx, &mut d);
+        linear::rows_cols(&mut cx, &mut d, bd::MLPR);
+        residual::cols(&mut cx, &mut d, bd::R2);
+        cx.at.blocks.push(d);
+        attention::zmax_col(&mut cx);
     }
-    at.hrows = new_dom(&mut cols, b.ccols("head rows", lr, &rows, lnrow::COLS));
-    at.fln = new_dom(&mut cols, b.ccols("fln", hrl, &jt, ln::COLS));
-    at.logits = new_dom(&mut cols, b.ccols("logits", vrl, &[Side::of(0, s.vocab)], logits::COLS));
-    at.exc = new_dom(&mut cols, b.ccols("exceptions", le, &rows, fb::exc::COLS));
-    let counts = [
-        b.ccol("count range", RANGE_LOG, &rows),
-        b.ccol("count GELU", s.gelu_log, &rows),
-        b.ccol("count exceptions", le, &rows),
-        b.ccol("count small", SMALL_LOG, &rows),
-        b.ccol("count EXP", s.exp_log(), &rows),
-    ];
+    layernorm::final_cols(&mut cx);
+    head::cols(&mut cx);
+    cx.tables_cols();
 
-    // The products' places, in order: the embedding's, each block's, the head's.
-    let mut np = 0usize;
-    let mut next = || {
-        np += 1;
-        np - 1
-    };
-    at.y1 = next();
-    at.y2 = next();
+    // 2. The products' places, in order: the embedding's, each block's (tensor-full's `prod`), the head's.
+    cx.at.y1 = cx.place();
+    cx.at.y2 = cx.place();
     for _ in 0..s.n_layer {
-        let p: [usize; 8] = core::array::from_fn(|_| next());
-        at.bprod.push(p);
+        let p: [usize; 8] = core::array::from_fn(|_| cx.place());
+        cx.at.bprod.push(p);
     }
-    at.ysum = next();
-    at.ysh = next();
-    at.head = next();
-    at.top = next();
+    cx.at.ysum = cx.place();
+    cx.at.ysh = cx.place();
+    cx.at.head = cx.place();
+    cx.at.top = cx.place();
 
-    let cl = &cols;
-    let scalar: Vec<At> = Vec::new();
-    let eps_map = bits(EPS_WORD, HEADER_LOG);
-    let mut domains: Vec<Domain<Kind>> = Vec::with_capacity(cols.len());
-    let mut add = |name: &'static str, n: u32, degree: u32, kind: Kind, inputs: Vec<Src>, inside: Vec<(Pub, Vec<At>)>| {
-        domains.push(Domain { name, n, degree, inputs, kind, inside });
-    };
-
-    // The embedding: the row of EMB_K's shift, then the values.
-    let mut i = own(&cl[at.emb_row], 0);
-    i.push(Src::W(w.emb_k, scalar.clone()));
-    add("emb row", 0, 2, Kind::B(fb::Kind::Head), i, Vec::new());
-    let mut i = own(&cl[at.embed], el);
-    i.extend([Src::Y(at.y1), Src::Y(at.y2), Src::W(w.emb_c, span(0, dl))]);
-    i.extend(of(&cl[at.emb_row], head::G, ROW, &scalar));
-    i.push(Src::W(w.wpe, cat(span(0, el), bits(0, s.ctx_log() - lt))));
-    add("embed", el, 5, Kind::Embed, i, in_d.clone());
-
-    // The blocks.
-    let row_d = span(dl, el);
-    let row_f = span(fl, ml);
-    let mut x_cells = (cl[at.embed][emb::E0], cl[at.embed][emb::E1]);
-    let ln_row_kind = Kind::B(fb::Kind::LnRow { n: s.d as u64, pad: s.d as u64, bits: bits_d });
-    for (l, d) in at.blocks.iter().enumerate() {
-        let wl = &w.layers[l];
-        let c = |k: usize| &cl[d[k]];
-        let sum_d = |col: usize| Src::C(col, cat(halves(dl), span(0, lt)));
-        let ln_row = |dr: usize, de: usize, xc: (usize, usize), k: usize| -> Vec<Src> {
-            let mut i = own(c(dr), lt);
-            i.extend([sum_d(xc.0), sum_d(xc.1), sum_d(c(de)[ln::DSQ]), sum_d(c(de)[ln::MARK]), sum_d(c(de)[ln::MV])]);
-            i.extend([Src::W(w.header, eps_map.clone()), Src::W(k, scalar.clone())]);
-            i
-        };
-        let ln_el = |dr: usize, de: usize, xc: (usize, usize), gain: usize, bias: usize| -> Vec<Src> {
-            let mut i = own(c(de), el);
-            i.extend([Src::C(xc.0, span(0, el)), Src::C(xc.1, span(0, el))]);
-            i.extend([Src::C(c(dr)[lnrow::MEAN], row_d.clone()), Src::C(c(dr)[lnrow::INV], row_d.clone())]);
-            i.extend(of(c(dr), lnrow::GL, ROW, &row_d));
-            i.extend(of(c(dr), qrow::G, ROW, &row_d));
-            i.extend([Src::W(gain, span(0, dl)), Src::W(bias, span(0, dl)), Src::P(Pub::Below(s.d as u64), span(0, dl))]);
-            i
-        };
-        add("ln1 rows", lt, 3, ln_row_kind, ln_row(bd::LN1R, bd::LN1, x_cells, wl.attn_k), Vec::new());
-        add("ln1", el, 6, Kind::B(fb::Kind::Ln { bits: bits_d }), ln_el(bd::LN1R, bd::LN1, x_cells, wl.ln1_g, wl.ln1_b), in_d.clone());
-        for (which, (dq, bound)) in [(bd::Q, qkm), (bd::K, qkm), (bd::V, fb::V_MAX)].into_iter().enumerate() {
-            let part = cat(span(0, dl), bits(which, 2));
-            let mut i = own(c(dq), el);
-            i.extend([Src::Y(at.bprod[l][prod::Q + which]), Src::W(wl.attn_m, part.clone()), Src::W(wl.attn_b, part)]);
-            i.extend(of(c(bd::LN1R), qrow::GN, ROW, &row_d));
-            add(bd::NAMES[dq], el, 6, Kind::B(fb::Kind::Qkv { bound }), i, in_d.clone());
-        }
-        let mut i = own(c(bd::HEADS), hl);
-        i.push(Src::W(wl.score_k, span(0, hl)));
-        add("heads", hl, 3, Kind::B(fb::Kind::Head), i, in_h(0));
-        let hv = span(2 * lt, sl);
-        let rh = span(lt, sl);
-        let mut i = own(c(bd::SCORES), sl);
-        i.extend([Src::Y(at.bprod[l][prod::SCORES]), Src::W(wl.score_m, hv.clone())]);
-        i.extend(of(c(bd::HEADS), head::G, ROW, &hv));
-        i.extend([Src::C(zmax[l], rh.clone()), Src::C(c(bd::SROW)[srow::INV], rh), Src::P(Pub::Causal, span(0, 2 * lt))]);
-        add("scores", sl, 5, Kind::B(fb::Kind::Scores { n_exp: s.n_exp as u64 }), i, in_sq.clone());
-        let mut i = own(c(bd::SROW), rl);
-        let ssum = |col: usize| Src::C(col, cat(halves(lt), span(0, rl)));
-        i.extend([ssum(c(bd::SCORES)[scores::E]), ssum(c(bd::SCORES)[scores::MARK])]);
-        add("score rows", rl, 4, Kind::B(fb::Kind::SRow), i, in_h(lt));
-        let mut i = own(c(bd::MIX), el);
-        i.push(Src::Y(at.bprod[l][prod::MIX]));
-        i.extend(of(c(bd::MIXR), qrow::G, ROW, &row_d));
-        add("mix", el, 6, Kind::B(fb::Kind::Mix { bits: bits_d }), i, in_d.clone());
-        let q_row = |dr: usize, de: usize, mark: usize, mv: usize, k_log: u32, k: usize| -> Vec<Src> {
-            let mut i = own(c(dr), lt);
-            let sm = |col: usize| Src::C(col, cat(halves(k_log), span(0, lt)));
-            i.extend([sm(c(de)[mark]), sm(c(de)[mv]), Src::W(k, scalar.clone())]);
-            i
-        };
-        add("mix rows", lt, 3, Kind::B(fb::Kind::QRow { bits: bits_d }), q_row(bd::MIXR, bd::MIX, mix::MARK, mix::MV, dl, wl.proj_k), Vec::new());
-        let resid_in = |dd: usize, p: usize, m: usize, bias: usize, dr: usize, xc: (usize, usize)| -> Vec<Src> {
-            let mut i = own(c(dd), el);
-            i.extend([Src::Y(p), Src::W(m, span(0, dl)), Src::W(bias, span(0, dl))]);
-            i.extend(of(c(dr), qrow::GN, ROW, &row_d));
-            i.extend([Src::C(xc.0, span(0, el)), Src::C(xc.1, span(0, el))]);
-            i
-        };
-        add("r1", el, 6, Kind::B(fb::Kind::Resid), resid_in(bd::R1, at.bprod[l][prod::PROJ], wl.proj_m, wl.proj_b, bd::MIXR, x_cells), in_d.clone());
-        let r1_cells = (c(bd::R1)[resid::E0], c(bd::R1)[resid::E1]);
-        add("ln2 rows", lt, 3, ln_row_kind, ln_row(bd::LN2R, bd::LN2, r1_cells, wl.fc_k), Vec::new());
-        add("ln2", el, 6, Kind::B(fb::Kind::Ln { bits: bits_d }), ln_el(bd::LN2R, bd::LN2, r1_cells, wl.ln2_g, wl.ln2_b), in_d.clone());
-        let mut i = own(c(bd::MLP), ml);
-        i.extend([Src::Y(at.bprod[l][prod::FC]), Src::W(wl.fc_m, span(0, fl)), Src::W(wl.fc_b, span(0, fl))]);
-        i.extend(of(c(bd::LN2R), qrow::GN, ROW, &row_f));
-        i.extend(of(c(bd::MLPR), qrow::G, ROW, &row_f));
-        i.push(Src::P(Pub::Below(s.f as u64), span(0, fl)));
-        add("mlp", ml, 7, Kind::B(fb::Kind::Mlp { bits: bits_f, half_gelu: bdims.half_gelu() }), i, in_f.clone());
-        add("mlp rows", lt, 3, Kind::B(fb::Kind::QRow { bits: bits_f }), q_row(bd::MLPR, bd::MLP, mlp::MARK, mlp::MV, fl, wl.mproj_k), Vec::new());
-        add("r2", el, 6, Kind::B(fb::Kind::Resid), resid_in(bd::R2, at.bprod[l][prod::MPROJ], wl.mproj_m, wl.mproj_b, bd::MLPR, r1_cells), in_d.clone());
-        x_cells = (c(bd::R2)[resid::E0], c(bd::R2)[resid::E1]);
+    // 3. Each domain's relations and inputs, in the order of the columns.
+    embedding::domains(&mut cx);
+    let mut x = embedding::stream(&cx);
+    for l in 0..s.n_layer {
+        let wl = cx.w.layers[l];
+        layernorm::block(&mut cx, l, bd::LN1R, bd::LN1, x, wl.attn_k, wl.ln1_g, wl.ln1_b);
+        linear::qkv_domains(&mut cx, l);
+        attention::domains(&mut cx, l);
+        linear::mix_rows(&mut cx, l);
+        let p = cx.at.bprod[l];
+        residual::domain(&mut cx, l, bd::R1, p[prod::PROJ], wl.proj_m, wl.proj_b, bd::MIXR, x);
+        let r1 = residual::stream(&cx, l, bd::R1);
+        layernorm::block(&mut cx, l, bd::LN2R, bd::LN2, r1, wl.fc_k, wl.ln2_g, wl.ln2_b);
+        activation::domain(&mut cx, l);
+        linear::mlp_rows(&mut cx, l);
+        residual::domain(&mut cx, l, bd::R2, p[prod::MPROJ], wl.mproj_m, wl.mproj_b, bd::MLPR, r1);
+        x = residual::stream(&cx, l, bd::R2);
     }
+    layernorm::final_norm(&mut cx);
+    head::domains(&mut cx);
+    cx.tables_domain();
 
-    // The head: the final LayerNorm's rows and elements at the positions before each reply token, the logits.
-    let row_h = span(dl, hrl);
-    let ch = &cl[at.hrows];
-    let cf = &cl[at.fln];
-    let sum_h = |col: usize| Src::C(col, cat(halves(dl), span(0, lr)));
-    let mut i = own(ch, lr);
-    i.extend([Src::Y(at.ysum), Src::P(Pub::Zero, Vec::new()), sum_h(cf[ln::DSQ]), sum_h(cf[ln::MARK]), sum_h(cf[ln::MV])]);
-    i.extend([Src::W(w.header, eps_map.clone()), Src::W(w.head_k, scalar.clone())]);
-    add("head rows", lr, 3, ln_row_kind, i, Vec::new());
-    let mut i = own(cf, hrl);
-    i.extend([Src::Y(at.ysh), Src::P(Pub::Zero, Vec::new())]);
-    i.extend([Src::C(ch[lnrow::MEAN], row_h.clone()), Src::C(ch[lnrow::INV], row_h.clone())]);
-    i.extend(of(ch, lnrow::GL, ROW, &row_h));
-    i.extend(of(ch, qrow::G, ROW, &row_h));
-    i.extend([Src::W(w.lnf_g, span(0, dl)), Src::W(w.lnf_b, span(0, dl)), Src::P(Pub::Below(s.d as u64), span(0, dl))]);
-    add("fln", hrl, 6, Kind::B(fb::Kind::Ln { bits: bits_d }), i, in_d.clone());
-    let mut i = own(&cl[at.logits], vrl);
-    i.extend([Src::Y(at.head), Src::W(w.head_m, span(0, vl))]);
-    i.extend(of(ch, qrow::GN, ROW, &span(vl, vrl)));
-    i.extend([Src::Y(at.top), Src::P(Pub::Less { list: List::Reply, v_log: vl }, span(0, vrl))]);
-    add("logits", vrl, 5, Kind::Logits, i, vec![(Pub::Below(s.vocab as u64), span(0, vl))]);
-    add("exceptions", le, 2, Kind::B(fb::Kind::Exc), own(&cl[at.exc], le), Vec::new());
-
-    // The products, in the order of their places.
-    let mut products: Vec<Product> = Vec::with_capacity(np);
-    let one_hot_in = Opd::Pub { p: Pub::OneHot { list: List::Input, v_log: vl }, slots: cat_s(&[slots_s(0, vl), slots_o(dl, el)]) };
-    products.push(Product {
-        dom: at.embed,
-        k: vl,
-        batch: Vec::new(),
-        a: opd(&[(Ref::W(w.head_w), 1)], 0, cat_s(&[slots_o(0, dl), slots_s(0, vl)])),
-        b: one_hot_in.clone(),
-    });
-    products.push(Product { dom: at.embed, k: vl, batch: Vec::new(), a: opd(&[(Ref::W(w.emb_m), 1)], 0, slots_s(0, vl)), b: one_hot_in });
-    for (l, d) in at.blocks.iter().enumerate() {
-        let wl = &w.layers[l];
-        let c = |k: usize| &cl[d[k]];
-        let act = |de: usize, cell: usize, amax: i64, k: u32, out: Vec<Slot>| opd(&[(Ref::C(c(de)[cell]), 1)], -amax, cat_s(&[slots_s(0, k), out]));
-        let row_out = slots_o(dl, el);
-        for which in 0..3usize {
-            products.push(Product {
-                dom: d[bd::Q + which],
-                k: dl,
-                batch: Vec::new(),
-                a: act(bd::LN1, ln::CELL, amax_d, dl, row_out.clone()),
-                b: opd(&[(Ref::W(wl.attn_w), 1)], 0, cat_s(&[slots_s(0, dl), slots_o(0, dl), slots_bits(which, 2)])),
-            });
-        }
-        let qk = qkm as i64;
-        // A row's index is the place in the head, then the head: `n_embd` is `n_head` heads of 2^dh_log.
-        debug_assert_eq!(dl, dhl + hl);
-        products.push(Product {
-            dom: d[bd::SCORES],
-            k: dhl,
-            batch: (2 * lt..sl).collect(),
-            a: opd(&[(Ref::C(c(bd::Q)[qkv::CELL]), 1)], -qk, cat_s(&[slots_s(0, dhl), slots_b(0, hl), slots_o(lt, 2 * lt)])),
-            b: opd(&[(Ref::C(c(bd::K)[qkv::CELL]), 1)], -qk, cat_s(&[slots_s(0, dhl), slots_b(0, hl), slots_o(0, lt)])),
-        });
-        products.push(Product {
-            dom: d[bd::MIX],
-            k: lt,
-            batch: (dhl..dhl + hl).collect(),
-            a: opd(
-                &[(Ref::C(c(bd::SCORES)[scores::P0]), 1), (Ref::C(c(bd::SCORES)[scores::P1]), 1 << 16)],
-                0,
-                cat_s(&[slots_s(0, lt), slots_o(dl, el), slots_b(0, hl)]),
-            ),
-            b: opd(&[(Ref::C(c(bd::V)[qkv::CELL]), 1)], -(fb::V_MAX as i64), cat_s(&[slots_o(0, dhl), slots_b(0, hl), slots_s(0, lt)])),
-        });
-        products.push(Product {
-            dom: d[bd::R1],
-            k: dl,
-            batch: Vec::new(),
-            a: act(bd::MIX, mix::CELL, amax_d, dl, row_out.clone()),
-            b: opd(&[(Ref::W(wl.proj_w), 1)], 0, cat_s(&[slots_s(0, dl), slots_o(0, dl)])),
-        });
-        products.push(Product {
-            dom: d[bd::MLP],
-            k: dl,
-            batch: Vec::new(),
-            a: act(bd::LN2, ln::CELL, amax_d, dl, slots_o(fl, ml)),
-            b: opd(&[(Ref::W(wl.fc_w), 1)], 0, cat_s(&[slots_s(0, dl), slots_o(0, fl)])),
-        });
-        products.push(Product {
-            dom: d[bd::R2],
-            k: fl,
-            batch: Vec::new(),
-            a: act(bd::MLP, mlp::CELL, amax_f, fl, row_out),
-            b: opd(&[(Ref::W(wl.mproj_w), 1)], 0, cat_s(&[slots_s(0, fl), slots_o(0, dl)])),
-        });
+    // 4. The products, in the order of their places.
+    embedding::products(&mut cx);
+    for l in 0..s.n_layer {
+        linear::qkv_products(&mut cx, l);
+        attention::products(&mut cx, l);
+        linear::proj_product(&mut cx, l);
+        linear::fc_product(&mut cx, l);
+        linear::mproj_product(&mut cx, l);
     }
-    let last = &cl[at.blocks[s.n_layer - 1][bd::R2]];
-    let e_parts = [(Ref::C(last[resid::E0]), 1), (Ref::C(last[resid::E1]), 1 << 16)];
-    let shift = Pub::Shift { k: dims.p() as u64 - 1, t_log: lt };
-    products.push(Product {
-        dom: at.hrows,
-        k: dl + lt,
-        batch: Vec::new(),
-        a: opd(&e_parts, 0, slots_s(0, dl + lt)),
-        b: Opd::Pub { p: shift, slots: cat_s(&[slots_s(dl, dl + lt), slots_o(0, lr)]) },
-    });
-    products.push(Product {
-        dom: at.fln,
-        k: lt,
-        batch: Vec::new(),
-        a: opd(&e_parts, 0, cat_s(&[slots_o(0, dl), slots_s(0, lt)])),
-        b: Opd::Pub { p: shift, slots: cat_s(&[slots_s(0, lt), slots_o(dl, hrl)]) },
-    });
-    products.push(Product {
-        dom: at.logits,
-        k: dl,
-        batch: Vec::new(),
-        a: opd(&[(Ref::C(cf[ln::CELL]), 1)], -amax_d, cat_s(&[slots_s(0, dl), slots_o(vl, vrl)])),
-        b: opd(&[(Ref::W(w.head_w), 1)], 0, cat_s(&[slots_s(0, dl), slots_o(0, vl)])),
-    });
-    let cv = &cl[at.logits];
-    products.push(Product {
-        dom: at.logits,
-        k: vl,
-        batch: (vl..vrl).collect(),
-        a: opd(&[(Ref::C(cv[logits::E0]), 1), (Ref::C(cv[logits::E1]), 1 << 16)], 0, cat_s(&[slots_s(0, vl), slots_b(0, lr)])),
-        b: Opd::Pub { p: Pub::OneHot { list: List::Reply, v_log: vl }, slots: cat_s(&[slots_s(0, vl), slots_b(0, lr)]) },
-    });
-    assert_eq!(products.len(), np, "every product at its place");
+    head::shift_products(&mut cx);
+    head::products(&mut cx);
+    assert_eq!(cx.products.len(), cx.np, "every product at its place");
 
+    let Cx { b, w, cols, at, zmax, counts, domains, products, .. } = cx;
     let ex = &cols[at.exc];
     let sides = Sides { counts, gelu: w.gelu, exp: w.exp, exc: [ex[0], ex[1], ex[2], ex[3]] };
     let circuit = Circuit { segs: b.segs, wsegs: b.wsegs, ccols: b.ccols, wcols: b.wcols, domains, products, sides };
     circuit.check();
     let expect = |d: usize, n: usize| assert_eq!(circuit.domains[d].inputs.len(), n, "the inputs of {}", circuit.domains[d].name);
-    expect(at.emb_row, head::INPUTS);
+    expect(at.emb_row, head_cols::INPUTS);
     expect(at.embed, emb::INPUTS);
     for d in &at.blocks {
         for (k, n) in [
             (bd::LN1R, lnrow::INPUTS),
             (bd::LN1, ln::INPUTS),
             (bd::Q, qkv::INPUTS),
-            (bd::HEADS, head::INPUTS),
+            (bd::HEADS, head_cols::INPUTS),
             (bd::SCORES, scores::INPUTS),
             (bd::SROW, srow::INPUTS),
             (bd::MIX, mix::INPUTS),
@@ -728,6 +423,7 @@ pub fn model(s: Sizes, dims: Dims) -> Model {
     expect(at.logits, logits::INPUTS);
     Model { sizes: s, dims, circuit, w, at, cols, zmax, counts }
 }
+
 
 #[cfg(test)]
 mod tests {
@@ -892,5 +588,38 @@ mod tests {
         let id = Sizes::GPT2.id();
         let text = core::str::from_utf8(&id).unwrap();
         assert!(text.contains("n_layer 12, n_head 12, n_embd 768, n_ctx 1024, vocab 50257, d_mlp 3072, n_exp 22528, n_gelu 16384"));
+    }
+    /// The statement written out in full and hashed: every segment, column, domain, product and side, and the
+    /// model's places. A change to the order or the contents of any of them changes the digest.
+    pub fn statement_digest(m: &Model) -> [u8; 32] {
+        use sha2::{Digest as _, Sha256};
+        let c = &m.circuit;
+        let mut h = Sha256::new();
+        let mut put = |s: std::string::String| h.update(s.as_bytes());
+        put(format!("{:?}|{:?}|{:?}|{:?}|", c.segs, c.wsegs, c.ccols, c.wcols));
+        for d in &c.domains {
+            put(format!("{}|{}|{}|{:?}|{:?}|{:?}|", d.name, d.n, d.degree, d.inputs, d.kind, d.inside));
+        }
+        put(format!("{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}", c.products, c.sides, m.sizes, m.dims, m.w, m.at, m.cols, m.zmax));
+        put(format!("{:?}", m.counts));
+        h.finalize().into()
+    }
+
+    /// The statement through the operation library (M28) is the one `origin/main` built before it (at
+    /// commit a7ec9be), word for word: the digests were taken there.
+    #[test]
+    fn the_statement_is_the_one_before_the_library() {
+        for (s, lt, lr, le, want) in [
+            (Sizes::GPT2, 5, 4, 3, "b40da6b10900f272280c671650baaa9e6b6c90a38baf45c3842006e2f74e172f"),
+            (Sizes::GPT2, 10, 9, 3, "774088dfcad27134ce88cb3b6959e7b777b0bf774f76b9d083e74c58bf686957"),
+            (Sizes::GPT2, 1, 0, 0, "f67df5125a50a5714346bc359aabaa38dd158d6aefa07e2f4616eb9adda47ba0"),
+            (SYNTH_A, 3, 2, 3, "2d06639f020ebe5873fdc0a69f1a604c31c37bd0276cfb8997aebd4eb3d663ad"),
+            (SYNTH_B, 4, 2, 3, "8cfba85492b5006b0bc554813e85704c8765742aa805cc54612650a14eac3a8e"),
+            (SYNTH_B, 1, 0, 4, "39daec31303a95613be811a38a361c09b1ea94527fd7e187afb89ae5b43bba0e"),
+        ] {
+            let m = model(s, Dims { log_t: lt, log_r: lr, log_e: le });
+            let hex: std::string::String = statement_digest(&m).iter().map(|b| format!("{b:02x}")).collect();
+            assert_eq!(hex, want, "{s:?} {lt} {lr} {le}");
+        }
     }
 }

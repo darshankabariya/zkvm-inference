@@ -16,6 +16,7 @@ are the collector's arithmetic and are labelled as such.
 | `crosscut-findings.md` | ethproofs data and the Ethereum Foundation's zkEVM benchmark runs | partial: the sections on machine learning inside zkVMs and on overhead statements were not written |
 | `stage4-b-readings.md` | read on 7 Dec 2026 for roadmap item 9 (build B of Stage 4): how eight provers, seven of them of model inference, choose their field, commitment, lookups and kernels, each with its commit and licence; the papers the design rests on; NVIDIA's datasheets of the L40S and the H200 as printed; the benchmark's serving time of GPT-2 124M on an H200. No speed of any proof system is given | written by hand from two automated readings; it says per source what was read and what was not |
 | `benchmark-fidelity-gate.md` | read on 9 Dec 2026 for roadmap item 4: the fidelity check of the inference-proofs benchmark (its RFC-0018, FI-1 to FI-16, and the petal's FM-1 to FM-7) at commit `bf33f043`, and what its GPT-2 rung's data are | written by hand; it names the sections read and the one place of the benchmark's code read |
+| `model-coverage-2026-12-11.md` | the 300 most-downloaded text-generation models of the Hugging Face Hub on 10 Dec 2026 and what each one's `config.json` says of each operation (stage 1, 11 Dec 2026); written by `model/coverage.py --record`, read by `model/coverage.py` for `docs/08-model-coverage.md` | complete for the list of that date; architectures whose code was not read are marked |
 | `integer-schemes.md` | published integer-only schemes for transformers, looked at on 21 Nov 2026 for decision D-008 (milestone M1) | a short look, written by hand: abstract pages, and the text of two papers; it says per source what was read |
 
 How they were made: automated readers worked from public sources only, with instructions to quote exactly,
@@ -34,6 +35,7 @@ re-checked by hand; `docs/06-sources.md` lists which were and which were not.
 | `ef_benchmark_rates.py` | joins proving times and cycle counts in a snapshot of `eth-act/zkevm-benchmark-runs` |
 | `airbender_widths.py` | reads the column counts out of Airbender's generated circuit layouts |
 | `htmltext.py`, `pdftext.py` | turn a saved page or PDF into plain text for searching |
+| `coverage_fetch.py` | fetches the Hub's list of its most-downloaded text-generation models and each one's `config.json` (never weights), for `model-coverage-2026-12-11.md`; a token, where the machine keeps one, is sent for gated configs only and never printed |
 
 They take a path to locally saved data as their argument. The data itself is not tracked
 (`attachments/README.md`).

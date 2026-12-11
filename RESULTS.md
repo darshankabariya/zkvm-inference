@@ -3,12 +3,19 @@
 Every measured table of this project, milestone by milestone, with its grade and the record it comes from. The
 short overview is [`README.md`](README.md), which presents the same work as four stages; set-up, tests and how
 to reproduce each number are in [`BUILDING.md`](BUILDING.md). The work was done in numbered milestones, M0 to
-M27; the table at the end of this file lists them with their dates and records, and says which stage each
+M28; the table at the end of this file lists them with their dates and records, and says which stage each
 belongs to. Until 24 Nov 2026 these sections were part of `README.md`; they were moved here
 unchanged, so records written before that date that cite `README.md`, "What has been run", mean the section of
 that name below.
 
 ## Status
+
+Status, 11 Dec 2026: build B's prover goes through a library of operations and reads a model's description; one guest
+program proves every model a description names, and `R` is made by streaming and saved once per model (milestone
+M28). GPT-2 124M is still the only model it proves, in 0.996 times the build before's CPU time on the laptop and with
+1.001 times its guest's gas on the full request (derived); the operations of Gemma 3 270M, Llama 3.2 1B and Llama 3.1
+8B come next. The verifier of this commit refuses the proof of 9 Dec 2026 as another program's; that proof verifies
+at commit `a7ec9be`, where the tag `v0.2.0` belongs. The status of 9 Dec 2026 follows unchanged.
 
 Status, 9 Dec 2026: since milestone M14, build B of Stage 4, a tensor proof made beside the zkVM that a guest program
 in SP1 verifies, built for GPT-2 124M. Its newest proof of the full request, 512 + 512 tokens, took 66.433 s on one
@@ -1192,6 +1199,48 @@ derived figures: `python3 -I model/m27_card.py`, and the same with the H200's re
 - **The tensor proof is M20's and M21's file, byte for byte**, and no guest program changed. B's stop rule (D-025)
   is not met. One proof on each machine, one serving run; no security claim.
 
+**Milestone M28, one prover for many models** (stage 4, roadmap item 22), 11 Dec 2026, on the laptop, 0 GPU-hours:
+build B's prover through a library of operations, one module an operation, and a model's description, one text file
+a model that the host, the prover and the guest read, whose SHA-256 the transcript takes beside `R` and the guest
+commits as its third public value; one guest program for every model a description names; `R` made by streaming and
+saved once per model. Only GPT-2 124M is proved: the descriptions of Gemma 3 270M, Llama 3.2 1B and Llama 3.1 8B are
+written, and the guest refuses them by the operations they lack. Commands and output:
+[`research/runs/M28-compare.md`](research/runs/M28-compare.md) (the stop rule, and `R` at larger sizes) and
+[`research/runs/M28-general.md`](research/runs/M28-general.md) (the exit test of the whole request, again); derived
+figures: `python3 -I model/m28_general.py`, and `python3 -I model/m19_full.py research/runs/M28-general.md`.
+
+| GPT-2 124M on the laptop's CPU, the two builds taking turns in one run | Before (`a7ec9be`) | After | After over before | Grade |
+|---|---|---|---|---|
+| A request of 16 + 16 tokens at a piece of 2^22, the median of three runs | 46.709 s | 46.505 s | 0.996 | measured; the ratio derived |
+| The full request, 512 + 512 tokens at a piece of 2^25, its cells in mapped files | 2,065.066 s | 2,056.266 s | 0.996 | measured; the ratio derived |
+| The guest's prover gas on the full request's proof, with the input rows (one tree a lookup argument, a piece of 2^25) | 251,418,499 PGU | 251,668,505 PGU | 1.001 | derived |
+| The same on the request of 16 + 16 tokens | 123,950,269 PGU | 124,173,749 PGU | 1.002 | derived |
+| `R`, made; its peak resident memory | in memory, in each request: 15.46 s; 4.82 GiB | by streaming, once: 15.79 s; 3.50 GiB | | measured |
+| `R` in a request, outside its time | made again, 15.43 to 15.63 s | read from its saved file, 0.37 to 0.45 s | | measured |
+| The guest program; SP1's set-up of its key on the laptop | 857,296 bytes | 937,064 bytes; 0.688 s | | measured |
+
+| `R` by streaming, on made-up files of GPT-2's decoder (no model's weights) | 2^31 elements, 79 columns | 2^33 elements, 493 columns | Grade |
+|---|---|---|---|
+| Committed | 103.47 s | 631.76 s | measured |
+| The command's own memory at its peak (GPT-2 124M's: 3.01 GiB) | 3.02 GiB | 3.04 GiB | measured |
+| Resident memory at its peak, the mapped file's pages counted | 4.63 GiB | 11.13 GiB | measured |
+| `R`'s values, which a request's prover still lays out in memory | 16 GiB | 64 GiB | derived |
+
+- **The stop rule is met.** The control, M15's slice, the same code in both builds, moved by 1.025 times between the
+  two full requests, more than the builds differ. The guest's gas grows by 0.1 % to 0.2 %, in the claim's stage: it
+  reads and hashes the description.
+- **Library v1** is thirteen operations; GPT-2 124M's eight are built, in seven modules, and its statement through
+  them is the one before, digest for digest. By their configs, library v1 covers 82 of the 97 dense models among the
+  200 most-downloaded text-generation repositories of the Hugging Face Hub (84.5 %), 57.3 % of all their downloads
+  (derived; [`docs/08-model-coverage.md`](docs/08-model-coverage.md)).
+- **The exit test of the whole request passed again** with the new program: every test of `crates/tensor` and
+  `crates/tensor-host`, and the 50 tamper cases, three of them the description's, each refused natively and in the
+  guest for its reason, which shows that these changes were refused, and nothing about changes that were not tried.
+  Its full request took 2,020.1 s, 102.0 times the control (measured; the multiple derived), and its guest 251,668,505
+  PGU with the input rows, in the form of one tree a lookup argument at a piece of 2^25 (derived).
+- **The verifier of `main` refuses M27's proof** as another program's; it verifies at commit `a7ec9be`, where the
+  tag `v0.2.0` belongs. One run of each full request; nothing ran on a card; no security claim.
+
 ## The milestones, and the stage each belongs to
 
 `README.md` presents the work as four stages. The milestones are how it was done.
@@ -1232,13 +1281,15 @@ derived figures: `python3 -I model/m27_card.py`, and the same with the H200's re
 | M26 | 4 | 8 and 9 Dec 2026 (UTC) | The Merkle trees made 16 states of SP1's permutation a call and the witness's products by `crates/model`'s rows, the proof M20's file byte for byte: the full request with SP1's part in 81.434 s on one rented L40S, 3,078 times the serving time of M12's third machine, and in 80.449 s on one rented H200, 5,967 times the serving time measured on the same machine and 7,873 times the benchmark's, which is asserted; the trees about a third of their time on each machine | [M26](research/runs/M26-card.md), [the H200](research/runs/M26-h200.md) |
 | M27 | 4 | 9 Dec 2026 (UTC) | The witness's cells copied to their columns a run at a time, the proof M20's file byte for byte: the full request with SP1's part in 67.528 s on one rented L40S, 2,552 times the serving time of M12's third machine, and in 66.433 s on one rented H200, 4,817 times the serving time measured on the same machine and 6,501 times the benchmark's, which is asserted | [M27](research/runs/M27-card.md), [the H200](research/runs/M27-h200.md) |
 | Fidelity check | all | 9 Dec 2026 | item 4: the integer GPT-2 124M passes the benchmark's fidelity check on its 15 prompts, a mean matched prefix of 238.7 of 512 above the bar of 34.4, and the benchmark's petal is "Mostly met"; the laptop's replies are those proved on the benchmark's H200, token for token. Gemma 3 270M has no rung | [fidelity check](research/runs/fidelity-gate.md) |
+| M28 | 4 | 11 Dec 2026 | One prover for many models: a library of operations, a model's description, one guest program for every model a description names, `R` made by streaming and saved once per model. GPT-2 124M in 0.996 times the build before's CPU time on both requests and with 1.001 to 1.002 times its guest's gas, on the laptop (derived); `R` of 2^33 elements made by streaming on a made-up file in 631.76 s, with the command's own memory at 3.04 GiB at its peak (measured) | [M28](research/runs/M28-general.md), [the comparison](research/runs/M28-compare.md) |
 
-Stage 4 has fourteen milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
+Stage 4 has fifteen milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
 slice of build B, built and verified, M17, one block of GPT-2 124M with build B, M18, a whole request of 16 + 16
 tokens with build B, M19, GPT-2 124M's full request with build B, and M24, a lighter verifier of that request in
 SP1's guest; on two rented cards M16, build B's passes
 timed; on one rented L40S M20 and on one rented H200 M21, GPT-2 124M's full request with build B, its prover's
 passes on the card; and on one rented L40S M22, where that request's time goes, and M23, the largest of the CPUs'
 work moved onto the card; on one rented H200 M25, that request proved and GPT-2 124M served on one machine; and on
-one rented L40S and one rented H200 each, M26 and M27, the work that request leaves to the CPUs made shorter
-([`plan/ROADMAP.md`](plan/ROADMAP.md)).
+one rented L40S and one rented H200 each, M26 and M27, the work that request leaves to the CPUs made shorter; and on
+the laptop M28, one prover for many models: a library of operations, a model's description and one guest program
+for every model ([`plan/ROADMAP.md`](plan/ROADMAP.md)).

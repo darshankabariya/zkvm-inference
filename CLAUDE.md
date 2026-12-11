@@ -72,12 +72,13 @@ file was made must be able to follow it.
 | `docs/` | research only: question, baseline, designs, prior art, choice of zkVM, open questions, sources, FAQ; `docs/figures/` from `model/figures.py` |
 | `specs/` | SPEC-0001 (the claim), SPEC-0002 (the check, Draft), SPEC-0003 (integer GPT-2), SPEC-0004 (integer Gemma 3, Draft). A change to any integer needs a new semantics identifier. |
 | `plan/` | `ROADMAP.md` (Now, Next, Later; the README's "Next" column summarises it, changed in the same pull request), `DECISIONS.md`, `ARCHITECTURE.md` (its "Data flow" numbers the guests' comments), `BUILD-PLAN.md` (a pointer to the milestone plans in git) |
-| `research/` | `log.md` (what was done and found, newest last), `evidence/` (readings of primary sources), `runs/` (one record per milestone exit test, M16's named `M16-cards.md`, plus `serving-time.md`, `M8-64x64.md`, `M12-full-requests.md`, `M15-q34-rerun.md`, `M15-review-rerun.md`, `M15-q35-rerun.md`, `M17-block.md`, `M18-model.md`, `M19-full.md`, `M20-card.md`, `M21-card.md`, `M22-card.md`, `M23-card.md`, `M24-guest.md`, `M25-card.md`, `M26-card.md`, `M26-h200.md`, `M27-card.md`, `M27-h200.md`, `adapter-rehearsal.md`, `fidelity-gate.md`, `rtx-pro-6000-gpt2.md`) |
+| `research/` | `log.md` (what was done and found, newest last), `evidence/` (readings of primary sources), `runs/` (one record per milestone exit test, M16's named `M16-cards.md`, plus `serving-time.md`, `M8-64x64.md`, `M12-full-requests.md`, `M15-q34-rerun.md`, `M15-review-rerun.md`, `M15-q35-rerun.md`, `M17-block.md`, `M18-model.md`, `M19-full.md`, `M20-card.md`, `M21-card.md`, `M22-card.md`, `M23-card.md`, `M24-guest.md`, `M25-card.md`, `M26-card.md`, `M26-h200.md`, `M27-card.md`, `M27-h200.md`, `M28-general.md`, `M28-compare.md`, `adapter-rehearsal.md`, `fidelity-gate.md`, `rtx-pro-6000-gpt2.md`) |
 | `model/` | the scripts that derive every figure from the records |
 | `convert/` | Python: converters, NumPy and float references, fidelity reports, the Python oracle of the check |
 | `crates/` | the Rust prover; `crates/README.md` describes it |
 | `scripts/` | `test-all.sh`, the exit tests, set-up, the scripts of the GPU machine, `verify-release.sh` |
 | `tests/` | data shared by the tests; tests of the scripts |
+| `descriptions/` | the models' descriptions that build B's guest reads (format 1, `descriptions/README.md`), one file a model, made from its `config.json` by `convert/intgpt2/describe.py` |
 | `release/` | the SHA-256 and notes of each release; the proofs are release assets, never tracked (D-016) |
 | `programs/` | the three recorded guest programs as built, each the file its `program.txt` records (`programs/README.md`) |
 | `patches/` | the patch to SP1's GPU server of M12, item 1: not SP1's code, applied on a rented machine only |
@@ -129,10 +130,12 @@ the guest's file and the hash of its verifying key; a proof verifies only agains
 
 ## Build B's recorded program
 
-Since 9 Dec 2026 build B's guest of a whole request of GPT-2 124M, `crates/tensor-model-guest`, is recorded too: its
-file is `programs/tensor-model-guest`, its record `crates/tensor-model-verifier/program.txt`, and its verifier
-`crates/tensor-model-verifier`, which accepts milestone M27's proof (`scripts/verify-release-b.sh`, for the draft
-release `release/v0.2.0/`).
+Since 9 Dec 2026 build B's guest of a whole request, `crates/tensor-model-guest`, is recorded too: its file is
+`programs/tensor-model-guest`, its record `crates/tensor-model-verifier/program.txt`, and its verifier
+`crates/tensor-model-verifier`. Since 11 Dec 2026 (milestone M28) it is one program for every model a description
+names (`descriptions/`): it reads the model's description and commits its SHA-256. M27's proof, of the program
+recorded on 9 Dec 2026, verifies at commit `a7ec9be` (`scripts/verify-release-b.sh`, for the draft release
+`release/v0.2.0/`, whose tag belongs there) and is refused by the verifier of `main` as another program's.
 
 - **A change under `crates/tensor-model-guest`, `crates/tensor/model`, `crates/tensor/full` or `crates/tensor/verify`
   changes this program, even a moved line.** `crates/tensor-host/tests/program.rs` then fails until the file and
@@ -140,13 +143,17 @@ release `release/v0.2.0/`).
   in the verifier's `src/program.rs` packs the hash's eight words), and the verifier of `main` refuses M27's proof,
   which still verifies at the commit that recorded it. A new proof needs a GPU: a stated cost in GPU-hours and a
   decision first.
-- The verifier compares the public values in order: the claim, `C` (reported, nothing required), GPT-2 124M's nine
-  sizes. The sizes are the reader's duty (`SPEC-0001`, section 10; `research/review-2026-12-09-verifier.md`, F1):
-  never drop that comparison, here or in a document that tells a reader how to check a proof of build B.
+- The verifier compares the public values in order: the claim, `C` (reported, nothing required), the SHA-256 of the
+  model's description (GPT-2 124M's, `descriptions/gpt2-124m.txt`, unless `--description` names another; until M28
+  the nine sizes). The description is the reader's duty (`SPEC-0001`, section 10;
+  `research/review-2026-12-09-verifier.md`, F1): never drop that comparison, here or in a document that tells a reader
+  how to check a proof of build B. A change to a byte of a description changes its SHA-256, comments included: a tracked
+  description is changed only with every document and test that quotes its SHA-256.
 - Its `read` and `open`, `src/program.rs` and its `tests/forged.rs` are copies of `crates/verifier`'s: a change to one
-  is made in the other. `tests/claim.rs` holds its claim to `crates/tensor/model/src/claim.rs`, its sizes to
-  `Sizes::GPT2` and the `id` written in `SPEC-0001` to `Sizes::id`; `tests/record.rs` holds the tracked files to
-  M27's record. It depends on `sp1-verifier` and not on the SP1 SDK or protoc.
+  is made in the other. `tests/claim.rs` holds its claim to `crates/tensor/model/src/claim.rs`, its expected
+  description to GPT-2 124M's as the guest reads it and the `id` written in `SPEC-0001` to `Sizes::id`;
+  `tests/record.rs` holds the tracked files to M28's record, and `tests/real.rs` M27's proof to M27's program. It
+  depends on `sp1-verifier` and not on the SP1 SDK or protoc.
 
 ## Implementations that must agree
 
@@ -268,13 +275,19 @@ machine.
 - The whole request's verifier and guest (`crates/tensor/model`, `crates/tensor-model-guest`, and `crates/tensor/full`
   and `crates/tensor/verify`, which it reaches) are held by `crates/tensor/model-prove/tests/` (a whole request of
   the synthetic models at pieces that cut domains across lookup arguments, its witness equal to `crates/model`'s,
-  verified, a changed word at each place refused, the 47 tamper cases natively, the claim's bytes against
-  `crates/claim`'s field by field, the mapped store's proof equal to the one made in memory) and
-  `crates/tensor-host/tests/model.rs` (the 47 cases in the guest, each for its reason). A moved line in them changes
-  the whole request's guest program and the lines its tamper cases record: after one, run `scripts/m19-exit-test.sh`
-  and write a new record (the last is `research/runs/M24-guest.md`, read by `model/m19_full.py` when given its path
-  and by `model/m24_guest.py`; `research/runs/M19-full.md` keeps M19's program and figures). A change in
+  verified, a changed word at each place refused, the 50 tamper cases natively, three of them of the description,
+  the claim's bytes against `crates/claim`'s field by field, the mapped store's proof equal to the one made in
+  memory, `R` by streaming equal to `R` made in memory) and `crates/tensor-host/tests/model.rs` (the 50 cases in the
+  guest, each for its reason). A moved line in them changes the whole request's guest program and the lines its
+  tamper cases record: after one, run `scripts/m19-exit-test.sh` and write a new record (the last is
+  `research/runs/M28-general.md`, read by `model/m19_full.py` when given its path; `research/runs/M24-guest.md`, read
+  by `model/m24_guest.py`, and `research/runs/M19-full.md` keep their programs and figures). A change in
   `crates/tensor/full` or `crates/tensor/verify` changes this program too.
+- Since M28 each operation of the whole request is a module of the library (`crates/tensor/model/src/ops`, with its
+  prover's part in `crates/tensor/model-prove/src/ops` and its tamper cases under its name in `tamper.rs`), and the
+  statement of GPT-2 124M is the one before the library, digest for digest (`gpt2.rs`'s test): a module added for
+  another model leaves GPT-2's statement as it is. A description is read by `crates/tensor/model/src/desc.rs` and
+  written by `convert/intgpt2/describe.py`: a change to the format is made in both, with a new `format` number.
 - Since M24 the whole request's guest takes the feature `bump` of `sp1-zkvm` (an allocator that never frees), and
   its verifier batches with its own copy of the batching (`crates/tensor/model/src/verify.rs`, `KEPT`); the slice's
   and the block's guests keep SP1's default allocator and `crates/tensor/verify`'s batching, and their programs are

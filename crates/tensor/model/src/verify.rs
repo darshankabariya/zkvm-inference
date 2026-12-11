@@ -3,7 +3,7 @@
 //!
 //! | Stage | What the verifier does |
 //! |---|---|
-//! | 1, the claim | reads the claim of `SPEC-0001`, section 10 (one request; `P + R` and `R` powers of two; the tokens below the vocabulary's size) and the proof's header (version, `log_e`, the piece, the number of queries, the request's root `C`); the transcript takes SHA-256 of the identifier, the sizes, the piece, the tokens, `R` and `C` |
+//! | 1, the claim | reads the model's description ([`crate::desc`]: its sizes and wiring, which must be a model this build proves), the claim of `SPEC-0001`, section 10 (one request; `P + R` and `R` powers of two; the tokens below the vocabulary's size) and the proof's header (version, `log_e`, the piece, the number of queries, the request's root `C`); the transcript takes SHA-256 of the identifier, the sizes, the piece, the tokens, SHA-256 of the description, `R` and `C` |
 //! | 2, the lookup arguments | the domains laid into arguments from the piece, a domain whose lookups are more than a piece cut across arguments, one lookup whole in one (M19); each argument's fractions checked by GKR in one tree (Q35's form), the arguments' roots summed to zero; then each lookup's leaves and the tables' values at its argument's point, which must give the tree's leaves there |
 //! | 3, the zero-checks | one sumcheck a domain, at its argument's point: its relations and the leaves of the lookups that argument holds combined, inside its boxes; then its inputs' values (each box's) at the sumcheck's point. A cut domain has one more sumcheck at the point of each further argument holding lookups of it: those lookups' leaves alone, then the values of the inputs they read (`circuit::reads`), never a product's output |
 //! | 4, the products | Thaler's sumcheck a product: the claimed output becomes a claim on each box of each part of each operand |
@@ -26,13 +26,15 @@ use tensor_verify::verifier::{open, CommitmentMsgs, Stage, REQUEST_MSGS, WEIGHTS
 
 use crate::circuit::*;
 use crate::claim::Claim;
+use crate::desc::{self, Desc};
 use crate::gpt2::{model, Dims, Sizes, SEMANTICS};
 
-/// Version of the proof's format: the block's (M17) was 3, the whole request's of M18 4.
-pub const VERSION: u64 = 5;
+/// Version of the proof's format: the block's (M17) was 3, the whole request's of M18 4, of M19 to M27 5; 6 since
+/// M28, whose transcript takes the description's SHA-256 (the proof's words are laid out as in 5).
+pub const VERSION: u64 = 6;
 pub const MAX_LOG_E: u32 = 20;
 
-pub const VERSION_MSG: &str = "proof reader: the proof's version is not 5";
+pub const VERSION_MSG: &str = "proof reader: the proof's version is not 6";
 pub const SIZES_MSG: &str = "proof reader: the proof's sizes are out of range";
 pub const QUERIES_MSG: &str = "proof reader: the proof does not have the parameters' number of queries";
 pub const PIECE_MSG: &str = "proof reader: the piece is above 2^28 or below a lookup's leaves";
@@ -53,12 +55,13 @@ pub const CUT_Y_MSG: &str = "the statement: a lookup of a cut domain reads a pro
 pub const PRODUCT_ROUND_MSG: &str = "matrix product: a round does not sum to its claim";
 pub const PRODUCT_MSG: &str = "matrix product: the last round is not the product of the operands";
 
-/// What a verified proof states: the claim's bytes, which a guest commits as its public values, and the
-/// request's root.
+/// What a verified proof states: the claim's bytes, which a guest commits as its public values, the request's
+/// root, and the SHA-256 of the model's description.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Verified {
     pub claim: Vec<u8>,
     pub c: Digest,
+    pub desc: [u8; 32],
 }
 
 /// A digest from its 32 bytes, eight words little-endian.
@@ -75,9 +78,10 @@ pub fn digest_bytes(d: &Digest) -> [u8; 32] {
     out
 }
 
-/// The transcript's start: SHA-256 of the identifier, the sizes, the piece, the tokens, `R` and `C`.
+/// The transcript's start: SHA-256 of the identifier, the sizes, the piece, the tokens, SHA-256 of the model's
+/// description (M28: beside `R`, so that a proof names its model's wiring), `R` and `C`.
 #[allow(clippy::too_many_arguments)]
-pub fn start<P: Perm16>(t: &mut Sponge<P>, id: &[u8], dims: &Dims, piece: u32, prompt: &[u32], reply: &[u32], r: &Digest, c: &Digest) {
+pub fn start<P: Perm16>(t: &mut Sponge<P>, id: &[u8], dims: &Dims, piece: u32, prompt: &[u32], reply: &[u32], desc: &[u8; 32], r: &Digest, c: &Digest) {
     let h: [u8; 32] = Sha256::digest(id).into();
     for pair in h.chunks_exact(2) {
         t.limb(u16::from_le_bytes([pair[0], pair[1]]) as u32);
@@ -91,6 +95,9 @@ pub fn start<P: Perm16>(t: &mut Sponge<P>, id: &[u8], dims: &Dims, piece: u32, p
         for &x in toks {
             t.int(x as u64);
         }
+    }
+    for pair in desc.chunks_exact(2) {
+        t.limb(u16::from_le_bytes([pair[0], pair[1]]) as u32);
     }
     t.words(r);
     t.words(c);
@@ -464,14 +471,13 @@ pub fn dims_of_claim(claim: &Claim, s: &Sizes, log_e: u32) -> Result<Dims, &'sta
     Ok(Dims { log_t: t.trailing_zeros(), log_r: r.trailing_zeros(), log_e })
 }
 
-/// Verifies a proof of a whole request of GPT-2 124M against the claim's bytes, to the stage given: what the
-/// guest runs. Returns, for a full run, the claim's bytes and the request's root.
-pub fn verify_model<P: Perm16 + Default>(claim_bytes: &[u8], words: &[u64], tail: usize, stop: Stage) -> Option<Verified> {
-    verify_sized::<P>(&Sizes::GPT2, claim_bytes, words, tail, stop)
-}
-
-/// [`verify_model`] for a model of the sizes `s` (the tests' synthetic models).
-pub fn verify_sized<P: Perm16 + Default>(s: &Sizes, claim_bytes: &[u8], words: &[u64], tail: usize, stop: Stage) -> Option<Verified> {
+/// Verifies a proof of a whole request against the claim's bytes and the model's description (`description`,
+/// its bytes), to the stage given: what the guest runs. Returns, for a full run, the claim's bytes, the request's
+/// root and the description's SHA-256. The description must be of a model this build proves
+/// ([`Desc::gpt2_sizes`]).
+pub fn verify_described<P: Perm16 + Default>(description: &[u8], claim_bytes: &[u8], words: &[u64], tail: usize, stop: Stage) -> Option<Verified> {
+    let s = Desc::parse(description).and_then(|d| d.gpt2_sizes()).unwrap_or_else(|m| panic!("{}", m));
+    let h = desc::digest(description);
     let claim = Claim::decode(claim_bytes).unwrap_or_else(|e| panic!("{}", e.message()));
     let mut rd = Reader::new(words, tail);
     let mut t = Sponge::new(P::default());
@@ -483,19 +489,19 @@ pub fn verify_sized<P: Perm16 + Default>(s: &Sizes, claim_bytes: &[u8], words: &
     assert!(piece <= PIECE_MAX as u64, "{}", PIECE_MSG);
     assert!(rd.u64() == QUERIES as u64, "{}", QUERIES_MSG);
     let c = rd.digest();
-    let dims = dims_of_claim(&claim, s, log_e as u32).unwrap_or_else(|m| panic!("{}", m));
+    let dims = dims_of_claim(&claim, &s, log_e as u32).unwrap_or_else(|m| panic!("{}", m));
     let q = &claim.requests[0];
     let r = digest_of(&claim.r);
     let mut input = q.prompt.clone();
     input.extend_from_slice(&q.reply);
     let pubs = Publics { input: &input, reply: &q.reply };
-    let m = model(*s, dims);
-    start(&mut t, &s.id(), &dims, piece as u32, &q.prompt, &q.reply, &r, &c);
+    let m = model(s, dims);
+    start(&mut t, &s.id(), &dims, piece as u32, &q.prompt, &q.reply, &h, &r, &c);
     if stop == Stage::Claim {
         return None;
     }
     if verify_circuit(&m.circuit, &pubs, piece as u32, &mut t, &mut hp, &mut rd, &r, &c, stop) {
-        Some(Verified { claim: claim_bytes.to_vec(), c })
+        Some(Verified { claim: claim_bytes.to_vec(), c, desc: h })
     } else {
         None
     }

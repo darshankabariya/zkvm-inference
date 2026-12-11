@@ -6,9 +6,10 @@
 Research code: build B, the second design, proved GPT-2 124M's full request end to end on one GPU; no security
 claim.
 
-This release would mark the state of the repository at which build B's guest program was recorded, and carry one
-proof file as an asset. A proof verifies only against the guest program that made it, and later work will change
-that program; the tag keeps "this proof verifies with this code" true.
+This release would mark the state of the repository at which build B's guest program was recorded, commit
+`a7ec9be`, and carry one proof file as an asset. A proof verifies only against the guest program that made it, and
+later work changed that program on 11 Dec 2026 (one program for every model, which reads the model's description in
+place of its nine sizes); the tag keeps "this proof verifies with this code" true.
 
 Pull-request numbers #1 to #32 in the commit messages and in the entries of `research/log.md` dated 7 to 10 Dec 2026
 refer to the private development copy where this work was done, not to this repository.

@@ -10,7 +10,8 @@
 # which crates/tensor/model-prove's tests use and whose manifest cargo reads with the workspace's, the top-level
 # manifest whose [workspace.package] crates/model and crates/claim inherit, and the folders of the three guest
 # programs, whose manifests SP1's build reads even when it builds no program (SP1_SKIP_PROGRAM_BUILD); the full
-# request; and the licences.
+# request; GPT-2 124M's description, which the command reads and the guest commits the SHA-256 of (milestone M28);
+# and the licences.
 M20_PATHS=(
   scripts/m20-gpu.sh
   scripts/m5-gpu-setup.sh
@@ -55,6 +56,7 @@ M20_PATHS=(
   tests/fixtures/synth-b.bin
   tests/requests/gpt2-16x16.txt
   tests/requests/gpt2-512x512.txt
+  descriptions/gpt2-124m.txt
   LICENSE-APACHE
   LICENSE-MIT
   NOTICE

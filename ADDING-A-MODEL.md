@@ -15,6 +15,15 @@ whoever runs that script is bound by both. GPT-2 124M was released by OpenAI und
 [Modified MIT License](https://github.com/openai/gpt-2/blob/9b63575ef42771a015060c964af2c3da4cf7c8ab/LICENSE).
 Nothing of either model is tracked here.
 
+**With build B** (the second design, `docs/07-stage4-build-b.md`) a model is meant to be a description rather than
+a program: since 11 Dec 2026 its guest is one program for every model a description names
+([`descriptions/README.md`](descriptions/README.md)), and the prover goes through a library of operations, one module
+each (section 15 of that note). Today the library holds GPT-2 124M's operations only: a description of GPT-2's
+decoder at other sizes is proved by that program as it is, and any other is refused, the guest naming the operations
+it lacks. Which operations library v1 adds, and which models they would cover, is
+[`docs/08-model-coverage.md`](docs/08-model-coverage.md); the descriptions of Gemma 3 270M, Llama 3.2 1B and
+Llama 3.1 8B are written, and their operations are the next step. The rest of this file is about the first design.
+
 ## Does your model fit?
 
 The check knows three kinds of product, and a model must be made of them
