@@ -3843,3 +3843,54 @@ them.
   refused the first two runs for the machine's swap-outs, 2,212 pages of 16 KiB during the full request and 24,340
   during the control, with the laptop's other programs open; the third ran after a restart of the laptop.
 - **Fidelity** is build A's, cited, not measured again: 95.85 % top-token agreement (`research/runs/M10-exit-test.md`).
+
+## 11 Dec 2026: Llama 3.2 1B through the library (milestone M30; item 23, part 2)
+
+Part 2 of the second stage of the maintainer's plan for build B, roadmap item 23, on the laptop, 0 GPU-hours
+(`docs/07-stage4-build-b.md`, section 15). Llama 3.2 1B and Llama 3.1 8B are Meta's models, released under Meta's
+Llama 3.2 and Llama 3.1 Community License Agreements; `scripts/m30-setup.sh` downloads them from Meta's repositories,
+and whoever runs that script is bound by them. Only Llama 3.2 1B was converted and run.
+
+- **Specified first:** `SPEC-0005` (Draft), the integer Llama 3, `intllama3-v1`, written on `SPEC-0004` where the two
+  agree: the residual stream of `SPEC-0003`, a SiLU table, one pair of rotation tables by Llama 3's rule, an
+  embedding tied to the head or not. Its converter, its NumPy forward pass, `crates/llama3` and `refint.py` agree on
+  three synthetic models, two of them untied (`tests/fixtures/llama3-synth-*`).
+- **Fidelity, measured before any module** (`SPEC-0005`, section 10; `research/runs/M30-llama3.md`): the integer
+  Llama 3.2 1B's top token is the float model's at 1,025 of 1,058 positions of the 20 prompts, 96.88 %, the lowest
+  prompt 88.00 %; its greedy replies of 16 tokens are the float model's on 15 of 20 prompts; 16 values clamped, all
+  the activation's input.
+- **Built:** the rotated template's second form, Llama 3's (`Sizes.form`), chosen by the description's semantics: the
+  queries and keys as tensor-full's `Qkv` and the additions as tensor-full's `Resid`, both without a bias; no window,
+  no norms after the half blocks, SiLU in the activation's column, `EMB_W` where the embedding is untied. Three kinds
+  take Llama 3's constants (`GEmbed`, `NormEl`, `Rot`), with Gemma 3's M29's relations; the card's passes take them
+  (`scripts/m20-local.sh` passed). 53 tamper cases for the form. `R`'s values read from the mapped weights file in a
+  request, where the file is above 2^30 bytes (`R_VALUES` chooses otherwise), the proof the same bytes as with `R`
+  laid out (`tests/mapped.rs`). The context's bound in the rotated template is M29's, below 2^30, with its reason
+  written beside it; no line changed for it. One guest program, recorded again: 1,605,136 bytes, SHA-256
+  `96491344…3e6c`, key `0x005cf6fa…ce56`.
+- **The stop rule, measured** (`scripts/m30-llama3.sh`; `model/m30_llama3.py`): M29's build of `72f5df1` and this one
+  took turns on GPT-2 124M's request of 16 + 16 tokens, three times each: medians 45.560 s and 45.702 s, 1.0031 times;
+  the guest's gas 116,884,419 and 116,753,996 PGU, 0.9989 times (derived): met. The six proofs are one file, M29's.
+- **Llama 3.2 1B:** `R` by streaming in 92.67 s, a peak of 4.54 GiB resident, 3.01 GiB footprint; its request of
+  16 + 16 tokens at a piece of 2^22, `R`'s values from the mapped file, in 208.236 s (the witness 3.561 s, the proof
+  204.675 s), 6.58 GiB of footprint, verified natively in 0.168 s; its guest 157,719,700 PGU reported, 166,789,071
+  with the input rows (one tree a lookup argument, a piece of 2^22); 53 tamper cases made and refused, natively and in
+  the guest, each for its reason (which shows nothing about changes not tried). No swap-out during the run.
+- **`R` from the file against `R` laid out**, on Gemma 3 270M's request in the same run: one proof file; 5.59 GiB of
+  footprint against 9.65 GiB, the difference `R`'s padded size, 4.00 GiB at 2^29 (derived).
+- **The full request was not run.** Its peak, derived before Llama's request from GPT-2's full request, the rest grown
+  with the cells: 18.9 GiB of footprint, against 15.4 GiB the laptop left free; derived from Llama's own short request,
+  whose rest did not grow with its cells: 8.2 GiB. It would write 106 GiB of cells' files.
+- **Two corrections.** The derivation of the short request made before it was run was high, 11.6 GiB with the cells
+  mapped against 6.58 GiB measured with them in memory: it counted `R` laid out at its values, not its padded size, and
+  grew the rest with the cells. And `crates/tensor-host/tests/gemma3.rs` did not compile after `Sizes` gained its form:
+  the first run of the exit test stopped there; the test was fixed (`11ad3bf`) and the exit test run again.
+- **The exit test of the whole request** (`scripts/m19-exit-test.sh`, `research/runs/M30-general.md`) passed on its
+  second run, at commit `11ad3bf`: every test of `crates/tensor` and `crates/tensor-host`; GPT-2's full request in
+  1,983.7 s (the witness 336.4 s, the proof 1,647.4 s), 101.5 times the control's 19.544 s, with no swap-out; its
+  guest 238,103,750 PGU reported, 251,483,696 with the input rows; the request of 16 + 16 tokens in 48.20 s, its guest
+  116,753,996 PGU; the 50 tamper cases refused, natively and in the guest, each for its reason.
+- **Scripts held to their own records.** `model/m29_gemma3.py` holds M29's program after to the one M29's exit test
+  ran (`research/runs/M29-general.md`), and `model/m30_llama3.py` M30's to M30's, where both had been held to
+  `program.txt`, which records the last program only. Step 7 of `scripts/test-all.sh` looks for floating point in
+  `crates/llama3` too.

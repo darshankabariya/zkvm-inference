@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Milestone M30 (plan/ROADMAP.md, item 23, part 2; docs/07-stage4-build-b.md, section 16): Llama 3.2 1B through build
+# Milestone M30 (plan/ROADMAP.md, item 23, part 2; docs/07-stage4-build-b.md, section 15): Llama 3.2 1B through build
 # B's general prover on the laptop's CPU, its R's values read from the mapped weights file, and GPT-2 124M against
 # the build before it.
 #

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Milestone M30's figures (plan/ROADMAP.md, item 23, part 2; docs/07-stage4-build-b.md, section 16): Llama 3.2 1B
+"""Milestone M30's figures (plan/ROADMAP.md, item 23, part 2; docs/07-stage4-build-b.md, section 15): Llama 3.2 1B
 through build B's general prover on the laptop's CPU, its R's values read from the mapped weights file, and GPT-2
 124M against the build before, from the RESULT lines of scripts/m30-llama3.sh.
 
@@ -9,8 +9,9 @@ through build B's general prover on the laptop's CPU, its R's values read from t
                                                    # their peak memory, derived
 
 What it checks, and exits naming what does not hold:
-- the guest programs: before, M28's (research/runs/M28-general.md); after, the one program.txt records; the slice's
-  and the block's, those of M15's record after Q35 and of M17's record, which M30 leaves as they were;
+- the guest programs: before, M28's (research/runs/M28-general.md); after, the one M30's exit test ran
+  (research/runs/M30-general.md), which crates/tensor-model-verifier/program.txt records; the slice's and the block's,
+  those of M15's record after Q35 and of M17's record, which M30 leaves as they were;
 - GPT-2 124M, as model/m29_gemma3.py checks it: R by streaming M19's root; the six proofs of its request of 16 + 16
   tokens one file (M30 changed nothing of GPT-2's statement or its transcript); each build's guest accepted;
 - Llama 3.2 1B: R's file is the one its request names, R made by streaming and saved with its description; the
@@ -38,6 +39,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 DEFAULT_RECORD = os.path.join(ROOT, "research", "runs", "M30-llama3.md")
+M30_EXIT = os.path.join(ROOT, "research", "runs", "M30-general.md")
 LLAMA_DESC = os.path.join(ROOT, "descriptions", "llama-3.2-1b.txt")
 LLAMA_SMALL_REQUEST = os.path.join(ROOT, "tests", "requests", "llama3-1b-16x16.txt")
 
@@ -269,7 +271,7 @@ def report(rec, progs, g, lm, mp, paths, page):
     print("== 1. the guest programs (measured)")
     print(f"   whole request, before (M28's): {int(bp['bytes']):,d} bytes, SHA-256 {bp['sha256'][:8]}…, key "
           f"{bp['vkey'][:10]}…; SP1's set-up {float(bp['setup_s']):.3f} s")
-    print(f"   whole request, after (program.txt): {int(ap['bytes']):,d} bytes, SHA-256 {ap['sha256']}, key "
+    print(f"   whole request, after (M30's exit test's): {int(ap['bytes']):,d} bytes, SHA-256 {ap['sha256']}, key "
           f"{ap['vkey']}; SP1's set-up {float(ap['setup_s']):.3f} s on the laptop")
     print(f"   the slice's {sl['sha256'][:8]}… and the block's {bl['sha256'][:8]}…: as M15's and M17's records have them")
 
@@ -327,6 +329,17 @@ def report(rec, progs, g, lm, mp, paths, page):
               f"{u.get('peak memory footprint', 0) / GIB:.2f} GiB footprint, "
               f"{u.get('maximum resident set size', 0) / GIB:.2f} GiB resident")
     print(f"   the two proofs: one file, SHA-256 {mp['sha'][:16]}…")
+    sizes = M29.one(rec, ("after", f"gemma-32-{SMALL_PIECE}-memory"), "model_sizes")
+    laid = 8 * 2 ** int(sizes["r_log_n"])
+    diff = mp["memory"][2].get("peak memory footprint", 0) - mp["file"][2].get("peak memory footprint", 0)
+    print(f"   laid out less from the file: {diff / GIB:.2f} GiB of footprint; R's values laid out at their padded "
+          f"size, 2^{sizes['r_log_n']} of 8 bytes: {laid / GIB:.2f} GiB (derived)")
+    (pl, _, ul), (pg, _, ug) = lm["small"], mp["file"]
+    cells = 8 * (int(pl["cells_elements"]) + int(pl["outputs_elements"])
+                 - int(pg["cells_elements"]) - int(pg["outputs_elements"]))
+    foot = ul.get("peak memory footprint", 0) - ug.get("peak memory footprint", 0)
+    print(f"   Llama 3.2 1B's request less Gemma 3 270M's, both with R's values from the file: {foot / GIB:.2f} GiB of "
+          f"footprint; their cells and the products' outputs in memory, 8 bytes each: {cells / GIB:.2f} GiB (derived)")
     return met
 
 
@@ -342,7 +355,7 @@ def main(argv):
         return
     rec = parse(paths)
     page = int(rec["machine"].get("sysctl -n vm.pagesize", "16384"))
-    progs = M29.check_programs(rec)
+    progs = M29.check_programs(rec, M30_EXIT)
     g = M29.check_gpt2(rec)
     lm = check_llama(rec)
     mp = check_mapped(rec)

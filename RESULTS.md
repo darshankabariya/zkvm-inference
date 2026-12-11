@@ -3,12 +3,23 @@
 Every measured table of this project, milestone by milestone, with its grade and the record it comes from. The
 short overview is [`README.md`](README.md), which presents the same work as four stages; set-up, tests and how
 to reproduce each number are in [`BUILDING.md`](BUILDING.md). The work was done in numbered milestones, M0 to
-M29; the table at the end of this file lists them with their dates and records, and says which stage each
+M30; the table at the end of this file lists them with their dates and records, and says which stage each
 belongs to. Until 24 Nov 2026 these sections were part of `README.md`; they were moved here
 unchanged, so records written before that date that cite `README.md`, "What has been run", mean the section of
 that name below.
 
 ## Status
+
+Status, 11 Dec 2026, after milestone M30: build B's general prover also proves Llama 3.2 1B, on the laptop's CPU,
+through the rotated template in Llama 3's form, with integers of its own (`specs/SPEC-0005-integer-llama3.md`, a
+draft), its prover reading `R`'s values from the mapped weights file; one guest program reads every model's
+description. Llama 3.2 1B and Llama 3.1 8B are Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community
+License Agreements; `scripts/m30-setup.sh` downloads them, and whoever runs that script is bound by them. The integer
+Llama 3.2 1B's top token is the float model's at 96.88 % of the prompts' positions; its request of 16 + 16 tokens took
+208.236 s on the laptop, and GPT-2 124M stayed within 5 % of the build before (measured; the percentage and the ratios
+derived). Its full request was not run: its peak memory, derived from GPT-2's full request, is 18.9 GiB of footprint,
+more than the laptop left free; derived from its own short request, 8.2 GiB. Llama 3.1 8B comes next. The status of
+the same day after M29 follows unchanged.
 
 Status, 11 Dec 2026, later: build B's general prover also proves Gemma 3 270M, on the laptop's CPU (milestone M29),
 through a second template of its library, for the decoders whose queries and keys are rotated; one guest program
@@ -1296,6 +1307,58 @@ derived figures: `python3 -I model/m29_gemma3.py`, and `python3 -I model/m19_ful
 - **Fidelity is build A's**, since build B proves the same integers: 95.85 % top-token agreement with the float model
   ([`research/runs/M10-exit-test.md`](research/runs/M10-exit-test.md)). Nothing ran on a card; no security claim.
 
+**Milestone M30, Llama 3.2 1B through the library** (stage 4, roadmap item 23, part 2), 11 Dec 2026, on the laptop,
+0 GPU-hours: `SPEC-0005`'s integers (`intllama3-v1`, a draft) with their converter and forward passes, whose fidelity
+was measured first; the rotated template of M29 in a second form, Llama 3's, which the description's semantics
+chooses: the queries and keys rotated with no norm before them, one pair of rotation tables, no window, no norm after
+a half block, SiLU in the activation's table, an embedding tied or not; three kinds of relation given Llama 3's
+constants. A request reads `R`'s values from the mapped weights file, the proof the same bytes as with `R` laid out.
+One guest program, recorded again, reads every model's description. Llama 3.2 1B and Llama 3.1 8B are Meta's models,
+released under Meta's Llama 3.2 and Llama 3.1 Community License Agreements; `scripts/m30-setup.sh` downloads them, and
+whoever runs that script is bound by them. Commands and output:
+[`research/runs/M30-llama3.md`](research/runs/M30-llama3.md) (Llama 3.2 1B, the fidelity, and the stop rule) and
+[`research/runs/M30-general.md`](research/runs/M30-general.md) (the exit test of the whole request, again); derived
+figures: `python3 -I model/m30_llama3.py`, and `python3 -I model/m19_full.py research/runs/M30-general.md`.
+
+| Llama 3.2 1B on the laptop's CPU | This run | Grade |
+|---|---|---|
+| Top-token agreement with the float model, teacher-forced, every position of the 20 prompts | 1,025 of 1,058, 96.88 %; the lowest prompt 88.00 % | counts measured; percentages derived |
+| Greedy replies of 16 tokens the float model's | 15 of 20 prompts | measured |
+| `R` by streaming, 2^31 elements in 74 columns, saved beside the weights file | 92.67 s; a peak of 4.54 GiB resident, 3.01 GiB footprint | measured |
+| A request of 16 + 16 tokens at a piece of 2^22, `R`'s values from the mapped file: the witness and the proof | 3.561 s and 204.675 s, 208.236 s in all; no swap-out | measured |
+| Its peak memory | 6.58 GiB footprint, 9.23 GiB resident | measured |
+| Its proof; verified natively | 6,535,664 bytes; 0.168 s | measured |
+| The guest on that proof, exit code 0 | 157,719,700 PGU reported; 166,789,071 PGU with the input rows, in the form of one tree a lookup argument at a piece of 2^22 | measured; derived |
+| The tamper cases at 2^22, natively and in the guest | 53 made, 53 refused, each for its reason | measured |
+| The full request, 512 + 512 tokens at a piece of 2^26 | not run: a peak of 18.9 GiB footprint derived from GPT-2's full request, 8.2 GiB from its own short request, against 15.4 GiB the laptop left free | derived; the free memory measured |
+
+| On the laptop's CPU, the two builds taking turns in one run | Before (`72f5df1`) | After | After over before | Grade |
+|---|---|---|---|---|
+| GPT-2 124M, a request of 16 + 16 tokens at a piece of 2^22, the median of three runs | 45.560 s | 45.702 s | 1.0031 | measured; the ratio derived |
+| GPT-2 124M, the guest's prover gas on its proof, SP1's report | 116,884,419 PGU | 116,753,996 PGU | 0.9989 | measured; the ratio derived |
+| The guest program; SP1's set-up of its key on the laptop | 937,064 bytes | 1,605,136 bytes; 0.774 s | | measured |
+
+| Gemma 3 270M, 16 + 16 tokens at a piece of 2^22, this build | `R`'s values from the mapped file | `R` laid out in memory | Grade |
+|---|---|---|---|
+| `request_s` | 92.952 s | 91.452 s | measured |
+| Peak footprint | 5.59 GiB | 9.65 GiB | measured |
+| The proof | one file | the same file | measured |
+
+- **GPT-2 124M is unchanged**: the two builds made one proof file, byte for byte, six times, M29's file; the stop
+  rule, within 5 % of the build before in time and in gas, is met.
+- **The exit test of the whole request passed again** with the program recorded again: every test of
+  `crates/tensor` and `crates/tensor-host`, and GPT-2's 50 tamper cases, each refused natively and in the guest for
+  its reason, which shows that these changes were refused, and nothing about changes that were not tried. Its full
+  request took 1,983.7 s, 101.5 times the control, with no swap-out (measured; the multiple derived), and its guest
+  251,483,696 PGU with the input rows, in the form of one tree a lookup argument at a piece of 2^25 (derived). It
+  passed on its second run: the first stopped at a test of `crates/tensor-host` that did not compile, fixed before.
+- **All 53 of Llama's tamper cases are made on 16 + 16 tokens**, with `R`'s values read from the mapped file, a change
+  of a value of `R` kept over the file's values, which are read only, and taken off after. A refused case shows that
+  this change was refused, and nothing about changes that were not tried.
+- **The full request was not run.** The two derivations of its peak disagree, and the higher, made before Llama's
+  request was measured, does not fit; it would write 106 GiB of cells' files (derived).
+- Nothing ran on a card; no security claim.
+
 ## The milestones, and the stage each belongs to
 
 `README.md` presents the work as four stages. The milestones are how it was done.
@@ -1338,8 +1401,9 @@ derived figures: `python3 -I model/m29_gemma3.py`, and `python3 -I model/m19_ful
 | Fidelity check | all | 9 Dec 2026 | item 4: the integer GPT-2 124M passes the benchmark's fidelity check on its 15 prompts, a mean matched prefix of 238.7 of 512 above the bar of 34.4, and the benchmark's petal is "Mostly met"; the laptop's replies are those proved on the benchmark's H200, token for token. Gemma 3 270M has no rung | [fidelity check](research/runs/fidelity-gate.md) |
 | M28 | 4 | 11 Dec 2026 | One prover for many models: a library of operations, a model's description, one guest program for every model a description names, `R` made by streaming and saved once per model. GPT-2 124M in 0.996 times the build before's CPU time on both requests and with 1.001 to 1.002 times its guest's gas, on the laptop (derived); `R` of 2^33 elements made by streaming on a made-up file in 631.76 s, with the command's own memory at 3.04 GiB at its peak (measured) | [M28](research/runs/M28-general.md), [the comparison](research/runs/M28-compare.md) |
 | M29 | 4 | 11 Dec 2026 | Gemma 3 270M through the library: a second template, for the decoders whose queries and keys are rotated, its operations as modules, one guest program for both models. Its request of 16 + 16 tokens proved on the laptop's CPU in 95.575 s and verified natively and in SP1's executor for 197,613,735 PGU (measured); 54 tamper cases refused; GPT-2 124M in 0.973 times the build before's time, its proofs the same bytes (derived); the full request not run, its derived peak of 15.9 GiB not fitting beside the laptop's other programs | [M29](research/runs/M29-gemma3.md), [the exit test](research/runs/M29-general.md) |
+| M30 | 4 | 11 Dec 2026 | Llama 3.2 1B through the library: `SPEC-0005`'s integers, their fidelity measured (96.88 % top-token agreement); the rotated template in Llama 3's form, `R`'s values read from the mapped weights file, one guest program for every model. Its request of 16 + 16 tokens proved on the laptop's CPU in 208.236 s and verified natively and in SP1's executor for 157,719,700 PGU (measured); 53 tamper cases refused; GPT-2 124M in 1.0031 times the build before's time, its proofs the same bytes (derived); the full request not run, its derived peak of 18.9 GiB not fitting the laptop | [M30](research/runs/M30-llama3.md), [the exit test](research/runs/M30-general.md) |
 
-Stage 4 has sixteen milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
+Stage 4 has seventeen milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
 slice of build B, built and verified, M17, one block of GPT-2 124M with build B, M18, a whole request of 16 + 16
 tokens with build B, M19, GPT-2 124M's full request with build B, and M24, a lighter verifier of that request in
 SP1's guest; on two rented cards M16, build B's passes
@@ -1348,4 +1412,5 @@ passes on the card; and on one rented L40S M22, where that request's time goes, 
 work moved onto the card; on one rented H200 M25, that request proved and GPT-2 124M served on one machine; and on
 one rented L40S and one rented H200 each, M26 and M27, the work that request leaves to the CPUs made shorter; and on
 the laptop M28, one prover for many models: a library of operations, a model's description and one guest program
-for every model, and M29, Gemma 3 270M through that library ([`plan/ROADMAP.md`](plan/ROADMAP.md)).
+for every model, M29, Gemma 3 270M through that library, and M30, Llama 3.2 1B through it
+([`plan/ROADMAP.md`](plan/ROADMAP.md)).

@@ -11,8 +11,9 @@ Secondary figures. Each model also writes its own greedy reply to every prompt. 
 replies are identical, reply positions holding the same token, and matched leading tokens (the length of
 the common beginning of the two replies).
 
-The weights file may be one of SPEC-0003 or, since milestone M10, one of SPEC-0004 (the integer Gemma 3,
-with the float reference of `gemma3/floatref.py`): its magic says which forward pass runs (arch.py).
+The weights file may be one of SPEC-0003; since milestone M10, one of SPEC-0004 (the integer Gemma 3, with the
+float reference of `gemma3/floatref.py`); or since milestone M30, one of SPEC-0005 (the integer Llama 3, with the
+float reference of `llama3/floatref.py`): its magic says which forward pass runs (arch.py).
 
 Counts are what this program measures. The percentages are computed from the counts here and are derived
 figures (grades: README.md).

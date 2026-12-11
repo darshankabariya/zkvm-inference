@@ -8,7 +8,9 @@ what is still a guess. It contains no build planning; that lives in `../plan/`.
 1. A zkVM proves any program, so a model could be "just a program" and a new model would need no new prover.
    (Tried on a second architecture at milestone M10, 26 Nov 2026: `../research/runs/M10-exit-test.md`.)
 2. The yardstick is GPU time to prove one reply over GPU time to serve it (`00-question.md`).
-3. Run as ordinary code, Llama 3.1 8B would cost 2 x 10^7 to 10^9 times serving (`01-baseline.md`).
+3. Run as ordinary code, Llama 3.1 8B would cost 2 x 10^7 to 10^9 times serving (`01-baseline.md`). It is Meta's
+   model, released under Meta's Llama 3.1 Community License Agreement; `scripts/m30-setup.sh` downloads it from
+   Meta's repository, and whoever runs that script is bound by it.
 4. The usual "million-fold" figure compares proving with running the same program natively. Running the
    forward pass as scalar instructions is itself about 2 x 10^5 times dearer than GPU serving.
 5. So most of the gap is the instruction stream, not the proof: 7.5 trillion multiply-adds, 5 to 7

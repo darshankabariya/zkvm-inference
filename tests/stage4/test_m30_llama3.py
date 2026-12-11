@@ -44,7 +44,7 @@ def in_step(t, build, step, pattern, new):
 
 def run_all(path):
     rec = s.parse([path])
-    progs = s.M29.check_programs(rec)
+    progs = s.M29.check_programs(rec, s.M30_EXIT)
     g = s.M29.check_gpt2(rec)
     lm = s.check_llama(rec)
     mp = s.check_mapped(rec)

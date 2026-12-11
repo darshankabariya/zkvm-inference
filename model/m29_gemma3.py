@@ -8,8 +8,10 @@ of scripts/m29-gemma3.sh.
     python3 -I model/m29_gemma3.py --derive        # Gemma 3 270M's full request: its peak memory, derived
 
 What it checks, and exits naming what does not hold:
-- the guest programs: before, M28's (research/runs/M28-general.md); after, the one program.txt records; the slice's
-  and the block's, those of M15's record after Q35 and of M17's record, which M29 leaves as they were;
+- the guest programs: before, M28's (research/runs/M28-general.md); after, the one M29's exit test ran
+  (research/runs/M29-general.md), which crates/tensor-model-verifier/program.txt recorded until milestone M30 recorded
+  its own; the slice's and the block's, those of M15's record after Q35 and of M17's record, which M29 leaves as they
+  were;
 - GPT-2 124M: R by streaming the root of M19's record; each request of 16 + 16 tokens accepted on that R with its
   reply and crates/model's outputs; the six proofs the same bytes (M29 changed nothing of GPT-2's statement or its
   transcript); each build's guest accepted, stage after stage, its public values the claim, C and the SHA-256 of
@@ -40,8 +42,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 DEFAULT_RECORD = os.path.join(ROOT, "research", "runs", "M29-gemma3.md")
-PROGRAM_TXT = os.path.join(ROOT, "crates", "tensor-model-verifier", "program.txt")
 M28_EXIT = os.path.join(ROOT, "research", "runs", "M28-general.md")
+M29_EXIT = os.path.join(ROOT, "research", "runs", "M29-general.md")
 GEMMA_DESC = os.path.join(ROOT, "descriptions", "gemma-3-270m.txt")
 GEMMA_SMALL_REQUEST = os.path.join(ROOT, "tests", "requests", "gemma3-16x16.txt")
 GEMMA_FULL_REQUEST = os.path.join(ROOT, "tests", "requests", "gemma3-512x512.txt")
@@ -202,13 +204,15 @@ def m28_program():
     return M19.parse(M28_EXIT)["model_program"][-1]
 
 
-def check_programs(rec):
+def check_programs(rec, after_exit=M29_EXIT):
+    """The guest programs: before, M28's exit test's; after, the program of the exit test `after_exit`, M29's unless
+    another milestone's script names its own."""
     out = {}
     bp, ap = one(rec, ("before", "program"), "model_program"), one(rec, ("after", "program"), "model_program")
     if (int(bp["bytes"]), bp["sha256"], bp["vkey"]) != m28_program():
         fail("the guest before is not the program of M28's exit test")
-    if (int(ap["bytes"]), ap["sha256"], ap["vkey"]) != M28.recorded_program(PROGRAM_TXT):
-        fail("the guest after is not the program crates/tensor-model-verifier/program.txt records")
+    if (int(ap["bytes"]), ap["sha256"], ap["vkey"]) != M19.parse(after_exit)["model_program"][-1]:
+        fail(f"the guest after is not the program of {os.path.relpath(after_exit, ROOT)}")
     q35 = M15.parse(M15.Q35_RECORD)["program"][-1]
     m17 = M17.parse(M17.DEFAULT_RECORD)["block_program"][-1]
     sl, bl = one(rec, ("after", "programs"), "program"), one(rec, ("after", "programs"), "block_program")
@@ -378,7 +382,7 @@ def report(rec, progs, g, gm, paths, page):
     print("== 1. the guest programs (measured)")
     print(f"   whole request, before (M28's): {int(bp['bytes']):,d} bytes, SHA-256 {bp['sha256'][:8]}…, key "
           f"{bp['vkey'][:10]}…; SP1's set-up {float(bp['setup_s']):.3f} s")
-    print(f"   whole request, after (program.txt): {int(ap['bytes']):,d} bytes, SHA-256 {ap['sha256']}, key "
+    print(f"   whole request, after (M29's exit test's): {int(ap['bytes']):,d} bytes, SHA-256 {ap['sha256']}, key "
           f"{ap['vkey']}; SP1's set-up {float(ap['setup_s']):.3f} s on the laptop")
     print(f"   the slice's {sl['sha256'][:8]}… and the block's {bl['sha256'][:8]}…: as M15's and M17's records have them")
 

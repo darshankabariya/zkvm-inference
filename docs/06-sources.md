@@ -246,6 +246,21 @@ Read on 26 Nov 2026 unless another date stands. What each says and how it was he
   `src/splicing.rs`, `src/artifacts/rv64im_costs.json`: what ends a shard and what a word of memory costs the first
   time a shard touches it.
 
+## Milestones M30 and M31: the integer Llama 3
+
+Read on 11 Dec 2026. The files are held to what Hugging Face publishes for each repository at its revision (the
+SHA-256 of each large file, the git blob id of each small one), pinned in `scripts/m30-setup.sh`.
+
+- Llama 3.2 1B, Meta: https://huggingface.co/meta-llama/Llama-3.2-1B at revision
+  `4e20de362430cd3b72f300e6b0f18e50e7166e08`: its `config.json` (843 bytes, git blob `83b8b2ae…`), `tokenizer.json`
+  and `model.safetensors` (2,471,645,608 bytes), downloaded from Meta's repository with a login whose request Meta
+  had accepted, and its `LICENSE.txt` and `USE_POLICY.md`.
+- Llama 3.1 8B, Meta: https://huggingface.co/meta-llama/Llama-3.1-8B at revision
+  `d04e592bb4f6aa9cfee91e2e20afa771667e1d4b`: its `config.json` (826 bytes, git blob `cccf055d…`), from which its
+  description was made; its other files, downloaded the same way, are for milestone M31.
+- The Llama 3.2 Community License Agreement and the Llama 3.1 Community License Agreement, with Meta's acceptable use
+  policy: the files `LICENSE.txt`, `LICENSE` and `USE_POLICY.md` of those repositories at those revisions.
+
 ## Milestone M14: a proof verifier's pieces in SP1's guest
 
 Read on 7 Dec 2026. What each file says, with its lines and SHA-256, is in `research/evidence/sp1-findings.md`, section

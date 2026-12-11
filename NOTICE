@@ -27,9 +27,15 @@ repository. scripts/m10-setup.sh downloads it, and whoever runs that script is b
 greedy replies of the integer version of it, for this repository's own prompts, are tracked. The notice that goes
 with the release's proof of it is release/v0.1.0/NOTICE-gemma.txt.
 
+Llama 3.2 1B and Llama 3.1 8B, by Meta, released under the Llama 3.2 Community License Agreement and the Llama 3.1
+Community License Agreement, each with Meta's acceptable use policy. No weights, tokenizer or configuration files of
+them are in this repository. scripts/m30-setup.sh downloads them from Meta's repositories, and whoever runs that
+script is bound by those terms. Token ids of this repository's own texts, and a greedy reply of the integer version
+of Llama 3.2 1B to one of its own prompts (tests/requests/llama3-1b-16x16.txt), are tracked.
+
 Names
 -----
 
 Names of projects, companies, models and systems are their owners'. This project is independent: it is not
 affiliated with, sponsored or endorsed by any of them, among them Succinct Labs (SP1), OpenAI (GPT-2), Google
-(Gemma), NVIDIA, Hugging Face, FlashProve, SASH, DeepProve, tessera and the inference-proofs benchmark.
+(Gemma), Meta (Llama), NVIDIA, Hugging Face, FlashProve, SASH, DeepProve, tessera and the inference-proofs benchmark.

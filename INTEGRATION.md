@@ -308,7 +308,8 @@ A real service would still need:
 
 - sampling with a temperature (only greedy replies are proved);
 - a decision on which requests go into one proof: batches are built (above), a policy for forming them is not;
-- larger models (only GPT-2 124M and Gemma 3 270M were run; Llama 3.1 8B is projected in `docs/02-designs.md`);
+- larger models (GPT-2 124M, Gemma 3 270M and, with build B, Llama 3.2 1B were run; Llama 3.1 8B is projected in
+  `docs/02-designs.md`);
 - zero knowledge, if the weights must stay hidden from whoever holds the proof;
 - a reviewed soundness argument for the check;
 - the integer model served at speed, or a statement of how far the served model may differ from it.
@@ -326,5 +327,9 @@ This is a reading of texts, not legal advice.
   or offer the model as a service, the conditions of section 3.1 of the terms apply to you: the use
   restrictions passed on with notice, a copy of the terms, a notice that the files were modified, and the
   "Notice" file. What the terms say, with short quotations: `research/evidence/gemma3-findings.md`, section G6.
+- **Llama 3.2 1B** and **Llama 3.1 8B** are Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community
+  License Agreements, each with Meta's acceptable use policy. `scripts/m30-setup.sh` downloads them from Meta's
+  repositories, and whoever runs that script is bound by those terms. The integer weights file is a modification of
+  the model's weights; this repository distributes neither.
 
 Naming a model here says which model was run; it suggests no endorsement by its maker.

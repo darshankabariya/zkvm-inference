@@ -2,7 +2,8 @@
 
 The questions that came up while this research was done, each with the short answer and where the detail
 lives. Grades are as defined in the top-level README. Costs are for Llama 3.1 8B unless stated, as a multiple
-of serving cost.
+of serving cost. Llama 3.1 8B is Meta's model, released under Meta's Llama 3.1 Community License Agreement;
+`scripts/m30-setup.sh` downloads it from Meta's repository, and whoever runs that script is bound by it.
 
 ## The problem
 

@@ -5,7 +5,7 @@ short overview is [`README.md`](README.md); every measured table is in [`RESULTS
 operator would run is in [`INTEGRATION.md`](INTEGRATION.md), and how a model is added in
 [`ADDING-A-MODEL.md`](ADDING-A-MODEL.md). Until 24 Nov 2026 these sections were part of `README.md`; they were
 moved here unchanged, so records written before that date that cite `README.md`, "Set up" or "Set up, M5", mean
-the sections of those names below. The work was done in numbered milestones, M0 to M29, and this file and the
+the sections of those names below. The work was done in numbered milestones, M0 to M30, and this file and the
 records name them; the table of milestones is at the end of `RESULTS.md`.
 
 The fastest thing to try needs none of the set-up below: `scripts/verify-release.sh` verifies two real proofs
@@ -109,6 +109,11 @@ model/           the cost model: model.py (baseline), designs.py (design estimat
                  rotated decoders, R by streaming, a request of 16 + 16 tokens proved, verified and its
                  tamper cases refused, its guest's gas; GPT-2 124M against M28's program, the stop rule
                  of 5 %; with --derive, the full request's peak memory derived before it is run),
+                 m30_llama3.py (milestone M30: Llama 3.2 1B through the rotated template in Llama 3's
+                 form, R by streaming, a request of 16 + 16 tokens with R's values read from the mapped
+                 weights file, proved, verified and its tamper cases refused, its guest's gas; Gemma 3
+                 270M's request with R's values from the file and laid out, one proof; GPT-2 124M against
+                 M28's program, the stop rule of 5 %; with --derive, the requests' peak memory derived),
                  adapter_rehearsal.py (the benchmark adapter's
                  rehearsal on one H200, item 6 of the roadmap: its GPU-hours, from its record),
                  rtx_pro_6000.py (GPT-2 124M's control on one RTX PRO 6000 beside machine 3 of M12: times,
@@ -187,7 +192,7 @@ scripts/         test-all.sh runs every test; m0-exit-test.sh, m1-exit-test.sh, 
                  m3-exit-test.sh, m4-exit-test.sh, m5-exit-test.sh (part A of M5), m7-exit-test.sh and
                  m10-exit-test.sh (part A of M10) are the exit tests of the milestones; m7-runs.sh and
                  m7-keccak.sh made the runs of M7; m1-setup.sh makes the Python environment, downloads
-                 GPT-2 and converts it, and m10-setup.sh does the same for Gemma 3 270M; m0-extra-runs.sh, m2-extra-runs.sh and m3-extra-runs.sh make further runs beside an
+                 GPT-2 and converts it, m10-setup.sh does the same for Gemma 3 270M, and m30-setup.sh for Llama 3.2 1B or Llama 3.1 8B; m0-extra-runs.sh, m2-extra-runs.sh and m3-extra-runs.sh make further runs beside an
                  exit test; m5-guard.sh runs a command with a limit on time and memory; m5-bundle.sh,
                  m5-gpu-setup.sh and m5-gpu-run.sh are for the rented GPU machine, and m5-gpu-verify.sh
                  verifies here a proof that was made there (part B of M5 and M6); m9-gpu-runs.sh makes the
@@ -224,7 +229,8 @@ scripts/         test-all.sh runs every test; m0-exit-test.sh, m1-exit-test.sh, 
                  the full request at a piece of 2^25 with its cells in mapped files, what the machine
                  left free before it, its peak memory and the swap-outs, the guest in SP1's executor,
                  M18's request at a piece of 2^22 that cuts the logits, the tamper cases there, and
-                 model/m19_full.py on them; since M28 it gives M28's record too, and since M29 M29's); for milestone M28,
+                 model/m19_full.py on them; since M28 it gives M28's record too, since M29 M29's, and since
+                 M30 M30's); for milestone M28,
                  m28-compare.sh (the build before the library and this one taking turns on the same
                  requests: R, the requests of 16 + 16 tokens three times each, the full request once
                  each after its control, the guest's gas on each) and m28-root-scale.sh (R by streaming
@@ -233,7 +239,11 @@ scripts/         test-all.sh runs every test; m0-exit-test.sh, m1-exit-test.sh, 
                  16 tokens, three times each, and the guest's gas of each; then Gemma 3 270M: its
                  layout, R by streaming, its request of 16 + 16 tokens at pieces of 2^22 and 2^27,
                  verified natively and in SP1's executor, its tamper cases; with `full`, its full
-                 request); for roadmap item 13,
+                 request); for milestone M30, m30-llama3.sh (the same of GPT-2 124M against M28's
+                 build; then Llama 3.2 1B: its layout, R by streaming, its peak memory derived, its
+                 request of 16 + 16 tokens at a piece of 2^22 with R's values read from the mapped
+                 weights file, verified natively and in SP1's executor, its tamper cases; and Gemma 3
+                 270M's request with R's values from the file and laid out); for roadmap item 13,
                  m16-local.sh (the kit's checks on this machine: the tests of crates/tensor-gpu, clang's
                  syntax check of the card's code, the projection's tests, the rental's script
                  rehearsed with stand-ins), m16-paths.sh (the files that go to a rented machine, and
@@ -270,6 +280,7 @@ without `sudo`.
 | `uv` | the Python environment of `convert/` | https://docs.astral.sh/uv/getting-started/installation/ |
 | Python environment, GPT-2 124M, the integer weights file | the integer GPT-2 | `scripts/m1-setup.sh`; with `--env-only` it makes the environment with NumPy alone, which is enough for `scripts/test-all.sh --quick` |
 | Gemma 3 270M, its integer weights file | the second architecture (milestone M10); not needed for `scripts/test-all.sh --quick` | `scripts/m10-setup.sh`, after reading the paragraph on it below: the model has its own terms |
+| Llama 3.2 1B, its integer weights file | `scripts/m30-llama3.sh` (milestone M30) only; not needed for `scripts/test-all.sh` | `scripts/m30-setup.sh`, after reading the paragraph on it below: the model has its own terms, and Meta's repository hands its files out only to a login whose request Meta has accepted |
 | A git that keeps symbolic links | `crates/guest`, `crates/guest-gemma3`, `crates/verifier-gemma3` | the default on macOS and Linux; on Windows see below |
 
 **Symbolic links, and Windows.** `crates/guest`, `crates/guest-gemma3` and `crates/verifier-gemma3` reach other
@@ -351,6 +362,18 @@ to use that source alone, and that it stops on a file that is not the published 
 repository that succeeds was not tried (`research/runs/M11-exit-test.md`). `M10_SOURCE=google` or
 `M10_SOURCE=copy` in front of the command takes one source only. What the model's files say, and what the
 terms ask of this repository, with short quotations: `research/evidence/gemma3-findings.md`.
+
+**Llama 3.2 1B and Llama 3.1 8B (milestones M30 and M31).** What `scripts/m30-setup.sh` does (it says so at its
+top; read it first). It downloads the model's files from Meta's repository on Hugging Face at a pinned revision,
+`meta-llama/Llama-3.2-1B` (or with `8b`, `meta-llama/Llama-3.1-8B`), into the ignored `attachments/raw/llama3-1b/`
+(or `llama3-8b/`), each held to what Hugging Face publishes for that repository at that revision; it checks the
+tracked token ids against the model's tokenizer; and it converts the weights into `out/llama3-1b-int.bin`,
+1,239,057,356 bytes (or `out/llama3-8b-int.bin`), ignored, and prints its SHA-256, the model commitment. The models are
+Meta's, released under Meta's Llama 3.2 and Llama 3.1 Community License Agreements, each with Meta's acceptable use
+policy; **whoever runs the script downloads the model and is bound by them**. Meta's repositories hand their files out
+only to a Hugging Face login whose request Meta has accepted (the form on the model's page, then
+`convert/.venv/bin/hf auth login`); the script uses that login and never reads, prints or stores a token. It takes
+the files from Meta's repositories only, never from a copy: if the repository does not hand them out, it stops.
 
 What is tracked of Gemma 3 270M and what is not follows the table above for GPT-2: no weights, no
 tokenizer or configuration file, no integer weights file, no hints and no proof; tracked are SHA-256
@@ -622,6 +645,8 @@ scripts/m16-local.sh           # roadmap item 13's kit on this machine: crates/t
 scripts/verify-release.sh      # the two proofs published with the release v0.1.0 ("Verify the published proofs")
 scripts/m28-compare.sh BEFORE AFTER  # milestone M28's stop rule: two builds of `tensor` taking turns on the same requests, R in memory against R by streaming, the time and the guest's gas of each (4,603 s in research/runs/M28-compare.md, once built; BEFORE is commit a7ec9be's build, the script's comments say how)
 scripts/m28-root-scale.sh      # milestone M28: R by streaming on made-up weights files of GPT-2's decoder of 2^31 and 2^33 elements, their time and peak memory (743 s in research/runs/M28-compare.md; 9.6 GB of files in out/m28/scale/, removed at the end)
+scripts/m30-setup.sh [1b|8b]    # milestones M30 and M31: Llama 3.2 1B (or Llama 3.1 8B) from Meta's repository, its token ids checked, its integer weights file; the model has its own terms ("Set up")
+scripts/m30-llama3.sh BEFORE AFTER  # milestone M30: GPT-2 124M against M28's build as in M29, then Llama 3.2 1B's R, its request of 16 + 16 tokens with R's values from the mapped file, its guest and its tamper cases, and Gemma 3 270M's request with R's values from the file and laid out (research/runs/M30-llama3.md)
 scripts/m29-gemma3.sh BEFORE AFTER [full]  # milestone M29: GPT-2 124M's request of 16 + 16 tokens with two builds of `tensor` taking turns, then Gemma 3 270M's R, its request of 16 + 16 tokens, its guest and its tamper cases, and with `full` its full request (about 44 minutes without `full` in research/runs/M29-gemma3.md, once built; BEFORE is commit 72f5df1's build, the script's comments say how; needs out/gemma3-int.bin from scripts/m10-setup.sh)
 scripts/verify-release-b.sh    # build B's proof, the asset of the release v0.2.0, not made yet ("Verify the published proofs"); run it at commit a7ec9be, where the proof's program is recorded
 scripts/m5-gpu-verify.sh PROOF # part B of milestone M5: verifies a proof made on a GPU machine, and refuses changed copies
@@ -657,7 +682,10 @@ cases, and a proof made with the cells in mapped files equal to one made in memo
 library, its statement for GPT-2 124M the one before digest for digest, the public values the claim, `C` and the
 description's SHA-256, 50 tamper cases, three of them of the description, and `R` made by streaming equal to `R`
 made in memory; since M29 the same of the Gemma-shaped synthetic models through the template of the rotated
-decoders, their witness equal to `crates/gemma3`'s stage by stage, with the 55 tamper cases of that template), and
+decoders, their witness equal to `crates/gemma3`'s stage by stage, with the 55 tamper cases of that template; since
+M30 the same of the Llama-shaped synthetic models through that template in Llama 3's form, their witness equal to
+`crates/llama3`'s, with its 53 tamper cases, and the proofs made with `R`'s values read from a mapped weights file
+equal to those made with `R` laid out), and
 the checks of roadmap
 item 13's kit (`scripts/m16-local.sh`) and of roadmap items 14 and 15 (`scripts/m20-local.sh`); then the
 tests of the integer GPT-2 that need no download: the NumPy reference and the Rust crates against test
@@ -665,7 +693,8 @@ vectors for each primitive and against three small synthetic models, on every lo
 claim and the native reference of a request, the check of the matrix products against vectors made with
 Python integers and on the synthetic models, in Rust and a second time in Python, the native side of
 the tamper cases with a sweep over every hint of a request on each synthetic model, and a check that
-`crates/model` and `crates/check` have no floating point and compile for SP1's guest target; then the
+`crates/model`, `crates/gemma3`, `crates/llama3` and `crates/check` have no floating point and that all but
+`crates/llama3`, which no guest reads, compile for SP1's guest target; then the
 guest in SP1's executor, in mode plain and in mode checked, against the native forward pass on the
 synthetic models, with the claims and the hints it must refuse, the tamper cases, each refused for
 its reason, a check that the guest program holds no path of the machine it was built on and is the one
@@ -821,6 +850,7 @@ python3 -I model/m26_card.py      # roadmap item 20, milestone M26: the full req
 python3 -I model/m27_card.py      # roadmap item 20, milestone M27: the full request with the witness's cells copied a run at a time and its memory asked for as zeros, on one L40S and one H200, beside M26's exit test on a card of the same kind
 python3 -I model/m28_general.py   # milestone M28: GPT-2 124M through the operation library and its description against the build before, the stop rule of 5 %; R by streaming at larger sizes (research/runs/M28-compare.md)
 python3 -I model/m29_gemma3.py    # milestone M29: Gemma 3 270M through the template of the rotated decoders, R, its request of 16 + 16 tokens, its guest's gas and its tamper cases; GPT-2 124M against M28's program (research/runs/M29-gemma3.md; --derive: the full request's peak memory, derived)
+python3 -I model/m30_llama3.py    # milestone M30: Llama 3.2 1B through the rotated template in Llama 3's form, R, its request of 16 + 16 tokens with R's values from the mapped weights file, its guest's gas and its tamper cases; Gemma 3 270M's request with R's values from the file and laid out; GPT-2 124M against M28's program (research/runs/M30-llama3.md; --derive LOG, the requests' peak memory derived)
 python3 -I model/adapter_rehearsal.py  # the benchmark adapter's rehearsal on one H200: GPU-hours of the prove and of item 6's starts (research/runs/adapter-rehearsal.md)
 python3 -I model/rtx_pro_6000.py   # GPT-2 124M on one RTX PRO 6000 beside machine 3 of M12: the control, its GPU permits, the gate (research/runs/rtx-pro-6000-gpt2.md)
 python3 -I model/fidelity_gate.py --check  # roadmap item 4: the benchmark's fidelity check and its petal on GPT-2 124M's replies, from the matched prefixes of research/runs/fidelity-gate.md; --check sets each figure beside the benchmark's

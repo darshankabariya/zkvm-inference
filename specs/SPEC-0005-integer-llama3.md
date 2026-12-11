@@ -19,10 +19,11 @@ Sections 3 to 7 are the definition. Sections 8 to 13 explain and are not needed 
 ## 1. Scope
 
 The models that this specification is run on, Llama 3.2 1B and Llama 3.1 8B, are Meta's, released under
-Meta's Llama 3.2 and Llama 3.1 Community License Agreements, with Meta's Acceptable Use Policy for each
-(https://www.llama.com/llama3_2/license/, https://www.llama.com/llama3_1/license/). Meta's repositories on
-Hugging Face hand their files out to an account that accepted the licence; `scripts/m30-setup.sh` and
-`scripts/m31-setup.sh` download them with the login of whoever runs them, who is bound by the licence.
+Meta's Llama 3.2 and Llama 3.1 Community License Agreements, with Meta's Acceptable Use Policy for each (the
+files `LICENSE.txt` and `USE_POLICY.md` of `meta-llama/Llama-3.2-1B` at revision `4e20de36`, and `LICENSE` and
+`USE_POLICY.md` of `meta-llama/Llama-3.1-8B` at revision `d04e592b`, on Hugging Face). Meta's repositories
+hand their files out to an account that accepted the licence; `scripts/m30-setup.sh` (with `8b`, for Llama
+3.1 8B) downloads them with the login of whoever runs it, who is bound by the licence.
 Nothing of the models is part of this specification or of this repository. This paragraph is informative.
 
 - **In:** the forward pass from token ids to logits, the arg-max rule, the weights file byte for byte, the
@@ -493,8 +494,8 @@ model by top token (section 10).
 ## 13. Open points
 
 - Not reviewed by a second person. No third implementation exists.
-- The scheme was tried on Llama 3.2 1B and Llama 3.1 8B only. The units of the residual stream, of
-  queries, keys and values come from the calibration text; a text whose values exceed twice what
+- The scheme was tried on Llama 3.2 1B only; Llama 3.1 8B's file is the next milestone's. The units of the residual
+  stream, of queries, keys and values come from the calibration text; a text whose values exceed twice what
   calibration saw is clamped, silently.
 - The residual stream has 25 bits (`RES_MAX`, as `SPEC-0003`), one unit for the whole model: a model whose
   largest residual values are far above its typical ones keeps fewer bits of the small ones. Whether a
