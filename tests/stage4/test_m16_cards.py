@@ -50,7 +50,7 @@ GPT2 = {
 }
 POINTS_PER_CELL = 1024 * 4096 / 55_735_333    # the slice at 1,024 positions: its points over its cells (M15's record)
 SERVING_L40S = 0.026459554036458333           # GPU-seconds a reply of GPT-2 124M, M12's third machine (measured)
-SERVING_H200 = 0.010218473472005208           # the benchmark's (asserted)
+SERVING_H200 = 0.013805526826822916           # the benchmark's (asserted), its run of 9 Dec 2026
 SMALLEST_M12 = 1.606                          # SP1's smallest proof on M12's third machine, seconds (measured)
 DEVICE = ('RESULT device name="{name}" cc=8.9 sms=142 clock_khz=2520000 memory_bytes=48305799168 '
           'memory_clock_khz=10000000 bus_bits=384 l2_bytes=100663296 runtime=13000 driver=13000')

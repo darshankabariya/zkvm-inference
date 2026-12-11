@@ -5,6 +5,11 @@ all, milestone by milestone.
 
 ## Not released: after v0.2.0
 
+- **The benchmark's serving time for an H200** (12 Dec 2026; `RESULTS.md`, the status of 12 Dec 2026). The
+  multiples over it divide by its run of 9 Dec 2026, which serves GPT-2 124M in 32-bit floats, 0.013806
+  GPU-seconds a reply, where they divided by its run of 4 Dec 2026, in bfloat16, 0.010218 (both asserted): each
+  is 1.351 times lower for that reason alone, the proof of v0.2.0's 4,812 times where it was 6,501 (derived).
+  Nothing was proved again.
 - **Llama 3.2 1B through the library** (milestone M30, 11 Dec 2026; `docs/07-stage4-build-b.md`, section 15). The
   integer Llama 3, `SPEC-0005` (a draft), with its converter and forward passes; the integer Llama 3.2 1B's top token
   is the float model's at 96.88 % of the prompts' positions (counts measured; `research/runs/M30-llama3.md`). The
@@ -50,10 +55,11 @@ released, verifies that proof, and SP1 proves the program's run.
   L40S and one NVIDIA H200, and faster there (M20 to M27).
 - **One proof**, to be published as the release's asset when it is made, and not tracked
   (`release/v0.2.0/SHA256SUMS`, `release/v0.2.0/NOTES.md`): GPT-2 124M's full request in 66.433 s on one rented
-  NVIDIA H200 with 15 CPUs (measured, one proof; `research/runs/M27-h200.md`). That is 6,501 times the serving time
-  that the inference-proofs benchmark gives for an H200, 0.010218 GPU-seconds, which is asserted, and 4,817 times
-  serving measured on the same machine, 0.013791 GPU-seconds, with a serving set-up that was untuned and did not
-  fill the card (both derived by `model/m27_card.py`).
+  NVIDIA H200 with 15 CPUs (measured, one proof; `research/runs/M27-h200.md`). That is 4,812 times the serving time
+  that the inference-proofs benchmark gives for an H200, 0.013806 GPU-seconds, of its run of 9 Dec 2026 in 32-bit
+  floats, which is asserted (6,501 times over its run of 4 Dec 2026, in bfloat16, which it replaced), and 4,817 times
+  serving measured on the same machine in bfloat16, 0.013791 GPU-seconds, with a serving set-up that was untuned and did
+  not fill the card (both derived by `model/m27_card.py`).
 - **Its own verifier.** Build B's guest program is recorded (`programs/tensor-model-guest`,
   `crates/tensor-model-verifier/program.txt`), and `scripts/verify-release-b.sh` will verify the proof on a laptop,
   once the release is made, with `crates/tensor-model-verifier`: no GPU, no weights, no SP1 toolchain. The model's

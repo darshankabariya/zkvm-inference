@@ -97,14 +97,17 @@ DOCUMENTS = ("docs/07-stage4-build-b.md", "RESULTS.md", "plan/ROADMAP.md", "plan
 # Figures this script gave before 8 Dec 2026, when it priced a lookup argument by its rounds, and on 8 Dec 2026
 # before Q35, when it priced one instance an argument with the line of the slice's 25 instances and took the
 # prover's counts of the 25 instances: the gas derived again (with M15's units, after Q34 and before Q35), SP1's
-# own part, the shares the goal needs and the multiples. In the documents above they may stand only in a held
-# sentence that says they were replaced.
+# own part, the shares the goal needs and the multiples; and the H200's this script gave until 12 Dec 2026, over the
+# benchmark's serving time of its run of 4 Dec 2026, which its run of 9 Dec 2026 replaced (SERVING_H200): its multiples
+# in the three forms and at a third of the serving run's share, and the share the goal needs. In the documents above
+# they may stand only in a held sentence that says they were replaced.
 SUPERSEDED = ("1.34 x 10^8", "1.83 x 10^8", "1.20 x 10^8", "1.64 x 10^8", "15.44 s", "20.26 s", "7.88 s",
               "8,107", "7,243", "14,411", "8,049", "7,188", "14,262", "1.93 %", "2.07 %", "3.65 %", "1.94 %",
               "2.08 %", "3.72 %",
               "1.75 x 10^8", "3.66 x 10^8", "3.12 x 10^8", "4.63 x 10^8", "1.06 x 10^8", "7,987", "7,118", "14,102",
               "13,510", "9,111", "23,660", "9,119", "8,057", "17,031", "2,672", "39,604", "1.91 %", "2.05 %",
-              "3.58 %", "13.81 s", "17.54 s")
+              "3.58 %", "13.81 s", "17.54 s",
+              "15,021", "25,185", "17,882", "42,376", "3.84 %")
 # Where a document holds the digits of a deciding figure as another quantity: (document, figure) to how many
 # times, and what it is there. More than that many outside the held sentences fails.
 OTHER = {
@@ -237,7 +240,14 @@ COST_BEFORE = (
     ("multiplications in the extension an element of a column, in an opening (only a second encoding was "
      "counted)", 0, "open_column", "ext_mul"),
 )
-SERVING_H200 = {"gpt2": 0.010218473472005208}    # asserted: GPU-seconds a reply, inference-proofs release v1.0
+# Asserted: GPU-seconds a reply of GPT-2 124M served on one H200, the inference-proofs benchmark's, release v1.0: its
+# run of 9 Dec 2026, served in 32-bit floats, the release's precision (its STANDARD.md, section 4.5), in its data since
+# its commit 65ee6e41. It replaced the run of 4 Dec 2026, served in bfloat16, which the multiples of this repository
+# divided by until 12 Dec 2026 (research/evidence/stage4-b-readings.md, section 4).
+SERVING_H200 = {"gpt2": 0.013805526826822916}
+SERVING_H200_SOURCE = ("asserted: the inference-proofs benchmark, release v1.0, its run of 9 Dec 2026 in 32-bit floats; "
+                       "not reproduced")
+SERVING_H200_BEFORE = {"gpt2": 0.010218473472005208}    # its run of 4 Dec 2026, in bfloat16: replaced
 SCENARIOS = (("three times the share the serving run reached", 3.0), ("the share the serving run reached", 1.0),
              ("a third of it", 1 / 3))
 # times the serving time: the project's goal, and the line of roadmap item 9's stop rule
@@ -1510,8 +1520,8 @@ def held(v):
                    + " | ".join(f"{s:.2f} s, {m:,.0f} times{over(f, i)}"
                                 for i, (s, m) in enumerate(zip(sp1[f], multiples[f]))) + " |")
     hold(note, f"the three shares give from {lo:,.0f} to {hi:,.0f} times")
-    hold(note, f"{one} with one instance a lookup argument. In the slice's earlier form with every side padded the "
-               "H200's figure is over 20,000 and the L40S's are not")
+    hold(note, f"{one} with one instance a lookup argument. No figure is over 20,000, in this form or in the slice's "
+               "two earlier ones")
     hold(note, f"reaches {need[GOAL][0]:.2f} % of the peak rates for GPT-2 124M and {need[GOAL][1]:.2f} % for "
                "Gemma 3 270M")
     hold(note, f"The prover needs {need[GOAL][2]:.2f} % for the goal and {need[LINE][2]:.2f} % for 20,000 times")
@@ -1533,8 +1543,7 @@ def held(v):
                f"over twice M14's. The fold is {ratio(now, fold):.2f} times the price this note first gave it")
     hold(note, f"Not met with one instance an argument, the form the slice's verifier runs since Q35: {gas}. Met in "
                f"the forms the slice's code gave before Q35: {slices} (every side padded, with boxes)")
-    hold(note, f"{one} with one instance a lookup argument; {padded} with every side padded, where the H200 alone "
-               f"is over; {boxes} with boxes")
+    hold(note, f"{one} with one instance a lookup argument; {padded} with every side padded; {boxes} with boxes")
     hold(note, f"At {sp1['one'][0]:.2f} s of the L40S's {est[keys[0]]['budget']:.1f} s for GPT-2 124M")
     hold(note, f"it is {min(sp1['padded'][0], sp1['boxes'][0]):.2f} to {max(sp1['padded'][0], sp1['boxes'][0]):.2f} "
                "s (section 7)")
@@ -1550,16 +1559,16 @@ def held(v):
                   "they were 1.06 x 10^8 and 1.40 x 10^8 PGU, and the multiples 7,987, 7,118 and 14,102 times: those "
                   "figures are replaced")
     hold(results, f"reaches {share}")
-    hold(results, f"{one} with one instance a lookup argument, under 20,000 on both cards; {padded} with every side "
-                  f"padded, where the H200 alone is over; and {boxes} with boxes")
+    hold(results, f"{one} with one instance a lookup argument; {padded} with every side padded; and {boxes} with "
+                  "boxes: all under 20,000 on both cards")
     hold(results, f"the multiply-add, at {ratio(units, name):.2f} times")
     hold(results, f"The fold is {ratio(units, fold):.2f} times the two multiply-adds the note had priced it at")
     hold(results, f"{units[name][0]:.1f} PGU, {ratio(units, name):.2f} times | {units[name][1]:.1f}")
     hold(results, f"{units[fold][0]:.1f} PGU, {ratio(units, fold):.2f} times | {units[fold][1]:.1f}, the note's first "
                   "price")
     hold(results, f"The multiply-add measured {now[name][0]:.1f} PGU, {ratio(now, name):.2f} times M14's")
-    hold(roadmap, f"{one} with one instance a lookup argument; {padded} with every side padded, where the H200 "
-                  f"alone is over 20,000; and {boxes} with boxes")
+    hold(roadmap, f"{one} with one instance a lookup argument; {padded} with every side padded; and {boxes} with "
+                  "boxes: all under 20,000")
     hold(roadmap, f"was over twice M14's, at {ratio(units, name):.2f} times")
     hold(roadmap, f"The fold was {ratio(units, fold):.2f} times the two multiply-adds the note had priced it at")
     hold(roadmap, f"the multiply-add is now {ratio(now, name):.2f} times M14's")
@@ -1568,14 +1577,12 @@ def held(v):
                     f"{min(sp1['padded'][0], sp1['boxes'][0]):.2f} to {max(sp1['padded'][0], sp1['boxes'][0]):.2f} s "
                     "in the forms the slice's code gave before Q35")
     hold(questions, f"the multiples are {one} with one instance a lookup argument (Q25, Q35); {padded} with every "
-                    f"side padded, where the H200 alone is over 20,000; and {boxes} with boxes")
+                    f"side padded; and {boxes} with boxes: all under 20,000")
     # the held sentences say in words which card is over the line in which form; the words follow the figures
     problems = []
-    if not (multiples["padded"][2] > LINE > max(multiples["padded"][:2]) and max(multiples["one"]) < LINE
-            and max(multiples["boxes"]) < LINE):
-        problems.append("the sentences --check holds say that with every side padded the H200 alone is over 20,000 "
-                        f"times, and no card in the other two forms; the figures no longer say so: {one}; {padded}; "
-                        f"{boxes}")
+    if not max(m for ms in multiples.values() for m in ms) < LINE:
+        problems.append("the sentences --check holds say that no card is over 20,000 times in any of the three forms; "
+                        f"the figures no longer say so: {one}; {padded}; {boxes}")
     deciding = ([sci(x) for x in total.values()] + [f"{m:,.0f}" for ms in multiples.values() for m in ms]
                 + [f"{lo:,.0f}", f"{hi:,.0f}"] + [f"{x:.2f} %" for x in need[GOAL]]
                 + [f"{s:.2f} s" for s in sp1["one"][:2]])
@@ -1723,8 +1730,7 @@ def main(argv):
                                             "measured, M12's third machine", sp1, share[model], counts)
     sp1 = small + again["gpt2"]["seconds"]
     est["H200", "gpt2"] = print_estimate(
-        plans["gpt2"], cells["gpt2"], "H200", SERVING_H200["gpt2"],
-        "asserted: the inference-proofs benchmark, release v1.0, 4 Dec 2026; not reproduced", sp1, share["gpt2"],
+        plans["gpt2"], cells["gpt2"], "H200", SERVING_H200["gpt2"], SERVING_H200_SOURCE, sp1, share["gpt2"],
         counts, "; not measured on an H200, the L40S's figure is used")
     _, _, gl = seconds(plans["gpt2"], cells["gpt2"], "L40S", counts)
     _, _, kb = seconds(plans["gpt2"], cells["gpt2"], "L40S", counts, field="kb4")

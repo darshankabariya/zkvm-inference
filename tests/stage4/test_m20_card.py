@@ -26,7 +26,7 @@ import m20_card as m  # noqa: E402
 
 MADE_UP = "MADE UP for tests/stage4/test_m20_card.py: no number here is a measurement\n"
 SERVING_L40S = 0.026459554036458333           # GPU-seconds a reply of GPT-2 124M, M12's third machine (measured)
-SERVING_H200 = 0.010218473472005208           # the benchmark's (asserted)
+SERVING_H200 = 0.013805526826822916           # the benchmark's (asserted), its run of 9 Dec 2026
 SMALLEST_M12 = 1.606                          # SP1's smallest proof on M12's third machine, seconds (measured)
 SMALLEST_LINE = ("RESULT prove prover=cuda kind=compressed mode=checked prompt=4 reply=5 weights_bytes=5944 "
                  "prove_s={seconds} requests=1")

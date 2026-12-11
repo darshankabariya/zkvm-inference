@@ -279,7 +279,7 @@ def serving(word):
     """(GPU-seconds a reply of GPT-2 124M on 512 + 512 tokens, how it is known) on the card."""
     if word == "L40S":
         return M13.machine3()["gpt2"][1], "measured, M12's third machine, another machine with an L40S"
-    return B.SERVING_H200["gpt2"], "asserted: the inference-proofs benchmark, release v1.0, 4 Dec 2026; not reproduced"
+    return B.SERVING_H200["gpt2"], B.SERVING_H200_SOURCE
 
 
 def control(word, small):

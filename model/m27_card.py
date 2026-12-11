@@ -73,6 +73,10 @@ def since_the_start(path):
           f"{x['total']:.3f} s, {x['total'] / gx['total']:.3f} of it; over {which}, {gx['multiple']:,.0f} times then "
           f"and {x['multiple']:,.0f} times now (measured; derived); {control}")
     if word == "H200":
+        old = M20.B.SERVING_H200_BEFORE["gpt2"]
+        print(f"   over the benchmark's serving time before 9 Dec 2026, {old:.6f} GPU-seconds a reply (its run of 4 Dec "
+              f"2026, in bfloat16, replaced by its run of 9 Dec 2026, in 32-bit floats, {x['serving'] / old:.3f} times "
+              f"it): {gx['total'] / old:,.0f} times then and {x['total'] / old:,.0f} times now (derived)")
         both = [any(n == M25.N for n, _ in M25.S.parse(q)[0]) for q in (start_path, path)]
         if all(both):
             b0, b1 = M25.served(start_path)[0], M25.served(path)[0]

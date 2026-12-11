@@ -3898,3 +3898,30 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
   proved on a rented card after its short request on the laptop, as GPT-2 124M's was, and none is run on the laptop's
   CPU. The documents say so where they said that its derived peak did not fit the laptop; the README's bullet on other
   models names Llama 3.2 1B too.
+
+## 12 Dec 2026: the benchmark's serving time of GPT-2 124M on an H200
+
+- **What changed.** On 9 Dec 2026 the inference-proofs benchmark replaced the serving run its multiple for GPT-2 124M
+  divides by: its run of 4 Dec 2026 served the model in bfloat16, 0.010218 GPU-seconds a reply; its run of 9 Dec 2026
+  serves it in 32-bit floats, the precision of its release, 0.013806 (both asserted;
+  `research/evidence/stage4-b-readings.md`, section 4, read at its commit `df031f53`). The new time is 1.351 times
+  the old (derived, `model/m27_card.py`).
+- **What it changes here.** `model/stage4_b.py` holds the new time (`SERVING_H200`, with its source once, which
+  `model/m16_cards.py` and `model/m20_card.py` import) and the old (`SERVING_H200_BEFORE`), from which
+  `model/m27_card.py` derives the replaced multiples. Every multiple over the benchmark's serving time is 1.351 times
+  lower, for that reason alone: M27's 4,812 times (it was 6,501), M26's 5,827 (7,873), M25's 8,085 (10,923), M21's
+  35,186 (47,538); the projections for the H200 too: M16's 2,037 (2,752), section 7's 11,118 (15,021) at the serving
+  run's share, whose share for the goal is now 2.73 % (3.84 %), and 3,960 times (5,350) in the arithmetic of 8 Dec's
+  plan. With every side padded the H200's projection is 18,641 times, under 20,000, where it was over: no figure of
+  section 7 is over 20,000 in any form now, and `model/stage4_b.py --check` holds the sentences that say so. The
+  figures it gave before stand in its `SUPERSEDED`.
+- **What it does not change.** No proof was made again and no time measured again. The multiples over serving
+  measured on the same machine (M25 to M27, in bfloat16) and over the serving time of M12's third machine (the
+  L40S's) are as they were. Serving on the H200s of M25 to M27, in bfloat16, took 0.971 to 0.999 times the
+  benchmark's serving time in 32-bit floats, where it took 1.312 to 1.350 times its run in bfloat16 (derived). The
+  records keep the figures of their dates, and so does this log; `RESULTS.md` keeps its status of 9 Dec 2026
+  unchanged, under a status of 12 Dec 2026.
+- **The documents.** `README.md` (its table, its sentences and the figure of the stages, which `model/figures.py`
+  writes), `INTEGRATION.md`, `RESULTS.md`, `docs/07-stage4-build-b.md`, `docs/05-open-questions.md`,
+  `docs/06-sources.md`, `plan/ROADMAP.md`, `plan/DECISIONS.md`, `CHANGELOG.md`, `release/v0.2.0/NOTES.md` and
+  `CLAUDE.md`; the tests of `model/m16_cards.py` and `model/m20_card.py` hold the new time.

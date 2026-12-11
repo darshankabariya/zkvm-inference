@@ -31,12 +31,14 @@ tuned serving, Gemma 3 270M with build B) and larger models (item 10). Before th
 (milestones M26 and M27): the CPUs' work on GPT-2 124M's full request made shorter, the proof M20's file byte for byte.
 On one rented L40S the request with SP1's part took 67.528 s, 2,552 times the serving time of M12's third machine,
 another machine (derived; M23's run was at 4,045, the control between the two machines 0.953). On one rented H200 it
-took 66.433 s, 4,817 times the serving time measured on the same machine and 6,501 times the benchmark's, which is
-asserted (derived; M25's run was at 8,325 and 10,923). B's stop rule is not met. 1.948 GPU-hours were used, of the
+took 66.433 s, 4,817 times the serving time measured on the same machine and 4,812 times the benchmark's, which is
+asserted (derived; M25's run was at 8,325 and 8,085; until 12 Dec 2026 this file divided by the benchmark's serving time
+of 4 Dec 2026, in bfloat16, which its run of 9 Dec 2026, in 32-bit floats, replaced, and gave 6,501 and 10,923:
+`../RESULTS.md`, the status of 12 Dec 2026). B's stop rule is not met. 1.948 GPU-hours were used, of the
 item's ceiling of 3. Before that, on 8 Dec 2026, item 19 was done (milestone M25), the last of the four items the
 maintainer set that evening: on one rented H200, GPT-2 124M's full request took 111.614 s with SP1's part and a served
 reply 0.013407 GPU-seconds on the same machine, 8,325 times serving (derived), both halves measured; over the
-benchmark's serving time, which is asserted, 10,923 times. With M23's 4,045 times on the L40S, B's stop rule is not met.
+benchmark's serving time, which is asserted, 8,085 times. With M23's 4,045 times on the L40S, B's stop rule is not met.
 1.509 GPU-hours were used for the four items, of the cap of 4. Before that, the same day, item 18 was done (milestone
 M24): the whole request's verifier takes 159,705,017 PGU in SP1's guest with the input rows, in the form of one tree a
 lookup argument at a piece of 2^28, where it took 247,129,191 (derived), and SP1's proof of its run 29.369 s on one L40S
@@ -52,7 +54,7 @@ the card's time goes (16), the work on the CPUs moved onto the card (17), a smal
 measured on an H200 (19); GPT-2 124M only, a cap of 4 GPU-hours for the four together, a ceiling and not a budget
 (`DECISIONS.md`, D-025). Before that, the same day, items 14 and 15 were done (milestones M20 and M21): GPT-2 124M's
 full request was proved with build B on one rented L40S and on one rented H200, the prover's passes on the card, and
-SP1's proof of the guest's run made on each card was verified on the laptop: 16,575 times serving on the L40S and 47,538
+SP1's proof of the guest's run made on each card was verified on the laptop: 16,575 times serving on the L40S and 35,186
 times on the H200, whose serving time is asserted (derived), over the goal of 10,000 times on both; B's stop rule is not
 met, the L40S being under its line of 20,000. Two thirds of each request's time was work on the CPUs. Before that, the
 same day, Q35 was built in the slice (item 12): its lookup argument is one tree where it was 25 instances, M15's exit
@@ -212,9 +214,9 @@ table below prices a full request with the tree's own line (projected;
 The maintainer decided the same day that item 14 builds the first form, and that D-024's line does not stop items 14
 and 15: the gas is recorded with its form (`DECISIONS.md`, D-025). The estimate, at the serving run's share of the
 card's peak rates, which is an assumption (projected), is in no form over 20,000 times serving on both cards (GPT-2
-124M and Gemma 3 270M on the L40S, GPT-2 124M on the H200): 8,246, 7,359 and 15,021 times with one instance a lookup
-argument; 13,934, 9,386 and 25,185 times with every side padded, where the H200 alone is over 20,000; and 9,351, 8,273
-and 17,882 times with boxes. Not decided: Q26, Q31, Q33, Q36, and what is left of Q34 and Q35.
+124M and Gemma 3 270M on the L40S, GPT-2 124M on the H200): 8,246, 7,359 and 11,118 times with one instance a lookup
+argument; 13,934, 9,386 and 18,641 times with every side padded; and 9,351, 8,273 and 13,235 times with boxes: all under
+20,000. Not decided: Q26, Q31, Q33, Q36, and what is left of Q34 and Q35.
 - *Goal:* one matrix product and one lookup at GPT-2 124M's shapes, proved on a CPU by a prover of this project and
   verified in SP1's guest, with SP1 as released.
 - *Exit test:* set exactly by item 9's note ([`docs/07-stage4-build-b.md`](../docs/07-stage4-build-b.md), section
@@ -231,8 +233,9 @@ every pass was timed; SP1's smallest compressed proof took 1.788 s on the L40S, 
 machine (the control), and 2.669 s on the H200 (Q28). From those times, GPT-2 124M's full request is projected at
 1,117 times serving on the L40S and 2,760 times on the H200 with the lookup arguments of one instance each, and at
 1,834 and 2,248 times on the L40S and 4,461 and 5,689 times on the H200 in the two forms the slice's code gave (every
-side padded; with boxes). Since Q35 the script gives 1,114 and 2,752 times with one instance each, and up to 2,219 and
-5,613 times in those forms, with SP1's part derived from the slice's stages after it. The work the bench does not
+side padded; with boxes). Since Q35, and over the benchmark's serving time of 9 Dec 2026, the script gives 1,114 and
+2,037 times with one instance each, and up to 2,219 and
+4,154 times in those forms, with SP1's part derived from the slice's stages after it. The work the bench does not
 time, the witness's other operations and the lookups' bytes, stays at the serving run's share of the card's peak
 rates, an assumption and not a bound. SP1's own part is about half of each total, most of it the verifier's gas, so
 the verifier weighs as much as the passes. No full
@@ -339,7 +342,7 @@ with milestone M20 ([`research/runs/M20-card.md`](../research/runs/M20-card.md),
 **15. Build B measured on the benchmark's card** (D-024, "Cards"; set by the maintainer on 8 Dec 2026). **Done, 8 Dec
 2026**, with milestone M21 ([`research/runs/M21-card.md`](../research/runs/M21-card.md), `python3 -I model/m20_card.py`):
 GPT-2 124M's full request proved with M20's code on one rented H200, the prover bound to 15 CPUs, in 444.427 s, and
-SP1's compressed proof of the guest's run made on the card in 41.334 s and VERIFIED on the laptop (measured); 47,538
+SP1's compressed proof of the guest's run made on the card in 41.334 s and VERIFIED on the laptop (measured); 35,186
 times the benchmark's serving time of a reply on an H200, which is asserted and has no control here (derived): over
 B's line on this card, while B's stop rule is not met, the L40S of M20 being under it. The tensor proof is the L40S's,
 byte for byte. 68.1 % of the request's time was work on the CPUs. 0.786 GPU-hours on three machines, 1.758 with
@@ -419,7 +422,7 @@ rented H200, the full request proved with the build of items 17 and 18, the prov
 and SP1's compressed proof of the guest's run made on the card in 27.793 s and VERIFIED on the laptop (measured);
 then GPT-2 124M served on the same card as `research/runs/serving-time.md` served it, 0.013407 GPU-seconds a reply
 (derived from the timed runs). The multiple is 8,325 times serving, both halves measured on one machine (derived).
-Over the benchmark's serving time, asserted, it is 10,923 times; M21's run was at 47,538. The serving set-up is
+Over the benchmark's serving time, asserted, it is 8,085 times; M21's run was at 35,186. The serving set-up is
 untuned and did not fill the card. The tensor proof is M20's, byte for byte. 0.634 GPU-hours (derived); 1.509 for
 items 16 to 19 together, of the cap of 4.
 - *Goal:* the H200's multiple with a serving time measured on the same machine and a control, where M21's divides
@@ -441,7 +444,7 @@ their columns a run at a time, their memory taken as zeros (M27). On one rented 
 SP1's step 30.107 s: 67.528 s, 2,552 times the serving time of M12's third machine (derived; M23's run, on another
 machine, 107.025 s and 4,045 times, the control 0.953). On one rented H200 the request took 40.422 s and SP1's step
 26.011 s: 66.433 s, 4,817 times the serving time measured on the same machine, 0.013791 GPU-seconds a reply, and
-6,501 times the benchmark's, asserted (derived; M25's run, on another machine, 111.614 s, 8,325 and 10,923 times,
+4,812 times the benchmark's, asserted (derived; M25's run, on another machine, 111.614 s, 8,325 and 8,085 times,
 the control 1.034). The serving set-up is untuned and did not fill the card. The tensor proof is M20's, byte for
 byte, and no guest program changed. The products' sumchecks were not changed. 1.948 GPU-hours (derived), of the
 ceiling of 3.

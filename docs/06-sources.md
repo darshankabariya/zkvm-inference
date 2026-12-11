@@ -310,9 +310,10 @@ sources.
   footnote) and the H100 whitepaper V1.04, Table 1. Asserted. The H200's datasheet prints its tensor-core rates
   with sparsity only; `model/stage4_b.py` takes half, as the H100 whitepaper prints for the H100, which is an
   inference.
-- The serving time of GPT-2 124M on one H200: the inference-proofs benchmark, release v1.0 (data through
-  4 Dec 2026), https://github.com/ai-verification-observatory/inference-proofs at commit `5063f86d`,
-  `web/app/data/view.json`. Asserted by the benchmark; not reproduced.
+- The serving time of GPT-2 124M on one H200: the inference-proofs benchmark, release v1.0, its run of 9 Dec 2026,
+  https://github.com/ai-verification-observatory/inference-proofs at commit `df031f53` (read 12 Dec 2026),
+  `web/app/data/view.json`; until 12 Dec 2026 this repository used its run of 4 Dec 2026, read at commit
+  `5063f86d`. Asserted by the benchmark; not reproduced.
 
 ## OpenVM
 
