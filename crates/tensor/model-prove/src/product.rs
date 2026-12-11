@@ -104,9 +104,9 @@ pub fn bind(circ: &Circuit<tensor_model::kinds::Kind>, o: &Opd, k: u32, nb: u32,
 }
 
 /// The values of the live boxes `boxes` of `col` at the column's point `x`: each box's segment at its own
-/// variables.
+/// variables (made from the weights file, one at a time, where `R` is read from it: milestone M30).
 pub fn box_values(col: &Col, boxes: &[usize], x: &[Gl2], rd: &Reader) -> Vec<Gl2> {
-    boxes.iter().map(|&b| mle(rd.seg(col.boxes[b].seg), &col.box_point(b, x))).collect()
+    boxes.iter().map(|&b| mle(&rd.seg_values(col.boxes[b].seg), &col.box_point(b, x))).collect()
 }
 
 /// The sumcheck of product `prod` whose output is claimed `y` at `out`. Writes its rounds and its operands'

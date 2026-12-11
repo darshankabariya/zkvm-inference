@@ -115,6 +115,14 @@ name = "intgpt2-model"
 version = "0.1.0"
 
 [[package]]
+name = "intllama3-model"
+version = "0.1.0"
+dependencies = [
+ "intgemma3-model",
+ "intgpt2-model",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -164,6 +172,7 @@ dependencies = [
  "cc",
  "intgemma3-model",
  "intgpt2-model",
+ "intllama3-model",
  "tensor-full",
  "tensor-model",
  "tensor-model-prove",
@@ -194,6 +203,7 @@ version = "0.1.0"
 dependencies = [
  "intgemma3-model",
  "intgpt2-model",
+ "intllama3-model",
  "libc",
  "rayon",
  "sha2",

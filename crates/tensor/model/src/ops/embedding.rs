@@ -77,7 +77,7 @@ pub fn r_domains(cx: &mut Rx) {
     i.extend(of(&cx.cols[cx.at.emb_row], head::G, ROW, &scalar));
     i.push(Src::W(cx.w.emb_b, span(0, cx.dl)));
     let inside = cx.below(0, cx.s.d);
-    cx.add("embed", cx.el, 5, Kind::GEmbed, i, inside);
+    cx.add("embed", cx.el, 5, Kind::GEmbed { res: cx.s.res_max() }, i, inside);
 }
 
 /// The residual stream after the embedding.
@@ -85,14 +85,17 @@ pub fn r_stream(cx: &Rx) -> Stream {
     (cx.cols[cx.at.embed][emb::E0], cx.cols[cx.at.embed][emb::E1])
 }
 
+/// The embedding's two products: the token's row of `HEAD_W` (Llama 3's `EMB_W` where it is not tied, milestone
+/// M30) and its `EMB_M`.
 pub fn r_products(cx: &mut Rx) {
     let (dl, el, vl) = (cx.dl, cx.el, cx.vl);
+    let e = if cx.s.tied() { cx.w.head_w } else { cx.w.emb_w };
     let one_hot_in = Opd::Pub { p: Pub::OneHot { list: List::Input, v_log: vl }, slots: cat_s(&[slots_s(0, vl), slots_o(dl, el)]) };
     cx.products.push(Product {
         dom: cx.at.embed,
         k: vl,
         batch: Vec::new(),
-        a: opd(&[(Ref::W(cx.w.head_w), 1)], 0, cat_s(&[slots_o(0, dl), slots_s(0, vl)])),
+        a: opd(&[(Ref::W(e), 1)], 0, cat_s(&[slots_o(0, dl), slots_s(0, vl)])),
         b: one_hot_in.clone(),
     });
     cx.products.push(Product { dom: cx.at.embed, k: vl, batch: Vec::new(), a: opd(&[(Ref::W(cx.w.emb_m), 1)], 0, slots_s(0, vl)), b: one_hot_in });

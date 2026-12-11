@@ -139,6 +139,29 @@ pub fn mproj_product(cx: &mut Cx, l: usize) {
 // The decoders with rotated queries and keys (milestone M29, `crate::rotary`): no biases; `ATTN_W`, `ATTN_M`, `FC_W`
 // and `FC_M` split into their parts in `R`; a head's entries `(i, b)`.
 
+/// Llama 3's queries (with `keys`, its keys) before their rotation (milestone M30, `SPEC-0005`, 4.7, step 3), at
+/// `(i, b, t, h)` (`(i, b, t, g)`): product 1's part requantised by `ATTN_M`'s part (a view at the domain's
+/// indices, [`r_views`]) with the shift of `n1 rows`, and clamped to the queries' bound: tensor-full's `Qkv`
+/// without a bias, the value stored plus its bound, which the rotation takes off ([`super::rotation`]).
+pub fn r_qk_cols(cx: &mut Rx, d: &mut [usize], keys: bool) {
+    let (n_h, nl, de) = if keys { (cx.s.kv_heads, cx.gl, rd::K) } else { (cx.s.heads, cx.hl, rd::Q) };
+    let (ci, lt) = (cx.ci, cx.lt);
+    d[de] = cx.dom(rd::NAMES[de], ci + lt + nl, &[Side::of(0, cx.s.half()), Side::of(ci + lt, n_h)], qkv::COLS);
+}
+
+pub fn r_qk_domain(cx: &mut Rx, l: usize, keys: bool) {
+    let (n_h, nl, de) = if keys { (cx.s.kv_heads, cx.gl, rd::K) } else { (cx.s.heads, cx.hl, rd::Q) };
+    let p = cx.at.bprod[l];
+    let (py, pm) = if keys { (p[rp::K], p[rp::MK]) } else { (p[rp::Q], p[rp::MQ]) };
+    let (ci, lt) = (cx.ci, cx.lt);
+    let n = ci + lt + nl;
+    let mut i = own(cx.c(l, de), n);
+    i.extend([Src::Y(py), Src::Y(pm), Src::P(Pub::Zero, Vec::new())]);
+    i.extend(of(cx.c(l, rd::N1R), qrow::GN, ROW, &span(ci, ci + lt)));
+    let inside = cx.in_heads(ci + lt, n_h);
+    cx.add(rd::NAMES[de], n, 6, Kind::B(fb::Kind::Qkv { bound: cx.s.qk_max() }), i, inside);
+}
+
 /// Block `l`'s values: product 1's third part requantised and clamped to `V_MAX`, at `(i, b, g, t)`.
 pub fn r_v_cols(cx: &mut Rx, d: &mut [usize]) {
     let (ci, gl, lt) = (cx.ci, cx.gl, cx.lt);

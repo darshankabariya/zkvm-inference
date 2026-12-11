@@ -5,11 +5,12 @@
 # The run (scripts/m20-gpu.sh): the script; the decision about the card (scripts/m5-gpu-setup.sh --decide, with the
 # file it sources); what cargo reads to build the command `tensor` with the card's passes (crates/tensor-host, and
 # crates/tensor-card, whose cuda/card.cu nvcc builds) and to run the card's check (crates/tensor-card's tests, with
-# the synthetic models, of GPT-2 and since milestone M29 of Gemma 3's integers, and the request of 16 + 16 tokens they
-# read): the crates they depend on (crates/gemma3 since M29), with the files of the targets their manifests declare,
+# the synthetic models, of GPT-2, since milestone M29 of Gemma 3's integers and since M30 of Llama 3's, and the request
+# of 16 + 16 tokens they read): the crates they depend on (crates/gemma3 since M29, crates/llama3 since M30), with the
+# files of the targets their manifests declare,
 # which cargo looks for even when it builds none of them, with crates/claim, which crates/tensor/model-prove's tests
 # use and whose manifest cargo reads with the workspace's, the top-level manifest whose [workspace.package]
-# crates/model, crates/gemma3 and crates/claim inherit, and the folders of the three guest programs, whose manifests
+# crates/model, crates/gemma3, crates/llama3 and crates/claim inherit, and the folders of the three guest programs, whose manifests
 # SP1's build reads even when it builds no program (SP1_SKIP_PROGRAM_BUILD); the full request; GPT-2 124M's
 # description, which the command reads and the guest commits the SHA-256 of (milestone M28); and the licences.
 M20_PATHS=(
@@ -21,6 +22,8 @@ M20_PATHS=(
   crates/model/src
   crates/gemma3/Cargo.toml
   crates/gemma3/src
+  crates/llama3/Cargo.toml
+  crates/llama3/src
   crates/claim/Cargo.toml
   crates/claim/src
   crates/tensor/Cargo.toml
@@ -59,6 +62,9 @@ M20_PATHS=(
   tests/fixtures/gemma3-synth-a.bin
   tests/fixtures/gemma3-synth-b.bin
   tests/fixtures/gemma3-synth-c.bin
+  tests/fixtures/llama3-synth-a.bin
+  tests/fixtures/llama3-synth-b.bin
+  tests/fixtures/llama3-synth-c.bin
   tests/requests/gpt2-16x16.txt
   tests/requests/gpt2-512x512.txt
   descriptions/gpt2-124m.txt

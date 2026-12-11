@@ -1,0 +1,7 @@
+# A request: the first 16 tokens of sequence p01 of tests/prompts/llama3.prompts.tokens.txt as the prompt,
+# and the greedy reply of 16 tokens that the integer model with this commitment
+# writes to them. Made by: tensor model-request (crates/tensor-host).
+commitment f028c2530e9bf87070bbf712f735f8e43b95c08b9f74c86e6d544aca18ce0906
+semantics intllama3-v1
+prompt 128000 791 52650 2163 279 13218 520 39493 11 323 86604 14980 520 279 13881 449
+reply 1077 11977 48135 11 10307 279 3090 13 578 7160 574 1120 7314 311 10205 11

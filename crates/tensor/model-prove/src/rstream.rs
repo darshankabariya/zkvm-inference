@@ -25,6 +25,7 @@ use tensor_verify::layout::Layout;
 use tensor_verify::sponge::{Digest, Perm16};
 
 use crate::commit::{commit, Columns, Com};
+use crate::store::FromFile;
 use crate::witness::{described, fill_part, r_columns, Values};
 use intgemma3_model::Model as GModel;
 use intgpt2_model::Model as IntModel;
@@ -73,9 +74,12 @@ impl Drop for Mapped {
     }
 }
 
-/// The columns of `R`'s commitment, each made from the weights file when it is taken.
+/// The columns of `R`'s commitment, each made from the weights file when it is taken; since milestone M30 also
+/// `R`'s values for a request's proof ([`FromFile`]).
 pub struct FileCols<'a> {
     lay: Layout<usize>,
+    /// Each segment's entries, 2^this.
+    logs: Vec<u32>,
     /// Each column's pieces: the segment, its first entry in the column, where it goes, how many.
     by_col: Vec<Vec<(usize, usize, usize, usize)>>,
     /// Each segment's array (a column of `R`) and box.
@@ -83,6 +87,9 @@ pub struct FileCols<'a> {
     wcols: Vec<Col>,
     vals: Vec<Values<'a>>,
     after: Option<&'a (dyn Fn() + Sync)>,
+    /// Values of `R` changed in the prover's values but not in the file, for a tamper case (milestone M30): each
+    /// (array, index, segment, entry, value).
+    over: Vec<(usize, usize, usize, usize, Gl)>,
 }
 
 impl<'a> FileCols<'a> {
@@ -117,7 +124,39 @@ impl<'a> FileCols<'a> {
                 from += n;
             }
         }
-        FileCols { lay, by_col, of_seg, wcols, vals, after }
+        let logs = wsegs.iter().map(|g| g.log).collect();
+        FileCols { lay, logs, by_col, of_seg, wcols, vals, after, over: Vec::new() }
+    }
+
+    /// Sets array `c`'s value at index `i` (segment `s`, entry `k`) in the prover's values, not in the file, for a
+    /// tamper case; the file's value again takes the change back. Returns the value before.
+    pub fn set(&mut self, c: usize, i: usize, s: usize, k: usize, v: Gl) -> Gl {
+        let old = self.value(c, i);
+        self.over.retain(|o| (o.0, o.1) != (c, i));
+        if v != (self.vals[c])(i) {
+            self.over.push((c, i, s, k, v));
+        }
+        old
+    }
+}
+
+impl FromFile for FileCols<'_> {
+    fn value(&self, c: usize, i: usize) -> Gl {
+        if !self.over.is_empty() {
+            if let Some(o) = self.over.iter().find(|o| (o.0, o.1) == (c, i)) {
+                return o.4;
+            }
+        }
+        (self.vals[c])(i)
+    }
+    fn segment(&self, s: usize) -> Vec<Gl> {
+        let (a, b) = self.of_seg[s];
+        let mut out = vec![Gl::ZERO; 1usize << self.logs[s]];
+        fill_part(&self.wcols[a].boxes[b], 0, &mut out, &self.vals[a]);
+        for o in self.over.iter().filter(|o| o.2 == s) {
+            out[o.3] = o.4;
+        }
+        out
     }
 }
 
@@ -136,6 +175,9 @@ impl Columns for FileCols<'_> {
         for &(s, from, at, n) in &self.by_col[c] {
             let (a, b) = self.of_seg[s];
             fill_part(&self.wcols[a].boxes[b], from, &mut out[at..at + n], &self.vals[a]);
+            for o in self.over.iter().filter(|o| o.2 == s && (from..from + n).contains(&o.3)) {
+                out[at + o.3 - from] = o.4;
+            }
         }
         if let Some(after) = self.after {
             after();
@@ -145,7 +187,8 @@ impl Columns for FileCols<'_> {
 }
 
 /// `R` committed from the weights file at `path`, by streaming, for the model of the description `desc`; also
-/// the file's SHA-256 `H`. The file's magic says its integers: GPT-2's, or Gemma 3's (milestone M29).
+/// the file's SHA-256 `H`. The file's magic says its integers: GPT-2's, Gemma 3's (milestone M29) or Llama 3's
+/// (milestone M30).
 pub fn commit_streamed<P: Perm16 + Default>(path: &std::path::Path, desc: &[u8]) -> Result<(Com, [u8; 32]), String> {
     let map = Mapped::open(path)?;
     let bytes = map.bytes();
@@ -155,7 +198,14 @@ pub fn commit_streamed<P: Perm16 + Default>(path: &std::path::Path, desc: &[u8])
     if crate::rotary::is_gemma3(bytes) {
         let gm = GModel::new(bytes).map_err(|e| format!("the weights file: {e:?}"))?;
         let s = crate::rotary::described(desc, &gm.w)?;
-        let (wsegs, wcols, _, vals) = crate::rotary::r_columns(bytes, &gm, &s)?;
+        let (wsegs, wcols, _, vals) = crate::rotary::r_columns(bytes, &crate::rotary::RW::gemma3(&gm.w), &s)?;
+        let src = FileCols::of(wsegs, wcols, vals, Some(&give_back));
+        return Ok((commit::<P>(&src), h));
+    }
+    if crate::rotary::is_llama3(bytes) {
+        let lm = intllama3_model::Model::new(bytes).map_err(|e| format!("the weights file: {e:?}"))?;
+        let s = crate::rotary::described_llama(desc, &lm.w)?;
+        let (wsegs, wcols, _, vals) = crate::rotary::r_columns(bytes, &crate::rotary::RW::llama3(&lm.w), &s)?;
         let src = FileCols::of(wsegs, wcols, vals, Some(&give_back));
         return Ok((commit::<P>(&src), h));
     }

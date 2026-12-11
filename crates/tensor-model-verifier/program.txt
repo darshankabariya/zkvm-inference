@@ -1,14 +1,15 @@
 # The guest program that an accepted proof must be about: build B's verifier of a whole request,
 # crates/tensor-model-guest (crates/tensor-model-verifier/src/program.rs), one program for every model a
-# description names, of GPT-2's template and, since milestone M29 (11 Dec 2026), of the rotated decoders' with
-# Gemma 3's operations. M28's program is at commit 72f5df1; M27's, recorded on 9 Dec 2026, at commit a7ec9be.
+# description names, of GPT-2's template and of the rotated decoders', in Gemma 3's form (milestone M29) and,
+# since milestone M30 (11 Dec 2026), in Llama 3's. M29's program is at commit 65cc899, M28's at 72f5df1;
+# M27's, recorded on 9 Dec 2026, at commit a7ec9be.
 # elf_bytes, elf_sha256: its ELF file, programs/tensor-model-guest, as `tensor model-program` prints them.
 # vkey_hash: SP1's hash of the program's verifying key, eight field elements in hexadecimal;
 # vkey_bytes32: the same hash as SP1's own tools print it (`tensor model-program`, vkey=).
 # crates/tensor-host/tests/program.rs requires this file to be what that build gives.
 sp1 6.10.0
 circuit v6.1.0
-elf_bytes 1584264
-elf_sha256 820f66f220b2e8094e8c4c1fec96a0be58e1df81a42a5222ce8206d3893b9a8a
-vkey_hash 52c4f5e3 68d7569a 13a0434f 48a90600 0e40b8af 642d067b 10b39ff0 18c71b7a
-vkey_bytes32 0x00a589ebc7a35d5a689d021a7c8a906001c81715f90b419ec859cff818c71b7a
+elf_bytes 1605136
+elf_sha256 9649134417595960bc97bd7bf4c325bb5b8a55b0fe60ff953bbc9a6d37c53e6c
+vkey_hash 2e7b7d29 5d36d58b 6edd7efe 6bb3ffdb 2529414b 2a4996ad 535afcd5 19e1ce56
+vkey_bytes32 0x005cf6fa5374db562f76ebf7f6bb3ffdb4a528296a9265ab69ad7e6a99e1ce56

@@ -18,8 +18,8 @@ its `R`, which the claim carries, and its description, whose SHA-256 is the thir
 |---|---|---|---|---|---|
 | `gpt2-124m.txt` | GPT-2 124M | `openai-community/gpt2`, `607a30d` | 729 | `0f71adab…e426` | none: this build proves it |
 | `gemma-3-270m.txt` | Gemma 3 270M | `google/gemma-3-270m`, `9b0cfec` | 987 | `fee30044…80c7` | none since milestone M29: this build proves it, by the template of the rotated decoders |
-| `llama-3.2-1b.txt` | Llama 3.2 1B | `unsloth/Llama-3.2-1B` (an ungated copy of Meta's), `9535bd9` | 933 | `6d50c01b…c6a5` | RMSNorm, rotation, gated MLP |
-| `llama-3.1-8b.txt` | Llama 3.1 8B | `unsloth/Llama-3.1-8B` (an ungated copy of Meta's), `3f0d51f` | 936 | `b58730f6…3b26` | RMSNorm, rotation, gated MLP |
+| `llama-3.2-1b.txt` | Llama 3.2 1B | `meta-llama/Llama-3.2-1B`, `4e20de3` | 932 | `4bbb8c64…9866` | none since milestone M30: the template of the rotated decoders, in Llama 3's form |
+| `llama-3.1-8b.txt` | Llama 3.1 8B | `meta-llama/Llama-3.1-8B`, `d04e592` | 935 | `236127e3…cf6d` | none since milestone M30: the template of the rotated decoders, in Llama 3's form |
 
 Each file's comments give the full commit of its source; `shasum -a 256 descriptions/*.txt` gives the full SHA-256.
 The guest of this build refuses the two it does not prove: they have no integer semantics (`semantics none`), and the

@@ -13,7 +13,7 @@ use intgpt2_model::Direct;
 use tensor_model::circuit::PIECE_MAX;
 use tensor_model::claim::Claim;
 use tensor_model::desc::rotary_text;
-use tensor_model::rotary::{Model as RModel, Sizes, SEMANTICS};
+use tensor_model::rotary::{Form, Model as RModel, Sizes, SEMANTICS};
 use tensor_model::verify::{digest_bytes, verify_described};
 use tensor_model_prove::prover::{commit_r, prove, Params, Proof};
 use tensor_model_prove::rotary::{prepare, prepare_in, tables_of};
@@ -45,6 +45,7 @@ fn sizes_of(gm: &Model) -> Sizes {
         gelu_log: c.n_gelu.trailing_zeros(),
         window: c.window,
         local,
+        form: Form::Gemma3,
     }
 }
 

@@ -43,12 +43,12 @@ enum KindId : u32 {
     K_EXC = 11,
     K_EMBED = 12,
     K_LOGITS = 13,
-    K_GEMBED = 14,
+    K_GEMBED = 14,     // a = the residual's bound
     K_NORMROW = 15,    // a = n, bits
     K_STATROW = 16,    // a = n
-    K_NORMEL = 17,     // bits
+    K_NORMEL = 17,     // bits, a = the residual's bound
     K_QKPRE = 18,
-    K_ROT = 19,        // a = bound, b = window, bits = the block's LOCAL
+    K_ROT = 19,        // a = bound, b = window, c = the input's offset, bits = the block's LOCAL
     K_POSTRESID = 20,
     K_GATED = 21,      // bits, a = half_gelu
 };
@@ -58,6 +58,7 @@ struct Kind {
     u32 bits;
     u64 a;
     u64 b;
+    u64 c;
 };
 
 // SPEC-0003's constants, as block.rs has them.
@@ -701,7 +702,7 @@ ZK_HD void terms(const Kind& kd, const Gl2* v, T& t) {
         case K_GEMBED: {  // tensor_model::kinds::emb, with `EMB_B[j]` at BIAS, the place of WPE
             const u32 U = 0, E0 = 5, F = 9, Y1 = 10, Y2 = 11, C = 12, G = 13, BIAS = 26;
             Gl2 e = round(t, v + U, v + G, v[Y1] * v[Y2] * v[C]).out;
-            clamp_wide(t, e + v[BIAS], v + E0, v[F], g::RES_MAX);
+            clamp_wide(t, e + v[BIAS], v + E0, v[F], kd.a);
             break;
         }
         case K_NORMROW: {  // tensor_model::kinds::nrow: Quantise's row (qrow), then RMSNorm's (rms) from RMS
@@ -718,7 +719,7 @@ ZK_HD void terms(const Kind& kd, const Gl2* v, T& t) {
         case K_NORMEL: {  // tensor_model::kinds::nel
             const u32 DSQ = 0, U1 = 1, U2 = 6, UQ = 11, CELL = 16, F = 17, MARK = 18, MV = 19, X0 = 20, X1 = 21,
                       INV = 22, GL = 23, GQ = 36, GAIN = 49;
-            Gl2 x = v[X0] + c(1ull << 16) * v[X1] - c(g::RES_MAX);
+            Gl2 x = v[X0] + c(1ull << 16) * v[X1] - c(kd.a);
             t.rel(v[DSQ] - x * x);
             Gl2 o = rms_el(t, v, x, U1, U2, GL, v[INV], v[GAIN]);
             quantise(t, o, v + UQ, v + GQ, v[CELL], v[F], v[MARK], v[MV], kd.bits);
@@ -738,8 +739,8 @@ ZK_HD void terms(const Kind& kd, const Gl2* v, T& t) {
             const u32 U = 0, QV = 5, F = 6, OLO = 7, OHI = 8, COS = 9, SIN = 10, LO = 11, GS = 12, LOCAL = 25,
                       WINDOW = 26;
             u64 bound = kd.a;
-            // The first half o[i] C - o[half + i] S, the second o[half + i] C + o[i] S.
-            Gl2 a = v[OLO], b = v[OHI], cs = v[COS], sn = v[SIN], lo = v[LO];
+            // The first half o[i] C - o[half + i] S, the second o[half + i] C + o[i] S, o the input less its offset.
+            Gl2 a = v[OLO] - c(kd.c), b = v[OHI] - c(kd.c), cs = v[COS], sn = v[SIN], lo = v[LO];
             Gl2 first = a * cs - b * sn;
             Gl2 second = b * cs + a * sn;
             Gl2 r = round(t, v + U, v + GS, lo * first + (one() - lo) * second).out;

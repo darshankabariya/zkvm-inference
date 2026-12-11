@@ -32,6 +32,8 @@ tensor-verify = { path = "../tensor/verify", features = ["stand-in"] }
 intgpt2-model = { path = "../model" }
 # The integer Gemma 3 of SPEC-0004 (milestone M29): the synthetic models' sizes and their requests' greedy replies.
 intgemma3-model = { path = "../gemma3" }
+# The integer Llama 3 of SPEC-0005 (milestone M30): the synthetic models' sizes and their requests' greedy replies.
+intllama3-model = { path = "../llama3" }
 
 [features]
 # The card's build of the table (cuda/card.cu), by NVIDIA's compiler: on a rented machine only.

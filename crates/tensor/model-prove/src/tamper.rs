@@ -12,11 +12,12 @@
 //!
 //! The cases of the proof, the claim and the description are made the same way for every template ([`common`]);
 //! those of a witness's change are each template's own: GPT-2's ([`cases`], [`MODULES`]) and the rotated
-//! decoders' of milestone M29 ([`rotary_cases`], [`ROTARY_MODULES`]), each case of one module of the operation
-//! library.
+//! decoders' of milestone M29 ([`rotary_cases`], [`ROTARY_MODULES`]) and of its form for Llama 3 of milestone M30
+//! ([`llama_cases`], [`LLAMA_MODULES`]), each case of one module of the operation library.
 //!
 //! A refused case shows that this change was refused, and nothing about changes that were not tried.
 use intgemma3_model::Model as GModel;
+use intllama3_model::Model as LModel;
 use intgpt2_model::Model as IntModel;
 use tensor_full::block::{ln, mlp, prod, qkv, qrow, resid, scores, S_MAX};
 use tensor_full::circuit::Table;
@@ -27,7 +28,7 @@ use tensor_model::kinds::{emb, gated as gk, logits, nel, post, qk as qkk, rot as
 use tensor_model::rotary::{rd as rbd, rp as rprod, Model as RModel};
 use tensor_model::verify::{
     digest_bytes, BALANCE_MSG, CUT_MSG, CUT_ROUND_MSG, DENOMINATOR_MSG, GKR_LAYER_MSG, GKR_ROUND_MSG, LEAF_MSG, ONE_MSG,
-    PIECE_MSG, PRODUCT_MSG, PRODUCT_ROUND_MSG, QUERIES_MSG, SEMANTICS_MSG, SEMANTICS_ROTARY_MSG, SHAPE_MSG, SIZES_MSG,
+    PIECE_MSG, PRODUCT_MSG, PRODUCT_ROUND_MSG, QUERIES_MSG, SEMANTICS_LLAMA_MSG, SEMANTICS_MSG, SEMANTICS_ROTARY_MSG, SHAPE_MSG, SIZES_MSG,
     TOKEN_MSG, VERSION_MSG, ZERO_MSG, ZERO_ROUND_MSG,
 };
 use tensor_verify::field::{Gl, G};
@@ -37,6 +38,7 @@ use tensor_verify::verifier::{REQUEST_MSGS, WEIGHTS_MSGS};
 
 use crate::commit::Com;
 use crate::prover::{prove, Params, Proof, Tables};
+use crate::rotary::RW;
 use crate::witness::{recount, Prepared, RData, Statement};
 
 /// The verifier of the whole model, as the guest names it.
@@ -93,10 +95,35 @@ pub const ROTARY_MODULES: [(&str, &str); 21] = [
     ("count", "the tables"),
 ];
 
-/// A case's module ([`MODULES`], [`ROTARY_MODULES`]), or what else it checks: the proof's form, the claim and the
-/// description.
+/// The cases of a witness's change of the rotated decoders' template in Llama 3's form (milestone M30), and the
+/// module each is of: Gemma 3's but for the norm of the queries, the window and the norm after a half block, which
+/// Llama 3 does not have, and with a case of its queries' clamp, "query", in the place of "query norm".
+pub const LLAMA_MODULES: [(&str, &str); 19] = [
+    ("embedding", "embedding"),
+    ("token's multiplier", "embedding"),
+    ("RMSNorm", "rmsnorm"),
+    ("norm's shift", "rmsnorm"),
+    ("query", "linear"),
+    ("rotation", "rotation"),
+    ("weight", "attention"),
+    ("later", "attention"),
+    ("product output", "linear"),
+    ("range", "linear"),
+    ("residual", "residual"),
+    ("gated", "gated"),
+    ("gate's lookup", "gated"),
+    ("last block", "residual"),
+    ("logit", "head"),
+    ("reply", "head"),
+    ("GELU", "the tables"),
+    ("exception", "the tables"),
+    ("count", "the tables"),
+];
+
+/// A case's module ([`MODULES`], [`ROTARY_MODULES`], [`LLAMA_MODULES`]), or what else it checks: the proof's form,
+/// the claim and the description.
 pub fn module_of(name: &str) -> &'static str {
-    match MODULES.iter().chain(ROTARY_MODULES.iter()).find(|(n, _)| *n == name) {
+    match MODULES.iter().chain(ROTARY_MODULES.iter()).chain(LLAMA_MODULES.iter()).find(|(n, _)| *n == name) {
         Some((_, m)) => m,
         None if CLAIM_CASES.contains(&name) => "the claim",
         None if DESCRIPTION_CASES.contains(&name) => "the description",
@@ -138,6 +165,15 @@ pub const ROTARY_COMMON: Common = Common {
     semantics: b"intgemma3-v2",
     semantics_change: "the semantics identifier intgemma3-v2",
     semantics_msg: SEMANTICS_ROTARY_MSG,
+    unbuilt: ("norm", "layernorm", "LayerNorm for RMSNorm in the description", UNBUILT_ROTARY_MSG),
+};
+
+/// Llama 3's form of the rotated decoders' ([`llama_cases`], milestone M30): a description of LayerNorm is refused
+/// as the rotated decoders' is.
+pub const LLAMA_COMMON: Common = Common {
+    semantics: b"intllama3-v2",
+    semantics_change: "the semantics identifier intllama3-v2",
+    semantics_msg: SEMANTICS_LLAMA_MSG,
     unbuilt: ("norm", "layernorm", "LayerNorm for RMSNorm in the description", UNBUILT_ROTARY_MSG),
 };
 
@@ -212,6 +248,7 @@ fn bump(words: &mut [u64], at: usize) {
 struct Journal {
     cells: Vec<(usize, usize, Gl)>,
     ys: Vec<(usize, usize, Gl)>,
+    /// `R`'s values changed: each array, index and value before.
     r: Vec<(usize, usize, Gl)>,
     counts: Vec<(usize, Vec<Gl>)>,
     reply: Option<Vec<u32>>,
@@ -263,8 +300,8 @@ fn undo<M>(p: &mut Prepared<M>, rd: &mut RData, j: Journal) {
     for (prod, at, v) in j.ys.into_iter().rev() {
         p.y.seg_mut(prod)[at] = v;
     }
-    for (s, k, v) in j.r.into_iter().rev() {
-        rd.laid.seg_mut(s)[k] = v;
+    for (c, i, v) in j.r.into_iter().rev() {
+        rd.r_set(c, i, v);
     }
     if let Some(reply) = j.reply {
         p.reply = reply;
@@ -315,6 +352,19 @@ impl<'a> Maker<'a> {
         let c = claim_of(p, &self.r);
         undo(p, rd, j);
         self.out.push(Case { name, change, expect, file, claim: c, words: proof.words, witness, desc: None });
+    }
+
+    /// [`Maker::case`] of a change whose first broken check depends on the request's values (milestone M30): the
+    /// verifier checks the lookup arguments before the zero-checks, so the case is expected refused by the lookup
+    /// argument where the witness's own check finds a lookup that names no row of its table, by the zero-check
+    /// where it does not. The counts of the tables' rows follow the change.
+    fn case_first<P: Perm16 + Default + Sync, M: Statement>(&mut self, p: &mut Prepared<M>, rd: &mut RData, name: &'static str, change: String, j: Journal) {
+        let at = self.out.len();
+        self.case::<P, M>(p, rd, name, change, BALANCE_MSG, MODEL, j, true);
+        let case = &mut self.out[at];
+        if !case.witness.iter().any(|w| w.starts_with("lookup ")) {
+            (case.expect, case.file) = (ZERO_ROUND_MSG, SUMCHECK);
+        }
     }
 }
 
@@ -743,11 +793,10 @@ fn tail<P: Perm16 + Default + Sync, M: Statement>(mk: &mut Maker, p: &mut Prepar
         let counts = p.tm.counts()[Table::Gelu as usize];
         let seg = p.tm.circuit().ccols[counts].boxes[0].seg;
         if let Some(y) = p.cells.seg(seg).iter().position(|c| c.0 == 0) {
-            let (s_, k) = rd.locs[p.tm.gelu_col()].find(y).expect("GELU's entry");
+            let c = p.tm.gelu_col();
             let mut j = Journal::default();
-            let cell = &mut rd.laid.seg_mut(s_)[k];
-            j.r.push((s_, k, *cell));
-            *cell = cell.add(Gl::ONE);
+            let old = rd.reader().get(c, y);
+            j.r.push((c, y, rd.r_set(c, y, old.add(Gl::ONE))));
             let change = format!("GELU's entry {y}, which no lookup uses, + 1 in the prover's values of R, not in R");
             mk.case::<P, M>(p, rd, "GELU", change, WEIGHTS_MSGS.row_path, VERIFIER, j, false);
         }
@@ -789,18 +838,53 @@ pub fn rotary_cases<P: Perm16 + Default + Sync>(
     honest: &Proof,
     piece: u32,
 ) -> Vec<Case> {
-    let mut out = common(p, rd, rcom, honest, piece, &ROTARY_COMMON);
+    rotary_cases_rw::<P>(p, rd, rcom, &RW::gemma3(&gm.w), &ROTARY_COMMON, tables, honest, piece)
+}
+
+/// The tamper cases of a request of Llama 3's form of the rotated decoders' template (milestone M30), as
+/// [`rotary_cases`]: those of the proof's form, the claim and the description ([`LLAMA_COMMON`]), then those of a
+/// witness's change, each of a module of the library ([`LLAMA_MODULES`]). `lm` is the integer model whose request
+/// `p` is. `R` may be read from the weights file: the one case that changes it changes the prover's values only.
+#[allow(clippy::too_many_arguments)]
+pub fn llama_cases<P: Perm16 + Default + Sync>(
+    p: &mut Prepared<RModel>,
+    rd: &mut RData,
+    rcom: &Com,
+    lm: &LModel,
+    tables: &Tables,
+    honest: &Proof,
+    piece: u32,
+) -> Vec<Case> {
+    rotary_cases_rw::<P>(p, rd, rcom, &RW::llama3(&lm.w), &LLAMA_COMMON, tables, honest, piece)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn rotary_cases_rw<P: Perm16 + Default + Sync>(
+    p: &mut Prepared<RModel>,
+    rd: &mut RData,
+    rcom: &Com,
+    rw: &RW,
+    cm: &Common,
+    tables: &Tables,
+    honest: &Proof,
+    piece: u32,
+) -> Vec<Case> {
+    let mut out = common(p, rd, rcom, honest, piece, cm);
     let mut mk = Maker::new(rcom, tables, piece);
-    rotary_witness::<P>(&mut mk, p, rd, gm);
+    rotary_witness::<P>(&mut mk, p, rd, rw);
     tail::<P, _>(&mut mk, p, rd);
     out.extend(mk.out);
     out
 }
 
 /// The cases of a witness's change of the rotated decoders' template but the last five ([`tail`]), in
-/// [`ROTARY_MODULES`]' order.
-fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<RModel>, rd: &mut RData, gm: &GModel) {
+/// [`ROTARY_MODULES`]' order (in Llama 3's form, [`LLAMA_MODULES`]').
+fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<RModel>, rd: &mut RData, rw: &RW) {
     let s = p.tm.sizes;
+    let llama = s.llama();
+    // The residual's cell of its 16 low bits and its clamp's: Gemma 3's after the norm of a half block, Llama 3's
+    // tensor-full's `Resid`.
+    let (xe0, fx) = if llama { (resid::E0, resid::F) } else { (post::XE0, post::FX) };
     let lt = p.tm.dims.log_t;
     let (tn, dl, hf) = (1usize << lt, s.d_log(), s.hf_log());
     let (ci, gl) = (hf + 1, s.g_log());
@@ -809,7 +893,7 @@ fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<R
     // The first position of row r's window in block l: 0 in a global block.
     let lo = |l: usize, r: usize| if s.is_local(l) { (r + 1).saturating_sub(s.window) } else { 0 };
     // A residual one more where the residual that adds to it is not clamped (as GPT-2's cases).
-    let unclamped = |p: &Prepared<RModel>, dd: usize, at: usize| get(p, dd, post::FX, at).is_some_and(|f| f == Gl::ZERO);
+    let unclamped = |p: &Prepared<RModel>, dd: usize, at: usize| get(p, dd, fx, at).is_some_and(|f| f == Gl::ZERO);
 
     // The embedding's output one more at one element.
     {
@@ -829,14 +913,14 @@ fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<R
     {
         let tokens = p.tokens();
         let (de, y2) = (p.tm.at.embed, p.tm.at.y2);
-        let k = gm.w.emb_k;
+        let k = rw.emb_k;
         let half = if k == 0 { 0 } else { 1i128 << (k - 1) };
         let rs = |v: i128| (v + half) >> k;
         let found = (0..tokens.len()).find_map(|t| {
             let tok = tokens[t] as usize;
-            let m = gm.w.emb_m[tok] as i128;
+            let m = rw.emb_m[tok] as i128;
             (0..s.d).find_map(|jj| {
-                let hc = (gm.w.head_w[tok * s.d + jj] as i8 as i128) * gm.w.emb_c[jj] as i128;
+                let hc = (rw.emb_w[tok * s.d + jj] as i8 as i128) * rw.emb_c[jj] as i128;
                 (rs(hc * (m + 1)) == rs(hc * m)).then_some((t, jj, hc * (m + 1)))
             })
         });
@@ -866,7 +950,9 @@ fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<R
         }
     }
     // The shift of the first row of the first RMSNorm's Quantise one more, with its row of the small table and its
-    // limit following it (the rows' first columns are Quantise's, as GPT-2's).
+    // limit following it (the rows' first columns are Quantise's, as GPT-2's): refused by the lookup argument where
+    // a cell of the elements' rounding then names no row of its table (Gemma 3 270M's request of 16 + 16 tokens), by
+    // the zero-check where not (llama3-synth-b's).
     {
         let dr = dm0[rbd::N1R];
         let sv = get(p, dr, qrow::S, 0).expect("inside").0;
@@ -878,16 +964,35 @@ fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<R
             }
             put(p, &mut j, dr, qrow::LIM, 0, Gl(S_MAX - sv - 1));
             let change = format!("the shift of row 0 of block 0's first RMSNorm's Quantise {sv} -> {}, its row of the small table and its limit following it", sv + 1);
-            mk.case::<P, _>(p, rd, "norm's shift", change, BALANCE_MSG, MODEL, j, true);
+            mk.case_first::<P, _>(p, rd, "norm's shift", change, j);
         }
     }
-    // The norm of the first query's first entry one more.
-    {
+    // The norm of the first query's first entry one more (Gemma 3).
+    if !llama {
         let dd = dm0[rbd::Q];
         if let Some(v) = get(p, dd, qkk::O, 0) {
             let mut j = Journal::default();
             put(p, &mut j, dd, qkk::O, 0, v.add(Gl::ONE));
             mk.case::<P, _>(p, rd, "query norm", "the norm of block 0's first query + 1 at its first entry".into(), ZERO_ROUND_MSG, SUMCHECK, j, true);
+        }
+    }
+    // A query one more where it is not clamped (Llama 3, whose rotation reads its queries as they are clamped), in
+    // the first block that has one (llama3-synth-b's block 2: its earlier blocks' queries are clamped).
+    if llama {
+        let top = 2 * s.qk_max();
+        let found = (0..s.n_layer).find_map(|l| {
+            let dd = p.tm.at.blocks[l][rbd::Q];
+            let n = 1usize << p.tm.circuit.domains[dd].n;
+            (0..n)
+                .find(|&at| get(p, dd, qkv::F, at).is_some_and(|f| f == Gl::ZERO) && get(p, dd, qkv::CELL, at).is_some_and(|v| v.0 + 1 < top))
+                .map(|at| (l, dd, at))
+        });
+        if let Some((l, dd, at)) = found {
+            let v = get(p, dd, qkv::CELL, at).expect("inside");
+            let mut j = Journal::default();
+            put(p, &mut j, dd, qkv::CELL, at, Gl(v.0 + 1));
+            let change = format!("block {l}'s query + 1 at index {at}, where it is not clamped");
+            mk.case::<P, _>(p, rd, "query", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
         }
     }
     // A rotated query one more where it is not clamped.
@@ -943,33 +1048,36 @@ fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<R
         }
     }
     // A value's product one more, its rounding's cells following it where its result does not change: the
-    // zero-check holds and the product's sumcheck must refuse it.
+    // zero-check holds and the product's sumcheck must refuse it. In the first block that has such a place: Gemma 3
+    // 270M's block 0; llama3-synth-b's block 2, whose shift is larger than its multipliers (milestone M30).
     let (half, dh) = (s.half(), s.dh);
     let v_at = |t: usize, h: usize, c: usize| (c % half) + ((c / half) << hf) + (h << ci) + (t << (ci + gl));
     let sn_of = |p: &Prepared<RModel>, t: usize| get(p, dm0[rbd::N1R], qrow::SN, t).expect("inside").0 as u32;
     {
-        let dv = dm0[rbd::V];
-        let yv = p.tm.at.bprod[0][rprod::V];
-        let layer = &gm.w.layers[0];
         let first = (s.heads + s.kv_heads) * dh;
-        let found = (0..tn).find_map(|t| {
-            let sn = sn_of(p, t);
-            let rs = |v: i64| -> i64 {
-                if sn == 0 {
-                    v
-                } else {
-                    (v + (1i64 << (sn - 1))) >> sn
-                }
-            };
-            (0..s.kv_heads * dh).find_map(|e| {
-                let (h, c) = (e / dh, e % dh);
-                let at = v_at(t, h, c);
-                let y = p.y.seg(yv)[at].to_i64();
-                let m = layer.attn_m[first + e] as i64;
-                (m != 0 && rs((y + 1) * m) == rs(y * m)).then_some((at, y, m, sn))
+        let found = (0..s.n_layer).find_map(|l| {
+            let yv = p.tm.at.bprod[l][rprod::V];
+            let layer = &rw.layers[l];
+            (0..tn).find_map(|t| {
+                let sn = get(p, p.tm.at.blocks[l][rbd::N1R], qrow::SN, t).expect("inside").0 as u32;
+                let rs = |v: i64| -> i64 {
+                    if sn == 0 {
+                        v
+                    } else {
+                        (v + (1i64 << (sn - 1))) >> sn
+                    }
+                };
+                (0..s.kv_heads * dh).find_map(|e| {
+                    let (h, c) = (e / dh, e % dh);
+                    let at = v_at(t, h, c);
+                    let y = p.y.seg(yv)[at].to_i64();
+                    let m = layer.attn_m[first + e] as i64;
+                    (m != 0 && rs((y + 1) * m) == rs(y * m)).then_some((l, at, y, m, sn))
+                })
             })
         });
-        if let Some((at, y, m, sn)) = found {
+        if let Some((l, at, y, m, sn)) = found {
+            let (dv, yv) = (p.tm.at.blocks[l][rbd::V], p.tm.at.bprod[l][rprod::V]);
             let mut j = Journal::default();
             put_y(p, &mut j, yv, at, Gl::from_i64(y + 1));
             let half_s = if sn == 0 { 0 } else { 1i128 << (sn - 1) };
@@ -977,7 +1085,8 @@ fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<R
             for (k, v) in split(z, sn).iter().enumerate() {
                 put(p, &mut j, dv, qkv::U + k, at, Gl(*v));
             }
-            let change = format!("the values' product of block 0 (SPEC-0004's product 1) + 1 at index {at}, the rounding's cells following it");
+            let spec = if llama { "SPEC-0005" } else { "SPEC-0004" };
+            let change = format!("the values' product of block {l} ({spec}'s product 1) + 1 at index {at}, the rounding's cells following it");
             mk.case::<P, _>(p, rd, "product output", change, PRODUCT_ROUND_MSG, SUMCHECK, j, true);
         }
     }
@@ -999,20 +1108,24 @@ fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<R
             mk.case::<P, _>(p, rd, "range", change, BALANCE_MSG, MODEL, j, true);
         }
     }
-    // The residual after the attention, one more at one element.
+    // The residual after the attention, one more at one element, in the first block that has a place where
+    // neither residual is clamped (Gemma 3 270M's block 0).
     {
-        let dd = dm0[rbd::R1];
-        let n = 1usize << p.tm.circuit.domains[dd].n;
-        if let Some(at) = (0..n).find(|&at| get(p, dd, post::XE0, at).is_some_and(|v| v.0 < 0xFFFF) && unclamped(p, dd, at) && unclamped(p, dm0[rbd::R2], at)) {
-            let v = get(p, dd, post::XE0, at).expect("inside");
+        let found = (0..s.n_layer).find_map(|l| {
+            let (dd, d2) = (p.tm.at.blocks[l][rbd::R1], p.tm.at.blocks[l][rbd::R2]);
+            let n = 1usize << p.tm.circuit.domains[dd].n;
+            (0..n).find(|&at| get(p, dd, xe0, at).is_some_and(|v| v.0 < 0xFFFF) && unclamped(p, dd, at) && unclamped(p, d2, at)).map(|at| (l, dd, at))
+        });
+        if let Some((l, dd, at)) = found {
+            let v = get(p, dd, xe0, at).expect("inside");
             let mut j = Journal::default();
-            put(p, &mut j, dd, post::XE0, at, Gl(v.0 + 1));
-            let change = format!("the residual after block 0's attention + 1 at index {at}, where the residual after its MLP is not clamped");
+            put(p, &mut j, dd, xe0, at, Gl(v.0 + 1));
+            let change = format!("the residual after block {l}'s attention + 1 at index {at}, where the residual after its MLP is not clamped");
             mk.case::<P, _>(p, rd, "residual", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
         }
     }
-    // The square of the norm's input after the attention one more at the first element.
-    {
+    // The square of the norm's input after the attention one more at the first element (Gemma 3).
+    if !llama {
         let dd = dm0[rbd::R1];
         if let Some(v) = get(p, dd, post::DSQ, 0) {
             let mut j = Journal::default();
@@ -1051,9 +1164,9 @@ fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<R
     // The residual after the last block's MLP, one more at its first element.
     {
         let dd = p.tm.at.blocks[s.n_layer - 1][rbd::R2];
-        if let Some(v) = get(p, dd, post::XE0, 0).filter(|v| v.0 < 0xFFFF) {
+        if let Some(v) = get(p, dd, xe0, 0).filter(|v| v.0 < 0xFFFF) {
             let mut j = Journal::default();
-            put(p, &mut j, dd, post::XE0, 0, Gl(v.0 + 1));
+            put(p, &mut j, dd, xe0, 0, Gl(v.0 + 1));
             let change = format!("the residual after block {}'s MLP + 1 at its first element", s.n_layer - 1);
             mk.case::<P, _>(p, rd, "last block", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
         }

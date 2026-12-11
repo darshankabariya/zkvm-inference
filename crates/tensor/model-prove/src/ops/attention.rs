@@ -5,7 +5,7 @@ use intgpt2_model::product::dot;
 use intgpt2_model::weights::Layer;
 use intgpt2_model::Model as IntModel;
 use rayon::prelude::*;
-use intgemma3_model::Model as GModel;
+use crate::rotary::RW;
 use tensor_full::block::{self as fb, head, mix, prod, scores, srow};
 use tensor_model::gpt2::{bd, Model};
 use tensor_model::rotary::{rd, rp, Model as RModel};
@@ -154,9 +154,9 @@ pub(crate) fn attention(w: &mut Wr, tm: &Model, im: &IntModel, l: usize, qv: &[i
 /// `vv`) and its quantisation. `qr`, `kr` and `vv` head after head, each `T` rows of `d_head`. Returns the quantised
 /// output, its rows of `n_head d_head` in crates/gemma3's order (`h d_head + c`), and the rows' shifts.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn r_attention(w: &mut Wr, tm: &RModel, gm: &GModel, l: usize, qr: &[i64], kr: &[i64], vv: &[i64], ys: &mut Outs) -> (Vec<i64>, Vec<u32>) {
+pub(crate) fn r_attention(w: &mut Wr, tm: &RModel, rw: &RW, l: usize, qr: &[i64], kr: &[i64], vv: &[i64], ys: &mut Outs) -> (Vec<i64>, Vec<u32>) {
     let s = &tm.sizes;
-    let layer = &gm.w.layers[l];
+    let layer = &rw.layers[l];
     let dm = &tm.at.blocks[l];
     let pr = &tm.at.bprod[l];
     let lt = tm.dims.log_t;
@@ -182,7 +182,7 @@ pub(crate) fn r_attention(w: &mut Wr, tm: &RModel, gm: &GModel, l: usize, qr: &[
         }
     });
     let n_exp = s.n_exp as i64;
-    let exp = &gm.w.exp;
+    let exp = rw.exp;
     let (dsc, dsr, zcol) = (dm[rd::SCORES], dm[rd::SROW], tm.zmax[l]);
     let window = if s.is_local(l) { s.window } else { usize::MAX };
     let mut pw: Vec<Vec<i64>> = vec![vec![0i64; tn * tn]; heads];

@@ -7,7 +7,7 @@ use intgpt2_model::weights::Layer;
 use intgpt2_model::Model as IntModel;
 use rayon::prelude::*;
 use tensor_full::block::{self as fb, prod, qkv, qrow};
-use intgemma3_model::Model as GModel;
+use crate::rotary::RW;
 use tensor_model::gpt2::{bd, Model};
 use tensor_model::rotary::{rd, rp, Model as RModel};
 use tensor_verify::field::Gl;
@@ -193,9 +193,9 @@ pub(crate) fn entry(c: usize, head: usize, half: usize, hf: u32) -> usize {
 /// Product 1's outputs of block `l` (`y`, rows of `r1`) over the domains of the queries `(i, b, t, h)`, keys `(i, b,
 /// t, g)` and values `(i, b, g, t)`, and `ATTN_M`'s query and key parts at the queries' and keys' places; zero at the
 /// padding.
-pub(crate) fn r_outputs1(tm: &RModel, gm: &GModel, l: usize, y: &[i64], ys: &mut Outs) {
+pub(crate) fn r_outputs1(tm: &RModel, rw: &RW, l: usize, y: &[i64], ys: &mut Outs) {
     let s = &tm.sizes;
-    let layer = &gm.w.layers[l];
+    let layer = &rw.layers[l];
     let pr = &tm.at.bprod[l];
     let lt = tm.dims.log_t;
     let (tn, dh, half, hf) = (1usize << lt, s.dh, s.half(), s.hf_log());
@@ -234,9 +234,9 @@ pub(crate) fn r_outputs1(tm: &RModel, gm: &GModel, l: usize, y: &[i64], ys: &mut
 /// Block `l`'s values (`SPEC-0004`, 4.7, step 4): product 1's output `y` at the values' rows, requantised by
 /// `ATTN_M` with the rows' shifts `s1` and clamped to `V_MAX`. Returns them head after head, each `T` rows of
 /// `d_head`.
-pub(crate) fn r_values(w: &mut Wr, tm: &RModel, gm: &GModel, l: usize, y: &[i64], s1: &[u32]) -> Vec<i64> {
+pub(crate) fn r_values(w: &mut Wr, tm: &RModel, rw: &RW, l: usize, y: &[i64], s1: &[u32]) -> Vec<i64> {
     let s = &tm.sizes;
-    let layer = &gm.w.layers[l];
+    let layer = &rw.layers[l];
     let dv = tm.at.blocks[l][rd::V];
     let lt = tm.dims.log_t;
     let (tn, dh, half, hf) = (1usize << lt, s.dh, s.half(), s.hf_log());
@@ -255,6 +255,38 @@ pub(crate) fn r_values(w: &mut Wr, tm: &RModel, gm: &GModel, l: usize, y: &[i64]
                 let (o, fl) = clamp(r, bound);
                 w.set(dv, qkv::CELL, at, o + bound);
                 w.set(dv, qkv::F, at, fl);
+                out[(h * tn + t) * dh + c] = o;
+            }
+        }
+    }
+    out
+}
+
+/// Llama 3's queries (with `keys`, its keys) of block `l` before their rotation (milestone M30, `SPEC-0005`, 4.7,
+/// step 3): product 1's output `y` at their rows, requantised by `ATTN_M` with the rows' shifts `s1` and clamped to
+/// the queries' bound, each cell the value plus the bound (tensor-full's `Qkv`, as [`r_values`]). Returns them head
+/// after head, each `T` rows of `d_head`.
+pub(crate) fn r_qk(w: &mut Wr, tm: &RModel, rw: &RW, l: usize, keys: bool, y: &[i64], s1: &[u32]) -> Vec<i64> {
+    let s = &tm.sizes;
+    let layer = &rw.layers[l];
+    let (n_h, first, de) = if keys { (s.kv_heads, s.heads, rd::K) } else { (s.heads, 0, rd::Q) };
+    let dq = tm.at.blocks[l][de];
+    let lt = tm.dims.log_t;
+    let (tn, dh, half, hf) = (1usize << lt, s.dh, s.half(), s.hf_log());
+    let ci = hf + 1;
+    let r1 = (s.heads + 2 * s.kv_heads) * dh;
+    let bound = s.qk_max() as i64;
+    let mut out = vec![0i64; n_h * tn * dh];
+    for t in 0..tn {
+        let sn = layer.attn_k - s1[t];
+        for h in 0..n_h {
+            for c in 0..dh {
+                let row = (first + h) * dh + c;
+                let at = (c % half) + ((c / half) << hf) + (t << ci) + (h << (ci + lt));
+                let r = w.round(dq, qkv::U, at, y[t * r1 + row] as i128 * layer.attn_m[row] as i128, sn);
+                let (o, fl) = clamp(r, bound);
+                w.set(dq, qkv::CELL, at, o + bound);
+                w.set(dq, qkv::F, at, fl);
                 out[(h * tn + t) * dh + c] = o;
             }
         }

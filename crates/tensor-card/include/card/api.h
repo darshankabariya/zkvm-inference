@@ -21,7 +21,7 @@ typedef uint32_t card_u32;
 // A kind of domain (card::Kind).
 typedef struct {
     card_u32 id, bits;
-    card_u64 a, b;
+    card_u64 a, b, c;
 } CardKind;
 
 // An input of a domain over its variables lo..hi in the base field (card::LIn).

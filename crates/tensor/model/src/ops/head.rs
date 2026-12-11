@@ -15,7 +15,7 @@ use tensor_full::block::{ln, qrow, resid, ROW};
 use super::{cat_s, of, opd, own, Cx};
 use crate::circuit::*;
 use crate::gpt2::bd;
-use crate::kinds::{logits, nel, post, Kind};
+use crate::kinds::{logits, nel, Kind};
 use crate::rotary::Rx;
 
 pub fn cols(cx: &mut Cx) {
@@ -96,8 +96,8 @@ pub fn r_domains(cx: &mut Rx) {
 /// The residual at the positions before each reply token: the final norm's input.
 pub fn r_shift_product(cx: &mut Rx) {
     let (dl, lt, hrl) = (cx.dl, cx.lt, cx.hrl);
-    let last = cx.c(cx.s.n_layer - 1, crate::rotary::rd::R2);
-    let e_parts = [(Ref::C(last[post::XE0]), 1), (Ref::C(last[post::XE1]), 1 << 16)];
+    let (x0, x1) = super::residual::r_stream(cx, cx.s.n_layer - 1, crate::rotary::rd::R2);
+    let e_parts = [(Ref::C(x0), 1), (Ref::C(x1), 1 << 16)];
     let shift = Pub::Shift { k: cx.dims.p() as u64 - 1, t_log: lt };
     cx.products.push(Product {
         dom: cx.at.fln,

@@ -2,8 +2,10 @@
 //! the Rust of `crates/tensor/full` and `crates/tensor/model`: at points drawn at random, the sum `Eval` gives and the
 //! numerators and denominators `Leaves` gives are the Rust's, for each domain of GPT-2 124M's statement and of the
 //! two synthetic models', and (milestone M29) of the rotated decoders' statement of Gemma 3 270M and of the three
-//! synthetic models of `tests/fixtures/gemma3-synth-*.bin`. Field arithmetic is exact, so a single wrong term, place
-//! or constant shows at a random point but with a chance of about the degree over g.
+//! synthetic models of `tests/fixtures/gemma3-synth-*.bin`, and (milestone M30) of the same template in Llama 3's
+//! form, Llama 3.2 1B's, Llama 3.1 8B's and the three synthetic models' of `tests/fixtures/llama3-synth-*.bin`. Field
+//! arithmetic is exact, so a single wrong term, place or constant shows at a random point but with a chance of about
+//! the degree over g.
 use std::collections::HashSet;
 
 use tensor_card::*;
@@ -64,7 +66,7 @@ fn check(kind: &Kind, n_in: usize, d: &mut Draw, points: usize) {
         let (fv, fc, fg, fd) = (flat(&v), flat(&coeff), flat(&[gamma]), flat(&dpow));
         let mut got = [0u64; 2];
         unsafe {
-            card_eval(ck.id, ck.bits, ck.a, ck.b, fv.as_ptr(), n_in as u32, fc.as_ptr(), sh.terms as u32, fg.as_ptr(),
+            card_eval(ck.id, ck.bits, ck.a, ck.b, ck.c, fv.as_ptr(), n_in as u32, fc.as_ptr(), sh.terms as u32, fg.as_ptr(),
                       fd.as_ptr(), got.as_mut_ptr());
         }
         assert_eq!(Gl2(got), want, "Eval of {kind:?} ({n_in} inputs, {} terms) at point {p}", sh.terms);
@@ -72,7 +74,7 @@ fn check(kind: &Kind, n_in: usize, d: &mut Draw, points: usize) {
         assert_eq!(leaves.len(), sh.tables.len(), "the Rust's lookups of {kind:?}");
         let (mut num, mut den) = (vec![0u64; 256], vec![0u64; 256]);
         let n = unsafe {
-            card_leaves(ck.id, ck.bits, ck.a, ck.b, fv.as_ptr(), n_in as u32, fg.as_ptr(), fd.as_ptr(), num.as_mut_ptr(),
+            card_leaves(ck.id, ck.bits, ck.a, ck.b, ck.c, fv.as_ptr(), n_in as u32, fg.as_ptr(), fd.as_ptr(), num.as_mut_ptr(),
                         den.as_mut_ptr(), 128)
         };
         assert_eq!(n as usize, leaves.len(), "the lookups of {kind:?}");
@@ -131,7 +133,62 @@ fn gemma3_sizes(file: &str) -> rotary::Sizes {
         gelu_log: c.n_gelu.trailing_zeros(),
         window: c.window,
         local,
+        form: rotary::Form::Gemma3,
     }
+}
+
+/// The sizes of a synthetic model of Llama 3's integers from its file, as crates/tensor/model-prove's
+/// `tests/llama3.rs` takes them (`sizes_of`).
+fn llama3_sizes(file: &str) -> rotary::Sizes {
+    let path = format!("{}/../../tests/fixtures/{file}", env!("CARGO_MANIFEST_DIR"));
+    let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
+    let lm = intllama3_model::Model::new(&bytes).expect("a valid fixture");
+    let c = &lm.w.cfg;
+    rotary::Sizes {
+        n_layer: c.n_layer,
+        d: c.n_embd,
+        heads: c.n_head,
+        kv_heads: c.n_kv_head,
+        dh: c.d_head,
+        f: c.d_mlp,
+        vocab: c.vocab,
+        context: c.n_ctx,
+        n_exp: c.n_exp,
+        gelu_log: c.n_silu.trailing_zeros(),
+        window: 0,
+        local: 0,
+        form: rotary::Form::Llama3 { tied: c.tied },
+    }
+}
+
+/// Milestone M30: the kinds of Llama 3's form, three of which take its parameters (`card_kind` 14 and 17, the
+/// residual's bound 2^24 - 1; 19, the offset of the rotation's input, `QK`): each pair of a kind and its inputs not
+/// seen in Gemma 3's statements is checked, and those three with Llama 3's parameters among them.
+#[test]
+fn every_kind_of_llama3_and_of_its_synthetic_models_gives_the_rusts_terms() {
+    let mut d = Draw(0x6c6c_616d_6133_0030);
+    let mut seen: HashSet<(CardKind, usize)> = HashSet::new();
+    let mut runs = vec![
+        (rotary::LLAMA32_1B, Dims { log_t: 5, log_r: 4, log_e: 8 }),
+        (rotary::LLAMA31_8B, Dims { log_t: 5, log_r: 4, log_e: 8 }),
+        (rotary::LLAMA32_1B, Dims { log_t: 10, log_r: 9, log_e: 12 }),
+    ];
+    for file in ["llama3-synth-a.bin", "llama3-synth-b.bin", "llama3-synth-c.bin"] {
+        runs.push((llama3_sizes(file), Dims { log_t: 3, log_r: 2, log_e: 2 }));
+    }
+    for (s, dims) in runs {
+        let m = rotary::model(s, dims);
+        for dom in &m.circuit.domains {
+            if seen.insert((card_kind(&dom.kind), dom.inputs.len())) {
+                check(&dom.kind, dom.inputs.len(), &mut d, 6);
+            }
+        }
+    }
+    let res = (1u64 << 24) - 1;
+    for id in [14, 17] {
+        assert!(seen.iter().any(|(k, _)| k.id == id && k.a == res), "the kind numbered {id} with the bound 2^24 - 1");
+    }
+    assert!(seen.iter().any(|(k, _)| k.id == 19 && k.c != 0 && k.c == k.a), "the rotation with its input's offset QK");
 }
 
 #[test]

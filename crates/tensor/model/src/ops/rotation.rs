@@ -8,6 +8,10 @@
 //! | `q shifts`, `k shifts` | `(h)`, `(g)` | `Head`: each head's `Q_SHIFT` (`K_SHIFT`) and its row |
 //! | `q rot`, `k rot` | `(i, t, h, b)`, `(i, t, g, b)` | `Rot` |
 //!
+//! Llama 3 (milestone M30, `SPEC-0005`, section 4.6): one pair of tables for every block, and the rotation's input
+//! the queries' (keys') domain of [`super::linear::r_qk_domain`], whose cell is the value plus its bound: `Rot`'s
+//! offset. The block's `LOCAL` is then 0, a public value, and the header's word 11 is `tied`.
+//!
 //! **Why the half is the top variable.** An input's map takes a domain's variables in their order and fixes bits
 //! between them; it cannot turn a bit over. The rotation's domain reads `o` at `(i, 0, t, h)` and at `(i, 1, t, h)`
 //! (both halves, the bit fixed) and the tables at `(i, t)`, its variables `i`, `t`, `h` in that order, and `b`, the
@@ -20,6 +24,7 @@ use super::{cat, of, own};
 use crate::circuit::*;
 use crate::gpt2::HEADER_LOG;
 use crate::kinds::{qk, rot, Kind};
+use tensor_full::block::qkv;
 use crate::rotary::{rd, Rx, WINDOW_WORD};
 
 /// The query heads' (or with `keys` the key-value heads') count, variables, and domains `(shifts, rotation, the
@@ -49,7 +54,8 @@ pub fn domains(cx: &mut Rx, l: usize, keys: bool) {
     cx.add(rd::NAMES[ds], hl, 3, Kind::B(fb::Kind::Head), i, inside);
     let (hf, lt) = (cx.hf, cx.lt);
     let n = hf + lt + hl + 1;
-    let o = cx.c(l, de)[qk::O];
+    let llama = cx.s.llama();
+    let o = if llama { cx.c(l, de)[qkv::CELL] } else { cx.c(l, de)[qk::O] };
     let at_half = |b: bool| cat(cat(span(0, hf), Vec::from([At::Bit(b)])), span(hf, hf + lt + hl));
     let local = cx.s.is_local(l);
     let table = cat(span(0, hf + lt), bits(0, cx.s.ctx_log() - lt));
@@ -58,8 +64,10 @@ pub fn domains(cx: &mut Rx, l: usize, keys: bool) {
     i.extend([Src::W(cx.w.rot_cos[local as usize], table.clone()), Src::W(cx.w.rot_sin[local as usize], table)]);
     i.push(Src::P(Pub::Below(1), span(n - 1, n)));
     i.extend(of(cx.c(l, ds), head_cols::G, ROW, &span(hf + lt, hf + lt + hl)));
-    i.extend([Src::W(wl.local, Vec::new()), Src::W(cx.w.header, bits(WINDOW_WORD, HEADER_LOG))]);
-    let kind = Kind::Rot { bound: cx.s.qk_max(), local: local as u64, window: cx.s.window as u64 };
+    let local_in = if llama { Src::P(Pub::Zero, Vec::new()) } else { Src::W(wl.local, Vec::new()) };
+    i.extend([local_in, Src::W(cx.w.header, bits(WINDOW_WORD, HEADER_LOG))]);
+    let qk_max = cx.s.qk_max();
+    let kind = Kind::Rot { bound: qk_max, local: local as u64, window: cx.s.word11(), offset: if llama { qk_max } else { 0 } };
     let mut inside = cx.below(0, cx.s.half());
     inside.extend(cx.below(hf + lt, n_h));
     cx.add(rd::NAMES[dr], n, 6, kind, i, inside);
