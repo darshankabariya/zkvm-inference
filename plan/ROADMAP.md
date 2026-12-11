@@ -5,8 +5,8 @@ on the laptop's CPU, with integers of its own (`SPEC-0005`, a draft) whose fidel
 top-token agreement with the float model; the rotated template in Llama 3's form, `R`'s values read from the mapped
 weights file, one guest program for every model. Its request of 16 + 16 tokens was proved in 208.236 s and verified,
 natively and in SP1's executor; GPT-2 124M stayed within the stop rule, in 1.0031 times the build before's time, its
-proofs the same bytes (derived). Its full request was not run: its peak memory, derived at 18.9 GiB of footprint from
-GPT-2's full request, does not fit the laptop. Next: part 3 of item 23, Llama 3.1 8B; then, as before, items 3 and 5.
+proofs the same bytes (derived). Its full request, like Gemma 3 270M's, is for a rented card, after the short request
+on the laptop. Next: part 3 of item 23, Llama 3.1 8B; then, as before, items 3 and 5.
 Llama 3.2 1B and Llama 3.1 8B are Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community License
 Agreements; `scripts/m30-setup.sh` downloads them, and whoever runs that script is bound by them. Before that, the same
 day, part 1 of item 23 (milestone M29), set by the maintainer that day in three
@@ -532,9 +532,9 @@ converter and forward passes, the integer model's top token the float model's at
 the rotated template in Llama 3's form; `R`'s values read from the mapped weights file, the proof the same bytes; the
 context's bound the one M29 set, below 2^30, with its reason. Its request of 16 + 16 tokens proved in 208.236 s,
 verified natively and in SP1's executor for 157,719,700 PGU (measured), 53 tamper cases refused; GPT-2 124M within 5 %
-of the build before, its proofs the same bytes. The full request was not run: its derived peak, 18.9 GiB of footprint
-from GPT-2's full request, does not fit the laptop, and 8.2 GiB from its own short request would. Llama 3.2 1B and
-Llama 3.1 8B are Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community License Agreements.
+of the build before, its proofs the same bytes. The full request is for a rented card, after the short request on
+the laptop, as GPT-2 124M's was; it was not run on the laptop's CPU. Llama 3.2 1B and Llama 3.1 8B are Meta's models,
+released under Meta's Llama 3.2 and Llama 3.1 Community License Agreements.
 - *Goal:* the three models of `descriptions/` proved through the library, each by its description and the
   operations it needs, built as modules, with no prover, guest or verifier of its own; GPT-2 124M as it is.
 - *Exit test, each part:* the model's operations as modules of the library, each with its kinds of relation

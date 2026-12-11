@@ -14,9 +14,9 @@ all, milestone by milestone.
   laptop's CPU Llama 3.2 1B's request of 16 + 16 tokens took 208.236 s and its guest 157,719,700 PGU (measured), its
   53 tamper cases refused; GPT-2 124M took 1.0031 times the build before's time, its proofs the same bytes (derived),
   and the exit test of the whole request passed again with the program (`research/runs/M30-general.md`). Llama's full
-  request was not run: its derived peak memory does not fit the laptop. Llama 3.2 1B and Llama 3.1 8B are Meta's
-  models, released under Meta's Llama 3.2 and Llama 3.1 Community License Agreements; `scripts/m30-setup.sh`
-  downloads them, and whoever runs that script is bound by them.
+  request, like Gemma's, is for a rented card, after the short request on the laptop. Llama 3.2 1B and Llama 3.1 8B
+  are Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community License Agreements;
+  `scripts/m30-setup.sh` downloads them, and whoever runs that script is bound by them.
 - **Gemma 3 270M through the library** (milestone M29, 11 Dec 2026; `docs/07-stage4-build-b.md`, section 15). A second
   template of build B's library, for the decoders whose queries and keys are rotated, proves Gemma 3 270M with
   `SPEC-0004`'s integers: RMSNorm with its gain plus one, the rotation with two bases, the sliding window, the gated

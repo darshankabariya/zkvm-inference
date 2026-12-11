@@ -56,7 +56,8 @@ each model, stay as history; so do build B's runs on an L40S. Every proof, with 
   the top rating ([record](research/runs/fidelity-gate.md)).
 - **Batches.** Every multiple is of one request proved alone.
 - **Other models.** Build B's multiples are of GPT-2 124M only. Since 11 Dec 2026 its prover also proves Gemma 3
-  270M, on the laptop's CPU and not yet on a card; no larger model has been proved with it.
+  270M and Llama 3.2 1B, each on a request of 16 + 16 tokens on the laptop's CPU and not yet on a card; their full
+  requests are for a rented card.
 - **A forecast.** The plan of 8 Dec 2026 worked out multiples for this work as a direction (projected,
   [`plan/ROADMAP.md`](plan/ROADMAP.md)); the measured figures above are not set against them.
 

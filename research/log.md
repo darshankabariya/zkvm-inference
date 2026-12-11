@@ -3894,3 +3894,7 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
   ran (`research/runs/M29-general.md`), and `model/m30_llama3.py` M30's to M30's, where both had been held to
   `program.txt`, which records the last program only. Step 7 of `scripts/test-all.sh` looks for floating point in
   `crates/llama3` too.
+- **The full requests are for a rented card** (the maintainer, 12 Dec 2026): Llama 3.2 1B's, like Gemma 3 270M's, is
+  proved on a rented card after its short request on the laptop, as GPT-2 124M's was, and none is run on the laptop's
+  CPU. The documents say so where they said that its derived peak did not fit the laptop; the README's bullet on other
+  models names Llama 3.2 1B too.

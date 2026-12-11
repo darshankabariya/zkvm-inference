@@ -17,9 +17,8 @@ description. Llama 3.2 1B and Llama 3.1 8B are Meta's models, released under Met
 License Agreements; `scripts/m30-setup.sh` downloads them, and whoever runs that script is bound by them. The integer
 Llama 3.2 1B's top token is the float model's at 96.88 % of the prompts' positions; its request of 16 + 16 tokens took
 208.236 s on the laptop, and GPT-2 124M stayed within 5 % of the build before (measured; the percentage and the ratios
-derived). Its full request was not run: its peak memory, derived from GPT-2's full request, is 18.9 GiB of footprint,
-more than the laptop left free; derived from its own short request, 8.2 GiB. Llama 3.1 8B comes next. The status of
-the same day after M29 follows unchanged.
+derived). Its full request, like Gemma 3 270M's, is for a rented card, after the short request on the laptop, as
+GPT-2 124M's was. Llama 3.1 8B comes next. The status of the same day after M29 follows unchanged.
 
 Status, 11 Dec 2026, later: build B's general prover also proves Gemma 3 270M, on the laptop's CPU (milestone M29),
 through a second template of its library, for the decoders whose queries and keys are rotated; one guest program
@@ -1330,7 +1329,7 @@ figures: `python3 -I model/m30_llama3.py`, and `python3 -I model/m19_full.py res
 | Its proof; verified natively | 6,535,664 bytes; 0.168 s | measured |
 | The guest on that proof, exit code 0 | 157,719,700 PGU reported; 166,789,071 PGU with the input rows, in the form of one tree a lookup argument at a piece of 2^22 | measured; derived |
 | The tamper cases at 2^22, natively and in the guest | 53 made, 53 refused, each for its reason | measured |
-| The full request, 512 + 512 tokens at a piece of 2^26 | not run: a peak of 18.9 GiB footprint derived from GPT-2's full request, 8.2 GiB from its own short request, against 15.4 GiB the laptop left free | derived; the free memory measured |
+| The full request, 512 + 512 tokens | not run: a full request is for a rented card, after the short request on the laptop, as GPT-2 124M's was | not run |
 
 | On the laptop's CPU, the two builds taking turns in one run | Before (`72f5df1`) | After | After over before | Grade |
 |---|---|---|---|---|
@@ -1355,8 +1354,8 @@ figures: `python3 -I model/m30_llama3.py`, and `python3 -I model/m19_full.py res
 - **All 53 of Llama's tamper cases are made on 16 + 16 tokens**, with `R`'s values read from the mapped file, a change
   of a value of `R` kept over the file's values, which are read only, and taken off after. A refused case shows that
   this change was refused, and nothing about changes that were not tried.
-- **The full request was not run.** The two derivations of its peak disagree, and the higher, made before Llama's
-  request was measured, does not fit; it would write 106 GiB of cells' files (derived).
+- **The full request is for a rented card**, after this short request on the laptop, as GPT-2 124M's was; it was not
+  run on the laptop's CPU.
 - Nothing ran on a card; no security claim.
 
 ## The milestones, and the stage each belongs to
@@ -1401,7 +1400,7 @@ figures: `python3 -I model/m30_llama3.py`, and `python3 -I model/m19_full.py res
 | Fidelity check | all | 9 Dec 2026 | item 4: the integer GPT-2 124M passes the benchmark's fidelity check on its 15 prompts, a mean matched prefix of 238.7 of 512 above the bar of 34.4, and the benchmark's petal is "Mostly met"; the laptop's replies are those proved on the benchmark's H200, token for token. Gemma 3 270M has no rung | [fidelity check](research/runs/fidelity-gate.md) |
 | M28 | 4 | 11 Dec 2026 | One prover for many models: a library of operations, a model's description, one guest program for every model a description names, `R` made by streaming and saved once per model. GPT-2 124M in 0.996 times the build before's CPU time on both requests and with 1.001 to 1.002 times its guest's gas, on the laptop (derived); `R` of 2^33 elements made by streaming on a made-up file in 631.76 s, with the command's own memory at 3.04 GiB at its peak (measured) | [M28](research/runs/M28-general.md), [the comparison](research/runs/M28-compare.md) |
 | M29 | 4 | 11 Dec 2026 | Gemma 3 270M through the library: a second template, for the decoders whose queries and keys are rotated, its operations as modules, one guest program for both models. Its request of 16 + 16 tokens proved on the laptop's CPU in 95.575 s and verified natively and in SP1's executor for 197,613,735 PGU (measured); 54 tamper cases refused; GPT-2 124M in 0.973 times the build before's time, its proofs the same bytes (derived); the full request not run, its derived peak of 15.9 GiB not fitting beside the laptop's other programs | [M29](research/runs/M29-gemma3.md), [the exit test](research/runs/M29-general.md) |
-| M30 | 4 | 11 Dec 2026 | Llama 3.2 1B through the library: `SPEC-0005`'s integers, their fidelity measured (96.88 % top-token agreement); the rotated template in Llama 3's form, `R`'s values read from the mapped weights file, one guest program for every model. Its request of 16 + 16 tokens proved on the laptop's CPU in 208.236 s and verified natively and in SP1's executor for 157,719,700 PGU (measured); 53 tamper cases refused; GPT-2 124M in 1.0031 times the build before's time, its proofs the same bytes (derived); the full request not run, its derived peak of 18.9 GiB not fitting the laptop | [M30](research/runs/M30-llama3.md), [the exit test](research/runs/M30-general.md) |
+| M30 | 4 | 11 Dec 2026 | Llama 3.2 1B through the library: `SPEC-0005`'s integers, their fidelity measured (96.88 % top-token agreement); the rotated template in Llama 3's form, `R`'s values read from the mapped weights file, one guest program for every model. Its request of 16 + 16 tokens proved on the laptop's CPU in 208.236 s and verified natively and in SP1's executor for 157,719,700 PGU (measured); 53 tamper cases refused; GPT-2 124M in 1.0031 times the build before's time, its proofs the same bytes (derived); the full request for a rented card, after the short request on the laptop | [M30](research/runs/M30-llama3.md), [the exit test](research/runs/M30-general.md) |
 
 Stage 4 has seventeen milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
 slice of build B, built and verified, M17, one block of GPT-2 124M with build B, M18, a whole request of 16 + 16

@@ -58,7 +58,7 @@ natively and in SP1's executor, and its tamper cases refused.
 | Its proof; verified natively | 6,535,664 bytes; 0.168 s | measured |
 | The guest on that proof, exit code 0 at every stage, public values the claim, `C` and the description's SHA-256 | 157,719,700 PGU reported, 140,828,487 cycles; 166,789,071 PGU with the input rows, in the form of one tree a lookup argument at a piece of 2^22 | measured; derived |
 | The tamper cases at a piece of 2^22, `R`'s values from the mapped file, natively and in the guest | 53 made, 53 refused, each with exit code 1, no public values, and its message and file word for word | measured |
-| The full request, 512 + 512 tokens at a piece of 2^26, its cells in mapped files | not run: a peak of 18.9 GiB footprint derived from GPT-2 124M's full request, 8.2 GiB from Llama's own short request, against 15.4 GiB the laptop left free; its cells' files 106 GiB | derived; the free memory measured |
+| The full request, 512 + 512 tokens at a piece of 2^26, its cells in mapped files | not run on the laptop, a full request being for a rented card: a peak on the laptop of 18.9 GiB footprint derived from GPT-2 124M's full request, 8.2 GiB from Llama's own short request, against 15.4 GiB the laptop left free; its cells' files 106 GiB | derived; the free memory measured |
 
 **GPT-2 124M is unchanged, and the stop rule is met: it stays within 5 % of the build before, in time and in gas.**
 
@@ -107,15 +107,16 @@ named `GELU` after the table's column), whose changed row in `R` is refused by t
 the check that reads it (the transcript). A refused case shows that this change was refused, and nothing about
 changes that were not tried.
 
-**The full request was not run.** `python3 -I model/m30_llama3.py --derive` derived its peak memory before Llama's
-request was run, from GPT-2 124M's full request in M28's exit test: one lookup argument's tree at 2^26 4.00 GiB
-(counted), and GPT-2's rest, 3.69 GiB, grown with the cells by 4.031 times: **18.9 GiB of footprint**, 37.7 GiB
-resident with the mapped files' pages, more than the 15.4 GiB the laptop left free, inactive or speculative at the
+**The full request was not run on the laptop.** `python3 -I model/m30_llama3.py --derive` derived its peak memory
+before Llama's request was run, from GPT-2 124M's full request in M28's exit test: one lookup argument's tree at 2^26
+4.00 GiB (counted), and GPT-2's rest, 3.69 GiB, grown with the cells by 4.031 times: **18.9 GiB of footprint**, 37.7
+GiB resident with the mapped files' pages, more than the 15.4 GiB the laptop left free, inactive or speculative at the
 start of this run (measured). From Llama's own request of 16 + 16 tokens, measured after, the rest does not grow with
 the cells: 6.58 GiB less its cells and outputs in memory and its tree, a rest of 4.16 GiB, and with the tree at 2^26,
 **8.2 GiB** (derived). The two derivations disagree, and the one that does not fit is the one made before; the
-request was not run. It would write 106 GiB of cells' files on the disk (derived). The run is a decision for a later
-milestone.
+request was not run. It would write 106 GiB of cells' files on the disk (derived). A full request is proved on a
+rented card, after the short request on the laptop, as GPT-2 124M's was, and none is run on the laptop's CPU (the
+maintainer's decision of 12 Dec 2026): these figures are of the laptop only.
 
 **The derivation of the short request was high.** Made before it was run, from Gemma 3 270M's request in M29: 13.8 GiB
 of footprint with the cells in memory, 11.6 GiB with them mapped. Llama's request measured 6.58 GiB with its cells in

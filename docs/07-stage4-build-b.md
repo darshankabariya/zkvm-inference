@@ -1764,7 +1764,7 @@ program's.
 | Its proof; verified natively | 6,535,664 bytes; 0.168 s | measured |
 | The guest on that proof, exit code 0, public values the claim, `C` and the description's SHA-256 | 157,719,700 PGU reported; 166,789,071 PGU with the input rows, in the form of one tree a lookup argument at a piece of 2^22 | measured; derived |
 | The tamper cases at 2^22, natively and in the guest | 53 made, 53 refused, each for its reason | measured |
-| The full request, 512 + 512 tokens at a piece of 2^26, its cells in mapped files | not run: a peak of 18.9 GiB footprint derived from GPT-2's full request, 8.2 GiB from Llama's own short request, against the 15.4 GiB the laptop left free | derived; the free memory measured |
+| The full request, 512 + 512 tokens | not run: a full request is for a rented card, after the short request on the laptop, as GPT-2 124M's was | not run |
 
 - **Fidelity, measured before any module was built** (`SPEC-0005`, section 10): the integer model's top token is the
   float model's at 1,025 of 1,058 positions of the 20 prompts, 96.88 %, the lowest prompt 88.00 %; the greedy replies
@@ -1778,11 +1778,11 @@ program's.
 - **`R`'s values from the mapped file give the same proof with less memory.** Gemma 3 270M's request of 16 + 16 tokens
   proved both ways in one run: one proof file; 5.59 GiB of footprint from the file and 9.65 GiB laid out, which takes
   `R`'s padded size, 4.00 GiB at 2^29 (measured; the difference derived). Llama 3.2 1B's `R` laid out would take 16 GiB.
-- **The full request was not run.** Its peak memory, derived before it was run from GPT-2's full request with the rest
-  grown with the cells, is 18.9 GiB of footprint, which does not fit; derived from Llama's own short request, whose rest
-  did not grow with its cells, 8.2 GiB, which does. The derivation made before the short request was high, 11.6 GiB
-  against 6.58 GiB measured: it counted `R` laid out at its values, not its padded size, and grew the rest with the
-  cells. The full request would write 106 GiB of cells' files (derived) and is left for a run decided on its own.
+- **The full request is for a rented card**, after the short request on the laptop, as GPT-2 124M's was (M20, M21);
+  it was not run on the laptop's CPU. Its peak on the laptop, derived before the run, is in the record
+  ([`../research/runs/M30-llama3.md`](../research/runs/M30-llama3.md)).
+- **The derivation of the short request made before it was run was high**, 11.6 GiB against 6.58 GiB measured: it
+  counted `R` laid out at its values, not its padded size, and grew the rest with the cells.
 - **The exit test of the whole request passed again** with the program recorded again (`scripts/m19-exit-test.sh`;
   record [`../research/runs/M30-general.md`](../research/runs/M30-general.md)): every test of `crates/tensor` and
   `crates/tensor-host`, and GPT-2's 50 tamper cases, each refused natively and in the guest for its reason, which
