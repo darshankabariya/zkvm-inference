@@ -239,7 +239,7 @@ recorded on 9 Dec 2026, verifies at commit `a7ec9be` (`scripts/verify-release-b.
   M27 beside M23's or M25's with the control, and only the trees' two ways (M26's run `single`) as of one machine.
   The L40S's multiples divide by the serving time of M12's third machine; the H200's by the serving time measured
   on the same machine, which differs from one rented machine to the next, quoted beside the multiple over the
-  benchmark's, which is asserted. The arithmetic of 8 Dec's plan (2,220 and 5,350 times, `model/m22_card.py`) is
+  benchmark's, which is asserted. The arithmetic of 8 Dec's plan (2,220 and 3,960 times, `model/m22_card.py`) is
   projected: never write that a measured multiple reached it or missed it as a forecast.
 - The whole request's verifier's gas measured since M24 (159,705,017 PGU with the input rows) is of the card's
   proof of GPT-2 124M's full request, in the form of one tree a lookup argument at a piece of 2^28: quote it with

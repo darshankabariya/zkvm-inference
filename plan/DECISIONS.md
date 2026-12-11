@@ -465,9 +465,10 @@ before Stage 3.
   - *Their cap is 10 GPU-hours, for the two together.* A local run of up to 4 hours needs no further decision.
 - **Note of 8 Dec 2026, evening, after M20 and M21** (`../research/runs/M20-card.md`,
   `../research/runs/M21-card.md`; `../research/log.md`, 8 Dec 2026). GPT-2 124M's full request was proved with build
-  B at 16,575 times serving on one L40S and 47,538 times on one H200, whose serving time is asserted (derived): over
-  the goal on both, and B's stop rule not met. Two thirds of each request's time was work on the CPUs, and SP1's
-  proof of the guest's run took three times what M16's projection gave it. The maintainer decided, the same evening:
+  B at 16,575 times serving on one L40S and 35,186 times on one H200, whose serving time, the benchmark's run of 9 Dec
+  2026, is asserted (derived): over the goal on both, and B's stop rule not met. Two thirds of each request's time was
+  work on the CPUs, and SP1's proof of the guest's run took three times what M16's projection gave it. The maintainer
+  decided, the same evening:
   - *Roadmap items 16 to 19 come next, in that order:* where the card's time goes; the work on the CPUs moved onto
     the card; a smaller step for SP1; serving measured on an H200, in the last rental of that card.
   - *They are of GPT-2 124M only.* Gemma 3 270M's full request and larger models (item 10) follow when the
@@ -480,9 +481,9 @@ before Stage 3.
   `M25-card.md`; `../research/log.md`, 8 Dec 2026). The four items are done, with 1.509 GPU-hours of the cap of 4
   (derived). GPT-2 124M's full request with build B is at 4,045 times serving on one L40S (the serving time of M12's
   third machine, another machine; the control 1.024) and at 8,325 times on one H200, where serving and proving were
-  measured on one machine; over the benchmark's serving time for an H200, which is asserted, the H200's is 10,923
-  times (derived). The tensor proof is the file M20 made, byte for byte. The whole request's verifier takes
-  159,705,017 PGU in SP1's guest with the input rows, in the form of one tree a lookup argument at a piece of 2^28
+  measured on one machine; over the benchmark's serving time for an H200, its run of 9 Dec 2026, which is asserted, the
+  H200's is 8,085 times (derived). The tensor proof is the file M20 made, byte for byte. The whole request's verifier
+  takes 159,705,017 PGU in SP1's guest with the input rows, in the form of one tree a lookup argument at a piece of 2^28
   (derived from measured gas). B's stop rule is not met. Nothing is decided by this note: what comes next, among
   the Merkle trees and the witness's cells on the card, Gemma 3 270M's full request and larger models, is the
   maintainer's to decide.
@@ -498,9 +499,9 @@ before Stage 3.
   The item is done, with 1.948 GPU-hours of the ceiling (derived). GPT-2 124M's full request with build B is at
   2,552 times serving on one L40S (the serving time of M12's third machine, another machine; the control between
   this machine and M23's 0.953) and at 4,817 times on one H200, where serving and proving were measured on one
-  machine; over the benchmark's serving time for an H200, which is asserted, the H200's is 6,501 times (derived).
-  The tensor proof is the file M20 made, byte for byte. B's stop rule is not met. Nothing is decided by this note
-  beyond those three lines: what comes next, among SP1's step, the trees and the cells on the card, Gemma 3
+  machine; over the benchmark's serving time for an H200, its run of 9 Dec 2026, which is asserted, the H200's is 4,812
+  times (derived). The tensor proof is the file M20 made, byte for byte. B's stop rule is not met. Nothing is decided by
+  this note beyond those three lines: what comes next, among SP1's step, the trees and the cells on the card, Gemma 3
   270M's full request and larger models, is the maintainer's to decide.
 
 This work was done in a private copy of the repository and published later, on the date of its merge.

@@ -4,7 +4,8 @@ Read on 7 Dec 2026 for roadmap item 9, before the design of
 [`docs/07-stage4-build-b.md`](../../docs/07-stage4-build-b.md) was chosen. Three things were read: how existing provers
 of model inference choose their field, commitment and kernels; the papers the design rests on; and NVIDIA's datasheets
 of the two cards. Section 3 gained, the same day, NVIDIA's table of instruction throughput and the multiprocessors and
-clocks of the two cards, which give the integer lanes' rates (branch `card-rates-2026-12-08`).
+clocks of the two cards, which give the integer lanes' rates (branch `card-rates-2026-12-08`). Section 4 was read
+again on 12 Dec 2026, after the benchmark had replaced its serving time of GPT-2 124M on an H200.
 
 **How to read this file.**
 
@@ -15,7 +16,8 @@ clocks of the two cards, which give the integer lanes' rates (branch `card-rates
   another.** The sources print such figures; they were left out on purpose.
 - Nothing was cloned, built or run. Pages and single files were fetched over HTTPS. The raw copies are in
   `attachments/raw/2026-12-07-survey/`, `attachments/raw/2026-12-07-papers/` and
-  `attachments/raw/2026-12-07-cuda-guide/`, which git ignores.
+  `attachments/raw/2026-12-07-cuda-guide/`, and for section 4's reading of 12 Dec 2026
+  `attachments/raw/2026-12-12-benchmark/`, which git ignores.
 - No code and no text was copied into this repository beyond the short quotations below, which are marked.
 
 Grades of reading: **source** (source files read), **docs** (the repository's documents), **paper** (the parts
@@ -168,19 +170,33 @@ TOPS" 33.5 for the H100 SXM5: 8,448 INT32 cores at 1,980 MHz, two operations eac
 
 ## 4. The serving time on an H200
 
-The benchmark's own serving run of GPT-2 124M on one H200, the denominator of its level-1 rung for that model:
-0.010218473472005208 GPU-seconds a reply (asserted by the benchmark; not reproduced here).
+The benchmark's own serving run of GPT-2 124M on one H200, the denominator of its level-1 rung for that model: since
+9 Dec 2026, 0.013805526826822916 GPU-seconds a reply; until then, 0.010218473472005208, which this repository divided
+by until 12 Dec 2026 (both asserted by the benchmark; not reproduced here).
 
-- Where: https://github.com/ai-verification-observatory/inference-proofs at commit `5063f86d`, the file
-  `web/app/data/view.json`, the field `/rungs/2/baseline/gpu_seconds_per_reply`, which names as its source
-  `releases/v1.0/board.json`; release v1.0, data through 4 Dec 2026.
-- The run: `2026-12-04-ref-serve-l1-gpt2-p512-o512-serving-h200x1-hosted-1`; the model served as "gpt2-fp32", one
-  H200, 512 requests at a time, prompts and replies of 512 tokens.
+- Where, now: https://github.com/ai-verification-observatory/inference-proofs at commit `df031f53` (read 12 Dec
+  2026), the file `web/app/data/view.json`, the field `/rungs/2/baseline/seconds_per_reply`, in `gpu_s/request` at
+  full load. The value changed in that file at commit `65ee6e41` (9 Dec 2026), where the run below first stands.
+- The run: `2026-12-09-ref-serve-l1-gpt2-p512-o512-serving-h200x1-hosted-1`; the model served as "gpt2-fp32", the
+  release's precision given as FP32, one H200, 512 requests at a time, prompts and replies of 512 tokens. Its log
+  (`preview/ref-serve/` and the run's name, `logs/commands.jsonl`, at the same commit) starts vLLM with `--dtype
+  float32`, and vLLM reports `dtype=torch.float32`. The benchmark's `STANDARD.md` at the same commit, section 4.5,
+  serves a release "at its own precision", with "`--dtype` set to the release's dtype", and its table of rungs gives
+  F32 for GPT-2.
+- The run it replaced: `2026-12-04-ref-serve-l1-gpt2-p512-o512-serving-h200x1-hosted-1`, read at commit `5063f86d`,
+  the field `/rungs/2/baseline/gpu_seconds_per_reply`, which names as its source `releases/v1.0/board.json`; release
+  v1.0, data through 4 Dec 2026; the model served as "gpt2-fp32", one H200, 512 requests at a time, prompts and
+  replies of 512 tokens. Its log, read at commit `df031f53`, reports `dtype=torch.bfloat16`.
+- The new time is 1.351 times the old (`python3 -I model/m27_card.py`). Every multiple of this repository over the
+  benchmark's serving time is that much lower since 12 Dec 2026, for that reason alone; the records and
+  `research/log.md` keep the figures of their dates.
 - No serving time of Gemma 3 270M on an H200 was found there, so build B's note gives no estimate for that pair.
   Gemma 3 270M is Google's model, released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms);
   whoever runs `scripts/m10-setup.sh` is bound by them.
 
-This repository's own serving runs are on an L40S (`research/runs/M12-full-requests.md`) and served in bfloat16.
+This repository's own serving runs are on an L40S (`research/runs/M12-full-requests.md`) and, since M25, on H200s
+(`research/runs/M25-card.md`, `M26-h200.md`, `M27-h200.md`), and serve the model in bfloat16
+(`scripts/serve-gpt2.py`).
 
 ## 5. Not read, not verified
 

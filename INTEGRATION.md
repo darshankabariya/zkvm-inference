@@ -4,10 +4,10 @@ For someone who serves a model and wants to hand out proofs of its replies. The 
 verifier and the scripts for one GPU machine exist and were run; a service around them does not. Proving one
 reply of 512 + 512 tokens took 0.69 GPU-hours for GPT-2 124M and 1.21 GPU-hours for Gemma 3 270M, about 10^5
 times the GPU time of serving it (derived, the newest proof of each: "What it cost here"). With build B, the second
-design, built for GPT-2 124M only, the same request took 66.433 s on one NVIDIA H200: 6,501 times the benchmark's
-serving time for that card, which is asserted, and 4,817 times serving measured on the same machine, untuned
-(derived: "Build B"). **No security claim is made**: the specifications are drafts that nobody else has reviewed,
-and the code is unaudited.
+design, built for GPT-2 124M only, the same request took 66.433 s on one NVIDIA H200: 4,812 times the benchmark's
+serving time for that card, of its run of 9 Dec 2026 in 32-bit floats, which is asserted, and 4,817 times serving
+measured on the same machine, untuned (derived: "Build B"). **No security claim is made**: the specifications are drafts
+that nobody else has reviewed, and the code is unaudited.
 
 The overview is [`README.md`](README.md); set-up and tests are in [`BUILDING.md`](BUILDING.md); the commands in
 full, and why the guest stops when it stops, in [`crates/README.md`](crates/README.md).
@@ -283,14 +283,17 @@ same machine ([`research/runs/M27-h200.md`](research/runs/M27-h200.md);
 | The tensor proof, its witness included | 40.422 s | measured |
 | SP1's compressed proof of the guest's run | 26.011 s | measured |
 | In all | 66.433 s | measured |
-| Serving one reply on the same machine | 0.013791 GPU-seconds: 4,817 times serving | measured; multiple derived |
-| The benchmark's serving time for an H200 | 0.010218 GPU-seconds: 6,501 times serving | asserted; multiple derived |
+| Serving one reply on the same machine, in bfloat16 | 0.013791 GPU-seconds: 4,817 times serving | measured; multiple derived |
+| The benchmark's serving time for an H200, its run of 9 Dec 2026 in 32-bit floats | 0.013806 GPU-seconds: 4,812 times serving | asserted; multiple derived |
 | The GPU while serving | 33.1 % in use on average over the samples, loading and warming up included | derived |
 | SP1's proof | 1,276,835 bytes, SHA-256 `09a367789c380aeebeaca5ee5357309960e1cec48f72c6b5493c7b3e690ab394` | measured |
 | Its verify call on the laptop | 0.029 s | measured |
 
 - One run of each kind; the machine's control, SP1's smallest compressed proof, is in the record. Serving is
   vLLM's defaults, untuned: a tuned set-up could serve faster, which would raise the multiples.
+- Until 9 Dec 2026 the benchmark's serving time for an H200 was 0.010218 GPU-seconds, of a run in bfloat16, and
+  the multiple over it 6,501 times; its run of 9 Dec 2026 serves GPT-2 124M in 32-bit floats, the precision of
+  its release, and took 1.351 times as long (derived by `model/m27_card.py`).
 - The multiples are of one request proved alone, without SP1's set-up of the key (12.538 s here, measured).
 - The tensor proof is the same file, byte for byte, as the one made on an L40S the same day; SP1's proofs of the two
   runs differ. The times differ by machine, and an L40S's multiple divides by another serving time (`RESULTS.md`).
@@ -299,7 +302,7 @@ same machine ([`research/runs/M27-h200.md`](research/runs/M27-h200.md);
 
 ## What one could do with it today
 
-At about 10^5 times the cost of serving with the first design, and 6,501 times with build B on one model, proving
+At about 10^5 times the cost of serving with the first design, and 4,812 times with build B on one model, proving
 every reply is not realistic. Two patterns are: prove a sample
 of replies chosen after they were served, or prove a reply only when someone disputes it. **Neither is built or
 measured here, and neither is a security claim.**

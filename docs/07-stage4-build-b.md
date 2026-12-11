@@ -38,8 +38,8 @@ bound by them.
 | The verifier's gas | 5.43 x 10^7 PGU for GPT-2 124M and 7.12 x 10^7 for Gemma 3 270M from M14's units, under the 3 x 10^8 of D-024. Derived again from the slice's units, it depends on how the lookup arguments are run: 1.05 x 10^8 PGU for GPT-2 124M and 1.40 x 10^8 for Gemma 3 270M with one instance an argument, the form the slice's verifier runs since Q35; in the two forms the slice's code gave before it, 0.57 and 1.20 of D-024's line for GPT-2 124M, 1.01 and 1.51 for Gemma 3 270M (projected) | 4 |
 | The model commitment | the claim's model commitment becomes `R`, the root of the weights' commitment; `H`, the SHA-256 of D-009, stays published beside it and is checked outside the proof | 5 |
 | Where tensors live (Q20) | in a committed store outside the zkVM: the two commitments. The guest holds no tensor, only the proof | 2 |
-| The tensor prover's time | Projected, not measured, with the work a unit the slice's prover counted and one instance a lookup argument: under 10,000 times serving if the prover reaches 1.98 to 2.13 % of the L40S's peak rates and 3.84 % of the H200's, over 20,000 times below 0.96 to 1.04 % and 1.78 %. Not ruled out | 7 |
-| The passes timed on two cards | Milestone M16, from unit times measured on one L40S and one H200, with the work the bench does not time at the serving run's share, which is an assumption: GPT-2 124M's full request at 1,114 and 2,752 times serving with one instance a lookup argument, and up to 2,219 and 5,613 times in the slice's two forms before Q35 (projected). B's stop rule not met; no full request proved | 7 |
+| The tensor prover's time | Projected, not measured, with the work a unit the slice's prover counted and one instance a lookup argument: under 10,000 times serving if the prover reaches 1.98 to 2.13 % of the L40S's peak rates and 2.73 % of the H200's, over 20,000 times below 0.96 to 1.04 % and 1.29 %. Not ruled out | 7 |
+| The passes timed on two cards | Milestone M16, from unit times measured on one L40S and one H200, with the work the bench does not time at the serving run's share, which is an assumption: GPT-2 124M's full request at 1,114 and 2,037 times serving with one instance a lookup argument, and up to 2,219 and 4,154 times in the slice's two forms before Q35 (projected). B's stop rule not met; no full request proved | 7 |
 | The first slice | Milestone M15, built: one matrix product of GPT-2 124M with its rounding, clamp and GELU table, proved on a CPU, verified in SP1's guest; its exit test passed, and one stop rule, on the guest's units, was met and its cause found; after Q34 no unit M14 measured is over twice M14's; since Q35 its lookup argument is one tree | 8 |
 
 D-025 set three conditions for build B. Each has its section: every claim on a commitment combined before one
@@ -652,16 +652,16 @@ part derived again from the slice's units and stages, with one instance a lookup
 
 | | GPT-2 124M, L40S | Gemma 3 270M, L40S | GPT-2 124M, H200 |
 |---|---|---|---|
-| Serving, GPU-seconds a reply | 0.026460 (measured, M12) | 0.039085 (measured, M12) | 0.010218 (asserted: the inference-proofs benchmark, release v1.0 of 4 Dec 2026; not reproduced) |
-| 10,000 times serving | 264.6 s | 390.8 s | 102.2 s |
+| Serving, GPU-seconds a reply | 0.026460 (measured, M12) | 0.039085 (measured, M12) | 0.013806 (asserted: the inference-proofs benchmark, release v1.0, its run of 9 Dec 2026 in 32-bit floats; not reproduced) |
+| 10,000 times serving | 264.6 s | 390.8 s | 138.1 s |
 | Tensor proof at the peak rates (a floor) | 4.97 s | 7.94 s | 3.40 s |
 | of which memory, integer lanes, tensor cores | 2.86, 2.10, 0.001 s | 4.61, 3.32, 0.001 s | 0.52, 2.88, 0.000 s |
 | SP1's own part (section 4, derived again, one instance a lookup argument) | 13.73 s | 17.49 s | 13.73 s, the L40S's figure: not measured on an H200 |
-| Share of the peak rates that meets 10,000 times | 1.98 % | 2.13 % | 3.84 % |
-| Share that meets 20,000 times | 0.96 % | 1.04 % | 1.78 % |
-| At three times the serving run's share | 68 s, 3,094 times | 90 s, 2,751 times | 47 s, 5,903 times |
-| At the serving run's share | 204 s, 8,246 times | 270 s, 7,359 times | 140 s, 15,021 times |
-| At a third of it | 613 s, 23,700 times | 810 s, 21,182 times | 419 s, 42,376 times |
+| Share of the peak rates that meets 10,000 times | 1.98 % | 2.13 % | 2.73 % |
+| Share that meets 20,000 times | 0.96 % | 1.04 % | 1.29 % |
+| At three times the serving run's share | 68 s, 3,094 times | 90 s, 2,751 times | 47 s, 4,369 times |
+| At the serving run's share | 204 s, 8,246 times | 270 s, 7,359 times | 140 s, 11,118 times |
+| At a third of it | 613 s, 23,700 times | 810 s, 21,182 times | 419 s, 31,366 times |
 
 In the last three rows the seconds are the tensor proof alone and the multiple includes SP1's part. The shares are
 7.29, 2.43 and 0.81 % for GPT-2 124M and 8.82, 2.94 and 0.98 % for Gemma 3 270M. The H200 column uses the L40S's
@@ -674,7 +674,11 @@ a cell that were assumed. The batching and the openings do work in the extension
 part nearly doubles, because the verifier's gas derived again does (section 4). Before Q35, with the prover's counts
 of the 25 instances and SP1's own part of 13.81 s and 17.54 s, this table gave 7,987, 7,118 and 14,102 times at the
 serving run's share, and needed 1.91 %, 2.05 % and 3.58 % for the goal. Those figures are replaced: the tree's prover
-counts more a leaf, and SP1's part is a little less.
+counts more a leaf, and SP1's part is a little less. Until 12 Dec 2026 the H200's column divided by the benchmark's
+serving time of its run of 4 Dec 2026, which served the model in bfloat16: 0.010218 GPU-seconds a reply. Its run of 9
+Dec 2026 serves it in 32-bit floats, the precision of the model's release, and replaced it that day, 1.351 times as long
+(`python3 -I model/m27_card.py`). The column above divides by the new time, so its multiples are that much lower and its
+shares lower too; the earlier figures of this paragraph divide by the old.
 
 **The same in the forms of the slice's code before Q35** (projected; section 4). The form of the lookup arguments moves SP1's
 own part, through the verifier's gas. With every side padded it also moves the tensor proof: the padded places are
@@ -682,23 +686,23 @@ committed and looked up, 1.71 times the cells for GPT-2 124M and 1.23 times for 
 
 | At the serving run's share | GPT-2 124M, L40S | Gemma 3 270M, L40S | GPT-2 124M, H200 |
 |---|---|---|---|
-| One instance a lookup argument (the table above) | SP1's part 13.73 s, 8,246 times | 17.49 s, 7,359 times | 13.73 s, 15,021 times |
-| The slice's form before Q35, every side padded | SP1's part 21.12 s, 13,934 times | 36.24 s, 9,386 times; the gas is over D-024's line | 21.12 s, 25,185 times |
-| The slice's verifier before Q35, on this design's boxes | SP1's part 42.96 s, 9,351 times; the gas is over D-024's line | 53.23 s, 8,273 times; the gas is over D-024's line | 42.96 s, 17,882 times; the gas is over D-024's line |
+| One instance a lookup argument (the table above) | SP1's part 13.73 s, 8,246 times | 17.49 s, 7,359 times | 13.73 s, 11,118 times |
+| The slice's form before Q35, every side padded | SP1's part 21.12 s, 13,934 times | 36.24 s, 9,386 times; the gas is over D-024's line | 21.12 s, 18,641 times |
+| The slice's verifier before Q35, on this design's boxes | SP1's part 42.96 s, 9,351 times; the gas is over D-024's line | 53.23 s, 8,273 times; the gas is over D-024's line | 42.96 s, 13,235 times; the gas is over D-024's line |
 
 **Reading it.** The estimate does not rule build B out on either card. It is not over 20,000 times serving on both
-cards even at its best, which was the condition of item 9's stop rule: the three shares give from 2,751 to 42,376
+cards even at its best, which was the condition of item 9's stop rule: the three shares give from 2,751 to 31,366
 times. It is not over 20,000 times on both cards at the serving run's share either, which is section 8's: 8,246,
-7,359 and 15,021 times with one instance a lookup argument. In the slice's earlier form with every side padded the
-H200's figure is over 20,000 and the L40S's are not. It does not show that build B meets 10,000 times.
+7,359 and 11,118 times with one instance a lookup argument. No figure is over 20,000, in this form or in the slice's two
+earlier ones. It does not show that build B meets 10,000 times.
 
 - **On the L40S.** Build B meets the goal if its prover reaches 1.98 % of the peak rates for GPT-2 124M and 2.13 %
   for Gemma 3 270M. It misses 20,000 times below 0.96 % and 1.04 %. The serving run's share is above the first; a
   third of it falls under the second for both models.
-- **On the H200.** The prover needs 3.84 % for the goal and 1.78 % for 20,000 times. The serving run's share of the
-  L40S, 2.43 %, gives 15,021 times, over the goal; a third of it gives 42,376 times. The H200 needs the larger share
+- **On the H200.** The prover needs 2.73 % for the goal and 1.29 % for 20,000 times. The serving run's share of the
+  L40S, 2.43 %, gives 11,118 times, over the goal; a third of it gives 31,366 times. The H200 needs the larger share
   because its integer lanes, slower than the L40S's, are 85 % of its floor, against 42 % on the L40S. SP1's own part
-  is 13.73 s of its budget of 102.2 s.
+  is 13.73 s of its budget of 138.1 s.
 
 The three shares are assumptions, not bounds: a first GPU prover can reach less. Each multiple above is of one
 request proved alone, on 512 + 512 tokens, and stands on the form of the lookup arguments named beside it.
@@ -751,7 +755,7 @@ peak rates, which is an assumption and not a bound. SP1's own part takes the sma
 | The tensor proof; of it, not timed | 15.57 s; 5.750 s | 13.33 s; 6.394 s | projected |
 | SP1's smallest proof on the machine | 1.788 s; the control, 1.113 times M12's third machine | 2.669 s; no control | measured; the ratio derived |
 | SP1's own part; in all | 13.91 s; 29.48 s | 14.79 s; 28.12 s | projected |
-| The multiple of serving; with every side padded; with boxes | 1,114; 1,811; 2,219 times | 2,752; 4,402; 5,613 times | projected |
+| The multiple of serving; with every side padded; with boxes | 1,114; 1,811; 2,219 times | 2,037; 3,258; 4,154 times | projected |
 
 The tensor proof is far shorter than this section's estimate at the serving run's share, since the units the bench
 measured take less time than that share gave them. SP1's own part, priced in section 4, is now about half of each
@@ -997,7 +1001,7 @@ refuses a record in which they are not. No figure of this note is made from the 
 | Any case of rows 5 or 6 accepted: stop. The field's exactness is the first condition of D-025 | Not met: both refused |
 | A unit of the guest (a round, a path, an element folded) measured at more than twice M14's unit cost in the same field: stop and find out why before going on. M14's unit of an element folded is its multiply-add | **Met** in M15, by the multiply-add (2.37). Why is above; the gas of a full request was then derived again with the measured units (section 4), which is the next rule. After Q34 it is not met: the multiply-add is 1.61, and no unit M14 measured is over twice M14's. The fold is 3.54 times the price this note first gave it, which was wrong; M14 measured no fold, so the rule is not read on it |
 | The verifier's gas for a full request, derived again from the slice's measured units, over 3 x 10^8 PGU: stop; D-024's rule then points away from B | **It depends on the form of the lookup arguments** (section 4; projected). Not met with one instance an argument, the form the slice's verifier runs since Q35: 1.05 x 10^8 PGU for GPT-2 124M and 1.40 x 10^8 for Gemma 3 270M. Met in the forms the slice's code gave before Q35: 0.57 and 1.20 of D-024's line for GPT-2 124M, 1.01 and 1.51 for Gemma 3 270M (every side padded, with boxes). M15 recorded it as not met, with the lookup arguments priced by their rounds. On 8 Dec 2026 the maintainer decided that it does not stop items 14 and 15: the gas is recorded with its form |
-| Section 7's estimate, run again with the slice's measured counts, over 20,000 times serving on both cards at the serving run's share: record it and stop; the maintainer decides before any GPU work | Not met in any of the three forms (projected; the share is an assumption): 8,246, 7,359 and 15,021 times with one instance a lookup argument; 13,934, 9,386 and 25,185 times with every side padded, where the H200 alone is over; 9,351, 8,273 and 17,882 times with boxes (GPT-2 124M and Gemma 3 270M on the L40S, GPT-2 124M on the H200) |
+| Section 7's estimate, run again with the slice's measured counts, over 20,000 times serving on both cards at the serving run's share: record it and stop; the maintainer decides before any GPU work | Not met in any of the three forms (projected; the share is an assumption): 8,246, 7,359 and 11,118 times with one instance a lookup argument; 13,934, 9,386 and 18,641 times with every side padded; 9,351, 8,273 and 13,235 times with boxes (GPT-2 124M and Gemma 3 270M on the L40S, GPT-2 124M on the H200) |
 | A local run expected to take over 30 minutes: ask first | None was expected to; the exit test's own time is in its record |
 | 10 working days without the exit test passing (a proposal; the maintainer sets it): record what works and what does not, and stop | Not met: the exit test passed on 7 Dec 2026 |
 
@@ -1014,7 +1018,7 @@ programs to defer expensive computations to the proof aggregation phase", for ci
 tensor proof would be checked by the zkVM's own aggregation and not by guest code. It was not costed: it means moving
 both programs to another zkVM, and build B needs no such interface, since its verifier is ordinary guest code with
 two of SP1's precompiles. C would matter if SP1's own part were what limits a request. At 13.73 s of the L40S's
-264.6 s for GPT-2 124M, with one instance a lookup argument, it is not; of the H200's 102.2 s it is a larger share,
+264.6 s for GPT-2 124M, with one instance a lookup argument, it is not; of the H200's 138.1 s it is a larger share,
 which Q28 had to measure first, and in the forms the slice's code gave before Q35 it is 21.12 to 42.96 s (section 7).
 With the passes timed (milestone M16, section 7) the tensor proof is projected at 15.57 s on that L40S, and SP1's own
 part, 13.91 s there and 14.79 s on the H200, is about half of each request's total: C, or a cheaper verifier, matters
@@ -1060,7 +1064,7 @@ were not found in what was read; they may well exist elsewhere.
 
 The largest risk left is the first: the share of a card's peak rates that a prover of this kind reaches on
 integer lanes and memory passes. With the slice's counts the estimate needs 1.98 % on the L40S for GPT-2 124M and
-3.84 % on the H200, and nothing in this repository has measured it on a card. The second is the verifier of a full
+2.73 % on the H200, and nothing in this repository has measured it on a card. The second is the verifier of a full
 request: the slice's runs one tree, a full request's is projected from it with its segments priced by an assumption,
 and its gas is measured only when roadmap item 14 builds it.
 
@@ -1157,7 +1161,7 @@ times the plan's projection at that piece, which counted 14 arguments (derived).
 Milestone M21 proved the same request on one rented H200 with M20's code
 ([`../research/runs/M21-card.md`](../research/runs/M21-card.md); `python3 -I model/m20_card.py`). The tensor proof is
 the L40S's file, byte for byte. The request took 444.427 s with the witness on 15 CPUs, and SP1's compressed proof
-41.334 s on the card: 47,538 times the benchmark's serving time of a reply on an H200, which is asserted and has no
+41.334 s on the card: 35,186 times the benchmark's serving time of a reply on an H200, which is asserted and has no
 control here (derived). That is over B's line on this card; B's stop rule needs every card timed over it, and the L40S
 is under it, so it is not met. Of the request's time 68.1 % was work on the CPUs, as on the L40S: the card sets only
 part of a request's time while the witness and the lookups' inputs are laid out on the CPUs.
@@ -1280,7 +1284,7 @@ what each found.
   projection gave it.
 - **What the plan aims at, and what it does not promise.** `python3 -I model/m22_card.py` prints the arithmetic
   (projected): M16's projection of the tensor proof with SP1's step as M20 and M21 measured it would be 2,220 times
-  serving on the L40S and 5,350 times on the H200, whose serving time is asserted. That projection times the passes
+  serving on the L40S and 3,960 times on the H200, whose serving time is asserted. That projection times the passes
   alone, on synthetic input, and takes the work its bench did not time at the serving run's share of a card's peak
   rates, an assumption and not a bound; it is a direction, not a forecast.
 - **The order.** First measure (item 16): each function of the card's table timed, without a change to the proof's
@@ -1356,9 +1360,9 @@ guest's run 27.793 s: 111.614 s, where M21's run took 485.761 s on another machi
 control between the two, SP1's smallest compressed proof, 0.942 times). GPT-2 124M was then served on the same card
 by the method of `research/runs/serving-time.md`: 0.013407 GPU-seconds a reply of 512 tokens at full load (derived
 from three timed runs at the faster level of concurrency). The multiple is 8,325 times serving (derived), both halves
-measured on one machine, within the goal of 10,000 times. The benchmark's serving time for an H200, 0.010218
-GPU-seconds, is asserted and was not reproduced: this machine's is 1.312 times it, and over the asserted time the
-same 111.614 s are 10,923 times. The serving set-up is untuned and did not fill the card (32.9 % utilisation on
+measured on one machine, within the goal of 10,000 times. The benchmark's serving time for an H200, 0.013806
+GPU-seconds, is asserted and was not reproduced: this machine's is 0.971 times it, and over the asserted time the
+same 111.614 s are 8,085 times. The serving set-up is untuned and did not fill the card (32.9 % utilisation on
 average while a model was loaded), so a faster serving set-up would give a larger multiple for the same proof. The
 tensor proof is M20's and M21's file, byte for byte. With this build B's stop rule (D-025) is not met: 8,325 times on
 the H200 and 4,045 times on the L40S.
@@ -1370,11 +1374,11 @@ the H200 and 4,045 times on the L40S.
 | One L40S: the request with SP1's part | 438.555 s | 107.025 s | derived: sums of measured times |
 | One L40S: over the serving time of M12's third machine (the controls 0.999 and 1.024) | 16,575 times | 4,045 times | derived |
 | One H200: the request with SP1's part | 485.761 s | 111.614 s | derived: sums of measured times |
-| One H200: over the benchmark's serving time, asserted | 47,538 times | 10,923 times | derived; the serving time asserted |
+| One H200: over the benchmark's serving time, asserted | 35,186 times | 8,085 times | derived; the serving time asserted |
 | One H200: over the serving time measured on the same machine | not measured | 8,325 times | derived |
 | The whole request's verifier in SP1's guest, with the input rows (one tree a lookup argument, a piece of 2^28) | 247,129,191 PGU | 159,705,017 PGU | derived from measured gas |
 
-The arithmetic of the plan above (projected: 2,220 times on the L40S and 5,350 on the H200) took the tensor proof at
+The arithmetic of the plan above (projected: 2,220 times on the L40S and 3,960 on the H200) took the tensor proof at
 M16's projection of its passes. Measured, the tensor proof is 77.656 s on the L40S and 83.821 s on the H200: the
 Merkle trees, the witness's cells, the forward pass and the products' sumchecks are still the CPUs', and are what is
 open. 1.509 GPU-hours were used for the four items, of the cap of 4 (derived from the records' `MACHINE` lines).
@@ -1414,7 +1418,7 @@ Milestone M26 made the trees with SP1's permutation applied to 16 states a call,
 request took 53.014 s and SP1's step 28.420 s: 81.434 s, 3,078 times the serving time of M12's third machine
 (derived; the control at 0.969 times M23's machine's). On one H200 the request took 54.515 s and SP1's step
 25.934 s: 80.449 s, over 0.013483 GPU-seconds a reply served on the same machine 5,967 times, and over the
-benchmark's serving time, asserted, 7,873 times (derived; the control at 1.014 times M25's machine's). On each
+benchmark's serving time, asserted, 5,827 times (derived; the control at 1.014 times M25's machine's). On each
 machine the request was proved again with the trees a state at a time, the same bytes: the trees took 15.431 s and
 then 5.120 s on the L40S's machine, 17.184 s and 6.507 s on the H200's (measured). The forward pass took 1.585 s on
 the L40S's machine where M23's took 4.846 s; what the build's flag gave and what the code gave were not timed apart.
@@ -1433,10 +1437,10 @@ another and copies them a run at a time. On one L40S the cells took 4.403 s and 
 step, 30.107 s, 67.528 s: 2,552 times the serving time of M12's third machine (derived; the control at 0.983 times
 M26's machine's). On one H200 the cells took 5.153 s and the request 40.422 s; with SP1's step, 26.011 s, 66.433 s:
 over 0.013791 GPU-seconds a reply served on the same machine 4,817 times, and over the benchmark's serving time,
-asserted, 6,501 times (derived; the control at 1.020 times M26's machine's). The serving set-up is untuned and did
-not fill the card. The proof is M20's file on both cards, byte for byte. The products' sumchecks were not changed:
-timed on the laptop, their work is spread over 102 products with no one large part (`../research/log.md`, 9 Dec
-2026).
+asserted, 4,812 times (derived; the control at 1.020 times M26's machine's; over the benchmark's serving time of 4 Dec
+2026, which it replaced on 9 Dec, 6,501 times: section 7). The serving set-up is untuned and did not fill the card. The
+proof is M20's file on both cards, byte for byte. The products' sumchecks were not changed: timed on the laptop, their
+work is spread over 102 products with no one large part (`../research/log.md`, 9 Dec 2026).
 
 ### After item 20
 
@@ -1448,9 +1452,9 @@ timed on the laptop, their work is spread over 102 products with no one large pa
 | One H200: the witness and the proof | 83.821 s | 40.422 s | measured |
 | One H200: the request with SP1's part | 111.614 s | 66.433 s | derived: sums of measured times |
 | One H200: over the serving time measured on the same machine (the control between the two machines 1.034) | 8,325 times | 4,817 times | derived |
-| One H200: over the benchmark's serving time, asserted | 10,923 times | 6,501 times | derived; the serving time asserted |
+| One H200: over the benchmark's serving time, asserted | 8,085 times | 4,812 times | derived; the serving time asserted |
 
-The arithmetic of section 13's plan (projected: 2,220 times on the L40S and 5,350 on the H200) is not a forecast,
+The arithmetic of section 13's plan (projected: 2,220 times on the L40S and 3,960 on the H200) is not a forecast,
 and the measured multiples are not a test of it. SP1's step is now the largest single part: 30.107 s of the L40S's
 67.528 s (44.6 %) and 26.011 s of the H200's 66.433 s (39.2 %) (derived). Still the CPUs' alone on the L40S's
 machine: the Merkle trees 5.150 s, the cells 4.403 s, the products' sumchecks 4.054 s and the forward pass 1.597 s

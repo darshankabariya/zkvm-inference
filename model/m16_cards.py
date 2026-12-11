@@ -280,8 +280,7 @@ def baseline():
     s = rec["sizes"][M15.SIZES[-1]]
     hidden = s["results"] // s["T"]
     serving = {("L40S", model): (machine3[model][1], "measured, M12's third machine") for model in B.MODELS}
-    serving["H200", "gpt2"] = (B.SERVING_H200["gpt2"], "asserted: the inference-proofs benchmark, release v1.0, "
-                                                      "4 Dec 2026; not reproduced")
+    serving["H200", "gpt2"] = (B.SERVING_H200["gpt2"], B.SERVING_H200_SOURCE)
     return {"plans": plans, "cells": cells, "counts": M15.per_unit(now), "serving": serving,
             "share": {model: B.serving_share(plans[model], machine3[model][1]) for model in B.MODELS},
             "gas_s": {model: again[model]["seconds"] for model in B.MODELS}, "small": small,

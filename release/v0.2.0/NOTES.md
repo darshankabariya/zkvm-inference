@@ -39,14 +39,14 @@ How long it took, on that machine, one request proved alone (measured, one proof
 | In all | 66.433 s |
 | GPT-2 124M serving the same reply on the same machine | 0.013791 GPU-seconds |
 
-That is 4,817 times the serving time measured on the same machine, and 6,501 times the serving time that the
-inference-proofs benchmark gives for an H200, 0.010218 GPU-seconds (both derived by `model/m27_card.py`; the
-benchmark's figure is asserted: this project did not reproduce it). The serving set-up was untuned and did not fill
-the card, and the serving time measured on a rented machine differs from one machine to the next; the benchmark's
-serving time is the shorter of the two, which is why the multiple over it is the larger.
-What was served is the float GPT-2 124M in bfloat16; what was proved is the integer GPT-2 124M of `SPEC-0003`, with
-the same architecture and size.
-The two proofs of `v0.1.0` are not assets of this release; they verify at the tag `v0.1.0`.
+That is 4,817 times the serving time measured on the same machine, and 4,812 times the serving time that the
+inference-proofs benchmark gives for an H200, 0.013806 GPU-seconds, of its run of 9 Dec 2026 in 32-bit floats (both
+derived by `model/m27_card.py`; the benchmark's figure is asserted: this project did not reproduce it). Until that run
+the benchmark gave 0.010218 GPU-seconds, of a run in bfloat16, and the multiple over it was 6,501 times. The serving
+set-up was untuned and did not fill the card, and the serving time measured on a rented machine differs from one machine
+to the next; this machine's, in bfloat16, is 0.999 times the benchmark's. What was served is the float GPT-2 124M in
+bfloat16; what was proved is the integer GPT-2 124M of `SPEC-0003`, with the same architecture and size. The two proofs
+of `v0.1.0` are not assets of this release; they verify at the tag `v0.1.0`.
 
 ## Verify it
 
