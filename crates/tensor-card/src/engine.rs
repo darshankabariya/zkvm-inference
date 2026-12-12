@@ -18,6 +18,7 @@
 //! ([`Counter`]). Both give the CPU prover's proof word for word (tests/engine.rs). No security claim.
 use core::ffi::c_void;
 use core::ptr::null;
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
 use tensor_full::small;
@@ -48,6 +49,22 @@ use crate::{card_kind, CBox, CChunk, CCounts, CGather, CLIn, CRun, CSeg, CZIn, T
 const MAX_IN: usize = 96;
 const MAX_LEAVES: usize = 64;
 
+/// The bytes the engine's buffers hold now, and the most they held at once since [`bufs_reset`] (milestone M32):
+/// the buffers of this file only, not the table's own (a card's encoder and its scratch memory). They count, and
+/// change nothing the passes compute.
+static HELD: AtomicU64 = AtomicU64::new(0);
+static HIGH: AtomicU64 = AtomicU64::new(0);
+
+/// The most bytes the engine's buffers held at once since [`bufs_reset`].
+pub fn bufs_peak() -> u64 {
+    HIGH.load(Relaxed)
+}
+
+/// Starts [`bufs_peak`] again from what the buffers hold now.
+pub fn bufs_reset() {
+    HIGH.store(HELD.load(Relaxed), Relaxed);
+}
+
 /// A buffer in a table's memory, freed when dropped; its length in words of 8 bytes.
 pub struct Buf {
     t: &'static Table,
@@ -60,6 +77,8 @@ impl Buf {
         // SAFETY: the table's allocator; checked for null.
         let p = unsafe { (t.alloc)(8 * words.max(1) as u64) };
         assert!(!p.is_null(), "the table's memory: {} bytes", 8 * words);
+        let bytes = 8 * words.max(1) as u64;
+        HIGH.fetch_max(HELD.fetch_add(bytes, Relaxed) + bytes, Relaxed);
         Buf { t, p, words }
     }
 
@@ -112,6 +131,7 @@ impl Drop for Buf {
     fn drop(&mut self) {
         // SAFETY: allocated by the same table, freed once.
         unsafe { (self.t.free)(self.p) };
+        HELD.fetch_sub(8 * self.words.max(1) as u64, Relaxed);
     }
 }
 
@@ -242,9 +262,15 @@ impl Cells {
         (Buf::of(t, &cw), Buf::of(t, &sw))
     }
 
-    /// A piece a segment.
-    fn of_segments<'a>(t: &'static Table, segs: impl Iterator<Item = &'a [Gl]>) -> Cells {
-        let (own, lens): (Vec<Col>, Vec<usize>) = segs.map(|v| (CardEngine::hold(t, v), v.len())).unzip();
+    /// A piece a segment: each borrowed, or made one at a time and dropped once held (`R`'s values read from the
+    /// weights file, milestone M32).
+    fn of_segments<S: AsRef<[Gl]>>(t: &'static Table, segs: impl Iterator<Item = S>) -> Cells {
+        let (own, lens): (Vec<Col>, Vec<usize>) = segs
+            .map(|v| {
+                let v = v.as_ref();
+                (CardEngine::hold(t, v), v.len())
+            })
+            .unzip();
         let chunk: Vec<(*const c_void, u32)> = own.iter().map(|c| (c.buf.p as *const c_void, c.es)).collect();
         let seg: Vec<(u64, u32)> = (0..own.len()).map(|s| (0, s as u32)).collect();
         let (chunks, segs) = Cells::tables(t, &chunk, &seg);
@@ -456,11 +482,13 @@ impl CardEngine {
         Some(DevIn { lo, hi, buf })
     }
 
-    /// `R`'s segments held, if they are not.
-    fn weights_cells(&mut self, wr: &Reader, name: &'static str) {
+    /// `R`'s `segs` segments held, if they are not: laid out, or made from the weights file one at a time where
+    /// `R`'s values are read from it (milestone M32), the same values.
+    fn weights_cells(&mut self, wr: &Reader, segs: usize, name: &'static str) {
         if self.cells[Which::Weights as usize].is_none() {
+            assert!(wr.file.is_some() || wr.segs.len() == segs, "R's segments are the circuit's");
             let t0 = Instant::now();
-            self.cells[Which::Weights as usize] = Some(Cells::of_segments(self.t, wr.segs.iter().copied()));
+            self.cells[Which::Weights as usize] = Some(Cells::of_segments(self.t, (0..segs).map(|s| wr.seg_values(s))));
             self.lap(name, t0);
         }
     }
@@ -475,7 +503,7 @@ impl CardEngine {
         let dom = &circ.domains[d];
         let card = self.lay == Lay::Card;
         if card && dom.inputs.iter().zip(need).any(|(s, &nd)| nd && matches!(s, Src::W(..))) {
-            self.weights_cells(wr, names[1]);
+            self.weights_cells(wr, circ.wsegs.len(), names[1]);
         }
         // What the card reads itself; the rest is the host's.
         let mut got: Vec<Option<DevIn>> = dom
@@ -1004,7 +1032,7 @@ impl Engine for CardEngine {
                 let s = col.boxes[b].seg;
                 let point = col.box_point(b, x);
                 if 1usize << point.len() < SMALL_SEG {
-                    mle(rd.seg(s), &point)
+                    mle(&rd.seg_values(s), &point)
                 } else {
                     self.segment_at(cells, s, &point)
                 }
