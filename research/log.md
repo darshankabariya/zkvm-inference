@@ -3958,3 +3958,23 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
   `scripts/test-all.sh`), `model/public.py` (it holds the new figures of `README.md` and `INTEGRATION.md`),
   `README.md` (build B's rows of Gemma 3 270M and Llama 3.2 1B), `INTEGRATION.md`, `RESULTS.md`, `BUILDING.md`,
   `docs/07-stage4-build-b.md`, `plan/ROADMAP.md`, `CHANGELOG.md` and `CLAUDE.md`.
+
+## 13 Dec 2026: build B's soundness terms
+
+- **What was done.** Every error term of build B's tensor proof listed for the full request (512 + 512 tokens) of
+  GPT-2 124M, Gemma 3 270M and Llama 3.2 1B, as the program recorded on 11 Dec 2026 runs it, with its formula, its
+  parameters and its basis (`research/soundness-terms-build-b.md`), computed by `model/soundness_b.py` (in step 1 of
+  `scripts/test-all.sh`, with `--check`) from a census of each model's statement made by a program outside the
+  repository (its source in the note). The formulas are soundcalc's (the Ethereum Foundation's calculator, commit
+  `aa654545`) in its unique-decoding regime, and LogUp's. No code of the proof changed.
+- **What was found.** Build B's verifier asks for no proof of work anywhere. On each model five terms are weaker than
+  2^-100: the queries of each opening, 2^-84.25 (203 queries are SP1's count, which assumes 16 bits of grinding); the
+  lookups' fingerprint, 2^-91.65, 2^-91.38 and 2^-90.07; the columns' combination of each opening, 2^-97.63 to
+  2^-99.37, under 100 because a challenge is drawn on q^4 of the p^2 values (review F6). Grinding before the queries,
+  or 241 queries, mends only the first; with 16 bits before each opening's queries, 16 before the lookups'
+  challenges and three words a coordinate of a challenge, the smallest term is 2^-100.25 for every model (derived).
+  Every term is conjectured as a bound of this protocol: no proof of it has been written, and the step to a proof
+  file rests on the random-oracle model. SP1's own part, its 100-bit target with 16 bits of grinding, is asserted.
+- **The benchmark's rules** (`STANDARD.md` at `b1522422`): a conjectured bound with a term under 100 grades Integrity
+  Not met; with every term at 100 or more, Partly met. A stated bound does not move the row's position (section 9).
+

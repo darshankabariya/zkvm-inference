@@ -118,7 +118,10 @@ model/           the cost model: model.py (baseline), designs.py (design estimat
                  model's full request held to what was measured, set beside an H200, and the run's
                  GPU-hours projected), m32_h200.py (milestone M32: GPT-2 124M, Gemma 3 270M and Llama
                  3.2 1B proved on one H200 and served there, the multiples, GPT-2 124M by M27's build on
-                 the same machine, the GPU-hours), adapter_rehearsal.py (the benchmark adapter's
+                 the same machine, the GPU-hours), soundness_b.py (build B's soundness terms: every error
+                 term of the tensor proof of each model's full request, from a census of the statement,
+                 and the smallest under each way of mending it; --check holds the note's copy),
+                 adapter_rehearsal.py (the benchmark adapter's
                  rehearsal on one H200, item 6 of the roadmap: its GPU-hours, from its record),
                  rtx_pro_6000.py (GPT-2 124M's control on one RTX PRO 6000 beside machine 3 of M12: times,
                  permits, the gate), public.py (the figures that README.md and INTEGRATION.md state, each
@@ -884,6 +887,7 @@ python3 -I model/m29_gemma3.py    # milestone M29: Gemma 3 270M through the temp
 python3 -I model/m30_llama3.py    # milestone M30: Llama 3.2 1B through the rotated template in Llama 3's form, R, its request of 16 + 16 tokens with R's values from the mapped weights file, its guest's gas and its tamper cases; Gemma 3 270M's request with R's values from the file and laid out; GPT-2 124M against M28's program (research/runs/M30-llama3.md; --derive LOG, the requests' peak memory derived)
 python3 -I model/m32_plan.py      # milestone M32, before its run: each model's full request in the card's memory (the census, derived) against an H200, and the run's GPU-hours (projected) (research/runs/M32-h200.md)
 python3 -I model/m32_h200.py      # milestone M32: GPT-2 124M, Gemma 3 270M and Llama 3.2 1B proved on one H200 and served there, the multiples over serving on the same machine; GPT-2 124M by M27's build on the same machine; the GPU-hours (research/runs/M32-h200.md)
+python3 -I model/soundness_b.py --check  # build B's soundness terms on each model's full request and the smallest under each way of mending them; the note holds this output (research/soundness-terms-build-b.md)
 python3 -I model/adapter_rehearsal.py  # the benchmark adapter's rehearsal on one H200: GPU-hours of the prove and of item 6's starts (research/runs/adapter-rehearsal.md)
 python3 -I model/rtx_pro_6000.py   # GPT-2 124M on one RTX PRO 6000 beside machine 3 of M12: the control, its GPU permits, the gate (research/runs/rtx-pro-6000-gpt2.md)
 python3 -I model/fidelity_gate.py --check  # roadmap item 4: the benchmark's fidelity check and its petal on GPT-2 124M's replies, from the matched prefixes of research/runs/fidelity-gate.md; --check sets each figure beside the benchmark's
