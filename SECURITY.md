@@ -5,6 +5,38 @@
 sketch, and nothing here is audited or deployed. `VERIFIED` means that SP1's verifier accepts a proof for the recorded
 guest program and that its public values are the claim, nothing more.
 
+## What a proof of build B rests on
+
+**Build B is transparent: no setup produced a secret, and anyone with a proof file and the verifier can check a
+proof.** The verifier is `crates/tensor-model-verifier`, which embeds SP1 6.10.0's verifier; it needs no weights
+and no GPU.
+
+Besides the code being correct, a proof rests on cryptography alone:
+
+- **Two hash functions, taken as random oracles**: SHA-256, and Poseidon2 over KoalaBear as SP1 6.10.0 computes it.
+  They make the commitments (Merkle trees) and the transcript from which every challenge is drawn (Fiat-Shamir),
+  in the tensor proof and in SP1's proof.
+- **Reed-Solomon codes**: the proximity properties of Reed-Solomon codes in the unique-decoding regime, on which the
+  openings of the tensor proof and those of SP1's proof rely.
+- **No trusted setup.** No key or parameter was made by anyone in secret. SP1's keys for the recorded guest program
+  are computed from the program file by anyone who builds it, and `program.txt` records their hash. The proof is
+  SP1's compressed proof: no Groth16 or PLONK wrap is used, and the verifier refuses one.
+
+What a reader of a proof still trusts:
+
+- **The verifiers' code**: SP1 6.10.0's verifier, and this repository's verifier and guest program, as written.
+  Neither is audited.
+- **The weights file**: that the file behind `R` is a valid weights file. Several of the statement's gadgets are
+  exact only for a valid file, and whoever computes `R` checks the file first (`specs/SPEC-0001-claim.md`, section
+  10; review F5, [`research/review-2026-12-09-verifier.md`](research/review-2026-12-09-verifier.md)).
+- **The reader's own comparisons**: that the claim's `R`, prompt and reply are the ones the reader expects, and that
+  the model's description, by its SHA-256, is that of the model the reader expects (review F1). The proof does not
+  tie the description, which fixes the model's sizes, to `R`; `tensor-model-verify` compares it.
+
+This is not a security claim: no level of security is stated for build B, and no argument for its proof as a whole
+is written. The first design's proofs, of the release `v0.1.0`, are SP1 compressed proofs too; the check inside their
+guest program is the draft `SPEC-0002`.
+
 ## What to report, and where
 
 - **Most flaws can be ordinary issues.** A case that a guest accepts and must not, a verifier that accepts what it
