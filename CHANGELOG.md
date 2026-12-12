@@ -5,6 +5,16 @@ all, milestone by milestone.
 
 ## Not released: after v0.2.0
 
+- **Three models on one H200** (milestone M32, 12 Dec 2026, run before M31; `RESULTS.md`, milestone M32). One full
+  request of 512 + 512 tokens of GPT-2 124M, Gemma 3 270M and Llama 3.2 1B proved on one rented H200 with the program
+  M30 recorded, in 66.088 s, 121.051 s and 204.320 s with SP1's part, and each model served on the same machine in
+  bfloat16: 4,900, 6,195 and 12,665 times that serving (derived; one proof each, vLLM untuned); GPT-2 124M's 4,787
+  times the benchmark's serving time (asserted). `tensor card-prove`, `card-sp1-prove` and `card-sp1-verify` take any
+  model a description names, `tensor model-memory` counts the card's memory before a run (`model/m32_plan.py`), and
+  `model/m32_h200.py` derives the run's figures (`research/runs/M32-h200.md`). GPT-2 124M could not be served in
+  32-bit floats there. No guest program changed. Gemma 3 270M is Google's model, released under the Gemma Terms of Use
+  (https://ai.google.dev/gemma/terms); Llama 3.2 1B is Meta's, released under Meta's Llama 3.2 Community License
+  Agreement; whoever runs `scripts/m10-setup.sh` or `scripts/m30-setup.sh` is bound by them.
 - **The benchmark's serving time for an H200** (12 Dec 2026; `RESULTS.md`, the status of 12 Dec 2026). The
   multiples over it divide by its run of 9 Dec 2026, which serves GPT-2 124M in 32-bit floats, 0.013806
   GPU-seconds a reply, where they divided by its run of 4 Dec 2026, in bfloat16, 0.010218 (both asserted): each

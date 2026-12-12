@@ -114,7 +114,11 @@ model/           the cost model: model.py (baseline), designs.py (design estimat
                  weights file, proved, verified and its tamper cases refused, its guest's gas; Gemma 3
                  270M's request with R's values from the file and laid out, one proof; GPT-2 124M against
                  M28's program, the stop rule of 5 %; with --derive, the requests' peak memory derived),
-                 adapter_rehearsal.py (the benchmark adapter's
+                 m32_plan.py (milestone M32, before its run: the census of the card's memory of each
+                 model's full request held to what was measured, set beside an H200, and the run's
+                 GPU-hours projected), m32_h200.py (milestone M32: GPT-2 124M, Gemma 3 270M and Llama
+                 3.2 1B proved on one H200 and served there, the multiples, GPT-2 124M by M27's build on
+                 the same machine, the GPU-hours), adapter_rehearsal.py (the benchmark adapter's
                  rehearsal on one H200, item 6 of the roadmap: its GPU-hours, from its record),
                  rtx_pro_6000.py (GPT-2 124M's control on one RTX PRO 6000 beside machine 3 of M12: times,
                  permits, the gate), public.py (the figures that README.md and INTEGRATION.md state, each
@@ -588,6 +592,33 @@ makes the witness alone and prints the time of each part. Milestone M27, the sec
 `bash m20-gpu.sh` without an option on one L40S and one H200 (`research/runs/M27-card.md`, `M27-h200.md`, the H200
 with the serving run); `python3 -I model/m27_card.py [RECORD]` sets each beside M26's.
 
+**Three models on one H200 (milestone M32, roadmap item 23, stage 2b).** Since M32 `tensor card-prove`, `card-sp1-prove`
+and `card-sp1-verify` take any model a description names, as `tensor model-prove` does: the integer model by the weights
+file's magic, `R`'s values read from the mapped file above 2^30 bytes, the saved `R` beside the file, the model's
+description from `DESCRIPTION`. **On this machine**, with `tensor` built with the feature `card-host`: `tensor
+model-memory WEIGHTS REQUEST PIECE [STORE]` counts the bytes the card engine's buffers would hold at each phase of a
+request's proof (`python3 -I model/m32_plan.py` sets each model's peak beside the H200's memory, and projects the run's
+GPU-hours); each model's request of 16 + 16 tokens is proved by `tensor model-prove` and by `tensor card-prove` at a
+piece of 2^22, the two proofs the same bytes. `scripts/m20-bundle.sh` then packs this commit's bundle, which holds
+`m32-gpu.sh`; a second bundle is packed by the same script at commit `a7ec9be` (M27's build), in a worktree of its own
+with `out/gpt2-int.bin` copied in. **On the rented H200** (180 GiB of memory and 150 GiB of free disk), beside the
+unpacked bundle, a folder of inputs: M27's bundle, the integer weights files of Gemma 3 270M and Llama 3.2 1B, the
+laptop's proofs of 16 + 16 tokens, and the files vLLM loads for those two models, copied from the laptop (no token on
+the machine), with a `SHA256SUMS` over them all. Then:
+
+```
+cd m20-bundle && bash m32-gpu.sh --inputs DIR
+```
+
+It runs this commit's `m20-gpu.sh` for GPT-2 124M, then commits `R` with `tensor model-root` and proves the request of
+16 + 16 tokens on the machine's CPU and with the card's passes, each the laptop's proof byte for byte; then M27's
+`m20-gpu.sh` from the second bundle; then GPT-2 124M served in 32-bit floats and in bfloat16; then, for Gemma 3 270M and
+Llama 3.2 1B, `R`, the request of 16 + 16 tokens with the card's passes against the laptop's proof (the run stops before
+any time is taken if they differ), the full request under `/usr/bin/time -v`, SP1's compressed proof on the card, SP1's
+verifier, and the model served. It writes `m32-gpu.log`, and after each step `m32-results.tar`; the file `BUSY` is there
+while a measured step runs. The record is `research/runs/M32-h200.md`; `python3 -I model/m32_h200.py` derives its
+figures and refuses a record whose figures do not hold together.
+
 ## Build B: prove a request and check its proof
 
 Build B is built for GPT-2 124M only. Three ways in, from the cheapest; none needs the first design's set-up beyond
@@ -851,6 +882,8 @@ python3 -I model/m27_card.py      # roadmap item 20, milestone M27: the full req
 python3 -I model/m28_general.py   # milestone M28: GPT-2 124M through the operation library and its description against the build before, the stop rule of 5 %; R by streaming at larger sizes (research/runs/M28-compare.md)
 python3 -I model/m29_gemma3.py    # milestone M29: Gemma 3 270M through the template of the rotated decoders, R, its request of 16 + 16 tokens, its guest's gas and its tamper cases; GPT-2 124M against M28's program (research/runs/M29-gemma3.md; --derive: the full request's peak memory, derived)
 python3 -I model/m30_llama3.py    # milestone M30: Llama 3.2 1B through the rotated template in Llama 3's form, R, its request of 16 + 16 tokens with R's values from the mapped weights file, its guest's gas and its tamper cases; Gemma 3 270M's request with R's values from the file and laid out; GPT-2 124M against M28's program (research/runs/M30-llama3.md; --derive LOG, the requests' peak memory derived)
+python3 -I model/m32_plan.py      # milestone M32, before its run: each model's full request in the card's memory (the census, derived) against an H200, and the run's GPU-hours (projected) (research/runs/M32-h200.md)
+python3 -I model/m32_h200.py      # milestone M32: GPT-2 124M, Gemma 3 270M and Llama 3.2 1B proved on one H200 and served there, the multiples over serving on the same machine; GPT-2 124M by M27's build on the same machine; the GPU-hours (research/runs/M32-h200.md)
 python3 -I model/adapter_rehearsal.py  # the benchmark adapter's rehearsal on one H200: GPU-hours of the prove and of item 6's starts (research/runs/adapter-rehearsal.md)
 python3 -I model/rtx_pro_6000.py   # GPT-2 124M on one RTX PRO 6000 beside machine 3 of M12: the control, its GPU permits, the gate (research/runs/rtx-pro-6000-gpt2.md)
 python3 -I model/fidelity_gate.py --check  # roadmap item 4: the benchmark's fidelity check and its petal on GPT-2 124M's replies, from the matched prefixes of research/runs/fidelity-gate.md; --check sets each figure beside the benchmark's
