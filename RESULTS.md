@@ -10,6 +10,13 @@ that name below.
 
 ## Status
 
+Status, 12 Dec 2026, after milestone M32: build B has proved a full request of 512 + 512 tokens of each of its three
+models on one rented H200, with the program M30 recorded, and each model was served on the same machine in bfloat16.
+Over that serving, GPT-2 124M's proof took 4,900 times, Gemma 3 270M's 6,195 times and Llama 3.2 1B's 12,665 times
+(derived; one proof each, one machine, vLLM untuned); GPT-2 124M's also took 4,787 times the benchmark's serving time,
+which is asserted (milestone M32, below). Llama 3.2 1B's is above the goal of 10,000. Every proof VERIFIED on the
+laptop. M32 ran before M31 (Llama 3.1 8B), which comes next. The status of the same day before M32 follows unchanged.
+
 Status, 12 Dec 2026: on 9 Dec 2026 the inference-proofs benchmark replaced its serving time of GPT-2 124M on one H200,
 the denominator of its multiple for that model. Its run of 4 Dec 2026 served the model in bfloat16 and gave 0.010218
 GPU-seconds a reply; its run of 9 Dec 2026 serves it in 32-bit floats, the precision of its release, and gives 0.013806
@@ -1369,6 +1376,56 @@ figures: `python3 -I model/m30_llama3.py`, and `python3 -I model/m19_full.py res
   run on the laptop's CPU.
 - Nothing ran on a card; no security claim.
 
+**Milestone M32, three models on one H200** (stage 4, roadmap item 23, stage 2b), 12 Dec 2026 (UTC), on one rented
+NVIDIA H200, the proofs' runs bound to 15 CPUs, run before milestone M31: one request of 512 + 512 tokens of GPT-2
+124M, Gemma 3 270M and Llama 3.2 1B, proved with the card's passes and the program M30 recorded, SP1's compressed
+proof of the guest's run made on the card; then each model served on the same machine, in bfloat16; and GPT-2 124M's
+request proved a second time there with M27's build (commit `a7ec9be`). 1.885 GPU-hours for three machines, the first
+two given back before any step (derived; the cap was 3). Commands and output:
+[`research/runs/M32-h200.md`](research/runs/M32-h200.md); derived figures: `python3 -I model/m32_h200.py`, and before
+the run `python3 -I model/m32_plan.py`.
+
+| One request of 512 + 512 tokens, proved alone, on one H200 | GPT-2 124M | Gemma 3 270M | Llama 3.2 1B | Grade |
+|---|---|---|---|---|
+| The witness and the proof | 12.667 s and 27.488 s, 40.155 s in all | 31.302 s and 46.402 s, 77.703 s in all | 75.432 s and 86.567 s, 161.999 s in all | measured |
+| SP1's compressed proof of the guest's run, on the card | 25.933 s | 43.348 s | 42.321 s | measured |
+| The request with SP1's part | 66.088 s | 121.051 s | 204.320 s | derived |
+| A reply of 512 tokens served on the same machine, in bfloat16, at full load | 0.013486 GPU-seconds | 0.019542 GPU-seconds | 0.016132 GPU-seconds | derived from measured runs |
+| Over the serving time measured on the same machine | 4,900 times | 6,195 times | 12,665 times | derived |
+| Over the benchmark's serving time of a reply on an H200, 0.013806 GPU-seconds | 4,787 times | | | derived; the serving time asserted |
+| The card's peak; the census made on the laptop before the run | 33,417 MB; 33,418 MB | 48,093 MB; 48,094 MB | 81,151 MB; 81,151 MB | measured; derived |
+| SP1's proof; its verify call on the laptop | 1,276,795 bytes; 0.028 s | 1,276,797 bytes; 0.037 s | 1,276,797 bytes; 0.027 s | measured |
+| The guest's prover gas on the laptop, one tree a lookup argument at a piece of 2^28 | 151,031,479 | 245,843,337 | 244,704,695 | measured |
+
+| GPT-2 124M on the same request | This commit's build | M27's build, the same machine | M27's exit test, another H200 | Grade |
+|---|---|---|---|---|
+| The request with SP1's part | 66.088 s | 66.844 s | 66.433 s | derived from measured times |
+| The control: SP1's smallest compressed proof | 1.549 s | 1.600 s | 1.610 s | measured |
+
+- **The multiples are over serving in bfloat16, measured on the same machine.** GPT-2 124M was also to be served in
+  32-bit floats; that run stopped before any reply was timed, at an error of torch's compiler under vLLM 0.11.0, and
+  the benchmark's run in 32-bit floats is not reproduced here. The multiples of Gemma 3 270M and Llama 3.2 1B divide
+  by this machine's serving time only. Serving is vLLM's defaults, untuned: the GPU was in use 39.2 %, 17.6 % and
+  49.2 % of the time on average while the three were served (derived), and a tuned set-up could serve faster, which
+  would raise the multiples. Gemma 3 270M served more slowly than Llama 3.2 1B; why was not looked into.
+- **Llama 3.2 1B's multiple, 12,665 times, is above the goal of 10,000.** Its request took 3.092 times GPT-2 124M's
+  in all, and its reply 1.196 times as long to serve (derived).
+- **GPT-2 124M: 4,900 times here, and 4,787 times the benchmark's serving time**, beside M27's 4,817 and 4,812 on
+  another H200; the control between the two machines is 0.962 and the request in all 0.995 (derived). M27's build took
+  66.844 s on this machine, this commit's 0.989 times that (one run each); its tensor proof is M27's file of 9 Dec 2026,
+  byte for byte. The README's row stays M27's proof.
+- **The census held**: each card's peak was the laptop's census to within 1 MB. Gemma 3 270M's peak on the host,
+  65,795 MB, was 1,669 MB above the range derived before the run; Llama 3.2 1B's, 135,539 MB, inside its range.
+- **Each card's proof of 16 + 16 tokens was the laptop's CPU prover's, byte for byte**, before any time was taken, and
+  the card's check passed. Every compressed proof VERIFIED on the machine and on the laptop; M27's proof VERIFIED at
+  `a7ec9be` and was refused by this commit's verifier as another program's. Not in the request's time: `R`, committed
+  once a model (18.817 s, 30.431 s and 105.327 s here), and SP1's set-up of the key (measured).
+- **What is proved is the integer model**, whose top token is the float model's at 98.13 %, 95.85 % and 96.88 % of the
+  prompts' positions. One proof of each model; the tamper cases are those of the records of M29 and M30 and of
+  `research/runs/M30-general.md`, on requests of 16 + 16 tokens, and none was tried on these proofs; a refused case
+  shows that this change was refused, and nothing about changes that were not tried. SP1's GPU server was not patched.
+  No security claim.
+
 ## The milestones, and the stage each belongs to
 
 `README.md` presents the work as four stages. The milestones are how it was done.
@@ -1412,8 +1469,9 @@ figures: `python3 -I model/m30_llama3.py`, and `python3 -I model/m19_full.py res
 | M28 | 4 | 11 Dec 2026 | One prover for many models: a library of operations, a model's description, one guest program for every model a description names, `R` made by streaming and saved once per model. GPT-2 124M in 0.996 times the build before's CPU time on both requests and with 1.001 to 1.002 times its guest's gas, on the laptop (derived); `R` of 2^33 elements made by streaming on a made-up file in 631.76 s, with the command's own memory at 3.04 GiB at its peak (measured) | [M28](research/runs/M28-general.md), [the comparison](research/runs/M28-compare.md) |
 | M29 | 4 | 11 Dec 2026 | Gemma 3 270M through the library: a second template, for the decoders whose queries and keys are rotated, its operations as modules, one guest program for both models. Its request of 16 + 16 tokens proved on the laptop's CPU in 95.575 s and verified natively and in SP1's executor for 197,613,735 PGU (measured); 54 tamper cases refused; GPT-2 124M in 0.973 times the build before's time, its proofs the same bytes (derived); the full request not run, its derived peak of 15.9 GiB not fitting beside the laptop's other programs | [M29](research/runs/M29-gemma3.md), [the exit test](research/runs/M29-general.md) |
 | M30 | 4 | 11 Dec 2026 | Llama 3.2 1B through the library: `SPEC-0005`'s integers, their fidelity measured (96.88 % top-token agreement); the rotated template in Llama 3's form, `R`'s values read from the mapped weights file, one guest program for every model. Its request of 16 + 16 tokens proved on the laptop's CPU in 208.236 s and verified natively and in SP1's executor for 157,719,700 PGU (measured); 53 tamper cases refused; GPT-2 124M in 1.0031 times the build before's time, its proofs the same bytes (derived); the full request for a rented card, after the short request on the laptop | [M30](research/runs/M30-llama3.md), [the exit test](research/runs/M30-general.md) |
+| M32 | 4 | 12 Dec 2026 (UTC) | Three models on one rented H200 with M30's recorded program, run before M31: the full request of GPT-2 124M, Gemma 3 270M and Llama 3.2 1B in 66.088 s, 121.051 s and 204.320 s with SP1's part, 4,900, 6,195 and 12,665 times serving each model on the same machine in bfloat16; GPT-2 124M 4,787 times the benchmark's asserted serving time; each card's peak the laptop's census; every proof verified | [M32](research/runs/M32-h200.md) |
 
-Stage 4 has seventeen milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
+Stage 4 has eighteen milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
 slice of build B, built and verified, M17, one block of GPT-2 124M with build B, M18, a whole request of 16 + 16
 tokens with build B, M19, GPT-2 124M's full request with build B, and M24, a lighter verifier of that request in
 SP1's guest; on two rented cards M16, build B's passes
@@ -1422,5 +1480,6 @@ passes on the card; and on one rented L40S M22, where that request's time goes, 
 work moved onto the card; on one rented H200 M25, that request proved and GPT-2 124M served on one machine; and on
 one rented L40S and one rented H200 each, M26 and M27, the work that request leaves to the CPUs made shorter; and on
 the laptop M28, one prover for many models: a library of operations, a model's description and one guest program
-for every model, M29, Gemma 3 270M through that library, and M30, Llama 3.2 1B through it
+for every model, M29, Gemma 3 270M through that library, and M30, Llama 3.2 1B through it; and on one rented H200
+M32, the full requests of the three models with one program, each model served on the same machine
 ([`plan/ROADMAP.md`](plan/ROADMAP.md)).

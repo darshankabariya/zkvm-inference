@@ -13,6 +13,11 @@
 //! (`tensor_card::profile`): the run is then slower than one without, and its times say where the time goes, not
 //! how long a proof takes.
 //!
+//! Milestone M32: the three commands take any model a description names, as `tensor model-prove` does (milestone
+//! M30): the integer model by the weights file's magic, `R`'s values read from the mapped file above 2^30 bytes
+//! (`R_VALUES` chooses otherwise), the saved `R` beside the file, the model's semantics in the claim, its
+//! description from `DESCRIPTION`. GPT-2 124M's path is the one M27 ran.
+//!
 //! **No security claim.** `VERIFIED` means that SP1's verifier accepts the proof for the program it names and
 //! that the public values are the claim, `C` and the SHA-256 of the model's description.
 use std::time::Instant;
@@ -22,13 +27,13 @@ use sp1_sdk::{Elf, HashableKey as _, ProveRequest, Prover, ProverClient, Proving
 use tensor_card::engine::{CardEngine, Lay};
 use tensor_model::circuit::others;
 use tensor_model::claim::Claim;
-use tensor_model::gpt2::SEMANTICS;
 use tensor_model::verify::verify_described;
 use tensor_model_prove::prover::{prove_with, Params, PHASES};
-use tensor_model_prove::witness::{described, prepare_with, RData};
+use tensor_model_prove::rotary as rot_w;
+use tensor_model_prove::witness::{prepare_with, Prepared, RData, Statement};
 use tensor_verify::verifier::Stage;
 
-use crate::model::{c_of, checked_request, description, int_model, mb, piece_of, public_values, r_for, read, stdin};
+use crate::model::{c_of, checked_request, description, held_to, int_of, int_static, mb, piece_of, public_values, r_for, read, stdin, weights_of, Int, Request};
 use crate::{client, digest_bytes, hex, peak_rss_bytes, words, Native, MODEL_ELF};
 
 /// The table the passes run with: the card's with the feature `card`, the host's otherwise.
@@ -46,7 +51,8 @@ fn table() -> (&'static tensor_card::Table, &'static str) {
 /// `tensor card-prove WEIGHTS REQUEST PIECE PROOF CLAIM [host|card] [profile] [single]`: the witness (in memory), `R`, the
 /// proof with the card's passes, the claim's bytes, and the verifier natively. `host` or `card` says who lays a
 /// domain's inputs out (`tensor_card::engine::Lay`; `card` if not given); with `profile` every function of the
-/// table waits for the card and is timed.
+/// table waits for the card and is timed. Any model a description names (milestone M32): the weights file's magic
+/// says its integer model.
 pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, claim_out: &str, options: &[&str]) -> Result<(), String> {
     let piece = piece_of(piece)?;
     let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
@@ -69,11 +75,11 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
     };
     let card = tensor_card::info();
     let desc = description()?;
-    let bytes = read(weights)?;
-    let q = checked_request(&bytes, request_path)?;
-    let m = int_model(&bytes)?;
+    let w = weights_of(weights)?;
+    let q = checked_request(w.bytes, request_path)?;
+    let int = int_static(&w)?;
     let start = Instant::now();
-    let rd = RData::new(&bytes, &m, &desc)?;
+    let rd = int.r_data(&w, &desc)?;
     let r_values = start.elapsed().as_secs_f64();
     // The trees with SP1's permutation applied to several states in one call where the build's field has a packed
     // form (milestone M26); `single` as an option keeps them a state at a time, as M20 to M25 made them.
@@ -82,28 +88,63 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
     // starts.
     tensor_card::warm(t);
     tensor_card::profile::reset();
+    tensor_card::engine::bufs_reset();
+    let run = Run { weights, bytes: w.bytes, out, claim_out, piece, threads, which, lay, timed, packed, card, r_values };
     let start = Instant::now();
-    let p = prepare_with(&m, &rd, &q.prompt, &q.reply, None, &mut eng)?;
-    let witness = start.elapsed().as_secs_f64();
-    let circ = &p.tm.circuit;
+    match int {
+        Int::Gpt2(m) => {
+            let p = prepare_with(m, &rd, &q.prompt, &q.reply, None, &mut eng)?;
+            prove_prepared(&run, &q, &desc, &rd, &p, start.elapsed().as_secs_f64(), &mut eng)
+        }
+        Int::Gemma3(m) => {
+            let p = rot_w::prepare_with(m, &rd, &q.prompt, &q.reply, None, &mut eng)?;
+            prove_prepared(&run, &q, &desc, &rd, &p, start.elapsed().as_secs_f64(), &mut eng)
+        }
+        Int::Llama3(m) => {
+            let p = rot_w::prepare_llama_with(m, &rd, &q.prompt, &q.reply, None, &mut eng)?;
+            prove_prepared(&run, &q, &desc, &rd, &p, start.elapsed().as_secs_f64(), &mut eng)
+        }
+    }
+}
+
+/// What [`prove_cmd`] was given and found before the witness.
+struct Run<'a> {
+    weights: &'a str,
+    bytes: &'a [u8],
+    out: &'a str,
+    claim_out: &'a str,
+    piece: u32,
+    threads: usize,
+    which: &'static str,
+    lay: Lay,
+    timed: bool,
+    packed: bool,
+    card: (String, u64),
+    r_values: f64,
+}
+
+/// [`prove_cmd`] after the witness, of either template.
+fn prove_prepared<M: Statement>(run: &Run, q: &Request, desc: &[u8], rd: &RData, p: &Prepared<M>, witness: f64, eng: &mut CardEngine) -> Result<(), String> {
+    let (piece, threads, which, lay, timed, packed, r_values) = (run.piece, run.threads, run.which, run.lay, run.timed, run.packed, run.r_values);
+    let circ = p.tm.circuit();
     let shapes = circ.shapes();
     let args = circ.args(&shapes, piece).ok_or_else(|| format!("a piece of 2^{piece} is below a lookup's leaves"))?;
     let cuts: usize = others(&args, circ.domains.len()).iter().map(|o| o.len()).sum();
     let start = Instant::now();
-    let (rcom, r_from) = r_for(weights, &bytes, &rd)?;
+    let (rcom, r_from) = r_for(run.weights, run.bytes, rd)?;
     let commit_r_s = start.elapsed().as_secs_f64();
     let r = rcom.root();
     let start = Instant::now();
-    let proof = prove_with::<Native, CardEngine>(&p, &rd, &rcom, &r, &Params::new(piece), &mut eng);
+    let proof = prove_with::<Native, CardEngine>(p, rd, &rcom, &r, &Params::new(piece), eng);
     let proving = start.elapsed().as_secs_f64();
     let rss = peak_rss_bytes();
     let proof_bytes = proof.bytes();
-    std::fs::write(out, &proof_bytes).map_err(|e| format!("{out}: {e}"))?;
-    let claim = Claim::one(digest_bytes(&r), SEMANTICS, &q.prompt, &q.reply).encode();
-    std::fs::write(claim_out, &claim).map_err(|e| format!("{claim_out}: {e}"))?;
+    std::fs::write(run.out, &proof_bytes).map_err(|e| format!("{}: {e}", run.out))?;
+    let claim = Claim::one(digest_bytes(&r), p.tm.semantics(), &q.prompt, &q.reply).encode();
+    std::fs::write(run.claim_out, &claim).map_err(|e| format!("{}: {e}", run.claim_out))?;
     let (w, tail) = words(&proof_bytes);
     let start = Instant::now();
-    let v = verify_described::<Native>(&desc, &claim, &w, tail, Stage::Full).ok_or("the verifier returned no result")?;
+    let v = verify_described::<Native>(desc, &claim, &w, tail, Stage::Full).ok_or("the verifier returned no result")?;
     let native = start.elapsed().as_secs_f64();
     if v.claim != claim || v.c != proof.c || v.desc != rd.desc_hash {
         return Err("the verifier's claim, C or description is not the prover's".into());
@@ -135,11 +176,11 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
     let phases: Vec<&str> = PHASES.to_vec();
     assert_eq!(proof.times.len(), phases.len(), "a time a phase");
     println!(
-        "RESULT card_prove T={tt} P={pn} R={rn} piece={piece} table={which} lay={lay_word} profile={} recounted={} card=\"{}\" card_memory_MB={:.0} card_peak_MB={:.0} threads={threads} arguments={} cut_sumchecks={cuts} R_values_s={r_values:.3} witness_s={witness:.3} commit_R_s={commit_r_s:.3} proof_s={proving:.3} request_s={:.3} verify_native_s={native:.3} proof_bytes={} proof_sha256={} peak_rss_MB={:.1} R_from={r_from} description_sha256={}",
+        "RESULT card_prove T={tt} P={pn} R={rn} piece={piece} table={which} lay={lay_word} profile={} recounted={} card=\"{}\" card_memory_MB={:.0} card_peak_MB={:.0} threads={threads} arguments={} cut_sumchecks={cuts} R_values_s={r_values:.3} witness_s={witness:.3} commit_R_s={commit_r_s:.3} proof_s={proving:.3} request_s={:.3} verify_native_s={native:.3} proof_bytes={} proof_sha256={} peak_rss_MB={:.1} R_from={r_from} description_sha256={} R_values={} bufs_peak_MB={:.0}",
         if timed { "yes" } else { "no" },
         eng.recounted,
-        card.0,
-        mb(card.1),
+        run.card.0,
+        mb(run.card.1),
         mb(tensor_card::peak()),
         args.len(),
         witness + proving,
@@ -147,9 +188,12 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
         hex(&Sha256::digest(&proof_bytes)),
         mb(rss),
         hex(&rd.desc_hash),
+        if rd.from_the_file() { "file" } else { "memory" },
+        mb(tensor_card::engine::bufs_peak()),
     );
     println!(
-        "RESULT card_claim T={tt} piece={piece} accepted=yes reply_equal_request=yes reply_tokens={rn} outputs_equal_crates_model=yes R={} C={} claim_bytes={} claim_sha256={}",
+        "RESULT card_claim T={tt} piece={piece} accepted=yes reply_equal_request=yes reply_tokens={rn} outputs_equal_{}=yes R={} C={} claim_bytes={} claim_sha256={}",
+        held_to(p.tm.semantics()),
         hex(&digest_bytes(&r)),
         hex(&digest_bytes(&proof.c)),
         claim.len(),
@@ -163,9 +207,7 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
 /// SP1's own encoding (`SP1ProofWithPublicValues::save`).
 pub async fn sp1_prove(weights: &str, claim_path: &str, path: &str, out: &str, backend: &str) -> Result<(), String> {
     let desc = description()?;
-    let bytes = read(weights)?;
-    let m = int_model(&bytes)?;
-    described(&desc, &m.w.cfg)?;
+    described_file(weights, &desc)?;
     let claim = read(claim_path)?;
     let proof = read(path)?;
     let input = stdin(7, &desc, &claim, &proof);
@@ -205,6 +247,13 @@ pub async fn sp1_prove(weights: &str, claim_path: &str, path: &str, out: &str, b
     Ok(())
 }
 
+/// The description `desc` is of the weights file's model (milestone M32: any of the three; the file is mapped,
+/// never read whole).
+fn described_file(weights: &str, desc: &[u8]) -> Result<(), String> {
+    let w = weights_of(weights)?;
+    int_of(w.bytes)?.sizes_of(desc).map(|_| ())
+}
+
 async fn prove_on<P: Prover>(client: &P, elf: Elf, input: sp1_sdk::SP1Stdin) -> Result<(SP1ProofWithPublicValues, f64, f64), String> {
     let start = Instant::now();
     let pk = client.setup(elf).await.map_err(|e| format!("setting up the key: {e}"))?;
@@ -220,9 +269,7 @@ async fn prove_on<P: Prover>(client: &P, elf: Elf, input: sp1_sdk::SP1Stdin) -> 
 /// of the model's description.
 pub async fn sp1_verify(weights: &str, claim_path: &str, path: &str, sp1_path: &str) -> Result<(), String> {
     let desc = description()?;
-    let bytes = read(weights)?;
-    let m = int_model(&bytes)?;
-    described(&desc, &m.w.cfg)?;
+    described_file(weights, &desc)?;
     let claim = read(claim_path)?;
     let proof = read(path)?;
     let file = read(sp1_path)?;

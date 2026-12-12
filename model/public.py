@@ -64,6 +64,7 @@ M12_LATER_WHAT = "the same programs proved again on a faster machine, SP1's rele
 # first on that card (milestones M27 and M21).
 B_NEWEST = os.path.join(RUNS, "M27-h200.md")
 B_FIRST = os.path.join(RUNS, "M21-card.md")
+M32_RECORD = os.path.join(RUNS, "M32-h200.md")    # build B's three models on one H200 (model/m32_h200.py)
 
 RE_PROOF_FILE = re.compile(r"^proof file: (\d+) bytes, sha256 ([0-9a-f]{64})")
 RE_FIDELITY = re.compile(r"^FIDELITY top-token agreement, teacher-forced, every position: (\d+) of (\d+) = ([0-9.]+) %")
@@ -411,6 +412,7 @@ def lines():
     out += later_machine()
     out += stage3()
     out += build_b_lines()
+    out += m32_lines()
     out.append(("== the integer models beside their float models, and what the second model touched", [], []))
     for model, agree, positions, where in fidelity():
         out.append((f"  {model}: the float model's top token at {agree:,d} of {positions:,d} positions of the 20 "
@@ -634,6 +636,60 @@ def build_b_lines():
     return out
 
 
+def m32_lines():
+    """Milestone M32: build B's full requests of Gemma 3 270M and Llama 3.2 1B on one H200, each over serving
+    measured on the same machine in bfloat16 (model/m32_h200.py, which refuses a record whose figures do not hold
+    together), as README.md and INTEGRATION.md state them; and the set-up and serving figures beside them. GPT-2 124M's
+    row stays M27's (build_b_lines). Nothing before the record holds the run."""
+    if not os.path.exists(M32_RECORD):
+        return []
+    import io
+    from contextlib import redirect_stdout
+    with redirect_stdout(io.StringIO()):
+        f = load("m32_h200").figures(M32_RECORD)
+    m = f["models"]
+    g, l = m["gemma3"], m["llama3"]
+    out = [("== build B's three models on one H200 (research/runs/M32-h200.md, model/m32_h200.py)", [], [])]
+    for key, name in (("gemma3", "Gemma 3 270M"), ("llama3", "Llama 3.2 1B")):
+        x = m[key]
+        seconds, mb = f"{x['total']:.1f} s", f"{int(x['sp1']['proof_bytes']) / 1e6:.2f} MB"
+        out.append((f"  stage 4, build B, {name}'s full request on one H200: the tensor proof "
+                    f"{float(x['prove']['request_s']):.3f} s and SP1's compressed proof {float(x['sp1']['prove_s']):.3f} s, "
+                    f"{x['total']:.3f} s in all; SP1's proof {int(x['sp1']['proof_bytes']):,d} bytes, its verify call on "
+                    f"the laptop {x['laptop_verify_s']:.3f} s (measured); over the serving time measured on the same "
+                    f"machine in bfloat16, {x['b']:.6f} GPU-seconds a reply, {x['multiple']:,.0f} times (derived)",
+                    [f"{x['total']:.3f} s"], ["INTEGRATION.md"]))
+        out.append((f"    as README.md states it: {seconds} of proving on one NVIDIA H200, a proof of {mb}, "
+                    f"{x['laptop_verify_s']:.2f} s to verify (the verify call), cost vs serving {x['multiple']:,.0f}x over "
+                    f"serving on the same machine, in bfloat16, {x['b']:.6f} GPU-seconds a reply",
+                    [f"**{seconds}**", f"{x['laptop_verify_s']:.2f} s, the verify call alone",
+                     f"**{x['multiple']:,.0f}x** over serving on the same machine, in bfloat16", f"{x['b']:.6f}"],
+                    ["README.md"]))
+    pair = f"{g['multiple']:,.0f}x and {l['multiple']:,.0f}x over serving on the same machine"
+    out.append((f"    as README.md's table of the stages states them: {pair}, untuned (derived; one proof each)", [pair],
+                ["README.md"]))
+    pair_i = f"{g['multiple']:,.0f} and {l['multiple']:,.0f} times serving measured on that machine in bfloat16"
+    out.append((f"    as INTEGRATION.md states them: {pair_i}", [pair_i], ["INTEGRATION.md"]))
+    use = {name: held for name, (_, _, _, held) in f["samples"].items()}
+    served = f"{use_of(use, 'Served, gemma3'):.1f} % and {use_of(use, 'Served, llama3'):.1f} %"
+    out.append((f"  the GPU while Gemma 3 270M and Llama 3.2 1B were served on that H200: {served} in use on average over "
+                f"the samples with memory in use (derived)", [served], ["README.md"]))
+    roots = {k: float(m[k]["root"]["commit_s"]) for k in m}
+    setup = float(f["main"]["sp1"]["setup_s"])
+    words = (f"SP1's key, about {setup:.0f} s, and the commitment of the weights, from {roots['gpt2']:.0f} s for GPT-2 "
+             f"124M to {roots['llama3']:.0f} s for Llama 3.2 1B")
+    out.append((f"  the set-up a request is proved without, on that H200 (measured): {words}", [words], ["README.md"]))
+    return out
+
+
+def use_of(use, prefix):
+    """The mean utilization of the one part of the samples whose title begins with `prefix`."""
+    got = [v for k, v in use.items() if k.startswith(prefix + ":")]
+    if len(got) != 1:
+        sys.exit(f"{M32_RECORD}: {len(got)} parts of the samples named '{prefix}', not one")
+    return got[0]
+
+
 def round_log(x):
     """The exponent of the power of ten nearest to x on a logarithmic scale."""
     import math
@@ -654,6 +710,7 @@ def main():
         sys.exit("usage: python3 -I model/public.py [--check]")
     print("measured inputs: research/runs/M2-exit-test.md, M3-exit-test.md, M6-exit-test.md, M8-exit-test.md, "
           "M9-exit-test.md, M10-exit-test.md, serving-time.md, M21-card.md, M27-h200.md" +
+          (", M32-h200.md" if os.path.exists(M32_RECORD) else "") +
           (", M11-exit-test.md" if os.path.exists(M11_RECORD) else "") +
           (", M12-exit-test.md" if os.path.exists(M12_RECORD) else "") +
           (", M12-full-requests.md" if os.path.exists(M12_LATER) else ""))

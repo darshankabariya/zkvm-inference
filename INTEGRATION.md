@@ -4,9 +4,11 @@ For someone who serves a model and wants to hand out proofs of its replies. The 
 verifier and the scripts for one GPU machine exist and were run; a service around them does not. Proving one
 reply of 512 + 512 tokens took 0.69 GPU-hours for GPT-2 124M and 1.21 GPU-hours for Gemma 3 270M, about 10^5
 times the GPU time of serving it (derived, the newest proof of each: "What it cost here"). With build B, the second
-design, built for GPT-2 124M only, the same request took 66.433 s on one NVIDIA H200: 4,812 times the benchmark's
-serving time for that card, of its run of 9 Dec 2026 in 32-bit floats, which is asserted, and 4,817 times serving
-measured on the same machine, untuned (derived: "Build B"). **No security claim is made**: the specifications are drafts
+design, GPT-2 124M's request took 66.433 s on one NVIDIA H200: 4,812 times the benchmark's serving time for that
+card, of its run of 9 Dec 2026 in 32-bit floats, which is asserted, and 4,817 times serving measured on the same
+machine, untuned (derived: "Build B"). On another H200, Gemma 3 270M's took 121.051 s and Llama 3.2 1B's 204.320 s,
+6,195 and 12,665 times serving measured on that machine in bfloat16, untuned (derived;
+[`research/runs/M32-h200.md`](research/runs/M32-h200.md)). **No security claim is made**: the specifications are drafts
 that nobody else has reviewed, and the code is unaudited.
 
 The overview is [`README.md`](README.md); set-up and tests are in [`BUILDING.md`](BUILDING.md); the commands in
@@ -219,7 +221,9 @@ comparison of one thing changed.
 Build B proves the same integer GPT-2 124M under the same semantics, `intgpt2-v1`, another way: this project's own
 prover makes a proof of the whole forward pass beside the zkVM, the tensor proof; a guest program in SP1 verifies
 it; and SP1 proves that run ([`docs/07-stage4-build-b.md`](docs/07-stage4-build-b.md)). What is handed out is again
-one compressed SP1 proof, about 1.3 MB, which needs no weights to verify. It is built for GPT-2 124M only.
+one compressed SP1 proof, about 1.3 MB, which needs no weights to verify. It was built for GPT-2 124M first; since
+12 Dec 2026 the program recorded on `main` has proved one full request each of Gemma 3 270M and Llama 3.2 1B too, on
+one H200 ([`research/runs/M32-h200.md`](research/runs/M32-h200.md)). What follows is GPT-2 124M's.
 
 **What its proof says, and what differs** ([`specs/SPEC-0001-claim.md`](specs/SPEC-0001-claim.md), section 10):
 

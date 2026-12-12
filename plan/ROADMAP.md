@@ -1,6 +1,14 @@
 # Roadmap
 
-**Last reviewed: 11 Dec 2026**, after part 2 of item 23 (milestone M30): Llama 3.2 1B through build B's general prover
+**Last reviewed: 12 Dec 2026**, after stage 2b of item 23 (milestone M32), which the maintainer set that day to run
+before part 3 (milestone M31): on one rented H200, a full request of 512 + 512 tokens of GPT-2 124M, Gemma 3 270M and
+Llama 3.2 1B proved with the program M30 recorded and the card's passes, each model served on the same machine in
+bfloat16: 66.088 s, 121.051 s and 204.320 s with SP1's part, 4,900, 6,195 and 12,665 times that serving (derived; one
+proof each, serving untuned); GPT-2 124M 4,787 times the benchmark's serving time, which is asserted. Every proof
+VERIFIED on the laptop; each card's peak was the census made on the laptop before the run; 1.885 GPU-hours of the cap
+of 3. Llama 3.2 1B's multiple is above the goal of 10,000. Next: part 3 of item 23, Llama 3.1 8B; then, as before,
+items 3 and 5. Before that, on 11 Dec 2026, after part 2 of item 23 (milestone M30): Llama 3.2 1B through build B's
+general prover
 on the laptop's CPU, with integers of its own (`SPEC-0005`, a draft) whose fidelity was measured first, 96.88 %
 top-token agreement with the float model; the rotated template in Llama 3's form, `R`'s values read from the mapped
 weights file, one guest program for every model. Its request of 16 + 16 tokens was proved in 208.236 s and verified,
@@ -537,7 +545,19 @@ context's bound the one M29 set, below 2^30, with its reason. Its request of 16 
 verified natively and in SP1's executor for 157,719,700 PGU (measured), 53 tamper cases refused; GPT-2 124M within 5 %
 of the build before, its proofs the same bytes. The full request is for a rented card, after the short request on
 the laptop, as GPT-2 124M's was; it was not run on the laptop's CPU. Llama 3.2 1B and Llama 3.1 8B are Meta's models,
-released under Meta's Llama 3.2 and Llama 3.1 Community License Agreements.
+released under Meta's Llama 3.2 and Llama 3.1 Community License Agreements. **Stage 2b, the three models on one
+H200 (M32): done, 12 Dec 2026**, set by the maintainer that day to run before part 3
+([`research/runs/M32-h200.md`](../research/runs/M32-h200.md)): a full request of 512 + 512 tokens of each of the three
+models proved with M30's recorded program, the card's passes and SP1's compressed proof on the card, each card's
+proof of 16 + 16 tokens the laptop's CPU prover's before any time was taken; then each model served on the same
+machine in bfloat16, and GPT-2 124M proved again with M27's build. The multiples over that serving: 4,900, 6,195 and
+12,665 times (derived; one proof each, vLLM untuned); GPT-2 124M's 4,787 times the benchmark's serving time
+(asserted). Serving GPT-2 124M in 32-bit floats stopped at an error of torch's compiler under vLLM 0.11.0, so the
+benchmark's run in that precision is not reproduced. Its exit test: each proof VERIFIED on the laptop by the
+verifier of this commit with the model's description, M27's proof refused as another program's and VERIFIED at
+`a7ec9be`, each model's multiple over serving on the same machine, the GPU-hours from the machines' lines
+(`python3 -I model/m32_h200.py`). Its stop rules, a model that does not fit the card and a card's short proof that is
+not the laptop's, did not fire.
 - *Goal:* the three models of `descriptions/` proved through the library, each by its description and the
   operations it needs, built as modules, with no prover, guest or verifier of its own; GPT-2 124M as it is.
 - *Exit test, each part:* the model's operations as modules of the library, each with its kinds of relation
@@ -553,7 +573,8 @@ released under Meta's Llama 3.2 and Llama 3.1 Community License Agreements.
 - *Stop rule:* GPT-2 124M slower than that: stop and report. For Llama 3.1 8B: if its short proof does not fit the
   laptop's 24 GiB with the weights mapped, stop and report what it needs; a rented CPU machine is the maintainer's to
   decide, with a stated cost.
-- *GPU-hours cap:* 0 for stage 2a. Used: 0.
+- *GPU-hours cap:* 0 for stage 2a; 3 for stage 2b, proposed with the estimate of `model/m32_plan.py` (2.30,
+  projected) and accepted by the maintainer on 12 Dec 2026. Used: 0, and 1.885 for stage 2b (derived).
 
 ## Next
 
@@ -639,9 +660,11 @@ research/runs/M27-h200.md`), one run on one machine.
   witness's cells, the products' sumchecks and the forward pass (measured; the sum derived). The trees on the card
   need SP1's permutation written for the card, a second implementation of it.
 - *Tuned serving on the H200:* the serving set-up was vLLM's defaults, and the GPU was 33.1 % in use on average over
-  the serving run's samples (derived). A tuned set-up could serve faster, which would raise the multiple.
-- *Gemma 3 270M and Llama 3.2 1B with build B on a card:* their operations are built and proved on the laptop's CPU
-  (item 23, parts 1 and 2); their requests on a card, and the rental, are stage 2b's.
+  the serving run's samples (derived). A tuned set-up could serve faster, which would raise the multiple. In M32 the
+  GPU was in use 39.2 %, 17.6 % and 49.2 % of the time while GPT-2 124M, Gemma 3 270M and Llama 3.2 1B were served,
+  and Gemma 3 270M served more slowly than Llama 3.2 1B (derived; why was not looked into).
+- *GPT-2 124M served in 32-bit floats on the machine of a proof:* M32's run stopped at an error of torch's compiler
+  under vLLM 0.11.0, before any reply was timed; the benchmark's serving time in that precision stays asserted.
 - *Larger models:* item 10.
 
 Smaller items, not scheduled, each with its reason in the record named:
@@ -663,7 +686,7 @@ Smaller items, not scheduled, each with its reason in the record named:
 
 Nothing yet.
 
-## Done: milestones M0 to M30
+## Done: milestones M0 to M30, and M32
 
 The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`); see
 [`BUILD-PLAN.md`](BUILD-PLAN.md). Results are in [`RESULTS.md`](../RESULTS.md).
@@ -701,6 +724,7 @@ The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`)
 | M28 | One prover for many models: an operation library, a model's description, one guest program for every model, `R` made by streaming and saved; GPT-2 124M through them, its time and gas within 5 % of before (item 22) | the pull request of branch `general-prover-2026-12-11` | [`M28-general.md`](../research/runs/M28-general.md), [`M28-compare.md`](../research/runs/M28-compare.md) |
 | M29 | Gemma 3 270M through the library: its operations as modules of a second template, one guest program for both models; its request of 16 + 16 tokens proved on the laptop's CPU, verified natively and in SP1's executor; GPT-2 124M within 5 % of before (item 23, part 1) | the pull request of branch `gemma3-general-2026-12-11` | [`M29-gemma3.md`](../research/runs/M29-gemma3.md), [`M29-general.md`](../research/runs/M29-general.md) |
 | M30 | Llama 3.2 1B through the library: `SPEC-0005`'s integers and their fidelity; the rotated template in Llama 3's form, `R`'s values read from the mapped weights file, one guest program for every model; its request of 16 + 16 tokens proved on the laptop's CPU, verified natively and in SP1's executor; GPT-2 124M within 5 % of before (item 23, part 2) | the pull request of branch `llama3-1b-2026-12-11` | [`M30-llama3.md`](../research/runs/M30-llama3.md), [`M30-general.md`](../research/runs/M30-general.md) |
+| M32 | Three models on one rented H200, before M31: the full request of GPT-2 124M, Gemma 3 270M and Llama 3.2 1B proved with M30's recorded program and the card's passes, each model served on the same machine; GPT-2 124M again with M27's build (item 23, stage 2b) | the pull request of branch `h200-three-models-2026-12-12` | [`M32-h200.md`](../research/runs/M32-h200.md) |
 | M27 | The witness's cells copied to their columns a run at a time, their memory taken as zeros: the full request proved on one L40S and on one H200, with serving measured on the H200's machine (item 20) | in a private copy | [`M27-card.md`](../research/runs/M27-card.md), [`M27-h200.md`](../research/runs/M27-h200.md) |
 
 Also: #1 split research from planning; #14 the README made a short overview; #28 the README written for strangers
