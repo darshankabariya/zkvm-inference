@@ -55,14 +55,16 @@ cp scripts/m20-gpu.sh "$DIR/m20-gpu.sh"
 cp scripts/m32-gpu.sh "$DIR/m32-gpu.sh"
 
 # The three guest programs, as crates/tensor-host's build makes them from this commit (it builds them again when
-# their code changed), and the line of the whole request's verifier.
+# their code changed), and the line of the whole request's verifier without the time of SP1's set-up (`setup_s`,
+# printed since milestone M28), which differs from one run to the next.
 (cd crates/tensor-host && cargo build --release --locked)
 for name in tensor-guest tensor-full-guest tensor-model-guest; do
   file="crates/$name/target/elf-compilation/riscv64im-succinct-zkvm-elf/release/$name"
   cp "$file" "$DIR/programs/$name"
   echo "file $name $(sha256_of "$file")" >> "$DIR/programs.txt"
 done
-crates/tensor-host/target/release/tensor model-program | grep '^RESULT model_program ' >> "$DIR/programs.txt"
+crates/tensor-host/target/release/tensor model-program | grep '^RESULT model_program ' | sed -E 's/ setup_s=[0-9.]+//' \
+  >> "$DIR/programs.txt"
 cat "$DIR/programs.txt"
 
 # The machine's build (step 3 of scripts/m20-gpu.sh), rehearsed from the archive alone, offline: cargo reads every
@@ -88,7 +90,8 @@ done
 ( cd "$REH/zkvm-inference/crates/tensor-card" && \
     cargo test --release --locked --offline --no-run ) >> "$REH/build.txt" 2>&1 ||
   { tail -30 "$REH/build.txt" >&2; echo "refused: crates/tensor-card's tests do not build from the archive alone" >&2; exit 1; }
-"$REH/zkvm-inference/crates/tensor-host/target/release/tensor" model-program | grep '^RESULT model_program ' > "$REH/model-program.txt"
+"$REH/zkvm-inference/crates/tensor-host/target/release/tensor" model-program | grep '^RESULT model_program ' |
+  sed -E 's/ setup_s=[0-9.]+//' > "$REH/model-program.txt"
 grep -qxF "$(cat "$REH/model-program.txt")" "$DIR/programs.txt" ||
   { echo "refused: the archive's build prints another line of the whole request's verifier than programs.txt" >&2; exit 1; }
 echo "REHEARSED: crates/tensor-host and crates/tensor-card's tests build from the archive alone, offline, and the"
