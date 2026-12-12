@@ -76,6 +76,7 @@ CONTROL_T = 1024                  # the control: M15's slice at 1,024 positions
 STAGES = M18.STAGES
 CASES = 47                        # crates/tensor/model-prove/src/tamper.rs, as crates/tensor-host/tests/model.rs holds it
 CASES_DESCRIBED = 50              # the same since milestone M28: three more, of the model's description
+CASES_WORKED = 53                 # the same since milestone M33: three more, one a proof of work
 DOMAINS = M18.DOMAINS
 SIZES = M18.SIZES
 MACHINE = M18.MACHINE
@@ -112,7 +113,8 @@ def parse(path):
     its positions and its piece."""
     rec = {"machine": {}, "program": [], "block_program": [], "model_program": [], "layout": {}, "root": [],
            "data": {}, "phase": {}, "prove": {}, "mphase": {}, "argument": {}, "mprove": {}, "sizes": {}, "claim": {},
-           "guest": {}, "public": {}, "tamper": [], "tamper_total": [], "rusage": {}, "swap": {}, "free": {}}
+           "guest": {}, "public": {}, "tamper": [], "tamper_total": [], "rusage": {}, "swap": {}, "free": {},
+           "work": {}}
     timed, machine_cmd, guest_key = None, None, None
     with open(path, encoding="utf-8") as f:
         for line in f:
@@ -173,6 +175,8 @@ def parse(path):
                 rec["tamper_total"].append(f_)
             elif kind == "model_tamper":
                 rec["tamper"].append(f_)
+            elif kind == "model_work":
+                put(rec["work"], tp, f_, path)
             elif kind == "swapouts":
                 put(rec["swap"], (f_["run"], f_["when"]), int(f_["pages"]), path)
             elif kind == "free":
@@ -185,6 +189,11 @@ def description():
     with open(DESCRIPTION, "rb") as f:
         text = f.read()
     return hashlib.sha256(text).hexdigest(), len(text)
+
+
+def worked(rec):
+    """Whether the record's proofs have the proofs of work of milestone M33: its requests print their nonces."""
+    return bool(rec["work"])
 
 
 def described(rec):
@@ -301,7 +310,7 @@ def check(rec, path):
     if not totals or "refused" not in totals[-1]:
         fail("no total of the tamper cases")
     made, refused = int(totals[-1]["made"]), int(totals[-1]["refused"])
-    cases = CASES_DESCRIBED if described(rec) else CASES
+    cases = CASES_WORKED if worked(rec) else CASES_DESCRIBED if described(rec) else CASES
     if (made, refused) != (cases, cases) or len(rec["tamper"]) != cases:
         fail(f"tamper cases: {made} made, {refused} refused, {len(rec['tamper'])} lines; {cases} expected")
     for c in rec["tamper"]:

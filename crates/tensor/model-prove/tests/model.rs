@@ -272,7 +272,7 @@ fn every_tamper_case_is_refused_for_its_reason() {
     }
     assert!(wrong.is_empty(), "not refused for their reason: {wrong:?}");
     let names: Vec<&str> = cases.iter().map(|c| c.name).collect();
-    assert_eq!(names.len(), 50, "every case is made on synth-b: {names:?}");
+    assert_eq!(names.len(), 53, "every case is made on synth-b: {names:?}");
     for name in tamper::DESCRIPTION_CASES {
         assert!(names.contains(&name), "{name}: a case of the description");
     }

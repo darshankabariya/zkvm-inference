@@ -23,7 +23,7 @@ use tensor_verify::verifier::Stage;
 
 /// The cases made on synth-b: those of the proof, those of the claim, those of the description, and those of
 /// the witness.
-const CASES: usize = 50;
+const CASES: usize = 53;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_request_is_accepted_and_each_case_refused_for_its_reason() {

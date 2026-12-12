@@ -1,7 +1,7 @@
 //! The guest program an accepted proof must be about: the tracked file `program.txt`, which records build B's
-//! guest of a whole request, `crates/tensor-model-guest`, as it was built for milestone M28 (one program for every
-//! model a description names; M27's, recorded on 9 Dec 2026, is at commit `a7ec9be`) and is tracked in
-//! `programs/tensor-model-guest`.
+//! guest of a whole request, `crates/tensor-model-guest`, as it was built for milestone M33 (one program for every
+//! model a description names since milestone M28, with the draws and the proofs of work of M33; M27's, recorded on
+//! 9 Dec 2026, is at commit `a7ec9be`) and is tracked in `programs/tensor-model-guest`.
 //!
 //! A copy of crates/verifier/src/program.rs with another header for the file: a change to one is made in the
 //! other. SP1 identifies a program by its verifying key, and a compressed proof carries the hash of that key:
@@ -137,8 +137,9 @@ impl Program {
             "# The guest program that an accepted proof must be about: build B's verifier of a whole request,\n\
              # crates/tensor-model-guest (crates/tensor-model-verifier/src/program.rs), one program for every model a\n\
              # description names, of GPT-2's template and of the rotated decoders', in Gemma 3's form (milestone M29) and,\n\
-             # since milestone M30 (11 Dec 2026), in Llama 3's. M29's program is at commit 65cc899, M28's at 72f5df1;\n\
-             # M27's, recorded on 9 Dec 2026, at commit a7ec9be.\n\
+             # since milestone M30 (11 Dec 2026), in Llama 3's; since milestone M33 (13 Dec 2026) with the whole request's\n\
+             # draws, three words a coordinate, and its proofs of work (crates/tensor/model/src/draw.rs). M30's program is at\n\
+             # commit 61a87bc, M29's at 65cc899, M28's at 72f5df1; M27's, recorded on 9 Dec 2026, at commit a7ec9be.\n\
              # elf_bytes, elf_sha256: its ELF file, programs/tensor-model-guest, as `tensor model-program` prints them.\n\
              # vkey_hash: SP1's hash of the program's verifying key, eight field elements in hexadecimal;\n\
              # vkey_bytes32: the same hash as SP1's own tools print it (`tensor model-program`, vkey=).\n\

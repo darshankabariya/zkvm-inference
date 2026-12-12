@@ -392,8 +392,10 @@ fn prove_prepared<M: Statement>(f: &Files, q: &Request, desc: &[u8], rd: &RData,
     let r = rcom.root();
     let rss_r = peak_rss_bytes();
     let start = Instant::now();
+    let searched = tensor_model_prove::commit::GRIND_NANOS.load(std::sync::atomic::Ordering::Relaxed);
     let proof = prove::<Native>(p, rd, &rcom, &r, &Params::new(piece));
     let proving = start.elapsed().as_secs_f64();
+    let searched = tensor_model_prove::commit::GRIND_NANOS.load(std::sync::atomic::Ordering::Relaxed) - searched;
     let rss = peak_rss_bytes();
     let proof_bytes = proof.bytes();
     std::fs::write(out, &proof_bytes).map_err(|e| format!("{out}: {e}"))?;
@@ -414,6 +416,10 @@ fn prove_prepared<M: Statement>(f: &Files, q: &Request, desc: &[u8], rd: &RData,
     for (name, d) in &proof.times {
         println!("RESULT model_phase T={t} piece={piece} phase=\"{name}\" seconds={:.3}", d.as_secs_f64());
     }
+    // The proofs of work (M33): each nonce, which is also the count of nonces before it that failed, and the
+    // time of the searches.
+    let nonces: Vec<String> = proof.marks.iter().filter(|m| m.0.ends_with(".work")).map(|m| format!("{}:{}", m.0, proof.words[m.1])).collect();
+    println!("RESULT model_work T={t} piece={piece} nonces={} search_s={:.3}", nonces.join(","), searched as f64 * 1e-9);
     for (a, arg) in args.iter().enumerate() {
         let tree = circ.tree_layout(arg, &shapes);
         println!(

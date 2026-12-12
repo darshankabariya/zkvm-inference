@@ -22,6 +22,7 @@ use tensor_full::small;
 use tensor_full::terms::{compress, delta_powers, Look, Mode, Relations, Shape, Terms, MAX_COMPS};
 use tensor_model::circuit::*;
 use tensor_model::kinds::Kind;
+use tensor_model::draw::challenge;
 use tensor_model::verify::{input_value, start, tag_of, VERSION};
 use tensor_prove::poly::{mle, PAR};
 use tensor_prove::prover::{Ctx, Writer};
@@ -566,9 +567,10 @@ pub fn prove_circuit_with<P: Perm16 + Default + Sync, E: Engine>(
         times.push((name, clock.elapsed()));
         clock = Instant::now();
     };
-    let gamma = cx.t.challenge();
-    let delta = cx.t.challenge();
-    let eps = cx.t.challenge();
+    crate::commit::grind(cx, "lookups.work");
+    let gamma = challenge(&mut cx.t);
+    let delta = challenge(&mut cx.t);
+    let eps = challenge(&mut cx.t);
     let dpow = delta_powers(delta);
 
     // 2. The lookup arguments: each one's tree, then the values at their points.
@@ -622,7 +624,7 @@ pub fn prove_circuit_with<P: Perm16 + Default + Sync, E: Engine>(
     // 3. The zero-checks, one a domain, at its argument's point; and one more sumcheck at the point of each
     // further argument holding lookups of a cut domain, of those lookups alone, with the values of the inputs
     // they read (tensor-model's `reads` and `Claims::domain_cut`).
-    let mu = cx.t.challenge();
+    let mu = challenge(&mut cx.t);
     let mut claims = Claims::new(circ.products.len());
     let held = held_home(&args, &shapes);
     let more = others(&args, circ.domains.len());

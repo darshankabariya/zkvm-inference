@@ -1170,3 +1170,28 @@ from the mapped file the one with `R` laid out, word for word); `tensor/model-pr
 streaming of the Llama-shaped models); `tensor-host/tests/llama3.rs` (a request in SP1's executor, and the 53 cases in
 the guest); `tensor-card/tests/engine.rs` and `relations.rs` (the card's passes and kinds, the host's build, on the
 three models and on the two Llamas' kinds).
+
+## Uniform challenges and proofs of work (milestone M33)
+
+Every challenge of the whole request is drawn from three words of the transcript a coordinate, and a proof of work of
+16 bits stands before the lookups' challenges and before each opening's queries
+(`research/soundness-terms-build-b.md`, section 7; `docs/07-stage4-build-b.md`, section 16; the records
+`research/runs/M33-fix.md` and `M33-general.md`). The statement of each model, its cells and its relations did not
+change; neither did the slice's and the block's crates, whose draws stay `tensor/verify`'s.
+
+| Where | What M33 added or changed |
+|---|---|
+| `tensor/model/src/draw.rs` | `challenge`: a coordinate of `Gl2` from three words of one squeeze, `w0 + q·w1 + q²·w2` reduced modulo `p`; `round` and `rounds`, the sumcheck's rounds with it; `grind`, the check of a proof of work (squeeze, read the nonce, absorb it, squeeze, the low 16 bits of the first word zero); `passes`, the same from a saved state, for the prover's search |
+| `tensor/model/src/opening.rs` | the opening's verifier, a copy of `tensor/verify`'s `open` with `draw`'s rounds and a proof of work before its queries' indices |
+| `tensor/model/src/verify.rs` | the proof's version is 7; every challenge from `draw::challenge`; the lookups' proof of work after their shapes and before `γ`, `δ`, `ε`; the openings through `crate::opening` |
+| `tensor/model-prove/src/commit.rs` | `grind`: the search for the first nonce from 0 that passes, in chunks of 2^14 nonces on every core, so the nonce is the same for any number of cores; its time in `GRIND_NANOS` |
+| `tensor/model-prove/src/prover.rs`, `gkr.rs`, `product.rs`, `zero.rs` | the draws through `draw::challenge`; the lookups' proof of work before `γ`, `δ`, `ε` |
+| `tensor/model-prove/src/tamper.rs` | three cases of the proofs of work ("lookups' work", "request's work", "R's work"); a changed word before them now fails at the lookups' proof of work: 53, 58 and 56 cases |
+| `tensor-card/src/engine.rs` | the same draws and the opening's proof of work, the CPU prover's search: the card's proof stays the CPU prover's, word for word |
+| `tensor-host` | `model-prove` prints the nonces of the proofs of work and the time of their search (`RESULT model_work`) |
+| `tensor-model-verifier` | `program.txt` records the new program |
+
+Tests: `tensor/model-prove`'s unit tests (the batching and the opening accepted by the whole request's verifier);
+`tensor/model-prove/tests/model.rs`, `gemma3.rs` and `llama3.rs` (53, 58 and 56 cases natively);
+`tensor-host/tests/model.rs`, `gemma3.rs` and `llama3.rs` (the same in the guest); `tensor-card/tests/engine.rs` (the
+card's passes, the host's build, give the CPU prover's proof word for word).

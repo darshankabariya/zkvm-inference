@@ -18,6 +18,7 @@ use rayon::prelude::*;
 use tensor_full::terms::{eval, Relations, MAX_COMPS};
 use tensor_prove::poly::{eq_table, fold, fold_base, PAR};
 use tensor_prove::prover::Ctx;
+use tensor_model::draw::challenge;
 use tensor_verify::field::{Gl, Gl2};
 use tensor_verify::sponge::Perm16;
 use tensor_verify::sumcheck::interpolate;
@@ -198,7 +199,7 @@ pub fn zero_check<'a, K: Relations + Sync, P: Perm16>(
             cx.w.gl2(*v);
         }
         cx.t.gl2s(&s);
-        let r = cx.t.challenge();
+        let r = challenge(&mut cx.t);
         claim = interpolate(&s, r);
         rho.push(r);
         eqz = fold(&eqz, r);

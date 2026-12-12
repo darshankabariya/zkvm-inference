@@ -716,7 +716,9 @@ made in memory; since M29 the same of the Gemma-shaped synthetic models through 
 decoders, their witness equal to `crates/gemma3`'s stage by stage, with the 55 tamper cases of that template; since
 M30 the same of the Llama-shaped synthetic models through that template in Llama 3's form, their witness equal to
 `crates/llama3`'s, with its 53 tamper cases, and the proofs made with `R`'s values read from a mapped weights file
-equal to those made with `R` laid out), and
+equal to those made with `R` laid out; since M33 with every challenge drawn from three words a coordinate and a
+proof of work before the lookups' challenges and before each opening's queries, three more tamper cases each, 53,
+58 and 56), and
 the checks of roadmap
 item 13's kit (`scripts/m16-local.sh`) and of roadmap items 14 and 15 (`scripts/m20-local.sh`); then the
 tests of the integer GPT-2 that need no download: the NumPy reference and the Rust crates against test
