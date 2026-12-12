@@ -38,7 +38,7 @@
 #      cuda/card.cu with nvcc for this card, and since milestone M26 for this machine's own CPU (`-C
 #      target-cpu=native`: SP1's field then has its packed form where the CPU has the vector instructions, and the
 #      trees take several states of the permutation in one call; the BUILD line records the flags); and `tensor
-#      model-program`, which must print the bundle's line;
+#      model-program`, which must print the bundle's line, the time of SP1's set-up (`setup_s`) aside;
 #   4. the card's check: crates/tensor-card's tests with the feature cuda, the proof made with the card's passes equal
 #      word for word to the CPU prover's, on the synthetic models and on GPT-2's request of 16 + 16 tokens. If it
 #      fails, no time is taken. A second run of this script on the machine, after a later step stopped, makes the
@@ -252,7 +252,8 @@ FLAGS="-C target-cpu=native"
 TENSOR="$REPO/crates/tensor-host/target/release/tensor"
 echo "BUILD sm_$CAP build_s=$SECONDS tensor_sha256=$(sha "$TENSOR") rustflags=\"$FLAGS\"" | tee -a "$RES/build.txt"
 "$TENSOR" model-program | tee "$RES/model-program.txt"
-grep -qxF "$(grep '^RESULT model_program ' "$RES/model-program.txt")" "$BUNDLE/programs.txt" ||
+grep -qxF "$(grep '^RESULT model_program ' "$RES/model-program.txt" | sed -E 's/ setup_s=[0-9.]+//')" \
+    "$BUNDLE/programs.txt" ||
   stop "the whole model's program built here is not the one of programs.txt"
 pack
 

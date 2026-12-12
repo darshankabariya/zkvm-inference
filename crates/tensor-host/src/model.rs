@@ -187,7 +187,7 @@ pub(crate) fn int_static(w: &Weights) -> Result<&'static Int<'static>, String> {
 impl Int<'static> {
     /// `R`'s values for the model of the description `desc`, which must be of the file's sizes: laid out in memory,
     /// or read from the mapped weights file ([`weights_of`]).
-    fn r_data(&'static self, w: &Weights, desc: &[u8]) -> Result<RData, String> {
+    pub(crate) fn r_data(&'static self, w: &Weights, desc: &[u8]) -> Result<RData, String> {
         let bytes = w.bytes;
         match (self, w.r_from_file) {
             (Int::Gpt2(m), false) => RData::new(bytes, m, desc),
@@ -204,7 +204,7 @@ impl Int<'_> {
 
     /// The model's sizes as the description gives them, which must be the file's: GPT-2's nine, which the guest
     /// read until M28, or the rotated decoders' twelve.
-    fn sizes_of(&self, desc: &[u8]) -> Result<Vec<u64>, String> {
+    pub(crate) fn sizes_of(&self, desc: &[u8]) -> Result<Vec<u64>, String> {
         match self {
             Int::Gpt2(m) => Ok(sizes(&described(desc, &m.w.cfg)?).to_vec()),
             Int::Gemma3(m) => {
@@ -221,6 +221,18 @@ impl Int<'_> {
                     .to_vec())
             }
         }
+    }
+}
+
+/// The integer model a witness's outputs were held to, by its semantics identifier: crates/model for GPT-2,
+/// crates/gemma3 for Gemma 3, crates/llama3 for Llama 3; the word of a claim's line.
+pub(crate) fn held_to(semantics: &[u8]) -> &'static str {
+    if semantics.starts_with(b"intgemma3") {
+        "crates_gemma3"
+    } else if semantics.starts_with(b"intllama3") {
+        "crates_llama3"
+    } else {
+        "crates_model"
     }
 }
 
@@ -448,15 +460,8 @@ fn prove_prepared<M: Statement>(f: &Files, q: &Request, desc: &[u8], rd: &RData,
     );
     println!(
         "RESULT model_claim T={t} piece={piece} accepted=yes reply_equal_request=yes reply_tokens={rn} outputs_equal_{}=yes R={} C={} claim_bytes={} claim_sha256={}",
-        // The integer model the witness's outputs were held to: crates/model for GPT-2, crates/gemma3 for Gemma 3,
-        // crates/llama3 for Llama 3.
-        if p.tm.semantics().starts_with(b"intgemma3") {
-            "crates_gemma3"
-        } else if p.tm.semantics().starts_with(b"intllama3") {
-            "crates_llama3"
-        } else {
-            "crates_model"
-        },
+        // The integer model the witness's outputs were held to.
+        held_to(p.tm.semantics()),
         hex(&digest_bytes(&r)),
         hex(&digest_bytes(&proof.c)),
         claim.len(),

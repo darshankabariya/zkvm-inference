@@ -16,6 +16,7 @@ pub mod block;
 #[cfg(feature = "card-host")]
 pub mod card;
 pub mod data;
+pub mod memory;
 pub mod model;
 pub mod tamper;
 pub mod units;

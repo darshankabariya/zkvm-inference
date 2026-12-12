@@ -48,6 +48,7 @@ import test_m20_card as made_up  # noqa: E402  (the made-up lines of a card's ru
 REAL_TAR = shutil.which("tar")
 PROGRAMS = ("tensor-guest", "tensor-full-guest", "tensor-model-guest")
 MODEL_PROGRAM = "RESULT model_program bytes=845752 sha256=" + "5a" * 32 + " vkey=0x00" + "3c" * 31
+SETUP = " setup_s=0.784"   # the time of SP1's set-up that `tensor model-program` prints since M28, not in programs.txt
 
 # Made up, in the forms of nvidia-smi (tests/m5/test_scripts.py has the same).
 QUERY = "NVIDIA L40S, 46068 MiB, 580.95.05\n"
@@ -258,7 +259,8 @@ class Rehearsal(unittest.TestCase):
             script(os.path.join(self.bin, name), text)
         script(os.path.join(self.stand_in, "tensor"), TENSOR)
         script(os.path.join(self.stand_in, "server"), SERVER)
-        for name, text in (("query.txt", QUERY), ("box.txt", BOX), ("model-program.txt", MODEL_PROGRAM + "\n"),
+        # `tensor model-program` prints the time of SP1's set-up too (since M28), which programs.txt does not hold
+        for name, text in (("query.txt", QUERY), ("box.txt", BOX), ("model-program.txt", MODEL_PROGRAM + SETUP + "\n"),
                            ("card.txt", "\n".join(made_up.card_lines()) + "\n"),
                            ("check.txt", "test the_tables_passes_give_the_cpus_proof_on_gpt2_at_16_and_16 ... ok\n"
                                          "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured\n")):
@@ -464,7 +466,8 @@ class Rehearsal(unittest.TestCase):
         self.assertNotIn("results/full.txt", self.results())
         self.tearDown()
         self.setUp()
-        write(os.path.join(self.stand_in, "model-program.txt"), MODEL_PROGRAM.replace("vkey=0x00", "vkey=0x01") + "\n")
+        write(os.path.join(self.stand_in, "model-program.txt"),
+              MODEL_PROGRAM.replace("vkey=0x00", "vkey=0x01") + SETUP + "\n")
         code, out = self.run_gpu()
         self.stopped(out, "the whole model's program built here is not the one of programs.txt")
         self.assertNotIn("results/check.txt", self.results())

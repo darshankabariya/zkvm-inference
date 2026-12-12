@@ -1827,3 +1827,26 @@ one machine:
 - each request's peak memory, with the cells in mapped files, and its witness and proof on the card;
 - the guest's prover gas on each model's proof, with the form of the lookup arguments and the piece, and SP1's
   compressed proof of each.
+
+### What M32 measured on one H200 (item 23, stage 2b)
+
+Milestone M32, set by the maintainer on 12 Dec 2026 to run before part 3, proved one request of 512 + 512 tokens of
+each of the three models on one rented H200 with M30's program, and served each on the same machine in bfloat16
+([`../research/runs/M32-h200.md`](../research/runs/M32-h200.md); `python3 -I model/m32_h200.py`). What the list above
+asked, as measured there (one run each; the ratios and the multiples derived):
+
+- **SP1's set-up of the one program**: 12.158 s, 12.609 s and 12.266 s, made again in each model's run.
+- **`R` by streaming on the machine's CPUs**: 18.817 s, 30.431 s and 105.327 s, with at most 3,639 MB resident for
+  any of the three; read back in a request in 0.782 s (Gemma 3 270M) and 1.214 s (Llama 3.2 1B).
+- **Each request's peak memory**, the cells in mapped files: on the card 33,417 MB, 48,093 MB and 81,151 MB, the census
+  made on the laptop before the run to within 1 MB; on the host 38,289 MB, 65,795 MB and 135,539 MB resident. Its
+  witness and proof: 12.667 s and 27.488 s, 31.302 s and 46.402 s, 75.432 s and 86.567 s.
+- **The guest's prover gas on each proof**, in the form of one tree a lookup argument at a piece of 2^28, on the
+  laptop: 151,031,479, 245,843,337 and 244,704,695 (SP1's executor's estimate, not a proving time); SP1's compressed
+  proof of each on the card: 25.933 s, 43.348 s and 42.321 s.
+
+With SP1's part the requests took 66.088 s, 121.051 s and 204.320 s: 4,900, 6,195 and 12,665 times a reply served on
+the same machine, vLLM untuned, and GPT-2 124M's 4,787 times the benchmark's serving time, which is asserted. Llama 3.2
+1B's request took 3.092 times GPT-2 124M's and its reply 1.196 times as long to serve: on this card the proof grows
+with the model and serving hardly does, which is why its multiple is the largest. GPT-2 124M could not be served in
+32-bit floats there (torch's compiler stopped under vLLM 0.11.0), so every multiple of M32 is over bfloat16.

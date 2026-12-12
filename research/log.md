@@ -3925,3 +3925,36 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
   writes), `INTEGRATION.md`, `RESULTS.md`, `docs/07-stage4-build-b.md`, `docs/05-open-questions.md`,
   `docs/06-sources.md`, `plan/ROADMAP.md`, `plan/DECISIONS.md`, `CHANGELOG.md`, `release/v0.2.0/NOTES.md` and
   `CLAUDE.md`; the tests of `model/m16_cards.py` and `model/m20_card.py` hold the new time.
+
+## 12 Dec 2026: milestone M32, three models on one H200 (item 23, stage 2b)
+
+- **What was run.** Set by the maintainer on 12 Dec 2026 to run before part 3 of item 23 (M31, Llama 3.1 8B). On one
+  rented H200, one request of 512 + 512 tokens of GPT-2 124M, Gemma 3 270M and Llama 3.2 1B, proved with the card's
+  passes and the program M30 recorded, SP1's compressed proof made on the card; then each model served on the same
+  machine with vLLM 0.11.0; and GPT-2 124M's request proved again there with M27's build (commit `a7ec9be`). Before the
+  rental, on the laptop: `tensor model-memory`, a census of the card engine's buffers (`model/m32_plan.py`, which also
+  projected 2.30 GPU-hours), and the machine's commands rehearsed (`research/runs/M32-h200.md`, its first sections;
+  the kit in commits `1cdcc3a` and `bf9099d`).
+- **What was found** (`model/m32_h200.py`; one proof each; the multiples derived): the requests took 66.088 s, 121.051 s
+  and 204.320 s with SP1's part, 4,900, 6,195 and 12,665 times a reply served on the same machine in bfloat16; GPT-2
+  124M's 4,787 times the benchmark's serving time (asserted). Llama 3.2 1B's is above the goal of 10,000: its request
+  took 3.092 times GPT-2 124M's, its reply 1.196 times as long to serve. Gemma 3 270M served more slowly than Llama
+  3.2 1B, with the GPU 17.6 % in use on average; why was not looked into. Each card's peak was the laptop's census to
+  within 1 MB; Gemma 3 270M's host peak, 65,795 MB, was 1,669 MB above the range derived before the run. Each card's
+  proof of 16 + 16 tokens was the laptop's CPU prover's, byte for byte; every compressed proof VERIFIED on the machine
+  and on the laptop; M27's proof VERIFIED at `a7ec9be` and was refused by this commit's verifier. M27's build took
+  66.844 s on this machine, its tensor proof M27's file of 9 Dec 2026 byte for byte; the control was 0.962 times M27's
+  machine's.
+- **What failed.** GPT-2 124M served in 32-bit floats stopped at its first level, before any reply was timed: torch
+  2.8.0's compiler, under vLLM 0.11.0, refused a block size ("'XBLOCK' too large"). Nothing was changed on the machine;
+  every multiple of M32 is over serving in bfloat16. Two machines were given back before any step: the first for a
+  route from the laptop below the helper's floor, the second for an SSH server that refused the route test's
+  connections.
+- **GPU-hours**: 1.885 for the three machines, of the cap of 3 (derived from the MACHINE lines; not a billed figure).
+- **What it does not change.** No guest program changed; GPT-2 124M's row in `README.md` stays M27's proof. The
+  tamper cases were not run on these proofs. No security claim.
+- **The documents.** `research/runs/M32-h200.md` (its run's sections added, no earlier heading changed),
+  `model/m32_h200.py` with `tests/stage4/test_m32_h200.py` (in `scripts/m20-local.sh`, step 3, and step 1 of
+  `scripts/test-all.sh`), `model/public.py` (it holds the new figures of `README.md` and `INTEGRATION.md`),
+  `README.md` (build B's rows of Gemma 3 270M and Llama 3.2 1B), `INTEGRATION.md`, `RESULTS.md`, `BUILDING.md`,
+  `docs/07-stage4-build-b.md`, `plan/ROADMAP.md`, `CHANGELOG.md` and `CLAUDE.md`.

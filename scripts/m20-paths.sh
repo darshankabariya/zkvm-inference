@@ -13,8 +13,16 @@
 # crates/model, crates/gemma3, crates/llama3 and crates/claim inherit, and the folders of the three guest programs, whose manifests
 # SP1's build reads even when it builds no program (SP1_SKIP_PROGRAM_BUILD); the full request; GPT-2 124M's
 # description, which the command reads and the guest commits the SHA-256 of (milestone M28); and the licences.
+# Since milestone M32 also the run of the three models (scripts/m32-gpu.sh, which the bundle has beside
+# scripts/m20-gpu.sh): Gemma 3 270M's and Llama 3.2 1B's requests of 16 + 16 and 512 + 512 tokens and their
+# descriptions, and the three programs that serve the models. The models' files are not the repository's and never
+# go into the bundle: they go to the machine beside it (scripts/m32-gpu.sh, --inputs).
 M20_PATHS=(
   scripts/m20-gpu.sh
+  scripts/m32-gpu.sh
+  scripts/serve-gpt2-dtype.py
+  scripts/serve-gemma3.py
+  scripts/serve-llama3.py
   scripts/m5-gpu-setup.sh
   scripts/env.sh
   Cargo.toml
@@ -67,7 +75,13 @@ M20_PATHS=(
   tests/fixtures/llama3-synth-c.bin
   tests/requests/gpt2-16x16.txt
   tests/requests/gpt2-512x512.txt
+  tests/requests/gemma3-16x16.txt
+  tests/requests/gemma3-512x512.txt
+  tests/requests/llama3-1b-16x16.txt
+  tests/requests/llama3-1b-512x512.txt
   descriptions/gpt2-124m.txt
+  descriptions/gemma-3-270m.txt
+  descriptions/llama-3.2-1b.txt
   LICENSE-APACHE
   LICENSE-MIT
   NOTICE
@@ -75,8 +89,10 @@ M20_PATHS=(
 
 # The bundle of scripts/m5-bundle.sh inside this one, for SP1's set-up and the control, is made without these
 # (M5_BUNDLE_LEAVE_OUT): those of scripts/m16-paths.sh, which name M20's own files too, since M16's bundle leaves
-# them out as well. No step of scripts/m5-gpu-setup.sh or of `scripts/m5-gpu-run.sh smallest` reads them.
+# them out as well, and since milestone M32 the script of its run. No step of scripts/m5-gpu-setup.sh or of
+# `scripts/m5-gpu-run.sh smallest` reads them.
 source "$(dirname "${BASH_SOURCE[0]}")/m16-paths.sh"
 M20_M5_LEAVE_OUT=(
   "${M16_M5_LEAVE_OUT[@]}"
+  scripts/m32-gpu.sh
 )

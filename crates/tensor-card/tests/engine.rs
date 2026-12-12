@@ -17,6 +17,11 @@
 //! (`tests/fixtures/gemma3-synth-*.bin`, the rotated decoders' template, `tensor_model::rotary`) at the smallest
 //! piece and at the sides'; since milestone M30 also on the three of Llama 3's (`tests/fixtures/llama3-synth-*.bin`,
 //! the same template in Llama 3's form). No security claim.
+//!
+//! Milestone M32: with `R`'s values read from the mapped weights file (`RData::llama3_mapped`, the way of a weights
+//! file above 2^30 bytes, Llama 3.2 1B's), the card's segments of `R` and the values of its boxes are made from the
+//! file, and the proof is again the CPU prover's, each table and each way, on two Llama-shaped models, one tied and
+//! one not; crates/tensor/model-prove's `tests/mapped.rs` holds that proof to the one made with `R` laid out.
 use intgemma3_model::{greedy as gemma3_greedy, Model as GModel};
 use intllama3_model::{greedy as llama3_greedy, Model as LModel};
 use intgpt2_model::{greedy, Direct, Model};
@@ -27,6 +32,7 @@ use tensor_model::desc::{gpt2_text, rotary_text};
 use tensor_model::rotary::{Form, Sizes as RSizes};
 use tensor_model_prove::engine::Cpu;
 use tensor_model_prove::prover::{commit_r, prove_with, Params, Proof};
+use tensor_model_prove::rstream::Mapped;
 use tensor_model_prove::witness::{prepare, prepare_with, sizes_of, Prepared, RData, Statement};
 use tensor_verify::sponge::stand_in::TestPerm;
 use tensor_verify::sponge::Perm16;
@@ -313,6 +319,34 @@ fn the_tables_passes_give_the_cpus_proof_on_the_synthetic_llama3_models() {
         let bytes = fixture(file);
         let vocab = LModel::new(&bytes).expect("a valid fixture").w.cfg.vocab;
         n += same_llama3(&bytes, &tokens(p, vocab), r, &[None, Some(2)], &tables(), &WAYS);
+    }
+    assert_eq!(n, requests.len() * 2 * 2 * WAYS.len() * tables().len(), "every request, piece, hold, table and way compared");
+}
+
+/// Milestone M32: two synthetic models of Llama 3's integers, tied and not, with `R`'s values read from the mapped
+/// file, the mapping and the parsed model kept for the life of the test's process, as the host keeps them for a
+/// request: each at the smallest piece and at the sides', the batching streamed for one round and for most.
+#[test]
+fn the_tables_passes_give_the_cpus_proof_with_r_from_the_mapped_file() {
+    let _turn = turn();
+    let mut n = 0;
+    let requests = [("llama3-synth-a.bin", 4, 4), ("llama3-synth-b.bin", 8, 8)];
+    for (file, p, r) in requests {
+        let path = format!("{}/tests/fixtures/{file}", root());
+        let map: &'static Mapped = Box::leak(Box::new(Mapped::open(std::path::Path::new(&path)).expect("mapped")));
+        let bytes: &'static [u8] = map.bytes();
+        let lm: &'static LModel<'static> = Box::leak(Box::new(LModel::new(bytes).expect("a valid fixture")));
+        let desc = rotary_text("synthetic", &llama3_sizes(lm)).into_bytes();
+        let rd = RData::llama3_mapped(bytes, lm, &desc).expect("R from the file");
+        assert!(rd.from_the_file(), "R's values are read from the file");
+        let prompt = tokens(p, lm.w.cfg.vocab);
+        let reply = llama3_greedy(lm, &prompt, r, &mut Direct).expect("the greedy reply");
+        let prepared = tensor_model_prove::rotary::prepare_llama(lm, &rd, &prompt, &reply).expect("the witness holds");
+        let recount = |eng: &mut CardEngine| {
+            tensor_model_prove::rotary::prepare_llama_with(lm, &rd, &prompt, &reply, None, eng).expect("the witness holds")
+        };
+        let pieces = [None, Some(sides_piece(&prepared))];
+        n += compare(&prepared, &rd, &recount, &pieces, &[None, Some(2)], &tables(), &WAYS, None);
     }
     assert_eq!(n, requests.len() * 2 * 2 * WAYS.len() * tables().len(), "every request, piece, hold, table and way compared");
 }
