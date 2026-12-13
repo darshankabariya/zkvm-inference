@@ -5,12 +5,13 @@ all, milestone by milestone.
 
 ## Not released: after v0.2.0
 
-- **What a proof of build B rests on** (13 Dec 2026; `SECURITY.md`). A section that says it: two hash functions,
-  SHA-256 and SP1's Poseidon2, taken as random oracles; the proximity of Reed-Solomon codes in the unique-decoding
-  regime; no trusted setup, since no Groth16 or PLONK wrap is used. Anyone with a proof file and the verifier can
-  check a proof. What a reader still trusts: the verifiers' code, which is unaudited; the weights file's validity
-  (review F5); and the reader's own comparisons of `R`, the request and the description (review F1). No security
-  claim; `README.md` and `INTEGRATION.md` point to it.
+- **What a proof of build B rests on** (13 Dec 2026; `SECURITY.md`). A section that says it: two hash functions taken
+  as ideal, SHA-256 as a random oracle and SP1's Poseidon2 permutation as a random permutation; the proximity of
+  Reed-Solomon codes in the unique-decoding regime; no trusted setup, since no Groth16 or PLONK wrap is used. Anyone
+  with a proof file and the verifier can check a proof. What a reader still trusts: the verifiers' code (this
+  repository's is unaudited; SP1's audits were not examined); the weights file's validity (review F5); and the
+  reader's own comparisons of `R`, the request and the description (review F1). No security claim; `README.md` and
+  `INTEGRATION.md` point to it.
 - **Three models on one H200** (milestone M32, 12 Dec 2026, run before M31; `RESULTS.md`, milestone M32). One full
   request of 512 + 512 tokens of GPT-2 124M, Gemma 3 270M and Llama 3.2 1B proved on one rented H200 with the program
   M30 recorded, in 66.088 s, 121.051 s and 204.320 s with SP1's part, and each model served on the same machine in
