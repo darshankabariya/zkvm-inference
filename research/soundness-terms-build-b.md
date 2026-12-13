@@ -253,7 +253,7 @@ on those rules:
 | Nothing, as today (the benchmark's record of this repository reads no bound) | Not met |
 | These terms as they stand: conjectured, the largest 2^-84.25 | Not met (conjectured with a term under 100) |
 | The three changes of section 7, conjectured, every term at 2^-100 or smaller | Partly met, naming each failing condition (the basis is conjectured, not proved; and the bound read is the one for the verifier the row runs, so a row that runs a program without the changes reads the line above) |
-| The same, proved | Mostly met, if the bound covers the run |
+| The same, with a written proof of each term, so a `basis` of "proved" | Mostly met, if the bound covers the run |
 
 A stated bound changes the row's Integrity, not its place: section 9, quoted, "Rows that pass the six checks and are
 complete (§4.1) are ranked inside their rung by the proving multiple" and "The stated security level (§4.2 #19, or
