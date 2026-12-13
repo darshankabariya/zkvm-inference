@@ -53,7 +53,8 @@ proof, with its record, is in [`RESULTS.md`](RESULTS.md).
 
 - **That the proofs are sound.** No security claim is made: the argument for the checks of either design is not
   written. `VERIFIED` means that SP1's verifier accepts the proof for the recorded program and that its public
-  values are the claim.
+  values are the claim. What a proof of build B rests on, and what its reader still trusts, is in
+  [`SECURITY.md`](SECURITY.md#what-a-proof-of-build-b-rests-on).
 - **A spread.** Each figure is of one run. Rented machines differ; each record has a control run.
 - **Tuned serving.** Serving used vLLM's defaults and did not fill the card: on the H200, 33.1 % of the GPU was in
   use on average over the serving run's samples, and 17.6 % and 49.2 % while Gemma 3 270M and Llama 3.2 1B were

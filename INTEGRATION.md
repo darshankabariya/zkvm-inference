@@ -9,7 +9,8 @@ card, of its run of 9 Dec 2026 in 32-bit floats, which is asserted, and 4,817 ti
 machine, untuned (derived: "Build B"). On another H200, Gemma 3 270M's took 121.051 s and Llama 3.2 1B's 204.320 s,
 6,195 and 12,665 times serving measured on that machine in bfloat16, untuned (derived;
 [`research/runs/M32-h200.md`](research/runs/M32-h200.md)). **No security claim is made**: the specifications are drafts
-that nobody else has reviewed, and the code is unaudited.
+that nobody else has reviewed, and the code is unaudited. What a proof of build B rests on, and what its reader still
+trusts: [`SECURITY.md`](SECURITY.md#what-a-proof-of-build-b-rests-on).
 
 The overview is [`README.md`](README.md); set-up and tests are in [`BUILDING.md`](BUILDING.md); the commands in
 full, and why the guest stops when it stops, in [`crates/README.md`](crates/README.md).
