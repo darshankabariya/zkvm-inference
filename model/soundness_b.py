@@ -23,13 +23,15 @@ commit aa654545cf8ce168d08a585a0e05876580e8bb21) in its unique-decoding regime, 
   point: one mu a variable (soundcalc's `math_companion/hypercube.tex`, after Gruen, ePrint 2024/108);
 - the openings, rate 1/2, unique decoding (delta = 1/4): a combination of the columns by the equality polynomial of
   the point's high coordinates, (delta 2^(h+1) + 1) mu a coordinate, summed (soundcalc's `get_error_multilinear`);
-  fold k, (delta 2^(h+1-k) + 1) mu, plus the round's sumcheck, 2 mu (soundcalc's commit rounds); the queries,
+  fold k, (delta 2^(h+1-k) + 1) mu, plus the round's sumcheck, 2 mu (soundcalc's commit rounds take the length after
+  the fold, 2^(h-k), where this script takes the length before it: its fold terms are about one bit more cautious
+  than soundcalc's); the queries,
   (1 - delta + delta/q)^t 2^-g, where delta/q is the bias of a position drawn as the low bits of a KoalaBear word.
 
 Grades (README.md): the census's counts are measured (a program's output at a commit); every term here is derived
 from them, on the formulas above, which are themselves conjectured as bounds of this protocol: no proof of build B's
-protocol has been written, and the step from these rounds to a proof file needs the hash functions to behave as
-random oracles. SP1's own figures are asserted, as SP1 6.10.0's code states them. No security claim.
+protocol has been written, and the step from these rounds to a proof file needs SHA-256 to behave as a random
+oracle and Poseidon2's permutation as a random permutation, against a classical prover. SP1's own figures are asserted, as SP1 6.10.0's code states them. No security claim.
 
 Gemma 3 270M is Google's model, released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms); Llama 3.2
 1B is Meta's model, released under Meta's Llama 3.2 Community License Agreement; whoever runs scripts/m10-setup.sh or
@@ -53,7 +55,8 @@ DELTA = 0.25           # unique decoding at rate 1/2: (1 - rho) / 2
 
 # SP1 6.10.0's own parameters, as its code states them (asserted, not reproduced here).
 SP1 = (
-    ("target bits of security", "100", "sp1-primitives 6.10.0, src/fri_params.rs:44, SP1_TARGET_BITS_OF_SECURITY"),
+    ("target bits of security, used only to set the number of queries", "100",
+     "sp1-primitives 6.10.0, src/fri_params.rs:44, SP1_TARGET_BITS_OF_SECURITY, used at :57"),
     ("grinding before the queries", "16 bits", "src/fri_params.rs:45, SP1_PROOF_OF_WORK_BITS"),
     ("queries of the core and recursion proofs", "124 at rate 1/4",
      "src/fri_params.rs:5-6 and 47-58: ceil((100 - 16) / -log2(1/2 + rate/2))"),
@@ -150,7 +153,8 @@ def terms(c, mu, g_lookup=0, g_query=0, queries=QUERIES):
         ("lookups: GKR",
          "sum over arguments and layers k of (3k + 2) mu, worst piece", gkr * mu),
         ("zero-checks",
-         "sum over domains of n (d + 1) mu + (terms - 1) mu", zero * mu),
+         "sum over domains of n (d + 1) mu + (terms - 1) mu, + cuts x (largest n (d + 1) + most terms) mu, worst piece",
+         zero * mu),
         ("products", "sum over products of rounds x d x mu", c["prod_rounds_sum"] * mu),
     ]
     for name, cl, n in (("request", "claims_c", "request_log_n"), ("R", "claims_r", "r_log_n")):
@@ -211,9 +215,9 @@ def report(note):
     for (key, name), t in zip(MODELS, table):
         low = max(t, key=lambda x: x[2])
         under = [x[0] for x in t if -log2(x[2]) < 100]
-        w("%s: the smallest is %s, 2^-%.2f; %d term(s) under 100: %s." % (name, low[0], -log2(low[2]), len(under), "; ".join(under)))
+        w("%s: the largest is %s, 2^-%.2f; %d term(s) under 100: %s." % (name, low[0], -log2(low[2]), len(under), "; ".join(under)))
     w("")
-    w("The smallest term under each way of mending it:")
+    w("The largest term under each way of mending it, as t in 2^-t:")
     w("")
     w("| Way | " + " | ".join(name for _, name in MODELS) + " | Terms under 100 |")
     w("|---|" + "---:|" * len(MODELS) + "---|")
@@ -232,7 +236,7 @@ def report(note):
     for (key, name), t in zip(MODELS, fixed):
         low = max(t, key=lambda x: x[2])
         rest = max((x for x in t if not x[0].endswith("queries")), key=lambda x: x[2])
-        w("%s: the smallest is %s, 2^-%.2f; besides the queries, %s, 2^-%.2f." % (name, low[0], -log2(low[2]), rest[0], -log2(rest[2])))
+        w("%s: the largest is %s, 2^-%.2f; besides the queries, %s, 2^-%.2f." % (name, low[0], -log2(low[2]), rest[0], -log2(rest[2])))
     w("")
     w("Counts behind the terms:")
     w("")

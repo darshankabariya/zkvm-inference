@@ -4,17 +4,22 @@ Date: 13 Dec 2026. Read: commit `61a87bc` (`main`, the merge of M32). **Result: 
 and on each of the three models' requests of 512 + 512 tokens five of its terms are weaker than 2^-100: the queries
 of each of the two openings, 2^-84.25; the lookups' fingerprint, 2^-91.65 (GPT-2 124M), 2^-91.38 (Gemma 3 270M) and
 2^-90.07 (Llama 3.2 1B); and the combination of the columns in each opening, from 2^-99.37 down to 2^-97.63, which
-the way the challenges are drawn (review F6) pushes under 100. The smallest term is the queries' 2^-84.25, for every
+the way the challenges are drawn (review F6) pushes under 100. The largest term is the queries' 2^-84.25, for every
 model. Grinding before the queries, or 241 queries, mends the queries alone and leaves three terms under 100
 (section 7).** Every term is computed by `model/soundness_b.py` from the census of section 10; every term is
-conjectured as a bound of this protocol (section 5). SP1's own part is its 100-bit target with 16 bits of grinding, as
-SP1 6.10.0's code states it (asserted, section 8).
+conjectured as a bound of this protocol (section 5). SP1's own code states a target of 100 bits for its queries alone, with
+16 bits of grinding, and no figure for its other rounds (asserted, section 8).
 
-**No security claim.** This note lists the terms that a bound on build B's proof would have, on formulas that are
-proved for the rounds they come from and conjectured for this protocol as composed. It does not say that the check, a
+**No security claim.** This note lists the terms that a bound on build B's proof would have, on formulas taken from
+lemmas and published results about the rounds they bound (the papers were not read here), and conjectured as
+bounds of this protocol as composed. It does not say that the check, a
 digest or a proof is sound or secure, and it gives no level of security for build B. `VERIFIED` means that SP1's
 verifier accepts the proof for the recorded program and that the public values are the claim, `C` and the
 description's SHA-256.
+
+Gemma 3 270M is Google's model, released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms); Llama 3.2
+1B is Meta's model, released under Meta's Llama 3.2 Community License Agreement. Whoever runs `scripts/m10-setup.sh`
+or `scripts/m30-setup.sh` is bound by them. Only the models' descriptions were read for this note.
 
 ## 1. What was read, and how the terms were made
 
@@ -95,7 +100,7 @@ Each term as t in 2^-t, as recorded (no grinding, 203 queries, today's draw):
 |---|---|---:|---:|---:|
 | lookups: the fingerprint | D mu 2^-g, D = leaves + 13 x small-table leaves | 91.65 | 91.38 | 90.07 |
 | lookups: GKR | sum over arguments and layers k of (3k + 2) mu, worst piece | 106.57 | 108.04 | 105.90 |
-| zero-checks | sum over domains of n (d + 1) mu + (terms - 1) mu | 108.19 | 108.14 | 107.59 |
+| zero-checks | sum over domains of n (d + 1) mu + (terms - 1) mu, + cuts x (largest n (d + 1) + most terms) mu, worst piece | 108.19 | 108.14 | 107.59 |
 | products | sum over products of rounds x d x mu | 112.63 | 112.01 | 112.00 |
 | request: batching | (claims - 1) mu + 2 n mu | 110.09 | 109.55 | 110.09 |
 | request: columns' combination | (n - h) (2^(h+1) / 4 + 1) mu | 97.95 | 97.78 | 97.63 |
@@ -106,11 +111,11 @@ Each term as t in 2^-t, as recorded (no grinding, 203 queries, today's draw):
 | R: fold 0, the largest fold | (2^(h+1) / 4 + 1) mu + 2 mu | 100.95 | 100.95 | 100.95 |
 | R: queries | (3/4 + 1/(4q))^t 2^-g | 84.25 | 84.25 | 84.25 |
 
-GPT-2 124M: the smallest is request: queries, 2^-84.25; 5 term(s) under 100: lookups: the fingerprint; request: columns' combination; request: queries; R: columns' combination; R: queries.
-Gemma 3 270M: the smallest is request: queries, 2^-84.25; 5 term(s) under 100: lookups: the fingerprint; request: columns' combination; request: queries; R: columns' combination; R: queries.
-Llama 3.2 1B: the smallest is request: queries, 2^-84.25; 5 term(s) under 100: lookups: the fingerprint; request: columns' combination; request: queries; R: columns' combination; R: queries.
+GPT-2 124M: the largest is request: queries, 2^-84.25; 5 term(s) under 100: lookups: the fingerprint; request: columns' combination; request: queries; R: columns' combination; R: queries.
+Gemma 3 270M: the largest is request: queries, 2^-84.25; 5 term(s) under 100: lookups: the fingerprint; request: columns' combination; request: queries; R: columns' combination; R: queries.
+Llama 3.2 1B: the largest is request: queries, 2^-84.25; 5 term(s) under 100: lookups: the fingerprint; request: columns' combination; request: queries; R: columns' combination; R: queries.
 
-The smallest term under each way of mending it:
+The largest term under each way of mending it, as t in 2^-t:
 
 | Way | GPT-2 124M | Gemma 3 270M | Llama 3.2 1B | Terms under 100 |
 |---|---:|---:|---:|---|
@@ -139,9 +144,9 @@ challenges, three words a coordinate):
 | R: fold 0, the largest fold | 105.00 | 105.00 | 105.00 |
 | R: queries | 100.25 | 100.25 | 100.25 |
 
-GPT-2 124M: the smallest is request: queries, 2^-100.25; besides the queries, request: columns' combination, 2^-102.00.
-Gemma 3 270M: the smallest is request: queries, 2^-100.25; besides the queries, request: columns' combination, 2^-101.83.
-Llama 3.2 1B: the smallest is request: queries, 2^-100.25; besides the queries, request: columns' combination, 2^-101.68.
+GPT-2 124M: the largest is request: queries, 2^-100.25; besides the queries, request: columns' combination, 2^-102.00.
+Gemma 3 270M: the largest is request: queries, 2^-100.25; besides the queries, request: columns' combination, 2^-101.83.
+Llama 3.2 1B: the largest is request: queries, 2^-100.25; besides the queries, request: columns' combination, 2^-101.68.
 
 Counts behind the terms:
 
@@ -157,7 +162,7 @@ Counts behind the terms:
 
 SP1 6.10.0's own part, as its code states it (asserted):
 
-- target bits of security: 100 (sp1-primitives 6.10.0, src/fri_params.rs:44, SP1_TARGET_BITS_OF_SECURITY)
+- target bits of security, used only to set the number of queries: 100 (sp1-primitives 6.10.0, src/fri_params.rs:44, SP1_TARGET_BITS_OF_SECURITY, used at :57)
 - grinding before the queries: 16 bits (src/fri_params.rs:45, SP1_PROOF_OF_WORK_BITS)
 - queries of the core and recursion proofs: 124 at rate 1/4 (src/fri_params.rs:5-6 and 47-58: ceil((100 - 16) / -log2(1/2 + rate/2)))
 - grinding before the lookups' challenges: 12 bits (sp1-hypercube 6.10.0, src/verifier/shard.rs:41, GKR_GRINDING_BITS; checked in src/logup_gkr/verifier.rs:131-135)
@@ -166,15 +171,15 @@ SP1 6.10.0's own part, as its code states it (asserted):
 
 ## 5. Each term's basis
 
-| Term | Rests on | Proved or conjectured |
+| Term | Rests on | Its basis |
 |---|---|---|
-| Sumcheck rounds: GKR's, the zero-checks', the products', the batchings', the openings' | Schwartz-Zippel (a round polynomial of degree d agrees with a wrong one at d points at most) | proved for each round, given challenges whose values have probability mu at most |
-| Combinations by powers (`lambda`, `mu`) and the zero-checks' points | Schwartz-Zippel in one variable; the equality polynomial's extension in each variable | proved for each round, likewise |
-| The lookups' fingerprint | the lookup identity, its denominators cleared, is a polynomial in `gamma`, `delta` and `eps` of total degree at most D, nonzero when a lookup is not in its table (LogUp, ePrint 2022/1530); Schwartz-Zippel. Needs fewer leaves than p, so that no count wraps: at most 1.6 x 10^10 here | proved for the round, likewise |
-| The columns' combination and the folds | the proximity gaps of Reed-Solomon codes in the unique-decoding regime (BCHKS25, ePrint 2025/2055, as soundcalc applies them) | the gaps are proved for Reed-Solomon codes; that build B's opening, which folds with the sumcheck's challenges, has these terms and no others is conjectured: no proof of it has been written |
-| The queries | a word that is 1/4 or more from the code passes a query with probability 3/4 at most (unique decoding at rate 1/2) | likewise: proved for FRI in this regime, conjectured for build B's opening |
+| Sumcheck rounds: GKR's, the zero-checks', the products', the batchings', the openings' | Schwartz-Zippel (a round polynomial of degree d agrees with a wrong one at d points at most) | a lemma for each round, given challenges whose values have probability mu at most; as a term of build B's protocol, conjectured |
+| Combinations by powers (`lambda`, `mu`) and the zero-checks' points | Schwartz-Zippel in one variable; the equality polynomial's extension in each variable | likewise |
+| The lookups' fingerprint | the lookup identity, its denominators cleared, is a polynomial in `gamma`, `delta` and `eps` of total degree at most D, nonzero when a lookup is not in its table (LogUp, ePrint 2022/1530); Schwartz-Zippel. Needs fewer leaves than p, so that no count wraps: at most 1.6 x 10^10 here | likewise |
+| The columns' combination and the folds | the proximity gaps of Reed-Solomon codes in the unique-decoding regime (BCHKS25, ePrint 2025/2055, as soundcalc applies them) | the gaps are a published theorem for Reed-Solomon codes (BCHKS25's Corollary 1.4, which points to its Theorem 1.3, and its section 4.1 for the combination by the equality polynomial, as soundcalc's code cites them; not read here); that build B's opening, which folds with the sumcheck's challenges, has these terms and no others is conjectured: no proof of it has been written |
+| The queries | a word that is 1/4 or more from the code passes a query with probability 3/4 at most (unique decoding at rate 1/2) | likewise: published for FRI in this regime (not read here), conjectured for build B's opening |
 | The composed protocol | that its error is the largest of these terms, round by round | conjectured: no proof of build B's protocol has been written |
-| From the rounds to a proof file (Fiat-Shamir) | SHA-256 and Poseidon2 as SP1 computes it modelled as random oracles; then a prover that makes q queries to them is accepted on a false statement with probability about q times the largest term plus the chance of a collision, about q^2 2^-247 (a digest is eight KoalaBear words, 247.9 bits: the script's fourth line) | conjectured: the random-oracle model is a heuristic for real hash functions |
+| From the rounds to a proof file (Fiat-Shamir) | SHA-256 modelled as a random oracle, and the permutation of Poseidon2, as SP1 computes it, as a random permutation, which a prover may call forwards and backwards; then a classical prover that makes q calls is accepted on a false statement with probability about q times the largest error of one round plus the chance of a collision, about q^2 2^-247 (a digest and the transcript's capacity are eight KoalaBear words, 247.9 bits: the script's fourth line). soundcalc's README links round-by-round soundness to ePrint 2019/1261, the transform to ePrint 2016/116 (BCS) and the step from the rounds to the transform to ePrint 2025/1993; it says the step holds for classical adversaries and differs for quantum ones (ePrint 2025/2166). None of these was read here | conjectured: modelling a real hash function as ideal is a heuristic, and no argument for these trees and this transcript was written |
 
 No term rests on a trusted setup: the proof's commitments are Merkle trees of SHA-256 and SP1's Poseidon2, and SP1's
 proof is checked as a compressed proof, never wrapped in PLONK or Groth16 (`crates/tensor-model-verifier/src/lib.rs`,
@@ -196,7 +201,7 @@ The review of 9 Dec 2026 (`research/review-2026-12-09-verifier.md`, F6) left thr
 
 ## 7. What would mend it
 
-The script's second table gives the smallest term under each way. Grinding before the queries, or 241 queries,
+The script's second table gives the largest term under each way. Grinding before the queries, or 241 queries,
 mends the queries only: the lookups' fingerprint stays at 2^-90.07 to 2^-91.65 and the columns' combination at
 2^-97.63 to 2^-99.37. Of the ways in the table, every term reaches 2^-100 only when three things change together:
 
@@ -206,19 +211,23 @@ mends the queries only: the lookups' fingerprint stays at 2^-90.07 to 2^-91.65 a
 3. each coordinate of a challenge drawn from three KoalaBear words, `w0 + q w1 + q^2 w2` reduced modulo p, so that
    no value of a challenge has probability above 2^-128.00 (the script's second line): F6's note mended.
 
-With the three, the smallest term is the queries' 2^-100.25 (2^-100.02 with 241 queries) for every model, and
-besides the queries the smallest is the columns' combination of each request, 2^-101.68 for Llama 3.2 1B's (the
+With the three, the largest term is the queries' 2^-100.25 (2^-100.02 with 241 queries) for every model, and
+besides the queries the largest is the columns' combination of each request, 2^-101.68 for Llama 3.2 1B's (the
 script's third table). Each changes the proof's transcript, so the whole request's guest program, its `program.txt`
 and its verifier, and the proofs of M32 would be refused by the verifier that follows. None is built here; the choice
 and the build are the next pull request's.
 
 ## 8. SP1's part
 
-SP1's compressed proof shows that the recorded guest program ran the verifier above and accepted. Its own parameters,
-as SP1 6.10.0's code states them (asserted, not reproduced), are the script's last list: a target of 100 bits, 16
+SP1's compressed proof is meant to show that the recorded guest program ran the verifier above and accepted (SP1's
+part). Its own parameters, as SP1 6.10.0's code states them (asserted, not reproduced), are the script's last list: a
+target of 100 bits, which the code uses once, to set the number of its queries (`src/fri_params.rs`, line 57), 16
 bits of grinding before its queries, 124 queries at rate 1/4, 12 bits of grinding before its lookups' challenges,
-5 before its batching's point. A bound on the whole proof adds SP1's error to the tensor proof's. Whether SP1's own
-figures rest on proved results was not examined here.
+5 before its batching's point. The code states no figure for SP1's other rounds (its zero-check, its lookups' GKR, its batching,
+its jagged reduction) or for its recursion. A bound on the whole proof adds SP1's error to the tensor proof's.
+soundcalc's own report on SP1 (its `reports/sp1.md` at the commit above) gives 100 bits in total in unique decoding
+for SP1 v6.1.0 at its own trace lengths: a third party's figure for another version, asserted, not checked for 6.10.0
+or for this guest.
 
 ## 9. What the benchmark's rules make of it
 
@@ -231,16 +240,17 @@ at commit `b1522422b457dcc8a5db617505fab063f9ca1a3c` (SHA-256 of the file
 > Partly met, naming each failing condition. Cut points 128 and 100 follow the Ethereum Foundation's zkEVM
 > milestones; 80 lies below NIST SP 800-57's floor of 112.
 
-and its facts: "`terms` (every exponent `t` of `2^-t`), `basis` (proved, conjectured, not said), `unit`,
-`adversary` (any prover, weaker, not said), `parameters` (the row's, other, not said), `batch` (each member,
-together, not said), `program` (the verifier binary run is proved, stated, or not stated to implement the bounded
-verifier)". Read on those rules:
+and its facts: "`stated`, verbatim `expression`, `terms` (every exponent `t` of `2^-t`), `basis` (proved,
+conjectured, not said), `unit`, `adversary` (any prover, weaker, not said), `parameters` (the row's, other, not said),
+`batch` (each member, together, not said), `program` (the verifier binary run is proved, stated, or not stated to
+implement the bounded verifier), `conditions_shown`. The bound read is the one for the verifier the row runs." Read
+on those rules:
 
 | What is stated | Integrity |
 |---|---|
 | Nothing, as today (the benchmark's record of this repository reads no bound) | Not met |
-| These terms as they stand: conjectured, smallest 2^-84.25 | Not met (conjectured with a term under 100) |
-| The three changes of section 7, conjectured, every term at 2^-100 or smaller | Partly met (the basis is conjectured, not proved) |
+| These terms as they stand: conjectured, the largest 2^-84.25 | Not met (conjectured with a term under 100) |
+| The three changes of section 7, conjectured, every term at 2^-100 or smaller | Partly met, naming each failing condition (the basis is conjectured, not proved; and the bound read is the one for the verifier the row runs, so a row that runs a program without the changes reads the line above) |
 | The same, proved | Mostly met, if the bound covers the run |
 
 A stated bound changes the row's Integrity, not its place: section 9, quoted, "Rows that pass the six checks and are
