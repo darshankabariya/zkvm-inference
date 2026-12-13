@@ -12,7 +12,8 @@
 #      model/m26_card.py and model/m27_card.py on made-up records (tests/stage4/test_m20_card.py,
 #      test_m22_card.py, test_m23_card.py, test_m25_h200.py, test_m26_card.py, test_m27_card.py), and of
 #      model/m32_plan.py and model/m32_h200.py on M32's record and changed copies of it
-#      (tests/stage4/test_m32_plan.py, test_m32_h200.py);
+#      (tests/stage4/test_m32_plan.py, test_m32_h200.py), and of model/m34_h200.py on M34's
+#      (tests/stage4/test_m34_h200.py);
 #   4. the rental's scripts (tests/m20/test_scripts.py): scripts/m20-gpu.sh rehearsed in a made-up bundle with
 #      stand-ins for nvidia-smi, nvcc, cargo, taskset and the command `tensor`, to its last line and into the
 #      figures, and stopped at each step; and the files of the bundle (scripts/m20-paths.sh) held to what the run
@@ -43,7 +44,7 @@ for arch in sm_89 sm_90; do
   done
 done
 
-echo "== 3. the figures' tests (tests/stage4/test_m20_card.py, test_m22_card.py, test_m23_card.py, test_m25_h200.py, test_m26_card.py, test_m27_card.py, test_m32_plan.py, test_m32_h200.py)"
+echo "== 3. the figures' tests (tests/stage4/test_m20_card.py, test_m22_card.py, test_m23_card.py, test_m25_h200.py, test_m26_card.py, test_m27_card.py, test_m32_plan.py, test_m32_h200.py, test_m34_h200.py)"
 python3 -I tests/stage4/test_m20_card.py 2>&1 | tail -1
 python3 -I tests/stage4/test_m22_card.py 2>&1 | tail -1
 python3 -I tests/stage4/test_m23_card.py 2>&1 | tail -1
@@ -52,6 +53,7 @@ python3 -I tests/stage4/test_m26_card.py 2>&1 | tail -1
 python3 -I tests/stage4/test_m27_card.py 2>&1 | tail -1
 python3 -I tests/stage4/test_m32_plan.py 2>&1 | tail -1
 python3 -I tests/stage4/test_m32_h200.py 2>&1 | tail -1
+python3 -I tests/stage4/test_m34_h200.py 2>&1 | tail -1
 
 echo "== 4. the rental's scripts, rehearsed with stand-ins, and the bundle's files (tests/m20/test_scripts.py, test_m32.py, test_m34.py)"
 python3 -I tests/m20/test_scripts.py 2>&1 | tail -1

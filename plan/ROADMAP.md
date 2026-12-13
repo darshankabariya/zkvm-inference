@@ -1,6 +1,16 @@
 # Roadmap
 
-**Last reviewed: 13 Dec 2026**, after milestone M33, which the maintainer set that day before release v0.2.0: build
+**Last reviewed: 13 Dec 2026**, after milestone M34, which the maintainer set that day after M33: on one rented H200,
+GPT-2 124M's full request of 512 + 512 tokens proved with the program M33 recorded and the card's passes, 66.556 s
+with SP1's part, the first proof of that program on a GPU, then GPT-2 124M served on the same machine in 32-bit
+floats, the benchmark's way: 4,895 times that serving, and 4,821 times the benchmark's serving time, which is
+asserted (derived; one proof, serving untuned; the ladder's top rung, 2,048 requests at once, did not run, since
+vLLM's server takes at most 1,024 prompts a request). Beside M32's run on another H200, 0.984 times its time through
+the controls' ratio (derived). The proof VERIFIED on the laptop with the verifier of `main`, and the draft release
+`v0.2.0` names it; 0.549 GPU-hours of the cap of 2 ([`../research/runs/M34-h200.md`](../research/runs/M34-h200.md)).
+Gemma 3 270M and Llama 3.2 1B were not proved with the new program. Next, as before: part 3 of item 23, Llama 3.1
+8B; then items 3 and 5. Before that, the same day, after milestone M33, which the maintainer set before release
+v0.2.0: build
 B's whole request draws each coordinate of a challenge from three words of the transcript and has proofs of work of 16
 bits before the lookups' challenges and before each opening's queries, the changes that section 7 of
 [`../research/soundness-terms-build-b.md`](../research/soundness-terms-build-b.md) names; the guest program is
@@ -606,8 +616,10 @@ not the laptop's, did not fire.
 - *13 Dec 2026, for build B:* the tensor proof's error terms were listed as M30's program runs it
   ([`../research/soundness-terms-build-b.md`](../research/soundness-terms-build-b.md)), on the formulas of the
   Ethereum Foundation's soundcalc, which are conjectured for this protocol, and milestone M33 made the changes that
-  note's section 7 names, the program recorded again. A list of terms is no argument: the exit test above still
-  stands, and no security claim is made.
+  note's section 7 names, the program recorded again. The same day milestone M34 proved that program on one rented
+  H200, GPT-2 124M's full request ([`../research/runs/M34-h200.md`](../research/runs/M34-h200.md)), and the draft
+  release `v0.2.0` names that proof. A list of terms is no argument: the exit test above still stands, and no
+  security claim is made.
 
 ## Later
 
@@ -698,7 +710,7 @@ Smaller items, not scheduled, each with its reason in the record named:
 
 Nothing yet.
 
-## Done: milestones M0 to M30, M32 and M33
+## Done: milestones M0 to M30 and M32 to M34
 
 The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`); see
 [`BUILD-PLAN.md`](BUILD-PLAN.md). Results are in [`RESULTS.md`](../RESULTS.md).
@@ -738,6 +750,7 @@ The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`)
 | M30 | Llama 3.2 1B through the library: `SPEC-0005`'s integers and their fidelity; the rotated template in Llama 3's form, `R`'s values read from the mapped weights file, one guest program for every model; its request of 16 + 16 tokens proved on the laptop's CPU, verified natively and in SP1's executor; GPT-2 124M within 5 % of before (item 23, part 2) | the pull request of branch `llama3-1b-2026-12-11` | [`M30-llama3.md`](../research/runs/M30-llama3.md), [`M30-general.md`](../research/runs/M30-general.md) |
 | M32 | Three models on one rented H200, before M31: the full request of GPT-2 124M, Gemma 3 270M and Llama 3.2 1B proved with M30's recorded program and the card's passes, each model served on the same machine; GPT-2 124M again with M27's build (item 23, stage 2b) | the pull request of branch `h200-three-models-2026-12-12` | [`M32-h200.md`](../research/runs/M32-h200.md) |
 | M33 | Every challenge of the whole request from three words a coordinate, and proofs of work of 16 bits before the lookups' challenges and each opening's queries, the program recorded again; on the laptop, GPT-2 124M within 5 % of before, the way of 241 queries measured and not kept; Gemma 3 270M's and Llama 3.2 1B's requests and tamper cases (item 5, build B) | the pull request of branch `grinding-2026-12-13` | [`M33-fix.md`](../research/runs/M33-fix.md), [`M33-general.md`](../research/runs/M33-general.md) |
+| M34 | GPT-2 124M alone on one rented H200 with M33's program: its full request proved with the card's passes, verified, served on the same machine in 32-bit floats the benchmark's way; the draft release `v0.2.0` names the proof (item 5, build B) | the pull request of branch `h200-gpt2-2026-12-13` | [`M34-h200.md`](../research/runs/M34-h200.md) |
 | M27 | The witness's cells copied to their columns a run at a time, their memory taken as zeros: the full request proved on one L40S and on one H200, with serving measured on the H200's machine (item 20) | in a private copy | [`M27-card.md`](../research/runs/M27-card.md), [`M27-h200.md`](../research/runs/M27-h200.md) |
 
 Also: #1 split research from planning; #14 the README made a short overview; #28 the README written for strangers

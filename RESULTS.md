@@ -10,6 +10,15 @@ that name below.
 
 ## Status
 
+Status, 13 Dec 2026, after milestone M34: the program M33 recorded has proved GPT-2 124M's full request of 512 + 512
+tokens on one rented H200, in 66.556 s with SP1's part, and GPT-2 124M was served on the same machine in 32-bit
+floats, the way of the inference-proofs benchmark. The proof took 4,895 times that serving and 4,821 times the
+benchmark's serving time, which is asserted (derived; one proof, vLLM untuned; the ladder's top rung did not run). It
+is 0.984 times M32's run on another H200 through the controls' ratio (derived). The proof VERIFIED on the laptop with
+the verifier of `main`; the draft release `v0.2.0` names it, and the README's row of GPT-2 124M with build B is this
+proof since. Gemma 3 270M and Llama 3.2 1B were not proved with the new program: their figures stay M32's (milestone
+M34, below). No security claim. The status of the same day after M33 follows unchanged.
+
 Status, 13 Dec 2026, after milestone M33: each coordinate of a challenge of build B's whole request is now drawn from
 three words of the transcript, and a proof of work of 16 bits stands before the lookups' challenges and before each
 opening's queries: the changes that section 7 of `research/soundness-terms-build-b.md` names, after that note listed
@@ -1468,6 +1477,62 @@ other way for the queries, 241 queries, was measured beside it and not kept. Com
   stated here, and the terms behind the change are conjectured. A refused case shows that this change was refused,
   and nothing about changes that were not tried. No security claim.
 
+**Milestone M34, GPT-2 124M on one H200 with M33's program** (stage 4, roadmap item 5 for build B), 13 Dec 2026
+(UTC), on one rented NVIDIA H200, the proofs' runs bound to 15 CPUs: one request of 512 + 512 tokens of GPT-2 124M
+proved with the card's passes and the program M33 recorded, the first proof of that program on a GPU, SP1's compressed
+proof of the guest's run made on the card; then GPT-2 124M served on the same machine in 32-bit floats, the way of the
+inference-proofs benchmark (vLLM 0.32.0 from its image, the engine's defaults and four options, its ladder of
+concurrency). The maintainer chose GPT-2 124M alone, and the card's check on GPT-2's tests alone. 0.549 GPU-hours for
+one machine (derived; the cap was 2, and 0.81 were projected). Commands and output:
+[`research/runs/M34-h200.md`](research/runs/M34-h200.md); derived figures: `python3 -I model/m34_h200.py`, and before
+the run `python3 -I model/m32_plan.py --m34`.
+
+| One request of 512 + 512 tokens of GPT-2 124M, proved alone, on one H200 | M33's program | Grade |
+|---|---|---|
+| The witness and the proof | 12.515 s and 26.993 s, 39.508 s in all | measured |
+| SP1's compressed proof of the guest's run, on the card | 27.048 s | measured |
+| The request with SP1's part | 66.556 s | derived |
+| A reply of 512 tokens served on the same machine in 32-bit floats, the benchmark's ladder, at full load (512 requests at once) | 0.013596 GPU-seconds | derived from measured runs |
+| Over the serving time measured on the same machine | 4,895 times | derived |
+| Over the benchmark's serving time of a reply on an H200 in 32-bit floats, 0.013806 GPU-seconds | 4,821 times | derived; the serving time asserted |
+| The card's peak; the host's peak, resident | 33,417 MB; 38,289 MB | measured |
+| SP1's proof; its verify call on the machine and on the laptop | 1,276,795 bytes; 0.045 s and 0.026 s | measured |
+| The guest's prover gas on the laptop, one tree a lookup argument at a piece of 2^28 | 151,637,942 | measured |
+
+| GPT-2 124M beside M32's run on another H200 | M34 | M32 | M34 over M32 | And over the controls' ratio | Grade |
+|---|---|---|---|---|---|
+| The control: SP1's smallest compressed proof | 1.586 s | 1.549 s | 1.024 | | measured; the ratio derived |
+| The witness | 12.515 s | 12.667 s | 0.988 | 0.965 | measured; the ratios derived |
+| The proof | 26.993 s | 27.488 s | 0.982 | 0.959 | measured; the ratios derived |
+| SP1's compressed proof | 27.048 s | 25.933 s | 1.043 | 1.019 | measured; the ratios derived |
+| The request with SP1's part | 66.556 s | 66.088 s | 1.007 | 0.984 | derived |
+
+- **4,895 times serving on the same machine, both in 32-bit floats, and 4,821 times the benchmark's serving time**,
+  which is asserted (derived); the serving time measured here is 0.985 times the benchmark's. One proof, made once: no
+  spread is known. vLLM 0.32.0 ran from the benchmark's image, pulled by its digest, and resolved `torch.float32`,
+  with the engine's defaults and the standard's four options, nothing tuned, and one switch added for the machine's
+  driver (570.211.01, CUDA 12.8; the image's CUDA is 13.0.2): `VLLM_ENABLE_CUDA_COMPATIBILITY=1`. In M32, GPT-2 124M
+  could not be served in 32-bit floats under vLLM 0.11.0.
+- **The ladder's top rung did not run.** The engine had room for 1,809.17 requests of 1,024 tokens at once, so the
+  top was 2,048; the batch of 2,048 was refused at once, HTTP 400: vLLM 0.32.0 takes at most 1,024 prompts in one
+  completions request, and `scripts/serve-ladder.py` sends each batch as one, as the benchmark's adapter does. The
+  rate rose to 73.55 replies a second at 512 requests at once and was 73.32 at 1,024 (0.997 of it): b is the
+  standard's rule applied to the rungs 1 to 1,024, its full load below the last rung that ran. What 2,048 at once
+  would give was not measured.
+- **Within 5 % of M32's run**: 0.984 times its time in all over the controls' ratio (derived). The two runs proved two
+  programs: M33's guest takes 1.004 times the gas of M30's on the laptop, and its tensor proof has 24 bytes more, the
+  three nonces of its proofs of work; the claim is M32's, byte for byte.
+- **VERIFIED** on the machine by SP1's verifier, and on the laptop by the verifier of `main` with GPT-2 124M's
+  description, and by `scripts/verify-release-b.sh`, which refused its nine changed copies each for its reason
+  (`research/log.md`, 13 Dec 2026). The claim was accepted, its reply the integer model's, token for token. The draft
+  release `v0.2.0` names this proof, and the README's row of GPT-2 124M with build B is this proof since.
+- **Not run**: the card's check ran GPT-2's three tests alone (415 s), the maintainer's choice; the tests of Gemma 3's
+  and Llama 3's shapes and of the mapped file ran on the laptop with the host's build of the passes. Gemma 3 270M and
+  Llama 3.2 1B were not proved with M33's program, and their figures stay M32's. No tamper case was tried on this
+  proof: those of M33's program ran on the laptop (53 of 53 for GPT-2 124M, the exit test of M33); a refused case
+  shows that this change was refused, and nothing about changes that were not tried. SP1's GPU server was not patched.
+  No security claim.
+
 ## The milestones, and the stage each belongs to
 
 `README.md` presents the work as four stages. The milestones are how it was done.
@@ -1513,8 +1578,9 @@ other way for the queries, 241 queries, was measured beside it and not kept. Com
 | M30 | 4 | 11 Dec 2026 | Llama 3.2 1B through the library: `SPEC-0005`'s integers, their fidelity measured (96.88 % top-token agreement); the rotated template in Llama 3's form, `R`'s values read from the mapped weights file, one guest program for every model. Its request of 16 + 16 tokens proved on the laptop's CPU in 208.236 s and verified natively and in SP1's executor for 157,719,700 PGU (measured); 53 tamper cases refused; GPT-2 124M in 1.0031 times the build before's time, its proofs the same bytes (derived); the full request for a rented card, after the short request on the laptop | [M30](research/runs/M30-llama3.md), [the exit test](research/runs/M30-general.md) |
 | M32 | 4 | 12 Dec 2026 (UTC) | Three models on one rented H200 with M30's recorded program, run before M31: the full request of GPT-2 124M, Gemma 3 270M and Llama 3.2 1B in 66.088 s, 121.051 s and 204.320 s with SP1's part, 4,900, 6,195 and 12,665 times serving each model on the same machine in bfloat16; GPT-2 124M 4,787 times the benchmark's asserted serving time; each card's peak the laptop's census; every proof verified | [M32](research/runs/M32-h200.md) |
 | M33 | 4 | 13 Dec 2026 | Every challenge of the whole request from three words a coordinate, and proofs of work of 16 bits before the lookups' challenges and each opening's queries, the program recorded again: GPT-2 124M in 0.9999 times the build before's time and 1.0034 times its guest's gas on the laptop, where 241 queries took 1.1509 times the proof's size and 1.0452 times the gas (derived); Gemma 3 270M's and Llama 3.2 1B's requests proved and verified and their tamper cases refused; the exit test passed | [M33](research/runs/M33-fix.md), [the exit test](research/runs/M33-general.md) |
+| M34 | 4 | 13 Dec 2026 (UTC) | GPT-2 124M alone on one rented H200 with M33's recorded program: its full request in 66.556 s with SP1's part, 4,895 times serving it on the same machine in 32-bit floats the benchmark's way and 4,821 times the benchmark's asserted serving time (derived; one proof, the ladder's top rung not run); 0.984 times M32's run through the controls' ratio; VERIFIED on the laptop, and the draft release `v0.2.0` names the proof; 0.549 GPU-hours | [M34](research/runs/M34-h200.md) |
 
-Stage 4 has nineteen milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
+Stage 4 has twenty milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
 slice of build B, built and verified, M17, one block of GPT-2 124M with build B, M18, a whole request of 16 + 16
 tokens with build B, M19, GPT-2 124M's full request with build B, and M24, a lighter verifier of that request in
 SP1's guest; on two rented cards M16, build B's passes
@@ -1525,5 +1591,6 @@ one rented L40S and one rented H200 each, M26 and M27, the work that request lea
 the laptop M28, one prover for many models: a library of operations, a model's description and one guest program
 for every model, M29, Gemma 3 270M through that library, and M30, Llama 3.2 1B through it; and on one rented H200
 M32, the full requests of the three models with one program, each model served on the same machine; and on the laptop
-M33, every challenge drawn from three words a coordinate, with proofs of work of 16 bits
+M33, every challenge drawn from three words a coordinate, with proofs of work of 16 bits; and on one rented H200
+M34, GPT-2 124M's full request with that program, served on the same machine in 32-bit floats
 ([`plan/ROADMAP.md`](plan/ROADMAP.md)).

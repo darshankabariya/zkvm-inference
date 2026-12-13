@@ -39,30 +39,35 @@ patched build of SP1's GPU server (`research/runs/M12-exit-test.md`, sections 9 
 accept too, and until milestone M12 the proofs of M9 and M10, of the programs before M12: the verifiers of
 `main` refuse those for their program, and they verify with the code of commit `69d6616`.
 
-## Build B's release (draft, 9 Dec 2026)
+## Build B's release (draft, 13 Dec 2026)
 
 `release/v0.2.0/` is a draft: nothing has been released, and whether to release, the version number and the date
 are the maintainer's. It would carry one proof, of GPT-2 124M's full request with build B: SP1's compressed proof of
-build B's guest, made in milestone M27 on one H200 (`research/runs/M27-h200.md`, the line `RESULT card_sp1_prove`),
-`out/m27/run-h200/files/results/full.sp1` on the development machine. Its program is the one recorded on 9 Dec 2026
-(`crates/tensor-model-verifier/program.txt`, `programs/tensor-model-guest`); a commit that changes it cannot carry
-this proof. Milestone M28 changed it on 11 Dec 2026 (one guest program for every model, which reads the model's
-description), so the release is to mark commit `a7ec9be89108ee4592e7779df35803e23151b005`, the last of `main` with
-the program of 9 Dec 2026. With the proof in the ignored folder `out/release-v0.2.0/`, in a checkout of that commit,
-the maintainer would run:
+build B's guest, made in milestone M34 on one H200 on 13 Dec 2026 (`research/runs/M34-h200.md`, the line `RESULT
+card_sp1_prove`), `out/m34/proof/full.sp1` on the development machine. Its program is the one milestone M33 recorded
+on 13 Dec 2026 (`crates/tensor-model-verifier/program.txt`, `programs/tensor-model-guest`); a commit that changes it
+cannot carry this proof. The release is to mark a commit of `main` at which `program.txt` records that program and
+this folder names this proof, `COMMIT` below. With the proof in the ignored folder `out/release-v0.2.0/`, in a
+checkout of that commit, the maintainer would run:
 
 ```
-cp out/m27/run-h200/files/results/full.sp1 out/release-v0.2.0/gpt2-124m-512x512-build-b.proof
+cp out/m34/proof/full.sp1 out/release-v0.2.0/gpt2-124m-512x512-build-b.proof
 (cd out/release-v0.2.0 && shasum -a 256 -c ../../release/v0.2.0/SHA256SUMS)
 scripts/verify-release-b.sh                    # with the file in place it downloads nothing
-gh release create v0.2.0 --repo darshankabariya/zkvm-inference --target a7ec9be89108ee4592e7779df35803e23151b005 \
+gh release create v0.2.0 --repo darshankabariya/zkvm-inference --target COMMIT \
   --title "v0.2.0" --notes-file release/v0.2.0/NOTES.md \
   out/release-v0.2.0/gpt2-124m-512x512-build-b.proof
 ```
 
 and then check it as a stranger would, in a fresh clone: `git checkout v0.2.0 && scripts/verify-release-b.sh` must
-end with `BUILD B'S PROOF VERIFIED, 8 CHANGED CASES REFUSED`. The notes name GPT-2 124M only, so no notice of Gemma
+end with `BUILD B'S PROOF VERIFIED, 9 CHANGED CASES REFUSED`. The notes name GPT-2 124M only, so no notice of Gemma
 goes with this release. The two proofs of `v0.1.0` stay assets of `v0.1.0`.
+
+Until 13 Dec 2026 this draft named M27's proof (`research/runs/M27-h200.md`), of the program recorded on 9 Dec 2026,
+and the commit `a7ec9be89108ee4592e7779df35803e23151b005`, the last of `main` with that program: milestone M28 changed
+the program on 11 Dec 2026 (one guest program for every model, which reads the model's description) and milestone
+M33 again on 13 Dec 2026 (the draws and the proofs of work). M27's proof verifies at that commit with that commit's
+`scripts/verify-release-b.sh`; it is not an asset of this draft.
 
 ## A later release
 

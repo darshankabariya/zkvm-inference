@@ -1078,8 +1078,9 @@ for its reason), `tests/claim.rs` (the claim's bytes, GPT-2 124M's description a
 specification's `id` against `tensor/model`, a dependency of the tests only), `tests/record.rs` (the tracked program,
 request and `R` against the records), `tests/command.rs` (exit codes) and `tests/real.rs` (with `-- --ignored` where
 M27's proof is: this checkout's program refuses it as another program's, and M27's program, rebuilt from its record,
-opens it). `scripts/verify-release-b.sh` verifies that proof as a stranger would, with eight changed cases, at
-commit `a7ec9be`, where M27's program is recorded. **No security claim.**
+opens it). `scripts/verify-release-b.sh` verifies M34's proof, of the program recorded on `main` since 13 Dec 2026, as
+a stranger would, with GPT-2 124M's description and nine changed cases; M27's proof it verifies at commit `a7ec9be`,
+where M27's program is recorded, with that commit's script. **No security claim.**
 
 ## One prover for many models (milestone M28)
 
