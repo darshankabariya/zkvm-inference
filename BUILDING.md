@@ -630,6 +630,26 @@ verifier, and the model served. It writes `m32-gpu.log`, and after each step `m3
 while a measured step runs. The record is `research/runs/M32-h200.md`; `python3 -I model/m32_h200.py` derives its
 figures and refuses a record whose figures do not hold together.
 
+**GPT-2 124M alone on one H200 (milestone M34).** `scripts/m34-gpu.sh` is M32's run for GPT-2 124M alone, with the
+program recorded on `main` (M33's), without M27's build and the two other models, and with GPT-2 124M served in 32-bit
+floats the way of the inference-proofs benchmark (its `STANDARD.md`, section 4.5: vLLM 0.32.0's image by its digest,
+the engine's defaults and four options, and the ladder of concurrency that `scripts/serve-ladder.py` serves). **On this
+machine**, `scripts/m20-bundle.sh` packs this commit's bundle, which holds both scripts, and `python3 -I
+model/m32_plan.py --m34` projects the run's GPU-hours. **On the rented H200**, after `tar xf m20-bundle.tar`:
+
+```
+cd m20-bundle && bash m34-gpu.sh
+```
+
+By default (the maintainer's choice of 13 Dec 2026) it runs this commit's `m20-gpu.sh --check gpt2`, whose card check
+runs GPT-2's three tests of `crates/tensor-card` alone (the two engine tests of GPT-2's template, and the relations of
+GPT-2's kinds) and stops before any time is taken unless each ran and passed; then it fetches GPT-2 124M's files at the
+revision of `research/runs/serving-time.md` (no token) and serves them in 32-bit floats. `--serve bfloat16,float32`
+serves in bfloat16 too, as M32 did; `--check all` runs every test of the check; `--extra --inputs DIR` commits `R` and
+proves the request of 16 + 16 tokens on the machine's CPU and with the card's passes, each the laptop's proof byte for
+byte (DIR holds that proof and its claim, with a `SHA256SUMS`). It writes `m34-gpu.log`, and after each step
+`m34-results.tar`; the file `BUSY` is there while a measured step runs.
+
 ## Build B: prove a request and check its proof
 
 Build B is built for GPT-2 124M only. Three ways in, from the cheapest; none needs the first design's set-up beyond

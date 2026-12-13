@@ -7,15 +7,18 @@ Run from anywhere: python3 -I tests/m20/test_m34.py
 - the script is bash that parses (`bash -n`);
 - it is rehearsed in a made-up bundle, laid out as scripts/m20-bundle.sh lays one out, with the stand-ins of
   tests/m20/test_scripts.py and tests/m20/test_m32.py, the real scripts/m20-gpu.sh and scripts/serve-ladder.py of this
-  commit inside it, made-up inputs (the laptop's proof of 16 + 16 tokens), a stand-in for docker and for vLLM 0.32.0's
-  server, which answers the completions requests of scripts/serve-ladder.py on a port of this machine: the whole run
-  ends with `M34 GPU DONE`, its steps in the order of milestone M34, GPT-2 124M alone, served in bfloat16 as M32
-  served it and in 32-bit floats by the benchmark's image with the switch of its forward compatibility on a driver
-  older than 580 and without it on 580; the ladder sends each batch whole, its c distinct prompts with a cache salt of
+  commit inside it, a stand-in for docker and for vLLM 0.32.0's server, which answers the completions requests of
+  scripts/serve-ladder.py on a port of this machine. By default (the maintainer's choice of 13 Dec 2026) the run proves
+  GPT-2 124M with the card's check on GPT-2's tests alone, fetches GPT-2 124M's files with huggingface_hub alone and
+  serves them in 32-bit floats by the benchmark's image, with the switch of its forward compatibility on a driver
+  older than 580 and without it on 580, and ends with `M34 GPU DONE`; with --serve bfloat16,float32 --check all
+  --extra --inputs it is M32's way for GPT-2 124M: every test of the check, R and the request of 16 + 16 tokens held
+  to the laptop's proof, both servings. The ladder sends each batch whole, its c distinct prompts with a cache salt of
   its own, and starts the engine again at the top its capacity gives; an image that does not start, or is not pulled,
   gives way to vLLM 0.32.0 from PyPI; another dtype resolved, or a top that changes at the second start, is refused
-  and nothing else is tried; a proof of 16 + 16 tokens that is not the laptop's stops it before the serving; a changed
-  input stops it before anything; a second run makes again only what is not done;
+  and nothing else is tried; a check on GPT-2's tests that did not run one of them stops it before any time; a proof
+  of 16 + 16 tokens that is not the laptop's stops it before the serving; a changed input stops it before anything; a
+  second run makes again only what is not done; options it does not know are refused;
 - what the script reads from the archive is in it.
 
 Everything that stands in for a card, a compiler, a build, a proof, docker or a serving engine here was written by hand
@@ -127,6 +130,17 @@ exec python3 "$STAND_IN/engine" "$@"
 """
 
 
+# The python and the pip of the serving's environment: M32's, and huggingface_hub at M32's version (the files' set-up
+# of a run that serves nothing in bfloat16).
+PYTHON = m32t.PYTHON.replace('    *"import sys, vllm"*) exit 0 ;;',
+                             '    *"import sys, vllm"*) exit 0 ;;\n    *"huggingface_hub as h"*) exit 0 ;;')
+PIP = m32t.PIP.replace("printf 'torch 2.8.0\\ntransformers 4.57.6\\nvllm 0.11.0\\n'",
+                       "printf 'huggingface_hub 0.36.2\\ntorch 2.8.0\\ntransformers 4.57.6\\nvllm 0.11.0\\n'")
+GPT2_TESTS = ("the_tables_passes_give_the_cpus_proof_on_gpt2_at_16_and_16",
+              "the_tables_passes_give_the_cpus_proof_on_the_synthetic_models",
+              "every_kind_of_gpt2_and_of_the_synthetic_models_gives_the_rusts_terms")
+
+
 class Rehearsal(unittest.TestCase):
     setUp_kit = kit.Rehearsal.setUp
     tearDown = kit.Rehearsal.tearDown
@@ -140,23 +154,25 @@ class Rehearsal(unittest.TestCase):
         kit.script(os.path.join(self.bin, "docker"), DOCKER)
         for name in ("pkill", "pgrep", "apt-get"):
             kit.script(os.path.join(self.bin, name), m32t.LOGGED.replace("{name}", name))
+        # the check's made-up lines: GPT-2's tests among the others, each passed
+        kit.write(os.path.join(self.stand_in, "check.txt"), "".join(f"test {n} ... ok\n" for n in GPT2_TESTS) +
+                  "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured\n")
         shutil.copy(M34, os.path.join(self.bundle, "m34-gpu.sh"))
         self.venv = os.path.join(self.folder, "venv")
         self.venv32 = os.path.join(self.folder, "venv32")
         for v in (self.venv, self.venv32):
             os.makedirs(os.path.join(v, "bin"))
-            kit.script(os.path.join(v, "bin", "python"), m32t.PYTHON)
-            kit.script(os.path.join(v, "bin", "pip"), m32t.PIP)
+            kit.script(os.path.join(v, "bin", "python"), PYTHON)
+            kit.script(os.path.join(v, "bin", "pip"), PIP)
         kit.script(os.path.join(self.venv32, "bin", "vllm"), VLLM)
         self.compat = os.path.join(self.folder, "cuda-13.0", "compat")
         self.inputs = os.path.join(self.folder, "m34-inputs")
         self.make_inputs()
         self.env.update(M34_TIME=os.path.join(self.bin, "time"), M34_VENV=self.venv, M34_VENV32=self.venv32,
-                        M34_SERVER=os.path.join(self.stand_in, "server"), M34_COMPAT=self.compat,
-                        M34_SOCKET=os.path.join(self.folder, "s34.sock"))
+                        M34_COMPAT=self.compat)
 
     def make_inputs(self, differ=False):
-        """The inputs: the laptop's proof and claim of GPT-2 124M's 16 + 16 tokens, their sums."""
+        """The inputs of --extra: the laptop's proof and claim of GPT-2 124M's 16 + 16 tokens, their sums."""
         if os.path.isdir(self.inputs):
             shutil.rmtree(self.inputs)
         os.makedirs(os.path.join(self.inputs, "laptop"))
@@ -165,9 +181,12 @@ class Rehearsal(unittest.TestCase):
         kit.write(os.path.join(self.inputs, "laptop", "gpt2-16x16.claim"), "a stand-in's claim of gpt2-16x16.txt\n")
         m32t.sums_of(self.inputs)
 
-    def run_m34(self, **env):
+    def m32s_way(self):
+        return ("--serve", "bfloat16,float32", "--check", "all", "--extra", "--inputs", self.inputs)
+
+    def run_m34(self, *args, **env):
         kit.sums(self.bundle, skip=("SHA256SUMS", "m20-results.tar", "m20-gpu.log", "m34-results.tar", "m34-gpu.log"))
-        out = subprocess.run(["bash", os.path.join(self.bundle, "m34-gpu.sh"), "--inputs", self.inputs, "--foreground"],
+        out = subprocess.run(["bash", os.path.join(self.bundle, "m34-gpu.sh"), "--foreground"] + list(args),
                              capture_output=True, text=True, timeout=300, env=dict(self.env, **env))
         return out.returncode, out.stdout + out.stderr
 
@@ -178,7 +197,10 @@ class Rehearsal(unittest.TestCase):
 
     def lines(self, name):
         path = os.path.join(self.stand_in, name)
-        return open(path, encoding="utf-8").read().splitlines() if os.path.exists(path) else []
+        if not os.path.exists(path):
+            return []
+        with open(path, encoding="utf-8") as f:
+            return f.read().splitlines()
 
     def requests(self):
         return [json.loads(ln) for ln in self.lines("requests.jsonl")]
@@ -198,31 +220,35 @@ class Rehearsal(unittest.TestCase):
         self.assertTrue(self.last(out).startswith("M34 GPU DONE"), out[-3000:])
         self.assertFalse(os.path.exists(os.path.join(self.bundle, "BUSY")))
 
-    def test_the_whole_run_ends_done_in_the_order_of_m34(self):
+    def steps(self):
+        return [ln.split()[2] for ln in self.results()["results-m34/steps.txt"].splitlines() if ln.startswith("DONE ")]
+
+    def test_by_default_it_proves_with_gpt2s_check_and_serves_float32_alone(self):
         code, out = self.run_m34()
         self.done(out, code)
         r = self.results()
-        for name in ("results/full.txt", "results/sp1-verify.txt", "results/check.txt", "results-m34/gpt2-root.txt",
-                     "results-m34/gpt2-16-cpu.txt", "results-m34/gpt2-16-card.txt", "results-m34/serve-setup.log",
-                     "results-m34/serve-gpt2-bfloat16-256.log", "results-m34/serve-gpt2-bfloat16-1024.log",
-                     "results-m34/serve-gpt2-float32-image.log", "results-m34/engine-image.log",
-                     "results-m34/image.txt", "results-m34/serve-gpt2-float32.txt", "results-m34/machine-serving.txt",
-                     "results-m34/gpu-samples.csv", "results-m34/inputs-sums.txt", "results-m34/same.txt"):
-            self.assertIn(name, r)
-        done = [ln.split()[2] for ln in r["results-m34/steps.txt"].splitlines() if ln.startswith("DONE ")]
-        self.assertEqual(done, ["gpt2-main", "gpt2-extra", "serve-setup", "serve-gpt2-bfloat16", "serve-gpt2-float32"])
-        self.assertEqual(r["results-m34/same.txt"].count("verdict=yes"), 2)
-        self.assertNotIn("verdict=no", r["results-m34/same.txt"])
+        self.assertEqual(self.steps(), ["gpt2-main", "files-setup", "serve-gpt2-float32"])
+        self.assertEqual(r["results-m34/options.txt"].strip(),
+                         "OPTIONS serve=float32 check=gpt2 extra=0 inputs=none cpus=15 piece=28")
+        # the check of scripts/m20-gpu.sh on GPT-2's tests alone, and its line says so
+        tests = [ln for ln in self.lines("cargo.txt") if ln.startswith("test ")]
+        self.assertEqual(len(tests), 1, tests)
+        self.assertTrue(tests[0].endswith("test --release --locked --features cuda -- on_gpt2_at_16_and_16 "
+                                          "on_the_synthetic_models every_kind_of_gpt2"), tests[0])
+        self.assertRegex(r["results/check.txt"], r"(?m)^CHECK exit=0 wall_s=\d+ tests=gpt2$")
+        self.assertIn("m20-gpu.sh --foreground --cpus 15 --piece 28 --check gpt2", out)
+        # the full request and SP1's proof; nothing of 16 + 16 tokens, no R apart, no other model
         calls = self.lines("calls.txt")
-        self.assertIn("model-prove gpt2-16x16.txt 22 gpt2-124m.txt", calls)
         self.assertIn("card-prove gpt2-512x512.txt 28 default", calls)
+        self.assertIn("card-sp1-verify gpt2-int.bin default", calls)
+        self.assertFalse(any(c.startswith(("model-root", "model-prove")) or "16x16" in c for c in calls), calls)
         self.assertFalse(any("gemma" in c or "llama" in c or c.startswith("m27 ") for c in calls), calls)
-        # bfloat16 as M32 served it: both levels, 512 + 512 only; never float32 with vLLM 0.11.0
-        served = self.lines("serve.txt")
-        self.assertEqual(len(served), 2, served)
-        for s, line in zip(("256", "1024"), served):
-            self.assertTrue(line.startswith("serve-gpt2-dtype.py "), line)
-            self.assertIn(f"--max-num-seqs {s} --sizes 512 --runs 3 --dtype bfloat16", line)
+        self.assertIn("GPT-2 124M's R and request of 16 + 16 tokens apart: not made (no --extra)", out)
+        # GPT-2 124M's files by huggingface_hub alone: no vLLM 0.11.0, nothing served in bfloat16
+        self.assertIn("results-m34/files-setup.log", r)
+        self.assertNotIn("results-m34/serve-setup.log", r)
+        self.assertIn("huggingface_hub 0.36.2", r["results-m34/files-setup.log"])
+        self.assertEqual(self.lines("serve.txt"), [])
         # float32 by the image pulled by its digest, with the switch of forward compatibility on driver 570
         runs = [c for c in calls if c.startswith("docker run ")]
         self.assertEqual(len(runs), 2, runs)
@@ -245,6 +271,45 @@ class Rehearsal(unittest.TestCase):
         self.assertEqual(re.findall(r"^SPAN c=(\d+) ", log, re.M), ["1", "2", "4"])
         self.assertIn("LADDER DONE top=4 rungs=3 timed=3", log)
         self.assertIn("VLLM_BUILD_COMMIT=" + COMMIT, r["results-m34/image.txt"])
+        for name in ("results/full.txt", "results/sp1-verify.txt", "results-m34/machine-serving.txt",
+                     "results-m34/gpu-samples.csv", "results-m34/engine-image.log"):
+            self.assertIn(name, r)
+
+    def test_m32s_way_checks_every_test_holds_16_tokens_to_the_laptop_and_serves_both(self):
+        code, out = self.run_m34(*self.m32s_way())
+        self.done(out, code)
+        r = self.results()
+        self.assertEqual(self.steps(), ["gpt2-main", "gpt2-extra", "serve-setup", "serve-gpt2-bfloat16",
+                                        "serve-gpt2-float32"])
+        self.assertEqual(r["results-m34/options.txt"].strip(),
+                         "OPTIONS serve=bfloat16,float32 check=all extra=1 inputs=yes cpus=15 piece=28")
+        tests = [ln for ln in self.lines("cargo.txt") if ln.startswith("test ")]
+        self.assertTrue(tests[0].endswith("test --release --locked --features cuda"), tests)
+        self.assertRegex(r["results/check.txt"], r"(?m)^CHECK exit=0 wall_s=\d+$")
+        self.assertEqual(r["results-m34/same.txt"].count("verdict=yes"), 2)
+        calls = self.lines("calls.txt")
+        self.assertIn("model-prove gpt2-16x16.txt 22 gpt2-124m.txt", calls)
+        self.assertIn("card-prove gpt2-16x16.txt 22 gpt2-124m.txt", calls)
+        served = self.lines("serve.txt")
+        self.assertEqual(len(served), 2, served)
+        for s, line in zip(("256", "1024"), served):
+            self.assertTrue(line.startswith("serve-gpt2-dtype.py "), line)
+            self.assertIn(f"--max-num-seqs {s} --sizes 512 --runs 3 --dtype bfloat16", line)
+        self.assertIn("SERVED gpt2-float32 way=image", r["results-m34/serve-gpt2-float32.txt"])
+        self.assertNotIn("results-m34/files-setup.log", r)
+
+    def test_serving_nothing_proves_and_ends(self):
+        code, out = self.run_m34("--serve", "none")
+        self.done(out, code)
+        self.assertEqual(self.steps(), ["gpt2-main"])
+        self.assertFalse(any(c.startswith(("docker run", "docker pull")) for c in self.lines("calls.txt")))
+        self.assertNotIn("SERVING", out)
+
+    def test_bfloat16_alone_is_served_as_m32_served_it(self):
+        code, out = self.run_m34("--serve", "bfloat16")
+        self.done(out, code)
+        self.assertEqual(self.steps(), ["gpt2-main", "serve-setup", "serve-gpt2-bfloat16"])
+        self.assertFalse(any(c.startswith("docker run") for c in self.lines("calls.txt")))
 
     def test_the_ladder_sends_each_batch_whole_with_its_own_salt(self):
         code, out = self.run_m34()
@@ -262,7 +327,6 @@ class Rehearsal(unittest.TestCase):
         batches = [ln for ln in lines if ln.startswith("BATCH ")]
         self.assertEqual(len(batches), 12)
         self.assertEqual(sum(" kind=warmup " in b for b in batches), 3)
-        self.assertIn("SPAN c=4 span_s=", "\n".join(lines))
         self.assertTrue(any(re.match(r"^SPAN c=4 span_s=[\d.]+ replies=12 reply_tokens=6144$", ln) for ln in lines))
 
     def test_a_driver_of_580_runs_the_image_without_the_switch(self):
@@ -318,9 +382,18 @@ class Rehearsal(unittest.TestCase):
         self.assertIn("SERVING gpt2-float32 failed (way image, exit code 4)", out)
         self.assertEqual(self.requests(), [])
 
+    def test_a_check_on_gpt2s_tests_that_did_not_run_one_stops_it_before_any_time(self):
+        kit.write(os.path.join(self.stand_in, "check.txt"), f"test {GPT2_TESTS[0]} ... ok\n")
+        code, out = self.run_m34()
+        self.assertNotEqual(code, 0)
+        self.stopped(out, "scripts/m20-gpu.sh did not end with M20 GPU DONE")
+        self.assertIn("M20 GPU STOPPED: the check on GPT-2's tests alone did not run each of them", out)
+        self.assertFalse(any(c.startswith("card-prove gpt2-512x512") for c in self.lines("calls.txt")))
+        self.assertFalse(any(c.startswith("docker run ") for c in self.lines("calls.txt")))
+
     def test_a_proof_of_16_tokens_not_the_laptops_stops_it_before_the_serving(self):
         self.make_inputs(differ=True)
-        code, out = self.run_m34()
+        code, out = self.run_m34(*self.m32s_way())
         self.assertNotEqual(code, 0)
         self.stopped(out, "gpt2: the CPU prover's proof of 16 + 16 tokens here and the laptop's: not the same bytes")
         self.assertEqual(self.lines("serve.txt"), [])
@@ -328,7 +401,7 @@ class Rehearsal(unittest.TestCase):
 
     def test_a_changed_input_stops_it_before_anything(self):
         kit.write(os.path.join(self.inputs, "laptop", "gpt2-16x16.claim"), "changed\n")
-        code, out = self.run_m34()
+        code, out = self.run_m34(*self.m32s_way())
         self.assertNotEqual(code, 0)
         self.stopped(out, "a file of the inputs has another SHA-256")
         self.assertEqual([c for c in self.lines("calls.txt") if not c.startswith("docker rm ")], [])
@@ -338,15 +411,22 @@ class Rehearsal(unittest.TestCase):
         code, out = self.run_m34(ENGINE_DTYPE="torch.bfloat16")
         self.done(out, code)
         first = len(self.lines("calls.txt"))
-        served = len(self.lines("serve.txt"))
         code, out = self.run_m34()
         self.done(out, code)
         again = self.lines("calls.txt")[first:]
         self.assertTrue(any(c.startswith("docker run ") for c in again), again)
         self.assertFalse(any(c.startswith(("model-", "card-")) for c in again), again)
-        self.assertEqual(len(self.lines("serve.txt")), served)
         self.assertIn("GPT-2 124M by this commit's scripts/m20-gpu.sh was done by an earlier run", out)
-        self.assertIn("gpt2-bfloat16 was served by an earlier run: not served again", out)
+        self.assertNotIn("GPT-2 124M's files at revision", out)
+
+    def test_options_it_does_not_know_are_refused(self):
+        for args, why in ((("--serve", "fp16"), "--serve takes float32, bfloat16, bfloat16,float32 or none"),
+                          (("--check", "gemma3"), "--check takes gpt2 or all"),
+                          (("--extra",), "--extra needs --inputs"),
+                          (("--inputs", "/no/such/folder"), "--inputs names no folder")):
+            code, out = self.run_m34(*args)
+            self.assertEqual(code, 2, (args, out))
+            self.assertIn(why, out)
 
 
 class Files(unittest.TestCase):

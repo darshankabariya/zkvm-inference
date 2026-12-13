@@ -2,19 +2,26 @@
 # Milestone M34 on one rented H200: GPT-2 124M's request of 512 + 512 tokens proved with the card's passes
 # (crates/tensor-card) by the whole request's prover of this commit, and SP1's compressed proof of the recorded program
 # (crates/tensor-model-guest, M33's record) made on the card; then GPT-2 124M served on the same machine, once its
-# proofs are made and the card is free, in bfloat16 as milestone M32 served it and in 32-bit floats the way of the
-# inference-proofs benchmark. It is M32's run (scripts/m32-gpu.sh) without M27's build, Gemma 3 270M and Llama 3.2 1B,
-# and with that serving in 32-bit floats. Nothing here was run on a card when it was written: scripts/m20-local.sh is
-# what was run (BUILDING.md, "M34").
+# proof is made and the card is free, in 32-bit floats the way of the inference-proofs benchmark, and in bfloat16 as
+# milestone M32 served it if asked. It is M32's run (scripts/m32-gpu.sh) without M27's build, Gemma 3 270M and Llama
+# 3.2 1B, with the serving in 32-bit floats; its defaults are what the maintainer chose on 13 Dec 2026 to spend less of
+# the card's time: the card's check on GPT-2's tests alone, no serving in bfloat16, and no R or request of 16 + 16
+# tokens apart. Nothing here was run on a card when it was written: scripts/m20-local.sh is what was run (BUILDING.md,
+# "M34").
 #
 # On the machine, as root, in the folder that scripts/m20-bundle.sh packed (m20-bundle, after `tar xf
-# m20-bundle.tar`), with the folder of the inputs (below) beside it:
+# m20-bundle.tar`):
 #
-#   bash m34-gpu.sh --inputs DIR [--cpus N] [--piece K] [--foreground]
+#   bash m34-gpu.sh [--serve LIST] [--check KIND] [--extra --inputs DIR] [--cpus N] [--piece K] [--foreground]
 #
+#   --serve LIST  what is served once the proof is made: float32 (the default), bfloat16, bfloat16,float32 (both), or
+#                 none
+#   --check KIND  the card's check, step 4 of scripts/m20-gpu.sh: gpt2 (the default: GPT-2's tests alone, its --check
+#                 gpt2) or all (every test of crates/tensor-card, as M32's run made it)
+#   --extra       step 3 below, which needs --inputs
 #   --inputs DIR  the files that are not this commit's: DIR/SHA256SUMS over all of them, in the format of sha256sum;
-#                 laptop/gpt2-16x16.proof and laptop/gpt2-16x16.claim, the CPU prover's proof of GPT-2 124M's request
-#                 of 16 + 16 tokens at a piece of 2^22, made on the laptop (`tensor model-prove`)
+#                 for --extra, laptop/gpt2-16x16.proof and laptop/gpt2-16x16.claim, the CPU prover's proof of GPT-2
+#                 124M's request of 16 + 16 tokens at a piece of 2^22, made on the laptop (`tensor model-prove`)
 #   --cpus N      the CPUs the provers run on (default 15, as scripts/m20-gpu.sh)
 #   --piece K     lookup arguments of at most 2^K lookups (default 28)
 #   --foreground  do not go to the background
@@ -27,30 +34,31 @@
 # itself.
 #
 # The steps, in order; each stops the script if it fails, but for the serving, whose failure is printed and left:
-#   1. the inputs' SHA-256s; NVIDIA's driver, docker and NVIDIA's container toolkit, as the machine has them; then
-#      nvidia-smi sampled once a second into results-m34/gpu-samples.csv, until the end;
-#   2. GPT-2 124M by this commit's scripts/m20-gpu.sh, unchanged: the card, SP1's set-up and the control, the build
-#      for this card and this CPU, the card's check (the card's passes against the CPU prover on the synthetic models
-#      of the three templates and on GPT-2's request of 16 + 16 tokens), the full request, SP1's compressed proof
-#      and SP1's verifier here;
-#   3. GPT-2 124M again with that build: `R` committed by `tensor model-root`, timed and saved beside the weights;
-#      the request of 16 + 16 tokens proved here by the CPU prover and by the card's passes, each equal word for word
-#      to the CPU prover's proof made on the laptop;
-#   4. the serving's set-up, as M32's: vLLM 0.11.0 in /root/venv, GPT-2 124M's files fetched at the revision of
-#      research/runs/serving-time.md (no token);
-#   5. GPT-2 124M served in bfloat16 by scripts/serve-gpt2-dtype.py, as M32 served it: requests of 512 + 512 tokens
-#      at the two levels of concurrency of research/runs/serving-time.md (max_num_seqs 256 and 1024), three timed
-#      runs each;
-#   6. GPT-2 124M served in 32-bit floats the benchmark's way (its STANDARD.md, section 4.5): vLLM 0.32.0 of the
-#      benchmark's image, pulled by its digest and run under docker, with the engine's defaults and the four options
-#      that scripts/serve-ladder.py adds, which serves the benchmark's ladder of concurrency on requests of 512 + 512
-#      tokens; GPT-2 124M's files of step 4, copied into a folder of their own. The image is built with CUDA 13.0,
-#      which needs NVIDIA's driver 580 or later: with an older driver the image's own switch to the libraries of
-#      CUDA's forward compatibility that it holds is set (VLLM_ENABLE_CUDA_COMPATIBILITY=1, vLLM's documented way for a
-#      data-centre card on the drivers 535 and 570), and the log says so. If the machine cannot run the image (no
-#      docker, the image not pulled, or the engine not started), vLLM 0.32.0, the release of the image's commit, is
-#      installed from PyPI in /root/venv32, with NVIDIA's package cuda-compat-13-0 where the driver is older, and the
-#      ladder is served with it; the log says which way served it.
+#   1. the options (the line OPTIONS); the inputs' SHA-256s, if there are inputs; NVIDIA's driver, docker and NVIDIA's
+#      container toolkit, as the machine has them; then nvidia-smi sampled once a second into
+#      results-m34/gpu-samples.csv, until the end;
+#   2. GPT-2 124M by this commit's scripts/m20-gpu.sh, with --check gpt2 unless --check all: the card, SP1's set-up
+#      and the control, the build for this card and this CPU, the card's check, the full request, SP1's compressed
+#      proof and SP1's verifier here;
+#   3. with --extra, GPT-2 124M again with that build: `R` committed by `tensor model-root`, timed and saved beside the
+#      weights; the request of 16 + 16 tokens proved here by the CPU prover and by the card's passes, each equal word
+#      for word to the CPU prover's proof made on the laptop;
+#   4. GPT-2 124M's files fetched at the revision of research/runs/serving-time.md (no token): with vLLM 0.11.0 in
+#      /root/venv, as M32 set it up, when bfloat16 is served; else with huggingface_hub alone, at the version M32's
+#      set-up had (0.36.2);
+#   5. if bfloat16 is served: GPT-2 124M served by scripts/serve-gpt2-dtype.py, as M32 served it: requests of 512 +
+#      512 tokens at the two levels of concurrency of research/runs/serving-time.md (max_num_seqs 256 and 1024), three
+#      timed runs each;
+#   6. if float32 is served: GPT-2 124M served in 32-bit floats the benchmark's way (its STANDARD.md, section 4.5):
+#      vLLM 0.32.0 of the benchmark's image, pulled by its digest and run under docker, with the engine's defaults and
+#      the four options that scripts/serve-ladder.py adds, which serves the benchmark's ladder of concurrency on
+#      requests of 512 + 512 tokens; GPT-2 124M's files of step 4, copied into a folder of their own. The image is
+#      built with CUDA 13.0, which needs NVIDIA's driver 580 or later: with an older driver the image's own switch to
+#      the libraries of CUDA's forward compatibility that it holds is set (VLLM_ENABLE_CUDA_COMPATIBILITY=1, vLLM's
+#      documented way for a data-centre card on the drivers 535 and 570), and the log says so. If the machine cannot
+#      run the image (no docker, the image not pulled, or the engine not started), vLLM 0.32.0, the release of the
+#      image's commit, is installed from PyPI in /root/venv32, with NVIDIA's package cuda-compat-13-0 where the driver
+#      is older, and the ladder is served with it; the log says which way served it.
 # Each step writes results-m34/done-NAME once it has passed: a second run of this script on the machine makes again
 # only what is not done. Every proof, timed or not, runs on the CPUs of step 2's list; the serving, as
 # scripts/serve-gpt2-gpu.sh serves, on all of them.
@@ -63,8 +71,8 @@
 # public values are the claim, C and the SHA-256 of the model's description.
 #
 # For the tests of this script (tests/m20/test_m34.py): M34_TIME, another program than /usr/bin/time; M34_VENV and
-# M34_VENV32, other folders than /root/venv and /root/venv32; M34_SERVER and M34_SOCKET, another GPU server and socket
-# than SP1's; M34_COMPAT, another folder of the forward-compatibility libraries than /usr/local/cuda-13.0/compat.
+# M34_VENV32, other folders than /root/venv and /root/venv32; M34_COMPAT, another folder of the forward-compatibility
+# libraries than /usr/local/cuda-13.0/compat.
 set -euo pipefail
 BUNDLE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$BUNDLE"
@@ -72,8 +80,10 @@ TIMER="${M34_TIME:-/usr/bin/time}"
 VENV="${M34_VENV:-/root/venv}"
 VENV32="${M34_VENV32:-/root/venv32}"
 COMPAT="${M34_COMPAT:-/usr/local/cuda-13.0/compat}"
-# GPT-2 124M's files for the serving: those of scripts/serve-gpt2-gpu.sh, at its revision.
+# GPT-2 124M's files for the serving: those of scripts/serve-gpt2-gpu.sh, at its revision; huggingface_hub at the
+# version vLLM 0.11.0 brought to M32's set-up, when vLLM 0.11.0 is not wanted.
 GPT2_REVISION=607a30d783dfa663caf39e06633721c8d4cfcd7e
+HUB=0.36.2
 # The benchmark's engine (inference-proofs at commit b1522422, systems/ref-serve/Dockerfile): vLLM 0.32.0's image by
 # its digest, and the commit it was built from, which is vLLM's tag v0.32.0.
 IMAGE=vllm/vllm-openai@sha256:befccf0e7e4089aa23926bb6f887a85c0d46c2a99e6de5c5ffdf5cb7957c5b34
@@ -82,22 +92,42 @@ CONTAINER=m34-vllm
 
 CPUS=15
 PIECE=28
+SERVE=float32
+CHECK=gpt2
+EXTRA=0
 INPUTS=""
 FOREGROUND=0
 ARGS=("$@")
+USAGE="usage: bash m34-gpu.sh [--serve LIST] [--check KIND] [--extra --inputs DIR] [--cpus N] [--piece K] [--foreground]"
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    --serve) SERVE="${2:-}"; shift ;;
+    --check) CHECK="${2:-}"; shift ;;
+    --extra) EXTRA=1 ;;
     --inputs) INPUTS="${2:-}"; shift ;;
     --cpus) CPUS="${2:-}"; shift ;;
     --piece) PIECE="${2:-}"; shift ;;
     --foreground) FOREGROUND=1 ;;
-    *) echo "usage: bash m34-gpu.sh --inputs DIR [--cpus N] [--piece K] [--foreground]" >&2; exit 2 ;;
+    *) echo "$USAGE" >&2; exit 2 ;;
   esac
   shift
 done
 case "$CPUS$PIECE" in *[!0-9]*|"") echo "--cpus and --piece take a whole number" >&2; exit 2 ;; esac
-[ -n "$INPUTS" ] && [ -d "$INPUTS" ] || { echo "--inputs names no folder" >&2; exit 2; }
-INPUTS="$(cd "$INPUTS" && pwd)"
+case "$CHECK" in all|gpt2) ;; *) echo "--check takes gpt2 or all" >&2; exit 2 ;; esac
+# What is served: in the order of the steps, bfloat16 before float32.
+case "$SERVE" in
+  float32) SERVED=(gpt2-float32) ;;
+  bfloat16) SERVED=(gpt2-bfloat16) ;;
+  bfloat16,float32|float32,bfloat16) SERVED=(gpt2-bfloat16 gpt2-float32) ;;
+  none) SERVED=() ;;
+  *) echo "--serve takes float32, bfloat16, bfloat16,float32 or none" >&2; exit 2 ;;
+esac
+serves() { case " ${SERVED[*]-} " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
+if [ -n "$INPUTS" ]; then
+  [ -d "$INPUTS" ] || { echo "--inputs names no folder" >&2; exit 2; }
+  INPUTS="$(cd "$INPUTS" && pwd)"
+fi
+[ "$EXTRA" = 0 ] || [ -n "$INPUTS" ] || { echo "--extra needs --inputs" >&2; exit 2; }
 
 if [ "$FOREGROUND" = 0 ]; then
   nohup bash "$BUNDLE/m34-gpu.sh" "${ARGS[@]}" --foreground > "$BUNDLE/m34-gpu.log" 2>&1 < /dev/null &
@@ -163,13 +193,19 @@ same() {  # what, then pairs of files
   [ "$verdict" = yes ] || stop "$what: not the same bytes"
 }
 
-step "the inputs: their SHA-256s"
-( cd "$INPUTS" && sha256sum -c SHA256SUMS ) > "$RES/inputs-sums.txt" 2>&1 ||
-  { grep -v ': OK$' "$RES/inputs-sums.txt" | head -5; stop "a file of the inputs has another SHA-256"; }
-for f in laptop/gpt2-16x16.proof laptop/gpt2-16x16.claim; do
-  grep -q "  $f\$" "$INPUTS/SHA256SUMS" || stop "the inputs have no $f"
-done
-echo "inputs: $(grep -c '' "$INPUTS/SHA256SUMS") files, every one as its SHA256SUMS says"
+step "the options and the inputs"
+echo "OPTIONS serve=$SERVE check=$CHECK extra=$EXTRA inputs=$([ -n "$INPUTS" ] && echo yes || echo none) cpus=$CPUS piece=$PIECE" |
+  tee "$RES/options.txt"
+if [ -n "$INPUTS" ]; then
+  ( cd "$INPUTS" && sha256sum -c SHA256SUMS ) > "$RES/inputs-sums.txt" 2>&1 ||
+    { grep -v ': OK$' "$RES/inputs-sums.txt" | head -5; stop "a file of the inputs has another SHA-256"; }
+  if [ "$EXTRA" = 1 ]; then
+    for f in laptop/gpt2-16x16.proof laptop/gpt2-16x16.claim; do
+      grep -q "  $f\$" "$INPUTS/SHA256SUMS" || stop "the inputs have no $f"
+    done
+  fi
+  echo "inputs: $(grep -c '' "$INPUTS/SHA256SUMS") files, every one as its SHA256SUMS says"
+fi
 # What the serving in 32-bit floats will meet (step 6): the driver, docker and NVIDIA's container toolkit.
 DRIVER="$(nvidia-smi --query-gpu=driver_version --format=csv,noheader | head -1 | tr -d ' ')"
 {
@@ -185,9 +221,12 @@ if passed gpt2-main; then
   echo "GPT-2 124M by this commit's scripts/m20-gpu.sh was done by an earlier run: not made again"
 else
   step "GPT-2 124M, this commit's build: scripts/m20-gpu.sh"
+  MAIN=(--foreground --cpus "$CPUS" --piece "$PIECE")
+  [ "$CHECK" = all ] || MAIN+=(--check gpt2)
+  echo "m20-gpu.sh ${MAIN[*]}"
   code=0
   touch "$BUNDLE/BUSY"
-  bash "$BUNDLE/m20-gpu.sh" --foreground --cpus "$CPUS" --piece "$PIECE" > "$RES/m20-main.log" 2>&1 || code=$?
+  bash "$BUNDLE/m20-gpu.sh" "${MAIN[@]}" > "$RES/m20-main.log" 2>&1 || code=$?
   quiet
   grep -E '^(== |CPUS|BUILD|CHECK|RESULT card_|M20 GPU)|Elapsed|Maximum resident' "$RES/m20-main.log" || true
   [ "$code" = 0 ] && [ "$(tail -1 "$RES/m20-main.log" | cut -c1-12)" = "M20 GPU DONE" ] ||
@@ -213,7 +252,9 @@ echo "CPUS list=$LIST tensor_sha256=$(sha "$TENSOR")" | tee "$RES/cpus.txt"
 cd "$REPO"
 mkdir -p out/m34
 
-if passed gpt2-extra; then
+if [ "$EXTRA" = 0 ]; then
+  echo "GPT-2 124M's R and request of 16 + 16 tokens apart: not made (no --extra)"
+elif passed gpt2-extra; then
   echo "GPT-2 124M's R and request of 16 + 16 tokens were done by an earlier run: not made again"
 else
   step "GPT-2 124M: R committed by tensor model-root, timed"
@@ -273,6 +314,30 @@ print('GPT2_DIR', snapshot_download('openai-community/gpt2', revision='$GPT2_REV
   grep -E '^(vllm|torch|transformers|tokenizers|triton|huggingface)' "$RES/serve-setup.log" || true
   if [ "$code" = 0 ]; then pass serve-setup; else echo "SERVING the set-up failed (exit code $code)"; tail -5 "$RES/serve-setup.log"; fi
 }
+# GPT-2 124M's files alone, when nothing is served in bfloat16: huggingface_hub at M32's version, no vLLM.
+files_setup() {
+  if [ -e "$RES/done-files-setup" ]; then return 0; fi
+  step "GPT-2 124M's files at revision $GPT2_REVISION (no token), by huggingface_hub $HUB in $VENV"
+  local code=0
+  {
+    if "$VENV/bin/python" -c "import sys, huggingface_hub as h; sys.exit(h.__version__ != '$HUB')" 2> /dev/null; then
+      echo "huggingface_hub $HUB is in $VENV already: not installed again"
+    else
+      export DEBIAN_FRONTEND=noninteractive &&
+        apt-get update -q > /dev/null &&
+        apt-get install -y -q --no-install-recommends python3 python3-venv ca-certificates > /dev/null &&
+        python3 -m venv "$VENV" &&
+        "$VENV/bin/pip" install -q --upgrade pip &&
+        "$VENV/bin/pip" install -q "huggingface_hub==$HUB"
+    fi &&
+      { "$VENV/bin/pip" list 2> /dev/null | grep -iE '^huggingface.hub '; } &&
+      "$VENV/bin/python" -c "
+from huggingface_hub import snapshot_download
+print('GPT2_DIR', snapshot_download('openai-community/gpt2', revision='$GPT2_REVISION', allow_patterns=['config.json','generation_config.json','model.safetensors','tokenizer.json','tokenizer_config.json','vocab.json','merges.txt']))"
+  } > "$RES/files-setup.log" 2>&1 || code=$?
+  grep -E '^huggingface' "$RES/files-setup.log" || true
+  if [ "$code" = 0 ]; then pass files-setup; else echo "SERVING the files' set-up failed (exit code $code)"; tail -5 "$RES/files-setup.log"; fi
+}
 serve() {  # name program folder [options]
   local name=$1 program=$2 folder=$3 s code
   shift 3
@@ -299,9 +364,16 @@ serve() {  # name program folder [options]
   pass "serve-$name"
 }
 
-serve_setup
-GPT2_DIR="$(sed -n 's/^GPT2_DIR //p' "$RES/serve-setup.log" 2> /dev/null | tail -1)"
-if [ -n "$GPT2_DIR" ]; then
+if serves gpt2-bfloat16; then
+  serve_setup
+  GPT2_DIR="$(sed -n 's/^GPT2_DIR //p' "$RES/serve-setup.log" 2> /dev/null | tail -1)"
+elif serves gpt2-float32; then
+  files_setup
+  GPT2_DIR="$(sed -n 's/^GPT2_DIR //p' "$RES/files-setup.log" 2> /dev/null | tail -1)"
+else
+  GPT2_DIR=""
+fi
+if serves gpt2-bfloat16 && [ -n "$GPT2_DIR" ]; then
   serve gpt2-bfloat16 serve-gpt2-dtype.py "$GPT2_DIR" --dtype bfloat16
 fi
 
@@ -402,10 +474,10 @@ float32() {
     echo "SERVING gpt2-float32 failed (way $way, exit code $code)"
   fi
 }
-float32
+if serves gpt2-float32; then float32; fi
 
 step "the end"
-for name in gpt2-bfloat16 gpt2-float32; do
+for name in ${SERVED[@]+"${SERVED[@]}"}; do
   passed "serve-$name" || echo "SERVING $name: not served"
 done
 ENDED=1
