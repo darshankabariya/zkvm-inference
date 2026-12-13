@@ -9,6 +9,7 @@ use rayon::prelude::*;
 use tensor_model::circuit::{Circuit, Col, Opd, Product, Publics, Ref, Slot};
 use tensor_prove::poly::{eq_table, fold, line, mle, PAR};
 use tensor_prove::prover::Ctx;
+use tensor_model::draw::challenge;
 use tensor_verify::field::{Gl, Gl2};
 use tensor_verify::sponge::Perm16;
 use tensor_verify::sumcheck::interpolate;
@@ -158,7 +159,7 @@ pub fn prove_product<P: Perm16>(
             cx.w.gl2(*v);
         }
         cx.t.gl2s(s);
-        let r = cx.t.challenge();
+        let r = challenge(&mut cx.t);
         claim = interpolate(s, r);
         point.push(r);
         a = fold(&a, r);

@@ -10,6 +10,16 @@ that name below.
 
 ## Status
 
+Status, 13 Dec 2026, after milestone M33: each coordinate of a challenge of build B's whole request is now drawn from
+three words of the transcript, and a proof of work of 16 bits stands before the lookups' challenges and before each
+opening's queries: the changes that section 7 of `research/soundness-terms-build-b.md` names, after that note listed
+the tensor proof's error terms on formulas that are conjectured for this protocol. The guest program is recorded
+again. On the laptop, GPT-2 124M's request of 16 + 16 tokens took 0.9999 times the build before's time and its guest
+1.0034 times the gas (derived), and the exit test of the whole request passed with the new program (milestone M33,
+below). Nothing was proved on a card: M32's proofs, of M30's program, are refused by the verifier of `main` and verify
+at commit `61a87bc`, and M32's multiples are of that program. No security claim. The status of 12 Dec 2026 after M32
+follows unchanged.
+
 Status, 12 Dec 2026, after milestone M32: build B has proved a full request of 512 + 512 tokens of each of its three
 models on one rented H200, with the program M30 recorded, and each model was served on the same machine in bfloat16.
 Over that serving, GPT-2 124M's proof took 4,900 times, Gemma 3 270M's 6,195 times and Llama 3.2 1B's 12,665 times
@@ -1426,6 +1436,38 @@ the run `python3 -I model/m32_plan.py`.
   shows that this change was refused, and nothing about changes that were not tried. SP1's GPU server was not patched.
   No security claim.
 
+**Milestone M33, every challenge from three words and proofs of work of 16 bits** (stage 4, roadmap item 5 for build
+B), 13 Dec 2026, on the laptop's CPU, 0 GPU-hours: each coordinate of a challenge of the whole request drawn from three
+words of the transcript, where it was two, and a proof of work of 16 bits before the lookups' challenges and before
+each opening's queries, in the verifier, the CPU prover and the card's passes; the guest program recorded again. The
+other way for the queries, 241 queries, was measured beside it and not kept. Commands and output:
+[`research/runs/M33-fix.md`](research/runs/M33-fix.md) and the exit test
+[`research/runs/M33-general.md`](research/runs/M33-general.md); derived figures: `python3 -I model/m33_fix.py` and
+`python3 -I model/m19_full.py research/runs/M33-general.md`.
+
+| GPT-2 124M, 16 + 16 tokens at 2^22, three times each, the builds in turn | M30's build | M33's build | 241 queries, not kept | Grade |
+|---|---|---|---|---|
+| `request_s`, the median of three | 46.943 s | 46.936 s | 46.504 s | derived from measured times |
+| The proof | 5,252,896 bytes, M30's file | 5,252,920 bytes | 6,045,736 bytes | measured |
+| The guest's gas, SP1's report | 116,753,996 PGU | 117,154,829 PGU | 122,026,342 PGU | measured |
+| Over M30's build: time, the proof's size, gas | | 0.9999, 1.0000, 1.0034 | 0.9906, 1.1509, 1.0452 | derived |
+
+| With M33's program, on the laptop's CPU | GPT-2 124M | Gemma 3 270M | Llama 3.2 1B | Grade |
+|---|---|---|---|---|
+| A request of 16 + 16 tokens at 2^22, proved | 46.936 s, the median of three | 93.557 s, the machine swapping during it: no time to compare | 205.148 s | measured |
+| Its verifier in SP1's executor, exit code 0 at every stage | 117,154,829 PGU | 198,418,069 PGU | 158,703,173 PGU | measured |
+| The tamper cases, natively and in the guest | 53 of 53 refused (the exit test) | 57 of 57 refused | 56 of 56 refused | measured |
+| The full request of 512 + 512 tokens at 2^25 | 2,037.4 s, 94.2 times the control; its verifier 240,764,367 PGU in SP1's executor, one tree a lookup argument at a piece of 2^25 (the exit test) | not run | not run | measured; the multiple derived |
+
+- **The stop rule is met**: M33's build stays within 5 % of M30's in time and in the guest's gas. The proofs of work
+  cost less than 241 queries in the proof's size and the guest's gas; 241 queries took 0.432 s less of the median
+  time (derived). A proof's three searches took 0.016 to 0.017 s (measured).
+- **The program**: 1,609,104 bytes, SHA-256 `cfcd7e44…6052`, key `0x0010a84d…f3d3`, the proof's version 7. The
+  verifier of `main` refuses M30's proofs, M32's among them, which verify at commit `61a87bc`.
+- **Not shown**: no proof of M33's program on a card, which needs a GPU and the maintainer's decision; no bound is
+  stated here, and the terms behind the change are conjectured. A refused case shows that this change was refused,
+  and nothing about changes that were not tried. No security claim.
+
 ## The milestones, and the stage each belongs to
 
 `README.md` presents the work as four stages. The milestones are how it was done.
@@ -1470,8 +1512,9 @@ the run `python3 -I model/m32_plan.py`.
 | M29 | 4 | 11 Dec 2026 | Gemma 3 270M through the library: a second template, for the decoders whose queries and keys are rotated, its operations as modules, one guest program for both models. Its request of 16 + 16 tokens proved on the laptop's CPU in 95.575 s and verified natively and in SP1's executor for 197,613,735 PGU (measured); 54 tamper cases refused; GPT-2 124M in 0.973 times the build before's time, its proofs the same bytes (derived); the full request not run, its derived peak of 15.9 GiB not fitting beside the laptop's other programs | [M29](research/runs/M29-gemma3.md), [the exit test](research/runs/M29-general.md) |
 | M30 | 4 | 11 Dec 2026 | Llama 3.2 1B through the library: `SPEC-0005`'s integers, their fidelity measured (96.88 % top-token agreement); the rotated template in Llama 3's form, `R`'s values read from the mapped weights file, one guest program for every model. Its request of 16 + 16 tokens proved on the laptop's CPU in 208.236 s and verified natively and in SP1's executor for 157,719,700 PGU (measured); 53 tamper cases refused; GPT-2 124M in 1.0031 times the build before's time, its proofs the same bytes (derived); the full request for a rented card, after the short request on the laptop | [M30](research/runs/M30-llama3.md), [the exit test](research/runs/M30-general.md) |
 | M32 | 4 | 12 Dec 2026 (UTC) | Three models on one rented H200 with M30's recorded program, run before M31: the full request of GPT-2 124M, Gemma 3 270M and Llama 3.2 1B in 66.088 s, 121.051 s and 204.320 s with SP1's part, 4,900, 6,195 and 12,665 times serving each model on the same machine in bfloat16; GPT-2 124M 4,787 times the benchmark's asserted serving time; each card's peak the laptop's census; every proof verified | [M32](research/runs/M32-h200.md) |
+| M33 | 4 | 13 Dec 2026 | Every challenge of the whole request from three words a coordinate, and proofs of work of 16 bits before the lookups' challenges and each opening's queries, the program recorded again: GPT-2 124M in 0.9999 times the build before's time and 1.0034 times its guest's gas on the laptop, where 241 queries took 1.1509 times the proof's size and 1.0452 times the gas (derived); Gemma 3 270M's and Llama 3.2 1B's requests proved and verified and their tamper cases refused; the exit test passed | [M33](research/runs/M33-fix.md), [the exit test](research/runs/M33-general.md) |
 
-Stage 4 has eighteen milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
+Stage 4 has nineteen milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
 slice of build B, built and verified, M17, one block of GPT-2 124M with build B, M18, a whole request of 16 + 16
 tokens with build B, M19, GPT-2 124M's full request with build B, and M24, a lighter verifier of that request in
 SP1's guest; on two rented cards M16, build B's passes
@@ -1481,5 +1524,6 @@ work moved onto the card; on one rented H200 M25, that request proved and GPT-2 
 one rented L40S and one rented H200 each, M26 and M27, the work that request leaves to the CPUs made shorter; and on
 the laptop M28, one prover for many models: a library of operations, a model's description and one guest program
 for every model, M29, Gemma 3 270M through that library, and M30, Llama 3.2 1B through it; and on one rented H200
-M32, the full requests of the three models with one program, each model served on the same machine
+M32, the full requests of the three models with one program, each model served on the same machine; and on the laptop
+M33, every challenge drawn from three words a coordinate, with proofs of work of 16 bits
 ([`plan/ROADMAP.md`](plan/ROADMAP.md)).

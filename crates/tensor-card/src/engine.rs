@@ -26,7 +26,8 @@ use tensor_full::terms::{eval, MAX_COMPS};
 use tensor_model::circuit::{At, Circuit, Col as Column, Leaf, Publics, Reads, Src, TABLES};
 use tensor_model::kinds::Kind;
 use tensor_model::verify::tag_of;
-use tensor_model_prove::commit::{by_column, ensure, round, tree_of_states, tree_of_states_many, Columns, Com, SegClaims};
+use tensor_model::draw::challenge;
+use tensor_model_prove::commit::{by_column, ensure, grind, round, tree_of_states, tree_of_states_many, Columns, Com, SegClaims};
 use tensor_model_prove::engine::{ArgIn, Engine, Which, ZeroIn};
 use tensor_model_prove::product::box_values;
 use tensor_model_prove::prover::{collect, dense_of, indicator, side_rows, Counts, Tables};
@@ -750,7 +751,7 @@ impl CardEngine {
         };
         let mut r: Vec<Gl2> = Vec::new();
         for k in 0..n {
-            let lambda = cx.t.challenge();
+            let lambda = challenge(&mut cx.t);
             let lp = flat(&[Gl2::ONE, lambda]);
             let mut claim = pc.add(lambda.mul(qc));
             let half = 1usize << k;
@@ -781,7 +782,7 @@ impl CardEngine {
                     cx.w.gl2(*v);
                 }
                 cx.t.gl2s(&s);
-                let ch = cx.t.challenge();
+                let ch = challenge(&mut cx.t);
                 claim = interpolate(&s, ch);
                 rho.push(ch);
                 let mut e2 = Buf::new(t, len);
@@ -822,7 +823,7 @@ impl CardEngine {
                 }
                 assert!(claim == expected, "prover: a layer of the lookup argument");
             }
-            let beta = cx.t.challenge();
+            let beta = challenge(&mut cx.t);
             pc = p0.add(beta.mul(p1.sub(p0)));
             qc = q0.add(beta.mul(q1.sub(q0)));
             r = rho;
@@ -999,7 +1000,7 @@ impl Engine for CardEngine {
                 cx.w.gl2(*v);
             }
             cx.t.gl2s(&s);
-            let r = cx.t.challenge();
+            let r = challenge(&mut cx.t);
             claim = interpolate(&s, r);
             rho.push(r);
             let mut e2 = Buf::new(t, len);
@@ -1047,7 +1048,7 @@ impl Engine for CardEngine {
         let (n, h, cols) = (src.n(), src.h(), src.cols());
         assert!(n >= 1 && h >= 1 && cols << h <= 1usize << n, "a vector of 2^n, n at least 1");
         self.held_of(which, src);
-        let lambda = cx.t.challenge();
+        let lambda = challenge(&mut cx.t);
         let (mut claim, by_col) = by_column(claims, lambda, h, cols);
         let streamed = n.saturating_sub(hold).clamp(1, h);
         let mut rho: Vec<Gl2> = Vec::with_capacity(n as usize);
@@ -1206,6 +1207,7 @@ impl Engine for CardEngine {
         cx.t.gl2(constant);
         ensure(claim == constant.mul(eq(low, &rs)), "the opening's last round", strict);
         drop((g, eqt, layer));
+        grind(cx, &format!("open.{name}.work"));
         let indices = cx.t.indices(queries, h);
         let idx: Vec<u64> = indices.iter().flat_map(|&j| [j as u64, j as u64 + nsz as u64]).collect();
         let mut rows: Vec<Vec<[Gl; 2]>> = vec![vec![[Gl::ZERO; 2]; cols]; indices.len()];

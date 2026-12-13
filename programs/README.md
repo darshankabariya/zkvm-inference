@@ -10,7 +10,7 @@ description names, `descriptions/`). Each is the file whose size and SHA-256 its
 |---|---|---|---|
 | `intgpt2-guest` | 206,464 | `7a0edb4884947c4f130abf306d0d6824838587b7113274ca730d7afe5b2b08ae` | `crates/verifier/program.txt` |
 | `intgemma3-guest` | 223,344 | `452ebb60747c0d6c26af8822b7df122c86e9073560834ae8d6f6898621e420db` | `crates/verifier-gemma3/program.txt` |
-| `tensor-model-guest` | 1,605,136 | `9649134417595960bc97bd7bf4c325bb5b8a55b0fe60ff953bbc9a6d37c53e6c` | `crates/tensor-model-verifier/program.txt` |
+| `tensor-model-guest` | 1,609,104 | `cfcd7e44bc340490cee9daffe626df9312637825541123dbccf5200355706052` | `crates/tensor-model-verifier/program.txt` |
 
 **Why they are tracked.** `crates/sp1`, the command that proves, holds both programs: its build reads them with
 SP1's `include_elf!` (`crates/sp1/src/lib.rs`). Building them needs SP1's toolchain (`sp1up`), and the build was
@@ -36,10 +36,11 @@ more programs that are never recorded (the slice's and the block's, milestones M
 toolchain, or with the three files of a bundle of `scripts/m20-bundle.sh`, as the rented machines of milestones M20
 to M27 did (`scripts/m20-gpu.sh`). The file is tracked so that the proofs of build B are tied to a file anyone can
 read and hash: `crates/tensor-model-verifier/tests/record.rs` holds it to `program.txt` and to the program that
-the last exit test of the whole request ran (milestone M30's), and `crates/tensor-host/tests/program.rs` holds the
-build to both. The program was recorded again at milestones M28, M29 and M30 (at `72f5df1`, `65cc899` and this
-milestone's commit), and no SP1 proof was made of those three; the one SP1 proof of an earlier program, M27's,
-verifies at the commit that recorded it, `a7ec9be`, and is refused here as another program's.
+the last exit test of the whole request ran (milestone M33's), and `crates/tensor-host/tests/program.rs` holds the
+build to both. The program was recorded again at milestones M28, M29, M30 and M33; a checkout of `72f5df1`, `65cc899`
+or `61a87bc` has M28's, M29's or M30's. No SP1 proof was made of M28's or M29's program. M27's proof verifies at
+`a7ec9be`, and M32's three proofs, of M30's program, at `61a87bc`; both are refused here as another program's. No SP1
+proof has been made of M33's program yet: that needs a GPU.
 
 **Where they come from.** The first two were built by `crates/sp1/build.rs` with SP1's toolchain 6.10.0 on the
 development machine, from the sources of this repository, and copied here on 1 Dec 2026, unchanged. The third was

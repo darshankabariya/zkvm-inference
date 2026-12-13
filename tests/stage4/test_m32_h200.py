@@ -4,8 +4,8 @@ and are those the documents quote (each model's proof in all, its multiple over 
 bfloat16, GPT-2 124M's over the benchmark's serving time, the control's ratio to M27's machine, the GPU-hours); on
 copies of the record changed in a temporary file, each change refused: a proof of 16 + 16 tokens not the laptop's, a
 claim not accepted, a card's peak not the census's, a proof SP1 did not verify, a model not served in bfloat16, M27's
-proof not refused by this commit's verifier, a program not program.txt's, machines over the cap. The changed copies
-say in their first line that they are made up; no number of them is a measurement.
+proof not refused by this commit's verifier, a program not M30's (program.txt's until M33), machines over the cap.
+The changed copies say in their first line that they are made up; no number of them is a measurement.
 
 Run: python3 -I tests/stage4/test_m32_h200.py
 """
@@ -114,9 +114,9 @@ class Record(unittest.TestCase):
                        "VERIFIED")
         self.refused(t, "the laptop's verdicts")
 
-    def test_a_program_not_program_txts_is_refused(self):
+    def test_a_program_not_m30s_is_refused(self):
         t = in_section(text(), "Card 1: NVIDIA H200", r"(RESULT model_program bytes=)1605136", r"\g<1>1605137")
-        self.refused(t, "not program.txt's")
+        self.refused(t, "not M30's")
 
     def test_machines_over_the_cap_are_refused(self):
         t = text().replace("released=2026-12-12T09:03:32Z run=m32-h200", "released=2026-12-12T11:03:32Z run=m32-h200")

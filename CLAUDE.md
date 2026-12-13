@@ -76,7 +76,7 @@ file was made must be able to follow it.
 | `docs/` | research only: question, baseline, designs, prior art, choice of zkVM, open questions, sources, FAQ; `docs/figures/` from `model/figures.py` |
 | `specs/` | SPEC-0001 (the claim), SPEC-0002 (the check, Draft), SPEC-0003 (integer GPT-2), SPEC-0004 (integer Gemma 3, Draft), SPEC-0005 (integer Llama 3, Draft). A change to any integer needs a new semantics identifier. |
 | `plan/` | `ROADMAP.md` (Now, Next, Later; the README's "Next" column summarises it, changed in the same pull request), `DECISIONS.md`, `ARCHITECTURE.md` (its "Data flow" numbers the guests' comments), `BUILD-PLAN.md` (a pointer to the milestone plans in git) |
-| `research/` | `log.md` (what was done and found, newest last), `evidence/` (readings of primary sources), `runs/` (one record per milestone exit test, M16's named `M16-cards.md`, plus `serving-time.md`, `M8-64x64.md`, `M12-full-requests.md`, `M15-q34-rerun.md`, `M15-review-rerun.md`, `M15-q35-rerun.md`, `M17-block.md`, `M18-model.md`, `M19-full.md`, `M20-card.md`, `M21-card.md`, `M22-card.md`, `M23-card.md`, `M24-guest.md`, `M25-card.md`, `M26-card.md`, `M26-h200.md`, `M27-card.md`, `M27-h200.md`, `M28-general.md`, `M28-compare.md`, `M29-general.md`, `M29-gemma3.md`, `M30-general.md`, `M30-llama3.md`, `M32-h200.md`, `adapter-rehearsal.md`, `fidelity-gate.md`, `rtx-pro-6000-gpt2.md`) |
+| `research/` | `log.md` (what was done and found, newest last), `evidence/` (readings of primary sources), `runs/` (one record per milestone exit test, M16's named `M16-cards.md`, plus `serving-time.md`, `M8-64x64.md`, `M12-full-requests.md`, `M15-q34-rerun.md`, `M15-review-rerun.md`, `M15-q35-rerun.md`, `M17-block.md`, `M18-model.md`, `M19-full.md`, `M20-card.md`, `M21-card.md`, `M22-card.md`, `M23-card.md`, `M24-guest.md`, `M25-card.md`, `M26-card.md`, `M26-h200.md`, `M27-card.md`, `M27-h200.md`, `M28-general.md`, `M28-compare.md`, `M29-general.md`, `M29-gemma3.md`, `M30-general.md`, `M30-llama3.md`, `M32-h200.md`, `M33-general.md`, `M33-fix.md`, `adapter-rehearsal.md`, `fidelity-gate.md`, `rtx-pro-6000-gpt2.md`) |
 | `model/` | the scripts that derive every figure from the records |
 | `convert/` | Python: converters, NumPy and float references, fidelity reports, the Python oracle of the check |
 | `crates/` | the Rust prover; `crates/README.md` describes it |
@@ -139,9 +139,13 @@ Since 9 Dec 2026 build B's guest of a whole request, `crates/tensor-model-guest`
 `crates/tensor-model-verifier`. Since 11 Dec 2026 (milestone M28) it is one program for every model a description
 names (`descriptions/`): it reads the model's description and commits its SHA-256; since M29, of GPT-2's template and
 of the rotated decoders' (Gemma 3 270M), and since M30 of that template in Llama 3's form too (Llama 3.2 1B),
-recorded again each time. M27's proof, of the program
+recorded again each time. Since M33 (13 Dec 2026) its challenges are drawn from three words of the transcript a
+coordinate, with a proof of work of 16 bits before the lookups' challenges and before each opening's queries
+(`crates/tensor/model/src/draw.rs`, `opening.rs`; proof version 7); the slice's and the block's proofs keep
+`crates/tensor/verify`'s draws. M27's proof, of the program
 recorded on 9 Dec 2026, verifies at commit `a7ec9be` (`scripts/verify-release-b.sh`, for the draft release
-`release/v0.2.0/`, whose tag belongs there) and is refused by the verifier of `main` as another program's.
+`release/v0.2.0/`, whose tag belongs there unless the maintainer tags the program of M33) and is refused by the
+verifier of `main` as another program's; so are M32's proofs, of M30's program, which verify at commit `61a87bc`.
 
 - **A change under `crates/tensor-model-guest`, `crates/tensor/model`, `crates/tensor/full` or `crates/tensor/verify`
   changes this program, even a moved line.** `crates/tensor-host/tests/program.rs` then fails until the file and
@@ -158,7 +162,7 @@ recorded on 9 Dec 2026, verifies at commit `a7ec9be` (`scripts/verify-release-b.
 - Its `read` and `open`, `src/program.rs` and its `tests/forged.rs` are copies of `crates/verifier`'s: a change to one
   is made in the other. `tests/claim.rs` holds its claim to `crates/tensor/model/src/claim.rs`, its expected
   description to GPT-2 124M's as the guest reads it and the `id` written in `SPEC-0001` to `Sizes::id`;
-  `tests/record.rs` holds the tracked files to M30's record, and `tests/real.rs` M27's proof to M27's program. It
+  `tests/record.rs` holds the tracked files to M33's record, and `tests/real.rs` M27's proof to M27's program. It
   depends on `sp1-verifier` and not on the SP1 SDK or protoc.
 
 ## Implementations that must agree
@@ -285,22 +289,27 @@ machine.
 - The whole request's verifier and guest (`crates/tensor/model`, `crates/tensor-model-guest`, and `crates/tensor/full`
   and `crates/tensor/verify`, which it reaches) are held by `crates/tensor/model-prove/tests/` (a whole request of
   the synthetic models at pieces that cut domains across lookup arguments, its witness equal to `crates/model`'s,
-  verified, a changed word at each place refused, the 50 tamper cases natively, three of them of the description,
+  verified, a changed word at each place refused, the 53 tamper cases natively, three of them of the description and
+  three of the proofs of work (M33),
   the claim's bytes against `crates/claim`'s field by field, the mapped store's proof equal to the one made in
   memory, `R` by streaming equal to `R` made in memory; since M29 the same of the Gemma-shaped synthetic models in
-  `tests/gemma3.rs`, their witness equal to `crates/gemma3`'s, with the 55 tamper cases of the rotated template; since
+  `tests/gemma3.rs`, their witness equal to `crates/gemma3`'s, with the 58 tamper cases of the rotated template; since
   M30 the same of the Llama-shaped synthetic models in `tests/llama3.rs`, their witness equal to `crates/llama3`'s,
-  with the 53 tamper cases of Llama 3's form, and in `tests/mapped.rs` the proofs made with `R`'s values read from
+  with the 56 tamper cases of Llama 3's form, and in `tests/mapped.rs` the proofs made with `R`'s values read from
   the mapped weights file equal to those made with `R` laid out) and `crates/tensor-host/tests/model.rs`, `gemma3.rs`
-  and `llama3.rs` (the 50, the 55 and the 53 cases in the guest, each for its reason). A
+  and `llama3.rs` (the 53, the 58 and the 56 cases in the guest, each for its reason). A
   moved line in them changes the whole request's guest program and the lines its tamper cases record: after one, run
-  `scripts/m19-exit-test.sh` and write a new record (the last is `research/runs/M30-general.md`, read by
-  `model/m19_full.py` when given its path; `research/runs/M29-general.md`, `research/runs/M28-general.md`,
+  `scripts/m19-exit-test.sh` and write a new record (the last is `research/runs/M33-general.md`, read by
+  `model/m19_full.py` when given its path; `research/runs/M30-general.md`, `research/runs/M29-general.md`,
+  `research/runs/M28-general.md`,
   `research/runs/M24-guest.md`, read by `model/m24_guest.py`, and `research/runs/M19-full.md` keep their programs and
   figures), and run `scripts/m30-llama3.sh` for Llama 3.2 1B, Gemma 3 270M's request with `R`'s values from the
   mapped file and GPT-2 124M against the build before (`research/runs/M30-llama3.md`, read by `model/m30_llama3.py`;
-  `research/runs/M29-gemma3.md`, read by `model/m29_gemma3.py`, keeps M29's). A change in
-  `crates/tensor/full` or `crates/tensor/verify` changes this program too.
+  `research/runs/M29-gemma3.md`, read by `model/m29_gemma3.py`, keeps M29's). A change of the transcript, which
+  makes every proof another, was run instead with `scripts/m33-fix.sh` (M33: GPT-2 124M against the build before
+  and the other way of its change, Gemma 3 270M's and Llama 3.2 1B's requests and tamper cases;
+  `research/runs/M33-fix.md`, read by `model/m33_fix.py`). A change in `crates/tensor/full` or
+  `crates/tensor/verify` changes this program too.
 - Since M28 each operation of the whole request is a module of the library (`crates/tensor/model/src/ops`, with its
   prover's part in `crates/tensor/model-prove/src/ops` and its tamper cases under its name in `tamper.rs`), and the
   statement of GPT-2 124M is the one before the library, digest for digest (`gpt2.rs`'s test): a module added for

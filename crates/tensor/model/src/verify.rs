@@ -4,11 +4,13 @@
 //! | Stage | What the verifier does |
 //! |---|---|
 //! | 1, the claim | reads the model's description ([`crate::desc`]: its sizes and wiring, which must be a model this build proves), the claim of `SPEC-0001`, section 10 (one request; `P + R` and `R` powers of two; the tokens below the vocabulary's size) and the proof's header (version, `log_e`, the piece, the number of queries, the request's root `C`); the transcript takes SHA-256 of the identifier, the sizes, the piece, the tokens, SHA-256 of the description, `R` and `C` |
-//! | 2, the lookup arguments | the domains laid into arguments from the piece, a domain whose lookups are more than a piece cut across arguments, one lookup whole in one (M19); each argument's fractions checked by GKR in one tree (Q35's form), the arguments' roots summed to zero; then each lookup's leaves and the tables' values at its argument's point, which must give the tree's leaves there |
+//! | 2, the lookup arguments | a proof of work (M33, [`crate::draw`]), then the lookups' challenges; the domains laid into arguments from the piece, a domain whose lookups are more than a piece cut across arguments, one lookup whole in one (M19); each argument's fractions checked by GKR in one tree (Q35's form), the arguments' roots summed to zero; then each lookup's leaves and the tables' values at its argument's point, which must give the tree's leaves there |
 //! | 3, the zero-checks | one sumcheck a domain, at its argument's point: its relations and the leaves of the lookups that argument holds combined, inside its boxes; then its inputs' values (each box's) at the sumcheck's point. A cut domain has one more sumcheck at the point of each further argument holding lookups of it: those lookups' leaves alone, then the values of the inputs they read (`circuit::reads`), never a product's output |
 //! | 4, the products | Thaler's sumcheck a product: the claimed output becomes a claim on each box of each part of each operand |
 //! | 5, the batching | every claim on a commitment reduced to one point, one sumcheck of degree 2 a commitment |
-//! | 6, 7, the openings | the request's, then `R`'s |
+//! | 6, 7, the openings | the request's, then `R`'s ([`crate::opening`]), each with a proof of work before its queries (M33) |
+//!
+//! Every challenge is drawn by [`crate::draw::challenge`], three words of the transcript a coordinate (M33).
 //!
 //! A failed check is a panic (D-010) whose message names the check. **No security claim.**
 use alloc::vec;
@@ -20,22 +22,25 @@ use tensor_verify::field::Gl2;
 use tensor_verify::layout::{Layout, QUERIES};
 use tensor_verify::reader::Reader;
 use tensor_verify::sponge::{Digest, Perm16, Sponge};
-use tensor_verify::sumcheck::rounds;
 use tensor_verify::tables::{eq, eq_high, index_at, range_table_at};
-use tensor_verify::verifier::{open, CommitmentMsgs, Stage, REQUEST_MSGS, WEIGHTS_MSGS};
+use tensor_verify::verifier::{CommitmentMsgs, Stage, REQUEST_MSGS, WEIGHTS_MSGS};
 
 use crate::circuit::*;
 use crate::claim::Claim;
 use crate::desc::{self, Desc, Template};
+use crate::draw::{challenge, grind, rounds};
+use crate::opening::{open, GRIND_REQUEST_MSG, GRIND_WEIGHTS_MSG};
 use crate::gpt2::{model, Dims, Sizes, SEMANTICS};
 use crate::rotary;
 
-/// Version of the proof's format: the block's (M17) was 3, the whole request's of M18 4, of M19 to M27 5; 6 since
-/// M28, whose transcript takes the description's SHA-256 (the proof's words are laid out as in 5).
-pub const VERSION: u64 = 6;
+/// Version of the proof's format: the block's (M17) was 3, the whole request's of M18 4, of M19 to M27 5, of M28 to
+/// M32 6, whose transcript takes the description's SHA-256 (the proof's words laid out as in 5); 7 since M33, whose
+/// challenges are drawn from three words a coordinate and which has a proof of work before the lookups' challenges
+/// and before each opening's queries, its nonce one word of the proof.
+pub const VERSION: u64 = 7;
 pub const MAX_LOG_E: u32 = 20;
 
-pub const VERSION_MSG: &str = "proof reader: the proof's version is not 6";
+pub const VERSION_MSG: &str = "proof reader: the proof's version is not 7";
 pub const SIZES_MSG: &str = "proof reader: the proof's sizes are out of range";
 pub const QUERIES_MSG: &str = "proof reader: the proof does not have the parameters' number of queries";
 pub const PIECE_MSG: &str = "proof reader: the piece is above 2^28 or below a lookup's leaves";
@@ -47,6 +52,8 @@ pub const SEMANTICS_LLAMA_MSG: &str = "the claim: the semantics identifier is no
 pub const ONE_MSG: &str = "the claim: this build proves one request";
 pub const SHAPE_MSG: &str = "the claim: the prompt and the reply are not of this build's sizes";
 pub const TOKEN_MSG: &str = "the claim: a token is not below the vocabulary's size";
+/// The proof of work before the lookups' challenges fails (M33).
+pub const GRIND_LOOKUPS_MSG: &str = "lookup argument: the proof of work before its challenges does not hold";
 pub const DENOMINATOR_MSG: &str = "lookup argument: a denominator is zero";
 pub const BALANCE_MSG: &str = "lookup argument: the lookups and the tables do not balance";
 pub const GKR_ROUND_MSG: &str = "lookup argument: a round does not sum to its claim";
@@ -124,7 +131,7 @@ pub fn gkr_arg<P: Perm16>(t: &mut Sponge<P>, rd: &mut Reader, n: u32) -> ((Gl2, 
     let (mut p, mut q) = (p0, q0);
     let mut r: Vec<Gl2> = Vec::new();
     for k in 0..n {
-        let lambda = t.challenge();
+        let lambda = challenge(t);
         let claim = p.add(lambda.mul(q));
         let (last, rho) = rounds(claim, 3, k as usize, rd, t, GKR_ROUND_MSG);
         let v = [rd.gl2(), rd.gl2(), rd.gl2(), rd.gl2()];
@@ -135,7 +142,7 @@ pub fn gkr_arg<P: Perm16>(t: &mut Sponge<P>, rd: &mut Reader, n: u32) -> ((Gl2, 
             expected = expected.mul(eq(&r, &rho));
         }
         assert!(last == expected, "{}", GKR_LAYER_MSG);
-        let beta = t.challenge();
+        let beta = challenge(t);
         p = a0.add(beta.mul(a1.sub(a0)));
         q = b0.add(beta.mul(b1.sub(b0)));
         r = rho;
@@ -237,7 +244,7 @@ pub const KEPT: usize = 8;
 /// in turn, and a column of a size that is no power of two has more than one box. The verifier's work is less;
 /// what it reads, writes into the transcript and checks is the same.
 pub fn batch<P: Perm16>(t: &mut Sponge<P>, rd: &mut Reader, claims: &[tensor_verify::verifier::Claim], n: u32, msgs: &CommitmentMsgs) -> (Vec<Gl2>, Gl2) {
-    let lambda = t.challenge();
+    let lambda = challenge(t);
     let mut claim = Gl2::ZERO;
     let mut pw = Gl2::ONE;
     for c in claims {
@@ -288,16 +295,17 @@ pub fn verify_circuit<K: Relations + Copy + PartialEq, P: Perm16>(
     c_root: &Digest,
     stop: Stage,
 ) -> bool {
-    let gamma = t.challenge();
-    let delta = t.challenge();
-    let eps = t.challenge();
-    let dpow = delta_powers(delta);
-
-    // 2. The lookup arguments: each one's tree, then the sum of their roots, then the values at their points.
+    // 2. The lookup arguments: laid out from the piece (no word of the proof read), then the proof of work and the
+    // lookups' challenges; each argument's tree, then the sum of their roots, then the values at their points.
     let shapes = circ.shapes();
     let args = circ.args(&shapes, piece).expect(PIECE_MSG);
     let owner = arg_of(&args, circ.domains.len());
     let trees: Vec<Layout<Leaf>> = args.iter().map(|a| circ.tree_layout(a, &shapes)).collect();
+    grind(t, rd, GRIND_LOOKUPS_MSG);
+    let gamma = challenge(t);
+    let delta = challenge(t);
+    let eps = challenge(t);
+    let dpow = delta_powers(delta);
     let mut tops = Vec::with_capacity(args.len());
     let mut points = Vec::with_capacity(args.len());
     let (mut sum_p, mut sum_q) = (Gl2::ZERO, Gl2::ONE);
@@ -339,7 +347,7 @@ pub fn verify_circuit<K: Relations + Copy + PartialEq, P: Perm16>(
 
     // 3. The zero-checks, one a domain, at its argument's point; and one more sumcheck at the point of each
     // further argument holding lookups of a cut domain.
-    let mu = t.challenge();
+    let mu = challenge(t);
     let mut claims = Claims::new(circ.products.len());
     let held = held_home(&args, &shapes);
     let more = others(&args, circ.domains.len());
@@ -447,11 +455,11 @@ pub fn verify_circuit<K: Relations + Copy + PartialEq, P: Perm16>(
     }
 
     // 6, 7. The openings.
-    open(t, hp, rd, c_root, lay_c.h, lay_c.cols, &rho_c, y_c, &REQUEST_MSGS);
+    open(t, hp, rd, c_root, lay_c.h, lay_c.cols, &rho_c, y_c, &REQUEST_MSGS, GRIND_REQUEST_MSG);
     if stop == Stage::OpenRequest {
         return false;
     }
-    open(t, hp, rd, r_root, lay_r.h, lay_r.cols, &rho_r, y_r, &WEIGHTS_MSGS);
+    open(t, hp, rd, r_root, lay_r.h, lay_r.cols, &rho_r, y_r, &WEIGHTS_MSGS, GRIND_WEIGHTS_MSG);
     rd.finish();
     true
 }

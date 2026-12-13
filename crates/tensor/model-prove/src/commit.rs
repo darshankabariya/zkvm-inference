@@ -19,6 +19,7 @@ use tensor_verify::field::{root_of_unity, Gl, Gl2};
 use tensor_verify::layout::Layout;
 use tensor_verify::sponge::{leaf_of_digest, Digest, Perm16};
 use tensor_verify::sumcheck::interpolate;
+use tensor_model::draw::{challenge, passes, NONCE_MAX};
 use tensor_verify::tables::{eq, eq_bits};
 use tensor_verify::verifier::{fold as fold_pair, Claim};
 
@@ -222,13 +223,51 @@ pub fn tree_of_states_many(many: tensor_prove::merkle::Many, states: Vec<[u32; 8
     tree
 }
 
-/// A round of a sumcheck: its values written and taken into the transcript; the challenge.
+/// A round of a sumcheck: its values written and taken into the transcript; the challenge, drawn as the whole
+/// request's verifier draws it (`tensor_model::draw::challenge`, milestone M33).
 pub fn round<P: Perm16>(cx: &mut Ctx<P>, e: &[Gl2]) -> Gl2 {
     for v in e {
         cx.w.gl2(*v);
     }
     cx.t.gl2s(e);
-    cx.t.challenge()
+    challenge(&mut cx.t)
+}
+
+/// Nonces tried together in the search of [`grind`].
+const GRIND_CHUNK: u64 = 1 << 14;
+
+/// The time the searches of [`grind`] took since the process began, in nanoseconds: the host's commands print it
+/// for their records. Nothing of the proof depends on it.
+pub static GRIND_NANOS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// The proof of work before a draw (`tensor_model::draw::grind`, milestone M33): the input absorbed so far
+/// permuted in, then the first nonce from 0 up that passes from that state, found [`GRIND_CHUNK`] nonces at a
+/// time, each thread on a permutation of its own; written to the proof after the mark `name`, and taken into the
+/// transcript with the squeeze the verifier checks. The first that passes is the same for every prover, so the
+/// proof is the same word for word.
+pub fn grind<P: Perm16 + Default>(cx: &mut Ctx<P>, name: &str) -> u64 {
+    let start = std::time::Instant::now();
+    cx.t.squeeze_words();
+    let state = *cx.t.perm.state();
+    let mut base = 0u64;
+    let nonce = loop {
+        assert!(base <= NONCE_MAX - GRIND_CHUNK, "prover: no nonce of the proof of work below 2^60");
+        let found = (base..base + GRIND_CHUNK)
+            .into_par_iter()
+            .map_init(P::default, |probe, n| (n, passes(probe, &state, n)))
+            .find_first(|&(_, ok)| ok);
+        if let Some((n, _)) = found {
+            break n;
+        }
+        base += GRIND_CHUNK;
+    };
+    GRIND_NANOS.fetch_add(start.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
+    cx.w.mark(name.to_string());
+    cx.w.u64(nonce);
+    cx.t.int(nonce);
+    let w = cx.t.squeeze_words();
+    assert!(w[0] & ((1 << tensor_model::draw::GRIND_BITS) - 1) == 0, "prover: the nonce found does not pass");
+    nonce
 }
 
 pub fn ensure(ok: bool, what: &str, strict: bool) {
@@ -325,7 +364,7 @@ pub fn by_column(claims: &[Claim], lambda: Gl2, h: u32, cols: usize) -> (Gl2, Ve
 pub fn batch<P: Perm16>(cx: &mut Ctx<P>, src: &impl Columns, claims: &[Claim], strict: bool, hold: u32) -> (Vec<Gl2>, Gl2) {
     let (n, h, cols) = (src.n(), src.h(), src.cols());
     assert!(n >= 1 && h >= 1 && cols << h <= 1usize << n, "a vector of 2^n, n at least 1");
-    let lambda = cx.t.challenge();
+    let lambda = challenge(&mut cx.t);
     let (mut claim, by_col) = by_column(claims, lambda, h, cols);
     let streamed = n.saturating_sub(hold).clamp(1, h);
     let mut rho: Vec<Gl2> = Vec::with_capacity(n as usize);
@@ -451,6 +490,7 @@ pub fn open<P: Perm16 + Default>(cx: &mut Ctx<P>, com: &Com, src: &impl Columns,
     cx.w.gl2(constant);
     cx.t.gl2(constant);
     ensure(claim == constant.mul(eq(low, &rs)), "the opening's last round", strict);
+    grind(cx, &format!("open.{name}.work"));
     let indices = cx.t.indices(queries, h);
     // The rows the queries open, each column encoded again.
     let mut rows: Vec<Vec<[Gl; 2]>> = vec![vec![[Gl::ZERO; 2]; cols]; indices.len()];
@@ -535,8 +575,11 @@ mod tests {
     }
 
     #[test]
-    fn the_batching_writes_what_the_first_slices_writes() {
-        // Columns of 2^5; from every round streamed (`hold` 0) to the first alone (`hold` at least n - 1).
+    fn the_batching_is_accepted_by_the_whole_requests_verifier_at_any_hold() {
+        // Columns of 2^5; from every round streamed (`hold` 0) to the first alone (`hold` at least n - 1). Until
+        // M33 the batching was held word for word to the first slice's prover; since M33 its challenges are the
+        // whole request's (tensor_model::draw), so it is held to the whole request's verifier, and its words to
+        // be the same at every `hold`.
         let (lay, v, claims) = instance();
         assert!(lay.n == 7 && lay.segs.iter().all(|&(_, log, off)| off >> 5 == (off + (1 << log) - 1) >> 5));
         // The four columns, and the first three with the fourth zero, as a commitment's columns past its
@@ -544,12 +587,20 @@ mod tests {
         let mut v3 = v.clone();
         v3[96..].iter_mut().for_each(|x| *x = Gl::ZERO);
         for (v, cols) in [(&v, 4), (&v3, 3)] {
+            let mut first: Option<Vec<u64>> = None;
             for hold in [0, 2, 3, 6, 7, 30] {
-                let (mut a, mut b) = (ctx(), ctx());
-                let ra = batch(&mut a, &Whole { v, h: 5, cols }, &claims_of(&lay, v, &claims), true, hold);
-                let rb = tensor_prove::prover::batch(&mut b, v, lay.n, &claims_of(&lay, v, &claims));
+                let mut a = ctx();
+                let cl = claims_of(&lay, v, &claims);
+                let ra = batch(&mut a, &Whole { v, h: 5, cols }, &cl, true, hold);
+                let mut t = Sponge::new(TestPerm::default());
+                let mut rd = tensor_verify::reader::Reader::new(&a.w.words, 0);
+                let rb = tensor_model::verify::batch(&mut t, &mut rd, &cl, lay.n, &tensor_verify::verifier::REQUEST_MSGS);
+                rd.finish();
                 assert_eq!(ra, rb, "{cols} columns, hold {hold}");
-                assert_eq!(a.w.words, b.w.words, "{cols} columns, hold {hold}");
+                match &first {
+                    None => first = Some(a.w.words.clone()),
+                    Some(w) => assert_eq!(&a.w.words, w, "{cols} columns, hold {hold}"),
+                }
             }
         }
     }
@@ -591,7 +642,10 @@ mod tests {
     }
 
     #[test]
-    fn the_opening_writes_what_the_first_slices_writes() {
+    fn the_opening_is_accepted_by_the_whole_requests_verifier() {
+        // Until M33 the opening was held word for word to the first slice's prover; since M33 its challenges are
+        // the whole request's and it has a proof of work before its queries (tensor_model::draw), so it is held
+        // to the whole request's verifier, with the commitment the first slice's.
         let (lay, v, claims) = instance();
         // Columns of 2^h for a vector of 2^n: h below n, so that there are several columns.
         let (h, cols) = (lay.n - 2, 4usize);
@@ -606,11 +660,16 @@ mod tests {
         let com = commit::<TestPerm>(&src);
         let full = tensor_prove::prover::commit::<TestPerm>(&v, n, h, cols);
         assert_eq!(com.root(), full.tree.root());
-        let (mut a, mut b) = (ctx(), ctx());
-        open(&mut a, &com, &src, &point, value, 20, "x", true);
-        tensor_prove::prover::open(&mut b, &full, &v, &point, value, 20, "x", None);
-        assert_eq!(a.w.words, b.w.words);
-        assert_eq!(a.w.marks, b.w.marks);
+        let mut a = ctx();
+        open(&mut a, &com, &src, &point, value, tensor_verify::layout::QUERIES, "x", true);
+        let names: Vec<&str> = a.w.marks.iter().map(|m| m.0.as_str()).collect();
+        assert_eq!(names, ["open.x.work", "open.x.query0.row", "open.x.query0.path"]);
+        let mut t = Sponge::new(TestPerm::default());
+        let mut hp = TestPerm::default();
+        let mut rd = tensor_verify::reader::Reader::new(&a.w.words, 0);
+        let msgs = &tensor_verify::verifier::REQUEST_MSGS;
+        tensor_model::opening::open(&mut t, &mut hp, &mut rd, &com.root(), h, cols, &point, value, msgs, "the proof of work");
+        rd.finish();
         let _ = claims;
     }
 }

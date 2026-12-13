@@ -40,7 +40,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 RECORD = os.path.join(ROOT, "research", "runs", "M32-h200.md")
-PROGRAM = os.path.join(ROOT, "crates", "tensor-model-verifier", "program.txt")
+M30_EXIT = os.path.join(ROOT, "research", "runs", "M30-general.md")   # the exit test that ran M30's program, the
+                                                                      # one M32 proved (program.txt's until M33)
 MODELS = (("gpt2", "GPT-2 124M"), ("gemma3", "Gemma 3 270M"), ("llama3", "Llama 3.2 1B"))
 OUTPUTS = {"gpt2": "outputs_equal_crates_model", "gemma3": "outputs_equal_crates_gemma3",
            "llama3": "outputs_equal_crates_llama3"}
@@ -262,14 +263,14 @@ def samples(path, lines):
 
 
 def program():
-    """The recorded program: {"bytes", "sha256", "vkey"} of crates/tensor-model-verifier/program.txt."""
-    with open(PROGRAM, encoding="utf-8") as f:
-        t = f.read()
-    got = {k: re.search(rf"^{w} (\S+)$", t, re.M) for k, w in (("bytes", "elf_bytes"), ("sha256", "elf_sha256"),
-                                                                 ("vkey", "vkey_bytes32"))}
-    if not all(got.values()):
-        sys.exit(f"{PROGRAM}: not the record of a program")
-    return {k: v.group(1) for k, v in got.items()}
+    """The program M32 proved, M30's (at commit 61a87bc; crates/tensor-model-verifier/program.txt recorded it until
+    M33): {"bytes", "sha256", "vkey"} of the line `RESULT model_program` of M30's exit test."""
+    with open(M30_EXIT, encoding="utf-8") as f:
+        lines = [l for l in f.read().splitlines() if l.startswith("RESULT model_program ")]
+    if len(lines) != 1:
+        sys.exit(f"{M30_EXIT}: {len(lines)} lines RESULT model_program, not one")
+    got = dict(kv.split("=", 1) for kv in lines[0].split()[2:])
+    return {k: got[k] for k in ("bytes", "sha256", "vkey")}
 
 
 def m27_h200():
@@ -299,7 +300,7 @@ def figures(path=RECORD):
     m27_build = build(path, section(text, "M27's build on the same machine", path), M27_VKEY)
     prog = one(path, main_build["rows"], "model_program")
     if (prog["bytes"], prog["sha256"], prog["vkey"]) != (rec["bytes"], rec["sha256"], vkey):
-        refuse(path, f"the program built on the machine is not program.txt's: {prog}")
+        refuse(path, f"the program built on the machine is not M30's, program.txt's until M33: {prog}")
     steps, failed = run_log(path, section(text, "The run's log", path))
     models = {k: model_steps(path, k, steps[k], vkey) for k, _ in MODELS}
     models["gpt2"].update({k: main_build[k] for k in ("prove", "claim", "sp1", "verify", "timed")})
@@ -379,8 +380,8 @@ def main(argv):
     path = argv[1] if len(argv) > 1 else RECORD
     f = figures(path)
     models, rec = f["models"], f["program"]
-    print(f"== The proofs on one H200, a request of 512 + 512 tokens at a piece of 2^{PIECE}, the program of "
-          f"program.txt ({rec['bytes']} bytes, key {rec['vkey'][:10]}...) (measured; the sums derived)")
+    print(f"== The proofs on one H200, a request of 512 + 512 tokens at a piece of 2^{PIECE}, M30's program, "
+          f"program.txt's until M33 ({rec['bytes']} bytes, key {rec['vkey'][:10]}...) (measured; the sums derived)")
     print(f"{'':13s} {'witness':>9s} {'proof':>9s} {'request':>9s} {'SP1':>8s} {'in all':>9s} {'card peak':>11s} "
           f"{'census':>9s} {'host peak':>11s} {'host derived':>18s}")
     for key, title in MODELS:

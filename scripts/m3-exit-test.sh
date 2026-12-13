@@ -130,7 +130,7 @@ if [ -n "$native_digest" ] && [ "$native_digest" = "$sp1_sha256" ] \
    && grep -q '^reply is the greedy reply: yes$' "$OUT/native.txt" \
    && grep -q '^guest: exit code 0,' "$OUT/guest.txt" \
    && grep -q '^committed: mode 1 ' "$OUT/guest.txt" \
-   && grep -q '^RESULT execute mode=checked .* checks_passed=5$' "$OUT/guest.txt"; then
+   && grep -q '^RESULT execute mode=checked .* checks_passed=5 requests=1$' "$OUT/guest.txt"; then
   echo "IDENTICAL: the digest of the logits the guest committed in mode checked is the one of the native logits, $guest_digest, whose SHA-256 is the one the native command printed: $native_digest" | out
   echo "ACCEPTED: the guest ran to its end in mode checked: the hints have the length the request implies, every check passed, every hint was used, and every reply token is the top token of the logits before it" | out
 else

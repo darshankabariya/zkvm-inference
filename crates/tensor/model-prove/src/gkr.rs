@@ -8,6 +8,7 @@
 //! variables. The whole tree's leaves at the point are the last claim.
 use tensor_prove::poly::{eq_table, fold};
 use tensor_prove::prover::{gkr_round, up, Ctx};
+use tensor_model::draw::challenge;
 use tensor_verify::field::Gl2;
 use tensor_verify::sponge::Perm16;
 use tensor_verify::sumcheck::interpolate;
@@ -47,7 +48,7 @@ pub fn gkr<P: Perm16>(cx: &mut Ctx<P>, name: &str, p: Vec<Gl2>, q: Vec<Gl2>, wan
     };
     let mut r: Vec<Gl2> = Vec::new();
     for k in 0..n {
-        let lambda = cx.t.challenge();
+        let lambda = challenge(&mut cx.t);
         let lp = [Gl2::ONE, lambda];
         let mut claim = pc.add(lambda.mul(qc));
         let half = 1usize << k;
@@ -72,7 +73,7 @@ pub fn gkr<P: Perm16>(cx: &mut Ctx<P>, name: &str, p: Vec<Gl2>, q: Vec<Gl2>, wan
                 cx.w.gl2(*v);
             }
             cx.t.gl2s(&s);
-            let ch = cx.t.challenge();
+            let ch = challenge(&mut cx.t);
             claim = interpolate(&s, ch);
             rho.push(ch);
             eqt = fold(&eqt, ch);
@@ -96,7 +97,7 @@ pub fn gkr<P: Perm16>(cx: &mut Ctx<P>, name: &str, p: Vec<Gl2>, q: Vec<Gl2>, wan
             }
             assert!(claim == expected, "prover: a layer of the lookup argument");
         }
-        let beta = cx.t.challenge();
+        let beta = challenge(&mut cx.t);
         pc = p0.add(beta.mul(p1.sub(p0)));
         qc = q0.add(beta.mul(q1.sub(q0)));
         r = rho;

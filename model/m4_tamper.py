@@ -6,7 +6,9 @@ Run: python3 -I model/m4_tamper.py [file]            figures of the recorded run
      python3 -I model/m4_tamper.py --control [file]  the control of the file against the recorded
                                                      run of its program: the record of milestone M3
                                                      for the program of M3, the record of milestone
-                                                     M7 for a later one; exits non-zero if they differ
+                                                     M7 for one of M7's, the record of milestone M12
+                                                     for the program it recorded (crates/verifier's
+                                                     since M12); exits non-zero if they differ
 
 Nothing measured is typed in here. The measured inputs are read from a file, by default the
 recorded transcript research/runs/M4-exit-test.md; the file may also be the output of
@@ -39,6 +41,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M4-exit-test.md")
 M3_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M3-exit-test.md")
 M7_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M7-exit-test.md")
+M12_TRANSCRIPT = os.path.join(HERE, "..", "research", "runs", "M12-exit-test.md")
+M12_PROGRAMS = "## The guest programs of these runs"
+M12_RUN = "## Mode checked, gpt2-one-16x16: "
 GB = 1e9
 
 RE_CASE = re.compile(
@@ -147,19 +152,46 @@ def m3_checked_run():
 
 def m7_checked_run(program):
     """Cycles and prover gas of the request of 16 + 16 tokens in mode checked with this program, from
-    the record of milestone M7 (measured there), and the step of that record."""
+    the record of milestone M7 (measured there), and the step of that record; None if it has none."""
     if os.path.exists(M7_TRANSCRIPT):
         for name, _, runs in load("m7_guest").parse(M7_TRANSCRIPT):
             for run in runs:
                 if run["program"] == program and run["size"] == (16, 16):
                     return run["cycles"], run["gas"], name
-    sys.exit("neither research/runs/M3-exit-test.md nor research/runs/M7-exit-test.md has a run of 16 + 16 "
-             "tokens in mode checked with the program of this file")
+    return None
+
+
+def m12_checked_run(program):
+    """Cycles and prover gas of the request of 16 + 16 tokens in mode checked with this program, from
+    the record of milestone M12 (measured there, its section 4): the program is GPT-2 124M's of that
+    section, the line `PROGRAM` that `intgpt2-sp1 program` printed under the heading M12_PROGRAMS, and
+    the run is the first `RESULT execute` line of 16 + 16 tokens in mode checked under the heading
+    M12_RUN. None if the record has no such program or run."""
+    if not os.path.exists(M12_TRANSCRIPT):
+        return None
+    with open(M12_TRANSCRIPT, encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    recorded, section = None, None
+    for i, line in enumerate(lines):
+        if line.startswith("## "):
+            section = line
+            continue
+        if section and section.startswith(M12_PROGRAMS) and recorded is None \
+                and line.endswith("intgpt2-sp1 program") and i + 1 < len(lines):
+            m = RE_PROGRAM.match(lines[i + 1])
+            if m:
+                recorded = (int(m.group(1)), m.group(2))
+        if section and section.startswith(M12_RUN) and recorded == program \
+                and line.startswith("RESULT execute mode=checked prompt=16 reply=16 "):
+            kv = dict(x.split("=", 1) for x in line.split()[2:])
+            return int(kv["cycles"]), int(kv["gas"])
+    return None
 
 
 def compare_control(path):
     """The control against the recorded run of the same program on the same request: the program of
-    milestone M3 is in the record of M3; a program of milestone M7 or later in the record of M7."""
+    milestone M3 is in the record of M3; a program of milestone M7 in the record of M7; the program
+    recorded at milestone M12, crates/verifier's since, in the record of M12."""
     runs, _, _, programs = parse(path)
     control = control_of(gpt2_run(runs, path))
     with open(M3_TRANSCRIPT, encoding="utf-8") as f:
@@ -175,11 +207,24 @@ def compare_control(path):
         print("IDENTICAL: the control executed the cycles and reported the prover gas of the run of milestone M3 "
               "on the same request")
         return
-    cycles, gas, step = m7_checked_run(program)
+    m7 = m7_checked_run(program)
+    if m7 is not None:
+        cycles, gas, step = m7
+        source = f"research/runs/M7-exit-test.md, step {step}"
+        milestone = "M7"
+    else:
+        m12 = m12_checked_run(program)
+        if m12 is None:
+            sys.exit("none of research/runs/M3-exit-test.md, M7-exit-test.md and M12-exit-test.md has a run of "
+                     "16 + 16 tokens in mode checked with the program of this file")
+        cycles, gas = m12
+        source = "research/runs/M12-exit-test.md, section 4, gpt2-one-16x16"
+        milestone = "M12"
     print(f"control of this run:        cycles={control['cycles']} gas={control['gas']} (measured)")
-    print(f"record of milestone M7:     cycles={cycles} gas={gas} (measured, research/runs/M7-exit-test.md, step {step})")
+    print(f"record of milestone {milestone}:{' ' * (7 - len(milestone))}cycles={cycles} gas={gas} (measured, {source})")
     if (control["cycles"], control["gas"]) != (cycles, gas):
-        print("MISMATCH: the control did not execute the cycles of the record of milestone M7 for this program")
+        print(f"MISMATCH: the control did not execute the cycles of the record of milestone {milestone} for this "
+              f"program")
         sys.exit(1)
     print("IDENTICAL: the control executed the cycles and reported the prover gas of the recorded run of the "
           "same program on the same request")

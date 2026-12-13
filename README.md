@@ -168,9 +168,13 @@ proves Gemma 3 270M too, the integers of the first design's program for it, thro
 for the decoders whose queries and keys are rotated ([record](research/runs/M29-gemma3.md)). The program recorded
 since, of the same day, proves Llama 3.2 1B too, through that template in Llama 3's form, with integers of its own
 ([`SPEC-0005`](specs/SPEC-0005-integer-llama3.md), a draft), its prover reading the weights through the mapped file
-([record](research/runs/M30-llama3.md)). On 12 Dec 2026 that program proved a full request of each of the three
-models on one H200; Gemma 3 270M's and Llama 3.2 1B's are rows of the first table
-([record](research/runs/M32-h200.md)). Llama 3.1 8B comes next.
+([record](research/runs/M30-llama3.md)). On 12 Dec 2026 that program proved a full request of each of the three models
+on one H200; Gemma 3 270M's and Llama 3.2 1B's are rows of the first table ([record](research/runs/M32-h200.md)). The
+program recorded since 13 Dec 2026 draws each coordinate of its challenges from three words of the transcript, in
+place of two, and has proofs of work of 16 bits before the lookups' challenges and before each opening's queries: the
+verifier of `main` refuses the proofs of 12 Dec 2026 as another program's, and they verify at commit `61a87bc`. It has
+proved a request of 16 + 16 tokens of each model ([record](research/runs/M33-fix.md)) and GPT-2 124M's full request on
+a laptop's CPU ([record](research/runs/M33-general.md)), none yet on a GPU. Llama 3.1 8B comes next.
 
 ## How it works: check the products, do not compute them
 
@@ -210,7 +214,7 @@ The target is 10,000x or less. With the first design the best proofs are 8.0 tim
 the benchmark's for an H200, which is asserted, and 4,817x over serving measured on the same machine, untuned and not
 filling the card (derived). Over serving on the machine of their proofs, Gemma 3 270M's is under it, 6,195x, and Llama
 3.2 1B's above it, 12,665x (derived). The work goes in four stages, two of them done and the fourth built for three
-models. The last column summarises [`plan/ROADMAP.md`](plan/ROADMAP.md), reviewed 12 Dec 2026, which has the reasons.
+models. The last column summarises [`plan/ROADMAP.md`](plan/ROADMAP.md), reviewed 13 Dec 2026, which has the reasons.
 
 | Stage | Where it stands | Next |
 |---|---|---|

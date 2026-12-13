@@ -27,13 +27,14 @@ use tensor_model::gpt2::bd;
 use tensor_model::kinds::{emb, gated as gk, logits, nel, post, qk as qkk, rot as rk};
 use tensor_model::rotary::{rd as rbd, rp as rprod, Model as RModel};
 use tensor_model::verify::{
-    digest_bytes, BALANCE_MSG, CUT_MSG, CUT_ROUND_MSG, DENOMINATOR_MSG, GKR_LAYER_MSG, GKR_ROUND_MSG, LEAF_MSG, ONE_MSG,
+    digest_bytes, BALANCE_MSG, CUT_MSG, CUT_ROUND_MSG, DENOMINATOR_MSG, GKR_LAYER_MSG, GKR_ROUND_MSG, GRIND_LOOKUPS_MSG, LEAF_MSG, ONE_MSG,
     PIECE_MSG, PRODUCT_MSG, PRODUCT_ROUND_MSG, QUERIES_MSG, SEMANTICS_LLAMA_MSG, SEMANTICS_MSG, SEMANTICS_ROTARY_MSG, SHAPE_MSG, SIZES_MSG,
     TOKEN_MSG, VERSION_MSG, ZERO_MSG, ZERO_ROUND_MSG,
 };
 use tensor_verify::field::{Gl, G};
 use tensor_verify::reader::{AFTER, ENDS_EARLY};
 use tensor_verify::sponge::Perm16;
+use tensor_model::opening::{GRIND_REQUEST_MSG, GRIND_WEIGHTS_MSG};
 use tensor_verify::verifier::{REQUEST_MSGS, WEIGHTS_MSGS};
 
 use crate::commit::Com;
@@ -43,8 +44,10 @@ use crate::witness::{recount, Prepared, RData, Statement};
 
 /// The verifier of the whole model, as the guest names it.
 pub const MODEL: &str = "model/src/verify.rs";
-pub const VERIFIER: &str = "verify/src/verifier.rs";
-pub const SUMCHECK: &str = "verify/src/sumcheck.rs";
+/// The whole request's draws and its sumchecks' rounds (M33; `verify/src/sumcheck.rs` before).
+pub const DRAW: &str = "model/src/draw.rs";
+/// The whole request's openings (M33; `verify/src/verifier.rs` before).
+pub const OPENING: &str = "model/src/opening.rs";
 pub const READER: &str = "verify/src/reader.rs";
 
 /// The module of the operation library (`tensor_model::ops`, and this crate's `ops`) each case of a witness's
@@ -363,7 +366,7 @@ impl<'a> Maker<'a> {
         self.case::<P, M>(p, rd, name, change, BALANCE_MSG, MODEL, j, true);
         let case = &mut self.out[at];
         if !case.witness.iter().any(|w| w.starts_with("lookup ")) {
-            (case.expect, case.file) = (ZERO_ROUND_MSG, SUMCHECK);
+            (case.expect, case.file) = (ZERO_ROUND_MSG, DRAW);
         }
     }
 }
@@ -410,11 +413,15 @@ pub fn common<M: Statement>(p: &Prepared<M>, rd: &RData, rcom: &Com, honest: &Pr
         Case { name, change: change.into(), expect, file, claim: claim.clone(), words, witness: Vec::new(), desc: None }
     };
     let (logits_d, head_p) = (p.tm.logits(), p.tm.head());
-    out.push(set("version", "the proof's version is 5, that of M19 to M27", &[0], 5, VERSION_MSG, MODEL));
+    out.push(set("version", "the proof's version is 6, that of M28 to M32", &[0], 6, VERSION_MSG, MODEL));
     out.push(set("sizes", "log2 of the exceptions' rows is 21", &[1], 21, SIZES_MSG, MODEL));
     out.push(set("piece", "the piece is 2^29", &[honest.at("header.piece")], 29, PIECE_MSG, MODEL));
     out.push(set("small piece", "the piece is 2^1, below a lookup's leaves", &[honest.at("header.piece")], 1, PIECE_MSG, MODEL));
     out.push(set("queries", "202 queries", &[honest.at("header.queries")], 202, QUERIES_MSG, MODEL));
+    // The proofs of work (M33): each nonce + 1.
+    out.push(word("lookups' work", "the nonce of the proof of work before the lookups' challenges + 1", honest.at("lookups.work"), GRIND_LOOKUPS_MSG, DRAW));
+    out.push(word("request's work", "the nonce of the proof of work before the request's queries + 1", honest.at("open.request.work"), GRIND_REQUEST_MSG, DRAW));
+    out.push(word("R's work", "the nonce of the proof of work before R's queries + 1", honest.at("open.weights.work"), GRIND_WEIGHTS_MSG, DRAW));
     let root = honest.at("gkr0.root");
     out.push(set("denominator", "the first lookup argument's root: its denominator 0", &[root + 2, root + 3], 0, DENOMINATOR_MSG, MODEL));
     out.push(word("root", "the first lookup argument's root: its numerator + 1", root, GKR_LAYER_MSG, MODEL));
@@ -423,11 +430,11 @@ pub fn common<M: Statement>(p: &Prepared<M>, rd: &RData, rcom: &Com, honest: &Pr
     let has = |name: &str| honest.marks.iter().any(|m| m.0 == name);
     let g = (0..).take_while(|a| has(&format!("gkr{a}.root"))).find(|a| has(&format!("gkr{a}.layer2.values"))).expect("an argument of three layers");
     let which = if g == 0 { "the first lookup argument".to_string() } else { format!("lookup argument {g}") };
-    out.push(word("gkr round", &format!("a round of {which}'s second layer + 1"), honest.at(&format!("gkr{g}.layer1")), GKR_ROUND_MSG, SUMCHECK));
+    out.push(word("gkr round", &format!("a round of {which}'s second layer + 1"), honest.at(&format!("gkr{g}.layer1")), GKR_ROUND_MSG, DRAW));
     out.push(word("gkr layer", &format!("the values of {which}'s third layer + 1"), honest.at(&format!("gkr{g}.layer2.values")), GKR_LAYER_MSG, MODEL));
     out.push(word("leaf", "a lookup's value at its argument's point + 1", honest.at("lookup.values"), LEAF_MSG, MODEL));
     out.push(word("side", "the count of the table of ranges at the sides' point + 1", honest.at("lookup.sides"), LEAF_MSG, MODEL));
-    out.push(word("zero round", "a round of the logits' zero-check + 1", honest.at(&format!("zero.{logits_d}")), ZERO_ROUND_MSG, SUMCHECK));
+    out.push(word("zero round", "a round of the logits' zero-check + 1", honest.at(&format!("zero.{logits_d}")), ZERO_ROUND_MSG, DRAW));
     out.push(word("zero", "an input of the logits at the zero-check's point + 1", honest.at(&format!("zero.{logits_d}.values")), ZERO_MSG, MODEL));
     // The first domain cut across arguments whose sumcheck at a further argument holds a lookup into the table
     // of ranges that reads one input (milestone M19): a round of it, and that input's first box's value at its
@@ -436,13 +443,13 @@ pub fn common<M: Statement>(p: &Prepared<M>, rd: &RData, rcom: &Com, honest: &Pr
     let (cut_d, cut_a, cut_at) = cut_case(p, piece);
     let cut_name = p.tm.circuit().domains[cut_d].name;
     let cut = format!("cut.{cut_d}.{cut_a}");
-    out.push(word("cut round", &format!("a round of a cut domain's sumcheck at a further argument's point ({cut_name}) + 1"), honest.at(&cut), CUT_ROUND_MSG, SUMCHECK));
+    out.push(word("cut round", &format!("a round of a cut domain's sumcheck at a further argument's point ({cut_name}) + 1"), honest.at(&cut), CUT_ROUND_MSG, DRAW));
     out.push(word("cut", &format!("the value a range lookup of a cut domain reads at a further argument's point ({cut_name}) + 1"), honest.at(&format!("{cut}.values")) + cut_at, CUT_MSG, MODEL));
-    out.push(word("product round", "a round of the head's product + 1", honest.at(&format!("product{head_p}")), PRODUCT_ROUND_MSG, SUMCHECK));
+    out.push(word("product round", "a round of the head's product + 1", honest.at(&format!("product{head_p}")), PRODUCT_ROUND_MSG, DRAW));
     out.push(word("product", "an operand of the head's product at its point + 1", honest.at(&format!("product{head_p}.values")), PRODUCT_MSG, MODEL));
-    out.push(word("batch round", "a round of the request's batching + 1", honest.at("batch"), REQUEST_MSGS.batch_round, SUMCHECK));
-    out.push(word("row", "a row of the request's first query + 1", honest.at("open.request.query0.row"), REQUEST_MSGS.row_path, VERIFIER));
-    out.push(word("R's path", "a digest of the path of R's first query + 1", honest.at("open.weights.query0.path"), WEIGHTS_MSGS.row_path, VERIFIER));
+    out.push(word("batch round", "a round of the request's batching + 1", honest.at("batch"), REQUEST_MSGS.batch_round, DRAW));
+    out.push(word("row", "a row of the request's first query + 1", honest.at("open.request.query0.row"), REQUEST_MSGS.row_path, OPENING));
+    out.push(word("R's path", "a digest of the path of R's first query + 1", honest.at("open.weights.query0.path"), WEIGHTS_MSGS.row_path, OPENING));
     let mut words = honest.words.clone();
     words.push(0);
     out.push(Case { name: "after", change: "a word after the proof".into(), expect: AFTER, file: READER, claim: claim.clone(), words, witness: Vec::new(), desc: None });
@@ -469,7 +476,7 @@ pub fn common<M: Statement>(p: &Prepared<M>, rd: &RData, rcom: &Com, honest: &Pr
     let vocab = p.tm.vocab() as u32;
     let mut c = claim.clone();
     c[8] ^= 1;
-    out.push(with("wrong R", "the claim's R with one bit changed", c, GKR_ROUND_MSG, SUMCHECK));
+    out.push(with("wrong R", "the claim's R with one bit changed", c, GRIND_LOOKUPS_MSG, DRAW));
     let mut c = claim.clone();
     c[0..4].copy_from_slice(&2u32.to_le_bytes());
     out.push(with("claim's version", "the claim's version is 2, the recorded programs' claim's", c, "the claim: the version is not 3", MODEL));
@@ -502,8 +509,8 @@ pub fn common<M: Statement>(p: &Prepared<M>, rd: &RData, rcom: &Com, honest: &Pr
             let last = q.len() - 1;
             q[last] = (q[last] + 1) % vocab;
         }),
-        GKR_ROUND_MSG,
-        SUMCHECK,
+        GRIND_LOOKUPS_MSG,
+        DRAW,
     ));
 
     // 3. Changes of the description, the claim and the proof as they are (M28): one key's value in the honest
@@ -532,8 +539,8 @@ pub fn common<M: Statement>(p: &Prepared<M>, rd: &RData, rcom: &Com, honest: &Pr
     };
     let layers = p.tm.n_layer();
     let fewer = if layers > 1 { layers - 1 } else { 2 };
-    out.push(described("description", "the model's name in the description with a letter more", swap("model", &|v| format!("{v}x")), GKR_ROUND_MSG, SUMCHECK));
-    out.push(described("described sizes", "a layer fewer in the description (one more for a model of one)", swap("layers", &|_| fewer.to_string()), GKR_ROUND_MSG, SUMCHECK));
+    out.push(described("description", "the model's name in the description with a letter more", swap("model", &|v| format!("{v}x")), GRIND_LOOKUPS_MSG, DRAW));
+    out.push(described("described sizes", "a layer fewer in the description (one more for a model of one)", swap("layers", &|_| fewer.to_string()), GRIND_LOOKUPS_MSG, DRAW));
     let (key, value, change, msg) = cm.unbuilt;
     out.push(described("unbuilt operation", change, swap(key, &|_| value.into()), msg, MODEL));
     out
@@ -559,7 +566,7 @@ fn gpt2_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared, rd
             let mut j = Journal::default();
             put(p, &mut j, de, emb::E0, at, Gl(v.0 + 1));
             let change = format!("the embedding's output + 1 at index {at}, where the residual after block 0's attention is not clamped");
-            mk.case::<P, _>(p, rd, "embedding", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "embedding", change, ZERO_ROUND_MSG, DRAW, j, true);
         }
     }
     // The embedding's multiplier of an input token one more at one element, the rounding's cells following it
@@ -589,7 +596,7 @@ fn gpt2_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared, rd
                 put(p, &mut j, de, emb::U + c, at, Gl(*v));
             }
             let change = format!("the embedding's multiplier of the token at position {t} + 1 at element {jj}, the rounding's cells following it");
-            mk.case::<P, _>(p, rd, "token's multiplier", change, PRODUCT_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "token's multiplier", change, PRODUCT_ROUND_MSG, DRAW, j, true);
         }
     }
     // An attention weight one more than its row gives it.
@@ -601,7 +608,7 @@ fn gpt2_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared, rd
                 let mut j = Journal::default();
                 put(p, &mut j, dm0[bd::SCORES], scores::P0, at, Gl(p0.0 + 1));
                 let change = format!("the attention weight of position 0 in row {} of head 0 of block 0 + 1", tn - 1);
-                mk.case::<P, _>(p, rd, "weight", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+                mk.case::<P, _>(p, rd, "weight", change, ZERO_ROUND_MSG, DRAW, j, true);
             }
         }
     }
@@ -612,7 +619,7 @@ fn gpt2_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared, rd
             let mut j = Journal::default();
             put(p, &mut j, dm0[bd::SCORES], scores::P0, at, Gl(1));
             let change = "an attention weight of 1 from row 0 to position 1 of head 0 of block 0".to_string();
-            mk.case::<P, _>(p, rd, "later", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "later", change, ZERO_ROUND_MSG, DRAW, j, true);
         }
     }
     // The residual after attention, one more at one element.
@@ -624,7 +631,7 @@ fn gpt2_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared, rd
             let mut j = Journal::default();
             put(p, &mut j, dd, resid::E0, at, Gl(v.0 + 1));
             let change = format!("the residual after block 0's attention + 1 at index {at}, where the residual after its MLP is not clamped");
-            mk.case::<P, _>(p, rd, "residual", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "residual", change, ZERO_ROUND_MSG, DRAW, j, true);
         }
     }
     // A query's product one more, its rounding's cells following it where its result does not change: the
@@ -659,7 +666,7 @@ fn gpt2_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared, rd
                 put(p, &mut j, dq, qkv::U + k, at, Gl(*v));
             }
             let change = format!("the queries' product of block 0 (SPEC-0003's product 1) + 1 at index {at}, the rounding's cells following it");
-            mk.case::<P, _>(p, rd, "product output", change, PRODUCT_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "product output", change, PRODUCT_ROUND_MSG, DRAW, j, true);
         }
     }
     // LayerNorm's output, the activation of the queries, keys and values, one more at one element (within its
@@ -672,7 +679,7 @@ fn gpt2_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared, rd
             let v = get(p, dd, ln::CELL, at).expect("inside");
             let mut j = Journal::default();
             put(p, &mut j, dd, ln::CELL, at, Gl(v.0 + 1));
-            mk.case::<P, _>(p, rd, "LayerNorm", format!("the first LayerNorm's output of block 0 + 1 at index {at}"), ZERO_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "LayerNorm", format!("the first LayerNorm's output of block 0 + 1 at index {at}"), ZERO_ROUND_MSG, DRAW, j, true);
         }
     }
     // The shift of the first row of the first LayerNorm's Quantise one more, with its row of the small table
@@ -730,7 +737,7 @@ fn gpt2_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared, rd
             let mut j = Journal::default();
             put(p, &mut j, dd, resid::E0, 0, Gl(v.0 + 1));
             let change = format!("the residual after block {}'s MLP + 1 at its first element", s.n_layer - 1);
-            mk.case::<P, _>(p, rd, "last block", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "last block", change, ZERO_ROUND_MSG, DRAW, j, true);
         }
     }
 }
@@ -758,7 +765,7 @@ fn tail<P: Perm16 + Default + Sync, M: Statement>(mk: &mut Maker, p: &mut Prepar
             put(p, &mut j, dd, logits::D0, k, Gl(dv & 0xFFFF));
             put(p, &mut j, dd, logits::D1, k, Gl(dv >> 16));
             let change = format!("the logit of token {k} before the first reply token + 1, its difference to the largest following it");
-            mk.case::<P, M>(p, rd, "logit", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, M>(p, rd, "logit", change, ZERO_ROUND_MSG, DRAW, j, true);
         }
     }
     // Another last reply token, in the claim and the proof: the claimed token's logit as the largest of its row,
@@ -798,7 +805,7 @@ fn tail<P: Perm16 + Default + Sync, M: Statement>(mk: &mut Maker, p: &mut Prepar
             let old = rd.reader().get(c, y);
             j.r.push((c, y, rd.r_set(c, y, old.add(Gl::ONE))));
             let change = format!("GELU's entry {y}, which no lookup uses, + 1 in the prover's values of R, not in R");
-            mk.case::<P, M>(p, rd, "GELU", change, WEIGHTS_MSGS.row_path, VERIFIER, j, false);
+            mk.case::<P, M>(p, rd, "GELU", change, WEIGHTS_MSGS.row_path, OPENING, j, false);
         }
     }
     // An exception's value one more in the table of exceptions.
@@ -905,7 +912,7 @@ fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<R
             let mut j = Journal::default();
             put(p, &mut j, de, emb::E0, at, Gl(v.0 + 1));
             let change = format!("the embedding's output + 1 at index {at}, where the residual after block 0's attention is not clamped");
-            mk.case::<P, _>(p, rd, "embedding", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "embedding", change, ZERO_ROUND_MSG, DRAW, j, true);
         }
     }
     // The embedding's multiplier of an input token one more at one element, the rounding's cells following it
@@ -934,7 +941,7 @@ fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<R
                 put(p, &mut j, de, emb::U + c, at, Gl(*v));
             }
             let change = format!("the embedding's multiplier of the token at position {t} + 1 at element {jj}, the rounding's cells following it");
-            mk.case::<P, _>(p, rd, "token's multiplier", change, PRODUCT_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "token's multiplier", change, PRODUCT_ROUND_MSG, DRAW, j, true);
         }
     }
     // RMSNorm's output, the activation of the queries, keys and values, one more at one element (within its range).
@@ -946,7 +953,7 @@ fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<R
             let v = get(p, dd, nel::CELL, at).expect("inside");
             let mut j = Journal::default();
             put(p, &mut j, dd, nel::CELL, at, Gl(v.0 + 1));
-            mk.case::<P, _>(p, rd, "RMSNorm", format!("the first RMSNorm's output of block 0 + 1 at index {at}"), ZERO_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "RMSNorm", format!("the first RMSNorm's output of block 0 + 1 at index {at}"), ZERO_ROUND_MSG, DRAW, j, true);
         }
     }
     // The shift of the first row of the first RMSNorm's Quantise one more, with its row of the small table and its
@@ -973,7 +980,7 @@ fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<R
         if let Some(v) = get(p, dd, qkk::O, 0) {
             let mut j = Journal::default();
             put(p, &mut j, dd, qkk::O, 0, v.add(Gl::ONE));
-            mk.case::<P, _>(p, rd, "query norm", "the norm of block 0's first query + 1 at its first entry".into(), ZERO_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "query norm", "the norm of block 0's first query + 1 at its first entry".into(), ZERO_ROUND_MSG, DRAW, j, true);
         }
     }
     // A query one more where it is not clamped (Llama 3, whose rotation reads its queries as they are clamped), in
@@ -992,7 +999,7 @@ fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<R
             let mut j = Journal::default();
             put(p, &mut j, dd, qkv::CELL, at, Gl(v.0 + 1));
             let change = format!("block {l}'s query + 1 at index {at}, where it is not clamped");
-            mk.case::<P, _>(p, rd, "query", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "query", change, ZERO_ROUND_MSG, DRAW, j, true);
         }
     }
     // A rotated query one more where it is not clamped.
@@ -1008,7 +1015,7 @@ fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<R
             let mut j = Journal::default();
             put(p, &mut j, dd, rk::QV, at, v.add(Gl::ONE));
             let change = format!("block 0's rotated query + 1 at index {at}, where it is not clamped");
-            mk.case::<P, _>(p, rd, "rotation", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "rotation", change, ZERO_ROUND_MSG, DRAW, j, true);
         }
     }
     // An attention weight one more than its row gives it: the first position of the last row's window.
@@ -1020,7 +1027,7 @@ fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<R
                 let mut j = Journal::default();
                 put(p, &mut j, dm0[rbd::SCORES], scores::P0, at, Gl(p0.0 + 1));
                 let change = format!("the attention weight of position {} in row {} of head 0 of block 0 + 1", lo(0, tn - 1), tn - 1);
-                mk.case::<P, _>(p, rd, "weight", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+                mk.case::<P, _>(p, rd, "weight", change, ZERO_ROUND_MSG, DRAW, j, true);
             }
         }
     }
@@ -1031,7 +1038,7 @@ fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<R
             let mut j = Journal::default();
             put(p, &mut j, dm0[rbd::SCORES], scores::P0, at, Gl(1));
             let change = "an attention weight of 1 from row 0 to position 1 of head 0 of block 0".to_string();
-            mk.case::<P, _>(p, rd, "later", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "later", change, ZERO_ROUND_MSG, DRAW, j, true);
         }
     }
     // A weight for a position before the window: the last row attends to the position just before its window, in
@@ -1044,7 +1051,7 @@ fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<R
             let mut j = Journal::default();
             put(p, &mut j, dd, scores::P0, at, Gl(1));
             let change = format!("an attention weight of 1 from row {} to position {}, before its window of {}, of head 0 of block {l}", tn - 1, first - 1, s.window);
-            mk.case::<P, _>(p, rd, "window", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "window", change, ZERO_ROUND_MSG, DRAW, j, true);
         }
     }
     // A value's product one more, its rounding's cells following it where its result does not change: the
@@ -1087,7 +1094,7 @@ fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<R
             }
             let spec = if llama { "SPEC-0005" } else { "SPEC-0004" };
             let change = format!("the values' product of block {l} ({spec}'s product 1) + 1 at index {at}, the rounding's cells following it");
-            mk.case::<P, _>(p, rd, "product output", change, PRODUCT_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "product output", change, PRODUCT_ROUND_MSG, DRAW, j, true);
         }
     }
     // A cell of 2^16 or more, the value it is part of unchanged: in the rounding of the values' product, a cell of
@@ -1121,7 +1128,7 @@ fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<R
             let mut j = Journal::default();
             put(p, &mut j, dd, xe0, at, Gl(v.0 + 1));
             let change = format!("the residual after block {l}'s attention + 1 at index {at}, where the residual after its MLP is not clamped");
-            mk.case::<P, _>(p, rd, "residual", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "residual", change, ZERO_ROUND_MSG, DRAW, j, true);
         }
     }
     // The square of the norm's input after the attention one more at the first element (Gemma 3).
@@ -1130,7 +1137,7 @@ fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<R
         if let Some(v) = get(p, dd, post::DSQ, 0) {
             let mut j = Journal::default();
             put(p, &mut j, dd, post::DSQ, 0, v.add(Gl::ONE));
-            mk.case::<P, _>(p, rd, "post norm", "the square of the norm's input after block 0's attention + 1 at its first element".into(), ZERO_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "post norm", "the square of the norm's input after block 0's attention + 1 at its first element".into(), ZERO_ROUND_MSG, DRAW, j, true);
         }
     }
     // The gated MLP's output, the activation of its last product, one more at one element (within its range).
@@ -1142,7 +1149,7 @@ fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<R
             let v = get(p, dd, gk::CELL, at).expect("inside");
             let mut j = Journal::default();
             put(p, &mut j, dd, gk::CELL, at, Gl(v.0 + 1));
-            mk.case::<P, _>(p, rd, "gated", format!("the gated MLP's output of block 0 + 1 at index {at}"), ZERO_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "gated", format!("the gated MLP's output of block 0 + 1 at index {at}"), ZERO_ROUND_MSG, DRAW, j, true);
         }
     }
     // A value of GELU one more where it is looked up in GELU's table: the lookup names no row. In the first block
@@ -1168,7 +1175,7 @@ fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<R
             let mut j = Journal::default();
             put(p, &mut j, dd, xe0, 0, Gl(v.0 + 1));
             let change = format!("the residual after block {}'s MLP + 1 at its first element", s.n_layer - 1);
-            mk.case::<P, _>(p, rd, "last block", change, ZERO_ROUND_MSG, SUMCHECK, j, true);
+            mk.case::<P, _>(p, rd, "last block", change, ZERO_ROUND_MSG, DRAW, j, true);
         }
     }
 }

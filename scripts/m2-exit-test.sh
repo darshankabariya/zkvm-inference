@@ -113,7 +113,7 @@ if [ -n "$native_digest" ] && [ "$native_digest" = "$sp1_sha256" ] \
    && [ -n "$guest_digest" ] && [ "$guest_digest" = "$sp1_digest" ] \
    && grep -q '^reply is the greedy reply: yes$' "$OUT/native.txt" \
    && grep -q '^guest: exit code 0,' "$OUT/guest.txt" \
-   && grep -q '^RESULT execute .* checks_passed=3$' "$OUT/guest.txt"; then
+   && grep -q '^RESULT execute .* checks_passed=3 requests=1$' "$OUT/guest.txt"; then
   echo "IDENTICAL: the digest of the logits the guest committed is the one of the native logits, $guest_digest, whose SHA-256 is the one the native command printed: $native_digest" | out
   echo "ACCEPTED: the guest ran to its end, so every reply token is the top token of the logits before it; the native command says the same" | out
 else

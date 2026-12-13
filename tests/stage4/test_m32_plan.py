@@ -3,8 +3,10 @@
 was measured, every model fits the card and the host, and the GPU-hours are the sum of their steps; on copies of the
 record changed in a temporary file, each change refused: a census at 16 + 16 tokens that is not tensor card-prove's
 count, a census of GPT-2 124M at 512 + 512 tokens that is not the H200's pool, a part of a model missing; and a model
-made too large for the card is reported as not fitting. The changed copies say in their first line that they are
-made up; no number of them is a measurement.
+made too large for the card is reported as not fitting. With --again, the run again with M33's program is M32's run,
+part for part, without M27's build and its try in float32, with the try made again by the assumptions alone; a record
+without the line where M27's build began, or with its parts out of order, is refused. The changed copies say in their
+first line that they are made up; no number of them is a measurement.
 
 Run: python3 -I tests/stage4/test_m32_plan.py
 """
@@ -117,6 +119,47 @@ class Record(unittest.TestCase):
     def test_gemmas_serving_ratio_is_m12s(self):
         r = s.serving_ratio()
         self.assertAlmostEqual(r, (80.046 + 344.649) / (55.681 + 216.757), places=6)
+
+
+class Again(unittest.TestCase):
+    def changed(self, t):
+        f = tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8")
+        f.write(MADE_UP + t)
+        f.close()
+        self.addCleanup(os.unlink, f.name)
+        return f.name
+
+    def test_the_run_again_is_m32s_run_without_m27s_build(self):
+        steps, dropped = s.again(s.RECORD)
+        self.assertEqual({k for k, _, _, _ in steps}, {"machine", "gpt2", "gemma3", "llama3"})
+        marks, (created, released) = s.m32_marks(s.RECORD)
+        assumed = sum(sec for _, _, sec, why in steps if "ASSUMED" in why)
+        measured = sum(sec for _, _, sec, why in steps if "ASSUMED" not in why)
+        self.assertAlmostEqual(measured + sum(sec for _, sec in dropped), (released - created).total_seconds())
+        bf16 = (marks["gemma3"] - marks["gpt2-bfloat16"]).total_seconds()
+        setup = (marks["gpt2-float32"] - marks["setup"]).total_seconds()
+        a = s.AGAIN_ASSUMED
+        self.assertAlmostEqual(assumed, setup * a["float32_setup"] + bf16 * a["float32_factor"])
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(s.main(["m32_plan.py", "--again"]), 0)
+        total = sum(sec for _, _, sec, _ in steps)
+        self.assertIn(f"TOTAL {total / 3600:.2f} GPU-hours", out.getvalue())
+
+    def test_a_record_without_m27s_build_is_refused(self):
+        t = text().replace(" GPT-2 124M, M27's build", " GPT-2 124M, another build")
+        with self.assertRaises(SystemExit) as e:
+            s.again(self.changed(t))
+        self.assertIn("no line of gpt2-m27", str(e.exception))
+
+    def test_parts_out_of_order_are_refused(self):
+        t = text()
+        m = re.search(r"^== (\S+) the end$", t, re.M)
+        self.assertIsNotNone(m)
+        t = t[:m.start(1)] + "2026-12-12T07:20:00Z" + t[m.end(1):]
+        with self.assertRaises(SystemExit) as e:
+            s.again(self.changed(t))
+        self.assertIn("not in their order", str(e.exception))
 
 
 if __name__ == "__main__":

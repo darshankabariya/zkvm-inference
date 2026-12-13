@@ -14,6 +14,18 @@ place of its nine sizes); the tag keeps "this proof verifies with this code" tru
 Pull-request numbers #1 to #32 in the commit messages and in the entries of `research/log.md` dated 7 to 10 Dec 2026
 refer to the private development copy where this work was done, not to this repository.
 
+## Which program to tag: M27's or M33's (13 Dec 2026)
+
+This draft names M27's program, at commit `a7ec9be`, and carries M27's proof. On 13 Dec 2026 milestone M33 changed the
+whole request's guest program: every challenge of its tensor proof is drawn from three words of the transcript a
+coordinate, and a proof of work of 16 bits stands before the lookups' challenges and before each opening's queries
+(`research/runs/M33-fix.md`, `research/runs/M33-general.md`). It made the changes that section 7 of
+`research/soundness-terms-build-b.md` names, after that note listed the tensor proof's error terms as M30's program
+runs it, on formulas that are conjectured for this protocol; M27's program draws its challenges as M30's does.
+**Recommended: tag the program of M33, not M27's.** That needs a proof of M33's program first, made on a GPU, with a
+stated cost in GPU-hours and the maintainer's decision; this file's proof, its SHA-256, the program and the commit
+named here would then change. The tag is the maintainer's. No security claim either way.
+
 ## The proof
 
 One compressed SP1 proof, made with SP1 6.10.0's CUDA prover, SP1 as released, on one rented NVIDIA H200 on 9 Dec
