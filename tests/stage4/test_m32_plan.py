@@ -5,7 +5,9 @@ record changed in a temporary file, each change refused: a census at 16 + 16 tok
 count, a census of GPT-2 124M at 512 + 512 tokens that is not the H200's pool, a part of a model missing; and a model
 made too large for the card is reported as not fitting. With --again, the run again with M33's program is M32's run,
 part for part, without M27's build and its try in float32, with the try made again by the assumptions alone; a record
-without the line where M27's build began, or with its parts out of order, is refused. The changed copies say in their
+without the line where M27's build began, or with its parts out of order, is refused. With --gpt2, GPT-2 124M's run
+alone is the machine's part and GPT-2 124M's of the run again, and its stop at the card's check is M32's run to the end
+of that check, then M32's release; a record without the end of that check is refused. The changed copies say in their
 first line that they are made up; no number of them is a measurement.
 
 Run: python3 -I tests/stage4/test_m32_plan.py
@@ -145,6 +147,31 @@ class Again(unittest.TestCase):
             self.assertEqual(s.main(["m32_plan.py", "--again"]), 0)
         total = sum(sec for _, _, sec, _ in steps)
         self.assertIn(f"TOTAL {total / 3600:.2f} GPU-hours", out.getvalue())
+
+    def test_gpt2_alone_is_the_machines_and_gpt2s_parts_of_the_run_again(self):
+        steps, stop = s.gpt2_alone(s.RECORD)
+        again, _ = s.again(s.RECORD)
+        self.assertEqual(steps, [x for x in again if x[0] in ("machine", "gpt2")])
+        marks, (created, released) = s.m32_marks(s.RECORD)
+        self.assertLess(marks["gpt2"], marks["gpt2-check"])
+        self.assertLess(marks["gpt2-check"], marks["gpt2-m27"])
+        self.assertAlmostEqual(stop, (marks["gpt2-check"] - created).total_seconds()
+                               + (released - marks["end"]).total_seconds())
+        total = sum(sec for _, _, sec, _ in steps)
+        self.assertLess(stop, total)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(s.main(["m32_plan.py", "--gpt2"]), 0)
+        self.assertIn(f"TOTAL {total / 3600:.2f} GPU-hours", out.getvalue())
+        self.assertIn(f"A STOP at GPT-2 124M's card check: {stop / 3600:.2f} GPU-hours", out.getvalue())
+        self.assertNotIn("gemma3", out.getvalue())
+        self.assertNotIn("llama3", out.getvalue())
+
+    def test_a_record_without_the_end_of_gpt2s_check_is_refused(self):
+        t = text().replace(" the full request at a piece of 2^28", " the full request, elsewhere")
+        with self.assertRaises(SystemExit) as e:
+            s.gpt2_alone(self.changed(t))
+        self.assertIn("no line of gpt2-check", str(e.exception))
 
     def test_a_record_without_m27s_build_is_refused(self):
         t = text().replace(" GPT-2 124M, M27's build", " GPT-2 124M, another build")

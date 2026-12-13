@@ -19,6 +19,7 @@
 # times are set to zero):
 #   m20-gpu.sh     the script the machine runs (scripts/m20-gpu.sh, also in repo.tar)
 #   m32-gpu.sh     the script of milestone M32's run of three models (scripts/m32-gpu.sh, also in repo.tar)
+#   m34-gpu.sh     the script of milestone M34's run of GPT-2 124M (scripts/m34-gpu.sh, also in repo.tar)
 #   repo.tar       `git archive HEAD` of the paths M20_PATHS of scripts/m20-paths.sh, under zkvm-inference/
 #   commit.txt     the commit the archive was made from
 #   programs/      the three guest program files that crates/tensor-host's build makes from this commit:
@@ -53,6 +54,7 @@ git archive --format=tar --prefix=zkvm-inference/ HEAD -- "${M20_PATHS[@]}" > "$
 git rev-parse HEAD > "$DIR/commit.txt"
 cp scripts/m20-gpu.sh "$DIR/m20-gpu.sh"
 cp scripts/m32-gpu.sh "$DIR/m32-gpu.sh"
+cp scripts/m34-gpu.sh "$DIR/m34-gpu.sh"
 
 # The three guest programs, as crates/tensor-host's build makes them from this commit (it builds them again when
 # their code changed), and the line of the whole request's verifier without the time of SP1's set-up (`setup_s`,

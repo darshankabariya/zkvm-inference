@@ -4,6 +4,7 @@ host at a piece of 2^28, and the GPU-hours of the run of scripts/m32-gpu.sh on o
 
 Run: python3 -I model/m32_plan.py [RECORD]       RECORD: default research/runs/M32-h200.md
      python3 -I model/m32_plan.py --again         the same run again with M33's program (4. below)
+     python3 -I model/m32_plan.py --gpt2          GPT-2 124M's part of it alone (5. below)
 
 1. The card. The census of `tensor model-memory` (crates/tensor-host/src/memory.rs, milestone M32): the bytes of the
    card engine's buffers at each phase of a request's proof, from the request's witness made on the laptop and the
@@ -32,6 +33,10 @@ Run: python3 -I model/m32_plan.py [RECORD]       RECORD: default research/runs/M
    pinned image of vLLM and its four flags), where M32's stopped before any reply was timed (AGAIN_ASSUMED below).
    M33's program adds three searches of a few hundredths of a second to a proof on the laptop's CPU (M33's record):
    not counted.
+5. GPT-2 124M's run alone with that program (milestone M34, scripts/m34-gpu.sh): the machine's part and GPT-2 124M's
+   part of 4., and a run that stops at GPT-2 124M's card check, as long as M32's run took from its machine's making to
+   the end of that check, then M32's release. The machine's part is M32's, whose uploads held the inputs of the two
+   other models.
 
 Grades (README.md): the census's lines and M27's are measured; every sum, ratio, margin and peak here derived; the
 GPU-hours projected, on the assumptions named. No security claim. Gemma 3 270M is Google's model, released under the
@@ -89,7 +94,8 @@ AGAIN_ASSUMED = {
                               # on the same card: ASSUMED["serving_factor"]["gpt2-float32"], as before M32
 }
 # Where each part of M32's run begins: the first line `== TIME TITLE` of its record whose title starts so.
-AGAIN_MARKS = (("gpt2", "GPT-2 124M, this commit's build"), ("gpt2-m27", "GPT-2 124M, M27's build"),
+AGAIN_MARKS = (("gpt2", "GPT-2 124M, this commit's build"), ("gpt2-check", "the full request at a piece of 2^28"),
+               ("gpt2-m27", "GPT-2 124M, M27's build"),
                ("setup", "the serving's set-up"), ("gpt2-float32", "gpt2-float32 served"),
                ("gpt2-bfloat16", "gpt2-bfloat16 served"), ("gemma3", "gemma3: the files"),
                ("gemma3-served", "gemma3 served"), ("llama3", "llama3: the files"),
@@ -403,6 +409,33 @@ def again(path):
     return steps, dropped
 
 
+def gpt2_alone(path):
+    """GPT-2 124M's run alone with M33's program (5. above): [(model, step, seconds, whence)], the machine's part and
+    GPT-2 124M's of the run again, in its order; and the seconds of such a run stopped at GPT-2 124M's card check (the
+    check ends where the full request begins), with M32's release after it."""
+    steps, _ = again(path)
+    kept = [s for s in steps if s[0] in ("machine", "gpt2")]
+    marks, (created, released) = m32_marks(path)
+    stop = (marks["gpt2-check"] - created).total_seconds() + (released - marks["end"]).total_seconds()
+    return kept, stop
+
+
+def main_gpt2(path):
+    steps, stop = gpt2_alone(path)
+    print(f"== The GPU-hours of GPT-2 124M's run alone with M33's program, on one H200 (projected from M32's own run, "
+          f"{os.path.relpath(path, ROOT)}: the machine's part and GPT-2 124M's of the run again)")
+    total, per = 0.0, {}
+    for key, name, sec, why in steps:
+        total += sec
+        per[key] = per.get(key, 0) + sec
+        print(f"{sec / 60:7.1f} min  {key}: {name}  ({why})")
+    print(f"\nTOTAL {total / 3600:.2f} GPU-hours ({total / 60:.0f} min), projected; by part: " +
+          ", ".join(f"{k} {v / 3600:.2f}" for k, v in per.items()))
+    print(f"A STOP at GPT-2 124M's card check: {stop / 3600:.2f} GPU-hours ({stop / 60:.0f} min), projected (M32's run "
+          f"from its machine's making to the end of that check, then its release)")
+    return 0
+
+
 def main_again(path):
     steps, dropped = again(path)
     print(f"== The GPU-hours of M32's run again with M33's program, on one H200 (projected from M32's own run, "
@@ -422,6 +455,9 @@ def main(argv):
     if "--again" in argv:
         rest = [a for a in argv[1:] if a != "--again"]
         return main_again(rest[0] if rest else RECORD)
+    if "--gpt2" in argv:
+        rest = [a for a in argv[1:] if a != "--gpt2"]
+        return main_gpt2(rest[0] if rest else RECORD)
     path = argv[1] if len(argv) > 1 else RECORD
     c = census(path)
     base = m27()
