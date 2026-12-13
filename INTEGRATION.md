@@ -221,9 +221,13 @@ comparison of one thing changed.
 Build B proves the same integer GPT-2 124M under the same semantics, `intgpt2-v1`, another way: this project's own
 prover makes a proof of the whole forward pass beside the zkVM, the tensor proof; a guest program in SP1 verifies
 it; and SP1 proves that run ([`docs/07-stage4-build-b.md`](docs/07-stage4-build-b.md)). What is handed out is again
-one compressed SP1 proof, about 1.3 MB, which needs no weights to verify. It was built for GPT-2 124M first; since
-12 Dec 2026 the program recorded on `main` has proved one full request each of Gemma 3 270M and Llama 3.2 1B too, on
-one H200 ([`research/runs/M32-h200.md`](research/runs/M32-h200.md)). What follows is GPT-2 124M's.
+one compressed SP1 proof, about 1.3 MB, which needs no weights to verify. It was built for GPT-2 124M first; on 12 Dec
+2026 the program then recorded proved one full request each of Gemma 3 270M and Llama 3.2 1B too, on one H200
+([`research/runs/M32-h200.md`](research/runs/M32-h200.md)). The program recorded on `main` since 13 Dec 2026 draws
+each coordinate of its challenges from three words of the transcript and has proofs of work of 16 bits before the
+lookups' challenges and before each opening's queries: the verifier of `main` refuses the proofs of 12 Dec 2026, which
+verify at commit `61a87bc`, and no proof of this program has been made on a GPU yet
+([`research/runs/M33-fix.md`](research/runs/M33-fix.md)). What follows is GPT-2 124M's.
 
 **What its proof says, and what differs** ([`specs/SPEC-0001-claim.md`](specs/SPEC-0001-claim.md), section 10):
 

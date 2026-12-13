@@ -78,6 +78,13 @@ released, verifies that proof, and SP1 proves the program's run.
 - **The served model and the proved one.** The float GPT-2 124M was served; its integer version (`SPEC-0003`) was
   proved. On the benchmark's own fidelity check, as this repository reads it, the integer replies pass and are rated
   "Mostly met", not the top rating (`research/runs/fidelity-gate.md`).
+- **Which program the tag marks** (13 Dec 2026). The draft names M27's program, at commit `a7ec9be`. Milestone M33
+  changed the whole request's draws, each coordinate of a challenge from three words of the transcript, and added
+  proofs of work of 16 bits before the lookups' challenges and before each opening's queries: the changes that section
+  7 of `research/soundness-terms-build-b.md` names, after that note listed the tensor proof's error terms on formulas
+  that are conjectured for this protocol. The program is recorded again (`research/runs/M33-fix.md`,
+  `research/runs/M33-general.md`). `release/v0.2.0/NOTES.md` recommends tagging M33's program, which needs a proof of
+  it first, made on a GPU; the tag is the maintainer's.
 - **No security claim.** Build B's checks are this repository's own design, and nobody outside the project has
   audited them or the code; the project's own review of the verifier is `research/review-2026-12-09-verifier.md`.
 

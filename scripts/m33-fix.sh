@@ -35,7 +35,8 @@
 # scripts/m10-setup.sh downloads it, and whoever runs that script is bound by them. Llama 3.2 1B is Meta's model,
 # released under the Llama 3.2 Community License Agreement; scripts/m30-setup.sh downloads it from Meta's repository,
 # and whoever runs that script is bound by it. Close other programs first: the machine's swap-outs are read around
-# every timed run, and model/m33_fix.py refuses a run during which it swapped.
+# every timed run; model/m33_fix.py refuses a run of GPT-2 124M during which it swapped, and reports a swap during
+# Gemma 3 270M's or Llama 3.2 1B's request, whose time is then no figure to compare.
 # 0 GPU-hours; about three hours on the laptop, most of it the tamper cases. Output is scrubbed of this machine's
 # paths and kept in out/m33/fix.log.
 #

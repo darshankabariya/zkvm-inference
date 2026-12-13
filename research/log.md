@@ -3958,3 +3958,42 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
   `scripts/test-all.sh`), `model/public.py` (it holds the new figures of `README.md` and `INTEGRATION.md`),
   `README.md` (build B's rows of Gemma 3 270M and Llama 3.2 1B), `INTEGRATION.md`, `RESULTS.md`, `BUILDING.md`,
   `docs/07-stage4-build-b.md`, `plan/ROADMAP.md`, `CHANGELOG.md` and `CLAUDE.md`.
+
+## 13 Dec 2026: milestone M33, every challenge from three words and proofs of work of 16 bits (item 5, build B)
+
+- **What was run.** Set by the maintainer on 13 Dec 2026, before release v0.2.0 and the benchmark's fresh run, after
+  `research/soundness-terms-build-b.md` found five of the tensor proof's terms weaker than 2^-100 on its formulas,
+  which are conjectured as bounds of this protocol. Built (commit `19149d2`): each coordinate of a challenge drawn
+  from three words of the transcript; a proof of work of 16 bits before the lookups' challenges and before each
+  opening's queries, in the verifier, the CPU prover and the card's passes; three tamper cases; the proof's version 7;
+  the whole request's guest program recorded again. On the laptop's CPU, `scripts/m33-fix.sh`: GPT-2 124M's request of
+  16 + 16 tokens three times with each of three builds, the build before (`61a87bc`), M33's, and the other way of the
+  queries' term, 241 queries without the proofs of work before them; then Gemma 3 270M's and Llama 3.2 1B's requests
+  and tamper cases with M33's build (`research/runs/M33-fix.md`). Then the exit test of the whole request,
+  `scripts/m19-exit-test.sh` (`research/runs/M33-general.md`).
+- **What was found** (`model/m33_fix.py`, `model/m19_full.py`; the ratios derived): with M33's build, GPT-2 124M's
+  request took 0.9999 times the build before's median time and 1.0034 times its guest's gas, the stop rule met; with
+  241 queries, 0.9906 times the time, 1.1509 times the proof's size and 1.0452 times the gas, so the proofs of work
+  were built. The build before's proofs were M30's file byte for byte. A proof's three searches took 0.016 to 0.017 s.
+  Gemma 3 270M's and Llama 3.2 1B's requests were proved and verified, natively and in SP1's executor, and their 57
+  and 56 tamper cases refused, each for its reason. The exit test of the whole request passed with the new program:
+  GPT-2 124M's full request on the laptop's CPU in 2,037.4 s, 94.2 times the control, its guest 240,764,367 PGU in the
+  form of one tree a lookup argument at a piece of 2^25; its 53 tamper cases refused, four of them now at the lookups'
+  proof of work, which the verifier checks before those challenges.
+- **What went otherwise.** The laptop's other programs were open during `scripts/m33-fix.sh`: Gemma 3 270M's request
+  swapped out 14,700 pages, so its time is no figure to compare. `model/m33_fix.py` was changed while the run went on,
+  before its last step: it reports a swap during Gemma 3 270M's or Llama 3.2 1B's request, where it refused it; GPT-2
+  124M's nine timed runs swapped nothing, and the rule for them is unchanged.
+- **GPU-hours**: 0. For the proofs of this program on a card (item 4, which waits for the maintainer's go), `python3
+  -I model/m32_plan.py --again` projects M32's run again from its own steps, without M27's build and with GPT-2 124M's
+  try in 32-bit floats assumed: 1.89 GPU-hours, of which GPT-2 124M 0.94, Gemma 3 270M 0.26, Llama 3.2 1B 0.27 and the
+  machine 0.42 (projected).
+- **What it changes.** The whole request's guest program (`program.txt`: 1,609,104 bytes, SHA-256 `cfcd7e44…6052`).
+  The verifier of `main` refuses M30's proofs, M32's among them, which verify at commit `61a87bc`, and M27's, which
+  verify at `a7ec9be`. `release/v0.2.0/NOTES.md` recommends tagging M33's program, which needs a proof of it on a GPU
+  first; the tag is the maintainer's. No bound is stated, and no security claim: the terms are conjectured.
+- **The documents.** `research/runs/M33-fix.md` and `research/runs/M33-general.md`, `model/m33_fix.py` with
+  `tests/stage4/test_m33_fix.py` (in step 9 of `scripts/test-all.sh`), `scripts/m33-fix.sh`, `model/m32_plan.py`
+  (`--again`) with `tests/stage4/test_m32_plan.py`, `RESULTS.md`, `BUILDING.md`, `docs/07-stage4-build-b.md` (section
+  16), `plan/ROADMAP.md`, `CHANGELOG.md`, `CLAUDE.md`, `crates/README.md`, `programs/README.md` and
+  `release/v0.2.0/NOTES.md`.

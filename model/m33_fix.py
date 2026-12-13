@@ -13,9 +13,11 @@ What it checks, and exits naming what does not hold:
   after Q35 and of M17's record, which M33 leaves as they were;
 - GPT-2 124M's request of 16 + 16 tokens at 2^22, three times with each build: each accepted on M19's R with its
   reply and crates/model's outputs, R read from its saved file, no swap-out during it, the three proofs of a build one
-  file; AFTER's proofs with three proofs of work, Q241's with one; each build's guest accepted stage after stage;
+  file, BEFORE's the file of M30's record (research/runs/M30-llama3.md); AFTER's proofs with three proofs of work,
+  Q241's with one; each build's guest accepted stage after stage;
 - Gemma 3 270M's and Llama 3.2 1B's requests of 16 + 16 tokens at 2^22 with AFTER: accepted on the R of their records
-  (M29's and M30's), no swap-out during them; their guest accepted stage after stage, its public values the claim, C
+  (M29's and M30's), their swap-outs during them reported (a run that swapped gives no time to compare); their
+  guest accepted stage after stage, its public values the claim, C
   and the description's SHA-256; every tamper case made refused with exit code 1, its message and the native
   verifier's the one expected, word for word.
 
@@ -133,6 +135,9 @@ def check_gpt2(rec):
         gas[b] = M29.guest(rec, (b, "guest32"), M19.SMALL_T, q, r_hex, M18.SEMANTICS, M19.DESCRIPTION, *small[b][0][:2])
     if len(set(sha.values())) != 3:
         fail("two builds made one proof: the transcripts should differ")
+    m30 = {s for p, s in M30.parse([M30.DEFAULT_RECORD])["shas"].items() if re.search(r"/after-32-\d\.proof$", p)}
+    if m30 != {sha["before"]}:
+        fail("BEFORE's proof is not the file M30's record gives for this request (research/runs/M30-llama3.md)")
     if len({small[b][0][1]["C"] for b in BUILDS}) != 1:
         fail("the builds committed to different requests")
     nonces = {}
@@ -148,11 +153,21 @@ def check_gpt2(rec):
     return {"r_hex": r_hex, "small": small, "work": work, "nonces": nonces, "gas": gas, "sha": sha}
 
 
+def swap_pages(rec, run):
+    """The machine's swap-outs during a run, in pages (measured). Gemma's and Llama's requests are here for what
+    they accept and refuse, not for their times: a run that swapped is reported, and its time is not a figure to
+    compare (as M29's record did with its request at 2^27). GPT-2's runs, on which the stop rule rests, may not swap."""
+    sw = rec["swap"]
+    if (run, "before") not in sw or (run, "after") not in sw:
+        fail(f"no swap-outs read around the run {run}")
+    return sw[(run, "after")] - sw[(run, "before")]
+
+
 def check_model(rec, m, request, semantics, desc, r_hex, outputs, cases):
     q = M29.request_file(request)
     run = f"{m}-32-{SMALL_PIECE}"
     small = M29.accepted(rec, ("after", run), 32, SMALL_PIECE, 16, r_hex, outputs)
-    M29.no_swap(rec, run)
+    swapped = swap_pages(rec, run)
     p, c, _ = small
     if p.get("R_from") != "saved":
         fail(f"{m}: R was not read from its saved file")
@@ -169,7 +184,7 @@ def check_model(rec, m, request, semantics, desc, r_hex, outputs, cases):
     work = [t for t in each if t["name"].endswith("work")]
     if len(work) != WORK or any(not t["location"].startswith("model/src/draw.rs") for t in work):
         fail(f"{m}: the cases of the proofs of work are not refused in crates/tensor/model/src/draw.rs")
-    return {"small": small, "gas": gas, "tamper": each, "tamper_s": float(made[0]["cases_s"])}
+    return {"small": small, "gas": gas, "tamper": each, "tamper_s": float(made[0]["cases_s"]), "swapped": swapped}
 
 
 def derive(g):
@@ -204,7 +219,8 @@ def report(rec, progs, g, gm, lm, paths):
         print(f"   {b:6s}: request_s {runs} s, median {d[b]['time']:.3f} s (the proof's part {d[b]['proof_s']:.3f} s); "
               f"the proof {d[b]['bytes']:,d} bytes, SHA-256 {g['sha'][b][:16]}…; the guest {d[b]['gas']:,d} PGU "
               f"reported, {d[b]['gas_inputs']:,.0f} PGU with the input rows")
-    print("   no swap-out during a request; the three proofs of each build one file; the three builds' proofs differ")
+    print("   no swap-out during a request; the three proofs of each build one file; the three builds' proofs differ; "
+          "BEFORE's is the file of M30's record, byte for byte")
     for b in ("after", "q241"):
         r = d[b]["ratio"]
         print(f"   {b} over before: time {r['time']:.4f}, the proof's size {r['bytes']:.4f}, gas {r['gas']:.4f} "
@@ -239,6 +255,8 @@ def report(rec, progs, g, gm, lm, paths):
               f"from {p.get('R_values')}; the guest stage after stage, exit code 0, public values the claim, C and the "
               f"description's SHA-256: {m['gas']['reported']:,d} PGU reported, {m['gas']['with_inputs']:,.0f} PGU "
               f"with the input rows")
+        print(f"   {name}'s request: the machine swapped out {m['swapped']:,d} pages during it"
+              + (": its time is not a figure to compare" if m["swapped"] else ""))
         print(f"   {name}'s tamper cases: {len(m['tamper'])} made in {m['tamper_s']:.1f} s and refused, natively and in "
               f"the guest, each with exit code 1, no public values and its message word for word ({WORK} of them the "
               f"proofs of work; a refused case shows that this change was refused, and nothing about changes that were "

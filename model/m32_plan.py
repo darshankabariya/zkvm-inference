@@ -3,6 +3,7 @@
 host at a piece of 2^28, and the GPU-hours of the run of scripts/m32-gpu.sh on one H200, projected.
 
 Run: python3 -I model/m32_plan.py [RECORD]       RECORD: default research/runs/M32-h200.md
+     python3 -I model/m32_plan.py --again         the same run again with M33's program (4. below)
 
 1. The card. The census of `tensor model-memory` (crates/tensor-host/src/memory.rs, milestone M32): the bytes of the
    card engine's buffers at each phase of a request's proof, from the request's witness made on the laptop and the
@@ -25,6 +26,13 @@ Run: python3 -I model/m32_plan.py [RECORD]       RECORD: default research/runs/M
    is named with its assumption (ASSUMED below). Projected throughout: a rented machine's times differ from one machine
    to the next, and nothing here was run on the machine the run will rent.
 
+4. The same run again, with the program M33 recorded (research/runs/M33-fix.md), projected from M32's own run: each part
+   as long as research/runs/M32-h200.md timed it (its lines `== TIME title`, its machine's line MACHINE), without
+   M27's build, which is not made again, and with GPT-2 124M's try in 32-bit floats made as the benchmark serves (its
+   pinned image of vLLM and its four flags), where M32's stopped before any reply was timed (AGAIN_ASSUMED below).
+   M33's program adds three searches of a few hundredths of a second to a proof on the laptop's CPU (M33's record):
+   not counted.
+
 Grades (README.md): the census's lines and M27's are measured; every sum, ratio, margin and peak here derived; the
 GPU-hours projected, on the assumptions named. No security claim. Gemma 3 270M is Google's model, released under the
 Gemma Terms of Use (https://ai.google.dev/gemma/terms); Llama 3.2 1B is Meta's model, released under Meta's Llama 3.2
@@ -34,6 +42,7 @@ import datetime
 import importlib.util
 import os
 import re
+import shlex
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -73,6 +82,18 @@ UPLOAD_OTHER_BYTES = 2 * 152_084_480 + 536_223_056 + 2_471_645_608 + 50_000_000 
 # Llama 3.2 1B, research/runs/M29-gemma3.md for Gemma 3 270M.
 ROOTS = {"gpt2": ("M30-llama3.md", 128057104), "gemma3": ("M29-gemma3.md", 273120524),
          "llama3": ("M30-llama3.md", 1239057356)}
+# The run again with M33's program (4. above): what M32's run did not measure.
+AGAIN_ASSUMED = {
+    "float32_setup": 1.0,     # the benchmark's pinned image of vLLM set up beside M32's: M32's serving's set-up, times this
+    "float32_factor": 2.0,    # GPT-2 124M served in 32-bit floats, at M32's two levels, over M32's serving in bfloat16
+                              # on the same card: ASSUMED["serving_factor"]["gpt2-float32"], as before M32
+}
+# Where each part of M32's run begins: the first line `== TIME TITLE` of its record whose title starts so.
+AGAIN_MARKS = (("gpt2", "GPT-2 124M, this commit's build"), ("gpt2-m27", "GPT-2 124M, M27's build"),
+               ("setup", "the serving's set-up"), ("gpt2-float32", "gpt2-float32 served"),
+               ("gpt2-bfloat16", "gpt2-bfloat16 served"), ("gemma3", "gemma3: the files"),
+               ("gemma3-served", "gemma3 served"), ("llama3", "llama3: the files"),
+               ("llama3-served", "llama3 served"), ("end", "the end"))
 # Gemma 3 270M's serving over GPT-2 124M's at 512 + 512 tokens, both in bfloat16 with vLLM 0.11.0, on M12's third
 # machine, an L40S (research/runs/M12-full-requests.md, its sections 13 and 14): the sum of the two levels' mean walls.
 SERVING_RATIO = ("M12-full-requests.md", "### 13. The serving run of GPT-2 124M on the same machine",
@@ -329,7 +350,78 @@ def gpu_hours(c, base, laptop_roots, ratio):
     return steps, stop
 
 
+def m32_marks(path):
+    """({part: when it began}, (created, released)) of the run of research/runs/M32-h200.md and of its machine."""
+    marks, machine = {}, None
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            m = re.match(r"^== (\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ) (.+)$", line)
+            if m:
+                for part, title in AGAIN_MARKS:
+                    if part not in marks and m.group(2).startswith(title):
+                        marks[part] = stamp(m.group(1))
+            if line.startswith("MACHINE ") and line.rstrip().endswith(" run=m32-h200"):
+                kv = dict(x.split("=", 1) for x in shlex.split(line)[1:])
+                machine = (stamp(kv["created"]), stamp(kv["released"]))
+    missing = [part for part, _ in AGAIN_MARKS if part not in marks]
+    if missing or machine is None:
+        sys.exit(f"{path}: not M32's run: no line of {', '.join(missing) or 'its machine'}")
+    times = [machine[0]] + [marks[part] for part, _ in AGAIN_MARKS] + [machine[1]]
+    if times != sorted(times):
+        sys.exit(f"{path}: the parts of M32's run are not in their order")
+    return marks, machine
+
+
+def again(path):
+    """[(model, step, seconds, whence)] of the run again with M33's program, projected from M32's run, in its order;
+    and what M32 ran that is not made again, [(step, seconds)]."""
+    marks, (created, released) = m32_marks(path)
+    a = AGAIN_ASSUMED
+
+    def took(p, q):
+        return (marks[q] - marks[p]).total_seconds()
+
+    setup, bf16 = took("setup", "gpt2-float32"), took("gpt2-bfloat16", "gemma3")
+    steps = [("machine", "made and checked, the uploads, the inputs", (marks["gpt2"] - created).total_seconds(), "M32's"),
+             ("gpt2", "scripts/m20-gpu.sh with the program to prove, R, 16 + 16 tokens", took("gpt2", "gpt2-m27"),
+              "M32's"),
+             ("machine", "the serving's set-up", setup, "M32's"),
+             ("gpt2", "the benchmark's image of vLLM set up", setup * a["float32_setup"],
+              f"M32's set-up, times ASSUMED float32_setup {a['float32_setup']}"),
+             ("gpt2", "served in float32 with the benchmark's four flags", bf16 * a["float32_factor"],
+              f"M32's serving in bfloat16, {bf16 / 60:.1f} min, times ASSUMED float32_factor {a['float32_factor']}"),
+             ("gpt2", "served in bfloat16", bf16, "M32's"),
+             ("gemma3", "R, 16 + 16 tokens, the full request, SP1's proof and its verifier", took("gemma3", "gemma3-served"),
+              "M32's"),
+             ("gemma3", "served in bfloat16", took("gemma3-served", "llama3"), "M32's"),
+             ("llama3", "R, 16 + 16 tokens, the full request, SP1's proof and its verifier", took("llama3", "llama3-served"),
+              "M32's"),
+             ("llama3", "served in bfloat16", took("llama3-served", "end"), "M32's"),
+             ("machine", "the results copied, the machine deleted", (released - marks["end"]).total_seconds(), "M32's")]
+    dropped = [("M27's build, scripts/m20-gpu.sh at commit a7ec9be", took("gpt2-m27", "setup")),
+               ("GPT-2 124M's try in float32 with vLLM 0.11.0, stopped before any reply", took("gpt2-float32", "gpt2-bfloat16"))]
+    return steps, dropped
+
+
+def main_again(path):
+    steps, dropped = again(path)
+    print(f"== The GPU-hours of M32's run again with M33's program, on one H200 (projected from M32's own run, "
+          f"{os.path.relpath(path, ROOT)})")
+    total, per = 0.0, {}
+    for key, name, sec, why in steps:
+        total += sec
+        per[key] = per.get(key, 0) + sec
+        print(f"{sec / 60:7.1f} min  {key}: {name}  ({why})")
+    print("not made again: " + "; ".join(f"{name}, {sec / 60:.1f} min" for name, sec in dropped))
+    print(f"\nTOTAL {total / 3600:.2f} GPU-hours ({total / 60:.0f} min), projected; by part: " +
+          ", ".join(f"{k} {v / 3600:.2f}" for k, v in per.items()))
+    return 0
+
+
 def main(argv):
+    if "--again" in argv:
+        rest = [a for a in argv[1:] if a != "--again"]
+        return main_again(rest[0] if rest else RECORD)
     path = argv[1] if len(argv) > 1 else RECORD
     c = census(path)
     base = m27()

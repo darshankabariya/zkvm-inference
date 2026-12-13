@@ -1850,3 +1850,74 @@ the same machine, vLLM untuned, and GPT-2 124M's 4,787 times the benchmark's ser
 1B's request took 3.092 times GPT-2 124M's and its reply 1.196 times as long to serve: on this card the proof grows
 with the model and serving hardly does, which is why its multiple is the largest. GPT-2 124M could not be served in
 32-bit floats there (torch's compiler stopped under vLLM 0.11.0), so every multiple of M32 is over bfloat16.
+
+## 16. Milestone M33: the whole request's draws and proofs of work
+
+On 13 Dec 2026 build B's soundness terms were listed, as the program M30 recorded runs them
+([`../research/soundness-terms-build-b.md`](../research/soundness-terms-build-b.md)): each error term of the tensor
+proof of a whole request, on the formulas the Ethereum Foundation's soundcalc uses, each conjectured as a bound of
+this protocol. Five were weaker than 2^-100 for each of the three models: the queries of each of the two openings,
+the lookups' fingerprint, and the combination of the columns in each opening, which the way the challenges were drawn
+(review F6) pushed under 100. That note's section 7 names what changes all five: a proof of work of 16 bits before
+each opening's queries, or 241 queries; a proof of work before the lookups' challenges; and each coordinate of a
+challenge drawn from three KoalaBear words. Milestone M33 measured the two ways for the queries and built the first,
+on the laptop, 0 GPU-hours. No security claim: the terms are conjectured, and no argument for the protocol as
+composed is written (roadmap item 5).
+
+### What was built
+
+- **The draws** (`crates/tensor/model/src/draw.rs`). Each coordinate of a challenge is w0 + q w1 + q^2 w2 reduced
+  modulo p, from three words of one squeeze of the transcript, where it was two words packed as w0 2^32 + w1; every
+  draw of the whole request's verifier goes through it. The slice's and the block's verifiers keep
+  `crates/tensor/verify`'s draws, and their programs are those of M15's and M17's records.
+- **The proofs of work** (`draw.rs`, `grind`). The prover finds the first nonce from 0 whose squeeze has the low 16
+  bits of its first word zero; the verifier reads the nonce and checks it. One stands just before the lookups'
+  challenges `gamma`, `delta` and `eps` (`verify.rs`), one just before each opening's query positions
+  (`crates/tensor/model/src/opening.rs`, the slice's opening with the whole request's draws). The search is the same
+  in the CPU prover and the card's passes (`crates/tensor-card`), and it is deterministic, so a proof is the same
+  bytes from one run to the next.
+- **The proof's version** is 7; a proof of an earlier version is refused.
+- **Three tamper cases**, one for each proof of work, each refused for its reason in `draw.rs`: GPT-2 124M's cases
+  are now 53, Gemma 3 270M's 58 and Llama 3.2 1B's 56 on the synthetic models (`crates/tensor/model-prove/tests/`).
+- **The recorded program**, made again: 1,609,104 bytes, SHA-256 `cfcd7e44…6052`, key `0x0010a84d…f3d3`
+  (`crates/tensor-model-verifier/program.txt`). The verifier of `main` refuses M30's proofs, M32's among them, as
+  another program's; they verify at commit `61a87bc`.
+
+### What it cost (`research/runs/M33-fix.md`, `python3 -I model/m33_fix.py`)
+
+GPT-2 124M's request of 16 + 16 tokens at a piece of 2^22 on the laptop's CPU, three times with each build, the
+builds in turn (measured; the medians and ratios derived):
+
+| GPT-2 124M, 16 + 16 tokens at 2^22 | M30's build | M33's build | 241 queries, not kept |
+|---|---|---|---|
+| `request_s`, the median of three | 46.943 s | 46.936 s | 46.504 s |
+| The proof | 5,252,896 bytes, M30's file | 5,252,920 bytes | 6,045,736 bytes |
+| The guest's gas, SP1's report | 116,753,996 PGU | 117,154,829 PGU | 122,026,342 PGU |
+| Over M30's build: time, size, gas | | 0.9999, 1.0000, 1.0034 | 0.9906, 1.1509, 1.0452 |
+
+- **The stop rule is met**: M33's build stays within 5 % of M30's in time and in the guest's gas.
+- **The proofs of work cost less than 241 queries** in the proof's size and the guest's gas: 241 queries add 792,816
+  bytes to the proof and 4,871,513 PGU (4.16 %) to the guest, and take 0.432 s less of the median time (derived). So
+  the proofs of work were built, as the plan said unless the queries cost less overall.
+- **The searches**: the three nonces of GPT-2 124M's proof are 89,015, 52,882 and 69,672, 211,572 permutations
+  searched in order, where 2^16 = 65,536 are expected each; 0.016 to 0.017 s a proof, at most 0.04 % of its proving
+  time.
+- **Gemma 3 270M and Llama 3.2 1B**: with M33's build, each one request of 16 + 16 tokens at 2^22: Gemma 3 270M's
+  proved in 93.557 s, the machine swapping during it (so no time to compare), and Llama 3.2 1B's in 205.148 s; each
+  verified natively and in SP1's executor (198,418,069 and 158,703,173 PGU reported), and their 57 and 56 tamper
+  cases refused, natively and in the guest, each for its reason. Gemma 3 270M's 58th case, the window's, needs a
+  request longer than its window.
+- **The exit test of the whole request** with M33's program (`research/runs/M33-general.md`): passed, exit code 0, in
+  3,253 s: GPT-2 124M's full request of 512 + 512 tokens at a piece of 2^25 proved on the laptop's CPU in 2,037.4 s,
+  94.2 times the control (derived), its proof 9,638,792 bytes, verified natively and in SP1's executor for 240,764,367
+  PGU reported, 254,144,346 PGU with the input rows, in the form of one tree a lookup argument at a piece of 2^25; the
+  53 tamper cases refused, natively and in the guest, four of them now at the lookups' proof of work, which the
+  verifier checks before those challenges (measured).
+
+### What it does not show
+
+- **No proof of M33's program on a card.** Its full requests need a GPU: a stated cost in GPU-hours and the
+  maintainer's decision. M32's proofs are of M30's program.
+- **No security claim.** The terms are conjectured; a refused tamper case shows that this change was refused, and
+  nothing about changes that were not tried. The gas is SP1's executor's estimate, not a proving time, and the CPU
+  prover's times predict no GPU.

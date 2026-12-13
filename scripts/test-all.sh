@@ -178,7 +178,7 @@ step "8/22 the guest in SP1's executor, in mode plain and in mode checked, equal
 python3 -I model/guest_loops.py >/dev/null
 echo "ok: model/guest_loops.py reads the guest's disassembly"
 
-step "9/22 the verifier on files that are no proofs and on forged ones, and its comparison of claims; build B's verifier, the same, with its comparison of the model's description; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/m12_proofs.py on a made-up record; model/m13_precompile.py, model/m14_verifier.py and model/m15_slice.py on a made-up record and on their records; model/stage4_b.py, its bounds, gadgets, counts and estimate; model/m28_general.py, model/m29_gemma3.py and model/m30_llama3.py on changed copies of their records; model/serving.py on made-up lines and the serving scripts; model/fidelity_gate.py on rows made up here and on its record; the tracked guest programs against program.txt (crates/verifier, tests/m5, tests/m13, tests/m14, tests/stage4, tests/serving, tests/fidelity, tests/programs)"
+step "9/22 the verifier on files that are no proofs and on forged ones, and its comparison of claims; build B's verifier, the same, with its comparison of the model's description; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/m12_proofs.py on a made-up record; model/m13_precompile.py, model/m14_verifier.py and model/m15_slice.py on a made-up record and on their records; model/stage4_b.py, its bounds, gadgets, counts and estimate; model/m28_general.py, model/m29_gemma3.py, model/m30_llama3.py and model/m33_fix.py on changed copies of their records; model/serving.py on made-up lines and the serving scripts; model/fidelity_gate.py on rows made up here and on its record; the tracked guest programs against program.txt (crates/verifier, tests/m5, tests/m13, tests/m14, tests/stage4, tests/serving, tests/fidelity, tests/programs)"
 (cd crates/verifier && cargo test --release)
 # The second verifier (milestone M10) is the same sources, by symbolic links, built with the program
 # file of the second guest: the same tests must pass in it.
@@ -201,6 +201,7 @@ python3 -I tests/stage4/test_m24_guest.py
 python3 -I tests/stage4/test_m28_general.py
 python3 -I tests/stage4/test_m29_gemma3.py
 python3 -I tests/stage4/test_m30_llama3.py
+python3 -I tests/stage4/test_m33_fix.py
 python3 -I tests/stage4/test_item14_plan.py
 python3 -I tests/serving/test_serving.py
 python3 -I tests/fidelity/test_fidelity_gate.py
