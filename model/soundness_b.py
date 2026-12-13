@@ -6,8 +6,9 @@ would give it (research/soundness-terms-build-b.md, which quotes this script's o
 Run: python3 -I model/soundness_b.py [NOTE]            NOTE: default research/soundness-terms-build-b.md
      python3 -I model/soundness_b.py --check [NOTE]    fails if the note's copy of the output is not this output
 
-The counts are the note's section `## 10. The census`: one line `RESULT census` a model, from a program that reads the
-model's description and the repository's crates (the note gives its source). The parameters are read from the code:
+The counts are the note's section `## 10. The census`: one line `RESULT census` a model at each number of exceptions a
+proof may name, 2^0 to 2^20, from a program that reads the model's description and the repository's crates (the note
+gives its source); each term is taken at its largest over the numbers. The parameters are read from the code:
 the number of queries (crates/tensor/verify/src/layout.rs), the largest number of exceptions a proof may name
 (crates/tensor/model/src/verify.rs), the largest piece (crates/tensor/model/src/circuit.rs), the small table's width
 (crates/tensor/full/src/small.rs).
@@ -99,24 +100,50 @@ def section(text, heading):
     return out
 
 
-def census(note):
-    rows = {}
+def census_lines(note):
+    """Every line of the census: {model: {log_e: counts}}, one line at each number of exceptions a proof may name."""
+    out = {}
     for line in section(open(note).read(), CENSUS):
         if line.startswith("RESULT census "):
             kv = dict(x.split("=", 1) for x in line.split()[2:])
             key = os.path.basename(kv["description"]).rsplit(".", 1)[0]
-            rows[key] = {k: (v if k == "description" else int(v)) for k, v in kv.items()}
+            c = {k: (v if k == "description" else int(v)) for k, v in kv.items()}
+            if c["log_e"] in out.setdefault(key, {}):
+                sys.exit("soundness_b: the census has two lines for %s at 2^%d exceptions" % (key, c["log_e"]))
+            out[key][c["log_e"]] = c
     for key, _ in MODELS:
-        if key not in rows:
-            sys.exit("soundness_b: the census has no line for %s" % key)
-        c = rows[key]
-        if c["T"] != 1024 or c["log_r"] != 9:
-            sys.exit("soundness_b: the census of %s is not of 512 + 512 tokens" % key)
-        if c["log_e"] != MAX_LOG_E:
-            sys.exit("soundness_b: the census of %s is not at the most exceptions a proof may name" % key)
-        if any(int(k.split("_")[1]) > PIECE_MAX for k in c if k.startswith("args_")):
-            sys.exit("soundness_b: the census of %s has a piece above the largest" % key)
-    return rows
+        if sorted(out.get(key, {})) != list(range(MAX_LOG_E + 1)):
+            sys.exit("soundness_b: the census of %s is not at each number of exceptions a proof may name, 2^0 to 2^%d"
+                     % (key, MAX_LOG_E))
+        for c in out[key].values():
+            if c["T"] != 1024 or c["log_r"] != 9:
+                sys.exit("soundness_b: the census of %s is not of 512 + 512 tokens" % key)
+            if any(int(k.split("_")[1]) > PIECE_MAX for k in c if k.startswith("args_")):
+                sys.exit("soundness_b: the census of %s has a piece above the largest" % key)
+    return out
+
+
+def census(note):
+    """The census at the most exceptions a proof may name, 2^MAX_LOG_E: {model: counts}."""
+    return {key: by_e[MAX_LOG_E] for key, by_e in census_lines(note).items()}
+
+
+def worst(by_e, **kw):
+    """Each term at its largest over the numbers of exceptions a proof may name, [(name, formula, error)]: a proof
+    names its own number (crates/tensor/model/src/verify.rs), so the terms must hold at each."""
+    each = [terms(by_e[e], **kw) for e in sorted(by_e)]
+    return [(name, formula, max(t[i][2] for t in each)) for i, (name, formula, _) in enumerate(each[0])]
+
+
+def elsewhere(by_e, **kw):
+    """The terms whose largest value is not at the most exceptions: [(name, log_e)]."""
+    each = {e: terms(c, **kw) for e, c in by_e.items()}
+    out = []
+    for i, (name, _, _) in enumerate(each[MAX_LOG_E]):
+        top = max(t[i][2] for t in each.values())
+        if each[MAX_LOG_E][i][2] < top:
+            out.append((name, min(e for e, t in each.items() if t[i][2] == top)))
+    return out
 
 
 # How a challenge is drawn, as the largest probability of one value of it.
@@ -195,7 +222,8 @@ def term_table(w, table, formulas):
 
 
 def report(note):
-    rows = census(note)
+    sweep = census_lines(note)
+    rows = {key: by_e[MAX_LOG_E] for key, by_e in sweep.items()}
     lines = []
     w = lines.append
     w("Parameters read from the code: %d queries, at most 2^%d exceptions, pieces up to 2^%d, small table %d wide."
@@ -206,10 +234,14 @@ def report(note):
       % (math.ceil(84 / log2(4 / 3)), math.ceil(100 / log2(4 / 3))))
     w("A digest of the trees and the transcript's capacity: eight KoalaBear words, %.1f bits." % (8 * log2(Q)))
     w("The positions' bias (1 + 1/(3q))^t costs the queries' term %.1e bit." % (QUERIES * log2(1 + 1 / (3 * Q))))
+    moved = sorted({(name, e) for key, _ in MODELS for kw in [o[1] for o in OPTIONS] for name, e in elsewhere(sweep[key], **kw)})
+    w("Each term is taken at its largest over the exceptions a proof may name, 2^0 to 2^%d (a census line at each): %s."
+      % (MAX_LOG_E, "at 2^%d for every term, model and way" % MAX_LOG_E if not moved
+         else "; ".join("%s at 2^%d" % m for m in moved)))
     w("")
     w("Each term as t in 2^-t, as recorded (no grinding, %d queries, today's draw):" % QUERIES)
     w("")
-    table = [terms(rows[key], mu_packed()) for key, _ in MODELS]
+    table = [worst(sweep[key], mu=mu_packed()) for key, _ in MODELS]
     term_table(w, table, True)
     w("")
     for (key, name), t in zip(MODELS, table):
@@ -222,7 +254,7 @@ def report(note):
     w("| Way | " + " | ".join(name for _, name in MODELS) + " | Terms under 100 |")
     w("|---|" + "---:|" * len(MODELS) + "---|")
     for label, kw in OPTIONS:
-        ts = [terms(rows[key], **kw) for key, _ in MODELS]
+        ts = [worst(sweep[key], **kw) for key, _ in MODELS]
         under = sorted({x[0] for t in ts for x in t if -log2(x[2]) < 100}, key=lambda s: [x[0] for x in ts[0]].index(s))
         w("| %s | %s | %s |" % (label, " | ".join("%.2f" % min(-log2(x[2]) for x in t) for t in ts),
                                 "; ".join(under) if under else "none"))
@@ -230,7 +262,7 @@ def report(note):
     w("Each term with the three changes together (16 bits before each opening's queries, 16 before the lookups'")
     w("challenges, three words a coordinate):")
     w("")
-    fixed = [terms(rows[key], **OPTIONS[4][1]) for key, _ in MODELS]
+    fixed = [worst(sweep[key], **OPTIONS[4][1]) for key, _ in MODELS]
     term_table(w, fixed, False)
     w("")
     for (key, name), t in zip(MODELS, fixed):
@@ -238,7 +270,7 @@ def report(note):
         rest = max((x for x in t if not x[0].endswith("queries")), key=lambda x: x[2])
         w("%s: the largest is %s, 2^-%.2f; besides the queries, %s, 2^-%.2f." % (name, low[0], -log2(low[2]), rest[0], -log2(rest[2])))
     w("")
-    w("Counts behind the terms:")
+    w("Counts behind the terms, at 2^%d exceptions:" % MAX_LOG_E)
     w("")
     w("| Count | " + " | ".join(name for _, name in MODELS) + " |")
     w("|---|" + "---:|" * len(MODELS))

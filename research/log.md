@@ -3972,9 +3972,19 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
   lookups' fingerprint, 2^-91.65, 2^-91.38 and 2^-90.07; the columns' combination of each opening, 2^-97.63 to
   2^-99.37, under 100 because a challenge is drawn on q^4 of the p^2 values (review F6). Grinding before the queries,
   or 241 queries, mends only the first; with 16 bits before each opening's queries, 16 before the lookups'
-  challenges and three words a coordinate of a challenge, the smallest term is 2^-100.25 for every model (derived).
+  challenges and three words a coordinate of a challenge, the largest term is 2^-100.25 for every model (derived).
   Every term is conjectured as a bound of this protocol: no proof of it has been written, and the step to a proof
-  file rests on the random-oracle model. SP1's own part, its 100-bit target with 16 bits of grinding, is asserted.
-- **The benchmark's rules** (`STANDARD.md` at `b1522422`): a conjectured bound with a term under 100 grades Integrity
-  Not met; with every term at 100 or more, Partly met. A stated bound does not move the row's position (section 9).
+  file rests on one idealised model, SHA-256 a random oracle and SP1's Poseidon2 permutation a random permutation,
+  against a classical prover. SP1's own part is asserted: its code sets its queries for a target of 100 bits, with
+  16 bits of grinding, and states no figure for its other rounds.
+- **The benchmark's rules** (`STANDARD.md` at `b1522422`): the bound read is the one for the verifier the row runs; a
+  conjectured bound with a term under 100 grades Integrity Not met; with every term at 100 or more, Partly met at
+  best, naming each failing condition. A stated bound does not move the row's position (section 9).
+- **After an outside reading** (the same day: a reader in a fresh context, given the note, the script and the code,
+  not the reasoning behind them): the zero-checks' formula printed in full; the largest term named as such; the basis
+  without "proved"; one idealised model for the step to a proof file, against a classical prover; SP1's target as its
+  code uses it, to set its queries; the benchmark's facts quoted in full and the grade made conditional on the
+  verifier the row runs; the models' licences. The census was made again at each number of exceptions a proof may
+  name, 2^0 to 2^20, at the same commit, and each term is taken at its largest over them: for every term, model and
+  way, that is at 2^20, so no term changed.
 
