@@ -5,6 +5,17 @@ all, milestone by milestone.
 
 ## Not released: after v0.2.0
 
+- **Every challenge from three words, and proofs of work of 16 bits** (milestone M33, 13 Dec 2026; `RESULTS.md`,
+  milestone M33; `docs/07-stage4-build-b.md`, section 16). After `research/soundness-terms-build-b.md` listed the
+  tensor proof's error terms, on formulas that are conjectured for this protocol, each coordinate of a challenge of
+  the whole request is drawn from three words of the transcript, where it was two, and a proof of work of 16 bits
+  stands before the lookups' challenges and before each opening's queries, in the verifier, the CPU prover and the
+  card's passes. The proof's version is 7, with three tamper cases more for each model (53, 58 and 56). The guest
+  program is recorded again: the verifier of `main` refuses the proofs of M30's program, M32's among them, which
+  verify at commit `61a87bc`. On the laptop's CPU, GPT-2 124M's request of 16 + 16 tokens took 0.9999 times the build
+  before's time and its guest 1.0034 times the gas, where 241 queries in place of the proofs of work took 1.1509 times
+  the proof's size and 1.0452 times the gas (derived); the exit test of the whole request passed. No proof of this
+  program on a card yet; no security claim.
 - **What a proof of build B rests on** (13 Dec 2026; `SECURITY.md`). A section that says it: two hash functions taken
   as ideal, SHA-256 as a random oracle and SP1's Poseidon2 permutation as a random permutation; the proximity of
   Reed-Solomon codes in the unique-decoding regime; no trusted setup, since no Groth16 or PLONK wrap is used. Anyone
