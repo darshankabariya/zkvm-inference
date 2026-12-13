@@ -4013,6 +4013,20 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
   swapped out 14,700 pages, so its time is no figure to compare. `model/m33_fix.py` was changed while the run went on,
   before its last step: it reports a swap during Gemma 3 270M's or Llama 3.2 1B's request, where it refused it; GPT-2
   124M's nine timed runs swapped nothing, and the rule for them is unchanged.
+- **The laptop's full test.** `scripts/test-all.sh` in its full form, last recorded as passed at M7 (24 Nov 2026),
+  stopped three times on checks of build A's exit tests that had not followed changes made before M33: the M2, M3 and
+  M7 exit tests read the line `RESULT` as it was before M12, which added `requests=1` at its end (`25acaff`); the M4
+  exit test's control looked for its program's run in the records of M3 and M7, and the program of `crates/verifier`
+  since M12 has its runs in M12's record, whose cycles and gas the control executed to the last digit (`8834707`); the
+  M10 exit test read one of the two forms in which `scripts/m10-setup.sh` pins the model's files since M11, and with
+  Google's own files, which this laptop has had since 11 Dec 2026, it found Google's `tokenizer.json` not pinned
+  although its SHA-256 is the one pinned (`727c228`). Each check still refuses what it refused before; no program,
+  record or figure changed. Steps 1 to 16 then passed in one run at `8834707`, and steps 17 to 22, run as the script
+  runs them, at `727c228`, which changes the M10 exit test only. In that run the M19 exit test proved and verified
+  GPT-2 124M's full request and refused its 53 tamper cases, but `model/m19_full.py` refused the run: the machine
+  swapped out 31,014 pages during the full request, the laptop's other programs open. Run again alone at the same
+  commit, it passed with nothing swapped out; that run is a test, not a record (the exit test's record is
+  `research/runs/M33-general.md`).
 - **GPU-hours**: 0. For the proofs of this program on a card (item 4, which waits for the maintainer's go), `python3
   -I model/m32_plan.py --again` projects M32's run again from its own steps, without M27's build and with GPT-2 124M's
   try in 32-bit floats assumed: 1.89 GPU-hours, of which GPT-2 124M 0.94, Gemma 3 270M 0.26, Llama 3.2 1B 0.27 and the
