@@ -28,8 +28,9 @@
 #   6. the cases on GPT-2 124M natively, which takes seconds and names each reason, and a small
 #      seeded sample of changed hints, natively;
 #   7. the exit test proper: every case on GPT-2 124M in the guest, cheapest first;
-#   8. counts the cases per clause of the exit test, compares the control with the record of
-#      milestone M3, and prints the figures model/m4_tamper.py derives from the lines above.
+#   8. counts the cases per clause of the exit test, compares the control with the record of its
+#      program (milestone M3's, M7's or M12's: crates/verifier's program since M12 is in the record
+#      of M12), and prints the figures model/m4_tamper.py derives from the lines above.
 # A case that does not end as expected stops the script with a non-zero exit code. Output is
 # scrubbed of this machine's paths so it can be saved.
 set -euo pipefail

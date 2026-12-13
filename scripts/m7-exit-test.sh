@@ -78,14 +78,14 @@ for size in 16x16 512x512; do
   grep -q '^reply is the greedy reply: yes$' "$OUT/native-$size.txt" || fail "the reply is not the greedy reply"
   grep -q '^guest: exit code 0,' "$OUT/guest-$size.txt" || fail "the guest did not end with exit code 0"
   grep -q '^committed: mode 1 ' "$OUT/guest-$size.txt" || fail "the guest did not commit mode checked"
-  grep -q '^RESULT execute mode=checked .* checks_passed=5$' "$OUT/guest-$size.txt" || fail "not every check passed"
+  grep -q '^RESULT execute mode=checked .* checks_passed=5 requests=1$' "$OUT/guest-$size.txt" || fail "not every check passed"
   echo "IDENTICAL: the native logits have the SHA-256 that the record of milestone M3 has for this request, $recorded, and the guest's digest of its logits is the native one, $guest" | out
   echo "ACCEPTED: the guest ran to its end in mode checked: the hints have the length the request implies, their digest is the native one, every check passed, every hint was used, and every reply token is the top token of the logits before it" | out
 done
 
 say "Clause 2: mode plain on 16 + 16 still agrees with the native forward pass"
 run "$TIME$SP1 execute --weights $W --request tests/requests/gpt2-16x16.txt 2>&1 | grep -E 'RESULT|MISMATCH|check:|guest|committed:|native|maximum resident|peak memory footprint| real ' | tee $OUT/plain-16x16.txt"
-grep -q '^RESULT execute mode=plain .* checks_passed=3$' "$OUT/plain-16x16.txt" || fail "mode plain does not agree with native"
+grep -q '^RESULT execute mode=plain .* checks_passed=3 requests=1$' "$OUT/plain-16x16.txt" || fail "mode plain does not agree with native"
 grep -q '^guest: exit code 0,' "$OUT/plain-16x16.txt" || fail "mode plain did not end with exit code 0"
 echo "IDENTICAL: in mode plain the guest commits the native digest of the logits, and accepts the greedy reply" | out
 
