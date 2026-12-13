@@ -113,7 +113,7 @@ say "Inputs: the model's files, the weights file, the tracked token ids"
 run "(cd $G && shasum -a 256 model.safetensors tokenizer.model ref/config.json tokenizer.json)"
 run "grep -c -E '^(model.safetensors|tokenizer.model|config.json|tokenizer.json) ' scripts/m10-setup.sh"
 for name in model.safetensors tokenizer.model tokenizer.json; do
-  grep -q "^$name [0-9]* $(sha256_of "$G/$name")\$" scripts/m10-setup.sh ||
+  grep -q -E "^$name [0-9]+ (sha256 )?$(sha256_of "$G/$name")\$" scripts/m10-setup.sh ||
     { echo "MISMATCH: $G/$name is not the file that scripts/m10-setup.sh pins" | out; exit 1; }
 done
 grep -q "^GOOGLE_CONFIG_SHA256=$(sha256_of "$G/ref/config.json")\$" scripts/m10-setup.sh ||
