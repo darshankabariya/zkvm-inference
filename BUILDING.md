@@ -5,7 +5,7 @@ short overview is [`README.md`](README.md); every measured table is in [`RESULTS
 operator would run is in [`INTEGRATION.md`](INTEGRATION.md), and how a model is added in
 [`ADDING-A-MODEL.md`](ADDING-A-MODEL.md). Until 24 Nov 2026 these sections were part of `README.md`; they were
 moved here unchanged, so records written before that date that cite `README.md`, "Set up" or "Set up, M5", mean
-the sections of those names below. The work was done in numbered milestones, M0 to M30, and this file and the
+the sections of those names below. The work was done in numbered milestones, M0 to M34, and this file and the
 records name them; the table of milestones is at the end of `RESULTS.md`.
 
 The fastest thing to try needs none of the set-up below: `scripts/verify-release.sh` verifies two real proofs
@@ -437,8 +437,9 @@ the claim. No security claim follows.
 
 **Build B's proof.** The release `v0.2.0` is to carry one more proof (`release/v0.2.0/NOTES.md`): SP1's compressed
 proof that build B's guest verified a tensor proof of GPT-2 124M's full request, the same request of 512 + 512 tokens,
-made on one H200 in milestone M27 (`research/runs/M27-h200.md`). That release is not made yet. Until it is, there is
-no tag `v0.2.0` and the proof cannot be downloaded; the commands below are for then.
+made on one H200 in milestone M34 (`research/runs/M34-h200.md`) with the program recorded on 13 Dec 2026. That release
+is not made yet. Until it is, there is no tag `v0.2.0` and the proof cannot be downloaded; the commands below are for
+then.
 
 ```
 git checkout v0.2.0
@@ -446,16 +447,17 @@ scripts/verify-release-b.sh          # needs Rust, Python 3 and curl; no GPU, no
 ```
 
 It takes the file from the ignored `out/release-v0.2.0/` or downloads it, holds it to `release/v0.2.0/SHA256SUMS`,
-builds `crates/tensor-model-verifier`, verifies the proof against the tracked request and the root `R` of the weights
-that the repository records, and requires eight changed copies to be refused, each for its reason. Its last line is
-`BUILD B'S PROOF VERIFIED, 8 CHANGED CASES REFUSED`. The verifier compares the public values in order: the claim,
-then `C`, 32 bytes, which it reports, then GPT-2 124M's nine sizes, which the proof does not tie to `R` and which a
-reader must compare (`SPEC-0001`, section 10). The tag `v0.2.0` belongs at commit `a7ec9be`, where M27's program is
-recorded: since milestone M28 (11 Dec 2026) build B's guest reads the model's description in place of the sizes, and
-the verifier of `main` refuses M27's proof as another program's. On the development laptop, an Apple M4 Pro, the
-verifier took 0.36 s and 0.48 s on the proof in its first run after a build, and 0.03 s in the runs after (measured;
-`research/log.md`, 9 Dec 2026). A copy of the file put into `out/release-v0.2.0/` under the release's name is taken from
-there.
+builds `crates/tensor-model-verifier`, verifies the proof against the tracked request, the root `R` of the weights
+that the repository records and GPT-2 124M's description, and requires nine changed cases to be refused, each for its
+reason: changed copies of the proof and of the request, the proof with another `R`, and the proof read against
+another model's description. Its last line is `BUILD B'S PROOF VERIFIED, 9 CHANGED CASES REFUSED`. The verifier
+compares the public values in order: the claim, then `C`, 32 bytes, which it reports, then the SHA-256 of the model's
+description, which the proof does not tie to `R` and which a reader must compare (`SPEC-0001`, section 10). Until 13
+Dec 2026 the draft named M27's proof, of the program recorded on 9 Dec 2026, whose public values end with GPT-2 124M's
+nine sizes: the verifier of `main` refuses it as another program's, and it verifies at commit `a7ec9be` with that
+commit's script. On the development laptop, an Apple M4 Pro, the verifier took 0.03 s of wall clock on M34's proof in
+each of three runs after its first (measured; `research/runs/M34-h200.md`). A copy of the file put into
+`out/release-v0.2.0/` under the release's name is taken from there.
 
 ### Set up, M5
 
@@ -632,6 +634,29 @@ verifier, and the model served. It writes `m32-gpu.log`, and after each step `m3
 while a measured step runs. The record is `research/runs/M32-h200.md`; `python3 -I model/m32_h200.py` derives its
 figures and refuses a record whose figures do not hold together.
 
+**GPT-2 124M alone on one H200 (milestone M34).** `scripts/m34-gpu.sh` is M32's run for GPT-2 124M alone, with the
+program recorded on `main` (M33's), without M27's build and the two other models, and with GPT-2 124M served in 32-bit
+floats the way of the inference-proofs benchmark (its `STANDARD.md`, section 4.5: vLLM 0.32.0's image by its digest,
+the engine's defaults and four options, and the ladder of concurrency that `scripts/serve-ladder.py` serves). **On this
+machine**, `scripts/m20-bundle.sh` packs this commit's bundle, which holds both scripts, and `python3 -I
+model/m32_plan.py --m34` projects the run's GPU-hours. **On the rented H200**, after `tar xf m20-bundle.tar`:
+
+```
+cd m20-bundle && bash m34-gpu.sh
+```
+
+By default (the maintainer's choice of 13 Dec 2026) it runs this commit's `m20-gpu.sh --check gpt2`, whose card check
+runs GPT-2's three tests of `crates/tensor-card` alone (the two engine tests of GPT-2's template, and the relations of
+GPT-2's kinds) and stops before any time is taken unless each ran and passed; then it fetches GPT-2 124M's files at the
+revision of `research/runs/serving-time.md` (no token) and serves them in 32-bit floats. `--serve bfloat16,float32`
+serves in bfloat16 too, as M32 did; `--check all` runs every test of the check; `--extra --inputs DIR` commits `R` and
+proves the request of 16 + 16 tokens on the machine's CPU and with the card's passes, each the laptop's proof byte for
+byte (DIR holds that proof and its claim, with a `SHA256SUMS`). It writes `m34-gpu.log`, and after each step
+`m34-results.tar`; the file `BUSY` is there while a measured step runs. The record is `research/runs/M34-h200.md`;
+`python3 -I model/m34_h200.py` derives its figures and refuses a record whose figures do not hold together. Its
+ladder's top rung, 2,048 requests at once, did not run there: vLLM 0.32.0 takes at most 1,024 prompts in one request,
+and `scripts/serve-ladder.py` sends each batch as one.
+
 ## Build B: prove a request and check its proof
 
 Build B is built for GPT-2 124M only. Three ways in, from the cheapest; none needs the first design's set-up beyond
@@ -693,7 +718,7 @@ scripts/m30-setup.sh [1b|8b]    # milestones M30 and M31: Llama 3.2 1B (or Llama
 scripts/m30-llama3.sh BEFORE AFTER  # milestone M30: GPT-2 124M against M28's build as in M29, then Llama 3.2 1B's R, its request of 16 + 16 tokens with R's values from the mapped file, its guest and its tamper cases, and Gemma 3 270M's request with R's values from the file and laid out (research/runs/M30-llama3.md)
 scripts/m33-fix.sh BEFORE AFTER Q241  # milestone M33: GPT-2 124M's request of 16 + 16 tokens with the build before, M33's and the way of 241 queries taking turns, three times each, then Gemma 3 270M's and Llama 3.2 1B's requests, their guests and their tamper cases with M33's build (7,023 s in research/runs/M33-fix.md; BEFORE is commit 61a87bc's build, Q241 this commit's changed by `--q241`: the script's header)
 scripts/m29-gemma3.sh BEFORE AFTER [full]  # milestone M29: GPT-2 124M's request of 16 + 16 tokens with two builds of `tensor` taking turns, then Gemma 3 270M's R, its request of 16 + 16 tokens, its guest and its tamper cases, and with `full` its full request (about 44 minutes without `full` in research/runs/M29-gemma3.md, once built; BEFORE is commit 72f5df1's build, the script's comments say how; needs out/gemma3-int.bin from scripts/m10-setup.sh)
-scripts/verify-release-b.sh    # build B's proof, the asset of the release v0.2.0, not made yet ("Verify the published proofs"); run it at commit a7ec9be, where the proof's program is recorded
+scripts/verify-release-b.sh    # build B's proof of milestone M34, the asset of the release v0.2.0, not made yet ("Verify the published proofs"); run it at the tag once it is made. M27's proof, which it named until 13 Dec 2026, verifies at commit a7ec9be with that commit's script
 scripts/m5-gpu-verify.sh PROOF # part B of milestone M5: verifies a proof made on a GPU machine, and refuses changed copies
 M5_CHANGED=out/m6/gpu-changed scripts/m5-gpu-verify.sh out/m6/gpu/gpu-512x512-20261123T111732Z.proof tests/requests/gpt2-512x512.txt
                                # the exit test of milestone M6, on this machine: the proof of 512 + 512 tokens

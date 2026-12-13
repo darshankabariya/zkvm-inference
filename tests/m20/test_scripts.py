@@ -483,6 +483,50 @@ class Rehearsal(unittest.TestCase):
         self.assertIn("CHECK exit=101", results["results/check.txt"])
         self.assertNotIn("results/full.txt", results)
 
+    GPT2_TESTS = ("the_tables_passes_give_the_cpus_proof_on_gpt2_at_16_and_16",
+                  "the_tables_passes_give_the_cpus_proof_on_the_synthetic_models",
+                  "every_kind_of_gpt2_and_of_the_synthetic_models_gives_the_rusts_terms")
+
+    def test_with_check_gpt2_the_check_runs_gpt2s_tests_alone_and_says_so(self):
+        write(os.path.join(self.stand_in, "check.txt"), "".join(f"test {n} ... ok\n" for n in self.GPT2_TESTS) +
+              "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out\n")
+        code, out = self.run_gpu("--check", "gpt2")
+        self.assertEqual(code, 0, out)
+        self.assertTrue(self.last(out).startswith("M20 GPU DONE ("), out)
+        self.assertIn("the card's check: its passes against the CPU prover, word for word, on GPT-2's tests alone", out)
+        with open(os.path.join(self.stand_in, "cargo.txt")) as f:
+            self.assertEqual(f.read().split("\n")[:-1][1],
+                             "test sm_89 test --release --locked --features cuda -- on_gpt2_at_16_and_16 "
+                             "on_the_synthetic_models every_kind_of_gpt2")
+        check = [ln for ln in self.results()["results/check.txt"].splitlines() if ln.startswith("CHECK ")]
+        self.assertEqual(len(check), 1)
+        self.assertRegex(check[0], r"^CHECK exit=0 wall_s=\d+ tests=gpt2$")
+
+    def test_with_check_gpt2_a_test_that_did_not_run_stops_it_before_any_time(self):
+        write(os.path.join(self.stand_in, "check.txt"), f"test {self.GPT2_TESTS[0]} ... ok\n"
+                                                         "test result: ok. 1 passed; 0 failed; 0 ignored\n")
+        code, out = self.run_gpu("--check", "gpt2")
+        self.stopped(out, "the check on GPT-2's tests alone did not run each of them: no time is taken")
+        results = self.results()
+        self.assertIn(f"NOT RUN: {self.GPT2_TESTS[1]}", results["results/check.txt"])
+        self.assertIn("CHECK exit=99 ", results["results/check.txt"])
+        self.assertNotIn("results/full.txt", results)
+
+    def test_a_check_of_gpt2s_tests_passed_earlier_does_not_stand_for_every_test(self):
+        write(os.path.join(self.stand_in, "check.txt"), "".join(f"test {n} ... ok\n" for n in self.GPT2_TESTS))
+        code, out = self.run_gpu("--check", "gpt2", FAIL="prove")
+        self.assertNotEqual(code, 0, out)
+        code, out = self.run_gpu()
+        self.assertNotIn("the check passed in an earlier run", out)
+        with open(os.path.join(self.stand_in, "cargo.txt")) as f:
+            tests = [ln for ln in f.read().split("\n") if ln.startswith("test ")]
+        self.assertEqual(tests[-1], "test sm_89 test --release --locked --features cuda")
+
+    def test_check_takes_gpt2_or_all(self):
+        code, out = self.run_gpu("--check", "gemma3")
+        self.assertEqual(code, 2, out)
+        self.assertIn("--check takes gpt2 (or all, the default)", out)
+
     def test_sp1_is_tried_again_with_a_server_started_beforehand(self):
         code, out = self.run_gpu(SP1_FAILS="1")
         self.assertEqual(code, 0, out)

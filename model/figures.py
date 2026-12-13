@@ -440,17 +440,17 @@ def stages(numbers):
         b += text(f"{max(fx, bx) + 16:.1f}", yy + 4.5,
                   f"{first['multiple']:,.0f}x → {new['multiple']:,.0f}x over the benchmark's serving time", "small")
         b += text(f"{max(fx, bx) + 16:.1f}", yy + 20,
-                  f"{new['same_multiple']:,.0f}x over serving on the same machine, untuned", "small muted")
+                  f"{new['same_multiple']:,.0f}x over serving on the same machine, in 32-bit floats", "small muted")
     else:
         b += stage(y, 4, "A tensor unit", "research", False)
         b += text(f"{x(target[1]) + 12:.1f}", y - 0.5, "not estimated yet", "small muted")
     # the key
-    b += text(24, base + 52, "hollow: first proof · filled: best so far · dashed: projected, not proved",
-              "small muted")
+    b += text(24, base + 52, "hollow: first proof · filled: best so far, for stage 4 the newest · dashed: projected, "
+              "not proved", "small muted")
     s4_desc = (f"Stage 4, a tensor unit, built for GPT-2 124M, on one {b4['newest']['card']}: from its first proof to "
                f"the newest, {b4['first']['multiple']:,.0f}x to {b4['newest']['multiple']:,.0f}x over the benchmark's "
                f"serving time for an H200, which is asserted, and {b4['newest']['same_multiple']:,.0f}x over serving "
-               "measured on the same machine, untuned.") if b4 else (
+               "measured on the same machine in 32-bit floats, untuned.") if b4 else (
                "Stage 4, a tensor unit, research: not estimated yet, so it has no mark.")
     s3_desc = ("Stage 3, an inner-product precompile, costed, not built: at best "
                + " and ".join(f"{plain(n['m_lo'])} for {n['model']}" for n in s3) + ", projected. ") if s3 else (

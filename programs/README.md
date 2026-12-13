@@ -39,8 +39,9 @@ read and hash: `crates/tensor-model-verifier/tests/record.rs` holds it to `progr
 the last exit test of the whole request ran (milestone M33's), and `crates/tensor-host/tests/program.rs` holds the
 build to both. The program was recorded again at milestones M28, M29, M30 and M33; a checkout of `72f5df1`, `65cc899`
 or `61a87bc` has M28's, M29's or M30's. No SP1 proof was made of M28's or M29's program. M27's proof verifies at
-`a7ec9be`, and M32's three proofs, of M30's program, at `61a87bc`; both are refused here as another program's. No SP1
-proof has been made of M33's program yet: that needs a GPU.
+`a7ec9be`, and M32's three proofs, of M30's program, at `61a87bc`; both are refused here as another program's. The
+first SP1 proof of M33's program is M34's, of GPT-2 124M's full request on one H200 (13 Dec 2026,
+`research/runs/M34-h200.md`), which the draft release `v0.2.0` names.
 
 **Where they come from.** The first two were built by `crates/sp1/build.rs` with SP1's toolchain 6.10.0 on the
 development machine, from the sources of this repository, and copied here on 1 Dec 2026, unchanged. The third was

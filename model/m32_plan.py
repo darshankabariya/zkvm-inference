@@ -4,6 +4,8 @@ host at a piece of 2^28, and the GPU-hours of the run of scripts/m32-gpu.sh on o
 
 Run: python3 -I model/m32_plan.py [RECORD]       RECORD: default research/runs/M32-h200.md
      python3 -I model/m32_plan.py --again         the same run again with M33's program (4. below)
+     python3 -I model/m32_plan.py --gpt2          GPT-2 124M's part of it alone (5. below)
+     python3 -I model/m32_plan.py --m34           M34's run as the maintainer chose it (6. below)
 
 1. The card. The census of `tensor model-memory` (crates/tensor-host/src/memory.rs, milestone M32): the bytes of the
    card engine's buffers at each phase of a request's proof, from the request's witness made on the laptop and the
@@ -32,6 +34,20 @@ Run: python3 -I model/m32_plan.py [RECORD]       RECORD: default research/runs/M
    pinned image of vLLM and its four flags), where M32's stopped before any reply was timed (AGAIN_ASSUMED below).
    M33's program adds three searches of a few hundredths of a second to a proof on the laptop's CPU (M33's record):
    not counted.
+5. GPT-2 124M's run alone with that program (milestone M34, scripts/m34-gpu.sh): the machine's part and GPT-2 124M's
+   part of 4., and a run that stops at GPT-2 124M's card check, as long as M32's run took from its machine's making to
+   the end of that check, then M32's release. The machine's part is M32's, whose uploads held the inputs of the two
+   other models.
+6. M34's run as the maintainer chose it on 13 Dec 2026, scripts/m34-gpu.sh's defaults: GPT-2 124M's proof by
+   scripts/m20-gpu.sh with the card's check on GPT-2's tests alone (--check gpt2), GPT-2 124M's files fetched without
+   vLLM 0.11.0, and GPT-2 124M served in 32-bit floats the benchmark's way; nothing served in bfloat16, no R or
+   request of 16 + 16 tokens apart, no inputs sent. Each part as long as M32's run took for it, but for three. The
+   machine's part is M32's less its upload of the inputs (M34_ASSUMED). The check is M32's build of this commit's
+   tests (its check's wall clock less its tests' time) and then GPT-2's tests as long as they took in the check of
+   M27's build on the same machine, which ran GPT-2's tests alone: ASSUMED to hold for this commit, whose tests of
+   GPT-2 changed in form only since M27 (generic types, the model's description passed in) while its prover gained
+   M33's proofs of work. The serving in 32-bit floats is as in 4. GPT-2 124M's files take M32's whole serving's
+   set-up, which installed vLLM 0.11.0 besides: a higher figure than the files alone.
 
 Grades (README.md): the census's lines and M27's are measured; every sum, ratio, margin and peak here derived; the
 GPU-hours projected, on the assumptions named. No security claim. Gemma 3 270M is Google's model, released under the
@@ -88,8 +104,22 @@ AGAIN_ASSUMED = {
     "float32_factor": 2.0,    # GPT-2 124M served in 32-bit floats, at M32's two levels, over M32's serving in bfloat16
                               # on the same card: ASSUMED["serving_factor"]["gpt2-float32"], as before M32
 }
+# M34's run as the maintainer chose it (6. above): what M32's record does not hold.
+M34_ASSUMED = {
+    "inputs_upload_s": 945.0,   # M32's inputs, 4,738,519,040 bytes, uploaded in 945 s on 32 streams (the laptop's
+                                # helper of the rental, its log not kept in the repository, D-014): M34 sends none
+}
+# GPT-2's tests of the card's check (scripts/m20-gpu.sh --check gpt2): the two of tests/engine.rs and the one of
+# tests/relations.rs, the tests that the check of M27's build ran in M32's run.
+M34_GPT2_TESTS = ("the_tables_passes_give_the_cpus_proof_on_gpt2_at_16_and_16",
+                  "the_tables_passes_give_the_cpus_proof_on_the_synthetic_models",
+                  "every_kind_of_gpt2_and_of_the_synthetic_models_gives_the_rusts_terms")
 # Where each part of M32's run begins: the first line `== TIME TITLE` of its record whose title starts so.
-AGAIN_MARKS = (("gpt2", "GPT-2 124M, this commit's build"), ("gpt2-m27", "GPT-2 124M, M27's build"),
+AGAIN_MARKS = (("gpt2", "GPT-2 124M, this commit's build"),
+               ("gpt2-checking", "the card's check: its passes against the CPU prover"),
+               ("gpt2-check", "the full request at a piece of 2^28"),
+               ("gpt2-root", "GPT-2 124M: R committed by tensor model-root"),
+               ("gpt2-m27", "GPT-2 124M, M27's build"),
                ("setup", "the serving's set-up"), ("gpt2-float32", "gpt2-float32 served"),
                ("gpt2-bfloat16", "gpt2-bfloat16 served"), ("gemma3", "gemma3: the files"),
                ("gemma3-served", "gemma3 served"), ("llama3", "llama3: the files"),
@@ -403,6 +433,133 @@ def again(path):
     return steps, dropped
 
 
+def gpt2_alone(path):
+    """GPT-2 124M's run alone with M33's program (5. above): [(model, step, seconds, whence)], the machine's part and
+    GPT-2 124M's of the run again, in its order; and the seconds of such a run stopped at GPT-2 124M's card check (the
+    check ends where the full request begins), with M32's release after it."""
+    steps, _ = again(path)
+    kept = [s for s in steps if s[0] in ("machine", "gpt2")]
+    marks, (created, released) = m32_marks(path)
+    stop = (marks["gpt2-check"] - created).total_seconds() + (released - marks["end"]).total_seconds()
+    return kept, stop
+
+
+def m32_checks(path):
+    """{stamp: (wall seconds, the tests' seconds, the tests passed)} of each card check of M32's run that passed: its
+    line CHECK, the sum of the `finished in` of its test binaries (which cargo runs one after another), and the names
+    of its tests that passed. The record gives each check's lines twice, in its timeline without the tests' output and
+    in its log with it: the copy with the tests' results is read."""
+    checks, stamp, block = {}, None, None
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            m = re.match(r"^== (\S+) (.*)$", line)
+            if m:
+                block = None
+                if m.group(2).startswith("the card's check: its passes against the CPU prover"):
+                    stamp, block = m.group(1), ([], [])
+                continue
+            if block is None:
+                continue
+            m = re.match(r"^test result: ok\. \d+ passed; .*finished in ([\d.]+)s$", line)
+            if m:
+                block[0].append(float(m.group(1)))
+            m = re.match(r"^test (\S+) \.\.\. ok$", line)
+            if m:
+                block[1].append(m.group(1))
+            m = re.match(r"^CHECK exit=0 wall_s=(\d+)", line)
+            if m:
+                if block[0]:
+                    checks[stamp] = (float(m.group(1)), sum(block[0]), tuple(block[1]))
+                block = None
+    return checks
+
+
+def m34_check(path):
+    """((wall, tests) of the check of this commit's build, (wall, tests, passed) of the check of M27's build) in M32's
+    run: the first after the line where GPT-2 124M's part began and the first after the line where M27's build began."""
+    marks, _ = m32_marks(path)
+    checks = m32_checks(path)
+
+    def after(mark):
+        later = sorted(s for s in checks if stamp(s) >= marks[mark])
+        if not later:
+            sys.exit(f"{path}: no card check of M32's run that passed with its tests' results after {mark}")
+        return checks[later[0]]
+
+    main, m27 = after("gpt2"), after("gpt2-m27")
+    if sorted(m27[2]) != sorted(M34_GPT2_TESTS):
+        sys.exit(f"{path}: the check of M27's build did not run GPT-2's tests alone: {', '.join(m27[2]) or 'none'}")
+    return main, m27
+
+
+def m34(path):
+    """[(model, step, seconds, whence)] of M34's run as chosen (6. above), in its order; the seconds of such a run
+    stopped at the end of GPT-2 124M's card check, with M32's release after it; and what scripts/m34-gpu.sh's options
+    would add, [(option, seconds)]."""
+    marks, (created, released) = m32_marks(path)
+    a, aa = M34_ASSUMED, AGAIN_ASSUMED
+
+    def took(p, q):
+        return (marks[q] - marks[p]).total_seconds()
+
+    (wall, tests, _), (_, gpt2_tests, _) = m34_check(path)
+    check = (wall - tests) + gpt2_tests
+    setup, bf16 = took("setup", "gpt2-float32"), took("gpt2-bfloat16", "gemma3")
+    machine = (marks["gpt2"] - created).total_seconds() - a["inputs_upload_s"]
+    steps = [("machine", "made and checked, the bundle's upload", machine,
+              f"M32's, less its inputs' upload, ASSUMED inputs_upload_s {a['inputs_upload_s']:.0f} s"),
+             ("gpt2", "the card's code, SP1's set-up and the control, the build", took("gpt2", "gpt2-checking"),
+              "M32's"),
+             ("gpt2", "the card's check on GPT-2's tests alone", check,
+              f"M32's check of {wall:.0f} s less its tests' {tests:.2f} s, then GPT-2's tests as long as in the check "
+              f"of M27's build on that machine, {gpt2_tests:.2f} s, ASSUMED for this commit"),
+             ("gpt2", "the full request, SP1's compressed proof, SP1's verifier", took("gpt2-check", "gpt2-root"),
+              "M32's"),
+             ("gpt2", "GPT-2 124M's files", setup, "M32's serving's set-up, which installed vLLM 0.11.0 besides"),
+             ("gpt2", "the benchmark's image of vLLM set up", setup * aa["float32_setup"],
+              f"M32's set-up, times ASSUMED float32_setup {aa['float32_setup']}"),
+             ("gpt2", "served in float32 the benchmark's way", bf16 * aa["float32_factor"],
+              f"M32's serving in bfloat16, {bf16 / 60:.1f} min, times ASSUMED float32_factor {aa['float32_factor']}"),
+             ("machine", "the results copied, the machine deleted", (released - marks["end"]).total_seconds(), "M32's")]
+    stop = machine + took("gpt2", "gpt2-checking") + check + (released - marks["end"]).total_seconds()
+    options = [("--serve bfloat16,float32", bf16), ("--check all", wall - check),
+               ("--extra", took("gpt2-root", "gpt2-m27"))]
+    return steps, stop, options
+
+
+def main_m34(path):
+    steps, stop, options = m34(path)
+    print(f"== The GPU-hours of M34's run as the maintainer chose it, on one H200 (scripts/m34-gpu.sh's defaults; "
+          f"projected from M32's own run, {os.path.relpath(path, ROOT)})")
+    total, per = 0.0, {}
+    for key, name, sec, why in steps:
+        total += sec
+        per[key] = per.get(key, 0) + sec
+        print(f"{sec / 60:7.1f} min  {key}: {name}  ({why})")
+    print(f"\nTOTAL {total / 3600:.2f} GPU-hours ({total / 60:.0f} min), projected; by part: " +
+          ", ".join(f"{k} {v / 3600:.2f}" for k, v in per.items()))
+    print(f"A STOP at GPT-2 124M's card check: {stop / 3600:.2f} GPU-hours ({stop / 60:.0f} min), projected")
+    print("each option of scripts/m34-gpu.sh would add: " +
+          "; ".join(f"{o} {sec / 60:.1f} min" for o, sec in options))
+    return 0
+
+
+def main_gpt2(path):
+    steps, stop = gpt2_alone(path)
+    print(f"== The GPU-hours of GPT-2 124M's run alone with M33's program, on one H200 (projected from M32's own run, "
+          f"{os.path.relpath(path, ROOT)}: the machine's part and GPT-2 124M's of the run again)")
+    total, per = 0.0, {}
+    for key, name, sec, why in steps:
+        total += sec
+        per[key] = per.get(key, 0) + sec
+        print(f"{sec / 60:7.1f} min  {key}: {name}  ({why})")
+    print(f"\nTOTAL {total / 3600:.2f} GPU-hours ({total / 60:.0f} min), projected; by part: " +
+          ", ".join(f"{k} {v / 3600:.2f}" for k, v in per.items()))
+    print(f"A STOP at GPT-2 124M's card check: {stop / 3600:.2f} GPU-hours ({stop / 60:.0f} min), projected (M32's run "
+          f"from its machine's making to the end of that check, then its release)")
+    return 0
+
+
 def main_again(path):
     steps, dropped = again(path)
     print(f"== The GPU-hours of M32's run again with M33's program, on one H200 (projected from M32's own run, "
@@ -422,6 +579,12 @@ def main(argv):
     if "--again" in argv:
         rest = [a for a in argv[1:] if a != "--again"]
         return main_again(rest[0] if rest else RECORD)
+    if "--gpt2" in argv:
+        rest = [a for a in argv[1:] if a != "--gpt2"]
+        return main_gpt2(rest[0] if rest else RECORD)
+    if "--m34" in argv:
+        rest = [a for a in argv[1:] if a != "--m34"]
+        return main_m34(rest[0] if rest else RECORD)
     path = argv[1] if len(argv) > 1 else RECORD
     c = census(path)
     base = m27()

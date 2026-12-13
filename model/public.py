@@ -24,11 +24,14 @@ fork of SP1, on the full request of each model, and what SP1's own 256-bit multi
 
 Stage 4 since 9 Dec 2026: build B, a tensor proof made beside the zkVM that the guest program in SP1 verifies, with
 SP1's compressed proof of that run. Its proofs of GPT-2 124M's full request are read from the records of milestone
-M27 on one H200 (the newest, research/runs/M27-h200.md) and of milestone M21 (the first on that card,
-research/runs/M21-card.md), through the modules of model/m27_card.py, which check each record (model/m20_card.py)
-and read the serving run of the same machine (model/m25_h200.py). The public documents lead with the H200: the
-multiple over the benchmark's serving time for an H200, which is asserted, with the multiple over the serving time
-measured on the same machine beside it. Build B's runs on the L40S stay in RESULTS.md and the records.
+M34 on one H200 (the newest, research/runs/M34-h200.md, through model/m34_h200.py, which refuses a record whose
+figures do not hold together and derives the serving time measured on the same machine in 32-bit floats by the
+benchmark's ladder) and of milestone M21 (the first on that card, research/runs/M21-card.md, through the modules of
+model/m27_card.py, which check the record: model/m20_card.py). Until 13 Dec 2026 the newest was M27's
+(research/runs/M27-h200.md), of the program recorded on 9 Dec 2026, over serving on its machine in bfloat16. The
+public documents lead with the H200: the multiple over the benchmark's serving time for an H200, which is asserted,
+with the multiple over the serving time measured on the same machine beside it. Build B's runs on the L40S stay in
+RESULTS.md and the records.
 """
 
 import os
@@ -61,8 +64,8 @@ M12_WHAT = "the check's pass in blocks and a claim of several requests, the mach
 M12_LATER_WHAT = "the same programs proved again on a faster machine, SP1's released GPU server"
 
 # Build B's proofs of GPT-2 124M's full request that the public documents name: the newest on an H200, and the
-# first on that card (milestones M27 and M21).
-B_NEWEST = os.path.join(RUNS, "M27-h200.md")
+# first on that card (milestones M34 and M21).
+B_NEWEST = os.path.join(RUNS, "M34-h200.md")
 B_FIRST = os.path.join(RUNS, "M21-card.md")
 M32_RECORD = os.path.join(RUNS, "M32-h200.md")    # build B's three models on one H200 (model/m32_h200.py)
 
@@ -574,29 +577,34 @@ def stage3():
 
 
 def build_b():
-    """Build B's newest proof of GPT-2 124M's full request on an H200 and its first on that card, each checked as
-    model/m20_card.py checks a card's record: the tensor proof's time, SP1's, their sum, SP1's proof's size, SHA-256
-    and its verify call on the laptop (measured), the benchmark's serving time for an H200 (asserted) and the multiple
-    over it (derived); for the newest, the serving time measured on the same machine (model/m25_h200.py), the
-    multiple over it and the GPU's mean utilisation over the serving run's samples with memory in use, the figure that
-    model/serving.py prints as "all stretches" (derived)."""
-    m27 = load("m27_card")
-    M20, M25 = m27.M26.M20, m27.M26.M25
-    out = {}
-    for key, path in (("newest", B_NEWEST), ("first", B_FIRST)):
-        f = M20.check(M20.parse(path), path)
-        x = M20.figures(f)
-        out[key] = {"record": "research/runs/" + os.path.basename(path), "card": f["word"], "request": x["request"],
-                    "sp1": x["sp1"], "total": x["total"], "b_bench": x["serving"], "multiple": x["multiple"],
-                    "proof_bytes": int(f["sp1"]["proof_bytes"]), "sha256": f["sp1"]["proof_sha256"],
-                    "verify_s": float(f["verify"]["verify_s"]), "tensor_bytes": int(f["prove"]["proof_bytes"]),
-                    "setup_s": float(f["sp1"]["setup_s"])}
-    new = out["newest"]
-    served = M25.served(B_NEWEST)
-    samples = served[7]
-    util = [u for _, u, m in samples if m > 0]
-    new.update({"b_same": served[0], "same_multiple": new["total"] / served[0],
-                "utilisation": sum(util) / len(util)})
+    """Build B's newest proof of GPT-2 124M's full request on an H200 and its first on that card: the tensor proof's
+    time, SP1's, their sum, SP1's proof's size, SHA-256 and its verify call on the laptop (measured), the benchmark's
+    serving time for an H200 (asserted) and the multiple over it (derived). The first is checked as
+    model/m20_card.py checks a card's record; the newest by model/m34_h200.py, with the serving time measured on the
+    same machine in 32-bit floats by the benchmark's ladder, the multiple over it and the GPU's mean utilisation over
+    the ladder's samples with memory in use, every rung (derived)."""
+    import io
+    from contextlib import redirect_stdout
+    M20 = load("m27_card").M26.M20
+    f = M20.check(M20.parse(B_FIRST), B_FIRST)
+    x = M20.figures(f)
+    out = {"first": {"record": "research/runs/" + os.path.basename(B_FIRST), "card": f["word"],
+                     "request": x["request"], "sp1": x["sp1"], "total": x["total"], "b_bench": x["serving"],
+                     "multiple": x["multiple"], "proof_bytes": int(f["sp1"]["proof_bytes"]),
+                     "sha256": f["sp1"]["proof_sha256"], "verify_s": float(f["verify"]["verify_s"]),
+                     "tensor_bytes": int(f["prove"]["proof_bytes"]), "setup_s": float(f["sp1"]["setup_s"])}}
+    with redirect_stdout(io.StringIO()):
+        m = load("m34_h200").figures(B_NEWEST)
+    c = m["card"]
+    served = [v for k, v in m["samples"].items() if k.startswith("Served, gpt2-float32")]
+    if len(served) != 1:
+        sys.exit(f"{B_NEWEST}: {len(served)} parts of the samples of the serving, not one")
+    out["newest"] = {"record": "research/runs/" + os.path.basename(B_NEWEST), "card": "H200",
+                     "request": float(c["prove"]["request_s"]), "sp1": float(c["sp1"]["prove_s"]), "total": m["total"],
+                     "b_bench": m["bench"], "multiple": m["bench_multiple"], "proof_bytes": int(c["sp1"]["proof_bytes"]),
+                     "sha256": c["sp1"]["proof_sha256"], "verify_s": m["laptop_verify_s"],
+                     "tensor_bytes": int(c["prove"]["proof_bytes"]), "setup_s": float(c["sp1"]["setup_s"]),
+                     "b_same": m["served"]["b"], "same_multiple": m["multiple"], "utilisation": served[0][3]}
     return out
 
 
@@ -611,8 +619,9 @@ def build_b_lines():
             f"proof {new['proof_bytes']:,d} bytes, sha256 {new['sha256']}, its verify call on the laptop "
             f"{new['verify_s']:.3f} s (measured); over the benchmark's serving time for an H200, "
             f"{new['b_bench']:.6f} GPU-seconds a reply (asserted), {new['multiple']:,.0f} times; over the serving time "
-            f"measured on the same machine, {new['b_same']:.6f} GPU-seconds, {new['same_multiple']:,.0f} times "
-            f"(derived); the GPU {new['utilisation']:.1f} % used on average over the serving run's samples (derived); "
+            f"measured on the same machine in 32-bit floats, {new['b_same']:.6f} GPU-seconds, "
+            f"{new['same_multiple']:,.0f} times (derived); the GPU {new['utilisation']:.1f} % used on average over the "
+            f"ladder's samples (derived); "
             f"the tensor proof {new['tensor_bytes']:,d} bytes and SP1's set-up of the key {new['setup_s']:.3f} s "
             f"(measured)",
             [f"{new['request']:.3f} s", f"{new['sp1']:.3f} s", f"{new['total']:.3f} s",
@@ -640,7 +649,7 @@ def m32_lines():
     """Milestone M32: build B's full requests of Gemma 3 270M and Llama 3.2 1B on one H200, each over serving
     measured on the same machine in bfloat16 (model/m32_h200.py, which refuses a record whose figures do not hold
     together), as README.md and INTEGRATION.md state them; and the set-up and serving figures beside them. GPT-2 124M's
-    row stays M27's (build_b_lines). Nothing before the record holds the run."""
+    row is M34's since 13 Dec 2026 (build_b_lines). Nothing before the record holds the run."""
     if not os.path.exists(M32_RECORD):
         return []
     import io
@@ -709,7 +718,7 @@ def main():
     if args not in ([], ["--check"]):
         sys.exit("usage: python3 -I model/public.py [--check]")
     print("measured inputs: research/runs/M2-exit-test.md, M3-exit-test.md, M6-exit-test.md, M8-exit-test.md, "
-          "M9-exit-test.md, M10-exit-test.md, serving-time.md, M21-card.md, M27-h200.md" +
+          "M9-exit-test.md, M10-exit-test.md, serving-time.md, M21-card.md, M34-h200.md" +
           (", M32-h200.md" if os.path.exists(M32_RECORD) else "") +
           (", M11-exit-test.md" if os.path.exists(M11_RECORD) else "") +
           (", M12-exit-test.md" if os.path.exists(M12_RECORD) else "") +

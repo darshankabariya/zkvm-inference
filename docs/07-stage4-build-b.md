@@ -1916,8 +1916,38 @@ builds in turn (measured; the medians and ratios derived):
 
 ### What it does not show
 
-- **No proof of M33's program on a card.** Its full requests need a GPU: a stated cost in GPU-hours and the
-  maintainer's decision. M32's proofs are of M30's program.
+- **No proof of M33's program on a card**, until M34 proved GPT-2 124M's full request with it (below). Gemma 3 270M's
+  and Llama 3.2 1B's full requests with it need a GPU: a stated cost in GPU-hours and the maintainer's decision.
+  M32's proofs are of M30's program.
 - **No security claim.** The terms are conjectured; a refused tamper case shows that this change was refused, and
   nothing about changes that were not tried. The gas is SP1's executor's estimate, not a proving time, and the CPU
   prover's times predict no GPU.
+
+### What M34 measured on one H200 with this program (`research/runs/M34-h200.md`, `python3 -I model/m34_h200.py`)
+
+Milestone M34, set by the maintainer on 13 Dec 2026, proved GPT-2 124M's full request of 512 + 512 tokens on one
+rented H200 with M33's program and the card's passes, SP1's compressed proof of the guest's run made on the card; then
+GPT-2 124M was served on the same machine in 32-bit floats, the way of the inference-proofs benchmark (vLLM 0.32.0
+from its image, the engine's defaults and four options, its ladder of concurrency). 0.549 GPU-hours, of a cap of 2
+(derived). Beside it, M32's run of GPT-2 124M with M30's program on another H200:
+
+| GPT-2 124M, 512 + 512 tokens, one H200 | M34, M33's program | M32, M30's program, another H200 |
+|---|---|---|
+| The control: SP1's smallest compressed proof | 1.586 s | 1.549 s |
+| The witness and the proof | 12.515 s and 26.993 s, 39.508 s in all | 12.667 s and 27.488 s, 40.155 s in all |
+| SP1's compressed proof of the guest's run | 27.048 s | 25.933 s |
+| The request with SP1's part | 66.556 s | 66.088 s |
+| The tensor proof | 6,295,928 bytes | 6,295,904 bytes |
+| The guest's prover gas on the laptop, SP1's report, one tree a lookup argument at a piece of 2^28 | 151,637,942 | 151,031,479 |
+| Over serving on the same machine | 4,895 times, in 32-bit floats | 4,900 times, in bfloat16 |
+
+- **Within 5 % of M32's run**: the request in all took 1.007 times M32's, and 0.984 times over the controls' ratio,
+  1.024 (derived; one run each, so no spread is known). The proofs of work and the draws of three words cost about
+  what M33 measured on the laptop: the guest takes 1.004 times the gas (SP1's executor's estimate, not a proving
+  time), and the tensor proof has 24 bytes more, the three nonces. The claim is M32's, byte for byte.
+- **Over serving**: 4,895 times serving on the same machine, both in 32-bit floats, and 4,821 times the benchmark's
+  serving time for an H200, which is asserted (derived; vLLM untuned). The ladder's top rung, 2,048 requests at once,
+  did not run: vLLM 0.32.0 takes at most 1,024 prompts in one completions request. The serving time is the standard's
+  rule applied to the rungs 1 to 1,024, whose full load, 512 at once, lies below the last rung that ran.
+- **Not shown**: no tamper case was tried on this proof (the 53 of M33's exit test ran on the laptop); Gemma 3 270M
+  and Llama 3.2 1B were not proved with this program. No security claim.

@@ -4055,3 +4055,53 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
 - **Not in force.** Nothing in `README.md`, `SECURITY.md`, `INTEGRATION.md`, `RESULTS.md` or `docs/` quotes the draft,
   and the rule "No security claim" stands until the maintainer decides. Its terms are conjectured.
 - **GPU-hours**: 0.
+
+## 13 Dec 2026: milestone M34, GPT-2 124M on one H200 with M33's program (item 5, build B)
+
+- **What was run.** Set by the maintainer on 13 Dec 2026, after M33: GPT-2 124M alone on one rented H200, its full
+  request of 512 + 512 tokens proved with the program M33 recorded and the card's passes, the first proof of that
+  program on a GPU, then GPT-2 124M served on the same machine in 32-bit floats, the way of the inference-proofs
+  benchmark (its `STANDARD.md` at commit `b1522422`, section 4.5: vLLM from its image, the engine's defaults and four
+  options, its ladder of concurrency). The kit (commits `04a1cf4` and `7166de1`): `scripts/m34-gpu.sh`, which runs
+  `scripts/m20-gpu.sh` with the card's check on GPT-2's tests alone (`--check gpt2`, the maintainer's choice), fetches
+  GPT-2 124M's files, pulls the benchmark's image by its digest and serves the ladder with `scripts/serve-ladder.py`;
+  `model/m32_plan.py --m34`, its estimate; `tests/m20/test_m34.py`. The run started on the machine at 12:32:59 (UTC),
+  detached from the laptop, and its last line came at 13:01:19 (`research/runs/M34-h200.md`).
+- **The estimate.** 0.81 GPU-hours projected from M32's own steps, 0.36 had the run stopped at the card's check
+  (`model/m32_plan.py --m34`); the maintainer set a cap of 2, every machine counted, and accepted the estimate before
+  the rental. Used: 0.549 for the one machine (derived from its MACHINE line).
+- **What was found** (`model/m34_h200.py`; the ratios and multiples derived): the request in 66.556 s with SP1's part
+  (39.508 s the witness and the proof, 27.048 s SP1's compressed proof), served in 0.013596 GPU-seconds a reply in
+  32-bit floats at full load, 512 requests at once: 4,895 times that serving, and 4,821 times the benchmark's serving
+  time, 0.013806 GPU-seconds, which is asserted. One proof: no spread is known. Beside M32's GPT-2 124M on another
+  H200, the controls' ratio 1.024, and the request 0.984 times M32's over it: within 5 %. The proof, 1,276,795 bytes,
+  VERIFIED on the machine and on the laptop with the verifier of `main` and GPT-2 124M's description; the claim
+  accepted, its reply the integer model's; the claim M32's byte for byte, the tensor proof 24 bytes more, the three
+  nonces. The guest's gas on the laptop: 151,637,942 PGU, SP1's report, one tree a lookup argument at a piece of 2^28,
+  1.004 times M32's. The card's check passed GPT-2's tests in 415 s, 417 s projected. The card's peak was 33,417 MB.
+- **What went otherwise.** The ladder's top rung, 2,048 requests at once, did not run: vLLM 0.32.0 takes at most
+  1,024 prompts in one completions request (`VLLM_MAX_COMPLETION_PROMPTS`, `vllm/envs.py` at commit `5df63a72`), and
+  `scripts/serve-ladder.py` sends each batch as one request, as the benchmark's adapter does, so the batch of 2,048 was
+  refused at once, HTTP 400. The serving time is the standard's rule over the rungs 1 to 1,024: the rate rose to 73.55
+  replies a second at 512 and was 73.32 at 1,024, so its full load is below the last rung that ran. The benchmark's
+  adapter, too, goes on after a step that fails. Splitting a batch of more than 1,024 prompts into several requests
+  sent at once would run that rung; it is not made. The image needed `VLLM_ENABLE_CUDA_COMPATIBILITY=1` on the
+  machine's driver (570.211.01, CUDA 12.8; the image's CUDA is 13.0.2), a deviation from the benchmark's engine named
+  in the record. This run's engine reported room for 1,809.17 requests at once where the benchmark's README gives
+  3,624.86 for GPT-2 124M on one H200; why was not looked into.
+- **The release draft.** `release/v0.2.0/` now names this proof (SHA-256 `492416aa…a4c0`) and the program of M33.
+  `scripts/verify-release-b.sh` passes GPT-2 124M's description to every call, adds the case of the proof read against
+  another model's description (`REFUSED description`), and its changed public values are now a bit of the
+  description's SHA-256, where they were a size (`tests/release/change.py`): ten cases, nine of them changed. Run on
+  this proof under the release's name, it printed `BUILD B'S PROOF VERIFIED, 9 CHANGED CASES REFUSED`, each for its
+  reason. M27's proof, which the draft named until this day, verifies at commit `a7ec9be` with that commit's script.
+- **What it changes.** No program, no record of another milestone. The README's row of GPT-2 124M with build B, its
+  figure of stages and the operator's section of build B (`INTEGRATION.md`) are this proof since, through
+  `model/public.py`, which reads it with `model/m34_h200.py`; Gemma 3 270M's and Llama 3.2 1B's rows stay M32's, of
+  M30's program. No tamper case was tried on this proof. No bound is stated, and no security claim.
+- **The documents.** `research/runs/M34-h200.md`, `model/m34_h200.py` with `tests/stage4/test_m34_h200.py` (in step 1
+  of `scripts/test-all.sh` and in `scripts/m20-local.sh`), `model/public.py`, `model/figures.py` and
+  `docs/figures/stages.svg`, `scripts/verify-release-b.sh` with `tests/release/`, `release/README.md`,
+  `release/v0.2.0/NOTES.md` and `SHA256SUMS`, `README.md`, `INTEGRATION.md`, `RESULTS.md`,
+  `docs/07-stage4-build-b.md` (section 16), `plan/ROADMAP.md`, `CHANGELOG.md`, `BUILDING.md`, `CLAUDE.md` and
+  `crates/README.md`.

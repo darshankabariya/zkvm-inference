@@ -16,11 +16,15 @@
 # Since milestone M32 also the run of the three models (scripts/m32-gpu.sh, which the bundle has beside
 # scripts/m20-gpu.sh): Gemma 3 270M's and Llama 3.2 1B's requests of 16 + 16 and 512 + 512 tokens and their
 # descriptions, and the three programs that serve the models. The models' files are not the repository's and never
-# go into the bundle: they go to the machine beside it (scripts/m32-gpu.sh, --inputs).
+# go into the bundle: they go to the machine beside it (scripts/m32-gpu.sh, --inputs). Since milestone M34 also the
+# run of GPT-2 124M alone (scripts/m34-gpu.sh, beside the other two) and the program that serves it the benchmark's way
+# (scripts/serve-ladder.py).
 M20_PATHS=(
   scripts/m20-gpu.sh
   scripts/m32-gpu.sh
+  scripts/m34-gpu.sh
   scripts/serve-gpt2-dtype.py
+  scripts/serve-ladder.py
   scripts/serve-gemma3.py
   scripts/serve-llama3.py
   scripts/m5-gpu-setup.sh
@@ -89,10 +93,11 @@ M20_PATHS=(
 
 # The bundle of scripts/m5-bundle.sh inside this one, for SP1's set-up and the control, is made without these
 # (M5_BUNDLE_LEAVE_OUT): those of scripts/m16-paths.sh, which name M20's own files too, since M16's bundle leaves
-# them out as well, and since milestone M32 the script of its run. No step of scripts/m5-gpu-setup.sh or of
-# `scripts/m5-gpu-run.sh smallest` reads them.
+# them out as well, and since milestones M32 and M34 the scripts of their runs. No step of scripts/m5-gpu-setup.sh or
+# of `scripts/m5-gpu-run.sh smallest` reads them.
 source "$(dirname "${BASH_SOURCE[0]}")/m16-paths.sh"
 M20_M5_LEAVE_OUT=(
   "${M16_M5_LEAVE_OUT[@]}"
   scripts/m32-gpu.sh
+  scripts/m34-gpu.sh
 )

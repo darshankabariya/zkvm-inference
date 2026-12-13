@@ -17,7 +17,7 @@ New to verifiable inference? [Read the introduction](https://darshankabariya.git
 
 | Model | Tokens (prompt + reply) | Proving time | Proved on | Proof size | Verify time (laptop, no GPU) | Cost vs serving | Fidelity | Record |
 |---|---|---|---|---|---|---|---|---|
-| GPT-2 124M (OpenAI), build B | 512 + 512 | **66.4 s** | NVIDIA H200 | 1.28 MB | 0.03 s, the verify call alone | **4,812x**; 4,817x over serving on the same machine | 98.13 % | [GPT-2, build B](research/runs/M27-h200.md) |
+| GPT-2 124M (OpenAI), build B | 512 + 512 | **66.6 s** | NVIDIA H200 | 1.28 MB | 0.03 s, the verify call alone | **4,821x**; 4,895x over serving on the same machine, in 32-bit floats | 98.13 % | [GPT-2, build B](research/runs/M34-h200.md) |
 | Gemma 3 270M (Google), build B | 512 + 512 | **121.1 s** | NVIDIA H200 | 1.28 MB | 0.04 s, the verify call alone | **6,195x** over serving on the same machine, in bfloat16 | 95.85 % | [three models, build B](research/runs/M32-h200.md) |
 | Llama 3.2 1B (Meta), build B | 512 + 512 | **204.3 s** | NVIDIA H200 | 1.28 MB | 0.03 s, the verify call alone | **12,665x** over serving on the same machine, in bfloat16 | 96.88 % | [three models, build B](research/runs/M32-h200.md) |
 | GPT-2 124M (OpenAI), first design | 512 + 512 | **41.4 min** | NVIDIA L40S | 1.28 MB | 0.55 s | **80,200x** | 98.13 % | [GPT-2](research/runs/M9-exit-test.md) |
@@ -28,9 +28,11 @@ Times and sizes are measured, one proof each; cost vs serving and fidelity are d
 - **Cost vs serving** is the multiple of the [inference-proofs benchmark](https://inferenceproofs.ai/checks): GPU time
   to prove one reply over GPU time to serve it. Build B's GPT-2 row is on one H200, the card the benchmark serves on,
   and divides by the benchmark's serving time for it, 0.013806 GPU-seconds a reply, of its run of 9 Dec 2026 in 32-bit
-  floats (asserted: the benchmark's figure, not reproduced here; until that run it was 0.010218, of a run in bfloat16,
-  and the multiple 6,501x); beside it, the multiple over serving measured on the same machine in bfloat16, 0.013791
-  GPU-seconds. Build B's rows of Gemma 3 270M and Llama 3.2 1B were proved on another H200 on 12 Dec 2026 and divide by
+  floats (asserted: the benchmark's figure, not reproduced here; until that run it was 0.010218, of a run in
+  bfloat16); beside it, the multiple over serving measured on the same machine in 32-bit floats, the benchmark's way,
+  0.013596 GPU-seconds (vLLM 0.32.0 from the benchmark's image, and its ladder of concurrency, whose top rung, 2,048
+  requests at once, did not run: vLLM's server takes at most 1,024 prompts a request). Build B's rows of Gemma 3 270M
+  and Llama 3.2 1B were proved on another H200 on 12 Dec 2026 and divide by
   serving measured on that machine in bfloat16, 0.019542 and 0.016132 GPU-seconds; no serving time of the benchmark's is
   used for them. The first design's rows were proved on an L40S and divide by serving measured on an L40S. Serving is
   vLLM at full load, not tuned, which flatters the multiple; proving is one request alone, without its set-up, done
@@ -44,8 +46,9 @@ Times and sizes are measured, one proof each; cost vs serving and fidelity are d
 - **The rows are not a comparison**: they differ in design, model, program, machine and serving time. They measure
   this repository's programs, not SP1 or the card.
 
-The first three rows are build B's: GPT-2 124M's proof of 9 Dec 2026, and the first full requests of Gemma 3 270M
-and Llama 3.2 1B, one proof each, on the H200 of 12 Dec 2026, which proved GPT-2 124M too. The two others, the first
+The first three rows are build B's: GPT-2 124M's proof of 13 Dec 2026, the first on a GPU of the program recorded
+that day, and the first full requests of Gemma 3 270M and Llama 3.2 1B, one proof each, on the H200 of 12 Dec 2026,
+with the program before it. The two others, the first
 design's proofs with the lowest multiple of each model, stay as history; so do build B's runs on an L40S. Every
 proof, with its record, is in [`RESULTS.md`](RESULTS.md).
 
@@ -56,17 +59,17 @@ proof, with its record, is in [`RESULTS.md`](RESULTS.md).
   values are the claim. What a proof of build B rests on, and what its reader still trusts, is in
   [`SECURITY.md`](SECURITY.md#what-a-proof-of-build-b-rests-on).
 - **A spread.** Each figure is of one run. Rented machines differ; each record has a control run.
-- **Tuned serving.** Serving used vLLM's defaults and did not fill the card: on the H200, 33.1 % of the GPU was in
-  use on average over the serving run's samples, and 17.6 % and 49.2 % while Gemma 3 270M and Llama 3.2 1B were
-  served on the machine of their proofs (derived). A tuned set-up could serve faster, which would raise the multiple
-  of the same proof.
+- **Tuned serving.** Serving used vLLM's defaults, with the benchmark's options and ladder for GPT-2 124M, and
+  nothing was tuned: the GPU was 65.5 % in use on average over GPT-2 124M's ladder, every rung included, and
+  17.6 % and 49.2 % while Gemma 3 270M and Llama 3.2 1B were served on the machine of their proofs (derived, over the
+  samples with memory in use). A tuned set-up could serve faster, which would raise the multiple of the same proof.
 - **The served model.** The usual float model is served; its integer version is proved. On the benchmark's own
   fidelity check, as this repository reads it, GPT-2 124M's integer replies pass and are rated "Mostly met", not
   the top rating ([record](research/runs/fidelity-gate.md)).
 - **Batches.** Every multiple is of one request proved alone.
 - **Other models.** Build B's multiples of Gemma 3 270M and Llama 3.2 1B are over serving on the same machine only,
-  in bfloat16; GPT-2 124M could not be served there in 32-bit floats, the benchmark's precision. Llama 3.2 1B's is
-  above the target. Llama 3.1 8B is not proved.
+  in bfloat16, and of the program before 13 Dec 2026, which their proofs verify with at commit `61a87bc`. Llama 3.2
+  1B's is above the target. Llama 3.1 8B is not proved.
 - **A forecast.** The plan of 8 Dec 2026 worked out multiples for this work as a direction (projected,
   [`plan/ROADMAP.md`](plan/ROADMAP.md)); the measured figures above are not set against them.
 
@@ -95,7 +98,7 @@ The price of generality is speed. With the first design a proof costs 80,200x an
 the reply; the target is 10,000x or less. Build B gives up part of that generality for speed: this project's own
 prover proves the model's tensor work beside the zkVM, and the program in the zkVM only verifies that proof. Its
 prover and that program are written for GPT-2's operations, so a new model needs its own there. With it GPT-2
-124M's proof costs 4,812x on one H200, over the benchmark's serving time for that card.
+124M's proof costs 4,821x on one H200, over the benchmark's serving time for that card.
 [Where it stands](#where-it-stands-and-what-is-next) shows how far each stage has come, and what is next.
 
 Not every reply needs a proof. The plan is spot checks: the user keeps every reply and each day asks for proofs
@@ -144,37 +147,35 @@ tools, and no protoc:
 ```sh
 git checkout v0.2.0          # build B's program
 scripts/verify-release-b.sh  # downloads the proof, checks its SHA-256, builds the verifier, verifies
-# last line: BUILD B'S PROOF VERIFIED, 8 CHANGED CASES REFUSED
+# last line: BUILD B'S PROOF VERIFIED, 9 CHANGED CASES REFUSED
 ```
 
-The proof, 1,276,835 bytes:
+The proof, 1,276,795 bytes, made on one H200 on 13 Dec 2026 ([record](research/runs/M34-h200.md)):
 
 ```
-09a367789c380aeebeaca5ee5357309960e1cec48f72c6b5493c7b3e690ab394  gpt2-124m-512x512-build-b.proof
+492416aac42ec150309a2ee47306c2c95707afb6c44735305910e4758b3ca4c0  gpt2-124m-512x512-build-b.proof
 ```
 
 Its public values are the claim, which names the model by `R`, a commitment to the weights file, in place of the
-file's SHA-256; then `C`, 32 bytes of the tensor proof; then GPT-2 124M's nine sizes (layers, width, heads and so
-on). The proof does not tie the sizes to `R`, so the verifier compares them too, and so must anyone who reads the
-public values another way ([`SPEC-0001`](specs/SPEC-0001-claim.md), section 10). Then the script changes one thing
-at a time, eight times, and requires each copy to be refused for its reason.
+file's SHA-256; then `C`, 32 bytes of the tensor proof; then the SHA-256 of GPT-2 124M's description, a text file
+that gives the model's sizes and which operation of the prover's library each part of the model uses
+([`descriptions/`](descriptions/README.md)). The proof does not tie the description to `R`, so the verifier compares
+it too, and so must anyone who reads the public values another way ([`SPEC-0001`](specs/SPEC-0001-claim.md), section
+10). Then the script changes one thing at a time, nine times (the proof, the request, `R` or the description it
+expects), and requires each to be refused for its reason.
 
-Since 11 Dec 2026 build B's guest is one program for every model a description names: in place of the nine sizes it
-reads the model's description, a text file that gives the sizes and which operation of the prover's library each
-part of the model uses ([`descriptions/`](descriptions/README.md)), and commits its SHA-256, which the verifier
-compares. Its program and key are new, so the verifier of `main` refuses the proof above as another program's: the
-tag `v0.2.0` belongs at commit `a7ec9be`, where that proof's program is recorded. A newer program, of the same day,
-proves Gemma 3 270M too, the integers of the first design's program for it, through a second template of the library
-for the decoders whose queries and keys are rotated ([record](research/runs/M29-gemma3.md)). The program recorded
-since, of the same day, proves Llama 3.2 1B too, through that template in Llama 3's form, with integers of its own
-([`SPEC-0005`](specs/SPEC-0005-integer-llama3.md), a draft), its prover reading the weights through the mapped file
-([record](research/runs/M30-llama3.md)). On 12 Dec 2026 that program proved a full request of each of the three models
-on one H200; Gemma 3 270M's and Llama 3.2 1B's are rows of the first table ([record](research/runs/M32-h200.md)). The
-program recorded since 13 Dec 2026 draws each coordinate of its challenges from three words of the transcript, in
-place of two, and has proofs of work of 16 bits before the lookups' challenges and before each opening's queries: the
-verifier of `main` refuses the proofs of 12 Dec 2026 as another program's, and they verify at commit `61a87bc`. It has
-proved a request of 16 + 16 tokens of each model ([record](research/runs/M33-fix.md)) and GPT-2 124M's full request on
-a laptop's CPU ([record](research/runs/M33-general.md)), none yet on a GPU. Llama 3.1 8B comes next.
+Build B's guest has been one program for every model a description names since 11 Dec 2026. It proves Gemma 3 270M
+too, the integers of the first design's program for it, through a second template of the library for the decoders
+whose queries and keys are rotated ([record](research/runs/M29-gemma3.md)), and Llama 3.2 1B, through that template
+in Llama 3's form, with integers of its own ([`SPEC-0005`](specs/SPEC-0005-integer-llama3.md), a draft), its prover
+reading the weights through the mapped file ([record](research/runs/M30-llama3.md)). On 12 Dec 2026 the program of
+that day proved a full request of each of the three models on one H200; Gemma 3 270M's and Llama 3.2 1B's are rows of
+the first table ([record](research/runs/M32-h200.md)). The program recorded since 13 Dec 2026, whose proof is above,
+draws each coordinate of its challenges from three words of the transcript, in place of two, and has proofs of work
+of 16 bits before the lookups' challenges and before each opening's queries ([record](research/runs/M33-fix.md)). The
+verifier of `main` refuses the proofs of the programs before it as another program's: those of 12 Dec 2026 verify at
+commit `61a87bc`, and GPT-2 124M's proof of 9 Dec 2026, which this section named until 13 Dec 2026, at commit
+`a7ec9be`. Llama 3.1 8B comes next.
 
 ## How it works: check the products, do not compute them
 
@@ -210,22 +211,22 @@ Whether the tensor proof is sound is part of the argument not yet written.
 ## Where it stands, and what is next
 
 The target is 10,000x or less. With the first design the best proofs are 8.0 times (GPT-2 124M) and 11.1 times (Gemma 3
-270M) above it (derived). With build B, GPT-2 124M's proof on one H200 is under it over either serving time: 4,812x over
-the benchmark's for an H200, which is asserted, and 4,817x over serving measured on the same machine, untuned and not
-filling the card (derived). Over serving on the machine of their proofs, Gemma 3 270M's is under it, 6,195x, and Llama
-3.2 1B's above it, 12,665x (derived). The work goes in four stages, two of them done and the fourth built for three
-models. The last column summarises [`plan/ROADMAP.md`](plan/ROADMAP.md), reviewed 13 Dec 2026, which has the reasons.
+270M) above it (derived). With build B, GPT-2 124M's proof on one H200 is under it over either serving time: 4,821x over
+the benchmark's for an H200, which is asserted, and 4,895x over serving measured on the same machine in 32-bit floats,
+the benchmark's way, untuned (derived). Over serving on the machine of their proofs, Gemma 3 270M's is under it,
+6,195x, and Llama 3.2 1B's above it, 12,665x (derived). The work goes in four stages, two of them done and the fourth
+built for three models. The last column summarises [`plan/ROADMAP.md`](plan/ROADMAP.md), reviewed 13 Dec 2026, which has the reasons.
 
 | Stage | Where it stands | Next |
 |---|---|---|
 | **1. The whole model as plain code** in the zkVM | Done, kept as the baseline. One full request would take 46 to 69 hours to prove, 5,380,000x to 7,990,000x (GPT-2 124M, projected; never proved) | nothing |
 | **2. Check the matrix products**, and keep the GPU busy | Done, for two models. First proof to best so far: GPT-2 124M 205,000x to 80,200x, Gemma 3 270M 120,000x to 111,000x (derived; one proof each, on different machines) | find out why one machine proves faster than another |
 | **3. An inner-product precompile** in the zkVM | Costed, not built: 63,800x and 80,500x at best (projected, if proving time follows prover gas) | the fallback: built in a fork of SP1, in public, only if the first build of stage 4 stops |
-| **4. A tensor unit**, the weights outside the zkVM | Built as build B, first for GPT-2 124M: a proof of the tensor work made beside the zkVM, which a program in the unchanged zkVM verifies. On one H200, from its first proof to the best so far: 35,186x to 4,812x over the benchmark's serving time, which is asserted, and 4,817x over serving measured on the same machine, untuned (derived; one proof each, on different machines). Gemma 3 270M and Llama 3.2 1B on one H200: 6,195x and 12,665x over serving on the same machine, untuned (derived; one proof each). Its runs on an L40S are in `RESULTS.md` | publish its proof, with the release `v0.2.0`. One prover for many models: built for GPT-2 124M, Gemma 3 270M and Llama 3.2 1B, through a library of operations and the model's description, and the three proved on one H200; next Llama 3.1 8B. Not yet chosen: a smaller step for SP1, the work left on the CPUs, one layer per proof |
+| **4. A tensor unit**, the weights outside the zkVM | Built as build B, first for GPT-2 124M: a proof of the tensor work made beside the zkVM, which a program in the unchanged zkVM verifies. On one H200, from its first proof to the newest: 35,186x to 4,821x over the benchmark's serving time, which is asserted, and 4,895x over serving measured on the same machine in 32-bit floats, untuned (derived; one proof each, on different machines). Gemma 3 270M and Llama 3.2 1B on one H200: 6,195x and 12,665x over serving on the same machine, untuned (derived; one proof each). Its runs on an L40S are in `RESULTS.md` | publish its proof of 13 Dec 2026, of the program recorded that day, with the release `v0.2.0`. One prover for many models: built for GPT-2 124M, Gemma 3 270M and Llama 3.2 1B, through a library of operations and the model's description, and the three proved on one H200; next Llama 3.1 8B. Not yet chosen: a smaller step for SP1, the work left on the CPUs, one layer per proof |
 
 <p align="center">
   <img src="docs/figures/stages.svg" width="100%"
-       alt="Where it stands, on one logarithmic scale of the multiple of serving cost; lower is better. The target is 10,000x or less. Stage 1, the whole model as plain code, done: 5,380,000x to 7,990,000x for GPT-2 124M, projected, never proved. Stage 2, check the matrix products, done for two models, from the first proof to the best so far: GPT-2 124M 205,000x to 80,200x, Gemma 3 270M 120,000x to 111,000x. Stage 3, an inner-product precompile, costed, not built: 63,800x and 80,500x at best, projected. Stage 4, a tensor unit, built for GPT-2 124M: on one H200, from its first proof to the best so far, 35,186x to 4,812x over the benchmark's serving time for an H200, which is asserted, and 4,817x over serving measured on the same machine, untuned.">
+       alt="Where it stands, on one logarithmic scale of the multiple of serving cost; lower is better. The target is 10,000x or less. Stage 1, the whole model as plain code, done: 5,380,000x to 7,990,000x for GPT-2 124M, projected, never proved. Stage 2, check the matrix products, done for two models, from the first proof to the best so far: GPT-2 124M 205,000x to 80,200x, Gemma 3 270M 120,000x to 111,000x. Stage 3, an inner-product precompile, costed, not built: 63,800x and 80,500x at best, projected. Stage 4, a tensor unit, built for GPT-2 124M: on one H200, from its first proof to the newest, 35,186x to 4,821x over the benchmark's serving time for an H200, which is asserted, and 4,895x over serving measured on the same machine in 32-bit floats, untuned.">
 </p>
 
 With the first design, GPT-2 124M's best, 80,200x, is a proof of the program before the last changes, with its

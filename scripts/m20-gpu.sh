@@ -9,7 +9,7 @@
 #
 # On the machine, in the folder that scripts/m20-bundle.sh packed (m20-bundle, after `tar xf m20-bundle.tar`):
 #
-#   bash m20-gpu.sh [--cpus N] [--piece K] [--time] [--trees] [--foreground]
+#   bash m20-gpu.sh [--cpus N] [--piece K] [--time] [--trees] [--check gpt2] [--foreground]
 #
 #   --cpus N      the CPUs the prover and the proofs run on, chosen as scripts/m5-gpu-run.sh chooses them, one of
 #                 each core first (default 15, the number of the exit test); fewer allowed here stops the script
@@ -17,6 +17,11 @@
 #   --time        after the six steps, step 7: where the card's time goes (roadmap item 16, milestone M22)
 #   --trees       after the six steps, step 7 with one run: the Merkle trees made a state of the permutation at a
 #                 time, as milestones M20 to M25 made them (milestone M26)
+#   --check gpt2  step 4 with GPT-2's tests alone (milestone M34, a run that proves GPT-2 124M and no other model):
+#                 GPT-2 124M's request of 16 + 16 tokens, the synthetic models of GPT-2's template and the terms of
+#                 its kinds; not those of Gemma 3's and Llama 3's templates, nor `R` read from a mapped file, which
+#                 GPT-2 124M's request does not take. Its CHECK line ends with tests=gpt2. Without it, every test
+#                 of crates/tensor-card runs, as before
 #   --foreground  do not go to the background
 #
 # Without --foreground it starts itself again in the background with nohup and prints the name of its log,
@@ -40,9 +45,11 @@
 #      trees take several states of the permutation in one call; the BUILD line records the flags); and `tensor
 #      model-program`, which must print the bundle's line, the time of SP1's set-up (`setup_s`) aside;
 #   4. the card's check: crates/tensor-card's tests with the feature cuda, the proof made with the card's passes equal
-#      word for word to the CPU prover's, on the synthetic models and on GPT-2's request of 16 + 16 tokens. If it
-#      fails, no time is taken. A second run of this script on the machine, after a later step stopped, makes the
-#      set-up, the control and a passed check again only if their results are missing;
+#      word for word to the CPU prover's, on the synthetic models and on GPT-2's request of 16 + 16 tokens (with
+#      --check gpt2, GPT-2's tests alone, each of which must have run and passed). If it fails, no time is taken. A
+#      second run of this script on the machine, after a later step stopped, makes the set-up, the control and a
+#      passed check again only if their results are missing (a passed check of GPT-2's tests alone stands only for
+#      another run with --check gpt2);
 #   5. the full request (tests/requests/gpt2-512x512.txt) at a piece of 2^K: `tensor card-prove` under
 #      /usr/bin/time -v, its witness, R, the proof with the card's passes, the claim, the verifier natively;
 #   6. SP1's compressed proof of the whole request's verifier on that proof: `tensor card-sp1-prove ... cuda`, tried
@@ -81,6 +88,8 @@ CPUS=15
 PIECE=28
 # The runs of step 7, each named by its options of `tensor card-prove` joined by dashes; none without --time or --trees.
 RUNS=""
+# The tests of step 4: all of crates/tensor-card's, or GPT-2's alone (--check gpt2).
+CHECK=all
 FOREGROUND=0
 ARGS=("$@")
 while [ "$#" -gt 0 ]; do
@@ -89,12 +98,15 @@ while [ "$#" -gt 0 ]; do
     --piece) PIECE="${2:-}"; shift ;;
     --time) RUNS="host host-profile card-profile" ;;
     --trees) RUNS="single" ;;
+    --check) CHECK="${2:-}"; shift ;;
     --foreground) FOREGROUND=1 ;;
-    *) echo "usage: bash m20-gpu.sh [--cpus N] [--piece K] [--time] [--trees] [--foreground]" >&2; exit 2 ;;
+    *) echo "usage: bash m20-gpu.sh [--cpus N] [--piece K] [--time] [--trees] [--check gpt2] [--foreground]" >&2
+       exit 2 ;;
   esac
   shift
 done
 case "$CPUS$PIECE" in *[!0-9]*|"") echo "--cpus and --piece take a whole number" >&2; exit 2 ;; esac
+case "$CHECK" in all|gpt2) ;; *) echo "--check takes gpt2 (or all, the default)" >&2; exit 2 ;; esac
 
 if [ "$FOREGROUND" = 0 ]; then
   nohup bash "$BUNDLE/m20-gpu.sh" "${ARGS[@]}" --foreground > "$BUNDLE/m20-gpu.log" 2>&1 < /dev/null &
@@ -257,17 +269,45 @@ grep -qxF "$(grep '^RESULT model_program ' "$RES/model-program.txt" | sed -E 's/
   stop "the whole model's program built here is not the one of programs.txt"
 pack
 
-echo "== $(now) the card's check: its passes against the CPU prover, word for word"
-if grep -qs '^CHECK exit=0 ' "$RES/check.txt"; then
+# GPT-2's tests of crates/tensor-card (--check gpt2): each must run and pass.
+GPT2_TESTS=(the_tables_passes_give_the_cpus_proof_on_gpt2_at_16_and_16
+            the_tables_passes_give_the_cpus_proof_on_the_synthetic_models
+            every_kind_of_gpt2_and_of_the_synthetic_models_gives_the_rusts_terms)
+# A check of every test passed earlier stands for either; one of GPT-2's alone only for another of GPT-2's alone.
+checked() {
+  if [ "$CHECK" = all ]; then grep -qsE '^CHECK exit=0 wall_s=[0-9]+$' "$RES/check.txt"
+  else grep -qs '^CHECK exit=0 ' "$RES/check.txt"; fi
+}
+if [ "$CHECK" = all ]; then
+  echo "== $(now) the card's check: its passes against the CPU prover, word for word"
+else
+  echo "== $(now) the card's check: its passes against the CPU prover, word for word, on GPT-2's tests alone"
+fi
+if checked; then
   echo "the check passed in an earlier run of this script on this machine: not made again"
 else
   SECONDS=0
   code=0
-  ( cd crates/tensor-card && CARD_ARCH="sm_$CAP" cargo test --release --locked --features cuda ) \
-    > "$RES/check.txt" 2>&1 || code=$?
-  grep -E '^(test |test result)' "$RES/check.txt" || true
-  echo "CHECK exit=$code wall_s=$SECONDS" | tee -a "$RES/check.txt"
+  if [ "$CHECK" = all ]; then
+    ( cd crates/tensor-card && CARD_ARCH="sm_$CAP" cargo test --release --locked --features cuda ) \
+      > "$RES/check.txt" 2>&1 || code=$?
+  else
+    ( cd crates/tensor-card && CARD_ARCH="sm_$CAP" cargo test --release --locked --features cuda -- \
+        on_gpt2_at_16_and_16 on_the_synthetic_models every_kind_of_gpt2 ) > "$RES/check.txt" 2>&1 || code=$?
+    if [ "$code" = 0 ]; then
+      for t in "${GPT2_TESTS[@]}"; do
+        grep -qxF "test $t ... ok" "$RES/check.txt" || { echo "NOT RUN: $t" >> "$RES/check.txt"; code=99; }
+      done
+    fi
+  fi
+  grep -E '^(test |test result|NOT RUN)' "$RES/check.txt" || true
+  if [ "$CHECK" = all ]; then
+    echo "CHECK exit=$code wall_s=$SECONDS" | tee -a "$RES/check.txt"
+  else
+    echo "CHECK exit=$code wall_s=$SECONDS tests=gpt2" | tee -a "$RES/check.txt"
+  fi
   pack
+  [ "$code" != 99 ] || stop "the check on GPT-2's tests alone did not run each of them: no time is taken"
   [ "$code" = 0 ] || {
     grep -E 'panicked|differs|error' "$RES/check.txt" | head -20 || true
     stop "the card's passes did not give the CPU prover's proof (exit code $code): no time is taken"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Verifies on this machine the proof that is to be published with build B's release (a draft: release/v0.2.0/):
 # SP1's compressed proof that build B's guest verified a tensor proof of the full request of 512 + 512 tokens on
-# GPT-2 124M (milestone M27, research/runs/M27-h200.md). No GPU, no weights, no tensor proof, no hints, no prover.
+# GPT-2 124M (milestone M34, research/runs/M34-h200.md). No GPU, no weights, no tensor proof, no hints, no prover.
 #
 #   scripts/verify-release-b.sh [FOLDER]
 #
@@ -15,9 +15,11 @@
 # A proof verifies only against the guest program that made it. The verifier of this checkout accepts the program
 # that crates/tensor-model-verifier/program.txt names, so run this at the tag of the release if `main` has moved
 # on: after a change to build B's guest the verifier answers REFUSED program, which says that the code changed and
-# nothing about the proof. Build B's guest changed on 11 Dec 2026 (milestone M28: one program for every model, which
-# reads the model's description in place of its nine sizes): M27's proof verifies at commit a7ec9be, where its
-# program is recorded and where the tag v0.2.0 belongs.
+# nothing about the proof. M34's proof is of the program that milestone M33 recorded on 13 Dec 2026 (each coordinate
+# of a challenge drawn from three words of the transcript, proofs of work of 16 bits). Until 13 Dec 2026 this script
+# verified M27's proof, of the program recorded on 9 Dec 2026, which the verifier of `main` has refused as another
+# program's since 11 Dec 2026 (milestone M28: one program for every model, which reads the model's description in
+# place of its nine sizes): that proof verifies at commit a7ec9be, with that commit's script.
 #
 # Prerequisites: Rust (https://rustup.rs), Python 3 and curl. Not the SP1 toolchain, not protoc, not GPT-2's
 #                weights, and nothing that scripts/m1-setup.sh makes.
@@ -26,15 +28,17 @@
 # What it does:
 #   1. takes or downloads the file and holds it to the SHA-256 of release/v0.2.0/SHA256SUMS;
 #   2. builds crates/tensor-model-verifier and verifies the proof against the tracked request
-#      (tests/requests/gpt2-512x512.txt) and the root R of the weights that the repository records
+#      (tests/requests/gpt2-512x512.txt), the root R of the weights that the repository records
 #      (research/runs/M27-h200.md, the line RESULT model_root, which `tensor model-root` printed from the weights
-#      file whose SHA-256 the request names): it must be VERIFIED, with exit code 0;
-#   3. makes changed copies of the proof and of the request (tests/release/change.py) and verifies each, and the
-#      proof with another R: each must be REFUSED for the expected reason, with exit code 1.
+#      file whose SHA-256 the request names; GPT-2 124M's R has not changed since) and GPT-2 124M's description
+#      (descriptions/gpt2-124m.txt): it must be VERIFIED, with exit code 0;
+#   3. makes changed copies of the proof and of the request (tests/release/change.py) and verifies each, the proof
+#      with another R and the proof with another model's description (descriptions/gemma-3-270m.txt): each must be
+#      REFUSED for the expected reason, with exit code 1.
 # VERIFIED means that SP1's verifier accepts the proof for the recorded program and that the public values are the
-# claim, the request's root C and GPT-2 124M's nine sizes. A refusal shows that this change was refused, nothing
-# about changes that were not tried. No security claim: build B's checks inside the guest are this repository's
-# own design (docs/07-stage4-build-b.md), and nobody has audited them.
+# claim, the request's root C and the SHA-256 of GPT-2 124M's description. A refusal shows that this change was
+# refused, nothing about changes that were not tried. No security claim: build B's checks inside the guest are this
+# repository's own design (docs/07-stage4-build-b.md), and nobody has audited them.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 cd "$ROOT"
@@ -44,6 +48,8 @@ NAME=gpt2-124m-512x512-build-b.proof
 BASE="${RELEASE_URL:-https://github.com/darshankabariya/zkvm-inference/releases/download/$RELEASE}"
 SUMS="${RELEASE_SUMS:-release/$RELEASE/SHA256SUMS}"
 REQUEST=tests/requests/gpt2-512x512.txt
+DESCRIPTION=descriptions/gpt2-124m.txt
+OTHER_DESCRIPTION=descriptions/gemma-3-270m.txt
 D="${1:-out/release-$RELEASE}"
 if [ "$#" -gt 1 ]; then echo "usage: scripts/verify-release-b.sh [FOLDER]" >&2; exit 2; fi
 case "$D" in *" "*) echo "FOLDER must hold no space: $D" >&2; exit 2 ;; esac
@@ -84,14 +90,15 @@ if [ -z "${B_VERIFY:-}" ]; then
   [ -x "$VERIFY" ] || { echo "the verifier was not built: $VERIFY" >&2; exit 1; }
 fi
 
-printf '\n## The proof, verified against the tracked request and the recorded R\n'
-printf '$ %s --proof %s --request %s --root %s\n' "$VERIFY" "$PROOF" "$REQUEST" "$R" | scrub
+printf "\n## The proof, verified against the tracked request, the recorded R and GPT-2 124M's description\n"
+printf '$ %s --proof %s --request %s --root %s --description %s\n' "$VERIFY" "$PROOF" "$REQUEST" "$R" "$DESCRIPTION" |
+  scrub
 # Its whole output; whether it ended as it should is the first case below.
-"$VERIFY" --proof "$PROOF" --request "$REQUEST" --root "$R" 2>&1 | scrub || true
+"$VERIFY" --proof "$PROOF" --request "$REQUEST" --root "$R" --description "$DESCRIPTION" 2>&1 | scrub || true
 
 C="$D/changed-b"
 printf '\n## The changed copies, each with one thing changed\n'
-python3 -I tests/release/change.py "$PROOF" "$REQUEST" "$C" | scrub
+python3 -I tests/release/change.py "$PROOF" "$REQUEST" "$DESCRIPTION" "$C" | scrub
 
 # One case: the command as typed, the last line of its output, and whether it ended as expected.
 CASES=0
@@ -117,18 +124,19 @@ case_() {  # expected last line starts with this (two reasons stand with | betwe
     *) echo "CASE $CASES FAIL: expected '$want', exit code $code"; FAULTS=$((FAULTS + 1)) ;;
   esac
 }
-printf '\n## The verifier on the proof, on another R, on changed claims, on changed public values, on a changed and two truncated proofs\n'
-case_ "VERIFIED" --proof "$PROOF" --request "$REQUEST" --root "$R"
-case_ "REFUSED claim-root:" --proof "$PROOF" --request "$REQUEST" --root "$OTHER_R"
-case_ "REFUSED claim-semantics:" --proof "$PROOF" --request "$C/semantics.txt" --root "$R"
-case_ "REFUSED claim-prompt:" --proof "$PROOF" --request "$C/prompt.txt" --root "$R"
-case_ "REFUSED claim-reply:" --proof "$PROOF" --request "$C/reply.txt" --root "$R"
-case_ "REFUSED public-values:" --proof "$C/sizes.proof" --request "$REQUEST" --root "$R"
+printf "\n## The verifier on the proof, on another R, on another model's description, on changed claims, on changed public values, on a changed and two truncated proofs\n"
+case_ "VERIFIED" --proof "$PROOF" --request "$REQUEST" --root "$R" --description "$DESCRIPTION"
+case_ "REFUSED claim-root:" --proof "$PROOF" --request "$REQUEST" --root "$OTHER_R" --description "$DESCRIPTION"
+case_ "REFUSED description:" --proof "$PROOF" --request "$REQUEST" --root "$R" --description "$OTHER_DESCRIPTION"
+case_ "REFUSED claim-semantics:" --proof "$PROOF" --request "$C/semantics.txt" --root "$R" --description "$DESCRIPTION"
+case_ "REFUSED claim-prompt:" --proof "$PROOF" --request "$C/prompt.txt" --root "$R" --description "$DESCRIPTION"
+case_ "REFUSED claim-reply:" --proof "$PROOF" --request "$C/reply.txt" --root "$R" --description "$DESCRIPTION"
+case_ "REFUSED public-values:" --proof "$C/description.proof" --request "$REQUEST" --root "$R" --description "$DESCRIPTION"
 # One bit of the middle byte of the file is changed. Mostly that byte is a number inside the proof, and SP1's
 # verifier rejects the proof; where it is part of the encoding, the file no longer decodes and is refused as no
 # proof file. Then one bit of a later byte is changed, one byte after the other, until SP1's verifier rejects a
 # copy (as scripts/m5-gpu-verify.sh does); a copy that is accepted fails the script. Not counted as another case.
-case_ "REFUSED proof:|REFUSED file: not a proof file: the bytes are not the encoding" --proof "$C/flipped.proof" --request "$REQUEST" --root "$R"
+case_ "REFUSED proof:|REFUSED file: not a proof file: the bytes are not the encoding" --proof "$C/flipped.proof" --request "$REQUEST" --root "$R" --description "$DESCRIPTION"
 if tail -1 "$C/case.txt" | grep -q '^REFUSED file: not a proof file: the bytes are not the encoding'; then
   reached=0
   for k in $(seq 1 64); do
@@ -139,7 +147,7 @@ data[len(data) // 2 + int(sys.argv[3])] ^= 1
 open(sys.argv[2], "wb").write(bytes(data))
 PY
     code=0
-    "$VERIFY" --proof "$C/flipped-more.proof" --request "$REQUEST" --root "$R" > "$C/case.txt" 2>&1 || code=$?
+    "$VERIFY" --proof "$C/flipped-more.proof" --request "$REQUEST" --root "$R" --description "$DESCRIPTION" > "$C/case.txt" 2>&1 || code=$?
     last="$(tail -1 "$C/case.txt")"
     case "$code:$last" in
       1:"REFUSED proof:"*)
@@ -155,8 +163,8 @@ PY
   [ "$reached" != 0 ] || echo "CASE $CASES FAIL: no changed copy of the proof reached SP1's verifier"
   [ "$reached" = 1 ] || FAULTS=$((FAULTS + 1))
 fi
-case_ "REFUSED file:" --proof "$C/half.proof" --request "$REQUEST" --root "$R"
-case_ "REFUSED file:" --proof "$C/short.proof" --request "$REQUEST" --root "$R"
+case_ "REFUSED file:" --proof "$C/half.proof" --request "$REQUEST" --root "$R" --description "$DESCRIPTION"
+case_ "REFUSED file:" --proof "$C/short.proof" --request "$REQUEST" --root "$R" --description "$DESCRIPTION"
 echo "VERIFIER cases=$CASES faults=$FAULTS"
-[ "$FAULTS" = 0 ] && [ "$CASES" = 9 ] || { echo "MISMATCH: a case did not end as expected"; exit 1; }
+[ "$FAULTS" = 0 ] && [ "$CASES" = 10 ] || { echo "MISMATCH: a case did not end as expected"; exit 1; }
 printf "\nBUILD B'S PROOF VERIFIED, %d CHANGED CASES REFUSED\n" "$((CASES - 1))"
