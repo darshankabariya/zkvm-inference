@@ -4040,3 +4040,18 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
   (`--again`) with `tests/stage4/test_m32_plan.py`, `RESULTS.md`, `BUILDING.md`, `docs/07-stage4-build-b.md` (section
   16), `plan/ROADMAP.md`, `CHANGELOG.md`, `CLAUDE.md`, `crates/README.md`, `programs/README.md` and
   `release/v0.2.0/NOTES.md`.
+
+## 13 Dec 2026: a draft of build B's conjectured soundness bound, for the maintainer's decision (P-12)
+
+- **What was done.** Set by the maintainer on 13 Dec 2026: one expression with every term of the tensor proof as 2^-t,
+  with its basis, its unit, its adversary, its parameters and SP1's part as SP1 6.10.0's code states it, for the
+  program recorded at milestone M33 (`research/soundness-bound-build-b.md`, derived by `model/soundness_bound_b.py`
+  from the terms of `research/soundness-terms-build-b.md`), and a draft of D-026 (`plan/DECISIONS.md`, P-12). The
+  census of the terms note was made again with the crates of M33's commit, at each number of exceptions a proof may
+  name: its 63 lines are the note's, line for line.
+- **An outside reading.** One reader in a fresh context, given the draft, the two scripts, the code, SP1's source and
+  the benchmark's rules but not the reasoning behind them, made 17 points; each was checked here against the code or
+  the source, each held, and each was mended (the draft's section 7).
+- **Not in force.** Nothing in `README.md`, `SECURITY.md`, `INTEGRATION.md`, `RESULTS.md` or `docs/` quotes the draft,
+  and the rule "No security claim" stands until the maintainer decides. Its terms are conjectured.
+- **GPU-hours**: 0.

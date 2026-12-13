@@ -511,6 +511,7 @@ This work was done in a private copy of the repository and published later, on t
 | Id | Decision | Options | Needed by |
 |---|---|---|---|
 | P-6 | Is hiding the weights in scope? | no (first version), later, or required | before any security statement |
+| P-12 | Does build B state a conjectured soundness bound (the draft of D-026, below)? | yes, as drafted; yes, changed; not now | before `v0.2.0` is tagged and before the benchmark's fresh run |
 
 P-1 (the name) and P-2 (the licence) were pending here until 26 Nov 2026 and are now D-012 and D-013. P-10 (does the
 release wait for Stage 3?) was pending until 29 Nov 2026 and is now D-023; its options were (a) no, (b) after M13's
@@ -563,3 +564,52 @@ a commitment that lets a batch of requests share the weights. Changing the choic
 section 6) and `SPEC-0002`, section 6. The program of milestones M5 and M6 is the one D-009 and D-010 keep: changing
 either then would have meant a new guest program, a new verifying key, the runs of M3 recorded again, and the proofs
 of parts A and B of M5 refused by the new verifier (`../research/runs/M5-exit-test.md`).
+
+### The draft of D-026. Build B states a conjectured soundness bound (13 Dec 2026; not decided)
+
+A draft for the maintainer to take, change or strike (P-12); it moves to "Made" only by the maintainer's decision.
+Until then nothing in `README.md`, `SECURITY.md`, `INTEGRATION.md`, `RESULTS.md` or `docs/` quotes the bound, and the
+rule "No security claim" (`CLAUDE.md`) stands as it is.
+
+- **What would be decided.** Build B states one bound, for the program recorded at milestone M33, written out in
+  `../research/soundness-bound-build-b.md`: for one proof of one request of 512 + 512 tokens of GPT-2 124M, Gemma 3
+  270M or Llama 3.2 1B, by any classical prover that makes at most Q calls to the hash functions, the verifier
+  accepts while the statement's relations or lookups do not hold for the claim, `R` and `C` with probability at most
+  Q x 2^-100.25 + Q^2 x 2^-247.9 + e_SP1. Every term of the tensor proof is 2^-100.25 or smaller; the largest,
+  2^-100.25, is each opening's queries (derived, `python3 -I model/soundness_bound_b.py`; the terms,
+  `../research/soundness-terms-build-b.md`). e_SP1 is SP1's part as SP1 6.10.0's code states it: its queries set for
+  a target of 100 bits, Q x 2^-100 in these terms, and no figure for its other rounds; build B's part and that term
+  together are Q x 2^-99.12.
+- **Its basis is conjectured, and every sentence that quotes it says so:** SHA-256 taken as a random oracle and SP1's
+  Poseidon2 permutation as a random permutation; the proximity of Reed-Solomon codes in the unique-decoding regime,
+  published theorems as soundcalc cites them, applied to build B's opening; and that build B's protocol, as
+  composed, has these terms and no others, which is not established in writing. It assumes the statement's design
+  (that its relations and lookups hold only for the integer model's computation), a valid weights file behind `R`
+  (F5) and the reader's comparisons (F1). The bound is never called proved, and "sound" and "secure" stay unused.
+- **The rules it would change.** `CLAUDE.md` says that no document "gives a security level", and `SECURITY.md` that
+  "no level of security is stated for build B". A sentence quoting this bound states a conjectured level, so taking
+  D-026 changes both, in the same pull request: the rule would read "No document says that the check, a digest or a
+  proof is sound or secure, or gives a security level, except the conjectured bound of D-026, quoted with its basis,
+  unit and adversary"; `SECURITY.md`'s sentence would read "This is not a security claim: build B states one
+  conjectured bound (D-026), on a heuristic basis and with no written argument for its protocol as composed." The
+  benchmark prints the publisher's words on soundness beside the row (`STANDARD.md`, section 4.2, item 19, "Stated
+  security level"): that sentence would be those words.
+- **Where it would be quoted:** one sentence in `SECURITY.md`'s section "What a proof of build B rests on", with its
+  basis, unit, adversary and SP1's part and a pointer to the draft; and the release notes of a release of M33's
+  program, if one is made.
+- **Why.** The benchmark grades a row's Integrity on a stated bound, the one for the verifier the row runs
+  (`STANDARD.md` at commit `b1522422`, section 8.2); this row's reads "Not stated" today. With a proof of M33's program
+  as the row's run, a conjectured bound with every stated term at 100 or more reads "Partly met", naming its failing
+  conditions (the basis conjectured; SP1's other rounds not stated; the conditions shown on the row's files only once
+  that proof is published); with M30's program as the run, "Not met". A stated bound moves no row's place (its
+  section 9). A reader weighs a proof by what it rests on; stating the terms, their basis and what they do not cover
+  lets the reader do that.
+- **What it does not change.** P-6 (hiding the weights) stays open: the bound says nothing of what a proof reveals.
+  The reader's duties stay (`SECURITY.md`: the description, F1; the weights file, F5), and this repository's code
+  stays unaudited. M32's proofs, of M30's program, are not covered; their largest term is 2^-84.25. A quantum prover
+  is not treated.
+- **Reopen if:** the program changes its draws, its queries, its rate or its proofs of work; the statement changes
+  (the circuit, a template or an operation, `crates/tensor/full`'s terms or its small table, a description), which
+  changes the census; the request's size, or the exceptions or pieces the verifier accepts, change; a term's formula
+  or a count of the census is found wrong; a reviewer finds a round the terms miss; SP1's version or parameters
+  change; a written argument for the composed protocol changes the basis; or the benchmark's rules change.
