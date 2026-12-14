@@ -46,7 +46,8 @@ repository, set-up, tests, and how each number is reproduced).
 ## No security claim
 
 `specs/SPEC-0002` is a draft and its section 9 a sketch. No document says that the check, a digest or a proof is
-sound or secure, or gives a security level. `VERIFIED` means that SP1's verifier accepts the proof for the recorded
+sound or secure, or gives a security level, except the conjectured bound of D-026, quoted with its basis, unit and
+adversary (`SECURITY.md`, "What a proof of build B rests on"; `plan/DECISIONS.md`, D-026). `VERIFIED` means that SP1's verifier accepts the proof for the recorded
 program and that the public values are the claim. A refused tamper case shows that this change was refused, and
 nothing about changes that were not tried; say so wherever a count of cases is quoted. A mock proof is no proof.
 

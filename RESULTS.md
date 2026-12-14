@@ -1,14 +1,29 @@
 # Results in full
 
 Every measured table of this project, milestone by milestone, with its grade and the record it comes from. The
-short overview is [`README.md`](README.md), which presents the same work as four stages; set-up, tests and how
-to reproduce each number are in [`BUILDING.md`](BUILDING.md). The work was done in numbered milestones, M0 to
-M30; the table at the end of this file lists them with their dates and records, and says which stage each
-belongs to. Until 24 Nov 2026 these sections were part of `README.md`; they were moved here
+short overview is [`README.md`](README.md), with the current figures; the stages are set out in
+[`plan/ROADMAP.md`](plan/ROADMAP.md); set-up, tests and how to reproduce each number are in
+[`BUILDING.md`](BUILDING.md). The work was done in numbered milestones, M0 to M34; the table at the end of this file
+lists them with their dates and records, and says which stage each belongs to. Until 14 Dec 2026, build B was
+"stage 4, option B" and the inner-product precompile stage 3: the sections below keep the numbering of their dates
+(D-027). The exit tests and runs of the first design's finished milestones that they name were removed from `main` on
+14 Dec 2026 and are at commit `cc8f146` (`research/log.md`, 14 Dec 2026); their records stay. Until 24 Nov 2026 these sections were part of `README.md`; they were moved here
 unchanged, so records written before that date that cite `README.md`, "What has been run", mean the section of
 that name below.
 
 ## Status
+
+Status, 14 Dec 2026: the stages are numbered anew (`plan/DECISIONS.md`, D-027). The inner-product precompile, stage 3
+until this day, is dropped: costed at milestone M13, never built. Build B is stage 3, done with milestones M33 and
+M34: GPT-2 124M's full request proved on one H200 with the program M33 recorded in 4,821 times the benchmark's serving
+time in 32-bit floats, which is asserted, and 4,895 times serving measured on the same machine in 32-bit floats; Gemma
+3 270M's and Llama 3.2 1B's, with M30's program, in 6,195 and 12,665 times serving on the same machine in bfloat16
+(M32); one proof each, vLLM untuned (derived). Stage 4 is the next goal: 1,000x for GPT-2 124M's full request, about
+100 models through the general prover, a test environment (a proposal) and larger models (`plan/ROADMAP.md`, "Now").
+The maintainer took D-026: build B states one conjectured bound, on a heuristic basis and with no written argument
+for its protocol as composed (`SECURITY.md`). This is not a security claim. Nothing was proved or measured that day;
+the material that only the first design's finished milestones used was moved off `main`, to commit `cc8f146`. The
+status of 13 Dec 2026 after M34 follows unchanged.
 
 Status, 13 Dec 2026, after milestone M34: the program M33 recorded has proved GPT-2 124M's full request of 512 + 512
 tokens on one rented H200, in 66.556 s with SP1's part, and GPT-2 124M was served on the same machine in 32-bit

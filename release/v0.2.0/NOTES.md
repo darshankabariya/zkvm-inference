@@ -1,6 +1,6 @@
 # zkvm-inference v0.2.0 (draft)
 
-**Draft, 13 Dec 2026. Not released.** Whether to release, the version number and the date are the maintainer's
+**Draft, 13 Dec 2026, updated 14 Dec 2026. Not released.** Whether to release, the version number and the date are the maintainer's
 (`release/README.md`, "Build B's release").
 
 Research code: build B, the second design, proved GPT-2 124M's full request end to end on one GPU; no security
@@ -81,12 +81,17 @@ PROOF VERIFIED, 9 CHANGED CASES REFUSED`. On the development laptop, an Apple M4
 clock on the proof in each of three runs (measured; `research/runs/M34-h200.md`).
 
 `VERIFIED` means that SP1's verifier accepts the proof for the recorded guest program and that the public values are
-the claim, then 32 bytes, then the SHA-256 of GPT-2 124M's description (below). **No security claim is made.** Build
-B's checks inside the guest are this repository's own design (`docs/07-stage4-build-b.md`), and nobody outside the
-project has audited them or the code; the project's own review of the verifier is
-`research/review-2026-12-09-verifier.md`. A refusal shows that one change was refused, and nothing about changes that
-were not tried: the nine cases of the script, and the 53 tamper cases of milestone M33, which were tried on a request
-of 16 + 16 tokens at a piece of 2^22 and not on this proof (`research/runs/M33-general.md`).
+the claim, then 32 bytes, then the SHA-256 of GPT-2 124M's description (below). **No security claim is made:** build B
+states one conjectured bound (D-026), on a heuristic basis and with no written argument for its protocol as composed.
+For this program and one proof of one request of 512 + 512 tokens, a classical prover that makes at most Q calls to
+the hash functions is accepted while the statement's relations or lookups do not hold for the claim, `R` and `C` with
+probability at most Q x 2^-100.25 + Q^2 x 2^-247.9 + e_SP1, where e_SP1 is SP1's part as SP1 6.10.0's code states it
+(`SECURITY.md`, "What a proof of build B rests on", gives the basis and what it assumes;
+`research/soundness-bound-build-b.md`). Build B's checks inside the guest are this repository's own design
+(`docs/07-stage4-build-b.md`), and nobody outside the project has audited them or the code; the project's own review
+of the verifier is `research/review-2026-12-09-verifier.md`. A refusal shows that one change was refused, and nothing
+about changes that were not tried: the nine cases of the script, and the 53 tamper cases of milestone M33, which were
+tried on a request of 16 + 16 tokens at a piece of 2^22 and not on this proof (`research/runs/M33-general.md`).
 
 ## What the proof file holds
 

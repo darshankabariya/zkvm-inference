@@ -4150,3 +4150,19 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
 - **Size.** Code lines by language, cloc 2.08 (`cloc --git cc8f146` before, `cloc --vcs=git` after this change):
   Rust 47,263 to 44,246, Python 28,405 to 27,773, shell 6,996 to 4,107; CUDA 3,363, C/C++ headers 459 and C++ 407
   unchanged. Files tracked by git: 815 to 752.
+- **The stages numbered anew** (`plan/DECISIONS.md`, D-027, taken by the maintainer this day). The inner-product
+  precompile, stage 3 until this day, is dropped; build B, "stage 4, option B" until this day, is stage 3, done with
+  M33 and M34; stage 4 is the next goal, in four items, each with an exit test: a, 1,000x for GPT-2 124M's full
+  request; b, about 100 models through the general prover, Llama 3.1 8B first; c, a test environment in one container
+  image, a proposal; d, larger models. Their stop rules and caps are the maintainer's to set when each starts, 0
+  GPU-hours until then. `plan/ROADMAP.md` is set out again: the stages and stage 4 under "Now", with the release
+  `v0.2.0` first; "Next" and "Later" as they were but for item 2, with dated notes; item 2 under "Dropped"; the items
+  that stood under "Now" until this day, and the reviews of its top, moved unchanged under "Done" and to the end, two
+  parts of them not done (the release, and Llama 3.1 8B, which opens item b). The README's table of stages,
+  `RESULTS.md`'s status, `CHANGELOG.md`'s v0.2.0 and a line under the title of `docs/07-stage4-build-b.md` follow;
+  the records keep the numbering of their dates, and no file is renamed.
+- **D-026 taken**, as drafted on 13 Dec 2026: build B states one conjectured bound, on a heuristic basis and with no
+  written argument for its protocol as composed. `SECURITY.md` says so in D-026's sentence and quotes the bound once,
+  with its basis, unit, adversary and SP1's part; `CLAUDE.md`'s rule names it as its one exception; the draft notes of
+  `v0.2.0`, the status of `research/soundness-bound-build-b.md` and the docstring of `model/soundness_bound_b.py`
+  follow. No figure changed (`python3 -I model/soundness_bound_b.py --check`). It is not a security claim.

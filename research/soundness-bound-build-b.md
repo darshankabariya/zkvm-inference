@@ -1,8 +1,9 @@
 # Build B's soundness bound: a draft for the maintainer's decision
 
-Date: 13 Dec 2026. **Status: a draft, not in force.** It goes with the draft of D-026 (`plan/DECISIONS.md`, P-12)
-for the maintainer to take, change or strike. Until the maintainer decides, nothing in `README.md`, `SECURITY.md`,
-`INTEGRATION.md`, `RESULTS.md` or `docs/` quotes it, and the rule "No security claim" (`CLAUDE.md`) stands as it is.
+Date: 13 Dec 2026. **Status: taken by the maintainer on 14 Dec 2026, as drafted (D-026, `plan/DECISIONS.md`).** It
+was written as a draft for that decision (P-12), and below this paragraph it is the draft's text, unchanged. Since that
+day `SECURITY.md` ("What a proof of build B rests on") and the draft notes of `v0.2.0` quote the bound, in its own
+words and marked conjectured, and the rule "No security claim" (`CLAUDE.md`) names it as its one exception.
 
 Gemma 3 270M is Google's model, released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms); Llama 3.2
 1B is Meta's model, released under Meta's Llama 3.2 Community License Agreement. Whoever runs `scripts/m10-setup.sh`

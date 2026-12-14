@@ -214,20 +214,25 @@ The target is 10,000x or less. With the first design the best proofs are 8.0 tim
 270M) above it (derived). With build B, GPT-2 124M's proof on one H200 is under it over either serving time: 4,821x over
 the benchmark's for an H200, which is asserted, and 4,895x over serving measured on the same machine in 32-bit floats,
 the benchmark's way, untuned (derived). Over serving on the machine of their proofs, Gemma 3 270M's is under it,
-6,195x, and Llama 3.2 1B's above it, 12,665x (derived). The work goes in four stages, two of them done and the fourth
-built for three models. The last column summarises [`plan/ROADMAP.md`](plan/ROADMAP.md), reviewed 13 Dec 2026, which has the reasons.
+6,195x, and Llama 3.2 1B's above it, 12,665x (derived). The work goes in four stages, numbered anew on 14 Dec 2026
+(D-027): three done, and the fourth the next goal. The last column summarises [`plan/ROADMAP.md`](plan/ROADMAP.md),
+reviewed 14 Dec 2026, which has the reasons.
 
 | Stage | Where it stands | Next |
 |---|---|---|
 | **1. The whole model as plain code** in the zkVM | Done, kept as the baseline. One full request would take 46 to 69 hours to prove, 5,380,000x to 7,990,000x (GPT-2 124M, projected; never proved) | nothing |
 | **2. Check the matrix products**, and keep the GPU busy | Done, for two models. First proof to best so far: GPT-2 124M 205,000x to 80,200x, Gemma 3 270M 120,000x to 111,000x (derived; one proof each, on different machines) | find out why one machine proves faster than another |
-| **3. An inner-product precompile** in the zkVM | Costed, not built: 63,800x and 80,500x at best (projected, if proving time follows prover gas) | the fallback: built in a fork of SP1, in public, only if the first build of stage 4 stops |
-| **4. A tensor unit**, the weights outside the zkVM | Built as build B, first for GPT-2 124M: a proof of the tensor work made beside the zkVM, which a program in the unchanged zkVM verifies. On one H200, from its first proof to the newest: 35,186x to 4,821x over the benchmark's serving time, which is asserted, and 4,895x over serving measured on the same machine in 32-bit floats, untuned (derived; one proof each, on different machines). Gemma 3 270M and Llama 3.2 1B on one H200: 6,195x and 12,665x over serving on the same machine, untuned (derived; one proof each). Its runs on an L40S are in `RESULTS.md` | publish its proof of 13 Dec 2026, of the program recorded that day, with the release `v0.2.0`. One prover for many models: built for GPT-2 124M, Gemma 3 270M and Llama 3.2 1B, through a library of operations and the model's description, and the three proved on one H200; next Llama 3.1 8B. Not yet chosen: a smaller step for SP1, the work left on the CPUs, one layer per proof |
+| **3. The tensor proof**, the weights outside the zkVM: build B | Done with milestones M33 and M34, for three models: a proof of the tensor work made beside the zkVM, which a program in the unchanged zkVM verifies. On one H200, from its first proof to the newest: 35,186x to 4,821x over the benchmark's serving time, which is asserted, and 4,895x over serving measured on the same machine in 32-bit floats, untuned (derived; one proof each, on different machines). Gemma 3 270M and Llama 3.2 1B on one H200: 6,195x and 12,665x over serving on the same machine, untuned (derived; one proof each). Its runs on an L40S are in `RESULTS.md` | publish its proof of 13 Dec 2026, of the program recorded that day, with the release `v0.2.0` |
+| **4. The next goal** | Set on 14 Dec 2026: 1,000x for GPT-2 124M's full request; about 100 models through the general prover, Llama 3.1 8B first; a test environment in one container image (a proposal); larger models, Llama 3.1 8B's full request across GPUs, then mixture-of-experts models | the items of [`plan/ROADMAP.md`](plan/ROADMAP.md), "Now", each with a measurable "done" |
 
 <p align="center">
   <img src="docs/figures/stages.svg" width="100%"
        alt="Where it stands, on one logarithmic scale of the multiple of serving cost; lower is better. The target is 10,000x or less. Stage 1, the whole model as plain code, done: 5,380,000x to 7,990,000x for GPT-2 124M, projected, never proved. Stage 2, check the matrix products, done for two models, from the first proof to the best so far: GPT-2 124M 205,000x to 80,200x, Gemma 3 270M 120,000x to 111,000x. Stage 3, an inner-product precompile, costed, not built: 63,800x and 80,500x at best, projected. Stage 4, a tensor unit, built for GPT-2 124M: on one H200, from its first proof to the newest, 35,186x to 4,821x over the benchmark's serving time for an H200, which is asserted, and 4,895x over serving measured on the same machine in 32-bit floats, untuned.">
 </p>
+
+The inner-product precompile in a fork of SP1, stage 3 until 14 Dec 2026, is dropped: costed, not built, 63,800x and
+80,500x at best (projected, if proving time follows prover gas); a precompile stays one way to make SP1's step cheaper.
+The figure numbers the stages as they were before that day: its stage 3 is the precompile, and its stage 4 build B.
 
 With the first design, GPT-2 124M's best, 80,200x, is a proof of the program before the last changes, with its
 serving time measured on another machine; its newest proof shows no gain. Every proof, with its machine, settings
