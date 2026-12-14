@@ -574,6 +574,28 @@ confirmed; d, larger models, Llama 3.1 8B's full request across GPUs, then mixtu
 - **Reopen if:** build B stops by a stop rule of stage 4, or a precompile is wanted for SP1's step, which is then a
   way to item a, not a stage.
 
+### D-028. The README is cut to the current design (14 Dec 2026)
+
+The README is rewritten for a first-time reader, in short sections: what the project is; what a proof states and
+what it does not, with `../SECURITY.md`; where it stands, build B's current figures of the three models, each with
+its record (GPT-2 124M's of milestone M34, Gemma 3 270M's and Llama 3.2 1B's of M32); how to check a published proof
+in one command; build and test; the roadmap in five lines; how to contribute; the grades; the models' terms; credit
+and licence.
+
+- **This amends D-018, D-021 and D-022.** The README no longer leads with the first design's lowest multiples, and
+  no longer holds the table of the stages, its figures, the story with the other provers or the plan of spot checks.
+- **Where each part went, moved and not deleted:** the first design's two rows of the first table, the target
+  sentence and the stages' figures, to `../RESULTS.md`, "Status"; the table of the stages to `ROADMAP.md`, "The
+  stages", which held it already; "How it works", with its two figures, to `../docs/02-designs.md`, "Design 2"; the
+  sizes, digests and times of the release `v0.1.0`'s proofs to `../BUILDING.md`, "Verify the published proofs"; the
+  other provers to `../docs/03-prior-art.md`, which describes them; the spot checks to `../INTEGRATION.md`, "What one
+  could do with it today". The four figures stay under `../docs/figures/`, drawn by `../model/figures.py` and shown by
+  the blog; `../model/public.py --check` holds each figure that left the README in the document it went to.
+- **Why.** A reader meets the design that is current and its figures first; the first design is history, and its
+  proofs verify at the tag `v0.1.0`. `../INTEGRATION.md` and `../ADDING-A-MODEL.md` lead with build B for the same
+  reason.
+- **Reopen if:** the README's sections no longer fit the work.
+
 ## Pending
 
 | Id | Decision | Options | Needed by |

@@ -289,7 +289,8 @@ H20; how the figures use them is in `research/runs/M14-exit-test.md`.
 
 ## Roadmap item 9: build B of Stage 4
 
-Read on 7 Dec 2026 for `07-stage4-build-b.md`. Links, commits, licences, short quotations and what was not read are
+Build B is stage 3 since 14 Dec 2026 (`../plan/DECISIONS.md`, D-027); this heading keeps the numbering of its
+date. Read on 7 Dec 2026 for `07-stage4-build-b.md`. Links, commits, licences, short quotations and what was not read are
 in `research/evidence/stage4-b-readings.md`. No time, proof size or speed of any proof system is taken from these
 sources.
 

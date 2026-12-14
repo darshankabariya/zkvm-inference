@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The four figures of README.md, as SVG files under docs/figures/ (milestone M11).
+"""The four figures of the blog, as SVG files under docs/figures/ (milestone M11); README.md showed them until
+14 Dec 2026.
 
 Run: python3 -I model/figures.py            writes the four files
      python3 -I model/figures.py --check    writes nothing; fails unless the tracked files are what this
@@ -9,7 +10,10 @@ Run: python3 -I model/figures.py            writes the four files
 The figures are drawn by a script so that the numbers in them cannot drift from the records: every number
 comes from `model/public.py`, which reads it from `research/runs/`. Three of the four hold numbers (the
 size of a proof; the two parameters of the check, which are a design and not a result; the multiples of
-serving cost), and README.md states each with its grade.
+serving cost), and the documents that show them state each with its grade. Since 14 Dec 2026 (plan/DECISIONS.md,
+D-028) the README shows none: the blog (docs/blog/index.html) shows all four, and docs/02-designs.md the two of the
+check. The figure of the stages numbers them as before that day: its stage 3 is the inner-product precompile, dropped
+on 14 Dec 2026, and its stage 4 build B, stage 3 since (D-027).
 
 What each file keeps to (plan/BUILD-PLAN.md, "Milestone M11", requirement 3):
 - animation by CSS inside the file: no script, no external font, image or stylesheet, no link;
@@ -340,7 +344,8 @@ def the_check():
 
 def stages(numbers):
     """Where it stands: each stage on one logarithmic scale of the multiple of serving cost, with only the numbers
-    of README.md's table of the stages (since 29 Nov 2026, plan/DECISIONS.md, D-021): stage 1's projected range,
+    of README.md's table of the stages (from 29 Nov 2026, plan/DECISIONS.md, D-021, to 14 Dec 2026; plan/ROADMAP.md's
+    since, numbered anew, D-027): stage 1's projected range,
     each model's first proof of the full request and its lowest multiple, stage 3's best case, the target; since
     9 Dec 2026 stage 4's build B on one H200, its first proof and its newest over the benchmark's serving time for an
     H200 (asserted), with the newest over serving measured on the same machine beside it."""

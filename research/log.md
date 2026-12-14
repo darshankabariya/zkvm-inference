@@ -4166,3 +4166,17 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
   with its basis, unit, adversary and SP1's part; `CLAUDE.md`'s rule names it as its one exception; the draft notes of
   `v0.2.0`, the status of `research/soundness-bound-build-b.md` and the docstring of `model/soundness_bound_b.py`
   follow. No figure changed (`python3 -I model/soundness_bound_b.py --check`). It is not a security claim.
+- **The README rewritten** (`plan/DECISIONS.md`, D-028). It is cut to the current design, in short sections: what it
+  is; what a proof states and does not; build B's figures of the three models, each with its record (GPT-2 124M's of
+  M34, Gemma 3 270M's and Llama 3.2 1B's of M32, and Llama 3.2 1B's fidelity, 96.88 %, from M30's record); one command
+  that checks the published proof; build and test; the roadmap in five lines; how to contribute; the grades; the
+  models' terms; credit and licence. What it held besides was moved, not deleted: the first design's rows, the target
+  sentence and the stages' figures to `RESULTS.md`; "How it works", with its two figures, to `docs/02-designs.md`; the
+  sizes, digests and times of `v0.1.0`'s proofs to `BUILDING.md`; the story's other provers and spot checks were
+  already in `docs/03-prior-art.md` and `INTEGRATION.md`. `model/public.py` holds each moved figure where it went, and
+  Llama 3.2 1B's fidelity in the README and `INTEGRATION.md`; `model/figures.py` draws the same four files, which the
+  blog shows. `INTEGRATION.md` and `ADDING-A-MODEL.md` lead with build B, the first design after it; `CONTRIBUTING.md`
+  asks for a review of build B's checks and bound first. The documents that named build B "of Stage 4" say it is
+  stage 3 since this day, and the headings and file names stay. No figure changed.
+- **Size after the three changes**, cloc 2.08 (`cloc --vcs=git`): Rust 44,246, Python 27,777, shell 4,107, CUDA
+  3,363, C/C++ headers 459, C++ 407, Markdown 81,409. Files tracked by git: 752, against 815 at `cc8f146`.

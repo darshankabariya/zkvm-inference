@@ -47,7 +47,7 @@ jobs:
             crates/tensor-card/target
           key: cargo-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
 
-      - name: "Step 1: the cost model scripts; the README's figures and numbers against the records"
+      - name: "Step 1: the cost model scripts; the public documents' figures and numbers against the records"
         run: |
           set -euo pipefail
           for c in "model/model.py" "model/designs.py" "model/m0_sp1.py" "model/m1_products.py" "model/m1_runs.py" \

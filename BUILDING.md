@@ -32,7 +32,7 @@ programs/        the three recorded guest programs as built, each the file its p
 docs/            00 question and yardstick, 01 baseline, 02 designs, 03 prior art,
                  04 choice of zkVM, 05 open questions, 06 sources, FAQ, explainer.html;
                  docs/README.md is the research map: start there; figures/ holds the four figures of
-                 README.md, which model/figures.py writes
+                 the blog (README.md's until 14 Dec 2026), which model/figures.py writes
 specs/           draft specifications (what a proof states; the checked matmul; the integer GPT-2; since
                  milestone M10 the integer Gemma 3, a second architecture)
 plan/            roadmap (Now, Next, Later), decisions, architecture of the first prover, and a pointer
@@ -73,7 +73,7 @@ model/           the cost model: model.py (baseline), designs.py (design estimat
                  prover's time by phase beside the control and the plan's projection, its memory and
                  the machine's swap-outs, the guest's gas by stage beside its projection, the public
                  values of both requests against the claim encoded again, the tamper cases), stage4_b.py
-                 (roadmap item 9: build B of Stage 4, the bounds of every value against three fields,
+                 (roadmap item 9: build B, stage 3 since 14 Dec 2026, the bounds of every value against three fields,
                  the cells and lookups of a request, the commitment on each card, the verifier's gas
                  from M14's unit costs and again from M15's (since Q34, from the units of M15's exit
                  test run again, research/runs/M15-q34-rerun.md; since 8 Dec 2026 in three forms of
@@ -131,8 +131,9 @@ model/           the cost model: model.py (baseline), designs.py (design estimat
                  adapter_rehearsal.py (the benchmark adapter's
                  rehearsal on one H200, item 6 of the roadmap: its GPU-hours, from its record),
                  rtx_pro_6000.py (GPT-2 124M's control on one RTX PRO 6000 beside machine 3 of M12: times,
-                 permits, the gate), public.py (the figures that README.md and INTEGRATION.md state, each
-                 from a record) and figures.py (the four figures of README.md, drawn from those)
+                 permits, the gate), public.py (the figures that README.md and INTEGRATION.md state, and
+                 those moved out of README.md on 14 Dec 2026, each from a record) and figures.py (the four
+                 figures of the blog, drawn from those)
 convert/         milestone M1, Python: converter from the published GPT-2 weights to the integer weights
                  file, NumPy reference of the integer forward pass, float reference, fidelity report;
                  since M3 also the check of the matrix products a second time in Python, as a test oracle;
@@ -439,6 +440,17 @@ the newest proof of each model, by the programs of milestone M12, which the rele
 | Building the verifier | 19.86 s | 17.23 s |
 | Verifying the proof, the first run of the newly built command | 0.36 s | 0.36 s |
 | The whole script, both models | 39.51 s | |
+
+The two proofs, 1,276,763 bytes and 1,276,765 bytes, have these SHA-256 (`release/v0.1.0/SHA256SUMS`):
+
+```
+9b636aebcd9208aa7aec76850eccae609689b89a5ed6b8aad7bf29b92b2e7e85  gpt2-124m-512x512.proof
+e4ef2bc879fbcaf3aca70e2c137fe5aa87ae9e0d83d37d842488f2160ee3c1c5  gemma3-270m-512x512.proof
+```
+
+The changed copies change one thing at a time (a prompt token, a reply token, the model commitment, one bit of the
+proof), and each must be refused for its reason. The Gemma proof holds none of the model's weights; its notice is in
+`release/v0.1.0/NOTES.md`. Until 14 Dec 2026 this paragraph and the table above stood in the README too.
 
 The two proofs were made with SP1 as released. Two more of the same requests and programs, made with a patched
 build of SP1's GPU server (the patch of `patches/`, at the tag and at commit `cc8f146`), which is not SP1's code and which Succinct Labs has not reviewed (the
@@ -793,7 +805,7 @@ python3 -I model/m17_block.py      # milestone M17, one block of GPT-2 124M with
 python3 -I model/m18_model.py      # milestone M18, a whole request of GPT-2 124M with build B, from its record: the model laid out at each number of positions, the CPU prover's time beside the control and its memory, the guest by stage with its public values, the tamper cases (RESULTS.md, research/runs/M18-model.md)
 python3 -I model/m24_guest.py      # roadmap item 18, milestone M24: the whole request's verifier in SP1's guest since it was made lighter, its gas by stage beside M19's guest on the same proofs, SP1's step on the cards, the trials (research/runs/M24-guest.md, the exit test's record since M24; python3 -I model/m19_full.py research/runs/M24-guest.md reads it as M19's)
 python3 -I model/m19_full.py       # milestone M19, GPT-2 124M's full request with build B, from its record: the model laid out, the CPU prover's time by phase beside the control and the plan's projection, its memory and the swap-outs, the guest by stage beside its projection, the tamper cases (RESULTS.md, research/runs/M19-full.md)
-python3 -I model/stage4_b.py       # roadmap item 9, build B of Stage 4: the field, the cells, the commitment, the verifier's gas, a projected time on each card, the first slice (docs/07); --check holds that note to it, and its deciding figures in four more documents to the sentences the script writes
+python3 -I model/stage4_b.py       # roadmap item 9, build B (stage 3 since 14 Dec 2026): the field, the cells, the commitment, the verifier's gas, a projected time on each card, the first slice (docs/07); --check holds that note to it, and its deciding figures in four more documents to the sentences the script writes
 python3 -I model/m16_cards.py      # roadmap item 13, milestone M16: the projected time of a full request on each card from the bench's times, and the rental's GPU-hours (research/runs/M16-cards.md)
 python3 -I model/item14_plan.py --check  # roadmap items 14 and 15, the plan: memory, the piece on each machine, the laptop's gas and time, the GPU-hours expected; held to section 12 of docs/07
 python3 -I model/m20_card.py      # roadmap items 14 and 15, milestones M20 and M21: the full request on one card, from the results of its run, beside serving and the control; the GPU-hours against the cap (research/runs/M20-card.md; --next H estimates the next rental)
@@ -814,8 +826,8 @@ python3 -I model/soundness_bound_b.py --check  # a draft for the maintainer's de
 python3 -I model/adapter_rehearsal.py  # the benchmark adapter's rehearsal on one H200: GPU-hours of the prove and of item 6's starts (research/runs/adapter-rehearsal.md)
 python3 -I model/rtx_pro_6000.py   # GPT-2 124M on one RTX PRO 6000 beside machine 3 of M12: the control, its GPU permits, the gate (research/runs/rtx-pro-6000-gpt2.md)
 python3 -I model/fidelity_gate.py --check  # roadmap item 4: the benchmark's fidelity check and its petal on GPT-2 124M's replies, from the matched prefixes of research/runs/fidelity-gate.md; --check sets each figure beside the benchmark's
-python3 -I model/public.py --check  # the figures of README.md and INTEGRATION.md, each from a record, and that they stand there
-python3 -I model/figures.py --check # the four figures of README.md are what the script draws from those figures
+python3 -I model/public.py --check  # the figures of README.md and INTEGRATION.md, and those moved out of README.md on 14 Dec 2026, each from a record, and that they stand there
+python3 -I model/figures.py --check # the four figures of the blog (docs/figures/) are what the script draws from those figures
 ```
 
 `fidelity_gate.py` reads the matched prefixes of `research/runs/fidelity-gate.md`, which

@@ -1,13 +1,11 @@
 # Adding a model
 
-For someone who wants a third model proved by this prover. The short answer: a new model is a new guest
-program, with an integer specification and a converter behind it; SP1, the claim format and the verifier's code
-stay as they are. This file is written from the one time it was done, when Gemma 3 270M was added beside
-GPT-2 124M, so it says what that took and what it found, not what any model takes. A third model has not been
-added. **No security claim is made** for the check or for anything built on it.
-
-The record of that work is [`research/runs/M10-exit-test.md`](research/runs/M10-exit-test.md); the code is
-described in [`crates/README.md`](crates/README.md), "A second architecture".
+For someone who wants another model proved. The short answer, with build B, the current design: a model is a
+description, not a program. One guest program verifies the proof of every model whose description it can read, and the
+prover goes through a library of operations; a model whose operations the library has needs a description and its
+integer weights, and nothing else of the program. A model that needs an operation the library lacks needs that
+operation added, which changes the program. Three models are proved that way so far: GPT-2 124M, Gemma 3 270M and
+Llama 3.2 1B. **No security claim is made** for the checks or for anything built on them (`SECURITY.md`).
 
 Gemma 3 270M is Google's model, released under the [Gemma Terms of Use](https://ai.google.dev/gemma/terms) with the
 [Gemma Prohibited Use Policy](https://ai.google.dev/gemma/prohibited_use_policy). `scripts/m10-setup.sh` downloads it, and
@@ -17,15 +15,48 @@ Llama 3.2 1B and Llama 3.1 8B are Meta's models, released under Meta's Llama 3.2
 Agreements; `scripts/m30-setup.sh` downloads them from Meta's repositories, and whoever runs that script is bound by
 them. Nothing of these models is tracked here.
 
-**With build B** (the second design, `docs/07-stage4-build-b.md`) a model is meant to be a description rather than
-a program: since 11 Dec 2026 its guest is one program for every model a description names
-([`descriptions/README.md`](descriptions/README.md)), and the prover goes through a library of operations, one module
-each (section 15 of that note). Today the library holds GPT-2 124M's operations and, since milestones M29 and M30,
-those of the decoders whose queries and keys are rotated, in Gemma 3's form and in Llama 3's: a description of one of
-these at other sizes, within their bounds, is proved by that program as it is, and any other is refused, the guest
-naming the operations it lacks. Which operations library v1 adds, and which models they would cover, is
-[`docs/08-model-coverage.md`](docs/08-model-coverage.md). Gemma 3 270M and Llama 3.2 1B are proved through the
-library on a laptop's CPU; Llama 3.1 8B is the next step. The rest of this file is about the first design.
+## With build B: a description, and the operations it names
+
+Build B (`docs/07-stage4-build-b.md`, section 15) proves a model through a library of operations, one module each, and
+its guest has been one program for every model a description names since 11 Dec 2026
+([`descriptions/README.md`](descriptions/README.md)). Today the library holds GPT-2 124M's operations and, since
+milestones M29 and M30, those of the decoders whose queries and keys are rotated, in Gemma 3's form and in Llama 3's: a
+description of one of these at other sizes, within their bounds, is proved by that program as it is, and any other is
+refused, the guest naming the operations it lacks. Which operations library v1 adds, and which models they would
+cover, is [`docs/08-model-coverage.md`](docs/08-model-coverage.md). What adding a model takes, as Gemma 3 270M (M29) and
+Llama 3.2 1B (M30) were added:
+
+1. **The model's files and terms.** Pin a revision, write down what the files say and what the licence asks, with
+   where each fact was read (`research/evidence/`), and download them with a set-up script that holds each to a pinned
+   hash (`scripts/m30-setup.sh`). No weights, tokenizer or configuration file is ever tracked.
+2. **Its description**, one text file made from the model's `config.json` by `convert/intgpt2/describe.py`
+   (`descriptions/llama-3.2-1b.txt`). A description changes no program, but a change to any byte of a tracked one
+   changes its SHA-256, which a verifier compares.
+3. **Its integers.** An integer specification ([`specs/SPEC-0005-integer-llama3.md`](specs/SPEC-0005-integer-llama3.md)
+   is the newest template), a converter (`convert/intgpt2/llama3/`), a reference of the forward pass with no floating
+   point and a second in plain integers for small models, and a crate (`crates/llama3`); build B's witness is held to
+   that crate stage by stage, and the integer model's fidelity is measured before any proof (96.88 % for Llama 3.2 1B,
+   `research/runs/M30-llama3.md`).
+4. **The operations it lacks, if any.** A module of the library each (`crates/tensor/model/src/ops`, its prover's part
+   in `crates/tensor/model-prove/src/ops`, its tamper cases under its name), chosen by the description. This changes
+   the guest program: its runs are recorded again and the verifier of `main` then refuses the proofs of the program
+   before (`CLAUDE.md`, "Build B's recorded program"). The modules added for Gemma 3 and Llama 3 left GPT-2 124M's
+   statement as it was, digest for digest (the test of `crates/tensor/model/src/gpt2.rs`).
+5. **Proofs.** A request of 16 + 16 tokens on a laptop's CPU first (`scripts/m30-llama3.sh` for Llama 3.2 1B), then
+   the full request of 512 + 512 tokens on a rented GPU, with its serving time on the same machine
+   (`scripts/m32-gpu.sh`). A rental needs a stated cost in GPU-hours and the maintainer's decision first.
+
+Llama 3.1 8B is the next model (`plan/ROADMAP.md`, "Now", item 4b): its description is tracked
+(`descriptions/llama-3.1-8b.txt`), and it is not proved.
+
+## With the first design: a new guest program
+
+With the first design, the release `v0.1.0`, a new model is a new guest program, with an integer specification and
+a converter behind it; SP1, the claim format and the verifier's code stay as they are. The rest of this file is about
+the first design, written from the one time it was done, when Gemma 3 270M was added beside GPT-2 124M, so it says what
+that took and what it found, not what any model takes. The record of that work is
+[`research/runs/M10-exit-test.md`](research/runs/M10-exit-test.md); the code is described in
+[`crates/README.md`](crates/README.md), "A second architecture".
 
 ## Does your model fit?
 

@@ -876,3 +876,4 @@ proved; no security claim.
 - **A new question:** whether to build the dedicated table in a fork of SP1. Decided on 29 Nov 2026: after the
   release, in public (`../plan/DECISIONS.md`, D-020 and D-023; `../research/runs/M13-exit-test.md`). Since
   7 Dec 2026 it waits as the fallback behind build B of Stage 4 (D-025; `../plan/ROADMAP.md`, "Later", item 2).
+  Since 14 Dec 2026 it is dropped, and build B is stage 3 (D-027; `../plan/ROADMAP.md`, "Dropped").

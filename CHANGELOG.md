@@ -43,6 +43,11 @@ program of 9 Dec 2026, and the entries from 11 Dec 2026 stood under "Not release
   to SP1's GPU server and 27 scripts, was moved off `main`, never lost: every file is at commit `cc8f146`
   (`research/log.md`, 14 Dec 2026). The first design's two proofs of `v0.1.0` verify with
   `scripts/verify-release.sh` at the tag.
+- **A shorter README** (14 Dec 2026; `plan/DECISIONS.md`, D-028). It gives the current design, build B, with the
+  three models' figures and records, what a proof states and does not, one command that checks the published proof,
+  and the roadmap in five lines. What it held besides moved to `RESULTS.md`, `BUILDING.md`, `plan/ROADMAP.md` and
+  `docs/02-designs.md`, where `model/public.py --check` holds it. `INTEGRATION.md` and `ADDING-A-MODEL.md` lead with
+  build B.
 
 The milestones, newest first:
 

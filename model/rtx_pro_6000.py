@@ -12,7 +12,8 @@ scripts/m12-gpu-all.sh) and model/serving.py:
 - research/runs/M12-full-requests.md: the runs and the serving run of its machine 3, which made the release's proof
   of GPT-2 124M with the same program, script, settings (R5) and GPU server;
 - the prover gas of each program from the records of M7 and M12 (model/m12_stage2.py), and the multiple that
-  README.md leads with, M9's proof over the serving run of research/runs/serving-time.md (model/serving.py).
+  README.md led with until 14 Dec 2026 (RESULTS.md, "Status", since), M9's proof over the serving run of
+  research/runs/serving-time.md (model/serving.py).
 
 Grades (README.md): the times are measured, one proof of each run; every ratio, rate and multiple is derived. The
 two machines differ in more than the card: the CPUs, the container's quota, the memory and the driver. Machines with
@@ -182,7 +183,8 @@ def main(path):
     m9 = stage2.old_proofs()[MODEL, 512]
     earlier_runs, _, _ = serving.parse(serving.DEFAULT_RECORD)
     earlier = serving.serving_b(earlier_runs)[512][0]
-    print(f"  README.md's multiple of {NAME}: {m9:,.3f} s (M9's proof, the program before M12) / {earlier:.4e} s "
+    print(f"  the first design's lowest multiple of {NAME} (README.md's until 14 Dec 2026, RESULTS.md's since): "
+          f"{m9:,.3f} s (M9's proof, the program before M12) / {earlier:.4e} s "
           f"(research/runs/serving-time.md, another machine) = {serving.sci(m9 / earlier)}: another program, and its "
           "proof and serving run were made on two machines")
 

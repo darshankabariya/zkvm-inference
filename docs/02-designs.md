@@ -57,6 +57,42 @@ of them. The hand-built provers are in range because they do no per-MAC work at 
 
 ## Design 2: check, do not compute
 
+### In short, with the figures
+
+This part was the README's section "How it works: check the products, do not compute them" until 14 Dec 2026, when
+the README was cut down to the current design, build B; it was moved here unchanged but for its links.
+
+Almost all the work of a transformer is matrix products: 97.26 % of the cycles when GPT-2 124M ran as plain code
+in the zkVM, on 16 + 16 tokens (cycles measured, share derived). Proving them one multiply-add at a time is what
+makes a zkVM slow, so the program in the zkVM does not compute them. The host computes every product outside and
+hands the results in as hints; the program checks each one and computes only the rest.
+
+<p align="center">
+  <img src="figures/how-a-reply-is-proved.svg" width="100%"
+       alt="How one reply is proved. The untrusted host runs the integer model natively and writes down every matrix product as a hint. The guest program in SP1's zkVM requires the weights file to hash to the published commitment, hashes all hints and derives its challenges from that hash, checks every hinted product by a projection onto the challenges, and computes the rest. One proof of about 1.3 MB goes to a verifier on a laptop, which answers VERIFIED or REFUSED with the reason.">
+</p>
+
+<p align="center">
+  <img src="figures/the-check.svg" width="100%"
+       alt="Checking one matrix product instead of computing it. Computed: m times n multiply-adds for every token position. Checked: once per matrix v = r W, then per position r y = v x, which is m plus n multiply-accumulates. Every check is made twice, in the integers modulo 2^61 - 1. No security claim.">
+</p>
+
+The check is a variant of Freivalds' check (1977): mix the result with random numbers and compare it with the
+same mix of the inputs, far cheaper than redoing the product. In Freivalds' check the verifier picks the random
+numbers; here the program derives them from a hash of all the hints, and whether that keeps the original
+guarantee is open, hence no security claim ([`SPEC-0002`](../specs/SPEC-0002-checked-matmul.md), a draft). SP1
+itself is unchanged; the check is a library in the program. On 16 + 16 tokens, checking took 7.40 times fewer
+cycles than computing (derived from measured runs). None of these ideas is new ([prior art](03-prior-art.md));
+what this repository adds is a built and measured version on a general-purpose zkVM, for two real models.
+
+**Build B** moves all of the model's work out of the zkVM. This project's prover, on a GPU machine, commits to
+every value of the forward pass (Merkle trees), proves the matrix products with sumchecks and the rest with lookup
+arguments and zero-checks. A program inside the unchanged zkVM verifies that tensor proof, and SP1 proves that run,
+so the verifier on the laptop still checks one SP1 proof ([`07-stage4-build-b.md`](07-stage4-build-b.md)).
+Whether the tensor proof is sound is part of the argument not yet written.
+
+### The check, in detail
+
 For `Y = X W^T` with `X` of T rows (tokens), the guest receives `Y` as a hint, derives a random vector `r`
 from a hash, and checks `Y r = X (W^T r)`. The cost is one pass over the weights per proof, plus terms linear
 in T, instead of T passes. Draft specification: `specs/SPEC-0002-checked-matmul.md`, which since milestone

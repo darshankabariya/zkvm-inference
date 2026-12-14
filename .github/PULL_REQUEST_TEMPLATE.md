@@ -17,4 +17,4 @@
       and attributed. No weights, tokenizer files, hints or proofs are tracked.
 - [ ] About other systems: cited, like compared with like, what was not verified said; an estimate for a workload a
       system was not built for is not called a benchmark of it.
-- [ ] If the roadmap changes, the "Next" column of the README's table of stages changes with it.
+- [ ] If the roadmap changes, the README's section "Roadmap" changes with it.

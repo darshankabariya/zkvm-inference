@@ -8,12 +8,16 @@ yourself, with another prover? Comparing notes is welcome too.
 
 ## Where help counts most
 
-- **A review of the check.** `specs/SPEC-0002-checked-matmul.md` is a draft that nobody else has reviewed, and its
-  section 9 is a sketch. A reviewed soundness argument is the largest missing piece; so is a case the guest
-  accepts and must not, written as a failing test (below).
-- **A third model.** `ADDING-A-MODEL.md` has the steps, written from what the second model needed.
-- **A lower multiple.** Where the cost goes is in `RESULTS.md`, and the stages tried or costed in
-  `plan/ROADMAP.md`. An idea, a measurement or a patch is welcome.
+- **A review of build B's checks and its bound.** Build B states one conjectured bound (D-026), on a heuristic basis
+  and with no written argument for its protocol as composed (`SECURITY.md`; the bound written out in
+  `research/soundness-bound-build-b.md`). That argument is the largest missing piece; so is a case the guest accepts
+  and must not, written as a failing test (below). The first design's check, `specs/SPEC-0002-checked-matmul.md`, is
+  a draft that nobody else has reviewed, and its section 9 is a sketch.
+- **Another model.** With build B a model is a description; `ADDING-A-MODEL.md` says what the two models added
+  through the library took, and under which terms each was released; `docs/08-model-coverage.md` says which
+  operations would cover more models.
+- **A lower multiple.** Stage 4's first item is 1,000x for GPT-2 124M's full request (`plan/ROADMAP.md`, "Now");
+  where the time goes is in `RESULTS.md` and the records. An idea, a measurement or a patch is welcome.
 - **Other hardware.** Another NVIDIA card, several GPUs, or a GPU that is not NVIDIA's.
 - **A number checked again.** The next section says how to report one that does not match.
 
