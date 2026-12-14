@@ -9,7 +9,7 @@ Run: python3 -I model/m3_checked.py [file]            figures of the recorded ru
 
 Nothing measured is typed in here. The measured inputs are read from a file, by default the
 recorded transcript research/runs/M3-exit-test.md; the file may also be the output of
-scripts/m3-exit-test.sh alone, which calls this script on its own output. They are the lines that
+scripts/m3-exit-test.sh (at commit cc8f146) alone, which calls this script on its own output. They are the lines that
 crates/sp1 prints about one execution (RESULT, REGION, OPCODE, SYSCALL, CHECKED) and the memory
 lines of /usr/bin/time. "measured" marks a value copied from the file; "derived" marks arithmetic
 done here; "projected" marks a rate of one run applied to a request that was not run, or a rate
@@ -528,7 +528,7 @@ def recorded_rates(path=None):
     m2, designs = load("m2_guest"), load("designs")
     if not os.path.exists(path):
         sys.exit(f"{source} does not exist. The rates of model/designs.py come from the recorded run of "
-                 f"milestone M3; scripts/m3-exit-test.sh makes a run")
+                 f"milestone M3; scripts/m3-exit-test.sh at commit cc8f146 makes a run")
     every, _ = m2.parse(path)
     checked = [x for x in every if is_checked(x)]
     if not checked:

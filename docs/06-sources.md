@@ -62,8 +62,8 @@ section H):
   "v. February 25, 2025"; its section 2.8 limits GeForce drivers to owned hardware outside data centres).
 - The canonical Apache-2.0 text, https://www.apache.org/licenses/LICENSE-2.0.txt , for comparison.
 - The patched `sha2` crate, tag `patch-sha2-0.10.9-sp1-6.10.0` of
-  https://github.com/sp1-patches/RustCrypto-hashes (a build dependency of the spike's guest; fetched by
-  Cargo, not copied here).
+  https://github.com/sp1-patches/RustCrypto-hashes (a build dependency of every guest program; fetched
+  by Cargo, not copied here).
 - Protocol Buffers compiler 29.4, https://github.com/protocolbuffers/protobuf/releases/tag/v29.4 (a build
   tool; downloaded by `scripts/install-protoc.sh`, not tracked).
 
@@ -266,7 +266,7 @@ SHA-256 of each large file, the git blob id of each small one), pinned in `scrip
 Read on 7 Dec 2026. What each file says, with its lines and SHA-256, is in `research/evidence/sp1-findings.md`, section
 H20; how the figures use them is in `research/runs/M14-exit-test.md`.
 
-- SP1's crates of release 6.10.0 as cargo's registry holds them, the versions of `spike/m14/Cargo.lock`:
+- SP1's crates of release 6.10.0 as cargo's registry holds them, the versions of `spike/m14/Cargo.lock` (at commit `cc8f146`):
   - `slop-whir` (`src/config.rs`, `src/verifier.rs`, `src/prover.rs`);
   - `slop-basefold` (`src/verifier.rs`);
   - `slop-merkle-tree` (`src/tcs.rs`);

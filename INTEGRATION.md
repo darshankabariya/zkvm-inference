@@ -162,8 +162,8 @@ For a proof of a batch, give the verifier every request file, in the order of th
 requests (`claim-requests`) and a request that is not the expected one at its place, which covers two requests
 exchanged, one repeated, one left out and one token changed.
 
-Two real proofs to try it on are published with the release `v0.1.0`: `scripts/verify-release.sh`
-(`README.md`, "Check a real proof yourself").
+Two real proofs to try it on are published with the release `v0.1.0`: `git checkout v0.1.0 &&
+scripts/verify-release.sh` (`BUILDING.md`, "Verify the published proofs").
 
 ## What it cost here
 
@@ -190,7 +190,7 @@ comparison of one thing changed.
   build of that server, the process that drives the card: 3,185.269 s and 5,627.036 s, 9.93 x 10^4 and
   1.27 x 10^5 times that machine's serving (measured; multiples derived). The patched build is SP1's source at
   tag `v6.10.0` with `patches/sp1-gpu-server-v6.10.0-permit.patch`, built by `scripts/m12-gpu-server-build.sh`
-  on the machine. It is not SP1's code and Succinct Labs has not reviewed it; the zkVM, its proof system and
+  on the machine (the patch and the script are at commit `cc8f146`). It is not SP1's code and Succinct Labs has not reviewed it; the zkVM, its proof system and
   its verifier are SP1's own. Against the released server it showed no gain on the short request (0.996 times
   the time over both models, derived from four proofs on one machine), so an operator has no reason to build
   it.

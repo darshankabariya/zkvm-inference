@@ -89,7 +89,7 @@ with exit code 1, each for the reason expected (measured, the cases of section 2
 
 What part B of milestone M5 added: the proof of GPT-2 124M on the request of 16 + 16 tokens, made on the
 rented GPU machine with those scripts, a second one on the request of 64 + 64, and
-`scripts/m5-gpu-verify.sh`, which verifies a proof that was copied off such a machine. With it the goal
+`scripts/m5-gpu-verify.sh` (at commit `cc8f146`), which verified a proof that was copied off such a machine. With it the goal
 above was tried on that proof: accepted against the recorded model commitment, and refused for a changed
 mode, model commitment, semantics identifier, prompt token and reply token, for changed public values,
 for a changed and two truncated proofs and for a caller who contradicts the request, each for the reason

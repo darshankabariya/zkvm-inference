@@ -12,7 +12,7 @@ Run: python3 -I model/m5_proof.py [file...] [--bases file] [--against file...] [
 
 Nothing measured is typed in here. The measured inputs are read from a file, by default the
 recorded transcript research/runs/M5-exit-test.md; the file may also be the output of
-scripts/m5-exit-test.sh or the log of scripts/m5-gpu-run.sh alone, and after it the files of samples
+scripts/m5-exit-test.sh (at commit cc8f146) or the log of scripts/m5-gpu-run.sh alone, and after it the files of samples
 (gpu-*.samples.csv) that the latter leaves beside its log. They are the lines `RESULT
 prove` and `RESULT prove-elf` that `intgpt2-sp1` prints about one proof, the lines `SAMPLES` of
 scripts/m5-gpu-run.sh and its tables of samples, and the lines of /usr/bin/time. "measured" marks a value copied from the
@@ -68,7 +68,7 @@ a file with RUN lines this prints every proof of GPT-2 124M with the configurati
 the GPU's utilisation on average over its samples, the share of samples with the GPU at 0 %, the CPUs that the
 container and the GPU server used on average, the share of periods throttled, and its proving time over that of
 the first proof of the same request on the same machine; the machine is the part of the label before its first
-"-" (scripts/m9-gpu-runs.sh labels the runs of its machine N mN-R1, mN-R2, ...). --beside file...: each proof of
+"-" (scripts/m9-gpu-runs.sh, at commit cc8f146, labels the runs of its machine N mN-R1, mN-R2, ...). --beside file...: each proof of
 GPT-2 124M on a GPU in the file stands beside the proof of the same request by the same program in these files.
 --m9 reads the record of milestone M9, research/runs/M9-exit-test.md, beside the record of milestone M8.
 
@@ -168,7 +168,7 @@ def parse(paths):
     proofs, samples, seen = [], [], set()
     for path in paths:
         if not os.path.exists(path):
-            sys.exit(f"{path} does not exist; scripts/m5-exit-test.sh makes a run")
+            sys.exit(f"{path} does not exist; scripts/m5-exit-test.sh at commit cc8f146 makes a run")
         with open(path, encoding="utf-8") as f:
             for line in f:
                 line = line.rstrip("\n")

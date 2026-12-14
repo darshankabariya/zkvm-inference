@@ -496,7 +496,7 @@ question (`docs/05-open-questions.md`, Q22).
 | Three small synthetic models with every logit and the residual stream after each half block: one in the scheme's normal range, one that hits every clamp, one with every array random over its valid range | `tests/fixtures/`, written by `convert/intgpt2/synth.py` |
 | Both implementations against vectors and fixtures; a sequence in one piece and in several; invalid files | `convert/tests/`, `crates/model/tests/`, `crates/host/tests/` |
 | The real model: digests of all logits and of every half block, 20 prompts and one sequence of 1,024 tokens, NumPy against Rust | `scripts/m1-exit-test.sh` |
-| The Rust implementation compiled for RISC-V and run in SP1's executor, against the same code run natively: requests on the synthetic models, and one request of 16 + 16 tokens on the real model, compared by a digest of the logits at the reply positions | `crates/sp1/tests/`, `scripts/m2-exit-test.sh` |
+| The Rust implementation compiled for RISC-V and run in SP1's executor, against the same code run natively: requests on the synthetic models, and one request of 16 + 16 tokens on the real model, compared by a digest of the logits at the reply positions | `crates/sp1/tests/`, `scripts/m2-exit-test.sh` (at commit `cc8f146`) |
 
 ## 12. Open points
 

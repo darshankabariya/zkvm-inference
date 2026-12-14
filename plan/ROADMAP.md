@@ -154,8 +154,8 @@ request (each of the two alone goes over 10^9; Q29). Item 9's note takes both up
   challenges, over the same fields; reading a proof of 1 MB and of 16 MB, with and without hashing it. Then, in a
   script under `model/`: the counts of claims, rounds and openings in the full request of each model, the gas of
   verifying it for two opening costs, that gas against the gas of the full request and in seconds at the rate of
-  M12's third machine (projected), and the band of D-024 it falls in. The code in `spike/m14/`, a workspace of its
-  own; no existing crate changed; both programs and their keys unchanged. A record in `research/runs/`.
+  M12's third machine (projected), and the band of D-024 it falls in. The code in `spike/m14/` (at commit `cc8f146`), a
+  workspace of its own; no existing crate changed; both programs and their keys unchanged. A record in `research/runs/`.
 - *Stop rule:* over 10^9 PGU for GPT-2 124M's full request with both opening costs: record it and stop; Stage 4 is
   then build A (D-024). The unit costs not measured after 4 working days: record what was measured and stop. A
   measurement that needs a change to an existing crate or a new precompile: record that as the finding and stop.

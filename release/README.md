@@ -4,8 +4,8 @@ For each release, this folder holds what the repository tracks of it: the SHA-25
 published with it (`SHA256SUMS`) and the notes that stand on its page (`NOTES.md`). The proof files themselves
 are assets of the release on GitHub and are never tracked (`plan/DECISIONS.md`, D-016): a proof verifies only
 against the guest program that made it, so a release ties the proofs to the code they verify with.
-`scripts/verify-release.sh` downloads and verifies the proofs of `v0.1.0`; `scripts/verify-release-b.sh` the proof of
-build B for `v0.2.0`, which is a draft (below).
+`scripts/verify-release.sh`, at the tag `v0.1.0`, downloads and verifies the proofs of `v0.1.0` (it was removed from
+`main` on 14 Dec 2026); `scripts/verify-release-b.sh` the proof of build B for `v0.2.0`, which is a draft (below).
 
 ## How a release is made
 

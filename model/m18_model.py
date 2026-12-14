@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Milestone M18 (roadmap item 14; docs/07-stage4-build-b.md, section 12): a whole request of GPT-2 124M with build
 B, the request tests/requests/gpt2-16x16.txt (16 + 16 tokens). The figures of its record (research/runs/M18-model.md),
-derived from the RESULT lines of the exit test (scripts/m18-exit-test.sh) that the record holds, or of a log of that
+derived from the RESULT lines of the exit test (scripts/m18-exit-test.sh, at M18's commit 6e53dfc; removed from main after cc8f146) that the record holds, or of a log of that
 script.
 
 Run: python3 -I model/m18_model.py [RECORD]

@@ -1,6 +1,7 @@
 //! The command `intgpt2-verify`: what it prints last and the code it exits with. No prover is
 //! needed: the proof is a forged one (`tests/common`) and must be refused. That the command accepts
-//! a real proof is shown by `scripts/m5-exit-test.sh`.
+//! a real proof was shown by `scripts/m5-exit-test.sh`, at commit `cc8f146`
+//! (removed from `main` on 14 Dec 2026).
 
 mod common;
 

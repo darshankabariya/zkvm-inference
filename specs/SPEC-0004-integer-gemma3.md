@@ -553,8 +553,8 @@ implementations, and by top token against the float model, on a sequence longer 
 | Test vectors for the primitives that are new here: RMSNorm, the rotation, the windowed attention weights, the product of two values, table entries and digests | `tests/vectors/gemma3-*.txt`, written with plain Python integers by `convert/intgpt2/gemma3/vectors.py` |
 | Three small synthetic models with every logit and the residual stream after each half block: one in the scheme's normal range, one that hits every clamp, one with every array random over its valid range. Their window is smaller than their context, so local blocks cut positions off | `tests/fixtures/gemma3-synth-*`, written by `convert/intgpt2/gemma3/synth.py` |
 | The three implementations against vectors and fixtures; a sequence in one piece and in several; invalid files | `convert/tests/test_gemma3.py`, `crates/gemma3/tests/model.rs`, `crates/host/tests/` |
-| The real model: digests of all logits and of every half block, 20 prompts and one sequence of 1,024 tokens, NumPy against Rust; the float copy and its window against `transformers`, and the integer model against it by top token past the window | `scripts/m10-exit-test.sh`, `convert/tests_download/test_gemma3.py` |
-| The Rust implementation compiled for RISC-V and run in SP1's executor, in both modes on the synthetic models and in mode checked on the real model | `crates/sp1/tests/`, `scripts/m10-exit-test.sh` |
+| The real model: digests of all logits and of every half block, 20 prompts and one sequence of 1,024 tokens, NumPy against Rust; the float copy and its window against `transformers`, and the integer model against it by top token past the window | `scripts/m10-exit-test.sh` (at commit `cc8f146`), `convert/tests_download/test_gemma3.py` |
+| The Rust implementation compiled for RISC-V and run in SP1's executor, in both modes on the synthetic models and in mode checked on the real model | `crates/sp1/tests/`, `scripts/m10-exit-test.sh` (at commit `cc8f146`) |
 
 ## 13. Open points
 

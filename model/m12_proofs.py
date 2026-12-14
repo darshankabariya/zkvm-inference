@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The proofs of milestone M12, part B, from its record (research/runs/M12-exit-test.md): the runs that
-scripts/m12-gpu-all.sh made on one rented machine with one NVIDIA L40S.
+scripts/m12-gpu-all.sh (at commit cc8f146) made on one rented machine with one NVIDIA L40S.
 
 Run: python3 -I model/m12_stage2.py --proofs [RECORD]
 
@@ -492,7 +492,7 @@ def main(path, shown, part_a):
         runs, serving_by_machine = parse_machines(path)
         serving_text = serving_by_machine.get(None, {})
         if not runs:
-            sys.exit(f"{shown}: no run of scripts/m12-gpu-all.sh with a verified proof (part B is not recorded)")
+            sys.exit(f"{shown}: no run of scripts/m12-gpu-all.sh (at commit cc8f146) with a verified proof (part B is not recorded)")
         old = stage2.before()
         old_proofs = stage2.old_proofs()
         machines = []

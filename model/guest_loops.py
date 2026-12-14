@@ -141,7 +141,7 @@ def main():
     if m13:
         args = args[1:]
         if not args:
-            sys.exit("--m13 needs the ELF of the variant (scripts/m13-runs.sh keeps it in out/m13/variant)")
+            sys.exit("--m13 needs the ELF of the variant (scripts/m13-runs.sh, at commit cc8f146, keeps it in out/m13/variant)")
     elf = args[0] if args else DEFAULT_ELF
     if not os.path.exists(elf):
         sys.exit(f"{elf}: not built ((cd crates/sp1 && cargo build --release) builds the guest)")

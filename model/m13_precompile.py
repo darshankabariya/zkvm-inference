@@ -14,7 +14,7 @@ RECORD is research/runs/M13-exit-test.md by default. What is derived, in this or
    the release ships and requires them to be that number.
 
 2. The variant of step 3 (crates/check/src/wide.rs) beside the recorded programs of M12: cycles and
-   prover gas of both models on 16 + 16 and 512 + 512 tokens, from the runs of scripts/m13-runs.sh in the
+   prover gas of both models on 16 + 16 and 512 + 512 tokens, from the runs of scripts/m13-runs.sh (at commit cc8f146) in the
    record (sections `## Mode checked, MODEL-PROGRAM-SIZE: `, PROGRAM `recorded`, `selftest` or `uint256`).
    The recorded program's runs must give the cycles and the gas of the record of M12, which
    model/m12_stage2.py reads (one program, one request: the executor is deterministic); the variant's

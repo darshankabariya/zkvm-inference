@@ -102,7 +102,7 @@ def main(path):
     base_runs, base_served = proofs.parse_machines(BASE)
     base_runs = [r for r in base_runs if r["machine"] == BASE_MACHINE]
     if not runs:
-        sys.exit(f"{shown}: no run of scripts/m12-gpu-all.sh with a verified proof")
+        sys.exit(f"{shown}: no run of scripts/m12-gpu-all.sh (at commit cc8f146) with a verified proof")
     part_a, _ = stage2.parse(stage2.DEFAULT_RECORD)
     old = stage2.before()
 

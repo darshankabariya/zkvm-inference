@@ -147,7 +147,7 @@ accepts proofs of one program, so each model has its build. The code is the same
   file.
 
 **10. Measure in the executor, then prove.** Cycles and prover gas of 16 + 16 tokens and of the full request in
-SP1's executor (`scripts/m10-exit-test.sh`); a proof of a synthetic model on the CPU, accepted by the new
+SP1's executor (`scripts/m10-exit-test.sh`, at commit `cc8f146`); a proof of a synthetic model on the CPU, accepted by the new
 verifier and refused by the others; then, on a GPU machine, the two real proofs (`scripts/m5-bundle.sh`,
 `m5-gpu-setup.sh` and `m5-gpu-run.sh` with `--model`), each verified on a laptop; and the model's serving time
 on the same kind of card, for the multiple (`scripts/serve-gemma3-gpu.sh`). Renting a machine is in none of

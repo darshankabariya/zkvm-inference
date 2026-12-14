@@ -8,7 +8,8 @@ Run: python3 -I model/m12_stage2.py [RECORD]             the executor runs (part
      python3 -I model/m12_stage2.py --proofs [RECORD]    the proofs of part B, beside those of M9 and M10
      python3 -I model/m12_stage2.py --touched            what M12 touched, by area (git diff --numstat)
 
-RECORD is research/runs/M12-exit-test.md by default: the output of scripts/m12-runs.sh for both
+RECORD is research/runs/M12-exit-test.md by default: the output of scripts/m12-runs.sh (M12's scripts are at commit
+cc8f146) for both
 models, and after part B the log of scripts/m12-gpu-all.sh. A file that holds only the output of
 scripts/m12-runs.sh can be given instead, which is how the figures were looked at before the record
 was written.
@@ -421,7 +422,7 @@ def main():
         # A record of further machines holds no executor run: those of part A are in the record of the exit test.
         runs, programs = parse(DEFAULT_RECORD)
     if not runs:
-        sys.exit(f"{given[1]}: no run of scripts/m12-runs.sh")
+        sys.exit(f"{given[1]}: no run of scripts/m12-runs.sh (at commit cc8f146)")
     if proofs:
         load("m12_proofs").main(given[0], given[1], runs)
         return

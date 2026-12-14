@@ -1,8 +1,8 @@
 # The steps of scripts/test-all.sh that need neither SP1's toolchain nor a downloaded model: 1, 2, 3, 5, 6, the
-# first half of 7, and 9. Steps 4, 7 (the guest target), 8 and 19 need SP1's toolchain (`sp1up`), and steps 10 to
-# 18 and 20 the downloaded models as well; run them with scripts/test-all.sh on a machine set up as BUILDING.md
-# says. So this workflow runs no guest: of build B's first slice it holds the prover and the verifier natively
-# (crates/tensor), not the tamper cases in the guest (crates/tensor-host, step 4).
+# first half of 7, and 9. Steps 4, 7 (the guest target) and 8 need SP1's toolchain (`sp1up`), and steps 10 to 13
+# the downloaded models as well; run them with scripts/test-all.sh on a machine set up as BUILDING.md says. So this
+# workflow runs no guest: of build B's first slice it holds the prover and the verifier natively (crates/tensor), not
+# the tamper cases in the guest (crates/tensor-host, step 4).
 name: CPU tests
 
 on:
@@ -39,8 +39,6 @@ jobs:
             ~/.cargo/git
             target
             model/kernels/target
-            spike/m0/target
-            spike/m14/target
             crates/verifier/target
             crates/verifier-gemma3/target
             crates/tensor-model-verifier/target
@@ -76,11 +74,6 @@ jobs:
 
       - name: "Step 2: the packed kernel equals the plain loop"
         run: cd model/kernels && cargo test --release
-
-      - name: "Step 3: field arithmetic modulo 2^61 - 1; the fields, transcripts and Merkle paths of M14"
-        run: |
-          (cd spike/m0 && cargo test --release -p m0-field)
-          (cd spike/m14 && cargo test --release -p m14-verify)
 
       - name: "Step 3: build B's first slice, one block and a whole request natively, every check of their verifiers (crates/tensor, no SP1)"
         run: cd crates/tensor && cargo test --release --locked

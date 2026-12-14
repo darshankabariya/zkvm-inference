@@ -5,7 +5,8 @@
 //! without looking at it (`crates/sdk/src/mock/mod.rs` at release 6.10.0), so nothing here tests
 //! verification. What is tested is what the command does around a prover: which inputs it refuses
 //! to prove, what it writes and what it prints; and that the verifier refuses a mock proof. Real
-//! proofs are made and verified by `scripts/m5-exit-test.sh`.
+//! proofs were made and verified by `scripts/m5-exit-test.sh`, at commit `cc8f146`
+//! (removed from `main` on 14 Dec 2026).
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};

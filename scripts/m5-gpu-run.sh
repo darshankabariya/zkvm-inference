@@ -78,12 +78,12 @@
 # the program of M7, --log and the CPU columns, the smallest proof and 16 + 16 tokens with --cap-hours 1,
 # then the smallest proof and 512 + 512 with --cap-hours 2. They made each proof at the first try, so
 # they did not use the second try, and they reached neither the time cap nor a refused proof; --log was
-# part of the runs of M8 only. A proof that was copied off the machine is verified with
-# scripts/m5-gpu-verify.sh.
+# part of the runs of M8 only. A proof that was copied off the machine was verified with
+# scripts/m5-gpu-verify.sh, at commit cc8f146.
 #
 # For trying the script on another machine: M5_PROVER=cpu makes the same run
-# with SP1's CPU prover (with any nvidia-smi on PATH, or none; scripts/m5-exit-test.sh does it with a
-# stand-in). For the tests of this script (tests/m5/test_scripts.py): M5_SAMPLE_SECONDS, the
+# with SP1's CPU prover (with any nvidia-smi on PATH, or none; scripts/m5-exit-test.sh, at commit cc8f146, did it
+# with a stand-in). For the tests of this script (tests/m5/test_scripts.py): M5_SAMPLE_SECONDS, the
 # interval of the samples; M5_CAP_SECONDS, the cap in seconds; M5_RETRY_SECONDS, the two minutes;
 # M5_OUT, another folder than out/m5; M5_SP1, M5_VERIFY and M5_SERVER, stand-ins for the two commands
 # and for the GPU server, M5_SOCKET the socket of the last; M5_WEIGHTS, another weights file; M5_PROC,
