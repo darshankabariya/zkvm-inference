@@ -1,7 +1,7 @@
 //! The verifier on real proofs, made by SP1's CPU prover on this machine.
 //!
-//! The proofs are not tracked. `scripts/m5-exit-test.sh` makes them in `out/m5` and then runs
-//! these tests with `--ignored`; a plain `cargo test` skips them, and says so. `INTGPT2_PROOFS`
+//! The proofs are not tracked. `scripts/m5-exit-test.sh`, at commit `cc8f146` (removed from `main` on
+//! 14 Dec 2026), made them in `out/m5` and then ran these tests with `--ignored`; a plain `cargo test` skips them, and says so. `INTGPT2_PROOFS`
 //! names another folder. What is needed there:
 //!
 //! | File | What it is a proof of |
@@ -44,7 +44,7 @@ fn proof(name: &str) -> Vec<u8> {
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../out/m5"));
     let path = folder.join(name);
     std::fs::read(&path)
-        .unwrap_or_else(|e| panic!("{}: {e}: scripts/m5-exit-test.sh makes it", path.display()))
+        .unwrap_or_else(|e| panic!("{}: {e}: scripts/m5-exit-test.sh at commit cc8f146 makes it", path.display()))
 }
 
 fn request() -> Claim {
@@ -61,7 +61,7 @@ fn count(reasons: &mut BTreeMap<&'static str, usize>, refusal: &Refusal) {
 }
 
 #[test]
-#[ignore = "needs the proofs made by scripts/m5-exit-test.sh"]
+#[ignore = "needs the proofs made by scripts/m5-exit-test.sh at commit cc8f146"]
 fn the_real_proof_is_accepted_for_its_claim() {
     let claim = request();
     let found = verify(&proof("synth-c.proof"), &Program::recorded(), &claim).unwrap();
@@ -69,7 +69,7 @@ fn the_real_proof_is_accepted_for_its_claim() {
 }
 
 #[test]
-#[ignore = "needs the proofs made by scripts/m5-exit-test.sh"]
+#[ignore = "needs the proofs made by scripts/m5-exit-test.sh at commit cc8f146"]
 fn a_changed_claim_is_refused() {
     let bytes = proof("synth-c.proof");
     let honest = request();
@@ -143,7 +143,7 @@ fn a_changed_claim_is_refused() {
 }
 
 #[test]
-#[ignore = "needs the proofs made by scripts/m5-exit-test.sh"]
+#[ignore = "needs the proofs made by scripts/m5-exit-test.sh at commit cc8f146"]
 fn changed_public_values_are_refused() {
     let bytes = proof("synth-c.proof");
     let claim = request();
@@ -173,7 +173,7 @@ fn changed_public_values_are_refused() {
 }
 
 #[test]
-#[ignore = "needs the proofs made by scripts/m5-exit-test.sh"]
+#[ignore = "needs the proofs made by scripts/m5-exit-test.sh at commit cc8f146"]
 fn a_changed_proof_is_refused() {
     let bytes = proof("synth-c.proof");
     let claim = request();
@@ -201,7 +201,7 @@ fn a_changed_proof_is_refused() {
 }
 
 #[test]
-#[ignore = "needs the proofs made by scripts/m5-exit-test.sh"]
+#[ignore = "needs the proofs made by scripts/m5-exit-test.sh at commit cc8f146"]
 fn a_changed_statement_inside_the_proof_is_refused() {
     // The fields of the proof's own public values, one at a time, changed consistently: the
     // digest that binds them is made again, so that only the proof itself is against them.
@@ -243,7 +243,7 @@ fn a_changed_statement_inside_the_proof_is_refused() {
 }
 
 #[test]
-#[ignore = "needs the proofs made by scripts/m5-exit-test.sh"]
+#[ignore = "needs the proofs made by scripts/m5-exit-test.sh at commit cc8f146"]
 fn a_truncated_or_extended_proof_is_refused() {
     let bytes = proof("synth-c.proof");
     let claim = request();
@@ -266,7 +266,7 @@ fn a_truncated_or_extended_proof_is_refused() {
 }
 
 #[test]
-#[ignore = "needs the proofs made by scripts/m5-exit-test.sh"]
+#[ignore = "needs the proofs made by scripts/m5-exit-test.sh at commit cc8f146"]
 fn another_encoding_of_the_proof_is_refused() {
     // Adding the modulus to the 32-bit word of a field element gives a word that reads as the
     // same element: without the check of the encoding this would be a second file for one proof.
@@ -301,7 +301,7 @@ fn another_encoding_of_the_proof_is_refused() {
 }
 
 #[test]
-#[ignore = "needs the proofs made by scripts/m5-exit-test.sh"]
+#[ignore = "needs the proofs made by scripts/m5-exit-test.sh at commit cc8f146"]
 fn a_proof_of_another_program_is_refused_for_that_and_for_nothing_else() {
     let bytes = proof("other-program.proof");
     let Refusal::Program { found } = refused(&bytes, &request()) else {
@@ -326,7 +326,7 @@ fn a_proof_of_another_program_is_refused_for_that_and_for_nothing_else() {
 }
 
 #[test]
-#[ignore = "needs the proofs made by scripts/m5-exit-test.sh"]
+#[ignore = "needs the proofs made by scripts/m5-exit-test.sh at commit cc8f146"]
 fn a_run_that_stopped_is_refused_for_its_exit_code() {
     let bytes = proof("stopped.proof");
     assert_eq!(refused(&bytes, &request()), Refusal::ExitCode(1));
@@ -347,7 +347,7 @@ fn a_run_that_stopped_is_refused_for_its_exit_code() {
 }
 
 #[test]
-#[ignore = "needs the proofs made by scripts/m5-exit-test.sh"]
+#[ignore = "needs the proofs made by scripts/m5-exit-test.sh at commit cc8f146"]
 fn a_core_proof_and_a_mock_proof_are_refused() {
     assert_eq!(
         refused(&proof("synth-c-core.proof"), &request()),

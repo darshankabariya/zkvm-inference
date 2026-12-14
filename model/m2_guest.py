@@ -8,7 +8,7 @@ Run: python3 -I model/m2_guest.py [file]            figures of a recorded run
 
 Nothing measured is typed in here. The measured inputs are read from a file, by default the
 recorded transcript research/runs/M2-exit-test.md; the file may also be the output of
-scripts/m2-exit-test.sh alone, which calls this script on its own output. They are the lines that
+scripts/m2-exit-test.sh (at commit cc8f146) alone, which calls this script on its own output. They are the lines that
 crates/sp1 prints about one execution (RESULT, REGION, OPCODE, SYSCALL, "native: attention
 weights") and the two memory lines of /usr/bin/time. "measured" marks a value copied from the
 file; "derived" marks arithmetic done here; "projected" marks a rate of the run applied to a

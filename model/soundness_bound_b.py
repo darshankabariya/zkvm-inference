@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""A draft for the maintainer's decision, not in force (plan/DECISIONS.md, P-12 and the draft of D-026): build B's
-conjectured soundness bound for the program recorded at milestone M33, as one expression with every term as 2^-t
-(research/soundness-bound-build-b.md, which quotes this script's output). Nothing in README.md, SECURITY.md,
-INTEGRATION.md, RESULTS.md or docs/ quotes it until the maintainer decides.
+"""Build B's conjectured soundness bound for the program recorded at milestone M33, as one expression with every
+term as 2^-t (research/soundness-bound-build-b.md, which quotes this script's output). Written as a draft for the
+maintainer's decision (P-12) and taken on 14 Dec 2026 as drafted (plan/DECISIONS.md, D-026): SECURITY.md and the draft
+notes of v0.2.0 quote it, in its own words and marked conjectured. The note keeps the word "draft" for its own text.
 
 Run: python3 -I model/soundness_bound_b.py            prints the bound and its terms; exits 1 if a check fails
      python3 -I model/soundness_bound_b.py --check    fails if the draft's copy of the output is not this output
@@ -34,8 +34,8 @@ section 2).
 
 Grades (README.md): the census is measured (a program's output at a commit); every term and every figure printed is
 derived here; the formulas are conjectured as bounds of build B's protocol (research/soundness-terms-build-b.md,
-section 5); SP1's part is asserted, as SP1 6.10.0's code states it. No security claim: this is a draft of a
-statement, for a decision that has not been made.
+section 5); SP1's part is asserted, as SP1 6.10.0's code states it. No security claim: build B states one conjectured
+bound (D-026), on a heuristic basis and with no written argument for its protocol as composed.
 
 Gemma 3 270M is Google's model, released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms); Llama 3.2
 1B is Meta's model, released under Meta's Llama 3.2 Community License Agreement; whoever runs scripts/m10-setup.sh or

@@ -3,7 +3,7 @@
 What each release holds. Every figure is from a record of this repository, with its grade; `RESULTS.md` has them
 all, milestone by milestone.
 
-## v0.2.0, not released yet (build B, 7 to 13 Dec 2026)
+## v0.2.0, not released yet (build B, 7 to 14 Dec 2026)
 
 The second design, build B (`plan/DECISIONS.md`, D-024 and D-025; `docs/07-stage4-build-b.md`): this project's own
 prover makes a proof of the tensor work of a model's forward pass beside the zkVM, a program in SP1 6.10.0, as
@@ -32,6 +32,22 @@ program of 9 Dec 2026, and the entries from 11 Dec 2026 stood under "Not release
   with that commit's `scripts/verify-release-b.sh`. The tag is the maintainer's.
 - **No security claim.** Build B's checks are this repository's own design, and nobody outside the project has
   audited them or the code; the project's own review of the verifier is `research/review-2026-12-09-verifier.md`.
+  Since 14 Dec 2026 build B states one conjectured bound (`plan/DECISIONS.md`, D-026), on a heuristic basis and with
+  no written argument for its protocol as composed (`SECURITY.md`).
+- **The stages numbered anew** (14 Dec 2026; `plan/DECISIONS.md`, D-027). Build B, "stage 4, option B" until that
+  day, is stage 3, done with milestones M33 and M34. The inner-product precompile, stage 3 until then, is dropped:
+  costed at milestone M13, never built. Stage 4 is the next goal (`plan/ROADMAP.md`, "Now"): 1,000x for GPT-2 124M's
+  full request; about 100 models through the general prover, Llama 3.1 8B first; a test environment in one
+  container image, a proposal; and larger models.
+- **A cleaner `main`** (14 Dec 2026). What only the first design's finished milestones used, its spikes, M12's patch
+  to SP1's GPU server and 27 scripts, was moved off `main`, never lost: every file is at commit `cc8f146`
+  (`research/log.md`, 14 Dec 2026). The first design's two proofs of `v0.1.0` verify with
+  `scripts/verify-release.sh` at the tag.
+- **A shorter README** (14 Dec 2026; `plan/DECISIONS.md`, D-028). It gives the current design, build B, with the
+  three models' figures and records, what a proof states and does not, one command that checks the published proof,
+  and the roadmap in five lines. What it held besides moved to `RESULTS.md`, `BUILDING.md`, `plan/ROADMAP.md` and
+  `docs/02-designs.md`, where `model/public.py --check` holds it. `INTEGRATION.md` and `ADDING-A-MODEL.md` lead with
+  build B.
 
 The milestones, newest first:
 

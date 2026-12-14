@@ -12,7 +12,7 @@ guest of GPT-2 124M: the cycles of one multiply-accumulate of the check, the cyc
 hashing the hints, and the cycles of everything that is not a matrix product, per nonlinear value.
 Nothing measured is typed in here: the rates are read from the recorded run of the checked guest,
 research/runs/M3-exit-test.md, through model/m3_checked.py. `file` names another run to take them
-from (the output of scripts/m3-exit-test.sh, for example).
+from (the output of scripts/m3-exit-test.sh, at commit cc8f146, for example).
 
 What that changes, and what it does not:
 - GPT-2 124M: the design 2 figures are the run itself (measured) and the same run laid out with the

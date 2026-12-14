@@ -4,7 +4,7 @@ item 11; plan/DECISIONS.md, D-024).
 
 Run: python3 -I model/m14_verifier.py [RECORD]
 
-RECORD is research/runs/M14-exit-test.md by default, or the log of scripts/m14-exit-test.sh. The script reads
+RECORD is research/runs/M14-exit-test.md by default, or the log of scripts/m14-exit-test.sh (at commit cc8f146, with spike/m14). The script reads
 its PROGRAM and RESULT lines, the 44 measurements of `m14 all` (spike/m14), and stops if one is missing, is
 there twice with other figures, or did not make the calls of SP1's precompiles that its input asks for.
 

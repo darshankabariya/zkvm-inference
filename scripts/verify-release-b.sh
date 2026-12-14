@@ -135,7 +135,7 @@ case_ "REFUSED public-values:" --proof "$C/description.proof" --request "$REQUES
 # One bit of the middle byte of the file is changed. Mostly that byte is a number inside the proof, and SP1's
 # verifier rejects the proof; where it is part of the encoding, the file no longer decodes and is refused as no
 # proof file. Then one bit of a later byte is changed, one byte after the other, until SP1's verifier rejects a
-# copy (as scripts/m5-gpu-verify.sh does); a copy that is accepted fails the script. Not counted as another case.
+# copy (as scripts/m5-gpu-verify.sh did, at commit cc8f146); a copy that is accepted fails the script. Not counted as another case.
 case_ "REFUSED proof:|REFUSED file: not a proof file: the bytes are not the encoding" --proof "$C/flipped.proof" --request "$REQUEST" --root "$R" --description "$DESCRIPTION"
 if tail -1 "$C/case.txt" | grep -q '^REFUSED file: not a proof file: the bytes are not the encoding'; then
   reached=0

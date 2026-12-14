@@ -2,6 +2,11 @@
 
 The Rust code of the prover, as far as it exists. The plan for the whole is `plan/ARCHITECTURE.md`.
 
+The exit tests and runs of the first design's finished milestones that this file names (M0, M2 to M5, M7, M9, M10,
+M12 to M14), M18's exit test, `spike/`, `patches/`, `scripts/m5-gpu-verify.sh`, `scripts/m5-guard.sh` and
+`tests/m5/change.py` were removed from `main` on 14 Dec 2026, and are at commit `cc8f146` (`research/log.md`, 14 Dec
+2026). The crates they ran stay, with their tests; the records of the runs stay under `research/runs/`.
+
 | Crate | What it is | Since |
 |---|---|---|
 | `model` (`intgpt2-model`) | the integer forward pass of `specs/SPEC-0003-integer-gpt2.md`: `no_std` with `alloc`, no floating point, no dependencies, generic over the model configuration read from the weights file. Every matrix product goes through the trait `Products` (`src/product.rs`) | milestone M1 |
@@ -273,12 +278,11 @@ crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-int.bin --reque
 crates/sp1/target/release/intgpt2-sp1 execute --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt --mode checked --hints out/m3/hints-16x16.bin
 crates/sp1/target/release/intgpt2-sp1 tamper --weights out/gpt2-int.bin --request tests/requests/gpt2-16x16.txt   # the tamper cases in the guest; 670 s in the recorded run
 crates/sp1/target/release/intgpt2-sp1 program   # which guest program this is: see the section above
-scripts/m2-exit-test.sh                     # the run in mode plain with its checks and derived figures
-scripts/m3-exit-test.sh                     # the run in mode checked with its checks and derived figures
-scripts/m4-exit-test.sh                     # the tamper cases on GPT-2 124M, natively and in the guest
-scripts/m5-exit-test.sh                     # real proofs of a synthetic model on the CPU, and the verifier on them
 python3 -I model/guest_loops.py             # the inner loops of the guest, from its disassembly
 ```
+
+The exit tests of M2 to M5, which ran these commands on GPT-2 124M with their checks and derived figures, are at
+commit `cc8f146`.
 
 `check` runs natively, on one thread, what the guest does with a hints file in mode checked, with the
 digest of the hints computed as the guest computes it, and prints that digest, the seed and how many

@@ -1,14 +1,56 @@
 # Results in full
 
 Every measured table of this project, milestone by milestone, with its grade and the record it comes from. The
-short overview is [`README.md`](README.md), which presents the same work as four stages; set-up, tests and how
-to reproduce each number are in [`BUILDING.md`](BUILDING.md). The work was done in numbered milestones, M0 to
-M30; the table at the end of this file lists them with their dates and records, and says which stage each
-belongs to. Until 24 Nov 2026 these sections were part of `README.md`; they were moved here
+short overview is [`README.md`](README.md), with the current figures; the stages are set out in
+[`plan/ROADMAP.md`](plan/ROADMAP.md); set-up, tests and how to reproduce each number are in
+[`BUILDING.md`](BUILDING.md). The work was done in numbered milestones, M0 to M34; the table at the end of this file
+lists them with their dates and records, and says which stage each belongs to. Until 14 Dec 2026, build B was
+"stage 4, option B" and the inner-product precompile stage 3: the sections below keep the numbering of their dates
+(D-027). The exit tests and runs of the first design's finished milestones that they name, the spikes of `spike/` and
+the patch of `patches/` were removed from `main` on 14 Dec 2026 and are at commit `cc8f146` (`research/log.md`, 14 Dec
+2026); their records stay. Until 24 Nov 2026 these sections were part of `README.md`; they were moved here
 unchanged, so records written before that date that cite `README.md`, "What has been run", mean the section of
 that name below.
 
 ## Status
+
+Status, 14 Dec 2026: the stages are numbered anew (`plan/DECISIONS.md`, D-027). The inner-product precompile, stage 3
+until this day, is dropped: costed at milestone M13, never built. Build B is stage 3, done with milestones M33 and
+M34: GPT-2 124M's full request proved on one H200 with the program M33 recorded in 4,821 times the benchmark's serving
+time in 32-bit floats, which is asserted, and 4,895 times serving measured on the same machine in 32-bit floats; Gemma
+3 270M's and Llama 3.2 1B's, with M30's program, in 6,195 and 12,665 times serving on the same machine in bfloat16
+(M32); one proof each, vLLM untuned (derived). Stage 4 is the next goal: 1,000x for GPT-2 124M's full request, about
+100 models through the general prover, a test environment (a proposal) and larger models (`plan/ROADMAP.md`, "Now").
+The maintainer took D-026: build B states one conjectured bound, on a heuristic basis and with no written argument
+for its protocol as composed (`SECURITY.md`). This is not a security claim. Nothing was proved or measured that day;
+the material that only the first design's finished milestones used was moved off `main`, to commit `cc8f146`. The
+status of 13 Dec 2026 after M34 follows unchanged.
+
+Until 14 Dec 2026 the README's first table also gave the first design's proof with the lowest multiple of each
+model, made on one NVIDIA L40S and divided by serving measured on an L40S; they are moved here (times and sizes
+measured, one proof each; multiples and fidelity derived; the verify time is the first run of the newly built
+verifier on the laptop):
+
+| Model | Tokens (prompt + reply) | Proving time | Proved on | Proof size | Verify time (laptop, no GPU) | Cost vs serving | Fidelity | Record |
+|---|---|---|---|---|---|---|---|---|
+| GPT-2 124M (OpenAI), first design | 512 + 512 | **41.4 min** | NVIDIA L40S | 1.28 MB | 0.55 s | **80,200x** | 98.13 % | [GPT-2](research/runs/M9-exit-test.md) |
+| Gemma 3 270M (Google), first design | 512 + 512 | **72.3 min** | NVIDIA L40S | 1.28 MB | 0.36 s | **111,000x** | 95.85 % | [Gemma 3](research/runs/M12-full-requests.md) |
+
+With the first design, the lowest multiples are 8.0 times (GPT-2 124M) and 11.1 times (Gemma 3 270M) above the
+upper end of the target of [`docs/00-question.md`](docs/00-question.md), 10,000x (derived). GPT-2 124M's, 80,200x,
+is a proof of the program before the last changes, with its serving time measured on another machine; its newest
+proof shows no gain (milestone M12, below).
+
+The stages' figures, as the README's table of the stages gave them until 14 Dec 2026 and as
+[`plan/ROADMAP.md`](plan/ROADMAP.md) gives them since, numbered anew (D-027). The blog's figure of the stages,
+`docs/figures/stages.svg`, keeps the numbering before that day, where the precompile is stage 3 and build B stage 4.
+
+| Stage | Its figures |
+|---|---|
+| 1. The whole model as plain code in the zkVM | GPT-2 124M's full request: 46 to 69 hours, 5,380,000x to 7,990,000x (projected; never proved) |
+| 2. The matrix products checked inside the zkVM: the first design | from the first proof of the full request to the lowest multiple, GPT-2 124M 205,000x to 80,200x, Gemma 3 270M 120,000x to 111,000x (derived; one proof each, on different machines) |
+| The inner-product precompile, dropped on 14 Dec 2026 | 63,800x and 80,500x at best (projected, if proving time follows prover gas; milestone M13) |
+| 3. The tensor proof outside the zkVM: build B | GPT-2 124M on one H200, from its first proof to the newest, 35,186x to 4,821x over the benchmark's serving time, which is asserted (derived; one proof each, on different machines); Gemma 3 270M and Llama 3.2 1B, 6,195x and 12,665x over serving on the same machine, untuned (derived; one proof each) |
 
 Status, 13 Dec 2026, after milestone M34: the program M33 recorded has proved GPT-2 124M's full request of 512 + 512
 tokens on one rented H200, in 66.556 s with SP1's part, and GPT-2 124M was served on the same machine in 32-bit

@@ -415,7 +415,7 @@ NAMED = ("a sumcheck round", "a Merkle path", "a level", "a multiply-add")
 # Words of input that the measured run of the multiply-add reads for the first time, an element, here and in
 # M14's unit: the slice's run without the measured thing reads no input, so its unit holds the coefficient's two
 # words and the value's one; both of M14's runs of its inner product build the table, so only the value is new to
-# its product (spike/m14/guest/src/main.rs, steps 2 and 3).
+# its product (spike/m14/guest/src/main.rs at commit cc8f146, steps 2 and 3).
 FIRST_READ = (3, 1)
 
 

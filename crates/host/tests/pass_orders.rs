@@ -7,7 +7,8 @@
 //! The synthetic models are small: their largest matrix has fewer rows than one block, so on
 //! them the two orders differ only in the two rows of a step. The blocks are tried on matrices
 //! of more rows in `crates/check/src/field.rs`, and on the matrices of the real models by
-//! `intgpt2-sp1 check`, which prints the same line (`scripts/m12-exit-test.sh`).
+//! `intgpt2-sp1 check`, which prints the same line (`scripts/m12-exit-test.sh`, at commit `cc8f146`
+//! (removed from `main` on 14 Dec 2026)).
 
 use std::path::PathBuf;
 

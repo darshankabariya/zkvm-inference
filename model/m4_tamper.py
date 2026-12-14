@@ -12,7 +12,7 @@ Run: python3 -I model/m4_tamper.py [file]            figures of the recorded run
 
 Nothing measured is typed in here. The measured inputs are read from a file, by default the
 recorded transcript research/runs/M4-exit-test.md; the file may also be the output of
-scripts/m4-exit-test.sh alone, which calls this script on its own output. They are the lines
+scripts/m4-exit-test.sh (at commit cc8f146) alone, which calls this script on its own output. They are the lines
 `CASE` and `TAMPER` that `intgpt2-sp1 tamper` prints about the cases it ran in the guest, the lines
 `NATIVE` and `SWEEP` of the native command `intgpt2`, and the lines of /usr/bin/time. "measured"
 marks a value copied from the file; "derived" marks arithmetic done here (grades: README.md).
@@ -81,7 +81,7 @@ def parse(path):
     runs, cases, natives, sweeps, programs = [], [], [], [], []
     config, head = None, None
     if not os.path.exists(path):
-        sys.exit(f"{path} does not exist; scripts/m4-exit-test.sh makes a run")
+        sys.exit(f"{path} does not exist; scripts/m4-exit-test.sh at commit cc8f146 makes a run")
     with open(path, encoding="utf-8") as f:
         for line in f:
             line = line.rstrip("\n")
@@ -129,7 +129,7 @@ def gpt2_run(runs, path):
     cycles. A file may also hold runs on the small synthetic models; the run on GPT-2 124M is far
     longer than any of them."""
     if not runs:
-        sys.exit(f"{path}: no TAMPER line; scripts/m4-exit-test.sh makes a run")
+        sys.exit(f"{path}: no TAMPER line; scripts/m4-exit-test.sh at commit cc8f146 makes a run")
     return max(runs, key=lambda run: control_of(run)["cycles"])
 
 

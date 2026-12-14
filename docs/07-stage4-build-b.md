@@ -1,5 +1,10 @@
 # Stage 4, build B: how the tensor proof is built
 
+Until 14 Dec 2026, build B was "stage 4, option B", as this title says; since that day it is stage 3, done with
+milestones M33 and M34 ([`../plan/DECISIONS.md`](../plan/DECISIONS.md), D-027). The note keeps its name and the
+numbering of its dates. Each section is of its date: the paragraph below is of 7 Dec 2026, when only the first
+slice was built, and the sections after section 8 follow build B to milestones M33 and M34 (section 16).
+
 Written on 7 Dec 2026 for roadmap item 9 ([`../plan/ROADMAP.md`](../plan/ROADMAP.md); decisions D-024 and D-025 in
 [`../plan/DECISIONS.md`](../plan/DECISIONS.md)). Build B is a proof of the tensor work of a request, made beside the
 zkVM by a prover of this project, which the program inside SP1 verifies, with SP1 as released.

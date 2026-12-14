@@ -9,8 +9,9 @@ Third-party material
 
 SP1 (https://github.com/succinctlabs/sp1), by Succinct Labs and its contributors, licensed MIT OR Apache-2.0. The
 crates of SP1 6.10.0 (commit d83ed91) are dependencies, fetched by cargo and not redistributed here. The file
-patches/sp1-gpu-server-v6.10.0-permit.patch quotes lines of SP1's source as context, under SP1's licence; its added
-lines are this repository's. It is not SP1's code, and Succinct Labs has not reviewed it.
+patches/sp1-gpu-server-v6.10.0-permit.patch, in this repository's history up to commit cc8f146 (removed from main on
+14 Dec 2026), quotes lines of SP1's source as context, under SP1's licence; its added lines are this repository's. It
+is not SP1's code, and Succinct Labs has not reviewed it.
 
 Other Rust and Python dependencies are fetched by cargo and uv from their registries, under their own licences, and
 are not redistributed here (Cargo.lock files; convert/uv.lock).

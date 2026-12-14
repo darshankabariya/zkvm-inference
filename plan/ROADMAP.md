@@ -1,128 +1,249 @@
 # Roadmap
 
-**Last reviewed: 13 Dec 2026**, after milestone M34, which the maintainer set that day after M33: on one rented H200,
-GPT-2 124M's full request of 512 + 512 tokens proved with the program M33 recorded and the card's passes, 66.556 s
-with SP1's part, the first proof of that program on a GPU, then GPT-2 124M served on the same machine in 32-bit
-floats, the benchmark's way: 4,895 times that serving, and 4,821 times the benchmark's serving time, which is
-asserted (derived; one proof, serving untuned; the ladder's top rung, 2,048 requests at once, did not run, since
-vLLM's server takes at most 1,024 prompts a request). Beside M32's run on another H200, 0.984 times its time through
-the controls' ratio (derived). The proof VERIFIED on the laptop with the verifier of `main`, and the draft release
-`v0.2.0` names it; 0.549 GPU-hours of the cap of 2 ([`../research/runs/M34-h200.md`](../research/runs/M34-h200.md)).
-Gemma 3 270M and Llama 3.2 1B were not proved with the new program. Next, as before: part 3 of item 23, Llama 3.1
-8B; then items 3 and 5. Before that, the same day, after milestone M33, which the maintainer set before release
-v0.2.0: build
-B's whole request draws each coordinate of a challenge from three words of the transcript and has proofs of work of 16
-bits before the lookups' challenges and before each opening's queries, the changes that section 7 of
-[`../research/soundness-terms-build-b.md`](../research/soundness-terms-build-b.md) names; the guest program is
-recorded again. On the laptop, GPT-2 124M took 0.9999 times the build before's time and 1.0034 times its guest's gas
-(derived), and the exit test of the whole request passed; 0 GPU-hours. Nothing was proved on a card with the new
-program. Next, as before: part 3 of item 23, Llama 3.1 8B; then items 3 and 5. Before that, on 12 Dec 2026, after
-stage 2b of item 23 (milestone M32), which the maintainer set that day to run
-before part 3 (milestone M31): on one rented H200, a full request of 512 + 512 tokens of GPT-2 124M, Gemma 3 270M and
-Llama 3.2 1B proved with the program M30 recorded and the card's passes, each model served on the same machine in
-bfloat16: 66.088 s, 121.051 s and 204.320 s with SP1's part, 4,900, 6,195 and 12,665 times that serving (derived; one
-proof each, serving untuned); GPT-2 124M 4,787 times the benchmark's serving time, which is asserted. Every proof
-VERIFIED on the laptop; each card's peak was the census made on the laptop before the run; 1.885 GPU-hours of the cap
-of 3. Llama 3.2 1B's multiple is above the goal of 10,000. Next: part 3 of item 23, Llama 3.1 8B; then, as before,
-items 3 and 5. Before that, on 11 Dec 2026, after part 2 of item 23 (milestone M30): Llama 3.2 1B through build B's
-general prover
-on the laptop's CPU, with integers of its own (`SPEC-0005`, a draft) whose fidelity was measured first, 96.88 %
-top-token agreement with the float model; the rotated template in Llama 3's form, `R`'s values read from the mapped
-weights file, one guest program for every model. Its request of 16 + 16 tokens was proved in 208.236 s and verified,
-natively and in SP1's executor; GPT-2 124M stayed within the stop rule, in 1.0031 times the build before's time, its
-proofs the same bytes (derived). Its full request, like Gemma 3 270M's, is for a rented card, after the short request
-on the laptop. Next: part 3 of item 23, Llama 3.1 8B; then, as before, items 3 and 5.
-Llama 3.2 1B and Llama 3.1 8B are Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community License
-Agreements; `scripts/m30-setup.sh` downloads them, and whoever runs that script is bound by them. Before that, the same
-day, part 1 of item 23 (milestone M29), set by the maintainer that day in three
-parts as the second stage of their plan for build B: Gemma 3 270M through build B's general prover on the laptop's
-CPU, its operations as modules of the library, one guest program for both models. Its request of 16 + 16 tokens was
-proved and verified, natively and in SP1's executor; GPT-2 124M stayed within the stop rule, in 0.973 times the build
-before's time, its proofs the same bytes (derived). Its full request was not run: its peak memory, derived at 15.9 GiB
-of footprint, did not fit beside the laptop's other programs. Next: parts 2 and 3 of item 23, Llama 3.2 1B and Llama
-3.1 8B; then, as before, items 3 and 5. Before that, the same day, item 22 (milestone M28), set by the maintainer as
-the first stage of a plan of theirs for build B: its prover goes through a library of operations and reads a model's description, one
-guest program proves every model a description names, and `R` is made by streaming and saved once per model. GPT-2
-124M is within the stop rule, in 0.996 times the build before's CPU time and with 1.001 to 1.002 times its guest's gas
-(derived), and still the only model proved. Next: item 23, the operations of Gemma 3 270M, Llama 3.2 1B and Llama 3.1
-8B, the maintainer's to set; then, as before, items 3 and 5. The tag `v0.2.0` belongs at commit `a7ec9be`, where its
-proof's program is recorded. Before that, on 9 Dec 2026, after item 20, item 21 was put in Now: build B made ready to
-publish, set by the maintainer that day. Its parts are in the repository: a review of the whole request's verifier, the
-benchmark's fidelity check (item 4), build B's guest program recorded with a verifier of its own and a draft of the
-release `v0.2.0`, the public documents, and a note on whether the benchmark could run build B. The release and the
-public repository are the maintainer's. Next, as before: items 3 and 5. In Later, not scheduled and the maintainer's to
-choose and order: the options after item 20 (SP1's step, several requests to one SP1 proof, the work left on the CPUs,
-tuned serving, Gemma 3 270M with build B) and larger models (item 10). Before that, the same day, item 20 was done
-(milestones M26 and M27): the CPUs' work on GPT-2 124M's full request made shorter, the proof M20's file byte for byte.
-On one rented L40S the request with SP1's part took 67.528 s, 2,552 times the serving time of M12's third machine,
-another machine (derived; M23's run was at 4,045, the control between the two machines 0.953). On one rented H200 it
-took 66.433 s, 4,817 times the serving time measured on the same machine and 4,812 times the benchmark's, which is
-asserted (derived; M25's run was at 8,325 and 8,085; until 12 Dec 2026 this file divided by the benchmark's serving time
-of 4 Dec 2026, in bfloat16, which its run of 9 Dec 2026, in 32-bit floats, replaced, and gave 6,501 and 10,923:
-`../RESULTS.md`, the status of 12 Dec 2026). B's stop rule is not met. 1.948 GPU-hours were used, of the
-item's ceiling of 3. Before that, on 8 Dec 2026, item 19 was done (milestone M25), the last of the four items the
-maintainer set that evening: on one rented H200, GPT-2 124M's full request took 111.614 s with SP1's part and a served
-reply 0.013407 GPU-seconds on the same machine, 8,325 times serving (derived), both halves measured; over the
-benchmark's serving time, which is asserted, 8,085 times. With M23's 4,045 times on the L40S, B's stop rule is not met.
-1.509 GPU-hours were used for the four items, of the cap of 4. Before that, the same day, item 18 was done (milestone
-M24): the whole request's verifier takes 159,705,017 PGU in SP1's guest with the input rows, in the form of one tree a
-lookup argument at a piece of 2^28, where it took 247,129,191 (derived), and SP1's proof of its run 29.369 s on one L40S
-where M20's took 43.179 s on another (measured). Before that, the same day, item 17 was done (milestone M23): with the
-lookups' inputs read on the card, GPT-2 124M's full request took 107.025 s on one rented L40S with SP1's part, 4,045
-times serving (derived; the control 1.024), within the goal of 10,000 times, where M20's run was at 16,575; the Merkle
-trees and the witness's cells stay on the CPUs. Before that, the same day, item 16 was done (milestone M22): on one
-rented L40S, in M20's way, the card worked for 4.2 % of the request's time and the CPUs for 94.0 %, and the zero-checks'
-time was the CPUs laying the lookups' inputs out; read on the card, the same request took 79.454 s where M20's way took
-397.317 s, the proof the same bytes. Before that, the same day, the maintainer set items 16 to 19, which moved into Now:
-build B's proof of GPT-2 124M's full request made faster on the card, in four steps, each a milestone from M22 on: where
-the card's time goes (16), the work on the CPUs moved onto the card (17), a smaller step for SP1 (18), and serving
-measured on an H200 (19); GPT-2 124M only, a cap of 4 GPU-hours for the four together, a ceiling and not a budget
-(`DECISIONS.md`, D-025). Before that, the same day, items 14 and 15 were done (milestones M20 and M21): GPT-2 124M's
-full request was proved with build B on one rented L40S and on one rented H200, the prover's passes on the card, and
-SP1's proof of the guest's run made on each card was verified on the laptop: 16,575 times serving on the L40S and 35,186
-times on the H200, whose serving time is asserted (derived), over the goal of 10,000 times on both; B's stop rule is not
-met, the L40S being under its line of 20,000. Two thirds of each request's time was work on the CPUs. Before that, the
-same day, Q35 was built in the slice (item 12): its lookup argument is one tree where it was 25 instances, M15's exit
-test passed again, and in that form a full request's verifier gas is projected under D-024's line for both models. The
-maintainer then set items 14 and 15, which move into Now: GPT-2 124M only, nothing of Gemma 3 270M built, rented for or
-measured until the maintainer says; item 14 builds the tree's form; D-024's line does not stop them, and the gas is
-recorded with its form; a cap of 10 GPU-hours for the two together (`DECISIONS.md`, D-025). Before that, the same day,
-item 13 was run (milestone M16): build B's passes were timed on one L40S and one H200, and the projection from those
-times put GPT-2 124M's full request at 1,117 and 2,760 times serving with the lookup arguments of one instance each, a
-form no code had built then, and at up to 2,248 and 5,689 times in the forms the slice's code gave (projected); B's stop
-rule is not met. It used 0.576 GPU-hours of a cap of 2 (derived). Before that, the same day, a review of items 11 to 13
-as built (`research/log.md`, 8 Dec 2026) found that the full request's gas derived again had priced a lookup argument by
-its rounds, where the slice's verifier pays for each instance at each layer: whether that gas stayed under D-024's line
-then rested on Q35 (item 12). It also changed item 13's kit: the bundle holds only what the run reads, the run has a
-control, and its script is rehearsed on the laptop. Before that, 7 Dec 2026, the kit of item 13 was built: the bench of
-build B's passes for a card, checked on the laptop against the CPU prover, the scripts that run it on a rented card, and
-the script that turns its times into the projection. Nothing was run on a card; the cap of GPU-hours is the
-maintainer's. Earlier that day the two cheaper forms of the slice's verifier (Q34) were made and M15's exit test run
-again. Earlier the same day item 12, build B's first slice, was done (milestone M15): its exit test passed, and one of
-its stop rules, on the units of the guest, was met and its cause found; item 13 comes next. Earlier the same day item 9,
-the design note of build B, was done. Earlier the same day, decision D-025: build B of Stage 4 comes first. Item 9 came
-into Now, narrowed to build B; items 12 to 15, new, are B's steps; item 2, Stage 3, moved to Later as the fallback.
-Before that, the same day, decision D-024: a test on the laptop, item 11, comes first and chooses how Stage 4 is built;
-it was done that day (milestone M14). Before that, 29 Nov 2026, after milestone M13 and decision D-023: the release
-`v0.1.0` and going public come first, without the precompile of Stage 3.
+**Last reviewed: 14 Dec 2026**, by decision D-027 of that day ([`DECISIONS.md`](DECISIONS.md)): the stages are
+numbered anew. The inner-product precompile, stage 3 until that day, is dropped. Build B, the tensor proof that this
+project's prover makes outside the zkVM and that a program in SP1 checks
+([`../docs/07-stage4-build-b.md`](../docs/07-stage4-build-b.md)), is stage 3, done with milestones M33 and M34. Until
+14 Dec 2026, build B was "stage 4, option B": the records, and the items and milestones under "Done" below, keep that
+numbering. Stage 4 is the next goal, in four items, each with a measurable "done". The same day the maintainer took
+D-026: build B states one conjectured bound, on a heuristic basis and with no written argument for its protocol as
+composed ([`../SECURITY.md`](../SECURITY.md)). Gemma 3 270M is Google's model, released under the Gemma Terms of Use
+(https://ai.google.dev/gemma/terms); Llama 3.2 1B and Llama 3.1 8B are Meta's models, released under Meta's Llama 3.2
+and Llama 3.1 Community License Agreements; whoever runs `scripts/m10-setup.sh` or `scripts/m30-setup.sh` is bound by
+them. The reviews before this one are at the end of this file.
 
 This is a research project. An item is here because of a measured result or an open question, and the order changes
-when a result changes what matters. The "Next" column of the table of stages in [`README.md`](../README.md) is a
-summary of this file and changes in the same pull request.
+when a result changes what matters. The section "Roadmap" of [`README.md`](../README.md) is a summary of this file and
+changes in the same pull request.
 
 ## How it is kept
 
-- Three lists: **Now** (being done), **Next** (starts when Now is done) and **Later** (not scheduled).
+- The stages, below, and three lists: **Now** (stage 4, the goal being worked towards), **Next** (starts when the
+  maintainer chooses) and **Later** (not scheduled).
 - Every item has a goal, an exit test (what must be recorded for it to be done), a stop rule (when to stop and
   record instead) and a cap in GPU-hours. A cap is a limit, not an estimate; work that would pass it stops and asks
-  for a new decision in [`DECISIONS.md`](DECISIONS.md).
+  for a new decision in [`DECISIONS.md`](DECISIONS.md). An item whose stop rule and cap are not set yet has a cap of
+  0 GPU-hours until the maintainer sets them.
 - An item is done when its result is in a record under [`research/runs/`](../research/runs/), in `docs/` or in
   `specs/`, and logged in [`research/log.md`](../research/log.md). A result that contradicts a document changes the
   document in the same pull request. An estimate has a script under `model/` behind it, or says "not estimated yet".
 - Anyone can propose an item through an issue (the template "Milestone proposal"). A dropped item goes to "Dropped"
   with its date and reason.
 
-## Now
+## The stages
+
+Numbered since 14 Dec 2026 (D-027). One request of 512 + 512 tokens proved alone; a multiple is GPU time to prove
+over GPU time to serve.
+
+| Stage | Where it stands |
+|---|---|
+| **1. The whole model as plain code** in the zkVM | Done, kept as the baseline. One full request of GPT-2 124M would take 46 to 69 hours to prove, 5,380,000x to 7,990,000x serving (projected; never proved) |
+| **2. The matrix products checked** inside the zkVM: the first design, the release `v0.1.0` | Done for GPT-2 124M and Gemma 3 270M. From the first proof of the full request to the lowest multiple: GPT-2 124M 205,000x to 80,200x, Gemma 3 270M 120,000x to 111,000x (derived; one proof each, on different machines) |
+| **3. The tensor proof** outside the zkVM, with SP1 checking it: build B | Done with milestones M33 and M34, for three models, each on one H200. GPT-2 124M, with the program recorded on 13 Dec 2026: 4,821x over the benchmark's serving time, which is asserted, and 4,895x over serving measured on the same machine in 32-bit floats (M34, [`../research/runs/M34-h200.md`](../research/runs/M34-h200.md)); from its first proof on one H200 to the newest, 35,186x to 4,821x over the benchmark's serving time (derived; one proof each, on different machines). Gemma 3 270M and Llama 3.2 1B, with the program before it: 6,195x and 12,665x over serving on the same machine, in bfloat16 (M32, [`../research/runs/M32-h200.md`](../research/runs/M32-h200.md)). Serving untuned; one proof each (derived) |
+| **4. The next goal** | 1,000x for GPT-2 124M's full request; about 100 models through the general prover; a test environment (a proposal); larger models: "Now", below |
+
+## Now: stage 4, the next goal
+
+**First, the release `v0.2.0`**, the last part of item 21, "Build B made ready to publish" (under "Done"): the
+maintainer's.
+- *Exit test:* the release `v0.2.0` exists with the file of
+  [`release/v0.2.0/SHA256SUMS`](../release/v0.2.0/SHA256SUMS); `scripts/verify-release-b.sh`, run in a fresh clone
+  at the tag, downloads it and prints `BUILD B'S PROOF VERIFIED, 9 CHANGED CASES REFUSED`.
+- *Stop rule:* if the proof downloaded from the release does not verify at the tag, the release waits until it does.
+  A change to build B's guest program before the release refuses this proof: stop, and ask for the GPU-hours of a
+  new one.
+- *GPU-hours cap:* 0. The proof exists: milestone M34's ([`../research/runs/M34-h200.md`](../research/runs/M34-h200.md)).
+
+Then four items (D-027). The order in which they are worked on, and each one's stop rule and cap, are the
+maintainer's to set when it starts. A figure on the way to a goal is a projection until a run measures it, and says
+so.
+
+**4a. 1,000x for GPT-2 124M's full request.**
+- *Goal:* GPT-2 124M's full request of 512 + 512 tokens proved for 1,000 times or less the benchmark's serving time
+  for the card it is proved on. Now: 4,821 times on one H200, over the benchmark's serving time, which is asserted
+  (derived; one proof, milestone M34).
+- *The ways in view:* several requests in one proof, whose multiple is then per request of a batch (read
+  [`../research/evidence/benchmark-batching.md`](../research/evidence/benchmark-batching.md) first); the CPUs' work
+  moved onto the GPU; SP1's step made cheaper, for which a precompile is one option and not a stage; and the
+  conjectured bound of D-026 stated for each member of a batch.
+- *Exit test:* a proof of GPT-2 124M's full request, alone or as one request of a batch, made on one rented card,
+  verified on a laptop with the verifier of `main` and recorded under `research/runs/` with the machine's control,
+  whose GPU time over the benchmark's serving time for that card is 1,000 times or less (derived by a script under
+  `model/`); for a batch, that multiple per request of the batch beside the multiple of one request proved alone,
+  and the bound stated for each member of the batch in D-026's terms.
+- *Stop rule and cap:* set by the maintainer when the item starts.
+
+**4b. About 100 models through the general prover.**
+- *Goal:* about 100 models, the maintainer's goal, each proved by the one prover and the one guest program through a
+  description of the model ([`../descriptions/README.md`](../descriptions/README.md)) and the operations of the
+  library, an operation added to the library where a model needs one. Llama 3.1 8B first, its request of 16 + 16
+  tokens on the laptop; then the families of the most-used open models
+  ([`../docs/08-model-coverage.md`](../docs/08-model-coverage.md)).
+- *Exit test, for each model:* its description tracked; its integers written in a specification and its fidelity
+  measured against its float model; its request of 16 + 16 tokens proved on a laptop, verified natively and in SP1's
+  executor with the recorded program, and its tamper cases refused, each for its reason; its weights downloaded from
+  its maker's repository only, and its maker's terms stated where it is named. For the item: a table of the models
+  done, each with its record.
+- *Stop rule and cap:* set by the maintainer when the item starts. For Llama 3.1 8B the stop rule of item 23, part
+  3, stands: if its request of 16 + 16 tokens does not fit the laptop's 24 GiB with the weights mapped, stop and
+  report what it needs.
+
+**4c. A test environment** (a proposal, for the maintainer to confirm).
+- *Goal:* one container image, built from a public commit of this repository, that runs the whole test suite
+  (`scripts/test-all.sh`) and the local checks of the benchmark adapter (item 6; an adapter for build B is not built
+  yet), so that anyone can run every test the same way.
+- *Exit test:* the image's recipe tracked; the image built from a named public commit, its digest recorded; inside
+  it `scripts/test-all.sh` passes in full and the adapter's local checks pass, recorded under `research/runs/` with
+  the commit, the digest and the time taken.
+- *Stop rule and cap:* set by the maintainer if the proposal is confirmed.
+
+**4d. Larger models.**
+- *Goal:* Llama 3.1 8B's full request of 512 + 512 tokens proved across several GPUs; then mixture-of-experts models.
+- *Exit test:* Llama 3.1 8B's full request proved across the GPUs of one rented machine, verified on a laptop and
+  recorded with the machine's control and serving measured on the same machine; then, for a mixture-of-experts model,
+  its description, its operations in the library and its request of 16 + 16 tokens, as in item 4b, and then its full
+  request, as here.
+- *Stop rule and cap:* set by the maintainer when the item starts. Its goal includes that of item 10 (Later), of
+  which one layer per proof is one way.
+
+## Next
+
+**3. A third model architecture** ([`ADDING-A-MODEL.md`](../ADDING-A-MODEL.md)).
+- *Goal:* show whether the two generic functions added to the check for the second model are enough for a third.
+- *Exit test:* everything [`ADDING-A-MODEL.md`](../ADDING-A-MODEL.md) lists: a specification, the implementations
+  agreeing bit for bit, a fidelity report, the tamper cases, both requests in the executor, the full request proved
+  once and verified on a laptop, and the programs and keys of GPT-2 124M and Gemma 3 270M unchanged.
+- *Stop rule:* if the model needs a change to an existing line of `crates/check` or `crates/model`, stop and record
+  that as the finding before going on.
+- *GPU-hours cap:* 4.
+- *14 Dec 2026:* new models go through build B's descriptions and library since milestone M28, and a third
+  architecture, Llama 3.2 1B, is proved through them (milestone M30); stage 4's item b carries that on (D-027).
+  This item is about the first design's check.
+
+**5. The soundness argument** ([`docs/05-open-questions.md`](../docs/05-open-questions.md), Q8 and Q9).
+- *Goal:* a written argument for the challenge that the guest derives itself, for one request and for a batch
+  ([`specs/SPEC-0002-checked-matmul.md`](../specs/SPEC-0002-checked-matmul.md), sections 9 and 10); and for build
+  B's tensor proof, which its guest verifies ([`docs/07-stage4-build-b.md`](../docs/07-stage4-build-b.md)).
+- *Exit test:* the argument in SPEC-0002, read by someone outside the project, with their comments recorded. Until
+  then no security claim is made anywhere.
+- *Stop rule:* if the argument fails for the field or the number of challenges as built, record it; changing the
+  check is then a new decision, because it changes both programs.
+- *GPU-hours cap:* 0.
+- *13 Dec 2026, for build B:* the tensor proof's error terms were listed as M30's program runs it
+  ([`../research/soundness-terms-build-b.md`](../research/soundness-terms-build-b.md)), on the formulas of the
+  Ethereum Foundation's soundcalc, which are conjectured for this protocol, and milestone M33 made the changes that
+  note's section 7 names, the program recorded again. The same day milestone M34 proved that program on one rented
+  H200, GPT-2 124M's full request ([`../research/runs/M34-h200.md`](../research/runs/M34-h200.md)), and the draft
+  release `v0.2.0` names that proof. A list of terms is no argument: the exit test above still stands, and no
+  security claim is made.
+- *14 Dec 2026:* the maintainer took D-026: build B states one conjectured bound, on a heuristic basis and
+  with no written argument for its protocol as composed ([`../SECURITY.md`](../SECURITY.md)). It is not a
+  security claim, and the exit test above still stands.
+
+## Later
+
+**6. A benchmark adapter.**
+- *Goal:* the inference-proofs benchmark can run this prover.
+- *Exit test:* first a list of what the adapter contract (RFC-0005, read at commit `dae2811`,
+  [`research/evidence/benchmark-batching.md`](../research/evidence/benchmark-batching.md)) requires, each item
+  marked met, feasible or open; then an adapter that runs one session of the benchmark on GPT-2 124M on one GPU,
+  through the benchmark's public inclusion issue.
+- *Stop rule:* if a requirement cannot be met without changing a guest program, list it and stop before building.
+- *GPU-hours cap:* 4.
+
+**7. The time to serve the integer models on a GPU.**
+- *Goal:* the cost of the integer models themselves, so a multiple can also be stated against the model the proof
+  is of, not only against vLLM serving the float model ([`research/runs/serving-time.md`](../research/runs/serving-time.md)).
+- *Exit test:* the full request of both integer models run on one L40S with the same tokens as `crates/model`
+  and `crates/gemma3`, its time recorded, the multiple derived by `model/serving.py`.
+- *Stop rule:* if no GPU implementation gives the same tokens after 3 working days, record why and stop.
+- *GPU-hours cap:* 2.
+
+**8. Which property of a machine sets the proving time.**
+- *Goal:* explain why the same programs took 0.921 to 1.328 times as long on different machines of one card
+  (controls of M9, M10 and M12, [`research/runs/M12-full-requests.md`](../research/runs/M12-full-requests.md)).
+- *Exit test:* one property (CPU model, quota, throttling, memory) that predicts the control's time on at least
+  three machines, recorded with the control of each.
+- *Stop rule:* after three machines without a property that predicts it, record the data and stop.
+- *GPU-hours cap:* 3.
+
+**10. Stage 4: larger models, one layer per proof** (Q23).
+- *Goal:* a model of the size the question is asked for, such as Llama 3.1 8B, one layer per proof.
+- *Exit test:* not set yet; it follows from item 9.
+- *Stop rule and cap:* set when item 9 is done.
+- *14 Dec 2026:* its goal is part of stage 4's item d (D-027); one layer per proof is one way to it.
+
+**After item 20: options, not scheduled** (9 Dec 2026). The maintainer's to choose and order; each gets a goal,
+an exit test, a stop rule and a cap when it is set. The figures are of the H200's exit test of item 20
+([`research/runs/M27-h200.md`](../research/runs/M27-h200.md); `python3 -I model/m27_card.py
+research/runs/M27-h200.md`), one run on one machine.
+Since 14 Dec 2026 (D-027) SP1's step, several requests to one SP1 proof and the work left on the CPUs are
+ways to stage 4's item a, and larger models are its item d; GPT-2 124M was served in 32-bit floats on the
+machine of a proof in milestone M34.
+- *SP1's step:* 39.2 % of the exit test's 66.433 s (derived), its largest single part. The guest's verifier takes
+  159,705,017 PGU with the input rows (measured since M24, in the form of one tree a lookup argument at a piece of
+  2^28; SP1's executor's estimate, not a proving time). A smaller step changes the guest program and its key: a new
+  `program.txt`, the tamper cases again and a new proof.
+- *Several requests to one SP1 proof:* one SP1 step for a batch. It changes what a multiple means ("per request of
+  a batch"; read [`research/evidence/benchmark-batching.md`](../research/evidence/benchmark-batching.md) first) and
+  the guest program.
+- *The work left on the CPUs:* 19.368 s of the request's 40.422 s are the CPUs' alone: the Merkle trees, the
+  witness's cells, the products' sumchecks and the forward pass (measured; the sum derived). The trees on the card
+  need SP1's permutation written for the card, a second implementation of it.
+- *Tuned serving on the H200:* the serving set-up was vLLM's defaults, and the GPU was 33.1 % in use on average over
+  the serving run's samples (derived). A tuned set-up could serve faster, which would raise the multiple. In M32 the
+  GPU was in use 39.2 %, 17.6 % and 49.2 % of the time while GPT-2 124M, Gemma 3 270M and Llama 3.2 1B were served,
+  and Gemma 3 270M served more slowly than Llama 3.2 1B (derived; why was not looked into).
+- *GPT-2 124M served in 32-bit floats on the machine of a proof:* M32's run stopped at an error of torch's compiler
+  under vLLM 0.11.0, before any reply was timed; the benchmark's serving time in that precision stays asserted.
+- *Larger models:* item 10.
+
+Smaller items, not scheduled, each with its reason in the record named:
+- Hash the weights file with Poseidon2 instead of SHA-256: 2.32 % of the cycles of GPT-2 124M's full request
+  (derived, M7), but the commitment would no longer be what `shasum -a 256` prints (D-009, D-011). Changes both
+  programs.
+- More of the code outside the products: 36.95 % of the cycles of GPT-2 124M's full request and 31.72 % of
+  Gemma 3 270M's at M12 (derived, `python3 -I model/m12_stage2.py`).
+- A tuned serving set-up: the GPU was at 90 % or more in 4 of 1,335 samples of GPT-2 124M's serving run
+  (measured), so the serving side of the multiple may be slow.
+- Fewer steps to add a model: the second took 565 lines of specification, 1,693 of Python and 916 of model code
+  beside its tests (`python3 -I model/m10_touched.py`).
+- A second zkVM, to show that the guest library is portable.
+- Zero knowledge: whether hiding the weights is in scope (P-6, Q11).
+- Stage 1's loop as compiled (7 instructions per multiply-add) against the hand-unrolled loop of its first
+  estimate ([`docs/01-baseline.md`](../docs/01-baseline.md), section 5).
+
+## Dropped
+
+**2. The inner-product precompile of Stage 3, in a fork of SP1** (dropped on 14 Dec 2026, D-027). Costed, not built:
+63,800x and 80,500x at best (projected at milestone M13, if proving time follows prover gas). Build B, which needs
+no fork, is done for three models, and a precompile stays one way to make SP1's step cheaper (stage 4, item a).
+The item as it stood under "Later" until that day:
+
+**2. The inner-product precompile of Stage 3, in a fork of SP1, in public: the fallback** (D-023, which amends D-020;
+D-025). Moved from Next on 7 Dec 2026.
+- *Goal:* the sums of the check as one table in SP1, and its measured gain on both full requests.
+- *Exit test:* a fork of SP1 with the table; both guest programs built with it, every sum the same as in the
+  programs of M12; the cycles and prover gas of both full requests in the fork's executor; then each full request
+  proved once with the fork and verified with the fork's verifier, beside a control on the same machine. Every
+  figure says it was made with the fork.
+- *Stop rule:* stop before any GPU work if the fork's executor shows less than 1.15 times less prover gas on both
+  full requests (the lower end of M13's projection, `python3 -I model/m13_precompile.py`), or if the fork does not
+  pass its tests after 10.5 working days (the upper end of the estimate in
+  [`docs/02-designs.md`](../docs/02-designs.md), "From design 2 to design 3").
+- *GPU-hours cap:* 6 (the estimate is 3 to 4).
+- *Reopen condition:* it resumes if build B stops: by B's stop rule (D-025), or by a stop rule of items 9 or 12 to
+  15. Build A of Stage 4 (D-024), tensor tables inside SP1's proof, starts from this fork and is the fallback with
+  it. Until then nothing of it is built.
+
+## Done
+
+### The items listed under "Now" until 14 Dec 2026
+
+Moved here unchanged on 14 Dec 2026 (D-027), with the stage numbers of their dates: their Stage 3 is the precompile,
+dropped that day, and their Stage 4, or build B of Stage 4, is stage 3 since. Two parts are not done: the last of item
+21, the release `v0.2.0`, which stands first under "Now", and part 3 of item 23, Llama 3.1 8B (milestone M31),
+which is the first model of stage 4's item b.
 
 **1. Release `v0.1.0` and go public** (D-023, 29 Nov 2026). **Done, 30 Nov 2026:** the release
 [`v0.1.0`](https://github.com/darshankabariya/zkvm-inference/releases/tag/v0.1.0), its tag at commit `160091d`; the
@@ -154,8 +275,8 @@ request (each of the two alone goes over 10^9; Q29). Item 9's note takes both up
   challenges, over the same fields; reading a proof of 1 MB and of 16 MB, with and without hashing it. Then, in a
   script under `model/`: the counts of claims, rounds and openings in the full request of each model, the gas of
   verifying it for two opening costs, that gas against the gas of the full request and in seconds at the rate of
-  M12's third machine (projected), and the band of D-024 it falls in. The code in `spike/m14/`, a workspace of its
-  own; no existing crate changed; both programs and their keys unchanged. A record in `research/runs/`.
+  M12's third machine (projected), and the band of D-024 it falls in. The code in `spike/m14/` (at commit `cc8f146`), a
+  workspace of its own; no existing crate changed; both programs and their keys unchanged. A record in `research/runs/`.
 - *Stop rule:* over 10^9 PGU for GPT-2 124M's full request with both opening costs: record it and stop; Stage 4 is
   then build A (D-024). The unit costs not measured after 4 working days: record what was measured and stop. A
   measurement that needs a change to an existing crate or a new precompile: record that as the finding and stop.
@@ -593,124 +714,8 @@ not the laptop's, did not fire.
 - *GPU-hours cap:* 0 for stage 2a; 3 for stage 2b, proposed with the estimate of `model/m32_plan.py` (2.30,
   projected) and accepted by the maintainer on 12 Dec 2026. Used: 0, and 1.885 for stage 2b (derived).
 
-## Next
+### Milestones M0 to M30 and M32 to M34
 
-**3. A third model architecture** ([`ADDING-A-MODEL.md`](../ADDING-A-MODEL.md)).
-- *Goal:* show whether the two generic functions added to the check for the second model are enough for a third.
-- *Exit test:* everything [`ADDING-A-MODEL.md`](../ADDING-A-MODEL.md) lists: a specification, the implementations
-  agreeing bit for bit, a fidelity report, the tamper cases, both requests in the executor, the full request proved
-  once and verified on a laptop, and the programs and keys of GPT-2 124M and Gemma 3 270M unchanged.
-- *Stop rule:* if the model needs a change to an existing line of `crates/check` or `crates/model`, stop and record
-  that as the finding before going on.
-- *GPU-hours cap:* 4.
-
-**5. The soundness argument** ([`docs/05-open-questions.md`](../docs/05-open-questions.md), Q8 and Q9).
-- *Goal:* a written argument for the challenge that the guest derives itself, for one request and for a batch
-  ([`specs/SPEC-0002-checked-matmul.md`](../specs/SPEC-0002-checked-matmul.md), sections 9 and 10); and for build
-  B's tensor proof, which its guest verifies ([`docs/07-stage4-build-b.md`](../docs/07-stage4-build-b.md)).
-- *Exit test:* the argument in SPEC-0002, read by someone outside the project, with their comments recorded. Until
-  then no security claim is made anywhere.
-- *Stop rule:* if the argument fails for the field or the number of challenges as built, record it; changing the
-  check is then a new decision, because it changes both programs.
-- *GPU-hours cap:* 0.
-- *13 Dec 2026, for build B:* the tensor proof's error terms were listed as M30's program runs it
-  ([`../research/soundness-terms-build-b.md`](../research/soundness-terms-build-b.md)), on the formulas of the
-  Ethereum Foundation's soundcalc, which are conjectured for this protocol, and milestone M33 made the changes that
-  note's section 7 names, the program recorded again. The same day milestone M34 proved that program on one rented
-  H200, GPT-2 124M's full request ([`../research/runs/M34-h200.md`](../research/runs/M34-h200.md)), and the draft
-  release `v0.2.0` names that proof. A list of terms is no argument: the exit test above still stands, and no
-  security claim is made.
-
-## Later
-
-**2. The inner-product precompile of Stage 3, in a fork of SP1, in public: the fallback** (D-023, which amends D-020;
-D-025). Moved from Next on 7 Dec 2026.
-- *Goal:* the sums of the check as one table in SP1, and its measured gain on both full requests.
-- *Exit test:* a fork of SP1 with the table; both guest programs built with it, every sum the same as in the
-  programs of M12; the cycles and prover gas of both full requests in the fork's executor; then each full request
-  proved once with the fork and verified with the fork's verifier, beside a control on the same machine. Every
-  figure says it was made with the fork.
-- *Stop rule:* stop before any GPU work if the fork's executor shows less than 1.15 times less prover gas on both
-  full requests (the lower end of M13's projection, `python3 -I model/m13_precompile.py`), or if the fork does not
-  pass its tests after 10.5 working days (the upper end of the estimate in
-  [`docs/02-designs.md`](../docs/02-designs.md), "From design 2 to design 3").
-- *GPU-hours cap:* 6 (the estimate is 3 to 4).
-- *Reopen condition:* it resumes if build B stops: by B's stop rule (D-025), or by a stop rule of items 9 or 12 to
-  15. Build A of Stage 4 (D-024), tensor tables inside SP1's proof, starts from this fork and is the fallback with
-  it. Until then nothing of it is built.
-
-**6. A benchmark adapter.**
-- *Goal:* the inference-proofs benchmark can run this prover.
-- *Exit test:* first a list of what the adapter contract (RFC-0005, read at commit `dae2811`,
-  [`research/evidence/benchmark-batching.md`](../research/evidence/benchmark-batching.md)) requires, each item
-  marked met, feasible or open; then an adapter that runs one session of the benchmark on GPT-2 124M on one GPU,
-  through the benchmark's public inclusion issue.
-- *Stop rule:* if a requirement cannot be met without changing a guest program, list it and stop before building.
-- *GPU-hours cap:* 4.
-
-**7. The time to serve the integer models on a GPU.**
-- *Goal:* the cost of the integer models themselves, so a multiple can also be stated against the model the proof
-  is of, not only against vLLM serving the float model ([`research/runs/serving-time.md`](../research/runs/serving-time.md)).
-- *Exit test:* the full request of both integer models run on one L40S with the same tokens as `crates/model`
-  and `crates/gemma3`, its time recorded, the multiple derived by `model/serving.py`.
-- *Stop rule:* if no GPU implementation gives the same tokens after 3 working days, record why and stop.
-- *GPU-hours cap:* 2.
-
-**8. Which property of a machine sets the proving time.**
-- *Goal:* explain why the same programs took 0.921 to 1.328 times as long on different machines of one card
-  (controls of M9, M10 and M12, [`research/runs/M12-full-requests.md`](../research/runs/M12-full-requests.md)).
-- *Exit test:* one property (CPU model, quota, throttling, memory) that predicts the control's time on at least
-  three machines, recorded with the control of each.
-- *Stop rule:* after three machines without a property that predicts it, record the data and stop.
-- *GPU-hours cap:* 3.
-
-**10. Stage 4: larger models, one layer per proof** (Q23).
-- *Goal:* a model of the size the question is asked for, such as Llama 3.1 8B, one layer per proof.
-- *Exit test:* not set yet; it follows from item 9.
-- *Stop rule and cap:* set when item 9 is done.
-
-**After item 20: options, not scheduled** (9 Dec 2026). The maintainer's to choose and order; each gets a goal,
-an exit test, a stop rule and a cap when it is set. The figures are of the H200's exit test of item 20
-([`research/runs/M27-h200.md`](../research/runs/M27-h200.md); `python3 -I model/m27_card.py
-research/runs/M27-h200.md`), one run on one machine.
-- *SP1's step:* 39.2 % of the exit test's 66.433 s (derived), its largest single part. The guest's verifier takes
-  159,705,017 PGU with the input rows (measured since M24, in the form of one tree a lookup argument at a piece of
-  2^28; SP1's executor's estimate, not a proving time). A smaller step changes the guest program and its key: a new
-  `program.txt`, the tamper cases again and a new proof.
-- *Several requests to one SP1 proof:* one SP1 step for a batch. It changes what a multiple means ("per request of
-  a batch"; read [`research/evidence/benchmark-batching.md`](../research/evidence/benchmark-batching.md) first) and
-  the guest program.
-- *The work left on the CPUs:* 19.368 s of the request's 40.422 s are the CPUs' alone: the Merkle trees, the
-  witness's cells, the products' sumchecks and the forward pass (measured; the sum derived). The trees on the card
-  need SP1's permutation written for the card, a second implementation of it.
-- *Tuned serving on the H200:* the serving set-up was vLLM's defaults, and the GPU was 33.1 % in use on average over
-  the serving run's samples (derived). A tuned set-up could serve faster, which would raise the multiple. In M32 the
-  GPU was in use 39.2 %, 17.6 % and 49.2 % of the time while GPT-2 124M, Gemma 3 270M and Llama 3.2 1B were served,
-  and Gemma 3 270M served more slowly than Llama 3.2 1B (derived; why was not looked into).
-- *GPT-2 124M served in 32-bit floats on the machine of a proof:* M32's run stopped at an error of torch's compiler
-  under vLLM 0.11.0, before any reply was timed; the benchmark's serving time in that precision stays asserted.
-- *Larger models:* item 10.
-
-Smaller items, not scheduled, each with its reason in the record named:
-- Hash the weights file with Poseidon2 instead of SHA-256: 2.32 % of the cycles of GPT-2 124M's full request
-  (derived, M7), but the commitment would no longer be what `shasum -a 256` prints (D-009, D-011). Changes both
-  programs.
-- More of the code outside the products: 36.95 % of the cycles of GPT-2 124M's full request and 31.72 % of
-  Gemma 3 270M's at M12 (derived, `python3 -I model/m12_stage2.py`).
-- A tuned serving set-up: the GPU was at 90 % or more in 4 of 1,335 samples of GPT-2 124M's serving run
-  (measured), so the serving side of the multiple may be slow.
-- Fewer steps to add a model: the second took 565 lines of specification, 1,693 of Python and 916 of model code
-  beside its tests (`python3 -I model/m10_touched.py`).
-- A second zkVM, to show that the guest library is portable.
-- Zero knowledge: whether hiding the weights is in scope (P-6, Q11).
-- Stage 1's loop as compiled (7 instructions per multiply-add) against the hand-unrolled loop of its first
-  estimate ([`docs/01-baseline.md`](../docs/01-baseline.md), section 5).
-
-## Dropped
-
-Nothing yet.
-
-## Done: milestones M0 to M30 and M32 to M34
 
 The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`); see
 [`BUILD-PLAN.md`](BUILD-PLAN.md). Results are in [`RESULTS.md`](../RESULTS.md).
@@ -756,3 +761,113 @@ The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`)
 Also: #1 split research from planning; #14 the README made a short overview; #28 the README written for strangers
 (D-021, D-022); #29 the clean-up before going public; #30 the last edits before the release. Before the milestones: the baseline, designs and prior art were collected (20 Nov 2026) and one
 direction was chosen, design 2 on GPT-2 124M, on SP1 (21 Nov 2026, D-006 and D-007).
+
+## The reviews before 14 Dec 2026
+
+Moved here unchanged on 14 Dec 2026, from the top of this file.
+
+**Reviewed 13 Dec 2026**, after milestone M34, which the maintainer set that day after M33: on one rented H200,
+GPT-2 124M's full request of 512 + 512 tokens proved with the program M33 recorded and the card's passes, 66.556 s
+with SP1's part, the first proof of that program on a GPU, then GPT-2 124M served on the same machine in 32-bit
+floats, the benchmark's way: 4,895 times that serving, and 4,821 times the benchmark's serving time, which is
+asserted (derived; one proof, serving untuned; the ladder's top rung, 2,048 requests at once, did not run, since
+vLLM's server takes at most 1,024 prompts a request). Beside M32's run on another H200, 0.984 times its time through
+the controls' ratio (derived). The proof VERIFIED on the laptop with the verifier of `main`, and the draft release
+`v0.2.0` names it; 0.549 GPU-hours of the cap of 2 ([`../research/runs/M34-h200.md`](../research/runs/M34-h200.md)).
+Gemma 3 270M and Llama 3.2 1B were not proved with the new program. Next, as before: part 3 of item 23, Llama 3.1
+8B; then items 3 and 5. Before that, the same day, after milestone M33, which the maintainer set before release
+v0.2.0: build
+B's whole request draws each coordinate of a challenge from three words of the transcript and has proofs of work of 16
+bits before the lookups' challenges and before each opening's queries, the changes that section 7 of
+[`../research/soundness-terms-build-b.md`](../research/soundness-terms-build-b.md) names; the guest program is
+recorded again. On the laptop, GPT-2 124M took 0.9999 times the build before's time and 1.0034 times its guest's gas
+(derived), and the exit test of the whole request passed; 0 GPU-hours. Nothing was proved on a card with the new
+program. Next, as before: part 3 of item 23, Llama 3.1 8B; then items 3 and 5. Before that, on 12 Dec 2026, after
+stage 2b of item 23 (milestone M32), which the maintainer set that day to run
+before part 3 (milestone M31): on one rented H200, a full request of 512 + 512 tokens of GPT-2 124M, Gemma 3 270M and
+Llama 3.2 1B proved with the program M30 recorded and the card's passes, each model served on the same machine in
+bfloat16: 66.088 s, 121.051 s and 204.320 s with SP1's part, 4,900, 6,195 and 12,665 times that serving (derived; one
+proof each, serving untuned); GPT-2 124M 4,787 times the benchmark's serving time, which is asserted. Every proof
+VERIFIED on the laptop; each card's peak was the census made on the laptop before the run; 1.885 GPU-hours of the cap
+of 3. Llama 3.2 1B's multiple is above the goal of 10,000. Next: part 3 of item 23, Llama 3.1 8B; then, as before,
+items 3 and 5. Before that, on 11 Dec 2026, after part 2 of item 23 (milestone M30): Llama 3.2 1B through build B's
+general prover
+on the laptop's CPU, with integers of its own (`SPEC-0005`, a draft) whose fidelity was measured first, 96.88 %
+top-token agreement with the float model; the rotated template in Llama 3's form, `R`'s values read from the mapped
+weights file, one guest program for every model. Its request of 16 + 16 tokens was proved in 208.236 s and verified,
+natively and in SP1's executor; GPT-2 124M stayed within the stop rule, in 1.0031 times the build before's time, its
+proofs the same bytes (derived). Its full request, like Gemma 3 270M's, is for a rented card, after the short request
+on the laptop. Next: part 3 of item 23, Llama 3.1 8B; then, as before, items 3 and 5.
+Llama 3.2 1B and Llama 3.1 8B are Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community License
+Agreements; `scripts/m30-setup.sh` downloads them, and whoever runs that script is bound by them. Before that, the same
+day, part 1 of item 23 (milestone M29), set by the maintainer that day in three
+parts as the second stage of their plan for build B: Gemma 3 270M through build B's general prover on the laptop's
+CPU, its operations as modules of the library, one guest program for both models. Its request of 16 + 16 tokens was
+proved and verified, natively and in SP1's executor; GPT-2 124M stayed within the stop rule, in 0.973 times the build
+before's time, its proofs the same bytes (derived). Its full request was not run: its peak memory, derived at 15.9 GiB
+of footprint, did not fit beside the laptop's other programs. Next: parts 2 and 3 of item 23, Llama 3.2 1B and Llama
+3.1 8B; then, as before, items 3 and 5. Before that, the same day, item 22 (milestone M28), set by the maintainer as
+the first stage of a plan of theirs for build B: its prover goes through a library of operations and reads a model's description, one
+guest program proves every model a description names, and `R` is made by streaming and saved once per model. GPT-2
+124M is within the stop rule, in 0.996 times the build before's CPU time and with 1.001 to 1.002 times its guest's gas
+(derived), and still the only model proved. Next: item 23, the operations of Gemma 3 270M, Llama 3.2 1B and Llama 3.1
+8B, the maintainer's to set; then, as before, items 3 and 5. The tag `v0.2.0` belongs at commit `a7ec9be`, where its
+proof's program is recorded. Before that, on 9 Dec 2026, after item 20, item 21 was put in Now: build B made ready to
+publish, set by the maintainer that day. Its parts are in the repository: a review of the whole request's verifier, the
+benchmark's fidelity check (item 4), build B's guest program recorded with a verifier of its own and a draft of the
+release `v0.2.0`, the public documents, and a note on whether the benchmark could run build B. The release and the
+public repository are the maintainer's. Next, as before: items 3 and 5. In Later, not scheduled and the maintainer's to
+choose and order: the options after item 20 (SP1's step, several requests to one SP1 proof, the work left on the CPUs,
+tuned serving, Gemma 3 270M with build B) and larger models (item 10). Before that, the same day, item 20 was done
+(milestones M26 and M27): the CPUs' work on GPT-2 124M's full request made shorter, the proof M20's file byte for byte.
+On one rented L40S the request with SP1's part took 67.528 s, 2,552 times the serving time of M12's third machine,
+another machine (derived; M23's run was at 4,045, the control between the two machines 0.953). On one rented H200 it
+took 66.433 s, 4,817 times the serving time measured on the same machine and 4,812 times the benchmark's, which is
+asserted (derived; M25's run was at 8,325 and 8,085; until 12 Dec 2026 this file divided by the benchmark's serving time
+of 4 Dec 2026, in bfloat16, which its run of 9 Dec 2026, in 32-bit floats, replaced, and gave 6,501 and 10,923:
+`../RESULTS.md`, the status of 12 Dec 2026). B's stop rule is not met. 1.948 GPU-hours were used, of the
+item's ceiling of 3. Before that, on 8 Dec 2026, item 19 was done (milestone M25), the last of the four items the
+maintainer set that evening: on one rented H200, GPT-2 124M's full request took 111.614 s with SP1's part and a served
+reply 0.013407 GPU-seconds on the same machine, 8,325 times serving (derived), both halves measured; over the
+benchmark's serving time, which is asserted, 8,085 times. With M23's 4,045 times on the L40S, B's stop rule is not met.
+1.509 GPU-hours were used for the four items, of the cap of 4. Before that, the same day, item 18 was done (milestone
+M24): the whole request's verifier takes 159,705,017 PGU in SP1's guest with the input rows, in the form of one tree a
+lookup argument at a piece of 2^28, where it took 247,129,191 (derived), and SP1's proof of its run 29.369 s on one L40S
+where M20's took 43.179 s on another (measured). Before that, the same day, item 17 was done (milestone M23): with the
+lookups' inputs read on the card, GPT-2 124M's full request took 107.025 s on one rented L40S with SP1's part, 4,045
+times serving (derived; the control 1.024), within the goal of 10,000 times, where M20's run was at 16,575; the Merkle
+trees and the witness's cells stay on the CPUs. Before that, the same day, item 16 was done (milestone M22): on one
+rented L40S, in M20's way, the card worked for 4.2 % of the request's time and the CPUs for 94.0 %, and the zero-checks'
+time was the CPUs laying the lookups' inputs out; read on the card, the same request took 79.454 s where M20's way took
+397.317 s, the proof the same bytes. Before that, the same day, the maintainer set items 16 to 19, which moved into Now:
+build B's proof of GPT-2 124M's full request made faster on the card, in four steps, each a milestone from M22 on: where
+the card's time goes (16), the work on the CPUs moved onto the card (17), a smaller step for SP1 (18), and serving
+measured on an H200 (19); GPT-2 124M only, a cap of 4 GPU-hours for the four together, a ceiling and not a budget
+(`DECISIONS.md`, D-025). Before that, the same day, items 14 and 15 were done (milestones M20 and M21): GPT-2 124M's
+full request was proved with build B on one rented L40S and on one rented H200, the prover's passes on the card, and
+SP1's proof of the guest's run made on each card was verified on the laptop: 16,575 times serving on the L40S and 35,186
+times on the H200, whose serving time is asserted (derived), over the goal of 10,000 times on both; B's stop rule is not
+met, the L40S being under its line of 20,000. Two thirds of each request's time was work on the CPUs. Before that, the
+same day, Q35 was built in the slice (item 12): its lookup argument is one tree where it was 25 instances, M15's exit
+test passed again, and in that form a full request's verifier gas is projected under D-024's line for both models. The
+maintainer then set items 14 and 15, which move into Now: GPT-2 124M only, nothing of Gemma 3 270M built, rented for or
+measured until the maintainer says; item 14 builds the tree's form; D-024's line does not stop them, and the gas is
+recorded with its form; a cap of 10 GPU-hours for the two together (`DECISIONS.md`, D-025). Before that, the same day,
+item 13 was run (milestone M16): build B's passes were timed on one L40S and one H200, and the projection from those
+times put GPT-2 124M's full request at 1,117 and 2,760 times serving with the lookup arguments of one instance each, a
+form no code had built then, and at up to 2,248 and 5,689 times in the forms the slice's code gave (projected); B's stop
+rule is not met. It used 0.576 GPU-hours of a cap of 2 (derived). Before that, the same day, a review of items 11 to 13
+as built (`research/log.md`, 8 Dec 2026) found that the full request's gas derived again had priced a lookup argument by
+its rounds, where the slice's verifier pays for each instance at each layer: whether that gas stayed under D-024's line
+then rested on Q35 (item 12). It also changed item 13's kit: the bundle holds only what the run reads, the run has a
+control, and its script is rehearsed on the laptop. Before that, 7 Dec 2026, the kit of item 13 was built: the bench of
+build B's passes for a card, checked on the laptop against the CPU prover, the scripts that run it on a rented card, and
+the script that turns its times into the projection. Nothing was run on a card; the cap of GPU-hours is the
+maintainer's. Earlier that day the two cheaper forms of the slice's verifier (Q34) were made and M15's exit test run
+again. Earlier the same day item 12, build B's first slice, was done (milestone M15): its exit test passed, and one of
+its stop rules, on the units of the guest, was met and its cause found; item 13 comes next. Earlier the same day item 9,
+the design note of build B, was done. Earlier the same day, decision D-025: build B of Stage 4 comes first. Item 9 came
+into Now, narrowed to build B; items 12 to 15, new, are B's steps; item 2, Stage 3, moved to Later as the fallback.
+Before that, the same day, decision D-024: a test on the laptop, item 11, comes first and chooses how Stage 4 is built;
+it was done that day (milestone M14). Before that, 29 Nov 2026, after milestone M13 and decision D-023: the release
+`v0.1.0` and going public come first, without the precompile of Stage 3.

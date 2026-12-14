@@ -82,7 +82,8 @@ account. The two are not a comparison of like with like: another prover design, 
 request shape (this repository's full request is 512 prompt and 512 reply tokens), and one side's figures are
 self-reported. What this repository tests is a different thing, how far a general-purpose zkVM can be taken.
 
-On 7 Dec 2026 the designs of eight provers, seven of them of model inference, were read for build B of Stage 4: how
+On 7 Dec 2026 the designs of eight provers, seven of them of model inference, were read for build B of Stage 4 (stage 3
+since 14 Dec 2026, D-027): how
 each chooses
 its field, keeps its integers exact, commits, proves a matrix product and a lookup, and uses the card. No figure of
 their speed was taken. The reading is `../research/evidence/stage4-b-readings.md`; what build B takes from each is

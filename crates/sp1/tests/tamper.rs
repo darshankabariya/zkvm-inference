@@ -5,7 +5,8 @@
 //! expected reason: exit code 1, no public values, and a panic whose message names the
 //! requirement that failed, with the product, block, head and position for a failed check. A
 //! guest that stops for another reason, or crashes, does not pass (`intgpt2_sp1::tamper`).
-//! The same cases run on GPT-2 124M in `scripts/m4-exit-test.sh`.
+//! The same cases ran on GPT-2 124M in `scripts/m4-exit-test.sh`, at commit `cc8f146`
+//! (removed from `main` on 14 Dec 2026).
 //!
 //! No security claim: a test that passes shows that the change it makes is refused. It shows
 //! nothing about changes that were not tried. Nothing is proved; this is SP1's local executor.

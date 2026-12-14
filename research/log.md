@@ -4105,3 +4105,78 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
   `release/v0.2.0/NOTES.md` and `SHA256SUMS`, `README.md`, `INTEGRATION.md`, `RESULTS.md`,
   `docs/07-stage4-build-b.md` (section 16), `plan/ROADMAP.md`, `CHANGELOG.md`, `BUILDING.md`, `CLAUDE.md` and
   `crates/README.md`.
+
+## 14 Dec 2026: the clean-up before v0.2.0
+
+- **Why.** Before the release `v0.2.0`, `main` is made clean and current for a first-time reader: old material is
+  moved off it, never lost; the roadmap is set out again; the README is rewritten short. Nothing of build B's prover,
+  verifier or guest program changes, and no GPU was used (0 GPU-hours).
+- **Removed from `main`.** Every file below is in the history: the last commit of `main` that holds them all is
+  `cc8f146`, the merge of pull request #55. No history was rewritten, no record was changed, and no file that a record
+  links to was renamed. 63 files:
+  - `spike/m0/` (15 files), the toolchain spike of M0, and `spike/m14/` (19 files), the pieces of a proof verifier
+    measured in SP1's guest for M14;
+  - `patches/sp1-gpu-server-v6.10.0-permit.patch`, M12's patch to SP1's GPU server (`NOTICE` says where it is);
+  - 27 scripts: the exit tests of the first design's finished milestones, `scripts/m0-exit-test.sh`,
+    `m2-exit-test.sh`, `m3-exit-test.sh`, `m4-exit-test.sh`, `m5-exit-test.sh` (part A of M5), `m7-exit-test.sh`,
+    `m10-exit-test.sh` (part A of M10), `m12-exit-test.sh` (part A of M12) and `m14-exit-test.sh`; their further
+    runs, `m0-extra-runs.sh`, `m2-extra-runs.sh`, `m3-extra-runs.sh`, `m7-runs.sh`, `m7-keccak.sh`, `m12-runs.sh`
+    and `m13-runs.sh`; the rented machines' drivers of M9, M10 and M12, `m9-gpu-runs.sh`, `m10-gpu-runs.sh`,
+    `m12-bundle.sh`, `m12-gpu-all.sh`, `m12-gpu-server-build.sh`, `m12-patch-check.sh` and `m12-verify.sh`; part B
+    of M5's verification and its guard, `m5-gpu-verify.sh` and `m5-guard.sh`; `m18-exit-test.sh`, which ran at M18's
+    commit only; and `verify-release.sh`, which verifies the two proofs of `v0.1.0` at the tag;
+  - `tests/m5/change.py`, and the tests of the removed scripts in `tests/m5/test_scripts.py`, which keeps those of
+    `scripts/m5-gpu-setup.sh` and `scripts/m5-gpu-run.sh` (614 lines where it had 1,416).
+- **Kept, though it looks old.** The first design's crates (`crates/guest`, `guest-gemma3`, `sp1`, `host`, `check`,
+  `verifier`, `verifier-gemma3`), its two programs under `programs/`, and `scripts/m5-bundle.sh`, `m5-gpu-setup.sh`
+  and `m5-gpu-run.sh`: build B's run on a card (`scripts/m20-gpu.sh`, step 2) makes SP1's set-up with them and takes
+  SP1's smallest proof of the first design's guest as the machine's control, and `scripts/fidelity-gate.py` runs the
+  integer GPT-2 of `crates/host`. The kit of roadmap item 13 (`crates/tensor-gpu`, `scripts/m16-*.sh`): the kit of
+  items 14 and 15 reads its list of paths, and `crates/tensor-card` includes its headers. `scripts/m1-exit-test.sh`:
+  the reference implementations bit for bit on GPT-2 124M, with the fidelity report. Every record under
+  `research/runs/`, every script under `model/`, which derive the records' figures, the specs, the descriptions, the
+  release notes, the blog and the explainer of `docs/`, which the project's pages serve.
+- **What changed with it.** `scripts/test-all.sh` has 13 steps where it had 22: no spike in steps 3 and 4, and the
+  exit tests of M1, M15, M17 and M19 are steps 10 to 13, which `--quick` skips. The CI workflow lost its step and
+  caches of the spikes. `scripts/m16-paths.sh` no longer leaves the removed paths out of the bundle of M5, which
+  refuses a path that is not tracked. The top-level workspace no longer excludes `spike`. The comments and messages
+  of the tests, the model scripts and the kit's scripts that name a removed file say where it is, and so do
+  `BUILDING.md`, `CLAUDE.md`, `crates/README.md`, `tests/README.md`, `release/README.md`, `INTEGRATION.md`,
+  `ADDING-A-MODEL.md`, `NOTICE`, `plan/ARCHITECTURE.md`, `plan/ROADMAP.md`, `docs/06-sources.md` and the tables of
+  tests of `SPEC-0002`, `SPEC-0003` and `SPEC-0004`. `BUILDING.md`, "Verify the published proofs", gives build B's
+  proof first and the commands of `v0.1.0` at its tag. The comments of `crates/tensor/verify`, `crates/tensor-guest`
+  and `crates/tensor-host` that name `spike/m14` are as they were: a change in `crates/tensor/verify` changes build
+  B's recorded program, and one in `crates/tensor-guest` the slice's program and its tamper cases' lines.
+- **Size.** Code lines by language, cloc 2.08 (`cloc --git cc8f146` before, `cloc --vcs=git` after this change):
+  Rust 47,263 to 44,246, Python 28,405 to 27,773, shell 6,996 to 4,107; CUDA 3,363, C/C++ headers 459 and C++ 407
+  unchanged. Files tracked by git: 815 to 752.
+- **The stages numbered anew** (`plan/DECISIONS.md`, D-027, taken by the maintainer this day). The inner-product
+  precompile, stage 3 until this day, is dropped; build B, "stage 4, option B" until this day, is stage 3, done with
+  M33 and M34; stage 4 is the next goal, in four items, each with an exit test: a, 1,000x for GPT-2 124M's full
+  request; b, about 100 models through the general prover, Llama 3.1 8B first; c, a test environment in one container
+  image, a proposal; d, larger models. Their stop rules and caps are the maintainer's to set when each starts, 0
+  GPU-hours until then. `plan/ROADMAP.md` is set out again: the stages and stage 4 under "Now", with the release
+  `v0.2.0` first; "Next" and "Later" as they were but for item 2, with dated notes; item 2 under "Dropped"; the items
+  that stood under "Now" until this day, and the reviews of its top, moved unchanged under "Done" and to the end, two
+  parts of them not done (the release, and Llama 3.1 8B, which opens item b). The README's table of stages,
+  `RESULTS.md`'s status, `CHANGELOG.md`'s v0.2.0 and a line under the title of `docs/07-stage4-build-b.md` follow;
+  the records keep the numbering of their dates, and no file is renamed.
+- **D-026 taken**, as drafted on 13 Dec 2026: build B states one conjectured bound, on a heuristic basis and with no
+  written argument for its protocol as composed. `SECURITY.md` says so in D-026's sentence and quotes the bound once,
+  with its basis, unit, adversary and SP1's part; `CLAUDE.md`'s rule names it as its one exception; the draft notes of
+  `v0.2.0`, the status of `research/soundness-bound-build-b.md` and the docstring of `model/soundness_bound_b.py`
+  follow. No figure changed (`python3 -I model/soundness_bound_b.py --check`). It is not a security claim.
+- **The README rewritten** (`plan/DECISIONS.md`, D-028). It is cut to the current design, in short sections: what it
+  is; what a proof states and does not; build B's figures of the three models, each with its record (GPT-2 124M's of
+  M34, Gemma 3 270M's and Llama 3.2 1B's of M32, and Llama 3.2 1B's fidelity, 96.88 %, from M30's record); one command
+  that checks the published proof; build and test; the roadmap in five lines; how to contribute; the grades; the
+  models' terms; credit and licence. What it held besides was moved, not deleted: the first design's rows, the target
+  sentence and the stages' figures to `RESULTS.md`; "How it works", with its two figures, to `docs/02-designs.md`; the
+  sizes, digests and times of `v0.1.0`'s proofs to `BUILDING.md`; the story's other provers and spot checks were
+  already in `docs/03-prior-art.md` and `INTEGRATION.md`. `model/public.py` holds each moved figure where it went, and
+  Llama 3.2 1B's fidelity in the README and `INTEGRATION.md`; `model/figures.py` draws the same four files, which the
+  blog shows. `INTEGRATION.md` and `ADDING-A-MODEL.md` lead with build B, the first design after it; `CONTRIBUTING.md`
+  asks for a review of build B's checks and bound first. The documents that named build B "of Stage 4" say it is
+  stage 3 since this day, and the headings and file names stay. No figure changed.
+- **Size after the three changes**, cloc 2.08 (`cloc --vcs=git`): Rust 44,246, Python 27,777, shell 4,107, CUDA
+  3,363, C/C++ headers 459, C++ 407, Markdown 81,409. Files tracked by git: 752, against 815 at `cc8f146`.

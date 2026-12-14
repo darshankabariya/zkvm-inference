@@ -33,8 +33,19 @@ What a reader of a proof still trusts:
   the model's description, by its SHA-256, is that of the model the reader expects (review F1). The proof does not
   tie the description, which fixes the model's sizes, to `R`; `tensor-model-verify` compares it.
 
-This is not a security claim: no level of security is stated for build B, and no argument for its proof as a whole
-is written. The first design's proofs, of the release `v0.1.0`, are SP1 compressed proofs too; the check inside their
+**The conjectured bound** (D-026, taken by the maintainer on 14 Dec 2026). For the program recorded at milestone M33
+(not M30's, whose proofs milestone M32 made) and one proof of one request of 512 + 512 tokens of GPT-2 124M, Gemma 3
+270M or Llama 3.2 1B, a classical prover that makes at most Q calls to the hash functions is accepted while the
+statement's relations or lookups do not hold for the claim, `R` and `C` with probability at most
+Q x 2^-100.25 + Q^2 x 2^-247.9 + e_SP1, where e_SP1 is SP1's part as SP1 6.10.0's code states it, Q x 2^-100 for its
+queries (with it, Q x 2^-99.12) and no figure for its other rounds: conjectured, on the two hash functions taken as
+ideal and the proximity of Reed-Solomon codes, above, and on build B's protocol, as composed, having these terms and no
+others, which is not established in writing; assuming the statement's design, a valid weights file and the reader's
+comparisons, above (derived by `python3 -I model/soundness_bound_b.py`; written out in
+[`research/soundness-bound-build-b.md`](research/soundness-bound-build-b.md)). A quantum prover is not treated.
+
+This is not a security claim: build B states one conjectured bound (D-026), on a heuristic basis and with no written
+argument for its protocol as composed. The first design's proofs, of the release `v0.1.0`, are SP1 compressed proofs too; the check inside their
 guest program is the draft `SPEC-0002`.
 
 ## What to report, and where

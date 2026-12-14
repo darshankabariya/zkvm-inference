@@ -4,7 +4,7 @@
 Run: python3 -I model/m0_sp1.py [transcript]
 
 The measured inputs (cycle counts, prover gas, wall times, peak memory) are not typed in here.
-They are read from a transcript of scripts/m0-exit-test.sh, by default the recorded one,
+They are read from a transcript of scripts/m0-exit-test.sh (at commit cc8f146), by default the recorded one,
 research/runs/M0-exit-test.md, which also holds the output of scripts/m0-extra-runs.sh. Everything
 this script prints is therefore either a value copied from that transcript or arithmetic on it,
 and is labelled as such.

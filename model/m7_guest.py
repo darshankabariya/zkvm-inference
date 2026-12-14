@@ -10,7 +10,7 @@ prover gas of the request of 512 + 512 tokens at milestone M3, which is read aga
 research/runs/M3-exit-test.md by model/m2_guest.py and must equal the run of the program of M3 in
 the file. The measured inputs are read from a file, by default the recorded transcript
 research/runs/M7-exit-test.md. The file is cut into steps at its headings `### Step NAME: ...`; a
-step holds what scripts/m7-runs.sh or scripts/m7-keccak.sh printed for one program. In a step, every
+step holds what scripts/m7-runs.sh or scripts/m7-keccak.sh (at commit cc8f146) printed for one program. In a step, every
 `RESULT execute` line belongs to the command that ran it (`$ COMMAND execute ...`), and the program
 of that command is the last `PROGRAM` line that the same command printed (`$ COMMAND program`).
 "measured" marks a value copied from the file; "derived" marks arithmetic done here (grades:

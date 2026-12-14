@@ -5,22 +5,29 @@ Run: python3 -I model/public.py            prints them
      python3 -I model/public.py --check    prints them, then requires each one, written as printed, to
                                                stand in the documents that state it
 
-`README.md`, `INTEGRATION.md`, `ADDING-A-MODEL.md` and the four figures under `docs/figures/` state a small
-set of numbers about the two models. This script derives that set in one place, so that a number in a
-public document can be held to a record. It measures nothing and types no figure of a run: every proving
+`README.md`, `INTEGRATION.md`, `ADDING-A-MODEL.md`, `BUILDING.md`, `RESULTS.md`, `plan/ROADMAP.md`,
+`docs/02-designs.md` and the four figures under `docs/figures/` state a small set of numbers about the models. This
+script derives that set in one place, so that a number in a public document can be held to a record. It measures nothing and types no figure of a run: every proving
 time, proof size, serving time, cycle count and verifying time is read from a record under
 `research/runs/` through the scripts that already parse them (`serving.py`, `m5_proof.py`, `m2_guest.py`,
 `m3_checked.py`, `m10_gemma3.py`), and the rest is arithmetic on those.
 
 Grades, as in README.md: a time or a size of a run is measured; a multiple, a ratio or GPU-hours is
 derived; the figures of stage 1 on the full request are projected. One proof of each row, each on one
-rented machine with one NVIDIA L40S; the two models were proved on different machines by different
-programs, so no line here compares one thing changed. No security claim follows from any of it.
+rented machine; the models were proved on different machines by different programs, so no line here compares
+one thing changed. No security claim follows from any of it.
+
+Since 14 Dec 2026 (plan/DECISIONS.md, D-028) README.md states build B's figures only: GPT-2 124M's of milestone M34,
+Gemma 3 270M's and Llama 3.2 1B's of M32, and each model's fidelity. What it stated before is held where it was moved:
+the first design's rows of its first table and the target, in RESULTS.md; the release v0.1.0's proofs, their digests
+and times, in BUILDING.md; the products' share of the cycles and the check's saving, in docs/02-designs.md; the table
+of the stages, in plan/ROADMAP.md. The stages are numbered as before 14 Dec 2026 in the lines printed below (stage 3
+the precompile, stage 4 build B), as in the records; plan/ROADMAP.md numbers them anew (D-027).
 
 Stage 3 since milestone M13: the projection of model/m13_precompile.py for a dedicated inner-product table in a
 fork of SP1, on the full request of each model, and what SP1's own 256-bit multiply-add measured in its place
-(research/runs/M13-exit-test.md). Of the projection the README states the best case only
-(plan/DECISIONS.md, D-020); its range stays in RESULTS.md and the record.
+(research/runs/M13-exit-test.md). Of the projection the README stated the best case only (plan/DECISIONS.md,
+D-020), and plan/ROADMAP.md does since 14 Dec 2026, under "Dropped"; its range stays in RESULTS.md and the record.
 
 Stage 4 since 9 Dec 2026: build B, a tensor proof made beside the zkVM that the guest program in SP1 verifies, with
 SP1's compressed proof of that run. Its proofs of GPT-2 124M's full request are read from the records of milestone
@@ -70,6 +77,9 @@ B_FIRST = os.path.join(RUNS, "M21-card.md")
 M32_RECORD = os.path.join(RUNS, "M32-h200.md")    # build B's three models on one H200 (model/m32_h200.py)
 
 RE_PROOF_FILE = re.compile(r"^proof file: (\d+) bytes, sha256 ([0-9a-f]{64})")
+# The documents that give the stages' figures since 14 Dec 2026, which README.md's table of the stages gave until then
+# (plan/DECISIONS.md, D-028): the table of plan/ROADMAP.md and the status of RESULTS.md.
+STAGES = ["plan/ROADMAP.md", "RESULTS.md"]
 RE_FIDELITY = re.compile(r"^FIDELITY top-token agreement, teacher-forced, every position: (\d+) of (\d+) = ([0-9.]+) %")
 
 
@@ -144,9 +154,9 @@ def full_proofs():
 
 
 def headline(rows):
-    """The proof of the full request with the lowest multiple of serving cost of each model: the rows of the
-    README's first table (plan/DECISIONS.md, D-018). Not always the newest proof, nor a proof of the newest
-    program."""
+    """The proof of the full request with the lowest multiple of serving cost of each model: the first design's
+    rows of the README's first table until 14 Dec 2026 (plan/DECISIONS.md, D-018), in RESULTS.md since (D-028). Not
+    always the newest proof, nor a proof of the newest program."""
     out = {}
     for r in rows:
         if r["model"] not in out or r["multiple"] < out[r["model"]]["multiple"]:
@@ -156,7 +166,7 @@ def headline(rows):
 
 def first_and_lowest(rows):
     """For each model, its first proof of the full request and the one with the lowest multiple: the two ends
-    of stage 2 in README.md's table of the stages and in its figure."""
+    of stage 2 in plan/ROADMAP.md's table of the stages (README.md's until 14 Dec 2026) and in its figure."""
     out = []
     for best in headline(rows):
         first = next(r for r in rows if r["model"] == best["model"])
@@ -173,8 +183,14 @@ def newest(rows):
     return list(out.values())
 
 
+def where_of(r, new):
+    """The document that states, of a proof of the first design, what the README stated of it until 14 Dec 2026
+    (plan/DECISIONS.md, D-028): the release's proofs in BUILDING.md, the lowest multiple's row in RESULTS.md."""
+    return "BUILDING.md" if new else "RESULTS.md"
+
+
 def plain(x):
-    """A multiple as README.md writes it in its first table and its table of the stages: three significant
+    """A multiple as the public documents write it in a table (RESULTS.md, plan/ROADMAP.md): three significant
     figures, written out, with an x (8.02 x 10^4 is 80,200x)."""
     return f"{float(format(x, '.3g')):,.0f}x"
 
@@ -243,10 +259,11 @@ def cpu_proofs():
 
 def fidelity():
     """[(model, positions at which the integer model has the float model's top token, positions, record)]:
-    the first line FIDELITY of the exit test of each model (counts measured; the percentage is derived
-    here). Each model has its own tokenizer, so the positions of the two are not the same."""
+    the first line FIDELITY of the exit test of each model, of Llama 3.2 1B the record of milestone M30 (counts
+    measured; the percentage is derived here). Each model has its own tokenizer, so the positions are not the same."""
     out = []
-    for model, name in (("GPT-2 124M", "M1-exit-test.md"), ("Gemma 3 270M", "M10-exit-test.md")):
+    for model, name in (("GPT-2 124M", "M1-exit-test.md"), ("Gemma 3 270M", "M10-exit-test.md"),
+                        ("Llama 3.2 1B", "M30-llama3.md")):
         with open(os.path.join(RUNS, name), encoding="utf-8") as f:
             found = [RE_FIDELITY.match(line) for line in f]
         found = [m for m in found if m]
@@ -310,9 +327,10 @@ def lines():
     out.append(("== the full request, 512 prompt + 512 reply tokens, proved once on one rented NVIDIA L40S "
                 "(times and sizes measured; multiples and GPU-hours derived)", [], []))
     earlier = verify_times(M11_RECORD) if os.path.exists(M11_RECORD) else {}
-    # Since 29 Nov 2026 README.md states, of each proof, only what its first table and its section on the release
-    # show (plan/DECISIONS.md, D-021); every proof, with its proving time and multiple, stands in RESULTS.md and
-    # the records, and the newest of each model in INTEGRATION.md.
+    # From 29 Nov 2026 README.md stated, of each proof, only what its first table and its section on the release
+    # showed (plan/DECISIONS.md, D-021); since 14 Dec 2026 (D-028) the first table's rows of the first design stand in
+    # RESULTS.md and the release's proofs in BUILDING.md. Every proof, with its proving time and multiple, stands in
+    # RESULTS.md and the records, and the newest of each model in INTEGRATION.md.
     for r in rows:
         new, head = r in newest(rows), r in headline(rows)
         docs = ["INTEGRATION.md"] if new else []
@@ -321,7 +339,7 @@ def lines():
                 f"{r['gpu_hours']:.2f} GPU-hours; proof {r['proof_bytes']:,d} bytes, sha256 {r['sha256']}; "
                 f"b = {r['b']:.4e} GPU-s per served reply; multiple of serving cost {sci(r['multiple'])}")
         if head:
-            text += (f"; the lowest multiple of this model, the row of the README's first table, where its proving "
+            text += (f"; the lowest multiple of this model, the row of the first design in RESULTS.md, where its proving "
                      f"time stands as {r['prove_s'] / 60:.1f} min and its proof as {r['proof_bytes'] / 1e6:.2f} MB")
         if new:
             text += "; the newest proof of this model, the release's file"
@@ -344,18 +362,18 @@ def lines():
                 readme += [f"{v[0]:.2f} s"]
         out.append((text, must, docs))
         if readme:
-            out.append((f"    of it, in README.md: " + ", ".join(readme), readme, ["README.md"]))
+            out.append((f"    of it, in {where_of(r, new)}: " + ", ".join(readme), readme, [where_of(r, new)]))
         if head:
             minutes, mb = f"{r['prove_s'] / 60:.1f} min", f"{r['proof_bytes'] / 1e6:.2f} MB"
-            out.append((f"  {r['model']}, as the README's first table states them: {minutes} of proving (measured as "
+            out.append((f"  {r['model']}, as RESULTS.md's table of the first design states them: {minutes} of proving (measured as "
                         f"{r['prove_s']:,.3f} s, shown in minutes), a proof of {mb} (measured as "
                         f"{r['proof_bytes']:,d} bytes, shown in units of 10^6 bytes), cost vs serving "
                         f"{plain(r['multiple'])} ({sci(r['multiple'])} written out, derived)",
-                        [minutes, mb, f"**{plain(r['multiple'])}**"], ["README.md"]))
+                        [minutes, mb, f"**{plain(r['multiple'])}**"], ["RESULTS.md"]))
     if "script" in verified:
-        out.append((f"  scripts/verify-release.sh, both proofs, the builds of the two verifiers included: "
-                    f"{verified['script']:.2f} s (measured, one run, {where})",
-                    [f"{verified['script']:.2f} s"], ["README.md"]))
+        out.append((f"  scripts/verify-release.sh, at the tag v0.1.0, both proofs, the builds of the two verifiers "
+                    f"included: {verified['script']:.2f} s (measured, one run, {where})",
+                    [f"{verified['script']:.2f} s"], ["BUILDING.md"]))
     first, last = [r for r in rows if r["model"] == "GPT-2 124M"][0], newest(rows)[0]
     out.append((f"  GPT-2 124M, the newest proof over the first: {last['prove_s'] / first['prove_s']:.3f} times the "
                 f"proving time (derived; two proofs, two machines, two programs)", [], []))
@@ -382,7 +400,7 @@ def lines():
     share, of = products_share()
     out.append((f"  the matrix products in the whole model run as ordinary code, GPT-2 124M on {of[0]} + {of[1]} "
                 f"tokens: {100 * share:.2f} % of the cycles (cycles measured, share derived)",
-                [f"{100 * share:.2f} %"], ["README.md"]))
+                [f"{100 * share:.2f} %"], ["docs/02-designs.md"]))
     out.append(("== the stages (stage 1 projected on the full request; stage 2 measured; stage 3 projected; stage 4, "
                 "build B, measured on GPT-2 124M)", [], []))
     out.append((f"  stage 1, the whole model as ordinary code, GPT-2 124M: {s1['short_cycles']:,d} cycles for "
@@ -391,25 +409,25 @@ def lines():
                 f"{s1['hi_s'] / 3600:.0f} hours, multiple {sci(s1['lo_multiple'])} to {sci(s1['hi_multiple'])} "
                 f"(projected: never run on that request, never proved)",
                 [], []))
-    out.append((f"    as README.md's table of the stages states it: {plain(s1['lo_multiple'])} to "
+    out.append((f"    as plan/ROADMAP.md's table of the stages and RESULTS.md state it: {plain(s1['lo_multiple'])} to "
                 f"{plain(s1['hi_multiple'])}, {s1['lo_s'] / 3600:.0f} to {s1['hi_s'] / 3600:.0f} hours",
                 [f"{plain(s1['lo_multiple'])} to {plain(s1['hi_multiple'])}",
-                 f"{s1['lo_s'] / 3600:.0f} to {s1['hi_s'] / 3600:.0f} hours"], ["README.md"]))
+                 f"{s1['lo_s'] / 3600:.0f} to {s1['hi_s'] / 3600:.0f} hours"], STAGES))
     out.append((f"  stage 2, the products checked, on 16 + 16 tokens: {checked:,d} cycles against {computed:,d} for the "
                 f"same program computing them, {computed / checked:.2f} times fewer (derived from measured runs)",
-                [f"{computed / checked:.2f} times fewer"], ["README.md"]))
+                [f"{computed / checked:.2f} times fewer"], ["docs/02-designs.md"]))
     for r in rows:
         out.append((f"  stage 2, {r['model']}, {r['what']}: multiple {sci(r['multiple'])}", [], []))
     for first, best in first_and_lowest(rows):
-        out.append((f"    as README.md's table of the stages states it, {first['model']}: its first proof of the full "
+        out.append((f"    as plan/ROADMAP.md's table of the stages and RESULTS.md state it, {first['model']}: its first proof of the full "
                     f"request to its lowest multiple, {plain(first['multiple'])} to {plain(best['multiple'])} "
                     f"(derived; one proof each, on different machines)",
-                    [f"{plain(first['multiple'])} to {plain(best['multiple'])}"], ["README.md"]))
+                    [f"{plain(first['multiple'])} to {plain(best['multiple'])}"], STAGES))
     out.append((f"  the target of the question: {TARGET[0]:,.0f} to {TARGET[1]:,.0f} times serving "
                 f"(docs/00-question.md); the lowest multiple of GPT-2 124M is {last['multiple'] / TARGET[1]:.1f} times "
                 f"above its upper end, that of Gemma 3 270M {two[1]['multiple'] / TARGET[1]:.1f} times (derived)",
                 [f"{last['multiple'] / TARGET[1]:.1f} times", f"{two[1]['multiple'] / TARGET[1]:.1f} times"],
-                ["README.md"]))
+                ["RESULTS.md"]))
     out += batches()
     out += short_proofs()
     out += later_machine()
@@ -556,7 +574,7 @@ def stage3():
     sci = serving.sci
     numbers = stage3_numbers()
     if not numbers:
-        return [("  stage 3 (an inner-product precompile): not estimated yet", ["not estimated yet"], ["README.md"])]
+        return [("  stage 3 (an inner-product precompile): not estimated yet", ["not estimated yet"], ["plan/ROADMAP.md"])]
     out = []
     for n in numbers:
         out.append((f"  stage 3, {n['model']}, the full request: SP1's own 256-bit multiply-add in place of the sums of "
@@ -571,8 +589,8 @@ def stage3():
                     [], []))
     if len(numbers) == 2:
         best = [plain(n["m_lo"]) for n in numbers]
-        out.append((f"    as README.md's table of the stages states it: {best[0]} and {best[1]} at best (projected)",
-                    [f"{best[0]} and {best[1]}"], ["README.md"]))
+        out.append((f"    as plan/ROADMAP.md (under \"Dropped\") and RESULTS.md state it: {best[0]} and {best[1]} at best (projected)",
+                    [f"{best[0]} and {best[1]}"], STAGES))
     return out
 
 
@@ -639,9 +657,9 @@ def build_b_lines():
            (f"  stage 4, build B, GPT-2 124M on one {first['card']}, the first proof on that card ({first['record']}): "
             f"{first['total']:.3f} s in all, {first['multiple']:,.0f} times the benchmark's serving time (measured; "
             f"derived)", [], []),
-           (f"    as README.md's table of the stages states it: the first proof on one {new['card']} to the newest, "
+           (f"    as plan/ROADMAP.md's table of the stages and RESULTS.md state it: the first proof on one {new['card']} to the newest, "
             f"{first['multiple']:,.0f}x to {bench}, over the benchmark's serving time (derived; one proof each, on "
-            f"different machines)", [f"{first['multiple']:,.0f}x to {bench}"], ["README.md"])]
+            f"different machines)", [f"{first['multiple']:,.0f}x to {bench}"], STAGES)]
     return out
 
 
@@ -675,8 +693,8 @@ def m32_lines():
                      f"**{x['multiple']:,.0f}x** over serving on the same machine, in bfloat16", f"{x['b']:.6f}"],
                     ["README.md"]))
     pair = f"{g['multiple']:,.0f}x and {l['multiple']:,.0f}x over serving on the same machine"
-    out.append((f"    as README.md's table of the stages states them: {pair}, untuned (derived; one proof each)", [pair],
-                ["README.md"]))
+    out.append((f"    as plan/ROADMAP.md's table of the stages and RESULTS.md state them: {pair}, untuned (derived; one proof each)",
+                [pair], STAGES))
     pair_i = f"{g['multiple']:,.0f} and {l['multiple']:,.0f} times serving measured on that machine in bfloat16"
     out.append((f"    as INTEGRATION.md states them: {pair_i}", [pair_i], ["INTEGRATION.md"]))
     use = {name: held for name, (_, _, _, held) in f["samples"].items()}

@@ -32,9 +32,11 @@ repository, set-up, tests, and how each number is reproduced).
   the numbers that depend on them.
 - When a figure changes: change the script, rerun it, update every document that quotes it (search for the old
   value), and add a line to `research/log.md`.
-- `python3 -I model/public.py --check` fails when a number of `README.md`, `INTEGRATION.md` or `ADDING-A-MODEL.md`
-  no longer stands as the records give it; `python3 -I model/figures.py --check` holds the four figures of
-  `README.md` (written by that script: change the script, not the files).
+- `python3 -I model/public.py --check` fails when a number of `README.md`, `INTEGRATION.md` or `ADDING-A-MODEL.md`,
+  or one that moved out of the README on 14 Dec 2026 (into `RESULTS.md`, `BUILDING.md`, `plan/ROADMAP.md` or
+  `docs/02-designs.md`, D-028), no longer stands as the records give it; `python3 -I model/figures.py --check` holds
+  the four figures under `docs/figures/`, which the blog shows (written by that script: change the script, not the
+  files).
 - `python3 -I model/stage4_b.py --check` holds build B's figures in `docs/07-stage4-build-b.md`, `RESULTS.md`,
   `plan/ROADMAP.md`, `plan/DECISIONS.md` and `docs/05-open-questions.md`. A deciding figure (the verifier's gas
   derived again, SP1's own part, the shares, the multiples) may stand in those five only inside a sentence or a
@@ -46,7 +48,8 @@ repository, set-up, tests, and how each number is reproduced).
 ## No security claim
 
 `specs/SPEC-0002` is a draft and its section 9 a sketch. No document says that the check, a digest or a proof is
-sound or secure, or gives a security level. `VERIFIED` means that SP1's verifier accepts the proof for the recorded
+sound or secure, or gives a security level, except the conjectured bound of D-026, quoted with its basis, unit and
+adversary (`SECURITY.md`, "What a proof of build B rests on"; `plan/DECISIONS.md`, D-026). `VERIFIED` means that SP1's verifier accepts the proof for the recorded
 program and that the public values are the claim. A refused tamper case shows that this change was refused, and
 nothing about changes that were not tried; say so wherever a count of cases is quoted. A mock proof is no proof.
 
@@ -70,24 +73,21 @@ file was made must be able to follow it.
 
 | Path | What it holds |
 |---|---|
-| `README.md` | the short overview for strangers: the idea, the two models and build B, what the numbers do not show, how to check a proof, the four stages (one table, one figure, D-021, D-022). It names no milestone number. |
+| `README.md` | the short overview for strangers (D-028): what it is; what a proof states and does not (`SECURITY.md`); build B's current figures of the three models, each with its record; how to check a published proof; build and test; the roadmap in five lines; how to contribute; the grades; the models' terms; credit and licence. It names a milestone only as a record's link. |
 | `RESULTS.md`, `BUILDING.md` | every measured table by milestone; the repository map, set-up, tests and reproduction |
 | `INTEGRATION.md`, `ADDING-A-MODEL.md`, `CONTRIBUTING.md`, `SECURITY.md` | for an operator, a model author, a contributor, a security report |
 | `docs/` | research only: question, baseline, designs, prior art, choice of zkVM, open questions, sources, FAQ; `docs/figures/` from `model/figures.py` |
 | `specs/` | SPEC-0001 (the claim), SPEC-0002 (the check, Draft), SPEC-0003 (integer GPT-2), SPEC-0004 (integer Gemma 3, Draft), SPEC-0005 (integer Llama 3, Draft). A change to any integer needs a new semantics identifier. |
-| `plan/` | `ROADMAP.md` (Now, Next, Later; the README's "Next" column summarises it, changed in the same pull request), `DECISIONS.md`, `ARCHITECTURE.md` (its "Data flow" numbers the guests' comments), `BUILD-PLAN.md` (a pointer to the milestone plans in git) |
+| `plan/` | `ROADMAP.md` (the stages, numbered anew on 14 Dec 2026 (D-027), then Now, Next, Later; the README's section "Roadmap" summarises it, changed in the same pull request), `DECISIONS.md`, `ARCHITECTURE.md` (its "Data flow" numbers the guests' comments), `BUILD-PLAN.md` (a pointer to the milestone plans in git) |
 | `research/` | `log.md` (what was done and found, newest last), `evidence/` (readings of primary sources), `runs/` (one record per milestone exit test, M16's named `M16-cards.md`, plus `serving-time.md`, `M8-64x64.md`, `M12-full-requests.md`, `M15-q34-rerun.md`, `M15-review-rerun.md`, `M15-q35-rerun.md`, `M17-block.md`, `M18-model.md`, `M19-full.md`, `M20-card.md`, `M21-card.md`, `M22-card.md`, `M23-card.md`, `M24-guest.md`, `M25-card.md`, `M26-card.md`, `M26-h200.md`, `M27-card.md`, `M27-h200.md`, `M28-general.md`, `M28-compare.md`, `M29-general.md`, `M29-gemma3.md`, `M30-general.md`, `M30-llama3.md`, `M32-h200.md`, `M33-general.md`, `M33-fix.md`, `M34-h200.md`, `adapter-rehearsal.md`, `fidelity-gate.md`, `rtx-pro-6000-gpt2.md`) |
 | `model/` | the scripts that derive every figure from the records |
 | `convert/` | Python: converters, NumPy and float references, fidelity reports, the Python oracle of the check |
 | `crates/` | the Rust prover; `crates/README.md` describes it |
-| `scripts/` | `test-all.sh`, the exit tests, set-up, the scripts of the GPU machine, `verify-release.sh` |
+| `scripts/` | `test-all.sh`, the exit tests, set-up, the scripts of the GPU machine, `verify-release-b.sh` |
 | `tests/` | data shared by the tests; tests of the scripts |
 | `descriptions/` | the models' descriptions that build B's guest reads (format 1, `descriptions/README.md`), one file a model, made from its `config.json` by `convert/intgpt2/describe.py` |
 | `release/` | the SHA-256 and notes of each release; the proofs are release assets, never tracked (D-016) |
 | `programs/` | the three recorded guest programs as built, each the file its `program.txt` records (`programs/README.md`) |
-| `patches/` | the patch to SP1's GPU server of M12, item 1: not SP1's code, applied on a rented machine only |
-| `spike/m0/` | the toolchain spike of M0; its own workspaces; nothing else depends on it |
-| `spike/m14/` | the pieces of a proof verifier measured in SP1's guest, for M14 (D-024); its own workspaces; nothing else depends on it |
 | `out/` | what converters and exit tests write; ignored, like `attachments/raw/` |
 
 The scripts under `model/` and the tests under `tests/` parse the records by their headings and tables (for example
@@ -267,16 +267,16 @@ machine.
 
 ## Tests
 
-- `scripts/test-all.sh` runs every test, in 22 steps; `--quick` skips what needs the downloaded models or a proof,
-  and with them the exit tests of M14, M15, M17 and M19 (steps 19 to 22). Its first step runs every script under `model/`
-  and the three `--check`s.
-- The exit tests and runs of the milestones are under `scripts/` (`m0-exit-test.sh` to `m5-exit-test.sh`,
-  `m7-exit-test.sh`, `m10-exit-test.sh`, `m12-exit-test.sh`, `m13-runs.sh`, `m14-exit-test.sh`, `m15-exit-test.sh`,
-  `m17-exit-test.sh`, `m18-exit-test.sh`, `m19-exit-test.sh`; `BUILDING.md` lists them all); run them on a clean
-  tree, after `scripts/m1-setup.sh` and `scripts/m10-setup.sh` (`m14-exit-test.sh` needs neither, `m15-exit-test.sh`,
-  `m17-exit-test.sh`, `m18-exit-test.sh` and `m19-exit-test.sh` the first only). `m18-exit-test.sh` runs at M18's
-  commit (`6e53dfc`) only: since M19 the whole request's exit test is `m19-exit-test.sh`, which needs free disk
-  space for its mapped files (`research/runs/M19-full.md` gives their size). `scripts/m16-local.sh` checks the kit of
+- `scripts/test-all.sh` runs every test, in 13 steps; `--quick` skips what needs the downloaded models or a proof,
+  the exit tests of M1, M15, M17 and M19 (steps 10 to 13). Its first step runs every script under `model/` and the
+  three `--check`s.
+- The exit tests of the milestones on `main` are under `scripts/` (`m1-exit-test.sh`, `m15-exit-test.sh`,
+  `m17-exit-test.sh`, `m19-exit-test.sh`; `BUILDING.md` lists them and the runs of later milestones); run them on a
+  clean tree, after `scripts/m1-setup.sh`. Since M19 the whole request's exit test is `m19-exit-test.sh`, which needs
+  free disk space for its mapped files (`research/runs/M19-full.md` gives their size). The exit tests and runs of the
+  first design's finished milestones (M0, M2 to M5, M7, M9, M10, M12 to M14), M18's exit test, `spike/` and
+  `patches/` were removed from `main` on 14 Dec 2026 and are at commit `cc8f146` (`research/log.md`, 14 Dec 2026);
+  their records stay. Do not bring them back to `main`: run one at that commit. `scripts/m16-local.sh` checks the kit of
   roadmap item 13 on the laptop (it needs clang), and rehearses `scripts/m16-gpu.sh` with stand-ins for the card's
   tools (`tests/m16/test_scripts.py`); `scripts/m16-gpu.sh` itself runs only on a rented card. `scripts/m20-local.sh`
   does the same for the kit of roadmap items 14 and 15, with the host's passes held to the CPU prover
@@ -335,7 +335,8 @@ machine.
   the guests on synthetic models; `(cd crates/verifier && cargo test --release)` and the same for
   `crates/verifier-gemma3` and `crates/tensor-model-verifier`, whose test of M27's proof runs with `-- --ignored`
   where the proof is (`tests/real.rs`).
-- `scripts/verify-release.sh` verifies the two proofs of `v0.1.0`; run it at the tag. `scripts/verify-release-b.sh`
+- `scripts/verify-release.sh`, at the tag `v0.1.0` (removed from `main` on 14 Dec 2026), verifies the two proofs of
+  `v0.1.0`. `scripts/verify-release-b.sh`
   verifies M34's proof, the asset of the draft release `v0.2.0`, with GPT-2 124M's description, and refuses nine
   changed cases; M27's proof, which it named until 13 Dec 2026, verifies at commit `a7ec9be` with that commit's
   script.

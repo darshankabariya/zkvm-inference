@@ -108,7 +108,7 @@ cp "$GUEST2" "$DIR/intgemma3-guest"
 cp "$W" "$DIR/$MODEL-int.bin"
 
 # The smallest proof: the checked guest on the synthetic model synth-c (gemma3-synth-c for the integer
-# Gemma 3), as scripts/m5-exit-test.sh proves it on the CPU. Its weights file is in the repository.
+# Gemma 3), as scripts/m5-exit-test.sh (at commit cc8f146) proved it on the CPU. Its weights file is in the repository.
 "$INT" make-request --weights "tests/fixtures/$SMALL.bin" --tokens "tests/fixtures/$SMALL.tokens.txt" \
   --id s0 --prompt 4 --new 5 > "$DIR/requests/smallest.txt"
 "$INT" witness --weights "tests/fixtures/$SMALL.bin" --request "$DIR/requests/smallest.txt" \

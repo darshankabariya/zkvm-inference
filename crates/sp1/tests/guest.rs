@@ -6,7 +6,8 @@
 //! the logits that the native Rust forward pass computes: in mode plain, where it computes every
 //! matrix product, and in mode checked, where it takes every product from the hints and checks
 //! it. Then the cases the guest must refuse, a wrong hinted value among them.
-//! The runs on GPT-2 124M are in `scripts/m2-exit-test.sh` and `scripts/m3-exit-test.sh`.
+//! The runs on GPT-2 124M were in `scripts/m2-exit-test.sh` and `scripts/m3-exit-test.sh`, at commit `cc8f146`
+//! (removed from `main` on 14 Dec 2026).
 
 use std::path::PathBuf;
 
