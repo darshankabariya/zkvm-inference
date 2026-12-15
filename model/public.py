@@ -17,7 +17,9 @@ derived; the figures of stage 1 on the full request are projected. One proof of 
 rented machine; the models were proved on different machines by different programs, so no line here compares
 one thing changed. No security claim follows from any of it.
 
-Since 14 Dec 2026 (plan/DECISIONS.md, D-028) README.md states build B's figures only: GPT-2 124M's of milestone M34,
+Since 14 Dec 2026 (plan/DECISIONS.md, D-028) README.md states build B's figures only: GPT-2 124M's of milestone M34
+(since 15 Dec 2026 of milestone M35, a reply of a session of five through the benchmark's harness, model/m35_h200.py;
+M34's proof stays the release's asset),
 Gemma 3 270M's and Llama 3.2 1B's of M32, and each model's fidelity. What it stated before is held where it was moved:
 the first design's rows of its first table and the target, in RESULTS.md; the release v0.1.0's proofs, their digests
 and times, in BUILDING.md; the products' share of the cycles and the check's saving, in docs/02-designs.md; the table
@@ -75,6 +77,7 @@ M12_LATER_WHAT = "the same programs proved again on a faster machine, SP1's rele
 B_NEWEST = os.path.join(RUNS, "M34-h200.md")
 B_FIRST = os.path.join(RUNS, "M21-card.md")
 M32_RECORD = os.path.join(RUNS, "M32-h200.md")    # build B's three models on one H200 (model/m32_h200.py)
+M35_RECORD = os.path.join(RUNS, "M35-h200.md")    # GPT-2 124M's session of five on one H200 (model/m35_h200.py)
 
 RE_PROOF_FILE = re.compile(r"^proof file: (\d+) bytes, sha256 ([0-9a-f]{64})")
 # The documents that give the stages' figures since 14 Dec 2026, which README.md's table of the stages gave until then
@@ -434,6 +437,7 @@ def lines():
     out += stage3()
     out += build_b_lines()
     out += m32_lines()
+    out += m35_lines()
     out.append(("== the integer models beside their float models, and what the second model touched", [], []))
     for model, agree, positions, where in fidelity():
         out.append((f"  {model}: the float model's top token at {agree:,d} of {positions:,d} positions of the 20 "
@@ -647,13 +651,13 @@ def build_b_lines():
              f"{new['multiple']:,.0f} times", f"{new['same_multiple']:,.0f} times", f"{new['utilisation']:.1f} %",
              f"{new['verify_s']:.3f} s", f"{new['tensor_bytes']:,d} bytes", f"{new['setup_s']:.3f} s"],
             ["INTEGRATION.md"]),
-           (f"    as README.md states it: {seconds} of proving on one NVIDIA {new['card']}, a proof of {mb} "
-            f"({new['proof_bytes']:,d} bytes), {new['verify_s']:.2f} s to verify (the verify call), cost vs serving "
-            f"{bench}, with {same} over serving measured on the same machine beside it, the GPU "
-            f"{new['utilisation']:.1f} % used while serving (derived)",
-            [f"**{seconds}**", mb, f"{new['verify_s']:.2f} s", f"**{bench}**", same, f"{new['b_bench']:.6f}",
-             f"{new['b_same']:.6f}", f"{new['utilisation']:.1f} %", f"{new['proof_bytes']:,d} bytes",
-             new["sha256"]], ["README.md"]),
+           (f"    as README.md states it since 15 Dec 2026 (its GPT-2 124M row is M35's, m35_lines): M34's proof, the "
+            f"release's asset, of {new['proof_bytes']:,d} bytes, sha256 {new['sha256']}; the benchmark's serving time "
+            f"{new['b_bench']:.6f} GPU-seconds a reply; the GPU {new['utilisation']:.1f} % used over M34's ladder "
+            f"(derived). Until then it stated {seconds} of proving, a proof of {mb}, {new['verify_s']:.2f} s to verify, "
+            f"cost vs serving {bench}, with {same} over serving on the same machine",
+            [f"{new['b_bench']:.6f}", f"{new['utilisation']:.1f} %", f"{new['proof_bytes']:,d} bytes", new["sha256"]],
+            ["README.md"]),
            (f"  stage 4, build B, GPT-2 124M on one {first['card']}, the first proof on that card ({first['record']}): "
             f"{first['total']:.3f} s in all, {first['multiple']:,.0f} times the benchmark's serving time (measured; "
             f"derived)", [], []),
@@ -703,10 +707,38 @@ def m32_lines():
                 f"the samples with memory in use (derived)", [served], ["README.md"]))
     roots = {k: float(m[k]["root"]["commit_s"]) for k in m}
     setup = float(f["main"]["sp1"]["setup_s"])
-    words = (f"SP1's key, about {setup:.0f} s, and the commitment of the weights, from {roots['gpt2']:.0f} s for GPT-2 "
-             f"124M to {roots['llama3']:.0f} s for Llama 3.2 1B")
-    out.append((f"  the set-up a request is proved without, on that H200 (measured): {words}", [words], ["README.md"]))
+    key = f"SP1's key, about {setup:.0f} s"
+    roots_w = f"from {roots['gpt2']:.0f} s for GPT-2 124M to {roots['llama3']:.0f} s for Llama 3.2 1B"
+    out.append((f"  the set-up a request is proved without, on that H200 (measured): {key}, and the commitment of the "
+                f"weights, {roots_w}", [key, roots_w], ["README.md"]))
     return out
+
+
+def m35_lines():
+    """Milestone M35: GPT-2 124M, a session of five requests on one H200 through the benchmark's harness
+    (research/runs/M35-h200.md, model/m35_h200.py, which refuses a record whose figures do not hold together): a reply's
+    proving time, the prove call less the replies' writing over five, and its multiples, as README.md states them since
+    15 Dec 2026. A multiple of a reply of a session, not of one request proved alone: the sentence says so."""
+    if not os.path.exists(M35_RECORD):
+        return []
+    import io
+    from contextlib import redirect_stdout
+    with redirect_stdout(io.StringIO()):
+        f = load("m35_h200").figures(M35_RECORD)
+    s = f["served"]
+    seconds, bench, same = f"{f['a']:.1f} s", f"{f['bench_multiple']:,.0f}x", f"{f['multiple']:,.0f}x"
+    return [("== build B's session of five requests of GPT-2 124M on one H200 (research/runs/M35-h200.md, model/m35_h200.py)",
+             [], []),
+            (f"  a reply of the session: the prove call {f['call']:.3f} s less the replies {f['replies_s']:.3f} s, over five, "
+             f"{f['a']:.3f} s (derived); over the benchmark's serving time for an H200, {f['bench']:.6f} GPU-seconds "
+             f"(asserted), {f['bench_multiple']:,.0f} times; over serving measured on the same machine in 32-bit floats, "
+             f"{s['b']:.6f} GPU-seconds, {f['multiple']:,.0f} times (derived)",
+             [f"{f['call']:.3f} s", f"{f['a']:.3f} s", f"{f['bench_multiple']:,.0f} times", f"{f['multiple']:,.0f} times",
+              f"{s['b']:.6f}"], ["research/runs/M35-h200.md"]),
+            (f"    as README.md states it: {seconds} a reply, in a session of five, cost vs serving {bench}, with {same} "
+             f"over serving on the same machine, {s['b']:.6f} GPU-seconds a reply",
+             [f"**{seconds}** a reply, in a session of five", f"**{bench}**", f"{same} over serving on the same machine",
+              f"{s['b']:.6f}", "[M35](research/runs/M35-h200.md)"], ["README.md"])]
 
 
 def use_of(use, prefix):
@@ -738,6 +770,7 @@ def main():
     print("measured inputs: research/runs/M2-exit-test.md, M3-exit-test.md, M6-exit-test.md, M8-exit-test.md, "
           "M9-exit-test.md, M10-exit-test.md, serving-time.md, M21-card.md, M34-h200.md" +
           (", M32-h200.md" if os.path.exists(M32_RECORD) else "") +
+          (", M35-h200.md" if os.path.exists(M35_RECORD) else "") +
           (", M11-exit-test.md" if os.path.exists(M11_RECORD) else "") +
           (", M12-exit-test.md" if os.path.exists(M12_RECORD) else "") +
           (", M12-full-requests.md" if os.path.exists(M12_LATER) else ""))

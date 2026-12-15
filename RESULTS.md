@@ -3,7 +3,7 @@
 Every measured table of this project, milestone by milestone, with its grade and the record it comes from. The
 short overview is [`README.md`](README.md), with the current figures; the stages are set out in
 [`plan/ROADMAP.md`](plan/ROADMAP.md); set-up, tests and how to reproduce each number are in
-[`BUILDING.md`](BUILDING.md). The work was done in numbered milestones, M0 to M34; the table at the end of this file
+[`BUILDING.md`](BUILDING.md). The work was done in numbered milestones, M0 to M35; the table at the end of this file
 lists them with their dates and records, and says which stage each belongs to. Until 14 Dec 2026, build B was
 "stage 4, option B" and the inner-product precompile stage 3: the sections below keep the numbering of their dates
 (D-027). The exit tests and runs of the first design's finished milestones that they name, the spikes of `spike/` and
@@ -13,6 +13,14 @@ unchanged, so records written before that date that cite `README.md`, "What has 
 that name below.
 
 ## Status
+
+Status, 15 Dec 2026, after milestone M35: GPT-2 124M's session of five requests of 512 + 512 tokens, proved on one
+rented H200 through the inference-proofs benchmark's harness with the program M33 recorded, took 74.054 s of proving a
+reply, set-up included: 5,364 times the benchmark's serving time, which is asserted, and 5,581 times serving on the
+same machine in 32-bit floats (derived; one session, vLLM untuned). The README's row of GPT-2 124M is this run's since;
+the release `v0.2.0` carries M34's proof. Build B's stated soundness level is this conjectured bound: its basis is
+heuristic, and no written argument yet covers its protocol as composed (D-029, the bound of D-026). The status of
+14 Dec 2026 follows unchanged.
 
 Status, 14 Dec 2026: the stages are numbered anew (`plan/DECISIONS.md`, D-027). The inner-product precompile, stage 3
 until this day, is dropped: costed at milestone M13, never built. Build B is stage 3, done with milestones M33 and
@@ -1575,6 +1583,43 @@ the run `python3 -I model/m32_plan.py --m34`.
   shows that this change was refused, and nothing about changes that were not tried. SP1's GPU server was not patched.
   No security claim.
 
+**Milestone M35, a session of five requests through the benchmark's harness** (stage 4, item a), 15 Dec 2026
+(UTC), on one rented NVIDIA H200 with 16 CPUs: five requests of 512 + 512 tokens of GPT-2 124M proved with the program
+M33 recorded, the way the inference-proofs benchmark runs a session: its harness, its job inside the image, built on
+the machine with its build command, and the adapter of a fork of its repository (`systems/zkvm-inference` at commit
+`d5d8de30`, pinned at this repository's commit `9cde090`), which writes the five replies at once and proves the five in
+one `tensor card-session`, with `tensor` built for x86-64-v4 since the CPU has AVX-512; then GPT-2 124M served on the
+same machine in 32-bit floats by the benchmark's ladder, as in M34. A rehearsal: the benchmark has not counted it.
+0.728 GPU-hours for one machine (derived; the cap was 1, and 0.7 to 0.9 were projected). Commands and output:
+[`research/runs/M35-h200.md`](research/runs/M35-h200.md); derived figures: `python3 -I model/m35_h200.py`.
+
+| A session of five requests of 512 + 512 tokens of GPT-2 124M, on one H200 | M33's program | Grade |
+|---|---|---|
+| The prove call, the harness's clock; of it, the five replies written at once | 387.977 s; 17.705 s | measured |
+| Proving a reply: the call less the replies, over five | 74.054 s | derived |
+| Once a session: the weights, `R` read back, SP1's client and key (the key 12.215 s) | 14.874 s | measured |
+| A request: the witness, the tensor proof, SP1's compressed proof, the means of five | 13.581 s, 28.340 s, 27.789 s | measured; the means derived |
+| A reply of 512 tokens served on the same machine in 32-bit floats, the benchmark's ladder, at full load (512 requests at once) | 0.013269 GPU-seconds | derived from measured runs |
+| Over the serving time measured on the same machine | 5,581 times | derived |
+| Over the benchmark's serving time of a reply on an H200 in 32-bit floats, 0.013806 GPU-seconds | 5,364 times | derived; the serving time asserted |
+| Request 0's tensor proof, the x86-64-v3 build and the x86-64-v4 build, on the same machine | 31.480 s and 27.850 s, the same proof | measured |
+| The card's peak in the session; SP1's proof | 61,849 MiB; 1,276,795 bytes | measured |
+
+- **5,364 times the benchmark's serving time**, which is asserted, and 5,581 times serving measured on the same
+  machine (derived). A reply's time holds the session's set-up once and the adapter's work between requests (1.739 s
+  in all); M34's 66.556 s is of one request proved alone, without them, on another machine with 15 CPUs. One session,
+  made once: no spread is known. The ladder ran rungs 1 to 1,024; the batch of 2,048 was refused, HTTP 400, as in M34.
+- **The adapter's phases sum to the prove call** within 0.1 % (the standard asks 1 %), and the five proofs were
+  released 70.0 to 71.9 s apart.
+- **VERIFIED** five times inside the image with no GPU and no network, and on the laptop with `tensor-model-verify`
+  built from `9cde090`. The benchmark's controls were refused: C1 (reply token 200 changed), C2 (prompt token 100
+  changed), C3 (a proof against the root of W', one weight changed), and P1's three proofs made with W' against the
+  honest root, on the laptop. The replies are those of the adapter's test run of 14 Dec 2026, byte for byte. A refused
+  case shows that this change was refused, and nothing about changes that were not tried.
+- **Not run**: the benchmark's P1 trials on the verifier's side of the harness, which refuses a host with a GPU; they
+  were verified on the laptop instead. No tamper case of the program was tried on these proofs. The machine has 16
+  CPUs where the benchmark's profile asks 23. No guest program changed. No security claim beyond D-029's sentence.
+
 ## The milestones, and the stage each belongs to
 
 `README.md` presents the work as four stages. The milestones are how it was done.
@@ -1621,6 +1666,7 @@ the run `python3 -I model/m32_plan.py --m34`.
 | M32 | 4 | 12 Dec 2026 (UTC) | Three models on one rented H200 with M30's recorded program, run before M31: the full request of GPT-2 124M, Gemma 3 270M and Llama 3.2 1B in 66.088 s, 121.051 s and 204.320 s with SP1's part, 4,900, 6,195 and 12,665 times serving each model on the same machine in bfloat16; GPT-2 124M 4,787 times the benchmark's asserted serving time; each card's peak the laptop's census; every proof verified | [M32](research/runs/M32-h200.md) |
 | M33 | 4 | 13 Dec 2026 | Every challenge of the whole request from three words a coordinate, and proofs of work of 16 bits before the lookups' challenges and each opening's queries, the program recorded again: GPT-2 124M in 0.9999 times the build before's time and 1.0034 times its guest's gas on the laptop, where 241 queries took 1.1509 times the proof's size and 1.0452 times the gas (derived); Gemma 3 270M's and Llama 3.2 1B's requests proved and verified and their tamper cases refused; the exit test passed | [M33](research/runs/M33-fix.md), [the exit test](research/runs/M33-general.md) |
 | M34 | 4 | 13 Dec 2026 (UTC) | GPT-2 124M alone on one rented H200 with M33's recorded program: its full request in 66.556 s with SP1's part, 4,895 times serving it on the same machine in 32-bit floats the benchmark's way and 4,821 times the benchmark's asserted serving time (derived; one proof, the ladder's top rung not run); 0.984 times M32's run through the controls' ratio; VERIFIED on the laptop, and the draft release `v0.2.0` names the proof; 0.549 GPU-hours | [M34](research/runs/M34-h200.md) |
+| M35 | 4 | 15 Dec 2026 (UTC) | GPT-2 124M's session of five requests on one rented H200 through the inference-proofs benchmark's harness and an adapter on a fork, with M33's program: 74.054 s of proving a reply, set-up included, 5,364 times the benchmark's asserted serving time and 5,581 times serving on the same machine in 32-bit floats (derived; one session); the x86-64-v3 and x86-64-v4 builds gave one tensor proof; VERIFIED, the controls refused; 0.728 GPU-hours | [M35](research/runs/M35-h200.md) |
 
 Stage 4 has twenty milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
 slice of build B, built and verified, M17, one block of GPT-2 124M with build B, M18, a whole request of 16 + 16

@@ -23,9 +23,10 @@ recorded guest program and that the public values are the claim.
 
 It does not show:
 
-- **A level of security.** This is not a security claim: build B states one conjectured bound (D-026), on a heuristic
-  basis and with no written argument for its protocol as composed. The bound in its own words, what a proof rests on
-  and what its reader still trusts are in [`SECURITY.md`](SECURITY.md#what-a-proof-of-build-b-rests-on). The code is
+- **A level of security beyond a conjectured bound.** Build B's stated soundness level is this conjectured bound: its
+  basis is heuristic, and no written argument yet covers its protocol as composed. The bound in its own words (D-026),
+  what a proof rests on and what its reader still trusts are in
+  [`SECURITY.md`](SECURITY.md#what-a-proof-of-build-b-rests-on). The code is
   not audited, and the specifications are drafts.
 - **Which model the description is.** Nothing in the proof ties the description to `R`. The verifier compares its
   SHA-256 with that of the model it expects, and so must anyone who reads the public values another way.
@@ -40,25 +41,30 @@ A refused tamper case shows that this change was refused, and nothing about chan
 
 | Model | Tokens (prompt + reply) | Proving time | Proved on | Proof size | Verify time (laptop, no GPU) | Cost vs serving | Fidelity | Record |
 |---|---|---|---|---|---|---|---|---|
-| GPT-2 124M (OpenAI) | 512 + 512 | **66.6 s** | NVIDIA H200 | 1.28 MB | 0.03 s, the verify call alone | **4,821x**; 4,895x over serving on the same machine, in 32-bit floats | 98.13 % | [M34](research/runs/M34-h200.md) |
+| GPT-2 124M (OpenAI) | 512 + 512 | **74.1 s** a reply, in a session of five | NVIDIA H200 | 1.28 MB | 0.03 s, the verify call alone | **5,364x**; 5,581x over serving on the same machine, in 32-bit floats | 98.13 % | [M35](research/runs/M35-h200.md) |
 | Gemma 3 270M (Google) | 512 + 512 | **121.1 s** | NVIDIA H200 | 1.28 MB | 0.04 s, the verify call alone | **6,195x** over serving on the same machine, in bfloat16 | 95.85 % | [M32](research/runs/M32-h200.md) |
 | Llama 3.2 1B (Meta) | 512 + 512 | **204.3 s** | NVIDIA H200 | 1.28 MB | 0.03 s, the verify call alone | **12,665x** over serving on the same machine, in bfloat16 | 96.88 % | [M32](research/runs/M32-h200.md) |
 
-Times and sizes are measured, one proof each; cost vs serving and fidelity are derived.
+Times and sizes are measured, one session or one proof each; GPT-2 124M's time a reply, cost vs serving and fidelity
+are derived.
 
 - **Cost vs serving** is the multiple of the [inference-proofs benchmark](https://inferenceproofs.ai/checks): GPU time
-  to prove one reply over GPU time to serve it, for one request proved alone. GPT-2 124M's divides by the benchmark's
-  serving time for an H200, 0.013806 GPU-seconds a reply, of its run of 9 Dec 2026 in 32-bit floats (asserted: not
-  reproduced here); beside it, serving measured on the same machine the benchmark's way, 0.013596 GPU-seconds, whose
-  top rung of concurrency, 2,048 requests at once, did not run (vLLM's server takes at most 1,024 prompts a request).
+  to prove one reply over GPU time to serve it. GPT-2 124M's is a reply of a session of five requests, proved one after
+  another through the benchmark's harness and the adapter of a fork (milestone M35): the prove call less the writing
+  of the five replies, over five, so it holds SP1's set-up and the loading once a session. Gemma 3 270M's and Llama 3.2
+  1B's are of one request proved alone, and cover the witness, the tensor proof and SP1's proof, without SP1's set-up
+  or the loading. GPT-2 124M's divides by the benchmark's serving time for an H200, 0.013806 GPU-seconds a reply, of
+  its run of 9 Dec 2026 in 32-bit floats (asserted: not reproduced here); beside it, serving measured on the same
+  machine the benchmark's way, 0.013269 GPU-seconds, whose top rung of concurrency, 2,048 requests at once, did not run
+  (vLLM's server takes at most 1,024 prompts a request).
   Gemma 3 270M's and Llama 3.2 1B's divide by serving measured on the machine of their proofs, another H200, in
   bfloat16: 0.019542 and 0.016132 GPU-seconds.
-- **Serving was not tuned.** The GPU was 65.5 % in use on average over GPT-2 124M's ladder, and 17.6 % and 49.2 % while
-  Gemma 3 270M and Llama 3.2 1B were served (derived); a tuned set-up could serve faster, which would raise each
-  multiple. A proving time leaves out the set-up, done once a model:
-  SP1's key, about 12 s, and the commitment of the weights, from 19 s for GPT-2 124M to 105 s for Llama 3.2 1B
-  on that H200.
-- **Which program.** GPT-2 124M's proof (13 Dec 2026) is of the guest program that `main` records. Gemma 3 270M's and
+- **Serving was not tuned.** The GPU was 65.5 % in use on average over GPT-2 124M's ladder of milestone M34, and
+  17.6 % and 49.2 % while Gemma 3 270M and Llama 3.2 1B were served (derived); a tuned set-up could serve faster, which
+  would raise each multiple. No proving time holds the commitment of the weights, done once a model:
+  from 19 s for GPT-2 124M to 105 s for Llama 3.2 1B on that H200. SP1's key, about 12 s, is in GPT-2 124M's time a
+  reply, once a session, and in neither of the other two.
+- **Which program.** GPT-2 124M's proofs (13 and 15 Dec 2026) are of the guest program that `main` records. Gemma 3 270M's and
   Llama 3.2 1B's (12 Dec 2026) are of the program before it, which drew its challenges another way: they verify at
   commit `61a87bc`.
 - **Fidelity** is this repository's measure, not the benchmark's: how often the integer model picks the float model's
@@ -73,8 +79,8 @@ settings and record.
 
 ## Check a published proof
 
-GPT-2 124M's proof above is the asset of the release `v0.2.0`, a draft until the maintainer publishes it: until then
-there is nothing to download. With Rust, Python 3 and curl, and no GPU, weights or SP1 toolchain:
+GPT-2 124M's proof of milestone M34 ([record](research/runs/M34-h200.md)), of the same program as M35's, is the asset
+of the release `v0.2.0`. With Rust, Python 3 and curl, and no GPU, weights or SP1 toolchain:
 
 ```sh
 git clone https://github.com/darshankabariya/zkvm-inference.git && cd zkvm-inference && scripts/verify-release-b.sh

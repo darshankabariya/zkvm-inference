@@ -4206,3 +4206,28 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
   at once: equal byte for byte, 29 s and 5 s on the laptop (measured, one run). The five are also equal, but for the
   comment line that names the token file's path, to the replies a rented H200 wrote to the same prompts with the same
   weights file on 14 Dec 2026.
+
+## 15 Dec 2026: milestone M35, a session of five requests on one H200 through the benchmark's harness; the release v0.2.0
+
+- **The run.** One rented H200 with 16 CPUs, 0.728 GPU-hours of a cap of 1 decided by the maintainer before the
+  rental (derived). The image of the adapter on a fork of the inference-proofs benchmark's repository
+  (`systems/zkvm-inference` at `d5d8de30`, pinned at `9cde090`) was built on the machine with the benchmark's build
+  command, and its harness ran a session of five requests of 512 + 512 tokens of GPT-2 124M: the replies written at
+  once, the five proved in one `tensor card-session` built for x86-64-v4. The prove call took 387.977 s, of which
+  17.705 s were the replies (measured): 74.054 s of proving a reply, 5,364 times the benchmark's serving time
+  (asserted) and 5,581 times serving measured on the same machine in 32-bit floats, 0.013269 GPU-seconds (derived by
+  `model/m35_h200.py`). Request 0 proved again by the x86-64-v3 and x86-64-v4 builds gave the session's tensor proof,
+  byte for byte, in 31.480 s and 27.850 s. Five proofs VERIFIED in the image with no GPU and no network and on the
+  laptop; C1 to C3 and P1's three proofs refused; the replies those of the run of 14 Dec 2026. A refused case shows
+  that this change was refused, and nothing about changes that were not tried.
+- **The documents.** `research/runs/M35-h200.md`, `model/m35_h200.py` with `tests/stage4/test_m35_h200.py` (in steps
+  1 and 9 of `scripts/test-all.sh`). The README's row of GPT-2 124M is M35's: 74.1 s a reply in a session of five,
+  5,364x, and 5,581x over serving on the same machine, where it was M34's 66.6 s, 4,821x and 4,895x; its notes say
+  what each row's time holds. `model/public.py` holds the new row (`m35_lines`); M34's figures stay in
+  `INTEGRATION.md`, `RESULTS.md` and the release's notes, of its proof, the release's asset.
+- **Wording B (D-029).** "Build B's stated soundness level is this conjectured bound: its basis is heuristic, and no
+  written argument yet covers its protocol as composed." It replaces D-026's sentence in `SECURITY.md`, stands in the
+  README and the release's notes, and `CLAUDE.md`'s rule quotes it. No grade changes.
+- **The release.** `release/v0.2.0/NOTES.md` rewritten as the release's page: what is new since version 1, the speed,
+  integrity and trust, how it was tested, the machine, the proof and how to check it, with links at the tag. The
+  documents that called `v0.2.0` a draft name it as the release; the tag is the maintainer's.

@@ -596,6 +596,25 @@ and licence.
   reason.
 - **Reopen if:** the README's sections no longer fit the work.
 
+### D-029. One sentence states build B's level (15 Dec 2026)
+
+Taken by the maintainer on 14 Dec 2026, written into the documents on 15 Dec 2026 with the release `v0.2.0`.
+
+- **What is decided.** Wherever a document says what level of soundness build B states, it says it in these words,
+  word for word: "Build B's stated soundness level is this conjectured bound: its basis is heuristic, and no written
+  argument yet covers its protocol as composed." The sentence stands after the bound of D-026 or a pointer to it, in
+  `../SECURITY.md`, `../README.md` and `../release/v0.2.0/NOTES.md`, and `../CLAUDE.md`'s rule quotes it.
+- **This amends D-026**, whose sentence in `../SECURITY.md` read "This is not a security claim: build B states one
+  conjectured bound (D-026), on a heuristic basis and with no written argument for its protocol as composed." The new
+  sentence says the same of the bound, its basis and the missing argument, without calling a stated bound no claim.
+  The bound itself, its terms, its basis, its unit and its adversary are D-026's, unchanged; nothing is called proved,
+  sound or secure.
+- **No grade changes.** On the benchmark's rules (`STANDARD.md` at commit `b1522422`, section 8.2), Integrity stays
+  "Partly met" while the bound is conjectured. The sentence is the publisher's words on soundness that the benchmark
+  prints beside a row (its section 4.2, item 19).
+- **Reopen if:** a written argument covers the composed protocol, the bound changes (D-026's reopen conditions), or a
+  reviewer finds the sentence reads as more than it says.
+
 ## Pending
 
 | Id | Decision | Options | Needed by |

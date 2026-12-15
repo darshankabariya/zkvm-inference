@@ -145,7 +145,7 @@ the draft named M27's proof, which verifies at commit `a7ec9be`, whose verifier 
   as `research/runs/M34-h200.md` does for M32's run; an L40S's multiple divides by another serving time
   (`RESULTS.md`).
 - No price is given ([`plan/DECISIONS.md`](plan/DECISIONS.md), D-014). The proof and the request are those of the
-  draft release `v0.2.0`, which is not made yet.
+  release `v0.2.0`.
 
 ## The first design, of the release `v0.1.0`
 

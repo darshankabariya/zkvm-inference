@@ -3,15 +3,25 @@
 What each release holds. Every figure is from a record of this repository, with its grade; `RESULTS.md` has them
 all, milestone by milestone.
 
-## v0.2.0, not released yet (build B, 7 to 14 Dec 2026)
+## v0.2.0, 15 Dec 2026 (build B, 7 to 15 Dec 2026)
 
 The second design, build B (`plan/DECISIONS.md`, D-024 and D-025; `docs/07-stage4-build-b.md`): this project's own
 prover makes a proof of the tensor work of a model's forward pass beside the zkVM, a program in SP1 6.10.0, as
-released, verifies that proof, and SP1 proves the program's run. The draft (`release/v0.2.0/NOTES.md`) marks the
-guest program recorded on 13 Dec 2026, so the release would hold milestones M14 to M34; until that day it marked the
-program of 9 Dec 2026, and the entries from 11 Dec 2026 stood under "Not released".
+released, verifies that proof, and SP1 proves the program's run. The release (`release/v0.2.0/NOTES.md`) marks the
+guest program recorded on 13 Dec 2026 and holds milestones M14 to M35; until that day the draft marked the program of
+9 Dec 2026, and the entries from 11 Dec 2026 stood under "Not released".
 
-- **One proof**, to be published as the release's asset when it is made, and not tracked
+- **A session of five requests through the benchmark's harness** (milestone M35, 15 Dec 2026;
+  `research/runs/M35-h200.md`). GPT-2 124M's five requests of 512 + 512 tokens proved on one rented H200 with the
+  same program, through the inference-proofs benchmark's harness and an adapter on a fork of its repository, which
+  writes the replies at once and proves the five in one `tensor card-session`, built for x86-64-v4: 74.054 s of
+  proving a reply, the prove call less the replies' writing over five, set-up included (derived). That is 5,364 times
+  the benchmark's serving time, which is asserted, and 5,581 times serving measured on the same machine in 32-bit
+  floats, 0.013269 GPU-seconds (both derived by `model/m35_h200.py`; one session, vLLM untuned, the ladder's top rung
+  not run). The five proofs VERIFIED with no GPU and no network; the benchmark's controls were refused; the x86-64-v3
+  and x86-64-v4 builds gave one tensor proof. 0.728 GPU-hours. The README's row of GPT-2 124M is this run's since; the
+  release's asset stays M34's proof.
+- **One proof**, published as the release's asset, and not tracked
   (`release/v0.2.0/SHA256SUMS`, `release/v0.2.0/NOTES.md`): GPT-2 124M's full request in 66.556 s on one rented
   NVIDIA H200 with 15 CPUs, with the program recorded on 13 Dec 2026 (measured, one proof;
   `research/runs/M34-h200.md`). That is 4,821 times the serving time that the inference-proofs benchmark gives for an
@@ -20,20 +30,21 @@ program of 9 Dec 2026, and the entries from 11 Dec 2026 stood under "Not release
   derived by `model/m34_h200.py`). Until 13 Dec 2026 the draft named M27's proof of 9 Dec 2026, of the program
   before (`research/runs/M27-h200.md`).
 - **Its own verifier.** Build B's guest program is recorded (`programs/tensor-model-guest`,
-  `crates/tensor-model-verifier/program.txt`), and `scripts/verify-release-b.sh` will verify the proof on a laptop,
-  once the release is made, with `crates/tensor-model-verifier`: no GPU, no weights, no SP1 toolchain. The SHA-256 of
+  `crates/tensor-model-verifier/program.txt`), and `scripts/verify-release-b.sh` verifies the proof on a laptop
+  with `crates/tensor-model-verifier`: no GPU, no weights, no SP1 toolchain. The SHA-256 of
   the model's description in the public values is the reader's to compare: nothing in the proof ties it to the
   weights (`SPEC-0001`, section 10).
 - **The served model and the proved one.** The float GPT-2 124M was served; its integer version (`SPEC-0003`) was
   proved. On the benchmark's own fidelity check, as this repository reads it, the integer replies pass and are rated
   "Mostly met", not the top rating (`research/runs/fidelity-gate.md`).
-- **Which program the tag marks** (13 Dec 2026). The draft marks the program milestone M33 recorded, and names
+- **Which program the tag marks** (13 Dec 2026). The release marks the program milestone M33 recorded, and names
   M34's proof of it. Until 13 Dec 2026 it marked M27's program, at commit `a7ec9be`, where M27's proof still verifies
   with that commit's `scripts/verify-release-b.sh`. The tag is the maintainer's.
-- **No security claim.** Build B's checks are this repository's own design, and nobody outside the project has
+- **The stated level.** Build B's checks are this repository's own design, and nobody outside the project has
   audited them or the code; the project's own review of the verifier is `research/review-2026-12-09-verifier.md`.
-  Since 14 Dec 2026 build B states one conjectured bound (`plan/DECISIONS.md`, D-026), on a heuristic basis and with
-  no written argument for its protocol as composed (`SECURITY.md`).
+  Since 14 Dec 2026 build B states one conjectured bound (`plan/DECISIONS.md`, D-026), and since 15 Dec 2026 its
+  documents say it in one sentence (D-029): Build B's stated soundness level is this conjectured bound: its basis is
+  heuristic, and no written argument yet covers its protocol as composed (`SECURITY.md`).
 - **The stages numbered anew** (14 Dec 2026; `plan/DECISIONS.md`, D-027). Build B, "stage 4, option B" until that
   day, is stage 3, done with milestones M33 and M34. The inner-product precompile, stage 3 until then, is dropped:
   costed at milestone M13, never built. Stage 4 is the next goal (`plan/ROADMAP.md`, "Now"): 1,000x for GPT-2 124M's

@@ -44,8 +44,8 @@ others, which is not established in writing; assuming the statement's design, a 
 comparisons, above (derived by `python3 -I model/soundness_bound_b.py`; written out in
 [`research/soundness-bound-build-b.md`](research/soundness-bound-build-b.md)). A quantum prover is not treated.
 
-This is not a security claim: build B states one conjectured bound (D-026), on a heuristic basis and with no written
-argument for its protocol as composed. The first design's proofs, of the release `v0.1.0`, are SP1 compressed proofs too; the check inside their
+Build B's stated soundness level is this conjectured bound: its basis is heuristic, and no written argument yet
+covers its protocol as composed (D-029). The first design's proofs, of the release `v0.1.0`, are SP1 compressed proofs too; the check inside their
 guest program is the draft `SPEC-0002`.
 
 ## What to report, and where
