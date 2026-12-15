@@ -41,7 +41,8 @@ build to both. The program was recorded again at milestones M28, M29, M30 and M3
 or `61a87bc` has M28's, M29's or M30's. No SP1 proof was made of M28's or M29's program. M27's proof verifies at
 `a7ec9be`, and M32's three proofs, of M30's program, at `61a87bc`; both are refused here as another program's. The
 first SP1 proof of M33's program is M34's, of GPT-2 124M's full request on one H200 (13 Dec 2026,
-`research/runs/M34-h200.md`), which the draft release `v0.2.0` names.
+`research/runs/M34-h200.md`), which the release `v0.2.0` names; M35's five proofs (15 Dec 2026,
+`research/runs/M35-h200.md`) are of the same program and are not published.
 
 **Where they come from.** The first two were built by `crates/sp1/build.rs` with SP1's toolchain 6.10.0 on the
 development machine, from the sources of this repository, and copied here on 1 Dec 2026, unchanged. The third was

@@ -9,7 +9,7 @@ file). `scripts/test-all.sh` runs them all. The exceptions are `m5/`, `m13/`, `m
 `model/m14_verifier.py`, `model/m15_slice.py`, `model/stage4_b.py` and `model/m16_cards.py`, of the rental's scripts
 of roadmap item 13, of `model/serving.py` and the serving scripts, of `model/fidelity_gate.py` (roadmap item 4), and
 of `scripts/verify-release-b.sh` with the script that makes its changed copies (`release/change.py`; build B's
-draft release, 9 Dec 2026, which names M34's proof since 13 Dec 2026), are in those folders themselves.
+release `v0.2.0`, which names M34's proof), are in those folders themselves.
 The exit tests and runs that this file names for the first design's finished milestones (M2 to M5, M10, M12) and
 `scripts/m5-gpu-verify.sh` were removed from `main` on 14 Dec 2026, with `tests/m5/change.py` and the tests of
 the removed scripts; they are at commit `cc8f146` (`research/log.md`, 14 Dec 2026).

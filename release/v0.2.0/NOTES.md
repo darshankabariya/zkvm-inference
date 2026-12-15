@@ -1,140 +1,148 @@
-# zkvm-inference v0.2.0 (draft)
+# zkvm-inference v0.2.0
 
-**Draft, 13 Dec 2026, updated 14 Dec 2026. Not released.** Whether to release, the version number and the date are the maintainer's
-(`release/README.md`, "Build B's release").
+**15 Dec 2026.** Version 2: a new design that proves a language model's full request on one GPU, one prover for
+several models, and a stated integrity bound with its assumptions written out.
 
-Research code: build B, the second design, proved GPT-2 124M's full request end to end on one GPU; no security
-claim.
+## What is new since version 1
 
-This release would mark a state of the repository at which build B's guest program of 13 Dec 2026 is recorded
-(milestone M33), and carry one proof file of that program as an asset (milestone M34). A proof verifies only against
-the guest program that made it; the tag keeps "this proof verifies with this code" true after the program changes
-again.
+- **A new design.** Version 1 ran the whole model as plain code inside the zkVM. Version 2 proves the model's tensor
+  work with this repository's own prover on the GPU; a program in SP1 6.10.0, as released, verifies that proof; and
+  SP1 proves the program's run. The result is still one SP1 compressed proof, checked on a laptop with no GPU
+  ([the design](https://github.com/darshankabariya/zkvm-inference/blob/v0.2.0/docs/07-stage4-build-b.md), [both designs side by side](https://github.com/darshankabariya/zkvm-inference/blob/v0.2.0/docs/02-designs.md)).
+- **A much lower cost.** Proving GPT-2 124M's full request of 512 + 512 tokens went from 80,200 times the cost of
+  serving it to 5,364 times (below).
+- **One prover for several models.** A model is a description file (`descriptions/`), read by one recorded program:
+  GPT-2 124M, Gemma 3 270M and Llama 3.2 1B are proved by the same program. A model whose operations the library has
+  needs a description and its integer weights, and nothing else of the program ([`ADDING-A-MODEL.md`](https://github.com/darshankabariya/zkvm-inference/blob/v0.2.0/ADDING-A-MODEL.md)).
+- **Sessions.** `tensor card-session` proves many requests in one process: the weights, their commitment and SP1's
+  key are set up once, and each proof is written as soon as it is made. Replies are written in parallel, and a build
+  for CPUs with AVX-512 makes the same proof faster ([`INTEGRATION.md`](https://github.com/darshankabariya/zkvm-inference/blob/v0.2.0/INTEGRATION.md)).
+- **Stronger draws and a stated bound.** Every challenge is drawn from three words of the transcript, and a proof of
+  work of 16 bits stands before the lookups' challenges and each opening's queries. For the first time the project
+  states a conjectured soundness bound, with its basis, unit and adversary (below).
+- **Trust assumptions written out**, in [`SECURITY.md`](https://github.com/darshankabariya/zkvm-inference/blob/v0.2.0/SECURITY.md): what a proof rests on, and what its reader
+  still has to trust or compare.
+- **Ready for the inference-proofs benchmark.** An adapter for its harness proves a session the benchmark's way, and
+  was tested on one H200 (below).
 
-Pull-request numbers #1 to #32 in the commit messages and in the entries of `research/log.md` dated 7 to 10 Dec 2026
-refer to the private development copy where this work was done, not to this repository.
+## Speed
 
-## Which program (13 Dec 2026)
+GPT-2 124M, 512 prompt tokens and a greedy reply of 512 tokens. A multiple of serving cost is GPU time to prove a
+reply over GPU time to serve it.
 
-Until 13 Dec 2026 this draft named the program recorded on 9 Dec 2026, at commit `a7ec9be`, and M27's proof of it.
-On 13 Dec 2026 milestone M33 changed the whole request's guest program: every challenge of its tensor proof is drawn
-from three words of the transcript a coordinate, and a proof of work of 16 bits stands before the lookups' challenges
-and before each opening's queries (`research/runs/M33-fix.md`, `research/runs/M33-general.md`), the changes that
-section 7 of `research/soundness-terms-build-b.md` names. The same day milestone M34 proved the new program on one
-H200 (`research/runs/M34-h200.md`); this draft now names that proof. M27's proof is not an asset of this release: it
-verifies at commit `a7ec9be`, with that commit's `scripts/verify-release-b.sh`. The tag is the maintainer's. No
-security claim either way.
+| | Version 1 | Version 2 |
+|---|---|---|
+| Card | NVIDIA L40S | NVIDIA H200 |
+| Proving time | 41.4 min, one request | **74.1 s a reply**, in a session of five |
+| Over serving | 80,200x, serving measured on an L40S | **5,364x**, the benchmark's serving time for an H200; **5,581x**, serving on the same machine |
+| Proof | 1.28 MB | 1.28 MB |
+| Verify on a laptop | 0.55 s | 0.03 s |
+
+The two versions ran on different cards, so the table sets the multiples side by side, not the times. Version 2's
+time a reply is the benchmark's: the prove call, 387.977 s, less the writing of the five replies, 17.705 s, over five.
+It holds the set-up once a session, 14.874 s. Each request then took the witness 13.581 s, the tensor proof 28.340 s
+and SP1's proof 27.789 s, the means of five (measured; [record](https://github.com/darshankabariya/zkvm-inference/blob/v0.2.0/research/runs/M35-h200.md), derived by
+`model/m35_h200.py`). The benchmark's serving time, 0.013806 GPU-seconds a reply in 32-bit floats, is asserted: this
+project did not reproduce it. Serving on the same machine was measured the benchmark's way, with vLLM 0.32.0 untuned,
+at 0.013269 GPU-seconds; its top rung, 2,048 requests at once, did not run (vLLM takes at most 1,024 prompts a
+request). One session, so no spread is known. Version 1's figures are of [its record](https://github.com/darshankabariya/zkvm-inference/blob/v0.2.0/research/runs/M9-exit-test.md)
+(`RESULTS.md`).
+
+One request proved alone, the proof that this release carries, took 66.556 s, without the set-up
+([record](https://github.com/darshankabariya/zkvm-inference/blob/v0.2.0/research/runs/M34-h200.md)). Gemma 3 270M's and Llama 3.2 1B's full requests took 121.1 s and 204.3 s
+alone on another H200, 6,195x and 12,665x serving on that machine in bfloat16 ([record](https://github.com/darshankabariya/zkvm-inference/blob/v0.2.0/research/runs/M32-h200.md),
+with the program before the stronger draws).
+
+## Integrity and trust
+
+A proof states that the integer model whose weights file has the root `R`, given this prompt, gives this greedy reply,
+computed as the model's description says. `VERIFIED` means that SP1's verifier accepts the proof for the recorded
+program and that the public values are the claim, `C` and the SHA-256 of the model's description.
+
+**The conjectured bound.** For this program and one proof of one request of 512 + 512 tokens, a classical prover that
+makes at most Q calls to the hash functions is accepted while the statement's relations or lookups do not hold for
+the claim, `R` and `C` with probability at most Q x 2^-100.25 + Q^2 x 2^-247.9 + e_SP1, where e_SP1 is SP1's part as
+SP1 6.10.0's code states it ([`SECURITY.md`](https://github.com/darshankabariya/zkvm-inference/blob/v0.2.0/SECURITY.md#what-a-proof-of-build-b-rests-on);
+[the derivation](https://github.com/darshankabariya/zkvm-inference/blob/v0.2.0/research/soundness-bound-build-b.md)). Build B's stated soundness level is this conjectured bound:
+its basis is heuristic, and no written argument yet covers its protocol as composed.
+
+What the bound rests on: SHA-256 taken as a random oracle and SP1's Poseidon2 permutation as a random permutation;
+the proximity of Reed-Solomon codes; no trusted setup. What a reader still trusts or checks:
+
+- the verifiers' code: this repository's is not audited, and SP1's audits were not examined here;
+- that the weights file behind `R` is a valid one;
+- the reader's own comparisons: `R`, the prompt and the reply, and the model's description by its SHA-256, which
+  nothing in the proof ties to `R`.
+
+A proof does not hide the weights, proves greedy replies only, and proves the integer model, not the float model a
+provider serves: GPT-2 124M's integer model picks the float model's top token at 98.13 % of the positions of this
+repository's 20 prompts.
+
+## How it was tested
+
+- **Changed proofs refused.** For each of the three models, a word changed at each place of a proof was refused, and
+  53, 58 and 56 tamper cases were refused by the program, each for its own reason, on requests of 16 + 16 tokens. The
+  check below refuses nine changed copies of the release's proof. A refused case shows that this change was refused,
+  and nothing about changes that were not tried.
+- **On one H200 through the benchmark's harness**, with the adapter on a fork of the benchmark's repository
+  ([`systems/zkvm-inference`](https://github.com/darshankabariya/inference-proofs/tree/d5d8de30ef53b44a97ff9377cf6b6216305ab46f/systems/zkvm-inference)):
+  the image built on the machine with the benchmark's build command; a session of five requests proved; the five
+  proofs verified inside the image with no GPU and no network, and again on a laptop; the benchmark's controls
+  refused (a changed reply token, a changed prompt token, a proof against a changed weight's root, and three proofs
+  made with a changed weight); the replies the same, byte for byte, as an earlier run's on another H200; the two CPU
+  builds gave the same tensor proof; the adapter's timed phases summed to the prove call within 0.1 %
+  ([record](https://github.com/darshankabariya/zkvm-inference/blob/v0.2.0/research/runs/M35-h200.md)).
+- **The adapter's image** also builds with the benchmark's own image workflow, on the fork's CI.
+- **The suite**: `scripts/test-all.sh` ([`BUILDING.md`](https://github.com/darshankabariya/zkvm-inference/blob/v0.2.0/BUILDING.md)).
+
+## The machine
+
+One rented NVIDIA H200 (143,771 MiB, driver 580.196.07, CUDA 13.0) with 16 CPUs of an Intel Xeon Platinum 8468 and
+196 GiB of memory; SP1 6.10.0's CUDA prover. The session used 61,849 MiB of the card at its peak. The run took 0.73
+GPU-hours, the machine's whole rental (derived, [record](https://github.com/darshankabariya/zkvm-inference/blob/v0.2.0/research/runs/M35-h200.md)).
 
 ## The proof
-
-One compressed SP1 proof, made with SP1 6.10.0's CUDA prover, SP1 as released, on one rented NVIDIA H200 on 13 Dec
-2026 (milestone M34, `research/runs/M34-h200.md`). It is a proof of a run of build B's guest program, which read a
-tensor proof of GPT-2 124M's full request and verified it: 512 prompt tokens and the model's greedy reply of 512
-tokens, `tests/requests/gpt2-512x512.txt`, the request of the first design's proof of GPT-2 124M in `v0.1.0`.
 
 | File | Bytes | SHA-256 |
 |---|---|---|
 | `gpt2-124m-512x512-build-b.proof` | 1,276,795 | `492416aac42ec150309a2ee47306c2c95707afb6c44735305910e4758b3ca4c0` |
 
-The program it is a proof of is tracked: `programs/tensor-model-guest`, 1,609,104 bytes, SHA-256
-`cfcd7e44bc340490cee9daffe626df9312637825541123dbccf5200355706052`, verifying key hash
+SP1's compressed proof of GPT-2 124M's full request, `tests/requests/gpt2-512x512.txt`, made on one H200 on 13 Dec
+2026 ([record](https://github.com/darshankabariya/zkvm-inference/blob/v0.2.0/research/runs/M34-h200.md)). Its program is tracked: `programs/tensor-model-guest`, 1,609,104 bytes,
+SHA-256 `cfcd7e44bc340490cee9daffe626df9312637825541123dbccf5200355706052`, verifying key hash
 `0x0010a84d68c8c0610a48cdcc2e4c2a20bf4a1e4bfde1d0303bca4450fbeef3d3`
-(`crates/tensor-model-verifier/program.txt`).
+(`crates/tensor-model-verifier/program.txt`). The public values, 4,226 bytes: the claim (`R`
+`96361072cd714a5d92d06515d21a634db86b13127fc73b3372464f015e687777`, the prompt's and the reply's token ids), `C`, and
+the SHA-256 of GPT-2 124M's description, `0f71adab7929bf10a3f51a5effdf0f4f54e27629003f5946b3007a0203a0e426`
+([`SPEC-0001`](https://github.com/darshankabariya/zkvm-inference/blob/v0.2.0/specs/SPEC-0001-claim.md), section 10). The file holds no weight, no tensor proof and no tokenizer.
 
-How long it took, on that machine, one request proved alone (measured, one proof; `research/runs/M34-h200.md`):
+## Check it
 
-| Step | Time |
-|---|---|
-| The tensor proof: its witness and the proof | 39.508 s |
-| SP1's compressed proof of the guest's run: the file of this release | 27.048 s |
-| In all | 66.556 s |
-| GPT-2 124M serving a reply of 512 tokens on the same machine, in 32-bit floats | 0.013596 GPU-seconds |
-
-That is 4,895 times the serving time measured on the same machine, and 4,821 times the serving time that the
-inference-proofs benchmark gives for an H200, 0.013806 GPU-seconds, of its run of 9 Dec 2026 in 32-bit floats (both
-derived by `model/m34_h200.py`; the benchmark's figure is asserted: this project did not reproduce it). The serving
-was the benchmark's way: vLLM 0.32.0 from its image, the engine's defaults and its four options, and its ladder of
-concurrency, b at the lowest rung within 0.95 of the highest rate. The ladder's top rung, 2,048 requests at once, did
-not run, because vLLM's server takes at most 1,024 prompts in one request, so the serving time is the benchmark's rule
-applied to the rungs 1 to 1,024; and one switch was added for the machine's driver. A serving time measured on a
-rented machine differs from one machine to the next; this machine's is 0.985 times the benchmark's. What was served
-is the float GPT-2 124M in 32-bit floats; what was proved is the integer GPT-2 124M of `SPEC-0003`, with the same
-architecture and size. The two proofs of `v0.1.0` are not assets of this release; they verify at the tag `v0.1.0`.
-
-## Verify it
-
-You need Rust, Python 3 and curl. No GPU, no weights, no SP1 toolchain, no protoc.
+Rust, Python 3 and curl; no GPU, weights or SP1 toolchain:
 
 ```sh
 git clone https://github.com/darshankabariya/zkvm-inference.git
 cd zkvm-inference
 git checkout v0.2.0
 scripts/verify-release-b.sh
+# last line: BUILD B'S PROOF VERIFIED, 9 CHANGED CASES REFUSED
 ```
 
-The script downloads the file, holds it to `release/v0.2.0/SHA256SUMS`, builds the verifier
-(`crates/tensor-model-verifier`, which depends on SP1's `sp1-verifier` and not on SP1's SDK), and verifies the proof
-against the tracked request, the root `R` of the weights that the repository records and GPT-2 124M's description
-(`descriptions/gpt2-124m.txt`). Then it changes one thing at a time in nine copies of the proof, of the request, of `R`
-and of the description expected, and requires the verifier to refuse each for its reason. Its last line is `BUILD B'S
-PROOF VERIFIED, 9 CHANGED CASES REFUSED`. On the development laptop, an Apple M4 Pro, the verifier took 0.03 s of wall
-clock on the proof in each of three runs (measured; `research/runs/M34-h200.md`).
+The script downloads the proof, holds it to `release/v0.2.0/SHA256SUMS`, builds the verifier and verifies the proof
+against the tracked request, `R` and GPT-2 124M's description, then refuses nine changed copies, each for its reason.
+A proof verifies only against the program that made it: once `main` moves on, run it at this tag. Version 1's two
+proofs verify at the tag `v0.1.0`.
 
-`VERIFIED` means that SP1's verifier accepts the proof for the recorded guest program and that the public values are
-the claim, then 32 bytes, then the SHA-256 of GPT-2 124M's description (below). **No security claim is made:** build B
-states one conjectured bound (D-026), on a heuristic basis and with no written argument for its protocol as composed.
-For this program and one proof of one request of 512 + 512 tokens, a classical prover that makes at most Q calls to
-the hash functions is accepted while the statement's relations or lookups do not hold for the claim, `R` and `C` with
-probability at most Q x 2^-100.25 + Q^2 x 2^-247.9 + e_SP1, where e_SP1 is SP1's part as SP1 6.10.0's code states it
-(`SECURITY.md`, "What a proof of build B rests on", gives the basis and what it assumes;
-`research/soundness-bound-build-b.md`). Build B's checks inside the guest are this repository's own design
-(`docs/07-stage4-build-b.md`), and nobody outside the project has audited them or the code; the project's own review
-of the verifier is `research/review-2026-12-09-verifier.md`. A refusal shows that one change was refused, and nothing
-about changes that were not tried: the nine cases of the script, and the 53 tamper cases of milestone M33, which were
-tried on a request of 16 + 16 tokens at a piece of 2^22 and not on this proof (`research/runs/M33-general.md`).
+## The models
 
-## What the proof file holds
-
-The proof, and its public values, 4,226 bytes, in this order (`SPEC-0001`, section 10):
-
-- **the claim**, 4,162 bytes: the version of the claim's encoding (3), the mode (2, build B), `R`, the semantics
-  identifier `intgpt2-v1`, the number of requests (one), and the token ids of the prompt and of the reply;
-- **`C`**, 32 bytes: the root of the tensor proof's commitment to this request. The tensor proof is not published,
-  so nothing is required of `C`; the verifier prints it;
-- **the SHA-256 of the model's description**, 32 bytes: GPT-2 124M's, `descriptions/gpt2-124m.txt`,
-  `0f71adab7929bf10a3f51a5effdf0f4f54e27629003f5946b3007a0203a0e426`. The description states the model's sizes and
-  its wiring; the guest reads it and commits its SHA-256.
-
-It holds no weight, no tensor proof, no hint and no tokenizer.
-
-**`R`, not the SHA-256 of the weights.** Build B's claim names the model by `R`, the root of a commitment to the
-integer weights file, `96361072cd714a5d92d06515d21a634db86b13127fc73b3372464f015e687777`. Whoever has the file
-computes `R` and its SHA-256 (`9143b1e2bce40eb7f9b9b18b75967a080bd59d6e7ee972e6bbb3901a8d93500a`, the commitment of
-the first design and of the request file) with `tensor model-root` (`crates/tensor-host`); that the two are of one
-file is checked there, outside the proof. Whoever has no file relies on the repository's record of both
-(`research/runs/M27-h200.md`; the root has not changed since).
-
-**The description is the reader's to compare.** The guest takes the description as an input and commits its SHA-256
-as it read it; nothing in the proof ties it to `R` (`SPEC-0001`, section 10; `research/review-2026-12-09-verifier.md`,
-finding F1). A proof whose description is not GPT-2 124M's is a proof of another computation over the same weights.
-The verifier of this release refuses it (`REFUSED description`); whoever reads the public values another way must
-compare them too.
-
-## The model
-
-**GPT-2 124M** was released by OpenAI under its Modified MIT License
-(https://github.com/openai/gpt-2/blob/9b63575ef42771a015060c964af2c3da4cf7c8ab/LICENSE). The proof is of a run that
-verified a proof of a run of an integer version of it. Naming the model here says which model was run. It suggests
-no endorsement by its maker.
+GPT-2 124M was released by OpenAI under its Modified MIT License
+(https://github.com/openai/gpt-2/blob/9b63575ef42771a015060c964af2c3da4cf7c8ab/LICENSE). Gemma 3 270M is Google's
+model, released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms); whoever runs `scripts/m10-setup.sh`
+is bound by them. Llama 3.2 1B is Meta's model, released under Meta's Llama 3.2 Community License Agreement; whoever
+runs `scripts/m30-setup.sh` is bound by it. Naming a model says which model was run; it suggests no endorsement by its
+maker.
 
 ## Licence
 
-The code is licensed under either of the Apache License, Version 2.0 or the MIT license, at your option
-(`LICENSE-APACHE`, `LICENSE-MIT`). The model keeps its own terms.
-
-## A later release
-
-A change to build B's guest, or to the crates it is built from (`crates/tensor/model`, `crates/tensor/full`,
-`crates/tensor/verify`), changes its key, and this proof is then refused by the verifier of `main`
-(`REFUSED program`). It still verifies at its tag. A release after such a change needs a new proof, which needs a
-GPU: a stated cost in GPU-hours and a decision first.
+Apache License, Version 2.0 or MIT, at your option (`LICENSE-APACHE`, `LICENSE-MIT`). The models keep their own
+terms.
