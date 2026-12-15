@@ -39,6 +39,10 @@
 //!                                                  (cuda: the feature cuda, a card)
 //! tensor card-sp1-verify WEIGHTS CLAIM PROOF SP1PROOF
 //!                                                  SP1 6.10.0's verifier on that compressed proof, and its public values
+//! tensor card-session WEIGHTS PIECE OUTDIR cuda|cpu REQUEST...
+//!                                                  the requests of a session in one process: the weights, R, SP1's client
+//!                                                  and key set up once, then each request's tensor proof and SP1's proof,
+//!                                                  OUTDIR/K.proof, K.claim and K.sp1, each written as soon as it is made
 //! ```
 //!
 //! Each figure is printed on a line that starts `RESULT`, which the exit test copies into its record.
@@ -63,7 +67,7 @@ const STAGES: [&str; 8] =
 
 fn usage() -> ExitCode {
     eprintln!(
-        "usage: tensor root WEIGHTS | data WEIGHTS TOKENS SEQUENCE LOG_T OUT | prove SLICE PROOF | program | guest R PROOF | units | tamper SLICE | block-root WEIGHTS L | block-prove WEIGHTS REQUEST L LOG_T PROOF | block-sizes | block-program | block-guest WEIGHTS R PROOF | block-tamper WEIGHTS REQUEST L LOG_T | model-root WEIGHTS | model-prove WEIGHTS REQUEST PIECE PROOF CLAIM [STORE] | model-witness WEIGHTS REQUEST | model-memory WEIGHTS REQUEST PIECE [STORE] | model-sizes | model-program | model-guest WEIGHTS CLAIM PROOF | model-tamper WEIGHTS REQUEST PIECE | model-request WEIGHTS TOKENS ID PROMPT NEW | card-prove WEIGHTS REQUEST PIECE PROOF CLAIM [host|card] [profile] [single] | card-sp1-prove WEIGHTS CLAIM PROOF OUT cuda|cpu | card-sp1-verify WEIGHTS CLAIM PROOF SP1PROOF (the last three with the feature card-host)"
+        "usage: tensor root WEIGHTS | data WEIGHTS TOKENS SEQUENCE LOG_T OUT | prove SLICE PROOF | program | guest R PROOF | units | tamper SLICE | block-root WEIGHTS L | block-prove WEIGHTS REQUEST L LOG_T PROOF | block-sizes | block-program | block-guest WEIGHTS R PROOF | block-tamper WEIGHTS REQUEST L LOG_T | model-root WEIGHTS | model-prove WEIGHTS REQUEST PIECE PROOF CLAIM [STORE] | model-witness WEIGHTS REQUEST | model-memory WEIGHTS REQUEST PIECE [STORE] | model-sizes | model-program | model-guest WEIGHTS CLAIM PROOF | model-tamper WEIGHTS REQUEST PIECE | model-request WEIGHTS TOKENS ID PROMPT NEW | card-prove WEIGHTS REQUEST PIECE PROOF CLAIM [host|card] [profile] [single] | card-sp1-prove WEIGHTS CLAIM PROOF OUT cuda|cpu | card-sp1-verify WEIGHTS CLAIM PROOF SP1PROOF | card-session WEIGHTS PIECE OUTDIR cuda|cpu REQUEST... (the last four with the feature card-host)"
     );
     ExitCode::from(2)
 }
@@ -124,6 +128,10 @@ async fn main() -> ExitCode {
         ["card-sp1-prove", weights, claim, proof, out, backend] => tensor_host::card::sp1_prove(weights, claim, proof, out, backend).await,
         #[cfg(feature = "card-host")]
         ["card-sp1-verify", weights, claim, proof, sp1] => tensor_host::card::sp1_verify(weights, claim, proof, sp1).await,
+        #[cfg(feature = "card-host")]
+        ["card-session", weights, piece, outdir, backend, requests @ ..] => {
+            tensor_host::card::session_cmd(weights, piece, outdir, backend, requests).await
+        }
         _ => return usage(),
     };
     match result {

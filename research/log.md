@@ -4180,3 +4180,29 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
   stage 3 since this day, and the headings and file names stay. No figure changed.
 - **Size after the three changes**, cloc 2.08 (`cloc --vcs=git`): Rust 44,246, Python 27,777, shell 4,107, CUDA
   3,363, C/C++ headers 459, C++ 407, Markdown 81,409. Files tracked by git: 752, against 815 at `cc8f146`.
+
+## 15 Dec 2026: one command for a session of requests, and the replies written in parallel
+
+- **`tensor card-session WEIGHTS PIECE OUTDIR cuda|cpu REQUEST...`** (`crates/tensor-host/src/card.rs`,
+  `INTEGRATION.md`, "A session of requests"). It loads the description, the weights file, `R`'s values and the saved
+  `R` once, warms the card once, starts SP1's prover and sets up the key once, then proves the requests one after
+  another: each tensor proof with the same function as `card-prove` (`prove_request`), each SP1 proof with the same
+  function as `card-sp1-prove` (`sp1_one`), each file written under a temporary name and renamed, and the line
+  `card_session_request index=K` after request K's three files. `card-prove` and `card-sp1-prove` stay, and write
+  their files the same way. Nothing under the guests' crates changed: the recorded program is the same file
+  (`tests/program.rs`).
+- **Held on the laptop** (measured, Apple M-series, 14 cores, 24 GB, the host's build of the card's passes):
+  - GPT-2 124M, `tests/requests/gpt2-16x16.txt` at a piece of 2^22: the session's tensor proof and claim are the same
+    bytes as `card-prove`'s (SHA-256 of the proof `09cd887f21a573680a3eb41bb311ce36b090873e65579221677e9e5ff08bf4ce`),
+    `R` read from the saved tree, `96361072…7777`. SP1's CPU prover did not fit in 24 GB for this guest: the process
+    was stopped by the system, in the session and alone, so GPT-2's SP1 step was not run here.
+  - synth-b, three requests of 8 + 8 tokens, `tests/session.rs` (ignored by default): each tensor proof and claim of
+    the session equal to `card-prove`'s, and each of the six SP1 proofs (three of the session, three of
+    `card-sp1-prove`) accepted by `card-sp1-verify` with the claim, `C` and the description's SHA-256 as public
+    values; 2,622 s with one SP1 worker of each kind, 16.6 GB resident. With SP1's default workers it was stopped
+    for memory.
+- **Writing a session's replies in parallel** (`INTEGRATION.md`, "Writing the replies"). Five replies of 512 tokens
+  to five prompts of 512 tokens with GPT-2 124M, `tensor model-request`, written one after another and then all five
+  at once: equal byte for byte, 29 s and 5 s on the laptop (measured, one run). The five are also equal, but for the
+  comment line that names the token file's path, to the replies a rented H200 wrote to the same prompts with the same
+  weights file on 14 Dec 2026.

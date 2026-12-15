@@ -39,6 +39,11 @@ program of 9 Dec 2026, and the entries from 11 Dec 2026 stood under "Not release
   costed at milestone M13, never built. Stage 4 is the next goal (`plan/ROADMAP.md`, "Now"): 1,000x for GPT-2 124M's
   full request; about 100 models through the general prover, Llama 3.1 8B first; a test environment in one
   container image, a proposal; and larger models.
+- **A session of requests in one process** (15 Dec 2026; `INTEGRATION.md`). `tensor card-session` loads the
+  weights file and `R` once, starts SP1's prover and sets up its key once, then makes each request's tensor proof and
+  SP1's proof and writes each file as soon as it is made. Its tensor proofs are those of `card-prove`, byte for byte;
+  `card-prove` and `card-sp1-prove` stay. `INTEGRATION.md` also says how we write a session's replies: one
+  `tensor model-request` process for each reply, at the same time, up to the host's cores.
 - **A cleaner `main`** (14 Dec 2026). What only the first design's finished milestones used, its spikes, M12's patch
   to SP1's GPU server and 27 scripts, was moved off `main`, never lost: every file is at commit `cc8f146`
   (`research/log.md`, 14 Dec 2026). The first design's two proofs of `v0.1.0` verify with

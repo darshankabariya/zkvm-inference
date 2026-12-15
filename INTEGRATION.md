@@ -71,6 +71,30 @@ tensor card-prove out/gpt2-int.bin request.txt 28 full.proof full.claim      # t
 tensor card-sp1-prove out/gpt2-int.bin full.claim full.proof full.sp1 cuda  # SP1's compressed proof of the guest's run
 ```
 
+**A session of requests, in one process** (since 15 Dec 2026), with the same build:
+
+```
+tensor card-session out/gpt2-int.bin 28 proofs cuda request-0.txt request-1.txt request-2.txt
+```
+
+It loads the weights file, `R`'s values and the saved `R` once, starts SP1's prover and sets up its key once, then
+proves the requests one after another: for request K, the tensor proof and the claim (`proofs/K.proof`,
+`proofs/K.claim`) as `card-prove` makes them, from the same functions, then SP1's proof (`proofs/K.sp1`) as
+`card-sp1-prove` makes it. Each file is written under a temporary name and renamed, as soon as it is made, and the
+line `RESULT card_session_request index=K ...` follows the three files of request K, so a caller can release each
+proof while the next is made. The lines of each request are those of the two commands; its `commit_R_s`,
+`R_values_s` and `setup_s` are 0, because that work is done once, on the line `card_session_setup`. The tensor
+proofs are the same bytes as `card-prove`'s: held on the laptop with the host's build of the passes, for GPT-2 124M
+on a request of 16 + 16 tokens, and with SP1's CPU prover as well for a small synthetic model
+(`crates/tensor-host/tests/session.rs`; [`research/log.md`](research/log.md), 15 Dec 2026). `card-prove` and `card-sp1-prove` stay as they are.
+
+**Writing the replies.** `tensor model-request` writes one request's reply with the integer model on one core. For
+a session, this is how we write the replies: one `model-request` process for each reply, all at the same time, as
+many at a time as the host has cores, then the proofs. Each reply is the same bytes whether it is written alone or
+beside others: the integer model has no floating point and each process reads only its own prompt. The laptop wrote
+five replies of 512 tokens both ways, and they were equal byte for byte ([`research/log.md`](research/log.md), 15 Dec
+2026).
+
 The tensor proof, 6,295,904 bytes for this request, stays with the prover; `full.sp1` is what a user gets. On CPUs
 alone, `tensor model-prove` makes the same tensor proof at the same piece: the card's passes are held to it word for
 word. The laptop proved GPT-2 124M's full request that way at a piece of 2^25
