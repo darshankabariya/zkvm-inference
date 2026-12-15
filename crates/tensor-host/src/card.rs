@@ -23,11 +23,12 @@
 use std::time::Instant;
 
 use sha2::{Digest as _, Sha256};
-use sp1_sdk::{Elf, HashableKey as _, ProveRequest, Prover, ProverClient, ProvingKey as _, SP1ProofWithPublicValues};
+use sp1_sdk::{HashableKey as _, ProveRequest, Prover, ProverClient, ProvingKey as _, SP1ProofWithPublicValues};
 use tensor_card::engine::{CardEngine, Lay};
 use tensor_model::circuit::others;
 use tensor_model::claim::Claim;
 use tensor_model::verify::verify_described;
+use tensor_model_prove::commit::Com;
 use tensor_model_prove::prover::{prove_with, Params, PHASES};
 use tensor_model_prove::rotary as rot_w;
 use tensor_model_prove::witness::{prepare_with, Prepared, RData, Statement};
@@ -81,30 +82,74 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
     let start = Instant::now();
     let rd = int.r_data(&w, &desc)?;
     let r_values = start.elapsed().as_secs_f64();
-    // The trees with SP1's permutation applied to several states in one call where the build's field has a packed
-    // form (milestone M26); `single` as an option keeps them a state at a time, as M20 to M25 made them.
-    let mut eng = if packed { CardEngine::with(t, lay).trees_with(crate::native_many) } else { CardEngine::with(t, lay) };
+    let mut eng = engine(t, lay, packed);
     // The card's first call sets up its context, which is neither the witness nor proving: made before the clock
     // starts.
     tensor_card::warm(t);
     tensor_card::profile::reset();
     tensor_card::engine::bufs_reset();
     let run = Run { weights, bytes: w.bytes, out, claim_out, piece, threads, which, lay, timed, packed, card, r_values };
+    // `R`'s commitment is read or made after the witness, as M20 to M34 timed it.
+    let mut r = None;
+    prove_request(&run, int, &q, &desc, &rd, &mut r, &mut eng).map(|_| ())
+}
+
+/// The engine of the card's passes. The trees with SP1's permutation applied to several states in one call where
+/// the build's field has a packed form (milestone M26); `packed` false keeps them a state at a time, as M20 to M25
+/// made them.
+fn engine(t: &'static tensor_card::Table, lay: Lay, packed: bool) -> CardEngine {
+    if packed {
+        CardEngine::with(t, lay).trees_with(crate::native_many)
+    } else {
+        CardEngine::with(t, lay)
+    }
+}
+
+/// `R`'s commitment and where it came from (`saved` beside the weights file, or `made` in memory).
+struct RCom {
+    com: Com,
+    from: &'static str,
+}
+
+/// What a proved request leaves besides its files: the tensor proof's bytes and the claim's.
+struct Made {
+    proof: Vec<u8>,
+    claim: Vec<u8>,
+}
+
+/// One request: its witness with the card's passes, then [`prove_prepared`]. `r` is `R`'s commitment if it is
+/// already held; else it is read or made after the witness and kept there.
+fn prove_request(
+    run: &Run,
+    int: &'static Int<'static>,
+    q: &Request,
+    desc: &[u8],
+    rd: &RData,
+    r: &mut Option<RCom>,
+    eng: &mut CardEngine,
+) -> Result<Made, String> {
     let start = Instant::now();
     match int {
         Int::Gpt2(m) => {
-            let p = prepare_with(m, &rd, &q.prompt, &q.reply, None, &mut eng)?;
-            prove_prepared(&run, &q, &desc, &rd, &p, start.elapsed().as_secs_f64(), &mut eng)
+            let p = prepare_with(m, rd, &q.prompt, &q.reply, None, eng)?;
+            prove_prepared(run, q, desc, rd, &p, start.elapsed().as_secs_f64(), r, eng)
         }
         Int::Gemma3(m) => {
-            let p = rot_w::prepare_with(m, &rd, &q.prompt, &q.reply, None, &mut eng)?;
-            prove_prepared(&run, &q, &desc, &rd, &p, start.elapsed().as_secs_f64(), &mut eng)
+            let p = rot_w::prepare_with(m, rd, &q.prompt, &q.reply, None, eng)?;
+            prove_prepared(run, q, desc, rd, &p, start.elapsed().as_secs_f64(), r, eng)
         }
         Int::Llama3(m) => {
-            let p = rot_w::prepare_llama_with(m, &rd, &q.prompt, &q.reply, None, &mut eng)?;
-            prove_prepared(&run, &q, &desc, &rd, &p, start.elapsed().as_secs_f64(), &mut eng)
+            let p = rot_w::prepare_llama_with(m, rd, &q.prompt, &q.reply, None, eng)?;
+            prove_prepared(run, q, desc, rd, &p, start.elapsed().as_secs_f64(), r, eng)
         }
     }
+}
+
+/// Writes `bytes` to `path` under a temporary name in the same folder, then renames it: a reader never sees a part.
+fn write_whole(path: &str, bytes: &[u8]) -> Result<(), String> {
+    let tmp = format!("{path}.tmp");
+    std::fs::write(&tmp, bytes).map_err(|e| format!("{tmp}: {e}"))?;
+    std::fs::rename(&tmp, path).map_err(|e| format!("{path}: {e}"))
 }
 
 /// What [`prove_cmd`] was given and found before the witness.
@@ -124,24 +169,38 @@ struct Run<'a> {
 }
 
 /// [`prove_cmd`] after the witness, of either template.
-fn prove_prepared<M: Statement>(run: &Run, q: &Request, desc: &[u8], rd: &RData, p: &Prepared<M>, witness: f64, eng: &mut CardEngine) -> Result<(), String> {
+#[allow(clippy::too_many_arguments)]
+fn prove_prepared<M: Statement>(
+    run: &Run,
+    q: &Request,
+    desc: &[u8],
+    rd: &RData,
+    p: &Prepared<M>,
+    witness: f64,
+    held: &mut Option<RCom>,
+    eng: &mut CardEngine,
+) -> Result<Made, String> {
     let (piece, threads, which, lay, timed, packed, r_values) = (run.piece, run.threads, run.which, run.lay, run.timed, run.packed, run.r_values);
     let circ = p.tm.circuit();
     let shapes = circ.shapes();
     let args = circ.args(&shapes, piece).ok_or_else(|| format!("a piece of 2^{piece} is below a lookup's leaves"))?;
     let cuts: usize = others(&args, circ.domains.len()).iter().map(|o| o.len()).sum();
     let start = Instant::now();
-    let (rcom, r_from) = r_for(run.weights, run.bytes, rd)?;
+    if held.is_none() {
+        let (com, from) = r_for(run.weights, run.bytes, rd)?;
+        *held = Some(RCom { com, from });
+    }
     let commit_r_s = start.elapsed().as_secs_f64();
+    let RCom { com: rcom, from: r_from } = held.as_ref().expect("R's commitment is held");
     let r = rcom.root();
     let start = Instant::now();
-    let proof = prove_with::<Native, CardEngine>(p, rd, &rcom, &r, &Params::new(piece), eng);
+    let proof = prove_with::<Native, CardEngine>(p, rd, rcom, &r, &Params::new(piece), eng);
     let proving = start.elapsed().as_secs_f64();
     let rss = peak_rss_bytes();
     let proof_bytes = proof.bytes();
-    std::fs::write(run.out, &proof_bytes).map_err(|e| format!("{}: {e}", run.out))?;
+    write_whole(run.out, &proof_bytes)?;
     let claim = Claim::one(digest_bytes(&r), p.tm.semantics(), &q.prompt, &q.reply).encode();
-    std::fs::write(run.claim_out, &claim).map_err(|e| format!("{}: {e}", run.claim_out))?;
+    write_whole(run.claim_out, &claim)?;
     let (w, tail) = words(&proof_bytes);
     let start = Instant::now();
     let v = verify_described::<Native>(desc, &claim, &w, tail, Stage::Full).ok_or("the verifier returned no result")?;
@@ -199,7 +258,7 @@ fn prove_prepared<M: Statement>(run: &Run, q: &Request, desc: &[u8], rd: &RData,
         claim.len(),
         hex(&Sha256::digest(&claim))
     );
-    Ok(())
+    Ok(Made { proof: proof_bytes, claim })
 }
 
 /// `tensor card-sp1-prove WEIGHTS CLAIM PROOF OUT [cuda|cpu]`: SP1's compressed proof of the whole request's
@@ -210,29 +269,68 @@ pub async fn sp1_prove(weights: &str, claim_path: &str, path: &str, out: &str, b
     described_file(weights, &desc)?;
     let claim = read(claim_path)?;
     let proof = read(path)?;
-    let input = stdin(7, &desc, &claim, &proof);
     let start = Instant::now();
-    let (proved, setup_s, prove_s) = match backend {
+    match backend {
         #[cfg(feature = "cuda")]
         "cuda" => {
             let client = ProverClient::builder().cuda().build().await;
             let built = start.elapsed().as_secs_f64();
-            let (p, a, b) = prove_on(&client, MODEL_ELF, input).await?;
+            let (pk, setup_s) = setup_on(&client).await?;
             println!("RESULT card_sp1_client backend=cuda client_s={built:.3}");
-            (p, a, b)
+            sp1_one(&client, &pk, backend, setup_s, &desc, &claim, &proof, out).await
         }
         "cpu" => {
             let client = ProverClient::builder().cpu().build().await;
             let built = start.elapsed().as_secs_f64();
-            let (p, a, b) = prove_on(&client, MODEL_ELF, input).await?;
+            let (pk, setup_s) = setup_on(&client).await?;
             println!("RESULT card_sp1_client backend=cpu client_s={built:.3}");
-            (p, a, b)
+            sp1_one(&client, &pk, backend, setup_s, &desc, &claim, &proof, out).await
         }
-        other => return Err(format!("the prover {other}: this build has cpu{}", if cfg!(feature = "cuda") { " and cuda" } else { "" })),
-    };
-    proved.save(out).map_err(|e| format!("{out}: {e}"))?;
+        other => Err(no_backend(other)),
+    }
+}
+
+fn no_backend(other: &str) -> String {
+    format!("the prover {other}: this build has cpu{}", if cfg!(feature = "cuda") { " and cuda" } else { "" })
+}
+
+/// The description `desc` is of the weights file's model (milestone M32: any of the three; the file is mapped,
+/// never read whole).
+fn described_file(weights: &str, desc: &[u8]) -> Result<(), String> {
+    let w = weights_of(weights)?;
+    int_of(w.bytes)?.sizes_of(desc).map(|_| ())
+}
+
+/// SP1's proving key of the whole request's guest, and the seconds its set-up took.
+async fn setup_on<P: Prover>(client: &P) -> Result<(P::ProvingKey, f64), String> {
+    let start = Instant::now();
+    let pk = client.setup(MODEL_ELF).await.map_err(|e| format!("setting up the key: {e}"))?;
+    Ok((pk, start.elapsed().as_secs_f64()))
+}
+
+/// SP1's compressed proof of the guest's run on one tensor proof and its claim, saved to `out` under a temporary
+/// name and then renamed, and its line `card_sp1_prove`; an error if its public values are not the claim, `C` and
+/// the description's SHA-256. `setup_s` is the key's set-up as this call's line reports it.
+#[allow(clippy::too_many_arguments)]
+async fn sp1_one<P: Prover>(
+    client: &P,
+    pk: &P::ProvingKey,
+    backend: &str,
+    setup_s: f64,
+    desc: &[u8],
+    claim: &[u8],
+    proof: &[u8],
+    out: &str,
+) -> Result<(), String> {
+    let input = stdin(7, desc, claim, proof);
+    let start = Instant::now();
+    let proved = client.prove(pk, input).compressed().await.map_err(|e| format!("proving: {e}"))?;
+    let prove_s = start.elapsed().as_secs_f64();
+    let tmp = format!("{out}.tmp");
+    proved.save(&tmp).map_err(|e| format!("{tmp}: {e}"))?;
+    std::fs::rename(&tmp, out).map_err(|e| format!("{out}: {e}"))?;
     let file = read(out)?;
-    let want = public_values(&claim, &c_of(&proof)?, &desc);
+    let want = public_values(claim, &c_of(proof)?, desc);
     let equal = proved.public_values.to_vec() == want;
     println!(
         "RESULT card_sp1_prove backend={backend} kind=compressed setup_s={setup_s:.3} prove_s={prove_s:.3} proof_bytes={} proof_sha256={} public_values_bytes={} public_values_equal_claim_C_description={}",
@@ -247,21 +345,125 @@ pub async fn sp1_prove(weights: &str, claim_path: &str, path: &str, out: &str, b
     Ok(())
 }
 
-/// The description `desc` is of the weights file's model (milestone M32: any of the three; the file is mapped,
-/// never read whole).
-fn described_file(weights: &str, desc: &[u8]) -> Result<(), String> {
+/// `tensor card-session WEIGHTS PIECE OUTDIR cuda|cpu REQUEST...`: the requests of a session proved one after
+/// another in one process. Once: the description, the weights file, `R`'s values and `R`'s commitment (the one
+/// `tensor model-root` saved beside the file, else made), the card's context, SP1's client and the key's set-up.
+/// Then for each request, in order, numbered from 0: the tensor proof with the card's passes, as `card-prove`
+/// makes it (the same function, the same bytes), and SP1's compressed proof, as `card-sp1-prove` makes it. The
+/// files are `OUTDIR/K.proof`, `OUTDIR/K.claim` and `OUTDIR/K.sp1`, each written under a temporary name and
+/// renamed, and written as soon as each is made: the line `card_session_request` for request K follows its three
+/// files. The lines of each request are those of `card-prove` and `card-sp1-prove`; a request's `commit_R_s`,
+/// `R_values_s` and `setup_s` are 0 (done once, on the line `card_session_setup`). A failed request stops the
+/// session with an error; the files of the requests before it stay.
+pub async fn session_cmd(weights: &str, piece: &str, outdir: &str, backend: &str, requests: &[&str]) -> Result<(), String> {
+    let session = Instant::now();
+    if requests.is_empty() {
+        return Err("card-session: no request".into());
+    }
+    let piece = piece_of(piece)?;
+    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
+    let (t, which) = table();
+    let card = tensor_card::info();
+    let start = Instant::now();
+    let desc = description()?;
     let w = weights_of(weights)?;
-    int_of(w.bytes)?.sizes_of(desc).map(|_| ())
+    let int = int_static(&w)?;
+    int.sizes_of(&desc)?;
+    let load_s = start.elapsed().as_secs_f64();
+    let start = Instant::now();
+    let rd = int.r_data(&w, &desc)?;
+    let r_values_s = start.elapsed().as_secs_f64();
+    let start = Instant::now();
+    let (com, from) = r_for(weights, w.bytes, &rd)?;
+    let commit_r_s = start.elapsed().as_secs_f64();
+    tensor_card::warm(t);
+    std::fs::create_dir_all(outdir).map_err(|e| format!("{outdir}: {e}"))?;
+    let s = Session { weights, bytes: w.bytes, int, desc, rd, r: Some(RCom { com, from }), piece, threads, which, card, outdir, requests };
+    let loaded = [("load_s", load_s), ("R_values_s", r_values_s), ("commit_R_s", commit_r_s)];
+    let start = Instant::now();
+    match backend {
+        #[cfg(feature = "cuda")]
+        "cuda" => {
+            let client = ProverClient::builder().cuda().build().await;
+            session_on(&client, backend, start.elapsed().as_secs_f64(), loaded, s, session).await
+        }
+        "cpu" => {
+            let client = ProverClient::builder().cpu().build().await;
+            session_on(&client, backend, start.elapsed().as_secs_f64(), loaded, s, session).await
+        }
+        other => Err(no_backend(other)),
+    }
 }
 
-async fn prove_on<P: Prover>(client: &P, elf: Elf, input: sp1_sdk::SP1Stdin) -> Result<(SP1ProofWithPublicValues, f64, f64), String> {
-    let start = Instant::now();
-    let pk = client.setup(elf).await.map_err(|e| format!("setting up the key: {e}"))?;
-    let setup = start.elapsed().as_secs_f64();
-    let start = Instant::now();
-    let proof = client.prove(&pk, input).compressed().await.map_err(|e| format!("proving: {e}"))?;
-    let prove = start.elapsed().as_secs_f64();
-    Ok((proof, setup, prove))
+/// What [`session_cmd`] loads once.
+struct Session<'a> {
+    weights: &'a str,
+    bytes: &'static [u8],
+    int: &'static Int<'static>,
+    desc: Vec<u8>,
+    rd: RData,
+    r: Option<RCom>,
+    piece: u32,
+    threads: usize,
+    which: &'static str,
+    card: (String, u64),
+    outdir: &'a str,
+    requests: &'a [&'a str],
+}
+
+/// [`session_cmd`] once SP1's client is built.
+async fn session_on<P: Prover>(client: &P, backend: &str, client_s: f64, loaded: [(&str, f64); 3], mut s: Session<'_>, session: Instant) -> Result<(), String> {
+    let (pk, sp1_setup_s) = setup_on(client).await?;
+    println!("RESULT card_sp1_client backend={backend} client_s={client_s:.3}");
+    let setup_s = session.elapsed().as_secs_f64();
+    println!(
+        "RESULT card_session_setup backend={backend} requests={} piece={} table={} states_a_call={} {} client_s={client_s:.3} sp1_setup_s={sp1_setup_s:.3} setup_s={setup_s:.3} R_from={} R={}",
+        s.requests.len(),
+        s.piece,
+        s.which,
+        crate::native_width(),
+        loaded.iter().map(|(k, v)| format!("{k}={v:.3}")).collect::<Vec<_>>().join(" "),
+        s.r.as_ref().map_or("", |r| r.from),
+        hex(&digest_bytes(&s.r.as_ref().expect("R's commitment is held").com.root())),
+    );
+    let requests = s.requests;
+    for (k, path) in requests.iter().enumerate() {
+        let started = Instant::now();
+        let (out, claim_out, sp1_out) = (format!("{}/{k}.proof", s.outdir), format!("{}/{k}.claim", s.outdir), format!("{}/{k}.sp1", s.outdir));
+        let made = tokio::task::block_in_place(|| -> Result<Made, String> {
+            let q = checked_request(s.bytes, path)?;
+            let t = s.int;
+            let mut eng = engine(table().0, Lay::Card, true);
+            tensor_card::profile::reset();
+            tensor_card::engine::bufs_reset();
+            let run = Run {
+                weights: s.weights,
+                bytes: s.bytes,
+                out: &out,
+                claim_out: &claim_out,
+                piece: s.piece,
+                threads: s.threads,
+                which: s.which,
+                lay: Lay::Card,
+                timed: false,
+                packed: true,
+                card: s.card.clone(),
+                r_values: 0.0,
+            };
+            prove_request(&run, t, &q, &s.desc, &s.rd, &mut s.r, &mut eng)
+        })
+        .map_err(|e| format!("request {k} ({path}): {e}"))?;
+        let tensor_s = started.elapsed().as_secs_f64();
+        let start = Instant::now();
+        sp1_one(client, &pk, backend, 0.0, &s.desc, &made.claim, &made.proof, &sp1_out).await.map_err(|e| format!("request {k} ({path}): {e}"))?;
+        let sp1_s = start.elapsed().as_secs_f64();
+        println!(
+            "RESULT card_session_request index={k} request={path} tensor_s={tensor_s:.3} sp1_s={sp1_s:.3} seconds={:.3} proof={out} claim={claim_out} sp1_proof={sp1_out}",
+            started.elapsed().as_secs_f64()
+        );
+    }
+    println!("RESULT card_session backend={backend} requests={} setup_s={setup_s:.3} seconds={:.3}", requests.len(), session.elapsed().as_secs_f64());
+    Ok(())
 }
 
 /// `tensor card-sp1-verify WEIGHTS CLAIM PROOF SP1PROOF`: SP1 6.10.0's verifier on SP1's compressed proof, against

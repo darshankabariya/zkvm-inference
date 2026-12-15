@@ -102,7 +102,8 @@ scripts/test-all.sh --quick        # every test that needs no downloaded model a
 
 `scripts/m1-setup.sh` without the option also downloads GPT-2 124M and converts it, for the whole suite
 (`scripts/test-all.sh`). [`BUILDING.md`](BUILDING.md) maps the repository, and says how each figure is reproduced
-and how a request is proved on a rented GPU.
+and how a request is proved on a rented GPU; [`INTEGRATION.md`](INTEGRATION.md) gives the commands, among them
+`tensor card-session`, which proves a session of requests in one process.
 
 ## Roadmap
 
