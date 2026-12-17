@@ -19,7 +19,7 @@ use rayon::prelude::*;
 use tensor_full::block::prod;
 use tensor_full::circuit::Table;
 use tensor_full::small::{shift_row, split};
-use tensor_model::circuit::{Bx, Circuit, Col, SegSpec};
+use tensor_model::circuit::{Bx, Circuit, Col, Opd, Ref, SegSpec};
 use tensor_model::desc::{digest, Desc};
 use tensor_model::gpt2::{bd, model, weights_circuit, Dims, Model, Sizes, WAt};
 use tensor_model::kinds::Kind;
@@ -388,7 +388,8 @@ pub struct Prepared<M = Model> {
     pub exceptions: usize,
     pub used_rows: [usize; 5],
     /// The time of each part of [`prepare_in`] (milestone M20): crates/model's forward pass, the cells and the
-    /// products' outputs, the uses of the tables' rows, the table of exceptions.
+    /// products' outputs, the uses of the tables' rows, the table of exceptions. Where an engine made the parts
+    /// (milestone M36) there is no forward pass, and the second says so.
     pub times: Vec<(&'static str, std::time::Duration)>,
     /// The time of each part of the cells and the products' outputs (milestone M26): the embedding, each block,
     /// the head. In memory the parts run at once, so each time is that part's from its start to its end beside
@@ -596,7 +597,7 @@ pub(crate) enum Done {
 /// block l's domains and its column of the rows' largest scores part 1 + l, every other domain but the
 /// exceptions' the head's (the last part). The exceptions' columns and the counts are written after the parts.
 /// A segment holds one column's box (`tensor_model::gpt2`), so no segment is written by two parts.
-fn owners(tm: &Model, parts: usize) -> Vec<Option<usize>> {
+pub fn owners(tm: &Model, parts: usize) -> Vec<Option<usize>> {
     let circ = &tm.circuit;
     let mut owner: Vec<Option<usize>> = vec![None; circ.segs.len()];
     let mut own = |c: usize, part: usize| {
@@ -640,6 +641,43 @@ pub trait Counter {
     }
     /// The segments `segs` of the cells were written again, some with another length.
     fn rewritten(&mut self, _cells: &Store, _segs: &[usize]) {}
+    /// The parts of GPT-2's witness made by an engine (milestone M36): every cell but the exceptions' and the counts',
+    /// and the products' outputs, for `tokens` and the `reply` they end in; `None` where the engine makes none, and this
+    /// crate does. An engine keeps the segments and gives a store of those the host reads ([`Store::absent`]).
+    fn parts(&mut self, _im: &IntModel, _tm: &Model, _tokens: &[u32], _reply: &[u32]) -> Option<Result<Made, String>> {
+        None
+    }
+    /// What the engine made by [`Counter::parts`] does not hold, for the reason given: it lets it go, and this crate
+    /// makes the witness from the start, which says what is wrong with the request if anything is.
+    fn refused(&mut self, _why: String) {}
+}
+
+/// What an engine's [`Counter::parts`] gives.
+pub struct Made {
+    /// The segments of the cells and the products' outputs: those the host reads, the others absent.
+    pub cells: Store,
+    pub ys: Store,
+    /// The logits of the positions before each reply token, `R` rows of `vocab`.
+    pub logits: Vec<i32>,
+    /// The time of the embedding, of each block and of the head.
+    pub times: Vec<std::time::Duration>,
+}
+
+/// The segments of the cells that the host reads of a proof whose other passes are an engine's (milestone M36): the
+/// products' operands ([`crate::product`]), the tables' counts and exceptions, and every segment of fewer than `small`
+/// entries.
+pub fn host_segments(circ: &Circuit<Kind>, small: usize) -> Vec<bool> {
+    let mut here: Vec<bool> = circ.segs.iter().map(|s| 1usize << s.log < small).collect();
+    let operands = circ.products.iter().flat_map(|p| [&p.a, &p.b]).flat_map(|o| match o {
+        Opd::Cols { parts, .. } => parts.iter().filter_map(|&(r, _)| if let Ref::C(c) = r { Some(c) } else { None }).collect::<Vec<usize>>(),
+        Opd::Pub { .. } => Vec::new(),
+    });
+    for c in operands.chain(circ.sides.counts).chain(circ.sides.exc) {
+        for b in &circ.ccols[c].boxes {
+            here[b.seg] = true;
+        }
+    }
+    here
 }
 
 /// This crate's own count.
@@ -822,7 +860,7 @@ pub(crate) fn finish<M: Statement>(
     assert_eq!(tm.circuit().segs.len(), cells.len());
     let mut rewrite: Vec<usize> = Vec::new();
     for (k, spec) in tm.circuit().segs.iter().enumerate() {
-        if cells.seg(k).len() != 1usize << spec.log {
+        if cells.seg_len(k) != 1usize << spec.log {
             cells.put(k, zeros(1usize << spec.log));
             rewrite.push(k);
         }
@@ -870,16 +908,48 @@ pub fn prepare_with(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], di
     let tn = pn + rn;
     let mut tokens = prompt.to_vec();
     tokens.extend_from_slice(reply);
+    let dims0 = Dims { log_t: tn.trailing_zeros(), log_r: rn.trailing_zeros(), log_e: 0 };
+    let tm0 = model(s, dims0);
+    let circ = &tm0.circuit;
+    let locs: Vec<Locator> = circ.ccols.iter().map(Locator::new).collect();
+    let name = |part: usize| if part == 0 { "the embedding".to_string() } else if part <= s.n_layer { format!("block {}", part - 1) } else { "the head".to_string() };
+    // The uses of each table's rows and the exceptions, from every domain but the exceptions', once the parts are there.
+    let pubs = Publics { input: &tokens, reply };
+    let tables = tables_of(im);
+    let again = |log_e: u32| model(s, Dims { log_e, ..dims0 });
+    let ready = |f: Finished<Model>, logits: Vec<i32>, part_times: Vec<std::time::Duration>, laps: Laps| Prepared {
+        tm: f.tm,
+        cells: f.cells,
+        locs: f.locs,
+        y: f.ys,
+        prompt: prompt.to_vec(),
+        reply: reply.to_vec(),
+        logits,
+        exceptions: f.exceptions,
+        used_rows: f.used_rows,
+        times: laps.times,
+        parts: part_times.into_iter().enumerate().map(|(k, d)| (name(k), d)).collect(),
+    };
+    // An engine's parts (milestone M36), held to the statement by its count of every domain, which runs every relation;
+    // not compared with crates/model's forward pass, which is not run.
+    let mut laps = Laps::new();
+    if let Some(made) = counter.parts(im, &tm0, &tokens, reply) {
+        let ended = made.and_then(|m| {
+            laps.lap("the cells and the products' outputs, by the engine");
+            let f = finish(&tm0, &again, m.cells, m.ys, &locs, rd, &pubs, &tables, counter, &mut laps)?;
+            Ok((f, m.logits, m.times))
+        });
+        match ended {
+            Ok((f, logits, times)) => return Ok(ready(f, logits, times, laps)),
+            Err(why) => counter.refused(why),
+        }
+    }
     let mut laps = Laps::new();
     let mut st = im.start();
     let mut obs = Stages::default();
     let all = im.extend(&mut st, &tokens, Logits::All, &mut Rows, &mut obs).map_err(|e| format!("the forward pass: {e:?}"))?;
     laps.lap("the forward pass of crates/model");
-    let dims0 = Dims { log_t: tn.trailing_zeros(), log_r: rn.trailing_zeros(), log_e: 0 };
-    let tm0 = model(s, dims0);
-    let circ = &tm0.circuit;
     let (mut cells, mut ys) = stores(circ, dir)?;
-    let locs: Vec<Locator> = circ.ccols.iter().map(Locator::new).collect();
     let names: Vec<&'static str> = circ.ccols.iter().map(|c| c.name).collect();
     // The witness's parts: the embedding (0), block l (1 + l), the head (the last). Each starts from crates/model's
     // residual stream before it and writes the columns of its own domains; its outputs are compared with
@@ -929,26 +999,8 @@ pub fn prepare_with(im: &IntModel, rd: &RData, prompt: &[u32], reply: &[u32], di
     }
     laps.lap("the cells and the products' outputs");
 
-    // The uses of each table's rows and the exceptions, from every domain but the exceptions'.
-    let pubs = Publics { input: &tokens, reply };
-    let tables = tables_of(im);
-    let again = |log_e: u32| model(s, Dims { log_e, ..dims0 });
     let f = finish(&tm0, &again, cells, ys, &locs, rd, &pubs, &tables, counter, &mut laps)?;
-    let name = |part: usize| if part == 0 { "the embedding".to_string() } else if part <= s.n_layer { format!("block {}", part - 1) } else { "the head".to_string() };
-    let parts = part_times.into_iter().enumerate().map(|(k, d)| (name(k), d)).collect();
-    Ok(Prepared {
-        tm: f.tm,
-        cells: f.cells,
-        locs: f.locs,
-        y: f.ys,
-        prompt: prompt.to_vec(),
-        reply: reply.to_vec(),
-        logits: logits_w,
-        exceptions: f.exceptions,
-        used_rows: f.used_rows,
-        times: laps.times,
-        parts,
-    })
+    Ok(ready(f, logits_w, part_times, laps))
 }
 
 /// The counts of uses of the rows of the table of ranges, `GELU`, the small table and `EXP` made again from

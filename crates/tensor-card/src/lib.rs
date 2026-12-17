@@ -14,6 +14,8 @@ use tensor_model::kinds::Kind;
 
 pub mod engine;
 pub mod profile;
+pub mod trees;
+pub mod witness;
 
 extern "C" {
     pub fn card_eval(id: u32, bits: u32, a: u64, b: u64, c: u64, v: *const u64, n_in: u32, coeff: *const u64,
@@ -175,6 +177,107 @@ pub struct CCounts {
     pub exp_len: u64,
 }
 
+/// The permutation of the Merkle trees (`CardPerm`, milestone M36): `kind` 0 the stand-in of the tests, 1 one of
+/// Poseidon2's form with these constants, each an element of KoalaBear below q. Whoever gives one gives SP1's from
+/// SP1's own crate (`crates/tensor-host`, `sp1_perm`): none is written in this repository, and an engine holds it to
+/// the host's permutation before it makes a tree ([`trees::checked`]).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CPerm {
+    pub kind: u32,
+    pub full: [[u32; 16]; 8],
+    pub part: [u32; 20],
+    pub diag: [u32; 16],
+    pub off: u32,
+}
+
+impl CPerm {
+    /// The stand-in permutation of the tests (`tensor_verify::sponge::stand_in`).
+    pub fn stand_in() -> CPerm {
+        CPerm { kind: 0, full: [[0; 16]; 8], part: [0; 20], diag: [0; 16], off: 0 }
+    }
+}
+
+/// A box of a column's shape for the witness's operations (`CardWBox`, milestone M36).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CWBox {
+    pub mask: u64,
+    pub val: u64,
+    pub n_runs: u32,
+    pub pad: u32,
+    pub runs: [CRun; 4],
+}
+
+/// A column of the witness's writer (`CardWCol`).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CWCol {
+    pub boxes: u32,
+    pub n_boxes: u32,
+    pub seg: u32,
+    pub pad: u32,
+}
+
+/// Where the witness's operations write their cells (`CardWriter`), all in the table's memory.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct CWriter {
+    pub boxes: *const CWBox,
+    pub cols: *const CWCol,
+    pub segs: *const *mut u64,
+    pub bad: *mut u64,
+}
+
+/// An operation of the witness (`CardWit`): `include/card/witness.cuh` says which fields each reads.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct CWit {
+    pub w: CWriter,
+    pub row: u32,
+    pub el: u32,
+    pub zcol: u32,
+    pub q: [u32; 5],
+    pub n: u32,
+    pub n_log: u32,
+    pub rows: u32,
+    pub rows_log: u32,
+    pub t_log: u32,
+    pub h_log: u32,
+    pub dh_log: u32,
+    pub heads: u32,
+    pub bits: u32,
+    pub k: u32,
+    pub n_tab: u32,
+    pub pad: u32,
+    pub tn: u64,
+    pub eps: i64,
+    pub bound: i64,
+    pub mat: *const i8,
+    pub x: *const i32,
+    pub y: *const i32,
+    pub a: *const i32,
+    pub m: *const i32,
+    pub b: *const i32,
+    pub c: *const i32,
+    pub tab: *const i32,
+    pub ks: *const u32,
+    pub s: *const u32,
+    pub pw: *const u32,
+    pub vals: *const i64,
+    pub out: *mut i32,
+    pub yout: *mut i32,
+    pub yout2: *mut i32,
+    pub wide: *mut i64,
+    pub sout: *mut u32,
+    pub pout: *mut u32,
+    pub words: *mut u64,
+    pub tmp: *mut u64,
+}
+
+/// An operation of the witness in a table.
+pub type WitFn = unsafe extern "C" fn(*const CWit);
+
 /// The table of functions of `include/card/api.h`, field for field.
 #[repr(C)]
 pub struct Table {
@@ -209,6 +312,23 @@ pub struct Table {
     pub gather_in: unsafe extern "C" fn(*const CGather, *const CBox, u64, *mut u64),
     pub collect: unsafe extern "C" fn(*const CardKind, u32, *const CLIn, *const CLIn, u64, *const CCounts) -> u32,
     pub zero: unsafe extern "C" fn(*mut u64, u64),
+    pub tree_perm: unsafe extern "C" fn(*const CPerm, *mut u32, u64),
+    pub tree_rows: unsafe extern "C" fn(*const CPerm, *const u32, u64, *mut u32),
+    pub tree_pairs: unsafe extern "C" fn(*const CPerm, *const u64, u64, u64, u64, *mut u32),
+    pub tree_nodes: unsafe extern "C" fn(*const CPerm, *const u32, u64, *mut u32),
+    pub w_shifts: WitFn,
+    pub w_linear: WitFn,
+    pub w_norm: WitFn,
+    pub w_quantise: WitFn,
+    pub w_requant: WitFn,
+    pub w_scores: WitFn,
+    pub w_weights: WitFn,
+    pub w_mix: WitFn,
+    pub w_residual: WitFn,
+    pub w_gelu: WitFn,
+    pub w_embed: WitFn,
+    pub w_shifted: WitFn,
+    pub w_logits: WitFn,
 }
 
 /// The host's build of the table.

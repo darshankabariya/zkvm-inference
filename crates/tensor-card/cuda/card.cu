@@ -18,6 +18,8 @@
 
 #include "card/api.h"
 #include "card/passes.cuh"
+#include "card/trees.cuh"
+#include "card/witness.cuh"
 #include "zk/encode.cuh"
 #include "zk/rounds.cuh"
 #include "zk/sha256.cuh"
@@ -726,6 +728,165 @@ static u32 cardd_collect(const CardKind* kind, u32 n_in, const CardLIn* ins, con
 static void cardd_zero(u64* dev, u64 n) { ONE_CALLER; CK(cudaMemsetAsync(dev, 0, n * sizeof(u64), 0)); }
 
 // ---------------------------------------------------------------------------------------------------------
+// The Merkle trees (milestone M36): the permutation's constants in the card's constant memory, put there when they
+// change; a thread a leaf or a node.
+
+__constant__ PermConsts d_perm;
+struct DevPerm {
+    __device__ __forceinline__ void operator()(u32 s[16]) const { perm_permute(s, d_perm); }
+};
+static void set_perm(const CardPerm* perm) {
+    static PermConsts held;
+    static bool any = false;
+    PermConsts k = perm_consts(*perm);
+    if (any && memcmp(&k, &held, sizeof k) == 0) return;
+    // The kernels launched before this read the constants before: they end first.
+    CK(cudaDeviceSynchronize());
+    CK(cudaMemcpyToSymbol(d_perm, &k, sizeof k));
+    held = k;
+    any = true;
+}
+
+template <class P>
+__global__ void k_tree_perm(P p, u32* states, u64 n) {
+    GRID_STRIDE(i, n) {
+        u32 s[16];
+#pragma unroll
+        for (int k = 0; k < 16; k++) s[k] = states[16 * i + k];
+        p(s);
+#pragma unroll
+        for (int k = 0; k < 16; k++) states[16 * i + k] = s[k];
+    }
+}
+template <class P>
+__global__ void k_tree_rows(P p, const u32* states, u64 n, u32* out) {
+    GRID_STRIDE(i, n) zk::leaf_of_sha(p, states + 8 * i, out + 8 * i);
+}
+template <class P>
+__global__ void k_tree_pairs(P p, const u64* v, u64 half, u64 from, u64 n, u32* out) {
+    GRID_STRIDE(i, n) pair_leaf(p, v, half, from + i, out + 8 * i);
+}
+template <class P>
+__global__ void k_tree_nodes(P p, const u32* below, u64 n, u32* out) {
+    GRID_STRIDE(i, n) zk::compress(p, below + 16 * i, below + 16 * i + 8, out + 8 * i);
+}
+
+static void cardd_tree_perm(const CardPerm* perm, u32* states, u64 n) {
+    ONE_CALLER;
+    if (perm->kind == 0) {
+        k_tree_perm<<<grid_for(n, 256), 256>>>(zk::StandIn{}, states, n);
+    } else {
+        set_perm(perm);
+        k_tree_perm<<<grid_for(n, 256), 256>>>(DevPerm{}, states, n);
+    }
+    CKL();
+}
+static void cardd_tree_rows(const CardPerm* perm, const u32* states, u64 n, u32* out) {
+    ONE_CALLER;
+    if (perm->kind == 0) {
+        k_tree_rows<<<grid_for(n, 256), 256>>>(zk::StandIn{}, states, n, out);
+    } else {
+        set_perm(perm);
+        k_tree_rows<<<grid_for(n, 256), 256>>>(DevPerm{}, states, n, out);
+    }
+    CKL();
+}
+static void cardd_tree_pairs(const CardPerm* perm, const u64* v, u64 half, u64 from, u64 n, u32* out) {
+    ONE_CALLER;
+    if (perm->kind == 0) {
+        k_tree_pairs<<<grid_for(n, 256), 256>>>(zk::StandIn{}, v, half, from, n, out);
+    } else {
+        set_perm(perm);
+        k_tree_pairs<<<grid_for(n, 256), 256>>>(DevPerm{}, v, half, from, n, out);
+    }
+    CKL();
+}
+static void cardd_tree_nodes(const CardPerm* perm, const u32* below, u64 n, u32* out) {
+    ONE_CALLER;
+    if (perm->kind == 0) {
+        k_tree_nodes<<<grid_for(n, 256), 256>>>(zk::StandIn{}, below, n, out);
+    } else {
+        set_perm(perm);
+        k_tree_nodes<<<grid_for(n, 256), 256>>>(DevPerm{}, below, n, out);
+    }
+    CKL();
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The witness's operations (milestone M36; include/card/witness.cuh): a pass a kernel, a thread an index; a pass over
+// rows, where a thread runs along its row, in blocks of 32 threads, so that a few hundred rows reach many of the card's
+// processors.
+
+template <class F>
+__global__ void k_pass(F f, u64 n) {
+    GRID_STRIDE(i, n) f(i);
+}
+struct OnCard {
+    template <class F>
+    void operator()(u64 n, const F& f) const {
+        k_pass<<<grid_for(n, 256), 256>>>(f, n);
+        CKL();
+    }
+    template <class F>
+    void rows(u64 n, const F& f) const {
+        k_pass<<<grid_for(n, 32), 32>>>(f, n);
+        CKL();
+    }
+};
+static void cardd_w_shifts(const CardWit* a) {
+    ONE_CALLER;
+    wit::w_shifts(OnCard{}, *a);
+}
+static void cardd_w_linear(const CardWit* a) {
+    ONE_CALLER;
+    wit::w_linear(OnCard{}, *a);
+}
+static void cardd_w_norm(const CardWit* a) {
+    ONE_CALLER;
+    wit::w_norm(OnCard{}, *a);
+}
+static void cardd_w_quantise(const CardWit* a) {
+    ONE_CALLER;
+    wit::w_quantise(OnCard{}, *a);
+}
+static void cardd_w_requant(const CardWit* a) {
+    ONE_CALLER;
+    wit::w_requant(OnCard{}, *a);
+}
+static void cardd_w_scores(const CardWit* a) {
+    ONE_CALLER;
+    wit::w_scores(OnCard{}, *a);
+}
+static void cardd_w_weights(const CardWit* a) {
+    ONE_CALLER;
+    wit::w_weights(OnCard{}, *a);
+}
+static void cardd_w_mix(const CardWit* a) {
+    ONE_CALLER;
+    wit::w_mix(OnCard{}, *a);
+}
+static void cardd_w_residual(const CardWit* a) {
+    ONE_CALLER;
+    wit::w_residual(OnCard{}, *a);
+}
+static void cardd_w_gelu(const CardWit* a) {
+    ONE_CALLER;
+    wit::w_gelu(OnCard{}, *a);
+}
+static void cardd_w_embed(const CardWit* a) {
+    ONE_CALLER;
+    wit::w_embed(OnCard{}, *a);
+}
+static void cardd_w_shifted(const CardWit* a) {
+    ONE_CALLER;
+    wit::w_shifted(OnCard{}, *a);
+}
+static void cardd_w_logits(const CardWit* a) {
+    ONE_CALLER;
+    wit::w_logits(OnCard{}, *a);
+}
+
+// ---------------------------------------------------------------------------------------------------------
 // The table
 
 static CardTable make_card() {
@@ -759,6 +920,23 @@ static CardTable make_card() {
     t.gather_in = cardd_gather_in;
     t.collect = cardd_collect;
     t.zero = cardd_zero;
+    t.tree_perm = cardd_tree_perm;
+    t.tree_rows = cardd_tree_rows;
+    t.tree_pairs = cardd_tree_pairs;
+    t.tree_nodes = cardd_tree_nodes;
+    t.w_shifts = cardd_w_shifts;
+    t.w_linear = cardd_w_linear;
+    t.w_norm = cardd_w_norm;
+    t.w_quantise = cardd_w_quantise;
+    t.w_requant = cardd_w_requant;
+    t.w_scores = cardd_w_scores;
+    t.w_weights = cardd_w_weights;
+    t.w_mix = cardd_w_mix;
+    t.w_residual = cardd_w_residual;
+    t.w_gelu = cardd_w_gelu;
+    t.w_embed = cardd_w_embed;
+    t.w_shifted = cardd_w_shifted;
+    t.w_logits = cardd_w_logits;
     return t;
 }
 

@@ -3,6 +3,18 @@
 What each release holds. Every figure is from a record of this repository, with its grade; `RESULTS.md` has them
 all, milestone by milestone.
 
+## Not released
+
+- **The trees and the witness on the card** (milestone M36, 17 Dec 2026; `research/runs/M36-h200.md`,
+  `research/runs/M36-card.md`, `docs/07-stage4-build-b.md`, section 17). Two switches of the commands that prove on a
+  card, off unless they are set: `CARD_TREES=card` makes the Merkle trees with SP1's permutation on the card, for
+  every model, and `CARD_WITNESS=card` makes GPT-2 124M's witness there, a block at a time. The tensor proofs are the
+  same bytes and the guest program is the one `v0.2.0` marks. On one rented H200 a session of five requests of
+  512 + 512 tokens took 52.373 s a reply with both on and 72.969 s with both off (derived from measured sessions; one
+  each way): 3,794 times the benchmark's serving time, which is asserted, and 3,869 times serving measured on the same
+  machine in 32-bit floats. Not run through the benchmark's harness. New command: `tensor card-trees`, which compares
+  the card's permutation and a tree with SP1's.
+
 ## v0.2.0, 15 Dec 2026 (build B, 7 to 15 Dec 2026)
 
 The second design, build B (`plan/DECISIONS.md`, D-024 and D-025; `docs/07-stage4-build-b.md`): this project's own

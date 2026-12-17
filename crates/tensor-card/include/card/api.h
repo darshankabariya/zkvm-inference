@@ -90,6 +90,57 @@ typedef struct {
     card_u64 gelu_len, exp_len;
 } CardCounts;
 
+// The permutation of the Merkle trees (card::PermConsts; milestone M36): `kind` 0 the stand-in of the tests
+// (tensor-verify's sponge.rs, stand_in), which reads nothing else here; 1 a permutation of Poseidon2's form, width 16
+// over KoalaBear, the S-box x^3, with the constants below, each an element below q: the 8 full rounds', the 20
+// partial rounds', and the internal layer, which makes element i diag[i] s[i] + off (the sum of all 16). The host
+// gives SP1's, read from SP1's own crate at run time: none is written in this repository.
+typedef struct {
+    card_u32 kind;
+    card_u32 full[8][16];
+    card_u32 part[20];
+    card_u32 diag[16];
+    card_u32 off;
+} CardPerm;
+
+// Where the witness's operations write their cells (milestone M36; witness.rs, Wr): box b of a column's shape holds the
+// places whose bits under `mask` are `val`, entry the sum of the place's runs; column c has the boxes `box` to `box +
+// n_boxes` of `boxes`, and the segment of its box b is `segs[seg + b]`, words of 8 bytes, zero before the first
+// operation. `bad` is a word set to 1 when something the CPU's witness asserts does not hold. All dev.
+typedef struct {
+    card_u64 mask, val;
+    card_u32 n_runs, pad;
+    CardRun runs[4];
+} CardWBox;
+typedef struct {
+    card_u32 box, n_boxes, seg, pad;
+} CardWCol;
+typedef struct {
+    const CardWBox* boxes;
+    const CardWCol* cols;
+    card_u64* const* segs;
+    card_u64* bad;
+} CardWriter;
+
+// An operation of the witness (milestone M36; include/card/witness.cuh says of each which fields it reads): `row`, `el`,
+// `zcol` and `q` are columns of the writer; `tn` rows of `n` entries, row t at t << n_log, zero from n on; the rest the
+// operation's sizes, its inputs and its outputs, all vectors dev.
+typedef struct {
+    CardWriter w;
+    card_u32 row, el, zcol, q[5];
+    card_u32 n, n_log, rows, rows_log, t_log, h_log, dh_log, heads, bits, k, n_tab, pad;
+    card_u64 tn;
+    int64_t eps, bound;
+    const int8_t* mat;
+    const int32_t *x, *y, *a, *m, *b, *c, *tab;
+    const card_u32 *ks, *s, *pw;
+    const int64_t* vals;
+    int32_t *out, *yout, *yout2;
+    int64_t* wide;
+    card_u32 *sout, *pout;
+    card_u64 *words, *tmp;
+} CardWit;
+
 typedef struct {
     // Memory.
     void* (*alloc)(card_u64 bytes);
@@ -165,6 +216,35 @@ typedef struct {
                         const CardCounts* c);
     // n words of 8 bytes set to zero.
     void (*zero)(card_u64* dev, card_u64 n);
+
+    // The Merkle trees (milestone M36; merkle.rs). A digest is 8 words of 4 bytes. `perm` is the host's.
+    // Each of n states of 16 words permuted in place.
+    void (*tree_perm)(const CardPerm* perm, card_u32* states, card_u64 n);
+    // n leaves of rows, from each row's SHA-256 state of 8 words (sponge.rs, leaf_of_digest).
+    void (*tree_rows)(const CardPerm* perm, const card_u32* states, card_u64 n, card_u32* out);
+    // n leaves of a folded codeword v of 2 half entries of the extension: those of the pairs (v[j], v[j + half]), j
+    // from `from` on (sponge.rs, leaf_of_pair).
+    void (*tree_pairs)(const CardPerm* perm, const card_u64* v, card_u64 half, card_u64 from, card_u64 n, card_u32* out);
+    // A level: n nodes, node i of the digests 2i and 2i + 1 of `below` (sponge.rs, compress).
+    void (*tree_nodes)(const CardPerm* perm, const card_u32* below, card_u64 n, card_u32* out);
+
+    // The witness's operations (milestone M36; crates/tensor/model-prove/src/ops), `a` the host's: the rows of shifts
+    // alone, a product with an int8 matrix, LayerNorm, Quantise, the queries', keys' and values' requantisation, the
+    // scores, the attention's weights, the weights times the values, the addition to the residual, GELU, the
+    // embedding, the head's shift of positions and its logits.
+    void (*w_shifts)(const CardWit* a);
+    void (*w_linear)(const CardWit* a);
+    void (*w_norm)(const CardWit* a);
+    void (*w_quantise)(const CardWit* a);
+    void (*w_requant)(const CardWit* a);
+    void (*w_scores)(const CardWit* a);
+    void (*w_weights)(const CardWit* a);
+    void (*w_mix)(const CardWit* a);
+    void (*w_residual)(const CardWit* a);
+    void (*w_gelu)(const CardWit* a);
+    void (*w_embed)(const CardWit* a);
+    void (*w_shifted)(const CardWit* a);
+    void (*w_logits)(const CardWit* a);
 } CardTable;
 
 // The host's build, and the card's.

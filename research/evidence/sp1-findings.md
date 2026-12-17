@@ -1619,3 +1619,18 @@ cargo's registry holds them (`slop-koala-bear` 6.10.0's `Cargo.toml` asks for `p
 - Not read: how the packed forms multiply. They are held to the plain form by the test above on this machine's
   build, and on a card's machine by the proof's bytes, which are compared with the CPU prover's.
 - The feature `experimental` of SP1's crates stays off.
+
+### H25. The constants of SP1's permutation, read when the program runs (milestone M36)
+
+Read on 16 Dec 2026, for the trees on the card, in the files of H24's table (`slop-koala-bear` 6.10.0,
+`src/koala_bear_poseidon2.rs`; `p3-poseidon2` 0.4.3-succinct, `src/lib.rs`), as cargo's registry holds them.
+
+- `slop-koala-bear` exports the rounds' constants that its permutation is made with: `KoalaBear_BEGIN_EXT_CONSTS` and
+  `KoalaBear_END_EXT_CONSTS`, four rounds of 16 words each, and `KoalaBear_PARTIAL_CONSTS`, a word for each of the 20
+  partial rounds.
+- The internal layer, `DiffusionMatrixKoalaBear`, exports no constants. Applied to the 16 unit vectors it gives the
+  columns of its matrix, which is a diagonal plus one value everywhere. `sp1_perm` checks that form and stops if it
+  does not hold.
+- **Consequence for M36:** `tensor_host::sp1_perm` takes every constant from SP1's crate at run time and hands them to
+  the card. None is written in this repository. That the whole is SP1's permutation is checked and not assumed: each
+  engine compares it with SP1's before its first tree, and `tensor card-trees` on millions of states.

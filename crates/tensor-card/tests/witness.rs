@@ -1,0 +1,197 @@
+//! Milestone M36: GPT-2's witness made by a table's functions, a part at a time (`tensor_card::witness`), against the
+//! CPU's (`tensor_model_prove::witness::prepare`), value for value: every segment of every block's cells, every
+//! product's output and the residual stream after every part, on the synthetic models, on GPT-2 124M's 16 + 16 tokens
+//! where its integer weights are, and on its 512 + 512 when asked (`--ignored`: it maps a file of 31 GB). The host's
+//! table always, the card's too under the feature `cuda`. No security claim.
+use intgpt2_model::{greedy, Direct, Model};
+use tensor_card::engine::{CardEngine, Lay};
+use tensor_card::witness::{Blocks, Part};
+use tensor_card::Table;
+use tensor_model::desc::gpt2_text;
+use tensor_model::gpt2::{model, Dims, SEMANTICS};
+use tensor_model_prove::witness::{host_segments, owners, prepare_in, prepare_with, sizes_of, Prepared, RData, Statement};
+
+fn tables() -> Vec<(&'static str, &'static Table)> {
+    tensor_card::host_poison(true);
+    #[allow(unused_mut)]
+    let mut t = vec![("host", tensor_card::host())];
+    #[cfg(feature = "cuda")]
+    t.push(("card", tensor_card::card()));
+    t
+}
+
+/// The tests that use a card's table take turns (tests/engine.rs).
+static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn turn() -> std::sync::MutexGuard<'static, ()> {
+    TURN.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn root() -> String {
+    format!("{}/../..", env!("CARGO_MANIFEST_DIR"))
+}
+
+fn fixture(name: &str) -> Vec<u8> {
+    std::fs::read(format!("{}/tests/fixtures/{name}", root())).expect("a fixture")
+}
+
+fn desc_of(im: &Model) -> Vec<u8> {
+    gpt2_text("synthetic", &sizes_of(&im.w.cfg).expect("sizes")).into_bytes()
+}
+
+/// Tokens below `vocab` from a fixed sequence.
+fn tokens(n: usize, vocab: usize) -> Vec<u32> {
+    let mut x = 7u64;
+    (0..n)
+        .map(|_| {
+            x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((x >> 33) % vocab as u64) as u32
+        })
+        .collect()
+}
+
+/// Every part made with `t` is the CPU's witness `p`; returns the segments and the outputs compared.
+fn same_parts(name: &str, t: &'static Table, im: &Model, p: &Prepared) -> (usize, usize) {
+    let dims = Dims { log_e: 0, ..p.tm.dims() };
+    let tm = model(sizes_of(&im.w.cfg).expect("sizes"), dims);
+    let circ = &tm.circuit;
+    let blocks = Blocks::new(t, &tm, im);
+    let owner = owners(&tm, blocks.parts());
+    let (mut segs, mut outs) = (0, 0);
+    let mut hold = |k: usize, part: &Part| {
+        let what = format!("the {name}'s table, part {k}");
+        let mut got: Vec<usize> = part.cells.iter().map(|c| c.0).collect();
+        got.sort_unstable();
+        let want: Vec<usize> = (0..owner.len()).filter(|&s| owner[s] == Some(k)).collect();
+        assert_eq!(got, want, "{what}: its segments");
+        for (s, c) in &part.cells {
+            let want = p.cells.seg(*s);
+            let got = c.values(want.len());
+            if let Some(i) = (0..want.len()).find(|&i| got[i] != want[i]) {
+                panic!("{what}: segment {s} ({}), entry {i} is {} and the CPU's {}", circ.segs[*s].name, got[i].to_i64(), want[i].to_i64());
+            }
+            segs += 1;
+        }
+        for (q, c) in &part.ys {
+            let want = p.y.seg(*q);
+            let got = c.values(want.len());
+            if let Some(i) = (0..want.len()).find(|&i| got[i] != want[i]) {
+                panic!("{what}: product {q}'s output, entry {i} is {} and the CPU's {}", got[i].to_i64(), want[i].to_i64());
+            }
+            outs += 1;
+        }
+        p.cells.release();
+        p.y.release();
+    };
+    let (part, mut x) = blocks.embedding(&p.tokens()).expect("the embedding holds");
+    hold(0, &part);
+    drop(part);
+    for l in 0..tm.sizes.n_layer {
+        let (part, next) = blocks.block(l, &x).expect("the block holds");
+        hold(1 + l, &part);
+        x = next;
+    }
+    let (part, logits) = blocks.head(&x, &p.reply).expect("the head holds");
+    hold(1 + tm.sizes.n_layer, &part);
+    assert!(logits == p.logits, "the {name}'s table: the logits");
+    assert_eq!(outs, circ.products.len(), "every product's output");
+    assert_eq!(segs, owner.iter().flatten().count(), "every segment a part writes");
+    (segs, outs)
+}
+
+fn request(text: &str) -> (Vec<u32>, Vec<u32>) {
+    let ids = |key: &str| -> Vec<u32> {
+        let line = text.lines().find(|l| l.split_whitespace().next() == Some(key)).unwrap_or_else(|| panic!("a line {key}"));
+        line.split_whitespace().skip(1).map(|s| s.parse().expect("a token id")).collect()
+    };
+    (ids("prompt"), ids("reply"))
+}
+
+#[test]
+fn every_part_is_the_cpus_on_the_synthetic_models() {
+    let _turn = turn();
+    for (file, p, r) in [("synth-a.bin", 4, 4), ("synth-a.bin", 3, 1), ("synth-b.bin", 8, 8), ("synth-b.bin", 1, 1), ("synth-b.bin", 12, 4)] {
+        let bytes = fixture(file);
+        let im = Model::new(&bytes).expect("a valid fixture");
+        let rd = RData::new(&bytes, &im, &desc_of(&im)).expect("R");
+        let prompt = tokens(p, im.w.cfg.vocab);
+        let reply = greedy(&im, &prompt, r, &mut Direct).expect("the greedy reply");
+        let cpu = prepare_in(&im, &rd, &prompt, &reply, None).expect("the witness holds");
+        assert_eq!(cpu.tm.semantics(), SEMANTICS);
+        for (name, t) in tables() {
+            println!("the {name}'s table: {file}, {p} + {r} tokens");
+            same_parts(name, t, &im, &cpu);
+        }
+    }
+}
+
+/// The store an engine's witness gives holds what `host_segments` says and nothing else, and reading the rest panics.
+#[test]
+fn the_host_holds_what_it_reads_and_no_zeros_for_the_rest() {
+    let _turn = turn();
+    let bytes = fixture("synth-b.bin");
+    let im = Model::new(&bytes).expect("a valid fixture");
+    let rd = RData::new(&bytes, &im, &desc_of(&im)).expect("R");
+    let prompt = tokens(8, im.w.cfg.vocab);
+    let reply = greedy(&im, &prompt, 8, &mut Direct).expect("the greedy reply");
+    let mut eng = CardEngine::with(tensor_card::host(), Lay::Card).witness_on_table();
+    let p = prepare_with(&im, &rd, &prompt, &reply, None, &mut eng).expect("the witness holds");
+    assert!(eng.made_witness() && eng.refused.is_none());
+    let here = host_segments(p.tm.circuit(), 1 << 12);
+    let absent: Vec<usize> = (0..p.cells.len()).filter(|&s| !p.cells.is_here(s)).collect();
+    assert!((0..p.cells.len()).all(|s| !here[s] || p.cells.is_here(s)), "what the host reads is there");
+    if let Some(&s) = absent.first() {
+        assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| p.cells.seg(s).len())).is_err(), "a segment that is not there is not read as zeros");
+    }
+    assert!(!p.y.is_here(0), "the products' outputs are the engine's");
+}
+
+/// A reply that is not the model's is given back to the CPU's witness, which says what is wrong with it.
+#[test]
+fn a_wrong_reply_is_the_cpus_to_refuse() {
+    let _turn = turn();
+    let bytes = fixture("synth-a.bin");
+    let im = Model::new(&bytes).expect("a valid fixture");
+    let rd = RData::new(&bytes, &im, &desc_of(&im)).expect("R");
+    let prompt = tokens(4, im.w.cfg.vocab);
+    let mut reply = greedy(&im, &prompt, 4, &mut Direct).expect("the greedy reply");
+    reply[3] = (reply[3] + 1) % im.w.cfg.vocab as u32;
+    let cpu = prepare_in(&im, &rd, &prompt, &reply, None).err().expect("the CPU's witness refuses it");
+    for (_, t) in tables() {
+        let mut eng = CardEngine::with(t, Lay::Card).witness_on_table();
+        let got = prepare_with(&im, &rd, &prompt, &reply, None, &mut eng).err().expect("refused");
+        assert_eq!(got, cpu);
+        assert!(!eng.made_witness() && eng.refused.as_deref().is_some_and(|w| w.contains("reply token 3")), "{:?}", eng.refused);
+    }
+}
+
+fn gpt2(name: &str, dir: Option<&std::path::Path>) {
+    let path = format!("{}/out/gpt2-int.bin", root());
+    let Ok(bytes) = std::fs::read(&path) else {
+        eprintln!("skipped: no {path}");
+        return;
+    };
+    let im = Model::new(&bytes).expect("GPT-2's integer weights");
+    let rd = RData::new(&bytes, &im, &desc_of(&im)).expect("R");
+    let (prompt, reply) = request(&std::fs::read_to_string(format!("{}/tests/requests/{name}.txt", root())).expect("the request"));
+    let cpu = prepare_in(&im, &rd, &prompt, &reply, dir).expect("the witness holds");
+    for (name, t) in tables() {
+        let t0 = std::time::Instant::now();
+        let (segs, outs) = same_parts(name, t, &im, &cpu);
+        println!("the {name}'s table: {} + {} tokens, {segs} segments and {outs} outputs the CPU's, {:.1} s with the comparison", prompt.len(), reply.len(), t0.elapsed().as_secs_f64());
+    }
+}
+
+#[test]
+fn every_part_is_the_cpus_on_gpt2_at_16_and_16() {
+    let _turn = turn();
+    gpt2("gpt2-16x16", None);
+}
+
+#[test]
+#[ignore = "maps a file of 31 GB under out/ for the CPU's witness of a full request"]
+fn every_part_is_the_cpus_on_gpt2_at_512_and_512() {
+    let _turn = turn();
+    let dir = std::path::PathBuf::from(format!("{}/out", root()));
+    gpt2("gpt2-512x512", Some(&dir));
+}

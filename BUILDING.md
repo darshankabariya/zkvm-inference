@@ -664,6 +664,25 @@ byte (DIR holds that proof and its claim, with a `SHA256SUMS`). It writes `m34-g
 ladder's top rung, 2,048 requests at once, did not run there: vLLM 0.32.0 takes at most 1,024 prompts in one request,
 and `scripts/serve-ladder.py` sends each batch as one.
 
+**The trees and the witness on the card (milestone M36).** `scripts/m36-bundle.sh REQUESTS` packs the working folder's
+files into `out/m36/m36-bundle.tar`; REQUESTS is a folder with five request files, `request-0.txt` to
+`request-4.txt`, and `expected.txt`, the SHA-256 of each one's tensor proof. It needs no commit: the line CODE gives the
+SHA-256 of the list of the files packed, and `scripts/m36-bundle.sh --list` prints it again for any checkout. **On the
+rented machine**, after `tar xf m36-bundle.tar`:
+
+```
+cd m36-bundle && bash m36-gpu.sh check      # the card's tests, then request 0 with the switches on and off
+cd m36-bundle && bash m36-gpu.sh session    # the trees' and the witness's tests, the session of five both ways, the ladder
+```
+
+Either stops before any time is taken if a check fails, and holds every tensor proof to `expected.txt`. The log is
+`m36-gpu.log`, the results `m36-results.tar`. `check` was never run to its end in one go: its whole proofs take more
+than 25 minutes on an L40S (`research/runs/M36-card.md`). The records are `research/runs/M36-card.md` and
+`research/runs/M36-h200.md`; `python3 -I model/m36_h200.py` derives their figures and refuses a record whose figures do
+not hold together. On the laptop, with the host's build of the passes: `cargo test --release` in `crates/tensor-card`
+(`tests/trees.rs`, `tests/witness.rs`, `tests/engine.rs`) and `cargo test --release --features card-host --test trees`
+in `crates/tensor-host`.
+
 ## Build B: prove a request and check its proof
 
 Build B is built for GPT-2 124M only. Three ways in, from the cheapest; none needs the first design's set-up beyond
