@@ -31,20 +31,24 @@ use tensor_model_prove::commit::{by_column, ensure, grind, round, tree_of_states
 use tensor_model_prove::engine::{ArgIn, Engine, Which, ZeroIn};
 use tensor_model_prove::product::box_values;
 use tensor_model_prove::prover::{collect, dense_of, indicator, side_rows, Counts, Tables};
-use tensor_model_prove::store::{Reader, Store};
-use tensor_model_prove::witness::Counter;
+use intgpt2_model::Model as IntModel;
+use tensor_model::gpt2::Model;
+use tensor_model_prove::store::{elements, zeros, Reader, Store};
+use tensor_model_prove::witness::{host_segments, owners, Counter, Made};
 use tensor_model_prove::zero::{Data, Input};
 use tensor_prove::merkle::{pair_tree, pair_tree_many, Many, Tree};
 use tensor_prove::poly::mle;
 use tensor_prove::prover::Ctx;
 use tensor_verify::field::{root_of_unity, Gl, Gl2};
-use tensor_verify::sponge::Perm16;
+use tensor_verify::sponge::{Digest, Perm16};
 use tensor_verify::sumcheck::interpolate;
 use tensor_verify::tables::{eq, eq_bits};
 use tensor_verify::verifier::Claim;
 
 use crate::profile;
-use crate::{card_kind, CBox, CChunk, CCounts, CGather, CLIn, CRun, CSeg, CZIn, Table, MAX_BOX_RUNS, MAX_MAP_RUNS};
+use crate::trees::{checked, host_tree, Folded, Read, PIECE};
+use crate::witness::Blocks;
+use crate::{card_kind, CBox, CChunk, CCounts, CGather, CLIn, CPerm, CRun, CSeg, CZIn, Table, MAX_BOX_RUNS, MAX_MAP_RUNS};
 
 /// The most inputs of a domain, and leaves of an index, that `include/card/passes.cuh` holds.
 const MAX_IN: usize = 96;
@@ -99,6 +103,24 @@ impl Buf {
         b
     }
 
+    /// The entries of `v`, side by side: integers, or structures of them (milestone M36).
+    pub(crate) fn of_slice<T: Copy>(t: &'static Table, v: &[T]) -> Buf {
+        let bytes = core::mem::size_of_val(v);
+        let b = Buf::new(t, bytes.div_ceil(8));
+        // SAFETY: the buffer holds the bytes of `v`.
+        unsafe { (t.put)(b.p, v.as_ptr() as *const c_void, bytes as u64) };
+        b
+    }
+
+    /// The first `n` words of 4 bytes.
+    pub(crate) fn get_slice<T: Word4>(&self, n: usize) -> Vec<T> {
+        assert!(n.div_ceil(2) <= self.words, "inside the buffer");
+        let mut v = vec![T::default(); n];
+        // SAFETY: the buffer and `v` hold n words of 4 bytes.
+        unsafe { (self.t.get)(v.as_mut_ptr() as *mut c_void, self.p, 4 * n as u64) };
+        v
+    }
+
     pub fn w(&self) -> *const u64 {
         self.p as *const u64
     }
@@ -114,6 +136,13 @@ impl Buf {
         // SAFETY: the range lies inside the buffer, `v` holds n words.
         unsafe { (self.t.get)(v.as_mut_ptr() as *mut c_void, self.w().add(from) as *const c_void, 8 * n as u64) };
         v
+    }
+
+    /// Digests from word `from` on, as many as `out` holds.
+    pub(crate) fn copy_to(&self, from: usize, out: &mut [Digest]) {
+        assert!(from + 4 * out.len() <= self.words, "inside the buffer");
+        // SAFETY: the range lies inside the buffer, `out` holds 32 bytes a digest.
+        unsafe { (self.t.get)(out.as_mut_ptr() as *mut c_void, self.w().add(from) as *const c_void, 32 * out.len() as u64) };
     }
 
     /// Entry `k` of the extension.
@@ -136,6 +165,11 @@ impl Drop for Buf {
     }
 }
 
+/// A word of 4 bytes of any value.
+pub(crate) trait Word4: Copy + Default {}
+impl Word4 for u32 {}
+impl Word4 for i32 {}
+
 /// The words of elements of the base field (`Gl` is a `u64` below g, `repr(transparent)`).
 fn words(v: &[Gl]) -> &[u64] {
     // SAFETY: `Gl` is `repr(transparent)` over `u64`.
@@ -156,9 +190,42 @@ fn add3(a: [Gl2; 3], b: &[Gl2]) -> [Gl2; 3] {
 }
 
 /// A committed column in the table's memory: its words and their size in bytes (4 or 8).
-struct Col {
+pub struct Col {
     buf: Buf,
     es: u32,
+}
+
+impl Col {
+    /// Signed words of 4 bytes, each an element as it is.
+    pub(crate) fn of_words4(buf: Buf) -> Col {
+        Col { buf, es: 4 }
+    }
+
+    /// Elements as words of 8 bytes.
+    pub(crate) fn of_words8(buf: Buf) -> Col {
+        Col { buf, es: 8 }
+    }
+
+    /// The vector `wide` of `len` words of 8 bytes, as signed words of 4 bytes when every element is a 32-bit
+    /// integer.
+    pub(crate) fn narrowed(t: &'static Table, wide: Buf, len: usize) -> Col {
+        let narrow = Buf::new(t, len.div_ceil(2));
+        // SAFETY: `narrow` holds `len` words of 4 bytes.
+        let ok = unsafe { (t.narrow)(narrow.p as *mut u32, wide.w(), len as u64) };
+        if ok == 1 {
+            Col { buf: narrow, es: 4 }
+        } else {
+            Col { buf: wide, es: 8 }
+        }
+    }
+
+    /// Its first `len` elements on the host.
+    pub fn values(&self, len: usize) -> Vec<Gl> {
+        if self.es == 8 {
+            return self.buf.get(0, len).into_iter().map(Gl).collect();
+        }
+        elements(&self.buf.get_slice::<i32>(len))
+    }
 }
 
 /// A domain's input during its zero-check: its variables, its vector in the base field until its first fold and in
@@ -272,6 +339,11 @@ impl Cells {
                 (CardEngine::hold(t, v), v.len())
             })
             .unzip();
+        Cells::of_owned(t, own, lens)
+    }
+
+    /// A piece a segment, already in the table's memory: segment `s` of `lens[s]` entries.
+    fn of_owned(t: &'static Table, own: Vec<Col>, lens: Vec<usize>) -> Cells {
         let chunk: Vec<(*const c_void, u32)> = own.iter().map(|c| (c.buf.p as *const c_void, c.es)).collect();
         let seg: Vec<(u64, u32)> = (0..own.len()).map(|s| (0, s as u32)).collect();
         let (chunks, segs) = Cells::tables(t, &chunk, &seg);
@@ -365,6 +437,18 @@ pub struct CardEngine {
     /// the trees are then made with it, the same trees digest for digest. It must be the permutation `P` of the
     /// calls: [`CardEngine::trees_with`].
     many: Option<Many>,
+    /// The permutation of the trees for the table's own functions (milestone M36): the trees are then made in the
+    /// table's memory, the same trees digest for digest, in pieces of at most 2^`piece` leaves
+    /// ([`CardEngine::trees_on_table`]).
+    perm: Option<CPerm>,
+    piece: u32,
+    /// Whether the engine makes GPT-2's witness (milestone M36, [`CardEngine::witness_on_table`]); whether it made the
+    /// one it holds, whose cells the host's store then lacks; the products' outputs it made, from the witness to the
+    /// batching; and why it gave a witness back to the CPU, if it did.
+    blocks: bool,
+    made: bool,
+    ys: Vec<Col>,
+    pub refused: Option<String>,
 }
 
 /// The scopes of `profile::SCOPES`.
@@ -401,7 +485,7 @@ fn map_runs(map: &[At]) -> Option<(u32, u32, u64, Vec<CRun>, Vec<u32>)> {
 }
 
 /// A column's boxes for `gather_in` (store.rs, `Locator::new`). None if a box has more runs than the pass holds.
-fn boxes_of(col: &Column) -> Option<Vec<CBox>> {
+pub(crate) fn boxes_of(col: &Column) -> Option<Vec<CBox>> {
     col.boxes
         .iter()
         .map(|b| {
@@ -438,7 +522,7 @@ impl CardEngine {
         // SAFETY: reads the 16 bytes of a `Gl2`, whose layout this checks: two words, c0 then c1.
         let w: [u64; 2] = unsafe { core::mem::transmute_copy(&x) };
         assert!(w == [1, 2] && core::mem::size_of::<Gl2>() == 16, "Gl2 is two words");
-        CardEngine { t, lay, held: [Vec::new(), Vec::new()], cells: [None, None], counts: None, host: Vec::new(), recounted: 0, many: None }
+        CardEngine { t, lay, held: [Vec::new(), Vec::new()], cells: [None, None], counts: None, host: Vec::new(), recounted: 0, many: None, perm: None, piece: PIECE, blocks: false, made: false, ys: Vec::new(), refused: None }
     }
 
     /// Makes the trees with `many`, which applies to every state of a slice the permutation that the engine's
@@ -446,6 +530,95 @@ impl CardEngine {
     pub fn trees_with(mut self, many: Many) -> Self {
         self.many = Some(many);
         self
+    }
+
+    /// Makes the trees with the table's functions and the permutation `perm` (milestone M36), a piece of at most
+    /// 2^`piece` leaves at a time. `many` is the host's permutation, the one the engine's calls name as `P`: the
+    /// table's is held to it first, and this panics if they differ on a state.
+    pub fn trees_on_table(mut self, perm: CPerm, many: Many, piece: u32) -> Self {
+        checked(self.t, &perm, many);
+        self.perm = Some(perm);
+        self.piece = piece;
+        self
+    }
+
+    /// Makes GPT-2's witness with the table's functions (milestone M36, [`Blocks`]), the parts one after another, where
+    /// the engine also lays the domains' inputs out (`Lay::Card`). The cells stay in the table's memory, and the host
+    /// gets those it reads (`host_segments`). The other models' witness stays the CPU's.
+    pub fn witness_on_table(mut self) -> Self {
+        assert!(self.lay == Lay::Card, "the engine reads the cells it makes");
+        self.blocks = true;
+        self
+    }
+
+    /// Whether the witness the engine holds is its own.
+    pub fn made_witness(&self) -> bool {
+        self.made
+    }
+
+    /// Every part of the witness ([`Counter::parts`]).
+    fn make_parts(&mut self, im: &IntModel, tm: &Model, tokens: &[u32], reply: &[u32]) -> Result<Made, String> {
+        let t = self.t;
+        let circ = &tm.circuit;
+        let lens: Vec<usize> = circ.segs.iter().map(|g| 1usize << g.log).collect();
+        let ylens: Vec<usize> = circ.products.iter().map(|p| 1usize << circ.domains[p.dom].n).collect();
+        let here = host_segments(circ, SMALL_SEG);
+        let (mut cells, mut own) = (Store::absent(&lens), (0..lens.len()).map(|_| None).collect::<Vec<Option<Col>>>());
+        let mut ys: Vec<Option<Col>> = (0..ylens.len()).map(|_| None).collect();
+        let blocks = Blocks::new(t, tm, im);
+        let mut times = Vec::with_capacity(blocks.parts());
+        let (mut x, mut logits) = (None, Vec::new());
+        let mut copied = Duration::ZERO;
+        for k in 0..blocks.parts() {
+            let t0 = Instant::now();
+            let part = match &x {
+                None => {
+                    let (part, next) = blocks.embedding(tokens)?;
+                    x = Some(next);
+                    part
+                }
+                Some(stream) if k + 1 < blocks.parts() => {
+                    let (part, next) = blocks.block(k - 1, stream)?;
+                    x = Some(next);
+                    part
+                }
+                Some(stream) => {
+                    let (part, l) = blocks.head(stream, reply)?;
+                    logits = l;
+                    part
+                }
+            };
+            let t1 = Instant::now();
+            for (s, c) in part.cells {
+                if here[s] {
+                    cells.put(s, c.values(lens[s]));
+                }
+                assert!(own[s].replace(c).is_none(), "a segment written by two parts");
+            }
+            for (p, c) in part.ys {
+                assert!(ys[p].replace(c).is_none(), "a product's output made by two parts");
+            }
+            copied += t1.elapsed();
+            times.push(t0.elapsed());
+        }
+        self.host.push(("witness: cells to the host", copied));
+        // The segments of no part are the exceptions' and the counts': zero until `finish` writes them.
+        let owner = owners(tm, blocks.parts());
+        let own: Vec<Col> = own
+            .into_iter()
+            .enumerate()
+            .map(|(s, c)| {
+                assert_eq!(c.is_some(), owner[s].is_some(), "segment {s}: written by its part, and by no other");
+                c.unwrap_or_else(|| {
+                    cells.put(s, zeros(lens[s]));
+                    Self::hold(t, cells.seg(s))
+                })
+            })
+            .collect();
+        self.cells[Which::Request as usize] = Some(Cells::of_owned(t, own, lens));
+        self.ys = ys.into_iter().map(|y| y.expect("every product's output is made")).collect();
+        self.made = true;
+        Ok(Made { cells, ys: Store::absent(&ylens), logits, times })
     }
 
     fn lap(&mut self, name: &'static str, from: Instant) {
@@ -514,6 +687,13 @@ impl CardEngine {
             .map(|(s, &nd)| match s {
                 Src::C(c, map) if card && nd => self.gather(Which::Request, &circ.ccols[*c], map),
                 Src::W(c, map) if card && nd => self.gather(Which::Weights, &circ.wcols[*c], map),
+                Src::Y(p) if nd && !self.ys.is_empty() => {
+                    let (c, n) = (&self.ys[*p], 1usize << dom.n);
+                    let mut buf = Buf::new(t, n);
+                    // SAFETY: the output has an entry an index of its domain.
+                    unsafe { (t.widen)(buf.wm(), c.buf.p, c.es, n as u64) };
+                    Some(DevIn { lo: 0, hi: dom.n, buf })
+                }
                 _ => None,
             })
             .collect();
@@ -562,20 +742,7 @@ impl CardEngine {
 
     /// A column in the table's memory: as signed words of 4 bytes when every element is a 32-bit integer.
     fn hold(t: &'static Table, col: &[Gl]) -> Col {
-        Self::narrowed(t, Buf::of(t, words(col)), col.len())
-    }
-
-    /// The vector `wide` of `len` words of 8 bytes, as signed words of 4 bytes when every element is a 32-bit
-    /// integer.
-    fn narrowed(t: &'static Table, wide: Buf, len: usize) -> Col {
-        let narrow = Buf::new(t, len.div_ceil(2));
-        // SAFETY: `narrow` holds `len` words of 4 bytes.
-        let ok = unsafe { (t.narrow)(narrow.p as *mut u32, wide.w(), len as u64) };
-        if ok == 1 {
-            Col { buf: narrow, es: 4 }
-        } else {
-            Col { buf: wide, es: 8 }
-        }
+        Col::narrowed(t, Buf::of(t, words(col)), col.len())
     }
 
     /// The columns of `src` held, if they are not: `R`'s, whose commitment is made once for every request.
@@ -875,7 +1042,7 @@ impl Engine for CardEngine {
                             }
                         }
                     }
-                    Self::narrowed(t, wide, 1usize << h)
+                    Col::narrowed(t, wide, 1usize << h)
                 } else {
                     let t0 = Instant::now();
                     let col = src.col(c + k);
@@ -902,10 +1069,24 @@ impl Engine for CardEngine {
             self.cells[which as usize] = Some(Cells::of_columns(t, &held, h, |c| src.pieces(c).expect("a column's pieces")));
         }
         self.held[which as usize] = held;
+        if let Some(perm) = self.perm {
+            // The rows' hashes end before the trees' clock starts.
+            crate::sync();
+            let t0 = Instant::now();
+            let at = states.p as *const u32;
+            let tree = host_tree(t, &perm, h + 1, self.piece, |from, n, out| {
+                // SAFETY: a state of 8 words a leaf, the range inside them; `out` holds n digests.
+                unsafe { (t.tree_rows)(&perm, at.add(8 * from as usize), n, out) }
+            });
+            self.lap("trees", t0);
+            return Com { n, h, cols, tree };
+        }
+        let t0 = Instant::now();
         let mut st = vec![[0u32; 8]; size];
         // SAFETY: `st` holds the 32 bytes of each of `size` states.
         unsafe { (t.get)(st.as_mut_ptr() as *mut c_void, states.p, 32 * size as u64) };
         drop(states);
+        self.lap("trees: what they are made of, to the host", t0);
         let t0 = Instant::now();
         let tree = match self.many {
             Some(many) => tree_of_states_many(many, st),
@@ -1045,6 +1226,8 @@ impl Engine for CardEngine {
         -> (Vec<Gl2>, Gl2) {
         profile::scope(S_BATCH);
         let t = self.t;
+        // The products' outputs were the zero-checks' inputs, and are read no more (milestone M36).
+        self.ys.clear();
         let (n, h, cols) = (src.n(), src.h(), src.cols());
         assert!(n >= 1 && h >= 1 && cols << h <= 1usize << n, "a vector of 2^n, n at least 1");
         self.held_of(which, src);
@@ -1157,6 +1340,8 @@ impl Engine for CardEngine {
         // `layers[k]` is `layers[k - 1]` here.
         let mut layers: Vec<Vec<Gl2>> = Vec::with_capacity(h as usize);
         let mut trees: Vec<Tree> = Vec::with_capacity(h as usize);
+        // With the trees in the table's memory (milestone M36) the codewords and their trees stay there instead.
+        let mut kept: Vec<Folded> = Vec::with_capacity(h as usize);
         let mut wk = root_of_unity(h + 1).inverse();
         let mut len = nsz;
         let mut llen = 2 * nsz;
@@ -1184,8 +1369,25 @@ impl Engine for CardEngine {
             // SAFETY: the codeword holds 2 half entries, `next` half.
             unsafe { (t.fold_layer)(layer.w(), half as u64, r.0.as_ptr(), wkw.as_ptr(), next.wm()) };
             wk = wk.mul(wk);
+            if let (Some(perm), true) = (self.perm, k + 1 < h) {
+                crate::sync();
+                let t0 = Instant::now();
+                let folded = Folded::new(t, &perm, self.piece, next, half / 2);
+                self.lap("trees", t0);
+                let root = folded.tree.root();
+                cx.w.digest(&root);
+                cx.t.words(&root);
+                layer = Buf::new(t, 2 * half);
+                // SAFETY: both hold `half` entries of the extension.
+                unsafe { (t.copy)(layer.p, folded.v.p, 16 * half as u64) };
+                kept.push(folded);
+                llen = half;
+                continue;
+            }
             if k + 1 < h {
+                let t0 = Instant::now();
                 let host = next.exts(half);
+                self.lap("trees: what they are made of, to the host", t0);
                 let t0 = Instant::now();
                 let tree = match self.many {
                     Some(many) => pair_tree_many(many, &host),
@@ -1228,6 +1430,22 @@ impl Engine for CardEngine {
         // The cells' pieces are the columns, which go here.
         self.cells[which as usize] = None;
         self.held[which as usize] = Vec::new();
+        // What the queries read of the codewords kept in the table's memory: layer after layer, query after query.
+        let t0 = Instant::now();
+        let mut places: Vec<usize> = indices.iter().map(|&j| j as usize).collect();
+        let reads: Vec<Vec<Read>> = kept
+            .iter()
+            .map(|f| {
+                for j in places.iter_mut() {
+                    *j = if *j >= f.half { *j - f.half } else { *j };
+                }
+                f.reads(t, &places)
+            })
+            .collect();
+        if !kept.is_empty() {
+            self.lap("trees: the queries' paths", t0);
+        }
+        drop(kept);
         for (qi, &j) in indices.iter().enumerate() {
             let j = j as usize;
             if qi == 0 {
@@ -1245,8 +1463,16 @@ impl Engine for CardEngine {
             for d in com.tree.path(1, j) {
                 cx.w.digest(&d);
             }
+            for r in reads.iter().map(|l| &l[qi]) {
+                for v in r.pair {
+                    cx.w.gl2(Gl2(v));
+                }
+                for d in &r.path {
+                    cx.w.digest(d);
+                }
+            }
             let mut pos = j;
-            for k in 1..h as usize {
+            for k in 1..=layers.len() {
                 let lk = &layers[k - 1];
                 let half = lk.len() / 2;
                 let jk = if pos >= half { pos - half } else { pos };
@@ -1289,8 +1515,23 @@ impl CardEngine {
 /// domain's inputs are read and its uses counted there. A domain where the card finds something that does not hold
 /// is counted by the CPU, whose count says what; with `Lay::Host` the CPU counts every domain.
 impl Counter for CardEngine {
+    fn parts(&mut self, im: &IntModel, tm: &Model, tokens: &[u32], reply: &[u32]) -> Option<Result<Made, String>> {
+        if !self.blocks {
+            return None;
+        }
+        profile::scope(S_WITNESS);
+        Some(self.make_parts(im, tm, tokens, reply))
+    }
+
+    fn refused(&mut self, why: String) {
+        self.made = false;
+        self.ys.clear();
+        self.cells[Which::Request as usize] = None;
+        self.refused = Some(why);
+    }
+
     fn cells(&mut self, cells: &Store) {
-        if self.lay != Lay::Card {
+        if self.lay != Lay::Card || self.made {
             return;
         }
         profile::scope(S_WITNESS);
@@ -1339,8 +1580,13 @@ impl Counter for CardEngine {
         };
         drop((inputs, ins));
         if bad != 0 {
-            // Something does not hold, or the exceptions are more than the buffer: the CPU's count, which says what.
+            // Something does not hold, or the exceptions are more than the buffer: the CPU's count, which says what;
+            // where the cells are the engine's alone, the CPU's witness first (`refused`).
             self.recounted += 1;
+            if self.made {
+                counts.problems.push(format!("{}: the engine's count does not hold, or its exceptions are more than {EXC_CAP}", dom.name));
+                return;
+            }
             return collect(circ, d, cr, wr, y, pubs, tables, counts);
         }
         let t0 = Instant::now();

@@ -25,11 +25,11 @@ tensor-full = { path = "../tensor/full" }
 tensor-model = { path = "../tensor/model" }
 tensor-prove = { path = "../tensor/prove" }
 tensor-model-prove = { path = "../tensor/model-prove" }
+# The integer model of SPEC-0003: the weights of the witness's parts (milestone M36), and the tests' requests.
+intgpt2-model = { path = "../model" }
 
 [dev-dependencies]
 tensor-verify = { path = "../tensor/verify", features = ["stand-in"] }
-# The integer model of SPEC-0003, for the requests of the tests and their greedy replies.
-intgpt2-model = { path = "../model" }
 # The integer Gemma 3 of SPEC-0004 (milestone M29): the synthetic models' sizes and their requests' greedy replies.
 intgemma3-model = { path = "../gemma3" }
 # The integer Llama 3 of SPEC-0005 (milestone M30): the synthetic models' sizes and their requests' greedy replies.

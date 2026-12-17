@@ -60,11 +60,15 @@ so.
 
 **4a. 1,000x for GPT-2 124M's full request.**
 - *Goal:* GPT-2 124M's full request of 512 + 512 tokens proved for 1,000 times or less the benchmark's serving time
-  for the card it is proved on. Now: 4,821 times on one H200, over the benchmark's serving time, which is asserted
-  (derived; one proof, milestone M34).
+  for the card it is proved on. Now: 3,794 times on one H200, over the benchmark's serving time, which is asserted,
+  for a reply of a session of five, its set-up with it (derived; one session, milestone M36, not through the
+  benchmark's harness); through the harness, 5,364 times (M35); one request proved alone, 4,821 times (M34).
+- *Done:* the Merkle trees and GPT-2 124M's witness moved from the CPUs to the card, the proof unchanged: 52.373 s a
+  reply where the same machine took 72.969 s without them (M36, 17 Dec 2026;
+  [`../docs/07-stage4-build-b.md`](../docs/07-stage4-build-b.md), section 17).
 - *The ways in view:* several requests in one proof, whose multiple is then per request of a batch (read
-  [`../research/evidence/benchmark-batching.md`](../research/evidence/benchmark-batching.md) first); the CPUs' work
-  moved onto the GPU; SP1's step made cheaper, for which a precompile is one option and not a stage; and the
+  [`../research/evidence/benchmark-batching.md`](../research/evidence/benchmark-batching.md) first); what is
+  left of the CPUs' work moved onto the GPU; SP1's step, now the largest part of a request, made cheaper, for which a precompile is one option and not a stage; and the
   conjectured bound of D-026 stated for each member of a batch.
 - *Exit test:* a proof of GPT-2 124M's full request, alone or as one request of a batch, made on one rented card,
   verified on a laptop with the verifier of `main` and recorded under `research/runs/` with the machine's control,
@@ -757,6 +761,7 @@ The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`)
 | M33 | Every challenge of the whole request from three words a coordinate, and proofs of work of 16 bits before the lookups' challenges and each opening's queries, the program recorded again; on the laptop, GPT-2 124M within 5 % of before, the way of 241 queries measured and not kept; Gemma 3 270M's and Llama 3.2 1B's requests and tamper cases (item 5, build B) | the pull request of branch `grinding-2026-12-13` | [`M33-fix.md`](../research/runs/M33-fix.md), [`M33-general.md`](../research/runs/M33-general.md) |
 | M34 | GPT-2 124M alone on one rented H200 with M33's program: its full request proved with the card's passes, verified, served on the same machine in 32-bit floats the benchmark's way; the draft release `v0.2.0` names the proof (item 5, build B) | the pull request of branch `h200-gpt2-2026-12-13` | [`M34-h200.md`](../research/runs/M34-h200.md) |
 | M35 | GPT-2 124M's session of five requests on one rented H200 through the inference-proofs benchmark's harness, with M33's program, `tensor card-session`, the replies written in parallel and a build for x86-64-v4; GPT-2 124M served on the same machine in 32-bit floats (stage 4, item a) | the pull request of branch `release-v020-2026-12-15` | [`M35-h200.md`](../research/runs/M35-h200.md) |
+| M36 | The Merkle trees and GPT-2 124M's witness on the card, behind two switches, the tensor proof the same bytes: the checks on one L40S; M35's five requests in a session on one H200 with the switches on, then off, and GPT-2 124M served on that machine in 32-bit floats (stage 4, item a) | the pull request of branch `speed-s5-s7-2026-12-17` | [`M36-h200.md`](../research/runs/M36-h200.md), [`M36-card.md`](../research/runs/M36-card.md) |
 | M27 | The witness's cells copied to their columns a run at a time, their memory taken as zeros: the full request proved on one L40S and on one H200, with serving measured on the H200's machine (item 20) | in a private copy | [`M27-card.md`](../research/runs/M27-card.md), [`M27-h200.md`](../research/runs/M27-h200.md) |
 
 Also: #1 split research from planning; #14 the README made a short overview; #28 the README written for strangers

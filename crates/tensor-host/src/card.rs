@@ -18,6 +18,15 @@
 //! (`R_VALUES` chooses otherwise), the saved `R` beside the file, the model's semantics in the claim, its
 //! description from `DESCRIPTION`. GPT-2 124M's path is the one M27 ran.
 //!
+//! Milestone M36: `CARD_TREES=card` in the environment makes the Merkle trees with the table's functions, SP1's
+//! permutation among them, its constants read from SP1's crate when the command runs (`crate::sp1_perm`), in pieces
+//! of 2^`CARD_TREES_PIECE` leaves (`tensor_card::trees::PIECE` if not given); `CARD_TREES=cpu`, the default, keeps
+//! them on the CPU as M26 made them. The proof is the same bytes either way. [`trees_cmd`] holds the permutation and
+//! a tree of the table's to the CPU's, and times both. `CARD_WITNESS=card` makes GPT-2's witness with the table's
+//! functions, a block at a time (`tensor_card::witness`); `cpu`, the default, keeps it on the CPU, where the other
+//! models' stays in either case. A witness the table's functions refuse is made again by the CPU, and the line
+//! `card_witness_by` says so.
+//!
 //! **No security claim.** `VERIFIED` means that SP1's verifier accepts the proof for the program it names and
 //! that the public values are the claim, `C` and the SHA-256 of the model's description.
 use std::time::Instant;
@@ -67,6 +76,10 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
             other => return Err(format!("card-prove: the option {other} is not host, card, profile or single")),
         }
     }
+    let (trees, blocks) = (trees_of()?, blocks_of()?);
+    if blocks && lay == Lay::Host {
+        return Err("card-prove: CARD_WITNESS=card needs the layout card".into());
+    }
     let (t, which) = table();
     let t = if timed {
         tensor_card::profile::wait(true);
@@ -82,13 +95,13 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
     let start = Instant::now();
     let rd = int.r_data(&w, &desc)?;
     let r_values = start.elapsed().as_secs_f64();
-    let mut eng = engine(t, lay, packed);
     // The card's first call sets up its context, which is neither the witness nor proving: made before the clock
     // starts.
     tensor_card::warm(t);
+    let mut eng = engine(t, lay, packed, trees, blocks);
     tensor_card::profile::reset();
     tensor_card::engine::bufs_reset();
-    let run = Run { weights, bytes: w.bytes, out, claim_out, piece, threads, which, lay, timed, packed, card, r_values };
+    let run = Run { weights, bytes: w.bytes, out, claim_out, piece, threads, which, lay, timed, packed, trees, card, r_values };
     // `R`'s commitment is read or made after the witness, as M20 to M34 timed it.
     let mut r = None;
     prove_request(&run, int, &q, &desc, &rd, &mut r, &mut eng).map(|_| ())
@@ -96,13 +109,93 @@ pub fn prove_cmd(weights: &str, request_path: &str, piece: &str, out: &str, clai
 
 /// The engine of the card's passes. The trees with SP1's permutation applied to several states in one call where
 /// the build's field has a packed form (milestone M26); `packed` false keeps them a state at a time, as M20 to M25
-/// made them.
-fn engine(t: &'static tensor_card::Table, lay: Lay, packed: bool) -> CardEngine {
-    if packed {
-        CardEngine::with(t, lay).trees_with(crate::native_many)
-    } else {
-        CardEngine::with(t, lay)
+/// made them; `trees` has the table make them, in pieces of that many leaves as a power of two, and `blocks` GPT-2's
+/// witness too (milestone M36).
+fn engine(t: &'static tensor_card::Table, lay: Lay, packed: bool, trees: Option<u32>, blocks: bool) -> CardEngine {
+    let eng = if packed { CardEngine::with(t, lay).trees_with(crate::native_many) } else { CardEngine::with(t, lay) };
+    let eng = if blocks { eng.witness_on_table() } else { eng };
+    match trees {
+        Some(piece) => eng.trees_on_table(crate::sp1_perm(), crate::native_many, piece),
+        None => eng,
     }
+}
+
+/// Who makes the Merkle trees (milestone M36): `CARD_TREES=card` the table's functions, in pieces of
+/// 2^`CARD_TREES_PIECE` leaves; `cpu` or nothing the CPU (`None`).
+fn trees_of() -> Result<Option<u32>, String> {
+    match std::env::var("CARD_TREES").as_deref() {
+        Err(_) | Ok("cpu") => Ok(None),
+        Ok("card") => match std::env::var("CARD_TREES_PIECE") {
+            Err(_) => Ok(Some(tensor_card::trees::PIECE)),
+            Ok(v) => match v.parse::<u32>() {
+                Ok(k) if k <= 30 => Ok(Some(k)),
+                _ => Err(format!("CARD_TREES_PIECE={v}: a power of two from 0 to 30")),
+            },
+        },
+        Ok(v) => Err(format!("CARD_TREES={v}: card or cpu")),
+    }
+}
+
+/// Whether the table makes GPT-2's witness (milestone M36): `CARD_WITNESS=card`; `cpu` or nothing, the CPU.
+fn blocks_of() -> Result<bool, String> {
+    match std::env::var("CARD_WITNESS").as_deref() {
+        Err(_) | Ok("cpu") => Ok(false),
+        Ok("card") => Ok(true),
+        Ok(v) => Err(format!("CARD_WITNESS={v}: card or cpu")),
+    }
+}
+
+/// `tensor card-trees STATES LEAVES`: SP1's permutation of the table's against this machine's CPU's on 2^STATES
+/// states, all 16 elements of each, then the tree over 2^LEAVES rows' states made by the CPU (`native_many`) and by
+/// the table in pieces, digest for digest, each timed; and every state the CPU's tree took, permuted by the table.
+/// An error at the first difference (milestone M36).
+pub fn trees_cmd(states_log: &str, leaves_log: &str) -> Result<(), String> {
+    use tensor_card::trees::{differs, host_tree, states, PIECE};
+    let log = |s: &str| s.parse::<u32>().ok().filter(|k| (1..=26).contains(k)).ok_or_else(|| format!("{s}: a power of two from 1 to 26"));
+    let (n, k) = (log(states_log)?, log(leaves_log)?);
+    let piece = trees_of()?.unwrap_or(PIECE);
+    let (t, which) = table();
+    let perm = crate::sp1_perm();
+    tensor_card::warm(t);
+    const RUN: u64 = 1 << 20;
+    let total = 1u64 << n;
+    for from in (0..total).step_by(RUN as usize) {
+        if let Some(i) = differs(t, &perm, crate::native_many, &states(from, RUN.min(total) as usize)) {
+            return Err(format!("the {which}'s permutation is not SP1's on state {}", from + i as u64));
+        }
+    }
+    println!("RESULT card_perm table={which} states={total} equal=yes");
+    // The rows' states may be any words: made from the same counter.
+    let rows: Vec<[u32; 8]> = states(total, 1 << k).iter().map(|s| core::array::from_fn(|i| s[i].wrapping_mul(0x9E37_79B1) ^ s[8 + i])).collect();
+    let flat: Vec<u64> = rows.iter().flat_map(|r| [0, 2, 4, 6].map(|i| r[i] as u64 | (r[i + 1] as u64) << 32)).collect();
+    let held = tensor_card::engine::Buf::of(t, &flat);
+    let start = Instant::now();
+    let want = tensor_model_prove::commit::tree_of_states_many(crate::native_many, rows);
+    let cpu_s = start.elapsed().as_secs_f64();
+    tensor_card::sync();
+    let start = Instant::now();
+    // SAFETY: a state of 8 words a leaf, the range inside them; `out` holds the leaves asked for.
+    let got = host_tree(t, &perm, k, piece, |from, n, out| unsafe { (t.tree_rows)(&perm, (held.w() as *const u32).add(8 * from as usize), n, out) });
+    let table_s = start.elapsed().as_secs_f64();
+    if got.levels != want.levels {
+        return Err(format!("the {which}'s tree of 2^{k} leaves is not the CPU's"));
+    }
+    let mut nodes = 0u64;
+    for (l, level) in want.levels.iter().enumerate().filter(|(_, v)| v.len() > 1) {
+        for run in level.chunks(2 * RUN as usize) {
+            let st: Vec<[u32; 16]> = run.chunks_exact(2).map(|c| core::array::from_fn(|i| c[i / 8][i % 8])).collect();
+            if let Some(i) = differs(t, &perm, crate::native_many, &st) {
+                return Err(format!("the {which}'s permutation is not SP1's on a node's state above level {l} ({i} of its run)"));
+            }
+            nodes += st.len() as u64;
+        }
+    }
+    println!(
+        "RESULT card_tree table={which} leaves={} piece={piece} equal=yes cpu_s={cpu_s:.3} table_s={table_s:.3} states_a_call={} node_states={nodes} node_states_equal=yes",
+        1u64 << k,
+        crate::native_width()
+    );
+    Ok(())
 }
 
 /// `R`'s commitment and where it came from (`saved` beside the weights file, or `made` in memory).
@@ -164,6 +257,7 @@ struct Run<'a> {
     lay: Lay,
     timed: bool,
     packed: bool,
+    trees: Option<u32>,
     card: (String, u64),
     r_values: f64,
 }
@@ -213,10 +307,20 @@ fn prove_prepared<M: Statement>(
     for (name, d) in &p.times {
         println!("RESULT card_witness T={tt} piece={piece} part=\"{name}\" seconds={:.3}", d.as_secs_f64());
     }
+    println!(
+        "RESULT card_witness_by T={tt} piece={piece} made_by={} refused={}",
+        if eng.made_witness() { "table" } else { "cpu" },
+        eng.refused.as_ref().map_or("no".to_string(), |why| format!("\"{why}\""))
+    );
     for (name, d) in &p.parts {
         println!("RESULT card_witness_part T={tt} piece={piece} part=\"{name}\" seconds={:.3}", d.as_secs_f64());
     }
-    println!("RESULT card_trees T={tt} piece={piece} states_a_call={}", if packed { crate::native_width() } else { 0 });
+    println!(
+        "RESULT card_trees T={tt} piece={piece} states_a_call={} made_by={} leaves_a_piece={}",
+        if packed { crate::native_width() } else { 0 },
+        if run.trees.is_some() { "table" } else { "cpu" },
+        run.trees.map_or(0, |k| 1u64 << k)
+    );
     for (name, d) in &proof.times {
         println!("RESULT card_phase T={tt} piece={piece} phase=\"{name}\" seconds={:.3}", d.as_secs_f64());
     }
@@ -251,8 +355,10 @@ fn prove_prepared<M: Statement>(
         mb(tensor_card::engine::bufs_peak()),
     );
     println!(
-        "RESULT card_claim T={tt} piece={piece} accepted=yes reply_equal_request=yes reply_tokens={rn} outputs_equal_{}=yes R={} C={} claim_bytes={} claim_sha256={}",
+        "RESULT card_claim T={tt} piece={piece} accepted=yes reply_equal_request=yes reply_tokens={rn} outputs_equal_{}={} R={} C={} claim_bytes={} claim_sha256={}",
         held_to(p.tm.semantics()),
+        // The CPU's witness compares its outputs with the integer model's own forward pass; the table's does not run it.
+        if eng.made_witness() { "not_compared" } else { "yes" },
         hex(&digest_bytes(&r)),
         hex(&digest_bytes(&proof.c)),
         claim.len(),
@@ -362,6 +468,7 @@ pub async fn session_cmd(weights: &str, piece: &str, outdir: &str, backend: &str
     }
     let piece = piece_of(piece)?;
     let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1);
+    let (trees, blocks) = (trees_of()?, blocks_of()?);
     let (t, which) = table();
     let card = tensor_card::info();
     let start = Instant::now();
@@ -378,7 +485,7 @@ pub async fn session_cmd(weights: &str, piece: &str, outdir: &str, backend: &str
     let commit_r_s = start.elapsed().as_secs_f64();
     tensor_card::warm(t);
     std::fs::create_dir_all(outdir).map_err(|e| format!("{outdir}: {e}"))?;
-    let s = Session { weights, bytes: w.bytes, int, desc, rd, r: Some(RCom { com, from }), piece, threads, which, card, outdir, requests };
+    let s = Session { weights, bytes: w.bytes, int, desc, rd, r: Some(RCom { com, from }), piece, threads, which, trees, blocks, card, outdir, requests };
     let loaded = [("load_s", load_s), ("R_values_s", r_values_s), ("commit_R_s", commit_r_s)];
     let start = Instant::now();
     match backend {
@@ -406,6 +513,8 @@ struct Session<'a> {
     piece: u32,
     threads: usize,
     which: &'static str,
+    trees: Option<u32>,
+    blocks: bool,
     card: (String, u64),
     outdir: &'a str,
     requests: &'a [&'a str],
@@ -433,7 +542,7 @@ async fn session_on<P: Prover>(client: &P, backend: &str, client_s: f64, loaded:
         let made = tokio::task::block_in_place(|| -> Result<Made, String> {
             let q = checked_request(s.bytes, path)?;
             let t = s.int;
-            let mut eng = engine(table().0, Lay::Card, true);
+            let mut eng = engine(table().0, Lay::Card, true, s.trees, s.blocks);
             tensor_card::profile::reset();
             tensor_card::engine::bufs_reset();
             let run = Run {
@@ -447,6 +556,7 @@ async fn session_on<P: Prover>(client: &P, backend: &str, client_s: f64, loaded:
                 lay: Lay::Card,
                 timed: false,
                 packed: true,
+                trees: s.trees,
                 card: s.card.clone(),
                 r_values: 0.0,
             };

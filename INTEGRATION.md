@@ -88,6 +88,24 @@ proofs are the same bytes as `card-prove`'s: held on the laptop with the host's 
 on a request of 16 + 16 tokens, and with SP1's CPU prover as well for a small synthetic model
 (`crates/tensor-host/tests/session.rs`; [`research/log.md`](research/log.md), 15 Dec 2026). `card-prove` and `card-sp1-prove` stay as they are.
 
+**Two switches for a faster card** (since 17 Dec 2026). Both are variables of `card-prove` and `card-session`, and
+both are off unless they are set:
+
+| Variable | What it does | For |
+|---|---|---|
+| `CARD_TREES=card` | makes the Merkle trees on the card with SP1's permutation | every model |
+| `CARD_WITNESS=card` | makes the witness on the card, a block at a time | GPT-2 124M; another model keeps the CPUs' witness |
+
+The tensor proofs are the same bytes with the switches on or off. On one H200 a session of five requests of 512 + 512
+tokens took 52.373 s a reply with both on and 72.969 s with both off (derived from measured sessions, one each way;
+[`research/runs/M36-h200.md`](research/runs/M36-h200.md)). Three things to know:
+- The line `card_witness_by` says who made the witness: `made_by=table` is the card. If the card's witness does not
+  hold, for example for a reply that is not the model's, `refused` says why and the CPUs make it again.
+- With `CARD_WITNESS=card` the line `card_claim` says `outputs_equal_crates_model=not_compared`, because the integer
+  model's forward pass is not run a second time. `reply_equal_request` is still checked.
+- `tensor card-trees 24 24` compares the card's permutation and one tree with SP1's own on the CPUs. Run it once on a
+  new machine.
+
 **Writing the replies.** `tensor model-request` writes one request's reply with the integer model on one core. For
 a session, this is how we write the replies: one `model-request` process for each reply, all at the same time, as
 many at a time as the host has cores, then the proofs. Each reply is the same bytes whether it is written alone or

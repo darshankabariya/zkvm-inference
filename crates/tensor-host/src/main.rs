@@ -67,7 +67,7 @@ const STAGES: [&str; 8] =
 
 fn usage() -> ExitCode {
     eprintln!(
-        "usage: tensor root WEIGHTS | data WEIGHTS TOKENS SEQUENCE LOG_T OUT | prove SLICE PROOF | program | guest R PROOF | units | tamper SLICE | block-root WEIGHTS L | block-prove WEIGHTS REQUEST L LOG_T PROOF | block-sizes | block-program | block-guest WEIGHTS R PROOF | block-tamper WEIGHTS REQUEST L LOG_T | model-root WEIGHTS | model-prove WEIGHTS REQUEST PIECE PROOF CLAIM [STORE] | model-witness WEIGHTS REQUEST | model-memory WEIGHTS REQUEST PIECE [STORE] | model-sizes | model-program | model-guest WEIGHTS CLAIM PROOF | model-tamper WEIGHTS REQUEST PIECE | model-request WEIGHTS TOKENS ID PROMPT NEW | card-prove WEIGHTS REQUEST PIECE PROOF CLAIM [host|card] [profile] [single] | card-sp1-prove WEIGHTS CLAIM PROOF OUT cuda|cpu | card-sp1-verify WEIGHTS CLAIM PROOF SP1PROOF | card-session WEIGHTS PIECE OUTDIR cuda|cpu REQUEST... (the last four with the feature card-host)"
+        "usage: tensor root WEIGHTS | data WEIGHTS TOKENS SEQUENCE LOG_T OUT | prove SLICE PROOF | program | guest R PROOF | units | tamper SLICE | block-root WEIGHTS L | block-prove WEIGHTS REQUEST L LOG_T PROOF | block-sizes | block-program | block-guest WEIGHTS R PROOF | block-tamper WEIGHTS REQUEST L LOG_T | model-root WEIGHTS | model-prove WEIGHTS REQUEST PIECE PROOF CLAIM [STORE] | model-witness WEIGHTS REQUEST | model-memory WEIGHTS REQUEST PIECE [STORE] | model-sizes | model-program | model-guest WEIGHTS CLAIM PROOF | model-tamper WEIGHTS REQUEST PIECE | model-request WEIGHTS TOKENS ID PROMPT NEW | card-prove WEIGHTS REQUEST PIECE PROOF CLAIM [host|card] [profile] [single] | card-sp1-prove WEIGHTS CLAIM PROOF OUT cuda|cpu | card-sp1-verify WEIGHTS CLAIM PROOF SP1PROOF | card-session WEIGHTS PIECE OUTDIR cuda|cpu REQUEST... | card-trees STATES LEAVES (the last five with the feature card-host)"
     );
     ExitCode::from(2)
 }
@@ -132,6 +132,8 @@ async fn main() -> ExitCode {
         ["card-session", weights, piece, outdir, backend, requests @ ..] => {
             tensor_host::card::session_cmd(weights, piece, outdir, backend, requests).await
         }
+        #[cfg(feature = "card-host")]
+        ["card-trees", states, leaves] => tensor_host::card::trees_cmd(states, leaves),
         _ => return usage(),
     };
     match result {

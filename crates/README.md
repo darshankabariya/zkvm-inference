@@ -1200,3 +1200,29 @@ Tests: `tensor/model-prove`'s unit tests (the batching and the opening accepted 
 `tensor/model-prove/tests/model.rs`, `gemma3.rs` and `llama3.rs` (53, 58 and 56 cases natively);
 `tensor-host/tests/model.rs`, `gemma3.rs` and `llama3.rs` (the same in the guest); `tensor-card/tests/engine.rs` (the
 card's passes, the host's build, give the CPU prover's proof word for word).
+
+## The trees and the witness on the card (milestone M36)
+
+Milestone M36 moves the commitments' Merkle trees and GPT-2 124M's witness from the machine's CPUs to the card
+(`docs/07-stage4-build-b.md`, section 17; the records `research/runs/M36-h200.md` and `M36-card.md`). It changes
+`tensor-card`, `tensor/model-prove` and `tensor-host`, and no verifier and no guest: the proof is the CPU prover's
+word for word. Both are behind switches, off unless they are set.
+
+| Where | What M36 added or changed |
+|---|---|
+| `tensor-card/include/card/trees.cuh`, `src/trees.rs` | a range of leaves made into its subtree, and the subtrees' roots joined, so that a tree is made in pieces (`PIECE`, 2^22 leaves); the permutation's constants are handed in (`CardPerm` of `api.h`, `CPerm`) |
+| `tensor-card/include/card/witness.cuh`, `src/witness.rs` | a pass for each operation of GPT-2's template, and `Blocks`: `embedding`, `block` and `head`, each giving its cells and its products' outputs (`Part`) |
+| `tensor-card/src/engine.rs` | the engine makes the trees through the table when it is given the permutation, after comparing it with SP1's; it makes the witness's parts when it is given `Blocks`, and the proof reads the products' outputs where the card left them |
+| `tensor-card/cuda/card.cu`, `ffi/host.cpp`, `src/lib.rs`, `src/profile.rs` | the new functions of the table, in its two builds, each under the lock `ONE_CALLER` on the card, and their timers |
+| `tensor/model-prove/src/witness.rs`, `store.rs`, `commit.rs` | `Counter::parts`: an engine may make the witness's parts; a part it refuses is made again by the CPUs (`Counter::refused`). The store may be without the segments that only the card holds (`Store::absent`): reading one is a panic, never zeros |
+| `tensor-host/src/lib.rs`, `card.rs`, `main.rs` | `sp1_perm`, the constants from SP1's own crate at run time; `CARD_TREES=card` (`CARD_TREES_PIECE`, a power of two) and `CARD_WITNESS=card` for `card-prove` and `card-session`; `tensor card-trees STATES_LOG LEAVES_LOG`, which compares the card's permutation and a tree with SP1's and times both |
+
+The lines `RESULT card_trees` and `RESULT card_witness_by` say who made the trees and the witness. With the card's
+witness, `card_claim` says `outputs_equal_crates_model=not_compared`, since `model`'s forward pass is not run beside
+it.
+
+Tests: `tensor-card/tests/trees.rs` (the trees are `tensor-prove`'s; a changed constant is found; an engine refuses
+another permutation); `tensor-card/tests/witness.rs` (every cell and output of every block the CPU witness's, on the
+synthetic models and GPT-2 124M at 16 + 16 tokens, and at 512 + 512 with `--ignored`; a wrong reply);
+`tensor-card/tests/engine.rs` (two more ways of the engine, the CPU prover's proof word for word);
+`tensor-host/tests/trees.rs` (SP1's permutation by the table, the host's build). **No security claim.**

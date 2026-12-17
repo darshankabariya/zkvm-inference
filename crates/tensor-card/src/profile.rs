@@ -9,10 +9,11 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::Relaxed};
 use std::sync::OnceLock;
 use std::time::Instant;
 
-use crate::{CBox, CCounts, CGather, CLIn, CZIn, CardKind, Table};
+use crate::{CBox, CCounts, CGather, CLIn, CPerm, CWit, CZIn, CardKind, Table};
 
 /// The table's functions, in its order.
-pub const FUNCS: [&str; 29] = ["alloc", "free", "put", "get", "copy", "fill2", "widen", "narrow", "fold", "fold_base", "eq_table", "add_eq", "add_at", "up", "gkr_round", "product_round", "product_round_base", "zero_round", "leaves", "encode", "encode2", "sha_init", "sha_rows", "axpy_base", "fold_layer", "gather", "gather_in", "collect", "zero"];
+pub const FUNCS: [&str; 46] = ["alloc", "free", "put", "get", "copy", "fill2", "widen", "narrow", "fold", "fold_base", "eq_table", "add_eq", "add_at", "up", "gkr_round", "product_round", "product_round_base", "zero_round", "leaves", "encode", "encode2", "sha_init", "sha_rows", "axpy_base", "fold_layer", "gather", "gather_in", "collect", "zero", "tree_perm", "tree_rows", "tree_pairs", "tree_nodes",
+    "w_shifts", "w_linear", "w_norm", "w_quantise", "w_requant", "w_scores", "w_weights", "w_mix", "w_residual", "w_gelu", "w_embed", "w_shifted", "w_logits"];
 
 /// The scopes the engine sets: the witness's count, then the prover's phases as `tensor_model_prove::prover::PHASES`
 /// names them, the two openings together.
@@ -276,6 +277,56 @@ unsafe extern "C" fn p_zero(a: *mut u64, b: u64) {
     out
 }
 
+unsafe extern "C" fn p_tree_perm(a: *const CPerm, b: *mut u32, c: u64) {
+    let t0 = Instant::now();
+    (inner().tree_perm)(a, b, c);
+    done(29, t0);
+}
+
+unsafe extern "C" fn p_tree_rows(a: *const CPerm, b: *const u32, c: u64, d: *mut u32) {
+    let t0 = Instant::now();
+    (inner().tree_rows)(a, b, c, d);
+    done(30, t0);
+}
+
+unsafe extern "C" fn p_tree_pairs(a: *const CPerm, b: *const u64, c: u64, d: u64, e: u64, f: *mut u32) {
+    let t0 = Instant::now();
+    (inner().tree_pairs)(a, b, c, d, e, f);
+    done(31, t0);
+}
+
+unsafe extern "C" fn p_tree_nodes(a: *const CPerm, b: *const u32, c: u64, d: *mut u32) {
+    let t0 = Instant::now();
+    (inner().tree_nodes)(a, b, c, d);
+    done(32, t0);
+}
+
+/// The wrappers of the witness's operations, all of one signature (milestone M36).
+macro_rules! timed_witness {
+    ($($name:ident, $func:ident, $k:expr;)*) => {$(
+        unsafe extern "C" fn $name(a: *const CWit) {
+            let t0 = Instant::now();
+            (inner().$func)(a);
+            done($k, t0);
+        }
+    )*};
+}
+timed_witness! {
+    p_w_shifts, w_shifts, 33;
+    p_w_linear, w_linear, 34;
+    p_w_norm, w_norm, 35;
+    p_w_quantise, w_quantise, 36;
+    p_w_requant, w_requant, 37;
+    p_w_scores, w_scores, 38;
+    p_w_weights, w_weights, 39;
+    p_w_mix, w_mix, 40;
+    p_w_residual, w_residual, 41;
+    p_w_gelu, w_gelu, 42;
+    p_w_embed, w_embed, 43;
+    p_w_shifted, w_shifted, 44;
+    p_w_logits, w_logits, 45;
+}
+
 static TIMED: Table = Table {
     alloc: p_alloc,
     free: p_free,
@@ -306,6 +357,23 @@ static TIMED: Table = Table {
     gather_in: p_gather_in,
     collect: p_collect,
     zero: p_zero,
+    tree_perm: p_tree_perm,
+    tree_rows: p_tree_rows,
+    tree_pairs: p_tree_pairs,
+    tree_nodes: p_tree_nodes,
+    w_shifts: p_w_shifts,
+    w_linear: p_w_linear,
+    w_norm: p_w_norm,
+    w_quantise: p_w_quantise,
+    w_requant: p_w_requant,
+    w_scores: p_w_scores,
+    w_weights: p_w_weights,
+    w_mix: p_w_mix,
+    w_residual: p_w_residual,
+    w_gelu: p_w_gelu,
+    w_embed: p_w_embed,
+    w_shifted: p_w_shifted,
+    w_logits: p_w_logits,
 };
 
 /// `table` with every function timed. Panics if another table was wrapped before.
