@@ -44,19 +44,9 @@ over GPU time to serve.
 
 ## Now: stage 4, the next goal
 
-**First, the release `v0.2.0`**, the last part of item 21, "Build B made ready to publish" (under "Done"): the
-maintainer's.
-- *Exit test:* the release `v0.2.0` exists with the file of
-  [`release/v0.2.0/SHA256SUMS`](../release/v0.2.0/SHA256SUMS); `scripts/verify-release-b.sh`, run in a fresh clone
-  at the tag, downloads it and prints `BUILD B'S PROOF VERIFIED, 9 CHANGED CASES REFUSED`.
-- *Stop rule:* if the proof downloaded from the release does not verify at the tag, the release waits until it does.
-  A change to build B's guest program before the release refuses this proof: stop, and ask for the GPU-hours of a
-  new one.
-- *GPU-hours cap:* 0. The proof exists: milestone M34's ([`../research/runs/M34-h200.md`](../research/runs/M34-h200.md)).
-
-Then four items (D-027). The order in which they are worked on, and each one's stop rule and cap, are the
-maintainer's to set when it starts. A figure on the way to a goal is a projection until a run measures it, and says
-so.
+Four items (D-027); the release `v0.2.0`, which stood first here until 17 Dec 2026, is done (under "Done"). The order in
+which they are worked on, and each one's stop rule and cap, are the maintainer's to set when it starts. A figure on the
+way to a goal is a projection until a run measures it, and says so.
 
 **4a. 1,000x for GPT-2 124M's full request.**
 - *Goal:* GPT-2 124M's full request of 512 + 512 tokens proved for 1,000 times or less the benchmark's serving time
@@ -79,23 +69,29 @@ so.
 
 **4b. About 100 models through the general prover.**
 - *Goal:* about 100 models, the maintainer's goal, each proved by the one prover and the one guest program through a
-  description of the model ([`../descriptions/README.md`](../descriptions/README.md)) and the operations of the
-  library, an operation added to the library where a model needs one. Llama 3.1 8B first, its request of 16 + 16
-  tokens on the laptop; then the families of the most-used open models
-  ([`../docs/08-model-coverage.md`](../docs/08-model-coverage.md)).
+  description of the model ([`../descriptions/README.md`](../descriptions/README.md)) and the operations of the library,
+  an operation added to the library where a model needs one. Llama 3.1 8B first, on a rented CPU machine with no GPU,
+  which the maintainer chose so that its float model loads whole and its full request's memory is measured (milestone
+  M31, 16 and 17 Dec 2026: its fidelity 98.02 %; its request of 16 + 16 tokens proved, verified natively and in SP1's
+  executor, its tamper cases refused on the laptop; its full request's memory counted against one H200;
+  [`../research/runs/M31-llama3-8b.md`](../research/runs/M31-llama3-8b.md)); then the families of the most-used open
+  models ([`../docs/08-model-coverage.md`](../docs/08-model-coverage.md)).
 - *Exit test, for each model:* its description tracked; its integers written in a specification and its fidelity
   measured against its float model; its request of 16 + 16 tokens proved on a laptop, verified natively and in SP1's
   executor with the recorded program, and its tamper cases refused, each for its reason; its weights downloaded from
   its maker's repository only, and its maker's terms stated where it is named. For the item: a table of the models
   done, each with its record.
-- *Stop rule and cap:* set by the maintainer when the item starts. For Llama 3.1 8B the stop rule of item 23, part
-  3, stands: if its request of 16 + 16 tokens does not fit the laptop's 24 GiB with the weights mapped, stop and
-  report what it needs.
+- *Stop rule and cap:* set by the maintainer when the item starts. For Llama 3.1 8B, item 23's stop rule for part 3 (its
+  request of 16 + 16 tokens on the laptop's 24 GiB with the weights mapped) gave way to the maintainer's choice of a
+  rented CPU machine with no GPU, M31's. There the request's proof peaked at 22,587 MB resident, its own pages at most
+  14,678 MB (measured); the census's 73,369,514,752 bytes at the same length and piece are what the card's prover would
+  hold. On the laptop the request's proof ran again inside the tamper cases' stage, at a peak of 15.73 GiB resident and
+  a footprint of 13.34 GiB, with 6,435 MB swapped out (measured).
 
 **4c. A test environment** (a proposal, for the maintainer to confirm).
 - *Goal:* one container image, built from a public commit of this repository, that runs the whole test suite
-  (`scripts/test-all.sh`) and the local checks of the benchmark adapter (item 6; an adapter for build B is not built
-  yet), so that anyone can run every test the same way.
+  (`scripts/test-all.sh`) and the local checks of the benchmark adapter (item 6, done: the adapter is
+  `systems/zkvm-inference` of the benchmark's repository), so that anyone can run every test the same way.
 - *Exit test:* the image's recipe tracked; the image built from a named public commit, its digest recorded; inside
   it `scripts/test-all.sh` passes in full and the adapter's local checks pass, recorded under `research/runs/` with
   the commit, the digest and the time taken.
@@ -145,15 +141,6 @@ so.
   security claim, and the exit test above still stands.
 
 ## Later
-
-**6. A benchmark adapter.**
-- *Goal:* the inference-proofs benchmark can run this prover.
-- *Exit test:* first a list of what the adapter contract (RFC-0005, read at commit `dae2811`,
-  [`research/evidence/benchmark-batching.md`](../research/evidence/benchmark-batching.md)) requires, each item
-  marked met, feasible or open; then an adapter that runs one session of the benchmark on GPT-2 124M on one GPU,
-  through the benchmark's public inclusion issue.
-- *Stop rule:* if a requirement cannot be met without changing a guest program, list it and stop before building.
-- *GPU-hours cap:* 4.
 
 **7. The time to serve the integer models on a GPU.**
 - *Goal:* the cost of the integer models themselves, so a multiple can also be stated against the model the proof
@@ -242,12 +229,50 @@ D-025). Moved from Next on 7 Dec 2026.
 
 ## Done
 
+### Done since 14 Dec 2026
+
+**The release `v0.2.0`**, the last part of item 21, "Build B made ready to publish" (below), the maintainer's.
+**Done, 15 Dec 2026:** the release [`v0.2.0`](https://github.com/darshankabariya/zkvm-inference/releases/tag/v0.2.0),
+its tag at commit `cc176ff`, its asset milestone M34's proof of GPT-2 124M's full request
+([`../research/runs/M34-h200.md`](../research/runs/M34-h200.md)). Its exit test was run on 17 Dec 2026 on the laptop,
+in a fresh clone at the tag: `scripts/verify-release-b.sh` downloaded the proof, its SHA-256 the one of
+[`release/v0.2.0/SHA256SUMS`](../release/v0.2.0/SHA256SUMS), and printed `BUILD B'S PROOF VERIFIED, 9 CHANGED CASES
+REFUSED` ([`research/log.md`](../research/log.md), 17 Dec 2026). A refused case shows that this change was refused,
+and nothing about changes that were not tried.
+- *Exit test:* the release `v0.2.0` exists with the file of
+  [`release/v0.2.0/SHA256SUMS`](../release/v0.2.0/SHA256SUMS); `scripts/verify-release-b.sh`, run in a fresh clone
+  at the tag, downloads it and prints `BUILD B'S PROOF VERIFIED, 9 CHANGED CASES REFUSED`.
+- *Stop rule:* if the proof downloaded from the release does not verify at the tag, the release waits until it does.
+  A change to build B's guest program before the release refuses this proof: stop, and ask for the GPU-hours of a
+  new one.
+- *GPU-hours cap:* 0. The proof exists: milestone M34's
+  ([`../research/runs/M34-h200.md`](../research/runs/M34-h200.md)).
+
+**6. A benchmark adapter.** Under "Later" until 17 Dec 2026. **Done, 16 Dec 2026:** the inference-proofs benchmark
+merged the adapter, `systems/zkvm-inference` of its repository
+(https://github.com/ai-verification-observatory/inference-proofs, pull requests #484 and #489, merged on 16 Dec 2026),
+and ran three sessions of GPT-2 124M's full request through it on one H200 of its own, at this repository's commit
+`cc176ff`: 66.39 s of GPU time to prove a reply, 4,809 times the benchmark's serving time (the benchmark's figures,
+asserted: its `web/app/data/ip.json` at commit `353ee63c`, read 17 Dec 2026). Before it: a reading of whether the
+benchmark could run build B
+([`../research/evidence/benchmark-readiness-build-b.md`](../research/evidence/benchmark-readiness-build-b.md), 9 Dec
+2026), and a session through the benchmark's harness with the adapter of a fork, milestone M35
+([`../research/runs/M35-h200.md`](../research/runs/M35-h200.md)).
+- *Goal:* the inference-proofs benchmark can run this prover.
+- *Exit test:* first a list of what the adapter contract (RFC-0005, read at commit `dae2811`,
+  [`research/evidence/benchmark-batching.md`](../research/evidence/benchmark-batching.md)) requires, each item
+  marked met, feasible or open; then an adapter that runs one session of the benchmark on GPT-2 124M on one GPU,
+  through the benchmark's public inclusion issue.
+- *Stop rule:* if a requirement cannot be met without changing a guest program, list it and stop before building.
+- *GPU-hours cap:* 4. Used by this repository: M35's run, 0.728 GPU-hours (derived); the benchmark's three
+  sessions ran on its own machine.
+
 ### The items listed under "Now" until 14 Dec 2026
 
 Moved here unchanged on 14 Dec 2026 (D-027), with the stage numbers of their dates: their Stage 3 is the precompile,
-dropped that day, and their Stage 4, or build B of Stage 4, is stage 3 since. Two parts are not done: the last of item
-21, the release `v0.2.0`, which stands first under "Now", and part 3 of item 23, Llama 3.1 8B (milestone M31),
-which is the first model of stage 4's item b.
+dropped that day, and their Stage 4, or build B of Stage 4, is stage 3 since. Two parts were not done that day: the
+last of item 21, the release `v0.2.0`, done on 15 Dec 2026 (above), and part 3 of item 23, Llama 3.1 8B (milestone
+M31), which is the first model of stage 4's item b (under "Now").
 
 **1. Release `v0.1.0` and go public** (D-023, 29 Nov 2026). **Done, 30 Nov 2026:** the release
 [`v0.1.0`](https://github.com/darshankabariya/zkvm-inference/releases/tag/v0.1.0), its tag at commit `160091d`; the
@@ -718,7 +743,7 @@ not the laptop's, did not fire.
 - *GPU-hours cap:* 0 for stage 2a; 3 for stage 2b, proposed with the estimate of `model/m32_plan.py` (2.30,
   projected) and accepted by the maintainer on 12 Dec 2026. Used: 0, and 1.885 for stage 2b (derived).
 
-### Milestones M0 to M30 and M32 to M34
+### Milestones M0 to M35
 
 
 The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`); see
@@ -757,6 +782,7 @@ The plans of these milestones are in git (`git show eec4ad1:plan/BUILD-PLAN.md`)
 | M28 | One prover for many models: an operation library, a model's description, one guest program for every model, `R` made by streaming and saved; GPT-2 124M through them, its time and gas within 5 % of before (item 22) | the pull request of branch `general-prover-2026-12-11` | [`M28-general.md`](../research/runs/M28-general.md), [`M28-compare.md`](../research/runs/M28-compare.md) |
 | M29 | Gemma 3 270M through the library: its operations as modules of a second template, one guest program for both models; its request of 16 + 16 tokens proved on the laptop's CPU, verified natively and in SP1's executor; GPT-2 124M within 5 % of before (item 23, part 1) | the pull request of branch `gemma3-general-2026-12-11` | [`M29-gemma3.md`](../research/runs/M29-gemma3.md), [`M29-general.md`](../research/runs/M29-general.md) |
 | M30 | Llama 3.2 1B through the library: `SPEC-0005`'s integers and their fidelity; the rotated template in Llama 3's form, `R`'s values read from the mapped weights file, one guest program for every model; its request of 16 + 16 tokens proved on the laptop's CPU, verified natively and in SP1's executor; GPT-2 124M within 5 % of before (item 23, part 2) | the pull request of branch `llama3-1b-2026-12-11` | [`M30-llama3.md`](../research/runs/M30-llama3.md), [`M30-general.md`](../research/runs/M30-general.md) |
+| M31 | Llama 3.1 8B through the library on a rented CPU machine with no GPU, the maintainer's choice: its weights file and its fidelity (`SPEC-0005`); its request of 16 + 16 tokens proved, verified natively and in SP1's executor, its tamper cases refused on the laptop with M33's recorded program; the census of its full request's memory, phase by phase, against the benchmark's machine (item 4b) | the pull request of branch `llama3-8b-2026-12-17` | [`M31-llama3-8b.md`](../research/runs/M31-llama3-8b.md) |
 | M32 | Three models on one rented H200, before M31: the full request of GPT-2 124M, Gemma 3 270M and Llama 3.2 1B proved with M30's recorded program and the card's passes, each model served on the same machine; GPT-2 124M again with M27's build (item 23, stage 2b) | the pull request of branch `h200-three-models-2026-12-12` | [`M32-h200.md`](../research/runs/M32-h200.md) |
 | M33 | Every challenge of the whole request from three words a coordinate, and proofs of work of 16 bits before the lookups' challenges and each opening's queries, the program recorded again; on the laptop, GPT-2 124M within 5 % of before, the way of 241 queries measured and not kept; Gemma 3 270M's and Llama 3.2 1B's requests and tamper cases (item 5, build B) | the pull request of branch `grinding-2026-12-13` | [`M33-fix.md`](../research/runs/M33-fix.md), [`M33-general.md`](../research/runs/M33-general.md) |
 | M34 | GPT-2 124M alone on one rented H200 with M33's program: its full request proved with the card's passes, verified, served on the same machine in 32-bit floats the benchmark's way; the draft release `v0.2.0` names the proof (item 5, build B) | the pull request of branch `h200-gpt2-2026-12-13` | [`M34-h200.md`](../research/runs/M34-h200.md) |

@@ -128,9 +128,9 @@ crates/tensor-model-verifier/target/release/tensor-model-verify --proof full.sp1
 It expects GPT-2 124M's description; `--description FILE` names another. The last line is `VERIFIED`, or `REFUSED`
 with a word and the reason, among them `description` for a proof of another model's
 description (the words: `crates/tensor-model-verifier/src/lib.rs`, `Refusal`). It checks one request: build B's guest
-takes a batch of one. `scripts/verify-release-b.sh` runs it on the proof of the release `v0.2.0` once that release is
-made; it is not made yet. Its proof is the one below, of the program recorded on `main` since 13 Dec 2026; until then
-the draft named M27's proof, which verifies at commit `a7ec9be`, whose verifier compares the nine sizes.
+takes a batch of one. `scripts/verify-release-b.sh` runs it on the proof of the release `v0.2.0` (15 Dec 2026). Its
+proof is the one below, of the program recorded on `main` since 13 Dec 2026; until then the release's draft named
+M27's proof, which verifies at commit `a7ec9be`, whose verifier compares the nine sizes.
 
 **What it cost here.** One proof, made once on one rented NVIDIA H200 on 13 Dec 2026 with the program recorded on
 `main` that day, then GPT-2 124M served on the same machine in 32-bit floats, the benchmark's way
@@ -385,9 +385,11 @@ A real service would still need:
 
 - sampling with a temperature (only greedy replies are proved);
 - a decision on which requests go into one proof: batches are built (above), a policy for forming them is not;
-- larger models (GPT-2 124M, Gemma 3 270M and, with build B, Llama 3.2 1B were run; Llama 3.1 8B is the next,
-  [`plan/ROADMAP.md`](plan/ROADMAP.md), "Now", and its cost with the first design is projected in
-  `docs/02-designs.md`);
+- larger models (GPT-2 124M, Gemma 3 270M and, with build B, Llama 3.2 1B were run; of Llama 3.1 8B only a request
+  of 16 + 16 tokens, proved on a rented machine's CPUs, its tamper cases refused on the laptop,
+  `research/runs/M31-llama3-8b.md`, and its full
+  request is not proved, [`plan/ROADMAP.md`](plan/ROADMAP.md), "Now"; its cost with the first design is projected
+  in `docs/02-designs.md`);
 - zero knowledge, if the weights must stay hidden from whoever holds the proof;
 - a written, reviewed soundness argument: build B states one conjectured bound (D-026,
   [`SECURITY.md`](SECURITY.md)), and the first design's check has a sketch (`SPEC-0002`, section 9);

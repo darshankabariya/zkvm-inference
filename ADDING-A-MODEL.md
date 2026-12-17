@@ -46,8 +46,11 @@ Llama 3.2 1B (M30) were added:
    the full request of 512 + 512 tokens on a rented GPU, with its serving time on the same machine
    (`scripts/m32-gpu.sh`). A rental needs a stated cost in GPU-hours and the maintainer's decision first.
 
-Llama 3.1 8B is the next model (`plan/ROADMAP.md`, "Now", item 4b): its description is tracked
-(`descriptions/llama-3.1-8b.txt`), and it is not proved.
+Llama 3.1 8B (`descriptions/llama-3.1-8b.txt`; `plan/ROADMAP.md`, "Now", item 4b) ran on a rented machine's CPUs
+with 755 GiB and no GPU, which the maintainer chose so that its float model, 32 GB in float32, loads whole: its request
+of 16 + 16 tokens was proved there, verified natively and in SP1's executor, and its tamper cases were
+refused on the laptop (milestone M31, `research/runs/M31-llama3-8b.md`). Its full request is not proved; the record
+counts its memory against one H200.
 
 ## With the first design: a new guest program
 

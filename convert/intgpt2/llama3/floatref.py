@@ -10,9 +10,10 @@ widened to float32, in which the model then computes; nothing is fetched (offlin
 libraries are imported). The token ids are fed as they are in the token file, which starts every sequence with the
 beginning-of-sequence token; the model adds nothing.
 
-The whole model is loaded: Llama 3.2 1B takes about 5 GB in float32. A model that does not fit in memory in float32
-(Llama 3.1 8B, about 32 GB) needs a reference run block by block from the mapped files, which this module does not
-have yet.
+The whole model is loaded: Llama 3.2 1B takes about 5 GB in float32, Llama 3.1 8B about 32 GB. Llama 3.1 8B's
+reference was made this way on a rented machine with 755 GiB of memory (milestone M31,
+research/runs/M31-llama3-8b.md); a machine that cannot hold the model in float32, as the laptop's 24 GiB cannot,
+needs a reference run block by block from the mapped files, which this module does not have.
 
 The result can differ between machines in the last bits of a logit, and so, rarely, in a top token.
 """

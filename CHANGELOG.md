@@ -14,6 +14,14 @@ all, milestone by milestone.
   each way): 3,794 times the benchmark's serving time, which is asserted, and 3,869 times serving measured on the same
   machine in 32-bit floats. Not run through the benchmark's harness. New command: `tensor card-trees`, which compares
   the card's permutation and a tree with SP1's.
+- **Llama 3.1 8B through the library** (milestone M31, 16 and 17 Dec 2026; `research/runs/M31-llama3-8b.md`,
+  `docs/07-stage4-build-b.md`, section 15). On a rented machine's CPUs, no GPU, 0 GPU-hours, with the program that
+  `v0.2.0` marks, unchanged: its integers give the float model's top token at 98.02 % of the positions; its request of
+  16 + 16 tokens was proved, verified natively and in SP1's executor, and its 56 tamper cases were refused
+  on the laptop (a refused case shows that this change was refused, and nothing about changes that were not tried);
+  and its full request's memory was counted by the census against the benchmark's machine, 235,639 MB on the card at
+  its peak against an H200's 141 GB (measured). New: `scripts/m31-llama3-8b.sh`, `scripts/m31-measure.py` and
+  `model/m31_llama3_8b.py`.
 
 ## v0.2.0, 15 Dec 2026 (build B, 7 to 15 Dec 2026)
 

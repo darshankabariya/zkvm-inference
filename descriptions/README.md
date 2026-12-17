@@ -27,7 +27,8 @@ for `intgpt2-v1`; the template of the decoders with rotated queries and keys for
 (milestone M29), and for `intllama3-v1`, in Llama 3's (milestone M30, `specs/SPEC-0005-integer-llama3.md`). The guest
 refuses a description whose semantics it does not have, and one that names an operation it has no module for, with
 what it misses (`Desc::missing`). Llama 3.2 1B is proved on the laptop (milestone M30); Llama 3.1 8B's form, whose
-embedding is untied, is proved on synthetic models, and the model itself is the next milestone's. The two Llama
+embedding is untied, on synthetic models (M30), and the model's request of 16 + 16 tokens on a rented machine's
+CPUs, its tamper cases on the laptop (milestone M31). The two Llama
 descriptions were made again in milestone M30, with their semantics, from the same configuration files. The
 descriptions were made from the configuration files alone, never from weights. Gemma 3 270M is Google's model,
 released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms); whoever runs `scripts/m10-setup.sh` is

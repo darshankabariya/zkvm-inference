@@ -1856,6 +1856,43 @@ the same machine, vLLM untuned, and GPT-2 124M's 4,787 times the benchmark's ser
 with the model and serving hardly does, which is why its multiple is the largest. GPT-2 124M could not be served in
 32-bit floats there (torch's compiler stopped under vLLM 0.11.0), so every multiple of M32 is over bfloat16.
 
+### What M31 found on a rented CPU machine (item 4b)
+
+Milestone M31 (16 and 17 Dec 2026), decided by the maintainer, ran Llama 3.1 8B on a rented machine's CPUs, with 755 GiB
+of memory and no GPU, so that its float model, 32 GB in float32, loads whole and its full request's memory is measured
+rather than derived; its tamper cases ran on the laptop
+([`../research/runs/M31-llama3-8b.md`](../research/runs/M31-llama3-8b.md); `python3 -I model/m31_llama3_8b.py`). Items 1
+to 3 of the list above, for that model, one run each:
+
+- **Its integers and their fidelity.** M30's converter, unchanged, made its weights file, 8,038,383,436 bytes, the size
+  `SPEC-0005` gives (measured; derived). The integer model's top token is the float model's at 1,037 of 1,058
+  positions, 98.02 %, where Llama 3.2 1B's was 96.88 %; its lowest prompt 94.00 %; the activation's input clamped 84
+  times and the residual stream 3 times (counts measured, percentages derived). `crates/llama3`, which the prover's
+  witness is held to, gave the NumPy model's greedy replies: on every prompt the same match with the float model's
+  reply, and the same reply token for token on the 16 prompts where both are the float model's (measured).
+- **The operations.** None was added: its description names the operations of Llama 3's form that M30 built, its
+  untied embedding among them, and the recorded program read it and accepted its proof (below).
+- **Its request of 16 + 16 tokens**, at a piece of 2^22 with `R`'s values read from the mapped weights file, on 184
+  threads: `R` by streaming at 2^33 committed in 2,289.3 s and saved; the proof made in 4,309.1 s, of which `R`'s
+  opening 2,357.9 s and the batching 1,041.4 s, 12,253,144 bytes, at a peak of 22,587 MB resident, its own pages at most
+  14,678 MB, where the census counts 73,370 MB for the card's prover; verified natively in 0.488 s; the guest in SP1's
+  executor accepted it, 405,546,424 PGU with the input rows (388,544,419 reported), in the form of one tree a lookup
+  argument, at 2^22 (measured; with the input rows derived). The times are of the rented machine's CPUs and predict no
+  GPU. Its 56 tamper cases ran on the laptop, with the machine's weights file and saved `R`: made in 22,146.8 s and all
+  refused, natively and in the guest, each for its reason (measured); a refused case shows that this change was refused,
+  and nothing about changes that were not tried. Item 3's question, whether the request fits the laptop's 24 GiB with
+  the weights mapped: it ran there. The stage `tamper` made the request's proof again, then a whole proof for each case
+  that changes the witness, at a peak of 15.73 GiB resident and a footprint of 13.34 GiB, with 6,435 MB swapped out over
+  6.5 hours (measured).
+- **Its full request's memory**, counted by the census at a piece of 2^28 with nothing proved: on the card 235,639 MB
+  at `R`'s opening, up to 256,324 MB with what the pool does not hold (the share `nvidia-smi` showed above the census on
+  Llama 3.2 1B, 8.8 %), 1.67 to 1.82 times an H200's 141 GB; on the host 342.8 to 413.0 GiB by `model/m32_plan.py`'s
+  rule, 348.9 GiB resident measured with the witness in mapped files, against about 180 GiB; the witness's files
+  327.8 GiB on the disk, against 500 GiB (measured; the ranges derived). Most of the peak is the request's columns
+  (168,108 MB); one block of 32 holds 3.07 % of the request's cells, and 67,531 MB at `R`'s opening do not depend on
+  the number of blocks held: `R`'s cells, its columns and their batching. This describes the memory; the design that
+  fits it to one card and its host is the next step.
+
 ## 16. Milestone M33: the whole request's draws and proofs of work
 
 On 13 Dec 2026 build B's soundness terms were listed, as the program M30 recorded runs them

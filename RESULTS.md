@@ -14,6 +14,15 @@ that name below.
 
 ## Status
 
+Status, 17 Dec 2026, after milestone M31: Llama 3.1 8B went through the library with the program M33 recorded,
+unchanged, on a rented machine's CPUs, no GPU, 0 GPU-hours. Its integers give the float model's top token at 98.02 % of
+the positions (Llama 3.2 1B's: 96.88 %); its request of 16 + 16 tokens was proved, verified natively and in SP1's
+executor, and its 56 tamper cases were refused on the laptop (a refused case shows that this change was refused, and
+nothing about changes that were not tried). Its full request of 512 + 512 tokens does not fit the benchmark's machine:
+the census counts 235,639 MB on the card at its peak, against an H200's 141 GB, and 342.8 to 413.0 GiB on the host by
+`model/m32_plan.py`'s rule, against about 180 GiB; the disk has room (measured; derived). The README's table of models
+is unchanged. The status of 17 Dec 2026, after milestone M36, follows unchanged.
+
 Status, 17 Dec 2026, after milestone M36: the Merkle trees and GPT-2 124M's witness can be made on the card, the
 tensor proof the same bytes and the recorded program unchanged. On one rented H200 M35's five requests took 52.373 s a
 reply in one session, set-up included, where the same machine took 72.969 s without the two switches: 3,794 times the
@@ -1452,6 +1461,51 @@ figures: `python3 -I model/m30_llama3.py`, and `python3 -I model/m19_full.py res
   run on the laptop's CPU.
 - Nothing ran on a card; no security claim.
 
+**Milestone M31, Llama 3.1 8B on a rented CPU machine** (stage 4, item 4b), 16 and 17 Dec 2026 (UTC), on one rented
+machine's CPUs with 755 GiB of memory, no GPU used, 0 GPU-hours, which the maintainer chose so that the float model
+loads whole and the full request's memory is measured; the tamper cases on the laptop. Llama 3.1 8B through the
+library with the program M33 recorded, unchanged. Its weights file was made by M30's converter and its fidelity
+measured first; `crates/llama3`'s greedy replies were set beside the NumPy model's; its request of 16 + 16 tokens was
+proved on the CPUs, verified natively and in SP1's executor, and its 56 tamper cases refused on the
+laptop; and the memory of its full request of 512 + 512 tokens was counted by the census, phase by phase, against
+the benchmark's machine, with nothing proved. Llama 3.1 8B is Meta's model, released under
+Meta's Llama 3.1 Community License Agreement; `scripts/m30-setup.sh` downloads it, and whoever runs that script is
+bound by it. Commands and output: [`research/runs/M31-llama3-8b.md`](research/runs/M31-llama3-8b.md); derived figures:
+`python3 -I model/m31_llama3_8b.py`.
+
+| Llama 3.1 8B on a rented machine's CPUs | This run | Grade |
+|---|---|---|
+| Its integer weights file | 8,038,383,436 bytes, the size `SPEC-0005` gives | measured; derived |
+| Top-token agreement with the float model, teacher-forced, every position of the 20 prompts | 1,037 of 1,058, 98.02 %; the lowest prompt 94.00 % (Llama 3.2 1B: 96.88 % and 88.00 %) | counts measured; percentages derived |
+| Greedy replies of 16 tokens the float model's | 16 of 20 prompts; `crates/llama3`'s the NumPy model's match on every prompt | measured |
+| Values changed by a clamp, over every pass | 84 of the activation's input, 3 of the residual stream | measured |
+| Its request of 16 + 16 tokens at a piece of 2^22: `R` by streaming at 2^33, saved | committed in 2,289.3 s; 1,073,742,136 bytes | measured |
+| Its proof on 184 threads, `R`'s values read from the mapped weights file | 4,309.1 s; 12,253,144 bytes; 22,587 MB resident at its peak, its own pages at most 14,678 MB | measured |
+| Verified natively; the guest in SP1's executor | 0.488 s; exit code 0, 405,546,424 PGU with the input rows (388,544,419 reported), in the form of one tree a lookup argument, at 2^22 | measured; with the input rows derived |
+| Its 56 tamper cases, natively and in the guest, on the laptop | 56 made in 22,146.8 s, all refused, each with exit code 1; the command, its honest proof first, 23,559.6 s, at a peak of 15.73 GiB resident | measured |
+| The full request, 512 + 512 tokens, on one card: the census's peak, at `R`'s opening | 235,639 MB, up to 256,324 MB with what the card's pool does not hold, against an H200's 141 GB | measured; the top derived |
+| Its host: by `model/m32_plan.py`'s rule; the census's own peak, the witness in mapped files | 342.8 to 413.0 GiB; 348.9 GiB, against about 180 GiB | derived; measured |
+| Its disk: the witness's files | 327.8 GiB, against 500 GiB | measured |
+
+- **The program is the one M33 recorded**: nothing under the guest's or the prover's folders changed. The guest built
+  from source on this Linux machine was another file (1,609,120 bytes); the tracked file was used, as in M34, and
+  `tensor model-program` printed the recorded program.
+- **The full request does not fit one H200**: the card's memory is short 1.67 to 1.82 times at its peak, and the host's
+  about twice; the disk has room. Most of the peak is the request's columns (168,108 MB); one block of 32 holds 3.07 %
+  of the request's cells, and 67,531 MB at `R`'s opening do not depend on the number of blocks held. The census's
+  method was held to M32's run on Llama 3.2 1B: the same bytes, phase for phase, and `nvidia-smi` read 8.8 % above it.
+- **The request of 16 + 16 tokens on the CPUs is not the card's count**: its proof peaked at 22,587 MB resident,
+  where the census counts 73,370 MB for the card's prover at the same length and piece. `R`'s opening took 55 % of
+  its time and the batching 24 %. The times are of the rented machine's CPUs and predict no GPU; the gas is SP1's
+  executor's estimate, not a proving time.
+- **The tamper cases ran on the laptop**: each case that changes the witness makes a whole proof again, which would have
+  taken about 23.5 hours more on the machine (projected from Llama 3.2 1B's ratio, M33), so the maintainer had that step
+  stopped and the cases run on the laptop, with the machine's weights file and saved `R`, each held to its SHA-256.
+  There the 56 cases were made in 22,146.8 s and all refused, natively and in the guest, each for its reason; the
+  command, its honest proof first, took 6.5 hours at a peak of 15.73 GiB resident (measured; the laptop's times are of
+  another machine). A refused case shows that this change was refused, and nothing about changes that were not tried.
+- Nothing ran on a card; no security claim.
+
 **Milestone M32, three models on one H200** (stage 4, roadmap item 23, stage 2b), 12 Dec 2026 (UTC), on one rented
 NVIDIA H200, the proofs' runs bound to 15 CPUs, run before milestone M31: one request of 512 + 512 tokens of GPT-2
 124M, Gemma 3 270M and Llama 3.2 1B, proved with the card's passes and the program M30 recorded, SP1's compressed
@@ -1702,6 +1756,7 @@ L40S ran the card's checks before it. 1.894 GPU-hours, 0.507 on the H200 and 1.3
 | M28 | 4 | 11 Dec 2026 | One prover for many models: a library of operations, a model's description, one guest program for every model a description names, `R` made by streaming and saved once per model. GPT-2 124M in 0.996 times the build before's CPU time on both requests and with 1.001 to 1.002 times its guest's gas, on the laptop (derived); `R` of 2^33 elements made by streaming on a made-up file in 631.76 s, with the command's own memory at 3.04 GiB at its peak (measured) | [M28](research/runs/M28-general.md), [the comparison](research/runs/M28-compare.md) |
 | M29 | 4 | 11 Dec 2026 | Gemma 3 270M through the library: a second template, for the decoders whose queries and keys are rotated, its operations as modules, one guest program for both models. Its request of 16 + 16 tokens proved on the laptop's CPU in 95.575 s and verified natively and in SP1's executor for 197,613,735 PGU (measured); 54 tamper cases refused; GPT-2 124M in 0.973 times the build before's time, its proofs the same bytes (derived); the full request not run, its derived peak of 15.9 GiB not fitting beside the laptop's other programs | [M29](research/runs/M29-gemma3.md), [the exit test](research/runs/M29-general.md) |
 | M30 | 4 | 11 Dec 2026 | Llama 3.2 1B through the library: `SPEC-0005`'s integers, their fidelity measured (96.88 % top-token agreement); the rotated template in Llama 3's form, `R`'s values read from the mapped weights file, one guest program for every model. Its request of 16 + 16 tokens proved on the laptop's CPU in 208.236 s and verified natively and in SP1's executor for 157,719,700 PGU (measured); 53 tamper cases refused; GPT-2 124M in 1.0031 times the build before's time, its proofs the same bytes (derived); the full request for a rented card, after the short request on the laptop | [M30](research/runs/M30-llama3.md), [the exit test](research/runs/M30-general.md) |
+| M31 | 4 | 16 and 17 Dec 2026 (UTC) | Llama 3.1 8B through the library on a rented machine's CPUs, no GPU, the maintainer's choice, the tamper cases on the laptop: its fidelity (98.02 % top-token agreement); its request of 16 + 16 tokens proved, verified natively and in SP1's executor, its tamper cases refused with M33's recorded program; the census of its full request against the benchmark's machine: 235,639 MB on the card at its peak, against an H200's 141 GB | [M31](research/runs/M31-llama3-8b.md) |
 | M32 | 4 | 12 Dec 2026 (UTC) | Three models on one rented H200 with M30's recorded program, run before M31: the full request of GPT-2 124M, Gemma 3 270M and Llama 3.2 1B in 66.088 s, 121.051 s and 204.320 s with SP1's part, 4,900, 6,195 and 12,665 times serving each model on the same machine in bfloat16; GPT-2 124M 4,787 times the benchmark's asserted serving time; each card's peak the laptop's census; every proof verified | [M32](research/runs/M32-h200.md) |
 | M33 | 4 | 13 Dec 2026 | Every challenge of the whole request from three words a coordinate, and proofs of work of 16 bits before the lookups' challenges and each opening's queries, the program recorded again: GPT-2 124M in 0.9999 times the build before's time and 1.0034 times its guest's gas on the laptop, where 241 queries took 1.1509 times the proof's size and 1.0452 times the gas (derived); Gemma 3 270M's and Llama 3.2 1B's requests proved and verified and their tamper cases refused; the exit test passed | [M33](research/runs/M33-fix.md), [the exit test](research/runs/M33-general.md) |
 | M34 | 4 | 13 Dec 2026 (UTC) | GPT-2 124M alone on one rented H200 with M33's recorded program: its full request in 66.556 s with SP1's part, 4,895 times serving it on the same machine in 32-bit floats the benchmark's way and 4,821 times the benchmark's asserted serving time (derived; one proof, the ladder's top rung not run); 0.984 times M32's run through the controls' ratio; VERIFIED on the laptop, and the draft release `v0.2.0` names the proof; 0.549 GPU-hours | [M34](research/runs/M34-h200.md) |
@@ -1722,4 +1777,5 @@ M32, the full requests of the three models with one program, each model served o
 M33, every challenge drawn from three words a coordinate, with proofs of work of 16 bits; and on one rented H200
 M34, GPT-2 124M's full request with that program, served on the same machine in 32-bit floats, and M35, a session of
 five such requests through the benchmark's harness; and on one rented L40S and one rented H200 M36, the Merkle trees
-and GPT-2 124M's witness moved onto the card ([`plan/ROADMAP.md`](plan/ROADMAP.md)).
+and GPT-2 124M's witness moved onto the card; and on a rented machine's CPUs M31, Llama 3.1 8B through the library
+([`plan/ROADMAP.md`](plan/ROADMAP.md)).

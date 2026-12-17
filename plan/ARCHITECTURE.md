@@ -1,5 +1,10 @@
 # Architecture of the first prover (design 2, GPT-2 124M)
 
+**This document describes the first design**, stage 2, every matrix product checked inside the zkVM: the release
+`v0.1.0`. Build B, the tensor proof made outside the zkVM that a program in SP1 checks (stage 3 since 14 Dec 2026),
+is described in [`../docs/07-stage4-build-b.md`](../docs/07-stage4-build-b.md). The section "Data flow" below keeps
+its numbers, which the guests' comments cite.
+
 Written 21 Nov 2026 as the plan of the first prover and updated after each milestone up to M6 (23 Nov 2026), so
 it now describes what was built: the integer model (M1); the guest program in its plain mode, which computes the
 whole forward pass itself (M2, design 1), and in its checked mode, which takes every matrix product as a hint and

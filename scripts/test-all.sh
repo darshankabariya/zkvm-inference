@@ -47,7 +47,7 @@ QUICK=0
 
 step() { printf '\n=== %s\n' "$*"; }
 
-step "1/13 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py, m12_stage2.py, m13_precompile.py, m14_verifier.py, m15_slice.py, m17_block.py, m18_model.py, m19_full.py, m24_guest.py, m28_general.py, m29_gemma3.py, m30_llama3.py, m20_card.py, m22_card.py, m23_card.py, m25_h200.py, m32_plan.py, m32_h200.py, m34_h200.py, m35_h200.py, m36_h200.py, m33_fix.py, soundness_b.py --check, soundness_bound_b.py --check, stage4_b.py, m16_cards.py, item14_plan.py, adapter_rehearsal.py, rtx_pro_6000.py, fidelity_gate.py --check, coverage.py --check); the figures of README.md and INTEGRATION.md are those of the records (model/public.py --check), the four figures of README.md are what model/figures.py draws from them, and the figures of docs/07-stage4-build-b.md are those of model/stage4_b.py (--check)"
+step "1/13 cost model scripts run (model/model.py, designs.py, m0_sp1.py, m1_products.py, m1_runs.py, m2_guest.py, m3_bounds.py, m3_checked.py, m4_tamper.py, m5_proof.py, serving.py, m7_guest.py, m10_gemma3.py, m10_touched.py, m12_stage2.py, m13_precompile.py, m14_verifier.py, m15_slice.py, m17_block.py, m18_model.py, m19_full.py, m24_guest.py, m28_general.py, m29_gemma3.py, m30_llama3.py, m31_llama3_8b.py, m20_card.py, m22_card.py, m23_card.py, m25_h200.py, m32_plan.py, m32_h200.py, m34_h200.py, m35_h200.py, m36_h200.py, m33_fix.py, soundness_b.py --check, soundness_bound_b.py --check, stage4_b.py, m16_cards.py, item14_plan.py, adapter_rehearsal.py, rtx_pro_6000.py, fidelity_gate.py --check, coverage.py --check); the figures of README.md and INTEGRATION.md are those of the records (model/public.py --check), the four figures of README.md are what model/figures.py draws from them, and the figures of docs/07-stage4-build-b.md are those of model/stage4_b.py (--check)"
 python3 -I model/model.py >/dev/null
 python3 -I model/designs.py >/dev/null
 python3 -I model/m0_sp1.py >/dev/null
@@ -88,6 +88,7 @@ python3 -I model/m29_gemma3.py >/dev/null
 python3 -I model/m19_full.py research/runs/M30-general.md >/dev/null
 python3 -I model/m19_full.py research/runs/M33-general.md >/dev/null
 python3 -I model/m30_llama3.py >/dev/null
+python3 -I model/m31_llama3_8b.py >/dev/null
 python3 -I model/m20_card.py >/dev/null
 python3 -I model/m22_card.py >/dev/null
 python3 -I model/m23_card.py >/dev/null
@@ -166,7 +167,7 @@ step "8/13 the guest in SP1's executor, in mode plain and in mode checked, equal
 python3 -I model/guest_loops.py >/dev/null
 echo "ok: model/guest_loops.py reads the guest's disassembly"
 
-step "9/13 the verifier on files that are no proofs and on forged ones, and its comparison of claims; build B's verifier, the same, with its comparison of the model's description; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/m12_proofs.py on a made-up record; model/m13_precompile.py, model/m14_verifier.py and model/m15_slice.py on a made-up record and on their records; model/stage4_b.py, its bounds, gadgets, counts and estimate; model/m28_general.py, model/m29_gemma3.py, model/m30_llama3.py, model/m33_fix.py and model/m35_h200.py on changed copies of their records; model/serving.py on made-up lines and the serving scripts; model/fidelity_gate.py on rows made up here and on its record; the tracked guest programs against program.txt (crates/verifier, tests/m5, tests/m13, tests/m14, tests/stage4, tests/serving, tests/fidelity, tests/programs)"
+step "9/13 the verifier on files that are no proofs and on forged ones, and its comparison of claims; build B's verifier, the same, with its comparison of the model's description; the scripts of milestone M5 on made-up input; model/m5_proof.py on made-up lines; model/m12_proofs.py on a made-up record; model/m13_precompile.py, model/m14_verifier.py and model/m15_slice.py on a made-up record and on their records; model/stage4_b.py, its bounds, gadgets, counts and estimate; model/m28_general.py, model/m29_gemma3.py, model/m30_llama3.py, model/m31_llama3_8b.py, model/m33_fix.py and model/m35_h200.py on changed copies of their records; model/serving.py on made-up lines and the serving scripts; model/fidelity_gate.py on rows made up here and on its record; the tracked guest programs against program.txt (crates/verifier, tests/m5, tests/m13, tests/m14, tests/stage4, tests/serving, tests/fidelity, tests/programs)"
 (cd crates/verifier && cargo test --release)
 # The second verifier (milestone M10) is the same sources, by symbolic links, built with the program
 # file of the second guest: the same tests must pass in it.
@@ -189,6 +190,7 @@ python3 -I tests/stage4/test_m24_guest.py
 python3 -I tests/stage4/test_m28_general.py
 python3 -I tests/stage4/test_m29_gemma3.py
 python3 -I tests/stage4/test_m30_llama3.py
+python3 -I tests/stage4/test_m31_llama3_8b.py
 python3 -I tests/stage4/test_m33_fix.py
 python3 -I tests/stage4/test_m35_h200.py
 python3 -I tests/stage4/test_m36_h200.py
