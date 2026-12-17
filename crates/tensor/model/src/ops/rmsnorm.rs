@@ -15,14 +15,14 @@
 //! head's product of the shift of positions ([`super::head::r_shift_product`]).
 //!
 //! Llama 3 (milestone M30, `SPEC-0005`, section 4.3): RMSNorm without the gain's offset one (the gain is the file's
-//! either way), its input a residual within 2^24 - 1 (`NormEl`'s `res`); no norms on the queries and keys or after a
-//! half block.
+//! either way), its input a residual within 2^24 - 1 (`NormEl`'s `res`, and the bound of a row's quotient,
+//! [`rms::q2_bits`]); no norms on the queries and keys or after a half block.
 use alloc::vec::Vec;
 use tensor_full::block::{qrow, ROW};
 
 use super::{cat, of, own, Stream};
 use crate::circuit::*;
-use crate::kinds::{nel, nrow, qk, rms, strow, Kind};
+use crate::kinds::{g, nel, nrow, qk, rms, strow, Kind};
 use crate::rotary::{rd, rp, Rx};
 
 /// The rows' and the elements' domains of a block's norm before a linear layer, at `dr` and `de` of [`rd`].
@@ -67,7 +67,7 @@ pub fn r_block(cx: &mut Rx, l: usize, dr: usize, de: usize, x: Stream, k: usize,
     let (cr, ce) = (cx.c(l, dr).to_vec(), cx.c(l, de).to_vec());
     let mut i = own(&cr, lt);
     i.extend([sum_d(ce[nel::DSQ]), sum_d(ce[nel::MARK]), sum_d(ce[nel::MV]), Src::W(eps, scalar.clone()), Src::W(k, scalar)]);
-    let kind = Kind::NormRow { n: cx.s.d as u64, bits: cx.s.bits_d() };
+    let kind = Kind::NormRow { n: cx.s.d as u64, bits: cx.s.bits_d(), q2: rms::q2_bits(cx.s.res_max()) };
     cx.add(rd::NAMES[dr], lt, 3, kind, i, Vec::new());
     let mut i = own(&ce, el);
     i.extend([Src::C(x.0, span(0, el)), Src::C(x.1, span(0, el)), Src::C(cr[nrow::RMS + rms::INV], row_d.clone())]);
@@ -102,7 +102,7 @@ pub fn qk_domains(cx: &mut Rx, l: usize, keys: bool) {
     let mut i = own(&cr, lt + hl);
     i.extend([Src::C(ce[qk::DSQ], cat(halves(ci), span(0, lt + hl))), Src::W(eps, Vec::new())]);
     let inside = cx.below(lt, n_h);
-    cx.add(rd::NAMES[dr], lt + hl, 3, Kind::StatRow { n: cx.s.dh as u64 }, i, inside);
+    cx.add(rd::NAMES[dr], lt + hl, 3, Kind::StatRow { n: cx.s.dh as u64, q2: rms::q2_bits(g::RN_MAX) }, i, inside);
 }
 
 /// The final norm, of the residual at the positions before each reply token (the head's product `ysh`), quantised
@@ -117,7 +117,7 @@ pub fn final_norm(cx: &mut Rx) {
     let mut i = own(&ch, lr);
     i.extend([sum_h(cf[nel::DSQ]), sum_h(cf[nel::MARK]), sum_h(cf[nel::MV])]);
     i.extend([Src::W(cx.w.nf_eps, scalar.clone()), Src::W(cx.w.head_k, scalar)]);
-    let kind = Kind::NormRow { n: cx.s.d as u64, bits: cx.s.bits_d() };
+    let kind = Kind::NormRow { n: cx.s.d as u64, bits: cx.s.bits_d(), q2: rms::q2_bits(cx.s.res_max()) };
     cx.add("head rows", lr, 3, kind, i, Vec::new());
     let mut i = own(&cf, hrl);
     i.extend([Src::Y(cx.at.ysh), Src::P(Pub::Zero, Vec::new()), Src::C(ch[nrow::RMS + rms::INV], row_h.clone())]);

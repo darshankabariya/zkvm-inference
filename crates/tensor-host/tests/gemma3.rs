@@ -22,7 +22,7 @@ use tensor_model_prove::witness::RData;
 use tensor_verify::verifier::Stage;
 
 /// The cases made on gemma3-synth-b: those of the proof, of the claim, of the description, and of the witness.
-const CASES: usize = 58;
+const CASES: usize = 59;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_gemma3_request_is_accepted_and_each_case_refused_for_its_reason() {

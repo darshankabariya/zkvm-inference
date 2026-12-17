@@ -191,7 +191,9 @@ impl Sizes {
     /// row's sum of squares of values within 2^26 is then below 2^63, an integer in the field. The context bounds
     /// only the positions a request may have and the rotation's tables, which take `min(context, 2^10)` rows: its
     /// bound is the description's integers' (nine digits). Llama 3's width is bounded by 4,096 (Llama 3.1 8B's): a
-    /// row's sum of squares of values within 2^24 is then below 2^60; it has no window.
+    /// row's sum of squares of values within 2^24 is then below 2^60; it has no window. Each form's width keeps the
+    /// relation of RMSNorm's quotient the integer one: `n 2^q <= p` for its quotient's bits `q`
+    /// ([`crate::kinds::rms::q2_bits`]: 52 for Gemma 3's form, 48 for Llama 3's; model/norm_ranges.py).
     pub fn in_range(&self) -> bool {
         let pow2 = |v: usize| v.is_power_of_two();
         let form = match self.form {

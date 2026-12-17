@@ -27,9 +27,10 @@ pub(crate) fn clamp_cells(w: &mut Wr, d: usize, c: usize, f: usize, at: usize, r
     o
 }
 
-/// RMSNorm's row of the values `x` (`SPEC-0004`, 4.3): its cells from `at` ([`rms`]) in domain `dr` at place `t`.
-/// Returns `inv = floor(2^62 / s)` and the normalisation's shift `38 - h`.
-pub(crate) fn rms_row(w: &mut Wr, dr: usize, at: usize, t: usize, x: &[i64], eps: i64) -> (i64, u32) {
+/// RMSNorm's row of the values `x`, each within `bound` (`SPEC-0004`, 4.3): its cells from `at` ([`rms`]) in domain
+/// `dr` at place `t`, the quotient in the cells of [`rms::q2_bits`] of `bound`, as the row's kind holds it. Returns
+/// `inv = floor(2^62 / s)` and the normalisation's shift `38 - h`.
+pub(crate) fn rms_row(w: &mut Wr, dr: usize, at: usize, t: usize, x: &[i64], bound: u64, eps: i64) -> (i64, u32) {
     let n = x.len() as i64;
     let ss: i64 = x.iter().map(|&v| v * v).sum();
     let q2 = ss / n;
@@ -39,7 +40,7 @@ pub(crate) fn rms_row(w: &mut Wr, dr: usize, at: usize, t: usize, x: &[i64], eps
     let sr = isqrt(vh);
     let inv = (1u64 << 62) / sr;
     let shift = 62 - g::NRM_FRAC - h;
-    w.cells(dr, at + rms::Q2, t, q2 as i128, &rms::Q2_W);
+    w.cells(dr, at + rms::Q2, t, q2 as i128, &rms::q2_w(rms::q2_bits(bound)));
     w.set(dr, at + rms::REM2, t, ss - n * q2);
     w.setu(dr, at + rms::H, t, h as u64);
     w.setu(dr, at + rms::P4, t, 1 << (2 * h));
@@ -69,11 +70,11 @@ pub(crate) fn rms_el(w: &mut Wr, de: usize, u1: usize, u2: usize, at: usize, x: 
     w.round(de, u2, at, m as i128 * gain as i128, g::GAIN_SHIFT)
 }
 
-/// RMSNorm and Quantise of every row of `xs` (rows of `d`, places `j + 2^dl t`): the rows' cells in `dr`
-/// (Quantise's, then RMSNorm's from [`nrow::RMS`]), the elements' in `de`. Returns the activations and the rows'
-/// shifts, as crates/gemma3's `normalise`.
+/// RMSNorm and Quantise of every row of `xs` (rows of `d`, places `j + 2^dl t`, each value within `res`, the form's
+/// residual bound): the rows' cells in `dr` (Quantise's, then RMSNorm's from [`nrow::RMS`]), the elements' in `de`.
+/// Returns the activations and the rows' shifts, as crates/gemma3's `normalise`.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn norm(w: &mut Wr, dr: usize, de: usize, d: usize, dl: u32, bits: u32, xs: &[i64], gain: &[i32], eps: i64, k: u32) -> (Vec<i64>, Vec<u32>) {
+pub(crate) fn norm(w: &mut Wr, dr: usize, de: usize, d: usize, dl: u32, bits: u32, xs: &[i64], res: u64, gain: &[i32], eps: i64, k: u32) -> (Vec<i64>, Vec<u32>) {
     let tn = xs.len() / d;
     let q = QCols { uq: nel::UQ, cell: nel::CELL, f: nel::F, mark: nel::MARK, mv: nel::MV };
     let mut acts = Vec::with_capacity(tn * d);
@@ -81,7 +82,7 @@ pub(crate) fn norm(w: &mut Wr, dr: usize, de: usize, d: usize, dl: u32, bits: u3
     let mut vals = vec![0i64; d];
     for t in 0..tn {
         let row = &xs[t * d..(t + 1) * d];
-        let (inv, shift) = rms_row(w, dr, nrow::RMS, t, row, eps);
+        let (inv, shift) = rms_row(w, dr, nrow::RMS, t, row, res, eps);
         for (j, val) in vals.iter_mut().enumerate() {
             let at = j + (t << dl);
             w.set(de, nel::DSQ, at, row[j] * row[j]);
@@ -122,7 +123,7 @@ pub(crate) fn qk(w: &mut Wr, tm: &RModel, rw: &RW, l: usize, keys: bool, y: &[i6
                 w.set(dm[de], qk::DSQ, at, xv * xv);
                 *xc = xv;
             }
-            let (inv, shift) = rms_row(w, dm[dr], strow::RMS, t + (h << lt), &x, nm.eps);
+            let (inv, shift) = rms_row(w, dm[dr], strow::RMS, t + (h << lt), &x, g::RN_MAX, nm.eps);
             for (c, &xc) in x.iter().enumerate() {
                 let at = place(c);
                 let o = rms_el(w, dm[de], qk::U1, qk::U2, at, xc, inv, shift, nm.g[c]);

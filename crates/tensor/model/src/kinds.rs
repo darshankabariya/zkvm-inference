@@ -80,7 +80,7 @@ pub mod g {
 }
 
 /// Columns of RMSNorm's row (milestone M29), from the first of them: the normalised value's shift `38 - h` and its
-/// row's 13 values; `floor(ss / n)` in four cells and the remainder; the scale `h`, `4^h`, `2^(60 - 2h)`, `2^(62 -
+/// row's 13 values; `floor(ss / n)` in four cells ([`rms::q2_w`]) and the remainder; the scale `h`, `4^h`, `2^(60 - 2h)`, `2^(62 -
 /// 2h)`; the bounds of `ms = floor(ss / n) + eps` (four cells each); `s - 2^30` with `s = isqrt(ms 4^h)`, `ms 4^h -
 /// s^2` and `2s` less that (two cells each); `inv = floor(2^62 / s)`, `inv - 1`, `2^62 - inv s` and `s - 1` less it
 /// (two cells each). The cells of LayerNorm's row ([`lnrow`]) without the mean.
@@ -103,8 +103,19 @@ pub mod rms {
     pub const R3: usize = 40;
     pub const R3B: usize = 42;
     pub const COLS: usize = 44;
-    /// `floor(ss / n)`: the square of a value within 2^26 is below 2^52.
-    pub const Q2_W: [u32; 4] = [16, 16, 16, 4];
+    /// The bits of `floor(ss / n)` for a row of values within `bound`: those of `bound^2`, which it never passes. 52
+    /// for Gemma 3's residual and for every input within `RN_MAX` (2^26 - 1); 48 for Llama 3's residual (2^24 - 1).
+    /// With `q2` held below 2^bits and `rem2` from 0 to `n - 1`, `n q2 + rem2 = ss` in the field is the integer
+    /// equation where `n 2^bits <= p`: up to `n` = 4,095 at 52 bits, 65,535 at 48 (model/norm_ranges.py), and each
+    /// form's cap on its width ([`crate::rotary::Sizes::in_range`]) is within its own.
+    pub const fn q2_bits(bound: u64) -> u32 {
+        super::bitlen(bound * bound)
+    }
+    /// The widths of `floor(ss / n)`'s four cells for a quotient of `bits` bits: three of 16 and the top one of
+    /// `bits - 48`, which holds it to 0 at 48 bits (the columns are the same for every form).
+    pub const fn q2_w(bits: u32) -> [u32; 4] {
+        [16, 16, 16, bits - 48]
+    }
 }
 
 /// Columns of the rows of RMSNorm with Quantise after it (`NormRow`): Quantise's row's 33 ([`qrow`]), then
@@ -288,10 +299,11 @@ pub enum Kind {
     /// elements with Quantise (of a residual of bound `res`), a query or key before its rotation, the rotation (its
     /// clamp's bound, the block's `LOCAL`, the header's word that the description fixes, and the offset of its
     /// input), an addition to the residual after a norm, the gated MLP. Gemma 3's `res` is 2^26 - 1 and its offset
-    /// 0; Llama 3's (milestone M30, `SPEC-0005`) 2^24 - 1 and the queries' and keys' bound.
+    /// 0; Llama 3's (milestone M30, `SPEC-0005`) 2^24 - 1 and the queries' and keys' bound. A row of RMSNorm holds its
+    /// quotient `floor(ss / n)` to `q2` bits ([`rms::q2_bits`] of its values' bound, so that it follows the form).
     GEmbed { res: u64 },
-    NormRow { n: u64, bits: u32 },
-    StatRow { n: u64 },
+    NormRow { n: u64, bits: u32, q2: u32 },
+    StatRow { n: u64, q2: u32 },
     NormEl { bits: u32, res: u64 },
     QkPre,
     Rot { bound: u64, local: u64, window: u64, offset: u64 },
@@ -330,14 +342,14 @@ fn quantise_row(t: &mut Terms, v: &[Gl2], bits: u32, smark: Gl2, smv: Gl2, k: Gl
     shift(t, sn, &row13(v, qrow::GN));
 }
 
-/// RMSNorm's row (`SPEC-0004`, section 4.3), its cells from `at` ([`rms`]): `n q2 + rem2 = ss`, `rem2` from 0 to
-/// `n - 1`; `ms = q2 + eps` with `ms 4^h` from 2^60 to below 2^62 (`(h, 4^h, 2^(60 - 2h), 2^(62 - 2h))` a row of the
+/// RMSNorm's row (`SPEC-0004`, section 4.3), its cells from `at` ([`rms`]): `n q2 + rem2 = ss`, `q2` below 2^`bits`
+/// ([`rms::q2_w`]), `rem2` from 0 to `n - 1`; `ms = q2 + eps` with `ms 4^h` from 2^60 to below 2^62 (`(h, 4^h, 2^(60 - 2h), 2^(62 - 2h))` a row of the
 /// small table); `s = isqrt(ms 4^h)`; `inv = floor(2^62 / s)`; the shift `38 - h` and its row.
 #[inline(always)]
-fn rms_row(t: &mut Terms, v: &[Gl2], at: usize, n: u64, sdsq: Gl2, eps: Gl2) {
+fn rms_row(t: &mut Terms, v: &[Gl2], at: usize, n: u64, bits: u32, sdsq: Gl2, eps: Gl2) {
     use rms::*;
     let q2 = combine(&v[at + Q2..at + Q2 + 4]);
-    ranged(t, &v[at + Q2..at + Q2 + 4], &Q2_W);
+    ranged(t, &v[at + Q2..at + Q2 + 4], &q2_w(bits));
     t.rel(sdsq.sub(c(n).mul(q2)).sub(v[at + REM2]));
     within(t, v[at + REM2], n - 1);
     let var = q2.add(eps);
@@ -400,14 +412,14 @@ impl Relations for Kind {
                 let e = round(t, &v[U..U + 5], &row13(v, G), v[Y1].mul(v[Y2]).mul(v[C])).out;
                 clamp_wide(t, e.add(v[BIAS]), &v[E0..E0 + 4], v[F], res);
             }
-            Kind::NormRow { n, bits } => {
+            Kind::NormRow { n, bits, q2 } => {
                 use nrow::*;
                 quantise_row(t, v, bits, v[SMARK], v[SMV], v[K]);
-                rms_row(t, v, RMS, n, v[SDSQ], v[EPS]);
+                rms_row(t, v, RMS, n, q2, v[SDSQ], v[EPS]);
             }
-            Kind::StatRow { n } => {
+            Kind::StatRow { n, q2 } => {
                 use strow::*;
-                rms_row(t, v, RMS, n, v[SDSQ], v[EPS]);
+                rms_row(t, v, RMS, n, q2, v[SDSQ], v[EPS]);
             }
             Kind::NormEl { bits, res } => {
                 use nel::*;

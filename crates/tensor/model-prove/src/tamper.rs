@@ -24,7 +24,7 @@ use tensor_full::circuit::Table;
 use tensor_full::small::{shift_row, split};
 use tensor_model::claim::{Claim, Request};
 use tensor_model::gpt2::bd;
-use tensor_model::kinds::{emb, gated as gk, logits, nel, post, qk as qkk, rot as rk};
+use tensor_model::kinds::{emb, gated as gk, logits, nel, nrow, post, qk as qkk, rms, rot as rk};
 use tensor_model::rotary::{rd as rbd, rp as rprod, Model as RModel};
 use tensor_model::verify::{
     digest_bytes, BALANCE_MSG, CUT_MSG, CUT_ROUND_MSG, DENOMINATOR_MSG, GKR_LAYER_MSG, GKR_ROUND_MSG, GRIND_LOOKUPS_MSG, LEAF_MSG, ONE_MSG,
@@ -74,11 +74,12 @@ pub const MODULES: [(&str, &str); 16] = [
 
 /// The module of each case of a witness's change of the rotated decoders (milestone M29), as [`MODULES`] for
 /// GPT-2's: a name of both lists is of the same module in both.
-pub const ROTARY_MODULES: [(&str, &str); 21] = [
+pub const ROTARY_MODULES: [(&str, &str); 22] = [
     ("embedding", "embedding"),
     ("token's multiplier", "embedding"),
     ("RMSNorm", "rmsnorm"),
     ("norm's shift", "rmsnorm"),
+    ("RMSNorm's second quotient", "rmsnorm"),
     ("query norm", "rmsnorm"),
     ("rotation", "rotation"),
     ("weight", "attention"),
@@ -101,11 +102,12 @@ pub const ROTARY_MODULES: [(&str, &str); 21] = [
 /// The cases of a witness's change of the rotated decoders' template in Llama 3's form (milestone M30), and the
 /// module each is of: Gemma 3's but for the norm of the queries, the window and the norm after a half block, which
 /// Llama 3 does not have, and with a case of its queries' clamp, "query", in the place of "query norm".
-pub const LLAMA_MODULES: [(&str, &str); 19] = [
+pub const LLAMA_MODULES: [(&str, &str); 20] = [
     ("embedding", "embedding"),
     ("token's multiplier", "embedding"),
     ("RMSNorm", "rmsnorm"),
     ("norm's shift", "rmsnorm"),
+    ("RMSNorm's second quotient", "rmsnorm"),
     ("query", "linear"),
     ("rotation", "rotation"),
     ("weight", "attention"),
@@ -972,6 +974,32 @@ fn rotary_witness<P: Perm16 + Default + Sync>(mk: &mut Maker, p: &mut Prepared<R
             put(p, &mut j, dr, qrow::LIM, 0, Gl(S_MAX - sv - 1));
             let change = format!("the shift of row 0 of block 0's first RMSNorm's Quantise {sv} -> {}, its row of the small table and its limit following it", sv + 1);
             mk.case_first::<P, _>(p, rd, "norm's shift", change, j);
+        }
+    }
+    // RMSNorm's second quotient: the quotient `q2` of row 0 of block 0's first RMSNorm replaced by `(ss + p) div n` and
+    // its remainder by `(ss + p) mod n`, so that `n q2 + rem2 = ss` still holds in the field and the remainder is
+    // within 0 to `n - 1`; the row's later cells as they were. The quotient's top cell is then outside its width
+    // ([`rms::q2_w`]: 4 bits in Gemma 3's form, 0 in Llama 3's), and the lookup argument, which the verifier checks
+    // before the zero-checks, refuses it.
+    {
+        let dr = dm0[rbd::N1R];
+        let cell = |p: &Prepared<RModel>, c: usize| get(p, dr, nrow::RMS + c, 0).expect("inside").0 as u128;
+        let q2 = (0..4).map(|k| cell(p, rms::Q2 + k) << (16 * k)).sum::<u128>();
+        let rem2 = cell(p, rms::REM2);
+        let n = s.d as u128;
+        let total = n * q2 + rem2 + G as u128;
+        let (q2b, rem2b) = (total / n, total % n);
+        if q2b >> 64 == 0 {
+            let mut j = Journal::default();
+            for k in 0..4 {
+                put(p, &mut j, dr, nrow::RMS + rms::Q2 + k, 0, Gl((q2b >> (16 * k)) as u64 & 0xFFFF));
+            }
+            put(p, &mut j, dr, nrow::RMS + rms::REM2, 0, Gl(rem2b as u64));
+            let change = format!(
+                "the quotient of row 0 of block 0's first RMSNorm {q2} -> {q2b}, (ss + p) div n, and its remainder {rem2} -> {rem2b}: \
+n q2 + rem2 = ss in the field, the row's later cells as they were"
+            );
+            mk.case::<P, _>(p, rd, "RMSNorm's second quotient", change, BALANCE_MSG, MODEL, j, true);
         }
     }
     // The norm of the first query's first entry one more (Gemma 3).

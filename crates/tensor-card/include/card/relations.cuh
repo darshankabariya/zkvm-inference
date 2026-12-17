@@ -44,8 +44,8 @@ enum KindId : u32 {
     K_EMBED = 12,
     K_LOGITS = 13,
     K_GEMBED = 14,     // a = the residual's bound
-    K_NORMROW = 15,    // a = n, bits
-    K_STATROW = 16,    // a = n
+    K_NORMROW = 15,    // a = n, bits, b = the bits of the row's quotient (kinds.rs, rms::q2_bits)
+    K_STATROW = 16,    // a = n, b = the bits of the row's quotient
     K_NORMEL = 17,     // bits, a = the residual's bound
     K_QKPRE = 18,
     K_ROT = 19,        // a = bound, b = window, c = the input's offset, bits = the block's LOCAL
@@ -468,10 +468,10 @@ constexpr u32 SL = 0, GL = 1, Q2 = 14, REM2 = 18, H = 19, P4 = 20, LO = 21, HI =
 }
 
 // RMSNorm's row, its cells from `at` (kinds.rs, `rms_row`): LayerNorm's row (K_LNROW) without the mean, with
-// `floor(ss / n)` in its own cells and the shift 38 - h.
+// `floor(ss / n)` in its own cells, held below 2^q2_bits (kinds.rs, `rms::q2_w`), and the shift 38 - h.
 template <class T>
-ZK_HD void rms_row(T& t, const Gl2* v, u32 at, u64 n, Gl2 sdsq, Gl2 eps) {
-    const u32 Q2_W[4] = {16, 16, 16, 4}, B_W[4] = {16, 16, 16, 14}, SC_W[2] = {16, 14}, D_W[2] = {16, 16},
+ZK_HD void rms_row(T& t, const Gl2* v, u32 at, u64 n, u32 q2_bits, Gl2 sdsq, Gl2 eps) {
+    const u32 Q2_W[4] = {16, 16, 16, q2_bits - 48}, B_W[4] = {16, 16, 16, 14}, SC_W[2] = {16, 14}, D_W[2] = {16, 16},
               R3_W[2] = {16, 15};
     const Gl2* r = v + at;
     Gl2 q2 = combine(r + rms::Q2, 4);
@@ -708,12 +708,12 @@ ZK_HD void terms(const Kind& kd, const Gl2* v, T& t) {
         case K_NORMROW: {  // tensor_model::kinds::nrow: Quantise's row (qrow), then RMSNorm's (rms) from RMS
             const u32 RMS = 33, SDSQ = 77, SMARK = 78, SMV = 79, EPS = 80, K = 81;
             quantise_row(t, v, kd.bits, v[SMARK], v[SMV], v[K]);
-            rms_row(t, v, RMS, kd.a, v[SDSQ], v[EPS]);
+            rms_row(t, v, RMS, kd.a, (u32)kd.b, v[SDSQ], v[EPS]);
             break;
         }
         case K_STATROW: {  // tensor_model::kinds::strow: RMSNorm's row (rms) alone
             const u32 RMS = 0, SDSQ = 44, EPS = 45;
-            rms_row(t, v, RMS, kd.a, v[SDSQ], v[EPS]);
+            rms_row(t, v, RMS, kd.a, (u32)kd.b, v[SDSQ], v[EPS]);
             break;
         }
         case K_NORMEL: {  // tensor_model::kinds::nel

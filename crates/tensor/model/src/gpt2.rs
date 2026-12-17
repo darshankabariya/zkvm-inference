@@ -69,11 +69,13 @@ impl Sizes {
         self.block(0, 0).check();
     }
     /// Whether the sizes are within what the statement's arithmetic takes, before [`Sizes::check`] asserts the
-    /// rest: what the guest checks of a description's sizes.
+    /// rest: what the guest checks of a description's sizes. `n_embd` is below 2^13: LayerNorm's row holds its
+    /// quotient below 2^51 (tensor-full's `lnrow::Q2_W`), and `n q2 + rem2` in the field is the integer equation
+    /// where `n 2^51 <= p`, up to `n` = 8,191 (model/norm_ranges.py).
     pub fn in_range(&self) -> bool {
         let small = |v: usize, bits: u32| v < 1 << bits;
         small(self.n_layer, 16)
-            && small(self.d, 17)
+            && small(self.d, 13)
             && small(self.heads, 17)
             && self.dh_log <= 16
             && small(self.f, 20)

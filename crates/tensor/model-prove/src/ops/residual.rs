@@ -52,7 +52,7 @@ pub(crate) fn post(w: &mut Wr, de: usize, dr: usize, d: usize, dl: u32, xs: &[i6
             *uj = clamp_cells(w, de, post::E, post::F, at, r, rn);
             w.set(de, post::DSQ, at, *uj * *uj);
         }
-        let (inv, shift) = rms_row(w, dr, strow::RMS, t, &u, nm.eps);
+        let (inv, shift) = rms_row(w, dr, strow::RMS, t, &u, g::RN_MAX, nm.eps);
         for (j, &uj) in u.iter().enumerate() {
             let at = j + (t << dl);
             let o = rms_el(w, de, post::U1, post::U2, at, uj, inv, shift, nm.g[j]);
