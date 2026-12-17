@@ -7,7 +7,7 @@ that independent implementations give the same integers. It is to Llama 3.2 1B a
 `SPEC-0004` is to Gemma 3 270M: the "integer forward pass" that `SPEC-0001` refers to, with the list of
 matrix products of a request and their bounds. It was written in milestone M30 of roadmap item 23
 (`plan/ROADMAP.md`), before the implementations. What was measured with it is in
-`research/runs/M30-llama3.md`.
+`research/runs/M30-llama3.md` (Llama 3.2 1B) and `research/runs/M31-llama3-8b.md` (Llama 3.1 8B).
 
 It is a third specification, not a change to the others: `SPEC-0003` and `SPEC-0004`, their semantics
 identifiers and their weights files stay as they are. It follows `SPEC-0004` wherever Llama 3 and Gemma 3
@@ -334,7 +334,8 @@ N8  = L * (R1 * d + d * d_att + 3 d F) + (2 - TIED) * V d
 ```
 
 For Llama 3.2 1B with the tables of section 8 and `n_ctx` = 1,024 that is 1,239,057,356 bytes, and for
-Llama 3.1 8B 8,038,383,436 bytes (derived, `python3 -I model/m30_llama3.py`).
+Llama 3.1 8B 8,038,383,436 bytes (derived, `python3 -I model/m31_llama3_8b.py`, which holds each to the file
+its milestone made: M30's and M31's).
 
 ### 5.3 Validity rules
 
@@ -471,6 +472,11 @@ matched leading tokens and reply positions holding the same token. Fidelity is r
 the figures of the models are over different token sequences of the same texts, and are not the
 benchmark's figure. Programs: `convert/intgpt2/llama3/floatref.py` and `convert/intgpt2/fidelity.py`.
 
+Measured: Llama 3.2 1B's integer model agrees with its float model at 1,025 of 1,058 positions, 96.88 %, its
+lowest prompt 88.00 % (milestone M30, on the laptop); Llama 3.1 8B's at 1,037 of 1,058, 98.02 %, its lowest
+prompt 94.00 % (milestone M31, on a rented machine's CPUs: the float model, 32 GB in float32, does not fit the
+laptop). Counts measured, percentages derived by `fidelity.py`.
+
 ## 11. What comes from the model's files (informative)
 
 Every size in section 3 is the shape of a tensor of the published weights files, and every other
@@ -494,9 +500,11 @@ model by top token (section 10).
 ## 13. Open points
 
 - Not reviewed by a second person. No third implementation exists.
-- The scheme was tried on Llama 3.2 1B only; Llama 3.1 8B's file is the next milestone's. The units of the residual
-  stream, of queries, keys and values come from the calibration text; a text whose values exceed twice what
-  calibration saw is clamped, silently.
+- The scheme was tried on two models, Llama 3.2 1B (M30) and Llama 3.1 8B (M31), and no other. Over the 20
+  prompts' passes and replies, Llama 3.1 8B's activation's input was clamped 84 times and its residual stream 3
+  times; Llama 3.2 1B's activation's input 16 times, its residual stream never (section 10's measure). The units of
+  the residual stream, of queries, keys and values come from the calibration text; a text whose values exceed twice
+  what calibration saw is clamped, silently.
 - The residual stream has 25 bits (`RES_MAX`, as `SPEC-0003`), one unit for the whole model: a model whose
   largest residual values are far above its typical ones keeps fewer bits of the small ones. Whether a
   wider stream, as `SPEC-0004`'s, or a unit per block would follow the float model more closely was not

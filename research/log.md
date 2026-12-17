@@ -4231,3 +4231,68 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
 - **The release.** `release/v0.2.0/NOTES.md` rewritten as the release's page: what is new since version 1, the speed,
   integrity and trust, how it was tested, the machine, the proof and how to check it, with links at the tag. The
   documents that called `v0.2.0` a draft name it as the release; the tag is the maintainer's.
+
+## 17 Dec 2026: the release v0.2.0 checked in a fresh clone; the benchmark merged the adapter (item 6)
+
+- **The release.** In a fresh clone at the tag `v0.2.0` (commit `cc176ff`), `scripts/verify-release-b.sh` downloaded
+  the proof of the release, whose SHA-256 is that of `release/v0.2.0/SHA256SUMS` (`492416aa…a4c0`), and printed
+  `BUILD B'S PROOF VERIFIED, 9 CHANGED CASES REFUSED` on the laptop (measured). A refused case shows that this change
+  was refused, and nothing about changes that were not tried. `plan/ROADMAP.md` marks the release done, and
+  `BUILDING.md` and `INTEGRATION.md`, which still said it was not made, name it.
+- **The adapter.** The inference-proofs benchmark merged `systems/zkvm-inference` on 16 Dec 2026 (its pull requests
+  #484 and #489) and ran three sessions of GPT-2 124M's full request through it on one H200 at this repository's
+  commit `cc176ff`: 66.39 s of GPU time to prove a reply, 4,809 times its serving time (the benchmark's figures,
+  asserted: `web/app/data/ip.json` at its commit `353ee63c`, read 17 Dec 2026). Item 6 is done; its GPU-hours cap of
+  4 was used by M35's run alone, 0.728 (derived).
+- **The first design's plan** (`plan/ARCHITECTURE.md`) says at its top that it describes the first design and points
+  to `docs/07-stage4-build-b.md` for build B; its "Data flow", which the guests' comments cite, is unchanged.
+
+## 16 and 17 Dec 2026: milestone M31, Llama 3.1 8B on a rented CPU machine (item 4b)
+
+- **Why a rented CPU machine.** The maintainer chose it instead of the laptop and its 24 GiB, so that the float model,
+  about 32 GB in float32, loads whole, the tamper cases run faster, and the full request's memory is measured rather
+  than derived: 96 cores, 755 GiB of memory, no GPU used (its three cards idle), 12.47 machine-hours, 0 GPU-hours
+  (derived by `model/m31_llama3_8b.py`). Llama 3.1 8B is Meta's model, released under Meta's Llama 3.1 Community License
+  Agreement; `scripts/m30-setup.sh` downloads it from Meta's repository, and whoever runs that script is bound by it.
+  Its files were copied from the laptop, each held to what Hugging Face publishes for the pinned revision; no token went
+  to the machine.
+- **Its integers.** M30's converter, unchanged, made the weights file, 8,038,383,436 bytes, the size `SPEC-0005`
+  gives (measured; derived). Fidelity, by `SPEC-0005`'s section 10: 1,037 of 1,058 positions, 98.02 %, where Llama 3.2
+  1B's is 96.88 %; the lowest prompt 94.00 %; greedy replies identical on 16 of 20; the activation's input clamped 84
+  times and the residual stream 3 times (counts measured, percentages derived). `crates/llama3`'s greedy replies
+  match the float model's as the NumPy model's do on every prompt, and are the same token for token on the 16 where
+  both are the float model's (measured; a new stage, `agree`).
+- **The program** is the one M33 recorded: nothing under the guest's or the prover's folders changed. The whole
+  request's guest built from source on this Linux machine was another file (1,609,120 bytes); the tracked file was
+  used, and `tensor model-program` printed the recorded program, as in M34.
+- **Its request of 16 + 16 tokens**, at a piece of 2^22 with `R`'s values read from the mapped weights file, on the
+  machine's 184 threads: `R` by streaming at 2^33 committed in 2,289.3 s and saved, 1,073,742,136 bytes; the proof
+  made in 4,309.1 s, 12,253,144 bytes, at a peak of 22,587 MB resident, its own pages at most 14,678 MB, where the
+  census counts 73,370 MB for the card's prover at the same length and piece; verified natively in 0.488 s; the guest
+  in SP1's executor accepted it, 405,546,424 PGU with the input rows (388,544,419 reported), in the form of one tree a
+  lookup argument, at 2^22 (measured; with the input rows derived). The times are of the machine's CPUs and predict
+  no GPU; the gas is SP1's executor's estimate, not a proving time.
+- **Its tamper cases, on the laptop.** On the machine the step was stopped after 9,375.6 s, past its honest proof: each
+  case that changes the witness makes a whole proof again, about 23.5 hours more there at Llama 3.2 1B's ratio of its
+  cases to its proof (projected; M33's two times on the laptop). The maintainer chose to copy the weights file and the
+  saved `R` to the laptop, each held to its SHA-256, to delete the machine, and to run the cases there with a new stage
+  of the script, `tamper`, which prints the recorded program, the weights file's SHA-256 and the saved `R`'s size before
+  the cases: the 56 cases were made in 22,146.8 s and all refused, natively and in the guest, each for its reason; the
+  command, its honest proof first, took 23,559.6 s (6.5 hours, derived) at a peak of 15.73 GiB resident and a footprint
+  of 13.34 GiB, with 6,435 MB swapped out while it ran (measured; the laptop's times are of another machine). A refused
+  case shows that this change was refused, and nothing about changes that were not tried.
+- **Its full request's memory**, counted by the census at a piece of 2^28 with nothing proved, against the
+  benchmark's machine (one H200, at least 200 GiB of host memory and 500 GiB of disk, asserted): on the card
+  235,639 MB at `R`'s opening, up to 256,324 MB with what the pool does not hold, 1.67 to 1.82 times 141 GB; on the
+  host 342.8 to 413.0 GiB by `model/m32_plan.py`'s rule and 348.9 GiB measured with the witness in mapped files,
+  about twice 180 GiB; the witness's files 327.8 GiB on the disk, 67 % of 500 GiB with the weights file and the saved
+  `R`. The census's method held on Llama 3.2 1B: the same bytes as M32's census, phase for phase, and `nvidia-smi`
+  read 8.8 % above it on the H200, carried to Llama 3.1 8B as the top of its range. Most of the peak is the request's
+  columns (168,108 MB); one block of 32 holds 3.07 % of the request's cells; 67,531 MB at `R`'s opening do not depend
+  on the number of blocks held.
+- **The documents.** `research/runs/M31-llama3-8b.md`, `scripts/m31-llama3-8b.sh` and `scripts/m31-measure.py`,
+  `model/m31_llama3_8b.py` with `tests/stage4/test_m31_llama3_8b.py` (in steps 1 and 9 of `scripts/test-all.sh`), the
+  request files `tests/requests/llama3-8b-16x16.txt`, `-128x128.txt` and `-512x512.txt`; `SPEC-0005`'s sections 5.2,
+  10 and 13; `docs/07-stage4-build-b.md`, section 15, "What M31 found"; item 4b of `plan/ROADMAP.md` and its table of
+  milestones; `RESULTS.md`, `BUILDING.md`, `ADDING-A-MODEL.md`, `INTEGRATION.md`, `descriptions/README.md`. The
+  README's table of models is unchanged. No security claim.

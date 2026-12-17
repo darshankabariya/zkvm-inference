@@ -115,7 +115,7 @@ and how a request is proved on a rented GPU; [`INTEGRATION.md`](INTEGRATION.md) 
 
 1. **Stage 1, the whole model as plain code in the zkVM:** done, kept as the baseline; its cost is projected, never proved.
 2. **Stage 2, the first design, every matrix product checked inside the zkVM:** done for GPT-2 124M and Gemma 3 270M, the release `v0.1.0`.
-3. **Stage 3, the tensor proof outside the zkVM, with SP1 checking it (build B):** done for the three models above; its proof is to be published with the release `v0.2.0`.
+3. **Stage 3, the tensor proof outside the zkVM, with SP1 checking it (build B):** done for the three models above; its proof of GPT-2 124M's full request is the asset of the release `v0.2.0` (15 Dec 2026).
 4. **Stage 4, the next goal:** 1,000x for GPT-2 124M's full request; about 100 models through the general prover, Llama 3.1 8B first; one container image that runs every test (a proposal); larger models, across GPUs.
 5. Each item's measurable "done", the reasons and what comes after: [`plan/ROADMAP.md`](plan/ROADMAP.md). The stages were numbered anew on 14 Dec 2026, when the precompile stage was dropped ([D-027](plan/DECISIONS.md)).
 
