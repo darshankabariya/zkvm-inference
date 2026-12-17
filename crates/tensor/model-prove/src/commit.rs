@@ -79,7 +79,7 @@ impl<'a> Segments<'a> {
         let height = 1usize << lay.h;
         for &(s, log, off) in &lay.segs {
             let len = 1usize << log;
-            assert_eq!(store.seg(s).len(), len, "segment {s} has its layout's length");
+            assert_eq!(store.seg_len(s), len, "segment {s} has its layout's length");
             let mut from = 0;
             while from < len {
                 let at = off + from;

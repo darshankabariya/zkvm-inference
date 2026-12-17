@@ -94,6 +94,37 @@ pub fn native_width() -> usize {
     <Packed as PackedValue>::WIDTH
 }
 
+/// The constants of SP1's permutation for the card's trees (milestone M36), read from SP1's own crate when this
+/// runs: the rounds' from the statics that `poseidon2_init` makes the permutation with (`slop-koala-bear` 6.10.0,
+/// `koala_bear_poseidon2.rs`), the internal layer's by applying SP1's layer to the 16 unit vectors, whose images are
+/// the columns of its matrix. None is written down here. Panics if that matrix is not a diagonal plus one value
+/// everywhere, the form `CardPerm` of `crates/tensor-card/include/card/api.h` holds; that the whole is SP1's
+/// permutation, the engine checks against [`native_many`] before it makes a tree.
+#[cfg(feature = "card-host")]
+pub fn sp1_perm() -> tensor_card::CPerm {
+    use slop_koala_bear::{DiffusionMatrixKoalaBear, KoalaBear_BEGIN_EXT_CONSTS, KoalaBear_END_EXT_CONSTS, KoalaBear_PARTIAL_CONSTS};
+    let word = |x: SP1Field| x.as_canonical_u32();
+    let full: Vec<[u32; 16]> = KoalaBear_BEGIN_EXT_CONSTS.iter().chain(KoalaBear_END_EXT_CONSTS.iter()).map(|r| r.map(word)).collect();
+    let image = |i: usize| -> [SP1Field; 16] {
+        let mut e: [SP1Field; 16] = core::array::from_fn(|k| if k == i { SP1Field::one() } else { SP1Field::zero() });
+        DiffusionMatrixKoalaBear.permute_mut(&mut e);
+        e
+    };
+    let off = image(0)[1];
+    let diag: [u32; 16] = core::array::from_fn(|i| {
+        let col = image(i);
+        assert!((0..16).all(|k| k == i || col[k] == off), "SP1's internal layer is not a diagonal plus one value everywhere");
+        word(col[i] - off)
+    });
+    tensor_card::CPerm {
+        kind: 1,
+        full: full.try_into().expect("8 full rounds"),
+        part: core::array::from_fn(|r| word(KoalaBear_PARTIAL_CONSTS[r])),
+        diag,
+        off: word(off),
+    }
+}
+
 /// Bytes from hexadecimal.
 pub fn unhex(s: &str) -> Result<Vec<u8>, String> {
     if s.len() % 2 != 0 {

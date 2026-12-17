@@ -1993,3 +1993,74 @@ from its image, the engine's defaults and four options, its ladder of concurrenc
   rule applied to the rungs 1 to 1,024, whose full load, 512 at once, lies below the last rung that ran.
 - **Not shown**: no tamper case was tried on this proof (the 53 of M33's exit test ran on the laptop); Gemma 3 270M
   and Llama 3.2 1B were not proved with this program. No security claim.
+
+## 17. Milestone M36: S5 and S7, the trees and the witness on the card
+
+On 16 and 17 Dec 2026 two parts of the request's prover moved from the machine's CPUs to the card, for GPT-2 124M:
+the commitments' Merkle trees (S5) and the witness (S7). They were the two largest parts left to the CPUs. The tensor
+proof stays the CPU prover's, byte for byte, and no guest program changed. Records:
+[`../research/runs/M36-h200.md`](../research/runs/M36-h200.md) and
+[`../research/runs/M36-card.md`](../research/runs/M36-card.md); figures: `python3 -I model/m36_h200.py`.
+
+### What was built
+
+- **SP1's permutation on the card.** The card's code holds the form of Poseidon2 over KoalaBear at width 16, and none
+  of SP1's constants. `sp1_perm` (`crates/tensor-host/src/lib.rs`) reads them from SP1's own crate when the program
+  runs and hands them to the card (`../research/evidence/sp1-findings.md`, H25). Before an engine makes its first tree
+  it compares the card's permutation with SP1's, and it refuses to start if they differ.
+- **The trees, in pieces** (`crates/tensor-card/include/card/trees.cuh`, `src/trees.rs`). One pass turns a range of
+  leaves into its subtree, another joins the subtrees' roots. A tree larger than the card's memory can therefore be
+  made a piece at a time later; today a piece is 2^22 leaves (`CARD_TREES_PIECE`).
+- **The witness, a block at a time** (`crates/tensor-card/include/card/witness.cuh`, `src/witness.rs`). `Blocks` has
+  one call for the embedding, one for a block of the model and one for the head. A block's call takes the residual
+  stream at its start and gives that block's cells and its products' outputs, on the card, where the proof reads them.
+  There is one pass for each operation of the library, not for each model. The engine calls the blocks in order.
+- **The switches**: `CARD_TREES=card` and `CARD_WITNESS=card`; without them the CPUs do both, as before. The trees'
+  works for every model. The witness's is GPT-2 124M's only: Gemma 3 270M and Llama 3.2 1B keep the CPUs' witness.
+- **What still checks the witness.** If the card's witness breaks a range that the statement asks for, or gives
+  another reply than the request's, the prover says why and makes it again on the CPUs. With the switch on, the
+  forward pass of `crates/model` is not run beside it, so a run no longer compares its outputs with that crate's: the
+  tests do, and the proof itself is checked natively and then in the guest.
+
+### What was held
+
+| Check | Where | Result |
+|---|---|---|
+| SP1's permutation, the card's against SP1's own | H200 and L40S | equal on 16,777,216 states, and on the 8,388,607 node states of a tree of 2^24 leaves |
+| Every block's cells and outputs against the CPU witness's, GPT-2 124M | 16 + 16 tokens: laptop, L40S, H200; 512 + 512: laptop, L40S | equal: 8,303 segments and 102 outputs |
+| The tensor proof of 512 + 512 tokens, GPT-2 124M | H200: five requests, both ways; L40S: one, both ways | M35's proofs, byte for byte |
+| The tensor proof of 16 + 16 tokens, trees both ways: GPT-2 124M, Gemma 3 270M, Llama 3.2 1B | laptop (the host's build of the passes) | the same bytes |
+| SP1's proofs of the H200's ten runs | laptop, no GPU | VERIFIED; four changed cases of one proof refused |
+
+A refused case shows that this change was refused, and nothing about changes that were not tried.
+
+### What it measured
+
+Five requests of 512 + 512 tokens in one `tensor card-session` on one H200, then the same five with the switches off
+on the same machine (measured; the means, sums and multiples derived):
+
+| GPT-2 124M, one H200 | Switches on | Switches off |
+|---|---|---|
+| A reply of the session, its set-up with it | 52.4 s | 73.0 s |
+| The witness, the mean of five | 2.356 s | 13.480 s |
+| The tensor proof, the mean of five | 19.599 s | 27.700 s |
+| Of it, the trees | 0.717 s | 8.215 s |
+| SP1's compressed proof, the mean of five | 26.987 s | 27.981 s |
+| Over the benchmark's serving time, asserted | 3,794 times | 5,286 times |
+| Over serving measured on the same machine, in 32-bit floats | 3,869 times | 5,390 times |
+
+- **M35's session**, on another machine with the same CPU model, took 73.575 s a reply; this machine's, with the
+  switches off, 0.992 times that. The 74.054 s that M35 quotes is of the benchmark's prove call, which M36 did not
+  run: through the adapter a reply would take 52.853 s, 3,828 times, if the adapter added what it added then
+  (projected).
+- **What is left.** SP1's step is now the largest part of a request. Of the tensor proof, the zero-checks take
+  5.865 s, the products 5.130 s, the batching 3.040 s and the lookup arguments 2.903 s (derived means).
+- One session each way: no spread is known. The serving set-up is untuned, and its ladder's top rung did not run. No
+  security claim. 1.894 GPU-hours for the milestone (derived).
+
+### What the next steps need
+
+- **Gemma 3's and Llama 3's operations** on the card: their normalisation, rotation, gated activation and attention
+  over shared keys, as passes beside GPT-2's.
+- **Streaming**: the blocks' calls are ready for it, and the trees' pieces. The cells of every block still stay on
+  the card together, 35,273 MB at the engine's peak.

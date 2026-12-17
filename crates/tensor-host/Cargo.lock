@@ -4538,6 +4538,7 @@ name = "tensor-card"
 version = "0.1.0"
 dependencies = [
  "cc",
+ "intgpt2-model",
  "tensor-full",
  "tensor-model",
  "tensor-model-prove",
@@ -4574,6 +4575,7 @@ dependencies = [
  "libc",
  "sha2",
  "slop-algebra",
+ "slop-koala-bear",
  "slop-symmetric",
  "sp1-build",
  "sp1-primitives",

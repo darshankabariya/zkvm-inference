@@ -5,6 +5,15 @@ all, milestone by milestone.
 
 ## Not released
 
+- **The trees and the witness on the card** (milestone M36, 17 Dec 2026; `research/runs/M36-h200.md`,
+  `research/runs/M36-card.md`, `docs/07-stage4-build-b.md`, section 17). Two switches of the commands that prove on a
+  card, off unless they are set: `CARD_TREES=card` makes the Merkle trees with SP1's permutation on the card, for
+  every model, and `CARD_WITNESS=card` makes GPT-2 124M's witness there, a block at a time. The tensor proofs are the
+  same bytes and the guest program is the one `v0.2.0` marks. On one rented H200 a session of five requests of
+  512 + 512 tokens took 52.373 s a reply with both on and 72.969 s with both off (derived from measured sessions; one
+  each way): 3,794 times the benchmark's serving time, which is asserted, and 3,869 times serving measured on the same
+  machine in 32-bit floats. Not run through the benchmark's harness. New command: `tensor card-trees`, which compares
+  the card's permutation and a tree with SP1's.
 - **Llama 3.1 8B through the library** (milestone M31, 16 and 17 Dec 2026; `research/runs/M31-llama3-8b.md`,
   `docs/07-stage4-build-b.md`, section 15). On a rented machine's CPUs, no GPU, 0 GPU-hours, with the program that
   `v0.2.0` marks, unchanged: its integers give the float model's top token at 98.02 % of the positions; its request of

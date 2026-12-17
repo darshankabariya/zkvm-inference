@@ -244,8 +244,15 @@ pub fn zeros(l: usize) -> Vec<Gl> {
     unsafe { Vec::from_raw_parts(words.as_mut_ptr().cast::<Gl>(), words.len(), words.capacity()) }
 }
 
+/// The elements that integers of 32 bits stand for, as an engine holds most segments (milestone M36).
+pub fn elements(w: &[i32]) -> Vec<Gl> {
+    w.par_iter().with_min_len(1 << 14).map(|&x| Gl::from_i64(x as i64)).collect()
+}
+
 /// The values of a list of segments (a commitment's, or the products' outputs): each held in memory, or all in
-/// one mapped file, each at its place there. A segment put with another length than its place's is held.
+/// one mapped file, each at its place there. A segment put with another length than its place's is held. A segment of a
+/// store made by [`Store::absent`] is in neither until it is put: an engine holds it in its own memory (milestone M36),
+/// and a read of it here panics, never gives zeros.
 pub struct Store {
     map: Option<Mapping>,
     place: Vec<(usize, usize)>,
@@ -256,6 +263,21 @@ impl Store {
     /// Zero segments of the lengths `lens`, held in memory.
     pub fn memory(lens: &[usize]) -> Store {
         Store { map: None, place: lens.iter().map(|&l| (0, l)).collect(), held: lens.iter().map(|&l| Some(zeros(l))).collect() }
+    }
+
+    /// Segments of the lengths `lens`, none of them here yet (milestone M36).
+    pub fn absent(lens: &[usize]) -> Store {
+        Store { map: None, place: lens.iter().map(|&l| (0, l)).collect(), held: lens.iter().map(|_| None).collect() }
+    }
+
+    /// Whether segment `s` can be read here.
+    pub fn is_here(&self, s: usize) -> bool {
+        self.map.is_some() || self.held[s].is_some()
+    }
+
+    /// The length of segment `s`, here or not.
+    pub fn seg_len(&self, s: usize) -> usize {
+        self.held[s].as_ref().map_or(self.place[s].1, |v| v.len())
     }
 
     /// Zero segments of the lengths `lens`, in a new file at `path`, mapped.
@@ -289,7 +311,7 @@ impl Store {
             Some(v) => v,
             None => {
                 let (at, l) = self.place[s];
-                &self.map.as_ref().expect("a mapped segment").as_slice()[at..at + l]
+                &self.map.as_ref().expect("a segment held or mapped, not an engine's alone").as_slice()[at..at + l]
             }
         }
     }
@@ -312,7 +334,7 @@ impl Store {
     /// Puts `v` as segment `s`: into its place in the file if it is mapped and `v` has the place's length,
     /// else held.
     pub fn put(&mut self, s: usize, v: Vec<Gl>) {
-        if self.held[s].is_none() && v.len() == self.place[s].1 {
+        if self.map.is_some() && self.held[s].is_none() && v.len() == self.place[s].1 {
             self.seg_mut(s).copy_from_slice(&v);
         } else {
             self.held[s] = Some(v);
@@ -418,9 +440,10 @@ impl<'a> Reader<'a> {
     pub fn laid(laid: &'a Laid, locs: &'a [Locator]) -> Reader<'a> {
         Reader { segs: (0..laid.off.len()).map(|s| laid.seg(s)).collect(), locs, file: None }
     }
-    /// From a store's segments.
+    /// From a store's segments. One that is not there ([`Store::absent`]) is empty here: a read of a place of it, or
+    /// of the whole, panics.
     pub fn store(store: &'a Store, locs: &'a [Locator]) -> Reader<'a> {
-        Reader { segs: (0..store.len()).map(|s| store.seg(s)).collect(), locs, file: None }
+        Reader { segs: (0..store.len()).map(|s| if store.is_here(s) { store.seg(s) } else { &[] }).collect(), locs, file: None }
     }
     /// From the weights file, `R`'s values made when they are read (milestone M30).
     pub fn file(file: &'a dyn FromFile, locs: &'a [Locator]) -> Reader<'a> {
@@ -441,12 +464,13 @@ impl<'a> Reader<'a> {
     #[inline(always)]
     pub fn seg(&self, s: usize) -> &'a [Gl] {
         assert!(self.file.is_none(), "a segment of R read from the weights file is made, not borrowed");
+        assert!(!self.segs[s].is_empty(), "segment {s} is an engine's alone");
         self.segs[s]
     }
     /// Segment `s`: borrowed where it is laid out, made from the weights file where not.
     pub fn seg_values(&self, s: usize) -> std::borrow::Cow<'a, [Gl]> {
         match self.file {
-            None => std::borrow::Cow::Borrowed(self.segs[s]),
+            None => std::borrow::Cow::Borrowed(self.seg(s)),
             Some(f) => std::borrow::Cow::Owned(f.segment(s)),
         }
     }

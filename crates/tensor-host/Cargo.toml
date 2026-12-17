@@ -36,6 +36,9 @@ tokio = { version = "=1.54.1", features = ["macros", "rt-multi-thread", "sync"] 
 sp1-primitives = "=6.10.0"
 slop-algebra = "=6.10.0"
 slop-symmetric = "=6.10.0"
+# The constants of SP1's permutation, read at run time for the card's trees (milestone M36, `sp1_perm`): the crate
+# that `poseidon2_init` makes the permutation from, in the version already locked. Optional: the feature `card-host`.
+slop-koala-bear = { version = "=6.10.0", optional = true }
 sha2 = "=0.10.9"
 # `getrusage`: the peak resident memory of the prover's process.
 libc = "=0.2.191"
@@ -65,6 +68,6 @@ count = ["tensor-prove/count"]
 # Milestone M20: the commands card-prove, card-sp1-prove and card-sp1-verify. `card-host` runs the card's passes
 # with the host's build of their functions (a rehearsal, on any machine); `card` with the card's (NVIDIA's compiler,
 # CARD_ARCH, a rented machine only); `cuda` adds SP1's CUDA prover to card-sp1-prove (x86-64 Linux, a card).
-card-host = ["dep:tensor-card"]
+card-host = ["dep:tensor-card", "dep:slop-koala-bear"]
 card = ["card-host", "tensor-card/cuda"]
 cuda = ["sp1-sdk/cuda"]

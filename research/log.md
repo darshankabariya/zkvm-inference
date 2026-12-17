@@ -4232,6 +4232,37 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
   integrity and trust, how it was tested, the machine, the proof and how to check it, with links at the tag. The
   documents that called `v0.2.0` a draft name it as the release; the tag is the maintainer's.
 
+## 17 Dec 2026: milestone M36, the trees and the witness on the card
+
+- **What changed.** The commitments' Merkle trees, with SP1's Poseidon2 (`CARD_TREES=card`), and GPT-2 124M's
+  witness, a block at a time (`CARD_WITNESS=card`), can be made on the card (`docs/07-stage4-build-b.md`, section 17).
+  Both are off by default. Nothing under the guests' crates changed: the recorded program is the same file. The
+  constants of SP1's permutation are read from SP1's crate when the program runs
+  (`research/evidence/sp1-findings.md`, H25); none is written here.
+- **Held on the laptop** (the host's build of the card's passes):
+  - the tensor proof of a request of 16 + 16 tokens, the trees by the CPUs and by the table, the same bytes: GPT-2
+    124M (SHA-256 `09cd887f21a573680a3eb41bb311ce36b090873e65579221677e9e5ff08bf4ce`, the hash of 15 Dec 2026),
+    Gemma 3 270M and Llama 3.2 1B;
+  - GPT-2 124M's witness by the table, every segment of cells and every product's output the CPUs', at 16 + 16 and at
+    512 + 512 tokens;
+  - `tests/engine.rs` of `crates/tensor-card`: whole proofs, the CPU prover's word for word.
+- **On one L40S** (`research/runs/M36-card.md`): the card's checks passed but one, which was cut off before its last
+  test ended; request 0 of M35's session proved both ways, one proof, 25.979 s with the switches on and 40.495 s off
+  (measured, without SP1's step). A first machine was given back after 4 minutes because the upload to it was slow.
+- **On one H200** (`research/runs/M36-h200.md`): M35's five requests of 512 + 512 tokens in one session took
+  261.866 s with the switches on and 364.847 s off (measured), 52.373 s and 72.969 s a reply: 3,794 times the
+  benchmark's serving time (asserted) and 3,869 times serving measured on the same machine in 32-bit floats,
+  0.013538 GPU-seconds (derived by `model/m36_h200.py`). The witness went from 13.480 s to 2.356 s and the trees from
+  8.215 s to 0.717 s, the means of five. The ten tensor proofs are M35's five, twice, byte for byte; the ten SP1
+  proofs VERIFIED on the laptop, and four changed cases of one refused. A refused case shows that this change was
+  refused, and nothing about changes that were not tried.
+- **Found on the way.** A test that cut trees into pieces of eight leaves was fast on the laptop and took most of the
+  card's time in calls: a piece of that test is 64 leaves on a card. The whole proofs' check still takes more than 25
+  minutes on an L40S.
+- **The documents.** `model/m36_h200.py` with `tests/stage4/test_m36_h200.py` (steps 1 and 9 of
+  `scripts/test-all.sh`); the README's row of GPT-2 124M stays M35's, the figure through the benchmark's harness.
+- 1.894 GPU-hours: 0.507 on the H200, 1.387 on the L40S (derived; the caps were 1.5 and 3).
+
 ## 17 Dec 2026: the release v0.2.0 checked in a fresh clone; the benchmark merged the adapter (item 6)
 
 - **The release.** In a fresh clone at the tag `v0.2.0` (commit `cc176ff`), `scripts/verify-release-b.sh` downloaded

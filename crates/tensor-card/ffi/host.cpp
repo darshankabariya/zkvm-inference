@@ -5,12 +5,15 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <algorithm>
 #include <atomic>
-
+#include <thread>
 #include <vector>
 
 #include "card/api.h"
 #include "card/passes.cuh"
+#include "card/trees.cuh"
+#include "card/witness.cuh"
 #include "zk/encode.cuh"
 #include "zk/rounds.cuh"
 #include "zk/sha256.cuh"
@@ -297,6 +300,80 @@ static u32 cardh_collect(const CardKind* kind, u32 n_in, const CardLIn* ins, con
 
 static void cardh_zero(u64* dev, u64 n) { memset(dev, 0, n * sizeof(u64)); }
 
+// f(i) for every i below n, in runs of neighbours on the machine's threads (milestone M36): each index writes its own
+// place, so the order does not matter.
+template <class F>
+static void par(u64 n, u64 least, const F& f) {
+    u64 threads = std::max(1u, std::thread::hardware_concurrency());
+    threads = std::min<u64>(threads, n / std::max<u64>(least, 1));
+    if (threads <= 1) {
+        for (u64 i = 0; i < n; i++) f(i);
+        return;
+    }
+    std::vector<std::thread> all;
+    for (u64 k = 0; k < threads; k++)
+        all.emplace_back([&f, n, threads, k]() {
+            for (u64 i = n * k / threads; i < n * (k + 1) / threads; i++) f(i);
+        });
+    for (auto& t : all) t.join();
+}
+
+// The Merkle trees (milestone M36): `run` is given the permutation that `perm` names.
+struct HostPerm {
+    const PermConsts* k;
+    void operator()(u32 s[16]) const { perm_permute(s, *k); }
+};
+template <class F>
+static void with_perm(const CardPerm* perm, const F& run) {
+    if (perm->kind == 0) {
+        run(zk::StandIn{});
+    } else {
+        PermConsts k = perm_consts(*perm);
+        run(HostPerm{&k});
+    }
+}
+constexpr u64 LEAST = 1 << 10;
+
+static void cardh_tree_perm(const CardPerm* perm, u32* states, u64 n) {
+    with_perm(perm, [&](const auto& p) { par(n, LEAST, [&](u64 i) { p(states + 16 * i); }); });
+}
+static void cardh_tree_rows(const CardPerm* perm, const u32* states, u64 n, u32* out) {
+    with_perm(perm, [&](const auto& p) { par(n, LEAST, [&](u64 i) { zk::leaf_of_sha(p, states + 8 * i, out + 8 * i); }); });
+}
+static void cardh_tree_pairs(const CardPerm* perm, const u64* v, u64 half, u64 from, u64 n, u32* out) {
+    with_perm(perm, [&](const auto& p) { par(n, LEAST, [&](u64 i) { pair_leaf(p, v, half, from + i, out + 8 * i); }); });
+}
+static void cardh_tree_nodes(const CardPerm* perm, const u32* below, u64 n, u32* out) {
+    with_perm(perm, [&](const auto& p) {
+        par(n, LEAST, [&](u64 i) { zk::compress(p, below + 16 * i, below + 16 * i + 8, out + 8 * i); });
+    });
+}
+
+// The witness's operations (milestone M36; include/card/witness.cuh): a pass on the machine's threads.
+struct OnHost {
+    template <class F>
+    void operator()(u64 n, const F& f) const {
+        par(n, LEAST, f);
+    }
+    template <class F>
+    void rows(u64 n, const F& f) const {
+        par(n, 1, f);
+    }
+};
+static void cardh_w_shifts(const CardWit* a) { wit::w_shifts(OnHost{}, *a); }
+static void cardh_w_linear(const CardWit* a) { wit::w_linear(OnHost{}, *a); }
+static void cardh_w_norm(const CardWit* a) { wit::w_norm(OnHost{}, *a); }
+static void cardh_w_quantise(const CardWit* a) { wit::w_quantise(OnHost{}, *a); }
+static void cardh_w_requant(const CardWit* a) { wit::w_requant(OnHost{}, *a); }
+static void cardh_w_scores(const CardWit* a) { wit::w_scores(OnHost{}, *a); }
+static void cardh_w_weights(const CardWit* a) { wit::w_weights(OnHost{}, *a); }
+static void cardh_w_mix(const CardWit* a) { wit::w_mix(OnHost{}, *a); }
+static void cardh_w_residual(const CardWit* a) { wit::w_residual(OnHost{}, *a); }
+static void cardh_w_gelu(const CardWit* a) { wit::w_gelu(OnHost{}, *a); }
+static void cardh_w_embed(const CardWit* a) { wit::w_embed(OnHost{}, *a); }
+static void cardh_w_shifted(const CardWit* a) { wit::w_shifted(OnHost{}, *a); }
+static void cardh_w_logits(const CardWit* a) { wit::w_logits(OnHost{}, *a); }
+
 static CardTable make_host() {
     CardTable t;
     t.alloc = cardh_alloc;
@@ -328,6 +405,23 @@ static CardTable make_host() {
     t.gather_in = cardh_gather_in;
     t.collect = cardh_collect;
     t.zero = cardh_zero;
+    t.tree_perm = cardh_tree_perm;
+    t.tree_rows = cardh_tree_rows;
+    t.tree_pairs = cardh_tree_pairs;
+    t.tree_nodes = cardh_tree_nodes;
+    t.w_shifts = cardh_w_shifts;
+    t.w_linear = cardh_w_linear;
+    t.w_norm = cardh_w_norm;
+    t.w_quantise = cardh_w_quantise;
+    t.w_requant = cardh_w_requant;
+    t.w_scores = cardh_w_scores;
+    t.w_weights = cardh_w_weights;
+    t.w_mix = cardh_w_mix;
+    t.w_residual = cardh_w_residual;
+    t.w_gelu = cardh_w_gelu;
+    t.w_embed = cardh_w_embed;
+    t.w_shifted = cardh_w_shifted;
+    t.w_logits = cardh_w_logits;
     return t;
 }
 

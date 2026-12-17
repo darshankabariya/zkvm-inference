@@ -13,6 +13,9 @@
 //! cell. On the synthetic models one table is run once more with every function timed (`profile::timed`), each
 //! waiting for the card: the proof is the same again.
 //!
+//! Milestone M36: the same with the Merkle trees made by the table's functions, in pieces (`trees_on_table`);
+//! `tests/trees.rs` holds the trees alone to crates/tensor/prove's.
+//!
 //! Milestone M29: the same, each table and each way, on the three synthetic models of Gemma 3's integers
 //! (`tests/fixtures/gemma3-synth-*.bin`, the rotated decoders' template, `tensor_model::rotary`) at the smallest
 //! piece and at the sides'; since milestone M30 also on the three of Llama 3's (`tests/fixtures/llama3-synth-*.bin`,
@@ -26,7 +29,8 @@ use intgemma3_model::{greedy as gemma3_greedy, Model as GModel};
 use intllama3_model::{greedy as llama3_greedy, Model as LModel};
 use intgpt2_model::{greedy, Direct, Model};
 use tensor_card::engine::{CardEngine, Lay};
-use tensor_card::{profile, Table};
+use tensor_card::trees::PIECE;
+use tensor_card::{profile, CPerm, Table};
 use tensor_model::circuit::PIECE_MAX;
 use tensor_model::desc::{gpt2_text, rotary_text};
 use tensor_model::rotary::{Form, Sizes as RSizes};
@@ -85,9 +89,31 @@ fn turn() -> Option<std::sync::MutexGuard<'static, ()>> {
     cfg!(feature = "cuda").then(|| TURN.lock().unwrap_or_else(|e| e.into_inner()))
 }
 
-/// The three ways an engine is run: who lays the inputs out, and whether the engine counts for the witness.
-const WAYS: [(&str, Lay, bool); 3] =
-    [("the host's layout", Lay::Host, false), ("the card's layout", Lay::Card, false), ("the card's layout and count", Lay::Card, true)];
+/// A way an engine is run: who lays the inputs out, whether the engine counts for the witness, and whether the trees
+/// are the table's (milestone M36), in pieces of at most 2^k leaves.
+#[derive(Clone, Copy)]
+struct Way {
+    name: &'static str,
+    lay: Lay,
+    counts: bool,
+    trees: Option<u32>,
+    /// Whether the engine makes the witness too, where it has GPT-2's operations (milestone M36).
+    witness: bool,
+}
+
+/// The leaves of a piece of the table's trees in the synthetic models' proofs, as a power of two: small, to cut the
+/// trees; larger on a card, where every piece is a call of its own.
+const CUT: u32 = if cfg!(feature = "cuda") { 6 } else { 3 };
+
+/// The ways of every test: milestone M22's three, and the trees made by the table's functions in pieces of 2^3
+/// leaves, which cut every tree but the smallest; then the witness made by them too.
+const WAYS: [Way; 5] = [
+    Way { name: "the host's layout", lay: Lay::Host, counts: false, trees: None, witness: false },
+    Way { name: "the card's layout", lay: Lay::Card, counts: false, trees: None, witness: false },
+    Way { name: "the card's layout and count", lay: Lay::Card, counts: true, trees: None, witness: false },
+    Way { name: "the card's layout, count and trees", lay: Lay::Card, counts: true, trees: Some(CUT), witness: false },
+    Way { name: "the card's layout, count, trees and witness", lay: Lay::Card, counts: true, trees: Some(CUT), witness: true },
+];
 
 /// The stand-in permutation applied to every state of a slice (`tensor_prove::merkle::Many`): with it an engine
 /// makes its trees many states to a call (milestone M26).
@@ -103,12 +129,14 @@ fn many(states: &mut [[u32; 16]]) {
 /// The witness an engine counted is the CPU's: every cell, every product's output, the exceptions and the rows used.
 fn same_witness<M: Statement>(a: &Prepared<M>, b: &Prepared<M>, what: &str) {
     assert_eq!(a.cells.len(), b.cells.len(), "{what}: the segments");
-    for s in 0..a.cells.len() {
+    // A witness the engine made keeps the rest in the table's memory: tests/witness.rs holds all of it to the CPU's.
+    for s in (0..a.cells.len()).filter(|&s| a.cells.is_here(s)) {
         assert!(a.cells.seg(s) == b.cells.seg(s), "{what}: segment {s} of the cells is not the CPU's");
     }
-    for s in 0..a.y.len() {
+    for s in (0..a.y.len()).filter(|&s| a.y.is_here(s)) {
         assert!(a.y.seg(s) == b.y.seg(s), "{what}: a product's output is not the CPU's");
     }
+    assert!(a.logits == b.logits, "{what}: the logits");
     assert_eq!((a.exceptions, a.used_rows, a.tm.dims().log_e), (b.exceptions, b.used_rows, b.tm.dims().log_e), "{what}: the exceptions and the rows used");
 }
 
@@ -122,7 +150,7 @@ fn desc_of(im: &Model) -> Vec<u8> {
 /// that is run once more with its functions timed.
 #[allow(clippy::too_many_arguments)]
 fn same(bytes: &[u8], prompt: &[u32], r_len: usize, pieces: &[Option<u32>], holds: &[Option<u32>],
-        tables: &[(&'static str, &'static Table)], ways: &[(&str, Lay, bool)], timed: Option<&'static str>) -> usize {
+        tables: &[(&'static str, &'static Table)], ways: &[Way], timed: Option<&'static str>) -> usize {
     let im = Model::new(bytes).expect("a valid model");
     let rd = RData::new(bytes, &im, &desc_of(&im)).expect("R");
     let reply = greedy(&im, prompt, r_len, &mut Direct).expect("the greedy reply");
@@ -177,7 +205,7 @@ fn llama3_sizes(lm: &LModel) -> RSizes {
 /// [`same`] for a model of Llama 3's integers (milestone M30), at the smallest piece and at the sides', with the
 /// description of a model of Llama 3's form at the file's sizes.
 fn same_llama3(bytes: &[u8], prompt: &[u32], r_len: usize, holds: &[Option<u32>], tables: &[(&'static str, &'static Table)],
-               ways: &[(&str, Lay, bool)]) -> usize {
+               ways: &[Way]) -> usize {
     let lm = LModel::new(bytes).expect("a valid model");
     let desc = rotary_text("synthetic", &llama3_sizes(&lm)).into_bytes();
     let rd = RData::llama3(bytes, &lm, &desc).expect("R");
@@ -193,7 +221,7 @@ fn same_llama3(bytes: &[u8], prompt: &[u32], r_len: usize, holds: &[Option<u32>]
 /// [`same`] for a model of Gemma 3's integers (milestone M29), at the smallest piece and at the sides', with the
 /// description of a model of the rotated decoders at the file's sizes.
 fn same_gemma3(bytes: &[u8], prompt: &[u32], r_len: usize, holds: &[Option<u32>], tables: &[(&'static str, &'static Table)],
-               ways: &[(&str, Lay, bool)]) -> usize {
+               ways: &[Way]) -> usize {
     let gm = GModel::new(bytes).expect("a valid model");
     let desc = rotary_text("synthetic", &gemma3_sizes(&gm)).into_bytes();
     let rd = RData::gemma3(bytes, &gm, &desc).expect("R");
@@ -212,7 +240,7 @@ fn same_gemma3(bytes: &[u8], prompt: &[u32], r_len: usize, holds: &[Option<u32>]
 #[allow(clippy::too_many_arguments)]
 fn compare<M: Statement>(prepared: &Prepared<M>, rd: &RData, recount: &dyn Fn(&mut CardEngine) -> Prepared<M>,
                          pieces: &[Option<u32>], holds: &[Option<u32>], tables: &[(&'static str, &'static Table)],
-                         ways: &[(&str, Lay, bool)], timed: Option<&'static str>) -> usize {
+                         ways: &[Way], timed: Option<&'static str>) -> usize {
     let (p_len, r_len) = (prepared.prompt.len(), prepared.reply.len());
     let rcom = commit_r::<TestPerm>(rd);
     let root = rcom.root();
@@ -225,27 +253,38 @@ fn compare<M: Statement>(prepared: &Prepared<M>, rd: &RData, recount: &dyn Fn(&m
                 params.hold = *h;
             }
             let cpu = prove_with::<TestPerm, Cpu>(prepared, rd, &rcom, &root, &params, &mut Cpu);
-            let mut runs: Vec<(&str, &'static Table, &str, Lay, bool)> = Vec::new();
+            let mut runs: Vec<(&str, &'static Table, Way)> = Vec::new();
             for &(name, t) in tables {
-                for &(way, lay, counts) in ways {
-                    runs.push((name, t, way, lay, counts));
+                for &way in ways {
+                    runs.push((name, t, way));
                 }
                 if timed == Some(name) {
                     profile::wait(true);
-                    runs.push((name, profile::timed(t), "every function timed", Lay::Card, true));
+                    runs.push((name, profile::timed(t), Way { name: "every function timed", ..WAYS[4] }));
                 }
             }
-            for (name, t, way, lay, counts) in runs {
+            for (name, t, Way { name: way, lay, counts, trees, witness: made }) in runs {
                 // Shown when the test fails: the run that did.
                 println!("the {name}'s table, {way}: {p_len} + {r_len} tokens, piece {piece:?}, hold {hold:?}");
                 // The card's layout with the trees made many states to a call, the host's a state at a time: both
                 // ways of making a tree are held to the CPU's proof.
                 let mut eng = if lay == Lay::Card { CardEngine::with(t, lay).trees_with(many) } else { CardEngine::with(t, lay) };
+                if let Some(k) = trees {
+                    eng = eng.trees_on_table(CPerm::stand_in(), many, k);
+                }
+                if made {
+                    eng = eng.witness_on_table();
+                }
                 let own;
                 let witness = if counts {
                     own = recount(&mut eng);
                     same_witness(&own, prepared, &format!("the {name}'s table, {way}"));
                     assert_eq!(eng.recounted, 0, "the {name}'s table: the card's count holds on every domain");
+                    assert_eq!(eng.refused, None, "the {name}'s table: the engine's witness holds");
+                    let gpt2 = own.tm.semantics() == tensor_model::gpt2::SEMANTICS;
+                    assert_eq!(eng.made_witness(), made && gpt2, "the {name}'s table: who made the witness");
+                    // The smallest models' segments are all small enough for the host to read; the outputs never are its.
+                    assert!((0..own.y.len()).all(|s| own.y.is_here(s) != eng.made_witness()), "the products' outputs are with who made them");
                     &own
                 } else {
                     prepared
@@ -284,7 +323,7 @@ fn the_tables_passes_give_the_cpus_proof_on_the_synthetic_models() {
     }
     assert_eq!(n, 12 * (WAYS.len() * tables().len() + 1), "every request, piece, hold, table and way compared");
     let report = profile::report();
-    for f in ["gather_in", "collect", "zero_round", "leaves", "encode"] {
+    for f in ["gather_in", "collect", "zero_round", "leaves", "encode", "tree_rows", "tree_pairs", "tree_nodes"] {
         assert!(report.iter().any(|r| r.1 == f && r.2 > 0), "the timed table counted calls of {f}");
     }
     assert!(report.iter().all(|r| profile::SCOPES.contains(&r.0)), "each under a scope");
@@ -371,7 +410,8 @@ fn the_tables_passes_give_the_cpus_proof_on_gpt2_at_16_and_16() {
     let ts: Vec<(&'static str, &'static Table)> =
         tables().into_iter().filter(|&(name, _)| !cfg!(feature = "cuda") || name == "card").collect();
     // The host's layout as milestone M20 ran it, and the card's with its count: the second holds the first's reads.
-    let ways = [WAYS[0], WAYS[2]];
+    // The trees of the table in pieces of the size a run takes.
+    let ways = [WAYS[0], WAYS[2], Way { trees: Some(PIECE), ..WAYS[4] }];
     let n = same(&bytes, &prompt, reply.len(), &[Some(22)], &[None], &ts, &ways, None);
     assert_eq!(n, ways.len() * ts.len());
 }
