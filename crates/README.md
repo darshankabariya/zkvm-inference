@@ -1258,3 +1258,28 @@ Tests: `tensor/model`'s unit tests (the layout's rule on made-up segments; each 
 `tensor-host/tests/model.rs`, `gemma3.rs` and `llama3.rs` (the same in the guest); `tensor-card/tests/engine.rs` (the
 card's passes, the host's build, give the CPU prover's proof word for word). A refused case shows that this change
 was refused, and nothing about changes that were not tried. **No security claim.**
+
+## The card's memory by form (milestone M38, first part)
+
+Milestone M38's first part lets the card's engine hold a request's proof in less memory, with the same proof word for
+word (`docs/07-stage4-build-b.md`, section 19; the record `research/runs/M38-census.md`). It changes
+`tensor/model-prove`, `tensor-card` and `tensor-host`, and no verifier and no guest. Nothing switches it on yet: the
+tests and the census reach `Memory::All`, and no card has run it.
+
+| Where | What M38's first part added or changed |
+|---|---|
+| `tensor/model-prove/src/widths.rs` | `Class` (`I8`, `U16`, `I16`, `I32`, `W64`) and `classes`: each segment's class by its kind and column in the template, GPT-2's and the rotated one's, never by its values; `misfit`, and the segments' names for errors |
+| `tensor/model-prove/src/product.rs`, `engine.rs`, `prover.rs` | `prove_bound` split out of `prove_product` (`slot_bits`, `Bits`), and the trait `Engine`'s `product`, which the prover calls; the CPU's results as they were |
+| `tensor/model-prove/src/witness.rs` | the hooks `Counter::statement` and `Counter::counted`, empty by default; `host_segments` |
+| `tensor-card/include/card/passes.cuh`, `cuda/card.cu`, `ffi/host.cpp`, `include/card/api.h`, `src/lib.rs` | the table's new functions, in both builds, each under `ONE_CALLER`: `pack` (a segment to its class, the values outside it counted), `bind` (the products' operands), `fold_high` (the batching's claim tables), `combine_int8`, `eq_split`, `planes`, `rows_int8` (`__dp4a`) and `rows_side` (`R`'s combined column and queried rows from its copy), `add_words` (the counts); `cuda/stub/cuda_runtime.h` declares `__dp4a` and `__byte_perm` for clang's syntax check |
+| `tensor-card/src/engine.rs` | `Memory` (`Off`, M36's engine; `All`); under `All` the cells at their classes (`Col::packed`, `again`), `R` as its int8 copy and a side table (`r_held`), the products' operands bound on the card, the batching in two passes from claim tables, the request's columns made again where they are read, the counts kept on the card (`Totals`, `counted`); `bufs_by_scope` |
+| `tensor-card/src/witness.rs` | the card's witness writes its segments at their classes; a value outside its class is an error with its segment and class |
+| `tensor-card/src/profile.rs` | the new functions timed; `scope_now` |
+| `tensor-host/src/memory.rs`, `main.rs` | `tensor model-memory-form TOKENS REPLY PIECE [all|N]`: what the engine's buffers hold at once, phase by phase, from a description and the request's size alone |
+
+Tests: `tensor-card/tests/engine.rs` (the way "the memory of M38" beside the others, the CPU prover's proof word for
+word; with `--ignored`, the engine's own count of its buffers on GPT-2 124M's request of 16 + 16 tokens, M36's way and
+M38's); `tensor-card/tests/classes.rs` (a class's values packed as they are, a value outside its class a problem of
+the witness, the operands bound on the card the CPU's, `R`'s copy and side table the weights file's bytes);
+`tensor-card/tests/rows.rs` (`R`'s rows by int8 products the encoded columns' symbols); `tensor-card/tests/witness.rs`;
+`tensor/model-prove/tests/widths.rs`. **No security claim.**

@@ -6,7 +6,9 @@
 // Memory: `dev` is the build's own memory (the host's for cardh_, the card's for cardd_), `host` the host's. An
 // element of Goldilocks is a word below g; one of its extension two words. A column is a vector of the base
 // field held in words of `es` bytes: 8, the element itself; or 4, a signed integer x of 32 bits standing for the
-// element x mod g (a column whose every element is one, as most of a request's are).
+// element x mod g (a column whose every element is one, as most of a request's are). Since milestone M38 `es` is a
+// class's code (`pack`): 8 and 4 as before, 3 a signed integer of 16 bits (2 bytes), 2 an unsigned one of 16 bits,
+// 1 a signed one of 8 bits.
 #pragma once
 
 #include <stdint.h>
@@ -72,6 +74,17 @@ typedef struct {
     const CardChunk* chunks;  // dev
     const CardSeg* segs;      // dev
 } CardGather;
+
+// A product's operand bound to the output's point on its output slots (milestone M38; card::BindParams; product.rs,
+// bind): the column `g` reads, at the place of `g.fixed`, the runs of an index x of the summed and shared variables
+// (`g.runs`) and the runs of a setting o of the output's slots (`oruns`), zero outside its boxes; `g.n_half` is 0.
+typedef struct {
+    CardGather g;
+    card_u32 n_oruns, n_o;
+    CardRun oruns[32];
+    const card_u64* eq;  // dev: the 2^n_o entries of the extension of eq at the output's point
+    card_u64 coeff;      // an element
+} CardBind;
 
 // Where a domain's uses of the tables' rows are counted (card::CountTabs; prover.rs, Counts), all dev: the counts
 // of the rows of the table of ranges, GELU, the small table and EXP; the exceptions found (`exc`, `exc_cap`
@@ -245,6 +258,44 @@ typedef struct {
     void (*w_embed)(const CardWit* a);
     void (*w_shifted)(const CardWit* a);
     void (*w_logits)(const CardWit* a);
+
+    // Milestone M38: n elements of `src` written to `dst` at the class of code `es` (8 the element; 4, 3, 2 and 1 a
+    // signed integer of 32 bits, a signed and an unsigned one of 16 and a signed one of 8, standing for x mod g;
+    // crates/tensor/model-prove/src/widths.rs). Returns the number of values outside the class, each written as zero:
+    // the caller stops the proof if it is not 0. A vector of every function above that takes `es` may be of any code.
+    card_u64 (*pack)(void* dst, const card_u64* src, card_u32 es, card_u64 n);
+    // Milestone M38: out[x] += coeff times the sum, over the 2^n_o settings o, of eq[o] times the column at the place
+    // of (x, o) (CardBind), x below n; `out` holds n entries of the extension (dev); `b` and `boxes` (b->g.n_boxes of
+    // them) are the host's.
+    void (*bind)(const CardBind* b, const CardBox* boxes, card_u64 n, card_u64* out);
+    // Milestone M38: out[y] = the sum, over z below 2^(log - j), of eq[z] col[off + y + z 2^j], y below 2^j: the 2^log
+    // entries of a vector of code `es` from entry `off` folded on their variables j and above by the equality table
+    // `eq` (commit.rs, batch: a claim's table). All dev; `out` holds 2^j entries of the extension.
+    void (*fold_high)(const void* col, card_u32 es, card_u64 off, card_u32 j, card_u32 log, const card_u64* eq,
+                      card_u64* out);
+    // Milestone M38: g[i] += the sum, over c below ncols, of k[c] cols[c][i], i below n: columns of int8 (R's copy),
+    // each k[c] an entry of the extension (commit.rs, open: the combined column). `cols` (dev pointers) and `k` are
+    // the host's; g is dev.
+    void (*combine_int8)(card_u64* g, const void* const* cols, card_u32 ncols, card_u64 n, const card_u64* k);
+    // Milestone M38: R's queried rows by int8 products (engine.rs, `open`). A row of a column of 2^h entries (h at
+    // least 1) at a query's point x of the base field is the sum of its entries times eq at (x, x^2, x^4, ...); bit
+    // b of an entry's index is variable b. Variable 0 apart, eq over the variables 1 to h - 1 is elo (x) ehi: elo
+    // over the variables 1 to lo (2^lo words a query), ehi over the rest (2^(h-1-lo) words a query), both at
+    // z_b = x^(2^b). xs: the host's, nq points.
+    void (*eq_split)(const card_u64* xs, card_u32 nq, card_u32 h, card_u32 lo, card_u64* elo, card_u64* ehi);
+    // The eight signed base-256 digits of n values, n a multiple of 2^log: out[((q * 8 + p) << log) + m] is digit p
+    // of v[(q << log) + m], in [-128, 127]; the sum of a value's digits times 256^p is the value modulo g.
+    void (*planes)(const card_u64* v, card_u64 n, card_u32 log, void* out);
+    // sums[(c * nq + q) * 2 + t] += the sum over the entries i of column c whose bit 0 is t of
+    // cols[c][i] elo[q][(i >> 1) mod 2^lo] ehi[q][i >> (lo + 1)], from elo's planes: cols, the host's array of ncols
+    // columns of 2^h int8 entries (R's copy), lo at most 16, so that a sum of int8 products stays inside 32 bits.
+    void (*rows_int8)(const void* const* cols, card_u32 ncols, card_u32 h, card_u32 lo, card_u32 nq,
+                      const void* planes, const card_u64* ehi, card_u64* sums);
+    // The same sums over n entries of the class of code `es` at p, placed from `at` in column c (R's side table).
+    void (*rows_side)(const void* p, card_u32 es, card_u64 at, card_u64 n, card_u32 c, card_u32 h, card_u32 lo,
+                      card_u32 nq, const card_u64* elo, const card_u64* ehi, card_u64* sums);
+    // Milestone M38: dst[i] += src[i], i below n, as integers of 64 bits (the uses of a table's rows).
+    void (*add_words)(card_u64* dst, const card_u64* src, card_u64 n);
 } CardTable;
 
 // The host's build, and the card's.

@@ -632,6 +632,9 @@ pub fn owners(tm: &Model, parts: usize) -> Vec<Option<usize>> {
 /// engine that holds the cells is given them once they are written, and again those written after the count (the
 /// exceptions' columns and the tables' counts).
 pub trait Counter {
+    /// The statement whose witness this is, before its cells (milestone M38): an engine that holds each value at its
+    /// class by form ([`crate::widths`]) takes the classes from it.
+    fn statement<M: Statement>(&mut self, _tm: &M) {}
     /// The cells, every segment written but the exceptions' and the counts'.
     fn cells(&mut self, _cells: &Store) {}
     /// Domain `d`'s uses, added to `counts` (prover.rs, `collect`).
@@ -639,6 +642,9 @@ pub trait Counter {
     fn count(&mut self, circ: &Circuit<Kind>, d: usize, cr: &Reader, wr: &Reader, y: &Store, pubs: &Publics, tables: &Tables, counts: &mut Counts) {
         collect(circ, d, cr, wr, y, pubs, tables, counts);
     }
+    /// After the last domain's [`Counter::count`] (milestone M38): an engine that kept the uses it counted in its own
+    /// memory, from domain to domain, adds them to `counts` here, in one copy.
+    fn counted(&mut self, _counts: &mut Counts) {}
     /// The segments `segs` of the cells were written again, some with another length.
     fn rewritten(&mut self, _cells: &Store, _segs: &[usize]) {}
     /// The parts of GPT-2's witness made by an engine (milestone M36): every cell but the exceptions' and the counts',
@@ -664,11 +670,11 @@ pub struct Made {
 }
 
 /// The segments of the cells that the host reads of a proof whose other passes are an engine's (milestone M36): the
-/// products' operands ([`crate::product`]), the tables' counts and exceptions, and every segment of fewer than `small`
-/// entries.
-pub fn host_segments(circ: &Circuit<Kind>, small: usize) -> Vec<bool> {
+/// products' operands ([`crate::product`]) unless the engine binds them itself (`operands` false, milestone M38), the
+/// tables' counts and exceptions, and every segment of fewer than `small` entries.
+pub fn host_segments(circ: &Circuit<Kind>, small: usize, operands: bool) -> Vec<bool> {
     let mut here: Vec<bool> = circ.segs.iter().map(|s| 1usize << s.log < small).collect();
-    let operands = circ.products.iter().flat_map(|p| [&p.a, &p.b]).flat_map(|o| match o {
+    let operands = circ.products.iter().filter(|_| operands).flat_map(|p| [&p.a, &p.b]).flat_map(|o| match o {
         Opd::Cols { parts, .. } => parts.iter().filter_map(|&(r, _)| if let Ref::C(c) = r { Some(c) } else { None }).collect::<Vec<usize>>(),
         Opd::Pub { .. } => Vec::new(),
     });
@@ -834,6 +840,7 @@ pub(crate) fn finish<M: Statement>(
     let wr = rd.reader();
     let mut counts = Counts::new(tm0.gelu_log(), tm0.exp_log());
     assert!(!ys.is_mapped() || ys.held() == 0, "each product's output has its domain's length");
+    counter.statement(tm0);
     counter.cells(&cells);
     {
         let cr = Reader::store(&cells, locs);
@@ -846,6 +853,7 @@ pub(crate) fn finish<M: Statement>(
             }
         }
     }
+    counter.counted(&mut counts);
     cells.release();
     ys.release();
     if !counts.problems.is_empty() {

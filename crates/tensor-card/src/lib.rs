@@ -160,6 +160,18 @@ pub struct CGather {
     pub segs: *const CSeg,
 }
 
+/// A product's operand bound to the output's point (`CardBind`, milestone M38).
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct CBind {
+    pub g: CGather,
+    pub n_oruns: u32,
+    pub n_o: u32,
+    pub oruns: [CRun; MAX_MAP_RUNS],
+    pub eq: *const u64,
+    pub coeff: u64,
+}
+
 /// Where a domain's uses of the tables' rows are counted (`CardCounts`).
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
@@ -330,6 +342,23 @@ pub struct Table {
     pub w_embed: WitFn,
     pub w_shifted: WitFn,
     pub w_logits: WitFn,
+    /// Milestone M38: a vector of elements written at a class (`tensor_model_prove::widths`), the values outside it
+    /// counted.
+    pub pack: unsafe extern "C" fn(*mut c_void, *const u64, u32, u64) -> u64,
+    /// Milestone M38: a product's operand bound to the output's point, added to a vector of the extension.
+    pub bind: unsafe extern "C" fn(*const CBind, *const CBox, u64, *mut u64),
+    /// Milestone M38: a segment folded on its high variables by an equality table (the batching's claims' tables).
+    pub fold_high: unsafe extern "C" fn(*const c_void, u32, u64, u32, u32, *const u64, *mut u64),
+    /// Milestone M38: R's combined column from its int8 copy.
+    pub combine_int8: unsafe extern "C" fn(*mut u64, *const *const c_void, u32, u64, *const u64),
+    /// Milestone M38: R's queried rows by int8 products.
+    pub eq_split: unsafe extern "C" fn(*const u64, u32, u32, u32, *mut u64, *mut u64),
+    pub planes: unsafe extern "C" fn(*const u64, u64, u32, *mut c_void),
+    pub rows_int8: unsafe extern "C" fn(*const *const c_void, u32, u32, u32, u32, *const c_void, *const u64, *mut u64),
+    #[allow(clippy::type_complexity)]
+    pub rows_side: unsafe extern "C" fn(*const c_void, u32, u64, u64, u32, u32, u32, u32, *const u64, *const u64, *mut u64),
+    /// Milestone M38: the uses counted, added in the table's memory.
+    pub add_words: unsafe extern "C" fn(*mut u64, *const u64, u64),
 }
 
 /// The host's build of the table.

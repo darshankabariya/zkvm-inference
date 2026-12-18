@@ -16,6 +16,9 @@ use tensor_model::circuit::Circuit;
 use tensor_model::gpt2::{bd, Model};
 use tensor_model::kinds::Kind;
 
+use tensor_model_prove::widths::{misfit, Classes};
+use tensor_verify::field::Gl;
+
 use crate::engine::{boxes_of, Buf, Col};
 use crate::{CRun, CWBox, CWCol, CWit, CWriter, Table, WitFn};
 
@@ -85,13 +88,24 @@ impl Sheet {
         a
     }
 
-    /// The segments, narrow where every value is a 32-bit integer; an error if an operation found a value that the
-    /// cells do not hold.
-    fn end(self, what: &str) -> Result<Vec<(usize, Col)>, String> {
+    /// The segments, narrow where every value is a 32-bit integer, or at their classes by form `form` (milestone
+    /// M38); an error if an operation found a value that the cells do not hold, or a value is outside its class.
+    fn end(self, what: &str, form: Option<&Classes>) -> Result<Vec<(usize, Col)>, String> {
         if self.bad.get(0, 1)[0] != 0 {
             return Err(format!("{what}: a value that its cells do not hold"));
         }
-        Ok(self.own.into_iter().map(|(s, v, len)| (s, Col::narrowed(self.t, v, len))).collect())
+        let t = self.t;
+        self.own
+            .into_iter()
+            .map(|(s, v, len)| match form {
+                None => Ok((s, Col::narrowed(t, v, len))),
+                Some(c) => Col::packed(t, v, len, c.segs[s]).map(|col| (s, col)).map_err(|(wide, bad)| {
+                    let vals: Vec<Gl> = wide.get(0, len).into_iter().map(Gl).collect();
+                    let (i, x) = misfit(c.segs[s], &vals).expect("a value outside the class");
+                    format!("{what}: {}: the value {x:#x} at {i} is outside the class {:?}, and so are {} more", c.name(s), c.segs[s], bad - 1)
+                }),
+            })
+            .collect()
     }
 }
 
@@ -124,6 +138,8 @@ pub struct Blocks<'a> {
     exp: Buf,
     gelu: Buf,
     head_w: Buf,
+    /// The classes the parts' cells are held at, by form (milestone M38); by value if none.
+    form: Option<&'a Classes>,
 }
 
 /// Runs an operation.
@@ -144,7 +160,14 @@ fn i32m(b: &mut Buf) -> *mut i32 {
 impl<'a> Blocks<'a> {
     pub fn new(t: &'static Table, tm: &'a Model, im: &'a IntModel<'a>) -> Blocks<'a> {
         let w = &im.w;
-        Blocks { t, tm, im, exp: Buf::of_slice(t, &w.exp), gelu: Buf::of_slice(t, &w.gelu), head_w: Buf::of_slice(t, w.head_w) }
+        Blocks { t, tm, im, exp: Buf::of_slice(t, &w.exp), gelu: Buf::of_slice(t, &w.gelu), head_w: Buf::of_slice(t, w.head_w), form: None }
+    }
+
+    /// The parts' cells held at their classes `c` by form (milestone M38, `tensor_model_prove::widths`), each value
+    /// checked as it is packed: one outside its class is an error that names its segment, kind and column.
+    pub fn by_form(mut self, c: &'a Classes) -> Blocks<'a> {
+        self.form = Some(c);
+        self
     }
 
     /// How many parts there are: the embedding, the blocks, the head.
@@ -191,7 +214,7 @@ impl<'a> Blocks<'a> {
                 ..sheet.op()
             },
         );
-        let cells = sheet.end("the embedding")?;
+        let cells = sheet.end("the embedding", self.form)?;
         Ok((Part { cells, ys: vec![self.y(tm.at.y1, y1), self.y(tm.at.y2, y2)] }, x))
     }
 
@@ -402,7 +425,7 @@ impl<'a> Blocks<'a> {
         let ym = self.linear(&mut sheet, &w.mproj[0], d, dl, f, fl, &a3, tn);
         let x2 = self.residual(&mut sheet, at(bd::R2), &x1, &ym, &w.mproj, y.mproj_k, &s3, tn);
         ys.push(self.y(pr[prod::MPROJ], ym));
-        let cells = sheet.end(&format!("block {l}"))?;
+        let cells = sheet.end(&format!("block {l}"), self.form)?;
         Ok((Part { cells, ys }, x2))
     }
 
@@ -447,7 +470,7 @@ impl<'a> Blocks<'a> {
         }
         let padded: Vec<i32> = lg.get_slice(rn << vl);
         let logits = padded.chunks_exact(1 << vl).flat_map(|r| &r[..v]).copied().collect();
-        let cells = sheet.end("the head")?;
+        let cells = sheet.end("the head", self.form)?;
         let ys = vec![
             (tm.at.ysum, Col::of_words8(ysum)),
             self.y(tm.at.ysh, ysh),

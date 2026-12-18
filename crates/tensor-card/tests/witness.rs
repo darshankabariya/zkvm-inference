@@ -2,13 +2,16 @@
 //! CPU's (`tensor_model_prove::witness::prepare`), value for value: every segment of every block's cells, every
 //! product's output and the residual stream after every part, on the synthetic models, on GPT-2 124M's 16 + 16 tokens
 //! where its integer weights are, and on its 512 + 512 when asked (`--ignored`: it maps a file of 31 GB). The host's
-//! table always, the card's too under the feature `cuda`. No security claim.
+//! table always, the card's too under the feature `cuda`. Since milestone M38 each part also with its cells held at
+//! their classes by form (`Blocks::by_form`): every segment of its class's code, every value the CPU's. No security
+//! claim.
 use intgpt2_model::{greedy, Direct, Model};
 use tensor_card::engine::{CardEngine, Lay};
 use tensor_card::witness::{Blocks, Part};
 use tensor_card::Table;
 use tensor_model::desc::gpt2_text;
 use tensor_model::gpt2::{model, Dims, SEMANTICS};
+use tensor_model_prove::widths::classes;
 use tensor_model_prove::witness::{host_segments, owners, prepare_in, prepare_with, sizes_of, Prepared, RData, Statement};
 
 fn tables() -> Vec<(&'static str, &'static Table)> {
@@ -50,12 +53,14 @@ fn tokens(n: usize, vocab: usize) -> Vec<u32> {
         .collect()
 }
 
-/// Every part made with `t` is the CPU's witness `p`; returns the segments and the outputs compared.
-fn same_parts(name: &str, t: &'static Table, im: &Model, p: &Prepared) -> (usize, usize) {
+/// Every part made with `t` is the CPU's witness `p`, its cells held by value or, with `form`, at their classes
+/// (milestone M38); returns the segments and the outputs compared.
+fn same_parts(name: &str, t: &'static Table, im: &Model, p: &Prepared, form: bool) -> (usize, usize) {
     let dims = Dims { log_e: 0, ..p.tm.dims() };
     let tm = model(sizes_of(&im.w.cfg).expect("sizes"), dims);
     let circ = &tm.circuit;
-    let blocks = Blocks::new(t, &tm, im);
+    let cl = classes(&tm);
+    let blocks = if form { Blocks::new(t, &tm, im).by_form(&cl) } else { Blocks::new(t, &tm, im) };
     let owner = owners(&tm, blocks.parts());
     let (mut segs, mut outs) = (0, 0);
     let mut hold = |k: usize, part: &Part| {
@@ -66,6 +71,9 @@ fn same_parts(name: &str, t: &'static Table, im: &Model, p: &Prepared) -> (usize
         assert_eq!(got, want, "{what}: its segments");
         for (s, c) in &part.cells {
             let want = p.cells.seg(*s);
+            if form {
+                assert_eq!(c.code(), cl.segs[*s].code(), "{what}: {} held at its class", cl.name(*s));
+            }
             let got = c.values(want.len());
             if let Some(i) = (0..want.len()).find(|&i| got[i] != want[i]) {
                 panic!("{what}: segment {s} ({}), entry {i} is {} and the CPU's {}", circ.segs[*s].name, got[i].to_i64(), want[i].to_i64());
@@ -74,6 +82,7 @@ fn same_parts(name: &str, t: &'static Table, im: &Model, p: &Prepared) -> (usize
         }
         for (q, c) in &part.ys {
             let want = p.y.seg(*q);
+            assert_eq!(c.code(), cl.ys[*q].code(), "{what}: {} made at its class", cl.y_name(*q));
             let got = c.values(want.len());
             if let Some(i) = (0..want.len()).find(|&i| got[i] != want[i]) {
                 panic!("{what}: product {q}'s output, entry {i} is {} and the CPU's {}", got[i].to_i64(), want[i].to_i64());
@@ -119,8 +128,10 @@ fn every_part_is_the_cpus_on_the_synthetic_models() {
         let cpu = prepare_in(&im, &rd, &prompt, &reply, None).expect("the witness holds");
         assert_eq!(cpu.tm.semantics(), SEMANTICS);
         for (name, t) in tables() {
-            println!("the {name}'s table: {file}, {p} + {r} tokens");
-            same_parts(name, t, &im, &cpu);
+            for form in [false, true] {
+                println!("the {name}'s table: {file}, {p} + {r} tokens, by form {form}");
+                same_parts(name, t, &im, &cpu, form);
+            }
         }
     }
 }
@@ -137,7 +148,7 @@ fn the_host_holds_what_it_reads_and_no_zeros_for_the_rest() {
     let mut eng = CardEngine::with(tensor_card::host(), Lay::Card).witness_on_table();
     let p = prepare_with(&im, &rd, &prompt, &reply, None, &mut eng).expect("the witness holds");
     assert!(eng.made_witness() && eng.refused.is_none());
-    let here = host_segments(p.tm.circuit(), 1 << 12);
+    let here = host_segments(p.tm.circuit(), 1 << 12, true);
     let absent: Vec<usize> = (0..p.cells.len()).filter(|&s| !p.cells.is_here(s)).collect();
     assert!((0..p.cells.len()).all(|s| !here[s] || p.cells.is_here(s)), "what the host reads is there");
     if let Some(&s) = absent.first() {
@@ -176,9 +187,11 @@ fn gpt2(name: &str, dir: Option<&std::path::Path>) {
     let (prompt, reply) = request(&std::fs::read_to_string(format!("{}/tests/requests/{name}.txt", root())).expect("the request"));
     let cpu = prepare_in(&im, &rd, &prompt, &reply, dir).expect("the witness holds");
     for (name, t) in tables() {
-        let t0 = std::time::Instant::now();
-        let (segs, outs) = same_parts(name, t, &im, &cpu);
-        println!("the {name}'s table: {} + {} tokens, {segs} segments and {outs} outputs the CPU's, {:.1} s with the comparison", prompt.len(), reply.len(), t0.elapsed().as_secs_f64());
+        for form in [false, true] {
+            let t0 = std::time::Instant::now();
+            let (segs, outs) = same_parts(name, t, &im, &cpu, form);
+            println!("the {name}'s table: {} + {} tokens, by form {form}, {segs} segments and {outs} outputs the CPU's, {:.1} s with the comparison", prompt.len(), reply.len(), t0.elapsed().as_secs_f64());
+        }
     }
 }
 

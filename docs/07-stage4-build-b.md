@@ -4,7 +4,7 @@ Until 14 Dec 2026, build B was "stage 4, option B", as this title says; since th
 milestones M33 and M34 ([`../plan/DECISIONS.md`](../plan/DECISIONS.md), D-027). The note keeps its name and the
 numbering of its dates. Each section is of its date: the paragraph below is of 7 Dec 2026, when only the first
 slice was built, and the sections after section 8 follow build B to milestones M33 and M34 (section 16), M36
-(section 17) and M37 (section 18).
+(section 17), M37 (section 18) and the first part of M38 (section 19).
 
 Written on 7 Dec 2026 for roadmap item 9 ([`../plan/ROADMAP.md`](../plan/ROADMAP.md); decisions D-024 and D-025 in
 [`../plan/DECISIONS.md`](../plan/DECISIONS.md)). Build B is a proof of the tensor work of a request, made beside the
@@ -2181,3 +2181,63 @@ added); their full requests were not run with M37's program.
   is the maintainer's to decide. A refused tamper case shows that this change was
   refused, and nothing about changes that were not tried. The gas is SP1's executor's estimate, not a proving time,
   and the CPU prover's times predict no GPU.
+
+## 19. Milestone M38, first part: the card's memory by form
+
+On 18 Dec 2026 the card's engine (`crates/tensor-card`) gained a way to hold a request's proof in less memory, with
+the same proof word for word: `Memory::All`. Nothing switches it on yet: the switch comes with M38's second part, and
+no card has run the new code. The guest program is M37's, unchanged. Record:
+[`../research/runs/M38-census.md`](../research/runs/M38-census.md); figures: `python3 -I model/m38_census.py`. On the
+laptop, 0 GPU-hours. Gemma 3 270M is Google's model, released under the Gemma Terms of Use
+(https://ai.google.dev/gemma/terms); whoever runs `scripts/m10-setup.sh` is bound by them. Llama 3.2 1B and Llama 3.1
+8B are Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community License Agreements; whoever runs
+`scripts/m30-setup.sh` is bound by them.
+
+### What was built
+
+- **Cells at their class by form** (`crates/tensor/model-prove/src/widths.rs`). A cell is held in a byte, two, four
+  or a whole word of 8 bytes, by its kind and column in the template, never by the values a request happens to have.
+  The card's table packs each segment to its class; a value outside its class is a problem of the witness, reported
+  with its segment, its domain's kind and its column: no value is cut short.
+- **`R` as its int8 entries and a side table.** The card holds the weights file's int8 entries in `R`'s column order,
+  and a side table of the header's words and the int32 entries. `R`'s queried rows are int8 products on the card
+  (`__dp4a`), with the side table's entries added.
+- **The request's columns are never held whole.** The commitment encodes each column from the cells and keeps the
+  cells; the batching (in two passes over claim tables) and the openings make each column again where they read it.
+- **The products' operands bound on the card**, and the counts of the tables' rows kept on the card through the
+  witness.
+- **A census by form**, `tensor model-memory-form TOKENS REPLY PIECE [all|N]` (`crates/tensor-host/src/memory.rs`):
+  what the engine's buffers hold at once, phase by phase, from a description and the request's size alone.
+
+### What was held
+
+| Check | Where | Result |
+|---|---|---|
+| The proofs of the synthetic models of the three templates, six ways, at holds of 26 and 2, against the CPU prover's | laptop, host's build | equal, word for word |
+| GPT-2 124M's request of 16 + 16 tokens at a piece of 2^22, four ways, M36's and the new among them | laptop, host's build | equal, word for word |
+| The census's peak against the engine's own count, that request, the new way | laptop | 1.00002 (margin stated before: 5 %); every phase but the witness within 0.02 % |
+| The engine's own count, the new way against M36's, that request | laptop | 3,694,232,168 against 6,238,386,744 bytes: 0.592 (measured; the ratio derived) |
+
+### What it counts at 512 + 512 tokens (derived)
+
+At a piece of 2^28, every block held; the card's peak adds the process's own memory on the card, 9.1 GB, and SP1's
+server beside the prover, 28.6 GB, each derived from the samples of M32's and M36's records at the largest they give.
+
+| Model | A cell | The engine's peak | Its largest phase | The card's, SP1's server not beside | With it beside |
+|---|---:|---:|---|---:|---:|
+| GPT-2 124M | 2.069 B | 26.4 GB | the lookup arguments | 35.4 GB | 64.0 GB |
+| Gemma 3 270M | 2.119 B | 29.4 GB | the zero-checks | 38.5 GB | 67.1 GB |
+| Llama 3.2 1B | 2.053 B | 47.6 GB | the lookup arguments | 56.7 GB | 85.3 GB |
+| Llama 3.1 8B | 2.084 B | 110.6 GB | the lookup arguments | 119.6 GB | 148.2 GB |
+
+Against an H200's 140,000 MiB (146.8 GB) and a line a tenth below, 132.1 GB (both assumed), only Llama 3.1 8B with
+SP1's server beside is above; holding 24 of its 32 blocks and making the others again where they are read would bring
+it under the line (129.9 GB, projected: that setting is the second part's).
+
+### What it does not show
+
+- **Nothing about a card.** The card's build of the new code was checked by clang's syntax check only; its time and
+  its memory on a card are not measured.
+- **The census leaves out** what the card's table makes itself and the buffers of the table's witness; SP1's server
+  was measured beside GPT-2 124M's guest only.
+- **No security claim.** The proof's bytes are the CPU prover's, so nothing about the proof changes.

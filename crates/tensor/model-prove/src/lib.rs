@@ -12,6 +12,7 @@
 //! | [`commit`] | the commitments, the batching and the openings, holding no codeword between them; since M19 a column, or eight, at a time |
 //! | [`engine`] | the passes another engine can take: the commitment, a lookup argument, a zero-check, the batching, an opening; the CPU's (M20) |
 //! | [`prover`] | the proof, in the order of tensor-model's verifier, with the CPU's passes or another engine's |
+//! | [`widths`] | the width at which a card holds each value: a class from the value's form, never from the value (M38) |
 //!
 //! **No security claim.** This code measures what a prover of this kind costs. Nothing here is claimed to be
 //! sound or secure.
@@ -25,5 +26,6 @@ pub mod rotary;
 pub mod rstream;
 pub mod store;
 pub mod tamper;
+pub mod widths;
 pub mod witness;
 pub mod zero;

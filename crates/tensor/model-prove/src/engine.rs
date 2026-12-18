@@ -9,7 +9,7 @@
 use std::time::{Duration, Instant};
 
 use tensor_full::terms::{Shape, MAX_COMPS};
-use tensor_model::circuit::{Arg, Circuit, Col, Domain, Leaf, Publics};
+use tensor_model::circuit::{Arg, Circuit, Col, Domain, Leaf, Product, Publics};
 use tensor_model::kinds::Kind;
 use tensor_prove::prover::Ctx;
 use tensor_verify::field::Gl2;
@@ -19,7 +19,7 @@ use tensor_verify::verifier::Claim;
 
 use crate::commit::{batch, commit, open, Columns, Com};
 use crate::gkr::gkr;
-use crate::product::box_values;
+use crate::product::{box_values, prove_product};
 use crate::prover::{based, dense_of, indicator, tree_leaves};
 use crate::store::{Reader, Store};
 use crate::zero::{zero_check, Input};
@@ -99,6 +99,23 @@ pub trait Engine {
     /// (product.rs, `box_values`).
     fn box_values(&mut self, _which: Which, col: &Col, boxes: &[usize], x: &[Gl2], rd: &Reader) -> Vec<Gl2> {
         box_values(col, boxes, x, rd)
+    }
+    /// A product's sumcheck (product.rs, `prove_product`; milestone M38): its point, and the values of its operands'
+    /// boxes.
+    #[allow(clippy::too_many_arguments)]
+    fn product<P: Perm16>(
+        &mut self,
+        cx: &mut Ctx<P>,
+        circ: &Circuit<Kind>,
+        prod: &Product,
+        out: &[Gl2],
+        claim: Gl2,
+        cr: &Reader,
+        wr: &Reader,
+        pubs: &Publics,
+        strict: bool,
+    ) -> (Vec<Gl2>, Vec<Vec<Gl2>>, Vec<Vec<Gl2>>) {
+        prove_product(cx, circ, prod, out, claim, cr, wr, pubs, strict)
     }
     /// The claims on a commitment reduced to one point (commit.rs, `batch`).
     fn batch<P: Perm16>(&mut self, cx: &mut Ctx<P>, which: Which, src: &impl Columns, claims: &[Claim], strict: bool, hold: u32)

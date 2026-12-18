@@ -91,6 +91,9 @@ __device__ unsigned __brev(unsigned);
 __device__ int __popcll(unsigned long long);
 __device__ int __ffsll(long long);
 __device__ unsigned __shfl_down_sync(unsigned, unsigned, unsigned, int = 32);
+// Milestone M38 (R's rows by int8 products): four products of signed bytes added to c, and a word of two words' bytes.
+__device__ int __dp4a(int, int, int);
+__device__ unsigned __byte_perm(unsigned, unsigned, unsigned);
 __device__ unsigned long long __shfl_down_sync(unsigned, unsigned long long, unsigned, int = 32);
 __device__ unsigned long long atomicAdd(unsigned long long*, unsigned long long);
 __device__ unsigned atomicAdd(unsigned*, unsigned);

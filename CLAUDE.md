@@ -82,7 +82,7 @@ file was made must be able to follow it.
 | `docs/` | research only: question, baseline, designs, prior art, choice of zkVM, open questions, sources, FAQ; `docs/figures/` from `model/figures.py` |
 | `specs/` | SPEC-0001 (the claim), SPEC-0002 (the check, Draft), SPEC-0003 (integer GPT-2), SPEC-0004 (integer Gemma 3, Draft), SPEC-0005 (integer Llama 3, Draft). A change to any integer needs a new semantics identifier. |
 | `plan/` | `ROADMAP.md` (the stages, numbered anew on 14 Dec 2026 (D-027), then Now, Next, Later; the README's section "Roadmap" summarises it, changed in the same pull request), `DECISIONS.md`, `ARCHITECTURE.md` (its "Data flow" numbers the guests' comments), `BUILD-PLAN.md` (a pointer to the milestone plans in git) |
-| `research/` | `log.md` (what was done and found, newest last), `evidence/` (readings of primary sources), `runs/` (one record per milestone exit test, M16's named `M16-cards.md`, plus `serving-time.md`, `M8-64x64.md`, `M12-full-requests.md`, `M15-q34-rerun.md`, `M15-review-rerun.md`, `M15-q35-rerun.md`, `M17-block.md`, `M18-model.md`, `M19-full.md`, `M20-card.md`, `M21-card.md`, `M22-card.md`, `M23-card.md`, `M24-guest.md`, `M25-card.md`, `M26-card.md`, `M26-h200.md`, `M27-card.md`, `M27-h200.md`, `M28-general.md`, `M28-compare.md`, `M29-general.md`, `M29-gemma3.md`, `M30-general.md`, `M30-llama3.md`, `M31-llama3-8b.md`, `M32-h200.md`, `M33-general.md`, `M33-fix.md`, `M34-h200.md`, `M35-h200.md`, `M36-card.md`, `M36-h200.md`, `M37-general.md`, `M37-layout.md`, `adapter-rehearsal.md`, `fidelity-gate.md`, `rtx-pro-6000-gpt2.md`) |
+| `research/` | `log.md` (what was done and found, newest last), `evidence/` (readings of primary sources), `runs/` (one record per milestone exit test, M16's named `M16-cards.md`, plus `serving-time.md`, `M8-64x64.md`, `M12-full-requests.md`, `M15-q34-rerun.md`, `M15-review-rerun.md`, `M15-q35-rerun.md`, `M17-block.md`, `M18-model.md`, `M19-full.md`, `M20-card.md`, `M21-card.md`, `M22-card.md`, `M23-card.md`, `M24-guest.md`, `M25-card.md`, `M26-card.md`, `M26-h200.md`, `M27-card.md`, `M27-h200.md`, `M28-general.md`, `M28-compare.md`, `M29-general.md`, `M29-gemma3.md`, `M30-general.md`, `M30-llama3.md`, `M31-llama3-8b.md`, `M32-h200.md`, `M33-general.md`, `M33-fix.md`, `M34-h200.md`, `M35-h200.md`, `M36-card.md`, `M36-h200.md`, `M37-general.md`, `M37-layout.md`, `M38-census.md`, `adapter-rehearsal.md`, `fidelity-gate.md`, `rtx-pro-6000-gpt2.md`) |
 | `model/` | the scripts that derive every figure from the records |
 | `convert/` | Python: converters, NumPy and float references, fidelity reports, the Python oracle of the check |
 | `crates/` | the Rust prover; `crates/README.md` describes it |
@@ -211,6 +211,13 @@ program's; so are M32's proofs, of M30's program, which verify at commit `61a87b
   (`CARD_WITNESS=card`), off by default; the CPUs' ways stay. A change to the witness of GPT-2's template is made in
   `crates/tensor/model-prove` and in `crates/tensor-card/include/card/witness.cuh`; `tests/witness.rs` holds them
   together, cell for cell. The permutation's constants come from SP1's crate at run time (`sp1_perm`): write none down.
+- Since M38's first part (18 Dec 2026) the engine can also hold every cell at its class by form
+  (`crates/tensor/model-prove/src/widths.rs`), `R` as its int8 entries and a side table, and make the request's
+  columns again where they are read (`Memory::All`); nothing switches it on yet, and `tests/engine.rs` holds its proofs
+  to the CPU prover's. A value outside its class is an error that names its kind and column, never a truncation. New
+  buffers are the engine's `Buf`s, so that `bufs_peak` counts them; `tensor model-memory-form` counts them from a
+  description (`research/runs/M38-census.md`, `model/m38_census.py`), and a change to what the engine holds is made
+  there too.
 - What goes to a rented machine for item 13 is listed in `scripts/m16-paths.sh`, and nothing else of the repository
   goes: a file the run reads is added there, and `tests/m16/test_scripts.py` holds the list to the run. After a
   change to the kit (`crates/tensor-gpu`, `scripts/m16-*.sh`, `model/m16_cards.py`) run `scripts/m16-local.sh`.
