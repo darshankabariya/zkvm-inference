@@ -342,8 +342,10 @@ const TOTALS_EXC: usize = 1 << 16;
 /// The low variables of the tables of `R`'s rows (engine.rs, `r_rows`).
 const ROWS_LO: u32 = 16;
 
-/// How many blocks the census holds: every one (the engine's `Memory::All`), or N, the others made again where they
-/// are read (a setting of a later step: projected).
+/// How many blocks the census holds: every one (the engine's `Memory::All`), or N (the engine's `Memory::Blocks`,
+/// milestone M38's second part): the blocks before the N-th stay, and one block of the others at a time is held, made
+/// again where a pass reads it. The card makes GPT-2's blocks again only: for the rotated template the setting N is
+/// projected, its blocks' weights counted from its sizes.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Setting {
     All,
@@ -584,7 +586,34 @@ pub fn form_cmd(tokens: &str, reply: &str, piece: &str, setting: &str) -> Result
             // `witness.rs`, the head): the rows' sums and their tops.
             let m = tensor_model::gpt2::model(s, dims);
             let wide = [m.at.ysum, m.at.top];
-            form(&m, &run, &wide)
+            // A block that goes keeps its weights on the card (tensor-card's `LayerBufs`, each buffer whole words of 8
+            // bytes) and the stream before it, a 32-bit word an entry.
+            let (d, f, h) = (s.d, s.f, s.heads);
+            let layer = 4 * bytes4(d) + 3 * bytes1(d * d) + 6 * bytes4(d) + 2 * bytes4(h) + bytes1(d * d) + 2 * bytes4(d)
+                + bytes1(d * f) + 2 * bytes4(f) + bytes1(f * d) + 2 * bytes4(d);
+            // Each domain's part as the engine finds it (`Again`), the exceptions' none (`usize::MAX`); each segment's,
+            // the layout's, which must be the witness's `owners`.
+            let (circ, n_layer) = (&m.circuit, s.n_layer);
+            let homes: Vec<usize> = (0..circ.domains.len())
+                .map(|d| {
+                    if d == m.at.exc {
+                        usize::MAX
+                    } else if d == m.at.emb_row || d == m.at.embed {
+                        0
+                    } else if let Some(l) = m.at.blocks.iter().position(|b| b.contains(&d)) {
+                        1 + l
+                    } else {
+                        n_layer + 1
+                    }
+                })
+                .collect();
+            let owner = tensor_model_prove::witness::owners(&m, n_layer + 2);
+            for (i, w) in circ.parts.windows(2).enumerate().take(n_layer + 2) {
+                if let Some(s) = (w[0]..w[1]).find(|&s| owner[s] != Some(i)) {
+                    return Err(format!("segment {s}: of part {i} in the layout, of {:?} in the witness", owner[s]));
+                }
+            }
+            form(&m, &run, &wide, layer + bytes4(tn * d), Some(&homes))
         }
         Template::Rotary(s) => {
             if card_witness {
@@ -593,7 +622,9 @@ pub fn form_cmd(tokens: &str, reply: &str, piece: &str, setting: &str) -> Result
             if dims.log_t > s.max_log_t() {
                 return Err(format!("{tn} tokens: above the model's {}", 1usize << s.max_log_t()));
             }
-            form(&tensor_model::rotary::model(s, dims), &run, &[])
+            // Projected: the card makes no rotated block again yet. A block that goes keeps the stream before it; its
+            // weights are read from R's int8 copy, which the card holds already, and not kept twice.
+            form(&tensor_model::rotary::model(s, dims), &run, &[], bytes4(tn * s.d), None)
         }
     }
 }
@@ -611,7 +642,7 @@ struct Form {
     desc_sha: String,
 }
 
-fn form<M: Statement>(tm: &M, run: &Form, wide_ys: &[usize]) -> Result<(), String> {
+fn form<M: Statement>(tm: &M, run: &Form, wide_ys: &[usize], keep_a_block: u64, homes: Option<&[usize]>) -> Result<(), String> {
     let circ = tm.circuit();
     let cl = classes(tm);
     let shapes = circ.shapes();
@@ -647,22 +678,71 @@ fn form<M: Statement>(tm: &M, run: &Form, wide_ys: &[usize]) -> Result<(), Strin
             part_bytes_of(r, &seg_bytes) + r.clone().map(|s| bytes(len(s))).max().unwrap_or(0)
         }
     };
+    // The setting N (crates/tensor-card's engine, `Again`): block k goes when N <= k; a segment of a block that goes
+    // stays where a domain or a product of another part reads it, and so does a product's output; the others are
+    // held one block at a time (the slot), and made again where a pass reads them. A domain's part is the engine's
+    // (`homes`, GPT-2's template) or that of the columns it writes; a product's, its domain's; the exceptions' domain
+    // (`usize::MAX`) reads no block's segment.
     let blocks: Vec<usize> = (1..=n_layer).collect();
-    let (held_cells, again) = match run.setting {
-        Setting::All => (cells_bytes, 0u64),
-        Setting::Blocks(n) => {
-            let mut by: Vec<u64> = blocks.iter().map(|&b| part_bytes[b]).collect();
-            by.sort_unstable_by(|a, b| b.cmp(a));
-            let kept: u64 = by.iter().take(n).sum();
-            let others: u64 = part_bytes.iter().enumerate().filter(|(i, _)| !blocks.contains(i)).map(|(_, b)| b).sum();
-            let again = blocks.iter().map(|&b| remake(&part_of[b])).max().unwrap_or(0);
-            (others + kept, if n < n_layer { again } else { 0 })
+    let goes = |k: usize| matches!(run.setting, Setting::Blocks(n) if n < n_layer && k >= n && k <= n_layer);
+    let mut part_of_seg = vec![0usize; n_segs];
+    for (i, r) in part_of.iter().enumerate() {
+        for s in r.clone() {
+            part_of_seg[s] = i;
+        }
+    }
+    let home: Vec<usize> = match homes {
+        Some(h) => h.to_vec(),
+        None => (0..circ.domains.len())
+            .map(|d| tm.cols()[d].iter().find_map(|&c| circ.ccols[c].boxes.first()).map_or(n_layer + 1, |b| part_of_seg[b.seg]))
+            .collect(),
+    };
+    let y_home: Vec<usize> = circ.products.iter().map(|p| home[p.dom]).collect();
+    let (mut kept, mut y_kept) = (vec![false; n_segs], vec![false; circ.products.len()]);
+    let read = |c: usize, h: usize, kept: &mut Vec<bool>| {
+        for b in &circ.ccols[c].boxes {
+            if part_of_seg[b.seg] != h {
+                kept[b.seg] = true;
+            }
         }
     };
+    for (d, dom) in circ.domains.iter().enumerate().filter(|(d, _)| home[*d] != usize::MAX) {
+        for src in &dom.inputs {
+            match src {
+                Src::C(c, _) => read(*c, home[d], &mut kept),
+                Src::Y(p) if y_home[*p] != home[d] => y_kept[*p] = true,
+                _ => {}
+            }
+        }
+    }
+    for (p, prod) in circ.products.iter().enumerate() {
+        for o in [&prod.a, &prod.b] {
+            if let Opd::Cols { parts: ps, .. } = o {
+                for &(r, _) in ps {
+                    if let Ref::C(c) = r {
+                        read(c, y_home[p], &mut kept);
+                    }
+                }
+            }
+        }
+    }
+    let going: Vec<usize> = blocks.iter().copied().filter(|&k| goes(k)).collect();
+    let stay: u64 = (0..n_segs).filter(|&s| !goes(part_of_seg[s]) || kept[s]).map(|s| seg_bytes[s]).sum();
+    let slot_of = |k: usize| part_of[k].clone().filter(|&s| !kept[s]).map(|s| seg_bytes[s]).sum::<u64>();
+    let slot = going.iter().map(|&k| slot_of(k)).max().unwrap_or(0);
+    let held_cells = stay + slot;
+    // A block made again: the slot left first, then the block made as at the first making.
+    let again = going.iter().map(|&k| remake(&part_of[k])).max().unwrap_or(0).saturating_sub(slot);
+    // What each block that goes keeps on the card to be made again: its weights and the stream before it.
+    let keep = going.len() as u64 * keep_a_block;
     // The products' outputs, signed words of 4 bytes but those of `wide_ys`, when the table makes the witness
-    // (milestone M36), to the batching.
+    // (milestone M36), to the batching: those of a block that goes held with it, in the slot.
     let y_len = |p: usize| 1usize << circ.domains[circ.products[p].dom].n;
-    let ys: u64 = if run.card_witness { (0..circ.products.len()).map(|p| if wide_ys.contains(&p) { bytes(y_len(p)) } else { bytes(y_len(p).div_ceil(2)) }).sum() } else { 0 };
+    let y_bytes = |p: usize| if !run.card_witness { 0 } else if wide_ys.contains(&p) { bytes(y_len(p)) } else { bytes(y_len(p).div_ceil(2)) };
+    let n_prods = circ.products.len();
+    let ys_slot = going.iter().map(|&k| (0..n_prods).filter(|&p| y_home[p] == k && !y_kept[p]).map(y_bytes).sum::<u64>()).max().unwrap_or(0);
+    let ys: u64 = (0..n_prods).filter(|&p| !goes(y_home[p]) || y_kept[p]).map(y_bytes).sum::<u64>() + ys_slot;
+    let kept_bytes: u64 = (0..n_segs).filter(|&s| goes(part_of_seg[s]) && kept[s]).map(|s| seg_bytes[s]).sum();
     // R: its int8 copy, a byte an entry of its columns, and its side table, each other segment at its class.
     let r_copy = lay_r.cols as u64 * bytes((1usize << lay_r.h).div_ceil(8));
     let side: Vec<usize> = (0..circ.wsegs.len()).filter(|&s| cl.r[s] != Class::I8).collect();
@@ -685,12 +765,13 @@ fn form<M: Statement>(tm: &M, run: &Form, wide_ys: &[usize]) -> Result<(), Strin
     // The witness: its cells made (by the table a part at a time, each wide until it is packed; by the CPU, then sent
     // a segment at a time), then counted, domain by domain, with R's copy made at the first domain that reads R.
     let first = if run.card_witness {
-        let each = (0..part_of.len()).map(|i| held_cells.saturating_sub(part_bytes[i].min(held_cells)) + remake(&part_of[i])).max().unwrap_or(0);
-        each + ys
+        let resident = |i: usize| if goes(i) { slot } else { part_bytes[i] };
+        let each = (0..part_of.len()).map(|i| held_cells.saturating_sub(resident(i).min(held_cells)) + remake(&part_of[i])).max().unwrap_or(0);
+        each + ys + keep
     } else {
-        held_cells + (0..n_segs).map(|s| bytes(len(s))).max().unwrap_or(0)
+        held_cells + (0..n_segs).map(|s| bytes(len(s))).max().unwrap_or(0) + keep
     };
-    let held = held_cells + ys + r_copy + r_side + count_bufs + tables;
+    let held = held_cells + ys + r_copy + r_side + count_bufs + tables + keep;
     let witness = first.max(held + totals + all_inputs + again);
 
     // The commitment: the rows' states, eight codewords, a column made wide from the cells; then the trees a piece
@@ -781,19 +862,20 @@ fn form<M: Statement>(tm: &M, run: &Form, wide_ys: &[usize]) -> Result<(), Strin
         ("batching_request", late + again + batch_form(lay.n, lay.h, uc)),
         ("batching_R", late + again + batch_form(lay_r.n, lay_r.h, ur)),
         ("opening_request", late + again + open_form(lay.h, lay.cols, false, run.trees)),
-        ("opening_R", late - held_cells + open_form(lay_r.h, lay_r.cols, true, run.trees)),
+        ("opening_R", late - held_cells - keep + open_form(lay_r.h, lay_r.cols, true, run.trees)),
     ];
     for (name, b) in &phases {
         println!("RESULT form_phase {pre} setting={setting} phase={name} bytes={b} MB={:.0}", mb(*b));
     }
     let (peak_phase, peak) = phases.iter().copied().max_by_key(|x| x.1).expect("phases");
     println!(
-        "RESULT form_census {pre} setting={setting} witness={} trees={} tree_piece={} log_e={} log_e_from={} blocks={n_layer} cells_segments={n_segs} cells_elements={elements} cells_bytes={cells_bytes} held_cells_bytes={held_cells} again_bytes={again} bytes_a_cell={:.4} ys_bytes={ys} r_copy_bytes={r_copy} r_side_elements={side_elements} r_side_bytes={r_side} count_bytes={count_bufs} totals_bytes={totals} request_log_n={} request_h={} request_columns={} r_log_n={} r_h={} r_columns={} claims_request={} claims_R={} units_request={uc} units_R={ur} arguments={} tree_log={arg_log} description_sha256={}",
+        "RESULT form_census {pre} setting={setting} witness={} trees={} tree_piece={} log_e={} log_e_from={} blocks={n_layer} cells_segments={n_segs} cells_elements={elements} cells_bytes={cells_bytes} held_cells_bytes={held_cells} again_bytes={again} going_blocks={} kept_segments_bytes={kept_bytes} slot_bytes={slot} kept_for_again_bytes={keep} bytes_a_cell={:.4} ys_bytes={ys} r_copy_bytes={r_copy} r_side_elements={side_elements} r_side_bytes={r_side} count_bytes={count_bufs} totals_bytes={totals} request_log_n={} request_h={} request_columns={} r_log_n={} r_h={} r_columns={} claims_request={} claims_R={} units_request={uc} units_R={ur} arguments={} tree_log={arg_log} description_sha256={}",
         if run.card_witness { "card" } else { "cpu" },
         if run.trees.is_some() { "card" } else { "cpu" },
         run.trees.unwrap_or(0),
         run.log_e,
         run.log_e_from,
+        going.len(),
         cells_bytes as f64 / elements as f64,
         lay.n,
         lay.h,
@@ -808,6 +890,15 @@ fn form<M: Statement>(tm: &M, run: &Form, wide_ys: &[usize]) -> Result<(), Strin
     );
     println!("RESULT form_peak {pre} setting={setting} bytes={peak} MB={:.0} phase={peak_phase}", mb(peak));
     Ok(())
+}
+
+/// The bytes of `n` entries of one byte, or of four, in whole words of 8 bytes (`Buf::of_slice`).
+fn bytes1(n: usize) -> u64 {
+    8 * n.div_ceil(8).max(1) as u64
+}
+
+fn bytes4(n: usize) -> u64 {
+    8 * n.div_ceil(2).max(1) as u64
 }
 
 /// The bytes of the segments `r` at their classes.

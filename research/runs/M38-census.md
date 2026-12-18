@@ -7,12 +7,16 @@ record, keeps every cell of the request at its class by form (a byte, two or fou
 column: `crates/tensor/model-prove/src/widths.rs`), `R` as a copy of its int8 entries and a side table, and every
 block on the card; it makes each column of the request again where the batching and the openings read it, binds the
 products' operands and takes `R`'s queried rows by int8 products on the card, and keeps the counts there through the
-witness. The setting that holds fewer blocks is a later step's. The guest program is M37's, unchanged.
+witness. Its second part holds N of GPT-2's blocks at once and makes each other block again where a pass reads it
+(`Memory::Blocks`). The guest program is M37's, unchanged.
 
 This record runs `tensor model-memory-form` (`crates/tensor-host/src/memory.rs`), which counts what the engine's
 buffers hold at once, phase by phase, from a model's description and the request's size alone: no witness and no
-weights. It holds the census to the engine's own count on GPT-2 124M's request of 16 + 16 tokens, then counts the four
-models' requests of 512 + 512 tokens.
+weights. It holds the census to the engine's own count on GPT-2 124M's request of 16 + 16 tokens, every block held and
+2 blocks, then counts the four models' requests of 512 + 512 tokens. It was run for the first part before its commit,
+and again for the second before its commit: the transcript below is the second run's. The first run's figures of fewer
+blocks held, which counted a block that goes at its whole size, are in [`../log.md`](../log.md) (18 Dec 2026, the
+first part); the second part's entry there gives the change.
 
 0 GPU-hours. Gemma 3 270M is Google's model, released under the Gemma Terms of Use
 (https://ai.google.dev/gemma/terms); `scripts/m10-setup.sh` downloads it, and whoever runs that script is bound by
@@ -28,10 +32,10 @@ Every number below is graded:
 - **measured**: the engine's own count of its buffers (`BUFS_PEAK`, `BUFS_SCOPE`), on the host's build of the card's
   passes, with its command in the transcript below; the records' figures that `model/m38_census.py` reads (the
   samples of nvidia-smi and the engine's peaks of M32's and M36's runs on an H200);
-- **derived**: the census's lines, by `tensor model-memory-form` from the statement; every sum, ratio and line of
-  `model/m38_census.py`;
-- **projected**: a census of fewer blocks held (a later step builds that setting), and the card's peak of a model
-  with SP1's server beside, whose memory was measured at GPT-2 124M's guest only.
+- **derived**: the census's lines, by `tensor model-memory-form` from the statement, GPT-2 124M's with 2 blocks held
+  among them; every sum, ratio and line of `model/m38_census.py`;
+- **projected**: a census of Llama 3.1 8B with fewer blocks held (the card makes GPT-2's blocks again only), and the
+  card's peak of a model with SP1's server beside, whose memory was measured at GPT-2 124M's guest only.
 
 Words used below. **A class** is how the engine holds a cell: `I8` a byte, `U16` and `I16` two, `I32` four, `W64` a
 whole word of 8 bytes. **A phase** is a part of the proof as the census counts it; the engine's count gives the high
@@ -39,7 +43,9 @@ mark under each of its scopes (`crates/tensor-card/src/profile.rs`, `SCOPES`), w
 the phases. **M36's way** is the card's layout, its count, the trees and GPT-2's witness made by the card's table, as
 milestone M36 ran them; **M38's way** is that with the memory of M38. **The process's own** is what the prover's
 process holds on a card beyond the engine's buffers; **SP1's server** is the card memory of SP1's prover running
-beside it. **The piece** is the largest number of lookups one argument holds.
+beside it. **The piece** is the largest number of lookups one argument holds. **The setting N** holds N blocks at once:
+the blocks before the N-th for the whole proof, and one slot that each other block takes in turn, made again from its
+weights and the stream before it, which the engine keeps on the card.
 
 ## What was found
 
@@ -50,6 +56,13 @@ beside it. **The piece** is the largest number of lookups one argument holds.
   (GPT-2 124M's weights and activations as it makes the cells). At this size the witness is not the peak.
 - **On that request M38's way holds 0.592 of M36's at once**: 3.69 GB against 6.24 GB (both measured on the laptop's
   host build of the card's passes; the ratio derived).
+- **The census with 2 blocks held holds to the engine's own count of that way.** On the same request, 2 blocks held,
+  the census's peak is 3,689,774,920 bytes and the count's 3,663,892,968: 1.00706 of it, inside the same margin of
+  5 %, stated before this count was measured. At this size the commitment holds the peak, which the blocks held barely
+  change: the count with 2 blocks held is 0.992 of every block held (derived). Of the request's 135.0 MB of cells the
+  census holds 38.3 MB at once with 2 blocks; each of the 11 blocks that go keeps 7.24 MB on the card to be made
+  again, its weights and the stream before it. The engine made those blocks again 87 times in all (the line MAKINGS,
+  measured).
 - **At 512 + 512 tokens and a piece of 2^28, every block held, the engine's peak** is 26.4 GB for GPT-2 124M, 29.4 GB
   for Gemma 3 270M, 47.6 GB for Llama 3.2 1B and 110.6 GB for Llama 3.1 8B (derived). The lookup arguments are the
   largest phase of three of them, the zero-checks of Gemma 3 270M's. A cell takes 2.069 bytes in GPT-2 124M's
@@ -60,9 +73,10 @@ beside it. **The piece** is the largest number of lookups one argument holds.
 - **Against the card**, 140,000 MiB (146.8 GB) and a line a tenth below, 132.1 GB (both assumed): with the process's
   own, SP1's server not beside, the four models' peaks are 35.4, 38.5, 56.7 and 119.6 GB, all under the line. With
   SP1's server beside, GPT-2 124M's is 64.0 GB, Gemma 3 270M's 67.1 GB and Llama 3.2 1B's 85.3 GB, under the line, and
-  Llama 3.1 8B's 148.2 GB, above both. Holding 24 of its 32 blocks would bring it under the line (129.9 GB), and 30
-  under the limit (145.7 GB) (projected: holding fewer blocks is the second part's setting). GPT-2 124M with two
-  blocks held: the engine's peak 22.9 GB (projected).
+  Llama 3.1 8B's 148.2 GB, above both. Holding 25 of its 32 blocks would bring it under the line (130.2 GB), and 31
+  under the limit (145.7 GB) (projected: the card makes GPT-2's blocks again only, and the census takes the rotated
+  template's blocks made again from `R`'s int8 copy and the stream before each). GPT-2 124M with two blocks held: the
+  engine's peak 21.4 GB, against 26.4 GB with every block held (derived).
 
 ## What was not measured, and what is left open
 
@@ -75,23 +89,27 @@ beside it. **The piece** is the largest number of lookups one argument holds.
   6.0 GB. Beside a larger model's guest it may hold more.
 - The rotated models' exceptions at 512 + 512 tokens have no record: their census takes the most a proof may name,
   2^20, which holds more than their requests would.
-- The setting of fewer blocks is counted, not built: its figures are projected.
+- The setting N is built for GPT-2's template only. Llama 3.1 8B's figures with fewer blocks are projected: its blocks
+  would be made again by a maker the card does not have, which the census takes to read the weights from `R`'s int8
+  copy and to keep only the stream before each block.
+- How often a block is made again at 512 + 512 tokens is not measured; on GPT-2 124M's request of 16 + 16 tokens with
+  2 blocks held, 87 times for the 11 blocks that go.
 
 ## How it was run
 
 On the laptop, an Apple M4 Pro with 14 cores and 24 GiB, on power, awake (`caffeinate -dimsu`), on the tree of M38's
-first part before its commit (its parent `ecd0812`):
+second part before its commit (its parent `9cd9bd3`, the first part's commit):
 
 ```sh
 (cd crates/tensor-host && cargo build --release --locked)
-scripts/m38-census.sh crates/tensor-host/target/release/tensor   # 414 s, most of it the engine's count
+scripts/m38-census.sh crates/tensor-host/target/release/tensor   # 576 s, most of it the engine's count
 python3 -I model/m38_census.py
 ```
 
 ## Transcript
 
-The whole output of `scripts/m38-census.sh crates/tensor-host/target/release/tensor`, run once on the development
-machine in 414 s on 18 Dec 2026; it ended with exit code 0.
+The whole output of `scripts/m38-census.sh crates/tensor-host/target/release/tensor`, run again on the development
+machine for the second part, in 576 s on 18 Dec 2026; it ended with exit code 0.
 
 ```text
 ## Machine
@@ -106,7 +124,7 @@ $ sw_vers -productVersion
 $ uname -srm
 Darwin 24.6.0 arm64
 $ git rev-parse --short HEAD
-ecd0812
+9cd9bd3
 
 ## 1. The census of GPT-2 124M's request of 16 + 16 tokens
 $ DESCRIPTION=descriptions/gpt2-124m.txt CARD_TREES=card CARD_WITNESS=card LOG_E=8 crates/tensor-host/target/release/tensor model-memory-form 32 16 22 all
@@ -124,12 +142,14 @@ RESULT form_phase T=32 R=16 piece=22 setting=all phase=batching_request bytes=35
 RESULT form_phase T=32 R=16 piece=22 setting=all phase=batching_R bytes=3530674472 MB=3531
 RESULT form_phase T=32 R=16 piece=22 setting=all phase=opening_request bytes=2322716264 MB=2323
 RESULT form_phase T=32 R=16 piece=22 setting=all phase=opening_R bytes=2053485960 MB=2053
-RESULT form_census T=32 R=16 piece=22 setting=all witness=card trees=card tree_piece=22 log_e=8 log_e_from=record blocks=12 cells_segments=8312 cells_elements=61746462 cells_bytes=135011360 held_cells_bytes=135011360 again_bytes=0 bytes_a_cell=2.1865 ys_bytes=29425792 r_copy_bytes=134217728 r_side_elements=1131268 r_side_bytes=4525344 count_bytes=35405832 totals_bytes=1967104 request_log_n=28 request_h=24 request_columns=15 r_log_n=27 r_h=24 r_columns=8 claims_request=11936 claims_R=843 units_request=11913 units_R=817 arguments=27 tree_log=22 description_sha256=0f71adab7929bf10a3f51a5effdf0f4f54e27629003f5946b3007a0203a0e426
+RESULT form_census T=32 R=16 piece=22 setting=all witness=card trees=card tree_piece=22 log_e=8 log_e_from=record blocks=12 cells_segments=8312 cells_elements=61746462 cells_bytes=135011360 held_cells_bytes=135011360 again_bytes=0 going_blocks=0 kept_segments_bytes=0 slot_bytes=0 kept_for_again_bytes=0 bytes_a_cell=2.1865 ys_bytes=29425792 r_copy_bytes=134217728 r_side_elements=1131268 r_side_bytes=4525344 count_bytes=35405832 totals_bytes=1967104 request_log_n=28 request_h=24 request_columns=15 r_log_n=27 r_h=24 r_columns=8 claims_request=11936 claims_R=843 units_request=11913 units_R=817 arguments=27 tree_log=22 description_sha256=0f71adab7929bf10a3f51a5effdf0f4f54e27629003f5946b3007a0203a0e426
 RESULT form_peak T=32 R=16 piece=22 setting=all bytes=3694317992 MB=3694 phase=commitment
 
 ## 2. The engine's own count on that request
 $ (cd crates/tensor-card && cargo test --release --locked --test engine -- --ignored --exact the_memory_of_m38_on_gpt2_at_16_and_16 --nocapture)
 test the_memory_of_m38_on_gpt2_at_16_and_16 has been running for over 60 seconds
+R_COPY bytes 134217728 int8 123532032 side 1131268
+MAKINGS the card's layout, count, trees and witness, the memory of M38 with 2 blocks held: blocks [1, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 8] by scope [("witness", 0), ("commitment", 11), ("trees' leaves", 11), ("lookup arguments", 0), ("zero-checks", 11), ("batching", 22), ("openings", 21), ("products", 11)]
 R_COPY bytes 134217728 int8 123532032 side 1131268
 BUFS_PEAK 6238386744 the card's layout, count, trees and witness
 BUFS_SCOPE 922374624 witness: the card's layout, count, trees and witness
@@ -149,8 +169,17 @@ BUFS_SCOPE 474056936 zero-checks: the card's layout, count, trees and witness, t
 BUFS_SCOPE 3530588648 batching: the card's layout, count, trees and witness, the memory of M38
 BUFS_SCOPE 2322630440 openings: the card's layout, count, trees and witness, the memory of M38
 BUFS_SCOPE 607224424 products: the card's layout, count, trees and witness, the memory of M38
+BUFS_PEAK 3663892968 the card's layout, count, trees and witness, the memory of M38 with 2 blocks held
+BUFS_SCOPE 420508816 witness: the card's layout, count, trees and witness, the memory of M38 with 2 blocks held
+BUFS_SCOPE 3663892968 commitment: the card's layout, count, trees and witness, the memory of M38 with 2 blocks held
+BUFS_SCOPE 501912680 trees' leaves: the card's layout, count, trees and witness, the memory of M38 with 2 blocks held
+BUFS_SCOPE 576885192 lookup arguments: the card's layout, count, trees and witness, the memory of M38 with 2 blocks held
+BUFS_SCOPE 443717736 zero-checks: the card's layout, count, trees and witness, the memory of M38 with 2 blocks held
+BUFS_SCOPE 3514011368 batching: the card's layout, count, trees and witness, the memory of M38 with 2 blocks held
+BUFS_SCOPE 2306053160 openings: the card's layout, count, trees and witness, the memory of M38 with 2 blocks held
+BUFS_SCOPE 576885224 products: the card's layout, count, trees and witness, the memory of M38 with 2 blocks held
 test the_memory_of_m38_on_gpt2_at_16_and_16 ... ok
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 412.99s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 566.07s
 
 ## 3. The census of the four models' requests of 512 + 512 tokens
 
@@ -170,7 +199,7 @@ RESULT form_phase T=1024 R=512 piece=28 setting=all phase=batching_request bytes
 RESULT form_phase T=1024 R=512 piece=28 setting=all phase=batching_R bytes=10687581816 MB=10688
 RESULT form_phase T=1024 R=512 piece=28 setting=all phase=opening_request bytes=9479623608 MB=9480
 RESULT form_phase T=1024 R=512 piece=28 setting=all phase=opening_R bytes=2053485960 MB=2053
-RESULT form_census T=1024 R=512 piece=28 setting=all witness=card trees=card tree_piece=22 log_e=12 log_e_from=record blocks=12 cells_segments=8312 cells_elements=3524398702 cells_bytes=7291918704 held_cells_bytes=7291918704 again_bytes=0 bytes_a_cell=2.0690 ys_bytes=1721765888 r_copy_bytes=134217728 r_side_elements=1131268 r_side_bytes=4525344 count_bytes=35405832 totals_bytes=1967104 request_log_n=32 request_h=24 request_columns=222 r_log_n=27 r_h=24 r_columns=8 claims_request=11890 claims_R=843 units_request=11252 units_R=817 arguments=27 tree_log=28 description_sha256=0f71adab7929bf10a3f51a5effdf0f4f54e27629003f5946b3007a0203a0e426
+RESULT form_census T=1024 R=512 piece=28 setting=all witness=card trees=card tree_piece=22 log_e=12 log_e_from=record blocks=12 cells_segments=8312 cells_elements=3524398702 cells_bytes=7291918704 held_cells_bytes=7291918704 again_bytes=0 going_blocks=0 kept_segments_bytes=0 slot_bytes=0 kept_for_again_bytes=0 bytes_a_cell=2.0690 ys_bytes=1721765888 r_copy_bytes=134217728 r_side_elements=1131268 r_side_bytes=4525344 count_bytes=35405832 totals_bytes=1967104 request_log_n=32 request_h=24 request_columns=222 r_log_n=27 r_h=24 r_columns=8 claims_request=11890 claims_R=843 units_request=11252 units_R=817 arguments=27 tree_log=28 description_sha256=0f71adab7929bf10a3f51a5effdf0f4f54e27629003f5946b3007a0203a0e426
 RESULT form_peak T=1024 R=512 piece=28 setting=all bytes=26367991384 MB=26368 phase=arguments
 
 ### GPT-2 124M, two blocks
@@ -180,17 +209,17 @@ RESULT form_cells T=1024 R=512 piece=28 class=U16 segments=3800 elements=2736370
 RESULT form_cells T=1024 R=512 piece=28 class=I16 segments=0 elements=0 bytes=0
 RESULT form_cells T=1024 R=512 piece=28 class=I32 segments=144 elements=132120576 bytes=528482304
 RESULT form_cells T=1024 R=512 piece=28 class=W64 segments=3636 elements=90684014 bytes=725472112
-RESULT form_phase T=1024 R=512 piece=28 setting=2 phase=witness bytes=9226306360 MB=9226
-RESULT form_phase T=1024 R=512 piece=28 setting=2 phase=commitment bytes=9089019704 MB=9089
-RESULT form_phase T=1024 R=512 piece=28 setting=2 phase=arguments bytes=22913445656 MB=22913
-RESULT form_phase T=1024 R=512 piece=28 setting=2 phase=zero_checks bytes=10029645624 MB=10030
-RESULT form_phase T=1024 R=512 piece=28 setting=2 phase=products bytes=6270447432 MB=6270
-RESULT form_phase T=1024 R=512 piece=28 setting=2 phase=batching_request bytes=7233036088 MB=7233
-RESULT form_phase T=1024 R=512 piece=28 setting=2 phase=batching_R bytes=7233036088 MB=7233
-RESULT form_phase T=1024 R=512 piece=28 setting=2 phase=opening_request bytes=6025077880 MB=6025
+RESULT form_phase T=1024 R=512 piece=28 setting=2 phase=witness bytes=7719721496 MB=7720
+RESULT form_phase T=1024 R=512 piece=28 setting=2 phase=commitment bytes=7582434840 MB=7582
+RESULT form_phase T=1024 R=512 piece=28 setting=2 phase=arguments bytes=21406860792 MB=21407
+RESULT form_phase T=1024 R=512 piece=28 setting=2 phase=zero_checks bytes=8523060760 MB=8523
+RESULT form_phase T=1024 R=512 piece=28 setting=2 phase=products bytes=4763862568 MB=4764
+RESULT form_phase T=1024 R=512 piece=28 setting=2 phase=batching_request bytes=6816970264 MB=6817
+RESULT form_phase T=1024 R=512 piece=28 setting=2 phase=batching_R bytes=6816970264 MB=6817
+RESULT form_phase T=1024 R=512 piece=28 setting=2 phase=opening_request bytes=5609012056 MB=5609
 RESULT form_phase T=1024 R=512 piece=28 setting=2 phase=opening_R bytes=2053485960 MB=2053
-RESULT form_census T=1024 R=512 piece=28 setting=2 witness=card trees=card tree_piece=22 log_e=12 log_e_from=record blocks=12 cells_segments=8312 cells_elements=3524398702 cells_bytes=7291918704 held_cells_bytes=1653187824 again_bytes=2184185152 bytes_a_cell=2.0690 ys_bytes=1721765888 r_copy_bytes=134217728 r_side_elements=1131268 r_side_bytes=4525344 count_bytes=35405832 totals_bytes=1967104 request_log_n=32 request_h=24 request_columns=222 r_log_n=27 r_h=24 r_columns=8 claims_request=11890 claims_R=843 units_request=11252 units_R=817 arguments=27 tree_log=28 description_sha256=0f71adab7929bf10a3f51a5effdf0f4f54e27629003f5946b3007a0203a0e426
-RESULT form_peak T=1024 R=512 piece=28 setting=2 bytes=22913445656 MB=22913 phase=arguments
+RESULT form_census T=1024 R=512 piece=28 setting=2 witness=card trees=card tree_piece=22 log_e=12 log_e_from=record blocks=12 cells_segments=8312 cells_elements=3524398702 cells_bytes=7291918704 held_cells_bytes=1684645104 again_bytes=1623457792 going_blocks=11 kept_segments_bytes=34603008 slot_bytes=560727360 kept_for_again_bytes=113204256 bytes_a_cell=2.0690 ys_bytes=631246848 r_copy_bytes=134217728 r_side_elements=1131268 r_side_bytes=4525344 count_bytes=35405832 totals_bytes=1967104 request_log_n=32 request_h=24 request_columns=222 r_log_n=27 r_h=24 r_columns=8 claims_request=11890 claims_R=843 units_request=11252 units_R=817 arguments=27 tree_log=28 description_sha256=0f71adab7929bf10a3f51a5effdf0f4f54e27629003f5946b3007a0203a0e426
+RESULT form_peak T=1024 R=512 piece=28 setting=2 bytes=21406860792 MB=21407 phase=arguments
 
 ### Gemma 3 270M, every block
 $ DESCRIPTION=descriptions/gemma-3-270m.txt CARD_TREES=card crates/tensor-host/target/release/tensor model-memory-form 1024 512 28 all
@@ -208,7 +237,7 @@ RESULT form_phase T=1024 R=512 piece=28 setting=all phase=batching_request bytes
 RESULT form_phase T=1024 R=512 piece=28 setting=all phase=batching_R bytes=15461638736 MB=15462
 RESULT form_phase T=1024 R=512 piece=28 setting=all phase=opening_request bytes=14253680528 MB=14254
 RESULT form_phase T=1024 R=512 piece=28 setting=all phase=opening_R bytes=2205271936 MB=2205
-RESULT form_census T=1024 R=512 piece=28 setting=all witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=18 cells_segments=15540 cells_elements=5622891370 cells_bytes=11914189648 held_cells_bytes=11914189648 again_bytes=0 bytes_a_cell=2.1189 ys_bytes=0 r_copy_bytes=285212672 r_side_elements=1269571 r_side_bytes=5079224 count_bytes=35405832 totals_bytes=18220032 request_log_n=33 request_h=24 request_columns=353 r_log_n=29 r_h=24 r_columns=17 claims_request=21683 claims_R=1025 units_request=20217 units_R=789 arguments=27 tree_log=28 description_sha256=fee30044bd11ddae72b2b7a78cea9e4b1d72895db2494a87db1628c3f61e80c7
+RESULT form_census T=1024 R=512 piece=28 setting=all witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=18 cells_segments=15540 cells_elements=5622891370 cells_bytes=11914189648 held_cells_bytes=11914189648 again_bytes=0 going_blocks=0 kept_segments_bytes=0 slot_bytes=0 kept_for_again_bytes=0 bytes_a_cell=2.1189 ys_bytes=0 r_copy_bytes=285212672 r_side_elements=1269571 r_side_bytes=5079224 count_bytes=35405832 totals_bytes=18220032 request_log_n=33 request_h=24 request_columns=353 r_log_n=29 r_h=24 r_columns=17 claims_request=21683 claims_R=1025 units_request=20217 units_R=789 arguments=27 tree_log=28 description_sha256=fee30044bd11ddae72b2b7a78cea9e4b1d72895db2494a87db1628c3f61e80c7
 RESULT form_peak T=1024 R=512 piece=28 setting=all bytes=29424530000 MB=29425 phase=zero_checks
 
 ### Llama 3.2 1B, every block
@@ -227,7 +256,7 @@ RESULT form_phase T=1024 R=512 piece=28 setting=all phase=batching_request bytes
 RESULT form_phase T=1024 R=512 piece=28 setting=all phase=batching_R bytes=33676840432 MB=33677
 RESULT form_phase T=1024 R=512 piece=28 setting=all phase=opening_request bytes=32468882224 MB=32469
 RESULT form_phase T=1024 R=512 piece=28 setting=all phase=opening_R bytes=3159818752 MB=3160
-RESULT form_census T=1024 R=512 piece=28 setting=all witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=16 cells_segments=8210 cells_elements=14211799438 cells_bytes=29174844528 held_cells_bytes=29174844528 again_bytes=0 bytes_a_cell=2.0529 ys_bytes=0 r_copy_bytes=1241513984 r_side_elements=827635 r_side_bytes=3311000 count_bytes=35667976 totals_bytes=18351104 request_log_n=34 request_h=24 request_columns=860 r_log_n=31 r_h=24 r_columns=74 claims_request=13597 claims_R=572 units_request=12275 units_R=433 arguments=84 tree_log=28 description_sha256=4bbb8c64e40457698fd60bfc500b2f8248e297ea1a89b3a8801ac772c9009866
+RESULT form_census T=1024 R=512 piece=28 setting=all witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=16 cells_segments=8210 cells_elements=14211799438 cells_bytes=29174844528 held_cells_bytes=29174844528 again_bytes=0 going_blocks=0 kept_segments_bytes=0 slot_bytes=0 kept_for_again_bytes=0 bytes_a_cell=2.0529 ys_bytes=0 r_copy_bytes=1241513984 r_side_elements=827635 r_side_bytes=3311000 count_bytes=35667976 totals_bytes=18351104 request_log_n=34 request_h=24 request_columns=860 r_log_n=31 r_h=24 r_columns=74 claims_request=13597 claims_R=572 units_request=12275 units_R=433 arguments=84 tree_log=28 description_sha256=4bbb8c64e40457698fd60bfc500b2f8248e297ea1a89b3a8801ac772c9009866
 RESULT form_peak T=1024 R=512 piece=28 setting=all bytes=47635484112 MB=47635 phase=arguments
 
 ### Llama 3.1 8B, every block
@@ -246,7 +275,7 @@ RESULT form_phase T=1024 R=512 piece=28 setting=all phase=batching_request bytes
 RESULT form_phase T=1024 R=512 piece=28 setting=all phase=batching_R bytes=96596441328 MB=96596
 RESULT form_phase T=1024 R=512 piece=28 setting=all phase=opening_request bytes=95388483120 MB=95388
 RESULT form_phase T=1024 R=512 piece=28 setting=all phase=opening_R bytes=9960027392 MB=9960
-RESULT form_census T=1024 R=512 piece=28 setting=all witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=32 cells_segments=18514 cells_elements=40931563662 cells_bytes=85294236784 held_cells_bytes=85294236784 again_bytes=0 bytes_a_cell=2.0838 ys_bytes=0 r_copy_bytes=8036286464 r_side_elements=2097107 r_side_bytes=8389272 count_bytes=35667976 totals_bytes=18351104 request_log_n=36 request_h=24 request_columns=2446 r_log_n=33 r_h=24 r_columns=479 claims_request=31789 claims_R=1530 units_request=28993 units_R=1171 arguments=196 tree_log=28 description_sha256=236127e3323b7cf8bd61a15349c01ebbf6c182a7d42c8838537310eae6d6cf6d
+RESULT form_census T=1024 R=512 piece=28 setting=all witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=32 cells_segments=18514 cells_elements=40931563662 cells_bytes=85294236784 held_cells_bytes=85294236784 again_bytes=0 going_blocks=0 kept_segments_bytes=0 slot_bytes=0 kept_for_again_bytes=0 bytes_a_cell=2.0838 ys_bytes=0 r_copy_bytes=8036286464 r_side_elements=2097107 r_side_bytes=8389272 count_bytes=35667976 totals_bytes=18351104 request_log_n=36 request_h=24 request_columns=2446 r_log_n=33 r_h=24 r_columns=479 claims_request=31789 claims_R=1530 units_request=28993 units_R=1171 arguments=196 tree_log=28 description_sha256=236127e3323b7cf8bd61a15349c01ebbf6c182a7d42c8838537310eae6d6cf6d
 RESULT form_peak T=1024 R=512 piece=28 setting=all bytes=110555085008 MB=110555 phase=arguments
 
 ### Llama 3.1 8B, 31 blocks
@@ -256,17 +285,17 @@ RESULT form_cells T=1024 R=512 piece=28 class=U16 segments=7649 elements=3257257
 RESULT form_cells T=1024 R=512 piece=28 class=I16 segments=64 elements=167772160 bytes=335544320
 RESULT form_cells T=1024 R=512 piece=28 class=I32 segments=256 elements=1140850688 bytes=4563402752
 RESULT form_cells T=1024 R=512 piece=28 class=W64 segments=9158 elements=1171396750 bytes=9371174000
-RESULT form_phase T=1024 R=512 piece=28 setting=31 phase=witness bytes=100442148080 MB=100442
-RESULT form_phase T=1024 R=512 piece=28 setting=31 phase=commitment bytes=96797767920 MB=96798
-RESULT form_phase T=1024 R=512 piece=28 setting=31 phase=arguments bytes=110622193872 MB=110622
-RESULT form_phase T=1024 R=512 piece=28 setting=31 phase=zero_checks bytes=102034409712 MB=102034
-RESULT form_phase T=1024 R=512 piece=28 setting=31 phase=products bytes=94516066560 MB=94516
-RESULT form_phase T=1024 R=512 piece=28 setting=31 phase=batching_request bytes=96663550192 MB=96664
-RESULT form_phase T=1024 R=512 piece=28 setting=31 phase=batching_R bytes=96663550192 MB=96664
-RESULT form_phase T=1024 R=512 piece=28 setting=31 phase=opening_request bytes=95455591984 MB=95456
+RESULT form_phase T=1024 R=512 piece=28 setting=31 phase=witness bytes=97889938800 MB=97890
+RESULT form_phase T=1024 R=512 piece=28 setting=31 phase=commitment bytes=94245558640 MB=94246
+RESULT form_phase T=1024 R=512 piece=28 setting=31 phase=arguments bytes=108069984592 MB=108070
+RESULT form_phase T=1024 R=512 piece=28 setting=31 phase=zero_checks bytes=99482200432 MB=99482
+RESULT form_phase T=1024 R=512 piece=28 setting=31 phase=products bytes=91963857280 MB=91964
+RESULT form_phase T=1024 R=512 piece=28 setting=31 phase=batching_request bytes=94111340912 MB=94111
+RESULT form_phase T=1024 R=512 piece=28 setting=31 phase=batching_R bytes=94111340912 MB=94111
+RESULT form_phase T=1024 R=512 piece=28 setting=31 phase=opening_request bytes=92903382704 MB=92903
 RESULT form_phase T=1024 R=512 piece=28 setting=31 phase=opening_R bytes=9960027392 MB=9960
-RESULT form_census T=1024 R=512 piece=28 setting=31 witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=32 cells_segments=18514 cells_elements=40931563662 cells_bytes=85294236784 held_cells_bytes=82674918640 again_bytes=2686427008 bytes_a_cell=2.0838 ys_bytes=0 r_copy_bytes=8036286464 r_side_elements=2097107 r_side_bytes=8389272 count_bytes=35667976 totals_bytes=18351104 request_log_n=36 request_h=24 request_columns=2446 r_log_n=33 r_h=24 r_columns=479 claims_request=31789 claims_R=1530 units_request=28993 units_R=1171 arguments=196 tree_log=28 description_sha256=236127e3323b7cf8bd61a15349c01ebbf6c182a7d42c8838537310eae6d6cf6d
-RESULT form_peak T=1024 R=512 piece=28 setting=31 bytes=110622193872 MB=110622 phase=arguments
+RESULT form_census T=1024 R=512 piece=28 setting=31 witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=32 cells_segments=18514 cells_elements=40931563662 cells_bytes=85294236784 held_cells_bytes=82691695856 again_bytes=83886080 going_blocks=2 kept_segments_bytes=33554432 slot_bytes=2602540928 kept_for_again_bytes=33554432 bytes_a_cell=2.0838 ys_bytes=0 r_copy_bytes=8036286464 r_side_elements=2097107 r_side_bytes=8389272 count_bytes=35667976 totals_bytes=18351104 request_log_n=36 request_h=24 request_columns=2446 r_log_n=33 r_h=24 r_columns=479 claims_request=31789 claims_R=1530 units_request=28993 units_R=1171 arguments=196 tree_log=28 description_sha256=236127e3323b7cf8bd61a15349c01ebbf6c182a7d42c8838537310eae6d6cf6d
+RESULT form_peak T=1024 R=512 piece=28 setting=31 bytes=108069984592 MB=108070 phase=arguments
 
 ### Llama 3.1 8B, 30 blocks
 $ DESCRIPTION=descriptions/llama-3.1-8b.txt CARD_TREES=card crates/tensor-host/target/release/tensor model-memory-form 1024 512 28 30
@@ -275,17 +304,17 @@ RESULT form_cells T=1024 R=512 piece=28 class=U16 segments=7649 elements=3257257
 RESULT form_cells T=1024 R=512 piece=28 class=I16 segments=64 elements=167772160 bytes=335544320
 RESULT form_cells T=1024 R=512 piece=28 class=I32 segments=256 elements=1140850688 bytes=4563402752
 RESULT form_cells T=1024 R=512 piece=28 class=W64 segments=9158 elements=1171396750 bytes=9371174000
-RESULT form_phase T=1024 R=512 piece=28 setting=30 phase=witness bytes=97822829936 MB=97823
-RESULT form_phase T=1024 R=512 piece=28 setting=30 phase=commitment bytes=94178449776 MB=94178
-RESULT form_phase T=1024 R=512 piece=28 setting=30 phase=arguments bytes=108002875728 MB=108003
-RESULT form_phase T=1024 R=512 piece=28 setting=30 phase=zero_checks bytes=99415091568 MB=99415
-RESULT form_phase T=1024 R=512 piece=28 setting=30 phase=products bytes=91896748416 MB=91897
-RESULT form_phase T=1024 R=512 piece=28 setting=30 phase=batching_request bytes=94044232048 MB=94044
-RESULT form_phase T=1024 R=512 piece=28 setting=30 phase=batching_R bytes=94044232048 MB=94044
-RESULT form_phase T=1024 R=512 piece=28 setting=30 phase=opening_request bytes=92836273840 MB=92836
+RESULT form_phase T=1024 R=512 piece=28 setting=30 phase=witness bytes=95304175088 MB=95304
+RESULT form_phase T=1024 R=512 piece=28 setting=30 phase=commitment bytes=91659794928 MB=91660
+RESULT form_phase T=1024 R=512 piece=28 setting=30 phase=arguments bytes=105484220880 MB=105484
+RESULT form_phase T=1024 R=512 piece=28 setting=30 phase=zero_checks bytes=96896436720 MB=96896
+RESULT form_phase T=1024 R=512 piece=28 setting=30 phase=products bytes=89378093568 MB=89378
+RESULT form_phase T=1024 R=512 piece=28 setting=30 phase=batching_request bytes=91525577200 MB=91526
+RESULT form_phase T=1024 R=512 piece=28 setting=30 phase=batching_R bytes=91525577200 MB=91526
+RESULT form_phase T=1024 R=512 piece=28 setting=30 phase=opening_request bytes=90317618992 MB=90318
 RESULT form_phase T=1024 R=512 piece=28 setting=30 phase=opening_R bytes=9960027392 MB=9960
-RESULT form_census T=1024 R=512 piece=28 setting=30 witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=32 cells_segments=18514 cells_elements=40931563662 cells_bytes=85294236784 held_cells_bytes=80055600496 again_bytes=2686427008 bytes_a_cell=2.0838 ys_bytes=0 r_copy_bytes=8036286464 r_side_elements=2097107 r_side_bytes=8389272 count_bytes=35667976 totals_bytes=18351104 request_log_n=36 request_h=24 request_columns=2446 r_log_n=33 r_h=24 r_columns=479 claims_request=31789 claims_R=1530 units_request=28993 units_R=1171 arguments=196 tree_log=28 description_sha256=236127e3323b7cf8bd61a15349c01ebbf6c182a7d42c8838537310eae6d6cf6d
-RESULT form_peak T=1024 R=512 piece=28 setting=30 bytes=108002875728 MB=108003 phase=arguments
+RESULT form_census T=1024 R=512 piece=28 setting=30 witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=32 cells_segments=18514 cells_elements=40931563662 cells_bytes=85294236784 held_cells_bytes=80089154928 again_bytes=83886080 going_blocks=3 kept_segments_bytes=50331648 slot_bytes=2602540928 kept_for_again_bytes=50331648 bytes_a_cell=2.0838 ys_bytes=0 r_copy_bytes=8036286464 r_side_elements=2097107 r_side_bytes=8389272 count_bytes=35667976 totals_bytes=18351104 request_log_n=36 request_h=24 request_columns=2446 r_log_n=33 r_h=24 r_columns=479 claims_request=31789 claims_R=1530 units_request=28993 units_R=1171 arguments=196 tree_log=28 description_sha256=236127e3323b7cf8bd61a15349c01ebbf6c182a7d42c8838537310eae6d6cf6d
+RESULT form_peak T=1024 R=512 piece=28 setting=30 bytes=105484220880 MB=105484 phase=arguments
 
 ### Llama 3.1 8B, 29 blocks
 $ DESCRIPTION=descriptions/llama-3.1-8b.txt CARD_TREES=card crates/tensor-host/target/release/tensor model-memory-form 1024 512 28 29
@@ -294,17 +323,17 @@ RESULT form_cells T=1024 R=512 piece=28 class=U16 segments=7649 elements=3257257
 RESULT form_cells T=1024 R=512 piece=28 class=I16 segments=64 elements=167772160 bytes=335544320
 RESULT form_cells T=1024 R=512 piece=28 class=I32 segments=256 elements=1140850688 bytes=4563402752
 RESULT form_cells T=1024 R=512 piece=28 class=W64 segments=9158 elements=1171396750 bytes=9371174000
-RESULT form_phase T=1024 R=512 piece=28 setting=29 phase=witness bytes=95203511792 MB=95204
-RESULT form_phase T=1024 R=512 piece=28 setting=29 phase=commitment bytes=91559131632 MB=91559
-RESULT form_phase T=1024 R=512 piece=28 setting=29 phase=arguments bytes=105383557584 MB=105384
-RESULT form_phase T=1024 R=512 piece=28 setting=29 phase=zero_checks bytes=96795773424 MB=96796
-RESULT form_phase T=1024 R=512 piece=28 setting=29 phase=products bytes=89277430272 MB=89277
-RESULT form_phase T=1024 R=512 piece=28 setting=29 phase=batching_request bytes=91424913904 MB=91425
-RESULT form_phase T=1024 R=512 piece=28 setting=29 phase=batching_R bytes=91424913904 MB=91425
-RESULT form_phase T=1024 R=512 piece=28 setting=29 phase=opening_request bytes=90216955696 MB=90217
+RESULT form_phase T=1024 R=512 piece=28 setting=29 phase=witness bytes=92718411376 MB=92718
+RESULT form_phase T=1024 R=512 piece=28 setting=29 phase=commitment bytes=89074031216 MB=89074
+RESULT form_phase T=1024 R=512 piece=28 setting=29 phase=arguments bytes=102898457168 MB=102898
+RESULT form_phase T=1024 R=512 piece=28 setting=29 phase=zero_checks bytes=94310673008 MB=94311
+RESULT form_phase T=1024 R=512 piece=28 setting=29 phase=products bytes=86792329856 MB=86792
+RESULT form_phase T=1024 R=512 piece=28 setting=29 phase=batching_request bytes=88939813488 MB=88940
+RESULT form_phase T=1024 R=512 piece=28 setting=29 phase=batching_R bytes=88939813488 MB=88940
+RESULT form_phase T=1024 R=512 piece=28 setting=29 phase=opening_request bytes=87731855280 MB=87732
 RESULT form_phase T=1024 R=512 piece=28 setting=29 phase=opening_R bytes=9960027392 MB=9960
-RESULT form_census T=1024 R=512 piece=28 setting=29 witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=32 cells_segments=18514 cells_elements=40931563662 cells_bytes=85294236784 held_cells_bytes=77436282352 again_bytes=2686427008 bytes_a_cell=2.0838 ys_bytes=0 r_copy_bytes=8036286464 r_side_elements=2097107 r_side_bytes=8389272 count_bytes=35667976 totals_bytes=18351104 request_log_n=36 request_h=24 request_columns=2446 r_log_n=33 r_h=24 r_columns=479 claims_request=31789 claims_R=1530 units_request=28993 units_R=1171 arguments=196 tree_log=28 description_sha256=236127e3323b7cf8bd61a15349c01ebbf6c182a7d42c8838537310eae6d6cf6d
-RESULT form_peak T=1024 R=512 piece=28 setting=29 bytes=105383557584 MB=105384 phase=arguments
+RESULT form_census T=1024 R=512 piece=28 setting=29 witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=32 cells_segments=18514 cells_elements=40931563662 cells_bytes=85294236784 held_cells_bytes=77486614000 again_bytes=83886080 going_blocks=4 kept_segments_bytes=67108864 slot_bytes=2602540928 kept_for_again_bytes=67108864 bytes_a_cell=2.0838 ys_bytes=0 r_copy_bytes=8036286464 r_side_elements=2097107 r_side_bytes=8389272 count_bytes=35667976 totals_bytes=18351104 request_log_n=36 request_h=24 request_columns=2446 r_log_n=33 r_h=24 r_columns=479 claims_request=31789 claims_R=1530 units_request=28993 units_R=1171 arguments=196 tree_log=28 description_sha256=236127e3323b7cf8bd61a15349c01ebbf6c182a7d42c8838537310eae6d6cf6d
+RESULT form_peak T=1024 R=512 piece=28 setting=29 bytes=102898457168 MB=102898 phase=arguments
 
 ### Llama 3.1 8B, 28 blocks
 $ DESCRIPTION=descriptions/llama-3.1-8b.txt CARD_TREES=card crates/tensor-host/target/release/tensor model-memory-form 1024 512 28 28
@@ -313,17 +342,17 @@ RESULT form_cells T=1024 R=512 piece=28 class=U16 segments=7649 elements=3257257
 RESULT form_cells T=1024 R=512 piece=28 class=I16 segments=64 elements=167772160 bytes=335544320
 RESULT form_cells T=1024 R=512 piece=28 class=I32 segments=256 elements=1140850688 bytes=4563402752
 RESULT form_cells T=1024 R=512 piece=28 class=W64 segments=9158 elements=1171396750 bytes=9371174000
-RESULT form_phase T=1024 R=512 piece=28 setting=28 phase=witness bytes=92584193648 MB=92584
-RESULT form_phase T=1024 R=512 piece=28 setting=28 phase=commitment bytes=88939813488 MB=88940
-RESULT form_phase T=1024 R=512 piece=28 setting=28 phase=arguments bytes=102764239440 MB=102764
-RESULT form_phase T=1024 R=512 piece=28 setting=28 phase=zero_checks bytes=94176455280 MB=94176
-RESULT form_phase T=1024 R=512 piece=28 setting=28 phase=products bytes=86658112128 MB=86658
-RESULT form_phase T=1024 R=512 piece=28 setting=28 phase=batching_request bytes=88805595760 MB=88806
-RESULT form_phase T=1024 R=512 piece=28 setting=28 phase=batching_R bytes=88805595760 MB=88806
-RESULT form_phase T=1024 R=512 piece=28 setting=28 phase=opening_request bytes=87597637552 MB=87598
+RESULT form_phase T=1024 R=512 piece=28 setting=28 phase=witness bytes=90132647664 MB=90133
+RESULT form_phase T=1024 R=512 piece=28 setting=28 phase=commitment bytes=86488267504 MB=86488
+RESULT form_phase T=1024 R=512 piece=28 setting=28 phase=arguments bytes=100312693456 MB=100313
+RESULT form_phase T=1024 R=512 piece=28 setting=28 phase=zero_checks bytes=91724909296 MB=91725
+RESULT form_phase T=1024 R=512 piece=28 setting=28 phase=products bytes=84206566144 MB=84207
+RESULT form_phase T=1024 R=512 piece=28 setting=28 phase=batching_request bytes=86354049776 MB=86354
+RESULT form_phase T=1024 R=512 piece=28 setting=28 phase=batching_R bytes=86354049776 MB=86354
+RESULT form_phase T=1024 R=512 piece=28 setting=28 phase=opening_request bytes=85146091568 MB=85146
 RESULT form_phase T=1024 R=512 piece=28 setting=28 phase=opening_R bytes=9960027392 MB=9960
-RESULT form_census T=1024 R=512 piece=28 setting=28 witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=32 cells_segments=18514 cells_elements=40931563662 cells_bytes=85294236784 held_cells_bytes=74816964208 again_bytes=2686427008 bytes_a_cell=2.0838 ys_bytes=0 r_copy_bytes=8036286464 r_side_elements=2097107 r_side_bytes=8389272 count_bytes=35667976 totals_bytes=18351104 request_log_n=36 request_h=24 request_columns=2446 r_log_n=33 r_h=24 r_columns=479 claims_request=31789 claims_R=1530 units_request=28993 units_R=1171 arguments=196 tree_log=28 description_sha256=236127e3323b7cf8bd61a15349c01ebbf6c182a7d42c8838537310eae6d6cf6d
-RESULT form_peak T=1024 R=512 piece=28 setting=28 bytes=102764239440 MB=102764 phase=arguments
+RESULT form_census T=1024 R=512 piece=28 setting=28 witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=32 cells_segments=18514 cells_elements=40931563662 cells_bytes=85294236784 held_cells_bytes=74884073072 again_bytes=83886080 going_blocks=5 kept_segments_bytes=83886080 slot_bytes=2602540928 kept_for_again_bytes=83886080 bytes_a_cell=2.0838 ys_bytes=0 r_copy_bytes=8036286464 r_side_elements=2097107 r_side_bytes=8389272 count_bytes=35667976 totals_bytes=18351104 request_log_n=36 request_h=24 request_columns=2446 r_log_n=33 r_h=24 r_columns=479 claims_request=31789 claims_R=1530 units_request=28993 units_R=1171 arguments=196 tree_log=28 description_sha256=236127e3323b7cf8bd61a15349c01ebbf6c182a7d42c8838537310eae6d6cf6d
+RESULT form_peak T=1024 R=512 piece=28 setting=28 bytes=100312693456 MB=100313 phase=arguments
 
 ### Llama 3.1 8B, 27 blocks
 $ DESCRIPTION=descriptions/llama-3.1-8b.txt CARD_TREES=card crates/tensor-host/target/release/tensor model-memory-form 1024 512 28 27
@@ -332,17 +361,17 @@ RESULT form_cells T=1024 R=512 piece=28 class=U16 segments=7649 elements=3257257
 RESULT form_cells T=1024 R=512 piece=28 class=I16 segments=64 elements=167772160 bytes=335544320
 RESULT form_cells T=1024 R=512 piece=28 class=I32 segments=256 elements=1140850688 bytes=4563402752
 RESULT form_cells T=1024 R=512 piece=28 class=W64 segments=9158 elements=1171396750 bytes=9371174000
-RESULT form_phase T=1024 R=512 piece=28 setting=27 phase=witness bytes=89964875504 MB=89965
-RESULT form_phase T=1024 R=512 piece=28 setting=27 phase=commitment bytes=86320495344 MB=86320
-RESULT form_phase T=1024 R=512 piece=28 setting=27 phase=arguments bytes=100144921296 MB=100145
-RESULT form_phase T=1024 R=512 piece=28 setting=27 phase=zero_checks bytes=91557137136 MB=91557
-RESULT form_phase T=1024 R=512 piece=28 setting=27 phase=products bytes=84038793984 MB=84039
-RESULT form_phase T=1024 R=512 piece=28 setting=27 phase=batching_request bytes=86186277616 MB=86186
-RESULT form_phase T=1024 R=512 piece=28 setting=27 phase=batching_R bytes=86186277616 MB=86186
-RESULT form_phase T=1024 R=512 piece=28 setting=27 phase=opening_request bytes=84978319408 MB=84978
+RESULT form_phase T=1024 R=512 piece=28 setting=27 phase=witness bytes=87546883952 MB=87547
+RESULT form_phase T=1024 R=512 piece=28 setting=27 phase=commitment bytes=83902503792 MB=83903
+RESULT form_phase T=1024 R=512 piece=28 setting=27 phase=arguments bytes=97726929744 MB=97727
+RESULT form_phase T=1024 R=512 piece=28 setting=27 phase=zero_checks bytes=89139145584 MB=89139
+RESULT form_phase T=1024 R=512 piece=28 setting=27 phase=products bytes=81620802432 MB=81621
+RESULT form_phase T=1024 R=512 piece=28 setting=27 phase=batching_request bytes=83768286064 MB=83768
+RESULT form_phase T=1024 R=512 piece=28 setting=27 phase=batching_R bytes=83768286064 MB=83768
+RESULT form_phase T=1024 R=512 piece=28 setting=27 phase=opening_request bytes=82560327856 MB=82560
 RESULT form_phase T=1024 R=512 piece=28 setting=27 phase=opening_R bytes=9960027392 MB=9960
-RESULT form_census T=1024 R=512 piece=28 setting=27 witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=32 cells_segments=18514 cells_elements=40931563662 cells_bytes=85294236784 held_cells_bytes=72197646064 again_bytes=2686427008 bytes_a_cell=2.0838 ys_bytes=0 r_copy_bytes=8036286464 r_side_elements=2097107 r_side_bytes=8389272 count_bytes=35667976 totals_bytes=18351104 request_log_n=36 request_h=24 request_columns=2446 r_log_n=33 r_h=24 r_columns=479 claims_request=31789 claims_R=1530 units_request=28993 units_R=1171 arguments=196 tree_log=28 description_sha256=236127e3323b7cf8bd61a15349c01ebbf6c182a7d42c8838537310eae6d6cf6d
-RESULT form_peak T=1024 R=512 piece=28 setting=27 bytes=100144921296 MB=100145 phase=arguments
+RESULT form_census T=1024 R=512 piece=28 setting=27 witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=32 cells_segments=18514 cells_elements=40931563662 cells_bytes=85294236784 held_cells_bytes=72281532144 again_bytes=83886080 going_blocks=6 kept_segments_bytes=100663296 slot_bytes=2602540928 kept_for_again_bytes=100663296 bytes_a_cell=2.0838 ys_bytes=0 r_copy_bytes=8036286464 r_side_elements=2097107 r_side_bytes=8389272 count_bytes=35667976 totals_bytes=18351104 request_log_n=36 request_h=24 request_columns=2446 r_log_n=33 r_h=24 r_columns=479 claims_request=31789 claims_R=1530 units_request=28993 units_R=1171 arguments=196 tree_log=28 description_sha256=236127e3323b7cf8bd61a15349c01ebbf6c182a7d42c8838537310eae6d6cf6d
+RESULT form_peak T=1024 R=512 piece=28 setting=27 bytes=97726929744 MB=97727 phase=arguments
 
 ### Llama 3.1 8B, 26 blocks
 $ DESCRIPTION=descriptions/llama-3.1-8b.txt CARD_TREES=card crates/tensor-host/target/release/tensor model-memory-form 1024 512 28 26
@@ -351,17 +380,17 @@ RESULT form_cells T=1024 R=512 piece=28 class=U16 segments=7649 elements=3257257
 RESULT form_cells T=1024 R=512 piece=28 class=I16 segments=64 elements=167772160 bytes=335544320
 RESULT form_cells T=1024 R=512 piece=28 class=I32 segments=256 elements=1140850688 bytes=4563402752
 RESULT form_cells T=1024 R=512 piece=28 class=W64 segments=9158 elements=1171396750 bytes=9371174000
-RESULT form_phase T=1024 R=512 piece=28 setting=26 phase=witness bytes=87345557360 MB=87346
-RESULT form_phase T=1024 R=512 piece=28 setting=26 phase=commitment bytes=83701177200 MB=83701
-RESULT form_phase T=1024 R=512 piece=28 setting=26 phase=arguments bytes=97525603152 MB=97526
-RESULT form_phase T=1024 R=512 piece=28 setting=26 phase=zero_checks bytes=88937818992 MB=88938
-RESULT form_phase T=1024 R=512 piece=28 setting=26 phase=products bytes=81419475840 MB=81419
-RESULT form_phase T=1024 R=512 piece=28 setting=26 phase=batching_request bytes=83566959472 MB=83567
-RESULT form_phase T=1024 R=512 piece=28 setting=26 phase=batching_R bytes=83566959472 MB=83567
-RESULT form_phase T=1024 R=512 piece=28 setting=26 phase=opening_request bytes=82359001264 MB=82359
+RESULT form_phase T=1024 R=512 piece=28 setting=26 phase=witness bytes=84961120240 MB=84961
+RESULT form_phase T=1024 R=512 piece=28 setting=26 phase=commitment bytes=81316740080 MB=81317
+RESULT form_phase T=1024 R=512 piece=28 setting=26 phase=arguments bytes=95141166032 MB=95141
+RESULT form_phase T=1024 R=512 piece=28 setting=26 phase=zero_checks bytes=86553381872 MB=86553
+RESULT form_phase T=1024 R=512 piece=28 setting=26 phase=products bytes=79035038720 MB=79035
+RESULT form_phase T=1024 R=512 piece=28 setting=26 phase=batching_request bytes=81182522352 MB=81183
+RESULT form_phase T=1024 R=512 piece=28 setting=26 phase=batching_R bytes=81182522352 MB=81183
+RESULT form_phase T=1024 R=512 piece=28 setting=26 phase=opening_request bytes=79974564144 MB=79975
 RESULT form_phase T=1024 R=512 piece=28 setting=26 phase=opening_R bytes=9960027392 MB=9960
-RESULT form_census T=1024 R=512 piece=28 setting=26 witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=32 cells_segments=18514 cells_elements=40931563662 cells_bytes=85294236784 held_cells_bytes=69578327920 again_bytes=2686427008 bytes_a_cell=2.0838 ys_bytes=0 r_copy_bytes=8036286464 r_side_elements=2097107 r_side_bytes=8389272 count_bytes=35667976 totals_bytes=18351104 request_log_n=36 request_h=24 request_columns=2446 r_log_n=33 r_h=24 r_columns=479 claims_request=31789 claims_R=1530 units_request=28993 units_R=1171 arguments=196 tree_log=28 description_sha256=236127e3323b7cf8bd61a15349c01ebbf6c182a7d42c8838537310eae6d6cf6d
-RESULT form_peak T=1024 R=512 piece=28 setting=26 bytes=97525603152 MB=97526 phase=arguments
+RESULT form_census T=1024 R=512 piece=28 setting=26 witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=32 cells_segments=18514 cells_elements=40931563662 cells_bytes=85294236784 held_cells_bytes=69678991216 again_bytes=83886080 going_blocks=7 kept_segments_bytes=117440512 slot_bytes=2602540928 kept_for_again_bytes=117440512 bytes_a_cell=2.0838 ys_bytes=0 r_copy_bytes=8036286464 r_side_elements=2097107 r_side_bytes=8389272 count_bytes=35667976 totals_bytes=18351104 request_log_n=36 request_h=24 request_columns=2446 r_log_n=33 r_h=24 r_columns=479 claims_request=31789 claims_R=1530 units_request=28993 units_R=1171 arguments=196 tree_log=28 description_sha256=236127e3323b7cf8bd61a15349c01ebbf6c182a7d42c8838537310eae6d6cf6d
+RESULT form_peak T=1024 R=512 piece=28 setting=26 bytes=95141166032 MB=95141 phase=arguments
 
 ### Llama 3.1 8B, 25 blocks
 $ DESCRIPTION=descriptions/llama-3.1-8b.txt CARD_TREES=card crates/tensor-host/target/release/tensor model-memory-form 1024 512 28 25
@@ -370,17 +399,17 @@ RESULT form_cells T=1024 R=512 piece=28 class=U16 segments=7649 elements=3257257
 RESULT form_cells T=1024 R=512 piece=28 class=I16 segments=64 elements=167772160 bytes=335544320
 RESULT form_cells T=1024 R=512 piece=28 class=I32 segments=256 elements=1140850688 bytes=4563402752
 RESULT form_cells T=1024 R=512 piece=28 class=W64 segments=9158 elements=1171396750 bytes=9371174000
-RESULT form_phase T=1024 R=512 piece=28 setting=25 phase=witness bytes=84726239216 MB=84726
-RESULT form_phase T=1024 R=512 piece=28 setting=25 phase=commitment bytes=81081859056 MB=81082
-RESULT form_phase T=1024 R=512 piece=28 setting=25 phase=arguments bytes=94906285008 MB=94906
-RESULT form_phase T=1024 R=512 piece=28 setting=25 phase=zero_checks bytes=86318500848 MB=86319
-RESULT form_phase T=1024 R=512 piece=28 setting=25 phase=products bytes=78800157696 MB=78800
-RESULT form_phase T=1024 R=512 piece=28 setting=25 phase=batching_request bytes=80947641328 MB=80948
-RESULT form_phase T=1024 R=512 piece=28 setting=25 phase=batching_R bytes=80947641328 MB=80948
-RESULT form_phase T=1024 R=512 piece=28 setting=25 phase=opening_request bytes=79739683120 MB=79740
+RESULT form_phase T=1024 R=512 piece=28 setting=25 phase=witness bytes=82375356528 MB=82375
+RESULT form_phase T=1024 R=512 piece=28 setting=25 phase=commitment bytes=78730976368 MB=78731
+RESULT form_phase T=1024 R=512 piece=28 setting=25 phase=arguments bytes=92555402320 MB=92555
+RESULT form_phase T=1024 R=512 piece=28 setting=25 phase=zero_checks bytes=83967618160 MB=83968
+RESULT form_phase T=1024 R=512 piece=28 setting=25 phase=products bytes=76449275008 MB=76449
+RESULT form_phase T=1024 R=512 piece=28 setting=25 phase=batching_request bytes=78596758640 MB=78597
+RESULT form_phase T=1024 R=512 piece=28 setting=25 phase=batching_R bytes=78596758640 MB=78597
+RESULT form_phase T=1024 R=512 piece=28 setting=25 phase=opening_request bytes=77388800432 MB=77389
 RESULT form_phase T=1024 R=512 piece=28 setting=25 phase=opening_R bytes=9960027392 MB=9960
-RESULT form_census T=1024 R=512 piece=28 setting=25 witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=32 cells_segments=18514 cells_elements=40931563662 cells_bytes=85294236784 held_cells_bytes=66959009776 again_bytes=2686427008 bytes_a_cell=2.0838 ys_bytes=0 r_copy_bytes=8036286464 r_side_elements=2097107 r_side_bytes=8389272 count_bytes=35667976 totals_bytes=18351104 request_log_n=36 request_h=24 request_columns=2446 r_log_n=33 r_h=24 r_columns=479 claims_request=31789 claims_R=1530 units_request=28993 units_R=1171 arguments=196 tree_log=28 description_sha256=236127e3323b7cf8bd61a15349c01ebbf6c182a7d42c8838537310eae6d6cf6d
-RESULT form_peak T=1024 R=512 piece=28 setting=25 bytes=94906285008 MB=94906 phase=arguments
+RESULT form_census T=1024 R=512 piece=28 setting=25 witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=32 cells_segments=18514 cells_elements=40931563662 cells_bytes=85294236784 held_cells_bytes=67076450288 again_bytes=83886080 going_blocks=8 kept_segments_bytes=134217728 slot_bytes=2602540928 kept_for_again_bytes=134217728 bytes_a_cell=2.0838 ys_bytes=0 r_copy_bytes=8036286464 r_side_elements=2097107 r_side_bytes=8389272 count_bytes=35667976 totals_bytes=18351104 request_log_n=36 request_h=24 request_columns=2446 r_log_n=33 r_h=24 r_columns=479 claims_request=31789 claims_R=1530 units_request=28993 units_R=1171 arguments=196 tree_log=28 description_sha256=236127e3323b7cf8bd61a15349c01ebbf6c182a7d42c8838537310eae6d6cf6d
+RESULT form_peak T=1024 R=512 piece=28 setting=25 bytes=92555402320 MB=92555 phase=arguments
 
 ### Llama 3.1 8B, 24 blocks
 $ DESCRIPTION=descriptions/llama-3.1-8b.txt CARD_TREES=card crates/tensor-host/target/release/tensor model-memory-form 1024 512 28 24
@@ -389,17 +418,17 @@ RESULT form_cells T=1024 R=512 piece=28 class=U16 segments=7649 elements=3257257
 RESULT form_cells T=1024 R=512 piece=28 class=I16 segments=64 elements=167772160 bytes=335544320
 RESULT form_cells T=1024 R=512 piece=28 class=I32 segments=256 elements=1140850688 bytes=4563402752
 RESULT form_cells T=1024 R=512 piece=28 class=W64 segments=9158 elements=1171396750 bytes=9371174000
-RESULT form_phase T=1024 R=512 piece=28 setting=24 phase=witness bytes=82106921072 MB=82107
-RESULT form_phase T=1024 R=512 piece=28 setting=24 phase=commitment bytes=78462540912 MB=78463
-RESULT form_phase T=1024 R=512 piece=28 setting=24 phase=arguments bytes=92286966864 MB=92287
-RESULT form_phase T=1024 R=512 piece=28 setting=24 phase=zero_checks bytes=83699182704 MB=83699
-RESULT form_phase T=1024 R=512 piece=28 setting=24 phase=products bytes=76180839552 MB=76181
-RESULT form_phase T=1024 R=512 piece=28 setting=24 phase=batching_request bytes=78328323184 MB=78328
-RESULT form_phase T=1024 R=512 piece=28 setting=24 phase=batching_R bytes=78328323184 MB=78328
-RESULT form_phase T=1024 R=512 piece=28 setting=24 phase=opening_request bytes=77120364976 MB=77120
+RESULT form_phase T=1024 R=512 piece=28 setting=24 phase=witness bytes=79789592816 MB=79790
+RESULT form_phase T=1024 R=512 piece=28 setting=24 phase=commitment bytes=76145212656 MB=76145
+RESULT form_phase T=1024 R=512 piece=28 setting=24 phase=arguments bytes=89969638608 MB=89970
+RESULT form_phase T=1024 R=512 piece=28 setting=24 phase=zero_checks bytes=81381854448 MB=81382
+RESULT form_phase T=1024 R=512 piece=28 setting=24 phase=products bytes=73863511296 MB=73864
+RESULT form_phase T=1024 R=512 piece=28 setting=24 phase=batching_request bytes=76010994928 MB=76011
+RESULT form_phase T=1024 R=512 piece=28 setting=24 phase=batching_R bytes=76010994928 MB=76011
+RESULT form_phase T=1024 R=512 piece=28 setting=24 phase=opening_request bytes=74803036720 MB=74803
 RESULT form_phase T=1024 R=512 piece=28 setting=24 phase=opening_R bytes=9960027392 MB=9960
-RESULT form_census T=1024 R=512 piece=28 setting=24 witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=32 cells_segments=18514 cells_elements=40931563662 cells_bytes=85294236784 held_cells_bytes=64339691632 again_bytes=2686427008 bytes_a_cell=2.0838 ys_bytes=0 r_copy_bytes=8036286464 r_side_elements=2097107 r_side_bytes=8389272 count_bytes=35667976 totals_bytes=18351104 request_log_n=36 request_h=24 request_columns=2446 r_log_n=33 r_h=24 r_columns=479 claims_request=31789 claims_R=1530 units_request=28993 units_R=1171 arguments=196 tree_log=28 description_sha256=236127e3323b7cf8bd61a15349c01ebbf6c182a7d42c8838537310eae6d6cf6d
-RESULT form_peak T=1024 R=512 piece=28 setting=24 bytes=92286966864 MB=92287 phase=arguments
+RESULT form_census T=1024 R=512 piece=28 setting=24 witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=32 cells_segments=18514 cells_elements=40931563662 cells_bytes=85294236784 held_cells_bytes=64473909360 again_bytes=83886080 going_blocks=9 kept_segments_bytes=150994944 slot_bytes=2602540928 kept_for_again_bytes=150994944 bytes_a_cell=2.0838 ys_bytes=0 r_copy_bytes=8036286464 r_side_elements=2097107 r_side_bytes=8389272 count_bytes=35667976 totals_bytes=18351104 request_log_n=36 request_h=24 request_columns=2446 r_log_n=33 r_h=24 r_columns=479 claims_request=31789 claims_R=1530 units_request=28993 units_R=1171 arguments=196 tree_log=28 description_sha256=236127e3323b7cf8bd61a15349c01ebbf6c182a7d42c8838537310eae6d6cf6d
+RESULT form_peak T=1024 R=512 piece=28 setting=24 bytes=89969638608 MB=89970 phase=arguments
 
 ### Llama 3.1 8B, 22 blocks
 $ DESCRIPTION=descriptions/llama-3.1-8b.txt CARD_TREES=card crates/tensor-host/target/release/tensor model-memory-form 1024 512 28 22
@@ -408,17 +437,17 @@ RESULT form_cells T=1024 R=512 piece=28 class=U16 segments=7649 elements=3257257
 RESULT form_cells T=1024 R=512 piece=28 class=I16 segments=64 elements=167772160 bytes=335544320
 RESULT form_cells T=1024 R=512 piece=28 class=I32 segments=256 elements=1140850688 bytes=4563402752
 RESULT form_cells T=1024 R=512 piece=28 class=W64 segments=9158 elements=1171396750 bytes=9371174000
-RESULT form_phase T=1024 R=512 piece=28 setting=22 phase=witness bytes=76868284784 MB=76868
-RESULT form_phase T=1024 R=512 piece=28 setting=22 phase=commitment bytes=73223904624 MB=73224
-RESULT form_phase T=1024 R=512 piece=28 setting=22 phase=arguments bytes=87048330576 MB=87048
-RESULT form_phase T=1024 R=512 piece=28 setting=22 phase=zero_checks bytes=78460546416 MB=78461
-RESULT form_phase T=1024 R=512 piece=28 setting=22 phase=products bytes=70942203264 MB=70942
-RESULT form_phase T=1024 R=512 piece=28 setting=22 phase=batching_request bytes=73089686896 MB=73090
-RESULT form_phase T=1024 R=512 piece=28 setting=22 phase=batching_R bytes=73089686896 MB=73090
-RESULT form_phase T=1024 R=512 piece=28 setting=22 phase=opening_request bytes=71881728688 MB=71882
+RESULT form_phase T=1024 R=512 piece=28 setting=22 phase=witness bytes=74618065392 MB=74618
+RESULT form_phase T=1024 R=512 piece=28 setting=22 phase=commitment bytes=70973685232 MB=70974
+RESULT form_phase T=1024 R=512 piece=28 setting=22 phase=arguments bytes=84798111184 MB=84798
+RESULT form_phase T=1024 R=512 piece=28 setting=22 phase=zero_checks bytes=76210327024 MB=76210
+RESULT form_phase T=1024 R=512 piece=28 setting=22 phase=products bytes=68691983872 MB=68692
+RESULT form_phase T=1024 R=512 piece=28 setting=22 phase=batching_request bytes=70839467504 MB=70839
+RESULT form_phase T=1024 R=512 piece=28 setting=22 phase=batching_R bytes=70839467504 MB=70839
+RESULT form_phase T=1024 R=512 piece=28 setting=22 phase=opening_request bytes=69631509296 MB=69632
 RESULT form_phase T=1024 R=512 piece=28 setting=22 phase=opening_R bytes=9960027392 MB=9960
-RESULT form_census T=1024 R=512 piece=28 setting=22 witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=32 cells_segments=18514 cells_elements=40931563662 cells_bytes=85294236784 held_cells_bytes=59101055344 again_bytes=2686427008 bytes_a_cell=2.0838 ys_bytes=0 r_copy_bytes=8036286464 r_side_elements=2097107 r_side_bytes=8389272 count_bytes=35667976 totals_bytes=18351104 request_log_n=36 request_h=24 request_columns=2446 r_log_n=33 r_h=24 r_columns=479 claims_request=31789 claims_R=1530 units_request=28993 units_R=1171 arguments=196 tree_log=28 description_sha256=236127e3323b7cf8bd61a15349c01ebbf6c182a7d42c8838537310eae6d6cf6d
-RESULT form_peak T=1024 R=512 piece=28 setting=22 bytes=87048330576 MB=87048 phase=arguments
+RESULT form_census T=1024 R=512 piece=28 setting=22 witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=32 cells_segments=18514 cells_elements=40931563662 cells_bytes=85294236784 held_cells_bytes=59268827504 again_bytes=83886080 going_blocks=11 kept_segments_bytes=184549376 slot_bytes=2602540928 kept_for_again_bytes=184549376 bytes_a_cell=2.0838 ys_bytes=0 r_copy_bytes=8036286464 r_side_elements=2097107 r_side_bytes=8389272 count_bytes=35667976 totals_bytes=18351104 request_log_n=36 request_h=24 request_columns=2446 r_log_n=33 r_h=24 r_columns=479 claims_request=31789 claims_R=1530 units_request=28993 units_R=1171 arguments=196 tree_log=28 description_sha256=236127e3323b7cf8bd61a15349c01ebbf6c182a7d42c8838537310eae6d6cf6d
+RESULT form_peak T=1024 R=512 piece=28 setting=22 bytes=84798111184 MB=84798 phase=arguments
 
 ### Llama 3.1 8B, 20 blocks
 $ DESCRIPTION=descriptions/llama-3.1-8b.txt CARD_TREES=card crates/tensor-host/target/release/tensor model-memory-form 1024 512 28 20
@@ -427,17 +456,17 @@ RESULT form_cells T=1024 R=512 piece=28 class=U16 segments=7649 elements=3257257
 RESULT form_cells T=1024 R=512 piece=28 class=I16 segments=64 elements=167772160 bytes=335544320
 RESULT form_cells T=1024 R=512 piece=28 class=I32 segments=256 elements=1140850688 bytes=4563402752
 RESULT form_cells T=1024 R=512 piece=28 class=W64 segments=9158 elements=1171396750 bytes=9371174000
-RESULT form_phase T=1024 R=512 piece=28 setting=20 phase=witness bytes=71629648496 MB=71630
-RESULT form_phase T=1024 R=512 piece=28 setting=20 phase=commitment bytes=67985268336 MB=67985
-RESULT form_phase T=1024 R=512 piece=28 setting=20 phase=arguments bytes=81809694288 MB=81810
-RESULT form_phase T=1024 R=512 piece=28 setting=20 phase=zero_checks bytes=73221910128 MB=73222
-RESULT form_phase T=1024 R=512 piece=28 setting=20 phase=products bytes=65703566976 MB=65704
-RESULT form_phase T=1024 R=512 piece=28 setting=20 phase=batching_request bytes=67851050608 MB=67851
-RESULT form_phase T=1024 R=512 piece=28 setting=20 phase=batching_R bytes=67851050608 MB=67851
-RESULT form_phase T=1024 R=512 piece=28 setting=20 phase=opening_request bytes=66643092400 MB=66643
+RESULT form_phase T=1024 R=512 piece=28 setting=20 phase=witness bytes=69446537968 MB=69447
+RESULT form_phase T=1024 R=512 piece=28 setting=20 phase=commitment bytes=65802157808 MB=65802
+RESULT form_phase T=1024 R=512 piece=28 setting=20 phase=arguments bytes=79626583760 MB=79627
+RESULT form_phase T=1024 R=512 piece=28 setting=20 phase=zero_checks bytes=71038799600 MB=71039
+RESULT form_phase T=1024 R=512 piece=28 setting=20 phase=products bytes=63520456448 MB=63520
+RESULT form_phase T=1024 R=512 piece=28 setting=20 phase=batching_request bytes=65667940080 MB=65668
+RESULT form_phase T=1024 R=512 piece=28 setting=20 phase=batching_R bytes=65667940080 MB=65668
+RESULT form_phase T=1024 R=512 piece=28 setting=20 phase=opening_request bytes=64459981872 MB=64460
 RESULT form_phase T=1024 R=512 piece=28 setting=20 phase=opening_R bytes=9960027392 MB=9960
-RESULT form_census T=1024 R=512 piece=28 setting=20 witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=32 cells_segments=18514 cells_elements=40931563662 cells_bytes=85294236784 held_cells_bytes=53862419056 again_bytes=2686427008 bytes_a_cell=2.0838 ys_bytes=0 r_copy_bytes=8036286464 r_side_elements=2097107 r_side_bytes=8389272 count_bytes=35667976 totals_bytes=18351104 request_log_n=36 request_h=24 request_columns=2446 r_log_n=33 r_h=24 r_columns=479 claims_request=31789 claims_R=1530 units_request=28993 units_R=1171 arguments=196 tree_log=28 description_sha256=236127e3323b7cf8bd61a15349c01ebbf6c182a7d42c8838537310eae6d6cf6d
-RESULT form_peak T=1024 R=512 piece=28 setting=20 bytes=81809694288 MB=81810 phase=arguments
+RESULT form_census T=1024 R=512 piece=28 setting=20 witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=32 cells_segments=18514 cells_elements=40931563662 cells_bytes=85294236784 held_cells_bytes=54063745648 again_bytes=83886080 going_blocks=13 kept_segments_bytes=218103808 slot_bytes=2602540928 kept_for_again_bytes=218103808 bytes_a_cell=2.0838 ys_bytes=0 r_copy_bytes=8036286464 r_side_elements=2097107 r_side_bytes=8389272 count_bytes=35667976 totals_bytes=18351104 request_log_n=36 request_h=24 request_columns=2446 r_log_n=33 r_h=24 r_columns=479 claims_request=31789 claims_R=1530 units_request=28993 units_R=1171 arguments=196 tree_log=28 description_sha256=236127e3323b7cf8bd61a15349c01ebbf6c182a7d42c8838537310eae6d6cf6d
+RESULT form_peak T=1024 R=512 piece=28 setting=20 bytes=79626583760 MB=79627 phase=arguments
 
 ### Llama 3.1 8B, 16 blocks
 $ DESCRIPTION=descriptions/llama-3.1-8b.txt CARD_TREES=card crates/tensor-host/target/release/tensor model-memory-form 1024 512 28 16
@@ -446,19 +475,37 @@ RESULT form_cells T=1024 R=512 piece=28 class=U16 segments=7649 elements=3257257
 RESULT form_cells T=1024 R=512 piece=28 class=I16 segments=64 elements=167772160 bytes=335544320
 RESULT form_cells T=1024 R=512 piece=28 class=I32 segments=256 elements=1140850688 bytes=4563402752
 RESULT form_cells T=1024 R=512 piece=28 class=W64 segments=9158 elements=1171396750 bytes=9371174000
-RESULT form_phase T=1024 R=512 piece=28 setting=16 phase=witness bytes=61152375920 MB=61152
-RESULT form_phase T=1024 R=512 piece=28 setting=16 phase=commitment bytes=57507995760 MB=57508
-RESULT form_phase T=1024 R=512 piece=28 setting=16 phase=arguments bytes=71332421712 MB=71332
-RESULT form_phase T=1024 R=512 piece=28 setting=16 phase=zero_checks bytes=62744637552 MB=62745
-RESULT form_phase T=1024 R=512 piece=28 setting=16 phase=products bytes=55226294400 MB=55226
-RESULT form_phase T=1024 R=512 piece=28 setting=16 phase=batching_request bytes=57373778032 MB=57374
-RESULT form_phase T=1024 R=512 piece=28 setting=16 phase=batching_R bytes=57373778032 MB=57374
-RESULT form_phase T=1024 R=512 piece=28 setting=16 phase=opening_request bytes=56165819824 MB=56166
+RESULT form_phase T=1024 R=512 piece=28 setting=16 phase=witness bytes=59103483120 MB=59103
+RESULT form_phase T=1024 R=512 piece=28 setting=16 phase=commitment bytes=55459102960 MB=55459
+RESULT form_phase T=1024 R=512 piece=28 setting=16 phase=arguments bytes=69283528912 MB=69284
+RESULT form_phase T=1024 R=512 piece=28 setting=16 phase=zero_checks bytes=60695744752 MB=60696
+RESULT form_phase T=1024 R=512 piece=28 setting=16 phase=products bytes=53177401600 MB=53177
+RESULT form_phase T=1024 R=512 piece=28 setting=16 phase=batching_request bytes=55324885232 MB=55325
+RESULT form_phase T=1024 R=512 piece=28 setting=16 phase=batching_R bytes=55324885232 MB=55325
+RESULT form_phase T=1024 R=512 piece=28 setting=16 phase=opening_request bytes=54116927024 MB=54117
 RESULT form_phase T=1024 R=512 piece=28 setting=16 phase=opening_R bytes=9960027392 MB=9960
-RESULT form_census T=1024 R=512 piece=28 setting=16 witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=32 cells_segments=18514 cells_elements=40931563662 cells_bytes=85294236784 held_cells_bytes=43385146480 again_bytes=2686427008 bytes_a_cell=2.0838 ys_bytes=0 r_copy_bytes=8036286464 r_side_elements=2097107 r_side_bytes=8389272 count_bytes=35667976 totals_bytes=18351104 request_log_n=36 request_h=24 request_columns=2446 r_log_n=33 r_h=24 r_columns=479 claims_request=31789 claims_R=1530 units_request=28993 units_R=1171 arguments=196 tree_log=28 description_sha256=236127e3323b7cf8bd61a15349c01ebbf6c182a7d42c8838537310eae6d6cf6d
-RESULT form_peak T=1024 R=512 piece=28 setting=16 bytes=71332421712 MB=71332 phase=arguments
-M38 CENSUS DONE
+RESULT form_census T=1024 R=512 piece=28 setting=16 witness=cpu trees=card tree_piece=22 log_e=20 log_e_from=cap blocks=32 cells_segments=18514 cells_elements=40931563662 cells_bytes=85294236784 held_cells_bytes=43653581936 again_bytes=83886080 going_blocks=17 kept_segments_bytes=285212672 slot_bytes=2602540928 kept_for_again_bytes=285212672 bytes_a_cell=2.0838 ys_bytes=0 r_copy_bytes=8036286464 r_side_elements=2097107 r_side_bytes=8389272 count_bytes=35667976 totals_bytes=18351104 request_log_n=36 request_h=24 request_columns=2446 r_log_n=33 r_h=24 r_columns=479 claims_request=31789 claims_R=1530 units_request=28993 units_R=1171 arguments=196 tree_log=28 description_sha256=236127e3323b7cf8bd61a15349c01ebbf6c182a7d42c8838537310eae6d6cf6d
+RESULT form_peak T=1024 R=512 piece=28 setting=16 bytes=69283528912 MB=69284 phase=arguments
 
+## 4. The census of GPT-2 124M's request of 16 + 16 tokens, 2 blocks held
+$ DESCRIPTION=descriptions/gpt2-124m.txt CARD_TREES=card CARD_WITNESS=card LOG_E=8 crates/tensor-host/target/release/tensor model-memory-form 32 16 22 2
+RESULT form_cells T=32 R=16 piece=22 class=I8 segments=732 elements=9092368 bytes=9092368
+RESULT form_cells T=32 R=16 piece=22 class=U16 segments=3800 elements=48371088 bytes=96742176
+RESULT form_cells T=32 R=16 piece=22 class=I16 segments=0 elements=0 bytes=0
+RESULT form_cells T=32 R=16 piece=22 class=I32 segments=144 elements=1271808 bytes=5087232
+RESULT form_cells T=32 R=16 piece=22 class=W64 segments=3636 elements=3011198 bytes=24089584
+RESULT form_phase T=32 R=16 piece=22 setting=2 phase=witness bytes=446400968 MB=446
+RESULT form_phase T=32 R=16 piece=22 setting=2 phase=commitment bytes=3689774920 MB=3690
+RESULT form_phase T=32 R=16 piece=22 setting=2 phase=arguments bytes=602767144 MB=603
+RESULT form_phase T=32 R=16 piece=22 setting=2 phase=zero_checks bytes=469599688 MB=470
+RESULT form_phase T=32 R=16 piece=22 setting=2 phase=products bytes=602767176 MB=603
+RESULT form_phase T=32 R=16 piece=22 setting=2 phase=batching_request bytes=3539893960 MB=3540
+RESULT form_phase T=32 R=16 piece=22 setting=2 phase=batching_R bytes=3539893960 MB=3540
+RESULT form_phase T=32 R=16 piece=22 setting=2 phase=opening_request bytes=2331935752 MB=2332
+RESULT form_phase T=32 R=16 piece=22 setting=2 phase=opening_R bytes=2053485960 MB=2053
+RESULT form_census T=32 R=16 piece=22 setting=2 witness=card trees=card tree_piece=22 log_e=8 log_e_from=record blocks=12 cells_segments=8312 cells_elements=61746462 cells_bytes=135011360 held_cells_bytes=38337440 again_bytes=26210816 going_blocks=11 kept_segments_bytes=1081344 slot_bytes=9667392 kept_for_again_bytes=79682592 bytes_a_cell=2.1865 ys_bytes=15663232 r_copy_bytes=134217728 r_side_elements=1131268 r_side_bytes=4525344 count_bytes=35405832 totals_bytes=1967104 request_log_n=28 request_h=24 request_columns=15 r_log_n=27 r_h=24 r_columns=8 claims_request=11936 claims_R=843 units_request=11913 units_R=817 arguments=27 tree_log=22 description_sha256=0f71adab7929bf10a3f51a5effdf0f4f54e27629003f5946b3007a0203a0e426
+RESULT form_peak T=32 R=16 piece=22 setting=2 bytes=3689774920 MB=3690 phase=commitment
+M38 CENSUS DONE
 ```
 
 ## The figures
@@ -478,6 +525,7 @@ M38 CENSUS DONE
   every phase but the witness within 0.018% of the count's scopes; the witness: the census leaves out the buffers of the table's witness itself (GPT-2 124M's weights and activations as it makes the cells)
   M36's way on the same request: 6,238,386,744 B (measured); M38's holds 0.592 of it (derived)
   the cells: 135,011,360 B, 2.1865 B a cell
+  2 blocks held (M38's second part): census 3,689,774,920 B (commitment), count 3,663,892,968 B: 1.00706 (within 5%: yes); the census's cells held 38,337,440 B of 135,011,360 B; 11 blocks go, each keeping 7,243,872 B to be made again
 
 == 2. The four models' requests of 512 + 512 tokens at a piece of 2^28, every block held (derived)
   the process's own beyond the engine's buffers (M32, the highest sample less the engine's peak): GPT-2 124M 9.0 GB, Gemma 3 270M 9.1 GB, Llama 3.2 1B 7.1 GB; taken: 9.1 GB, Gemma 3 270M's
@@ -491,14 +539,14 @@ M38 CENSUS DONE
     the engine's peak 47.6 GB (arguments); the card's, SP1's server not beside, 56.7 GB: 0.386 of the limit, under the line; with SP1's server beside 85.3 GB: 0.581 of the limit, under the line
   Llama 3.1 8B: cells 40,931,563,662 elements, 85.3 GB, 2.0838 B a cell; R's copy 8.0 GB (479 columns), its side table 8.4 MB; the exceptions' log 20 (cap)
     the engine's peak 110.6 GB (arguments); the card's, SP1's server not beside, 119.6 GB: 0.815 of the limit, under the line; with SP1's server beside 148.2 GB: 1.010 of the limit, ABOVE both lines
-  GPT-2 124M, two blocks held (projected): the engine's peak 22.9 GB (arguments); the card's, SP1's server not beside, 32.0 GB; with it beside 60.6 GB
+  GPT-2 124M, two blocks held (derived, the engine's setting N): the engine's peak 21.4 GB (arguments); the card's, SP1's server not beside, 30.5 GB; with it beside 59.1 GB
   the classes, bytes: GPT-2 124M: I8 0.57 GB, U16 5.47 GB, I16 0.00 GB, I32 0.53 GB, W64 0.73 GB; Gemma 3 270M: I8 0.65 GB, U16 9.35 GB, I16 0.05 GB, I32 0.34 GB, W64 1.53 GB; Llama 3.2 1B: I8 2.11 GB, U16 22.54 GB, I16 0.08 GB, I32 1.88 GB, W64 2.56 GB; Llama 3.1 8B: I8 5.88 GB, U16 65.15 GB, I16 0.34 GB, I32 4.56 GB, W64 9.37 GB
 
 == 3. Llama 3.1 8B with fewer blocks held (projected)
   SP1's server not beside: every block held 119.6 GB, under the line of 132.1 GB
   SP1's server not beside: every block held 119.6 GB, under the limit of 146.8 GB
-  SP1's server not beside, each setting: 32 119.6 GB, 31 119.7 GB, 30 117.1 GB, 29 114.5 GB, 28 111.8 GB, 27 109.2 GB, 26 106.6 GB, 25 104.0 GB, 24 101.4 GB, 22 96.1 GB, 20 90.9 GB, 16 80.4 GB
-  SP1's server beside: every block held 148.2 GB, above the line of 132.1 GB; the most blocks held under it: 24 of 32, 129.9 GB
-  SP1's server beside: every block held 148.2 GB, above the limit of 146.8 GB; the most blocks held under it: 30 of 32, 145.7 GB
-  SP1's server beside, each setting: 32 148.2 GB, 31 148.3 GB, 30 145.7 GB, 29 143.0 GB, 28 140.4 GB, 27 137.8 GB, 26 135.2 GB, 25 132.6 GB, 24 129.9 GB, 22 124.7 GB, 20 119.5 GB, 16 109.0 GB
+  SP1's server not beside, each setting: 32 119.6 GB, 31 117.1 GB, 30 114.6 GB, 29 112.0 GB, 28 109.4 GB, 27 106.8 GB, 26 104.2 GB, 25 101.6 GB, 24 99.0 GB, 22 93.9 GB, 20 88.7 GB, 16 78.4 GB
+  SP1's server beside: every block held 148.2 GB, above the line of 132.1 GB; the most blocks held under it: 25 of 32, 130.2 GB
+  SP1's server beside: every block held 148.2 GB, above the limit of 146.8 GB; the most blocks held under it: 31 of 32, 145.7 GB
+  SP1's server beside, each setting: 32 148.2 GB, 31 145.7 GB, 30 143.1 GB, 29 140.6 GB, 28 138.0 GB, 27 135.4 GB, 26 132.8 GB, 25 130.2 GB, 24 127.6 GB, 22 122.5 GB, 20 117.3 GB, 16 106.9 GB
 ```

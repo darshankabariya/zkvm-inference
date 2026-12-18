@@ -122,6 +122,13 @@ const WAYS: [Way; 6] = [
     Way { name: "the card's layout, count, trees and witness, the memory of M38", lay: Lay::Card, counts: true, trees: Some(CUT), witness: true, memory: Memory::All },
 ];
 
+/// Milestone M38's setting N, of GPT-2's template only: the memory of M38 with two blocks held and with one, each
+/// other block made again by the table's maker where a pass reads it, counted as it is first made.
+const BLOCKS: [Way; 2] = [
+    Way { name: "the card's layout, count, trees and witness, the memory of M38 with 2 blocks held", memory: Memory::Blocks(2), ..WAYS[5] },
+    Way { name: "the card's layout, count, trees and witness, the memory of M38 with 1 block held", memory: Memory::Blocks(1), ..WAYS[5] },
+];
+
 /// The most bytes the engine's buffers held in each run of [`compare`], by way, witness and proof, with the high mark
 /// under each scope (milestone M38). The counter is the process's: a figure is of one way alone only in a run of one
 /// test, as [`the_memory_of_m38_on_gpt2_at_16_and_16`] is.
@@ -312,7 +319,14 @@ fn compare<M: Statement>(prepared: &Prepared<M>, rd: &RData, file_len: usize, re
                 assert_eq!(cpu.marks, got.marks, "the marks");
                 assert_eq!(cpu.c, got.c, "the request's root");
                 PEAKS.lock().unwrap_or_else(|e| e.into_inner()).push((way, tensor_card::engine::bufs_peak(), tensor_card::engine::bufs_by_scope()));
-                if memory == Memory::All {
+                if let Memory::Blocks(n) = memory {
+                    // Under the setting N each block is made once if it stays, and again by the passes if it goes.
+                    let m = eng.makings();
+                    println!("MAKINGS {way}: blocks {:?} by scope {:?}", m.blocks, profile::SCOPES.iter().zip(m.by_scope).collect::<Vec<_>>());
+                    assert!(m.blocks.iter().enumerate().all(|(l, &k)| if l + 1 < n { k == 1 } else { k >= 2 }) || m.blocks.len() <= n, "the {name}'s table: who stays and who goes: {:?}", m.blocks);
+                    assert_eq!(m.counting, 0, "the {name}'s table: no block made again for the witness's count");
+                }
+                if memory != Memory::Off {
                     // Milestone M38: R's copy holds the file's int8 entries, its side table the header's 16 words and
                     // the int32 entries: with the header's 64 bytes, every byte of the weights file.
                     let (copy, int8, side) = eng.r_held().expect("R's copy is made");
@@ -343,9 +357,9 @@ fn the_tables_passes_give_the_cpus_proof_on_the_synthetic_models() {
         };
         // The last table is the one timed: the card's on a card.
         let timed = tables().last().map(|t| t.0);
-        n += same(&bytes, &tokens(p, vocab), r, &pieces, &[None, Some(2)], &tables(), &WAYS, timed);
+        n += same(&bytes, &tokens(p, vocab), r, &pieces, &[None, Some(2)], &tables(), &[WAYS.as_slice(), BLOCKS.as_slice()].concat(), timed);
     }
-    assert_eq!(n, 12 * (WAYS.len() * tables().len() + 1), "every request, piece, hold, table and way compared");
+    assert_eq!(n, 12 * ((WAYS.len() + BLOCKS.len()) * tables().len() + 1), "every request, piece, hold, table and way compared");
     let report = profile::report();
     for f in ["gather_in", "collect", "zero_round", "leaves", "encode", "tree_rows", "tree_pairs", "tree_nodes", "pack", "bind"] {
         assert!(report.iter().any(|r| r.1 == f && r.2 > 0), "the timed table counted calls of {f}");
@@ -435,15 +449,23 @@ fn the_tables_passes_give_the_cpus_proof_on_gpt2_at_16_and_16() {
     let ts: Vec<(&'static str, &'static Table)> =
         tables().into_iter().filter(|&(name, _)| !cfg!(feature = "cuda") || name == "card").collect();
     // The host's layout as milestone M20 ran it, and the card's with its count: the second holds the first's reads.
-    // The trees of the table in pieces of the size a run takes; with the memory of M38 too.
-    let ways = [WAYS[0], WAYS[2], Way { trees: Some(PIECE), ..WAYS[4] }, Way { trees: Some(PIECE), ..WAYS[5] }];
+    // The trees of the table in pieces of the size a run takes; with the memory of M38 too, every block held, two and
+    // one.
+    let ways = [
+        WAYS[0],
+        WAYS[2],
+        Way { trees: Some(PIECE), ..WAYS[4] },
+        Way { trees: Some(PIECE), ..WAYS[5] },
+        Way { trees: Some(PIECE), ..BLOCKS[0] },
+        Way { trees: Some(PIECE), ..BLOCKS[1] },
+    ];
     let n = same(&bytes, &prompt, reply.len(), &[Some(22)], &[None], &ts, &ways, None);
     assert_eq!(n, ways.len() * ts.len());
 }
 
 /// Milestone M38: what the engine's buffers hold at once on GPT-2 124M's request of 16 + 16 tokens at a piece of 2^22,
-/// M36's way and M38's, the trees in pieces of 2^22: each way's high mark and the high mark under each scope, for the
-/// census by form (`tensor model-memory-form`). Ignored: the counter is the process's, so the figures are of one way
+/// M36's way and M38's, every block held and 2 blocks (its second part), the trees in pieces of 2^22: each way's high
+/// mark and the high mark under each scope, for the census by form (`tensor model-memory-form`). Ignored: the counter is the process's, so the figures are of one way
 /// alone only when this test runs by itself (`cargo test --release --test engine -- --ignored --exact
 /// the_memory_of_m38_on_gpt2_at_16_and_16 --nocapture`).
 #[test]
@@ -458,7 +480,7 @@ fn the_memory_of_m38_on_gpt2_at_16_and_16() {
     let req = std::fs::read_to_string(format!("{}/tests/requests/gpt2-16x16.txt", root())).expect("the request file");
     let (prompt, reply) = request(&req);
     let ts: Vec<(&'static str, &'static Table)> = tables().into_iter().filter(|&(name, _)| name == if cfg!(feature = "cuda") { "card" } else { "host" }).collect();
-    let ways = [Way { trees: Some(PIECE), ..WAYS[4] }, Way { trees: Some(PIECE), ..WAYS[5] }];
+    let ways = [Way { trees: Some(PIECE), ..WAYS[4] }, Way { trees: Some(PIECE), ..WAYS[5] }, Way { trees: Some(PIECE), ..BLOCKS[0] }];
     PEAKS.lock().unwrap_or_else(|e| e.into_inner()).clear();
     let n = same(&bytes, &prompt, reply.len(), &[Some(22)], &[None], &ts, &ways, None);
     assert_eq!(n, ways.len() * ts.len());
@@ -471,6 +493,37 @@ fn the_memory_of_m38_on_gpt2_at_16_and_16() {
     }
     let of = |name: &str| peaks.iter().find(|p| p.0 == name).map(|p| p.1).expect("the way's run");
     assert!(of(WAYS[5].name) < of(WAYS[4].name), "the memory of M38 holds less at once than M36's way: {peaks:?}");
+}
+
+/// Milestone M38's setting N makes GPT-2's blocks again with the table's maker: it refuses the rotated template's
+/// witness, which the table does not make, with the switch's name in its message.
+#[test]
+#[should_panic(expected = "the setting N (CARD_MEMORY=N) makes blocks again with the table's maker")]
+fn the_setting_n_refuses_the_rotated_template() {
+    let _turn = turn();
+    let bytes = fixture("gemma3-synth-a.bin");
+    let gm = GModel::new(&bytes).expect("a valid fixture");
+    let desc = rotary_text("synthetic", &gemma3_sizes(&gm)).into_bytes();
+    let rd = RData::gemma3(&bytes, &gm, &desc).expect("R");
+    let prompt = tokens(4, gm.w.cfg.vocab);
+    let reply = gemma3_greedy(&gm, &prompt, 4, &mut Direct).expect("the greedy reply");
+    let t = tensor_card::host();
+    let mut eng = CardEngine::with(t, Lay::Card).witness_on_table().memory(Memory::Blocks(1));
+    let _ = tensor_model_prove::rotary::prepare_with(&gm, &rd, &prompt, &reply, None, &mut eng);
+}
+
+/// The same for GPT-2's witness where the table does not make it (`CARD_WITNESS` off).
+#[test]
+#[should_panic(expected = "the setting N (CARD_MEMORY=N) makes blocks again with the table's maker")]
+fn the_setting_n_refuses_a_witness_the_table_did_not_make() {
+    let _turn = turn();
+    let bytes = fixture("synth-b.bin");
+    let im = Model::new(&bytes).expect("a valid fixture");
+    let rd = RData::new(&bytes, &im, &desc_of(&im)).expect("R");
+    let prompt = tokens(8, im.w.cfg.vocab);
+    let reply = greedy(&im, &prompt, 8, &mut Direct).expect("the greedy reply");
+    let mut eng = CardEngine::with(tensor_card::host(), Lay::Card).memory(Memory::Blocks(1));
+    let _ = prepare_with(&im, &rd, &prompt, &reply, None, &mut eng);
 }
 
 /// The prompt and the reply of a request file: its lines `prompt` and `reply`, token ids separated by spaces (as

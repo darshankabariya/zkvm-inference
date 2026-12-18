@@ -116,8 +116,9 @@ pub struct Part {
     pub ys: Vec<(usize, Col)>,
 }
 
-/// A block's weights in the table's memory.
-struct LayerBufs {
+/// A block's weights in the table's memory, and its four shifts (attention's, the projection's, the MLP's two):
+/// kept to make the block again where a proof holds fewer blocks than the model has (milestone M38).
+pub struct LayerBufs {
     norm: [[Buf; 2]; 2],
     attn_w: [Buf; 3],
     attn_m: [Buf; 3],
@@ -128,13 +129,18 @@ struct LayerBufs {
     proj: [Buf; 3],
     fc: [Buf; 3],
     mproj: [Buf; 3],
+    ks: [u32; 4],
 }
 
 /// The parts of the witness of one request of GPT-2.
 pub struct Blocks<'a> {
     t: &'static Table,
     tm: &'a Model,
-    im: &'a IntModel<'a>,
+    /// The model's weights; none in a maker of blocks again ([`Blocks::again`]), which reads a block's from its
+    /// [`LayerBufs`].
+    im: Option<&'a IntModel<'a>>,
+    /// LayerNorm's epsilon, of the model's configuration.
+    eps: i64,
     exp: Buf,
     gelu: Buf,
     head_w: Buf,
@@ -160,7 +166,18 @@ fn i32m(b: &mut Buf) -> *mut i32 {
 impl<'a> Blocks<'a> {
     pub fn new(t: &'static Table, tm: &'a Model, im: &'a IntModel<'a>) -> Blocks<'a> {
         let w = &im.w;
-        Blocks { t, tm, im, exp: Buf::of_slice(t, &w.exp), gelu: Buf::of_slice(t, &w.gelu), head_w: Buf::of_slice(t, w.head_w), form: None }
+        Blocks { t, tm, im: Some(im), eps: w.cfg.ln_eps, exp: Buf::of_slice(t, &w.exp), gelu: Buf::of_slice(t, &w.gelu), head_w: Buf::of_slice(t, w.head_w), form: None }
+    }
+
+    /// A maker of blocks again (milestone M38): the statement, LayerNorm's epsilon, the tables of exp and GELU, and
+    /// no weights but those of each block's [`LayerBufs`], given to [`Blocks::block_with`]. It makes no embedding and
+    /// no head.
+    pub fn again(t: &'static Table, tm: &'a Model, eps: i64, exp: &[i32], gelu: &[i32]) -> Blocks<'a> {
+        Blocks { t, tm, im: None, eps, exp: Buf::of_slice(t, exp), gelu: Buf::of_slice(t, gelu), head_w: Buf::new(t, 1), form: None }
+    }
+
+    fn model(&self) -> &'a IntModel<'a> {
+        self.im.expect("the model's weights: a maker of blocks again makes no embedding and no head")
     }
 
     /// The parts' cells held at their classes `c` by form (milestone M38, `tensor_model_prove::widths`), each value
@@ -187,7 +204,7 @@ impl<'a> Blocks<'a> {
 
     /// The embedding of `tokens`: its part and the residual stream after it, rows of `d` padded to 2^d_log.
     pub fn embedding(&self, tokens: &[u32]) -> Result<(Part, Buf), String> {
-        let (t, tm, w) = (self.t, self.tm, &self.im.w);
+        let (t, tm, w) = (self.t, self.tm, &self.model().w);
         let (d, dl, tn) = (tm.sizes.d, tm.sizes.d_log(), tokens.len());
         assert!(tn == tm.dims.t() && tokens.iter().all(|&k| (k as usize) < tm.sizes.vocab), "the request's tokens");
         let (mut sheet, first) = Sheet::new(t, &tm.circuit, &[&tm.cols[tm.at.emb_row], &tm.cols[tm.at.embed]]);
@@ -218,9 +235,10 @@ impl<'a> Blocks<'a> {
         Ok((Part { cells, ys: vec![self.y(tm.at.y1, y1), self.y(tm.at.y2, y2)] }, x))
     }
 
-    fn layer(&self, l: usize) -> LayerBufs {
+    /// Block `l`'s weights, from the model's, in the table's memory.
+    pub fn layer(&self, l: usize) -> LayerBufs {
         let t = self.t;
-        let (y, d) = (&self.im.w.layers[l], self.tm.sizes.d);
+        let (y, d) = (&self.model().w.layers[l], self.tm.sizes.d);
         let v = |v: &[i32]| Buf::of_slice(t, v);
         let m = |v: &[u8]| Buf::of_slice(t, v);
         LayerBufs {
@@ -233,6 +251,7 @@ impl<'a> Blocks<'a> {
             proj: [m(y.proj_w), v(&y.proj_m), v(&y.proj_b)],
             fc: [m(y.fc_w), v(&y.fc_m), v(&y.fc_b)],
             mproj: [m(y.mproj_w), v(&y.mproj_m), v(&y.mproj_b)],
+            ks: [y.attn_k, y.proj_k, y.fc_k, y.mproj_k],
         }
     }
 
@@ -249,7 +268,7 @@ impl<'a> Blocks<'a> {
             n: d as u32,
             n_log: dl,
             tn: tn as u64,
-            eps: self.im.w.cfg.ln_eps,
+            eps: self.eps,
             x,
             m: i32s(&g[0]),
             b: i32s(&g[1]),
@@ -329,20 +348,27 @@ impl<'a> Blocks<'a> {
 
     /// Block `l` on the residual stream `x` before it: its part and the stream after it.
     pub fn block(&self, l: usize, x: &Buf) -> Result<(Part, Buf), String> {
+        let w = self.layer(l);
+        self.block_with(l, &w, x)
+    }
+
+    /// Block `l` with its weights `w` ([`Blocks::layer`]), on the residual stream `x` before it: the same part, cell
+    /// for cell, each time it is made (milestone M38), and the stream after it.
+    pub fn block_with(&self, l: usize, w: &LayerBufs, x: &Buf) -> Result<(Part, Buf), String> {
         let (t, tm) = (self.t, self.tm);
-        let (s, y, pr) = (&tm.sizes, &self.im.w.layers[l], &tm.at.bprod[l]);
+        let (s, pr) = (&tm.sizes, &tm.at.bprod[l]);
+        let [attn_k, proj_k, fc_k, mproj_k] = w.ks;
         let (lt, tn) = (tm.dims.log_t, tm.dims.t());
         let dims = s.block(lt, 0);
         let (d, dl, f, fl, heads, hl) = (s.d, s.d_log(), s.f, s.f_log(), s.heads, s.h_log());
         let groups: Vec<&[usize]> = tm.at.blocks[l].iter().map(|&k| &tm.cols[k][..]).chain([&tm.zmax[l..l + 1]]).collect();
         let (mut sheet, first) = Sheet::new(t, &tm.circuit, &groups);
         let at = |k: usize| first[k];
-        let w = self.layer(l);
         let mut ys: Vec<(usize, Col)> = Vec::with_capacity(8);
         let rows = CWit { tn: tn as u64, t_log: lt, h_log: hl, dh_log: s.dh_log, heads: heads as u32, n: d as u32, n_log: dl, ..sheet.op() };
 
         // 1, 2. LayerNorm 1 and Quantise.
-        let (a1, s1) = self.norm(&mut sheet, at(bd::LN1R), at(bd::LN1), i32s(x), tn, &w.norm[0], y.attn_k);
+        let (a1, s1) = self.norm(&mut sheet, at(bd::LN1R), at(bd::LN1), i32s(x), tn, &w.norm[0], attn_k);
 
         // 3, 4, 5. Product 1: the queries, keys and values, requantised, biased and clamped.
         let qkv: [Buf; 3] = core::array::from_fn(|k| {
@@ -350,7 +376,7 @@ impl<'a> Blocks<'a> {
             let mut out = self.words4(tn << dl);
             let op = CWit {
                 el: at(bd::Q + k),
-                k: y.attn_k,
+                k: attn_k,
                 bound: if k == 2 { spec::V_MAX } else { dims.qk_max() as i64 },
                 y: i32s(&yk),
                 m: i32s(&w.attn_m[k]),
@@ -389,15 +415,15 @@ impl<'a> Blocks<'a> {
         drop((pw, qkv));
         ys.push(self.y(pr[prod::MIX], oy));
         let q = [mix::UQ, mix::CELL, mix::F, mix::MARK, mix::MV];
-        let (a_mix, s_mix) = self.quantise(&mut sheet, at(bd::MIXR), at(bd::MIX), q, &o, d, dl, tn, dims.bits_d(), y.proj_k);
+        let (a_mix, s_mix) = self.quantise(&mut sheet, at(bd::MIXR), at(bd::MIX), q, &o, d, dl, tn, dims.bits_d(), proj_k);
 
         // 11. Product 4 and the first addition to the residual.
         let yp = self.linear(&mut sheet, &w.proj[0], d, dl, d, dl, &a_mix, tn);
-        let x1 = self.residual(&mut sheet, at(bd::R1), x, &yp, &w.proj, y.proj_k, &s_mix, tn);
+        let x1 = self.residual(&mut sheet, at(bd::R1), x, &yp, &w.proj, proj_k, &s_mix, tn);
         ys.push(self.y(pr[prod::PROJ], yp));
 
         // 12, 13. LayerNorm 2 and Quantise.
-        let (a2, s2) = self.norm(&mut sheet, at(bd::LN2R), at(bd::LN2), i32s(&x1), tn, &w.norm[1], y.fc_k);
+        let (a2, s2) = self.norm(&mut sheet, at(bd::LN2R), at(bd::LN2), i32s(&x1), tn, &w.norm[1], fc_k);
 
         // 14, 15. Product 5, GELU and Quantise.
         let yf = self.linear(&mut sheet, &w.fc[0], f, fl, d, dl, &a2, tn);
@@ -406,7 +432,7 @@ impl<'a> Blocks<'a> {
             el: at(bd::MLP),
             n: f as u32,
             n_log: fl,
-            k: y.fc_k,
+            k: fc_k,
             y: i32s(&yf),
             m: i32s(&w.fc[1]),
             b: i32s(&w.fc[2]),
@@ -419,11 +445,11 @@ impl<'a> Blocks<'a> {
         run(t.w_gelu, &op);
         ys.push(self.y(pr[prod::FC], yf));
         let q = [mlp::UQ, mlp::CELL, mlp::F, mlp::MARK, mlp::MV];
-        let (a3, s3) = self.quantise(&mut sheet, at(bd::MLPR), at(bd::MLP), q, &vals, f, fl, tn, dims.bits_f(), y.mproj_k);
+        let (a3, s3) = self.quantise(&mut sheet, at(bd::MLPR), at(bd::MLP), q, &vals, f, fl, tn, dims.bits_f(), mproj_k);
 
         // 16. Product 6 and the second addition to the residual.
         let ym = self.linear(&mut sheet, &w.mproj[0], d, dl, f, fl, &a3, tn);
-        let x2 = self.residual(&mut sheet, at(bd::R2), &x1, &ym, &w.mproj, y.mproj_k, &s3, tn);
+        let x2 = self.residual(&mut sheet, at(bd::R2), &x1, &ym, &w.mproj, mproj_k, &s3, tn);
         ys.push(self.y(pr[prod::MPROJ], ym));
         let cells = sheet.end(&format!("block {l}"), self.form)?;
         Ok((Part { cells, ys }, x2))
@@ -432,7 +458,7 @@ impl<'a> Blocks<'a> {
     /// The head on the residual stream `x` after the last block, at the positions before each token of `reply`, which
     /// must be the logits' arg-max: its part and the logits, rows of the vocabulary.
     pub fn head(&self, x: &Buf, reply: &[u32]) -> Result<(Part, Vec<i32>), String> {
-        let (t, tm, w) = (self.t, self.tm, &self.im.w);
+        let (t, tm, w) = (self.t, self.tm, &self.model().w);
         let s = &tm.sizes;
         let (d, dl, v, vl) = (s.d, s.d_log(), s.vocab, s.v_log());
         let (rn, p) = (tm.dims.r(), tm.dims.p());

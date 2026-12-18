@@ -4444,3 +4444,49 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
   released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms); Llama 3.2 1B and Llama 3.1 8B are Meta's
   models, released under Meta's Llama 3.2 and Llama 3.1 Community License Agreements; whoever runs
   `scripts/m10-setup.sh` or `scripts/m30-setup.sh` is bound by them. No security claim.
+
+## 18 Dec 2026: milestone M38, second part: N blocks held, and the switch
+
+- **What changed.** The card's engine (`crates/tensor-card`) can hold N of GPT-2's blocks at once and make each other
+  block again where a pass reads it (`Memory::Blocks`), with the same proof word for word. A block that goes keeps on
+  the card its weights and the stream before it, and its segments and products' outputs that another part reads; it
+  is counted for the witness as it is first made, then made again by the card's maker of blocks (`Blocks::again`)
+  where the domains' inputs are laid out, the boxes' values read, the products' operands bound, and the columns made
+  for the commitment, the batching and the openings. The setting needs GPT-2's template and the witness made by the
+  card's table, and refuses the rest. The switch `CARD_MEMORY=off|all|N` (`crates/tensor-host/src/card.rs`, off by
+  default) turns the memory of M38 on for `tensor card-prove` and `tensor card-session`; the line `card_memory` gives
+  each block's makings, `card_bufs` the engine's high mark under each pass, and each request of a session the start
+  and end of its tensor and SP1 proofs on the machine's clock. The guest program is M37's, unchanged, and so are `R`
+  and every proof's bytes.
+- **Why.** Holding fewer blocks lowers the card's peak where the request's cells are most of it: at 512 + 512 tokens
+  the census gives GPT-2 124M's engine 21.4 GB with 2 blocks held against 26.4 GB with every block (derived), and
+  Llama 3.1 8B with SP1's server beside, 148.2 GB with every block held and above an H200's 140,000 MiB, would need
+  fewer blocks held (projected).
+- **What was held** (on the laptop, the host's build of the card's passes, 0 GPU-hours). `crates/tensor-card`'s
+  tests: the proofs of the synthetic GPT-2 models and of GPT-2 124M's request of 16 + 16 tokens at a piece of 2^22,
+  with 2 blocks held and with 1, each equal word for word to the CPU prover's, each block that stays made once and none
+  made again for the witness's count; every block made again equal to the CPU's, cell for cell (`tests/witness.rs`);
+  the batching from the claims' tables equal to the CPU's on random columns at four holds (`tests/batching.rs`); the
+  setting refused for the rotated template and for a witness the card's table did not make. A session of one request
+  of a synthetic model at `all` and at 2 blocks with SP1's CPU prover: the tensor proofs and claims `card-prove`'s
+  with the switch off, both SP1 proofs accepted by `card-sp1-verify` (`crates/tensor-host/tests/session.rs`).
+- **What was counted.** The census at N (`tensor model-memory-form`) now counts what the engine holds as built: the blocks
+  before the N-th, the segments and outputs read across parts, one slot, a block made again, and each going block's
+  weights and stream (`research/runs/M38-census.md`, run again with a fourth section). On GPT-2 124M's request of
+  16 + 16 tokens with 2 blocks held its peak is 1.00706 of the engine's own count, 3,663,892,968 bytes, inside the
+  margin of 5 % stated before the count was measured; the engine made the 11 blocks that go again 87 times in all
+  (measured). At 512 + 512 tokens and a piece of 2^28 the engine's peak with 2 of GPT-2 124M's blocks held is 21.4 GB
+  (derived), where the first part's census gave 22.9 GB, counting each block that goes at its whole size. Llama 3.1
+  8B with SP1's server beside comes under the line of 132.1 GB with 25 of its 32 blocks held, 130.2 GB, where the
+  first part's census gave 24 blocks and 129.9 GB, and under 140,000 MiB with 31, 145.7 GB (projected: the card makes
+  GPT-2's blocks again only).
+- **Not known.** The setting's time and memory on a card; how often a block is made again at 512 + 512 tokens (on the
+  laptop, 6 to 8 times a block in every test). The run on a rented H200 (`scripts/m38-gpu.sh`, packed by
+  `scripts/m38-bundle.sh`) waits for the maintainer's decision: 0.78 GPU-hours (0.64 to 1.09), 0.50 if it stops at the card's check GPU-hours, projected
+  (`python3 -I model/m38_plan.py`).
+- **The documents.** `research/runs/M38-census.md` (run again, with a fourth section), `scripts/m38-census.sh`,
+  `model/m38_census.py` with `tests/stage4/test_m38_census.py`; `scripts/m38-gpu.sh`, `scripts/m38-bundle.sh`,
+  `tests/m20/test_m38.py`, `model/m38_plan.py` (in step 1 of `scripts/test-all.sh`); `docs/07-stage4-build-b.md`,
+  section 20; `CHANGELOG.md`, `BUILDING.md`, `crates/README.md`, `CLAUDE.md`. Llama 3.1 8B is Meta's model, released
+  under Meta's Llama 3.1 Community License Agreement; whoever runs `scripts/m30-setup.sh` is bound by it. No security
+  claim.

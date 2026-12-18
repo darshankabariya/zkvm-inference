@@ -1283,3 +1283,26 @@ M38's); `tensor-card/tests/classes.rs` (a class's values packed as they are, a v
 the witness, the operands bound on the card the CPU's, `R`'s copy and side table the weights file's bytes);
 `tensor-card/tests/rows.rs` (`R`'s rows by int8 products the encoded columns' symbols); `tensor-card/tests/witness.rs`;
 `tensor/model-prove/tests/widths.rs`. **No security claim.**
+
+## N blocks held, and the switch (milestone M38, second part)
+
+Milestone M38's second part lets the card's engine hold N of GPT-2's blocks at once and make each other block again
+where a pass reads it, with the same proof word for word (`docs/07-stage4-build-b.md`, section 20), and switches the
+memory of M38 on from the command line. It changes `tensor/model-prove` (a hook's arguments), `tensor-card` and
+`tensor-host`, and no verifier and no guest. No card has run it yet.
+
+| Where | What M38's second part added or changed |
+|---|---|
+| `tensor-card/src/engine.rs` | `Memory::Blocks(N)`: the blocks before the N-th stay, the others go one at a time through one slot; `Again` keeps, for each block that goes, its weights on the card (`LayerBufs`) and the stream before it, and the segments and products' outputs that another part reads; a block that goes is counted as it is first made, and made again (`visit`) where the domains' inputs are laid out, the boxes' values read, the products' operands bound, and the columns made for the commitment, the batching and the openings; `Makings` counts each block's makings and the passes that asked for them |
+| `tensor-card/src/witness.rs` | `Blocks::again`, a maker of blocks without the model, from a block's `LayerBufs` and the stream before it (`block_with`); `LayerBufs` public, with the products' shifts |
+| `tensor/model-prove/src/witness.rs` | `Counter::parts` takes `R`'s data and the tables, for an engine that counts a part as it makes it |
+| `tensor-host/src/card.rs` | `CARD_MEMORY=off|all|N` for `tensor card-prove` and `tensor card-session` (N: GPT-2's template, `CARD_WITNESS=card`, below the model's blocks; otherwise an error before any proof); the lines `card_memory` (each block's makings) and `card_bufs` (the engine's high mark under each pass); each session request's tensor and SP1 proofs' start and end on the machine's clock |
+| `tensor-host/src/memory.rs` | `tensor model-memory-form` at N counts as the engine holds: the blocks before the N-th, the segments and outputs read across parts, one slot, the block made again, and each going block's weights and stream (GPT-2's; the rotated template's projected) |
+
+Tests: `tensor-card/tests/engine.rs` (the setting at 2 blocks and at 1 on the synthetic models and on GPT-2 124M's
+request of 16 + 16 tokens, the CPU prover's proof word for word, each block that stays made once and each that goes
+again, none made again for the witness's count; the setting refused for the rotated template and for a witness the
+table did not make); `tensor-card/tests/witness.rs` (every block made again the CPU's, cell for cell);
+`tensor-card/tests/batching.rs` (the batching from the claims' tables the CPU's on random columns, at four holds);
+`tensor-host/tests/session.rs` (a session of a synthetic model at `all` and at 2 blocks with SP1's CPU prover, its
+tensor proofs `card-prove`'s with the switch off; ignored by default). **No security claim.**

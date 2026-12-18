@@ -34,9 +34,9 @@ use tensor_model_prove::product::{bind, box_values, prove_bound, prove_product, 
 use tensor_model_prove::prover::{collect, dense_of, indicator, side_rows, Counts, Tables};
 use intgpt2_model::Model as IntModel;
 use tensor_model::gpt2::Model;
-use tensor_model_prove::store::{elements, zeros, Reader, Store};
+use tensor_model_prove::store::{elements, zeros, Locator, Reader, Store};
 use tensor_model_prove::widths::{classes, misfit, Class, Classes};
-use tensor_model_prove::witness::{host_segments, owners, Counter, Made, Statement};
+use tensor_model_prove::witness::{host_segments, owners, Counter, Made, RData, Statement};
 use tensor_model_prove::zero::{Data, Input};
 use tensor_prove::merkle::{pair_tree, pair_tree_many, Many, Tree};
 use tensor_prove::poly::mle;
@@ -49,7 +49,7 @@ use tensor_verify::verifier::Claim;
 
 use crate::profile;
 use crate::trees::{checked, host_tree, Folded, Read, PIECE};
-use crate::witness::Blocks;
+use crate::witness::{Blocks, LayerBufs};
 use crate::{card_kind, CBind, CBox, CChunk, CCounts, CGather, CLIn, CPerm, CRun, CSeg, CZIn, Table, MAX_BOX_RUNS, MAX_MAP_RUNS};
 
 /// The most inputs of a domain, and leaves of an index, that `include/card/passes.cuh` holds.
@@ -575,6 +575,79 @@ pub enum Memory {
     /// Every value at its class by form (`tensor_model_prove::widths`), never by value, and every block of the
     /// request held at once.
     All,
+    /// As [`Memory::All`], with `N` of GPT-2's blocks in the table's memory at once (milestone M38's setting N): the
+    /// first N - 1 for the whole proof, and one slot that takes each other block in turn, made again by the table's
+    /// maker from the residual stream before it where a pass reads it. The embedding, the head, the exceptions and the
+    /// counts, and every segment one part reads of another (each block's last residual's two cells) stay. A block not
+    /// held is counted as it is first made. GPT-2's template only, with the witness made by the table
+    /// ([`CardEngine::witness_on_table`]); N of the blocks or more is [`Memory::All`].
+    Blocks(usize),
+}
+
+/// What the engine keeps under the setting N ([`Memory::Blocks`]) to make a block again where a pass reads it.
+struct Again {
+    /// Blocks held for the whole proof, the first `n - 1`; each other takes the slot in turn.
+    n: usize,
+    /// Each segment's part (`owners`: 0 the embedding, 1 + l block l, the last the head; none the exceptions' and the
+    /// counts'), each product's output's, each domain's.
+    owner: Vec<Option<usize>>,
+    y_owner: Vec<usize>,
+    dom_part: Vec<Option<usize>>,
+    /// The segments and outputs that stay from their first making to the end though their block goes: those another
+    /// part's domain or product reads.
+    kept: Vec<bool>,
+    y_kept: Vec<bool>,
+    /// The statement made again from its sizes, LayerNorm's epsilon and the tables of exp and GELU, for the maker.
+    tm: Model,
+    eps: i64,
+    exp: Vec<i32>,
+    gelu: Vec<i32>,
+    /// Each block that is made again: its weights and the residual stream before it, in the table's memory.
+    layers: Vec<Option<LayerBufs>>,
+    streams: Vec<Option<Buf>>,
+    /// The block in the slot now, by its part.
+    slot: Option<usize>,
+    /// Domains counted as their block was first made, and what those counts found wrong, for [`Counter::count`].
+    early: Vec<bool>,
+    problems: Vec<String>,
+}
+
+impl Again {
+    /// Whether part `k` is a block that takes the slot.
+    fn goes(&self, k: usize) -> bool {
+        k >= self.n && k + 1 < self.owner_parts()
+    }
+
+    fn owner_parts(&self) -> usize {
+        self.tm.sizes.n_layer + 2
+    }
+
+    /// Whether segment `s` is in the table's memory now.
+    fn holds(&self, s: usize) -> bool {
+        match self.owner[s] {
+            None => true,
+            Some(k) => self.kept[s] || !self.goes(k) || self.slot == Some(k),
+        }
+    }
+
+    fn holds_y(&self, p: usize) -> bool {
+        let k = self.y_owner[p];
+        self.y_kept[p] || !self.goes(k) || self.slot == Some(k)
+    }
+}
+
+/// The makings of each block under the setting N and the passes that asked for them, of the last request: for the
+/// record.
+#[derive(Clone, Debug, Default)]
+pub struct Makings {
+    /// Each block's makings, the first included.
+    pub blocks: Vec<usize>,
+    /// The makings again by the scope of `profile::SCOPES` that asked for them: the scope set when each was made,
+    /// which another thread's prover changes (a run proves one request at a time; the tests of a process run at once).
+    pub by_scope: [usize; profile::SCOPES.len()],
+    /// The makings again while the engine counted a domain's uses for the witness: none, as a block that goes is
+    /// counted as it is first made. The engine's own, whatever the other threads do.
+    pub counting: usize,
 }
 
 /// The passes of [`Engine`] made of a table's functions.
@@ -616,6 +689,11 @@ pub struct CardEngine {
     misfit: Option<String>,
     /// `R`'s layout in its copy, once made (milestone M38, [`CardEngine::r_copy`]).
     r: Option<RCopy>,
+    /// What the setting N keeps to make a block again ([`Memory::Blocks`]), and the makings of the last request.
+    again: Option<Again>,
+    makings: Makings,
+    /// Whether the engine lays a domain's inputs out to count its uses (the makings' `counting`).
+    counting: bool,
 }
 
 /// The scopes of `profile::SCOPES`.
@@ -725,6 +803,9 @@ impl CardEngine {
             classes: None,
             misfit: None,
             r: None,
+            again: None,
+            makings: Makings::default(),
+            counting: false,
         }
     }
 
@@ -735,8 +816,14 @@ impl CardEngine {
     /// and no value is cut short. The proof is the same word for word.
     pub fn memory(mut self, m: Memory) -> Self {
         assert!(m == Memory::Off || self.lay == Lay::Card, "the engine holds by form the cells it lays out");
+        assert!(!matches!(m, Memory::Blocks(0)), "the setting N holds one block or more");
         self.memory = m;
         self
+    }
+
+    /// The makings of each block under the setting N, of the last request ([`Memory::Blocks`]).
+    pub fn makings(&self) -> &Makings {
+        &self.makings
     }
 
     /// How the engine holds the request's values.
@@ -775,8 +862,11 @@ impl CardEngine {
         self.made
     }
 
-    /// Every part of the witness ([`Counter::parts`]).
-    fn make_parts(&mut self, im: &IntModel, tm: &Model, tokens: &[u32], reply: &[u32]) -> Result<Made, String> {
+    /// Every part of the witness ([`Counter::parts`]). Under the setting N ([`Memory::Blocks`]) each block that does
+    /// not stay is counted as soon as it is made, then goes when the next one comes; its weights and the residual
+    /// stream before it stay, to make it again.
+    #[allow(clippy::too_many_arguments)]
+    fn make_parts(&mut self, im: &IntModel, tm: &Model, tokens: &[u32], reply: &[u32], rd: &RData, tables: &Tables) -> Result<Made, String> {
         let t = self.t;
         let circ = &tm.circuit;
         let lens: Vec<usize> = circ.segs.iter().map(|g| 1usize << g.log).collect();
@@ -791,48 +881,125 @@ impl CardEngine {
             Some(c) => Blocks::new(t, tm, im).by_form(c),
             None => Blocks::new(t, tm, im),
         };
-        let mut times = Vec::with_capacity(blocks.parts());
+        let parts = blocks.parts();
+        // The setting N: what stays and what goes is fixed before the first part; the cells' table is the engine's
+        // from the start, each part's segments put in it as they come, so that a block is counted as it is made.
+        let mut again = match self.memory {
+            Memory::Blocks(n) if n < tm.sizes.n_layer => Some(Self::plan(tm, im, n)),
+            _ => None,
+        };
+        if again.is_some() {
+            self.classes = form.clone();
+            self.cells[Which::Request as usize] = Some(Cells::of_owned(t, lens.iter().map(|_| Self::gone(t)).collect(), lens.clone()));
+            self.ys = ylens.iter().map(|_| Self::gone(t)).collect();
+            self.made = true;
+            self.makings = Makings { blocks: vec![0; tm.sizes.n_layer], ..Makings::default() };
+        }
+        let locs: Vec<Locator> = circ.ccols.iter().map(Locator::new).collect();
+        let (wr, pubs) = (rd.reader(), Publics { input: tokens, reply });
+        let mut counts = Counts::new(tm.gelu_log(), tm.exp_log());
+        let ystore = Store::absent(&ylens);
+        let mut times = Vec::with_capacity(parts);
         let (mut x, mut logits) = (None, Vec::new());
         let mut copied = Duration::ZERO;
-        for k in 0..blocks.parts() {
+        for k in 0..parts {
             let t0 = Instant::now();
-            let part = match &x {
+            let goes = again.as_ref().is_some_and(|a| a.goes(k));
+            if goes {
+                // The block before goes from the slot (its segments that stay stay).
+                let a = again.as_mut().expect("the setting N");
+                Self::leave(t, a, self.cells[Which::Request as usize].as_mut().expect("the cells' table"), &mut self.ys);
+            }
+            let part = match x.take() {
                 None => {
                     let (part, next) = blocks.embedding(tokens)?;
                     x = Some(next);
                     part
                 }
-                Some(stream) if k + 1 < blocks.parts() => {
-                    let (part, next) = blocks.block(k - 1, stream)?;
+                Some(stream) if k + 1 < parts => {
+                    let w = blocks.layer(k - 1);
+                    let (part, next) = blocks.block_with(k - 1, &w, &stream)?;
+                    if goes {
+                        let a = again.as_mut().expect("the setting N");
+                        a.layers[k - 1] = Some(w);
+                        a.streams[k - 1] = Some(stream);
+                    }
                     x = Some(next);
                     part
                 }
                 Some(stream) => {
-                    let (part, l) = blocks.head(stream, reply)?;
+                    let (part, l) = blocks.head(&stream, reply)?;
                     logits = l;
                     part
                 }
             };
             let t1 = Instant::now();
-            for (s, c) in part.cells {
-                if here[s] {
-                    cells.put(s, c.values(lens[s]));
+            if let Some(a) = again.as_mut() {
+                for (s, c) in part.cells {
+                    if here[s] {
+                        cells.put(s, c.values(lens[s]));
+                    }
+                    assert_eq!(a.owner[s], Some(k), "a segment written by its part");
+                    Self::put(self.cells[Which::Request as usize].as_mut().expect("the cells' table"), s, c);
                 }
-                assert!(own[s].replace(c).is_none(), "a segment written by two parts");
-            }
-            for (p, c) in part.ys {
-                if let Some(cl) = form.as_ref() {
-                    assert_eq!(c.code(), cl.ys[p].code(), "{}: made at its class", cl.y_name(p));
+                for (p, c) in part.ys {
+                    if let Some(cl) = form.as_ref() {
+                        assert_eq!(c.code(), cl.ys[p].code(), "{}: made at its class", cl.y_name(p));
+                    }
+                    assert_eq!(a.y_owner[p], k, "a product's output made by its part");
+                    self.ys[p] = c;
                 }
-                assert!(ys[p].replace(c).is_none(), "a product's output made by two parts");
+                self.cells[Which::Request as usize].as_mut().expect("the cells' table").refresh(t);
+                if goes {
+                    a.slot = Some(k);
+                }
+                if (1..parts - 1).contains(&k) {
+                    self.makings.blocks[k - 1] += 1;
+                }
+            } else {
+                for (s, c) in part.cells {
+                    if here[s] {
+                        cells.put(s, c.values(lens[s]));
+                    }
+                    assert!(own[s].replace(c).is_none(), "a segment written by two parts");
+                }
+                for (p, c) in part.ys {
+                    if let Some(cl) = form.as_ref() {
+                        assert_eq!(c.code(), cl.ys[p].code(), "{}: made at its class", cl.y_name(p));
+                    }
+                    assert!(ys[p].replace(c).is_none(), "a product's output made by two parts");
+                }
             }
             copied += t1.elapsed();
+            if goes {
+                // The block's uses, counted now: its domains read its own segments and those that stay.
+                self.again = again.take();
+                let cr = Reader::store(&cells, &locs);
+                let doms: Vec<usize> = (0..circ.domains.len()).filter(|&d| self.again.as_ref().is_some_and(|a| a.dom_part[d] == Some(k))).collect();
+                for d in doms {
+                    self.count(circ, d, &cr, &wr, &ystore, &pubs, tables, &mut counts);
+                    self.again.as_mut().expect("the setting N").early[d] = true;
+                }
+                again = self.again.take();
+            }
             times.push(t0.elapsed());
         }
         self.host.push(("witness: cells to the host", copied));
         // The segments of no part are the exceptions' and the counts': zero until `finish` writes them.
-        let owner = owners(tm, blocks.parts());
+        let owner = owners(tm, parts);
         drop(blocks);
+        if let Some(mut a) = again {
+            let table = self.cells[Which::Request as usize].as_mut().expect("the cells' table");
+            for s in (0..lens.len()).filter(|&s| owner[s].is_none()) {
+                cells.put(s, zeros(lens[s]));
+                let cl = form.as_ref().expect("the classes by form");
+                Self::put(table, s, Self::hold_as(t, cells.seg(s), cl.segs[s]).expect("zeros are of every class"));
+            }
+            table.refresh(t);
+            a.problems.append(&mut counts.problems);
+            self.again = Some(a);
+            return Ok(Made { cells, ys: ystore, logits, times });
+        }
         let own: Vec<Col> = own
             .into_iter()
             .enumerate()
@@ -852,6 +1019,166 @@ impl CardEngine {
         self.ys = ys.into_iter().map(|y| y.expect("every product's output is made")).collect();
         self.made = true;
         Ok(Made { cells, ys: Store::absent(&ylens), logits, times })
+    }
+
+    /// What the setting N with `n` blocks held keeps of the statement `tm` ([`Again`]): each segment's, output's and
+    /// domain's part, and the segments and outputs read across parts, which stay.
+    fn plan(tm: &Model, im: &IntModel, n: usize) -> Again {
+        let circ = &tm.circuit;
+        let parts = tm.sizes.n_layer + 2;
+        let owner = owners(tm, parts);
+        let dom_part: Vec<Option<usize>> = (0..circ.domains.len())
+            .map(|d| {
+                if d == tm.at.exc {
+                    None
+                } else if d == tm.at.emb_row || d == tm.at.embed {
+                    Some(0)
+                } else if let Some(l) = tm.at.blocks.iter().position(|b| b.contains(&d)) {
+                    Some(1 + l)
+                } else {
+                    Some(parts - 1)
+                }
+            })
+            .collect();
+        let y_owner: Vec<usize> = circ.products.iter().map(|p| dom_part[p.dom].expect("a product's output is of a part")).collect();
+        let (mut kept, mut y_kept) = (vec![false; circ.segs.len()], vec![false; circ.products.len()]);
+        let read = |c: usize, home: usize, kept: &mut Vec<bool>| {
+            for b in &circ.ccols[c].boxes {
+                if owner[b.seg].is_some_and(|o| o != home) {
+                    kept[b.seg] = true;
+                }
+            }
+        };
+        for (d, dom) in circ.domains.iter().enumerate() {
+            let Some(home) = dom_part[d] else { continue };
+            for src in &dom.inputs {
+                match src {
+                    Src::C(c, _) => read(*c, home, &mut kept),
+                    Src::Y(p) if y_owner[*p] != home => y_kept[*p] = true,
+                    _ => {}
+                }
+            }
+        }
+        for (p, prod) in circ.products.iter().enumerate() {
+            for o in [&prod.a, &prod.b] {
+                if let Opd::Cols { parts: ps, .. } = o {
+                    for &(r, _) in ps {
+                        if let Ref::C(c) = r {
+                            read(c, y_owner[p], &mut kept);
+                        }
+                    }
+                }
+            }
+        }
+        let l = tm.sizes.n_layer;
+        Again {
+            n,
+            owner,
+            y_owner,
+            dom_part,
+            kept,
+            y_kept,
+            tm: tensor_model::gpt2::model(tm.sizes, tm.dims),
+            eps: im.w.cfg.ln_eps,
+            exp: im.w.exp.clone(),
+            gelu: im.w.gelu.clone(),
+            layers: (0..l).map(|_| None).collect(),
+            streams: (0..l).map(|_| None).collect(),
+            slot: None,
+            early: vec![false; circ.domains.len()],
+            problems: Vec::new(),
+        }
+    }
+
+    /// What a segment or an output not in the table's memory points at: one word, never read.
+    fn gone(t: &'static Table) -> Col {
+        Col { buf: Buf::new(t, 1), es: 8 }
+    }
+
+    /// Segment `s` of `cells`, a piece a segment, now `c` (the table of pieces is made again by `refresh`).
+    fn put(cells: &mut Cells, s: usize, c: Col) {
+        cells.chunk[s] = (c.buf.p as *const c_void, c.es);
+        cells.own[s] = c;
+    }
+
+    /// The block in the slot goes: every segment and output of it but those that stay.
+    fn leave(t: &'static Table, a: &mut Again, cells: &mut Cells, ys: &mut [Col]) {
+        let Some(k) = a.slot.take() else { return };
+        for s in (0..a.owner.len()).filter(|&s| a.owner[s] == Some(k) && !a.kept[s]) {
+            Self::put(cells, s, Self::gone(t));
+        }
+        if !ys.is_empty() {
+            for p in (0..a.y_owner.len()).filter(|&p| a.y_owner[p] == k && !a.y_kept[p]) {
+                ys[p] = Self::gone(t);
+            }
+        }
+    }
+
+    /// Under the setting N: part `k` in the table's memory. A block that does not stay takes the slot, made again by
+    /// the table's maker from the residual stream before it: the same cells as its first making (tests/witness.rs).
+    fn visit(&mut self, k: usize) {
+        let t = self.t;
+        let Some(a) = self.again.as_mut() else { return };
+        if !a.goes(k) || a.slot == Some(k) {
+            return;
+        }
+        let Some(cells) = self.cells[Which::Request as usize].as_mut() else { return };
+        Self::leave(t, a, cells, &mut self.ys);
+        let a = self.again.as_ref().expect("the setting N");
+        let l = k - 1;
+        let blocks = Blocks::again(t, &a.tm, a.eps, &a.exp, &a.gelu);
+        let blocks = match self.classes.as_ref() {
+            Some(c) => blocks.by_form(c),
+            None => blocks,
+        };
+        let w = a.layers[l].as_ref().expect("the weights of a block that goes");
+        let x = a.streams[l].as_ref().expect("the stream before a block that goes");
+        let (part, _next) = blocks.block_with(l, w, x).unwrap_or_else(|why| panic!("block {l} made again: {why}"));
+        drop(blocks);
+        let a = self.again.as_mut().expect("the setting N");
+        let cells = self.cells[Which::Request as usize].as_mut().expect("the cells' table");
+        for (s, c) in part.cells {
+            if !a.kept[s] {
+                Self::put(cells, s, c);
+            }
+        }
+        if !self.ys.is_empty() {
+            for (p, c) in part.ys {
+                if !a.y_kept[p] {
+                    self.ys[p] = c;
+                }
+            }
+        }
+        cells.refresh(t);
+        a.slot = Some(k);
+        self.makings.blocks[l] += 1;
+        self.makings.by_scope[profile::scope_now()] += 1;
+        self.makings.counting += usize::from(self.counting);
+    }
+
+    /// Under the setting N: the parts of the segments `segs` in the table's memory, one at most of them a block that
+    /// goes.
+    fn visit_segs(&mut self, segs: impl Iterator<Item = usize>) {
+        let Some(a) = self.again.as_ref() else { return };
+        let mut want: Option<usize> = None;
+        for s in segs {
+            if let Some(k) = a.owner[s].filter(|&k| !a.kept[s] && a.goes(k)) {
+                assert!(want.is_none_or(|w| w == k), "a pass reads two blocks that go at once: blocks {} and {}", want.unwrap_or(0) - 1, k - 1);
+                want = Some(k);
+            }
+        }
+        if let Some(k) = want {
+            self.visit(k);
+        }
+    }
+
+    /// Under the setting N: every segment of `segs` is in the table's memory.
+    fn held_now(&self, segs: impl Iterator<Item = usize>, what: &str) {
+        if let Some(a) = self.again.as_ref() {
+            for s in segs {
+                assert!(a.holds(s), "{what}: segment {s} read where its block is not in the table's memory");
+            }
+        }
     }
 
     fn lap(&mut self, name: &'static str, from: Instant) {
@@ -1021,12 +1348,16 @@ impl CardEngine {
     /// Column `c` of `which` made again from what the table holds (milestone M38): R's from its copy and side table
     /// ([`CardEngine::r_column`]), the request's from the pieces of its segments (commit.rs, `Segments::col`); 2^h
     /// words.
-    fn column(&self, which: Which, src: &impl Columns, c: usize) -> Buf {
+    fn column(&mut self, which: Which, src: &impl Columns, c: usize) -> Buf {
         if matches!(which, Which::Weights) {
             return self.r_column(c);
         }
         let t = self.t;
         let h = src.h();
+        // The setting N (milestone M38): a column's segments are of one part (the request's layout, M37).
+        let pieces = src.pieces(c).expect("a column's pieces");
+        self.visit_segs(pieces.iter().map(|p| p.0));
+        self.held_now(pieces.iter().map(|p| p.0), "a column");
         let cells = self.cells[which as usize].as_ref().expect("the segments held");
         let mut wide = Buf::new(t, 1usize << h);
         // SAFETY: the column's 2^h words; each piece lies inside it and inside its segment.
@@ -1133,6 +1464,22 @@ impl CardEngine {
         let t = self.t;
         let dom = &circ.domains[d];
         let card = self.lay == Lay::Card;
+        // The setting N (milestone M38): the domain's block in the table's memory, made again if it went.
+        if let Some(k) = self.again.as_ref().and_then(|a| a.dom_part[d]) {
+            self.visit(k);
+            let segs = dom.inputs.iter().zip(need).filter(|(_, &nd)| nd).flat_map(|(s, _)| match s {
+                Src::C(c, _) => circ.ccols[*c].boxes.iter().map(|b| b.seg).collect::<Vec<usize>>(),
+                _ => Vec::new(),
+            });
+            self.held_now(segs, &dom.name);
+            if let Some(a) = self.again.as_ref() {
+                for (s, _) in dom.inputs.iter().zip(need).filter(|(_, &nd)| nd) {
+                    if let Src::Y(p) = s {
+                        assert!(self.ys.is_empty() || a.holds_y(*p), "{}: product {p}'s output read where its block is not in the table's memory", dom.name);
+                    }
+                }
+            }
+        }
         if card && dom.inputs.iter().zip(need).any(|(s, &nd)| nd && matches!(s, Src::W(..))) {
             self.weights_cells(circ, wr, circ.wsegs.len(), names[1]);
         }
@@ -1203,6 +1550,9 @@ impl CardEngine {
         let Some(cells) = self.cells[which as usize].as_ref().filter(|_| self.lay == Lay::Card) else {
             return box_values(col, boxes, x, rd);
         };
+        if matches!(which, Which::Request) {
+            self.held_now(boxes.iter().map(|&b| col.boxes[b].seg), "a box's value");
+        }
         boxes
             .iter()
             .map(|&b| {
@@ -1238,6 +1588,10 @@ impl CardEngine {
         let xruns = runs_of_bits(&bits.xs).expect("the summed and shared variables' runs within the pass's");
         let oruns = runs_of_bits(&bits.os).expect("the output slots' runs within the pass's");
         let mut acc = Buf::ext(t, n, Gl2::from_base(Gl::from_i64(*offset)));
+        // The setting N (milestone M38): the operand's block in the table's memory, made again if it went.
+        let segs: Vec<usize> = parts.iter().filter(|(r, _)| matches!(r, Ref::C(_))).flat_map(|&(r, _)| circ.col(r).boxes.iter().map(|b| b.seg)).collect();
+        self.visit_segs(segs.iter().copied());
+        self.held_now(segs.into_iter(), "a product's operand");
         if parts.iter().any(|(r, _)| matches!(r, Ref::W(_))) {
             self.weights_cells(circ, wr, circ.wsegs.len(), "R to the card");
         }
@@ -1283,7 +1637,7 @@ impl CardEngine {
     fn form(&self) -> Option<&Classes> {
         match self.memory {
             Memory::Off => None,
-            Memory::All => Some(self.classes.as_ref().expect("an engine that holds values by form is given the statement first (`Counter::statement`)")),
+            Memory::All | Memory::Blocks(_) => Some(self.classes.as_ref().expect("an engine that holds values by form is given the statement first (`Counter::statement`)")),
         }
     }
 
@@ -1367,7 +1721,7 @@ impl CardEngine {
     /// (`fold_high`), and eq at its first j coordinates times its power of lambda. The claims on shorter segments: each
     /// aligned block of 2^j entries of a column that holds one, and their weights in it. A round's sums are then
     /// commit.rs's, summed in another order. Returns the tables, the weights and the units.
-    fn claim_tables(&self, which: Which, src: &impl Columns, by_col: &[Vec<SegClaims>], h: u32, j: u32) -> (Buf, Buf, usize) {
+    fn claim_tables(&mut self, which: Which, src: &impl Columns, by_col: &[Vec<SegClaims>], h: u32, j: u32) -> (Buf, Buf, usize) {
         let t = self.t;
         let per = 1usize << j;
         let units: usize = by_col
@@ -1640,7 +1994,7 @@ impl Engine for CardEngine {
         // Milestone M38: the segments stay, at their classes, for every pass after this one, and each column goes once
         // it is encoded: the batching and the opening make it again.
         let keep = from_segments && self.memory != Memory::Off;
-        let mut segments = if from_segments { self.cells[which as usize].take() } else { None };
+        let mut segments = if from_segments && !keep { self.cells[which as usize].take() } else { None };
         assert!(cols >= 1 && cols << h <= 1usize << n, "a vector of its columns' sizes");
         let size = 2usize << h;
         let states = Buf::new(t, 4 * size);
@@ -1652,7 +2006,10 @@ impl Engine for CardEngine {
         while c < cols {
             let g = (cols - c).min(8);
             for (k, cw) in cws.iter_mut().enumerate().take(g) {
-                let hc = if let Some(cells) = segments.as_mut() {
+                let hc = if keep {
+                    // Made from the segments, which stay (under the setting N a block that went is made again).
+                    Col::of_words8(self.column(which, src, c + k))
+                } else if let Some(cells) = segments.as_mut() {
                     let mut wide = Buf::new(t, 1usize << h);
                     // SAFETY: the column's 2^h words; each piece lies inside it and inside its segment.
                     unsafe {
@@ -1663,16 +2020,12 @@ impl Engine for CardEngine {
                                 (t.widen)(wide.wm().add(to), p, es, take as u64);
                                 to += take;
                             }
-                            if !keep && from + len == cells.lens[s] {
+                            if from + len == cells.lens[s] {
                                 cells.own[s] = Col { buf: Buf::new(t, 1), es: 8 };
                             }
                         }
                     }
-                    if keep {
-                        Col::of_words8(wide)
-                    } else {
-                        Col::narrowed(t, wide, 1usize << h)
-                    }
+                    Col::narrowed(t, wide, 1usize << h)
                 } else {
                     let t0 = Instant::now();
                     let col = src.col(c + k);
@@ -1694,9 +2047,7 @@ impl Engine for CardEngine {
             c += g;
         }
         drop(cws);
-        if keep {
-            self.cells[which as usize] = segments;
-        } else {
+        if !keep {
             // The card reads a domain's inputs from the columns from here on.
             drop(segments);
             self.cells[which as usize] = None;
@@ -1841,6 +2192,9 @@ impl Engine for CardEngine {
 
     fn box_values(&mut self, which: Which, col: &Column, boxes: &[usize], x: &[Gl2], rd: &Reader) -> Vec<Gl2> {
         profile::scope(S_ZERO);
+        if matches!(which, Which::Request) {
+            self.visit_segs(boxes.iter().map(|&b| col.boxes[b].seg));
+        }
         self.values_of_boxes(which, col, boxes, x, rd)
     }
 
@@ -2146,8 +2500,11 @@ impl Engine for CardEngine {
             }
         }
         drop(cw);
-        // The cells' pieces are the columns, which go here.
+        // The cells' pieces are the columns, which go here; under the setting N, what it kept to make a block again.
         self.cells[which as usize] = None;
+        if matches!(which, Which::Request) {
+            self.again = None;
+        }
         self.held[which as usize] = Vec::new();
         // What the queries read of the codewords kept in the table's memory: layer after layer, query after query.
         let t0 = Instant::now();
@@ -2238,20 +2595,29 @@ impl Counter for CardEngine {
         if self.memory != Memory::Off {
             self.classes = Some(classes(tm));
         }
+        // The setting N makes GPT-2's blocks again with the table's maker: a witness the engine did not make is one it
+        // cannot make again, but where it gave its own back (`refused`), which the CPU's then says the reason of.
+        if matches!(self.memory, Memory::Blocks(_)) && self.lay == Lay::Card {
+            assert!(
+                self.made || self.refused.is_some(),
+                "the setting N (CARD_MEMORY=N) makes blocks again with the table's maker: GPT-2's template only, with its witness made by the table (CARD_WITNESS=card)"
+            );
+        }
     }
 
-    fn parts(&mut self, im: &IntModel, tm: &Model, tokens: &[u32], reply: &[u32]) -> Option<Result<Made, String>> {
+    fn parts(&mut self, im: &IntModel, tm: &Model, tokens: &[u32], reply: &[u32], rd: &RData, tables: &Tables) -> Option<Result<Made, String>> {
         if !self.blocks {
             return None;
         }
         profile::scope(S_WITNESS);
-        Some(self.make_parts(im, tm, tokens, reply))
+        Some(self.make_parts(im, tm, tokens, reply, rd, tables))
     }
 
     fn refused(&mut self, why: String) {
         self.made = false;
         self.ys.clear();
         self.cells[Which::Request as usize] = None;
+        self.again = None;
         self.refused = Some(why);
     }
 
@@ -2299,6 +2665,13 @@ impl Counter for CardEngine {
         if let Some(why) = self.misfit.take() {
             counts.problems.push(why);
         }
+        // The setting N (milestone M38): a domain of a block that goes was counted as the block was first made.
+        if let Some(a) = self.again.as_mut() {
+            counts.problems.append(&mut a.problems);
+            if a.early[d] {
+                return;
+            }
+        }
         if self.lay != Lay::Card || self.cells[Which::Request as usize].is_none() {
             return collect(circ, d, cr, wr, y, pubs, tables, counts);
         }
@@ -2307,7 +2680,9 @@ impl Counter for CardEngine {
         self.count_bufs(tables, counts);
         let dom = &circ.domains[d];
         let need = vec![true; dom.inputs.len()];
+        self.counting = true;
         let (inputs, ins, _) = self.lay_out(circ, d, cr, wr, y, pubs, &need, ["witness: inputs laid out", "witness: inputs to the card"]);
+        self.counting = false;
         assert!(inputs.len() <= MAX_IN, "a domain the card's passes hold");
         let cl: Vec<CLIn> = inputs.iter().map(|i| CLIn { lo: i.lo, hi: i.hi, base: i.buf.w() }).collect();
         let ci: Option<CLIn> = ins.as_ref().map(|i| CLIn { lo: i.lo, hi: i.hi, base: i.buf.w() });

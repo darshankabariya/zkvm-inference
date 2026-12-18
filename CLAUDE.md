@@ -201,7 +201,7 @@ program's; so are M32's proofs, of M30's program, which verify at commit `61a87b
   card's, under the feature `cuda`) to it, and step 4 of `scripts/m20-gpu.sh` holds the card's before any time is
   taken. A change to the prover's passes is made in both. What goes to a rented machine for items 14 and 15 is listed
   in `scripts/m20-paths.sh`, held to the run by `tests/m20/test_scripts.py`. After a change to that kit
-  (`crates/tensor-card`, `scripts/m20-*.sh`, `scripts/m32-gpu.sh`, `scripts/m34-gpu.sh`, `scripts/m36-*.sh`, `scripts/serve-ladder.py`, `model/m20_card.py`, `model/m22_card.py`, `model/m23_card.py`, `model/m25_h200.py`, `model/m26_card.py`, `model/m27_card.py`, `model/m32_plan.py`, `model/m32_h200.py`, `model/m34_h200.py`) run
+  (`crates/tensor-card`, `scripts/m20-*.sh`, `scripts/m32-gpu.sh`, `scripts/m34-gpu.sh`, `scripts/m36-*.sh`, `scripts/m38-gpu.sh`, `scripts/m38-bundle.sh`, `scripts/serve-ladder.py`, `model/m20_card.py`, `model/m22_card.py`, `model/m23_card.py`, `model/m25_h200.py`, `model/m26_card.py`, `model/m27_card.py`, `model/m32_plan.py`, `model/m32_h200.py`, `model/m34_h200.py`, `model/m38_plan.py`) run
   `scripts/m20-local.sh`.
 - The card's table (`crates/tensor-card/cuda/card.cu`) keeps scratch memory for one caller: every function of it
   takes the lock `ONE_CALLER` for its whole call, and on a card the tests of `tests/engine.rs` take turns (`turn`).
@@ -213,8 +213,11 @@ program's; so are M32's proofs, of M30's program, which verify at commit `61a87b
   together, cell for cell. The permutation's constants come from SP1's crate at run time (`sp1_perm`): write none down.
 - Since M38's first part (18 Dec 2026) the engine can also hold every cell at its class by form
   (`crates/tensor/model-prove/src/widths.rs`), `R` as its int8 entries and a side table, and make the request's
-  columns again where they are read (`Memory::All`); nothing switches it on yet, and `tests/engine.rs` holds its proofs
-  to the CPU prover's. A value outside its class is an error that names its kind and column, never a truncation. New
+  columns again where they are read (`Memory::All`); since its second part, N of GPT-2's blocks held at once and the
+  others made again by the card where a pass reads them (`Memory::Blocks`, with `CARD_WITNESS=card`), each block's
+  makings counted (`Makings`). `CARD_MEMORY=all` or `CARD_MEMORY=N` switches them on (`crates/tensor-host/src/card.rs`),
+  off by default, and `tests/engine.rs` holds their proofs to the CPU prover's; `tests/witness.rs` holds a block made
+  again to the CPU's, cell for cell. A value outside its class is an error that names its kind and column, never a truncation. New
   buffers are the engine's `Buf`s, so that `bufs_peak` counts them; `tensor model-memory-form` counts them from a
   description (`research/runs/M38-census.md`, `model/m38_census.py`), and a change to what the engine holds is made
   there too.

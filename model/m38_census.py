@@ -18,6 +18,9 @@ Run: python3 -I model/m38_census.py [LOG]        LOG: default research/runs/M38-
    SP1's server beside it, each from the records (below), set against LIMIT and against LINE, a tenth below it.
 3. Llama 3.1 8B: for each line and each way, if its card's peak with every block held is above the line, the most
    blocks held (of those the log counts) whose peak is under it.
+4. The setting N (M38's second part): the census of GPT-2 124M's request of 16 + 16 tokens with 2 blocks held (the
+   log's section 4) against the engine's own count of that way (section 2), within the same MARGIN, stated on 18 Dec
+   2026 before that count was measured.
 
 The card's other users, derived from measured figures of the records, each taken at the largest the records give:
 - the process's own beyond the engine's buffers: in M32's three full requests of 512 + 512 tokens on one H200
@@ -32,9 +35,9 @@ LIMIT (140,000 MiB of the H200's 143,771 MiB as nvidia-smi gave it in research/r
 below LIMIT) are the plan's lines, assumed: no card has run out of memory at either.
 
 Grades (README.md): the census's lines are derived (by `tensor model-memory-form`, from the statement: no witness, no
-weights); a setting of N blocks is projected (a later step builds it); the engine's own count, the records' samples and
-peaks are measured; every sum, ratio and peak of the card here is derived, and projected where it holds a setting of N
-blocks. No security claim. Gemma 3 270M is Google's model, released under the Gemma Terms of Use
+weights); a setting of N blocks is GPT-2 124M's as the engine holds it since M38's second part, and projected for
+Llama 3.1 8B, whose blocks the card does not make again; the engine's own count, the records' samples and peaks are
+measured; every sum, ratio and peak of the card here is derived, and projected where it holds a setting of N blocks. No security claim. Gemma 3 270M is Google's model, released under the Gemma Terms of Use
 (https://ai.google.dev/gemma/terms); Llama 3.2 1B and Llama 3.1 8B are Meta's models, released under Meta's Llama 3.2
 and Llama 3.1 Community License Agreements; whoever runs scripts/m10-setup.sh or scripts/m30-setup.sh is bound by them.
 """
@@ -54,6 +57,7 @@ LIMIT = 140_000 * MIB             # bytes: the plan's line on an H200 (assumed)
 LINE = LIMIT * 9 // 10            # bytes: a tenth below it (assumed)
 M38_WAY = "the card's layout, count, trees and witness, the memory of M38"
 M36_WAY = "the card's layout, count, trees and witness"
+N_WAY = "the card's layout, count, trees and witness, the memory of M38 with 2 blocks held"
 # The census's phases, and the scopes of the engine's count that hold each (crates/tensor-card/src/profile.rs).
 GROUPS = [
     (["witness"], ["witness"]),
@@ -118,7 +122,7 @@ def parse(path):
                 continue
             if sec is not None:
                 out[sec][part].append(line)
-    for k in (1, 2, 3):
+    for k in (1, 2, 3, 4):
         if k not in out:
             refuse(path, f"no section '## {k}.'")
     return out
@@ -153,7 +157,7 @@ def count(path, lines):
             out.setdefault(m.group(3), [None, {}])[1][m.group(2)] = int(m.group(1))
     if not any(l.startswith("test result: ok. 1 passed") for l in lines):
         refuse(path, "section 2: the engine's count did not pass")
-    for way in (M36_WAY, M38_WAY):
+    for way in (M36_WAY, M38_WAY, N_WAY):
         if way not in out or out[way][0] is None or not out[way][1]:
             refuse(path, f"section 2: no count of the way '{way}'")
     return {k: tuple(v) for k, v in out.items()}
@@ -204,8 +208,17 @@ def check(path, rec):
         if phases != ["witness"]:
             far = max(far, abs(mine / theirs - 1))
         groups.append((phases, names, mine, theirs))
+    c2 = census(path, rec[4][""], "section 4")
+    if (c2["census"]["T"], c2["census"]["R"], c2["census"]["piece"], c2["census"]["setting"]) != ("32", "16", "22", "2"):
+        refuse(path, "section 4: not GPT-2's request of 16 + 16 tokens at 2^22, 2 blocks held")
+    if (c2["census"]["witness"], c2["census"]["trees"]) != ("card", "card"):
+        refuse(path, "section 4: not the way the count measures (the trees and the witness the table's)")
+    ratio2 = c2["peak"] / n[N_WAY][0]
+    if abs(ratio2 - 1) > MARGIN:
+        refuse(path, f"section 4: the census's peak {c2['peak']:,d} B is {ratio2:.4f} of the count's {n[N_WAY][0]:,d} B, "
+                     f"outside {MARGIN:.0%}")
     return {"census": c, "count": n, "ratio": ratio, "groups": groups, "far": far,
-            "m36": n[M36_WAY][0], "m38": peak}
+            "m36": n[M36_WAY][0], "m38": peak, "n_census": c2, "n_count": n[N_WAY][0], "n_ratio": ratio2}
 
 
 def models(path, rec):
@@ -284,6 +297,12 @@ def report(f):
     print(f"  M36's way on the same request: {k['m36']:,d} B (measured); M38's holds {k['m38'] / k['m36']:.3f} of it "
           "(derived)")
     print(f"  the cells: {int(c['census']['cells_bytes']):,d} B, {float(c['census']['bytes_a_cell']):.4f} B a cell")
+    c2 = k["n_census"]
+    going = int(c2["census"]["going_blocks"])
+    print(f"  2 blocks held (M38's second part): census {c2['peak']:,d} B ({c2['phase']}), count {k['n_count']:,d} B: "
+          f"{k['n_ratio']:.5f} (within {MARGIN:.0%}: yes); the census's cells held "
+          f"{int(c2['census']['held_cells_bytes']):,d} B of {int(c2['census']['cells_bytes']):,d} B; {going} blocks "
+          f"go, each keeping {int(c2['census']['kept_for_again_bytes']) // max(1, going):,d} B to be made again")
 
     print("\n== 2. The four models' requests of 512 + 512 tokens at a piece of 2^28, every block held (derived)")
     print("  the process's own beyond the engine's buffers (M32, the highest sample less the engine's peak): " +
@@ -302,7 +321,7 @@ def report(f):
               f"{where(card['beside'])}")
     g2 = runs.get("GPT-2 124M, two blocks")
     if g2:
-        print(f"  GPT-2 124M, two blocks held (projected): the engine's peak {gb(g2['peak'])} ({g2['phase']}); "
+        print(f"  GPT-2 124M, two blocks held (derived, the engine's setting N): the engine's peak {gb(g2['peak'])} ({g2['phase']}); "
               f"the card's, SP1's server not beside, {gb(g2['peak'] + o['process'])}; with it beside "
               f"{gb(g2['peak'] + o['process'] + o['sp1'])}")
     print("  the classes, bytes: " + "; ".join(
