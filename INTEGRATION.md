@@ -109,6 +109,21 @@ tokens took 52.373 s a reply with both on and 72.969 s with both off (derived fr
 - `tensor card-trees 24 24` compares the card's permutation and one tree with SP1's own on the CPUs. Run it once on a
   new machine.
 
+**A third switch, for less of the card's memory** (since 18 Dec 2026). `CARD_MEMORY` is a variable of `card-prove`
+and `card-session` too, off unless it is set:
+
+| Variable | What it does | For |
+|---|---|---|
+| `CARD_MEMORY=all` | holds each value of the request at its class by form, and `R` as its int8 entries and a side table | every model; on a card, run on GPT-2 124M only |
+| `CARD_MEMORY=N` | the same, with N of the model's blocks held at once; the card makes each other block again where a pass reads it | GPT-2 124M, with `CARD_WITNESS=card`, N below its 12 blocks |
+
+The tensor proofs are the same bytes in every setting. On one H200 a session of five requests of 512 + 512 tokens took
+58.676 s a reply with `all` and 61.753 s with `2`, where the same machine took 53.712 s with the two switches above and
+`CARD_MEMORY` off; the engine's peak on the card was 26,368 MB and 19,795 MB, where it was 36,884 MB (measured; one
+session each way; [`research/runs/M38-h200.md`](research/runs/M38-h200.md)). It is for a request whose memory, not
+its time, is what the card cannot give. The line `card_memory` gives the setting and, with `N`, how many times each
+block was made.
+
 **Writing the replies.** `tensor model-request` writes one request's reply with the integer model on one core. For
 a session, this is how we write the replies: one `model-request` process for each reply, all at the same time, as
 many at a time as the host has cores, then the proofs. Each reply is the same bytes whether it is written alone or

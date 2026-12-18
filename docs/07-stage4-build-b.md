@@ -2247,9 +2247,9 @@ section 20 counts it again as built).
 
 On 18 Dec 2026 the card's engine gained a second setting of the memory of M38: N of GPT-2's blocks held at once, each
 other block made again by the card where a pass reads it (`Memory::Blocks`), with the same proof word for word; and
-the switch `CARD_MEMORY` that turns either setting on for `tensor card-prove` and `tensor card-session`. No card has
-run the new code yet: the run on a rented card (`scripts/m38-gpu.sh`) waits for the maintainer's decision. The guest
-program is M37's, unchanged, and so are `R` and every proof's bytes. On the laptop, 0 GPU-hours. Figures of the census:
+the switch `CARD_MEMORY` that turns either setting on for `tensor card-prove` and `tensor card-session`. The guest
+program is M37's, unchanged, and so are `R` and every proof's bytes. Built on the laptop, 0 GPU-hours; run on rented
+H200s on 18 Dec 2026 (UTC), 1.188 GPU-hours (below, "On one H200"). Figures of the census:
 [`../research/runs/M38-census.md`](../research/runs/M38-census.md), `python3 -I model/m38_census.py`. Llama 3.1 8B is
 Meta's model, released under Meta's Llama 3.1 Community License Agreement; whoever runs `scripts/m30-setup.sh` is bound
 by it.
@@ -2318,10 +2318,47 @@ server beside comes under the line with 25 of its 32 blocks held, and under the 
 census, which counted a block that goes at its whole size, gave 24 blocks and 129.9 GB; the engine holds one slot and
 keeps for each block that goes only its weights and the stream before it.
 
+### On one H200
+
+On 18 Dec 2026 (UTC) the run on a rented card (`scripts/m38-gpu.sh`) went to two H200s, one after the other
+([`../research/runs/M38-h200.md`](../research/runs/M38-h200.md); figures: `python3 -I model/m38_h200.py`). The first
+ran the card's check, every test of which passed, and stopped there: the run script looked for each named test's line
+as `test NAME ... ok`, and cargo prints a test that must panic as `test NAME - should panic ... ok`. The script was
+mended, with a test that gives it the lines cargo prints (`tests/m20/test_m38.py`), and the second machine ran the
+whole run: the card's check again, GPT-2 124M's request of 16 + 16 tokens three times with M36's switches and three
+times with every block held, then M35's five requests of 512 + 512 tokens in three sessions. 1.188 GPU-hours for the
+two machines (derived).
+
+| GPT-2 124M on one H200, a session of five requests of 512 + 512 tokens | M36's switches | Every block held | 2 blocks held |
+|---|---|---|---|
+| A reply: the session, its set-up with it, over five (derived) | 53.712 s | 58.676 s | 61.753 s |
+| A request's tensor proof, the mean of five (derived) | 22.446 s | 27.925 s | 30.586 s |
+| A request's SP1 proof, the mean of five (derived) | 28.231 s | 27.698 s | 28.188 s |
+| The engine's peak on the card, its own count (measured) | 36,884 MB | 26,368 MB | 19,795 MB |
+| The census's peak of the engine, before the run (derived) | | 26.4 GB | 21.4 GB |
+| The card's highest sample, every process on it (measured) | 65,233 MiB | 53,951 MiB | 48,451 MiB |
+
+- **The proofs.** The five tensor proofs of the second and of the third session are the first session's, byte for
+  byte; the six proofs of the request of 16 + 16 tokens, three with M36's switches and three with every block held,
+  are the CPU prover's proof of that request in M37's record. Request 0's SP1 proof VERIFIED on the laptop.
+- **Memory for time.** Every value held at its class takes the engine's peak to 0.715 of its peak with M36's
+  switches, and 2 blocks held to 0.537, for a reply 1.092 and 1.150 times as long (derived; one session each way, so
+  no spread is known). At 16 + 16 tokens, where the commitment holds the peak, every block held took 1.916 times as
+  long as M36's switches (medians of three).
+- **The census against the card.** With every block held the census's peak is the engine's measured peak (1.000 of
+  it); with 2 blocks held it is above it, 1.081. The margin of 5 % was stated for the counts of 16 + 16 tokens; none
+  was stated at this size. With the process and SP1's server beside, the census gives 64.0 GB and 59.1 GB, where the
+  card's highest samples were 56.6 GB and 50.8 GB.
+- **SP1's server's own memory**, sampled for the first time: 27.5 to 28.1 GB at its highest in each of the 15 SP1
+  proofs. The census had derived it from M36's samples and taken 28.6 GB, 1.018 of the highest measured.
+- **The blocks made again.** With 2 blocks held each request made its 11 blocks that go again 87 times, block 1 once,
+  blocks 2 to 11 nine times and block 12 eight: the counts of 16 + 16 tokens.
+
 ### What it does not show
 
-- **Nothing about a card.** No card has run the setting or the switch; its time and its memory on a card are not
-  measured, nor how often a block is made again at 512 + 512 tokens.
+- **One card, one model.** One H200 ran the settings on GPT-2 124M only, one session each way; no other model's
+  request ran with them on a card. M36's switches here run M37's program, on another machine than M36's, with no
+  control between them: the figures are not set beside M36's record.
 - **Llama 3.1 8B's setting is projected**: the card has no maker of the rotated template's blocks; the census takes
   one that reads the weights from `R`'s int8 copy and keeps only the stream before each block.
 - **No security claim.** The proof's bytes are the CPU prover's in every setting, so nothing about the proof changes.

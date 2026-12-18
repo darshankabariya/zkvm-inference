@@ -704,10 +704,10 @@ in `crates/tensor-host`.
 **The card's memory by form (milestone M38, first part).** The card's engine can hold every cell of a request at its
 class by form (a byte, two, four or a whole word, by its kind and column: `crates/tensor/model-prove/src/widths.rs`),
 `R` as its int8 entries and a side table, and make the request's columns again where the batching and the openings
-read them (`Memory::All` in `crates/tensor-card`); nothing switches it on yet, and no card has run it. On the laptop:
-`cargo test --release` in `crates/tensor-card` holds its proofs to the CPU prover's (`tests/engine.rs`, the way "the
-memory of M38"), and `tests/classes.rs` and `tests/rows.rs` its classes and `R`'s rows. `tensor model-memory-form TOKENS
-REPLY PIECE [all|N]` counts what the engine's buffers hold at once, phase by phase, from the description `DESCRIPTION`
+read them (`Memory::All` in `crates/tensor-card`); the switch `CARD_MEMORY` of the second part turns it on. On the
+laptop: `cargo test --release` in `crates/tensor-card` holds its proofs to the CPU prover's (`tests/engine.rs`, the
+way "the memory of M38"), and `tests/classes.rs` and `tests/rows.rs` its classes and `R`'s rows. `tensor
+model-memory-form TOKENS REPLY PIECE [all|N]` counts what the engine's buffers hold at once, phase by phase, from the description `DESCRIPTION`
 names and the request's size alone (no weights; `CARD_WITNESS`, `CARD_TREES` and `LOG_E` as the run would set them).
 `scripts/m38-census.sh crates/tensor-host/target/release/tensor` runs it on the four models' descriptions and the
 engine's own count beside it (`research/runs/M38-census.md`); `python3 -I model/m38_census.py` derives the figures.
@@ -722,7 +722,11 @@ block made again to the CPU's cell for cell (`tests/witness.rs`) and the batchin
 in `crates/tensor-host`, `cargo test --release --features card-host --test session -- --ignored --exact
 the_session_holds_the_memory_of_m38` runs a session at `all` and at 2 blocks with SP1's CPU prover (915 s on the
 laptop, with the variables of SP1's workers that the file's header gives). The run on a rented card is `scripts/m38-gpu.sh`, packed by `scripts/m38-bundle.sh REQUESTS` (`REQUESTS`: M35's five
-request files, not tracked); `python3 -I model/m38_plan.py` gives its GPU-hours, projected.
+request files, not tracked); `python3 -I model/m38_plan.py` gives its GPU-hours, projected. It ran on 18 Dec 2026 on
+two H200s, one after the other (`research/runs/M38-h200.md`): the card's check, GPT-2 124M's request of 16 + 16 tokens
+six times and three sessions of M35's five requests, with M36's switches, `all` and 2 blocks, every proof the first
+session's byte for byte; `python3 -I model/m38_h200.py` derives the figures and refuses a record whose figures do not
+hold together.
 
 ## Build B: prove a request and check its proof
 
@@ -888,6 +892,7 @@ python3 -I model/m32_h200.py      # milestone M32: GPT-2 124M, Gemma 3 270M and 
 python3 -I model/m33_fix.py       # milestone M33: every challenge from three words a coordinate, and proofs of work of 16 bits; GPT-2 124M against the build before and the way of 241 queries, the stop rule of 5 %; Gemma 3 270M's and Llama 3.2 1B's requests, their guests' gas and their tamper cases (research/runs/M33-fix.md)
 python3 -I model/m38_census.py    # milestone M38: the census of the card's memory by form held to the engine's own count, every block held and 2 blocks, and the four models' requests of 512 + 512 tokens against the card's memory, with the process's own and SP1's server from M32's and M36's records (research/runs/M38-census.md)
 python3 -I model/m38_plan.py      # milestone M38, second part, before its rental: the GPU-hours of scripts/m38-gpu.sh on one H200, projected from M36's, M34's, M32's and M37's records
+python3 -I model/m38_h200.py      # milestone M38 on two H200s: the card's check, GPT-2 124M's request of 16 + 16 tokens and three sessions of 512 + 512 tokens with M36's switches, every block held and 2 blocks; the engine's peaks beside the census, SP1's server's own memory, the makings, the GPU-hours (research/runs/M38-h200.md)
 python3 -I model/m37_layout.py    # milestone M37: the request's columns laid out block by block, and RMSNorm's quotient held by form; the layouts against M33's, the census's n and height at every number of exceptions, the three builds' proofs and guests' gas on GPT-2 124M's, Gemma 3 270M's and Llama 3.2 1B's requests of 16 + 16 tokens, the layout's change beside its projection, the tamper cases (research/runs/M37-layout.md)
 python3 -I model/soundness_b.py --check  # build B's soundness terms on each model's full request and the largest under each way of mending them; the note holds this output (research/soundness-terms-build-b.md)
 python3 -I model/soundness_bound_b.py --check  # a draft for the maintainer's decision (P-12): the conjectured bound of M33's program from those terms; the draft holds this output (research/soundness-bound-build-b.md)

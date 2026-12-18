@@ -4490,3 +4490,34 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
   section 20; `CHANGELOG.md`, `BUILDING.md`, `crates/README.md`, `CLAUDE.md`. Llama 3.1 8B is Meta's model, released
   under Meta's Llama 3.1 Community License Agreement; whoever runs `scripts/m30-setup.sh` is bound by it. No security
   claim.
+
+## 18 Dec 2026: milestone M38 on one H200: the memory of M38 on a card
+
+- **What ran** (`research/runs/M38-h200.md`, `scripts/m38-gpu.sh`, `model/m38_h200.py`). Two rented H200s, one after
+  the other, each deleted as soon as its run ended; the project's instances and disks were counted 0 before and after
+  each. The first, of commit `ea7fdb7`, ran the card's check: every file of `crates/tensor-card`'s tests under the
+  feature `cuda` exited 0, 23 tests passed, in 1,266 s, among them GPT-2 124M's request of 16 + 16 tokens at every
+  way, 2 blocks and 1 among them, word for word against the CPU prover. The run then stopped: `ran` in
+  `scripts/m38-gpu.sh` looked for `test NAME ... ok`, and cargo prints a test that must panic as
+  `test NAME - should panic ... ok`; `tests/m20/test_m38.py` had held each named test to its file, not to the line
+  cargo prints for it.
+  Mended in commit `e25fc1d`: `ran` takes either line, and a test gives the script's own `ran` the lines cargo prints
+  for every test the run names, made from each test's attributes. The second machine ran the whole run.
+- **What was found.** M35's five requests of 512 + 512 tokens took 53.712 s a reply with M36's switches, 58.676 s with
+  every value held at its class by form (`CARD_MEMORY=all`) and 61.753 s with 2 of GPT-2 124M's 12 blocks held
+  (`CARD_MEMORY=2`), 1.092 and 1.150 times as long; the engine's peak on the card was 36,884 MB, 26,368 MB and
+  19,795 MB, 0.715 and 0.537 of the first (measured; ratios derived; one session each way). Every tensor proof of the
+  second and third sessions was the first's, byte for byte; the six proofs of 16 + 16 tokens, three with M36's
+  switches and three with every block held, were the CPU prover's proof of that request in M37's record; request 0's
+  SP1 proof of the first session VERIFIED on the laptop. The census was the engine's peak with every block held (1.000
+  of it) and above it with 2 blocks held (1.081). SP1's server's own memory on the card, sampled for the first time:
+  27.5 to 28.1 GB at its highest in each of the 15 SP1 proofs; the census had taken 28.6 GB. With 2 blocks held each
+  request made its blocks again 87 times, the counts of 16 + 16 tokens. The card's check took 1,258 s on the second
+  machine.
+- **GPU-hours**: 0.469 and 0.718, 1.188 in all (derived), each machine within the cap of 1.5; `model/m38_plan.py` had
+  projected 0.78 (0.64 to 1.09) for one whole run.
+- **Not known.** A spread of the sessions (one each way); any other model's request with the settings on a card;
+  serving on the machine, so no multiple is given.
+- **The documents.** `research/runs/M38-h200.md`, `model/m38_h200.py` with `tests/stage4/test_m38_h200.py` (both in
+  `scripts/test-all.sh`); `docs/07-stage4-build-b.md`, section 20; `RESULTS.md`, `plan/ROADMAP.md`, `INTEGRATION.md`,
+  `CHANGELOG.md`, `BUILDING.md`, `crates/README.md`, `CLAUDE.md`. No security claim.

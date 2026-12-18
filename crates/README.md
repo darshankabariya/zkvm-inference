@@ -1263,8 +1263,8 @@ was refused, and nothing about changes that were not tried. **No security claim.
 
 Milestone M38's first part lets the card's engine hold a request's proof in less memory, with the same proof word for
 word (`docs/07-stage4-build-b.md`, section 19; the record `research/runs/M38-census.md`). It changes
-`tensor/model-prove`, `tensor-card` and `tensor-host`, and no verifier and no guest. Nothing switches it on yet: the
-tests and the census reach `Memory::All`, and no card has run it.
+`tensor/model-prove`, `tensor-card` and `tensor-host`, and no verifier and no guest. The second part's switch
+`CARD_MEMORY` turns it on; one H200 ran it on 18 Dec 2026 (`research/runs/M38-h200.md`).
 
 | Where | What M38's first part added or changed |
 |---|---|
@@ -1289,7 +1289,9 @@ the witness, the operands bound on the card the CPU's, `R`'s copy and side table
 Milestone M38's second part lets the card's engine hold N of GPT-2's blocks at once and make each other block again
 where a pass reads it, with the same proof word for word (`docs/07-stage4-build-b.md`, section 20), and switches the
 memory of M38 on from the command line. It changes `tensor/model-prove` (a hook's arguments), `tensor-card` and
-`tensor-host`, and no verifier and no guest. No card has run it yet.
+`tensor-host`, and no verifier and no guest. One H200 ran it on 18 Dec 2026 (`research/runs/M38-h200.md`,
+`model/m38_h200.py`): on GPT-2 124M's full request the engine's peak was 0.537 of M36's switches' with 2 blocks held,
+for a reply 1.150 times as long, the proofs the same bytes.
 
 | Where | What M38's second part added or changed |
 |---|---|

@@ -3,7 +3,7 @@
 Every measured table of this project, milestone by milestone, with its grade and the record it comes from. The
 short overview is [`README.md`](README.md), with the current figures; the stages are set out in
 [`plan/ROADMAP.md`](plan/ROADMAP.md); set-up, tests and how to reproduce each number are in
-[`BUILDING.md`](BUILDING.md). The work was done in numbered milestones, M0 to M37; the table at the end of this file
+[`BUILDING.md`](BUILDING.md). The work was done in numbered milestones, M0 to M38; the table at the end of this file
 lists them with their dates and records, and says which stage each belongs to. Until 14 Dec 2026, build B was
 "stage 4, option B" and the inner-product precompile stage 3: the sections below keep the numbering of their dates
 (D-027). The exit tests and runs of the first design's finished milestones that they name, the spikes of `spike/` and
@@ -13,6 +13,17 @@ unchanged, so records written before that date that cite `README.md`, "What has 
 that name below.
 
 ## Status
+
+Status, 18 Dec 2026, after milestone M38: the card's engine can hold a request in less of the card's memory, with
+the same proof and the recorded program unchanged ([`docs/07-stage4-build-b.md`](docs/07-stage4-build-b.md), sections
+19 and 20). On one rented H200 M35's five requests of 512 + 512 tokens took 58.676 s a reply with every value held at
+its class by form (`CARD_MEMORY=all`) and 61.753 s with 2 of GPT-2 124M's 12 blocks held at once (`CARD_MEMORY=2`),
+where the same machine took 53.712 s with M36's switches alone; the engine's peak on the card was 26,368 MB and
+19,795 MB, where it was 36,884 MB (measured; one session each way). Every tensor proof was the first session's, byte
+for byte, and request 0's SP1 proof VERIFIED on the laptop. 1.188 GPU-hours on two machines, one after the other: the
+first stopped after the card's check had passed, on the run script's reading of a test's line. No serving was run, so
+no multiple is given, and the README's figures stay those of earlier programs. The status of 18 Dec 2026, after
+milestone M37, follows unchanged.
 
 Status, 18 Dec 2026, after milestone M37: build B's guest program is recorded again, on the laptop, 0 GPU-hours,
 with the request's columns laid out block by block and RMSNorm's quotient held by form
@@ -1777,6 +1788,43 @@ under Meta's Llama 3.2 and Llama 3.1 Community License Agreements; whoever runs 
   and Llama 3.2 1B's full requests were not run with it. A refused case shows that this change was refused, and
   nothing about changes that were not tried. No security claim beyond D-029's sentence.
 
+**Milestone M38, the card's memory by form and N blocks held** (stage 4, item d), 18 Dec 2026 (UTC): the card's engine
+holds each value of a request at its class by form, and `R` as its int8 entries and a side table (`CARD_MEMORY=all`),
+and can hold N of GPT-2 124M's blocks at once, the card making each other block again where a pass reads it
+(`CARD_MEMORY=N`); the tensor proof and the recorded program unchanged. On the laptop, its census beside the engine's
+own count ([`research/runs/M38-census.md`](research/runs/M38-census.md)); on one rented H200, the card's check,
+GPT-2 124M's request of 16 + 16 tokens three times each way and three sessions of M35's five requests
+([`research/runs/M38-h200.md`](research/runs/M38-h200.md)). Derived figures: `python3 -I model/m38_census.py` and
+`python3 -I model/m38_h200.py`.
+
+| GPT-2 124M on one H200, a session of five requests of 512 + 512 tokens | M36's switches | Every block held | 2 blocks held | Grade |
+|---|---|---|---|---|
+| A reply: the session, its set-up with it, over five | 53.712 s | 58.676 s | 61.753 s | derived from measured sessions |
+| A reply, over M36's switches' | 1 | 1.092 | 1.150 | derived |
+| A request's tensor proof, the mean of five | 22.446 s | 27.925 s | 30.586 s | derived |
+| The engine's peak on the card, its own count of its buffers | 36,884 MB | 26,368 MB | 19,795 MB | measured |
+| The engine's peak, over M36's switches' | 1 | 0.715 | 0.537 | derived |
+| The census's peak of the engine, before the run, over the measured | | 1.000 | 1.081 | derived |
+| The card's highest sample in the session, every process on it | 65,233 MiB | 53,951 MiB | 48,451 MiB | measured |
+
+- **The proofs**: the five tensor proofs of the second and of the third session are the first session's, byte for
+  byte, and the six proofs of the request of 16 + 16 tokens, three with M36's switches and three with every block
+  held, are the CPU prover's proof of that request in M37's record; request 0's SP1 proof VERIFIED on the laptop.
+  Equal bytes say nothing about other requests.
+- **SP1's server's own memory** on the card while it proves GPT-2 124M's guest: 27.5 to 28.1 GB at its highest in
+  each of the 15 SP1 proofs (measured); the census had taken 28.6 GB, 1.018 of the highest (derived).
+- **The blocks made again**: with 2 blocks held, 87 makings again for the 11 blocks that go, in each request, at
+  512 + 512 tokens as at 16 + 16 (measured).
+- **The request of 16 + 16 tokens**: medians of three, 6.287 s with M36's switches and 12.044 s with every block held
+  (derived), the engine's peak 6,238 MB and 3,694 MB (measured).
+- **The machines**: 1.188 GPU-hours, 0.469 for the first, which stopped after the card's check had passed, on the run
+  script's reading of a test's line, and 0.718 for the second (derived); the card's check took 1,266 s and 1,258 s
+  (measured).
+- **Not shown**: one session each way, so no spread is known; no serving on the machine, so no multiple; M36's
+  switches here run M37's program, on another machine than M36's, with no control between them; no other model's
+  request ran with these settings on a card, and the setting N takes GPT-2's template only. No security claim
+  beyond D-029's sentence.
+
 ## The milestones, and the stage each belongs to
 
 `README.md` presents the work as four stages. The milestones are how it was done.
@@ -1827,6 +1875,7 @@ under Meta's Llama 3.2 and Llama 3.1 Community License Agreements; whoever runs 
 | M35 | 4 | 15 Dec 2026 (UTC) | GPT-2 124M's session of five requests on one rented H200 through the inference-proofs benchmark's harness and an adapter on a fork, with M33's program: 74.054 s of proving a reply, set-up included, 5,364 times the benchmark's asserted serving time and 5,581 times serving on the same machine in 32-bit floats (derived; one session); the x86-64-v3 and x86-64-v4 builds gave one tensor proof; VERIFIED, the controls refused; 0.728 GPU-hours | [M35](research/runs/M35-h200.md) |
 | M36 | 4 | 16 and 17 Dec 2026 (UTC) | The Merkle trees and GPT-2 124M's witness on the card, the tensor proofs M35's byte for byte: M35's five requests in one session on one rented H200 in 52.373 s a reply, 72.969 s without the two switches on the same machine; 3,794 times the benchmark's asserted serving time and 3,869 times serving on the same machine in 32-bit floats (derived; one session each way, not through the benchmark's harness); VERIFIED on the laptop; 1.894 GPU-hours with the L40S's checks | [M36](research/runs/M36-h200.md), [the L40S](research/runs/M36-card.md) |
 | M37 | 4 | 18 Dec 2026 | The request's columns laid out block by block, the exceptions and the counts last, with RMSNorm's quotient held by form, the program recorded again: GPT-2 124M's full request in 222 columns where it took 211, n unchanged, its guest's gas 0.33 % above M33's run (derived); at 16 + 16 tokens the guests of GPT-2 124M, Gemma 3 270M and Llama 3.2 1B 0.98 %, 0.69 % and 0.17 % above the quotient's change alone, and GPT-2 124M's request proved in 75.718 s where M33's build took 49.187 s (medians of three); the tamper cases refused; the exit test passed; M34's proof refused by the verifier of `main` and VERIFIED at the tag | [M37](research/runs/M37-layout.md), [the exit test](research/runs/M37-general.md) |
+| M38 | 4 | 18 Dec 2026 (UTC) | The card's memory by form, and N of GPT-2 124M's blocks held, behind the switch `CARD_MEMORY`, the tensor proofs the same bytes: on one rented H200 M35's five requests in a session took 58.676 s a reply with every block held and 61.753 s with 2 blocks, 53.712 s with M36's switches on the same machine, for an engine's peak of 26,368 MB and 19,795 MB where it was 36,884 MB (measured; one session each way); VERIFIED on the laptop; 1.188 GPU-hours on two machines | [M38](research/runs/M38-h200.md), [the census](research/runs/M38-census.md) |
 
 Stage 4 has twenty-four milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
 slice of build B, built and verified, M17, one block of GPT-2 124M with build B, M18, a whole request of 16 + 16
@@ -1843,5 +1892,6 @@ M33, every challenge drawn from three words a coordinate, with proofs of work of
 M34, GPT-2 124M's full request with that program, served on the same machine in 32-bit floats, and M35, a session of
 five such requests through the benchmark's harness; and on one rented L40S and one rented H200 M36, the Merkle trees
 and GPT-2 124M's witness moved onto the card; and on a rented machine's CPUs M31, Llama 3.1 8B through the library;
-and on the laptop M37, the request's columns laid out block by block, the program recorded again
+and on the laptop M37, the request's columns laid out block by block, the program recorded again; and on one rented
+H200 M38, a request held in less of the card's memory, the proof the same bytes
 ([`plan/ROADMAP.md`](plan/ROADMAP.md)).
