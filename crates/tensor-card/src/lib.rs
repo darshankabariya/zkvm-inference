@@ -13,6 +13,7 @@ use tensor_full::block::Kind as B;
 use tensor_model::kinds::Kind;
 
 pub mod engine;
+pub mod lwitness;
 pub mod profile;
 pub mod trees;
 pub mod witness;
@@ -23,6 +24,7 @@ extern "C" {
     pub fn card_leaves(id: u32, bits: u32, a: u64, b: u64, c: u64, v: *const u64, n_in: u32, gamma: *const u64,
                        dpow: *const u64, num: *mut u64, den: *mut u64, cap: u32) -> u32;
     fn card_table_size() -> u64;
+    fn card_wit_size() -> u64;
     fn cardh_table() -> *const Table;
     fn cardh_poison(on: u32);
 }
@@ -286,6 +288,30 @@ pub struct CWit {
     pub pout: *mut u32,
     pub words: *mut u64,
     pub tmp: *mut u64,
+    /// Milestone M39 (`include/card/lwitness.cuh`, Llama 3's form of the rotated template): a head's sizes, the
+    /// bits of RMSNorm's quotient's last cell, which rows and which layout a group of heads takes, where a product's
+    /// outputs are split in two, the pieces of each operand of an int8 product.
+    pub kv_heads: u32,
+    pub dh: u32,
+    pub half: u32,
+    pub hf_log: u32,
+    pub last: u32,
+    pub first: u32,
+    pub layout: u32,
+    pub split: u32,
+    pub pieces_a: u32,
+    pub pieces_b: u32,
+    /// The int8 products' padded sizes; a matrix's row's bytes.
+    pub m_pad: u64,
+    pub n_pad: u64,
+    pub k_pad: u64,
+    pub ld: u64,
+    /// The rotation's tables.
+    pub cos: *const i32,
+    pub sin: *const i32,
+    /// The operands' pieces of 7 bits, as int8, and the pieces' products.
+    pub pa: *mut i8,
+    pub cs: *mut i32,
 }
 
 /// An operation of the witness in a table.
@@ -359,6 +385,18 @@ pub struct Table {
     pub rows_side: unsafe extern "C" fn(*const c_void, u32, u64, u64, u32, u32, u32, u32, *const u64, *const u64, *mut u64),
     /// Milestone M38: the uses counted, added in the table's memory.
     pub add_words: unsafe extern "C" fn(*mut u64, *const u64, u64),
+    /// Milestone M39: the witness of Llama 3's form of the rotated template (`include/card/lwitness.cuh`), its
+    /// products by int8 products; and those products alone, for the tests.
+    pub wl_rms: WitFn,
+    pub wl_linear: WitFn,
+    pub wl_qkv: WitFn,
+    pub wl_rotate: WitFn,
+    pub wl_scores: WitFn,
+    pub wl_mix: WitFn,
+    pub wl_quant_at: WitFn,
+    pub wl_gated: WitFn,
+    pub wl_embed: WitFn,
+    pub wl_gemm_test: WitFn,
 }
 
 /// The host's build of the table.
@@ -366,6 +404,7 @@ pub fn host() -> &'static Table {
     // SAFETY: the C side returns a pointer to a table of static storage, of the size checked here.
     unsafe {
         assert_eq!(card_table_size() as usize, core::mem::size_of::<Table>(), "the C table is the Rust one");
+        assert_eq!(card_wit_size() as usize, core::mem::size_of::<CWit>(), "the C operation is the Rust one");
         &*cardh_table()
     }
 }

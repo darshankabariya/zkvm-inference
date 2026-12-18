@@ -34,7 +34,7 @@ use crate::ops::rmsnorm::{norm, qk};
 use crate::ops::rotation::rotate;
 use crate::prover::Tables;
 use crate::store::Locator;
-use crate::witness::{finish, request_shape, run_parts, segs_of, stores, Counter, CpuCounter, Done, Laps, Outs, Prepared, RData, Rows, Stages, Statement, Values, Wr};
+use crate::witness::{finish, request_shape, run_parts, segs_of, stores, Counter, CpuCounter, Done, Finished, Laps, Outs, Prepared, RData, Rows, Stages, Statement, Values, Wr};
 
 /// Whether the weights file `bytes` holds Gemma 3's integers (`SPEC-0004`): its magic.
 pub fn is_gemma3(bytes: &[u8]) -> bool {
@@ -466,7 +466,7 @@ pub fn tables_rw(rw: &RW) -> Tables {
 
 /// The part of the witness that writes each segment of the cells: the embedding's domains part 0, block l's and its
 /// column of the rows' largest scores part 1 + l, every other domain but the exceptions' the head's (the last).
-fn owners(tm: &RModel, parts: usize) -> Vec<Option<usize>> {
+pub fn owners(tm: &RModel, parts: usize) -> Vec<Option<usize>> {
     let circ = &tm.circuit;
     let mut owner: Vec<Option<usize>> = vec![None; circ.segs.len()];
     let mut own = |c: usize, part: usize| {
@@ -598,7 +598,9 @@ struct Forward<'f> {
     run: &'f dyn Fn(&[u32], &mut Stages) -> Result<Vec<i32>, String>,
 }
 
-/// A request's witness of the template from the arrays `rw` of a file of sizes `s`, held to the forward pass `fw`.
+/// A request's witness of the template from the arrays `rw` of a file of sizes `s`, held to the forward pass `fw`. An
+/// engine that makes the parts itself (milestone M39, [`Counter::rparts`]) makes them first; the forward pass and this
+/// crate's parts run only where it makes none or gives its own back.
 #[allow(clippy::too_many_arguments)]
 fn prepare_rw(rw: &RW, s: Sizes, fw: Forward, rd: &RData, prompt: &[u32], reply: &[u32], dir: Option<&std::path::Path>, counter: &mut impl Counter) -> Result<Prepared<RModel>, String> {
     let (pn, rn) = (prompt.len(), reply.len());
@@ -606,15 +608,46 @@ fn prepare_rw(rw: &RW, s: Sizes, fw: Forward, rd: &RData, prompt: &[u32], reply:
     let tn = pn + rn;
     let mut tokens = prompt.to_vec();
     tokens.extend_from_slice(reply);
+    let dims0 = Dims { log_t: tn.trailing_zeros(), log_r: rn.trailing_zeros(), log_e: 0 };
+    let tm0 = model(s, dims0);
+    let circ = &tm0.circuit;
+    let locs: Vec<Locator> = circ.ccols.iter().map(Locator::new).collect();
+    let pubs = Publics { input: &tokens, reply };
+    let tables = tables_rw(rw);
+    let again = |log_e: u32| model(s, Dims { log_e, ..dims0 });
+    let name = |part: usize| if part == 0 { "the embedding".to_string() } else if part <= s.n_layer { format!("block {}", part - 1) } else { "the head".to_string() };
+    let ready = |f: Finished<RModel>, logits: Vec<i32>, part_times: Vec<std::time::Duration>, laps: Laps| Prepared {
+        tm: f.tm,
+        cells: f.cells,
+        locs: f.locs,
+        y: f.ys,
+        prompt: prompt.to_vec(),
+        reply: reply.to_vec(),
+        logits,
+        exceptions: f.exceptions,
+        used_rows: f.used_rows,
+        times: laps.times,
+        parts: part_times.into_iter().enumerate().map(|(k, d)| (name(k), d)).collect(),
+    };
+    // An engine's parts (milestone M39), held to the statement by its count of every domain, which runs every relation;
+    // not compared with the integer model's forward pass, which is not run.
+    let mut laps = Laps::new();
+    if let Some(made) = counter.rparts(rw, &tm0, &tokens, reply, rd, &tables) {
+        let ended = made.and_then(|m| {
+            laps.lap("the cells and the products' outputs, by the engine");
+            let f = finish(&tm0, &again, m.cells, m.ys, &locs, rd, &pubs, &tables, counter, &mut laps)?;
+            Ok((f, m.logits, m.times))
+        });
+        match ended {
+            Ok((f, logits, times)) => return Ok(ready(f, logits, times, laps)),
+            Err(why) => counter.refused(why),
+        }
+    }
     let mut laps = Laps::new();
     let mut obs = Stages::default();
     let all = (fw.run)(&tokens, &mut obs)?;
     laps.lap(fw.lap);
-    let dims0 = Dims { log_t: tn.trailing_zeros(), log_r: rn.trailing_zeros(), log_e: 0 };
-    let tm0 = model(s, dims0);
-    let circ = &tm0.circuit;
     let (mut cells, mut ys) = stores(circ, dir)?;
-    let locs: Vec<Locator> = circ.ccols.iter().map(Locator::new).collect();
     let names: Vec<&'static str> = circ.ccols.iter().map(|c| c.name).collect();
     let parts = s.n_layer + 2;
     let owner = owners(&tm0, parts);
@@ -659,23 +692,6 @@ fn prepare_rw(rw: &RW, s: Sizes, fw: Forward, rd: &RData, prompt: &[u32], reply:
         }
     }
     laps.lap("the cells and the products' outputs");
-    let pubs = Publics { input: &tokens, reply };
-    let tables = tables_rw(rw);
-    let again = |log_e: u32| model(s, Dims { log_e, ..dims0 });
     let f = finish(&tm0, &again, cells, ys, &locs, rd, &pubs, &tables, counter, &mut laps)?;
-    let name = |part: usize| if part == 0 { "the embedding".to_string() } else if part <= s.n_layer { format!("block {}", part - 1) } else { "the head".to_string() };
-    let parts = part_times.into_iter().enumerate().map(|(k, d)| (name(k), d)).collect();
-    Ok(Prepared {
-        tm: f.tm,
-        cells: f.cells,
-        locs: f.locs,
-        y: f.ys,
-        prompt: prompt.to_vec(),
-        reply: reply.to_vec(),
-        logits: logits_w,
-        exceptions: f.exceptions,
-        used_rows: f.used_rows,
-        times: laps.times,
-        parts,
-    })
+    Ok(ready(f, logits_w, part_times, laps))
 }

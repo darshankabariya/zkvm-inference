@@ -22,7 +22,9 @@
 #      (tests/m20/test_m34.py), with stand-ins for docker and for vLLM 0.32.0's server, which answers the ladder's
 #      requests on a port of this machine; since M36 the first checks of scripts/m36-gpu.sh, the
 #      pins it reads and the commands it names (tests/m20/test_m36.py), its steps on the card not rehearsed; since
-#      M38 the same of scripts/m38-gpu.sh, with the test files and the tests it names (tests/m20/test_m38.py).
+#      M38 the same of scripts/m38-gpu.sh, with the test files and the tests it names (tests/m20/test_m38.py); since
+#      M39 the same of scripts/m39-gpu.sh, with the lines it matches rendered from the code's own format strings and
+#      its steps' functions run on a stand-in for the command `tensor` (tests/m20/test_m39.py).
 # What it cannot check: that nvcc builds card.cu, and that the kernels give the host's results on a card; the card's
 # check, step 4 of scripts/m20-gpu.sh on the card, does that before any time is taken. The rehearsal of step 4
 # shows that the script's steps follow one another, and nothing about a card.
@@ -57,11 +59,12 @@ python3 -I tests/stage4/test_m32_plan.py 2>&1 | tail -1
 python3 -I tests/stage4/test_m32_h200.py 2>&1 | tail -1
 python3 -I tests/stage4/test_m34_h200.py 2>&1 | tail -1
 
-echo "== 4. the rental's scripts, rehearsed with stand-ins, and the bundle's files (tests/m20/test_scripts.py, test_m32.py, test_m34.py, test_m36.py, test_m38.py)"
+echo "== 4. the rental's scripts, rehearsed with stand-ins, and the bundle's files (tests/m20/test_scripts.py, test_m32.py, test_m34.py, test_m36.py, test_m38.py, test_m39.py)"
 python3 -I tests/m20/test_scripts.py 2>&1 | tail -1
 python3 -I tests/m20/test_m32.py 2>&1 | tail -1
 python3 -I tests/m20/test_m34.py 2>&1 | tail -1
 python3 -I tests/m20/test_m36.py 2>&1 | tail -1
 python3 -I tests/m20/test_m38.py 2>&1 | tail -1
+python3 -I tests/m20/test_m39.py 2>&1 | tail -1
 
 echo "M20 LOCAL PASSED"

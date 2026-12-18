@@ -656,8 +656,15 @@ pub trait Counter {
     fn parts(&mut self, _im: &IntModel, _tm: &Model, _tokens: &[u32], _reply: &[u32], _rd: &RData, _tables: &Tables) -> Option<Result<Made, String>> {
         None
     }
-    /// What the engine made by [`Counter::parts`] does not hold, for the reason given: it lets it go, and this crate
-    /// makes the witness from the start, which says what is wrong with the request if anything is.
+    /// The same for the rotated decoders' template (milestone M39): the parts of the witness of the weights file read
+    /// as `rw`, of the statement `tm`, made by an engine; `None` where the engine makes none (Gemma 3's form, for one),
+    /// and this crate does.
+    #[allow(clippy::too_many_arguments)]
+    fn rparts(&mut self, _rw: &crate::rotary::RW, _tm: &tensor_model::rotary::Model, _tokens: &[u32], _reply: &[u32], _rd: &RData, _tables: &Tables) -> Option<Result<Made, String>> {
+        None
+    }
+    /// What the engine made by [`Counter::parts`] or [`Counter::rparts`] does not hold, for the reason given: it lets
+    /// it go, and this crate makes the witness from the start, which says what is wrong with the request if anything is.
     fn refused(&mut self, _why: String) {}
 }
 

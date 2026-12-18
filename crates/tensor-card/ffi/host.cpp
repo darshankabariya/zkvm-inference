@@ -14,6 +14,7 @@
 #include "card/passes.cuh"
 #include "card/trees.cuh"
 #include "card/witness.cuh"
+#include "card/lwitness.cuh"
 #include "zk/encode.cuh"
 #include "zk/rounds.cuh"
 #include "zk/sha256.cuh"
@@ -487,7 +488,9 @@ static void cardh_tree_nodes(const CardPerm* perm, const u32* below, u64 n, u32*
     });
 }
 
-// The witness's operations (milestone M36; include/card/witness.cuh): a pass on the machine's threads.
+// The witness's operations (milestone M36; include/card/witness.cuh): a pass on the machine's threads. Since milestone
+// M39 also the int8 products of include/card/lwitness.cuh: for each b below `batch`, C + b sc (m x n, column major) =
+// A + b sa (m rows of k) times B + (b / group) sb (n rows of k) transposed, each sum in 32 bits, a column a task.
 struct OnHost {
     template <class F>
     void operator()(u64 n, const F& f) const {
@@ -496,6 +499,21 @@ struct OnHost {
     template <class F>
     void rows(u64 n, const F& f) const {
         par(n, 1, f);
+    }
+    void gemm(const int8_t* A, const int8_t* B, int32_t* C, u64 m, u64 n, u64 k, u64 batch, u64 group, u64 sa, u64 sb,
+              u64 sc) const {
+        par(batch * n, 1, [&](u64 bo) {
+            const u64 b = bo / n, o = bo % n;
+            const int8_t* col = B + (b / group) * sb + o * k;
+            const int8_t* rows = A + b * sa;
+            int32_t* c = C + b * sc + o * m;
+            for (u64 r = 0; r < m; r++) {
+                const int8_t* row = rows + r * k;
+                int32_t sum = 0;
+                for (u64 j = 0; j < k; j++) sum += (int32_t)row[j] * (int32_t)col[j];
+                c[r] = sum;
+            }
+        });
     }
 };
 static void cardh_w_shifts(const CardWit* a) { wit::w_shifts(OnHost{}, *a); }
@@ -511,6 +529,16 @@ static void cardh_w_gelu(const CardWit* a) { wit::w_gelu(OnHost{}, *a); }
 static void cardh_w_embed(const CardWit* a) { wit::w_embed(OnHost{}, *a); }
 static void cardh_w_shifted(const CardWit* a) { wit::w_shifted(OnHost{}, *a); }
 static void cardh_w_logits(const CardWit* a) { wit::w_logits(OnHost{}, *a); }
+static void cardh_wl_rms(const CardWit* a) { wit::wl_rms(OnHost{}, *a); }
+static void cardh_wl_linear(const CardWit* a) { wit::wl_linear(OnHost{}, *a); }
+static void cardh_wl_qkv(const CardWit* a) { wit::wl_qkv(OnHost{}, *a); }
+static void cardh_wl_rotate(const CardWit* a) { wit::wl_rotate(OnHost{}, *a); }
+static void cardh_wl_scores(const CardWit* a) { wit::wl_scores(OnHost{}, *a); }
+static void cardh_wl_mix(const CardWit* a) { wit::wl_mix(OnHost{}, *a); }
+static void cardh_wl_quant_at(const CardWit* a) { wit::wl_quant_at(OnHost{}, *a); }
+static void cardh_wl_gated(const CardWit* a) { wit::wl_gated(OnHost{}, *a); }
+static void cardh_wl_embed(const CardWit* a) { wit::wl_embed(OnHost{}, *a); }
+static void cardh_wl_gemm_test(const CardWit* a) { wit::wl_gemm_test(OnHost{}, *a); }
 
 static CardTable make_host() {
     CardTable t;
@@ -569,6 +597,16 @@ static CardTable make_host() {
     t.rows_int8 = cardh_rows_int8;
     t.rows_side = cardh_rows_side;
     t.add_words = cardh_add_words;
+    t.wl_rms = cardh_wl_rms;
+    t.wl_linear = cardh_wl_linear;
+    t.wl_qkv = cardh_wl_qkv;
+    t.wl_rotate = cardh_wl_rotate;
+    t.wl_scores = cardh_wl_scores;
+    t.wl_mix = cardh_wl_mix;
+    t.wl_quant_at = cardh_wl_quant_at;
+    t.wl_gated = cardh_wl_gated;
+    t.wl_embed = cardh_wl_embed;
+    t.wl_gemm_test = cardh_wl_gemm_test;
     return t;
 }
 
@@ -579,3 +617,5 @@ extern "C" const CardTable* cardh_table(void) {
 
 // The size of the table, which the Rust side checks against its own.
 extern "C" u64 card_table_size(void) { return sizeof(CardTable); }
+// And of an operation of the witness (milestone M39, which made it longer).
+extern "C" u64 card_wit_size(void) { return sizeof(CardWit); }

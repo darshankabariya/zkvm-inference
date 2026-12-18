@@ -100,7 +100,8 @@ struct Way {
     lay: Lay,
     counts: bool,
     trees: Option<u32>,
-    /// Whether the engine makes the witness too, where it has GPT-2's operations (milestone M36).
+    /// Whether the engine makes the witness too, where it has the template's operations (milestone M36, GPT-2's; since
+    /// milestone M39 Llama 3's form's).
     witness: bool,
     /// How the engine holds the request's values (milestone M38).
     memory: Memory,
@@ -122,8 +123,9 @@ const WAYS: [Way; 6] = [
     Way { name: "the card's layout, count, trees and witness, the memory of M38", lay: Lay::Card, counts: true, trees: Some(CUT), witness: true, memory: Memory::All },
 ];
 
-/// Milestone M38's setting N, of GPT-2's template only: the memory of M38 with two blocks held and with one, each
-/// other block made again by the table's maker where a pass reads it, counted as it is first made.
+/// Milestone M38's setting N, of GPT-2's template (and since milestone M39 of Llama 3's form): the memory of M38 with
+/// two blocks held and with one, each other block made again by the table's maker where a pass reads it, counted as it
+/// is first made.
 const BLOCKS: [Way; 2] = [
     Way { name: "the card's layout, count, trees and witness, the memory of M38 with 2 blocks held", memory: Memory::Blocks(2), ..WAYS[5] },
     Way { name: "the card's layout, count, trees and witness, the memory of M38 with 1 block held", memory: Memory::Blocks(1), ..WAYS[5] },
@@ -304,8 +306,10 @@ fn compare<M: Statement>(prepared: &Prepared<M>, rd: &RData, file_len: usize, re
                     same_witness(&own, prepared, &format!("the {name}'s table, {way}"));
                     assert_eq!(eng.recounted, 0, "the {name}'s table: the card's count holds on every domain");
                     assert_eq!(eng.refused, None, "the {name}'s table: the engine's witness holds");
-                    let gpt2 = own.tm.semantics() == tensor_model::gpt2::SEMANTICS;
-                    assert_eq!(eng.made_witness(), made && gpt2, "the {name}'s table: who made the witness");
+                    // The table makes GPT-2's witness and, since milestone M39, Llama 3's form's; Gemma 3's stays the CPU's.
+                    let sem = own.tm.semantics();
+                    let ours = sem == tensor_model::gpt2::SEMANTICS || sem == tensor_model::rotary::LLAMA3_SEMANTICS;
+                    assert_eq!(eng.made_witness(), made && ours, "the {name}'s table: who made the witness");
                     // The smallest models' segments are all small enough for the host to read; the outputs never are its.
                     assert!((0..own.y.len()).all(|s| own.y.is_here(s) != eng.made_witness()), "the products' outputs are with who made them");
                     &own
@@ -387,18 +391,49 @@ fn the_tables_passes_give_the_cpus_proof_on_the_synthetic_gemma3_models() {
 /// Milestone M30: the synthetic models of Llama 3's integers, whose statement takes three kinds of the rotated
 /// decoders with Llama 3's parameters (`card_kind` 14, 17 and 19: the residual's bound, the rotation's offset), the
 /// embedding tied to the head and not: each at the smallest piece and at the sides', the batching streamed for one
-/// round and for most.
+/// round and for most. Since milestone M39 the witness made by the table too (`tensor_card::lwitness`), with M36's
+/// memory, every block held, and the setting N with two blocks held and with one.
 #[test]
 fn the_tables_passes_give_the_cpus_proof_on_the_synthetic_llama3_models() {
     let _turn = turn();
     let mut n = 0;
     let requests = [("llama3-synth-a.bin", 4, 4), ("llama3-synth-b.bin", 8, 8), ("llama3-synth-b.bin", 1, 1), ("llama3-synth-c.bin", 12, 4)];
+    let ways = [WAYS.as_slice(), BLOCKS.as_slice()].concat();
     for (file, p, r) in requests {
         let bytes = fixture(file);
         let vocab = LModel::new(&bytes).expect("a valid fixture").w.cfg.vocab;
-        n += same_llama3(&bytes, &tokens(p, vocab), r, &[None, Some(2)], &tables(), &WAYS);
+        n += same_llama3(&bytes, &tokens(p, vocab), r, &[None, Some(2)], &tables(), &ways);
     }
-    assert_eq!(n, requests.len() * 2 * 2 * WAYS.len() * tables().len(), "every request, piece, hold, table and way compared");
+    assert_eq!(n, requests.len() * 2 * 2 * ways.len() * tables().len(), "every request, piece, hold, table and way compared");
+}
+
+/// Milestone M39: Llama 3.2 1B's request of 16 + 16 tokens at a piece of 2^22, where its integer weights file exists
+/// (`scripts/m30-setup.sh`), as `tests/requests/llama3-1b-16x16.txt` gives it: the card's layout and count, then the
+/// witness made by the table with M36's memory, every block held, and two blocks held. Ignored: on the laptop's CPUs a
+/// proof of it takes minutes (`research/runs/M30-llama3.md`), and this test makes five.
+#[test]
+#[ignore = "five proofs of Llama 3.2 1B's request of 16 + 16 tokens"]
+fn the_tables_passes_give_the_cpus_proof_on_llama3_1b_at_16_and_16() {
+    let _turn = turn();
+    let path = format!("{}/out/llama3-1b-int.bin", root());
+    let Ok(bytes) = std::fs::read(&path) else {
+        eprintln!("skipped: no {path}");
+        return;
+    };
+    let req = std::fs::read_to_string(format!("{}/tests/requests/llama3-1b-16x16.txt", root())).expect("the request file");
+    let (prompt, reply) = request(&req);
+    let lm = LModel::new(&bytes).expect("Llama 3.2 1B's integer weights");
+    let desc = std::fs::read(format!("{}/descriptions/llama-3.2-1b.txt", root())).expect("the description");
+    let rd = RData::llama3(&bytes, &lm, &desc).expect("R");
+    let prepared = tensor_model_prove::rotary::prepare_llama(&lm, &rd, &prompt, &reply).expect("the witness holds");
+    let recount = |eng: &mut CardEngine| {
+        tensor_model_prove::rotary::prepare_llama_with(&lm, &rd, &prompt, &reply, None, eng).expect("the witness holds")
+    };
+    let ts: Vec<(&'static str, &'static Table)> =
+        tables().into_iter().filter(|&(name, _)| !cfg!(feature = "cuda") || name == "card").collect();
+    let ways = [WAYS[2], Way { trees: Some(PIECE), ..WAYS[4] }, Way { trees: Some(PIECE), ..WAYS[5] }, Way { trees: Some(PIECE), ..BLOCKS[0] }];
+    let n = compare(&prepared, &rd, bytes.len(), &recount, &[Some(22)], &[None], &ts, &ways, None);
+    assert_eq!(n, ways.len() * ts.len());
 }
 
 /// Milestone M32: two synthetic models of Llama 3's integers, tied and not, with `R`'s values read from the mapped
@@ -495,8 +530,48 @@ fn the_memory_of_m38_on_gpt2_at_16_and_16() {
     assert!(of(WAYS[5].name) < of(WAYS[4].name), "the memory of M38 holds less at once than M36's way: {peaks:?}");
 }
 
-/// Milestone M38's setting N makes GPT-2's blocks again with the table's maker: it refuses the rotated template's
-/// witness, which the table does not make, with the switch's name in its message.
+/// Milestone M39: what the engine's buffers hold at once on Llama 3.2 1B's request of 16 + 16 tokens at a piece of
+/// 2^22, the witness made by the table, M36's memory, every block held and 2 blocks, the trees in pieces of 2^22: each
+/// way's high mark and the high mark under each scope, for the census by form (`tensor model-memory-form`), as
+/// [`the_memory_of_m38_on_gpt2_at_16_and_16`] gives GPT-2's. Ignored, and run by itself, for the same reason
+/// (`cargo test --release --test engine -- --ignored --exact the_memory_of_m39_on_llama3_1b_at_16_and_16 --nocapture`).
+#[test]
+#[ignore]
+fn the_memory_of_m39_on_llama3_1b_at_16_and_16() {
+    let _turn = turn();
+    let path = format!("{}/out/llama3-1b-int.bin", root());
+    let Ok(bytes) = std::fs::read(&path) else {
+        eprintln!("skipped: no {path}");
+        return;
+    };
+    let req = std::fs::read_to_string(format!("{}/tests/requests/llama3-1b-16x16.txt", root())).expect("the request file");
+    let (prompt, reply) = request(&req);
+    let lm = LModel::new(&bytes).expect("Llama 3.2 1B's integer weights");
+    let desc = std::fs::read(format!("{}/descriptions/llama-3.2-1b.txt", root())).expect("the description");
+    let rd = RData::llama3(&bytes, &lm, &desc).expect("R");
+    let prepared = tensor_model_prove::rotary::prepare_llama(&lm, &rd, &prompt, &reply).expect("the witness holds");
+    let recount = |eng: &mut CardEngine| {
+        tensor_model_prove::rotary::prepare_llama_with(&lm, &rd, &prompt, &reply, None, eng).expect("the witness holds")
+    };
+    let ts: Vec<(&'static str, &'static Table)> = tables().into_iter().filter(|&(name, _)| name == if cfg!(feature = "cuda") { "card" } else { "host" }).collect();
+    let ways = [Way { trees: Some(PIECE), ..WAYS[4] }, Way { trees: Some(PIECE), ..WAYS[5] }, Way { trees: Some(PIECE), ..BLOCKS[0] }];
+    // The request's exceptions' log, which the census takes from its record (`LOG_E`).
+    println!("LOG_E {}", prepared.tm.dims.log_e);
+    PEAKS.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    let n = compare(&prepared, &rd, bytes.len(), &recount, &[Some(22)], &[None], &ts, &ways, None);
+    assert_eq!(n, ways.len() * ts.len());
+    let peaks = PEAKS.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    for (way, b, scopes) in &peaks {
+        println!("BUFS_PEAK {b} {way}");
+        for (scope, sb) in scopes {
+            println!("BUFS_SCOPE {sb} {scope}: {way}");
+        }
+    }
+}
+
+/// Milestone M38's setting N makes blocks again with the table's maker: it refuses Gemma 3's form of the rotated
+/// template, whose witness the table does not make (since milestone M39 it makes Llama 3's form's), with the switch's
+/// name in its message.
 #[test]
 #[should_panic(expected = "the setting N (CARD_MEMORY=N) makes blocks again with the table's maker")]
 fn the_setting_n_refuses_the_rotated_template() {
@@ -534,4 +609,19 @@ fn request(text: &str) -> (Vec<u32>, Vec<u32>) {
         line.split_whitespace().skip(1).map(|s| s.parse().expect("a token id")).collect()
     };
     (ids("prompt"), ids("reply"))
+}
+
+/// Milestone M39: the same for Llama 3's form where the table does not make its witness (`CARD_WITNESS` off).
+#[test]
+#[should_panic(expected = "the setting N (CARD_MEMORY=N) makes blocks again with the table's maker")]
+fn the_setting_n_refuses_a_witness_of_llama3_the_table_did_not_make() {
+    let _turn = turn();
+    let bytes = fixture("llama3-synth-a.bin");
+    let lm = LModel::new(&bytes).expect("a valid fixture");
+    let desc = rotary_text("synthetic", &llama3_sizes(&lm)).into_bytes();
+    let rd = RData::llama3(&bytes, &lm, &desc).expect("R");
+    let prompt = tokens(4, lm.w.cfg.vocab);
+    let reply = llama3_greedy(&lm, &prompt, 4, &mut Direct).expect("the greedy reply");
+    let mut eng = CardEngine::with(tensor_card::host(), Lay::Card).memory(Memory::Blocks(1));
+    let _ = tensor_model_prove::rotary::prepare_llama_with(&lm, &rd, &prompt, &reply, None, &mut eng);
 }

@@ -97,7 +97,7 @@ both are off unless they are set:
 | Variable | What it does | For |
 |---|---|---|
 | `CARD_TREES=card` | makes the Merkle trees on the card with SP1's permutation | every model |
-| `CARD_WITNESS=card` | makes the witness on the card, a block at a time | GPT-2 124M; another model keeps the CPUs' witness |
+| `CARD_WITNESS=card` | makes the witness on the card, a block at a time | GPT-2 124M; since 19 Dec 2026 also Llama 3's form (Llama 3.2 1B, Llama 3.1 8B), not yet run on a card; Gemma 3 270M keeps the CPUs' witness |
 
 The tensor proofs are the same bytes with the switches on or off. On one H200 a session of five requests of 512 + 512
 tokens took 52.373 s a reply with both on and 72.969 s with both off (derived from measured sessions, one each way;
@@ -115,7 +115,7 @@ and `card-session` too, off unless it is set:
 | Variable | What it does | For |
 |---|---|---|
 | `CARD_MEMORY=all` | holds each value of the request at its class by form, and `R` as its int8 entries and a side table | every model; on a card, run on GPT-2 124M only |
-| `CARD_MEMORY=N` | the same, with N of the model's blocks held at once; the card makes each other block again where a pass reads it | GPT-2 124M, with `CARD_WITNESS=card`, N below its 12 blocks |
+| `CARD_MEMORY=N` | the same, with N of the model's blocks held at once; the card makes each other block again where a pass reads it | GPT-2 124M; since 19 Dec 2026 also Llama 3's form, not yet run on a card; with `CARD_WITNESS=card`, N below the model's blocks |
 
 The tensor proofs are the same bytes in every setting. On one H200 a session of five requests of 512 + 512 tokens took
 58.676 s a reply with `all` and 61.753 s with `2`, where the same machine took 53.712 s with the two switches above and

@@ -6,6 +6,7 @@
 // tests/check.rs hold every function to the host's build at small sizes, and tests/engine.rs a proof made with
 // this table to the CPU prover's, word for word. No security claim: a function that matches is the same
 // arithmetic as the prover's, nothing more.
+#include <cublas_v2.h>
 #include <cuda_runtime.h>
 
 #include <algorithm>
@@ -20,6 +21,7 @@
 #include "card/passes.cuh"
 #include "card/trees.cuh"
 #include "card/witness.cuh"
+#include "card/lwitness.cuh"
 #include "zk/encode.cuh"
 #include "zk/rounds.cuh"
 #include "zk/sha256.cuh"
@@ -1129,6 +1131,25 @@ template <class F>
 __global__ void k_pass(F f, u64 n) {
     GRID_STRIDE(i, n) f(i);
 }
+// Milestone M39: the int8 products of include/card/lwitness.cuh by cuBLAS, in the form crates/tensor-gpu/cuda/bench.cu
+// measured (milestone M16, `gemm_i8`): C (m x n, int32, column major) = A (m rows of k, int8) times B (n rows of k)
+// transposed, cuBLAS's "TN" form, each sum in 32 bits on the card's int8 units; n in pieces of at most 65,536 columns
+// (bench.cu says why). One product a batch's entry: C + b sc = (A + b sa) (B + (b / group) sb)^T. The handle is the
+// build's, made at the first product, and its calls are on the default stream, ordered with the passes'.
+static void cb(cublasStatus_t s, const char* what, int line) {
+    if (s != CUBLAS_STATUS_SUCCESS) {
+        fprintf(stderr, "cuBLAS error %d at card.cu:%d: %s\n", (int)s, line, what);
+        exit(2);
+    }
+}
+#define CB(x) cb((x), #x, __LINE__)
+static const u64 GEMM_PIECE = 65536;
+static cublasHandle_t blas() {
+    static cublasHandle_t h = nullptr;
+    if (h == nullptr) CB(cublasCreate(&h));
+    return h;
+}
+
 struct OnCard {
     template <class F>
     void operator()(u64 n, const F& f) const {
@@ -1139,6 +1160,17 @@ struct OnCard {
     void rows(u64 n, const F& f) const {
         k_pass<<<grid_for(n, 32), 32>>>(f, n);
         CKL();
+    }
+    void gemm(const int8_t* A, const int8_t* B, int32_t* C, u64 m, u64 n, u64 k, u64 batch, u64 group, u64 sa, u64 sb,
+              u64 sc) const {
+        const int32_t one = 1, zero = 0;
+        for (u64 b = 0; b < batch; b++)
+            for (u64 j = 0; j < n; j += GEMM_PIECE) {
+                const u64 w = std::min<u64>(GEMM_PIECE, n - j);
+                CB(cublasGemmEx(blas(), CUBLAS_OP_T, CUBLAS_OP_N, (int)m, (int)w, (int)k, &one, A + b * sa, CUDA_R_8I, (int)k,
+                                B + (b / group) * sb + j * k, CUDA_R_8I, (int)k, &zero, C + b * sc + j * m, CUDA_R_32I, (int)m,
+                                CUBLAS_COMPUTE_32I, CUBLAS_GEMM_DEFAULT));
+            }
     }
 };
 static void cardd_w_shifts(const CardWit* a) {
@@ -1193,6 +1225,24 @@ static void cardd_w_logits(const CardWit* a) {
     ONE_CALLER;
     wit::w_logits(OnCard{}, *a);
 }
+
+// Milestone M39: the witness of Llama 3's form (include/card/lwitness.cuh), each function under the one caller's lock.
+#define CARD_WL(name)                        \
+    static void cardd_##name(const CardWit* a) { \
+        ONE_CALLER;                          \
+        wit::name(OnCard{}, *a);             \
+    }
+CARD_WL(wl_rms)
+CARD_WL(wl_linear)
+CARD_WL(wl_qkv)
+CARD_WL(wl_rotate)
+CARD_WL(wl_scores)
+CARD_WL(wl_mix)
+CARD_WL(wl_quant_at)
+CARD_WL(wl_gated)
+CARD_WL(wl_embed)
+CARD_WL(wl_gemm_test)
+#undef CARD_WL
 
 // ---------------------------------------------------------------------------------------------------------
 // The table
@@ -1254,6 +1304,16 @@ static CardTable make_card() {
     t.rows_int8 = cardd_rows_int8;
     t.rows_side = cardd_rows_side;
     t.add_words = cardd_add_words;
+    t.wl_rms = cardd_wl_rms;
+    t.wl_linear = cardd_wl_linear;
+    t.wl_qkv = cardd_wl_qkv;
+    t.wl_rotate = cardd_wl_rotate;
+    t.wl_scores = cardd_wl_scores;
+    t.wl_mix = cardd_wl_mix;
+    t.wl_quant_at = cardd_wl_quant_at;
+    t.wl_gated = cardd_wl_gated;
+    t.wl_embed = cardd_wl_embed;
+    t.wl_gemm_test = cardd_wl_gemm_test;
     return t;
 }
 

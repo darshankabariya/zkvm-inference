@@ -152,6 +152,15 @@ typedef struct {
     int64_t* wide;
     card_u32 *sout, *pout;
     card_u64 *words, *tmp;
+    // Milestone M39 (include/card/lwitness.cuh, Llama 3's form of the rotated template): a head's sizes, the bits of
+    // RMSNorm's quotient's last cell, which rows and which layout a group of heads takes, where a product's outputs
+    // are split in two; the int8 products' padded sizes and their pieces (int8, `pa`) and the pieces' products (`cs`);
+    // a matrix's row's bytes; the rotation's tables.
+    card_u32 kv_heads, dh, half, hf_log, last, first, layout, split, pieces_a, pieces_b;
+    card_u64 m_pad, n_pad, k_pad, ld;
+    const int32_t *cos, *sin;
+    int8_t* pa;
+    int32_t* cs;
 } CardWit;
 
 typedef struct {
@@ -296,6 +305,19 @@ typedef struct {
                       card_u32 nq, const card_u64* elo, const card_u64* ehi, card_u64* sums);
     // Milestone M38: dst[i] += src[i], i below n, as integers of 64 bits (the uses of a table's rows).
     void (*add_words)(card_u64* dst, const card_u64* src, card_u64 n);
+
+    // Milestone M39: the witness of Llama 3's form of the rotated template (include/card/lwitness.cuh says what each
+    // reads and writes), its products by int8 products; and those products alone, for the tests.
+    void (*wl_rms)(const CardWit* a);
+    void (*wl_linear)(const CardWit* a);
+    void (*wl_qkv)(const CardWit* a);
+    void (*wl_rotate)(const CardWit* a);
+    void (*wl_scores)(const CardWit* a);
+    void (*wl_mix)(const CardWit* a);
+    void (*wl_quant_at)(const CardWit* a);
+    void (*wl_gated)(const CardWit* a);
+    void (*wl_embed)(const CardWit* a);
+    void (*wl_gemm_test)(const CardWit* a);
 } CardTable;
 
 // The host's build, and the card's.

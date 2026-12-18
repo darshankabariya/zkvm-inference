@@ -4,7 +4,8 @@ Until 14 Dec 2026, build B was "stage 4, option B", as this title says; since th
 milestones M33 and M34 ([`../plan/DECISIONS.md`](../plan/DECISIONS.md), D-027). The note keeps its name and the
 numbering of its dates. Each section is of its date: the paragraph below is of 7 Dec 2026, when only the first
 slice was built, and the sections after section 8 follow build B to milestones M33 and M34 (section 16), M36
-(section 17), M37 (section 18) and M38 (its first part, section 19, and its second, section 20).
+(section 17), M37 (section 18), M38 (its first part, section 19, and its second, section 20) and M39
+(section 21).
 
 Written on 7 Dec 2026 for roadmap item 9 ([`../plan/ROADMAP.md`](../plan/ROADMAP.md); decisions D-024 and D-025 in
 [`../plan/DECISIONS.md`](../plan/DECISIONS.md)). Build B is a proof of the tensor work of a request, made beside the
@@ -2026,7 +2027,8 @@ proof stays the CPU prover's, byte for byte, and no guest program changed. Recor
   stream at its start and gives that block's cells and its products' outputs, on the card, where the proof reads them.
   There is one pass for each operation of the library, not for each model. The engine calls the blocks in order.
 - **The switches**: `CARD_TREES=card` and `CARD_WITNESS=card`; without them the CPUs do both, as before. The trees'
-  works for every model. The witness's is GPT-2 124M's only: Gemma 3 270M and Llama 3.2 1B keep the CPUs' witness.
+  works for every model. The witness's is GPT-2 124M's only: Gemma 3 270M and Llama 3.2 1B keep the CPUs' witness
+  (since M39 the table makes Llama 3's form's too: section 21).
 - **What still checks the witness.** If the card's witness breaks a range that the statement asks for, or gives
   another reply than the request's, the prover says why and makes it again on the CPUs. With the switch on, the
   forward pass of `crates/model` is not run beside it, so a run no longer compares its outputs with that crate's: the
@@ -2266,7 +2268,8 @@ by it.
   already. The engine counts each block's
   makings and the pass that asked for each (`Makings`).
 - **GPT-2's template only, with the card's witness.** The setting refuses the rotated template and a witness the
-  card's table did not make: the card makes no other blocks again.
+  card's table did not make: the card makes no other blocks again. (Since M39 it makes Llama 3's form's blocks again
+  too: section 21.)
 - **The switch** (`crates/tensor-host/src/card.rs`): `CARD_MEMORY=off` (the default: M36's engine), `all` (the first
   part's setting) or a number of blocks from 1, below the model's. The line `card_memory` gives the setting and each
   block's makings; the lines `card_bufs` the engine's high mark under each pass; each request of a session gives the
@@ -2360,5 +2363,113 @@ two machines (derived).
   request ran with them on a card. M36's switches here run M37's program, on another machine than M36's, with no
   control between them: the figures are not set beside M36's record.
 - **Llama 3.1 8B's setting is projected**: the card has no maker of the rotated template's blocks; the census takes
-  one that reads the weights from `R`'s int8 copy and keeps only the stream before each block.
+  one that reads the weights from `R`'s int8 copy and keeps only the stream before each block. (Section 21 counts it
+  again with M39's maker, as built.)
+- **No security claim.** The proof's bytes are the CPU prover's in every setting, so nothing about the proof changes.
+
+## 21. Milestone M39: the witness of Llama 3's form on the card
+
+On 19 Dec 2026 the card's table gained the witness of Llama 3's form of the rotated template, made a block at a time
+as M36's makes GPT-2's (section 17), with the same proof word for word. With it the memory of M38 works for Llama too:
+every block held (`CARD_MEMORY=all`), or N blocks held and each other block made again by the card where a pass reads
+it (`CARD_MEMORY=N`). Gemma 3's form keeps the CPUs' witness. No card has run the new code: the run on a rented card
+(`scripts/m39-gpu.sh`) waits for the maintainer's decision. The guest program is M37's, unchanged, and so are `R` and
+every proof's bytes. On the laptop, 0 GPU-hours. Record:
+[`../research/runs/M39-laptop.md`](../research/runs/M39-laptop.md); figures: `python3 -I model/m39_int8.py`,
+`model/m39_census.py` and `model/m39_plan.py`. Llama 3.2 1B and Llama 3.1 8B are Meta's models, released under Meta's
+Llama 3.2 and Llama 3.1 Community License Agreements; whoever runs `scripts/m30-setup.sh` is bound by them.
+
+### What was built
+
+- **The witness of Llama 3's form, a block at a time** (`crates/tensor-card/include/card/lwitness.cuh`,
+  `src/lwitness.rs`). `LBlocks` has the calls of M36's `Blocks`: one for the embedding, one for a block of the model,
+  one for the head, each from the stream before it, its cells and its products' outputs left on the card where the
+  proof reads them. There is one pass for each operation of the library in that form: RMSNorm, the queries', keys' and
+  values' product, the rotation by the statement's tables, the scores over keys shared by groups of heads, the mix, the
+  gated MLP's activation, the embedding and the head, each domain padded as the statement pads it.
+- **Its products as int8 products.** An operand is cut into pieces of 7 bits, the lower pieces from 0 to 127 and the
+  top one signed, from -128 to 127; each pair of pieces is one product of int8 matrices with 32-bit sums (on a card
+  cuBLAS's `cublasGemmEx`, on the host a loop), and the pieces' sums are added with their shifts in 64 bits. A linear
+  layer's activations take 2 pieces and its int8 weights one (2 products); the scores' queries and keys 2 each (4);
+  the mix's weights 3 and its values 2 (6). `model/m39_int8.py` derives from the statement's bounds
+  (`crates/tensor/full/src/block.rs`) that no sum reaches 2^31 at any size the statement takes, Llama 3.2 1B's and
+  Llama 3.1 8B's among them: the sum of a pair of pieces, which a card's int8 product holds in 32 bits, reaches at most
+  0.124 of 2^31, and a product's whole sum, which the card keeps in a word of 32 bits, at most 0.9999 of it (Llama 3.2
+  1B's first product, at the bound that the statement's width of the activations sets). A value its pieces do not hold
+  is refused, never cut short.
+- **The setting N for Llama** (`crates/tensor-card/src/engine.rs`, `Remake`; `src/witness.rs`, `Maker`). A block of
+  Llama 3's form that goes keeps on the card its weights, as int8 matrices padded to 16 (`LLayer`), and the stream
+  before it, and `LBlocks::again` makes it again where a pass reads it.
+- **The hook** (`crates/tensor/model-prove`, `Counter::rparts`): the engine is asked for the rotated template's witness
+  before the CPUs make it; the CPU prover's own counter answers nothing, and its proofs are as before.
+- **What stays the CPUs', and the refusals.** The table is not asked for Gemma 3's form: its witness stays the CPUs'
+  (`card_witness_by` gives `made_by=cpu refused=no`). It refuses a model of Llama 3's form whose heads or key heads are
+  not powers of two, and a block with a value outside its cells or outside its pieces: the CPUs then make the witness,
+  and `card_witness_by` gives the reason (`made_by=cpu refused="..."`). The setting N refuses a witness of Llama 3's
+  form that the table did not make.
+- **The census** (`tensor model-memory-form`) counts Llama 3's form with the card's witness as built: its products'
+  outputs held on the card until the first batching, and each block that goes with its weights kept beside it.
+- **The run on a rented card** (`scripts/m39-gpu.sh`, packed by `scripts/m39-bundle.sh`, held by
+  `tests/m20/test_m39.py`): the card's check of the int8 products and of the witness, then Llama 3.2 1B's request of
+  16 + 16 tokens four ways and of 512 + 512 tokens three ways, every proof the same bytes and each way's time of the
+  witness, and a session of the latter at `all`. `python3 -I model/m39_plan.py` gives its GPU-hours: 0.93 (0.70 to
+  1.50), 0.66 if it stops at the card's check (projected).
+
+### What was held
+
+| Check | Where | Result |
+|---|---|---|
+| The pieces' products against plain integer products: every product shape of Llama 3.2 1B and Llama 3.1 8B, the operands at their extremes and at random; more columns than a card takes at once | laptop, host's build | equal |
+| A value its pieces do not hold, in A and in B, at 1, 2 and 3 pieces | laptop, host's build | refused |
+| Every part of the witness of the three synthetic models of Llama 3's form, and of Llama 3.2 1B's request of 16 + 16 tokens, by value and by form, against the CPU witness; every block made again | laptop, host's build | equal, cell for cell: on Llama 3.2 1B's request 8,191 segments and 181 products' outputs |
+| The proofs of the synthetic models of Llama 3's form in every way of the engine, the card's witness at `off`, `all`, 2 blocks and 1, against the CPU prover's | laptop, host's build | equal, word for word |
+| Llama 3.2 1B's request of 16 + 16 tokens at a piece of 2^22, in four ways: the card's layout and count; with the trees and the witness on the card, at `off`, `all` and 2 blocks held | laptop, host's build | equal to the CPU prover's, word for word (2,385 s for the five proofs) |
+| A wrong reply; Gemma 3's witness asked of the table; the setting N without the table's witness | laptop | refused as the CPUs refuse it; made by the CPUs; refused before any proof |
+
+With 2 of Llama 3.2 1B's 16 blocks held on its request of 16 + 16 tokens, the first block was made once, the second 8
+times, the thirteen between 9 times each and the last 7 times: 117 makings again (measured). The engine's own count of
+its buffers on that request (measured on the host's build: what the engine holds, not a card's memory) was
+15,719,448,768 B at its highest with the card's witness and the memory of M38 off, 5,303,801,008 B with every block held
+and 5,702,023,872 B with 2: at 16 + 16 tokens a block's cells are small beside its weights, which each block that goes
+keeps on the card to be made again. The table's witness of that request, compared with the CPUs', took 2.1 s by value
+and 2.3 s by form, and the five proofs 2,385 s (measured on the laptop, with other runs sharing it for part of the
+time).
+
+### What it counts
+
+The census (`tensor model-memory-form`) counts Llama 3's form with the card's witness as built: its products' outputs
+held on the card until the first batching, as the card's witness of GPT-2 holds them since M36, and, for each block not
+held, its weights and the stream before it, kept on the card to make it again. On Llama 3.2 1B's request of 16 + 16
+tokens at a piece of 2^22 its peak is 1.00002 of the engine's own count with every block held and 1.0164 with 2 blocks
+held, within the 5 % that `model/m39_census.py` takes from section 20 (derived beside measured). At 512 + 512 tokens and
+a piece of 2^28 (derived; a card's peak projected), with the process's own memory on the card, 9.1 GB, and SP1's server
+beside the prover, 28.6 GB, as section 19's census takes them:
+
+| Model | Blocks held | The engine's peak | Of it, the products' outputs | The card's, SP1's server not beside | With it beside |
+|---|---|---:|---:|---:|---:|
+| Llama 3.2 1B | all 16 | 52.6 GB | 5.0 GB | 61.7 GB | 90.3 GB |
+| Llama 3.2 1B | 2 | 30.9 GB | 1.3 GB | 40.0 GB | 68.6 GB |
+| Llama 3.1 8B | all 32 | 123.8 GB | 13.2 GB | 132.8 GB | 161.4 GB |
+| Llama 3.1 8B | 22 | 104.0 GB | 9.3 GB | 113.0 GB | 141.6 GB |
+| Llama 3.1 8B | 18 | 92.9 GB | 7.8 GB | 102.0 GB | 130.6 GB |
+
+Against an H200's 140,000 MiB (146.8 GB) and a line a tenth below, 132.1 GB (both assumed), Llama 3.1 8B with SP1's
+server beside comes under the line with 18 of its 32 blocks held and under the limit with 22, where section 20's
+census, whose witness was the CPUs', gave 25 and 31: the card's witness keeps its products' outputs on the card until
+the first batching, 13.2 GB with every block held, where the CPUs' witness keeps them off the card. With 31 blocks held
+the engine's peak, 128.7 GB, is above every block's: a block made again takes a slot, 2.6 GB, and 7.5 GB more while
+it is made. Section 20's run on an H200 found the census of GPT-2 124M with the process and SP1's server beside above
+the card's highest samples (64.0 GB against 56.6 GB with every block held), so these figures may be high; that is not
+shown for Llama.
+
+### What it does not show
+
+- **Nothing about a card.** cuBLAS's int8 products, the products of a group of heads that share their keys, and the
+  columns cut into pieces of 65,536 were run on the host's build only; the card's build of `card.cu` with cuBLAS was
+  checked by clang's syntax check only (`scripts/m20-local.sh`). The witness's time and memory on a card are not
+  measured.
+- **Llama 3.2 1B's request of 512 + 512 tokens** was not compared cell for cell on the laptop: as M30 kept it, a full
+  request runs on a rented card, where on the laptop the CPUs' witness of it would write 106 GiB of cells' files and
+  hold up to 37.7 GiB resident (derived, M30). The run on a rented card compares it.
+- **Llama 3.1 8B**: its product shapes (`tests/gemm.rs`) and its census only; its weights were not read here.
 - **No security claim.** The proof's bytes are the CPU prover's in every setting, so nothing about the proof changes.

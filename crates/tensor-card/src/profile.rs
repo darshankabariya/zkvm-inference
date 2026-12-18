@@ -12,9 +12,10 @@ use std::time::Instant;
 use crate::{CBind, CBox, CCounts, CGather, CLIn, CPerm, CWit, CZIn, CardKind, Table};
 
 /// The table's functions, in its order.
-pub const FUNCS: [&str; 55] = ["alloc", "free", "put", "get", "copy", "fill2", "widen", "narrow", "fold", "fold_base", "eq_table", "add_eq", "add_at", "up", "gkr_round", "product_round", "product_round_base", "zero_round", "leaves", "encode", "encode2", "sha_init", "sha_rows", "axpy_base", "fold_layer", "gather", "gather_in", "collect", "zero", "tree_perm", "tree_rows", "tree_pairs", "tree_nodes",
+pub const FUNCS: [&str; 65] = ["alloc", "free", "put", "get", "copy", "fill2", "widen", "narrow", "fold", "fold_base", "eq_table", "add_eq", "add_at", "up", "gkr_round", "product_round", "product_round_base", "zero_round", "leaves", "encode", "encode2", "sha_init", "sha_rows", "axpy_base", "fold_layer", "gather", "gather_in", "collect", "zero", "tree_perm", "tree_rows", "tree_pairs", "tree_nodes",
     "w_shifts", "w_linear", "w_norm", "w_quantise", "w_requant", "w_scores", "w_weights", "w_mix", "w_residual", "w_gelu", "w_embed", "w_shifted", "w_logits",
-    "pack", "bind", "fold_high", "combine_int8", "eq_split", "planes", "rows_int8", "rows_side", "add_words"];
+    "pack", "bind", "fold_high", "combine_int8", "eq_split", "planes", "rows_int8", "rows_side", "add_words",
+    "wl_rms", "wl_linear", "wl_qkv", "wl_rotate", "wl_scores", "wl_mix", "wl_quant_at", "wl_gated", "wl_embed", "wl_gemm_test"];
 
 /// The scopes the engine sets: the witness's count, then the prover's phases as `tensor_model_prove::prover::PHASES`
 /// names them, the two openings together; last the products' sumchecks, on the table under the memory of milestone
@@ -391,6 +392,20 @@ unsafe extern "C" fn p_add_words(a: *mut u64, b: *const u64, c: u64) {
     done(54, t0);
 }
 
+// Milestone M39: the witness of Llama 3's form.
+timed_witness! {
+    p_wl_rms, wl_rms, 55;
+    p_wl_linear, wl_linear, 56;
+    p_wl_qkv, wl_qkv, 57;
+    p_wl_rotate, wl_rotate, 58;
+    p_wl_scores, wl_scores, 59;
+    p_wl_mix, wl_mix, 60;
+    p_wl_quant_at, wl_quant_at, 61;
+    p_wl_gated, wl_gated, 62;
+    p_wl_embed, wl_embed, 63;
+    p_wl_gemm_test, wl_gemm_test, 64;
+}
+
 static TIMED: Table = Table {
     alloc: p_alloc,
     free: p_free,
@@ -447,6 +462,16 @@ static TIMED: Table = Table {
     rows_int8: p_rows_int8,
     rows_side: p_rows_side,
     add_words: p_add_words,
+    wl_rms: p_wl_rms,
+    wl_linear: p_wl_linear,
+    wl_qkv: p_wl_qkv,
+    wl_rotate: p_wl_rotate,
+    wl_scores: p_wl_scores,
+    wl_mix: p_wl_mix,
+    wl_quant_at: p_wl_quant_at,
+    wl_gated: p_wl_gated,
+    wl_embed: p_wl_embed,
+    wl_gemm_test: p_wl_gemm_test,
 };
 
 /// `table` with every function timed. Panics if another table was wrapped before.
