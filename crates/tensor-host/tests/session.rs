@@ -12,6 +12,11 @@
 //! Milestone M38's second part (18 Dec 2026) adds the switch `CARD_MEMORY` to a session: one request of synth-b,
 //! proved by `card-session` with the memory of M38, every block held and two (`the_session_holds_the_memory_of_m38`,
 //! two of SP1's proofs, ignored as the first).
+//!
+//! Milestone M40 (19 Dec 2026) adds the session's order, `CARD_SP1`: two requests of synth-b in a session at `beside`
+//! and in one at `after`, with the memory of M38 (`the_sessions_two_orders_give_the_same_proofs`, four of SP1's proofs,
+//! ignored as the first; with the same three variables it passed in 1,807 s, at 16.0 GB resident, 19 Dec 2026); and, not
+//! ignored, the refusals of an order and of a prover this build does not know, before anything is read or written.
 #![cfg(feature = "card-host")]
 
 use std::path::Path;
@@ -32,10 +37,10 @@ fn tensor(desc: &Path, args: &[&str]) -> String {
     tensor_with(desc, &[], args)
 }
 
-/// [`tensor`] with the variables `vars` set and `CARD_MEMORY` unset unless `vars` sets it.
+/// [`tensor`] with the variables `vars` set and `CARD_MEMORY` and `CARD_SP1` unset unless `vars` sets them.
 fn tensor_with(desc: &Path, vars: &[(&str, &str)], args: &[&str]) -> String {
     let mut cmd = Command::new(TENSOR);
-    cmd.args(args).env("DESCRIPTION", desc).env_remove("CARD_MEMORY");
+    cmd.args(args).env("DESCRIPTION", desc).env_remove("CARD_MEMORY").env_remove("CARD_SP1");
     for (k, v) in vars {
         cmd.env(k, v);
     }
@@ -183,4 +188,124 @@ fn the_session_holds_the_memory_of_m38() {
         assert_eq!(fields(&v, "card_sp1_verify", "public_values_equal_claim_C_description"), ["yes"], "{setting}");
     }
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Milestone M40's order in a session: two requests of synth-b at 8 + 8 tokens, with the trees and the witness the
+/// table's and `CARD_MEMORY=all`, proved by `card-session` at `CARD_SP1=beside` and then at `after`: in both the same
+/// tensor proofs and claims, the same bytes as `card-prove`'s, and SP1 proofs with the same public values (read from
+/// the files), each accepted by `card-sp1-verify`; the order on the lines the rented run reads
+/// (`scripts/m40-session.sh`): `card_session_setup` and `card_session_before_sp1` say it, under `after` every
+/// `card_prove` comes before the first `card_sp1_prove` and the card is given back between them (on the host's build
+/// there is no card, so its figures are 0), under `beside` each request's SP1 proof follows its tensor proof; and each
+/// `card_session_request` follows its SP1 proof, its proofs' times in order.
+#[test]
+#[ignore = "four of SP1's proofs on the CPU: run with --ignored"]
+fn the_sessions_two_orders_give_the_same_proofs() {
+    let f = fixture(2, "order");
+    let (dir, desc, w, piece, requests) = (&f.dir, &f.desc, f.weights.as_str(), f.piece.as_str(), &f.requests);
+    let on = [("CARD_TREES", "card"), ("CARD_WITNESS", "card"), ("CARD_MEMORY", "all")];
+    let mut sp1_values: Vec<Vec<Vec<u8>>> = Vec::new();
+    let mut proofs: Vec<Vec<Vec<u8>>> = Vec::new();
+    for order in ["beside", "after"] {
+        let out = dir.join(format!("session-{order}"));
+        let vars = [on[0], on[1], on[2], ("CARD_SP1", order)];
+        let mut args = vec!["card-session", w, piece, out.to_str().expect("a path"), "cpu"];
+        args.extend(requests.iter().map(|s| s.as_str()));
+        let session = tensor_with(desc, &vars, &args);
+        assert_eq!(fields(&session, "card_session_setup", "sp1"), [order]);
+        assert_eq!(fields(&session, "card_session", "sp1"), [order]);
+        assert_eq!(fields(&session, "card_session_setup", "R_from"), ["saved"], "{order}");
+        assert_eq!(fields(&session, "card_session_before_sp1", "sp1"), [order]);
+        let given = if order == "after" { "yes" } else { "no" };
+        assert_eq!(fields(&session, "card_session_before_sp1", "given_back"), [given]);
+        assert_eq!(fields(&session, "card_session_before_sp1", "card_total_MB"), ["0"], "{order}: no card on the host's build");
+        assert_eq!(fields(&session, "card_session_request", "index"), ["0", "1"], "{order}");
+        assert_eq!(fields(&session, "card_witness_by", "made_by"), ["table"; 2], "{order}");
+        assert_eq!(fields(&session, "card_memory", "setting"), ["all"; 2], "{order}");
+        assert_eq!(fields(&session, "card_sp1_prove", "public_values_equal_claim_C_description"), ["yes"; 2], "{order}");
+        let hash: f64 = fields(&session, "card_session_setup", "hash_s")[0].parse().expect("seconds");
+        assert!(hash >= 0.0, "{order}: the weights hashed once, in the set-up");
+
+        // The order of the lines.
+        let at = |head: &str| -> Vec<usize> {
+            session.lines().enumerate().filter(|(_, l)| l.starts_with(&format!("RESULT {head} "))).map(|(i, _)| i).collect()
+        };
+        let (prove, sp1, request, before) = (at("card_prove"), at("card_sp1_prove"), at("card_session_request"), at("card_session_before_sp1"));
+        let (setup, client) = (at("card_session_setup"), at("card_sp1_client"));
+        assert!(sp1.iter().zip(&request).all(|(s, r)| s < r), "{order}: a request's line before its SP1 proof");
+        if order == "after" {
+            assert!(prove[1] < before[0] && before[0] < client[0] && client[0] < setup[0] && setup[0] < sp1[0], "{order}: {prove:?} {before:?} {client:?} {setup:?} {sp1:?}");
+        } else {
+            assert!(before[0] < client[0] && client[0] < setup[0] && setup[0] < prove[0], "{order}: {before:?} {client:?} {setup:?} {prove:?}");
+            assert!(prove[0] < sp1[0] && sp1[0] < prove[1] && prove[1] < sp1[1], "{order}: {prove:?} {sp1:?}");
+        }
+        for k in 0..2 {
+            let times: Vec<f64> = ["tensor_from_unix", "tensor_to_unix", "sp1_from_unix", "sp1_to_unix"]
+                .iter()
+                .map(|f| fields(&session, "card_session_request", f)[k].parse().expect("seconds"))
+                .collect();
+            assert!(times[0] > 1.7e9 && times.windows(2).all(|p| p[0] <= p[1]), "{order}, request {k}: the times in order: {times:?}");
+        }
+        // The set-up and the requests sum to the session (the adapter's phases), within a second.
+        let total: f64 = fields(&session, "card_session", "seconds")[0].parse().expect("seconds");
+        let setup_s: f64 = fields(&session, "card_session_setup", "setup_s")[0].parse().expect("seconds");
+        let parts: f64 = fields(&session, "card_session_request", "seconds").iter().map(|s| s.parse::<f64>().expect("seconds")).sum::<f64>() + setup_s;
+        assert!((total - parts).abs() < 1.0 + 0.01 * total, "{order}: the set-up and the requests sum to {parts:.3} s, the session {total:.3} s");
+
+        let mut mine = Vec::new();
+        let mut values = Vec::new();
+        for (k, request) in requests.iter().enumerate() {
+            let (proof, claim, sp1) = (out.join(format!("{k}.proof")), out.join(format!("{k}.claim")), out.join(format!("{k}.sp1")));
+            mine.push(std::fs::read(&proof).unwrap());
+            mine.push(std::fs::read(&claim).unwrap());
+            let proved = sp1_sdk::SP1ProofWithPublicValues::load(&sp1).expect("an SP1 proof");
+            values.push(proved.public_values.to_vec());
+            let digest = hex(&Sha256::digest(proved.public_values.as_slice()));
+            assert_eq!(fields(&session, "card_sp1_prove", "public_values_sha256")[k], digest, "{order}, request {k}");
+            if order == "beside" {
+                let (one_proof, one_claim) = (dir.join(format!("one-{k}.proof")), dir.join(format!("one-{k}.claim")));
+                let (op, oc) = (one_proof.to_str().unwrap(), one_claim.to_str().unwrap());
+                tensor_with(desc, &on[..2], &["card-prove", w, request, piece, op, oc]);
+                assert!(std::fs::read(&proof).unwrap() == std::fs::read(&one_proof).unwrap(), "request {k}: the tensor proofs differ from card-prove's");
+                assert!(std::fs::read(&claim).unwrap() == std::fs::read(&one_claim).unwrap(), "request {k}: the claims differ from card-prove's");
+            }
+            let v = tensor(desc, &["card-sp1-verify", w, claim.to_str().unwrap(), proof.to_str().unwrap(), sp1.to_str().unwrap()]);
+            assert_eq!(fields(&v, "card_sp1_verify", "verdict"), ["VERIFIED"], "{order}, request {k}");
+            assert_eq!(fields(&v, "card_sp1_verify", "public_values_equal_claim_C_description"), ["yes"], "{order}, request {k}");
+        }
+        proofs.push(mine);
+        sp1_values.push(values);
+    }
+    assert!(proofs[0] == proofs[1], "the two orders' tensor proofs and claims are not the same bytes");
+    assert!(sp1_values[0] == sp1_values[1], "the two orders' SP1 public values are not the same bytes");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Runs `tensor` with `args` and the variables `vars`, which must fail; its exit code and standard error.
+fn tensor_fails(vars: &[(&str, &str)], args: &[&str]) -> (Option<i32>, String) {
+    let mut cmd = Command::new(TENSOR);
+    cmd.args(args).env_remove("CARD_MEMORY").env_remove("CARD_SP1");
+    for (k, v) in vars {
+        cmd.env(k, v);
+    }
+    let out = cmd.output().expect("tensor runs");
+    assert!(!out.status.success(), "tensor {args:?} succeeded");
+    (out.status.code(), String::from_utf8_lossy(&out.stderr).into_owned())
+}
+
+/// Milestone M40: a session refuses an order other than `beside` or `after`, and a prover this build does not have,
+/// before it reads the description or the weights and before it makes its folder (the weights named here do not
+/// exist, and neither does the folder after).
+#[test]
+fn the_session_refuses_an_order_or_a_prover_it_does_not_know() {
+    let dir = std::env::temp_dir().join(format!("tensor-refuse-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let out = dir.join("session");
+    let o = out.to_str().expect("a path");
+    let (code, err) = tensor_fails(&[("CARD_SP1", "later")], &["card-session", "no-such-weights.bin", "20", o, "cpu", "no-such-request.txt"]);
+    assert_eq!((code, err.trim()), (Some(1), "tensor: CARD_SP1=later: beside or after"));
+    let (code, err) = tensor_fails(&[("CARD_SP1", "after")], &["card-session", "no-such-weights.bin", "20", o, "tpu", "no-such-request.txt"]);
+    let has = if cfg!(feature = "cuda") { "cpu and cuda" } else { "cpu" };
+    assert_eq!((code, err.trim().to_string()), (Some(1), format!("tensor: the prover tpu: this build has {has}")));
+    assert!(!out.exists() && !dir.exists(), "a refused session made its folder");
 }

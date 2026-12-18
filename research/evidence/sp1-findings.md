@@ -1634,3 +1634,19 @@ Read on 16 Dec 2026, for the trees on the card, in the files of H24's table (`sl
 - **Consequence for M36:** `tensor_host::sp1_perm` takes every constant from SP1's crate at run time and hands them to
   the card. None is written in this repository. That the whole is SP1's permutation is checked and not assumed: each
   engine compares it with SP1's before its first tree, and `tensor card-trees` on millions of states.
+
+### H26. The public values' bytes, and a saved proof read again (milestone M40)
+
+Read on 19 Dec 2026, for the session's two orders, in cargo's registry at the pinned versions.
+
+- `sp1-primitives` 6.10.0, `src/io.rs`: `SP1PublicValues::as_slice` returns the buffer's bytes, the same bytes as
+  `to_vec`, which `card.rs` already compared with the claim, `C` and the description's SHA-256. Since M40 the line
+  `card_sp1_prove` also gives their SHA-256 (`public_values_sha256`), so that a session's two orders can be held to
+  each other on a card.
+- `sp1-sdk` 6.10.0, `src/proof.rs`: `SP1ProofWithPublicValues::load` reads a file that `save` wrote (bincode), as
+  `tensor card-sp1-verify` reads it; `crates/tensor-host/tests/session.rs` reads each order's SP1 proofs with it and
+  compares their public values.
+- **Consequence for M40:** under `CARD_SP1=after` the session builds SP1's client, which starts SP1's GPU server (H15's
+  table above), only after its last tensor proof and after giving the card back,
+  so the server starts with the card as the session left it. How much memory the server then takes is for a card to
+  show: the server sizes itself by the card (H12 above), and no card has run the order yet.

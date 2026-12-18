@@ -544,7 +544,8 @@ fn open_form(h: u32, cols: usize, from_copy: bool, trees: Option<u32>) -> u64 {
 /// read (a later step's setting: projected). `CARD_WITNESS`, `CARD_TREES` and `CARD_TREES_PIECE` are read as
 /// `tensor card-prove` reads them; `LOG_E` is the request's exceptions' log from its record, and without it the
 /// census takes the most a proof may name and says so. The buffers the table makes itself (a card's encoder and its
-/// scratch memory) are not the engine's and are not counted, as in [`memory_cmd`].
+/// scratch memory) are not the engine's and are not counted, as in [`memory_cmd`]. `CARD_SP1` (milestone M40) is read
+/// as `tensor card-session` reads it: the line `form_order` gives what the engine holds while SP1's server runs.
 pub fn form_cmd(tokens: &str, reply: &str, piece: &str, setting: &str) -> Result<(), String> {
     let pow2 = |s: &str| s.parse::<usize>().ok().filter(|n| n.is_power_of_two()).ok_or_else(|| format!("{s}: a power of two"));
     let (tn, rn) = (pow2(tokens)?, pow2(reply)?);
@@ -573,10 +574,11 @@ pub fn form_cmd(tokens: &str, reply: &str, piece: &str, setting: &str) -> Result
         Ok(v) => (v.parse::<u32>().ok().filter(|&e| e <= LOG_E_CAP).ok_or_else(|| format!("LOG_E={v}: a number from 0 to {LOG_E_CAP}"))?, "record"),
         Err(_) => (LOG_E_CAP, "cap"),
     };
+    let sp1 = sp1_of()?;
     let desc = description()?;
     let template = tensor_model::desc::Desc::parse(&desc).and_then(|d| d.template())?;
     let dims = tensor_model::gpt2::Dims { log_t: tn.trailing_zeros(), log_r: rn.trailing_zeros(), log_e };
-    let run = Form { tn, rn, piece, setting, card_witness, trees, log_e, log_e_from, desc_sha: crate::hex(&Sha256::digest(&desc)) };
+    let run = Form { tn, rn, piece, setting, card_witness, trees, log_e, log_e_from, desc_sha: crate::hex(&Sha256::digest(&desc)), sp1 };
     match template {
         Template::Gpt2(s) => {
             if dims.log_t > s.max_log_t() {
@@ -640,6 +642,8 @@ struct Form {
     log_e: u32,
     log_e_from: &'static str,
     desc_sha: String,
+    /// The session's order (milestone M40, `CARD_SP1`).
+    sp1: Sp1,
 }
 
 fn form<M: Statement>(tm: &M, run: &Form, wide_ys: &[usize], keep_a_block: u64, homes: Option<&[usize]>) -> Result<(), String> {
@@ -889,7 +893,47 @@ fn form<M: Statement>(tm: &M, run: &Form, wide_ys: &[usize], keep_a_block: u64, 
         run.desc_sha,
     );
     println!("RESULT form_peak {pre} setting={setting} bytes={peak} MB={:.0} phase={peak_phase}", mb(peak));
+    // Milestone M40: what the engine's buffers hold while SP1's server runs. Beside, the pool keeps the engine's peak
+    // (its release threshold keeps everything, crates/tensor-card/cuda/card.cu); after, the session gives it back
+    // before SP1's server starts.
+    let beside_sp1 = match run.sp1 {
+        Sp1::Beside => peak,
+        Sp1::After => 0,
+    };
+    println!(
+        "RESULT form_order {pre} setting={setting} sp1={} engine_tensor_phase_bytes={peak} engine_beside_sp1_bytes={beside_sp1} engine_beside_sp1_MB={:.0}",
+        run.sp1.word(),
+        mb(beside_sp1)
+    );
     Ok(())
+}
+
+/// When a session's SP1 server runs (milestone M40, `CARD_SP1`): beside the tensor prover, its client and key made
+/// before the first request, as milestone M35 ran it; or after the session's tensor proofs, the card given back first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sp1 {
+    Beside,
+    After,
+}
+
+impl Sp1 {
+    /// The setting's word.
+    pub fn word(self) -> &'static str {
+        match self {
+            Sp1::Beside => "beside",
+            Sp1::After => "after",
+        }
+    }
+}
+
+/// The order of a session (milestone M40), as `tensor card-session` and `tensor model-memory-form` read it:
+/// `CARD_SP1=after`, SP1's server after the session's tensor proofs; `beside` or nothing, beside the tensor prover.
+pub fn sp1_of() -> Result<Sp1, String> {
+    match std::env::var("CARD_SP1").as_deref() {
+        Err(_) | Ok("beside") => Ok(Sp1::Beside),
+        Ok("after") => Ok(Sp1::After),
+        Ok(v) => Err(format!("CARD_SP1={v}: beside or after")),
+    }
 }
 
 /// The bytes of `n` entries of one byte, or of four, in whole words of 8 bytes (`Buf::of_slice`).

@@ -33,6 +33,7 @@ extern "C" {
     fn cardd_info(name: *mut u8, cap: u64) -> u64;
     fn cardd_peak() -> u64;
     fn cardd_sync();
+    fn cardd_card_memory(give_back: u32, out: *mut u64);
 }
 
 /// A kind of domain as `include/card/relations.cuh` numbers it (`card::Kind`, `CardKind`): its number, its bits
@@ -411,6 +412,38 @@ pub fn peak() -> u64 {
     #[cfg(not(feature = "cuda"))]
     {
         0
+    }
+}
+
+/// The card's memory as a session of `tensor card-session` reads it just before SP1's server starts (milestone M40),
+/// in bytes; every figure 0 with no card.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CardMemory {
+    /// The pool of the passes' buffers: its reserved memory before the card was given back, and after.
+    pub pool_before: u64,
+    pub pool_after: u64,
+    /// The table's own buffers freed: the encoders' tables and the scratch memory (`cuda/card.cu`).
+    pub own_freed: u64,
+    /// The card's free memory then, and its whole memory: every process's use, as `nvidia-smi` gives it.
+    pub free: u64,
+    pub total: u64,
+}
+
+/// The card's memory now; with `give_back`, the card given back first (milestone M40, `CARD_SP1=after`): the table's
+/// own buffers freed and the pool trimmed to nothing, so that another process (SP1's GPU server) can have it. A
+/// later call of the table makes again what it needs. With no card, nothing to give back: zeros.
+pub fn card_memory(give_back: bool) -> CardMemory {
+    #[cfg(feature = "cuda")]
+    {
+        let mut out = [0u64; 5];
+        // SAFETY: the C side writes five words.
+        unsafe { cardd_card_memory(give_back as u32, out.as_mut_ptr()) };
+        CardMemory { pool_before: out[0], pool_after: out[1], own_freed: out[2], free: out[3], total: out[4] }
+    }
+    #[cfg(not(feature = "cuda"))]
+    {
+        let _ = give_back;
+        CardMemory::default()
     }
 }
 
