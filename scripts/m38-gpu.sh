@@ -174,9 +174,9 @@ tests() {  # name, then cargo test's arguments; the tests that must have passed 
   [ "$code" = 0 ] || { grep -E 'panicked|is not the CPU|the CPU.s|differs|error' -A3 "$RES/test-$name.txt" | head -40 || true; stop "the card's check $name failed: no time is taken"; }
   grep -qE '^test .* ok$' "$RES/test-$name.txt" || stop "the card's check $name ran no test"
 }
-ran() {  # name, then the tests that must have passed in its output
+ran() {  # name, then the tests that must have passed in its output (a test that must panic: `test NAME - should panic ... ok`)
   local name="$1" t; shift
-  for t in "$@"; do grep -qxF "test $t ... ok" "$RES/test-$name.txt" || stop "the card's check $name did not run $t"; done
+  for t in "$@"; do grep -qxE "test $t( - should panic)? \.\.\. ok" "$RES/test-$name.txt" || stop "the card's check $name did not run $t"; done
 }
 echo "== $(now) 3. the card's check, and the command tensor for this CPU and sm_$CAP built beside it"
 for name in tensor-guest tensor-full-guest tensor-model-guest; do

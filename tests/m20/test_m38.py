@@ -88,6 +88,31 @@ class Scripts(unittest.TestCase):
             self.assertIn(command, script)
             self.assertIn(f'"{command}"', main)
 
+    def test_the_check_takes_the_lines_cargo_prints_for_the_tests_it_names(self):
+        # cargo prints a test that must panic as `test NAME - should panic ... ok`: M38's first rental stopped after
+        # its whole check had passed, because the run looked for `test NAME ... ok` alone.
+        script = read("scripts", "m38-gpu.sh")
+        ran = re.search(r"^ran\(\) \{.*?^\}$", script, flags=re.M | re.S).group(0)
+        named = re.findall(r"^ran (\w+) ((?:[\w ]|\\\n)+)$", script, flags=re.M)
+        self.assertTrue(named)
+        panics = 0
+        for name, tests in named:
+            source = read("crates", "tensor-card", "tests", name + ".rs")
+            tests = tests.replace("\\\n", " ").split()
+            printed = []
+            for t in tests:
+                attrs = re.search(rf"#\[test\]\n((?:#\[[^\n]+\]\n)*)fn {t}\(", source).group(1)
+                panics += "should_panic" in attrs
+                printed.append(f"test {t}{' - should panic' if 'should_panic' in attrs else ''} ... ok")
+            for lines, code in ((printed, 0), (printed[1:], 1), ([printed[0].replace(" ... ok", " ... FAILED")] + printed[1:], 1)):
+                with tempfile.TemporaryDirectory() as res:
+                    with open(os.path.join(res, f"test-{name}.txt"), "w", encoding="utf-8") as f:
+                        f.write("\n".join(["running 5 tests"] + lines + ["test result: ok."]) + "\n")
+                    call = f'RES="{res}"\nstop() {{ echo "STOPPED: $*"; exit 1; }}\n{ran}\nran {name} {" ".join(tests)}\n'
+                    out = subprocess.run(["bash", "-c", call], capture_output=True, text=True, timeout=60)
+                    self.assertEqual(out.returncode, code, (name, lines, out.stdout))
+        self.assertEqual(panics, 2, "the two refusals of the setting N are tests that must panic")
+
     def test_the_switch_it_sets_is_the_commands(self):
         script, card = read("scripts", "m38-gpu.sh"), read("crates", "tensor-host", "src", "card.rs")
         for word in ("off", "all"):
