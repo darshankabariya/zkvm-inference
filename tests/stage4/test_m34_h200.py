@@ -5,7 +5,7 @@ same machine in 32-bit floats and over the benchmark's serving time, the ratio t
 gas, the GPU-hours); on copies of the record changed in a temporary file, each change refused: another dtype served, a
 top that is not the capacity's, a rung of other replies or batches, a span shorter than its batches, a full load at
 the last rung that ran, a ladder that does not start at 1 or that says it was done below its top, a program not
-program.txt's, a check not of GPT-2's tests alone or with one of them not passed, a proof SP1 did not verify, a
+program.txt's until M37 (M33's), a check not of GPT-2's tests alone or with one of them not passed, a proof SP1 did not verify, a
 verdict REFUSED on the laptop, files on the laptop not the machine's, options not the run's defaults, machines over
 the cap. The changed copies say in their first line that they are made up; no number of them is a measurement.
 

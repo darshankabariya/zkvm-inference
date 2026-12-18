@@ -3,7 +3,8 @@
 Until 14 Dec 2026, build B was "stage 4, option B", as this title says; since that day it is stage 3, done with
 milestones M33 and M34 ([`../plan/DECISIONS.md`](../plan/DECISIONS.md), D-027). The note keeps its name and the
 numbering of its dates. Each section is of its date: the paragraph below is of 7 Dec 2026, when only the first
-slice was built, and the sections after section 8 follow build B to milestones M33 and M34 (section 16).
+slice was built, and the sections after section 8 follow build B to milestones M33 and M34 (section 16), M36
+(section 17) and M37 (section 18).
 
 Written on 7 Dec 2026 for roadmap item 9 ([`../plan/ROADMAP.md`](../plan/ROADMAP.md); decisions D-024 and D-025 in
 [`../plan/DECISIONS.md`](../plan/DECISIONS.md)). Build B is a proof of the tensor work of a request, made beside the
@@ -136,6 +137,15 @@ Values that are a row's own (a mean, a variance, a square root, a reciprocal) ar
 both sides, where a width of the table would leave room. An example: Gemma's norm divides a sum of squares of up to
 2,048 terms, which reaches half the modulus. A quotient allowed any value below 2^53, times 2,048, passes the
 modulus; so the quotient is held to its own bound, (2^26 - 1)^2.
+
+The width that bound allows is 4,095: `n 2^52 <= p`. Llama 3's form, whose width reaches 4,096, held the same 52
+bits until 18 Dec 2026, and at a width of 4,096 a row whose sum of squares is at most 2^32 - 2 had a second
+quotient, `(ss + p) div n`, within the cells' ranges. Since then each form holds the quotient below its own
+residual's bound squared, 2^52 in Gemma 3's form and 2^48 in Llama 3's, exact to widths of 4,095 and 65,535; and
+GPT-2's template, whose LayerNorm quotient of 51 bits is exact to 8,191, takes a width below 2^13.
+`model/norm_ranges.py` reads the cells' widths and the caps from the code, and `--check`, in step 1 of
+`scripts/test-all.sh`, fails where a cap passes a relation's largest width. The program recorded on `main` holds it
+since milestone M37 (section 18).
 
 This is the rule the systems read for this note also follow, each in its own field: VerInf derives a 64-bit field
 from the bound of a dot product and guards its range checks against the field's representative of a negative
@@ -1754,7 +1764,7 @@ program's.
 | The rotation's tables | one pair for every block, in the weights file, made by Llama 3's rule; the header's word 11 is `tied`, and the rotation's relations hold it to the description | the tables are data, as in M29; a description cannot name a tie the file does not have |
 | The activation | SiLU's table in the column of GELU's, by GELU's rule beyond the table | one relation of the gated MLP for both forms |
 | An untied embedding | `EMB_W` in `R` after `HEAD_W`, read by the embedding's relation | Llama 3.1 8B's embedding is a matrix of its own |
-| The width | at most 4,096 in Llama 3's form | a row's sum of squares of values within 2^24 then stays below 2^60 |
+| The width | at most 4,096 in Llama 3's form | a row's sum of squares of values within 2^24 then stays below 2^60; RMSNorm's quotient, held below 2^48 since 18 Dec 2026, is the integers' up to 65,535 |
 | The context | below 2^30 in the rotated template, as M29 set it; the Llamas' 131,072 is in range, and GPT-2's template keeps its bound below 2^17 | without learned positions the context bounds only the positions a request may have and the rotation's tables, which take `min(context, 2^10)` rows; GPT-2's learned positions are an array of the file, one row a position |
 | `R`'s values in a request | read from the mapped weights file where the file is above 2^30 bytes | laid out, `R` takes 8 bytes a value: 16 GiB at 2^31 and 64 GiB at 2^33 (derived, `model/m28_general.py`), more than the laptop's 24 GiB for Llama 3.1 8B |
 | A tamper case's change of a value of `R` | kept in a list laid over the mapped file's values, taken off after | the mapped file is read only |
@@ -2064,3 +2074,110 @@ on the same machine (measured; the means, sums and multiples derived):
   over shared keys, as passes beside GPT-2's.
 - **Streaming**: the blocks' calls are ready for it, and the trees' pieces. The cells of every block still stay on
   the card together, 35,273 MB at the engine's peak.
+
+
+## 18. Milestone M37: the request laid out block by block
+
+On 18 Dec 2026 the whole request's guest program was recorded again with two changes: RMSNorm's quotient held by
+form (section 1), and the request's columns laid out block by block. Records:
+[`../research/runs/M37-general.md`](../research/runs/M37-general.md), the exit test of the whole request with the new
+program, and [`../research/runs/M37-layout.md`](../research/runs/M37-layout.md), the three builds side by side; figures:
+`python3 -I model/m37_layout.py` and `python3 -I model/m19_full.py research/runs/M37-general.md`. On the laptop, 0
+GPU-hours. Gemma 3 270M is Google's model, released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms);
+whoever runs `scripts/m10-setup.sh` is bound by them. Llama 3.2 1B and Llama 3.1 8B are Meta's models, released under
+Meta's Llama 3.2 and Llama 3.1 Community License Agreements; whoever runs `scripts/m30-setup.sh` is bound by them.
+
+### What was built
+
+- **The layout** (`crates/tensor/model/src/layout.rs`). The request's segments, in the order the circuit makes them,
+  fall into parts: the embedding's; one part a block of the model, from its first norm's rows; the head's, from its
+  norm's rows; and last, the exceptions and the five counts of the tables' rows. Within a part the segments go
+  longest first, the stable sort of `Layout::new`; each part starts at a column boundary; a column holds 2^24 cells,
+  or, in a request of fewer cells, the power of two that holds them all; n is the height's bits and those of the
+  columns the parts take. The
+  guest derives the layout from the model's description and the proof's header, as it did before: nothing of it
+  comes from the prover.
+- **Why.** A block's columns are now its own, whole columns. Once a block is made, a prover can encode its columns
+  and take them into the rows' hashes before the later blocks exist, drop them, and make the block again for the
+  opening; the proof is the same bytes either way. The exceptions and the counts are known only when every block is
+  made, and the exceptions' number is in the proof's header: put last, they move no earlier column. Today's prover
+  still holds every block at once; the layout is what lets a later one hold fewer.
+- **What stays.** `R`'s layout and root; every relation of every model; the transcript's steps and challenges, in
+  their order; GPT-2 124M's domains, products and arguments, digest for digest (`gpt2.rs`'s test, which fixes the
+  request's layout by its columns). The request's root `C` is another, its vector laid out otherwise, and so are the
+  challenges' values drawn after the transcript absorbs it. `crates/tensor/verify` is not changed: the slice's and
+  the block's programs are M15's and M17's.
+- **A tamper case**, "wrong part", in each template: a proof made with block 0's first segment and block 1's first
+  trading places in the layout, refused by the request's batching (`crates/tensor/model/src/verify.rs`). With the
+  case of RMSNorm's second quotient in each rotated form (section 1), the cases are 54 for GPT-2's template, 60 for
+  Gemma 3's form and 58 for Llama 3's, on the synthetic models, natively and in the guest. A refused case shows that
+  this change was refused, and nothing about changes that were not tried.
+- **The recorded program**, made again: 1,622,640 bytes, SHA-256 `c3bb3e47…2325`, key `0x00b544c0…941a`
+  (`crates/tensor-model-verifier/program.txt`). The verifier of `main` refuses M34's proof, the asset of the release
+  `v0.2.0`, as another program's; it verifies at the tag with that tag's script (measured on the laptop, 18 Dec
+  2026).
+
+### The columns (`tensor model-sizes`, derived; one row of exceptions)
+
+| The request's columns of 2^24 cells, and n | 16 + 16 tokens, M33's program | M37's | 512 + 512 tokens, M33's program | M37's |
+|---|---|---|---|---|
+| GPT-2 124M | 4, n = 26 | 15, n = 28 | 211, n = 32 | 222, n = 32 |
+| Gemma 3 270M | 10, n = 28 | 23, n = 29 | 335, n = 33 | 353, n = 33 |
+| Llama 3.2 1B | 17, n = 29 | 20, n = 29 | 847, n = 34 | 860, n = 34 |
+| Llama 3.1 8B | 56, n = 30 | 68, n = 31 | 2,440, n = 36 | 2,446, n = 36 |
+
+A part takes whole columns, so the layout adds fewer columns than the request has parts: 6 to 18 at 512 + 512
+tokens, where n stays the same for the four models. The soundness terms of `research/soundness-terms-build-b.md`
+read the request's layout through n and its height alone; for its three models they are the same, term for term
+(section 12 of that note; derived). A short request is another matter: at 16 + 16 tokens each part's cells fill
+less than a column, and GPT-2 124M's 15 parts take 15 columns where its cells took 4: the vector committed grows
+from 2^26 to 2^28 cells.
+
+### What it cost (`research/runs/M37-layout.md`, `python3 -I model/m37_layout.py`)
+
+The three builds on the laptop's CPU, in one run: M33's; RMSNorm's quotient alone (commit `ba88b62`), never
+recorded; and M37's. GPT-2 124M's request of 16 + 16 tokens at a piece of 2^22 three times with each build, the
+builds in turn; Gemma 3 270M's and Llama 3.2 1B's once each (measured; the medians and changes derived; the
+projections projected):
+
+| 16 + 16 tokens at 2^22 | GPT-2 124M | Gemma 3 270M | Llama 3.2 1B | Grade |
+|---|---|---|---|---|
+| The request proved: M33's build; the quotient's alone; M37's | 49.187; 48.695; 75.718 s, medians of three | 95.437; 94.069; 125.105 s | 214.753; 217.835; 224.728 s | measured; the medians derived |
+| The guest in SP1's executor, SP1's report: M33's build; the quotient's alone; M37's | 117,154,829; 117,154,773; 118,307,446 PGU | 198,418,069; 198,420,170; 199,786,380 PGU | 158,703,173; 158,703,519; 158,969,287 PGU | measured |
+| The layout's change: M37's less the quotient's alone | +1,152,673 PGU (+0.98 %) | +1,366,210 PGU (+0.69 %) | +265,768 PGU (+0.17 %) | derived |
+| Of it, the request's opening; the batching | +933,891; +216,236 | +869,537; +488,196 | +45,010; +214,075 | derived |
+| Projected: 53,502 PGU a column added, a column of the request's opening in M33's exit test | 11 columns, +588,518 | 13 columns, +695,521 | 3 columns, +160,505 | projected |
+
+At 512 + 512 tokens, in the exit tests (one run each, days apart), GPT-2 124M's guest took 241,548,165 PGU with
+M37's program, 783,798 more than M33's run (+0.33 %), of it the request's opening +471,910 and the batching
++309,451, where 11 columns at the same rate project +588,518; the request was proved in 2,087.8 s, 104.0 times the
+control, where M33's took 2,037.4 s, 94.2 times its control (measured; the changes and multiples derived). For Gemma
+3 270M and Llama 3.2 1B the same rate projects +0.96 M and +0.70 M PGU at 512 + 512 tokens (18 and 13 columns
+added); their full requests were not run with M37's program.
+
+- **Over the projection.** The projection priced only the request's opening. The batching's part grew too: the
+  verifier makes the factors of each segment's offset over the bits it shares with the offset before it (`eq_high`,
+  `crates/tensor/verify/src/tables.rs`), and a part that starts a column of its own puts its longest segment after
+  the shortest segment of the part before, so consecutive offsets share fewer bits.
+- **A short request takes longer.** At 16 + 16 tokens each part takes a column: GPT-2 124M's request is committed and
+  opened over 15 columns where its cells filled 4. Its commitment took 24.136 s where it took 11.102 s, and its
+  opening 21.973 s where 9.486 s (medians, M37's build against the quotient's alone), and the proof grew from
+  5,252,920 to 5,288,744 bytes (measured).
+- **RMSNorm's quotient alone** changed the guest's gas by −56, +2,101 and +346 PGU (derived). Its proofs of GPT-2
+  124M's and Gemma 3 270M's requests are M33's build's files, byte for byte; Llama 3.2 1B's is another, its
+  quotient held below 2^48.
+- **The tamper cases** with M37's build on the two rotated models' requests, natively and in the guest: 59 of Gemma 3
+  270M's, every case but the window's, which a request shorter than the window lacks, and 58 of Llama 3.2 1B's, each
+  refused for its reason, the case of a column of the wrong part by the request's batching. GPT-2 124M's 54 are the
+  exit test's. A refused case shows that this change was refused, and nothing about changes that were not tried.
+
+### What it does not show
+
+- **No proof of M37's program on a card.** A new proof of a full request needs a GPU: a stated cost in GPU-hours and
+  the maintainer's decision. Gemma 3 270M's and Llama 3.2 1B's full requests were not run with it.
+- **No smaller memory yet.** The prover still holds every block on the card or in memory; the layout makes holding
+  fewer possible and does not do it.
+- **No security claim.** The conjectured bound of D-026 is stated for M33's program; whether it is stated for M37's
+  is the maintainer's to decide. A refused tamper case shows that this change was
+  refused, and nothing about changes that were not tried. The gas is SP1's executor's estimate, not a proving time,
+  and the CPU prover's times predict no GPU.

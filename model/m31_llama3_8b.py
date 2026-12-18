@@ -11,7 +11,8 @@ What it checks, and exits naming what does not hold:
   prove stage's last step on the rented machine, the tamper cases, stopped there (SIGTERM, exit -15) and run again by
   the stage tamper (on the laptop, macOS), whose steps and runs are read as NAME@tamper;
 - the weights file: its size the one SPEC-0005's section 5.2 gives for the description's sizes with 1,024 positions;
-- the program: `tensor model-program` printed the one crates/tensor-model-verifier/program.txt records;
+- the program: `tensor model-program` printed M33's, the one crates/tensor-model-verifier/program.txt recorded from
+  M33 until M37 (its line in M33's exit test, research/runs/M33-general.md);
 - GPT-2 124M's R by streaming, a control of the build: M19's root;
 - Llama 3.1 8B: R made by streaming and saved with its description, on the file its request names; the request of
   16 + 16 tokens accepted on R, its reply the request file's and its outputs crates/llama3's, R's values read from the
@@ -54,7 +55,7 @@ ROOT = os.path.join(HERE, "..")
 DEFAULT_RECORD = os.path.join(ROOT, "research", "runs", "M31-llama3-8b.md")
 M30_RECORD = os.path.join(ROOT, "research", "runs", "M30-llama3.md")
 M33_RECORD = os.path.join(ROOT, "research", "runs", "M33-fix.md")
-PROGRAM_TXT = os.path.join(ROOT, "crates", "tensor-model-verifier", "program.txt")
+M33_EXIT = os.path.join(ROOT, "research", "runs", "M33-general.md")   # M33's program, program.txt's until M37
 DESC = os.path.join(ROOT, "descriptions", "llama-3.1-8b.txt")
 SMALL_REQUEST = os.path.join(ROOT, "tests", "requests", "llama3-8b-16x16.txt")
 
@@ -219,9 +220,13 @@ def file_bytes(s, n_ctx=N_CTX):
 
 
 def program_record():
-    with open(PROGRAM_TXT, encoding="utf-8") as f:
-        kv = dict(l.split(None, 1) for l in f.read().splitlines() if l.strip() and not l.startswith("#"))
-    return kv["elf_bytes"].strip(), kv["elf_sha256"].strip(), kv["vkey_bytes32"].strip()
+    """(bytes, SHA-256, key) of M33's program, which M31 ran: the line `RESULT model_program` of M33's exit test."""
+    with open(M33_EXIT, encoding="utf-8") as f:
+        lines = [l for l in f.read().splitlines() if l.startswith("RESULT model_program ")]
+    if len(lines) != 1:
+        fail(f"{M33_EXIT}: {len(lines)} lines RESULT model_program, not one")
+    kv = dict(w.split("=", 1) for w in lines[0].split()[2:])
+    return kv["bytes"], kv["sha256"], kv["vkey"]
 
 
 def no_swap(rec, run):
@@ -308,7 +313,7 @@ def check_program(rec, step="program"):
     lines = rec["runs"].get(step, {}).get("model_program", [])
     want = program_record()
     if len(lines) != 1 or (lines[0]["bytes"], lines[0]["sha256"], lines[0]["vkey"]) != want:
-        fail(f"the whole request's program built for the step {step} is not the one program.txt records")
+        fail(f"the whole request's program built for the step {step} is not M33's, program.txt's until M37")
     return lines[0]
 
 
@@ -528,7 +533,7 @@ def report(paths):
     if "program" in rec["runs"]:
         prog = check_program(rec)
         print(f"\n== 3. The program: tensor model-program printed {int(prog['bytes']):,d} bytes, SHA-256 "
-              f"{prog['sha256']}, key {prog['vkey']}: the one program.txt records (measured)")
+              f"{prog['sha256']}, key {prog['vkey']}: M33's, the one program.txt recorded until M37 (measured)")
         root, mem = check_gpt2(rec)
         print(f"   GPT-2 124M's R by streaming, the build's control: {root['R']}, M19's; committed in "
               f"{float(root['commit_s']):.2f} s, peak resident {float(mem['maxrss_MB']):,.0f} MB (measured)")

@@ -507,7 +507,8 @@ fn given_values<K: Relations + Copy + PartialEq>(circ: &Circuit<K>, args: &[Arg]
 
 /// `tensor model-sizes`: the model of the description (GPT-2 124M's unless `DESCRIPTION` names another; since
 /// milestone M29 of either template) laid out at each number of positions, half of them the reply, without a
-/// witness (one row of exceptions): what the request, the lookups and `R` hold, and the arguments at each piece.
+/// witness (one row of exceptions, or 2^`LOG_E` where `LOG_E` names a number from 0 to 20, milestone M37): what the
+/// request, the lookups and `R` hold, and the arguments at each piece; since M37 the request's columns' height too.
 pub fn layouts() -> Result<(), String> {
     let desc = description()?;
     let template = tensor_model::desc::Desc::parse(&desc).and_then(|d| d.template())?;
@@ -515,8 +516,13 @@ pub fn layouts() -> Result<(), String> {
         Template::Gpt2(s) => s.max_log_t(),
         Template::Rotary(s) => s.max_log_t(),
     };
+    let log_e = match std::env::var("LOG_E") {
+        Ok(v) => v.parse::<u32>().ok().filter(|&e| e <= 20).ok_or(format!("LOG_E={v}: a number from 0 to 20"))?,
+        Err(_) => 0,
+    };
+    let desc_sha = hex(&Sha256::digest(&desc));
     for log_t in 1..=max_log_t {
-        let dims = Dims { log_t, log_r: log_t - 1, log_e: 0 };
+        let dims = Dims { log_t, log_r: log_t - 1, log_e };
         let circuit = match &template {
             Template::Gpt2(s) => model(*s, dims).circuit,
             Template::Rotary(s) => tensor_model::rotary::model(*s, dims).circuit,
@@ -529,7 +535,7 @@ pub fn layouts() -> Result<(), String> {
         let args = |k: u32| circ.args(&shapes, k).map_or("none".to_string(), |a| a.len().to_string());
         let cuts = |k: u32| circ.args(&shapes, k).map_or("none".to_string(), |a| others(&a, circ.domains.len()).iter().map(|o| o.len()).sum::<usize>().to_string());
         println!(
-            "RESULT model_layout T={} domains={} products={} leaves={} largest_domain_leaves={largest} arguments_24={} arguments_26={} arguments_28={} cut_sumchecks_24={} cut_sumchecks_26={} cut_sumchecks_28={} request_used={} request_log_n={} request_columns={} r_used={} r_log_n={} r_columns={}",
+            "RESULT model_layout T={} domains={} products={} leaves={} largest_domain_leaves={largest} arguments_24={} arguments_26={} arguments_28={} cut_sumchecks_24={} cut_sumchecks_26={} cut_sumchecks_28={} request_used={} request_log_n={} request_columns={} r_used={} r_log_n={} r_columns={} log_e={log_e} request_h={} request_parts={} description_sha256={desc_sha}",
             1usize << log_t,
             circ.domains.len(),
             circ.products.len(),
@@ -545,7 +551,9 @@ pub fn layouts() -> Result<(), String> {
             c.cols,
             r.used,
             r.n,
-            r.cols
+            r.cols,
+            c.h,
+            circ.parts.len()
         );
     }
     Ok(())

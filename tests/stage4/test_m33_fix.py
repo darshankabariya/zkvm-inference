@@ -3,7 +3,7 @@
 rule is met; on copies of the record changed in a temporary file, each change refused: a swap-out during a request of
 GPT-2 124M, a proof of AFTER not the same bytes as the others, BEFORE's three proofs another file than M30's, a nonce
 of AFTER's second proof another, Q241's proofs with the openings' proofs of work, a tamper case of Gemma 3 270M not refused, a case of Llama 3.2 1B's proofs of work
-refused elsewhere than crates/tensor/model/src/draw.rs, the program after not the recorded one. A request of AFTER
+refused elsewhere than crates/tensor/model/src/draw.rs, the program after not M33's recorded one. A request of AFTER
 made 10 % slower in a copy is not refused by the checks: the stop rule reads it as not met. A swap-out during Gemma 3
 270M's request is reported, not refused. The changed copies say in their first line that they are made up; no number
 of them is a measurement.
@@ -126,7 +126,7 @@ class Changed(unittest.TestCase):
 
     def test_the_program_after_not_the_recorded_one(self):
         t = in_step(text(), "after", "program", r"vkey=0x([0-9a-f]{64})", "vkey=0x" + "1" * 64)
-        self.refused(t, "the guest after is not the program crates/tensor-model-verifier/program.txt records")
+        self.refused(t, "the guest after is not the program of M33's exit test (research/runs/M33-general.md)")
 
     def test_after_ten_percent_slower_is_read_by_the_stop_rule(self):
         t = text()

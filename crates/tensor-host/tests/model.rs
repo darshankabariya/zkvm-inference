@@ -21,9 +21,9 @@ use tensor_model_prove::tamper::{cases, claim_of, honest};
 use tensor_model_prove::witness::{prepare, sizes_of, tables_of, RData};
 use tensor_verify::verifier::Stage;
 
-/// The cases made on synth-b: those of the proof, those of the claim, those of the description, and those of
-/// the witness.
-const CASES: usize = 53;
+/// The cases made on synth-b: those of the proof, those of the claim, those of the description, those of the
+/// witness, and since M37 a column of the wrong part.
+const CASES: usize = 54;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_request_is_accepted_and_each_case_refused_for_its_reason() {

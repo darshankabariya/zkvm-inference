@@ -25,11 +25,14 @@ is handed out is one compressed SP1 proof, about 1.3 MB, which needs no weights 
 is one program for every model a description names: GPT-2 124M under the semantics `intgpt2-v1`, the integers of the
 first design's program, and Gemma 3 270M and Llama 3.2 1B under theirs. On 12 Dec 2026 the program then recorded
 proved one full request of each of the three on one H200 ([`research/runs/M32-h200.md`](research/runs/M32-h200.md)).
-The program recorded on `main` since 13 Dec 2026 draws each coordinate of its challenges from three words of the
+The program recorded on `main` from 13 Dec 2026 draws each coordinate of its challenges from three words of the
 transcript and has proofs of work of 16 bits before the lookups' challenges and before each opening's queries
 ([`research/runs/M33-fix.md`](research/runs/M33-fix.md)); it proved GPT-2 124M's full request on one H200 the same day
-([`research/runs/M34-h200.md`](research/runs/M34-h200.md)), and the verifier of `main` refuses the proofs of 12 Dec
-2026, which verify at commit `61a87bc`. What follows is GPT-2 124M's.
+([`research/runs/M34-h200.md`](research/runs/M34-h200.md)), the proof of the release `v0.2.0`, and its verifier
+refuses the proofs of 12 Dec 2026, which verify at commit `61a87bc`. Since 18 Dec 2026 (milestone M37,
+[`research/runs/M37-general.md`](research/runs/M37-general.md)) the program recorded on `main` lays the request's
+columns out block by block and holds RMSNorm's quotient by form; no card has proved it yet, and its verifier refuses
+M34's proof as another program's, which verifies at the tag `v0.2.0`. What follows is GPT-2 124M's.
 
 **What its proof says** ([`specs/SPEC-0001-claim.md`](specs/SPEC-0001-claim.md), section 10):
 
@@ -128,9 +131,9 @@ crates/tensor-model-verifier/target/release/tensor-model-verify --proof full.sp1
 It expects GPT-2 124M's description; `--description FILE` names another. The last line is `VERIFIED`, or `REFUSED`
 with a word and the reason, among them `description` for a proof of another model's
 description (the words: `crates/tensor-model-verifier/src/lib.rs`, `Refusal`). It checks one request: build B's guest
-takes a batch of one. `scripts/verify-release-b.sh` runs it on the proof of the release `v0.2.0` (15 Dec 2026). Its
-proof is the one below, of the program recorded on `main` since 13 Dec 2026; until then the release's draft named
-M27's proof, which verifies at commit `a7ec9be`, whose verifier compares the nine sizes.
+takes a batch of one. `scripts/verify-release-b.sh` runs it on the proof of the release `v0.2.0` (15 Dec 2026), at
+that tag. Its proof is the one below, of the program recorded on `main` from 13 to 18 Dec 2026; until then the
+release's draft named M27's proof, which verifies at commit `a7ec9be`, whose verifier compares the nine sizes.
 
 **What it cost here.** One proof, made once on one rented NVIDIA H200 on 13 Dec 2026 with the program recorded on
 `main` that day, then GPT-2 124M served on the same machine in 32-bit floats, the benchmark's way

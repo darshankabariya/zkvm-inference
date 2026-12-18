@@ -33,7 +33,8 @@ What it checks and derives, in this order:
    measured it for one block).
 7. M18's request at the piece that cuts the logits: accepted natively and by the guest, with the claim's bytes.
 8. The tamper cases: each refused natively and in the guest with exit code 1, no public values, and its file and
-   message word for word: 47, and 50 from milestone M28 on (three of the description).
+   message word for word: 47, 50 from milestone M28 on (three of the description), 53 from M33 on (three of the
+   proofs of work) and 54 from M37 on (a column of the wrong part).
 
 Grades: the times, the memory, the swap-outs and the gas are measured; the sums, the ratios and the counts are
 derived; the plan's figures and SP1's own part are projected. No security claim: a refused tamper case shows that
@@ -77,6 +78,7 @@ STAGES = M18.STAGES
 CASES = 47                        # crates/tensor/model-prove/src/tamper.rs, as crates/tensor-host/tests/model.rs holds it
 CASES_DESCRIBED = 50              # the same since milestone M28: three more, of the model's description
 CASES_WORKED = 53                 # the same since milestone M33: three more, one a proof of work
+CASES_LAID = 54                   # the same since milestone M37: one more, a column of the wrong part
 DOMAINS = M18.DOMAINS
 SIZES = M18.SIZES
 MACHINE = M18.MACHINE
@@ -152,7 +154,8 @@ def parse(path):
             if kind in ("program", "block_program", "model_program"):
                 rec[kind].append((int(f_["bytes"]), f_["sha256"], f_["vkey"]))
             elif kind == "model_layout":
-                put(rec["layout"], int(f_["T"]), {k: (v if v == "none" else int(v)) for k, v in f_.items()}, path)
+                put(rec["layout"], int(f_["T"]), {k: (v if v == "none" or k == "description_sha256" else int(v))
+                                                  for k, v in f_.items()}, path)
             elif kind == "model_root":
                 rec["root"].append(f_)
             elif kind == "data":
@@ -194,6 +197,12 @@ def description():
 def worked(rec):
     """Whether the record's proofs have the proofs of work of milestone M33: its requests print their nonces."""
     return bool(rec["work"])
+
+
+def laid(rec):
+    """Whether the record's request is laid out block by block (milestone M37 on): `tensor model-sizes` prints its
+    parts."""
+    return any("request_parts" in lay for lay in rec["layout"].values())
 
 
 def described(rec):
@@ -310,7 +319,7 @@ def check(rec, path):
     if not totals or "refused" not in totals[-1]:
         fail("no total of the tamper cases")
     made, refused = int(totals[-1]["made"]), int(totals[-1]["refused"])
-    cases = CASES_WORKED if worked(rec) else CASES_DESCRIBED if described(rec) else CASES
+    cases = CASES_LAID if laid(rec) else CASES_WORKED if worked(rec) else CASES_DESCRIBED if described(rec) else CASES
     if (made, refused) != (cases, cases) or len(rec["tamper"]) != cases:
         fail(f"tamper cases: {made} made, {refused} refused, {len(rec['tamper'])} lines; {cases} expected")
     for c in rec["tamper"]:
@@ -406,7 +415,8 @@ def main(argv):
         print(f"   {t:>5,d} positions: {l['leaves']:>14,d} leaves of lookups; arguments (and sumchecks of cut domains) "
               f"at 2^24, 2^26, 2^28: " + ", ".join(f"{l[f'arguments_{k}']} ({l[f'cut_sumchecks_{k}']})"
                                                      for k in LAYOUT_PIECES)
-              + f"; the request {l['request_used']:>14,d} elements ({l['request_columns']} column(s) of 2^24)")
+              + f"; the request {l['request_used']:>14,d} elements ({l['request_columns']} column(s) of "
+                f"2^{l.get('request_h', HEIGHT_LOG)})")
     counted = B.totals(B.plan(P.MODEL))[1]
     leaves = rec["layout"][FULL_T]["leaves"]
     print(f"   the full request: {leaves:,d} leaves, each lookup over its domain's padded side, where section 3 of the "

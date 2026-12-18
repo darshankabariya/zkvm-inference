@@ -6,6 +6,7 @@
 //! | Module | What it holds |
 //! |---|---|
 //! | [`circuit`] | the description: committed columns cut into boxes, domains with their boxes and inputs, products with public operands, tables, lookup arguments (since M19 a domain whose lookups are more than a piece holds cut across them), and the layouts of the two commitments and of each argument's tree |
+//! | [`layout`] | the request's commitment laid out block by block (since M37): the embedding's part, each block's, the head's, then the exceptions and the counts, each from a column boundary |
 //! | [`pubs`] | the values the verifier computes itself: the causal mask, the bounds, the tokens' indicators, the shift of positions |
 //! | [`kinds`] | the relations of the domains: a block's (tensor-full's `block::Kind`), the embedding's and the logits' with the arg-max |
 //! | [`gpt2`] | GPT-2 124M as domains and products: `R`'s layout, the embedding, the blocks, the final norm, the head and the arg-max |
@@ -28,6 +29,7 @@ pub mod desc;
 pub mod draw;
 pub mod gpt2;
 pub mod kinds;
+pub mod layout;
 pub mod opening;
 pub mod ops;
 pub mod pubs;

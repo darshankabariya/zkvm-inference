@@ -5,7 +5,7 @@ short overview is [`README.md`](README.md); every measured table is in [`RESULTS
 operator would run is in [`INTEGRATION.md`](INTEGRATION.md), and how a model is added in
 [`ADDING-A-MODEL.md`](ADDING-A-MODEL.md). Until 24 Nov 2026 these sections were part of `README.md`; they were
 moved here unchanged, so records written before that date that cite `README.md`, "Set up" or "Set up, M5", mean
-the sections of those names below. The work was done in numbered milestones, M0 to M34, and this file and the
+the sections of those names below. The work was done in numbered milestones, M0 to M37, and this file and the
 records name them; the table of milestones is at the end of `RESULTS.md`.
 
 The fastest thing to try needs none of the set-up below: `scripts/verify-release-b.sh` verifies build B's proof of
@@ -229,8 +229,8 @@ scripts/         test-all.sh runs every test; m1-exit-test.sh is the exit test o
                  the full request at a piece of 2^25 with its cells in mapped files, what the machine
                  left free before it, its peak memory and the swap-outs, the guest in SP1's executor,
                  M18's request at a piece of 2^22 that cuts the logits, the tamper cases there, and
-                 model/m19_full.py on them; since M28 it gives M28's record too, since M29 M29's, and since
-                 M30 M30's); for milestone M28,
+                 model/m19_full.py on them; since M28 it gives M28's record too, since M29 M29's, since
+                 M30 M30's, since M33 M33's, and since M37 M37's); for milestone M28,
                  m28-compare.sh (the build before the library and this one taking turns on the same
                  requests: R, the requests of 16 + 16 tokens three times each, the full request once
                  each after its control, the guest's gas on each) and m28-root-scale.sh (R by streaming
@@ -254,7 +254,12 @@ scripts/         test-all.sh runs every test; m1-exit-test.sh is the exit test o
                  m33-fix.sh (the build before, M33's and the way of 241 queries taking turns on GPT-2
                  124M's request of 16 + 16 tokens, three times each, and the guest's gas of each; then
                  Gemma 3 270M's and Llama 3.2 1B's requests of 16 + 16 tokens with M33's build,
-                 verified natively and in SP1's executor, and their tamper cases); for roadmap item 13,
+                 verified natively and in SP1's executor, and their tamper cases); for milestone M37,
+                 m37-layout.sh (M33's build, the build with RMSNorm's quotient alone and M37's: the
+                 layouts of the four descriptions, at 2^0 to 2^20 exceptions too; GPT-2 124M's request
+                 of 16 + 16 tokens three times each, the builds taking turns; Gemma 3 270M's and Llama
+                 3.2 1B's once each; each verified natively and in SP1's executor; and the two rotated
+                 models' tamper cases with M37's build); for roadmap item 13,
                  m16-local.sh (the kit's checks on this machine: the tests of crates/tensor-gpu, clang's
                  syntax check of the card's code, the projection's tests, the rental's script
                  rehearsed with stand-ins), m16-paths.sh (the files that go to a rented machine, and
@@ -293,7 +298,7 @@ without `sudo`.
 | `uv` | the Python environment of `convert/` | https://docs.astral.sh/uv/getting-started/installation/ |
 | Python environment, GPT-2 124M, the integer weights file | the integer GPT-2 | `scripts/m1-setup.sh`; with `--env-only` it makes the environment with NumPy alone, which is enough for `scripts/test-all.sh --quick` |
 | Gemma 3 270M, its integer weights file | the second architecture (milestone M10); not needed for `scripts/test-all.sh --quick` | `scripts/m10-setup.sh`, after reading the paragraph on it below: the model has its own terms |
-| Llama 3.2 1B, its integer weights file | `scripts/m30-llama3.sh` (milestone M30) and `scripts/m33-fix.sh` (milestone M33) only; not needed for `scripts/test-all.sh` | `scripts/m30-setup.sh`, after reading the paragraph on it below: the model has its own terms, and Meta's repository hands its files out only to a login whose request Meta has accepted |
+| Llama 3.2 1B, its integer weights file | `scripts/m30-llama3.sh` (milestone M30), `scripts/m33-fix.sh` (milestone M33) and `scripts/m37-layout.sh` (milestone M37) only; not needed for `scripts/test-all.sh` | `scripts/m30-setup.sh`, after reading the paragraph on it below: the model has its own terms, and Meta's repository hands its files out only to a login whose request Meta has accepted |
 | Llama 3.1 8B, its integer weights file | `scripts/m31-llama3-8b.sh` (milestone M31) only, on a machine with much memory but for its stage `tamper`; not needed for `scripts/test-all.sh` | `scripts/m30-setup.sh 8b`, after reading the paragraph on it below: the model has its own terms, and Meta's repository hands its files out only to a login whose request Meta has accepted |
 | A git that keeps symbolic links | `crates/guest`, `crates/guest-gemma3`, `crates/verifier-gemma3` | the default on macOS and Linux; on Windows see below |
 
@@ -407,7 +412,8 @@ package is much larger, which was not tried. The builds that prove on a GPU ran 
 compressed proof that build B's guest verified a tensor proof of GPT-2 124M's full request, the same request of 512 +
 512 tokens, made on one H200 in milestone M34 (`research/runs/M34-h200.md`) with the program recorded on 13 Dec 2026.
 The script downloads it from the release and checks its SHA-256 against `release/v0.2.0/SHA256SUMS` before it
-verifies.
+verifies. Since milestone M37 (18 Dec 2026, `research/runs/M37-general.md`) `main` records another program, whose
+verifier refuses this proof as another program's: run the script at the tag.
 
 ```
 git checkout v0.2.0
@@ -653,11 +659,12 @@ while a measured step runs. The record is `research/runs/M32-h200.md`; `python3 
 figures and refuses a record whose figures do not hold together.
 
 **GPT-2 124M alone on one H200 (milestone M34).** `scripts/m34-gpu.sh` is M32's run for GPT-2 124M alone, with the
-program recorded on `main` (M33's), without M27's build and the two other models, and with GPT-2 124M served in 32-bit
-floats the way of the inference-proofs benchmark (its `STANDARD.md`, section 4.5: vLLM 0.32.0's image by its digest,
-the engine's defaults and four options, and the ladder of concurrency that `scripts/serve-ladder.py` serves). **On this
-machine**, `scripts/m20-bundle.sh` packs this commit's bundle, which holds both scripts, and `python3 -I
-model/m32_plan.py --m34` projects the run's GPU-hours. **On the rented H200**, after `tar xf m20-bundle.tar`:
+program the checkout records (M33's when it ran, M37's on `main` since 18 Dec 2026), without M27's build and the two
+other models, and with GPT-2 124M served in 32-bit floats the way of the inference-proofs benchmark (its
+`STANDARD.md`, section 4.5: vLLM 0.32.0's image by its digest, the engine's defaults and four options, and the ladder
+of concurrency that `scripts/serve-ladder.py` serves). **On this machine**, `scripts/m20-bundle.sh` packs this
+commit's bundle, which holds both scripts, and `python3 -I model/m32_plan.py --m34` projects the run's GPU-hours.
+**On the rented H200**, after `tar xf m20-bundle.tar`:
 
 ```
 cd m20-bundle && bash m34-gpu.sh
@@ -741,6 +748,7 @@ scripts/m30-setup.sh [1b|8b]    # milestones M30 and M31: Llama 3.2 1B (or Llama
 scripts/m30-llama3.sh BEFORE AFTER  # milestone M30: GPT-2 124M against M28's build as in M29, then Llama 3.2 1B's R, its request of 16 + 16 tokens with R's values from the mapped file, its guest and its tamper cases, and Gemma 3 270M's request with R's values from the file and laid out (research/runs/M30-llama3.md)
 scripts/m31-llama3-8b.sh STAGE [TENSOR]  # milestone M31, on a Linux machine with much memory: Llama 3.1 8B's conversion, fidelity, crates/llama3's replies beside it, the census of its requests' memory and Llama 3.2 1B's, the disk of the witness, its request of 16 + 16 tokens with R, the guest and the tamper cases; one stage a call, convert, fidelity, agree, census, census1b, disk or prove (research/runs/M31-llama3-8b.md, "How it was run")
 scripts/m33-fix.sh BEFORE AFTER Q241  # milestone M33: GPT-2 124M's request of 16 + 16 tokens with the build before, M33's and the way of 241 queries taking turns, three times each, then Gemma 3 270M's and Llama 3.2 1B's requests, their guests and their tamper cases with M33's build (7,023 s in research/runs/M33-fix.md; BEFORE is commit 61a87bc's build, Q241 this commit's changed by `--q241`: the script's header)
+scripts/m37-layout.sh BEFORE G1 AFTER  # milestone M37: the request laid out block by block, with RMSNorm's quotient held by form; the three builds' programs and layouts, GPT-2 124M's request of 16 + 16 tokens three times each, the builds taking turns, Gemma 3 270M's and Llama 3.2 1B's requests once each, each guest, and the rotated models' tamper cases with AFTER (research/runs/M37-layout.md; BEFORE is M33's build, G1 the build of commit ba88b62)
 scripts/m29-gemma3.sh BEFORE AFTER [full]  # milestone M29: GPT-2 124M's request of 16 + 16 tokens with two builds of `tensor` taking turns, then Gemma 3 270M's R, its request of 16 + 16 tokens, its guest and its tamper cases, and with `full` its full request (about 44 minutes without `full` in research/runs/M29-gemma3.md, once built; BEFORE is commit 72f5df1's build, the script's comments say how; needs out/gemma3-int.bin from scripts/m10-setup.sh)
 scripts/verify-release-b.sh    # build B's proof of milestone M34, the asset of the release v0.2.0 ("Verify the published proofs"); run it at the tag. M27's proof, which it named until 13 Dec 2026, verifies at commit a7ec9be with that commit's script
 ```
@@ -853,6 +861,7 @@ python3 -I model/m32_plan.py      # milestone M32, before its run: each model's 
 python3 -I model/m32_plan.py --again  # the GPU-hours of M32's run on one H200 again with M33's program, model by model, projected from M32's own steps without M27's build, GPT-2 124M's try in 32-bit floats assumed (research/runs/M32-h200.md)
 python3 -I model/m32_h200.py      # milestone M32: GPT-2 124M, Gemma 3 270M and Llama 3.2 1B proved on one H200 and served there, the multiples over serving on the same machine; GPT-2 124M by M27's build on the same machine; the GPU-hours (research/runs/M32-h200.md)
 python3 -I model/m33_fix.py       # milestone M33: every challenge from three words a coordinate, and proofs of work of 16 bits; GPT-2 124M against the build before and the way of 241 queries, the stop rule of 5 %; Gemma 3 270M's and Llama 3.2 1B's requests, their guests' gas and their tamper cases (research/runs/M33-fix.md)
+python3 -I model/m37_layout.py    # milestone M37: the request's columns laid out block by block, and RMSNorm's quotient held by form; the layouts against M33's, the census's n and height at every number of exceptions, the three builds' proofs and guests' gas on GPT-2 124M's, Gemma 3 270M's and Llama 3.2 1B's requests of 16 + 16 tokens, the layout's change beside its projection, the tamper cases (research/runs/M37-layout.md)
 python3 -I model/soundness_b.py --check  # build B's soundness terms on each model's full request and the largest under each way of mending them; the note holds this output (research/soundness-terms-build-b.md)
 python3 -I model/soundness_bound_b.py --check  # a draft for the maintainer's decision (P-12): the conjectured bound of M33's program from those terms; the draft holds this output (research/soundness-bound-build-b.md)
 python3 -I model/adapter_rehearsal.py  # the benchmark adapter's rehearsal on one H200: GPU-hours of the prove and of item 6's starts (research/runs/adapter-rehearsal.md)

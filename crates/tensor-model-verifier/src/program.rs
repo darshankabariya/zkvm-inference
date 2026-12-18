@@ -138,8 +138,11 @@ impl Program {
              # crates/tensor-model-guest (crates/tensor-model-verifier/src/program.rs), one program for every model a\n\
              # description names, of GPT-2's template and of the rotated decoders', in Gemma 3's form (milestone M29) and,\n\
              # since milestone M30 (11 Dec 2026), in Llama 3's; since milestone M33 (13 Dec 2026) with the whole request's\n\
-             # draws, three words a coordinate, and its proofs of work (crates/tensor/model/src/draw.rs). M30's program is at\n\
-             # commit 61a87bc, M29's at 65cc899, M28's at 72f5df1; M27's, recorded on 9 Dec 2026, at commit a7ec9be.\n\
+             # draws, three words a coordinate, and its proofs of work (crates/tensor/model/src/draw.rs); since milestone M37\n\
+             # (18 Dec 2026) with the request's columns laid out block by block (crates/tensor/model/src/layout.rs) and\n\
+             # RMSNorm's quotient held by form. M33's program, which M34 proved and the release v0.2.0 names, is at commit\n\
+             # 580aee0 (and at the tag v0.2.0); M30's at 61a87bc, M29's at 65cc899, M28's at 72f5df1; M27's, recorded on\n\
+             # 9 Dec 2026, at commit a7ec9be.\n\
              # elf_bytes, elf_sha256: its ELF file, programs/tensor-model-guest, as `tensor model-program` prints them.\n\
              # vkey_hash: SP1's hash of the program's verifying key, eight field elements in hexadecimal;\n\
              # vkey_bytes32: the same hash as SP1's own tools print it (`tensor model-program`, vkey=).\n\

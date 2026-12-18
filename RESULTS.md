@@ -3,7 +3,7 @@
 Every measured table of this project, milestone by milestone, with its grade and the record it comes from. The
 short overview is [`README.md`](README.md), with the current figures; the stages are set out in
 [`plan/ROADMAP.md`](plan/ROADMAP.md); set-up, tests and how to reproduce each number are in
-[`BUILDING.md`](BUILDING.md). The work was done in numbered milestones, M0 to M36; the table at the end of this file
+[`BUILDING.md`](BUILDING.md). The work was done in numbered milestones, M0 to M37; the table at the end of this file
 lists them with their dates and records, and says which stage each belongs to. Until 14 Dec 2026, build B was
 "stage 4, option B" and the inner-product precompile stage 3: the sections below keep the numbering of their dates
 (D-027). The exit tests and runs of the first design's finished milestones that they name, the spikes of `spike/` and
@@ -13,6 +13,18 @@ unchanged, so records written before that date that cite `README.md`, "What has 
 that name below.
 
 ## Status
+
+Status, 18 Dec 2026, after milestone M37: build B's guest program is recorded again, on the laptop, 0 GPU-hours,
+with the request's columns laid out block by block and RMSNorm's quotient held by form
+([`docs/07-stage4-build-b.md`](docs/07-stage4-build-b.md), sections 1 and 18). A block's columns are now its own, so
+a prover can commit them before the later blocks exist; today's prover still holds every block. GPT-2 124M's full
+request takes 222 columns of 2^24 cells where it took 211, n unchanged; its exit test passed, the guest's gas 0.33 %
+above M33's run in SP1's executor (derived; measured gas, not a proving time). Its request of 16 + 16 tokens, whose
+15 parts take 15 columns where its cells took 4, took 75.718 s on the laptop's CPU where M33's build took 49.187 s
+(medians of three). The tamper cases were refused (a refused case shows that this change was refused, and nothing
+about changes that were not tried). No proof of the new program was made on a card: the README's figures stay those
+of earlier programs, and M34's proof, the asset of the release `v0.2.0`, which the verifier of `main` now refuses as
+another program's, verifies at the tag. The status of 17 Dec 2026, after milestone M31, follows unchanged.
 
 Status, 17 Dec 2026, after milestone M31: Llama 3.1 8B went through the library with the program M33 recorded,
 unchanged, on a rented machine's CPUs, no GPU, 0 GPU-hours. Its integers give the float model's top token at 98.02 % of
@@ -1713,6 +1725,58 @@ L40S ran the card's checks before it. 1.894 GPU-hours, 0.507 on the H200 and 1.3
   before its time was up; it passed on the laptop's build. No guest program changed. No security claim beyond D-029's
   sentence.
 
+**Milestone M37, the request laid out block by block** (stage 4, items b and d), 18 Dec 2026, on the laptop's CPU,
+0 GPU-hours: the request's columns laid out a part at a time, the embedding's, one part a block of the model, the
+head's, and last the exceptions and the counts of the tables' rows, each part from a column boundary
+(`crates/tensor/model/src/layout.rs`); with RMSNorm's quotient held by form (the commit before it), the guest program
+recorded again. Commands and output: [`research/runs/M37-layout.md`](research/runs/M37-layout.md), M33's build, the
+quotient's change alone and M37's side by side, and the exit test
+[`research/runs/M37-general.md`](research/runs/M37-general.md); derived figures: `python3 -I model/m37_layout.py`
+and `python3 -I model/m19_full.py research/runs/M37-general.md`. Gemma 3 270M is Google's model, released under the
+Gemma Terms of Use (https://ai.google.dev/gemma/terms); Llama 3.2 1B and Llama 3.1 8B are Meta's models, released
+under Meta's Llama 3.2 and Llama 3.1 Community License Agreements; whoever runs `scripts/m10-setup.sh` or
+`scripts/m30-setup.sh` is bound by them.
+
+| The request's columns of 2^24 cells, and n (`tensor model-sizes`) | 16 + 16 tokens, M33's program | M37's | 512 + 512 tokens, M33's program | M37's | Grade |
+|---|---|---|---|---|---|
+| GPT-2 124M | 4, n = 26 | 15, n = 28 | 211, n = 32 | 222, n = 32 | derived |
+| Gemma 3 270M | 10, n = 28 | 23, n = 29 | 335, n = 33 | 353, n = 33 | derived |
+| Llama 3.2 1B | 17, n = 29 | 20, n = 29 | 847, n = 34 | 860, n = 34 | derived |
+| Llama 3.1 8B | 56, n = 30 | 68, n = 31 | 2,440, n = 36 | 2,446, n = 36 | derived |
+
+| On the laptop's CPU, 16 + 16 tokens at 2^22; M33's build in brackets | GPT-2 124M | Gemma 3 270M | Llama 3.2 1B | Grade |
+|---|---|---|---|---|
+| The request proved | 75.718 s, the median of three (49.187 s) | 125.105 s (95.437 s) | 224.728 s (214.753 s) | measured; the medians derived |
+| Its verifier in SP1's executor, exit code 0 at every stage | 118,307,446 PGU (117,154,829) | 199,786,380 PGU (198,418,069) | 158,969,287 PGU (158,703,173) | measured |
+| The layout's gas: M37's build less the quotient's change alone; projected | +1,152,673 PGU, +0.98 %; +588,518 | +1,366,210 PGU, +0.69 %; +695,521 | +265,768 PGU, +0.17 %; +160,505 | derived; projected |
+| The tamper cases, natively and in the guest | 54 of 54 refused (the exit test) | 59 refused: all 60 but the window's, which a request shorter than the window lacks | 58 of 58 refused | measured |
+
+| GPT-2 124M's full request of 512 + 512 tokens at 2^25, the exit tests | M33's program | M37's | Grade |
+|---|---|---|---|
+| The request proved | 2,037.4 s, 94.2 times the control | 2,087.8 s, 104.0 times the control | measured; the multiple derived |
+| Its verifier in SP1's executor, one tree a lookup argument at a piece of 2^25 | 240,764,367 PGU | 241,548,165 PGU: +783,798, +0.33 %, where +0.59 M was projected | measured; the change derived; projected |
+
+- **What the layout is for**: a block's columns are now its own, whole columns, and the exceptions and the counts,
+  known only at the end, come last. A prover can commit a block's columns before the later blocks exist, so it may
+  hold some blocks on the card and make the others again for the opening, with the same proof. Today's prover still
+  holds every block: the memory this would save is not measured.
+- **What stays**: `R`'s layout and root, every relation and the transcript's steps; GPT-2 124M's statement but the
+  request's layout, digest for digest; at 512 + 512 tokens, n for the four descriptions, and the soundness terms of
+  `research/soundness-terms-build-b.md`, term for term (its section 12; derived). The request's root `C` is another,
+  and so are the challenges drawn after the transcript takes it.
+- **The gas, over its projection**: the projection priced each column added at a column of the request's opening in
+  M33's exit test, 53,502 PGU (derived). The batching's part grew too: from one part to the next, the segments'
+  offsets share fewer bits. The guest's gas, SP1's executor's estimate, is not a proving time.
+- **The time**: each part starts a column of its own, so at 16 + 16 tokens GPT-2 124M's request is committed and
+  opened over 15 columns where its cells filled 4; at 512 + 512 tokens the layout adds 6 to 18 columns, to 211 to
+  2,440.
+- **The program**: 1,622,640 bytes, SHA-256 `c3bb3e47…2325`, key `0x00b544c0…941a`, the proof's version 7. The
+  verifier of `main` refuses M34's proof, the asset of `v0.2.0`, as another program's; at the tag `v0.2.0`, with the
+  tag's script, it is VERIFIED (measured on the laptop, 18 Dec 2026).
+- **Not shown**: no proof of M37's program on a card, which needs a GPU and the maintainer's decision; Gemma 3 270M's
+  and Llama 3.2 1B's full requests were not run with it. A refused case shows that this change was refused, and
+  nothing about changes that were not tried. No security claim beyond D-029's sentence.
+
 ## The milestones, and the stage each belongs to
 
 `README.md` presents the work as four stages. The milestones are how it was done.
@@ -1762,8 +1826,9 @@ L40S ran the card's checks before it. 1.894 GPU-hours, 0.507 on the H200 and 1.3
 | M34 | 4 | 13 Dec 2026 (UTC) | GPT-2 124M alone on one rented H200 with M33's recorded program: its full request in 66.556 s with SP1's part, 4,895 times serving it on the same machine in 32-bit floats the benchmark's way and 4,821 times the benchmark's asserted serving time (derived; one proof, the ladder's top rung not run); 0.984 times M32's run through the controls' ratio; VERIFIED on the laptop, and the draft release `v0.2.0` names the proof; 0.549 GPU-hours | [M34](research/runs/M34-h200.md) |
 | M35 | 4 | 15 Dec 2026 (UTC) | GPT-2 124M's session of five requests on one rented H200 through the inference-proofs benchmark's harness and an adapter on a fork, with M33's program: 74.054 s of proving a reply, set-up included, 5,364 times the benchmark's asserted serving time and 5,581 times serving on the same machine in 32-bit floats (derived; one session); the x86-64-v3 and x86-64-v4 builds gave one tensor proof; VERIFIED, the controls refused; 0.728 GPU-hours | [M35](research/runs/M35-h200.md) |
 | M36 | 4 | 16 and 17 Dec 2026 (UTC) | The Merkle trees and GPT-2 124M's witness on the card, the tensor proofs M35's byte for byte: M35's five requests in one session on one rented H200 in 52.373 s a reply, 72.969 s without the two switches on the same machine; 3,794 times the benchmark's asserted serving time and 3,869 times serving on the same machine in 32-bit floats (derived; one session each way, not through the benchmark's harness); VERIFIED on the laptop; 1.894 GPU-hours with the L40S's checks | [M36](research/runs/M36-h200.md), [the L40S](research/runs/M36-card.md) |
+| M37 | 4 | 18 Dec 2026 | The request's columns laid out block by block, the exceptions and the counts last, with RMSNorm's quotient held by form, the program recorded again: GPT-2 124M's full request in 222 columns where it took 211, n unchanged, its guest's gas 0.33 % above M33's run (derived); at 16 + 16 tokens the guests of GPT-2 124M, Gemma 3 270M and Llama 3.2 1B 0.98 %, 0.69 % and 0.17 % above the quotient's change alone, and GPT-2 124M's request proved in 75.718 s where M33's build took 49.187 s (medians of three); the tamper cases refused; the exit test passed; M34's proof refused by the verifier of `main` and VERIFIED at the tag | [M37](research/runs/M37-layout.md), [the exit test](research/runs/M37-general.md) |
 
-Stage 4 has twenty-two milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
+Stage 4 has twenty-four milestones: on the laptop M14, a costing made before anything of it was built, M15, the first
 slice of build B, built and verified, M17, one block of GPT-2 124M with build B, M18, a whole request of 16 + 16
 tokens with build B, M19, GPT-2 124M's full request with build B, and M24, a lighter verifier of that request in
 SP1's guest; on two rented cards M16, build B's passes
@@ -1777,5 +1842,6 @@ M32, the full requests of the three models with one program, each model served o
 M33, every challenge drawn from three words a coordinate, with proofs of work of 16 bits; and on one rented H200
 M34, GPT-2 124M's full request with that program, served on the same machine in 32-bit floats, and M35, a session of
 five such requests through the benchmark's harness; and on one rented L40S and one rented H200 M36, the Merkle trees
-and GPT-2 124M's witness moved onto the card; and on a rented machine's CPUs M31, Llama 3.1 8B through the library
+and GPT-2 124M's witness moved onto the card; and on a rented machine's CPUs M31, Llama 3.1 8B through the library;
+and on the laptop M37, the request's columns laid out block by block, the program recorded again
 ([`plan/ROADMAP.md`](plan/ROADMAP.md)).

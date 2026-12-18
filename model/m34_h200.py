@@ -2,7 +2,8 @@
 """Milestone M34: the figures of its run on one H200 (research/runs/M34-h200.md).
 
 GPT-2 124M's request of 512 + 512 tokens proved on one rented H200 with the card's passes and the program recorded on
-`main` since milestone M33 (crates/tensor-model-verifier/program.txt), SP1's compressed proof of the whole request's
+`main` by milestone M33 (crates/tensor-model-verifier/program.txt from M33 until M37; its line in M33's exit test,
+research/runs/M33-general.md), SP1's compressed proof of the whole request's
 verifier made on the card; then GPT-2 124M served on the same machine in 32-bit floats the way of the inference-proofs
 benchmark (its STANDARD.md at commit b1522422, section 4.5: vLLM 0.32.0 of its image, the engine's defaults and four
 options, the ladder of concurrency, by scripts/serve-ladder.py). This script reads the record's sections of the run
@@ -41,7 +42,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 RECORD = os.path.join(ROOT, "research", "runs", "M34-h200.md")
-PROGRAM = os.path.join(ROOT, "crates", "tensor-model-verifier", "program.txt")
+M33_EXIT = os.path.join(ROOT, "research", "runs", "M33-general.md")   # M33's program, program.txt's until M37
 CAP_GPU_HOURS = 2.0       # the cap the maintainer set for M34 before the rental, 13 Dec 2026, every machine counted
 FULL = 0.95               # STANDARD.md 4.5: full load is the lowest c with r_c >= 0.95 x the highest rate
 WITHIN = 0.05             # M34 beside M32 through the controls' ratio: within 5 % or not
@@ -69,14 +70,14 @@ section, parts, results, one, refuse = H.section, H.parts, H.results, H.one, H.r
 
 
 def program():
-    """{"bytes", "sha256", "vkey"} of crates/tensor-model-verifier/program.txt: the program recorded on main (M33's)."""
-    kv = {}
-    with open(PROGRAM, encoding="utf-8") as f:
-        for line in f:
-            if line.strip() and not line.startswith("#"):
-                k, _, v = line.strip().partition(" ")
-                kv[k] = v
-    return {"bytes": kv["elf_bytes"], "sha256": kv["elf_sha256"], "vkey": kv["vkey_bytes32"]}
+    """{"bytes", "sha256", "vkey"} of the program M34 proved, M33's: the line `RESULT model_program` of M33's exit
+    test (research/runs/M33-general.md); crates/tensor-model-verifier/program.txt recorded it from M33 until M37."""
+    with open(M33_EXIT, encoding="utf-8") as f:
+        lines = [l for l in f.read().splitlines() if l.startswith("RESULT model_program ")]
+    if len(lines) != 1:
+        sys.exit(f"{M33_EXIT}: {len(lines)} lines RESULT model_program, not one")
+    got = dict(kv.split("=", 1) for kv in lines[0].split()[2:])
+    return {k: got[k] for k in ("bytes", "sha256", "vkey")}
 
 
 def words(line):
@@ -195,7 +196,7 @@ def figures(path=RECORD):
     card = H.build(path, card_lines, vkey)
     prog = one(path, card["rows"], "model_program")
     if (prog["bytes"], prog["sha256"], prog["vkey"]) != (rec["bytes"], rec["sha256"], vkey):
-        refuse(path, f"the program built on the machine is not program.txt's: {prog}")
+        refuse(path, f"the program built on the machine is not program.txt's until M37 (M33's): {prog}")
     check = [l for l in card_lines if l.startswith("CHECK ")][0]
     if "tests=gpt2" not in check.split():
         refuse(path, f"the card's check is not of GPT-2's tests alone: {check}")

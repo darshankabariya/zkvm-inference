@@ -327,9 +327,12 @@ pub fn weights_circuit(s: &Sizes) -> (Vec<SegSpec>, Vec<Col>, WAt) {
 pub fn model(s: Sizes, dims: Dims) -> Model {
     let mut cx = Cx::new(s, dims, weights);
 
-    // 1. Every committed column, domain by domain.
+    // 1. Every committed column, domain by domain, in the request's parts (`crate::layout`, milestone M37): the
+    // embedding's, each block's from its first norm's rows, the head's from the final norm's rows, the tables'.
+    cx.b.part();
     embedding::cols(&mut cx);
     for _ in 0..s.n_layer {
+        cx.b.part();
         let mut d = [0usize; bd::COUNT];
         layernorm::cols(&mut cx, &mut d, bd::LN1R, bd::LN1);
         linear::qkv_cols(&mut cx, &mut d);
@@ -343,8 +346,10 @@ pub fn model(s: Sizes, dims: Dims) -> Model {
         cx.at.blocks.push(d);
         attention::zmax_col(&mut cx);
     }
+    cx.b.part();
     layernorm::final_cols(&mut cx);
     head::cols(&mut cx);
+    cx.b.part();
     cx.tables_cols();
 
     // 2. The products' places, in order: the embedding's, each block's (tensor-full's `prod`), the head's.
@@ -397,7 +402,7 @@ pub fn model(s: Sizes, dims: Dims) -> Model {
     let Cx { b, w, cols, at, zmax, counts, domains, products, .. } = cx;
     let ex = &cols[at.exc];
     let sides = Sides { counts, gelu: w.gelu, exp: w.exp, exc: [ex[0], ex[1], ex[2], ex[3]] };
-    let circuit = Circuit { segs: b.segs, wsegs: b.wsegs, ccols: b.ccols, wcols: b.wcols, domains, products, sides };
+    let circuit = Circuit { segs: b.segs, parts: b.parts, wsegs: b.wsegs, ccols: b.ccols, wcols: b.wcols, domains, products, sides };
     circuit.check();
     let expect = |d: usize, n: usize| assert_eq!(circuit.domains[d].inputs.len(), n, "the inputs of {}", circuit.domains[d].name);
     expect(at.emb_row, head_cols::INPUTS);
@@ -605,6 +610,45 @@ mod tests {
         put(format!("{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}", c.products, c.sides, m.sizes, m.dims, m.w, m.at, m.cols, m.zmax));
         put(format!("{:?}", m.counts));
         h.finalize().into()
+    }
+
+    /// The request laid out block by block (milestone M37, `crate::layout`): the parts are those the names of
+    /// their first segments give, every segment once, aligned, in one column, each part from a column boundary.
+    /// GPT-2 124M's request takes 222 columns of 2^24 at 512 + 512 tokens, 2^32 cells as before (211 columns laid
+    /// as one vector, `Layout::new`), and 15 at 16 + 16 (4 before), 2^28 cells (2^26). The rest of the statement
+    /// is the one before, digest for digest ([`the_statement_is_the_one_before_the_library`]); the layout itself is
+    /// fixed here, offset for offset.
+    #[test]
+    fn the_request_is_laid_block_by_block() {
+        use crate::layout::holds;
+        use sha2::{Digest as _, Sha256};
+        use tensor_verify::layout::Layout;
+        // Each part's columns at 512 + 512 and at 16 + 16: the embedding's, the 12 blocks', the head's, the tables'.
+        let gpt2 = |k: usize, head: usize| -> Vec<usize> { [alloc::vec![1], alloc::vec![k; 12], alloc::vec![head, 1]].concat() };
+        for (s, lt, lr, le, want, digest) in [
+            (Sizes::GPT2, 10, 9, 3, Some(((222, 32), (211, 32), gpt2(17, 16))), "a95e519fbb3079302ec572d2fe07e5f58764cbb4576e3f355a12ff5e4f294b97"),
+            (Sizes::GPT2, 5, 4, 3, Some(((15, 28), (4, 26), gpt2(1, 1))), "499fa5d0be121674139fdb02328438ce74faf89927da684e31f41f38e4b44e15"),
+            (Sizes::GPT2, 1, 0, 0, None, "e15c1b6d0d61cf2d4da0eec7d116d7c1f2964f3d6b5abc9e4da68c9157c8efa8"),
+            (SYNTH_A, 3, 2, 3, None, "ec024ea21e6a3c8b7ebc2e718ad891c6e8ef14e6f087805e6f89a6a76c4866aa"),
+            (SYNTH_B, 4, 2, 3, None, "c1de7dee30de2339afc61b54b1657f120f298e22e8e1e66a8792630c7400f6ca"),
+            (SYNTH_B, 1, 0, 4, None, "e12d11f9733faf14f544db8bf34694cdfd1973553af2cd9b707341ec076457e7"),
+        ] {
+            let m = model(s, Dims { log_t: lt, log_r: lr, log_e: le });
+            let c = &m.circuit;
+            let per = holds(&c.segs, &c.parts, s.n_layer);
+            let lay = c.request_layout();
+            assert_eq!(lay.used, c.segs.iter().map(|g| 1usize << g.log).sum::<usize>());
+            let before = Layout::new(c.segs.iter().enumerate().map(|(i, g)| (i, g.log)).collect());
+            assert_eq!(lay.h, before.h, "the columns' height as before");
+            if let Some((now, then, parts)) = want {
+                assert_eq!(((lay.cols, lay.n), (before.cols, before.n)), (now, then), "{s:?} {lt}");
+                assert_eq!(per, parts, "each part's columns");
+            }
+            let mut h = Sha256::new();
+            h.update(format!("{:?}|{}|{}|{}", lay.segs, lay.n, lay.h, lay.cols).as_bytes());
+            let hex: std::string::String = h.finalize().iter().map(|b| format!("{b:02x}")).collect();
+            assert_eq!(hex, digest, "the layout of {s:?} {lt} {lr} {le}, offset for offset");
+        }
     }
 
     /// The statement through the operation library (M28) is the one `origin/main` built before it (at

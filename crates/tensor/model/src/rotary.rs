@@ -779,9 +779,12 @@ pub fn model(s: Sizes, dims: Dims) -> Model {
     let mut cx = Rx::new(s, dims);
     let llama = s.llama();
 
-    // 1. Every committed column, domain by domain.
+    // 1. Every committed column, domain by domain, in the request's parts (`crate::layout`, milestone M37): the
+    // embedding's, each block's from its first norm's rows, the head's from the final norm's rows, the tables'.
+    cx.b.part();
     embedding::r_cols(&mut cx);
     for _ in 0..s.n_layer {
+        cx.b.part();
         let mut d = [NONE; rd::COUNT];
         rmsnorm::r_cols(&mut cx, &mut d, rd::N1R, rd::N1);
         for keys in [false, true] {
@@ -803,8 +806,10 @@ pub fn model(s: Sizes, dims: Dims) -> Model {
         cx.at.blocks.push(d);
         attention::r_zmax_col(&mut cx);
     }
+    cx.b.part();
     rmsnorm::final_cols(&mut cx);
     head::r_cols(&mut cx);
+    cx.b.part();
     cx.tables_cols();
 
     // 2. The products' places, in order: the embedding's, each block's ([`rp`]), the head's.
@@ -872,7 +877,7 @@ pub fn model(s: Sizes, dims: Dims) -> Model {
     }
     let ex = &cols[at.exc];
     let sides = Sides { counts, gelu: w.gelu, exp: w.exp, exc: [ex[0], ex[1], ex[2], ex[3]] };
-    let circuit = Circuit { segs: b.segs, wsegs: b.wsegs, ccols: b.ccols, wcols: b.wcols, domains, products, sides };
+    let circuit = Circuit { segs: b.segs, parts: b.parts, wsegs: b.wsegs, ccols: b.ccols, wcols: b.wcols, domains, products, sides };
     circuit.check();
     let expect = |d: usize, n: usize| assert_eq!(circuit.domains[d].inputs.len(), n, "the inputs of {}", circuit.domains[d].name);
     expect(at.emb_row, head_cols::INPUTS);
@@ -1001,6 +1006,42 @@ mod tests {
             let m = model(s, Dims { log_t: lt, log_r: lr, log_e: 2 });
             assert_eq!(m.at.blocks.len(), s.n_layer);
             assert_eq!(m.circuit.products.len(), 2 + rp::COUNT * s.n_layer + 3);
+        }
+    }
+
+    /// The request laid out block by block (milestone M37, `crate::layout`), as GPT-2's template's test: at 512 +
+    /// 512 tokens Gemma 3 270M's request takes 353 columns of 2^24, Llama 3.2 1B's 860 and Llama 3.1 8B's 2,446
+    /// (335, 847 and 2,440 laid as one vector), 2^33, 2^34 and 2^36 cells as before.
+    #[test]
+    fn the_request_is_laid_block_by_block() {
+        use crate::layout::holds;
+        use tensor_verify::layout::Layout;
+        // Each part's columns: the embedding's, the blocks', the head's, the tables'.
+        let parts = |emb: usize, k: usize, n: usize, head: usize| -> Vec<usize> { [vec![emb], vec![k; n], vec![head, 1]].concat() };
+        for (s, lt, lr, le, want) in [
+            (GEMMA3, 10, 9, 3, Some(((353, 33), (335, 33), parts(1, 15, 18, 81)))),
+            (GEMMA3, 5, 4, 3, Some(((23, 29), (10, 28), parts(1, 1, 18, 3)))),
+            (LLAMA32_1B, 10, 9, 3, Some(((860, 34), (847, 34), parts(2, 51, 16, 41)))),
+            (LLAMA32_1B, 5, 4, 3, Some(((20, 29), (17, 29), parts(1, 1, 16, 2)))),
+            (LLAMA31_8B, 10, 9, 3, Some(((2446, 36), (2440, 36), parts(3, 75, 32, 42)))),
+            (LLAMA31_8B, 5, 4, 3, Some(((68, 31), (56, 30), parts(1, 2, 32, 2)))),
+            (SYNTH_A, 4, 3, 2, None),
+            (SYNTH_B, 1, 0, 2, None),
+            (SYNTH_C, 3, 1, 2, None),
+            (LSYNTH_A, 4, 3, 2, None),
+            (LSYNTH_B, 4, 2, 3, None),
+            (LSYNTH_C, 3, 1, 2, None),
+        ] {
+            let m = model(s, Dims { log_t: lt, log_r: lr, log_e: le });
+            let c = &m.circuit;
+            let per = holds(&c.segs, &c.parts, s.n_layer);
+            let lay = c.request_layout();
+            let before = Layout::new(c.segs.iter().enumerate().map(|(i, g)| (i, g.log)).collect());
+            assert_eq!(lay.h, before.h, "the columns' height as before");
+            if let Some((now, then, parts)) = want {
+                assert_eq!(((lay.cols, lay.n), (before.cols, before.n)), (now, then), "{s:?} {lt}");
+                assert_eq!(per, parts, "each part's columns");
+            }
         }
     }
 

@@ -4327,3 +4327,78 @@ and whoever runs that script is bound by them. Only Llama 3.2 1B was converted a
   10 and 13; `docs/07-stage4-build-b.md`, section 15, "What M31 found"; item 4b of `plan/ROADMAP.md` and its table of
   milestones; `RESULTS.md`, `BUILDING.md`, `ADDING-A-MODEL.md`, `INTEGRATION.md`, `descriptions/README.md`. The
   README's table of models is unchanged. No security claim.
+
+## 18 Dec 2026: RMSNorm's quotient held by form; GPT-2's width below 2^13
+
+- **What was found.** `model/norm_ranges.py` (new) lists every relation of a row of both templates where an
+  equation in the field stands for one in the integers, with its cells' ranges, its condition, the largest width
+  that meets it and each model's width against it (derived). Two caps were above their relation's largest width:
+  RMSNorm's quotient in Llama 3's form, below 2^52, exact to 4,095 against a cap of 4,096; and LayerNorm's in
+  GPT-2's template, below 2^51, exact to 8,191 against a cap of 65,536. GPT-2 124M, Gemma 3 270M and Llama 3.2 1B
+  are within both. At a width of 4,096, `crates/tensor/model-prove/tests/second_quotient.rs` built a row with the
+  second quotient, `(ss + p) div n`, and the row's later cells made from it, and every relation and lookup of
+  RMSNorm's row and of its element held, for sums of squares up to 2^32 - 2 (measured, on the code before the
+  change).
+- **What changed.** The quotient's top cell takes `bits - 48` bits, `bits` from the residual's bound
+  (`kinds::rms::q2_bits`): 48 in Llama 3's form, 52 in Gemma 3's; four cells as before, the layout unchanged.
+  GPT-2's template takes a width below 2^13. The witness, the card's relations and the host's build of the card
+  follow. A tamper case of each form, "RMSNorm's second quotient", is refused by the lookup argument, natively and
+  in the guest: 59 and 57 cases, 60 and 58 with milestone M37's case (the next entry). A refused case shows that
+  this change was refused, and nothing about changes that were not tried. `norm_ranges.py --check` is in step 1 of
+  `scripts/test-all.sh`.
+- **What stays.** GPT-2 124M's statement, digest for digest. The guest's code changed: the program is recorded
+  again with milestone M37's layout (the next entry). The program `v0.2.0` marks is of the code before the change.
+  Gemma 3 270M is Google's model, released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms); Llama
+  3.2 1B and Llama 3.1 8B are Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community License
+  Agreements; whoever runs `scripts/m10-setup.sh` or `scripts/m30-setup.sh` is bound by them.
+
+## 18 Dec 2026: milestone M37, the request laid out block by block; the program recorded again
+
+- **What changed.** The request's commitment is laid out a part at a time (`crates/tensor/model/src/layout.rs`, which
+  `request_layout` calls): the embedding's part; one part a block of the model, from its first norm's rows; the
+  head's, from its norm's rows; last, the exceptions and the five counts of the tables' rows. Within a part the
+  segments go longest first, the stable sort of `Layout::new`; each part starts at a column boundary, a column of 2^24
+  cells (in a request of fewer cells, of the power of two that holds them all); n is the height's bits and those of
+  the columns. The guest
+  derives the layout from the description and the proof's header, as before. `R`'s layout, every relation and the
+  transcript's steps are as they were, and `crates/tensor/verify` is not changed, so the slice's and the block's
+  programs are M15's and M17's.
+- **Why.** A block's columns are now its own, whole columns: once a block is made, a prover can encode them and take
+  them into the rows' hashes before the later blocks exist, and make the block again for the opening, with the same
+  proof. The exceptions and the counts are known only at the end, and the exceptions' number is in the proof's
+  header: last, they move no earlier column. Today's prover still holds every block.
+- **The columns** (derived, `tensor model-sizes`): at 512 + 512 tokens 222 for GPT-2 124M (211 before), 353 for Gemma
+  3 270M (335), 860 for Llama 3.2 1B (847) and 2,446 for Llama 3.1 8B (2,440), n unchanged (32, 33, 34, 36); at 16 +
+  16 tokens 15, 23, 20 and 68 (4, 10, 17 and 56). The soundness notes' census, made again at this code, differs in
+  the request's columns alone, and each term is the same (`research/soundness-terms-build-b.md`, section 12; derived).
+- **A tamper case**, "wrong part", in each template: a proof made with block 0's first segment and the next part's
+  first trading places, refused by the request's batching. With RMSNorm's second quotient (the entry before): 54, 60
+  and 58 cases, natively and in the guest. A refused case shows that this change was refused, and nothing about
+  changes that were not tried.
+- **The program**, recorded again with both changes: 1,622,640 bytes, SHA-256 `c3bb3e47…2325`, key
+  `0x00b544c0…941a`. The verifier of `main` refuses M34's proof, the asset of `v0.2.0`, as another program's
+  (`REFUSED program`); at the tag, with the tag's script, it is VERIFIED and its nine changed cases refused (measured on
+  the laptop, 18 Dec 2026). The README's command now clones the tag.
+- **What was measured** (on the laptop, 0 GPU-hours). The exit test of the whole request with the new program
+  passed (`research/runs/M37-general.md`): GPT-2 124M's full request of 512 + 512 tokens proved in 2,087.8 s, 104.0
+  times the control (M33's run: 2,037.4 s, 94.2 times), with no swap-out, verified natively and in SP1's executor,
+  the guest 241,548,165 PGU, 783,798 more than M33's run (+0.33 %), of it the request's opening +471,910 and the
+  batching +309,451 (measured; the changes derived); its 54 tamper cases refused. Side by side
+  (`research/runs/M37-layout.md`), M33's build, RMSNorm's quotient alone and M37's: at 16 + 16 tokens the layout
+  added 1,152,673, 1,366,210 and 265,768 PGU to the guests of GPT-2 124M, Gemma 3 270M and Llama 3.2 1B (+0.98 %,
+  +0.69 %, +0.17 %), where a column of the request's opening in M33's exit test, 53,502 PGU, projects 588,518,
+  695,521 and 160,505 for the columns added (derived; projected). The projection priced only the opening; the
+  batching's part grew too, the segments' offsets sharing fewer bits from one part to the next. GPT-2 124M's request
+  of 16 + 16 tokens took 75.718 s where M33's build took 49.187 s (medians of three), its parts taking 15 columns
+  where its cells filled 4. With M37's build 59 of Gemma 3 270M's tamper cases, all but the window's, which a
+  request shorter than the window lacks, and Llama 3.2 1B's 58 were refused, natively and in the guest, the case of
+  a column of the wrong part by the request's batching. A refused case shows that this change was refused, and
+  nothing about changes that were not tried.
+- **The documents.** `research/runs/M37-general.md` and `M37-layout.md`, `scripts/m37-layout.sh`,
+  `model/m37_layout.py` with `tests/stage4/test_m37_layout.py` (in steps 1 and 9 of `scripts/test-all.sh`);
+  `docs/07-stage4-build-b.md`, sections 1 and 18; `RESULTS.md`, `CHANGELOG.md`, `README.md`, `INTEGRATION.md`,
+  `BUILDING.md`, `plan/ROADMAP.md`, `programs/README.md`, `crates/README.md`, `CLAUDE.md`; the two soundness notes'
+  figures, computed again (no new claim: the bound of D-026 is stated for M33's program). Gemma 3 270M is Google's
+  model, released under the Gemma Terms of Use (https://ai.google.dev/gemma/terms); Llama 3.2 1B and Llama 3.1 8B are
+  Meta's models, released under Meta's Llama 3.2 and Llama 3.1 Community License Agreements; whoever runs
+  `scripts/m10-setup.sh` or `scripts/m30-setup.sh` is bound by them. No security claim.
